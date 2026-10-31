@@ -211,6 +211,52 @@ mod tests {
         }
     }
 
+    fn adpcm_file(tag: u16, channels: u16, block_align: u16, extra: &[u8], data: &[u8]) -> Vec<u8> {
+        let mut fmt = Vec::new();
+        fmt.extend_from_slice(&tag.to_le_bytes());
+        fmt.extend_from_slice(&channels.to_le_bytes());
+        fmt.extend_from_slice(&22050u32.to_le_bytes());
+        fmt.extend_from_slice(&11100u32.to_le_bytes());
+        fmt.extend_from_slice(&block_align.to_le_bytes());
+        fmt.extend_from_slice(&4u16.to_le_bytes());
+        fmt.extend_from_slice(&(extra.len() as u16).to_le_bytes());
+        fmt.extend_from_slice(extra);
+        wave::test_util::riff(&[(b"fmt ", fmt), (b"data", data.to_vec())])
+    }
+
+    #[test]
+    fn adpcm_matches_sdl() {
+        // IMA ADPCM stereo, 256-byte blocks, 3.5 blocks (truncated tail)
+        let mut ima = noise(256 * 3 + 128, 21);
+        for block in ima.chunks_mut(256) {
+            block[2] %= 89;
+            block[6] %= 89;
+        }
+        let ima_file = adpcm_file(0x11, 2, 256, &249u16.to_le_bytes(), &ima);
+
+        // MS ADPCM stereo, 256-byte blocks
+        let mut extra = Vec::new();
+        extra.extend_from_slice(&244u16.to_le_bytes());
+        extra.extend_from_slice(&7u16.to_le_bytes());
+        for c in [256i16, 0, 512, -256, 0, 0, 192, 64, 240, 0, 460, -208, 392, -232] {
+            extra.extend_from_slice(&c.to_le_bytes());
+        }
+        let mut ms = noise(256 * 3, 22);
+        for block in ms.chunks_mut(256) {
+            block[0] %= 7;
+            block[1] %= 7;
+        }
+        let ms_file = adpcm_file(0x02, 2, 256, &extra, &ms);
+
+        for file in [ima_file, ms_file] {
+            let ours = wave::load_wav_rw(std::io::Cursor::new(file.clone())).unwrap();
+            let (format, channels, freq, data) = sdl_load(&file).unwrap();
+            assert_eq!((ours.spec.format, ours.spec.channels, ours.spec.freq), (format, channels, freq));
+            assert_eq!(ours.data.len(), data.len());
+            assert!(ours.data == data);
+        }
+    }
+
     #[test]
     fn wav_errors_match_sdl() {
         let cases: Vec<Vec<u8>> = vec![
