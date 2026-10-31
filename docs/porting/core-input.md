@@ -1,0 +1,236 @@
+---
+type: Porting Notes
+title: Core input (InputConfig, InputManager, CECInput)
+description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
+tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T20:02:10Z }
+sources:
+  - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
+  - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
+  - { id: es-inputmanager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp, title: InputManager.cpp }
+  - { id: es-inputmanager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.h, title: InputManager.h }
+  - { id: es-cecinput, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.cpp, title: CECInput.cpp }
+  - { id: es-cecinput-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.h, title: CECInput.h }
+  - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
+  - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
+  - { id: es-textedit, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/TextEditComponent.cpp, title: TextEditComponent.cpp }
+  - { id: libcec-types, resource: https://github.com/Pulse-Eight/libcec/blob/master/include/cectypes.h, title: libCEC cectypes.h }
+  - { id: pugixml-docs, resource: https://pugixml.org/docs/manual.html, title: pugixml manual }
+  - { id: backend-native, resource: /porting/backend-native.md, title: Native backend porting notes }
+---
+
+# Core input: porting notes
+
+Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Every function is ported in ES's order with ES's comments and log
+messages; quirks are kept and marked `// ES quirk:` in the code.
+
+## Files
+
+| ES | Rust |
+|---|---|
+| `es-core/src/InputConfig.{h,cpp}`[^es-inputconfig][^es-inputconfig-h] | `src/core/input_config.rs` |
+| `es-core/src/InputManager.{h,cpp}`[^es-inputmanager][^es-inputmanager-h] | `src/core/input_manager.rs`, tests in `src/core/input_manager/tests.rs` |
+| `es-core/src/CECInput.{h,cpp}`[^es-cecinput][^es-cecinput-h] | `src/core/cec_input.rs` |
+
+## InputConfig
+
+| ES | Rust |
+|---|---|
+| `DEVICE_KEYBOARD`, `DEVICE_CEC`, `enum InputType` | same constants, `InputType::{Axis, Button, Hat, Key, CecButton, Count}` |
+| `struct Input` (+ `getHatDir`, `getCECButtonName`, `string()`) | `Input` (`Copy`), `get_hat_dir`, `get_cec_button_name`, `string` |
+| `inputTypeToString` / `stringToInputType` | `input_type_to_string` / `string_to_input_type` |
+| `InputConfig*` | `&InputConfig`, owned as `Rc<InputConfig>` |
+| `mNameMap` (`std::map`) | `RefCell<BTreeMap<String, Input>>`: same byte-wise name order |
+| `mVendorId` / `mProductId` | `Cell<u16>` |
+| `clear`, `mapInput`, `unmapInput`, `isConfigured` | same names, `&self` |
+| `getInputByName(name, Input*)` → `bool` | `get_input_by_name(name)` → `Option<Input>` |
+| `isMappedTo`, `isMappedLike`, `getMappedTo` | same names |
+| `loadFromXML(pugi::xml_node&)` / `writeToXML(pugi::xml_node&)` | `load_from_xml(&Element)` / `write_to_xml(&mut Element)` (`core::utils::xml_writer`) |
+
+Mutating methods take `&self`: GUIs keep `Rc<InputConfig>` clones
+(`GuiInputConfig` edits its target config across events) while the input
+manager owns the same configs. No `RefCell` borrow escapes a method.
+
+Matching rules, as ES:[^es-inputconfig]
+
+* Names are lower-cased (ASCII) when mapped and looked up.
+* `isMappedTo`: the mapping must be configured, of the same type and id.
+  A hat matches when the value is 0 (centered) or shares a direction bit;
+  an axis when the value is 0 (released) or has the same sign; anything
+  else always matches.
+* `isMappedLike`: `left`, `right`, `up` and `down` also match
+  `leftanalog<dir>` and `rightanalog<dir>`; `leftshoulder` and
+  `rightshoulder` also match `pageup` and `pagedown`. The name itself is
+  compared as is (not lower-cased).
+* `getMappedTo`: same rules, plus the device must match; names come in
+  map (byte) order.
+* `loadFromXML` clears the map first, skips inputs of an unknown type
+  (error log), warns on value 0, and reads `id` / `value` with pugixml's
+  `as_int` (hex and saturation included). It does not read `vendorId` /
+  `productId`.
+* `writeToXML` writes `type`, `deviceName`, `vendorId` and `productId`
+  (joysticks, only when both are non-zero), `deviceGUID`, then one
+  `<input name type id value />` per configured mapping. The keyboard and
+  CEC always get `deviceName="Keyboard"` / `"CEC"`.
+
+`Input::string()` gives `Button 3`, `Axis 1+` / `Axis 1-` (0 counts as
+`-`), `Hat 0 up` (priority up, down, left, right, else `neutral?`),
+`Key <SDL_GetKeyName>` (`keycodes::get_key_name`), `CEC-Button <name>`.
+
+## InputManager
+
+### Singleton and re-entrancy
+
+The state (`mJoysticks`, `mInputConfigs`, `mKeyboardInputConfig`,
+`mCECInputConfig`, `mPrevAxisValues`, plus the SDL state below) is a
+thread-local `RefCell` behind module functions. Each function borrows it
+for bookkeeping only; `parse_event` clones the target `Rc<InputConfig>`
+and releases the borrow before calling `window::input` /
+`window::text_input`. GUIs may therefore call back into the module while
+handling an input (`write_device_config`, `get_num_joysticks`,
+`get_mod_state`, ...).
+
+### Public API
+
+| ES | Rust (`input_manager::`) |
+|---|---|
+| `init()` | `init(events: Box<dyn EventSource>)` |
+| `deinit()` | `deinit() -> Option<Box<dyn EventSource>>` |
+| `parseEvent(ev, window)` | `parse_event(&Event) -> bool` |
+| `writeDeviceConfig(config)` | `write_device_config(&InputConfig)` |
+| `doOnFinish()` | `do_on_finish()` |
+| `getConfigPath()` / `getTemporaryConfigPath()` | `get_config_path()` / `get_temporary_config_path()` |
+| `getNumJoysticks()` | `get_num_joysticks() -> i32` |
+| `getAxisCountByDevice(id)` / `getButtonCountByDevice(id)` | `get_axis_count_by_device(i32)` / `get_button_count_by_device(i32)` |
+| `getNumConfiguredDevices()` | `get_num_configured_devices() -> i32` |
+| `getDeviceGUIDString(id)` | `get_device_guid_string(i32) -> String` |
+| `getInputConfigByDevice(id)` | `get_input_config_by_device(i32) -> Option<Rc<InputConfig>>` |
+| `loadDefaultKBConfig()` (private, never called) | `load_default_kb_config()` (public so it is not dead code) |
+| `DEADZONE` | `DEADZONE` (23000) |
+| `SDL_PollEvent` / `SDL_WaitEventTimeout` (main loop)[^es-main] | `poll_event()` / `wait_event_timeout(timeout_ms)` |
+| `SDL_PushEvent` | `push_event(Event)` |
+| `SDL_GetModState` (`Window::input`) | `get_mod_state() -> u16` |
+| `SDL_StartTextInput` / `SDL_StopTextInput` (`TextEditComponent`)[^es-textedit] / `SDL_IsTextInputActive` | `start_text_input()` / `stop_text_input()` / `is_text_input_active()` |
+
+### Event source lifecycle
+
+ES initializes and quits SDL's joystick subsystem itself. Here the
+platform layer creates the `EventSource` (`backend::create`) and hands it
+to `init`:
+
+* `init(events)`: deinit first if initialized (the old source is shut down
+  and dropped), take the source, open every joystick it reports, create
+  and load the keyboard config, `cec_input::init()`, create and load the
+  CEC config.
+* `deinit()`: close every joystick, drop the configs, `cec_input::deinit()`,
+  call `EventSource::shutdown()` (`SDL_JoystickEventState(SDL_DISABLE)` +
+  `SDL_QuitSubSystem(SDL_INIT_JOYSTICK)`) and return the source.
+* Game launch (`FileData::launchGame`[^es-filedata]): `deinit()`, drop the
+  returned source, run the game, create a new platform source, `init(it)`.
+* Main loop: `poll_event` / `wait_event_timeout` pass through to the
+  source after returning any pushed event; each event goes to
+  `parse_event`, and `Event::Quit` stops the loop as in ES.
+
+The `BackgroundJoystickInput` and HIDAPI hints are the platform layer's
+job (see the open follow-ups).
+
+### parseEvent
+
+| Event | Behavior[^es-inputmanager] | Returns |
+|---|---|---|
+| `JoyAxisMotion` | input only when `\|value\| > 23000` changes compared to the previous value of that axis; normalized to -1 / 0 / 1 | whether an input was sent |
+| `JoyButtonDown` / `Up` | button input, value 1 / 0 | `true` |
+| `JoyHatMotion` | hat input with the SDL hat bits, every change | `true` |
+| `KeyDown` | backspace types `"\b"` when text input is active (also on repeats); repeats stop there; F4 pushes `Quit`; otherwise key input, value 1 | `true` for an input, `false` for repeat / F4 |
+| `KeyUp` | key input, value 0 | `true` |
+| `TextInput` | `window::text_input` | `false` |
+| `JoyDeviceAdded` | open by device index, new config, load it, zeroed axis values | `true` |
+| `JoyDeviceRemoved` | drop axis values and config, close by instance id | `false` |
+| `Quit` | nothing | `false` |
+
+### es_input.cfg
+
+* `loadInputConfig`: find the `inputConfig` whose `deviceGUID` matches,
+  else the first whose `deviceName` matches.
+* `writeDeviceConfig`: load the file; if it holds
+  `<inputAction type="onfinish">`, write the config alone into
+  `es_temporaryinput.cfg`. Otherwise remove the entry with the same GUID,
+  then the one with the same name, and append the config at the end of
+  `<inputList>` (creating it when missing). Save with pugixml's format,
+  fire `config-changed` and `controls-changed`, run `doOnFinish`, reload
+  the config from `es_input.cfg`.
+* `doOnFinish`: run each `<command>` of the `onfinish` action through
+  `platform::run_system_command` (`system()`), with the same stdout
+  banners and log lines as ES; a non-zero status only warns.
+
+## CECInput
+
+There is no libCEC binding, so `cec_input` is the build ES compiles
+without `HAVE_LIBCEC`:[^es-cecinput] `init` / `deinit` only create and
+drop the empty singleton, no CEC event exists, and
+`get_alert_type_string` / `get_op_code_string` return `Unknown`.
+
+`get_key_code_string` carries libCEC's full `cec_user_control_code`
+table (`Select` = 0x00 ... `AN-Channels-List` = 0x96)[^libcec-types]: an
+`es_input.cfg` written by a libCEC-enabled ES on a Raspberry Pi may hold
+`cec-button` entries, and `Input::string()` must name them like ES does.
+
+## Quirks preserved
+
+* `isMappedTo` ignores the device; only `getMappedTo` compares it.
+* An axis going from beyond +23000 straight to beyond -23000 (or the
+  reverse) between two events produces no input.
+* Releasing F4 is a keyboard input (only the press is turned into quit).
+* A backspace repeat types `"\b"` even though repeats are no input.
+* Joysticks present at startup are opened twice (once by `init`, once by
+  their `JoyDeviceAdded` event, see [the native backend notes](/porting/backend-native.md)[^backend-native]):
+  the second open replaces the config with a fresh one and resets the
+  previous axis values, so a held axis is reported again. Removal closes
+  the joystick once.
+* `getButtonCountByDevice(DEVICE_CEC)` is always 0: ES tests
+  `HAVE_CECLIB`, which is never defined.
+* `loadFromXML` does not read `vendorId` / `productId`.
+* `loadDefaultKBConfig` exists but nothing calls it.
+
+## Deliberate differences
+
+| Area | ES | Here | Why |
+|---|---|---|---|
+| Pushed events | `SDL_PushEvent` appends to SDL's queue | pushed events are returned before the source's queued events | The source has no push; the main loop drains the queue in the same iteration either way |
+| `platform::quit_es` | pushes `SDL_QUIT` | still recorded in `platform` (main loop polls `take_pushed_quit_event`) | Not routed through `poll_event`, to keep that flag's consumers unchanged |
+| Text input state | SDL's video subsystem | tracked here, starts enabled, survives `deinit` / `init`; a new source is told when it is off | `EventSource` has no getter |
+| Unknown device ids | `std::map::operator[]` inserts null entries; null configs reach GUIs; unknown joysticks crash | `-1` counts (`SDL_JoystickNumAxes(NULL)`), `None` config, events of unknown joysticks or axes are ignored | Undefined behavior in ES; never reached by ES's call sites |
+| `SDL_JoystickOpen` failure | `assert(joy)` | the add is skipped | Same as a release build would not survive |
+| Axis previous value | stored after `Window::input` | stored before dispatch | Same result; avoids writing into state a GUI may have re-initialized (game launch) |
+| Corrupt `es_input.cfg` when writing | pugixml keeps the part parsed before the error[^pugixml-docs] | treated as an empty document: the file is rewritten with only the new config | roxmltree has no partial tree |
+| CEC events | `SDL_USER_CECBUTTONDOWN` / `UP` registered user events | no event variant | No libCEC |
+
+## Verification
+
+* `cargo test`: `input_config` (string forms, type strings, name case,
+  `isMappedTo` / `isMappedLike` / `getMappedTo` rules, XML load and write),
+  `cec_input` (singleton, key code names), and `input_manager` through a
+  fake `EventSource` and a recording GUI on the window stack: init and
+  device queries, GUID-then-name lookup, axis dead-zone transitions, hats,
+  buttons, keys and repeats, backspace and text input state, F4 quit,
+  device add / remove including the startup double open, the default
+  keyboard config written byte for byte, merging into an ES-written
+  `es_input.cfg` (keyboard + Xbox 360 pad) byte for byte, and `onfinish`
+  commands run through the shell.
+* `cargo clippy --all-targets -- -D warnings`, `cargo build
+  --no-default-features`, and the armv7 musl release build pass.
+
+[^es-inputconfig]: InputConfig.cpp
+[^es-inputconfig-h]: InputConfig.h
+[^es-inputmanager]: InputManager.cpp
+[^es-inputmanager-h]: InputManager.h
+[^es-cecinput]: CECInput.cpp
+[^es-cecinput-h]: CECInput.h
+[^es-main]: main.cpp
+[^es-filedata]: FileData.cpp
+[^es-textedit]: TextEditComponent.cpp
+[^libcec-types]: libCEC cectypes.h
+[^pugixml-docs]: pugixml manual
+[^backend-native]: Native backend porting notes
