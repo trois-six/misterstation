@@ -21,6 +21,8 @@ pub mod gl_legacy;
 pub mod keycodes;
 #[cfg(feature = "sdl")]
 pub mod sdl;
+#[cfg(feature = "vulkan")]
+pub mod vulkan;
 
 use super::renderer::{Backend, Geometry};
 
