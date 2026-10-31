@@ -1,0 +1,85 @@
+---
+type: Guide
+title: Development — Environment, Checks and Conventions
+description: The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
+tags: [misterstation, development, testing, conventions]
+status: stable
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T23:00:00Z }
+sources:
+  - id: architecture
+    resource: /ARCHITECTURE.md
+    title: Architecture and porting rules
+  - id: okf
+    resource: https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/a1a9aa5d954a24e75389cf54f73d9aefd8b824cb/okf/SPEC.md
+    title: Open Knowledge Format v0.2
+  - id: conventional-commits
+    resource: https://www.conventionalcommits.org/en/v1.0.0/
+    title: Conventional Commits 1.0.0
+---
+
+# Development — Environment, Checks and Conventions
+
+> Part of the [MiSTerStation documentation](/index.md).
+> See also: [Architecture](/ARCHITECTURE.md) · [Porting notes](/porting/) · [Quickstart](/quickstart.md)
+
+# 1. Environment
+
+Debian packages:
+
+```sh
+sudo apt install pkg-config cmake libsdl2-dev \
+  qemu-user qemu-user-binfmt \
+  libvlc-dev \
+  libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev \
+  libcec-dev
+```
+
+Plus Rust (stable), `cargo install cargo-zigbuild` and zig
+(`pip install ziglang`, which provides `python-zig`).
+
+# 2. Feature flags
+
+| Flag | Effect |
+|---|---|
+| `desktop` (default) | Development window, software renderer |
+| `sdl` | SDL2 window, input and audio, linked to the system libSDL2 |
+| `sdl-bundled` | SDL2 built from source and linked statically |
+| `gl` / `gles` | OpenGL 2.1 / OpenGL ES 2.0 renderer |
+| `profiling` | ES's profiling macros |
+
+# 3. Checks
+
+Every change passes:
+
+```sh
+cargo build
+cargo build --no-default-features
+cargo test
+cargo clippy --all-targets -- -D warnings
+CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
+  --target armv7-unknown-linux-musleabihf --no-default-features
+scripts/test-arm.sh
+```
+
+`scripts/test-arm.sh` builds the test suite for the DE10-Nano target and runs
+it under qemu-arm, which catches 32-bit and ARM-specific behavior.
+
+# 4. Porting rules
+
+MiSTerStation is a line-by-line port: every ES function, default and quirk
+is reproduced, and each area keeps porting notes in [`porting/`](/porting/).
+The rules and the mapping of ES's C++ idioms to Rust are in
+[Architecture](/ARCHITECTURE.md)[^architecture].
+
+# 5. Conventions
+
+* Code, comments, documentation and commit messages are in English.
+* Commits follow Conventional Commits[^conventional-commits]:
+  `<type>(<scope>): <description>`.
+* `docs/` is an OKF v0.2 bundle[^okf]: every document carries YAML
+  frontmatter with a `type`, `index.md` and `log.md` follow the spec, and
+  `cargo test` checks conformance (`tests/okf_docs.rs`).
+
+[^architecture]: Architecture and porting rules
+[^okf]: Open Knowledge Format v0.2
+[^conventional-commits]: Conventional Commits 1.0.0

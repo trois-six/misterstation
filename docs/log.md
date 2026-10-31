@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-10-31
+* **Creation**: Added [Features](/features.md), [Quickstart](/quickstart.md), [Development](/development.md) and the [Roadmap](/roadmap.md) for the repository README.
 * **Creation**: Added the [data model porting notes](/porting/app-data.md).
 * **Creation**: Added the [base components and Window porting notes](/porting/core-components-base.md).
 * **Update**: Refreshed the [porting backlog](/porting/follow-ups.md) after the base components merge.

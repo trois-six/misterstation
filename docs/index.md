@@ -2,6 +2,12 @@
 okf_version: "0.2"
 ---
 
+# Product
+
+* [Features](features.md) - The complete feature set MiSTerStation reproduces from EmulationStation, plus the MiSTer FPGA and platform additions, each with its porting status.
+* [Quickstart](quickstart.md) - How to build MiSTerStation for a PC, a GPU board or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
+* [Roadmap](roadmap.md) - The order in which EmulationStation is ported to MiSTerStation, what each wave covers and its status.
+
 # Design
 
 * [Architecture and porting rules](ARCHITECTURE.md) - How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
@@ -9,6 +15,10 @@ okf_version: "0.2"
 # MiSTer FPGA
 
 * [MiSTerStation on MiSTer FPGA](MISTER.md) - How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
+
+# Development
+
+* [Development](development.md) - The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
 
 # Porting notes
 
