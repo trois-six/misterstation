@@ -1,10 +1,10 @@
-# DE10-Nano: dual Cortex-A9 with NEON, hard-float ABI.
+# DE10-Nano: dual Cortex-A9 (NEON, VFPv3), hard-float ABI; target-cpu implies both.
 # Build with: cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features
 [target.armv7-unknown-linux-musleabihf]
-rustflags = ["-C", "target-cpu=cortex-a9", "-C", "target-feature=+neon,+vfp3"]
+rustflags = ["-C", "target-cpu=cortex-a9"]
 
 [target.armv7-unknown-linux-gnueabihf]
-rustflags = ["-C", "target-cpu=cortex-a9", "-C", "target-feature=+neon,+vfp3"]
+rustflags = ["-C", "target-cpu=cortex-a9"]
 
 [env]
 # Feature `sdl-bundled` builds the SDL2 sources shipped by sdl2-sys with
