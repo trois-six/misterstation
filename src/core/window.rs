@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use super::components::help_component::HelpComponent;
 use super::components::image_component::ImageComponent;
-use super::gui_component::{ComponentId, ComponentRef, GuiComponent};
+use super::gui_component::{ComponentId, ComponentRef};
 use super::help_prompt::HelpPrompt;
 use super::help_style::HelpStyle;
 use super::input_config::{Input, InputConfig};
@@ -45,9 +45,8 @@ pub trait InfoPopup {
     fn stop(&mut self);
 }
 
-// Most fields are only read by the rendering half (`window_impl`), which
-// is still being ported.
-#[allow(dead_code)]
+/// The members of ES's `Window`, used by both halves (`window_impl` holds
+/// the rendering and lifecycle code).
 pub(crate) struct WindowState {
     pub(crate) help: Option<Rc<RefCell<HelpComponent>>>,
     pub(crate) background_overlay: Option<Rc<RefCell<ImageComponent>>>,
@@ -197,29 +196,24 @@ pub fn gui_stack() -> Vec<ComponentRef> {
     with(|w| w.gui_stack.iter().map(|(_, g)| g.clone()).collect())
 }
 
-fn dispatch<R>(gui: &ComponentRef, f: impl FnOnce(&mut dyn GuiComponent) -> R) -> R {
-    f(&mut *gui.borrow_mut())
-}
-
 /// `Window::textInput`.
 pub fn text_input(text: &str) {
     if let Some(top) = peek_gui() {
-        dispatch(&top, |g| g.text_input(text));
+        top.borrow_mut().text_input(text);
     }
     flush_deferred();
 }
 
-/// `Window::input`.
+/// `Window::input`: screensaver controls, wake-up, screensaver cancel and
+/// the `Debug` keyboard toggles, then the top GUI.
 pub fn input(config: &InputConfig, input: Input) {
-    window_impl::input(config, input, |top| {
-        dispatch(top, |g| g.input(config, input))
-    });
+    window_impl::input(config, input);
     flush_deferred();
 }
 
 /// `Window::update`.
 pub fn update(delta_time: i32) {
-    window_impl::update(delta_time, |top, dt| dispatch(top, |g| g.update(dt)));
+    window_impl::update(delta_time);
     flush_deferred();
 }
 

@@ -1,67 +1,930 @@
-//! Rendering and lifecycle half of `Window.cpp` (init/deinit, render, help
-//! prompts, loading screen, screensaver, sleep). TODO: port fully; the
-//! dispatch below is the minimal ES behavior needed to run.
+//! The rest of `Window.cpp`: init/deinit, input, update, render, the
+//! loading screen, help prompts, sleep and the screensaver. The GUI stack
+//! bookkeeping (`pushGui`, `removeGui`, `peekGui`) is in `window.rs`.
+//!
+//! Split with the platform layer: ES's `Window::init` starts with
+//! `Renderer::init()` and `Window::deinit` ends with `Renderer::deinit()`.
+//! Here the platform layer owns the display, so it calls
+//! `renderer::init(geometry, backend)` before [`init`] (which fails like ES
+//! when no renderer is installed) and `renderer::deinit()` after
+//! [`deinit`].
+//!
+//! Members ES creates in the constructor (`mHelp`, `mBackgroundOverlay`)
+//! are created on first use. No `RefCell` borrow of the window state is held
+//! while a GUI, the screensaver or the info popup runs.
 
-use super::{gui_stack, peek_gui};
-use crate::core::gui_component::ComponentRef;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, btree_map};
+use std::rc::Rc;
+
+use super::{ScreenSaver, gui_stack, peek_gui, with};
+use crate::app::system_data::SystemDataRef;
+use crate::core::backend::keycodes::{SDLK_g, SDLK_i, SDLK_t};
+use crate::core::backend::keymod;
+use crate::core::components;
+use crate::core::components::help_component::HelpComponent;
+use crate::core::components::image_component::ImageComponent;
+use crate::core::gui_component::GuiComponent;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
-use crate::core::input_config::{Input, InputConfig};
-use crate::core::math::Transform;
+use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
+use crate::core::input_manager;
+use crate::core::math::{self, Transform, Vec3};
+use crate::core::renderer;
+use crate::core::resources::font::{
+    FONT_PATH_REGULAR, Font, font_size_large, font_size_medium, font_size_small,
+};
+use crate::core::resources::resource_manager;
+use crate::core::resources::texture_resource::TextureResource;
+use crate::core::scripting;
+use crate::core::settings;
 
-pub(super) fn input(
-    _config: &InputConfig,
-    _input: Input,
-    dispatch: impl FnOnce(&ComponentRef) -> bool,
-) {
+/// `mHelp` (created like ES's constructor does, on first use).
+fn help() -> Rc<RefCell<HelpComponent>> {
+    if let Some(help) = with(|w| w.help.clone()) {
+        return help;
+    }
+    let help = Rc::new(RefCell::new(HelpComponent::new()));
+    with(|w| w.help = Some(help.clone()));
+    help
+}
+
+/// `mBackgroundOverlay`.
+fn background_overlay() -> Rc<RefCell<ImageComponent>> {
+    if let Some(overlay) = with(|w| w.background_overlay.clone()) {
+        return overlay;
+    }
+    let overlay = Rc::new(RefCell::new(ImageComponent::new()));
+    with(|w| w.background_overlay = Some(overlay.clone()));
+    overlay
+}
+
+fn screen_saver() -> Option<Rc<RefCell<dyn ScreenSaver>>> {
+    with(|w| w.screen_saver.clone())
+}
+
+/// `Window::init`. The renderer must already be initialised by the platform
+/// layer (see the module docs).
+pub fn init() -> bool {
+    if !renderer::with_backend(|b| b.is_some()) {
+        log::error!("Renderer failed to initialize!");
+        return false;
+    }
+
+    resource_manager::reload_all();
+
+    // ES instantiates ImageComponent / TextComponent directly in
+    // ThemeData::makeExtras; register them before any theme is applied.
+    components::register_theme_extras();
+
+    //keep a reference to the default fonts, so they don't keep getting destroyed/recreated
+    if with(|w| w.default_fonts.is_empty()) {
+        let fonts = vec![
+            Font::get(font_size_small() as i32, FONT_PATH_REGULAR),
+            Font::get(font_size_medium() as i32, FONT_PATH_REGULAR),
+            Font::get(font_size_large() as i32, FONT_PATH_REGULAR),
+        ];
+        with(|w| w.default_fonts = fonts);
+    }
+
+    {
+        let overlay = background_overlay();
+        let mut overlay = overlay.borrow_mut();
+        overlay.set_image(":/scroll_gradient.png", false);
+        overlay.set_resize(
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+    }
+
+    // update our help because font sizes probably changed
     if let Some(top) = peek_gui() {
-        dispatch(&top);
+        top.borrow_mut().update_help_prompts();
+    }
+
+    true
+}
+
+/// `Window::deinit`, without the final `Renderer::deinit()` (the platform
+/// layer's, see the module docs).
+pub fn deinit() {
+    // Hide all GUI elements on uninitialisation - this disable
+    for gui in gui_stack() {
+        gui.borrow_mut().on_hide();
+    }
+    resource_manager::unload_all();
+}
+
+/// `Window::input`.
+pub(super) fn input(config: &InputConfig, input: Input) {
+    if let Some(ss) = screen_saver() {
+        let active = ss.borrow_mut().is_screen_saver_active();
+        if active
+            && settings::get_bool("ScreenSaverControls")
+            && ss.borrow_mut().input_during_screensaver(config, input)
+        {
+            with(|w| w.time_since_last_input = 0);
+            return;
+        }
+    }
+
+    if with(|w| w.sleeping) {
+        with(|w| {
+            w.sleeping = false;
+            w.time_since_last_input = 0;
+        });
+        on_wake();
+        return;
+    }
+
+    with(|w| w.time_since_last_input = 0);
+    if input.value != 0 && cancel_screen_saver() {
+        return;
+    }
+
+    let dbg_keyboard_key_press = settings::get_bool("Debug")
+        && config.get_device_id() == DEVICE_KEYBOARD
+        && input.value != 0;
+    if dbg_keyboard_key_press
+        && input.id == SDLK_g
+        && input_manager::get_mod_state() & keymod::LCTRL != 0
+    {
+        // toggle debug grid with Ctrl-G
+        settings::set_bool("DebugGrid", !settings::get_bool("DebugGrid"));
+    } else if dbg_keyboard_key_press
+        && input.id == SDLK_t
+        && input_manager::get_mod_state() & keymod::LCTRL != 0
+    {
+        // toggle TextComponent debug view with Ctrl-T
+        settings::set_bool("DebugText", !settings::get_bool("DebugText"));
+    } else if dbg_keyboard_key_press
+        && input.id == SDLK_i
+        && input_manager::get_mod_state() & keymod::LCTRL != 0
+    {
+        // toggle TextComponent debug view with Ctrl-I
+        settings::set_bool("DebugImage", !settings::get_bool("DebugImage"));
+    } else if let Some(top) = peek_gui() {
+        // this is where the majority of inputs will be consumed: the GuiComponent Stack
+        top.borrow_mut().input(config, input);
     }
 }
 
-pub(super) fn update(delta_time: i32, dispatch: impl FnOnce(&ComponentRef, i32)) {
+/// `Window::update`.
+pub(super) fn update(delta_time: i32) {
+    let mut delta_time = delta_time;
+    let frame_stats = with(|w| {
+        if w.normalize_next_update {
+            w.normalize_next_update = false;
+            if delta_time > w.average_delta_time {
+                delta_time = w.average_delta_time;
+            }
+        }
+
+        w.frame_time_elapsed += delta_time;
+        w.frame_count_elapsed += 1;
+        if w.frame_time_elapsed > 500 {
+            w.average_delta_time = w.frame_time_elapsed / w.frame_count_elapsed;
+            Some((w.frame_time_elapsed, w.frame_count_elapsed))
+        } else {
+            None
+        }
+    });
+
+    if let Some((frame_time_elapsed, frame_count_elapsed)) = frame_stats {
+        if settings::get_bool("DrawFramerate") {
+            let text = framerate_text(frame_time_elapsed, frame_count_elapsed);
+            if let Some(font) = with(|w| w.default_fonts.get(1).cloned()) {
+                let cache = font.build_text_cache_at(&text, 50.0, 50.0, 0xFF00FFFF);
+                with(|w| w.frame_data_text = Some(cache));
+            }
+        }
+
+        with(|w| {
+            w.frame_time_elapsed = 0;
+            w.frame_count_elapsed = 0;
+        });
+    }
+
+    with(|w| {
+        w.time_since_last_input = w.time_since_last_input.wrapping_add_signed(delta_time);
+    });
+
     if let Some(top) = peek_gui() {
-        dispatch(&top, delta_time);
+        top.borrow_mut().update(delta_time);
+    }
+
+    // Update the screensaver
+    if let Some(ss) = screen_saver() {
+        ss.borrow_mut().update(delta_time);
     }
 }
 
+/// The `DrawFramerate` text of `Window::update`.
+fn framerate_text(frame_time_elapsed: i32, frame_count_elapsed: i32) -> String {
+    // vram
+    let texture_vram_usage_mb = TextureResource::get_total_mem_usage() as f32 / 1000.0 / 1000.0;
+    let texture_total_usage_mb = TextureResource::get_total_texture_size() as f32 / 1000.0 / 1000.0;
+    let font_vram_usage_mb = Font::get_total_mem_usage() as f32 / 1000.0 / 1000.0;
+
+    // fps (std::fixed stays on, so the VRAM figures keep 2 decimals)
+    format!(
+        "{:.1}fps, {:.2}ms\nFont VRAM: {:.2} Tex VRAM: {:.2} Tex Max: {:.2}",
+        1000.0f32 * frame_count_elapsed as f32 / frame_time_elapsed as f32,
+        frame_time_elapsed as f32 / frame_count_elapsed as f32,
+        font_vram_usage_mb,
+        texture_vram_usage_mb,
+        texture_total_usage_mb
+    )
+}
+
+/// `Window::render`.
 pub(super) fn render() {
-    let stack = gui_stack();
     let transform = Transform::IDENTITY;
-    if let (Some(bottom), Some(top)) = (stack.first(), stack.last()) {
+
+    let (bottom, top) = with(|w| {
+        w.rendered_help_prompts = false;
+        (
+            w.gui_stack.first().map(|(_, g)| g.clone()),
+            w.gui_stack.last().map(|(_, g)| g.clone()),
+        )
+    });
+
+    // draw only bottom and top of GuiStack (if they are different)
+    if let (Some(bottom), Some(top)) = (bottom, top) {
         bottom.borrow_mut().render(&transform);
-        if !std::rc::Rc::ptr_eq(bottom, top) {
+        if !Rc::ptr_eq(&bottom, &top) {
+            background_overlay().borrow_mut().render(&transform);
             top.borrow_mut().render(&transform);
+        }
+    }
+
+    if !with(|w| w.rendered_help_prompts) {
+        help().borrow_mut().render(&transform);
+    }
+
+    if settings::get_bool("DrawFramerate") {
+        with(|w| {
+            if let (Some(cache), Some(font)) = (&w.frame_data_text, w.default_fonts.get(1)) {
+                renderer::set_matrix(&Transform::IDENTITY);
+                font.render_text_cache(Some(cache));
+            }
+        });
+    }
+
+    let screensaver_time = settings::get_int("ScreenSaverTime") as u32;
+    if with(|w| w.time_since_last_input) >= screensaver_time && screensaver_time != 0 {
+        start_screen_saver(None);
+    }
+
+    // Always call the screensaver render function regardless of whether the screensaver is active
+    // or not because it may perform a fade on transition
+    render_screen_saver();
+
+    if let Some(info_popup) = with(|w| w.info_popup.clone()) {
+        info_popup.borrow_mut().render(&transform);
+    }
+
+    let time_since_last_input = with(|w| w.time_since_last_input);
+    if time_since_last_input >= screensaver_time && screensaver_time != 0 {
+        let system_sleep_time = settings::get_int("SystemSleepTime") as u32;
+        if !is_processing()
+            && with(|w| w.allow_sleep)
+            && system_sleep_time != 0
+            && time_since_last_input >= system_sleep_time
+        {
+            with(|w| w.sleeping = true);
+            on_sleep();
+        }
+    }
+
+    // Mark the end of a frame for the texture cache so its eviction logic can
+    // distinguish textures that were just rendered from older entries.
+    TextureResource::next_bind_generation();
+}
+
+/// `Window::renderLoadingScreen(text, percent = -1, opacity = 255)`.
+pub fn render_loading_screen(text: &str, percent: f32, opacity: u8) {
+    let mut trans = Transform::IDENTITY;
+    renderer::set_matrix(&trans);
+    let sw = renderer::get_screen_width();
+    let sh = renderer::get_screen_height();
+    renderer::draw_rect(0.0, 0.0, sw as f32, sh as f32, 0x000000FF, 0x000000FF);
+
+    if percent >= 0.0 {
+        let base_height = 0.04f32;
+
+        // ES quirk (kept): integer divisions of the screen size
+        let w = (sw / 2) as f32;
+        let h = sh as f32 * base_height;
+
+        let x = (sw / 2) as f32 - w / 2.0;
+        let y = sh as f32 - ((sh * 3) as f32 * base_height);
+
+        let opacity = u32::from(opacity);
+        renderer::draw_rect(x, y, w, h, 0x25252500 | opacity, 0x25252500 | opacity);
+        renderer::draw_rect(
+            x,
+            y,
+            w * percent,
+            h,
+            0x006C9E00 | opacity,
+            0x006C9E00 | opacity,
+        ); // 0xFFFFFFFF
+    }
+
+    let mut splash = ImageComponent::new_ex(true, true);
+    splash.set_resize(sw as f32 * 0.6, 0.0);
+    splash.set_image(":/splash.svg", false);
+    let splash_size = splash.get_size();
+    splash.set_position(
+        (sw as f32 - splash_size.x) / 2.0,
+        (sh as f32 - splash_size.y) / 2.0 * 0.6,
+        0.0,
+    );
+    splash.render(&trans);
+
+    // ES throws (std::out_of_range) when init() hasn't loaded the default
+    // fonts; the text is skipped instead.
+    if let Some(font) = with(|w| w.default_fonts.get(1).cloned()) {
+        let cache = font.build_text_cache_at(text, 0.0, 0.0, 0x656565FF);
+
+        let x = math::round((sw as f32 - cache.metrics.size.x) / 2.0);
+        let y = math::round(sh as f32 * 0.78);
+        trans.translate(Vec3::new(x, y, 0.0));
+        renderer::set_matrix(&trans);
+        font.render_text_cache(Some(&cache));
+    } else {
+        log::error!("Window::renderLoadingScreen: default fonts not loaded");
+    }
+
+    renderer::swap_buffers();
+}
+
+/// `Window::renderHelpPromptsEarly`: used to render HelpPrompts before a
+/// fade.
+pub fn render_help_prompts_early() {
+    help().borrow_mut().render(&Transform::IDENTITY);
+    with(|w| w.rendered_help_prompts = true);
+}
+
+/// The order `setHelpPrompts` sorts prompts by.
+const PROMPT_ORDER: [&str; 11] = [
+    "up/down/left/right",
+    "up/down",
+    "left/right",
+    "a",
+    "b",
+    "x",
+    "y",
+    "l",
+    "r",
+    "start",
+    "select",
+];
+
+/// `Window::setHelpPrompts`.
+pub(super) fn set_help_prompts(prompts: &[HelpPrompt], style: &HelpStyle) {
+    let add_prompts = merge_help_prompts(prompts);
+
+    let help = help();
+    let mut help = help.borrow_mut();
+    help.clear_prompts();
+    help.set_style(style);
+    help.set_prompts(&add_prompts);
+}
+
+/// The dedup / dpad merge / sort part of `Window::setHelpPrompts`.
+pub(crate) fn merge_help_prompts(prompts: &[HelpPrompt]) -> Vec<HelpPrompt> {
+    let mut add_prompts: Vec<HelpPrompt> = Vec::new();
+
+    let mut input_seen_map: BTreeMap<&str, bool> = BTreeMap::new();
+    let mut mapped_to_seen_map: BTreeMap<&str, usize> = BTreeMap::new();
+    for it in prompts {
+        // only add it if the same icon hasn't already been added
+        if let btree_map::Entry::Vacant(e) = input_seen_map.entry(it.0.as_str()) {
+            e.insert(true);
+            // this symbol hasn't been seen yet, what about the action name?
+            if let Some(&mapped_to) = mapped_to_seen_map.get(it.1.as_str()) {
+                // yes, it has!
+
+                // can we combine? (dpad only)
+                if (it.0 == "up/down" && add_prompts[mapped_to].0 != "left/right")
+                    || (it.0 == "left/right" && add_prompts[mapped_to].0 != "up/down")
+                {
+                    // yes!
+                    add_prompts[mapped_to].0 = "up/down/left/right".to_owned();
+                    // don't need to add this to addPrompts since we just merged
+                } else {
+                    // no, we can't combine!
+                    add_prompts.push(it.clone());
+                }
+            } else {
+                // no, it hasn't!
+                mapped_to_seen_map.insert(it.1.as_str(), add_prompts.len());
+                add_prompts.push(it.clone());
+            }
+        }
+    }
+
+    // sort prompts so it goes [dpad_all] [dpad_u/d] [dpad_l/r] [a/b/x/y/l/r] [start/select]
+    //
+    // ES quirk: the comparator is `aVal > bVal`, so the order is actually
+    // the reverse of the comment, and unknown buttons rank like
+    // "up/down/left/right" (0). libstdc++'s std::sort is an insertion sort
+    // (stable) for the few prompts a screen has; `sort_by` is stable too.
+    let val = |p: &HelpPrompt| PROMPT_ORDER.iter().position(|m| *m == p.0).unwrap_or(0);
+    add_prompts.sort_by_key(|a| std::cmp::Reverse(val(a)));
+
+    add_prompts
+}
+
+/// `Window::onSleep`.
+fn on_sleep() {
+    if settings::get_bool("Windowed") {
+        log::info!("running windowed. No further onSleep() processing.");
+        return;
+    }
+
+    let got_errors = scripting::fire_event("sleep", &[]);
+
+    if got_errors == 0 && with(|w| w.render_screen_saver) {
+        if let Some(ss) = screen_saver() {
+            ss.borrow_mut().stop_screen_saver(false);
+            with(|w| w.render_screen_saver = false);
         }
     }
 }
 
-pub(super) fn set_help_prompts(_prompts: &[HelpPrompt], _style: &HelpStyle) {}
-
-pub fn init() -> bool {
-    todo!("port Window::init")
+/// `Window::onWake`.
+fn on_wake() {
+    scripting::fire_event("wake", &[]);
 }
 
-pub fn deinit() {
-    todo!("port Window::deinit")
+/// `Window::isProcessing`: true if at least one component on the stack is
+/// processing.
+fn is_processing() -> bool {
+    gui_stack().iter().any(|c| c.borrow().is_processing())
 }
 
-pub fn render_help_prompts_early() {
-    todo!("port Window::renderHelpPromptsEarly")
+/// `Window::startScreenSaver`.
+pub fn start_screen_saver(system: Option<SystemDataRef>) {
+    let Some(ss) = screen_saver() else {
+        return;
+    };
+    if !with(|w| w.render_screen_saver) {
+        scripting::fire_event("screensaver-start", &[]);
+        // Tell the GUI components the screensaver is starting
+        for gui in gui_stack() {
+            gui.borrow_mut().on_screen_saver_activate();
+        }
+
+        ss.borrow_mut().start_screen_saver(system);
+        with(|w| w.render_screen_saver = true);
+    }
 }
 
-pub fn render_loading_screen(_text: &str, _percent: f32, _opacity: u8) {
-    todo!("port Window::renderLoadingScreen")
-}
-
-pub fn render_screen_saver() {
-    todo!("port Window::renderScreenSaver")
-}
-
-pub fn start_screen_saver(_system: Option<crate::app::system_data::SystemDataRef>) {
-    todo!("port Window::startScreenSaver")
-}
-
+/// `Window::cancelScreenSaver`.
 pub fn cancel_screen_saver() -> bool {
-    todo!("port Window::cancelScreenSaver")
+    let Some(ss) = screen_saver() else {
+        return false;
+    };
+    if with(|w| w.render_screen_saver) {
+        ss.borrow_mut().stop_screen_saver(false);
+        with(|w| w.render_screen_saver = false);
+        scripting::fire_event("screensaver-stop", &[]);
+
+        // Tell the GUI components the screensaver has stopped
+        for gui in gui_stack() {
+            gui.borrow_mut().on_screen_saver_deactivate();
+        }
+
+        return true;
+    }
+
+    false
+}
+
+/// `Window::renderScreenSaver`.
+pub fn render_screen_saver() {
+    if let Some(ss) = screen_saver() {
+        ss.borrow_mut().render_screen_saver();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::file_data::FileDataRef;
+    use crate::core::backend::keycodes::{SDLK_a, SDLK_g};
+    use crate::core::backend::{Event, EventSource, JoystickId, JoystickInfo};
+    use crate::core::components::test_util::{self, Recorder};
+    use crate::core::gui_component::{self as gc, GuiComponentBase};
+    use crate::core::input_config::InputType;
+    use crate::core::window;
+
+    type Log = Rc<RefCell<Vec<String>>>;
+
+    struct TestGui {
+        base: GuiComponentBase,
+        name: &'static str,
+        log: Log,
+        prompts: Vec<HelpPrompt>,
+        processing: bool,
+    }
+
+    impl GuiComponent for TestGui {
+        fn base(&self) -> &GuiComponentBase {
+            &self.base
+        }
+        fn base_mut(&mut self) -> &mut GuiComponentBase {
+            &mut self.base
+        }
+        fn input(&mut self, _config: &InputConfig, input: Input) -> bool {
+            self.log
+                .borrow_mut()
+                .push(format!("{} input {}={}", self.name, input.id, input.value));
+            true
+        }
+        fn update(&mut self, delta_time: i32) {
+            self.log
+                .borrow_mut()
+                .push(format!("{} update {delta_time}", self.name));
+        }
+        fn render(&mut self, _parent_trans: &Transform) {
+            self.log.borrow_mut().push(format!("{} render", self.name));
+        }
+        fn on_screen_saver_activate(&mut self) {
+            self.log.borrow_mut().push(format!("{} ss-on", self.name));
+        }
+        fn on_screen_saver_deactivate(&mut self) {
+            self.log.borrow_mut().push(format!("{} ss-off", self.name));
+        }
+        fn on_hide(&mut self) {
+            self.log.borrow_mut().push(format!("{} hide", self.name));
+        }
+        fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+            self.prompts.clone()
+        }
+        fn is_processing(&self) -> bool {
+            self.processing
+        }
+    }
+
+    fn push(name: &'static str, log: &Log, prompts: &[(&str, &str)]) -> Rc<RefCell<TestGui>> {
+        let gui = gc::make(TestGui {
+            base: GuiComponentBase::new(),
+            name,
+            log: log.clone(),
+            prompts: prompts
+                .iter()
+                .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+                .collect(),
+            processing: false,
+        });
+        window::push_gui(gc::as_ref(&gui));
+        window::flush_deferred();
+        gui
+    }
+
+    struct FakeSaver {
+        log: Log,
+        active: bool,
+        consume: bool,
+    }
+
+    impl ScreenSaver for FakeSaver {
+        fn start_screen_saver(&mut self, _system: Option<SystemDataRef>) {
+            self.log.borrow_mut().push("saver start".into());
+        }
+        fn stop_screen_saver(&mut self, _to_resume: bool) {
+            self.log.borrow_mut().push("saver stop".into());
+        }
+        fn render_screen_saver(&mut self) {}
+        fn allow_sleep(&mut self) -> bool {
+            true
+        }
+        fn update(&mut self, delta_time: i32) {
+            self.log
+                .borrow_mut()
+                .push(format!("saver update {delta_time}"));
+        }
+        fn is_screen_saver_active(&mut self) -> bool {
+            self.active
+        }
+        fn get_current_game(&mut self) -> Option<FileDataRef> {
+            None
+        }
+        fn select_game(&mut self, _launch: bool) {}
+        fn input_during_screensaver(&mut self, _config: &InputConfig, _input: Input) -> bool {
+            self.consume
+        }
+    }
+
+    struct CtrlSource;
+
+    impl EventSource for CtrlSource {
+        fn poll_event(&mut self) -> Option<Event> {
+            None
+        }
+        fn wait_event_timeout(&mut self, _timeout_ms: i32) -> Option<Event> {
+            None
+        }
+        fn num_joysticks(&mut self) -> i32 {
+            0
+        }
+        fn open_joystick(&mut self, _device_index: i32) -> Option<JoystickInfo> {
+            None
+        }
+        fn close_joystick(&mut self, _id: JoystickId) {}
+        fn joystick_axis(&mut self, _id: JoystickId, _axis: i32) -> i16 {
+            0
+        }
+        fn mod_state(&mut self) -> u16 {
+            keymod::LCTRL
+        }
+        fn set_text_input(&mut self, _enabled: bool) {}
+    }
+
+    fn keyboard() -> InputConfig {
+        InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1")
+    }
+
+    fn key(id: i32, value: i32) -> Input {
+        Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, true)
+    }
+
+    fn take(log: &Log) -> Vec<String> {
+        std::mem::take(&mut *log.borrow_mut())
+    }
+
+    fn p(a: &str, b: &str) -> HelpPrompt {
+        (a.to_owned(), b.to_owned())
+    }
+
+    #[test]
+    fn help_prompts_dedup_merge_and_sort() {
+        let merged = merge_help_prompts(&[
+            p("up/down", "choose"),
+            p("left/right", "choose"),
+            p("a", "launch"),
+            p("a", "duplicate"),
+            p("b", "back"),
+            p("x", "back"),
+            p("select", "options"),
+            p("start", "menu"),
+            p("hotkey", "foo"),
+        ]);
+        // ES quirk: descending order of the table; up/down + left/right with
+        // the same action are not merged (the existing entry is up/down)
+        assert_eq!(
+            merged,
+            [
+                p("select", "options"),
+                p("start", "menu"),
+                p("x", "back"),
+                p("b", "back"),
+                p("a", "launch"),
+                p("left/right", "choose"),
+                p("up/down", "choose"),
+                p("hotkey", "foo"),
+            ]
+        );
+        // ES quirk: a dpad prompt sharing its action with a button replaces
+        // that button's icon with the full dpad
+        assert_eq!(
+            merge_help_prompts(&[p("a", "select"), p("up/down", "select")]),
+            [p("up/down/left/right", "select")]
+        );
+        assert_eq!(
+            merge_help_prompts(&[p("left/right", "x"), p("left/right", "y")]),
+            [p("left/right", "x")]
+        );
+    }
+
+    #[test]
+    fn pushed_gui_prompts_reach_the_help_bar() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        renderer::set_screen_size(1280, 720);
+        let log = Log::default();
+        let gui = push("a", &log, &[("b", "back"), ("a", "ok")]);
+        assert_eq!(help().borrow().prompts(), [p("b", "back"), p("a", "ok")]);
+        assert!(help().borrow().grid().is_some());
+        window::remove_gui(gui.borrow().id());
+        window::flush_deferred();
+    }
+
+    #[test]
+    fn input_goes_to_the_top_gui_unless_sleeping_or_screensaver() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        let log = Log::default();
+        let _bottom = push("bottom", &log, &[]);
+        let _top = push("top", &log, &[]);
+        let cfg = keyboard();
+
+        window::input(&cfg, key(SDLK_a, 1));
+        assert_eq!(take(&log), ["top input 97=1"]);
+
+        // waking up eats the input
+        with(|w| {
+            w.sleeping = true;
+            w.time_since_last_input = 500;
+        });
+        window::input(&cfg, key(SDLK_a, 1));
+        assert!(take(&log).is_empty());
+        assert!(!window::is_sleeping());
+        assert_eq!(with(|w| w.time_since_last_input), 0);
+
+        // an active screensaver with controls consumes it
+        let saver = Rc::new(RefCell::new(FakeSaver {
+            log: log.clone(),
+            active: true,
+            consume: true,
+        }));
+        window::set_screen_saver(saver.clone());
+        window::input(&cfg, key(SDLK_a, 1));
+        assert!(take(&log).is_empty());
+
+        // a running screensaver is cancelled by a press, not a release
+        saver.borrow_mut().consume = false;
+        start_screen_saver(None);
+        assert_eq!(take(&log), ["bottom ss-on", "top ss-on", "saver start"]);
+        window::input(&cfg, key(SDLK_a, 0));
+        assert_eq!(take(&log), ["top input 97=0"]);
+        window::input(&cfg, key(SDLK_a, 1));
+        assert_eq!(take(&log), ["saver stop", "bottom ss-off", "top ss-off"]);
+        assert!(!cancel_screen_saver());
+    }
+
+    #[test]
+    fn debug_keyboard_toggles_with_left_ctrl() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        input_manager::init(Box::new(CtrlSource));
+        let log = Log::default();
+        let _gui = push("gui", &log, &[]);
+        let cfg = keyboard();
+
+        // Debug off: Ctrl-G goes to the GUI
+        window::input(&cfg, key(SDLK_g, 1));
+        assert_eq!(take(&log), ["gui input 103=1"]);
+
+        settings::set_bool("Debug", true);
+        let grid = settings::get_bool("DebugGrid");
+        window::input(&cfg, key(SDLK_g, 1));
+        assert!(take(&log).is_empty());
+        assert_eq!(settings::get_bool("DebugGrid"), !grid);
+        // releases are not toggles
+        window::input(&cfg, key(SDLK_g, 0));
+        assert_eq!(take(&log), ["gui input 103=0"]);
+        window::input(&cfg, key(SDLK_g, 1));
+        assert_eq!(settings::get_bool("DebugGrid"), grid);
+        let text = settings::get_bool("DebugText");
+        window::input(&cfg, key(SDLK_t, 1));
+        assert_eq!(settings::get_bool("DebugText"), !text);
+        window::input(&cfg, key(SDLK_t, 1));
+        let image = settings::get_bool("DebugImage");
+        window::input(&cfg, key(SDLK_i, 1));
+        assert_eq!(settings::get_bool("DebugImage"), !image);
+        window::input(&cfg, key(SDLK_i, 1));
+        settings::set_bool("Debug", false);
+
+        drop(input_manager::deinit());
+    }
+
+    #[test]
+    fn update_normalizes_delta_and_feeds_gui_and_screensaver() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        let log = Log::default();
+        let _gui = push("gui", &log, &[]);
+        window::set_screen_saver(Rc::new(RefCell::new(FakeSaver {
+            log: log.clone(),
+            active: false,
+            consume: false,
+        })));
+
+        // average starts at 10
+        window::normalize_next_update();
+        window::update(100);
+        assert_eq!(take(&log), ["gui update 10", "saver update 10"]);
+        window::update(100);
+        assert_eq!(with(|w| w.time_since_last_input), 110);
+        // > 500ms: average over the frames, counters reset
+        for _ in 0..4 {
+            window::update(100);
+        }
+        assert_eq!(with(|w| w.average_delta_time), (10 + 5 * 100) / 6);
+        assert_eq!(
+            with(|w| (w.frame_time_elapsed, w.frame_count_elapsed)),
+            (0, 0)
+        );
+        assert!(with(|w| w.frame_data_text.is_none()));
+        window::normalize_next_update();
+        take(&log);
+        window::update(1000);
+        assert_eq!(take(&log), ["gui update 85", "saver update 85"]);
+    }
+
+    #[test]
+    fn framerate_text_format() {
+        let text = framerate_text(600, 36);
+        assert!(text.starts_with("60.0fps, 16.67ms\nFont VRAM: "), "{text}");
+        assert!(text.contains(" Tex VRAM: ") && text.contains(" Tex Max: "));
+    }
+
+    #[test]
+    fn render_layers_screensaver_and_sleep() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(1280, 720);
+        assert!(init());
+        let log = Log::default();
+        let bottom = push("bottom", &log, &[]);
+        window::render();
+        assert_eq!(take(&log), ["bottom render"]);
+        let _top = push("top", &log, &[]);
+        window::render();
+        assert_eq!(take(&log), ["bottom render", "top render"]);
+        // the background overlay sits between bottom and top
+        let frame = rec.frame();
+        assert!(frame.iter().any(|c| c.texture.is_some()));
+
+        window::set_screen_saver(Rc::new(RefCell::new(FakeSaver {
+            log: log.clone(),
+            active: false,
+            consume: false,
+        })));
+        settings::set_int("ScreenSaverTime", 1000);
+        settings::set_int("SystemSleepTime", 2000);
+        with(|w| w.time_since_last_input = 999);
+        window::render();
+        assert_eq!(take(&log), ["bottom render", "top render"]);
+        with(|w| w.time_since_last_input = 1000);
+        window::render();
+        assert_eq!(
+            take(&log),
+            [
+                "bottom render",
+                "top render",
+                "bottom ss-on",
+                "top ss-on",
+                "saver start"
+            ]
+        );
+        // a processing GUI prevents sleep
+        bottom.borrow_mut().processing = true;
+        with(|w| w.time_since_last_input = 2000);
+        window::render();
+        assert!(!window::is_sleeping());
+        bottom.borrow_mut().processing = false;
+        window::set_allow_sleep(false);
+        window::render();
+        assert!(!window::is_sleeping());
+        window::set_allow_sleep(true);
+        take(&log);
+        window::render();
+        assert!(window::is_sleeping());
+        // onSleep stops the screensaver once the sleep scripts succeeded
+        assert_eq!(take(&log), ["bottom render", "top render", "saver stop"]);
+        assert!(!with(|w| w.render_screen_saver));
+
+        settings::set_int("ScreenSaverTime", 5 * settings::ONE_MINUTE_IN_MS);
+        settings::set_int("SystemSleepTime", 0);
+
+        deinit();
+        assert_eq!(take(&log), ["bottom hide", "top hide"]);
+    }
+
+    #[test]
+    fn init_needs_a_renderer() {
+        assert!(!init());
+    }
+
+    #[test]
+    fn loading_screen_layout() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(1280, 720);
+        assert!(init());
+        render_loading_screen("LOADING", 0.5, 255);
+        let frame = rec.0.borrow_mut().pop().unwrap();
+        let rect = |i: usize| {
+            let v = &frame[i].verts;
+            (v[0].pos.x, v[0].pos.y, v[3].pos.x, v[3].pos.y, v[0].col)
+        };
+        assert_eq!(rect(0), (0.0, 0.0, 1280.0, 720.0, 0x000000FF));
+        // y = 720 - 720 * 3 * 0.04 = 633.6, h = 28.8
+        assert_eq!(rect(1), (320.0, 634.0, 960.0, 662.0, 0x252525FF));
+        assert_eq!(rect(2), (320.0, 634.0, 640.0, 662.0, 0x006C9EFF));
+        // the splash, 60% of the screen width, then the text glyphs
+        let splash = &frame[3].verts;
+        assert_eq!(splash[3].pos.x - splash[0].pos.x, 768.0);
+        assert!(frame.len() > 4);
+        let text_y = frame[4]
+            .verts
+            .iter()
+            .map(|v| v.pos.y)
+            .fold(f32::MAX, f32::min);
+        assert!(text_y >= 561.0, "{text_y}");
+    }
 }
