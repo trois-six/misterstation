@@ -143,6 +143,7 @@ frontmatter as a table) and points to `docs/` for the details.
 Every change must pass:
 
 ```sh
+cargo fmt --check
 cargo build
 cargo build --no-default-features
 cargo test

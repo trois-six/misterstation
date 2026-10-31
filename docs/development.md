@@ -54,6 +54,7 @@ Plus Rust (stable), `cargo install cargo-zigbuild` and zig
 Every change passes:
 
 ```sh
+cargo fmt --check
 cargo build
 cargo build --no-default-features
 cargo test

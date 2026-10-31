@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-10-31
+* **Update**: Added `cargo fmt --check` to the checks in [Development](/development.md).
 * **Creation**: Added the [HDMI-CEC input porting notes](/porting/core-cec.md); updated features, development and the porting backlog.
 * **Creation**: Added [Features](/features.md), [Quickstart](/quickstart.md), [Development](/development.md) and the [Roadmap](/roadmap.md) for the repository README.
 * **Creation**: Added the [data model porting notes](/porting/app-data.md).
