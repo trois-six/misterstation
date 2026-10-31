@@ -1,6 +1,8 @@
 # Directory Update Log
 
 ## 2026-10-31
+* **Creation**: Added the [resources, textures and fonts porting notes](/porting/core-resources.md).
+* **Update**: Documented the FreeType and ring exceptions to the C-dependency rule in the [architecture](/ARCHITECTURE.md); refreshed the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [input porting notes](/porting/core-input.md).
 * **Creation**: Added the [ThemeData porting notes](/porting/core-theme.md).
 * **Update**: Added ThemeData follow-ups to the [porting backlog](/porting/follow-ups.md).

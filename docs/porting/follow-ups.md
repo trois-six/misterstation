@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T18:20:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T21:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -18,6 +18,9 @@ sources:
   - id: core-theme
     resource: /porting/core-theme.md
     title: ThemeData porting notes
+  - id: core-input
+    resource: /porting/core-input.md
+    title: Input porting notes
   - id: mister
     resource: /porting/mister.md
     title: MiSTer integration porting notes
@@ -45,7 +48,6 @@ sources:
 
 | Gap | ES behavior | Fix |
 |---|---|---|
-| `ThemeData` copies `ResourceManager::fileExists` / `getResourcePath` as private helpers[^core-theme] | Calls `ResourceManager` | Switch to `core::resources::resource_manager` once merged (wave 2) |
 | `make_extras` needs factories registered for `image` and `text`[^core-theme] | Instantiates `ImageComponent` / `TextComponent` directly | ImageComponent/TextComponent ports call `register_extra_factory`; startup registers them before theming (wave 3) |
 | Unknown extra element types are logged and skipped[^core-theme] | Null-pointer crash | Kept as a deliberate safety deviation |
 
@@ -55,6 +57,12 @@ sources:
 |---|---|---|
 | Text input is on at startup and cannot be queried[^backend-native] | SDL starts with text input enabled | `InputManager` port must assume it is on (wave 2) |
 | evdev keycodes always use the US keymap[^backend-native] | SDL under X11 follows the desktop layout | Only affects the evdev/desktop backends; SDL backend is exact |
+
+# Input (CEC)
+
+| Gap | ES behavior | Fix |
+|---|---|---|
+| `cec_input::get_key_code_string` table written from libCEC's `cectypes.h` without a local copy to diff against[^core-input] | libCEC key names | Diff against libCEC's `cectypes.h` |
 
 # Utilities
 
@@ -69,3 +77,4 @@ sources:
 [^core-utils]: Core utilities porting notes
 [^mister]: MiSTer integration porting notes
 [^core-theme]: ThemeData porting notes
+[^core-input]: Input porting notes

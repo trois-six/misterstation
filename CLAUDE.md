@@ -4,7 +4,7 @@ title: MiSTerStation project rules
 description: Mandatory rules for anyone, human or agent, working on MiSTerStation, a line-by-line Rust port of EmulationStation for emulators and MiSTer FPGA.
 tags: [rules, porting, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T17:49:36Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T21:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -44,7 +44,9 @@ Primary target: **Terasic DE10-Nano** under MiSTer Linux: dual Cortex-A9
 work ES doesn't do, no per-frame allocations in hot paths, bounded
 memory (`MaxVRAM`), no extra file reads or stats, lazy/async loading kept.
 C dependencies only behind feature flags and only if they cross-compile
-for ARMv7.
+for ARMv7. Exceptions, built from bundled sources and statically linked
+because ES cannot work without them: FreeType (text layout depends on its
+exact glyph metrics) and `ring` (TLS for scrapers).
 
 # Porting rules
 
