@@ -1,1 +1,390 @@
-//! Port of `es-core/src/guis/GuiTextEditPopup`. TODO: not ported yet.
+//! Port of `es-core/src/guis/GuiTextEditPopup.{h,cpp}`.
+//!
+//! A popup with a title, a single or multi-line [`TextEditComponent`] and
+//! OK / CANCEL buttons. OK calls the callback with the edited text, then
+//! closes the popup (`delete this`, here [`window::remove_gui`]).
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use crate::core::components::button_component::ButtonComponent;
+use crate::core::components::component_grid::ComponentGrid;
+use crate::core::components::component_grid::grid_flags::{BORDER_BOTTOM, BORDER_TOP, UpdateType};
+use crate::core::components::menu_component::make_button_grid;
+use crate::core::components::nine_patch_component::NinePatchComponent;
+use crate::core::components::text_component::TextComponent;
+use crate::core::components::text_edit_component::TextEditComponent;
+use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
+use crate::core::help_prompt::HelpPrompt;
+use crate::core::input_config::{Input, InputConfig};
+use crate::core::math::{Vec2, Vec2i, Vec3};
+use crate::core::renderer;
+use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font, font_size_large};
+use crate::core::utils::string_util;
+use crate::core::window;
+
+/// `std::function<void(const std::string&)>`: receives the edited text.
+pub type OkCallback = Rc<dyn Fn(&str)>;
+
+/// `class GuiTextEditPopup`.
+pub struct GuiTextEditPopup {
+    base: GuiComponentBase,
+
+    background: Rc<RefCell<NinePatchComponent>>,
+    grid: Rc<RefCell<ComponentGrid>>,
+
+    title: Rc<RefCell<TextComponent>>,
+    text: Rc<RefCell<TextEditComponent>>,
+    button_grid: Rc<RefCell<ComponentGrid>>,
+
+    multi_line: bool,
+}
+
+impl GuiTextEditPopup {
+    /// `GuiTextEditPopup(window, title, initValue, okCallback, multiLine)`
+    /// with ES's default accept button text, "OK".
+    pub fn new(title: &str, init_value: &str, ok_callback: OkCallback, multi_line: bool) -> Self {
+        Self::new_ex(title, init_value, ok_callback, multi_line, "OK")
+    }
+
+    /// `GuiTextEditPopup(window, title, initValue, okCallback, multiLine,
+    /// acceptBtnText)`.
+    ///
+    /// The callback runs while the popup is still on the window stack and
+    /// being dispatched to (ES calls it before `delete this`).
+    pub fn new_ex(
+        title: &str,
+        init_value: &str,
+        ok_callback: OkCallback,
+        multi_line: bool,
+        accept_btn_text: &str,
+    ) -> Self {
+        let mut base = GuiComponentBase::new();
+        let id = base.id();
+        let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
+        let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 3)));
+
+        base.add_child(background.clone());
+        base.add_child(grid.clone());
+
+        let title = gui_component::make(TextComponent::with_text(
+            &string_util::to_upper(title),
+            Font::get(font_size_large() as i32, Font::get_default_path()),
+            0x555555FF,
+            Alignment::Center,
+        ));
+
+        let text = gui_component::make(TextEditComponent::new());
+        text.borrow_mut().set_value(init_value);
+
+        if !multi_line {
+            text.borrow_mut().set_cursor(init_value.len());
+        }
+
+        let ok_text = text.clone();
+        let buttons = vec![
+            gui_component::make(ButtonComponent::new(
+                accept_btn_text,
+                accept_btn_text,
+                Some(Rc::new(move || {
+                    let value = ok_text.borrow().get_value();
+                    ok_callback(&value);
+                    // delete this
+                    window::remove_gui(id);
+                })),
+            )),
+            gui_component::make(ButtonComponent::new(
+                "CANCEL",
+                "discard changes",
+                Some(Rc::new(move || window::remove_gui(id))),
+            )),
+        ];
+
+        let button_grid = make_button_grid(&buttons);
+
+        {
+            let mut g = grid.borrow_mut();
+            g.set_entry(title.clone(), Vec2i::new(0, 0), false, true);
+            g.set_entry_ex(
+                text.clone(),
+                Vec2i::new(0, 1),
+                true,
+                false,
+                Vec2i::new(1, 1),
+                BORDER_TOP | BORDER_BOTTOM,
+                UpdateType::Always,
+            );
+            g.set_entry(button_grid.clone(), Vec2i::new(0, 2), true, false);
+        }
+
+        let mut text_height = text.borrow().get_font().get_height(DEFAULT_LINE_SPACING);
+        if multi_line {
+            text_height *= 6.0;
+        }
+        text.borrow_mut().set_size(0.0, text_height);
+
+        let title_height = title_font_height(&title);
+        let button_grid_height = button_grid.borrow().get_size().y;
+        let mut popup = Self {
+            base,
+            background,
+            grid,
+            title,
+            text,
+            button_grid,
+            multi_line,
+        };
+        popup.set_size(
+            renderer::get_screen_width() as f32 * 0.5,
+            title_height + text_height + button_grid_height + 40.0,
+        );
+        let size = popup.get_size();
+        popup.set_position(
+            (renderer::get_screen_width() as f32 - size.x) / 2.0,
+            (renderer::get_screen_height() as f32 - size.y) / 2.0,
+            0.0,
+        );
+        popup
+    }
+
+    /// `mText`.
+    pub fn text(&self) -> &Rc<RefCell<TextEditComponent>> {
+        &self.text
+    }
+
+    /// `mMultiLine`.
+    pub fn is_multi_line(&self) -> bool {
+        self.multi_line
+    }
+}
+
+/// `mTitle->getFont()->getHeight()`.
+fn title_font_height(title: &Rc<RefCell<TextComponent>>) -> f32 {
+    title
+        .borrow()
+        .get_font()
+        .map_or(0.0, |f| f.get_height(DEFAULT_LINE_SPACING))
+}
+
+impl GuiComponent for GuiTextEditPopup {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn on_size_changed(&mut self) {
+        let size = self.base.size();
+        self.background
+            .borrow_mut()
+            .fit_to(size, Vec3::ZERO, Vec2::new(-32.0, -32.0));
+
+        {
+            let mut text = self.text.borrow_mut();
+            let h = text.get_size().y;
+            text.set_size(size.x - 40.0, h);
+        }
+
+        // update grid
+        let title_height = title_font_height(&self.title);
+        let button_grid_height = self.button_grid.borrow().get_size().y;
+        let mut grid = self.grid.borrow_mut();
+        grid.set_row_height_perc(0, title_height / size.y, true);
+        grid.set_row_height_perc(2, button_grid_height / size.y, true);
+        grid.set_size_v(size);
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        // GuiComponent::input
+        for c in &self.base.children {
+            if c.borrow_mut().input(config, input) {
+                return true;
+            }
+        }
+
+        // pressing back when not text editing closes us
+        if config.is_mapped_to("b", input) && input.value != 0 {
+            // delete this
+            window::remove_gui(self.id());
+            return true;
+        }
+
+        false
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        let mut prompts = self.grid.borrow_mut().get_help_prompts();
+        prompts.push(("b".to_owned(), "back".to_owned()));
+        prompts
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::core::backend::keycodes::{
+        SDLK_DOWN, SDLK_ESCAPE, SDLK_RETURN, SDLK_RIGHT, SDLK_UP,
+    };
+    use crate::core::components::test_util;
+    use crate::core::gui_component::ComponentId;
+    use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
+
+    type Log = Rc<RefCell<Vec<String>>>;
+
+    fn keyboard() -> InputConfig {
+        let cfg = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
+        let key = |id| Input::new(DEVICE_KEYBOARD, InputType::Key, id, 1, true);
+        cfg.map_input("a", key(SDLK_RETURN));
+        cfg.map_input("b", key(SDLK_ESCAPE));
+        cfg.map_input("up", key(SDLK_UP));
+        cfg.map_input("down", key(SDLK_DOWN));
+        cfg.map_input("right", key(SDLK_RIGHT));
+        cfg
+    }
+
+    fn press(cfg: &InputConfig, id: i32) {
+        window::input(
+            cfg,
+            Input::new(DEVICE_KEYBOARD, InputType::Key, id, 1, false),
+        );
+        window::input(
+            cfg,
+            Input::new(DEVICE_KEYBOARD, InputType::Key, id, 0, false),
+        );
+    }
+
+    fn callback(log: &Log) -> OkCallback {
+        let log = log.clone();
+        Rc::new(move |value: &str| {
+            log.borrow_mut().push(format!(
+                "ok {value:?} stack={}",
+                window::get_gui_stack_size()
+            ));
+        })
+    }
+
+    fn push(popup: GuiTextEditPopup) -> (ComponentId, Rc<RefCell<TextEditComponent>>) {
+        let id = popup.id();
+        let text = popup.text().clone();
+        window::push_gui(gui_component::make(popup));
+        window::flush_deferred();
+        (id, text)
+    }
+
+    fn clear_stack() {
+        while let Some(id) = window::peek_gui_id() {
+            window::remove_gui(id);
+        }
+        window::flush_deferred();
+    }
+
+    #[test]
+    fn edit_then_ok_calls_back_with_the_text_and_closes() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        clear_stack();
+        let log = Log::default();
+        let cfg = keyboard();
+
+        let (id, text) = push(GuiTextEditPopup::new("name", "abc", callback(&log), false));
+        assert_eq!(window::peek_gui_id(), Some(id));
+        // single line: the cursor starts at the end
+        assert_eq!(text.borrow().cursor(), 3);
+
+        // A starts editing, text goes in at the cursor, RETURN stops
+        press(&cfg, SDLK_RETURN);
+        assert!(text.borrow().is_editing());
+        window::text_input("d");
+        // B while editing (ESC on a keyboard) only stops editing
+        press(&cfg, SDLK_ESCAPE);
+        assert!(!text.borrow().is_editing());
+        assert_eq!(window::peek_gui_id(), Some(id));
+        press(&cfg, SDLK_RETURN);
+        window::text_input("e");
+        press(&cfg, SDLK_RETURN);
+        assert!(!text.borrow().is_editing());
+
+        // down to the buttons, OK: the callback runs before `delete this`
+        press(&cfg, SDLK_DOWN);
+        press(&cfg, SDLK_RETURN);
+        assert_eq!(*log.borrow(), ["ok \"abcde\" stack=1"]);
+        assert_eq!(window::get_gui_stack_size(), 0);
+    }
+
+    #[test]
+    fn cancel_and_back_close_without_callback() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        clear_stack();
+        let log = Log::default();
+        let cfg = keyboard();
+
+        push(GuiTextEditPopup::new("name", "abc", callback(&log), false));
+        press(&cfg, SDLK_DOWN);
+        press(&cfg, SDLK_RIGHT);
+        press(&cfg, SDLK_RETURN);
+        assert_eq!(window::get_gui_stack_size(), 0);
+
+        push(GuiTextEditPopup::new("name", "abc", callback(&log), false));
+        // a B release does nothing
+        window::input(
+            &cfg,
+            Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_ESCAPE, 0, false),
+        );
+        assert_eq!(window::get_gui_stack_size(), 1);
+        press(&cfg, SDLK_ESCAPE);
+        assert_eq!(window::get_gui_stack_size(), 0);
+        assert!(log.borrow().is_empty());
+    }
+
+    #[test]
+    fn layout_and_help_prompts() {
+        test_util::screen();
+        let log = Log::default();
+        let mut popup = GuiTextEditPopup::new_ex("rename", "x", callback(&log), false, "SAVE");
+        assert!(!popup.is_multi_line());
+        assert_eq!(popup.title.borrow().text(), "RENAME");
+        let title_h = title_font_height(&popup.title);
+        let text_h = popup
+            .text()
+            .borrow()
+            .get_font()
+            .get_height(DEFAULT_LINE_SPACING);
+        let bg_h = popup.button_grid.borrow().get_size().y;
+        let size = popup.get_size();
+        assert_eq!(size.x, 640.0);
+        assert!((size.y - (title_h + text_h + bg_h + 40.0)).abs() < 1e-3);
+        assert_eq!(
+            popup.get_position(),
+            Vec3::new(320.0, (720.0 - size.y) / 2.0, 0.0)
+        );
+        assert_eq!(popup.text().borrow().get_size(), Vec2::new(600.0, text_h));
+        assert!((popup.grid.borrow().get_row_height(0) - title_h).abs() < 1e-3);
+        assert!((popup.grid.borrow().get_row_height(2) - bg_h).abs() < 1e-3);
+
+        let p = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+        assert_eq!(
+            popup.get_help_prompts(),
+            [p("a", "edit"), p("up/down", "choose"), p("b", "back")]
+        );
+        popup.grid.borrow_mut().move_cursor(Vec2i::new(0, 1));
+        assert_eq!(
+            popup.get_help_prompts(),
+            [
+                p("a", "SAVE"),
+                p("up/down/left/right", "choose"),
+                p("b", "back")
+            ]
+        );
+
+        // multi-line: six lines high, the cursor stays at the start
+        let popup = GuiTextEditPopup::new("notes", "abc", callback(&log), true);
+        assert!(popup.is_multi_line());
+        assert_eq!(popup.text().borrow().get_size().y, text_h * 6.0);
+        assert_eq!(popup.text().borrow().cursor(), 0);
+    }
+}
