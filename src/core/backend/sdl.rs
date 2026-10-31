@@ -94,6 +94,13 @@ pub fn window_flags(config: &VideoConfig, opengl: bool) -> u32 {
     mode | api
 }
 
+/// [`window_flags`] for the Vulkan renderer: `SDL_WINDOW_VULKAN` makes SDL
+/// load the Vulkan loader and allows `SDL_Vulkan_CreateSurface`.
+#[cfg_attr(not(feature = "vulkan"), allow(dead_code))]
+pub fn vulkan_window_flags(config: &VideoConfig) -> u32 {
+    window_flags(config, false) | sys::SDL_WindowFlags::SDL_WINDOW_VULKAN as u32
+}
+
 /// `Renderer::pushClipRect`'s transform: a rectangle in screen coordinates
 /// to window coordinates (top-left origin), applying `ScreenOffsetX/Y` and
 /// `ScreenRotate` (quarter turns clockwise).
@@ -200,7 +207,7 @@ fn needs_repaint(event: &SdlEvent) -> bool {
 /// undoes. Shared by the GL and software backends.
 pub struct SdlDisplay {
     pub(super) window: Window,
-    #[cfg_attr(not(feature = "gl"), allow(dead_code))]
+    #[cfg_attr(not(any(feature = "gl", feature = "vulkan")), allow(dead_code))]
     pub(super) video: VideoSubsystem,
     pub(super) geometry: Geometry,
     sdl: Sdl,
@@ -222,6 +229,16 @@ impl SdlDisplay {
     pub(super) fn open(
         config: &VideoConfig,
         opengl: bool,
+        gl_setup: impl FnOnce(&VideoSubsystem),
+    ) -> Result<Self, String> {
+        Self::open_with_flags(config, window_flags(config, opengl), gl_setup)
+    }
+
+    /// [`SdlDisplay::open`] with explicit window flags (the renderer's
+    /// `SDL_WINDOW_VULKAN` for the Vulkan backend).
+    pub(super) fn open_with_flags(
+        config: &VideoConfig,
+        flags: u32,
         gl_setup: impl FnOnce(&VideoSubsystem),
     ) -> Result<Self, String> {
         info!("Creating window...");
@@ -262,7 +279,7 @@ impl SdlDisplay {
                 geometry.window_height.max(0) as u32,
             )
             .position(pos, pos)
-            .set_window_flags(window_flags(config, opengl))
+            .set_window_flags(flags)
             .build()
             .map_err(|e| {
                 let msg = match e {
@@ -344,7 +361,19 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
                 }
             }
             RendererKind::Vulkan => {
-                return Err("Vulkan renderer not compiled in (feature `vulkan`)".into());
+                #[cfg(feature = "vulkan")]
+                {
+                    let display =
+                        SdlDisplay::open_with_flags(config, vulkan_window_flags(config), |_| {})?;
+                    let sdl = display.sdl.clone();
+                    let geometry = display.geometry;
+                    let backend = super::vulkan::VulkanBackend::new(display, config.vsync)?;
+                    (geometry, Box::new(backend), sdl)
+                }
+                #[cfg(not(feature = "vulkan"))]
+                {
+                    return Err("Vulkan renderer not compiled in (feature `vulkan`)".into());
+                }
             }
             RendererKind::Software => {
                 let mut display = SdlDisplay::open(config, false, |_| {})?;
@@ -733,6 +762,10 @@ pub(super) mod tests {
         assert_eq!(window_flags(&c, false), borderless);
         c.windowed = true;
         assert_eq!(window_flags(&c, true), opengl);
+        let vulkan = sys::SDL_WindowFlags::SDL_WINDOW_VULKAN as u32;
+        assert_eq!(vulkan_window_flags(&c), vulkan);
+        c.windowed = false;
+        assert_eq!(vulkan_window_flags(&c), borderless | vulkan);
     }
 
     #[test]
