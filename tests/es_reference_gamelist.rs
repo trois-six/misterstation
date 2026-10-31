@@ -1,0 +1,576 @@
+//! Differential test of the game data model against the reference
+//! EmulationStation: `SystemData` construction (folder scan, hidden
+//! files, symlinks, arcade assets), `parseGamelist`, `FileData` names,
+//! `getFilesRecursive`, every `FileSorts` sort type, and the exact
+//! `updateGamelist` output after metadata changes, on randomly generated
+//! ROM trees and gamelists. Skipped when the reference is not built (see
+//! `docs/es-reference.md`).
+//!
+//! Settings and the home path are process-wide in both programs, so this
+//! file holds a single test running every scenario in turn. Each side gets
+//! its own identical copy of the trees (`<tmp>/es`, `<tmp>/rs`, written
+//! `$ROOT` in comparisons) because `updateGamelist` writes into them.
+
+mod es_reference;
+
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::Path;
+use std::rc::Rc;
+
+use es_reference::{Diff, Harness, fmt_b, iterations, rng};
+use misterstation::app::file_data::{FileData, FileDataRef, FileType};
+use misterstation::app::file_sorts::SORT_TYPES;
+use misterstation::app::gamelist;
+use misterstation::app::platform_id;
+use misterstation::app::system_data::{SystemData, SystemDataRef, SystemEnvironmentData};
+use misterstation::core::mame_names;
+use misterstation::core::settings;
+use misterstation::core::utils::file_system_util as fsu;
+use rand::Rng;
+use rand::rngs::StdRng;
+use rand::seq::IndexedRandom;
+
+const TITLES: &[&str] = &[
+    "Super Mario Bros",
+    "The Legend of Zelda",
+    "A Boy and His Blob",
+    "An American Tail",
+    "the lower case",
+    "Zork",
+    "pac-man",
+    "1942",
+    "Été",
+    "Ägypten",
+    "007",
+    "_underscore",
+    "Mega Man 2",
+    "mega man 10",
+    "Castlevania",
+    "Contra",
+    "A",
+    "The",
+    "Thexder",
+];
+const SUFFIXES: &[&str] = &[
+    "",
+    " (USA)",
+    " [!]",
+    " (Europe) (Rev 1)",
+    " (Japan, USA)",
+    " [b1]",
+];
+const EXTENSIONS: &[&str] = &[".nes", ".NES", ".zip", ".txt", "", ".7z", ".Nes"];
+const ARCADE: &[&str] = &[
+    "sf2",
+    "neogeo",
+    "pacman",
+    "mslug",
+    "qsound",
+    "dkong",
+    "nonexistent",
+];
+
+/// Writes the same random ROM tree and gamelist under `es` and `rs`.
+fn make_tree(rng: &mut StdRng, roots: &[&Path], arcade: bool) {
+    let mut files: Vec<String> = Vec::new();
+    let mut dirs: Vec<String> = vec![String::new()];
+    for _ in 0..rng.random_range(0..4) {
+        let parent = dirs.choose(rng).unwrap().clone();
+        let name = format!(
+            "{}{}",
+            [
+                "sub",
+                "Disc Folder",
+                ".hidden_dir",
+                "empty",
+                "z",
+                "game.nes",
+                "Folder (USA)"
+            ]
+            .choose(rng)
+            .unwrap(),
+            rng.random_range(0..3)
+        );
+        let name = if name.starts_with("game.nes") {
+            // a folder matching an extension is a game (higan)
+            name.replace("game.nes", "game") + ".nes"
+        } else {
+            name
+        };
+        dirs.push(if parent.is_empty() {
+            name
+        } else {
+            format!("{parent}/{name}")
+        });
+    }
+    for _ in 0..rng.random_range(0..14) {
+        let dir = dirs.choose(rng).unwrap();
+        let stem = if arcade {
+            (*ARCADE.choose(rng).unwrap()).to_owned()
+        } else {
+            format!(
+                "{}{}",
+                TITLES.choose(rng).unwrap(),
+                SUFFIXES.choose(rng).unwrap()
+            )
+        };
+        let hidden = if rng.random_bool(0.1) { "." } else { "" };
+        let ext = if arcade {
+            ".zip"
+        } else {
+            EXTENSIONS.choose(rng).unwrap()
+        };
+        let name = format!("{hidden}{stem}{ext}");
+        files.push(if dir.is_empty() {
+            name
+        } else {
+            format!("{dir}/{name}")
+        });
+    }
+    let link = rng.random_bool(0.2);
+    let gamelist = if rng.random_bool(0.8) {
+        Some(random_gamelist(rng, &files, &dirs))
+    } else {
+        None
+    };
+    for root in roots {
+        let rom = root.join("roms/sys");
+        fs::create_dir_all(&rom).unwrap();
+        for d in &dirs {
+            fs::create_dir_all(rom.join(d)).unwrap();
+        }
+        for f in &files {
+            fs::write(rom.join(f), b"rom").unwrap();
+        }
+        if link && dirs.len() > 1 {
+            symlink(rom.join(&dirs[1]), rom.join("linked")).unwrap();
+            symlink(".", rom.join("loop")).unwrap();
+        }
+        if let Some(g) = &gamelist {
+            fs::write(rom.join("gamelist.xml"), g).unwrap();
+        }
+        fs::create_dir_all(root.join("home/.emulationstation")).unwrap();
+    }
+}
+
+fn random_gamelist(rng: &mut StdRng, files: &[String], dirs: &[String]) -> String {
+    let values: &[(&str, &[&str])] = &[
+        (
+            "name",
+            &["Renamed", "", "  spaced  ", "The Best", "a &amp; b", "Zzz"],
+        ),
+        ("desc", &["A game.", "", "multi\nline"]),
+        // (a non-numeric rating aborts ES in FileFilterIndex: documented
+        // deviation, not an input)
+        (
+            "rating",
+            &["0.5", "1", "0", "0.123456789", "", "1e-1", " 0.7"],
+        ),
+        (
+            "releasedate",
+            &["19850913T000000", "20001231T235959", "", "garbage"],
+        ),
+        ("developer", &["Nintendo", "", "konami"]),
+        ("publisher", &["Capcom", "SEGA", ""]),
+        ("genre", &["Platform", "Shooter", "action"]),
+        ("players", &["1", "2", "1-4", "", "x"]),
+        ("playcount", &["0", "3", "12", "-1", "abc"]),
+        (
+            "lastplayed",
+            &["20201024T201500", "19700101T000000", "", "not-a-date-time"],
+        ),
+        ("favorite", &["true", "false", "1", "yes"]),
+        ("hidden", &["true", "false"]),
+        ("kidgame", &["true", "false"]),
+        (
+            "image",
+            &["./images/a.png", "~/img.png", "/abs/b.png", "rel/c.png", ""],
+        ),
+        ("sortname", &["aaa", "ZZZ", ""]),
+        ("unknowntag", &["kept"]),
+    ];
+    let mut out = String::from("<?xml version=\"1.0\"?>\n<gameList>\n");
+    if rng.random_bool(0.1) {
+        out += "\t<provider><System>sys</System></provider>\n";
+    }
+    for _ in 0..rng.random_range(0..12) {
+        let folder = rng.random_bool(0.15);
+        let path = match rng.random_range(0..10) {
+            0 => "./missing.nes".to_owned(),
+            1 => "/abs/elsewhere.nes".to_owned(),
+            2 => "~/home.nes".to_owned(),
+            3 if !files.is_empty() => format!("./sub0/../{}", files.choose(rng).unwrap()),
+            4 => String::new(),
+            _ if folder && dirs.len() > 1 => format!("./{}", dirs[1..].choose(rng).unwrap()),
+            _ if !files.is_empty() => format!("./{}", files.choose(rng).unwrap()),
+            _ => "./none.nes".to_owned(),
+        };
+        let tag = if folder { "folder" } else { "game" };
+        out += &format!("\t<{tag}");
+        if rng.random_bool(0.1) {
+            out += " id=\"42\" source=\"ScreenScraper.fr\"";
+        }
+        out += ">\n";
+        if rng.random_bool(0.95) {
+            out += &format!("\t\t<path>{}</path>\n", path.replace('&', "&amp;"));
+        }
+        for (key, vals) in values {
+            if rng.random_bool(0.3) {
+                out += &format!("\t\t<{key}>{}</{key}>\n", vals.choose(rng).unwrap());
+            }
+        }
+        out += &format!("\t</{tag}>\n");
+    }
+    out += "</gameList>\n";
+    out
+}
+
+// Our side ---------------------------------------------------------------------
+
+fn dump_file(file: &FileData, depth: usize, out: &mut String) {
+    let kind = match file.get_type() {
+        FileType::Game => "game",
+        FileType::Folder => "folder",
+        FileType::Placeholder => "placeholder",
+    };
+    *out += &format!("{}{kind} {}\n", " ".repeat(depth), file.get_path());
+    let md = file.metadata.borrow();
+    for decl in md.get_mdd() {
+        let v = md.get(decl.key);
+        if v != decl.default_value {
+            *out += &format!("{}  {}={v}\n", " ".repeat(depth), decl.key);
+        }
+    }
+    drop(md);
+    let children: Vec<FileDataRef> = file.get_children().clone();
+    for child in &children {
+        dump_file(child, depth + 1, out);
+    }
+}
+
+fn dump(system: &SystemDataRef) -> String {
+    let mut out = String::new();
+    dump_file(system.get_root_folder(), 0, &mut out);
+    out
+}
+
+fn find_file(folder: &FileDataRef, path: &str) -> Option<FileDataRef> {
+    if folder.get_path() == path {
+        return Some(folder.clone());
+    }
+    let children: Vec<FileDataRef> = folder.get_children().clone();
+    children.iter().find_map(|c| find_file(c, path))
+}
+
+// The test ---------------------------------------------------------------------
+
+#[test]
+fn gamelists() {
+    let Some(mut es) = Harness::start() else {
+        return;
+    };
+    let mut diff = Diff::new("SystemData/Gamelist/FileSorts");
+    let mut rng = rng();
+    mame_names::init();
+
+    let tmp = tempfile::tempdir().unwrap();
+    let base = tmp.path().to_str().unwrap().to_owned();
+    // Both homes exist from the start (the settings are loaded from there).
+    fs::create_dir_all(format!("{base}/es/home/.emulationstation")).unwrap();
+    fs::create_dir_all(format!("{base}/rs/home/.emulationstation")).unwrap();
+    es.ok("fs.sethome", &[&format!("{base}/es/home")]);
+    fsu::set_home_path(&format!("{base}/rs/home"));
+
+    let sort_types: Vec<String> = SORT_TYPES
+        .iter()
+        .map(|t| format!("{} {}", t.description, fmt_b(t.ascending)))
+        .collect();
+    diff.eq(
+        "FileSorts::SortTypes",
+        es.ok("system.sorttypes", &[]),
+        sort_types,
+    );
+
+    let (mut files_seen, mut gamelist_bytes) = (0, 0);
+    for scenario in 0..iterations(150) {
+        let es_root = format!("{base}/es/s{scenario}");
+        let rs_root = format!("{base}/rs/s{scenario}");
+        let arcade = rng.random_bool(0.15);
+        make_tree(
+            &mut rng,
+            &[Path::new(&es_root), Path::new(&rs_root)],
+            arcade,
+        );
+        let es_norm = |s: &str| s.replace(&format!("{base}/es"), "$ROOT");
+        let rs_norm = |s: &str| s.replace(&format!("{base}/rs"), "$ROOT");
+
+        // settings for this scenario, on both sides
+        for (key, p) in [
+            ("ShowHiddenFiles", 0.2),
+            ("ParseGamelistOnly", 0.1),
+            ("IgnoreGamelist", 0.05),
+            ("IgnoreLeadingArticles", 0.5),
+        ] {
+            let v = rng.random_bool(p);
+            es.ok("settings.setbool", &[key, &fmt_b(v)]);
+            settings::set_bool(key, v);
+        }
+
+        let name = format!("sys{scenario}");
+        let platforms = if arcade { "arcade" } else { "nes" };
+        let exts = if arcade {
+            ".zip .ZIP"
+        } else {
+            ".nes .NES .zip .7z"
+        };
+        let what = |s: &str| format!("scenario {scenario} ({platforms}): {s}");
+
+        let theirs = es.ok(
+            "system.create",
+            &[
+                &name,
+                "Full Name",
+                &format!("{es_root}/roms/sys"),
+                exts,
+                platforms,
+                "nes",
+                "emu %ROM%",
+            ],
+        );
+        let env = Rc::new(SystemEnvironmentData {
+            start_path: format!("{rs_root}/roms/sys"),
+            search_extensions: exts.split(' ').map(str::to_owned).collect(),
+            launch_command: "emu %ROM%".to_owned(),
+            platform_ids: vec![platform_id::get_platform_id(platforms)],
+            mister: None,
+        });
+        let system = SystemData::new(&name, "Full Name", env, "nes", false);
+        diff.eq(
+            what("game counts"),
+            theirs,
+            vec![
+                system.get_game_count().to_string(),
+                system.get_displayed_game_count().to_string(),
+            ],
+        );
+
+        let es_dump = es_norm(&es.ok1("system.dump", &[&name]));
+        diff.eq(
+            what("tree after loading"),
+            es_dump.clone(),
+            rs_norm(&dump(&system)),
+        );
+
+        // names of every file ES has
+        let paths: Vec<String> = es_dump
+            .lines()
+            .filter_map(|l| {
+                let l = l.trim_start();
+                l.strip_prefix("game ")
+                    .or_else(|| l.strip_prefix("folder "))
+            })
+            .map(str::to_owned)
+            .collect();
+        files_seen += paths.len();
+        for p in &paths {
+            let es_path = p.replace("$ROOT", &format!("{base}/es"));
+            let rs_path = p.replace("$ROOT", &format!("{base}/rs"));
+            let Some(file) = find_file(system.get_root_folder(), &rs_path) else {
+                continue; // already reported by the tree comparison
+            };
+            diff.eq(
+                what(&format!("names of {p}")),
+                es.ok("system.names", &[&name, &es_path])
+                    .iter()
+                    .map(|s| es_norm(s))
+                    .collect::<Vec<_>>(),
+                vec![
+                    rs_norm(&file.get_name()),
+                    rs_norm(&file.get_display_name()),
+                    rs_norm(&file.get_clean_name()),
+                    rs_norm(&file.get_key()),
+                    fmt_b(file.is_arcade_asset()),
+                ],
+            );
+        }
+
+        for (mask, displayed) in [(1u32, false), (2, false), (3, false), (1, true), (3, true)] {
+            let theirs: Vec<String> = es
+                .ok(
+                    "system.files",
+                    &[&name, &mask.to_string(), &fmt_b(displayed)],
+                )
+                .iter()
+                .map(|s| es_norm(s))
+                .collect();
+            let ours: Vec<String> = system
+                .get_root_folder()
+                .get_files_recursive(mask, displayed)
+                .iter()
+                .map(|f| rs_norm(f.get_path()))
+                .collect();
+            diff.eq(
+                what(&format!("getFilesRecursive({mask}, {displayed})")),
+                theirs,
+                ours,
+            );
+        }
+
+        // metadata changes, then updateGamelist (twice)
+        for round in 0..2 {
+            for _ in 0..rng.random_range(0..5) {
+                let Some(p) = paths.choose(&mut rng) else {
+                    break;
+                };
+                let key = *[
+                    "name",
+                    "desc",
+                    "rating",
+                    "playcount",
+                    "lastplayed",
+                    "favorite",
+                    "image",
+                    "players",
+                    "hidden",
+                ]
+                .choose(&mut rng)
+                .unwrap();
+                let value = match key {
+                    "image" => ["~/new.png", "$ROOT/s/x.png", "", "./rel.png"]
+                        .choose(&mut rng)
+                        .unwrap()
+                        .replace("$ROOT", "<root>"),
+                    _ => (*[
+                        "x",
+                        "",
+                        "1",
+                        "true",
+                        "20201024T201500",
+                        "0.75",
+                        "Name & <Co>",
+                    ]
+                    .choose(&mut rng)
+                    .unwrap())
+                    .to_owned(),
+                };
+                let es_value = value.replace("<root>", &es_root);
+                let rs_value = value.replace("<root>", &rs_root);
+                let es_path = p.replace("$ROOT", &format!("{base}/es"));
+                let rs_path = p.replace("$ROOT", &format!("{base}/rs"));
+                // the root folder is not part of the gamelist
+                es.ok("system.setmeta", &[&name, &es_path, key, &es_value]);
+                if let Some(file) = find_file(system.get_root_folder(), &rs_path) {
+                    file.metadata.borrow_mut().set(key, rs_value);
+                }
+            }
+            let theirs = es.ok("system.update", &[&name]);
+            gamelist::update_gamelist(&system);
+            gamelist::wait_for_gamelist_writes();
+            let path = system.get_gamelist_path(true);
+            let ours = fs::read_to_string(&path).unwrap_or_default();
+            gamelist_bytes += ours.len();
+            diff.eq(
+                what(&format!("updateGamelist round {round}")),
+                vec![es_norm(&theirs[0]), es_norm(&theirs[1])],
+                vec![rs_norm(&path), rs_norm(&ours)],
+            );
+        }
+
+        // every sort type, last: ES's "last played" sorts throw on folders
+        // (documented deviation) and leave the order unspecified
+        for (i, sort_type) in SORT_TYPES.iter().enumerate() {
+            let theirs = match es.call("system.sort", &[&name, &i.to_string()]) {
+                es_reference::Response::Ok(v) => v
+                    .iter()
+                    .map(|f| String::from_utf8_lossy(f).into_owned())
+                    .collect::<Vec<_>>(),
+                es_reference::Response::Exception(e) => {
+                    assert!(
+                        sort_type.description.contains("last played"),
+                        "ES threw on sort {}: {e}",
+                        sort_type.description
+                    );
+                    diff.record_deviation(
+                        "app-data: sorting by last played with folders (ES aborts)",
+                        format!("{}: ES throws {e}", what(sort_type.description)),
+                    );
+                    break;
+                }
+            };
+            let ok = catch_sort(system.get_root_folder(), sort_type);
+            let ours = match ok {
+                Ok(()) => vec![
+                    system.get_root_folder().get_sort_description(),
+                    rs_norm(&dump(&system)),
+                ],
+                Err(e) => vec![format!("panic: {e}")],
+            };
+            diff.eq(
+                what(&format!("sort by {}", sort_type.description)),
+                vec![theirs[0].clone(), es_norm(&theirs[1])],
+                ours,
+            );
+        }
+    }
+
+    // Gamelists pugixml reads and roxmltree rejects (known divergences of
+    // docs/es-reference.md): ES keeps the metadata, we lose the whole file.
+    for (i, (gamelist, known)) in [
+        (
+            "<gameList><game><path>./a.nes</path><name>A</name><desc>x&#1;y</desc></game></gameList>",
+            "XML-CONTROL-CHARS",
+        ),
+        (
+            "<gameList><game><path>./a.nes</path><name>A</name><desc>esc \u{1b}[0m</desc></game></gameList>",
+            "XML-CONTROL-CHARS",
+        ),
+        (
+            "<gameList><game><path>./a.nes</path><name>A</name></game></gameList>\n\0junk",
+            "XML-LENIENT-TEXT",
+        ),
+        (
+            "<gameList><game><path>./a.nes</path><name>A ]]> B</name></game></gameList>",
+            "XML-LENIENT-TEXT",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let name = format!("known{i}");
+        for side in ["es", "rs"] {
+            let rom = format!("{base}/{side}/{name}/roms/sys");
+            fs::create_dir_all(&rom).unwrap();
+            fs::write(format!("{rom}/a.nes"), b"rom").unwrap();
+            fs::write(format!("{rom}/gamelist.xml"), gamelist).unwrap();
+        }
+        es.ok(
+            "system.create",
+            &[&name, "Full Name", &format!("{base}/es/{name}/roms/sys"), ".nes", "nes", "nes", "x"],
+        );
+        let env = Rc::new(SystemEnvironmentData {
+            start_path: format!("{base}/rs/{name}/roms/sys"),
+            search_extensions: vec![".nes".to_owned()],
+            launch_command: "x".to_owned(),
+            platform_ids: vec![platform_id::get_platform_id("nes")],
+            mister: None,
+        });
+        let system = SystemData::new(&name, "Full Name", env, "nes", false);
+        diff.eq_or_known(
+            format!("gamelist {gamelist:?}"),
+            es.ok1("system.dump", &[&name]).replace(&format!("{base}/es"), "$ROOT"),
+            dump(&system).replace(&format!("{base}/rs"), "$ROOT"),
+            Some(known),
+        );
+    }
+
+    eprintln!("compared {files_seen} files and {gamelist_bytes} bytes of written gamelists");
+    diff.finish();
+}
+
+fn catch_sort(
+    root: &FileDataRef,
+    sort_type: &misterstation::app::file_sorts::SortType,
+) -> Result<(), String> {
+    es_reference::catch(|| root.sort(sort_type))
+}
