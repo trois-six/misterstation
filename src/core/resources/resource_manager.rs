@@ -1,1 +1,312 @@
-//! Port of `es-core/src/resources/ResourceManager`. TODO: not ported yet.
+//! Port of `es-core/src/resources/ResourceManager.{h,cpp}`.
+//!
+//! The ResourceManager exists to...
+//! Allow loading resources embedded into the executable like an actual file.
+//! Allow embedded resources to be optionally remapped to actual files for
+//! further customization.
+//!
+//! ES's singleton becomes module functions. The path lookups only read the
+//! file system and are callable from any thread (the texture loader thread
+//! reads files through [`get_file_data`]); the list of reloadables is
+//! main-thread state, like every `IReloadable` (fonts, textures).
+
+use std::cell::RefCell;
+use std::rc::Weak;
+
+use crate::core::utils::file_system_util;
+
+/// `struct ResourceData`: the bytes of a file, `ptr == None` / `length == 0`
+/// when it could not be read.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ResourceData {
+    pub ptr: Option<Vec<u8>>,
+    pub length: usize,
+}
+
+impl ResourceData {
+    /// The bytes, empty when the file could not be read.
+    pub fn as_slice(&self) -> &[u8] {
+        self.ptr.as_deref().unwrap_or(&[])
+    }
+}
+
+/// `class IReloadable`: resources released around a game launch
+/// (`Window::deinit` / `Window::init`).
+pub trait IReloadable {
+    fn unload(&self) -> bool;
+    fn reload(&self);
+}
+
+/// `ResourceManager::ReloadableInfo`.
+struct ReloadableInfo {
+    data: Weak<dyn IReloadable>,
+    reload: bool,
+}
+
+thread_local! {
+    /// `mReloadables`.
+    static RELOADABLES: RefCell<Vec<ReloadableInfo>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `getResourcePath`: maps `:/foo` to the first existing of
+/// `~/.emulationstation/resources/foo`, `<exe dir>/resources/foo` and
+/// `<cwd>/resources/foo`; any other path is returned unmodified.
+pub fn get_resource_path(path: &str) -> String {
+    if !path.starts_with(":/") {
+        // not a resource, return unmodified path
+        return path.to_owned();
+    }
+    resource_path_in(
+        path,
+        &file_system_util::get_home_path(),
+        &file_system_util::get_exe_path(),
+        &file_system_util::get_cwd_path(),
+    )
+}
+
+/// [`get_resource_path`] with explicit home, exe and cwd folders.
+fn resource_path_in(path: &str, home: &str, exe: &str, cwd: &str) -> String {
+    // check if this is a resource file
+    if let Some(rest) = path.strip_prefix(":/") {
+        // check in homepath
+        let test = format!("{home}/.emulationstation/resources/{rest}");
+        if file_system_util::exists(&test) {
+            return test;
+        }
+
+        // check in exepath
+        let test = format!("{exe}/resources/{rest}");
+        if file_system_util::exists(&test) {
+            return test;
+        }
+
+        // check in cwd
+        let test = format!("{cwd}/resources/{rest}");
+        if file_system_util::exists(&test) {
+            return test;
+        }
+    }
+
+    // not a resource, return unmodified path
+    path.to_owned()
+}
+
+/// `getFileData`.
+pub fn get_file_data(path: &str) -> ResourceData {
+    //check if its a resource
+    let respath = get_resource_path(path);
+
+    if file_system_util::exists(&respath) {
+        return load_file(&respath);
+    }
+
+    //if the file doesn't exist, return an "empty" ResourceData
+    ResourceData::default()
+}
+
+/// `loadFile`.
+fn load_file(path: &str) -> ResourceData {
+    match std::fs::read(path) {
+        Ok(data) if !data.is_empty() => {
+            let length = data.len();
+            ResourceData {
+                ptr: Some(data),
+                length,
+            }
+        }
+        //error reading file, return an "empty" ResourceData
+        _ => ResourceData::default(),
+    }
+}
+
+/// `fileExists`.
+pub fn file_exists(path: &str) -> bool {
+    //if it exists as a resource file, return true
+    if get_resource_path(path) != path {
+        return true;
+    }
+
+    file_system_util::exists(path)
+}
+
+/// `unloadAll`: unloads every live reloadable and remembers which ones
+/// actually released something; drops the expired entries.
+pub fn unload_all() {
+    let mut i = 0;
+    loop {
+        // Never hold the list borrowed while calling into a reloadable.
+        let data = RELOADABLES.with(|r| {
+            let mut r = r.borrow_mut();
+            while i < r.len() {
+                if let Some(data) = r[i].data.upgrade() {
+                    return Some(data);
+                }
+                r.remove(i);
+            }
+            None
+        });
+        let Some(data) = data else { break };
+        let reload = data.unload();
+        RELOADABLES.with(|r| r.borrow_mut()[i].reload = reload);
+        i += 1;
+    }
+}
+
+/// `reloadAll`: reloads what [`unload_all`] unloaded; drops the expired
+/// entries.
+pub fn reload_all() {
+    let mut i = 0;
+    loop {
+        let data = RELOADABLES.with(|r| {
+            let mut r = r.borrow_mut();
+            while i < r.len() {
+                if let Some(data) = r[i].data.upgrade() {
+                    let reload = std::mem::take(&mut r[i].reload);
+                    return Some((data, reload));
+                }
+                r.remove(i);
+            }
+            None
+        });
+        let Some((data, reload)) = data else { break };
+        if reload {
+            data.reload();
+        }
+        i += 1;
+    }
+}
+
+/// `addReloadable`.
+pub fn add_reloadable(reloadable: Weak<dyn IReloadable>) {
+    RELOADABLES.with(|r| {
+        r.borrow_mut().push(ReloadableInfo {
+            data: reloadable,
+            reload: false,
+        });
+    });
+}
+
+/// Number of entries in the reloadable list (expired ones included until
+/// the next [`unload_all`] / [`reload_all`]), for tests and diagnostics.
+pub fn reloadable_count() -> usize {
+    RELOADABLES.with(|r| r.borrow().len())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    #[test]
+    fn resource_lookup_prefers_home_then_exe_then_cwd() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path().to_str().unwrap().to_owned();
+        let (home, exe, cwd) = (
+            format!("{root}/home"),
+            format!("{root}/exe"),
+            format!("{root}/cwd"),
+        );
+        let home_res = format!("{home}/.emulationstation/resources");
+        let exe_res = format!("{exe}/resources");
+        let cwd_res = format!("{cwd}/resources");
+        for d in [&home_res, &exe_res, &cwd_res] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        for (d, f) in [
+            (&home_res, "all.txt"),
+            (&exe_res, "all.txt"),
+            (&cwd_res, "all.txt"),
+            (&exe_res, "exe_cwd.txt"),
+            (&cwd_res, "exe_cwd.txt"),
+            (&cwd_res, "cwd.txt"),
+        ] {
+            std::fs::write(format!("{d}/{f}"), f).unwrap();
+        }
+
+        let find = |p: &str| resource_path_in(p, &home, &exe, &cwd);
+        assert_eq!(find(":/all.txt"), format!("{home_res}/all.txt"));
+        assert_eq!(find(":/exe_cwd.txt"), format!("{exe_res}/exe_cwd.txt"));
+        assert_eq!(find(":/cwd.txt"), format!("{cwd_res}/cwd.txt"));
+        // Missing resources and plain paths are returned unmodified.
+        assert_eq!(find(":/nope.png"), ":/nope.png");
+        assert_eq!(find("/tmp/x.png"), "/tmp/x.png");
+        assert_eq!(find(""), "");
+    }
+
+    #[test]
+    fn bundled_resources_are_found_through_the_cwd() {
+        // `cargo test` runs in the repository root, which has resources/.
+        let path = get_resource_path(":/mamenames.xml");
+        assert!(path.ends_with("/resources/mamenames.xml"), "{path}");
+        assert!(file_exists(":/mamenames.xml"));
+        assert!(!file_exists(":/does_not_exist.png"));
+        let data = get_file_data(":/mamenames.xml");
+        assert_eq!(data.length, data.as_slice().len());
+        assert!(data.length > 0);
+        assert_eq!(
+            get_file_data(":/does_not_exist.png"),
+            ResourceData::default()
+        );
+    }
+
+    #[test]
+    fn empty_file_gives_empty_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("empty");
+        std::fs::write(&p, b"").unwrap();
+        let data = get_file_data(p.to_str().unwrap());
+        assert!(data.ptr.is_none());
+        assert_eq!(data.length, 0);
+    }
+
+    struct Counter {
+        unloads: Cell<u32>,
+        reloads: Cell<u32>,
+        unload_result: bool,
+    }
+
+    impl IReloadable for Counter {
+        fn unload(&self) -> bool {
+            self.unloads.set(self.unloads.get() + 1);
+            self.unload_result
+        }
+        fn reload(&self) {
+            self.reloads.set(self.reloads.get() + 1);
+        }
+    }
+
+    fn counter(unload_result: bool) -> Rc<Counter> {
+        Rc::new(Counter {
+            unloads: Cell::new(0),
+            reloads: Cell::new(0),
+            unload_result,
+        })
+    }
+
+    #[test]
+    fn reload_only_what_was_unloaded_and_prune_expired() {
+        let a = counter(true);
+        let b = counter(false);
+        let c = counter(true);
+        let a_dyn: Rc<dyn IReloadable> = a.clone();
+        let b_dyn: Rc<dyn IReloadable> = b.clone();
+        let c_dyn: Rc<dyn IReloadable> = c.clone();
+        add_reloadable(Rc::downgrade(&a_dyn));
+        add_reloadable(Rc::downgrade(&b_dyn));
+        add_reloadable(Rc::downgrade(&c_dyn));
+        drop(c_dyn);
+        drop(c);
+        assert_eq!(reloadable_count(), 3);
+
+        unload_all();
+        assert_eq!(reloadable_count(), 2);
+        assert_eq!((a.unloads.get(), b.unloads.get()), (1, 1));
+
+        reload_all();
+        assert_eq!((a.reloads.get(), b.reloads.get()), (1, 0));
+        // The reload flag is cleared: a second reload does nothing.
+        reload_all();
+        assert_eq!(a.reloads.get(), 1);
+    }
+}

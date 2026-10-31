@@ -27,8 +27,12 @@ profiling = []
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-fontdue = "0.9"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp"] }
+# Font: FreeType 2.13 built from the bundled C sources (no system library,
+# no libpng/zlib), so glyph bitmaps and metrics are exactly those ES gets
+# from FT_Load_Char. Cross-compiles for armv7 musl with cargo zigbuild.
+freetype-sys-nopng = { version = "0.24", features = ["bundled"] }
+# ImageIO (FreeImage in ES): the formats themes and scraped media use.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp", "tga", "ico"] }
 libc = "0.2"
 log = { version = "0.4", features = ["std"] }
 rand = "0.9"
