@@ -1,9 +1,18 @@
 //! Build script (not an ES file).
 //!
-//! Only the `cec` feature needs it: it plays the part of ES's CMake
-//! `find_package(libCEC)` (`CMake/Packages/FindlibCEC.cmake`, which asks
-//! pkg-config for `libcec`) and of the `HAVE_LIBCEC` / `_RPI_` link lines
-//! of `CMakeLists.txt`. Every other build only declares the `cfg`s below.
+//! * `cec`: plays the part of ES's CMake `find_package(libCEC)`
+//!   (`CMake/Packages/FindlibCEC.cmake`, which asks pkg-config for `libcec`)
+//!   and of the `HAVE_LIBCEC` / `_RPI_` link lines of `CMakeLists.txt`.
+//! * `ffmpeg`: compiles the FFmpeg shim of the FFmpeg video player
+//!   (`src/core/video/ffmpeg_shim.c`) and links FFmpeg, looked up in order:
+//!   1. `FFMPEG_DIR`: a prefix with `include/` and static libraries in
+//!      `lib/` (what `scripts/build-ffmpeg-armv7.sh` installs);
+//!   2. for `armv7-unknown-linux-musleabihf`, the default prefix of that
+//!      script, `target/ffmpeg/armv7-unknown-linux-musleabihf`, when it
+//!      exists;
+//!   3. `pkg-config` (the system FFmpeg, linked dynamically).
+//!
+//! Every other build only declares the `cfg`s below.
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
@@ -14,6 +23,8 @@ fn main() {
 
     #[cfg(feature = "cec")]
     cec::probe();
+    #[cfg(feature = "ffmpeg")]
+    ffmpeg::build();
 }
 
 #[cfg(feature = "cec")]
@@ -106,5 +117,83 @@ mod cec {
         let args = &args[..args.find(')')?];
         let mut it = args.split(',').map(|s| s.trim().parse::<u32>());
         Some((it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?))
+    }
+}
+
+#[cfg(feature = "ffmpeg")]
+mod ffmpeg {
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    const SHIM: &str = "src/core/video/ffmpeg_shim.c";
+    /// In link order.
+    const LIBS: [&str; 5] = ["avformat", "avcodec", "swscale", "swresample", "avutil"];
+
+    pub fn build() {
+        println!("cargo:rerun-if-changed={SHIM}");
+        println!("cargo:rerun-if-env-changed=FFMPEG_DIR");
+
+        let target = std::env::var("TARGET").unwrap_or_default();
+        let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+        let prefix = std::env::var_os("FFMPEG_DIR")
+            .map(PathBuf::from)
+            .or_else(|| {
+                let p = manifest.join("target/ffmpeg").join(&target);
+                (target == "armv7-unknown-linux-musleabihf" && p.join("lib/libavcodec.a").exists())
+                    .then_some(p)
+            });
+
+        let mut cc = cc::Build::new();
+        cc.file(SHIM).warnings(false).opt_level(2);
+
+        match prefix {
+            Some(prefix) => {
+                cc.include(prefix.join("include"));
+                cc.compile("ms_ffmpeg_shim");
+                println!(
+                    "cargo:rustc-link-search=native={}",
+                    prefix.join("lib").display()
+                );
+                for lib in LIBS {
+                    println!("cargo:rustc-link-lib=static={lib}");
+                }
+            }
+            None => {
+                let pkgs = LIBS.map(|l| format!("lib{l}"));
+                let cflags = pkg_config(&["--cflags"], &pkgs);
+                for flag in cflags.split_whitespace() {
+                    if let Some(dir) = flag.strip_prefix("-I") {
+                        cc.include(dir);
+                    }
+                }
+                cc.compile("ms_ffmpeg_shim");
+                let libs = pkg_config(&["--libs"], &pkgs);
+                for flag in libs.split_whitespace() {
+                    if let Some(dir) = flag.strip_prefix("-L") {
+                        println!("cargo:rustc-link-search=native={dir}");
+                    } else if let Some(lib) = flag.strip_prefix("-l") {
+                        println!("cargo:rustc-link-lib={lib}");
+                    }
+                }
+            }
+        }
+    }
+
+    fn pkg_config(args: &[&str], pkgs: &[String]) -> String {
+        let pkg_config = std::env::var("PKG_CONFIG").unwrap_or_else(|_| "pkg-config".into());
+        let out = Command::new(&pkg_config)
+            .args(args)
+            .args(pkgs)
+            .output()
+            .unwrap_or_else(|e| {
+                panic!("feature `ffmpeg`: cannot run {pkg_config} ({e}); install the FFmpeg development packages or set FFMPEG_DIR")
+            });
+        if !out.status.success() {
+            panic!(
+                "feature `ffmpeg`: FFmpeg not found by {pkg_config}: {}\nInstall libavformat-dev, libavcodec-dev, libswscale-dev and libswresample-dev, or set FFMPEG_DIR (scripts/build-ffmpeg-armv7.sh)",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+        String::from_utf8_lossy(&out.stdout).into_owned()
     }
 }
