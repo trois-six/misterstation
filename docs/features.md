@@ -39,7 +39,8 @@ tracks the remaining waves.
 | Components | Lists, grids, menus, option lists, text and date editing | Ported |
 | Video | Video snaps in game lists and screensaver (libVLC like ES, FFmpeg software decoding on MiSTer, omxplayer on legacy Raspberry Pi) | Ported |
 | Menus | Main menu, scraper, sound, UI settings, game collections, other settings, input configuration, quit | To come |
-| Scraping | TheGamesDB and ScreenScraper, single game and batch | To come |
+| Scraping | TheGamesDB and ScreenScraper engines, command-line scraper | Ported |
+| Scraping | Single game and batch scraping screens | To come |
 | Metadata | Metadata editor, favorites toggle | To come |
 | UI modes | Full, Kiosk and Kid modes with the passkey sequence | Ported |
 | Screensavers | Dim, black, random video, slideshow, with screensaver controls | To come |

@@ -36,6 +36,9 @@ sources:
   - id: backend-vulkan
     resource: /porting/backend-vulkan.md
     title: Vulkan backend notes
+  - id: app-scrapers
+    resource: /porting/app-scrapers.md
+    title: Scrapers porting notes
   - id: mister
     resource: /porting/mister.md
     title: MiSTer integration porting notes
@@ -89,6 +92,13 @@ sources:
 |---|---|---|
 | `cec` / `cec-rpi` features only tested without an adapter, against libCEC 8.1.7[^core-cec] | libCEC with a real adapter, libCEC 4 to 7 on older distributions | Test on a USB adapter, `/dev/cec0` and a Raspberry Pi; run the layout test against the target's libCEC |
 
+# Scrapers
+
+| Gap | ES behavior | Fix |
+|---|---|---|
+| ES's TheGamesDB API key and ScreenScraper developer credentials are used as-is, identifying as `Emulationstation 2.12.0rp-dev`[^app-scrapers] | RetroPie's credentials | Decide whether to keep them or register MiSTerStation's own |
+| pugixml error descriptions duplicated between `theme_data` and the scrapers[^app-scrapers] | n/a | Share one mapping |
+
 # Utilities
 
 | Gap | ES behavior | Fix |
@@ -107,3 +117,4 @@ sources:
 [^core-cec]: HDMI-CEC input porting notes
 [^core-video]: Video porting notes
 [^backend-vulkan]: Vulkan backend notes
+[^app-scrapers]: Scrapers porting notes

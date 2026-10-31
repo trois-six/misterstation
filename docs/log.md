@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [scrapers porting notes](/porting/app-scrapers.md); updated features and the backlog.
 * **Creation**: Added the [core dialogs porting notes](/porting/core-guis.md).
 * **Update**: Added the review and performance wave to the [roadmap](/roadmap.md).
 * **Creation**: Added the [Vulkan backend notes](/porting/backend-vulkan.md); updated features, development packages and the backlog.

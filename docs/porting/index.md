@@ -27,6 +27,8 @@
 
 * [Data model: systems, games, gamelists](app-data.md) - How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, preserved quirks and deliberate differences.
 
+* [Scrapers: TheGamesDB, ScreenScraper, command-line scraper](app-scrapers.md) - How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with the preserved quirks and deliberate differences.
+
 # MiSTer integration
 
 * [MiSTer integration porting notes](mister.md) - API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
