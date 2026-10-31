@@ -1,1 +1,942 @@
-//! `mister::framebuffer`: not an ES file (platform layer). TODO.
+//! `mister::framebuffer`: not an ES file (platform layer).
+//!
+//! Owning the screen on the MiSTer menu core. What Main_MiSTer does (see
+//! `docs/MISTER.md` for the code references):
+//!
+//! * The Linux framebuffer `/dev/fb0` (`MiSTer_fb` kernel driver) is shown
+//!   only when Main routes it to the scaler: `video_fb_enable(1, 0)`. On the
+//!   menu core with `fb_terminal=1`, that is the **F9** key while the OSD
+//!   has keyboard focus (`menu.cpp`, `case KEY_F9`), which also does
+//!   `video_chvt(1)`. **F12** (or a pad's menu button) hides it again.
+//! * Showing it resets the kernel mode to the console size
+//!   (`fb_write_module_params`, asynchronously), then calls
+//!   `input_switch(0)`: Main **ungrabs** every evdev device it has open, so
+//!   other processes receive input. Hiding it, or giving the OSD keyboard
+//!   focus, grabs them again (`EVIOCGRAB`). Main opens every
+//!   `/dev/input/event*` except its own "MiSTer virtual input".
+//! * `fb_cmd1 <fmt> <rb> <w> <h>` on `/dev/MiSTer_cmd` (only honored while
+//!   the fb is shown on the menu core, `video_cmd`) sets our size; Main
+//!   integer-scales it, and writes `"<fmt> <rb> <w> <h> <stride>"` to
+//!   `/sys/module/MiSTer_fb/parameters/mode`, with
+//!   `stride = (w * bpp + 15) & ~15`. The driver then clears the buffer and
+//!   bumps `res_count`.
+//!
+//! How MiSTerStation uses this:
+//!
+//! * a uinput **virtual keyboard** sends F9/F12 (held 150 ms: Main's menu
+//!   keys are debounced for 20 ms, a press and release in the same window
+//!   would be lost);
+//! * **readiness**: Main has opened our keyboard when one of its
+//!   `/proc/<pid>/fd` links points at our event node;
+//! * **visibility**: since Main grabs or ungrabs *every* device it opened,
+//!   our own keyboard included, an `EVIOCGRAB` probe on our node tells the
+//!   state: `EBUSY` means Main holds the grab (fb hidden or OSD focused),
+//!   success (immediately released) means the fb is shown;
+//! * the console: F9 makes VT1 active and fbcon would draw the login prompt
+//!   over us, so the active VT is put in `KD_GRAPHICS` while we draw.
+
+use std::fs;
+use std::io;
+use std::os::fd::OwnedFd;
+use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use super::command::{Command, CommandWriter, FbFormat};
+use super::{MisterError, Result, paths, sys};
+
+/// What is present on this machine.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Environment {
+    /// `/dev/MiSTer_cmd` exists.
+    pub cmd_fifo: bool,
+    /// The `MiSTer_fb` kernel driver is loaded.
+    pub fb_driver: bool,
+    /// PIDs of running `MiSTer` (Main) processes.
+    pub main_pids: Vec<i32>,
+}
+
+impl Environment {
+    pub fn detect() -> Self {
+        Self {
+            cmd_fifo: CommandWriter::default().exists(),
+            fb_driver: Path::new(paths::FB_MODE).exists(),
+            main_pids: main_pids(),
+        }
+    }
+
+    /// Running on a MiSTer: the MiSTer kernel framebuffer driver is there.
+    pub fn is_mister(&self) -> bool {
+        self.fb_driver
+    }
+}
+
+/// Shorthand for `Environment::detect().is_mister()`.
+pub fn is_mister() -> bool {
+    Path::new(paths::FB_MODE).exists()
+}
+
+/// Mode of the `MiSTer_fb` driver
+/// (`/sys/module/MiSTer_fb/parameters/mode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FbMode {
+    pub format: FbFormat,
+    pub rb: bool,
+    pub width: u32,
+    pub height: u32,
+    pub stride: u32,
+}
+
+impl FbMode {
+    /// Parses `"<format> <rb> <width> <height> <stride>"`.
+    pub fn parse(s: &str) -> Option<Self> {
+        let mut it = s.split_whitespace().map(|v| v.parse::<u32>().ok());
+        let mut next = || it.next().flatten();
+        let (f, rb, w, h, st) = (next()?, next()?, next()?, next()?, next()?);
+        Some(Self {
+            // The driver treats every unknown format as 8888.
+            format: FbFormat::from_code(f).unwrap_or(FbFormat::Rgb8888),
+            rb: rb != 0,
+            width: w,
+            height: h,
+            stride: st,
+        })
+    }
+
+    pub fn read(path: &Path) -> Option<Self> {
+        Self::parse(&fs::read_to_string(path).ok()?)
+    }
+
+    /// Whether this is the mode `fb_cmd1 fmt rb w h` produces.
+    pub fn matches(&self, format: FbFormat, rb: bool, width: u32, height: u32) -> bool {
+        // Main forces rb = 0 for the palette format.
+        let rb = rb && format != FbFormat::Pal8;
+        self.format == format
+            && self.rb == rb
+            && self.width == width
+            && self.height == height
+            && self.stride == expected_stride(format, width)
+    }
+}
+
+/// Stride Main computes for `fb_cmd*` (`video_cmd`).
+pub fn expected_stride(format: FbFormat, width: u32) -> u32 {
+    (width * format.bytes_per_pixel() + 15) & !15
+}
+
+/// Memory layout of a pixel in `/dev/fb0`, from the driver's
+/// `setup_fb_info` (`rb` swaps the red and blue offsets).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PixelLayout {
+    /// 32 bpp little-endian `u32 = 0x00RRGGBB` (bytes B, G, R, X):
+    /// `8888` with `rb = 1`, Main's default.
+    Xrgb8888,
+    /// 32 bpp `u32 = 0x00BBGGRR` (bytes R, G, B, X): `8888`, `rb = 0`.
+    Xbgr8888,
+    /// 16 bpp, red in the high bits (`565`, `rb = 1`).
+    Rgb565,
+    /// 16 bpp, blue in the high bits (`565`, `rb = 0`).
+    Bgr565,
+    /// 16 bpp, `0RRRRRGGGGGBBBBB` (`1555`, `rb = 1`).
+    Rgb1555,
+    /// 16 bpp, `0BBBBBGGGGGRRRRR` (`1555`, `rb = 0`).
+    Bgr1555,
+    /// 8 bpp palette.
+    Pal8,
+}
+
+impl PixelLayout {
+    pub fn of(format: FbFormat, rb: bool) -> Self {
+        match (format, rb) {
+            (FbFormat::Rgb8888, true) => Self::Xrgb8888,
+            (FbFormat::Rgb8888, false) => Self::Xbgr8888,
+            (FbFormat::Rgb565, true) => Self::Rgb565,
+            (FbFormat::Rgb565, false) => Self::Bgr565,
+            (FbFormat::Rgb1555, true) => Self::Rgb1555,
+            (FbFormat::Rgb1555, false) => Self::Bgr1555,
+            (FbFormat::Pal8, _) => Self::Pal8,
+        }
+    }
+}
+
+/// The framebuffer MiSTerStation draws into once [`FbOwner::acquire`]
+/// returned. The display backend opens [`Self::device`], checks the
+/// geometry with `FBIOGET_*SCREENINFO`, and must repaint everything (the
+/// driver clears the buffer on every mode change).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FbGeometry {
+    pub device: PathBuf,
+    pub width: u32,
+    pub height: u32,
+    /// Bytes per line.
+    pub stride: u32,
+    pub layout: PixelLayout,
+    /// Size of the console mode Main set when showing the fb (video output
+    /// size divided by `fb_size`).
+    pub native_width: u32,
+    pub native_height: u32,
+}
+
+/// Render resolution policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Resolution {
+    /// Keep the console size Main chose (full output size with
+    /// `fb_size=0` on 1080p: expensive for a CPU renderer).
+    Native,
+    /// `native / n`.
+    Divisor(u32),
+    /// This size (clamped to the native size; Main centers and
+    /// integer-scales it).
+    Fixed { width: u32, height: u32 },
+    /// Largest `native / n` fitting in `max_width x max_height`: always an
+    /// exact integer scale of the output (1080p → 640x360, 720p → 640x360,
+    /// 1024x768 → 512x384 with 640x480).
+    Auto { max_width: u32, max_height: u32 },
+}
+
+impl Default for Resolution {
+    fn default() -> Self {
+        Self::Auto {
+            max_width: 640,
+            max_height: 480,
+        }
+    }
+}
+
+/// Smallest size Main accepts for `fb_cmd1` (`video_cmd`: below it Main
+/// uses the full output size).
+pub const MIN_FB_SIZE: u32 = 120;
+
+/// The size to request for `policy` given the native console size.
+pub fn choose_size(native_w: u32, native_h: u32, policy: Resolution) -> (u32, u32) {
+    let (w, h) = match policy {
+        Resolution::Native => (native_w, native_h),
+        Resolution::Divisor(n) => {
+            let n = n.max(1);
+            (native_w / n, native_h / n)
+        }
+        Resolution::Fixed { width, height } => (width.min(native_w), height.min(native_h)),
+        Resolution::Auto {
+            max_width,
+            max_height,
+        } => {
+            let mut d = 1;
+            while d < 16 && (native_w / d > max_width || native_h / d > max_height) {
+                d += 1;
+            }
+            (native_w / d, native_h / d)
+        }
+    };
+    (
+        w.max(MIN_FB_SIZE).min(native_w.max(MIN_FB_SIZE)),
+        h.max(MIN_FB_SIZE).min(native_h.max(MIN_FB_SIZE)),
+    )
+}
+
+/// PIDs of the processes named `comm` (`/proc/<pid>/comm`).
+pub fn pids_by_comm(comm: &str) -> Vec<i32> {
+    let Ok(rd) = fs::read_dir("/proc") else {
+        return Vec::new();
+    };
+    rd.flatten()
+        .filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok())
+        .filter(|pid| {
+            fs::read_to_string(format!("/proc/{pid}/comm")).is_ok_and(|c| c.trim_end() == comm)
+        })
+        .collect()
+}
+
+/// PIDs of Main_MiSTer (`comm` is `MiSTer`).
+pub fn main_pids() -> Vec<i32> {
+    pids_by_comm("MiSTer")
+}
+
+/// Whether process `pid` has `node` open.
+pub fn process_has_open(pid: i32, node: &Path) -> bool {
+    let Ok(rd) = fs::read_dir(format!("/proc/{pid}/fd")) else {
+        return false;
+    };
+    rd.flatten()
+        .any(|e| fs::read_link(e.path()).is_ok_and(|t| t == node))
+}
+
+/// Active virtual terminal, from `/sys/class/tty/tty0/active` (`tty1`).
+pub fn active_vt() -> Option<u32> {
+    parse_vt(&fs::read_to_string("/sys/class/tty/tty0/active").ok()?)
+}
+
+fn parse_vt(s: &str) -> Option<u32> {
+    s.trim().strip_prefix("tty")?.parse().ok()
+}
+
+/// Reads the `MiSTer_fb` `res_count` (mode changes since boot).
+fn res_count() -> Option<u32> {
+    fs::read_to_string(paths::FB_RES_COUNT)
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// Content of `/tmp/CORENAME`, trimmed.
+pub fn read_core_name(path: &Path) -> Option<String> {
+    fs::read_to_string(path).ok().map(|s| s.trim().to_string())
+}
+
+/// A uinput keyboard, kept for the whole life of the process (Main rescans
+/// all devices when one appears or disappears).
+pub struct VirtualKeyboard {
+    fd: OwnedFd,
+    node: PathBuf,
+    /// Open on our own event node, for the grab probe.
+    probe: OwnedFd,
+}
+
+/// Name of MiSTerStation's virtual keyboard.
+pub const KEYBOARD_NAME: &str = "MiSTerStation virtual keyboard";
+/// Name of Main's own uinput device (it translates pads into arrow keys
+/// while the fb is shown); input backends should ignore it, and ours.
+pub const MAIN_UINPUT_NAME: &str = "MiSTer virtual input";
+
+impl VirtualKeyboard {
+    /// Creates the device and waits for its `/dev/input/eventN` node.
+    pub fn create(name: &str) -> Result<Self> {
+        let ctx = |what: &str| format!("uinput: {what}");
+        let fd = sys::open(Path::new("/dev/uinput"), libc::O_WRONLY | libc::O_NONBLOCK)
+            .map_err(|e| MisterError::io(ctx("open /dev/uinput"), e))?;
+        sys::ioctl_int(&fd, sys::UI_SET_EVBIT, sys::EV_KEY.into())
+            .map_err(|e| MisterError::io(ctx("UI_SET_EVBIT"), e))?;
+        sys::ioctl_int(&fd, sys::UI_SET_EVBIT, sys::EV_SYN.into())
+            .map_err(|e| MisterError::io(ctx("UI_SET_EVBIT"), e))?;
+        // A full keyboard, like Main's own uinput device.
+        for k in 1..256 {
+            sys::ioctl_int(&fd, sys::UI_SET_KEYBIT, k)
+                .map_err(|e| MisterError::io(ctx("UI_SET_KEYBIT"), e))?;
+        }
+        let mut dev = sys::UinputUserDev {
+            name: [0; 80],
+            bustype: sys::BUS_USB,
+            vendor: 0x4D53,
+            product: 0x5354,
+            version: 1,
+            ff_effects_max: 0,
+            absmax: [0; 64],
+            absmin: [0; 64],
+            absfuzz: [0; 64],
+            absflat: [0; 64],
+        };
+        let n = name.len().min(79);
+        dev.name[..n].copy_from_slice(&name.as_bytes()[..n]);
+        sys::write_all_once(&fd, sys::as_bytes(&dev))
+            .map_err(|e| MisterError::io(ctx("setup"), e))?;
+        sys::ioctl_int(&fd, sys::UI_DEV_CREATE, 0)
+            .map_err(|e| MisterError::io(ctx("UI_DEV_CREATE"), e))?;
+
+        let mut sysname = [0u8; 64];
+        sys::ioctl_ptr(
+            &fd,
+            sys::ui_get_sysname(sysname.len()),
+            sysname.as_mut_ptr(),
+        )
+        .map_err(|e| MisterError::io(ctx("UI_GET_SYSNAME"), e))?;
+        let len = sysname
+            .iter()
+            .position(|&b| b == 0)
+            .unwrap_or(sysname.len());
+        let sysname = String::from_utf8_lossy(&sysname[..len]).into_owned();
+        let class = PathBuf::from("/sys/class/input").join(&sysname);
+
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let node = loop {
+            let found = fs::read_dir(&class).ok().and_then(|rd| {
+                rd.flatten()
+                    .filter_map(|e| e.file_name().into_string().ok())
+                    .find(|n| n.starts_with("event"))
+            });
+            if let Some(ev) = found {
+                let node = PathBuf::from("/dev/input").join(ev);
+                if node.exists() {
+                    break node;
+                }
+            }
+            if Instant::now() >= deadline {
+                return Err(MisterError::Timeout(format!(
+                    "event node of {}",
+                    class.display()
+                )));
+            }
+            thread::sleep(Duration::from_millis(20));
+        };
+        let probe = sys::open(&node, libc::O_RDONLY | libc::O_NONBLOCK)
+            .map_err(|e| MisterError::io(format!("open {}", node.display()), e))?;
+        log::info!("virtual keyboard \"{name}\" is {}", node.display());
+        Ok(Self { fd, node, probe })
+    }
+
+    /// The `/dev/input/eventN` node of the keyboard.
+    pub fn node(&self) -> &Path {
+        &self.node
+    }
+
+    fn emit(&self, kind: u16, code: u16, value: i32) -> io::Result<()> {
+        let ev = sys::InputEvent {
+            kind,
+            code,
+            value,
+            ..Default::default()
+        };
+        sys::write_all_once(&self.fd, sys::as_bytes(&ev))
+    }
+
+    /// Presses or releases `key` (Linux key code), with `SYN_REPORT`.
+    pub fn key(&self, key: u16, down: bool) -> Result<()> {
+        self.emit(sys::EV_KEY, key, i32::from(down))
+            .and_then(|()| self.emit(sys::EV_SYN, sys::SYN_REPORT, 0))
+            .map_err(|e| MisterError::io("uinput: write event", e))
+    }
+
+    /// Press, hold, release.
+    pub fn tap(&self, key: u16, hold: Duration) -> Result<()> {
+        self.key(key, true)?;
+        thread::sleep(hold);
+        self.key(key, false)
+    }
+
+    /// Whether another process (Main) holds an `EVIOCGRAB` on the
+    /// keyboard. Grabs and releases immediately when nobody does.
+    pub fn grabbed_by_other(&self) -> Result<bool> {
+        match sys::ioctl_int(&self.probe, sys::EVIOCGRAB, 1) {
+            Ok(_) => {
+                sys::ioctl_int(&self.probe, sys::EVIOCGRAB, 0)
+                    .map_err(|e| MisterError::io("EVIOCGRAB release", e))?;
+                Ok(false)
+            }
+            Err(e) if e.raw_os_error() == Some(libc::EBUSY) => Ok(true),
+            Err(e) => Err(MisterError::io("EVIOCGRAB probe", e)),
+        }
+    }
+
+    /// Whether Main has our keyboard open (it then receives our keys and
+    /// grabs/ungrabs it with the others).
+    pub fn opened_by_main(&self) -> bool {
+        main_pids()
+            .into_iter()
+            .any(|pid| process_has_open(pid, &self.node))
+    }
+}
+
+impl Drop for VirtualKeyboard {
+    fn drop(&mut self) {
+        let _ = sys::ioctl_int(&self.fd, sys::UI_DEV_DESTROY, 0);
+    }
+}
+
+/// Keeps fbcon from drawing over us: `KD_GRAPHICS` on a VT.
+pub struct ConsoleGuard {
+    tty: OwnedFd,
+    vt: u32,
+    previous: libc::c_int,
+}
+
+impl ConsoleGuard {
+    /// Puts VT `vt` in graphics mode.
+    pub fn graphics(vt: u32) -> Result<Self> {
+        let path = PathBuf::from(format!("/dev/tty{vt}"));
+        let tty = sys::open(&path, libc::O_RDWR | libc::O_NOCTTY)
+            .map_err(|e| MisterError::io(format!("open {}", path.display()), e))?;
+        let mut previous: libc::c_int = sys::KD_TEXT;
+        let _ = sys::ioctl_ptr(&tty, sys::KDGETMODE, &mut previous);
+        sys::ioctl_int(&tty, sys::KDSETMODE, sys::KD_GRAPHICS)
+            .map_err(|e| MisterError::io(format!("KDSETMODE on {}", path.display()), e))?;
+        Ok(Self { tty, vt, previous })
+    }
+
+    pub fn vt(&self) -> u32 {
+        self.vt
+    }
+}
+
+impl Drop for ConsoleGuard {
+    fn drop(&mut self) {
+        let mode = if self.previous == sys::KD_GRAPHICS {
+            sys::KD_TEXT
+        } else {
+            self.previous
+        };
+        let _ = sys::ioctl_int(&self.tty, sys::KDSETMODE, mode);
+    }
+}
+
+static RECLAIM_REQUESTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+extern "C" fn on_reclaim_signal(_: libc::c_int) {
+    RECLAIM_REQUESTED.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Installs a `SIGUSR1` handler recording a "take the screen back" request
+/// (sent by `misterstation.sh` when run from Main's Scripts menu while
+/// MiSTerStation is already running: gamepad users have no F9). Installed
+/// without `SA_RESTART`, so a blocking wait returns `EINTR`.
+pub fn install_reclaim_signal_handler() -> Result<()> {
+    // SAFETY: zeroed sigaction is valid; the handler only stores an atomic.
+    unsafe {
+        let mut sa: libc::sigaction = std::mem::zeroed();
+        sa.sa_sigaction = on_reclaim_signal as *const () as libc::sighandler_t;
+        libc::sigemptyset(&mut sa.sa_mask);
+        if libc::sigaction(libc::SIGUSR1, &sa, std::ptr::null_mut()) != 0 {
+            return Err(MisterError::io(
+                "sigaction SIGUSR1",
+                io::Error::last_os_error(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Returns and clears the pending `SIGUSR1` reclaim request; when true,
+/// call [`FbOwner::acquire`] (it dismisses a finished Scripts session).
+pub fn take_reclaim_request() -> bool {
+    RECLAIM_REQUESTED.swap(false, std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Where the framebuffer is, as far as we can tell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Visibility {
+    /// Main is not running or has not opened our keyboard yet.
+    MainNotReady,
+    /// Another core than the menu is running.
+    OtherCore(String),
+    /// Menu core, fb hidden (Main's OSD / menu background is on screen).
+    Hidden,
+    /// Menu core, fb shown, with this VT active (2 = a script or a document
+    /// from Main's menu is running on tty2).
+    Shown { vt: Option<u32> },
+}
+
+/// What [`FbOwner::poll`] noticed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FbEvent {
+    Unchanged,
+    /// The user left to Main's menu (F12 / menu button): stop drawing; input
+    /// is grabbed by Main, nothing will arrive.
+    Hidden,
+    /// The fb is ours again (the user pressed F9 in Main's menu). The mode
+    /// was re-applied and the buffer cleared: recreate the display and
+    /// repaint everything.
+    Shown(FbGeometry),
+    /// A core was loaded from Main's menu: go to sleep as after a launch.
+    CoreRunning(String),
+}
+
+/// Settings of [`FbOwner`].
+#[derive(Debug, Clone)]
+pub struct FbConfig {
+    pub resolution: Resolution,
+    pub format: FbFormat,
+    pub rb: bool,
+    pub device: PathBuf,
+    pub keyboard_name: String,
+    pub corename: PathBuf,
+    pub fb_mode: PathBuf,
+    /// Give up acquiring after this long.
+    pub acquire_timeout: Duration,
+    /// How long a virtual key stays down.
+    pub key_hold: Duration,
+    /// How long to wait for Main to react to one key.
+    pub toggle_timeout: Duration,
+    /// How long to wait for a mode change.
+    pub mode_timeout: Duration,
+    /// Put the active VT in `KD_GRAPHICS` while we draw.
+    pub console_graphics: bool,
+}
+
+impl Default for FbConfig {
+    fn default() -> Self {
+        Self {
+            resolution: Resolution::default(),
+            format: FbFormat::Rgb8888,
+            rb: true,
+            device: PathBuf::from("/dev/fb0"),
+            keyboard_name: KEYBOARD_NAME.to_string(),
+            corename: PathBuf::from(paths::CORENAME),
+            fb_mode: PathBuf::from(paths::FB_MODE),
+            acquire_timeout: Duration::from_secs(30),
+            key_hold: Duration::from_millis(150),
+            toggle_timeout: Duration::from_millis(1500),
+            mode_timeout: Duration::from_secs(3),
+            console_graphics: true,
+        }
+    }
+}
+
+const POLL_STEP: Duration = Duration::from_millis(25);
+
+/// Owner of the screen on the menu core. Create it once at startup and keep
+/// it for the life of the process.
+pub struct FbOwner {
+    cfg: FbConfig,
+    kbd: VirtualKeyboard,
+    writer: CommandWriter,
+    console: Option<ConsoleGuard>,
+    geometry: Option<FbGeometry>,
+    shown: bool,
+}
+
+impl FbOwner {
+    /// Creates the virtual keyboard. Does not touch the display yet.
+    pub fn new(cfg: FbConfig) -> Result<Self> {
+        if !cfg.fb_mode.exists() {
+            return Err(MisterError::NotMister(format!(
+                "{} not found",
+                cfg.fb_mode.display()
+            )));
+        }
+        let kbd = VirtualKeyboard::create(&cfg.keyboard_name)?;
+        Ok(Self {
+            cfg,
+            kbd,
+            writer: CommandWriter::default(),
+            console: None,
+            geometry: None,
+            shown: false,
+        })
+    }
+
+    pub fn keyboard(&self) -> &VirtualKeyboard {
+        &self.kbd
+    }
+
+    pub fn config(&self) -> &FbConfig {
+        &self.cfg
+    }
+
+    /// The geometry of the last successful [`Self::acquire`].
+    pub fn geometry(&self) -> Option<&FbGeometry> {
+        self.geometry.as_ref()
+    }
+
+    /// Current state (no side effect besides the grab probe).
+    pub fn visibility(&self) -> Result<Visibility> {
+        let core = read_core_name(&self.cfg.corename);
+        match core.as_deref() {
+            None => return Ok(Visibility::MainNotReady),
+            Some(paths::MENU_CORE_NAME) => {}
+            Some(other) => return Ok(Visibility::OtherCore(other.to_string())),
+        }
+        if !self.kbd.opened_by_main() {
+            return Ok(Visibility::MainNotReady);
+        }
+        Ok(if self.kbd.grabbed_by_other()? {
+            Visibility::Hidden
+        } else {
+            Visibility::Shown { vt: active_vt() }
+        })
+    }
+
+    fn wait_for(
+        &self,
+        timeout: Duration,
+        mut done: impl FnMut(&Self) -> Result<bool>,
+    ) -> Result<bool> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            if done(self)? {
+                return Ok(true);
+            }
+            if Instant::now() >= deadline {
+                return Ok(false);
+            }
+            thread::sleep(POLL_STEP);
+        }
+    }
+
+    /// Makes the Linux framebuffer visible and ours: waits for Main, sends
+    /// F9 as needed (dismissing a finished Scripts session on tty2 first),
+    /// sets our resolution with `fb_cmd1`, and puts the console in graphics
+    /// mode. Returns the geometry to open `/dev/fb0` with.
+    pub fn acquire(&mut self) -> Result<FbGeometry> {
+        let deadline = Instant::now() + self.cfg.acquire_timeout;
+        let mut res_before_show: Option<Option<u32>> = None;
+        loop {
+            if Instant::now() >= deadline {
+                return Err(MisterError::Timeout(
+                    "the Linux framebuffer to be shown".to_string(),
+                ));
+            }
+            match self.visibility()? {
+                Visibility::MainNotReady => thread::sleep(Duration::from_millis(100)),
+                Visibility::OtherCore(core) => return Err(MisterError::NotOnMenu(core)),
+                Visibility::Hidden => {
+                    // OSD has keyboard focus: F9 shows the fb (menu.cpp).
+                    // With tty2 active this is a finished Scripts session
+                    // (MENU_SCRIPTS_FB2 gave the OSD the focus): the key's
+                    // release only dismisses it, the next F9 shows the fb.
+                    let timeout = if active_vt() == Some(2) {
+                        Duration::from_millis(500)
+                    } else {
+                        self.cfg.toggle_timeout
+                    };
+                    let before = res_count();
+                    self.kbd.tap(sys::key::F9, self.cfg.key_hold)?;
+                    if self.wait_for(timeout, |s| Ok(!s.kbd.grabbed_by_other()?))? {
+                        res_before_show = Some(before);
+                    }
+                }
+                Visibility::Shown { vt: Some(2) } => {
+                    // A script/document runs on tty2 (Scripts menu): once it
+                    // ended, Main waits for a key release to hide the fb.
+                    self.kbd.tap(sys::key::F9, self.cfg.key_hold)?;
+                    self.wait_for(self.cfg.toggle_timeout, |s| s.kbd.grabbed_by_other())?;
+                }
+                Visibility::Shown { .. } => break,
+            }
+        }
+
+        // Showing the fb queues fb_write_module_params (console mode) on
+        // Main's offload thread: let it land before setting ours.
+        if let Some(before) = res_before_show {
+            let _ = self.wait_for(self.cfg.mode_timeout, |_| {
+                Ok(before.is_none() || res_count() != before)
+            });
+            if before.is_none() {
+                thread::sleep(Duration::from_millis(300));
+            }
+        }
+        let geometry = self.apply_mode()?;
+        self.console = None;
+        if self.cfg.console_graphics
+            && let Some(vt) = active_vt()
+        {
+            match ConsoleGuard::graphics(vt) {
+                Ok(g) => self.console = Some(g),
+                Err(e) => log::warn!("cannot hide the console: {e}"),
+            }
+        }
+        self.shown = true;
+        self.geometry = Some(geometry.clone());
+        Ok(geometry)
+    }
+
+    /// Sends `fb_cmd1` for the configured resolution until the driver
+    /// reports it (Main may still overwrite it with the console mode).
+    fn apply_mode(&self) -> Result<FbGeometry> {
+        let native = FbMode::read(&self.cfg.fb_mode).ok_or_else(|| {
+            MisterError::NotMister(format!("cannot read {}", self.cfg.fb_mode.display()))
+        })?;
+        let (w, h) = choose_size(native.width, native.height, self.cfg.resolution);
+        let (format, rb) = (
+            self.cfg.format,
+            self.cfg.rb && self.cfg.format != FbFormat::Pal8,
+        );
+        for attempt in 0..3 {
+            let current = FbMode::read(&self.cfg.fb_mode);
+            if !current.is_some_and(|m| m.matches(format, rb, w, h)) {
+                self.writer.send(&Command::FbCmd1 {
+                    format,
+                    rb,
+                    width: w,
+                    height: h,
+                })?;
+            }
+            let ok = self.wait_for(self.cfg.mode_timeout, |s| {
+                Ok(FbMode::read(&s.cfg.fb_mode).is_some_and(|m| m.matches(format, rb, w, h)))
+            })?;
+            if ok {
+                // Settle: a late console-mode write would undo ours.
+                thread::sleep(Duration::from_millis(100));
+                if let Some(m) = FbMode::read(&self.cfg.fb_mode)
+                    && m.matches(format, rb, w, h)
+                {
+                    return Ok(FbGeometry {
+                        device: self.cfg.device.clone(),
+                        width: m.width,
+                        height: m.height,
+                        stride: m.stride,
+                        layout: PixelLayout::of(m.format, m.rb),
+                        native_width: native.width,
+                        native_height: native.height,
+                    });
+                }
+            }
+            log::warn!("fb mode {w}x{h} not applied (attempt {})", attempt + 1);
+        }
+        Err(MisterError::Timeout(format!("fb mode {w}x{h}")))
+    }
+
+    /// Cheap periodic check (call it about once a second from the UI loop,
+    /// and while hidden): CORENAME read + one grab probe.
+    pub fn poll(&mut self) -> Result<FbEvent> {
+        match self.visibility()? {
+            Visibility::MainNotReady => Ok(FbEvent::Unchanged),
+            Visibility::OtherCore(core) => {
+                self.shown = false;
+                self.console = None;
+                Ok(FbEvent::CoreRunning(core))
+            }
+            Visibility::Hidden if self.shown => {
+                self.shown = false;
+                self.console = None;
+                Ok(FbEvent::Hidden)
+            }
+            Visibility::Shown { vt } if !self.shown && vt != Some(2) => {
+                // Shown again by the user's F9: Main reset the console mode.
+                thread::sleep(Duration::from_millis(300));
+                let g = self.acquire()?;
+                Ok(FbEvent::Shown(g))
+            }
+            _ => Ok(FbEvent::Unchanged),
+        }
+    }
+
+    /// Before loading a core: give the console back. The fb itself is
+    /// dropped by Main when the core loads.
+    pub fn release_for_core(&mut self) {
+        self.console = None;
+        self.shown = false;
+    }
+
+    /// On exit: give the console back and, if `hide`, send F12 so Main
+    /// shows its own menu again.
+    pub fn shutdown(&mut self, hide: bool) -> Result<()> {
+        self.console = None;
+        if hide && matches!(self.visibility()?, Visibility::Shown { vt } if vt != Some(2)) {
+            self.kbd.tap(sys::key::F12, self.cfg.key_hold)?;
+            self.wait_for(self.cfg.toggle_timeout, |s| s.kbd.grabbed_by_other())?;
+        }
+        self.shown = false;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mode_parsing() {
+        let m = FbMode::parse("8888 1 640 360 2560\n").unwrap();
+        assert_eq!(
+            m,
+            FbMode {
+                format: FbFormat::Rgb8888,
+                rb: true,
+                width: 640,
+                height: 360,
+                stride: 2560
+            }
+        );
+        assert!(m.matches(FbFormat::Rgb8888, true, 640, 360));
+        assert!(!m.matches(FbFormat::Rgb8888, false, 640, 360));
+        assert!(FbMode::parse("8888 1 640").is_none());
+        assert!(FbMode::parse("").is_none());
+        let p = FbMode::parse("8 0 320 240 320").unwrap();
+        assert!(p.matches(FbFormat::Pal8, true, 320, 240));
+    }
+
+    #[test]
+    fn stride_like_video_cmd() {
+        assert_eq!(expected_stride(FbFormat::Rgb8888, 640), 2560);
+        assert_eq!(expected_stride(FbFormat::Rgb8888, 641), 2576);
+        assert_eq!(expected_stride(FbFormat::Rgb565, 321), 656);
+        assert_eq!(expected_stride(FbFormat::Pal8, 100), 112);
+    }
+
+    #[test]
+    fn pixel_layouts_follow_the_driver() {
+        assert_eq!(
+            PixelLayout::of(FbFormat::Rgb8888, true),
+            PixelLayout::Xrgb8888
+        );
+        assert_eq!(
+            PixelLayout::of(FbFormat::Rgb8888, false),
+            PixelLayout::Xbgr8888
+        );
+        assert_eq!(PixelLayout::of(FbFormat::Rgb565, true), PixelLayout::Rgb565);
+        assert_eq!(PixelLayout::of(FbFormat::Pal8, true), PixelLayout::Pal8);
+    }
+
+    #[test]
+    fn resolution_choice() {
+        let auto = Resolution::default();
+        assert_eq!(choose_size(1920, 1080, auto), (640, 360));
+        assert_eq!(choose_size(1280, 720, auto), (640, 360));
+        assert_eq!(choose_size(1024, 768, auto), (512, 384));
+        assert_eq!(choose_size(640, 480, auto), (640, 480));
+        assert_eq!(choose_size(960, 540, auto), (480, 270));
+        assert_eq!(choose_size(1920, 1080, Resolution::Native), (1920, 1080));
+        assert_eq!(choose_size(1920, 1080, Resolution::Divisor(2)), (960, 540));
+        assert_eq!(
+            choose_size(1920, 1080, Resolution::Divisor(0)),
+            (1920, 1080)
+        );
+        assert_eq!(
+            choose_size(
+                1280,
+                720,
+                Resolution::Fixed {
+                    width: 1920,
+                    height: 300
+                }
+            ),
+            (1280, 300)
+        );
+        assert_eq!(
+            choose_size(
+                1280,
+                720,
+                Resolution::Fixed {
+                    width: 50,
+                    height: 50
+                }
+            ),
+            (MIN_FB_SIZE, MIN_FB_SIZE)
+        );
+    }
+
+    #[test]
+    fn vt_names() {
+        assert_eq!(parse_vt("tty1\n"), Some(1));
+        assert_eq!(parse_vt("tty12"), Some(12));
+        assert_eq!(parse_vt("ttyS0"), None);
+    }
+
+    #[test]
+    fn proc_fd_lookup_finds_our_own_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("node");
+        fs::write(&path, b"").unwrap();
+        let path = path.canonicalize().unwrap();
+        let me = std::process::id() as i32;
+        assert!(!process_has_open(me, &path));
+        let _f = fs::File::open(&path).unwrap();
+        assert!(process_has_open(me, &path));
+        let comm = fs::read_to_string("/proc/self/comm").unwrap();
+        assert!(pids_by_comm(comm.trim_end()).contains(&me));
+        assert!(pids_by_comm("no-such-process-name").is_empty());
+    }
+
+    #[test]
+    fn reclaim_signal_sets_the_flag() {
+        install_reclaim_signal_handler().unwrap();
+        assert!(!take_reclaim_request());
+        // SAFETY: raising a signal we handle.
+        unsafe { libc::raise(libc::SIGUSR1) };
+        assert!(take_reclaim_request());
+        assert!(!take_reclaim_request());
+    }
+
+    /// Needs write access to /dev/uinput (root on MiSTer); skipped otherwise.
+    #[test]
+    fn virtual_keyboard_grab_probe() {
+        let Ok(kbd) = VirtualKeyboard::create("misterstation test keyboard") else {
+            return;
+        };
+        assert!(!kbd.grabbed_by_other().unwrap());
+        let other = sys::open(kbd.node(), libc::O_RDONLY).unwrap();
+        sys::ioctl_int(&other, sys::EVIOCGRAB, 1).unwrap();
+        assert!(kbd.grabbed_by_other().unwrap());
+        sys::ioctl_int(&other, sys::EVIOCGRAB, 0).unwrap();
+        assert!(!kbd.grabbed_by_other().unwrap());
+        kbd.tap(sys::key::F12, Duration::from_millis(1)).unwrap();
+    }
+}

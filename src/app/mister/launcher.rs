@@ -1,1 +1,586 @@
-//! `mister::launcher`: not an ES file (platform layer). TODO.
+//! `mister::launcher`: not an ES file (platform layer).
+//!
+//! The MiSTer replacement of the `runSystemCommand(command)` step of
+//! `FileData::launchGame` (`es-app/src/FileData.cpp`). The rest of
+//! `launchGame` stays as ES does it; in MiSTer mode the sequence is:
+//!
+//! | ES `launchGame` | MiSTer mode |
+//! |---|---|
+//! | `AudioManager/VolumeControl/InputManager::deinit`, `window->deinit()` | same, then drop the display platform (unmaps `/dev/fb0`, closes evdev) and [`FbOwner::release_for_core`] |
+//! | expand `%ROM%`, `%BASENAME%`, `%ROM_RAW%` in `<command>` | [`MisterSpec::plan`]: `<mister>` slot → MGL (or the `.mra` itself) |
+//! | `Scripting::fireEvent("game-start", rom, basename, name)` | same |
+//! | `runSystemCommand(command)` (blocks until the emulator exits) | [`Launcher::launch`] then [`Launcher::wait_until_menu`] |
+//! | `Scripting::fireEvent("game-end")` | same |
+//! | `window->init()`, `InputManager/VolumeControl::init` | [`FbOwner::acquire`], recreate the platform, then same |
+//! | `playcount`/`lastplayed` update, `onMetaDataSavePoint` | same, when the core started |
+//!
+//! What happens on the MiSTer side: `load_core` makes Main load the
+//! bitstream and `app_restart` itself (`fpga_io.cpp`): fork, `setsid`,
+//! `execl` of a new Main with the core and MGL paths. Our process is not a
+//! child of Main and survives; the new Main hides the Linux framebuffer
+//! (fresh state) and writes `/tmp/CORENAME`. We then sleep in `poll(2)` on
+//! an inotify descriptor watching `/tmp` until `CORENAME` reads `MENU`
+//! again (cold reset, OSD core browser, `load_core menu.rbf`, ...): no busy
+//! loop, no memory beyond what the caller kept.
+//!
+//! [`FbOwner::release_for_core`]: super::framebuffer::FbOwner::release_for_core
+//! [`FbOwner::acquire`]: super::framebuffer::FbOwner::acquire
+
+use std::ffi::OsString;
+use std::fs;
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::ffi::OsStrExt;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use super::command::{Command, CommandWriter};
+use super::cores::{self, Storage};
+use super::mgl::PathStyle;
+use super::spec::{LaunchPlan, MisterSpec};
+use super::{MisterError, Result, paths, sys};
+
+/// Watches `/tmp/CORENAME` with inotify (on its directory: Main rewrites
+/// the file with `fopen("w")` on every start).
+pub struct CoreNameWatcher {
+    fd: OwnedFd,
+    path: PathBuf,
+    file: OsString,
+}
+
+/// Result of a wait on [`CoreNameWatcher`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WaitResult {
+    /// The condition holds; the core name read.
+    Ready(String),
+    Timeout,
+    /// A signal interrupted the wait (check your quit flag).
+    Interrupted,
+}
+
+impl CoreNameWatcher {
+    pub fn new(path: impl Into<PathBuf>) -> Result<Self> {
+        let path = path.into();
+        let dir = path.parent().unwrap_or(Path::new("/")).to_path_buf();
+        let file = path
+            .file_name()
+            .ok_or_else(|| MisterError::InvalidCommand(format!("bad path {}", path.display())))?
+            .to_os_string();
+        // SAFETY: plain syscall; result checked.
+        let raw = unsafe { libc::inotify_init1(libc::IN_CLOEXEC | libc::IN_NONBLOCK) };
+        if raw < 0 {
+            return Err(MisterError::io(
+                "inotify_init1",
+                std::io::Error::last_os_error(),
+            ));
+        }
+        // SAFETY: raw is a new descriptor we own.
+        let fd = unsafe { OwnedFd::from_raw_fd(raw) };
+        let c = sys::cstring(&dir).map_err(|e| MisterError::io("inotify path", e))?;
+        // SAFETY: valid fd and NUL-terminated path.
+        let wd = unsafe {
+            libc::inotify_add_watch(
+                fd.as_raw_fd(),
+                c.as_ptr(),
+                libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO,
+            )
+        };
+        if wd < 0 {
+            return Err(MisterError::io(
+                format!("inotify_add_watch {}", dir.display()),
+                std::io::Error::last_os_error(),
+            ));
+        }
+        Ok(Self { fd, path, file })
+    }
+
+    /// Current core name, if the file exists.
+    pub fn current(&self) -> Option<String> {
+        super::framebuffer::read_core_name(&self.path)
+    }
+
+    /// Reads pending events; true when one was about our file.
+    fn drain(&self) -> Result<bool> {
+        let mut hit = false;
+        let mut buf = [0u8; 4096];
+        loop {
+            // SAFETY: buf is valid for its length.
+            let n = unsafe { libc::read(self.fd.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
+            if n < 0 {
+                let e = std::io::Error::last_os_error();
+                return match e.raw_os_error() {
+                    Some(libc::EAGAIN) => Ok(hit),
+                    Some(libc::EINTR) => continue,
+                    _ => Err(MisterError::io("read inotify", e)),
+                };
+            }
+            if n == 0 {
+                return Ok(hit);
+            }
+            let n = n as usize;
+            let header = size_of::<libc::inotify_event>();
+            let mut off = 0;
+            while off + header <= n {
+                // SAFETY: the kernel wrote a whole event at `off`; read it
+                // unaligned from the byte buffer.
+                let ev: libc::inotify_event =
+                    unsafe { std::ptr::read_unaligned(buf.as_ptr().add(off).cast()) };
+                let name_start = off + header;
+                let name_end = (name_start + ev.len as usize).min(n);
+                let raw = &buf[name_start..name_end];
+                let name = &raw[..raw.iter().position(|&b| b == 0).unwrap_or(raw.len())];
+                if name == self.file.as_bytes() {
+                    hit = true;
+                }
+                off = name_end;
+            }
+        }
+    }
+
+    /// Discards events received so far.
+    pub fn reset(&self) -> Result<()> {
+        self.drain().map(|_| ())
+    }
+
+    /// Waits until the file is rewritten (next write after this call or
+    /// after [`Self::reset`]); returns its content.
+    pub fn wait_write(&self, timeout: Option<Duration>) -> Result<WaitResult> {
+        self.wait(timeout, |_| true, false)
+    }
+
+    /// Waits until the core name satisfies `pred`; checks the current
+    /// content first.
+    pub fn wait_until(
+        &self,
+        timeout: Option<Duration>,
+        pred: impl Fn(&str) -> bool,
+    ) -> Result<WaitResult> {
+        self.wait(timeout, pred, true)
+    }
+
+    fn wait(
+        &self,
+        timeout: Option<Duration>,
+        pred: impl Fn(&str) -> bool,
+        check_first: bool,
+    ) -> Result<WaitResult> {
+        if check_first && let Some(c) = self.current().filter(|c| pred(c)) {
+            return Ok(WaitResult::Ready(c));
+        }
+        let deadline = timeout.map(|t| Instant::now() + t);
+        loop {
+            let remaining = match deadline {
+                None => None,
+                Some(d) => {
+                    let now = Instant::now();
+                    if now >= d {
+                        return Ok(WaitResult::Timeout);
+                    }
+                    Some(
+                        i32::try_from((d - now).as_millis())
+                            .unwrap_or(i32::MAX)
+                            .max(1),
+                    )
+                }
+            };
+            match sys::poll_in(&self.fd, remaining) {
+                Ok(false) => continue,
+                Ok(true) => {}
+                Err(e) if e.raw_os_error() == Some(libc::EINTR) => {
+                    return Ok(WaitResult::Interrupted);
+                }
+                Err(e) => return Err(MisterError::io("poll inotify", e)),
+            }
+            if self.drain()?
+                && let Some(c) = self.current().filter(|c| pred(c))
+            {
+                return Ok(WaitResult::Ready(c));
+            }
+        }
+    }
+}
+
+/// Settings of [`Launcher`].
+#[derive(Debug, Clone)]
+pub struct LauncherConfig {
+    /// Where MGL files are written (kept until the next launch: the new
+    /// Main reads the MGL after its restart).
+    pub mgl_dir: PathBuf,
+    pub path_style: PathStyle,
+    pub storage: Storage,
+    pub corename: PathBuf,
+    /// Check that the core is installed before asking Main (Main would only
+    /// show "No rbf found!" and stay on the menu).
+    pub check_installed: bool,
+    /// How long Main may take to load the core and restart.
+    pub start_timeout: Duration,
+}
+
+impl Default for LauncherConfig {
+    fn default() -> Self {
+        Self {
+            mgl_dir: PathBuf::from(paths::MGL_DIR),
+            path_style: PathStyle::Absolute,
+            storage: Storage::default(),
+            corename: PathBuf::from(paths::CORENAME),
+            check_installed: true,
+            start_timeout: Duration::from_secs(20),
+        }
+    }
+}
+
+/// What [`Launcher::launch`] achieved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LaunchOutcome {
+    /// Main restarted with core `core` (as written in `/tmp/CORENAME`).
+    Started { core: String, loaded: PathBuf },
+}
+
+/// Launches games on MiSTer cores.
+#[derive(Debug, Clone, Default)]
+pub struct Launcher {
+    pub cfg: LauncherConfig,
+    pub writer: CommandWriter,
+}
+
+impl Launcher {
+    pub fn new(cfg: LauncherConfig) -> Self {
+        Self {
+            cfg,
+            writer: CommandWriter::default(),
+        }
+    }
+
+    /// Plans the launch of `rom` and writes the MGL if one is needed;
+    /// returns the path to give to `load_core`.
+    pub fn prepare(&self, spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
+        match spec.plan(rom, self.cfg.path_style)? {
+            LaunchPlan::Direct(path) => {
+                let is_mra = path
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("mra"));
+                if self.cfg.check_installed
+                    && is_mra
+                    && cores::resolve_mra_rbf(&path, &self.cfg.storage.fat).is_none()
+                {
+                    return Err(MisterError::CoreNotFound(format!(
+                        "core of {}",
+                        path.display()
+                    )));
+                }
+                Ok(path)
+            }
+            LaunchPlan::Mgl(mgl) => {
+                if self.cfg.check_installed && self.cfg.storage.resolve_rbf(&mgl.rbf).is_none() {
+                    return Err(MisterError::CoreNotFound(mgl.rbf.clone()));
+                }
+                let xml = mgl.to_xml()?;
+                let file = self.cfg.mgl_dir.join(mgl_file_name(rom));
+                write_mgl(&self.cfg.mgl_dir, &file, &xml)?;
+                Ok(file)
+            }
+        }
+    }
+
+    /// Loads the core for `rom` and waits until Main restarted with it.
+    ///
+    /// The caller has released the display (see the module docs); on error
+    /// nothing changed on the MiSTer side and the caller reacquires the
+    /// screen with [`super::framebuffer::FbOwner::acquire`].
+    pub fn launch(&self, spec: &MisterSpec, rom: &Path) -> Result<LaunchOutcome> {
+        let target = self.prepare(spec, rom)?;
+        let watcher = CoreNameWatcher::new(&self.cfg.corename)?;
+        watcher.reset()?;
+        log::info!("MiSTer: loading {}", target.display());
+        self.writer.send(&Command::LoadCore(target.clone()))?;
+        match watcher.wait_write(Some(self.cfg.start_timeout))? {
+            WaitResult::Ready(core) => {
+                log::info!("MiSTer: core \"{core}\" started");
+                Ok(LaunchOutcome::Started {
+                    core,
+                    loaded: target,
+                })
+            }
+            WaitResult::Timeout => Err(MisterError::Timeout(format!(
+                "Main to load {} (core missing or failed to load)",
+                target.display()
+            ))),
+            WaitResult::Interrupted => Err(MisterError::Timeout(
+                "core start (interrupted by a signal)".to_string(),
+            )),
+        }
+    }
+
+    /// Sleeps until the menu core is running again. `None` waits forever.
+    pub fn wait_until_menu(&self, timeout: Option<Duration>) -> Result<WaitResult> {
+        CoreNameWatcher::new(&self.cfg.corename)?
+            .wait_until(timeout, |c| c == paths::MENU_CORE_NAME)
+    }
+}
+
+/// `<rom stem>.mgl`, made safe for a file name and bounded in length.
+pub fn mgl_file_name(rom: &Path) -> String {
+    let stem = rom
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut out = String::with_capacity(stem.len().min(120) + 4);
+    for c in stem.chars() {
+        if out.len() + c.len_utf8() > 120 {
+            break;
+        }
+        out.push(if c.is_control() || c == '/' { '_' } else { c });
+    }
+    let out = out.trim().trim_start_matches('.');
+    let out = if out.is_empty() { "game" } else { out };
+    format!("{out}.mgl")
+}
+
+/// Writes `xml` to `file` (inside `dir`), removing older MGLs of `dir`.
+fn write_mgl(dir: &Path, file: &Path, xml: &str) -> Result<()> {
+    fs::create_dir_all(dir).map_err(|e| MisterError::io(format!("create {}", dir.display()), e))?;
+    if let Ok(rd) = fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p != file && p.extension().is_some_and(|x| x == "mgl") {
+                let _ = fs::remove_file(p);
+            }
+        }
+    }
+    fs::write(file, xml).map_err(|e| MisterError::io(format!("write {}", file.display()), e))
+}
+
+/// [`Launcher::launch`] with the default settings.
+pub fn launch(spec: &MisterSpec, rom: &Path) -> Result<LaunchOutcome> {
+    Launcher::default().launch(spec, rom)
+}
+
+/// [`Launcher::wait_until_menu`] with the default settings, no timeout.
+pub fn wait_until_menu() -> Result<WaitResult> {
+    Launcher::default().wait_until_menu(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+    use std::thread;
+
+    #[test]
+    fn mgl_names() {
+        assert_eq!(
+            mgl_file_name(Path::new("/g/Super Mario (USA).nes")),
+            "Super Mario (USA).mgl"
+        );
+        assert_eq!(mgl_file_name(Path::new("/g/.nes")), "nes.mgl");
+        assert_eq!(mgl_file_name(Path::new("/")), "game.mgl");
+        assert_eq!(mgl_file_name(Path::new("/g/a\nb.nes")), "a_b.mgl");
+        assert!(mgl_file_name(Path::new(&format!("/g/{}.nes", "é".repeat(200)))).len() <= 124);
+    }
+
+    #[test]
+    fn watcher_sees_main_style_rewrites() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("CORENAME");
+        fs::write(&path, "NES").unwrap();
+        let w = CoreNameWatcher::new(&path).unwrap();
+        assert_eq!(w.current().as_deref(), Some("NES"));
+        assert_eq!(
+            w.wait_until(Some(Duration::from_millis(50)), |c| c == "MENU")
+                .unwrap(),
+            WaitResult::Timeout
+        );
+        let p = path.clone();
+        let writer = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(50));
+            fs::write(dir_sibling(&p, "OTHER"), "x").unwrap(); // other file: ignored
+            fs::write(&p, "SNES").unwrap(); // other core: keep waiting
+            thread::sleep(Duration::from_millis(50));
+            fs::write(&p, "MENU").unwrap();
+        });
+        assert_eq!(
+            w.wait_until(Some(Duration::from_secs(5)), |c| c == "MENU")
+                .unwrap(),
+            WaitResult::Ready("MENU".into())
+        );
+        writer.join().unwrap();
+        // Already true: returns at once.
+        assert_eq!(
+            w.wait_until(Some(Duration::from_millis(1)), |c| c == "MENU")
+                .unwrap(),
+            WaitResult::Ready("MENU".into())
+        );
+    }
+
+    fn dir_sibling(p: &Path, name: &str) -> PathBuf {
+        p.parent().unwrap().join(name)
+    }
+
+    #[test]
+    fn watcher_wait_write_needs_a_new_write() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("CORENAME");
+        fs::write(&path, "MENU").unwrap();
+        let w = CoreNameWatcher::new(&path).unwrap();
+        assert_eq!(
+            w.wait_write(Some(Duration::from_millis(30))).unwrap(),
+            WaitResult::Timeout
+        );
+        fs::write(&path, "PSX").unwrap();
+        assert_eq!(
+            w.wait_write(Some(Duration::from_secs(1))).unwrap(),
+            WaitResult::Ready("PSX".into())
+        );
+    }
+
+    fn spec(xml: &str) -> MisterSpec {
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        MisterSpec::from_system_node(doc.root_element())
+            .unwrap()
+            .unwrap()
+    }
+
+    fn test_launcher(root: &Path) -> Launcher {
+        let fifo = root.join("MiSTer_cmd");
+        let c = std::ffi::CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        // SAFETY: valid path.
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o666) }, 0);
+        Launcher {
+            cfg: LauncherConfig {
+                mgl_dir: root.join("mgl"),
+                path_style: PathStyle::Absolute,
+                storage: Storage {
+                    fat: root.join("fat"),
+                    media: root.to_path_buf(),
+                },
+                corename: root.join("CORENAME"),
+                check_installed: true,
+                start_timeout: Duration::from_secs(5),
+            },
+            writer: CommandWriter::new(fifo),
+        }
+    }
+
+    #[test]
+    fn prepare_writes_the_mgl_and_checks_the_core() {
+        let t = tempfile::tempdir().unwrap();
+        let l = test_launcher(t.path());
+        let s = spec(
+            r#"<system><name>nes</name><mister rbf="_Console/NES" type="f" index="1" delay="2"/></system>"#,
+        );
+        let rom = Path::new("/media/fat/games/NES/Game.nes");
+        assert!(matches!(
+            l.prepare(&s, rom),
+            Err(MisterError::CoreNotFound(_))
+        ));
+        fs::create_dir_all(t.path().join("fat/_Console")).unwrap();
+        fs::write(t.path().join("fat/_Console/NES_20240101.rbf"), b"").unwrap();
+        fs::create_dir_all(&l.cfg.mgl_dir).unwrap();
+        fs::write(l.cfg.mgl_dir.join("Old.mgl"), b"").unwrap();
+        let mgl = l.prepare(&s, rom).unwrap();
+        assert_eq!(mgl, l.cfg.mgl_dir.join("Game.mgl"));
+        assert_eq!(
+            fs::read_to_string(&mgl).unwrap(),
+            "<mistergamedescription>\n\
+             \t<rbf>_Console/NES</rbf>\n\
+             \t<file delay=\"2\" type=\"f\" index=\"1\" path=\"/media/fat/games/NES/Game.nes\"/>\n\
+             </mistergamedescription>\n"
+        );
+        assert!(!l.cfg.mgl_dir.join("Old.mgl").exists());
+
+        let arcade = spec(r#"<system><name>arcade</name><mister mode="direct"/></system>"#);
+        let mra = t.path().join("fat/_Arcade/Pac.mra");
+        fs::create_dir_all(mra.parent().unwrap()).unwrap();
+        fs::write(
+            &mra,
+            "<misterromdescription><rbf>pacman</rbf></misterromdescription>",
+        )
+        .unwrap();
+        assert!(matches!(
+            l.prepare(&arcade, &mra),
+            Err(MisterError::CoreNotFound(_))
+        ));
+        fs::create_dir_all(t.path().join("fat/_Arcade/cores")).unwrap();
+        fs::write(
+            t.path().join("fat/_Arcade/cores/Arcade-Pacman_2024.rbf"),
+            b"",
+        )
+        .unwrap();
+        assert_eq!(l.prepare(&arcade, &mra).unwrap(), mra);
+    }
+
+    /// Simulates Main: reads the FIFO, then "restarts" by rewriting CORENAME.
+    #[test]
+    fn launch_then_wait_until_menu() {
+        let t = tempfile::tempdir().unwrap();
+        let l = test_launcher(t.path());
+        fs::create_dir_all(t.path().join("fat/_Console")).unwrap();
+        fs::write(t.path().join("fat/_Console/SNES_20240101.rbf"), b"").unwrap();
+        let corename = l.cfg.corename.clone();
+        fs::write(&corename, "MENU").unwrap();
+        let fifo = l.writer.path().to_path_buf();
+        let reader = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&fifo)
+            .unwrap();
+        let main = thread::spawn(move || {
+            let mut reader = reader;
+            let mut buf = [0u8; 1024];
+            let n = reader.read(&mut buf).unwrap();
+            let cmd = String::from_utf8(buf[..n].to_vec()).unwrap();
+            thread::sleep(Duration::from_millis(50));
+            fs::write(&corename, "SNES").unwrap();
+            thread::sleep(Duration::from_millis(100));
+            fs::write(&corename, "MENU").unwrap();
+            cmd
+        });
+        let s = spec(
+            r#"<system><name>snes</name><mister rbf="_Console/SNES" type="f" index="0" delay="2"/></system>"#,
+        );
+        let out = l
+            .launch(&s, Path::new("/media/fat/games/SNES/Zelda.sfc"))
+            .unwrap();
+        let mgl = l.cfg.mgl_dir.join("Zelda.mgl");
+        assert_eq!(
+            out,
+            LaunchOutcome::Started {
+                core: "SNES".into(),
+                loaded: mgl.clone()
+            }
+        );
+        assert_eq!(
+            l.wait_until_menu(Some(Duration::from_secs(5))).unwrap(),
+            WaitResult::Ready("MENU".into())
+        );
+        assert_eq!(
+            main.join().unwrap(),
+            format!("load_core {}\n", mgl.display())
+        );
+    }
+
+    #[test]
+    fn launch_times_out_when_main_does_not_restart() {
+        let t = tempfile::tempdir().unwrap();
+        let mut l = test_launcher(t.path());
+        l.cfg.check_installed = false;
+        l.cfg.start_timeout = Duration::from_millis(50);
+        fs::write(&l.cfg.corename, "MENU").unwrap();
+        let fifo = l.writer.path().to_path_buf();
+        let reader = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&fifo)
+            .unwrap();
+        let drain = thread::spawn(move || {
+            let mut reader = reader;
+            let mut buf = [0u8; 1024];
+            reader.read(&mut buf).unwrap()
+        });
+        let s = spec(r#"<system><name>x</name><mister rbf="_Console/X" type="f"/></system>"#);
+        assert!(matches!(
+            l.launch(&s, Path::new("/g/a.bin")),
+            Err(MisterError::Timeout(_))
+        ));
+        assert!(drain.join().unwrap() > 0);
+    }
+}

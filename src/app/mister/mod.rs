@@ -1,7 +1,126 @@
 //! MiSTer FPGA integration (not part of ES).
+//!
+//! MiSTerStation runs as a plain Linux process next to `Main_MiSTer` on the
+//! DE10-Nano. It shows its UI in the Linux framebuffer (`/dev/fb0`) that
+//! Main can route to the video output through the FPGA scaler, and it
+//! launches games by asking Main to load a core through the
+//! `/dev/MiSTer_cmd` FIFO.
+//!
+//! * [`command`]: typed writer for `/dev/MiSTer_cmd`.
+//! * [`framebuffer`]: taking and giving back the screen on the menu core
+//!   (virtual keyboard, F9/F12, `fb_cmd1`, console mode).
+//! * [`mgl`]: MGL documents as Main parses them.
+//! * [`cores`]: installed cores, date-suffixed `.rbf` lookup, games folders.
+//! * [`spec`]: the `<mister>` element of `es_systems.cfg`.
+//! * [`launcher`]: the MiSTer equivalent of `FileData::launchGame` and the
+//!   wait for the return to the menu core.
+//!
+//! The full launch/return sequence is documented in `docs/MISTER.md`.
 
 pub mod command;
 pub mod cores;
 pub mod framebuffer;
 pub mod launcher;
 pub mod mgl;
+pub mod spec;
+mod sys;
+
+use std::fmt;
+use std::io;
+use std::path::PathBuf;
+
+/// Well-known paths shared with `Main_MiSTer`.
+pub mod paths {
+    /// Command FIFO created by Main (`input.cpp`, `CMD_FIFO`).
+    pub const CMD_FIFO: &str = "/dev/MiSTer_cmd";
+    /// Name of the running core, written by Main on every start
+    /// (`user_io.cpp`, `SetUARTMode`).
+    pub const CORENAME: &str = "/tmp/CORENAME";
+    /// Directory holding [`CORENAME`] (watched with inotify).
+    pub const TMP_DIR: &str = "/tmp";
+    /// File name of [`CORENAME`] inside [`TMP_DIR`].
+    pub const CORENAME_FILE: &str = "CORENAME";
+    /// OSD keyboard focus, written only when `log_file_entry=1`.
+    pub const OSD_VISIBLE: &str = "/tmp/OSD_VISIBLE";
+    /// Core name of the menu core (`is_menu()` compares with it).
+    pub const MENU_CORE_NAME: &str = "MENU";
+    /// `MiSTer_fb` kernel driver: `"<format> <rb> <width> <height> <stride>"`.
+    pub const FB_MODE: &str = "/sys/module/MiSTer_fb/parameters/mode";
+    /// `MiSTer_fb` kernel driver: incremented on every mode change.
+    pub const FB_RES_COUNT: &str = "/sys/module/MiSTer_fb/parameters/res_count";
+    /// Main storage (`getStorageDir(0)`).
+    pub const MEDIA_FAT: &str = "/media/fat";
+    /// Main's executable.
+    pub const MAIN_EXE: &str = "/media/fat/MiSTer";
+    /// Where MiSTerStation writes the MGL files it launches.
+    pub const MGL_DIR: &str = "/tmp/misterstation";
+}
+
+/// Errors of the MiSTer platform layer.
+#[derive(Debug)]
+pub enum MisterError {
+    /// An I/O operation failed; `context` says what was attempted.
+    Io { context: String, source: io::Error },
+    /// `/dev/MiSTer_cmd` exists but Main is not reading it (restarting or
+    /// not running).
+    NoReader,
+    /// Not running on a MiSTer (no FIFO / no `MiSTer_fb` driver).
+    NotMister(String),
+    /// A command cannot be expressed on one FIFO line (Main reads at most
+    /// 1023 bytes per command and splits nothing).
+    InvalidCommand(String),
+    /// Main did not do what was asked in time.
+    Timeout(String),
+    /// The `<mister>` spec has no slot for this file extension.
+    NoSlot { system: String, path: PathBuf },
+    /// The core (`.rbf`) the spec names is not installed.
+    CoreNotFound(String),
+    /// Invalid `<mister>` element in `es_systems.cfg`.
+    InvalidSpec(String),
+    /// The operation needs the menu core but another core is running.
+    NotOnMenu(String),
+    /// An MGL document cannot be produced for these values.
+    InvalidMgl(String),
+}
+
+impl MisterError {
+    pub(crate) fn io(context: impl Into<String>, source: io::Error) -> Self {
+        Self::Io {
+            context: context.into(),
+            source,
+        }
+    }
+}
+
+impl fmt::Display for MisterError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io { context, source } => write!(f, "{context}: {source}"),
+            Self::NoReader => write!(f, "Main_MiSTer is not reading {}", paths::CMD_FIFO),
+            Self::NotMister(why) => write!(f, "not running on MiSTer: {why}"),
+            Self::InvalidCommand(why) => write!(f, "invalid MiSTer command: {why}"),
+            Self::Timeout(what) => write!(f, "timed out waiting for {what}"),
+            Self::NoSlot { system, path } => write!(
+                f,
+                "system \"{system}\" has no MiSTer slot for \"{}\"",
+                path.display()
+            ),
+            Self::CoreNotFound(rbf) => write!(f, "core \"{rbf}\" is not installed"),
+            Self::InvalidSpec(why) => write!(f, "invalid <mister> element: {why}"),
+            Self::NotOnMenu(core) => write!(f, "core \"{core}\" is running, not the menu core"),
+            Self::InvalidMgl(why) => write!(f, "cannot write MGL: {why}"),
+        }
+    }
+}
+
+impl std::error::Error for MisterError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+/// `Result` of the MiSTer platform layer.
+pub type Result<T> = std::result::Result<T, MisterError>;

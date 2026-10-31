@@ -1,0 +1,542 @@
+//! `mister::spec`: not an ES file (platform layer).
+//!
+//! The optional `<mister>` child of a `<system>` in `es_systems.cfg` says
+//! which MiSTer core runs the system's games and how each file is handed to
+//! it. EmulationStation ignores unknown elements, so a file carrying
+//! `<mister>` stays valid for ES (which keeps using `<command>`).
+//!
+//! ```xml
+//! <system>
+//!   <name>nes</name>
+//!   ...
+//!   <command>mister</command>
+//!   <mister rbf="_Console/NES" folder="NES">
+//!     <slot ext=".nes" type="f" index="1" delay="2"/>
+//!     <slot ext=".fds" type="f" index="1" delay="2" setname="FDS"/>
+//!   </mister>
+//! </system>
+//! ```
+//!
+//! Attributes of `<mister>`:
+//! * `rbf`: core reference for `<rbf>`, relative to `/media/fat`, without
+//!   date or extension (`_Console/NES`). Required unless `mode="direct"`.
+//! * `mode`: `mgl` (default) writes an MGL; `direct` sends the game file
+//!   itself to `load_core` (arcade `.mra`, `.mgl`, `.rbf`). Files ending in
+//!   `.mra`, `.mgl` or `.rbf` are always launched directly.
+//! * `setname`, `same_dir="1"`: `<setname>` of the MGL.
+//! * `folder`: games folder name(s) (comma separated) for Main-style
+//!   lookup when `<path>` does not exist (`/media/usbN/games/<folder>`, ...).
+//! * `type`, `index`, `delay`, `reset_delay`, `reset_hold`: a default slot,
+//!   used for any extension no `<slot>` claims. Shorthand for one-slot
+//!   systems: `<mister rbf="_Console/SNES" type="f" index="0" delay="2"/>`.
+//!
+//! `<slot>` children: `ext` (extensions, whitespace or comma separated,
+//! case-insensitive, `?` matches one character), `type` (`f`/`s`), `index`,
+//! `delay` (seconds, default 1), optional `reset_delay`/`reset_hold` (adds
+//! `<reset>`), and optional `rbf`/`setname`/`same_dir` overrides.
+//!
+//! `<option name value [page] [default="1"]>` children become MGL options.
+
+use std::path::{Path, PathBuf};
+
+use roxmltree::Node;
+
+use super::mgl::{FileItem, Item, LoadType, Mgl, MglOption, PathStyle, ResetItem};
+use super::{MisterError, Result};
+
+/// How games of a system are launched.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LaunchMode {
+    /// Write an MGL and load it.
+    #[default]
+    Mgl,
+    /// `load_core` the game file itself.
+    Direct,
+}
+
+/// How one kind of file is loaded into the core.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Slot {
+    /// Lowercase extensions with their dot (`.nes`, `.e??`); empty means
+    /// "any extension" (the default slot).
+    pub extensions: Vec<String>,
+    pub load_type: LoadType,
+    pub index: u32,
+    pub delay: u32,
+    pub reset: Option<ResetItem>,
+    pub rbf: Option<String>,
+    pub setname: Option<String>,
+    pub same_dir: Option<bool>,
+}
+
+/// The `<mister>` element of a system.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MisterSpec {
+    /// `<name>` of the system (for messages).
+    pub system: String,
+    pub mode: LaunchMode,
+    pub rbf: Option<String>,
+    pub setname: Option<String>,
+    pub same_dir: bool,
+    pub folders: Vec<String>,
+    /// `<slot>`s, in document order.
+    pub slots: Vec<Slot>,
+    /// Slot built from the attributes of `<mister>` itself.
+    pub default_slot: Option<Slot>,
+    pub options: Vec<MglOption>,
+}
+
+/// What [`MisterSpec::plan`] decided for one game.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LaunchPlan {
+    /// Write this MGL, then `load_core` it.
+    Mgl(Mgl),
+    /// `load_core` this file directly.
+    Direct(PathBuf),
+}
+
+const DIRECT_EXTENSIONS: [&str; 3] = [".mra", ".mgl", ".rbf"];
+
+impl MisterSpec {
+    /// Reads the `<mister>` child of a `<system>` node; `Ok(None)` when the
+    /// system has none.
+    pub fn from_system_node(system: Node) -> Result<Option<Self>> {
+        let Some(m) = system.children().find(|n| n.has_tag_name("mister")) else {
+            return Ok(None);
+        };
+        let name = system
+            .children()
+            .find(|n| n.has_tag_name("name"))
+            .and_then(|n| n.text())
+            .unwrap_or("")
+            .trim();
+        Self::from_node(m, name).map(Some)
+    }
+
+    /// Reads a `<mister>` element.
+    pub fn from_node(node: Node, system: &str) -> Result<Self> {
+        let err = |why: String| MisterError::InvalidSpec(format!("system \"{system}\": {why}"));
+        let mode = match node.attribute("mode").map(str::trim) {
+            None | Some("") | Some("mgl") => LaunchMode::Mgl,
+            Some("direct") => LaunchMode::Direct,
+            Some(other) => return Err(err(format!("unknown mode \"{other}\""))),
+        };
+        let rbf = non_empty(node.attribute("rbf"));
+        if mode == LaunchMode::Mgl && rbf.is_none() {
+            return Err(err("rbf is required unless mode=\"direct\"".to_string()));
+        }
+        let folders = node
+            .attribute("folder")
+            .map(|f| {
+                f.split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        let default_slot = if node.attribute("type").is_some() {
+            Some(parse_slot(node, false).map_err(err)?)
+        } else {
+            None
+        };
+        let mut slots = Vec::new();
+        let mut options = Vec::new();
+        for child in node.children().filter(Node::is_element) {
+            match child.tag_name().name() {
+                "slot" => slots.push(parse_slot(child, true).map_err(err)?),
+                "option" => {
+                    let name = child.attribute("name").unwrap_or("").to_string();
+                    let value = child.attribute("value").unwrap_or("").to_string();
+                    if name.is_empty() || value.is_empty() {
+                        return Err(err("<option> needs name and value".to_string()));
+                    }
+                    options.push(MglOption {
+                        name,
+                        value,
+                        page: non_empty(child.attribute("page")),
+                        default: child.attribute("default") == Some("1"),
+                    });
+                }
+                other => log::warn!("system \"{system}\": unknown <mister> child <{other}>"),
+            }
+        }
+        if mode == LaunchMode::Mgl && slots.is_empty() && default_slot.is_none() {
+            return Err(err("no <slot> and no type/index on <mister>".to_string()));
+        }
+        Ok(Self {
+            system: system.to_string(),
+            mode,
+            rbf,
+            setname: non_empty(node.attribute("setname")),
+            same_dir: node.attribute("same_dir") == Some("1"),
+            folders,
+            slots,
+            default_slot,
+            options,
+        })
+    }
+
+    /// The slot for `path`: the `<slot>` with the longest matching
+    /// extension, else the default slot.
+    pub fn select_slot(&self, path: &Path) -> Option<&Slot> {
+        let name = path.file_name()?.to_str()?.to_ascii_lowercase();
+        self.slots
+            .iter()
+            .filter_map(|s| {
+                s.extensions
+                    .iter()
+                    .filter(|e| ext_matches(&name, e))
+                    .map(|e| e.len())
+                    .max()
+                    .map(|len| (len, s))
+            })
+            // Longest match; the first slot in document order wins ties.
+            .fold(None::<(usize, &Slot)>, |best, (len, s)| match best {
+                Some((b, _)) if b >= len => best,
+                _ => Some((len, s)),
+            })
+            .map(|(_, s)| s)
+            .or(self.default_slot.as_ref())
+    }
+
+    /// Decides how to launch `rom` (an absolute path).
+    pub fn plan(&self, rom: &Path, style: PathStyle) -> Result<LaunchPlan> {
+        let lower = rom
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if self.mode == LaunchMode::Direct || DIRECT_EXTENSIONS.iter().any(|e| lower.ends_with(e)) {
+            return Ok(LaunchPlan::Direct(rom.to_path_buf()));
+        }
+        let slot = self.select_slot(rom).ok_or_else(|| MisterError::NoSlot {
+            system: self.system.clone(),
+            path: rom.to_path_buf(),
+        })?;
+        let rbf = slot
+            .rbf
+            .clone()
+            .or_else(|| self.rbf.clone())
+            .ok_or_else(|| {
+                MisterError::InvalidSpec(format!("system \"{}\": no rbf", self.system))
+            })?;
+        let path = rom
+            .to_str()
+            .ok_or_else(|| MisterError::InvalidMgl(format!("non UTF-8 path {}", rom.display())))?;
+        let mut items = vec![Item::File(FileItem {
+            delay: slot.delay,
+            load_type: slot.load_type,
+            index: slot.index,
+            path: path.to_string(),
+        })];
+        if let Some(r) = slot.reset {
+            items.push(Item::Reset(r));
+        }
+        Ok(LaunchPlan::Mgl(Mgl {
+            rbf,
+            setname: slot.setname.clone().or_else(|| self.setname.clone()),
+            setname_same_dir: slot.same_dir.unwrap_or(self.same_dir),
+            items,
+            options: self.options.clone(),
+            path_style: style,
+        }))
+    }
+}
+
+fn non_empty(s: Option<&str>) -> Option<String> {
+    s.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+fn parse_u32(node: Node, attr: &str, default: Option<u32>) -> std::result::Result<u32, String> {
+    match node.attribute(attr).map(str::trim) {
+        None | Some("") => default.ok_or_else(|| format!("missing {attr}")),
+        Some(v) => v
+            .parse()
+            .map_err(|_| format!("{attr}=\"{v}\" is not a number")),
+    }
+}
+
+fn parse_slot(node: Node, is_slot: bool) -> std::result::Result<Slot, String> {
+    let ty = node.attribute("type").unwrap_or("").trim();
+    let load_type = LoadType::parse(ty).ok_or_else(|| format!("type=\"{ty}\" is not f or s"))?;
+    let extensions: Vec<String> = if is_slot {
+        let raw = node.attribute("ext").unwrap_or("");
+        let v: Vec<String> = raw
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .filter(|s| !s.is_empty())
+            .map(|e| {
+                let e = e.to_ascii_lowercase();
+                if e.starts_with('.') {
+                    e
+                } else {
+                    format!(".{e}")
+                }
+            })
+            .collect();
+        if v.is_empty() {
+            return Err("<slot> without ext".to_string());
+        }
+        v
+    } else {
+        Vec::new()
+    };
+    let reset = match (node.attribute("reset_delay"), node.attribute("reset_hold")) {
+        (None, None) => None,
+        _ => Some(ResetItem {
+            delay: parse_u32(node, "reset_delay", Some(0))?,
+            hold: parse_u32(node, "reset_hold", Some(0))?,
+        }),
+    };
+    Ok(Slot {
+        extensions,
+        load_type,
+        index: parse_u32(node, "index", Some(0))?,
+        delay: parse_u32(node, "delay", Some(1))?,
+        reset,
+        rbf: if is_slot {
+            non_empty(node.attribute("rbf"))
+        } else {
+            None
+        },
+        setname: if is_slot {
+            non_empty(node.attribute("setname"))
+        } else {
+            None
+        },
+        same_dir: if is_slot {
+            node.attribute("same_dir").map(|v| v == "1")
+        } else {
+            None
+        },
+    })
+}
+
+/// Whether lowercase `name` ends with extension `ext` (`?` = any char).
+fn ext_matches(name: &str, ext: &str) -> bool {
+    let (n, e) = (name.as_bytes(), ext.as_bytes());
+    n.len() > e.len()
+        && n[n.len() - e.len()..]
+            .iter()
+            .zip(e)
+            .all(|(a, b)| *b == b'?' || a == b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(xml: &str) -> Result<Option<MisterSpec>> {
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        MisterSpec::from_system_node(doc.root_element())
+    }
+
+    fn mgl_of(plan: LaunchPlan) -> Mgl {
+        match plan {
+            LaunchPlan::Mgl(m) => m,
+            LaunchPlan::Direct(p) => panic!("direct {}", p.display()),
+        }
+    }
+
+    const NES: &str = r#"<system>
+        <name>nes</name>
+        <path>/media/fat/games/NES</path>
+        <mister rbf="_Console/NES" folder="NES, Famicom">
+          <slot ext=".nes .unf" type="f" index="1" delay="2"/>
+          <slot ext="FDS" type="F" index="1" delay="2" setname="FDS"/>
+          <option name="Region" value="NTSC" default="1"/>
+        </mister>
+      </system>"#;
+
+    #[test]
+    fn system_without_mister_element() {
+        assert_eq!(parse("<system><name>x</name></system>").unwrap(), None);
+    }
+
+    #[test]
+    fn parses_slots_and_attributes() {
+        let s = parse(NES).unwrap().unwrap();
+        assert_eq!(s.system, "nes");
+        assert_eq!(s.mode, LaunchMode::Mgl);
+        assert_eq!(s.rbf.as_deref(), Some("_Console/NES"));
+        assert_eq!(s.folders, ["NES", "Famicom"]);
+        assert_eq!(s.slots.len(), 2);
+        assert_eq!(s.slots[0].extensions, [".nes", ".unf"]);
+        assert_eq!(s.slots[1].extensions, [".fds"]);
+        assert_eq!(s.slots[1].load_type, LoadType::File);
+        assert_eq!(s.slots[1].setname.as_deref(), Some("FDS"));
+        assert_eq!(s.default_slot, None);
+        assert_eq!(s.options.len(), 1);
+    }
+
+    #[test]
+    fn plan_builds_the_mgl_of_the_matching_slot() {
+        let s = parse(NES).unwrap().unwrap();
+        let m = mgl_of(
+            s.plan(
+                Path::new("/media/fat/games/NES/Zelda.NES"),
+                PathStyle::Absolute,
+            )
+            .unwrap(),
+        );
+        assert_eq!(m.rbf, "_Console/NES");
+        assert_eq!(m.setname, None);
+        assert_eq!(
+            m.to_xml().unwrap(),
+            "<mistergamedescription>\n\
+             \t<rbf>_Console/NES</rbf>\n\
+             \t<file delay=\"2\" type=\"f\" index=\"1\" path=\"/media/fat/games/NES/Zelda.NES\"/>\n\
+             \t<option name=\"Region\" value=\"NTSC\" default=\"1\"/>\n\
+             </mistergamedescription>\n"
+        );
+        let fds = mgl_of(
+            s.plan(
+                Path::new("/media/usb0/games/NES/Metroid.fds"),
+                PathStyle::Absolute,
+            )
+            .unwrap(),
+        );
+        assert_eq!(fds.setname.as_deref(), Some("FDS"));
+        assert!(matches!(
+            s.plan(Path::new("/x/readme.txt"), PathStyle::Absolute),
+            Err(MisterError::NoSlot { .. })
+        ));
+    }
+
+    #[test]
+    fn shorthand_default_slot_and_reset() {
+        let s = parse(
+            r#"<system><name>atarijaguar</name>
+               <mister rbf="_Console/Jaguar" type="f" index="0" delay="1" reset_delay="1" reset_hold="1"/>
+               </system>"#,
+        )
+        .unwrap()
+        .unwrap();
+        let m = mgl_of(
+            s.plan(Path::new("/g/Doom.j64"), PathStyle::Absolute)
+                .unwrap(),
+        );
+        assert_eq!(
+            m.items,
+            vec![
+                Item::File(FileItem {
+                    delay: 1,
+                    load_type: LoadType::File,
+                    index: 0,
+                    path: "/g/Doom.j64".into()
+                }),
+                Item::Reset(ResetItem { delay: 1, hold: 1 }),
+            ]
+        );
+    }
+
+    #[test]
+    fn longest_extension_and_wildcards_win() {
+        let s = parse(
+            r#"<system><name>x</name><mister rbf="_Other/X" type="s" index="9">
+                 <slot ext=".png" type="f" index="1"/>
+                 <slot ext=".p8.png" type="s" index="0"/>
+                 <slot ext=".e??" type="f" index="3"/>
+                 <slot ext=".png" type="f" index="7"/>
+               </mister></system>"#,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(s.select_slot(Path::new("/a/cart.p8.png")).unwrap().index, 0);
+        assert_eq!(s.select_slot(Path::new("/a/pic.png")).unwrap().index, 1);
+        assert_eq!(s.select_slot(Path::new("/a/prog.E01")).unwrap().index, 3);
+        // Unclaimed extension: the default slot from <mister>'s attributes.
+        let d = s.select_slot(Path::new("/a/disk.dsk")).unwrap();
+        assert_eq!((d.load_type, d.index, d.delay), (LoadType::Mount, 9, 1));
+        assert!(s.select_slot(Path::new("/a/png")).is_some()); // default slot
+    }
+
+    #[test]
+    fn direct_mode_and_direct_extensions() {
+        let s = parse(r#"<system><name>arcade</name><mister mode="direct"/></system>"#)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            s.plan(
+                Path::new("/media/fat/_Arcade/Pac-Man.mra"),
+                PathStyle::Absolute
+            )
+            .unwrap(),
+            LaunchPlan::Direct("/media/fat/_Arcade/Pac-Man.mra".into())
+        );
+        let nes = parse(NES).unwrap().unwrap();
+        assert_eq!(
+            nes.plan(
+                Path::new("/media/fat/games/NES/Game.MGL"),
+                PathStyle::Absolute
+            )
+            .unwrap(),
+            LaunchPlan::Direct("/media/fat/games/NES/Game.MGL".into())
+        );
+    }
+
+    #[test]
+    fn invalid_specs() {
+        for xml in [
+            r#"<system><name>a</name><mister type="f"/></system>"#,
+            r#"<system><name>a</name><mister rbf="_Console/A"/></system>"#,
+            r#"<system><name>a</name><mister rbf="_Console/A" type="x"/></system>"#,
+            r#"<system><name>a</name><mister rbf="_Console/A"><slot type="f"/></mister></system>"#,
+            r#"<system><name>a</name><mister rbf="_Console/A" type="f" index="one"/></system>"#,
+            r#"<system><name>a</name><mister mode="tape"/></system>"#,
+            r#"<system><name>a</name><mister rbf="R" type="f"><option name="x"/></mister></system>"#,
+        ] {
+            assert!(
+                matches!(parse(xml), Err(MisterError::InvalidSpec(_))),
+                "{xml}"
+            );
+        }
+    }
+
+    #[test]
+    fn shipped_es_systems_cfg_is_valid() {
+        let xml = include_str!("../../../resources/mister/es_systems.cfg");
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        let list = doc.root_element();
+        assert_eq!(list.tag_name().name(), "systemList");
+        let mut names = std::collections::HashSet::new();
+        let mut count = 0;
+        for sys in list.children().filter(|n| n.has_tag_name("system")) {
+            let child = |t: &str| {
+                sys.children()
+                    .find(|n| n.has_tag_name(t))
+                    .and_then(|n| n.text())
+                    .unwrap_or("")
+                    .to_string()
+            };
+            let name = child("name");
+            assert!(names.insert(name.clone()), "duplicate system {name}");
+            // What ES's SystemData::loadSystem requires.
+            for t in [
+                "name",
+                "fullname",
+                "path",
+                "extension",
+                "command",
+                "platform",
+                "theme",
+            ] {
+                assert!(!child(t).trim().is_empty(), "{name}: empty <{t}>");
+            }
+            let spec = MisterSpec::from_system_node(sys).unwrap().unwrap();
+            // Every listed extension must reach a slot (or launch directly).
+            for ext in child("extension").split_whitespace() {
+                let rom = PathBuf::from(format!("/media/fat/games/x/game{ext}"));
+                assert!(
+                    spec.plan(&rom, PathStyle::Absolute).is_ok(),
+                    "{name}: {ext}"
+                );
+            }
+            count += 1;
+        }
+        assert!(count >= 60, "only {count} systems");
+    }
+}
