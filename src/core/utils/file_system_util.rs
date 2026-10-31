@@ -1,108 +1,910 @@
 //! Port of `es-core/src/utils/FileSystemUtil.{h,cpp}` (`Utils::FileSystem`).
-//! TODO: bodies not ported yet; signatures are the contract.
 //!
-//! Paths are generic strings (`/` separators) like in ES.
+//! Paths are generic strings (`/` separators) like in ES. Only the Linux /
+//! Unix branches are ported; the `_WIN32` ones are skipped.
+//!
+//! Like ES, [`exists`] caches every answer for the lifetime of the process
+//! (keyed by the path string as given); only [`remove_file`] and
+//! [`create_directory`] update the cache. This avoids re-`stat`ing files on
+//! slow SD cards, and is also an ES quirk: a file created by other means
+//! after a negative answer is still reported missing.
+//!
+//! File names that are not valid UTF-8 are converted lossily (ES handles
+//! raw bytes); such entries cannot be opened again through these paths.
 
-pub fn get_dir_content(_path: &str, _recursive: bool) -> Vec<String> {
-    todo!()
+use std::collections::HashMap;
+use std::ffi::CString;
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+
+static HOME_PATH: Mutex<String> = Mutex::new(String::new());
+static EXE_PATH: Mutex<String> = Mutex::new(String::new());
+static PATH_EXISTS_INDEX: LazyLock<Mutex<HashMap<String, bool>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
-pub fn get_path_list(_path: &str) -> Vec<String> {
-    todo!()
+
+/// ES builds paths as `std::string` bytes; every edit done here keeps UTF-8
+/// valid except the byte offsets ES computes itself (see
+/// [`remove_common_path`]), which are decoded lossily.
+fn from_bytes(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
 }
-pub fn set_home_path(_path: &str) {
-    todo!()
+
+/// `getDirContent(path, recursive = false)`: every entry (except `.` and
+/// `..`) as a generic path, sorted byte-wise.
+pub fn get_dir_content(path: &str, recursive: bool) -> Vec<String> {
+    let path = get_generic_path(path);
+    let mut content_list = Vec::new();
+
+    // only parse the directory, if it's a directory
+    if is_directory(&path) {
+        if let Ok(dir) = std::fs::read_dir(&path) {
+            // loop over all files in the directory
+            // (read_dir already ignores "." and "..")
+            for entry in dir.flatten() {
+                let name = entry.file_name();
+                let full_name = get_generic_path(&format!(
+                    "{path}/{}",
+                    String::from_utf8_lossy(name.as_bytes())
+                ));
+
+                // ES merges the sub-list here; the final sort makes the
+                // order of insertion irrelevant
+                let sub = recursive && is_directory(&full_name);
+                if sub {
+                    let children = get_dir_content(&full_name, true);
+                    content_list.push(full_name);
+                    content_list.extend(children);
+                } else {
+                    content_list.push(full_name);
+                }
+            }
+        }
+    }
+
+    // sort the content list
+    content_list.sort_unstable();
+
+    // return the content list
+    content_list
 }
+
+/// `getPathList`: the non-empty components of the generic path.
+pub fn get_path_list(path: &str) -> Vec<String> {
+    let path = get_generic_path(path);
+    let mut path_list = Vec::new();
+
+    // split at '/'
+    for part in path.split('/') {
+        if !part.is_empty() {
+            path_list.push(part.to_owned());
+        }
+    }
+
+    // return the path list
+    path_list
+}
+
+/// `setHomePath`.
+pub fn set_home_path(path: &str) {
+    *lock(&HOME_PATH) = get_generic_path(path);
+}
+
+/// `getHomePath`: computed once: the exe folder if it holds
+/// `.emulationstation/es_systems.cfg`, else `$HOME`, else the cwd.
 pub fn get_home_path() -> String {
-    todo!()
+    // only construct the homepath once
+    {
+        let home = lock(&HOME_PATH);
+        if !home.is_empty() {
+            return home.clone();
+        }
+    }
+
+    let mut home_path = String::new();
+
+    // check if "getExePath()/.emulationstation/es_systems.cfg" exists
+    if exists(&(get_exe_path() + "/.emulationstation/es_systems.cfg")) {
+        home_path = get_exe_path();
+    }
+
+    // check for HOME environment variable
+    if home_path.is_empty() {
+        if let Some(env_home) = std::env::var_os("HOME") {
+            home_path = get_generic_path(&String::from_utf8_lossy(env_home.as_bytes()));
+        }
+    }
+
+    // no homepath found, fall back to current working directory
+    if home_path.is_empty() {
+        home_path = get_cwd_path();
+    }
+
+    let mut home = lock(&HOME_PATH);
+    if home.is_empty() {
+        *home = home_path;
+    }
+
+    // return constructed homepath
+    home.clone()
 }
+
+/// `getCWDPath`: `getcwd` into a 512 byte buffer, `""` if it does not fit.
 pub fn get_cwd_path() -> String {
-    todo!()
+    let mut temp = [0u8; 512];
+
+    // SAFETY: `temp` is a writable buffer of the given length.
+    let ok = unsafe { !libc::getcwd(temp.as_mut_ptr().cast(), temp.len()).is_null() };
+
+    // return current working directory path
+    if ok {
+        let len = temp.iter().position(|&c| c == 0).unwrap_or(temp.len());
+        get_generic_path(&from_bytes(&temp[..len]))
+    } else {
+        String::new()
+    }
 }
-pub fn set_exe_path(_path: &str) {
-    todo!()
+
+/// `setExePath`: folder of the running binary (`/proc/self/exe`), falling
+/// back to `path` (`argv[0]`).
+pub fn set_exe_path(path: &str) {
+    let mut exe_path = lock(&EXE_PATH).clone();
+
+    if let Ok(result) = std::fs::read_link("/proc/self/exe") {
+        exe_path = from_bytes(result.as_os_str().as_bytes());
+    }
+
+    exe_path = get_canonical_path(&exe_path);
+
+    // Fallback to argv[0] if everything else fails
+    if exe_path.is_empty() {
+        exe_path = get_canonical_path(path);
+    }
+    if is_regular_file(&exe_path) {
+        exe_path = get_parent(&exe_path);
+    }
+
+    *lock(&EXE_PATH) = exe_path;
 }
+
+/// `getExePath`.
 pub fn get_exe_path() -> String {
-    todo!()
+    // return constructed exepath
+    lock(&EXE_PATH).clone()
 }
-pub fn get_preferred_path(_path: &str) -> String {
-    todo!()
+
+/// `getPreferredPath`: unchanged on Unix.
+pub fn get_preferred_path(path: &str) -> String {
+    path.to_owned()
 }
-pub fn get_generic_path(_path: &str) -> String {
-    todo!()
+
+/// `getGenericPath`: drops a leading `\\?\`, turns `\` into `/`, collapses
+/// repeated `/` and removes trailing `/` (except for `/` itself).
+///
+/// ES quirk: backslashes are converted on Unix too, so a file name
+/// containing `\` cannot be addressed.
+pub fn get_generic_path(path: &str) -> String {
+    let mut p = path.as_bytes();
+
+    // remove "\\\\?\\"
+    if p.starts_with(b"\\\\?\\") {
+        p = &p[4..];
+    }
+
+    // fast path: nothing to convert
+    let clean = !p.contains(&b'\\')
+        && !p.windows(2).any(|w| w == b"//")
+        && !(p.len() > 1 && p.last() == Some(&b'/'));
+    if clean {
+        return from_bytes(p);
+    }
+
+    let mut out = Vec::with_capacity(p.len());
+    for &c in p {
+        // convert '\\' to '/'
+        let c = if c == b'\\' { b'/' } else { c };
+        // remove double '/'
+        if c == b'/' && out.last() == Some(&b'/') {
+            continue;
+        }
+        out.push(c);
+    }
+
+    // remove trailing '/' when the path is more than a simple '/'
+    while out.len() > 1 && out.last() == Some(&b'/') {
+        out.pop();
+    }
+
+    // return generic path
+    from_bytes(&out)
 }
-pub fn get_escaped_path(_path: &str) -> String {
-    todo!()
+
+/// `getEscapedPath`: inserts a backslash before most characters that would
+/// mess up a bash path.
+pub fn get_escaped_path(path: &str) -> String {
+    let path = get_generic_path(path);
+
+    // insert a backslash before most characters that would mess up a bash path
+    const INVALID_CHARS: &[u8] = b"\\ '\"!$^&*(){}[]?;<>";
+
+    // ES runs one pass per invalid character and skips characters already
+    // preceded by a backslash. A generic path contains no backslash, so
+    // every backslash ES sees was inserted by an earlier pass right before
+    // a character of an earlier class: the skip never triggers, and the
+    // result is "escape every invalid character", done here in one pass.
+    let mut out = Vec::with_capacity(path.len() + 8);
+    for &c in path.as_bytes() {
+        if INVALID_CHARS.contains(&c) {
+            out.push(b'\\');
+        }
+        out.push(c);
+    }
+
+    // return escaped path
+    from_bytes(&out)
 }
-pub fn get_canonical_path(_path: &str) -> String {
-    todo!()
+
+/// `getCanonicalPath`: absolute path with `.`/`..` and symlinks resolved.
+///
+/// ES quirks: a path that does not exist is not made absolute against the
+/// cwd but rooted at `/` (`foo/bar` gives `/foo/bar`); a symlink cycle
+/// loops forever; a symlink whose target cannot be read gives `""`.
+pub fn get_canonical_path(path: &str) -> String {
+    // temporary hack for builtin resources
+    if path.as_bytes().starts_with(b":/") {
+        return path.to_owned();
+    }
+
+    let mut path = if exists(path) {
+        get_absolute_path(path, &get_cwd_path())
+    } else {
+        get_generic_path(path)
+    };
+
+    // cleanup path
+    let mut scan = true;
+    while scan {
+        let path_list = get_path_list(&path);
+
+        path.clear();
+        scan = false;
+
+        let mut it = path_list.iter();
+        while let Some(item) = it.next() {
+            // ignore empty
+            if item.is_empty() {
+                continue;
+            }
+
+            // remove "/./"
+            if item == "." {
+                continue;
+            }
+
+            // resolve "/../"
+            if item == ".." {
+                path = get_parent(&path);
+                continue;
+            }
+
+            // append folder to path
+            path.push('/');
+            path.push_str(item);
+
+            // resolve symlink
+            if is_symlink(&path) {
+                let resolved = resolve_symlink(&path);
+
+                if resolved.is_empty() {
+                    return String::new();
+                }
+
+                if is_absolute(&resolved) {
+                    path = resolved;
+                } else {
+                    path = get_parent(&path) + "/" + &resolved;
+                }
+
+                for rest in it.by_ref() {
+                    if !path.is_empty() {
+                        path.push('/');
+                    }
+                    path.push_str(rest);
+                }
+
+                scan = true;
+                break;
+            }
+        }
+    }
+
+    // return canonical path
+    path
 }
+
 /// `getAbsolutePath(path, base = getCWDPath())`.
-pub fn get_absolute_path(_path: &str, _base: &str) -> String {
-    todo!()
+pub fn get_absolute_path(path: &str, base: &str) -> String {
+    let path = get_generic_path(path);
+    let base = if is_absolute(base) {
+        get_generic_path(base)
+    } else {
+        get_absolute_path(base, &get_cwd_path())
+    };
+
+    // return absolute path
+    if is_absolute(&path) {
+        path
+    } else {
+        get_generic_path(&(base + "/" + &path))
+    }
 }
-pub fn get_parent(_path: &str) -> String {
-    todo!()
+
+/// `getParent`: everything before the last `/` (`"/a"` gives `""`), or the
+/// path itself when it has no `/`.
+pub fn get_parent(path: &str) -> String {
+    let mut path = get_generic_path(path);
+
+    // find last '/' and erase it
+    if let Some(offset) = path.rfind('/') {
+        path.truncate(offset);
+    }
+
+    // no parent found
+    path
 }
-pub fn get_file_name(_path: &str) -> String {
-    todo!()
+
+/// `getFileName`: everything after the last `/`; `"."` for `/`.
+pub fn get_file_name(path: &str) -> String {
+    let path = get_generic_path(path);
+
+    // find last '/' and return the filename
+    if let Some(offset) = path.rfind('/') {
+        return if offset + 1 == path.len() {
+            ".".to_owned()
+        } else {
+            path[offset + 1..].to_owned()
+        };
+    }
+
+    // no '/' found, entire path is a filename
+    path
 }
-pub fn get_stem(_path: &str) -> String {
-    todo!()
+
+/// `getStem`: file name without its last extension (`".bashrc"` gives
+/// `""`).
+pub fn get_stem(path: &str) -> String {
+    let mut file_name = get_file_name(path);
+
+    // empty fileName
+    if file_name == "." {
+        return file_name;
+    }
+
+    // find last '.' and erase the extension
+    if let Some(offset) = file_name.rfind('.') {
+        file_name.truncate(offset);
+    }
+
+    // no '.' found, filename has no extension
+    file_name
 }
-pub fn get_extension(_path: &str) -> String {
-    todo!()
+
+/// `getExtension`: the last extension with its dot.
+///
+/// ES quirk: a file name without extension gives `"."`, not `""`.
+pub fn get_extension(path: &str) -> String {
+    let file_name = get_file_name(path);
+
+    // empty fileName
+    if file_name == "." {
+        return file_name;
+    }
+
+    // find last '.' and return the extension
+    if let Some(offset) = file_name.rfind('.') {
+        return file_name[offset..].to_owned();
+    }
+
+    // no '.' found, filename has no extension
+    ".".to_owned()
 }
+
+/// `resolveRelativePath`: expands `./` (relative to `relative_to`, or to
+/// its parent when it is not a directory) and, if allowed, `~/`.
 pub fn resolve_relative_path(
-    _path: &str,
-    _relative_to: &str,
-    _allow_home: bool,
-    _skip_directory_check: bool,
+    path: &str,
+    relative_to: &str,
+    allow_home: bool,
+    skip_directory_check: bool,
 ) -> String {
-    todo!()
+    let path = get_generic_path(path);
+    let relative_to = if skip_directory_check || is_directory(relative_to) {
+        get_generic_path(relative_to)
+    } else {
+        get_parent(relative_to)
+    };
+    let p = path.as_bytes();
+
+    // nothing to resolve
+    if p.is_empty() {
+        return path;
+    }
+
+    // replace '.' with relativeTo
+    if p[0] == b'.' && p.get(1) == Some(&b'/') {
+        return relative_to + &path[1..];
+    }
+
+    // replace '~' with homePath
+    if allow_home && p[0] == b'~' && p.get(1) == Some(&b'/') {
+        return get_home_path() + &path[1..];
+    }
+
+    // absolute path
+    if p[0] == b'/' {
+        return path;
+    }
+
+    // concatenate paths
+    relative_to + "/" + &path
 }
+
+/// `createRelativePath`: the reverse of [`resolve_relative_path`].
 pub fn create_relative_path(
-    _path: &str,
-    _relative_to: &str,
-    _allow_home: bool,
-    _skip_directory_check: bool,
+    path: &str,
+    relative_to: &str,
+    allow_home: bool,
+    skip_directory_check: bool,
 ) -> String {
-    todo!()
+    let (mut result, mut contains) = remove_common_path(path, relative_to, skip_directory_check);
+
+    // success
+    if contains {
+        return "./".to_owned() + &result;
+    }
+
+    if allow_home {
+        (result, contains) = remove_common_path(path, &get_home_path(), true);
+
+        // success
+        if contains {
+            return "~/".to_owned() + &result;
+        }
+    }
+
+    // nothing to resolve
+    result
 }
-/// Returns the path with `common` removed and whether it contained it.
-pub fn remove_common_path(
-    _path: &str,
-    _common: &str,
-    _skip_directory_check: bool,
-) -> (String, bool) {
-    todo!()
+
+/// `removeCommonPath`: returns the path with `common` removed and whether
+/// it started with it.
+///
+/// ES quirks: the test is a plain string prefix test (`/home/pi2/x` with
+/// common `/home/pi` gives `/x`), and one byte after the prefix is always
+/// dropped. When `path == common`, ES calls `substr(length() + 1)` which
+/// throws `std::out_of_range` (crash); here the result is `""`.
+pub fn remove_common_path(path: &str, common: &str, skip_directory_check: bool) -> (String, bool) {
+    let path = get_generic_path(path);
+    let common = if skip_directory_check || is_directory(common) {
+        get_generic_path(common)
+    } else {
+        get_parent(common)
+    };
+
+    // check if path contains common
+    if path.starts_with(common.as_str()) {
+        let start = (common.len() + 1).min(path.len());
+        return (from_bytes(&path.as_bytes()[start..]), true);
+    }
+
+    // it didn't
+    (path, false)
 }
-pub fn resolve_symlink(_path: &str) -> String {
-    todo!()
+
+/// `resolveSymlink`: the target of the symlink `path`, as a generic path.
+///
+/// ES quirk: ES reads the link into a buffer of `lstat`'s `st_size` bytes,
+/// so for a path that is not a symlink (or a `/proc` link, whose size is
+/// 0) the result is `st_size` NUL characters (`""` for size 0), and `""`
+/// when `lstat` fails.
+pub fn resolve_symlink(path: &str) -> String {
+    let path = get_generic_path(path);
+    let mut resolved = String::new();
+
+    // check if lstat64 succeeded
+    if let Ok(info) = std::fs::symlink_metadata(&path) {
+        let mut buffer = vec![0u8; info.len() as usize];
+        let read = match CString::new(path.as_bytes()) {
+            // SAFETY: `c_path` is NUL terminated and `buffer` is writable for
+            // its length.
+            Ok(c_path) => unsafe {
+                libc::readlink(c_path.as_ptr(), buffer.as_mut_ptr().cast(), buffer.len())
+            },
+            Err(_) => -1,
+        };
+        resolved = from_bytes(&buffer);
+        if read > 0 {
+            resolved = get_generic_path(&resolved);
+        }
+    }
+
+    // return resolved path
+    resolved
 }
-pub fn remove_file(_path: &str) -> bool {
-    todo!()
+
+/// `removeFile`: `true` if the file was removed or did not exist.
+pub fn remove_file(path: &str) -> bool {
+    let generic = get_generic_path(path);
+
+    // don't remove if it doesn't exists
+    if !exists(&generic) {
+        return true;
+    }
+
+    // try to remove file
+    let removed = std::fs::remove_file(&generic).is_ok();
+    if removed {
+        lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), false);
+    }
+    removed
 }
-pub fn create_directory(_path: &str) -> bool {
-    todo!()
+
+fn mkdir(path: &str) -> bool {
+    std::fs::DirBuilder::new().mode(0o755).create(path).is_ok()
 }
-pub fn exists(_path: &str) -> bool {
-    todo!()
+
+/// `createDirectory`: creates the folder and, on failure, its parents.
+pub fn create_directory(path: &str) -> bool {
+    let generic = get_generic_path(path);
+
+    // don't create if it already exists
+    if exists(&generic) {
+        return true;
+    }
+
+    // try to create directory
+    if mkdir(&generic) {
+        lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), true);
+        return true;
+    }
+
+    // failed to create directory, try to create the parent
+    let parent = get_parent(&generic);
+
+    // only try to create parent if it's not identical to path
+    if parent != generic {
+        create_directory(&parent);
+    }
+
+    // try to create directory again now that the parent should exist
+    let created = mkdir(&generic);
+    if created {
+        lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), true);
+    }
+    created
 }
-pub fn is_absolute(_path: &str) -> bool {
-    todo!()
+
+/// `exists`: `stat` succeeds. Cached forever per path string (see the
+/// module documentation).
+pub fn exists(path: &str) -> bool {
+    // Fast path: return cached result without doing any I/O.
+    if let Some(&cached) = lock(&PATH_EXISTS_INDEX).get(path) {
+        return cached;
+    }
+
+    // Slow path: stat outside the lock so a blocking NAS call on the
+    // background texture-loader thread doesn't stall the main thread
+    // when it tries to acquire the same mutex (e.g. Scripting::fireEvent).
+    let result = std::fs::metadata(get_generic_path(path)).is_ok();
+
+    lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), result);
+
+    result
 }
-pub fn is_regular_file(_path: &str) -> bool {
-    todo!()
+
+/// `isAbsolute`: starts with `/`.
+pub fn is_absolute(path: &str) -> bool {
+    get_generic_path(path).starts_with('/')
 }
-pub fn is_directory(_path: &str) -> bool {
-    todo!()
+
+/// `isRegularFile` (follows symlinks).
+pub fn is_regular_file(path: &str) -> bool {
+    // check if stat64 succeeded, then check for S_IFREG attribute
+    std::fs::metadata(get_generic_path(path)).is_ok_and(|info| info.file_type().is_file())
 }
-pub fn is_symlink(_path: &str) -> bool {
-    todo!()
+
+/// `isDirectory` (follows symlinks).
+pub fn is_directory(path: &str) -> bool {
+    // check if stat64 succeeded, then check for S_IFDIR attribute
+    std::fs::metadata(get_generic_path(path)).is_ok_and(|info| info.file_type().is_dir())
 }
-pub fn is_hidden(_path: &str) -> bool {
-    todo!()
+
+/// `isSymlink` (`lstat`).
+pub fn is_symlink(path: &str) -> bool {
+    // check if lstat64 succeeded, then check for S_IFLNK attribute
+    std::fs::symlink_metadata(get_generic_path(path))
+        .is_ok_and(|info| info.file_type().is_symlink())
 }
-pub fn is_executable(_path: &str) -> bool {
-    todo!()
+
+/// `isHidden`: the file name starts with `.`.
+pub fn is_hidden(path: &str) -> bool {
+    let path = get_generic_path(path);
+
+    // filenames starting with . are hidden in linux, we do this check for windows as well
+    get_file_name(&path).starts_with('.')
+}
+
+/// `isExecutable`: regular file with any execute bit.
+///
+/// ES quirk: the type test is `(st_mode & S_IFREG) == S_IFREG`, which
+/// sockets (`S_IFSOCK` contains the `S_IFREG` bit) also pass.
+pub fn is_executable(path: &str) -> bool {
+    // regular files and executables, but not setuid, setgid, shared text
+    const MASK: u32 = libc::S_IFREG;
+    const MASK_EXEC: u32 = libc::S_IXUSR | libc::S_IXGRP | libc::S_IXOTH;
+
+    // check if stat64 succeeded
+    match std::fs::metadata(get_generic_path(path)) {
+        // check for mask attributes
+        Ok(info) => (info.mode() & MASK) == MASK && (info.mode() & MASK_EXEC) != 0,
+        Err(_) => false,
+    }
+}
+
+/// Serializes the tests (of any module) that change the process-wide home
+/// path with [`set_home_path`].
+#[cfg(test)]
+pub(crate) fn test_home_lock() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    lock(&LOCK)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    fn tmp() -> (tempfile::TempDir, String) {
+        let dir = tempfile::tempdir().unwrap();
+        // canonical, so symlinked /tmp setups do not interfere
+        let path = std::fs::canonicalize(dir.path())
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_owned();
+        (dir, path)
+    }
+
+    #[test]
+    fn generic_path() {
+        assert_eq!(get_generic_path(""), "");
+        assert_eq!(get_generic_path("/"), "/");
+        assert_eq!(get_generic_path("//"), "/");
+        assert_eq!(get_generic_path("/a//b///c/"), "/a/b/c");
+        assert_eq!(get_generic_path("a\\b\\\\c"), "a/b/c");
+        assert_eq!(get_generic_path("\\\\?\\C:\\x"), "C:/x");
+        assert_eq!(get_generic_path("./a/"), "./a");
+        assert_eq!(get_generic_path("été//x"), "été/x");
+    }
+
+    #[test]
+    fn path_list_and_parts() {
+        assert_eq!(get_path_list("/a//b/c/"), ["a", "b", "c"]);
+        assert_eq!(get_path_list("a"), ["a"]);
+        assert!(get_path_list("/").is_empty());
+
+        assert_eq!(get_parent("/a/b"), "/a");
+        assert_eq!(get_parent("/a"), "");
+        assert_eq!(get_parent("a"), "a");
+        assert_eq!(get_parent("/a/b/"), "/a");
+
+        assert_eq!(get_file_name("/a/b.txt"), "b.txt");
+        assert_eq!(get_file_name("/"), ".");
+        assert_eq!(get_file_name("b"), "b");
+        assert_eq!(get_file_name(""), "");
+
+        assert_eq!(get_stem("/a/b.tar.gz"), "b.tar");
+        assert_eq!(get_stem("/a/.bashrc"), "");
+        assert_eq!(get_stem("/a/b"), "b");
+        assert_eq!(get_stem("/"), ".");
+
+        assert_eq!(get_extension("/a/b.tar.gz"), ".gz");
+        assert_eq!(get_extension("/a/.bashrc"), ".bashrc");
+        assert_eq!(get_extension("/a/b"), ".");
+        assert_eq!(get_extension("/a.d/b"), ".");
+        assert_eq!(get_extension("/"), ".");
+    }
+
+    #[test]
+    fn escaped_path() {
+        assert_eq!(
+            get_escaped_path("/roms/a b (USA) [!].zip"),
+            "/roms/a\\ b\\ \\(USA\\)\\ \\[\\!\\].zip"
+        );
+        assert_eq!(
+            get_escaped_path("it's \"$x\";&<>*?^{}"),
+            "it\\'s\\ \\\"\\$x\\\"\\;\\&\\<\\>\\*\\?\\^\\{\\}"
+        );
+        assert_eq!(get_escaped_path("a\\b"), "a/b");
+    }
+
+    #[test]
+    fn relative_paths() {
+        let _home = test_home_lock();
+        let base = "/nonexistent-misterstation/roms/snes";
+        assert_eq!(
+            resolve_relative_path("./a.sfc", base, false, true),
+            format!("{base}/a.sfc")
+        );
+        assert_eq!(
+            resolve_relative_path("a.sfc", base, false, true),
+            format!("{base}/a.sfc")
+        );
+        assert_eq!(
+            resolve_relative_path("/x/a.sfc", base, false, true),
+            "/x/a.sfc"
+        );
+        assert_eq!(resolve_relative_path("", base, false, true), "");
+        assert_eq!(
+            resolve_relative_path(".", base, false, true),
+            format!("{base}/.")
+        );
+        assert_eq!(
+            resolve_relative_path("~/a", base, false, true),
+            format!("{base}/~/a")
+        );
+        // directory check: a non-directory is replaced by its parent
+        assert_eq!(
+            resolve_relative_path("./a", base, false, false),
+            "/nonexistent-misterstation/roms/a"
+        );
+        set_home_path("/home/test");
+        assert_eq!(
+            resolve_relative_path("~/a", base, true, true),
+            "/home/test/a"
+        );
+
+        assert_eq!(
+            create_relative_path(&format!("{base}/a.sfc"), base, false, true),
+            "./a.sfc"
+        );
+        assert_eq!(
+            create_relative_path("/other/a.sfc", base, false, true),
+            "/other/a.sfc"
+        );
+        assert_eq!(
+            create_relative_path("/home/test/a.sfc", base, true, true),
+            "~/a.sfc"
+        );
+        // ES quirk: plain prefix test
+        assert_eq!(
+            create_relative_path("/roms/snes2/a", "/roms/snes", false, true),
+            ".//a"
+        );
+        assert_eq!(
+            remove_common_path("/a/b", "/a/b", true),
+            (String::new(), true)
+        );
+        assert_eq!(
+            remove_common_path("/a/b", "", true),
+            ("a/b".to_owned(), true)
+        );
+    }
+
+    #[test]
+    fn absolute_and_canonical() {
+        let (_dir, root) = tmp();
+        assert_eq!(get_absolute_path("b/c", "/a"), "/a/b/c");
+        assert_eq!(get_absolute_path("/x", "/a"), "/x");
+        assert!(is_absolute("/x"));
+        assert!(!is_absolute("x"));
+        assert!(!is_absolute(""));
+
+        std::fs::create_dir_all(format!("{root}/real/sub")).unwrap();
+        std::fs::write(format!("{root}/real/sub/file"), b"x").unwrap();
+        symlink(format!("{root}/real"), format!("{root}/abs")).unwrap();
+        symlink("real/sub", format!("{root}/rel")).unwrap();
+
+        assert_eq!(
+            get_canonical_path(&format!("{root}/real/./sub/../sub/file")),
+            format!("{root}/real/sub/file")
+        );
+        assert_eq!(
+            get_canonical_path(&format!("{root}/abs/sub/file")),
+            format!("{root}/real/sub/file")
+        );
+        assert_eq!(
+            get_canonical_path(&format!("{root}/rel/file")),
+            format!("{root}/real/sub/file")
+        );
+        assert_eq!(get_canonical_path(":/help.svg"), ":/help.svg");
+        // ES quirk: a missing relative path is rooted at '/'
+        assert_eq!(
+            get_canonical_path("no-such-dir-misterstation/x/../y"),
+            "/no-such-dir-misterstation/y"
+        );
+
+        assert!(is_symlink(&format!("{root}/abs")));
+        assert!(!is_symlink(&format!("{root}/real")));
+        assert_eq!(resolve_symlink(&format!("{root}/rel")), "real/sub");
+        // ES quirk: not a symlink -> st_size NULs
+        assert_eq!(resolve_symlink(&format!("{root}/real/sub/file")), "\0");
+        assert_eq!(resolve_symlink(&format!("{root}/missing")), "");
+    }
+
+    #[test]
+    fn dir_content_sorted() {
+        let (_dir, root) = tmp();
+        for f in ["b", "a", ".hidden", "B"] {
+            std::fs::write(format!("{root}/{f}"), b"").unwrap();
+        }
+        std::fs::create_dir(format!("{root}/d")).unwrap();
+        std::fs::write(format!("{root}/d/z"), b"").unwrap();
+
+        let flat = get_dir_content(&format!("{root}/"), false);
+        let names: Vec<_> = flat
+            .iter()
+            .map(|p| p[root.len() + 1..].to_owned())
+            .collect();
+        assert_eq!(names, [".hidden", "B", "a", "b", "d"]);
+
+        let deep = get_dir_content(&root, true);
+        let names: Vec<_> = deep
+            .iter()
+            .map(|p| p[root.len() + 1..].to_owned())
+            .collect();
+        assert_eq!(names, [".hidden", "B", "a", "b", "d", "d/z"]);
+
+        assert!(get_dir_content(&format!("{root}/a"), false).is_empty());
+        assert!(is_hidden(&format!("{root}/.hidden")));
+        assert!(!is_hidden(&format!("{root}/a")));
+        assert!(!is_hidden(""));
+    }
+
+    #[test]
+    fn file_ops_and_exists_cache() {
+        let (_dir, root) = tmp();
+        let deep = format!("{root}/x/y/z");
+        assert!(!exists(&deep));
+        assert!(create_directory(&deep));
+        assert!(exists(&deep));
+        assert!(is_directory(&deep));
+        assert!(!is_regular_file(&deep));
+
+        let file = format!("{root}/f.sh");
+        assert!(!exists(&file));
+        std::fs::write(&file, b"#!/bin/sh\n").unwrap();
+        // ES quirk: the negative answer is cached
+        assert!(!exists(&file));
+        assert!(is_regular_file(&file));
+        assert!(!is_executable(&file));
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o744)).unwrap();
+        assert!(is_executable(&file));
+        assert!(!is_executable(&deep));
+
+        let other = format!("{root}/g");
+        std::fs::write(&other, b"").unwrap();
+        assert!(exists(&other));
+        assert!(remove_file(&other));
+        assert!(!exists(&other));
+        assert!(!std::path::Path::new(&other).exists());
+        assert!(remove_file(&other));
+    }
+
+    #[test]
+    fn cwd_and_exe() {
+        let cwd = get_cwd_path();
+        assert_eq!(
+            cwd,
+            get_generic_path(std::env::current_dir().unwrap().to_str().unwrap())
+        );
+        set_exe_path("ignored");
+        let exe = std::env::current_exe().unwrap();
+        let expected = std::fs::canonicalize(exe).unwrap();
+        assert_eq!(get_exe_path(), expected.parent().unwrap().to_str().unwrap());
+    }
 }
