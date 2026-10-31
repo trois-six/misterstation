@@ -1,44 +1,654 @@
 //! Port of `es-core/src/Settings.{h,cpp}`: the settings singleton
 //! (`Settings::getInstance()->getBool("X")` is `settings::get_bool("X")`).
-//! TODO: bodies not ported yet; signatures are the contract.
+//!
+//! The instance is created on first use, like `getInstance()`: defaults,
+//! then `~/.emulationstation/es_settings.cfg`. It is process-wide behind a
+//! mutex rather than thread-local: ES has a single instance that its worker
+//! threads (`ThreadedLoading`, scrapers, video) read too, and a
+//! thread-local copy would not see values set at run time (command line
+//! options are never saved). Each call holds the lock only for the map
+//! access.
+//!
+//! Preprocessor branches of `setDefaults` (MiSTerStation targets the
+//! DE10-Nano and PCs, not a Raspberry Pi): `_RPI_` is **not** defined
+//! (`MaxVRAM` 100, `AudioDevice` "Master") and `_OMX_` is **not** defined
+//! (`ScreenSaverOmxPlayer` false, no `Subtitle*` keys).
 
 use std::collections::BTreeMap;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use super::scripting;
+use super::utils::file_system_util;
+use super::utils::xml_writer::{self, Document};
 
 pub const ONE_MINUTE_IN_MS: i32 = 1000 * 60;
 
+// these values are NOT saved to es_settings.xml
+// since they're set through command-line arguments, and not the in-program settings menu
+const SETTINGS_DONT_SAVE: &[&str] = &[
+    "Debug",
+    "DebugGrid",
+    "DebugText",
+    "DebugImage",
+    "ForceKid",
+    "ForceKiosk",
+    "IgnoreGamelist",
+    "HideConsole",
+    "ShowExit",
+    "ConfirmQuit",
+    "SplashScreen",
+    "VSync",
+    "FullscreenBorderless",
+    "Windowed",
+    "WindowWidth",
+    "WindowHeight",
+    "ScreenWidth",
+    "ScreenHeight",
+    "ScreenOffsetX",
+    "ScreenOffsetY",
+    "ScreenRotate",
+    "MonitorID",
+];
+
+/// `class Settings`: the maps (`std::map`, ordered by key).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Settings {
+    bool_map: BTreeMap<String, bool>,
+    int_map: BTreeMap<String, i32>,
+    float_map: BTreeMap<String, f32>,
+    string_map: BTreeMap<String, String>,
+    map_int_map: BTreeMap<String, BTreeMap<String, i32>>,
+}
+
+fn s(v: &str) -> String {
+    v.to_owned()
+}
+
+/// `~/.emulationstation/es_settings.cfg`.
+fn settings_path() -> String {
+    file_system_util::get_home_path() + "/.emulationstation/es_settings.cfg"
+}
+
+impl Settings {
+    /// `Settings()`: defaults, then the settings file.
+    fn new() -> Self {
+        let mut settings = Self::default();
+        settings.set_defaults();
+        settings.load_file_from(&settings_path());
+        settings
+    }
+
+    /// `setDefaults`: Clear everything and load default values.
+    ///
+    /// ES quirk: only the bool and int maps are cleared.
+    pub fn set_defaults(&mut self) {
+        self.bool_map.clear();
+        self.int_map.clear();
+
+        let b = &mut self.bool_map;
+        let i = &mut self.int_map;
+        let st = &mut self.string_map;
+
+        b.insert(s("BackgroundJoystickInput"), false);
+        b.insert(s("ParseGamelistOnly"), false);
+        b.insert(s("AsyncFileIO"), false);
+        b.insert(s("ShowHiddenFiles"), false);
+        b.insert(s("DrawFramerate"), false);
+        b.insert(s("ShowExit"), true);
+        b.insert(s("ConfirmQuit"), true);
+        b.insert(s("FullscreenBorderless"), false);
+        b.insert(s("Windowed"), false);
+        b.insert(s("SplashScreen"), true);
+        st.insert(s("StartupSystem"), s(""));
+        b.insert(s("DisableKidStartMenu"), true);
+
+        b.insert(s("VSync"), true);
+
+        b.insert(s("EnableSounds"), true);
+        b.insert(s("ShowHelpPrompts"), true);
+        b.insert(s("DoublePressRemovesFromFavs"), false);
+        b.insert(s("ScrapeRatings"), true);
+        b.insert(s("IgnoreGamelist"), false);
+        b.insert(s("HideConsole"), true);
+        b.insert(s("QuickSystemSelect"), true);
+        b.insert(s("MoveCarousel"), true);
+
+        b.insert(s("ThreadedLoading"), false);
+
+        b.insert(s("Debug"), false);
+        b.insert(s("DebugGrid"), false);
+        b.insert(s("DebugText"), false);
+        b.insert(s("DebugImage"), false);
+
+        i.insert(s("ScreenSaverTime"), 5 * ONE_MINUTE_IN_MS);
+        #[allow(clippy::erasing_op)]
+        i.insert(s("SystemSleepTime"), 0 * ONE_MINUTE_IN_MS);
+        b.insert(s("SystemSleepTimeHintDisplayed"), false);
+        i.insert(s("ScraperResizeWidth"), 400);
+        i.insert(s("ScraperResizeHeight"), 0);
+        // #ifdef _RPI_ 80 #else 100: not a Raspberry Pi build
+        i.insert(s("MaxVRAM"), 100);
+
+        st.insert(s("TransitionStyle"), s("fade"));
+        st.insert(s("ThemeSet"), s(""));
+        st.insert(s("ScreenSaverBehavior"), s("dim"));
+        st.insert(s("Scraper"), s("TheGamesDB"));
+        st.insert(s("GamelistViewStyle"), s("automatic"));
+        st.insert(s("SaveGamelistsMode"), s("on exit"));
+
+        b.insert(s("ScreenSaverControls"), true);
+        st.insert(s("ScreenSaverGameInfo"), s("never"));
+        b.insert(s("StretchVideoOnScreenSaver"), false);
+        st.insert(s("PowerSaverMode"), s("disabled"));
+
+        i.insert(s("ScreenSaverSwapMediaTimeout"), 10000);
+        b.insert(s("SlideshowScreenSaverStretch"), false);
+        st.insert(
+            s("SlideshowScreenSaverBackgroundAudioFile"),
+            file_system_util::get_home_path()
+                + "/.emulationstation/slideshow/audio/slideshow_bg.wav",
+        );
+        b.insert(s("SlideshowScreenSaverCustomMediaSource"), false);
+        st.insert(
+            s("SlideshowScreenSaverMediaDir"),
+            file_system_util::get_home_path() + "/.emulationstation/slideshow/media",
+        );
+        st.insert(s("SlideshowScreenSaverImageFilter"), s(".png,.jpg"));
+        st.insert(s("SlideshowScreenSaverVideoFilter"), s(".mp4,.avi"));
+        b.insert(s("SlideshowScreenSaverRecurse"), false);
+
+        // This setting only applies to raspberry pi but set it for all platforms so
+        // we don't get a warning if we encounter it on a different platform
+        b.insert(s("VideoOmxPlayer"), false);
+        // #ifdef _OMX_ ... #else: no OMX player
+        b.insert(s("ScreenSaverOmxPlayer"), false);
+
+        i.insert(s("ScreenSaverSwapVideoTimeout"), 30000);
+
+        b.insert(s("VideoAudio"), true);
+        b.insert(s("ScreenSaverVideoMute"), false);
+        st.insert(s("VlcScreenSaverResolution"), s("original"));
+        // Audio out device for Video playback using OMX player.
+        st.insert(s("OMXAudioDev"), s("both"));
+        i.insert(s("RandomCollectionMaxGames"), 0); // 0 == no limit
+        self.map_int_map
+            .insert(s("RandomCollectionSystemsAuto"), BTreeMap::new());
+        self.map_int_map
+            .insert(s("RandomCollectionSystemsCustom"), BTreeMap::new());
+        self.map_int_map
+            .insert(s("RandomCollectionSystems"), BTreeMap::new());
+        st.insert(s("RandomCollectionExclusionCollection"), s(""));
+        st.insert(s("CollectionSystemsAuto"), s(""));
+        st.insert(s("CollectionSystemsCustom"), s(""));
+        st.insert(s("DefaultScreenSaverCollection"), s(""));
+        b.insert(s("CollectionShowSystemInfo"), true);
+        b.insert(s("SortAllSystems"), false);
+        b.insert(s("UseCustomCollectionsSystem"), true);
+        b.insert(s("BackgroundIndexing"), false);
+
+        b.insert(s("CollectionsShowParenthesisData"), false);
+
+        b.insert(s("LocalArt"), false);
+
+        // Audio out device for volume control
+        // #ifdef _RPI_ "HDMI" #else "Master": not a Raspberry Pi build
+        st.insert(s("AudioDevice"), s("Master"));
+
+        st.insert(s("AudioCard"), s("default"));
+        st.insert(s("UIMode"), s("Full"));
+        st.insert(s("UIMode_passkey"), s("uuddlrlrba"));
+        b.insert(s("ForceKiosk"), false);
+        b.insert(s("ForceKid"), false);
+        b.insert(s("ForceDisableFilters"), false);
+
+        i.insert(s("WindowWidth"), 0);
+        i.insert(s("WindowHeight"), 0);
+        i.insert(s("ScreenWidth"), 0);
+        i.insert(s("ScreenHeight"), 0);
+        i.insert(s("ScreenOffsetX"), 0);
+        i.insert(s("ScreenOffsetY"), 0);
+        i.insert(s("ScreenRotate"), 0);
+        i.insert(s("MonitorID"), 0);
+
+        b.insert(s("UseFullscreenPaging"), false);
+
+        b.insert(s("IgnoreLeadingArticles"), false);
+        //No spaces!  Order is important!
+        //"The A Squad" given [a,an,the] will sort as "A Squad", but given [the,a,an] will sort as "Squad"
+        st.insert(s("LeadingArticles"), s("a,an,the"));
+
+        // ---- MiSTerStation settings (not in ES) -------------------------
+        // Renderer backend: "gl" (OpenGL/GLES, like ES) or "software" (CPU
+        // rasterizer, for boards without GPU such as the DE10-Nano).
+        st.insert(
+            s("Renderer"),
+            s(if cfg!(feature = "gl") {
+                "gl"
+            } else {
+                "software"
+            }),
+        );
+        // Display/input platform: "sdl", "desktop" (development window) or
+        // "fbdev" (Linux framebuffer + evdev, MiSTer).
+        st.insert(
+            s("VideoDriver"),
+            s(if cfg!(feature = "sdl") {
+                "sdl"
+            } else if cfg!(feature = "desktop") {
+                "desktop"
+            } else {
+                "fbdev"
+            }),
+        );
+        // Framebuffer device used by the "fbdev" video driver.
+        st.insert(s("FbDevice"), s("/dev/fb0"));
+        // ---- end of MiSTerStation settings ------------------------------
+    }
+
+    /// `saveMap`: one `<type name="" value="" />` per entry not on the
+    /// "don't save" list.
+    fn save_map<V>(
+        doc: &mut Document,
+        map: &BTreeMap<String, V>,
+        type_: &str,
+        format: impl Fn(&V) -> String,
+    ) {
+        for (name, value) in map {
+            // key is on the "don't save" list, so don't save it
+            if SETTINGS_DONT_SAVE.contains(&name.as_str()) {
+                continue;
+            }
+
+            doc.append_child(type_)
+                .append_attribute("name", name.as_str())
+                .append_attribute("value", format(value));
+        }
+    }
+
+    /// The document `saveFile` writes.
+    pub fn to_document(&self) -> Document {
+        let mut doc = Document::new();
+
+        Self::save_map(&mut doc, &self.bool_map, "bool", |v| {
+            xml_writer::format_bool(*v)
+        });
+        Self::save_map(&mut doc, &self.int_map, "int", |v| {
+            xml_writer::format_int(*v)
+        });
+        Self::save_map(&mut doc, &self.float_map, "float", |v| {
+            xml_writer::format_float(*v)
+        });
+
+        // ES quirk: strings ignore the "don't save" list
+        //saveMap<std::string, std::string>(doc, mStringMap, "string");
+        for (name, value) in &self.string_map {
+            doc.append_child("string")
+                .append_attribute("name", name.as_str())
+                .append_attribute("value", value.as_str());
+        }
+
+        for (name, map) in &self.map_int_map {
+            let node = doc.append_child("map");
+            node.append_attribute("name", name.as_str());
+            let datatype = "int";
+            node.append_attribute("type", datatype);
+            for (key, value) in map {
+                // intMap is a <string, int> map
+                node.append_child(datatype)
+                    .append_attribute("name", key.as_str())
+                    .append_attribute("value", xml_writer::format_int(*value));
+            }
+        }
+
+        doc
+    }
+
+    /// `saveFile` without the event scripts.
+    fn save_file_to(&self, path: &str) {
+        log::debug!("Settings::saveFile() : Saving Settings to file.");
+        self.to_document().save_file(path);
+    }
+
+    /// `loadFile` from `path`.
+    fn load_file_from(&mut self, path: &str) {
+        if !file_system_util::exists(path) {
+            return;
+        }
+
+        let doc = match Document::load_file(path) {
+            Ok(doc) => doc,
+            Err(description) => {
+                log::error!("Could not parse Settings file!\n   {description}");
+                return;
+            }
+        };
+
+        let top = |type_: &'static str| {
+            doc.children
+                .iter()
+                .filter_map(|n| n.as_element())
+                .filter(move |e| e.name == type_)
+        };
+        let name = |e: &xml_writer::Element| e.attribute("name").unwrap_or("").to_owned();
+        let value = |e: &xml_writer::Element| e.attribute("value").unwrap_or("").to_owned();
+
+        for node in top("bool") {
+            self.set_bool(&name(node), xml_writer::as_bool(&value(node)));
+        }
+        for node in top("int") {
+            self.set_int(&name(node), xml_writer::as_int(&value(node)));
+        }
+        for node in top("float") {
+            self.set_float(&name(node), xml_writer::as_float(&value(node)));
+        }
+        for node in top("string") {
+            self.set_string(&name(node), &value(node));
+        }
+
+        for node in top("map") {
+            let map_name = name(node);
+            let map_type = node.attribute("type").unwrap_or("");
+            if map_type == "int" {
+                // only supporting int value maps currently
+                let mut map = BTreeMap::new();
+                for entry in node.elements_named(map_type) {
+                    map.insert(name(entry), xml_writer::as_int(&value(entry)));
+                }
+                self.set_map(&map_name, &map);
+            } else {
+                log::warn!("Map: '{map_name}'. Unsupported data type '{map_type}'. Value ignored!");
+            }
+        }
+
+        self.process_backward_compatibility();
+    }
+
+    /// `setMap`.
+    pub fn set_map(&mut self, key: &str, map: &BTreeMap<String, i32>) {
+        self.map_int_map.insert(key.to_owned(), map.clone());
+    }
+
+    /// `getMap`: logs and returns an empty map for an unknown key.
+    pub fn get_map(&self, key: &str) -> BTreeMap<String, i32> {
+        match self.map_int_map.get(key) {
+            Some(map) => map.clone(),
+            None => {
+                log::error!("Tried to use undefined setting {key}!");
+                BTreeMap::new()
+            }
+        }
+    }
+
+    /// `renameSetting`.
+    fn rename_setting<V>(map: &mut BTreeMap<String, V>, old_name: &str, new_name: &str) {
+        if let Some(value) = map.remove(old_name) {
+            map.insert(new_name.to_owned(), value);
+        }
+    }
+
+    /// `processBackwardCompatibility`.
+    fn process_backward_compatibility(&mut self) {
+        {
+            // SaveGamelistsOnExit -> SaveGamelistsMode
+            if let Some(on_exit) = self.bool_map.remove("SaveGamelistsOnExit") {
+                self.string_map.insert(
+                    s("SaveGamelistsMode"),
+                    s(if on_exit { "on exit" } else { "never" }),
+                );
+            }
+        }
+
+        {
+            // ScreenSaverSlideShow Image -> Media
+            Self::rename_setting(
+                &mut self.int_map,
+                "ScreenSaverSwapImageTimeout",
+                "ScreenSaverSwapMediaTimeout",
+            );
+            Self::rename_setting(
+                &mut self.bool_map,
+                "SlideshowScreenSaverCustomImageSource",
+                "SlideshowScreenSaverCustomMediaSource",
+            );
+            Self::rename_setting(
+                &mut self.string_map,
+                "SlideshowScreenSaverImageDir",
+                "SlideshowScreenSaverMediaDir",
+            );
+        }
+    }
+
+    /// `SETTINGS_GETSET` getter: logs an unknown key, then (ES quirk)
+    /// inserts and returns the default value, so the key is saved later.
+    fn get<V: Clone + Default>(map: &mut BTreeMap<String, V>, name: &str) -> V {
+        if let Some(v) = map.get(name) {
+            return v.clone();
+        }
+        log::error!("Tried to use unset setting {name}!");
+        map.entry(name.to_owned()).or_default().clone()
+    }
+
+    pub fn get_bool(&mut self, name: &str) -> bool {
+        Self::get(&mut self.bool_map, name)
+    }
+    pub fn get_int(&mut self, name: &str) -> i32 {
+        Self::get(&mut self.int_map, name)
+    }
+    pub fn get_float(&mut self, name: &str) -> f32 {
+        Self::get(&mut self.float_map, name)
+    }
+    pub fn get_string(&mut self, name: &str) -> String {
+        Self::get(&mut self.string_map, name)
+    }
+    pub fn set_bool(&mut self, name: &str, value: bool) {
+        self.bool_map.insert(name.to_owned(), value);
+    }
+    pub fn set_int(&mut self, name: &str, value: i32) {
+        self.int_map.insert(name.to_owned(), value);
+    }
+    pub fn set_float(&mut self, name: &str, value: f32) {
+        self.float_map.insert(name.to_owned(), value);
+    }
+    pub fn set_string(&mut self, name: &str, value: &str) {
+        self.string_map.insert(name.to_owned(), value.to_owned());
+    }
+}
+
+/// `Settings::sInstance`.
+static INSTANCE: Mutex<Option<Settings>> = Mutex::new(None);
+
+/// `Settings::getInstance()`, for the duration of `f`. Never call another
+/// function of this module from `f`.
+fn with<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
+    let mut instance: MutexGuard<'_, Option<Settings>> =
+        INSTANCE.lock().unwrap_or_else(PoisonError::into_inner);
+    f(instance.get_or_insert_with(Settings::new))
+}
+
+/// `loadFile`: merges `es_settings.cfg` into the current values.
 pub fn load_file() {
-    todo!()
+    let path = settings_path();
+    with(|s| s.load_file_from(&path));
 }
+
+/// `saveFile`: writes `es_settings.cfg`, then fires the `config-changed`
+/// and `settings-changed` events.
 pub fn save_file() {
-    todo!()
+    let path = settings_path();
+    with(|s| s.save_file_to(&path));
+
+    scripting::fire_event("config-changed", &[]);
+    scripting::fire_event("settings-changed", &[]);
 }
-pub fn get_bool(_name: &str) -> bool {
-    todo!()
+
+pub fn get_bool(name: &str) -> bool {
+    with(|s| s.get_bool(name))
 }
-pub fn get_int(_name: &str) -> i32 {
-    todo!()
+pub fn get_int(name: &str) -> i32 {
+    with(|s| s.get_int(name))
 }
-pub fn get_float(_name: &str) -> f32 {
-    todo!()
+pub fn get_float(name: &str) -> f32 {
+    with(|s| s.get_float(name))
 }
-pub fn get_string(_name: &str) -> String {
-    todo!()
+pub fn get_string(name: &str) -> String {
+    with(|s| s.get_string(name))
 }
-pub fn get_map(_name: &str) -> BTreeMap<String, i32> {
-    todo!()
+pub fn get_map(name: &str) -> BTreeMap<String, i32> {
+    with(|s| s.get_map(name))
 }
-pub fn set_bool(_name: &str, _value: bool) {
-    todo!()
+pub fn set_bool(name: &str, value: bool) {
+    with(|s| s.set_bool(name, value));
 }
-pub fn set_int(_name: &str, _value: i32) {
-    todo!()
+pub fn set_int(name: &str, value: i32) {
+    with(|s| s.set_int(name, value));
 }
-pub fn set_float(_name: &str, _value: f32) {
-    todo!()
+pub fn set_float(name: &str, value: f32) {
+    with(|s| s.set_float(name, value));
 }
-pub fn set_string(_name: &str, _value: &str) {
-    todo!()
+pub fn set_string(name: &str, value: &str) {
+    with(|s| s.set_string(name, value));
 }
-pub fn set_map(_name: &str, _map: &BTreeMap<String, i32>) {
-    todo!()
+pub fn set_map(name: &str, map: &BTreeMap<String, i32>) {
+    with(|s| s.set_map(name, map));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn defaults() -> Settings {
+        let mut s = Settings::default();
+        s.set_defaults();
+        s
+    }
+
+    #[test]
+    fn default_values() {
+        let mut s = defaults();
+        assert!(s.get_bool("ShowExit"));
+        assert!(!s.get_bool("ParseGamelistOnly"));
+        assert_eq!(s.get_int("ScreenSaverTime"), 5 * 60 * 1000);
+        assert_eq!(s.get_int("MaxVRAM"), 100);
+        assert_eq!(s.get_string("Scraper"), "TheGamesDB");
+        assert_eq!(s.get_string("LeadingArticles"), "a,an,the");
+        assert_eq!(s.get_string("AudioDevice"), "Master");
+        assert_eq!(s.get_string("FbDevice"), "/dev/fb0");
+        assert!(s.get_map("RandomCollectionSystems").is_empty());
+        // ES: 46 bools, 16 ints, 24 strings, 3 maps outside the _RPI_ /
+        // _OMX_ branches, plus the 3 MiSTerStation strings
+        assert_eq!(s.bool_map.len(), 46);
+        assert_eq!(s.int_map.len(), 16);
+        assert_eq!(s.string_map.len(), 24 + 3);
+        assert_eq!(s.map_int_map.len(), 3);
+    }
+
+    #[test]
+    fn unset_keys_are_inserted() {
+        let mut s = defaults();
+        assert!(!s.get_bool("NoSuchKey"));
+        assert!(s.bool_map.contains_key("NoSuchKey"));
+        assert!(s.get_map("NoSuchMap").is_empty());
+        assert!(!s.map_int_map.contains_key("NoSuchMap"));
+    }
+
+    #[test]
+    fn save_format_and_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir
+            .path()
+            .join("es_settings.cfg")
+            .to_str()
+            .unwrap()
+            .to_owned();
+
+        let mut saved = defaults();
+        saved.set_bool("Debug", true); // not saved
+        saved.set_float("Ratio", 0.1);
+        saved.set_string("ThemeSet", "carbon & \"co\"");
+        let mut m = BTreeMap::new();
+        m.insert(s("snes"), 3);
+        m.insert(s("nes"), 0);
+        saved.set_map("RandomCollectionSystems", &m);
+        saved.save_file_to(&path);
+
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with(
+            "<?xml version=\"1.0\"?>\n<bool name=\"AsyncFileIO\" value=\"false\" />\n"
+        ));
+        assert!(!text.contains("\"Debug\""));
+        assert!(!text.contains("\"ShowExit\""));
+        assert!(!text.contains("\"WindowWidth\""));
+        assert!(text.contains("<int name=\"MaxVRAM\" value=\"100\" />\n"));
+        assert!(text.contains("<float name=\"Ratio\" value=\"0.100000001\" />\n"));
+        assert!(
+            text.contains("<string name=\"ThemeSet\" value=\"carbon &amp; &quot;co&quot;\" />\n")
+        );
+        assert!(text.contains(
+            "<map name=\"RandomCollectionSystems\" type=\"int\">\n\t<int name=\"nes\" value=\"0\" />\n\
+             \t<int name=\"snes\" value=\"3\" />\n</map>\n<map name=\"RandomCollectionSystemsAuto\" type=\"int\" />\n"
+        ));
+        // bools, then ints, floats, strings, maps
+        let pos = |p: &str| text.find(p).unwrap();
+        assert!(
+            pos("<bool ") < pos("<int ")
+                && pos("<int ") < pos("<float ")
+                && pos("<float ") < pos("<string ")
+        );
+        assert!(pos("<string ") < pos("<map "));
+
+        let mut loaded = defaults();
+        loaded.load_file_from(&path);
+        let mut expected = saved.clone();
+        expected.set_bool("Debug", false);
+        assert_eq!(loaded, expected);
+    }
+
+    #[test]
+    fn load_backward_compatibility_and_bad_maps() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir
+            .path()
+            .join("es_settings.cfg")
+            .to_str()
+            .unwrap()
+            .to_owned();
+        std::fs::write(
+            &path,
+            "<?xml version=\"1.0\"?>\n<bool name=\"SaveGamelistsOnExit\" value=\"false\" />\n\
+             <int name=\"ScreenSaverSwapImageTimeout\" value=\"0x10\" />\n\
+             <bool name=\"SlideshowScreenSaverCustomImageSource\" value=\"yes\" />\n\
+             <string name=\"SlideshowScreenSaverImageDir\" value=\"/media\" />\n\
+             <map name=\"Odd\" type=\"string\"><string name=\"a\" value=\"b\" /></map>\n\
+             <float name=\"F\" value=\"2.5\" />\n",
+        )
+        .unwrap();
+        let mut s = defaults();
+        s.load_file_from(&path);
+        assert_eq!(s.get_string("SaveGamelistsMode"), "never");
+        assert!(!s.bool_map.contains_key("SaveGamelistsOnExit"));
+        assert_eq!(s.get_int("ScreenSaverSwapMediaTimeout"), 16);
+        assert!(!s.int_map.contains_key("ScreenSaverSwapImageTimeout"));
+        assert!(s.get_bool("SlideshowScreenSaverCustomMediaSource"));
+        assert_eq!(s.get_string("SlideshowScreenSaverMediaDir"), "/media");
+        assert!(!s.map_int_map.contains_key("Odd"));
+        assert_eq!(s.get_float("F"), 2.5);
+
+        // unparsable file: nothing changes
+        let bad = dir.path().join("bad.cfg").to_str().unwrap().to_owned();
+        std::fs::write(&bad, "<bool name=\"x\"").unwrap();
+        let mut s2 = defaults();
+        s2.load_file_from(&bad);
+        assert_eq!(s2, defaults());
+    }
+
+    #[test]
+    fn global_instance() {
+        let _home = file_system_util::test_home_lock();
+        set_int("MiSTerStationTestKey", 7);
+        assert_eq!(get_int("MiSTerStationTestKey"), 7);
+        set_string("MiSTerStationTestString", "x");
+        assert_eq!(get_string("MiSTerStationTestString"), "x");
+        set_map("MiSTerStationTestMap", &BTreeMap::from([(s("a"), 1)]));
+        assert_eq!(get_map("MiSTerStationTestMap")[&s("a")], 1);
+    }
 }

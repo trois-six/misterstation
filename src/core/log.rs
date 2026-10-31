@@ -1,35 +1,262 @@
 //! Port of `es-core/src/Log.{h,cpp}`. `LOG(LogError) << x` is
 //! `log::error!("{x}")` (the `log` crate facade); this module provides the
 //! sink: `es_log.txt` in the home folder, rotated to `es_log.txt.bak`, and
-//! the reporting level. TODO: not ported yet.
+//! the reporting level.
+//!
+//! Line format, as ES writes it: `strftime("%b %d %T ")` of the local time,
+//! then `lvl<N>: \t` (`N` = 0 error, 1 warning, 2 info, 3 debug), the
+//! message and `\n`, e.g. `Oct 31 14:05:03 lvl2: \tES started`.
+//!
+//! Like ES:
+//! * messages above the reporting level are not even formatted (the
+//!   facade's max level follows [`set_reporting_level`]);
+//! * the file is buffered and only flushed by [`flush`] (once per frame in
+//!   the main loop) and [`close`];
+//! * errors, and every message when the reporting level is debug, are also
+//!   written to stderr;
+//! * before [`open`], messages go to stderr after the line
+//!   `ERROR - tried to write to log file before it was open! The following
+//!   won't be logged:`.
+//!
+//! Differences: `log::trace!` has no ES equivalent and is ignored, and only
+//! records emitted by this crate are written (dependencies such as the
+//! HTTP/TLS stack also log through the facade; ES's log only ever contains
+//! ES's own messages).
+
+use std::fs::File;
+use std::io::{BufWriter, Write};
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use super::utils::file_system_util;
+use super::utils::time_util;
 
 /// `enum LogLevel`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(u8)]
 pub enum LogLevel {
-    Error,
-    Warning,
-    Info,
-    Debug,
+    Error = 0,
+    Warning = 1,
+    Info = 2,
+    Debug = 3,
 }
 
+impl LogLevel {
+    fn from_u8(v: u8) -> Self {
+        match v {
+            0 => Self::Error,
+            1 => Self::Warning,
+            2 => Self::Info,
+            _ => Self::Debug,
+        }
+    }
+
+    /// The facade level corresponding to this ES level.
+    fn to_filter(self) -> log::LevelFilter {
+        match self {
+            Self::Error => log::LevelFilter::Error,
+            Self::Warning => log::LevelFilter::Warn,
+            Self::Info => log::LevelFilter::Info,
+            Self::Debug => log::LevelFilter::Debug,
+        }
+    }
+
+    /// The ES level of a facade record (`None` for `trace`).
+    fn from_log(level: log::Level) -> Option<Self> {
+        match level {
+            log::Level::Error => Some(Self::Error),
+            log::Level::Warn => Some(Self::Warning),
+            log::Level::Info => Some(Self::Info),
+            log::Level::Debug => Some(Self::Debug),
+            log::Level::Trace => None,
+        }
+    }
+}
+
+/// `Log::reportingLevel` (default `LogInfo`).
+static REPORTING_LEVEL: AtomicU8 = AtomicU8::new(LogLevel::Info as u8);
+/// `Log::file`. C stdio buffers `FILE*` writes; so does this.
+static FILE: Mutex<Option<BufWriter<File>>> = Mutex::new(None);
+
+fn file() -> MutexGuard<'static, Option<BufWriter<File>>> {
+    FILE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The `log` facade sink.
+struct EsLogger;
+
+static LOGGER: EsLogger = EsLogger;
+
+/// Crate whose records are written (see the module documentation).
+const CRATE_TARGET: &str = env!("CARGO_CRATE_NAME");
+
+impl log::Log for EsLogger {
+    fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
+        LogLevel::from_log(metadata.level()).is_some_and(|level| level <= get_reporting_level())
+            && metadata.target().starts_with(CRATE_TARGET)
+    }
+
+    fn log(&self, record: &log::Record<'_>) {
+        if !self.enabled(record.metadata()) {
+            return;
+        }
+        if let Some(level) = LogLevel::from_log(record.level()) {
+            write_message(level, &record.args().to_string());
+        }
+    }
+
+    fn flush(&self) {
+        flush();
+    }
+}
+
+/// Installs the sink as the `log` facade's logger (idempotent). Called by
+/// [`init`], [`open`] and [`set_reporting_level`]; call it earlier to see
+/// messages logged before those (ES prints them to stderr).
+pub fn install() {
+    let _ = log::set_logger(&LOGGER);
+    log::set_max_level(get_reporting_level().to_filter());
+}
+
+/// `Log::get(level)` + the message + `std::endl`: one formatted line.
+pub fn format_line(level: LogLevel, message: &str) -> String {
+    let mut line = time_util::time_to_string(time_util::now(), "%b %d %T ");
+    line.push_str("lvl");
+    line.push(char::from(b'0' + level as u8));
+    line.push_str(": \t");
+    line.push_str(message);
+    line.push('\n');
+    line
+}
+
+/// `Log::~Log()`: writes one message.
+fn write_message(message_level: LogLevel, message: &str) {
+    let line = format_line(message_level, message);
+    let mut file = file();
+
+    let Some(output) = file.as_mut() else {
+        drop(file);
+        // not open yet, print to stdout
+        let mut stderr = std::io::stderr().lock();
+        let _ = stderr.write_all(
+            b"ERROR - tried to write to log file before it was open! The following won't be logged:\n",
+        );
+        let _ = stderr.write_all(line.as_bytes());
+        return;
+    };
+
+    let _ = output.write_all(line.as_bytes());
+    drop(file);
+
+    //if it's an error, also print to console
+    //print all messages if using --debug
+    if message_level == LogLevel::Error || get_reporting_level() >= LogLevel::Debug {
+        let _ = std::io::stderr().write_all(line.as_bytes());
+    }
+}
+
+/// `Log::getReportingLevel`.
 pub fn get_reporting_level() -> LogLevel {
-    todo!()
+    LogLevel::from_u8(REPORTING_LEVEL.load(Ordering::Relaxed))
 }
-pub fn set_reporting_level(_level: LogLevel) {
-    todo!()
+
+/// `Log::setReportingLevel`.
+pub fn set_reporting_level(level: LogLevel) {
+    REPORTING_LEVEL.store(level as u8, Ordering::Relaxed);
+    install();
 }
+
+/// `Log::getLogPath`: `~/.emulationstation/es_log.txt`.
 pub fn get_log_path() -> String {
-    todo!()
+    let home = file_system_util::get_home_path();
+    home + "/.emulationstation/es_log.txt"
 }
+
+/// `Log::flush`.
 pub fn flush() {
-    todo!()
+    if let Some(output) = file().as_mut() {
+        let _ = output.flush();
+    }
 }
+
+/// `Log::init`: rotates the previous log to `es_log.txt.bak`.
 pub fn init() {
-    todo!()
+    install();
+    let path = get_log_path();
+    let _ = std::fs::remove_file(path.clone() + ".bak");
+    // rename previous log file
+    let _ = std::fs::rename(&path, path.clone() + ".bak");
 }
+
+/// `Log::open`: truncates and opens the log file (`fopen(path, "w")`).
 pub fn open() {
-    todo!()
+    install();
+    let output = File::create(get_log_path())
+        .ok()
+        .map(|f| BufWriter::with_capacity(8192, f));
+    *file() = output;
 }
+
+/// `Log::close`.
 pub fn close() {
-    todo!()
+    if let Some(mut output) = file().take() {
+        let _ = output.flush();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::utils::file_system_util::{set_home_path, test_home_lock};
+
+    #[test]
+    fn line_format() {
+        let line = format_line(LogLevel::Warning, "hello");
+        // "Mon dd hh:mm:ss lvl1: \thello\n"
+        assert_eq!(line.len(), 16 + "lvl1: \thello\n".len());
+        assert!(line[3..].starts_with(' '));
+        assert_eq!(&line[6..7], " ");
+        assert_eq!(line.as_bytes()[9], b':');
+        assert!(line.ends_with(" lvl1: \thello\n"));
+    }
+
+    #[test]
+    fn file_rotation_and_levels() {
+        let _home = test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().to_str().unwrap();
+        set_home_path(home);
+        std::fs::create_dir(format!("{home}/.emulationstation")).unwrap();
+        let path = get_log_path();
+        assert_eq!(path, format!("{home}/.emulationstation/es_log.txt"));
+        std::fs::write(&path, "previous").unwrap();
+
+        init();
+        assert_eq!(
+            std::fs::read_to_string(path.clone() + ".bak").unwrap(),
+            "previous"
+        );
+        assert!(!std::path::Path::new(&path).exists());
+        open();
+
+        log::info!("info line");
+        log::debug!("hidden debug line");
+        log::error!("error line");
+        set_reporting_level(LogLevel::Debug);
+        log::debug!("debug line");
+        set_reporting_level(LogLevel::Info);
+        flush();
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert!(content.contains(" lvl2: \tinfo line\n"));
+        assert!(content.contains(" lvl0: \terror line\n"));
+        assert!(content.contains(" lvl3: \tdebug line\n"));
+        assert!(!content.contains("hidden"));
+        close();
+        log::info!("after close");
+        assert!(
+            !std::fs::read_to_string(&path)
+                .unwrap()
+                .contains("after close")
+        );
+    }
 }

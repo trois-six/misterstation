@@ -1,1 +1,149 @@
-//! Port of `es-core/src/Platform`. TODO: not ported yet.
+//! Port of `es-core/src/platform.{h,cpp}` (Linux branch).
+//!
+//! `quitES` pushes an `SDL_QUIT` event in ES. Event sources are pluggable
+//! here (`core::backend`), so the request is recorded instead and the main
+//! loop must poll [`take_pushed_quit_event`] together with the backend's
+//! events and treat `true` exactly like [`Event::Quit`](crate::core::backend::Event::Quit).
+
+use std::ffi::CString;
+use std::os::unix::fs::OpenOptionsExt;
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+
+/// `enum QuitMode`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(i32)]
+pub enum QuitMode {
+    #[default]
+    Quit = 0,
+    Restart = 1,
+    Shutdown = 2,
+    Reboot = 3,
+}
+
+impl QuitMode {
+    fn from_i32(v: i32) -> Self {
+        match v {
+            1 => Self::Restart,
+            2 => Self::Shutdown,
+            3 => Self::Reboot,
+            _ => Self::Quit,
+        }
+    }
+}
+
+/// `quitMode`.
+static QUIT_MODE: AtomicI32 = AtomicI32::new(QuitMode::Quit as i32);
+/// The `SDL_QUIT` event pushed by [`quit_es`], not consumed yet.
+static QUIT_EVENT_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// `runShutdownCommand`.
+fn run_shutdown_command() -> i32 {
+    run_system_command("sudo shutdown -h now")
+}
+
+/// `runRestartCommand`.
+fn run_restart_command() -> i32 {
+    run_system_command("sudo shutdown -r now")
+}
+
+/// `runSystemCommand`: C `system()`; returns its raw wait status (`-1` if
+/// the shell could not be run). Like `c_str()`, the command ends at its
+/// first NUL.
+pub fn run_system_command(cmd_utf8: &str) -> i32 {
+    let cmd = cmd_utf8.split('\0').next().unwrap_or("");
+    let Ok(cmd) = CString::new(cmd) else {
+        return -1;
+    };
+    // SAFETY: `cmd` is a valid NUL-terminated string.
+    unsafe { libc::system(cmd.as_ptr()) }
+}
+
+/// `quitES(mode = QUIT)`: records the mode and requests the main loop to
+/// quit (ES pushes `SDL_QUIT`).
+pub fn quit_es(mode: QuitMode) -> i32 {
+    QUIT_MODE.store(mode as i32, Ordering::SeqCst);
+    QUIT_EVENT_PENDING.store(true, Ordering::SeqCst);
+    0
+}
+
+/// Consumes the quit event pushed by [`quit_es`] (`SDL_PollEvent`
+/// returning that `SDL_QUIT`).
+pub fn take_pushed_quit_event() -> bool {
+    QUIT_EVENT_PENDING.swap(false, Ordering::SeqCst)
+}
+
+/// The mode recorded by the last [`quit_es`].
+pub fn get_quit_mode() -> QuitMode {
+    QuitMode::from_i32(QUIT_MODE.load(Ordering::SeqCst))
+}
+
+/// `touch`: creates the file if needed (`open(O_CREAT|O_WRONLY, 0644)`),
+/// without truncating it.
+fn touch(filename: &str) {
+    let _ = std::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o644)
+        .open(filename);
+}
+
+/// `processQuitMode`: called once the main loop has ended.
+pub fn process_quit_mode() {
+    match get_quit_mode() {
+        QuitMode::Restart => {
+            log::info!("Restarting EmulationStation");
+            touch("/tmp/es-restart");
+        }
+        QuitMode::Reboot => {
+            log::info!("Rebooting system");
+            touch("/tmp/es-sysrestart");
+            run_restart_command();
+        }
+        QuitMode::Shutdown => {
+            log::info!("Shutting system down");
+            touch("/tmp/es-shutdown");
+            run_shutdown_command();
+        }
+        QuitMode::Quit => {
+            // No-op to prevent compiler warnings
+            // If we reach here, it is not a RESTART, REBOOT,
+            // or SHUTDOWN. Basically a normal exit.
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn system_command_status() {
+        assert_eq!(run_system_command("true"), 0);
+        let status = run_system_command("exit 3");
+        assert_eq!(libc::WEXITSTATUS(status), 3);
+        assert_eq!(run_system_command("true\0false"), 0);
+    }
+
+    #[test]
+    fn quit_event() {
+        assert!(!take_pushed_quit_event());
+        assert_eq!(quit_es(QuitMode::Quit), 0);
+        assert_eq!(get_quit_mode(), QuitMode::Quit);
+        assert!(take_pushed_quit_event());
+        assert!(!take_pushed_quit_event());
+        // a plain quit has nothing to do
+        process_quit_mode();
+    }
+
+    #[test]
+    fn touch_creates_without_truncating() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("f").to_str().unwrap().to_owned();
+        touch(&path);
+        assert!(std::fs::metadata(&path).unwrap().len() == 0);
+        std::fs::write(&path, "x").unwrap();
+        touch(&path);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "x");
+    }
+}
