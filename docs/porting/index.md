@@ -1,8 +1,17 @@
 # Porting notes
 
 * [Architecture and porting rules](/ARCHITECTURE.md) - The conventions all porting notes refer to.
+* [Open porting follow-ups](follow-ups.md) - Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
+
+# Engine core
+
+* [Core utilities, settings, log, platform, scripting, power saver, HTTP](core-utils.md) - How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's writer map to MiSTerStation's Rust modules.
 
 # Platform backends
 
 * [Native backends: fbdev, evdev, desktop window](backend-native.md) - How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 * [SDL2 and OpenGL backends](backend-sdl-gl.md) - How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
+
+# MiSTer integration
+
+* [MiSTer integration porting notes](mister.md) - API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.

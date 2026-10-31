@@ -1,6 +1,9 @@
 # Directory Update Log
 
 ## 2026-10-31
+* **Creation**: Added the [open porting follow-ups](/porting/follow-ups.md) backlog.
+* **Creation**: Added the [MiSTer integration guide](/MISTER.md) and its [porting notes](/porting/mister.md).
+* **Creation**: Added the [core utilities porting notes](/porting/core-utils.md).
 * **Creation**: Added the [native backend porting notes](/porting/backend-native.md).
 * **Creation**: Added the [SDL2 and OpenGL backend porting notes](/porting/backend-sdl-gl.md).
 * **Update**: Converted the documentation to OKF v0.2 and moved third-party license texts to `LICENSES/`.

@@ -1,0 +1,59 @@
+---
+type: Porting Backlog
+title: Open porting follow-ups
+description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
+tags: [porting, backlog, deviations]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T18:20:00Z }
+sources:
+  - id: backend-sdl-gl
+    resource: /porting/backend-sdl-gl.md
+    title: SDL2 and OpenGL backend porting notes
+  - id: backend-native
+    resource: /porting/backend-native.md
+    title: Native backend porting notes
+  - id: core-utils
+    resource: /porting/core-utils.md
+    title: Core utilities porting notes
+  - id: mister
+    resource: /porting/mister.md
+    title: MiSTer integration porting notes
+---
+
+# Main loop and platform (wave 4, `es_main`)
+
+| Gap | ES behavior | Fix |
+|---|---|---|
+| Mouse and window events are dropped by the SDL source[^backend-sdl-gl] | Any SDL event resets the power-saver timer in `main.cpp` | Add an `Event::Other` variant and forward it |
+| `BackgroundJoystickInput` not passed to SDL[^backend-sdl-gl] | Sets `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS` | Add the flag to `VideoConfig` |
+| `--video` / `--renderer` command-line options not parsed yet[^mister] | n/a (new options) | Parse them in `es_main` alongside ES's options |
+| `platform::quit_es` records a quit request instead of pushing `SDL_QUIT`[^core-utils] | `SDL_PushEvent(SDL_QUIT)` | Main loop polls `platform::take_pushed_quit_event()` |
+| MiSTer reclaim signal[^mister] | n/a | Main loop calls `install_reclaim_signal_handler()` and `take_reclaim_request()` |
+
+# Rendering
+
+| Gap | ES behavior | Fix |
+|---|---|---|
+| Invalid `ScreenRotate` treated as 0[^backend-native] | Nothing visible (no projection set) | Reproduce: render nothing |
+| Window icon embedded in the binary[^backend-sdl-gl] | Loaded from `:/window_icon_256.png` through `ResourceManager` | Use `ResourceManager` once ported (wave 2) |
+| GL font atlas re-uploaded whole once per frame on change[^backend-sdl-gl] | `glTexSubImage2D` per glyph | Track dirty rectangles in `Texture` if profiling shows a cost |
+
+# Input
+
+| Gap | ES behavior | Fix |
+|---|---|---|
+| Text input is on at startup and cannot be queried[^backend-native] | SDL starts with text input enabled | `InputManager` port must assume it is on (wave 2) |
+| evdev keycodes always use the US keymap[^backend-native] | SDL under X11 follows the desktop layout | Only affects the evdev/desktop backends; SDL backend is exact |
+
+# Utilities
+
+| Gap | ES behavior | Fix |
+|---|---|---|
+| `remove_common_path(p, p)` and empty delimiters return `""`[^core-utils] | ES throws and aborts | Kept as a deliberate safety deviation |
+| `<` inside XML attribute values is rejected[^core-utils] | pugixml accepts it | Pre-process or switch parser if real files need it |
+| `PowerSaver` audio check must be registered[^core-utils] | `getTimeout` queries `AudioManager` | Audio port calls `power_saver::set_audio_check` (wave 2) |
+
+[^backend-sdl-gl]: SDL2 and OpenGL backend porting notes
+[^backend-native]: Native backend porting notes
+[^core-utils]: Core utilities porting notes
+[^mister]: MiSTer integration porting notes
