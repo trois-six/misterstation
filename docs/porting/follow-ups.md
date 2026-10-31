@@ -51,6 +51,7 @@ sources:
 
 | Gap | ES behavior | Fix |
 |---|---|---|
+| `Renderer_GL14` and `Renderer_GLES10` not ported | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers selected at build time | Port them as `gl14` / `gles1` backends |
 | Invalid `ScreenRotate` treated as 0[^backend-native] | Nothing visible (no projection set) | Reproduce: render nothing |
 | Window icon embedded in the binary[^backend-sdl-gl] | Loaded from `:/window_icon_256.png` through `ResourceManager` | Use `ResourceManager` once ported (wave 2) |
 | GL font atlas re-uploaded whole once per frame on change[^backend-sdl-gl] | `glTexSubImage2D` per glyph | Track dirty rectangles in `Texture` if profiling shows a cost |
@@ -67,13 +68,6 @@ sources:
 |---|---|---|
 | Text input is on at startup and cannot be queried[^backend-native] | SDL starts with text input enabled | `InputManager` port must assume it is on (wave 2) |
 | evdev keycodes always use the US keymap[^backend-native] | SDL under X11 follows the desktop layout | Only affects the evdev/desktop backends; SDL backend is exact |
-
-# Components
-
-| Gap | ES behavior | Fix |
-|---|---|---|
-| `HelpComponent` and `BusyComponent` lay out with `CellGrid`, a partial stand-in[^core-components-base] | `ComponentGrid` | Switch to `ComponentGrid` once ported (wave 3b) and delete `CellGrid` |
-| `DateTimeComponent` must install its text through `TextComponent::set_text_provider`[^core-components-base] | Virtual `onTextChanged` override | Done by its port (wave 3b) |
 
 # Input (CEC)
 

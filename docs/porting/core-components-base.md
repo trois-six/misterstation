@@ -172,8 +172,6 @@ without `window::init()` (tools, tests) calls
 
 | Gap | Fix |
 |---|---|
-| `CellGrid` stands in for `ComponentGrid` | Switch `HelpComponent` and `BusyComponent` to `ComponentGrid` once ported, then delete `CellGrid` |
-| `DateTimeComponent` must install its display string with `TextComponent::set_text_provider` | Done by its port |
 
 ## Verification
 

@@ -36,7 +36,7 @@ tracks the remaining waves.
 | Collections | Automatic (all games, last played, favorites), custom and random collections, bundled custom collections | To come |
 | Themes | ES theme format: views, elements, variables, includes, features, resolution, theme sets, extras | Ported |
 | Components | Images (resize, tile, crop, color shift), nine-patch, text, buttons, switches, sliders, help bar, busy indicator | Ported |
-| Components | Lists, grids, menus, option lists, text and date editing | In progress |
+| Components | Lists, grids, menus, option lists, text and date editing | Ported |
 | Video | Video snaps in game lists and screensaver (libVLC like ES, FFmpeg software decoding on MiSTer, omxplayer on legacy Raspberry Pi) | In progress |
 | Menus | Main menu, scraper, sound, UI settings, game collections, other settings, input configuration, quit | To come |
 | Scraping | TheGamesDB and ScreenScraper, single game and batch | To come |
