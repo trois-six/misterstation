@@ -1,0 +1,269 @@
+---
+type: Porting Notes
+title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
+description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC and on MiSTer, its static armv7 build and its performance.
+tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T22:45:00Z }
+sources:
+  - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
+  - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
+  - { id: es-vlc, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoVlcComponent.cpp, title: VideoVlcComponent.cpp }
+  - { id: es-vlc-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoVlcComponent.h, title: VideoVlcComponent.h }
+  - { id: es-omx, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoPlayerComponent.cpp, title: VideoPlayerComponent.cpp }
+  - { id: es-video-view, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/VideoGameListView.cpp, title: VideoGameListView.cpp }
+  - { id: es-grid-view, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/GridGameListView.cpp, title: GridGameListView.cpp }
+  - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
+  - { id: es-theme, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
+  - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.cpp, title: Settings.cpp }
+  - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
+  - { id: libvlc, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/include/vlc/libvlc_media.h, title: libVLC 3 libvlc_media.h }
+  - { id: ffmpeg, resource: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz, title: FFmpeg 9.0.2 }
+---
+
+# Video: porting notes
+
+Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+ES draws game videos with `VideoComponent`, an abstract component whose
+players derive from it: `VideoVlcComponent` (libVLC) everywhere and
+`VideoPlayerComponent` (the omxplayer process) on Raspberry Pi builds
+with `_OMX_`[^es-video-h]. MiSTerStation ports both and adds an FFmpeg
+software player for builds without libVLC, the DE10-Nano first.
+
+## Module mapping
+
+| ES | Rust | Feature |
+|---|---|---|
+| `components/VideoComponent.{h,cpp}` | `src/core/components/video_component.rs` | always |
+| `components/VideoVlcComponent.{h,cpp}` | `src/core/components/video_vlc_component.rs` | libVLC part: `vlc` |
+| `components/VideoPlayerComponent.{h,cpp}` (`_OMX_`) | `src/core/components/video_player_component.rs` | `omxplayer` |
+| `#ifdef _OMX_ ... new Video*Component` at each creation site | `src/core/video/mod.rs` (`create_video_component`) | always |
+| `VideoVlcComponent::deinit()` in `main` | `video::deinit()` | always |
+| — (new) | `src/core/video/{ffmpeg,decoder,pacing,audio_out,subtitles,ffmpeg_sys}.rs`, `ffmpeg_shim.c` | `ffmpeg` |
+
+## Class structure
+
+ES's virtual functions become a trait:
+
+| ES | Rust |
+|---|---|
+| `VideoComponent` data members | `VideoBase` (`pub(crate)` fields for the players) |
+| `VideoComponent` non-virtual code (`manageState`, `startVideoWithDelay`, `handleStartDelay`, `renderSnapshot`, `applyTheme`, `update`...) | `VideoBase` methods; those that call a virtual take `&mut dyn VideoPlayer` |
+| virtual `render`, `setResize`, `setMaxSize`, `startVideo`, `stopVideo`, `handleLooping` | `trait VideoPlayer`, each method gets the `VideoBase` |
+| `VideoVlcComponent::render` calling `VideoComponent::render(parentTrans)` | `v.render(self, parent_trans)` inside `VideoPlayer::render` |
+| the object views hold (`VideoComponent*`) | `VideoComponent { v: VideoBase, player: Box<dyn VideoPlayer> }`, a `GuiComponent` |
+| `new VideoVlcComponent(window, getTitlePath())` | `VideoVlcComponent::new_component(&get_title_path())` (returns a `VideoComponent`) |
+| `~VideoVlcComponent` + `~VideoComponent` | `Drop for VideoComponent`: the player's `stop_video`, then the subtitle file removal |
+
+`getTitlePath`, `getTitleFolder` and `writeSubtitle` are free functions
+of `video_component.rs`. `SDL_GetTicks` is `video_component::get_ticks`
+(a test hook freezes it).
+
+## Public API
+
+* `video::create_video_component(VideoUse::GameList | VideoUse::ScreenSaver)
+  -> Rc<RefCell<VideoComponent>>`: the player ES would create there
+  (`VideoOmxPlayer` / `ScreenSaverOmxPlayer` with `omxplayer`, else the
+  VLC player, else the FFmpeg player, else `NullPlayer`). Views add it as a
+  child like ES's `addChild(mVideo)`. Under `_OMX_`, `VideoGameListView`
+  also removes the subtitle file first: that stays in the view.
+* `VideoComponent`: `set_video`, `set_image`, `set_image_async`,
+  `set_default_video`, `set_screensaver_mode`, `set_resize(_v)`,
+  `set_max_size(_v)`, `render_snapshot`, `is_playing`, plus every
+  `GuiComponent` method (`apply_theme`, `on_show`, `on_hide`,
+  `top_window`, `on_screen_saver_activate`, `update`, `render`...).
+* `video::deinit()`: called by `es_main` after `window.deinit()`, like
+  ES's `VideoVlcComponent::deinit()`[^es-main].
+* `ThemeData::makeExtras` does not create video components in
+  ES[^es-theme], so no `"video"` extra factory is registered.
+
+## Feature flags
+
+| Feature | Links | Use |
+|---|---|---|
+| `vlc` | the system `libvlc.so` (`libvlc-dev`) through a minimal FFI | ES replacement on PCs |
+| `omxplayer` | nothing (runs `/usr/bin/omxplayer.bin`) | legacy Raspberry Pi systems |
+| `ffmpeg` | the system FFmpeg via `pkg-config`, or a static FFmpeg from `FFMPEG_DIR` (see `build.rs`) | builds without libVLC, MiSTer |
+
+With `vlc` and `ffmpeg` both enabled, the VLC player is chosen (the FFmpeg
+player is the fallback when VLC is not compiled in). With neither, video
+components only show their snapshot.
+
+## FFmpeg player
+
+`VideoFfmpegComponent` is `VideoVlcComponent` with libVLC replaced: same
+functions in the same order, same effects on the shared state (asynchronous
+parsing polled from `render`, `VlcScreenSaverResolution`, subtitle file
+removal outside the screensaver, `PowerSaver::pause`/`resume`,
+`setMuteMode`, fade from black, `handleLooping` on end of file). The
+`resize`, screensaver scaling, mute condition and quad of the VLC
+component are shared functions of `video_vlc_component.rs`, built in every
+configuration as ES builds that file.
+
+* A decoder thread per playback (`decoder::Session`) opens the file (the
+  parsing step), decodes with libavcodec (2 threads), scales and converts
+  to RGBA with libswscale **at the size the video is drawn at** (never
+  above the video's own size), and queues at most 3 pictures. Buffers are
+  recycled: no allocation per picture once the queue is full; a size change
+  reallocates once.
+* Pacing (`pacing.rs`): the UI thread shows the newest queued picture whose
+  PTS the clock reached; the clock starts with the first picture and
+  restarts at each loop. The decoder skips the conversion of pictures
+  already more than 40 ms late (at most 4 in a row), so a slow CPU drops
+  pictures instead of drifting.
+* Looping: at the end of the file the session reports `Ended`;
+  `handle_looping` re-evaluates `setMuteMode` and restarts it (seek to
+  the start, decoders flushed), like VLC's `set_media` + `play`.
+* Audio: when ES would play it (`VideoAudio`, not muted by
+  `ScreenSaverVideoMute` in screensaver mode), libswresample converts it to
+  48 kHz stereo S16 into a 2 s ring, played by a second output opened for
+  the video (`audio_out.rs`), as VLC uses its own output: an SDL device of
+  its own with `sdl`, else `/dev/MrAudio` (MiSTer) or ALSA through
+  `audio::open_audio`. It starts with the first picture. An ALSA `hw`
+  device is exclusive: `AudioManager` cannot play sounds meanwhile, as with
+  VLC on such a system.
+* Subtitles: libVLC draws the `--sub-file` `writeSubtitle` writes; the
+  FFmpeg player parses it (`subtitles.rs`) when the playback starts and at
+  each loop, and draws the cues in white with a black outline, centered at
+  the bottom, 6.25 % of the picture height (VLC's default relative size),
+  with ES's default font.
+* `ffmpeg_shim.c` hides every FFmpeg structure behind a small C API, so the
+  Rust side does not depend on FFmpeg's struct layouts (which change
+  between major versions); `build.rs` compiles it with the `cc` crate
+  against the FFmpeg headers it finds.
+
+## Static FFmpeg for the DE10-Nano
+
+`scripts/build-ffmpeg-armv7.sh` builds FFmpeg 9.0.2 (tarball pinned by
+SHA-256) as static libraries for `armv7-unknown-linux-musleabihf` with zig
+cc (`-mcpu=cortex_a9+neon`, NEON assembly enabled, ARM mode), into
+`target/ffmpeg/armv7-unknown-linux-musleabihf`, where `build.rs` finds it
+by default (or point `FFMPEG_DIR` at another prefix):
+
+```sh
+scripts/build-ffmpeg-armv7.sh            # ~2 min, needs curl, make, python-zig, llvm-nm
+CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
+  --target armv7-unknown-linux-musleabihf --no-default-features --features ffmpeg
+scripts/test-arm.sh --features ffmpeg    # the decoder tests under qemu-arm
+```
+
+Only what scraped snaps use is enabled: demuxers mov/mp4, matroska/webm,
+avi, flv, mpeg-ps/ts, ogg; video decoders h264, hevc, mpeg4, msmpeg4,
+mpeg1/2, vp8, vp9, theora; audio decoders aac, mp3, mp2, ac3, vorbis,
+opus, pcm, adpcm; the file protocol; no network, no filters, no devices.
+`--cpu` is not passed to configure: zig reads FFmpeg's `-mcpu=cortex-a9`
+as "cortex minus a9"; the CPU is set in the compiler wrapper instead.
+
+## Performance
+
+Measured with the ignored test `decoder::tests::bench_decode`
+(`MS_VIDEO_BENCH=clip.mp4 cargo test --release --features ffmpeg
+bench_decode -- --ignored --nocapture`): single-threaded decoding,
+milliseconds per picture, on an Intel Core Ultra 7 265H (x86-64, shared
+with other jobs; best of several runs). The clips are 10 s of `testsrc2`
+at 30 fps, H.264 High (x264 `medium`) with 96 kb/s stereo AAC, the usual
+shape of scraped snaps.
+
+| Clip | Decode | RGBA, native size | RGBA, half size | Audio (AAC + resample) |
+|---|---|---|---|---|
+| 320x240 | 0.38 | 0.07 | 0.21 | 0.05 |
+| 640x480 | 1.48 | 0.28 | 0.82 | 0.13 |
+
+Conversion without scaling is libswscale's direct YUV to RGB path;
+downscaling costs more than converting at the native size, so the player
+converts at the drawn size only when it is smaller (which also shrinks the
+texture and the renderer's work).
+
+Cortex-A9 estimate (not measured on hardware; qemu timings are not
+meaningful): one 800 MHz A9 core runs this NEON-optimized code roughly 25
+to 40 times slower than one core of that x86 machine. On the DE10-Nano
+that gives, per picture:
+
+* 320x240 H.264: about 10 to 15 ms to decode (less with the deblocking
+  filter skipped), 2 to 3 ms to convert, 2 to 4 ms of audio: about half of
+  one core at 30 fps, leaving the other core to the UI. Real time.
+* 640x480 H.264: about 40 to 60 ms to decode on one thread, 20 to 30 ms
+  with libavcodec's 2 threads, plus about 20 ms to downscale for a half
+  size view: above the 33 ms budget, so the decoder drops pictures (the
+  timing and the sound stay right).
+
+Realistic limits for the DE10-Nano: 320x240 (or smaller) snaps at up to
+30 fps play in real time; 640x480 snaps play with dropped pictures; HD
+snaps are not practical. Prefer low-resolution snaps on MiSTer
+(`VlcScreenSaverResolution` also lowers the screensaver's conversion
+size).
+
+Memory per playing video, at the converted size W x H: 5 RGBA buffers (3
+queued, 1 being converted, 1 being uploaded) plus the texture, libavcodec's
+reference and threading frames (about 20 YUV frames of the video's size
+for H.264 with 2 threads), and the 2 s audio ring (384 KiB). About 4 MiB
+for a 320x240 snap, 12 to 15 MiB for 640x480. No allocation per picture
+once playing.
+
+## Preserved quirks
+
+| Quirk | Where |
+|---|---|
+| `applyTheme` passes `properties ^ SIZE` to the base, which *adds* `SIZE` when the caller did not ask for it | `VideoBase::apply_theme` |
+| `update` returns before `GuiComponent::update` during the last 200 ms of a start delay: animations and children are not updated meanwhile | `VideoBase::update` |
+| During a start delay the snapshot fades out (`mFadeIn = diff / FADE_TIME_MS`) and the deadline keeps moving while the snapshot loads asynchronously | `update`, `handle_start_delay` |
+| Destroying any video component deletes the subtitle file | `Drop for VideoComponent` |
+| The VLC (and FFmpeg) `render` renders the children twice | players' `render` |
+| The fade-in darkens the picture (vertex color), it is not an opacity; the component's opacity only reaches the snapshot | `video_vertices` |
+| libVLC is initialised once, with the `--sub-file` of the first component created | `VideoVlcComponent::setup_vlc` |
+| `setMuteMode` adds `:no-audio` again at each loop: muting takes effect at the next loop, unmuting never during a playback | VLC and FFmpeg `handle_looping` |
+| A media parsed without a video track is never released by the VLC component | `VideoVlcComponent::stop_video` (kept); the FFmpeg player stops its finished session instead (no visible effect) |
+| After `deinit`, the cleanup worker never runs new tasks | `VideoVlcComponent::deinit` |
+| omxplayer: `argv` slots point at destroyed temporaries (volume, subtitle settings) | the values are used (undefined behavior not reproduced) |
+| omxplayer: an unknown `ScreenRotate` leaves the window/orientation buffers uninitialized | empty strings |
+| `writeSubtitle` crashes when the file cannot be created | logged instead |
+| `mFadeIn` is uninitialized until a start or `setImage` | 0 |
+
+## Deliberate differences
+
+| ES | Here | Why |
+|---|---|---|
+| VLC frames: `initFromPixels` every render (texture freed and recreated) | one texture of the video size, updated in place, only when libVLC delivered a new frame | no per-frame allocation; unchanged frames cost nothing in the software renderer |
+| The VLC buffer is read without the mutex | read under the mutex | no torn frame |
+| VLC's `mTexture` is a `TextureResource` (`rasterizeAt` on resize) | a renderer texture | `rasterizeAt` has no effect on pixel textures; the video texture is not counted by `TextureResource::getTotalTextureSize` |
+| Unused shadowed members (`VideoVlcComponent::Configuration`, base `mTexture`) | not ported | dead in ES |
+| omxplayer command line built in the child after `fork` | built before `fork` | allocation after `fork` in a multithreaded process is unsafe |
+| FFmpeg player (new): pictures converted at the drawn size | — | the DE10-Nano never scales twice |
+| FFmpeg player on ARM: `SWS_FAST_BILINEAR` and H.264 deblocking skipped | — | keeps 320x240 snaps in real time on a Cortex-A9 |
+| FFmpeg player: loop restarts without reopening the file | VLC reopens the input | shorter gap, same behavior |
+| FFmpeg subtitles: ES's default font, no italics, approximated VLC style | libVLC's freetype renderer | no libass / VLC text renderer |
+
+## Follow-ups
+
+* `settings.rs` should take ES's `_OMX_` defaults when built with
+  `omxplayer` (`ScreenSaverOmxPlayer` true, `SubtitleFont`,
+  `SubtitleItalicFont`, `SubtitleSize`, `SubtitleAlignment`)[^es-settings].
+* `es_main` calls `video::deinit()` after `window.deinit()`.
+* `VideoGameListView`, `GridGameListView` and `SystemScreenSaver` create
+  their video with `create_video_component`.
+* The size added to the DE10-Nano binary by the static FFmpeg is measured
+  once `es_main` reaches the factory (the binary does not reference the
+  video code yet, so it is stripped out).
+
+## Verification
+
+* `video_component.rs`: the state machine with a recording fake player
+  (show/hide, path changes, screensaver, `topWindow`, visibility, start
+  delay and fades with a frozen clock, `PowerSaver` instant mode, theme
+  properties, snapshot conditions, opacity, `writeSubtitle` output).
+* `video_vlc_component.rs`: `resize`, screensaver scaling, vertices, mute
+  condition, `libvlc_new` arguments, and a real playback of
+  `tests/fixtures/video/red_blue_64x48.mp4` through libVLC (skipped when
+  libVLC cannot start).
+* `video_player_component.rs`: omxplayer command lines (gamelist,
+  screensaver with subtitles, mute, rotation).
+* FFmpeg: decoding, scaling, pacing, looping and resizing of the fixtures
+  (H.264 + AAC in MP4, MPEG-4 in AVI), audio reaching the ring, the player
+  end to end against the VLC component's behavior (asynchronous parse,
+  max size, fade, loop, screensaver scaling, subtitles), on x86 and on
+  armv7 under qemu with the static FFmpeg.
+
+[^es-video-h]: VideoComponent.h
+[^es-main]: main.cpp
+[^es-theme]: ThemeData.cpp
+[^es-settings]: Settings.cpp
