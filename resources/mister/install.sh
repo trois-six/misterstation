@@ -1,0 +1,82 @@
+#!/bin/bash
+# Installs MiSTerStation on a MiSTer (run it on the MiSTer, over SSH, from
+# the directory holding the release files):
+#
+#   misterstation              the armv7-unknown-linux-musleabihf binary
+#   resources/                 MiSTerStation resources
+#   mister/es_systems.cfg      systems for MiSTer cores
+#   mister/misterstation.sh    launcher
+#
+# Options:
+#   --autostart   start MiSTerStation at boot (user-startup.sh)
+#
+# MiSTer.ini is never modified; problems are reported.
+
+set -e
+
+SRC="$(cd "$(dirname "$0")" && pwd)"
+[ -f "$SRC/misterstation" ] || SRC="$(dirname "$SRC")"
+MS_DIR=/media/fat/misterstation
+ES_HOME="$MS_DIR/.emulationstation"
+SCRIPT=/media/fat/Scripts/misterstation.sh
+STARTUP=/media/fat/linux/user-startup.sh
+INI=/media/fat/MiSTer.ini
+
+autostart=0
+for arg in "$@"; do
+	case "$arg" in
+		--autostart) autostart=1 ;;
+		*) echo "unknown option $arg"; exit 1 ;;
+	esac
+done
+
+if [ ! -d /media/fat ] || [ ! -e /media/fat/MiSTer ]; then
+	echo "This does not look like a MiSTer (/media/fat/MiSTer missing)."
+	exit 1
+fi
+
+mkdir -p "$MS_DIR" "$ES_HOME" /media/fat/Scripts
+install -m 0755 "$SRC/misterstation" "$MS_DIR/misterstation"
+[ -d "$SRC/resources" ] && cp -r "$SRC/resources" "$MS_DIR/"
+
+# Keep an es_systems.cfg the user edited.
+if [ -f "$ES_HOME/es_systems.cfg" ]; then
+	cp "$SRC/mister/es_systems.cfg" "$ES_HOME/es_systems.cfg.new"
+	echo "Kept $ES_HOME/es_systems.cfg; the new one is es_systems.cfg.new."
+else
+	cp "$SRC/mister/es_systems.cfg" "$ES_HOME/es_systems.cfg"
+fi
+
+install -m 0755 "$SRC/mister/misterstation.sh" "$SCRIPT"
+echo "Installed. Start it from the Scripts menu (misterstation)."
+
+if [ "$autostart" = 1 ]; then
+	line="[ -x $SCRIPT ] && $SCRIPT --boot &"
+	if [ ! -f "$STARTUP" ]; then
+		printf '#!/bin/sh\n' >"$STARTUP"
+		chmod +x "$STARTUP"
+	fi
+	grep -qF "$SCRIPT --boot" "$STARTUP" || echo "$line" >>"$STARTUP"
+	echo "MiSTerStation will start at boot ($STARTUP)."
+fi
+
+# MiSTer.ini checks (Main reads the [MiSTer] section; later sections may
+# override it for some cores, which does not matter for the menu core).
+ini_value() {
+	[ -f "$INI" ] || return
+	sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\([^;[:space:]]*\).*/\1/Ip" "$INI" | head -n 1
+}
+fbt=$(ini_value fb_terminal)
+if [ "$fbt" = "0" ]; then
+	echo "WARNING: fb_terminal=0 in $INI: the Linux framebuffer cannot be"
+	echo "         shown. Set fb_terminal=1."
+fi
+if [ "$(ini_value vga_scaler)" != "1" ]; then
+	echo "Note: with the analog VGA output, set vga_scaler=1 in $INI"
+	echo "      (otherwise Main shows a warning there instead of the fb)."
+fi
+if [ -n "$(ini_value bootcore)" ]; then
+	echo "Note: bootcore is set in $INI; it loads a core at boot before"
+	echo "      MiSTerStation can show up."
+fi
+exit 0
