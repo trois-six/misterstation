@@ -1,1 +1,696 @@
-//! Port of `es-core/src/InputManager`. TODO: not ported yet.
+//! Port of `es-core/src/InputManager.{h,cpp}`.
+//!
+//! ES's singleton (`InputManager::getInstance()`) is thread-local state
+//! behind the module functions (`input_manager::parse_event(&ev)`). No
+//! borrow of that state is held while a GUI is called (`window::input`,
+//! `window::text_input`), so GUIs may call back into this module while
+//! handling an event (`GuiInputConfig` writing its config,
+//! `GuiDetectDevice` counting joysticks, `Window::input` reading the
+//! modifier state).
+//!
+//! # SDL and the event source
+//!
+//! ES talks to SDL directly: `init` initializes the joystick subsystem,
+//! `deinit` quits it, and `main.cpp` pumps `SDL_PollEvent` /
+//! `SDL_WaitEventTimeout`. Here the platform layer creates the event
+//! source ([`crate::core::backend::create`]) and hands it over:
+//!
+//! * [`init`]`(events)` takes ownership of a fresh [`EventSource`] (the
+//!   joystick subsystem SDL starts in ES's `init`);
+//! * [`deinit`] closes the joysticks, calls [`EventSource::shutdown`]
+//!   (`SDL_JoystickEventState(SDL_DISABLE)` +
+//!   `SDL_QuitSubSystem(SDL_INIT_JOYSTICK)`) and gives the source back;
+//!   the caller drops it, and creates a new one for the next [`init`]
+//!   (`FileData::launchGame`: `deinit`, run the game, `init`);
+//! * [`poll_event`] / [`wait_event_timeout`] are `SDL_PollEvent` /
+//!   `SDL_WaitEventTimeout` for the main loop; [`push_event`] is
+//!   `SDL_PushEvent`; [`get_mod_state`] is `SDL_GetModState`;
+//!   [`start_text_input`] / [`stop_text_input`] /
+//!   [`is_text_input_active`] are `SDL_StartTextInput` /
+//!   `SDL_StopTextInput` / `SDL_IsTextInputActive`. Text input starts
+//!   enabled like SDL's (`SDL_VideoInit` starts it), and its state
+//!   survives `deinit` / `init` like SDL's video subsystem does.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, VecDeque};
+use std::rc::Rc;
+
+use super::backend::keycodes::{SDLK_BACKSPACE, SDLK_DOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2};
+use super::backend::keycodes::{SDLK_F4, SDLK_LEFT, SDLK_LEFTBRACKET, SDLK_RETURN};
+use super::backend::keycodes::{SDLK_RIGHT, SDLK_RIGHTBRACKET, SDLK_UP};
+use super::backend::{Event, EventSource, JoystickId, JoystickInfo};
+use super::cec_input;
+use super::input_config::{DEVICE_CEC, DEVICE_KEYBOARD, Input, InputConfig, InputType};
+use super::platform;
+use super::scripting;
+use super::utils::file_system_util;
+use super::utils::xml_writer::Document;
+use super::window;
+
+const KEYBOARD_GUID_STRING: &str = "-1";
+const CEC_GUID_STRING: &str = "-2";
+
+// SO HEY POTENTIAL POOR SAP WHO IS TRYING TO MAKE SENSE OF ALL THIS (by which I mean my future self)
+// There are like four distinct IDs used for joysticks (crazy, right?)
+// 1. Device index - this is the "lowest level" identifier, and is just the Nth joystick plugged in to the system (like /dev/js#).
+//    It can change even if the device is the same, and is only used to open joysticks (required to receive SDL events).
+// 2. SDL_JoystickID - this is an ID for each joystick that is supposed to remain consistent between plugging and unplugging.
+//    ES doesn't care if it does, though.
+// 3. "Device ID" - this is something I made up and is what InputConfig's getDeviceID() returns.
+//    This is actually just an SDL_JoystickID (also called instance ID), but -1 means "keyboard" instead of "error."
+// 4. Joystick GUID - this is some squashed version of joystick vendor, version, and a bunch of other device-specific things.
+//    It should remain the same across runs of the program/system restarts/device reordering and is what I use to identify which joystick to load.
+
+/// `InputManager::DEADZONE`.
+pub const DEADZONE: i32 = 23000;
+
+/// The members of ES's `InputManager`, plus the SDL state ES reaches
+/// through SDL calls (event source, pushed events, text input flag).
+struct InputManagerState {
+    /// The SDL joystick subsystem and event queue.
+    events: Option<Box<dyn EventSource>>,
+    /// `mJoysticks`: what `SDL_JoystickOpen` returned.
+    joysticks: BTreeMap<JoystickId, JoystickInfo>,
+    /// `mInputConfigs`.
+    input_configs: BTreeMap<JoystickId, Rc<InputConfig>>,
+    /// `mKeyboardInputConfig`.
+    keyboard_input_config: Option<Rc<InputConfig>>,
+    /// `mCECInputConfig`.
+    cec_input_config: Option<Rc<InputConfig>>,
+    /// `mPrevAxisValues`.
+    prev_axis_values: BTreeMap<JoystickId, Vec<i32>>,
+    /// `SDL_IsTextInputActive()`.
+    text_input_active: bool,
+    /// Events pushed with `SDL_PushEvent`, not polled yet.
+    pushed_events: VecDeque<Event>,
+}
+
+thread_local! {
+    static INSTANCE: RefCell<InputManagerState> = RefCell::new(InputManagerState {
+        events: None,
+        joysticks: BTreeMap::new(),
+        input_configs: BTreeMap::new(),
+        keyboard_input_config: None,
+        cec_input_config: None,
+        prev_axis_values: BTreeMap::new(),
+        text_input_active: true,
+        pushed_events: VecDeque::new(),
+    });
+}
+
+/// Borrows the state for a bookkeeping operation. Never call a GUI (or
+/// anything that may call back into this module) from `f`.
+fn with<R>(f: impl FnOnce(&mut InputManagerState) -> R) -> R {
+    INSTANCE.with(|s| f(&mut s.borrow_mut()))
+}
+
+/// `init`: takes the event source created by the platform layer, opens the
+/// joysticks already present and loads the keyboard and CEC configs.
+pub fn init(mut events: Box<dyn EventSource>) {
+    if initialized() {
+        drop(deinit());
+    }
+
+    // SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, SDL_HINT_JOYSTICK_HIDAPI,
+    // SDL_InitSubSystem(SDL_INIT_JOYSTICK) and SDL_JoystickEventState
+    // are the platform layer's job: `events` is already set up.
+    with(|s| {
+        // a new source starts with text input on, like SDL's video init
+        if !s.text_input_active {
+            events.set_text_input(false);
+        }
+        s.events = Some(events);
+    });
+
+    // first, open all currently present joysticks
+    let num_joysticks = with(|s| s.events.as_mut().map_or(0, |e| e.num_joysticks()));
+    for i in 0..num_joysticks {
+        add_joystick_by_device_index(i);
+    }
+
+    let keyboard = Rc::new(InputConfig::new(
+        DEVICE_KEYBOARD,
+        "Keyboard",
+        KEYBOARD_GUID_STRING,
+    ));
+    with(|s| s.keyboard_input_config = Some(keyboard.clone()));
+    load_input_config(&keyboard);
+
+    // SDL_RegisterEvents for the CEC button events: without libCEC no such
+    // event is ever produced.
+    cec_input::init();
+    let cec = Rc::new(InputConfig::new(DEVICE_CEC, "CEC", CEC_GUID_STRING));
+    with(|s| s.cec_input_config = Some(cec.clone()));
+    load_input_config(&cec);
+}
+
+/// `addJoystickByDeviceIndex`.
+fn add_joystick_by_device_index(id: i32) {
+    debug_assert!(id > -1);
+
+    // open joystick & add to our list
+    let Some(joy) = with(|s| s.events.as_mut().and_then(|e| e.open_joystick(id))) else {
+        // ES asserts the joystick could be opened
+        return;
+    };
+
+    // add it to our list so we can close it again later
+    let joy_id = joy.instance_id;
+
+    // create the InputConfig
+    let config = Rc::new(InputConfig::new(joy_id, &joy.name, &joy.guid));
+
+    // add Vendor and Product IDs
+    config.set_vendor_id(joy.vendor);
+    config.set_product_id(joy.product);
+
+    let (name, guid, num_axes) = (joy.name.clone(), joy.guid.clone(), joy.num_axes);
+    with(|s| {
+        s.joysticks.insert(joy_id, joy);
+        // ES quirk: a joystick added twice (every joystick present at
+        // startup also sends a "device added" event) gets a fresh config
+        // and fresh axis values
+        s.input_configs.insert(joy_id, config.clone());
+    });
+
+    if !load_input_config(&config) {
+        log::info!(
+            "Added unconfigured joystick '{name}' (GUID: {guid}, instance ID: {joy_id}, device index: {id})."
+        );
+    } else {
+        log::info!("Added known joystick '{name}' (instance ID: {joy_id}, device index: {id})");
+    }
+
+    // set up the prevAxisValues
+    let num_axes = usize::try_from(num_axes).unwrap_or(0);
+    with(|s| s.prev_axis_values.insert(joy_id, vec![0; num_axes])); //initialize array to 0
+}
+
+/// `removeJoystickByJoystickID`.
+fn remove_joystick_by_joystick_id(joy_id: JoystickId) {
+    debug_assert!(joy_id != -1);
+
+    with(|s| {
+        // delete old prevAxisValues
+        s.prev_axis_values.remove(&joy_id);
+
+        // delete old InputConfig
+        s.input_configs.remove(&joy_id);
+
+        // close the joystick
+        if let Some(joy) = s.joysticks.remove(&joy_id) {
+            log::info!("Removed joystick '{}' (instance ID: {joy_id})", joy.name);
+            if let Some(events) = s.events.as_mut() {
+                events.close_joystick(joy_id);
+            }
+        }
+    });
+}
+
+/// `deinit`: closes the joysticks, drops the configs and shuts the event
+/// source down (`SDL_QuitSubSystem(SDL_INIT_JOYSTICK)`). Returns the
+/// source, now shut down, for the platform layer to drop; `None` if the
+/// input manager was not initialized.
+pub fn deinit() -> Option<Box<dyn EventSource>> {
+    if !initialized() {
+        return None;
+    }
+
+    with(|s| {
+        if let Some(events) = s.events.as_mut() {
+            for &id in s.joysticks.keys() {
+                events.close_joystick(id);
+            }
+        }
+        s.joysticks.clear();
+        s.input_configs.clear();
+        s.prev_axis_values.clear();
+        s.keyboard_input_config = None;
+        s.cec_input_config = None;
+    });
+
+    cec_input::deinit();
+
+    // SDL_JoystickEventState(SDL_DISABLE); SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
+    let mut events = with(|s| s.events.take());
+    if let Some(events) = events.as_mut() {
+        events.shutdown();
+    }
+    events
+}
+
+/// `getNumJoysticks`.
+pub fn get_num_joysticks() -> i32 {
+    with(|s| s.joysticks.len() as i32)
+}
+
+/// `getAxisCountByDevice`: `-1` for a device that is not an open joystick
+/// (`SDL_JoystickNumAxes(NULL)`).
+pub fn get_axis_count_by_device(id: i32) -> i32 {
+    with(|s| s.joysticks.get(&id).map_or(-1, |j| j.num_axes))
+}
+
+/// `getButtonCountByDevice`.
+pub fn get_button_count_by_device(id: i32) -> i32 {
+    if id == DEVICE_KEYBOARD {
+        120 //it's a lot, okay.
+    } else if id == DEVICE_CEC {
+        // ES quirk: guarded by `HAVE_CECLIB`, which is never defined (the
+        // libCEC define is `HAVE_LIBCEC`), so CEC always has 0 buttons.
+        0
+    } else {
+        with(|s| s.joysticks.get(&id).map_or(-1, |j| j.num_buttons))
+    }
+}
+
+/// `getInputConfigByDevice`: `None` where ES returns `NULL`.
+pub fn get_input_config_by_device(device: i32) -> Option<Rc<InputConfig>> {
+    with(|s| {
+        if device == DEVICE_KEYBOARD {
+            s.keyboard_input_config.clone()
+        } else if device == DEVICE_CEC {
+            s.cec_input_config.clone()
+        } else {
+            s.input_configs.get(&device).cloned()
+        }
+    })
+}
+
+/// `window->input(getInputConfigByDevice(device), input)`.
+fn window_input(device: i32, input: Input) {
+    if let Some(config) = get_input_config_by_device(device) {
+        window::input(&config, input);
+    }
+}
+
+/// `parseEvent`: turns an SDL event into `Window::input` /
+/// `Window::textInput` calls and handles joystick hotplug. Returns whether
+/// the event caused an input.
+pub fn parse_event(ev: &Event) -> bool {
+    let mut caused_event = false;
+    match *ev {
+        Event::JoyAxisMotion { which, axis, value } => {
+            let value = i32::from(value);
+            let axis = usize::from(axis);
+            let Some(prev) = with(|s| {
+                let prev = s.prev_axis_values.get_mut(&which)?.get_mut(axis)?;
+                Some(std::mem::replace(prev, value))
+            }) else {
+                return false;
+            };
+
+            //if it switched boundaries
+            if (value.abs() > DEADZONE) != (prev.abs() > DEADZONE) {
+                let norm_value = if value.abs() <= DEADZONE {
+                    0
+                } else if value > 0 {
+                    1
+                } else {
+                    -1
+                };
+
+                window_input(
+                    which,
+                    Input::new(which, InputType::Axis, axis as i32, norm_value, false),
+                );
+                caused_event = true;
+            }
+
+            caused_event
+        }
+
+        Event::JoyButtonDown { which, button } | Event::JoyButtonUp { which, button } => {
+            let pressed = matches!(ev, Event::JoyButtonDown { .. });
+            window_input(
+                which,
+                Input::new(
+                    which,
+                    InputType::Button,
+                    i32::from(button),
+                    i32::from(pressed),
+                    false,
+                ),
+            );
+            true
+        }
+
+        Event::JoyHatMotion { which, hat, value } => {
+            window_input(
+                which,
+                Input::new(
+                    which,
+                    InputType::Hat,
+                    i32::from(hat),
+                    i32::from(value),
+                    false,
+                ),
+            );
+            true
+        }
+
+        Event::KeyDown { keycode, repeat } => {
+            if keycode == SDLK_BACKSPACE && is_text_input_active() {
+                window::text_input("\u{8}");
+            }
+
+            if repeat {
+                return false;
+            }
+
+            if keycode == SDLK_F4 {
+                push_event(Event::Quit);
+                return false;
+            }
+
+            window_input(
+                DEVICE_KEYBOARD,
+                Input::new(DEVICE_KEYBOARD, InputType::Key, keycode, 1, false),
+            );
+            true
+        }
+
+        Event::KeyUp { keycode } => {
+            window_input(
+                DEVICE_KEYBOARD,
+                Input::new(DEVICE_KEYBOARD, InputType::Key, keycode, 0, false),
+            );
+            true
+        }
+
+        Event::TextInput { ref text } => {
+            window::text_input(text);
+            // break: not a CEC event either
+            false
+        }
+
+        Event::JoyDeviceAdded { device_index } => {
+            add_joystick_by_device_index(device_index); // ev.jdevice.which is a device index
+            true
+        }
+
+        Event::JoyDeviceRemoved { which } => {
+            remove_joystick_by_joystick_id(which); // ev.jdevice.which is an SDL_JoystickID (instance ID)
+            false
+        }
+
+        // SDL_USER_CECBUTTONDOWN / SDL_USER_CECBUTTONUP never occur
+        // without libCEC
+        Event::Quit => false,
+    }
+}
+
+/// `loadInputConfig`: returns true if successfully loaded, false if not
+/// (or didn't exist).
+fn load_input_config(config: &InputConfig) -> bool {
+    let path = get_config_path();
+    if !file_system_util::exists(&path) {
+        return false;
+    }
+
+    let doc = match Document::load_file(&path) {
+        Ok(doc) => doc,
+        Err(description) => {
+            log::error!("Error parsing input config: {description}");
+            return false;
+        }
+    };
+
+    let Some(root) = doc.child("inputList") else {
+        return false;
+    };
+
+    let config_node = root
+        .find_child_by_attribute("inputConfig", "deviceGUID", config.get_device_guid_string())
+        .or_else(|| {
+            root.find_child_by_attribute("inputConfig", "deviceName", config.get_device_name())
+        })
+        .and_then(|i| root.children[i].as_element());
+    let Some(config_node) = config_node else {
+        return false;
+    };
+
+    config.load_from_xml(config_node);
+    true
+}
+
+/// `loadDefaultKBConfig`: used in an "emergency" where no keyboard config
+/// could be loaded from the inputmanager config file; allows the user to
+/// select to reconfigure in menus if this happens without having to delete
+/// es_input.cfg manually. (Private and never called in ES.)
+pub fn load_default_kb_config() {
+    let Some(cfg) = get_input_config_by_device(DEVICE_KEYBOARD) else {
+        return;
+    };
+    let key = |id| Input::new(DEVICE_KEYBOARD, InputType::Key, id, 1, true);
+
+    cfg.clear();
+    cfg.map_input("up", key(SDLK_UP));
+    cfg.map_input("down", key(SDLK_DOWN));
+    cfg.map_input("left", key(SDLK_LEFT));
+    cfg.map_input("right", key(SDLK_RIGHT));
+
+    cfg.map_input("a", key(SDLK_RETURN));
+    cfg.map_input("b", key(SDLK_ESCAPE));
+    cfg.map_input("start", key(SDLK_F1));
+    cfg.map_input("select", key(SDLK_F2));
+
+    cfg.map_input("leftshoulder", key(SDLK_LEFTBRACKET));
+    cfg.map_input("rightshoulder", key(SDLK_RIGHTBRACKET));
+}
+
+/// `writeDeviceConfig`: saves `config` into `es_input.cfg`, replacing the
+/// entry with the same GUID and the entry with the same name, then runs the
+/// `onfinish` commands and reloads `config` from the file.
+///
+/// If `es_input.cfg` has an `<inputAction type="onfinish">`, the config is
+/// written alone into `es_temporaryinput.cfg` instead, and the `onfinish`
+/// commands are expected to merge it.
+pub fn write_device_config(config: &InputConfig) {
+    debug_assert!(initialized());
+
+    let mut path = get_config_path();
+
+    let mut doc = Document::new();
+
+    if file_system_util::exists(&path) {
+        // merge files
+        match Document::load_file(&path) {
+            Err(description) => {
+                log::error!("Error parsing input config: {description}");
+            }
+            Ok(loaded) => {
+                doc = loaded;
+                // successfully loaded, delete the old entry if it exists
+                let has_on_finish = doc.child("inputList").is_some_and(|root| {
+                    root.find_child_by_attribute("inputAction", "type", "onfinish")
+                        .is_some()
+                });
+                if has_on_finish {
+                    // if inputAction @type=onfinish is set, let onfinish command take care for creating input configuration.
+                    // we just put the input configuration into a temporary input config file.
+                    path = get_temporary_config_path();
+                    doc.reset();
+                    doc.append_child("inputList");
+                } else if let Some(root) = doc.child_mut("inputList") {
+                    if let Some(old_entry) = root.find_child_by_attribute(
+                        "inputConfig",
+                        "deviceGUID",
+                        config.get_device_guid_string(),
+                    ) {
+                        root.remove_child(old_entry);
+                    }
+                    if let Some(old_entry) = root.find_child_by_attribute(
+                        "inputConfig",
+                        "deviceName",
+                        config.get_device_name(),
+                    ) {
+                        root.remove_child(old_entry);
+                    }
+                }
+            }
+        }
+    }
+
+    if doc.child("inputList").is_none() {
+        doc.append_child("inputList");
+    }
+    if let Some(root) = doc.child_mut("inputList") {
+        config.write_to_xml(root);
+    }
+    doc.save_file(&path);
+
+    scripting::fire_event("config-changed", &[]);
+    scripting::fire_event("controls-changed", &[]);
+
+    // execute any onFinish commands and re-load the config for changes
+    do_on_finish();
+    load_input_config(config);
+}
+
+/// `doOnFinish`: runs the `<command>`s of `es_input.cfg`'s
+/// `<inputAction type="onfinish">` through the shell.
+pub fn do_on_finish() {
+    debug_assert!(initialized());
+    let path = get_config_path();
+
+    if !file_system_util::exists(&path) {
+        return;
+    }
+
+    let doc = match Document::load_file(&path) {
+        Ok(doc) => doc,
+        Err(description) => {
+            log::error!("Error parsing input config: {description}");
+            return;
+        }
+    };
+
+    let Some(root) = doc.child("inputList") else {
+        return;
+    };
+    let Some(action) = root
+        .find_child_by_attribute("inputAction", "type", "onfinish")
+        .and_then(|i| root.children[i].as_element())
+    else {
+        return;
+    };
+
+    for command in action.elements_named("command") {
+        let tocall = command.text();
+
+        log::info!("\t{tocall}");
+        println!("==============================================\ninput config finish command:");
+        let exit_code = platform::run_system_command(tocall);
+        println!("==============================================");
+
+        if exit_code != 0 {
+            log::warn!("...launch terminated with nonzero exit code {exit_code}!");
+        }
+    }
+}
+
+/// `getConfigPath`: `~/.emulationstation/es_input.cfg`.
+pub fn get_config_path() -> String {
+    let mut path = file_system_util::get_home_path();
+    path += "/.emulationstation/es_input.cfg";
+    path
+}
+
+/// `getTemporaryConfigPath`: `~/.emulationstation/es_temporaryinput.cfg`.
+pub fn get_temporary_config_path() -> String {
+    let mut path = file_system_util::get_home_path();
+    path += "/.emulationstation/es_temporaryinput.cfg";
+    path
+}
+
+/// `initialized`.
+fn initialized() -> bool {
+    with(|s| s.keyboard_input_config.is_some())
+}
+
+/// `getNumConfiguredDevices`: joysticks, keyboard and CEC with at least
+/// one mapping.
+pub fn get_num_configured_devices() -> i32 {
+    with(|s| {
+        let mut num = 0;
+        for config in s.input_configs.values() {
+            if config.is_configured() {
+                num += 1;
+            }
+        }
+
+        if s
+            .keyboard_input_config
+            .as_ref()
+            .is_some_and(|c| c.is_configured())
+        {
+            num += 1;
+        }
+
+        if s.cec_input_config.as_ref().is_some_and(|c| c.is_configured()) {
+            num += 1;
+        }
+
+        num
+    })
+}
+
+/// `getDeviceGUIDString`.
+pub fn get_device_guid_string(device_id: i32) -> String {
+    if device_id == DEVICE_KEYBOARD {
+        return KEYBOARD_GUID_STRING.to_owned();
+    }
+
+    if device_id == DEVICE_CEC {
+        return CEC_GUID_STRING.to_owned();
+    }
+
+    match with(|s| s.joysticks.get(&device_id).map(|j| j.guid.clone())) {
+        Some(guid) => guid,
+        None => {
+            log::error!("getDeviceGUIDString - deviceId {device_id} not found!");
+            "something went horribly wrong".to_owned()
+        }
+    }
+}
+
+// SDL calls ES makes directly ------------------------------------------------
+
+/// `SDL_PollEvent`: events pushed with [`push_event`] first, then the
+/// event source's.
+pub fn poll_event() -> Option<Event> {
+    with(|s| {
+        if let Some(ev) = s.pushed_events.pop_front() {
+            return Some(ev);
+        }
+        s.events.as_mut()?.poll_event()
+    })
+}
+
+/// `SDL_WaitEventTimeout`: returns a pushed event at once, otherwise waits
+/// on the event source (forever if `timeout_ms` is negative).
+pub fn wait_event_timeout(timeout_ms: i32) -> Option<Event> {
+    with(|s| {
+        if let Some(ev) = s.pushed_events.pop_front() {
+            return Some(ev);
+        }
+        s.events.as_mut()?.wait_event_timeout(timeout_ms)
+    })
+}
+
+/// `SDL_PushEvent`.
+pub fn push_event(ev: Event) {
+    with(|s| s.pushed_events.push_back(ev));
+}
+
+/// `SDL_GetModState`.
+pub fn get_mod_state() -> u16 {
+    with(|s| s.events.as_mut().map_or(0, |e| e.mod_state()))
+}
+
+/// `SDL_StartTextInput`.
+pub fn start_text_input() {
+    set_text_input(true);
+}
+
+/// `SDL_StopTextInput`.
+pub fn stop_text_input() {
+    set_text_input(false);
+}
+
+fn set_text_input(enabled: bool) {
+    with(|s| {
+        s.text_input_active = enabled;
+        if let Some(events) = s.events.as_mut() {
+            events.set_text_input(enabled);
+        }
+    });
+}
+
+/// `SDL_IsTextInputActive`.
+pub fn is_text_input_active() -> bool {
+    with(|s| s.text_input_active)
+}
+
+#[cfg(test)]
+mod tests;

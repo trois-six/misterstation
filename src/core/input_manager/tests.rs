@@ -1,0 +1,727 @@
+//! Characterization tests of the `InputManager` port: a fake event source
+//! plays SDL's role and a recording GUI sits on the window stack.
+
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::rc::Rc;
+
+use super::*;
+use crate::core::backend::hat;
+use crate::core::backend::keycodes::{SDLK_a, SDLK_BACKSPACE, SDLK_F4};
+use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
+use crate::core::help_style::HelpStyle;
+use crate::core::math::Vec2;
+use crate::core::utils::file_system_util::{set_home_path, test_home_lock};
+
+const XBOX_GUID: &str = "030003f05e0400008e02000014010000";
+
+/// What the fake source was asked to do.
+#[derive(Default, Debug)]
+struct SourceLog {
+    opened: Vec<i32>,
+    closed: Vec<JoystickId>,
+    text_input: Vec<bool>,
+    shutdown: bool,
+}
+
+/// SDL's event queue and joystick API.
+struct FakeSource {
+    queue: VecDeque<Event>,
+    devices: Vec<JoystickInfo>,
+    log: Rc<RefCell<SourceLog>>,
+    mods: u16,
+}
+
+impl FakeSource {
+    fn new(devices: Vec<JoystickInfo>, queue: Vec<Event>) -> (Box<Self>, Rc<RefCell<SourceLog>>) {
+        let log = Rc::new(RefCell::new(SourceLog::default()));
+        let source = Box::new(Self {
+            queue: queue.into(),
+            devices,
+            log: log.clone(),
+            mods: 0x0040,
+        });
+        (source, log)
+    }
+}
+
+impl EventSource for FakeSource {
+    fn poll_event(&mut self) -> Option<Event> {
+        self.queue.pop_front()
+    }
+    fn wait_event_timeout(&mut self, _timeout_ms: i32) -> Option<Event> {
+        self.queue.pop_front()
+    }
+    fn num_joysticks(&mut self) -> i32 {
+        self.devices.len() as i32
+    }
+    fn open_joystick(&mut self, device_index: i32) -> Option<JoystickInfo> {
+        self.log.borrow_mut().opened.push(device_index);
+        self.devices.get(device_index as usize).cloned()
+    }
+    fn close_joystick(&mut self, id: JoystickId) {
+        self.log.borrow_mut().closed.push(id);
+    }
+    fn joystick_axis(&mut self, _id: JoystickId, _axis: i32) -> i16 {
+        0
+    }
+    fn mod_state(&mut self) -> u16 {
+        self.mods
+    }
+    fn set_text_input(&mut self, enabled: bool) {
+        self.log.borrow_mut().text_input.push(enabled);
+    }
+    fn shutdown(&mut self) {
+        self.log.borrow_mut().shutdown = true;
+    }
+}
+
+fn xbox(instance_id: JoystickId) -> JoystickInfo {
+    JoystickInfo {
+        instance_id,
+        name: "Xbox 360 Controller".to_owned(),
+        guid: XBOX_GUID.to_owned(),
+        num_axes: 6,
+        num_buttons: 11,
+        num_hats: 1,
+        vendor: 0x045e,
+        product: 0x028e,
+    }
+}
+
+/// A GUI recording what it receives. It calls back into the input manager
+/// from its handlers, which must not be borrowed at that point.
+struct Recorder {
+    base: GuiComponentBase,
+    log: Rc<RefCell<Vec<String>>>,
+}
+
+impl GuiComponent for Recorder {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        // re-entrancy: Window::input reads SDL_GetModState, GuiDetectDevice
+        // counts joysticks
+        let _ = (get_mod_state(), get_num_joysticks());
+        self.log.borrow_mut().push(format!(
+            "{} {} {} {}={}",
+            config.get_device_name(),
+            input.device,
+            input.string(),
+            input.value,
+            config.get_mapped_to(input).join(",")
+        ));
+        true
+    }
+    fn text_input(&mut self, text: &str) {
+        self.log.borrow_mut().push(format!("text {text:?}"));
+    }
+    fn get_help_style(&mut self) -> HelpStyle {
+        HelpStyle {
+            position: Vec2::new(0.0, 0.0),
+            origin: Vec2::new(0.0, 0.0),
+            icon_color: 0,
+            text_color: 0,
+            font: None,
+        }
+    }
+}
+
+fn push_recorder() -> Rc<RefCell<Vec<String>>> {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let gui = gui_component::make(Recorder {
+        base: GuiComponentBase::new(),
+        log: log.clone(),
+    });
+    window::push_gui(gui_component::as_ref(&gui));
+    log
+}
+
+fn take(log: &Rc<RefCell<Vec<String>>>) -> Vec<String> {
+    std::mem::take(&mut *log.borrow_mut())
+}
+
+/// A home folder for the test; `cfg` becomes `es_input.cfg`.
+fn home(cfg: Option<&str>) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join(".emulationstation")).unwrap();
+    if let Some(cfg) = cfg {
+        std::fs::write(dir.path().join(".emulationstation/es_input.cfg"), cfg).unwrap();
+    }
+    set_home_path(dir.path().to_str().unwrap());
+    dir
+}
+
+fn read(path: &str) -> String {
+    std::fs::read_to_string(path).unwrap()
+}
+
+const DEFAULT_KEYBOARD: &str = "\t<inputConfig type=\"keyboard\" deviceName=\"Keyboard\" deviceGUID=\"-1\">
+\t\t<input name=\"a\" type=\"key\" id=\"13\" value=\"1\" />
+\t\t<input name=\"b\" type=\"key\" id=\"27\" value=\"1\" />
+\t\t<input name=\"down\" type=\"key\" id=\"1073741905\" value=\"1\" />
+\t\t<input name=\"left\" type=\"key\" id=\"1073741904\" value=\"1\" />
+\t\t<input name=\"leftshoulder\" type=\"key\" id=\"91\" value=\"1\" />
+\t\t<input name=\"right\" type=\"key\" id=\"1073741903\" value=\"1\" />
+\t\t<input name=\"rightshoulder\" type=\"key\" id=\"93\" value=\"1\" />
+\t\t<input name=\"select\" type=\"key\" id=\"1073741883\" value=\"1\" />
+\t\t<input name=\"start\" type=\"key\" id=\"1073741882\" value=\"1\" />
+\t\t<input name=\"up\" type=\"key\" id=\"1073741906\" value=\"1\" />
+\t</inputConfig>
+";
+
+const XBOX_360: &str = "\t<inputConfig type=\"joystick\" deviceName=\"Xbox 360 Controller\" vendorId=\"1118\" productId=\"654\" deviceGUID=\"030003f05e0400008e02000014010000\">
+\t\t<input name=\"a\" type=\"button\" id=\"0\" value=\"1\" />
+\t\t<input name=\"b\" type=\"button\" id=\"1\" value=\"1\" />
+\t\t<input name=\"down\" type=\"hat\" id=\"0\" value=\"4\" />
+\t\t<input name=\"hotkeyenable\" type=\"button\" id=\"8\" value=\"1\" />
+\t\t<input name=\"left\" type=\"hat\" id=\"0\" value=\"8\" />
+\t\t<input name=\"leftanalogdown\" type=\"axis\" id=\"1\" value=\"1\" />
+\t\t<input name=\"leftanalogleft\" type=\"axis\" id=\"0\" value=\"-1\" />
+\t\t<input name=\"leftanalogright\" type=\"axis\" id=\"0\" value=\"1\" />
+\t\t<input name=\"leftanalogup\" type=\"axis\" id=\"1\" value=\"-1\" />
+\t\t<input name=\"leftshoulder\" type=\"button\" id=\"4\" value=\"1\" />
+\t\t<input name=\"leftthumb\" type=\"button\" id=\"9\" value=\"1\" />
+\t\t<input name=\"lefttrigger\" type=\"axis\" id=\"2\" value=\"1\" />
+\t\t<input name=\"right\" type=\"hat\" id=\"0\" value=\"2\" />
+\t\t<input name=\"rightanalogdown\" type=\"axis\" id=\"4\" value=\"1\" />
+\t\t<input name=\"rightanalogleft\" type=\"axis\" id=\"3\" value=\"-1\" />
+\t\t<input name=\"rightanalogright\" type=\"axis\" id=\"3\" value=\"1\" />
+\t\t<input name=\"rightanalogup\" type=\"axis\" id=\"4\" value=\"-1\" />
+\t\t<input name=\"rightshoulder\" type=\"button\" id=\"5\" value=\"1\" />
+\t\t<input name=\"rightthumb\" type=\"button\" id=\"10\" value=\"1\" />
+\t\t<input name=\"righttrigger\" type=\"axis\" id=\"5\" value=\"1\" />
+\t\t<input name=\"select\" type=\"button\" id=\"6\" value=\"1\" />
+\t\t<input name=\"start\" type=\"button\" id=\"7\" value=\"1\" />
+\t\t<input name=\"up\" type=\"hat\" id=\"0\" value=\"1\" />
+\t\t<input name=\"x\" type=\"button\" id=\"2\" value=\"1\" />
+\t\t<input name=\"y\" type=\"button\" id=\"3\" value=\"1\" />
+\t</inputConfig>
+";
+
+/// `es_input.cfg` as ES writes it after configuring the keyboard, then an
+/// Xbox 360 pad.
+fn es_input_cfg() -> String {
+    format!("<?xml version=\"1.0\"?>\n<inputList>\n{DEFAULT_KEYBOARD}{XBOX_360}</inputList>\n")
+}
+
+#[test]
+fn xml_round_trip_is_byte_compatible() {
+    let text = es_input_cfg();
+    let doc = Document::parse(&text).unwrap();
+    let root = doc.child("inputList").unwrap();
+
+    let mut out = Document::new();
+    let out_root = out.append_child("inputList");
+    for (i, node) in root.elements_named("inputConfig").enumerate() {
+        let config = if i == 0 {
+            InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1")
+        } else {
+            let c = InputConfig::new(0, "Xbox 360 Controller", XBOX_GUID);
+            c.set_vendor_id(0x045e);
+            c.set_product_id(0x028e);
+            c
+        };
+        config.load_from_xml(node);
+        config.write_to_xml(out_root);
+    }
+    assert_eq!(out.save(), text);
+}
+
+#[test]
+fn init_opens_present_joysticks_and_loads_configs() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+
+    let (source, log) = FakeSource::new(vec![xbox(0)], vec![]);
+    init(source);
+    assert!(initialized());
+    assert!(cec_input::is_initialized());
+    assert_eq!(log.borrow().opened, [0]);
+
+    assert_eq!(get_num_joysticks(), 1);
+    assert_eq!(get_num_configured_devices(), 2);
+    let pad = get_input_config_by_device(0).unwrap();
+    assert_eq!(pad.get_device_name(), "Xbox 360 Controller");
+    assert_eq!((pad.get_vendor_id(), pad.get_product_id()), (0x045e, 0x028e));
+    assert_eq!(
+        pad.get_input_by_name("leftanalogleft"),
+        Some(Input::new(0, InputType::Axis, 0, -1, true))
+    );
+    let kb = get_input_config_by_device(DEVICE_KEYBOARD).unwrap();
+    assert_eq!(kb.get_device_guid_string(), "-1");
+    assert!(kb.is_configured());
+    let cec = get_input_config_by_device(DEVICE_CEC).unwrap();
+    assert_eq!(
+        (cec.get_device_name(), cec.get_device_guid_string()),
+        ("CEC", "-2")
+    );
+    assert!(!cec.is_configured());
+    assert!(get_input_config_by_device(1).is_none());
+
+    assert_eq!(get_device_guid_string(0), XBOX_GUID);
+    assert_eq!(get_device_guid_string(DEVICE_KEYBOARD), "-1");
+    assert_eq!(get_device_guid_string(DEVICE_CEC), "-2");
+    assert_eq!(get_device_guid_string(5), "something went horribly wrong");
+
+    assert_eq!(get_axis_count_by_device(0), 6);
+    assert_eq!(get_axis_count_by_device(5), -1);
+    assert_eq!(get_button_count_by_device(0), 11);
+    assert_eq!(get_button_count_by_device(DEVICE_KEYBOARD), 120);
+    assert_eq!(get_button_count_by_device(DEVICE_CEC), 0);
+    assert_eq!(get_button_count_by_device(5), -1);
+
+    // init again: deinit first
+    let (source2, log2) = FakeSource::new(vec![], vec![]);
+    init(source2);
+    assert!(log.borrow().shutdown);
+    assert_eq!(log.borrow().closed, [0]);
+    assert_eq!(get_num_joysticks(), 0);
+    assert_eq!(get_num_configured_devices(), 1);
+
+    let returned = deinit();
+    assert!(returned.is_some());
+    assert!(log2.borrow().shutdown);
+    assert!(!initialized());
+    assert!(!cec_input::is_initialized());
+    assert!(deinit().is_none());
+    assert_eq!(get_num_configured_devices(), 0);
+}
+
+#[test]
+fn guid_takes_precedence_over_name_when_loading() {
+    let _home = test_home_lock();
+    let cfg = "<inputList>\
+        <inputConfig type=\"joystick\" deviceName=\"Xbox 360 Controller\" deviceGUID=\"other\">\
+        <input name=\"a\" type=\"button\" id=\"5\" value=\"1\" /></inputConfig>\
+        <inputConfig type=\"joystick\" deviceName=\"Renamed\" deviceGUID=\"030003f05e0400008e02000014010000\">\
+        <input name=\"a\" type=\"button\" id=\"0\" value=\"1\" /></inputConfig>\
+        </inputList>";
+    let _dir = home(Some(cfg));
+    let mut renamed = xbox(1);
+    renamed.guid = "unknown".to_owned();
+    let (source, _log) = FakeSource::new(vec![xbox(0), renamed], vec![]);
+    init(source);
+    // by GUID, although an earlier entry has the same name
+    assert_eq!(
+        get_input_config_by_device(0).unwrap().get_input_by_name("a").unwrap().id,
+        0
+    );
+    // by name when no GUID matches
+    assert_eq!(
+        get_input_config_by_device(1).unwrap().get_input_by_name("a").unwrap().id,
+        5
+    );
+    drop(deinit());
+}
+
+#[test]
+fn parse_event_sequences() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let (source, _log) = FakeSource::new(vec![xbox(0)], vec![]);
+    init(source);
+    let rec = push_recorder();
+
+    let axis = |value| Event::JoyAxisMotion {
+        which: 0,
+        axis: 0,
+        value,
+    };
+
+    // axis: only crossing the dead zone boundary is an input
+    assert!(!parse_event(&axis(10000)));
+    assert!(parse_event(&axis(30000)));
+    assert!(!parse_event(&axis(31000)));
+    // ES quirk: + to - without going through the dead zone is no input
+    assert!(!parse_event(&axis(-30000)));
+    assert!(parse_event(&axis(0)));
+    assert!(!parse_event(&axis(-23000)));
+    assert!(parse_event(&axis(-23001)));
+    assert!(!parse_event(&axis(-32768)));
+    assert!(parse_event(&axis(23000)));
+    assert_eq!(
+        take(&rec),
+        [
+            "Xbox 360 Controller 0 Axis 0+ 1=leftanalogright",
+            "Xbox 360 Controller 0 Axis 0- 0=leftanalogleft,leftanalogright",
+            "Xbox 360 Controller 0 Axis 0- -1=leftanalogleft",
+            "Xbox 360 Controller 0 Axis 0- 0=leftanalogleft,leftanalogright",
+        ]
+    );
+    // each axis has its own previous value; axes out of range are ignored
+    let other = Event::JoyAxisMotion {
+        which: 0,
+        axis: 2,
+        value: 32767,
+    };
+    assert!(parse_event(&other));
+    assert!(!parse_event(&Event::JoyAxisMotion {
+        which: 0,
+        axis: 6,
+        value: 32767
+    }));
+    assert_eq!(take(&rec), ["Xbox 360 Controller 0 Axis 2+ 1=lefttrigger"]);
+
+    // hats: every change is an input
+    assert!(parse_event(&Event::JoyHatMotion {
+        which: 0,
+        hat: 0,
+        value: hat::UP | hat::LEFT
+    }));
+    assert!(parse_event(&Event::JoyHatMotion {
+        which: 0,
+        hat: 0,
+        value: hat::CENTERED
+    }));
+    // buttons
+    assert!(parse_event(&Event::JoyButtonDown { which: 0, button: 7 }));
+    assert!(parse_event(&Event::JoyButtonUp { which: 0, button: 7 }));
+    assert_eq!(
+        take(&rec),
+        [
+            "Xbox 360 Controller 0 Hat 0 up 9=left,up",
+            "Xbox 360 Controller 0 Hat 0 neutral? 0=down,left,right,up",
+            "Xbox 360 Controller 0 Button 7 1=start",
+            "Xbox 360 Controller 0 Button 7 0=start",
+        ]
+    );
+
+    // keys: repeats are dropped, releases are inputs
+    assert!(parse_event(&Event::KeyDown {
+        keycode: 13,
+        repeat: false
+    }));
+    assert!(!parse_event(&Event::KeyDown {
+        keycode: 13,
+        repeat: true
+    }));
+    assert!(parse_event(&Event::KeyUp { keycode: 13 }));
+    assert!(parse_event(&Event::KeyDown {
+        keycode: SDLK_a,
+        repeat: false
+    }));
+    assert_eq!(
+        take(&rec),
+        [
+            "Keyboard -1 Key Return 1=a",
+            "Keyboard -1 Key Return 0=a",
+            "Keyboard -1 Key A 1=",
+        ]
+    );
+
+    // text
+    assert!(!parse_event(&Event::TextInput {
+        text: "é".to_owned()
+    }));
+    assert_eq!(take(&rec), ["text \"é\""]);
+
+    // quit is not an input
+    assert!(!parse_event(&Event::Quit));
+    assert!(take(&rec).is_empty());
+
+    window::remove_gui(window::peek_gui_id().unwrap());
+    window::flush_deferred();
+    drop(deinit());
+}
+
+#[test]
+fn backspace_and_text_input() {
+    let _home = test_home_lock();
+    let _dir = home(None);
+    let (source, log) = FakeSource::new(vec![], vec![]);
+    init(source);
+    let rec = push_recorder();
+
+    // text input starts enabled, like SDL's
+    assert!(is_text_input_active());
+    assert!(parse_event(&Event::KeyDown {
+        keycode: SDLK_BACKSPACE,
+        repeat: false
+    }));
+    // a repeat still types a backspace, but is no input
+    assert!(!parse_event(&Event::KeyDown {
+        keycode: SDLK_BACKSPACE,
+        repeat: true
+    }));
+    assert_eq!(
+        take(&rec),
+        ["text \"\\u{8}\"", "Keyboard -1 Key Backspace 1=", "text \"\\u{8}\""]
+    );
+
+    stop_text_input();
+    assert!(!is_text_input_active());
+    assert!(parse_event(&Event::KeyDown {
+        keycode: SDLK_BACKSPACE,
+        repeat: false
+    }));
+    assert!(!parse_event(&Event::KeyDown {
+        keycode: SDLK_BACKSPACE,
+        repeat: true
+    }));
+    assert_eq!(take(&rec), ["Keyboard -1 Key Backspace 1="]);
+    assert_eq!(log.borrow().text_input, [false]);
+
+    // the state survives deinit / init, and the new source is told
+    drop(deinit());
+    let (source2, log2) = FakeSource::new(vec![], vec![]);
+    init(source2);
+    assert_eq!(log2.borrow().text_input, [false]);
+    start_text_input();
+    assert!(is_text_input_active());
+    assert_eq!(log2.borrow().text_input, [false, true]);
+
+    window::remove_gui(window::peek_gui_id().unwrap());
+    window::flush_deferred();
+    drop(deinit());
+}
+
+#[test]
+fn f4_pushes_quit() {
+    let _home = test_home_lock();
+    let _dir = home(None);
+    let queued = Event::KeyUp { keycode: SDLK_F4 };
+    let (source, _log) = FakeSource::new(vec![], vec![queued.clone()]);
+    init(source);
+    let rec = push_recorder();
+
+    // a repeated F4 does nothing
+    assert!(!parse_event(&Event::KeyDown {
+        keycode: SDLK_F4,
+        repeat: true
+    }));
+    assert!(!parse_event(&Event::KeyDown {
+        keycode: SDLK_F4,
+        repeat: false
+    }));
+    assert!(take(&rec).is_empty());
+    // the pushed SDL_QUIT comes first, then the queued events
+    assert_eq!(poll_event(), Some(Event::Quit));
+    assert_eq!(poll_event(), Some(queued.clone()));
+    assert_eq!(poll_event(), None);
+    // ES quirk: releasing F4 is a keyboard input
+    assert!(parse_event(&queued));
+    assert_eq!(take(&rec), ["Keyboard -1 Key F4 0="]);
+
+    push_event(Event::Quit);
+    assert_eq!(wait_event_timeout(1000), Some(Event::Quit));
+    assert_eq!(wait_event_timeout(1000), None);
+    assert_eq!(get_mod_state(), 0x0040);
+
+    window::remove_gui(window::peek_gui_id().unwrap());
+    window::flush_deferred();
+    drop(deinit());
+    // without a source: only pushed events
+    assert_eq!(poll_event(), None);
+    assert_eq!(get_mod_state(), 0);
+}
+
+#[test]
+fn device_added_and_removed() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    // the pad present at startup also sends "device added", like SDL
+    let (source, log) = FakeSource::new(vec![xbox(0)], vec![]);
+    init(source);
+    let rec = push_recorder();
+    let first = get_input_config_by_device(0).unwrap();
+
+    let push = Event::JoyAxisMotion {
+        which: 0,
+        axis: 1,
+        value: -32768,
+    };
+    assert!(parse_event(&push));
+    // ES quirk: opened a second time, with a fresh config and axis values,
+    // so the held axis is reported again
+    assert!(parse_event(&Event::JoyDeviceAdded { device_index: 0 }));
+    assert_eq!(log.borrow().opened, [0, 0]);
+    assert_eq!(get_num_joysticks(), 1);
+    assert!(!Rc::ptr_eq(&first, &get_input_config_by_device(0).unwrap()));
+    assert!(parse_event(&push));
+    assert_eq!(
+        take(&rec),
+        [
+            "Xbox 360 Controller 0 Axis 1- -1=leftanalogup",
+            "Xbox 360 Controller 0 Axis 1- -1=leftanalogup",
+        ]
+    );
+
+    // removal closes the joystick once
+    assert!(!parse_event(&Event::JoyDeviceRemoved { which: 0 }));
+    assert_eq!(log.borrow().closed, [0]);
+    assert_eq!(get_num_joysticks(), 0);
+    assert!(get_input_config_by_device(0).is_none());
+    assert_eq!(get_num_configured_devices(), 1);
+    // events of a removed joystick reach nobody
+    assert!(!parse_event(&Event::JoyAxisMotion {
+        which: 0,
+        axis: 1,
+        value: 0
+    }));
+    assert!(take(&rec).is_empty());
+
+    // an unconfigured pad
+    let mut pad = xbox(1);
+    pad.name = "Generic USB Joystick".to_owned();
+    pad.guid = "03002061790000000600000010010000".to_owned();
+    pad.num_axes = 2;
+    let (source2, _log2) = FakeSource::new(vec![pad], vec![]);
+    drop(deinit());
+    init(source2);
+    assert_eq!(get_num_joysticks(), 1);
+    assert!(!get_input_config_by_device(1).unwrap().is_configured());
+    assert!(parse_event(&Event::JoyButtonDown { which: 1, button: 2 }));
+    assert_eq!(take(&rec), ["Generic USB Joystick 1 Button 2 1="]);
+
+    window::remove_gui(window::peek_gui_id().unwrap());
+    window::flush_deferred();
+    drop(deinit());
+}
+
+#[test]
+fn default_keyboard_config() {
+    let _home = test_home_lock();
+    let dir = home(None);
+    let (source, _log) = FakeSource::new(vec![], vec![]);
+    init(source);
+    assert_eq!(get_num_configured_devices(), 0);
+
+    load_default_kb_config();
+    let kb = get_input_config_by_device(DEVICE_KEYBOARD).unwrap();
+    assert!(kb.is_mapped_to("a", Input::new(-1, InputType::Key, 13, 1, false)));
+    assert!(kb.is_mapped_like("rightshoulder", Input::new(-1, InputType::Key, 93, 1, false)));
+    assert_eq!(get_num_configured_devices(), 1);
+
+    write_device_config(&kb);
+    assert_eq!(
+        read(&get_config_path()),
+        format!("<?xml version=\"1.0\"?>\n<inputList>\n{DEFAULT_KEYBOARD}</inputList>\n")
+    );
+    assert!(dir.path().join(".emulationstation/es_input.cfg").exists());
+    drop(deinit());
+}
+
+#[test]
+fn write_device_config_merges() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let (source, _log) = FakeSource::new(vec![xbox(0)], vec![]);
+    init(source);
+
+    // rewriting the pad's config moves its entry to the end: the file is
+    // unchanged
+    let pad = get_input_config_by_device(0).unwrap();
+    write_device_config(&pad);
+    assert_eq!(read(&get_config_path()), es_input_cfg());
+
+    // rewriting the keyboard moves it after the pad
+    let kb = get_input_config_by_device(DEVICE_KEYBOARD).unwrap();
+    write_device_config(&kb);
+    assert_eq!(
+        read(&get_config_path()),
+        format!("<?xml version=\"1.0\"?>\n<inputList>\n{XBOX_360}{DEFAULT_KEYBOARD}</inputList>\n")
+    );
+
+    // the entry with the same GUID and the one with the same name both go;
+    // other elements are kept
+    std::fs::write(
+        get_config_path(),
+        "<?xml version=\"1.0\"?>\n<inputList>\n\
+         \t<inputConfig type=\"joystick\" deviceName=\"Old name\" deviceGUID=\"030003f05e0400008e02000014010000\" />\n\
+         \t<other keep=\"1\" />\n\
+         \t<inputConfig type=\"joystick\" deviceName=\"Xbox 360 Controller\" deviceGUID=\"old guid\" />\n\
+         </inputList>\n",
+    )
+    .unwrap();
+    pad.clear();
+    pad.map_input("a", Input::new(0, InputType::Button, 0, 1, true));
+    // an unconfigured input is not written
+    pad.map_input("b", Input::new(0, InputType::Button, 1, 1, false));
+    write_device_config(&pad);
+    assert_eq!(
+        read(&get_config_path()),
+        "<?xml version=\"1.0\"?>\n<inputList>\n\
+         \t<other keep=\"1\" />\n\
+         \t<inputConfig type=\"joystick\" deviceName=\"Xbox 360 Controller\" vendorId=\"1118\" productId=\"654\" deviceGUID=\"030003f05e0400008e02000014010000\">\n\
+         \t\t<input name=\"a\" type=\"button\" id=\"0\" value=\"1\" />\n\
+         \t</inputConfig>\n\
+         </inputList>\n"
+    );
+    // reloaded from the file: the unconfigured input is gone
+    assert_eq!(pad.get_input_by_name("b"), None);
+
+    // a file that is not an input list gets one appended
+    std::fs::write(get_config_path(), "<somethingElse />").unwrap();
+    write_device_config(&pad);
+    assert!(read(&get_config_path()).starts_with(
+        "<?xml version=\"1.0\"?>\n<somethingElse />\n<inputList>\n\t<inputConfig"
+    ));
+
+    // an unreadable file is replaced
+    std::fs::write(get_config_path(), "<inputList><broken").unwrap();
+    write_device_config(&pad);
+    assert!(read(&get_config_path()).starts_with("<?xml version=\"1.0\"?>\n<inputList>\n"));
+    drop(deinit());
+}
+
+#[test]
+fn on_finish_commands() {
+    let _home = test_home_lock();
+    let dir = home(None);
+    let base = dir.path().to_str().unwrap().to_owned();
+    let cfg = format!(
+        "<?xml version=\"1.0\"?>\n<inputList>\n\
+         \t<inputAction type=\"onfinish\">\n\
+         \t\t<command>echo $((40 + 2)) &gt; '{base}/expanded'</command>\n\
+         \t\t<command>exit 3</command>\n\
+         \t\t<command>cp '{base}/.emulationstation/es_temporaryinput.cfg' '{base}/copied'</command>\n\
+         \t</inputAction>\n\
+         \t<inputConfig type=\"keyboard\" deviceName=\"Keyboard\" deviceGUID=\"-1\">\n\
+         \t\t<input name=\"a\" type=\"key\" id=\"32\" value=\"1\" />\n\
+         \t</inputConfig>\n\
+         </inputList>\n"
+    );
+    std::fs::write(get_config_path(), &cfg).unwrap();
+    let (source, _log) = FakeSource::new(vec![], vec![]);
+    init(source);
+    let kb = get_input_config_by_device(DEVICE_KEYBOARD).unwrap();
+    assert_eq!(kb.get_input_by_name("a").unwrap().id, 32);
+
+    load_default_kb_config();
+    write_device_config(&kb);
+
+    // es_input.cfg is left alone; the config went alone into the temporary
+    // file, which the commands (run through the shell, in order, a failure
+    // not stopping the others) saw
+    assert_eq!(read(&get_config_path()), cfg);
+    let expected_tmp =
+        format!("<?xml version=\"1.0\"?>\n<inputList>\n{DEFAULT_KEYBOARD}</inputList>\n");
+    assert_eq!(read(&get_temporary_config_path()), expected_tmp);
+    assert_eq!(read(&format!("{base}/expanded")), "42\n");
+    assert_eq!(read(&format!("{base}/copied")), expected_tmp);
+    // the config is reloaded from es_input.cfg
+    assert_eq!(kb.get_input_by_name("a").unwrap().id, 32);
+    assert_eq!(kb.get_input_by_name("up"), None);
+
+    // do_on_finish alone runs them again
+    std::fs::remove_file(format!("{base}/expanded")).unwrap();
+    do_on_finish();
+    assert_eq!(read(&format!("{base}/expanded")), "42\n");
+    drop(deinit());
+}
+
+#[test]
+fn config_paths() {
+    let _home = test_home_lock();
+    set_home_path("/home/pi");
+    assert_eq!(get_config_path(), "/home/pi/.emulationstation/es_input.cfg");
+    assert_eq!(
+        get_temporary_config_path(),
+        "/home/pi/.emulationstation/es_temporaryinput.cfg"
+    );
+}
