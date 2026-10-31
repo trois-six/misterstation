@@ -733,44 +733,6 @@ fn load_xml_file<R>(path: &str, f: impl FnOnce(Node<'_, '_>) -> R) -> Result<R, 
     })?
 }
 
-/// `ResourceManager::getResourcePath`.
-// TODO(follow-up): call ResourceManager once es-core/src/resources is ported.
-fn get_resource_path(path: &str) -> Option<String> {
-    // check if this is a resource file
-    let rest = path.strip_prefix(":/")?;
-
-    // check in homepath
-    let test = format!("{}/.emulationstation/resources/{rest}", fs::get_home_path());
-    if fs::exists(&test) {
-        return Some(test);
-    }
-
-    // check in exepath
-    let test = format!("{}/resources/{rest}", fs::get_exe_path());
-    if fs::exists(&test) {
-        return Some(test);
-    }
-
-    // check in cwd
-    let test = format!("{}/resources/{rest}", fs::get_cwd_path());
-    if fs::exists(&test) {
-        return Some(test);
-    }
-
-    // not a resource, return unmodified path
-    None
-}
-
-/// `ResourceManager::fileExists`.
-fn resource_file_exists(path: &str) -> bool {
-    //if it exists as a resource file, return true
-    if get_resource_path(path).is_some() {
-        return true;
-    }
-
-    fs::exists(path)
-}
-
 /// `{ " \t\r\n," }` tokenizer of view and element names (ES's
 /// `find_first_not_of` / `find_first_of` loop).
 fn split_names(name_attr: &str) -> impl Iterator<Item = &str> {
@@ -976,7 +938,7 @@ impl ThemeData {
             let rel_path = self.resolve_placeholders(pugi_text(node).unwrap_or(""));
             let back = self.paths.last().map_or("", String::as_str);
             let path = fs::resolve_relative_path(&rel_path, back, true, false);
-            if !resource_file_exists(&path) {
+            if !crate::core::resources::resource_manager::file_exists(&path) {
                 return Err(error
                     .with("Included file \"")
                     .with(&rel_path)
@@ -1177,7 +1139,7 @@ impl ThemeData {
                         let back = self.paths.last().map_or("", String::as_str);
                         fs::resolve_relative_path(&str, back, true, false)
                     };
-                    if !resource_file_exists(&path) {
+                    if !crate::core::resources::resource_manager::file_exists(&path) {
                         log::warn!("{}", missing_file_warning(&error, text, &path));
                     }
                     element.set(name, PropertyValue::String(path));
