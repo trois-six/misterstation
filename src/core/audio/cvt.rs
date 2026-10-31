@@ -30,9 +30,9 @@ use super::resampler_filter::{
     RESAMPLER_SAMPLES_PER_ZERO_CROSSING,
 };
 use super::{
-    AUDIO_F32LSB, AUDIO_F32MSB, AUDIO_MASK_ENDIAN, AUDIO_S8, AUDIO_S16, AUDIO_S16LSB,
-    AUDIO_S16MSB, AUDIO_S32, AUDIO_S32LSB, AUDIO_S32MSB, AUDIO_U8, AUDIO_U16, AUDIO_U16LSB,
-    AUDIO_U16MSB, AudioFormat, audio_bitsize, audio_is_big_endian, audio_is_float,
+    AUDIO_F32LSB, AUDIO_F32MSB, AUDIO_MASK_ENDIAN, AUDIO_S8, AUDIO_S16, AUDIO_S16LSB, AUDIO_S16MSB,
+    AUDIO_S32, AUDIO_S32LSB, AUDIO_S32MSB, AUDIO_U8, AUDIO_U16, AUDIO_U16LSB, AUDIO_U16MSB,
+    AudioFormat, audio_bitsize, audio_is_big_endian, audio_is_float,
 };
 
 const DIVBY128: f32 = 0.0078125;
@@ -183,7 +183,12 @@ impl AudioCvt {
     }
 
     /// `SDL_BuildAudioResampleCVT`.
-    fn build_resample(&mut self, dst_channels: u8, src_rate: i32, dst_rate: i32) -> Result<bool, String> {
+    fn build_resample(
+        &mut self,
+        dst_channels: u8,
+        src_rate: i32,
+        dst_rate: i32,
+    ) -> Result<bool, String> {
         if src_rate == dst_rate {
             return Ok(false); // no conversion necessary.
         }
@@ -317,7 +322,8 @@ pub fn build_audio_cvt(
         cvt.add_filter(Filter::ToStereo(src_channels))?;
 
         if src_channels < dst_channels {
-            cvt.len_mult = ((cvt.len_mult * dst_channels as i32) + (src_channels as i32 - 1)) / src_channels as i32;
+            cvt.len_mult = ((cvt.len_mult * dst_channels as i32) + (src_channels as i32 - 1))
+                / src_channels as i32;
         }
 
         cvt.len_ratio = (cvt.len_ratio * dst_channels as f64) / src_channels as f64;
@@ -410,7 +416,14 @@ impl AudioCvt {
                 (Filter::Resample(chans), Buf::F32(f)) => {
                     let srclen = len_cvt as i64;
                     let dstlen = len * self.len_mult as i64 - srclen;
-                    let (out, new_len) = resample_cvt(chans as usize, self.src_rate, self.dst_rate, &f, srclen as i32, dstlen.clamp(0, i32::MAX as i64) as i32);
+                    let (out, new_len) = resample_cvt(
+                        chans as usize,
+                        self.src_rate,
+                        self.dst_rate,
+                        &f,
+                        srclen as i32,
+                        dstlen.clamp(0, i32::MAX as i64) as i32,
+                    );
                     len_cvt = new_len;
                     Buf::F32(out)
                 }
@@ -451,8 +464,20 @@ impl AudioCvt {
 /// `SDL_Convert_{S8,U8,S16,U16,S32}_to_F32`: (floats, new `len_cvt`).
 fn to_f32(fmt: AudioFormat, b: &[u8], len_cvt: usize) -> (Vec<f32>, usize) {
     match fmt {
-        AUDIO_S8 => (b[..len_cvt].iter().map(|&v| (v as i8) as f32 * DIVBY128).collect(), len_cvt * 4),
-        AUDIO_U8 => (b[..len_cvt].iter().map(|&v| (v as f32 * DIVBY128) - 1.0).collect(), len_cvt * 4),
+        AUDIO_S8 => (
+            b[..len_cvt]
+                .iter()
+                .map(|&v| (v as i8) as f32 * DIVBY128)
+                .collect(),
+            len_cvt * 4,
+        ),
+        AUDIO_U8 => (
+            b[..len_cvt]
+                .iter()
+                .map(|&v| (v as f32 * DIVBY128) - 1.0)
+                .collect(),
+            len_cvt * 4,
+        ),
         AUDIO_S16 => (
             b[..len_cvt / 2 * 2]
                 .chunks_exact(2)
@@ -513,9 +538,17 @@ fn from_f32(fmt: AudioFormat, f: &[f32], len_cvt: usize) -> (Vec<u8>, usize) {
         ),
         AUDIO_S16 => {
             let mut out = Vec::with_capacity(n * 2);
-            let blocks = if SIMD_BLOCKS == SimdBlocks::None { 0 } else { n / 8 * 8 };
+            let blocks = if SIMD_BLOCKS == SimdBlocks::None {
+                0
+            } else {
+                n / 8 * 8
+            };
             for (i, &s) in src.iter().enumerate() {
-                let v = if i < blocks { f32_to_s16_simd(s) } else { f32_to_s16_scalar(s) };
+                let v = if i < blocks {
+                    f32_to_s16_simd(s)
+                } else {
+                    f32_to_s16_scalar(s)
+                };
                 out.extend_from_slice(&v.to_le_bytes());
             }
             (out, len_cvt / 2)
@@ -613,39 +646,81 @@ fn to_stereo(chans: u8, f: &[f32], len_cvt: usize) -> (Vec<f32>, usize) {
                 // SDL_Convert41ToStereo
                 let (src_lfe, src_bl, src_br) = (src[2], src[3], src[4]);
                 (
-                    (src[0] * 0.374222219) + (src_lfe * 0.111111112) + (src_bl * 0.319111109) + (src_br * 0.195555553),
-                    (src[1] * 0.374222219) + (src_lfe * 0.111111112) + (src_bl * 0.195555553) + (src_br * 0.319111109),
+                    (src[0] * 0.374222219)
+                        + (src_lfe * 0.111111112)
+                        + (src_bl * 0.319111109)
+                        + (src_br * 0.195555553),
+                    (src[1] * 0.374222219)
+                        + (src_lfe * 0.111111112)
+                        + (src_bl * 0.195555553)
+                        + (src_br * 0.319111109),
                 )
             }
             6 => {
                 // SDL_Convert51ToStereo
                 let (src_fc, src_lfe, src_bl, src_br) = (src[2], src[3], src[4], src[5]);
                 (
-                    (src[0] * 0.294545442) + (src_fc * 0.208181813) + (src_lfe * 0.090909094) + (src_bl * 0.251818180) + (src_br * 0.154545456),
-                    (src[1] * 0.294545442) + (src_fc * 0.208181813) + (src_lfe * 0.090909094) + (src_bl * 0.154545456) + (src_br * 0.251818180),
+                    (src[0] * 0.294545442)
+                        + (src_fc * 0.208181813)
+                        + (src_lfe * 0.090909094)
+                        + (src_bl * 0.251818180)
+                        + (src_br * 0.154545456),
+                    (src[1] * 0.294545442)
+                        + (src_fc * 0.208181813)
+                        + (src_lfe * 0.090909094)
+                        + (src_bl * 0.154545456)
+                        + (src_br * 0.251818180),
                 )
             }
             7 => {
                 // SDL_Convert61ToStereo
-                let (src_fc, src_lfe, src_bc, src_sl, src_sr) = (src[2], src[3], src[4], src[5], src[6]);
+                let (src_fc, src_lfe, src_bc, src_sl, src_sr) =
+                    (src[2], src[3], src[4], src[5], src[6]);
                 (
-                    (src[0] * 0.247384623) + (src_fc * 0.174461529) + (src_lfe * 0.076923080) + (src_bc * 0.174461529) + (src_sl * 0.226153851) + (src_sr * 0.100615382),
-                    (src[1] * 0.247384623) + (src_fc * 0.174461529) + (src_lfe * 0.076923080) + (src_bc * 0.174461529) + (src_sl * 0.100615382) + (src_sr * 0.226153851),
+                    (src[0] * 0.247384623)
+                        + (src_fc * 0.174461529)
+                        + (src_lfe * 0.076923080)
+                        + (src_bc * 0.174461529)
+                        + (src_sl * 0.226153851)
+                        + (src_sr * 0.100615382),
+                    (src[1] * 0.247384623)
+                        + (src_fc * 0.174461529)
+                        + (src_lfe * 0.076923080)
+                        + (src_bc * 0.174461529)
+                        + (src_sl * 0.100615382)
+                        + (src_sr * 0.226153851),
                 )
             }
             _ => {
                 // SDL_Convert71ToStereo
-                let (src_fc, src_lfe, src_bl, src_br, src_sl, src_sr) = (src[2], src[3], src[4], src[5], src[6], src[7]);
+                let (src_fc, src_lfe, src_bl, src_br, src_sl, src_sr) =
+                    (src[2], src[3], src[4], src[5], src[6], src[7]);
                 (
-                    (src[0] * 0.211866662) + (src_fc * 0.150266662) + (src_lfe * 0.066666670) + (src_bl * 0.181066677) + (src_br * 0.111066669) + (src_sl * 0.194133341) + (src_sr * 0.085866667),
-                    (src[1] * 0.211866662) + (src_fc * 0.150266662) + (src_lfe * 0.066666670) + (src_bl * 0.111066669) + (src_br * 0.181066677) + (src_sl * 0.085866667) + (src_sr * 0.194133341),
+                    (src[0] * 0.211866662)
+                        + (src_fc * 0.150266662)
+                        + (src_lfe * 0.066666670)
+                        + (src_bl * 0.181066677)
+                        + (src_br * 0.111066669)
+                        + (src_sl * 0.194133341)
+                        + (src_sr * 0.085866667),
+                    (src[1] * 0.211866662)
+                        + (src_fc * 0.150266662)
+                        + (src_lfe * 0.066666670)
+                        + (src_bl * 0.111066669)
+                        + (src_br * 0.181066677)
+                        + (src_sl * 0.085866667)
+                        + (src_sr * 0.194133341),
                 )
             }
         };
         out.push(l);
         out.push(r);
     }
-    let new_len = if chans == 1 { len_cvt * 2 } else { (len_cvt / c) * 2 };
+    let new_len = if chans == 1 {
+        len_cvt * 2
+    } else {
+        (len_cvt / c) * 2
+    };
     (out, new_len)
 }
 
@@ -655,14 +730,22 @@ fn resampler_padding(inrate: i32, outrate: i32) -> i32 {
         return 0;
     }
     if inrate > outrate {
-        return ((RESAMPLER_SAMPLES_PER_ZERO_CROSSING as i32 * inrate) as f32 / outrate as f32).ceil() as i32;
+        return ((RESAMPLER_SAMPLES_PER_ZERO_CROSSING as i32 * inrate) as f32 / outrate as f32)
+            .ceil() as i32;
     }
     RESAMPLER_SAMPLES_PER_ZERO_CROSSING as i32
 }
 
 /// `SDL_ResampleCVT`: pads with silence on both ends (no streaming state)
 /// and resamples into the `dstlen` bytes left in SDL's buffer.
-fn resample_cvt(chans: usize, inrate: i32, outrate: i32, src: &[f32], srclen: i32, dstlen: i32) -> (Vec<f32>, usize) {
+fn resample_cvt(
+    chans: usize,
+    inrate: i32,
+    outrate: i32,
+    src: &[f32],
+    srclen: i32,
+    dstlen: i32,
+) -> (Vec<f32>, usize) {
     let mut out = Vec::new();
     let len = resample_audio(chans, inrate, outrate, src, srclen, dstlen, &mut out);
     (out, len as usize)
@@ -698,13 +781,21 @@ fn resample_audio(
     let filter_size = RESAMPLER_FILTER_SIZE as i32;
 
     let filter = |k: i32| RESAMPLER_FILTER.get(k as usize).copied().unwrap_or(0.0);
-    let diff = |k: i32| RESAMPLER_FILTER_DIFFERENCE.get(k as usize).copied().unwrap_or(0.0);
+    let diff = |k: i32| {
+        RESAMPLER_FILTER_DIFFERENCE
+            .get(k as usize)
+            .copied()
+            .unwrap_or(0.0)
+    };
     // silence padding on both sides
     let sample = |frame: i32, chan: usize| -> f32 {
         if frame < 0 || frame >= inframes {
             0.0
         } else {
-            inbuf.get(frame as usize * chans + chan).copied().unwrap_or(0.0)
+            inbuf
+                .get(frame as usize * chans + chan)
+                .copied()
+                .unwrap_or(0.0)
         }
     };
 
@@ -743,7 +834,9 @@ fn resample_audio(
                 let jsamples = j * spzc;
                 let srcframe = srcindex + 1 + j;
                 let insample = sample(srcframe, chan);
-                outsample += insample * (filter(filterindex2 + jsamples) + (interpolation2 * diff(filterindex2 + jsamples)));
+                outsample += insample
+                    * (filter(filterindex2 + jsamples)
+                        + (interpolation2 * diff(filterindex2 + jsamples)));
                 j += 1;
             }
 
@@ -770,7 +863,9 @@ mod tests {
         v.iter().flat_map(|s| s.to_le_bytes()).collect()
     }
     fn to_i16(b: &[u8]) -> Vec<i16> {
-        b.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect()
+        b.chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect()
     }
 
     #[test]
@@ -799,9 +894,18 @@ mod tests {
 
     #[test]
     fn errors_are_sdl_messages() {
-        assert_eq!(build_audio_cvt(0x1234, 2, 1, AUDIO_S16, 2, 1).unwrap_err(), "Invalid source format");
-        assert_eq!(build_audio_cvt(AUDIO_S16, 9, 1, AUDIO_S16, 2, 1).unwrap_err(), "Invalid source channels");
-        assert_eq!(build_audio_cvt(AUDIO_S16, 2, 0, AUDIO_S16, 2, 1).unwrap_err(), "Source rate is equal to or less than zero");
+        assert_eq!(
+            build_audio_cvt(0x1234, 2, 1, AUDIO_S16, 2, 1).unwrap_err(),
+            "Invalid source format"
+        );
+        assert_eq!(
+            build_audio_cvt(AUDIO_S16, 9, 1, AUDIO_S16, 2, 1).unwrap_err(),
+            "Invalid source channels"
+        );
+        assert_eq!(
+            build_audio_cvt(AUDIO_S16, 2, 0, AUDIO_S16, 2, 1).unwrap_err(),
+            "Source rate is equal to or less than zero"
+        );
         assert_eq!(
             build_audio_cvt(AUDIO_S16, 2, i32::MAX / 512, AUDIO_S16, 2, 1).unwrap_err(),
             "Source rate is too high"
@@ -838,18 +942,28 @@ mod tests {
         assert!(out.iter().all(|&v| v == expected));
         // 0.5 LSB rounding: 1001 / 32768 * 32767 = 1000.97 -> 1001 (SSE2) / 1000
         let out = to_i16(&cvt.convert(&s16(&[1001; 16])));
-        let expected = if SIMD_BLOCKS == SimdBlocks::Nearest { 1001 } else { 1000 };
+        let expected = if SIMD_BLOCKS == SimdBlocks::Nearest {
+            1001
+        } else {
+            1000
+        };
         assert!(out.iter().all(|&v| v == expected), "{out:?}");
     }
 
     #[test]
     fn s32_and_f32_sources() {
         let cvt = build_audio_cvt(AUDIO_S32LSB, 2, 44100, AUDIO_S16, 2, 44100).unwrap();
-        let input: Vec<u8> = [0x4000_0000i32, -0x4000_0000].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let input: Vec<u8> = [0x4000_0000i32, -0x4000_0000]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         // (x >> 8) * 1/8388607 = 0.50000006 -> 16383
         assert_eq!(to_i16(&cvt.convert(&input)), [16383, -16383]);
         let cvt = build_audio_cvt(AUDIO_F32LSB, 2, 44100, AUDIO_S16, 2, 44100).unwrap();
-        let input: Vec<u8> = [1.5f32, -0.25].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let input: Vec<u8> = [1.5f32, -0.25]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         assert_eq!(to_i16(&cvt.convert(&input)), [32767, -8191]);
     }
 
@@ -857,24 +971,45 @@ mod tests {
     fn byteswap_only() {
         let cvt = build_audio_cvt(AUDIO_S16MSB, 2, 44100, AUDIO_S16SYS, 2, 44100).unwrap();
         assert!(cvt.needed);
-        assert_eq!(cvt.convert(&[0x12, 0x34, 0xab, 0xcd]), [0x34, 0x12, 0xcd, 0xab]);
+        assert_eq!(
+            cvt.convert(&[0x12, 0x34, 0xab, 0xcd]),
+            [0x34, 0x12, 0xcd, 0xab]
+        );
         let cvt = build_audio_cvt(AUDIO_U16LSB, 2, 44100, AUDIO_S16, 2, 44100).unwrap();
-        assert_eq!(to_i16(&cvt.convert(&s16(&[0x8000u16 as i16, 0]))), [0, -32768]);
+        assert_eq!(
+            to_i16(&cvt.convert(&s16(&[0x8000u16 as i16, 0]))),
+            [0, -32768]
+        );
     }
 
     #[test]
     fn quad_to_stereo_mix() {
         let cvt = build_audio_cvt(AUDIO_F32LSB, 4, 44100, AUDIO_F32LSB, 2, 44100).unwrap();
-        let input: Vec<u8> = [0.5f32, 0.0, 0.25, 0.0].iter().flat_map(|v| v.to_le_bytes()).collect();
-        let out: Vec<f32> = cvt.convert(&input).chunks(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
-        assert_eq!(out, [(0.5f32 * 0.421000004) + (0.25 * 0.358999997) + (0.0 * 0.219999999), (0.0f32 * 0.421000004) + (0.25 * 0.219999999) + (0.0 * 0.358999997)]);
+        let input: Vec<u8> = [0.5f32, 0.0, 0.25, 0.0]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let out: Vec<f32> = cvt
+            .convert(&input)
+            .chunks(4)
+            .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .collect();
+        assert_eq!(
+            out,
+            [
+                (0.5f32 * 0.421000004) + (0.25 * 0.358999997) + (0.0 * 0.219999999),
+                (0.0f32 * 0.421000004) + (0.25 * 0.219999999) + (0.0 * 0.358999997)
+            ]
+        );
     }
 
     #[test]
     fn resampler_frame_count_and_time_quirk() {
         // 22050 -> 44100 doubles the frame count
         let cvt = build_audio_cvt(AUDIO_F32LSB, 2, 22050, AUDIO_F32LSB, 2, 44100).unwrap();
-        let input: Vec<u8> = (0..200).flat_map(|i| ((i % 7) as f32 / 10.0).to_le_bytes()).collect();
+        let input: Vec<u8> = (0..200)
+            .flat_map(|i| ((i % 7) as f32 / 10.0).to_le_bytes())
+            .collect();
         let out = cvt.convert(&input);
         assert_eq!(out.len(), 200 * 2 * 4);
         // frames 0 and 1 are computed for the same time (SDL quirk)
@@ -882,7 +1017,10 @@ mod tests {
         // downsampling 48000 -> 44100 keeps (frames * ratio) truncated
         let cvt = build_audio_cvt(AUDIO_F32LSB, 1, 48000, AUDIO_F32LSB, 2, 44100).unwrap();
         let input = vec![0u8; 480 * 4];
-        assert_eq!(cvt.convert(&input).len(), (480.0f32 * (44100.0f32 / 48000.0)) as usize * 8);
+        assert_eq!(
+            cvt.convert(&input).len(),
+            (480.0f32 * (44100.0f32 / 48000.0)) as usize * 8
+        );
     }
 
     #[test]

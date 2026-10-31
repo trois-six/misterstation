@@ -211,7 +211,10 @@ fn ms_adpcm_calculate_sample_frames(file: &mut WaveFile, datalength: usize) -> W
     let blockframebitsize = format.bitspersample as usize * format.channels as usize;
     let trailingdata = datalength % format.blockalign as usize;
 
-    if matches!(file.trunchint, WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict) {
+    if matches!(
+        file.trunchint,
+        WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict
+    ) {
         // The size of the data chunk must be a multiple of the block size.
         if datalength < blockheadersize || trailingdata > 0 {
             return Err("Truncated MS ADPCM block".into());
@@ -246,7 +249,9 @@ fn ms_adpcm_init(file: &mut WaveFile, datalength: usize) -> WaveResult<()> {
     let blockdatasize = (format.blockalign as usize).wrapping_sub(blockheadersize);
     let blockframebitsize = format.bitspersample as usize * format.channels as usize;
     let blockdatasamples = (blockdatasize.wrapping_mul(8)) / blockframebitsize.max(1);
-    const PRESETCOEFFS: [i16; 14] = [256, 0, 512, -256, 0, 0, 192, 64, 240, 0, 460, -208, 392, -232];
+    const PRESETCOEFFS: [i16; 14] = [
+        256, 0, 512, -256, 0, 0, 192, 64, 240, 0, 460, -208, 392, -232,
+    ];
 
     // Sanity checks.
 
@@ -354,7 +359,12 @@ struct MsAdpcmChannelState {
     coeff2: i16,
 }
 
-fn ms_adpcm_process_nibble(cstate: &mut MsAdpcmChannelState, sample1: i32, sample2: i32, nybble: u8) -> i16 {
+fn ms_adpcm_process_nibble(
+    cstate: &mut MsAdpcmChannelState,
+    sample1: i32,
+    sample2: i32,
+    nybble: u8,
+) -> i16 {
     const MAX_AUDIOVAL: i32 = 32767;
     const MIN_AUDIOVAL: i32 = -32768;
     const MAX_DELTAVAL: u32 = 65535;
@@ -428,8 +438,16 @@ fn ms_adpcm_decode_block_header(
         if coeffindex as u16 > ddata.coeffcount {
             return Err("Invalid MS ADPCM coefficient index in block header".into());
         }
-        cs.coeff1 = ddata.coeff.get(coeffindex as usize * 2).copied().unwrap_or(0);
-        cs.coeff2 = ddata.coeff.get(coeffindex as usize * 2 + 1).copied().unwrap_or(0);
+        cs.coeff1 = ddata
+            .coeff
+            .get(coeffindex as usize * 2)
+            .copied()
+            .unwrap_or(0);
+        cs.coeff2 = ddata
+            .coeff
+            .get(coeffindex as usize * 2 + 1)
+            .copied()
+            .unwrap_or(0);
 
         // Initial delta value.
         o = channels + c * 2;
@@ -469,7 +487,10 @@ fn ms_adpcm_decode_block_header(
 /// too short, returning with none or partially decoded data. The partial
 /// data will always contain full sample frames (same sample count for each
 /// channel). Incomplete sample frames are discarded.
-fn ms_adpcm_decode_block_data(state: &mut AdpcmDecoderState<'_>, cstate: &mut [MsAdpcmChannelState; 2]) -> bool {
+fn ms_adpcm_decode_block_data(
+    state: &mut AdpcmDecoderState<'_>,
+    cstate: &mut [MsAdpcmChannelState; 2],
+) -> bool {
     let mut nybble: u16 = 0;
     let channels = state.channels as usize;
 
@@ -500,7 +521,12 @@ fn ms_adpcm_decode_block_data(state: &mut AdpcmDecoderState<'_>, cstate: &mut [M
             let sample1 = state.output[outpos - channels];
             let sample2 = state.output[outpos - channels * 2];
 
-            let sample1 = ms_adpcm_process_nibble(cs, sample1 as i32, sample2 as i32, ((nybble >> 4) & 0x0f) as u8);
+            let sample1 = ms_adpcm_process_nibble(
+                cs,
+                sample1 as i32,
+                sample2 as i32,
+                ((nybble >> 4) & 0x0f) as u8,
+            );
             state.put(outpos, sample1);
             outpos += 1;
         }
@@ -560,7 +586,9 @@ fn ms_adpcm_decode(file: &mut WaveFile) -> WaveResult<Vec<u8>> {
         state.block_size = bytesleft.min(state.blocksize);
         state.block_pos = 0;
 
-        if ((state.output.len() - state.output_pos) as u64) < state.framesleft as u64 * state.channels as u64 {
+        if ((state.output.len() - state.output_pos) as u64)
+            < state.framesleft as u64 * state.channels as u64
+        {
             // Somehow didn't allocate enough space for the output.
             return Err("Unexpected overflow in MS ADPCM decoder".into());
         }
@@ -571,10 +599,14 @@ fn ms_adpcm_decode(file: &mut WaveFile) -> WaveResult<Vec<u8>> {
         // Decode the block data. It stores the samples directly in the output.
         if !ms_adpcm_decode_block_data(&mut state, &mut cstate) {
             // Unexpected end. Stop decoding and return partial data if necessary.
-            if matches!(file.trunchint, WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict) {
+            if matches!(
+                file.trunchint,
+                WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict
+            ) {
                 return Err("Truncated data chunk".into());
             } else if file.trunchint != WaveTruncationHint::DropFrame {
-                state.output_pos -= state.output_pos % (state.samplesperblock * state.channels as usize);
+                state.output_pos -=
+                    state.output_pos % (state.samplesperblock * state.channels as usize);
             }
             // Can't overflow, is always smaller.
             outputsize = state.output_pos * 2;
@@ -607,7 +639,10 @@ fn ima_adpcm_calculate_sample_frames(file: &mut WaveFile, datalength: usize) -> 
     let availableblocks = datalength / format.blockalign as usize;
     let trailingdata = datalength % format.blockalign as usize;
 
-    if matches!(file.trunchint, WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict) {
+    if matches!(
+        file.trunchint,
+        WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict
+    ) {
         // The size of the data chunk must be a multiple of the block size.
         if datalength < blockheadersize || trailingdata > 0 {
             return Err("Truncated IMA ADPCM block".into());
@@ -715,10 +750,10 @@ fn ima_adpcm_process_nibble(cindex: &mut i8, lastsample: i16, nybble: u8) -> i16
     const STEP_TABLE: [u16; 89] = [
         7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60,
         66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371,
-        408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707,
-        1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484,
-        7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385,
-        24623, 27086, 29794, 32767,
+        408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878,
+        2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845,
+        8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086,
+        29794, 32767,
     ];
     let mut index = *cindex;
 
@@ -890,7 +925,9 @@ fn ima_adpcm_decode(file: &mut WaveFile) -> WaveResult<Vec<u8>> {
         state.block_size = bytesleft.min(state.blocksize);
         state.block_pos = 0;
 
-        if ((state.output.len() - state.output_pos) as u64) < state.framesleft as u64 * state.channels as u64 {
+        if ((state.output.len() - state.output_pos) as u64)
+            < state.framesleft as u64 * state.channels as u64
+        {
             // Somehow didn't allocate enough space for the output.
             return Err("Unexpected overflow in IMA ADPCM decoder".into());
         }
@@ -900,10 +937,14 @@ fn ima_adpcm_decode(file: &mut WaveFile) -> WaveResult<Vec<u8>> {
         // Decode the block data. It stores the samples directly in the output.
         if !ima_adpcm_decode_block_data(&mut state, &mut cstate) {
             // Unexpected end. Stop decoding and return partial data if necessary.
-            if matches!(file.trunchint, WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict) {
+            if matches!(
+                file.trunchint,
+                WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict
+            ) {
                 return Err("Truncated data chunk".into());
             } else if file.trunchint != WaveTruncationHint::DropFrame {
-                state.output_pos -= state.output_pos % (state.samplesperblock * state.channels as usize);
+                state.output_pos -=
+                    state.output_pos % (state.samplesperblock * state.channels as usize);
             }
             // Can't overflow, is always smaller.
             outputsize = state.output_pos * 2;
@@ -933,14 +974,17 @@ fn law_init(file: &mut WaveFile, datalength: usize) -> WaveResult<()> {
         return Err("Unsupported block alignment".into());
     }
 
-    if matches!(file.trunchint, WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict)
-        && format.blockalign > 1
+    if matches!(
+        file.trunchint,
+        WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict
+    ) && format.blockalign > 1
         && datalength % format.blockalign as usize != 0
     {
         return Err("Truncated data chunk in WAVE file".into());
     }
 
-    file.sampleframes = wave_adjust_to_fact_value(file, (datalength / format.blockalign as usize) as i64)?;
+    file.sampleframes =
+        wave_adjust_to_fact_value(file, (datalength / format.blockalign as usize) as i64)?;
     Ok(())
 }
 
@@ -957,7 +1001,11 @@ fn alaw_to_s16(nibble: u8) -> i16 {
         mantissa <<= exponent - 1;
     }
 
-    if nibble & 0x80 != 0 { mantissa } else { -mantissa }
+    if nibble & 0x80 != 0 {
+        mantissa
+    } else {
+        -mantissa
+    }
 }
 
 fn mulaw_to_s16(byte: u8) -> i16 {
@@ -968,7 +1016,11 @@ fn mulaw_to_s16(byte: u8) -> i16 {
 
     mantissa = (0x80i16 << exponent) + step * mantissa + step / 2 - 132;
 
-    if nibble & 0x80 != 0 { -mantissa } else { mantissa }
+    if nibble & 0x80 != 0 {
+        -mantissa
+    } else {
+        mantissa
+    }
 }
 
 fn law_decode(file: &mut WaveFile) -> WaveResult<Vec<u8>> {
@@ -984,8 +1036,8 @@ fn law_decode(file: &mut WaveFile) -> WaveResult<Vec<u8>> {
         return Ok(Vec::new());
     }
 
-    let sample_count =
-        safe_mult(file.sampleframes as usize, file.format.channels as usize).ok_or_else(out_of_memory)?;
+    let sample_count = safe_mult(file.sampleframes as usize, file.format.channels as usize)
+        .ok_or_else(out_of_memory)?;
     let expanded_len = safe_mult(sample_count, 2).ok_or_else(out_of_memory)?;
     if expanded_len > u32::MAX as usize {
         return Err("WAVE file too big".into());
@@ -1030,24 +1082,28 @@ fn pcm_init(file: &mut WaveFile, datalength: usize) -> WaveResult<()> {
     // It wouldn't be that hard to support more exotic block sizes, but the
     // most common formats should do for now.
     // Make sure we're a multiple of the blockalign, at least.
-    if (format.channels as u32 * format.bitspersample as u32) % (format.blockalign as u32 * 8) != 0 {
+    if (format.channels as u32 * format.bitspersample as u32) % (format.blockalign as u32 * 8) != 0
+    {
         return Err("Unsupported block alignment".into());
     }
 
-    if matches!(file.trunchint, WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict)
-        && format.blockalign > 1
+    if matches!(
+        file.trunchint,
+        WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict
+    ) && format.blockalign > 1
         && datalength % format.blockalign as usize != 0
     {
         return Err("Truncated data chunk in WAVE file".into());
     }
 
-    file.sampleframes = wave_adjust_to_fact_value(file, (datalength / format.blockalign as usize) as i64)?;
+    file.sampleframes =
+        wave_adjust_to_fact_value(file, (datalength / format.blockalign as usize) as i64)?;
     Ok(())
 }
 
 fn pcm_convert_sint24_to_sint32(file: &mut WaveFile) -> WaveResult<Vec<u8>> {
-    let sample_count =
-        safe_mult(file.sampleframes as usize, file.format.channels as usize).ok_or_else(out_of_memory)?;
+    let sample_count = safe_mult(file.sampleframes as usize, file.format.channels as usize)
+        .ok_or_else(out_of_memory)?;
     let expanded_len = safe_mult(sample_count, 4).ok_or_else(out_of_memory)?;
     if expanded_len > u32::MAX as usize {
         return Err("WAVE file too big".into());
@@ -1080,8 +1136,8 @@ fn pcm_decode(file: &mut WaveFile) -> WaveResult<Vec<u8>> {
         return pcm_convert_sint24_to_sint32(file);
     }
 
-    let outputsize =
-        safe_mult(file.sampleframes as usize, file.format.blockalign as usize).ok_or_else(out_of_memory)?;
+    let outputsize = safe_mult(file.sampleframes as usize, file.format.blockalign as usize)
+        .ok_or_else(out_of_memory)?;
     if outputsize > u32::MAX as usize {
         return Err("WAVE file too big".into());
     }
@@ -1141,7 +1197,10 @@ impl<R: Read + Seek> RwOps<R> {
         if pos < 0 {
             return -1;
         }
-        self.src.seek(SeekFrom::Start(pos as u64)).map(|p| p as i64).unwrap_or(-1)
+        self.src
+            .seek(SeekFrom::Start(pos as u64))
+            .map(|p| p as i64)
+            .unwrap_or(-1)
     }
 
     /// Reads as much of `buf` as possible; returns the byte count.
@@ -1199,7 +1258,11 @@ fn wave_next_chunk<R: Read + Seek>(src: &mut RwOps<R>, chunk: &mut WaveChunk) ->
 }
 
 /// `WaveReadPartialChunkData`: 0 or -2 (seek failure).
-fn wave_read_partial_chunk_data<R: Read + Seek>(src: &mut RwOps<R>, chunk: &mut WaveChunk, mut length: usize) -> i32 {
+fn wave_read_partial_chunk_data<R: Read + Seek>(
+    src: &mut RwOps<R>,
+    chunk: &mut WaveChunk,
+    mut length: usize,
+) -> i32 {
     chunk.data = Vec::new();
 
     if length > chunk.length as usize {
@@ -1413,7 +1476,10 @@ fn wave_check_format(file: &mut WaveFile, datalength: usize) -> WaveResult<()> {
             let format = &file.format;
             if format.formattag == EXTENSIBLE_CODE {
                 let g = &format.subformat;
-                let g1 = g[0] as u32 | ((g[1] as u32) << 8) | ((g[2] as u32) << 16) | ((g[3] as u32) << 24);
+                let g1 = g[0] as u32
+                    | ((g[1] as u32) << 8)
+                    | ((g[2] as u32) << 16)
+                    | ((g[3] as u32) << 24);
                 let g2 = g[4] as u32 | ((g[5] as u32) << 8);
                 let g3 = g[6] as u32 | ((g[7] as u32) << 8);
                 return Err(format!(
@@ -1421,7 +1487,10 @@ fn wave_check_format(file: &mut WaveFile, datalength: usize) -> WaveResult<()> {
                     g[8], g[9], g[10], g[11], g[12], g[13], g[14], g[15]
                 ));
             }
-            Err(format!("Unknown WAVE format tag: 0x{:04x}", format.encoding))
+            Err(format!(
+                "Unknown WAVE format tag: 0x{:04x}",
+                format.encoding
+            ))
         }
     }
 }
@@ -1435,7 +1504,11 @@ fn wave_load<R: Read + Seek>(src: &mut RwOps<R>, file: &mut WaveFile) -> WaveRes
 
     if let Ok(env) = std::env::var("SDL_WAVE_CHUNK_LIMIT") {
         // sscanf("%u")
-        let digits: String = env.trim_start().chars().take_while(char::is_ascii_digit).collect();
+        let digits: String = env
+            .trim_start()
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
         if let Ok(count) = digits.parse::<u64>() {
             chunkcountlimit = count.min(u32::MAX as u64) as u32;
         }
@@ -1542,7 +1615,11 @@ fn wave_load<R: Read + Seek>(src: &mut RwOps<R>, file: &mut WaveFile) -> WaveRes
                 } else {
                     // Let's use src directly, it's just too convenient.
                     let position = src.seek(chunk.position);
-                    let samplelength = if position == chunk.position { src.read_u32() } else { None };
+                    let samplelength = if position == chunk.position {
+                        src.read_u32()
+                    } else {
+                        None
+                    };
                     match samplelength {
                         Some(samplelength) => {
                             file.fact.status = 1;
@@ -1557,7 +1634,9 @@ fn wave_load<R: Read + Seek>(src: &mut RwOps<R>, file: &mut WaveFile) -> WaveRes
         // Go through all chunks in verystrict mode or stop the search early
         // if all required chunks were found.
         if file.trunchint == WaveTruncationHint::VeryStrict {
-            if (riffend as u64) < (file.chunk.position as u64).wrapping_add(file.chunk.length as u64) {
+            if (riffend as u64)
+                < (file.chunk.position as u64).wrapping_add(file.chunk.length as u64)
+            {
                 return Err("RIFF size truncates chunk".into());
             }
         } else if fmtchunk.fourcc == FMT
@@ -1586,7 +1665,9 @@ fn wave_load<R: Read + Seek>(src: &mut RwOps<R>, file: &mut WaveFile) -> WaveRes
         // data chunk is handled later.
         let chunk = &file.chunk;
         if chunk.fourcc != DATA && chunk.length > 0 {
-            let position = (chunk.position as u64).wrapping_add(chunk.length as u64).wrapping_sub(1);
+            let position = (chunk.position as u64)
+                .wrapping_add(chunk.length as u64)
+                .wrapping_sub(1);
             if position > i64::MAX as u64 || src.seek(position as i64) != position as i64 {
                 return Err("Could not seek to WAVE chunk data".into());
             }
@@ -1631,7 +1712,10 @@ fn wave_load<R: Read + Seek>(src: &mut RwOps<R>, file: &mut WaveFile) -> WaveRes
 
     if file.chunk.length as usize != file.chunk.size() {
         // I/O issues or corrupt file.
-        if matches!(file.trunchint, WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict) {
+        if matches!(
+            file.trunchint,
+            WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict
+        ) {
             return Err("Could not read data of WAVE data chunk".into());
         }
         // The decoders handle this truncation.
@@ -1706,7 +1790,14 @@ pub fn load_wav(path: &str) -> Result<Wav, String> {
 #[cfg(test)]
 pub(crate) mod test_util {
     /// A RIFF/WAVE file with a plain `fmt ` chunk.
-    pub fn wav(tag: u16, channels: u16, rate: u32, bits: u16, block_align: u16, data: &[u8]) -> Vec<u8> {
+    pub fn wav(
+        tag: u16,
+        channels: u16,
+        rate: u32,
+        bits: u16,
+        block_align: u16,
+        data: &[u8],
+    ) -> Vec<u8> {
         let mut fmt = Vec::new();
         fmt.extend_from_slice(&tag.to_le_bytes());
         fmt.extend_from_slice(&channels.to_le_bytes());
@@ -1754,7 +1845,10 @@ mod tests {
         let data = s16(&[1, -1, 1000, -1000, 32767, -32768]);
         let w = load(wav(PCM_CODE, 2, 22050, 16, 4, &data)).unwrap();
         assert_eq!(w.spec.format, AUDIO_S16LSB);
-        assert_eq!((w.spec.freq, w.spec.channels, w.spec.samples, w.spec.silence), (22050, 2, 4096, 0));
+        assert_eq!(
+            (w.spec.freq, w.spec.channels, w.spec.samples, w.spec.silence),
+            (22050, 2, 4096, 0)
+        );
         assert_eq!(w.data, data);
     }
 
@@ -1769,7 +1863,15 @@ mod tests {
 
     #[test]
     fn pcm24_is_widened_to_s32() {
-        let w = load(wav(PCM_CODE, 1, 44100, 24, 3, &[0x01, 0x02, 0x03, 0xff, 0xff, 0x80])).unwrap();
+        let w = load(wav(
+            PCM_CODE,
+            1,
+            44100,
+            24,
+            3,
+            &[0x01, 0x02, 0x03, 0xff, 0xff, 0x80],
+        ))
+        .unwrap();
         assert_eq!(w.spec.format, AUDIO_S32LSB);
         assert_eq!(w.data, [0, 1, 2, 3, 0, 0xff, 0xff, 0x80]);
     }
@@ -1778,7 +1880,10 @@ mod tests {
     fn pcm32_and_float() {
         let w = load(wav(PCM_CODE, 1, 48000, 32, 4, &7i32.to_le_bytes())).unwrap();
         assert_eq!(w.spec.format, AUDIO_S32LSB);
-        let f: Vec<u8> = [0.5f32, -1.0].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let f: Vec<u8> = [0.5f32, -1.0]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         let w = load(wav(IEEE_FLOAT_CODE, 1, 48000, 32, 4, &f)).unwrap();
         assert_eq!(w.spec.format, AUDIO_F32LSB);
         assert_eq!(w.data, f);
@@ -1845,7 +1950,11 @@ mod tests {
         let block = [100, 0, 0, 0, 0x74, 0x00, 0x00, 0x00];
         let w = load(riff(&[(b"fmt ", fmt), (b"data", block.to_vec())])).unwrap();
         assert_eq!(w.spec.format, AUDIO_S16LSB);
-        let samples: Vec<i16> = w.data.chunks(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+        let samples: Vec<i16> = w
+            .data
+            .chunks(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect();
         // nibble 4: step 7 -> delta 0 + 7 = 7, index 0 + 2
         // nibble 7: step 9 (index 2) -> 1 + 9 + 4 + 2 = 16
         assert_eq!(samples[..3], [100, 107, 123]);
@@ -1864,21 +1973,33 @@ mod tests {
         fmt.extend_from_slice(&32u16.to_le_bytes());
         fmt.extend_from_slice(&4u16.to_le_bytes()); // samples per block
         fmt.extend_from_slice(&7u16.to_le_bytes());
-        for c in [256i16, 0, 512, -256, 0, 0, 192, 64, 240, 0, 460, -208, 392, -232] {
+        for c in [
+            256i16, 0, 512, -256, 0, 0, 192, 64, 240, 0, 460, -208, 392, -232,
+        ] {
             fmt.extend_from_slice(&c.to_le_bytes());
         }
         // predictor 0, delta 16, sample1 200, sample2 100, data 0x10
         let block = [0, 16, 0, 200, 0, 100, 0, 0x10];
         let w = load(riff(&[(b"fmt ", fmt), (b"data", block.to_vec())])).unwrap();
-        let samples: Vec<i16> = w.data.chunks(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+        let samples: Vec<i16> = w
+            .data
+            .chunks(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect();
         // sample2 comes first; then (200*256 + 100*0)/256 + 16*1 = 216, then 200*... + 0
         assert_eq!(samples, [100, 200, 216, 216]);
     }
 
     #[test]
     fn errors_are_sdl_messages() {
-        assert_eq!(load(b"RIFX\0\0\0\0WAVE".to_vec()).unwrap_err(), "Could not find RIFF or WAVE identifiers (not a Waveform file)");
-        assert_eq!(load(b"RIF".to_vec()).unwrap_err(), "Could not read RIFF header");
+        assert_eq!(
+            load(b"RIFX\0\0\0\0WAVE".to_vec()).unwrap_err(),
+            "Could not find RIFF or WAVE identifiers (not a Waveform file)"
+        );
+        assert_eq!(
+            load(b"RIF".to_vec()).unwrap_err(),
+            "Could not read RIFF header"
+        );
         assert_eq!(
             load(riff(&[(b"data", vec![0; 4])])).unwrap_err(),
             "Missing fmt chunk in WAVE file"
@@ -1887,7 +2008,10 @@ mod tests {
         assert_eq!(load(w).unwrap_err(), "12-bit PCM format not supported");
         let w = wav(PCM_CODE, 0, 8000, 16, 2, &[0; 4]);
         assert_eq!(load(w).unwrap_err(), "Invalid number of channels");
-        assert_eq!(load_wav("/nonexistent/x.wav").unwrap_err(), "Couldn't open /nonexistent/x.wav");
+        assert_eq!(
+            load_wav("/nonexistent/x.wav").unwrap_err(),
+            "Couldn't open /nonexistent/x.wav"
+        );
     }
 
     #[test]
@@ -1907,7 +2031,11 @@ mod tests {
         fmt.extend_from_slice(&16000u32.to_le_bytes());
         fmt.extend_from_slice(&2u16.to_le_bytes());
         fmt.extend_from_slice(&16u16.to_le_bytes());
-        let f = riff(&[(b"LIST", vec![1, 2, 3]), (b"fmt ", fmt), (b"data", s16(&[9]))]);
+        let f = riff(&[
+            (b"LIST", vec![1, 2, 3]),
+            (b"fmt ", fmt),
+            (b"data", s16(&[9])),
+        ]);
         assert_eq!(load(f).unwrap().data, s16(&[9]));
     }
 }

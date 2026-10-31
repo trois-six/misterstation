@@ -148,7 +148,14 @@ impl Sound {
         //convert buffer to stereo, 16bit, 44.1kHz
         // (SDL_ConvertAudio only fails without a buffer, so ES's "Error
         // converting sound" branch is unreachable.)
-        let converted = match cvt::build_audio_cvt(wave.spec.format, wave.spec.channels, wave.spec.freq, AUDIO_S16, 2, 44100) {
+        let converted = match cvt::build_audio_cvt(
+            wave.spec.format,
+            wave.spec.channels,
+            wave.spec.freq,
+            AUDIO_S16,
+            2,
+            44100,
+        ) {
             Ok(cvt) => cvt.convert(&wave.data),
             Err(_) => wave.data,
         };

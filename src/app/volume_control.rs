@@ -40,7 +40,9 @@ use crate::app::mister::{framebuffer, paths};
 use crate::core::settings;
 
 #[cfg(target_os = "linux")]
-use crate::core::audio::alsa_ctl::{Mixer, SCHN_FRONT_LEFT, SCHN_FRONT_RIGHT, SCHN_MONO, SimpleElement};
+use crate::core::audio::alsa_ctl::{
+    Mixer, SCHN_FRONT_LEFT, SCHN_FRONT_RIGHT, SCHN_MONO, SimpleElement,
+};
 
 /// Main_MiSTer's saved master volume (`FileSaveConfig("Volume.dat")`).
 const MISTER_VOLUME_DAT: &str = "config/Volume.dat";
@@ -65,14 +67,21 @@ impl MisterVolume {
 
     /// The percentage shown by ES.
     pub fn to_percent(self) -> i32 {
-        if self.muted { 0 } else { (self.level as i32 + 1) * 100 / 8 }
+        if self.muted {
+            0
+        } else {
+            (self.level as i32 + 1) * 100 / 8
+        }
     }
 
     /// The state a percentage (already clamped to 0-100) asks for; the
     /// level is kept when muting.
     pub fn from_percent(self, volume: i32) -> Self {
         if volume <= 0 {
-            Self { muted: true, ..self }
+            Self {
+                muted: true,
+                ..self
+            }
         } else {
             Self {
                 level: ((volume * 8 + 99) / 100 - 1) as u8,
@@ -216,7 +225,10 @@ impl VolumeControl {
             if self.mister.is_none() {
                 let path = format!("{}/{MISTER_VOLUME_DAT}", paths::MEDIA_FAT);
                 // Main's default vol_att is 0 (loudest, not muted)
-                let vol_att = std::fs::read(&path).ok().and_then(|b| b.first().copied()).unwrap_or(0);
+                let vol_att = std::fs::read(&path)
+                    .ok()
+                    .and_then(|b| b.first().copied())
+                    .unwrap_or(0);
                 self.mister = Some(MisterVolume::from_vol_att(vol_att));
                 debug!("VolumeControl::init() - Using Main_MiSTer volume");
             }
@@ -315,8 +327,12 @@ impl VolumeControl {
             //get volume range
             let (min_volume, max_volume) = elem.get_playback_volume_range();
             let raw_volume = percent_to_raw(volume, min_volume, max_volume);
-            if mixer.set_playback_volume(elem, SCHN_FRONT_LEFT, raw_volume).is_err()
-                || mixer.set_playback_volume(elem, SCHN_FRONT_RIGHT, raw_volume).is_err()
+            if mixer
+                .set_playback_volume(elem, SCHN_FRONT_LEFT, raw_volume)
+                .is_err()
+                || mixer
+                    .set_playback_volume(elem, SCHN_FRONT_RIGHT, raw_volume)
+                    .is_err()
             {
                 error!("VolumeControl::setVolume() - Failed to set mixer volume!");
             }
@@ -365,13 +381,39 @@ mod tests {
     #[test]
     fn mister_levels_round_trip() {
         let loud = MisterVolume::from_vol_att(0);
-        assert_eq!(loud, MisterVolume { level: 7, muted: false });
+        assert_eq!(
+            loud,
+            MisterVolume {
+                level: 7,
+                muted: false
+            }
+        );
         assert_eq!(loud.to_percent(), 100);
         assert_eq!(MisterVolume::from_vol_att(0x17).to_percent(), 0);
-        assert_eq!(MisterVolume::from_vol_att(0x10), MisterVolume { level: 7, muted: true });
-        assert_eq!(MisterVolume::from_vol_att(7), MisterVolume { level: 0, muted: false });
+        assert_eq!(
+            MisterVolume::from_vol_att(0x10),
+            MisterVolume {
+                level: 7,
+                muted: true
+            }
+        );
+        assert_eq!(
+            MisterVolume::from_vol_att(7),
+            MisterVolume {
+                level: 0,
+                muted: false
+            }
+        );
 
-        let percents: Vec<i32> = (0..8).map(|l| MisterVolume { level: l, muted: false }.to_percent()).collect();
+        let percents: Vec<i32> = (0..8)
+            .map(|l| {
+                MisterVolume {
+                    level: l,
+                    muted: false,
+                }
+                .to_percent()
+            })
+            .collect();
         assert_eq!(percents, [12, 25, 37, 50, 62, 75, 87, 100]);
         for (level, p) in percents.iter().enumerate() {
             assert_eq!(loud.from_percent(*p).level as usize, level);
@@ -379,20 +421,38 @@ mod tests {
         assert_eq!(loud.from_percent(1).level, 0);
         assert_eq!(loud.from_percent(13).level, 1);
         assert_eq!(loud.from_percent(88).level, 7);
-        assert_eq!(loud.from_percent(0), MisterVolume { level: 7, muted: true });
+        assert_eq!(
+            loud.from_percent(0),
+            MisterVolume {
+                level: 7,
+                muted: true
+            }
+        );
     }
 
     #[test]
     fn mister_commands_only_for_changes() {
         let at = |level, muted| MisterVolume { level, muted };
         assert!(at(5, false).commands_to(at(5, false)).is_empty());
-        assert_eq!(at(5, false).commands_to(at(3, false)), [Command::Volume(Volume::Level(3))]);
-        assert_eq!(at(5, false).commands_to(at(5, true)), [Command::Volume(Volume::Mute)]);
+        assert_eq!(
+            at(5, false).commands_to(at(3, false)),
+            [Command::Volume(Volume::Level(3))]
+        );
+        assert_eq!(
+            at(5, false).commands_to(at(5, true)),
+            [Command::Volume(Volume::Mute)]
+        );
         assert!(at(5, true).commands_to(at(5, true)).is_empty());
-        assert_eq!(at(5, true).commands_to(at(5, false)), [Command::Volume(Volume::Unmute)]);
+        assert_eq!(
+            at(5, true).commands_to(at(5, false)),
+            [Command::Volume(Volume::Unmute)]
+        );
         assert_eq!(
             at(5, true).commands_to(at(2, false)),
-            [Command::Volume(Volume::Level(2)), Command::Volume(Volume::Unmute)]
+            [
+                Command::Volume(Volume::Level(2)),
+                Command::Volume(Volume::Unmute)
+            ]
         );
     }
 

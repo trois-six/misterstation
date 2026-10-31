@@ -34,7 +34,8 @@ pub(crate) const fn iowr<T>(ty: u8, nr: u8) -> u32 {
 
 /// `open(2)` returning an owned descriptor (always `O_CLOEXEC`).
 pub(crate) fn open(path: &str, flags: libc::c_int) -> io::Result<OwnedFd> {
-    let c = CString::new(path).map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path contains NUL"))?;
+    let c = CString::new(path)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path contains NUL"))?;
     // SAFETY: valid NUL-terminated path; the result is checked.
     let fd = unsafe { libc::open(c.as_ptr(), flags | libc::O_CLOEXEC) };
     if fd < 0 {
@@ -45,11 +46,19 @@ pub(crate) fn open(path: &str, flags: libc::c_int) -> io::Result<OwnedFd> {
 }
 
 /// `ioctl(2)` with a pointer argument (or none, with a null pointer).
-pub(crate) fn ioctl_ptr<T>(fd: &impl AsRawFd, request: u32, arg: *mut T) -> io::Result<libc::c_int> {
+pub(crate) fn ioctl_ptr<T>(
+    fd: &impl AsRawFd,
+    request: u32,
+    arg: *mut T,
+) -> io::Result<libc::c_int> {
     // SAFETY: the caller passes a pointer valid for the request's size, or
     // null for requests without argument.
     let r = unsafe { libc::ioctl(fd.as_raw_fd(), request as _, arg) };
-    if r < 0 { Err(io::Error::last_os_error()) } else { Ok(r) }
+    if r < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(r)
+    }
 }
 
 /// `ioctl(2)` without argument.

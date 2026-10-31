@@ -41,11 +41,13 @@ pub(crate) struct MrAudioSink {
 
 impl MrAudioSink {
     pub(crate) fn open() -> Result<Self, String> {
-        let fd = linux::open(MRAUDIO_PATH, libc::O_WRONLY).map_err(|e| format!("{MRAUDIO_PATH}: {e}"))?;
+        let fd = linux::open(MRAUDIO_PATH, libc::O_WRONLY)
+            .map_err(|e| format!("{MRAUDIO_PATH}: {e}"))?;
         let mut sink = Self { fd };
         // 10 ms of silence, absorbed by the FPGA's first-data resync.
         let silence = [0i16; (MRAUDIO_RATE as usize / 100) * 2];
-        sink.write(&silence).map_err(|e| format!("{MRAUDIO_PATH}: {e}"))?;
+        sink.write(&silence)
+            .map_err(|e| format!("{MRAUDIO_PATH}: {e}"))?;
         Ok(sink)
     }
 }
@@ -61,11 +63,18 @@ impl PcmSink for MrAudioSink {
         }
         // SAFETY: i16 samples are plain bytes; the driver wants S16LE
         // (every MiSTer CPU is little-endian).
-        let bytes = unsafe { std::slice::from_raw_parts(frames.as_ptr().cast::<u8>(), frames.len() * 2) };
+        let bytes =
+            unsafe { std::slice::from_raw_parts(frames.as_ptr().cast::<u8>(), frames.len() * 2) };
         let mut off = 0;
         while off < bytes.len() {
             // SAFETY: valid buffer of the given length.
-            let n = unsafe { libc::write(self.fd.as_raw_fd(), bytes[off..].as_ptr().cast(), bytes.len() - off) };
+            let n = unsafe {
+                libc::write(
+                    self.fd.as_raw_fd(),
+                    bytes[off..].as_ptr().cast(),
+                    bytes.len() - off,
+                )
+            };
             if n < 0 {
                 let e = io::Error::last_os_error();
                 if e.kind() == io::ErrorKind::Interrupted {

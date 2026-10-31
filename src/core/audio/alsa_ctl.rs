@@ -85,7 +85,11 @@ struct ValueUnion {
     _pad: [u8; VALUE_UNION_PAD],
 }
 
-const VALUE_UNION_PAD: usize = if size_of::<libc::c_long>() == 8 { 0 } else { 512 - 128 * size_of::<libc::c_long>() };
+const VALUE_UNION_PAD: usize = if size_of::<libc::c_long>() == 8 {
+    0
+} else {
+    512 - 128 * size_of::<libc::c_long>()
+};
 
 /// `struct snd_ctl_card_info`.
 #[repr(C)]
@@ -164,7 +168,9 @@ impl Mixer {
                         continue;
                     };
                     let mut info: CardInfo = zeroed();
-                    if linux::ioctl_ptr(&fd, SNDRV_CTL_IOCTL_CARD_INFO, &mut info).is_ok() && c_str(&info.id) == id {
+                    if linux::ioctl_ptr(&fd, SNDRV_CTL_IOCTL_CARD_INFO, &mut info).is_ok()
+                        && c_str(&info.id) == id
+                    {
                         return Ok(Self { fd });
                     }
                 }
@@ -210,7 +216,12 @@ impl Mixer {
 
     /// `snd_mixer_selem_set_playback_volume(elem, channel, value)`.
     #[allow(clippy::unnecessary_cast)]
-    pub fn set_playback_volume(&self, elem: &mut SimpleElement, channel: u32, value: i64) -> io::Result<()> {
+    pub fn set_playback_volume(
+        &self,
+        elem: &mut SimpleElement,
+        channel: u32,
+        value: i64,
+    ) -> io::Result<()> {
         if channel as usize >= elem.vol.len() {
             return Ok(());
         }
@@ -298,8 +309,14 @@ mod tests {
         assert_eq!(parse_card("default"), Some(CardRef::Index(0)));
         assert_eq!(parse_card("hw:1"), Some(CardRef::Index(1)));
         assert_eq!(parse_card("plughw:2,0"), Some(CardRef::Index(2)));
-        assert_eq!(parse_card("hw:CARD=Headphones,DEV=0"), Some(CardRef::Id("Headphones".into())));
-        assert_eq!(parse_card("sysdefault:vc4hdmi"), Some(CardRef::Id("vc4hdmi".into())));
+        assert_eq!(
+            parse_card("hw:CARD=Headphones,DEV=0"),
+            Some(CardRef::Id("Headphones".into()))
+        );
+        assert_eq!(
+            parse_card("sysdefault:vc4hdmi"),
+            Some(CardRef::Id("vc4hdmi".into()))
+        );
         assert_eq!(parse_card("hw:"), None);
     }
 

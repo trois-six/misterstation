@@ -237,7 +237,10 @@ pub fn quit_subsystem() {
 ///    card 0 device 0 first); an existing device that cannot be opened or
 ///    configured is an error;
 /// 5. the null device, when there is no output at all.
-pub fn open_audio(desired: &AudioSpec, callback: MixCallback) -> Result<Box<dyn AudioDevice>, String> {
+pub fn open_audio(
+    desired: &AudioSpec,
+    callback: MixCallback,
+) -> Result<Box<dyn AudioDevice>, String> {
     if let Some(factory) = factory_override() {
         return factory(desired, callback);
     }
@@ -260,12 +263,17 @@ fn open_native(desired: &AudioSpec, callback: MixCallback) -> Result<Box<dyn Aud
             return threaded::open(desired, callback, Box::new(sink));
         }
         if let Some(path) = alsa_pcm::find_playback_device() {
-            let sink = alsa_pcm::AlsaSink::open(&path, desired.freq as u32, desired.samples as u32)?;
+            let sink =
+                alsa_pcm::AlsaSink::open(&path, desired.freq as u32, desired.samples as u32)?;
             return threaded::open(desired, callback, Box::new(sink));
         }
     }
     log::warn!("No audio output device found, sounds are discarded");
-    threaded::open(desired, callback, Box::new(threaded::NullSink::new(desired.freq as u32)))
+    threaded::open(
+        desired,
+        callback,
+        Box::new(threaded::NullSink::new(desired.freq as u32)),
+    )
 }
 
 #[cfg(test)]
@@ -277,7 +285,9 @@ mod tests {
     }
 
     fn to_i16(b: &[u8]) -> Vec<i16> {
-        b.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect()
+        b.chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect()
     }
 
     #[test]

@@ -93,7 +93,11 @@ impl LinearResampler {
             return &self.out;
         }
         let frame = |i: u64, c: usize| -> i32 {
-            if i == 0 { self.prev[c] as i32 } else { input[(i as usize - 1) * 2 + c] as i32 }
+            if i == 0 {
+                self.prev[c] as i32
+            } else {
+                input[(i as usize - 1) * 2 + c] as i32
+            }
         };
         while (self.pos >> 32) < n {
             let idx = self.pos >> 32;
@@ -131,7 +135,10 @@ impl Shared {
 static PENDING: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
 fn join_pending() {
-    let handle = PENDING.lock().unwrap_or_else(PoisonError::into_inner).take();
+    let handle = PENDING
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take();
     if let Some(h) = handle {
         let _ = h.join();
     }
@@ -145,8 +152,16 @@ pub(crate) struct ThreadedDevice {
 
 /// Opens a device on `sink` for `desired` (which must be S16LSB stereo,
 /// the only format ES opens), paused like `SDL_OpenAudio`.
-pub(crate) fn open(desired: &AudioSpec, callback: MixCallback, sink: Box<dyn PcmSink>) -> Result<Box<dyn AudioDevice>, String> {
-    if desired.format != AUDIO_S16LSB || desired.channels != 2 || desired.freq <= 0 || desired.samples == 0 {
+pub(crate) fn open(
+    desired: &AudioSpec,
+    callback: MixCallback,
+    sink: Box<dyn PcmSink>,
+) -> Result<Box<dyn AudioDevice>, String> {
+    if desired.format != AUDIO_S16LSB
+        || desired.channels != 2
+        || desired.freq <= 0
+        || desired.samples == 0
+    {
         return Err("Unsupported audio format".into());
     }
     join_pending();
@@ -171,7 +186,13 @@ pub(crate) fn open(desired: &AudioSpec, callback: MixCallback, sink: Box<dyn Pcm
     }))
 }
 
-fn run(shared: &Shared, callback: MixCallback, mut sink: Box<dyn PcmSink>, frames: usize, freq: u32) {
+fn run(
+    shared: &Shared,
+    callback: MixCallback,
+    mut sink: Box<dyn PcmSink>,
+    frames: usize,
+    freq: u32,
+) {
     let mut mix = vec![0u8; frames * 4];
     let mut pcm = vec![0i16; frames * 2];
     let rate = sink.rate();
@@ -217,7 +238,9 @@ fn run(shared: &Shared, callback: MixCallback, mut sink: Box<dyn PcmSink>, frame
                         // keep one chunk of headroom queued
                         let ahead = written as f64 - played;
                         if ahead > out_frames as f64 {
-                            thread::sleep(Duration::from_secs_f64((ahead - out_frames as f64) / rate as f64));
+                            thread::sleep(Duration::from_secs_f64(
+                                (ahead - out_frames as f64) / rate as f64,
+                            ));
                         }
                     }
                 }
@@ -324,7 +347,10 @@ mod tests {
         drop(dev);
         join_pending();
 
-        let bad = AudioSpec { channels: 1, ..spec };
+        let bad = AudioSpec {
+            channels: 1,
+            ..spec
+        };
         assert!(open(&bad, two_chunks, Box::new(NullSink::new(1))).is_err());
     }
 }

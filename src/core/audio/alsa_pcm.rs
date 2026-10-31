@@ -85,7 +85,9 @@ impl HwParams {
     fn any() -> Self {
         Self {
             flags: 0,
-            masks: [SndMask { bits: [u32::MAX; 8] }; 3],
+            masks: [SndMask {
+                bits: [u32::MAX; 8],
+            }; 3],
             mres: [SndMask { bits: [0; 8] }; 5],
             intervals: [SndInterval {
                 min: 0,
@@ -142,8 +144,12 @@ pub(crate) fn find_playback_device() -> Option<String> {
         let Some(rest) = name.strip_prefix("pcmC").and_then(|r| r.strip_suffix('p')) else {
             continue;
         };
-        let Some((c, d)) = rest.split_once('D') else { continue };
-        let (Ok(c), Ok(d)) = (c.parse::<u32>(), d.parse::<u32>()) else { continue };
+        let Some((c, d)) = rest.split_once('D') else {
+            continue;
+        };
+        let (Ok(c), Ok(d)) = (c.parse::<u32>(), d.parse::<u32>()) else {
+            continue;
+        };
         if best.as_ref().is_none_or(|(bc, bd, _)| (c, d) < (*bc, *bd)) {
             best = Some((c, d, format!("/dev/snd/{name}")));
         }
@@ -161,7 +167,9 @@ pub(crate) struct AlsaSink {
 
 fn refine(fd: &OwnedFd, p: &HwParams) -> Option<HwParams> {
     let mut q = *p;
-    linux::ioctl_ptr(fd, SNDRV_PCM_IOCTL_HW_REFINE, &mut q).ok().map(|_| q)
+    linux::ioctl_ptr(fd, SNDRV_PCM_IOCTL_HW_REFINE, &mut q)
+        .ok()
+        .map(|_| q)
 }
 
 impl AlsaSink {
@@ -174,7 +182,8 @@ impl AlsaSink {
         base.set_mask(SNDRV_PCM_HW_PARAM_ACCESS, SNDRV_PCM_ACCESS_RW_INTERLEAVED);
         base.set_mask(SNDRV_PCM_HW_PARAM_SUBFORMAT, SNDRV_PCM_SUBFORMAT_STD);
         base.set_interval(SNDRV_PCM_HW_PARAM_CHANNELS, 2, 2);
-        let caps = refine(&fd, &base).ok_or_else(|| format!("{path}: no interleaved stereo playback"))?;
+        let caps =
+            refine(&fd, &base).ok_or_else(|| format!("{path}: no interleaved stereo playback"))?;
 
         let format = [SNDRV_PCM_FORMAT_S16_LE, SNDRV_PCM_FORMAT_S32_LE]
             .into_iter()
@@ -196,16 +205,24 @@ impl AlsaSink {
         // About two callback chunks of buffer, SDL-like.
         let chunk_dev = (chunk as u64 * dev_rate as u64 / rate.max(1) as u64).max(256) as u32;
         let mut p = rated;
-        p.set_interval(SNDRV_PCM_HW_PARAM_PERIOD_SIZE, 256.min(chunk_dev), chunk_dev);
+        p.set_interval(
+            SNDRV_PCM_HW_PARAM_PERIOD_SIZE,
+            256.min(chunk_dev),
+            chunk_dev,
+        );
         p.set_interval(SNDRV_PCM_HW_PARAM_BUFFER_SIZE, chunk_dev, chunk_dev * 2);
-        let mut p = refine(&fd, &p).or_else(|| {
-            let mut p = rated;
-            p.set_interval(SNDRV_PCM_HW_PARAM_BUFFER_SIZE, 0, chunk_dev * 4);
-            refine(&fd, &p)
-        }).unwrap_or(rated);
+        let mut p = refine(&fd, &p)
+            .or_else(|| {
+                let mut p = rated;
+                p.set_interval(SNDRV_PCM_HW_PARAM_BUFFER_SIZE, 0, chunk_dev * 4);
+                refine(&fd, &p)
+            })
+            .unwrap_or(rated);
         p.rmask = u32::MAX;
-        linux::ioctl_ptr(&fd, SNDRV_PCM_IOCTL_HW_PARAMS, &mut p).map_err(|e| format!("{path}: HW_PARAMS: {e}"))?;
-        linux::ioctl_none(&fd, SNDRV_PCM_IOCTL_PREPARE).map_err(|e| format!("{path}: PREPARE: {e}"))?;
+        linux::ioctl_ptr(&fd, SNDRV_PCM_IOCTL_HW_PARAMS, &mut p)
+            .map_err(|e| format!("{path}: HW_PARAMS: {e}"))?;
+        linux::ioctl_none(&fd, SNDRV_PCM_IOCTL_PREPARE)
+            .map_err(|e| format!("{path}: PREPARE: {e}"))?;
 
         let (got_rate, _) = p.interval(SNDRV_PCM_HW_PARAM_RATE);
         let s32 = format == SNDRV_PCM_FORMAT_S32_LE;
@@ -214,7 +231,11 @@ impl AlsaSink {
             fd,
             rate: if got_rate > 0 { got_rate } else { dev_rate },
             s32,
-            buf32: if s32 { Vec::with_capacity(max_frames * 2) } else { Vec::new() },
+            buf32: if s32 {
+                Vec::with_capacity(max_frames * 2)
+            } else {
+                Vec::new()
+            },
         })
     }
 

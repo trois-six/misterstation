@@ -47,7 +47,8 @@ unsafe extern "C" fn mix_audio(_unused: *mut c_void, stream: *mut u8, len: c_int
     }
     // SAFETY: SDL hands a buffer of `len` writable bytes.
     let buf = unsafe { std::slice::from_raw_parts_mut(stream, len as usize) };
-    let still_playing = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cb(buf))).unwrap_or(false);
+    let still_playing =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cb(buf))).unwrap_or(false);
     if !still_playing {
         // no. pause audio till a Sound::play() wakes us up
         // SAFETY: SDL's device lock is recursive; ES does this in its callback.
@@ -57,7 +58,10 @@ unsafe extern "C" fn mix_audio(_unused: *mut c_void, stream: *mut u8, len: c_int
 
 struct SdlDevice;
 
-pub(super) fn open_audio(desired: &AudioSpec, callback: MixCallback) -> Result<Box<dyn AudioDevice>, String> {
+pub(super) fn open_audio(
+    desired: &AudioSpec,
+    callback: MixCallback,
+) -> Result<Box<dyn AudioDevice>, String> {
     *CALLBACK.lock().unwrap_or_else(PoisonError::into_inner) = Some(callback);
     let mut spec = sys::SDL_AudioSpec {
         freq: desired.freq,
@@ -179,7 +183,14 @@ mod tests {
             wav(6, 2, 8000, 8, 2, &noise(1000, 10)),
             wav(1, 4, 44100, 16, 8, &noise(4000, 11)),
             wav(1, 6, 22050, 16, 12, &noise(6000, 12)),
-            wav(1, 2, 44100, 16, 4, &s16(&[32767, -32768, 0, 1, -1, 16384, -16384, 3])),
+            wav(
+                1,
+                2,
+                44100,
+                16,
+                4,
+                &s16(&[32767, -32768, 0, 1, -1, 16384, -16384, 3]),
+            ),
         ];
         for (i, file) in cases.iter().enumerate() {
             let ours = wave::load_wav_rw(std::io::Cursor::new(file.clone())).unwrap();
@@ -191,7 +202,8 @@ mod tests {
             );
             assert_eq!(ours.data, data, "case {i} data");
 
-            let converted = match cvt::build_audio_cvt(format, channels, freq, AUDIO_S16, 2, 44100) {
+            let converted = match cvt::build_audio_cvt(format, channels, freq, AUDIO_S16, 2, 44100)
+            {
                 Ok(c) => c.convert(&ours.data),
                 Err(_) => ours.data.clone(),
             };
@@ -199,12 +211,28 @@ mod tests {
             assert_eq!(converted.len(), expected.len(), "case {i} length");
             let mismatch = converted.iter().zip(&expected).position(|(a, b)| a != b);
             if let Some(m) = mismatch {
-                let w = |b: &[u8]| -> Vec<i16> { b.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect() };
+                let w = |b: &[u8]| -> Vec<i16> {
+                    b.chunks_exact(2)
+                        .map(|c| i16::from_le_bytes([c[0], c[1]]))
+                        .collect()
+                };
                 let lo = m.saturating_sub(16) & !1;
                 let hi = (m + 32).min(converted.len()) & !1;
-                eprintln!("ours {:?}\nsdl  {:?}", w(&converted[lo..hi]), w(&expected[lo..hi]));
-                let diffs = converted.chunks_exact(2).zip(expected.chunks_exact(2)).filter(|(a, b)| a != b).count();
-                let maxd = w(&converted).iter().zip(w(&expected)).map(|(a, b)| (*a as i32 - b as i32).abs()).max();
+                eprintln!(
+                    "ours {:?}\nsdl  {:?}",
+                    w(&converted[lo..hi]),
+                    w(&expected[lo..hi])
+                );
+                let diffs = converted
+                    .chunks_exact(2)
+                    .zip(expected.chunks_exact(2))
+                    .filter(|(a, b)| a != b)
+                    .count();
+                let maxd = w(&converted)
+                    .iter()
+                    .zip(w(&expected))
+                    .map(|(a, b)| (*a as i32 - b as i32).abs())
+                    .max();
                 eprintln!("{diffs} differing samples, max diff {maxd:?}");
             }
             assert_eq!(mismatch, None, "case {i} converted samples");
@@ -238,7 +266,9 @@ mod tests {
         let mut extra = Vec::new();
         extra.extend_from_slice(&244u16.to_le_bytes());
         extra.extend_from_slice(&7u16.to_le_bytes());
-        for c in [256i16, 0, 512, -256, 0, 0, 192, 64, 240, 0, 460, -208, 392, -232] {
+        for c in [
+            256i16, 0, 512, -256, 0, 0, 192, 64, 240, 0, 460, -208, 392, -232,
+        ] {
             extra.extend_from_slice(&c.to_le_bytes());
         }
         let mut ms = noise(256 * 3, 22);
@@ -251,7 +281,10 @@ mod tests {
         for file in [ima_file, ms_file] {
             let ours = wave::load_wav_rw(std::io::Cursor::new(file.clone())).unwrap();
             let (format, channels, freq, data) = sdl_load(&file).unwrap();
-            assert_eq!((ours.spec.format, ours.spec.channels, ours.spec.freq), (format, channels, freq));
+            assert_eq!(
+                (ours.spec.format, ours.spec.channels, ours.spec.freq),
+                (format, channels, freq)
+            );
             assert_eq!(ours.data.len(), data.len());
             assert!(ours.data == data);
         }

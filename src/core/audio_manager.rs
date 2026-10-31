@@ -71,7 +71,13 @@ fn mix_audio(stream: &mut [u8]) -> bool {
             let pos = sound.get_position() as usize;
             if let Some(data) = sound.get_data() {
                 let end = (pos + rest_length as usize).min(data.len());
-                audio::mix_audio_format(stream, &data[pos.min(end)..end], AUDIO_S16, rest_length, MIX_MAXVOLUME);
+                audio::mix_audio_format(
+                    stream,
+                    &data[pos.min(end)..end],
+                    AUDIO_S16,
+                    rest_length,
+                    MIX_MAXVOLUME,
+                );
             }
             if sound.get_position() + rest_length < sound.get_length() {
                 //sample hasn't ended yet
@@ -230,12 +236,19 @@ pub(crate) mod tests {
             FAKE_PAUSED.store(pause_on, Ordering::SeqCst);
         }
         fn status(&self) -> AudioStatus {
-            if FAKE_PAUSED.load(Ordering::SeqCst) { AudioStatus::Paused } else { AudioStatus::Playing }
+            if FAKE_PAUSED.load(Ordering::SeqCst) {
+                AudioStatus::Paused
+            } else {
+                AudioStatus::Playing
+            }
         }
     }
 
     fn open_fake(spec: &AudioSpec, cb: MixCallback) -> Result<Box<dyn AudioDevice>, String> {
-        assert_eq!((spec.freq, spec.format, spec.channels, spec.samples), (44100, AUDIO_S16, 2, 4096));
+        assert_eq!(
+            (spec.freq, spec.format, spec.channels, spec.samples),
+            (44100, AUDIO_S16, 2, 4096)
+        );
         *lock(&FAKE_OPENS) += 1;
         *lock(&FAKE_CALLBACK) = Some(cb);
         FAKE_PAUSED.store(true, Ordering::SeqCst);
@@ -249,7 +262,10 @@ pub(crate) mod tests {
         if !cb(&mut stream) {
             FAKE_PAUSED.store(true, Ordering::SeqCst);
         }
-        stream.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect()
+        stream
+            .chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect()
     }
 
     /// Sets up the fake device and the settings; hold the guard.
