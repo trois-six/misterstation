@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T20:02:10Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T22:10:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -18,6 +18,7 @@ sources:
   - { id: libcec-types, resource: https://github.com/Pulse-Eight/libcec/blob/master/include/cectypes.h, title: libCEC cectypes.h }
   - { id: pugixml-docs, resource: https://pugixml.org/docs/manual.html, title: pugixml manual }
   - { id: backend-native, resource: /porting/backend-native.md, title: Native backend porting notes }
+  - { id: core-cec, resource: /porting/core-cec.md, title: CEC input porting notes }
 ---
 
 # Core input: porting notes
@@ -167,15 +168,26 @@ job (see the open follow-ups).
 
 ## CECInput
 
-There is no libCEC binding, so `cec_input` is the build ES compiles
-without `HAVE_LIBCEC`:[^es-cecinput] `init` / `deinit` only create and
-drop the empty singleton, no CEC event exists, and
-`get_alert_type_string` / `get_op_code_string` return `Unknown`.
+`cec_input` ports both of ES's builds:[^es-cecinput] by default (and on
+MiSTer) the one without `HAVE_LIBCEC`, where `init` / `deinit` only
+create and drop the empty singleton, no CEC event is produced and
+`get_alert_type_string` / `get_op_code_string` return `Unknown`; with
+the `cec` feature the libCEC one, which opens the first CEC adapter and
+pushes `Event::CecButtonDown` / `Event::CecButtonUp` from libCEC's key
+press callback. The libCEC FFI, the build, the callbacks and the tests
+are described in [the CEC notes](/porting/core-cec.md)[^core-cec].
 
 `get_key_code_string` carries libCEC's full `cec_user_control_code`
-table (`Select` = 0x00 ... `AN-Channels-List` = 0x96)[^libcec-types]: an
+table (`Select` = 0x00 ... `AN-Channels-List` = 0x96)[^libcec-types] in
+every build, verified against libCEC 8.1.7's `cectypes.h`: an
 `es_input.cfg` written by a libCEC-enabled ES on a Raspberry Pi may hold
-`cec-button` entries, and `Input::string()` must name them like ES does.
+`cec-button` entries, and `Input::string()` must name them like ES does
+(ES without libCEC would call them all `Unknown`).
+
+`parse_event` turns the two CEC events into `Input(DEVICE_CEC,
+TYPE_CEC_BUTTON, code, pressed)` for the CEC config in every build, like
+ES's unconditional `SDL_USER_CECBUTTONDOWN` / `UP` test; libCEC's
+threads push them with `push_event_from_any_thread`.
 
 ## Quirks preserved
 
@@ -189,8 +201,8 @@ table (`Select` = 0x00 ... `AN-Channels-List` = 0x96)[^libcec-types]: an
   the second open replaces the config with a fresh one and resets the
   previous axis values, so a held axis is reported again. Removal closes
   the joystick once.
-* `getButtonCountByDevice(DEVICE_CEC)` is always 0: ES tests
-  `HAVE_CECLIB`, which is never defined.
+* `getButtonCountByDevice(DEVICE_CEC)` is always 0, even with libCEC:
+  ES tests `HAVE_CECLIB`, which is never defined.
 * `loadFromXML` does not read `vendorId` / `productId`.
 * `loadDefaultKBConfig` exists but nothing calls it.
 
@@ -205,20 +217,22 @@ table (`Select` = 0x00 ... `AN-Channels-List` = 0x96)[^libcec-types]: an
 | `SDL_JoystickOpen` failure | `assert(joy)` | the add is skipped | Same as a release build would not survive |
 | Axis previous value | stored after `Window::input` | stored before dispatch | Same result; avoids writing into state a GUI may have re-initialized (game launch) |
 | Corrupt `es_input.cfg` when writing | pugixml keeps the part parsed before the error[^pugixml-docs] | treated as an empty document: the file is rewritten with only the new config | roxmltree has no partial tree |
-| CEC events | `SDL_USER_CECBUTTONDOWN` / `UP` registered user events | no event variant | No libCEC |
+| CEC events | `SDL_USER_CECBUTTONDOWN` / `UP` registered user events, pushed from libCEC's threads | fixed `Event::CecButtonDown` / `CecButtonUp`, queued by `push_event_from_any_thread` (a mutex-protected queue polled after this thread's pushed events); `wait_event_timeout` waits in 10 ms slices while libCEC is open | Thread-local input state, no wake-up in `EventSource`; see [the CEC notes](/porting/core-cec.md)[^core-cec] |
 
 ## Verification
 
 * `cargo test`: `input_config` (string forms, type strings, name case,
   `isMappedTo` / `isMappedLike` / `getMappedTo` rules, XML load and write),
-  `cec_input` (singleton, key code names), and `input_manager` through a
+  `cec_input` (singleton, name tables; more with `--features cec`, see
+  [the CEC notes](/porting/core-cec.md)[^core-cec]), and `input_manager` through a
   fake `EventSource` and a recording GUI on the window stack: init and
   device queries, GUID-then-name lookup, axis dead-zone transitions, hats,
   buttons, keys and repeats, backspace and text input state, F4 quit,
   device add / remove including the startup double open, the default
   keyboard config written byte for byte, merging into an ES-written
   `es_input.cfg` (keyboard + Xbox 360 pad) byte for byte, and `onfinish`
-  commands run through the shell.
+  commands run through the shell, and CEC events pushed from another
+  thread turned into `CEC-Button` inputs.
 * `cargo clippy --all-targets -- -D warnings`, `cargo build
   --no-default-features`, and the armv7 musl release build pass.
 
@@ -234,3 +248,4 @@ table (`Select` = 0x00 ... `AN-Channels-List` = 0x96)[^libcec-types]: an
 [^libcec-types]: libCEC cectypes.h
 [^pugixml-docs]: pugixml manual
 [^backend-native]: Native backend porting notes
+[^core-cec]: CEC input porting notes
