@@ -160,6 +160,10 @@ resources/theme/input → components/data model → views/guis/main). Each
 agent gets these rules; the integrator merges, checks commit messages and
 documentation conformance, and runs the full verification above.
 
+Never degrade the port or work around a dependency because a system
+package is missing on the development machine: report the exact Debian
+packages needed so they get installed.
+
 [^es]: EmulationStation (RetroPie fork)
 [^okf]: Open Knowledge Format v0.2
 [^conventional-commits]: Conventional Commits 1.0.0
