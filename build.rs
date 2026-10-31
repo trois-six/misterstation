@@ -135,6 +135,16 @@ mod ffmpeg {
 
         let target = std::env::var("TARGET").unwrap_or_default();
         let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+        // The default prefix may appear after a first build (the script is
+        // run later): watch it so the link flags follow.
+        println!(
+            "cargo:rerun-if-changed={}",
+            manifest
+                .join("target/ffmpeg")
+                .join(&target)
+                .join("lib/libavcodec.a")
+                .display()
+        );
         let prefix = std::env::var_os("FFMPEG_DIR")
             .map(PathBuf::from)
             .or_else(|| {
