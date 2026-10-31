@@ -1,1 +1,727 @@
-//! Port of `es-core/src/guis/GuiInputConfig`. TODO: not ported yet.
+//! Port of `es-core/src/guis/GuiInputConfig.{h,cpp}`.
+//!
+//! The input configuration screen: one row per input of
+//! `GUI_INPUT_CONFIG_LIST`; pressing (and releasing) an input of the
+//! target device maps it to the current row, holding one for a second
+//! skips a skippable row. OK saves the mapping through
+//! `InputManager::writeDeviceConfig` (which also runs the `onfinish`
+//! commands), calls the callback and closes the screen.
+//!
+//! # Shared state
+//!
+//! ES's row input handlers, the list's cursor callback and the OK button
+//! are lambdas capturing `this`. They run while the GUI is being
+//! dispatched to (borrowed), so the members they touch live in a shared
+//! [`State`] they reach through a `Weak` (no reference cycle through the
+//! list's rows). The handlers also run while the list (and the grid
+//! holding it) are dispatching the input, so the calls ES makes on them
+//! from there (`mList->stopScrolling()`, `rowDone()` moving the list's and
+//! the grid's cursors, `mList->getCursorId()` in the cursor callback, and
+//! the `pushGui` of the hotkey question) are queued with
+//! [`window::defer`]: they run right after the current input, before
+//! anything else happens.
+
+use std::cell::{Cell, RefCell};
+use std::rc::{Rc, Weak};
+
+use crate::core::components::busy_component::BusyComponent;
+use crate::core::components::button_component::ButtonComponent;
+use crate::core::components::component_grid::ComponentGrid;
+use crate::core::components::component_list::{ComponentList, ComponentListRow};
+use crate::core::components::i_list::{CursorState, IListComponent};
+use crate::core::components::image_component::ImageComponent;
+use crate::core::components::menu_component::make_button_grid;
+use crate::core::components::nine_patch_component::NinePatchComponent;
+use crate::core::components::text_component::TextComponent;
+use crate::core::gui_component::{
+    self, BasicComponent, ComponentId, GuiComponent, GuiComponentBase,
+};
+use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::input_config::{DEVICE_CEC, DEVICE_KEYBOARD, Input, InputConfig, InputType};
+use crate::core::input_manager;
+use crate::core::math::{Vec2, Vec2i, Vec3};
+use crate::core::renderer;
+use crate::core::resources::font::{
+    Alignment, DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, Font, font_size_large, font_size_medium,
+    font_size_small,
+};
+use crate::core::utils::string_util;
+use crate::core::window;
+
+/// `struct InputConfigStructure`.
+struct InputConfigStructure {
+    name: &'static str,
+    skippable: bool,
+    disp_name: &'static str,
+    icon: &'static str,
+}
+
+const INPUT_COUNT: usize = 25;
+#[rustfmt::skip]
+static GUI_INPUT_CONFIG_LIST: [InputConfigStructure; INPUT_COUNT] = [
+    InputConfigStructure { name: "Up",               skippable: false, disp_name: "D-PAD UP",           icon: ":/help/dpad_up.svg" },
+    InputConfigStructure { name: "Down",             skippable: false, disp_name: "D-PAD DOWN",         icon: ":/help/dpad_down.svg" },
+    InputConfigStructure { name: "Left",             skippable: false, disp_name: "D-PAD LEFT",         icon: ":/help/dpad_left.svg" },
+    InputConfigStructure { name: "Right",            skippable: false, disp_name: "D-PAD RIGHT",        icon: ":/help/dpad_right.svg" },
+    InputConfigStructure { name: "Start",            skippable: true,  disp_name: "START",              icon: ":/help/button_start.svg" },
+    InputConfigStructure { name: "Select",           skippable: true,  disp_name: "SELECT",             icon: ":/help/button_select.svg" },
+    InputConfigStructure { name: "A",                skippable: false, disp_name: "BUTTON A / EAST",    icon: ":/help/buttons_east.svg" },
+    InputConfigStructure { name: "B",                skippable: true,  disp_name: "BUTTON B / SOUTH",   icon: ":/help/buttons_south.svg" },
+    InputConfigStructure { name: "X",                skippable: true,  disp_name: "BUTTON X / NORTH",   icon: ":/help/buttons_north.svg" },
+    InputConfigStructure { name: "Y",                skippable: true,  disp_name: "BUTTON Y / WEST",    icon: ":/help/buttons_west.svg" },
+    InputConfigStructure { name: "LeftShoulder",     skippable: true,  disp_name: "LEFT SHOULDER",      icon: ":/help/button_l.svg" },
+    InputConfigStructure { name: "RightShoulder",    skippable: true,  disp_name: "RIGHT SHOULDER",     icon: ":/help/button_r.svg" },
+    InputConfigStructure { name: "LeftTrigger",      skippable: true,  disp_name: "LEFT TRIGGER",       icon: ":/help/button_lt.svg" },
+    InputConfigStructure { name: "RightTrigger",     skippable: true,  disp_name: "RIGHT TRIGGER",      icon: ":/help/button_rt.svg" },
+    InputConfigStructure { name: "LeftThumb",        skippable: true,  disp_name: "LEFT THUMB",         icon: ":/help/analog_thumb.svg" },
+    InputConfigStructure { name: "RightThumb",       skippable: true,  disp_name: "RIGHT THUMB",        icon: ":/help/analog_thumb.svg" },
+    InputConfigStructure { name: "LeftAnalogUp",     skippable: true,  disp_name: "LEFT ANALOG UP",     icon: ":/help/analog_up.svg" },
+    InputConfigStructure { name: "LeftAnalogDown",   skippable: true,  disp_name: "LEFT ANALOG DOWN",   icon: ":/help/analog_down.svg" },
+    InputConfigStructure { name: "LeftAnalogLeft",   skippable: true,  disp_name: "LEFT ANALOG LEFT",   icon: ":/help/analog_left.svg" },
+    InputConfigStructure { name: "LeftAnalogRight",  skippable: true,  disp_name: "LEFT ANALOG RIGHT",  icon: ":/help/analog_right.svg" },
+    InputConfigStructure { name: "RightAnalogUp",    skippable: true,  disp_name: "RIGHT ANALOG UP",    icon: ":/help/analog_up.svg" },
+    InputConfigStructure { name: "RightAnalogDown",  skippable: true,  disp_name: "RIGHT ANALOG DOWN",  icon: ":/help/analog_down.svg" },
+    InputConfigStructure { name: "RightAnalogLeft",  skippable: true,  disp_name: "RIGHT ANALOG LEFT",  icon: ":/help/analog_left.svg" },
+    InputConfigStructure { name: "RightAnalogRight", skippable: true,  disp_name: "RIGHT ANALOG RIGHT", icon: ":/help/analog_right.svg" },
+    InputConfigStructure { name: "HotKeyEnable",     skippable: true,  disp_name: "HOTKEY ENABLE",      icon: ":/help/button_hotkey.svg" },
+];
+
+//MasterVolUp and MasterVolDown are also hooked up, but do not appear on this screen.
+//If you want, you can manually add them to es_input.cfg.
+
+const HOLD_TO_SKIP_MS: i32 = 1000;
+
+/// The `okCallback` (`std::function<void()>`, `nullptr` is `None`).
+pub type OkCallback = Rc<dyn Fn()>;
+
+/// `class GuiInputConfig`.
+pub struct GuiInputConfig {
+    base: GuiComponentBase,
+
+    background: Rc<RefCell<NinePatchComponent>>,
+
+    title: Rc<RefCell<TextComponent>>,
+    subtitle1: Rc<RefCell<TextComponent>>,
+    button_grid: Rc<RefCell<ComponentGrid>>,
+
+    state: Rc<State>,
+
+    /// ES quirk: never added as a child (never drawn); only sized.
+    busy_anim: BusyComponent,
+}
+
+/// The members of `GuiInputConfig` its lambdas use (see the module docs).
+struct State {
+    /// `this`, for `delete this`.
+    id: ComponentId,
+
+    grid: Rc<RefCell<ComponentGrid>>,
+    subtitle2: Rc<RefCell<TextComponent>>,
+    list: Rc<RefCell<ComponentList>>,
+    mappings: Vec<Rc<RefCell<TextComponent>>>,
+
+    target_config: Rc<InputConfig>,
+    configuring_row: Cell<bool>, // next input captured by mList will be interpretted as a remap
+    configuring_all: Cell<bool>, // move the cursor down after configuring a row and start configuring the next row until we reach the bottom
+
+    holding_input: Cell<bool>,
+    held_input: Cell<Input>,
+    held_time: Cell<i32>,
+    held_input_id: Cell<usize>,
+    /// ES leaves `mSkipAxis` uninitialized; it starts false here.
+    skip_axis: Cell<bool>,
+}
+
+impl GuiInputConfig {
+    /// `GuiInputConfig(window, target, reconfigureAll, okCallback)`.
+    pub fn new(
+        target: Rc<InputConfig>,
+        reconfigure_all: bool,
+        ok_callback: Option<OkCallback>,
+    ) -> Self {
+        let mut base = GuiComponentBase::new();
+        let id = base.id();
+        let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
+        let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 7)));
+
+        log::info!(
+            "Configuring device {} ({}).",
+            target.get_device_id(),
+            target.get_device_name()
+        );
+
+        if reconfigure_all {
+            target.clear();
+        }
+
+        let configuring_all = reconfigure_all;
+        let configuring_row = configuring_all;
+
+        base.add_child(background.clone());
+        base.add_child(grid.clone());
+
+        // 0 is a spacer row
+        grid.borrow_mut().set_entry(
+            gui_component::make(BasicComponent::default()),
+            Vec2i::new(0, 0),
+            false,
+            true,
+        );
+
+        let title = gui_component::make(TextComponent::with_text(
+            "CONFIGURING",
+            Font::get(font_size_large() as i32, Font::get_default_path()),
+            0x555555FF,
+            Alignment::Center,
+        ));
+        grid.borrow_mut()
+            .set_entry(title.clone(), Vec2i::new(0, 1), false, true);
+
+        let ss = if target.get_device_id() == DEVICE_KEYBOARD {
+            "KEYBOARD".to_owned()
+        } else if target.get_device_id() == DEVICE_CEC {
+            "CEC".to_owned()
+        } else {
+            format!("GAMEPAD {}", target.get_device_id() + 1)
+        };
+        let subtitle1 = gui_component::make(TextComponent::with_text(
+            &string_util::to_upper(&ss),
+            Font::get(font_size_medium() as i32, Font::get_default_path()),
+            0x555555FF,
+            Alignment::Center,
+        ));
+        grid.borrow_mut()
+            .set_entry(subtitle1.clone(), Vec2i::new(0, 2), false, true);
+
+        let subtitle2 = gui_component::make(TextComponent::with_text(
+            "HOLD ANY BUTTON TO SKIP",
+            Font::get(font_size_small() as i32, Font::get_default_path()),
+            0x999999FF,
+            Alignment::Center,
+        ));
+        subtitle2
+            .borrow_mut()
+            .set_opacity(u8::from(GUI_INPUT_CONFIG_LIST[0].skippable) * 255);
+        grid.borrow_mut()
+            .set_entry(subtitle2.clone(), Vec2i::new(0, 3), false, true);
+
+        // 4 is a spacer row
+
+        let list = ComponentList::new();
+        grid.borrow_mut()
+            .set_entry(list.clone(), Vec2i::new(0, 5), true, true);
+
+        let state = Rc::new_cyclic(|weak: &Weak<State>| {
+            let mut mappings = Vec::with_capacity(INPUT_COUNT);
+            for (i, entry) in GUI_INPUT_CONFIG_LIST.iter().enumerate() {
+                let mut row = ComponentListRow::new();
+
+                // icon
+                let icon = gui_component::make(ImageComponent::new());
+                {
+                    let mut icon = icon.borrow_mut();
+                    icon.set_image(entry.icon, false);
+                    icon.set_color_shift(0x777777FF);
+                    icon.set_resize(
+                        0.0,
+                        Font::get(font_size_medium() as i32, Font::get_default_path())
+                            .get_letter_height()
+                            * 1.25,
+                    );
+                }
+                row.add_element(icon, false, true);
+
+                // spacer between icon and text
+                let spacer = gui_component::make(BasicComponent::default());
+                spacer.borrow_mut().set_size(16.0, 0.0);
+                row.add_element(spacer, false, true);
+
+                let text = gui_component::make(TextComponent::with_text(
+                    entry.disp_name,
+                    Font::get(font_size_medium() as i32, Font::get_default_path()),
+                    0x777777FF,
+                    Alignment::Left,
+                ));
+                row.add_element(text, true, true);
+
+                let mapping = gui_component::make(TextComponent::with_text(
+                    "-NOT DEFINED-",
+                    Font::get(font_size_medium() as i32, FONT_PATH_LIGHT),
+                    0x999999FF,
+                    Alignment::Right,
+                ));
+                set_not_defined(&mapping); // overrides text and color set above
+                row.add_element(mapping.clone(), true, true);
+                mappings.push(mapping.clone());
+
+                let weak = weak.clone();
+                row.input_handler = Some(Rc::new(move |config: &InputConfig, input: Input| {
+                    let Some(this) = weak.upgrade() else {
+                        return false;
+                    };
+                    this.row_input(i, &mapping, config, input)
+                }));
+
+                list.borrow_mut().add_row(&row, false);
+            }
+
+            // only show "HOLD TO SKIP" if this input is skippable
+            let cb_weak = weak.clone();
+            list.borrow_mut().set_cursor_changed_callback(Some(Rc::new(
+                move |_state: CursorState| {
+                    // mList->getCursorId(): the list is calling us
+                    let weak = cb_weak.clone();
+                    window::defer(move || {
+                        let Some(this) = weak.upgrade() else {
+                            return;
+                        };
+                        let cursor = this.list.borrow().get_cursor_id() as usize;
+                        let skippable = GUI_INPUT_CONFIG_LIST[cursor].skippable;
+                        this.subtitle2
+                            .borrow_mut()
+                            .set_opacity(u8::from(skippable) * 255);
+                    });
+                },
+            )));
+
+            State {
+                id,
+                grid: grid.clone(),
+                subtitle2: subtitle2.clone(),
+                list: list.clone(),
+                mappings,
+                target_config: target,
+                configuring_row: Cell::new(configuring_row),
+                configuring_all: Cell::new(configuring_all),
+                holding_input: Cell::new(false),
+                held_input: Cell::new(Input::default()),
+                held_time: Cell::new(0),
+                held_input_id: Cell::new(0),
+                skip_axis: Cell::new(false),
+            }
+        });
+
+        // make the first one say "PRESS ANYTHING" if we're re-configuring everything
+        if state.configuring_all.get() {
+            set_press(&state.mappings[0]);
+        }
+
+        // buttons
+        let ok_function: Rc<dyn Fn()> = {
+            let weak = Rc::downgrade(&state);
+            Rc::new(move || {
+                let Some(this) = weak.upgrade() else {
+                    return;
+                };
+                input_manager::write_device_config(&this.target_config); // save
+                if let Some(ok_callback) = &ok_callback {
+                    ok_callback();
+                }
+                // delete this
+                window::remove_gui(this.id);
+            })
+        };
+        let weak = Rc::downgrade(&state);
+        let buttons = vec![gui_component::make(ButtonComponent::new(
+            "OK",
+            "ok",
+            Some(Rc::new(move || {
+                let Some(this) = weak.upgrade() else {
+                    return;
+                };
+                // check if the hotkey enable button is set. if not prompt the user to use select or nothing.
+                if this
+                    .target_config
+                    .get_input_by_name("HotKeyEnable")
+                    .is_none()
+                {
+                    let yes = {
+                        let weak = weak.clone();
+                        let ok_function = ok_function.clone();
+                        move || {
+                            let Some(this) = weak.upgrade() else {
+                                return;
+                            };
+                            // ES quirk: an unmapped Select maps a default
+                            // (invalid, unconfigured) Input, which is not saved
+                            let input = this
+                                .target_config
+                                .get_input_by_name("Select")
+                                .unwrap_or_default();
+                            this.target_config.map_input("HotKeyEnable", input);
+                            ok_function();
+                        }
+                    };
+                    let no = {
+                        let weak = weak.clone();
+                        let ok_function = ok_function.clone();
+                        move || {
+                            let Some(this) = weak.upgrade() else {
+                                return;
+                            };
+                            // for a disabled hotkey enable button, set to a key with id 0,
+                            // so the input configuration script can be backwards compatible.
+                            this.target_config.map_input(
+                                "HotKeyEnable",
+                                Input::new(DEVICE_KEYBOARD, InputType::Key, 0, 1, true),
+                            );
+                            ok_function();
+                        }
+                    };
+                    let msg_box = GuiMsgBox::new_ex(
+                        "YOU DIDN'T CHOOSE A HOTKEY ENABLE BUTTON. THIS IS REQUIRED FOR EXITING GAMES WITH A CONTROLLER. DO YOU WANT TO USE THE SELECT BUTTON DEFAULT ? PLEASE ANSWER YES TO USE SELECT OR NO TO NOT SET A HOTKEY ENABLE BUTTON.",
+                        "YES",
+                        Some(Rc::new(yes)),
+                        "NO",
+                        Some(Rc::new(no)),
+                        "",
+                        None,
+                    );
+                    // pushGui: this GUI, the top one, is being dispatched to
+                    window::defer(move || window::push_gui(gui_component::make(msg_box)));
+                } else {
+                    ok_function();
+                }
+            })),
+        ))];
+        let button_grid = make_button_grid(&buttons);
+        grid.borrow_mut()
+            .set_entry(button_grid.clone(), Vec2i::new(0, 6), true, false);
+
+        let mut gui = Self {
+            base,
+            background,
+            title,
+            subtitle1,
+            button_grid,
+            state,
+            busy_anim: BusyComponent::new(),
+        };
+        gui.set_size(
+            renderer::get_screen_width() as f32 * 0.6,
+            renderer::get_screen_height() as f32 * 0.75,
+        );
+        let size = gui.get_size();
+        gui.set_position(
+            (renderer::get_screen_width() as f32 - size.x) / 2.0,
+            (renderer::get_screen_height() as f32 - size.y) / 2.0,
+            0.0,
+        );
+        gui
+    }
+
+    /// `mList`.
+    pub fn list(&self) -> &Rc<RefCell<ComponentList>> {
+        &self.state.list
+    }
+
+    /// `mMappings`: the mapping text of each row.
+    pub fn mappings(&self) -> &[Rc<RefCell<TextComponent>>] {
+        &self.state.mappings
+    }
+
+    /// `mSubtitle2`.
+    pub fn subtitle2(&self) -> &Rc<RefCell<TextComponent>> {
+        &self.state.subtitle2
+    }
+
+    /// `mGrid`.
+    pub fn grid(&self) -> &Rc<RefCell<ComponentGrid>> {
+        &self.state.grid
+    }
+}
+
+/// `getFont()->getHeight()` of a text component.
+fn font_height(text: &Rc<RefCell<TextComponent>>) -> f32 {
+    text.borrow()
+        .get_font()
+        .map_or(0.0, |f| f.get_height(DEFAULT_LINE_SPACING))
+}
+
+impl GuiComponent for GuiInputConfig {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn on_size_changed(&mut self) {
+        let size = self.base.size();
+        self.background
+            .borrow_mut()
+            .fit_to(size, Vec3::ZERO, Vec2::new(-32.0, -32.0));
+
+        // update grid
+        let title_height = font_height(&self.title);
+        let subtitle1_height = font_height(&self.subtitle1);
+        let subtitle2_height = font_height(&self.state.subtitle2);
+        let list_height = self.state.list.borrow().get_row_height(0) * 5.0 + 2.0;
+        let button_grid_height = self.button_grid.borrow().get_size().y;
+        let mut grid = self.state.grid.borrow_mut();
+        grid.set_size_v(size);
+
+        //mGrid.setRowHeightPerc(0, 0.025f);
+        grid.set_row_height_perc(1, title_height * 0.75 / size.y, true);
+        grid.set_row_height_perc(2, subtitle1_height / size.y, true);
+        grid.set_row_height_perc(3, subtitle2_height / size.y, true);
+        //mGrid.setRowHeightPerc(4, 0.03f);
+        grid.set_row_height_perc(5, list_height / size.y, true);
+        grid.set_row_height_perc(6, button_grid_height / size.y, true);
+        drop(grid);
+
+        self.busy_anim.set_size_v(size);
+    }
+
+    /// ES quirk: does not call `GuiComponent::update`, so the children
+    /// (the list's scrolling) are never updated.
+    fn update(&mut self, delta_time: i32) {
+        let this = &self.state;
+        if this.configuring_row.get()
+            && this.holding_input.get()
+            && GUI_INPUT_CONFIG_LIST[this.held_input_id.get()].skippable
+        {
+            let prev_sec = this.held_time.get() / 1000;
+            this.held_time.set(this.held_time.get() + delta_time);
+            let cur_sec = this.held_time.get() / 1000;
+
+            if this.held_time.get() >= HOLD_TO_SKIP_MS {
+                set_not_defined(&this.mappings[this.held_input_id.get()]);
+                this.clear_assignment(this.held_input_id.get());
+                this.holding_input.set(false);
+                this.row_done();
+            } else if prev_sec != cur_sec {
+                // ES quirk: with a 1 s hold, a second boundary is only
+                // crossed when the hold is over, so this never shows
+                // crossed the second boundary, update text
+                let mut text = this.mappings[this.held_input_id.get()].borrow_mut();
+                text.set_text(&format!(
+                    "HOLD FOR {}S TO SKIP",
+                    HOLD_TO_SKIP_MS / 1000 - cur_sec
+                ));
+                text.set_color(0x777777FF);
+            }
+        }
+    }
+}
+
+impl State {
+    /// The body of the row input handler (`row.input_handler` lambda).
+    fn row_input(
+        self: &Rc<Self>,
+        i: usize,
+        mapping: &Rc<RefCell<TextComponent>>,
+        config: &InputConfig,
+        input: Input,
+    ) -> bool {
+        // ignore input not from our target device
+        if !std::ptr::eq(config, Rc::as_ptr(&self.target_config)) {
+            return false;
+        }
+
+        // if we're not configuring, start configuring when A is pressed
+        if !self.configuring_row.get() {
+            if config.is_mapped_to("a", input) && input.value != 0 {
+                // the list is dispatching this input
+                let list = self.list.clone();
+                window::defer(move || list.borrow_mut().stop_scrolling(false));
+                self.configuring_row.set(true);
+                set_press(mapping);
+                return true;
+            }
+
+            // we're not configuring and they didn't press A to start, so ignore this
+            return false;
+        }
+
+        // apply filtering for quirks related to trigger mapping
+        if self.filter_trigger(input, config, i) {
+            return false;
+        }
+
+        // we are configuring
+        if input.value != 0 {
+            // input down
+            // if we're already holding something, ignore this, otherwise plan to map this input
+            if self.holding_input.get() {
+                return true;
+            }
+
+            self.holding_input.set(true);
+            self.held_input.set(input);
+            self.held_time.set(0);
+            self.held_input_id.set(i);
+
+            true
+        } else {
+            // input up
+            // make sure we were holding something and we let go of what we were previously holding
+            let held = self.held_input.get();
+            if !self.holding_input.get()
+                || held.device != input.device
+                || held.id != input.id
+                || held.r#type != input.r#type
+            {
+                return true;
+            }
+
+            self.holding_input.set(false);
+
+            if self.assign(held, i) {
+                // if successful, move cursor/stop configuring - if not, we'll just try again
+                // (rowDone moves the list's and the grid's cursors: they are
+                // dispatching this input)
+                let this = Rc::downgrade(self);
+                window::defer(move || {
+                    if let Some(this) = this.upgrade() {
+                        this.row_done();
+                    }
+                });
+            }
+
+            true
+        }
+    }
+
+    /// `rowDone`: move cursor to the next thing if we're configuring all,
+    /// or come out of "configure mode" if we were only configuring one row
+    fn row_done(&self) {
+        if self.configuring_all.get() {
+            let moved = self.list.borrow_mut().move_cursor(1);
+            if !moved {
+                // try to move to the next one
+                // at bottom of list, done
+                self.configuring_all.set(false);
+                self.configuring_row.set(false);
+                self.grid.borrow_mut().move_cursor(Vec2i::new(0, 1));
+            } else {
+                // on another one
+                let cursor = self.list.borrow().get_cursor_id() as usize;
+                set_press(&self.mappings[cursor]);
+            }
+        } else {
+            // only configuring one row, so stop
+            self.configuring_row.set(false);
+        }
+    }
+}
+
+/// `setPress`: set text to "PRESS ANYTHING" + not greyed out.
+fn set_press(text: &Rc<RefCell<TextComponent>>) {
+    let mut text = text.borrow_mut();
+    text.set_text("PRESS ANYTHING");
+    text.set_color(0x656565FF);
+}
+
+/// `setNotDefined`: set text to -NOT DEFINED- + greyed out.
+fn set_not_defined(text: &Rc<RefCell<TextComponent>>) {
+    let mut text = text.borrow_mut();
+    text.set_text("-NOT DEFINED-");
+    text.set_color(0x999999FF);
+}
+
+/// `setAssignedTo`: set text to "BUTTON 2"/"AXIS 2+", etc.
+fn set_assigned_to(text: &Rc<RefCell<TextComponent>>, input: Input) {
+    let mut text = text.borrow_mut();
+    text.set_text(&string_util::to_upper(&input.string()));
+    text.set_color(0x777777FF);
+}
+
+/// `error`: set text to "msg" + not greyed out.
+///
+/// ES quirk: `msg` is ignored, the text is always "ALREADY TAKEN".
+fn error(text: &Rc<RefCell<TextComponent>>, _msg: &str) {
+    let mut text = text.borrow_mut();
+    text.set_text("ALREADY TAKEN");
+    text.set_color(0x656565FF);
+}
+
+impl State {
+    /// `assign`.
+    fn assign(&self, mut input: Input, input_id: usize) -> bool {
+        // input is from InputConfig* mTargetConfig
+
+        // if this input is mapped to something other than "nothing" or the current row, error
+        // (if it's the same as what it was before, allow it)
+        let name = GUI_INPUT_CONFIG_LIST[input_id].name;
+        if !self.target_config.get_mapped_to(input).is_empty()
+            && !self.target_config.is_mapped_to(name, input)
+            && name != "HotKeyEnable"
+        {
+            error(&self.mappings[input_id], "Already mapped!");
+            return false;
+        }
+
+        set_assigned_to(&self.mappings[input_id], input);
+
+        input.configured = true;
+        self.target_config.map_input(name, input);
+
+        log::info!("  Mapping [{}] -> {name}", input.string());
+
+        true
+    }
+
+    /// `clearAssignment`.
+    fn clear_assignment(&self, input_id: usize) {
+        self.target_config
+            .unmap_input(GUI_INPUT_CONFIG_LIST[input_id].name);
+    }
+
+    /// `filterTrigger`.
+    #[cfg(target_os = "linux")]
+    fn filter_trigger(&self, input: Input, config: &InputConfig, input_id: usize) -> bool {
+        // on Linux, some gamepads return both an analog axis and a digital button for the trigger;
+        // we want the analog axis only, so this function removes the button press event
+        let name = config.get_device_name();
+        let is_playstation =
+            // match PlayStation joystick with 6 axes only
+            name.contains("PLAYSTATION")
+            || name.contains("Sony Interactive") // Official dualshock 4
+            || name.contains("PS3 Ga")
+            || name.contains("PS(R) Ga")
+            // BigBen kid's PS3 gamepad 146b:0902, matched on SDL GUID because its name "Bigben Interactive Bigben Game Pad" may be too generic
+            || config.get_device_guid_string() == "030000006b1400000209000011010000";
+        let is_anbernic = config.get_device_guid_string() == "03004ab1020500000913000010010000"; // Anbernic RG P01 has same issue
+
+        if (is_playstation || is_anbernic)
+            && input_manager::get_axis_count_by_device(config.get_device_id()) == 6
+        {
+            // digital triggers are unwanted
+            if ((is_playstation && (input.id == 6 || input.id == 7))
+                || (is_anbernic && (input.id == 8 || input.id == 9)))
+                && input.r#type == InputType::Button
+            {
+                self.holding_input.set(false);
+                return true;
+            }
+        }
+
+        let generic_trigger = !is_anbernic && (input.id == 2 || input.id == 5);
+        let anbernic_trigger = is_anbernic && (input.id == 4 || input.id == 5);
+        // ignore negative pole for axes only when triggers are being configured
+        if input.r#type == InputType::Axis && (generic_trigger || anbernic_trigger) {
+            if GUI_INPUT_CONFIG_LIST[input_id].name.contains("Trigger") {
+                if input.value == 1 {
+                    self.skip_axis.set(true);
+                } else if input.value == -1 {
+                    return true;
+                }
+            } else if self.skip_axis.get() {
+                self.skip_axis.set(false);
+                return true;
+            }
+        }
+
+        false
+    }
+
+    /// `filterTrigger`: only Linux filters.
+    #[cfg(not(target_os = "linux"))]
+    fn filter_trigger(&self, _input: Input, _config: &InputConfig, _input_id: usize) -> bool {
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests;

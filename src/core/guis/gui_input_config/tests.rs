@@ -1,0 +1,555 @@
+//! Characterization tests of the `GuiInputConfig` port: a fake event
+//! source plays SDL's joysticks, inputs go through `window::input` and the
+//! result is read back from `es_input.cfg`.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use super::*;
+use crate::core::backend::hat;
+use crate::core::backend::keycodes::{SDLK_DOWN, SDLK_RETURN};
+use crate::core::backend::{Event, EventSource, JoystickId, JoystickInfo};
+use crate::core::components::test_util;
+use crate::core::utils::file_system_util::set_home_path;
+
+const XBOX_GUID: &str = "030003f05e0400008e02000014010000";
+
+/// SDL's joystick API with a fixed set of pads.
+struct FakeSource(Vec<JoystickInfo>);
+
+impl EventSource for FakeSource {
+    fn poll_event(&mut self) -> Option<Event> {
+        None
+    }
+    fn wait_event_timeout(&mut self, _timeout_ms: i32) -> Option<Event> {
+        None
+    }
+    fn num_joysticks(&mut self) -> i32 {
+        self.0.len() as i32
+    }
+    fn open_joystick(&mut self, device_index: i32) -> Option<JoystickInfo> {
+        self.0.get(device_index as usize).cloned()
+    }
+    fn close_joystick(&mut self, _id: JoystickId) {}
+    fn joystick_axis(&mut self, _id: JoystickId, _axis: i32) -> i16 {
+        0
+    }
+    fn mod_state(&mut self) -> u16 {
+        0
+    }
+    fn set_text_input(&mut self, _enabled: bool) {}
+}
+
+fn pad(instance_id: JoystickId, name: &str, guid: &str) -> JoystickInfo {
+    JoystickInfo {
+        instance_id,
+        name: name.to_owned(),
+        guid: guid.to_owned(),
+        num_axes: 6,
+        num_buttons: 11,
+        num_hats: 1,
+        vendor: 0x045e,
+        product: 0x028e,
+    }
+}
+
+fn xbox(instance_id: JoystickId) -> JoystickInfo {
+    pad(instance_id, "Xbox 360 Controller", XBOX_GUID)
+}
+
+/// A home folder with `es_input.cfg` = `cfg` (if any), and the input
+/// manager started with `pads`.
+fn setup(cfg: Option<&str>, pads: Vec<JoystickInfo>) -> tempfile::TempDir {
+    test_util::screen();
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join(".emulationstation")).unwrap();
+    if let Some(cfg) = cfg {
+        std::fs::write(dir.path().join(".emulationstation/es_input.cfg"), cfg).unwrap();
+    }
+    set_home_path(dir.path().to_str().unwrap());
+    input_manager::init(Box::new(FakeSource(pads)));
+    clear_stack();
+    dir
+}
+
+fn clear_stack() {
+    while let Some(id) = window::peek_gui_id() {
+        window::remove_gui(id);
+    }
+    window::flush_deferred();
+}
+
+fn config_file() -> String {
+    std::fs::read_to_string(input_manager::get_config_path()).unwrap()
+}
+
+type Log = Rc<RefCell<Vec<String>>>;
+
+/// Pushes the GUI; the callback logs the stack size when it runs.
+fn push(target: &Rc<InputConfig>, reconfigure_all: bool, log: &Log) -> GuiRef {
+    let l = log.clone();
+    let gui = gui_component::make(GuiInputConfig::new(
+        target.clone(),
+        reconfigure_all,
+        Some(Rc::new(move || {
+            l.borrow_mut()
+                .push(format!("ok stack={}", window::get_gui_stack_size()));
+        })),
+    ));
+    window::push_gui(gui.clone());
+    window::flush_deferred();
+    gui
+}
+
+type GuiRef = Rc<RefCell<GuiInputConfig>>;
+
+fn button(id: i32, value: i32) -> Input {
+    Input::new(0, InputType::Button, id, value, false)
+}
+
+fn axis(id: i32, value: i32) -> Input {
+    Input::new(0, InputType::Axis, id, value, false)
+}
+
+fn hat_input(value: u8) -> Input {
+    Input::new(0, InputType::Hat, 0, i32::from(value), false)
+}
+
+/// Press then release.
+fn tap(cfg: &InputConfig, input: Input) {
+    window::input(cfg, input);
+    let mut up = input;
+    up.value = 0;
+    window::input(cfg, up);
+}
+
+fn text(gui: &GuiRef, row: usize) -> String {
+    gui.borrow().mappings()[row].borrow().text().to_owned()
+}
+
+fn cursor(gui: &GuiRef) -> i32 {
+    gui.borrow().list().borrow().get_cursor_id()
+}
+
+fn subtitle_opacity(gui: &GuiRef) -> u8 {
+    gui.borrow().subtitle2().borrow().get_opacity()
+}
+
+/// The Xbox 360 pad of the input manager tests, as the configuration
+/// screen maps it: d-pad on the hat, triggers and sticks on axes.
+fn map_xbox(cfg: &InputConfig, gui: &GuiRef) {
+    let inputs = [
+        hat_input(hat::UP),
+        hat_input(hat::DOWN),
+        hat_input(hat::LEFT),
+        hat_input(hat::RIGHT),
+        button(7, 1), // start
+        button(6, 1), // select
+        button(0, 1), // a
+        button(1, 1), // b
+        button(2, 1), // x
+        button(3, 1), // y
+        button(4, 1), // left shoulder
+        button(5, 1), // right shoulder
+        axis(2, 1),   // left trigger
+        axis(5, 1),   // right trigger
+        button(9, 1),
+        button(10, 1),
+        axis(1, -1),
+        axis(1, 1),
+        axis(0, -1),
+        axis(0, 1),
+        axis(4, -1),
+        axis(4, 1),
+        axis(3, -1),
+        axis(3, 1),
+        button(8, 1), // hotkey enable
+    ];
+    for (row, input) in inputs.into_iter().enumerate() {
+        assert_eq!(cursor(gui), row as i32);
+        assert_eq!(text(gui, row), "PRESS ANYTHING");
+        tap(cfg, input);
+        assert_eq!(text(gui, row), string_util::to_upper(&input.string()));
+    }
+}
+
+const XBOX_360: &str = "\t<inputConfig type=\"joystick\" deviceName=\"Xbox 360 Controller\" vendorId=\"1118\" productId=\"654\" deviceGUID=\"030003f05e0400008e02000014010000\">
+\t\t<input name=\"a\" type=\"button\" id=\"0\" value=\"1\" />
+\t\t<input name=\"b\" type=\"button\" id=\"1\" value=\"1\" />
+\t\t<input name=\"down\" type=\"hat\" id=\"0\" value=\"4\" />
+\t\t<input name=\"hotkeyenable\" type=\"button\" id=\"8\" value=\"1\" />
+\t\t<input name=\"left\" type=\"hat\" id=\"0\" value=\"8\" />
+\t\t<input name=\"leftanalogdown\" type=\"axis\" id=\"1\" value=\"1\" />
+\t\t<input name=\"leftanalogleft\" type=\"axis\" id=\"0\" value=\"-1\" />
+\t\t<input name=\"leftanalogright\" type=\"axis\" id=\"0\" value=\"1\" />
+\t\t<input name=\"leftanalogup\" type=\"axis\" id=\"1\" value=\"-1\" />
+\t\t<input name=\"leftshoulder\" type=\"button\" id=\"4\" value=\"1\" />
+\t\t<input name=\"leftthumb\" type=\"button\" id=\"9\" value=\"1\" />
+\t\t<input name=\"lefttrigger\" type=\"axis\" id=\"2\" value=\"1\" />
+\t\t<input name=\"right\" type=\"hat\" id=\"0\" value=\"2\" />
+\t\t<input name=\"rightanalogdown\" type=\"axis\" id=\"4\" value=\"1\" />
+\t\t<input name=\"rightanalogleft\" type=\"axis\" id=\"3\" value=\"-1\" />
+\t\t<input name=\"rightanalogright\" type=\"axis\" id=\"3\" value=\"1\" />
+\t\t<input name=\"rightanalogup\" type=\"axis\" id=\"4\" value=\"-1\" />
+\t\t<input name=\"rightshoulder\" type=\"button\" id=\"5\" value=\"1\" />
+\t\t<input name=\"rightthumb\" type=\"button\" id=\"10\" value=\"1\" />
+\t\t<input name=\"righttrigger\" type=\"axis\" id=\"5\" value=\"1\" />
+\t\t<input name=\"select\" type=\"button\" id=\"6\" value=\"1\" />
+\t\t<input name=\"start\" type=\"button\" id=\"7\" value=\"1\" />
+\t\t<input name=\"up\" type=\"hat\" id=\"0\" value=\"1\" />
+\t\t<input name=\"x\" type=\"button\" id=\"2\" value=\"1\" />
+\t\t<input name=\"y\" type=\"button\" id=\"3\" value=\"1\" />
+\t</inputConfig>
+";
+
+/// `es_input.cfg` holding only `entry`.
+fn file_with(entry: &str) -> String {
+    format!("<?xml version=\"1.0\"?>\n<inputList>\n{entry}</inputList>\n")
+}
+
+#[test]
+fn full_mapping_flow_writes_es_input_cfg() {
+    let _lock = test_util::settings_lock();
+    let _dir = setup(None, vec![xbox(0)]);
+    let target = input_manager::get_input_config_by_device(0).unwrap();
+    // reconfiguring everything starts from scratch
+    target.map_input("a", Input::new(0, InputType::Button, 3, 1, true));
+    let log = Log::default();
+    let gui = push(&target, true, &log);
+    assert!(!target.is_configured());
+
+    // the first row waits for an input; "hold to skip" is hidden on the
+    // d-pad rows
+    assert_eq!(text(&gui, 0), "PRESS ANYTHING");
+    assert_eq!(text(&gui, 1), "-NOT DEFINED-");
+    assert_eq!(subtitle_opacity(&gui), 0);
+
+    // an input already mapped to another row is refused
+    tap(&target, hat_input(hat::UP));
+    assert_eq!(cursor(&gui), 1);
+    tap(&target, hat_input(hat::UP));
+    assert_eq!(text(&gui, 1), "ALREADY TAKEN");
+    assert_eq!(cursor(&gui), 1);
+    // a release without a press, or of another input, does nothing
+    window::input(&target, button(3, 0));
+    assert_eq!(text(&gui, 1), "ALREADY TAKEN");
+    window::input(&target, button(3, 1));
+    window::input(&target, button(2, 0));
+    window::input(&target, button(2, 1)); // ignored: already holding
+    window::input(&target, button(3, 0));
+    assert_eq!(text(&gui, 1), "BUTTON 3");
+    assert_eq!(cursor(&gui), 2);
+    // start over: the hat is free again once "down" is remapped below
+    target.clear();
+
+    // inputs from other devices are ignored
+    let keyboard = input_manager::get_input_config_by_device(DEVICE_KEYBOARD).unwrap();
+    tap(
+        &keyboard,
+        Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_RETURN, 1, false),
+    );
+    assert_eq!(cursor(&gui), 2);
+    drop(gui);
+    clear_stack();
+
+    let gui = push(&target, true, &log);
+    map_xbox(&target, &gui);
+    // "hold to skip" shows on skippable rows
+    assert_eq!(subtitle_opacity(&gui), 255);
+
+    // past the last row: configuration is over, the OK button is selected
+    assert_eq!(cursor(&gui), 24);
+    assert_eq!(gui.borrow().grid().borrow().cursor(), Vec2i::new(0, 6));
+    assert!(log.borrow().is_empty());
+
+    // OK: saved, then the callback, then `delete this`
+    tap(&target, button(0, 1));
+    assert_eq!(*log.borrow(), ["ok stack=1"]);
+    assert_eq!(window::get_gui_stack_size(), 0);
+    assert_eq!(config_file(), file_with(XBOX_360));
+
+    drop(input_manager::deinit());
+}
+
+#[test]
+fn hold_to_skip() {
+    let _lock = test_util::settings_lock();
+    let _dir = setup(None, vec![xbox(0)]);
+    let target = input_manager::get_input_config_by_device(0).unwrap();
+    let log = Log::default();
+    let gui = push(&target, true, &log);
+
+    // a d-pad row can't be skipped: holding maps the input on release
+    window::input(&target, hat_input(hat::UP));
+    window::update(5000);
+    assert_eq!(text(&gui, 0), "PRESS ANYTHING");
+    window::input(&target, hat_input(0));
+    assert_eq!(text(&gui, 0), "HAT 0 UP");
+    for v in [hat::DOWN, hat::LEFT, hat::RIGHT] {
+        tap(&target, hat_input(v));
+    }
+
+    // "Start" is skippable: one second of holding skips it
+    assert_eq!(cursor(&gui), 4);
+    target.map_input("start", Input::new(0, InputType::Button, 7, 1, true));
+    window::input(&target, button(7, 1));
+    window::update(500);
+    // ES quirk: the "HOLD FOR nS TO SKIP" countdown never shows
+    assert_eq!(text(&gui, 4), "PRESS ANYTHING");
+    window::update(499);
+    assert_eq!(cursor(&gui), 4);
+    window::update(1);
+    assert_eq!(text(&gui, 4), "-NOT DEFINED-");
+    assert_eq!(cursor(&gui), 5);
+    assert_eq!(text(&gui, 5), "PRESS ANYTHING");
+    // the skipped row is unmapped
+    assert_eq!(target.get_input_by_name("start"), None);
+    // releasing the skipping button does nothing more
+    window::input(&target, button(7, 0));
+    assert_eq!(text(&gui, 5), "PRESS ANYTHING");
+
+    clear_stack();
+    drop(input_manager::deinit());
+}
+
+/// A pad already mapped except for the hotkey.
+const XBOX_NO_HOTKEY: &str = "\t<inputConfig type=\"joystick\" deviceName=\"Xbox 360 Controller\" deviceGUID=\"030003f05e0400008e02000014010000\">
+\t\t<input name=\"a\" type=\"button\" id=\"0\" value=\"1\" />
+\t\t<input name=\"b\" type=\"button\" id=\"1\" value=\"1\" />
+\t\t<input name=\"down\" type=\"hat\" id=\"0\" value=\"4\" />
+\t\t<input name=\"select\" type=\"button\" id=\"6\" value=\"1\" />
+\t\t<input name=\"up\" type=\"hat\" id=\"0\" value=\"1\" />
+\t</inputConfig>
+";
+
+/// Scrolls past the last row to the OK button and presses it.
+fn press_ok(target: &InputConfig, gui: &GuiRef) {
+    for _ in 0..25 {
+        tap(target, hat_input(hat::DOWN));
+    }
+    assert_eq!(cursor(gui), 24);
+    assert_eq!(gui.borrow().grid().borrow().cursor(), Vec2i::new(0, 6));
+    tap(target, button(0, 1));
+}
+
+#[test]
+fn missing_hotkey_asks_to_use_select() {
+    let _lock = test_util::settings_lock();
+    let _dir = setup(Some(&file_with(XBOX_NO_HOTKEY)), vec![xbox(0)]);
+    let target = input_manager::get_input_config_by_device(0).unwrap();
+    let log = Log::default();
+
+    // YES: the hotkey is Select
+    let gui = push(&target, false, &log);
+    // not reconfiguring: the rows don't show the current mapping
+    assert_eq!(text(&gui, 0), "-NOT DEFINED-");
+    press_ok(&target, &gui);
+    assert_eq!(window::get_gui_stack_size(), 2);
+    assert!(log.borrow().is_empty());
+    // the message box's YES is selected
+    tap(&target, button(0, 1));
+    assert_eq!(*log.borrow(), ["ok stack=1"]);
+    assert_eq!(window::get_gui_stack_size(), 0);
+    let file = config_file();
+    assert!(
+        file.contains("<input name=\"hotkeyenable\" type=\"button\" id=\"6\" value=\"1\" />"),
+        "{file}"
+    );
+
+    // NO (B is the message box's accelerator): a keyboard key 0
+    std::fs::write(input_manager::get_config_path(), file_with(XBOX_NO_HOTKEY)).unwrap();
+    target.unmap_input("hotkeyenable");
+    log.borrow_mut().clear();
+    let gui = push(&target, false, &log);
+    press_ok(&target, &gui);
+    tap(&target, button(1, 1));
+    assert_eq!(*log.borrow(), ["ok stack=1"]);
+    let file = config_file();
+    assert!(
+        file.contains("<input name=\"hotkeyenable\" type=\"key\" id=\"0\" value=\"1\" />"),
+        "{file}"
+    );
+
+    // ES quirk: YES without a Select mapping maps an invalid input, which
+    // is not saved
+    target.unmap_input("hotkeyenable");
+    target.unmap_input("select");
+    let gui = push(&target, false, &log);
+    press_ok(&target, &gui);
+    tap(&target, button(0, 1));
+    assert!(!config_file().contains("hotkeyenable"));
+    assert_eq!(target.get_input_by_name("hotkeyenable"), None);
+
+    // a hotkey already set: OK saves at once
+    target.map_input("hotkeyenable", Input::new(0, InputType::Button, 8, 1, true));
+    log.borrow_mut().clear();
+    let gui = push(&target, false, &log);
+    press_ok(&target, &gui);
+    assert_eq!(*log.borrow(), ["ok stack=1"]);
+    assert_eq!(window::get_gui_stack_size(), 0);
+
+    drop(input_manager::deinit());
+}
+
+#[test]
+fn single_row_reconfiguration() {
+    let _lock = test_util::settings_lock();
+    let _dir = setup(Some(&file_with(XBOX_NO_HOTKEY)), vec![xbox(0)]);
+    let target = input_manager::get_input_config_by_device(0).unwrap();
+    let log = Log::default();
+    let gui = push(&target, false, &log);
+
+    // not configuring: only A starts; other inputs scroll the list
+    tap(&target, button(1, 1));
+    assert_eq!(text(&gui, 0), "-NOT DEFINED-");
+    tap(&target, button(0, 1));
+    assert_eq!(text(&gui, 0), "PRESS ANYTHING");
+    // the input mapped to this row is accepted again
+    tap(&target, hat_input(hat::UP));
+    assert_eq!(text(&gui, 0), "HAT 0 UP");
+    // one row only: the cursor stays, configuration stops
+    assert_eq!(cursor(&gui), 0);
+    tap(&target, hat_input(hat::DOWN));
+    assert_eq!(cursor(&gui), 1);
+    assert_eq!(text(&gui, 1), "-NOT DEFINED-");
+
+    // an input mapped to another row is refused, until a free one
+    tap(&target, button(0, 1));
+    tap(&target, button(1, 1));
+    assert_eq!(text(&gui, 1), "ALREADY TAKEN");
+    tap(&target, button(9, 1));
+    assert_eq!(text(&gui, 1), "BUTTON 9");
+    assert_eq!(
+        target.get_input_by_name("down"),
+        Some(Input::new(0, InputType::Button, 9, 1, true))
+    );
+
+    // the hotkey row accepts an input mapped elsewhere ("down" is now
+    // button 9)
+    for _ in 0..23 {
+        tap(&target, button(9, 1));
+    }
+    assert_eq!(cursor(&gui), 24);
+    tap(&target, button(0, 1));
+    tap(&target, button(6, 1));
+    assert_eq!(text(&gui, 24), "BUTTON 6");
+    assert_eq!(
+        target.get_input_by_name("hotkeyenable"),
+        Some(Input::new(0, InputType::Button, 6, 1, true))
+    );
+
+    clear_stack();
+    drop(input_manager::deinit());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn trigger_filters() {
+    let _lock = test_util::settings_lock();
+    let _dir = setup(
+        None,
+        vec![pad(0, "Sony PLAYSTATION(R)3 Controller", "ps3"), xbox(1)],
+    );
+    let ps3 = input_manager::get_input_config_by_device(0).unwrap();
+    let log = Log::default();
+    let gui = push(&ps3, true, &log);
+
+    // a PlayStation pad with 6 axes: its digital triggers (buttons 6 and
+    // 7) are dropped, and drop a held input
+    window::input(&ps3, button(0, 1));
+    tap(&ps3, button(6, 1));
+    window::input(&ps3, button(0, 0));
+    assert_eq!(text(&gui, 0), "PRESS ANYTHING");
+    for v in [hat::UP, hat::DOWN, hat::LEFT, hat::RIGHT] {
+        tap(&ps3, hat_input(v));
+    }
+    for b in [9, 8, 0, 1, 2, 3, 4, 5] {
+        tap(&ps3, Input::new(0, InputType::Button, b, 1, false));
+    }
+    assert_eq!(cursor(&gui), 12);
+
+    // trigger rows ignore the negative pole of axes 2 and 5
+    tap(&ps3, axis(2, -1));
+    assert_eq!(text(&gui, 12), "PRESS ANYTHING");
+    tap(&ps3, axis(2, 1));
+    assert_eq!(text(&gui, 12), "AXIS 2+");
+    tap(&ps3, axis(5, 1));
+    assert_eq!(text(&gui, 13), "AXIS 5+");
+    tap(&ps3, button(10, 1));
+    tap(&ps3, button(11, 1));
+
+    // after a trigger, the next axis 2 / 5 event of another row is dropped
+    // once
+    assert_eq!(cursor(&gui), 16);
+    window::input(&ps3, axis(5, -1));
+    window::input(&ps3, axis(5, 0));
+    assert_eq!(text(&gui, 16), "PRESS ANYTHING");
+    tap(&ps3, axis(1, -1));
+    assert_eq!(text(&gui, 16), "AXIS 1-");
+    clear_stack();
+
+    // another pad keeps its digital triggers
+    let xbox = input_manager::get_input_config_by_device(1).unwrap();
+    let gui = push(&xbox, true, &log);
+    tap(&xbox, Input::new(1, InputType::Button, 6, 1, false));
+    assert_eq!(text(&gui, 0), "BUTTON 6");
+
+    clear_stack();
+    drop(input_manager::deinit());
+}
+
+#[test]
+fn layout_and_titles() {
+    let _lock = test_util::settings_lock();
+    let _dir = setup(None, vec![xbox(0), xbox(3)]);
+    let log = Log::default();
+
+    let titles = [
+        (DEVICE_KEYBOARD, "KEYBOARD"),
+        (DEVICE_CEC, "CEC"),
+        (0, "GAMEPAD 1"),
+        (3, "GAMEPAD 4"),
+    ];
+    for (device, title) in titles {
+        let target = input_manager::get_input_config_by_device(device).unwrap();
+        let gui = GuiInputConfig::new(target, false, None);
+        assert_eq!(gui.subtitle1.borrow().text(), title);
+    }
+
+    let target = input_manager::get_input_config_by_device(0).unwrap();
+    let gui = push(&target, false, &log);
+    let g = gui.borrow();
+    assert_eq!(g.get_size(), Vec2::new(768.0, 540.0));
+    assert_eq!(g.get_position(), Vec3::new(256.0, 90.0, 0.0));
+    assert_eq!(g.list().borrow().size(), 25);
+    let row_h = g.list().borrow().get_row_height(0);
+    let grid = g.grid().borrow();
+    assert!((grid.get_row_height(5) - (row_h * 5.0 + 2.0)).abs() < 1e-3);
+    assert!((grid.get_row_height(1) - font_height(&g.title) * 0.75).abs() < 1e-3);
+    assert!((grid.get_row_height(6) - g.button_grid.borrow().get_size().y).abs() < 1e-3);
+    // the list has the focus; no help prompts of its own
+    assert_eq!(grid.cursor(), Vec2i::new(0, 5));
+    drop(grid);
+    drop(g);
+    assert!(gui.borrow_mut().get_help_prompts().is_empty());
+    // the busy animation is sized but never drawn
+    assert_eq!(gui.borrow().busy_anim.get_size(), Vec2::new(768.0, 540.0));
+    assert_eq!(gui.borrow().base().get_child_count(), 2);
+
+    // keyboard: arrows move the list when not configuring
+    let keyboard = input_manager::get_input_config_by_device(DEVICE_KEYBOARD).unwrap();
+    keyboard.map_input(
+        "down",
+        Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_DOWN, 1, true),
+    );
+    clear_stack();
+    let gui = push(&keyboard, false, &log);
+    tap(
+        &keyboard,
+        Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_DOWN, 1, false),
+    );
+    assert_eq!(cursor(&gui), 1);
+
+    clear_stack();
+    drop(input_manager::deinit());
+}
