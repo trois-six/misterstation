@@ -325,6 +325,14 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
                     return Err("OpenGL renderer not compiled in (feature `gl`)".into());
                 }
             }
+            RendererKind::OpenGlLegacy => {
+                return Err(
+                    "legacy OpenGL renderer not compiled in (features `gl14` / `gles1`)".into(),
+                );
+            }
+            RendererKind::Vulkan => {
+                return Err("Vulkan renderer not compiled in (feature `vulkan`)".into());
+            }
             RendererKind::Software => {
                 let mut display = SdlDisplay::open(config, false, |_| {})?;
                 display.set_icon();

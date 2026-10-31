@@ -24,6 +24,12 @@ sdl-bundled = ["sdl", "sdl2/bundled", "sdl2/static-link"]
 gl = ["sdl", "dep:glow"]
 # OpenGL ES 2.0 context instead of desktop GL 2.1 (Renderer_GLES20).
 gles = ["gl"]
+# Fixed-function OpenGL 1.4 renderer (Renderer_GL14 equivalent).
+gl14 = ["sdl"]
+# Fixed-function OpenGL ES 1.0 renderer (Renderer_GLES10 equivalent).
+gles1 = ["sdl"]
+# Vulkan renderer through SDL2 (not part of ES).
+vulkan = ["sdl"]
 # ES's HAVE_LIBCEC build: CEC remote input through the system libCEC (>= 4,
 # found with pkg-config, Debian: libcec-dev). Not available on MiSTer.
 cec = ["dep:pkg-config"]

@@ -134,6 +134,11 @@ pub enum RendererKind {
     Software,
     /// OpenGL 2.1 / GLES 2.0 through SDL2, like ES.
     OpenGl,
+    /// Fixed-function OpenGL 1.4 / OpenGL ES 1.0 through SDL2
+    /// (`Renderer_GL14` / `Renderer_GLES10`, features `gl14` / `gles1`).
+    OpenGlLegacy,
+    /// Vulkan through SDL2 (feature `vulkan`; not part of ES).
+    Vulkan,
 }
 
 /// Which platform provides the display and the input.
