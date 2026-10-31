@@ -44,7 +44,7 @@ sources:
 |---|---|---|
 | Mouse and window events are dropped by the SDL source[^backend-sdl-gl] | Any SDL event resets the power-saver timer in `main.cpp` | Add an `Event::Other` variant and forward it |
 | `BackgroundJoystickInput` not passed to SDL[^backend-sdl-gl] | Sets `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS` | Add the flag to `VideoConfig` |
-| `--video` / `--renderer` command-line options not parsed yet[^mister] | n/a (new options) | Parse them in `es_main` alongside ES's options |
+| `--video` / `--renderer` command-line options not parsed yet[^mister] | n/a (new options) | Parse them in `es_main` alongside ES's options, incl. `gl-legacy` and `vulkan` renderer kinds |
 | `platform::quit_es` records a quit request instead of pushing `SDL_QUIT`[^core-utils] | `SDL_PushEvent(SDL_QUIT)` | Main loop polls `platform::take_pushed_quit_event()` |
 | MiSTer reclaim signal[^mister] | n/a | Main loop calls `install_reclaim_signal_handler()` and `take_reclaim_request()` |
 | Platform recreation around game launches[^app-data] | `SDL_Quit` / window recreation inside `launchGame` | `es_main` registers a `file_data::launch_platform::LaunchPlatform` implementation |
@@ -54,7 +54,6 @@ sources:
 
 | Gap | ES behavior | Fix |
 |---|---|---|
-| `Renderer_GL14` and `Renderer_GLES10` not ported | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers selected at build time | Port them as `gl14` / `gles1` backends |
 | Invalid `ScreenRotate` treated as 0[^backend-native] | Nothing visible (no projection set) | Reproduce: render nothing |
 | Window icon embedded in the binary[^backend-sdl-gl] | Loaded from `:/window_icon_256.png` through `ResourceManager` | Use `ResourceManager` once ported (wave 2) |
 | GL font atlas re-uploaded whole once per frame on change[^backend-sdl-gl] | `glTexSubImage2D` per glyph | Track dirty rectangles in `Texture` if profiling shows a cost |

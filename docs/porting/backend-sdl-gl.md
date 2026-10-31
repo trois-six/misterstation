@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T17:59:37Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T01:30:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -230,8 +230,8 @@ Behaviors kept on purpose:
   `SDL_IsTextInputActive()` backspace handling[^es-input].
 * `force` is ignored by the GL backend, which repaints every frame and
   always swaps like ES (with VSync, the swap is what paces the main loop).
-* The GLES 1.0 renderer (`Renderer_GLES10`[^es-gles10]) is not ported:
-  RetroPie builds use GL21 or GLES20.
+* The fixed-function renderers (`Renderer_GL14` and `Renderer_GLES10`[^es-gles10])
+  are a separate backend, see [the legacy OpenGL notes](/porting/backend-gl-legacy.md).
 
 # Verification
 

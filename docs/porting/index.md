@@ -17,6 +17,7 @@
 
 # Platform backends
 
+* [Fixed-function OpenGL 1.4 / GLES 1.0 backend](backend-gl-legacy.md) - How the legacy fixed-function renderer backend maps onto EmulationStation's Renderer_GL14 and Renderer_GLES10, how it is selected, its deviations and its verification on real GL contexts.
 * [Native backends: fbdev, evdev, desktop window](backend-native.md) - How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 * [SDL2 and OpenGL backends](backend-sdl-gl.md) - How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 

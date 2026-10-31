@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T01:30:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -150,8 +150,12 @@ display list; `swap_buffers()` hands it to the selected backend:
   box-filtered mip levels.
 * `gl` (feature): OpenGL 2.1 / GLES 2.0 through SDL2, like
   `Renderer_GL21` / `Renderer_GLES20`.
+* `gl14` / `gles1` (features): fixed-function OpenGL 1.4 / OpenGL ES 1.0
+  through SDL2, like `Renderer_GL14` / `Renderer_GLES10`.
+* `vulkan` (feature): Vulkan through SDL2, an addition to ES producing the
+  same pixels as the other backends.
 
-The renderer is chosen at startup (`--renderer software|gl`, setting
+The renderer is chosen at startup (`--renderer software|gl|gl-legacy|vulkan`, setting
 `Renderer`), the platform with `--video fbdev|sdl|desktop` (setting
 `VideoDriver`).
 
