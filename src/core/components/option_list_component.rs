@@ -1,1 +1,772 @@
-//! Port of `es-core/src/components/OptionListComponent`. TODO: not ported yet.
+//! Port of `es-core/src/components/OptionListComponent.h`.
+//!
+//! Used to display a list of options.
+//! Can select one or multiple options.
+//!
+//! ```text
+//! if !multiSelect
+//! * <- curEntry ->
+//!
+//! always
+//! * press a -> open full list
+//! ```
+//!
+//! ES always creates it with `std::make_shared`; [`OptionListComponent::new`]
+//! returns the shared handle too, because its popup (`OptionListPopup`,
+//! which ES gives a raw `mParent` pointer) keeps a weak reference to it.
+//! The popup's row handlers capture that weak reference and the entry
+//! index (ES captures a reference to the entry).
+//!
+//! `mParent->onSizeChanged()` (the "no on child size changed callback"
+//! hack) goes through
+//! [`component_list::notify_parent_size_changed`].
+
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+use super::component_list::{self, ComponentListRow};
+use super::image_component::ImageComponent;
+use super::menu_component::MenuComponent;
+use super::text_component::TextComponent;
+use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
+use crate::core::help_prompt::HelpPrompt;
+use crate::core::input_config::{Input, InputConfig};
+use crate::core::renderer;
+use crate::core::resources::font::{
+    Alignment, DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, Font, font_size_medium,
+};
+use crate::core::utils::string_util;
+use crate::core::window;
+
+pub const CHECKED_PATH: &str = ":/checkbox_checked.svg";
+pub const UNCHECKED_PATH: &str = ":/checkbox_unchecked.svg";
+
+/// `OptionListComponent::OptionListData`.
+struct OptionListData<T> {
+    name: String,
+    object: T,
+    selected: bool,
+}
+
+/// `OptionListComponent::OptionListPopup` (only its constructor depends
+/// on `T`).
+struct OptionListPopup {
+    base: GuiComponentBase,
+    menu: Rc<RefCell<MenuComponent>>,
+}
+
+impl OptionListPopup {
+    /// `OptionListPopup(window, parent, title)`.
+    fn new<T: Clone + 'static>(parent: &OptionListComponent<T>, title: &str) -> Self {
+        let mut base = GuiComponentBase::new();
+        let id = base.id();
+        let mut menu = MenuComponent::new(title);
+        let multi_select = parent.multi_select;
+
+        let font = Font::get(font_size_medium() as i32, Font::get_default_path());
+        let mut row = ComponentListRow::new();
+
+        // for select all/none
+        let mut checkboxes: Vec<Rc<RefCell<ImageComponent>>> = Vec::new();
+
+        for (i, it) in parent.entries.iter().enumerate() {
+            row.elements.clear();
+            row.add_element(
+                gui_component::make(TextComponent::with_text(
+                    &string_util::to_upper(&it.name),
+                    font.clone(),
+                    0x777777FF,
+                    Alignment::Left,
+                )),
+                true,
+                true,
+            );
+
+            let weak_parent = parent.self_weak.clone();
+            if multi_select {
+                // add checkbox
+                let checkbox = gui_component::make(ImageComponent::new());
+                {
+                    let mut c = checkbox.borrow_mut();
+                    c.set_image(
+                        if it.selected {
+                            CHECKED_PATH
+                        } else {
+                            UNCHECKED_PATH
+                        },
+                        false,
+                    );
+                    c.set_resize(0.0, font.get_letter_height());
+                }
+                row.add_element(checkbox.clone(), false, true);
+
+                // input handler
+                // update checkbox state & selected value
+                let cb = checkbox.clone();
+                row.make_accept_input_handler(move || {
+                    let Some(parent) = weak_parent.upgrade() else {
+                        return;
+                    };
+                    let mut parent = parent.borrow_mut();
+                    let e = &mut parent.entries[i];
+                    e.selected = !e.selected;
+                    let selected = e.selected;
+                    cb.borrow_mut().set_image(
+                        if selected {
+                            CHECKED_PATH
+                        } else {
+                            UNCHECKED_PATH
+                        },
+                        false,
+                    );
+                    parent.on_selected_changed();
+                });
+
+                // for select all/none
+                checkboxes.push(checkbox);
+            } else {
+                // input handler for non-multiselect
+                // update selected value and close
+                row.make_accept_input_handler(move || {
+                    if let Some(parent) = weak_parent.upgrade() {
+                        let mut parent = parent.borrow_mut();
+                        let selected_id = parent.get_selected_id() as usize;
+                        if let Some(e) = parent.entries.get_mut(selected_id) {
+                            e.selected = false;
+                        }
+                        parent.entries[i].selected = true;
+                        parent.on_selected_changed();
+                    }
+                    // delete this
+                    window::remove_gui(id);
+                });
+            }
+
+            // also set cursor to this row if we're not multi-select and this row is selected
+            menu.add_row(&row, !multi_select && it.selected);
+        }
+
+        menu.add_button("BACK", "accept", move || window::remove_gui(id));
+
+        if multi_select {
+            let weak_parent = parent.self_weak.clone();
+            let boxes = checkboxes.clone();
+            menu.add_button("SELECT ALL", "select all", move || {
+                let Some(parent) = weak_parent.upgrade() else {
+                    return;
+                };
+                let mut parent = parent.borrow_mut();
+                for (e, checkbox) in parent.entries.iter_mut().zip(&boxes) {
+                    e.selected = true;
+                    checkbox.borrow_mut().set_image(CHECKED_PATH, false);
+                }
+                parent.on_selected_changed();
+            });
+
+            let weak_parent = parent.self_weak.clone();
+            let boxes = checkboxes;
+            menu.add_button("SELECT NONE", "select none", move || {
+                let Some(parent) = weak_parent.upgrade() else {
+                    return;
+                };
+                let mut parent = parent.borrow_mut();
+                for (e, checkbox) in parent.entries.iter_mut().zip(&boxes) {
+                    e.selected = false;
+                    checkbox.borrow_mut().set_image(UNCHECKED_PATH, false);
+                }
+                parent.on_selected_changed();
+            });
+        }
+
+        let menu_width = menu.get_size().x;
+        menu.set_position(
+            (renderer::get_screen_width() as f32 - menu_width) / 2.0,
+            renderer::get_screen_height() as f32 * 0.15,
+            0.0,
+        );
+        let menu = gui_component::make(menu);
+        base.add_child(menu.clone());
+
+        Self { base, menu }
+    }
+}
+
+impl GuiComponent for OptionListPopup {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if config.is_mapped_to("b", input) && input.value != 0 {
+            // delete this
+            window::remove_gui(self.id());
+            return true;
+        }
+
+        // GuiComponent::input
+        for c in &self.base.children {
+            if c.borrow_mut().input(config, input) {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        let mut prompts = self.menu.borrow_mut().get_help_prompts();
+        prompts.push(("b".to_owned(), "back".to_owned()));
+        prompts
+    }
+}
+
+/// `template<typename T> class OptionListComponent`.
+pub struct OptionListComponent<T: Clone + 'static> {
+    base: GuiComponentBase,
+
+    multi_select: bool,
+
+    name: String,
+    text: Rc<RefCell<TextComponent>>,
+    left_arrow: Rc<RefCell<ImageComponent>>,
+    right_arrow: Rc<RefCell<ImageComponent>>,
+
+    entries: Vec<OptionListData<T>>,
+
+    self_weak: Weak<RefCell<OptionListComponent<T>>>,
+}
+
+impl<T: Clone + 'static> OptionListComponent<T> {
+    /// `OptionListComponent(window, name, multiSelect = false)`, shared
+    /// (see the module docs).
+    pub fn new(name: &str, multi_select: bool) -> Rc<RefCell<Self>> {
+        let list = Rc::new_cyclic(|self_weak| {
+            RefCell::new(Self {
+                base: GuiComponentBase::new(),
+                multi_select,
+                name: name.to_owned(),
+                text: gui_component::make(TextComponent::new()),
+                left_arrow: gui_component::make(ImageComponent::new()),
+                right_arrow: gui_component::make(ImageComponent::new()),
+                entries: Vec::new(),
+                self_weak: self_weak.clone(),
+            })
+        });
+        list.borrow_mut().init();
+        list
+    }
+
+    /// The body of ES's constructor.
+    fn init(&mut self) {
+        let font = Font::get(font_size_medium() as i32, FONT_PATH_LIGHT);
+        {
+            let mut text = self.text.borrow_mut();
+            text.set_font(Some(font.clone()));
+            text.set_color(0x777777FF);
+            text.set_horizontal_alignment(Alignment::Center);
+        }
+        self.base.add_child(self.text.clone());
+
+        let letter_height = self.text_letter_height();
+        self.left_arrow.borrow_mut().set_resize(0.0, letter_height);
+        self.right_arrow.borrow_mut().set_resize(0.0, letter_height);
+
+        if self.multi_select {
+            self.right_arrow
+                .borrow_mut()
+                .set_image(":/arrow.svg", false);
+            self.base.add_child(self.right_arrow.clone());
+        } else {
+            {
+                let mut left = self.left_arrow.borrow_mut();
+                left.set_image(":/option_arrow.svg", false);
+                left.set_flip_x(true);
+            }
+            self.base.add_child(self.left_arrow.clone());
+
+            self.right_arrow
+                .borrow_mut()
+                .set_image(":/option_arrow.svg", false);
+            self.base.add_child(self.right_arrow.clone());
+        }
+
+        let w = self.left_arrow.borrow().get_size().x + self.right_arrow.borrow().get_size().x;
+        self.set_size(w, font.get_height(DEFAULT_LINE_SPACING));
+    }
+
+    /// `mText.getFont()->getLetterHeight()`.
+    fn text_letter_height(&self) -> f32 {
+        self.text
+            .borrow()
+            .get_font()
+            .map_or(0.0, |f| f.get_letter_height())
+    }
+
+    /// `mText.getFont()->getHeight()`.
+    fn text_font_height(&self) -> f32 {
+        self.text
+            .borrow()
+            .get_font()
+            .map_or(0.0, |f| f.get_height(DEFAULT_LINE_SPACING))
+    }
+
+    /// `getSelectedObjects`.
+    pub fn get_selected_objects(&self) -> Vec<T> {
+        self.entries
+            .iter()
+            .filter(|e| e.selected)
+            .map(|e| e.object.clone())
+            .collect()
+    }
+
+    /// `getSelected`.
+    pub fn get_selected(&self) -> T {
+        debug_assert!(!self.multi_select);
+        let selected = self.get_selected_objects();
+        debug_assert!(selected.len() == 1);
+        selected
+            .into_iter()
+            .next()
+            .expect("OptionListComponent::getSelected: nothing selected")
+    }
+
+    /// `add`.
+    pub fn add(&mut self, name: &str, obj: T, selected: bool) {
+        self.entries.push(OptionListData {
+            name: name.to_owned(),
+            object: obj,
+            selected,
+        });
+        self.on_selected_changed();
+    }
+
+    /// `selectAll`.
+    pub fn select_all(&mut self) {
+        for e in &mut self.entries {
+            e.selected = true;
+        }
+        self.on_selected_changed();
+    }
+
+    /// `selectNone`.
+    pub fn select_none(&mut self) {
+        for e in &mut self.entries {
+            e.selected = false;
+        }
+        self.on_selected_changed();
+    }
+
+    /// `getSelectedId`.
+    fn get_selected_id(&self) -> u32 {
+        debug_assert!(!self.multi_select);
+        if let Some(i) = self.entries.iter().position(|e| e.selected) {
+            return i as u32;
+        }
+
+        log::warn!(
+            "OptionListComponent::getSelectedId() - no selected element found, defaulting to 0"
+        );
+        0
+    }
+
+    /// `open`.
+    fn open(&mut self) {
+        let popup = OptionListPopup::new(self, &self.name);
+        window::push_gui(gui_component::make(popup));
+    }
+
+    /// `onSelectedChanged`.
+    fn on_selected_changed(&mut self) {
+        if self.multi_select {
+            // display # selected
+            let count = self.entries.iter().filter(|e| e.selected).count();
+            let mut text = self.text.borrow_mut();
+            text.set_text(&format!("{count} SELECTED"));
+            let h = text.get_size().y;
+            text.set_size(0.0, h);
+            let text_size = text.get_size();
+            drop(text);
+            let w = text_size.x + self.right_arrow.borrow().get_size().x + 24.0;
+            self.set_size(w, text_size.y);
+            // hack since theres no "on child size changed" callback atm...
+            component_list::notify_parent_size_changed(self.id());
+        } else {
+            // display currently selected + l/r cursors
+            if let Some(e) = self.entries.iter().find(|e| e.selected) {
+                let mut text = self.text.borrow_mut();
+                text.set_text(&string_util::to_upper(&e.name));
+                let h = text.get_size().y;
+                text.set_size(0.0, h);
+                let text_size = text.get_size();
+                drop(text);
+                let w = text_size.x
+                    + self.left_arrow.borrow().get_size().x
+                    + self.right_arrow.borrow().get_size().x
+                    + 24.0;
+                self.set_size(w, text_size.y);
+                // hack since theres no "on child size changed" callback atm...
+                component_list::notify_parent_size_changed(self.id());
+            }
+        }
+    }
+
+    /// `mText`.
+    pub fn text(&self) -> &Rc<RefCell<TextComponent>> {
+        &self.text
+    }
+
+    /// The option names, in order.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.entries.iter().map(|e| e.name.as_str())
+    }
+}
+
+impl<T: Clone + 'static> GuiComponent for OptionListComponent<T> {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    /// handles positioning/resizing of text and arrows
+    fn on_size_changed(&mut self) {
+        let letter_height = self.text_letter_height();
+        self.left_arrow.borrow_mut().set_resize(0.0, letter_height);
+        self.right_arrow.borrow_mut().set_resize(0.0, letter_height);
+
+        let size = self.base.size();
+        let left_size = self.left_arrow.borrow().get_size();
+        let right_size = self.right_arrow.borrow().get_size();
+        if size.x < left_size.x + right_size.x {
+            log::warn!("OptionListComponent too narrow!");
+        }
+
+        let font_height = self.text_font_height();
+        self.text
+            .borrow_mut()
+            .set_size(size.x - left_size.x - right_size.x, font_height);
+
+        // position
+        self.left_arrow
+            .borrow_mut()
+            .set_position(0.0, (size.y - left_size.y) / 2.0, 0.0);
+        let left_pos = self.left_arrow.borrow().get_position();
+        let mut text = self.text.borrow_mut();
+        let text_size = text.get_size();
+        text.set_position(left_pos.x + left_size.x, (size.y - text_size.y) / 2.0, 0.0);
+        let text_pos = text.get_position();
+        drop(text);
+        self.right_arrow.borrow_mut().set_position(
+            text_pos.x + text_size.x,
+            (size.y - right_size.y) / 2.0,
+            0.0,
+        );
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if input.value != 0 {
+            if config.is_mapped_to("a", input) {
+                self.open();
+                return true;
+            }
+            // ES throws (std::out_of_range) on left/right without entries;
+            // the input is ignored here.
+            if !self.multi_select && !self.entries.is_empty() {
+                if config.is_mapped_like("left", input) {
+                    // move selection to previous
+                    let i = self.get_selected_id();
+                    let mut next = i as i32 - 1;
+                    if next < 0 {
+                        next += self.entries.len() as i32;
+                    }
+
+                    self.entries[i as usize].selected = false;
+                    self.entries[next as usize].selected = true;
+                    self.on_selected_changed();
+                    return true;
+                } else if config.is_mapped_like("right", input) {
+                    // move selection to next
+                    let i = self.get_selected_id();
+                    let next = (i as usize + 1) % self.entries.len();
+                    self.entries[i as usize].selected = false;
+                    self.entries[next].selected = true;
+                    self.on_selected_changed();
+                    return true;
+                }
+            }
+        }
+
+        // GuiComponent::input
+        for c in &self.base.children {
+            if c.borrow_mut().input(config, input) {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        let mut prompts = Vec::new();
+        if !self.multi_select {
+            prompts.push(("left/right".to_owned(), "change".to_owned()));
+        }
+
+        prompts.push(("a".to_owned(), "select".to_owned()));
+        prompts
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::backend::keycodes::{SDLK_LEFT, SDLK_RIGHT, SDLK_a, SDLK_b};
+    use crate::core::components::component_list::ComponentList;
+    use crate::core::components::i_list::IListComponent;
+    use crate::core::components::test_util;
+    use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
+
+    fn keyboard() -> InputConfig {
+        let c = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
+        for (name, id) in [
+            ("a", SDLK_a),
+            ("b", SDLK_b),
+            ("left", SDLK_LEFT),
+            ("right", SDLK_RIGHT),
+        ] {
+            c.map_input(
+                name,
+                Input::new(DEVICE_KEYBOARD, InputType::Key, id, 1, true),
+            );
+        }
+        c
+    }
+
+    fn key(id: i32, value: i32) -> Input {
+        Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, true)
+    }
+
+    fn arrows_width(o: &OptionListComponent<i32>) -> f32 {
+        o.left_arrow.borrow().get_size().x + o.right_arrow.borrow().get_size().x
+    }
+
+    fn top_popup() -> Rc<RefCell<dyn GuiComponent>> {
+        window::peek_gui().expect("no popup")
+    }
+
+    fn popup_menu(popup: &Rc<RefCell<dyn GuiComponent>>) -> Rc<RefCell<MenuComponent>> {
+        let p = popup.borrow();
+        p.as_any()
+            .downcast_ref::<OptionListPopup>()
+            .unwrap()
+            .menu
+            .clone()
+    }
+
+    #[test]
+    fn single_select_cycles_and_sizes_itself() {
+        test_util::screen();
+        let cfg = keyboard();
+        let ol = OptionListComponent::<i32>::new("speed", false);
+        let mut o = ol.borrow_mut();
+        let font = Font::get(font_size_medium() as i32, FONT_PATH_LIGHT);
+        assert_eq!(o.get_size().y, font.get_height(1.5));
+        o.add("slow", 1, false);
+        o.add("normal", 2, true);
+        o.add("fast", 3, false);
+        assert_eq!(o.text().borrow().text(), "NORMAL");
+        assert_eq!(o.get_selected(), 2);
+        // the text's natural width + arrows + 24; the text then gets
+        // everything between the arrows
+        let natural = font.size_text("NORMAL", 1.5).x;
+        assert_eq!(o.get_size().x, natural + arrows_width(&o) + 24.0);
+        let text_w = o.text().borrow().get_size().x;
+        assert_eq!(text_w, natural + 24.0);
+        // the arrows are around the text
+        let tp = o.text().borrow().get_position();
+        assert_eq!(tp.x, o.left_arrow.borrow().get_size().x);
+        assert_eq!(o.right_arrow.borrow().get_position().x, tp.x + text_w);
+
+        assert!(o.input(&cfg, key(SDLK_RIGHT, 1)));
+        assert_eq!(o.get_selected(), 3);
+        assert!(o.input(&cfg, key(SDLK_RIGHT, 1)));
+        assert_eq!(o.get_selected(), 1);
+        assert!(o.input(&cfg, key(SDLK_LEFT, 1)));
+        assert_eq!(o.get_selected(), 3);
+        assert_eq!(o.text().borrow().text(), "FAST");
+        assert!(!o.input(&cfg, key(SDLK_LEFT, 0)));
+
+        assert_eq!(
+            o.get_help_prompts(),
+            vec![
+                ("left/right".to_owned(), "change".to_owned()),
+                ("a".to_owned(), "select".to_owned())
+            ]
+        );
+
+        // nothing selected: defaults to entry 0
+        o.select_none();
+        assert_eq!(o.get_selected_id(), 0);
+        assert!(o.get_selected_objects().is_empty());
+    }
+
+    #[test]
+    fn multi_select_counts_and_selects_all_or_none() {
+        test_util::screen();
+        let cfg = keyboard();
+        let ol = OptionListComponent::<i32>::new("systems", true);
+        let mut o = ol.borrow_mut();
+        o.add("nes", 1, true);
+        o.add("snes", 2, false);
+        o.add("psx", 3, true);
+        assert_eq!(o.text().borrow().text(), "2 SELECTED");
+        assert_eq!(o.get_selected_objects(), vec![1, 3]);
+        let font = Font::get(font_size_medium() as i32, FONT_PATH_LIGHT);
+        let natural = font.size_text("2 SELECTED", 1.5).x;
+        assert_eq!(
+            o.get_size().x,
+            natural + o.right_arrow.borrow().get_size().x + 24.0
+        );
+        o.select_all();
+        assert_eq!(o.text().borrow().text(), "3 SELECTED");
+        o.select_none();
+        assert_eq!(o.text().borrow().text(), "0 SELECTED");
+        // left/right do nothing in multi-select
+        assert!(!o.input(&cfg, key(SDLK_RIGHT, 1)));
+        assert_eq!(
+            o.get_help_prompts(),
+            vec![("a".to_owned(), "select".to_owned())]
+        );
+    }
+
+    #[test]
+    fn popup_single_select_picks_and_closes() {
+        test_util::screen();
+        let cfg = keyboard();
+        let ol = OptionListComponent::<i32>::new("speed", false);
+        {
+            let mut o = ol.borrow_mut();
+            o.add("slow", 1, false);
+            o.add("normal", 2, true);
+            o.add("fast", 3, false);
+        }
+        let stack = window::get_gui_stack_size();
+        assert!(ol.borrow_mut().input(&cfg, key(SDLK_a, 1)));
+        assert_eq!(window::get_gui_stack_size(), stack + 1);
+
+        let popup = top_popup();
+        let menu = popup_menu(&popup);
+        {
+            let m = menu.borrow();
+            assert_eq!(m.title().borrow().text(), "SPEED");
+            // the cursor starts on the selected row
+            assert_eq!(m.list().borrow().get_cursor_id(), 1);
+            assert_eq!(m.list().borrow().size(), 3);
+            assert_eq!(m.buttons().len(), 1);
+            assert_eq!(
+                m.get_position().x,
+                (renderer::get_screen_width() as f32 - m.get_size().x) / 2.0
+            );
+        }
+        assert_eq!(
+            popup.borrow_mut().get_help_prompts().last().unwrap(),
+            &("b".to_owned(), "back".to_owned())
+        );
+
+        // move down and accept
+        menu.borrow().list().borrow_mut().move_cursor(1);
+        assert!(popup.borrow_mut().input(&cfg, key(SDLK_a, 1)));
+        window::flush_deferred();
+        assert_eq!(ol.borrow().get_selected(), 3);
+        assert_eq!(window::get_gui_stack_size(), stack);
+
+        // b closes without changing anything
+        ol.borrow_mut().input(&cfg, key(SDLK_a, 1));
+        let popup = top_popup();
+        assert!(popup.borrow_mut().input(&cfg, key(SDLK_b, 1)));
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), stack);
+        assert_eq!(ol.borrow().get_selected(), 3);
+    }
+
+    #[test]
+    fn popup_multi_select_toggles_and_select_all_none() {
+        test_util::screen();
+        let cfg = keyboard();
+        let ol = OptionListComponent::<i32>::new("systems", true);
+        {
+            let mut o = ol.borrow_mut();
+            o.add("nes", 1, false);
+            o.add("snes", 2, true);
+        }
+        ol.borrow_mut().input(&cfg, key(SDLK_a, 1));
+        let popup = top_popup();
+        let menu = popup_menu(&popup);
+        assert_eq!(menu.borrow().buttons().len(), 3);
+        let checkbox = |row: usize| {
+            let m = menu.borrow();
+            let list = m.list().borrow();
+            let c = list.ilist().entries[row].data.elements[1].component.clone();
+            let c = c.borrow();
+            let img = c.as_any().downcast_ref::<ImageComponent>().unwrap();
+            img.get_texture().unwrap()
+        };
+        // SVG textures aren't shared: every setImage makes a new one
+        let row0 = checkbox(0);
+        let row1 = checkbox(1);
+
+        // toggle row 0: stays open
+        assert!(popup.borrow_mut().input(&cfg, key(SDLK_a, 1)));
+        window::flush_deferred();
+        assert_eq!(ol.borrow().get_selected_objects(), vec![1, 2]);
+        assert!(!Rc::ptr_eq(&checkbox(0), &row0));
+        assert!(Rc::ptr_eq(&checkbox(1), &row1));
+        assert!(Rc::ptr_eq(&top_popup(), &popup));
+
+        let press = |i: usize| {
+            let f = menu.borrow().buttons()[i]
+                .borrow()
+                .get_pressed_func()
+                .unwrap();
+            f();
+        };
+        press(2); // SELECT NONE
+        assert!(ol.borrow().get_selected_objects().is_empty());
+        assert!(!Rc::ptr_eq(&checkbox(1), &row1));
+        press(1); // SELECT ALL
+        assert_eq!(ol.borrow().get_selected_objects(), vec![1, 2]);
+        assert_eq!(ol.borrow().text().borrow().text(), "2 SELECTED");
+        press(0); // BACK
+        window::flush_deferred();
+        assert!(window::peek_gui().is_none_or(|g| !Rc::ptr_eq(&g, &popup)));
+    }
+
+    #[test]
+    fn selection_change_relayouts_the_parent_list() {
+        test_util::screen();
+        let cfg = keyboard();
+        let list = ComponentList::new();
+        list.borrow_mut().set_size(600.0, 400.0);
+        let ol = OptionListComponent::<i32>::new("x", false);
+        {
+            let mut o = ol.borrow_mut();
+            o.add("a", 1, true);
+            o.add("a much longer option", 2, false);
+        }
+        let label = gui_component::make(TextComponent::new());
+        let mut row = ComponentListRow::new();
+        row.add_element(label.clone(), true, true);
+        row.add_element(ol.clone(), false, true);
+        list.borrow_mut().add_row(&row, false);
+        let before = label.borrow().get_size().x;
+        assert_eq!(before, 580.0 - ol.borrow().get_size().x);
+
+        ol.borrow_mut().input(&cfg, key(SDLK_RIGHT, 1));
+        window::flush_deferred();
+        let after = label.borrow().get_size().x;
+        assert!(after < before);
+        assert_eq!(after, 580.0 - ol.borrow().get_size().x);
+    }
+}
