@@ -2,6 +2,7 @@
 
 pub mod animations;
 pub mod async_handle;
+pub mod audio;
 pub mod audio_manager;
 pub mod backend;
 pub mod cec_input;
