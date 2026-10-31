@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="640" viewBox="0 0 1280 640">
+  <title>MiSTerStation</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e2f57"/>
+      <stop offset="1" stop-color="#121722"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <svg x="70" y="120" width="400" height="400" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3448"/>
+      <stop offset="1" stop-color="#171c28"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d6fb0"/>
+      <stop offset="1" stop-color="#0e2f57"/>
+    </linearGradient>
+    <linearGradient id="hero" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff7a45"/>
+      <stop offset="1" stop-color="#e8452c"/>
+    </linearGradient>
+    <clipPath id="crt"><rect x="276" y="300" width="472" height="356" rx="44"/></clipPath>
+  </defs>
+  <g fill="#f5a524">
+        <rect x="254" y="112" width="36" height="96" rx="10"/>
+    <rect x="254" y="816" width="36" height="96" rx="10"/>
+    <rect x="112" y="254" width="96" height="36" rx="10"/>
+    <rect x="816" y="254" width="96" height="36" rx="10"/>
+    <rect x="334" y="112" width="36" height="96" rx="10"/>
+    <rect x="334" y="816" width="36" height="96" rx="10"/>
+    <rect x="112" y="334" width="96" height="36" rx="10"/>
+    <rect x="816" y="334" width="96" height="36" rx="10"/>
+    <rect x="414" y="112" width="36" height="96" rx="10"/>
+    <rect x="414" y="816" width="36" height="96" rx="10"/>
+    <rect x="112" y="414" width="96" height="36" rx="10"/>
+    <rect x="816" y="414" width="96" height="36" rx="10"/>
+    <rect x="494" y="112" width="36" height="96" rx="10"/>
+    <rect x="494" y="816" width="36" height="96" rx="10"/>
+    <rect x="112" y="494" width="96" height="36" rx="10"/>
+    <rect x="816" y="494" width="96" height="36" rx="10"/>
+    <rect x="574" y="112" width="36" height="96" rx="10"/>
+    <rect x="574" y="816" width="36" height="96" rx="10"/>
+    <rect x="112" y="574" width="96" height="36" rx="10"/>
+    <rect x="816" y="574" width="96" height="36" rx="10"/>
+    <rect x="654" y="112" width="36" height="96" rx="10"/>
+    <rect x="654" y="816" width="36" height="96" rx="10"/>
+    <rect x="112" y="654" width="96" height="36" rx="10"/>
+    <rect x="816" y="654" width="96" height="36" rx="10"/>
+    <rect x="734" y="112" width="36" height="96" rx="10"/>
+    <rect x="734" y="816" width="36" height="96" rx="10"/>
+    <rect x="112" y="734" width="96" height="36" rx="10"/>
+    <rect x="816" y="734" width="96" height="36" rx="10"/>
+  </g>
+  <rect x="192" y="192" width="640" height="640" rx="72" fill="url(#body)"/>
+  <rect x="216" y="216" width="592" height="592" rx="54" fill="none" stroke="#3d4863" stroke-width="6"/>
+  <circle cx="262" cy="262" r="16" fill="#f5a524"/>
+  <rect x="276" y="300" width="472" height="356" rx="44" fill="url(#screen)"/>
+  <g clip-path="url(#crt)">
+    <g fill="#ffffff" opacity="0.06">
+      <rect x="276" y="318" width="472" height="6"/><rect x="276" y="348" width="472" height="6"/>
+      <rect x="276" y="378" width="472" height="6"/><rect x="276" y="408" width="472" height="6"/>
+      <rect x="276" y="438" width="472" height="6"/><rect x="276" y="468" width="472" height="6"/>
+      <rect x="276" y="498" width="472" height="6"/><rect x="276" y="528" width="472" height="6"/>
+      <rect x="276" y="558" width="472" height="6"/><rect x="276" y="588" width="472" height="6"/>
+      <rect x="276" y="618" width="472" height="6"/>
+    </g>
+    <rect x="236" y="410" width="104" height="136" rx="18" fill="#9cc6e8" opacity="0.55"/>
+    <rect x="684" y="410" width="104" height="136" rx="18" fill="#9cc6e8" opacity="0.55"/>
+    <rect x="410" y="372" width="204" height="212" rx="26" fill="url(#hero)"/>
+    <g fill="#ffffff">
+      <rect x="438" y="461" width="76" height="26" rx="6"/>
+      <rect x="463" y="436" width="26" height="76" rx="6"/>
+      <circle cx="566" cy="456" r="17"/>
+      <circle cx="545" cy="498" r="17"/>
+    </g>
+  </g>
+  <g fill="#f5a524">
+    <rect x="430" y="700" width="164" height="20" rx="10"/>
+    <circle cx="470" cy="760" r="14"/><circle cx="512" cy="760" r="14" fill="#ffffff"/><circle cx="554" cy="760" r="14"/>
+  </g>
+  </svg>
+  <text x="520" y="300" font-family="DejaVu Sans, Verdana, sans-serif" font-size="88" font-weight="bold" fill="#ffffff">MiSTer<tspan fill="#f5a524">Station</tspan></text>
+  <text x="522" y="372" font-family="DejaVu Sans, Verdana, sans-serif" font-size="34" fill="#c9d6e8">EmulationStation, ported to Rust,</text>
+  <text x="522" y="418" font-family="DejaVu Sans, Verdana, sans-serif" font-size="34" fill="#c9d6e8">for emulators and MiSTer FPGA cores.</text>
+</svg>
