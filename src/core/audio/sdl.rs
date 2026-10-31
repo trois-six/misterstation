@@ -162,8 +162,25 @@ mod tests {
             .collect()
     }
 
+    /// The reference is SDL 2.26 (what `sdl-bundled` builds and what
+    /// RetroPie ships). Other SDL2 releases, or sdl2-compat on SDL3 as on
+    /// current Debian, resample and convert differently.
+    fn linked_sdl_is_reference() -> bool {
+        let mut v = sys::SDL_version { major: 0, minor: 0, patch: 0 };
+        // SAFETY: SDL_GetVersion only writes the struct it is given.
+        unsafe { sys::SDL_GetVersion(&mut v) };
+        if (v.major, v.minor) == (2, 26) {
+            return true;
+        }
+        eprintln!("skipped: linked SDL {}.{}.{} is not the SDL 2.26 reference", v.major, v.minor, v.patch);
+        false
+    }
+
     #[test]
     fn wav_loading_and_conversion_match_sdl() {
+        if !linked_sdl_is_reference() {
+            return;
+        }
         let mut f32data = Vec::new();
         for (i, b) in noise(4000, 9).chunks(2).enumerate() {
             let v = (b[0] as f32 - 128.0) / 100.0 * if i % 3 == 0 { 1.5 } else { 0.7 };
