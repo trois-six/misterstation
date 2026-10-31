@@ -638,8 +638,8 @@ impl FileData {
             .as_ref()
             .filter(|_| mister::framebuffer::is_mister());
 
-        // INTEGRATION(audio): AudioManager::getInstance()->deinit();
-        // INTEGRATION(audio): VolumeControl::getInstance()->deinit();
+        crate::core::audio_manager::deinit();
+        crate::app::volume_control::deinit();
         let events = input_manager::deinit();
         window::deinit();
         let events = launch_platform::release(events, mister_spec.is_some());
@@ -673,7 +673,7 @@ impl FileData {
         if let Some(events) = events {
             input_manager::init(events);
         }
-        // INTEGRATION(audio): VolumeControl::getInstance()->init();
+        crate::app::volume_control::init();
         window::normalize_next_update();
 
         // MiSTer: no statistics when the core did not start
