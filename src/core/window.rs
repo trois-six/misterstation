@@ -45,6 +45,9 @@ pub trait InfoPopup {
     fn stop(&mut self);
 }
 
+// Most fields are only read by the rendering half (`window_impl`), which
+// is still being ported.
+#[allow(dead_code)]
 pub(crate) struct WindowState {
     pub(crate) help: Option<Rc<RefCell<HelpComponent>>>,
     pub(crate) background_overlay: Option<Rc<RefCell<ImageComponent>>>,
