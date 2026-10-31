@@ -1,0 +1,15 @@
+<theme>
+	<formatVersion>4</formatVersion>
+	<variables>
+		<a>${b}</a>
+		<b>bee</b>
+		<c>${system.name}-${system.fullName}</c>
+		<system.name>overridden</system.name>
+		<a>second</a>
+	</variables>
+	<view name="basic">
+		<text name="t1"><text>${a}|${b}|${c}|${undefined}|${unterminated</text></text>
+		<text name="t2"><text>}${b}{${</text></text>
+		<text name="t3"><text>$${b}}</text><fontPath>${b}.ttf</fontPath></text>
+	</view>
+</theme>

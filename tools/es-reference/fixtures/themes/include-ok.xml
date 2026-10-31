@@ -1,0 +1,1 @@
+<theme><formatVersion>4</formatVersion><include>./inc-1.xml</include><view name="basic"><text name="t"><text>${incVar}</text></text></view></theme>

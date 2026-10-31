@@ -1,0 +1,86 @@
+<theme>
+	<formatVersion>4</formatVersion>
+	<variables>
+		<mainColor>8B0000</mainColor>
+		<logo>./art/${system.theme}.svg</logo>
+	</variables>
+	<view name="system">
+		<image name="background" extra="true">
+			<path>./art/bg.png</path>
+			<tile>true</tile>
+			<pos>0 0</pos>
+			<size>1 1</size>
+			<color>${mainColor}</color>
+		</image>
+		<carousel name="systemcarousel">
+			<type>horizontal</type>
+			<pos>0 0.38</pos>
+			<size>1 0.2325</size>
+			<color>FFFFFFD8</color>
+			<logoSize>0.25 0.155</logoSize>
+			<logoAlignment>center</logoAlignment>
+			<maxLogoCount>3</maxLogoCount>
+			<zIndex>40</zIndex>
+		</carousel>
+		<text name="systemInfo">
+			<color>000000</color>
+			<backgroundColor>DDDDDDD8</backgroundColor>
+			<fontPath>./art/font.ttf</fontPath>
+			<fontSize>0.035</fontSize>
+			<alignment>center</alignment>
+			<forceUppercase>1</forceUppercase>
+			<lineSpacing>1.5</lineSpacing>
+		</text>
+	</view>
+	<view name="basic, detailed,video grid">
+		<textlist name="gamelist">
+			<selectorColor>${mainColor}</selectorColor>
+			<selectedColor>FFFFFF</selectedColor>
+			<primaryColor>0x1234</primaryColor>
+			<secondaryColor>zz</secondaryColor>
+			<scrollSound>:/scroll.wav</scrollSound>
+			<horizontalMargin>0.01</horizontalMargin>
+			<selectorOffsetY>2</selectorOffsetY>
+		</textlist>
+		<image name="logo">
+			<path>${logo}</path>
+			<maxSize>0.4 0.1</maxSize>
+			<origin>0.5 0</origin>
+			<rotation>45</rotation>
+			<rotationOrigin>0.5 0.5</rotationOrigin>
+			<visible>false</visible>
+		</image>
+		<rating name="md_rating">
+			<filledPath>~/filled.svg</filledPath>
+			<unfilledPath>/abs/unfilled.svg</unfilledPath>
+		</rating>
+		<datetime name="md_releasedate">
+			<format>%Y</format>
+			<displayRelative>yes</displayRelative>
+		</datetime>
+		<imagegrid name="gamegrid">
+			<margin>0.01 0.02</margin>
+			<padding>0.1 0.2 0.3 0.4</padding>
+			<autoLayout>3 2</autoLayout>
+			<autoLayoutSelectedZoom>1.2</autoLayoutSelectedZoom>
+		</imagegrid>
+		<gridtile name="default">
+			<size>0.2 0.2</size>
+			<padding>5 5</padding>
+		</gridtile>
+		<sound name="systembrowse"><path>./missing.wav</path></sound>
+		<helpsystem name="help"><textColor>777777FF</textColor><iconColor>777777</iconColor></helpsystem>
+		<ninepatch name="frame"><path>:/frame.png</path></ninepatch>
+		<container name="md_container"><pos>0.1 0.1</pos></container>
+		<video name="md_video"><delay>1.5</delay><default>./v.mp4</default><showSnapshotNoVideo>true</showSnapshotNoVideo></video>
+	</view>
+	<view name="nonexistent">
+		<text name="ignored"><text>x</text></text>
+	</view>
+	<feature supported="carousel">
+		<view name="system"><carousel name="systemcarousel"><logoRotation>7.5</logoRotation></carousel></view>
+	</feature>
+	<feature supported="nope">
+		<view name="system"><text name="nope"><text>never</text></text></view>
+	</feature>
+</theme>

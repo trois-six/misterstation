@@ -1,0 +1,248 @@
+//! Differential test of `Settings` against the reference EmulationStation:
+//! defaults, `es_settings.cfg` loading (merging, backward compatibility,
+//! odd values) and the exact `saveFile` output after random changes.
+//! Skipped when the reference is not built (see `docs/es-reference.md`).
+//!
+//! The settings instance is process-wide in both programs, so this file
+//! holds a single test that runs one scenario on both sides.
+
+mod es_reference;
+
+use std::collections::BTreeMap;
+use std::fs;
+
+use es_reference::{Diff, Harness, fmt_b, fmt_f, iterations, rng};
+use misterstation::core::settings;
+use misterstation::core::utils::file_system_util as fsu;
+use rand::Rng;
+use rand::seq::IndexedRandom;
+
+/// MiSTerStation's own settings (documented in the core-utils porting
+/// notes): present only in our saved file.
+const OUR_SETTINGS: &[&str] = &["Renderer", "VideoDriver", "FbDevice"];
+
+/// The saved file without MiSTerStation's own settings, with our home path
+/// written `$HOME`.
+fn without_ours(saved: &str) -> String {
+    let home = misterstation::core::utils::file_system_util::get_home_path();
+    saved
+        .replace(&home, "$HOME")
+        .lines()
+        .filter(|l| {
+            !OUR_SETTINGS
+                .iter()
+                .any(|k| l.contains(&format!("<string name=\"{k}\" ")))
+        })
+        .map(|l| format!("{l}\n"))
+        .collect()
+}
+
+/// Settings files loaded in turn (each merges into the current values).
+const FILES: &[&str] = &[
+    // a typical file, with the backward-compatibility renames
+    r#"<?xml version="1.0"?>
+<bool name="SaveGamelistsOnExit" value="false" />
+<bool name="SlideshowScreenSaverCustomImageSource" value="true" />
+<bool name="ShowHelpPrompts" value="false" />
+<int name="ScreenSaverSwapImageTimeout" value="12000" />
+<int name="MaxVRAM" value="80" />
+<float name="ScreenSaverBehaviorFloat" value="0.25" />
+<string name="SlideshowScreenSaverImageDir" value="~/pics" />
+<string name="ThemeSet" value="carbon" />
+<string name="TransitionStyle" value="slide" />
+"#,
+    // odd values: pugixml's as_bool / as_int / as_float rules
+    r#"<bool name="DrawFramerate" value="yes" />
+<bool name="EnableSounds" value="0" />
+<bool name="ParseGamelistOnly" value="True" />
+<bool name="NoValue" />
+<int name="ScreenSaverTime" value="0x1F" />
+<int name="ScraperResizeWidth" value="abc" />
+<int name="Big" value="99999999999" />
+<float name="Weird" value="1e40" />
+<float name="Half" value=".5" />
+<string name="Empty" value="" />
+<string name="Special" value="a &amp; b &lt;c&gt; &quot;q&quot; 'x'" />
+<string name="Tab" value="a&#9;b&#10;c" />
+<map name="Collections" type="int"><int name="x" value="1" /><int name="y" value="-2" /></map>
+<map name="Unsupported" type="string"><string name="x" value="1" /></map>
+"#,
+    // a file pugixml cannot parse: ignored with an error
+    "<bool name=\"x\" value=\"true\"",
+    // the don't-save settings, which are still loaded
+    r#"<bool name="Debug" value="true" />
+<bool name="IgnoreGamelist" value="true" />
+<int name="ScreenWidth" value="640" />
+<int name="MonitorID" value="2" />
+<string name="UIMode" value="Kid" />
+<bool name="SaveGamelistsOnExit" value="true" />
+"#,
+];
+
+const KEYS: &[&str] = &[
+    "ShowHelpPrompts",
+    "MaxVRAM",
+    "ThemeSet",
+    "Debug",
+    "ScreenWidth",
+    "NewBool",
+    "NewInt",
+    "NewFloat",
+    "NewString",
+    "SaveGamelistsMode",
+    "UIMode",
+    "ScreenSaverTime",
+    "Windowed",
+    "",
+    "Ünï",
+];
+
+#[test]
+fn settings() {
+    let Some(mut es) = Harness::start() else {
+        return;
+    };
+    let mut diff = Diff::new("Settings");
+    let mut rng = rng();
+
+    // Our home, set before the first use of the settings.
+    let our_home = tempfile::tempdir().unwrap();
+    let our_home_path = our_home.path().to_str().unwrap().to_owned();
+    fs::create_dir_all(our_home.path().join(".emulationstation")).unwrap();
+    fsu::set_home_path(&our_home_path);
+    let es_cfg = es.home.path().join(".emulationstation/es_settings.cfg");
+    let our_cfg = our_home.path().join(".emulationstation/es_settings.cfg");
+
+    let es_home = es.home_path();
+    let es_norm = move |s: String| s.replace(&es_home, "$HOME");
+
+    // 1. defaults: the first save of an instance created without a file
+    let theirs = es_norm(es.ok1("settings.save", &[]));
+    settings::save_file();
+    let ours = fs::read_to_string(&our_cfg).unwrap();
+    diff.eq("saveFile() of the defaults", theirs, without_ours(&ours));
+
+    // every value ES holds, read back through our getters
+    let compare_values = |es: &mut Harness, diff: &mut Diff, step: &str| {
+        let es_home = es.home_path();
+        for line in es.ok("settings.dump", &[]) {
+            let line = line.replace(&es_home, "$HOME");
+            let mut parts = line.splitn(3, ' ');
+            let (kind, name) = (parts.next().unwrap(), parts.next().unwrap());
+            let value = parts.next().unwrap_or("").to_owned();
+            let ours = match kind {
+                "bool" => fmt_b(settings::get_bool(name)),
+                "int" => settings::get_int(name).to_string(),
+                "float" => fmt_f(settings::get_float(name)),
+                "string" => settings::get_string(name).replace(&our_home_path, "$HOME"),
+                _ => {
+                    let map = settings::get_map(name);
+                    let entries: Vec<String> =
+                        map.iter().map(|(k, v)| format!("{k}={v}")).collect();
+                    let theirs = line.splitn(3, ' ').nth(2).unwrap_or("").to_owned();
+                    diff.eq(format!("{step}: map {name}"), theirs, entries.join(" "));
+                    continue;
+                }
+            };
+            diff.eq(format!("{step}: {kind} {name}"), value, ours);
+        }
+    };
+    compare_values(&mut es, &mut diff, "defaults");
+
+    // 2. files merged in turn, each followed by a save
+    for (i, text) in FILES.iter().enumerate() {
+        fs::write(&es_cfg, text).unwrap();
+        fs::write(&our_cfg, text).unwrap();
+        es.ok("settings.load", &[]);
+        settings::load_file();
+        let step = format!("loadFile #{i}");
+        compare_values(&mut es, &mut diff, &step);
+        let theirs = es_norm(es.ok1("settings.save", &[]));
+        settings::save_file();
+        let ours = fs::read_to_string(&our_cfg).unwrap();
+        diff.eq(format!("{step}: saveFile()"), theirs, without_ours(&ours));
+    }
+
+    // 3. random changes, saved now and then
+    for i in 0..iterations(300) {
+        let key = *KEYS.choose(&mut rng).unwrap();
+        match rng.random_range(0..6) {
+            0 => {
+                let v = rng.random_bool(0.5);
+                es.ok("settings.setbool", &[key, &fmt_b(v)]);
+                settings::set_bool(key, v);
+            }
+            1 => {
+                let v: i32 = rng.random_range(-100_000..100_000);
+                es.ok("settings.setint", &[key, &v.to_string()]);
+                settings::set_int(key, v);
+            }
+            2 => {
+                let v: f32 = rng.random_range(-10.0..10.0);
+                // the harness parses the text with strtof: exact for %.9g
+                let text = fmt_f(v);
+                es.ok("settings.setfloat", &[key, &text]);
+                settings::set_float(key, text.parse().unwrap());
+            }
+            3 => {
+                let v = ["", "x", "a&b", "<\"'>", "on exit", "é\tz"]
+                    .choose(&mut rng)
+                    .unwrap();
+                es.ok("settings.setstring", &[key, v]);
+                settings::set_string(key, v);
+            }
+            4 => {
+                let mut map = BTreeMap::new();
+                let mut args = vec![key.to_owned()];
+                for _ in 0..rng.random_range(0..3) {
+                    let (k, v) = (
+                        ["a", "b", "z", "é"].choose(&mut rng).unwrap().to_string(),
+                        rng.random_range(-5..5),
+                    );
+                    map.insert(k.clone(), v);
+                    args.push(format!("{k}={v}"));
+                }
+                let args: Vec<&str> = args.iter().map(String::as_str).collect();
+                es.ok("settings.setmap", &args);
+                settings::set_map(key, &map);
+            }
+            _ => {
+                // getX of a missing key inserts its default (ES quirk)
+                let kind = ["bool", "int", "float", "string"].choose(&mut rng).unwrap();
+                let theirs = es.ok1(&format!("settings.get{kind}"), &[key]);
+                let ours = match *kind {
+                    "bool" => fmt_b(settings::get_bool(key)),
+                    "int" => settings::get_int(key).to_string(),
+                    "float" => fmt_f(settings::get_float(key)),
+                    _ => settings::get_string(key).replace(&our_home_path, "$HOME"),
+                };
+                let theirs = theirs.replace(&es.home_path(), "$HOME");
+                diff.eq(format!("get{kind}({key:?}) at step {i}"), theirs, ours);
+            }
+        }
+        if i % 25 == 24 {
+            let theirs = es_norm(es.ok1("settings.save", &[]));
+            settings::save_file();
+            let ours = fs::read_to_string(&our_cfg).unwrap();
+            diff.eq(
+                format!("saveFile() at step {i}"),
+                theirs,
+                without_ours(&ours),
+            );
+        }
+    }
+    compare_values(&mut es, &mut diff, "end");
+
+    // MiSTerStation's own settings are the only extra lines we write.
+    let ours = fs::read_to_string(&our_cfg).unwrap();
+    for key in OUR_SETTINGS {
+        if ours.contains(&format!("<string name=\"{key}\" ")) {
+            diff.record_deviation(
+                "core-utils: MiSTerStation settings Renderer, VideoDriver, FbDevice",
+                format!("{key} saved"),
+            );
+        }
+    }
+
+    diff.finish();
+}

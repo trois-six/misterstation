@@ -1,0 +1,13 @@
+<theme>
+	<formatVersion>4</formatVersion>
+	<resolution>1280 720</resolution>
+	<view name="detailed">
+		<text name="md_description">
+			<pos>640 360</pos>
+			<size>1280 100</size>
+			<fontSize>36</fontSize>
+		</text>
+		<image name="md_image"><pos>10 20</pos><maxSize>320 240</maxSize></image>
+		<imagegrid name="gamegrid"><padding>10 20 30 40</padding><margin>1 2</margin></imagegrid>
+	</view>
+</theme>

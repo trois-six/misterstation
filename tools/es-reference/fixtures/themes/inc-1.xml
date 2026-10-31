@@ -1,0 +1,1 @@
+<theme><variables><incVar>from include</incVar></variables><view name="basic"><text name="t"><color>FF0000</color></text><image name="i"><path>./art/x.png</path></image></view></theme>
