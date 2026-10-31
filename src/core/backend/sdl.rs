@@ -1,8 +1,999 @@
-//! `backend::sdl`: SDL2 display + input, software or OpenGL renderer. Not an
-//! ES file. TODO: not implemented yet.
+//! `backend::sdl`: SDL2 display + input, the way EmulationStation uses SDL.
+//! Not an ES file: it gathers the SDL calls of `Renderer::createWindow` /
+//! `destroyWindow` / `init` (`es-core/src/renderers/Renderer.cpp`),
+//! `setupWindow` / `createContext` / `setSwapInterval` of
+//! `Renderer_GL21.cpp` / `Renderer_GLES20.cpp`, and the SDL usage of
+//! `InputManager.cpp` (joysticks, event parsing) and `main.cpp` (event
+//! loop).
+//!
+//! [`create`] opens the window and then, per [`RendererKind`]:
+//! * `OpenGl`: a GL 2.1 (or GLES 2.0 with feature `gles`) context and the
+//!   [`super::gl::GlBackend`];
+//! * `Software`: a [`SoftwareBackend`] whose frames are copied into the SDL
+//!   window surface (`SDL_GetWindowSurface` + `SDL_UpdateWindowSurfaceRects`
+//!   on the dirty rectangle).
+//!
+//! Lifetime: SDL is reference counted by the `sdl2` crate. Dropping the
+//! renderer backend (`renderer::deinit()`) destroys the window, and
+//! [`EventSource::shutdown`] closes the joysticks and the event pump; once
+//! both are gone `SDL_Quit` runs, as in ES before launching a game. [`create`]
+//! may then be called again. Only one event source may be alive at a time
+//! (SDL has a single event queue), so the previous one must be shut down or
+//! dropped before calling [`create`] again.
 
-use super::{Platform, VideoConfig};
+use std::collections::HashMap;
 
-pub fn create(_config: &VideoConfig) -> Result<Platform, String> {
-    Err("sdl backend not implemented yet".into())
+use log::{error, info};
+use sdl2::event::{Event as SdlEvent, WindowEvent};
+use sdl2::joystick::Joystick;
+use sdl2::sys;
+use sdl2::video::{Window, WindowBuildError};
+use sdl2::{EventPump, JoystickSubsystem, Sdl, VideoSubsystem};
+
+use super::{Event, EventSource, JoystickId, JoystickInfo, Platform, RendererKind, VideoConfig};
+use crate::core::renderer::software::{SoftwareBackend, Surface};
+use crate::core::renderer::{self, Geometry, Rect};
+
+/// ES creates its window with this title; kept so window rules and scripts
+/// written for ES keep matching.
+const WINDOW_TITLE: &str = "EmulationStation";
+
+/// `SDL_WINDOWPOS_UNDEFINED_MASK`.
+const WINDOWPOS_UNDEFINED_MASK: i32 = 0x1FFF_0000;
+
+/// `resources/window_icon_256.png`, loaded by ES through `ResourceManager`
+/// (`:/window_icon_256.png`).
+const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../resources/window_icon_256.png");
+
+// ---------------------------------------------------------------------------
+// Pure helpers (unit tested)
+
+/// `Renderer::createWindow`: `MonitorID` falls back to display 0 when out of
+/// range.
+pub fn display_index(monitor_id: i32, num_displays: i32) -> i32 {
+    if monitor_id < 0 || monitor_id >= num_displays {
+        0
+    } else {
+        monitor_id
+    }
+}
+
+/// `Renderer::createWindow`: window and screen geometry from the settings,
+/// zero meaning "use the desktop mode" (window) or "use the window size"
+/// (screen).
+pub fn compute_geometry(config: &VideoConfig, desktop_w: i32, desktop_h: i32) -> Geometry {
+    let or = |v: i32, default: i32| if v != 0 { v } else { default };
+    let window_width = or(config.window_width, desktop_w);
+    let window_height = or(config.window_height, desktop_h);
+    Geometry {
+        window_width,
+        window_height,
+        screen_width: or(config.screen_width, window_width),
+        screen_height: or(config.screen_height, window_height),
+        screen_offset_x: config.screen_offset_x,
+        screen_offset_y: config.screen_offset_y,
+        screen_rotate: config.screen_rotate,
+    }
+}
+
+/// `Renderer::createWindow`: `Windowed` / `FullscreenBorderless` flags plus
+/// the renderer's `getWindowFlags()` (`SDL_WINDOW_OPENGL` for GL).
+pub fn window_flags(config: &VideoConfig, opengl: bool) -> u32 {
+    let mode = if config.windowed {
+        0
+    } else if config.fullscreen_borderless {
+        sys::SDL_WindowFlags::SDL_WINDOW_BORDERLESS as u32
+    } else {
+        sys::SDL_WindowFlags::SDL_WINDOW_FULLSCREEN as u32
+    };
+    let api = if opengl {
+        sys::SDL_WindowFlags::SDL_WINDOW_OPENGL as u32
+    } else {
+        0
+    };
+    mode | api
+}
+
+/// `Renderer::pushClipRect`'s transform: a rectangle in screen coordinates
+/// to window coordinates (top-left origin), applying `ScreenOffsetX/Y` and
+/// `ScreenRotate` (quarter turns clockwise).
+pub fn screen_rect_to_window(b: Rect, g: &Geometry) -> Rect {
+    let (ww, wh) = (g.window_width, g.window_height);
+    let (ox, oy) = (g.screen_offset_x, g.screen_offset_y);
+    match g.screen_rotate {
+        1 => Rect::new(ww - oy - b.y - b.h, ox + b.x, b.h, b.w),
+        2 => Rect::new(ww - ox - b.x - b.w, wh - oy - b.y - b.h, b.w, b.h),
+        3 => Rect::new(oy + b.y, wh - ox - b.x - b.w, b.h, b.w),
+        _ => Rect::new(ox + b.x, oy + b.y, b.w, b.h),
+    }
+}
+
+/// Inverse of [`screen_rect_to_window`] for one pixel: the screen pixel
+/// shown at window pixel `(wx, wy)`.
+pub fn window_to_screen(wx: i32, wy: i32, g: &Geometry) -> (i32, i32) {
+    let (ww, wh) = (g.window_width, g.window_height);
+    let (ox, oy) = (g.screen_offset_x, g.screen_offset_y);
+    match g.screen_rotate {
+        1 => (wy - ox, ww - oy - 1 - wx),
+        2 => (ww - ox - 1 - wx, wh - oy - 1 - wy),
+        3 => (wh - ox - 1 - wy, wx - oy),
+        _ => (wx - ox, wy - oy),
+    }
+}
+
+/// Maps an SDL event to the subset ES handles (`InputManager::parseEvent`
+/// and `main.cpp`). Keycodes, joystick indices and hat bits keep SDL's
+/// numbering.
+pub fn map_event(event: SdlEvent) -> Option<Event> {
+    Some(match event {
+        SdlEvent::Quit { .. } => Event::Quit,
+        SdlEvent::KeyDown {
+            keycode, repeat, ..
+        } => Event::KeyDown {
+            keycode: keycode.map_or(0, |k| k.into_i32()),
+            repeat,
+        },
+        SdlEvent::KeyUp { keycode, .. } => Event::KeyUp {
+            keycode: keycode.map_or(0, |k| k.into_i32()),
+        },
+        SdlEvent::TextInput { text, .. } => Event::TextInput { text },
+        SdlEvent::JoyAxisMotion {
+            which,
+            axis_idx,
+            value,
+            ..
+        } => Event::JoyAxisMotion {
+            which: which as JoystickId,
+            axis: axis_idx,
+            value,
+        },
+        SdlEvent::JoyButtonDown {
+            which, button_idx, ..
+        } => Event::JoyButtonDown {
+            which: which as JoystickId,
+            button: button_idx,
+        },
+        SdlEvent::JoyButtonUp {
+            which, button_idx, ..
+        } => Event::JoyButtonUp {
+            which: which as JoystickId,
+            button: button_idx,
+        },
+        SdlEvent::JoyHatMotion {
+            which,
+            hat_idx,
+            state,
+            ..
+        } => Event::JoyHatMotion {
+            which: which as JoystickId,
+            hat: hat_idx,
+            value: state.to_raw(),
+        },
+        SdlEvent::JoyDeviceAdded { which, .. } => Event::JoyDeviceAdded {
+            device_index: which as i32,
+        },
+        SdlEvent::JoyDeviceRemoved { which, .. } => Event::JoyDeviceRemoved {
+            which: which as JoystickId,
+        },
+        _ => return None,
+    })
+}
+
+/// Window events after which the previous window contents can't be trusted.
+fn needs_repaint(event: &SdlEvent) -> bool {
+    matches!(
+        event,
+        SdlEvent::Window {
+            win_event: WindowEvent::Exposed
+                | WindowEvent::Restored
+                | WindowEvent::SizeChanged(..)
+                | WindowEvent::Resized(..),
+            ..
+        }
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Window
+
+/// The SDL window of `Renderer::createWindow` and what `destroyWindow`
+/// undoes. Shared by the GL and software backends.
+pub struct SdlDisplay {
+    pub(super) window: Window,
+    #[cfg_attr(not(feature = "gl"), allow(dead_code))]
+    pub(super) video: VideoSubsystem,
+    pub(super) geometry: Geometry,
+    sdl: Sdl,
+    initial_cursor_state: bool,
+}
+
+impl Drop for SdlDisplay {
+    /// `Renderer::destroyWindow`: restores the cursor; the window is
+    /// destroyed right after, and `SDL_Quit` runs once the last SDL handle is
+    /// gone.
+    fn drop(&mut self) {
+        self.sdl.mouse().show_cursor(self.initial_cursor_state);
+    }
+}
+
+impl SdlDisplay {
+    /// `Renderer::createWindow` up to `SDL_CreateWindow`, with the renderer's
+    /// `setupWindow` (`gl_setup`) run before the window is created.
+    pub(super) fn open(
+        config: &VideoConfig,
+        opengl: bool,
+        gl_setup: impl FnOnce(&VideoSubsystem),
+    ) -> Result<Self, String> {
+        info!("Creating window...");
+
+        let init = sdl2::init().and_then(|sdl| sdl.video().map(|video| (sdl, video)));
+        let (sdl, video) = match init {
+            Ok(v) => v,
+            Err(e) => {
+                error!("Error initializing SDL!\n\t{e}");
+                return Err(format!("Error initializing SDL: {e}"));
+            }
+        };
+
+        // SDL_ShowCursor(0) returns the previous state.
+        let mouse = sdl.mouse();
+        let initial_cursor_state = mouse.is_cursor_showing();
+        mouse.show_cursor(false);
+
+        let num_displays = video.num_video_displays().unwrap_or(0);
+        let display = display_index(config.monitor_id, num_displays);
+
+        let (desktop_w, desktop_h) = match video.desktop_display_mode(display) {
+            Ok(mode) => (mode.w, mode.h),
+            Err(e) => {
+                error!("SDL_GetDesktopDisplayMode failed: {e}");
+                (0, 0)
+            }
+        };
+        let geometry = compute_geometry(config, desktop_w, desktop_h);
+
+        gl_setup(&video);
+
+        let pos = WINDOWPOS_UNDEFINED_MASK | display;
+        let window = video
+            .window(
+                WINDOW_TITLE,
+                geometry.window_width.max(0) as u32,
+                geometry.window_height.max(0) as u32,
+            )
+            .position(pos, pos)
+            .set_window_flags(window_flags(config, opengl))
+            .build()
+            .map_err(|e| {
+                let msg = match e {
+                    WindowBuildError::SdlError(s) => s,
+                    other => other.to_string(),
+                };
+                error!("Error creating SDL window!\n\t{msg}");
+                format!("Error creating SDL window: {msg}")
+            })?;
+
+        info!("Created window successfully.");
+
+        Ok(Self {
+            window,
+            video,
+            geometry,
+            sdl,
+            initial_cursor_state,
+        })
+    }
+
+    /// `Renderer::setIcon`. The PNG is decoded top-down already, so ES's
+    /// `flipPixelsVert` (needed for FreeImage's bottom-up rows) is not.
+    pub(super) fn set_icon(&mut self) {
+        let Ok(img) = image::load_from_memory(WINDOW_ICON_PNG) else {
+            return;
+        };
+        let mut rgba = img.to_rgba8();
+        let (w, h) = rgba.dimensions();
+        if let Ok(surface) = sdl2::surface::Surface::from_data(
+            &mut rgba,
+            w,
+            h,
+            w * 4,
+            sdl2::pixels::PixelFormatEnum::RGBA32,
+        ) {
+            self.window.set_icon(surface);
+        }
+    }
+}
+
+/// Opens the SDL window, the renderer selected by `config.renderer` and the
+/// SDL input (`Window::init` + `InputManager::init`).
+pub fn create(config: &VideoConfig) -> Result<Platform, String> {
+    let (geometry, backend, sdl): (Geometry, Box<dyn renderer::Backend>, Sdl) =
+        match config.renderer {
+            RendererKind::OpenGl => {
+                #[cfg(feature = "gl")]
+                {
+                    // `GlBackend::new` runs createContext, setIcon and
+                    // setSwapInterval in ES's order.
+                    let display = SdlDisplay::open(config, true, super::gl::setup_window)?;
+                    let sdl = display.sdl.clone();
+                    let geometry = display.geometry;
+                    let backend = super::gl::GlBackend::new(display, config.vsync)?;
+                    (geometry, Box::new(backend), sdl)
+                }
+                #[cfg(not(feature = "gl"))]
+                {
+                    return Err("OpenGL renderer not compiled in (feature `gl`)".into());
+                }
+            }
+            RendererKind::Software => {
+                let mut display = SdlDisplay::open(config, false, |_| {})?;
+                display.set_icon();
+                let sdl = display.sdl.clone();
+                let geometry = display.geometry;
+                let surface = WindowSurface::new(display);
+                let backend = SoftwareBackend::new(
+                    geometry.screen_width,
+                    geometry.screen_height,
+                    Box::new(surface),
+                );
+                (geometry, Box::new(backend), sdl)
+            }
+        };
+    let events = SdlEvents::new(sdl)?;
+    Ok(Platform {
+        geometry,
+        backend,
+        events: Box::new(events),
+    })
+}
+
+// ---------------------------------------------------------------------------
+// Software renderer presentation
+
+/// Presents [`SoftwareBackend`] frames through the SDL window surface.
+struct WindowSurface {
+    display: SdlDisplay,
+    /// Rotated copy of the dirty block (`ScreenRotate` != 0 only).
+    scratch: Vec<u32>,
+}
+
+impl WindowSurface {
+    fn new(display: SdlDisplay) -> Self {
+        let mut s = Self {
+            display,
+            scratch: Vec::new(),
+        };
+        s.clear();
+        s
+    }
+
+    /// Clears the whole window once: the software backend only repaints
+    /// the screen area, ES clears the whole window every frame.
+    fn clear(&mut self) {
+        let window = self.display.window.raw();
+        // SAFETY: `window` is a live SDL window owned by `self.display`.
+        unsafe {
+            let surf = sys::SDL_GetWindowSurface(window);
+            if !surf.is_null() {
+                sys::SDL_FillRect(surf, std::ptr::null(), 0);
+                sys::SDL_UpdateWindowSurface(window);
+            }
+        }
+    }
+}
+
+impl Surface for WindowSurface {
+    fn present(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect) {
+        let g = self.display.geometry;
+        let dirty = dirty.intersect(&Rect::new(0, 0, width, height));
+        let dst = screen_rect_to_window(dirty, &g);
+        let window = self.display.window.raw();
+        // SAFETY: `window` is a live SDL window; the surface pointer returned
+        // by SDL stays valid until the window is resized or destroyed, which
+        // can't happen during this call. All pixel accesses below are within
+        // `clipped`, itself within the surface bounds, and within the source
+        // `frame` (`clipped` maps into `dirty`).
+        unsafe {
+            let surf = sys::SDL_GetWindowSurface(window);
+            if surf.is_null() {
+                error!("SDL_GetWindowSurface failed: {}", sdl2::get_error());
+                return;
+            }
+            let s = &*surf;
+            let clipped = dst.intersect(&Rect::new(0, 0, s.w, s.h));
+            if clipped.is_empty() {
+                return;
+            }
+
+            // Source block in window orientation.
+            let (src, src_pitch): (&[u32], usize) = if g.screen_rotate == 0 {
+                let (sx, sy) = window_to_screen(clipped.x, clipped.y, &g);
+                (&frame[(sy * width + sx) as usize..], width as usize)
+            } else {
+                self.scratch.clear();
+                self.scratch.reserve((clipped.w * clipped.h) as usize);
+                for wy in clipped.y..clipped.y + clipped.h {
+                    for wx in clipped.x..clipped.x + clipped.w {
+                        let (x, y) = window_to_screen(wx, wy, &g);
+                        self.scratch.push(frame[(y * width + x) as usize]);
+                    }
+                }
+                (&self.scratch[..], clipped.w as usize)
+            };
+
+            if sys::SDL_LockSurface(surf) != 0 {
+                error!("SDL_LockSurface failed: {}", sdl2::get_error());
+                return;
+            }
+            let format = (*s.format).format;
+            let dst_pitch = s.pitch as usize;
+            let argb = sys::SDL_PixelFormatEnum::SDL_PIXELFORMAT_ARGB8888 as u32;
+            let xrgb = sys::SDL_PixelFormatEnum::SDL_PIXELFORMAT_RGB888 as u32;
+            if format == argb || format == xrgb {
+                // Same layout as the frame (`0xFFRRGGBB` native words).
+                let dst_base = (s.pixels as *mut u8)
+                    .add(clipped.y as usize * dst_pitch + clipped.x as usize * 4);
+                for row in 0..clipped.h as usize {
+                    std::ptr::copy_nonoverlapping(
+                        src[row * src_pitch..].as_ptr() as *const u8,
+                        dst_base.add(row * dst_pitch),
+                        clipped.w as usize * 4,
+                    );
+                }
+            } else {
+                let dst_ptr = (s.pixels as *mut u8).add(
+                    clipped.y as usize * dst_pitch
+                        + clipped.x as usize * usize::from((*s.format).BytesPerPixel),
+                );
+                if sys::SDL_ConvertPixels(
+                    clipped.w,
+                    clipped.h,
+                    argb,
+                    src.as_ptr() as *const _,
+                    (src_pitch * 4) as i32,
+                    format,
+                    dst_ptr as *mut _,
+                    s.pitch,
+                ) != 0
+                {
+                    error!("SDL_ConvertPixels failed: {}", sdl2::get_error());
+                }
+            }
+            sys::SDL_UnlockSurface(surf);
+
+            let rect = sys::SDL_Rect {
+                x: clipped.x,
+                y: clipped.y,
+                w: clipped.w,
+                h: clipped.h,
+            };
+            sys::SDL_UpdateWindowSurfaceRects(window, &rect, 1);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Input
+
+/// SDL's event queue and joystick API (`InputManager`'s SDL side).
+pub struct SdlEvents {
+    // Field order is drop order: joysticks close before their subsystem
+    // quits, and the SDL handle goes last.
+    joysticks: HashMap<JoystickId, Joystick>,
+    joystick: Option<JoystickSubsystem>,
+    pump: Option<EventPump>,
+    video: Option<VideoSubsystem>,
+    sdl: Option<Sdl>,
+}
+
+impl SdlEvents {
+    /// `InputManager::init`'s SDL calls.
+    fn new(sdl: Sdl) -> Result<Self, String> {
+        // Don't enable the HIDAPI drivers by default, it will break the
+        // existing configurations for a few controller types, since the
+        // names and the input mappings are different.
+        sdl2::hint::set("SDL_JOYSTICK_HIDAPI", "0");
+        // `BackgroundJoystickInput` (SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS)
+        // keeps SDL's default ("0", the setting's default); it can be set
+        // through the SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS environment
+        // variable.
+        let joystick = sdl.joystick()?;
+        joystick.set_event_state(true);
+        let video = sdl.video()?;
+        let pump = sdl.event_pump()?;
+        Ok(Self {
+            joysticks: HashMap::new(),
+            joystick: Some(joystick),
+            pump: Some(pump),
+            video: Some(video),
+            sdl: Some(sdl),
+        })
+    }
+
+    /// Maps queued events, skipping the ones ES ignores.
+    fn drain(&mut self, first: Option<SdlEvent>) -> Option<Event> {
+        let mut next = first;
+        loop {
+            let event = next?;
+            if needs_repaint(&event) {
+                renderer::invalidate();
+            }
+            if let Some(e) = map_event(event) {
+                return Some(e);
+            }
+            next = self.pump.as_mut()?.poll_event();
+        }
+    }
+}
+
+impl EventSource for SdlEvents {
+    fn poll_event(&mut self) -> Option<Event> {
+        let first = self.pump.as_mut()?.poll_event();
+        self.drain(first)
+    }
+
+    fn wait_event_timeout(&mut self, timeout_ms: i32) -> Option<Event> {
+        let pump = self.pump.as_mut()?;
+        let first = if timeout_ms < 0 {
+            Some(pump.wait_event())
+        } else {
+            pump.wait_event_timeout(timeout_ms as u32)
+        };
+        // An event ES ignores (mouse motion...) ends the wait like in ES,
+        // reported as a timeout.
+        self.drain(first)
+    }
+
+    fn num_joysticks(&mut self) -> i32 {
+        self.joystick
+            .as_ref()
+            .and_then(|j| j.num_joysticks().ok())
+            .map_or(0, |n| n as i32)
+    }
+
+    fn open_joystick(&mut self, device_index: i32) -> Option<JoystickInfo> {
+        let subsystem = self.joystick.as_ref()?;
+        let joy = match subsystem.open(u32::try_from(device_index).ok()?) {
+            Ok(j) => j,
+            Err(e) => {
+                error!("SDL_JoystickOpen({device_index}) failed: {e}");
+                return None;
+            }
+        };
+        let instance_id = joy.instance_id() as JoystickId;
+        // SAFETY: the joystick is open, so SDL finds it by instance id.
+        let (vendor, product) = unsafe {
+            let raw = sys::SDL_JoystickFromInstanceID(instance_id);
+            if raw.is_null() {
+                (0, 0)
+            } else {
+                (
+                    sys::SDL_JoystickGetVendor(raw),
+                    sys::SDL_JoystickGetProduct(raw),
+                )
+            }
+        };
+        let info = JoystickInfo {
+            instance_id,
+            name: joy.name(),
+            guid: joy.guid().string(),
+            num_axes: joy.num_axes() as i32,
+            num_buttons: joy.num_buttons() as i32,
+            num_hats: joy.num_hats() as i32,
+            vendor,
+            product,
+        };
+        self.joysticks.insert(instance_id, joy);
+        Some(info)
+    }
+
+    fn close_joystick(&mut self, id: JoystickId) {
+        self.joysticks.remove(&id);
+    }
+
+    fn joystick_axis(&mut self, id: JoystickId, axis: i32) -> i16 {
+        self.joysticks
+            .get(&id)
+            .and_then(|j| j.axis(u32::try_from(axis).ok()?).ok())
+            .unwrap_or(0)
+    }
+
+    fn mod_state(&mut self) -> u16 {
+        self.sdl
+            .as_ref()
+            .map_or(0, |s| s.keyboard().mod_state().bits())
+    }
+
+    fn set_text_input(&mut self, enabled: bool) {
+        if let Some(video) = &self.video {
+            if enabled {
+                video.text_input().start();
+            } else {
+                video.text_input().stop();
+            }
+        }
+    }
+
+    /// `InputManager::deinit`: closes the joysticks, quits the joystick
+    /// subsystem and releases the event queue.
+    fn shutdown(&mut self) {
+        self.joysticks.clear();
+        if let Some(j) = &self.joystick {
+            j.set_event_state(false);
+        }
+        self.joystick = None;
+        self.pump = None;
+        self.video = None;
+        self.sdl = None;
+    }
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use super::*;
+    use crate::core::backend::{VideoDriver, hat};
+    use sdl2::joystick::HatState;
+    use sdl2::keyboard::{Keycode, Mod};
+
+    /// SDL may only be initialized from one thread at a time: tests that
+    /// open SDL hold this lock.
+    #[allow(dead_code)]
+    pub(in crate::core::backend) static SDL_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn config() -> VideoConfig {
+        test_config(RendererKind::Software)
+    }
+
+    pub(in crate::core::backend) fn test_config(renderer: RendererKind) -> VideoConfig {
+        VideoConfig {
+            driver: VideoDriver::Sdl,
+            renderer,
+            window_width: 0,
+            window_height: 0,
+            screen_width: 0,
+            screen_height: 0,
+            screen_offset_x: 0,
+            screen_offset_y: 0,
+            screen_rotate: 0,
+            windowed: false,
+            fullscreen_borderless: false,
+            vsync: true,
+            monitor_id: -1,
+            fb_device: String::new(),
+        }
+    }
+
+    fn geometry(rotate: i32) -> Geometry {
+        Geometry {
+            window_width: 1000,
+            window_height: 800,
+            screen_width: 640,
+            screen_height: 480,
+            screen_offset_x: 10,
+            screen_offset_y: 20,
+            screen_rotate: rotate,
+        }
+    }
+
+    #[test]
+    fn monitor_id_out_of_range_falls_back_to_zero() {
+        assert_eq!(display_index(-1, 2), 0);
+        assert_eq!(display_index(2, 2), 0);
+        assert_eq!(display_index(1, 2), 1);
+        assert_eq!(display_index(0, 0), 0);
+    }
+
+    #[test]
+    fn geometry_defaults_to_desktop_then_window() {
+        let g = compute_geometry(&config(), 1920, 1080);
+        assert_eq!((g.window_width, g.window_height), (1920, 1080));
+        assert_eq!((g.screen_width, g.screen_height), (1920, 1080));
+
+        let mut c = config();
+        c.window_width = 1280;
+        c.window_height = 720;
+        c.screen_width = 640;
+        c.screen_offset_x = 5;
+        c.screen_rotate = 1;
+        let g = compute_geometry(&c, 1920, 1080);
+        assert_eq!((g.window_width, g.window_height), (1280, 720));
+        assert_eq!((g.screen_width, g.screen_height), (640, 720));
+        assert_eq!((g.screen_offset_x, g.screen_rotate), (5, 1));
+    }
+
+    #[test]
+    fn window_flags_follow_es() {
+        let fullscreen = sys::SDL_WindowFlags::SDL_WINDOW_FULLSCREEN as u32;
+        let borderless = sys::SDL_WindowFlags::SDL_WINDOW_BORDERLESS as u32;
+        let opengl = sys::SDL_WindowFlags::SDL_WINDOW_OPENGL as u32;
+        let mut c = config();
+        assert_eq!(window_flags(&c, true), fullscreen | opengl);
+        c.fullscreen_borderless = true;
+        assert_eq!(window_flags(&c, false), borderless);
+        c.windowed = true;
+        assert_eq!(window_flags(&c, true), opengl);
+    }
+
+    #[test]
+    fn clip_rect_transform_matches_push_clip_rect() {
+        let b = Rect::new(30, 40, 100, 50);
+        assert_eq!(
+            screen_rect_to_window(b, &geometry(0)),
+            Rect::new(40, 60, 100, 50)
+        );
+        // ES: Rect(windowWidth - screenOffsetY - box.y - box.h, screenOffsetX + box.x, box.h, box.w)
+        assert_eq!(
+            screen_rect_to_window(b, &geometry(1)),
+            Rect::new(1000 - 20 - 40 - 50, 10 + 30, 50, 100)
+        );
+        assert_eq!(
+            screen_rect_to_window(b, &geometry(2)),
+            Rect::new(1000 - 10 - 30 - 100, 800 - 20 - 40 - 50, 100, 50)
+        );
+        assert_eq!(
+            screen_rect_to_window(b, &geometry(3)),
+            Rect::new(20 + 40, 800 - 10 - 30 - 100, 50, 100)
+        );
+    }
+
+    #[test]
+    fn window_to_screen_inverts_the_clip_transform() {
+        for rotate in 0..4 {
+            let g = geometry(rotate);
+            for &(x, y) in &[(0, 0), (639, 0), (0, 479), (639, 479), (123, 321)] {
+                let w = screen_rect_to_window(Rect::new(x, y, 1, 1), &g);
+                assert_eq!((w.w, w.h), (1, 1));
+                assert_eq!(window_to_screen(w.x, w.y, &g), (x, y), "rotate {rotate}");
+            }
+        }
+    }
+
+    #[test]
+    fn rotation_turns_the_screen_clockwise() {
+        // ScreenRotate 1: the screen's top-left corner lands at the top-right
+        // of the rotated viewport.
+        let g = Geometry {
+            screen_offset_x: 0,
+            screen_offset_y: 0,
+            window_width: 480,
+            window_height: 640,
+            ..geometry(1)
+        };
+        assert_eq!(
+            screen_rect_to_window(Rect::new(0, 0, 1, 1), &g),
+            Rect::new(479, 0, 1, 1)
+        );
+    }
+
+    #[test]
+    fn maps_keyboard_events() {
+        let down = SdlEvent::KeyDown {
+            timestamp: 0,
+            window_id: 0,
+            keycode: Some(Keycode::RETURN),
+            scancode: None,
+            keymod: Mod::NOMOD,
+            repeat: true,
+        };
+        assert_eq!(
+            map_event(down),
+            Some(Event::KeyDown {
+                keycode: 13,
+                repeat: true
+            })
+        );
+        let up = SdlEvent::KeyUp {
+            timestamp: 0,
+            window_id: 0,
+            keycode: None,
+            scancode: None,
+            keymod: Mod::NOMOD,
+            repeat: false,
+        };
+        assert_eq!(map_event(up), Some(Event::KeyUp { keycode: 0 }));
+        assert_eq!(
+            map_event(SdlEvent::TextInput {
+                timestamp: 0,
+                window_id: 0,
+                text: "é".into()
+            }),
+            Some(Event::TextInput { text: "é".into() })
+        );
+        assert_eq!(
+            map_event(SdlEvent::Quit { timestamp: 0 }),
+            Some(Event::Quit)
+        );
+    }
+
+    #[test]
+    fn maps_joystick_events() {
+        assert_eq!(
+            map_event(SdlEvent::JoyAxisMotion {
+                timestamp: 0,
+                which: 3,
+                axis_idx: 1,
+                value: -32768
+            }),
+            Some(Event::JoyAxisMotion {
+                which: 3,
+                axis: 1,
+                value: -32768
+            })
+        );
+        assert_eq!(
+            map_event(SdlEvent::JoyButtonDown {
+                timestamp: 0,
+                which: 1,
+                button_idx: 7
+            }),
+            Some(Event::JoyButtonDown {
+                which: 1,
+                button: 7
+            })
+        );
+        assert_eq!(
+            map_event(SdlEvent::JoyButtonUp {
+                timestamp: 0,
+                which: 1,
+                button_idx: 7
+            }),
+            Some(Event::JoyButtonUp {
+                which: 1,
+                button: 7
+            })
+        );
+        assert_eq!(
+            map_event(SdlEvent::JoyHatMotion {
+                timestamp: 0,
+                which: 2,
+                hat_idx: 0,
+                state: HatState::LeftUp
+            }),
+            Some(Event::JoyHatMotion {
+                which: 2,
+                hat: 0,
+                value: hat::LEFT | hat::UP
+            })
+        );
+        assert_eq!(
+            map_event(SdlEvent::JoyDeviceAdded {
+                timestamp: 0,
+                which: 4
+            }),
+            Some(Event::JoyDeviceAdded { device_index: 4 })
+        );
+        assert_eq!(
+            map_event(SdlEvent::JoyDeviceRemoved {
+                timestamp: 0,
+                which: 9
+            }),
+            Some(Event::JoyDeviceRemoved { which: 9 })
+        );
+    }
+
+    #[test]
+    fn ignores_other_events_but_notices_exposure() {
+        let exposed = SdlEvent::Window {
+            timestamp: 0,
+            window_id: 1,
+            win_event: WindowEvent::Exposed,
+        };
+        assert!(needs_repaint(&exposed));
+        assert_eq!(map_event(exposed), None);
+        let moved = SdlEvent::MouseMotion {
+            timestamp: 0,
+            window_id: 1,
+            which: 0,
+            mousestate: sdl2::mouse::MouseState::from_sdl_state(0),
+            x: 1,
+            y: 1,
+            xrel: 1,
+            yrel: 1,
+        };
+        assert!(!needs_repaint(&moved));
+        assert_eq!(map_event(moved), None);
+    }
+
+    #[test]
+    fn keymod_bits_match_sdl() {
+        use crate::core::backend::keymod;
+        assert_eq!(Mod::LSHIFTMOD.bits(), keymod::LSHIFT);
+        assert_eq!(Mod::RCTRLMOD.bits(), keymod::RCTRL);
+        assert_eq!(Mod::LALTMOD.bits(), keymod::LALT);
+        assert_eq!(Mod::RGUIMOD.bits(), keymod::RGUI);
+        assert_eq!(Mod::CAPSMOD.bits(), keymod::CAPS);
+    }
+
+    /// Forces SDL's video driver (the `SDL_VIDEODRIVER` hint, without
+    /// touching the process environment).
+    #[cfg(feature = "sdl-bundled")]
+    fn use_video_driver(name: &str) {
+        sdl2::hint::set_with_priority("SDL_VIDEODRIVER", name, &sdl2::hint::Hint::Override);
+    }
+
+    /// Reads window pixel `(x, y)` (RGB) from the SDL window surface.
+    #[cfg(feature = "sdl-bundled")]
+    fn surface_pixel(display: &SdlDisplay, x: i32, y: i32) -> u32 {
+        // SAFETY: the window is alive; `(x, y)` is checked against the
+        // surface size.
+        unsafe {
+            let surf = sys::SDL_GetWindowSurface(display.window.raw());
+            assert!(!surf.is_null());
+            let s = &*surf;
+            assert!(x < s.w && y < s.h);
+            assert_eq!(usize::from((*s.format).BytesPerPixel), 4);
+            let p = (s.pixels as *const u8).add(y as usize * s.pitch as usize + x as usize * 4);
+            (p as *const u32).read_unaligned() & 0x00FF_FFFF
+        }
+    }
+
+    #[cfg(feature = "sdl-bundled")]
+    #[test]
+    fn software_frames_reach_the_window_surface() {
+        let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // A 4x3 screen; pixel (x, y) has color x + 16 * y + 1.
+        let frame: Vec<u32> = (0..12)
+            .map(|i| 0xFF00_0000 | ((i % 4) + 16 * (i / 4) + 1))
+            .collect();
+        for rotate in 0..4 {
+            let mut c = config();
+            c.windowed = true;
+            c.window_width = if rotate % 2 == 0 { 7 } else { 6 };
+            c.window_height = if rotate % 2 == 0 { 6 } else { 7 };
+            c.screen_width = 4;
+            c.screen_height = 3;
+            c.screen_offset_x = 1;
+            c.screen_offset_y = 2;
+            c.screen_rotate = rotate;
+            // SDL_Quit (previous iteration) clears the hints.
+            use_video_driver("dummy");
+            let display = SdlDisplay::open(&c, false, |_| {}).expect("dummy SDL video driver");
+            let g = display.geometry;
+            let mut surface = WindowSurface::new(display);
+            surface.present(&frame, 4, 3, Rect::new(0, 0, 4, 3));
+            for y in 0..3 {
+                for x in 0..4 {
+                    let w = screen_rect_to_window(Rect::new(x, y, 1, 1), &g);
+                    assert_eq!(
+                        surface_pixel(&surface.display, w.x, w.y),
+                        (x + 16 * y + 1) as u32,
+                        "rotate {rotate}, screen ({x}, {y})"
+                    );
+                }
+            }
+            // Outside the screen area stays black.
+            assert_eq!(surface_pixel(&surface.display, 0, 0), 0, "rotate {rotate}");
+        }
+    }
+
+    #[cfg(feature = "sdl-bundled")]
+    #[test]
+    fn create_opens_display_and_input_and_can_be_recreated() {
+        let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for _ in 0..2 {
+            let mut c = config();
+            c.windowed = true;
+            c.window_width = 320;
+            c.screen_offset_x = 3;
+            use_video_driver("dummy");
+            let mut platform = create(&c).expect("dummy SDL video driver");
+            assert_eq!(platform.geometry.window_width, 320);
+            // The dummy driver's desktop mode is 1024x768.
+            assert_eq!(platform.geometry.window_height, 768);
+            assert_eq!(platform.geometry.screen_width, 320);
+            assert_eq!(platform.geometry.screen_offset_x, 3);
+            assert!(platform.events.num_joysticks() >= 0);
+            assert_eq!(platform.events.open_joystick(1000), None);
+            assert_eq!(platform.events.joystick_axis(42, 0), 0);
+            platform.events.set_text_input(true);
+            platform.events.set_text_input(false);
+            while platform.events.poll_event().is_some() {}
+            assert_eq!(platform.events.wait_event_timeout(1), None);
+            let _ = platform.events.mod_state();
+            // ES: InputManager::deinit, then Window::deinit (SDL_Quit).
+            platform.events.shutdown();
+            assert_eq!(platform.events.poll_event(), None);
+            drop(platform);
+        }
+    }
 }
