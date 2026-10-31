@@ -1,55 +1,498 @@
 //! Port of `es-core/src/CECInput.{h,cpp}`.
 //!
-//! There is no libCEC binding here, so this is the variant ES compiles when
-//! `HAVE_LIBCEC` is undefined: [`init`] and [`deinit`] only create and drop
-//! the (empty) singleton, and no CEC event is ever produced.
+//! With the `cec` feature this is ES's `HAVE_LIBCEC` build: [`init`]
+//! opens the first CEC adapter libCEC detects, and libCEC's key press
+//! callback (run on one of libCEC's threads) pushes
+//! [`Event::CecButtonDown`] / [`Event::CecButtonUp`] (ES's
+//! `SDL_USER_CECBUTTONDOWN` / `SDL_USER_CECBUTTONUP` user events) for
+//! `InputManager::parseEvent`. With `cec-rpi`, the VideoCore TV and CEC
+//! services of a legacy Raspberry Pi are restarted around libCEC like ES's
+//! `_RPI_` build does.
 //!
-//! [`get_key_code_string`] is the exception: it carries libCEC's full
-//! `cec_user_control_code` table, so that `cec-button` entries of an
-//! `es_input.cfg` written by a libCEC-enabled ES (RetroPie on a Raspberry
-//! Pi) are named like ES names them (`Input::string()`, shown by the input
-//! configuration GUI). [`get_alert_type_string`] and
-//! [`get_op_code_string`] are only used by libCEC callbacks, which never
-//! run here, and keep the non-libCEC variant.
+//! Without `cec` (the default, and MiSTer, which has no libCEC) this is
+//! the variant ES compiles when `HAVE_LIBCEC` is undefined: [`init`] and
+//! [`deinit`] only create and drop the (empty) singleton, no CEC event is
+//! ever produced, and [`get_alert_type_string`] / [`get_op_code_string`]
+//! return `Unknown`. [`get_key_code_string`] is the exception: it always
+//! carries libCEC's full `cec_user_control_code` table, so that
+//! `cec-button` entries of an `es_input.cfg` written by a libCEC-enabled
+//! ES (RetroPie on a Raspberry Pi) are named like ES names them
+//! (`Input::string()`, shown by the input configuration GUI).
 
-use std::cell::Cell;
+#[cfg(feature = "cec")]
+pub(crate) mod libcec;
+
+use std::cell::RefCell;
+#[cfg(feature = "cec")]
+use std::ffi::{CStr, c_char, c_void};
+
+#[cfg(feature = "cec")]
+use super::backend::Event;
+#[cfg(feature = "cec")]
+use super::input_manager;
+
+/// The members of ES's `CECInput`.
+struct CecInput {
+    /// `mlibCEC`: the libCEC connection, null when it could not be opened.
+    #[cfg(feature = "cec")]
+    libcec: libcec::libcec_connection_t,
+    /// The callbacks `config.callbacks` points to. ES points it at a
+    /// local of its constructor; libCEC keeps the pointer, so here they
+    /// live as long as the connection.
+    #[cfg(feature = "cec")]
+    callbacks: Option<Box<libcec::ICECCallbacks>>,
+}
 
 thread_local! {
-    /// `CECInput::sInstance`: whether the singleton exists.
-    static INSTANCE: Cell<bool> = const { Cell::new(false) };
+    /// `CECInput::sInstance`.
+    static INSTANCE: RefCell<Option<CecInput>> = const { RefCell::new(None) };
 }
+
+/// A C string from libCEC, for the log. ES quirk: ES streams the
+/// `char*` as is, which is undefined for a null pointer (libCEC's alerts
+/// without a parameter); here it prints nothing.
+#[cfg(feature = "cec")]
+fn c_str<'a>(s: *const c_char) -> std::borrow::Cow<'a, str> {
+    if s.is_null() {
+        return "".into();
+    }
+    // SAFETY: libCEC passes NUL-terminated strings valid during the call.
+    unsafe { CStr::from_ptr(s) }.to_string_lossy()
+}
+
+#[cfg(feature = "cec")]
+unsafe extern "C" fn on_alert(
+    _cb_param: *mut c_void,
+    r#type: libcec::libcec_alert,
+    param: libcec::libcec_parameter,
+) {
+    log::debug!(
+        "CECInput::onAlert type: {} parameter: {}",
+        get_alert_type_string(r#type as u32),
+        c_str(param.paramData.cast())
+    );
+} // onAlert
+
+#[cfg(feature = "cec")]
+unsafe extern "C" fn on_command(_cb_param: *mut c_void, command: *const libcec::cec_command) {
+    // SAFETY: libCEC passes a valid command for the duration of the call.
+    let opcode = unsafe { (*command).opcode };
+    log::debug!(
+        "CECInput::onCommand opcode: {}",
+        get_op_code_string(opcode as u32)
+    );
+} // onCommand
+
+/// libCEC's key press callback: a press (`duration == 0`) or release
+/// becomes an `SDL_USER_CECBUTTONDOWN` / `UP` event whose `user.code` is
+/// the CEC key code. Runs on a libCEC thread.
+#[cfg(feature = "cec")]
+pub(crate) unsafe extern "C" fn on_key_press(
+    _cb_param: *mut c_void,
+    key: *const libcec::cec_keypress,
+) {
+    // SAFETY: libCEC passes a valid key press for the duration of the call.
+    let key = unsafe { *key };
+    log::debug!(
+        "CECInput::onKeyPress keycode: {}",
+        get_key_code_string(key.keycode as u32)
+    );
+
+    let event = if key.duration > 0 {
+        Event::CecButtonUp { code: key.keycode }
+    } else {
+        Event::CecButtonDown { code: key.keycode }
+    };
+    input_manager::push_event_from_any_thread(event);
+} // onKeyPress
+
+#[cfg(feature = "cec")]
+unsafe extern "C" fn on_log_message(
+    _cb_param: *mut c_void,
+    message: *const libcec::cec_log_message,
+) {
+    // SAFETY: libCEC passes a valid message for the duration of the call.
+    let text = unsafe { (*message).message };
+    log::debug!("CECInput::onLogMessage message: {}", c_str(text));
+} // onLogMessage
+
+#[cfg(feature = "cec-rpi")]
+fn vchi_tv_and_cec_init() {
+    use libcec::vc;
+
+    let mut vchi_instance: vc::VCHI_INSTANCE_T = std::ptr::null_mut();
+    let mut vchi_connection: *mut vc::VCHI_CONNECTION_T = std::ptr::null_mut();
+    // SAFETY: the VideoCore host interface fills both out-parameters, then
+    // takes the instance and the address of one connection.
+    unsafe {
+        vc::vc_host_get_vchi_state(&mut vchi_instance, &mut vchi_connection);
+
+        vc::vc_vchi_tv_init(vchi_instance, &mut vchi_connection, 1);
+        vc::vc_vchi_cec_init(vchi_instance, &mut vchi_connection, 1);
+    }
+} // vchi_tv_and_cec_init
+
+#[cfg(feature = "cec-rpi")]
+fn vchi_tv_and_cec_deinit() {
+    // SAFETY: stopping a service that is not running is a no-op.
+    unsafe {
+        libcec::vc::vc_vchi_cec_stop();
+        libcec::vc::vc_vchi_tv_stop();
+    }
+} // vchi_tv_and_cec_deinit
 
 /// `CECInput::init`.
 pub fn init() {
-    if !INSTANCE.get() {
-        INSTANCE.set(true);
+    if !is_initialized() {
+        let instance = CecInput::new();
+        INSTANCE.with_borrow_mut(|i| *i = Some(instance));
     }
 } // init
 
 /// `CECInput::deinit`.
 pub fn deinit() {
-    if INSTANCE.get() {
-        INSTANCE.set(false);
-    }
+    // `delete sInstance` (libCEC's callbacks may log while it closes): the
+    // instance is dropped at the end of this function, outside the borrow
+    let _instance = INSTANCE.with_borrow_mut(Option::take);
 } // deinit
 
 /// Whether [`init`] created the singleton (`sInstance != nullptr`).
 pub fn is_initialized() -> bool {
-    INSTANCE.get()
+    INSTANCE.with_borrow(Option::is_some)
 }
 
-/// `CECInput::getAlertTypeString` (without libCEC).
-pub fn get_alert_type_string(_type: u32) -> String {
-    // without libCEC the switch only has `case 0:` falling through to
-    // `default:`
-    "Unknown".to_owned()
+/// Whether the singleton holds an open libCEC connection (`mlibCEC`), the
+/// only case where CEC events can arrive from another thread.
+pub fn is_open() -> bool {
+    #[cfg(feature = "cec")]
+    {
+        INSTANCE.with_borrow(|i| i.as_ref().is_some_and(|c| !c.libcec.is_null()))
+    }
+    #[cfg(not(feature = "cec"))]
+    {
+        false
+    }
+}
+
+impl CecInput {
+    /// `CECInput::CECInput` without libCEC.
+    #[cfg(not(feature = "cec"))]
+    fn new() -> Self {
+        Self {}
+    } // CECInput
+
+    /// `CECInput::CECInput`.
+    #[cfg(feature = "cec")]
+    fn new() -> Self {
+        use libcec::*;
+
+        let mut this = Self {
+            libcec: std::ptr::null_mut(),
+            callbacks: None,
+        };
+
+        #[cfg(feature = "cec-rpi")]
+        {
+            // restart vchi tv and cec in case we just came back from another app using cec (like Kodi)
+            vchi_tv_and_cec_deinit();
+            vchi_tv_and_cec_init();
+        }
+
+        // callbacks.Clear(); config.Clear();
+        let mut callbacks = Box::new(ICECCallbacks::default());
+        let mut config = libcec_configuration::cleared();
+
+        callbacks.alert = Some(on_alert);
+        callbacks.commandReceived = Some(on_command);
+        callbacks.keyPress = Some(on_key_press);
+        callbacks.logMessage = Some(on_log_message);
+
+        // sprintf(config.strDeviceName, "RetroPie ES");
+        for (dst, &src) in config.strDeviceName.iter_mut().zip(b"RetroPie ES\0") {
+            *dst = src as c_char;
+        }
+        config.clientVersion = LIBCEC_VERSION_CURRENT;
+        config.bActivateSource = 0;
+        config.callbacks = &mut *callbacks;
+        config.deviceTypes.add(CEC_DEVICE_TYPE_PLAYBACK_DEVICE);
+
+        // SAFETY: `config` is a valid configuration; the callbacks it
+        // points to are kept in `this`, which outlives the connection.
+        this.libcec = unsafe { libcec_initialise(&mut *config) };
+        this.callbacks = Some(callbacks);
+
+        if this.libcec.is_null() {
+            log::error!("CECInput::LibCecInitialise failed");
+            return this;
+        }
+
+        // SAFETY: all-zero bytes are a valid descriptor.
+        let mut adapters: [cec_adapter_descriptor; 10] = unsafe { std::mem::zeroed() };
+        // SAFETY: `adapters` holds 10 descriptors.
+        let num_adapters = unsafe {
+            libcec_detect_adapters(this.libcec, adapters.as_mut_ptr(), 10, std::ptr::null(), 1)
+        };
+
+        if num_adapters <= 0 {
+            log::error!("CECInput::mAdapter->DetectAdapters failed");
+            // SAFETY: the connection is valid and not used afterwards.
+            unsafe { libcec_destroy(this.libcec) };
+            this.libcec = std::ptr::null_mut();
+            return this;
+        }
+
+        for (i, adapter) in adapters.iter().take(num_adapters as usize).enumerate() {
+            log::debug!(
+                "CEC adapter: {i} path: {} name: {}",
+                c_str(adapter.strComPath.as_ptr()),
+                c_str(adapter.strComName.as_ptr())
+            );
+        }
+
+        // SAFETY: the connection is valid; the port name is NUL-terminated
+        // (libCEC writes C strings into the zeroed descriptor).
+        let opened = unsafe {
+            libcec_open(
+                this.libcec,
+                adapters[0].strComName.as_ptr(),
+                CEC_DEFAULT_CONNECT_TIMEOUT,
+            )
+        };
+        if opened == 0 {
+            log::error!("CECInput::mAdapter->Open failed");
+            // SAFETY: the connection is valid and not used afterwards.
+            unsafe { libcec_destroy(this.libcec) };
+            this.libcec = std::ptr::null_mut();
+            return this;
+        }
+
+        this
+    } // CECInput
+}
+
+/// `CECInput::~CECInput`.
+#[cfg(feature = "cec")]
+impl Drop for CecInput {
+    fn drop(&mut self) {
+        if !self.libcec.is_null() {
+            // SAFETY: the connection is valid and not used afterwards.
+            unsafe {
+                libcec::libcec_close(self.libcec);
+                libcec::libcec_destroy(self.libcec);
+            }
+            self.libcec = std::ptr::null_mut();
+        }
+
+        #[cfg(feature = "cec-rpi")]
+        {
+            // deinit vchi tv and cec in case we are going to launch another app using cec (like Kodi)
+            vchi_tv_and_cec_deinit();
+        }
+    } // ~CECInput
+}
+
+/// libCEC's `CEC::libcec_alert` values (`cectypes.h`).
+pub mod alert {
+    pub const SERVICE_DEVICE: u32 = 0;
+    pub const CONNECTION_LOST: u32 = 1;
+    pub const PERMISSION_ERROR: u32 = 2;
+    pub const PORT_BUSY: u32 = 3;
+    pub const PHYSICAL_ADDRESS_ERROR: u32 = 4;
+    pub const TV_POLL_FAILED: u32 = 5;
+}
+
+/// `CECInput::getAlertTypeString`.
+pub fn get_alert_type_string(r#type: u32) -> String {
+    #[cfg(feature = "cec")]
+    {
+        use alert as c;
+
+        match r#type {
+            c::SERVICE_DEVICE => "Service-Device",
+            c::CONNECTION_LOST => "Connection-Lost",
+            c::PERMISSION_ERROR => "Permission-Error",
+            c::PORT_BUSY => "Port-Busy",
+            c::PHYSICAL_ADDRESS_ERROR => "Physical-Address-Error",
+            c::TV_POLL_FAILED => "TV-Poll-Failed",
+            _ => "Unknown",
+        }
+        .to_owned()
+    }
+    #[cfg(not(feature = "cec"))]
+    {
+        // without libCEC the switch only has `case 0:` falling through to
+        // `default:`
+        let _ = r#type;
+        "Unknown".to_owned()
+    }
 } // getAlertTypeString
 
-/// `CECInput::getOpCodeString` (without libCEC).
-pub fn get_op_code_string(_op_code: u32) -> String {
-    // without libCEC the switch only has `case 0:` falling through to
-    // `default:`
-    "Unknown".to_owned()
+/// libCEC's `CEC::cec_opcode` values (`cectypes.h`).
+pub mod opcode {
+    pub const ACTIVE_SOURCE: u32 = 0x82;
+    pub const IMAGE_VIEW_ON: u32 = 0x04;
+    pub const TEXT_VIEW_ON: u32 = 0x0D;
+    pub const INACTIVE_SOURCE: u32 = 0x9D;
+    pub const REQUEST_ACTIVE_SOURCE: u32 = 0x85;
+    pub const ROUTING_CHANGE: u32 = 0x80;
+    pub const ROUTING_INFORMATION: u32 = 0x81;
+    pub const SET_STREAM_PATH: u32 = 0x86;
+    pub const STANDBY: u32 = 0x36;
+    pub const RECORD_OFF: u32 = 0x0B;
+    pub const RECORD_ON: u32 = 0x09;
+    pub const RECORD_STATUS: u32 = 0x0A;
+    pub const RECORD_TV_SCREEN: u32 = 0x0F;
+    pub const CLEAR_ANALOGUE_TIMER: u32 = 0x33;
+    pub const CLEAR_DIGITAL_TIMER: u32 = 0x99;
+    pub const CLEAR_EXTERNAL_TIMER: u32 = 0xA1;
+    pub const SET_ANALOGUE_TIMER: u32 = 0x34;
+    pub const SET_DIGITAL_TIMER: u32 = 0x97;
+    pub const SET_EXTERNAL_TIMER: u32 = 0xA2;
+    pub const SET_TIMER_PROGRAM_TITLE: u32 = 0x67;
+    pub const TIMER_CLEARED_STATUS: u32 = 0x43;
+    pub const TIMER_STATUS: u32 = 0x35;
+    pub const CEC_VERSION: u32 = 0x9E;
+    pub const GET_CEC_VERSION: u32 = 0x9F;
+    pub const GIVE_PHYSICAL_ADDRESS: u32 = 0x83;
+    pub const GET_MENU_LANGUAGE: u32 = 0x91;
+    pub const REPORT_PHYSICAL_ADDRESS: u32 = 0x84;
+    pub const SET_MENU_LANGUAGE: u32 = 0x32;
+    pub const DECK_CONTROL: u32 = 0x42;
+    pub const DECK_STATUS: u32 = 0x1B;
+    pub const GIVE_DECK_STATUS: u32 = 0x1A;
+    pub const PLAY: u32 = 0x41;
+    pub const GIVE_TUNER_DEVICE_STATUS: u32 = 0x08;
+    pub const SELECT_ANALOGUE_SERVICE: u32 = 0x92;
+    pub const SELECT_DIGITAL_SERVICE: u32 = 0x93;
+    pub const TUNER_DEVICE_STATUS: u32 = 0x07;
+    pub const TUNER_STEP_DECREMENT: u32 = 0x06;
+    pub const TUNER_STEP_INCREMENT: u32 = 0x05;
+    pub const DEVICE_VENDOR_ID: u32 = 0x87;
+    pub const GIVE_DEVICE_VENDOR_ID: u32 = 0x8C;
+    pub const VENDOR_COMMAND: u32 = 0x89;
+    pub const VENDOR_COMMAND_WITH_ID: u32 = 0xA0;
+    pub const VENDOR_REMOTE_BUTTON_DOWN: u32 = 0x8A;
+    pub const VENDOR_REMOTE_BUTTON_UP: u32 = 0x8B;
+    pub const SET_OSD_STRING: u32 = 0x64;
+    pub const GIVE_OSD_NAME: u32 = 0x46;
+    pub const SET_OSD_NAME: u32 = 0x47;
+    pub const MENU_REQUEST: u32 = 0x8D;
+    pub const MENU_STATUS: u32 = 0x8E;
+    pub const USER_CONTROL_PRESSED: u32 = 0x44;
+    pub const USER_CONTROL_RELEASE: u32 = 0x45;
+    pub const GIVE_DEVICE_POWER_STATUS: u32 = 0x8F;
+    pub const REPORT_POWER_STATUS: u32 = 0x90;
+    pub const FEATURE_ABORT: u32 = 0x00;
+    pub const ABORT: u32 = 0xFF;
+    pub const GIVE_AUDIO_STATUS: u32 = 0x71;
+    pub const GIVE_SYSTEM_AUDIO_MODE_STATUS: u32 = 0x7D;
+    pub const REPORT_AUDIO_STATUS: u32 = 0x7A;
+    pub const SET_SYSTEM_AUDIO_MODE: u32 = 0x72;
+    pub const SYSTEM_AUDIO_MODE_REQUEST: u32 = 0x70;
+    pub const SYSTEM_AUDIO_MODE_STATUS: u32 = 0x7E;
+    pub const SET_AUDIO_RATE: u32 = 0x9A;
+    // CEC 1.4
+    pub const REPORT_SHORT_AUDIO_DESCRIPTORS: u32 = 0xA3;
+    pub const REQUEST_SHORT_AUDIO_DESCRIPTORS: u32 = 0xA4;
+    pub const START_ARC: u32 = 0xC0;
+    pub const REPORT_ARC_STARTED: u32 = 0xC1;
+    pub const REPORT_ARC_ENDED: u32 = 0xC2;
+    pub const REQUEST_ARC_START: u32 = 0xC3;
+    pub const REQUEST_ARC_END: u32 = 0xC4;
+    pub const END_ARC: u32 = 0xC5;
+    pub const CDC: u32 = 0xF8;
+    // when this opcode is set, no opcode will be sent to the device. this is one of the reserved numbers
+    pub const NONE: u32 = 0xFD;
+}
+
+/// `CECInput::getOpCodeString`.
+pub fn get_op_code_string(op_code: u32) -> String {
+    #[cfg(feature = "cec")]
+    {
+        use opcode as c;
+
+        match op_code {
+            c::ACTIVE_SOURCE => "Active-Source",
+            c::IMAGE_VIEW_ON => "Image-View-On",
+            c::TEXT_VIEW_ON => "Text-View-On",
+            c::INACTIVE_SOURCE => "Inactive-Source",
+            c::REQUEST_ACTIVE_SOURCE => "Request-Active-Source",
+            c::ROUTING_CHANGE => "Routing-Change",
+            c::ROUTING_INFORMATION => "Routing-Information",
+            c::SET_STREAM_PATH => "Set-Stream-Path",
+            c::STANDBY => "Standby",
+            c::RECORD_OFF => "Record-Off",
+            c::RECORD_ON => "Record-On",
+            c::RECORD_STATUS => "Record-Status",
+            c::RECORD_TV_SCREEN => "Record-TV-Screen",
+            c::CLEAR_ANALOGUE_TIMER => "Clear-Analogue-Timer",
+            c::CLEAR_DIGITAL_TIMER => "Clear-Digital-Timer",
+            c::CLEAR_EXTERNAL_TIMER => "Clear-External-Timer",
+            c::SET_ANALOGUE_TIMER => "Set-Analogue-Timer",
+            c::SET_DIGITAL_TIMER => "Set-Digital-Timer",
+            c::SET_EXTERNAL_TIMER => "Set-External-Timer",
+            c::SET_TIMER_PROGRAM_TITLE => "Set-Timer-Program-Title",
+            c::TIMER_CLEARED_STATUS => "Timer-Cleared-Status",
+            c::TIMER_STATUS => "Timer-Status",
+            c::CEC_VERSION => "CEC-Version",
+            c::GET_CEC_VERSION => "Get-CEC-Version",
+            c::GIVE_PHYSICAL_ADDRESS => "Give-Physical-Address",
+            c::GET_MENU_LANGUAGE => "Get-Menu-Language",
+            c::REPORT_PHYSICAL_ADDRESS => "Report-Physical-Address",
+            c::SET_MENU_LANGUAGE => "Set-Menu-Language",
+            c::DECK_CONTROL => "Deck-Control",
+            c::DECK_STATUS => "Deck-Status",
+            c::GIVE_DECK_STATUS => "Give-Deck-Status",
+            c::PLAY => "Play",
+            c::GIVE_TUNER_DEVICE_STATUS => "Give-Tuner-Device-Status",
+            c::SELECT_ANALOGUE_SERVICE => "Select-Analogue-Service",
+            c::SELECT_DIGITAL_SERVICE => "Select-Digital-Service",
+            c::TUNER_DEVICE_STATUS => "Tuner-Device-Status",
+            c::TUNER_STEP_DECREMENT => "Tuner-Step-Decrement",
+            c::TUNER_STEP_INCREMENT => "Tuner-Step-Increment",
+            c::DEVICE_VENDOR_ID => "Device-Vendor-ID",
+            c::GIVE_DEVICE_VENDOR_ID => "Give-Device-Vendor-ID",
+            c::VENDOR_COMMAND => "Vendor-Command",
+            c::VENDOR_COMMAND_WITH_ID => "Vendor-Command-With-ID",
+            c::VENDOR_REMOTE_BUTTON_DOWN => "Vendor-Remote-Button-Down",
+            c::VENDOR_REMOTE_BUTTON_UP => "Vendor-Remote-Button-Up",
+            c::SET_OSD_STRING => "Set-OSD-String",
+            c::GIVE_OSD_NAME => "Give-OSD-Name",
+            c::SET_OSD_NAME => "Set-OSD-Name",
+            c::MENU_REQUEST => "Menu-Request",
+            c::MENU_STATUS => "Menu-Status",
+            c::USER_CONTROL_PRESSED => "User-Control-Pressed",
+            c::USER_CONTROL_RELEASE => "User-Control-Release",
+            c::GIVE_DEVICE_POWER_STATUS => "Give-Device-Power-Status",
+            c::REPORT_POWER_STATUS => "Report-Power-Status",
+            c::FEATURE_ABORT => "Feature-Abort",
+            c::ABORT => "Abort",
+            c::GIVE_AUDIO_STATUS => "Give-Audio-Status",
+            c::GIVE_SYSTEM_AUDIO_MODE_STATUS => "Give-System-Audio-Mode-Status",
+            c::REPORT_AUDIO_STATUS => "Report-Audio-Status",
+            c::SET_SYSTEM_AUDIO_MODE => "Set-System-Audio-Mode",
+            c::SYSTEM_AUDIO_MODE_REQUEST => "System-Audio-Mode-Request",
+            c::SYSTEM_AUDIO_MODE_STATUS => "System-Audio-Mode-Status",
+            c::SET_AUDIO_RATE => "Set-Audio-Rate",
+            c::START_ARC => "Start-Arc",
+            c::REPORT_ARC_STARTED => "Report-Arc-Started",
+            c::REPORT_ARC_ENDED => "Report-Arc-Ended",
+            c::REQUEST_ARC_START => "Request-Arc-Start",
+            c::REQUEST_ARC_END => "Request-Arc-End",
+            c::END_ARC => "End-Arc",
+            c::CDC => "CDC",
+            c::NONE => "None",
+            _ => "Unknown",
+        }
+        .to_owned()
+    }
+    #[cfg(not(feature = "cec"))]
+    {
+        // without libCEC the switch only has `case 0:` falling through to
+        // `default:`
+        let _ = op_code;
+        "Unknown".to_owned()
+    }
 } // getOpCodeString
 
 /// libCEC's `CEC::cec_user_control_code` values (`cectypes.h`).
@@ -155,8 +598,8 @@ pub mod user_control_code {
     pub const UNKNOWN: u32 = 0xFF;
 }
 
-/// `CECInput::getKeyCodeString`, with libCEC's table (see the module
-/// documentation).
+/// `CECInput::getKeyCodeString`, with libCEC's table even without the
+/// `cec` feature (see the module documentation).
 pub fn get_key_code_string(key_code: u32) -> String {
     use user_control_code as c;
 
@@ -254,43 +697,4 @@ pub fn get_key_code_string(key_code: u32) -> String {
 } // getKeyCodeString
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn init_deinit_toggle_the_singleton() {
-        assert!(!is_initialized());
-        init();
-        init();
-        assert!(is_initialized());
-        deinit();
-        assert!(!is_initialized());
-        deinit();
-        assert!(!is_initialized());
-    }
-
-    #[test]
-    fn key_code_strings() {
-        assert_eq!(get_key_code_string(0x00), "Select");
-        assert_eq!(get_key_code_string(0x01), "Up");
-        assert_eq!(get_key_code_string(0x0D), "Exit");
-        assert_eq!(get_key_code_string(0x0E), "Unknown");
-        assert_eq!(get_key_code_string(0x20), "Number0");
-        assert_eq!(get_key_code_string(0x29), "Number9");
-        assert_eq!(get_key_code_string(0x2B), "Enter");
-        assert_eq!(get_key_code_string(0x44), "Play");
-        assert_eq!(get_key_code_string(0x71), "F1-Blue");
-        assert_eq!(get_key_code_string(0x74), "F4-Yellow");
-        assert_eq!(get_key_code_string(0x91), "AN-Return");
-        assert_eq!(get_key_code_string(0x96), "AN-Channels-List");
-        assert_eq!(get_key_code_string(0xFF), "Unknown");
-        assert_eq!(get_key_code_string(u32::MAX), "Unknown");
-    }
-
-    #[test]
-    fn callbacks_strings_are_unknown_without_libcec() {
-        assert_eq!(get_alert_type_string(0), "Unknown");
-        assert_eq!(get_alert_type_string(3), "Unknown");
-        assert_eq!(get_op_code_string(0x82), "Unknown");
-    }
-}
+mod tests;
