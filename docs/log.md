@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [reference EmulationStation and differential tests](/es-reference.md); recorded its divergences in the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [gamelist components porting notes](/porting/app-components.md).
 * **Update**: Recorded the decision to keep ES's scraper credentials in the [scrapers notes](/porting/app-scrapers.md).
 * **Creation**: Added the [scrapers porting notes](/porting/app-scrapers.md); updated features and the backlog.

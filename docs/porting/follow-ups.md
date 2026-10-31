@@ -39,6 +39,9 @@ sources:
   - id: app-scrapers
     resource: /porting/app-scrapers.md
     title: Scrapers porting notes
+  - id: es-reference
+    resource: /es-reference.md
+    title: Reference EmulationStation and differential tests
   - id: mister
     resource: /porting/mister.md
     title: MiSTer integration porting notes
@@ -98,6 +101,15 @@ sources:
 |---|---|---|
 | pugixml error descriptions duplicated between `theme_data` and the scrapers[^app-scrapers] | n/a | Share one mapping |
 
+# Divergences found by the reference ES
+
+| Gap | ES behavior | Fix |
+|---|---|---|
+| `XML-CONTROL-CHARS`: control characters (raw or `&#1;`-style references) in XML text make the whole file unreadable[^es-reference] | pugixml loads them; ES itself writes such references from scraped descriptions | Replace roxmltree with a port of pugixml's parser |
+| `XML-LENIENT-TEXT`: text after the root element or `]]>` inside text rejected[^es-reference] | pugixml accepts both | Same |
+| `XML-NO-ELEMENT`: a document without elements parses as empty[^es-reference] | pugixml reports an error | Same |
+| `MUSL-STRFTIME-YEAR`: years above 9999 printed with a `+` on the ARM/musl build[^es-reference] | glibc prints the digits only | Format years without libc's `strftime` |
+
 # Utilities
 
 | Gap | ES behavior | Fix |
@@ -117,3 +129,4 @@ sources:
 [^core-video]: Video porting notes
 [^backend-vulkan]: Vulkan backend notes
 [^app-scrapers]: Scrapers porting notes
+[^es-reference]: Reference EmulationStation and differential tests
