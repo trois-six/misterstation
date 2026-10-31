@@ -33,6 +33,9 @@ sources:
   - id: core-video
     resource: /porting/core-video.md
     title: Video porting notes
+  - id: backend-vulkan
+    resource: /porting/backend-vulkan.md
+    title: Vulkan backend notes
   - id: mister
     resource: /porting/mister.md
     title: MiSTer integration porting notes
@@ -56,6 +59,7 @@ sources:
 |---|---|---|
 | Invalid `ScreenRotate` treated as 0[^backend-native] | Nothing visible (no projection set) | Reproduce: render nothing |
 | Window icon embedded in the binary[^backend-sdl-gl] | Loaded from `:/window_icon_256.png` through `ResourceManager` | Use `ResourceManager` once ported (wave 2) |
+| Batching and vertex layout duplicated in `gl.rs`, `gl_legacy.rs` and `vulkan.rs`[^backend-vulkan] | n/a | Move them to a shared module compiled with any GPU feature |
 | GL font atlas re-uploaded whole once per frame on change[^backend-sdl-gl] | `glTexSubImage2D` per glyph | Track dirty rectangles in `Texture` if profiling shows a cost |
 
 # Themes
@@ -102,3 +106,4 @@ sources:
 [^app-data]: Data model porting notes
 [^core-cec]: HDMI-CEC input porting notes
 [^core-video]: Video porting notes
+[^backend-vulkan]: Vulkan backend notes

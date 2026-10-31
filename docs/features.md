@@ -64,6 +64,8 @@ tracks the remaining waves.
 |---|---|
 | Software renderer redrawing only what changed, for boards without a GPU | Ported |
 | OpenGL 2.1 and OpenGL ES 2.0 renderers through SDL2 | Ported |
+| Fixed-function OpenGL 1.4 and OpenGL ES 1.0 renderers (ES's legacy renderers) | Ported |
+| Vulkan 1.0 renderer, pixel-equivalent to the others (not in ES) | Ported |
 | Linux framebuffer + evdev, SDL2 (window or KMS/DRM), development window | Ported |
 | Static ARMv7 binary for the DE10-Nano, test suite run under qemu | Ported |
 
