@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-10-31
+* **Creation**: Added the [HDMI-CEC input porting notes](/porting/core-cec.md); updated features, development and the porting backlog.
 * **Creation**: Added [Features](/features.md), [Quickstart](/quickstart.md), [Development](/development.md) and the [Roadmap](/roadmap.md) for the repository README.
 * **Creation**: Added the [data model porting notes](/porting/app-data.md).
 * **Creation**: Added the [base components and Window porting notes](/porting/core-components-base.md).

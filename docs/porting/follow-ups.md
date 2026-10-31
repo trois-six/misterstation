@@ -27,6 +27,9 @@ sources:
   - id: app-data
     resource: /porting/app-data.md
     title: Data model porting notes
+  - id: core-cec
+    resource: /porting/core-cec.md
+    title: HDMI-CEC input porting notes
   - id: mister
     resource: /porting/mister.md
     title: MiSTer integration porting notes
@@ -76,7 +79,7 @@ sources:
 
 | Gap | ES behavior | Fix |
 |---|---|---|
-| `cec_input::get_key_code_string` table written from libCEC's `cectypes.h` without a local copy to diff against[^core-input] | libCEC key names | Diff against libCEC's `cectypes.h` |
+| `cec` / `cec-rpi` features only tested without an adapter, against libCEC 8.1.7[^core-cec] | libCEC with a real adapter, libCEC 4 to 7 on older distributions | Test on a USB adapter, `/dev/cec0` and a Raspberry Pi; run the layout test against the target's libCEC |
 
 # Utilities
 
@@ -93,3 +96,4 @@ sources:
 [^core-input]: Input porting notes
 [^core-components-base]: Base components and Window porting notes
 [^app-data]: Data model porting notes
+[^core-cec]: HDMI-CEC input porting notes

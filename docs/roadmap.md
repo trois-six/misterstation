@@ -25,7 +25,7 @@ its tests and porting notes.
 | 1 | Utilities, settings, log, HTTP; framebuffer + evdev, SDL2 + OpenGL platforms; MiSTer integration | Done |
 | 2 | Resources, textures, fonts (FreeType); ThemeData; input; audio and volume | Done |
 | 3a | Base components and Window; data model (systems, games, gamelists, metadata, sorts, filters) and game launching | Done |
-| 3b | Lists, grids and menus; video (libVLC, FFmpeg, omxplayer); HDMI-CEC with libCEC | In progress |
+| 3b | Lists, grids and menus; video (libVLC, FFmpeg, omxplayer); HDMI-CEC with libCEC (done) | In progress |
 | 4 | Core dialogs; views (system carousel, game lists, grid); collections; all menus; screensavers; scrapers; main loop | To come |
 | 5 | Closing the [follow-ups](/porting/follow-ups.md)[^follow-ups]; on-device validation on a DE10-Nano and a Raspberry Pi | To come |
 

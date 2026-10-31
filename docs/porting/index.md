@@ -5,6 +5,7 @@
 
 # Engine core
 
+* [HDMI-CEC input](core-cec.md) - How ES's HAVE_LIBCEC build of CECInput maps to the `cec` feature, with the libCEC FFI, the event path into InputManager, preserved quirks, deliberate differences and what still needs real hardware.
 * [Base components and Window](core-components-base.md) - How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
 * [Audio: AudioManager, Sound, VolumeControl](core-audio.md) - How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends.
 * [Resources, textures and fonts](core-resources.md) - How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.

@@ -45,6 +45,8 @@ Plus Rust (stable), `cargo install cargo-zigbuild` and zig
 | `sdl` | SDL2 window, input and audio, linked to the system libSDL2 |
 | `sdl-bundled` | SDL2 built from source and linked statically |
 | `gl` / `gles` | OpenGL 2.1 / OpenGL ES 2.0 renderer |
+| `cec` | HDMI-CEC remotes through the system libCEC |
+| `cec-rpi` | `cec` plus ES's legacy Raspberry Pi firmware steps |
 | `profiling` | ES's profiling macros |
 
 # 3. Checks

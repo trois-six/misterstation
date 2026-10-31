@@ -43,7 +43,7 @@ tracks the remaining waves.
 | Metadata | Metadata editor, favorites toggle | To come |
 | UI modes | Full, Kiosk and Kid modes with the passkey sequence | Ported |
 | Screensavers | Dim, black, random video, slideshow, with screensaver controls | To come |
-| Input | Keyboard and gamepad configuration in `es_input.cfg`, SDL-compatible numbering and GUIDs, HDMI-CEC remotes | Ported (CEC with libCEC in progress) |
+| Input | Keyboard and gamepad configuration in `es_input.cfg`, SDL-compatible numbering and GUIDs, HDMI-CEC remotes | Ported |
 | Sound | Theme navigation sounds, system volume | Ported |
 | System | Power saver, sleep, `es_settings.cfg`, scripting events, restart/shutdown/reboot | Ported |
 | Launching | Emulators through `<command>` with ES's tag expansion, play count and last played updates | Ported |
