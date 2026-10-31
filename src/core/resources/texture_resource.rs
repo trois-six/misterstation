@@ -1,1 +1,579 @@
-//! Port of `es-core/src/resources/TextureResource`. TODO: not ported yet.
+//! Port of `es-core/src/resources/TextureResource.{h,cpp}`.
+//!
+//! An OpenGL texture. Automatically recreates the texture with renderer
+//! deinit/reinit.
+//!
+//! ES's statics (`sTextureDataManager`, `sTextureMap`, `sAllTextures`) are
+//! main-thread state here; a resource is identified by a unique id where ES
+//! uses its address.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashMap};
+use std::rc::{Rc, Weak};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use super::resource_manager::{self, IReloadable};
+use super::texture_data::{LoadStatus, TextureData};
+use super::texture_data_manager::{TextureDataManager, TextureKey};
+use crate::core::math::{Vec2, Vec2i};
+use crate::core::utils::file_system_util;
+
+/// `TextureKeyType`: canonical path and tile flag.
+type TextureKeyType = (String, bool);
+
+thread_local! {
+    /// `sTextureDataManager`: the texture data manager manages loading and
+    /// unloading of filesystem based textures.
+    static TEXTURE_DATA_MANAGER: TextureDataManager = TextureDataManager::new();
+    /// `sTextureMap`: map of textures, used to prevent duplicate textures.
+    static TEXTURE_MAP: RefCell<HashMap<TextureKeyType, Weak<TextureResource>>> =
+        RefCell::new(HashMap::new());
+    /// `sAllTextures`, used for memory management. Only the textures that
+    /// manage their own texture data are ever looked at, so only those are
+    /// registered.
+    static ALL_TEXTURES: RefCell<BTreeMap<TextureKey, Weak<TextureResource>>> =
+        const { RefCell::new(BTreeMap::new()) };
+}
+
+static NEXT_KEY: AtomicU64 = AtomicU64::new(1);
+
+/// Runs `f` on `sTextureDataManager`.
+pub fn with_manager<R>(f: impl FnOnce(&TextureDataManager) -> R) -> R {
+    TEXTURE_DATA_MANAGER.with(f)
+}
+
+/// `class TextureResource`.
+#[derive(Debug)]
+pub struct TextureResource {
+    key: TextureKey,
+    /// `mTextureData` is used for textures that are not loaded from a file -
+    /// these ones are permanently allocated and cannot be loaded and
+    /// unloaded based on resources
+    texture_data: Option<Rc<TextureData>>,
+    size: Cell<Vec2i>,
+    source_size: Cell<Vec2>,
+    force_load: Cell<bool>,
+}
+
+impl TextureResource {
+    /// `TextureResource(path, tile, dynamic, block)`.
+    fn new(path: &str, tile: bool, dynamic: bool, block: bool) -> Rc<Self> {
+        let key = NEXT_KEY.fetch_add(1, Ordering::Relaxed);
+        let mut texture_data = None;
+        let mut size = Vec2i::new(0, 0);
+        let mut source_size = Vec2::new(0.0, 0.0);
+
+        // Create a texture data object for this texture
+        if !path.is_empty() {
+            // If there is a path then the 'dynamic' flag tells us whether to
+            // use the texture data manager to manage loading/unloading of
+            // this texture
+            let data = if dynamic {
+                with_manager(|m| {
+                    let data = m.add(key, tile);
+                    data.init_from_path(path);
+                    // Load the texture - either blocking or async via the
+                    // background thread
+                    m.load(&data, block);
+                    data
+                })
+            } else {
+                let data = Rc::new(TextureData::new(tile));
+                texture_data = Some(data.clone());
+                data.init_from_path(path);
+                // Non-dynamic textures are always loaded immediately
+                // (blocking)
+                data.load();
+                data
+            };
+
+            if block || !dynamic {
+                size = Vec2i::new(data.width() as i32, data.height() as i32);
+                source_size = Vec2::new(data.source_width(), data.source_height());
+            }
+            // When block=false && dynamic, sizes stay at (0,0) until
+            // updateTextureSize() is called
+        } else {
+            // Create a texture managed by this class because it cannot be
+            // dynamically loaded and unloaded
+            texture_data = Some(Rc::new(TextureData::new(tile)));
+        }
+
+        let own = texture_data.is_some();
+        let tex = Rc::new(TextureResource {
+            key,
+            texture_data,
+            size: Cell::new(size),
+            source_size: Cell::new(source_size),
+            force_load: Cell::new(false),
+        });
+        if own {
+            ALL_TEXTURES.with(|all| all.borrow_mut().insert(key, Rc::downgrade(&tex)));
+        }
+        tex
+    }
+
+    /// `initFromPixels`: only valid for a texture without a path.
+    pub fn init_from_pixels(&self, data_rgba: &[u8], width: usize, height: usize) {
+        // This is only valid if we have a local texture data object
+        let Some(data) = &self.texture_data else {
+            log::error!("TextureResource::initFromPixels on a file texture");
+            return;
+        };
+        data.release_vram();
+        data.release_ram();
+        data.init_from_rgba(data_rgba, width, height);
+        // Cache the image dimensions
+        self.size.set(Vec2i::new(width as i32, height as i32));
+        self.source_size
+            .set(Vec2::new(data.source_width(), data.source_height()));
+    }
+
+    /// `initFromMemory`: decodes an image file held in memory; only valid
+    /// for a texture without a path.
+    pub fn init_from_memory(&self, file_data: &[u8]) {
+        // This is only valid if we have a local texture data object
+        let Some(data) = &self.texture_data else {
+            log::error!("TextureResource::initFromMemory on a file texture");
+            return;
+        };
+        data.release_vram();
+        data.release_ram();
+        data.init_image_from_memory(file_data);
+        // Get the size from the texture data
+        self.size
+            .set(Vec2i::new(data.width() as i32, data.height() as i32));
+        self.source_size
+            .set(Vec2::new(data.source_width(), data.source_height()));
+    }
+
+    /// `getSize`.
+    pub fn get_size(&self) -> Vec2i {
+        self.size.get()
+    }
+
+    /// `isTiled`.
+    pub fn is_tiled(&self) -> bool {
+        if let Some(data) = &self.texture_data {
+            return data.tiled();
+        }
+        with_manager(|m| m.get(self.key, false)).is_some_and(|d| d.tiled())
+    }
+
+    /// `bind`: binds the texture (or the blank texture while it loads).
+    pub fn bind(&self) -> bool {
+        if let Some(data) = &self.texture_data {
+            data.upload_and_bind();
+            true
+        } else {
+            with_manager(|m| m.bind(self.key))
+        }
+    }
+
+    /// `TextureResource::get`. ES's defaults are `tile = false`,
+    /// `force_load = false`, `dynamic = true`, `block = true`.
+    pub fn get(
+        path: &str,
+        tile: bool,
+        force_load: bool,
+        dynamic: bool,
+        block: bool,
+    ) -> Rc<TextureResource> {
+        // Avoid getCanonicalPath here — it calls stat on every path component
+        // to resolve symlinks, which blocks the main thread. Use
+        // getGenericPath (pure string normalization) instead. Built-in
+        // resource paths starting with ":/" are passed through as-is.
+        let canonical_path = if path.starts_with(":/") {
+            path.to_owned()
+        } else {
+            file_system_util::get_generic_path(path)
+        };
+        if canonical_path.is_empty() {
+            let tex = TextureResource::new("", tile, false, true);
+            //make sure we get properly deinitialized even though we do
+            //nothing on reinitialization
+            resource_manager::add_reloadable(Rc::downgrade(&tex) as Weak<dyn IReloadable>);
+            return tex;
+        }
+
+        let key: TextureKeyType = (canonical_path, tile);
+        let found = TEXTURE_MAP.with(|map| map.borrow().get(&key).and_then(Weak::upgrade));
+        if let Some(tex) = found {
+            return tex;
+        }
+
+        // need to create it
+        let tex = TextureResource::new(&key.0, tile, dynamic, block);
+        // When block=false, pass enableLoading=false to avoid re-triggering a
+        // synchronous load — the constructor already queued it for async
+        // loading via TextureLoader.
+        let data = with_manager(|m| m.get(tex.key, block));
+
+        // is it an SVG?
+        if !key.0.ends_with(".svg") {
+            // Probably not. Add it to our map. We don't add SVGs because 2
+            // svgs might be rasterized at different sizes
+            let weak = Rc::downgrade(&tex);
+            TEXTURE_MAP.with(|map| map.borrow_mut().insert(key, weak));
+        }
+
+        // Add it to the reloadable list
+        resource_manager::add_reloadable(Rc::downgrade(&tex) as Weak<dyn IReloadable>);
+
+        // Force load it if necessary. Note that it may get dumped from VRAM
+        // if we run low
+        if force_load {
+            tex.force_load.set(force_load);
+            // ES quirk: ES dereferences a null pointer here for a
+            // non-dynamic texture (it is not in the manager); nothing to do.
+            if let Some(data) = data {
+                data.load();
+            }
+        }
+
+        tex
+    }
+
+    /// `rasterizeAt`: for scalable source images in textures we want to set
+    /// the resolution to rasterize at.
+    pub fn rasterize_at(&self, width: usize, height: usize) {
+        let data = match &self.texture_data {
+            Some(data) => Some(data.clone()),
+            None => with_manager(|m| m.get(self.key, true)),
+        };
+        self.source_size.set(Vec2::new(width as f32, height as f32));
+        let Some(data) = data else { return };
+        data.set_source_size(width as f32, height as f32);
+        if self.force_load.get() || self.texture_data.is_some() {
+            data.load();
+        }
+    }
+
+    /// `getSourceImageSize`.
+    pub fn get_source_image_size(&self) -> Vec2 {
+        self.source_size.get()
+    }
+
+    /// `updateTextureSize`: check if asynchronously-loaded texture data is
+    /// ready and update cached sizes. Returns true if sizes are available
+    /// (texture loaded or failed), false if still pending.
+    pub fn update_texture_size(&self) -> bool {
+        // If sizes are already known, nothing to do
+        if self.size.get() != Vec2i::new(0, 0) {
+            return true;
+        }
+
+        // Get the texture data without triggering a load
+        let data = match &self.texture_data {
+            Some(data) => Some(data.clone()),
+            None => with_manager(|m| m.get(self.key, false)),
+        };
+
+        let Some(data) = data else { return false };
+
+        match data.load_status() {
+            LoadStatus::Loaded => {
+                // The background thread has finished — read dimensions now
+                self.size
+                    .set(Vec2i::new(data.width() as i32, data.height() as i32));
+                self.source_size
+                    .set(Vec2::new(data.source_width(), data.source_height()));
+                true
+            }
+            // Permanently failed (e.g. file not found). Treat as done so
+            // callers don't keep polling. The size stays (0,0) — image
+            // simply won't display.
+            LoadStatus::Failed => true,
+            LoadStatus::Loading => false,
+        }
+    }
+
+    /// `isInitialized`.
+    pub fn is_initialized(&self) -> bool {
+        true
+    }
+
+    /// `getTotalMemUsage`: an approximation of total VRAM used by textures
+    /// (in bytes).
+    pub fn get_total_mem_usage() -> usize {
+        get_total_mem_usage()
+    }
+
+    /// `getTotalTextureSize`: the number of bytes that would be used if all
+    /// textures were in memory.
+    pub fn get_total_texture_size() -> usize {
+        let mut total = 0;
+        // Count up all textures that manage their own texture data
+        ALL_TEXTURES.with(|all| {
+            for tex in all.borrow().values().filter_map(Weak::upgrade) {
+                let size = tex.get_size();
+                total += (size.x * size.y * 4) as usize;
+            }
+        });
+        // Now get the total memory from the manager
+        total + with_manager(TextureDataManager::get_total_size)
+    }
+
+    /// `nextBindGeneration`: advance the per-frame counter the texture cache
+    /// uses to protect recently-rendered textures from eviction. Called by
+    /// `Window::render()`.
+    pub fn next_bind_generation() {
+        with_manager(TextureDataManager::next_bind_generation);
+    }
+
+    /// The texture data, managed or owned (`nullptr` when the manager no
+    /// longer knows it).
+    pub fn texture_data(&self) -> Option<Rc<TextureData>> {
+        match &self.texture_data {
+            Some(data) => Some(data.clone()),
+            None => with_manager(|m| m.get(self.key, false)),
+        }
+    }
+
+    /// The identity the texture data manager knows this texture by.
+    pub fn key(&self) -> TextureKey {
+        self.key
+    }
+}
+
+/// `TextureResource::getTotalMemUsage`.
+pub fn get_total_mem_usage() -> usize {
+    let mut total = 0;
+    // Count up all textures that manage their own texture data
+    ALL_TEXTURES.with(|all| {
+        for tex in all.borrow().values().filter_map(Weak::upgrade) {
+            if let Some(data) = &tex.texture_data {
+                total += data.get_vram_usage();
+            }
+        }
+    });
+    with_manager(|m| {
+        // Now get the committed memory from the manager
+        total += m.get_committed_size();
+        // And the size of the loading queue
+        total += m.get_queue_size();
+    });
+    total
+}
+
+impl IReloadable for TextureResource {
+    /// `unload`: release the texture's resources.
+    fn unload(&self) -> bool {
+        let data = match &self.texture_data {
+            None => with_manager(|m| m.get(self.key, false)),
+            Some(data) => Some(data.clone()),
+        };
+
+        if let Some(data) = data {
+            if data.load_status() == LoadStatus::Loaded {
+                data.release_vram();
+                data.release_ram();
+
+                return true;
+            }
+        }
+
+        false
+    }
+
+    /// `reload`.
+    fn reload(&self) {
+        // For dynamically loaded textures the texture manager will load them
+        // on demand. For manually loaded textures we have to reload them here
+        if let Some(data) = &self.texture_data {
+            if data.load_status() == LoadStatus::Loading {
+                data.load();
+            }
+        }
+
+        // Uncomment this 2 lines in future release in order to reload texture
+        // VRAM exactly as it was before. This is commented because it needs
+        // true images async loading, or it will be very long
+
+        // else if (mTextureData == nullptr)
+        //	 sTextureDataManager.get(this);
+    }
+}
+
+impl Drop for TextureResource {
+    /// `~TextureResource`.
+    fn drop(&mut self) {
+        // The thread-local state may already be gone at thread exit.
+        if self.texture_data.is_none() {
+            let _ = TEXTURE_DATA_MANAGER.try_with(|m| m.remove(self.key));
+        }
+
+        let _ = ALL_TEXTURES.try_with(|all| {
+            if let Ok(mut all) = all.try_borrow_mut() {
+                all.remove(&self.key);
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    fn write_png(path: &std::path::Path, w: u32, h: u32) {
+        let img = image::RgbaImage::from_pixel(w, h, image::Rgba([1, 2, 3, 255]));
+        img.save(path).unwrap();
+    }
+
+    #[test]
+    fn dedup_by_path_and_tile_except_svg() {
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("a.png");
+        let svg = dir.path().join("a.svg");
+        write_png(&png, 4, 2);
+        std::fs::write(
+            &svg,
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"4\"/>",
+        )
+        .unwrap();
+        let png = png.to_str().unwrap();
+        let svg = svg.to_str().unwrap();
+
+        let a = TextureResource::get(png, false, false, true, true);
+        let b = TextureResource::get(&format!("{png}/"), false, false, true, true);
+        let c = TextureResource::get(png, true, false, true, true);
+        assert!(Rc::ptr_eq(&a, &b));
+        assert!(!Rc::ptr_eq(&a, &c));
+        assert_eq!(a.get_size(), Vec2i::new(4, 2));
+        assert_eq!(a.get_source_image_size(), Vec2::new(4.0, 2.0));
+        assert!(c.is_tiled());
+
+        let s1 = TextureResource::get(svg, false, false, true, true);
+        let s2 = TextureResource::get(svg, false, false, true, true);
+        assert!(!Rc::ptr_eq(&s1, &s2));
+        assert_eq!(s1.get_size(), Vec2i::new(8, 4));
+
+        // The map holds weak references only.
+        let key = a.key();
+        drop((a, b));
+        assert!(with_manager(|m| m.get(key, false)).is_none());
+        let d = TextureResource::get(png, false, false, true, true);
+        assert_ne!(d.key(), key);
+    }
+
+    #[test]
+    fn empty_path_gives_an_owned_texture() {
+        let t = TextureResource::get("", false, false, true, true);
+        assert_eq!(t.get_size(), Vec2i::new(0, 0));
+        t.init_from_pixels(&[9u8; 3 * 2 * 4], 3, 2);
+        assert_eq!(t.get_size(), Vec2i::new(3, 2));
+        assert!(TextureResource::get_total_texture_size() >= 24);
+        let before = get_total_mem_usage();
+        assert!(t.bind());
+        assert_eq!(get_total_mem_usage(), before);
+        // unload/reload through the IReloadable interface
+        assert!(t.unload());
+        assert!(!t.unload());
+        assert_eq!(get_total_mem_usage(), before - 24);
+    }
+
+    #[test]
+    fn rasterize_at_resizes_svg() {
+        let dir = tempfile::tempdir().unwrap();
+        let svg = dir.path().join("b.svg");
+        std::fs::write(
+            &svg,
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"4\"/>",
+        )
+        .unwrap();
+        let t = TextureResource::get(svg.to_str().unwrap(), false, true, true, true);
+        t.rasterize_at(30, 15);
+        assert_eq!(t.get_source_image_size(), Vec2::new(30.0, 15.0));
+        let data = t.texture_data().unwrap();
+        // forceLoad: rasterized again right away at the new size.
+        assert_eq!(data.load_status(), LoadStatus::Loaded);
+        assert_eq!((data.width(), data.height()), (30, 15));
+    }
+
+    #[test]
+    fn async_texture_reports_size_when_loaded() {
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("c.png");
+        write_png(&png, 5, 3);
+        let t = TextureResource::get(png.to_str().unwrap(), false, false, true, false);
+        let start = Instant::now();
+        while !t.update_texture_size() && start.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(t.get_size(), Vec2i::new(5, 3));
+
+        let missing = TextureResource::get("/nonexistent/x.png", false, false, true, false);
+        let start = Instant::now();
+        while !missing.update_texture_size() && start.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(missing.get_size(), Vec2i::new(0, 0));
+        // Failed textures bind the blank texture.
+        assert!(!missing.bind());
+    }
+
+    #[test]
+    fn eviction_order_protects_recently_bound_textures() {
+        let dir = tempfile::tempdir().unwrap();
+        // Four 16x16 textures of 1 KiB each, loaded and uploaded.
+        let textures: Vec<_> = (0..4)
+            .map(|i| {
+                let p = dir.path().join(format!("e{i}.png"));
+                write_png(&p, 16, 16);
+                let t = TextureResource::get(p.to_str().unwrap(), false, false, true, true);
+                assert!(t.bind());
+                t
+            })
+            .collect();
+        let data: Vec<_> = textures.iter().map(|t| t.texture_data().unwrap()).collect();
+        let loaded = |d: &Rc<TextureData>| d.load_status() == LoadStatus::Loaded;
+        let base = get_total_mem_usage() - 4 * 1024;
+
+        // Most recently used: 3, 2, 1, 0. Advance two generations so none is
+        // protected, then rebind 1 (protected: current generation).
+        with_manager(|m| {
+            m.next_bind_generation();
+            m.next_bind_generation();
+        });
+        assert!(textures[1].bind());
+        assert_eq!(
+            with_manager(TextureDataManager::keys_by_recency)[..4],
+            [
+                textures[1].key(),
+                textures[3].key(),
+                textures[2].key(),
+                textures[0].key()
+            ]
+        );
+
+        let p = dir.path().join("new.png");
+        write_png(&p, 16, 16);
+        let new = Rc::new(TextureData::new(false));
+        new.init_from_path(p.to_str().unwrap());
+
+        // Budget for two textures: pass 1 evicts the least recently used
+        // unprotected ones (0 then 2) and stops.
+        with_manager(|m| m.load_within(&new, true, base + 2 * 1024 + 1));
+        assert!(!loaded(&data[0]));
+        assert!(!loaded(&data[2]));
+        assert!(loaded(&data[1]));
+        assert!(loaded(&data[3]));
+        assert!(loaded(&new));
+
+        // Budget below the protected working set: pass 1 frees 3, pass 2
+        // evicts the protected texture 1 as well.
+        let newer = Rc::new(TextureData::new(false));
+        newer.init_from_path(p.to_str().unwrap());
+        with_manager(|m| m.load_within(&newer, true, base + 1));
+        assert!(!loaded(&data[3]));
+        assert!(!loaded(&data[1]));
+        assert!(loaded(&newer));
+
+        // A zero budget means unlimited: nothing is evicted.
+        with_manager(|m| m.load_within(&data[0], true, 0));
+        assert!(loaded(&data[0]));
+        assert!(loaded(&new));
+        assert!(loaded(&newer));
+    }
+}
