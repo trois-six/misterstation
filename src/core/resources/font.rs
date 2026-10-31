@@ -1,7 +1,1423 @@
-//! Port of `es-core/src/resources/Font.{h,cpp}`. TODO: not ported yet.
+//! Port of `es-core/src/resources/Font.{h,cpp}` and its `TextCache`.
+//!
+//! A TrueType Font renderer that uses FreeType. The library is automatically
+//! initialized when it's needed.
+//!
+//! Glyphs are rendered by FreeType itself (2.13, built from the sources
+//! bundled by `freetype-sys-nopng`) with ES's exact calls,
+//! `FT_Set_Pixel_Sizes(face, 0, size)` and
+//! `FT_Load_Char(face, c, FT_LOAD_RENDER)`, so bitmap sizes, bearings and
+//! advances, and with them every layout ES derives from them
+//! (`getHeight()` is the tallest glyph bitmap times the line spacing), are
+//! the same. Atlases are 1 byte per texel alpha textures.
+//!
+//! Fonts are main-thread objects shared as `Rc<Font>`; their mutable state
+//! (glyph cache, atlases, face cache) sits behind a `RefCell` so every method
+//! takes `&self` like ES's (mostly non-const) methods on a `shared_ptr`.
+
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashMap};
+use std::rc::{Rc, Weak};
+use std::sync::OnceLock;
+
+use freetype_sys_nopng as ft;
+
+use super::resource_manager::{self, IReloadable, ResourceData};
+use crate::core::math::{Vec2, Vec2i};
+use crate::core::renderer::{self, TextureRef, TextureType, Vertex};
+use crate::core::theme_data::{ThemeElement, theme_flags};
+use crate::core::utils::{file_system_util, string_util};
+
+fn min_screen_dimension() -> f32 {
+    renderer::get_screen_height().min(renderer::get_screen_width()) as f32
+}
+
+/// `FONT_SIZE_MINI`.
+pub fn font_size_mini() -> u32 {
+    (0.030f32 * min_screen_dimension()) as u32
+}
+
+/// `FONT_SIZE_SMALL`.
+pub fn font_size_small() -> u32 {
+    (0.035f32 * min_screen_dimension()) as u32
+}
+
+/// `FONT_SIZE_MEDIUM`.
+pub fn font_size_medium() -> u32 {
+    (0.045f32 * min_screen_dimension()) as u32
+}
+
+/// `FONT_SIZE_LARGE`.
+pub fn font_size_large() -> u32 {
+    (0.085f32 * min_screen_dimension()) as u32
+}
+
+/// `FONT_PATH_LIGHT`.
+pub const FONT_PATH_LIGHT: &str = ":/opensans_hebrew_condensed_light.ttf";
+/// `FONT_PATH_REGULAR`.
+pub const FONT_PATH_REGULAR: &str = ":/opensans_hebrew_condensed_regular.ttf";
+
+/// ES's default `lineSpacing` argument.
+pub const DEFAULT_LINE_SPACING: f32 = 1.5;
+
+/// `enum Alignment`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Alignment {
+    #[default]
+    Left,
+    /// centers both horizontally and vertically
+    Center,
+    Right,
+    Top,
+    Bottom,
+}
+
+/// `Font::FontTexture::textureSize`.
+const TEXTURE_SIZE: Vec2i = Vec2i::new(2048, 512);
+
+/// `mTextures.reserve(10)`: ES refuses to grow the atlas vector past its
+/// capacity.
+const MAX_TEXTURES: usize = 10;
+
+/// A texture slot shared with the [`TextCache`]s built from it: ES's
+/// `unsigned int* textureIdPtr`, which follows the texture across
+/// unload/reload (game launches).
+type TextureSlot = Rc<RefCell<Option<TextureRef>>>;
+
+thread_local! {
+    /// `Font::sLibrary`.
+    static LIBRARY: Cell<ft::FT_Library> = const { Cell::new(std::ptr::null_mut()) };
+    /// `Font::sFontMap`.
+    static FONT_MAP: RefCell<HashMap<(String, i32), Weak<Font>>> = RefCell::new(HashMap::new());
+}
+
+/// `Font::FontTexture`.
+struct FontTexture {
+    texture: TextureSlot,
+    texture_size: Vec2i,
+
+    write_pos: Vec2i,
+    row_height: i32,
+}
+
+impl FontTexture {
+    fn new() -> Self {
+        FontTexture {
+            texture: Rc::new(RefCell::new(None)),
+            texture_size: TEXTURE_SIZE,
+            write_pos: Vec2i::new(0, 0),
+            row_height: 0,
+        }
+    }
+
+    /// `findEmpty`: shelf packing, 1px between glyphs and rows.
+    fn find_empty(&mut self, size: Vec2i) -> Option<Vec2i> {
+        if size.x >= self.texture_size.x || size.y >= self.texture_size.y {
+            return None;
+        }
+
+        if self.write_pos.x + size.x >= self.texture_size.x
+            && self.write_pos.y + self.row_height + size.y + 1 < self.texture_size.y
+        {
+            // row full, but it should fit on the next row
+            // move cursor to next row
+            self.write_pos = Vec2i::new(0, self.write_pos.y + self.row_height + 1); // leave 1px of space between glyphs
+            self.row_height = 0;
+        }
+
+        if self.write_pos.x + size.x >= self.texture_size.x
+            || self.write_pos.y + size.y >= self.texture_size.y
+        {
+            // nope, still won't fit
+            return None;
+        }
+
+        let cursor_out = self.write_pos;
+        self.write_pos.x += size.x + 1; // leave 1px of space between glyphs
+
+        if size.y > self.row_height {
+            self.row_height = size.y;
+        }
+
+        Some(cursor_out)
+    }
+
+    /// `initTexture`: initializes the texture according to this
+    /// FontTexture's settings.
+    fn init_texture(&self) {
+        *self.texture.borrow_mut() = Some(renderer::create_texture(
+            TextureType::Alpha,
+            false,
+            false,
+            self.texture_size.x as u32,
+            self.texture_size.y as u32,
+            None,
+        ));
+    }
+
+    /// `deinitTexture`: deinitializes the texture if any exists.
+    fn deinit_texture(&self) {
+        *self.texture.borrow_mut() = None;
+    }
+}
+
+impl Drop for FontTexture {
+    fn drop(&mut self) {
+        self.deinit_texture();
+    }
+}
+
+/// `Font::FontFace`: a FreeType face over the file bytes it keeps alive.
+struct FontFace {
+    data: ResourceData,
+    face: ft::FT_Face,
+}
+
+impl FontFace {
+    fn new(data: ResourceData, size: i32) -> Self {
+        let mut face: ft::FT_Face = std::ptr::null_mut();
+        let library = LIBRARY.with(Cell::get);
+        let bytes = data.as_slice();
+        // SAFETY: `bytes` stays alive and unmoved as long as the face (it is
+        // owned by `self.data`, whose heap buffer never moves); `face` is a
+        // valid out pointer. FreeType rejects a null library or empty data.
+        let err = unsafe {
+            ft::FT_New_Memory_Face(
+                library,
+                bytes.as_ptr(),
+                bytes.len() as ft::FT_Long,
+                0,
+                &mut face,
+            )
+        };
+        if err != 0 {
+            face = std::ptr::null_mut();
+        } else {
+            // SAFETY: `face` was just created successfully.
+            unsafe {
+                ft::FT_Set_Pixel_Sizes(face, 0, size as ft::FT_UInt);
+            }
+        }
+        FontFace { data, face }
+    }
+}
+
+impl Drop for FontFace {
+    fn drop(&mut self) {
+        if !self.face.is_null() {
+            // SAFETY: the face was created by FT_New_Memory_Face and is
+            // released once.
+            unsafe {
+                ft::FT_Done_Face(self.face);
+            }
+        }
+    }
+}
+
+/// `Font::Glyph`.
+#[derive(Debug, Clone, Copy)]
+struct Glyph {
+    /// Index of the glyph's `FontTexture` (ES: a pointer into `mTextures`).
+    texture: usize,
+
+    tex_pos: Vec2,
+    /// in texels!
+    tex_size: Vec2,
+
+    advance: Vec2,
+    bearing: Vec2,
+}
+
+/// A glyph rendered by `FT_Load_Char(face, id, FT_LOAD_RENDER)`.
+struct RenderedGlyph {
+    width: i32,
+    rows: i32,
+    pitch: i32,
+    buffer: *const u8,
+    metrics: ft::FT_Glyph_Metrics,
+}
+
+/// `FT_Load_Char(face, id, FT_LOAD_RENDER)`; `None` on error.
+fn load_char(face: ft::FT_Face, id: u32) -> Option<RenderedGlyph> {
+    if face.is_null() {
+        return None;
+    }
+    // SAFETY: `face` is a live face; the glyph slot it points to is valid
+    // until the next FT_Load_Char on the same face.
+    unsafe {
+        if ft::FT_Load_Char(face, ft::FT_ULong::from(id), ft::FT_LOAD_RENDER) != 0 {
+            return None;
+        }
+        let g = &*(*face).glyph;
+        Some(RenderedGlyph {
+            width: g.bitmap.width,
+            rows: g.bitmap.rows,
+            pitch: g.bitmap.pitch,
+            buffer: g.bitmap.buffer,
+            metrics: g.metrics,
+        })
+    }
+}
+
+/// `Renderer::updateTexture(..., g->bitmap.buffer)`.
+fn upload_glyph(texture: &TextureSlot, cursor: Vec2i, glyph: &RenderedGlyph) {
+    let Some(texture) = texture.borrow().clone() else {
+        return;
+    };
+    let (w, h) = (glyph.width.max(0) as usize, glyph.rows.max(0) as usize);
+    if w == 0 || h == 0 || glyph.buffer.is_null() {
+        return;
+    }
+    if glyph.pitch == w as i32 {
+        // SAFETY: a rendered 8-bit bitmap holds `rows * pitch` bytes.
+        let data = unsafe { std::slice::from_raw_parts(glyph.buffer, w * h) };
+        renderer::update_texture(
+            &texture,
+            cursor.x as u32,
+            cursor.y as u32,
+            w as u32,
+            h as u32,
+            data,
+        );
+    } else {
+        // Padded or bottom-up rows (never produced by the gray renderer).
+        let pitch = glyph.pitch.unsigned_abs() as usize;
+        // SAFETY: as above, `rows * |pitch|` bytes.
+        let src = unsafe { std::slice::from_raw_parts(glyph.buffer, pitch * h) };
+        let mut data = Vec::with_capacity(w * h);
+        for row in 0..h {
+            let r = if glyph.pitch < 0 { h - 1 - row } else { row };
+            data.extend_from_slice(&src[r * pitch..r * pitch + w]);
+        }
+        renderer::update_texture(
+            &texture,
+            cursor.x as u32,
+            cursor.y as u32,
+            w as u32,
+            h as u32,
+            &data,
+        );
+    }
+}
+
+/// `getFallbackFontPaths` (Linux).
+fn get_fallback_font_paths() -> Vec<String> {
+    let paths = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeMono.ttf",
+        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf", // japanese, chinese, present on Debian
+    ];
+
+    paths
+        .iter()
+        .filter(|p| resource_manager::file_exists(p))
+        .map(|p| (*p).to_owned())
+        .collect()
+}
+
+/// The mutable part of a `Font`.
+struct FontInner {
+    size: i32,
+    path: String,
+    textures: Vec<FontTexture>,
+    face_cache: BTreeMap<usize, FontFace>,
+    glyph_map: HashMap<u32, Glyph>,
+    max_glyph_height: i32,
+    loaded: bool,
+}
 
 /// `class Font`.
-pub struct Font {}
+pub struct Font {
+    size: i32,
+    path: String,
+    inner: RefCell<FontInner>,
+}
 
-/// `class TextCache`.
-pub struct TextCache {}
+impl std::fmt::Debug for Font {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Font")
+            .field("size", &self.size)
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
+}
+
+impl FontInner {
+    /// `getTextureForNewGlyph`.
+    fn get_texture_for_new_glyph(&mut self, glyph_size: Vec2i) -> Option<(usize, Vec2i)> {
+        if let Some(tex) = self.textures.last_mut() {
+            // check if the most recent texture has space
+            // will this one work?
+            if let Some(cursor) = tex.find_empty(glyph_size) {
+                return Some((self.textures.len() - 1, cursor)); // yes
+            }
+        }
+
+        if self.textures.len() >= MAX_TEXTURES {
+            log::error!("Glyph too many to create a new texture!");
+            return None;
+        }
+
+        // current textures are full,
+        // make a new one
+        self.textures.push(FontTexture::new());
+        let index = self.textures.len() - 1;
+        let tex = &mut self.textures[index];
+        tex.init_texture();
+
+        match tex.find_empty(glyph_size) {
+            Some(cursor) => Some((index, cursor)),
+            None => {
+                log::error!(
+                    "Glyph too big to fit on a new texture (glyph size > {}, {})!",
+                    tex.texture_size.x,
+                    tex.texture_size.y
+                );
+                None
+            }
+        }
+    }
+
+    /// `getFaceForChar`: the font itself, then the fallback fonts, in order.
+    fn get_face_for_char(&mut self, id: u32) -> ft::FT_Face {
+        static FALLBACK_FONTS: OnceLock<Vec<String>> = OnceLock::new();
+        let fallback_fonts = FALLBACK_FONTS.get_or_init(get_fallback_font_paths);
+
+        // look through our current font + fallback fonts to see if any have
+        // the glyph we're looking for
+        for i in 0..fallback_fonts.len() + 1 {
+            let size = self.size;
+            let face = self.face_cache.entry(i).or_insert_with(|| {
+                // doesn't exist yet
+                // i == 0 -> mPath
+                // otherwise, take from fallbackFonts
+                let path = if i == 0 {
+                    self.path.as_str()
+                } else {
+                    fallback_fonts[i - 1].as_str()
+                };
+                let data = resource_manager::get_file_data(path);
+                FontFace::new(data, size)
+            });
+
+            // SAFETY: FT_Get_Char_Index accepts a null face (returns 0).
+            if unsafe { ft::FT_Get_Char_Index(face.face, ft::FT_ULong::from(id)) } != 0 {
+                return face.face;
+            }
+        }
+
+        // nothing has a valid glyph - return the "real" face so we get a
+        // "missing" character
+        self.face_cache
+            .values()
+            .next()
+            .map_or(std::ptr::null_mut(), |f| f.face)
+    }
+
+    /// `clearFaceCache`.
+    fn clear_face_cache(&mut self) {
+        self.face_cache.clear();
+    }
+
+    /// `getGlyph`.
+    fn get_glyph(&mut self, id: u32) -> Option<Glyph> {
+        // is it already loaded?
+        if let Some(glyph) = self.glyph_map.get(&id) {
+            return Some(*glyph);
+        }
+
+        // nope, need to make a glyph
+        let face = self.get_face_for_char(id);
+        if face.is_null() {
+            log::error!(
+                "Could not find appropriate font face for character {id} for font {}",
+                self.path
+            );
+            return None;
+        }
+
+        let Some(g) = load_char(face, id) else {
+            log::error!(
+                "Could not find glyph for character {id} for font {}, size {}!",
+                self.path,
+                self.size
+            );
+            return None;
+        };
+
+        let glyph_size = Vec2i::new(g.width, g.rows);
+
+        // getTextureForNewGlyph can fail if the glyph is bigger than the max
+        // texture size (absurdly large font size)
+        let Some((tex, cursor)) = self.get_texture_for_new_glyph(glyph_size) else {
+            log::error!(
+                "Could not create glyph for character {id} for font {}, size {} (no suitable texture found)!",
+                self.path,
+                self.size
+            );
+            return None;
+        };
+        let texture_size = self.textures[tex].texture_size;
+
+        // create glyph
+        let glyph = Glyph {
+            texture: tex,
+            tex_pos: Vec2::new(
+                cursor.x as f32 / texture_size.x as f32,
+                cursor.y as f32 / texture_size.y as f32,
+            ),
+            tex_size: Vec2::new(
+                glyph_size.x as f32 / texture_size.x as f32,
+                glyph_size.y as f32 / texture_size.y as f32,
+            ),
+
+            advance: Vec2::new(
+                g.metrics.horiAdvance as f32 / 64.0,
+                g.metrics.vertAdvance as f32 / 64.0,
+            ),
+            bearing: Vec2::new(
+                g.metrics.horiBearingX as f32 / 64.0,
+                g.metrics.horiBearingY as f32 / 64.0,
+            ),
+        };
+        self.glyph_map.insert(id, glyph);
+
+        // upload glyph bitmap to texture
+        upload_glyph(&self.textures[tex].texture, cursor, &g);
+
+        // update max glyph height
+        if glyph_size.y > self.max_glyph_height {
+            self.max_glyph_height = glyph_size.y;
+        }
+
+        // done
+        Some(glyph)
+    }
+
+    /// `rebuildTextures`: completely recreate the texture data for all
+    /// textures based on mGlyphs information.
+    fn rebuild_textures(&mut self) {
+        // recreate textures
+        for tex in &self.textures {
+            tex.init_texture();
+        }
+
+        // reupload the texture data
+        let glyphs: Vec<(u32, Glyph)> = self.glyph_map.iter().map(|(k, v)| (*k, *v)).collect();
+        for (id, glyph) in glyphs {
+            let face = self.get_face_for_char(id);
+
+            // load the glyph bitmap through FT
+            let Some(g) = load_char(face, id) else {
+                continue;
+            };
+
+            let tex = &self.textures[glyph.texture];
+
+            // find the position/size
+            let cursor = Vec2i::new(
+                (glyph.tex_pos.x * tex.texture_size.x as f32) as i32,
+                (glyph.tex_pos.y * tex.texture_size.y as f32) as i32,
+            );
+
+            // upload to texture
+            upload_glyph(&tex.texture, cursor, &g);
+        }
+    }
+
+    /// `unloadTextures`.
+    fn unload_textures(&mut self) {
+        for tex in &self.textures {
+            tex.deinit_texture();
+        }
+    }
+
+    /// `sizeCodePoint`.
+    fn size_code_point(&mut self, character: u32, line_spacing: f32) -> Vec2 {
+        let mut line_width = 0.0;
+
+        let line_height = self.get_height(line_spacing);
+
+        let mut y = line_height;
+
+        if character == u32::from('\n') {
+            line_width = 0.0;
+            y += line_height;
+        } else if let Some(glyph) = self.get_glyph(character) {
+            line_width = glyph.advance.x;
+        }
+
+        Vec2::new(line_width, y)
+    }
+
+    /// `sizeText`.
+    fn size_text(&mut self, text: &str, line_spacing: f32) -> Vec2 {
+        let mut line_width = 0.0f32;
+        let mut highest_width = 0.0f32;
+
+        let line_height = self.get_height(line_spacing);
+
+        let mut y = line_height;
+
+        let mut i = 0;
+        while i < text.len() {
+            let character = string_util::chars2_unicode(text, &mut i); // advances i
+
+            if character == u32::from('\n') {
+                if line_width > highest_width {
+                    highest_width = line_width;
+                }
+
+                line_width = 0.0;
+                y += line_height;
+            }
+
+            // ES quirk: the newline's own glyph advance is added to the next
+            // line's width (there is no `continue` above).
+            if let Some(glyph) = self.get_glyph(character) {
+                line_width += glyph.advance.x;
+            }
+        }
+
+        if line_width > highest_width {
+            highest_width = line_width;
+        }
+
+        Vec2::new(highest_width, y)
+    }
+
+    /// `getHeight`.
+    fn get_height(&self, line_spacing: f32) -> f32 {
+        self.max_glyph_height as f32 * line_spacing
+    }
+
+    /// `wrapText`: breaks up a normal string with newlines to make it fit
+    /// width (in pixels).
+    fn wrap_text(&mut self, text: &str, max_width: f32) -> String {
+        let mut out = String::new();
+
+        if max_width <= 0.0 {
+            return out;
+        }
+
+        let mut text = text;
+        while !text.is_empty() {
+            // find next cut-point
+            let mut cursor = 0;
+            let mut line_width = 0.0f32;
+            let mut last_white_space = 0;
+
+            while line_width < max_width && cursor < text.len() {
+                let c = string_util::chars2_unicode(text, &mut cursor); // also advances cursor!
+                line_width += self.size_code_point(c, DEFAULT_LINE_SPACING).x;
+                if is_white_space(c) {
+                    last_white_space = cursor;
+                }
+
+                if c == u32::from('\n') {
+                    line_width = 0.0;
+                }
+            }
+
+            if cursor == text.len() && line_width <= max_width {
+                // arrived at end of text while being in bounds of textbox
+                // second clause is mandatory for short descriptions which
+                // coincidentially ending with cursor at text end but slightly
+                // overrunning the bounding box to be wrapped on the next line,
+                // thus have to hit the else branch
+                out.push_str(text);
+                text = "";
+            } else {
+                // need to cut at last whitespace or lacking that, the
+                // previous cursor.
+                let mut cut = if last_white_space != 0 {
+                    last_white_space
+                } else {
+                    string_util::prev_cursor(text, cursor)
+                };
+                // Deviation: when the first character alone is wider than the
+                // box ES cuts nothing and loops forever; cut after it instead.
+                if cut == 0 {
+                    cut = cursor;
+                }
+                out.push_str(&text[..cut]);
+                out.push('\n');
+                text = &text[cut..];
+            }
+        }
+        out
+    }
+
+    /// `getNewlineStartOffset`.
+    fn get_newline_start_offset(
+        &mut self,
+        text: &str,
+        char_start: usize,
+        x_len: f32,
+        alignment: Alignment,
+    ) -> f32 {
+        let line = || {
+            let rest = text.get(char_start..).unwrap_or("");
+            match rest.find('\n') {
+                Some(end) => &rest[..end],
+                None => rest,
+            }
+        };
+        match alignment {
+            Alignment::Left => 0.0,
+            Alignment::Center => (x_len - self.size_text(line(), DEFAULT_LINE_SPACING).x) / 2.0,
+            Alignment::Right => x_len - self.size_text(line(), DEFAULT_LINE_SPACING).x,
+            _ => 0.0,
+        }
+    }
+}
+
+/// `isWhiteSpace`: naive way to find whitespace characters, only includes
+/// the common ones in the ASCII range!
+fn is_white_space(c: u32) -> bool {
+    c == u32::from(' ')
+        || c == u32::from('\n')
+        || c == u32::from('\t')
+        || c == 0x0B // '\v'
+        || c == 0x0C // '\f'
+        || c == u32::from('\r')
+}
+
+impl Font {
+    /// `initLibrary`.
+    pub fn init_library() {
+        debug_assert!(LIBRARY.with(Cell::get).is_null());
+        let mut library: ft::FT_Library = std::ptr::null_mut();
+        // SAFETY: `library` is a valid out pointer.
+        if unsafe { ft::FT_Init_FreeType(&mut library) } != 0 {
+            library = std::ptr::null_mut();
+            log::error!("Error initializing FreeType!");
+        }
+        LIBRARY.with(|l| l.set(library));
+    }
+
+    /// `Font::get`: fonts are shared per (canonical path, size).
+    pub fn get(size: i32, path: &str) -> Rc<Font> {
+        let canonical_path = file_system_util::get_canonical_path(path);
+
+        let def = (
+            if canonical_path.is_empty() {
+                Self::get_default_path().to_owned()
+            } else {
+                canonical_path
+            },
+            size,
+        );
+        let found = FONT_MAP.with(|map| map.borrow().get(&def).and_then(Weak::upgrade));
+        if let Some(font) = found {
+            return font;
+        }
+
+        let font = Rc::new(Font::new(def.1, &def.0));
+        FONT_MAP.with(|map| map.borrow_mut().insert(def, Rc::downgrade(&font)));
+        resource_manager::add_reloadable(Rc::downgrade(&font) as Weak<dyn IReloadable>);
+        font
+    }
+
+    /// `Font::Font`.
+    fn new(size: i32, path: &str) -> Self {
+        debug_assert!(size > 0);
+
+        if LIBRARY.with(Cell::get).is_null() {
+            Self::init_library();
+        }
+
+        let mut inner = FontInner {
+            size,
+            path: path.to_owned(),
+            textures: Vec::with_capacity(MAX_TEXTURES),
+            face_cache: BTreeMap::new(),
+            glyph_map: HashMap::new(),
+            max_glyph_height: 0,
+            loaded: true,
+        };
+
+        // always initialize ASCII characters
+        for i in 32..128 {
+            inner.get_glyph(i);
+        }
+
+        inner.clear_face_cache();
+
+        Font {
+            size,
+            path: path.to_owned(),
+            inner: RefCell::new(inner),
+        }
+    }
+
+    /// `sizeText`: returns the expected size of a string when rendered.
+    /// Extra spacing is applied to the Y axis.
+    pub fn size_text(&self, text: &str, line_spacing: f32) -> Vec2 {
+        self.inner.borrow_mut().size_text(text, line_spacing)
+    }
+
+    /// `sizeCodePoint`: returns the expected size of a Unicode code point.
+    pub fn size_code_point(&self, character: u32, line_spacing: f32) -> Vec2 {
+        self.inner
+            .borrow_mut()
+            .size_code_point(character, line_spacing)
+    }
+
+    /// `buildTextCache(text, offsetX, offsetY, color)`.
+    pub fn build_text_cache_at(
+        &self,
+        text: &str,
+        offset_x: f32,
+        offset_y: f32,
+        color: u32,
+    ) -> TextCache {
+        self.build_text_cache(
+            text,
+            Vec2::new(offset_x, offset_y),
+            color,
+            0.0,
+            Alignment::Left,
+            DEFAULT_LINE_SPACING,
+        )
+    }
+
+    /// `buildTextCache`: six vertices (a degenerate-joined quad strip) per
+    /// glyph, grouped by atlas texture.
+    pub fn build_text_cache(
+        &self,
+        text: &str,
+        offset: Vec2,
+        color: u32,
+        x_len: f32,
+        alignment: Alignment,
+        line_spacing: f32,
+    ) -> TextCache {
+        let mut inner = self.inner.borrow_mut();
+        let inner = &mut *inner;
+
+        let mut x = offset.x
+            + if x_len != 0.0 {
+                inner.get_newline_start_offset(text, 0, x_len, alignment)
+            } else {
+                0.0
+            };
+
+        let y_top = inner.get_glyph(u32::from('S')).map_or(0.0, |g| g.bearing.y);
+        let y_bot = inner.get_height(line_spacing);
+        let mut y = offset.y + (y_bot + y_top) / 2.0;
+
+        // vertices by texture
+        let mut vert_map: Vec<Vec<Vertex>> = Vec::new();
+
+        let mut cursor = 0;
+        while cursor < text.len() {
+            let character = string_util::chars2_unicode(text, &mut cursor); // also advances cursor
+
+            // invalid character
+            if character == 0 {
+                continue;
+            }
+
+            if character == u32::from('\n') {
+                y += inner.get_height(line_spacing);
+                x = offset.x
+                    + if x_len != 0.0 {
+                        inner.get_newline_start_offset(
+                            text, cursor, /* cursor is already advanced */
+                            x_len, alignment,
+                        )
+                    } else {
+                        0.0
+                    };
+                continue;
+            }
+
+            let Some(glyph) = inner.get_glyph(character) else {
+                continue;
+            };
+
+            if vert_map.len() <= glyph.texture {
+                vert_map.resize_with(glyph.texture + 1, Vec::new);
+            }
+            let verts = &mut vert_map[glyph.texture];
+
+            let glyph_start_x = x + glyph.bearing.x;
+            let texture_size = inner.textures[glyph.texture].texture_size;
+            let converted_color = color;
+            let glyph_w = glyph.tex_size.x * texture_size.x as f32;
+            let glyph_h = glyph.tex_size.y * texture_size.y as f32;
+            let top = y - glyph.bearing.y;
+
+            let v1 = Vertex::new(
+                Vec2::new(glyph_start_x, top).round(),
+                Vec2::new(glyph.tex_pos.x, glyph.tex_pos.y),
+                converted_color,
+            );
+            let v2 = Vertex::new(
+                Vec2::new(glyph_start_x, top + glyph_h).round(),
+                Vec2::new(glyph.tex_pos.x, glyph.tex_pos.y + glyph.tex_size.y),
+                converted_color,
+            );
+            let v3 = Vertex::new(
+                Vec2::new(glyph_start_x + glyph_w, top).round(),
+                Vec2::new(glyph.tex_pos.x + glyph.tex_size.x, glyph.tex_pos.y),
+                converted_color,
+            );
+            let v4 = Vertex::new(
+                Vec2::new(glyph_start_x + glyph_w, top + glyph_h).round(),
+                Vec2::new(
+                    glyph.tex_pos.x + glyph.tex_size.x,
+                    glyph.tex_pos.y + glyph.tex_size.y,
+                ),
+                converted_color,
+            );
+
+            // make duplicates of first and last vertex so this can be
+            // rendered as a triangle strip
+            verts.extend_from_slice(&[v1, v1, v2, v3, v4, v4]);
+
+            // advance
+            x += glyph.advance.x;
+        }
+
+        let metrics = CacheMetrics {
+            size: inner.size_text(text, line_spacing),
+        };
+        let vertex_lists = vert_map
+            .into_iter()
+            .enumerate()
+            .filter(|(_, verts)| !verts.is_empty())
+            .map(|(i, verts)| VertexList {
+                verts,
+                texture: inner.textures[i].texture.clone(),
+            })
+            .collect();
+
+        inner.clear_face_cache();
+
+        TextCache {
+            vertex_lists,
+            metrics,
+        }
+    }
+
+    /// `renderTextCache`.
+    pub fn render_text_cache(&self, cache: Option<&TextCache>) {
+        let Some(cache) = cache else {
+            log::error!("Attempted to draw NULL TextCache!");
+            return;
+        };
+
+        for list in &cache.vertex_lists {
+            let texture = list.texture.borrow();
+            debug_assert!(texture.is_some());
+
+            renderer::bind_texture(texture.as_ref());
+            renderer::draw_triangle_strips(&list.verts);
+        }
+    }
+
+    /// `wrapText`: inserts newlines into text to make it wrap properly.
+    pub fn wrap_text(&self, text: &str, x_len: f32) -> String {
+        self.inner.borrow_mut().wrap_text(text, x_len)
+    }
+
+    /// `sizeWrappedText`: returns the expected size of a string after
+    /// wrapping is applied.
+    pub fn size_wrapped_text(&self, text: &str, x_len: f32, line_spacing: f32) -> Vec2 {
+        let mut inner = self.inner.borrow_mut();
+        let text = inner.wrap_text(text, x_len);
+        inner.size_text(&text, line_spacing)
+    }
+
+    /// `getWrappedTextCursorOffset`: returns the position of the cursor
+    /// after moving "cursor" characters (`stop` is a byte offset into
+    /// `text`).
+    pub fn get_wrapped_text_cursor_offset(
+        &self,
+        text: &str,
+        x_len: f32,
+        stop: usize,
+        line_spacing: f32,
+    ) -> Vec2 {
+        let mut inner = self.inner.borrow_mut();
+        let wrapped_text = inner.wrap_text(text, x_len);
+
+        let mut line_width = 0.0f32;
+        let mut y = 0.0f32;
+
+        let mut wrap_cursor = 0;
+        let mut cursor = 0;
+        while cursor < stop {
+            let wrapped_character = string_util::chars2_unicode(&wrapped_text, &mut wrap_cursor);
+            let character = string_util::chars2_unicode(text, &mut cursor);
+
+            if wrapped_character == u32::from('\n') && character != u32::from('\n') {
+                //this is where the wordwrap inserted a newline
+                //reset lineWidth and increment y, but don't consume a cursor character
+                line_width = 0.0;
+                y += inner.get_height(line_spacing);
+
+                cursor = string_util::prev_cursor(text, cursor); // unconsume
+                continue;
+            }
+
+            if character == u32::from('\n') {
+                line_width = 0.0;
+                y += inner.get_height(line_spacing);
+                continue;
+            }
+
+            if let Some(glyph) = inner.get_glyph(character) {
+                line_width += glyph.advance.x;
+            }
+        }
+
+        Vec2::new(line_width, y)
+    }
+
+    /// `getHeight`: the tallest glyph bitmap of the font times
+    /// `line_spacing`.
+    pub fn get_height(&self, line_spacing: f32) -> f32 {
+        self.inner.borrow().get_height(line_spacing)
+    }
+
+    /// `getLetterHeight`: the height of the 'S' bitmap.
+    pub fn get_letter_height(&self) -> f32 {
+        let mut inner = self.inner.borrow_mut();
+        let Some(glyph) = inner.get_glyph(u32::from('S')) else {
+            return 0.0;
+        };
+        glyph.tex_size.y * inner.textures[glyph.texture].texture_size.y as f32
+    }
+
+    /// `getSize`.
+    pub fn get_size(&self) -> i32 {
+        self.size
+    }
+
+    /// `getPath`.
+    pub fn get_path(&self) -> &str {
+        &self.path
+    }
+
+    /// `getDefaultPath`.
+    pub fn get_default_path() -> &'static str {
+        FONT_PATH_REGULAR
+    }
+
+    /// `getFromTheme`: `orig` (possibly none) unless the element sets
+    /// `fontPath` / `fontSize` within `properties`.
+    pub fn get_from_theme(
+        elem: &ThemeElement,
+        properties: u32,
+        orig: Option<&Rc<Font>>,
+    ) -> Option<Rc<Font>> {
+        if properties & theme_flags::FONT_PATH == 0 && properties & theme_flags::FONT_SIZE == 0 {
+            return orig.cloned();
+        }
+
+        let mut size = orig.map_or(font_size_medium() as i32, |f| f.size);
+        let mut path = orig.map_or_else(|| Self::get_default_path().to_owned(), |f| f.path.clone());
+
+        let sh = renderer::get_screen_height() as f32;
+        if properties & theme_flags::FONT_SIZE != 0 && elem.has("fontSize") {
+            size = (sh * elem.get_float("fontSize")) as i32;
+        }
+        if properties & theme_flags::FONT_PATH != 0 && elem.has("fontPath") {
+            path = elem.get_string("fontPath").to_owned();
+        }
+
+        Some(Self::get(size, &path))
+    }
+
+    /// `getMemUsage`: an approximation of VRAM used by this font's texture
+    /// (in bytes).
+    ///
+    /// ES quirk: atlases are counted at 4 bytes per texel although they are
+    /// alpha textures (1 byte per texel, here as in ES).
+    pub fn get_mem_usage(&self) -> usize {
+        let inner = self.inner.borrow();
+        let mut mem_usage = 0;
+        for tex in &inner.textures {
+            mem_usage += (tex.texture_size.x * tex.texture_size.y * 4) as usize;
+        }
+
+        for face in inner.face_cache.values() {
+            mem_usage += face.data.length;
+        }
+
+        mem_usage
+    }
+
+    /// `getTotalMemUsage`: an approximation of total VRAM used by font
+    /// textures (in bytes); forgets the fonts no longer alive.
+    pub fn get_total_mem_usage() -> usize {
+        let fonts: Vec<Rc<Font>> = FONT_MAP.with(|map| {
+            let mut map = map.borrow_mut();
+            map.retain(|_, f| f.strong_count() > 0);
+            map.values().filter_map(Weak::upgrade).collect()
+        });
+
+        fonts.iter().map(|f| f.get_mem_usage()).sum()
+    }
+}
+
+impl IReloadable for Font {
+    /// `unload`.
+    fn unload(&self) -> bool {
+        let mut inner = self.inner.borrow_mut();
+        if inner.loaded {
+            inner.unload_textures();
+            inner.loaded = false;
+            return true;
+        }
+
+        false
+    }
+
+    /// `reload`.
+    fn reload(&self) {
+        let mut inner = self.inner.borrow_mut();
+        if inner.loaded {
+            return;
+        }
+
+        inner.rebuild_textures();
+        inner.loaded = true;
+    }
+}
+
+impl Drop for Font {
+    /// `~Font`.
+    fn drop(&mut self) {
+        self.unload();
+    }
+}
+
+/// `TextCache::VertexList`.
+#[derive(Debug)]
+struct VertexList {
+    verts: Vec<Vertex>,
+    /// this follows the texture across unload/reload (when launching a game)
+    texture: TextureSlot,
+}
+
+/// `TextCache::CacheMetrics`.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct CacheMetrics {
+    pub size: Vec2,
+}
+
+/// `class TextCache`: used to store a sort of "pre-rendered" string.
+///
+/// When a TextCache is constructed ([`Font::build_text_cache`]), the
+/// vertices and texture coordinates of the string are calculated and stored
+/// in the TextCache object. Rendering a previously constructed TextCache
+/// ([`Font::render_text_cache`]) every frame is MUCH faster than rebuilding
+/// one every frame.
+#[derive(Debug, Default)]
+pub struct TextCache {
+    vertex_lists: Vec<VertexList>,
+    pub metrics: CacheMetrics,
+}
+
+impl TextCache {
+    /// `setColor`.
+    pub fn set_color(&mut self, color: u32) {
+        let converted_color = color;
+
+        for list in &mut self.vertex_lists {
+            for vert in &mut list.verts {
+                vert.col = converted_color;
+            }
+        }
+    }
+
+    /// The vertices of each texture list, in ES's order.
+    pub fn vertex_lists(&self) -> impl Iterator<Item = &[Vertex]> {
+        self.vertex_lists.iter().map(|l| l.verts.as_slice())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::renderer::Pixels;
+
+    fn font() -> Rc<Font> {
+        // `cargo test` runs in the repository root, which has resources/.
+        Font::get(32, FONT_PATH_REGULAR)
+    }
+
+    fn width(f: &Font, text: &str) -> f32 {
+        f.size_text(text, 1.0).x
+    }
+
+    #[test]
+    fn freetype_metrics_at_32px() {
+        let f = font();
+        let mut inner = f.inner.borrow_mut();
+        let s = inner.get_glyph(u32::from('S')).unwrap();
+        assert_eq!(s.advance, Vec2::new(13.0, 32.0));
+        assert_eq!(s.bearing, Vec2::new(1.0, 24.0));
+        assert_eq!(s.tex_size.x * 2048.0, 11.0);
+        assert_eq!(s.tex_size.y * 512.0, 25.0);
+        let g = inner.get_glyph(u32::from('g')).unwrap();
+        assert_eq!(g.bearing, Vec2::new(0.0, 18.0));
+        assert_eq!(g.tex_size.y * 512.0, 26.0);
+        assert_eq!(inner.get_glyph(u32::from(' ')).unwrap().advance.x, 7.0);
+        assert_eq!(inner.get_glyph(u32::from('W')).unwrap().advance.x, 23.0);
+        // The tallest ASCII bitmap.
+        assert_eq!(inner.max_glyph_height, 33);
+        drop(inner);
+        assert_eq!(f.get_letter_height(), 25.0);
+        assert_eq!(f.get_height(1.0), 33.0);
+        assert_eq!(f.get_height(DEFAULT_LINE_SPACING), 49.5);
+        assert_eq!(f.get_size(), 32);
+        assert!(
+            f.get_path()
+                .ends_with("opensans_hebrew_condensed_regular.ttf")
+        );
+    }
+
+    #[test]
+    fn fonts_are_shared_per_path_and_size() {
+        let a = font();
+        let b = Font::get(32, FONT_PATH_REGULAR);
+        let c = Font::get(20, FONT_PATH_REGULAR);
+        let d = Font::get(32, "");
+        assert!(Rc::ptr_eq(&a, &b));
+        assert!(!Rc::ptr_eq(&a, &c));
+        assert!(Rc::ptr_eq(&a, &d));
+        // One 2048x512 atlas counted at 4 bytes per texel; the face cache is
+        // cleared after construction.
+        assert_eq!(a.get_mem_usage(), 2048 * 512 * 4);
+        assert_eq!(Font::get_total_mem_usage(), 2 * 2048 * 512 * 4);
+        drop(c);
+        assert_eq!(Font::get_total_mem_usage(), 2048 * 512 * 4);
+    }
+
+    #[test]
+    fn find_empty_shelf_packing() {
+        let mut t = FontTexture::new();
+        assert_eq!(t.find_empty(Vec2i::new(2048, 1)), None);
+        assert_eq!(t.find_empty(Vec2i::new(1, 512)), None);
+        assert_eq!(t.find_empty(Vec2i::new(2000, 10)), Some(Vec2i::new(0, 0)));
+        assert_eq!(t.find_empty(Vec2i::new(40, 20)), Some(Vec2i::new(2001, 0)));
+        // 2042 + 6 >= 2048: next row, 1px below the tallest glyph.
+        assert_eq!(t.find_empty(Vec2i::new(6, 5)), Some(Vec2i::new(0, 21)));
+        assert_eq!(t.row_height, 5);
+        assert_eq!(t.find_empty(Vec2i::new(3, 400)), Some(Vec2i::new(7, 21)));
+        // Doesn't fit below: full.
+        assert_eq!(t.find_empty(Vec2i::new(2045, 100)), None);
+    }
+
+    #[test]
+    fn size_text_and_newline_quirk() {
+        let f = font();
+        assert_eq!(f.size_text("", 1.5), Vec2::new(0.0, 49.5));
+        assert_eq!(f.size_text("A", 1.5), Vec2::new(14.0, 49.5));
+        // ES quirk: the '\n' glyph advance (12px, the missing glyph) counts
+        // on the second line: 12 + 23.
+        assert_eq!(f.size_text("A\nW", 1.0), Vec2::new(35.0, 66.0));
+        assert_eq!(
+            f.size_code_point(u32::from('\n'), 1.0),
+            Vec2::new(0.0, 66.0)
+        );
+        assert_eq!(
+            f.size_code_point(u32::from('W'), 1.0),
+            Vec2::new(23.0, 33.0)
+        );
+    }
+
+    #[test]
+    fn wrap_text_cases() {
+        let f = font();
+        assert_eq!(f.wrap_text("abc", 0.0), "");
+        assert_eq!(f.wrap_text("", 100.0), "");
+        let w = width(&f, "aaa ");
+        assert_eq!(f.wrap_text("aaa bbb", w + 1.0), "aaa \nbbb");
+        assert_eq!(f.wrap_text("aaa bbb", 1000.0), "aaa bbb");
+        // No whitespace: cut before the character that overflowed.
+        let w3 = width(&f, "abc");
+        assert_eq!(f.wrap_text("abcdef", w3 + 0.5), "abc\ndef");
+        // Ending exactly at the edge stays on the line.
+        assert_eq!(f.wrap_text("abc", w3), "abc");
+        // Existing newlines reset the line width.
+        assert_eq!(f.wrap_text("aaa\nbbb", w + 1.0), "aaa\nbbb");
+        // Deviation: a character wider than the box gets its own line (ES
+        // loops forever).
+        assert_eq!(f.wrap_text("WW", 5.0), "W\nW\n");
+        // Multi-byte characters are never split.
+        let e = width(&f, "éé");
+        assert_eq!(f.wrap_text("ééé", e + 0.5), "éé\né");
+
+        let size = f.size_wrapped_text("aaa bbb", w + 1.0, 1.0);
+        // The '\n' advance quirk of sizeText applies to the wrapped text.
+        assert_eq!(size, Vec2::new(12.0 + width(&f, "bbb"), 66.0));
+    }
+
+    #[test]
+    fn wrapped_cursor_offset() {
+        let f = font();
+        let w = width(&f, "aaa ");
+        let text = "aaa bbb";
+        assert_eq!(
+            f.get_wrapped_text_cursor_offset(text, w + 1.0, 2, 1.0),
+            Vec2::new(width(&f, "aa"), 0.0)
+        );
+        assert_eq!(
+            f.get_wrapped_text_cursor_offset(text, w + 1.0, text.len(), 1.0),
+            Vec2::new(width(&f, "bbb"), 33.0)
+        );
+        assert_eq!(
+            f.get_wrapped_text_cursor_offset("a\nb", 1000.0, 3, 1.5),
+            Vec2::new(width(&f, "b"), 49.5)
+        );
+    }
+
+    fn positions(cache: &TextCache) -> Vec<(f32, f32)> {
+        cache
+            .vertex_lists()
+            .flatten()
+            .map(|v| (v.pos.x, v.pos.y))
+            .collect()
+    }
+
+    #[test]
+    fn text_cache_vertex_layout() {
+        let f = font();
+        let cache = f.build_text_cache(
+            "S",
+            Vec2::new(10.0, 20.0),
+            0x1122_33FF,
+            0.0,
+            Alignment::Left,
+            1.5,
+        );
+        // y = 20 + (49.5 + 24) / 2 = 56.75; top = 32.75, bottom = 57.75.
+        assert_eq!(
+            positions(&cache),
+            vec![
+                (11.0, 33.0),
+                (11.0, 33.0),
+                (11.0, 58.0),
+                (22.0, 33.0),
+                (22.0, 58.0),
+                (22.0, 58.0)
+            ]
+        );
+        let s = f.inner.borrow_mut().get_glyph(u32::from('S')).unwrap();
+        let verts: Vec<Vertex> = cache.vertex_lists().flatten().copied().collect();
+        assert_eq!(verts[1].tex, s.tex_pos);
+        assert_eq!(
+            verts[2].tex,
+            Vec2::new(s.tex_pos.x, s.tex_pos.y + s.tex_size.y)
+        );
+        assert_eq!(
+            verts[3].tex,
+            Vec2::new(s.tex_pos.x + s.tex_size.x, s.tex_pos.y)
+        );
+        assert!(verts.iter().all(|v| v.col == 0x1122_33FF));
+        assert_eq!(cache.metrics.size, Vec2::new(13.0, 49.5));
+
+        // Spaces emit degenerate quads; '\n' none.
+        let cache = f.build_text_cache_at("S S\nS", 0.0, 0.0, 0xFFFF_FFFF);
+        assert_eq!(
+            cache.vertex_lists().map(<[Vertex]>::len).sum::<usize>(),
+            4 * 6
+        );
+        let p = positions(&cache);
+        // Third glyph: x = 13 + 7 + 1 bearing; next line starts at x = 0.
+        assert_eq!(p[12].0, 21.0);
+        assert_eq!(p[18], (1.0, p[0].1 + 49.0));
+    }
+
+    #[test]
+    fn text_cache_alignment() {
+        let f = font();
+        let first_x = |text: &str, align: Alignment| {
+            let cache = f.build_text_cache(text, Vec2::ZERO, 0xFFFF_FFFF, 100.0, align, 1.5);
+            positions(&cache)
+                .iter()
+                .step_by(6)
+                .map(|p| p.0)
+                .collect::<Vec<_>>()
+        };
+        // (100 - 13) / 2 = 43.5, + bearing 1 -> 44.5 rounds half up to 45.
+        assert_eq!(first_x("S", Alignment::Center), vec![45.0]);
+        assert_eq!(first_x("S", Alignment::Right), vec![88.0]);
+        assert_eq!(first_x("S", Alignment::Left), vec![1.0]);
+        assert_eq!(first_x("S", Alignment::Top), vec![1.0]);
+        // Each line is aligned on its own: (100 - 26) / 2 = 37.
+        assert_eq!(first_x("S\nSS", Alignment::Center), vec![45.0, 38.0, 51.0]);
+    }
+
+    #[test]
+    fn set_color_and_render() {
+        let f = font();
+        let mut cache = f.build_text_cache_at("Hi", 0.0, 0.0, 0x0000_00FF);
+        cache.set_color(0xABCD_EF80);
+        assert!(cache.vertex_lists().flatten().all(|v| v.col == 0xABCD_EF80));
+        f.render_text_cache(Some(&cache));
+        f.render_text_cache(None);
+    }
+
+    fn alpha_sum(f: &Font) -> u64 {
+        let inner = f.inner.borrow();
+        let slot = inner.textures[0].texture.borrow();
+        let Some(tex) = slot.as_ref() else { return 0 };
+        let Pixels::Alpha(p) = &*tex.pixels() else {
+            panic!("font atlas is not an alpha texture")
+        };
+        p.iter().map(|&a| u64::from(a)).sum()
+    }
+
+    #[test]
+    fn unload_and_reload_rebuild_the_atlas() {
+        let f = Font::get(24, FONT_PATH_LIGHT);
+        let cache = f.build_text_cache_at("Hello", 0.0, 0.0, 0xFFFF_FFFF);
+        let before = alpha_sum(&f);
+        assert!(before > 0);
+        assert!(f.unload());
+        assert!(!f.unload());
+        assert_eq!(alpha_sum(&f), 0);
+        assert!(
+            cache
+                .vertex_lists
+                .iter()
+                .all(|l| l.texture.borrow().is_none())
+        );
+        f.reload();
+        assert_eq!(alpha_sum(&f), before);
+        // The text cache follows the new texture.
+        assert!(
+            cache
+                .vertex_lists
+                .iter()
+                .all(|l| l.texture.borrow().is_some())
+        );
+    }
+
+    #[test]
+    fn missing_font_file_has_no_glyphs() {
+        let f = Font::get(16, "/nonexistent/font.ttf");
+        // Glyphs come from the fallback fonts installed on the system, if
+        // any; without them nothing is measured.
+        assert_eq!(f.get_size(), 16);
+        if get_fallback_font_paths().is_empty() {
+            assert_eq!(f.get_height(1.0), 0.0);
+            assert_eq!(f.size_text("abc", 1.0).x, 0.0);
+        }
+    }
+
+    #[test]
+    fn white_space() {
+        for c in [' ', '\n', '\t', '\x0B', '\x0C', '\r'] {
+            assert!(is_white_space(u32::from(c)));
+        }
+        assert!(!is_white_space(0xA0));
+    }
+}
