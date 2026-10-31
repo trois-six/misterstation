@@ -1,3 +1,22 @@
+---
+type: Architecture
+title: MiSTerStation architecture and porting rules
+description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
+tags: [architecture, porting, rendering, ownership]
+status: stable
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T17:49:36Z }
+sources:
+  - id: es
+    resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
+    title: EmulationStation (RetroPie fork)
+  - id: main-mister
+    resource: https://github.com/MiSTer-devel/Main_MiSTer
+    title: Main_MiSTer
+  - id: okf
+    resource: https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/a1a9aa5d954a24e75389cf54f73d9aefd8b824cb/okf/SPEC.md
+    title: Open Knowledge Format v0.2
+---
+
 # MiSTerStation architecture and porting rules
 
 MiSTerStation is a **line-by-line Rust port of EmulationStation** (RetroPie
@@ -75,6 +94,8 @@ a suffix (`set_position` / `set_position_v`).
 ## Language and commits
 
 * All code, comments, documentation and commit messages are in English.
+* Every markdown document follows OKF v0.2[^okf]; see the documentation
+  rules in `CLAUDE.md` at the repository root.
 * Every commit follows [Conventional Commits](https://www.conventionalcommits.org):
   `<type>(<scope>): <description>`, with `type` among `feat`, `fix`,
   `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, and a scope
@@ -143,3 +164,5 @@ Read-only checkouts for porting (do not modify):
 
 * ES: `target/ref/es`
 * Main_MiSTer: `target/ref/main`
+
+[^okf]: Open Knowledge Format v0.2
