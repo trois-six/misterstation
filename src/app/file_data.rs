@@ -103,6 +103,17 @@ pub struct FileData {
     pub metadata: RefCell<MetaDataList>,
 }
 
+/// ES compares `FileData*` pointers (`IList::setCursor`, `remove`, cursor
+/// stacks): two `FileData` are equal only if they are the same object, so
+/// `FileDataRef == FileDataRef` is pointer identity.
+impl PartialEq for FileData {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self, other)
+    }
+}
+
+impl Eq for FileData {}
+
 thread_local! {
     /// What `getChildren()` / `getChildrenByFilename()` return for
     /// non-folders (always empty, never borrowed mutably).
@@ -828,4 +839,22 @@ pub fn get_sort_type_from_string(desc: &str) -> SortType {
     }
     // if not found default to "name, ascending"
     file_sorts::SORT_TYPES[0]
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use std::rc::Rc;
+
+    use super::{FileData, FileType};
+    use crate::app::system_data::{SystemData, SystemEnvironmentData};
+
+    #[test]
+    fn file_data_refs_compare_by_identity() {
+        let env = Rc::new(SystemEnvironmentData::default());
+        let system = SystemData::new("nes", "nes", env.clone(), "nes", true);
+        let a = FileData::new(FileType::Game, "/roms/nes/a.nes", &env, &system);
+        let b = FileData::new(FileType::Game, "/roms/nes/a.nes", &env, &system);
+        assert!(a == a.clone());
+        assert!(a != b);
+    }
 }
