@@ -147,11 +147,22 @@ fn refresh_help_prompts() {
 /// `Window::pushGui`.
 pub fn push_gui(gui: ComponentRef) {
     if let Some(top) = peek_gui() {
-        top.borrow_mut().top_window(false);
+        call_top_window(top, false);
     }
     let id = gui.borrow().id();
     with(|w| w.gui_stack.push((id, gui.clone())));
     gui.borrow_mut().update_help_prompts();
+}
+
+/// `gui->topWindow(is_top)`. The GUI may be the one handling the current
+/// event (it pushes a GUI or removes itself from its own input handler); it
+/// is then mutably borrowed, and the call runs right after the event.
+fn call_top_window(gui: ComponentRef, is_top: bool) {
+    if let Ok(mut g) = gui.try_borrow_mut() {
+        g.top_window(is_top);
+        return;
+    }
+    defer(move || gui.borrow_mut().top_window(is_top));
 }
 
 /// `Window::removeGui`. Also what `delete this` becomes for a GUI: the GUI
@@ -167,9 +178,7 @@ pub fn remove_gui(id: ComponentId) {
         if new_top {
             if let Some(top) = peek_gui() {
                 request_help_prompts_update();
-                if let Ok(mut top) = top.try_borrow_mut() {
-                    top.top_window(true);
-                }
+                call_top_window(top, true);
             }
         }
         defer(move || drop(gui));
@@ -267,3 +276,58 @@ pub use window_impl::{
 
 #[path = "window_impl.rs"]
 mod window_impl;
+
+#[cfg(test)]
+mod push_from_handler_tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::core::gui_component::{GuiComponent, GuiComponentBase, make};
+    use crate::core::input_config::InputConfig;
+
+    /// Pushes a child GUI from its own input handler, like
+    /// `OptionListComponent::open` or the app menus do.
+    struct Opener {
+        base: GuiComponentBase,
+        top: Rc<Cell<Option<bool>>>,
+    }
+
+    impl GuiComponent for Opener {
+        fn base(&self) -> &GuiComponentBase {
+            &self.base
+        }
+        fn base_mut(&mut self) -> &mut GuiComponentBase {
+            &mut self.base
+        }
+        fn input(&mut self, _config: &InputConfig, _input: Input) -> bool {
+            push_gui(make(crate::core::gui_component::BasicComponent::default()));
+            true
+        }
+        fn top_window(&mut self, is_top: bool) {
+            self.top.set(Some(is_top));
+        }
+    }
+
+    #[test]
+    fn pushing_from_the_top_gui_handler_defers_its_top_window_call() {
+        let top = Rc::new(Cell::new(None));
+        let opener = make(Opener {
+            base: GuiComponentBase::new(),
+            top: top.clone(),
+        });
+        push_gui(opener.clone());
+        let config = InputConfig::new(
+            crate::core::input_config::DEVICE_KEYBOARD,
+            "Keyboard",
+            "Keyboard",
+        );
+        input(&config, Input::default());
+        assert_eq!(top.get(), Some(false));
+        assert_eq!(get_gui_stack_size(), 2);
+        for gui in gui_stack() {
+            remove_gui(gui.borrow().id());
+        }
+        flush_deferred();
+    }
+}
