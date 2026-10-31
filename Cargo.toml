@@ -28,8 +28,9 @@ gles = ["gl"]
 gl14 = ["sdl"]
 # Fixed-function OpenGL ES 1.0 renderer (Renderer_GLES10 equivalent).
 gles1 = ["sdl"]
-# Vulkan renderer through SDL2 (not part of ES).
-vulkan = ["sdl"]
+# Vulkan 1.0 renderer through SDL2 (not part of ES). `ash` loads the system
+# Vulkan loader (libvulkan.so.1) at run time; nothing is linked.
+vulkan = ["sdl", "dep:ash"]
 # ES's HAVE_LIBCEC build: CEC remote input through the system libCEC (>= 4,
 # found with pkg-config, Debian: libcec-dev). Not available on MiSTer.
 cec = ["dep:pkg-config"]
@@ -72,6 +73,7 @@ ureq = { version = "3.5", default-features = false, features = ["rustls"] }
 minifb = { version = "0.28", optional = true }
 sdl2 = { version = "0.38", optional = true, default-features = false }
 glow = { version = "0.18", optional = true }
+ash = { version = "0.38", optional = true }
 
 [build-dependencies]
 pkg-config = { version = "0.3", optional = true }
