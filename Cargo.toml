@@ -12,10 +12,16 @@ default = ["desktop"]
 # Windowed backend for development on a PC. The DE10-Nano build disables it
 # and renders straight into the MiSTer Linux framebuffer.
 desktop = ["dep:minifb"]
-# SDL2 window/input/audio, as used by ES on PCs and GPU boards.
-sdl = []
-# OpenGL / GLES renderer backend (requires a GPU).
-gl = []
+# SDL2 window/input, as used by ES on PCs and GPU boards. Links the system
+# libSDL2 (as RetroPie distributions ship it).
+sdl = ["dep:sdl2"]
+# Builds SDL2 from source and links it statically (machines without a
+# system libSDL2, CI). Needs cmake.
+sdl-bundled = ["sdl", "sdl2/bundled", "sdl2/static-link"]
+# OpenGL 2.1 renderer backend through SDL2 (Renderer_GL21 equivalent).
+gl = ["sdl", "dep:glow"]
+# OpenGL ES 2.0 context instead of desktop GL 2.1 (Renderer_GLES20).
+gles = ["gl"]
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
@@ -27,6 +33,8 @@ rand = "0.9"
 resvg = { version = "0.45", default-features = false }
 roxmltree = "0.20"
 minifb = { version = "0.28", optional = true }
+sdl2 = { version = "0.38", optional = true, default-features = false }
+glow = { version = "0.18", optional = true }
 
 [dev-dependencies]
 tempfile = "3"
