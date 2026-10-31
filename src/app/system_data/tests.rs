@@ -1,0 +1,1053 @@
+//! Characterization tests of the data model: `SystemData`, `FileData`,
+//! `Gamelist`, `FileSorts` and `FileFilterIndex` on temporary ROM trees.
+
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::sync::MutexGuard;
+
+use super::*;
+use crate::app::file_data::{FileDataRef, get_sort_type_from_string};
+use crate::app::file_filter_index::FilterIndexType;
+use crate::app::file_sorts::{SORT_TYPES, stable_sort};
+use crate::app::gamelist::{update_gamelist, wait_for_gamelist_writes};
+use crate::core::utils::file_system_util::{set_home_path, test_home_lock};
+
+struct Env {
+    _lock: MutexGuard<'static, ()>,
+    _dir: tempfile::TempDir,
+    home: String,
+    root: String,
+}
+
+impl Env {
+    fn path(&self, rel: &str) -> String {
+        format!("{}/{rel}", self.root)
+    }
+
+    fn touch(&self, rel: &str) {
+        let p = self.path(rel);
+        fs::create_dir_all(std::path::Path::new(&p).parent().unwrap()).unwrap();
+        fs::write(p, "").unwrap();
+    }
+
+    fn mkdir(&self, rel: &str) {
+        fs::create_dir_all(self.path(rel)).unwrap();
+    }
+
+    fn write(&self, rel: &str, text: &str) {
+        let p = self.path(rel);
+        fs::create_dir_all(std::path::Path::new(&p).parent().unwrap()).unwrap();
+        fs::write(p, text).unwrap();
+    }
+}
+
+/// Locks the process-wide home path and settings, with a fresh home and
+/// ROM folder and ES's defaults for the settings these modules read.
+fn setup() -> Env {
+    let lock = test_home_lock();
+    let dir = tempfile::tempdir().unwrap();
+    let home = format!("{}/home", dir.path().to_str().unwrap());
+    let root = format!("{}/roms", dir.path().to_str().unwrap());
+    fs::create_dir_all(format!("{home}/.emulationstation")).unwrap();
+    fs::create_dir_all(&root).unwrap();
+    set_home_path(&home);
+    for (k, v) in [
+        ("ParseGamelistOnly", false),
+        ("IgnoreGamelist", false),
+        ("ShowHiddenFiles", false),
+        ("AsyncFileIO", false),
+        ("LocalArt", false),
+        ("IgnoreLeadingArticles", false),
+        ("ThreadedLoading", false),
+        ("CollectionShowSystemInfo", true),
+        ("CollectionsShowParenthesisData", false),
+        ("ForceKid", false),
+        ("ForceKiosk", false),
+        ("ForceDisableFilters", false),
+    ] {
+        settings::set_bool(k, v);
+    }
+    settings::set_string("SaveGamelistsMode", "on exit");
+    settings::set_string("UIMode", "Full");
+    settings::set_string("LeadingArticles", "a,an,the");
+    with_system_vector(Vec::clear);
+    Env {
+        _lock: lock,
+        _dir: dir,
+        home,
+        root,
+    }
+}
+
+fn node(name: &str, path: &str, extension: &str) -> SystemNode {
+    SystemNode {
+        name: name.to_owned(),
+        fullname: format!("{name} full"),
+        path: path.to_owned(),
+        extension: extension.to_owned(),
+        command: "emu %ROM%".to_owned(),
+        ..SystemNode::default()
+    }
+}
+
+fn names(files: &[FileDataRef]) -> Vec<String> {
+    files.iter().map(|f| f.get_file_name()).collect()
+}
+
+fn child_names(folder: &FileData) -> Vec<String> {
+    names(&folder.get_children())
+}
+
+#[test]
+fn read_list_splits_on_whitespace_and_commas() {
+    assert_eq!(
+        read_list("  .nes .NES,.zip\t\r\n.nes, "),
+        [".nes", ".NES", ".zip", ".nes"]
+    );
+    assert!(read_list("").is_empty());
+    assert!(read_list(" ,\t,").is_empty());
+    assert_eq!(read_list("genesis, megadrive"), ["genesis", "megadrive"]);
+}
+
+#[test]
+fn es_systems_cfg_parsing() {
+    let env = setup();
+    let cfg = format!("{}/es_systems.cfg", env.home);
+    fs::write(
+        &cfg,
+        "<!-- comment -->\n<systemList>\n\
+         <system><name>nes</name><fullname>Nintendo</fullname><path>~/nes</path>\
+         <extension>.nes .NES</extension><command>emu %ROM%</command>\
+         <platform>nes, famicom</platform></system>\n\
+         <system><name>snes</name><fullname>Super</fullname><path>/r/snes</path>\
+         <extension>.sfc</extension><command>c</command><theme>  </theme>\
+         <mister rbf=\"_Console/SNES\" type=\"f\" index=\"0\"/></system>\n\
+         <system><name>bad</name><mister/></system>\n\
+         </systemList>\n",
+    )
+    .unwrap();
+    let systems = read_config(&cfg).unwrap();
+    assert_eq!(systems.len(), 3);
+    assert_eq!(systems[0].name, "nes");
+    assert_eq!(systems[0].platform, "nes, famicom");
+    assert_eq!(systems[0].theme, None);
+    assert!(systems[0].mister.is_none());
+    // whitespace-only text is dropped like pugixml does: theme = name
+    assert_eq!(systems[1].theme, None);
+    let spec = systems[1].mister.as_ref().unwrap();
+    assert_eq!(spec.rbf.as_deref(), Some("_Console/SNES"));
+    // an invalid <mister> is logged and ignored
+    assert!(systems[2].mister.is_none());
+
+    // missing tags
+    fs::write(&cfg, "<systems/>").unwrap();
+    assert!(read_config(&cfg).is_none());
+    fs::write(&cfg, "<systemList><system></systemList>").unwrap();
+    assert!(read_config(&cfg).is_none());
+    assert!(read_config(&format!("{}/none.cfg", env.home)).is_none());
+}
+
+#[test]
+fn load_system_validation_and_platforms() {
+    let env = setup();
+    env.touch("nes/a.nes");
+
+    // missing command
+    let mut n = node("nes", &env.path("nes"), ".nes");
+    n.command.clear();
+    assert!(SystemData::load_system(&n).is_none());
+    // no extension
+    let n = node("nes", &env.path("nes"), " , ");
+    assert!(SystemData::load_system(&n).is_none());
+    // no games
+    let n = node("nes", &env.path("nes"), ".sfc");
+    assert!(SystemData::load_system(&n).is_none());
+
+    let mut n = node("nes", &format!("{}/nes//", env.root), ".nes .nes .NES");
+    n.platform = "nes, bogus famicom".to_owned();
+    n.theme = Some("nes-theme".to_owned());
+    let sys = SystemData::load_system(&n).unwrap();
+    // generic path, duplicate extensions removed, unknown platforms dropped
+    assert_eq!(sys.get_start_path(), env.path("nes"));
+    assert_eq!(sys.get_extensions(), [".nes", ".NES"]);
+    assert_eq!(
+        sys.get_platform_ids(),
+        [PlatformId::NintendoEntertainmentSystem]
+    );
+    assert_eq!(sys.get_theme_folder(), "nes-theme");
+    assert_eq!(sys.get_full_name(), "nes full");
+    assert!(sys.is_game_system());
+    assert!(!sys.is_collection());
+    assert_eq!(sys.get_root_folder().get_name(), "nes full");
+    assert_eq!(
+        sys.get_root_folder().get_sort_description(),
+        "name, ascending"
+    );
+
+    // "ignore" wins over every other platform
+    n.platform = "nes ignore snes".to_owned();
+    n.theme = None;
+    let sys = SystemData::load_system(&n).unwrap();
+    assert_eq!(sys.get_platform_ids(), [PlatformId::PlatformIgnore]);
+    assert_eq!(sys.get_theme_folder(), "nes");
+
+    // ~ is expanded
+    fs::create_dir_all(format!("{}/roms/x", env.home)).unwrap();
+    fs::write(format!("{}/roms/x/g.nes", env.home), "").unwrap();
+    let n = node("retropie", "~/roms/x", ".nes");
+    let sys = SystemData::load_system(&n).unwrap();
+    assert_eq!(sys.get_start_path(), format!("{}/roms/x", env.home));
+    assert!(!sys.is_game_system());
+}
+
+#[test]
+fn populate_folder_rules() {
+    let env = setup();
+    env.touch("b.nes");
+    env.touch("A.NES");
+    env.touch("c.txt");
+    env.touch(".hidden.nes");
+    env.touch("noext");
+    env.touch("sub/d.nes");
+    env.touch("sub/deeper/e.nes");
+    env.touch("nogames/readme.txt");
+    env.mkdir("empty");
+    env.touch("dir.nes/inner.txt");
+    symlink(&env.root, env.path("loop")).unwrap();
+    symlink(env.path("sub"), env.path("sublink")).unwrap();
+    symlink(env.path("sub"), env.path("zlink")).unwrap();
+
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes .NES")).unwrap();
+    let root = sys.get_root_folder();
+    // sorted by name (case-insensitive); folders matching an extension are
+    // games; folders without games, hidden files and other extensions are
+    // skipped; the symlink to an ancestor is skipped, other links followed.
+    // ES quirk: "sublink" -> "sub" is skipped too, because the recursion
+    // test is a plain string prefix test ("<root>/sublink" starts with
+    // "<root>/sub").
+    assert_eq!(
+        child_names(root),
+        ["A.NES", "b.nes", "dir.nes", "sub", "zlink"]
+    );
+    let sub = root.get_children_by_filename()["sub"].clone();
+    assert_eq!(sub.get_type(), FileType::Folder);
+    assert_eq!(child_names(&sub), ["d.nes", "deeper"]);
+    assert_eq!(sub.get_parent().map(|p| Rc::ptr_eq(&p, root)), Some(true));
+    assert_eq!(
+        root.get_children_by_filename()["dir.nes"].get_type(),
+        FileType::Game
+    );
+    assert_eq!(sys.get_game_count(), 7);
+    assert_eq!(
+        names(&root.get_files_recursive(FileType::Folder.mask(), false)),
+        ["sub", "deeper", "zlink", "deeper"]
+    );
+
+    settings::set_bool("ShowHiddenFiles", true);
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    assert_eq!(
+        child_names(sys.get_root_folder()),
+        [".hidden.nes", "b.nes", "dir.nes", "sub", "zlink"]
+    );
+
+    // ParseGamelistOnly: no scan at all
+    settings::set_bool("ParseGamelistOnly", true);
+    assert!(SystemData::load_system(&node("nes", &env.root, ".nes")).is_none());
+}
+
+const GAMELIST: &str = "<?xml version=\"1.0\"?>
+<gameList>
+\t<game id=\"1\">
+\t\t<path>./b.nes</path>
+\t\t<name>Bravo (USA)</name>
+\t\t<image>./images/b.png</image>
+\t\t<rating>0.8</rating>
+\t\t<genre>Platform/Action</genre>
+\t\t<players>2</players>
+\t\t<publisher>Nintendo</publisher>
+\t\t<developer>Rare</developer>
+\t\t<scraperid>42</scraperid>
+\t</game>
+\t<game>
+\t\t<path>./missing.nes</path>
+\t\t<name>Gone</name>
+\t</game>
+\t<game>
+\t\t<path>./c.txt</path>
+\t\t<name>Wrong extension</name>
+\t</game>
+\t<game>
+\t\t<path>./a.nes</path>
+\t\t<name>Alpha</name>
+\t\t<kidgame>true</kidgame>
+\t\t<favorite>true</favorite>
+\t\t<playcount>3</playcount>
+\t</game>
+\t<game>
+\t\t<path>./sub/d.nes</path>
+\t\t<name>Delta</name>
+\t\t<hidden>true</hidden>
+\t</game>
+\t<folder>
+\t\t<path>./sub</path>
+\t\t<name>Sub Folder</name>
+\t\t<desc>kept</desc>
+\t</folder>
+\t<folder>
+\t\t<path>./nowhere</path>
+\t\t<name>Ghost</name>
+\t</folder>
+\t<custom>untouched</custom>
+</gameList>
+";
+
+#[test]
+fn gamelist_parse() {
+    let env = setup();
+    env.touch("a.nes");
+    env.touch("b.nes");
+    env.touch("c.txt");
+    env.touch("sub/d.nes");
+    env.write("gamelist.xml", GAMELIST);
+
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    assert_eq!(sys.get_gamelist_path(false), env.path("gamelist.xml"));
+    assert!(sys.has_gamelist());
+    let root = sys.get_root_folder();
+    let by_name = root.get_children_by_filename();
+    let b = &by_name["b.nes"];
+    {
+        let md = b.metadata.borrow();
+        assert_eq!(md.get("name"), "Bravo (USA)");
+        assert_eq!(md.get("image"), env.path("images/b.png"));
+        assert_eq!(md.get("developer"), "Rare");
+        assert!(!md.was_changed());
+    }
+    assert_eq!(b.get_name(), "Bravo (USA)");
+    assert_eq!(b.get_display_name(), "b");
+    assert_eq!(b.get_clean_name(), "b");
+    assert_eq!(by_name["sub"].get_name(), "Sub Folder");
+    assert_eq!(by_name["sub"].metadata.borrow().get("desc"), "kept");
+    // entries of missing files are ignored
+    assert!(!by_name.contains_key("missing.nes"));
+    assert_eq!(by_name.len(), 3);
+    drop(by_name);
+    // sorted by name: Alpha, Bravo, Sub Folder
+    assert_eq!(child_names(root), ["a.nes", "b.nes", "sub"]);
+
+    // ParseGamelistOnly trusts the gamelist: files and folders are created
+    settings::set_bool("ParseGamelistOnly", true);
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    let root = sys.get_root_folder();
+    assert_eq!(child_names(root), ["a.nes", "b.nes", "missing.nes", "sub"]);
+    let sub = root.get_children_by_filename()["sub"].clone();
+    assert_eq!(sub.get_path(), env.path("sub"));
+    assert_eq!(child_names(&sub), ["d.nes"]);
+    // the <folder> entry applies to the folder created for d.nes
+    assert_eq!(sub.get_name(), "Sub Folder");
+}
+
+#[test]
+fn gamelist_in_home_and_errors() {
+    let env = setup();
+    env.touch("a.nes");
+    let home_list = format!("{}/.emulationstation/gamelists/nes/gamelist.xml", env.home);
+    fs::create_dir_all(std::path::Path::new(&home_list).parent().unwrap()).unwrap();
+    fs::write(
+        &home_list,
+        "<gameList><game><path>a.nes</path><name>From Home</name></game></gameList>",
+    )
+    .unwrap();
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    assert_eq!(sys.get_gamelist_path(false), home_list);
+    // a path without "./" is relative to the system path too
+    assert_eq!(
+        sys.get_root_folder().get_children()[0].get_name(),
+        "From Home"
+    );
+
+    // broken XML: logged, the scan result stays
+    fs::write(&home_list, "<gameList><game></gameList>").unwrap();
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    assert_eq!(sys.get_root_folder().get_children()[0].get_name(), "a");
+    // no <gameList>
+    fs::write(&home_list, "<games/>").unwrap();
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    assert_eq!(sys.get_root_folder().get_children()[0].get_name(), "a");
+}
+
+#[test]
+fn gamelist_update_round_trip() {
+    let env = setup();
+    env.touch("a.nes");
+    env.touch("b.nes");
+    env.touch("e.nes");
+    env.touch("f.nes");
+    env.touch("sub/d.nes");
+    env.write("gamelist.xml", GAMELIST);
+
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    let root = sys.get_root_folder();
+    let get = |n: &str| root.get_children_by_filename()[n].clone();
+
+    // nothing changed: the file is not rewritten
+    update_gamelist(&sys);
+    assert_eq!(
+        fs::read_to_string(env.path("gamelist.xml")).unwrap(),
+        GAMELIST
+    );
+
+    get("b.nes").metadata.borrow_mut().set("rating", "0.4");
+    get("e.nes")
+        .metadata
+        .borrow_mut()
+        .set("image", format!("{}/media/e.png", env.home));
+    // only the default name: no entry
+    get("f.nes").metadata.borrow_mut().set("name", "f");
+    get("sub").metadata.borrow_mut().set("desc", "changed");
+
+    update_gamelist(&sys);
+    let out = fs::read_to_string(env.path("gamelist.xml")).unwrap();
+    assert_eq!(
+        out,
+        "<?xml version=\"1.0\"?>
+<gameList>
+\t<game>
+\t\t<path>./missing.nes</path>
+\t\t<name>Gone</name>
+\t</game>
+\t<game>
+\t\t<path>./c.txt</path>
+\t\t<name>Wrong extension</name>
+\t</game>
+\t<game>
+\t\t<path>./a.nes</path>
+\t\t<name>Alpha</name>
+\t\t<kidgame>true</kidgame>
+\t\t<favorite>true</favorite>
+\t\t<playcount>3</playcount>
+\t</game>
+\t<game>
+\t\t<path>./sub/d.nes</path>
+\t\t<name>Delta</name>
+\t\t<hidden>true</hidden>
+\t</game>
+\t<folder>
+\t\t<path>./nowhere</path>
+\t\t<name>Ghost</name>
+\t</folder>
+\t<custom>untouched</custom>
+\t<game>
+\t\t<path>./b.nes</path>
+\t\t<name>Bravo (USA)</name>
+\t\t<image>./images/b.png</image>
+\t\t<rating>0.4</rating>
+\t\t<developer>Rare</developer>
+\t\t<publisher>Nintendo</publisher>
+\t\t<genre>Platform/Action</genre>
+\t\t<players>2</players>
+\t</game>
+\t<game>
+\t\t<path>./e.nes</path>
+\t\t<name>e</name>
+\t\t<image>~/media/e.png</image>
+\t</game>
+\t<folder>
+\t\t<path>./sub</path>
+\t\t<name>Sub Folder</name>
+\t\t<desc>changed</desc>
+\t</folder>
+</gameList>
+"
+    );
+
+    // a game removed from the disk keeps its entry; the async writer
+    // produces the same file
+    settings::set_bool("AsyncFileIO", true);
+    get("a.nes").metadata.borrow_mut().set("playcount", "4");
+    update_gamelist(&sys);
+    wait_for_gamelist_writes();
+    let out2 = fs::read_to_string(env.path("gamelist.xml")).unwrap();
+    assert!(out2.contains("\t\t<playcount>4</playcount>\n"));
+    assert!(out2.contains("<path>./missing.nes</path>"));
+    assert_eq!(out2.matches("<path>./a.nes</path>").count(), 1);
+
+    // IgnoreGamelist: never written
+    settings::set_bool("IgnoreGamelist", true);
+    get("a.nes").metadata.borrow_mut().set("playcount", "5");
+    update_gamelist(&sys);
+    assert_eq!(fs::read_to_string(env.path("gamelist.xml")).unwrap(), out2);
+}
+
+#[test]
+fn gamelist_created_in_home_on_exit() {
+    let env = setup();
+    env.touch("a.nes");
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    let a = sys.get_root_folder().get_children()[0].clone();
+    a.metadata.borrow_mut().set("favorite", "true");
+
+    // "always" saves at every save point
+    settings::set_string("SaveGamelistsMode", "always");
+    sys.on_meta_data_save_point();
+    let path = format!("{}/.emulationstation/gamelists/nes/gamelist.xml", env.home);
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "<?xml version=\"1.0\"?>\n<gameList>\n\t<game>\n\t\t<path>./a.nes</path>\n\
+         \t\t<name>a</name>\n\t\t<favorite>true</favorite>\n\t</game>\n</gameList>\n"
+    );
+
+    // "on exit": written when the system is deleted
+    settings::set_string("SaveGamelistsMode", "on exit");
+    a.metadata.borrow_mut().set("hidden", "true");
+    sys.on_meta_data_save_point();
+    assert!(!fs::read_to_string(&path).unwrap().contains("hidden"));
+    with_system_vector(|v| v.push(sys.clone()));
+    SystemData::delete_systems();
+    assert!(
+        fs::read_to_string(&path)
+            .unwrap()
+            .contains("<hidden>true</hidden>")
+    );
+    assert!(system_vector().is_empty());
+    // the root folder was deleted
+    assert!(sys.get_root_folder().get_children().is_empty());
+}
+
+#[test]
+fn sorts_match_es_comparators() {
+    let env = setup();
+    let games = [
+        (
+            "a.nes",
+            "The Zelda",
+            "",
+            "0.5",
+            "2",
+            "Action",
+            "19870101T000000",
+            "3",
+        ),
+        (
+            "b.nes",
+            "alpha",
+            "",
+            "0.9",
+            "1",
+            "rpg",
+            "19900101T000000",
+            "0",
+        ),
+        ("c.nes", "Beta", "Aaa", "0.5", "4", "Action", "", "10"),
+        ("d.nes", "A Game", "", "", "x", "", "19870101T000000", "3"),
+        (
+            "e.nes",
+            "an apple",
+            "",
+            "nan",
+            "2",
+            "RPG",
+            "20000101T000000",
+            "1",
+        ),
+    ];
+    let mut xml = String::from("<gameList>");
+    for (file, name, sortname, rating, players, genre, date, playcount) in games {
+        env.touch(file);
+        xml += &format!(
+            "<game><path>./{file}</path><name>{name}</name><sortname>{sortname}</sortname>\
+             <rating>{rating}</rating><players>{players}</players><genre>{genre}</genre>\
+             <releasedate>{date}</releasedate><lastplayed>{date}</lastplayed>\
+             <playcount>{playcount}</playcount><developer>{genre}</developer>\
+             <publisher>{name}</publisher></game>"
+        );
+    }
+    env.touch("folder/f.nes");
+    env.touch("folder/g.nes");
+    xml +=
+        "<folder><path>./folder</path><name>Middle</name><rating>0.7</rating></folder></gameList>";
+    env.write("gamelist.xml", &xml);
+
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    let root = sys.get_root_folder().clone();
+    assert_eq!(
+        child_names(&root),
+        ["d.nes", "c.nes", "b.nes", "e.nes", "folder", "a.nes"]
+    );
+
+    for ignore_articles in [false, true] {
+        settings::set_bool("IgnoreLeadingArticles", ignore_articles);
+        for sort_type in &SORT_TYPES {
+            // ES: std::stable_sort with the comparator on each comparison
+            let kids: Vec<FileDataRef> = root.get_children().clone();
+            let mut order: Vec<usize> = (0..kids.len()).collect();
+            let cmp = sort_type.comparison_function;
+            if !sort_type.ascending {
+                order.reverse();
+            }
+            stable_sort(&mut order, &mut |a, b| cmp.compare(&kids[*a], &kids[*b]));
+            if !sort_type.ascending {
+                order.reverse();
+            }
+            let expected: Vec<FileDataRef> = order.iter().map(|&i| kids[i].clone()).collect();
+            root.sort(sort_type);
+            assert_eq!(
+                child_names(&root),
+                names(&expected),
+                "{} (articles: {ignore_articles})",
+                sort_type.description
+            );
+            assert_eq!(root.get_sort_description(), sort_type.description);
+        }
+    }
+
+    settings::set_bool("IgnoreLeadingArticles", true);
+    root.sort(&get_sort_type_from_string("name, ascending"));
+    // "THE ZELDA" -> "ZELDA", "A GAME" -> "GAME", "AN APPLE" -> "APPLE"
+    assert_eq!(
+        child_names(&root),
+        ["c.nes", "b.nes", "e.nes", "d.nes", "folder", "a.nes"]
+    );
+    root.sort(&get_sort_type_from_string("name, descending"));
+    assert_eq!(
+        child_names(&root),
+        ["a.nes", "folder", "d.nes", "e.nes", "b.nes", "c.nes"]
+    );
+    let folder = root.get_children_by_filename()["folder"].clone();
+    assert_eq!(child_names(&folder), ["g.nes", "f.nes"]);
+
+    // ES quirk: the folder compares equal to every game, so libstdc++'s
+    // merge sort leaves a (3) before c (10)
+    root.sort(&get_sort_type_from_string("times played, descending"));
+    assert_eq!(
+        child_names(&root),
+        ["a.nes", "folder", "c.nes", "d.nes", "e.nes", "b.nes"]
+    );
+    // unknown descriptions fall back to "name, ascending"
+    assert_eq!(get_sort_type_from_string("bogus"), SORT_TYPES[0]);
+}
+
+#[test]
+fn filter_index_and_ui_modes() {
+    let env = setup();
+    env.touch("a.nes");
+    env.touch("b.nes");
+    env.touch("sub/d.nes");
+    env.touch("x.nes");
+    env.write("gamelist.xml", GAMELIST);
+
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    {
+        let idx = sys.get_index().borrow();
+        assert_eq!(idx.all_index_keys(FilterIndexType::GenreFilter).len(), 1);
+        assert_eq!(
+            idx.all_index_keys(FilterIndexType::GenreFilter)["PLATFORM/ACTION"],
+            1
+        );
+        assert_eq!(idx.all_index_keys(FilterIndexType::PlayerFilter)["1"], 3);
+        assert_eq!(idx.all_index_keys(FilterIndexType::PlayerFilter)["2"], 1);
+        assert_eq!(
+            idx.all_index_keys(FilterIndexType::RatingsFilter)["4 STARS"],
+            1
+        );
+        assert_eq!(
+            idx.all_index_keys(FilterIndexType::PubdevFilter)["NINTENDO"],
+            1
+        );
+        assert_eq!(idx.all_index_keys(FilterIndexType::PubdevFilter)["RARE"], 1);
+        // "unknown" publisher and developer: not indexed
+        assert_eq!(idx.all_index_keys(FilterIndexType::PubdevFilter).len(), 2);
+        assert_eq!(
+            idx.all_index_keys(FilterIndexType::KidgameFilter)["TRUE"],
+            1
+        );
+        assert_eq!(idx.all_index_keys(FilterIndexType::HiddenFilter)["TRUE"], 1);
+        assert_eq!(
+            idx.all_index_keys(FilterIndexType::FavoritesFilter)["FALSE"],
+            3
+        );
+        idx.debug_print_indexes();
+    }
+    assert_eq!(sys.get_displayed_game_count(), 4);
+
+    let root = sys.get_root_folder();
+    let sub = root.get_children_by_filename()["sub"].clone();
+
+    // genre filter
+    sys.get_index().borrow_mut().set_filter(
+        FilterIndexType::GenreFilter,
+        &["PLATFORM/ACTION".to_owned()],
+    );
+    assert_eq!(sys.get_displayed_game_count(), 1);
+    assert!(!sys.get_index().borrow().show_file(&sub));
+
+    // kid mode: kid games only, folders shown when a child is
+    assert!(ui_mode_controller::is_ui_mode_full());
+    settings::set_string("UIMode", "Kid");
+    sys.get_index().borrow_mut().reset_filters();
+    // the UI mode controller keeps the mode it read until monitorUIMode()
+    assert!(!sys.get_index().borrow().is_filtered());
+    settings::set_bool("ForceKid", true);
+    sys.get_index().borrow_mut().reset_filters();
+    assert_eq!(
+        names(&root.get_files_recursive(FileType::Game.mask(), true)),
+        ["a.nes"]
+    );
+    assert!(!sys.get_index().borrow().show_file(&sub));
+
+    // kiosk mode: hidden games are filtered out
+    settings::set_bool("ForceKid", false);
+    settings::set_bool("ForceKiosk", true);
+    sys.get_index().borrow_mut().reset_filters();
+    assert_eq!(
+        names(&root.get_files_recursive(FileType::Game.mask(), true)),
+        ["a.nes", "b.nes", "x.nes"]
+    );
+    assert!(!sys.get_index().borrow().show_file(&sub));
+    // not visible in kiosk mode only because of the count
+    assert!(sys.is_visible());
+
+    settings::set_bool("ForceDisableFilters", true);
+    sys.get_index().borrow_mut().reset_filters();
+    assert!(!sys.get_index().borrow().is_filtered());
+    settings::set_bool("ForceKiosk", false);
+
+    // destroying a game removes it from its parent and from the index
+    let d = sub.get_children()[0].clone();
+    d.destroy();
+    assert!(sub.get_children().is_empty());
+    assert!(d.get_parent().is_none());
+    assert!(
+        !sys.get_index()
+            .borrow()
+            .all_index_keys(FilterIndexType::HiddenFilter)
+            .contains_key("TRUE")
+    );
+}
+
+#[test]
+fn collection_file_data() {
+    let env = setup();
+    env.touch("Mario (USA) [!].nes");
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    let game = sys.get_root_folder().get_children()[0].clone();
+    game.metadata.borrow_mut().set("rating", "0.6");
+
+    let coll_env = Rc::new(SystemEnvironmentData::default());
+    let coll = SystemData::new("favorites", "Favorites", coll_env, "favorites", true);
+    assert!(coll.is_collection());
+    assert_eq!(coll.get_root_folder().get_path(), "favorites");
+    assert!(coll.get_root_folder().get_children().is_empty());
+
+    let entry = FileData::new_collection(&game, &coll);
+    assert!(entry.is_collection_file_data());
+    assert_eq!(entry.get_key(), entry.get_path());
+    assert_eq!(game.get_key(), "Mario (USA) [!].nes");
+    assert_eq!(entry.get_name(), "Mario [NES]");
+    assert_eq!(entry.get_system_name(), "nes");
+    assert!(Rc::ptr_eq(&entry.get_source_file_data(), &game));
+    assert!(Rc::ptr_eq(&entry.get_system(), &coll));
+    assert!(Rc::ptr_eq(
+        entry.get_system_env_data(),
+        sys.get_system_env_data()
+    ));
+    assert_eq!(entry.metadata.borrow().get("rating"), "0.6");
+    // a clone of a clone points to the original
+    let entry2 = FileData::new_collection(&entry, &coll);
+    assert!(Rc::ptr_eq(&entry2.get_source_file_data(), &game));
+
+    coll.get_root_folder().add_child(&entry);
+    // same key: not added twice
+    let same_key = FileData::new_collection(&game, &coll);
+    coll.get_root_folder().add_child(&same_key);
+    assert_eq!(coll.get_root_folder().get_children().len(), 1);
+    assert!(same_key.get_parent().is_none());
+
+    // the name is cached until refreshMetadata()
+    game.metadata.borrow_mut().set("name", "Luigi (Europe)");
+    settings::set_bool("CollectionsShowParenthesisData", true);
+    assert_eq!(entry.get_name(), "Mario [NES]");
+    entry.refresh_metadata();
+    assert_eq!(entry.get_name(), "Luigi (Europe) [NES]");
+    settings::set_bool("CollectionShowSystemInfo", false);
+    entry.refresh_metadata();
+    assert_eq!(entry.get_name(), "Luigi (Europe)");
+    // a plain file ignores refreshMetadata()
+    game.refresh_metadata();
+
+    entry.destroy();
+    assert!(coll.get_root_folder().get_children().is_empty());
+    coll.destroy();
+}
+
+#[test]
+fn media_paths() {
+    let env = setup();
+    env.touch("game.nes");
+    env.touch("images/game-image.jpg");
+    env.touch("images/game-marquee.png");
+    env.touch("images/game-video.mp4");
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    let game = sys.get_root_folder().get_children()[0].clone();
+
+    // ES quirk: getImagePath ignores LocalArt
+    assert_eq!(game.get_image_path(), env.path("images/game-image.jpg"));
+    assert_eq!(game.get_thumbnail_path(), "");
+    assert_eq!(game.get_marquee_path(), "");
+    assert_eq!(game.get_video_path(), "");
+    settings::set_bool("LocalArt", true);
+    assert_eq!(game.get_thumbnail_path(), env.path("images/game-image.jpg"));
+    assert_eq!(game.get_marquee_path(), env.path("images/game-marquee.png"));
+    assert_eq!(game.get_video_path(), env.path("images/game-video.mp4"));
+
+    game.metadata.borrow_mut().set("image", "/i.png");
+    assert_eq!(game.get_thumbnail_path(), "/i.png");
+    game.metadata.borrow_mut().set("thumbnail", "/t.png");
+    assert_eq!(game.get_thumbnail_path(), "/t.png");
+    assert_eq!(game.get_image_path(), "/i.png");
+    assert_eq!(game.get_sort_name(), "game");
+    game.metadata.borrow_mut().set("sortname", "zz");
+    assert_eq!(game.get_sort_name(), "zz");
+}
+
+#[test]
+fn arcade_names_and_assets() {
+    let env = setup();
+    env.touch("sf2.zip");
+    env.touch("neogeo.zip");
+    let mut n = node("arcade", &env.root, ".zip");
+    n.platform = "arcade".to_owned();
+    let sys = SystemData::load_system(&n).unwrap();
+    // the BIOS set is not added
+    let root = sys.get_root_folder();
+    assert_eq!(child_names(root), ["sf2.zip"]);
+    let sf2 = root.get_children()[0].clone();
+    assert_eq!(
+        sf2.get_display_name(),
+        "Street Fighter II: The World Warrior (World 910522)"
+    );
+    assert_eq!(sf2.get_clean_name(), "Street Fighter II: The World Warrior");
+    assert_eq!(sf2.get_name(), sf2.get_display_name());
+    assert!(!sf2.is_arcade_asset());
+}
+
+#[test]
+fn launch_command_expansion_and_statistics() {
+    let env = setup();
+    env.touch("My Game (USA) [!].nes");
+    let mut n = node("nes", &env.root, ".nes");
+    n.command = "emu -L ~/core.so %ROM% --name %BASENAME% --raw \"%ROM_RAW%\" %ROM%".to_owned();
+    let sys = SystemData::load_system(&n).unwrap();
+    let game = sys.get_root_folder().get_children()[0].clone();
+    let lc = game.launch_command();
+    let escaped = format!("{}/My\\ Game\\ \\(USA\\)\\ \\[\\!\\].nes", env.root);
+    assert_eq!(lc.rom, escaped);
+    assert_eq!(lc.basename, "My Game (USA) [!]");
+    assert_eq!(lc.name, "My Game (USA) [!]");
+    assert_eq!(
+        lc.command,
+        format!(
+            "emu -L ~/core.so {escaped} --name My Game (USA) [!] --raw \"{}/My Game (USA) [!].nes\" {escaped}",
+            env.root
+        )
+    );
+
+    game.update_launch_statistics(0);
+    game.update_launch_statistics(86400);
+    let md = game.metadata.borrow();
+    assert_eq!(md.get("playcount"), "2");
+    assert_eq!(
+        md.get("lastplayed"),
+        crate::core::utils::time_util::DateTime::from_time(86400).get_iso_string()
+    );
+    assert!(md.was_changed());
+}
+
+#[test]
+fn random_games_and_systems_navigation() {
+    let env = setup();
+    for f in ["a.nes", "b.nes", "c.nes"] {
+        env.touch(&format!("nes/{f}"));
+    }
+    env.touch("snes/a.sfc");
+    let nes = SystemData::load_system(&node("nes", &env.path("nes"), ".nes")).unwrap();
+    let snes = SystemData::load_system(&node("snes", &env.path("snes"), ".sfc")).unwrap();
+    let coll = SystemData::new(
+        "custom",
+        "Custom",
+        Rc::new(SystemEnvironmentData::default()),
+        "custom",
+        true,
+    );
+    let favorites = SystemData::new(
+        "favorites",
+        "Favorites",
+        Rc::new(SystemEnvironmentData::default()),
+        "favorites",
+        true,
+    );
+
+    // every game once per round
+    let mut drawn: Vec<String> = (0..3)
+        .map(|_| nes.get_random_game().unwrap().get_file_name())
+        .collect();
+    drawn.sort();
+    assert_eq!(drawn, ["a.nes", "b.nes", "c.nes"]);
+    assert!(nes.get_random_game().is_some());
+    nes.set_shuffled_cache_dirty();
+
+    assert!(SystemData::get_random_system().is_none());
+    with_system_vector(|v| {
+        v.extend([nes.clone(), coll.clone(), snes.clone(), favorites.clone()]);
+    });
+    let mut drawn: Vec<String> = (0..4)
+        .map(|_| {
+            SystemData::get_random_system()
+                .unwrap()
+                .get_name()
+                .to_owned()
+        })
+        .collect();
+    drawn.sort();
+    assert_eq!(drawn, ["custom", "favorites", "nes", "snes"]);
+
+    // empty collections are visible in full mode, favorites always
+    assert!(coll.is_visible());
+    assert!(Rc::ptr_eq(&nes.get_next(), &coll));
+    assert!(Rc::ptr_eq(&favorites.get_next(), &nes));
+    assert!(Rc::ptr_eq(&nes.get_prev(), &favorites));
+    settings::set_bool("ForceKiosk", true);
+    assert!(!coll.is_visible());
+    assert!(favorites.is_visible());
+    assert!(Rc::ptr_eq(&nes.get_next(), &snes));
+    assert!(Rc::ptr_eq(&snes.get_prev(), &nes));
+    settings::set_bool("ForceKiosk", false);
+    with_system_vector(Vec::clear);
+}
+
+#[test]
+fn threaded_loading_keeps_file_order() {
+    let env = setup();
+    if hardware_concurrency() < 2 {
+        return;
+    }
+    let mut systems = Vec::new();
+    for i in 0..6 {
+        env.touch(&format!("s{i}/game{i}.nes"));
+        systems.push(node(&format!("s{i}"), &env.path(&format!("s{i}")), ".nes"));
+    }
+    systems.push(node("empty", &env.path("none"), ".nes"));
+    ThreadedLoader::start(systems).finish(false);
+    let loaded = system_vector();
+    let names: Vec<_> = loaded.iter().map(|s| s.get_name().to_owned()).collect();
+    assert_eq!(names, ["s0", "s1", "s2", "s3", "s4", "s5"]);
+    for (i, s) in loaded.iter().enumerate() {
+        let game = s.get_root_folder().get_children()[0].clone();
+        assert_eq!(game.get_file_name(), format!("game{i}.nes"));
+        assert!(Rc::ptr_eq(&game.get_system(), s));
+    }
+    with_system_vector(Vec::clear);
+}
+
+#[test]
+fn load_config_errors_and_example() {
+    let env = setup();
+    let path = format!("{}/.emulationstation/es_systems.cfg", env.home);
+    assert_eq!(SystemData::get_config_path(true), path);
+
+    SystemData::write_example_config(&path);
+    // exists() caches its answers: only asked once the file is there
+    assert_eq!(SystemData::get_config_path(false), path);
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with(
+        "<!-- This is the EmulationStation Systems configuration file.\n\
+         All systems must be contained within the <systemList> tag.-->\n\n<systemList>\n"
+    ));
+    assert!(text.contains(
+        "\t\t<!-- A list of extensions to search for, delimited by any of the whitespace \
+         characters (\", \\r\\n\\t\").\n"
+    ));
+    assert!(text.ends_with("\t\t<theme>nes</theme>\n\t</system>\n</systemList>\n"));
+    // the example config is valid and declares one system
+    let systems = read_config(&path).unwrap();
+    assert_eq!(systems.len(), 1);
+    assert_eq!(systems[0].fullname, "Nintendo Entertainment System");
+    assert_eq!(systems[0].theme.as_deref(), Some("nes"));
+
+    fs::write(&path, "<systemList><system></system>").unwrap();
+    assert!(!SystemData::load_config(false));
+    fs::write(&path, "<other/>").unwrap();
+    assert!(!SystemData::load_config(false));
+}
+
+#[test]
+fn load_config_writes_the_example_when_missing() {
+    let env = setup();
+    // the exists() cache only knows paths it was asked about: use a
+    // fresh home with no es_systems.cfg
+    let path = format!("{}/.emulationstation/es_systems.cfg", env.home);
+    if fs::metadata("/etc/emulationstation/es_systems.cfg").is_ok() {
+        return;
+    }
+    assert!(!SystemData::load_config(false));
+    assert!(
+        fs::read_to_string(&path)
+            .unwrap()
+            .contains("<name>nes</name>")
+    );
+}
+
+#[test]
+fn local_theme_with_system_variables() {
+    let env = setup();
+    env.touch("a.nes");
+    env.write(
+        "theme.xml",
+        "<theme><formatVersion>6</formatVersion><view name=\"system\">\
+         <text name=\"t\"><text>${system.fullName}/${system.theme}</text></text></view></theme>",
+    );
+    let mut n = node("nes", &env.root, ".nes");
+    n.theme = Some("famicom".to_owned());
+    let sys = SystemData::load_system(&n).unwrap();
+    assert_eq!(sys.get_theme_path(), env.path("theme.xml"));
+    let theme = sys.get_theme();
+    assert_eq!(
+        theme
+            .get_element("system", "t", "text")
+            .unwrap()
+            .get_string("text"),
+        "nes full/famicom"
+    );
+
+    // a broken theme leaves an empty theme
+    env.write("theme.xml", "<theme></theme>");
+    sys.load_theme();
+    assert!(!sys.get_theme().has_view("system"));
+}
+
+#[test]
+fn mister_spec_is_kept_on_the_system() {
+    let env = setup();
+    env.touch("a.nes");
+    let cfg = format!("{}/es_systems.cfg", env.home);
+    fs::write(
+        &cfg,
+        format!(
+            "<systemList><system><name>nes</name><path>{}</path><extension>.nes</extension>\
+             <command>mister</command><mister rbf=\"_Console/NES\" folder=\"NES\">\
+             <slot ext=\".nes\" type=\"f\" index=\"1\" delay=\"2\"/></mister></system></systemList>",
+            env.root
+        ),
+    )
+    .unwrap();
+    let systems = read_config(&cfg).unwrap();
+    let sys = SystemData::load_system(&systems[0]).unwrap();
+    let spec = sys.get_mister_spec().unwrap();
+    assert_eq!(spec.rbf.as_deref(), Some("_Console/NES"));
+    assert_eq!(spec.folders, ["NES"]);
+    assert_eq!(spec.slots.len(), 1);
+    // the files share the environment, and so the spec
+    let game = sys.get_root_folder().get_children()[0].clone();
+    assert!(game.get_system_env_data().mister.is_some());
+    assert_eq!(game.launch_command().command, "mister");
+}
