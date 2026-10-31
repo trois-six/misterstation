@@ -4,7 +4,7 @@ title: Base components, HelpStyle and Window
 description: How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
 tags: [porting, es-core, components, window, help, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T22:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T00:30:00Z }
 sources:
   - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
   - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
@@ -41,7 +41,7 @@ never per frame.
 | `components/ButtonComponent` | `core::components::button_component::ButtonComponent` (`PressedFunc = Rc<dyn Fn()>`) |
 | `components/SwitchComponent` | `core::components::switch_component::SwitchComponent` |
 | `components/SliderComponent` | `core::components::slider_component::SliderComponent` |
-| `components/HelpComponent` | `core::components::help_component::HelpComponent` (+ `CellGrid`, see below) |
+| `components/HelpComponent` | `core::components::help_component::HelpComponent` |
 | `HelpStyle` | `core::help_style::HelpStyle` |
 | `Window` (render/lifecycle half) | `core::window` + `core::window_impl` |
 
@@ -125,7 +125,6 @@ without `window::init()` (tools, tests) calls
 
 | Item | ES | Rust | Why |
 |---|---|---|---|
-| `ComponentGrid` in `HelpComponent` / `BusyComponent` | `ComponentGrid` | `help_component::CellGrid`: the subset they use (percent columns/rows, centered cells, resize, `DebugGrid` separators, update/render, cursor-cell input/focus) with ES's arithmetic | `ComponentGrid` is ported in a later wave[^es-grid] |
 | Null dereferences | `NinePatchComponent::updateColors` without vertices, `HelpComponent::setOpacity` without grid, `HelpComponent::updateGrid` without font | no-ops (a log for the missing font) | safety; the visible result is the same as the normal path |
 | `renderLoadingScreen` before `init` | `std::out_of_range` (`mDefaultFonts.at(1)`) | logs and skips the text | safety |
 | `TextComponent(window)` opacities | `mColorOpacity`/`mBgColorOpacity` uninitialized | `0xFF` / `0x00` (the alphas of the initial colors) | undefined behavior can't be reproduced |
