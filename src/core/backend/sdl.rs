@@ -326,9 +326,22 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
                 }
             }
             RendererKind::OpenGlLegacy => {
-                return Err(
-                    "legacy OpenGL renderer not compiled in (features `gl14` / `gles1`)".into(),
-                );
+                #[cfg(any(feature = "gl14", feature = "gles1"))]
+                {
+                    // `GlLegacyBackend::new` runs createContext, setIcon and
+                    // setSwapInterval in ES's order.
+                    let display = SdlDisplay::open(config, true, super::gl_legacy::setup_window)?;
+                    let sdl = display.sdl.clone();
+                    let geometry = display.geometry;
+                    let backend = super::gl_legacy::GlLegacyBackend::new(display, config.vsync)?;
+                    (geometry, Box::new(backend), sdl)
+                }
+                #[cfg(not(any(feature = "gl14", feature = "gles1")))]
+                {
+                    return Err(
+                        "legacy OpenGL renderer not compiled in (features `gl14` / `gles1`)".into(),
+                    );
+                }
             }
             RendererKind::Vulkan => {
                 return Err("Vulkan renderer not compiled in (feature `vulkan`)".into());

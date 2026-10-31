@@ -16,6 +16,8 @@ pub mod evdev;
 pub mod fbdev;
 #[cfg(feature = "gl")]
 pub mod gl;
+#[cfg(any(feature = "gl14", feature = "gles1"))]
+pub mod gl_legacy;
 pub mod keycodes;
 #[cfg(feature = "sdl")]
 pub mod sdl;
