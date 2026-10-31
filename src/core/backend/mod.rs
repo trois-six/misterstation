@@ -79,6 +79,13 @@ pub enum Event {
     JoyDeviceAdded { device_index: i32 },
     /// `SDL_JOYDEVICEREMOVED`.
     JoyDeviceRemoved { which: JoystickId },
+    /// `SDL_USER_CECBUTTONDOWN`: the user event `InputManager::init`
+    /// registers, pushed by `CECInput`'s libCEC key press callback;
+    /// `code` (`user.code`) is a libCEC `cec_user_control_code`. No
+    /// [`EventSource`] produces it.
+    CecButtonDown { code: i32 },
+    /// `SDL_USER_CECBUTTONUP`, see [`Event::CecButtonDown`].
+    CecButtonUp { code: i32 },
 }
 
 /// What `SDL_JoystickOpen` + the `SDL_Joystick*` getters tell ES.

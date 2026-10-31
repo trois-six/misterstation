@@ -24,7 +24,10 @@
 //!   (`FileData::launchGame`: `deinit`, run the game, `init`);
 //! * [`poll_event`] / [`wait_event_timeout`] are `SDL_PollEvent` /
 //!   `SDL_WaitEventTimeout` for the main loop; [`push_event`] is
-//!   `SDL_PushEvent`; [`get_mod_state`] is `SDL_GetModState`;
+//!   `SDL_PushEvent`, and [`push_event_from_any_thread`] its thread-safe
+//!   form for libCEC's callbacks (`SDL_USER_CECBUTTONDOWN` / `UP`, here
+//!   [`Event::CecButtonDown`] / [`Event::CecButtonUp`]);
+//!   [`get_mod_state`] is `SDL_GetModState`;
 //!   [`start_text_input`] / [`stop_text_input`] /
 //!   [`is_text_input_active`] are `SDL_StartTextInput` /
 //!   `SDL_StopTextInput` / `SDL_IsTextInputActive`. Text input starts
@@ -34,6 +37,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
+use std::sync::{Mutex, PoisonError};
 
 use super::backend::keycodes::{SDLK_BACKSPACE, SDLK_DOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2};
 use super::backend::keycodes::{SDLK_F4, SDLK_LEFT, SDLK_LEFTBRACKET, SDLK_RETURN};
@@ -136,8 +140,9 @@ pub fn init(mut events: Box<dyn EventSource>) {
     with(|s| s.keyboard_input_config = Some(keyboard.clone()));
     load_input_config(&keyboard);
 
-    // SDL_RegisterEvents for the CEC button events: without libCEC no such
-    // event is ever produced.
+    // SDL_USER_CECBUTTONDOWN = SDL_RegisterEvents(2);
+    // SDL_USER_CECBUTTONUP   = SDL_USER_CECBUTTONDOWN + 1;
+    // are the fixed `Event::CecButtonDown` / `Event::CecButtonUp`
     cec_input::init();
     let cec = Rc::new(InputConfig::new(DEVICE_CEC, "CEC", CEC_GUID_STRING));
     with(|s| s.cec_input_config = Some(cec.clone()));
@@ -393,9 +398,24 @@ pub fn parse_event(ev: &Event) -> bool {
             false
         }
 
-        // SDL_USER_CECBUTTONDOWN / SDL_USER_CECBUTTONUP never occur
-        // without libCEC
         Event::Quit => false,
+
+        // SDL_USER_CECBUTTONDOWN / SDL_USER_CECBUTTONUP (tested after the
+        // switch in ES)
+        Event::CecButtonDown { code } | Event::CecButtonUp { code } => {
+            let pressed = matches!(ev, Event::CecButtonDown { .. });
+            window_input(
+                DEVICE_CEC,
+                Input::new(
+                    DEVICE_CEC,
+                    InputType::CecButton,
+                    code,
+                    i32::from(pressed),
+                    false,
+                ),
+            );
+            true
+        }
     }
 }
 
@@ -638,11 +658,16 @@ pub fn get_device_guid_string(device_id: i32) -> String {
 
 // SDL calls ES makes directly ------------------------------------------------
 
-/// `SDL_PollEvent`: events pushed with [`push_event`] first, then the
-/// event source's.
+/// The next pushed event: this thread's first, then other threads'.
+fn pop_pushed_event(s: &mut InputManagerState) -> Option<Event> {
+    s.pushed_events.pop_front().or_else(pop_thread_event)
+}
+
+/// `SDL_PollEvent`: events pushed with [`push_event`] /
+/// [`push_event_from_any_thread`] first, then the event source's.
 pub fn poll_event() -> Option<Event> {
     with(|s| {
-        if let Some(ev) = s.pushed_events.pop_front() {
+        if let Some(ev) = pop_pushed_event(s) {
             return Some(ev);
         }
         s.events.as_mut()?.poll_event()
@@ -651,18 +676,69 @@ pub fn poll_event() -> Option<Event> {
 
 /// `SDL_WaitEventTimeout`: returns a pushed event at once, otherwise waits
 /// on the event source (forever if `timeout_ms` is negative).
+///
+/// While libCEC is open its callbacks may push events from another
+/// thread, which must end the wait like they end SDL's: the source is
+/// then waited on in slices of at most [`CEC_WAIT_SLICE_MS`], checking for
+/// pushed events in between (SDL 2 itself polled every millisecond).
 pub fn wait_event_timeout(timeout_ms: i32) -> Option<Event> {
     with(|s| {
-        if let Some(ev) = s.pushed_events.pop_front() {
+        if let Some(ev) = pop_pushed_event(s) {
             return Some(ev);
         }
-        s.events.as_mut()?.wait_event_timeout(timeout_ms)
+        if !cec_input::is_open() {
+            return s.events.as_mut()?.wait_event_timeout(timeout_ms);
+        }
+
+        let start = std::time::Instant::now();
+        loop {
+            let slice = if timeout_ms < 0 {
+                CEC_WAIT_SLICE_MS
+            } else {
+                let elapsed = i32::try_from(start.elapsed().as_millis()).unwrap_or(i32::MAX);
+                let remaining = timeout_ms.saturating_sub(elapsed);
+                if remaining <= 0 {
+                    return None;
+                }
+                remaining.min(CEC_WAIT_SLICE_MS)
+            };
+            if let Some(ev) = s.events.as_mut()?.wait_event_timeout(slice) {
+                return Some(ev);
+            }
+            if let Some(ev) = pop_thread_event() {
+                return Some(ev);
+            }
+        }
     })
 }
+
+/// The longest [`wait_event_timeout`] waits on the source without
+/// checking for events pushed by libCEC's threads.
+pub const CEC_WAIT_SLICE_MS: i32 = 10;
 
 /// `SDL_PushEvent`.
 pub fn push_event(ev: Event) {
     with(|s| s.pushed_events.push_back(ev));
+}
+
+/// SDL's event queue as seen from other threads: `SDL_PushEvent` is
+/// thread-safe, and libCEC calls `CECInput`'s callbacks on its own threads.
+static THREAD_EVENTS: Mutex<VecDeque<Event>> = Mutex::new(VecDeque::new());
+
+/// `SDL_PushEvent` from any thread (libCEC's key press callback).
+pub fn push_event_from_any_thread(ev: Event) {
+    THREAD_EVENTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push_back(ev);
+}
+
+/// The oldest event [`push_event_from_any_thread`] queued.
+fn pop_thread_event() -> Option<Event> {
+    THREAD_EVENTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .pop_front()
 }
 
 /// `SDL_GetModState`.

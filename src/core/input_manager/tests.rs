@@ -744,6 +744,109 @@ fn on_finish_commands() {
     drop(deinit());
 }
 
+const CEC_CONFIG: &str = "\t<inputConfig type=\"cec\" deviceName=\"CEC\" deviceGUID=\"-2\">
+\t\t<input name=\"a\" type=\"cec-button\" id=\"0\" value=\"1\" />
+\t\t<input name=\"up\" type=\"cec-button\" id=\"1\" value=\"1\" />
+\t</inputConfig>
+";
+
+#[test]
+fn cec_button_events() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&format!(
+        "<?xml version=\"1.0\"?>\n<inputList>\n{CEC_CONFIG}</inputList>\n"
+    )));
+    let queued = Event::KeyDown {
+        keycode: 13,
+        repeat: false,
+    };
+    let (source, _log) = FakeSource::new(vec![], vec![queued.clone()]);
+    init(source);
+    let rec = push_recorder();
+
+    let cec = get_input_config_by_device(DEVICE_CEC).unwrap();
+    assert!(cec.is_configured());
+    assert_eq!(get_num_configured_devices(), 1);
+    // ES quirk: HAVE_CECLIB is never defined
+    assert_eq!(get_button_count_by_device(DEVICE_CEC), 0);
+
+    // libCEC pushes from its own thread; pushed events come before the
+    // source's
+    let down = Event::CecButtonDown { code: 0x01 };
+    let up = Event::CecButtonUp { code: 0x01 };
+    let pushed = [down.clone(), up.clone()];
+    std::thread::spawn(move || {
+        for ev in pushed {
+            push_event_from_any_thread(ev);
+        }
+    })
+    .join()
+    .unwrap();
+    assert_eq!(poll_event(), Some(down.clone()));
+    assert_eq!(wait_event_timeout(-1), Some(up.clone()));
+    assert_eq!(poll_event(), Some(queued));
+    assert_eq!(poll_event(), None);
+
+    // DEVICE_CEC, TYPE_CEC_BUTTON, user.code, pressed for BUTTONDOWN
+    assert!(parse_event(&down));
+    assert!(parse_event(&up));
+    assert!(parse_event(&Event::CecButtonDown { code: 0x00 }));
+    // an unmapped key, and a code libCEC does not name
+    assert!(parse_event(&Event::CecButtonDown { code: 0x44 }));
+    assert!(parse_event(&Event::CecButtonUp { code: 0x0E }));
+    assert_eq!(
+        take(&rec),
+        [
+            "CEC -2 CEC-Button Up 1=up",
+            "CEC -2 CEC-Button Up 0=up",
+            "CEC -2 CEC-Button Select 1=a",
+            "CEC -2 CEC-Button Play 1=",
+            "CEC -2 CEC-Button Unknown 0=",
+        ]
+    );
+
+    // the libCEC callback: a duration of 0 is a press, anything else a
+    // release
+    #[cfg(feature = "cec")]
+    {
+        use crate::core::cec_input::{libcec::cec_keypress, on_key_press};
+
+        std::thread::spawn(|| {
+            for (keycode, duration) in [(0x00, 0), (0x00, 500)] {
+                let key = cec_keypress { keycode, duration };
+                // SAFETY: a valid key press, as libCEC passes it.
+                unsafe { on_key_press(std::ptr::null_mut(), &key) };
+            }
+        })
+        .join()
+        .unwrap();
+        let down = poll_event().unwrap();
+        let up = poll_event().unwrap();
+        assert_eq!(
+            (&down, &up),
+            (
+                &Event::CecButtonDown { code: 0x00 },
+                &Event::CecButtonUp { code: 0x00 }
+            )
+        );
+        assert!(parse_event(&down));
+        assert!(parse_event(&up));
+        assert_eq!(
+            take(&rec),
+            [
+                "CEC -2 CEC-Button Select 1=a",
+                "CEC -2 CEC-Button Select 0=a"
+            ]
+        );
+    }
+
+    window::remove_gui(window::peek_gui_id().unwrap());
+    window::flush_deferred();
+    drop(deinit());
+    // without the input manager, a CEC event reaches nobody
+    assert!(parse_event(&down));
+}
+
 #[test]
 fn config_paths() {
     let _home = test_home_lock();
