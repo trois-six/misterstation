@@ -222,13 +222,13 @@ const PLATFORM_NAMES: [&str; PlatformCount as usize + 1] = [
     "msx",
     "neogeo",
     "neogeocd",
-    "ngp",          // neo geo pocket
-    "ngpc",         // neo geo pocket color
-    "n3ds",         // nintendo 3DS
-    "n64",          // nintendo 64
-    "nds",          // nintendo DS
-    "fds",          // Famicom Disk System
-    "nes",          // nintendo entertainment system
+    "ngp",  // neo geo pocket
+    "ngpc", // neo geo pocket color
+    "n3ds", // nintendo 3DS
+    "n64",  // nintendo 64
+    "nds",  // nintendo DS
+    "fds",  // Famicom Disk System
+    "nes",  // nintendo entertainment system
     "pokemini",
     "channelf", // Fairchild ChannelF
     "gb",       // game boy

@@ -155,7 +155,11 @@ pub struct MetaDataList {
 impl MetaDataList {
     /// `createFromXML(type, node, relativeTo)`: `node` is a `<game>` or
     /// `<folder>` element of a gamelist.
-    pub fn create_from_xml(r#type: MetaDataListType, node: Node<'_, '_>, relative_to: &str) -> Self {
+    pub fn create_from_xml(
+        r#type: MetaDataListType,
+        node: Node<'_, '_>,
+        relative_to: &str,
+    ) -> Self {
         let mut mdl = MetaDataList::new(r#type);
 
         let mdd = mdl.get_mdd();
@@ -165,7 +169,8 @@ impl MetaDataList {
                 // if it's a path, resolve relative paths
                 let mut value = xml::text(md).to_owned();
                 if iter.r#type == MdPath {
-                    value = file_system_util::resolve_relative_path(&value, relative_to, true, true);
+                    value =
+                        file_system_util::resolve_relative_path(&value, relative_to, true, true);
                 }
                 mdl.set_index(i, Cow::Owned(value));
             } else {
@@ -255,14 +260,20 @@ impl MetaDataList {
     ///
     /// Panics, like ES's `mMap.at(key)` throws, when `key` was never set.
     pub fn get(&self, key: &str) -> &str {
+        self.get_opt(key)
+            .unwrap_or_else(|| panic!("MetaDataList::get: unknown key \"{key}\""))
+    }
+
+    /// The value of `key`, `None` when it was never set (where `get`
+    /// panics).
+    pub fn get_opt(&self, key: &str) -> Option<&str> {
         match self.index_of(key) {
-            Some(i) => &self.values[i],
+            Some(i) => Some(&self.values[i]),
             None => self
                 .extra
                 .iter()
                 .find(|(k, _)| k == key)
-                .map(|(_, v)| v.as_str())
-                .unwrap_or_else(|| panic!("MetaDataList::get: unknown key \"{key}\"")),
+                .map(|(_, v)| v.as_str()),
         }
     }
 
@@ -367,7 +378,10 @@ pub(crate) mod xml {
     }
 
     /// `node.child(name)`: the first child element with this name.
-    pub(crate) fn child<'a, 'input>(node: Node<'a, 'input>, name: &str) -> Option<Node<'a, 'input>> {
+    pub(crate) fn child<'a, 'input>(
+        node: Node<'a, 'input>,
+        name: &str,
+    ) -> Option<Node<'a, 'input>> {
         node.children()
             .find(|c| c.is_element() && c.tag_name().name() == name)
     }
@@ -472,9 +486,24 @@ mod tests {
         assert_eq!(
             keys,
             [
-                "name", "sortname", "desc", "image", "video", "marquee", "thumbnail", "rating",
-                "releasedate", "developer", "publisher", "genre", "players", "favorite", "hidden",
-                "kidgame", "playcount", "lastplayed"
+                "name",
+                "sortname",
+                "desc",
+                "image",
+                "video",
+                "marquee",
+                "thumbnail",
+                "rating",
+                "releasedate",
+                "developer",
+                "publisher",
+                "genre",
+                "players",
+                "favorite",
+                "hidden",
+                "kidgame",
+                "playcount",
+                "lastplayed"
             ]
         );
         assert_eq!(game[8].default_value, "not-a-date-time");
@@ -488,8 +517,19 @@ mod tests {
         assert_eq!(
             keys,
             [
-                "name", "sortname", "desc", "image", "thumbnail", "video", "marquee", "rating",
-                "releasedate", "developer", "publisher", "genre", "players"
+                "name",
+                "sortname",
+                "desc",
+                "image",
+                "thumbnail",
+                "video",
+                "marquee",
+                "rating",
+                "releasedate",
+                "developer",
+                "publisher",
+                "genre",
+                "players"
             ]
         );
         assert_eq!(folder[8].default_value, "19700102");
