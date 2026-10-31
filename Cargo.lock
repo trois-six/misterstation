@@ -610,6 +610,7 @@ dependencies = [
 name = "misterstation"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "chrono",
  "freetype-sys-nopng",
  "glow",

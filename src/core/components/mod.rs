@@ -21,6 +21,8 @@ pub mod switch_component;
 pub mod text_component;
 pub mod text_edit_component;
 pub mod video_component;
+// ES builds VideoPlayerComponent only with _OMX_ (Raspberry Pi omxplayer).
+#[cfg(feature = "omxplayer")]
 pub mod video_player_component;
 pub mod video_vlc_component;
 

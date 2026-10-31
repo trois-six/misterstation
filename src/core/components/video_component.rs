@@ -1,1 +1,1062 @@
-//! Port of `es-core/src/components/VideoComponent`. TODO: not ported yet.
+//! Port of `es-core/src/components/VideoComponent.{h,cpp}`.
+//!
+//! ES's `VideoComponent` is an abstract class: the concrete players
+//! (`VideoVlcComponent`, `VideoPlayerComponent`, and MiSTerStation's FFmpeg
+//! backend) derive from it and override `render`, `setResize`,
+//! `setMaxSize`, `startVideo`, `stopVideo` and `handleLooping`. Here:
+//!
+//! * [`VideoBase`] holds ES's data members (the `protected` ones are
+//!   `pub(crate)` so the players can use them) and the non-virtual code;
+//! * [`VideoPlayer`] is the set of virtual functions a player overrides;
+//!   each gets the [`VideoBase`] it belongs to, and calls back into it the
+//!   way ES calls `VideoComponent::render(parentTrans)`;
+//! * [`VideoComponent`] pairs the two and is the `GuiComponent` the views
+//!   and the screensaver hold.
+//!
+//! Which player a view gets is decided by
+//! [`crate::core::video::create_video_component`], the equivalent of the
+//! `#ifdef _OMX_` blocks at ES's creation sites.
+
+use std::cell::Cell;
+use std::fmt::Write as _;
+use std::rc::Rc;
+use std::sync::OnceLock;
+use std::time::Instant;
+
+use crate::core::components::image_component::ImageComponent;
+use crate::core::gui_component::{GuiComponent, GuiComponentBase, apply_theme_base};
+use crate::core::help_prompt::HelpPrompt;
+use crate::core::math::{Transform, Vec2};
+use crate::core::power_saver;
+use crate::core::renderer;
+use crate::core::settings;
+use crate::core::theme_data::{ThemeData, theme_flags};
+use crate::core::utils::file_system_util;
+use crate::core::window;
+
+pub const FADE_TIME_MS: u32 = 200;
+
+thread_local! {
+    /// Test hook replacing `SDL_GetTicks` on this thread.
+    static TICKS_OVERRIDE: Cell<Option<u32>> = const { Cell::new(None) };
+}
+
+/// `SDL_GetTicks`: milliseconds since the first call.
+pub(crate) fn get_ticks() -> u32 {
+    if let Some(t) = TICKS_OVERRIDE.with(Cell::get) {
+        return t;
+    }
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u32
+}
+
+/// Freezes [`get_ticks`] at `ticks` on this thread (`None` restores the
+/// clock). For tests of time-dependent component code.
+#[cfg(test)]
+pub(crate) fn set_test_ticks(ticks: Option<u32>) {
+    TICKS_OVERRIDE.with(|t| t.set(ticks));
+}
+
+/// `getTitlePath`.
+pub fn get_title_path() -> String {
+    let title_folder = get_title_folder();
+    title_folder + "last_title.srt"
+}
+
+/// `getTitleFolder`.
+pub fn get_title_folder() -> String {
+    let home = file_system_util::get_home_path();
+    home + "/.emulationstation/tmp/"
+}
+
+/// `writeSubtitle`: writes the SubRip file the players show over a
+/// screensaver video (game name, then the system name in italics).
+pub fn write_subtitle(game_name: &str, system_name: &str, always: bool) {
+    let end = settings::get_int("ScreenSaverSwapVideoTimeout") / (1000);
+    let mut s = String::new();
+    if always {
+        let _ = write!(s, "1\n00:00:01,000 --> 00:00:{end},000\n");
+    } else {
+        s.push_str("1\n00:00:01,000 --> 00:00:08,000\n");
+    }
+    let _ = writeln!(s, "{game_name}");
+    let _ = write!(s, "<i>{system_name}</i>\n\n");
+
+    if !always && end > 12 {
+        let _ = writeln!(
+            s,
+            "2\n00:00:{},000 --> 00:00:{end},000\n{game_name}\n<i>{system_name}</i>",
+            end - 4
+        );
+    }
+
+    // ES quirk: ES writes through `fopen` without checking it, and crashes
+    // when the file cannot be created; the error is logged here instead.
+    if let Err(e) = std::fs::write(get_title_path(), s) {
+        log::error!("writeSubtitle: {}: {e}", get_title_path());
+    }
+}
+
+/// `remove(getTitlePath().c_str())`.
+pub(crate) fn remove_title_path() {
+    let _ = std::fs::remove_file(get_title_path());
+}
+
+/// `VideoComponent::Configuration`: groups together the configuration of
+/// the video component.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Configuration {
+    pub start_delay: u32,
+    pub show_snapshot_no_video: bool,
+    pub show_snapshot_delay: bool,
+    pub default_video_path: String,
+}
+
+/// The virtual functions of `VideoComponent` that the concrete players
+/// override. `v` is the component the player belongs to.
+pub trait VideoPlayer {
+    /// `render`. Implementations call [`VideoBase::render`] (ES's
+    /// `VideoComponent::render(parentTrans)`) and draw the frame or
+    /// [`VideoBase::render_snapshot`].
+    fn render(&mut self, v: &mut VideoBase, parent_trans: &Transform);
+
+    /// `setResize`: resize the video to fit this size. If one axis is zero,
+    /// scale that axis to maintain aspect ratio. If both are non-zero,
+    /// potentially break the aspect ratio. If both are zero, no resizing.
+    /// Can be set before or after a video is loaded. `set_max_size` and
+    /// `set_resize` are mutually exclusive.
+    fn set_resize(&mut self, v: &mut VideoBase, width: f32, height: f32);
+
+    /// `setMaxSize`: resize the video to be as large as possible but fit
+    /// within a box of this size. Can be set before or after a video is
+    /// loaded. Never breaks the aspect ratio. `set_max_size` and
+    /// `set_resize` are mutually exclusive.
+    fn set_max_size(&mut self, v: &mut VideoBase, width: f32, height: f32);
+
+    /// `startVideo`: start the video immediately.
+    fn start_video(&mut self, v: &mut VideoBase);
+
+    /// `stopVideo`: stop the video.
+    fn stop_video(&mut self, _v: &mut VideoBase) {}
+
+    /// `handleLooping`: handle looping the video. Must be called
+    /// periodically.
+    fn handle_looping(&mut self, _v: &mut VideoBase) {}
+
+    /// The player as `Any`, so tests and callers can reach the concrete
+    /// type.
+    fn as_any(&self) -> &dyn std::any::Any;
+}
+
+/// The data members and non-virtual code of ES's `VideoComponent`.
+pub struct VideoBase {
+    pub(crate) base: GuiComponentBase,
+
+    pub(crate) video_width: u32,
+    pub(crate) video_height: u32,
+    pub(crate) target_size: Vec2,
+    pub(crate) fade_in: f32,
+    pub(crate) static_image_path: String,
+    pub(crate) static_image: ImageComponent,
+
+    pub(crate) video_path: String,
+    pub(crate) playing_video_path: String,
+    pub(crate) start_delayed: bool,
+    pub(crate) start_time: u32,
+    pub(crate) is_playing: bool,
+    pub(crate) showing: bool,
+    pub(crate) disable: bool,
+    pub(crate) screensaver_active: bool,
+    pub(crate) screensaver_mode: bool,
+    pub(crate) target_is_max: bool,
+
+    pub(crate) config: Configuration,
+}
+
+impl VideoBase {
+    fn new() -> Self {
+        Self {
+            base: GuiComponentBase::new(),
+            video_width: 0,
+            video_height: 0,
+            target_size: Vec2::new(0.0, 0.0),
+            // ES leaves mFadeIn uninitialized until setImage or a start.
+            fade_in: 0.0,
+            static_image_path: String::new(),
+            static_image: ImageComponent::new(),
+            video_path: String::new(),
+            playing_video_path: String::new(),
+            start_delayed: false,
+            start_time: 0,
+            is_playing: false,
+            showing: false,
+            disable: false,
+            screensaver_active: false,
+            screensaver_mode: false,
+            target_is_max: false,
+            // Setup the default configuration
+            config: Configuration::default(),
+        }
+    }
+
+    /// `setScreensaverMode`: sets whether it's going to render in
+    /// screensaver mode.
+    pub fn set_screensaver_mode(&mut self, is_screensaver: bool) {
+        self.screensaver_mode = is_screensaver;
+    }
+
+    /// `setVideo`: loads the video at the given filepath.
+    pub fn set_video(&mut self, path: &str) -> bool {
+        // Convert the path into a generic format
+        let full_path = if path.is_empty() {
+            path.to_owned()
+        } else {
+            file_system_util::get_absolute_path(path, &file_system_util::get_cwd_path())
+        };
+
+        // Check that it's changed
+        if full_path == self.video_path {
+            return !path.is_empty();
+        }
+
+        // Store the path
+        self.video_path = full_path;
+
+        // Return true if there's a path to attempt; missing files are handled
+        // gracefully by VLC, avoiding a blocking stat() call on NAS paths.
+        !self.video_path.is_empty()
+    }
+
+    /// `setImage`: loads a static image that is displayed if the video
+    /// cannot be played.
+    pub fn set_image(&mut self, path: &str) {
+        // Check that the image has changed
+        if path == self.static_image_path {
+            return;
+        }
+
+        self.static_image.set_image(path, false);
+        self.fade_in = 0.0;
+        self.static_image_path = path.to_owned();
+    }
+
+    /// `setImageAsync`: loads a static image asynchronously in a background
+    /// thread.
+    pub fn set_image_async(&mut self, path: &str) {
+        // Check that the image has changed
+        if path == self.static_image_path {
+            return;
+        }
+
+        if !settings::get_bool("AsyncFileIO") {
+            self.static_image.set_image(path, false);
+        } else {
+            self.static_image.set_image_async(path, false);
+        }
+
+        self.fade_in = 0.0;
+        self.static_image_path = path.to_owned();
+    }
+
+    /// `setDefaultVideo`: configures the component to show the default
+    /// video.
+    pub fn set_default_video(&mut self) {
+        let path = self.config.default_video_path.clone();
+        self.set_video(&path);
+    }
+
+    /// `VideoComponent::render`: renders the children, sets the matrix and
+    /// drives the start delay and the looping.
+    pub fn render(&mut self, p: &mut dyn VideoPlayer, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+
+        let trans = *parent_trans * self.get_transform();
+        self.base.render_children(&trans);
+
+        renderer::set_matrix(&trans);
+
+        // Handle the case where the video is delayed
+        self.handle_start_delay(p);
+
+        // Handle looping of the video
+        p.handle_looping(self);
+    }
+
+    /// `renderSnapshot`.
+    pub fn render_snapshot(&mut self, parent_trans: &Transform) {
+        // This is the case where the video is not currently being displayed. Work out
+        // if we need to display a static image
+        if (self.config.show_snapshot_no_video && self.video_path.is_empty())
+            || (self.start_delayed && self.config.show_snapshot_delay)
+        {
+            // Display the static image instead
+            self.static_image.set_opacity((self.fade_in * 255.0) as u8);
+            self.static_image.render(parent_trans);
+        }
+    }
+
+    /// `VideoComponent::applyTheme`.
+    pub fn apply_theme(
+        &mut self,
+        p: &mut dyn VideoPlayer,
+        theme: &Rc<ThemeData>,
+        view: &str,
+        element: &str,
+        properties: u32,
+    ) {
+        use theme_flags::*;
+
+        // ES quirk: `properties ^ SIZE` *adds* SIZE when the caller did not
+        // ask for it, so the base `<size>` is applied in that case.
+        let base_properties = (properties ^ SIZE)
+            | if properties & (SIZE | POSITION) != 0 {
+                ORIGIN
+            } else {
+                0
+            };
+        apply_theme_base(self, theme, view, element, base_properties);
+
+        let Some(elem) = theme.get_element(view, element, "video") else {
+            return;
+        };
+
+        let scale = self.base.parent_size_or_screen();
+
+        if properties & SIZE != 0 {
+            if elem.has("size") {
+                let s = elem.get_vec2("size") * scale;
+                p.set_resize(self, s.x, s.y);
+            } else if elem.has("maxSize") {
+                let s = elem.get_vec2("maxSize") * scale;
+                p.set_max_size(self, s.x, s.y);
+            }
+        }
+
+        if elem.has("default") {
+            self.config.default_video_path = elem.get_string("default").to_owned();
+        }
+
+        if properties & DELAY != 0 && elem.has("delay") {
+            self.config.start_delay = (elem.get_float("delay") * 1000.0) as u32;
+        }
+
+        if elem.has("showSnapshotNoVideo") {
+            self.config.show_snapshot_no_video = elem.get_bool("showSnapshotNoVideo");
+        }
+
+        if elem.has("showSnapshotDelay") {
+            self.config.show_snapshot_delay = elem.get_bool("showSnapshotDelay");
+        }
+    }
+
+    /// `handleStartDelay`: handle any delay to the start of playing the
+    /// video clip. Must be called periodically.
+    fn handle_start_delay(&mut self, p: &mut dyn VideoPlayer) {
+        // Only play if any delay has timed out
+        if self.start_delayed {
+            // If the snapshot image is still loading, keep pushing the deadline forward
+            // so the delay doesn't expire before the user has had a chance to see it.
+            if self.config.show_snapshot_delay && self.static_image.is_async_pending() {
+                self.start_time = get_ticks().wrapping_add(self.config.start_delay);
+                return;
+            }
+            if self.start_time > get_ticks() {
+                // Timeout not yet completed
+                return;
+            }
+            // Completed
+            self.start_delayed = false;
+            p.start_video(self);
+        }
+    }
+
+    /// `startVideoWithDelay`: start the video after any configured delay.
+    fn start_video_with_delay(&mut self, p: &mut dyn VideoPlayer) {
+        // If not playing and not already preparing to play, start the process
+        if !self.is_playing && self.playing_video_path.is_empty() {
+            // Set the video that we are going to be playing so we don't attempt to restart it
+            self.playing_video_path = self.video_path.clone();
+
+            if self.config.start_delay == 0 || power_saver::get_mode() == power_saver::Mode::Instant
+            {
+                // No delay. Just start the video
+                self.start_delayed = false;
+                p.start_video(self);
+            } else {
+                // Configure the start delay
+                self.start_delayed = true;
+                self.fade_in = 0.0;
+                self.start_time = get_ticks().wrapping_add(self.config.start_delay);
+            }
+        }
+    }
+
+    /// `VideoComponent::update`.
+    pub fn update(&mut self, p: &mut dyn VideoPlayer, delta_time: i32) {
+        self.manage_state(p);
+
+        // mStaticImage is not a child, so we must pump its update manually
+        // to let its async-load polling (mAsyncPending) resolve.
+        self.static_image.update(delta_time);
+
+        // If the video start is delayed and there is less than the fade time then set the image fade
+        // accordingly
+        if self.start_delayed {
+            let ticks = get_ticks();
+            if self.start_time > ticks {
+                let diff = self.start_time - ticks;
+                if diff < FADE_TIME_MS {
+                    self.fade_in = diff as f32 / FADE_TIME_MS as f32;
+                    // ES quirk: returns before GuiComponent::update, so the
+                    // animations and children are not updated meanwhile.
+                    return;
+                }
+            }
+        }
+        // If the fade in is less than 1 then increment it
+        if self.fade_in < 1.0 {
+            self.fade_in += delta_time as f32 / FADE_TIME_MS as f32;
+            if self.fade_in > 1.0 {
+                self.fade_in = 1.0;
+            }
+        }
+        self.base.update_self(delta_time);
+        self.base.update_children(delta_time);
+    }
+
+    /// `manageState`: manage the playing state of the component.
+    pub(crate) fn manage_state(&mut self, p: &mut dyn VideoPlayer) {
+        // We will only show if the component is on display and the screensaver
+        // is not active and the component is visible
+        let show = self.showing && !self.screensaver_active && !self.disable && self.base.visible;
+
+        // See if we're already playing (or mid-parse preparing to play)
+        if self.is_playing || !self.playing_video_path.is_empty() {
+            // If we are not on display then stop the video from playing
+            if !show {
+                p.stop_video(self);
+            } else if self.video_path != self.playing_video_path {
+                // Path changed. Stop the video. We will start it again below because
+                // mIsPlaying will be modified by stopVideo to be false
+                p.stop_video(self);
+            }
+        }
+        // Need to recheck variable rather than 'else' because it may be modified above
+        if !self.is_playing && self.playing_video_path.is_empty() {
+            // If we are on display then see if we should start the video
+            if show && !self.video_path.is_empty() {
+                self.start_video_with_delay(p);
+            }
+        }
+    }
+
+    /// `mIsPlaying`.
+    pub fn is_playing(&self) -> bool {
+        self.is_playing
+    }
+
+    /// `mStartDelayed`.
+    pub fn is_start_delayed(&self) -> bool {
+        self.start_delayed
+    }
+
+    /// `mFadeIn`.
+    pub fn fade_in(&self) -> f32 {
+        self.fade_in
+    }
+
+    /// `mVideoPath`.
+    pub fn video_path(&self) -> &str {
+        &self.video_path
+    }
+
+    /// `mConfig`.
+    pub fn config(&self) -> &Configuration {
+        &self.config
+    }
+
+    /// `mVideoWidth` x `mVideoHeight`.
+    pub fn video_size(&self) -> (u32, u32) {
+        (self.video_width, self.video_height)
+    }
+
+    /// The embedded static image (`mStaticImage`).
+    pub fn static_image(&self) -> &ImageComponent {
+        &self.static_image
+    }
+}
+
+/// The `GuiComponent` side of [`VideoBase`]: the overrides ES's
+/// `VideoComponent` makes that do not involve the player. Only reached
+/// through [`VideoComponent`] and the players.
+impl GuiComponent for VideoBase {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn on_origin_changed(&mut self) {
+        // Update the embeded static image
+        self.static_image.set_origin_v(self.base.origin);
+    }
+
+    fn on_position_changed(&mut self) {
+        // Update the embeded static image
+        self.static_image.set_position_v(self.base.position);
+    }
+
+    fn on_size_changed(&mut self) {
+        // Update the embeded static image
+        self.static_image.on_size_changed();
+    }
+
+    fn set_opacity(&mut self, opacity: u8) {
+        self.base.opacity = opacity;
+        // Update the embeded static image
+        self.static_image.set_opacity(opacity);
+    }
+}
+
+/// `class VideoComponent`, with its player.
+pub struct VideoComponent {
+    pub(crate) v: VideoBase,
+    pub(crate) player: Box<dyn VideoPlayer>,
+}
+
+impl VideoComponent {
+    /// `VideoComponent(window)`, completed by the player's constructor.
+    pub fn new(player: Box<dyn VideoPlayer>) -> Self {
+        let mut c = Self {
+            v: VideoBase::new(),
+            player,
+        };
+        if window::get_gui_stack_size() > 1 {
+            c.top_window(false);
+        }
+
+        let path = get_title_folder();
+        if !file_system_util::exists(&path) {
+            file_system_util::create_directory(&path);
+        }
+        c
+    }
+
+    /// The shared state (ES's data members).
+    pub fn video(&self) -> &VideoBase {
+        &self.v
+    }
+
+    /// The concrete player.
+    pub fn player(&self) -> &dyn VideoPlayer {
+        self.player.as_ref()
+    }
+
+    /// `setVideo`: loads the video at the given filepath.
+    pub fn set_video(&mut self, path: &str) -> bool {
+        self.v.set_video(path)
+    }
+
+    /// `setImage`: loads a static image that is displayed if the video
+    /// cannot be played.
+    pub fn set_image(&mut self, path: &str) {
+        self.v.set_image(path);
+    }
+
+    /// `setImageAsync`: loads a static image asynchronously in a background
+    /// thread.
+    pub fn set_image_async(&mut self, path: &str) {
+        self.v.set_image_async(path);
+    }
+
+    /// `setDefaultVideo`: configures the component to show the default
+    /// video.
+    pub fn set_default_video(&mut self) {
+        self.v.set_default_video();
+    }
+
+    /// `setScreensaverMode`: sets whether it's going to render in
+    /// screensaver mode.
+    pub fn set_screensaver_mode(&mut self, is_screensaver: bool) {
+        self.v.set_screensaver_mode(is_screensaver);
+    }
+
+    /// `renderSnapshot`.
+    pub fn render_snapshot(&mut self, parent_trans: &Transform) {
+        self.v.render_snapshot(parent_trans);
+    }
+
+    /// `setResize` (see [`VideoPlayer::set_resize`]).
+    pub fn set_resize(&mut self, width: f32, height: f32) {
+        self.player.set_resize(&mut self.v, width, height);
+    }
+
+    pub fn set_resize_v(&mut self, size: Vec2) {
+        self.set_resize(size.x, size.y);
+    }
+
+    /// `setMaxSize` (see [`VideoPlayer::set_max_size`]).
+    pub fn set_max_size(&mut self, width: f32, height: f32) {
+        self.player.set_max_size(&mut self.v, width, height);
+    }
+
+    pub fn set_max_size_v(&mut self, size: Vec2) {
+        self.set_max_size(size.x, size.y);
+    }
+
+    /// `mIsPlaying`.
+    pub fn is_playing(&self) -> bool {
+        self.v.is_playing
+    }
+}
+
+impl Drop for VideoComponent {
+    fn drop(&mut self) {
+        // ~VideoVlcComponent / ~VideoPlayerComponent: stopVideo()
+        self.player.stop_video(&mut self.v);
+        // ~VideoComponent: stopVideo() resolves to the base class's empty
+        // implementation inside a destructor.
+        // Delete subtitle file, if existing
+        remove_title_path();
+    }
+}
+
+impl GuiComponent for VideoComponent {
+    fn base(&self) -> &GuiComponentBase {
+        &self.v.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.v.base
+    }
+
+    fn on_show(&mut self) {
+        self.v.showing = true;
+        self.v.manage_state(self.player.as_mut());
+    }
+
+    fn on_hide(&mut self) {
+        self.v.showing = false;
+        self.v.manage_state(self.player.as_mut());
+    }
+
+    fn on_screen_saver_activate(&mut self) {
+        self.v.screensaver_active = true;
+        self.v.manage_state(self.player.as_mut());
+    }
+
+    fn on_screen_saver_deactivate(&mut self) {
+        self.v.screensaver_active = false;
+        self.v.manage_state(self.player.as_mut());
+    }
+
+    fn top_window(&mut self, is_top: bool) {
+        self.v.disable = !is_top;
+        self.v.manage_state(self.player.as_mut());
+    }
+
+    fn on_origin_changed(&mut self) {
+        self.v.on_origin_changed();
+    }
+
+    fn on_position_changed(&mut self) {
+        self.v.on_position_changed();
+    }
+
+    fn on_size_changed(&mut self) {
+        self.v.on_size_changed();
+    }
+
+    fn set_opacity(&mut self, opacity: u8) {
+        self.v.set_opacity(opacity);
+    }
+
+    fn render(&mut self, parent_trans: &Transform) {
+        self.player.render(&mut self.v, parent_trans);
+    }
+
+    fn apply_theme(&mut self, theme: &Rc<ThemeData>, view: &str, element: &str, properties: u32) {
+        self.v
+            .apply_theme(self.player.as_mut(), theme, view, element, properties);
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        vec![("a".to_owned(), "select".to_owned())]
+    }
+
+    fn update(&mut self, delta_time: i32) {
+        self.v.update(self.player.as_mut(), delta_time);
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::cell::RefCell;
+
+    use super::*;
+    use crate::core::components::test_util::{self, Recorder};
+    use crate::core::theme_data::theme_flags;
+
+    /// Sets a temporary home (the constructor creates
+    /// `~/.emulationstation/tmp`) and holds the settings lock.
+    pub(crate) struct TestEnv {
+        _lock: std::sync::MutexGuard<'static, ()>,
+        _dir: tempfile::TempDir,
+    }
+
+    impl TestEnv {
+        pub(crate) fn new() -> Self {
+            let lock = test_util::settings_lock();
+            let dir = tempfile::tempdir().unwrap();
+            file_system_util::set_home_path(dir.path().to_str().unwrap());
+            settings::set_string("PowerSaverMode", "disabled");
+            power_saver::update_mode();
+            set_test_ticks(Some(1000));
+            Self {
+                _lock: lock,
+                _dir: dir,
+            }
+        }
+    }
+
+    impl Drop for TestEnv {
+        fn drop(&mut self) {
+            set_test_ticks(None);
+        }
+    }
+
+    /// A player that records the virtual calls and behaves like the VLC
+    /// component once its media is parsed.
+    pub(crate) struct FakePlayer {
+        pub calls: Rc<RefCell<Vec<String>>>,
+    }
+
+    impl VideoPlayer for FakePlayer {
+        fn render(&mut self, v: &mut VideoBase, parent_trans: &Transform) {
+            if !v.is_visible() {
+                return;
+            }
+            v.render(self, parent_trans);
+            if !v.is_playing {
+                v.render_snapshot(parent_trans);
+            }
+        }
+        fn set_resize(&mut self, v: &mut VideoBase, width: f32, height: f32) {
+            self.calls
+                .borrow_mut()
+                .push(format!("resize {width} {height}"));
+            v.target_size = Vec2::new(width, height);
+            v.target_is_max = false;
+            v.static_image.set_resize(width, height);
+        }
+        fn set_max_size(&mut self, v: &mut VideoBase, width: f32, height: f32) {
+            self.calls
+                .borrow_mut()
+                .push(format!("max {width} {height}"));
+            v.target_size = Vec2::new(width, height);
+            v.target_is_max = true;
+            v.static_image.set_max_size(width, height);
+        }
+        fn start_video(&mut self, v: &mut VideoBase) {
+            self.calls
+                .borrow_mut()
+                .push(format!("start {}", v.video_path));
+            v.playing_video_path = v.video_path.clone();
+            v.is_playing = true;
+            v.fade_in = 0.0;
+        }
+        fn stop_video(&mut self, v: &mut VideoBase) {
+            self.calls.borrow_mut().push("stop".to_owned());
+            v.is_playing = false;
+            v.start_delayed = false;
+            v.playing_video_path.clear();
+        }
+        fn handle_looping(&mut self, _v: &mut VideoBase) {
+            self.calls.borrow_mut().push("loop".to_owned());
+        }
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+    }
+
+    fn fake() -> (VideoComponent, Rc<RefCell<Vec<String>>>) {
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let c = VideoComponent::new(Box::new(FakePlayer {
+            calls: calls.clone(),
+        }));
+        (c, calls)
+    }
+
+    fn take(calls: &Rc<RefCell<Vec<String>>>) -> Vec<String> {
+        std::mem::take(&mut *calls.borrow_mut())
+    }
+
+    #[test]
+    fn constructor_creates_title_folder_and_drop_removes_subtitles() {
+        let env = TestEnv::new();
+        let (c, _) = fake();
+        let folder = get_title_folder();
+        assert!(folder.ends_with("/.emulationstation/tmp/"));
+        assert!(std::path::Path::new(&folder).is_dir());
+        std::fs::write(get_title_path(), "x").unwrap();
+        drop(c);
+        assert!(!std::path::Path::new(&get_title_path()).exists());
+        drop(env);
+    }
+
+    #[test]
+    fn set_video_makes_paths_absolute_and_reports_changes() {
+        let _env = TestEnv::new();
+        let (mut c, _) = fake();
+        assert!(!c.set_video(""));
+        assert!(c.set_video("/roms/snap.mp4"));
+        assert_eq!(c.video().video_path(), "/roms/snap.mp4");
+        // unchanged: still true because the path is not empty
+        assert!(c.set_video("/roms/snap.mp4"));
+        let cwd = file_system_util::get_cwd_path();
+        assert!(c.set_video("snap.mp4"));
+        assert_eq!(c.video().video_path(), format!("{cwd}/snap.mp4"));
+        assert!(!c.set_video(""));
+        assert_eq!(c.video().video_path(), "");
+    }
+
+    #[test]
+    fn show_starts_and_hide_stops_without_delay() {
+        let _env = TestEnv::new();
+        let (mut c, calls) = fake();
+        c.set_video("/v.mp4");
+        // not shown yet
+        c.update(16);
+        assert!(take(&calls).is_empty());
+        c.on_show();
+        assert_eq!(take(&calls), ["start /v.mp4"]);
+        assert!(c.is_playing());
+        // already playing: nothing more
+        c.update(16);
+        assert!(take(&calls).is_empty());
+        c.on_hide();
+        assert_eq!(take(&calls), ["stop"]);
+        assert!(!c.is_playing());
+    }
+
+    #[test]
+    fn path_change_restarts_and_empty_path_stops() {
+        let _env = TestEnv::new();
+        let (mut c, calls) = fake();
+        c.set_video("/a.mp4");
+        c.on_show();
+        take(&calls);
+        c.set_video("/b.mp4");
+        c.update(16);
+        assert_eq!(take(&calls), ["stop", "start /b.mp4"]);
+        c.set_video("");
+        c.update(16);
+        assert_eq!(take(&calls), ["stop"]);
+    }
+
+    #[test]
+    fn screensaver_top_window_and_visibility_gate_playback() {
+        let _env = TestEnv::new();
+        let (mut c, calls) = fake();
+        c.set_video("/a.mp4");
+        c.on_show();
+        take(&calls);
+
+        c.on_screen_saver_activate();
+        assert_eq!(take(&calls), ["stop"]);
+        c.on_screen_saver_deactivate();
+        assert_eq!(take(&calls), ["start /a.mp4"]);
+
+        c.top_window(false);
+        assert_eq!(take(&calls), ["stop"]);
+        c.top_window(true);
+        assert_eq!(take(&calls), ["start /a.mp4"]);
+
+        // visibility is only looked at by manageState (update)
+        c.set_visible(false);
+        assert!(take(&calls).is_empty());
+        c.update(16);
+        assert_eq!(take(&calls), ["stop"]);
+        c.set_visible(true);
+        c.update(16);
+        assert_eq!(take(&calls), ["start /a.mp4"]);
+    }
+
+    #[test]
+    fn start_delay_fades_the_snapshot_then_starts_on_render() {
+        let _env = TestEnv::new();
+        let _rec = Recorder::install(320, 240);
+        let theme = test_util::theme(
+            r#"<view name="video"><video name="md_video"><delay>1.0</delay>
+               <showSnapshotDelay>true</showSnapshotDelay></video></view>"#,
+        );
+        let (mut c, calls) = fake();
+        c.apply_theme(&theme, "video", "md_video", theme_flags::ALL);
+        assert_eq!(c.video().config().start_delay, 1000);
+        assert!(c.video().config().show_snapshot_delay);
+        take(&calls);
+
+        set_test_ticks(Some(10_000));
+        c.set_video("/a.mp4");
+        c.on_show();
+        assert!(take(&calls).is_empty());
+        assert!(c.video().is_start_delayed());
+        assert_eq!(c.video().fade_in(), 0.0);
+
+        // fading in the snapshot
+        c.update(100);
+        assert_eq!(c.video().fade_in(), 0.5);
+        // within FADE_TIME_MS of the start: the snapshot fades out
+        set_test_ticks(Some(10_900));
+        c.update(16);
+        assert_eq!(c.video().fade_in(), 0.5);
+        set_test_ticks(Some(10_950));
+        c.update(16);
+        assert_eq!(c.video().fade_in(), 0.25);
+
+        // render before the deadline: still waiting
+        c.render(&Transform::IDENTITY);
+        assert_eq!(take(&calls), ["loop"]);
+        set_test_ticks(Some(11_000));
+        c.render(&Transform::IDENTITY);
+        assert_eq!(take(&calls), ["start /a.mp4", "loop"]);
+        assert!(!c.video().is_start_delayed());
+
+        // hiding during a delay cancels it (stopVideo resets mStartDelayed)
+        c.on_hide();
+        take(&calls);
+        c.on_show();
+        assert!(c.video().is_start_delayed());
+        c.on_hide();
+        assert_eq!(take(&calls), ["stop"]);
+        assert!(!c.video().is_start_delayed());
+    }
+
+    #[test]
+    fn instant_power_saver_mode_skips_the_delay() {
+        let _env = TestEnv::new();
+        settings::set_string("PowerSaverMode", "instant");
+        power_saver::update_mode();
+        let theme = test_util::theme(
+            r#"<view name="video"><video name="md_video"><delay>2</delay></video></view>"#,
+        );
+        let (mut c, calls) = fake();
+        c.apply_theme(&theme, "video", "md_video", theme_flags::ALL);
+        c.set_video("/a.mp4");
+        c.on_show();
+        assert_eq!(take(&calls), ["start /a.mp4"]);
+        settings::set_string("PowerSaverMode", "disabled");
+        power_saver::update_mode();
+    }
+
+    #[test]
+    fn delay_needs_the_delay_flag() {
+        let _env = TestEnv::new();
+        let theme = test_util::theme(
+            r#"<view name="video"><video name="md_video"><delay>2</delay>
+               <default>./default.mp4</default>
+               <showSnapshotNoVideo>true</showSnapshotNoVideo></video></view>"#,
+        );
+        let (mut c, _) = fake();
+        c.apply_theme(&theme, "video", "md_video", theme_flags::POSITION);
+        let cfg = c.video().config();
+        assert_eq!(cfg.start_delay, 0);
+        assert!(cfg.show_snapshot_no_video);
+        assert!(cfg.default_video_path.ends_with("/default.mp4"));
+        let default = cfg.default_video_path.clone();
+        c.set_default_video();
+        assert_eq!(c.video().video_path(), default);
+    }
+
+    #[test]
+    fn theme_size_and_max_size_go_to_the_player() {
+        let _env = TestEnv::new();
+        test_util::screen();
+        let theme = test_util::theme(
+            r#"<view name="video">
+               <video name="a"><pos>0.5 0.5</pos><size>0.5 0.25</size><origin>0.5 0.5</origin></video>
+               <video name="b"><maxSize>0.25 0.5</maxSize></video></view>"#,
+        );
+        let (mut c, calls) = fake();
+        c.apply_theme(&theme, "video", "a", theme_flags::ALL);
+        assert_eq!(take(&calls), ["resize 640 180"]);
+        assert_eq!(c.get_position().x, 640.0);
+        // origin and position are mirrored on the static image
+        assert_eq!(c.video().static_image().get_origin(), Vec2::new(0.5, 0.5));
+        assert_eq!(c.video().static_image().get_position().y, 360.0);
+        c.apply_theme(&theme, "video", "b", theme_flags::ALL);
+        assert_eq!(take(&calls), ["max 320 360"]);
+        // without SIZE, the player is not resized
+        c.apply_theme(&theme, "video", "a", theme_flags::POSITION);
+        assert!(take(&calls).is_empty());
+    }
+
+    #[test]
+    fn snapshot_is_drawn_only_when_configured() {
+        let _env = TestEnv::new();
+        let rec = Recorder::install(64, 64);
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("snap.png");
+        image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))
+            .save(&png)
+            .unwrap();
+        let (mut c, _) = fake();
+        c.set_resize(32.0, 32.0);
+        c.set_image(png.to_str().unwrap());
+        c.update(1000);
+        assert_eq!(c.video().fade_in(), 1.0);
+        c.render(&Transform::IDENTITY);
+        assert!(rec.frame().is_empty(), "no snapshot without the config");
+
+        c.v.config.show_snapshot_no_video = true;
+        c.render(&Transform::IDENTITY);
+        let frame = rec.frame();
+        assert_eq!(frame.len(), 1);
+        assert_eq!(frame[0].verts[0].col & 0xFF, 0xFF);
+
+        // a video path hides it again (not playing, no delay)
+        c.set_video("/a.mp4");
+        c.render(&Transform::IDENTITY);
+        assert!(rec.frame().is_empty());
+    }
+
+    #[test]
+    fn opacity_reaches_the_static_image_and_help() {
+        let _env = TestEnv::new();
+        let (mut c, _) = fake();
+        c.set_opacity(128);
+        assert_eq!(c.get_opacity(), 128);
+        assert_eq!(c.video().static_image().get_opacity(), 128);
+        assert_eq!(
+            c.get_help_prompts(),
+            vec![("a".to_owned(), "select".to_owned())]
+        );
+    }
+
+    #[test]
+    fn write_subtitle_matches_es() {
+        let _env = TestEnv::new();
+        let (_c, _) = fake();
+        settings::set_int("ScreenSaverSwapVideoTimeout", 30000);
+        write_subtitle("Game", "System", false);
+        assert_eq!(
+            std::fs::read_to_string(get_title_path()).unwrap(),
+            "1\n00:00:01,000 --> 00:00:08,000\nGame\n<i>System</i>\n\n\
+             2\n00:00:26,000 --> 00:00:30,000\nGame\n<i>System</i>\n"
+        );
+        write_subtitle("Game", "System", true);
+        assert_eq!(
+            std::fs::read_to_string(get_title_path()).unwrap(),
+            "1\n00:00:01,000 --> 00:00:30,000\nGame\n<i>System</i>\n\n"
+        );
+        settings::set_int("ScreenSaverSwapVideoTimeout", 10000);
+        write_subtitle("G", "S", false);
+        assert_eq!(
+            std::fs::read_to_string(get_title_path()).unwrap(),
+            "1\n00:00:01,000 --> 00:00:08,000\nG\n<i>S</i>\n\n"
+        );
+        settings::set_int("ScreenSaverSwapVideoTimeout", 30000);
+    }
+}

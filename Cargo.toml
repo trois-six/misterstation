@@ -37,6 +37,18 @@ cec = ["dep:pkg-config"]
 # the VideoCore TV and CEC services around libCEC. Links bcm_host,
 # vchiq_arm and vcos from /opt/vc/lib.
 cec-rpi = ["cec"]
+# Video players (see src/core/video/mod.rs). Without any of them video
+# components only show their snapshot.
+# libVLC player (VideoVlcComponent), linking the system libvlc (libvlc-dev).
+vlc = []
+# omxplayer subprocess player of legacy Raspberry Pi systems
+# (VideoPlayerComponent, ES's _OMX_).
+omxplayer = []
+# FFmpeg software player (libavformat, libavcodec, libswscale,
+# libswresample): the player of builds without libVLC, MiSTer included.
+# Links the system FFmpeg (pkg-config), or the static build of
+# scripts/build-ffmpeg-armv7.sh given by FFMPEG_DIR (see build.rs).
+ffmpeg = ["dep:cc"]
 # ES's USE_PROFILING: enables the profile_* macros of core::utils::profiling_util.
 profiling = []
 
@@ -63,6 +75,7 @@ glow = { version = "0.18", optional = true }
 
 [build-dependencies]
 pkg-config = { version = "0.3", optional = true }
+cc = { version = "1", optional = true }
 
 [dev-dependencies]
 tempfile = "3"

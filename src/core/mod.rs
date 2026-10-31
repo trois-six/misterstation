@@ -27,4 +27,5 @@ pub mod settings;
 pub mod sound;
 pub mod theme_data;
 pub mod utils;
+pub mod video;
 pub mod window;
