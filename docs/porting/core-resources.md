@@ -1,0 +1,230 @@
+---
+type: Porting Notes
+title: Core resources, textures, fonts, image decoding and MAME names
+description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
+tags: [porting, es-core, resources, textures, fonts, freetype, svg]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T20:08:51Z }
+sources:
+  - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
+  - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
+  - { id: es-texture-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureData.cpp, title: TextureData.cpp }
+  - { id: es-texture-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureData.h, title: TextureData.h }
+  - { id: es-texture-data-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureDataManager.cpp, title: TextureDataManager.cpp }
+  - { id: es-texture-data-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureDataManager.h, title: TextureDataManager.h }
+  - { id: es-texture-resource, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureResource.cpp, title: TextureResource.cpp }
+  - { id: es-texture-resource-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureResource.h, title: TextureResource.h }
+  - { id: es-font, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/Font.cpp, title: Font.cpp }
+  - { id: es-font-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/Font.h, title: Font.h }
+  - { id: es-image-io, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ImageIO.cpp, title: ImageIO.cpp }
+  - { id: es-mame-names, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/MameNames.cpp, title: MameNames.cpp }
+  - { id: es-image-component, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
+  - { id: nanosvg-rast, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/external/nanosvg/nanosvgrast.h, title: nanosvgrast.h (as vendored by ES) }
+  - { id: freetype-sys-nopng, resource: https://crates.io/crates/freetype-sys-nopng/0.24.0, title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2) }
+---
+
+# Core resources: porting notes
+
+Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Every function of each ES file is ported in ES's order, with ES's comments;
+quirks are kept and marked `// ES quirk:` in the code.
+
+## Module mapping
+
+| ES | Rust | Notes |
+|---|---|---|
+| `ResourceManager` (singleton) | `core::resources::resource_manager` | free functions; path lookups are thread-safe, the reloadable list is main-thread |
+| `ResourceData` | `resource_manager::ResourceData { ptr: Option<Vec<u8>>, length }` | |
+| `IReloadable` | `resource_manager::IReloadable` (`unload(&self) -> bool`, `reload(&self)`) | registered as `Weak<dyn IReloadable>` |
+| `ImageIO` | `core::image_io` | `image` crate instead of FreeImage |
+| `TextureData` | `core::resources::texture_data::{TextureData, TextureDataShared, LoadStatus}` | split main-thread / loader-thread halves |
+| `TextureDataManager`, `TextureLoader` | `core::resources::texture_data_manager` | keyed by `TextureKey` (resource id) |
+| `TextureResource` | `core::resources::texture_resource::TextureResource` (`Rc`) | statics are thread-locals; `with_manager` exposes `sTextureDataManager` |
+| `Font`, `TextCache`, `Alignment`, `FONT_SIZE_*`, `FONT_PATH_*` | `core::resources::font` | `Rc<Font>`; sizes are functions, paths constants |
+| `MameNames` (singleton) | `core::mame_names` | `init`, `deinit`, `get_real_name`, `is_bios`, `is_device` |
+
+## API mapping details
+
+* `ResourceManager::getInstance()->getResourcePath(p)` →
+  `resource_manager::get_resource_path(p)`; `:/x` resolves to the first
+  existing of `~/.emulationstation/resources/x`, `<exe dir>/resources/x`,
+  `<cwd>/resources/x`, any other path is returned unchanged; likewise
+  `get_file_data`, `file_exists`, `add_reloadable`, `unload_all`,
+  `reload_all`[^es-resource-manager].
+* `ImageIO::loadFromMemoryRGBA32(data, size, w, h)` →
+  `image_io::load_from_memory_rgba32(&[u8]) -> (Vec<u8>, usize, usize)`;
+  `flipPixelsVert` → `flip_pixels_vert(&mut [u8], w, h)`.
+* `TextureResource::get(path, tile, forceLoad, dynamic, block)` →
+  `TextureResource::get(path, tile, force_load, dynamic, block) ->
+  Rc<TextureResource>` (ES defaults `false, false, true, true`); then
+  `init_from_pixels`, `init_from_memory(&[u8])`, `rasterize_at`,
+  `get_source_image_size`, `update_texture_size`, `is_initialized`,
+  `is_tiled`, `get_size() -> Vec2i`, `bind() -> bool`,
+  `TextureResource::get_total_mem_usage()`, `get_total_texture_size()`,
+  `next_bind_generation()` (call once per frame from `Window::render`).
+* `Font::get(size, path)` → `Font::get(size: i32, path: &str) -> Rc<Font>`.
+  Methods take `&self`: `size_text(text, line_spacing)`,
+  `size_code_point`, `build_text_cache(text, offset, color, x_len,
+  alignment, line_spacing) -> TextCache`, `build_text_cache_at(text, x, y,
+  color)` (the 4-argument overload), `render_text_cache(Option<&TextCache>)`,
+  `wrap_text`, `size_wrapped_text`, `get_wrapped_text_cursor_offset(text,
+  x_len, byte_cursor, line_spacing)`, `get_height(line_spacing)`,
+  `get_letter_height`, `get_size`, `get_path`, `Font::get_default_path()`,
+  `Font::get_from_theme(&ThemeElement, properties, Option<&Rc<Font>>) ->
+  Option<Rc<Font>>`, `get_mem_usage`, `Font::get_total_mem_usage()`.
+  ES's default `lineSpacing` is `font::DEFAULT_LINE_SPACING` (1.5).
+  `FONT_SIZE_MEDIUM` → `font::font_size_medium()` (and `_mini`, `_small`,
+  `_large`), `FONT_PATH_REGULAR` → `font::FONT_PATH_REGULAR`.
+* `TextCache::setColor` → `TextCache::set_color(&mut self, color)`;
+  `metrics.size` is public as in ES; `vertex_lists()` exposes the vertices
+  for tests and tools.
+* `Renderer::convertColor` is the identity: renderer vertex colors are ES
+  colors (`0xRRGGBBAA`), backends convert.
+
+## Dependencies
+
+* **FreeType**: `freetype-sys-nopng` 0.24 with its `bundled` feature
+  compiles the FreeType 2.13.2 sources it ships with `cc`, statically, with
+  no system library and without libpng/zlib[^freetype-sys-nopng]. ES's calls
+  are made unchanged (`FT_New_Memory_Face`,
+  `FT_Set_Pixel_Sizes(face, 0, size)`, `FT_Get_Char_Index`,
+  `FT_Load_Char(face, c, FT_LOAD_RENDER)`), so glyph bitmaps, bearings and
+  advances are FreeType's own, and so is every layout ES derives from them.
+  `freetype-sys` (with libpng) was rejected: its bundled libpng includes a
+  `zlib.h` that is missing when cross-compiling. The dependency is not
+  behind a feature flag: text layout is not optional and a pure-Rust
+  rasterizer cannot reproduce FreeType's hinted metrics; it cross-compiles
+  for `armv7-unknown-linux-musleabihf` with `cargo zigbuild` (as `ring`
+  does). `fontdue` was removed. Rendering differences only exist against
+  an ES built with a much older FreeType (different default TrueType
+  interpreter before 2.7).
+* **Images**: `image` with `png`, `jpeg`, `gif`, `bmp` plus `webp`, `tga`
+  and `ico` (pure Rust, small). FreeImage's other formats (TIFF, PSD, PCX,
+  ...) are not supported.
+* **SVG**: `resvg`/`usvg` without default features (no text, no raster
+  images, like nanosvg, which renders neither).
+
+## Deliberate differences
+
+* **Texture data split.** ES shares one mutex-guarded `TextureData` with the
+  loader thread. Here `TextureDataShared` (`Arc`, `Send + Sync`) holds the
+  path, RAM pixels, sizes and status; `TextureData` (`Rc`, main thread)
+  holds the renderer texture (ES's `mTextureID`), the tile flag and the
+  bind generation. The loader thread only ever touches the shared half.
+* **No duplicate pixels after upload.** "VRAM" is a `renderer::Texture`
+  holding the pixels in system memory; keeping ES's RAM copy would double
+  the memory of every displayed image on the DE10-Nano. `uploadAndBind`
+  therefore frees the RAM copy after creating the texture, and an
+  `uploaded` flag stands for `mTextureID != 0` so `loadStatus`,
+  `getVRAMUsage` and the "already initialised" checks behave as in ES (ES
+  only ever releases VRAM and RAM together)[^es-texture-data].
+  `createTexture` also binds the new texture, as GL's does.
+* **SVG rasterization off the lock.** ES holds the texture mutex during
+  `nsvgRasterize`, stalling the main thread's `loadStatus()` polls. Here the
+  rasterization runs unlocked and its result is dropped if `releaseRAM` ran
+  meanwhile (a generation counter), which is what ES's locking achieved.
+* **Loader start-up.** ES's `threadProc` waits on the condition variable
+  without checking the queue and could miss a notification sent before its
+  first wait; harmless with ES's manager built at program start, but this
+  manager is created lazily right before its first load, so the wait loops
+  only while the queue is empty[^es-texture-data-manager].
+* **Recency list.** ES's `std::list` + iterator map becomes a recency stamp
+  per texture with an ordered index: `get()` is `O(log n)`, and eviction
+  walks from the least recently used texture exactly like ES's reverse list
+  walk. The loader queue is a `VecDeque` with linear removal (short queue).
+* **`wrapText` cannot hang.** When the first character of a line is wider
+  than the box and is not whitespace, ES computes a cut of 0 and loops
+  forever; here the line is cut after that character[^es-font].
+* **Null pointers.** Where ES would dereference null (`getGlyph('S')` failing
+  in `buildTextCache`/`getLetterHeight`, `forceLoad` on a non-dynamic
+  texture, `initFromPixels` on a file texture, a null face in
+  `rebuildTextures`) the port uses 0 / skips / logs.
+* `renderTextCache` doesn't copy each vertex list per frame (ES's unused
+  `auto vertexList = *it;`); no allocation happens while rendering text.
+* `MameNames` parses with `roxmltree` through `xml_writer::parse_with`
+  (multi-root documents like pugixml); parse error texts differ.
+* Format detection: TGA, which has no magic number, is recognized from its
+  header like FreeImage's validator. 16-bit PNG channels are reduced by
+  rounding (`image`) where FreeImage truncates (`>> 8`).
+* SVG sizes come from usvg: same 96 DPI units, but files without
+  `width`/`height` and without `viewBox` default to 100x100 instead of
+  nanosvg's shape bounds.
+
+## Preserved quirks
+
+* Images are stored bottom-up (FreeImage scanline order) and SVGs are
+  flipped to match; `ImageComponent` samples `v = 1` at the top of the
+  quad[^es-image-io][^es-image-component].
+* SVG raster size: `sourceHeight` defaults to the SVG height,
+  `sourceWidth = sourceHeight * svgW / svgH`, the bitmap is
+  `round(sourceWidth) x round(sourceHeight)` (half up), drawn at origin with
+  `scale = min(h / svgH, w / svgW)`; straight alpha with nanosvg's
+  defringe, including its `x-1 > 0` / `y-1 > 0` neighbour tests[^nanosvg-rast].
+* SVGs are never deduplicated (`sTextureMap`), other paths are keyed by
+  generic path and tile flag; the map keeps expired weak entries; an empty
+  path gives a private texture registered as reloadable[^es-texture-resource].
+* Eviction: budget `MaxVRAM` MiB (0 = unlimited), compared with
+  `getTotalMemUsage()` (own textures + committed + loaded-but-queued),
+  skipping non-loaded textures; pass 1 spares textures bound in the current
+  or previous generation, pass 2 doesn't[^es-texture-data-manager].
+* `getQueueSize` only counts queued textures that are already loaded;
+  `getTotalSize` only loaded ones.
+* The blank texture is a 5x5 fully transparent checkerboard.
+* `Font::getHeight` is the tallest glyph bitmap seen so far times the line
+  spacing (it grows as new glyphs are loaded); ASCII 32-127 is preloaded.
+* `sizeText` adds the advance of the `'\n'` glyph (the missing glyph, 12px
+  at 32px for the bundled font) to the following line[^es-font].
+* `wrapText` keeps the whitespace at the end of the cut line and measures
+  with `sizeCodePoint`; a line exactly as wide as the box is not wrapped.
+* At most 10 atlases of 2048x512 per font; a glyph that fits nowhere logs
+  and leaves an empty new atlas behind.
+* `getMemUsage` counts atlases at 4 bytes per texel (they are 1 byte alpha
+  textures) plus cached face file sizes; the face cache is cleared after
+  construction and after each `buildTextCache`, not after
+  `rebuildTextures`.
+* Fallback fonts: DejaVuSans, FreeMono, DroidSansFallbackFull, in that
+  order, when present; a missing glyph falls back to the font's own
+  missing glyph.
+* `MameNames` uses binary search over the files' order (they must be sorted
+  by `strcmp`), and stops reading at the first missing or invalid
+  file[^es-mame-names].
+* `TextureData::load` treats any path ending in `.svg` as SVG; ES's
+  `substr(size - 4)` would throw on paths shorter than 4 bytes (here they are
+  not SVGs).
+
+## Verification
+
+* Unit tests: resource lookup order with temporary home / exe / cwd
+  folders, empty files, reloadable unload/reload/pruning; bottom-up rows for
+  PNG, grey PNG, TGA, corrupt and unknown data, `flipPixelsVert`; SVG size
+  math (96 DPI units, requested height, half-up rounding, viewBox scaling),
+  row order, straight alpha and defringe; load status transitions, upload /
+  release cycle, `setSourceSize`; loader queue front priority, loader thread
+  loading and failing; manager recency order, blank fallback, bind
+  generation; texture deduplication (path normalization, tile flag, SVGs
+  not shared), private textures, `rasterizeAt` with `forceLoad`, async size
+  updates, two-pass eviction order with a small budget; FreeType metrics of
+  the bundled font at 32px ('S' 11x25, bearing 1/24, advance 13, max height
+  33), font sharing and memory usage, `findEmpty` packing, `sizeText`
+  newline quirk, `wrapText` edge cases (whitespace cut, no whitespace,
+  exact fit, newlines, multi-byte, over-wide character),
+  `getWrappedTextCursorOffset`, TextCache vertex positions / texture
+  coordinates / colors / metrics, left / center / right alignment per line,
+  atlas unload and rebuild followed by existing TextCaches; MameNames
+  lookups on the bundled files and the sorted-search quirk.
+* `cargo build`, `cargo build --no-default-features`, `cargo test`,
+  `cargo clippy --all-targets -- -D warnings` pass.
+* `CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release --target
+  armv7-unknown-linux-musleabihf --no-default-features` builds, FreeType
+  included.
+
+[^es-resource-manager]: ResourceManager.cpp
+[^es-texture-data]: TextureData.cpp
+[^es-texture-data-manager]: TextureDataManager.cpp
+[^es-texture-resource]: TextureResource.cpp
+[^es-font]: Font.cpp
+[^es-image-io]: ImageIO.cpp
+[^es-image-component]: ImageComponent.cpp
+[^es-mame-names]: MameNames.cpp
+[^nanosvg-rast]: nanosvgrast.h (as vendored by ES)
+[^freetype-sys-nopng]: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
