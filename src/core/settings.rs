@@ -524,6 +524,9 @@ mod tests {
 
     #[test]
     fn default_values() {
+        // `defaults()` reads the process-wide home path, which other tests
+        // change under this lock.
+        let _home = file_system_util::test_home_lock();
         let mut s = defaults();
         assert!(s.get_bool("ShowExit"));
         assert!(!s.get_bool("ParseGamelistOnly"));
@@ -544,6 +547,9 @@ mod tests {
 
     #[test]
     fn unset_keys_are_inserted() {
+        // `defaults()` reads the process-wide home path, which other tests
+        // change under this lock.
+        let _home = file_system_util::test_home_lock();
         let mut s = defaults();
         assert!(!s.get_bool("NoSuchKey"));
         assert!(s.bool_map.contains_key("NoSuchKey"));
@@ -553,6 +559,9 @@ mod tests {
 
     #[test]
     fn save_format_and_round_trip() {
+        // `defaults()` reads the process-wide home path, which other tests
+        // change under this lock.
+        let _home = file_system_util::test_home_lock();
         let dir = tempfile::tempdir().unwrap();
         let path = dir
             .path()
@@ -605,6 +614,9 @@ mod tests {
 
     #[test]
     fn load_backward_compatibility_and_bad_maps() {
+        // `defaults()` reads the process-wide home path, which other tests
+        // change under this lock.
+        let _home = file_system_util::test_home_lock();
         let dir = tempfile::tempdir().unwrap();
         let path = dir
             .path()

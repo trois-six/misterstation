@@ -1657,6 +1657,9 @@ mod tests {
 
     #[test]
     fn path_resolution() {
+        // `~` resolves through the process-wide home path, which other tests
+        // change under this lock.
+        let _home = fs::test_home_lock();
         let dir = Dir::new();
         dir.write("art/logo.png", "x");
         let t = load(
