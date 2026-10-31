@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<gameList>
+	<game>
+		<path>./Super Mario Bros. (World).nes</path>
+		<name>Super Mario Bros.</name>
+		<desc>A plumber saves a princess.</desc>
+		<rating>0.9</rating>
+		<releasedate>19850913T000000</releasedate>
+		<developer>Nintendo</developer>
+		<publisher>Nintendo</publisher>
+		<genre>Platform</genre>
+		<players>2</players>
+		<favorite>true</favorite>
+	</game>
+	<game>
+		<path>./The Legend of Zelda (USA).nes</path>
+		<name>The Legend of Zelda</name>
+		<playcount>3</playcount>
+		<lastplayed>20201024T201500</lastplayed>
+	</game>
+</gameList>

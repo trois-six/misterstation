@@ -1,0 +1,104 @@
+#!/bin/sh
+# Builds the reference EmulationStation (RetroPie fork, the commit
+# MiSTerStation ports) and the differential-test harness compiled from its
+# sources. See docs/es-reference.md.
+#
+#   target/es-reference/src                    pinned ES checkout (+ pugixml)
+#   target/es-reference/src/emulationstation   the ES binary (ES's CMake puts
+#                                              executables in the source tree)
+#   target/es-reference/build                  ES CMake build tree
+#   target/es-reference/harness-build/es-harness  the harness binary
+#   target/es-reference/themes/carbon          pinned RetroPie carbon theme
+#
+# Idempotent: an existing checkout at the right commit is reused and CMake
+# rebuilds only what changed. Environment:
+#   ES_REFERENCE_DIR   output root (default: target/es-reference)
+#   ES_REFERENCE_REPO  ES repository URL or local path (default: GitHub)
+#   ES_REFERENCE_JOBS  parallel build jobs (default: nproc)
+#   ES_REFERENCE_SKIP_ES=1     build only the harness
+#   ES_REFERENCE_SKIP_THEME=1  do not fetch the carbon theme
+#
+# Debian packages: git cmake pkg-config g++ libsdl2-dev libfreeimage-dev
+# libfreetype-dev libcurl4-openssl-dev rapidjson-dev libasound2-dev
+# libgl1-mesa-dev libvlc-dev (plus xvfb to run ES headless).
+set -eu
+cd "$(dirname "$0")/.."
+root_dir=$(pwd)
+
+es_commit=d9efd746a983a382d9fe031b5336317455dd0d4d
+pugixml_commit=ee86beb30e4973f5feffe3ce63bfa4fbadf72f38 # v1.15, ES's submodule
+carbon_commit=b09973e0b0c589cb11fe772c169a6ff5d588b390
+
+out=${ES_REFERENCE_DIR:-$root_dir/target/es-reference}
+repo=${ES_REFERENCE_REPO:-https://github.com/RetroPie/EmulationStation}
+jobs=${ES_REFERENCE_JOBS:-$(nproc)}
+src=$out/src
+patches=$root_dir/tools/es-reference/patches
+
+mkdir -p "$out"
+
+# Fetches one commit of a repository into a directory (shallow when the
+# server allows it).
+fetch_commit() { # dir url commit
+  if [ ! -d "$1/.git" ]; then
+    git init -q "$1"
+    git -C "$1" remote add origin "$2"
+  fi
+  if [ "$(git -C "$1" rev-parse -q --verify HEAD 2>/dev/null || true)" != "$3" ]; then
+    git -C "$1" fetch -q --depth 1 origin "$3" || git -C "$1" fetch -q origin
+    git -C "$1" -c advice.detachedHead=false checkout -q -f "$3"
+  fi
+}
+
+# 1. Sources at the pinned commits, with the build patches applied once.
+stamp=$src/.misterstation-patched
+patch_id=$es_commit
+for p in "$patches"/*.patch; do
+  [ -e "$p" ] && patch_id="$patch_id $(basename "$p"):$(cksum <"$p" | cut -d' ' -f1)"
+done
+if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$patch_id" ]; then
+  fetch_commit "$src" "$repo" "$es_commit"
+  git -C "$src" reset -q --hard "$es_commit"
+  git -C "$src" clean -q -fd -e external/pugixml
+  # The submodule is fetched by commit, whatever .gitmodules says.
+  fetch_commit "$src/external/pugixml" https://github.com/zeux/pugixml "$pugixml_commit"
+  for p in "$patches"/*.patch; do
+    [ -e "$p" ] || continue
+    echo "applying $(basename "$p")"
+    git -C "$src" apply "$p"
+  done
+  echo "$patch_id" >"$stamp"
+fi
+
+# Common CMake configuration: Release, desktop OpenGL 2.1 renderer (the
+# Renderer_GL21 of RetroPie's desktop builds, which MiSTerStation's `gl`
+# feature ports), ES's bundled pugixml (never a system one), no CEC, RPI or
+# OMX. CMAKE_POLICY_VERSION_MINIMUM lets CMake >= 4 configure the old
+# cmake_minimum_required() calls of nanosvg and es-core/es-app.
+set -- -DCMAKE_BUILD_TYPE=Release -DGL=ON -DUSE_GL21=ON \
+  -DCMAKE_DISABLE_FIND_PACKAGE_pugixml=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+
+# 2. The carbon theme (RetroPie's default) for runtime checks.
+if [ "${ES_REFERENCE_SKIP_THEME:-0}" != 1 ]; then
+  fetch_commit "$out/themes/carbon" https://github.com/RetroPie/es-theme-carbon "$carbon_commit"
+  echo "fetched $out/themes/carbon"
+fi
+
+# 3. EmulationStation itself.
+if [ "${ES_REFERENCE_SKIP_ES:-0}" != 1 ]; then
+  if ! { cmake -S "$src" -B "$out/build" "$@" &&
+    cmake --build "$out/build" --target emulationstation -j "$jobs"; } >"$out/build.log" 2>&1; then
+    tail -n 80 "$out/build.log"
+    exit 1
+  fi
+  echo "built $src/emulationstation"
+fi
+
+# 4. The differential harness (ES sources + tools/es-reference/harness).
+if ! { cmake -S "$root_dir/tools/es-reference/harness" -B "$out/harness-build" \
+  -DES_SOURCE_DIR="$src" "$@" &&
+  cmake --build "$out/harness-build" --target es-harness -j "$jobs"; } >"$out/harness-build.log" 2>&1; then
+  tail -n 80 "$out/harness-build.log"
+  exit 1
+fi
+echo "built $out/harness-build/es-harness"
