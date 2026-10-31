@@ -1,1 +1,317 @@
-//! Port of `es-core/src/components/SliderComponent`. TODO: not ported yet.
+//! Port of `es-core/src/components/SliderComponent.{h,cpp}`.
+//!
+//! Used to display/edit a value between some min and max values.
+
+use std::rc::Rc;
+
+use super::image_component::ImageComponent;
+use crate::core::gui_component::{GuiComponent, GuiComponentBase};
+use crate::core::help_prompt::HelpPrompt;
+use crate::core::input_config::{Input, InputConfig};
+use crate::core::math::Transform;
+use crate::core::renderer;
+use crate::core::resources::font::{
+    DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, FONT_PATH_REGULAR, Font, TextCache, font_size_medium,
+};
+
+const MOVE_REPEAT_DELAY: i32 = 500;
+const MOVE_REPEAT_RATE: i32 = 40;
+
+/// `class SliderComponent`.
+pub struct SliderComponent {
+    base: GuiComponentBase,
+
+    min: f32,
+    max: f32,
+    value: f32,
+    single_increment: f32,
+    move_rate: f32,
+    move_accumulator: i32,
+
+    knob: ImageComponent,
+
+    suffix: String,
+    font: Option<Rc<Font>>,
+    value_cache: Option<TextCache>,
+}
+
+impl SliderComponent {
+    /// `SliderComponent(window, min, max, increment, suffix)`: minimum value
+    /// (far left of the slider), maximum value (far right of the slider),
+    /// increment size (how much just pressing L/R moves by), unit to
+    /// display (optional).
+    pub fn new(min: f32, max: f32, increment: f32, suffix: &str) -> Self {
+        debug_assert!((min - max) != 0.0);
+
+        let mut c = Self {
+            base: GuiComponentBase::new(),
+            min,
+            max,
+            // some sane default value
+            value: (max + min) / 2.0,
+            single_increment: increment,
+            move_rate: 0.0,
+            move_accumulator: 0,
+            knob: ImageComponent::new(),
+            suffix: suffix.to_owned(),
+            font: None,
+            value_cache: None,
+        };
+
+        c.knob.set_origin(0.5, 0.5);
+        c.knob.set_image(":/slider_knob.svg", false);
+
+        c.set_size(
+            renderer::get_screen_width() as f32 * 0.15,
+            Font::get(font_size_medium() as i32, FONT_PATH_REGULAR).get_letter_height(),
+        );
+        c
+    }
+
+    /// `setValue(float)`. Hides `GuiComponent::setValue(std::string)` like
+    /// ES (the trait method keeps its default behavior).
+    pub fn set_value(&mut self, value: f32) {
+        self.value = value;
+        if self.value < self.min {
+            self.value = self.min;
+        } else if self.value > self.max {
+            self.value = self.max;
+        }
+
+        self.on_value_changed();
+    }
+
+    /// `getValue()`: the float value (hides `GuiComponent::getValue`).
+    pub fn get_value(&self) -> f32 {
+        self.value
+    }
+
+    /// `onValueChanged`.
+    fn on_value_changed(&mut self) {
+        let size = self.base.size();
+
+        // update suffix textcache
+        if let Some(font) = &self.font {
+            let val = format!("{:.0}{}", self.value, self.suffix);
+            let max = format!("{:.0}{}", self.max, self.suffix);
+
+            let text_size = font.size_text(&max, DEFAULT_LINE_SPACING);
+            let mut cache = font.build_text_cache_at(
+                &val,
+                size.x - text_size.x,
+                (size.y - text_size.y) / 2.0,
+                0x777777FF,
+            );
+            cache.metrics.size.x = text_size.x; // fudge the width
+            self.value_cache = Some(cache);
+        }
+
+        // update knob position/size
+        self.knob.set_resize(0.0, size.y * 0.7);
+        let knob_size = self.knob.get_size();
+        let line_length = size.x
+            - knob_size.x
+            - self
+                .value_cache
+                .as_ref()
+                .map_or(0.0, |c| c.metrics.size.x + 4.0);
+        // ES quirk: `(mValue + mMin) / mMax`, not `(mValue - mMin) / (mMax -
+        // mMin)`: only right for sliders starting at 0.
+        self.knob.set_position(
+            ((self.value + self.min) / self.max) * line_length + knob_size.x / 2.0,
+            size.y / 2.0,
+            0.0,
+        );
+    }
+
+    /// `mKnob`.
+    pub fn knob(&self) -> &ImageComponent {
+        &self.knob
+    }
+
+    /// `mValueCache`.
+    pub fn value_cache(&self) -> Option<&TextCache> {
+        self.value_cache.as_ref()
+    }
+}
+
+impl GuiComponent for SliderComponent {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if config.is_mapped_like("left", input) {
+            if input.value != 0 {
+                self.set_value(self.value - self.single_increment);
+            }
+
+            self.move_rate = if input.value != 0 {
+                -self.single_increment
+            } else {
+                0.0
+            };
+            self.move_accumulator = -MOVE_REPEAT_DELAY;
+            return true;
+        }
+        if config.is_mapped_like("right", input) {
+            if input.value != 0 {
+                self.set_value(self.value + self.single_increment);
+            }
+
+            self.move_rate = if input.value != 0 {
+                self.single_increment
+            } else {
+                0.0
+            };
+            self.move_accumulator = -MOVE_REPEAT_DELAY;
+            return true;
+        }
+
+        // GuiComponent::input
+        for c in &self.base.children {
+            if c.borrow_mut().input(config, input) {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn update(&mut self, delta_time: i32) {
+        if self.move_rate != 0.0 {
+            self.move_accumulator += delta_time;
+            while self.move_accumulator >= MOVE_REPEAT_RATE {
+                self.set_value(self.value + self.move_rate);
+                self.move_accumulator -= MOVE_REPEAT_RATE;
+            }
+        }
+
+        self.base.update_self(delta_time);
+        self.base.update_children(delta_time);
+    }
+
+    fn render(&mut self, parent_trans: &Transform) {
+        let trans = *parent_trans * self.get_transform();
+        renderer::set_matrix(&trans);
+
+        // render suffix
+        if let (Some(cache), Some(font)) = (&self.value_cache, &self.font) {
+            font.render_text_cache(Some(cache));
+        }
+
+        let size = self.base.size();
+        let knob_size = self.knob.get_size();
+        let width = size.x
+            - knob_size.x
+            - self
+                .value_cache
+                .as_ref()
+                .map_or(0.0, |c| c.metrics.size.x + 4.0);
+
+        //render line
+        let line_width = 2.0;
+        renderer::draw_rect(
+            knob_size.x / 2.0,
+            size.y / 2.0 - line_width / 2.0,
+            width,
+            line_width,
+            0x777777FF,
+            0x777777FF,
+        );
+
+        //render knob
+        self.knob.render(&trans);
+
+        self.base.render_children(&trans);
+    }
+
+    fn on_size_changed(&mut self) {
+        if !self.suffix.is_empty() {
+            self.font = Some(Font::get(self.base.size().y as i32, FONT_PATH_LIGHT));
+        }
+
+        self.on_value_changed();
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        vec![("left/right".to_owned(), "change".to_owned())]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::backend::keycodes::{SDLK_LEFT, SDLK_RIGHT};
+    use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
+
+    fn key(id: i32, value: i32) -> Input {
+        Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, true)
+    }
+
+    fn keyboard() -> InputConfig {
+        let c = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
+        c.map_input("left", key(SDLK_LEFT, 1));
+        c.map_input("right", key(SDLK_RIGHT, 1));
+        c
+    }
+
+    #[test]
+    fn steps_clamps_and_repeats() {
+        crate::core::components::test_util::screen();
+        let cfg = keyboard();
+        let mut s = SliderComponent::new(0.0, 100.0, 5.0, "%");
+        assert_eq!(s.get_value(), 50.0);
+        assert!(s.input(&cfg, key(SDLK_RIGHT, 1)));
+        assert_eq!(s.get_value(), 55.0);
+        // 500ms delay, then one step every 40ms
+        s.update(499);
+        assert_eq!(s.get_value(), 55.0);
+        s.update(1 + 40);
+        assert_eq!(s.get_value(), 60.0);
+        s.update(1000);
+        assert_eq!(s.get_value(), 100.0);
+        assert!(s.input(&cfg, key(SDLK_RIGHT, 0)));
+        s.update(1000);
+        assert_eq!(s.get_value(), 100.0);
+        assert!(s.input(&cfg, key(SDLK_LEFT, 1)));
+        assert_eq!(s.get_value(), 95.0);
+        s.set_value(-3.0);
+        assert_eq!(s.get_value(), 0.0);
+        // the trait getValue is untouched (hidden, not overridden)
+        assert_eq!(GuiComponent::get_value(&s), "");
+        assert_eq!(
+            s.get_help_prompts(),
+            vec![("left/right".into(), "change".into())]
+        );
+    }
+
+    #[test]
+    fn knob_and_suffix_layout() {
+        crate::core::components::test_util::screen();
+        let mut s = SliderComponent::new(0.0, 100.0, 1.0, "%");
+        s.set_size(200.0, 20.0);
+        s.set_value(50.0);
+        let font = Font::get(20, FONT_PATH_LIGHT);
+        let max_size = font.size_text("100%", 1.5);
+        let cache = s.value_cache().unwrap();
+        assert_eq!(cache.metrics.size.x, max_size.x);
+        assert_eq!(s.knob().get_size().y, 14.0);
+        let knob = s.knob().get_size();
+        let line = 200.0 - knob.x - (max_size.x + 4.0);
+        let pos = s.knob().get_position();
+        assert_eq!(pos.x, 0.5 * line + knob.x / 2.0);
+        assert_eq!(pos.y, 10.0);
+
+        // ES quirk: (value + min) / max
+        let mut q = SliderComponent::new(10.0, 20.0, 1.0, "");
+        q.set_size(100.0, 20.0);
+        q.set_value(10.0);
+        assert!(q.value_cache().is_none());
+        let knob = q.knob().get_size();
+        let line = 100.0 - knob.x;
+        assert_eq!(q.knob().get_position().x, line + knob.x / 2.0);
+    }
+}

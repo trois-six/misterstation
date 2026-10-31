@@ -1,1 +1,282 @@
-//! Port of `es-core/src/components/ButtonComponent`. TODO: not ported yet.
+//! Port of `es-core/src/components/ButtonComponent.{h,cpp}`.
+
+use std::rc::Rc;
+
+use super::nine_patch_component::NinePatchComponent;
+use crate::core::gui_component::{GuiComponent, GuiComponentBase};
+use crate::core::help_prompt::HelpPrompt;
+use crate::core::input_config::{Input, InputConfig};
+use crate::core::math::{Transform, Vec2, Vec3};
+use crate::core::renderer;
+use crate::core::resources::font::{
+    DEFAULT_LINE_SPACING, FONT_PATH_REGULAR, Font, TextCache, font_size_medium,
+};
+use crate::core::utils::string_util;
+
+/// `std::function<void()>` of a button: shared, because ES copies it
+/// (`getPressedFunc`, e.g. `GuiMsgBox`'s accelerator).
+pub type PressedFunc = Rc<dyn Fn()>;
+
+/// `class ButtonComponent`.
+pub struct ButtonComponent {
+    base: GuiComponentBase,
+
+    font: Rc<Font>,
+    pressed_func: Option<PressedFunc>,
+
+    focused: bool,
+    enabled: bool,
+    text_color_focused: u32,
+    text_color_unfocused: u32,
+
+    text: String,
+    help_text: String,
+    text_cache: Option<TextCache>,
+    /// The color last applied to `text_cache` (ES recolors it every frame).
+    text_cache_color: u32,
+    r#box: NinePatchComponent,
+}
+
+impl ButtonComponent {
+    /// `ButtonComponent(window, text, helpText, func)`.
+    pub fn new(text: &str, help_text: &str, func: Option<PressedFunc>) -> Self {
+        let mut c = Self {
+            base: GuiComponentBase::new(),
+            font: Font::get(font_size_medium() as i32, FONT_PATH_REGULAR),
+            pressed_func: None,
+            focused: false,
+            enabled: true,
+            text_color_focused: 0xFFFFFFFF,
+            text_color_unfocused: 0x777777FF,
+            text: String::new(),
+            help_text: String::new(),
+            text_cache: None,
+            text_cache_color: 0,
+            r#box: NinePatchComponent::new(":/button.png"),
+        };
+        c.set_pressed_func(func);
+        c.set_text(text, help_text);
+        c.update_image();
+        c
+    }
+
+    /// `setPressedFunc`.
+    pub fn set_pressed_func(&mut self, f: Option<PressedFunc>) {
+        self.pressed_func = f;
+    }
+
+    /// `setText`.
+    pub fn set_text(&mut self, text: &str, help_text: &str) {
+        self.text = string_util::to_upper(text);
+        self.help_text = help_text.to_owned();
+
+        let color = self.get_cur_text_color();
+        let cache = self.font.build_text_cache_at(&self.text, 0.0, 0.0, color);
+        let cache_size = cache.metrics.size;
+        self.text_cache = Some(cache);
+        self.text_cache_color = color;
+
+        let min_width = self.font.size_text("DELETE", DEFAULT_LINE_SPACING).x + 12.0;
+        let width = cache_size.x + 12.0;
+        self.set_size(
+            if width > min_width { width } else { min_width },
+            cache_size.y,
+        );
+
+        self.update_help_prompts();
+    }
+
+    /// `getText`.
+    pub fn get_text(&self) -> &str {
+        &self.text
+    }
+
+    /// `getPressedFunc`.
+    pub fn get_pressed_func(&self) -> Option<PressedFunc> {
+        self.pressed_func.clone()
+    }
+
+    /// `setEnabled`.
+    pub fn set_enabled(&mut self, enabled: bool) {
+        self.enabled = enabled;
+        self.update_image();
+    }
+
+    /// `updateImage`.
+    fn update_image(&mut self) {
+        if !self.enabled || self.pressed_func.is_none() {
+            self.r#box.set_image_path(":/button_filled.png");
+            self.r#box.set_center_color(0x770000FF);
+            self.r#box.set_edge_color(0x770000FF);
+            return;
+        }
+
+        self.r#box.set_center_color(0xFFFFFFFF);
+        self.r#box.set_edge_color(0xFFFFFFFF);
+        self.r#box.set_image_path(if self.focused {
+            ":/button_filled.png"
+        } else {
+            ":/button.png"
+        });
+    }
+
+    /// `getCurTextColor`.
+    fn get_cur_text_color(&self) -> u32 {
+        if !self.focused {
+            self.text_color_unfocused
+        } else {
+            self.text_color_focused
+        }
+    }
+
+    /// `mBox`.
+    pub fn nine_patch(&self) -> &NinePatchComponent {
+        &self.r#box
+    }
+}
+
+impl GuiComponent for ButtonComponent {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn on_size_changed(&mut self) {
+        let size = self.base.size();
+        self.r#box.fit_to(size, Vec3::ZERO, Vec2::new(-32.0, -32.0));
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if config.is_mapped_to("a", input) && input.value != 0 {
+            if self.enabled {
+                if let Some(f) = self.pressed_func.clone() {
+                    f();
+                }
+            }
+            return true;
+        }
+
+        // GuiComponent::input
+        for c in &self.base.children {
+            if c.borrow_mut().input(config, input) {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn render(&mut self, parent_trans: &Transform) {
+        let mut trans = *parent_trans * self.get_transform();
+
+        self.r#box.render(&trans);
+
+        let size = self.base.size();
+        let color = self.get_cur_text_color();
+        if let Some(cache) = &mut self.text_cache {
+            let center_offset = Vec3::new(
+                (size.x - cache.metrics.size.x) / 2.0,
+                (size.y - cache.metrics.size.y) / 2.0,
+                0.0,
+            );
+            trans.translate(center_offset);
+
+            renderer::set_matrix(&trans);
+            // ES sets the color every frame; only the changes matter.
+            if self.text_cache_color != color {
+                cache.set_color(color);
+                self.text_cache_color = color;
+            }
+            self.font.render_text_cache(Some(cache));
+            trans.translate(-center_offset);
+        }
+
+        self.base.render_children(&trans);
+    }
+
+    fn on_focus_gained(&mut self) {
+        self.focused = true;
+        self.update_image();
+    }
+
+    fn on_focus_lost(&mut self) {
+        self.focused = false;
+        self.update_image();
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        vec![(
+            "a".to_owned(),
+            if self.help_text.is_empty() {
+                self.text.clone()
+            } else {
+                self.help_text.clone()
+            },
+        )]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+    use crate::core::backend::keycodes::{SDLK_a, SDLK_b};
+    use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
+
+    fn keyboard() -> InputConfig {
+        let c = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
+        c.map_input(
+            "a",
+            Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_a, 1, true),
+        );
+        c
+    }
+
+    fn key(id: i32, value: i32) -> Input {
+        Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, true)
+    }
+
+    #[test]
+    fn size_text_and_help() {
+        crate::core::components::test_util::screen();
+        let b = ButtonComponent::new("ok", "", None);
+        assert_eq!(b.get_text(), "OK");
+        let font = Font::get(font_size_medium() as i32, FONT_PATH_REGULAR);
+        let min = font.size_text("DELETE", 1.5).x + 12.0;
+        let ok = font.size_text("OK", 1.5);
+        assert_eq!(b.get_size(), Vec2::new(min.max(ok.x + 12.0), ok.y));
+        let mut b = b;
+        assert_eq!(b.get_help_prompts(), vec![("a".into(), "OK".into())]);
+        b.set_text("save", "save changes");
+        assert_eq!(
+            b.get_help_prompts(),
+            vec![("a".into(), "save changes".into())]
+        );
+        // the box is fitted around the button with a -32 padding
+        assert_eq!(
+            b.nine_patch().get_size(),
+            b.get_size() + Vec2::new(-32.0, -32.0) + Vec2::new(32.0, 32.0)
+        );
+    }
+
+    #[test]
+    fn a_presses_when_enabled() {
+        crate::core::components::test_util::screen();
+        let count = Rc::new(Cell::new(0));
+        let c = count.clone();
+        let mut b = ButtonComponent::new("go", "", Some(Rc::new(move || c.set(c.get() + 1))));
+        let cfg = keyboard();
+        assert!(b.input(&cfg, key(SDLK_a, 1)));
+        assert_eq!(count.get(), 1);
+        // release: not consumed
+        assert!(!b.input(&cfg, key(SDLK_a, 0)));
+        assert!(!b.input(&cfg, key(SDLK_b, 1)));
+        b.set_enabled(false);
+        // consumed but not pressed
+        assert!(b.input(&cfg, key(SDLK_a, 1)));
+        assert_eq!(count.get(), 1);
+        assert!(b.get_pressed_func().is_some());
+    }
+}

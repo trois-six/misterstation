@@ -1,1 +1,153 @@
-//! Port of `es-core/src/components/SwitchComponent`. TODO: not ported yet.
+//! Port of `es-core/src/components/SwitchComponent.{h,cpp}`.
+//!
+//! A very simple "on/off" switch.
+//! Should hopefully be switched to use images instead of text in the future.
+
+use super::image_component::ImageComponent;
+use crate::core::gui_component::{GuiComponent, GuiComponentBase};
+use crate::core::help_prompt::HelpPrompt;
+use crate::core::input_config::{Input, InputConfig};
+use crate::core::math::Transform;
+use crate::core::resources::font::{FONT_PATH_REGULAR, Font, font_size_medium};
+
+/// `class SwitchComponent`.
+pub struct SwitchComponent {
+    base: GuiComponentBase,
+    image: ImageComponent,
+    state: bool,
+}
+
+impl SwitchComponent {
+    /// `SwitchComponent(window, state)`.
+    ///
+    /// ES quirk: the image starts as `:/off.svg` whatever `state` is; it
+    /// follows the state from the first change.
+    pub fn new(state: bool) -> Self {
+        let mut c = Self {
+            base: GuiComponentBase::new(),
+            image: ImageComponent::new(),
+            state,
+        };
+        c.image.set_image(":/off.svg", false);
+        c.image.set_resize(
+            0.0,
+            Font::get(font_size_medium() as i32, FONT_PATH_REGULAR).get_letter_height(),
+        );
+        let size = c.image.get_size();
+        c.base.set_size_raw(size);
+        c
+    }
+
+    /// `getState`.
+    pub fn get_state(&self) -> bool {
+        self.state
+    }
+
+    /// `setState`.
+    pub fn set_state(&mut self, state: bool) {
+        self.state = state;
+        self.on_state_changed();
+    }
+
+    /// `onStateChanged`.
+    fn on_state_changed(&mut self) {
+        self.image
+            .set_image(if self.state { ":/on.svg" } else { ":/off.svg" }, false);
+    }
+
+    /// `mImage`.
+    pub fn image(&self) -> &ImageComponent {
+        &self.image
+    }
+}
+
+impl Default for SwitchComponent {
+    fn default() -> Self {
+        Self::new(false)
+    }
+}
+
+impl GuiComponent for SwitchComponent {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn on_size_changed(&mut self) {
+        let size = self.base.size();
+        self.image.set_size_v(size);
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if config.is_mapped_to("a", input) && input.value != 0 {
+            self.state = !self.state;
+            self.on_state_changed();
+            return true;
+        }
+
+        false
+    }
+
+    fn render(&mut self, parent_trans: &Transform) {
+        let trans = *parent_trans * self.get_transform();
+
+        self.image.render(&trans);
+
+        self.base.render_children(&trans);
+    }
+
+    fn get_value(&self) -> String {
+        if self.state { "true" } else { "false" }.to_owned()
+    }
+
+    fn set_value(&mut self, statestring: &str) {
+        self.state = statestring == "true";
+        self.on_state_changed();
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        vec![("a".to_owned(), "change".to_owned())]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::backend::keycodes::{SDLK_a, SDLK_b};
+    use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
+    use crate::core::math::Vec2;
+
+    fn key(id: i32, value: i32) -> Input {
+        Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, true)
+    }
+
+    #[test]
+    fn toggles_on_a_and_reports_value() {
+        crate::core::components::test_util::screen();
+        let cfg = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
+        cfg.map_input("a", key(SDLK_a, 1));
+
+        let mut s = SwitchComponent::new(true);
+        // the image is sized from the medium font letter height
+        let h = Font::get(font_size_medium() as i32, FONT_PATH_REGULAR).get_letter_height();
+        assert_eq!(s.get_size().y, h);
+        assert_eq!(s.get_size(), s.image().get_size());
+        assert_eq!(s.get_value(), "true");
+
+        assert!(!s.input(&cfg, key(SDLK_b, 1)));
+        assert!(!s.input(&cfg, key(SDLK_a, 0)));
+        assert!(s.input(&cfg, key(SDLK_a, 1)));
+        assert!(!s.get_state());
+        assert_eq!(s.get_value(), "false");
+        s.set_value("true");
+        assert!(s.get_state());
+        s.set_value("yes");
+        assert!(!s.get_state());
+        assert_eq!(s.get_help_prompts(), vec![("a".into(), "change".into())]);
+
+        s.set_size(40.0, 20.0);
+        assert_eq!(s.image().get_size(), Vec2::new(40.0, 20.0));
+    }
+}
