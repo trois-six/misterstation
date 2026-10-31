@@ -15,6 +15,9 @@ sources:
   - id: core-utils
     resource: /porting/core-utils.md
     title: Core utilities porting notes
+  - id: core-theme
+    resource: /porting/core-theme.md
+    title: ThemeData porting notes
   - id: mister
     resource: /porting/mister.md
     title: MiSTer integration porting notes
@@ -38,6 +41,14 @@ sources:
 | Window icon embedded in the binary[^backend-sdl-gl] | Loaded from `:/window_icon_256.png` through `ResourceManager` | Use `ResourceManager` once ported (wave 2) |
 | GL font atlas re-uploaded whole once per frame on change[^backend-sdl-gl] | `glTexSubImage2D` per glyph | Track dirty rectangles in `Texture` if profiling shows a cost |
 
+# Themes
+
+| Gap | ES behavior | Fix |
+|---|---|---|
+| `ThemeData` copies `ResourceManager::fileExists` / `getResourcePath` as private helpers[^core-theme] | Calls `ResourceManager` | Switch to `core::resources::resource_manager` once merged (wave 2) |
+| `make_extras` needs factories registered for `image` and `text`[^core-theme] | Instantiates `ImageComponent` / `TextComponent` directly | ImageComponent/TextComponent ports call `register_extra_factory`; startup registers them before theming (wave 3) |
+| Unknown extra element types are logged and skipped[^core-theme] | Null-pointer crash | Kept as a deliberate safety deviation |
+
 # Input
 
 | Gap | ES behavior | Fix |
@@ -57,3 +68,4 @@ sources:
 [^backend-native]: Native backend porting notes
 [^core-utils]: Core utilities porting notes
 [^mister]: MiSTer integration porting notes
+[^core-theme]: ThemeData porting notes

@@ -1,6 +1,8 @@
 # Directory Update Log
 
 ## 2026-10-31
+* **Creation**: Added the [ThemeData porting notes](/porting/core-theme.md).
+* **Update**: Added ThemeData follow-ups to the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [open porting follow-ups](/porting/follow-ups.md) backlog.
 * **Creation**: Added the [MiSTer integration guide](/MISTER.md) and its [porting notes](/porting/mister.md).
 * **Creation**: Added the [core utilities porting notes](/porting/core-utils.md).
