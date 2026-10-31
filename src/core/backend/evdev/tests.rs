@@ -505,6 +505,7 @@ fn empty_source() -> (tempfile::TempDir, EvdevEventSource) {
         input_dir: dir.path().to_path_buf(),
         sys_class_input: dir.path().join("sys"),
         keyboards: true,
+        ignored_names: Vec::new(),
     };
     let src = EvdevEventSource::new(opts);
     (dir, src)

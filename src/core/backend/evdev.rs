@@ -1290,6 +1290,12 @@ pub struct EvdevOptions {
     pub sys_class_input: PathBuf,
     /// Read keyboards (off when a window system provides the keyboard).
     pub keyboards: bool,
+    /// Devices skipped entirely, by exact `EVIOCGNAME`. Not an SDL feature:
+    /// on MiSTer, Main_MiSTer's uinput keyboard replays gamepad d-pads as
+    /// arrow keys while the Linux framebuffer is shown, which would deliver
+    /// every press twice, and our own uinput keyboard only sends F9/F12 to
+    /// Main.
+    pub ignored_names: Vec<String>,
 }
 
 impl Default for EvdevOptions {
@@ -1298,9 +1304,15 @@ impl Default for EvdevOptions {
             input_dir: PathBuf::from("/dev/input"),
             sys_class_input: PathBuf::from("/sys/class/input"),
             keyboards: true,
+            ignored_names: vec![MISTER_UINPUT_NAME.to_owned(), MISTERSTATION_UINPUT_NAME.to_owned()],
         }
     }
 }
+
+/// `UINPUT_NAME` of Main_MiSTer (`input.cpp`).
+pub const MISTER_UINPUT_NAME: &str = "MiSTer virtual input";
+/// Name of the uinput keyboard `app::mister::framebuffer` creates.
+pub const MISTERSTATION_UINPUT_NAME: &str = "MiSTerStation virtual keyboard";
 
 /// SDL's event queue fed by evdev keyboards and joysticks.
 pub struct EvdevEventSource {
@@ -1458,6 +1470,9 @@ impl EvdevEventSource {
         let Some(caps) = DeviceCaps::read(fd.as_raw_fd()) else {
             return;
         };
+        if self.opts.ignored_names.iter().any(|n| n.as_bytes() == caps.name.as_slice()) {
+            return;
+        }
         if let Some((name, guid)) = identify_joystick(&caps) {
             drop(fd);
             let instance_id = NEXT_INSTANCE_ID.fetch_add(1, Ordering::Relaxed);

@@ -293,10 +293,10 @@ pub struct VirtualKeyboard {
 }
 
 /// Name of MiSTerStation's virtual keyboard.
-pub const KEYBOARD_NAME: &str = "MiSTerStation virtual keyboard";
+pub const KEYBOARD_NAME: &str = crate::core::backend::evdev::MISTERSTATION_UINPUT_NAME;
 /// Name of Main's own uinput device (it translates pads into arrow keys
 /// while the fb is shown); input backends should ignore it, and ours.
-pub const MAIN_UINPUT_NAME: &str = "MiSTer virtual input";
+pub const MAIN_UINPUT_NAME: &str = crate::core::backend::evdev::MISTER_UINPUT_NAME;
 
 impl VirtualKeyboard {
     /// Creates the device and waits for its `/dev/input/eventN` node.
