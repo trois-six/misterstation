@@ -1,0 +1,203 @@
+---
+type: Porting Notes
+title: Base components, HelpStyle and Window
+description: How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
+tags: [porting, es-core, components, window, help, theme]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T21:45:00Z }
+sources:
+  - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
+  - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
+  - { id: es-text, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/TextComponent.cpp, title: TextComponent.cpp }
+  - { id: es-animated, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/AnimatedImageComponent.cpp, title: AnimatedImageComponent.cpp }
+  - { id: es-busy, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/BusyComponent.cpp, title: BusyComponent.cpp }
+  - { id: es-button, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ButtonComponent.cpp, title: ButtonComponent.cpp }
+  - { id: es-switch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/SwitchComponent.cpp, title: SwitchComponent.cpp }
+  - { id: es-slider, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/SliderComponent.cpp, title: SliderComponent.cpp }
+  - { id: es-help, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/HelpComponent.cpp, title: HelpComponent.cpp }
+  - { id: es-grid, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ComponentGrid.cpp, title: ComponentGrid.cpp }
+  - { id: es-help-style, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/HelpStyle.cpp, title: HelpStyle.cpp }
+  - { id: es-window, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Window.cpp, title: Window.cpp }
+  - { id: es-texture-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureData.cpp, title: TextureData.cpp }
+---
+
+# Base components, HelpStyle and Window: porting notes
+
+Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Every function of each ES file is ported in ES's order with ES's comments;
+quirks are kept and marked `// ES quirk:` in the code. Vertex arrays and
+text caches are rebuilt only where ES rebuilds them (property changes),
+never per frame.
+
+## Module mapping
+
+| ES | Rust |
+|---|---|
+| `components/ImageComponent` | `core::components::image_component::ImageComponent` |
+| `components/NinePatchComponent` | `core::components::nine_patch_component::NinePatchComponent` |
+| `components/TextComponent` | `core::components::text_component::TextComponent` |
+| `components/AnimatedImageComponent` (+ `AnimationFrame`, `AnimationDef`) | `core::components::animated_image_component` |
+| `components/BusyComponent` | `core::components::busy_component::BusyComponent` |
+| `components/ButtonComponent` | `core::components::button_component::ButtonComponent` (`PressedFunc = Rc<dyn Fn()>`) |
+| `components/SwitchComponent` | `core::components::switch_component::SwitchComponent` |
+| `components/SliderComponent` | `core::components::slider_component::SliderComponent` |
+| `components/HelpComponent` | `core::components::help_component::HelpComponent` (+ `CellGrid`, see below) |
+| `HelpStyle` | `core::help_style::HelpStyle` |
+| `Window` (render/lifecycle half) | `core::window` + `core::window_impl` |
+
+## Public API
+
+Constructors follow ES's overloads (suffix `_ex` for the full form):
+
+* `ImageComponent::new()` / `new_ex(force_load, dynamic)`; `set_image(path,
+  tile)`, `set_image_data(&[u8], tile)` (ES `setImage(const char*, size_t,
+  bool)`), `set_image_texture(Option<Rc<TextureResource>>)`,
+  `set_image_async(path, tile)`, `set_default_image`, `set_resize[_v]`,
+  `set_max_size[_v]`, `set_min_size[_v]`, `crop_left/top/right/bot`,
+  `crop`, `uncrop`, `set_color_shift`, `set_color_shift_end`,
+  `set_color_gradient_horizontal`, `set_flip_x/y`,
+  `set_rotate_by_target_size`, `get_texture_size`, `has_image`,
+  `get_texture`, `is_async_pending`[^es-image].
+* `NinePatchComponent::new(path)` / `new_ex(path, edge, center)`;
+  `fit_to(size, position, padding)`, `set_image_path`, `set_edge_color`,
+  `set_center_color`, `get/set_corner_size` (`set_corner_size_v` truncates
+  a `Vec2` like ES's inline overload)[^es-ninepatch].
+* `TextComponent::new()` / `new_ex(text, font, color, align, pos, size,
+  bgcolor)` / `with_text(text, font, color, align)`; `set_font`,
+  `set_uppercase`, `set_text`, `set_color`, `set_horizontal_alignment`,
+  `set_vertical_alignment`, `set_line_spacing`, `set_background_color`,
+  `set_render_background`, `get_font`, `on_text_changed`[^es-text].
+* `AnimatedImageComponent::new()`, `load(&AnimationDef)`, `reset()`.
+* `BusyComponent::new()`, `reset()`.
+* `ButtonComponent::new(text, help_text, Option<PressedFunc>)`;
+  `set_pressed_func`, `set_enabled`, `set_text(text, help_text)`,
+  `get_text`, `get_pressed_func`[^es-button].
+* `SwitchComponent::new(state)`; `get_state`, `set_state`, trait
+  `get_value`/`set_value` (`"true"`/`"false"`).
+* `SliderComponent::new(min, max, increment, suffix)`; inherent
+  `set_value(f32)` / `get_value() -> f32`, which hide the trait's string
+  `getValue`/`setValue` exactly like ES's overloads hide the virtual ones.
+* `HelpComponent::new()`, `clear_prompts`, `set_prompts`, `set_style`.
+* `HelpStyle::new()`, `apply_theme(theme, view)`[^es-help-style].
+
+## Theme extras
+
+`ThemeData::makeExtras` creates `ImageComponent` / `TextComponent`
+directly in ES. Here `image_component::register_theme_extra()` and
+`text_component::register_theme_extra()` register the factories with
+`theme_data::register_extra_factory`; `components::register_theme_extras()`
+calls both, and `window::init()` calls it, so any startup that initialises
+the window before loading themes (ES's order) is wired. Code that themes
+without `window::init()` (tools, tests) calls
+`components::register_theme_extras()` itself.
+
+## Window
+
+* **Renderer split**: ES's `Window::init` starts with `Renderer::init()`
+  and `deinit` ends with `Renderer::deinit()`. The platform layer owns the
+  display here: it calls `renderer::init(geometry, backend)` before
+  `window::init()` (which logs `Renderer failed to initialize!` and returns
+  false when no backend is installed) and `renderer::deinit()` after
+  `window::deinit()`[^es-window].
+* `init`: `resource_manager::reload_all()`, default fonts (small, medium,
+  large), theme extras, background overlay `:/scroll_gradient.png` resized
+  to the screen, then the top GUI's help prompts are refreshed.
+* `input`: screensaver controls, wake-up, `cancelScreenSaver` on a press,
+  `Debug` keyboard toggles (Ctrl-G `DebugGrid`, Ctrl-T `DebugText`, Ctrl-I
+  `DebugImage`, left Ctrl through `input_manager::get_mod_state()`), then
+  the top GUI.
+* `update`: `normalizeNextUpdate`, average delta time over 500 ms windows,
+  the `DrawFramerate` text (fps, frame time, font/texture memory), time
+  since last input, top GUI, screensaver.
+* `render`: bottom GUI, background overlay + top GUI when different, help
+  prompts (unless rendered early), framerate text, screensaver start,
+  screensaver render, info popup, sleep, then
+  `TextureResource::next_bind_generation()`.
+* `render_loading_screen(text, percent, opacity)` (ES defaults `-1.0, 255`),
+  `render_help_prompts_early`, `set_help_prompts` (dedup / merge / sort in
+  `merge_help_prompts`), `start_screen_saver`, `cancel_screen_saver`,
+  `render_screen_saver`, sleep / wake with the `sleep`, `wake`,
+  `screensaver-start`, `screensaver-stop` script events.
+* `mHelp` and `mBackgroundOverlay`, created in ES's constructor, are
+  created on first use.
+
+## Deliberate differences
+
+| Item | ES | Rust | Why |
+|---|---|---|---|
+| `ComponentGrid` in `HelpComponent` / `BusyComponent` | `ComponentGrid` | `help_component::CellGrid`: the subset they use (percent columns/rows, centered cells, resize, `DebugGrid` separators, update/render, cursor-cell input/focus) with ES's arithmetic | `ComponentGrid` is ported in a later wave[^es-grid] |
+| Null dereferences | `NinePatchComponent::updateColors` without vertices, `HelpComponent::setOpacity` without grid, `HelpComponent::updateGrid` without font | no-ops (a log for the missing font) | safety; the visible result is the same as the normal path |
+| `renderLoadingScreen` before `init` | `std::out_of_range` (`mDefaultFonts.at(1)`) | logs and skips the text | safety |
+| `TextComponent(window)` opacities | `mColorOpacity`/`mBgColorOpacity` uninitialized | `0xFF` / `0x00` (the alphas of the initial colors) | undefined behavior can't be reproduced |
+| `AnimationFrame::path` | `const char*`, may be `NULL` (then UB) | `&'static str` | no null strings |
+| `ButtonComponent::render` | `mTextCache->setColor` every frame | only when the color changed | same output, no per-frame vertex loop |
+| `NinePatchComponent` vertices | `new Vertex[54]` per rebuild | inline array | no allocation |
+| `TextComponent` derived classes | virtual `onTextChanged` | `set_text_provider` hook run first by `on_text_changed` | lets `DateTimeComponent` keep its override |
+
+## ES quirks kept
+
+* `ImageComponent::applyTheme` passes `properties ^ SIZE` to the base:
+  without `SIZE` in `properties`, `SIZE` is turned *on* for the base
+  `<size>`[^es-image].
+* `rasterizeAt` overwrites the source size of shared (cached) textures, so
+  a second component using the same PNG sizes itself from the first one's
+  rendered size; a tiled image with no target rasterizes at 0x0, which
+  zeroes the source size and stops later resizes.
+* Textures created with `initFromPixels` have no source size
+  (`TextureData::initFromRGBA` doesn't set it), so an `ImageComponent`
+  never sizes itself from them[^es-texture-data].
+* Crop setters don't rebuild the vertices; a `setMinSize` crop stays after
+  switching back to `setResize`.
+* `ImageComponent::setOpacity` doesn't propagate to children.
+* `NinePatchComponent::updateColors`'s center loop never runs: the center
+  uses the edge color[^es-ninepatch].
+* `TextComponent::onTextChanged` builds the cache with the component
+  opacity as alpha, not the color's alpha[^es-text].
+* `AnimatedImageComponent::update` subtracts the duration of the frame it
+  switches *to*; `render` uses `getTransform() * trans` (swapped operands),
+  ignores visibility and children; `update` doesn't call the base[^es-animated].
+* `SwitchComponent` always starts with `:/off.svg`, whatever the initial
+  state[^es-switch].
+* `SliderComponent` places the knob at `(value + min) / max`[^es-slider].
+* `Window::setHelpPrompts` sorts with `aVal > bVal` (the reverse of its
+  comment: select, start, r, l, y, x, b, a, left/right, up/down, dpad),
+  unknown buttons rank 0; a dpad prompt whose action matches a non-dpad
+  prompt turns that prompt into `up/down/left/right`, while up/down and
+  left/right with the same action are not merged. libstdc++'s `std::sort`
+  is an insertion sort (stable) for the few prompts of a screen; the Rust
+  sort is stable too[^es-window].
+* `renderLoadingScreen` uses integer halves of the screen width.
+
+## Follow-ups
+
+| Gap | Fix |
+|---|---|
+| `CellGrid` stands in for `ComponentGrid` | Switch `HelpComponent` and `BusyComponent` to `ComponentGrid` once ported, then delete `CellGrid` |
+| Screen size is process-wide (`renderer::set_screen_size`) and the renderer tests install 8x8 screens, which makes `FONT_SIZE_*` 0 in parallel tests | Component tests call `test_util::screen()` first; make the size thread-local or serialize the renderer tests |
+| `DateTimeComponent` must install its display string with `TextComponent::set_text_provider` | Done by its port |
+
+## Verification
+
+Characterization tests cover: image resize / maxSize / minSize / crop /
+flip / tile vertex and texture coordinates, colors, gradient, opacity and
+fade-in, render geometry and `DebugImage`, theming and the extras factory;
+text autosize, wrapping, abbreviation, uppercase, alignment offsets,
+`DebugText`, opacity and theming; nine-patch layout through the button;
+button, switch and slider input; animation frame timing; busy and help
+grid layout; help-prompt merge/sort; window input routing, sleep, wake,
+screensaver, debug toggles, update timing, render layering and the loading
+screen layout. `cargo build`, `cargo build --no-default-features`,
+`cargo test`, `cargo clippy --all-targets -- -D warnings` and the ARMv7
+`cargo zigbuild` pass.
+
+[^es-image]: ImageComponent.cpp
+[^es-ninepatch]: NinePatchComponent.cpp
+[^es-text]: TextComponent.cpp
+[^es-animated]: AnimatedImageComponent.cpp
+[^es-button]: ButtonComponent.cpp
+[^es-switch]: SwitchComponent.cpp
+[^es-slider]: SliderComponent.cpp
+[^es-grid]: ComponentGrid.cpp
+[^es-help-style]: HelpStyle.cpp
+[^es-window]: Window.cpp
+[^es-texture-data]: TextureData.cpp
