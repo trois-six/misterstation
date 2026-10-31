@@ -218,10 +218,19 @@ fn meta_data() {
         let mut md = MetaDataList::new(GameMetadata);
         md.set("rating", n);
         md.set("playcount", n);
-        diff.eq(
+        // ES's atoi is `(int)strtol`: out of the int range, the result
+        // depends on sizeof(long) (the x86-64 harness wraps, ES on a 32-bit
+        // ARM saturates like the port built for it)
+        let out_of_range = n
+            .trim_start()
+            .parse::<i64>()
+            .is_ok_and(|v| i32::try_from(v).is_err());
+        diff.eq_or_deviation(
             format!("getInt({n:?})"),
             es.ok1("md.getint", &["game", "playcount", n]),
             md.get_int("playcount").to_string(),
+            out_of_range && cfg!(target_pointer_width = "32"),
+            "es-reference: atoi overflow depends on sizeof(long) (x86-64 harness, 32-bit target)",
         );
         diff.eq(
             format!("getFloat({n:?})"),

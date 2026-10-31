@@ -200,7 +200,7 @@ Corpora are edge cases plus random inputs from a fixed seed
 |---|---|---|
 | `es_reference_utils.rs` | `Utils::String` on every byte offset of ~450 strings; `Utils::FileSystem` on a temporary tree with relative, absolute, dangling and chained symlinks, hidden and executable files (path functions on ~600 paths and 1500 random pairs, `createDirectory` / `removeFile` on twin trees); `Utils::Time` with 12 formats over 1900-2100; pugixml values and ~630 document round trips | ~80 000 |
 | `es_reference_settings.rs` | defaults, four `es_settings.cfg` files merged in turn (backward-compatibility renames, odd values, unparsable file, don't-save keys), 300 random changes with periodic byte-exact `saveFile` | ~660 |
-| `es_reference_theme.rs` | the 94 theme files of the carbon theme, 28 crafted themes (every error text, includes, placeholders, features, resolution), 400 random themes with includes | ~10 000 |
+| `es_reference_theme.rs` | the 94 theme files of the carbon theme, 28 crafted themes (every error text, includes, placeholders, features, resolution), 400 random themes with includes | ~1 900 |
 | `es_reference_data.rs` | metadata declarations and 800 random round trips, `PlatformIds`, `InputConfig` (400 random configs with lookups), `MameNames` on resource-derived names | ~4 400 |
 | `es_reference_gamelist.rs` | 150 random ROM trees + gamelists (hidden files, symlink loops, folders matching extensions, arcade assets, missing / absolute / `~` paths, unknown tags): system trees, names, `getFilesRecursive`, all 20 sort types, two `updateGamelist` rounds byte-exact (~780 files, ~260 KB of gamelists) | ~4 200 |
 | `es_reference_font.rs` | three fonts at 8 to 100 px with the DejaVu / FreeMono / DroidSansFallback fallbacks: heights, code points, 300 random texts through every layout function and `buildTextCache`; SVG sizes of ES's and carbon's SVGs at five requested sizes | ~1 600 |
@@ -228,9 +228,13 @@ All pass; the whole run takes about 30 s.
 * Log output is not compared anywhere.
 * SVG and image pixels are not compared (nanosvg vs resvg, FreeImage vs
   `image` are documented choices); only raster sizes.
-* The harness runs on the build machine (x86-64, signed `char`); ES on the
-  DE10-Nano would read bytes as unsigned. Time strings are kept ASCII.
-  `scripts/test-arm.sh` runs the same tests with the port built for ARM.
+* The harness runs on the build machine (x86-64, glibc, signed `char`,
+  64-bit `long`). `scripts/test-arm.sh` runs the same tests with the port
+  built for the DE10-Nano (armv7, musl, 32-bit `long`) against that x86
+  harness; where ES's own result depends on the platform, the platform of
+  the port is accepted: `atoi` of values outside the `int` range
+  (`(int)strtol` wraps on x86-64, saturates on 32-bit ARM, which the port
+  reproduces there). Time strings are kept ASCII (`char` signedness).
 * The ES binary itself is not driven yet beyond start-up and shutdown (see
   the screenshot plan).
 
@@ -238,15 +242,19 @@ All pass; the whole run takes about 30 s.
 
 ### (b) Porting bugs: known divergences
 
-All three come from `core::utils::xml_writer::parse_with` (roxmltree)
-accepting a different language than pugixml's `parse_default`, which every
-ES file loader uses.
+The three `XML-*` divergences come from
+`core::utils::xml_writer::parse_with` (roxmltree) accepting a different
+language than pugixml's `parse_default`, which every ES file loader uses.
+`MUSL-STRFTIME-YEAR` comes from `time_util` delegating to the C library's
+`strftime`, which is musl on the DE10-Nano (ES uses glibc); it only
+affects dates ES itself could not have produced from a sane gamelist.
 
 | Id | Input | ES (pugixml) | MiSTerStation |
 |---|---|---|---|
 | `XML-CONTROL-CHARS` | C0 control characters in text or attribute values, raw or as references: `<a>&#1;</a>`, `<a>&#01;</a>`, `<a b="&#27;"/>`, `<a>\x1b[0m</a>` | accepted; written back as `&#01;` | parse error (`malformed entity reference`, `a non-XML character`): **the whole file is rejected** |
 | `XML-LENIENT-TEXT` | text outside the root element (`<a/>junk`, `junk<a/>`, `</gameList>\n\0junk`), `]]>` in text (`<a>x]]>y</a>`) | accepted; document-level text dropped, `]]>` written `]]&gt;` | parse error |
 | `XML-NO-ELEMENT` | a document without any element: `""`, whitespace, comments / PIs / text only | load error `No document element found` | parsed as an empty document |
+| `MUSL-STRFTIME-YEAR` | `DateTime` / `timeToString` of a year above 9999 (garbage dates), only in the musl builds (DE10-Nano target, `scripts/test-arm.sh`) | `%Y` = `172340101` (glibc) | `+172340101` (musl's `strftime`) |
 
 Impact: `XML-CONTROL-CHARS` and `XML-LENIENT-TEXT` make MiSTerStation
 drop a whole `gamelist.xml` that ES reads fine; `es_reference_gamelist.rs`

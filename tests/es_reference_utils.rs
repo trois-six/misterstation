@@ -661,9 +661,11 @@ fn time_util() {
         }
         let ours = tu::DateTime::from_iso_string(s);
         let tm = ours.get_time_struct();
-        diff.eq(
+        let theirs = es.ok("time.datetime_iso", &[s]);
+        let known = musl_year_sign(&theirs[1], ours.get_iso_string());
+        diff.eq_or_known(
             format!("DateTime({s:?})"),
-            es.ok("time.datetime_iso", &[s]),
+            theirs,
             [
                 ours.get_time().to_string(),
                 ours.get_iso_string().to_owned(),
@@ -678,6 +680,7 @@ fn time_util() {
                 tm.tm_isdst.to_string(),
             ]
             .to_vec(),
+            known,
         );
     }
 
@@ -787,6 +790,15 @@ fn reads_past_terminator(string: &str, format: &str) -> bool {
         }
     }
     false
+}
+
+/// `MUSL-STRFTIME-YEAR` (docs/es-reference.md): musl's `strftime` writes
+/// `%Y` above 9999 with a `+` sign, glibc (ES's libc) does not. Only the
+/// statically linked musl builds (the DE10-Nano target, `scripts/test-arm.sh`)
+/// show it.
+fn musl_year_sign(theirs: &str, ours: &str) -> Option<&'static str> {
+    (cfg!(target_env = "musl") && ours.starts_with('+') && &ours[1..] == theirs)
+        .then_some("MUSL-STRFTIME-YEAR")
 }
 
 // pugixml (xml_writer) ----------------------------------------------------------
