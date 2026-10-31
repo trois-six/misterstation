@@ -1,0 +1,185 @@
+---
+type: Porting Notes
+title: ThemeData (theme loading and lookup)
+description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
+tags: [porting, es-core, theme, xml]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T18:51:38Z }
+sources:
+  - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
+  - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
+  - { id: es-themes-md, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/THEMES.md, title: THEMES.md }
+  - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
+  - { id: es-system-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp, title: SystemData.cpp }
+  - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/v1.13/src/pugixml.cpp, title: pugixml.cpp (v1.13) }
+---
+
+# ThemeData: porting notes
+
+Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+`es-core/src/ThemeData.{h,cpp}`[^es-theme-data-h][^es-theme-data] is
+ported to `src/core/theme_data.rs`, every function in ES's order. The theme
+format itself is documented by ES's THEMES.md[^es-themes-md].
+
+## API mapping
+
+| ES | Rust |
+|---|---|
+| `namespace ThemeFlags` | `theme_flags::{PATH, POSITION, ..., ALL}` (`u32` consts) |
+| `class ThemeException` (`msg`, `what()`, `operator<<`, `setFiles`) | `ThemeException { msg }`: `what()`, `append(&mut self, impl Display)`, `with(self, impl Display)`, `set_files(&[String])`; implements `Display` and `Error` |
+| `struct ThemeSet` (`getName`, `getThemePath`) | `ThemeSet { path }`: `get_name() -> String`, `get_theme_path(system) -> String` |
+| `ThemeElement::Property` | `Property { r, v, s, i, f, b }` (same slots) |
+| `ThemeElement::extra`, `type` | `extra: bool`, `r#type: &'static str` |
+| `ThemeElement::get<Vector2f / Vector4f / std::string / unsigned int / float / bool>` | `get_vec2`, `get_vec4`, `get_string -> &str`, `get_uint`, `get_float`, `get_bool` |
+| `ThemeElement::has` | `has`; plus `get_property -> Option<&Property>` and `properties()` |
+| `ElementPropertyType` | `ElementPropertyType` (`ResolutionRect` ... `Boolean`) |
+| `sElementMap`, `sSupportedViews`, `sSupportedFeatures` | `ELEMENT_MAP`, `SUPPORTED_VIEWS`, `SUPPORTED_FEATURES` (`pub const`) |
+| `MINIMUM_THEME_FORMAT_VERSION`, `CURRENT_THEME_FORMAT_VERSION` | same names (`pub const i32`) |
+| `ThemeData()` | `ThemeData::new()` / `Default` |
+| `loadFile(std::map sysDataMap, path)` (throws) | `load_file(&mut self, &BTreeMap<String, String>, &str) -> Result<(), ThemeException>` |
+| `hasView` | `has_view(&self, &str) -> bool` |
+| `getElement(view, element, expectedType)` | `get_element(&self, &str, &str, &str) -> Option<&ThemeElement>` |
+| `getVariable(name)` | `get_variable(&self, &str) -> &str` |
+| `makeExtras(theme, view, window)` | `ThemeData::make_extras(&Rc<ThemeData>, &str) -> Vec<ComponentRef>` |
+| `getDefault()` | `ThemeData::get_default() -> Rc<ThemeData>` |
+| `getThemeSets()` | `ThemeData::get_theme_sets() -> BTreeMap<String, ThemeSet>` |
+| `getThemeFromCurrentSet(system)` | `ThemeData::get_theme_from_current_set(&str) -> String` |
+| `std::shared_ptr<ThemeData>` | `Rc<ThemeData>` |
+
+`SystemData::loadTheme`[^es-system-data] becomes
+`let mut t = ThemeData::new(); t.load_file(&sys_data, &path)?; Rc::new(t)`,
+logging `e.what()` and falling back to `Rc::new(ThemeData::new())` on error.
+
+## makeExtras registry
+
+ES's `makeExtras` does `new ImageComponent(window)` for `"image"` elements
+and `new TextComponent(window)` for `"text"` elements[^es-theme-data]. Those
+components are ported in a later wave than `ThemeData`, so the Rust version
+creates them through a thread-local registry:
+
+* `pub type ExtraFactory = fn() -> ComponentRef;`
+* `register_extra_factory(element_type: &'static str, factory: ExtraFactory)`:
+  registering a type again replaces its factory;
+* the module porting `ImageComponent` registers `"image"`, the one porting
+  `TextComponent` registers `"text"`, and application startup calls those
+  registration functions before any view is themed.
+
+`make_extras` keeps ES's logic: iterate the view's elements in
+`orderedKeys` order, skip elements without `extra`, consult the registry
+only for `"image"` and `"text"` (ES's `if`/`else if`), then
+`set_default_z_index(10.0)`, `apply_theme(theme, view, key, theme_flags::ALL)`
+and push the component. The caller (`ISimpleGameListView`, `SystemView`)
+adds the components as children, as in ES.
+
+## Representation
+
+* Property names and element types are `&'static str` keys of
+  `ELEMENT_MAP` (ES copies them into `std::string`s); only element and view
+  names from the theme are allocated.
+* An element's properties, a view's elements and the theme's views are
+  insertion-ordered vectors searched linearly (ES: `std::map`s; each holds
+  at most a few dozen entries). A view's element vector is ES's
+  `orderedKeys` order, which is also the order ES inserts into `elements`.
+* `Property` keeps all six slots of ES's struct, so a property re-parsed
+  with another type keeps its other slots exactly like ES.
+* Getters return `&str` or `Copy` values; nothing is cloned on lookup.
+* XML is walked directly on the `roxmltree` tree, without copying it. Each
+  file (main theme, every include) is read and parsed once per occurrence,
+  like ES.
+
+## pugixml compatibility
+
+Parsing goes through `core::utils::xml_writer::parse_with`, which accepts
+what pugixml's `load_file` accepts and roxmltree rejects (stray `&` and
+unknown entities kept as text, DOCTYPE, several top-level elements). The
+tree is filtered like pugixml's `parse_default`[^pugixml]: comments and
+processing instructions are not nodes, whitespace-only text is dropped, so
+`node.text()` is the first non-whitespace text child and a stray
+non-whitespace text inside `<view>` is an element of type `""`. A document
+without any element fails with pugixml's `No document element found`.
+
+Parse errors are reported with pugixml's `description()` texts, mapped
+from the roxmltree error (only on the error path, by parsing once more):
+`Start-end tags mismatch`, `Error parsing element attribute`,
+`Error parsing comment`, `Error parsing PCDATA section`,
+`Error parsing document declaration/processing instruction`,
+`Error parsing document type declaration`, and
+`Error parsing start element tag` for everything else.
+
+Values use pugixml / C conversions: `as_float` and `atof` / `strtod` go
+through libc `strtod` (`xml_writer::as_double`), `as_bool` looks at the
+first character, the version in messages is printed like
+`std::ostream << float` (`%g`).
+
+## Deliberate differences
+
+* `makeExtras` with `extra="true"` on an element that is neither an image
+  nor a text dereferences a NULL component in ES (crash). Here the element
+  is skipped and an error is logged. The same happens if the image / text
+  factory was never registered.
+* `Window*` parameters are gone (see the architecture's ownership model).
+* `ResourceManager::fileExists` / `getResourcePath`[^es-resource-manager]
+  are reproduced as private helpers because `ResourceManager` is not
+  ported yet; they should call the ported `ResourceManager` once it lands.
+* roxmltree is stricter than pugixml on a few malformed inputs that never
+  appear in real themes: duplicated attributes and undeclared namespace
+  prefixes are parse errors; whitespace-only CDATA is dropped (roxmltree
+  merges CDATA into text). The exact pugixml error description may differ
+  for unusual malformations.
+* `get<T>` on a missing property throws `std::out_of_range` in ES; here it
+  panics with the property name. Callers check `has` first, like ES.
+
+## Preserved ES quirks
+
+* Variables are inserted without overwriting: system variables
+  (`system.name`, `system.theme`, `system.fullName`) win over theme
+  variables, and the first definition of a theme variable wins.
+* `resolvePlaceholders` inserts an empty value for an undefined variable
+  (`mVariables[name]`), so a variable referenced before being defined stays
+  empty even after its definition.
+* A `${` without a closing `}` is kept verbatim; a `}` before `${` is
+  ignored.
+* `parseIncludes` accumulates a `    from included file "...":` line in its
+  error for every include processed, so later include errors repeat the
+  earlier includes.
+* `getHexColor` errors carry no `from theme ...` context; colors are read
+  with `std::hex` stream extraction (stops at the first non-hex character,
+  `0` when nothing is read), 6-digit colors get `FF` alpha.
+* RESOLUTION_PAIR errors say `invalid normalized pair`.
+* A rect with neither 2 nor 4 space-separated values is uninitialized in
+  ES; it is zero here.
+* `<formatVersion>` with non-numeric text is version `0` (`strtod`);
+  missing or whitespace-only text is `-404` (tag missing).
+* `<resolution>` is split at the first space; without a space it is
+  ignored. RESOLUTION_FLOAT divides by the height only.
+* `loadFile` never pops its own path from `mPaths`; features are parsed
+  after views, includes after variables.
+* An element redefined with another type keeps its earlier properties and
+  its position in `orderedKeys`; `extra` and the type are overwritten.
+* View and element names are split on space, tab, CR, LF and comma;
+  unsupported view names are ignored, unsupported features skip their
+  whole block.
+* `getThemeSets` keys sets by `getStem` of the folder (`my.theme` is
+  named `my`); `~/.emulationstation/themes` overrides
+  `/etc/emulationstation/themes`.
+* A theme including itself recurses until the stack overflows.
+
+## Verification
+
+`cargo test` runs characterization tests in `src/core/theme_data.rs` with
+small theme files in temporary directories: variables and system
+variables, unterminated placeholders, includes (relative paths, merged
+views and variables, error chains, accumulated include messages, parse
+errors in includes), resolution normalization, color parsing, path
+resolution (`./`, relative, `~/`, `:/`, absolute, empty), the PATH warning
+text, `getElement` type checks, element redefinition, view and element
+errors, feature gating, version and XML errors with ES's exact texts,
+pugixml tolerance, extras order / filtering / z-index, theme set
+precedence and `ThemeException::setFiles`.
+
+[^es-theme-data]: ThemeData.cpp
+[^es-theme-data-h]: ThemeData.h
+[^es-themes-md]: THEMES.md
+[^es-resource-manager]: ResourceManager.cpp
+[^es-system-data]: SystemData.cpp
+[^pugixml]: pugixml.cpp (v1.13)
