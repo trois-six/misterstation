@@ -1,0 +1,583 @@
+//! The decoding thread of the FFmpeg player (new code).
+//!
+//! A [`Session`] is one playback of one file, shared between the UI
+//! thread (the player component) and its decoder thread:
+//!
+//! 1. the thread opens and probes the file (libVLC's asynchronous media
+//!    parsing): [`Phase::Opening`] then [`Phase::Opened`] with the video
+//!    size, or [`Phase::Failed`];
+//! 2. the UI thread starts the playback ([`Session::play`]); the thread
+//!    decodes, converts each picture to RGBA at the size the UI asked for
+//!    and queues it, at most [`QUEUE_FRAMES`] ahead; audio goes to the
+//!    player's [`AudioRing`];
+//! 3. at the end of the file it reports [`Phase::Ended`] and waits for
+//!    [`Session::restart`] (the UI thread loops like VLC's
+//!    `handleLooping`) or for the stop.
+//!
+//! Picture buffers are recycled through a free list: once the queue is
+//! full, nothing is allocated any more (only a size change reallocates).
+//! Stopping never blocks the UI thread: it raises a flag and the thread
+//! releases everything itself; [`deinit`] joins the threads at exit.
+
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use super::audio_out::{self, AudioRing};
+use super::ffmpeg_sys::{self, Decoded, Media, VideoInfo};
+use super::pacing::{FramePacer, PtsTracker};
+
+/// Converted pictures queued ahead of the display.
+pub const QUEUE_FRAMES: usize = 3;
+/// libavcodec threads per video: the UI thread needs the other core of the
+/// DE10-Nano.
+const DECODE_THREADS: i32 = 2;
+/// Resampled audio chunk, in stereo frames.
+const AUDIO_CHUNK_FRAMES: usize = 4096;
+
+/// Scaler and loop-filter choices: on the Cortex-A9 the fastest scaler and
+/// skipping H.264's deblocking filter (as low-end VLC builds do) keep
+/// 320x240 snaps in real time; elsewhere the defaults.
+#[cfg(target_arch = "arm")]
+const SWS_FLAGS: i32 = ffmpeg_sys::SWS_FAST_BILINEAR;
+#[cfg(not(target_arch = "arm"))]
+const SWS_FLAGS: i32 = ffmpeg_sys::SWS_BILINEAR;
+const SKIP_LOOP_FILTER: bool = cfg!(target_arch = "arm");
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Where a session is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    Opening,
+    Opened(VideoInfo),
+    /// No video stream could be opened.
+    Failed,
+    Playing,
+    /// End of the file reached (`libvlc_Ended`).
+    Ended,
+    /// Decoding failed mid-way (`libvlc_Error`: not looped).
+    Error,
+}
+
+/// A converted picture.
+#[derive(Debug)]
+pub struct Frame {
+    pub pts_us: i64,
+    pub width: u32,
+    pub height: u32,
+    /// RGBA, `width * height * 4` bytes.
+    pub data: Vec<u8>,
+}
+
+struct Play {
+    ring: Option<Arc<AudioRing>>,
+}
+
+struct State {
+    phase: Phase,
+    play: Option<Play>,
+    /// Pending loop restart; `false` drops the audio.
+    restart: Option<bool>,
+    out_size: (u32, u32),
+    ready: VecDeque<Frame>,
+    free: Vec<Vec<u8>>,
+    pacer: FramePacer,
+}
+
+/// One playback of one file.
+pub struct Session {
+    state: Mutex<State>,
+    cond: Condvar,
+    quit: AtomicBool,
+    epoch: Instant,
+}
+
+static THREADS: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
+
+impl Session {
+    /// Starts opening `path` on a new decoder thread.
+    pub fn open(path: &str) -> Arc<Session> {
+        let session = Arc::new(Session {
+            state: Mutex::new(State {
+                phase: Phase::Opening,
+                play: None,
+                restart: None,
+                out_size: (0, 0),
+                ready: VecDeque::with_capacity(QUEUE_FRAMES + 1),
+                free: Vec::with_capacity(QUEUE_FRAMES + 2),
+                pacer: FramePacer::new(),
+            }),
+            cond: Condvar::new(),
+            quit: AtomicBool::new(false),
+            epoch: Instant::now(),
+        });
+        let s = session.clone();
+        let path = path.to_owned();
+        let spawned = std::thread::Builder::new()
+            .name("video-decoder".into())
+            .spawn(move || run(&s, &path));
+        let mut threads = lock(&THREADS);
+        // reap the threads of finished sessions
+        let mut i = 0;
+        while i < threads.len() {
+            if threads[i].is_finished() {
+                let _ = threads.swap_remove(i).join();
+            } else {
+                i += 1;
+            }
+        }
+        match spawned {
+            Ok(handle) => threads.push(handle),
+            Err(e) => {
+                log::error!("Video: unable to start the decoder thread: {e}");
+                lock(&session.state).phase = Phase::Failed;
+            }
+        }
+        session
+    }
+
+    pub fn phase(&self) -> Phase {
+        lock(&self.state).phase
+    }
+
+    /// Starts decoding, converting pictures to `width`x`height`; audio
+    /// goes to `ring` when given.
+    pub fn play(&self, width: u32, height: u32, ring: Option<Arc<AudioRing>>) {
+        let mut s = lock(&self.state);
+        s.out_size = (width.max(1), height.max(1));
+        s.play = Some(Play { ring });
+        s.phase = Phase::Playing;
+        self.cond.notify_all();
+    }
+
+    /// Changes the size pictures are converted to (from the next one).
+    pub fn set_output_size(&self, width: u32, height: u32) {
+        lock(&self.state).out_size = (width.max(1), height.max(1));
+    }
+
+    /// The size pictures are converted to.
+    pub fn output_size(&self) -> (u32, u32) {
+        lock(&self.state).out_size
+    }
+
+    /// Plays the file again from the start (loop); `keep_audio == false`
+    /// drops the sound.
+    pub fn restart(&self, keep_audio: bool) {
+        let mut s = lock(&self.state);
+        s.restart = Some(keep_audio);
+        s.phase = Phase::Playing;
+        self.cond.notify_all();
+    }
+
+    /// Stops the thread; it releases the file and the decoders itself.
+    pub fn stop(&self) {
+        self.quit.store(true, Ordering::Relaxed);
+        let _g = lock(&self.state);
+        self.cond.notify_all();
+    }
+
+    fn now_us(&self) -> i64 {
+        self.epoch.elapsed().as_micros() as i64
+    }
+
+    /// Takes the picture to show now, if a new one is due: `show` gets it,
+    /// and its buffer goes back to the decoder. Returns whether a picture
+    /// was shown (the first one starts the playback clock).
+    pub fn show_due_frame(&self, show: impl FnOnce(&Frame)) -> bool {
+        let frame = {
+            let mut s = lock(&self.state);
+            let now = self.now_us();
+            let s = &mut *s;
+            let n = s.pacer.due(now, s.ready.iter().map(|f| f.pts_us));
+            if n == 0 {
+                return false;
+            }
+            for _ in 1..n {
+                if let Some(f) = s.ready.pop_front() {
+                    s.free.push(f.data);
+                }
+            }
+            s.ready.pop_front()
+        };
+        let Some(frame) = frame else { return false };
+        show(&frame);
+        let mut s = lock(&self.state);
+        s.free.push(frame.data);
+        self.cond.notify_all();
+        true
+    }
+
+    /// The playback position, once the first picture was shown.
+    pub fn clock_us(&self) -> Option<i64> {
+        let s = lock(&self.state);
+        s.pacer.clock_us(self.now_us())
+    }
+
+    /// Waits until the session leaves [`Phase::Opening`] (tests).
+    #[cfg(test)]
+    pub fn wait_opened(&self, timeout: Duration) -> Phase {
+        let deadline = Instant::now() + timeout;
+        let mut s = lock(&self.state);
+        while s.phase == Phase::Opening && Instant::now() < deadline {
+            s = self
+                .cond
+                .wait_timeout(s, Duration::from_millis(10))
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
+        s.phase
+    }
+
+    /// Number of queued pictures (tests).
+    #[cfg(test)]
+    pub fn queued(&self) -> usize {
+        lock(&self.state).ready.len()
+    }
+}
+
+/// The decoder thread.
+fn run(s: &Session, path: &str) {
+    let Some(mut media) = Media::open(path, DECODE_THREADS, SKIP_LOOP_FILTER, SWS_FLAGS) else {
+        lock(&s.state).phase = Phase::Failed;
+        s.cond.notify_all();
+        return;
+    };
+    {
+        lock(&s.state).phase = Phase::Opened(media.info());
+        s.cond.notify_all();
+    }
+
+    // Wait for the playback to start (or the stop)
+    let play = {
+        let mut st = lock(&s.state);
+        loop {
+            if s.quit.load(Ordering::Relaxed) {
+                return;
+            }
+            if let Some(p) = st.play.take() {
+                break p;
+            }
+            st = s
+                .cond
+                .wait_timeout(st, Duration::from_millis(50))
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
+    };
+    let mut ring = play.ring;
+    if ring.is_some() && !media.enable_audio(audio_out::RATE) {
+        ring = None;
+    }
+
+    let mut audio = vec![0i16; AUDIO_CHUNK_FRAMES * 2];
+    let mut pts = PtsTracker::default();
+    let mut dropped = 0u32;
+
+    while !s.quit.load(Ordering::Relaxed) {
+        // Commands, and room in the queue
+        let out_size = {
+            let mut st = lock(&s.state);
+            loop {
+                if s.quit.load(Ordering::Relaxed) {
+                    return;
+                }
+                if let Some(keep_audio) = st.restart.take() {
+                    media.rewind();
+                    while let Some(f) = st.ready.pop_front() {
+                        st.free.push(f.data);
+                    }
+                    st.pacer.reset();
+                    pts.reset();
+                    dropped = 0;
+                    if !keep_audio {
+                        ring = None;
+                    }
+                    if let Some(r) = &ring {
+                        r.clear();
+                    }
+                }
+                let waiting = matches!(st.phase, Phase::Ended | Phase::Error)
+                    || st.ready.len() >= QUEUE_FRAMES;
+                if !waiting {
+                    break st.out_size;
+                }
+                st = s
+                    .cond
+                    .wait_timeout(st, Duration::from_millis(50))
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .0;
+            }
+        };
+
+        match media.next() {
+            Decoded::Video {
+                pts_us,
+                duration_us,
+            } => {
+                let pts_us = pts.next(pts_us, duration_us);
+                let mut buf = {
+                    let mut st = lock(&s.state);
+                    let t0 = st.pacer.t0_us();
+                    if FramePacer::is_late(t0, s.now_us(), pts_us, dropped) {
+                        dropped += 1;
+                        continue;
+                    }
+                    st.free.pop().unwrap_or_default()
+                };
+                dropped = 0;
+                let (w, h) = out_size;
+                // only grows: no allocation once the buffers exist
+                buf.resize(w as usize * h as usize * 4, 0);
+                let ok = media.convert(&mut buf, w, h);
+                let mut st = lock(&s.state);
+                if ok {
+                    st.ready.push_back(Frame {
+                        pts_us,
+                        width: w,
+                        height: h,
+                        data: buf,
+                    });
+                } else {
+                    st.free.push(buf);
+                }
+            }
+            Decoded::Audio => {
+                if let Some(r) = &ring {
+                    let mut fresh = true;
+                    loop {
+                        let n = media.audio(&mut audio, fresh);
+                        fresh = false;
+                        if n > 0 && !r.push(&audio[..n * 2], &s.quit) {
+                            break;
+                        }
+                        if n < AUDIO_CHUNK_FRAMES {
+                            break;
+                        }
+                    }
+                }
+            }
+            Decoded::Eof => {
+                lock(&s.state).phase = Phase::Ended;
+            }
+            Decoded::Error(e) => {
+                log::error!("Video: decoding {path} failed ({e})");
+                lock(&s.state).phase = Phase::Error;
+            }
+        }
+    }
+}
+
+/// Waits for the decoder threads of stopped sessions (at exit, like
+/// `VideoVlcComponent::deinit` joins its cleanup thread).
+pub fn deinit() {
+    let threads = std::mem::take(&mut *lock(&THREADS));
+    for t in threads {
+        let _ = t.join();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture(name: &str) -> String {
+        format!("{}/tests/fixtures/video/{name}", env!("CARGO_MANIFEST_DIR"))
+    }
+
+    fn rgba_at(f: &Frame, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y * f.width + x) * 4) as usize;
+        [f.data[i], f.data[i + 1], f.data[i + 2], f.data[i + 3]]
+    }
+
+    #[test]
+    fn missing_file_fails() {
+        let s = Session::open("/nonexistent/file.mp4");
+        assert_eq!(s.wait_opened(Duration::from_secs(5)), Phase::Failed);
+    }
+
+    #[test]
+    fn decodes_scales_paces_and_loops() {
+        let s = Session::open(&fixture("red_blue_64x48.mp4"));
+        let Phase::Opened(info) = s.wait_opened(Duration::from_secs(5)) else {
+            panic!("not opened: {:?}", s.phase());
+        };
+        assert_eq!((info.width, info.height, info.has_audio), (64, 48, 1));
+        assert!((1_900_000..=2_100_000).contains(&info.duration_us));
+
+        // decode at half size, no audio
+        s.play(32, 24, None);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut first: Option<[u8; 4]> = None;
+        while first.is_none() && Instant::now() < deadline {
+            s.show_due_frame(|f| {
+                assert_eq!((f.width, f.height, f.data.len()), (32, 24, 32 * 24 * 4));
+                assert_eq!(f.pts_us, 0);
+                first = Some(rgba_at(f, 16, 12));
+            });
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let px = first.expect("no first frame");
+        assert!(px[0] > 200 && px[2] < 60 && px[3] == 255, "not red: {px:?}");
+
+        // the queue is bounded
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(s.queued() <= QUEUE_FRAMES);
+
+        // the second half is blue, shown about one second in
+        let mut blue_at = None;
+        let mut last_pts = 0;
+        while blue_at.is_none() && Instant::now() < deadline {
+            s.show_due_frame(|f| {
+                assert!(f.pts_us > last_pts);
+                last_pts = f.pts_us;
+                let px = rgba_at(f, 16, 12);
+                if px[2] > 200 && px[0] < 60 {
+                    blue_at = Some(f.pts_us);
+                }
+            });
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let blue_at = blue_at.expect("no blue frame");
+        assert_eq!(blue_at, 1_000_000);
+        let clock = s.clock_us().unwrap();
+        assert!(clock >= 1_000_000, "shown early: {clock}");
+
+        // runs to the end, then waits for a restart
+        while s.phase() != Phase::Ended && Instant::now() < deadline {
+            s.show_due_frame(|_| {});
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(s.phase(), Phase::Ended);
+        s.restart(false);
+        let mut restarted = false;
+        while !restarted && Instant::now() < deadline {
+            restarted = s.show_due_frame(|f| assert_eq!(f.pts_us, 0));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(restarted);
+        assert!(s.clock_us().unwrap() < 500_000);
+
+        // a size change applies to the next pictures
+        s.set_output_size(64, 48);
+        let mut big = false;
+        while !big && Instant::now() < deadline {
+            s.show_due_frame(|f| big = f.width == 64);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(big);
+        s.stop();
+    }
+
+    #[test]
+    fn audio_reaches_the_ring() {
+        let s = Session::open(&fixture("red_blue_64x48.mp4"));
+        assert!(matches!(
+            s.wait_opened(Duration::from_secs(5)),
+            Phase::Opened(_)
+        ));
+        let ring = AudioRing::new();
+        ring.start();
+        s.play(16, 12, Some(ring.clone()));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut pulled = 0;
+        let mut buf = vec![0u8; 4096];
+        while s.phase() != Phase::Ended && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+            // keep the picture queue moving, and play the sound
+            s.show_due_frame(|_| {});
+            let n = ring.len().min(buf.len() / 2);
+            ring.pull(&mut buf[..n * 2]);
+            pulled += n;
+        }
+        assert_eq!(s.phase(), Phase::Ended);
+        // 2 s of 22.05 kHz mono resampled to 48 kHz stereo
+        let samples = pulled + ring.len();
+        assert!(
+            (2 * 90_000..=2 * 100_000).contains(&samples),
+            "{samples} samples"
+        );
+        s.stop();
+    }
+
+    #[test]
+    fn mpeg4_avi() {
+        let s = Session::open(&fixture("green_64x48.avi"));
+        let Phase::Opened(info) = s.wait_opened(Duration::from_secs(5)) else {
+            panic!("not opened");
+        };
+        assert_eq!((info.width, info.height, info.has_audio), (64, 48, 0));
+        s.play(64, 48, None);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut px = None;
+        while px.is_none() && Instant::now() < deadline {
+            s.show_due_frame(|f| px = Some(rgba_at(f, 32, 24)));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let px = px.expect("no frame");
+        assert!(px[1] > 100 && px[0] < 60 && px[2] < 60, "not green: {px:?}");
+        s.stop();
+    }
+
+    /// Decode and conversion cost per picture of the clip in
+    /// `MS_VIDEO_BENCH` (single-threaded decoding, with this target's
+    /// scaler and loop-filter settings):
+    /// `MS_VIDEO_BENCH=clip.mp4 cargo test --release --features ffmpeg
+    /// bench_decode -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn bench_decode() {
+        let Ok(path) = std::env::var("MS_VIDEO_BENCH") else {
+            return;
+        };
+        let mut media = Media::open(&path, 1, SKIP_LOOP_FILTER, SWS_FLAGS).expect("open");
+        let info = media.info();
+        let (w, h) = (info.width as u32, info.height as u32);
+        assert!(media.enable_audio(audio_out::RATE));
+        let sizes = [(w, h), (w / 2, h / 2)];
+        let mut bufs: Vec<Vec<u8>> = sizes
+            .iter()
+            .map(|&(w, h)| vec![0u8; (w * h * 4) as usize])
+            .collect();
+        let mut audio = vec![0i16; AUDIO_CHUNK_FRAMES * 2];
+        let (mut frames, mut decode, mut audio_t) = (0u32, Duration::ZERO, Duration::ZERO);
+        let mut convert = [Duration::ZERO; 2];
+        loop {
+            let t = Instant::now();
+            let d = media.next();
+            let dt = t.elapsed();
+            match d {
+                Decoded::Video { .. } => {
+                    decode += dt;
+                    frames += 1;
+                    for (i, &(w, h)) in sizes.iter().enumerate() {
+                        let t = Instant::now();
+                        assert!(media.convert(&mut bufs[i], w, h));
+                        convert[i] += t.elapsed();
+                    }
+                }
+                Decoded::Audio => {
+                    let t = Instant::now();
+                    media.audio(&mut audio, true);
+                    audio_t += dt + t.elapsed();
+                }
+                _ => break,
+            }
+        }
+        let per = |d: Duration| d.as_secs_f64() * 1000.0 / f64::from(frames);
+        eprintln!(
+            "{path}: {w}x{h}, {frames} pictures, per picture: decode {:.3} ms, \
+             RGBA {w}x{h} {:.3} ms, RGBA {}x{} {:.3} ms, audio {:.3} ms",
+            per(decode),
+            per(convert[0]),
+            w / 2,
+            h / 2,
+            per(convert[1]),
+            per(audio_t)
+        );
+    }
+}

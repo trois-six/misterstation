@@ -1,0 +1,157 @@
+//! The C interface of `ffmpeg_shim.c` (compiled by `build.rs`), and a safe
+//! owner of its handle.
+
+use std::ffi::{CString, c_char, c_int};
+
+#[repr(C)]
+struct MsVideo {
+    _private: [u8; 0],
+}
+
+/// `ms_video_info`.
+#[repr(C)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct VideoInfo {
+    pub width: c_int,
+    pub height: c_int,
+    pub has_audio: c_int,
+    pub duration_us: i64,
+}
+
+unsafe extern "C" {
+    fn ms_video_open(
+        path: *const c_char,
+        threads: c_int,
+        skip_loop_filter: c_int,
+        sws_flags: c_int,
+        info: *mut VideoInfo,
+    ) -> *mut MsVideo;
+    fn ms_video_enable_audio(v: *mut MsVideo, out_rate: c_int) -> c_int;
+    fn ms_video_next(v: *mut MsVideo, pts_us: *mut i64, duration_us: *mut i64) -> c_int;
+    fn ms_video_convert(
+        v: *mut MsVideo,
+        dst: *mut u8,
+        stride: c_int,
+        out_w: c_int,
+        out_h: c_int,
+    ) -> c_int;
+    fn ms_video_audio(v: *mut MsVideo, out: *mut i16, capacity: c_int, fresh: c_int) -> c_int;
+    fn ms_video_rewind(v: *mut MsVideo) -> c_int;
+    fn ms_video_close(v: *mut MsVideo);
+}
+
+/// libswscale's `SWS_FAST_BILINEAR`.
+#[cfg_attr(not(target_arch = "arm"), allow(dead_code))]
+pub const SWS_FAST_BILINEAR: c_int = 1;
+/// libswscale's `SWS_BILINEAR`.
+#[cfg_attr(target_arch = "arm", allow(dead_code))]
+pub const SWS_BILINEAR: c_int = 2;
+
+/// What [`Media::next`] produced.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Decoded {
+    /// A video frame, with its PTS (negative when unknown) and duration
+    /// (0 when unknown), in microseconds.
+    Video { pts_us: i64, duration_us: i64 },
+    /// An audio frame (see [`Media::audio`]).
+    Audio,
+    /// The end of the file.
+    Eof,
+    /// A decoding error (FFmpeg error code).
+    Error(i32),
+}
+
+/// An opened media file with its decoders.
+pub struct Media {
+    raw: *mut MsVideo,
+    info: VideoInfo,
+}
+
+// SAFETY: the handle is only used by one thread at a time (it is moved to
+// the decoder thread).
+unsafe impl Send for Media {}
+
+impl Media {
+    /// Opens `path` and its best video stream (the parsing step: probing
+    /// may read the file for a while). `None` without a video stream.
+    pub fn open(path: &str, threads: i32, skip_loop_filter: bool, sws_flags: i32) -> Option<Self> {
+        let c_path = CString::new(path).ok()?;
+        let mut info = VideoInfo::default();
+        // SAFETY: valid C string and out pointer.
+        let raw = unsafe {
+            ms_video_open(
+                c_path.as_ptr(),
+                threads,
+                c_int::from(skip_loop_filter),
+                sws_flags,
+                &mut info,
+            )
+        };
+        (!raw.is_null()).then_some(Self { raw, info })
+    }
+
+    pub fn info(&self) -> VideoInfo {
+        self.info
+    }
+
+    /// Opens the audio decoder, resampling to stereo S16 at `rate`.
+    pub fn enable_audio(&mut self, rate: i32) -> bool {
+        // SAFETY: live handle.
+        unsafe { ms_video_enable_audio(self.raw, rate) == 0 }
+    }
+
+    /// Decodes up to the next frame.
+    pub fn next(&mut self) -> Decoded {
+        let (mut pts, mut dur) = (-1i64, 0i64);
+        // SAFETY: live handle and out pointers.
+        match unsafe { ms_video_next(self.raw, &mut pts, &mut dur) } {
+            0 => Decoded::Eof,
+            1 => Decoded::Video {
+                pts_us: pts,
+                duration_us: dur,
+            },
+            2 => Decoded::Audio,
+            e => Decoded::Error(e),
+        }
+    }
+
+    /// Scales the last video frame to `w`x`h` RGBA into `dst`
+    /// (`w * h * 4` bytes).
+    pub fn convert(&mut self, dst: &mut [u8], w: u32, h: u32) -> bool {
+        if dst.len() < w as usize * h as usize * 4 {
+            return false;
+        }
+        // SAFETY: dst holds h rows of w*4 bytes.
+        unsafe {
+            ms_video_convert(
+                self.raw,
+                dst.as_mut_ptr(),
+                (w * 4) as c_int,
+                w as c_int,
+                h as c_int,
+            ) == 0
+        }
+    }
+
+    /// Resamples the last audio frame (`fresh`) or what the resampler kept
+    /// into `out` (interleaved stereo); returns the number of frames.
+    pub fn audio(&mut self, out: &mut [i16], fresh: bool) -> usize {
+        let capacity = (out.len() / 2) as c_int;
+        // SAFETY: out holds capacity stereo frames.
+        let n = unsafe { ms_video_audio(self.raw, out.as_mut_ptr(), capacity, c_int::from(fresh)) };
+        n.max(0) as usize
+    }
+
+    /// Goes back to the start of the file.
+    pub fn rewind(&mut self) -> bool {
+        // SAFETY: live handle.
+        unsafe { ms_video_rewind(self.raw) == 0 }
+    }
+}
+
+impl Drop for Media {
+    fn drop(&mut self) {
+        // SAFETY: the handle was returned by ms_video_open.
+        unsafe { ms_video_close(self.raw) };
+    }
+}

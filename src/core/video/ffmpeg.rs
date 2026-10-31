@@ -1,0 +1,654 @@
+//! The FFmpeg player (feature `ffmpeg`, no ES equivalent): the
+//! [`VideoPlayer`] of builds without libVLC, MiSTer included.
+//!
+//! It is `VideoVlcComponent` with libVLC replaced by [`Session`]: the same
+//! functions, in the same order, with the same effects on the
+//! [`VideoBase`] state (`mIsPlaying`, `mFadeIn`, `mVideoWidth`, `mSize`...),
+//! so views and the screensaver see no difference:
+//!
+//! | VLC component | here |
+//! |---|---|
+//! | `libvlc_media_new_path` + async parse | [`Session::open`] (probe on the decoder thread) |
+//! | `handleParsing` polls `libvlc_media_get_parsed_status` | polls [`Session::phase`] |
+//! | `onMediaParsed`: video track size, `VlcScreenSaverResolution`, subtitle file removal, `PowerSaver::pause`, `setupContext`, `setMuteMode`, play | same, [`Session::play`] |
+//! | lock/unlock callbacks + `initFromPixels` each render | the due picture ([`crate::core::video::pacing`]) uploaded into the texture |
+//! | `handleLooping`: on `libvlc_Ended`, `setMuteMode` and play again | on [`Phase::Ended`], same, [`Session::restart`] |
+//! | `stopVideo`: player released on the cleanup thread, `PowerSaver::resume` | [`Session::stop`] (the thread releases itself), `PowerSaver::resume` |
+//! | `--sub-file` subtitles drawn by libVLC | [`SubtitleOverlay`] |
+//!
+//! Pictures are converted at the size the video is drawn at (`mSize`,
+//! never above the video's own size), so the DE10-Nano never scales on the
+//! CPU twice and a small view decodes into a small texture.
+
+use std::rc::Rc;
+use std::sync::Arc;
+
+use super::audio_out::{self, AudioRing};
+use super::decoder::{Phase, Session};
+use super::subtitles::{self, Cue};
+use crate::core::components::video_component::{
+    VideoBase, VideoComponent, VideoPlayer, remove_title_path,
+};
+use crate::core::gui_component::GuiComponent;
+use crate::core::math::{self, Transform, Vec2, Vec3};
+use crate::core::power_saver;
+use crate::core::renderer::{self, TextureRef, TextureType};
+use crate::core::resources::font::{Alignment, Font, TextCache};
+use crate::core::settings;
+
+use crate::core::components::video_vlc_component::{
+    is_muted, resized, screensaver_video_size, video_vertices,
+};
+
+/// `VideoContext`: the texture the pictures are uploaded into.
+struct VideoContext {
+    texture: TextureRef,
+    width: u32,
+    height: u32,
+    valid: bool,
+}
+
+/// The `VideoFfmpegComponent` part of a [`VideoComponent`].
+pub struct VideoFfmpegComponent {
+    /// The `--sub-file` of `setupVLC`.
+    subtitles: String,
+    /// `mMedia`.
+    media: Option<Arc<Session>>,
+    /// `mMediaPlayer != nullptr`.
+    player_started: bool,
+    context: Option<VideoContext>,
+    media_parsing: bool,
+    /// The `:no-audio` media option was added (it stays, like VLC's).
+    no_audio: bool,
+    ring: Option<Arc<AudioRing>>,
+    audio_started: bool,
+    overlay: SubtitleOverlay,
+}
+
+impl VideoFfmpegComponent {
+    /// `VideoVlcComponent(window, subtitles)`.
+    pub fn new_component(subtitles: &str) -> VideoComponent {
+        VideoComponent::new(Box::new(VideoFfmpegComponent {
+            subtitles: subtitles.to_owned(),
+            media: None,
+            player_started: false,
+            context: None,
+            media_parsing: false,
+            no_audio: false,
+            ring: None,
+            audio_started: false,
+            overlay: SubtitleOverlay::default(),
+        }))
+    }
+
+    /// `resize`.
+    fn resize(v: &mut VideoBase) {
+        let texture_size = Vec2::new(v.video_width as f32, v.video_height as f32);
+
+        if texture_size == Vec2::ZERO {
+            return;
+        }
+
+        let size = resized(texture_size, v.target_size, v.target_is_max);
+        v.base.set_size_raw(size);
+
+        v.on_size_changed();
+    }
+
+    /// The size pictures are converted to: the drawn size, at most the
+    /// video's.
+    fn output_size(v: &VideoBase) -> (u32, u32) {
+        let size = v.base.size();
+        let fit = |s: f32, max: u32| -> u32 {
+            let s = math::round(s);
+            if s < 1.0 {
+                max
+            } else {
+                (s as u32).clamp(1, max.max(1))
+            }
+        };
+        (fit(size.x, v.video_width), fit(size.y, v.video_height))
+    }
+
+    /// `setupContext`.
+    fn setup_context(&mut self, v: &mut VideoBase) {
+        if self.context.is_none() {
+            Self::resize(v);
+            let (w, h) = Self::output_size(v);
+            self.context = Some(VideoContext {
+                texture: renderer::create_texture(TextureType::Rgba, true, false, w, h, None),
+                width: w,
+                height: h,
+                valid: true,
+            });
+        }
+    }
+
+    /// `handleParsing`.
+    fn handle_parsing(&mut self, v: &mut VideoBase) {
+        if !self.media_parsing {
+            return;
+        }
+        let Some(media) = &self.media else { return };
+
+        // Poll — not yet parsed, come back next frame
+        let phase = media.phase();
+        if phase == Phase::Opening {
+            return;
+        }
+
+        self.media_parsing = false;
+        self.on_media_parsed(v, phase);
+    }
+
+    /// `onMediaParsed`.
+    fn on_media_parsed(&mut self, v: &mut VideoBase, phase: Phase) {
+        if let Phase::Opened(info) = phase {
+            v.video_width = info.width.max(0) as u32;
+            v.video_height = info.height.max(0) as u32;
+        }
+
+        // Make sure we found a valid video track
+        if v.video_width > 0 && v.video_height > 0 {
+            let has_audio = matches!(phase, Phase::Opened(i) if i.has_audio != 0);
+            if v.screensaver_mode {
+                let resolution = settings::get_string("VlcScreenSaverResolution");
+                (v.video_width, v.video_height) = screensaver_video_size(
+                    v.video_width,
+                    v.video_height,
+                    &resolution,
+                    renderer::get_screen_width(),
+                    renderer::get_screen_height(),
+                );
+            } else {
+                remove_title_path();
+            }
+            power_saver::pause();
+            self.setup_context(v);
+
+            // Setup the media player
+            self.set_mute_mode(v);
+            if !self.no_audio && has_audio {
+                let ring = AudioRing::new();
+                if audio_out::claim(&ring) {
+                    self.ring = Some(ring);
+                }
+            }
+            self.audio_started = false;
+            if let (Some(media), Some(c)) = (&self.media, &self.context) {
+                media.play(c.width, c.height, self.ring.clone());
+            }
+            self.player_started = true;
+            // libVLC reads the --sub-file when the input starts
+            self.overlay.load(&self.subtitles);
+
+            // Update the playing state
+            v.is_playing = true;
+            v.fade_in = 0.0;
+        }
+    }
+
+    /// `setMuteMode`.
+    fn set_mute_mode(&mut self, v: &VideoBase) {
+        if is_muted(v.screensaver_mode) {
+            self.no_audio = true;
+        }
+    }
+
+    /// Stops the sound of the current playback.
+    fn release_audio(&mut self) {
+        if let Some(ring) = self.ring.take() {
+            ring.close();
+            audio_out::release(&ring);
+        }
+    }
+
+    /// Uploads the picture due now, if any (`initFromPixels`).
+    fn upload_frame(&mut self) {
+        let (Some(media), Some(c)) = (&self.media, &mut self.context) else {
+            return;
+        };
+        let shown = media.show_due_frame(|f| {
+            if (f.width, f.height) != (c.width, c.height) {
+                // the drawn size changed: a texture of the new size
+                c.texture = renderer::create_texture(
+                    TextureType::Rgba,
+                    true,
+                    false,
+                    f.width,
+                    f.height,
+                    None,
+                );
+                c.width = f.width;
+                c.height = f.height;
+            }
+            renderer::update_texture(&c.texture, 0, 0, f.width, f.height, &f.data);
+        });
+        if shown && !self.audio_started {
+            self.audio_started = true;
+            if let Some(ring) = &self.ring {
+                ring.start();
+            }
+        }
+    }
+}
+
+impl VideoPlayer for VideoFfmpegComponent {
+    fn render(&mut self, v: &mut VideoBase, parent_trans: &Transform) {
+        if !v.is_visible() {
+            return;
+        }
+
+        // Poll for async media parsing completion each frame
+        self.handle_parsing(v);
+
+        v.render(self, parent_trans);
+        let trans = *parent_trans * v.get_transform();
+        // ES quirk: the children were already rendered by
+        // VideoComponent::render and are rendered a second time.
+        v.base.render_children(&trans);
+        renderer::set_matrix(&trans);
+
+        if v.is_playing && self.context.as_ref().is_some_and(|c| c.valid) {
+            let size = v.base.size();
+            let vertices = video_vertices(size, v.fade_in);
+
+            // Follow the drawn size
+            let wanted = Self::output_size(v);
+            if let Some(media) = &self.media {
+                if media.output_size() != wanted {
+                    media.set_output_size(wanted.0, wanted.1);
+                }
+            }
+
+            // Build a texture for the video frame
+            self.upload_frame();
+            let texture = self.context.as_ref().map(|c| c.texture.clone());
+            renderer::bind_texture(texture.as_ref());
+
+            // Render it
+            renderer::draw_triangle_strips(&vertices);
+
+            // The subtitles libVLC would draw into the picture
+            let clock = self.media.as_ref().and_then(|m| m.clock_us());
+            if let Some(clock) = clock {
+                self.overlay.render(&trans, size, v.fade_in, clock / 1000);
+            }
+        } else {
+            v.render_snapshot(parent_trans);
+        }
+    }
+
+    fn set_resize(&mut self, v: &mut VideoBase, width: f32, height: f32) {
+        v.target_size = Vec2::new(width, height);
+        v.target_is_max = false;
+        v.static_image.set_resize(width, height);
+        Self::resize(v);
+    }
+
+    fn set_max_size(&mut self, v: &mut VideoBase, width: f32, height: f32) {
+        v.target_size = Vec2::new(width, height);
+        v.target_is_max = true;
+        v.static_image.set_max_size(width, height);
+        Self::resize(v);
+    }
+
+    fn start_video(&mut self, v: &mut VideoBase) {
+        if !v.is_playing && !self.media_parsing {
+            v.video_width = 0;
+            v.video_height = 0;
+
+            let path = v.video_path.clone();
+            // Make sure we have a video path
+            if !path.is_empty() {
+                // Set the video that we are going to be playing so we don't attempt to restart it
+                v.playing_video_path = v.video_path.clone();
+
+                // ES quirk: a media parsed without a video track is
+                // replaced without being released; here its (finished)
+                // session is stopped.
+                if let Some(old) = self.media.take() {
+                    old.stop();
+                }
+
+                // Open the media: start async parse — we will poll for
+                // completion in handleParsing()
+                self.media = Some(Session::open(&path));
+                self.media_parsing = true;
+            }
+        }
+    }
+
+    fn stop_video(&mut self, v: &mut VideoBase) {
+        v.is_playing = false;
+        v.start_delayed = false;
+        v.playing_video_path.clear();
+        // If we were mid-parse with no player yet, cancel the parse (the
+        // decoder thread gives up by itself, never stalling the UI).
+        if self.media_parsing && self.media.is_some() {
+            if let Some(media) = self.media.take() {
+                media.stop();
+            }
+            self.media_parsing = false;
+            return;
+        }
+        self.media_parsing = false;
+        // Release the player: the decoder thread frees everything itself.
+        if self.player_started {
+            if let Some(media) = self.media.take() {
+                media.stop();
+            }
+            self.player_started = false;
+            self.context = None;
+            self.release_audio();
+            self.overlay.clear();
+            power_saver::resume();
+        }
+    }
+
+    fn handle_looping(&mut self, v: &mut VideoBase) {
+        if v.is_playing && self.player_started {
+            let ended = self
+                .media
+                .as_ref()
+                .is_some_and(|m| m.phase() == Phase::Ended);
+            if ended {
+                self.set_mute_mode(v);
+                if self.no_audio {
+                    self.release_audio();
+                }
+                if let Some(ring) = &self.ring {
+                    ring.clear();
+                }
+                self.audio_started = false;
+                if let Some(media) = &self.media {
+                    media.restart(self.ring.is_some());
+                }
+                self.overlay.load(&self.subtitles);
+            }
+        }
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+/// Draws the `--sub-file` cues over the picture as libVLC does: white
+/// text with a black outline, centered at the bottom, its height 6.25 % of
+/// the picture's (VLC's default relative font size).
+#[derive(Default)]
+pub struct SubtitleOverlay {
+    cues: Vec<Cue>,
+    /// The cue the caches hold, and the font size they were built at.
+    built: Option<(usize, i32, i32)>,
+    font: Option<Rc<Font>>,
+    text: TextCache,
+    outline: TextCache,
+    color: u32,
+}
+
+impl SubtitleOverlay {
+    /// Reads the subtitle file (nothing when empty or missing).
+    pub fn load(&mut self, path: &str) {
+        self.clear();
+        if path.is_empty() {
+            return;
+        }
+        if let Ok(text) = std::fs::read_to_string(path) {
+            self.cues = subtitles::parse_srt(&text);
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.cues.clear();
+        self.built = None;
+    }
+
+    /// Whether cues are loaded.
+    pub fn has_cues(&self) -> bool {
+        !self.cues.is_empty()
+    }
+
+    fn render(&mut self, trans: &Transform, size: Vec2, fade_in: f32, t_ms: i64) {
+        if self.cues.is_empty() {
+            return;
+        }
+        let Some(cue) = subtitles::active(&self.cues, t_ms) else {
+            return;
+        };
+        let index = self
+            .cues
+            .iter()
+            .position(|c| std::ptr::eq(c, cue))
+            .unwrap_or(0);
+        let font_size = (math::round(size.y * 0.0625) as i32).max(1);
+        let width = math::round(size.x) as i32;
+        if self.built != Some((index, font_size, width)) {
+            let text = cue
+                .lines
+                .iter()
+                .map(|l| l.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            let font = Font::get(font_size, Font::get_default_path());
+            self.text = font.build_text_cache(
+                &text,
+                Vec2::ZERO,
+                0xFFFFFFFF,
+                size.x,
+                Alignment::Center,
+                1.0,
+            );
+            self.outline = font.build_text_cache(
+                &text,
+                Vec2::ZERO,
+                0x000000FF,
+                size.x,
+                Alignment::Center,
+                1.0,
+            );
+            self.color = 0xFFFFFFFF;
+            self.font = Some(font);
+            self.built = Some((index, font_size, width));
+        }
+        let Some(font) = self.font.clone() else {
+            return;
+        };
+
+        // the picture fades in from black, its subtitles too
+        let f = (math::clamp(0.0, 1.0, fade_in) * 255.0) as u32;
+        let color = (f << 24) | (f << 16) | (f << 8) | 255;
+        if color != self.color {
+            self.text.set_color(color);
+            self.color = color;
+        }
+
+        let text_h = self.text.metrics.size.y;
+        let y = size.y - text_h - (font_size as f32 * 0.5);
+        let o = (font_size as f32 / 16.0).max(1.0);
+        for (dx, dy) in [(-o, 0.0), (o, 0.0), (0.0, -o), (0.0, o)] {
+            let mut t = *trans;
+            t.translate(Vec3::new(dx, y + dy, 0.0));
+            renderer::set_matrix(&t);
+            font.render_text_cache(Some(&self.outline));
+        }
+        let mut t = *trans;
+        t.translate(Vec3::new(0.0, y, 0.0));
+        renderer::set_matrix(&t);
+        font.render_text_cache(Some(&self.text));
+        renderer::set_matrix(trans);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+    use crate::core::components::test_util::Recorder;
+    use crate::core::components::video_component::tests::TestEnv;
+    use crate::core::components::video_component::{get_title_path, write_subtitle};
+    use crate::core::renderer::Pixels;
+
+    fn fixture(name: &str) -> String {
+        format!("{}/tests/fixtures/video/{name}", env!("CARGO_MANIFEST_DIR"))
+    }
+
+    fn center_pixel(tex: &TextureRef) -> u32 {
+        match &*tex.pixels() {
+            Pixels::Rgba(p) => p[p.len() / 2 + tex.width() as usize / 2],
+            Pixels::Alpha(_) => 0,
+        }
+    }
+
+    /// Renders frames until `until` is true or 10 s passed.
+    fn pump(
+        c: &mut VideoComponent,
+        rec: &Recorder,
+        mut until: impl FnMut(&mut VideoComponent, &[renderer::DrawCmd]) -> bool,
+    ) -> bool {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(10) {
+            c.update(16);
+            c.render(&Transform::IDENTITY);
+            let frame = rec.frame();
+            if until(c, &frame) {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(8));
+        }
+        false
+    }
+
+    #[test]
+    fn plays_like_the_vlc_component() {
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        let rec = Recorder::install(320, 240);
+        let mut c = VideoFfmpegComponent::new_component(&get_title_path());
+        c.set_max_size(32.0, 32.0);
+        assert!(c.set_video(&fixture("red_blue_64x48.mp4")));
+        c.on_show();
+        // parsing is asynchronous: not playing yet
+        assert!(!c.is_playing());
+
+        let mut red = false;
+        assert!(pump(&mut c, &rec, |c, frame| {
+            if !c.is_playing() {
+                return false;
+            }
+            assert_eq!(c.video().video_size(), (64, 48));
+            // setMaxSize(32, 32) of a 64x48 video
+            assert_eq!(c.get_size(), Vec2::new(32.0, 24.0));
+            if let Some(tex) = frame.first().and_then(|cmd| cmd.texture.clone()) {
+                // converted at the drawn size
+                assert_eq!((tex.width(), tex.height()), (32, 24));
+                let px = center_pixel(&tex);
+                red |= (px >> 16) & 0xFF > 200 && px & 0xFF < 60;
+            }
+            red
+        }));
+        // fades in from black
+        c.update(1000);
+        let mut blue = false;
+        assert!(pump(&mut c, &rec, |_, frame| {
+            let cmd = &frame[0];
+            assert_eq!(cmd.verts[0].col, 0xFFFFFFFF);
+            let px = center_pixel(cmd.texture.as_ref().unwrap());
+            blue |= px & 0xFF > 200 && (px >> 16) & 0xFF < 60;
+            blue
+        }));
+
+        // loops: red again after the end
+        let mut red_again = false;
+        assert!(pump(&mut c, &rec, |_, frame| {
+            let px = center_pixel(frame[0].texture.as_ref().unwrap());
+            red_again |= (px >> 16) & 0xFF > 200 && px & 0xFF < 60;
+            red_again
+        }));
+        assert!(c.is_playing());
+
+        c.on_hide();
+        assert!(!c.is_playing());
+        settings::set_bool("VideoAudio", true);
+    }
+
+    #[test]
+    fn missing_file_shows_the_snapshot_logic() {
+        let _env = TestEnv::new();
+        let rec = Recorder::install(320, 240);
+        let mut c = VideoFfmpegComponent::new_component("");
+        c.set_video("/nonexistent/clip.mp4");
+        c.on_show();
+        let player = c
+            .player()
+            .as_any()
+            .downcast_ref::<VideoFfmpegComponent>()
+            .unwrap();
+        assert!(player.media_parsing);
+        // parse fails: never plays, and is not retried
+        let gave_up = pump(&mut c, &rec, |c, _| {
+            let p = c
+                .player()
+                .as_any()
+                .downcast_ref::<VideoFfmpegComponent>()
+                .unwrap();
+            !p.media_parsing
+        });
+        assert!(gave_up);
+        assert!(!c.is_playing());
+        assert_eq!(c.video().video_size(), (0, 0));
+    }
+
+    #[test]
+    fn screensaver_mode_scales_and_loads_subtitles() {
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        settings::set_string("VlcScreenSaverResolution", "low");
+        settings::set_int("ScreenSaverSwapVideoTimeout", 30000);
+        let rec = Recorder::install(320, 240);
+        let mut c = VideoFfmpegComponent::new_component(&get_title_path());
+        c.set_screensaver_mode(true);
+        c.set_resize(320.0, 240.0);
+        write_subtitle("Game", "System", true);
+        c.set_video(&fixture("red_blue_64x48.mp4"));
+        c.on_show();
+        assert!(pump(&mut c, &rec, |c, _| c.is_playing()));
+        // 25 % of the 320x240 screen
+        assert_eq!(c.video().video_size(), (80, 60));
+        let p = c
+            .player()
+            .as_any()
+            .downcast_ref::<VideoFfmpegComponent>()
+            .unwrap();
+        assert!(p.overlay.has_cues());
+        // the subtitle file is kept in screensaver mode
+        assert!(std::path::Path::new(&get_title_path()).exists());
+        // the cue starts at 1 s: text quads appear on top of the video
+        assert!(pump(&mut c, &rec, |_, frame| frame.len() > 1));
+        c.on_hide();
+        settings::set_string("VlcScreenSaverResolution", "original");
+        settings::set_bool("VideoAudio", true);
+    }
+
+    #[test]
+    fn gamelist_mode_removes_the_subtitle_file() {
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        let rec = Recorder::install(320, 240);
+        let mut c = VideoFfmpegComponent::new_component(&get_title_path());
+        write_subtitle("Game", "System", true);
+        c.set_video(&fixture("green_64x48.avi"));
+        c.on_show();
+        assert!(pump(&mut c, &rec, |c, _| c.is_playing()));
+        assert!(!std::path::Path::new(&get_title_path()).exists());
+        let p = c
+            .player()
+            .as_any()
+            .downcast_ref::<VideoFfmpegComponent>()
+            .unwrap();
+        assert!(!p.overlay.has_cues());
+        settings::set_bool("VideoAudio", true);
+    }
+}
