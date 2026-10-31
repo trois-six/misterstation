@@ -5,6 +5,7 @@
 
 # Engine core
 
+* [Core dialogs: message box, text edit, input configuration, device detection](core-guis.md) - How ES's GuiMsgBox, GuiTextEditPopup, GuiDetectDevice and GuiInputConfig map to MiSTerStation's Rust modules, with the ownership design, preserved quirks and deliberate differences.
 * [Video: VideoComponent, libVLC, omxplayer, FFmpeg](core-video.md) - How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC and on MiSTer, its static armv7 build and its performance.
 * [Lists, grids, menus and editors](core-components-lists.md) - How ES's IList, ComponentList, ComponentGrid, MenuComponent, ScrollableContainer, OptionListComponent, TextEditComponent, DateTimeComponent and DateTimeEditComponent map to MiSTerStation's Rust modules, with the API, the quirks kept and the deviations.
 * [HDMI-CEC input](core-cec.md) - How ES's HAVE_LIBCEC build of CECInput maps to the `cec` feature, with the libCEC FFI, the event path into InputManager, preserved quirks, deliberate differences and what still needs real hardware.

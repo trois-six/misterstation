@@ -1,6 +1,8 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [core dialogs porting notes](/porting/core-guis.md).
+* **Update**: Added the review and performance wave to the [roadmap](/roadmap.md).
 * **Creation**: Added the [Vulkan backend notes](/porting/backend-vulkan.md); updated features, development packages and the backlog.
 * **Creation**: Added the [fixed-function OpenGL backend notes](/porting/backend-gl-legacy.md); updated the [architecture](/ARCHITECTURE.md) rendering section, the SDL/GL notes and the backlog.
 

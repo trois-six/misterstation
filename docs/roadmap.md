@@ -4,7 +4,7 @@ title: Roadmap — Porting Waves
 description: The order in which EmulationStation is ported to MiSTerStation, what each wave covers and its status.
 tags: [misterstation, roadmap, porting]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T03:00:00Z }
 sources:
   - id: follow-ups
     resource: /porting/follow-ups.md
@@ -26,7 +26,8 @@ its tests and porting notes.
 | 2 | Resources, textures, fonts (FreeType); ThemeData; input; audio and volume | Done |
 | 3a | Base components and Window; data model (systems, games, gamelists, metadata, sorts, filters) and game launching | Done |
 | 3b | Lists, grids and menus; video (libVLC, FFmpeg, omxplayer); HDMI-CEC with libCEC (done) | In progress |
-| 4 | Core dialogs; views (system carousel, game lists, grid); collections; all menus; screensavers; scrapers; main loop | To come |
+| 4 | Core dialogs (done); views (system carousel, game lists, grid); collections; all menus; screensavers; scrapers; main loop | To come |
 | 5 | Closing the [follow-ups](/porting/follow-ups.md)[^follow-ups]; on-device validation on a DE10-Nano and a Raspberry Pi | To come |
+| 6 | Full review and performance pass, feature by feature and screen by screen: disk I/O, memory, CPU and GPU work minimized while staying 1:1 with ES (golden screenshots and differential tests as the safety net) | To come |
 
 [^follow-ups]: Open porting follow-ups
