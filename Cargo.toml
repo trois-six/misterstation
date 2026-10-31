@@ -6,6 +6,8 @@ rust-version = "1.85"
 description = "EmulationStation-compatible frontend for MiSTer FPGA, software rendered for the DE10-Nano"
 license = "MIT"
 publish = false
+repository = "https://github.com/trois-six/misterstation"
+readme = "README.md"
 
 [features]
 default = ["desktop"]
