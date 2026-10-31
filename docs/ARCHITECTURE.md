@@ -1,0 +1,136 @@
+# MiSTerStation architecture and porting rules
+
+MiSTerStation is a **line-by-line Rust port of EmulationStation** (RetroPie
+fork, `github.com/RetroPie/EmulationStation`, commit `d9efd746`). It must be a
+1:1 functional and visual clone of ES, and runs in two modes:
+
+* **EmulationStation replacement**: reads the same `~/.emulationstation`
+  files (`es_systems.cfg`, `es_settings.cfg`, `es_input.cfg`, `gamelist.xml`,
+  themes, collections) and launches emulators through `<command>` exactly
+  like ES.
+* **MiSTer FPGA frontend**: same UI, but games launch MiSTer cores (MGL /
+  `load_core` through `/dev/MiSTer_cmd`), see `src/app/mister/`.
+
+## Target constraints
+
+The primary target is the **Terasic DE10-Nano** running MiSTer Linux:
+dual Cortex-A9 @ 800 MHz (NEON), ~500 MB of RAM usable by Linux (shared with
+Main_MiSTer), SD card / USB storage, **no GPU**. Other targets (Raspberry Pi,
+PCs) have a GPU and use SDL2 + OpenGL like ES.
+
+Consequences for every module:
+
+* No per-frame allocation or work in hot paths that ES does not do; never
+  add work ES doesn't do. Cache what ES caches; keep ES's lazy/async loading.
+* Keep memory bounded: honor `MaxVRAM`, free what ES frees, don't duplicate
+  buffers. Alpha textures are 1 byte/texel.
+* I/O on SD cards is slow: never re-read or re-stat files ES doesn't.
+* Prefer `std` and small pure-Rust crates; any C dependency must be behind a
+  feature flag and must cross-compile for `armv7-unknown-linux-musleabihf`
+  (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features`).
+
+## Layout: one ES file = one Rust file
+
+| ES | Rust |
+|---|---|
+| `es-core/src/Foo.cpp/.h` | `src/core/foo.rs` |
+| `es-core/src/components/FooComponent.*` | `src/core/components/foo_component.rs` |
+| `es-core/src/resources/*`, `utils/*`, `guis/*`, `animations/*` | same subfolder under `src/core/` |
+| `es-core/src/renderers/*` | `src/core/renderer/` (display list + `software` / GL backends) |
+| `es-app/src/...` | `src/app/...` (same structure) |
+| `es-app/src/main.cpp` | `src/app/es_main.rs` |
+| SDL2 (window, events, joysticks) | `src/core/backend/` (fbdev+evdev, SDL2, desktop window, GL) |
+| — (new) | `src/app/mister/`: MiSTer integration |
+
+Every stub file says which ES file it ports. Port **every** function of that
+file, in the same order, keeping ES's comments. Names become snake_case
+(`getHelpPrompts` → `get_help_prompts`, `mCursor` → `cursor`). Overloads get
+a suffix (`set_position` / `set_position_v`).
+
+## Porting rules
+
+1. **Line by line, behavior first.** Same control flow, same constants, same
+   order of operations, same defaults, same edge cases. Do not "improve"
+   behavior. If ES has a bug or quirk, keep it and mark it
+   `// ES quirk: ...`, and list it in the area's porting notes.
+2. **More performant where it is free**: the same algorithm with fewer
+   allocations/copies is welcome; a different algorithm only to remove a real
+   cost on the DE10-Nano, documented in the porting notes.
+3. Errors: where ES logs and returns `bool`/empty, do the same
+   (`log::error!` + return). Use `Result` only for new APIs (platform layer).
+4. Logging: `LOG(LogError) << a << b` → `log::error!("{a}{b}")` (same text).
+   `LogWarning` → `warn!`, `LogInfo` → `info!`, `LogDebug` → `debug!`.
+5. XML (pugixml in ES): parse with `roxmltree`; write with the small writer
+   in `core::utils` (same element order and formatting as pugixml's
+   `save_file` default: tab indentation).
+6. Strings: ES manipulates UTF-8 byte cursors (`Utils::String::nextCursor`
+   etc.); keep byte offsets, use `core::utils::string_util`.
+7. Tests: each module gets unit tests for its observable behavior (port
+   ES's behavior into characterization tests). `cargo test`,
+   `cargo clippy --all-targets -- -D warnings`, `cargo build
+   --no-default-features` must pass.
+8. Porting notes: each area writes `docs/porting/<area>.md` with the API
+   mapping table, deliberate differences, preserved quirks and verification.
+
+## Ownership model (how ES's pointer graph maps to Rust)
+
+ES is a graph of raw pointers (`Window*` everywhere, `mParent`, `delete
+this`, lambdas capturing `this`, singletons). The mapping:
+
+| ES | Rust |
+|---|---|
+| `class X : public GuiComponent` | `struct X { base: GuiComponentBase, ... }` + `impl GuiComponent for X` (`src/core/gui_component.rs`) |
+| member component `T mFoo;` + `addChild(&mFoo)` | field `foo: Rc<RefCell<T>>`, and `base.add_child(foo.clone())` |
+| `std::shared_ptr<GuiComponent>` / `std::shared_ptr<T>` | `ComponentRef` (`Rc<RefCell<dyn GuiComponent>>`) / `Rc<RefCell<T>>` |
+| `std::make_shared<T>(...)` | `gui_component::make(T::new(...))` |
+| `dynamic_cast<T*>(c)` | `c.borrow().as_any().downcast_ref::<T>()` |
+| `Window* mWindow` / `mWindow->pushGui(x)` | no field; `window::push_gui(x)` (thread-local singleton, `src/core/window.rs`) |
+| `delete this` (a GUI on the window stack) | `window::remove_gui(self.id())`; the GUI is dropped after the current event; put destructor logic in `Drop` |
+| `getParent()->getSize()` | `self.base().parent_size_or_screen()` (shared size cell) |
+| `updateHelpPrompts()` | `self.update_help_prompts()` (window refreshes the top GUI's prompts after dispatch) |
+| singletons (`Settings::getInstance()`, `InputManager::getInstance()`, `ViewController::get()`, `CollectionSystemManager::get()`, `SystemData::sSystemVector`, ...) | thread-local state behind module-level functions or `X::get()` returning an `Rc`; keep `RefCell` borrows short and never hold one across a call into other components |
+| calling an object that is already mutably borrowed up the stack (typically `ViewController::get()->goToNextGameList()` from a gamelist view, which the VC is dispatching to) | `window::defer(move || ...)`: runs right after the current event is handled. `ViewController` offers a helper that runs immediately when possible and defers otherwise |
+| `std::function<void()>` callback | `Box<dyn FnMut()>` (or `Rc<dyn Fn()>` when copied); capture `Rc`/`Weak` clones of the state it touches, never `&mut self` |
+| lambda capturing `this` to call `this->method()` | capture a `Weak<RefCell<Self>>` when `Self` is shared and not borrowed at call time; otherwise restructure through `window::defer` or shared `Rc<Cell<_>>` fields |
+| animations writing `this->mFoo` / `Transform4x4f&` / `float&` | the animated fields are `Rc<Cell<_>>` captured by the `LambdaAnimation` closure (`src/core/animations.rs`) |
+| `FileData*`, `SystemData*` | `FileDataRef` / `SystemDataRef` (`Rc<...>` with interior mutability for what ES mutates; parent links are `Weak`) |
+| `InputConfig*` | `&InputConfig`; `InputConfig` uses interior mutability, owned as `Rc<InputConfig>` by the input manager |
+| `Renderer::drawRect(...)`, `Renderer::setMatrix(...)` | `renderer::draw_rect(...)`, `renderer::set_matrix(...)` (`src/core/renderer/mod.rs`, global like ES) |
+| `Renderer::getScreenWidth()` | `renderer::get_screen_width()` |
+| GL texture id (`unsigned int`) | `TextureRef` (`Rc<Texture>`); `bindTexture(0)` is `bind_texture(None)` |
+| `Settings::getInstance()->getBool("X")` | `settings::get_bool("X")` |
+| `Utils::FileSystem::exists(p)` / `Utils::String::toLower(s)` | `file_system_util::exists(p)` / `string_util::to_lower(s)` |
+| SDL events / keycodes / joysticks | `core::backend::{Event, EventSource, keycodes}` (SDL numbering preserved) |
+
+GUI dispatch: `window::input/update/render` clone the target GUI's `Rc`
+and release all window borrows before calling it, so handlers may freely
+call `window::*`, push or remove GUIs, including themselves.
+
+## Rendering
+
+`src/core/renderer/mod.rs` keeps ES's immediate-mode API but records a
+display list; `swap_buffers()` hands it to the selected backend:
+
+* `software`: CPU rasterizer. Only the screen area covered by draw commands
+  that changed since the previous frame is repainted (ES redraws everything
+  every frame; this makes a static menu free). Axis-aligned quads (images,
+  glyphs, rectangles) take a fixed-point fast path; minification uses
+  box-filtered mip levels.
+* `gl` (feature): OpenGL 2.1 / GLES 2.0 through SDL2, like
+  `Renderer_GL21` / `Renderer_GLES20`.
+
+The renderer is chosen at startup (`--renderer software|gl`, setting
+`Renderer`), the platform with `--video fbdev|sdl|desktop` (setting
+`VideoDriver`).
+
+Texture conventions are GL's: row 0 is the first row uploaded, `v = 0`
+samples it, images are stored bottom-up exactly as ES stores them (FreeImage
+order), magnification is nearest. Vertex colors are ES colors
+`0xRRGGBBAA`.
+
+## Reference sources
+
+Read-only checkouts for porting (do not modify):
+
+* ES: `target/ref/es`
+* Main_MiSTer: `target/ref/main`

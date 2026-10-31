@@ -1,0 +1,29 @@
+//! Port of `es-core`: the engine (rendering, resources, components, input).
+
+pub mod animations;
+pub mod async_handle;
+pub mod audio_manager;
+pub mod backend;
+pub mod cec_input;
+pub mod components;
+pub mod gui_component;
+pub mod guis;
+pub mod help_prompt;
+pub mod help_style;
+pub mod http_req;
+pub mod image_io;
+pub mod input_config;
+pub mod input_manager;
+pub mod log;
+pub mod mame_names;
+pub mod math;
+pub mod platform;
+pub mod power_saver;
+pub mod renderer;
+pub mod resources;
+pub mod scripting;
+pub mod settings;
+pub mod sound;
+pub mod theme_data;
+pub mod utils;
+pub mod window;

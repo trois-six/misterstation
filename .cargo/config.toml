@@ -1,0 +1,7 @@
+# DE10-Nano: dual Cortex-A9 with NEON, hard-float ABI.
+# Build with: cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features
+[target.armv7-unknown-linux-musleabihf]
+rustflags = ["-C", "target-cpu=cortex-a9", "-C", "target-feature=+neon,+vfp3"]
+
+[target.armv7-unknown-linux-gnueabihf]
+rustflags = ["-C", "target-cpu=cortex-a9", "-C", "target-feature=+neon,+vfp3"]

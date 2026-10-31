@@ -1,0 +1,187 @@
+//! Platform layer (not an ES file): display, GPU renderer and input event
+//! sources. ES gets all of this from SDL2; here each piece is selectable so
+//! the same program runs on a DE10-Nano (framebuffer + evdev, no GPU), on a
+//! GPU board or PC (SDL2 + OpenGL/GLES, like ES), or in a desktop window
+//! for development.
+//!
+//! The event model deliberately mirrors the subset of SDL2 that
+//! `InputManager::parseEvent` and `main.cpp` consume, with SDL's numbering
+//! (SDL keycodes, joystick button/axis/hat indices, GUID strings), so that
+//! `es_input.cfg` files written by EmulationStation keep working whichever
+//! backend produced the events.
+
+#[cfg(feature = "desktop")]
+pub mod desktop_window;
+pub mod evdev;
+pub mod fbdev;
+#[cfg(feature = "gl")]
+pub mod gl;
+pub mod keycodes;
+#[cfg(feature = "sdl")]
+pub mod sdl;
+
+use super::renderer::{Backend, Geometry};
+
+/// `SDL_JoystickID`: instance id of an opened joystick.
+pub type JoystickId = i32;
+
+/// `SDL_HAT_*` bits for [`Event::JoyHatMotion`].
+pub mod hat {
+    pub const CENTERED: u8 = 0x00;
+    pub const UP: u8 = 0x01;
+    pub const RIGHT: u8 = 0x02;
+    pub const DOWN: u8 = 0x04;
+    pub const LEFT: u8 = 0x08;
+}
+
+/// `SDL_Keymod` bits returned by [`EventSource::mod_state`].
+pub mod keymod {
+    pub const LSHIFT: u16 = 0x0001;
+    pub const RSHIFT: u16 = 0x0002;
+    pub const LCTRL: u16 = 0x0040;
+    pub const RCTRL: u16 = 0x0080;
+    pub const LALT: u16 = 0x0100;
+    pub const RALT: u16 = 0x0200;
+    pub const LGUI: u16 = 0x0400;
+    pub const RGUI: u16 = 0x0800;
+    pub const NUM: u16 = 0x1000;
+    pub const CAPS: u16 = 0x2000;
+}
+
+/// The SDL events ES handles.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    /// `SDL_QUIT`.
+    Quit,
+    /// `SDL_KEYDOWN`; `keycode` is an `SDL_Keycode` (see [`keycodes`]).
+    KeyDown { keycode: i32, repeat: bool },
+    /// `SDL_KEYUP`.
+    KeyUp { keycode: i32 },
+    /// `SDL_TEXTINPUT`, UTF-8.
+    TextInput { text: String },
+    /// `SDL_JOYAXISMOTION`.
+    JoyAxisMotion {
+        which: JoystickId,
+        axis: u8,
+        value: i16,
+    },
+    /// `SDL_JOYBUTTONDOWN`.
+    JoyButtonDown { which: JoystickId, button: u8 },
+    /// `SDL_JOYBUTTONUP`.
+    JoyButtonUp { which: JoystickId, button: u8 },
+    /// `SDL_JOYHATMOTION`; `value` is a combination of [`hat`] bits.
+    JoyHatMotion {
+        which: JoystickId,
+        hat: u8,
+        value: u8,
+    },
+    /// `SDL_JOYDEVICEADDED`; open it with [`EventSource::open_joystick`].
+    JoyDeviceAdded { device_index: i32 },
+    /// `SDL_JOYDEVICEREMOVED`.
+    JoyDeviceRemoved { which: JoystickId },
+}
+
+/// What `SDL_JoystickOpen` + the `SDL_Joystick*` getters tell ES.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoystickInfo {
+    pub instance_id: JoystickId,
+    /// `SDL_JoystickName`.
+    pub name: String,
+    /// `SDL_JoystickGetGUIDString`: 32 lowercase hex digits, computed the way
+    /// SDL2's Linux backend does so configs match ES's.
+    pub guid: String,
+    pub num_axes: i32,
+    pub num_buttons: i32,
+    pub num_hats: i32,
+    pub vendor: u16,
+    pub product: u16,
+}
+
+/// Source of input events (SDL's event queue + joystick API).
+pub trait EventSource {
+    /// `SDL_PollEvent`.
+    fn poll_event(&mut self) -> Option<Event>;
+    /// `SDL_WaitEventTimeout`; a negative timeout waits forever.
+    fn wait_event_timeout(&mut self, timeout_ms: i32) -> Option<Event>;
+    /// `SDL_NumJoysticks`.
+    fn num_joysticks(&mut self) -> i32;
+    /// `SDL_JoystickOpen(device_index)`.
+    fn open_joystick(&mut self, device_index: i32) -> Option<JoystickInfo>;
+    /// `SDL_JoystickClose`.
+    fn close_joystick(&mut self, id: JoystickId);
+    /// `SDL_JoystickGetAxis` (current value, used for initial axis state).
+    fn joystick_axis(&mut self, id: JoystickId, axis: i32) -> i16;
+    /// `SDL_GetModState`.
+    fn mod_state(&mut self) -> u16;
+    /// `SDL_StartTextInput` / `SDL_StopTextInput`.
+    fn set_text_input(&mut self, enabled: bool);
+    /// Releases the input devices (ES calls `SDL_Quit` before launching a
+    /// game); [`create`] reopens them.
+    fn shutdown(&mut self) {}
+}
+
+/// Which renderer turns the display list into pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RendererKind {
+    /// CPU rasterizer, for boards without a GPU (DE10-Nano).
+    Software,
+    /// OpenGL 2.1 / GLES 2.0 through SDL2, like ES.
+    OpenGl,
+}
+
+/// Which platform provides the display and the input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VideoDriver {
+    /// Linux framebuffer (`/dev/fb0`) + evdev. MiSTer and GPU-less boards.
+    Fbdev,
+    /// SDL2: window or KMS/DRM, keyboard and joysticks through SDL.
+    Sdl,
+    /// Desktop window (development).
+    Desktop,
+}
+
+/// Parameters of `Renderer::createWindow`, decided from the settings
+/// (`WindowWidth`, `ScreenWidth`, `ScreenOffsetX`, `ScreenRotate`,
+/// `Windowed`, `FullscreenBorderless`, `VSync`, `MonitorID`) and the
+/// command line.
+#[derive(Debug, Clone, PartialEq)]
+pub struct VideoConfig {
+    pub driver: VideoDriver,
+    pub renderer: RendererKind,
+    /// 0 means "use the display's current mode", as in ES.
+    pub window_width: i32,
+    pub window_height: i32,
+    pub screen_width: i32,
+    pub screen_height: i32,
+    pub screen_offset_x: i32,
+    pub screen_offset_y: i32,
+    pub screen_rotate: i32,
+    pub windowed: bool,
+    pub fullscreen_borderless: bool,
+    pub vsync: bool,
+    pub monitor_id: i32,
+    /// Framebuffer device for [`VideoDriver::Fbdev`].
+    pub fb_device: String,
+}
+
+/// A live display: the renderer backend for [`crate::core::renderer::init`]
+/// and the input event source that goes with it.
+pub struct Platform {
+    pub geometry: Geometry,
+    pub backend: Box<dyn Backend>,
+    pub events: Box<dyn EventSource>,
+}
+
+/// Opens the display and input devices (`Renderer::init` +
+/// `SDL_Init`).
+pub fn create(config: &VideoConfig) -> Result<Platform, String> {
+    match config.driver {
+        VideoDriver::Fbdev => fbdev::create(config),
+        #[cfg(feature = "sdl")]
+        VideoDriver::Sdl => sdl::create(config),
+        #[cfg(feature = "desktop")]
+        VideoDriver::Desktop => desktop_window::create(config),
+        #[allow(unreachable_patterns)]
+        other => Err(format!("video driver {other:?} not compiled in")),
+    }
+}

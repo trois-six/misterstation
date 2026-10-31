@@ -1,0 +1,20 @@
+//! Port of `es-app`: systems, gamelists, views, menus, scrapers.
+
+pub mod animations;
+pub mod collection_system_manager;
+pub mod components;
+pub mod es_main;
+pub mod file_data;
+pub mod file_filter_index;
+pub mod file_sorts;
+pub mod gamelist;
+pub mod guis;
+pub mod meta_data;
+pub mod mister;
+pub mod platform_id;
+pub mod scraper_cmd_line;
+pub mod scrapers;
+pub mod system_data;
+pub mod system_screen_saver;
+pub mod views;
+pub mod volume_control;
