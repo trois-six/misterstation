@@ -1,1 +1,1468 @@
-//! Port of `es-core/src/components/ImageGridComponent`. TODO: not ported yet.
+//! Port of `es-core/src/components/ImageGridComponent.h`.
+//!
+//! `ImageGridComponent<T>` is a class template deriving from
+//! `IList<ImageGridData, T>` in ES. Here it embeds an
+//! [`IList<ImageGridData, T>`](IList) and implements [`IListComponent`]
+//! (see `i_list`'s module docs). ES calls `object->getType()` on the user
+//! data to pick the folder image; that is the [`ImageGridObject`] bound.
+//!
+//! The tiles (`std::vector<std::shared_ptr<GridTileComponent>>`) are owned
+//! by value and referred to by index where ES compares pointers. They are
+//! created by `buildTiles` (theme / size changes) and reused while
+//! scrolling: `updateTiles` only reassigns their images and states.
+//!
+//! The camera animation writes `mCamera` and its finished callback calls
+//! `updateTiles(false)` through `this` in ES. Here `mCamera` is an
+//! `Rc<Cell<f32>>` and the callback raises a flag that the grid handles
+//! right after its animations advanced (in `update`, where ES's callback
+//! runs).
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use super::component_list::CursorChangedCallback;
+use super::grid_tile_component::GridTileComponent;
+use super::i_list::{CursorState, Entry, IList, IListComponent};
+use crate::app::file_data::{FileDataRef, FileType};
+use crate::core::animations::LambdaAnimation;
+use crate::core::gui_component::{GuiComponent, GuiComponentBase, apply_theme_base};
+use crate::core::input_config::{Input, InputConfig};
+use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3, Vec4};
+use crate::core::renderer;
+use crate::core::resources::resource_manager;
+use crate::core::resources::texture_resource::TextureResource;
+use crate::core::sound::Sound;
+use crate::core::theme_data::{ThemeData, theme_flags};
+
+/// `EXTRAITEMS`: tiles added before and after the visible ones (in rows or
+/// columns) to buffer texture loading.
+pub const EXTRAITEMS: i32 = 2;
+
+/// The animation slot used for the camera.
+const CAMERA_ANIMATION_SLOT: usize = 2;
+
+/// `enum ScrollDirection`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScrollDirection {
+    /// `SCROLL_VERTICALLY`
+    Vertically,
+    /// `SCROLL_HORIZONTALLY`
+    Horizontally,
+}
+
+/// `enum ImageSource`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageSource {
+    /// `THUMBNAIL`
+    Thumbnail,
+    /// `IMAGE`
+    Image,
+    /// `MARQUEE`
+    Marquee,
+}
+
+/// `struct ImageGridData`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ImageGridData {
+    pub texture_path: String,
+}
+
+/// What `ImageGridComponent` asks of its user data: ES calls
+/// `object->getType() == 2` (`FOLDER`) to show the folder image.
+pub trait ImageGridObject {
+    /// `getType() == FOLDER`.
+    fn is_folder(&self) -> bool;
+}
+
+impl ImageGridObject for FileDataRef {
+    fn is_folder(&self) -> bool {
+        self.get_type() == FileType::Folder
+    }
+}
+
+/// C integer division; a zero divisor gives 0 (what ARM's run-time
+/// division does, x86 traps) instead of panicking. Only reachable when the
+/// theme gives a grid dimension below 1, which ES logs as an error.
+fn idiv(a: i32, b: i32) -> i32 {
+    if b == 0 { 0 } else { a / b }
+}
+
+/// `class ImageGridComponent<T>`.
+pub struct ImageGridComponent<T> {
+    base: GuiComponentBase,
+    list: IList<ImageGridData, T>,
+
+    // IMAGES & ENTRIES
+    entries_dirty: bool,
+    last_cursor: i32,
+    default_game_texture: String,
+    default_folder_texture: String,
+
+    // TILES
+    last_row_partial: bool,
+    auto_layout: Vec2,
+    auto_layout_zoom: f32,
+
+    padding: Vec4,
+    margin: Vec2,
+    tile_size: Vec2,
+    grid_dimension: Vec2i,
+    theme: Option<Rc<ThemeData>>,
+    tiles: Vec<GridTileComponent>,
+
+    start_position: i32,
+
+    /// `mCamera`, shared with the camera animation.
+    camera: Rc<Cell<f32>>,
+    camera_direction: f32,
+
+    // MISCELLANEOUS
+    animate: bool,
+    center_selection: bool,
+    scroll_loop: bool,
+    scroll_direction: ScrollDirection,
+    scroll_sound: String,
+    image_source: ImageSource,
+    cursor_changed_callback: Option<CursorChangedCallback>,
+
+    /// Raised by the camera animation's finished callback: run
+    /// `updateTiles(false)`.
+    tiles_update_pending: Rc<Cell<bool>>,
+    /// `updateTiles`' `previousTextures`, kept to reuse its buffer.
+    previous_textures: Vec<Option<Rc<TextureResource>>>,
+}
+
+impl<T: ImageGridObject + 'static> Default for ImageGridComponent<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
+    /// `ImageGridComponent(window)`.
+    pub fn new() -> Self {
+        let screen = Vec2::new(
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+
+        let mut base = GuiComponentBase::new();
+        base.set_size_raw(screen * 0.80);
+
+        Self {
+            base,
+            list: IList::default(),
+
+            entries_dirty: true,
+            last_cursor: 0,
+            default_game_texture: ":/cartridge.svg".to_owned(),
+            default_folder_texture: ":/folder.svg".to_owned(),
+
+            last_row_partial: false,
+            auto_layout: Vec2::ZERO,
+            auto_layout_zoom: 1.0,
+
+            padding: Vec4::default(),
+            margin: screen * 0.07,
+            tile_size: GridTileComponent::get_default_tile_size(),
+            grid_dimension: Vec2i::default(),
+            theme: None,
+            tiles: Vec::new(),
+
+            start_position: 0,
+
+            camera: Rc::new(Cell::new(0.0)),
+            camera_direction: 1.0,
+
+            animate: true,
+            center_selection: false,
+            scroll_loop: false,
+            scroll_direction: ScrollDirection::Vertically,
+            scroll_sound: String::new(),
+            image_source: ImageSource::Thumbnail,
+            cursor_changed_callback: None,
+
+            tiles_update_pending: Rc::new(Cell::new(false)),
+            previous_textures: Vec::new(),
+        }
+    }
+
+    /// `add`.
+    pub fn add(&mut self, name: &str, image_path: &str, obj: T) {
+        let entry = Entry {
+            name: name.to_owned(),
+            object: obj,
+            data: ImageGridData {
+                texture_path: image_path.to_owned(),
+            },
+        };
+
+        IListComponent::add(self, entry);
+        self.entries_dirty = true;
+    }
+
+    /// `setCursorChangedCallback`.
+    pub fn set_cursor_changed_callback(&mut self, func: Option<CursorChangedCallback>) {
+        self.cursor_changed_callback = func;
+    }
+
+    /// `getImageSource`.
+    pub fn get_image_source(&self) -> ImageSource {
+        self.image_source
+    }
+
+    /// The tiles (`mTiles`).
+    pub fn tiles(&self) -> &[GridTileComponent] {
+        &self.tiles
+    }
+
+    /// `mGridDimension` (including the extra rows or columns).
+    pub fn grid_dimension(&self) -> Vec2i {
+        self.grid_dimension
+    }
+
+    /// `mStartPosition`.
+    pub fn start_position(&self) -> i32 {
+        self.start_position
+    }
+
+    /// `mTileSize`.
+    pub fn tile_size(&self) -> Vec2 {
+        self.tile_size
+    }
+
+    /// `mLastRowPartial`.
+    pub fn last_row_partial(&self) -> bool {
+        self.last_row_partial
+    }
+
+    /// `isVertical`.
+    fn is_vertical(&self) -> bool {
+        self.scroll_direction == ScrollDirection::Vertically
+    }
+
+    /// Runs the `updateTiles(false)` of a finished camera animation.
+    fn flush_pending_tiles_update(&mut self) {
+        if self.tiles_update_pending.replace(false) {
+            self.update_tiles(false, true);
+        }
+    }
+
+    /// `onCursorChanged`.
+    fn cursor_changed(&mut self, state: CursorState) {
+        let cursor = self.list.cursor;
+        if self.last_cursor == cursor {
+            if state == CursorState::Stopped {
+                if let Some(cb) = &self.cursor_changed_callback {
+                    cb(state);
+                }
+            }
+
+            return;
+        }
+
+        let mut direction = cursor >= self.last_cursor;
+        let diff = if direction {
+            cursor - self.last_cursor
+        } else {
+            self.last_cursor - cursor
+        };
+        if self.is_scroll_loop() && diff as usize == self.list.entries.len().wrapping_sub(1) {
+            direction = !direction;
+        }
+
+        let old_start = self.start_position;
+
+        let vert = self.is_vertical();
+        let gd = self.grid_dimension;
+        let dim_scrollable = (if vert { gd.y } else { gd.x }) - 2 * EXTRAITEMS;
+        let dim_opposite = if vert { gd.x } else { gd.y };
+
+        let central_col = (f64::from(dim_scrollable) - 0.5) as i32 / 2;
+        let max_central_col = dim_scrollable / 2;
+
+        let old_col = idiv(self.last_cursor, dim_opposite);
+        let col = idiv(cursor, dim_opposite);
+
+        let last_col = idiv(self.list.entries.len() as i32 - 1, dim_opposite);
+
+        let last_scroll = 0.max(last_col + 1 - dim_scrollable);
+
+        let mut start_pos = 0.0f32;
+        let end_pos = 1.0f32;
+
+        if self.base.is_animation_playing(CAMERA_ANIMATION_SLOT) {
+            start_pos = 0.0;
+            self.base.cancel_animation(CAMERA_ANIMATION_SLOT);
+            self.update_tiles(false, false);
+        }
+
+        if self.animate {
+            let tile_count = self.tiles.len() as i32;
+
+            let old_idx = self.last_cursor - self.start_position + (dim_opposite * EXTRAITEMS);
+            let old_tile = (old_idx >= 0 && old_idx < tile_count).then_some(old_idx as usize);
+
+            let mut new_idx = cursor - self.start_position + (dim_opposite * EXTRAITEMS);
+            if self.is_scroll_loop() {
+                if new_idx < 0 {
+                    new_idx += self.list.entries.len() as i32;
+                } else if new_idx >= tile_count {
+                    new_idx -= self.list.entries.len() as i32;
+                }
+            }
+
+            let new_tile = (new_idx >= 0 && new_idx < tile_count).then_some(new_idx as usize);
+
+            for (i, tile) in self.tiles.iter_mut().enumerate() {
+                if tile.is_selected() && Some(i) != old_tile && Some(i) != new_tile {
+                    start_pos = 0.0;
+                    tile.set_selected(false, false, None, false);
+                }
+            }
+
+            let mut old_pos = Vec3::ZERO;
+
+            if let Some(o) = old_tile {
+                if old_tile != new_tile {
+                    old_pos = self.tiles[o].get_background_position();
+                    self.tiles[o].set_selected(false, true, None, true);
+                }
+            }
+
+            if let Some(n) = new_tile {
+                let p = if old_pos == Vec3::ZERO {
+                    None
+                } else {
+                    Some(old_pos)
+                };
+                self.tiles[n].set_selected(true, true, p, true);
+            }
+        }
+
+        let first_visible_col = idiv(self.start_position, dim_opposite);
+
+        if (col < central_col || (col == 0 && col == central_col)) && !self.center_selection {
+            self.start_position = 0;
+        } else if (col - central_col) > last_scroll
+            && !self.center_selection
+            && !self.is_scroll_loop()
+        {
+            self.start_position = last_scroll * dim_opposite;
+        } else if (max_central_col != central_col && col == first_visible_col + max_central_col)
+            || col == first_visible_col + central_col
+        {
+            if col == first_visible_col + max_central_col {
+                self.start_position = (col - max_central_col) * dim_opposite;
+            } else {
+                self.start_position = (col - central_col) * dim_opposite;
+            }
+        } else if old_col == first_visible_col + max_central_col {
+            self.start_position = (col - max_central_col) * dim_opposite;
+        } else {
+            self.start_position = (col - central_col) * dim_opposite;
+        }
+
+        let last_cursor = self.last_cursor;
+        self.last_cursor = cursor;
+
+        self.camera_direction = if direction { -1.0 } else { 1.0 };
+        self.camera.set(0.0);
+
+        if last_cursor < 0 || !self.animate {
+            let allow = self.animate && (last_cursor >= 0 || self.is_scroll_loop());
+            self.update_tiles(allow, true);
+
+            if let Some(cb) = &self.cursor_changed_callback {
+                cb(state);
+            }
+
+            return;
+        }
+
+        if let Some(cb) = &self.cursor_changed_callback {
+            cb(state);
+        }
+
+        let move_camera = old_start != self.start_position;
+
+        let camera = self.camera.clone();
+        let func = move |t: f32| {
+            if !move_camera {
+                return;
+            }
+
+            let t = t - 1.0; // cubic ease out
+            let pct = math::lerp(0.0, 1.0, t * t * t + 1.0);
+            let t = start_pos * (1.0 - pct) + end_pos * pct;
+
+            camera.set(t);
+        };
+
+        let camera = self.camera.clone();
+        let pending = self.tiles_update_pending.clone();
+        self.base.set_animation(
+            Box::new(LambdaAnimation::new(func, 250)),
+            0,
+            Some(Box::new(move || {
+                camera.set(0.0);
+                pending.set(true); // updateTiles(false)
+            })),
+            false,
+            CAMERA_ANIMATION_SLOT,
+        );
+    }
+
+    /// `buildTiles`: create and position tiles (`mTiles`).
+    fn build_tiles(&mut self) {
+        self.start_position = 0;
+        self.tiles.clear();
+
+        self.calc_grid_dimension();
+
+        if self.center_selection {
+            let gd = self.grid_dimension;
+            let dim_scrollable = (if self.is_vertical() { gd.y } else { gd.x }) - 2 * EXTRAITEMS;
+            // ES quirk: the offset is counted in entries, not in rows.
+            self.start_position -= (dim_scrollable as f32 / 2.0).floor() as i32;
+        }
+
+        let mut tile_distance = self.tile_size + self.margin;
+
+        if self.auto_layout.x != 0.0 && self.auto_layout.y != 0.0 {
+            let size = self.base.size();
+            let x = (size.x
+                - (self.margin.x * (self.auto_layout.x - 1.0))
+                - self.padding.x
+                - self.padding.z)
+                / (self.auto_layout.x as i32) as f32;
+            let y = (size.y
+                - (self.margin.y * (self.auto_layout.y - 1.0))
+                - self.padding.y
+                - self.padding.w)
+                / (self.auto_layout.y as i32) as f32;
+
+            self.tile_size = Vec2::new(x, y);
+            tile_distance = self.tile_size + self.margin;
+        }
+
+        let vert = self.is_vertical();
+
+        let mut start_position = self.tile_size / 2.0;
+
+        start_position += Vec2::new(self.padding.x, self.padding.y);
+
+        let gd = self.grid_dimension;
+        let outer = if vert { gd.y } else { gd.x };
+        let inner = if vert { gd.x } else { gd.y };
+        self.tiles
+            .reserve(usize::try_from(outer * inner).unwrap_or(0));
+
+        // Layout tile size and position
+        for y in 0..outer {
+            for x in 0..inner {
+                // Create tiles
+                let mut tile = GridTileComponent::new();
+
+                // In Vertical mod, tiles are ordered from left to right, then from top to bottom
+                // In Horizontal mod, tiles are ordered from top to bottom, then from left to right
+                let tx = if vert { x } else { y - EXTRAITEMS };
+                let ty = if vert { y - EXTRAITEMS } else { x };
+
+                tile.set_position(
+                    tx as f32 * tile_distance.x + start_position.x,
+                    ty as f32 * tile_distance.y + start_position.y,
+                    0.0,
+                );
+                tile.set_origin(0.5, 0.5);
+                tile.set_image("");
+
+                if let Some(theme) = &self.theme {
+                    tile.apply_theme(theme, "grid", "gridtile", theme_flags::ALL);
+                }
+
+                if self.auto_layout.x != 0.0 && self.auto_layout.y != 0.0 {
+                    tile.force_size(self.tile_size, self.auto_layout_zoom);
+                }
+
+                self.tiles.push(tile);
+            }
+        }
+    }
+
+    /// `updateTiles(allowAnimation = true, updateSelectedState = true)`.
+    fn update_tiles(&mut self, allow_animation: bool, update_selected_state: bool) {
+        if self.tiles.is_empty() {
+            return;
+        }
+
+        // Stop updating the tiles at highest scroll speed
+        if self.list.scroll_tier == 3 {
+            for tile in &mut self.tiles {
+                tile.set_selected(false, true, None, false);
+                tile.set_image(&self.default_game_texture);
+                tile.set_visible(false);
+            }
+            return;
+        }
+
+        // Temporary store previous textures so they can't be unloaded
+        self.previous_textures.clear();
+        for tile in &self.tiles {
+            self.previous_textures.push(tile.get_texture());
+        }
+
+        // Update the tiles
+        let gd = self.grid_dimension;
+        let first_img =
+            self.start_position - EXTRAITEMS * (if self.is_vertical() { gd.x } else { gd.y });
+        for ti in 0..self.tiles.len() as i32 {
+            self.update_tile_at_pos(ti, first_img + ti, allow_animation, update_selected_state);
+        }
+
+        if update_selected_state {
+            self.last_cursor = self.list.cursor;
+        }
+
+        self.last_cursor = self.list.cursor;
+
+        self.previous_textures.clear();
+    }
+
+    /// `updateTileAtPos`.
+    fn update_tile_at_pos(
+        &mut self,
+        tile_pos: i32,
+        mut img_pos: i32,
+        allow_animation: bool,
+        update_selected_state: bool,
+    ) {
+        let size = self.list.size();
+
+        if self.is_scroll_loop() {
+            if img_pos < 0 {
+                img_pos += self.list.entries.len() as i32;
+            } else if img_pos >= size {
+                img_pos -= self.list.entries.len() as i32;
+            }
+        }
+
+        let tile_count = self.tiles.len() as i32;
+        let cursor = self.list.cursor;
+
+        // If we have more tiles than we have to display images on screen, hide them
+        if img_pos < 0 || img_pos >= size || tile_pos < 0 || tile_pos >= tile_count {
+            // Same for tiles out of the buffer
+            let tile = &mut self.tiles[tile_pos as usize];
+            if update_selected_state {
+                tile.set_selected(false, allow_animation, None, false);
+            }
+
+            tile.reset();
+            tile.set_visible(false);
+        } else {
+            let entry = &self.list.entries[img_pos as usize];
+            let tile = &mut self.tiles[tile_pos as usize];
+            tile.set_visible(true);
+
+            let image_path = &entry.data.texture_path;
+
+            if resource_manager::file_exists(image_path) {
+                tile.set_image(image_path);
+            } else if entry.object.is_folder() {
+                tile.set_image(&self.default_folder_texture);
+            } else {
+                tile.set_image(&self.default_game_texture);
+            }
+
+            if update_selected_state {
+                if img_pos == cursor && cursor != self.last_cursor {
+                    let dif = cursor - tile_pos;
+                    let mut idx = self.last_cursor - dif;
+
+                    if idx < 0 || idx >= tile_count {
+                        idx = 0;
+                    }
+
+                    let pos = self.tiles[idx as usize].get_background_position();
+                    self.tiles[tile_pos as usize].set_selected(
+                        true,
+                        allow_animation,
+                        Some(pos),
+                        false,
+                    );
+                } else {
+                    tile.set_selected(img_pos == cursor, allow_animation, None, false);
+                }
+            }
+        }
+    }
+
+    /// `calcGridDimension`: calculate how much tiles of size `mTileSize` we
+    /// can fit in a grid of size `mSize` using a margin of size `mMargin`.
+    fn calc_grid_dimension(&mut self) {
+        // GRID_SIZE = COLUMNS * TILE_SIZE + (COLUMNS - 1) * MARGIN
+        // <=> COLUMNS = (GRID_SIZE + MARGIN) / (TILE_SIZE + MARGIN)
+        let mut grid_dimension = (self.base.size() + self.margin) / (self.tile_size + self.margin);
+
+        if self.auto_layout.x != 0.0 && self.auto_layout.y != 0.0 {
+            grid_dimension = self.auto_layout;
+        }
+
+        self.last_row_partial = grid_dimension.y.floor() != grid_dimension.y;
+
+        // Ceil y dim so we can display partial last row
+        self.grid_dimension = Vec2i::new(grid_dimension.x as i32, grid_dimension.y.ceil() as i32);
+
+        // Grid dimension validation
+        if self.grid_dimension.x < 1 {
+            log::error!("Theme defined grid X dimension below 1");
+        }
+        if self.grid_dimension.y < 1 {
+            log::error!("Theme defined grid Y dimension below 1");
+        }
+
+        // Add extra tiles to both sides : Add EXTRAITEMS before, EXTRAITEMS after
+        if self.is_vertical() {
+            self.grid_dimension.y += 2 * EXTRAITEMS;
+        } else {
+            self.grid_dimension.x += 2 * EXTRAITEMS;
+        }
+    }
+
+    /// `isScrollLoop`.
+    fn is_scroll_loop(&self) -> bool {
+        if !self.scroll_loop {
+            return false;
+        }
+        let gd = self.grid_dimension;
+        let visible = if self.is_vertical() {
+            gd.x * (gd.y - 2 * EXTRAITEMS)
+        } else {
+            gd.y * (gd.x - 2 * EXTRAITEMS)
+        };
+        // compared as size_t: a negative count is never <= the entry count
+        visible >= 0 && visible as usize <= self.list.entries.len()
+    }
+}
+
+impl<T: ImageGridObject + 'static> IListComponent for ImageGridComponent<T> {
+    type EntryData = ImageGridData;
+    type UserData = T;
+
+    fn ilist(&self) -> &IList<ImageGridData, T> {
+        &self.list
+    }
+
+    fn ilist_mut(&mut self) -> &mut IList<ImageGridData, T> {
+        &mut self.list
+    }
+
+    fn on_scroll(&mut self, _amt: i32) {
+        if !self.scroll_sound.is_empty() {
+            Sound::get(&self.scroll_sound).play();
+        }
+    }
+
+    fn on_cursor_changed(&mut self, state: CursorState) {
+        self.cursor_changed(state);
+    }
+}
+
+impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if input.value != 0 {
+            let idx = if self.is_vertical() { 0 } else { 1 };
+
+            let mut dir = [0i32; 2];
+            if config.is_mapped_like("up", input) {
+                dir[1 ^ idx] = -1;
+            } else if config.is_mapped_like("down", input) {
+                dir[1 ^ idx] = 1;
+            } else if config.is_mapped_like("left", input) {
+                dir[idx] = -1;
+            } else if config.is_mapped_like("right", input) {
+                dir[idx] = 1;
+            }
+
+            if dir != [0, 0] {
+                if self.is_vertical() {
+                    self.list_input(dir[0] + dir[1] * self.grid_dimension.x);
+                } else {
+                    self.list_input(dir[0] + dir[1] * self.grid_dimension.y);
+                }
+                return true;
+            }
+        } else if config.is_mapped_like("up", input)
+            || config.is_mapped_like("down", input)
+            || config.is_mapped_like("left", input)
+            || config.is_mapped_like("right", input)
+        {
+            self.stop_scrolling(false);
+        }
+
+        // GuiComponent::input
+        for c in &self.base.children {
+            if c.borrow_mut().input(config, input) {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn update(&mut self, delta_time: i32) {
+        // GuiComponent::update
+        self.base.update_self(delta_time);
+        self.flush_pending_tiles_update();
+        self.base.update_children(delta_time);
+
+        self.list_update(delta_time);
+
+        for tile in &mut self.tiles {
+            tile.update(delta_time);
+        }
+    }
+
+    /// ES quirk: the transform is `getTransform() * parentTrans` (reversed)
+    /// and `isVisible()` is not checked.
+    fn render(&mut self, parent_trans: &Transform) {
+        self.flush_pending_tiles_update();
+
+        let trans = self.get_transform() * *parent_trans;
+        let mut tile_trans = trans;
+
+        let camera = self.camera.get();
+        let offset_x = if self.is_vertical() {
+            0.0
+        } else {
+            camera * self.camera_direction * (self.tile_size.x + self.margin.x)
+        };
+        let offset_y = if self.is_vertical() {
+            camera * self.camera_direction * (self.tile_size.y + self.margin.y)
+        } else {
+            0.0
+        };
+
+        tile_trans.translate(Vec3::new(offset_x, offset_y, 0.0));
+
+        if self.entries_dirty {
+            self.update_tiles(true, true);
+            self.entries_dirty = false;
+        }
+
+        // Create a clipRect to hide tiles used to buffer texture loading
+        let scale_x = trans.m[0];
+        let scale_y = trans.m[5];
+
+        let size = self.base.size();
+        let pos = Vec2i::new(
+            math::round(trans.translation().x) as i32,
+            math::round(trans.translation().y) as i32,
+        );
+        let clip_size = Vec2i::new(
+            math::round(size.x * scale_x) as i32,
+            math::round(size.y * scale_y) as i32,
+        );
+
+        renderer::push_clip_rect(pos, clip_size);
+
+        // Render all the tiles but the selected one
+        let mut selected_tile = None;
+        for (i, tile) in self.tiles.iter_mut().enumerate() {
+            // If it's the selected image, keep it for later, otherwise render it now
+            if tile.is_selected() {
+                selected_tile = Some(i);
+            } else {
+                tile.render(&tile_trans);
+            }
+        }
+
+        renderer::pop_clip_rect();
+
+        // Render the selected image on top of the others
+        if let Some(i) = selected_tile {
+            self.tiles[i].render(&tile_trans);
+        }
+
+        self.list_render_title_overlay(&trans);
+
+        self.base.render_children(&trans);
+    }
+
+    fn apply_theme(&mut self, theme: &Rc<ThemeData>, view: &str, element: &str, properties: u32) {
+        use theme_flags::*;
+
+        // Apply theme to GuiComponent but not size property, which will be applied at the end of this function
+        apply_theme_base(self, theme, view, element, properties ^ SIZE);
+
+        // Keep the theme pointer to apply it on the tiles later on
+        self.theme = Some(theme.clone());
+
+        let screen = Vec2::new(
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+
+        if let Some(elem) = theme.get_element(view, element, "imagegrid") {
+            if elem.has("margin") {
+                self.margin = elem.get_vec2("margin") * screen;
+            }
+
+            if elem.has("padding") {
+                self.padding =
+                    elem.get_vec4("padding") * Vec4::new(screen.x, screen.y, screen.x, screen.y);
+            }
+
+            if elem.has("autoLayout") {
+                self.auto_layout = elem.get_vec2("autoLayout");
+            }
+
+            if elem.has("autoLayoutSelectedZoom") {
+                self.auto_layout_zoom = elem.get_float("autoLayoutSelectedZoom");
+            }
+
+            if elem.has("imageSource") {
+                let direction = elem.get_string("imageSource");
+                self.image_source = if direction == "image" {
+                    ImageSource::Image
+                } else if direction == "marquee" {
+                    ImageSource::Marquee
+                } else {
+                    ImageSource::Thumbnail
+                };
+            } else {
+                self.image_source = ImageSource::Thumbnail;
+            }
+
+            if elem.has("scrollDirection") {
+                self.scroll_direction = if elem.get_string("scrollDirection") == "horizontal" {
+                    ScrollDirection::Horizontally
+                } else {
+                    ScrollDirection::Vertically
+                };
+            }
+
+            if elem.has("centerSelection") {
+                self.center_selection = elem.get_bool("centerSelection");
+
+                if elem.has("scrollLoop") {
+                    self.scroll_loop = elem.get_bool("scrollLoop");
+                }
+            }
+
+            if elem.has("animate") {
+                self.animate = elem.get_bool("animate");
+            } else {
+                self.animate = true;
+            }
+
+            if elem.has("gameImage") {
+                let path = elem.get_string("gameImage");
+
+                if !resource_manager::file_exists(path) {
+                    log::warn!("Could not replace default game image, check path: {path}");
+                } else {
+                    let old_default_game_texture =
+                        std::mem::replace(&mut self.default_game_texture, path.to_owned());
+
+                    // mEntries are already loaded at this point,
+                    // so we need to update them with new game image texture
+                    for e in &mut self.list.entries {
+                        if e.data.texture_path == old_default_game_texture {
+                            e.data.texture_path.clone_from(&self.default_game_texture);
+                        }
+                    }
+                }
+            }
+
+            if elem.has("folderImage") {
+                let path = elem.get_string("folderImage");
+
+                if !resource_manager::file_exists(path) {
+                    log::warn!("Could not replace default folder image, check path: {path}");
+                } else {
+                    let old_default_folder_texture =
+                        std::mem::replace(&mut self.default_folder_texture, path.to_owned());
+
+                    // mEntries are already loaded at this point,
+                    // so we need to update them with new folder image texture
+                    for e in &mut self.list.entries {
+                        if e.data.texture_path == old_default_folder_texture {
+                            e.data.texture_path.clone_from(&self.default_folder_texture);
+                        }
+                    }
+                }
+            }
+
+            if elem.has("scrollSound") {
+                self.scroll_sound = elem.get_string("scrollSound").to_owned();
+            }
+        }
+
+        // We still need to manually get the grid tile size here,
+        // so we can recalculate the new grid dimension, and THEN (re)build the tiles
+        let elem = theme.get_element(view, "default", "gridtile");
+
+        self.tile_size = match elem {
+            Some(e) if e.has("size") => e.get_vec2("size") * screen,
+            _ => GridTileComponent::get_default_tile_size(),
+        };
+
+        // Apply size property, will trigger a call to onSizeChanged() which will build the tiles
+        // ES quirk: this second pass also resets the z-index to the default
+        // and the visibility to true.
+        apply_theme_base(self, theme, view, element, SIZE);
+
+        // Trigger the call manually if the theme have no "imagegrid" element
+        // ES quirk: `elem` is the "default" gridtile element by now, so the
+        // tiles are built when the theme has no default gridtile.
+        if elem.is_none() {
+            self.build_tiles();
+        }
+    }
+
+    fn on_size_changed(&mut self) {
+        self.build_tiles();
+        self.update_tiles(true, true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::path::PathBuf;
+
+    use super::*;
+    use crate::core::backend::keycodes::{SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_UP};
+    use crate::core::components::test_util::{self, Recorder};
+    use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
+
+    #[derive(Debug, Clone, PartialEq)]
+    struct Obj {
+        id: i32,
+        folder: bool,
+    }
+
+    impl ImageGridObject for Obj {
+        fn is_folder(&self) -> bool {
+            self.folder
+        }
+    }
+
+    type Grid = ImageGridComponent<Obj>;
+
+    fn keyboard() -> InputConfig {
+        let c = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
+        for (name, id) in [
+            ("up", SDLK_UP),
+            ("down", SDLK_DOWN),
+            ("left", SDLK_LEFT),
+            ("right", SDLK_RIGHT),
+        ] {
+            c.map_input(
+                name,
+                Input::new(DEVICE_KEYBOARD, InputType::Key, id, 1, true),
+            );
+        }
+        c
+    }
+
+    fn key(id: i32, value: i32) -> Input {
+        Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, true)
+    }
+
+    /// `n` PNG images of width `i + 1` (to recognize them on the tiles).
+    fn images(n: usize) -> (tempfile::TempDir, Vec<PathBuf>) {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = (0..n)
+            .map(|i| {
+                let p = dir.path().join(format!("{i}.png"));
+                image::RgbaImage::from_pixel(i as u32 + 1, 1, image::Rgba([1, 2, 3, 255]))
+                    .save(&p)
+                    .unwrap();
+                p
+            })
+            .collect();
+        (dir, paths)
+    }
+
+    /// The entry index shown by each tile (`None`: hidden).
+    fn shown(g: &Grid) -> Vec<Option<i32>> {
+        g.tiles()
+            .iter()
+            .map(|t| {
+                t.is_tile_visible()
+                    .then(|| t.get_texture().map_or(-1, |tex| tex.get_size().x - 1))
+            })
+            .collect()
+    }
+
+    fn selected(g: &Grid) -> Vec<usize> {
+        g.tiles()
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.is_selected())
+            .map(|(i, _)| i)
+            .collect()
+    }
+
+    /// A theme with 128x72 tiles (10% of the screen), no margin, and the
+    /// given extra imagegrid properties.
+    fn grid_theme(extra: &str) -> Rc<ThemeData> {
+        test_util::theme(&format!(
+            r#"<view name="grid">
+                <imagegrid name="gamegrid">
+                    <margin>0 0</margin>
+                    {extra}
+                </imagegrid>
+                <gridtile name="default"><size>0.1 0.1</size></gridtile>
+            </view>"#
+        ))
+    }
+
+    /// A themed grid of 512x288 (4x4 tiles) with `n` image entries.
+    fn grid(n: usize, extra: &str) -> (Grid, tempfile::TempDir) {
+        test_util::screen();
+        let (dir, paths) = images(n);
+        let mut g = Grid::new();
+        for (i, p) in paths.iter().enumerate() {
+            g.add(
+                &format!("game {i}"),
+                p.to_str().unwrap(),
+                Obj {
+                    id: i as i32,
+                    folder: false,
+                },
+            );
+        }
+        let theme = grid_theme(&format!("<size>0.4 0.4</size>{extra}"));
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        (g, dir)
+    }
+
+    fn frame(g: &mut Grid, ms: i32) {
+        g.update(ms);
+    }
+
+    #[test]
+    fn defaults() {
+        test_util::screen();
+        let g = Grid::new();
+        assert_eq!(g.get_size(), Vec2::new(1280.0, 720.0) * 0.8);
+        assert_eq!(g.margin, Vec2::new(1280.0, 720.0) * 0.07);
+        assert_eq!(g.tile_size(), GridTileComponent::get_default_tile_size());
+        assert_eq!(g.get_image_source(), ImageSource::Thumbnail);
+        assert!(g.tiles().is_empty());
+        assert!(g.animate);
+        assert!(!g.center_selection);
+        assert!(!g.scroll_loop);
+    }
+
+    #[test]
+    fn vertical_layout_with_extra_rows() {
+        let (g, _dir) = grid(10, "");
+        assert_eq!(g.get_size(), Vec2::new(512.0, 288.0));
+        assert_eq!(g.tile_size(), Vec2::new(128.0, 72.0));
+        // 4 columns, 4 rows + 2 above + 2 below
+        assert_eq!(g.grid_dimension(), Vec2i::new(4, 8));
+        assert!(!g.last_row_partial());
+        assert_eq!(g.tiles().len(), 32);
+        // left to right, then top to bottom; the first two rows are above
+        assert_eq!(
+            g.tiles()[0].get_position(),
+            Vec3::new(64.0, -2.0 * 72.0 + 36.0, 0.0)
+        );
+        assert_eq!(
+            g.tiles()[9].get_position(),
+            Vec3::new(64.0 + 128.0, 36.0, 0.0)
+        );
+        let mut expected = vec![None; 32];
+        for (i, e) in expected.iter_mut().enumerate().skip(8).take(10) {
+            *e = Some(i as i32 - 8);
+        }
+        assert_eq!(shown(&g), expected);
+        assert_eq!(selected(&g), vec![8]);
+    }
+
+    #[test]
+    fn horizontal_layout_with_extra_columns() {
+        let (g, _dir) = grid(6, "<scrollDirection>horizontal</scrollDirection>");
+        assert_eq!(g.grid_dimension(), Vec2i::new(8, 4));
+        assert_eq!(g.tiles().len(), 32);
+        // top to bottom, then left to right; the first two columns are left
+        assert_eq!(
+            g.tiles()[0].get_position(),
+            Vec3::new(-2.0 * 128.0 + 64.0, 36.0, 0.0)
+        );
+        assert_eq!(
+            g.tiles()[9].get_position(),
+            Vec3::new(64.0, 72.0 + 36.0, 0.0)
+        );
+        let s = shown(&g);
+        assert_eq!(
+            s[8..14],
+            [Some(0), Some(1), Some(2), Some(3), Some(4), Some(5)]
+        );
+        assert!(s[..8].iter().all(Option::is_none));
+        assert!(s[14..].iter().all(Option::is_none));
+
+        // down moves one entry, right one column (4 entries)
+        let cfg = keyboard();
+        let mut g = g;
+        assert!(g.input(&cfg, key(SDLK_DOWN, 1)));
+        assert_eq!(g.list.cursor, 1);
+        g.input(&cfg, key(SDLK_DOWN, 0));
+        assert!(g.input(&cfg, key(SDLK_RIGHT, 1)));
+        assert_eq!(g.list.cursor, 5);
+        // releasing stops the scrolling
+        g.input(&cfg, key(SDLK_RIGHT, 0));
+        assert_eq!(g.get_scrolling_velocity(), 0);
+    }
+
+    #[test]
+    fn partial_rows_and_grid_sizes() {
+        test_util::screen();
+        for (size, dim, partial) in [
+            ("0.4 0.4", Vec2i::new(4, 8), false),
+            ("0.5 0.45", Vec2i::new(5, 9), true),
+            ("0.2 0.1", Vec2i::new(2, 5), false),
+        ] {
+            let mut g = Grid::new();
+            let theme = grid_theme(&format!("<size>{size}</size>"));
+            g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+            assert_eq!(g.grid_dimension(), dim, "{size}");
+            assert_eq!(g.last_row_partial(), partial, "{size}");
+            assert_eq!(g.tiles().len() as i32, dim.x * dim.y);
+        }
+    }
+
+    #[test]
+    fn cursor_moves_scroll_the_rows_and_reuse_tiles() {
+        let (mut g, _dir) = grid(40, "");
+        let ids: Vec<_> = g.tiles().iter().map(|t| t.id()).collect();
+        let cfg = keyboard();
+
+        // row 1 and 2: no scroll
+        for (cursor, start) in [(4, 0), (8, 0), (12, 4), (16, 8), (20, 12)] {
+            assert!(g.input(&cfg, key(SDLK_DOWN, 1)));
+            g.input(&cfg, key(SDLK_DOWN, 0));
+            assert_eq!(g.list.cursor, cursor);
+            assert_eq!(g.start_position(), start, "cursor {cursor}");
+            // the tiles are updated at the end of the camera animation
+            frame(&mut g, 250);
+            let s = shown(&g);
+            assert_eq!(s[8], Some(start), "cursor {cursor}");
+            let sel = selected(&g);
+            assert_eq!(sel, vec![(cursor - start + 8) as usize]);
+        }
+        // the same tile objects are reused
+        assert_eq!(g.tiles().iter().map(|t| t.id()).collect::<Vec<_>>(), ids);
+
+        // the last rows stop scrolling: last column 9, last scroll 6
+        g.set_cursor_index(39);
+        frame(&mut g, 250);
+        assert_eq!(g.start_position(), 24);
+        let s = shown(&g);
+        // 2 buffered rows above, rows 6..9, then nothing below
+        assert_eq!(s[0], Some(16));
+        assert_eq!(s[8], Some(24));
+        assert_eq!(s[23], Some(39));
+        assert!(s[24..].iter().all(Option::is_none));
+        assert_eq!(selected(&g), vec![23]);
+
+        // back to the top
+        g.set_cursor_index(0);
+        frame(&mut g, 250);
+        assert_eq!(g.start_position(), 0);
+        assert_eq!(selected(&g), vec![8]);
+    }
+
+    #[test]
+    fn camera_animates_while_scrolling() {
+        let (mut g, _dir) = grid(40, "");
+        g.set_cursor_index(4);
+        frame(&mut g, 250);
+        g.set_cursor_index(8);
+        frame(&mut g, 250);
+        // moving down to row 3 scrolls by one row
+        g.set_cursor_index(12);
+        assert_eq!(g.camera_direction, -1.0);
+        assert!(g.base().is_animation_playing(CAMERA_ANIMATION_SLOT));
+        frame(&mut g, 125);
+        assert_eq!(g.camera.get(), 0.875);
+        // the tiles still show the old rows
+        assert_eq!(shown(&g)[8], Some(0));
+        frame(&mut g, 125);
+        assert_eq!(g.camera.get(), 0.0);
+        assert_eq!(shown(&g)[8], Some(4));
+
+        // a move that doesn't scroll leaves the camera at 0
+        g.set_cursor_index(13);
+        frame(&mut g, 125);
+        assert_eq!(g.camera.get(), 0.0);
+        frame(&mut g, 125);
+
+        // moving up: positive direction
+        g.set_cursor_index(1);
+        assert_eq!(g.camera_direction, 1.0);
+    }
+
+    #[test]
+    fn interrupted_animation_updates_tiles_at_once() {
+        let (mut g, _dir) = grid(40, "");
+        g.set_cursor_index(12);
+        frame(&mut g, 100);
+        assert!(g.base().is_animation_playing(CAMERA_ANIMATION_SLOT));
+        g.set_cursor_index(16);
+        // the previous animation was cancelled and the tiles updated
+        // (without the selected state): the camera restarts
+        assert_eq!(g.camera.get(), 0.0);
+        frame(&mut g, 250);
+        assert_eq!(g.start_position(), 8);
+        assert_eq!(shown(&g)[8], Some(8));
+        assert_eq!(selected(&g), vec![16]);
+    }
+
+    #[test]
+    fn without_animation_tiles_update_immediately() {
+        let (mut g, _dir) = grid(40, "<animate>false</animate>");
+        assert!(!g.animate);
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let c = calls.clone();
+        g.set_cursor_changed_callback(Some(Rc::new(move |s| c.borrow_mut().push(s))));
+        // jumping from row 0 to row 4 puts it on the central row (1)
+        g.set_cursor_index(16);
+        assert_eq!(g.start_position(), 12);
+        assert_eq!(shown(&g)[8], Some(12));
+        assert_eq!(selected(&g), vec![12]);
+        assert_eq!(*calls.borrow(), vec![CursorState::Stopped]);
+        assert!(!g.base().is_animation_playing(CAMERA_ANIMATION_SLOT));
+    }
+
+    #[test]
+    fn cursor_callback_on_stop_without_move() {
+        let (mut g, _dir) = grid(10, "");
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let c = calls.clone();
+        g.set_cursor_changed_callback(Some(Rc::new(move |s| c.borrow_mut().push(s))));
+        let cfg = keyboard();
+        g.input(&cfg, key(SDLK_RIGHT, 1));
+        assert_eq!(*calls.borrow(), vec![CursorState::Stopped]);
+        // release: the cursor didn't move since, the STOPPED events (from
+        // listInput(0) and stopScrolling) are passed on
+        g.input(&cfg, key(SDLK_RIGHT, 0));
+        assert_eq!(*calls.borrow(), vec![CursorState::Stopped; 3]);
+        // a scrolling event without a move is dropped
+        g.on_cursor_changed(CursorState::Scrolling);
+        assert_eq!(calls.borrow().len(), 3);
+    }
+
+    #[test]
+    fn center_selection_and_scroll_loop() {
+        let (mut g, _dir) = grid(
+            20,
+            "<centerSelection>true</centerSelection><scrollLoop>true</scrollLoop>",
+        );
+        assert!(g.is_scroll_loop());
+        // ES quirk: floor(4 / 2) entries, not rows
+        assert_eq!(g.start_position(), -2);
+        // first image: -2 - 8 = -10, wrapped
+        let s = shown(&g);
+        assert_eq!(s[0], Some(10));
+        assert_eq!(s[10], Some(0));
+        // entry 0 is shown twice (wrapped), both tiles are selected
+        assert_eq!(s[30], Some(0));
+        assert_eq!(selected(&g), vec![10, 30]);
+
+        // left from entry 0 wraps to the last entry, the direction is
+        // reversed (a move of one back)
+        let cfg = keyboard();
+        g.input(&cfg, key(SDLK_LEFT, 1));
+        g.input(&cfg, key(SDLK_LEFT, 0));
+        assert_eq!(g.list.cursor, 19);
+        assert_eq!(g.camera_direction, 1.0);
+        frame(&mut g, 250);
+        // row 4 goes to the central row: start at (4 - 1) * 4
+        assert_eq!(g.start_position(), 12);
+        let s = shown(&g);
+        // the rows after the last one wrap around to the first entries
+        assert_eq!(s[8], Some(12));
+        assert_eq!(s[16], Some(0));
+        assert!(s.iter().all(Option::is_some));
+        assert_eq!(selected(&g), vec![15]);
+
+        // not enough entries to fill the grid: no loop
+        let (g, _dir) = grid(
+            15,
+            "<centerSelection>true</centerSelection><scrollLoop>true</scrollLoop>",
+        );
+        assert!(!g.is_scroll_loop());
+        // scrollLoop is only read with centerSelection
+        let (g, _dir) = grid(20, "<scrollLoop>true</scrollLoop>");
+        assert!(!g.scroll_loop);
+    }
+
+    #[test]
+    fn highest_scroll_tier_hides_tiles() {
+        let (mut g, _dir) = grid(10, "");
+        g.list.scroll_tier = 3;
+        g.update_tiles(true, true);
+        assert!(g.tiles().iter().all(|t| !t.is_tile_visible()));
+        assert!(selected(&g).is_empty());
+        // every tile gets the default game image
+        assert!(g.tiles().iter().all(|t| t.get_texture().is_some()));
+        g.list.scroll_tier = 0;
+        g.update_tiles(true, true);
+        assert_eq!(shown(&g)[8], Some(0));
+        assert_eq!(selected(&g), vec![8]);
+    }
+
+    #[test]
+    fn missing_images_use_the_default_textures() {
+        test_util::screen();
+        let dir = tempfile::tempdir().unwrap();
+        let folder_png = dir.path().join("folder.png");
+        let game_png = dir.path().join("game.png");
+        for (p, w) in [(&folder_png, 7), (&game_png, 9)] {
+            image::RgbaImage::from_pixel(w, 1, image::Rgba([0, 0, 0, 255]))
+                .save(p)
+                .unwrap();
+        }
+        let mut g = Grid::new();
+        g.add(
+            "missing game",
+            "/nonexistent/a.png",
+            Obj {
+                id: 0,
+                folder: false,
+            },
+        );
+        g.add(
+            "missing folder",
+            "/nonexistent/b.png",
+            Obj {
+                id: 1,
+                folder: true,
+            },
+        );
+        g.add(
+            "default game",
+            ":/cartridge.svg",
+            Obj {
+                id: 2,
+                folder: false,
+            },
+        );
+        let theme = grid_theme(&format!(
+            "<size>0.4 0.4</size><gameImage>{}</gameImage><folderImage>{}</folderImage>",
+            game_png.display(),
+            folder_png.display()
+        ));
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        assert_eq!(g.default_game_texture, game_png.to_str().unwrap());
+        // entries using the old default are switched to the new one
+        assert_eq!(
+            g.list.entries[2].data.texture_path,
+            game_png.to_str().unwrap()
+        );
+        let s = shown(&g);
+        assert_eq!(s[8..11], [Some(8), Some(6), Some(8)]);
+
+        // a missing replacement keeps the default
+        let theme = grid_theme("<size>0.4 0.4</size><gameImage>/nonexistent.png</gameImage>");
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        assert_eq!(g.default_game_texture, game_png.to_str().unwrap());
+    }
+
+    #[test]
+    fn theme_properties() {
+        test_util::screen();
+        let mut g = Grid::new();
+        let theme = grid_theme(
+            r#"<pos>0.1 0.2</pos>
+               <size>0.5 0.5</size>
+               <padding>0.01 0.02 0.03 0.04</padding>
+               <autoLayout>4 2</autoLayout>
+               <autoLayoutSelectedZoom>1.5</autoLayoutSelectedZoom>
+               <imageSource>marquee</imageSource>
+               <scrollSound>/nonexistent.wav</scrollSound>
+               <zIndex>12</zIndex>"#,
+        );
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        assert_eq!(g.get_position(), Vec3::new(128.0, 144.0, 0.0));
+        assert_eq!(g.get_image_source(), ImageSource::Marquee);
+        assert_eq!(g.scroll_sound, "/nonexistent.wav");
+        // ES quirk: the SIZE-only pass resets the z-index
+        assert_eq!(g.get_z_index(), 0.0);
+        // auto layout: 4x2 tiles filling the size minus the padding
+        assert_eq!(g.grid_dimension(), Vec2i::new(4, 6));
+        let screen = Vec2::new(1280.0, 720.0);
+        let size = Vec2::new(0.5, 0.5) * screen;
+        let pad = Vec4::new(0.01, 0.02, 0.03, 0.04) * Vec4::new(1280.0, 720.0, 1280.0, 720.0);
+        let tile = Vec2::new(
+            (size.x - pad.x - pad.z) / 4.0,
+            (size.y - pad.y - pad.w) / 2.0,
+        );
+        assert_eq!(g.tile_size(), tile);
+        assert_eq!(g.tiles()[0].default_properties().size, tile);
+        assert_eq!(g.tiles()[0].selected_properties().size, tile * 1.5);
+        // padding shifts the first tile
+        assert_eq!(
+            g.tiles()[8].get_position(),
+            Vec3::new(tile.x / 2.0 + pad.x, tile.y / 2.0 + pad.y, 0.0)
+        );
+
+        // no imageSource: back to thumbnail
+        let theme = grid_theme("<size>0.5 0.5</size>");
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        assert_eq!(g.get_image_source(), ImageSource::Thumbnail);
+    }
+
+    #[test]
+    fn theme_without_default_gridtile_builds_tiles() {
+        test_util::screen();
+        let mut g = Grid::new();
+        let theme = test_util::theme(
+            r#"<view name="grid">
+                <imagegrid name="gamegrid"><margin>0 0</margin></imagegrid>
+            </view>"#,
+        );
+        // no size, no gridtile: the tiles are built with the default size
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        assert_eq!(g.tile_size(), GridTileComponent::get_default_tile_size());
+        assert!(!g.tiles().is_empty());
+    }
+
+    #[test]
+    fn renders_clipped_tiles_then_the_selected_one() {
+        let rec = Recorder::install(1280, 720);
+        let (mut g, _dir) = grid(3, "");
+        g.set_position(100.0, 50.0, 0.0);
+        frame(&mut g, 16);
+        g.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        // 3 visible tiles x (background + image)
+        assert_eq!(cmds.len(), 6);
+        let clip = renderer::Rect::new(100, 50, 512, 288);
+        assert!(cmds[..4].iter().all(|c| c.clip == clip));
+        // the selected tile comes last, outside the clip rect
+        let full = renderer::Rect::new(0, 0, 1280, 720);
+        assert!(cmds[4..].iter().all(|c| c.clip == full));
+        let x0 = cmds[4]
+            .verts
+            .iter()
+            .map(|v| v.pos.x)
+            .fold(f32::MAX, f32::min);
+        // the selected (bigger) tile is centered on the first tile's center
+        let sel = g.tiles()[8].selected_properties().size;
+        // (setMatrix rounds the translation)
+        assert_eq!(x0, (100.0 + 64.0 - sel.x / 2.0).round());
+    }
+}
