@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-10-31
+* **Update**: Recorded the 64-bit `time_t` ARM build and the qemu test run in the [core utilities notes](/porting/core-utils.md).
 * **Creation**: Added the [resources, textures and fonts porting notes](/porting/core-resources.md).
 * **Update**: Documented the FreeType and ring exceptions to the C-dependency rule in the [architecture](/ARCHITECTURE.md); refreshed the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [input porting notes](/porting/core-input.md).

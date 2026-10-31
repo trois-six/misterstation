@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T18:10:31Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T21:45:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -215,9 +215,12 @@ a plain parse fails. Value helpers: `as_bool` / `as_int` / `as_uint`
   `cargo clippy --all-targets` (all feature sets) pass for these modules.
 * `CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release --target
   armv7-unknown-linux-musleabihf --no-default-features` builds, including
-  `ring` (rustls' crypto provider), with no configuration change. On
-  32-bit musl the `libc` crate's `time_t` is 32-bit, as ES's is on a
-  32-bit Raspberry Pi.
+  `ring` (rustls' crypto provider). The ARM target is built with
+  `--cfg=libc_unstable_musl_v1_2` (see `.cargo/config.toml`) so `time_t`
+  is 64-bit like ES on 64-bit or time64 systems; without it, dates before
+  1901 or after 2038 overflowed (caught by `scripts/test-arm.sh`).
+* `scripts/test-arm.sh` runs the whole test suite as ARM binaries under
+  qemu-arm: all tests pass.
 
 [^pugixml]: pugixml.cpp (v1.13), `node_output`, `text_output_escaped`, `chartypex_table`
 [^es-settings]: Settings.cpp
