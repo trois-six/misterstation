@@ -1,0 +1,329 @@
+---
+type: Integration Guide
+title: MiSTerStation on MiSTer FPGA
+description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
+tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T18:09:21Z }
+sources:
+  - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
+  - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
+  - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (F9/F12, Scripts, MGL state machine, menu_key_get)" }
+  - { id: main-user-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/user_io.cpp", title: "Main_MiSTer user_io.cpp (user_io_init, CORENAME, user_io_kbd, HomeDir)" }
+  - { id: main-fpga-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/fpga_io.cpp", title: "Main_MiSTer fpga_io.cpp (fpga_load_rbf, app_restart)" }
+  - { id: main-mra-loader, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/arcade/mra_loader.cpp", title: "Main_MiSTer mra_loader.cpp (xml_load, get_rbf, scan_mgl, setname)" }
+  - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (findPrefixDir, getRootDir, get_display_name, isXmlName)" }
+  - { id: main-cfg, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/cfg.cpp", title: "Main_MiSTer cfg.cpp (MiSTer.ini options and defaults)" }
+  - { id: main-osd, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/osd.cpp", title: "Main_MiSTer osd.cpp (OsdEnable/OsdDisable keyboard focus)" }
+  - { id: main-sxmlc, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/sxmlc.c", title: "Main_MiSTer sxmlc.c (XML parser: entity decoding)" }
+  - { id: main-st, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/st/st_tos.cpp", title: "Main_MiSTer st_tos.cpp (tos_mgl_load)" }
+  - { id: main-audio, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/audio.cpp", title: "Main_MiSTer audio.cpp (set_volume)" }
+  - { id: kernel-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb kernel framebuffer driver" }
+  - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData::launchGame" }
+  - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData::loadSystem" }
+  - { id: es-systems-md, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/SYSTEMS.md", title: "EmulationStation SYSTEMS.md" }
+  - { id: zaparoo-catalog, resource: "https://github.com/ZaparooProject/zaparoo-core/blob/main/mister/catalog/catalog.json", title: "Zaparoo MiSTer core catalog (rbf, folders, MGL slots)" }
+  - { id: zaparoo-mgl, resource: "https://github.com/ZaparooProject/zaparoo-core/blob/main/mister/mgl/mgl.go", title: "Zaparoo MGL generator" }
+  - { id: mrext-systems, resource: "https://github.com/wizzomafizzo/mrext/blob/main/pkg/games/systems.go", title: "mrext system table" }
+---
+
+# MiSTerStation on MiSTer FPGA
+
+MiSTerStation is a Linux process that runs next to `Main_MiSTer` on the
+DE10-Nano. It shows the EmulationStation UI in the Linux framebuffer
+(`/dev/fb0`). It never runs emulators: it asks Main to load an FPGA core
+with the game. The code is in `src/app/mister/`. The porting notes are in
+[MiSTer porting notes](/porting/mister.md).
+
+# Installation
+
+| File | Installed as |
+|---|---|
+| `misterstation` (built for `armv7-unknown-linux-musleabihf`) | `/media/fat/misterstation/misterstation` |
+| `resources/` | `/media/fat/misterstation/resources/` |
+| `resources/mister/es_systems.cfg` | `/media/fat/misterstation/.emulationstation/es_systems.cfg` |
+| `resources/mister/misterstation.sh` | `/media/fat/Scripts/misterstation.sh` |
+
+`resources/mister/install.sh [--autostart]` does all of the above. It
+checks `MiSTer.ini` but never edits it. `--autostart` adds
+`/media/fat/Scripts/misterstation.sh --boot &` to
+`/media/fat/linux/user-startup.sh`.
+
+## MiSTer.ini
+
+| Option | Value | Why |
+|---|---|---|
+| `fb_terminal` | `1` (the default[^main-cfg]) | F9 only shows the Linux framebuffer when it is set[^main-menu]. |
+| `vga_scaler` | `1` with the analog VGA output | Otherwise Main shows an "If you see this, then you need to modify MiSTer.ini" OSD on VGA (`vga_nag`)[^main-menu]. |
+| `fb_size` | `0` (auto) | Sets the console size MiSTerStation divides from. `fb_cmd1` picks the real size anyway. |
+| `log_file_entry` | optional | Main then also writes `/tmp/OSD_VISIBLE`, `/tmp/FULLPATH`, `/tmp/STARTPATH`[^main-user-io]. |
+| `bootcore` | unset | Otherwise a core loads at boot before the UI shows. |
+
+## Starting and stopping
+
+* From Main's **Scripts** menu, run `misterstation`. If it is already
+  running, the script sends it `SIGUSR1` and it takes the screen back. This
+  is the way back for gamepad-only users, who have no F9.
+* At boot: `misterstation.sh --boot`, from `user-startup.sh`.
+* `misterstation.sh --stop` sends `SIGTERM`. MiSTerStation then gives the
+  console back and presses F12 to show Main's menu.
+
+`HOME` is `/media/fat/misterstation`, so ES's `~/.emulationstation` (settings,
+gamelists, themes) lives on the SD card.
+
+# Owning the screen
+
+## What Main does
+
+* `/dev/fb0` is the `MiSTer_fb` driver. Its memory is shown only when Main
+  points the scaler at it: `video_fb_enable(1, 0)`[^main-video].
+* On the menu core with `fb_terminal=1`, **F9** toggles it, but only while
+  the OSD has keyboard focus. It also calls `video_chvt(1)`[^main-menu].
+  While the fb is shown, F9 goes to the core, not the menu. **F12** (or a
+  pad's menu button, mapped to `KEY_MENU`) hides it and opens the OSD[^main-menu][^main-user-io].
+* `video_fb_enable(1, 0)` writes the console mode
+  (`8888 1 <w> <h> <w*4>`) to `/sys/module/MiSTer_fb/parameters/mode`. It
+  does this on Main's offload thread, so the write is asynchronous. It then
+  calls `input_switch(0)`[^main-video].
+* `input_switch(g)` sets `EVIOCGRAB` to `grabbed | osd_visible` on every
+  evdev device Main opened. Main opens every `/dev/input/event*` except its
+  own `MiSTer virtual input`. It reopens all of them whenever `/dev/input`
+  changes[^main-input].
+* After F9, the menu state goes to `MENU_NONE1`, then `vga_nag()`, then
+  `OsdDisable()`. This drops the OSD focus, so all devices end up
+  **ungrabbed** while the fb is shown[^main-menu][^main-osd].
+* Menu keys are debounced: `menu_key_get` only returns a key that stayed
+  stable for 20 ms[^main-menu].
+* While the fb is shown, Main also turns pad presses into arrow, Enter, Esc
+  and Space keys on its own uinput device ("MiSTer virtual input")[^main-input].
+
+## What MiSTerStation does (`framebuffer.rs`)
+
+1. **Virtual keyboard.** At startup it creates a uinput keyboard,
+   "MiSTerStation virtual keyboard", with key codes 1..255. It keeps the
+   keyboard for the life of the process, because Main rescans every device
+   each time one appears or disappears. Each key is held for 150 ms, which
+   beats the 20 ms debounce.
+2. **Main ready.** It waits until `/tmp/CORENAME` reads `MENU`, and until a
+   `MiSTer` process has our `/dev/input/eventN` open (checked through
+   `/proc/<pid>/fd`).
+3. **Visibility probe.** Main grabs or ungrabs every device it opened, ours
+   included. So `EVIOCGRAB(1)` on our own node gives the state: `EBUSY`
+   means Main holds the grab (fb hidden, or the OSD has focus). Success,
+   which we release at once, means the fb is shown.
+4. **Show.** When hidden, it sends F9 and waits for the ungrab. If tty2 is
+   active and the fb is shown, a Scripts session has finished and Main is
+   waiting for a key release. A key tap dismisses it, and the next F9 shows
+   the fb on VT1[^main-menu].
+5. **Resolution.** It waits until `res_count` changes, which means the
+   console-mode write has landed. It reads the console size from `mode`,
+   chooses a size, and sends `fb_cmd1 8888 1 <w> <h>`. Then it waits until
+   `mode` reads `8888 1 <w> <h> <stride>`, and checks again after 100 ms
+   that the value held.
+6. **Console.** It sets `KD_GRAPHICS` on the active VT, so fbcon stops
+   drawing the tty1 login prompt over the UI. It restores the previous mode
+   when it lets go of the screen.
+
+`FbOwner::poll()` (about once a second) watches CORENAME and runs the probe.
+It reports `Hidden` (the user pressed F12), `Shown` (the user pressed F9
+again, so the mode is re-applied), or `CoreRunning` (a core was loaded from
+the OSD).
+
+## Resolution and pixel layout
+
+`fb_cmd1 <fmt> <rb> <w> <h>` is only honored while the fb is shown on the
+menu core. A width or height below 120, or above the output size, falls
+back to the output size. Main scales by the largest integer factor that
+fits, and centers the result. The stride is `(w * bpp + 15) & ~15`[^main-video].
+The default policy, `Resolution::Auto { 640, 480 }`, takes the largest
+`console / n` that fits: 1080p gives 640x360, 720p gives 640x360, and
+1024x768 gives 512x384. The result is always an exact integer scale.
+
+The driver's `setup_fb_info` with `8888` places red, green and blue at bits
+0, 8 and 16. `rb = 1` swaps red and blue. With MiSTerStation's `rb = 1`,
+each pixel is a little-endian `u32 0x00RRGGBB` (bytes B, G, R, X). That is
+ARGB8888 with the top byte unused; Main's own background drawing writes
+`0x888888`. A mode change clears the buffer and bumps `res_count`[^kernel-fb].
+After every `acquire()`, the display backend must therefore reopen
+`/dev/fb0`, re-read `FBIOGET_FSCREENINFO`/`VSCREENINFO`, and repaint
+everything.
+
+## Input
+
+* Never `EVIOCGRAB` devices from the evdev backend. Main must keep seeing
+  F12 and the pad menu button, and the visibility probe depends on Main
+  being the only grabber.
+* Ignore the devices named `MiSTer virtual input` (Main's pad-to-keys
+  device) and `MiSTerStation virtual keyboard`. Otherwise one pad press
+  arrives twice.
+* While the fb is shown, Main still acts on some keys: F12 hides the fb,
+  and on the menu core F1 changes the menu background[^main-menu].
+
+# The command FIFO (`command.rs`)
+
+Main deletes and recreates `/dev/MiSTer_cmd` at startup and opens it
+`O_RDWR | O_NONBLOCK`. On each `POLLIN` it does **one** `read()` of up to
+1023 bytes, then strips one trailing newline[^main-input]:
+
+| Command | Effect |
+|---|---|
+| `load_core <path>` | `.mra`/`.mgl` go to `xml_load`, anything else to `fpga_load_rbf`. A relative path is resolved against the root dir. `menu.rbf` loads the menu core[^main-fpga-io]. |
+| `fb_cmd0 <fmt> <rb> <div>` | fb of `output/div` (1..4), and sets the kernel mode. |
+| `fb_cmd1 <fmt> <rb> <w> <h>` | fb of `w x h`, and sets the kernel mode. |
+| `fb_cmd2 <fmt> <rb> <div>` | like `fb_cmd0`, but scaler only. |
+| `video_mode <modeline>` | custom modeline only. |
+| `screenshot [scaled] [name]` | screenshot request. |
+| `volume mute\|unmute\|0..7` | `7` is the loudest (attenuation `~(0x40+n) & 7`)[^main-audio]. |
+
+`CommandWriter::send` opens the FIFO `O_WRONLY | O_NONBLOCK`, which fails
+with `ENXIO` (`NoReader`) while Main is not running. It never blocks. It
+makes one `write()` (atomic, under `PIPE_BUF`) and uses `FIONREAD` to wait
+until Main has drained the pipe, before and after writing. Two commands in
+the pipe would otherwise be read as one line.
+
+# Launching a game
+
+## MGL (`mgl.rs`)
+
+```xml
+<mistergamedescription>
+	<rbf>_Console/NES</rbf>
+	<setname same_dir="1">FDS</setname>
+	<file delay="2" type="f" index="1" path="/media/fat/games/NES/Game.fds"/>
+	<reset delay="1" hold="1"/>
+	<option name="Region" value="NTSC" default="1"/>
+</mistergamedescription>
+```
+
+* `<rbf>` is relative to the root dir, without date or extension.
+  `get_rbf` keeps the greatest name (by `strcmp`) that starts with it,
+  ignoring case, followed by `.` or `_`[^main-mra-loader].
+* `<setname>` renames the core (config, games folder). `same_dir="1"`
+  keeps the original games folder[^main-mra-loader].
+* A `<file>` counts only when it has all four of `delay`, `type` (`f`/`s`),
+  `index` and `path`. At most 6 items and 16 options[^main-mra-loader].
+* Path resolution: an item path starting with `/` is used as is. Any other
+  path is joined to `HomeDir()`, the core's games folder found by
+  `findPrefixDir`[^main-menu]. MiSTerStation writes absolute paths, which
+  work for `/media/fat`, `/media/usbN`, cifs and network shares.
+  `PathStyle::HomeRelative` (`../../../../..` plus the absolute path, as
+  Zaparoo writes it[^zaparoo-mgl]) exists for old Main builds. It needs the
+  games folder to exist, because the kernel resolves the `..` through it.
+* sxmlc decodes `&amp; &lt; &gt; &quot; &apos;` in attribute values only,
+  not in element text[^main-sxmlc]. So `path` is escaped and `<rbf>` is
+  written raw.
+* Arcade `.mra` files (and any `.mgl` or `.rbf`) go straight to
+  `load_core`. Main finds the core in `<arcade root>/cores` as
+  `Arcade-<rbf>` or `<rbf>`[^main-mra-loader].
+
+## Lifecycle (`launcher.rs`)
+
+| Step | ES `launchGame`[^es-filedata] | MiSTerStation |
+|---|---|---|
+| 1 | deinit audio, volume, input; `window->deinit()` | same, then drop the display platform and call `FbOwner::release_for_core()` (console back to text) |
+| 2 | expand `%ROM%` etc. in `<command>` | `MisterSpec::plan(rom)` picks a slot and builds the MGL. `Launcher::prepare` checks the core is installed and writes `/tmp/misterstation/<rom>.mgl` |
+| 3 | `game-start` event | same |
+| 4 | `runSystemCommand` | `Launcher::launch`: set up the inotify watch on `/tmp`, send `load_core <mgl>`, wait (20 s) for the next `CORENAME` write. Returns `Started { core }` |
+| 5 | (emulator runs) | `Launcher::wait_until_menu(None)`: `poll(2)` on inotify until `CORENAME` is `MENU`. No CPU use; the caller has freed textures in `deinit` |
+| 6 | `game-end` event | same |
+| 7 | `window->init()`, input and volume init | `FbOwner::acquire()` (F9, `fb_cmd1`, `KD_GRAPHICS`), recreate the platform, init |
+| 8 | `playcount`, `lastplayed`, save point | same, when the core started |
+
+What happens on the MiSTer side:
+
+* `load_core` leads to `fpga_load_rbf`, which loads the bitstream and calls
+  `app_restart`. `app_restart` forks twice, calls `setsid`, and `execl`s a
+  new Main with `argv = [rbf, mgl]`[^main-fpga-io].
+* MiSTerStation is not a child of Main, so it survives. The new Main starts
+  with the fb disabled. In `user_io_init` it parses the MGL (which is why
+  the file must stay in `/tmp` until then) and writes `/tmp/CORENAME`
+  through `SetUARTMode`[^main-user-io].
+* If the core is missing, Main shows "No rbf found!" and does not restart.
+  `launch` then times out, and the caller reacquires the screen. Checking
+  `rbf` beforehand (`check_installed`) catches this earlier.
+* The user returns to the menu with a cold reset (Ctrl+Alt+Del or the USER
+  button) or a menu-core load. Either way Main runs `fpga_load_rbf("menu.rbf")`,
+  restarts, and writes `CORENAME=MENU`[^main-user-io][^main-menu].
+
+# es_systems.cfg
+
+The `<mister>` child of `<system>` is documented in `src/app/mister/spec.rs`.
+ES ignores unknown elements, and `SystemData::loadSystem` still needs
+`name`, `path`, `extension` and `command`[^es-systemdata][^es-systems-md].
+So every system keeps a placeholder `<command>mister</command>`.
+
+```xml
+<system>
+	<name>gbc</name>
+	<fullname>Game Boy Color</fullname>
+	<path>/media/fat/games/GAMEBOY</path>
+	<extension>.gbc .GBC</extension>
+	<command>mister</command>
+	<platform>gbc</platform>
+	<theme>gbc</theme>
+	<mister rbf="_Console/Gameboy" setname="GBC" folder="GAMEBOY,GBC">
+		<slot ext=".gbc" type="f" index="1" delay="2"/>
+	</mister>
+</system>
+```
+
+| Attribute | Meaning |
+|---|---|
+| `mister@rbf` | `<rbf>` reference (required in MGL mode) |
+| `mister@mode` | `mgl` (default) or `direct` (`load_core` the file: arcade) |
+| `mister@setname`, `@same_dir` | `<setname>` |
+| `mister@folder` | games folder names for Main-style lookup when `<path>` is missing |
+| `mister@type/index/delay/reset_delay/reset_hold` | default slot (one-slot shorthand) |
+| `slot@ext` | extensions (case-insensitive, `?` wildcard); the longest match wins |
+| `slot@type/index/delay` | `<file>` attributes |
+| `slot@reset_delay/reset_hold` | adds `<reset>` (Jaguar) |
+| `slot@rbf/setname/same_dir` | per-slot overrides |
+| `<option name value page default>` | MGL options |
+
+The shipped `resources/mister/es_systems.cfg` has 94 systems: consoles,
+handhelds, computers, and arcade via `.mra` in `/media/fat/_Arcade`. It
+uses RetroPie names, platforms and themes (`nes`, `megadrive`,
+`pcengine`, `c64`, `arcade`, ...), so themes such as carbon apply. Slots
+come from the Zaparoo catalog[^zaparoo-catalog][^mrext-systems]. Atari ST
+uses Main's own `tos_mgl_load` slots (`s0` floppy A, `s2` ACSI)[^main-st].
+
+Games folders follow Main's `findPrefixDir` order: `/media/usb0..5/<f>`,
+`/media/usbN/games/<f>`, `/media/network[/games]/<f>`,
+`/media/fat/cifs[/games]/<f>`, `/media/fat[/games]/<f>`[^main-file-io]
+(`cores::Storage`).
+
+# Testing on the device
+
+Unit tests cover everything that does not need hardware: FIFO syntax and
+behaviour, byte-exact MGL output, spec parsing and slot choice, rbf date
+resolution, the CORENAME watcher, and the shipped config. Still to check
+on a MiSTer:
+
+* that F9 from the uinput keyboard shows the fb, including after the menu's
+  `osd_timeout` swallowed the first key (`acquire` retries);
+* the `EVIOCGRAB` probe and its race with Main's own `input_switch`;
+* the `res_count` / offload ordering before `fb_cmd1`;
+* `KD_GRAPHICS` on tty1 against MiSTer's getty;
+* absolute MGL paths on the installed Main version;
+* the Scripts-menu dismissal sequence on tty2;
+* slot indexes for less common cores.
+
+[^main-input]: Main_MiSTer input.cpp
+[^main-video]: Main_MiSTer video.cpp
+[^main-menu]: Main_MiSTer menu.cpp
+[^main-user-io]: Main_MiSTer user_io.cpp
+[^main-fpga-io]: Main_MiSTer fpga_io.cpp
+[^main-mra-loader]: Main_MiSTer support/arcade/mra_loader.cpp
+[^main-file-io]: Main_MiSTer file_io.cpp
+[^main-cfg]: Main_MiSTer cfg.cpp
+[^main-osd]: Main_MiSTer osd.cpp
+[^main-sxmlc]: Main_MiSTer sxmlc.c
+[^main-st]: Main_MiSTer support/st/st_tos.cpp
+[^main-audio]: Main_MiSTer audio.cpp
+[^kernel-fb]: MiSTer_fb kernel driver
+[^es-filedata]: EmulationStation FileData.cpp
+[^es-systemdata]: EmulationStation SystemData.cpp
+[^es-systems-md]: EmulationStation SYSTEMS.md
+[^zaparoo-catalog]: Zaparoo MiSTer core catalog
+[^zaparoo-mgl]: Zaparoo MGL generator
+[^mrext-systems]: mrext systems.go
