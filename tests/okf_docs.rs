@@ -1,7 +1,8 @@
 //! Checks that the repository's markdown follows OKF v0.2 conformance
 //! (§11): every concept document has a frontmatter block with a non-empty
 //! `type`, `index.md` files carry no frontmatter (except `okf_version` at
-//! the bundle root) and `log.md` files use `YYYY-MM-DD` date headings.
+//! the bundle root) and `log.md` files use `YYYY-MM-DD` date headings. The
+//! repository's `README.md` is GitHub's landing page and stays plain.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,7 +17,7 @@ fn markdown_files(dir: &Path, out: &mut Vec<PathBuf>) {
             if !name.starts_with('.') && name != "target" {
                 markdown_files(&path, out);
             }
-        } else if name.ends_with(".md") {
+        } else if name.ends_with(".md") && !(name == "README.md" && dir == Path::new(env!("CARGO_MANIFEST_DIR"))) {
             out.push(path);
         }
     }

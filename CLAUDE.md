@@ -100,7 +100,9 @@ Every commit follows **Conventional Commits 1.0.0**[^conventional-commits]:
 
 Every markdown document in the repository follows the **Open Knowledge
 Format v0.2**[^okf]. `docs/` is the OKF bundle root; markdown files
-elsewhere (this file, a README) follow the same concept-document rules.
+elsewhere follow the same concept-document rules, except `README.md`, the
+GitHub landing page, which stays plain markdown (GitHub would render
+frontmatter as a table) and points to `docs/` for the details.
 
 * **Concept documents** (every `.md` except `index.md` and `log.md`) start
   with a YAML frontmatter block delimited by `---` lines, containing:
