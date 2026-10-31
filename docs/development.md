@@ -47,6 +47,9 @@ Plus Rust (stable), `cargo install cargo-zigbuild` and zig
 | `gl` / `gles` | OpenGL 2.1 / OpenGL ES 2.0 renderer |
 | `cec` | HDMI-CEC remotes through the system libCEC |
 | `cec-rpi` | `cec` plus ES's legacy Raspberry Pi firmware steps |
+| `vlc` / `omxplayer` / `ffmpeg` | Video players: libVLC, omxplayer subprocess, FFmpeg software decoding (static FFmpeg for ARM: `scripts/build-ffmpeg-armv7.sh`) |
+| `gl14` / `gles1` | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers |
+| `vulkan` | Vulkan renderer |
 | `profiling` | ES's profiling macros |
 
 # 3. Checks

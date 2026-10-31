@@ -30,6 +30,9 @@ sources:
   - id: core-cec
     resource: /porting/core-cec.md
     title: HDMI-CEC input porting notes
+  - id: core-video
+    resource: /porting/core-video.md
+    title: Video porting notes
   - id: mister
     resource: /porting/mister.md
     title: MiSTer integration porting notes
@@ -69,6 +72,14 @@ sources:
 | Text input is on at startup and cannot be queried[^backend-native] | SDL starts with text input enabled | `InputManager` port must assume it is on (wave 2) |
 | evdev keycodes always use the US keymap[^backend-native] | SDL under X11 follows the desktop layout | Only affects the evdev/desktop backends; SDL backend is exact |
 
+# Video
+
+| Gap | ES behavior | Fix |
+|---|---|---|
+| `omxplayer` builds lack ES's `_OMX_` setting defaults[^core-video] | `ScreenSaverOmxPlayer` on and the `Subtitle*` settings | Add them to `settings.rs` under the `omxplayer` feature |
+| Views and screensaver must create videos through `video::create_video_component`[^core-video] | `new VideoVlcComponent` / `VideoPlayerComponent` | Done by the view and screensaver ports (wave 4) |
+| `video::deinit()` at exit[^core-video] | `VideoVlcComponent::deinit()` in `main.cpp` | `es_main` (wave 4) |
+
 # Input (CEC)
 
 | Gap | ES behavior | Fix |
@@ -91,3 +102,4 @@ sources:
 [^core-components-base]: Base components and Window porting notes
 [^app-data]: Data model porting notes
 [^core-cec]: HDMI-CEC input porting notes
+[^core-video]: Video porting notes

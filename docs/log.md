@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-10-31
+* **Creation**: Added the [video porting notes](/porting/core-video.md); updated features, development flags and the porting backlog.
 * **Creation**: Added the [lists, grids, menus and editors porting notes](/porting/core-components-lists.md); closed their items in the [porting backlog](/porting/follow-ups.md) and added the legacy GL renderers to it.
 * **Update**: Added `cargo fmt --check` to the checks in [Development](/development.md).
 * **Creation**: Added the [HDMI-CEC input porting notes](/porting/core-cec.md); updated features, development and the porting backlog.
