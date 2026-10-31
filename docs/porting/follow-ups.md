@@ -24,6 +24,9 @@ sources:
   - id: core-components-base
     resource: /porting/core-components-base.md
     title: Base components and Window porting notes
+  - id: app-data
+    resource: /porting/app-data.md
+    title: Data model porting notes
   - id: mister
     resource: /porting/mister.md
     title: MiSTer integration porting notes
@@ -38,6 +41,8 @@ sources:
 | `--video` / `--renderer` command-line options not parsed yet[^mister] | n/a (new options) | Parse them in `es_main` alongside ES's options |
 | `platform::quit_es` records a quit request instead of pushing `SDL_QUIT`[^core-utils] | `SDL_PushEvent(SDL_QUIT)` | Main loop polls `platform::take_pushed_quit_event()` |
 | MiSTer reclaim signal[^mister] | n/a | Main loop calls `install_reclaim_signal_handler()` and `take_reclaim_request()` |
+| Platform recreation around game launches[^app-data] | `SDL_Quit` / window recreation inside `launchGame` | `es_main` registers a `file_data::launch_platform::LaunchPlatform` implementation |
+| Async gamelist saves at exit[^app-data] | Pending futures block at exit | `es_main` calls `gamelist::wait_for_gamelist_writes()` after `delete_systems()` |
 
 # Rendering
 
@@ -87,3 +92,4 @@ sources:
 [^core-theme]: ThemeData porting notes
 [^core-input]: Input porting notes
 [^core-components-base]: Base components and Window porting notes
+[^app-data]: Data model porting notes
