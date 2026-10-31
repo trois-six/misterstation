@@ -362,11 +362,15 @@ thread_local! {
 }
 
 pub fn screen_width() -> i32 {
-    THREAD_SCREEN_SIZE.with(Cell::get).map_or_else(|| SCREEN_WIDTH.load(Ordering::Relaxed), |s| s.0)
+    THREAD_SCREEN_SIZE
+        .with(Cell::get)
+        .map_or_else(|| SCREEN_WIDTH.load(Ordering::Relaxed), |s| s.0)
 }
 
 pub fn screen_height() -> i32 {
-    THREAD_SCREEN_SIZE.with(Cell::get).map_or_else(|| SCREEN_HEIGHT.load(Ordering::Relaxed), |s| s.1)
+    THREAD_SCREEN_SIZE
+        .with(Cell::get)
+        .map_or_else(|| SCREEN_HEIGHT.load(Ordering::Relaxed), |s| s.1)
 }
 
 pub fn set_screen_size(w: i32, h: i32) {

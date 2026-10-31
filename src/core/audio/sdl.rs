@@ -166,13 +166,20 @@ mod tests {
     /// RetroPie ships). Other SDL2 releases, or sdl2-compat on SDL3 as on
     /// current Debian, resample and convert differently.
     fn linked_sdl_is_reference() -> bool {
-        let mut v = sys::SDL_version { major: 0, minor: 0, patch: 0 };
+        let mut v = sys::SDL_version {
+            major: 0,
+            minor: 0,
+            patch: 0,
+        };
         // SAFETY: SDL_GetVersion only writes the struct it is given.
         unsafe { sys::SDL_GetVersion(&mut v) };
         if (v.major, v.minor) == (2, 26) {
             return true;
         }
-        eprintln!("skipped: linked SDL {}.{}.{} is not the SDL 2.26 reference", v.major, v.minor, v.patch);
+        eprintln!(
+            "skipped: linked SDL {}.{}.{} is not the SDL 2.26 reference",
+            v.major, v.minor, v.patch
+        );
         false
     }
 

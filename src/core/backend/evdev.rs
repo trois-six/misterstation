@@ -1304,7 +1304,10 @@ impl Default for EvdevOptions {
             input_dir: PathBuf::from("/dev/input"),
             sys_class_input: PathBuf::from("/sys/class/input"),
             keyboards: true,
-            ignored_names: vec![MISTER_UINPUT_NAME.to_owned(), MISTERSTATION_UINPUT_NAME.to_owned()],
+            ignored_names: vec![
+                MISTER_UINPUT_NAME.to_owned(),
+                MISTERSTATION_UINPUT_NAME.to_owned(),
+            ],
         }
     }
 }
@@ -1470,7 +1473,12 @@ impl EvdevEventSource {
         let Some(caps) = DeviceCaps::read(fd.as_raw_fd()) else {
             return;
         };
-        if self.opts.ignored_names.iter().any(|n| n.as_bytes() == caps.name.as_slice()) {
+        if self
+            .opts
+            .ignored_names
+            .iter()
+            .any(|n| n.as_bytes() == caps.name.as_slice())
+        {
             return;
         }
         if let Some((name, guid)) = identify_joystick(&caps) {

@@ -8,7 +8,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 fn markdown_files(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
     for entry in entries.flatten() {
         let path = entry.path();
         let name = entry.file_name();
@@ -17,7 +19,9 @@ fn markdown_files(dir: &Path, out: &mut Vec<PathBuf>) {
             if !name.starts_with('.') && name != "target" {
                 markdown_files(&path, out);
             }
-        } else if name.ends_with(".md") && !(name == "README.md" && dir == Path::new(env!("CARGO_MANIFEST_DIR"))) {
+        } else if name.ends_with(".md")
+            && !(name == "README.md" && dir == Path::new(env!("CARGO_MANIFEST_DIR")))
+        {
             out.push(path);
         }
     }
@@ -59,7 +63,13 @@ fn check(path: &Path, bundle_root: &Path) -> Result<(), String> {
             for line in text.lines().filter(|l| l.starts_with("## ")) {
                 let date = line[3..].trim();
                 let ok = date.len() == 10
-                    && date.chars().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() });
+                    && date.chars().enumerate().all(|(i, c)| {
+                        if i == 4 || i == 7 {
+                            c == '-'
+                        } else {
+                            c.is_ascii_digit()
+                        }
+                    });
                 if !ok {
                     return Err(format!("log.md heading is not YYYY-MM-DD: {line}"));
                 }
@@ -68,8 +78,15 @@ fn check(path: &Path, bundle_root: &Path) -> Result<(), String> {
         }
         _ => {
             let fm = frontmatter(&text).ok_or("missing YAML frontmatter block")?;
-            let has_type = fm.iter().any(|l| l.strip_prefix("type:").is_some_and(|v| !v.trim().is_empty()));
-            if has_type { Ok(()) } else { Err("frontmatter lacks a non-empty `type`".into()) }
+            let has_type = fm.iter().any(|l| {
+                l.strip_prefix("type:")
+                    .is_some_and(|v| !v.trim().is_empty())
+            });
+            if has_type {
+                Ok(())
+            } else {
+                Err("frontmatter lacks a non-empty `type`".into())
+            }
         }
     }
 }
@@ -82,7 +99,15 @@ fn markdown_documents_conform_to_okf_0_2() {
     markdown_files(root, &mut files);
     let failures: Vec<String> = files
         .iter()
-        .filter_map(|f| check(f, &bundle_root).err().map(|e| format!("{}: {e}", f.strip_prefix(root).unwrap().display())))
+        .filter_map(|f| {
+            check(f, &bundle_root)
+                .err()
+                .map(|e| format!("{}: {e}", f.strip_prefix(root).unwrap().display()))
+        })
         .collect();
-    assert!(failures.is_empty(), "OKF v0.2 violations:\n{}", failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "OKF v0.2 violations:\n{}",
+        failures.join("\n")
+    );
 }
