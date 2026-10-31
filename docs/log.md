@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-10-31
+* **Creation**: Added the [input porting notes](/porting/core-input.md).
 * **Creation**: Added the [ThemeData porting notes](/porting/core-theme.md).
 * **Update**: Added ThemeData follow-ups to the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [open porting follow-ups](/porting/follow-ups.md) backlog.
