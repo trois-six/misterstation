@@ -1,6 +1,8 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [gamelist components porting notes](/porting/app-components.md).
+* **Update**: Recorded the decision to keep ES's scraper credentials in the [scrapers notes](/porting/app-scrapers.md).
 * **Creation**: Added the [scrapers porting notes](/porting/app-scrapers.md); updated features and the backlog.
 * **Creation**: Added the [core dialogs porting notes](/porting/core-guis.md).
 * **Update**: Added the review and performance wave to the [roadmap](/roadmap.md).

@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine)
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T22:20:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T04:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -188,6 +188,10 @@ credentials, accumulation quirk), response parsing for crafted fixtures
 resource caching, media path naming, resize dimensions and formats, the
 async state transitions, the registry and its setting, and the command
 line flow with scripted input.
+
+# Credentials decision
+
+ES's TheGamesDB API key and ScreenScraper developer credentials (identifying as `Emulationstation 2.12.0rp-dev`) are kept as in ES, by decision of the maintainer (2026-11-01).
 
 [^es-scraper]: Scraper.cpp
 [^es-scraper-h]: Scraper.h

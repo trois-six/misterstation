@@ -96,7 +96,6 @@ sources:
 
 | Gap | ES behavior | Fix |
 |---|---|---|
-| ES's TheGamesDB API key and ScreenScraper developer credentials are used as-is, identifying as `Emulationstation 2.12.0rp-dev`[^app-scrapers] | RetroPie's credentials | Decide whether to keep them or register MiSTerStation's own |
 | pugixml error descriptions duplicated between `theme_data` and the scrapers[^app-scrapers] | n/a | Share one mapping |
 
 # Utilities
