@@ -99,7 +99,9 @@ impl Harness {
                 exe.display()
             );
             assert!(!required(), "{msg}");
-            eprintln!("skipped: {msg}");
+            // straight to the stderr stream, so the message shows even
+            // though the test harness captures `eprintln!`
+            let _ = writeln!(std::io::stderr(), "skipped: {msg}");
             return None;
         }
         let home = tempfile::tempdir().expect("temp home");

@@ -401,7 +401,7 @@ fn file_system_util() {
         Response::Exception(e) => format!("exception {e}").into_bytes(),
     };
     for p in &corpus {
-        let one: [(&str, Box<dyn Fn() -> String>); 15] = [
+        let one: [(&str, PathQuery<'_>); 15] = [
             ("fs.preferred", Box::new(|| fsu::get_preferred_path(p))),
             ("fs.generic", Box::new(|| fsu::get_generic_path(p))),
             ("fs.escaped", Box::new(|| fsu::get_escaped_path(p))),
@@ -548,6 +548,9 @@ fn file_system_util() {
 
     diff.finish();
 }
+
+/// A one-path query of our port, formatted like the harness' answer.
+type PathQuery<'a> = Box<dyn Fn() -> String + 'a>;
 
 /// Compares a result that ES may produce by throwing (a C++ exception,
 /// i.e. an ES crash) against the port's result or panic; the documented
