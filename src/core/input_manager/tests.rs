@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use super::*;
 use crate::core::backend::hat;
-use crate::core::backend::keycodes::{SDLK_a, SDLK_BACKSPACE, SDLK_F4};
+use crate::core::backend::keycodes::{SDLK_BACKSPACE, SDLK_F4, SDLK_a};
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_style::HelpStyle;
 use crate::core::math::Vec2;
@@ -160,7 +160,8 @@ fn read(path: &str) -> String {
     std::fs::read_to_string(path).unwrap()
 }
 
-const DEFAULT_KEYBOARD: &str = "\t<inputConfig type=\"keyboard\" deviceName=\"Keyboard\" deviceGUID=\"-1\">
+const DEFAULT_KEYBOARD: &str =
+    "\t<inputConfig type=\"keyboard\" deviceName=\"Keyboard\" deviceGUID=\"-1\">
 \t\t<input name=\"a\" type=\"key\" id=\"13\" value=\"1\" />
 \t\t<input name=\"b\" type=\"key\" id=\"27\" value=\"1\" />
 \t\t<input name=\"down\" type=\"key\" id=\"1073741905\" value=\"1\" />
@@ -247,7 +248,10 @@ fn init_opens_present_joysticks_and_loads_configs() {
     assert_eq!(get_num_configured_devices(), 2);
     let pad = get_input_config_by_device(0).unwrap();
     assert_eq!(pad.get_device_name(), "Xbox 360 Controller");
-    assert_eq!((pad.get_vendor_id(), pad.get_product_id()), (0x045e, 0x028e));
+    assert_eq!(
+        (pad.get_vendor_id(), pad.get_product_id()),
+        (0x045e, 0x028e)
+    );
     assert_eq!(
         pad.get_input_by_name("leftanalogleft"),
         Some(Input::new(0, InputType::Axis, 0, -1, true))
@@ -308,12 +312,20 @@ fn guid_takes_precedence_over_name_when_loading() {
     init(source);
     // by GUID, although an earlier entry has the same name
     assert_eq!(
-        get_input_config_by_device(0).unwrap().get_input_by_name("a").unwrap().id,
+        get_input_config_by_device(0)
+            .unwrap()
+            .get_input_by_name("a")
+            .unwrap()
+            .id,
         0
     );
     // by name when no GUID matches
     assert_eq!(
-        get_input_config_by_device(1).unwrap().get_input_by_name("a").unwrap().id,
+        get_input_config_by_device(1)
+            .unwrap()
+            .get_input_by_name("a")
+            .unwrap()
+            .id,
         5
     );
     drop(deinit());
@@ -379,8 +391,14 @@ fn parse_event_sequences() {
         value: hat::CENTERED
     }));
     // buttons
-    assert!(parse_event(&Event::JoyButtonDown { which: 0, button: 7 }));
-    assert!(parse_event(&Event::JoyButtonUp { which: 0, button: 7 }));
+    assert!(parse_event(&Event::JoyButtonDown {
+        which: 0,
+        button: 7
+    }));
+    assert!(parse_event(&Event::JoyButtonUp {
+        which: 0,
+        button: 7
+    }));
     assert_eq!(
         take(&rec),
         [
@@ -450,7 +468,11 @@ fn backspace_and_text_input() {
     }));
     assert_eq!(
         take(&rec),
-        ["text \"\\u{8}\"", "Keyboard -1 Key Backspace 1=", "text \"\\u{8}\""]
+        [
+            "text \"\\u{8}\"",
+            "Keyboard -1 Key Backspace 1=",
+            "text \"\\u{8}\""
+        ]
     );
 
     stop_text_input();
@@ -575,7 +597,10 @@ fn device_added_and_removed() {
     init(source2);
     assert_eq!(get_num_joysticks(), 1);
     assert!(!get_input_config_by_device(1).unwrap().is_configured());
-    assert!(parse_event(&Event::JoyButtonDown { which: 1, button: 2 }));
+    assert!(parse_event(&Event::JoyButtonDown {
+        which: 1,
+        button: 2
+    }));
     assert_eq!(take(&rec), ["Generic USB Joystick 1 Button 2 1="]);
 
     window::remove_gui(window::peek_gui_id().unwrap());
@@ -594,7 +619,10 @@ fn default_keyboard_config() {
     load_default_kb_config();
     let kb = get_input_config_by_device(DEVICE_KEYBOARD).unwrap();
     assert!(kb.is_mapped_to("a", Input::new(-1, InputType::Key, 13, 1, false)));
-    assert!(kb.is_mapped_like("rightshoulder", Input::new(-1, InputType::Key, 93, 1, false)));
+    assert!(kb.is_mapped_like(
+        "rightshoulder",
+        Input::new(-1, InputType::Key, 93, 1, false)
+    ));
     assert_eq!(get_num_configured_devices(), 1);
 
     write_device_config(&kb);
@@ -658,9 +686,10 @@ fn write_device_config_merges() {
     // a file that is not an input list gets one appended
     std::fs::write(get_config_path(), "<somethingElse />").unwrap();
     write_device_config(&pad);
-    assert!(read(&get_config_path()).starts_with(
-        "<?xml version=\"1.0\"?>\n<somethingElse />\n<inputList>\n\t<inputConfig"
-    ));
+    assert!(
+        read(&get_config_path())
+            .starts_with("<?xml version=\"1.0\"?>\n<somethingElse />\n<inputList>\n\t<inputConfig")
+    );
 
     // an unreadable file is replaced
     std::fs::write(get_config_path(), "<inputList><broken").unwrap();

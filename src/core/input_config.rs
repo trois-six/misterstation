@@ -437,7 +437,10 @@ mod tests {
         let cec = |k| Input::new(DEVICE_CEC, InputType::CecButton, k, 1, false);
         assert_eq!(cec(0x01).string(), "CEC-Button Up");
         assert_eq!(cec(-1).string(), "CEC-Button Unknown");
-        assert_eq!(joy(InputType::Count, 0, 0).string(), "Input to string error");
+        assert_eq!(
+            joy(InputType::Count, 0, 0).string(),
+            "Input to string error"
+        );
     }
 
     #[test]

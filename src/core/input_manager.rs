@@ -599,15 +599,17 @@ pub fn get_num_configured_devices() -> i32 {
             }
         }
 
-        if s
-            .keyboard_input_config
+        if s.keyboard_input_config
             .as_ref()
             .is_some_and(|c| c.is_configured())
         {
             num += 1;
         }
 
-        if s.cec_input_config.as_ref().is_some_and(|c| c.is_configured()) {
+        if s.cec_input_config
+            .as_ref()
+            .is_some_and(|c| c.is_configured())
+        {
             num += 1;
         }
 
