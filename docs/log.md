@@ -1,6 +1,8 @@
 # Directory Update Log
 
 ## 2026-10-31
+* **Creation**: Added the [base components and Window porting notes](/porting/core-components-base.md).
+* **Update**: Refreshed the [porting backlog](/porting/follow-ups.md) after the base components merge.
 * **Creation**: Added the [audio porting notes](/porting/core-audio.md).
 * **Update**: Closed the PowerSaver audio-check item in the [porting backlog](/porting/follow-ups.md).
 * **Update**: Recorded the 64-bit `time_t` ARM build and the qemu test run in the [core utilities notes](/porting/core-utils.md).

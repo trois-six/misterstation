@@ -4,7 +4,7 @@ title: Base components, HelpStyle and Window
 description: How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
 tags: [porting, es-core, components, window, help, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T21:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T22:10:00Z }
 sources:
   - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
   - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
@@ -173,7 +173,6 @@ without `window::init()` (tools, tests) calls
 | Gap | Fix |
 |---|---|
 | `CellGrid` stands in for `ComponentGrid` | Switch `HelpComponent` and `BusyComponent` to `ComponentGrid` once ported, then delete `CellGrid` |
-| Screen size is process-wide (`renderer::set_screen_size`) and the renderer tests install 8x8 screens, which makes `FONT_SIZE_*` 0 in parallel tests | Component tests call `test_util::screen()` first; make the size thread-local or serialize the renderer tests |
 | `DateTimeComponent` must install its display string with `TextComponent::set_text_provider` | Done by its port |
 
 ## Verification

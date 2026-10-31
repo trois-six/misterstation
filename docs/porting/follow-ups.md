@@ -21,6 +21,9 @@ sources:
   - id: core-input
     resource: /porting/core-input.md
     title: Input porting notes
+  - id: core-components-base
+    resource: /porting/core-components-base.md
+    title: Base components and Window porting notes
   - id: mister
     resource: /porting/mister.md
     title: MiSTer integration porting notes
@@ -48,7 +51,6 @@ sources:
 
 | Gap | ES behavior | Fix |
 |---|---|---|
-| `make_extras` needs factories registered for `image` and `text`[^core-theme] | Instantiates `ImageComponent` / `TextComponent` directly | ImageComponent/TextComponent ports call `register_extra_factory`; startup registers them before theming (wave 3) |
 | Unknown extra element types are logged and skipped[^core-theme] | Null-pointer crash | Kept as a deliberate safety deviation |
 
 # Input
@@ -57,6 +59,13 @@ sources:
 |---|---|---|
 | Text input is on at startup and cannot be queried[^backend-native] | SDL starts with text input enabled | `InputManager` port must assume it is on (wave 2) |
 | evdev keycodes always use the US keymap[^backend-native] | SDL under X11 follows the desktop layout | Only affects the evdev/desktop backends; SDL backend is exact |
+
+# Components
+
+| Gap | ES behavior | Fix |
+|---|---|---|
+| `HelpComponent` and `BusyComponent` lay out with `CellGrid`, a partial stand-in[^core-components-base] | `ComponentGrid` | Switch to `ComponentGrid` once ported (wave 3b) and delete `CellGrid` |
+| `DateTimeComponent` must install its text through `TextComponent::set_text_provider`[^core-components-base] | Virtual `onTextChanged` override | Done by its port (wave 3b) |
 
 # Input (CEC)
 
@@ -77,3 +86,4 @@ sources:
 [^mister]: MiSTer integration porting notes
 [^core-theme]: ThemeData porting notes
 [^core-input]: Input porting notes
+[^core-components-base]: Base components and Window porting notes
