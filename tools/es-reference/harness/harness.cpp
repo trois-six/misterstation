@@ -640,7 +640,7 @@ static Fields metaDataCommand(const std::string& cmd, const Fields& f)
 		pugi::xml_document out;
 		pugi::xml_node parent = out.append_child(node.name());
 		md.appendToXML(parent, argB(f, 4), arg(f, 3));
-		Fields result = { saveXml(out), fmtB(md.wasChanged()), fmtI(md.getInt("playcount")) };
+		Fields result = { saveXml(out), fmtB(md.wasChanged()) };
 		Fields values = metaDataFields(md);
 		result.insert(result.end(), values.begin(), values.end());
 		return result;
@@ -719,8 +719,8 @@ static Fields inputCommand(const std::string& cmd, const Fields& f)
 			{
 				Fields qf = { "", words[1], words[2], words[3], words[4] };
 				std::vector<std::string> names = config.getMappedTo(argInput(qf, 1));
-				for(auto& n : names)
-					r += (r.empty() ? "" : " ") + n;
+				for(size_t n = 0; n < names.size(); n++)
+					r += (n == 0 ? "" : " ") + names[n];
 			}
 			else if((words[0] == "mappedlike" || words[0] == "ismappedto") && words.size() == 6)
 			{
@@ -883,6 +883,10 @@ static Fields systemCommand(const std::string& cmd, const Fields& f)
 	{
 		// args: name, fullName, startPath, extensions (space separated),
 		// platforms (space separated names), themeFolder, command
+		// FileData::getDisplayName of arcade systems needs MameNames (main.cpp
+		// initializes it at startup)
+		if(!MameNames::sInstance)
+			MameNames::init();
 		SystemEnvironmentData* env = new SystemEnvironmentData;
 		env->mStartPath = arg(f, 3);
 		std::istringstream exts(arg(f, 4));
