@@ -1,4 +1,22 @@
-//! Port of `es-core/src/InputConfig.{h,cpp}`. TODO: `InputConfig` not ported yet.
+//! Port of `es-core/src/InputConfig.{h,cpp}`: the `Input` value a device
+//! produces, and the per-device mapping of names (`"a"`, `"up"`,
+//! `"leftanalogleft"`, ...) to inputs, loaded from and written to
+//! `es_input.cfg`.
+//!
+//! An `InputConfig` is shared (`Rc<InputConfig>`) between the input manager
+//! and the GUIs that receive or edit it (`GuiInputConfig` keeps its target
+//! config across events), so its mutating methods take `&self` and use
+//! interior mutability. No `RefCell` borrow is ever held across a call out
+//! of this module.
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+
+use super::backend::hat;
+use super::backend::keycodes;
+use super::cec_input;
+use super::utils::string_util;
+use super::utils::xml_writer::{self, Element};
 
 pub const DEVICE_KEYBOARD: i32 = -1;
 pub const DEVICE_CEC: i32 = -2;
@@ -46,25 +64,599 @@ impl Input {
             configured,
         }
     }
+
+    /// `getHatDir`.
+    pub fn get_hat_dir(&self, val: i32) -> &'static str {
+        if val & i32::from(hat::UP) != 0 {
+            "up"
+        } else if val & i32::from(hat::DOWN) != 0 {
+            "down"
+        } else if val & i32::from(hat::LEFT) != 0 {
+            "left"
+        } else if val & i32::from(hat::RIGHT) != 0 {
+            "right"
+        } else {
+            "neutral?"
+        }
+    }
+
+    /// `getCECButtonName`.
+    pub fn get_cec_button_name(&self, keycode: i32) -> String {
+        // the keycode is passed as an `unsigned int`
+        cec_input::get_key_code_string(keycode as u32)
+    }
+
+    /// `string()`: the description shown by the input configuration GUI.
+    pub fn string(&self) -> String {
+        match self.r#type {
+            InputType::Button => format!("Button {}", self.id),
+            InputType::Axis => {
+                format!("Axis {}{}", self.id, if self.value > 0 { "+" } else { "-" })
+            }
+            InputType::Hat => format!("Hat {} {}", self.id, self.get_hat_dir(self.value)),
+            InputType::Key => format!("Key {}", keycodes::get_key_name(self.id)),
+            InputType::CecButton => format!("CEC-Button {}", self.get_cec_button_name(self.id)),
+            _ => "Input to string error".to_owned(),
+        }
+    }
+}
+
+//some util functions
+
+/// `inputTypeToString`.
+pub fn input_type_to_string(r#type: InputType) -> &'static str {
+    match r#type {
+        InputType::Axis => "axis",
+        InputType::Button => "button",
+        InputType::Hat => "hat",
+        InputType::Key => "key",
+        InputType::CecButton => "cec-button",
+        _ => "error",
+    }
+}
+
+/// `stringToInputType`.
+pub fn string_to_input_type(r#type: &str) -> InputType {
+    match r#type {
+        "axis" => InputType::Axis,
+        "button" => InputType::Button,
+        "hat" => InputType::Hat,
+        "key" => InputType::Key,
+        "cec-button" => InputType::CecButton,
+        _ => InputType::Count,
+    }
 }
 
 /// `class InputConfig`. Mutating methods take `&self` (interior
 /// mutability) because configs are shared (`Rc<InputConfig>`) between the
 /// input manager and the GUIs receiving input.
+#[derive(Debug)]
 pub struct InputConfig {
+    /// `std::map<std::string, Input>`: ordered by name, byte-wise.
+    name_map: RefCell<BTreeMap<String, Input>>,
     device_id: i32,
+    device_name: String,
+    device_guid: String,
+
+    vendor_id: Cell<u16>,
+    product_id: Cell<u16>,
 }
 
 impl InputConfig {
+    /// `InputConfig(deviceId, deviceName, deviceGUID)`.
+    pub fn new(device_id: i32, device_name: &str, device_guid: &str) -> Self {
+        Self {
+            name_map: RefCell::new(BTreeMap::new()),
+            device_id,
+            device_name: device_name.to_owned(),
+            device_guid: device_guid.to_owned(),
+            vendor_id: Cell::new(0),
+            product_id: Cell::new(0),
+        }
+    }
+
+    /// `clear`.
+    pub fn clear(&self) {
+        self.name_map.borrow_mut().clear();
+    }
+
+    /// `isConfigured`.
+    pub fn is_configured(&self) -> bool {
+        !self.name_map.borrow().is_empty()
+    }
+
+    /// `mapInput`.
+    pub fn map_input(&self, name: &str, input: Input) {
+        self.name_map
+            .borrow_mut()
+            .insert(string_util::to_lower(name), input);
+    }
+
+    /// `unmapInput`: unmap all Inputs mapped to this name.
+    pub fn unmap_input(&self, name: &str) {
+        self.name_map
+            .borrow_mut()
+            .remove(&string_util::to_lower(name));
+    }
+
     pub fn get_device_id(&self) -> i32 {
         self.device_id
     }
 
-    pub fn is_mapped_to(&self, _name: &str, _input: Input) -> bool {
-        todo!("port InputConfig::isMappedTo")
+    pub fn get_device_name(&self) -> &str {
+        &self.device_name
     }
 
-    pub fn is_mapped_like(&self, _name: &str, _input: Input) -> bool {
-        todo!("port InputConfig::isMappedLike")
+    pub fn get_device_guid_string(&self) -> &str {
+        &self.device_guid
+    }
+
+    pub fn get_vendor_id(&self) -> u16 {
+        self.vendor_id.get()
+    }
+
+    pub fn get_product_id(&self) -> u16 {
+        self.product_id.get()
+    }
+
+    pub fn set_vendor_id(&self, vendor_id: u16) {
+        self.vendor_id.set(vendor_id);
+    }
+
+    pub fn set_product_id(&self, product_id: u16) {
+        self.product_id.set(product_id);
+    }
+
+    /// `getInputByName`: the Input mapped to this name, if any.
+    pub fn get_input_by_name(&self, name: &str) -> Option<Input> {
+        self.name_map
+            .borrow()
+            .get(&string_util::to_lower(name))
+            .copied()
+    }
+
+    /// `isMappedTo`: true if Input is mapped to this name, false otherwise.
+    ///
+    /// ES quirk: the device of `input` is not compared (only
+    /// [`get_mapped_to`](Self::get_mapped_to) checks it).
+    pub fn is_mapped_to(&self, name: &str, input: Input) -> bool {
+        let Some(comp) = self.get_input_by_name(name) else {
+            return false;
+        };
+
+        if comp.configured && comp.r#type == input.r#type && comp.id == input.id {
+            if comp.r#type == InputType::Hat {
+                return input.value == 0 || input.value & comp.value != 0;
+            }
+
+            if comp.r#type == InputType::Axis {
+                return input.value == 0 || comp.value == input.value;
+            } else {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// `isMappedLike`: `left` / `right` / `up` / `down` also match the two
+    /// analog sticks, `leftshoulder` / `rightshoulder` also match
+    /// `pageup` / `pagedown`.
+    pub fn is_mapped_like(&self, name: &str, input: Input) -> bool {
+        match name {
+            "left" => {
+                self.is_mapped_to("left", input)
+                    || self.is_mapped_to("leftanalogleft", input)
+                    || self.is_mapped_to("rightanalogleft", input)
+            }
+            "right" => {
+                self.is_mapped_to("right", input)
+                    || self.is_mapped_to("leftanalogright", input)
+                    || self.is_mapped_to("rightanalogright", input)
+            }
+            "up" => {
+                self.is_mapped_to("up", input)
+                    || self.is_mapped_to("leftanalogup", input)
+                    || self.is_mapped_to("rightanalogup", input)
+            }
+            "down" => {
+                self.is_mapped_to("down", input)
+                    || self.is_mapped_to("leftanalogdown", input)
+                    || self.is_mapped_to("rightanalogdown", input)
+            }
+            "leftshoulder" => {
+                self.is_mapped_to("leftshoulder", input) || self.is_mapped_to("pageup", input)
+            }
+            "rightshoulder" => {
+                self.is_mapped_to("rightshoulder", input) || self.is_mapped_to("pagedown", input)
+            }
+            _ => self.is_mapped_to(name, input),
+        }
+    }
+
+    /// `getMappedTo`: the names this input is mapped to, in name order.
+    pub fn get_mapped_to(&self, input: Input) -> Vec<String> {
+        let mut maps = Vec::new();
+
+        for (name, chk) in self.name_map.borrow().iter() {
+            if !chk.configured {
+                continue;
+            }
+
+            if chk.device == input.device && chk.r#type == input.r#type && chk.id == input.id {
+                if chk.r#type == InputType::Hat {
+                    if input.value == 0 || input.value & chk.value != 0 {
+                        maps.push(name.clone());
+                    }
+                    continue;
+                }
+
+                if input.r#type == InputType::Axis {
+                    if input.value == 0 || chk.value == input.value {
+                        maps.push(name.clone());
+                    }
+                } else {
+                    maps.push(name.clone());
+                }
+            }
+        }
+
+        maps
+    }
+
+    /// `loadFromXML`: reads the `<input>` children of an `<inputConfig>`.
+    /// The vendor and product ids are not read (ES only writes them).
+    pub fn load_from_xml(&self, node: &Element) {
+        self.clear();
+
+        for input in node.elements_named("input") {
+            let name = input.attribute("name").unwrap_or("");
+            let r#type = input.attribute("type").unwrap_or("");
+            let type_enum = string_to_input_type(r#type);
+
+            if type_enum == InputType::Count {
+                log::error!(
+                    "InputConfig load error - input of type \"{type}\" is invalid! Skipping input \"{name}\".\n"
+                );
+                continue;
+            }
+
+            let id = xml_writer::as_int(input.attribute("id").unwrap_or(""));
+            let value = xml_writer::as_int(input.attribute("value").unwrap_or(""));
+
+            if value == 0 {
+                log::warn!("WARNING: InputConfig value is 0 for {type} {id}!\n");
+            }
+
+            self.name_map.borrow_mut().insert(
+                string_util::to_lower(name),
+                Input::new(self.device_id, type_enum, id, value, true),
+            );
+        }
+    }
+
+    /// `writeToXML`: appends an `<inputConfig>` to `parent`.
+    pub fn write_to_xml(&self, parent: &mut Element) {
+        let cfg = parent.append_child("inputConfig");
+
+        if self.device_id == DEVICE_KEYBOARD {
+            cfg.append_attribute("type", "keyboard");
+            cfg.append_attribute("deviceName", "Keyboard");
+        } else if self.device_id == DEVICE_CEC {
+            cfg.append_attribute("type", "cec");
+            cfg.append_attribute("deviceName", "CEC");
+        } else {
+            cfg.append_attribute("type", "joystick");
+            cfg.append_attribute("deviceName", self.device_name.as_str());
+            if self.vendor_id.get() != 0 && self.product_id.get() != 0 {
+                cfg.append_attribute("vendorId", self.vendor_id.get().to_string());
+                cfg.append_attribute("productId", self.product_id.get().to_string());
+            }
+        }
+
+        cfg.append_attribute("deviceGUID", self.device_guid.as_str());
+
+        for (name, input) in self.name_map.borrow().iter() {
+            if !input.configured {
+                continue;
+            }
+
+            let node = cfg.append_child("input");
+            node.append_attribute("name", name.as_str());
+            node.append_attribute("type", input_type_to_string(input.r#type));
+            node.append_attribute("id", xml_writer::format_int(input.id));
+            node.append_attribute("value", xml_writer::format_int(input.value));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::backend::keycodes::*;
+    use crate::core::utils::xml_writer::Document;
+
+    const XBOX_GUID: &str = "030000005e0400008e02000014010000";
+
+    fn joy(r#type: InputType, id: i32, value: i32) -> Input {
+        Input::new(0, r#type, id, value, false)
+    }
+
+    /// An Xbox 360 pad as ES's input configuration GUI maps it.
+    fn xbox_config() -> InputConfig {
+        let cfg = InputConfig::new(0, "Xbox 360 Controller", XBOX_GUID);
+        let m = |name: &str, t, id, value| cfg.map_input(name, Input::new(0, t, id, value, true));
+        m("up", InputType::Hat, 0, 1);
+        m("down", InputType::Hat, 0, 4);
+        m("left", InputType::Hat, 0, 8);
+        m("right", InputType::Hat, 0, 2);
+        m("a", InputType::Button, 0, 1);
+        m("b", InputType::Button, 1, 1);
+        m("leftanalogup", InputType::Axis, 1, -1);
+        m("leftanalogdown", InputType::Axis, 1, 1);
+        m("leftanalogleft", InputType::Axis, 0, -1);
+        m("leftanalogright", InputType::Axis, 0, 1);
+        m("rightanalogup", InputType::Axis, 4, -1);
+        m("rightanalogdown", InputType::Axis, 4, 1);
+        m("rightanalogleft", InputType::Axis, 3, -1);
+        m("rightanalogright", InputType::Axis, 3, 1);
+        m("leftshoulder", InputType::Button, 4, 1);
+        m("rightshoulder", InputType::Button, 5, 1);
+        cfg
+    }
+
+    #[test]
+    fn input_defaults() {
+        let i = Input::default();
+        assert_eq!(i.device, DEVICE_KEYBOARD);
+        assert_eq!(i.r#type, InputType::Count);
+        assert_eq!(i.id, -1);
+        assert_eq!(i.value, -999);
+        assert!(!i.configured);
+    }
+
+    #[test]
+    fn input_strings() {
+        assert_eq!(joy(InputType::Button, 3, 1).string(), "Button 3");
+        assert_eq!(joy(InputType::Axis, 1, 1).string(), "Axis 1+");
+        assert_eq!(joy(InputType::Axis, 1, -1).string(), "Axis 1-");
+        // 0 is not positive
+        assert_eq!(joy(InputType::Axis, 2, 0).string(), "Axis 2-");
+        assert_eq!(joy(InputType::Hat, 0, 1).string(), "Hat 0 up");
+        assert_eq!(joy(InputType::Hat, 0, 2).string(), "Hat 0 right");
+        assert_eq!(joy(InputType::Hat, 0, 4).string(), "Hat 0 down");
+        assert_eq!(joy(InputType::Hat, 0, 8).string(), "Hat 0 left");
+        // diagonals: up wins over right, down over left
+        assert_eq!(joy(InputType::Hat, 1, 3).string(), "Hat 1 up");
+        assert_eq!(joy(InputType::Hat, 1, 12).string(), "Hat 1 down");
+        assert_eq!(joy(InputType::Hat, 0, 0).string(), "Hat 0 neutral?");
+        let key = |k| Input::new(DEVICE_KEYBOARD, InputType::Key, k, 1, false);
+        assert_eq!(key(SDLK_a).string(), "Key A");
+        assert_eq!(key(SDLK_RETURN).string(), "Key Return");
+        assert_eq!(key(SDLK_UP).string(), "Key Up");
+        assert_eq!(key(SDLK_LEFTBRACKET).string(), "Key [");
+        let cec = |k| Input::new(DEVICE_CEC, InputType::CecButton, k, 1, false);
+        assert_eq!(cec(0x01).string(), "CEC-Button Up");
+        assert_eq!(cec(-1).string(), "CEC-Button Unknown");
+        assert_eq!(joy(InputType::Count, 0, 0).string(), "Input to string error");
+    }
+
+    #[test]
+    fn input_type_strings() {
+        for (t, s) in [
+            (InputType::Axis, "axis"),
+            (InputType::Button, "button"),
+            (InputType::Hat, "hat"),
+            (InputType::Key, "key"),
+            (InputType::CecButton, "cec-button"),
+        ] {
+            assert_eq!(input_type_to_string(t), s);
+            assert_eq!(string_to_input_type(s), t);
+        }
+        assert_eq!(input_type_to_string(InputType::Count), "error");
+        assert_eq!(string_to_input_type("Axis"), InputType::Count);
+        assert_eq!(string_to_input_type(""), InputType::Count);
+    }
+
+    #[test]
+    fn names_are_case_insensitive() {
+        let cfg = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
+        assert!(!cfg.is_configured());
+        let a = Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_RETURN, 1, true);
+        cfg.map_input("A", a);
+        assert!(cfg.is_configured());
+        assert_eq!(cfg.get_input_by_name("a"), Some(a));
+        assert_eq!(cfg.get_input_by_name("A"), Some(a));
+        assert_eq!(cfg.get_input_by_name("b"), None);
+        cfg.unmap_input("a");
+        assert!(!cfg.is_configured());
+        cfg.map_input("a", a);
+        cfg.clear();
+        assert!(!cfg.is_configured());
+    }
+
+    #[test]
+    fn is_mapped_to_rules() {
+        let cfg = xbox_config();
+        // buttons: any value
+        assert!(cfg.is_mapped_to("a", joy(InputType::Button, 0, 1)));
+        assert!(cfg.is_mapped_to("a", joy(InputType::Button, 0, 0)));
+        assert!(!cfg.is_mapped_to("a", joy(InputType::Button, 1, 1)));
+        assert!(!cfg.is_mapped_to("a", joy(InputType::Axis, 0, 1)));
+        // axes: same direction, or released (0)
+        assert!(cfg.is_mapped_to("leftanalogleft", joy(InputType::Axis, 0, -1)));
+        assert!(cfg.is_mapped_to("leftanalogleft", joy(InputType::Axis, 0, 0)));
+        assert!(!cfg.is_mapped_to("leftanalogleft", joy(InputType::Axis, 0, 1)));
+        // hats: any common bit, or centered (0)
+        assert!(cfg.is_mapped_to("up", joy(InputType::Hat, 0, 1)));
+        assert!(cfg.is_mapped_to("up", joy(InputType::Hat, 0, 3)));
+        assert!(cfg.is_mapped_to("up", joy(InputType::Hat, 0, 0)));
+        assert!(!cfg.is_mapped_to("up", joy(InputType::Hat, 0, 4)));
+        assert!(!cfg.is_mapped_to("up", joy(InputType::Hat, 1, 1)));
+        // unknown names
+        assert!(!cfg.is_mapped_to("hotkeyenable", joy(InputType::Button, 8, 1)));
+        // ES quirk: the device is not compared
+        let other = Input::new(7, InputType::Button, 0, 1, false);
+        assert!(cfg.is_mapped_to("a", other));
+        // unconfigured mappings never match
+        cfg.map_input("x", Input::new(0, InputType::Button, 2, 1, false));
+        assert!(!cfg.is_mapped_to("x", joy(InputType::Button, 2, 1)));
+    }
+
+    #[test]
+    fn is_mapped_like_equivalences() {
+        let cfg = xbox_config();
+        let axis = |id, v| joy(InputType::Axis, id, v);
+        let hat = |v| joy(InputType::Hat, 0, v);
+
+        assert!(cfg.is_mapped_like("left", hat(8)));
+        assert!(cfg.is_mapped_like("left", axis(0, -1)));
+        assert!(cfg.is_mapped_like("left", axis(3, -1)));
+        assert!(!cfg.is_mapped_like("left", axis(0, 1)));
+        assert!(!cfg.is_mapped_like("left", hat(2)));
+
+        assert!(cfg.is_mapped_like("right", hat(2)));
+        assert!(cfg.is_mapped_like("right", axis(0, 1)));
+        assert!(cfg.is_mapped_like("right", axis(3, 1)));
+        assert!(!cfg.is_mapped_like("right", axis(4, 1)));
+
+        assert!(cfg.is_mapped_like("up", hat(1)));
+        assert!(cfg.is_mapped_like("up", axis(1, -1)));
+        assert!(cfg.is_mapped_like("up", axis(4, -1)));
+        assert!(!cfg.is_mapped_like("up", axis(1, 1)));
+
+        assert!(cfg.is_mapped_like("down", hat(4)));
+        assert!(cfg.is_mapped_like("down", axis(1, 1)));
+        assert!(cfg.is_mapped_like("down", axis(4, 1)));
+        assert!(!cfg.is_mapped_like("down", hat(1)));
+
+        // a released axis matches every direction of that axis
+        assert!(cfg.is_mapped_like("left", axis(0, 0)));
+        assert!(cfg.is_mapped_like("right", axis(0, 0)));
+        // a centered hat matches every direction
+        assert!(cfg.is_mapped_like("up", hat(0)));
+        assert!(cfg.is_mapped_like("down", hat(0)));
+        // diagonals
+        assert!(cfg.is_mapped_like("up", hat(9)));
+        assert!(cfg.is_mapped_like("left", hat(9)));
+
+        // shoulders also match pageup / pagedown
+        assert!(cfg.is_mapped_like("leftshoulder", joy(InputType::Button, 4, 1)));
+        assert!(!cfg.is_mapped_like("leftshoulder", joy(InputType::Button, 9, 1)));
+        cfg.map_input("pageup", Input::new(0, InputType::Button, 9, 1, true));
+        cfg.map_input("pagedown", Input::new(0, InputType::Button, 10, 1, true));
+        assert!(cfg.is_mapped_like("leftshoulder", joy(InputType::Button, 9, 1)));
+        assert!(cfg.is_mapped_like("rightshoulder", joy(InputType::Button, 10, 1)));
+        assert!(!cfg.is_mapped_like("rightshoulder", joy(InputType::Button, 9, 1)));
+
+        // names are compared as is: "Left" is not "left"
+        assert!(!cfg.is_mapped_like("Left", axis(3, -1)));
+        // other names fall back to isMappedTo
+        assert!(cfg.is_mapped_like("a", joy(InputType::Button, 0, 1)));
+        // the reverse equivalence does not exist
+        assert!(!cfg.is_mapped_like("leftanalogleft", hat(8)));
+    }
+
+    #[test]
+    fn get_mapped_to_rules() {
+        let cfg = xbox_config();
+        assert_eq!(cfg.get_mapped_to(joy(InputType::Hat, 0, 1)), ["up"]);
+        // centered: every direction of the hat, in name order
+        assert_eq!(
+            cfg.get_mapped_to(joy(InputType::Hat, 0, 0)),
+            ["down", "left", "right", "up"]
+        );
+        assert_eq!(cfg.get_mapped_to(joy(InputType::Hat, 0, 9)), ["left", "up"]);
+        assert_eq!(
+            cfg.get_mapped_to(joy(InputType::Axis, 0, 0)),
+            ["leftanalogleft", "leftanalogright"]
+        );
+        assert_eq!(
+            cfg.get_mapped_to(joy(InputType::Axis, 0, 1)),
+            ["leftanalogright"]
+        );
+        assert_eq!(cfg.get_mapped_to(joy(InputType::Button, 0, 0)), ["a"]);
+        // the device is compared here
+        let other = Input::new(1, InputType::Button, 0, 1, false);
+        assert!(cfg.get_mapped_to(other).is_empty());
+        // the same input under several names
+        cfg.map_input("hotkeyenable", Input::new(0, InputType::Button, 0, 1, true));
+        assert_eq!(
+            cfg.get_mapped_to(joy(InputType::Button, 0, 1)),
+            ["a", "hotkeyenable"]
+        );
+    }
+
+    #[test]
+    fn load_from_xml_reads_inputs() {
+        let doc = Document::parse(
+            "<inputConfig type=\"joystick\" deviceName=\"Pad\" vendorId=\"1\" productId=\"2\" deviceGUID=\"g\">\
+             <input name=\"A\" type=\"button\" id=\"0\" value=\"1\" />\
+             <input name=\"up\" type=\"hat\" id=\"0\" value=\"1\" />\
+             <input name=\"bad\" type=\"bogus\" id=\"0\" value=\"1\" />\
+             <input name=\"zero\" type=\"axis\" id=\"0x10\" value=\"0\" />\
+             <other name=\"b\" type=\"button\" id=\"1\" value=\"1\" />\
+             </inputConfig>",
+        )
+        .unwrap();
+        let cfg = InputConfig::new(3, "Pad", "g");
+        cfg.map_input("stale", Input::new(3, InputType::Button, 9, 1, true));
+        cfg.load_from_xml(doc.child("inputConfig").unwrap());
+
+        assert_eq!(
+            cfg.get_input_by_name("a"),
+            Some(Input::new(3, InputType::Button, 0, 1, true))
+        );
+        assert_eq!(
+            cfg.get_input_by_name("up"),
+            Some(Input::new(3, InputType::Hat, 0, 1, true))
+        );
+        // invalid types are skipped; value 0 only warns; pugixml's as_int
+        // reads hex
+        assert_eq!(cfg.get_input_by_name("bad"), None);
+        assert_eq!(
+            cfg.get_input_by_name("zero"),
+            Some(Input::new(3, InputType::Axis, 16, 0, true))
+        );
+        assert_eq!(cfg.get_input_by_name("b"), None);
+        // cleared first
+        assert_eq!(cfg.get_input_by_name("stale"), None);
+        // vendor and product ids are not read
+        assert_eq!((cfg.get_vendor_id(), cfg.get_product_id()), (0, 0));
+    }
+
+    #[test]
+    fn write_to_xml_formats() {
+        let mut root = Element::new("inputList");
+
+        let kb = InputConfig::new(DEVICE_KEYBOARD, "ignored", "-1");
+        kb.map_input("b", Input::new(-1, InputType::Key, SDLK_ESCAPE, 1, true));
+        kb.map_input("a", Input::new(-1, InputType::Key, SDLK_RETURN, 1, true));
+        kb.map_input("x", Input::new(-1, InputType::Key, SDLK_a, 1, false));
+        kb.write_to_xml(&mut root);
+
+        let cec = InputConfig::new(DEVICE_CEC, "ignored", "-2");
+        cec.write_to_xml(&mut root);
+
+        let pad = InputConfig::new(2, "Pad & \"Co\"", "abc");
+        pad.set_vendor_id(1118);
+        pad.write_to_xml(&mut root);
+        pad.set_product_id(654);
+        pad.write_to_xml(&mut root);
+
+        let mut doc = Document::new();
+        doc.append_node(xml_writer::Node::Element(root));
+        assert_eq!(
+            doc.save(),
+            "<?xml version=\"1.0\"?>\n\
+             <inputList>\n\
+             \t<inputConfig type=\"keyboard\" deviceName=\"Keyboard\" deviceGUID=\"-1\">\n\
+             \t\t<input name=\"a\" type=\"key\" id=\"13\" value=\"1\" />\n\
+             \t\t<input name=\"b\" type=\"key\" id=\"27\" value=\"1\" />\n\
+             \t</inputConfig>\n\
+             \t<inputConfig type=\"cec\" deviceName=\"CEC\" deviceGUID=\"-2\" />\n\
+             \t<inputConfig type=\"joystick\" deviceName=\"Pad &amp; &quot;Co&quot;\" deviceGUID=\"abc\" />\n\
+             \t<inputConfig type=\"joystick\" deviceName=\"Pad &amp; &quot;Co&quot;\" vendorId=\"1118\" productId=\"654\" deviceGUID=\"abc\" />\n\
+             </inputList>\n"
+        );
     }
 }
