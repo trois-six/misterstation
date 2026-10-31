@@ -350,20 +350,27 @@ fn downsample(src: &[u32], sw: u32, sh: u32, w: u32, h: u32) -> Vec<u32> {
 
 // ---------------------------------------------------------------------------
 // Screen geometry: `Renderer::getScreenWidth()` and friends. Global because ES
-// layout code queries it from everywhere.
+// layout code queries it from everywhere. The thread that installed the
+// renderer sees its own value (each test thread runs its own renderer);
+// other threads see the last value set by any thread.
 
 static SCREEN_WIDTH: AtomicI32 = AtomicI32::new(1280);
 static SCREEN_HEIGHT: AtomicI32 = AtomicI32::new(720);
 
+thread_local! {
+    static THREAD_SCREEN_SIZE: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
+}
+
 pub fn screen_width() -> i32 {
-    SCREEN_WIDTH.load(Ordering::Relaxed)
+    THREAD_SCREEN_SIZE.with(Cell::get).map_or_else(|| SCREEN_WIDTH.load(Ordering::Relaxed), |s| s.0)
 }
 
 pub fn screen_height() -> i32 {
-    SCREEN_HEIGHT.load(Ordering::Relaxed)
+    THREAD_SCREEN_SIZE.with(Cell::get).map_or_else(|| SCREEN_HEIGHT.load(Ordering::Relaxed), |s| s.1)
 }
 
 pub fn set_screen_size(w: i32, h: i32) {
+    THREAD_SCREEN_SIZE.with(|s| s.set(Some((w, h))));
     SCREEN_WIDTH.store(w, Ordering::Relaxed);
     SCREEN_HEIGHT.store(h, Ordering::Relaxed);
 }
