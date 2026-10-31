@@ -3,6 +3,7 @@
 pub mod animations;
 pub mod collection_system_manager;
 pub mod components;
+pub mod emulation_station;
 pub mod es_main;
 pub mod file_data;
 pub mod file_filter_index;

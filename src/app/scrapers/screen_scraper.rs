@@ -21,9 +21,7 @@ use super::scraper::{
     ScraperResults, ScraperSearchParams, ScraperSearchResult, WeakScraperRequestQueue,
 };
 
-/// `PROGRAM_VERSION_STRING` of ES's `EmulationStation.h`, part of the
-/// software name ES sends to ScreenScraper.
-pub const PROGRAM_VERSION_STRING: &str = "2.12.0rp-dev";
+use crate::app::emulation_station::PROGRAM_VERSION_STRING;
 
 use PlatformId::*;
 
