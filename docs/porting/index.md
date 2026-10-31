@@ -5,6 +5,7 @@
 
 # Engine core
 
+* [Audio: AudioManager, Sound, VolumeControl](core-audio.md) - How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends.
 * [Resources, textures and fonts](core-resources.md) - How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 * [Input: InputConfig, InputManager, CECInput](core-input.md) - How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 * [ThemeData](core-theme.md) - How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.

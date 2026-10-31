@@ -70,7 +70,6 @@ sources:
 |---|---|---|
 | `remove_common_path(p, p)` and empty delimiters return `""`[^core-utils] | ES throws and aborts | Kept as a deliberate safety deviation |
 | `<` inside XML attribute values is rejected[^core-utils] | pugixml accepts it | Pre-process or switch parser if real files need it |
-| `PowerSaver` audio check must be registered[^core-utils] | `getTimeout` queries `AudioManager` | Audio port calls `power_saver::set_audio_check` (wave 2) |
 
 [^backend-sdl-gl]: SDL2 and OpenGL backend porting notes
 [^backend-native]: Native backend porting notes
