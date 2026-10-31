@@ -1,8 +1,998 @@
 //! `backend::fbdev`: Linux framebuffer display (software renderer only) with
-//! evdev input. Not an ES file. TODO: not implemented yet.
+//! evdev input. Not an ES file; it stands in for `Renderer::createWindow` /
+//! `Renderer::init` with SDL on boards without a GPU (MiSTer's DE10-Nano).
+//!
+//! The software renderer draws a `0xFFRRGGBB` frame of `ScreenWidth` x
+//! `ScreenHeight` pixels; [`Blitter`] puts its dirty rectangle into the
+//! framebuffer, converting to the device's pixel layout and applying
+//! `ScreenOffsetX/Y` and `ScreenRotate` exactly where ES's viewport and
+//! projection would put each pixel. See `docs/porting/backend-native.md`.
 
 use super::{Platform, VideoConfig};
+use crate::core::renderer::Rect;
 
+/// A color channel of `struct fb_bitfield` (`msb_right` is assumed 0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Bitfield {
+    pub offset: u32,
+    pub length: u32,
+}
+
+impl Bitfield {
+    pub const fn new(offset: u32, length: u32) -> Self {
+        Self { offset, length }
+    }
+}
+
+/// Pixel layout of a framebuffer (`fb_var_screeninfo`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct PixelFormat {
+    pub bits_per_pixel: u32,
+    pub red: Bitfield,
+    pub green: Bitfield,
+    pub blue: Bitfield,
+    pub transp: Bitfield,
+}
+
+impl PixelFormat {
+    /// `XRGB8888`: the renderer's own layout, copied as is.
+    pub const XRGB8888: Self = Self::new32(16, 8, 0, Bitfield::new(0, 0));
+    /// `ARGB8888`.
+    pub const ARGB8888: Self = Self::new32(16, 8, 0, Bitfield::new(24, 8));
+    /// `ABGR8888`: bytes R, G, B, A in memory, what MiSTer_fb exposes in its
+    /// default `8888 1` mode (red/blue swapped).
+    pub const ABGR8888: Self = Self::new32(0, 8, 16, Bitfield::new(24, 8));
+    /// `RGBA8888`.
+    pub const RGBA8888: Self = Self::new32(24, 16, 8, Bitfield::new(0, 8));
+    /// `RGB565`.
+    pub const RGB565: Self = Self {
+        bits_per_pixel: 16,
+        red: Bitfield::new(11, 5),
+        green: Bitfield::new(5, 6),
+        blue: Bitfield::new(0, 5),
+        transp: Bitfield::new(0, 0),
+    };
+    /// `ARGB1555`.
+    pub const ARGB1555: Self = Self {
+        bits_per_pixel: 16,
+        red: Bitfield::new(10, 5),
+        green: Bitfield::new(5, 5),
+        blue: Bitfield::new(0, 5),
+        transp: Bitfield::new(15, 1),
+    };
+    /// `RGB888` (24 bpp, bytes B, G, R in memory).
+    pub const RGB888: Self = Self {
+        bits_per_pixel: 24,
+        red: Bitfield::new(16, 8),
+        green: Bitfield::new(8, 8),
+        blue: Bitfield::new(0, 8),
+        transp: Bitfield::new(0, 0),
+    };
+
+    const fn new32(r: u32, g: u32, b: u32, transp: Bitfield) -> Self {
+        Self {
+            bits_per_pixel: 32,
+            red: Bitfield::new(r, 8),
+            green: Bitfield::new(g, 8),
+            blue: Bitfield::new(b, 8),
+            transp,
+        }
+    }
+
+    /// Bytes per pixel.
+    pub fn bytes(&self) -> usize {
+        self.bits_per_pixel as usize / 8
+    }
+
+    /// Picks the conversion for this layout, once.
+    fn converter(&self) -> Result<Converter, String> {
+        let fields = [self.red, self.green, self.blue];
+        let fits = |f: &Bitfield| {
+            (1..=8).contains(&f.length) && f.offset + f.length <= self.bits_per_pixel
+        };
+        if !fields.iter().all(fits) || (self.transp.length > 0 && !fits(&self.transp)) {
+            return Err(format!("unsupported framebuffer pixel format {self:?}"));
+        }
+        let alpha = if self.transp.length > 0 {
+            ((1u32 << self.transp.length) - 1) << self.transp.offset
+        } else {
+            0
+        };
+        let shift = |f: &Bitfield| (8 - f.length, f.offset);
+        let all8 = fields.iter().all(|f| f.length == 8);
+        Ok(match self.bits_per_pixel {
+            32 if all8 && (self.red.offset, self.green.offset, self.blue.offset) == (16, 8, 0) => {
+                // The renderer's pixels already have 0xFF in the top byte.
+                if alpha == 0 || alpha == 0xFF00_0000 {
+                    Converter::Copy32
+                } else {
+                    Converter::Shift32(Shifts::new(
+                        shift(&self.red),
+                        shift(&self.green),
+                        shift(&self.blue),
+                        alpha,
+                    ))
+                }
+            }
+            32 if all8 && (self.red.offset, self.green.offset, self.blue.offset) == (0, 8, 16) => {
+                Converter::Swap32 { alpha }
+            }
+            32 => Converter::Shift32(Shifts::new(
+                shift(&self.red),
+                shift(&self.green),
+                shift(&self.blue),
+                alpha,
+            )),
+            24 => Converter::Pack24(Shifts::new(
+                shift(&self.red),
+                shift(&self.green),
+                shift(&self.blue),
+                alpha,
+            )),
+            16 => Converter::Pack16(Shifts::new(
+                shift(&self.red),
+                shift(&self.green),
+                shift(&self.blue),
+                alpha,
+            )),
+            bpp => return Err(format!("unsupported framebuffer depth: {bpp} bpp")),
+        })
+    }
+}
+
+/// Per-channel `(right shift of the 8-bit value, left shift into place)`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Shifts {
+    r: (u32, u32),
+    g: (u32, u32),
+    b: (u32, u32),
+    alpha: u32,
+}
+
+impl Shifts {
+    fn new(r: (u32, u32), g: (u32, u32), b: (u32, u32), alpha: u32) -> Self {
+        Self { r, g, b, alpha }
+    }
+
+    /// `0x??RRGGBB` -> device pixel value. Branch-free.
+    #[inline(always)]
+    fn pack(&self, p: u32) -> u32 {
+        ((p >> 16 & 0xFF) >> self.r.0) << self.r.1
+            | ((p >> 8 & 0xFF) >> self.g.0) << self.g.1
+            | ((p & 0xFF) >> self.b.0) << self.b.1
+            | self.alpha
+    }
+}
+
+/// Row conversion picked once per format; each variant's inner loop has no
+/// branch on the format.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Converter {
+    Copy32,
+    Swap32 { alpha: u32 },
+    Shift32(Shifts),
+    Pack24(Shifts),
+    Pack16(Shifts),
+}
+
+/// Runs `f` on `dst` viewed as `T`s (aligned framebuffer rows), or on a
+/// scratch copy written back bytewise when `dst` isn't aligned.
+fn with_words<T: Copy + Default, const N: usize>(
+    dst: &mut [u8],
+    to_bytes: impl Fn(T) -> [u8; N],
+    f: impl FnOnce(&mut [T]),
+) {
+    // SAFETY: any bit pattern is a valid u16/u32 and the middle slice is
+    // correctly aligned for T.
+    let (pre, mid, post) = unsafe { dst.align_to_mut::<T>() };
+    if pre.is_empty() && post.is_empty() {
+        f(mid);
+    } else {
+        let mut tmp = vec![T::default(); dst.len() / N];
+        f(&mut tmp);
+        for (chunk, v) in dst.chunks_exact_mut(N).zip(tmp) {
+            chunk.copy_from_slice(&to_bytes(v));
+        }
+    }
+}
+
+impl Converter {
+    /// Converts `src` (`0xFFRRGGBB`) into `dst` (`src.len()` device pixels).
+    fn convert_row(&self, src: &[u32], dst: &mut [u8]) {
+        match *self {
+            Converter::Copy32 => with_words(dst, u32::to_ne_bytes, |d: &mut [u32]| {
+                d.copy_from_slice(src);
+            }),
+            Converter::Swap32 { alpha } => with_words(dst, u32::to_ne_bytes, |d: &mut [u32]| {
+                for (d, &p) in d.iter_mut().zip(src) {
+                    *d = (p & 0x0000_FF00) | (p >> 16 & 0xFF) | (p & 0xFF) << 16 | alpha;
+                }
+            }),
+            Converter::Shift32(s) => with_words(dst, u32::to_ne_bytes, |d: &mut [u32]| {
+                for (d, &p) in d.iter_mut().zip(src) {
+                    *d = s.pack(p);
+                }
+            }),
+            Converter::Pack16(s) => with_words(dst, u16::to_ne_bytes, |d: &mut [u16]| {
+                for (d, &p) in d.iter_mut().zip(src) {
+                    *d = s.pack(p) as u16;
+                }
+            }),
+            Converter::Pack24(s) => {
+                for (d, &p) in dst.chunks_exact_mut(3).zip(src) {
+                    d.copy_from_slice(&s.pack(p).to_le_bytes()[..3]);
+                }
+            }
+        }
+    }
+}
+
+/// Where the ES window sits in the framebuffer and how the screen is
+/// placed in it (`Renderer::createWindow` geometry).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Placement {
+    /// Visible framebuffer size (`xres`, `yres`).
+    pub fb_width: i32,
+    pub fb_height: i32,
+    /// ES window size (top-left of the framebuffer).
+    pub window_width: i32,
+    pub window_height: i32,
+    pub screen_offset_x: i32,
+    pub screen_offset_y: i32,
+    /// `ScreenRotate`, 0-3 (quarter turns clockwise).
+    pub screen_rotate: i32,
+}
+
+/// Copies the dirty part of rendered frames into a framebuffer-like memory
+/// area, with pixel conversion and ES's screen placement / rotation.
+#[derive(Debug)]
+pub struct Blitter {
+    converter: Converter,
+    bytes_per_pixel: usize,
+    line_length: usize,
+    placement: Placement,
+    row: Vec<u32>,
+}
+
+impl Blitter {
+    pub fn new(
+        format: PixelFormat,
+        line_length: usize,
+        placement: Placement,
+    ) -> Result<Self, String> {
+        let converter = format.converter()?;
+        let bytes_per_pixel = format.bytes();
+        if line_length < placement.fb_width.max(0) as usize * bytes_per_pixel {
+            return Err(format!(
+                "framebuffer line length {line_length} too small for {} pixels",
+                placement.fb_width
+            ));
+        }
+        Ok(Self {
+            converter,
+            bytes_per_pixel,
+            line_length,
+            placement,
+            row: Vec::new(),
+        })
+    }
+
+    /// Bytes of memory the blitter writes into (`line_length * fb_height`).
+    pub fn memory_size(&self) -> usize {
+        self.line_length * self.placement.fb_height.max(0) as usize
+    }
+
+    /// Fills the visible framebuffer with black.
+    pub fn clear(&mut self, dst: &mut [u8]) {
+        let w = self.placement.fb_width.max(0) as usize;
+        self.row.clear();
+        self.row.resize(w, 0xFF00_0000);
+        for y in 0..self.placement.fb_height.max(0) as usize {
+            let start = y * self.line_length;
+            self.converter
+                .convert_row(&self.row, &mut dst[start..start + w * self.bytes_per_pixel]);
+        }
+    }
+
+    /// The window rectangle a screen rectangle lands on: the mapping of
+    /// ES's `Renderer::pushClipRect`, which matches its viewport and
+    /// projection for each `ScreenRotate`.
+    pub fn screen_to_window(&self, r: Rect) -> Rect {
+        let p = &self.placement;
+        let (ww, wh, ox, oy) = (
+            p.window_width,
+            p.window_height,
+            p.screen_offset_x,
+            p.screen_offset_y,
+        );
+        match p.screen_rotate {
+            1 => Rect::new(ww - oy - r.y - r.h, ox + r.x, r.h, r.w),
+            2 => Rect::new(ww - ox - r.x - r.w, wh - oy - r.y - r.h, r.w, r.h),
+            3 => Rect::new(oy + r.y, wh - ox - r.x - r.w, r.h, r.w),
+            _ => Rect::new(ox + r.x, oy + r.y, r.w, r.h),
+        }
+    }
+
+    /// Writes the `dirty` part of `frame` (`width` x `height`, `0xFFRRGGBB`)
+    /// into `dst` (the visible framebuffer, `line_length` bytes per row).
+    pub fn blit(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect, dst: &mut [u8]) {
+        let p = self.placement;
+        let dirty = dirty.intersect(&Rect::new(0, 0, width, height));
+        let visible = Rect::new(
+            0,
+            0,
+            p.window_width.min(p.fb_width),
+            p.window_height.min(p.fb_height),
+        );
+        let out = self.screen_to_window(dirty).intersect(&visible);
+        if out.is_empty() || frame.len() < (width * height) as usize {
+            return;
+        }
+        let n = out.w as usize;
+        let fw = width as isize;
+        let (ww, wh, ox, oy) = (
+            p.window_width,
+            p.window_height,
+            p.screen_offset_x,
+            p.screen_offset_y,
+        );
+        let bpp = self.bytes_per_pixel;
+        self.row.resize(n, 0);
+        for wy in out.y..out.y + out.h {
+            let start = wy as usize * self.line_length + out.x as usize * bpp;
+            let dst_row = &mut dst[start..start + n * bpp];
+            // Source of window pixel (out.x, wy) and the step between
+            // consecutive window pixels, in frame indices.
+            let (x, y, step): (i32, i32, isize) = match p.screen_rotate {
+                1 => (wy - ox, ww - oy - 1 - out.x, -fw),
+                2 => (ww - ox - 1 - out.x, wh - oy - 1 - wy, -1),
+                3 => (wh - ox - 1 - wy, out.x - oy, fw),
+                _ => (out.x - ox, wy - oy, 1),
+            };
+            let first = y as isize * fw + x as isize;
+            if step == 1 {
+                let first = first as usize;
+                self.converter
+                    .convert_row(&frame[first..first + n], dst_row);
+            } else {
+                let mut i = first;
+                for px in &mut self.row {
+                    *px = frame[i as usize];
+                    i += step;
+                }
+                self.converter.convert_row(&self.row, dst_row);
+            }
+        }
+    }
+}
+
+/// Window / screen geometry from the settings, as `Renderer::createWindow`
+/// computes it (0 means "use the display mode" / "same as the window").
+pub fn geometry_for(
+    config: &VideoConfig,
+    mode_width: i32,
+    mode_height: i32,
+) -> crate::core::renderer::Geometry {
+    let or = |v: i32, d: i32| if v != 0 { v } else { d };
+    let window_width = or(config.window_width, mode_width);
+    let window_height = or(config.window_height, mode_height);
+    let screen_rotate = if (0..=3).contains(&config.screen_rotate) {
+        config.screen_rotate
+    } else {
+        log::warn!("ScreenRotate {} is not 0-3, using 0", config.screen_rotate);
+        0
+    };
+    crate::core::renderer::Geometry {
+        window_width,
+        window_height,
+        screen_width: or(config.screen_width, window_width),
+        screen_height: or(config.screen_height, window_height),
+        screen_offset_x: config.screen_offset_x,
+        screen_offset_y: config.screen_offset_y,
+        screen_rotate,
+    }
+}
+
+/// Opens the framebuffer and the input devices.
+#[cfg(target_os = "linux")]
+pub fn create(config: &VideoConfig) -> Result<Platform, String> {
+    device::create(config)
+}
+
+#[cfg(not(target_os = "linux"))]
 pub fn create(_config: &VideoConfig) -> Result<Platform, String> {
-    Err("fbdev backend not implemented yet".into())
+    Err("the fbdev video driver needs Linux".into())
+}
+
+#[cfg(target_os = "linux")]
+mod device {
+    use std::ffi::CString;
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+
+    use super::{Blitter, PixelFormat, Placement, Platform, VideoConfig, geometry_for};
+    use crate::core::backend::evdev::{EvdevEventSource, EvdevOptions};
+    use crate::core::renderer::Rect;
+    use crate::core::renderer::software::{SoftwareBackend, Surface};
+
+    const FBIOGET_VSCREENINFO: u32 = 0x4600;
+    const FBIOGET_FSCREENINFO: u32 = 0x4602;
+    /// `_IOW('F', 0x20, __u32)`.
+    const FBIO_WAITFORVSYNC: u32 = 0x4004_4620;
+    const KDSETMODE: u32 = 0x4B3A;
+    const KDGETMODE: u32 = 0x4B3B;
+    const KD_GRAPHICS: libc::c_int = 1;
+
+    #[repr(C)]
+    #[derive(Default, Clone, Copy)]
+    struct FbBitfield {
+        offset: u32,
+        length: u32,
+        msb_right: u32,
+    }
+
+    /// `struct fb_var_screeninfo`.
+    #[repr(C)]
+    #[derive(Default, Clone, Copy)]
+    struct FbVarScreeninfo {
+        xres: u32,
+        yres: u32,
+        xres_virtual: u32,
+        yres_virtual: u32,
+        xoffset: u32,
+        yoffset: u32,
+        bits_per_pixel: u32,
+        grayscale: u32,
+        red: FbBitfield,
+        green: FbBitfield,
+        blue: FbBitfield,
+        transp: FbBitfield,
+        nonstd: u32,
+        activate: u32,
+        height: u32,
+        width: u32,
+        accel_flags: u32,
+        pixclock: u32,
+        left_margin: u32,
+        right_margin: u32,
+        upper_margin: u32,
+        lower_margin: u32,
+        hsync_len: u32,
+        vsync_len: u32,
+        sync: u32,
+        vmode: u32,
+        rotate: u32,
+        colorspace: u32,
+        reserved: [u32; 4],
+    }
+
+    // The kernel ABI sizes, checked for each target at compile time.
+    const _: () = assert!(std::mem::size_of::<FbVarScreeninfo>() == 160);
+    const _: () = assert!(
+        std::mem::size_of::<FbFixScreeninfo>()
+            == if std::mem::size_of::<libc::c_ulong>() == 8 {
+                80
+            } else {
+                68
+            }
+    );
+
+    /// `struct fb_fix_screeninfo`.
+    #[repr(C)]
+    #[derive(Default, Clone, Copy)]
+    struct FbFixScreeninfo {
+        id: [u8; 16],
+        smem_start: libc::c_ulong,
+        smem_len: u32,
+        kind: u32,
+        type_aux: u32,
+        visual: u32,
+        xpanstep: u16,
+        ypanstep: u16,
+        ywrapstep: u16,
+        line_length: u32,
+        mmio_start: libc::c_ulong,
+        mmio_len: u32,
+        accel: u32,
+        capabilities: u16,
+        reserved: [u16; 2],
+    }
+
+    fn ioctl<T>(fd: RawFd, request: u32, arg: *mut T) -> bool {
+        // SAFETY: callers pass a pointer to the structure the request
+        // expects. The request type is c_ulong on glibc and c_int on musl.
+        unsafe { libc::ioctl(fd, request as _, arg) >= 0 }
+    }
+
+    fn open(path: &str, flags: libc::c_int) -> Option<OwnedFd> {
+        let c = CString::new(path).ok()?;
+        // SAFETY: NUL-terminated path; the fd is owned right away.
+        let fd = unsafe { libc::open(c.as_ptr(), flags | libc::O_CLOEXEC) };
+        // SAFETY: fresh descriptor.
+        (fd >= 0).then(|| unsafe { OwnedFd::from_raw_fd(fd) })
+    }
+
+    /// Puts the console in graphics mode (no text, no cursor) and restores
+    /// it when dropped.
+    struct ConsoleGuard {
+        tty: OwnedFd,
+        old_mode: libc::c_int,
+    }
+
+    impl ConsoleGuard {
+        fn new() -> Option<Self> {
+            for path in ["/dev/tty", "/dev/tty0", "/dev/console"] {
+                let Some(tty) = open(path, libc::O_RDWR) else {
+                    continue;
+                };
+                let mut old_mode: libc::c_int = 0;
+                if !ioctl(tty.as_raw_fd(), KDGETMODE, &mut old_mode) {
+                    continue;
+                }
+                write_all(tty.as_raw_fd(), b"\x1b[?25l");
+                if !ioctl(
+                    tty.as_raw_fd(),
+                    KDSETMODE,
+                    KD_GRAPHICS as usize as *mut libc::c_void,
+                ) {
+                    log::warn!("KDSETMODE KD_GRAPHICS failed on {path}");
+                }
+                return Some(Self { tty, old_mode });
+            }
+            log::warn!("No console found to switch to graphics mode");
+            None
+        }
+    }
+
+    impl Drop for ConsoleGuard {
+        fn drop(&mut self) {
+            let fd = self.tty.as_raw_fd();
+            ioctl(fd, KDSETMODE, self.old_mode as usize as *mut libc::c_void);
+            write_all(fd, b"\x1b[?25h");
+        }
+    }
+
+    fn write_all(fd: RawFd, data: &[u8]) {
+        // SAFETY: `data` is valid for its length. Best effort.
+        unsafe {
+            libc::write(fd, data.as_ptr().cast(), data.len());
+        }
+    }
+
+    /// The mapped framebuffer.
+    struct FbSurface {
+        blitter: Blitter,
+        fd: OwnedFd,
+        map: *mut u8,
+        map_len: usize,
+        /// Byte offset of the visible area (`yoffset` / `xoffset`).
+        origin: usize,
+        vsync: bool,
+        _console: Option<ConsoleGuard>,
+    }
+
+    /// The visible part of the mapping.
+    ///
+    /// # Safety
+    /// `map` must be a live mapping with `origin + len` bytes, not aliased
+    /// for the returned lifetime.
+    unsafe fn visible<'a>(map: *mut u8, origin: usize, len: usize) -> &'a mut [u8] {
+        unsafe { std::slice::from_raw_parts_mut(map.add(origin), len) }
+    }
+
+    impl Surface for FbSurface {
+        fn present(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect) {
+            if self.vsync {
+                let mut crtc: u32 = 0;
+                if !ioctl(self.fd.as_raw_fd(), FBIO_WAITFORVSYNC, &mut crtc) {
+                    log::warn!("FBIO_WAITFORVSYNC is not supported, VSync disabled");
+                    self.vsync = false;
+                }
+            }
+            // SAFETY: `create` checked that the visible area is inside the
+            // mapping, which lives as long as self.
+            let dst = unsafe { visible(self.map, self.origin, self.blitter.memory_size()) };
+            self.blitter.blit(frame, width, height, dirty, dst);
+        }
+    }
+
+    impl Drop for FbSurface {
+        fn drop(&mut self) {
+            // SAFETY: the mapping was created by mmap with this length.
+            unsafe {
+                libc::munmap(self.map.cast(), self.map_len);
+            }
+        }
+    }
+
+    pub(super) fn create(config: &VideoConfig) -> Result<Platform, String> {
+        let path = if config.fb_device.is_empty() {
+            "/dev/fb0"
+        } else {
+            config.fb_device.as_str()
+        };
+        log::info!("Creating window...");
+        let fd = open(path, libc::O_RDWR)
+            .ok_or_else(|| format!("Error opening {path}: {}", std::io::Error::last_os_error()))?;
+        let mut var = FbVarScreeninfo::default();
+        let mut fix = FbFixScreeninfo::default();
+        if !ioctl(fd.as_raw_fd(), FBIOGET_VSCREENINFO, &mut var)
+            || !ioctl(fd.as_raw_fd(), FBIOGET_FSCREENINFO, &mut fix)
+        {
+            return Err(format!(
+                "Error reading the mode of {path}: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        let field = |b: FbBitfield| super::Bitfield::new(b.offset, b.length);
+        let format = PixelFormat {
+            bits_per_pixel: var.bits_per_pixel,
+            red: field(var.red),
+            green: field(var.green),
+            blue: field(var.blue),
+            transp: field(var.transp),
+        };
+        let geometry = geometry_for(config, var.xres as i32, var.yres as i32);
+        let placement = Placement {
+            fb_width: var.xres as i32,
+            fb_height: var.yres as i32,
+            window_width: geometry.window_width,
+            window_height: geometry.window_height,
+            screen_offset_x: geometry.screen_offset_x,
+            screen_offset_y: geometry.screen_offset_y,
+            screen_rotate: geometry.screen_rotate,
+        };
+        let mut blitter = Blitter::new(format, fix.line_length as usize, placement)?;
+
+        let map_len = if fix.smem_len > 0 {
+            fix.smem_len as usize
+        } else {
+            fix.line_length as usize * var.yres_virtual.max(var.yres) as usize
+        };
+        let origin =
+            var.yoffset as usize * fix.line_length as usize + var.xoffset as usize * format.bytes();
+        if origin + blitter.memory_size() > map_len {
+            return Err(format!(
+                "{path}: visible area outside of the framebuffer memory"
+            ));
+        }
+        // SAFETY: mapping a framebuffer device we opened read-write.
+        let map = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                map_len,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                fd.as_raw_fd(),
+                0,
+            )
+        };
+        if map == libc::MAP_FAILED {
+            return Err(format!(
+                "Error mapping {path}: {}",
+                std::io::Error::last_os_error()
+            ));
+        }
+        log::info!(
+            "Framebuffer {path}: {}x{} {} bpp (R{}:{} G{}:{} B{}:{}), window {}x{}, screen {}x{}",
+            var.xres,
+            var.yres,
+            var.bits_per_pixel,
+            var.red.offset,
+            var.red.length,
+            var.green.offset,
+            var.green.length,
+            var.blue.offset,
+            var.blue.length,
+            geometry.window_width,
+            geometry.window_height,
+            geometry.screen_width,
+            geometry.screen_height
+        );
+
+        let map: *mut u8 = map.cast();
+        let console = ConsoleGuard::new();
+        // Black outside the screen area (offsets, smaller screen).
+        // SAFETY: checked above; nothing else uses the mapping yet.
+        blitter.clear(unsafe { visible(map, origin, blitter.memory_size()) });
+        let surface = FbSurface {
+            blitter,
+            fd,
+            map,
+            map_len,
+            origin,
+            vsync: config.vsync,
+            _console: console,
+        };
+        log::info!("Created window successfully.");
+
+        Ok(Platform {
+            geometry,
+            backend: Box::new(SoftwareBackend::new(
+                geometry.screen_width,
+                geometry.screen_height,
+                Box::new(surface),
+            )),
+            events: Box::new(EvdevEventSource::new(EvdevOptions::default())),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A frame where each pixel encodes its coordinates.
+    fn frame(w: i32, h: i32) -> Vec<u32> {
+        (0..h)
+            .flat_map(|y| (0..w).map(move |x| 0xFF00_0000 | (x as u32) << 8 | y as u32))
+            .collect()
+    }
+
+    fn placement(fb: (i32, i32), window: (i32, i32), offset: (i32, i32), rotate: i32) -> Placement {
+        Placement {
+            fb_width: fb.0,
+            fb_height: fb.1,
+            window_width: window.0,
+            window_height: window.1,
+            screen_offset_x: offset.0,
+            screen_offset_y: offset.1,
+            screen_rotate: rotate,
+        }
+    }
+
+    fn px32(mem: &[u8], line: usize, x: i32, y: i32) -> u32 {
+        let i = y as usize * line + x as usize * 4;
+        u32::from_ne_bytes(mem[i..i + 4].try_into().unwrap())
+    }
+
+    fn convert(format: PixelFormat, p: u32) -> Vec<u8> {
+        let mut b =
+            Blitter::new(format, format.bytes(), placement((1, 1), (1, 1), (0, 0), 0)).unwrap();
+        let mut mem = vec![0u8; format.bytes()];
+        b.blit(&[p], 1, 1, Rect::new(0, 0, 1, 1), &mut mem);
+        mem
+    }
+
+    #[test]
+    fn pixel_formats() {
+        let p = 0xFF12_3456;
+        assert_eq!(
+            convert(PixelFormat::XRGB8888, p),
+            0xFF12_3456u32.to_ne_bytes()
+        );
+        assert_eq!(
+            convert(PixelFormat::ARGB8888, p),
+            0xFF12_3456u32.to_ne_bytes()
+        );
+        // MiSTer's layout: bytes R G B A.
+        assert_eq!(convert(PixelFormat::ABGR8888, p), [0x12, 0x34, 0x56, 0xFF]);
+        assert_eq!(
+            convert(PixelFormat::RGBA8888, p),
+            0x1234_56FFu32.to_ne_bytes()
+        );
+        // BGRA in memory without alpha channel (X at 24).
+        let xbgr = PixelFormat {
+            transp: Bitfield::new(0, 0),
+            ..PixelFormat::ABGR8888
+        };
+        assert_eq!(&convert(xbgr, p)[..3], [0x12, 0x34, 0x56]);
+        // Red at bit 8, blue at bit 24: bytes X R G B on little-endian.
+        let bgrx = PixelFormat::new32(8, 16, 24, Bitfield::new(0, 0));
+        assert_eq!(convert(bgrx, p), 0x5634_1200u32.to_ne_bytes());
+        // 0x12 >> 3 = 2, 0x34 >> 2 = 13, 0x56 >> 3 = 10
+        assert_eq!(
+            convert(PixelFormat::RGB565, p),
+            (2u16 << 11 | 13 << 5 | 10).to_ne_bytes()
+        );
+        assert_eq!(
+            convert(PixelFormat::RGB565, 0xFFFF_FFFF),
+            0xFFFFu16.to_ne_bytes()
+        );
+        // 0x34 >> 3 = 6
+        assert_eq!(
+            convert(PixelFormat::ARGB1555, p),
+            (0x8000u16 | 2 << 10 | 6 << 5 | 10).to_ne_bytes()
+        );
+        assert_eq!(convert(PixelFormat::RGB888, p), [0x56, 0x34, 0x12]);
+    }
+
+    #[test]
+    fn unsupported_formats_are_rejected() {
+        let mut f = PixelFormat::RGB565;
+        f.bits_per_pixel = 8;
+        assert!(Blitter::new(f, 16, Placement::default()).is_err());
+        let f = PixelFormat {
+            red: Bitfield::new(20, 10),
+            ..PixelFormat::XRGB8888
+        };
+        assert!(Blitter::new(f, 16, Placement::default()).is_err());
+        let p = placement((10, 1), (10, 1), (0, 0), 0);
+        assert!(Blitter::new(PixelFormat::XRGB8888, 8, p).is_err());
+    }
+
+    #[test]
+    fn converter_choice() {
+        assert_eq!(PixelFormat::XRGB8888.converter(), Ok(Converter::Copy32));
+        assert_eq!(PixelFormat::ARGB8888.converter(), Ok(Converter::Copy32));
+        assert_eq!(
+            PixelFormat::ABGR8888.converter(),
+            Ok(Converter::Swap32 { alpha: 0xFF00_0000 })
+        );
+    }
+
+    #[test]
+    fn dirty_rect_only_touches_its_pixels_and_honors_stride() {
+        let (w, h) = (6, 4);
+        let line = 8 * 4; // padded lines
+        let mut b = Blitter::new(
+            PixelFormat::XRGB8888,
+            line,
+            placement((w, h), (w, h), (0, 0), 0),
+        )
+        .unwrap();
+        let mut mem = vec![0xAAu8; line * h as usize];
+        let f = frame(w, h);
+        b.blit(&f, w, h, Rect::new(1, 1, 3, 2), &mut mem);
+        for y in 0..h {
+            for x in 0..8 {
+                let inside = (1..4).contains(&x) && (1..3).contains(&y);
+                let expect = if inside {
+                    f[(y * w + x) as usize]
+                } else {
+                    0xAAAA_AAAA
+                };
+                assert_eq!(px32(&mem, line, x, y), expect, "({x},{y})");
+            }
+        }
+    }
+
+    #[test]
+    fn dirty_rect_is_clipped_to_the_frame() {
+        let mut b = Blitter::new(
+            PixelFormat::XRGB8888,
+            16,
+            placement((4, 2), (4, 2), (0, 0), 0),
+        )
+        .unwrap();
+        let mut mem = vec![0u8; 32];
+        b.blit(&frame(4, 2), 4, 2, Rect::new(-5, -5, 100, 100), &mut mem);
+        assert_eq!(px32(&mem, 16, 3, 1), 0xFF00_0301);
+    }
+
+    /// For every screen pixel, checks it lands where ES's clip-rect mapping
+    /// puts a 1x1 box (the mapping of its viewport + projection).
+    fn check_rotation(rotate: i32, screen: (i32, i32), window: (i32, i32), offset: (i32, i32)) {
+        let fb = window;
+        let line = fb.0 as usize * 4;
+        let pl = placement(fb, window, offset, rotate);
+        let mut b = Blitter::new(PixelFormat::XRGB8888, line, pl).unwrap();
+        let mut mem = vec![0u8; line * fb.1 as usize];
+        let f = frame(screen.0, screen.1);
+        b.blit(
+            &f,
+            screen.0,
+            screen.1,
+            Rect::new(0, 0, screen.0, screen.1),
+            &mut mem,
+        );
+        let (ww, wh, ox, oy) = (window.0, window.1, offset.0, offset.1);
+        for y in 0..screen.1 {
+            for x in 0..screen.0 {
+                // Renderer::pushClipRect with a 1x1 box.
+                let (wx, wy) = match rotate {
+                    0 => (ox + x, oy + y),
+                    1 => (ww - oy - y - 1, ox + x),
+                    2 => (ww - ox - x - 1, wh - oy - y - 1),
+                    _ => (oy + y, wh - ox - x - 1),
+                };
+                assert_eq!(
+                    b.screen_to_window(Rect::new(x, y, 1, 1)),
+                    Rect::new(wx, wy, 1, 1)
+                );
+                if (0..ww).contains(&wx) && (0..wh).contains(&wy) {
+                    assert_eq!(
+                        px32(&mem, line, wx, wy),
+                        f[(y * screen.0 + x) as usize],
+                        "rotate {rotate}: ({x},{y}) -> ({wx},{wy})"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rotations_follow_es_projection() {
+        check_rotation(0, (5, 3), (5, 3), (0, 0));
+        check_rotation(0, (3, 2), (5, 4), (1, 2));
+        check_rotation(1, (5, 3), (3, 5), (0, 0));
+        check_rotation(1, (4, 2), (5, 6), (1, 2));
+        check_rotation(2, (5, 3), (5, 3), (0, 0));
+        check_rotation(2, (3, 2), (5, 4), (1, 1));
+        check_rotation(3, (5, 3), (3, 5), (0, 0));
+        check_rotation(3, (4, 2), (5, 6), (2, 1));
+        // Screen larger than the window: clipped, no panic.
+        check_rotation(1, (6, 6), (4, 3), (0, 0));
+        check_rotation(0, (6, 6), (4, 3), (3, 2));
+    }
+
+    #[test]
+    fn rotation_1_puts_screen_top_left_at_window_top_right() {
+        let pl = placement((2, 3), (2, 3), (0, 0), 1);
+        let mut b = Blitter::new(PixelFormat::XRGB8888, 8, pl).unwrap();
+        let mut mem = vec![0u8; 24];
+        b.blit(&frame(3, 2), 3, 2, Rect::new(0, 0, 3, 2), &mut mem);
+        assert_eq!(px32(&mem, 8, 1, 0), 0xFF00_0000); // screen (0,0)
+        assert_eq!(px32(&mem, 8, 0, 0), 0xFF00_0001); // screen (0,1)
+        assert_eq!(px32(&mem, 8, 1, 2), 0xFF00_0200); // screen (2,0)
+    }
+
+    #[test]
+    fn rotated_dirty_rect_is_partial() {
+        let pl = placement((3, 5), (3, 5), (0, 0), 3);
+        let mut b = Blitter::new(PixelFormat::RGB565, 6, pl).unwrap();
+        let mut mem = vec![0x55u8; 30];
+        b.blit(&frame(5, 3), 5, 3, Rect::new(1, 0, 1, 1), &mut mem);
+        // Screen (1,0) -> window (0, 5 - 1 - 1) = (0, 3); nothing else.
+        let changed: Vec<usize> = (0..30).filter(|&i| mem[i] != 0x55).collect();
+        assert_eq!(changed, vec![18, 19]);
+    }
+
+    #[test]
+    fn clear_fills_black() {
+        let pl = placement((2, 2), (2, 2), (0, 0), 0);
+        let mut b = Blitter::new(PixelFormat::ABGR8888, 12, pl).unwrap();
+        let mut mem = vec![0x77u8; 24];
+        b.clear(&mut mem);
+        assert_eq!(&mem[..8], &[0, 0, 0, 0xFF, 0, 0, 0, 0xFF]);
+        assert_eq!(&mem[8..12], &[0x77; 4]); // line padding untouched
+    }
+
+    #[test]
+    fn unaligned_destination_is_handled() {
+        let pl = placement((2, 1), (2, 1), (0, 0), 0);
+        let mut b = Blitter::new(PixelFormat::XRGB8888, 8, pl).unwrap();
+        let mut mem = [0u8; 9];
+        b.blit(
+            &[0xFF01_0203, 0xFF04_0506],
+            2,
+            1,
+            Rect::new(0, 0, 2, 1),
+            &mut mem[1..],
+        );
+        assert_eq!(&mem[1..5], &0xFF01_0203u32.to_ne_bytes());
+        assert_eq!(&mem[5..9], &0xFF04_0506u32.to_ne_bytes());
+    }
+
+    #[test]
+    fn geometry_defaults_like_es() {
+        let config = VideoConfig {
+            driver: super::super::VideoDriver::Fbdev,
+            renderer: super::super::RendererKind::Software,
+            window_width: 0,
+            window_height: 0,
+            screen_width: 0,
+            screen_height: 600,
+            screen_offset_x: 10,
+            screen_offset_y: 0,
+            screen_rotate: 1,
+            windowed: false,
+            fullscreen_borderless: false,
+            vsync: true,
+            monitor_id: 0,
+            fb_device: String::new(),
+        };
+        let g = geometry_for(&config, 1280, 720);
+        assert_eq!((g.window_width, g.window_height), (1280, 720));
+        assert_eq!((g.screen_width, g.screen_height), (1280, 600));
+        assert_eq!((g.screen_offset_x, g.screen_rotate), (10, 1));
+        let g = geometry_for(
+            &VideoConfig {
+                screen_rotate: 7,
+                ..config
+            },
+            640,
+            480,
+        );
+        assert_eq!(g.screen_rotate, 0);
+    }
 }
