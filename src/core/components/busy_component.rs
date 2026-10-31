@@ -1,14 +1,10 @@
 //! Port of `es-core/src/components/BusyComponent.{h,cpp}`.
-//!
-//! The grid is the `ComponentGrid` subset of
-//! [`CellGrid`](super::help_component::CellGrid) until `ComponentGrid` is
-//! ported.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::animated_image_component::{AnimatedImageComponent, AnimationDef, AnimationFrame};
-use super::help_component::CellGrid;
+use super::component_grid::ComponentGrid;
 use super::nine_patch_component::NinePatchComponent;
 use super::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
@@ -45,7 +41,7 @@ pub struct BusyComponent {
     base: GuiComponentBase,
 
     background: Rc<RefCell<NinePatchComponent>>,
-    grid: Rc<RefCell<CellGrid>>,
+    grid: Rc<RefCell<ComponentGrid>>,
 
     animation: Rc<RefCell<AnimatedImageComponent>>,
     text: Rc<RefCell<TextComponent>>,
@@ -61,7 +57,7 @@ impl BusyComponent {
     /// `BusyComponent(window)`.
     pub fn new() -> Self {
         let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
-        let grid = gui_component::make(CellGrid::new(Vec2i::new(5, 3)));
+        let grid = gui_component::make(ComponentGrid::new(Vec2i::new(5, 3)));
 
         let animation = gui_component::make(AnimatedImageComponent::new());
         animation.borrow_mut().load(&BUSY_ANIMATION_DEF);
@@ -75,8 +71,8 @@ impl BusyComponent {
         // col 0 = animation, col 1 = spacer, col 2 = text
         {
             let mut g = grid.borrow_mut();
-            g.set_entry(animation.clone(), Vec2i::new(1, 1), true);
-            g.set_entry(text.clone(), Vec2i::new(3, 1), true);
+            g.set_entry(animation.clone(), Vec2i::new(1, 1), false, true);
+            g.set_entry(text.clone(), Vec2i::new(3, 1), false, true);
         }
 
         let mut base = GuiComponentBase::new();
