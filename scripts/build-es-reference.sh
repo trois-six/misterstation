@@ -9,6 +9,8 @@
 #   target/es-reference/build                  ES CMake build tree
 #   target/es-reference/harness-build/es-harness  the harness binary
 #   target/es-reference/themes/carbon          pinned RetroPie carbon theme
+#   target/es-reference/freetype               FreeType ES and the harness
+#                                              link (see below)
 #
 # Idempotent: an existing checkout at the right commit is reused and CMake
 # rebuilds only what changed. Environment:
@@ -17,6 +19,15 @@
 #   ES_REFERENCE_JOBS  parallel build jobs (default: nproc)
 #   ES_REFERENCE_SKIP_ES=1     build only the harness
 #   ES_REFERENCE_SKIP_THEME=1  do not fetch the carbon theme
+#   ES_REFERENCE_SYSTEM_FREETYPE=1  link the system FreeType instead of the
+#                              one MiSTerStation bundles
+#
+# FreeType: by default ES and the harness are linked against the FreeType
+# sources MiSTerStation itself compiles (the `freetype-sys-nopng` crate,
+# FreeType 2.13.2, located with `cargo metadata`), built statically under
+# target/es-reference/freetype. Glyph bitmaps and metrics then come from
+# the same FreeType on both sides, so text comparisons (and later golden
+# screenshots) test the port, not the distribution's FreeType version.
 #
 # Debian packages: git cmake pkg-config g++ libsdl2-dev libfreeimage-dev
 # libfreetype-dev libcurl4-openssl-dev rapidjson-dev libasound2-dev
@@ -84,7 +95,37 @@ if [ "${ES_REFERENCE_SKIP_THEME:-0}" != 1 ]; then
   echo "fetched $out/themes/carbon"
 fi
 
-# 3. EmulationStation itself.
+# 3. FreeType, from the sources MiSTerStation compiles.
+if [ "${ES_REFERENCE_SYSTEM_FREETYPE:-0}" != 1 ]; then
+  ft_manifest=$(cargo metadata --format-version 1 | python3 -c '
+import json, sys
+m = json.load(sys.stdin)
+print(next(p["manifest_path"] for p in m["packages"] if p["name"] == "freetype-sys-nopng"))
+')
+  ft_src=$(dirname "$ft_manifest")/freetype2
+  ft=$out/freetype
+  if ! { cmake -S "$ft_src" -B "$out/freetype-build" -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="$ft" -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+    -DBUILD_SHARED_LIBS=OFF -DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON \
+    -DFT_DISABLE_PNG=ON -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 &&
+    cmake --build "$out/freetype-build" -j "$jobs" &&
+    cmake --install "$out/freetype-build"; } >"$out/freetype.log" 2>&1; then
+    tail -n 80 "$out/freetype.log"
+    exit 1
+  fi
+  echo "built FreeType from $ft_src"
+  set -- "$@" -DFREETYPE_LIBRARY="$ft/lib/libfreetype.a" \
+    -DFREETYPE_LIBRARY_RELEASE="$ft/lib/libfreetype.a" \
+    -DFREETYPE_INCLUDE_DIR_ft2build="$ft/include/freetype2" \
+    -DFREETYPE_INCLUDE_DIR_freetype2="$ft/include/freetype2"
+else
+  # forget a previously configured bundled FreeType
+  set -- "$@" -UFREETYPE_LIBRARY -UFREETYPE_LIBRARY_RELEASE \
+    -UFREETYPE_INCLUDE_DIR_ft2build -UFREETYPE_INCLUDE_DIR_freetype2
+fi
+
+# 4. EmulationStation itself.
 if [ "${ES_REFERENCE_SKIP_ES:-0}" != 1 ]; then
   if ! { cmake -S "$src" -B "$out/build" "$@" &&
     cmake --build "$out/build" --target emulationstation -j "$jobs"; } >"$out/build.log" 2>&1; then
@@ -94,7 +135,7 @@ if [ "${ES_REFERENCE_SKIP_ES:-0}" != 1 ]; then
   echo "built $src/emulationstation"
 fi
 
-# 4. The differential harness (ES sources + tools/es-reference/harness).
+# 5. The differential harness (ES sources + tools/es-reference/harness).
 if ! { cmake -S "$root_dir/tools/es-reference/harness" -B "$out/harness-build" \
   -DES_SOURCE_DIR="$src" "$@" &&
   cmake --build "$out/harness-build" --target es-harness -j "$jobs"; } >"$out/harness-build.log" 2>&1; then

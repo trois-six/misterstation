@@ -1,0 +1,342 @@
+//! Differential tests of text layout and SVG sizing against the reference
+//! EmulationStation: `Font` metrics through FreeType (`sizeText`,
+//! `sizeCodePoint`, `wrapText`, `sizeWrappedText`,
+//! `getWrappedTextCursorOffset`, `getHeight`, `getLetterHeight`) and the
+//! vertices of `buildTextCache` (positions, atlas coordinates, colors) for
+//! ES's fonts, the carbon theme's font and the system fallback fonts; and
+//! `TextureData`'s SVG rasterization size. Skipped when the reference is
+//! not built (see `docs/es-reference.md`).
+
+mod es_reference;
+
+use es_reference::{Diff, Harness, carbon_theme_dir, fmt_f, fmt_v2, iterations, rng};
+use misterstation::core::resources::font::{Alignment, Font};
+use misterstation::core::resources::texture_data::TextureData;
+use rand::Rng;
+use rand::rngs::StdRng;
+use rand::seq::IndexedRandom;
+
+const PIECES: &[&str] = &[
+    "a",
+    "W",
+    "i",
+    "The ",
+    "quick ",
+    "brown ",
+    "fox ",
+    "jumps",
+    " ",
+    "  ",
+    "\n",
+    "-",
+    ".",
+    ",",
+    "(USA)",
+    "é",
+    "Ü",
+    "ß",
+    "€",
+    "あ",
+    "漢字",
+    "한",
+    "Ж",
+    "😀",
+    "\u{2003}",
+    "supercalifragilistic",
+    "1942",
+    "!",
+    "?",
+    "\t",
+];
+
+fn random_text(rng: &mut StdRng) -> String {
+    (0..rng.random_range(0..10))
+        .map(|_| *PIECES.choose(rng).unwrap())
+        .collect()
+}
+
+fn fonts() -> Vec<String> {
+    vec![
+        ":/opensans_hebrew_condensed_regular.ttf".to_owned(),
+        ":/opensans_hebrew_condensed_light.ttf".to_owned(),
+        carbon_theme_dir()
+            .join("art/Cabin-Bold.ttf")
+            .to_str()
+            .unwrap()
+            .to_owned(),
+    ]
+}
+
+/// ES's `Renderer::convertColor` (RGBA to the GL21 backend's ABGR): ES
+/// stores converted colors in its text caches, MiSTerStation converts in
+/// the backend.
+fn convert_color(c: u32) -> u32 {
+    let (r, g, b, a) = (c >> 24, (c >> 16) & 255, (c >> 8) & 255, c & 255);
+    (a << 24) | (b << 16) | (g << 8) | r
+}
+
+/// Whether ES's `wrapText(text, max_width)` loops forever (documented
+/// deviation: a line whose first character is wider than the box and not
+/// whitespace gives a cut of 0). Simulated with our glyph advances, which
+/// the comparisons check against ES's.
+fn es_wrap_hangs(font: &Font, text: &str, max_width: f32) -> bool {
+    use misterstation::core::utils::string_util::{chars2_unicode, prev_cursor};
+    if max_width <= 0.0 {
+        return false;
+    }
+    let is_white_space = |c: u32| [0x20, 0x0A, 0x09, 0x0B, 0x0C, 0x0D].contains(&c);
+    let mut text = text.to_owned();
+    while !text.is_empty() {
+        let (mut cursor, mut line_width, mut last_white_space) = (0usize, 0.0f32, 0usize);
+        while line_width < max_width && cursor < text.len() {
+            let c = chars2_unicode(&text, &mut cursor);
+            line_width += font.size_code_point(c, 1.5).x;
+            if is_white_space(c) {
+                last_white_space = cursor;
+            }
+            if c == 0x0A {
+                line_width = 0.0;
+            }
+        }
+        if cursor == text.len() && line_width <= max_width {
+            return false;
+        }
+        let cut = if last_white_space != 0 {
+            last_white_space
+        } else {
+            prev_cursor(&text, cursor)
+        };
+        if cut == 0 {
+            return true;
+        }
+        text.drain(..cut);
+    }
+    false
+}
+
+#[test]
+fn font_metrics() {
+    let Some(mut es) = Harness::start() else {
+        return;
+    };
+    let mut diff = Diff::new("Font");
+    let mut rng = rng();
+    let fonts = fonts();
+    let sizes = [8, 12, 16, 24, 36, 48, 72, 100];
+
+    for font in &fonts {
+        for size in sizes {
+            let s = size.to_string();
+            let f = Font::get(size, font);
+            for ls in [1.0f32, 1.5, 2.0] {
+                diff.eq(
+                    format!("getHeight({font}, {size}, {ls})"),
+                    es.ok1("font.height", &[font, &s, &fmt_f(ls)]),
+                    fmt_f(f.get_height(ls)),
+                );
+            }
+            diff.eq(
+                format!("getLetterHeight({font}, {size})"),
+                es.ok1("font.letterheight", &[font, &s]),
+                fmt_f(f.get_letter_height()),
+            );
+            for cp in [
+                32u32, 65, 87, 105, 233, 0x20AC, 0x3042, 0x1F600, 0x10FFFF, 0,
+            ] {
+                diff.eq(
+                    format!("sizeCodePoint({font}, {size}, {cp:#x})"),
+                    es.ok1("font.sizecodepoint", &[font, &s, &cp.to_string(), "1.5"]),
+                    {
+                        let v = f.size_code_point(cp, 1.5);
+                        fmt_v2(v.x, v.y)
+                    },
+                );
+            }
+        }
+    }
+
+    for _ in 0..iterations(300) {
+        let font = fonts.choose(&mut rng).unwrap();
+        let size = *sizes.choose(&mut rng).unwrap();
+        let s = size.to_string();
+        let text = random_text(&mut rng);
+        let ls = *[1.0f32, 1.5, 1.25].choose(&mut rng).unwrap();
+        let x_len = *[0.0f32, 1.0, 40.0, 100.0, 250.0, 1000.0]
+            .choose(&mut rng)
+            .unwrap();
+        // a fresh font per request on both sides: the atlas holds the same
+        // glyphs in the same order
+        let f = || Font::get(size, font);
+
+        if es_wrap_hangs(&f(), &text, x_len) {
+            let ours = f().wrap_text(&text, x_len);
+            diff.record_deviation(
+                "core-resources: wrapText cannot hang",
+                format!(
+                    "wrapText({font}, {size}, {text:?}, {x_len}): ES loops forever, ours {ours:?}"
+                ),
+            );
+            continue;
+        }
+        let v = f().size_text(&text, ls);
+        diff.eq(
+            format!("sizeText({font}, {size}, {text:?}, {ls})"),
+            es.ok1("font.size", &[font, &s, &text, &fmt_f(ls)]),
+            fmt_v2(v.x, v.y),
+        );
+        diff.eq(
+            format!("wrapText({font}, {size}, {text:?}, {x_len})"),
+            es.ok1("font.wrap", &[font, &s, &text, &fmt_f(x_len)]),
+            f().wrap_text(&text, x_len),
+        );
+        let v = f().size_wrapped_text(&text, x_len, ls);
+        diff.eq(
+            format!("sizeWrappedText({font}, {size}, {text:?}, {x_len}, {ls})"),
+            es.ok1(
+                "font.sizewrapped",
+                &[font, &s, &text, &fmt_f(x_len), &fmt_f(ls)],
+            ),
+            fmt_v2(v.x, v.y),
+        );
+        let cursor = rng.random_range(0..=text.len());
+        // With x_len <= 0, wrapText returns "" and ES walks its cursor past
+        // the end of that empty string (undefined behavior): only positive
+        // widths are comparable (ES's TextEditComponent never passes 0).
+        if x_len > 0.0 && text.is_char_boundary(cursor) {
+            let v = f().get_wrapped_text_cursor_offset(&text, x_len, cursor, ls);
+            diff.eq(
+                format!("getWrappedTextCursorOffset({font}, {size}, {text:?}, {x_len}, {cursor})"),
+                es.ok1(
+                    "font.cursoroffset",
+                    &[
+                        font,
+                        &s,
+                        &text,
+                        &fmt_f(x_len),
+                        &cursor.to_string(),
+                        &fmt_f(ls),
+                    ],
+                ),
+                fmt_v2(v.x, v.y),
+            );
+        }
+
+        // buildTextCache
+        let (alignment, align_name) = *[
+            (Alignment::Left, "left"),
+            (Alignment::Center, "center"),
+            (Alignment::Right, "right"),
+        ]
+        .choose(&mut rng)
+        .unwrap();
+        let color: u32 = *[0xFFFF_FFFF, 0x1234_5678, 0x0000_00FF]
+            .choose(&mut rng)
+            .unwrap();
+        let (ox, oy) = (
+            rng.random_range(-50.0f32..50.0),
+            rng.random_range(0.0f32..100.0),
+        );
+        let (ox, oy) = (
+            fmt_f(ox).parse::<f32>().unwrap(),
+            fmt_f(oy).parse::<f32>().unwrap(),
+        );
+        let theirs = es.ok(
+            "font.cache",
+            &[
+                font,
+                &s,
+                &text,
+                &fmt_f(ox),
+                &fmt_f(oy),
+                &format!("{color:08X}"),
+                &fmt_f(x_len),
+                align_name,
+                &fmt_f(ls),
+            ],
+        );
+        let cache = f().build_text_cache(
+            &text,
+            misterstation::core::math::Vec2::new(ox, oy),
+            color,
+            x_len,
+            alignment,
+            ls,
+        );
+        let mut ours = vec![fmt_v2(cache.metrics.size.x, cache.metrics.size.y)];
+        for list in cache.vertex_lists() {
+            let mut line = format!("list {}", list.len());
+            for v in list {
+                line += &format!(
+                    " | {} {} {:08X}",
+                    fmt_v2(v.pos.x, v.pos.y),
+                    fmt_v2(v.tex.x, v.tex.y),
+                    convert_color(v.col)
+                );
+            }
+            ours.push(line);
+        }
+        diff.eq(
+            format!(
+                "buildTextCache({font}, {size}, {text:?}, {ox} {oy}, {x_len}, {align_name}, {ls})"
+            ),
+            theirs,
+            ours,
+        );
+    }
+
+    diff.finish();
+}
+
+#[test]
+fn svg_size() {
+    let Some(mut es) = Harness::start() else {
+        return;
+    };
+    let mut diff = Diff::new("TextureData (SVG size)");
+    let mut svgs: Vec<String> =
+        std::fs::read_dir(format!("{}/resources", env!("CARGO_MANIFEST_DIR")))
+            .unwrap()
+            .map(|e| e.unwrap().path().to_str().unwrap().to_owned())
+            .filter(|p| p.ends_with(".svg"))
+            .collect();
+    for dir in ["art", "art/logo", "art/controller"] {
+        if let Ok(entries) = std::fs::read_dir(carbon_theme_dir().join(dir)) {
+            let mut files: Vec<String> = entries
+                .map(|e| e.unwrap().path().to_str().unwrap().to_owned())
+                .filter(|p| p.ends_with(".svg"))
+                .collect();
+            files.sort();
+            svgs.extend(files.into_iter().take(15));
+        }
+    }
+    svgs.sort();
+    for path in &svgs {
+        for (w, h) in [
+            (0.0f32, 0.0f32),
+            (0.0, 48.0),
+            (64.0, 0.0),
+            (100.0, 37.5),
+            (13.0, 7.0),
+        ] {
+            let theirs = es.ok("texture.svgsize", &[path, &fmt_f(w), &fmt_f(h)]);
+            let td = TextureData::new(false);
+            td.init_from_path(path);
+            if w != 0.0 || h != 0.0 {
+                td.set_source_size(w, h);
+            }
+            let ok = td.load();
+            diff.eq(
+                format!("SVG {path} at {w}x{h}"),
+                theirs,
+                vec![
+                    es_reference::fmt_b(ok),
+                    td.width().to_string(),
+                    td.height().to_string(),
+                    fmt_f(td.source_width()),
+                    fmt_f(td.source_height()),
+                ],
+            );
+        }
+    }
+    diff.finish();
+}
