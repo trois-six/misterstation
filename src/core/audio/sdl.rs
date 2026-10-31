@@ -99,3 +99,130 @@ impl Drop for SdlDevice {
         unsafe { sys::SDL_CloseAudio() };
     }
 }
+
+/// Characterization against the real SDL (run with `--features
+/// sdl-bundled`, SDL 2.26.4): the WAV loader and the converter must give
+/// byte-identical results.
+#[cfg(test)]
+mod tests {
+    use super::super::wave::test_util::{s16, wav};
+    use super::super::{AUDIO_S16, cvt, wave};
+    use super::*;
+
+    fn sdl_load(bytes: &[u8]) -> Result<(u16, u8, i32, Vec<u8>), String> {
+        // SAFETY: SDL_RWFromConstMem over a live slice; the returned buffer
+        // is freed with SDL_FreeWAV.
+        unsafe {
+            let rw = sys::SDL_RWFromConstMem(bytes.as_ptr().cast(), bytes.len() as c_int);
+            let mut spec: sys::SDL_AudioSpec = std::mem::zeroed();
+            let mut buf: *mut u8 = std::ptr::null_mut();
+            let mut len: u32 = 0;
+            if sys::SDL_LoadWAV_RW(rw, 1, &mut spec, &mut buf, &mut len).is_null() {
+                return Err(sdl_error());
+            }
+            let data = if buf.is_null() {
+                Vec::new()
+            } else {
+                std::slice::from_raw_parts(buf, len as usize).to_vec()
+            };
+            sys::SDL_FreeWAV(buf);
+            Ok((spec.format, spec.channels, spec.freq, data))
+        }
+    }
+
+    fn sdl_convert(format: u16, channels: u8, freq: i32, data: &[u8]) -> Vec<u8> {
+        // SAFETY: the buffer is len * len_mult bytes, 16-byte aligned like
+        // malloc's, as SDL requires.
+        unsafe {
+            let mut cvt: sys::SDL_AudioCVT = std::mem::zeroed();
+            if sys::SDL_BuildAudioCVT(&mut cvt, format, channels, freq, AUDIO_S16, 2, 44100) < 0 {
+                return data.to_vec();
+            }
+            cvt.len = data.len() as c_int;
+            let mut buf = vec![0u8; (cvt.len * cvt.len_mult).max(1) as usize + 16];
+            let off = buf.as_ptr().align_offset(16);
+            buf[off..off + data.len()].copy_from_slice(data);
+            cvt.buf = buf.as_mut_ptr().add(off);
+            assert_eq!(sys::SDL_ConvertAudio(&mut cvt), 0);
+            buf[off..off + cvt.len_cvt as usize].to_vec()
+        }
+    }
+
+    fn noise(n: usize, seed: u32) -> Vec<u8> {
+        let mut x = seed;
+        (0..n)
+            .map(|_| {
+                x = x.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                (x >> 16) as u8
+            })
+            .collect()
+    }
+
+    #[test]
+    fn wav_loading_and_conversion_match_sdl() {
+        let mut f32data = Vec::new();
+        for (i, b) in noise(4000, 9).chunks(2).enumerate() {
+            let v = (b[0] as f32 - 128.0) / 100.0 * if i % 3 == 0 { 1.5 } else { 0.7 };
+            f32data.extend_from_slice(&v.to_le_bytes());
+        }
+        let cases: Vec<Vec<u8>> = vec![
+            wav(1, 2, 44100, 16, 4, &noise(8000, 1)),
+            wav(1, 1, 44100, 16, 2, &noise(6002, 2)),
+            wav(1, 1, 22050, 16, 2, &noise(5000, 3)),
+            wav(1, 2, 48000, 16, 4, &noise(9600, 4)),
+            wav(1, 1, 11025, 8, 1, &noise(3001, 5)),
+            wav(1, 2, 32000, 24, 6, &noise(6000, 6)),
+            wav(1, 2, 96000, 32, 8, &noise(8000, 7)),
+            wav(3, 1, 44100, 32, 4, &f32data),
+            wav(3, 2, 16000, 32, 8, &f32data),
+            wav(7, 1, 8000, 8, 1, &noise(1000, 8)),
+            wav(6, 2, 8000, 8, 2, &noise(1000, 10)),
+            wav(1, 4, 44100, 16, 8, &noise(4000, 11)),
+            wav(1, 6, 22050, 16, 12, &noise(6000, 12)),
+            wav(1, 2, 44100, 16, 4, &s16(&[32767, -32768, 0, 1, -1, 16384, -16384, 3])),
+        ];
+        for (i, file) in cases.iter().enumerate() {
+            let ours = wave::load_wav_rw(std::io::Cursor::new(file.clone())).unwrap();
+            let (format, channels, freq, data) = sdl_load(file).unwrap();
+            assert_eq!(
+                (ours.spec.format, ours.spec.channels, ours.spec.freq),
+                (format, channels, freq),
+                "case {i}"
+            );
+            assert_eq!(ours.data, data, "case {i} data");
+
+            let converted = match cvt::build_audio_cvt(format, channels, freq, AUDIO_S16, 2, 44100) {
+                Ok(c) => c.convert(&ours.data),
+                Err(_) => ours.data.clone(),
+            };
+            let expected = sdl_convert(format, channels, freq, &data);
+            assert_eq!(converted.len(), expected.len(), "case {i} length");
+            let mismatch = converted.iter().zip(&expected).position(|(a, b)| a != b);
+            if let Some(m) = mismatch {
+                let w = |b: &[u8]| -> Vec<i16> { b.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect() };
+                let lo = m.saturating_sub(16) & !1;
+                let hi = (m + 32).min(converted.len()) & !1;
+                eprintln!("ours {:?}\nsdl  {:?}", w(&converted[lo..hi]), w(&expected[lo..hi]));
+                let diffs = converted.chunks_exact(2).zip(expected.chunks_exact(2)).filter(|(a, b)| a != b).count();
+                let maxd = w(&converted).iter().zip(w(&expected)).map(|(a, b)| (*a as i32 - b as i32).abs()).max();
+                eprintln!("{diffs} differing samples, max diff {maxd:?}");
+            }
+            assert_eq!(mismatch, None, "case {i} converted samples");
+        }
+    }
+
+    #[test]
+    fn wav_errors_match_sdl() {
+        let cases: Vec<Vec<u8>> = vec![
+            b"RIFX\0\0\0\0WAVE".to_vec(),
+            wav(1, 1, 8000, 12, 2, &[0; 4]),
+            wav(0x55, 1, 8000, 16, 2, &[0; 4]),
+            wav(1, 0, 8000, 16, 2, &[0; 4]),
+            wav(1, 2, 8000, 16, 8, &[0; 4]),
+        ];
+        for file in cases {
+            let ours = wave::load_wav_rw(std::io::Cursor::new(file.clone())).unwrap_err();
+            assert_eq!(ours, sdl_load(&file).unwrap_err());
+        }
+    }
+}

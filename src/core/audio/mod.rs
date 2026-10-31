@@ -22,15 +22,18 @@ pub mod wave;
 
 #[cfg(target_os = "linux")]
 pub mod alsa_ctl;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(feature = "sdl")))]
 mod alsa_pcm;
 #[cfg(target_os = "linux")]
+#[cfg_attr(feature = "sdl", allow(dead_code))]
 mod linux;
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(feature = "sdl")))]
 mod mraudio;
 mod resampler_filter;
 #[cfg(feature = "sdl")]
 mod sdl;
+// With SDL only its tests and the null device's types are used.
+#[cfg_attr(feature = "sdl", allow(dead_code))]
 mod threaded;
 
 use std::sync::{Mutex, PoisonError};

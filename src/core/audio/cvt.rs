@@ -685,7 +685,6 @@ fn resample_audio(
     // processors, and orders of magnitude more on CPUs that need a software
     // fallback for double calculations.
     let finrate = inrate as f32;
-    let outtimeincr = 1.0f32 / outrate as f32;
     let ratio = outrate as f32 / inrate as f32;
     let _paddinglen = resampler_padding(inrate, outrate);
     let framelen = chans as i32 * 4;
@@ -753,7 +752,10 @@ fn resample_audio(
 
         // ES-visible SDL quirk: the time of frame i + 1 is i / outrate, so
         // frames 0 and 1 both sample time 0.
-        outtime = outtimeincr * i as f32;
+        // SDL 2.26.0 computed `outtimeincr * i` with `outtimeincr = 1.0f /
+        // outrate`; 2.26.4 (the bundled SDL these results are checked
+        // against) divides, which rounds differently.
+        outtime = i as f32 / outrate as f32;
     }
 
     outframes.max(0) * chans as i32 * 4
