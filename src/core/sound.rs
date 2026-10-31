@@ -1,1 +1,289 @@
-//! Port of `es-core/src/Sound`. TODO: not ported yet.
+//! Port of `es-core/src/Sound.{h,cpp}`: a sound effect loaded from a WAV
+//! file, converted once to the device format (16-bit stereo 44.1 kHz) and
+//! mixed by the [`audio_manager`](super::audio_manager).
+//!
+//! `std::shared_ptr<Sound>` is `Arc<Sound>`: sounds are shared with the
+//! audio thread. ES guards the sample state with `SDL_LockAudio`; here each
+//! sound's state sits behind its own mutex, taken by the mixer while it
+//! mixes that sound (lock order: the sound list, then a sound).
+
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use log::{error, info};
+
+use super::audio::{self, AUDIO_S16, AudioSpec, cvt};
+use super::audio_manager;
+use super::settings;
+use super::theme_data::ThemeData;
+
+/// `Sound::sMap`: every sound ever requested, by path (never emptied).
+static S_MAP: Mutex<BTreeMap<String, Arc<Sound>>> = Mutex::new(BTreeMap::new());
+
+/// The members of ES's `Sound` that the mixer reads and writes.
+#[derive(Debug, Default)]
+pub(crate) struct SoundState {
+    path: String,
+    sample_format: AudioSpec,
+    sample_data: Option<Arc<[u8]>>,
+    sample_pos: u32,
+    sample_length: u32,
+    playing: bool,
+}
+
+impl SoundState {
+    pub(crate) fn is_playing(&self) -> bool {
+        self.playing
+    }
+
+    pub(crate) fn get_data(&self) -> Option<&[u8]> {
+        self.sample_data.as_deref()
+    }
+
+    pub(crate) fn get_position(&self) -> u32 {
+        self.sample_pos
+    }
+
+    pub(crate) fn set_position(&mut self, new_position: u32) {
+        self.sample_pos = new_position;
+        if self.sample_pos >= self.sample_length {
+            //got to or beyond the end of the sample. stop playing
+            self.playing = false;
+            self.sample_pos = 0;
+        }
+    }
+
+    pub(crate) fn get_length(&self) -> u32 {
+        self.sample_length
+    }
+}
+
+/// `class Sound`.
+#[derive(Debug)]
+pub struct Sound {
+    state: Mutex<SoundState>,
+}
+
+impl Sound {
+    /// `Sound::get`: the cached sound for `path`, created (and registered
+    /// with the audio manager) on first use.
+    pub fn get(path: &str) -> Arc<Sound> {
+        if let Some(sound) = Self::map().get(path) {
+            return sound.clone();
+        }
+
+        let sound = Arc::new(Sound::new(path));
+        // ES: AudioManager::getInstance()->registerSound(sound), which works
+        // even when getInstance() returns null (EnableSounds off):
+        // registerSound only touches static members.
+        audio_manager::register_sound(&sound);
+        Self::map().insert(path.to_string(), sound.clone());
+        sound
+    }
+
+    /// `Sound::getFromTheme`: the sound of element `element` (type "sound",
+    /// property "path") of `view`, or the empty sound.
+    pub fn get_from_theme(theme: &ThemeData, view: &str, element: &str) -> Arc<Sound> {
+        info!(" req sound [{view}.{element}]");
+
+        let elem = theme.get_element(view, element, "sound");
+        match elem {
+            Some(elem) if elem.has("path") => Self::get(elem.get_string("path")),
+            _ => {
+                info!("   (missing)");
+                Self::get("")
+            }
+        }
+    }
+
+    fn map() -> MutexGuard<'static, BTreeMap<String, Arc<Sound>>> {
+        S_MAP.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn new(path: &str) -> Self {
+        let sound = Self {
+            state: Mutex::new(SoundState::default()),
+        };
+        sound.load_file(path);
+        sound
+    }
+
+    /// `SDL_LockAudio` for this sound.
+    pub(crate) fn lock_state(&self) -> MutexGuard<'_, SoundState> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// `loadFile`.
+    pub fn load_file(&self, path: &str) {
+        self.lock_state().path = path.to_string();
+        self.init();
+    }
+
+    /// `init`: loads and converts the WAV file.
+    pub fn init(&self) {
+        if self.lock_state().sample_data.is_some() {
+            self.deinit();
+        }
+
+        let path = self.lock_state().path.clone();
+        if path.is_empty() {
+            return;
+        }
+
+        //load wav file via SDL
+        let wave = match audio::wave::load_wav(&path) {
+            Ok(w) => w,
+            Err(e) => {
+                error!("Error loading sound \"{path}\"!\n\t{e}");
+                return;
+            }
+        };
+        //build conversion buffer
+        // ES quirk: the result of SDL_BuildAudioCVT is not checked. When it
+        // fails (more than 8 channels, absurd rates) SDL has zeroed the
+        // conversion, ES copies the data into a zero-sized buffer (a heap
+        // overflow) and SDL_ConvertAudio returns it unconverted: the raw
+        // data is played as 16-bit stereo 44.1 kHz. The data is kept as is
+        // here, without the overflow.
+        //convert buffer to stereo, 16bit, 44.1kHz
+        // (SDL_ConvertAudio only fails without a buffer, so ES's "Error
+        // converting sound" branch is unreachable.)
+        let converted = match cvt::build_audio_cvt(wave.spec.format, wave.spec.channels, wave.spec.freq, AUDIO_S16, 2, 44100) {
+            Ok(cvt) => cvt.convert(&wave.data),
+            Err(_) => wave.data,
+        };
+
+        //worked. set up member data
+        let mut st = self.lock_state();
+        st.sample_length = converted.len() as u32;
+        st.sample_data = Some(converted.into());
+        st.sample_pos = 0;
+        st.sample_format.channels = 2;
+        st.sample_format.freq = 44100;
+        st.sample_format.format = AUDIO_S16;
+    }
+
+    /// `deinit`.
+    pub fn deinit(&self) {
+        let mut st = self.lock_state();
+        st.playing = false;
+
+        if st.sample_data.is_some() {
+            st.sample_data = None;
+            st.sample_length = 0;
+            st.sample_pos = 0;
+        }
+    }
+
+    /// `play`.
+    pub fn play(&self) {
+        if self.lock_state().sample_data.is_none() {
+            return;
+        }
+
+        if !settings::get_bool("EnableSounds") {
+            return;
+        }
+
+        audio_manager::get_instance();
+
+        {
+            let mut st = self.lock_state();
+            if st.playing {
+                //replay from start. rewind the sample to the beginning
+                st.sample_pos = 0;
+            } else {
+                //flag our sample as playing
+                st.playing = true;
+            }
+        }
+        //tell the AudioManager to start playing samples
+        audio_manager::play();
+    }
+
+    /// `isPlaying`.
+    pub fn is_playing(&self) -> bool {
+        self.lock_state().is_playing()
+    }
+
+    /// `stop`.
+    pub fn stop(&self) {
+        //flag our sample as playing and rewind its position
+        let mut st = self.lock_state();
+        st.playing = false;
+        st.sample_pos = 0;
+    }
+
+    /// `getData`: the converted samples (`AUDIO_S16` stereo 44.1 kHz).
+    pub fn get_data(&self) -> Option<Arc<[u8]>> {
+        self.lock_state().sample_data.clone()
+    }
+
+    /// `getPosition`, in bytes.
+    pub fn get_position(&self) -> u32 {
+        self.lock_state().get_position()
+    }
+
+    /// `setPosition`: stops the sound at or beyond its end.
+    pub fn set_position(&self, new_position: u32) {
+        self.lock_state().set_position(new_position);
+    }
+
+    /// `getLength`, in bytes.
+    pub fn get_length(&self) -> u32 {
+        self.lock_state().get_length()
+    }
+
+    /// `getLengthMS`.
+    pub fn get_length_ms(&self) -> u32 {
+        length_ms(self.get_length())
+    }
+
+    /// The path the sound was loaded from (`mPath`).
+    pub fn path(&self) -> String {
+        self.lock_state().path.clone()
+    }
+}
+
+/// `getLengthMS`'s formula.
+fn length_ms(sample_length: u32) -> u32 {
+    //44100 samples per second, 2 channels (stereo)
+    //I have no idea why the *0.75 is necessary, but otherwise it's inaccurate
+    // ES quirk: the length is in bytes (2 per sample), hence the odd factor.
+    ((sample_length as f32 / 44100.0f32 / 2.0f32 * 0.75f32) * 1000.0) as u32
+}
+
+impl Drop for Sound {
+    /// `~Sound`.
+    fn drop(&mut self) {
+        self.deinit();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn length_ms_keeps_es_formula() {
+        // one second of 16-bit stereo 44.1 kHz = 176400 bytes -> 1500 ms
+        assert_eq!(length_ms(176_400), 1500);
+        assert_eq!(length_ms(24_000), 204);
+        assert_eq!(length_ms(0), 0);
+    }
+
+    #[test]
+    fn set_position_stops_at_the_end() {
+        let mut st = SoundState {
+            sample_length: 100,
+            playing: true,
+            ..SoundState::default()
+        };
+        st.set_position(40);
+        assert!(st.is_playing());
+        assert_eq!(st.get_position(), 40);
+        st.set_position(100);
+        assert!(!st.is_playing());
+        assert_eq!(st.get_position(), 0);
+    }
+}
