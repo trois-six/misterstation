@@ -72,6 +72,15 @@ a suffix (`set_position` / `set_position_v`).
 8. Porting notes: each area writes `docs/porting/<area>.md` with the API
    mapping table, deliberate differences, preserved quirks and verification.
 
+## Language and commits
+
+* All code, comments, documentation and commit messages are in English.
+* Every commit follows [Conventional Commits](https://www.conventionalcommits.org):
+  `<type>(<scope>): <description>`, with `type` among `feat`, `fix`,
+  `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, and a scope
+  naming the area (`core/utils`, `backend`, `renderer`, `mister`,
+  `app/views`, ...). Keep commits small and focused.
+
 ## Ownership model (how ES's pointer graph maps to Rust)
 
 ES is a graph of raw pointers (`Window*` everywhere, `mParent`, `delete
