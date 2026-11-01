@@ -30,6 +30,25 @@
 //!   `onFileChanged` returns (so `launch` sees the new view like ES) or
 //!   after the current event otherwise. Calls into a view that is busy
 //!   (borrowed further up the stack) are deferred the same way.
+//!
+//! # Batocera
+//!
+//! Batocera's controller behavior is the default (see
+//! `docs/porting/batocera-views.md`):
+//! * transitions: `TransitionStyle` `auto` (the theme's
+//!   `defaultTransition`, else `slide`) and `fade & slide`
+//!   ([`view_transition_style`]); the game launch effect follows
+//!   `GameTransitionStyle` ([`game_transition_style`]: `fast fade`,
+//!   `fast slide`), shows the game's launch splash and warns before
+//!   launching a file the emulator cannot read;
+//! * start: `StartupSystem` `lastsystem` ([`save_state`]),
+//!   `StartupOnGameList`;
+//! * the gamelist views are made when first shown unless `PreloadUI`;
+//!   their type honors the theme's default and custom views and the
+//!   per-system view style;
+//! * F5 reloads everything, an unconfigured pad opens the input
+//!   configuration, the right stick changes the volume;
+//! * UPDATE GAMELISTS ([`reload_all_games`]).
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -37,8 +56,9 @@ use std::rc::{Rc, Weak};
 use crate::app::animations::launch_animation::LaunchAnimation;
 use crate::app::animations::move_camera_animation::MoveCameraAnimation;
 use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
+use crate::app::gamelist::UpdateGamelists;
 use crate::app::guis::gui_menu::GuiMenu;
-use crate::app::system_data::{self, SystemDataRef};
+use crate::app::system_data::{self, SystemData, SystemDataRef};
 use crate::app::views::gamelist::basic_game_list_view::BasicGameListView;
 use crate::app::views::gamelist::detailed_game_list_view::DetailedGameListView;
 use crate::app::views::gamelist::grid_game_list_view::GridGameListView;
@@ -46,16 +66,22 @@ use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
 use crate::app::views::gamelist::video_game_list_view::VideoGameListView;
 use crate::app::views::system_view::SystemView;
 use crate::app::views::ui_mode_controller;
+use crate::app::{collection_system_manager, volume_control};
 use crate::core::animations::{Animation, AnimationController, FinishedCallback, LambdaAnimation};
+use crate::core::backend::keycodes::SDLK_F5;
 use crate::core::gui_component::{
     self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase, MAX_ANIMATIONS,
 };
+use crate::core::guis::gui_detect_device::GuiDetectDevice;
+use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
-use crate::core::input_config::{Input, InputConfig};
-use crate::core::math::{self, Transform, Vec3};
-use crate::core::theme_data::ThemeData;
-use crate::core::{power_saver, renderer, scripting, settings, window};
+use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, InputType};
+use crate::core::math::{self, Transform, Vec2, Vec3};
+use crate::core::resources::resource_manager;
+use crate::core::theme_data::{self, ThemeData};
+use crate::core::utils::file_system_util;
+use crate::core::{power_saver, renderer, scripting, settings, system_conf, window};
 
 /// `ViewController::ViewMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -247,6 +273,265 @@ pub fn reload_and_go_to_start() {
     get().reload_and_go_to_start();
 }
 
+/// Whether the controller exists (`ViewController::get() != nullptr`).
+pub fn is_initialized() -> bool {
+    INSTANCE.with(|i| i.borrow().is_some())
+}
+
+/// Whether the power saver asks for instant transitions.
+fn power_saver_instant() -> bool {
+    settings::get_string("PowerSaverMode") == "instant"
+}
+
+/// Batocera's view transition (M7), between the system view and the
+/// gamelists: `TransitionStyle`, where `auto` (or an empty value) is the
+/// `<theme defaultTransition>` of `theme` when it has one, else `slide`;
+/// `fade & slide` is `slide`; the `instant` power saver forces `instant`.
+/// The result is `fade`, `slide` or anything else for `instant`.
+pub fn view_transition_style(theme: Option<&ThemeData>) -> String {
+    let mut transition_style = settings::get_string("TransitionStyle");
+
+    // check <theme defaultTransition> value
+    if transition_style.is_empty() || transition_style == "auto" {
+        if let Some(default_transition) = theme.map(ThemeData::default_transition) {
+            if !default_transition.is_empty() && default_transition != "auto" {
+                transition_style = default_transition.to_owned();
+            }
+        }
+    }
+
+    if power_saver_instant() {
+        transition_style = "instant".to_owned();
+    }
+
+    if transition_style == "fade & slide" || transition_style == "auto" {
+        transition_style = "slide".to_owned();
+    }
+    transition_style
+}
+
+/// Batocera's game launch effect (M6): `GameTransitionStyle`, where `auto`
+/// (or empty) follows `TransitionStyle`, whose `auto` is `fast slide`;
+/// `fade & slide` is `slide`; the `instant` power saver forces `instant`.
+/// The result is `fade`, `fast fade`, `slide`, `fast slide` or anything
+/// else for `instant`.
+pub fn game_transition_style() -> String {
+    let mut transition_style = settings::get_string("GameTransitionStyle");
+    if transition_style.is_empty() || transition_style == "auto" {
+        transition_style = settings::get_string("TransitionStyle");
+    }
+
+    if transition_style == "auto" || transition_style.is_empty() {
+        transition_style = "fast slide".to_owned();
+    }
+
+    if power_saver_instant() {
+        transition_style = "instant".to_owned();
+    }
+
+    if transition_style == "fade & slide" {
+        transition_style = "slide".to_owned();
+    }
+    transition_style
+}
+
+/// The durations (out, back in) of the launch effect `transition_style`
+/// ([`game_transition_style`]) and whether it fades instead of zooming.
+fn launch_durations(transition_style: &str) -> (i32, i32, bool) {
+    match transition_style {
+        "fade" => (800, 800, true),
+        // Halve the duration for fast fade
+        "fast fade" => (400, 800, true),
+        "slide" => (1500, 600, false),
+        // Halve the duration for fast slide
+        "fast slide" => (750, 600, false),
+        // instant: the slide in 10 ms each way
+        _ => (10, 10, false),
+    }
+}
+
+/// Batocera's `ViewController::saveState` (C12): with `StartupSystem` set
+/// to `lastsystem`, remembers the system shown (`LastSystem`) and saves the
+/// settings when it changed. Called at exit and, so that a MiSTer switched
+/// off while a core runs still restarts on it, when a game is launched.
+pub fn save_state() {
+    if settings::get_string("StartupSystem") != "lastsystem" {
+        return;
+    }
+    let Some(vc) = INSTANCE.with(|i| i.borrow().as_ref().map(|(vc, _)| vc.clone())) else {
+        return;
+    };
+
+    let active_system = match vc.state.borrow().viewing {
+        ViewMode::GameList => vc.state.borrow().system.clone(),
+        ViewMode::SystemSelect => vc
+            .system_list_view
+            .borrow()
+            .as_ref()
+            .and_then(|sv| sv.try_borrow().ok().map(|sv| sv.get_selected_system())),
+        _ => None,
+    };
+
+    if let Some(active_system) = active_system {
+        if settings::get_string("LastSystem") != active_system.get_name() {
+            settings::set_string("LastSystem", active_system.get_name());
+            settings::save_file();
+        }
+    }
+}
+
+/// Batocera's `reloadAllGames` (D19, UPDATE GAMELISTS): runs after the
+/// current event, as the menus and the views calling it go away: closes
+/// every GUI, rebuilds the controller, the collections and the systems
+/// from the files (`update_gamelists`: the gamelists are read and their
+/// ROMs checked, see [`UpdateGamelists`]), and returns to the same system
+/// and view.
+pub fn reload_all_games(update_gamelists: bool) {
+    window::defer(move || reload_all_games_now(update_gamelists));
+}
+
+/// [`reload_all_games`], now.
+fn reload_all_games_now(update_gamelists: bool) {
+    if !is_initialized() {
+        return;
+    }
+
+    // files added or removed since are seen
+    file_system_util::reset_exists_cache();
+    file_system_util::reset_directory_cache();
+    let _update = update_gamelists.then(UpdateGamelists::begin);
+
+    let vc = get();
+    let view_mode = vc.get_state().viewing;
+    let system_name = vc.get_selected_system().map(|s| s.get_name().to_owned());
+    drop(vc);
+
+    window::close_splash_screen();
+    window::render_loading_screen("Loading...", -1.0, 255);
+
+    crate::app::guis::gui_settings::delete_guis_above_view_controller();
+    deinit();
+    window::flush_deferred();
+
+    collection_system_manager::deinit();
+    init();
+    collection_system_manager::init();
+    if !SystemData::load_config(true) || system_data::with_system_vector(|v| v.is_empty()) {
+        log::error!("UPDATE GAMELISTS: no system could be loaded");
+        return;
+    }
+
+    let vc = get();
+    let system = system_name.and_then(|name| {
+        system_data::system_vector()
+            .into_iter()
+            .find(|s| s.get_name() == name)
+    });
+    match (system, view_mode) {
+        (Some(system), ViewMode::GameList) => {
+            vc.go_to_game_list(&system);
+            vc.finish_transition();
+        }
+        (Some(system), _) => {
+            vc.go_to_system_view(&system);
+            vc.finish_transition();
+        }
+        (None, _) => vc.go_to_start(),
+    }
+    window::close_splash_screen();
+}
+
+/// Reloads the game lists once the MiSTer boot tasks are done, when they
+/// mounted network shares (the lists were built before the shares' games
+/// were there).
+#[cfg(any(feature = "mister-system", test))]
+pub fn on_boot_report(report: &crate::app::mister::system::persist::BootReport) {
+    if report.shares_mounted() {
+        log::info!("Network shares mounted: reloading the game lists");
+        reload_all_games(false);
+    }
+}
+
+/// Batocera's `changeVolume` (N9): the system volume by `increment`
+/// percent, clamped, remembered as `audio.volume`.
+fn change_volume(increment: i32) {
+    if cfg!(test) {
+        // the tests never touch the machine's mixer
+        #[cfg(test)]
+        tests::VOLUME_CHANGES.with(|v| v.borrow_mut().push(increment));
+        return;
+    }
+    let new_val = (volume_control::get_volume() + increment).clamp(0, 100);
+    volume_control::set_volume(new_val);
+    system_conf::set("audio.volume", &volume_control::get_volume().to_string());
+}
+
+/// The view a system's gamelist uses (V2, V3): its type, the custom view
+/// of a Batocera theme it is made from (empty when none) and the grid size
+/// override (zero when none).
+#[derive(Debug, Clone, PartialEq)]
+pub struct GameListViewChoice {
+    pub view_type: GameListViewType,
+    pub custom_view: String,
+    pub grid_size: Vec2,
+}
+
+/// `Vector2f::parseString`: `"4 3"` (or the menu's `"4x3"`), one number
+/// for both (zero when unparsable).
+fn parse_grid_size(text: &str) -> Vec2 {
+    let mut parts = text
+        .split(|c: char| c == 'x' || c == 'X' || c.is_whitespace())
+        .filter(|p| !p.is_empty())
+        .map(|p| p.parse::<f32>().ok());
+    match (parts.next().flatten(), parts.next(), parts.next()) {
+        (Some(n), None, None) => Vec2::new(n, n),
+        (Some(x), Some(Some(y)), None) => Vec2::new(x, y),
+        _ => Vec2::ZERO,
+    }
+}
+
+/// Batocera's `SystemData::getSystemViewMode` (V2): the gamelist view style
+/// chosen for the system (`<system>.defaultView`, empty for automatic).
+pub fn system_view_mode(system: &SystemData) -> String {
+    let mode = settings::get_string_or(&format!("{}.defaultView", system.get_name()), "");
+    if mode == "automatic" {
+        String::new()
+    } else {
+        mode
+    }
+}
+
+/// Batocera's `SystemData::getGridSizeOverride` (V2): `<system>.gridSize`.
+pub fn system_grid_size_override(system: &SystemData) -> Vec2 {
+    parse_grid_size(&settings::get_string_or(
+        &format!("{}.gridSize", system.get_name()),
+        "",
+    ))
+}
+
+/// Batocera's `SystemData::setSystemViewMode` (V2): stores the view style
+/// and grid size of the system (`automatic` and a zero size are stored
+/// empty); returns whether they changed. The caller saves the settings
+/// and reloads the view.
+pub fn set_system_view_mode(system: &SystemData, view_mode: &str, grid_size: Vec2) -> bool {
+    let view_mode = if view_mode == "automatic" {
+        ""
+    } else {
+        view_mode
+    };
+    if system_view_mode(system) == view_mode && system_grid_size_override(system) == grid_size {
+        return false;
+    }
+    let grid = if grid_size == Vec2::ZERO {
+        String::new()
+    } else {
+        format!("{} {}", grid_size.x, grid_size.y)
+    };
+    settings::set_string(&format!("{}.defaultView", system.get_name()), view_mode);
+    settings::set_string(&format!("{}.gridSize", system.get_name()), &grid);
+    true
+}
+
 /// Whether two shared components are the same object.
 fn same_component<A: ?Sized, B: ?Sized>(a: &Rc<RefCell<A>>, b: &Rc<RefCell<B>>) -> bool {
     std::ptr::addr_eq(Rc::as_ptr(a), Rc::as_ptr(b))
@@ -309,8 +594,9 @@ impl ViewController {
         window::request_help_prompts_update();
     }
 
-    /// The gamelist view of `system`, if made.
-    fn find_game_list_view(&self, system: &SystemDataRef) -> Option<IGameListViewRef> {
+    /// The gamelist view of `system`, if made (Batocera's
+    /// `getGameListView(system, false)`: views are made when first shown).
+    pub fn find_game_list_view(&self, system: &SystemDataRef) -> Option<IGameListViewRef> {
         self.game_list_views
             .borrow()
             .iter()
@@ -318,37 +604,106 @@ impl ViewController {
             .map(|(_, v)| v.clone())
     }
 
+    /// `goToStart()`: the system of `StartupSystem` (Batocera: `lastsystem`
+    /// is the `LastSystem` saved at exit), in the system view or, with
+    /// `StartupOnGameList`, its gamelist; else the first visible system.
     pub fn go_to_start(&self) {
-        // If specific system is requested, go directly to the game list
-        let requested_system = settings::get_string("StartupSystem");
+        let start_on_gamelist = settings::get_bool("StartupOnGameList");
+
+        // If specific system is requested, go directly to it
+        let mut requested_system = settings::get_string("StartupSystem");
+        let last_system = requested_system == "lastsystem";
+        if last_system {
+            requested_system = settings::get_string("LastSystem");
+        }
+
         if !requested_system.is_empty() && "retropie" != requested_system {
-            for it in system_data::system_vector() {
-                if it.get_name() == requested_system {
+            let requested = system_data::system_vector()
+                .into_iter()
+                .find(|s| s.get_name() == requested_system && !s.is_group_child_system());
+            if let Some(it) = requested {
+                if start_on_gamelist {
                     self.go_to_game_list(&it);
                     scripting::fire_event("system-select", &[&requested_system, "requestedsystem"]);
-                    // ES quirk: getCursor() never returns NULL (a view
-                    // always has an entry, at least a placeholder), so the
-                    // "NULL" event of ES is dead code.
-                    let cursor = self.get_game_list_view(&it).borrow_mut().get_cursor();
-                    scripting::fire_event(
-                        "game-select",
-                        &[
-                            &requested_system,
-                            cursor.get_path(),
-                            &cursor.get_name(),
-                            "requestedgame",
-                        ],
-                    );
-                    return;
+                    self.fire_requested_game_event(&it);
+                } else {
+                    self.go_to_system_view(&it);
+                    scripting::fire_event("system-select", &[&requested_system, "requestedsystem"]);
                 }
+                return;
             }
 
-            // Requested system doesn't exist
-            settings::set_string("StartupSystem", "");
+            // Requested system doesn't exist (the last system is kept: it
+            // may come back with its games)
+            if !last_system {
+                settings::set_string("StartupSystem", "");
+            }
         }
-        let first = system_data::system_vector()[0].clone();
-        self.go_to_system_view(&first);
-        scripting::fire_event("system-select", &[first.get_name(), "gotostart"]);
+
+        let first = Self::get_first_visible_system();
+        if start_on_gamelist {
+            self.go_to_game_list(&first);
+            scripting::fire_event("system-select", &[first.get_name(), "gotostart"]);
+            self.fire_requested_game_event(&first);
+        } else {
+            self.go_to_system_view(&first);
+            scripting::fire_event("system-select", &[first.get_name(), "gotostart"]);
+        }
+    }
+
+    /// The `game-select` event of a start on a gamelist.
+    fn fire_requested_game_event(&self, system: &SystemDataRef) {
+        // ES quirk: getCursor() never returns NULL (a view always has an
+        // entry, at least a placeholder), so the "NULL" event of ES is dead
+        // code.
+        let cursor = self.get_game_list_view(system).borrow_mut().get_cursor();
+        scripting::fire_event(
+            "game-select",
+            &[
+                system.get_name(),
+                cursor.get_path(),
+                &cursor.get_name(),
+                "requestedgame",
+            ],
+        );
+    }
+
+    /// Batocera's `SystemData::getFirstVisibleSystem()` (ES: the first
+    /// system, visible or not).
+    fn get_first_visible_system() -> SystemDataRef {
+        let systems = system_data::system_vector();
+        systems
+            .iter()
+            .find(|s| s.is_visible())
+            .unwrap_or(&systems[0])
+            .clone()
+    }
+
+    /// Batocera's `getSelectedSystem()`: the system under the system
+    /// view's cursor, else the system shown.
+    pub fn get_selected_system(&self) -> Option<SystemDataRef> {
+        let state = self.state.borrow().clone();
+        if state.viewing == ViewMode::SystemSelect {
+            if let Some(sv) = self.system_list_view.borrow().as_ref() {
+                if let Ok(sv) = sv.try_borrow() {
+                    if !sv.entries().is_empty() {
+                        return Some(sv.get_selected_system());
+                    }
+                }
+            }
+        }
+        state.system
+    }
+
+    /// Ends the transition being played (Batocera's `forceImmediate`).
+    fn finish_transition(&self) {
+        // a fade chains its halves through its finished callback
+        for _ in 0..4 {
+            if !self.animations.is_playing(0) {
+                break;
+            }
+            self.animations.advance(0, 1_000_000);
+        }
     }
 
     /// `ReloadAndGoToStart`.
@@ -369,6 +724,21 @@ impl ViewController {
     }
 
     pub fn go_to_system_view(&self, system: &SystemDataRef) {
+        // Batocera (N8): a system shown inside its group is selected through
+        // its group, a collection shown inside the collections bundle
+        // through the bundle
+        let mut dest = system.clone();
+        if dest.is_group_child_system() {
+            dest = dest.get_parent_group_system();
+        } else if dest.is_collection()
+            && self.get_system_id(&dest) == system_data::with_system_vector(|v| v.len()) as i32
+        {
+            if let Some(bundle) = collection_system_manager::get_custom_collections_bundle() {
+                dest = bundle;
+            }
+        }
+        let system = &dest;
+
         // Tell any current view it's about to be hidden
         if let Some(current) = self.current() {
             current.borrow_mut().on_hide();
@@ -434,6 +804,9 @@ impl ViewController {
             state.system = Some(system.clone());
         }
 
+        // Batocera (V14): its media folders are listed in the background
+        system.preload_media_listings();
+
         if let Some(current) = self.current() {
             current.borrow_mut().on_hide();
         }
@@ -453,7 +826,8 @@ impl ViewController {
             return;
         }
 
-        let transition_style = settings::get_string("TransitionStyle");
+        let theme = self.state.borrow().system.as_ref().map(|s| s.get_theme());
+        let transition_style = view_transition_style(theme.as_deref());
         if transition_style == "fade" {
             // fade
             // stop whatever's currently playing, leaving mFadeOpacity wherever it is
@@ -514,8 +888,10 @@ impl ViewController {
                 let screen_width = renderer::get_screen_width() as f32;
                 if -camera_t.x - tgt.x >= 2.0 * screen_width {
                     // right rollover
+                    // (ES: the number of gamelist views, one per system once
+                    // preloaded; the views are now made when first shown)
                     self.lock_input.set(true);
-                    tgt.x = screen_width * self.game_list_views.borrow().len() as f32;
+                    tgt.x = screen_width * system_data::with_system_vector(|v| v.len()) as f32;
                 } else if -camera_t.x - tgt.x <= 2.0 * -screen_width {
                     // left rollover
                     self.lock_input.set(true);
@@ -596,12 +972,43 @@ impl ViewController {
     ///
     /// `launch(game, centerCameraOn = screen center)`: ES's default is
     /// `Vec3(screen width / 2, screen height / 2, 0)`.
+    ///
+    /// Batocera: a file type the emulator or core cannot read asks first
+    /// (E3); the effect follows `GameTransitionStyle` (M6); the game's
+    /// launch splash fades in instead of black, and closes once back.
     pub fn launch(&self, game: &FileDataRef, center_camera_on: Vec3) {
+        self.launch_ex(game, center_camera_on, true);
+    }
+
+    /// `launch(game, options, center, targetSize, allowCheckLaunchOptions)`.
+    fn launch_ex(&self, game: &FileDataRef, center_camera_on: Vec3, check_launch_options: bool) {
         let mut center = center_camera_on;
         if game.get_type() != FileType::Game {
             log::error!("tried to launch something that isn't a game");
             return;
         }
+
+        // Batocera's checkLaunchOptions (E3)
+        if check_launch_options && !game.is_extension_compatible() {
+            let game = game.clone();
+            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+                "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\nDO YOU WANT TO LAUNCH IT ANYWAY?",
+                "YES",
+                Some(Rc::new(move || {
+                    let game = game.clone();
+                    // the message box is handling this input
+                    window::defer(move || get().launch_ex(&game, center_camera_on, false));
+                })),
+                "NO",
+                None,
+                "",
+                None,
+            )));
+            return;
+        }
+
+        // the system to start on next time (C12)
+        save_state();
 
         // Hide the current view
         let current = self.current();
@@ -616,19 +1023,24 @@ impl ViewController {
         center += current.borrow().get_position();
         self.animations.stop(1); // make sure the fade in isn't still playing
         window::stop_info_popup(); // make sure we disable any existing info popup
+        window::stop_notification_popups();
         self.lock_input.set(true);
 
-        let transition_style = settings::get_string("TransitionStyle");
+        // the launch splash (E13) fades in instead of black (see `render`)
+        game.show_launch_splash();
+
+        let transition_style = game_transition_style();
+        let (out_duration, in_duration, fade) = launch_durations(&transition_style);
         let weak = self.weak_self.clone();
         let game = game.clone();
-        if transition_style == "fade" {
+        if fade {
             // fade out, launch game, fade back in
             let fade = self.fade_opacity.clone();
             let fade_func = move |t: f32| fade.set(math::lerp(0.0, 1.0, t));
             let fade_func2 = fade_func.clone();
             self.animations.set(
                 0,
-                Box::new(LambdaAnimation::new(fade_func, 800)),
+                Box::new(LambdaAnimation::new(fade_func, out_duration)),
                 0,
                 Some(Box::new(move || {
                     let Some(this) = weak.upgrade() else {
@@ -638,11 +1050,11 @@ impl ViewController {
                     let weak2 = Rc::downgrade(&this);
                     this.animations.set(
                         0,
-                        Box::new(LambdaAnimation::new(fade_func2, 800)),
+                        Box::new(LambdaAnimation::new(fade_func2, in_duration)),
                         0,
                         Some(Box::new(move || {
                             if let Some(this) = weak2.upgrade() {
-                                this.lock_input.set(false);
+                                this.launch_returned();
                             }
                         })),
                         true,
@@ -655,11 +1067,6 @@ impl ViewController {
         } else {
             // slide: move camera to zoom in on center + fade out, launch game, come back in
             // instant: the same in 10 ms each way
-            let (out_duration, in_duration) = if transition_style == "slide" {
-                (1500, 600)
-            } else {
-                (10, 10)
-            };
             self.animations.set(
                 0,
                 Box::new(LaunchAnimation::new(
@@ -687,7 +1094,7 @@ impl ViewController {
                         0,
                         Some(Box::new(move || {
                             if let Some(this) = weak2.upgrade() {
-                                this.lock_input.set(false);
+                                this.launch_returned();
                             }
                         })),
                         true,
@@ -698,6 +1105,12 @@ impl ViewController {
                 false,
             );
         }
+    }
+
+    /// The end of the return effect: input back, the launch splash closed.
+    fn launch_returned(&self) {
+        self.lock_input.set(false);
+        window::close_splash_screen();
     }
 
     /// The end of `launch`'s callbacks: the cursor back on the game, the
@@ -747,6 +1160,121 @@ impl ViewController {
         selected_view_type
     }
 
+    /// The view `system`'s gamelist uses (`getGameListView`'s choice).
+    ///
+    /// ES: the `GamelistViewStyle` setting, `automatic` picking the video
+    /// view when a game has a video and the theme a video view, else the
+    /// detailed view when a game has a thumbnail, else the basic view.
+    ///
+    /// Batocera (V2, V3): the system's own view style
+    /// ([`system_view_mode`]) when its theme has that view; `automatic` is
+    /// the theme's `defaultView` when it has one; a custom view is made
+    /// from its base view; a Batocera theme's `defaultView` other than
+    /// `detailed` lets a `detailed` choice fall back to the media heuristic,
+    /// and a view the Batocera theme lacks is `automatic` (a RetroPie theme
+    /// gets the view asked for, like ES). The grid size is
+    /// `DefaultGridSize`, unless a system view style differs from the
+    /// global one, then the system's `gridSize`.
+    pub fn choose_game_list_view(&self, system: &SystemDataRef) -> GameListViewChoice {
+        let theme = system.get_theme();
+        let batocera = theme.is_batocera();
+        let theme_has_video_view = theme.has_view("video");
+        let theme_has_grid_view = theme.has_view("grid");
+
+        let mut view_preference = settings::get_string("GamelistViewStyle");
+        if batocera && !theme.has_view(&view_preference) {
+            view_preference = "automatic".to_owned();
+        }
+
+        let mut custom_view = String::new();
+        let mut grid_size = parse_grid_size(&settings::get_string_or("DefaultGridSize", ""));
+        let system_mode = system_view_mode(system);
+        let system_mode_valid = !system_mode.is_empty() && theme.has_view(&system_mode);
+        if view_preference != "automatic" && system_mode_valid && system_mode != view_preference {
+            grid_size = Vec2::ZERO;
+        }
+
+        let by_system_grid = system_grid_size_override(system);
+        if by_system_grid != Vec2::ZERO {
+            grid_size = by_system_grid;
+        }
+
+        let mut force_view = false;
+        if system_mode_valid {
+            view_preference = system_mode;
+            force_view = true;
+        }
+
+        let default_view = theme.default_view();
+        if view_preference == "automatic"
+            && !default_view.is_empty()
+            && theme.has_view(default_view)
+        {
+            view_preference = default_view.to_owned();
+        }
+
+        if theme.is_custom_view(&view_preference) {
+            let base_class = theme.get_custom_view_base_type(&view_preference);
+            if !base_class.is_empty() {
+                // this is a customView
+                custom_view = std::mem::replace(&mut view_preference, base_class.to_owned());
+            }
+        }
+
+        let mut allow_detailed_downgrade = false;
+        let mut selected_view_type = GameListViewType::Automatic;
+        match view_preference.as_str() {
+            "basic" => selected_view_type = GameListViewType::Basic,
+            "detailed" => {
+                allow_detailed_downgrade = !default_view.is_empty()
+                    && theme.has_view(default_view)
+                    && default_view != "detailed";
+                selected_view_type = GameListViewType::Detailed;
+            }
+            "grid" if theme_has_grid_view || !batocera => {
+                selected_view_type = GameListViewType::Grid;
+            }
+            "video" if theme_has_video_view || !batocera => {
+                selected_view_type = GameListViewType::Video;
+            }
+            // "gamecarousel": no such view yet, the media heuristic decides
+            _ => {}
+        }
+
+        if !force_view
+            && (selected_view_type == GameListViewType::Automatic || allow_detailed_downgrade)
+        {
+            selected_view_type = GameListViewType::Automatic;
+
+            if default_view != "basic" {
+                let files = system
+                    .get_root_folder()
+                    .get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false);
+                for it in &files {
+                    if !allow_detailed_downgrade
+                        && theme_has_video_view
+                        && !it.get_video_path().is_empty()
+                    {
+                        selected_view_type = GameListViewType::Video;
+                        break;
+                    } else if !it.get_thumbnail_path().is_empty() {
+                        selected_view_type = GameListViewType::Detailed;
+                        // Don't break out in case any subsequent files have video
+                        if !theme_has_video_view {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        GameListViewChoice {
+            view_type: selected_view_type,
+            custom_view,
+            grid_size,
+        }
+    }
+
     pub fn get_game_list_view(&self, system: &SystemDataRef) -> IGameListViewRef {
         //if we already made one, return that one
         if let Some(view) = self.find_game_list_view(system) {
@@ -754,27 +1282,11 @@ impl ViewController {
         }
 
         system.get_index().borrow_mut().set_ui_mode_filters();
+        system.update_displayed_game_count();
         //if we didn't, make it, remember it, and return it
 
-        let theme_has_video_view = system.get_theme().has_view("video");
-
         //decide type
-        let mut selected_view_type = self.get_game_list_view_type();
-
-        if selected_view_type == GameListViewType::Automatic {
-            let files = system
-                .get_root_folder()
-                .get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false);
-            for it in &files {
-                if theme_has_video_view && !it.get_video_path().is_empty() {
-                    selected_view_type = GameListViewType::Video;
-                    break;
-                } else if !it.get_thumbnail_path().is_empty() {
-                    selected_view_type = GameListViewType::Detailed;
-                    // Don't break out in case any subsequent files have video
-                }
-            }
-        }
+        let selected_view_type = self.choose_game_list_view(system).view_type;
 
         // Create the view
         let root = system.get_root_folder().clone();
@@ -844,6 +1356,23 @@ impl ViewController {
             return true;
         }
 
+        // Batocera (I5): If we receive a button pressure for a non configured joystick, suggest the joystick configuration
+        if !config.is_configured()
+            && (config.get_device_id() == DEVICE_KEYBOARD
+                || input.r#type == InputType::Button
+                || input.r#type == InputType::Hat)
+        {
+            window::push_gui(gui_component::make(GuiDetectDevice::new(false, None)));
+            return true;
+        }
+
+        // Batocera (N7): F5 reloads the resources, the themes and the views
+        if config.get_device_id() == DEVICE_KEYBOARD && input.value != 0 && input.id == SDLK_F5 {
+            // the window is dispatching this input to the controller
+            window::defer(|| get().reload_resources());
+            return true;
+        }
+
         // open menu
         if !(ui_mode_controller::is_ui_mode_kid() && settings::get_bool("DisableKidStartMenu"))
             && config.is_mapped_to("start", input)
@@ -852,6 +1381,18 @@ impl ViewController {
             // open menu
             window::push_gui(gui_component::make(GuiMenu::new()));
             return true;
+        }
+
+        // Batocera (N9): the right stick changes the system volume
+        if settings::get_bool("RightStickVolume") && input.value != 0 {
+            if config.is_mapped_to("rightanalogup", input) {
+                change_volume(5);
+                return true;
+            }
+            if config.is_mapped_to("rightanalogdown", input) {
+                change_volume(-5);
+                return true;
+            }
         }
 
         if ui_mode_controller::listen(config, input) {
@@ -864,6 +1405,16 @@ impl ViewController {
         }
 
         false
+    }
+
+    /// Batocera's F5 (N7): the resources unloaded and reloaded, then the
+    /// themes and the views (`reloadAll`).
+    pub fn reload_resources(&self) {
+        window::render_loading_screen("Loading...", -1.0, 255);
+        resource_manager::unload_all();
+        resource_manager::reload_all();
+        self.reload_all(true);
+        window::close_splash_screen();
     }
 
     /// `update(deltaTime)`.
@@ -891,6 +1442,15 @@ impl ViewController {
         // Keep track of UI mode changes.
         ui_mode_controller::monitor_ui_mode();
 
+        // Batocera: without a transition only the current view is on screen
+        // (its neighbors at most touch its edges): it alone is drawn
+        let current = self.current();
+        if let Some(current) = current.filter(|_| !self.animations.is_playing(0)) {
+            current.borrow_mut().render(&trans);
+            self.render_overlays(parent_trans);
+            return;
+        }
+
         // draw systemview
         self.get_system_list_view().borrow_mut().render(&trans);
 
@@ -916,6 +1476,11 @@ impl ViewController {
             }
         }
 
+        self.render_overlays(parent_trans);
+    }
+
+    /// The end of `render`: the help prompts, the fade.
+    fn render_overlays(&self, parent_trans: &Transform) {
         if window::peek_gui_id() == self.gui_id.get() {
             window::render_help_prompts_early();
         }
@@ -923,16 +1488,34 @@ impl ViewController {
         // fade out
         let fade_opacity = self.fade_opacity.get();
         if fade_opacity != 0.0 {
-            let fade_color = (fade_opacity * 255.0) as u8 as u32;
-            renderer::set_matrix(parent_trans);
-            renderer::draw_rect(0.0, 0.0, sw, sh, fade_color, fade_color);
+            if !settings::get_bool("HideWindow") && self.lock_input.get() {
+                // Batocera: we're launching a game, its splash fades in
+                window::render_splash_screen(fade_opacity, false);
+            } else {
+                let (sw, sh) = screen_size();
+                let fade_color = (fade_opacity * 255.0) as u8 as u32;
+                renderer::set_matrix(parent_trans);
+                renderer::draw_rect(0.0, 0.0, sw, sh, fade_color, fade_color);
+            }
         }
     }
 
     /// Try to completely populate the GameListView map.
     /// Caches things so there's no pauses during transitions.
+    ///
+    /// Batocera (M16): only with `PreloadUI` (off by default), and not for
+    /// the systems the system view does not show; otherwise each view is
+    /// made when first shown, and only the filters are set here (the system
+    /// view's visible systems depend on them).
     pub fn preload(&self) {
         let systems = system_data::system_vector();
+        if !settings::get_bool("PreloadUI") {
+            for it in &systems {
+                it.get_index().borrow_mut().reset_filters();
+            }
+            return;
+        }
+
         let mut i = 1;
         let max = systems.len() + 1;
 
@@ -948,6 +1531,9 @@ impl ViewController {
             }
 
             it.get_index().borrow_mut().reset_filters();
+            if it.is_group_child_system() || !it.is_visible() {
+                continue;
+            }
             self.get_game_list_view(it);
         }
     }
@@ -1043,7 +1629,19 @@ impl ViewController {
 
     /// Reload everything with a theme. When the "ThemeSet" setting changes,
     /// `theme_changed` is true.
+    ///
+    /// Batocera: the theme environment is installed again (the screen, the
+    /// language or the settings may have changed); without `PreloadUI` only
+    /// the gamelist shown is made again (with its cursor), the others when
+    /// next shown, but every system's theme and filters are reloaded, as
+    /// ES does for its preloaded views.
     pub fn reload_all(&self, theme_changed: bool) {
+        crate::app::es_main::install_theme_environment();
+
+        let selected = (self.state.borrow().viewing == ViewMode::SystemSelect)
+            .then(|| self.get_selected_system())
+            .flatten();
+
         // clear all gamelistviews
         let mut cursor_map: Vec<(SystemDataRef, FileDataRef)> = Vec::new();
         let mut viewport_top_map: Vec<(SystemDataRef, i32)> = Vec::new();
@@ -1058,12 +1656,34 @@ impl ViewController {
         }
         drop(old_views);
 
+        let preload_ui = settings::get_bool("PreloadUI");
+        let shown = {
+            let state = self.state.borrow();
+            (state.viewing == ViewMode::GameList)
+                .then(|| state.system.clone())
+                .flatten()
+        };
+        let remade = |system: &SystemDataRef| {
+            preload_ui || shown.as_ref().is_some_and(|s| Rc::ptr_eq(s, system))
+        };
+
         // load themes, create gamelistviews and reset filters
         // (Batocera: the systems share their parsed theme files)
-        let _theme_files = crate::core::theme_data::FileCacheScope::new();
-        for (system, cursor) in &cursor_map {
+        let _theme_files = theme_data::FileCacheScope::new();
+        let systems = system_data::system_vector();
+        for system in &systems {
             system.load_theme();
             system.get_index().borrow_mut().reset_filters();
+        }
+        for (system, cursor) in &cursor_map {
+            if !remade(system) {
+                continue;
+            }
+            // a view of a system no longer listed (a collection removed)
+            if !systems.iter().any(|s| Rc::ptr_eq(s, system)) {
+                system.load_theme();
+                system.get_index().borrow_mut().reset_filters();
+            }
             self.get_game_list_view(system)
                 .borrow_mut()
                 .set_cursor(cursor, false);
@@ -1072,9 +1692,11 @@ impl ViewController {
         if !theme_changed || !settings::get_bool("UseFullscreenPaging") {
             // restore index of first list item on display
             for (system, top) in &viewport_top_map {
-                self.get_game_list_view(system)
-                    .borrow_mut()
-                    .set_viewport_top(*top);
+                if remade(system) {
+                    self.get_game_list_view(system)
+                        .borrow_mut()
+                        .set_viewport_top(*top);
+                }
             }
         }
 
@@ -1094,8 +1716,11 @@ impl ViewController {
             let view: ComponentRef = self.get_game_list_view(&system);
             self.set_current(Some(view));
         } else if viewing == ViewMode::SystemSelect {
-            let system = self.state.borrow().get_system();
-            self.go_to_system_view(&first());
+            // ES bugs fixed (as Batocera): the system under the cursor, not
+            // the one the system view was opened on, and the camera stays
+            // on it (ES moved it to the first system's place)
+            let system = selected.unwrap_or_else(|| self.state.borrow().get_system());
+            self.go_to_system_view(&system);
             let system_list_view = self.get_system_list_view();
             system_list_view.borrow_mut().go_to_system(&system, false);
             self.set_current(Some(system_list_view));
@@ -1319,7 +1944,8 @@ pub(crate) mod test_util {
         settings::set_string("GamelistViewStyle", "automatic");
         settings::set_string("StartupSystem", "");
         settings::set_string("PowerSaverMode", "disabled");
-        system_data::with_system_vector(Vec::clear);
+        // (and forget whether a previous test loaded system metadata)
+        SystemData::delete_systems();
         crate::core::components::register_theme_extras();
         let rec = Recorder::install(1280, 720);
         Env {
@@ -1354,6 +1980,36 @@ pub(crate) mod test_util {
         );
         system_data::with_system_vector(|v| v.push(system.clone()));
         system
+    }
+
+    /// Loads the systems of an `es_systems.cfg` made of `systems` (each
+    /// `(name, inner XML)`, ROMs under `roms/<name>`), without collections.
+    /// Call [`unload_systems`] at the end.
+    pub(crate) fn load_systems(env: &Env, systems: &[(&str, &str)]) -> Vec<SystemDataRef> {
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let home = crate::core::utils::file_system_util::get_home_path();
+        let mut xml = String::from("<systemList>");
+        for (name, inner) in systems {
+            xml += &format!(
+                "<system><name>{name}</name><fullname>{name} full</fullname>\
+                 <path>{}/{name}</path><extension>.nes</extension><command>true</command>\
+                 <platform>{name}</platform><theme>{name}</theme>{inner}</system>",
+                env.roms
+            );
+        }
+        xml += "</systemList>";
+        fs::write(format!("{home}/.emulationstation/es_systems.cfg"), xml).unwrap();
+        settings::set_string("CollectionSystemsAuto", "");
+        assert!(SystemData::load_config(false));
+        system_data::system_vector()
+    }
+
+    /// Forgets what [`load_systems`] loaded. The collection manager stays
+    /// (its `deinit` needs its own tests' view double); it goes with the
+    /// test's thread.
+    pub(crate) fn unload_systems() {
+        crate::core::window::flush_deferred();
+        SystemData::delete_systems();
     }
 
     const KEYS: [(&str, i32); 12] = [
@@ -1775,6 +2431,14 @@ mod tests {
         vc.go_to_game_list(&systems[1]);
         vc.update(1);
         log.borrow_mut().clear();
+        // Batocera: no transition, the current view alone
+        vc.render(&Transform::IDENTITY);
+        assert_eq!(log.borrow().as_slice(), ["b render"]);
+
+        // during a transition, every view the camera touches
+        settings::set_string("TransitionStyle", "slide");
+        vc.go_to_game_list(&systems[2]);
+        log.borrow_mut().clear();
         vc.render(&Transform::IDENTITY);
         let mut rendered: Vec<String> = log.borrow().clone();
         rendered.sort();
@@ -1841,6 +2505,521 @@ mod tests {
         assert_eq!(window::get_gui_stack_size(), 0);
     }
 
+    // Batocera ------------------------------------------------------------
+
+    thread_local! {
+        /// The volume changes asked by the right stick.
+        pub(super) static VOLUME_CHANGES: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// A Batocera theme for `system` (`formatVersion` 7) with `attrs` on
+    /// `<theme>` and `body` inside it.
+    fn write_batocera_theme(env: &Env, system: &str, attrs: &str, body: &str) {
+        env.write(
+            &format!("{system}/theme.xml"),
+            &format!("<theme {attrs}><formatVersion>7</formatVersion>{body}</theme>"),
+        );
+    }
+
+    #[test]
+    fn view_transitions_follow_batocera() {
+        let env = setup();
+        write_batocera_theme(
+            &env,
+            "nes",
+            "defaultTransition=\"fade\"",
+            "<view name=\"basic\"><text name=\"t\"/></view>",
+        );
+        let nes = add_system(&env, "nes", &["a.nes"]);
+        let theme = nes.get_theme();
+        assert!(theme.is_batocera());
+        for (style, with_theme, without) in [
+            ("auto", "fade", "slide"),
+            // empty: the theme's, else instant (Batocera)
+            ("", "fade", ""),
+            ("fade & slide", "slide", "slide"),
+            ("fade", "fade", "fade"),
+            ("slide", "slide", "slide"),
+            ("instant", "instant", "instant"),
+        ] {
+            settings::set_string("TransitionStyle", style);
+            assert_eq!(view_transition_style(Some(&theme)), with_theme, "{style}");
+            assert_eq!(view_transition_style(None), without, "{style}");
+            // a RetroPie theme has no default transition
+            assert_eq!(view_transition_style(Some(&ThemeData::new())), without);
+        }
+        settings::set_string("PowerSaverMode", "instant");
+        assert_eq!(view_transition_style(Some(&theme)), "instant");
+        settings::set_string("PowerSaverMode", "disabled");
+    }
+
+    #[test]
+    fn game_transition_follows_batocera() {
+        let _env = setup();
+        for (game, view, expected) in [
+            ("auto", "auto", "fast slide"),
+            ("", "", "fast slide"),
+            ("auto", "fade", "fade"),
+            ("auto", "fade & slide", "slide"),
+            ("auto", "instant", "instant"),
+            ("fast fade", "slide", "fast fade"),
+            ("fast slide", "fade", "fast slide"),
+            ("fade & slide", "fade", "slide"),
+        ] {
+            settings::set_string("GameTransitionStyle", game);
+            settings::set_string("TransitionStyle", view);
+            assert_eq!(game_transition_style(), expected, "{game} / {view}");
+        }
+        settings::set_string("PowerSaverMode", "instant");
+        assert_eq!(game_transition_style(), "instant");
+        settings::set_string("PowerSaverMode", "disabled");
+        settings::set_string("GameTransitionStyle", "auto");
+
+        assert_eq!(launch_durations("fade"), (800, 800, true));
+        assert_eq!(launch_durations("fast fade"), (400, 800, true));
+        assert_eq!(launch_durations("slide"), (1500, 600, false));
+        assert_eq!(launch_durations("fast slide"), (750, 600, false));
+        assert_eq!(launch_durations("instant"), (10, 10, false));
+    }
+
+    #[test]
+    fn fast_launch_effects_and_the_launch_splash() {
+        let env = setup();
+        let systems = three_systems(&env);
+        let log = Log::default();
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        fake_views(&vc, &systems, &log);
+        vc.go_to_system_view(&systems[0]);
+        vc.go_to_game_list(&systems[0]);
+        vc.update(1);
+
+        // fast fade: half of the fade's 800 ms
+        settings::set_string("GameTransitionStyle", "fast fade");
+        let game = systems[0].get_root_folder().get_children()[0].clone();
+        vc.launch(&game, Vec3::new(640.0, 360.0, 0.0));
+        vc.update(200);
+        assert_eq!(vc.get_fade_opacity(), 0.5);
+        // the splash is drawn instead of black while launching
+        env.rec.frame();
+        vc.render(&Transform::IDENTITY);
+        assert!(!env.rec.frame().is_empty());
+        deinit();
+
+        // auto: TransitionStyle's auto is a fast slide (750 ms)
+        settings::set_string("GameTransitionStyle", "auto");
+        settings::set_string("TransitionStyle", "auto");
+        init();
+        let vc = get();
+        fake_views(&vc, &systems, &log);
+        vc.go_to_system_view(&systems[0]);
+        vc.go_to_game_list(&systems[0]);
+        vc.update(1000);
+        vc.launch(&game, Vec3::new(640.0, 360.0, 0.0));
+        vc.update(375);
+        assert_eq!(vc.get_fade_opacity(), 0.25);
+        deinit();
+        window::close_splash_screen();
+    }
+
+    #[test]
+    fn incompatible_extension_asks_before_launching() {
+        let env = setup();
+        env.write("nes/a.nes", "");
+        let systems = load_systems(
+            &env,
+            &[(
+                "nes",
+                "<emulators><emulator name=\"emu\" incompatible_extensions=\".nes\">\
+                 <cores><core default=\"true\">c</core></cores></emulator></emulators>",
+            )],
+        );
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        let log = Log::default();
+        fake_views(&vc, &systems, &log);
+        vc.go_to_system_view(&systems[0]);
+        vc.go_to_game_list(&systems[0]);
+        vc.update(1);
+        let game = systems[0].get_root_folder().get_children()[0].clone();
+        assert!(!game.is_extension_compatible());
+
+        // a warning first, nothing launched
+        let stack = window::get_gui_stack_size();
+        vc.launch(&game, Vec3::new(640.0, 360.0, 0.0));
+        assert!(!vc.is_input_locked());
+        assert_eq!(window::get_gui_stack_size(), stack + 1);
+        let top = window::peek_gui().unwrap();
+        assert!(top.borrow().as_any().is::<GuiMsgBox>());
+        window::remove_gui(top.borrow().id());
+
+        // YES: launched without the check
+        vc.launch_ex(&game, Vec3::new(640.0, 360.0, 0.0), false);
+        assert!(vc.is_input_locked());
+        deinit();
+        window::close_splash_screen();
+        unload_systems();
+    }
+
+    #[test]
+    fn go_to_start_on_the_last_system() {
+        let env = setup();
+        let systems = three_systems(&env);
+        settings::set_string("StartupSystem", "lastsystem");
+        settings::set_string("LastSystem", "b");
+        init();
+        let vc = get();
+        vc.go_to_start();
+        // Batocera: the system view of the requested system
+        assert_eq!(vc.get_state().viewing, ViewMode::SystemSelect);
+        assert!(Rc::ptr_eq(&vc.get_state().get_system(), &systems[1]));
+        assert!(Rc::ptr_eq(
+            &vc.get_system_list_view().borrow().get_selected_system(),
+            &systems[1]
+        ));
+
+        // the system view's cursor is the system remembered
+        vc.get_system_list_view().borrow_mut().select_index(2);
+        save_state();
+        assert_eq!(settings::get_string("LastSystem"), "c");
+        let saved = std::fs::read_to_string(format!(
+            "{}/.emulationstation/es_settings.cfg",
+            crate::core::utils::file_system_util::get_home_path()
+        ))
+        .unwrap();
+        assert!(saved.contains("<string name=\"LastSystem\" value=\"c\" />"));
+
+        // a missing last system: the first system, the setting is kept
+        settings::set_string("LastSystem", "gone");
+        vc.go_to_start();
+        assert!(Rc::ptr_eq(&vc.get_state().get_system(), &systems[0]));
+        assert_eq!(settings::get_string("StartupSystem"), "lastsystem");
+
+        // StartupOnGameList: its gamelist
+        settings::set_string("LastSystem", "c");
+        settings::set_bool("StartupOnGameList", true);
+        vc.go_to_start();
+        assert_eq!(vc.get_state().viewing, ViewMode::GameList);
+        assert!(Rc::ptr_eq(&vc.get_state().get_system(), &systems[2]));
+        save_state();
+        assert_eq!(settings::get_string("LastSystem"), "c");
+        settings::set_bool("StartupOnGameList", false);
+
+        // another StartupSystem: nothing remembered
+        settings::set_string("StartupSystem", "");
+        settings::set_string("LastSystem", "");
+        save_state();
+        assert_eq!(settings::get_string("LastSystem"), "");
+        deinit();
+    }
+
+    #[test]
+    fn group_children_and_hidden_collections_select_their_parent() {
+        let env = setup();
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let systems = three_systems(&env);
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        // a collection that is not in the system list, without a bundle
+        let coll = system_data::SystemData::new(
+            "coll",
+            "coll",
+            Rc::new(system_data::SystemEnvironmentData::default()),
+            "coll",
+            true,
+        );
+        vc.go_to_system_view(&coll);
+        assert!(Rc::ptr_eq(&vc.get_state().get_system(), &coll));
+        vc.go_to_system_view(&systems[1]);
+        assert!(Rc::ptr_eq(&vc.get_state().get_system(), &systems[1]));
+        deinit();
+    }
+
+    #[test]
+    fn grid_sizes_and_system_view_modes() {
+        let env = setup();
+        assert_eq!(parse_grid_size("4 3"), Vec2::new(4.0, 3.0));
+        assert_eq!(parse_grid_size("4x3"), Vec2::new(4.0, 3.0));
+        assert_eq!(parse_grid_size("5"), Vec2::new(5.0, 5.0));
+        assert_eq!(parse_grid_size(""), Vec2::ZERO);
+        assert_eq!(parse_grid_size("a b"), Vec2::ZERO);
+
+        let nes = add_system(&env, "nes", &["a.nes"]);
+        assert_eq!(system_view_mode(&nes), "");
+        assert_eq!(system_grid_size_override(&nes), Vec2::ZERO);
+        assert!(set_system_view_mode(&nes, "grid", Vec2::new(4.0, 3.0)));
+        assert!(!set_system_view_mode(&nes, "grid", Vec2::new(4.0, 3.0)));
+        assert_eq!(settings::get_string("nes.defaultView"), "grid");
+        assert_eq!(settings::get_string("nes.gridSize"), "4 3");
+        assert_eq!(system_view_mode(&nes), "grid");
+        assert_eq!(system_grid_size_override(&nes), Vec2::new(4.0, 3.0));
+        assert!(set_system_view_mode(&nes, "automatic", Vec2::ZERO));
+        assert_eq!(settings::get_string("nes.defaultView"), "");
+        assert_eq!(settings::get_string("nes.gridSize"), "");
+        assert_eq!(system_view_mode(&nes), "");
+    }
+
+    #[test]
+    fn view_choice_honors_batocera_themes_and_system_styles() {
+        let env = setup();
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        env.write(
+            "bato/gamelist.xml",
+            "<gameList><game><path>./t.nes</path><thumbnail>./t.png</thumbnail></game></gameList>",
+        );
+        write_batocera_theme(
+            &env,
+            "bato",
+            "defaultView=\"Boxes\"",
+            "<view name=\"basic\"><text name=\"t\"/></view>\
+             <view name=\"detailed\"><text name=\"t\"/></view>\
+             <view name=\"grid\"><imagegrid name=\"gamegrid\"/></view>\
+             <customView name=\"Boxes\" inherits=\"grid\"/>",
+        );
+        let bato = add_system(&env, "bato", &["t.nes"]);
+        // a RetroPie theme (none: ES's default views)
+        let plain = add_system(&env, "plain", &["p.nes"]);
+        init();
+        let vc = get();
+        let choice = |s: &SystemDataRef| vc.choose_game_list_view(s);
+
+        // automatic: the theme's default view, a custom one from its base
+        let c = choice(&bato);
+        assert_eq!(c.view_type, GameListViewType::Grid);
+        assert_eq!(c.custom_view, "Boxes");
+        // ES's heuristic without a Batocera theme
+        assert_eq!(choice(&plain).view_type, GameListViewType::Automatic);
+
+        // a view the Batocera theme lacks is automatic; a RetroPie theme
+        // gets it (ES)
+        settings::set_string("GamelistViewStyle", "video");
+        assert_eq!(choice(&bato).view_type, GameListViewType::Grid);
+        assert_eq!(choice(&plain).view_type, GameListViewType::Video);
+
+        // detailed with another default view falls back to the media
+        // heuristic (a thumbnail: detailed)
+        settings::set_string("GamelistViewStyle", "detailed");
+        assert_eq!(choice(&bato).view_type, GameListViewType::Detailed);
+        assert_eq!(choice(&plain).view_type, GameListViewType::Detailed);
+
+        // the system's own style wins when the theme has it, with its grid
+        // size
+        settings::set_string("DefaultGridSize", "3 3");
+        settings::set_string("GamelistViewStyle", "automatic");
+        assert_eq!(choice(&bato).grid_size, Vec2::new(3.0, 3.0));
+        set_system_view_mode(&bato, "basic", Vec2::ZERO);
+        set_system_view_mode(&plain, "grid", Vec2::new(5.0, 2.0));
+        let c = choice(&bato);
+        assert_eq!(c.view_type, GameListViewType::Basic);
+        assert_eq!(c.grid_size, Vec2::new(3.0, 3.0));
+        let c = choice(&plain);
+        assert_eq!(c.view_type, GameListViewType::Automatic);
+        assert_eq!(c.grid_size, Vec2::new(5.0, 2.0));
+        settings::set_string("GamelistViewStyle", "detailed");
+        set_system_view_mode(&bato, "grid", Vec2::ZERO);
+        // a system style other than the global one drops DefaultGridSize
+        assert_eq!(choice(&bato).grid_size, Vec2::ZERO);
+        assert_eq!(view_name(&vc, &bato), "grid");
+
+        set_system_view_mode(&bato, "", Vec2::ZERO);
+        set_system_view_mode(&plain, "", Vec2::ZERO);
+        settings::set_string("DefaultGridSize", "");
+        settings::set_string("GamelistViewStyle", "automatic");
+        deinit();
+    }
+
+    #[test]
+    fn unconfigured_pads_open_the_input_configuration() {
+        let env = setup();
+        let systems = three_systems(&env);
+        let log = Log::default();
+        init();
+        let vc = get();
+        fake_views(&vc, &systems, &log);
+        vc.go_to_system_view(&systems[0]);
+        vc.go_to_game_list(&systems[0]);
+        log.borrow_mut().clear();
+
+        let pad = InputConfig::new(0, "Pad", "guid");
+        let stack = window::get_gui_stack_size();
+        // an axis does not open it (the view gets it)
+        vc.input(&pad, Input::new(0, InputType::Axis, 0, 1, false));
+        assert_eq!(window::get_gui_stack_size(), stack);
+        assert_eq!(log.borrow().len(), 1);
+        // a button does
+        assert!(vc.input(&pad, Input::new(0, InputType::Button, 3, 1, false)));
+        assert_eq!(window::get_gui_stack_size(), stack + 1);
+        let top = window::peek_gui().unwrap();
+        assert!(top.borrow().as_any().is::<GuiDetectDevice>());
+        window::remove_gui(top.borrow().id());
+        window::flush_deferred();
+        deinit();
+    }
+
+    #[test]
+    fn the_right_stick_changes_the_volume() {
+        let env = setup();
+        let systems = three_systems(&env);
+        let log = Log::default();
+        init();
+        let vc = get();
+        fake_views(&vc, &systems, &log);
+        vc.go_to_system_view(&systems[0]);
+        vc.go_to_game_list(&systems[0]);
+        log.borrow_mut().clear();
+        let config = keyboard();
+        config.map_input(
+            "rightanalogup",
+            Input::new(DEVICE_KEYBOARD, InputType::Key, 20, 1, true),
+        );
+        config.map_input(
+            "rightanalogdown",
+            Input::new(DEVICE_KEYBOARD, InputType::Key, 21, 1, true),
+        );
+        VOLUME_CHANGES.with(|v| v.borrow_mut().clear());
+        let stick = |id| Input::new(DEVICE_KEYBOARD, InputType::Key, id, 1, true);
+        assert!(vc.input(&config, stick(20)));
+        assert!(vc.input(&config, stick(21)));
+        assert_eq!(VOLUME_CHANGES.with(|v| v.borrow().clone()), [5, -5]);
+        assert!(log.borrow().is_empty());
+
+        // off: the view gets the stick
+        settings::set_bool("RightStickVolume", false);
+        vc.input(&config, stick(20));
+        assert_eq!(log.borrow().as_slice(), ["a input 20"]);
+        settings::set_bool("RightStickVolume", true);
+        deinit();
+    }
+
+    #[test]
+    fn f5_reloads_the_views() {
+        let env = setup();
+        let systems = three_systems(&env);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        vc.go_to_system_view(&systems[0]);
+        vc.update(1);
+        // the cursor moved after the system view was opened
+        let sv = vc.get_system_list_view();
+        sv.borrow_mut().select_index(1);
+        let config = keyboard();
+        config.map_input(
+            "f5",
+            Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_F5, 1, true),
+        );
+        assert!(vc.input(
+            &config,
+            Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_F5, 1, true)
+        ));
+        // after the current event
+        assert!(Rc::ptr_eq(&sv, &vc.get_system_list_view()));
+        window::flush_deferred();
+        assert!(!Rc::ptr_eq(&sv, &vc.get_system_list_view()));
+        // ES bug fixed: the system under the cursor, and the camera on it
+        assert!(Rc::ptr_eq(
+            &vc.get_system_list_view().borrow().get_selected_system(),
+            &systems[1]
+        ));
+        assert!(Rc::ptr_eq(&vc.get_state().get_system(), &systems[1]));
+        vc.update(1);
+        assert_eq!(cam(&vc), Vec3::new(1280.0, 720.0, 0.0));
+        deinit();
+    }
+
+    #[test]
+    fn lazy_views_and_reload_all() {
+        let env = setup();
+        let systems = three_systems(&env);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        vc.preload();
+        vc.go_to_system_view(&systems[0]);
+        assert!(vc.game_list_views.borrow().is_empty());
+        vc.go_to_game_list(&systems[0]);
+        vc.go_to_next_game_list();
+        assert_eq!(vc.game_list_views.borrow().len(), 2);
+        let b = vc.get_game_list_view(&systems[1]);
+        let game = systems[1].get_root_folder().get_children()[1].clone();
+        b.borrow_mut().set_cursor(&game, false);
+
+        // only the gamelist shown is made again, with its cursor
+        vc.reload_all(false);
+        assert_eq!(vc.game_list_views.borrow().len(), 1);
+        let b2 = vc.find_game_list_view(&systems[1]).unwrap();
+        assert!(!Rc::ptr_eq(&b, &b2));
+        assert!(b2.borrow_mut().get_cursor() == game);
+        assert!(same_component(&vc.get_current_view().unwrap(), &b2));
+
+        // the slide rollover counts the systems, not the views made
+        settings::set_string("TransitionStyle", "slide");
+        vc.go_to_game_list(&systems[2]);
+        vc.update(1000);
+        vc.go_to_next_game_list();
+        let a = vc.find_game_list_view(&systems[0]).unwrap();
+        assert_eq!(a.borrow().get_position(), Vec3::new(3840.0, 1440.0, 0.0));
+        vc.update(1000);
+        deinit();
+    }
+
+    #[test]
+    fn update_gamelists_rebuilds_everything() {
+        let env = setup();
+        // the systems of es_systems.cfg, loaded without the collection
+        // manager (its deinit needs its own tests' view double)
+        let home = crate::core::utils::file_system_util::get_home_path();
+        let system = |name: &str| {
+            format!(
+                "<system><name>{name}</name><fullname>{name}</fullname><path>{}/{name}</path>\
+                 <extension>.nes</extension><command>true</command><platform>{name}</platform>\
+                 <theme>{name}</theme></system>",
+                env.roms
+            )
+        };
+        std::fs::write(
+            format!("{home}/.emulationstation/es_systems.cfg"),
+            format!(
+                "<systemList>{}{}</systemList>",
+                system("nes"),
+                system("snes")
+            ),
+        )
+        .unwrap();
+        settings::set_string("CollectionSystemsAuto", "");
+        add_system(&env, "nes", &["a.nes"]);
+        let snes = add_system(&env, "snes", &["b.nes"]);
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        vc.go_to_system_view(&snes);
+        vc.go_to_game_list(&snes);
+        drop(vc);
+
+        // a new game
+        env.write("snes/c.nes", "");
+        settings::set_bool("ParseGamelistOnly", true);
+        reload_all_games(true);
+        window::flush_deferred();
+        let vc = get();
+        let state = vc.get_state();
+        assert_eq!(state.viewing, ViewMode::GameList);
+        let system = state.get_system();
+        assert_eq!(system.get_name(), "snes");
+        assert!(!Rc::ptr_eq(&system, &snes));
+        assert_eq!(system.get_root_folder().get_children().len(), 2);
+        // the settings changed for the reload are back
+        assert!(settings::get_bool("ParseGamelistOnly"));
+        settings::set_bool("ParseGamelistOnly", false);
+        deinit();
+        unload_systems();
+    }
+
     // Real gamelist views (need the collection manager) -----------------
 
     fn view_name(vc: &ViewController, system: &SystemDataRef) -> &'static str {
@@ -1895,8 +3074,13 @@ mod tests {
         settings::set_string("TransitionStyle", "instant");
         init();
         let vc = get();
+        // Batocera: the views are made when first shown
+        vc.preload();
+        assert!(vc.game_list_views.borrow().is_empty());
+        settings::set_bool("PreloadUI", true);
         vc.preload();
         assert_eq!(vc.game_list_views.borrow().len(), 3);
+        settings::set_bool("PreloadUI", false);
         vc.go_to_system_view(&systems[0]);
         // "a" in the system view enters the gamelist right after the input
         let gui = get_gui();
@@ -1926,7 +3110,9 @@ mod tests {
         assert!(Rc::ptr_eq(&sv.borrow().get_selected_system(), &systems[1]));
 
         // reloadAll keeps the cursors and the system selection
+        settings::set_bool("PreloadUI", true);
         vc.reload_all(false);
+        settings::set_bool("PreloadUI", false);
         let b3 = vc.get_game_list_view(&systems[1]);
         assert!(b3.borrow_mut().get_cursor() == game);
         assert!(!Rc::ptr_eq(&sv, &vc.get_system_list_view()));

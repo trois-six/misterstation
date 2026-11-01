@@ -10,11 +10,28 @@
 //! callback of the system info fade-out reads the selected system: it
 //! records the game count in a shared cell and the text is set right after
 //! the animations advanced in `update`, which is where ES's callback runs.
+//!
+//! # Batocera
+//!
+//! ES's rendering is kept; Batocera's behavior is added (see
+//! `docs/porting/batocera-views.md`):
+//! * transitions: `TransitionStyle` `auto` is the theme's system view
+//!   transition (`extraTransition`, the carousel's `defaultTransition`),
+//!   else `slide`; `fade & slide` plays ES's fade
+//!   ([`system_view_transition_style`]);
+//! * navigation (N5): L2 / R2 move by one system, up / down (left / right
+//!   on a vertical carousel, with `QuickSystemSelect`) and L1 / R1 jump to
+//!   the next manufacturer or hardware group (by ten without system
+//!   metadata), B opens a side bar listing the groups;
+//! * Y (F7): a quick search of every game (the "all games" collection),
+//!   a random system when that collection is off or on a long press;
+//! * the focused system's media folders are listed in the background.
 
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::rc::Rc;
 
+use crate::app::guis::gui_settings::{self, GuiSettings};
 use crate::app::system_data::{self, SystemData, SystemDataRef};
 use crate::app::views::gamelist::i_game_list_view::input_children;
 use crate::app::views::ui_mode_controller;
@@ -29,16 +46,125 @@ use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
 use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3};
+use crate::core::multi_state_input::{HOLD_TIME, MultiStateInput};
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font, font_size_large, font_size_small};
+use crate::core::resources::font::{
+    Alignment, Font, font_size_large, font_size_medium, font_size_small,
+};
 use crate::core::resources::resource_manager;
 use crate::core::sound::Sound;
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
-use crate::core::{input_manager, scripting, settings, window};
+use crate::core::{input_manager, power_saver, scripting, settings, window};
+
+/// Batocera's system view transition: `TransitionStyle`, where `auto` (or
+/// an empty value) is `theme_transition` (the theme's system view
+/// transition) when it is one of `instant`, `fade`, `slide`,
+/// `fade & slide`, else `slide`. ES's system view has no
+/// `fade & slide`: it plays the fade.
+pub fn system_view_transition_style(theme_transition: &str) -> String {
+    let mut transition_style = settings::get_string("TransitionStyle");
+    if transition_style.is_empty() || transition_style == "auto" {
+        transition_style = match theme_transition {
+            "instant" | "fade" | "slide" | "fade & slide" => theme_transition.to_owned(),
+            _ => "slide".to_owned(),
+        };
+    }
+    if transition_style == "fade & slide" {
+        transition_style = "fade".to_owned();
+    }
+    transition_style
+}
+
+/// `_moveCursorInRange`: `value` moved by `count` in a ring of `size`
+/// (Batocera bug fixed: a move of ten or more is wrapped only forward, a
+/// backward one could leave the range on short lists; neither moves now).
+fn move_cursor_in_range(value: &mut i32, count: i32, size: i32) {
+    if count.abs() >= size {
+        return;
+    }
+
+    *value = (*value + count).rem_euclid(size);
+}
+
+/// The system view's navigation groups (N5), from `SortSystems`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SystemGroup {
+    Letter,
+    Manufacturer,
+    Hardware,
+    Decade,
+}
+
+impl SystemGroup {
+    /// The grouping of the side bar for the current `SortSystems`, when
+    /// the systems have metadata.
+    fn for_navigation_bar() -> Option<Self> {
+        if !system_data::is_manufacturer_supported() {
+            return None;
+        }
+        match settings::get_string("SortSystems").as_str() {
+            "alpha" => Some(Self::Letter),
+            "manufacturer" | "subgroup" => Some(Self::Manufacturer),
+            "hardware" | "hardware-year" => Some(Self::Hardware),
+            "releaseDate" => Some(Self::Decade),
+            _ => None,
+        }
+    }
+
+    /// The grouping of the fast moves for the current `SortSystems`.
+    fn for_fast_moves() -> Option<Self> {
+        if !system_data::is_manufacturer_supported() {
+            return None;
+        }
+        match settings::get_string("SortSystems").as_str() {
+            "manufacturer" => Some(Self::Manufacturer),
+            "hardware" | "hardware-year" => Some(Self::Hardware),
+            _ => None,
+        }
+    }
+
+    /// The side bar's title.
+    fn title(self) -> &'static str {
+        match self {
+            Self::Letter => "GO TO LETTER",
+            Self::Manufacturer => "GO TO MANUFACTURER",
+            Self::Hardware => "GO TO HARDWARE",
+            Self::Decade => "GO TO DECADE",
+        }
+    }
+
+    /// The group of `system`.
+    fn key(self, system: &SystemData) -> String {
+        match self {
+            Self::Letter => {
+                if system.is_collection() {
+                    return "COLLECTIONS".to_owned();
+                }
+                system
+                    .get_full_name()
+                    .chars()
+                    .next()
+                    .map(|c| c.to_uppercase().collect())
+                    .unwrap_or_default()
+            }
+            Self::Manufacturer => system.get_system_metadata_or_default().manufacturer,
+            Self::Hardware => system.get_system_metadata_or_default().hardware_type,
+            Self::Decade => {
+                let year = system.get_system_metadata_or_default().release_year;
+                if year == 0 {
+                    "Unknown".to_owned()
+                } else {
+                    format!("{}'s", (year / 10) * 10)
+                }
+            }
+        }
+    }
+}
 
 // buffer values for scrolling velocity (left, stopped, right)
 const LOGO_BUFFERS_LEFT: [i32; 3] = [-5, -2, -1];
@@ -121,6 +247,12 @@ pub struct SystemView {
     /// Set by the finished callback of the system info fade-out (the game
     /// count it captured); served right after the animations advanced.
     info_text_pending: Rc<Cell<Option<u32>>>,
+
+    /// Batocera's `mExtraTransitionType`: the theme's system view
+    /// transition (empty for a RetroPie theme).
+    extra_transition: String,
+    /// Batocera's `mYButton`: quick search, random system on a long press.
+    y_button: MultiStateInput,
 }
 
 impl SystemView {
@@ -147,6 +279,8 @@ impl SystemView {
             view_needs_reload: true,
             showing: false,
             info_text_pending: Rc::new(Cell::new(None)),
+            extra_transition: String::new(),
+            y_button: MultiStateInput::new("y"),
         };
 
         s.set_size(
@@ -314,6 +448,165 @@ impl SystemView {
         self.get_selected().clone()
     }
 
+    /// Moves the cursor to the entry `index` (the side bar's choice).
+    pub fn select_index(&mut self, index: usize) {
+        if index < self.list.entries.len() {
+            self.stop_scrolling(false);
+            self.set_cursor_index(index);
+        }
+    }
+
+    /// Batocera's `moveSelectionBy(count)`: the cursor moved by `count`
+    /// entries, wrapping around.
+    fn move_selection_by(&mut self, count: i32) {
+        let n = self.list.entries.len() as i32;
+        if n == 0 || count == 0 {
+            return;
+        }
+        self.stop_scrolling(false);
+        let cursor = (self.list.cursor + count).rem_euclid(n);
+        self.set_cursor_index(cursor as usize);
+    }
+
+    /// Batocera's `moveCursorFast(forward)` (N5): the first system of the
+    /// next (or previous) manufacturer or hardware group when the systems
+    /// are sorted that way, else ten systems further.
+    fn move_cursor_fast(&self, forward: bool) -> i32 {
+        let cursor0 = self.list.cursor;
+        let mut cursor = cursor0;
+        let size = self.list.entries.len() as i32;
+        if cursor < 0 || cursor >= size {
+            return cursor;
+        }
+
+        let Some(group) = SystemGroup::for_fast_moves() else {
+            move_cursor_in_range(&mut cursor, if forward { 10 } else { -10 }, size);
+            return cursor;
+        };
+
+        let keys: Vec<String> = self
+            .list
+            .entries
+            .iter()
+            .map(|e| group.key(&e.object))
+            .collect();
+        let key = |i: i32| &keys[i as usize];
+
+        let direction = if forward { 1 } else { -1 };
+        let mut man = key(cursor0).clone();
+        move_cursor_in_range(&mut cursor, direction, size);
+        while cursor != cursor0 && *key(cursor) == man {
+            move_cursor_in_range(&mut cursor, direction, size);
+        }
+
+        if !forward && cursor != cursor0 {
+            // Find first item
+            man = key(cursor).clone();
+            while cursor != cursor0 && *key(cursor) == man {
+                move_cursor_in_range(&mut cursor, -1, size);
+            }
+            move_cursor_in_range(&mut cursor, 1, size);
+        }
+        cursor
+    }
+
+    /// Batocera's `showQuickSearch()` (F7): searches every game (the
+    /// "all games" collection's gamelist, filtered by the text).
+    fn show_quick_search(all: SystemDataRef) {
+        let update_val = Rc::new(move |new_val: &str| {
+            {
+                let mut index = all.get_index().borrow_mut();
+                index.reset_filters();
+                index.set_text_filter(new_val, false);
+            }
+            let all = all.clone();
+            // the popup is handling this input
+            window::defer(move || {
+                let vc = view_controller::get();
+                vc.reload_game_list_view_for(&all, false);
+                vc.go_to_game_list(&all);
+            });
+        });
+        let popup =
+            gui_component::make(GuiTextEditPopup::new("QUICK SEARCH", "", update_val, false));
+        // the window tells the GUIs below (this view) that it is covered:
+        // after this input
+        window::defer(move || window::push_gui(popup));
+    }
+
+    /// Batocera's `showNavigationBar()` (N5): a side bar listing the
+    /// groups of the visible systems (letter, manufacturer, hardware or
+    /// decade, after `SortSystems`); choosing one moves to its first
+    /// system. False when the systems have no such grouping.
+    fn show_navigation_bar(&mut self) -> bool {
+        let Some(group) = SystemGroup::for_navigation_bar() else {
+            return false;
+        };
+
+        self.stop_scrolling(false);
+
+        let mut gs = GuiSettings::new_with_button(group.title(), "-----", None);
+        let gs_id = gs.id();
+
+        let keys: Vec<String> = self
+            .list
+            .entries
+            .iter()
+            .map(|e| group.key(&e.object))
+            .collect();
+        let sel = keys
+            .get(self.list.cursor as usize)
+            .cloned()
+            .unwrap_or_default();
+
+        let mut man = "*-*";
+        for (idx, mf) in keys.iter().enumerate() {
+            if man != mf.as_str() {
+                let names: Vec<&str> = self
+                    .list
+                    .entries
+                    .iter()
+                    .zip(&keys)
+                    .filter(|(_, k)| *k == mf)
+                    .map(|(e, _)| e.object.get_full_name())
+                    .collect();
+
+                let func: Rc<dyn Fn()> = Rc::new(move || {
+                    view_controller::get()
+                        .get_system_list_view()
+                        .borrow_mut()
+                        .select_index(idx);
+                    // the side bar is handling this input
+                    window::defer(move || gui_settings::delete_gui(gs_id));
+                });
+                gs.add_with_description(mf, &names.join(", "), None, Some(func), sel == *mf, false);
+
+                man = mf;
+            }
+        }
+
+        let (sw, sh) = (
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+        let font = Font::get(font_size_medium() as i32, Font::get_default_path());
+        let w = (sw * 0.5)
+            .min(font.size_text("S", 1.5).x * 31.0)
+            .max(sw / 3.0);
+        {
+            let menu = gs.menu().clone();
+            let mut menu = menu.borrow_mut();
+            menu.set_size(w, sh);
+            menu.set_position(0.0, 0.0, 0.0);
+        }
+
+        let gs = gui_component::make(gs);
+        // the window tells the GUIs below (this view) that it is covered:
+        // after this input
+        window::defer(move || window::push_gui(gs));
+        true
+    }
+
     /// `onThemeChanged(theme)`.
     pub fn on_theme_changed(&mut self, _theme: &Rc<ThemeData>) {
         log::debug!("SystemView::onThemeChanged()");
@@ -375,6 +668,7 @@ impl SystemView {
         log::debug!("SystemView::getViewElements()");
 
         self.get_default_elements();
+        self.extra_transition.clear();
 
         if !theme.has_view("system") {
             return;
@@ -382,6 +676,16 @@ impl SystemView {
 
         if let Some(carousel_elem) = theme.get_element("system", "systemcarousel", "carousel") {
             self.get_carousel_from_theme(carousel_elem);
+            // Batocera: <carousel><defaultTransition>
+            if carousel_elem.has("defaultTransition") {
+                self.extra_transition = carousel_elem.get_string("defaultTransition").to_owned();
+            }
+        }
+        // Batocera: <view name="system" extraTransition="...">
+        if let Some(info) = theme.view_info("system") {
+            if !info.extra_transition.is_empty() {
+                self.extra_transition = info.extra_transition.clone();
+            }
         }
 
         if theme.get_element("system", "systemInfo", "text").is_some() {
@@ -784,6 +1088,12 @@ impl IListComponent for SystemView {
     }
 
     fn on_cursor_changed(&mut self, _state: CursorState) {
+        // Batocera (V14): the focused system's media folders are listed in
+        // the background
+        if let Some(entry) = self.list.entries.get(self.list.cursor as usize) {
+            entry.object.preload_media_listings();
+        }
+
         // update help style
         self.update_help_prompts();
 
@@ -810,7 +1120,7 @@ impl IListComponent for SystemView {
         self.base.cancel_animation(1);
         self.base.cancel_animation(2);
 
-        let transition_style = settings::get_string("TransitionStyle");
+        let transition_style = system_view_transition_style(&self.extra_transition);
         let go_fast = transition_style == "instant";
         let info_start_opacity = f32::from(self.system_info.borrow().get_opacity()) / 255.0;
 
@@ -861,7 +1171,9 @@ impl IListComponent for SystemView {
             return;
         }
 
-        let move_carousel = settings::get_bool("MoveCarousel");
+        // Batocera: the instant power saver does not move the carousel
+        let move_carousel = settings::get_bool("MoveCarousel")
+            && settings::get_string("PowerSaverMode") != "instant";
         let cam_offset = self.cam_offset.clone();
         let extras_cam_offset = self.extras_cam_offset.clone();
         let anim: Box<dyn Animation> = if transition_style == "fade" {
@@ -954,7 +1266,65 @@ impl GuiComponent for SystemView {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        // Batocera (F7): Y searches every game
+        if self.y_button.is_short_pressed(config, input) {
+            // Quick search needs the "all games" collection: when the user
+            // disabled it, a random system instead
+            let all = system_data::system_vector()
+                .into_iter()
+                .find(|s| s.is_collection() && s.get_name() == "all");
+            match all {
+                Some(all) => Self::show_quick_search(all),
+                None => {
+                    if let Some(system) = SystemData::get_random_system() {
+                        self.set_cursor_system(&system);
+                    }
+                }
+            }
+            return true;
+        }
+        if self.y_button.is_held() && input.value != 0 {
+            // the long press needs an update once the hold time is over
+            power_saver::wake_in(HOLD_TIME);
+        }
+
         if input.value != 0 {
+            // Batocera (N5): L2 / R2 by one, fast moves by group
+            let vertical = matches!(
+                self.carousel.r#type,
+                CarouselType::Vertical | CarouselType::VerticalWheel
+            );
+            if config.is_mapped_like("lefttrigger", input) {
+                self.move_selection_by(-1);
+                return true;
+            }
+            if config.is_mapped_like("righttrigger", input) {
+                self.move_selection_by(1);
+                return true;
+            }
+            let quick = settings::get_bool("QuickSystemSelect");
+            let (fast_next, fast_prev) = if vertical {
+                ("right", "left")
+            } else {
+                ("down", "up")
+            };
+            let forward = if (quick && config.is_mapped_like(fast_next, input))
+                || config.is_mapped_like("rightshoulder", input)
+            {
+                Some(true)
+            } else if (quick && config.is_mapped_like(fast_prev, input))
+                || config.is_mapped_like("leftshoulder", input)
+            {
+                Some(false)
+            } else {
+                None
+            };
+            if let Some(forward) = forward {
+                let cursor = self.move_cursor_fast(forward);
+                self.move_selection_by(cursor - self.list.cursor);
+                return true;
+            }
+
             if config.get_device_id() == DEVICE_KEYBOARD
                 && input.value != 0
                 && input.id == SDLK_r
@@ -1005,6 +1375,10 @@ impl GuiComponent for SystemView {
                 }
                 return true;
             }
+            // Batocera (N5): the navigation bar
+            if config.is_mapped_to("b", input) && self.show_navigation_bar() {
+                return true;
+            }
         } else {
             if config.is_mapped_like("left", input)
                 || config.is_mapped_like("right", input)
@@ -1033,6 +1407,13 @@ impl GuiComponent for SystemView {
     }
 
     fn update(&mut self, delta_time: i32) {
+        // Batocera: a long press on Y selects a random system
+        if self.y_button.is_long_pressed(delta_time) {
+            if let Some(system) = SystemData::get_random_system() {
+                self.set_cursor_system(&system);
+            }
+        }
+
         self.list_update(delta_time);
         // GuiComponent::update
         self.base.update_self(delta_time);
@@ -1256,8 +1637,11 @@ mod tests {
         assert_eq!(v.cam_offset(), 2.0);
         assert_eq!(v.system_info().borrow().text(), "CONFIGURATION");
 
-        // up / down do nothing on a horizontal carousel
+        // up / down do nothing on a horizontal carousel (ES; Batocera's
+        // QuickSystemSelect makes them fast moves)
+        settings::set_bool("QuickSystemSelect", false);
         assert!(!v.input(&config, key("up", 1)));
+        settings::set_bool("QuickSystemSelect", true);
         // the info bar fades back in after 2 s
         v.update(2000);
         v.update(300);
@@ -1320,5 +1704,239 @@ mod tests {
         v.on_show();
         v.render(&Transform::IDENTITY);
         assert!(!env.rec.frame().is_empty());
+    }
+
+    // Batocera --------------------------------------------------------------
+
+    #[test]
+    fn transition_style_of_the_system_view() {
+        let _env = setup();
+        for (style, theme, expected) in [
+            ("auto", "", "slide"),
+            ("", "", "slide"),
+            ("auto", "fade", "fade"),
+            ("auto", "fade & slide", "fade"),
+            ("auto", "instant", "instant"),
+            ("auto", "bogus", "slide"),
+            ("fade & slide", "", "fade"),
+            ("fade", "slide", "fade"),
+            ("instant", "", "instant"),
+        ] {
+            settings::set_string("TransitionStyle", style);
+            assert_eq!(
+                system_view_transition_style(theme),
+                expected,
+                "{style} {theme}"
+            );
+        }
+    }
+
+    #[test]
+    fn theme_transitions_of_a_batocera_theme() {
+        let env = setup();
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"system\" extraTransition=\"instant\">\
+             <carousel name=\"systemcarousel\"><defaultTransition>fade</defaultTransition></carousel>\
+             </view></theme>",
+        );
+        add_system(&env, "nes", &["a.nes"]);
+        let v = SystemView::new();
+        // the view's extraTransition wins over the carousel's
+        assert_eq!(v.extra_transition, "instant");
+        // a RetroPie theme has none
+        crate::app::system_data::with_system_vector(Vec::clear);
+        env.write("snes/theme.xml", &theme(""));
+        add_system(&env, "snes", &["a.nes"]);
+        assert_eq!(SystemView::new().extra_transition, "");
+    }
+
+    #[test]
+    fn cursor_moves_in_range() {
+        let mut v = 1;
+        move_cursor_in_range(&mut v, -3, 5);
+        assert_eq!(v, 3);
+        move_cursor_in_range(&mut v, 4, 5);
+        assert_eq!(v, 2);
+        // a move of the list's size or more: no move (Batocera wrapped the
+        // backward ones out of range)
+        move_cursor_in_range(&mut v, -10, 5);
+        assert_eq!(v, 2);
+        move_cursor_in_range(&mut v, 10, 5);
+        assert_eq!(v, 2);
+    }
+
+    #[test]
+    fn triggers_and_fast_moves_without_metadata() {
+        let env = setup();
+        for i in 0..12 {
+            add_system(&env, &format!("s{i:02}"), &["a.nes"]);
+        }
+        let mut v = SystemView::new();
+        let config = keyboard();
+        let key13 = |value| {
+            Input::new(
+                DEVICE_KEYBOARD,
+                crate::core::input_config::InputType::Key,
+                13,
+                value,
+                true,
+            )
+        };
+        let key14 = |value| {
+            Input::new(
+                DEVICE_KEYBOARD,
+                crate::core::input_config::InputType::Key,
+                14,
+                value,
+                true,
+            )
+        };
+        config.map_input("lefttrigger", key13(1));
+        config.map_input("righttrigger", key14(1));
+
+        // L2 / R2: one system
+        assert!(v.input(&config, key14(1)));
+        assert_eq!(v.list.cursor, 1);
+        assert!(v.input(&config, key13(1)));
+        assert!(v.input(&config, key13(1)));
+        assert_eq!(v.list.cursor, 11);
+
+        // down / R1: ten systems on, up / L1: ten back
+        assert!(v.input(&config, key("down", 1)));
+        assert_eq!(v.list.cursor, 9);
+        assert!(v.input(&config, key("leftshoulder", 1)));
+        assert_eq!(v.list.cursor, 11);
+        assert!(v.input(&config, key("rightshoulder", 1)));
+        assert_eq!(v.list.cursor, 9);
+        assert!(v.input(&config, key("up", 1)));
+        assert_eq!(v.list.cursor, 11);
+
+        // without QuickSystemSelect, up and down are ES's (nothing)
+        settings::set_bool("QuickSystemSelect", false);
+        assert!(!v.input(&config, key("down", 1)));
+        assert_eq!(v.list.cursor, 11);
+        settings::set_bool("QuickSystemSelect", true);
+
+        // B: no navigation bar without system metadata
+        assert!(!v.input(&config, key("b", 1)));
+    }
+
+    #[test]
+    fn manufacturer_groups_and_the_navigation_bar() {
+        let env = setup();
+        for name in ["nes", "snes", "md", "sms", "pce"] {
+            env.write(&format!("{name}/a.nes"), "");
+        }
+        let maker = |m: &str| format!("<manufacturer>{m}</manufacturer>");
+        let (nintendo, sega, nec) = (maker("Nintendo"), maker("Sega"), maker("NEC"));
+        settings::set_string("SortSystems", "manufacturer");
+        load_systems(
+            &env,
+            &[
+                ("nes", &nintendo),
+                ("snes", &nintendo),
+                ("md", &sega),
+                ("sms", &sega),
+                ("pce", &nec),
+            ],
+        );
+        assert!(system_data::is_manufacturer_supported());
+        crate::app::guis::gui_settings::test_util::clear_stack();
+        view_controller::init();
+        let vc = view_controller::get();
+        let first = system_data::system_vector()[0].clone();
+        vc.go_to_system_view(&first);
+        let sv = vc.get_system_list_view();
+        let makers: Vec<String> = sv
+            .borrow()
+            .entries()
+            .iter()
+            .map(|e| e.object.get_system_metadata().manufacturer.clone())
+            .collect();
+        // grouped by manufacturer
+        assert_eq!(makers, ["Nintendo", "Nintendo", "Sega", "Sega", "NEC"]);
+
+        let config = keyboard();
+        let cursor = || sv.borrow().list.cursor;
+        // down: the first system of the next manufacturer
+        assert!(sv.borrow_mut().input(&config, key("down", 1)));
+        assert_eq!(cursor(), 2);
+        assert!(sv.borrow_mut().input(&config, key("down", 1)));
+        assert_eq!(cursor(), 4);
+        // up: the first system of the previous one
+        assert!(sv.borrow_mut().input(&config, key("up", 1)));
+        assert_eq!(cursor(), 2);
+        sv.borrow_mut().select_index(1);
+        assert!(sv.borrow_mut().input(&config, key("up", 1)));
+        assert_eq!(cursor(), 4);
+        // R1 from the last group wraps to the first
+        assert!(sv.borrow_mut().input(&config, key("rightshoulder", 1)));
+        assert_eq!(cursor(), 0);
+
+        // B: the side bar, one entry per manufacturer, the current one
+        // selected; choosing one moves there and closes it
+        let stack = window::get_gui_stack_size();
+        assert!(sv.borrow_mut().input(&config, key("b", 1)));
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), stack + 1);
+        let top = window::peek_gui().unwrap();
+        {
+            let top = top.borrow();
+            let gs = top.as_any().downcast_ref::<GuiSettings>().unwrap();
+            let menu = gs.menu().borrow();
+            assert_eq!(menu.list().borrow().size(), 3);
+            assert_eq!(menu.get_size().y, 720.0);
+            assert_eq!(menu.get_position(), Vec3::ZERO);
+        }
+        // down then A: Sega
+        window::input(&config, key("down", 1));
+        window::input(&config, key("down", 0));
+        window::input(&config, key("a", 1));
+        window::input(&config, key("a", 0));
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), stack);
+        assert_eq!(cursor(), 2);
+
+        view_controller::deinit();
+        window::flush_deferred();
+        unload_systems();
+        settings::set_string("SortSystems", "");
+    }
+
+    #[test]
+    fn y_searches_every_game_or_picks_a_random_system() {
+        let env = setup();
+        add_system(&env, "nes", &["a.nes"]);
+        add_system(&env, "snes", &["b.nes"]);
+        let mut v = SystemView::new();
+        let config = keyboard();
+
+        // no "all games" collection: a random system on release
+        crate::app::guis::gui_settings::test_util::clear_stack();
+        assert!(!v.input(&config, key("y", 1)));
+        assert!(v.input(&config, key("y", 0)));
+        assert_eq!(window::get_gui_stack_size(), 0);
+
+        // a long press: a random system, the release does nothing
+        v.input(&config, key("y", 1));
+        v.update(HOLD_TIME);
+        assert!(!v.input(&config, key("y", 0)));
+
+        // with the collection: the quick search popup
+        let all = SystemData::new(
+            "all",
+            "all games",
+            Rc::new(crate::app::system_data::SystemEnvironmentData::default()),
+            "auto-allgames",
+            true,
+        );
+        crate::app::system_data::with_system_vector(|s| s.push(all));
+        v.input(&config, key("y", 1));
+        assert!(v.input(&config, key("y", 0)));
+        window::flush_deferred();
+        let top = window::peek_gui().unwrap();
+        assert!(top.borrow().as_any().is::<GuiTextEditPopup>());
+        crate::app::guis::gui_settings::test_util::clear_stack();
     }
 }
