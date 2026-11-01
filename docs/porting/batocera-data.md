@@ -90,7 +90,12 @@ Batocera replaced them by `arcaderoms.xml` and `gamesdb.xml`[^bato-mamenames];
 here the three lookups ES has are merged:
 
 * for a set ES's files know (in any of the three), ES's answer: the
-  differential tests against the reference ES build are unchanged;
+  differential tests against the reference ES build are unchanged. ES's
+  files are not entirely sorted, so ES's binary search misses some names
+  they list (`tms5220` is not a device for ES): whether a name is listed
+  is checked exactly, through a sorted index of the three lists built on
+  the first miss (~200 KB, a few ms), and ES's (quirky) answer kept for
+  every listed name;
 * for any other set (MAME sets newer than ES's list, the `arcade` games
   of `gamesdb.xml`, or a setup without ES's files), Batocera's: display
   name (`arcaderoms.xml`, then `gamesdb.xml`), BIOS and device flags.

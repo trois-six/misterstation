@@ -56,6 +56,11 @@ pub struct MameNames {
     name_pairs: Vec<NamePair>,
     mame_bioses: Vec<String>,
     mame_devices: Vec<String>,
+    /// Every name of the three lists, sorted (positions: list in the two
+    /// high bits, index in the list), built on the first lookup ES's
+    /// binary search misses: ES's files are not entirely sorted, so the
+    /// search misses names they list.
+    known: Option<Vec<u32>>,
 }
 
 /// `MameNames::sInstance`.
@@ -82,7 +87,7 @@ pub fn deinit() {
 
 /// `MameNames::getInstance()` for the duration of `f` (created on first
 /// use like ES).
-fn with<R>(f: impl FnOnce(&MameNames) -> R) -> R {
+fn with<R>(f: impl FnOnce(&mut MameNames) -> R) -> R {
     let mut instance = instance();
     f(instance.get_or_insert_with(MameNames::new))
 } // getInstance
@@ -244,10 +249,36 @@ impl MameNames {
 
     /// Whether ES's files know `name` (a game, BIOS or device set): ES's
     /// answers are kept for these sets.
-    fn knows(&self, name: &str) -> bool {
-        self.find_pair(name).is_some()
+    fn knows(&mut self, name: &str) -> bool {
+        if self.find_pair(name).is_some()
             || Self::find(&self.mame_bioses, name)
             || Self::find(&self.mame_devices, name)
+        {
+            return true;
+        }
+        if self.known.is_none() {
+            let mut known: Vec<u32> = (0..self.name_pairs.len() as u32)
+                .chain((0..self.mame_bioses.len() as u32).map(|i| 1 << 30 | i))
+                .chain((0..self.mame_devices.len() as u32).map(|i| 2 << 30 | i))
+                .collect();
+            known.sort_unstable_by(|&a, &b| self.known_name(a).cmp(self.known_name(b)));
+            self.known = Some(known);
+        }
+        self.known
+            .as_deref()
+            .unwrap_or_default()
+            .binary_search_by(|&k| self.known_name(k).cmp(name))
+            .is_ok()
+    }
+
+    /// The name at a position of [`MameNames::known`].
+    fn known_name(&self, position: u32) -> &str {
+        let index = (position & ((1 << 30) - 1)) as usize;
+        match position >> 30 {
+            0 => &self.name_pairs[index].mame_name,
+            1 => &self.mame_bioses[index],
+            _ => &self.mame_devices[index],
+        }
     }
 
     /// `isBios`.
@@ -802,6 +833,11 @@ mod tests {
         assert_eq!(names.get_real_name("c"), "C");
         // ES quirk: "b" is out of order and is not found.
         assert_eq!(names.get_real_name("b"), "b");
+        // but ES's files list it: the Batocera databases do not answer
+        let mut names = names;
+        assert!(names.knows("b"));
+        assert!(names.knows("c"));
+        assert!(!names.knows("d"));
         assert!(MameNames::find(&["a".into(), "b".into()], "b"));
         assert!(!MameNames::find(&[], "b"));
     }
@@ -977,6 +1013,9 @@ mod tests {
         assert_eq!(get_real_name("005a"), "005 (earlier version?)");
         assert!(is_bios("neogeo"));
         assert!(is_device("24c01"));
+        // listed out of order in mamedevices.xml: ES does not find it, and
+        // neither does the merged lookup (arcaderoms.xml has it)
+        assert!(!is_device("tms5220"));
         // unknown to ES: Batocera's
         assert_eq!(get_real_name("100doors"), "100 doors");
         assert_eq!(
