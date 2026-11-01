@@ -1,8 +1,18 @@
 //! Port of `es-app/src/PlatformId.{h,cpp}` (`PlatformIds`): the platforms
 //! a system can declare in `es_systems.cfg` (`<platform>`), used by the
 //! scrapers and for MAME name translation.
+//!
+//! Batocera's extended platform list (D32) is added without changing ES's:
+//! ES's ids keep their numbers (`PlatformCount` is still ES's count) and
+//! the platforms only Batocera knows are numbered after it; ES's names
+//! keep their ids and their exact, case-sensitive match
+//! ([`get_platform_id`]), Batocera's names are looked up after them, and
+//! [`get_platform_id_ignore_case`] is Batocera's lower-cased lookup used
+//! for `es_systems.cfg`. [`ARCADE_SYSTEMS`] is Batocera's table of arcade
+//! boards (ScreenScraper system ids).
 
-/// `PlatformIds::PlatformId` (same numbering as ES).
+/// `PlatformIds::PlatformId` (same numbering as ES, Batocera's additions
+/// after `PlatformCount`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u32)]
 pub enum PlatformId {
@@ -97,6 +107,86 @@ pub enum PlatformId {
 
     PlatformIgnore, // do not allow scraping for this system
     PlatformCount,
+
+    // Batocera's platforms ES does not have (numbered after ES's count)
+    Actionmax,
+    Msx2,
+    Msx2Plus,
+    MsxTurboR,
+    Nintendo64DiskDrive,
+    SuperGameBoy,
+    SegaChihiro,
+    SegaPico,
+    Quake,
+    Supergrafx,
+    Amigacd32,
+    Amigacdtv,
+    Atomiswave,
+    Cavestory,
+    Gx4000,
+    Lutro,
+    Moonlight,
+    Mrboom,
+    Sonic,
+    Cannonball,
+    Naomi,
+    Prboom,
+    Satellaview,
+    Sufamiturbo,
+    Model3,
+    Imageviewer,
+    Gp32,
+    VtechSocrates,
+    Visualpinball,
+    Futurepinball,
+    PioneerLaseractive,
+    J2me,
+    ElektronikaBk,
+    Oricatmos,
+    Uzebox,
+    Apple2gs,
+    Spectravideo,
+    Palmos,
+    WataraSupervision,
+    Vic20,
+    CassetteVision,
+    SuperCassetteVision,
+    Easyrpg,
+    CommodorePet,
+    CommodorePlus4,
+    Commodore16,
+    AcornAtom,
+    AcornElectron,
+    NokiaNgage,
+    Astrocade,
+    Archimedes,
+    Adam,
+    PhilipsCdi,
+    SuperNintendoMsu1,
+    FujitsuFm7,
+    CasioPv1000,
+    CasioLoopy,
+    TigerGamecom,
+    EntexAdventureVision,
+    EmersonArcadia2001,
+    LcdGames,
+    VtechCreativision,
+    VtechVsmile,
+    Arduboy,
+    Vc4000,
+    Gamate,
+    HartungGameMaster,
+    CreatonicMegaDuck,
+    FuntechSuperACan,
+    TomyTutor,
+    ApfMp1000,
+    CamputerLynx,
+    EpochGamepocket,
+    Wasm4,
+    Vircon32,
+    TandyVis,
+    Lowresnx,
+    Teknoparrot,
 }
 
 use PlatformId::*;
@@ -287,8 +377,116 @@ const PLATFORM_NAMES: [&str; PlatformCount as usize + 1] = [
     "invalid",
 ];
 
+/// Batocera's platform names ES does not have, sorted by name (byte
+/// order, checked by a test). The first name of each Batocera-only id is
+/// its [`get_platform_name`]; the others are aliases, some of them of ES's
+/// ids (`megacd`, `jaguar`, `xegs`...). Not reproduced: Batocera maps
+/// `bbcmicro` to a second BBC Micro id (ES's name keeps ES's id) and
+/// `windows` to Moonlight.
+const BATOCERA_NAMES: &[(&str, PlatformId)] = &[
+    ("3ds", Nintendo3ds),
+    ("actionmax", Actionmax),
+    ("adam", Adam),
+    ("advision", EntexAdventureVision),
+    ("amigacd32", Amigacd32),
+    ("amigacdtv", Amigacdtv),
+    ("apfm1000", ApfMp1000),
+    ("apple2gs", Apple2gs),
+    ("arcadia", EmersonArcadia2001),
+    ("archimedes", Archimedes),
+    ("arduboy", Arduboy),
+    ("astrocade", Astrocade),
+    ("astrocde", Astrocade),
+    ("atom", AcornAtom),
+    ("atomiswave", Atomiswave),
+    ("bbc", BbcMicro),
+    ("bk", ElektronikaBk),
+    ("c16", Commodore16),
+    ("c20", Vic20),
+    ("camplynx", CamputerLynx),
+    ("cannonball", Cannonball),
+    ("cassettevision", CassetteVision),
+    ("cavestory", Cavestory),
+    ("cdi", PhilipsCdi),
+    ("chihiro", SegaChihiro),
+    ("cpet", CommodorePet),
+    ("cplus4", CommodorePlus4),
+    ("creativision", VtechCreativision),
+    ("crvision", VtechCreativision),
+    ("easyrpg", Easyrpg),
+    ("electron", AcornElectron),
+    ("fm7", FujitsuFm7),
+    ("fpinball", Futurepinball),
+    ("gamate", Gamate),
+    ("gamecom", TigerGamecom),
+    ("gamepock", EpochGamepocket),
+    ("gb2players", GameBoy),
+    ("gbc2players", GameBoyColor),
+    ("gmaster", HartungGameMaster),
+    ("gp32", Gp32),
+    ("gx4000", Gx4000),
+    ("imageviewer", Imageviewer),
+    ("j2me", J2me),
+    ("jaguar", AtariJaguar),
+    ("laseractive", PioneerLaseractive),
+    ("lcdgames", LcdGames),
+    ("loopy", CasioLoopy),
+    ("lowresnx", Lowresnx),
+    ("lutro", Lutro),
+    ("megacd", SegaCd),
+    ("megaduck", CreatonicMegaDuck),
+    ("model3", Model3),
+    ("moonlight", Moonlight),
+    ("mrboom", Mrboom),
+    ("msx2", Msx2),
+    ("msx2+", Msx2Plus),
+    ("msx2turbor", MsxTurboR),
+    ("multivision", SegaSg1000),
+    ("n64dd", Nintendo64DiskDrive),
+    ("naomi", Naomi),
+    ("ngage", NokiaNgage),
+    ("o2em", VideopacOdyssey2),
+    ("odyssey2", VideopacOdyssey2),
+    ("oric", Oricatmos),
+    ("oricatmos", Oricatmos),
+    ("palm", Palmos),
+    ("pcarcade", Teknoparrot),
+    ("pet", CommodorePet),
+    ("pico", SegaPico),
+    ("prboom", Prboom),
+    ("pv1000", CasioPv1000),
+    ("satellaview", Satellaview),
+    ("scv", SuperCassetteVision),
+    ("sg1000", SegaSg1000),
+    ("sgb", SuperGameBoy),
+    ("snes-msu1", SuperNintendoMsu1),
+    ("socrates", VtechSocrates),
+    ("sonicretro", Sonic),
+    ("spectravideo", Spectravideo),
+    ("sufami", Sufamiturbo),
+    ("supergrafx", Supergrafx),
+    ("supervision", WataraSupervision),
+    ("supracan", FuntechSuperACan),
+    ("teknoparrot", Teknoparrot),
+    ("thomson", ThomsonMoto),
+    ("ti99_4a", Ti99),
+    ("tutor", TomyTutor),
+    ("tyrquake", Quake),
+    ("uzebox", Uzebox),
+    ("vc4000", Vc4000),
+    ("vic20", Vic20),
+    ("vircon32", Vircon32),
+    ("vis", TandyVis),
+    ("vpinball", Visualpinball),
+    ("vsmile", VtechVsmile),
+    ("wasm4", Wasm4),
+    ("watara", WataraSupervision),
+    ("xegs", AtariXe),
+];
+
 /// `getPlatformId(const char* str)`: exact (case-sensitive) name match,
-/// `PlatformUnknown` when none (`"invalid"` is never matched).
+/// `PlatformUnknown` when none (`"invalid"` is never matched). ES's names
+/// first (ES's result for every name ES knows), then Batocera's.
 pub fn get_platform_id(str: &str) -> PlatformId {
     for i in 1..PlatformCount as usize {
         if PLATFORM_NAMES[i] == str {
@@ -296,12 +494,109 @@ pub fn get_platform_id(str: &str) -> PlatformId {
         }
     }
 
-    PlatformUnknown
+    BATOCERA_NAMES
+        .binary_search_by(|(name, _)| (*name).cmp(str))
+        .map_or(PlatformUnknown, |i| BATOCERA_NAMES[i].1)
+}
+
+/// Batocera's `getPlatformId`: the name is matched lower-cased (`NES` is
+/// `nes`). Used for the `<platform>` lists of `es_systems.cfg`.
+pub fn get_platform_id_ignore_case(str: &str) -> PlatformId {
+    match get_platform_id(str) {
+        PlatformUnknown if str.bytes().any(|b| b.is_ascii_uppercase()) => {
+            get_platform_id(&str.to_ascii_lowercase())
+        }
+        id => id,
+    }
 }
 
 /// `getPlatformName(PlatformId id)`.
 pub fn get_platform_name(id: PlatformId) -> &'static str {
-    PLATFORM_NAMES[id as usize]
+    if id <= PlatformCount {
+        return PLATFORM_NAMES[id as usize];
+    }
+
+    // a Batocera-only id: its first name
+    BATOCERA_NAMES
+        .iter()
+        .find(|(_, i)| *i == id)
+        .map_or("unknown", |(name, _)| name)
+}
+
+/// Batocera's `ArcadeSystems`: arcade boards by ScreenScraper system id,
+/// as `(id, short name, display name)`, sorted by id.
+pub const ARCADE_SYSTEMS: &[(u16, &str, &str)] = &[
+    (6, "cps1", "CPS-1"),
+    (7, "cps2", "CPS-2"),
+    (8, "cps3", "CPS-3"),
+    (35, "aae", "Another Arcade Emulator"),
+    (47, "cave", "Cave"),
+    (49, "daphne", "Daphne"),
+    (53, "atomiswave", "Atomiswave"),
+    (54, "model2", "Sega Model 2"),
+    (55, "model3", "Sega Model 3"),
+    (56, "naomi", "Naomi"),
+    (68, "neogeomvs", "Neo-Geo MVS"), // MVS
+    (69, "segastv", "Sega ST-V"),
+    (112, "taitox", "Taito Type X"),
+    (142, "neogeo", "Neo-Geo"),
+    (147, "sega", "Sega"),
+    (148, "irem", "Irem"),
+    (149, "seta", "Seta"),
+    (150, "midway", "Midway"),
+    (151, "capcom", "Capcom"),
+    (152, "eighting", "Eighting/Raizing"),
+    (153, "tecmo", "Tecmo"),
+    (154, "snk", "SNK"),
+    (155, "namco", "Namco"),
+    (156, "namco22", "Namco System 22"),
+    (157, "taito", "Taito"),
+    (158, "konami", "Konami"),
+    (159, "jaleco", "Jaleco"),
+    (160, "atari", "Atari"),
+    (161, "nintendo", "Nintendo"),
+    (162, "dataeast", "Data East"),
+    (163, "nmk", "NMK"),
+    (164, "sammy", "Sammy"),
+    (165, "exidy", "Exidy"),
+    (166, "acclaim", "Acclaim"),
+    (167, "psikyo", "Psikyo"),
+    (169, "technos", "Technos"),
+    (170, "alg", "American Laser Games"),
+    (173, "dynax", "Dynax"),
+    (174, "kaneko", "Kaneko"),
+    (175, "vsc", "Video System Co."),
+    (176, "igs", "IGS"),
+    (177, "comad", "Comad"),
+    (178, "amcoe", "Amcoe"),
+    (179, "centurye", "Century Electronics"),
+    (180, "nichibutsu", "Nichibutsu"),
+    (181, "visco", "Visco"),
+    (182, "alphadenshi", "Alpha Denshi Co."),
+    (183, "coleco", "Coleco"),
+    (184, "playchoice", "PlayChoice"),
+    (185, "atlus", "Atlus"),
+    (186, "banpresto", "Banpresto"),
+    (187, "semicom", "SemiCom"),
+    (188, "universal", "Universal"),
+    (189, "mitchell", "Mitchell"),
+    (190, "seibukaihatsu", "Seibu Kaihatsu"),
+    (191, "toaplan", "Toaplan"),
+    (192, "cinematronics", "Cinematronics"),
+    (193, "incredibletech", "Incredible Technologies"),
+    (194, "gaelco", "Gaelco"),
+    (195, "megatech", "Mega-Tech"),
+    (196, "megaplay", "Mega-Play"),
+    (209, "gottlieb", "Gottlieb"),
+];
+
+/// The arcade board of a ScreenScraper system id: `(short name, display
+/// name)`.
+pub fn get_arcade_system(id: u16) -> Option<(&'static str, &'static str)> {
+    ARCADE_SYSTEMS
+        .binary_search_by_key(&id, |(i, _, _)| *i)
+        .ok()
+        .map(|i| (ARCADE_SYSTEMS[i].1, ARCADE_SYSTEMS[i].2))
 }
 
 #[cfg(test)]
@@ -328,6 +623,48 @@ mod tests {
         }
         assert_eq!(get_platform_name(PlatformUnknown), "unknown");
         assert_eq!(get_platform_name(PlatformCount), "invalid");
+    }
+
+    #[test]
+    fn batocera_names() {
+        // sorted for the binary search, and none shadows an ES name
+        assert!(BATOCERA_NAMES.windows(2).all(|w| w[0].0 < w[1].0));
+        for (name, _) in BATOCERA_NAMES {
+            assert!(!PLATFORM_NAMES.contains(name), "{name}");
+        }
+        // aliases of ES's ids, Batocera-only ids after ES's count
+        assert_eq!(get_platform_id("megacd"), SegaCd);
+        assert_eq!(get_platform_id("jaguar"), AtariJaguar);
+        assert_eq!(get_platform_id("xegs"), AtariXe);
+        assert_eq!(get_platform_id("thomson"), ThomsonMoto);
+        assert_eq!(get_platform_id("imageviewer"), Imageviewer);
+        assert!(Imageviewer > PlatformCount);
+        assert_eq!(get_platform_id("snes-msu1"), SuperNintendoMsu1);
+        // every Batocera-only id has a name that leads back to it
+        for (_, id) in BATOCERA_NAMES {
+            assert_eq!(get_platform_id(get_platform_name(*id)), *id);
+        }
+        assert_eq!(get_platform_name(Teknoparrot), "pcarcade");
+        assert_eq!(get_platform_name(Vic20), "c20");
+        // ES's names keep their ids and their case-sensitivity
+        assert_eq!(get_platform_id("bbcmicro"), BbcMicro);
+        assert_eq!(get_platform_id("segacd"), SegaCd);
+        assert_eq!(get_platform_id("NES"), PlatformUnknown);
+        assert_eq!(
+            get_platform_id_ignore_case("NES"),
+            NintendoEntertainmentSystem
+        );
+        assert_eq!(get_platform_id_ignore_case("MegaCD"), SegaCd);
+        assert_eq!(get_platform_id_ignore_case("bogus"), PlatformUnknown);
+    }
+
+    #[test]
+    fn arcade_systems() {
+        assert_eq!(ARCADE_SYSTEMS.len(), 62);
+        assert!(ARCADE_SYSTEMS.windows(2).all(|w| w[0].0 < w[1].0));
+        assert_eq!(get_arcade_system(6), Some(("cps1", "CPS-1")));
+        assert_eq!(get_arcade_system(209), Some(("gottlieb", "Gottlieb")));
+        assert_eq!(get_arcade_system(5), None);
     }
 
     #[test]
