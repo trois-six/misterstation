@@ -650,7 +650,7 @@ fn main_mapping_message_lists_the_osd_button_and_ignored_inputs() {
     let saved = |osd, skipped: Vec<Skipped>, map: &MainMap| Saved {
         path: "/media/fat/config/inputs/input_045e_028e_v3.map".into(),
         conversion: Conversion {
-            map: map.clone(),
+            map: *map,
             skipped,
             osd,
         },

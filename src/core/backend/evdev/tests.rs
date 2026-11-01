@@ -684,7 +684,7 @@ fn open_joysticks_expose_their_node_and_capabilities() {
     let (path, caps) = src.joystick_device(7).unwrap();
     assert_eq!(path, PathBuf::from("/x/event4"));
     assert_eq!(caps.id.vendor, xbox360().id.vendor);
-    assert!(caps.has_key(BTN_SOUTH as usize));
+    assert!(caps.has_key(BTN_SOUTH));
     assert!(src.joystick_device(8).is_none());
 
     // gone from the device list: nothing to describe any more
