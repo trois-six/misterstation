@@ -10,6 +10,13 @@
 //! rewritten entry keeps the elements and attributes ES does not declare,
 //! and a symlink to a sibling folder sharing a name prefix is followed.
 //!
+//! Batocera's metadata keys (`md5`, `fanart`, `region`, `gametime`, `id`,
+//! `<scrap>`, `<hash>`...) appear in the random gamelists: MiSTerStation
+//! reads and rewrites them, ES ignores them and drops them from the
+//! entries it rewrites (same deviation). After the updates, ES loads the
+//! gamelist MiSTerStation wrote and must see the same metadata as
+//! MiSTerStation does: ES reads the files MiSTerStation writes.
+//!
 //! Settings and the home path are process-wide in both programs, so this
 //! file holds a single test running every scenario in turn. Each side gets
 //! its own identical copy of the trees (`<tmp>/es`, `<tmp>/rs`, written
@@ -207,6 +214,14 @@ fn random_gamelist(rng: &mut StdRng, files: &[String], dirs: &[String]) -> Strin
         ),
         ("sortname", &["aaa", "ZZZ", ""]),
         ("unknowntag", &["kept"]),
+        // Batocera's keys
+        ("md5", &["0123abcd", ""]),
+        ("fanart", &["./media/fanart/a.png", "~/f.png", ""]),
+        ("region", &["eu", " us ", ""]),
+        ("gametime", &["0", "120", "x"]),
+        ("hash", &["CAFE", ""]),
+        ("crc32", &["BEEF"]),
+        ("manual", &["<page>1</page>"]),
     ];
     let mut out = String::from("<?xml version=\"1.0\"?>\n<gameList>\n");
     if rng.random_bool(0.1) {
@@ -238,6 +253,13 @@ fn random_gamelist(rng: &mut StdRng, files: &[String], dirs: &[String]) -> Strin
                 out += &format!("\t\t<{key}>{}</{key}>\n", vals.choose(rng).unwrap());
             }
         }
+        if rng.random_bool(0.2) {
+            out += &format!(
+                "\t\t<scrap name=\"{}\" date=\"{}\" />\n",
+                ["ScreenScraper", "Other"].choose(rng).unwrap(),
+                ["20240102T030405", "garbage"].choose(rng).unwrap()
+            );
+        }
         out += &format!("\t</{tag}>\n");
     }
     out += "</gameList>\n";
@@ -252,15 +274,30 @@ const KEEP_UNKNOWN_DATA: &str =
     "app-data: ES bug fixed: a rewritten gamelist entry keeps unknown elements and attributes";
 
 /// A written gamelist without what ES drops from the entries it rewrites
-/// and MiSTerStation keeps (the `unknowntag` elements, the `id` / `source`
-/// attributes of `random_gamelist`, and in folders the game-only keys,
-/// which are not folder metadata), and without the entries left with only
-/// a path and a name (ES drops a rewritten entry holding only the default
-/// name; MiSTerStation keeps it when it has unknown data). Applied to both
-/// sides, so an unchanged entry compares the same way.
+/// and MiSTerStation keeps (the `unknowntag` elements, Batocera's keys,
+/// the `id` / `source` attributes of `random_gamelist`, and in folders the
+/// game-only keys, which are not folder metadata), and without the entries
+/// left with only a path and a name (ES drops a rewritten entry holding
+/// only the default name; MiSTerStation keeps it when it has unknown data
+/// or Batocera keys). Applied to both sides, so an unchanged entry
+/// compares the same way.
 fn without_unknown_data(xml: &str) -> String {
     const GAME_ONLY: [&str; 5] = ["favorite", "hidden", "kidgame", "playcount", "lastplayed"];
-    let xml = xml.replace(" id=\"42\" source=\"ScreenScraper.fr\"", "");
+    const BATOCERA: [&str; 9] = [
+        "md5", "fanart", "region", "gametime", "hash", "crc32", "manual", "/manual", "scrap",
+    ];
+    let element_of = |line: &str, keys: &[&str]| {
+        keys.iter().any(|k| {
+            line.strip_prefix("\t\t<")
+                .and_then(|r| r.strip_prefix(k))
+                .is_some_and(|r| r.starts_with('>') || r.starts_with(' '))
+        })
+    };
+    // (a rewritten entry can keep one of the two: duplicate entries of a
+    // file give the metadata of the last and the unknown data of the first)
+    let xml = xml
+        .replace(" id=\"42\"", "")
+        .replace(" source=\"ScreenScraper.fr\"", "");
     let mut in_folder = false;
     let lines: Vec<&str> = xml
         .lines()
@@ -276,7 +313,10 @@ fn without_unknown_data(xml: &str) -> String {
                         .and_then(|r| r.strip_prefix(k))
                         .is_some_and(|r| r.starts_with('>') || r.starts_with(" />"))
                 });
-            *l != "\t\t<unknowntag>kept</unknowntag>" && !game_only
+            *l != "\t\t<unknowntag>kept</unknowntag>"
+                && *l != "\t\t\t<page>1</page>"
+                && !element_of(l, &BATOCERA)
+                && !game_only
         })
         .collect();
     let mut out = String::new();
@@ -301,7 +341,8 @@ fn without_unknown_data(xml: &str) -> String {
         out.push('\n');
         i += 1;
     }
-    out
+    // every entry gone: the empty root as written by pugixml
+    out.replace("<gameList>\n</gameList>\n", "<gameList />\n")
 }
 
 // Our side ---------------------------------------------------------------------
@@ -559,6 +600,53 @@ fn gamelists() {
                 deviation,
                 KEEP_UNKNOWN_DATA,
             );
+        }
+
+        // ES reads the gamelist MiSTerStation wrote (with Batocera's keys)
+        // as MiSTerStation does. Only for gamelists in the ROM folder: both
+        // programs cache the existence of the gamelist paths they looked at.
+        let rs_gamelist = format!("{rs_root}/roms/sys/gamelist.xml");
+        if system.get_gamelist_path(true) == rs_gamelist
+            && let Ok(ours) = fs::read_to_string(&rs_gamelist)
+        {
+            fs::write(
+                format!("{es_root}/roms/sys/gamelist.xml"),
+                ours.replace(&format!("{base}/rs"), &format!("{base}/es")),
+            )
+            .unwrap();
+            let reread = format!("{name}-reread");
+            let created = es.call(
+                "system.create",
+                &[
+                    &reread,
+                    "Full Name",
+                    &format!("{es_root}/roms/sys"),
+                    exts,
+                    platforms,
+                    "nes",
+                    "emu %ROM%",
+                ],
+            );
+            // a non-numeric rating set by the rounds above aborts ES's
+            // filter index (`std::stod`, documented deviation): nothing
+            // to compare
+            if let es_reference::Response::Exception(e) = created {
+                assert!(e.contains("stod"), "ES threw on {reread}: {e}");
+            } else {
+                let env = Rc::new(SystemEnvironmentData {
+                    start_path: format!("{rs_root}/roms/sys"),
+                    search_extensions: exts.split(' ').map(str::to_owned).collect(),
+                    launch_command: "emu %ROM%".to_owned(),
+                    platform_ids: vec![platform_id::get_platform_id(platforms)],
+                    mister: None,
+                });
+                let ours_reread = SystemData::new(&reread, "Full Name", env, "nes", false);
+                diff.eq(
+                    what("ES loading MiSTerStation's gamelist"),
+                    es_norm(&es.ok1("system.dump", &[&reread])),
+                    rs_norm(&dump(&ours_reread)),
+                );
+            }
         }
 
         // every sort type, last: ES's "last played" sorts throw on folders
