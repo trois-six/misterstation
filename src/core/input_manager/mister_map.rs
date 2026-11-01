@@ -230,3 +230,64 @@ pub fn read_main_mapping(config: &InputConfig) -> bool {
         }
     }
 }
+
+#[cfg(test)]
+/// Tests: a wired Xbox 360 pad as the `xpad` driver exposes it (SDL numbering of
+/// the ES configurations of the tests).
+pub(crate) fn xbox360_caps() -> DeviceCaps {
+    use crate::core::backend::evdev::{AbsInfo, InputId};
+    let absinfo = |minimum, maximum, fuzz, flat| AbsInfo {
+        value: 0,
+        minimum,
+        maximum,
+        fuzz,
+        flat,
+        resolution: 0,
+    };
+    let stick = absinfo(-32768, 32767, 16, 128);
+    let trigger = absinfo(0, 255, 0, 0);
+    let mut caps = DeviceCaps::default();
+    for b in [
+        0x130, 0x131, 0x133, 0x134, 0x136, 0x137, 0x13a, 0x13b, 0x13c, 0x13d, 0x13e,
+    ] {
+        caps = caps.with_key(b);
+    }
+    caps = caps
+        .with_abs(0x00, stick)
+        .with_abs(0x01, stick)
+        .with_abs(0x02, trigger)
+        .with_abs(0x03, stick)
+        .with_abs(0x04, stick)
+        .with_abs(0x05, trigger)
+        .with_abs(0x10, absinfo(-1, 1, 0, 0))
+        .with_abs(0x11, absinfo(-1, 1, 0, 0));
+    caps.id = InputId {
+        bustype: 0x03,
+        vendor: 0x045e,
+        product: 0x028e,
+        version: 0x0114,
+    };
+    caps
+}
+
+#[cfg(test)]
+/// Tests: MiSTer mode on a fake tree: Main's root is `<tree>/media/fat`.
+pub(crate) fn test_tree(map: Option<&MainMap>) -> tempfile::TempDir {
+    use crate::app::mister::system::Roots;
+    use crate::app::mister::system::input_map::identity::DeviceIdentity;
+    let tree = tempfile::tempdir().unwrap();
+    let inputs = tree.path().join("media/fat/config/inputs");
+    std::fs::create_dir_all(&inputs).unwrap();
+    if let Some(map) = map {
+        std::fs::write(inputs.join("input_045e_028e_v3.map"), map.to_bytes()).unwrap();
+    }
+    let identity = DeviceIdentity {
+        bustype: 3,
+        vendor: 0x045e,
+        product: 0x028e,
+        version: 0x0114,
+        ..DeviceIdentity::default()
+    };
+    set_test_env(Some((Roots::under(tree.path()), identity)));
+    tree
+}

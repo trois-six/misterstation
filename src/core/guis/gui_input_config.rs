@@ -20,6 +20,14 @@
 //! the `pushGui` of the hotkey question) are queued with
 //! [`window::defer`]: they run right after the current input, before
 //! anything else happens.
+//!
+//! # MiSTer mode (not ES)
+//!
+//! With the `mister-system` feature, on a MiSTer with the system menus on,
+//! OK also writes Main_MiSTer's mapping of the same joystick
+//! (`input_manager::mister_map::save_main_mapping`) and, once the screen
+//! is closed, a message box says which button opens Main's OSD and which
+//! inputs Main's mapping cannot hold. Elsewhere OK is ES's.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -315,11 +323,19 @@ impl GuiInputConfig {
                     return;
                 };
                 input_manager::write_device_config(&this.target_config); // save
+                // MiSTer mode: Main_MiSTer's mapping of the same pad
+                let main_mapping = main_mapping_message(&this.target_config);
                 if let Some(ok_callback) = &ok_callback {
                     ok_callback();
                 }
                 // delete this
                 window::remove_gui(this.id);
+                if let Some(text) = main_mapping {
+                    // this GUI (or the hotkey question) is being dispatched to
+                    window::defer(move || {
+                        window::push_gui(gui_component::make(GuiMsgBox::new(&text)));
+                    });
+                }
             })
         };
         let weak = Rc::downgrade(&state);
@@ -605,6 +621,69 @@ impl State {
             self.configuring_row.set(false);
         }
     }
+}
+
+/// MiSTer mode (not ES): writes Main_MiSTer's mapping of the saved
+/// joystick (`input_manager::mister_map`) and returns what the message box
+/// shown after the screen closes says: the OSD button and the inputs
+/// Main's mapping cannot hold. `None` outside MiSTer mode, for keyboards
+/// and CEC, or when the device cannot be described.
+#[cfg(any(feature = "mister-system", test))]
+fn main_mapping_message(config: &InputConfig) -> Option<String> {
+    Some(
+        match input_manager::mister_map::save_main_mapping(config)? {
+            Ok(saved) => main_mapping_saved_text(&saved),
+            Err(e) => {
+                log::error!("Could not save Main_MiSTer's mapping: {e}");
+                string_util::to_upper(&format!("Could not save the mapping for MiSTer cores: {e}"))
+            }
+        },
+    )
+}
+
+#[cfg(not(any(feature = "mister-system", test)))]
+fn main_mapping_message(_config: &InputConfig) -> Option<String> {
+    None
+}
+
+/// The text of the message box after Main's mapping was written.
+#[cfg(any(feature = "mister-system", test))]
+fn main_mapping_saved_text(saved: &input_manager::mister_map::Saved) -> String {
+    use crate::app::mister::system::input_map::convert::SkipReason;
+
+    let mut text = format!(
+        "CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\nOSD MENU: {}",
+        saved.osd_label()
+    );
+    let skipped = &saved.conversion.skipped;
+    for (reason, what) in [
+        (SkipReason::NoSlot, "NOT IN MISTER'S MAPPING"),
+        (SkipReason::AlreadyMapped, "SAME INPUT AS ANOTHER BUTTON"),
+        (SkipReason::NeverFires, "AXIS DIRECTION MISTER IGNORES"),
+        (SkipReason::KeyboardCode, "SEEN AS A KEYBOARD KEY BY MISTER"),
+        (SkipReason::Diagonal, "DIAGONAL"),
+        (SkipReason::NotOnDevice, "NOT ON THIS DEVICE"),
+        (SkipReason::NotJoystick, "NOT A JOYSTICK INPUT"),
+    ] {
+        let names: Vec<&str> = skipped
+            .iter()
+            // ES's "no hotkey" answer (a keyboard key 0) is not an omission
+            .filter(|s| {
+                s.reason == reason
+                    && !(s.reason == SkipReason::NotJoystick && s.name == "hotkeyenable")
+            })
+            .map(|s| {
+                GUI_INPUT_CONFIG_LIST
+                    .iter()
+                    .find(|e| e.name.eq_ignore_ascii_case(s.name))
+                    .map_or(s.name, |e| e.disp_name)
+            })
+            .collect();
+        if !names.is_empty() {
+            text += &format!("\nIGNORED ({what}): {}", names.join(", "));
+        }
+    }
+    text
 }
 
 /// `setPress`: set text to "PRESS ANYTHING" + not greyed out.

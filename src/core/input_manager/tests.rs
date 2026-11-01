@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use super::*;
-use crate::core::backend::evdev::{AbsInfo, DeviceCaps, InputId};
+use crate::core::backend::evdev::DeviceCaps;
 use crate::core::backend::hat;
 use crate::core::backend::keycodes::{SDLK_BACKSPACE, SDLK_F4, SDLK_a};
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
@@ -1002,70 +1002,12 @@ fn source_paths_are_the_device_paths() {
     drop(deinit());
 }
 
-/// A wired Xbox 360 pad as the `xpad` driver exposes it (SDL numbering of
-/// the ES configurations above).
-fn xbox360_caps() -> DeviceCaps {
-    let absinfo = |minimum, maximum, fuzz, flat| AbsInfo {
-        value: 0,
-        minimum,
-        maximum,
-        fuzz,
-        flat,
-        resolution: 0,
-    };
-    let stick = absinfo(-32768, 32767, 16, 128);
-    let trigger = absinfo(0, 255, 0, 0);
-    let mut caps = DeviceCaps::default();
-    for b in [
-        0x130, 0x131, 0x133, 0x134, 0x136, 0x137, 0x13a, 0x13b, 0x13c, 0x13d, 0x13e,
-    ] {
-        caps = caps.with_key(b);
-    }
-    caps = caps
-        .with_abs(0x00, stick)
-        .with_abs(0x01, stick)
-        .with_abs(0x02, trigger)
-        .with_abs(0x03, stick)
-        .with_abs(0x04, stick)
-        .with_abs(0x05, trigger)
-        .with_abs(0x10, absinfo(-1, 1, 0, 0))
-        .with_abs(0x11, absinfo(-1, 1, 0, 0));
-    caps.id = InputId {
-        bustype: 0x03,
-        vendor: 0x045e,
-        product: 0x028e,
-        version: 0x0114,
-    };
-    caps
-}
-
-/// MiSTer mode on a fake tree: Main's root is `<tree>/media/fat`.
-fn mister_tree(map: Option<&MainMap>) -> tempfile::TempDir {
-    use crate::app::mister::system::Roots;
-    use crate::app::mister::system::input_map::identity::DeviceIdentity;
-    let tree = tempfile::tempdir().unwrap();
-    let inputs = tree.path().join("media/fat/config/inputs");
-    std::fs::create_dir_all(&inputs).unwrap();
-    if let Some(map) = map {
-        std::fs::write(inputs.join("input_045e_028e_v3.map"), map.to_bytes()).unwrap();
-    }
-    let identity = DeviceIdentity {
-        bustype: 3,
-        vendor: 0x045e,
-        product: 0x028e,
-        version: 0x0114,
-        ..DeviceIdentity::default()
-    };
-    mister_map::set_test_env(Some((Roots::under(tree.path()), identity)));
-    tree
-}
-
 fn described_xbox(instance_id: JoystickId) -> Box<FakeSource> {
     let (mut source, _log) = FakeSource::new(vec![xbox(instance_id)], vec![]);
     source.described = vec![(
         instance_id,
         std::path::PathBuf::from("/dev/input/event3"),
-        xbox360_caps(),
+        mister_map::xbox360_caps(),
     )];
     source
 }
@@ -1080,7 +1022,7 @@ use crate::app::mister::system::input_map::MainMap;
 fn an_unknown_pad_takes_main_s_mapping_in_mister_mode() {
     let _home = test_home_lock();
     let _dir = home(Some(&keyboard_only()));
-    let _tree = mister_tree(Some(&MainMap::main_default()));
+    let _tree = mister_map::test_tree(Some(&MainMap::main_default()));
 
     // at startup: read while opening, saved once `init` is done
     init(described_xbox(0));
@@ -1122,7 +1064,7 @@ fn incomplete_or_missing_main_mappings_leave_the_pad_unconfigured() {
 
     // no file: Main would use gamecontrollerdb or its default, not read
     let _dir = home(Some(&keyboard_only()));
-    let _tree = mister_tree(None);
+    let _tree = mister_map::test_tree(None);
     init(described_xbox(0));
     assert!(!get_input_config_by_device(0).unwrap().is_configured());
     drop(deinit());
@@ -1130,7 +1072,7 @@ fn incomplete_or_missing_main_mappings_leave_the_pad_unconfigured() {
     // a file without "A": ES's screen is still needed
     let mut map = MainMap::main_default();
     map.0[slot::A] = 0;
-    let _tree = mister_tree(Some(&map));
+    let _tree = mister_map::test_tree(Some(&map));
     init(described_xbox(0));
     assert!(!get_input_config_by_device(0).unwrap().is_configured());
     assert!(!read(&get_config_path()).contains(XBOX_GUID));
@@ -1138,7 +1080,7 @@ fn incomplete_or_missing_main_mappings_leave_the_pad_unconfigured() {
 
     // not MiSTer mode: never read
     mister_map::set_test_env(None);
-    let _tree = mister_tree(Some(&MainMap::main_default()));
+    let _tree = mister_map::test_tree(Some(&MainMap::main_default()));
     mister_map::set_test_env(None);
     init(described_xbox(0));
     assert!(!get_input_config_by_device(0).unwrap().is_configured());
@@ -1150,7 +1092,7 @@ fn saving_writes_main_s_mapping_for_the_device() {
     use crate::app::mister::system::input_map::convert::OsdChoice;
     let _home = test_home_lock();
     let _dir = home(Some(&es_input_cfg()));
-    let tree = mister_tree(None);
+    let tree = mister_map::test_tree(None);
     init(described_xbox(0));
 
     // the RetroPie configuration of `es_input_cfg` (A on the south button)

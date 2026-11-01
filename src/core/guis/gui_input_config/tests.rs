@@ -38,6 +38,18 @@ impl EventSource for FakeSource {
         0
     }
     fn set_text_input(&mut self, _enabled: bool) {}
+    fn joystick_device(
+        &mut self,
+        id: JoystickId,
+    ) -> Option<(std::path::PathBuf, crate::core::backend::evdev::DeviceCaps)> {
+        // every pad is an Xbox 360 pad on event3 (used in MiSTer mode only)
+        self.0.iter().any(|p| p.instance_id == id).then(|| {
+            (
+                std::path::PathBuf::from("/dev/input/event3"),
+                input_manager::mister_map::xbox360_caps(),
+            )
+        })
+    }
 }
 
 fn pad(instance_id: JoystickId, name: &str, guid: &str) -> JoystickInfo {
@@ -587,4 +599,95 @@ fn layout_and_titles() {
 
     clear_stack();
     drop(input_manager::deinit());
+}
+
+#[test]
+fn ok_in_mister_mode_also_writes_main_s_mapping() {
+    use crate::app::mister::system::input_map::MainMap;
+    use crate::app::mister::system::input_map::convert::system_map_from_es;
+    use crate::core::input_manager::mister_map;
+    let _lock = test_util::settings_lock();
+    let _dir = setup(Some(&file_with(XBOX_360)), vec![xbox(0)]);
+    let tree = mister_map::test_tree(None);
+    let target = input_manager::get_input_config_by_device(0).unwrap();
+    let log = Log::default();
+
+    let gui = push(&target, false, &log);
+    press_ok(&target, &gui);
+    // saved, the callback ran, then the message box replaced the screen
+    assert_eq!(*log.borrow(), ["ok stack=1"]);
+    assert_eq!(window::get_gui_stack_size(), 1);
+    assert_eq!(config_file(), file_with(XBOX_360));
+    let file = tree
+        .path()
+        .join("media/fat/config/inputs/input_045e_028e_v3.map");
+    let written = MainMap::from_bytes(&std::fs::read(&file).unwrap()).unwrap();
+    let expected = system_map_from_es(&target, &mister_map::xbox360_caps(), None);
+    assert_eq!(written, expected.map);
+    clear_stack();
+    mister_map::set_test_env(None);
+
+    // outside MiSTer mode: ES's behavior
+    std::fs::remove_file(&file).unwrap();
+    log.borrow_mut().clear();
+    let gui = push(&target, false, &log);
+    press_ok(&target, &gui);
+    assert_eq!(*log.borrow(), ["ok stack=1"]);
+    assert_eq!(window::get_gui_stack_size(), 0);
+    assert!(!file.exists());
+
+    drop(input_manager::deinit());
+}
+
+#[test]
+fn main_mapping_message_lists_the_osd_button_and_ignored_inputs() {
+    use crate::app::mister::system::input_map::convert::{
+        Conversion, OsdChoice, SkipReason, Skipped,
+    };
+    use crate::app::mister::system::input_map::{MainMap, slot};
+    use crate::core::input_manager::mister_map::Saved;
+
+    let saved = |osd, skipped: Vec<Skipped>, map: &MainMap| Saved {
+        path: "/media/fat/config/inputs/input_045e_028e_v3.map".into(),
+        conversion: Conversion {
+            map: map.clone(),
+            skipped,
+            osd,
+        },
+    };
+    let skip = |name, reason| Skipped { name, reason };
+    let mut map = MainMap::main_default();
+    assert_eq!(
+        main_mapping_saved_text(&saved(
+            OsdChoice::Hotkey,
+            vec![
+                skip("lefttrigger", SkipReason::NoSlot),
+                skip("righttrigger", SkipReason::NoSlot),
+                skip("x", SkipReason::AlreadyMapped),
+                // ES's "no hotkey" marker is not reported
+                skip("hotkeyenable", SkipReason::NotJoystick),
+            ],
+            &map
+        )),
+        "CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\n\
+         OSD MENU: HOTKEY ENABLE\n\
+         IGNORED (NOT IN MISTER'S MAPPING): LEFT TRIGGER, RIGHT TRIGGER\n\
+         IGNORED (SAME INPUT AS ANOTHER BUTTON): BUTTON X / NORTH"
+    );
+
+    // the combo is with Start, or Select when the hotkey is Start
+    map.0[slot::OSD_COMBO] = map.0[slot::START];
+    let text = main_mapping_saved_text(&saved(OsdChoice::HotkeyCombo, vec![], &map));
+    assert!(text.ends_with("OSD MENU: HOTKEY ENABLE + START"), "{text}");
+    map.0[slot::OSD_COMBO] = map.0[slot::SELECT];
+    let text = main_mapping_saved_text(&saved(OsdChoice::HotkeyCombo, vec![], &map));
+    assert!(text.ends_with("OSD MENU: HOTKEY ENABLE + SELECT"), "{text}");
+    for (osd, label) in [
+        (OsdChoice::Kept, "UNCHANGED"),
+        (OsdChoice::Guide, "GUIDE BUTTON"),
+        (OsdChoice::SelectStart, "SELECT + START"),
+    ] {
+        let text = main_mapping_saved_text(&saved(osd, vec![], &map));
+        assert!(text.ends_with(label), "{text}");
+    }
 }

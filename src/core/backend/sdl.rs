@@ -658,8 +658,11 @@ impl EventSource for SdlEvents {
         // for an invalid index, else a string it owns.
         unsafe {
             let path = sys::SDL_JoystickPathForIndex(device_index);
-            (!path.is_null())
-                .then(|| std::ffi::CStr::from_ptr(path).to_string_lossy().into_owned())
+            (!path.is_null()).then(|| {
+                std::ffi::CStr::from_ptr(path)
+                    .to_string_lossy()
+                    .into_owned()
+            })
         }
     }
 
