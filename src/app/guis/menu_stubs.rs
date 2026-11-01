@@ -1,0 +1,228 @@
+//! The menu hooks of features added by later waves (Batocera features of
+//! waves 3 and 4, MiSTer system menus). Not part of RetroPie ES.
+//!
+//! The main menu (`gui_menu.rs`) already has a place, a label and an order
+//! for every entry of these features; it asks the hooks below whether to
+//! show them and what to run. Every hook starts **empty**, so the entry is
+//! hidden and costs one function call when the menu is built. A feature
+//! fills in its hooks here and never edits `gui_menu.rs`.
+//!
+//! Three kinds of hooks:
+//!
+//! * **Entry hooks** return `Option<MenuAction>`: `None` hides the entry;
+//!   `Some(action)` shows it, and A runs `action` (which typically pushes
+//!   the feature's GUI). Fill one in by returning `Some(my_module::open)`.
+//! * **Row hooks** take the `GuiSettings` being built and add rows to it
+//!   (switches, option lists, entries) at the place the menu reserved
+//!   for them; empty by default. They may add a group header first
+//!   (`s.add_group(...)`), and their save functions run with the menu's.
+//!   A row needing a reload or a reboot when its value changes reports it
+//!   through the [`MenuFlags`] it gets.
+//! * **State hooks** answer questions the menu asks (is the scraper
+//!   running?) and default to the answer that changes nothing.
+//!
+//! Each hook is its own function, in its own block, so features filling
+//! in different hooks in parallel edit disjoint parts of this file.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use super::gui_settings::GuiSettings;
+
+/// What an entry runs when selected.
+pub type MenuAction = fn();
+
+/// An entry hook.
+pub type EntryHook = fn() -> Option<MenuAction>;
+
+/// What a menu does once it closes, set by its save functions (Batocera's
+/// `reboot`, `exitreboot`, `reloadAll`, `reloadGames` menu variables).
+#[derive(Default)]
+pub struct MenuFlags {
+    /// The change needs a restart: "REBOOT REQUIRED" toast.
+    pub reboot: Cell<bool>,
+    /// The change needs a restart, and `--exit-on-reboot-required` quits.
+    pub exit_reboot: Cell<bool>,
+    /// Rebuild every view (`ViewController::reloadAll`).
+    pub reload_all: Cell<bool>,
+    /// Reload the games from disk (`ViewController::reloadAllGames`).
+    pub reload_games: Cell<bool>,
+}
+
+/// Shared [`MenuFlags`], captured by save functions.
+pub type MenuFlagsRef = Rc<MenuFlags>;
+
+// ---------------------------------------------------------------------------
+// Main menu entries
+// ---------------------------------------------------------------------------
+
+/// RETROACHIEVEMENTS (main menu, first entry; RetroAchievements, wave 3j).
+/// Batocera shows it when RetroAchievements is on with a user name.
+pub fn retro_achievements() -> Option<MenuAction> {
+    None
+}
+
+/// GAME SETTINGS (main menu, after UI SETTINGS: emulators, cores and their
+/// options, wave 2f / options engine).
+pub fn game_settings() -> Option<MenuAction> {
+    None
+}
+
+/// CONTROLLER SETTINGS (main menu, after CONFIGURE INPUT: players,
+/// Bluetooth pairing, guns; input, wave 3f).
+pub fn controllers_settings() -> Option<MenuAction> {
+    None
+}
+
+/// UPDATES & DOWNLOADS (main menu, before QUIT: theme and content
+/// downloads, wave 3l).
+pub fn updates_and_downloads() -> Option<MenuAction> {
+    None
+}
+
+/// INFORMATION (main menu of the Kid and Kiosk modes, and SYSTEM SETTINGS
+/// > INFORMATION): the system information screen (wave 4).
+pub fn system_information() -> Option<MenuAction> {
+    None
+}
+
+// ---------------------------------------------------------------------------
+// Rows added to existing menus
+// ---------------------------------------------------------------------------
+
+/// SCRAPER: Batocera's scraper rows (sources, media, regions, accounts),
+/// after ES's rows and before SCRAPE NOW (scrapers, waves 3a and 3c).
+pub fn scraper_settings_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+
+/// SOUND SETTINGS: music volume, frontend music, song titles... after
+/// ES's rows (music, wave 3d).
+pub fn sound_settings_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+
+/// UI SETTINGS: clock, battery, overlays (overlays, wave 3e).
+pub fn ui_display_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+
+/// OTHER SETTINGS, video options: FPS LIMIT, framerate details
+/// (overlays, wave 3e).
+pub fn video_options_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+
+/// OTHER SETTINGS, user interface: controls (first joystick only, right
+/// stick volume, gun tolerance; input, wave 3f).
+pub fn input_options_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+
+/// OTHER SETTINGS, tools: ENABLE PUBLIC WEB API ACCESS (web API, wave
+/// 3k). Batocera's change needs a reboot (`flags.reboot` and
+/// `flags.exit_reboot`).
+pub fn web_api_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+
+/// OTHER SETTINGS, tools: FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS
+/// (hasher run, RetroAchievements, wave 3j).
+pub fn find_achievement_games() -> Option<MenuAction> {
+    None
+}
+
+/// OTHER SETTINGS, user interface: screensaver and video options not in
+/// the screensaver menus (wave 3g).
+pub fn screensaver_video_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+
+/// OTHER SETTINGS, tools: scripting (wave 3h) has no menu entry; this
+/// hook exists so a later script manager needs no menu edit.
+pub fn scripting_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+
+/// GAME SETTINGS > SAVE STATES rows and the save state manager (save
+/// states, wave 3i), shown in OTHER SETTINGS until GAME SETTINGS exists.
+pub fn save_states_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+
+// ---------------------------------------------------------------------------
+// QUICK ACCESS menu (SELECT on the system view)
+// ---------------------------------------------------------------------------
+
+/// QUICK ACCESS: SKIP TO THE NEXT SONG and the favorite playlist entries
+/// while a song plays (music, wave 3d). `close` closes the quick access
+/// menu; Batocera reopens it after a song change.
+pub fn quick_access_music_rows(_s: &mut GuiSettings, _close: Rc<dyn Fn()>) {}
+
+/// QUICK ACCESS: VIEW USER MANUAL (media viewers, wave 3i), shown when the
+/// manual exists.
+pub fn user_manual() -> Option<MenuAction> {
+    None
+}
+
+// ---------------------------------------------------------------------------
+// State hooks
+// ---------------------------------------------------------------------------
+
+/// Whether the background scraper runs (`ThreadedScraper::isRunning`,
+/// wave 3c).
+pub fn scraper_is_running() -> bool {
+    false
+}
+
+/// Stops the background scraper (`ThreadedScraper::stop`, wave 3c).
+pub fn stop_scraper() {}
+
+// ---------------------------------------------------------------------------
+// MiSTer system menus (SYSTEM SETTINGS, wave 4; feature `mister-system`)
+// ---------------------------------------------------------------------------
+//
+// SYSTEM SETTINGS is shown in MiSTer mode with the `MiSTerSystemMenus`
+// option on (`mister::system::enabled()`) and at least one of these
+// entries filled in. The backends are in `src/app/mister/system/`.
+
+/// SYSTEM SETTINGS > NETWORK SETTINGS (Ethernet, Wi-Fi, shares).
+pub fn mister_network() -> Option<MenuAction> {
+    None
+}
+
+/// SYSTEM SETTINGS > BLUETOOTH (pairing, devices).
+pub fn mister_bluetooth() -> Option<MenuAction> {
+    None
+}
+
+/// SYSTEM SETTINGS > CONTROLLERS (Main_MiSTer's mappings, player order).
+pub fn mister_controllers() -> Option<MenuAction> {
+    None
+}
+
+/// SYSTEM SETTINGS > SERVICES (SSH, FTP, Samba...).
+pub fn mister_services() -> Option<MenuAction> {
+    None
+}
+
+/// SYSTEM SETTINGS > SECURITY (password, SSH host keys, anonymous FTP).
+pub fn mister_security() -> Option<MenuAction> {
+    None
+}
+
+/// SYSTEM SETTINGS > STORAGE (SD card, USB drives, network shares).
+pub fn mister_storage() -> Option<MenuAction> {
+    None
+}
+
+/// SYSTEM SETTINGS > VIDEO & AUDIO (MiSTer.ini video and audio options).
+pub fn mister_video_audio() -> Option<MenuAction> {
+    None
+}
+
+/// SYSTEM SETTINGS > DATE & TIME (time zone, clock, NTP).
+pub fn mister_date_time() -> Option<MenuAction> {
+    None
+}
+
+/// SYSTEM SETTINGS > UPDATES (cores, MRAs, Main_MiSTer, Linux image).
+pub fn mister_updates() -> Option<MenuAction> {
+    None
+}
+
+/// The SYSTEM SETTINGS entries, in menu order: label and hook. The system
+/// information entry ([`system_information`]) comes first.
+pub const MISTER_SYSTEM_ENTRIES: &[(&str, EntryHook)] = &[
+    ("NETWORK SETTINGS", mister_network),
+    ("BLUETOOTH", mister_bluetooth),
+    ("CONTROLLERS", mister_controllers),
+    ("SERVICES", mister_services),
+    ("SECURITY", mister_security),
+    ("STORAGE", mister_storage),
+    ("VIDEO & AUDIO", mister_video_audio),
+    ("DATE & TIME", mister_date_time),
+    ("UPDATES", mister_updates),
+];
