@@ -28,6 +28,15 @@
 //! * The themable splash screen (`Splash`, `src/core/splash.rs`) behind
 //!   [`render_loading_screen`], plus the per-game launch splash
 //!   ([`set_custom_splash_screen`]).
+//! * The menu background of Batocera themes: while a menu is open over
+//!   the bottom GUI and the menu theme has a `fadeShader`, the frozen
+//!   screen processed once (`renderer::effects::MenuBackgroundShader`) is
+//!   drawn instead of the bottom GUI; it is dropped when the stack is back
+//!   to one GUI, the menu theme changes, or on [`deinit`]. RetroPie
+//!   themes have none: ES's rendering.
+//! * The `screen` view's extras of a Batocera theme
+//!   ([`on_theme_changed`]), updated with the top GUI and drawn above
+//!   everything but the screensaver.
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::VecDeque;
