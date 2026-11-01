@@ -1688,8 +1688,16 @@ impl EvdevEventSource {
                 _ => push(&mut self.pollfds, -1),
             }
         }
+        let inotify_index = self.pollfds.len();
         if let Some(fd) = &self.inotify {
             push(&mut self.pollfds, fd.as_raw_fd());
+        }
+        // Batocera's refresh event: work posted to the UI thread by a
+        // worker ends the wait (the window drains the descriptor)
+        let refresh_index = self.pollfds.len();
+        let refresh_fd = crate::core::power_saver::refresh_fd();
+        if let Some(fd) = refresh_fd {
+            push(&mut self.pollfds, fd);
         }
         // SAFETY: `pollfds` is a valid array of its length.
         let n = unsafe {
@@ -1716,8 +1724,11 @@ impl EvdevEventSource {
         for k in dead_keyboards.into_iter().rev() {
             self.keyboards.remove(k);
         }
-        let inotify_ready = self.inotify.is_some() && self.pollfds.last().is_some_and(ready);
+        let inotify_ready = self.inotify.is_some() && ready(&self.pollfds[inotify_index]);
         self.detect(inotify_ready);
+        if refresh_fd.is_some() && ready(&self.pollfds[refresh_index]) {
+            self.queue.push_back(Event::Other);
+        }
     }
 
     /// Opened joystick by instance id.

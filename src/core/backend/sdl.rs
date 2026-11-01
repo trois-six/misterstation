@@ -552,6 +552,10 @@ impl SdlEvents {
         joystick.set_event_state(true);
         let video = sdl.video()?;
         let pump = sdl.event_pump()?;
+        // Batocera's refresh event: work posted to the UI thread by a
+        // worker ends `SDL_WaitEventTimeout` (an ignored user event)
+        #[cfg(not(test))]
+        crate::core::power_saver::set_refresh_hook(Some(push_refresh_event));
         Ok(Self {
             joysticks: HashMap::new(),
             joystick: Some(joystick),
@@ -569,6 +573,17 @@ impl SdlEvents {
             renderer::invalidate();
         }
         map_event(event)
+    }
+}
+
+/// Pushes an `SDL_USEREVENT` from any thread (`SDL_PushEvent` is thread
+/// safe); it maps to `Event::Other`.
+fn push_refresh_event() {
+    // SAFETY: a zeroed `SDL_Event` with its type set is a valid user event.
+    unsafe {
+        let mut event: sys::SDL_Event = std::mem::zeroed();
+        event.type_ = sys::SDL_EventType::SDL_USEREVENT as u32;
+        sys::SDL_PushEvent(&mut event);
     }
 }
 
