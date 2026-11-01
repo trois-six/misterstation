@@ -1,0 +1,293 @@
+# System manufacturers, release years and hardware types, by system name.
+# Derived from Batocera's es_systems.yml (batocera.linux, commit
+# 04c541a71fc3ee7488391f2dd143246ad908e042), LGPL-3.0-or-later: see
+# LICENSES/Batocera-systems.txt. Rows for RetroPie and MiSTer system
+# names (genesis, segacd, arcade...) repeat the row of the same machine.
+# Format: name<TAB>manufacturer<TAB>release year (0: unknown)<TAB>hardware,
+# sorted by name (byte order).
+3do	Panasonic - Sanyo - Goldstar	1993	console
+3ds	Nintendo	2011	portable
+abuse	Ports	1996	port
+adam	Coleco	1983	computer
+advision	Entex	1982	console
+amiga	Commodore	1987	computer
+amiga1200	Commodore	1992	computer
+amiga500	Commodore	1987	computer
+amigacd32	Commodore	1994	console
+amigacdtv	Commodore	1991	console
+amstradcpc	Amstrad	1984	computer
+apfm1000	APF Electronics	1978	console
+apple2	Apple	1977	computer
+apple2gs	Apple	1986	computer
+arcade	Arcade	1997	arcade
+arcadia	Emerson	1982	console
+archimedes	Acorn Computers	1987	computer
+arduboy	Kevin Bates	2015	portable
+astrocade	Bally	1978	console
+atari2600	Atari	1977	console
+atari5200	Atari	1982	console
+atari7800	Atari	1986	console
+atari800	Atari	1979	computer
+atarijaguar	Atari	1993	console
+atarijaguarcd	Atari	1995	console
+atarilynx	Atari	1989	portable
+atarist	Atari	1985	computer
+atom	Acorn Computers	1979	computer
+atomiswave	Sammy	2003	arcade
+bbcmicro	Acorn Computers	1981	computer
+beena	Sega	2005	console
+bennugd	SplinterGU	2008	computer
+bk	Elektronika	1985	computer
+bstone	Ports	1993	port
+c128	Commodore	1985	computer
+c16	Commodore	1984	computer
+c20	Commodore	1980	computer
+c64	Commodore	1982	computer
+camplynx	Camputers	1983	computer
+cannonball	Ports	0	port
+cassettevision	Epoch	1981	console
+catacomb	Ports	1991	port
+cave3rd	Sega	2004	arcade
+cavestory	Daisuke "Pixel" Amaya	2004	port
+cdi	Philips	1990	console
+cdimono1	Philips	1990	console
+cdogs	Ports	1997	port
+cgenie	EACA	1982	computer
+cgenius	The Commander Genius Team	1990	port
+channelf	Fairchild	1976	console
+chihiro	Sega & Microsoft	2002	arcade
+coco	Tandy Radio Shack	1980	computer
+coco3	Tandy Radio Shack	1980	computer
+colecovision	Coleco	1982	console
+commanderx16	The 8-Bit Guy	2019	computer
+corsixth	Ports	0	port
+cplus4	Commodore	1984	computer
+creativision	VTech	1982	console
+crvision	VTech	1982	console
+ctvboy	Gakken	1983	console
+daphne	Arcade	1983	arcade
+devilutionx	Ports	1996	port
+dice	Arcade	1972	arcade
+doom3	Ports	2004	port
+dos	Microsoft	1981	computer
+dragon64	Dragon Data	1983	computer
+dreamcast	Sega	1998	console
+dxx-rebirth	Ports	1998	port
+easyrpg	EasyRPG Team	2000	port
+ecwolf	Ports	2013	port
+eduke32	Ports	0	port
+electron	Acorn Computers	1983	computer
+enterprise	Enterprise Computers	1985	computer
+etlegacy	Ports	2010	port
+fallout1-ce	Ports	1997	port
+fallout2-ce	Ports	1998	port
+fba	Arcade	2019	arcade
+fbneo	Arcade	2019	arcade
+fds	Nintendo	1986	console
+flash	Adobe	1996	port
+fm7	Fujitsu	1982	computer
+fmtowns	Fujitsu	1987	computer
+fury	Ports	2019	port
+gaelco	Sega	1999	arcade
+gamate	Bitcorp	1990	portable
+gameandwatch	Nintendo	1980	portable
+gamecom	Tiger Electronics	1997	portable
+gamecube	Nintendo	2001	console
+gamegear	Sega	1990	portable
+gamepock	Epoch	1984	portable
+gametank	Clyde Shaffer	2022	console
+gb	Nintendo	1989	portable
+gb2players	Nintendo	1989	portable
+gba	Nintendo	2001	portable
+gbc	Nintendo	1998	portable
+gbc2players	Nintendo	1998	portable
+genesis	Sega	1988	console
+gmaster	Hartung	1990	portable
+gong	Ports	1972	console
+gp32	GamePark	2001	portable
+gx4000	Amstrad	1991	console
+halflife	Ports	1998	port
+hcl	Ports	2011	port
+hikaru	Sega	1999	arcade
+hurrican	Ports	2007	port
+ikemen	Elecbyte	2021	port
+imageviewer	Misc. System	0	system
+intellivision	Mattel	1979	console
+j2me	Sun	2001	portable
+jaguar	Atari	1993	console
+jaguarcd	Atari	1995	console
+jazz2	Ports	1998	port
+jkdf2	Ports	1993	port
+jknight	Ports	2003	port
+laser310	VTech	1984	computer
+lcdgames	Various	1979	portable
+library	Misc. System	0	system
+lindbergh	Sega	2005	arcade
+loopy	Casio	1995	console
+lowresnx	Fantasy	2018	console
+lutro	Ports	0	port
+lynx	Atari	1989	portable
+macintosh	Apple	1984	computer
+mame	Arcade	1997	arcade
+mame-advmame	Arcade	1997	arcade
+mame-libretro	Arcade	1997	arcade
+mame-mame4all	Arcade	1997	arcade
+mastersystem	Sega	1985	console
+mc10	Tandy Radio Shack	1983	computer
+megacd	Sega	1991	console
+megadrive	Sega	1988	console
+megadrive-msu	Sega	2020	console
+megaduck	Welback Holdings	1993	portable
+model2	Sega	1993	arcade
+model3	Sega	1996	arcade
+mohaa	Ports	2002	port
+moonlight	Misc. System	0	system
+moto	Thomson	1984	computer
+mrboom	Ports	0	port
+msx	Microsoft	1983	computer
+msx1	Microsoft	1983	computer
+msx2	Microsoft	1985	computer
+msx2+	Microsoft	1988	computer
+msxturbor	Microsoft	1990	computer
+mugen	Elecbyte	1999	port
+multivision	Tsukuda Original	1983	console
+mz2000	Sharp	1982	computer
+mz2500	Sharp	1985	computer
+mz700	Sharp	1982	computer
+mz800	Sharp	1984	computer
+mz80k	Sharp	1978	computer
+n64	Nintendo	1996	console
+n64dd	Nintendo	1999	console
+namco22	Namco	1992	arcade
+namco2x6	Sony / Namco	2000	arcade
+namco3xx	Namco	2007	arcade
+naomi	Sega	1998	arcade
+naomi2	Sega	2000	arcade
+nds	Nintendo	2004	portable
+neogeo	SNK	1990	console
+neogeocd	SNK	1994	console
+nes	Nintendo	1983	console
+ngage	Nokia	2003	portable
+ngp	SNK	1998	portable
+ngpc	SNK	1999	portable
+odcommander	Ports	2022	port
+odyssey2	Magnavox - Philips	1978	console
+openbor	Ports	0	port
+opengoal	Naughty Dog	2001	port
+openjazz	Ports	1994	port
+oric	Tangerine Computer Systems	1984	computer
+oricatmos	Tangerine Computer Systems	1984	computer
+pc	Microsoft	1981	computer
+pc60	NEC	1981	computer
+pc80	NEC	1979	computer
+pc88	NEC	1981	computer
+pc98	NEC	1982	computer
+pcengine	NEC	1987	console
+pcenginecd	NEC	1988	console
+pcfx	NEC	1994	console
+pcw	Amstrad	1985	computer
+pdp1	Digital Equipment Corporation	1961	computer
+pet	Commodore	1977	computer
+pico	Sega	1993	console
+pico8	Fantasy	2015	console
+pokemini	Nintendo	2001	portable
+ports	Ports	0	port
+prboom	Ports	0	port
+ps2	Sony	2000	console
+ps3	Sony	2006	console
+ps4	Sony	2013	console
+psp	Sony	2004	portable
+psvita	Sony	2012	portable
+psx	Sony	1994	console
+pv1000	Casio	1983	console
+pv2000	Casio	1983	console
+pygame	Pygame Team	2000	library
+pyxel	Fantasy	2021	console
+quake	Ports	1996	port
+quake2	Ports	1997	port
+quake3	Ports	1999	port
+raze	Ports	0	port
+recordings	Misc. System	0	system
+reminiscence	Ports	1992	port
+rott	Ports	1994	port
+rtcw	Ports	2001	port
+rx78	Bandai	1983	computer
+samcoupe	Miles Gordon Technology	1989	computer
+satellaview	Nintendo	1995	console
+saturn	Sega	1994	console
+sc3000	Sega	1983	computer
+scummvm	LucasArts	1987	computer
+scv	Epoch	1984	console
+sdlpop	Ports	0	port
+sega32x	Sega	1994	console
+segaai	Sega	1986	computer
+segacd	Sega	1991	console
+sg-1000	Sega	1983	console
+sg1000	Sega	1983	console
+sgb	Nintendo	1994	console
+sgb-msu1	Nintendo	1994	console
+singe	Arcade	1990	arcade
+snes	Nintendo	1990	console
+snes-msu1	Nintendo	1991	console
+socrates	VTech	1988	console
+solarus	Solarus Team	2011	port
+sonic-mania	Sega	2017	port
+sonic3-air	Sega	2019	port
+sonicretro	Sega	2021	port
+spectravideo	Spectravideo	1983	computer
+steam	Valve	0	
+sufami	Bandai	1996	console
+superbroswar	Ports	2006	port
+supergrafx	NEC	1989	console
+supervision	Watara	1992	portable
+supracan	Funtech Entertainment	1995	console
+sv8000	Bandai	1979	console
+systemsp	Sega	2004	arcade
+tg-cd	NEC	1988	console
+tg16	NEC	1987	console
+theforceengine	Ports	1995	port
+thextech	Wohlstand	2020	port
+thomson	Thomson	1984	computer
+ti99	Texas Instruments	1981	computer
+tic80	Fantasy	2016	console
+traider	Core Design	1996	port
+triforce	Namco, Sega, Nintendo	2003	arcade
+trs-80	Tandy Radio Shack	1977	computer
+trs80	Tandy Radio Shack	1977	computer
+tutor	Tomy	1983	computer
+tvc	Videoton	1986	computer
+tvgames	Various	2002	console
+tyrian	Ports	1995	port
+uqm	Ports	1992	port
+uzdoom	Ports	0	port
+uzebox	Atmel	2008	console
+vc4000	Interton	1978	console
+vectrex	MB	1982	console
+vemulator	Sega	1998	console
+vgmplay	Various	1980	computer
+vic20	Commodore	1980	computer
+videopac	Magnavox - Philips	1978	console
+videopacplus	Philips	1983	console
+vircon32	Fantasy	2022	console
+virtualboy	Nintendo	1995	console
+vis	Tandy / Memorex	1992	computer
+vpinball	Randy Davis	2000	pinball
+vsmile	VTech	2005	console
+wasm4	Fantasy	2021	console
+wii	Nintendo	2006	console
+wiiu	Nintendo	2012	console
+windows	Microsoft	1992	computer
+windows_installers	Microsoft	1992	computer
+wonderswan	Bandai	1999	portable
+wonderswancolor	Bandai	2000	portable
+wswan	Bandai	1999	portable
+wswanc	Bandai	2000	portable
+x1	Sharp	1982	computer
+x68000	Sharp	1987	computer
+xbox	Microsoft	2003	console
+xbox360	Microsoft	2005	console
+xegs	Atari	1987	computer
+xrick	Ports	0	port
+zc210	Ports	1999	console
+zx81	Sinclair	1981	computer
+zxspectrum	Sinclair	1982	computer
