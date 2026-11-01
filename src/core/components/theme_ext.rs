@@ -1160,6 +1160,159 @@ pub(crate) mod tests {
         }
     }
 
+    use crate::core::components::image_component::ImageComponent;
+    use crate::core::components::test_util::{self, Recorder};
+    use crate::core::components::text_component::TextComponent;
+    use crate::core::renderer::{Pixels, TextureType};
+
+    fn png(dir: &std::path::Path, name: &str, rgba: [u8; 4]) -> String {
+        let p = dir.join(name);
+        image::RgbaImage::from_pixel(8, 8, image::Rgba(rgba))
+            .save(&p)
+            .unwrap();
+        p.to_str().unwrap().to_owned()
+    }
+
+    #[test]
+    fn retropie_themes_create_no_batocera_state() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        crate::core::components::register_theme_extras();
+        let theme = test_util::theme(
+            r#"<view name="detailed">
+                 <image name="logo" extra="true"><pos>0 0</pos><size>0.1 0.1</size></image>
+                 <text name="t" extra="true"><text>x</text></text>
+               </view>"#,
+        );
+        for c in ThemeData::make_extras(&theme, "detailed") {
+            let c = c.borrow();
+            let t = as_themed_ref(&*c).expect("registered");
+            assert!(t.theme_ext().is_none(), "{}", t.theme_type());
+            if let Some(img) = c.as_any().downcast_ref::<ImageComponent>() {
+                assert!(!img.has_batocera_properties());
+            }
+        }
+    }
+
+    #[test]
+    fn bindings_update_bound_extras_only() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        crate::core::components::register_theme_extras();
+        let theme = test_util::theme_batocera(
+            r#"<view name="detailed">
+                 <text name="title" extra="true"><text>{game:name}</text><pos>0 0</pos></text>
+                 <text name="fixed" extra="true"><text>static</text></text>
+                 <rectangle name="fav"><visible>{game:favorite}</visible></rectangle>
+               </view>"#,
+        );
+        let extras = ThemeData::make_extras(&theme, "detailed");
+        assert_eq!(extras.len(), 3);
+        let bound = BoundComponents::collect(&extras);
+        assert_eq!(bound.len(), 2);
+        bound.update(&Game);
+        let title = extras[0].borrow();
+        let title = title.as_any().downcast_ref::<TextComponent>().unwrap();
+        assert_eq!(title.text(), "Sonic");
+        assert!(extras[2].borrow().is_visible());
+    }
+
+    #[test]
+    fn storyboards_start_on_show_and_tick_only_while_running() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        crate::core::components::register_theme_extras();
+        let theme = test_util::theme_batocera(
+            r#"<view name="detailed">
+                 <text name="t" extra="true"><text>x</text><color>FFFFFFFF</color>
+                   <storyboard>
+                     <animation property="opacity" from="0" to="1" duration="100"/>
+                   </storyboard>
+                 </text>
+               </view>"#,
+        );
+        let extras = ThemeData::make_extras(&theme, "detailed");
+        let c = &extras[0];
+        assert!(!is_storyboard_running(
+            as_themed(&mut *c.borrow_mut()).unwrap(),
+            ""
+        ));
+        c.borrow_mut().on_show();
+        c.borrow_mut().update(16);
+        assert_eq!(c.borrow().get_opacity(), 40, "16 ms of 100");
+        c.borrow_mut().update(100);
+        assert_eq!(c.borrow().get_opacity(), 255);
+        assert!(!is_storyboard_running(
+            as_themed(&mut *c.borrow_mut()).unwrap(),
+            ""
+        ));
+    }
+
+    #[test]
+    fn image_effects_are_drawn_from_a_baked_texture() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        crate::core::components::register_theme_extras();
+        let rec = Recorder::install(1280, 720);
+        let dir = tempfile::tempdir().unwrap();
+        let red = png(dir.path(), "red.png", [255, 0, 0, 255]);
+        let theme = test_util::theme_batocera(&format!(
+            r#"<view name="detailed">
+                 <image name="a" extra="true"><path>{red}</path><size>0.1 0.1</size>
+                   <saturation>0</saturation><reflexion>0.5 0</reflexion></image>
+                 <image name="b" extra="true"><path>{red}</path><size>0.1 0.1</size></image>
+               </view>"#
+        ));
+        let extras = ThemeData::make_extras(&theme, "detailed");
+        for c in &extras {
+            c.borrow_mut().render(&Transform::IDENTITY);
+        }
+        let cmds = rec.frame();
+        // a: the baked quad and its mirror; b: the plain texture
+        assert_eq!(cmds.len(), 3);
+        let first =
+            |cmd: &crate::core::renderer::DrawCmd| match &*cmd.texture.as_ref().unwrap().pixels() {
+                Pixels::Rgba(p) => p[0],
+                Pixels::Alpha(_) => unreachable!(),
+            };
+        let gray = first(&cmds[0]);
+        assert_eq!((gray >> 16) & 0xFF, (gray >> 8) & 0xFF, "desaturated");
+        assert!(std::rc::Rc::ptr_eq(
+            cmds[0].texture.as_ref().unwrap(),
+            cmds[1].texture.as_ref().unwrap()
+        ));
+        assert_eq!(first(&cmds[2]) & 0xFFFFFF, 0xFF0000);
+        // the mirror sits below the image, fading out
+        assert!(cmds[1].bounds.y > cmds[0].bounds.y);
+    }
+
+    #[test]
+    fn text_glow_is_one_baked_layer() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        crate::core::components::register_theme_extras();
+        let rec = Recorder::install(1280, 720);
+        let theme = test_util::theme_batocera(
+            r#"<view name="detailed">
+                 <text name="t" extra="true"><text>Glow</text><glowColor>FF0000FF</glowColor>
+                   <glowSize>2</glowSize></text>
+               </view>"#,
+        );
+        let extras = ThemeData::make_extras(&theme, "detailed");
+        extras[0].borrow_mut().render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        let glow = &cmds[0];
+        let tex = glow.texture.as_ref().unwrap();
+        assert_eq!(tex.kind(), TextureType::Alpha);
+        assert_eq!(glow.verts[0].col, 0xFF0000FF);
+        // the text itself follows, drawn once
+        assert!(cmds.len() >= 2);
+        // the second frame reuses the layer
+        extras[0].borrow_mut().render(&Transform::IDENTITY);
+        let again = rec.frame();
+        assert!(std::rc::Rc::ptr_eq(tex, again[0].texture.as_ref().unwrap()));
+    }
+
     #[test]
     fn globals_wrap_the_item() {
         crate::core::components::test_util::screen();
