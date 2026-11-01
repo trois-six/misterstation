@@ -468,6 +468,15 @@ impl AsyncHandle for ImageDownloadHandle {
     /// ES quirk: nothing stops a finished handle from running again: each
     /// further `status()` writes and resizes the image again
     /// (`MDResolveHandle` drops its handles once done).
+    ///
+    /// ES bug fixed: ES truncates the image at `mSavePath` as soon as the
+    /// response arrives, before knowing whether it is an image: an error
+    /// page, a `NOMEDIA` text or a short write destroyed the existing image
+    /// (still referenced by `gamelist.xml`) or left a corrupt orphan file.
+    /// The download is written and resized in a temporary file next to it
+    /// (see [`temp_download_path`]), which replaces the image only on
+    /// success; on failure it is removed and the image is untouched. A
+    /// successful download gives the same file as ES.
     fn update(&mut self) {
         if self.req.status() == HttpStatus::InProgress {
             return;
@@ -480,37 +489,62 @@ impl AsyncHandle for ImageDownloadHandle {
         }
 
         // download is done, save it to disk
-        let stream = std::fs::File::create(&self.save_path);
-        // ES quirk: an std::ofstream that fails to open only sets failbit,
-        // so `stream.bad()` is false here and this error is never reported;
-        // the resize below then fails on the missing file (or succeeds when
-        // there is nothing to resize).
-        let open_bad = false;
-        if open_bad {
+        let tmp_path = temp_download_path(&self.save_path);
+        // ES bug fixed: ES tests `stream.bad()`, which a failed open does not
+        // set (only failbit), so this error was never reported: the resize
+        // then failed on the missing file with a misleading message, or,
+        // with nothing to resize, the download "succeeded" without a file.
+        let Ok(mut stream) = std::fs::File::create(&tmp_path) else {
             self.base
                 .set_error("Failed to open image path to write. Permission error? Disk full?");
             return;
-        }
+        };
 
         let content = self.req.get_content();
-        let mut bad = false;
-        if let Ok(mut stream) = stream {
-            bad = stream.write_all(content).is_err() || stream.flush().is_err();
-            // stream.close()
-        }
+        let bad = stream.write_all(content).is_err() || stream.flush().is_err();
+        drop(stream); // stream.close()
         if bad {
+            let _ = std::fs::remove_file(&tmp_path);
             self.base.set_error("Failed to save image. Disk full?");
             return;
         }
 
         // resize it
-        if !resize_image(&self.save_path, self.max_width, self.max_height) {
+        if !resize_image(&tmp_path, self.max_width, self.max_height) {
+            let _ = std::fs::remove_file(&tmp_path);
             self.base
                 .set_error("Error saving resized image. Out of memory? Disk full?");
             return;
         }
 
+        // replace the image only now that the new one is complete
+        let synced = std::fs::File::open(&tmp_path).and_then(|f| f.sync_all());
+        if synced
+            .and_then(|()| std::fs::rename(&tmp_path, &self.save_path))
+            .is_err()
+        {
+            let _ = std::fs::remove_file(&tmp_path);
+            self.base.set_error("Failed to save image. Disk full?");
+            return;
+        }
+
         self.base.set_status(AsyncHandleStatus::Done);
+    }
+}
+
+/// The temporary file an image is downloaded to before it replaces
+/// `save_path` (see [`ImageDownloadHandle`]): in the same folder (so that
+/// the rename is atomic), `.tmp` inserted before the extension, which
+/// stays last because the image type detection falls back on it
+/// (`Mario-image.png` -> `Mario-image.tmp.png`).
+fn temp_download_path(save_path: &str) -> String {
+    let name_start = save_path.rfind('/').map_or(0, |i| i + 1);
+    match save_path[name_start..].rfind('.') {
+        Some(dot) if dot > 0 => {
+            let dot = name_start + dot;
+            format!("{}.tmp{}", &save_path[..dot], &save_path[dot..])
+        }
+        _ => format!("{save_path}.tmp"),
     }
 }
 
@@ -915,6 +949,23 @@ mod tests {
     }
 
     #[test]
+    fn temporary_download_paths_keep_the_extension_last() {
+        assert_eq!(
+            temp_download_path("/h/snes/Mario (USA)-image.png"),
+            "/h/snes/Mario (USA)-image.tmp.png"
+        );
+        assert_eq!(
+            temp_download_path("/h/snes/a-image.php?gameid=1&media=box-2D"),
+            "/h/snes/a-image.tmp.php?gameid=1&media=box-2D"
+        );
+        assert_eq!(
+            temp_download_path("/h.d/snes/a-image"),
+            "/h.d/snes/a-image.tmp"
+        );
+        assert_eq!(temp_download_path("/h/.png"), "/h/.png.tmp");
+    }
+
+    #[test]
     fn resize_dimensions_like_es() {
         assert_eq!(resize_dimensions(640.0, 480.0, 400, 0), (400, 300));
         assert_eq!(resize_dimensions(300.0, 427.0, 400, 0), (400, 569));
@@ -1065,6 +1116,7 @@ mod tests {
         );
 
         // a 404 page is downloaded, then fails to resize
+        let before = std::fs::read(&expected).unwrap();
         let mut result = ScraperSearchResult::new();
         result.image_url = format!("{}/nothing.png", server.base);
         let mut handle = resolve_meta_data_assets(&result, &search);
@@ -1072,6 +1124,32 @@ mod tests {
         assert_eq!(
             handle.get_status_string(),
             "Error saving resized image. Out of memory? Disk full?"
+        );
+        // ES bug fixed: the existing image is untouched, no file is left
+        assert_eq!(std::fs::read(&expected).unwrap(), before);
+        let dir = format!("{}/.emulationstation/downloaded_images/snes", home.home);
+        let mut files: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        files.sort();
+        assert_eq!(
+            files,
+            [
+                "Mario (USA)-image.php?gameid=1&media=box-2D",
+                "Mario (USA)-image.png"
+            ]
+        );
+
+        // ES bug fixed: a path that cannot be written is reported
+        let mut download = download_image_async(
+            &format!("{}/boxart/1.png", server.base),
+            &format!("{dir}/missing/a-image.png"),
+        );
+        assert_eq!(finish(download.as_mut()), AsyncHandleStatus::Error);
+        assert_eq!(
+            download.get_status_string(),
+            "Failed to open image path to write. Permission error? Disk full?"
         );
 
         // network error
