@@ -1,0 +1,31 @@
+# MiSTerStation: a 9-pass blur preset (written for MiSTerStation from the
+# behavior of Batocera's preset of the same name). The software renderer
+# blurs natively at reduced resolution instead of running it.
+shaders = 9
+shader0 = blur.glsl
+scale_type0 = source
+scale0 = 1.0
+shader1 = blur.glsl
+scale_type1 = source
+scale1 = 1.0
+shader2 = blur.glsl
+scale_type2 = source
+scale2 = 1.0
+shader3 = blur.glsl
+scale_type3 = source
+scale3 = 1.0
+shader4 = blur.glsl
+scale_type4 = source
+scale4 = 1.0
+shader5 = blur.glsl
+scale_type5 = source
+scale5 = 1.0
+shader6 = blur.glsl
+scale_type6 = source
+scale6 = 1.0
+shader7 = blur.glsl
+scale_type7 = source
+scale7 = 1.0
+shader8 = blur.glsl
+scale_type8 = source
+scale8 = 1.0
