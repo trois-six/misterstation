@@ -26,6 +26,7 @@ use super::game_binding::GameBindingSource;
 use super::hooks;
 use super::i_game_list_view::add_child;
 use crate::app::file_data::{FileDataRef, FileType};
+use crate::app::file_filter_index::{GameTrait, game_has_trait};
 use crate::app::lang_parser;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
@@ -344,11 +345,12 @@ impl BatoceraDetails {
         for (toggle, image) in &self.toggles {
             let visible = match *toggle {
                 Toggle::KidGame(want) => (md.get_opt("kidgame") == Some("true")) == want,
-                // the arcade and controller tables are not wired yet (D34)
-                Toggle::GunGame(want)
-                | Toggle::WheelGame(want)
-                | Toggle::TrackballGame(want)
-                | Toggle::SpinnerGame(want) => !want,
+                // the arcade and controller tables (D34), looked up once per
+                // game
+                Toggle::GunGame(want) => game_has_trait(file, GameTrait::Lightgun) == want,
+                Toggle::WheelGame(want) => game_has_trait(file, GameTrait::Wheel) == want,
+                Toggle::TrackballGame(want) => game_has_trait(file, GameTrait::Trackball) == want,
+                Toggle::SpinnerGame(want) => game_has_trait(file, GameTrait::Spinner) == want,
                 Toggle::Cheevos(want) => cheevos_on && has_cheevos == want,
                 // netplay is not supported by any game
                 Toggle::Netplay(want) => netplay_on && !want,

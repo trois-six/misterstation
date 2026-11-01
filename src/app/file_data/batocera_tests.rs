@@ -638,3 +638,61 @@ fn players_get_their_controllers() {
     });
     assert_eq!(names(&players), [0, -1, -1, -1, -1, -1, -1, -1]);
 }
+
+#[test]
+fn arcade_and_controller_flags_are_looked_up_once() {
+    use crate::app::file_filter_index::GameTrait;
+    use crate::app::platform_id::PlatformId;
+
+    let env = setup();
+    // an arcade system: the sets of the bundled databases
+    let path = format!("{}/mame", env.roms);
+    fs::create_dir_all(&path).unwrap();
+    for f in ["18wheelr.zip", "cannballv.zip", "sf2.zip"] {
+        env.write(&format!("mame/{f}"), "");
+    }
+    let env_data = SystemEnvironmentData {
+        start_path: path,
+        search_extensions: vec![".zip".to_owned()],
+        launch_command: "true".to_owned(),
+        platform_ids: vec![PlatformId::Arcade],
+        ..SystemEnvironmentData::default()
+    };
+    let mame = SystemData::new("mame", "mame", Rc::new(env_data), "mame", false);
+    // (MAME sets are named after the MAME names: found by file)
+    let set = |stem: &str| {
+        mame.get_root_folder()
+            .get_children()
+            .iter()
+            .find(|c| c.get_path().ends_with(&format!("/{stem}.zip")))
+            .cloned()
+            .unwrap()
+    };
+    let wheel = set("18wheelr");
+    assert!(wheel.is_wheel_game());
+    assert!(!wheel.is_lightgun_game() && !wheel.is_vertical_arcade_game());
+    assert_eq!(
+        wheel.arcade_flags.get() & ARCADE_FLAGS_KNOWN,
+        ARCADE_FLAGS_KNOWN
+    );
+    assert!(set("cannballv").is_vertical_arcade_game());
+    assert_eq!(set("sf2").arcade_rom_flags().0, 0);
+
+    // other systems: the gamesdb.xml ids their names contain
+    let nes = system_with(&env, "nes", &[".nes"], &["Gotcha! (USA).nes", "Zelda.nes"]);
+    let gotcha = child(&nes, "Gotcha! (USA)");
+    assert!(gotcha.is_lightgun_game());
+    assert!(!child(&nes, "Zelda").is_lightgun_game());
+    // never vertical outside arcade systems
+    assert!(!gotcha.is_vertical_arcade_game());
+
+    // a collection entry answers for its source
+    let entry = FileData::new_collection(&gotcha, &nes);
+    assert!(entry.is_lightgun_game());
+
+    // the filter index's provider
+    assert!(FileData::game_trait(&gotcha, GameTrait::Lightgun));
+    assert!(!FileData::game_trait(&gotcha, GameTrait::Wheel));
+    assert!(FileData::game_trait(&wheel, GameTrait::Wheel));
+    assert!(!FileData::game_trait(&gotcha, GameTrait::Achievements));
+}

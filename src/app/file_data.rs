@@ -119,7 +119,15 @@ pub struct FileData {
     folder: Option<Box<FolderData>>,
     collection: Option<Box<CollectionData>>,
     pub metadata: RefCell<MetaDataList>,
+    /// The game's arcade and controller flags (`mame_names`), looked up
+    /// on first use ([`ARCADE_FLAGS_KNOWN`] set then): Batocera looks them
+    /// up on every call. One byte, in the struct's padding.
+    arcade_flags: Cell<u8>,
 }
+
+/// Set in [`FileData::arcade_flags`] once the flags were looked up (the
+/// other bits are `ArcadeRomType`'s, which leaves bit 7 free).
+const ARCADE_FLAGS_KNOWN: u8 = 0x80;
 
 /// ES compares `FileData*` pointers (`IList::setCursor`, `remove`, cursor
 /// stacks): two `FileData` are equal only if they are the same object, so
@@ -197,6 +205,7 @@ impl FileData {
             folder: (r#type == FileType::Folder).then(Box::default),
             collection: None,
             metadata: RefCell::new(metadata),
+            arcade_flags: Cell::new(0),
         })
     }
 
@@ -860,6 +869,89 @@ impl FileData {
             Some(c) => &c.source_file_data,
             None => self,
         }
+    }
+
+    // Batocera: arcade and controller traits (D33, D34) ----------------------
+
+    /// The game's arcade and controller flags: `VERTICAL` for a vertical
+    /// set of an arcade system (Batocera's `isVerticalArcadeGame`), and
+    /// the `INPUTS` of its gamesdb.xml entry (`isLightGunGame`,
+    /// `isWheelGame`, `isTrackballGame`, `isSpinnerGame`). Looked up once
+    /// per game (the databases load on the first lookup), on the source
+    /// game for a collection entry: Batocera used the collection's system
+    /// for the input flags of an entry, which is never an arcade one.
+    pub fn arcade_rom_flags(&self) -> mame_names::ArcadeRomType {
+        let source = self.source();
+        let cached = source.arcade_flags.get();
+        if cached & ARCADE_FLAGS_KNOWN != 0 {
+            return mame_names::ArcadeRomType(cached & !ARCADE_FLAGS_KNOWN);
+        }
+        let system = source.get_system();
+        let arcade = system.has_platform_id(crate::app::platform_id::PlatformId::Arcade);
+        let stem = file_system_util::get_stem(source.get_path());
+        let mut flags = mame_names::input_flags(&stem, system.get_name(), arcade).0;
+        if arcade && mame_names::is_vertical(&stem) {
+            flags |= mame_names::ArcadeRomType::VERTICAL.0;
+        }
+        source.arcade_flags.set(flags | ARCADE_FLAGS_KNOWN);
+        mame_names::ArcadeRomType(flags)
+    }
+
+    /// Batocera's `isVerticalArcadeGame()`.
+    pub fn is_vertical_arcade_game(&self) -> bool {
+        self.arcade_rom_flags()
+            .contains(mame_names::ArcadeRomType::VERTICAL)
+    }
+
+    /// Batocera's `isLightGunGame()`.
+    pub fn is_lightgun_game(&self) -> bool {
+        self.arcade_rom_flags()
+            .contains(mame_names::ArcadeRomType::LIGHTGUN)
+    }
+
+    /// Batocera's `isWheelGame()`.
+    pub fn is_wheel_game(&self) -> bool {
+        self.arcade_rom_flags()
+            .contains(mame_names::ArcadeRomType::WHEEL)
+    }
+
+    /// Batocera's `isTrackballGame()`.
+    pub fn is_trackball_game(&self) -> bool {
+        self.arcade_rom_flags()
+            .contains(mame_names::ArcadeRomType::TRACKBALL)
+    }
+
+    /// Batocera's `isSpinnerGame()`.
+    pub fn is_spinner_game(&self) -> bool {
+        self.arcade_rom_flags()
+            .contains(mame_names::ArcadeRomType::SPINNER)
+    }
+
+    /// The answer to a filter index trait question
+    /// ([`file_filter_index::set_game_trait_provider`], registered at
+    /// startup): the arcade and controller flags, the achievements.
+    ///
+    /// [`file_filter_index::set_game_trait_provider`]: crate::app::file_filter_index::set_game_trait_provider
+    pub fn game_trait(
+        game: &FileData,
+        game_trait: crate::app::file_filter_index::GameTrait,
+    ) -> bool {
+        use crate::app::file_filter_index::GameTrait;
+        match game_trait {
+            GameTrait::Achievements => game.has_cheevos(),
+            GameTrait::Vertical => game.is_vertical_arcade_game(),
+            GameTrait::Lightgun => game.is_lightgun_game(),
+            GameTrait::Wheel => game.is_wheel_game(),
+            GameTrait::Trackball => game.is_trackball_game(),
+            GameTrait::Spinner => game.is_spinner_game(),
+        }
+    }
+
+    /// Batocera's `hasCheevos()`: a RetroAchievements id, on a system that
+    /// supports them.
+    pub fn has_cheevos(&self) -> bool {
+        string_util::to_integer(self.metadata.borrow().get_opt("cheevosId").unwrap_or("")) > 0
+            && self.source().get_system().is_cheevos_supported()
     }
 
     /// `getConfigurationName()`: `<system>["<file name>"]`, the prefix of

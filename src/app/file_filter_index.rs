@@ -242,7 +242,10 @@ pub fn set_game_trait_provider(provider: Option<GameTraitProvider>) {
     GAME_TRAITS.with(|p| p.set(provider));
 }
 
-fn game_has_trait(game: &FileData, game_trait: GameTrait) -> bool {
+/// Whether `game` has `game_trait`: the registered provider's answer, else
+/// the default described at [`set_game_trait_provider`] (`{game:...}`
+/// bindings and `md_...` theme elements ask too).
+pub fn game_has_trait(game: &FileData, game_trait: GameTrait) -> bool {
     if let Some(provider) = GAME_TRAITS.with(Cell::get) {
         return provider(game, game_trait);
     }

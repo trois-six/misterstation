@@ -1583,6 +1583,10 @@ pub fn run(argv: &[String]) -> i32 {
     view_controller::init();
     collection_system_manager::init();
     mame_names::init();
+    // Batocera's filters, bindings and theme elements of the arcade and
+    // controller tables and of the achievements (looked up when first
+    // asked, once per game)
+    crate::app::file_filter_index::set_game_trait_provider(Some(file_data::FileData::game_trait));
     // window.pushGui(ViewController::get()): the window holds the
     // controller's forwarding GUI, which `view_controller::init` pushes
     let view_controller_id = view_controller_gui(stack_before);

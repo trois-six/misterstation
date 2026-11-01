@@ -14,6 +14,7 @@ use std::rc::Rc;
 
 use crate::app::collection_system_manager;
 use crate::app::file_data::{FileData, FileDataRef, FileType};
+use crate::app::file_filter_index::{GameTrait, game_has_trait};
 use crate::app::meta_data::{self, MetaDataType};
 use crate::app::system_data::SystemDataRef;
 use crate::app::views::gamelist::hooks;
@@ -101,8 +102,11 @@ pub fn game_property(file: &FileDataRef, path: &str) -> Option<BoundValue> {
         "favorite" => return b(file.is_favorite()),
         "hidden" => return b(file.is_hidden()),
         "kidGame" => return b(file.metadata.borrow().get_opt("kidgame") == Some("true")),
-        // the arcade and controller tables are not wired yet (D34)
-        "gunGame" | "wheelGame" | "trackballGame" | "spinnerGame" => return b(false),
+        // the arcade and controller tables (D34), looked up once per game
+        "gunGame" => return b(game_has_trait(file, GameTrait::Lightgun)),
+        "wheelGame" => return b(game_has_trait(file, GameTrait::Wheel)),
+        "trackballGame" => return b(game_has_trait(file, GameTrait::Trackball)),
+        "spinnerGame" => return b(game_has_trait(file, GameTrait::Spinner)),
         "cheevos" => {
             let id = file
                 .metadata
