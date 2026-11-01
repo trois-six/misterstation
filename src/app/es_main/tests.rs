@@ -1,0 +1,847 @@
+//! Characterization tests of `main.cpp`: command line, platform
+//! configuration, the launch platform and the main loop timing.
+
+use std::cell::Cell;
+use std::collections::VecDeque;
+
+use super::*;
+use crate::core::backend::{JoystickId, JoystickInfo};
+use crate::core::renderer::{Backend, DrawCmd, Geometry};
+use crate::core::utils::file_system_util::test_home_lock;
+
+/// Settings the command line may change, restored on drop; also holds the
+/// settings lock.
+struct SettingsGuard {
+    _lock: std::sync::MutexGuard<'static, ()>,
+    ints: Vec<(&'static str, i32)>,
+    bools: Vec<(&'static str, bool)>,
+    strings: Vec<(&'static str, String)>,
+    home: String,
+}
+
+const INTS: &[&str] = &[
+    "MonitorID",
+    "WindowWidth",
+    "WindowHeight",
+    "ScreenWidth",
+    "ScreenHeight",
+    "ScreenOffsetX",
+    "ScreenOffsetY",
+    "ScreenRotate",
+    "MaxVRAM",
+];
+const BOOLS: &[&str] = &[
+    "ParseGamelistOnly",
+    "IgnoreGamelist",
+    "ShowHiddenFiles",
+    "DrawFramerate",
+    "ShowExit",
+    "ConfirmQuit",
+    "SplashScreen",
+    "Debug",
+    "HideConsole",
+    "FullscreenBorderless",
+    "Windowed",
+    "VSync",
+    "ForceKiosk",
+    "ForceKid",
+    "ForceDisableFilters",
+    "BackgroundJoystickInput",
+];
+const STRINGS: &[&str] = &["VideoDriver", "Renderer", "FbDevice"];
+
+impl SettingsGuard {
+    fn new() -> Self {
+        let lock = test_home_lock();
+        Self {
+            _lock: lock,
+            ints: INTS.iter().map(|k| (*k, settings::get_int(k))).collect(),
+            bools: BOOLS.iter().map(|k| (*k, settings::get_bool(k))).collect(),
+            strings: STRINGS
+                .iter()
+                .map(|k| (*k, settings::get_string(k)))
+                .collect(),
+            home: file_system_util::get_home_path(),
+        }
+    }
+}
+
+impl Drop for SettingsGuard {
+    fn drop(&mut self) {
+        for (k, v) in &self.ints {
+            settings::set_int(k, *v);
+        }
+        for (k, v) in &self.bools {
+            settings::set_bool(k, *v);
+        }
+        for (k, v) in &self.strings {
+            settings::set_string(k, v);
+        }
+        file_system_util::set_home_path(&self.home);
+        es_log::set_reporting_level(LogLevel::Info);
+    }
+}
+
+fn args(list: &[&str]) -> Vec<String> {
+    std::iter::once("emulationstation")
+        .chain(list.iter().copied())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// `parseArgs`: (continue?, stdout, stderr, cmd).
+fn parse(list: &[&str]) -> (bool, String, String, CmdLine) {
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut cmd = CmdLine::default();
+    let ok = parse_args(&args(list), &mut out, &mut err, &mut cmd);
+    (
+        ok,
+        String::from_utf8(out).unwrap(),
+        String::from_utf8(err).unwrap(),
+        cmd,
+    )
+}
+
+#[test]
+fn atoi_like_c() {
+    assert_eq!(atoi("42"), 42);
+    assert_eq!(atoi("  -7x"), -7);
+    assert_eq!(atoi("+3"), 3);
+    assert_eq!(atoi("abc"), 0);
+    assert_eq!(atoi(""), 0);
+    assert_eq!(atoi("1e3"), 1);
+    assert_eq!(atoi("\t 12 34"), 12);
+}
+
+#[test]
+fn geometry_options_set_the_settings() {
+    let _g = SettingsGuard::new();
+    let (ok, out, err, _) = parse(&[
+        "--resolution",
+        "800",
+        "600",
+        "--screensize",
+        "640",
+        "480",
+        "--screenoffset",
+        "10",
+        "-20",
+        "--screenrotate",
+        "3",
+        "--monitor",
+        "1",
+        "--windowed",
+        "--fullscreen-borderless",
+    ]);
+    assert!(ok && out.is_empty() && err.is_empty());
+    assert_eq!(settings::get_int("WindowWidth"), 800);
+    assert_eq!(settings::get_int("WindowHeight"), 600);
+    assert_eq!(settings::get_int("ScreenWidth"), 640);
+    assert_eq!(settings::get_int("ScreenHeight"), 480);
+    assert_eq!(settings::get_int("ScreenOffsetX"), 10);
+    assert_eq!(settings::get_int("ScreenOffsetY"), -20);
+    assert_eq!(settings::get_int("ScreenRotate"), 3);
+    assert_eq!(settings::get_int("MonitorID"), 1);
+    assert!(settings::get_bool("Windowed"));
+    assert!(settings::get_bool("FullscreenBorderless"));
+}
+
+#[test]
+fn switches_set_the_settings() {
+    let _g = SettingsGuard::new();
+    let (ok, _, _, cmd) = parse(&[
+        "--gamelist-only",
+        "--ignore-gamelist",
+        "--show-hidden-files",
+        "--draw-framerate",
+        "--no-exit",
+        "--no-confirm-quit",
+        "--no-splash",
+        "--force-kiosk",
+        "--force-kid",
+        "--force-disable-filters",
+        "--scrape",
+        "--debug",
+    ]);
+    assert!(ok);
+    assert!(cmd.scrape);
+    for key in [
+        "ParseGamelistOnly",
+        "IgnoreGamelist",
+        "ShowHiddenFiles",
+        "DrawFramerate",
+        "ForceKiosk",
+        "ForceKid",
+        "ForceDisableFilters",
+        "Debug",
+    ] {
+        assert!(settings::get_bool(key), "{key}");
+    }
+    for key in ["ShowExit", "ConfirmQuit", "SplashScreen", "HideConsole"] {
+        assert!(!settings::get_bool(key), "{key}");
+    }
+    assert_eq!(es_log::get_reporting_level(), LogLevel::Debug);
+}
+
+#[test]
+fn vsync_and_max_vram_values() {
+    let _g = SettingsGuard::new();
+    for (value, expected) in [
+        ("on", true),
+        ("1", true),
+        ("off", false),
+        ("0", false),
+        ("yes", false),
+    ] {
+        assert!(parse(&["--vsync", value]).0);
+        assert_eq!(settings::get_bool("VSync"), expected, "{value}");
+    }
+    // the value is skipped
+    assert!(parse(&["--vsync", "1", "--windowed"]).0);
+    assert!(settings::get_bool("Windowed"));
+    // ES crashes on a missing value; it reads as off here
+    assert!(parse(&["--vsync"]).0);
+    assert!(!settings::get_bool("VSync"));
+
+    assert!(parse(&["--max-vram", "80"]).0);
+    assert_eq!(settings::get_int("MaxVRAM"), 80);
+    // ES quirk: the value is not skipped and is parsed again as an option
+    settings::set_int("ScreenRotate", 0);
+    assert!(parse(&["--max-vram", "--screenrotate", "2"]).0);
+    assert_eq!(settings::get_int("MaxVRAM"), 0);
+    assert_eq!(settings::get_int("ScreenRotate"), 2);
+}
+
+#[test]
+fn missing_values_print_es_errors_and_stop() {
+    let _g = SettingsGuard::new();
+    for (list, msg) in [
+        (&["--home"][..], "Invalid home path supplied."),
+        (&["--monitor"][..], "Invalid monitor supplied."),
+        (&["--resolution", "800"][..], "Invalid resolution supplied."),
+        (&["--screensize", "1"][..], "Invalid screensize supplied."),
+        (&["--screenoffset"][..], "Invalid screenoffset supplied."),
+        (&["--screenrotate"][..], "Invalid screenrotate supplied."),
+        (&["--video"][..], "Invalid video driver supplied."),
+        (&["--video", "x11"][..], "Invalid video driver supplied."),
+        (&["--renderer"][..], "Invalid renderer supplied."),
+        (&["--renderer", "d3d"][..], "Invalid renderer supplied."),
+    ] {
+        let (ok, out, err, _) = parse(list);
+        assert!(!ok, "{list:?}");
+        assert!(out.is_empty());
+        // no newline, like ES
+        assert_eq!(err, msg);
+    }
+}
+
+#[test]
+fn home_is_processed_first() {
+    let _g = SettingsGuard::new();
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().to_str().unwrap();
+    assert!(parse(&["--windowed", "--home", home]).0);
+    assert_eq!(file_system_util::get_home_path(), home);
+}
+
+#[test]
+fn help_prints_and_stops_unknown_options_are_ignored() {
+    let _g = SettingsGuard::new();
+    for flag in ["--help", "-h"] {
+        let (ok, out, err, _) = parse(&["--windowed", flag, "--debug"]);
+        assert!(!ok);
+        assert!(err.is_empty());
+        assert_eq!(out, help_text());
+        // options after --help are not applied
+        assert!(!settings::get_bool("Debug"));
+    }
+    let help = help_text();
+    assert!(help.starts_with(
+        "EmulationStation, a graphical front-end for ROM browsing.\nWritten by Alec \"Aloshi\" Lofquist.\nVersion 2.12.0rp-dev, built "
+    ));
+    assert!(help.contains(
+        "--screensize WIDTH HEIGHT      for a canvas smaller than the full resolution,\n                               or if rotating into portrait mode\n"
+    ));
+    assert!(
+        help.contains(
+            "--help, -h                     summon a sentient, angry tuba\n\n--home PATH"
+        )
+    );
+    assert!(help.contains("--video fbdev|sdl|desktop      display and input platform (p)\n"));
+    assert!(help.ends_with("https://retropie.org.uk/docs/EmulationStation/\n"));
+    for line in help.lines().filter(|l| l.starts_with(' ')) {
+        assert_eq!(line.len() - line.trim_start().len(), 31, "{line:?}");
+    }
+
+    // ES has no --version: ignored like any unknown argument
+    let (ok, out, err, _) = parse(&["--version", "whatever"]);
+    assert!(ok && out.is_empty() && err.is_empty());
+}
+
+#[test]
+fn video_and_renderer_options() {
+    let _g = SettingsGuard::new();
+    let (ok, _, _, cmd) = parse(&["--video", "fbdev", "--renderer", "gl-legacy"]);
+    assert!(ok && cmd.video_driver_given);
+    assert_eq!(settings::get_string("VideoDriver"), "fbdev");
+    assert_eq!(settings::get_string("Renderer"), "gl-legacy");
+    for (name, driver) in [
+        ("fbdev", VideoDriver::Fbdev),
+        ("sdl", VideoDriver::Sdl),
+        ("desktop", VideoDriver::Desktop),
+    ] {
+        assert_eq!(parse_video_driver(name), Some(driver));
+    }
+    for (name, kind) in [
+        ("software", RendererKind::Software),
+        ("gl", RendererKind::OpenGl),
+        ("gl-legacy", RendererKind::OpenGlLegacy),
+        ("vulkan", RendererKind::Vulkan),
+    ] {
+        assert_eq!(parse_renderer(name), Some(kind));
+    }
+    assert_eq!(parse_renderer("GL"), None);
+}
+
+#[test]
+fn video_config_reads_the_settings_like_create_window() {
+    let _g = SettingsGuard::new();
+    assert!(
+        parse(&[
+            "--resolution",
+            "1024",
+            "768",
+            "--screensize",
+            "800",
+            "600",
+            "--screenoffset",
+            "4",
+            "5",
+            "--screenrotate",
+            "1",
+            "--monitor",
+            "2",
+            "--windowed",
+            "--vsync",
+            "0",
+            "--video",
+            "sdl",
+            "--renderer",
+            "vulkan",
+        ])
+        .0
+    );
+    settings::set_bool("BackgroundJoystickInput", true);
+    settings::set_string("FbDevice", "/dev/fb1");
+    let c = video_config_from_settings(false, true).unwrap();
+    assert_eq!(
+        c,
+        VideoConfig {
+            driver: VideoDriver::Sdl,
+            renderer: RendererKind::Vulkan,
+            window_width: 1024,
+            window_height: 768,
+            screen_width: 800,
+            screen_height: 600,
+            screen_offset_x: 4,
+            screen_offset_y: 5,
+            screen_rotate: 1,
+            windowed: true,
+            fullscreen_borderless: false,
+            vsync: false,
+            monitor_id: 2,
+            fb_device: "/dev/fb1".into(),
+            background_joystick_input: true,
+        }
+    );
+    // MiSTer: the framebuffer unless --video asked for another platform
+    assert_eq!(
+        video_config_from_settings(true, false).unwrap().driver,
+        VideoDriver::Fbdev
+    );
+    assert_eq!(
+        video_config_from_settings(true, true).unwrap().driver,
+        VideoDriver::Sdl
+    );
+    for (driver, renderer) in [
+        ("fbdev", "software"),
+        ("desktop", "gl"),
+        ("sdl", "gl-legacy"),
+    ] {
+        settings::set_string("VideoDriver", driver);
+        settings::set_string("Renderer", renderer);
+        let c = video_config_from_settings(false, false).unwrap();
+        assert_eq!(Some(c.driver), parse_video_driver(driver));
+        assert_eq!(Some(c.renderer), parse_renderer(renderer));
+    }
+    settings::set_string("VideoDriver", "x11");
+    assert_eq!(
+        video_config_from_settings(false, false),
+        Err("Unknown VideoDriver \"x11\"".to_owned())
+    );
+    settings::set_string("VideoDriver", "sdl");
+    settings::set_string("Renderer", "d3d");
+    assert!(video_config_from_settings(false, false).is_err());
+}
+
+#[test]
+fn mister_resolution_follows_the_window_size() {
+    let _g = SettingsGuard::new();
+    settings::set_string("VideoDriver", "fbdev");
+    settings::set_string("Renderer", "software");
+    let mut c = video_config_from_settings(false, false).unwrap();
+    c.window_width = 0;
+    c.window_height = 0;
+    assert_eq!(
+        mister_resolution(&c),
+        mister::framebuffer::Resolution::default()
+    );
+    c.window_width = 320;
+    assert_eq!(
+        mister_resolution(&c),
+        mister::framebuffer::Resolution::default()
+    );
+    c.window_height = 240;
+    assert_eq!(
+        mister_resolution(&c),
+        mister::framebuffer::Resolution::Fixed {
+            width: 320,
+            height: 240
+        }
+    );
+}
+
+#[test]
+fn verify_home_creates_the_config_folder() {
+    let _g = SettingsGuard::new();
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    std::fs::create_dir(&home).unwrap();
+    file_system_util::set_home_path(home.to_str().unwrap());
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    assert!(verify_home_folder_exists(&mut out, &mut err));
+    let config = format!("{}/.emulationstation", home.to_str().unwrap());
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        format!("Creating config directory \"{config}\"\n")
+    );
+    assert!(std::path::Path::new(&config).is_dir());
+    let mut out = Vec::new();
+    assert!(verify_home_folder_exists(&mut out, &mut err));
+    assert!(out.is_empty() && err.is_empty());
+}
+
+#[test]
+fn missing_systems_config_gives_es_message() {
+    let _g = SettingsGuard::new();
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().to_str().unwrap();
+    std::fs::create_dir(format!("{home}/.emulationstation")).unwrap();
+    file_system_util::set_home_path(home);
+    if std::path::Path::new("/etc/emulationstation/es_systems.cfg").exists() {
+        return;
+    }
+    let (ok, msg) = load_system_config_file(false);
+    assert!(!ok);
+    assert!(
+        msg.unwrap()
+            .starts_with("IT LOOKS LIKE YOUR SYSTEMS CONFIGURATION FILE HAS NOT BEEN SET UP")
+    );
+    // ES writes an example for next time
+    assert!(std::path::Path::new(&format!("{home}/.emulationstation/es_systems.cfg")).exists());
+}
+
+// ---------------------------------------------------------------------------
+// Launch platform
+
+/// An event source recording its shutdown.
+struct FakeEvents(Rc<Cell<bool>>);
+
+impl EventSource for FakeEvents {
+    fn poll_event(&mut self) -> Option<Event> {
+        None
+    }
+    fn wait_event_timeout(&mut self, _timeout_ms: i32) -> Option<Event> {
+        None
+    }
+    fn num_joysticks(&mut self) -> i32 {
+        0
+    }
+    fn open_joystick(&mut self, _device_index: i32) -> Option<JoystickInfo> {
+        None
+    }
+    fn close_joystick(&mut self, _id: JoystickId) {}
+    fn joystick_axis(&mut self, _id: JoystickId, _axis: i32) -> i16 {
+        0
+    }
+    fn mod_state(&mut self) -> u16 {
+        0
+    }
+    fn set_text_input(&mut self, _enabled: bool) {}
+    fn shutdown(&mut self) {
+        self.0.set(true);
+    }
+}
+
+/// A display backend recording its drop (`destroyWindow`).
+struct FakeBackend(Rc<Cell<u32>>);
+
+impl Backend for FakeBackend {
+    fn render(&mut self, _cmds: &[DrawCmd], _force: bool) {}
+}
+
+impl Drop for FakeBackend {
+    fn drop(&mut self) {
+        self.0.set(self.0.get() + 1);
+    }
+}
+
+type Log = Rc<RefCell<Vec<String>>>;
+
+struct FakeScreen(Log);
+
+impl ScreenOwner for FakeScreen {
+    fn acquire(&mut self) -> Result<String, String> {
+        self.0.borrow_mut().push("acquire".into());
+        Ok("/dev/fb7".into())
+    }
+    fn poll(&mut self) -> Result<ScreenChange, String> {
+        self.0.borrow_mut().push("poll".into());
+        Ok(ScreenChange::Unchanged)
+    }
+    fn release_for_core(&mut self) {
+        self.0.borrow_mut().push("release".into());
+    }
+    fn shutdown(&mut self) {
+        self.0.borrow_mut().push("shutdown".into());
+    }
+}
+
+fn test_config() -> VideoConfig {
+    VideoConfig {
+        driver: VideoDriver::Fbdev,
+        renderer: RendererKind::Software,
+        window_width: 0,
+        window_height: 0,
+        screen_width: 0,
+        screen_height: 0,
+        screen_offset_x: 0,
+        screen_offset_y: 0,
+        screen_rotate: 0,
+        windowed: false,
+        fullscreen_borderless: false,
+        vsync: true,
+        monitor_id: 0,
+        fb_device: "/dev/fb0".into(),
+        background_joystick_input: false,
+    }
+}
+
+/// A platform whose factory records the configurations it was given and
+/// fails while `fail` is set.
+fn fake_platform(
+    screen: Option<Log>,
+    dropped: Rc<Cell<u32>>,
+    devices: Log,
+    fail: Rc<Cell<bool>>,
+) -> SharedPlatform {
+    let factory: PlatformFactory = Box::new(move |c: &VideoConfig| {
+        devices.borrow_mut().push(c.fb_device.clone());
+        if fail.get() {
+            return Err("Error opening /dev/fb7".into());
+        }
+        Ok(Platform {
+            geometry: Geometry {
+                window_width: 320,
+                window_height: 240,
+                screen_width: 320,
+                screen_height: 240,
+                ..Geometry::default()
+            },
+            backend: Box::new(FakeBackend(dropped.clone())),
+            events: Box::new(FakeEvents(Rc::new(Cell::new(false)))),
+        })
+    });
+    let screen = screen.map(|log| Box::new(FakeScreen(log)) as Box<dyn ScreenOwner>);
+    SharedPlatform(Rc::new(RefCell::new(PlatformState::new(
+        test_config(),
+        factory,
+        screen,
+    ))))
+}
+
+#[test]
+fn launch_platform_recreates_the_display() {
+    let dropped = Rc::new(Cell::new(0));
+    let devices: Log = Rc::default();
+    let fail = Rc::new(Cell::new(false));
+    let mut p = fake_platform(None, dropped.clone(), devices.clone(), fail.clone());
+
+    let events = p.0.borrow_mut().open();
+    assert!(events.is_some());
+    assert!(renderer::with_backend(|b| b.is_some()));
+    assert_eq!(renderer::get_screen_width(), 320);
+
+    // launchGame: InputManager::deinit shut the source down, Window::deinit
+    let shut = Rc::new(Cell::new(false));
+    p.release(Some(Box::new(FakeEvents(shut.clone()))), false);
+    assert_eq!(dropped.get(), 1, "the window is destroyed");
+    assert!(renderer::with_backend(|b| b.is_none()));
+
+    let events = p.reacquire(false);
+    assert!(events.is_some());
+    assert!(renderer::with_backend(|b| b.is_some()));
+    assert_eq!(*devices.borrow(), ["/dev/fb0", "/dev/fb0"]);
+
+    // the display cannot be opened again: no event source, no renderer
+    p.release(events, false);
+    fail.set(true);
+    assert!(p.reacquire(false).is_none());
+    assert!(renderer::with_backend(|b| b.is_none()));
+    assert_eq!(dropped.get(), 2);
+}
+
+#[test]
+fn launch_platform_hands_the_screen_to_cores_on_mister() {
+    let dropped = Rc::new(Cell::new(0));
+    let devices: Log = Rc::default();
+    let screen: Log = Rc::default();
+    let mut p = fake_platform(
+        Some(screen.clone()),
+        dropped.clone(),
+        devices.clone(),
+        Rc::new(Cell::new(false)),
+    );
+    assert!(p.0.borrow().has_screen_owner());
+    let events = p.0.borrow_mut().open();
+
+    p.release(events, true);
+    assert_eq!(*screen.borrow(), ["release"]);
+    let events = p.reacquire(true);
+    assert!(events.is_some());
+    assert_eq!(*screen.borrow(), ["release", "acquire"]);
+    // the display is reopened on the device the screen owner gave
+    assert_eq!(*devices.borrow(), ["/dev/fb0", "/dev/fb7"]);
+
+    // an emulator launch does not touch the screen owner
+    p.release(events, false);
+    let _ = p.reacquire(false);
+    assert_eq!(screen.borrow().len(), 2);
+
+    p.0.borrow_mut().close();
+    p.0.borrow_mut().shutdown_screen();
+    assert_eq!(screen.borrow().last().unwrap(), "shutdown");
+}
+
+// ---------------------------------------------------------------------------
+// Main loop
+
+/// Scripted [`MainLoopHooks`]: a clock advanced by the hooks, queued
+/// events, and a log of what the loop did.
+struct Script {
+    now: i32,
+    ps_state: bool,
+    ps_mode: i32,
+    ps_timeout: i32,
+    /// Events per iteration: `None` = nothing this iteration.
+    events: VecDeque<Option<Vec<Event>>>,
+    current: VecDeque<Event>,
+    sleeping: VecDeque<bool>,
+    /// Time each frame takes.
+    frame_cost: i32,
+    /// Clock jumps applied before an iteration's events.
+    jumps: VecDeque<i32>,
+    steps: VecDeque<PlatformStep>,
+    /// Time a `Resumed` step spent suspended.
+    suspend_cost: i32,
+    log: Vec<String>,
+}
+
+impl Script {
+    fn new() -> Self {
+        Self {
+            now: 1000,
+            ps_state: false,
+            ps_mode: -1,
+            ps_timeout: -1,
+            events: VecDeque::new(),
+            current: VecDeque::new(),
+            sleeping: VecDeque::new(),
+            frame_cost: 16,
+            jumps: VecDeque::new(),
+            steps: VecDeque::new(),
+            suspend_cost: 0,
+            log: Vec::new(),
+        }
+    }
+
+    fn next_batch(&mut self) -> Option<Event> {
+        self.now += self.jumps.pop_front().unwrap_or(0);
+        let batch = self.events.pop_front().unwrap_or(Some(vec![Event::Quit]))?;
+        self.current = batch.into();
+        self.current.pop_front()
+    }
+}
+
+impl MainLoopHooks for Script {
+    fn ticks(&mut self) -> i32 {
+        self.now
+    }
+    fn ps_state(&mut self) -> bool {
+        self.ps_state
+    }
+    fn ps_mode(&mut self) -> i32 {
+        self.ps_mode
+    }
+    fn ps_timeout(&mut self) -> i32 {
+        self.ps_timeout
+    }
+    fn poll_event(&mut self) -> Option<Event> {
+        if let Some(e) = self.current.pop_front() {
+            return Some(e);
+        }
+        if self.log.last().is_some_and(|l| l.starts_with("parse")) {
+            // the drain after a batch
+            return None;
+        }
+        self.next_batch()
+    }
+    fn wait_event_timeout(&mut self, timeout_ms: i32) -> Option<Event> {
+        self.log.push(format!("wait {timeout_ms}"));
+        let e = self.next_batch();
+        if e.is_none() {
+            self.now += timeout_ms;
+        }
+        e
+    }
+    fn parse_event(&mut self, event: &Event) {
+        self.log.push(format!("parse {event:?}"));
+    }
+    fn is_sleeping(&mut self) -> bool {
+        self.sleeping.pop_front().unwrap_or(false)
+    }
+    fn delay(&mut self, ms: u32) {
+        self.log.push(format!("delay {ms}"));
+        self.now += ms as i32;
+    }
+    fn frame(&mut self, delta_time: i32) {
+        self.log.push(format!("frame {delta_time}"));
+        self.now += self.frame_cost;
+    }
+    fn platform_step(&mut self) -> PlatformStep {
+        let step = self.steps.pop_front().unwrap_or(PlatformStep::Continue);
+        if step == PlatformStep::Resumed {
+            self.now += self.suspend_cost;
+        }
+        step
+    }
+}
+
+#[test]
+fn loop_polls_renders_and_quits_after_the_frame() {
+    let mut s = Script::new();
+    s.events = VecDeque::from([
+        None,
+        Some(vec![
+            Event::KeyDown {
+                keycode: 13,
+                repeat: false,
+            },
+            Event::Other,
+        ]),
+        None,
+        Some(vec![Event::Quit, Event::KeyUp { keycode: 13 }]),
+    ]);
+    main_loop(&mut s);
+    assert_eq!(
+        s.log,
+        [
+            "frame 0",
+            "parse KeyDown { keycode: 13, repeat: false }",
+            "parse Other",
+            "frame 16",
+            "frame 16",
+            // every queued event is parsed, then the frame still runs
+            "parse Quit",
+            "parse KeyUp { keycode: 13 }",
+            "frame 16",
+        ]
+    );
+}
+
+#[test]
+fn negative_delta_is_capped_and_sleep_skips_frames() {
+    let mut s = Script::new();
+    s.events = VecDeque::from([None, None, None, Some(vec![Event::Quit])]);
+    s.jumps = VecDeque::from([0, -5000, 0, 0]);
+    s.sleeping = VecDeque::from([false, false, true]);
+    main_loop(&mut s);
+    assert_eq!(
+        s.log,
+        [
+            "frame 0",
+            // the clock went back: deltaTime = 1000
+            "frame 1000",
+            "delay 1",
+            // last time was reset before the 1 ms delay
+            "parse Quit",
+            "frame 1",
+        ]
+    );
+}
+
+#[test]
+fn power_saver_standby_waits_with_the_timeout() {
+    let mut s = Script::new();
+    s.ps_state = true;
+    s.ps_mode = 150;
+    s.ps_timeout = 5000;
+    s.frame_cost = 100;
+    s.events = VecDeque::from([
+        None,                     // 1000: not idle long enough, poll
+        None,                     // 1100: poll
+        None,                     // 1200: idle > 150 ms: wait, times out
+        None,                     // 6300: the timeout reset the PS counter
+        Some(vec![Event::Other]), // 6400: wait, ended by an event
+        Some(vec![Event::Quit]),
+    ]);
+    main_loop(&mut s);
+    assert_eq!(
+        s.log,
+        [
+            "frame 0",
+            "frame 100",
+            "wait 5000",
+            // a timeout counts as an event for the PS counter, not for the
+            // frame time
+            "frame 5100",
+            "frame 100",
+            "wait 5000",
+            "parse Other",
+            // continuing from the event
+            "frame 0",
+            "parse Quit",
+            "frame 100",
+        ]
+    );
+}
+
+#[test]
+fn platform_steps_quit_or_resume() {
+    let mut s = Script::new();
+    s.events = VecDeque::from([None, None]);
+    s.suspend_cost = 3000;
+    s.steps = VecDeque::from([
+        PlatformStep::Continue,
+        PlatformStep::Resumed,
+        PlatformStep::Quit,
+    ]);
+    main_loop(&mut s);
+    // the time spent suspended is not a frame time
+    assert_eq!(s.log, ["frame 0", "frame 0"]);
+
+    let mut s = Script::new();
+    s.steps = VecDeque::from([PlatformStep::Quit]);
+    main_loop(&mut s);
+    assert!(s.log.is_empty());
+}

@@ -1,5 +1,1205 @@
-//! Port of `es-app/src/main.cpp`. TODO: not ported yet.
+//! Port of `es-app/src/main.cpp`: command line, startup, main loop and
+//! shutdown.
+//!
+//! Where ES relies on SDL, this file also does the platform layer's part
+//! (see `core::backend`):
+//!
+//! * `Renderer::init` / `Renderer::deinit` inside `Window::init` /
+//!   `Window::deinit` are [`PlatformState::open`] / [`PlatformState::close`]:
+//!   the display and the event source are created from a
+//!   [`VideoConfig`] built from the settings like `Renderer::createWindow`
+//!   reads them ([`video_config_from_settings`]), plus MiSTerStation's
+//!   `--video` / `--renderer` options (settings `VideoDriver` /
+//!   `Renderer`);
+//! * the event source goes to `InputManager::init` when ES initializes the
+//!   input manager;
+//! * `FileData::launchGame`'s `SDL_Quit` / window recreation is the
+//!   [`LaunchPlatform`] registered here ([`SharedPlatform`]);
+//! * `SDL_PushEvent(SDL_QUIT)` from `quitES` is polled with
+//!   [`platform::take_pushed_quit_event`];
+//! * on a MiSTer, the screen is taken from Main_MiSTer before the display is
+//!   opened, given back for cores, and watched from the main loop
+//!   ([`ScreenOwner`], `docs/MISTER.md`).
 
+use std::cell::RefCell;
+use std::io::Write;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use crate::app::collection_system_manager;
+use crate::app::emulation_station::{PROGRAM_BUILT_STRING, PROGRAM_VERSION_STRING};
+use crate::app::file_data::launch_platform::{self, LaunchPlatform};
+use crate::app::gamelist;
+use crate::app::mister;
+use crate::app::scraper_cmd_line;
+use crate::app::system_data::{self, SystemData};
+use crate::app::system_screen_saver::SystemScreenSaver;
+use crate::app::views::view_controller;
+use crate::app::volume_control;
+use crate::core::audio_manager;
+use crate::core::backend::{
+    self, Event, EventSource, Platform, RendererKind, VideoConfig, VideoDriver,
+};
+use crate::core::components::video_component;
+use crate::core::gui_component::{self, ComponentId};
+use crate::core::guis::gui_detect_device::GuiDetectDevice;
+use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::input_manager;
+use crate::core::log::{self as es_log, LogLevel};
+use crate::core::mame_names;
+use crate::core::platform;
+use crate::core::power_saver;
+use crate::core::renderer;
+use crate::core::settings;
+use crate::core::utils::file_system_util;
+use crate::core::video;
+use crate::core::window;
+
+// ---------------------------------------------------------------------------
+// Command line
+
+/// What `parseArgs` decides besides the settings: ES's global
+/// `scrape_cmdline`, and whether `--video` was given (MiSTer only uses the
+/// framebuffer otherwise).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CmdLine {
+    /// `scrape_cmdline`.
+    pub scrape: bool,
+    /// `--video` was given.
+    pub video_driver_given: bool,
+}
+
+/// C's `atoi`: leading white space, an optional sign, then digits; 0 when
+/// there is no number.
+pub fn atoi(s: &str) -> i32 {
+    let s = s.trim_start_matches([' ', '\t', '\n', '\x0B', '\x0C', '\r']);
+    let (negative, digits) = match s.as_bytes().first() {
+        Some(b'-') => (true, &s[1..]),
+        Some(b'+') => (false, &s[1..]),
+        _ => (false, s),
+    };
+    let mut value: i64 = 0;
+    for b in digits.bytes().take_while(u8::is_ascii_digit) {
+        value = value.saturating_mul(10).saturating_add(i64::from(b - b'0'));
+    }
+    // `(int)strtol(...)`: strtol saturates to a long, the cast truncates
+    (if negative { -value } else { value }) as i32
+}
+
+/// The `--help` text: ES's, with MiSTerStation's options added.
+pub fn help_text() -> String {
+    format!(
+        "EmulationStation, a graphical front-end for ROM browsing.\n\
+         Written by Alec \"Aloshi\" Lofquist.\n\
+         Version {PROGRAM_VERSION_STRING}, built {PROGRAM_BUILT_STRING}\n\
+         Command line arguments:\n\
+         \nGeometry settings:\n\
+         --resolution WIDTH HEIGHT      try and force a particular resolution\n\
+         --screenrotate N               rotate a quarter turn clockwise for each N\n\
+         --screensize WIDTH HEIGHT      for a canvas smaller than the full resolution,\n\
+         \x20                              or if rotating into portrait mode\n\
+         --screenoffset X Y             move the canvas by x,y pixels\n\
+         --fullscreen-borderless        borderless fullscreen window\n\
+         --windowed                     not fullscreen, should be used with --resolution\n\
+         --monitor N                    monitor index (0-)\n\
+         \nGame and settings visibility in ES and behaviour of ES:\n\
+         --force-disable-filters        force the UI to ignore applied filters on\n\
+         \x20                              gamelist (p)\n\
+         --force-kid                    force the UI mode to be Kid\n\
+         --force-kiosk                  force the UI mode to be Kiosk\n\
+         --no-confirm-quit              omit confirm dialog on actions of quit menu\n\
+         --no-exit                      don't show the exit option in the menu\n\
+         --no-splash                    don't show the splash screen\n\
+         \nGamelist related:\n\
+         --gamelist-only                use gamelist.xml as trusted source and do not\n\
+         \x20                              check any path entries of gamelist.xml (p)\n\
+         --ignore-gamelist              do not read gamelist.xml files (useful for\n\
+         \x20                              troubleshooting)\n\
+         \nAdvanced settings:\n\
+         --debug                        more logging, show console on Windows. Enables\n\
+         \x20                              these keyboard shortcuts with left CTRL-key:\n\
+         \x20                              +G: Toggle Gridlayout boundary boxes\n\
+         \x20                              +I: Toggle image boundary box\n\
+         \x20                              +R: Reload all UI views (theme, gamelist, system)\n\
+         \x20                              +T: Toggle textcomponent boundary box\n\
+         --draw-framerate               display the framerate (p)\n\
+         --max-vram SIZE                maximum VRAM to use in MB before swapping,\n\
+         \x20                              use 0 for unlimited (p)\n\
+         --show-hidden-files            show also hidden files of filesystem, no effect\n\
+         \x20                              if --gamelist-only is also set (p)\n\
+         --vsync 1|0                    turn vsync on (1) or off (0) (default is on)\n\
+         \nMiSTerStation:\n\
+         --video fbdev|sdl|desktop      display and input platform (p)\n\
+         --renderer software|gl|gl-legacy|vulkan\n\
+         \x20                              renderer backend (p)\n\
+         \nGeneric switches:\n\
+         --help, -h                     summon a sentient, angry tuba\n\n\
+         --home PATH                    directory to use as home folder for\n\
+         \x20                              .emulationstation/es_settings.cfg, aso.\n\
+         \x20                              Subfolder .emulationstation/ will be created.\n\
+         \nScrape mode:\n\
+         --scrape                       scrape using command line interface\n\n\
+         Note: Switches marked (p) will be persisted in es_settings.cfg when any\n\
+         setting is changed via EmulationStation UI.\n\n\
+         Please refer to the online documentation for additional information:\n\
+         https://retropie.org.uk/docs/EmulationStation/\n"
+    )
+}
+
+/// `--video` values (setting `VideoDriver`).
+pub fn parse_video_driver(name: &str) -> Option<VideoDriver> {
+    match name {
+        "fbdev" => Some(VideoDriver::Fbdev),
+        "sdl" => Some(VideoDriver::Sdl),
+        "desktop" => Some(VideoDriver::Desktop),
+        _ => None,
+    }
+}
+
+/// `--renderer` values (setting `Renderer`).
+pub fn parse_renderer(name: &str) -> Option<RendererKind> {
+    match name {
+        "software" => Some(RendererKind::Software),
+        "gl" => Some(RendererKind::OpenGl),
+        "gl-legacy" => Some(RendererKind::OpenGlLegacy),
+        "vulkan" => Some(RendererKind::Vulkan),
+        _ => None,
+    }
+}
+
+/// `parseArgs(argc, argv)`: applies the options to the settings. Returns
+/// false when the program must exit (help printed, or an invalid option
+/// value; ES then exits with status 0 in both cases).
+///
+/// Unknown arguments are ignored, like in ES (there is no `--version`).
+pub fn parse_args(
+    argv: &[String],
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+    cmd: &mut CmdLine,
+) -> bool {
+    let argc = argv.len();
+    file_system_util::set_exe_path(argv.first().map_or("", String::as_str));
+
+    // We need to process --home before any call to Settings::getInstance(), because settings are loaded from homepath
+    for i in 1..argc {
+        if argv[i] == "--home" {
+            if i >= argc - 1 {
+                let _ = write!(err, "Invalid home path supplied.");
+                return false;
+            }
+
+            file_system_util::set_home_path(&argv[i + 1]);
+            break;
+        }
+    }
+
+    // ES quirk: options whose value is missing at the very end of the
+    // command line (`--vsync`, `--max-vram`) read `argv[argc]` (NULL) and
+    // crash; a missing value reads as "" here.
+    let value = |i: usize| argv.get(i).map_or("", String::as_str);
+
+    let mut i = 1;
+    while i < argc {
+        let arg = argv[i].as_str();
+        match arg {
+            "--monitor" => {
+                if i >= argc - 1 {
+                    let _ = write!(err, "Invalid monitor supplied.");
+                    return false;
+                }
+
+                let monitor = atoi(&argv[i + 1]);
+                i += 1; // skip the argument value
+                settings::set_int("MonitorID", monitor);
+            }
+            "--resolution" => {
+                if i + 2 >= argc {
+                    let _ = write!(err, "Invalid resolution supplied.");
+                    return false;
+                }
+
+                let width = atoi(&argv[i + 1]);
+                let height = atoi(&argv[i + 2]);
+                i += 2; // skip the argument value
+                settings::set_int("WindowWidth", width);
+                settings::set_int("WindowHeight", height);
+            }
+            "--screensize" => {
+                if i + 2 >= argc {
+                    let _ = write!(err, "Invalid screensize supplied.");
+                    return false;
+                }
+
+                let width = atoi(&argv[i + 1]);
+                let height = atoi(&argv[i + 2]);
+                i += 2; // skip the argument value
+                settings::set_int("ScreenWidth", width);
+                settings::set_int("ScreenHeight", height);
+            }
+            "--screenoffset" => {
+                if i + 2 >= argc {
+                    let _ = write!(err, "Invalid screenoffset supplied.");
+                    return false;
+                }
+
+                let x = atoi(&argv[i + 1]);
+                let y = atoi(&argv[i + 2]);
+                i += 2; // skip the argument value
+                settings::set_int("ScreenOffsetX", x);
+                settings::set_int("ScreenOffsetY", y);
+            }
+            "--screenrotate" => {
+                if i >= argc - 1 {
+                    let _ = write!(err, "Invalid screenrotate supplied.");
+                    return false;
+                }
+
+                let rotate = atoi(&argv[i + 1]);
+                i += 1; // skip the argument value
+                settings::set_int("ScreenRotate", rotate);
+            }
+            "--gamelist-only" => settings::set_bool("ParseGamelistOnly", true),
+            "--ignore-gamelist" => settings::set_bool("IgnoreGamelist", true),
+            "--show-hidden-files" => settings::set_bool("ShowHiddenFiles", true),
+            "--draw-framerate" => settings::set_bool("DrawFramerate", true),
+            "--no-exit" => settings::set_bool("ShowExit", false),
+            "--no-confirm-quit" => settings::set_bool("ConfirmQuit", false),
+            "--no-splash" => settings::set_bool("SplashScreen", false),
+            "--debug" => {
+                settings::set_bool("Debug", true);
+                settings::set_bool("HideConsole", false);
+                es_log::set_reporting_level(LogLevel::Debug);
+            }
+            "--fullscreen-borderless" => settings::set_bool("FullscreenBorderless", true),
+            "--windowed" => settings::set_bool("Windowed", true),
+            "--vsync" => {
+                let v = value(i + 1);
+                let vsync = v == "on" || v == "1";
+                settings::set_bool("VSync", vsync);
+                i += 1; // skip vsync value
+            }
+            "--scrape" => cmd.scrape = true,
+            "--max-vram" => {
+                // ES quirk: the value is not skipped, so it is also read as
+                // an argument by the next iteration.
+                let max_vram = atoi(value(i + 1));
+                settings::set_int("MaxVRAM", max_vram);
+            }
+            "--force-kiosk" => settings::set_bool("ForceKiosk", true),
+            "--force-kid" => settings::set_bool("ForceKid", true),
+            "--force-disable-filters" => settings::set_bool("ForceDisableFilters", true),
+            // MiSTerStation's options
+            "--video" => {
+                if i >= argc - 1 || parse_video_driver(&argv[i + 1]).is_none() {
+                    let _ = write!(err, "Invalid video driver supplied.");
+                    return false;
+                }
+                settings::set_string("VideoDriver", &argv[i + 1]);
+                cmd.video_driver_given = true;
+                i += 1; // skip the argument value
+            }
+            "--renderer" => {
+                if i >= argc - 1 || parse_renderer(&argv[i + 1]).is_none() {
+                    let _ = write!(err, "Invalid renderer supplied.");
+                    return false;
+                }
+                settings::set_string("Renderer", &argv[i + 1]);
+                i += 1; // skip the argument value
+            }
+            "--help" | "-h" => {
+                let _ = out.write_all(help_text().as_bytes());
+                let _ = out.flush();
+                return false; //exit after printing help
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+
+    true
+}
+
+/// `verifyHomeFolderExists()`: make sure the config directory exists.
+pub fn verify_home_folder_exists(out: &mut dyn Write, err: &mut dyn Write) -> bool {
+    let home = file_system_util::get_home_path();
+    let config_dir = home + "/.emulationstation";
+    if !file_system_util::exists(&config_dir) {
+        let _ = writeln!(out, "Creating config directory \"{config_dir}\"");
+        file_system_util::create_directory(&config_dir);
+        if !file_system_util::exists(&config_dir) {
+            let _ = writeln!(err, "Config directory could not be created!");
+            return false;
+        }
+    }
+
+    true
+}
+
+/// `loadSystemConfigFile(window, &errorString)`: returns true if everything
+/// is OK; otherwise the message to show (ES's `errorString`, which is
+/// always set when it fails).
+pub fn load_system_config_file(window: bool) -> (bool, Option<&'static str>) {
+    if !SystemData::load_config(window) {
+        log::error!("Error while parsing systems configuration file!");
+        return (
+            false,
+            Some(
+                "IT LOOKS LIKE YOUR SYSTEMS CONFIGURATION FILE HAS NOT BEEN SET UP OR IS INVALID. YOU'LL NEED TO DO THIS BY HAND, UNFORTUNATELY.\n\n\
+                 VISIT EMULATIONSTATION.ORG FOR MORE INFORMATION.",
+            ),
+        );
+    }
+
+    if system_data::with_system_vector(|v| v.is_empty()) {
+        log::error!(
+            "No systems found! Does at least one system have a game present? (check that extensions match!)\n(Also, make sure you've updated your es_systems.cfg for XML!)"
+        );
+        return (
+            false,
+            Some(
+                "WE CAN'T FIND ANY SYSTEMS!\n\
+                 CHECK THAT YOUR PATHS ARE CORRECT IN THE SYSTEMS CONFIGURATION FILE, \
+                 AND YOUR GAME DIRECTORY HAS AT LEAST ONE GAME WITH THE CORRECT EXTENSION.\n\n\
+                 VISIT EMULATIONSTATION.ORG FOR MORE INFORMATION.",
+            ),
+        );
+    }
+
+    (true, None)
+}
+
+/// `onExit()`: called on exit, assuming we get far enough to have the log
+/// initialized (`atexit(&onExit)`).
+struct OnExit;
+
+impl Drop for OnExit {
+    fn drop(&mut self) {
+        es_log::close();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Platform
+
+/// The [`VideoConfig`] for `Renderer::createWindow`, from the settings ES
+/// reads there (`MonitorID`, `WindowWidth/Height`, `ScreenWidth/Height`,
+/// `ScreenOffsetX/Y`, `ScreenRotate`, `Windowed`, `FullscreenBorderless`),
+/// `VSync` (`setSwapInterval`), `BackgroundJoystickInput`
+/// (`InputManager::init`), and MiSTerStation's `VideoDriver`, `Renderer`
+/// and `FbDevice`. On a MiSTer the framebuffer driver is used unless
+/// `--video` chose another.
+pub fn video_config_from_settings(
+    on_mister: bool,
+    video_driver_given: bool,
+) -> Result<VideoConfig, String> {
+    let driver_name = settings::get_string("VideoDriver");
+    let driver = if on_mister && !video_driver_given {
+        VideoDriver::Fbdev
+    } else {
+        parse_video_driver(&driver_name)
+            .ok_or_else(|| format!("Unknown VideoDriver \"{driver_name}\""))?
+    };
+    let renderer_name = settings::get_string("Renderer");
+    let renderer = parse_renderer(&renderer_name)
+        .ok_or_else(|| format!("Unknown Renderer \"{renderer_name}\""))?;
+    Ok(VideoConfig {
+        driver,
+        renderer,
+        window_width: settings::get_int("WindowWidth"),
+        window_height: settings::get_int("WindowHeight"),
+        screen_width: settings::get_int("ScreenWidth"),
+        screen_height: settings::get_int("ScreenHeight"),
+        screen_offset_x: settings::get_int("ScreenOffsetX"),
+        screen_offset_y: settings::get_int("ScreenOffsetY"),
+        screen_rotate: settings::get_int("ScreenRotate"),
+        windowed: settings::get_bool("Windowed"),
+        fullscreen_borderless: settings::get_bool("FullscreenBorderless"),
+        vsync: settings::get_bool("VSync"),
+        monitor_id: settings::get_int("MonitorID"),
+        fb_device: settings::get_string("FbDevice"),
+        background_joystick_input: settings::get_bool("BackgroundJoystickInput"),
+    })
+}
+
+/// The MiSTer framebuffer size: `--resolution` / `WindowWidth` x
+/// `WindowHeight` when both are set (the window is then the whole
+/// framebuffer, as on a desktop), else the default integer-scaled size.
+pub fn mister_resolution(config: &VideoConfig) -> mister::framebuffer::Resolution {
+    if config.window_width > 0 && config.window_height > 0 {
+        mister::framebuffer::Resolution::Fixed {
+            width: config.window_width as u32,
+            height: config.window_height as u32,
+        }
+    } else {
+        mister::framebuffer::Resolution::default()
+    }
+}
+
+/// What [`ScreenOwner::poll`] noticed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScreenChange {
+    Unchanged,
+    /// The user went to Main's menu: nothing is visible, no input arrives.
+    Hidden,
+    /// The screen is ours again (re-acquired, on this framebuffer device).
+    Shown(String),
+    /// A core was loaded from Main's menu.
+    CoreRunning(String),
+}
+
+/// Who else may own the screen: Main_MiSTer on a MiSTer
+/// ([`mister::framebuffer::FbOwner`]).
+pub trait ScreenOwner {
+    /// Gets the screen (F9, mode, console); returns the framebuffer device.
+    fn acquire(&mut self) -> Result<String, String>;
+    /// Cheap periodic check.
+    fn poll(&mut self) -> Result<ScreenChange, String>;
+    /// Before a core loads.
+    fn release_for_core(&mut self);
+    /// At exit: give the screen back to Main's menu.
+    fn shutdown(&mut self);
+}
+
+impl ScreenOwner for mister::framebuffer::FbOwner {
+    fn acquire(&mut self) -> Result<String, String> {
+        mister::framebuffer::FbOwner::acquire(self)
+            .map(|g| g.device.to_string_lossy().into_owned())
+            .map_err(|e| e.to_string())
+    }
+
+    fn poll(&mut self) -> Result<ScreenChange, String> {
+        use mister::framebuffer::FbEvent;
+        Ok(
+            match mister::framebuffer::FbOwner::poll(self).map_err(|e| e.to_string())? {
+                FbEvent::Unchanged => ScreenChange::Unchanged,
+                FbEvent::Hidden => ScreenChange::Hidden,
+                FbEvent::Shown(g) => ScreenChange::Shown(g.device.to_string_lossy().into_owned()),
+                FbEvent::CoreRunning(core) => ScreenChange::CoreRunning(core),
+            },
+        )
+    }
+
+    fn release_for_core(&mut self) {
+        mister::framebuffer::FbOwner::release_for_core(self);
+    }
+
+    fn shutdown(&mut self) {
+        if let Err(e) = mister::framebuffer::FbOwner::shutdown(self, true) {
+            log::error!("MiSTer: giving the screen back failed: {e}");
+        }
+    }
+}
+
+/// Creates the display and input platform for a configuration.
+pub type PlatformFactory = Box<dyn FnMut(&VideoConfig) -> Result<Platform, String>>;
+
+/// The display ES's `Renderer` creates, and the screen owner on a MiSTer.
+pub struct PlatformState {
+    pub config: VideoConfig,
+    create: PlatformFactory,
+    screen: Option<Box<dyn ScreenOwner>>,
+}
+
+impl PlatformState {
+    pub fn new(
+        config: VideoConfig,
+        create: PlatformFactory,
+        screen: Option<Box<dyn ScreenOwner>>,
+    ) -> Self {
+        Self {
+            config,
+            create,
+            screen,
+        }
+    }
+
+    /// Whether a screen owner (MiSTer) is in use.
+    pub fn has_screen_owner(&self) -> bool {
+        self.screen.is_some()
+    }
+
+    /// Takes the screen from its other owner (MiSTer: F9 and our mode);
+    /// errors are logged, the display is opened anyway.
+    pub fn acquire_screen(&mut self) {
+        if let Some(screen) = &mut self.screen {
+            match screen.acquire() {
+                Ok(device) => self.config.fb_device = device,
+                Err(e) => log::error!("MiSTer: cannot take the screen: {e}"),
+            }
+        }
+    }
+
+    /// `Renderer::init`'s window creation: opens the display, installs the
+    /// renderer backend and returns the event source for
+    /// `InputManager::init` (`None`, logged, when the display cannot be
+    /// opened: `Window::init` then fails like ES's).
+    pub fn open(&mut self) -> Option<Box<dyn EventSource>> {
+        match (self.create)(&self.config) {
+            Ok(p) => {
+                renderer::init(p.geometry, p.backend);
+                Some(p.events)
+            }
+            Err(e) => {
+                log::error!("{e}");
+                None
+            }
+        }
+    }
+
+    /// `Renderer::deinit` (`destroyWindow`, `SDL_Quit` once the event
+    /// source is gone too).
+    pub fn close(&mut self) {
+        drop(renderer::deinit());
+    }
+
+    /// The periodic check of the screen owner.
+    fn poll_screen(&mut self) -> ScreenChange {
+        let Some(screen) = &mut self.screen else {
+            return ScreenChange::Unchanged;
+        };
+        match screen.poll() {
+            Ok(ScreenChange::Shown(device)) => {
+                self.config.fb_device = device.clone();
+                ScreenChange::Shown(device)
+            }
+            Ok(change) => change,
+            Err(e) => {
+                log::error!("MiSTer: screen check failed: {e}");
+                ScreenChange::Unchanged
+            }
+        }
+    }
+
+    /// At exit, after the display was closed.
+    pub fn shutdown_screen(&mut self) {
+        if let Some(screen) = &mut self.screen {
+            screen.shutdown();
+        }
+    }
+}
+
+/// The [`LaunchPlatform`] of `FileData::launchGame`, sharing the platform
+/// state with the main loop.
+#[derive(Clone)]
+pub struct SharedPlatform(pub Rc<RefCell<PlatformState>>);
+
+impl LaunchPlatform for SharedPlatform {
+    fn release(&mut self, events: Option<Box<dyn EventSource>>, for_core: bool) {
+        // InputManager::deinit shut the source down; Window::deinit ends
+        // with Renderer::deinit (SDL_Quit once both are gone)
+        drop(events);
+        let mut state = self.0.borrow_mut();
+        state.close();
+        if for_core {
+            if let Some(screen) = &mut state.screen {
+                screen.release_for_core();
+            }
+        }
+    }
+
+    fn reacquire(&mut self, for_core: bool) -> Option<Box<dyn EventSource>> {
+        let mut state = self.0.borrow_mut();
+        if for_core {
+            state.acquire_screen();
+        }
+        state.open()
+    }
+}
+
+/// `SIGTERM` on a MiSTer (`misterstation.sh --stop`): quit cleanly so the
+/// screen goes back to Main's menu.
+static TERM_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn on_term_signal(_: libc::c_int) {
+    TERM_REQUESTED.store(true, Ordering::SeqCst);
+}
+
+/// Installs the `SIGTERM` handler (without `SA_RESTART`).
+fn install_term_signal_handler() {
+    // SAFETY: zeroed sigaction is valid; the handler only stores an atomic.
+    unsafe {
+        let mut sa: libc::sigaction = std::mem::zeroed();
+        sa.sa_sigaction = on_term_signal as *const () as libc::sighandler_t;
+        libc::sigemptyset(&mut sa.sa_mask);
+        if libc::sigaction(libc::SIGTERM, &sa, std::ptr::null_mut()) != 0 {
+            log::error!("sigaction SIGTERM: {}", std::io::Error::last_os_error());
+        }
+    }
+}
+
+/// Builds the platform state: the configuration, and on a MiSTer (with the
+/// framebuffer driver) the screen taken from Main_MiSTer.
+fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
+    let on_mister = mister::framebuffer::is_mister();
+    let config = video_config_from_settings(on_mister, cmd.video_driver_given)?;
+    let mut screen: Option<Box<dyn ScreenOwner>> = None;
+    if on_mister && config.driver == VideoDriver::Fbdev {
+        let fb_config = mister::framebuffer::FbConfig {
+            resolution: mister_resolution(&config),
+            device: config.fb_device.clone().into(),
+            ..Default::default()
+        };
+        match mister::framebuffer::FbOwner::new(fb_config) {
+            Ok(owner) => {
+                if let Err(e) = mister::framebuffer::install_reclaim_signal_handler() {
+                    log::error!("MiSTer: {e}");
+                }
+                install_term_signal_handler();
+                screen = Some(Box::new(owner));
+            }
+            Err(e) => log::warn!("MiSTer: drawing without owning the screen: {e}"),
+        }
+    }
+    let mut state = PlatformState::new(config, Box::new(backend::create), screen);
+    state.acquire_screen();
+    Ok(state)
+}
+
+// ---------------------------------------------------------------------------
+// Main loop
+
+/// What the platform step at the top of each loop iteration asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlatformStep {
+    Continue,
+    /// Leave the main loop (like `SDL_QUIT`).
+    Quit,
+    /// The UI was suspended (MiSTer screen hidden, core running): continue
+    /// as after sleeping.
+    Resumed,
+}
+
+/// What `main`'s loop calls: SDL, `PowerSaver`, the window. The real
+/// implementation is [`EsLoop`]; tests drive [`main_loop`] with fakes.
+pub trait MainLoopHooks {
+    /// `SDL_GetTicks()` cast to `int`.
+    fn ticks(&mut self) -> i32;
+    /// `PowerSaver::getState()`.
+    fn ps_state(&mut self) -> bool;
+    /// `PowerSaver::getMode()`.
+    fn ps_mode(&mut self) -> i32;
+    /// `PowerSaver::getTimeout()`.
+    fn ps_timeout(&mut self) -> i32;
+    /// `SDL_PollEvent`.
+    fn poll_event(&mut self) -> Option<Event>;
+    /// `SDL_WaitEventTimeout`.
+    fn wait_event_timeout(&mut self, timeout_ms: i32) -> Option<Event>;
+    /// `InputManager::getInstance()->parseEvent(event, &window)`.
+    fn parse_event(&mut self, event: &Event);
+    /// `window.isSleeping()`.
+    fn is_sleeping(&mut self) -> bool;
+    /// `SDL_Delay`.
+    fn delay(&mut self, ms: u32);
+    /// `window.update(deltaTime)`, `window.render()`,
+    /// `Renderer::swapBuffers()`, `Log::flush()`.
+    fn frame(&mut self, delta_time: i32);
+    /// MiSTerStation's platform work (MiSTer screen ownership).
+    fn platform_step(&mut self) -> PlatformStep {
+        PlatformStep::Continue
+    }
+}
+
+/// The `while(running)` loop of ES's `main`.
+pub fn main_loop(h: &mut dyn MainLoopHooks) {
+    let mut last_time = h.ticks();
+    let mut ps_time = h.ticks();
+
+    let mut running = true;
+
+    while running {
+        match h.platform_step() {
+            PlatformStep::Continue => {}
+            PlatformStep::Quit => break,
+            PlatformStep::Resumed => {
+                last_time = h.ticks();
+                ps_time = h.ticks();
+            }
+        }
+
+        let ps_standby = h.ps_state() && h.ticks() - ps_time > h.ps_mode();
+
+        let first = if ps_standby {
+            let timeout = h.ps_timeout();
+            h.wait_event_timeout(timeout)
+        } else {
+            h.poll_event()
+        };
+        if let Some(mut event) = first {
+            loop {
+                h.parse_event(&event);
+
+                if event == Event::Quit {
+                    running = false;
+                }
+                match h.poll_event() {
+                    Some(next) => event = next,
+                    None => break,
+                }
+            }
+
+            // triggered if exiting from SDL_WaitEvent due to event
+            if ps_standby {
+                // show as if continuing from last event
+                last_time = h.ticks();
+            }
+
+            // reset counter
+            ps_time = h.ticks();
+        } else if ps_standby {
+            // If exitting SDL_WaitEventTimeout due to timeout. Trail considering
+            // timeout as an event
+            ps_time = h.ticks();
+        }
+
+        if h.is_sleeping() {
+            last_time = h.ticks();
+            h.delay(1); // this doesn't need to be accurate, we're just giving up our CPU time until something wakes us up
+            continue;
+        }
+
+        let cur_time = h.ticks();
+        let mut delta_time = cur_time.wrapping_sub(last_time);
+        last_time = cur_time;
+
+        // cap deltaTime if it ever goes negative
+        if delta_time < 0 {
+            delta_time = 1000;
+        }
+
+        h.frame(delta_time);
+    }
+}
+
+/// How often the MiSTer screen owner is checked.
+const SCREEN_POLL_INTERVAL_MS: i32 = 1000;
+/// The longest a wait for events goes without looking at the signals and
+/// the screen owner on a MiSTer.
+const SCREEN_WAIT_SLICE_MS: i32 = 250;
+
+/// The real [`MainLoopHooks`].
+pub struct EsLoop {
+    platform: Option<Rc<RefCell<PlatformState>>>,
+    last_screen_poll: i32,
+    pending: Option<ScreenChange>,
+    /// A `SIGUSR1` noticed during a wait.
+    reclaim: bool,
+}
+
+impl EsLoop {
+    pub fn new(platform: Option<Rc<RefCell<PlatformState>>>) -> Self {
+        Self {
+            platform,
+            last_screen_poll: video_component::get_ticks() as i32,
+            pending: None,
+            reclaim: false,
+        }
+    }
+
+    fn screen_platform(&self) -> Option<Rc<RefCell<PlatformState>>> {
+        self.platform
+            .clone()
+            .filter(|p| p.borrow().has_screen_owner())
+    }
+
+    /// The pushed `SDL_QUIT` of `quitES`, or a MiSTer `SIGTERM`.
+    fn quit_requested() -> bool {
+        platform::take_pushed_quit_event() || TERM_REQUESTED.swap(false, Ordering::SeqCst)
+    }
+
+    /// Polls the screen owner when due; a change is kept for
+    /// [`MainLoopHooks::platform_step`].
+    fn poll_screen_if_due(&mut self, platform: &Rc<RefCell<PlatformState>>) -> bool {
+        let now = video_component::get_ticks() as i32;
+        if self.pending.is_none()
+            && now.wrapping_sub(self.last_screen_poll) >= SCREEN_POLL_INTERVAL_MS
+        {
+            self.last_screen_poll = now;
+            let change = platform.borrow_mut().poll_screen();
+            if change != ScreenChange::Unchanged {
+                self.pending = Some(change);
+            }
+        }
+        self.pending.is_some()
+    }
+
+    /// Recreates the display (screen regained): like a game launch without
+    /// the game.
+    fn recreate(platform: &Rc<RefCell<PlatformState>>, acquire: bool) {
+        let events = input_manager::deinit();
+        window::deinit();
+        let mut shared = SharedPlatform(platform.clone());
+        shared.release(events, false);
+        if acquire {
+            platform.borrow_mut().acquire_screen();
+        }
+        let events = shared.reacquire(false);
+        window::init();
+        if let Some(events) = events {
+            input_manager::init(events);
+        }
+        window::normalize_next_update();
+    }
+
+    /// A core runs (loaded from Main's menu): release everything like
+    /// `launchGame`, sleep until the menu core is back, then take the
+    /// screen again.
+    fn suspend_for_core(platform: &Rc<RefCell<PlatformState>>, core: &str) {
+        log::info!("MiSTer: core \"{core}\" loaded from the menu, waiting for the menu core");
+        audio_manager::deinit();
+        volume_control::deinit();
+        let events = input_manager::deinit();
+        window::deinit();
+        let mut shared = SharedPlatform(platform.clone());
+        shared.release(events, true);
+
+        if let Err(e) = mister::launcher::wait_until_menu() {
+            log::error!("MiSTer: waiting for the menu core failed: {e}");
+        }
+
+        let events = shared.reacquire(true);
+        window::init();
+        if let Some(events) = events {
+            input_manager::init(events);
+        }
+        volume_control::init();
+        window::normalize_next_update();
+    }
+
+    /// Handles a screen change; returns the step for the main loop.
+    fn handle_screen_change(
+        &mut self,
+        platform: &Rc<RefCell<PlatformState>>,
+        change: ScreenChange,
+    ) -> PlatformStep {
+        match change {
+            ScreenChange::Unchanged => PlatformStep::Continue,
+            ScreenChange::Shown(_) => {
+                Self::recreate(platform, false);
+                PlatformStep::Resumed
+            }
+            ScreenChange::CoreRunning(core) => {
+                Self::suspend_for_core(platform, &core);
+                PlatformStep::Resumed
+            }
+            ScreenChange::Hidden => {
+                // Main's menu is on screen and holds the input: draw
+                // nothing until the screen comes back.
+                log::info!("MiSTer: screen hidden");
+                loop {
+                    std::thread::sleep(Duration::from_millis(SCREEN_WAIT_SLICE_MS as u64));
+                    if TERM_REQUESTED.swap(false, Ordering::SeqCst) {
+                        return PlatformStep::Quit;
+                    }
+                    if mister::framebuffer::take_reclaim_request() {
+                        Self::recreate(platform, true);
+                        return PlatformStep::Resumed;
+                    }
+                    if self.poll_screen_if_due(platform) {
+                        match self.pending.take() {
+                            Some(ScreenChange::Hidden) | Some(ScreenChange::Unchanged) | None => {}
+                            Some(other) => return self.handle_screen_change(platform, other),
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl MainLoopHooks for EsLoop {
+    fn ticks(&mut self) -> i32 {
+        video_component::get_ticks() as i32
+    }
+
+    fn ps_state(&mut self) -> bool {
+        power_saver::get_state()
+    }
+
+    fn ps_mode(&mut self) -> i32 {
+        power_saver::get_mode().value()
+    }
+
+    fn ps_timeout(&mut self) -> i32 {
+        power_saver::get_timeout()
+    }
+
+    fn poll_event(&mut self) -> Option<Event> {
+        input_manager::poll_event().or_else(|| Self::quit_requested().then_some(Event::Quit))
+    }
+
+    fn wait_event_timeout(&mut self, timeout_ms: i32) -> Option<Event> {
+        if Self::quit_requested() {
+            return Some(Event::Quit);
+        }
+        let Some(platform) = self.screen_platform() else {
+            return input_manager::wait_event_timeout(timeout_ms);
+        };
+        // MiSTer: wait in slices, so that the signals and the screen owner
+        // are looked at; a wait ended by them counts as a timeout.
+        let start = video_component::get_ticks() as i32;
+        loop {
+            let slice = if timeout_ms < 0 {
+                SCREEN_WAIT_SLICE_MS
+            } else {
+                let left = timeout_ms - (video_component::get_ticks() as i32).wrapping_sub(start);
+                if left <= 0 {
+                    return None;
+                }
+                left.min(SCREEN_WAIT_SLICE_MS)
+            };
+            if let Some(event) = input_manager::wait_event_timeout(slice) {
+                return Some(event);
+            }
+            if Self::quit_requested() {
+                return Some(Event::Quit);
+            }
+            if mister::framebuffer::take_reclaim_request() {
+                // handled by platform_step
+                self.reclaim = true;
+                return None;
+            }
+            if self.poll_screen_if_due(&platform) {
+                return None;
+            }
+        }
+    }
+
+    fn parse_event(&mut self, event: &Event) {
+        input_manager::parse_event(event);
+    }
+
+    fn is_sleeping(&mut self) -> bool {
+        window::is_sleeping()
+    }
+
+    fn delay(&mut self, ms: u32) {
+        std::thread::sleep(Duration::from_millis(u64::from(ms)));
+    }
+
+    fn frame(&mut self, delta_time: i32) {
+        window::update(delta_time);
+        window::render();
+        renderer::swap_buffers();
+
+        es_log::flush();
+    }
+
+    fn platform_step(&mut self) -> PlatformStep {
+        let Some(platform) = self.screen_platform() else {
+            return PlatformStep::Continue;
+        };
+        if TERM_REQUESTED.swap(false, Ordering::SeqCst) {
+            return PlatformStep::Quit;
+        }
+        if std::mem::take(&mut self.reclaim) || mister::framebuffer::take_reclaim_request() {
+            Self::recreate(&platform, true);
+            return PlatformStep::Resumed;
+        }
+        self.poll_screen_if_due(&platform);
+        match self.pending.take() {
+            Some(change) => self.handle_screen_change(&platform, change),
+            None => PlatformStep::Continue,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// main
+
+/// `main(argc, argv)`.
 pub fn main() -> i32 {
+    let argv: Vec<String> = std::env::args_os()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    run(&argv)
+}
+
+/// The id of the GUI `ViewController::init` put at the bottom of the
+/// window stack (ES's `window.pushGui(ViewController::get())`).
+fn view_controller_gui(stack_before: usize) -> Option<ComponentId> {
+    let stack = window::gui_stack();
+    if stack.len() > stack_before {
+        stack.get(stack_before).map(|g| g.borrow().id())
+    } else {
+        log::error!("ViewController::init did not put the view controller on the window");
+        None
+    }
+}
+
+/// `main`, with the arguments.
+pub fn run(argv: &[String]) -> i32 {
+    // std::locale::global(std::locale("C")): Rust's formatting does not
+    // depend on the locale.
+
+    let mut cmd = CmdLine::default();
+    if !parse_args(
+        argv,
+        &mut std::io::stdout(),
+        &mut std::io::stderr(),
+        &mut cmd,
+    ) {
+        return 0;
+    }
+
+    // (Windows console handling and FreeImage_Initialise: not applicable)
+
+    //if ~/.emulationstation doesn't exist and cannot be created, bail
+    if !verify_home_folder_exists(&mut std::io::stdout(), &mut std::io::stderr()) {
+        return 1;
+    }
+
+    //start the logger
+    es_log::init();
+    es_log::open();
+    log::info!("EmulationStation - v{PROGRAM_VERSION_STRING}, built {PROGRAM_BUILT_STRING}");
+
+    //always close the log on exit
+    let _on_exit = OnExit;
+
+    // Window window; (the thread-local window)
+    let _screensaver = SystemScreenSaver::new();
+    power_saver::init();
+    let stack_before = window::get_gui_stack_size();
+    view_controller::init();
+    collection_system_manager::init();
+    mame_names::init();
+    // window.pushGui(ViewController::get()): the window holds the
+    // controller's forwarding GUI, which `view_controller::init` pushes
+    let view_controller_id = view_controller_gui(stack_before);
+
+    let splash_screen = settings::get_bool("SplashScreen");
+
+    let mut platform_state: Option<Rc<RefCell<PlatformState>>> = None;
+    let mut events: Option<Box<dyn EventSource>> = None;
+    if !cmd.scrape {
+        // Window::init -> Renderer::init -> createWindow
+        match create_platform_state(&cmd) {
+            Ok(state) => {
+                let state = Rc::new(RefCell::new(state));
+                events = state.borrow_mut().open();
+                launch_platform::set(Box::new(SharedPlatform(state.clone())));
+                platform_state = Some(state);
+            }
+            Err(e) => log::error!("{e}"),
+        }
+        if !window::init() {
+            log::error!("Window failed to initialize!");
+            return 1;
+        }
+
+        if splash_screen {
+            let progress_text = "Loading system config...";
+            window::render_loading_screen(progress_text, -1.0, 255);
+        }
+    }
+
+    // ES quirk: in scrape mode the loading screen is still asked for when
+    // SplashScreen is on, and ES throws on the missing fonts; it is drawn
+    // without its text here (and the renderer has no display).
+    let (config_ok, error_msg) = load_system_config_file(splash_screen);
+    if !config_ok {
+        // something went terribly wrong
+        let Some(error_msg) = error_msg else {
+            log::error!("Unknown error occured while parsing system config file.");
+            if !cmd.scrape {
+                drop(renderer::deinit());
+            }
+            return 1;
+        };
+
+        // we can't handle es_systems.cfg file problems inside ES itself, so display the error message then quit
+        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+            error_msg,
+            "QUIT",
+            Some(Rc::new(|| input_manager::push_event(Event::Quit))),
+            "",
+            None,
+            "",
+            None,
+        )));
+    }
+    let error_msg = if config_ok { None } else { error_msg };
+
+    //run the command line scraper then quit
+    if cmd.scrape {
+        return scraper_cmd_line::run_scraper_cmdline();
+    }
+
+    // preload what we can right away instead of waiting for the user to select it
+    // this makes for no delays when accessing content, but a longer startup time
+    view_controller::get().preload();
+
+    if splash_screen {
+        window::render_loading_screen("Done.", -1.0, 255);
+    }
+
+    // InputManager::getInstance()->init(): the event source of the display
+    if let Some(events) = events.take() {
+        input_manager::init(events);
+    }
+
+    //choose which GUI to open depending on if an input configuration already exists
+    if error_msg.is_none() {
+        if file_system_util::exists(&input_manager::get_config_path())
+            && input_manager::get_num_configured_devices() > 0
+        {
+            view_controller::get().go_to_start();
+        } else {
+            window::push_gui(gui_component::make(GuiDetectDevice::new(
+                true,
+                Some(Rc::new(|| view_controller::get().go_to_start())),
+            )));
+        }
+    }
+
+    main_loop(&mut EsLoop::new(platform_state.clone()));
+
+    while let Some(top) = window::peek_gui_id() {
+        if Some(top) == view_controller_id {
+            break;
+        }
+        window::remove_gui(top);
+        window::flush_deferred();
+    }
+
+    let events = input_manager::deinit();
+    window::deinit();
+    // Window::deinit ends with Renderer::deinit
+    match &platform_state {
+        Some(state) => state.borrow_mut().close(),
+        None => drop(renderer::deinit()),
+    }
+    drop(events);
+    launch_platform::clear();
+    if let Some(state) = &platform_state {
+        state.borrow_mut().shutdown_screen();
+    }
+
+    // Join the VLC cleanup worker and release the VLC instance. Must happen after
+    // window.deinit() so all VideoVlcComponents are destroyed and their final
+    // stopVideo() cleanup tasks are already posted to the queue.
+    video::deinit();
+
+    mame_names::deinit();
+    collection_system_manager::deinit();
+    gamelist::wait_for_gamelist_writes();
+    SystemData::delete_systems();
+    // ES's pending futures also block at exit: "on exit" saves queued by
+    // deleteSystems are joined here
+    gamelist::wait_for_gamelist_writes();
+
+    // (FreeImage_DeInitialise: not applicable)
+
+    platform::process_quit_mode();
+
+    crate::profile_dump!();
+
+    log::info!("EmulationStation cleanly shutting down.");
+
     0
 }
+
+#[cfg(test)]
+mod tests;
