@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T10:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -71,6 +71,33 @@ scripts/test-arm.sh
 
 `scripts/test-arm.sh` builds the test suite for the DE10-Nano target and runs
 it under qemu-arm, which catches 32-bit and ARM-specific behavior.
+
+## Tests and global state
+
+Unit tests run in parallel, one thread each. Most ES singletons are
+thread-local in the port (window, renderer, view controller...), so tests
+are isolated; a few are process-wide: the settings, the home and exe
+paths, the `PowerSaver` statics, the quit request, the log level and file,
+the audio device and factory, the volume control, the MAME names and the
+queue of events pushed from other threads.
+
+* A test that reads or changes that state takes the test lock first:
+  `let _lock = crate::core::test_lock::lock();` (also exposed as
+  `file_system_util::test_home_lock()` and `test_util::settings_lock()`).
+  Fixtures take it too; it is re-entrant.
+* In test builds, every mutation of that state, and every read of the
+  settings, paths, `PowerSaver` and quit mode from a test's own thread,
+  panics when the lock is not held, naming the state and the fix: an
+  unguarded test fails every time instead of racing. Worker threads
+  spawned by a locked test read freely and may write. Release builds have
+  no check (empty inline functions).
+* The lock is held until the test's thread ends, so the thread-local
+  singletons dropped at thread exit still run under it; the guarded state
+  saved when the lock was taken is then restored, and no test leaks
+  values into the next ones.
+* New process-wide state gets the same treatment: `assert_held` in its
+  writers, `assert_read` in its readers when tests depend on its value,
+  and a snapshot in `src/core/test_lock.rs`.
 
 # 4. Porting rules
 

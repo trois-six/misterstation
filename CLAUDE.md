@@ -153,6 +153,10 @@ CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
 scripts/test-arm.sh   # the test suite as ARM binaries under qemu-arm
 ```
 
+* Tests touching process-wide state (settings, home path, `PowerSaver`...)
+  take `crate::core::test_lock::lock()` first; test builds panic on any
+  unguarded access, see `docs/development.md` ("Tests and global state").
+
 Development machine packages (Debian): `pkg-config libsdl2-dev qemu-user
 qemu-user-binfmt libvlc-dev libavcodec-dev libavformat-dev libavutil-dev
 libswscale-dev libswresample-dev libcec-dev glslc spirv-tools
