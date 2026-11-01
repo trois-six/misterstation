@@ -361,7 +361,7 @@ fn wait_for_run_end() {
         if let Some(mut posted) = window::take_posted() {
             window::process_posted_functions(&mut posted);
         }
-        let ui_done = UI_RUN.with(|r| r.borrow().is_none());
+        let ui_done = UI_RUNS.with(|r| r.borrow().is_empty());
         if !is_running() && ui_done {
             return;
         }

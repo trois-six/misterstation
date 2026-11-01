@@ -460,7 +460,9 @@ static INSTANCE: Mutex<Option<Arc<Shared>>> = Mutex::new(None);
 static PAUSED: Mutex<bool> = Mutex::new(false);
 static PAUSE_CHANGED: Condvar = Condvar::new();
 
-/// The UI-thread side of the running run.
+/// The UI-thread side of a run, until the UI thread has applied its last
+/// results (a new run may start as soon as the workers of the previous
+/// one are done, before that).
 struct UiRun {
     generation: u64,
     games: Vec<FileDataRef>,
@@ -469,7 +471,7 @@ struct UiRun {
 }
 
 thread_local! {
-    static UI_RUN: RefCell<Option<UiRun>> = const { RefCell::new(None) };
+    static UI_RUNS: RefCell<Vec<UiRun>> = const { RefCell::new(Vec::new()) };
     static GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
@@ -570,8 +572,8 @@ pub fn start(run: HasherRun, silent: bool) {
         g.set(g.get() + 1);
         g.get()
     });
-    UI_RUN.with(|r| {
-        *r.borrow_mut() = Some(UiRun {
+    UI_RUNS.with(|r| {
+        r.borrow_mut().push(UiRun {
             generation,
             games,
             on_game_hashed: run.on_game_hashed,
@@ -683,9 +685,9 @@ fn finish_thread(shared: &Arc<Shared>) {
 
 /// Stores a game's hashes (UI thread).
 fn apply_results(generation: u64, index: usize, results: &[(&'static str, String)]) {
-    let (game, mut callback) = match UI_RUN.with(|r| {
+    let (game, mut callback) = match UI_RUNS.with(|r| {
         let mut r = r.borrow_mut();
-        let run = r.as_mut().filter(|run| run.generation == generation)?;
+        let run = r.iter_mut().find(|run| run.generation == generation)?;
         Some((run.games.get(index)?.clone(), run.on_game_hashed.take()))
     }) {
         Some(found) => found,
@@ -710,11 +712,11 @@ fn apply_results(generation: u64, index: usize, results: &[(&'static str, String
         f(&game);
     }
     // give the callback back
-    UI_RUN.with(|r| {
+    UI_RUNS.with(|r| {
         if let Some(run) = r
             .borrow_mut()
-            .as_mut()
-            .filter(|run| run.generation == generation)
+            .iter_mut()
+            .find(|run| run.generation == generation)
         {
             if run.on_game_hashed.is_none() {
                 run.on_game_hashed = callback;
@@ -725,13 +727,10 @@ fn apply_results(generation: u64, index: usize, results: &[(&'static str, String
 
 /// The end of a run (UI thread): its toast, if any.
 fn end_run(generation: u64) {
-    let run = UI_RUN.with(|r| {
+    let run = UI_RUNS.with(|r| {
         let mut r = r.borrow_mut();
-        if r.as_ref().is_some_and(|run| run.generation == generation) {
-            r.take()
-        } else {
-            None
-        }
+        let i = r.iter().position(|run| run.generation == generation)?;
+        Some(r.remove(i))
     });
     if let Some(message) = run.and_then(|run| run.completed_message) {
         window::display_notification_message(&format!("{ICONINDEX}{message}"), -1);
