@@ -12,23 +12,46 @@
 //! * MiSTerStation addition: the optional `<mister>` element of a system is
 //!   parsed into [`SystemEnvironmentData::mister`] (see `docs/MISTER.md`).
 //!
+//! # Batocera's system model
+//!
+//! Re-implemented from Batocera's behavior, as the default (see
+//! `docs/porting/batocera-systems.md`): `<manufacturer>`, `<release>`,
+//! `<hardware>` ([`SystemMetadata`], with defaults from a data file for
+//! Batocera themes), `<group>` systems, `<emulators>` ([`EmulatorData`]),
+//! `es_systems_custom.cfg` and `es_systems_*.cfg` overlays, gamelists
+//! written next to the ROMs, extensions matched without case, media
+//! folders skipped by the scan, a scan depth limit, hidden systems, empty
+//! systems, multi-disc content hidden ([`multi_disk`]), per-system
+//! statistics ([`GameCountInfo`]), per-system overrides of the settings
+//! (`system_conf`) and Batocera's theme variables. An `es_systems.cfg`
+//! without the new elements loads as in ES.
+//!
 //! # Threaded loading
 //!
-//! With `ThreadedLoading` on a machine with more than 2 cores, ES loads
-//! each system (directory scan, gamelist, theme) on a `ThreadPool` worker.
-//! The same happens here: a worker builds the whole `Rc` graph of one
+//! With `ThreadedLoading` on a machine with more than 1 core (Batocera;
+//! ES: 2), each system (directory scan, gamelist, theme) loads on a
+//! `ThreadPool` worker. A worker builds the whole `Rc` graph of one
 //! system (system, environment, file tree, theme) and hands it to the main
 //! thread once complete, see [`LoadedSystem`].
 
-use std::cell::{OnceCell, RefCell};
-use std::collections::BTreeMap;
+mod emulators;
+pub mod multi_disk;
+mod stats;
+mod system_info;
+
+use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
+
+pub use emulators::{CoreData, EmulatorData};
+pub use stats::GameCountInfo;
+pub use system_info::SystemMetadata;
 
 use crate::app::collection_system_manager;
 use crate::app::file_data::{FileData, FileDataRef, FileType};
@@ -38,8 +61,12 @@ use crate::app::gamelist::{parse_gamelist, update_gamelist};
 use crate::app::mister::spec::MisterSpec;
 use crate::app::platform_id::{self, PlatformId};
 use crate::app::views::ui_mode_controller;
+use crate::core::paths;
 use crate::core::settings;
-use crate::core::theme_data::ThemeData;
+use crate::core::system_conf;
+use crate::core::theme_data::binding::BoundValue;
+use crate::core::theme_data::environment::{self, DialectSetting};
+use crate::core::theme_data::{FileCacheScope, ThemeData};
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 use crate::core::utils::thread_pool::ThreadPool;
@@ -56,13 +83,43 @@ pub struct SystemEnvironmentData {
     pub mister: Option<MisterSpec>,
 }
 
+impl SystemEnvironmentData {
+    /// Batocera's `isValidExtension`: `extension` is one of the system's,
+    /// matched without case (Batocera lower-cases both).
+    pub fn is_valid_extension(&self, extension: &str) -> bool {
+        self.search_extensions
+            .iter()
+            .any(|e| e.eq_ignore_ascii_case(extension))
+    }
+}
+
 /// `SystemData*` as held throughout ES.
 pub type SystemDataRef = Rc<SystemData>;
+
+/// What Batocera's `SystemData` adds to ES's construction arguments.
+#[derive(Debug, Clone, Default)]
+struct SystemExtra {
+    metadata: SystemMetadata,
+    emulators: Vec<EmulatorData>,
+    group: String,
+}
+
+/// How a system is built.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SystemKind {
+    /// A system of `es_systems.cfg`: scanned, gamelist, theme.
+    Game,
+    /// A collection: the data structure only.
+    Collection,
+    /// A Batocera group system: an empty root, filled by
+    /// `createGroupedSystems`.
+    Group,
+}
 
 /// `class SystemData`.
 pub struct SystemData {
     is_collection_system: bool,
-    is_game_system: bool,
+    is_game_system: Cell<bool>,
     name: String,
     full_name: String,
     env_data: Rc<SystemEnvironmentData>,
@@ -72,6 +129,18 @@ pub struct SystemData {
     root_folder: OnceCell<FileDataRef>,
     // for getRandomGame()
     games_shuffled: RefCell<Vec<FileDataRef>>,
+    // Batocera
+    metadata: SystemMetadata,
+    emulators: Vec<EmulatorData>,
+    /// `mEnvData->mGroup`.
+    group: RefCell<String>,
+    /// `mEnvData->mAutoUngroup`.
+    auto_ungroup: Cell<bool>,
+    is_group_system: Cell<bool>,
+    hidden: Cell<bool>,
+    game_count_info: RefCell<Option<Rc<GameCountInfo>>>,
+    /// `mIsCheevosSupported`: -1 until computed.
+    is_cheevos_supported: Cell<i8>,
 }
 
 thread_local! {
@@ -82,6 +151,72 @@ thread_local! {
     /// `SystemData::sURNG` (`std::ranlux48` seeded by `std::random_device`
     /// in ES; any well-seeded generator gives the same behavior).
     static URNG: RefCell<StdRng> = RefCell::new(StdRng::from_os_rng());
+    /// The theme files the `auto` theme dialect found to be Batocera
+    /// themes (see [`SystemData::load_theme`]).
+    static BATOCERA_THEME_PATHS: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
+}
+
+/// Batocera's `SystemData::IsManufacturerSupported`: a game system of
+/// `es_systems.cfg` has a `<manufacturer>`.
+static IS_MANUFACTURER_SUPPORTED: AtomicBool = AtomicBool::new(false);
+
+/// `SystemData::IsManufacturerSupported`.
+pub fn is_manufacturer_supported() -> bool {
+    IS_MANUFACTURER_SUPPORTED.load(Ordering::Relaxed)
+}
+
+/// `Settings::getHiddenSystems()`: the `;`-separated `HiddenSystems`.
+pub fn hidden_systems() -> Vec<String> {
+    let mut list: Vec<String> = Vec::new();
+    for name in settings::get_string("HiddenSystems").split(';') {
+        if !name.is_empty() && !list.iter().any(|n| n == name) {
+            list.push(name.to_owned());
+        }
+    }
+    list
+}
+
+/// `UIModeController::LoadEmptySystems()`: `LoadEmptySystems` in the Full
+/// UI mode.
+pub fn load_empty_systems() -> bool {
+    ui_mode_controller::is_ui_mode_full() && settings::get_bool("LoadEmptySystems")
+}
+
+/// Folders the scan never enters (Batocera's `excludedFolders`, besides
+/// `artwork`, dot folders and `downloaded_*`): media stored next to the
+/// ROMs.
+const EXCLUDED_FOLDERS: [&str; 11] = [
+    "media",
+    "medias",
+    "images",
+    "manuals",
+    "videos",
+    "assets",
+    "html_arrm",
+    "bezels",
+    "fonts",
+    "logs",
+    "screenshots",
+];
+
+/// `Utils::String::proper`: each word capitalized.
+fn proper(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut cap_next = true;
+    for c in s.chars() {
+        if cap_next {
+            out.extend(c.to_uppercase());
+        } else {
+            out.extend(c.to_lowercase());
+        }
+        cap_next = c.is_whitespace();
+    }
+    out
+}
+
+/// `"true"` / `"false"`.
+fn bool_text(b: bool) -> &'static str {
+    if b { "true" } else { "false" }
 }
 
 /// A snapshot of `SystemData::sSystemVector`.
@@ -116,13 +251,42 @@ impl SystemData {
         theme_folder: &str,
         collection_system: bool,
     ) -> SystemDataRef {
+        let kind = if collection_system {
+            SystemKind::Collection
+        } else {
+            SystemKind::Game
+        };
+        Self::create(
+            name,
+            full_name,
+            env_data,
+            theme_folder,
+            kind,
+            SystemExtra::default(),
+        )
+    }
+
+    /// Batocera's `SystemData(meta, envData, emulators, collection,
+    /// grouped)`.
+    fn create(
+        name: &str,
+        full_name: &str,
+        env_data: Rc<SystemEnvironmentData>,
+        theme_folder: &str,
+        kind: SystemKind,
+        extra: SystemExtra,
+    ) -> SystemDataRef {
+        let collection_system = kind == SystemKind::Collection;
         let this = Rc::new(Self {
             is_collection_system: collection_system,
             // setIsGameSystemStatus():
             // we exclude non-game systems from specific operations (i.e. the "RetroPie" system, at least)
             // if/when there are more in the future, maybe this can be a more complex method, with a proper list
             // but for now a simple string comparison is more performant
-            is_game_system: name != "retropie",
+            // (Batocera: "retrobat" too, and group systems)
+            is_game_system: Cell::new(
+                name != "retropie" && name != "retrobat" && kind != SystemKind::Group,
+            ),
             name: name.to_owned(),
             full_name: full_name.to_owned(),
             env_data,
@@ -131,45 +295,127 @@ impl SystemData {
             filter_index: RefCell::new(FileFilterIndex::new()),
             root_folder: OnceCell::new(),
             games_shuffled: RefCell::new(Vec::new()),
+            metadata: extra.metadata,
+            emulators: extra.emulators,
+            group: RefCell::new(extra.group),
+            auto_ungroup: Cell::new(false),
+            is_group_system: Cell::new(kind == SystemKind::Group),
+            // a collection is never hidden through HiddenSystems
+            hidden: Cell::new(!collection_system && hidden_systems().iter().any(|s| s == name)),
+            game_count_info: RefCell::new(None),
+            is_cheevos_supported: Cell::new(-1),
         });
 
         // if it's an actual system, initialize it, if not, just create the data structure
-        if !collection_system {
-            let root = FileData::new(
-                FileType::Folder,
-                &this.env_data.start_path,
-                &this.env_data,
-                &this,
-            );
-            root.metadata
-                .borrow_mut()
-                .set("name", this.full_name.clone());
-            let _ = this.root_folder.set(root.clone());
+        match kind {
+            SystemKind::Game => {
+                let root = FileData::new(
+                    FileType::Folder,
+                    &this.env_data.start_path,
+                    &this.env_data,
+                    &this,
+                );
+                root.metadata
+                    .borrow_mut()
+                    .set("name", this.full_name.clone());
+                let _ = this.root_folder.set(root.clone());
 
-            if !settings::get_bool("ParseGamelistOnly") {
-                this.populate_folder(&root);
+                if this.populate(&root) {
+                    root.sort(&file_sorts::SORT_TYPES[0]);
+
+                    this.index_all_game_filters(&root);
+
+                    // Batocera: no theme for a system that will be dropped
+                    // as empty
+                    if load_empty_systems() || !root.get_children().is_empty() {
+                        this.load_theme();
+                    }
+                }
             }
-
-            if !settings::get_bool("IgnoreGamelist") {
-                parse_gamelist(&this);
+            SystemKind::Collection => {
+                // virtual systems are updated afterwards, we're just creating the data structure
+                let root = FileData::new(FileType::Folder, name, &this.env_data, &this);
+                let _ = this.root_folder.set(root);
+                this.load_theme();
             }
-
-            root.sort(&file_sorts::SORT_TYPES[0]);
-
-            this.index_all_game_filters(&root);
-        } else {
-            // virtual systems are updated afterwards, we're just creating the data structure
-            let root = FileData::new(FileType::Folder, name, &this.env_data, &this);
-            let _ = this.root_folder.set(root);
+            SystemKind::Group => {
+                // filled by createGroupedSystems
+                let root = FileData::new(
+                    FileType::Folder,
+                    &this.env_data.start_path,
+                    &this.env_data,
+                    &this,
+                );
+                root.metadata
+                    .borrow_mut()
+                    .set("name", this.full_name.clone());
+                let _ = this.root_folder.set(root);
+            }
         }
-        this.load_theme();
         this
+    }
+
+    /// The scan, gamelist and multi-disc steps of Batocera's constructor;
+    /// false when the system stopped early (empty, or hidden with
+    /// `HiddenSystemsShowGames` off: no gamelist, no theme).
+    fn populate(self: &Rc<Self>, root: &FileDataRef) -> bool {
+        let index_depth = self.get_index_directory_depth();
+        let parse_gamelist_only = settings::get_bool("ParseGamelistOnly");
+        if !parse_gamelist_only {
+            self.populate_folder(root, 0, index_depth, None);
+
+            if !load_empty_systems() {
+                // With a depth limit, games may only be known from gamelist.xml : check after parsing it
+                if root.get_children().is_empty() && index_depth == 0 {
+                    return false;
+                }
+
+                if self.hidden.get() && !settings::get_bool("HiddenSystemsShowGames") {
+                    return false;
+                }
+            }
+        }
+
+        if !settings::get_bool("IgnoreGamelist") {
+            parse_gamelist(self);
+        }
+
+        if index_depth > 0
+            && !parse_gamelist_only
+            && !load_empty_systems()
+            && root.get_children().is_empty()
+        {
+            return false;
+        }
+
+        let build_cache = settings::get_bool_or("BuildMultiDiskContentCache", false);
+        if settings::get_bool("RemoveMultiDiskContent") || build_cache {
+            multi_disk::remove_multi_disk_content(
+                root,
+                &self.env_data.search_extensions,
+                !build_cache,
+            );
+        }
+
+        true
     }
 
     /// `~SystemData()` (what `delete system` does besides freeing): saves
     /// the gamelist when `SaveGamelistsMode` is "on exit", and deletes the
     /// root folder.
     pub fn destroy(&self) {
+        // a group system gives its child systems' folders back (their games
+        // are saved by their own systems)
+        if self.is_group_system.get()
+            && let Some(root) = self.root_folder.get()
+        {
+            for child in root.get_children().clone() {
+                if !std::ptr::eq(Rc::as_ptr(&child.get_system()), self) {
+                    root.remove_child(&child);
+                }
+            }
+        }
+
         if settings::get_string("SaveGamelistsMode") == "on exit" {
             self.write_meta_data();
         }
@@ -248,7 +494,7 @@ impl SystemData {
 
     /// `isGameSystem()`.
     pub fn is_game_system(&self) -> bool {
-        self.is_game_system
+        self.is_game_system.get()
     }
 
     /// `getIndex()`.
@@ -256,18 +502,568 @@ impl SystemData {
         &self.filter_index
     }
 
-    /// `populateFolder(folder)`: adds the games (files with one of the
-    /// system's extensions) and the folders containing games under
-    /// `folder`.
-    fn populate_folder(self: &Rc<Self>, folder: &FileDataRef) {
+    // Batocera's system model ------------------------------------------------
+
+    /// `getSystemMetadata()`: `<manufacturer>`, `<release>` and
+    /// `<hardware>` as `es_systems.cfg` gives them.
+    pub fn get_system_metadata(&self) -> &SystemMetadata {
+        &self.metadata
+    }
+
+    /// The system metadata with each missing value taken from the bundled
+    /// system data (by system name, theme folder, then `<platform>` names).
+    /// Reads the data file on first use.
+    pub fn get_system_metadata_or_default(&self) -> SystemMetadata {
+        if self.metadata.manufacturer.is_empty()
+            || self.metadata.release_year <= 0
+            || self.metadata.hardware_type.is_empty()
+        {
+            let platforms: Vec<&str> = self
+                .env_data
+                .platform_ids
+                .iter()
+                .map(|id| platform_id::get_platform_name(*id))
+                .collect();
+            let defaults =
+                system_info::default_metadata(&self.name, &self.theme_folder, &platforms);
+            return self.metadata.or(&defaults);
+        }
+        self.metadata.clone()
+    }
+
+    /// `getEmulators()`: the `<emulators>` of `es_systems.cfg`.
+    pub fn get_emulators(&self) -> &[EmulatorData] {
+        &self.emulators
+    }
+
+    fn emulator_list(&self) -> emulators::Emulators<'_> {
+        emulators::Emulators {
+            system_name: &self.name,
+            list: &self.emulators,
+            launch_command: &self.env_data.launch_command,
+        }
+    }
+
+    /// `getEmulator(resolveDefault)`: the `<system>.emulator` choice of
+    /// `system_conf` when it names one of the emulators, else the default
+    /// one (`""` without emulators or when `resolve_default` is false).
+    pub fn get_emulator(&self, resolve_default: bool) -> String {
+        self.emulator_list().get_emulator(resolve_default)
+    }
+
+    /// `getCore(resolveDefault)`.
+    pub fn get_core(&self, resolve_default: bool) -> String {
+        self.emulator_list().get_core(resolve_default)
+    }
+
+    /// `getDefaultEmulator()`: the emulator of the first `default="true"`
+    /// core, else the first emulator.
+    pub fn get_default_emulator(&self) -> String {
+        self.emulator_list().get_default_emulator()
+    }
+
+    /// `getDefaultCore(emulatorName)`.
+    pub fn get_default_core(&self, emulator_name: &str) -> String {
+        self.emulator_list().get_default_core(emulator_name)
+    }
+
+    /// `getLaunchCommand(emulatorName, coreName)`: the core's `command`,
+    /// else the emulator's, else `<command>`.
+    pub fn get_launch_command(&self, emulator_name: &str, core_name: &str) -> String {
+        self.emulator_list()
+            .get_launch_command(emulator_name, core_name)
+    }
+
+    /// `getCoreNames(emulatorName)`.
+    pub fn get_core_names(&self, emulator_name: &str) -> Vec<String> {
+        self.emulator_list().get_core_names(emulator_name)
+    }
+
+    /// `hasEmulatorSelection()`: more than one emulator or core to choose
+    /// from.
+    pub fn has_emulator_selection(&self) -> bool {
+        if self.is_collection() || self.has_platform_id(PlatformId::PlatformIgnore) {
+            return false;
+        }
+
+        self.emulator_list().has_selection()
+    }
+
+    /// `isFeatureSupported` without `es_features.cfg` (not loaded yet):
+    /// Batocera then reports no feature for a system with emulators, every
+    /// feature for one without.
+    pub fn is_current_feature_supported(&self) -> bool {
+        self.emulators.is_empty()
+    }
+
+    /// `isNetplaySupported()`: a core declares `netplay="true"`, or
+    /// (without `es_features.cfg`) `<command>` has `%NETPLAY%`.
+    ///
+    /// Batocera bug fixed: `loadFeatures` resets the `netplay` attribute
+    /// before reading `es_features.cfg`, so the attribute never counted.
+    pub fn is_netplay_supported(&self) -> bool {
+        if self.emulator_list().has_netplay_core() {
+            return true;
+        }
+
+        if !self.is_game_system() {
+            return false;
+        }
+
+        self.env_data.launch_command.contains("%NETPLAY%")
+    }
+
+    /// `isCheevosSupported()`: a group system when one of its systems is;
+    /// without `es_features.cfg`, Batocera's list of systems with
+    /// RetroAchievements.
+    pub fn is_cheevos_supported(&self) -> bool {
+        if self.is_collection() {
+            return false;
+        }
+
+        if self.is_cheevos_supported.get() < 0 {
+            self.is_cheevos_supported.set(0);
+
+            if self.is_group_system() {
+                let supported = system_vector().iter().any(|sys| {
+                    !std::ptr::eq(Rc::as_ptr(sys), self)
+                        && *sys.group.borrow() == self.name
+                        && sys.is_cheevos_supported()
+                });
+                self.is_cheevos_supported.set(i8::from(supported));
+                return supported;
+            }
+
+            const CHEEVOS_SYSTEMS: &[&str] = &[
+                "megadrive",
+                "n64",
+                "snes",
+                "gb",
+                "gba",
+                "gbc",
+                "nes",
+                "fds",
+                "pcengine",
+                "segacd",
+                "sega32x",
+                "mastersystem",
+                "atarilynx",
+                "lynx",
+                "ngp",
+                "gamegear",
+                "pokemini",
+                "atari2600",
+                "fbneo",
+                "fbn",
+                "virtualboy",
+                "pcfx",
+                "tg16",
+                "famicom",
+                "msx1",
+                "psx",
+                "sg-1000",
+                "sg1000",
+                "coleco",
+                "colecovision",
+                "atari7800",
+                "wonderswan",
+                "pc88",
+                "saturn",
+                "3do",
+                "apple2",
+                "neogeo",
+                "arcade",
+                "mame",
+                "nds",
+                "arcade",
+                "megadrive-japan",
+                "pcenginecd",
+                "supergrafx",
+                "supervision",
+                "snes-msu1",
+                "amstradcpc",
+                "dreamcast",
+                "psp",
+                "jaguar",
+                "intellivision",
+                "vectrex",
+                "megaduck",
+                "arduboy",
+                "wasm4",
+                "ps2",
+                "gamecube",
+                "wii",
+                "channelf",
+                "o2em",
+                "uzebox",
+                // MiSTerStation: the RetroPie and MiSTer names of the
+                // same systems
+                "genesis",
+                "atarijaguar",
+                "wonderswancolor",
+                "ngpc",
+                "msx",
+                "videopac",
+                "tg-cd",
+            ];
+            if CHEEVOS_SYSTEMS.contains(&self.name.as_str()) {
+                self.is_cheevos_supported.set(1);
+            }
+        }
+
+        self.is_cheevos_supported.get() != 0
+    }
+
+    /// `isGroupSystem()`.
+    pub fn is_group_system(&self) -> bool {
+        self.is_group_system.get()
+    }
+
+    /// `mEnvData->mGroup`: the `<group>` of the system (`""` when none or
+    /// once ungrouped).
+    pub fn get_group(&self) -> String {
+        self.group.borrow().clone()
+    }
+
+    /// `isGroupChildSystem()`: shown inside its group system (unless
+    /// `<group>.ungroup` or `<system>.ungroup` is set, or the group was
+    /// dissolved for having a single system).
+    pub fn is_group_child_system(&self) -> bool {
+        let group = self.group.borrow();
+        if !group.is_empty() {
+            if self.auto_ungroup.get() {
+                return false;
+            }
+
+            return !settings::get_bool_or(&format!("{group}.ungroup"), false)
+                && !settings::get_bool_or(&format!("{}.ungroup", self.name), false);
+        }
+
+        false
+    }
+
+    /// `getParentGroupSystem()`: the group system showing this system, else
+    /// the system itself.
+    pub fn get_parent_group_system(self: &Rc<Self>) -> SystemDataRef {
+        if !self.is_group_child_system() || self.is_group_system() {
+            return self.clone();
+        }
+
+        let group = self.group.borrow().clone();
+        system_vector()
+            .into_iter()
+            .find(|sys| sys.is_group_system() && sys.name == group && !self.auto_ungroup.get())
+            .unwrap_or_else(|| self.clone())
+    }
+
+    /// `getAllGroupNames()`: the group systems and the groups of the
+    /// systems, hidden ones excepted.
+    pub fn get_all_group_names() -> Vec<String> {
+        let hidden = hidden_systems();
+        let mut names: Vec<String> = Vec::new();
+        for sys in system_vector() {
+            let name = if sys.is_group_system() {
+                sys.name.clone()
+            } else {
+                sys.group.borrow().clone()
+            };
+
+            if !name.is_empty() && !hidden.contains(&name) && !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names
+    }
+
+    /// `getGroupChildSystemNames(groupName)`.
+    pub fn get_group_child_system_names(group_name: &str) -> Vec<String> {
+        system_vector()
+            .into_iter()
+            .filter(|sys| *sys.group.borrow() == group_name)
+            .map(|sys| sys.name.clone())
+            .collect()
+    }
+
+    /// `isHidden()`: listed in `HiddenSystems` (the user setting only,
+    /// unlike `!isVisible()`).
+    pub fn is_hidden(&self) -> bool {
+        self.hidden.get()
+    }
+
+    /// Whether this is Batocera's `imageviewer` pseudo-system (D35): its
+    /// items are pictures, videos and documents opened in the viewers
+    /// instead of being launched.
+    pub fn is_image_viewer(&self) -> bool {
+        self.has_platform_id(PlatformId::Imageviewer)
+    }
+
+    /// D24: the extensions hidden from the game lists of the system,
+    /// `<system>.HiddenExt` (`;`-separated, lower-cased, without the dot:
+    /// `zip;7z`); none for collections and non-game systems. Read by the
+    /// list builder (one compare per game per list build when set).
+    pub fn get_hidden_extensions(&self) -> Vec<String> {
+        if !self.is_game_system() || self.is_collection() {
+            return Vec::new();
+        }
+
+        settings::get_string_or(&format!("{}.HiddenExt", self.name), "")
+            .to_lowercase()
+            .split(';')
+            .filter(|e| !e.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// `getIndexDirectoryDepth()`: how many folder levels the scan enters
+    /// (0: unlimited), `IndexDirectoryDepth` or its per-system override.
+    pub fn get_index_directory_depth(&self) -> usize {
+        // Global value depth of subfolders to index under roms/<system> (0 = unlimited by default)
+        let mut max_depth = settings::get_int("IndexDirectoryDepth");
+        // Per-system override
+        if let Some(sys_depth) = system_conf::system_override(&self.name, "IndexDirectoryDepth") {
+            max_depth = crate::app::meta_data::atoi(&sys_depth);
+        }
+
+        usize::try_from(max_depth).unwrap_or(0)
+    }
+
+    /// `getBoolSetting(name)`: the per-system override `<system>.<name>`
+    /// (`"1"` / `"0"`) of a global bool setting.
+    pub fn get_bool_setting(&self, setting_name: &str) -> bool {
+        system_conf::system_bool_setting(&self.name, setting_name)
+    }
+
+    /// `getShowFilenames()`, through the group system showing this one.
+    pub fn get_show_filenames(self: &Rc<Self>) -> bool {
+        let group = self.get_parent_group_system();
+        match system_conf::system_override(&group.name, "ShowFilenames") {
+            Some(v) => v == "1",
+            None => settings::get_bool("ShowFilenames"),
+        }
+    }
+
+    /// `getShowParentFolder()`.
+    pub fn get_show_parent_folder(&self) -> bool {
+        self.get_bool_setting("ShowParentFolder")
+    }
+
+    /// `getShowFavoritesIcon()`.
+    pub fn get_show_favorites_icon(&self) -> bool {
+        self.name != "favorites" && self.name != "recent"
+    }
+
+    /// `getShowFavoritesFirst()`.
+    pub fn get_show_favorites_first(&self) -> bool {
+        if !self.get_show_favorites_icon() {
+            return false;
+        }
+
+        self.get_bool_setting("FavoritesFirst")
+    }
+
+    /// `getShowCheevosIcon()`: RetroAchievements on, and a collection or a
+    /// system that supports them.
+    pub fn get_show_cheevos_icon(&self) -> bool {
+        if self.name != "retroachievements"
+            && system_conf::get_bool("global.retroachievements", false)
+        {
+            return self.is_collection() || self.is_cheevos_supported();
+        }
+
+        false
+    }
+
+    /// `getShowTags()`: `ShowTags` or its per-system override, as a number.
+    pub fn get_show_tags(&self) -> i32 {
+        crate::app::meta_data::atoi(&system_conf::system_string_setting(&self.name, "ShowTags"))
+    }
+
+    /// `getShowFlags()`: `ShowFlags` or its per-system override, as a
+    /// number (0 for favorites, recent, the image viewer and ignored
+    /// platforms).
+    pub fn get_show_flags(&self) -> i32 {
+        if !self.get_show_favorites_icon() {
+            return 0;
+        }
+
+        if self.is_image_viewer() || self.has_platform_id(PlatformId::PlatformIgnore) {
+            return 0;
+        }
+
+        crate::app::meta_data::atoi(&system_conf::system_string_setting(&self.name, "ShowFlags"))
+    }
+
+    /// `this == CollectionSystemManager::get()->getCustomCollectionsBundle()`
+    /// (only a collection can be; the manager is not asked otherwise).
+    fn is_custom_collections_bundle(&self) -> bool {
+        self.is_collection_system
+            && collection_system_manager::get_custom_collections_bundle()
+                .is_some_and(|b| std::ptr::eq(Rc::as_ptr(&b), self))
+    }
+
+    /// `getFolderViewMode()`: `FolderViewMode` or its per-system override;
+    /// `always` for the custom collections bundle and
+    /// `windows_installers`.
+    pub fn get_folder_view_mode(&self) -> String {
+        if self.is_custom_collections_bundle() || self.name == "windows_installers" {
+            return "always".to_owned();
+        }
+
+        system_conf::system_string_setting(&self.name, "FolderViewMode")
+    }
+
+    /// `hasKeyboardMapping()`: a pad-to-keyboard mapping file exists for
+    /// the system.
+    pub fn has_keyboard_mapping(&self) -> bool {
+        if self.is_collection() {
+            return false;
+        }
+
+        let folder = paths::get().user_keyboard_mappings.clone();
+        !folder.is_empty() && file_system_util::exists(&format!("{folder}/{}.keys", self.name))
+    }
+
+    /// `getGameCountInfo()`: the statistics of the displayed games,
+    /// computed once until [`update_displayed_game_count`].
+    ///
+    /// [`update_displayed_game_count`]: Self::update_displayed_game_count
+    pub fn get_game_count_info(&self) -> Rc<GameCountInfo> {
+        if let Some(info) = self.game_count_info.borrow().as_ref() {
+            return info.clone();
+        }
+
+        let root = self.get_root_folder();
+        let games = root.get_files_recursive(FileType::Game.mask(), true);
+        let total = if self.filter_index.borrow().is_filtered() {
+            root.get_files_recursive(FileType::Game.mask(), false).len()
+        } else {
+            games.len()
+        };
+        let info = Rc::new(GameCountInfo::compute(&games, total));
+        *self.game_count_info.borrow_mut() = Some(info.clone());
+        info
+    }
+
+    /// `updateDisplayedGameCount()`: drops the statistics (after a change
+    /// of the games, their metadata or the filters).
+    pub fn update_displayed_game_count(&self) {
+        *self.game_count_info.borrow_mut() = None;
+    }
+
+    /// Batocera's `SystemData::getProperty` (the `system` binding
+    /// namespace): `None` for an unknown name.
+    pub fn get_property(&self, name: &str) -> Option<BoundValue> {
+        let s = |v: &str| Some(BoundValue::Str(v.to_owned()));
+        let b = |v: bool| Some(BoundValue::Bool(v));
+        match name {
+            "name" => return s(&self.name),
+            "fullName" => return s(&self.full_name),
+            "manufacturer" => return s(&self.metadata.manufacturer),
+            "theme" => return s(&self.theme_folder),
+            "releaseYear" => {
+                return if self.metadata.release_year <= 0 {
+                    s("")
+                } else {
+                    s(&self.metadata.release_year.to_string())
+                };
+            }
+            "hardwareType" => return s(&self.metadata.hardware_type),
+            "command" => return s(&self.env_data.launch_command),
+            "group" => return s(&self.group.borrow()),
+            "collection" => return b(self.is_collection()),
+            "showManual" => return b(self.get_bool_setting("ShowManualIcon")),
+            "showSaveStates" => return b(self.get_bool_setting("ShowSaveStates")),
+            "showCheevos" => {
+                return b(self.get_show_cheevos_icon() && self.get_bool_setting("ShowCheevosIcon"));
+            }
+            "showFlags" => return Some(BoundValue::Int(i64::from(self.get_show_flags()))),
+            "showFavorites" => return b(self.get_show_favorites_icon()),
+            "showGun" => return b(self.get_bool_setting("ShowGunIconOnGames")),
+            "showWheel" => return b(self.get_bool_setting("ShowWheelIconOnGames")),
+            "showTrackball" => return b(self.get_bool_setting("ShowTrackballIconOnGames")),
+            "showSpinner" => return b(self.get_bool_setting("ShowSpinnerIconOnGames")),
+            "showParentFolder" => return b(self.get_show_parent_folder()),
+            "hasKeyboardMapping" => return b(self.has_keyboard_mapping()),
+            "isCheevosSupported" => return b(self.is_cheevos_supported()),
+            "isNetplaySupported" => return b(self.is_netplay_supported()),
+            "hasfilter" => return b(self.filter_index.borrow().is_filtered()),
+            "image" | "logo" => {
+                let theme = self.get_theme();
+                let path = theme
+                    .get_element("system", "logo", "image")
+                    .filter(|e| e.has("path"))
+                    .map(|e| e.get_string("path").to_owned())
+                    .unwrap_or_default();
+                return Some(BoundValue::Path(path));
+            }
+            "subSystems" => {
+                if self.is_custom_collections_bundle() {
+                    let n = self.get_root_folder().get_children().len();
+                    return Some(BoundValue::Int(n as i64));
+                }
+
+                let n = Self::get_group_child_system_names(&self.name).len().max(1);
+                return Some(BoundValue::Int(n as i64));
+            }
+            _ => {}
+        }
+
+        // Statistics
+        let info = self.get_game_count_info();
+        match name {
+            "total" => {
+                if info.total_games != info.visible_games {
+                    return s(&info.total_text());
+                }
+                Some(BoundValue::Int(info.total_games as i64))
+            }
+            "played" => Some(BoundValue::Int(info.play_count)),
+            "favorites" => Some(BoundValue::Int(info.favorite_count as i64)),
+            "hidden" => Some(BoundValue::Int(info.hidden_count as i64)),
+            "gamesPlayed" => Some(BoundValue::Int(info.games_played as i64)),
+            "mostPlayed" => s(&info.most_played),
+            "gameTime" => info.game_time_text().map(BoundValue::Str),
+            "lastPlayedDate" => s(&info.last_played_text()),
+            _ => None,
+        }
+    }
+
+    /// Batocera's `preloadFileSystemCache` when the system gets the focus
+    /// (V14): with `UseFileCache`, its media folders are listed once on a
+    /// background thread, so that media lookups need no `stat`.
+    pub fn preload_media_listings(&self) {
+        if !settings::get_bool("UseFileCache") || self.is_collection() {
+            return;
+        }
+
+        file_system_util::preload_file_system_cache(&self.env_data.start_path);
+    }
+
+    /// `populateFolder(folder, fileMap, depth, maxDepth)`: adds the games
+    /// (files with one of the system's extensions, matched without case)
+    /// and the folders containing games under `folder`, entering at most
+    /// `max_depth` folder levels (0: unlimited). `is_link`: whether the
+    /// folder is a symbolic link (`None`: not known yet).
+    ///
+    /// Batocera: the entry types come from the folder listing (no `stat`
+    /// per entry), and media folders (`images`, `videos`, `manuals`,
+    /// `media`, `downloaded_*`...), `artwork` and dot folders are never
+    /// entered.
+    fn populate_folder(
+        self: &Rc<Self>,
+        folder: &FileDataRef,
+        depth: usize,
+        max_depth: usize,
+        is_link: Option<bool>,
+    ) {
         let folder_path = folder.get_path();
-        if !file_system_util::is_directory(folder_path) {
+        if is_link.is_none() && !file_system_util::is_directory(folder_path) {
             log::warn!("Error - folder with path \"{folder_path}\" is not a directory!");
             return;
         }
 
         //make sure that this isn't a symlink to a thing we already have
-        if file_system_util::is_symlink(folder_path) {
+        if is_link.unwrap_or_else(|| file_system_util::is_symlink(folder_path)) {
             //if this symlink resolves to somewhere that's at the beginning of our path, it's gonna recurse
             // ES bug fixed: ES tests a plain string prefix, so a link to a
             // sibling folder whose name begins the link's name
@@ -285,11 +1081,15 @@ impl SystemData {
             }
         }
 
-        let show_hidden = settings::get_bool("ShowHiddenFiles");
-        let dir_content = file_system_util::get_dir_content(folder_path, false);
-        for file_path in &dir_content {
+        let show_hidden = self.get_bool_setting("ShowHiddenFiles");
+        let preload_medias = settings::get_bool("PreloadMedias")
+            && (!self.hidden.get() || settings::get_bool("HiddenSystemsShowGames"));
+
+        let dir_content = file_system_util::get_directory_files(folder_path);
+        for file_info in &dir_content {
+            let file_path = &file_info.path;
             // skip hidden files and folders
-            if !show_hidden && file_system_util::is_hidden(file_path) {
+            if !show_hidden && file_info.hidden {
                 continue;
             }
 
@@ -301,7 +1101,7 @@ impl SystemData {
             //see issue #75: https://github.com/Aloshi/EmulationStation/issues/75
 
             let mut is_game = false;
-            if self.env_data.search_extensions.contains(&extension) {
+            if self.env_data.is_valid_extension(&extension) {
                 let new_game = FileData::new(FileType::Game, file_path, &self.env_data, self);
 
                 // preventing new arcade assets to be added
@@ -312,9 +1112,51 @@ impl SystemData {
             }
 
             //add directories that also do not match an extension as folders
-            if !is_game && file_system_util::is_directory(file_path) {
+            if !is_game && file_info.directory {
+                let file_name = file_system_util::get_file_name(file_path).to_lowercase();
+
+                // Never look in "artwork", reserved for mame roms artwork
+                if file_name == "artwork" {
+                    continue;
+                }
+
+                if preload_medias {
+                    // List the media folders, to build the listing cache
+                    if file_name == "media" || file_name == "medias" {
+                        file_system_util::warm_directory_cache(file_path);
+                        for sub in file_system_util::get_directory_files(file_path) {
+                            if sub.directory {
+                                file_system_util::warm_directory_cache(&sub.path);
+                            }
+                        }
+                        continue;
+                    }
+
+                    if file_name == "manuals"
+                        || file_name == "images"
+                        || file_name == "videos"
+                        || file_name.starts_with("downloaded_")
+                    {
+                        file_system_util::warm_directory_cache(file_path);
+                        continue;
+                    }
+                }
+
+                // Don't loose time looking in downloaded_images, downloaded_videos & media folders
+                if file_name.starts_with('.')
+                    || EXCLUDED_FOLDERS.contains(&file_name.as_str())
+                    || file_name.starts_with("downloaded_")
+                {
+                    continue;
+                }
+
+                // Index subfolder depth limit (maxDepth = 2 -> roms/<system>/<game>/<subfolder>/ is scanned, nothing deeper)
+                if max_depth > 0 && depth >= max_depth {
+                    continue;
+                }
+
                 let new_folder = FileData::new(FileType::Folder, file_path, &self.env_data, self);
-                self.populate_folder(&new_folder);
+                self.populate_folder(&new_folder, depth + 1, max_depth, Some(file_info.symlink));
 
                 //ignore folders that do not contain games
                 if new_folder.get_children_by_filename().is_empty() {
@@ -363,12 +1205,18 @@ impl SystemData {
         let platform_strs = read_list(platform_list);
         let mut platform_ids = Vec::new();
         for str in &platform_strs {
-            let platform_id = platform_id::get_platform_id(str);
+            // Batocera: names are matched lower-cased
+            let platform_id = platform_id::get_platform_id_ignore_case(str);
 
             if platform_id == PlatformId::PlatformIgnore {
                 // when platform is ignore, do not allow other platforms
                 platform_ids.clear();
-                platform_ids.push(platform_id);
+                // Batocera: the "imageviewer" system is the image viewer
+                platform_ids.push(if name == "imageviewer" {
+                    PlatformId::Imageviewer
+                } else {
+                    platform_id
+                });
                 break;
             }
 
@@ -408,12 +1256,28 @@ impl SystemData {
             mister: system.mister.clone(),
         });
 
-        let new_sys = SystemData::new(name, fullname, env_data, theme_folder, false);
-        if new_sys.get_root_folder().get_children().is_empty() {
+        let extra = SystemExtra {
+            metadata: system.metadata.clone(),
+            emulators: system.emulators.clone(),
+            group: system.group.clone(),
+        };
+        let new_sys = SystemData::create(
+            name,
+            fullname,
+            env_data,
+            theme_folder,
+            SystemKind::Game,
+            extra,
+        );
+        if !load_empty_systems() && new_sys.get_root_folder().get_children().is_empty() {
             log::warn!("System \"{name}\" has no games! Ignoring it.");
             new_sys.destroy();
 
             return None;
+        }
+
+        if new_sys.is_game_system() && !system.metadata.manufacturer.is_empty() {
+            IS_MANUFACTURER_SUPPORTED.store(true, Ordering::Relaxed);
         }
 
         Some(new_sys)
@@ -423,8 +1287,15 @@ impl SystemData {
     /// (writing an example file when there is none), then the collection
     /// systems. `window`: whether to render the loading screen. Returns
     /// true if no errors were encountered.
+    ///
+    /// Batocera: the `es_systems_*.cfg` overlays of `~/.emulationstation`
+    /// are applied, then the group systems are created; the theme files
+    /// are parsed once for all systems (`FileCacheScope`).
     pub fn load_config(window: bool) -> bool {
         Self::delete_systems();
+
+        // every system's theme parses the shared theme files once
+        let _theme_files = FileCacheScope::new();
 
         let path = Self::get_config_path(false);
 
@@ -436,14 +1307,16 @@ impl SystemData {
             return false;
         }
 
-        let Some(systems) = read_config(&path) else {
+        let Some(mut systems) = read_config(&path) else {
             return false;
         };
 
-        if hardware_concurrency() > 2 && settings::get_bool("ThreadedLoading") {
+        load_additional_config(&mut systems, &path);
+
+        if hardware_concurrency() > 1 && settings::get_bool("ThreadedLoading") {
             let system_count = systems.len();
             let current_system = system_count;
-            let loader = ThreadedLoader::start(systems);
+            let loader = ThreadedLoader::start(systems.clone());
 
             // ES queues this first on its pool; collection systems are
             // Rc-based here, so it runs on this thread while the workers
@@ -460,6 +1333,8 @@ impl SystemData {
                 );
             }
 
+            Self::create_grouped_systems(&systems);
+
             collection_system_manager::update_systems_list();
         } else {
             let system_count = systems.len();
@@ -473,10 +1348,171 @@ impl SystemData {
                 );
             }
 
+            Self::create_grouped_systems(&systems);
+
             collection_system_manager::load_collection_systems(false);
         }
 
         true
+    }
+
+    /// `createGroupedSystems()`: the systems sharing a `<group>` become
+    /// folders of a group system (the system of that name if loaded, else
+    /// a new one with the metadata of its `es_systems.cfg` entry or of its
+    /// first child). `<group>.ungroup` / `<system>.ungroup` keep a system
+    /// out; with `HideUniqueGroups`, a group of one system that has no
+    /// system of its own is not created. A hidden group system shows its
+    /// systems ungrouped.
+    ///
+    /// The child systems' root folders are the group's folders (Batocera
+    /// copies them into new folders sharing the games): their games keep
+    /// their system.
+    ///
+    /// Lean: the group's `es_systems.cfg` entry is taken from the parsed
+    /// `nodes` (Batocera parses the file again for each group).
+    fn create_grouped_systems(nodes: &[SystemNode]) {
+        let hidden = hidden_systems();
+
+        // group name -> child systems, in system order (Batocera's std::map
+        // sorts the groups by name)
+        let mut map: BTreeMap<String, Vec<SystemDataRef>> = BTreeMap::new();
+
+        for sys in system_vector() {
+            let group = sys.group.borrow().clone();
+            if sys.is_collection() || group.is_empty() {
+                continue;
+            }
+
+            if settings::get_bool_or(&format!("{group}.ungroup"), false)
+                || settings::get_bool_or(&format!("{}.ungroup", sys.name), false)
+            {
+                continue;
+            }
+
+            if sys.name == group {
+                sys.group.borrow_mut().clear();
+                continue;
+            } else if hidden.contains(&sys.name) {
+                continue;
+            }
+
+            map.entry(group).or_default().push(sys);
+        }
+
+        for (group_name, children) in map {
+            let existing = system_vector().into_iter().find(|s| s.name == group_name);
+
+            // Don't group if system count is only 1
+            if children.len() == 1 && settings::get_bool("HideUniqueGroups") && existing.is_none() {
+                children[0].auto_ungroup.set(true);
+                continue;
+            }
+
+            let existing_system = existing.is_some();
+            let system = match existing {
+                Some(system) => {
+                    system.is_group_system.set(true);
+                    system
+                }
+                None => {
+                    let mut full_name = group_name.clone();
+                    let mut theme_folder = group_name.clone();
+                    let mut metadata = SystemMetadata::default();
+
+                    // Check if the system is described in es_systems but empty, to import metadata
+                    if let Some(source) = nodes
+                        .iter()
+                        .find(|n| n.name.eq_ignore_ascii_case(&group_name))
+                    {
+                        full_name = source.fullname.clone();
+                        theme_folder = source.theme.clone().unwrap_or_else(|| source.name.clone());
+                        metadata = source.metadata.clone();
+                    } else if let Some(first) = children.first() {
+                        metadata.manufacturer = first.metadata.manufacturer.clone();
+                        metadata.release_year = first.metadata.release_year;
+                        metadata.hardware_type = "system".to_owned();
+                    }
+
+                    SystemData::create(
+                        &group_name,
+                        &full_name,
+                        Rc::new(SystemEnvironmentData::default()),
+                        &theme_folder,
+                        SystemKind::Group,
+                        SystemExtra {
+                            metadata,
+                            ..SystemExtra::default()
+                        },
+                    )
+                }
+            };
+
+            if hidden.contains(&system.name) {
+                system.hidden.set(true);
+
+                if !existing_system {
+                    with_system_vector(|v| v.push(system.clone()));
+                }
+
+                for child_system in &children {
+                    child_system.group.borrow_mut().clear();
+                }
+
+                continue;
+            }
+
+            let root = system.get_root_folder().clone();
+
+            for child_system in &children {
+                let child_root = child_system.get_root_folder();
+                if child_root.get_children().is_empty() {
+                    continue;
+                }
+
+                let mut md = child_root.metadata.borrow_mut();
+                if md.get("desc").is_empty() {
+                    // the first two games
+                    let games = child_root.get_files_recursive(FileType::Game.mask(), true);
+                    let mut games_list = String::new();
+                    for game in games.iter().take(2) {
+                        games_list += "\n";
+                        games_list += &format!("- {}", game.get_name());
+                    }
+
+                    let games_counter = child_system.get_game_count_info().total_games;
+                    let desc = if games_counter == 1 {
+                        format!("This collection contains {games_counter} game: {games_list}")
+                    } else {
+                        format!(
+                            "This collection contains {games_counter} games, including: {games_list}"
+                        )
+                    };
+                    md.set("desc", desc);
+                }
+
+                if md.get("image").is_empty() {
+                    let theme = child_system.get_theme();
+                    if let Some(logo) = theme
+                        .get_element("system", "logo", "image")
+                        .filter(|e| e.has("path"))
+                    {
+                        let path = logo.get_string("path").to_owned();
+                        md.set("image", path.clone());
+                        md.set("thumbnail", path);
+                    }
+                }
+                md.reset_changed_flag();
+                drop(md);
+
+                root.add_child(child_root);
+                system.index_all_game_filters(child_root);
+            }
+
+            if !root.get_children().is_empty() && !existing_system {
+                system.load_theme();
+                with_system_vector(|v| v.push(system.clone()));
+            }
+        }
     }
 
     /// `writeExampleConfig(path)`.
@@ -494,13 +1530,24 @@ impl SystemData {
         for system in &systems {
             system.destroy();
         }
+        IS_MANUFACTURER_SUPPORTED.store(false, Ordering::Relaxed);
     }
 
-    /// `getConfigPath(forWrite)`: `~/.emulationstation/es_systems.cfg`, or
+    /// `getConfigPath(forWrite)`: Batocera's
+    /// `~/.emulationstation/es_systems_custom.cfg` when it exists (not for
+    /// writing), else `~/.emulationstation/es_systems.cfg`, or
     /// `/etc/emulationstation/es_systems.cfg` when that does not exist and
     /// `for_write` is false.
     pub fn get_config_path(for_write: bool) -> String {
-        let path = file_system_util::get_home_path() + "/.emulationstation/es_systems.cfg";
+        let home = file_system_util::get_home_path();
+        if !for_write {
+            let custom_path = home.clone() + "/.emulationstation/es_systems_custom.cfg";
+            if file_system_util::exists(&custom_path) {
+                return custom_path;
+            }
+        }
+
+        let path = home + "/.emulationstation/es_systems.cfg";
         if for_write || file_system_util::exists(&path) {
             return path;
         }
@@ -508,8 +1555,21 @@ impl SystemData {
         "/etc/emulationstation/es_systems.cfg".to_owned()
     }
 
-    /// `isVisible()`.
+    /// `isVisible()`: ES's rule (games displayed, or a collection in the
+    /// Full UI mode, or favorites), with Batocera's: a hidden system or a
+    /// system shown inside its group is not visible, an empty one is with
+    /// `LoadEmptySystems`.
     pub fn is_visible(&self) -> bool {
+        if !self.is_collection_system {
+            if self.is_group_child_system() || self.hidden.get() {
+                return false;
+            }
+
+            if load_empty_systems() {
+                return true;
+            }
+        }
+
         self.get_displayed_game_count() > 0
             || (ui_mode_controller::is_ui_mode_full() && self.is_collection_system)
             || (self.is_collection_system && self.name == "favorites")
@@ -565,27 +1625,32 @@ impl SystemData {
         systems[it].clone()
     }
 
-    /// `getGamelistPath(forWrite)`: `<start path>/gamelist.xml` if it
-    /// exists, else `~/.emulationstation/gamelists/<name>/gamelist.xml`
-    /// (created when `for_write`), else the `/etc` one.
+    /// `getGamelistPath(forWrite)` (Batocera's order, D14):
+    /// `<start path>/gamelist.xml` if it exists, else
+    /// `~/.emulationstation/gamelists/<name>/gamelist.xml` if it exists;
+    /// otherwise a new gamelist is written next to the ROMs (ES: in the
+    /// home folder), and ES's `/etc` one is read.
     pub fn get_gamelist_path(&self, for_write: bool) -> String {
         let file_path = self.get_root_folder().get_path().to_owned() + "/gamelist.xml";
         if file_system_util::exists(&file_path) {
             return file_path;
         }
 
-        let file_path = file_system_util::get_home_path()
+        let local_path = file_system_util::get_home_path()
             + "/.emulationstation/gamelists/"
             + &self.name
             + "/gamelist.xml";
+        if file_system_util::exists(&local_path) {
+            return local_path;
+        }
+
         if for_write {
             // make sure the directory exists if we're going to write to it, or crashes will happen
             file_system_util::create_directory(&file_system_util::get_parent(&file_path));
-        }
-        if for_write || file_system_util::exists(&file_path) {
             return file_path;
         }
 
+        // ES: RetroPie's system-wide gamelists
         "/etc/emulationstation/gamelists/".to_owned() + &self.name + "/gamelist.xml"
     }
 
@@ -601,10 +1666,12 @@ impl SystemData {
         // 2. system theme from currently selected theme set [CURRENT_THEME_PATH]/[SYSTEM]/theme.xml
         // 3. default system theme from currently selected theme set [CURRENT_THEME_PATH]/theme.xml
 
-        // first, check game folder
-        let local_theme_path = self.get_root_folder().get_path().to_owned() + "/theme.xml";
-        if file_system_util::exists(&local_theme_path) {
-            return local_theme_path;
+        // first, check game folder (Batocera: a group system has none)
+        if !self.env_data.start_path.is_empty() || self.is_collection_system {
+            let local_theme_path = self.get_root_folder().get_path().to_owned() + "/theme.xml";
+            if file_system_util::exists(&local_theme_path) {
+                return local_theme_path;
+            }
         }
 
         // not in game folder, try system theme in theme sets
@@ -635,9 +1702,11 @@ impl SystemData {
 
         let empty = SYSTEM_VECTOR_SHUFFLED.with(|v| v.borrow().is_empty());
         if empty {
+            // Batocera bug fix kept: only systems shown in the system view
+            // (not hidden, not inside a group)
             let mut shuffled: Vec<_> = system_vector()
                 .into_iter()
-                .filter(|sd| sd.is_game_system())
+                .filter(|sd| sd.is_game_system() && !sd.hidden.get() && !sd.is_group_child_system())
                 .collect();
             if shuffled.is_empty() {
                 return None;
@@ -679,6 +1748,14 @@ impl SystemData {
     }
 
     /// `loadTheme()`: load or re-load the theme.
+    ///
+    /// A RetroPie theme gets ES's three system variables only. A Batocera
+    /// theme also gets Batocera's (see [`Self::add_batocera_theme_variables`]).
+    /// With the `auto` dialect the dialect is only known once the theme is
+    /// parsed: a theme file found to be a Batocera theme is parsed again
+    /// with Batocera's variables and remembered, so the other systems
+    /// sharing it get them at once (one extra parse per Batocera root file,
+    /// its files coming from the theme file cache).
     pub fn load_theme(&self) {
         *self.theme.borrow_mut() = Rc::new(ThemeData::new());
 
@@ -701,8 +1778,40 @@ impl SystemData {
             self.get_full_name().to_owned(),
         );
 
+        let dialect = environment::environment().dialect;
+        let mut batocera = match dialect {
+            DialectSetting::RetroPie => false,
+            DialectSetting::Batocera => true,
+            DialectSetting::Auto => BATOCERA_THEME_PATHS.with(|p| p.borrow().contains(&path)),
+        };
+
         let mut theme = ThemeData::new();
-        match theme.load_file(&sys_data, &path) {
+        let mut result = if batocera {
+            let mut map = sys_data.clone();
+            self.add_batocera_theme_variables(&mut map);
+            theme.load_file(&map, &path)
+        } else {
+            theme.load_file(&sys_data, &path)
+        };
+
+        if result.is_ok() && theme.is_batocera() != batocera {
+            batocera = theme.is_batocera();
+            BATOCERA_THEME_PATHS.with(|p| {
+                let mut p = p.borrow_mut();
+                if batocera {
+                    p.insert(path.clone());
+                } else {
+                    p.remove(&path);
+                }
+            });
+            if batocera {
+                self.add_batocera_theme_variables(&mut sys_data);
+            }
+            theme = ThemeData::new();
+            result = theme.load_file(&sys_data, &path);
+        }
+
+        match result {
             Ok(()) => *self.theme.borrow_mut() = Rc::new(theme),
             Err(e) => {
                 log::error!("{}", e.what());
@@ -712,9 +1821,136 @@ impl SystemData {
         }
     }
 
+    /// The system variables Batocera's `loadTheme` adds for Batocera themes
+    /// (`global.help`, `global.clock`, `global.architecture`, `screen.*`
+    /// and `lang` are built into the dialect).
+    ///
+    /// `system.manufacturer`, `releaseYear` and `hardwareType` fall back to
+    /// the bundled system data when `es_systems.cfg` has none.
+    fn add_batocera_theme_variables(&self, sys_data: &mut BTreeMap<String, String>) {
+        let mut set = |k: &str, v: String| {
+            sys_data.insert(k.to_owned(), v);
+        };
+
+        // Global variables
+        let cheevos = system_conf::get_bool("global.retroachievements", false);
+        let netplay = system_conf::get_bool("global.netplay", false);
+        let cheevos_user = if cheevos {
+            system_conf::get("global.retroachievements.username")
+        } else {
+            String::new()
+        };
+        set("global.cheevos", bool_text(cheevos).to_owned());
+        set("global.cheevos.username", cheevos_user.clone());
+        set("global.netplay", bool_text(netplay).to_owned());
+        set(
+            "global.netplay.username",
+            if netplay {
+                system_conf::get("global.netplay.nickname")
+            } else {
+                String::new()
+            },
+        );
+
+        // Retrocompatibility
+        set("cheevos.username", cheevos_user);
+
+        // System variables
+        set(
+            "system.cheevos",
+            bool_text(cheevos && (self.is_cheevos_supported() || self.is_collection())).to_owned(),
+        );
+        set(
+            "system.netplay",
+            bool_text(netplay && self.is_netplay_supported()).to_owned(),
+        );
+        set(
+            "system.savestates",
+            bool_text(self.is_current_feature_supported()).to_owned(),
+        );
+
+        let metadata = self.get_system_metadata_or_default();
+        let sort_systems = settings::get_string("SortSystems");
+        set(
+            "system.sortedBy",
+            if sort_systems == "hardware" || sort_systems == "hardware-year" {
+                proper(&metadata.hardware_type)
+            } else {
+                metadata.manufacturer.clone()
+            },
+        );
+
+        let mut show_system_name = (!self.is_game_system() || self.is_collection())
+            && settings::get_bool("CollectionShowSystemInfo");
+        if show_system_name && !self.is_game_system() && self.get_folder_view_mode() != "never" {
+            show_system_name = false;
+        }
+        set(
+            "system.showSystemName",
+            bool_text(show_system_name).to_owned(),
+        );
+
+        if metadata.release_year > 0 {
+            set(
+                "system.releaseYearOrNull",
+                metadata.release_year.to_string(),
+            );
+            set("system.releaseYear", metadata.release_year.to_string());
+        } else {
+            set("system.releaseYear", "Unknown".to_owned());
+        }
+
+        set("system.manufacturer", metadata.manufacturer.clone());
+        set("system.hardwareType", metadata.hardware_type.clone());
+
+        // the other properties of the system, unless set above
+        for property in [
+            "name",
+            "fullName",
+            "theme",
+            "command",
+            "group",
+            "collection",
+            "showManual",
+            "showSaveStates",
+            "showCheevos",
+            "showFlags",
+            "showFavorites",
+            "showGun",
+            "showWheel",
+            "showTrackball",
+            "showSpinner",
+            "showParentFolder",
+            "hasKeyboardMapping",
+            "isCheevosSupported",
+            "isNetplaySupported",
+            "hasfilter",
+            "filter",
+        ] {
+            let key = format!("system.{property}");
+            if sys_data.contains_key(&key) {
+                continue;
+            }
+            let value = match self.get_property(property) {
+                Some(BoundValue::Str(s) | BoundValue::Path(s)) => s,
+                Some(BoundValue::Bool(b)) => bool_text(b).to_owned(),
+                Some(BoundValue::Int(i)) => i.to_string(),
+                Some(BoundValue::Float(f)) => f.to_string(),
+                // `filter`: the label of an active filter (not available
+                // yet: empty, Batocera's value without a filter)
+                None => String::new(),
+            };
+            sys_data.insert(key, value);
+        }
+    }
+
     /// `writeMetaData()`: save changed game data back to xml.
     pub(crate) fn write_meta_data(&self) {
-        if settings::get_bool("IgnoreGamelist") || self.is_collection_system {
+        // a group system's games belong to its systems (Batocera)
+        if settings::get_bool("IgnoreGamelist")
+            || self.is_collection_system
+            || self.is_group_system.get() && self.env_data.start_path.is_empty()
+        {
             return;
         }
 
@@ -774,6 +2010,31 @@ struct SystemNode {
     /// name).
     theme: Option<String>,
     mister: Option<MisterSpec>,
+    /// Batocera: `<manufacturer>`, `<release>`, `<hardware>`.
+    metadata: SystemMetadata,
+    /// Batocera: `<group>`.
+    group: String,
+    /// Batocera: `<emulators>`.
+    emulators: Vec<EmulatorData>,
+}
+
+/// `<mister>` of a system element (an invalid one is logged and ignored).
+fn mister_spec(system: XmlNode<'_>) -> Option<MisterSpec> {
+    match MisterSpec::from_system_node(system) {
+        Ok(spec) => spec,
+        Err(e) => {
+            log::error!("{e}");
+            None
+        }
+    }
+}
+
+/// `<theme>`'s text; `None` when empty.
+fn theme_text(system: XmlNode<'_>) -> Option<String> {
+    system
+        .child("theme")
+        .and_then(|n| n.text().data())
+        .map(str::to_owned)
 }
 
 impl SystemNode {
@@ -781,13 +2042,6 @@ impl SystemNode {
         // system.child(name).text().get()
         let text = |name| system.child(name).map_or("", |n| n.text().get()).to_owned();
         let name = text("name");
-        let mister = match MisterSpec::from_system_node(system) {
-            Ok(spec) => spec,
-            Err(e) => {
-                log::error!("{e}");
-                None
-            }
-        };
         Self {
             fullname: text("fullname"),
             path: text("path"),
@@ -795,12 +2049,87 @@ impl SystemNode {
             extension: text("extension"),
             command: text("command"),
             platform: text("platform"),
-            theme: system
-                .child("theme")
-                .and_then(|n| n.text().data())
-                .map(str::to_owned),
-            mister,
+            theme: theme_text(system),
+            mister: mister_spec(system),
+            metadata: SystemMetadata {
+                manufacturer: text("manufacturer"),
+                release_year: crate::app::meta_data::atoi(&text("release")),
+                hardware_type: text("hardware"),
+            },
+            group: text("group"),
+            emulators: emulators::parse_emulators(system),
             name,
+        }
+    }
+
+    /// Batocera's `loadAdditionnalConfig` for one system of an overlay:
+    /// each element of `overlay` replaces the system's element of the same
+    /// name; an empty element removes it (`<emulators>` always replaces).
+    fn apply_overlay(&mut self, overlay: XmlNode<'_>) {
+        let text = |n: XmlNode<'_>| n.text().get().to_owned();
+        for child in overlay.children().filter(|c| c.is_element()) {
+            match child.name() {
+                "name" => {}
+                "fullname" => self.fullname = text(child),
+                "path" => self.path = text(child),
+                "defaultCore" => self.default_core = text(child),
+                "extension" => self.extension = text(child),
+                "command" => self.command = text(child),
+                "platform" => self.platform = text(child),
+                "theme" => self.theme = theme_text(overlay),
+                "mister" => self.mister = mister_spec(overlay),
+                "manufacturer" => self.metadata.manufacturer = text(child),
+                "release" => {
+                    self.metadata.release_year = crate::app::meta_data::atoi(&text(child));
+                }
+                "hardware" => self.metadata.hardware_type = text(child),
+                "group" => self.group = text(child),
+                "emulators" | "emulator" => self.emulators = emulators::parse_emulators(overlay),
+                _ => {}
+            }
+        }
+    }
+}
+
+/// Batocera's `loadAdditionnalConfig`: the `es_systems_*.cfg` files of
+/// `~/.emulationstation` (in name order, `main_path` excepted) replace
+/// elements of the systems they name, or add systems.
+///
+/// Lean: only the user's folder is listed (Batocera also lists the
+/// program's folder). Batocera bug fixed: a malformed overlay is skipped
+/// (Batocera stopped reading the remaining overlays).
+fn load_additional_config(systems: &mut Vec<SystemNode>, main_path: &str) {
+    let folder = file_system_util::get_home_path() + "/.emulationstation";
+    for custom_path in file_system_util::get_dir_content(&folder, false) {
+        if custom_path == main_path
+            || file_system_util::get_extension(&custom_path) != ".cfg"
+            || !file_system_util::get_file_name(&custom_path).starts_with("es_systems_")
+        {
+            continue;
+        }
+
+        let file_name = file_system_util::get_file_name(&custom_path);
+        let mut doc = XmlDocument::new();
+        if !doc.load_file(&custom_path).ok() {
+            log::error!("Could not parse {file_name} file!");
+            continue;
+        }
+
+        let Some(system_list) = doc.child("systemList") else {
+            log::error!("{file_name} is missing the <systemList> tag !");
+            continue;
+        };
+
+        for system in system_list.children_named("system") {
+            let name = system.child("name").map_or("", |n| n.text().get());
+            if name.is_empty() {
+                continue;
+            }
+
+            match systems.iter_mut().find(|s| s.name == name) {
+                Some(src) => src.apply_overlay(system),
+                None => systems.push(SystemNode::from_xml(system)),
+            }
         }
     }
 }
@@ -911,7 +2240,12 @@ impl ThreadedLoader {
             let slots = slots.clone();
             let processed_system = processed_system.clone();
             pool.queue_work_item(Box::new(move || {
-                let loaded = LoadedSystem(SystemData::load_system(&system));
+                // the theme file cache is per thread: one per system here,
+                // freed before the system leaves this thread
+                let loaded = {
+                    let _theme_files = FileCacheScope::new();
+                    LoadedSystem(SystemData::load_system(&system))
+                };
                 slots.lock().unwrap_or_else(PoisonError::into_inner)[current_system] = loaded;
                 processed_system.fetch_add(1, Ordering::SeqCst);
             }));
