@@ -49,6 +49,7 @@
 
 pub mod atomic;
 pub mod cifs;
+pub mod dbus;
 pub mod info;
 pub mod ini;
 pub mod input_map;
