@@ -54,7 +54,6 @@ sources:
 | Gap | ES behavior | Fix |
 |---|---|---|
 | SVG edges are anti-aliased by resvg, so vector images differ from ES on their edges (system view: 726 pixels of 921,600 beyond 2 %)[^es-reference] | nanosvg's rasterizer | Port nanosvg's rasterizer for pixel-identical SVGs |
-| The development window (minifb) loses a key pressed and released between two polls (xdotool's synthetic keys)[^es-reference] | SDL delivers every key event | Use `--features sdl --video sdl` for comparisons; event-based input for the dev window if needed |
 
 # Themes
 

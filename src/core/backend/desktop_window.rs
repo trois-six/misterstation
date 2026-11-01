@@ -30,41 +30,78 @@ struct Shared {
     height: usize,
     keyboard: KeyboardState,
     queue: VecDeque<Event>,
-    chars: Rc<RefCell<Vec<u32>>>,
+    input: Rc<RefCell<Vec<WindowInput>>>,
     text_input: bool,
     quit_sent: bool,
 }
 
-impl Shared {
-    /// Collects the input gathered by the last window update. Must run after
-    /// every `update` / `update_with_buffer`, which reset the key lists.
-    fn harvest(&mut self) {
-        for key in self.window.get_keys_released() {
-            if let Some(ev) = scancode_of(key).and_then(|sc| self.keyboard.send_key(false, sc)) {
-                self.queue.push_back(Event::KeyUp {
-                    keycode: ev.keycode,
-                });
-            }
-        }
-        for key in self.window.get_keys_pressed(minifb::KeyRepeat::Yes) {
-            if let Some(ev) = scancode_of(key).and_then(|sc| self.keyboard.send_key(true, sc)) {
-                self.queue.push_back(Event::KeyDown {
-                    keycode: ev.keycode,
-                    repeat: ev.repeat,
-                });
-            }
-        }
-        for c in self.chars.borrow_mut().drain(..) {
+/// One input callback of the window, in the order the OS sent them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum WindowInput {
+    Key(Key, bool),
+    Char(u32),
+}
+
+/// Turns the window's input callbacks into SDL events. Every key press and
+/// release is kept, in order (minifb's polled key lists lose releases on
+/// Wayland, where its key state is snapshotted after the events are
+/// applied, and lose presses shorter than a frame). Like SDL, a key's
+/// text follows its `KeyDown`.
+fn translate(
+    inputs: &[WindowInput],
+    keyboard: &mut KeyboardState,
+    text_input: bool,
+    queue: &mut VecDeque<Event>,
+) {
+    let mut text = Vec::new();
+    let flush = |text: &mut Vec<u32>, queue: &mut VecDeque<Event>| {
+        for c in text.drain(..) {
             // SDL_SendKeyboardText drops unprintable characters.
-            if !self.text_input || c < 0x20 || c == 0x7F {
+            if !text_input || c < 0x20 || c == 0x7F {
                 continue;
             }
             if let Some(c) = char::from_u32(c) {
-                self.queue.push_back(Event::TextInput {
+                queue.push_back(Event::TextInput {
                     text: c.to_string(),
                 });
             }
         }
+    };
+    for input in inputs {
+        match *input {
+            WindowInput::Char(c) => text.push(c),
+            WindowInput::Key(key, down) => {
+                if let Some(ev) = scancode_of(key).and_then(|sc| keyboard.send_key(down, sc)) {
+                    queue.push_back(if down {
+                        Event::KeyDown {
+                            keycode: ev.keycode,
+                            repeat: ev.repeat,
+                        }
+                    } else {
+                        Event::KeyUp {
+                            keycode: ev.keycode,
+                        }
+                    });
+                }
+                if down {
+                    flush(&mut text, queue);
+                }
+            }
+        }
+    }
+    flush(&mut text, queue);
+}
+
+impl Shared {
+    /// Collects the input received by the last window update.
+    fn harvest(&mut self) {
+        let inputs = std::mem::take(&mut *self.input.borrow_mut());
+        translate(
+            &inputs,
+            &mut self.keyboard,
+            self.text_input,
+            &mut self.queue,
+        );
         if !self.window.is_open() && !self.quit_sent {
             self.quit_sent = true;
             self.queue.push_back(Event::Quit);
@@ -72,12 +109,16 @@ impl Shared {
     }
 }
 
-/// Receives the OS text input of the window.
-struct TextCallback(Rc<RefCell<Vec<u32>>>);
+/// Receives the key events and the OS text input of the window.
+struct InputCallback(Rc<RefCell<Vec<WindowInput>>>);
 
-impl minifb::InputCallback for TextCallback {
+impl minifb::InputCallback for InputCallback {
     fn add_char(&mut self, uni_char: u32) {
-        self.0.borrow_mut().push(uni_char);
+        self.0.borrow_mut().push(WindowInput::Char(uni_char));
+    }
+
+    fn set_key_state(&mut self, key: Key, state: bool) {
+        self.0.borrow_mut().push(WindowInput::Key(key, state));
     }
 }
 
@@ -213,8 +254,8 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
     .map_err(|e| format!("Error creating window!\n\t{e:?}"))?;
     // ES paces itself; don't let minifb sleep in update().
     window.set_target_fps(0);
-    let chars = Rc::new(RefCell::new(Vec::new()));
-    window.set_input_callback(Box::new(TextCallback(chars.clone())));
+    let input = Rc::new(RefCell::new(Vec::new()));
+    window.set_input_callback(Box::new(InputCallback(input.clone())));
     log::info!("Created window successfully.");
 
     let placement = Placement {
@@ -234,7 +275,7 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
         height: h as usize,
         keyboard: KeyboardState::default(),
         queue: VecDeque::new(),
-        chars,
+        input,
         // SDL starts text input by default.
         text_input: true,
         quit_sent: false,
@@ -394,5 +435,80 @@ mod tests {
         assert_eq!(kc(Key::NumPadEnter), SDLK_KP_ENTER);
         assert_eq!(kc(Key::RightAlt), SDLK_RALT);
         assert_eq!(scancode_of(Key::Unknown), None);
+    }
+
+    fn events(inputs: &[WindowInput], keyboard: &mut KeyboardState) -> Vec<Event> {
+        let mut queue = VecDeque::new();
+        translate(inputs, keyboard, true, &mut queue);
+        queue.into_iter().collect()
+    }
+
+    #[test]
+    fn every_press_and_release_is_kept_in_order() {
+        use WindowInput::Key as K;
+        let mut kb = KeyboardState::default();
+        // right, then left, each pressed and released within one frame
+        let evs = events(
+            &[
+                K(Key::Right, true),
+                K(Key::Right, false),
+                K(Key::Left, true),
+                K(Key::Left, false),
+            ],
+            &mut kb,
+        );
+        assert_eq!(
+            evs,
+            [
+                Event::KeyDown {
+                    keycode: SDLK_RIGHT,
+                    repeat: false
+                },
+                Event::KeyUp {
+                    keycode: SDLK_RIGHT
+                },
+                Event::KeyDown {
+                    keycode: SDLK_LEFT,
+                    repeat: false
+                },
+                Event::KeyUp { keycode: SDLK_LEFT },
+            ]
+        );
+        // X11's detectable auto-repeat: presses without releases are repeats
+        let evs = events(&[K(Key::Up, true), K(Key::Up, true)], &mut kb);
+        assert_eq!(
+            evs[1],
+            Event::KeyDown {
+                keycode: SDLK_UP,
+                repeat: true
+            }
+        );
+        // a release of a key not seen pressed is dropped
+        assert!(events(&[K(Key::Down, false)], &mut kb).is_empty());
+    }
+
+    #[test]
+    fn text_follows_its_key_down() {
+        let mut kb = KeyboardState::default();
+        let evs = events(
+            &[
+                WindowInput::Char('a' as u32),
+                WindowInput::Key(Key::A, true),
+                WindowInput::Char(0x1B),
+                WindowInput::Key(Key::A, false),
+            ],
+            &mut kb,
+        );
+        assert_eq!(
+            evs,
+            [
+                Event::KeyDown {
+                    keycode: SDLK_a,
+                    repeat: false
+                },
+                Event::TextInput { text: "a".into() },
+                Event::KeyUp { keycode: SDLK_a },
+            ]
+        );
     }
 }

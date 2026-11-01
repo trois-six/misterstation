@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Update**: [Porting backlog](/porting/follow-ups.md): the development window now keeps every key event.
 * **Update**: [Quickstart](/quickstart.md): the "no systems" message and the demo launcher.
 * **Update**: [Architecture](/ARCHITECTURE.md) porting rules: ES bugs are fixed, not copied; ES quirks are kept.
 * **Update**: Documented the test lock for process-wide state in [Development](/development.md).
