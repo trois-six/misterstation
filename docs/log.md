@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Update**: [Collections porting notes](/porting/app-collections.md): Batocera's automatic, per-genre and per-arcade-board collections, grouping, SORT SYSTEMS, relative collection paths and collection deletion.
 * **Creation**: Added the [Batocera theme dialect notes](/porting/batocera-theme.md); [ThemeData notes](/porting/core-theme.md) updated.
 * **Update**: [Core utilities notes](/porting/core-utils.md): ES keys default to Batocera's values.
 * **Creation**: Added the [settings-menu framework and file browser notes](/porting/batocera-menus.md).
