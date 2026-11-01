@@ -16,6 +16,21 @@
 //! http. Error messages are libcurl 7.88's `curl_easy_strerror` texts for
 //! the matching `CURLcode`.
 //!
+//! # Requests with options (Batocera)
+//!
+//! [`HttpReq::with_options`] adds what Batocera's `HttpReq` offers
+//! (feature A11 of the Batocera inventory), re-implemented from its
+//! behavior: streaming the body to a file (written to `<file>.tmp`, renamed
+//! once complete), POST bodies, request headers, response headers
+//! (`Retry-After`), download progress, and HTTP statuses outside 2xx
+//! reported as errors ([`Status::HttpError`]). [`HttpReq::new`] keeps ES's
+//! behavior exactly: the RetroPie scrapers depend on it.
+//!
+//! Memory stays bounded: the transfer reads through one fixed buffer, a
+//! file download never holds more than that buffer, and an in-memory body
+//! larger than [`HttpReqOptions::max_content_size`] fails. Nothing is
+//! allocated or spawned until a request is made.
+//!
 //! Usage:
 //! ```no_run
 //! use misterstation::core::http_req::{HttpReq, Status};
@@ -33,8 +48,8 @@
 //! ```
 
 use std::borrow::Cow;
-use std::io::Read;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::io::{Read, Write};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -43,24 +58,41 @@ use super::utils::file_system_util;
 
 /// `HttpReq::Status`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(i32)]
 pub enum Status {
     /// request is in progress
-    InProgress = 0,
+    InProgress,
     /// request completed successfully, get it with getContent()
-    Success = 1,
+    Success,
     /// some error happened, get it with getErrorMsg()
-    IoError = 2,
+    IoError,
     /// some invalid HTTP response status code happened (non-200)
-    BadStatusCode = 3,
+    BadStatusCode,
     /// the HTTP response was invalid
-    InvalidResponse = 4,
+    InvalidResponse,
+    /// Batocera's `REQ_FILESTREAM_ERROR`: writing the downloaded file
+    /// failed (disk full). Only requests streamed to a file report it.
+    FilestreamError,
+    /// Batocera's `REQ_400_BADREQUEST` ... `REQ_500_INTERNALSERVERERROR`:
+    /// the server answered with this status, from 400 to 500 (`429` is
+    /// "too many requests", see [`HttpReq::get_retry_after`]). Only
+    /// requests made with options report it.
+    HttpError(u16),
 }
 
 impl std::fmt::Display for Status {
-    /// ES streams the enum as its integer value.
+    /// ES streams the enum as its integer value; the HTTP errors show their
+    /// status code, as Batocera's enum does.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", *self as i32)
+        let value = match *self {
+            Self::InProgress => 0,
+            Self::Success => 1,
+            Self::IoError => 2,
+            Self::BadStatusCode => 3,
+            Self::InvalidResponse => 4,
+            Self::FilestreamError => 5,
+            Self::HttpError(code) => i32::from(code),
+        };
+        write!(f, "{value}")
     }
 }
 
@@ -73,6 +105,21 @@ impl std::fmt::Display for Status {
 /// bounds the life of the thread, socket and buffer of a dropped
 /// `HttpReq`, which would otherwise leak for good on a stalled server.
 pub const READ_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Batocera's `HTTP_REQ_USERAGENT`, the default
+/// [`HttpReqOptions::user_agent`].
+pub const HTTP_REQ_USERAGENT: &str =
+    "Mozilla/5.0 (Windows NT x.y; Win64; x64; rv:10.0) Gecko/20100101 Firefox/10.0";
+
+/// The default [`HttpReqOptions::max_content_size`]: 32 MiB.
+pub const DEFAULT_MAX_CONTENT_SIZE: u64 = 32 * 1024 * 1024;
+
+/// The read buffer of a transfer kept in memory.
+const MEMORY_BUFFER_SIZE: usize = 16 * 1024;
+
+/// The read buffer of a transfer streamed to a file (Batocera asks curl for
+/// 100 kB): fewer, larger writes to the SD card.
+const FILE_BUFFER_SIZE: usize = 64 * 1024;
 
 /// The shared client (ES shares one curl multi handle, and with it the
 /// connection cache).
@@ -94,8 +141,97 @@ fn new_agent(read_timeout: Duration) -> ureq::Agent {
         .into()
 }
 
-/// The response's HTTP status code and body, or curl's error text.
-type Outcome = Result<(u16, Vec<u8>), String>;
+/// Batocera's `HttpReqOptions`: what a request made with
+/// [`HttpReq::with_options`] does. The defaults are Batocera's.
+///
+/// Batocera's cookie jar (`useCookieManager`, `~/.emulationstation/tmp/
+/// cookies.txt` read and written by every request) is not kept: no
+/// feature needs it, and it costs two file accesses per request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HttpReqOptions {
+    /// When not empty, the body is streamed to this file instead of memory:
+    /// written to `<file>.tmp`, renamed to `<file>` once complete and
+    /// successful; the existing file is left untouched otherwise.
+    pub output_filename: String,
+    /// Request headers, as `"Name: value"` lines.
+    pub custom_headers: Vec<String>,
+    /// When not empty, the request is a POST with this body (with curl's
+    /// `Content-Type: application/x-www-form-urlencoded` unless a custom
+    /// header sets one).
+    pub data_to_post: String,
+    /// The `User-Agent` header; empty sends none.
+    pub user_agent: String,
+    /// `connectTimeout` (10 s).
+    pub connect_timeout: Duration,
+    /// MiSTerStation addition: the largest body kept in memory; a larger
+    /// one fails with an I/O error. Bodies streamed to a file have no
+    /// limit (they never stay in memory).
+    pub max_content_size: u64,
+    /// MiSTerStation addition: create the folders of `output_filename`
+    /// first (on the request's thread, so the UI thread does no I/O).
+    pub create_parent_directories: bool,
+}
+
+impl Default for HttpReqOptions {
+    fn default() -> Self {
+        Self {
+            output_filename: String::new(),
+            custom_headers: Vec::new(),
+            data_to_post: String::new(),
+            user_agent: HTTP_REQ_USERAGENT.to_owned(),
+            connect_timeout: Duration::from_millis(10000),
+            max_content_size: DEFAULT_MAX_CONTENT_SIZE,
+            create_parent_directories: false,
+        }
+    }
+}
+
+impl HttpReqOptions {
+    /// `HttpReqOptions(filename)`: the defaults, streamed to `filename`.
+    pub fn with_output_file(filename: &str) -> Self {
+        Self {
+            output_filename: filename.to_owned(),
+            ..Self::default()
+        }
+    }
+}
+
+/// The download progress of a request streamed to a file, shared with its
+/// thread.
+#[derive(Debug)]
+struct Progress {
+    /// Bytes written, -1 until the file is open.
+    position: AtomicI64,
+    /// The `Content-Length`, -1 when unknown.
+    total: AtomicI64,
+}
+
+/// A completed transfer: the response's HTTP status code, body and (with
+/// options only) headers.
+#[derive(Debug, PartialEq, Eq)]
+struct Reply {
+    code: u16,
+    content: Vec<u8>,
+    headers: Vec<(String, String)>,
+}
+
+/// A failed transfer: the status to report and curl's error text.
+#[derive(Debug, PartialEq, Eq)]
+struct Failure {
+    status: Status,
+    message: String,
+}
+
+impl Failure {
+    fn io(message: impl Into<String>) -> Self {
+        Self {
+            status: Status::IoError,
+            message: message.into(),
+        }
+    }
+}
+
+type Outcome = Result<Reply, Failure>;
 
 /// `class HttpReq`.
 pub struct HttpReq {
@@ -105,10 +241,20 @@ pub struct HttpReq {
     error_msg: String,
     result: Option<Receiver<Outcome>>,
     cancel: Arc<AtomicBool>,
+
+    /// The request was made with options (Batocera's status semantics).
+    with_options: bool,
+    url: String,
+    file_path: String,
+    response_headers: Vec<(String, String)>,
+    progress: Option<Arc<Progress>>,
 }
 
 /// curl's `CURLE_RECV_ERROR` text.
 const RECV_ERROR: &str = "Failure when receiving data from the peer";
+
+/// curl's `CURLE_ABORTED_BY_CALLBACK` text.
+const ABORTED: &str = "Operation was aborted by an application callback";
 
 /// `curl_easy_strerror` of the `CURLcode` curl would report for `error`.
 fn curl_strerror(error: &ureq::Error) -> String {
@@ -157,34 +303,309 @@ fn with_scheme(url: &str) -> Cow<'_, str> {
     }
 }
 
-/// The transfer, on the request's thread.
-fn perform(agent: &ureq::Agent, url: &str, cancel: &AtomicBool) -> Outcome {
-    let response = agent
-        .get(with_scheme(url).as_ref())
-        .call()
-        .map_err(|e| curl_strerror(&e))?;
-    let code = response.status().as_u16();
-    let mut reader = response
-        .into_body()
-        .into_with_config()
-        .limit(u64::MAX)
-        .reader();
+/// Splits a `"Name: value"` header line (curl's `CURLOPT_HTTPHEADER`
+/// format); `None` for a line without a colon or an empty name.
+fn split_header(line: &str) -> Option<(&str, &str)> {
+    let (name, value) = line.split_once(':')?;
+    let name = name.trim();
+    (!name.is_empty()).then(|| (name, value.trim()))
+}
 
-    let mut content = Vec::new();
-    let mut buffer = vec![0u8; 16 * 1024];
-    loop {
-        // the HttpReq was dropped: stop like curl_multi_remove_handle
-        if cancel.load(Ordering::Relaxed) {
-            return Err("Operation was aborted by an application callback".to_owned());
+/// Sends the request of `options`: a GET, or a POST of `data_to_post`.
+fn send(
+    agent: &ureq::Agent,
+    url: &str,
+    options: &HttpReqOptions,
+) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
+    let headers = options
+        .custom_headers
+        .iter()
+        .filter_map(|h| split_header(h));
+    let has_content_type = options
+        .custom_headers
+        .iter()
+        .filter_map(|h| split_header(h))
+        .any(|(name, _)| name.eq_ignore_ascii_case("content-type"));
+
+    if options.data_to_post.is_empty() {
+        let mut request = agent
+            .get(url)
+            .config()
+            .timeout_connect(Some(options.connect_timeout))
+            .build();
+        if !options.user_agent.is_empty() {
+            request = request.header("User-Agent", options.user_agent.as_str());
         }
-        match reader.read(&mut buffer) {
-            Ok(0) => break,
-            Ok(n) => content.extend_from_slice(&buffer[..n]),
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(e) => return Err(curl_strerror(&ureq::Error::from(e))),
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        request.call()
+    } else {
+        let mut request = agent
+            .post(url)
+            .config()
+            .timeout_connect(Some(options.connect_timeout))
+            .build();
+        if !options.user_agent.is_empty() {
+            request = request.header("User-Agent", options.user_agent.as_str());
+        }
+        // curl's default for CURLOPT_POSTFIELDS
+        if !has_content_type {
+            request = request.header("Content-Type", "application/x-www-form-urlencoded");
+        }
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        request.send(options.data_to_post.as_bytes())
+    }
+}
+
+/// `<file>.tmp`, where a download is written until complete.
+fn temp_stream_path(output_filename: &str) -> String {
+    format!("{output_filename}.tmp")
+}
+
+/// The transfer, on the request's thread.
+fn perform(
+    agent: &ureq::Agent,
+    url: &str,
+    options: Option<&HttpReqOptions>,
+    cancel: &AtomicBool,
+    progress: Option<&Progress>,
+) -> Outcome {
+    let output = options
+        .map(|o| o.output_filename.as_str())
+        .filter(|f| !f.is_empty());
+
+    // file stream mode: the file is opened before the request is sent
+    let mut file = None;
+    if let Some(output) = output {
+        if options.is_some_and(|o| o.create_parent_directories) {
+            let parent = file_system_util::get_parent(output);
+            if !parent.is_empty() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+        }
+        match std::fs::File::create(temp_stream_path(output)) {
+            Ok(f) => file = Some(f),
+            Err(_) => return Err(Failure::io("IO Error (disk is Readonly ?)")),
+        }
+        if let Some(progress) = progress {
+            progress.position.store(0, Ordering::Relaxed);
         }
     }
-    Ok((code, content))
+
+    let result = transfer(agent, url, options, cancel, progress, file);
+    if let Some(output) = output {
+        if !matches!(&result, Ok(reply) if (200..=299).contains(&reply.code)) {
+            let _ = std::fs::remove_file(temp_stream_path(output));
+        }
+    }
+    result
+}
+
+/// Sends the request and reads the body into memory or `file`.
+fn transfer(
+    agent: &ureq::Agent,
+    url: &str,
+    options: Option<&HttpReqOptions>,
+    cancel: &AtomicBool,
+    progress: Option<&Progress>,
+    file: Option<std::fs::File>,
+) -> Outcome {
+    let url = with_scheme(url);
+    let response = match options {
+        None => agent.get(url.as_ref()).call(),
+        Some(options) => send(agent, &url, options),
+    }
+    .map_err(|e| Failure::io(curl_strerror(&e)))?;
+
+    let code = response.status().as_u16();
+    // the headers are only kept for the requests that can ask for them
+    let headers = if options.is_some() {
+        response
+            .headers()
+            .iter()
+            .map(|(name, value)| {
+                (
+                    name.as_str().to_owned(),
+                    String::from_utf8_lossy(value.as_bytes()).into_owned(),
+                )
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let body = response.into_body();
+    let content_length = body.content_length();
+    let mut reader = body.into_with_config().limit(u64::MAX).reader();
+
+    let read = |reader: &mut dyn Read, buffer: &mut [u8]| loop {
+        // the HttpReq was dropped: stop like curl_multi_remove_handle
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Failure::io(ABORTED));
+        }
+        match reader.read(buffer) {
+            Ok(n) => return Ok(n),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(Failure::io(curl_strerror(&ureq::Error::from(e)))),
+        }
+    };
+
+    let Some(mut file) = file else {
+        let max = options.map_or(u64::MAX, |o| o.max_content_size);
+        if content_length.is_some_and(|len| len > max) {
+            return Err(Failure::io("Response too large"));
+        }
+        // a lying Content-Length costs at most `max`
+        let capacity = content_length.unwrap_or(0).min(max);
+        let mut content = Vec::with_capacity(usize::try_from(capacity).unwrap_or(0));
+        let mut buffer = vec![0u8; MEMORY_BUFFER_SIZE];
+        loop {
+            let n = read(&mut reader, &mut buffer)?;
+            if n == 0 {
+                break;
+            }
+            if content.len() as u64 + n as u64 > max {
+                return Err(Failure::io("Response too large"));
+            }
+            content.extend_from_slice(&buffer[..n]);
+        }
+        return Ok(Reply {
+            code,
+            content,
+            headers,
+        });
+    };
+
+    // file stream mode
+    if let Some(progress) = progress {
+        let total = content_length.and_then(|len| i64::try_from(len).ok());
+        progress.total.store(total.unwrap_or(-1), Ordering::Relaxed);
+    }
+    let filestream_error = || Failure {
+        status: Status::FilestreamError,
+        message: "File stream error (disk full ?)".to_owned(),
+    };
+    let mut buffer = vec![0u8; FILE_BUFFER_SIZE];
+    loop {
+        let n = read(&mut reader, &mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        file.write_all(&buffer[..n])
+            .map_err(|_| filestream_error())?;
+        if let Some(progress) = progress {
+            progress.position.fetch_add(n as i64, Ordering::Relaxed);
+        }
+    }
+
+    if (200..=299).contains(&code) {
+        let output = options.map_or("", |o| o.output_filename.as_str());
+        // durable before it replaces the previous file
+        file.sync_all().map_err(|_| filestream_error())?;
+        drop(file);
+        if std::fs::rename(temp_stream_path(output), output).is_err() {
+            return Err(Failure::io("file rename failed"));
+        }
+    }
+
+    Ok(Reply {
+        code,
+        content: Vec::new(),
+        headers,
+    })
+}
+
+/// Batocera's status of a completed request made with options: 2xx is a
+/// success, 400 to 500 an [`Status::HttpError`], anything else an I/O
+/// error; the error text is the server's page (its `<body>` as text when
+/// it is HTML) or "HTTP status N".
+fn options_status(code: u16, content: &[u8], to_file: bool) -> (Status, Option<String>) {
+    if (200..=299).contains(&code) {
+        return (Status::Success, None);
+    }
+
+    let mut err = String::new();
+    let status = if (400..=503).contains(&code) {
+        if !to_file {
+            let content = String::from_utf8_lossy(content);
+            if !content.is_empty() && content.contains("<body") {
+                // Parse response HTML & extract body
+                let mut body = extract_string(&content, "<body", "</body>");
+                body = body.replace('\r', "");
+                body = body.replace('\n', "");
+                body = body.replace("</p>", "\r\n");
+                body = body.replace("<br>", "\r\n");
+                body = body.replace("<hr>", "\r\n");
+                body = remove_html_tags(&body);
+
+                if !body.is_empty() {
+                    err = format!("HTTP status {code}\r\n{body}");
+                }
+            } else {
+                err = content.into_owned();
+            }
+        }
+
+        if code > 500 {
+            Status::IoError
+        } else {
+            Status::HttpError(code)
+        }
+    } else {
+        Status::IoError
+    };
+
+    if err.is_empty() {
+        err = format!("HTTP status {code}");
+    }
+    (status, Some(err))
+}
+
+/// Batocera's `extractString(s, start, end, keepDelimiter = true)`: the
+/// first `start ... end` span, delimiters included, or "".
+fn extract_string(s: &str, start: &str, end: &str) -> String {
+    let Some(pos) = s.find(start) else {
+        return String::new();
+    };
+    let Some(stop) = s[pos + start.len()..].find(end) else {
+        return String::new();
+    };
+    s[pos..pos + start.len() + stop + end.len()].to_owned()
+}
+
+/// Batocera's `removeHtmlTags`: removes every `<...>`, then trims spaces
+/// and tabs.
+fn remove_html_tags(html: &str) -> String {
+    let mut text = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(start) = rest.find('<') {
+        let Some(end) = rest[start..].find('>') else {
+            break;
+        };
+        text.push_str(&rest[..start]);
+        rest = &rest[start + end + 1..];
+    }
+    text.push_str(rest);
+    text.trim_matches([' ', '\t']).to_owned()
+}
+
+/// Batocera's `Utils::String::toInteger` (`atoi`): the leading integer,
+/// 0 when there is none.
+fn to_integer(s: &str) -> i64 {
+    let s = s.trim_start();
+    let (sign, digits) = match s.as_bytes().first() {
+        Some(b'-') => (-1, &s[1..]),
+        Some(b'+') => (1, &s[1..]),
+        _ => (1, s),
+    };
+    let end = digits
+        .bytes()
+        .position(|c| !c.is_ascii_digit())
+        .unwrap_or(digits.len());
+    sign * digits[..end].parse::<i64>().unwrap_or(0)
 }
 
 impl HttpReq {
@@ -219,7 +640,33 @@ impl HttpReq {
 
     /// `HttpReq(url)`: starts the request.
     pub fn new(url: &str) -> Self {
+        Self::start(url, None)
+    }
+
+    /// Batocera's `HttpReq(url, options)`: starts a request made with
+    /// `options` (see the module docs).
+    pub fn with_options(url: &str, options: HttpReqOptions) -> Self {
+        Self::start(url, Some(options))
+    }
+
+    /// Batocera's `HttpReq(url, outputFilename)`: downloads `url` to
+    /// `output_filename` with the default options.
+    pub fn to_file(url: &str, output_filename: &str) -> Self {
+        Self::with_options(url, HttpReqOptions::with_output_file(output_filename))
+    }
+
+    fn start(url: &str, options: Option<HttpReqOptions>) -> Self {
         let cancel = Arc::new(AtomicBool::new(false));
+        let file_path = options
+            .as_ref()
+            .map(|o| o.output_filename.clone())
+            .unwrap_or_default();
+        let progress = (!file_path.is_empty()).then(|| {
+            Arc::new(Progress {
+                position: AtomicI64::new(-1),
+                total: AtomicI64::new(-1),
+            })
+        });
         let mut req = Self {
             status: Status::InProgress,
             content: Vec::new(),
@@ -227,6 +674,11 @@ impl HttpReq {
             error_msg: String::new(),
             result: None,
             cancel: cancel.clone(),
+            with_options: options.is_some(),
+            url: url.to_owned(),
+            file_path,
+            response_headers: Vec::new(),
+            progress: progress.clone(),
         };
 
         let (tx, rx) = std::sync::mpsc::channel();
@@ -234,7 +686,8 @@ impl HttpReq {
         let spawned = std::thread::Builder::new()
             .name("HttpReq".to_owned())
             .spawn(move || {
-                let _ = tx.send(perform(&AGENT, &url, &cancel));
+                let outcome = perform(&AGENT, &url, options.as_ref(), &cancel, progress.as_deref());
+                let _ = tx.send(outcome);
             });
 
         match spawned {
@@ -257,34 +710,66 @@ impl HttpReq {
                 return self.status;
             };
             match rx.try_recv() {
-                Ok(Ok((code, content))) => {
-                    self.response_code = code;
-                    self.content = content;
-                    self.status = Status::Success;
-                    self.result = None;
-                }
-                Ok(Err(msg)) => {
-                    self.status = Status::IoError;
-                    self.on_error(&msg);
-                    self.result = None;
-                }
+                Ok(outcome) => self.complete(Some(outcome)),
                 Err(TryRecvError::Empty) => {}
-                Err(TryRecvError::Disconnected) => {
-                    self.status = Status::IoError;
-                    self.on_error("Unknown error");
-                    self.result = None;
-                }
+                Err(TryRecvError::Disconnected) => self.complete(None),
             }
         }
 
         self.status
     }
 
-    /// `getContent()`: mStatus must be REQ_SUCCESS. The raw bytes (images
-    /// are binary); see [`get_content_string`](Self::get_content_string)
-    /// for text.
+    /// Batocera's `wait()`: blocks until the request completes (for worker
+    /// threads, never the UI thread); true on success.
+    pub fn wait(&mut self) -> bool {
+        if self.status == Status::InProgress {
+            if let Some(rx) = &self.result {
+                let outcome = rx.recv().ok();
+                self.complete(outcome);
+            }
+        }
+        self.status == Status::Success
+    }
+
+    /// Records the outcome of the transfer (`None`: its thread died).
+    fn complete(&mut self, outcome: Option<Outcome>) {
+        self.result = None;
+        match outcome {
+            Some(Ok(reply)) => {
+                self.response_code = reply.code;
+                self.content = reply.content;
+                self.response_headers = reply.headers;
+                if self.with_options {
+                    let (status, error) =
+                        options_status(reply.code, &self.content, !self.file_path.is_empty());
+                    self.status = status;
+                    if let Some(error) = error {
+                        self.on_error(&error);
+                    }
+                } else {
+                    self.status = Status::Success;
+                }
+            }
+            Some(Err(failure)) => {
+                self.status = failure.status;
+                self.on_error(&failure.message);
+            }
+            None => {
+                self.status = Status::IoError;
+                self.on_error("Unknown error");
+            }
+        }
+    }
+
+    /// `getContent()`: the raw bytes of the body (images are binary); see
+    /// [`get_content_string`](Self::get_content_string) for text.
+    ///
+    /// ES expects `REQ_SUCCESS`; a request made with options also keeps
+    /// the body of an HTTP error. A body streamed to a file is not kept in
+    /// memory: read [`get_file_path`](Self::get_file_path) instead
+    /// (Batocera reads the file back into memory).
     pub fn get_content(&self) -> &[u8] {
-        debug_assert_eq!(self.status, Status::Success);
+        debug_assert_ne!(self.status, Status::InProgress);
         &self.content
     }
 
@@ -294,205 +779,108 @@ impl HttpReq {
     }
 
     /// MiSTerStation addition: the HTTP status code of the response
-    /// (curl's `CURLINFO_RESPONSE_CODE`), 0 until the request succeeded.
-    /// Any status is still a success (see the module docs); the scrapers
-    /// use it to tell "not found" from other answers.
+    /// (curl's `CURLINFO_RESPONSE_CODE`), 0 until the request completed.
+    /// With [`new`](Self::new), any status is still a success (see the
+    /// module docs); the scrapers use it to tell "not found" from other
+    /// answers.
     pub fn get_response_code(&self) -> u16 {
         self.response_code
     }
 
-    /// `onError`.
+    /// `onError`. Batocera logs the errors of the requests made with
+    /// options; ES logs nothing here.
     fn on_error(&mut self, msg: &str) {
         self.error_msg = msg.to_owned();
+        if self.with_options {
+            log::error!("HttpReq::onError ({}) : {}", self.status, self.error_msg);
+        }
     }
 
     /// `getErrorMsg`.
     pub fn get_error_msg(&self) -> String {
         self.error_msg.clone()
     }
+
+    /// Batocera's `getUrl`.
+    pub fn get_url(&self) -> &str {
+        &self.url
+    }
+
+    /// Batocera's `getFilePath`: the file the body is streamed to, empty
+    /// for a body kept in memory.
+    pub fn get_file_path(&self) -> &str {
+        &self.file_path
+    }
+
+    /// Batocera's `getPosition`: the bytes written to the file so far, -1
+    /// for a body kept in memory or before the file is open.
+    pub fn get_position(&self) -> i64 {
+        self.progress
+            .as_ref()
+            .map_or(-1, |p| p.position.load(Ordering::Relaxed))
+    }
+
+    /// Batocera's `getPercent`: the download progress of a body streamed
+    /// to a file, -1 when the size is unknown or the body is kept in
+    /// memory.
+    pub fn get_percent(&self) -> i32 {
+        let Some(progress) = &self.progress else {
+            return -1;
+        };
+        let total = progress.total.load(Ordering::Relaxed);
+        let position = progress.position.load(Ordering::Relaxed);
+        if total <= 0 || position < 0 {
+            return -1;
+        }
+        i32::try_from(position * 100 / total).unwrap_or(-1)
+    }
+
+    /// Batocera's `getResponseHeaders`: the headers of the final response
+    /// of a request made with options, names in lowercase, in the order
+    /// received (Batocera also keeps those of the redirects).
+    pub fn get_response_headers(&self) -> &[(String, String)] {
+        &self.response_headers
+    }
+
+    /// Batocera's `getResponseHeader`: the value of a response header (the
+    /// last one when repeated), `None` when absent.
+    ///
+    /// Batocera bug fixed: names were compared case-sensitively, so a
+    /// lowercase `retry-after` (HTTP/2) was missed.
+    pub fn get_response_header(&self, header: &str) -> Option<&str> {
+        self.response_headers
+            .iter()
+            .rev()
+            .find(|(name, _)| name.eq_ignore_ascii_case(header))
+            .map(|(_, value)| value.as_str())
+    }
+
+    /// The delay a `429` (or `503`) response asks for in its `Retry-After`
+    /// header, `None` without the header.
+    ///
+    /// Batocera reads the header with `toInteger` (`"120"` is 120 s, other
+    /// text 0 s); an HTTP date, which Batocera read as 0 s (an immediate
+    /// retry), is the time left until that date here.
+    pub fn get_retry_after(&self) -> Option<Duration> {
+        let value = self.get_response_header("Retry-After")?.trim();
+        if value.is_empty() {
+            return None;
+        }
+        let seconds = match chrono::DateTime::parse_from_rfc2822(value) {
+            Ok(date) => (date.timestamp() - chrono::Utc::now().timestamp()).max(0),
+            Err(_) => to_integer(value).max(0),
+        };
+        Some(Duration::from_secs(seconds as u64))
+    }
 }
 
 impl Drop for HttpReq {
-    /// `~HttpReq()`: abandons a transfer still in progress.
+    /// `~HttpReq()`: abandons a transfer still in progress (its thread
+    /// removes the partial `.tmp` file).
     fn drop(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::io::{BufRead, BufReader, Write};
-    use std::net::TcpListener;
-    use std::time::Instant;
-
-    /// A tiny HTTP/1.1 server: `/redirect/N` redirects N times to `/ok`,
-    /// `/missing` is a 404 page, anything else returns its path.
-    fn server() -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = listener.local_addr().unwrap();
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { continue };
-                let mut reader = BufReader::new(stream.try_clone().unwrap());
-                let mut request = String::new();
-                reader.read_line(&mut request).unwrap();
-                let mut headers = String::new();
-                loop {
-                    let mut line = String::new();
-                    if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
-                        break;
-                    }
-                    headers.push_str(&line);
-                }
-                let path = request.split(' ').nth(1).unwrap_or("/").to_owned();
-                let (status, location, body) = if let Some(n) = path.strip_prefix("/redirect/") {
-                    let n: u32 = n.parse().unwrap();
-                    let next = if n > 1 {
-                        format!("/redirect/{}", n - 1)
-                    } else {
-                        "/ok".to_owned()
-                    };
-                    ("302 Found", Some(next), String::new())
-                } else if path == "/missing" {
-                    ("404 Not Found", None, "no such page".to_owned())
-                } else if path == "/headers" {
-                    ("200 OK", None, headers.to_lowercase())
-                } else {
-                    ("200 OK", None, path.clone())
-                };
-                let mut response = format!(
-                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n",
-                    body.len()
-                );
-                if let Some(location) = location {
-                    response += &format!("Location: {location}\r\n");
-                }
-                response += "\r\n";
-                response += &body;
-                let _ = stream.write_all(response.as_bytes());
-            }
-        });
-        format!("127.0.0.1:{}", addr.port())
-    }
-
-    fn finish(req: &mut HttpReq) -> Status {
-        let start = Instant::now();
-        while req.status() == Status::InProgress {
-            assert!(start.elapsed() < Duration::from_secs(20));
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        req.status()
-    }
-
-    #[test]
-    fn requests() {
-        let host = server();
-
-        let mut req = HttpReq::new(&format!("http://{host}/hello"));
-        assert_eq!(req.get_response_code(), 0);
-        assert_eq!(finish(&mut req), Status::Success);
-        assert_eq!(req.get_content(), b"/hello");
-        assert_eq!(req.get_response_code(), 200);
-
-        // no scheme: http, like curl
-        let mut req = HttpReq::new(&format!("{host}/plain"));
-        assert_eq!(finish(&mut req), Status::Success);
-        assert_eq!(req.get_content_string(), "/plain");
-
-        // ES quirk: an error page is a success
-        let mut req = HttpReq::new(&format!("http://{host}/missing"));
-        assert_eq!(finish(&mut req), Status::Success);
-        assert_eq!(req.get_content(), b"no such page");
-        assert_eq!(req.get_response_code(), 404);
-
-        // no User-Agent, no compression
-        let mut req = HttpReq::new(&format!("http://{host}/headers"));
-        assert_eq!(finish(&mut req), Status::Success);
-        let headers = req.get_content_string().into_owned();
-        assert!(!headers.contains("user-agent"), "{headers}");
-        assert!(!headers.contains("accept-encoding"), "{headers}");
-
-        let mut req = HttpReq::new(&format!("http://{host}/redirect/2"));
-        assert_eq!(finish(&mut req), Status::Success);
-        assert_eq!(req.get_content(), b"/ok");
-
-        let mut req = HttpReq::new(&format!("http://{host}/redirect/3"));
-        assert_eq!(finish(&mut req), Status::IoError);
-        assert_eq!(
-            req.get_error_msg(),
-            "Number of redirects hit maximum amount"
-        );
-    }
-
-    #[test]
-    fn errors() {
-        // a port nobody listens on
-        let port = TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        let mut req = HttpReq::new(&format!("http://127.0.0.1:{port}/"));
-        assert_eq!(finish(&mut req), Status::IoError);
-        assert_eq!(req.get_error_msg(), "Couldn't connect to server");
-
-        let mut req = HttpReq::new("http://bad host/");
-        assert_eq!(finish(&mut req), Status::IoError);
-        assert_eq!(
-            req.get_error_msg(),
-            "URL using bad/illegal format or missing URL"
-        );
-        assert_eq!(Status::IoError.to_string(), "2");
-
-        // dropping a request in progress is fine
-        drop(HttpReq::new(&format!("http://127.0.0.1:{port}/")));
-    }
-
-    /// A server that accepts connections, sends `head` (if any), then
-    /// never answers again.
-    fn stalled_server(head: &'static str) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = listener.local_addr().unwrap();
-        std::thread::spawn(move || {
-            let mut open = Vec::new();
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { continue };
-                let _ = stream.write_all(head.as_bytes());
-                open.push(stream);
-            }
-        });
-        format!("http://127.0.0.1:{}/", addr.port())
-    }
-
-    #[test]
-    fn stalled_transfers_time_out() {
-        // ES bug fixed: ES waits forever for a silent server
-        let agent = new_agent(Duration::from_millis(200));
-        let cancel = AtomicBool::new(false);
-        for head in ["", "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\npartial"] {
-            let url = stalled_server(head);
-            let start = Instant::now();
-            assert_eq!(
-                perform(&agent, &url, &cancel),
-                Err("Timeout was reached".to_owned()),
-                "{head:?}"
-            );
-            assert!(start.elapsed() < Duration::from_secs(10));
-        }
-        assert_eq!(READ_TIMEOUT, Duration::from_secs(60));
-    }
-
-    #[test]
-    fn encoding_and_url_guess() {
-        assert_eq!(
-            HttpReq::url_encode("Super Mario (USA)!~._-"),
-            "Super%20Mario%20%28USA%29%21~._-"
-        );
-        assert_eq!(HttpReq::url_encode("é/&"), "%C3%A9%2F%26");
-        assert!(HttpReq::is_url("https://a.b/c.png"));
-        assert!(HttpReq::is_url("see www.x.org"));
-        assert!(!HttpReq::is_url("/roms/snes/a.png"));
-        assert!(!HttpReq::is_url(""));
-    }
-}
+mod tests;
