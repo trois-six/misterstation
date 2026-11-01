@@ -55,6 +55,10 @@ ffmpeg = ["dep:cc"]
 # DE10-Nano build (`--no-default-features --features mister-system`);
 # pure Rust on libc, no new dependency.
 mister-system = []
+# Linux image and bootloader update of the native updater
+# (src/app/mister/system/update/linux.rs): reads MiSTer's
+# linux_release_*.7z (LZMA2 + BCJ2) in pure Rust, no 7za.
+mister-linux-update = ["mister-system", "dep:sevenz-rust2"]
 # ES's USE_PROFILING: enables the profile_* macros of core::utils::profiling_util.
 profiling = []
 
@@ -87,6 +91,7 @@ minifb = { version = "0.28", optional = true }
 sdl2 = { version = "0.38", optional = true, default-features = false }
 glow = { version = "0.18", optional = true }
 ash = { version = "0.38", optional = true }
+sevenz-rust2 = { version = "0.20", default-features = false, optional = true }
 
 [build-dependencies]
 pkg-config = { version = "0.3", optional = true }
