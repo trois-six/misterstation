@@ -1366,8 +1366,14 @@ impl ViewController {
             return true;
         }
 
-        // Batocera (N7): F5 reloads the resources, the themes and the views
-        if config.get_device_id() == DEVICE_KEYBOARD && input.value != 0 && input.id == SDLK_F5 {
+        // Batocera (N7): F5 reloads the resources, the themes and the views,
+        // unless the keyboard configuration maps F5 to an ES input (it
+        // would otherwise steal that input, e.g. START)
+        if config.get_device_id() == DEVICE_KEYBOARD
+            && input.value != 0
+            && input.id == SDLK_F5
+            && config.get_mapped_to(input.clone()).is_empty()
+        {
             // the window is dispatching this input to the controller
             window::defer(|| get().reload_resources());
             return true;
