@@ -26,6 +26,7 @@ use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBa
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::paths;
 use crate::core::renderer;
 use crate::core::settings;
 use crate::core::utils::{file_system_util, string_util};
@@ -105,12 +106,15 @@ pub fn get_directory_files(path: &str) -> Vec<FileInfo> {
     list
 }
 
-/// `Paths::getScreenShotPath()`. MiSTerStation has no screenshots folder
-/// setting yet (Batocera's `emulationstation.ini`, feature A3): the home
-/// folder stands in for it (Batocera leaves the browser empty when the
-/// path is not set).
+/// `Paths::getScreenShotPath()` (`screenshots` in `emulationstation.ini`,
+/// feature A3). Unset (the default), the home folder stands in for it:
+/// Batocera shows an empty browser there.
 fn screenshots_path() -> String {
-    file_system_util::get_home_path()
+    let path = paths::get().screenshots.clone();
+    if path.is_empty() {
+        return file_system_util::get_home_path();
+    }
+    path
 }
 
 /// The folder above `path`. `getParent` gives `""` for a folder of the
@@ -168,6 +172,10 @@ const DOCUMENT_ICON: &str = "";
 fn folder_label(name: &str) -> String {
     format!("{name}/")
 }
+
+/// `LastFileBrowserFolder`: the folder of the last pick (not saved while
+/// empty).
+const LAST_FOLDER: &str = "LastFileBrowserFolder";
 
 /// The browser's state, shared with the row callbacks.
 struct BrowserState {
@@ -234,7 +242,7 @@ impl GuiFileBrowser {
             .add_button("BACK", "back", move || window::remove_gui(id));
 
         let start = if start_path.is_empty() || !file_system_util::is_directory(start_path) {
-            let mut current = settings::get_string("LastFileBrowserFolder");
+            let mut current = settings::get_string_or(LAST_FOLDER, "");
             if current.is_empty() || !file_system_util::is_directory(&current) {
                 current = screenshots_path();
             }
@@ -379,9 +387,9 @@ fn on_ok(state: &Rc<RefCell<BrowserState>>, path: &str) {
     };
 
     if file_system_util::is_directory(&current_path)
-        && settings::get_string("LastFileBrowserFolder") != current_path
+        && settings::get_string_or(LAST_FOLDER, "") != current_path
     {
-        settings::set_string("LastFileBrowserFolder", &current_path);
+        settings::set_string_unless_default(LAST_FOLDER, &current_path, "");
         settings::save_file();
     }
 
@@ -632,7 +640,7 @@ mod tests {
         press(&env, KEY_A);
         assert_eq!(*picked2.borrow(), [format!("{root}/A.PNG")]);
         assert!(!top_is::<GuiFileBrowser>());
-        assert_eq!(settings::get_string("LastFileBrowserFolder"), root);
+        assert_eq!(settings::get_string_or(LAST_FOLDER, ""), root);
         assert!(env.settings_file().contains("LastFileBrowserFolder"));
         assert!(picked.borrow().is_empty());
 
@@ -653,7 +661,7 @@ mod tests {
         // SELECT: the screenshots folder (the home folder)
         press(&env, SDLK_SPACE);
         assert_eq!(current(), env.home.path().to_str().unwrap());
-        settings::set_string("LastFileBrowserFolder", "");
+        settings::set_string_unless_default(LAST_FOLDER, "", "");
     }
 
     #[test]
