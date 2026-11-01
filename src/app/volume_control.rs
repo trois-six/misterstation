@@ -181,8 +181,9 @@ pub fn raw_to_percent(raw_volume: i64, min_volume: i64, max_volume: i64) -> i32 
     let raw_volume = raw_volume - min_volume;
     if raw_volume > 0 {
         // ES: (rawVolume * 100.0) / (maxVolume - minVolume) + 0.5, truncated
-        // to int. An empty range divides by zero (infinity), which converts
-        // to 100 after clamping here (ARM's saturating conversion).
+        // to int. ES bug fixed: an empty range divides by zero (infinity),
+        // whose conversion to int is undefined behavior in ES; Rust's
+        // conversion saturates, then the caller clamps to 100.
         volume = ((raw_volume as f64 * 100.0) / (max_volume - min_volume) as f64 + 0.5) as i32;
     }
     //else volume = 0;
