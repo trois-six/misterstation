@@ -1011,6 +1011,7 @@ fn toggle_game_in_collection_now(file: &FileDataRef) {
         source_system.get_index().borrow_mut().add_to_index(file);
 
         source_system.on_meta_data_save_point();
+        crate::app::gamelist::save_to_gamelist_recovery(&source);
 
         refresh_collection_systems(&source);
     }

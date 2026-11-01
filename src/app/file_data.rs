@@ -700,6 +700,7 @@ impl FileData {
         collection_system_manager::refresh_collection_systems(&game_to_update);
 
         game_to_update.get_system().on_meta_data_save_point();
+        crate::app::gamelist::save_to_gamelist_recovery(&game_to_update);
     }
 
     /// The `playcount` and `lastplayed` updates of `launchGame`.

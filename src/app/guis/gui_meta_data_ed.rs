@@ -145,6 +145,7 @@ impl Inner {
         ext::refresh_collection_systems(&self.scraper_params.game);
 
         self.scraper_params.system.on_meta_data_save_point();
+        crate::app::gamelist::save_to_gamelist_recovery(&self.scraper_params.game);
     }
 
     /// `fetch`.
