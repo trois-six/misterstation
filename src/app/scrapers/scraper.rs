@@ -242,10 +242,15 @@ impl AsyncHandle for ScraperSearchHandle {
 
     /// `ScraperSearchHandle::update`.
     ///
-    /// ES quirk: only `ASYNC_DONE` returns early, so updating a handle that
-    /// failed (its queue was emptied) turns it into `ASYNC_DONE`.
+    /// ES bug fixed: only `ASYNC_DONE` returns early, so updating a handle
+    /// that failed (its queue was emptied) turned it into `ASYNC_DONE`;
+    /// `ScraperSearchComponent` polls `status()` twice, so every network,
+    /// quota or credential error was shown as "NO GAMES FOUND". A failed
+    /// search stays failed (ScreenScraper's "not found" answer, which ES
+    /// took for an error, is no result: see `ScreenScraperRequest`).
     fn update(&mut self) {
-        if self.base.get_status() == AsyncHandleStatus::Done {
+        let status = self.base.get_status();
+        if status == AsyncHandleStatus::Done || status == AsyncHandleStatus::Error {
             return;
         }
 
@@ -923,8 +928,9 @@ mod tests {
         assert_eq!(handle.status(), AsyncHandleStatus::Error);
         assert_eq!(handle.get_status_string(), "boom");
         assert!(handle.request_queue().borrow().is_empty());
-        // ES quirk: updating it again makes it done
-        assert_eq!(handle.status(), AsyncHandleStatus::Done);
+        // ES bug fixed: updating it again keeps the error (ES: done)
+        assert_eq!(handle.status(), AsyncHandleStatus::Error);
+        assert_eq!(handle.get_status_string(), "boom");
     }
 
     #[test]

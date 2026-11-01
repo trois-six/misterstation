@@ -977,9 +977,9 @@ impl GuiComponent for ScraperSearchComponent {
             .is_some_and(|h| h.status() != AsyncHandleStatus::InProgress)
         {
             let handle = self.search_handle.as_mut().expect("checked above");
-            // ES quirk: status() updates the handle again, which turns a
-            // failed search (its queue was emptied) into ASYNC_DONE: a
-            // search error is shown as "no games found"
+            // (status() updates the handle again; ES bug fixed: in ES this
+            // turned a failed search into ASYNC_DONE, see
+            // ScraperSearchHandle::update)
             let status = handle.status();
             let results = handle.get_results().clone();
             let status_string = handle.get_status_string();
@@ -1326,9 +1326,9 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_failed_search_shows_no_game_and_a_failed_download_asks_what_to_do() {
+    fn a_failed_search_or_download_asks_what_to_do() {
         let fx = Fixture::new();
-        // plain text instead of XML: the search fails
+        // plain text instead of XML (not a 404): the search fails
         let server = TestServer::start(vec![("/api2/".to_owned(), b"Erreur".to_vec())]);
         test_api_url::set(Some(format!("{}/api2", server.base)));
         let system = fx.system("megadrive", &[PlatformId::SegaMegaDrive], &["Sonic.zip"]);
@@ -1347,18 +1347,7 @@ pub(crate) mod tests {
             r.image_url = "http://127.0.0.1:1/missing.png".to_owned();
             vec![r]
         };
-
-        // ES quirk: the failed search handle turns "done" when polled again
-        comp.borrow_mut().search(&params);
-        pump(&comp, || comp.borrow().result_list().borrow().size() == 1);
-        assert_eq!(window::get_gui_stack_size(), 0);
-        assert!(comp.borrow().results().is_empty());
-
-        // a result whose image cannot be downloaded
-        comp.borrow_mut().on_search_done(failing());
-        assert!(send(&comp, A));
-        pump(&comp, || window::get_gui_stack_size() == 1);
-        {
+        let msg_box = || {
             let top = window::peek_gui().unwrap();
             let top = top.borrow();
             let msg = top.as_any().downcast_ref::<GuiMsgBox>().unwrap();
@@ -1367,25 +1356,49 @@ pub(crate) mod tests {
                 .iter()
                 .map(|b| b.borrow().get_text().to_owned())
                 .collect();
-            assert_eq!(buttons, ["RETRY", "SKIP", "CANCEL"]);
-        }
+            (msg.msg().borrow().text().to_owned(), buttons)
+        };
         let cfg = test_util::keyboard();
+
+        // ES bug fixed: the error is shown (ES turned the failed search
+        // handle "done" when polled again: "NO GAMES FOUND")
+        comp.borrow_mut().search(&params);
+        pump(&comp, || window::get_gui_stack_size() == 1);
+        assert_eq!(
+            msg_box(),
+            (
+                "SCREENSCRAPERREQUEST - ERROR PARSING XML.\nNO DOCUMENT ELEMENT FOUND".to_owned(),
+                vec!["RETRY".to_owned(), "SKIP".to_owned(), "CANCEL".to_owned()]
+            )
+        );
+        assert!(comp.borrow().results().is_empty());
+        // RETRY searches again with the last search
+        test_util::press(&cfg, A);
+        assert_eq!(window::get_gui_stack_size(), 0);
+        assert!(comp.borrow().is_accept_blocked());
+        pump(&comp, || window::get_gui_stack_size() == 1);
         // CANCEL
         test_util::press(&cfg, RIGHT);
         test_util::press(&cfg, RIGHT);
         test_util::press(&cfg, A);
         assert_eq!(*log.borrow(), ["cancel"]);
-
-        // RETRY searches again with the last search
-        comp.borrow_mut().on_search_done(failing());
-        send(&comp, A);
-        pump(&comp, || window::get_gui_stack_size() == 1);
-        test_util::press(&cfg, A);
         assert_eq!(window::get_gui_stack_size(), 0);
-        assert!(comp.borrow().is_accept_blocked());
-        assert_eq!(comp.borrow().result_list().borrow().size(), 0);
-        pump(&comp, || comp.borrow().result_list().borrow().size() == 1);
-        assert_eq!(*log.borrow(), ["cancel"]);
+
+        // a result whose image cannot be downloaded
+        comp.borrow_mut().on_search_done(failing());
+        assert!(send(&comp, A));
+        pump(&comp, || window::get_gui_stack_size() == 1);
+        assert_eq!(
+            msg_box(),
+            (
+                "NETWORK ERROR: COULDN'T CONNECT TO SERVER".to_owned(),
+                vec!["RETRY".to_owned(), "SKIP".to_owned(), "CANCEL".to_owned()]
+            )
+        );
+        // SKIP
+        test_util::press(&cfg, RIGHT);
+        test_util::press(&cfg, A);
+        assert_eq!(*log.borrow(), ["cancel", "skip"]);
         test_api_url::set(None);
     }
 

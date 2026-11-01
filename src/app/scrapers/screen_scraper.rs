@@ -683,6 +683,16 @@ impl ScraperHttpProcess for ScreenScraperRequest {
     fn process(&mut self, handle: &mut AsyncHandleBase, req: &HttpReq, results: &ScraperResults) {
         // assert(req->status() == HttpReq::REQ_SUCCESS): get_content checks it
 
+        // ES bug fixed: ScreenScraper answers an unknown game with an HTTP
+        // 404 and a plain text body ("Erreur : Rom/Iso/Dossier non trouvée
+        // !"), which ES parses as XML: the request failed with "Error
+        // parsing XML", and the error emptied the search's queue, so the
+        // requests of the other platforms never ran. A 404 is a request
+        // done without result.
+        if req.get_response_code() == 404 {
+            return;
+        }
+
         let doc = match load_string(req.get_content()) {
             Ok(doc) => doc,
             Err(description) => {
@@ -899,12 +909,46 @@ mod tests {
     }
 
     #[test]
+    fn not_found_is_no_result_and_the_next_platform_is_tried() {
+        let _home = home();
+        let base = format!(
+            "/api2/jeuInfos.php?devid={}&devpassword={}&softname=Emulationstation%202.12.0rp-dev&output=xml",
+            devid(),
+            devpassword()
+        );
+        // only the second platform's request finds the game, the first one
+        // gets the test server's 404
+        let server = TestServer::start(vec![(
+            format!("{base}&romnom=Sonic%20%28USA%2C%20Europe%29.md&systemeid=1&systemeid=19"),
+            SONIC.into(),
+        )]);
+        let handle = search(
+            &server,
+            "",
+            &[PlatformId::SegaMegaDrive, PlatformId::Sega32x],
+        );
+        // ES bug fixed: ES fails on the 404 ("Error parsing XML") and drops
+        // the second request
+        assert_eq!(handle.base().get_status(), AsyncHandleStatus::Done);
+        assert_eq!(handle.get_results().len(), 1);
+        assert_eq!(server.requests().len(), 2);
+
+        // not found anywhere: done, no result
+        let server = TestServer::start(vec![]);
+        let handle = search(&server, "", &[PlatformId::SegaMegaDrive]);
+        assert_eq!(handle.base().get_status(), AsyncHandleStatus::Done);
+        assert!(handle.get_results().is_empty());
+        test_api_url::set(None);
+        settings::set_string("Scraper", "TheGamesDB");
+    }
+
+    #[test]
     fn response_errors() {
         let _home = home();
-        // ScreenScraper answers plain text when a game is not found
+        // other plain text answers (quota, credentials...) are errors
         let server = TestServer::start(vec![(
             "/api2/jeuInfos.php".to_owned(),
-            "Erreur : Rom/Iso/Dossier non trouvée !  ".into(),
+            "API closed for non-members".into(),
         )]);
         let handle = search(&server, "", &[PlatformId::SegaMegaDrive]);
         assert_eq!(handle.base().get_status(), AsyncHandleStatus::Error);
