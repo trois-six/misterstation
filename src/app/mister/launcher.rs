@@ -253,7 +253,29 @@ impl Launcher {
     /// Plans the launch of `rom` and writes the MGL if one is needed;
     /// returns the path to give to `load_core`.
     pub fn prepare(&self, spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
-        match spec.plan(rom, self.cfg.path_style)? {
+        self.prepare_with_core(spec, rom, "")
+    }
+
+    /// [`Self::prepare`] with the game's core choice (Batocera's per-game
+    /// and per-system core, E1/D9): a non-empty `core` replaces the
+    /// `<rbf>` of the MGL ([`core_rbf`]). `.mra` / `.mgl` / `.rbf` games are
+    /// loaded as they are.
+    pub fn prepare_with_core(&self, spec: &MisterSpec, rom: &Path, core: &str) -> Result<PathBuf> {
+        let file = self.cfg.mgl_dir.join(mgl_file_name(rom));
+        self.prepare_to(spec, rom, core, &file, true)
+    }
+
+    /// Plans the launch; an MGL is written to `file` (in the MGL folder,
+    /// whose older MGLs are removed, with `clean`).
+    fn prepare_to(
+        &self,
+        spec: &MisterSpec,
+        rom: &Path,
+        core: &str,
+        file: &Path,
+        clean: bool,
+    ) -> Result<PathBuf> {
+        match plan_with_core(spec, rom, self.cfg.path_style, core)? {
             LaunchPlan::Direct(path) => {
                 let is_mra = path
                     .extension()
@@ -274,11 +296,35 @@ impl Launcher {
                     return Err(MisterError::CoreNotFound(mgl.rbf.clone()));
                 }
                 let xml = mgl.to_xml()?;
-                let file = self.cfg.mgl_dir.join(mgl_file_name(rom));
-                write_mgl(&self.cfg.mgl_dir, &file, &xml)?;
-                Ok(file)
+                if clean {
+                    write_mgl(&self.cfg.mgl_dir, file, &xml)?;
+                } else {
+                    let dir = file.parent().unwrap_or(Path::new("/"));
+                    fs::create_dir_all(dir)
+                        .map_err(|e| MisterError::io(format!("create {}", dir.display()), e))?;
+                    crate::core::utils::file_system_util::write_file_atomic(
+                        &file.to_string_lossy(),
+                        xml.as_bytes(),
+                    )
+                    .map_err(|e| MisterError::io(format!("write {}", file.display()), e))?;
+                }
+                Ok(file.to_path_buf())
             }
         }
+    }
+
+    /// Prepares the startup game (Batocera's LAUNCH THIS GAME AT STARTUP,
+    /// E10): its MGL is written to `file`, a lasting place (the MGL folder
+    /// is emptied on every launch and `/tmp` does not survive a reboot).
+    /// Returns the path [`Self::launch_target`] loads at boot.
+    pub fn prepare_startup(
+        &self,
+        spec: &MisterSpec,
+        rom: &Path,
+        core: &str,
+        file: &Path,
+    ) -> Result<PathBuf> {
+        self.prepare_to(spec, rom, core, file, false)
     }
 
     /// Loads the core for `rom` and waits until Main restarted with it.
@@ -287,7 +333,25 @@ impl Launcher {
     /// nothing changed on the MiSTer side and the caller reacquires the
     /// screen with [`super::framebuffer::FbOwner::acquire`].
     pub fn launch(&self, spec: &MisterSpec, rom: &Path) -> Result<LaunchOutcome> {
-        let target = self.prepare(spec, rom)?;
+        self.launch_with_core(spec, rom, "")
+    }
+
+    /// [`Self::launch`] with the game's core choice (see
+    /// [`Self::prepare_with_core`]).
+    pub fn launch_with_core(
+        &self,
+        spec: &MisterSpec,
+        rom: &Path,
+        core: &str,
+    ) -> Result<LaunchOutcome> {
+        let target = self.prepare_with_core(spec, rom, core)?;
+        self.launch_target(&target)
+    }
+
+    /// `load_core` of a prepared target (an MGL, `.mra` or `.rbf`), then
+    /// the wait until Main restarted with it.
+    pub fn launch_target(&self, target: &Path) -> Result<LaunchOutcome> {
+        let target = target.to_path_buf();
         let watcher = CoreNameWatcher::new(&self.cfg.corename)?;
         watcher.reset()?;
         log::info!("MiSTer: loading {}", target.display());
@@ -352,9 +416,60 @@ fn write_mgl(dir: &Path, file: &Path, xml: &str) -> Result<()> {
         .map_err(|e| MisterError::io(format!("write {}", file.display()), e))
 }
 
+/// The `<rbf>` of a core choice: `core` itself when it is a path
+/// (`_Console/SNES_dev`), else `core` in the folder of the system's own
+/// core (`SNES_dev` with `_Console/SNES` gives `_Console/SNES_dev`).
+pub fn core_rbf(system_rbf: Option<&str>, core: &str) -> String {
+    if core.contains('/') {
+        return core.to_owned();
+    }
+    match system_rbf.and_then(|rbf| rbf.rsplit_once('/')) {
+        Some((dir, _)) => format!("{dir}/{core}"),
+        None => core.to_owned(),
+    }
+}
+
+/// [`MisterSpec::plan`] with the game's core choice: a non-empty `core`
+/// replaces the `<rbf>` of an MGL plan ([`core_rbf`] of the slot's core).
+pub fn plan_with_core(
+    spec: &MisterSpec,
+    rom: &Path,
+    style: PathStyle,
+    core: &str,
+) -> Result<LaunchPlan> {
+    let mut plan = spec.plan(rom, style)?;
+    if let LaunchPlan::Mgl(mgl) = &mut plan
+        && !core.is_empty()
+    {
+        mgl.rbf = core_rbf(Some(&mgl.rbf), core);
+    }
+    Ok(plan)
+}
+
 /// [`Launcher::launch`] with the default settings.
 pub fn launch(spec: &MisterSpec, rom: &Path) -> Result<LaunchOutcome> {
     Launcher::default().launch(spec, rom)
+}
+
+/// [`Launcher::launch_with_core`] with the default settings.
+pub fn launch_with_core(spec: &MisterSpec, rom: &Path, core: &str) -> Result<LaunchOutcome> {
+    Launcher::default().launch_with_core(spec, rom, core)
+}
+
+/// [`Launcher::prepare_startup`] with the default settings.
+pub fn prepare_startup(spec: &MisterSpec, rom: &Path, core: &str, file: &Path) -> Result<PathBuf> {
+    Launcher::default().prepare_startup(spec, rom, core, file)
+}
+
+/// Runs the startup game at boot (E10), before MiSTerStation takes the
+/// screen: `load_core` of `target`, then a wait until the user is back on
+/// the menu core. Main_MiSTer's own `bootcore=` does the same for a core
+/// alone; both may be set, Main's runs first.
+pub fn launch_startup_game(target: &Path) -> Result<()> {
+    let launcher = Launcher::default();
+    let LaunchOutcome::Started { core, .. } = launcher.launch_target(target)?;
+    log::info!("MiSTer: startup game running on core \"{core}\"");
+    launcher.wait_until_menu(None).map(|_| ())
 }
 
 /// [`Launcher::wait_until_menu`] with the default settings, no timeout.
@@ -512,6 +627,56 @@ mod tests {
         )
         .unwrap();
         assert_eq!(l.prepare(&arcade, &mra).unwrap(), mra);
+    }
+
+    #[test]
+    fn core_choices_replace_the_rbf() {
+        assert_eq!(
+            core_rbf(Some("_Console/SNES"), "SNES_dev"),
+            "_Console/SNES_dev"
+        );
+        assert_eq!(core_rbf(Some("_Console/SNES"), "_Other/X"), "_Other/X");
+        assert_eq!(core_rbf(Some("SNES"), "SNES_dev"), "SNES_dev");
+        assert_eq!(core_rbf(None, "SNES_dev"), "SNES_dev");
+
+        let s = spec(
+            r#"<system><name>snes</name><mister rbf="_Console/SNES" type="f" index="0"/></system>"#,
+        );
+        let rom = Path::new("/media/fat/games/SNES/Zelda.sfc");
+        let rbf = |core: &str| match plan_with_core(&s, rom, PathStyle::Absolute, core).unwrap() {
+            LaunchPlan::Mgl(mgl) => mgl.rbf,
+            LaunchPlan::Direct(p) => p.display().to_string(),
+        };
+        assert_eq!(rbf(""), "_Console/SNES");
+        assert_eq!(rbf("SNES_dev"), "_Console/SNES_dev");
+        // arcade sets load as they are
+        let mra = Path::new("/media/fat/_Arcade/Pac.mra");
+        assert_eq!(
+            plan_with_core(&s, mra, PathStyle::Absolute, "X").unwrap(),
+            LaunchPlan::Direct(mra.to_path_buf())
+        );
+    }
+
+    #[test]
+    fn startup_mgl_is_written_aside() {
+        let t = tempfile::tempdir().unwrap();
+        let mut l = test_launcher(t.path());
+        l.cfg.check_installed = false;
+        fs::create_dir_all(&l.cfg.mgl_dir).unwrap();
+        fs::write(l.cfg.mgl_dir.join("Old.mgl"), b"").unwrap();
+        let s = spec(
+            r#"<system><name>nes</name><mister rbf="_Console/NES" type="f" index="1" delay="2"/></system>"#,
+        );
+        let file = t.path().join("home/bootgame.mgl");
+        let rom = Path::new("/media/fat/games/NES/Game.nes");
+        assert_eq!(l.prepare_startup(&s, rom, "NES_alt", &file).unwrap(), file);
+        assert!(
+            fs::read_to_string(&file)
+                .unwrap()
+                .contains("<rbf>_Console/NES_alt</rbf>")
+        );
+        // the launch folder is left alone
+        assert!(l.cfg.mgl_dir.join("Old.mgl").exists());
     }
 
     /// Simulates Main: reads the FIFO, then "restarts" by rewriting CORENAME.
