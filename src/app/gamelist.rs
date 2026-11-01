@@ -230,6 +230,16 @@ fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bo
                         metadata.set("name", default_name);
                     }
 
+                    // Batocera: a dot-file is a hidden file; listed in a
+                    // gamelist, it is hidden like the scan hides it (not
+                    // saved unless the entry is rewritten for another change)
+                    if !trust_gamelist
+                        && metadata.get("hidden") != "true"
+                        && file_system_util::is_hidden(&path)
+                    {
+                        metadata.set("hidden", "true");
+                    }
+
                     if replayed {
                         metadata.set_dirty();
                     } else {
@@ -1090,6 +1100,55 @@ mod tests {
         settings::set_bool("IgnoreGamelist", true);
         assert!(!save_to_gamelist_recovery(&b));
         assert!(!fs::exists(env.recovery("")).unwrap());
+    }
+
+    #[test]
+    fn dot_files_listed_in_a_gamelist_are_hidden() {
+        let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+            \t<game>\n\t\t<path>./.d.nes</path>\n\t\t<name>D</name>\n\t</game>\n\
+            \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\t</game>\n\
+            </gameList>\n";
+        let env = setup(Some(gamelist));
+        fs::write(format!("{}/.d.nes", env.roms), "rom").unwrap();
+        fs::write(format!("{}/.e.nes", env.roms), "rom").unwrap();
+        let system = env.system();
+        let d = file(&system, ".d.nes");
+        assert_eq!(d.metadata.borrow().get("hidden"), "true");
+        assert!(!d.metadata.borrow().was_changed());
+        assert_eq!(
+            file(&system, "a.nes").metadata.borrow().get("hidden"),
+            "false"
+        );
+        // not written unless the entry changes
+        file(&system, "a.nes")
+            .metadata
+            .borrow_mut()
+            .set("playcount", "1");
+        update_gamelist(&system);
+        assert!(env.gamelist().contains("<name>D</name>\n\t</game>"));
+        d.metadata.borrow_mut().set("playcount", "1");
+        update_gamelist(&system);
+        assert!(env.gamelist().contains("<hidden>true</hidden>"));
+        drop(system);
+
+        // scanned only (not listed): as ES
+        settings::set_bool("ShowHiddenFiles", true);
+        let system = env.system();
+        assert_eq!(
+            file(&system, ".e.nes").metadata.borrow().get("hidden"),
+            "false"
+        );
+        drop(system);
+
+        // a trusted gamelist is taken as is
+        settings::set_bool("ShowHiddenFiles", false);
+        settings::set_bool("ParseGamelistOnly", true);
+        fs::write(format!("{}/gamelist.xml", env.roms), gamelist).unwrap();
+        let system = env.system();
+        assert_eq!(
+            file(&system, ".d.nes").metadata.borrow().get("hidden"),
+            "false"
+        );
     }
 
     #[test]

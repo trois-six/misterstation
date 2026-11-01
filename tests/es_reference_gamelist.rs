@@ -17,6 +17,11 @@
 //! gamelist MiSTerStation wrote and must see the same metadata as
 //! MiSTerStation does: ES reads the files MiSTerStation writes.
 //!
+//! Batocera's dot-file rule: a dot-file listed in a gamelist is loaded
+//! hidden (documented deviation, `docs/porting/app-data.md`): the trees,
+//! sorts and written gamelists are compared again without the `hidden`
+//! flag of dot-files when they differ.
+//!
 //! Settings and the home path are process-wide in both programs, so this
 //! file holds a single test running every scenario in turn. Each side gets
 //! its own identical copy of the trees (`<tmp>/es`, `<tmp>/rs`, written
@@ -345,6 +350,68 @@ fn without_unknown_data(xml: &str) -> String {
     out.replace("<gameList>\n</gameList>\n", "<gameList />\n")
 }
 
+/// The porting-notes entry of the dot-file deviation.
+const DOT_FILES_HIDDEN: &str =
+    "app-data: Batocera: a dot-file listed in a gamelist is loaded hidden";
+
+/// Whether the file name of `path` starts with a dot.
+fn is_dot_file(path: &str) -> bool {
+    path.rsplit('/').next().is_some_and(|n| n.starts_with('.'))
+}
+
+/// A tree dump (see `dump`) without the `hidden` value of dot-files (a
+/// value other than `true` read from the gamelist becomes `true`).
+fn without_dot_files_hidden(dump: &str) -> String {
+    let mut out = String::new();
+    let mut dot = false;
+    for line in dump.lines() {
+        let item = line.trim_start();
+        if let Some(path) = item
+            .strip_prefix("game ")
+            .or_else(|| item.strip_prefix("folder "))
+            .or_else(|| item.strip_prefix("placeholder "))
+        {
+            dot = is_dot_file(path);
+        } else if dot && item.starts_with("hidden=") {
+            continue;
+        }
+        out += line;
+        out.push('\n');
+    }
+    out
+}
+
+/// A written gamelist without the `<hidden>` element of the entries of
+/// dot-files.
+fn gamelist_without_dot_files_hidden(xml: &str) -> String {
+    let mut out = String::new();
+    let mut dot = false;
+    for line in xml.lines() {
+        if line.starts_with("\t<game") || line.starts_with("\t<folder") {
+            dot = false;
+        } else if let Some(path) = line
+            .strip_prefix("\t\t<path>")
+            .and_then(|r| r.strip_suffix("</path>"))
+        {
+            dot = is_dot_file(path);
+        } else if dot && line.starts_with("\t\t<hidden") {
+            continue;
+        }
+        out += line;
+        out.push('\n');
+    }
+    out
+}
+
+/// Compares two tree dumps (or lists starting with one), allowing the
+/// dot-file deviation.
+fn eq_dumps(diff: &mut Diff, what: String, es: Vec<String>, ours: Vec<String>) {
+    let normalize =
+        |v: &[String]| -> Vec<String> { v.iter().map(|s| without_dot_files_hidden(s)).collect() };
+    let deviation = normalize(&es) == normalize(&ours);
+    diff.eq_or_deviation(what, es, ours, deviation, DOT_FILES_HIDDEN);
+}
+
 // Our side ---------------------------------------------------------------------
 
 fn dump_file(file: &FileData, depth: usize, out: &mut String) {
@@ -475,10 +542,11 @@ fn gamelists() {
         );
 
         let es_dump = es_norm(&es.ok1("system.dump", &[&name]));
-        diff.eq(
+        eq_dumps(
+            &mut diff,
             what("tree after loading"),
-            es_dump.clone(),
-            rs_norm(&dump(&system)),
+            vec![es_dump.clone()],
+            vec![rs_norm(&dump(&system))],
         );
 
         // names of every file ES has
@@ -591,14 +659,22 @@ fn gamelists() {
             gamelist_bytes += ours.len();
             let theirs = vec![es_norm(&theirs[0]), es_norm(&theirs[1])];
             let ours = vec![rs_norm(&path), rs_norm(&ours)];
-            let deviation = theirs[0] == ours[0]
-                && without_unknown_data(&theirs[1]) == without_unknown_data(&ours[1]);
+            let same_without =
+                |f: &dyn Fn(&str) -> String| theirs[0] == ours[0] && f(&theirs[1]) == f(&ours[1]);
+            let (deviation, doc) = if same_without(&without_unknown_data) {
+                (true, KEEP_UNKNOWN_DATA)
+            } else {
+                (
+                    same_without(&|x| without_unknown_data(&gamelist_without_dot_files_hidden(x))),
+                    DOT_FILES_HIDDEN,
+                )
+            };
             diff.eq_or_deviation(
                 what(&format!("updateGamelist round {round}")),
                 theirs,
                 ours,
                 deviation,
-                KEEP_UNKNOWN_DATA,
+                doc,
             );
         }
 
@@ -641,10 +717,11 @@ fn gamelists() {
                     mister: None,
                 });
                 let ours_reread = SystemData::new(&reread, "Full Name", env, "nes", false);
-                diff.eq(
+                eq_dumps(
+                    &mut diff,
                     what("ES loading MiSTerStation's gamelist"),
-                    es_norm(&es.ok1("system.dump", &[&reread])),
-                    rs_norm(&dump(&ours_reread)),
+                    vec![es_norm(&es.ok1("system.dump", &[&reread]))],
+                    vec![rs_norm(&dump(&ours_reread))],
                 );
             }
         }
@@ -678,7 +755,8 @@ fn gamelists() {
                 ],
                 Err(e) => vec![format!("panic: {e}")],
             };
-            diff.eq(
+            eq_dumps(
+                &mut diff,
                 what(&format!("sort by {}", sort_type.description)),
                 vec![theirs[0].clone(), es_norm(&theirs[1])],
                 ours,
