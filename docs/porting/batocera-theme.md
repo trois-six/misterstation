@@ -1,0 +1,273 @@
+---
+type: Porting Notes
+title: "Batocera theme dialect: parsing and parsed-data API"
+description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
+tags: [porting, batocera, theme, xml, expressions, storyboards]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:00:00Z }
+sources:
+  - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: Batocera ThemeData.cpp }
+  - { id: batocera-math-expr, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/MathExpr.cpp, title: Batocera MathExpr.cpp }
+  - { id: batocera-binding-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/BindingManager.cpp, title: Batocera BindingManager.cpp }
+  - { id: batocera-storyboard, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/anim, title: "Batocera es-core/src/anim (ThemeStoryboard, ThemeAnimation, StoryboardAnimator)" }
+  - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: RetroPie ThemeData.cpp }
+---
+
+# Batocera theme dialect: parsing and parsed-data API
+
+MiSTerStation reads Batocera's theme format[^theme-format] as a second
+**dialect** of `core::theme_data`, chosen per root theme file, as decided
+by the project owner[^decisions]. The `retropie` dialect is the strict port
+of ES's `ThemeData`[^es-theme-data] described in
+[the ThemeData notes](/porting/core-theme.md), unchanged. The `batocera`
+dialect re-implements Batocera's loading rules[^batocera-theme-data] from
+their behavior. This document covers **parsing** only: components read the
+parsed data in a later wave (rendering, binding evaluation on cursor
+changes, storyboard playback).
+
+## Files
+
+| File | Content |
+|---|---|
+| `src/core/theme_data.rs` | ES's `ThemeData` (the `retropie` dialect), dialect dispatch and `auto` detection, the element accessors |
+| `src/core/theme_data/batocera.rs` | Batocera's `loadFile`, `parseTheme`, filters, subsets, includes, views, custom views, elements, properties; the theme-level API |
+| `src/core/theme_data/element_map.rs` | the `batocera` element map, supported views and features, base classes, auto-extra types |
+| `src/core/theme_data/environment.rs` | `ThemeEnvironment`: what the dialect reads from outside the theme |
+| `src/core/theme_data/expr.rs` | the expression language (`MathExpr`), compiled once |
+| `src/core/theme_data/binding.rs` | `{namespace:path}` bindings, compiled at parse time, resolved later |
+| `src/core/theme_data/storyboard.rs` | storyboards and animations as data, easing, interpolation |
+| `src/core/theme_data/menu.rs` | `MenuTheme` (Batocera's `ThemeMenu`) and the default-theme cache |
+| `src/core/theme_data/html_color.rs` | HTML color names and `#RRGGBB[AA]` |
+| `src/core/theme_data/model.rs` | `ExtraMode`, `ViewInfo`, `Subset`, `ShaderSpec` and the extension structs |
+
+## Dialect selection
+
+`ThemeData::load_file` uses the `dialect` of the current
+`ThemeEnvironment` (`ThemeDialect` setting, `auto` by default);
+`load_file_with(sys, path, DialectSetting)` forces one.
+
+| Signal (`auto`) | Dialect |
+|---|---|
+| `<formatVersion>` 7 or more | `batocera` |
+| A Batocera-only attribute on a node ES reads (`subset`, `ifSubset`, `if`, `lang`, `region`, `tinyScreen`, `verticalScreen`, `ifHelpPrompts`, `ifCheevos`, `ifArch`, `ifNotArch`, `appliesTo`, `importProperties`, `defaultView` / `defaultTransition` on `<theme>`, `extraTransition*` on `<view>`, `extra="static"`) | `batocera` |
+| ES rejects a construct Batocera accepts: missing include, element without `name`, element type or property of Batocera's map (storyboard, item template, shader, child element included), pair written as one number, HTML color or binding in a COLOR | `batocera` (re-parse) |
+| ES rejects anything else (unknown type or property Batocera does not know either, bad color, XML error...) | `retropie`: ES's error |
+| Batocera-only views (`menu`, `screen`, `splash`, `gamecarousel`) or root elements (`<customView>`, `<subset>`) alone | `retropie` (ES ignores them: "dual" themes render as in ES) |
+
+Detection runs inside the strict parse: it only checks the attribute list
+of the nodes ES visits anyway and classifies ES's own errors, so a
+RetroPie theme pays no extra pass and no allocation. A Batocera theme below
+version 7 pays one strict parse aborted at its first Batocera construct;
+the root file is then remembered (`clear_dialect_cache`, also called by
+`set_environment`) so the other systems sharing it skip that parse.
+
+## Environment
+
+`ThemeData` never reads the settings or the renderer (its tests and the
+`retropie` dialect stay free of global state). The application builds a
+`ThemeEnvironment` when it (re)loads the themes and installs it with
+`theme_data::set_environment` (thread-local, UI thread):
+
+| Field | Source | Used by |
+|---|---|---|
+| `dialect` | `ThemeDialect` setting (`DialectSetting::from_setting`) | dialect choice |
+| `arch` | `mister` on the DE10-Nano; `arch_from_device_tree_model` of `/proc/device-tree/model` on a Raspberry Pi (read once); `default_arch()` on a PC | `ifArch`, `ifNotArch`, `global.architecture` |
+| `screen_width`, `screen_height` | render surface | `screen.*`, `verticalScreen` |
+| `small_screen` | `is_small_screen(ForceSmallScreen, output_w, output_h)` on the **output** mode (720p or 1080p on MiSTer, not the 640x360 surface) | `tinyScreen` |
+| `language` | the new language setting (`fr_FR`) | `lang`, `lang` / `global.language` variables, `$language` |
+| `region` | `ThemeRegionName` (default `eu`) | `region`, `$country` |
+| `show_help_prompts`, `draw_clock`, `clock_mode_12` | `ShowHelpPrompts`, `DrawClock`, `ClockMode12` | `ifHelpPrompts`, `global.*`, `time()` |
+| `theme_set` | `ThemeSet` | Batocera's `next-pixel` / `alekfull` transition rule |
+| `settings` | a lookup that must not create settings | subset selections, `settings.<name>` |
+| `translate` | `_()` | expression functions |
+
+## Loading rules (`batocera` dialect)
+
+`load_file_batocera` follows Batocera's `loadFile`: system variables, version
+checks (ES's messages), ES's `<resolution>` (kept in both dialects),
+`parseSubsetsDefaults`, every `<variables>` block, then `parseTheme`:
+includes, views, custom views, features for version 6 or less, every root
+child in document order (filtered) for version 7 or more. Included files
+use the root's version.
+
+* **Variables**: both `<name>value</name>` and
+  `<variable name value/>` forms; the last definition wins, the theme
+  overrides built-ins and system variables, an included file wins over its
+  includer, an empty value is defined, an undefined `${x}` is replaced by
+  nothing and not defined. A text value containing `${`, `=`, `<` or `>` is
+  an expression (a number is stored as `%f`, a string as is; an expression
+  error falls back to `${}` substitution). Built-ins (`lang`,
+  `global.language`, `currentPath`, `themePath`, `root`, `region`,
+  `screen.*`, `global.help` / `clock` / `architecture`, `settings.<name>`)
+  are resolved on demand instead of Batocera's insertion of every setting
+  before each system's parse.
+* **Filters** on every node Batocera visits, in Batocera's order
+  (`region`, `lang`, `if`, `tinyScreen`, `verticalScreen`,
+  `ifHelpPrompts`, `ifCheevos`, `ifArch`, `ifNotArch`, `ifSubset`); a node
+  without attributes costs one test.
+* **Subsets**: `subset` attributes on includes and `<subset>` elements
+  (version 7), `appliesTo`, `displayName`, `subSetDisplayName`; selection
+  from `subset.<system>.<name>`, then `ThemeColorSet`, `ThemeIconSet`,
+  `ThemeMenu`, `ThemeSystemView`, `ThemeGamelistView` or `subset.<name>`,
+  else the first entry; the selection is exported as `subset.<name>`.
+  Settings are read once per load.
+* **Includes**: filters, subset, `$system` / `$language` / `$country` with
+  Batocera's folder aliases and the `default` fallback; a missing file is a
+  warning (debug level when the path uses `${}`), a malformed one is
+  skipped; the include depth guard of the `retropie` dialect applies.
+* **Views**: Batocera's supported views (`gamecarousel`, `menu`, `screen`,
+  `splash` added), `extraTransition*` attributes, `<theme defaultView
+  defaultTransition>`, custom views (`inherits` copies the ancestors'
+  elements, the base type is the root ancestor, later `<view>` blocks also
+  patch the custom views based on them, `name="a, b"` without `inherits`
+  patches existing views), insertion order kept.
+* **Elements**: unknown types or properties and missing names are warnings;
+  properties as attributes; `extra` only changed when the attribute is
+  present (`true`, `static`, per-game); auto-extra types; `importProperties`;
+  `<control>`; child elements; `<text>` inside `<text>`; `<itemTemplate>`;
+  `<shader>` (and `<menuShader>` / `<fadeShader>` in `menuBackground`);
+  free-form `menuIcons`; storyboards.
+* **Values**: `${}` then `$system`-style substitution; bindings for STRING,
+  FLOAT, COLOR, BOOLEAN and PATH (a BOOLEAN binding also stores `true`, a
+  PATH binding the raw text); one number fills a pair, 1, 2 or 4 numbers a
+  rect; HTML colors; FLOAT with `strtod`; PATH: `none` removes, a missing
+  file is **not stored** (so several `<path>` form a fallback chain), a
+  missing `./` or `~` path is retried next to the root file, `{random...}`
+  only on system view image / video extras; Batocera's relative paths (a
+  bare name is not prefixed with the theme folder).
+* **Element map**: ES's properties keep ES's types in both dialects;
+  Batocera's new properties keep Batocera's types, except `pos`, `size`,
+  `maxSize`, `minSize` and `fontSize`, typed with ES's resolution types
+  everywhere. `imagegrid`'s `centerSelection` stays ES's BOOLEAN and also
+  keeps its text (`partial`) in the string slot.
+
+## Parsed-data API for components
+
+Nothing below allocates for a `retropie` theme: the extension data of
+themes, views and elements are `Option<Box<...>>` that stay `None`
+(one null pointer per element and view).
+
+| API | Meaning |
+|---|---|
+| `ThemeData::dialect()`, `is_batocera()` | the dialect the theme was parsed in |
+| `ThemeData::view_info(view) -> Option<&ViewInfo>` | `display_name`, `base_type`, `base_types`, `is_custom`, `extra_transition`, `extra_transition_direction`, `extra_transition_speed`; `ViewInfo::is_of_type` |
+| `is_custom_view`, `get_custom_view_base_type`, `get_view_display_name(view, translate)`, `get_views_of_theme()` | custom views and the view style menu |
+| `default_view()`, `default_transition()` | `<theme>` attributes |
+| `subsets()`, `has_subsets()`, `get_sub_set_names(view)`, `get_default_sub_set_value(name)`, `ThemeData::get_sub_set(subsets, name)` | theme options for the theme configuration menu |
+| `system_theme_folder()` | `default` after a `$system` fallback |
+| `get_element_names(view, type)` | e.g. every `gameextras` of a view |
+| `get_variable_with_builtins(name)` | Batocera's `getVariable` (built-ins included) |
+| `append_file(path, per_game)`, `clone_view(view)` | per-game theme files (`gameextras`): extras of the appended file are `ExtraMode::PerGame` |
+| `ThemeElement::extra_mode()` | `None`, `Normal`, `Static`, `PerGame`, `Template` (`extra` stays the ES flag) |
+| `ThemeElement::binding(prop)`, `bindings()`, `has_bindings()` | compiled `Binding`s (Batocera's `<prop>_binding`) |
+| `ThemeElement::storyboard(event)`, `storyboards()` | `Rc<Storyboard>` per event |
+| `ThemeElement::children()`, `item_template()` | child elements, `<itemTemplate>` (a `control` tree), shader children |
+| `ThemeElement::dyn_properties()` | free-form properties (shader uniforms, menu icons); `get_property` / `has` find them too |
+| `ThemeElement::shader(type) -> Option<ShaderSpec>` | Batocera's `parseCustomShader`: path, string uniforms, bound uniforms |
+| `Binding::resolve_string / resolve_float / resolve_uint / resolve_bool(source)`, `text(source, show_defaults)` | Batocera's `updateBindings` per property type, through a `BindingSource` (`game`, `system`, `global`, `settings` namespaces) |
+| `Storyboard { event, repeat, repeat_at, animations }`, `Animation { property, kind, from, to, begin, duration, repeat, auto_reverse, easing, enabled, enabled_binding }`, `Easing::apply`, `Animation::interpolate` | storyboard data and Batocera's timing curves |
+| `menu::MenuTheme::from_theme(theme, language)`, `menu::set_default_theme`, `menu::get_menu_theme()` | menu styling (ES's look for `retropie` themes); fonts as `FontSpec` |
+| `expr::Expr::compile / evaluate`, `expr::Scope` | the expression language for other users |
+
+`screen` and `splash` are ordinary views: the `screen` overlay reads
+`get_element("screen", ...)` and `make_extras`-style element lists; the
+splash files (`<set>/splash.xml`, `<set>/gamesplash.xml`) load with
+`load_file` and `system.theme` = `splash` (Batocera then does not make
+them the default theme).
+
+## Expression language
+
+`expr.rs` compiles an expression once into a tree built with Batocera's
+shunting-yard rules (same precedences, left associativity, unary operators
+as `0 op x`, so `3 * -2` is `-2` as in Batocera), with ternaries, function
+calls and `x.f()` methods[^batocera-math-expr]. Evaluation allocates only
+for string results. Differences from Batocera's text-rewriting evaluator:
+identifiers may contain digits, a `-` after another operator is accepted
+(`a > -1`), and odd forms Batocera's rewriting accepts by accident may be
+rejected; an invalid expression falls back exactly like Batocera's (no
+value, `if` false, `${}` substitution for variables).
+
+## Costs (estimates)
+
+| Extension | Load time | Per cursor change | Per frame |
+|---|---|---|---|
+| Detection (RetroPie theme) | attribute-list checks on visited nodes, < 0.1 ms per theme | 0 | 0 |
+| Batocera theme below version 7 | one aborted strict parse, once per root file | 0 | 0 |
+| Variables, filters, subsets | map insertions, one comparison per filter, `if` compiled and evaluated once per node (about 1 to 5 us on the A9) | 0 | 0 |
+| Custom views | a copy of the ancestors' elements per custom view and system | 0 | 0 |
+| Bindings | one expression compile per bound property | evaluated by the components | 0 |
+| Storyboards | parsed into `Rc` data shared by copies | started by the components | only while running |
+| Menu theme | once per theme change | 0 | 0 |
+
+## Batocera bugs fixed
+
+| Batocera | Fix |
+|---|---|
+| `#RRGGBB` gets alpha 0 | alpha `FF` |
+| FLOAT parser returns 0 on tabs, exponents | `strtod` |
+| XML errors ignored (partial documents) | a malformed root fails as in ES, a malformed include is skipped with a warning |
+| `repeatAt` forces an infinite storyboard | it only sets the restart time |
+| `lang="fr_fr"` never matches (case) | the full language is compared lower-cased |
+| `Math::clamp` arguments in the wrong order (only the lower bound) in `clamp()` | `clamp(x, min, max)` |
+| `translatelist()` translates the whole list per item | each item |
+| color expressions converted through `int` (overflow for red >= 0x80) | converted through 64 bits |
+| `kiloBytesToString` reads past its unit list for huge sizes | empty unit |
+| include cycles recurse until the stack overflows | depth guard, warning |
+| `menuTextSmall` `selectedColor` / `selectorColor` read into the `menutext` style | dead code in Batocera (not in its element map), not ported |
+
+## Batocera quirks kept
+
+* `region` filters register `region` subset entries.
+* A text variable containing `${` is an expression: `${a}-${b}` with
+  string values gives `0.000000`, a copied boolean gives `1.000000`.
+* A single path binding is false as a boolean (`exists({game:image})` is
+  the documented form).
+* `ifArch` list items are not trimmed (`"rpi4, mister"` does not match
+  `mister`).
+* `extra="false"` does not reset an extra; `importProperties` looks the
+  source element up lower-cased.
+* The `next-pixel` / `alekfull` carousel transition rule.
+
+## Deviations from the specification
+
+* `<variable name value>` values are evaluated like text values when, after
+  `${}` substitution, they contain `=`, `<` or `>` (Batocera's code; the
+  specification says never).
+* Custom views copy their ancestors' elements (`Rc` sharing of storyboards
+  and bindings only), not a copy-on-write tree.
+* The `/recalbox/share_init/...` path rewrite is not reproduced.
+
+## Integration (other modules)
+
+* Application startup and theme reloads: build and install the
+  `ThemeEnvironment` (table above) before loading system themes; it needs a
+  settings lookup that does not create missing settings.
+* `SystemData::loadTheme`: Batocera's system map (`system.manufacturer`,
+  `releaseYear`, `hardwareType`, `cheevos`, `netplay`, `savestates`,
+  `sortedBy`...) once the data exists; `global.*` and `screen.*` come from
+  the environment.
+* View controller: `menu::set_default_theme` with the first system's theme
+  on theme changes; custom views and `default_view` in view selection
+  (`batocera` themes only).
+
+## Verification
+
+`cargo test` runs the dialect's characterization tests
+(`theme_data/batocera/tests.rs` and each module's tests: expression
+language with Batocera's own self-tests, bindings, storyboards, colors,
+environment). The reference test (`tests/es_reference_theme.rs`) compares
+the strict dialect with ES on carbon, crafted and random themes, and checks
+that `auto` keeps every theme ES loads in the `retropie` dialect with the
+same result; only themes ES rejects for a Batocera construct, and the
+fixtures written for Batocera (`batocera-*.xml`), switch dialect, as
+documented deviations.
+
+[^theme-format]: Batocera theme format extensions: specification against RetroPie ES
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^batocera-theme-data]: Batocera ThemeData.cpp
+[^batocera-math-expr]: Batocera MathExpr.cpp
+[^batocera-binding-manager]: Batocera BindingManager.cpp
+[^batocera-storyboard]: Batocera es-core/src/anim (ThemeStoryboard, ThemeAnimation, StoryboardAnimator)
+[^es-theme-data]: RetroPie ThemeData.cpp

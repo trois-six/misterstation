@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:00:00Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -12,6 +12,7 @@ sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-system-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp, title: SystemData.cpp }
   - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
+  - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
 ---
 
 # ThemeData: porting notes
@@ -49,6 +50,29 @@ format itself is documented by ES's THEMES.md[^es-themes-md].
 `SystemData::loadTheme`[^es-system-data] becomes
 `let mut t = ThemeData::new(); t.load_file(&sys_data, &path)?; Rc::new(t)`,
 logging `e.what()` and falling back to `Rc::new(ThemeData::new())` on error.
+
+## Dialects
+
+Each root theme file is parsed in one of two dialects[^theme-format]:
+`retropie`, the strict port described in this document, unchanged, and
+`batocera`, Batocera's theme format, described in
+[the Batocera theme dialect notes](/porting/batocera-theme.md).
+
+| ES | Rust |
+|---|---|
+| `loadFile(sysDataMap, path)` | `load_file(&BTreeMap, &str)`: the dialect of the current `ThemeEnvironment` (`auto` by default); `load_file_with(&BTreeMap, &str, DialectSetting)` forces one (`DialectSetting::RetroPie` is exactly ES's parser) |
+| (none) | `dialect()`, `is_batocera()`, `clear_dialect_cache()`, `set_environment(ThemeEnvironment)` |
+
+In `auto`, the strict parse watches for Batocera constructs: a
+`formatVersion` of 7 or more, a Batocera-only attribute on a node ES reads,
+or an ES error on a construct Batocera accepts (missing include, element
+without name, Batocera element type or property, one-number pair, HTML
+color). It then re-parses the file in the `batocera` dialect; any other
+theme keeps ES's result, errors included. The watch costs one attribute
+list scan per node ES visits and no allocation. The views' keys are
+`Cow<'static, str>` (borrowed for ES's views, so no allocation either), and
+`ThemeElement`, the views and `ThemeData` carry one `Option<Box<...>>`
+for the `batocera` data, `None` in the `retropie` dialect.
 
 ## makeExtras registry
 
@@ -158,6 +182,13 @@ Marked `// ES bug fixed:` in the code.
 
 ## Verification
 
+These ES characterization tests force the `retropie` dialect
+(`load_file_with(..., DialectSetting::RetroPie)`): in `auto`, several of
+ES's error cases are Batocera constructs and re-parse in the `batocera`
+dialect. The reference test compares the strict dialect with ES and checks
+the `auto` detection on the same themes (see
+[the Batocera theme dialect notes](/porting/batocera-theme.md)).
+
 `cargo test` runs characterization tests in `src/core/theme_data.rs` with
 small theme files in temporary directories: variables and system
 variables, unterminated placeholders, includes (relative paths, merged
@@ -175,3 +206,4 @@ precedence and `ThemeException::setFiles`.
 [^es-resource-manager]: ResourceManager.cpp
 [^es-system-data]: SystemData.cpp
 [^pugixml]: pugixml.cpp (v1.15, ES's submodule)
+[^theme-format]: Batocera theme format extensions: specification against RetroPie ES
