@@ -7,8 +7,13 @@
 //! round-trip tree. With `AsyncFileIO`, the document is serialized on the
 //! calling thread and written by a background thread, like ES's
 //! `std::async`; [`wait_for_gamelist_writes`] joins those writes.
+//!
+//! ES bugs fixed: a rewritten entry keeps the elements and attributes ES
+//! does not know (see [`add_file_data_node`]); the file is replaced
+//! atomically, and the writes of one path happen in order (see
+//! [`update_gamelist`]).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::thread::JoinHandle;
 use std::time::Instant;
@@ -22,8 +27,9 @@ use crate::core::utils::pugixml::XmlDocument;
 use crate::core::utils::xml_writer::{Document, Element, Node};
 
 // Async gamelist write infrastructure
-/// `sGamelistWriteMutex` + `sGamelistPendingWrites`.
-static GAMELIST_PENDING_WRITES: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
+/// `sGamelistWriteMutex` + `sGamelistPendingWrites`, with the path each
+/// write is for (see [`update_gamelist`]).
+static GAMELIST_PENDING_WRITES: Mutex<Vec<(String, JoinHandle<()>)>> = Mutex::new(Vec::new());
 
 /// `findOrCreateFile(system, path, type)`: the node of `path` in the
 /// system's tree, creating the game (and the folders leading to it) when
@@ -214,14 +220,46 @@ pub fn parse_gamelist(system: &SystemDataRef) {
 
 /// `addFileDataNode(parent, file, tag, system)`: appends the `<tag>` entry
 /// of `file`, unless its only information is its default name.
-fn add_file_data_node(parent: &mut Element, file: &FileData, tag: &str, system: &SystemData) {
+///
+/// ES bug fixed: ES rebuilds a changed entry from the metadata it knows,
+/// which drops every other child element and attribute of the entry it
+/// replaces (`<md5>`, `<region>`, `id="..."` written by Skraper,
+/// Skyscraper or other frontends), on any change, a game launch
+/// included. `old` is the entry being replaced: its attributes are kept,
+/// and its child elements that are neither `<path>` nor a declared
+/// metadata key are appended after the metadata, in their order. An entry
+/// holding only ES's elements gives the same output as ES.
+fn add_file_data_node(
+    parent: &mut Element,
+    file: &FileData,
+    tag: &str,
+    system: &SystemData,
+    old: Option<Element>,
+) {
     //create game and add to parent node
     let mut new_node = Element::new(tag);
 
     //write metadata
-    file.metadata
-        .borrow()
-        .append_to_xml(&mut new_node, true, system.get_start_path());
+    let metadata = file.metadata.borrow();
+    metadata.append_to_xml(&mut new_node, true, system.get_start_path());
+
+    // what ES does not know of the replaced entry
+    let mdd = metadata.get_mdd();
+    let (attributes, unknown) = match old {
+        Some(old) => {
+            let unknown: Vec<Node> = old
+                .children
+                .into_iter()
+                .filter(|n| {
+                    n.as_element()
+                        .is_some_and(|e| e.name != "path" && !mdd.iter().any(|d| d.key == e.name))
+                })
+                .collect();
+            (old.attributes, unknown)
+        }
+        None => (Vec::new(), Vec::new()),
+    };
+    drop(metadata);
 
     let first_is_name =
         matches!(new_node.children.first(), Some(Node::Element(e)) if e.name == "name");
@@ -229,6 +267,8 @@ fn add_file_data_node(parent: &mut Element, file: &FileData, tag: &str, system: 
         && new_node.children.len() == 1 //theres only one element
         && new_node.child_text("name") == file.get_display_name()
     //the name is the default
+        && attributes.is_empty()
+        && unknown.is_empty()
     {
         //if the only info is the default name, don't bother with this node
         //delete it and ultimately do nothing
@@ -245,6 +285,8 @@ fn add_file_data_node(parent: &mut Element, file: &FileData, tag: &str, system: 
         new_node
             .prepend_child("path")
             .set_text(rel_path.split('\0').next().unwrap_or(""));
+        new_node.attributes = attributes;
+        new_node.children.extend(unknown);
         parent.append_element(new_node);
     }
 }
@@ -332,6 +374,9 @@ pub fn update_gamelist(system: &SystemData) {
             // (ES compares each entry with every change; a set of the
             // changed paths gives the same result)
             let changed_paths: HashSet<&str> = changes.iter().map(|c| c.get_path()).collect();
+            // the first removed entry of each changed file, to keep what ES
+            // does not know of it (see add_file_data_node)
+            let mut old_nodes: HashMap<String, Element> = HashMap::new();
             let mut index = 0;
             while index < root.children.len() {
                 let Some(file_node) = root.children[index].as_element().filter(|e| e.name == tag)
@@ -356,7 +401,9 @@ pub fn update_gamelist(system: &SystemData) {
 
                 if changed_paths.contains(xmlpath.as_str()) {
                     // found it
-                    root.remove_child(index);
+                    if let Node::Element(old) = root.remove_child(index) {
+                        old_nodes.entry(xmlpath).or_insert(old);
+                    }
                 } else {
                     index += 1;
                 }
@@ -365,7 +412,8 @@ pub fn update_gamelist(system: &SystemData) {
             // add items to XML
             for cfit in changes {
                 // it was either removed or never existed to begin with; either way, we can add it now
-                add_file_data_node(root, cfit, tag, system);
+                let old = old_nodes.remove(cfit.get_path());
+                add_file_data_node(root, cfit, tag, system, old);
                 num_updated += 1;
             }
         }
@@ -380,7 +428,17 @@ pub fn update_gamelist(system: &SystemData) {
 
         log::info!("Added/Updated {num_updated} entities in '{xml_read_path}'");
 
+        // ES bug fixed: ES truncates gamelist.xml in place (a power cut
+        // during the save leaves a truncated file ES then refuses to update)
+        // and lets two async writes of the same path run at once (the older,
+        // longer content could land last, leaving trailing garbage). The
+        // file is now replaced atomically (Document::save_file and
+        // write_file_atomic), and a write first waits for the pending
+        // write of the same path, so the newest content always lands last.
         if !settings::get_bool("AsyncFileIO") {
+            if let Some(previous) = take_pending_write(&xml_write_path) {
+                let _ = previous.join();
+            }
             let start_ts = Instant::now();
             if !doc.save_file(&xml_write_path) {
                 log::error!(
@@ -401,21 +459,31 @@ pub fn update_gamelist(system: &SystemData) {
             let sys_name = system.get_name().to_owned();
 
             // Clean up finished futures
-            let mut pending = GAMELIST_PENDING_WRITES
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut pending = lock_pending_writes();
             let (finished, running): (Vec<_>, Vec<_>) = std::mem::take(&mut *pending)
                 .into_iter()
-                .partition(JoinHandle::is_finished);
-            for f in finished {
+                .partition(|(_, f)| f.is_finished());
+            for (_, f) in finished {
                 let _ = f.join();
             }
             *pending = running;
 
-            pending.push(std::thread::spawn(move || {
+            let previous = pending
+                .iter()
+                .position(|(path, _)| *path == xml_write_path)
+                .map(|i| pending.swap_remove(i).1);
+            let path = xml_write_path.clone();
+            let handle = std::thread::spawn(move || {
+                // the older content of this path lands first
+                if let Some(previous) = previous {
+                    let _ = previous.join();
+                }
+
                 let start_ts = Instant::now();
 
-                if std::fs::write(&xml_write_path, xml_content).is_err() {
+                if file_system_util::write_file_atomic(&xml_write_path, xml_content.as_bytes())
+                    .is_err()
+                {
                     log::error!(
                         "Error saving gamelist.xml to \"{xml_write_path}\" (for system {sys_name})!"
                     );
@@ -425,9 +493,25 @@ pub fn update_gamelist(system: &SystemData) {
                     "Saved gamelist.xml for system \"{sys_name}\" in {} ms",
                     start_ts.elapsed().as_millis()
                 );
-            }));
+            });
+            pending.push((path, handle));
         }
     }
+}
+
+/// The pending writes, whatever a panicking writer left.
+fn lock_pending_writes() -> std::sync::MutexGuard<'static, Vec<(String, JoinHandle<()>)>> {
+    GAMELIST_PENDING_WRITES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Takes the pending write of `path` out of the list (there is at most
+/// one: each write of a path waits for the previous one).
+fn take_pending_write(path: &str) -> Option<JoinHandle<()>> {
+    let mut pending = lock_pending_writes();
+    let i = pending.iter().position(|(p, _)| p == path)?;
+    Some(pending.swap_remove(i).1)
 }
 
 /// `waitForGamelistWrites()`: blocks until all pending async gamelist
@@ -439,10 +523,8 @@ pub fn update_gamelist(system: &SystemData) {
 /// after `SystemData::delete_systems()` (which may queue "on exit"
 /// writes).
 pub fn wait_for_gamelist_writes() {
-    let mut pending = GAMELIST_PENDING_WRITES
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    for f in pending.drain(..) {
+    let mut pending = lock_pending_writes();
+    for (_, f) in pending.drain(..) {
         let _ = f.join();
     }
 }

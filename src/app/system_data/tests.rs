@@ -405,6 +405,7 @@ fn gamelist_update_round_trip() {
     get("f.nes").metadata.borrow_mut().set("name", "f");
     get("sub").metadata.borrow_mut().set("desc", "changed");
 
+    // ES bug fixed: b.nes keeps its attribute and its unknown element
     update_gamelist(&sys);
     let out = fs::read_to_string(env.path("gamelist.xml")).unwrap();
     assert_eq!(
@@ -436,7 +437,7 @@ fn gamelist_update_round_trip() {
 \t\t<name>Ghost</name>
 \t</folder>
 \t<custom>untouched</custom>
-\t<game>
+\t<game id=\"1\">
 \t\t<path>./b.nes</path>
 \t\t<name>Bravo (USA)</name>
 \t\t<image>./images/b.png</image>
@@ -445,6 +446,7 @@ fn gamelist_update_round_trip() {
 \t\t<publisher>Nintendo</publisher>
 \t\t<genre>Platform/Action</genre>
 \t\t<players>2</players>
+\t\t<scraperid>42</scraperid>
 \t</game>
 \t<game>
 \t\t<path>./e.nes</path>
@@ -476,6 +478,112 @@ fn gamelist_update_round_trip() {
     get("a.nes").metadata.borrow_mut().set("playcount", "5");
     update_gamelist(&sys);
     assert_eq!(fs::read_to_string(env.path("gamelist.xml")).unwrap(), out2);
+}
+
+#[test]
+fn gamelist_update_keeps_unknown_elements_and_attributes() {
+    let env = setup();
+    env.touch("a.nes");
+    env.touch("b.nes");
+    env.touch("sub/c.nes");
+    env.write(
+        "gamelist.xml",
+        "<gameList>\n\
+         <game id=\"7\" source=\"ScreenScraper.fr\"><path>./a.nes</path><md5>abc</md5>\
+         <name>Alpha</name><region>eu</region><path>./dup.nes</path><name>dup</name>\
+         <!-- c --><playcount>1</playcount><fanart><x>1</x></fanart></game>\n\
+         <game><path>./b.nes</path><md5>def</md5></game>\n\
+         <folder><path>./sub</path><favorite>true</favorite><name>Sub</name></folder>\n\
+         <game><path>./b.nes</path><region>second entry: dropped</region></game>\n\
+         </gameList>\n",
+    );
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    let root = sys.get_root_folder();
+    let get = |n: &str| root.get_children_by_filename()[n].clone();
+    get("a.nes").metadata.borrow_mut().set("playcount", "2");
+    // only the default name left: kept for its unknown element
+    get("b.nes").metadata.borrow_mut().set("name", "b");
+    // `favorite` is not a folder key
+    get("sub").metadata.borrow_mut().set("desc", "d");
+    update_gamelist(&sys);
+    assert_eq!(
+        fs::read_to_string(env.path("gamelist.xml")).unwrap(),
+        "<?xml version=\"1.0\"?>
+<gameList>
+\t<game id=\"7\" source=\"ScreenScraper.fr\">
+\t\t<path>./a.nes</path>
+\t\t<name>Alpha</name>
+\t\t<playcount>2</playcount>
+\t\t<md5>abc</md5>
+\t\t<region>eu</region>
+\t\t<fanart>
+\t\t\t<x>1</x>
+\t\t</fanart>
+\t</game>
+\t<game>
+\t\t<path>./b.nes</path>
+\t\t<name>b</name>
+\t\t<md5>def</md5>
+\t</game>
+\t<folder>
+\t\t<path>./sub</path>
+\t\t<name>Sub</name>
+\t\t<desc>d</desc>
+\t\t<favorite>true</favorite>
+\t</folder>
+</gameList>
+"
+    );
+
+    // without anything unknown, an entry with only the default name is
+    // still dropped (ES)
+    env.write(
+        "gamelist.xml",
+        "<gameList><game><path>./b.nes</path><name>x</name></game></gameList>",
+    );
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    let b = sys.get_root_folder().get_children_by_filename()["b.nes"].clone();
+    b.metadata.borrow_mut().set("name", "b");
+    update_gamelist(&sys);
+    assert_eq!(
+        fs::read_to_string(env.path("gamelist.xml")).unwrap(),
+        "<?xml version=\"1.0\"?>\n<gameList />\n"
+    );
+}
+
+#[test]
+fn async_gamelist_writes_of_a_path_land_in_order() {
+    let env = setup();
+    env.touch("a.nes");
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    let a = sys.get_root_folder().get_children()[0].clone();
+    settings::set_bool("AsyncFileIO", true);
+    // a long entry first, then shorter ones: with writes racing, the
+    // longer, older content could land last
+    a.metadata.borrow_mut().set("desc", "x".repeat(1 << 20));
+    update_gamelist(&sys);
+    for i in 0..20 {
+        a.metadata.borrow_mut().set("desc", "");
+        a.metadata.borrow_mut().set("playcount", i.to_string());
+        update_gamelist(&sys);
+    }
+    // a synchronous write waits for the pending ones too
+    settings::set_bool("AsyncFileIO", false);
+    a.metadata.borrow_mut().set("playcount", "99");
+    update_gamelist(&sys);
+    wait_for_gamelist_writes();
+    let dir = format!("{}/.emulationstation/gamelists/nes", env.home);
+    assert_eq!(
+        fs::read_to_string(format!("{dir}/gamelist.xml")).unwrap(),
+        "<?xml version=\"1.0\"?>\n<gameList>\n\t<game>\n\t\t<path>./a.nes</path>\n\
+         \t\t<name>a</name>\n\t\t<playcount>99</playcount>\n\t</game>\n</gameList>\n"
+    );
+    // no temporary file is left
+    let files: Vec<String> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(files, ["gamelist.xml"]);
 }
 
 #[test]
