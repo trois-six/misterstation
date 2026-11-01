@@ -52,6 +52,7 @@ pub mod persist;
 pub mod root_rw;
 pub mod security;
 pub mod services;
+pub mod timezone;
 pub mod uboot;
 pub mod worker;
 pub mod wpa;
