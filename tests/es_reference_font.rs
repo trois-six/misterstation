@@ -171,7 +171,7 @@ fn font_metrics() {
         if es_wrap_hangs(&f(), &text, x_len) {
             let ours = f().wrap_text(&text, x_len);
             diff.record_deviation(
-                "core-resources: wrapText cannot hang",
+                "core-resources ES bugs fixed: wrapText hangs on a first character wider than the box",
                 format!(
                     "wrapText({font}, {size}, {text:?}, {x_len}): ES loops forever, ours {ours:?}"
                 ),
