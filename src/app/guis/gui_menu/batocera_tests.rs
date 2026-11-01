@@ -191,8 +191,17 @@ fn reboot_and_reload_flags_act_when_the_menu_closes() {
     env.press(KEY_A);
     env.press(KEY_B);
     assert_eq!(settings::get_bool("VSync"), !vsync);
+    // kept for the next start under a key ES's file can hold
+    assert_eq!(settings::get_bool(settings::SAVED_VSYNC), !vsync);
+    assert_eq!(
+        env.settings_file().contains("name=\"SavedVSync\""),
+        vsync,
+        "saved only when off"
+    );
+    assert!(!env.settings_file().contains("name=\"VSync\""));
     assert_eq!(ext::take_log(), ["reboot required false"]);
     settings::set_bool("VSync", vsync);
+    settings::set_bool(settings::SAVED_VSYNC, vsync);
 
     open_other_settings();
     go_to(&env, "DIRECTORY DEPTH TO INDEX");
@@ -454,5 +463,84 @@ fn files_sorted_message_is_a_toast() {
     // no info popup: the message goes to the notification queue
     assert!(top_is::<GuiMenu>());
     settings::set_bool("IgnoreLeadingArticles", false);
+    cleanup();
+}
+
+#[test]
+fn game_and_emulator_settings_follow_the_catalog_and_the_choices() {
+    use super::super::gui_emulator_settings::GuiSystemEmulatorSettings;
+    use super::super::gui_system_options::tests::{load, unload};
+
+    // no catalog, no choice: neither entry
+    let env = Env::new();
+    set_defaults();
+    let labels_now = || labels(GuiMenu::new().menu());
+    assert!(!labels_now().iter().any(|l| l == "GAME SETTINGS"));
+    assert!(!labels_now().iter().any(|l| l == "EMULATOR SETTINGS"));
+
+    // a system with several emulators: EMULATOR SETTINGS, no catalog yet
+    load(&env, false);
+    let entries = labels_now();
+    assert_eq!(entries, main_entries_full());
+    assert!(!entries.iter().any(|l| l == "GAME SETTINGS"));
+    let emulators = row_of("EMULATOR SETTINGS");
+    assert_eq!(emulators, row_of("GAME COLLECTION SETTINGS") + 1);
+    push_menu();
+    go_to_row(&env, emulators);
+    env.press(KEY_A);
+    assert_eq!(top_settings_labels(), ["Super Nintendo"]);
+    env.press(KEY_A);
+    assert!(top_is::<GuiSystemEmulatorSettings>());
+    unload();
+
+    // with the catalog: GAME SETTINGS, with its global options
+    load(&env, true);
+    assert_eq!(labels_now(), main_entries_full());
+    push_menu();
+    go_to_row(&env, row_of("GAME SETTINGS"));
+    env.press(KEY_A);
+    with_top(|s: &GuiSettings| {
+        assert_eq!(s.menu().borrow().title().borrow().text(), "GAME SETTINGS");
+    });
+    let rows = top_settings_labels();
+    assert_eq!(rows[0], "UPDATE GAMELISTS");
+    assert!(
+        rows.iter()
+            .any(|l| l == "PER SYSTEM ADVANCED CONFIGURATION")
+    );
+    unload();
+    cleanup();
+}
+
+#[test]
+fn start_on_the_last_system_or_its_game_list() {
+    let env = Env::new();
+    set_defaults();
+    settings::set_string("StartupSystem", "lastsystem");
+    settings::set_string("LastSystem", "snes");
+    push_menu();
+    go_to_row(&env, row_of("UI SETTINGS"));
+    env.press(KEY_A);
+    let labels = top_settings_labels();
+    let start = row("START ON SYSTEM");
+    assert_eq!(labels[start + 1], "START ON GAMELIST");
+
+    // closing keeps the choice and the last system
+    env.press(KEY_B);
+    assert_eq!(settings::get_string("StartupSystem"), "lastsystem");
+    assert_eq!(settings::get_string("LastSystem"), "snes");
+
+    // RESTORE LAST SELECTED -> NONE forgets it; the switch is stored
+    env.press(KEY_A);
+    go_to(&env, "START ON SYSTEM");
+    env.press(KEY_LEFT);
+    env.press(KEY_DOWN); // START ON GAMELIST
+    env.press(KEY_A);
+    env.press(KEY_B);
+    assert_eq!(settings::get_string("StartupSystem"), "");
+    assert_eq!(settings::get_string("LastSystem"), "");
+    assert!(settings::get_bool("StartupOnGameList"));
+    settings::set_bool("StartupOnGameList", false);
+    settings::set_string("StartupSystem", "lastsystem");
     cleanup();
 }

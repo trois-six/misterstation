@@ -20,6 +20,7 @@ use std::sync::mpsc;
 use log::{debug, warn};
 
 use super::gui_collection_systems_options::GuiCollectionSystemsOptions;
+use super::gui_emulator_settings;
 use super::gui_general_screensaver_options::GuiGeneralScreensaverOptions;
 use super::gui_loading::{GuiLoading, GuiLoadingHandler};
 use super::gui_scraper_start::GuiScraperStart;
@@ -144,6 +145,16 @@ impl GuiMenu {
                 open_collection_system_settings,
                 "iconAdvanced",
             );
+            // Batocera (E2): the emulator and core of the systems that
+            // offer a choice
+            if !gui_emulator_settings::systems_with_choice().is_empty() {
+                gui.add_entry(
+                    "EMULATOR SETTINGS",
+                    true,
+                    gui_emulator_settings::open_emulator_settings,
+                    "iconGames",
+                );
+            }
             gui.add_entry("OTHER SETTINGS", true, open_other_settings, "iconSystem");
             gui.add_entry(
                 "CONFIGURE INPUT",
@@ -785,6 +796,12 @@ fn open_ui_settings() {
         String::new(),
         settings::get_string("StartupSystem").is_empty(),
     );
+    // Batocera (C12): the system shown when MiSTerStation last quit
+    systemfocus_list.borrow_mut().add(
+        "RESTORE LAST SELECTED",
+        "lastsystem".to_owned(),
+        settings::get_string("StartupSystem") == "lastsystem",
+    );
     for system in system_data::system_vector() {
         if "retropie" != system.get_name() {
             systemfocus_list.borrow_mut().add(
@@ -796,8 +813,17 @@ fn open_ui_settings() {
     }
     s.add_with_label("START ON SYSTEM", systemfocus_list.clone());
     s.add_save_func(move || {
-        settings::set_string("StartupSystem", &systemfocus_list.borrow().get_selected());
+        let selected = systemfocus_list.borrow().get_selected();
+        // Batocera forgets the last system when the choice is saved; only
+        // a change does here, so that closing the menu keeps it
+        if settings::get_string("StartupSystem") != selected {
+            settings::set_string("LastSystem", "");
+        }
+        settings::set_string("StartupSystem", &selected);
     });
+
+    // Batocera (C12): the system's game list rather than the system view
+    s.add_switch("START ON GAMELIST", "", "StartupOnGameList", true, None);
 
     // show help
     let show_help = gui_component::make(SwitchComponent::new(false));
@@ -1029,6 +1055,12 @@ fn reboot_sys_fx() {
     if quit_es(QuitMode::Reboot) != 0 {
         warn!("Restart terminated with non-zero result!");
     }
+}
+
+/// RESTART SYSTEM without its confirmation, for other screens (the MiSTer
+/// launch refused until a system update's restart).
+pub fn reboot_system() {
+    reboot_sys_fx();
 }
 
 /// `shutdown_sys_fx`.
@@ -1396,14 +1428,19 @@ const LANGUAGES: &[(&str, &str, &str)] = &[
 fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     s.add_group("VIDEO OPTIONS");
 
-    // VSync: applied by the renderer at startup
+    // VSync: applied by the renderer at startup; ES never saves `VSync`
+    // (its `--vsync` option), so the value is kept under `SavedVSync`,
+    // which the next start applies unless `--vsync` is given
     let f = flags.clone();
     s.add_switch(
         "VSYNC",
         "",
         "VSync",
         true,
-        Some(Rc::new(move || f.reboot.set(true))),
+        Some(Rc::new(move || {
+            settings::set_bool(settings::SAVED_VSYNC, settings::get_bool("VSync"));
+            f.reboot.set(true);
+        })),
     );
 
     // Antialiasing: GPU renderers only
@@ -1617,7 +1654,7 @@ fn has_gpu_renderer() -> bool {
 
 /// Batocera's `Log::init` level (M13): `--debug` wins, then `LogLevel`
 /// (`disabled` turns logging off); "default" is ES's level.
-fn apply_log_level() {
+pub fn apply_log_level() {
     if settings::get_bool("Debug") {
         es_log::set_reporting_level(LogLevel::Debug);
         return;
@@ -1924,11 +1961,8 @@ pub(crate) mod ext {
     /// `ViewController::reloadAllGames(window, false, updateGameLists)`:
     /// the systems and games read again from disk (with
     /// `update_gamelists`, under a `gamelist::UpdateGamelists` guard).
-    /// That entry point belongs to the view controller (wave 2b); until it
-    /// exists, the views are rebuilt from the games in memory.
     pub fn reload_all_games(update_gamelists: bool) {
-        let _ = update_gamelists;
-        view_controller::get().reload_all(false);
+        view_controller::reload_all_games(update_gamelists);
     }
 
     /// `CollectionSystemManager::get()->updateSystemsList()`.
@@ -2190,11 +2224,11 @@ pub(crate) mod tests {
         if menu_stubs::game_settings().is_some() {
             v.push("GAME SETTINGS");
         }
-        v.extend([
-            "GAME COLLECTION SETTINGS",
-            "OTHER SETTINGS",
-            "CONFIGURE INPUT",
-        ]);
+        v.push("GAME COLLECTION SETTINGS");
+        if !gui_emulator_settings::systems_with_choice().is_empty() {
+            v.push("EMULATOR SETTINGS");
+        }
+        v.extend(["OTHER SETTINGS", "CONFIGURE INPUT"]);
         if menu_stubs::controllers_settings().is_some() {
             v.push("CONTROLLER SETTINGS");
         }
@@ -2513,6 +2547,8 @@ pub(crate) mod tests {
             "IGNORE ARTICLES (NAME SORT ONLY)",
             "USE FULL SCREEN PAGING FOR LB/RB",
             "START ON SYSTEM",
+            // Batocera's switch, after the row it completes
+            "START ON GAMELIST",
             "ON-SCREEN HELP",
             "ENABLE FILTERS",
             "DISABLE START MENU IN KID MODE",
@@ -2557,16 +2593,18 @@ pub(crate) mod tests {
                     vec!["automatic".to_owned()]
                 )
             );
-            // "retropie" is not offered
+            // "retropie" is not offered; Batocera's last system is
             assert_eq!(
                 options::<String>(m, after_theme + 3),
                 (
-                    vec!["NONE".to_owned(), "snes".to_owned()],
+                    ["NONE", "RESTORE LAST SELECTED", "snes"]
+                        .map(str::to_owned)
+                        .to_vec(),
                     vec!["snes".to_owned()]
                 )
             );
             // ENABLE FILTERS shows !ForceDisableFilters
-            assert!(switch_state(m, after_theme + 5));
+            assert!(switch_state(m, after_theme + 6));
         });
 
         // the screensaver row opens the general screensaver options
@@ -2586,6 +2624,7 @@ pub(crate) mod tests {
         env.press(KEY_DOWN);
         env.press(KEY_A);
         go_to_row(&env, after_theme + 1);
+        env.press(KEY_LEFT);
         env.press(KEY_LEFT);
         env.press(KEY_B);
         assert!(top_is::<GuiMenu>());

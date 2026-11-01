@@ -63,9 +63,27 @@ pub fn retro_achievements() -> Option<MenuAction> {
 }
 
 /// GAME SETTINGS (main menu, after UI SETTINGS: emulators, cores and their
-/// options, wave 2f / options engine).
+/// options, wave 2f / options engine). Shown when the options catalog
+/// (`es_features.cfg`) exists: without it there are no options
+/// (decision E4) and the emulator choice is in EMULATOR SETTINGS.
 pub fn game_settings() -> Option<MenuAction> {
-    None
+    crate::app::custom_features::get().map(|_| open_game_settings as MenuAction)
+}
+
+/// Batocera's `openGamesSettings`: TOOLS (UPDATE GAMELISTS), the catalog's
+/// global options, then PER SYSTEM ADVANCED CONFIGURATION.
+fn open_game_settings() {
+    let mut s = GuiSettings::new("GAME SETTINGS");
+    s.add_group("TOOLS");
+    s.add_entry(
+        "UPDATE GAMELISTS",
+        false,
+        Some(Rc::new(|| super::gui_menu::update_game_lists(true))),
+        false,
+        false,
+    );
+    super::gui_system_options::add_game_settings_options(&mut s);
+    crate::core::window::push_gui(crate::core::gui_component::make(s));
 }
 
 /// CONTROLLER SETTINGS (main menu, after CONFIGURE INPUT: players,

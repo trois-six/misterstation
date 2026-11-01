@@ -120,7 +120,7 @@ fn calls() -> Vec<String> {
 }
 
 /// The rows of the default menu.
-const ROWS: [&str; 16] = [
+const ROWS: [&str; 17] = [
     "SYSTEMS DISPLAYED",
     "AUTOMATIC GAME COLLECTIONS",
     "CUSTOM GAME COLLECTIONS",
@@ -135,6 +135,8 @@ const ROWS: [&str; 16] = [
     "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS",
     "SHOW EMPTY SYSTEMS",
     "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM",
+    // no GAME SETTINGS menu (no options catalog): Batocera puts it here
+    "UPDATE GAMELISTS",
     "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL.",
     "ADD/REMOVE GAMES WHILE SCREENSAVER TO",
 ];
@@ -180,7 +182,7 @@ fn rows() {
     );
     // only the enabled custom collections
     assert_eq!(
-        options::<String>(&menu, 15),
+        options::<String>(&menu, 16),
         (strings(&["<DEFAULT>", "My Collection"]), strings(&[""]))
     );
     assert!(!switch_state(&menu, 7));
@@ -343,6 +345,26 @@ fn group_custom_collections_shows_es_setting() {
 }
 
 #[test]
+fn update_gamelists_asks_first() {
+    let env = Env::new();
+    set_defaults();
+    window::push_gui(gui_component::make(
+        GuiCollectionSystemsOptions::with_manager_data(data(None, &[])),
+    ));
+    window::flush_deferred();
+    go_to_row(
+        &env,
+        ROWS.iter().position(|r| *r == "UPDATE GAMELISTS").unwrap(),
+    );
+    env.press(KEY_A);
+    with_top(|m: &crate::core::guis::gui_msg_box::GuiMsgBox| {
+        assert_eq!(m.msg().borrow().text(), "REALLY UPDATE GAMELISTS?");
+    });
+    clear_stack();
+    set_defaults();
+}
+
+#[test]
 fn editing_offers_to_finish() {
     let _env = Env::new();
     set_defaults();
@@ -364,10 +386,10 @@ fn b_applies_without_refresh() {
     window::flush_deferred();
     // "other" is not enabled: <DEFAULT> is shown, nothing selected
     with_top(|g: &GuiCollectionSystemsOptions| {
-        assert!(options::<String>(g.menu(), 15).1.is_empty());
+        assert!(options::<String>(g.menu(), 16).1.is_empty());
     });
     // double press on, screensaver collection -> My Collection
-    go_to_row(&env, 14);
+    go_to_row(&env, 15);
     env.press(KEY_A);
     env.press(KEY_DOWN);
     env.press(KEY_RIGHT);

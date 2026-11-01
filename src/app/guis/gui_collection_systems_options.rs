@@ -560,6 +560,14 @@ fn initialize_menu(
         true,
     );
 
+    // Batocera: UPDATE GAMELISTS is in GAME SETTINGS, or here when there
+    // is no GAME SETTINGS menu
+    if super::menu_stubs::game_settings().is_none() {
+        add_entry(menu, "UPDATE GAMELISTS", 0x777777FF, false, || {
+            super::gui_menu::update_game_lists(true)
+        });
+    }
+
     // double press to remove from favorites
     let double_press_to_remove_favs = switch_for("DoublePressRemovesFromFavs");
     menu.borrow_mut().add_with_label(
