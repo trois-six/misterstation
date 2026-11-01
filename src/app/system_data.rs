@@ -324,7 +324,8 @@ impl SystemData {
                 let _ = this.root_folder.set(root.clone());
 
                 if this.populate(&root) {
-                    root.sort(&file_sorts::SORT_TYPES[0]);
+                    // Batocera: the sort remembered for the system
+                    root.sort(&file_sorts::get_system_sort_type(&this.name));
 
                     this.index_all_game_filters(&root);
 
