@@ -440,6 +440,15 @@ impl GuiComponent for GridGameListView {
         }
         self.update_info_panel();
     }
+    /// `GuiComponent::onHide`, then the info panel update of the grid's
+    /// STOPPED event when hiding stopped its scrolling (see
+    /// `ImageGridComponent::on_hide`).
+    fn on_hide(&mut self) {
+        for c in &self.simple.base.children {
+            c.borrow_mut().on_hide();
+        }
+        self.cursor_changed_hook();
+    }
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         if config.is_mapped_like("left", input) || config.is_mapped_like("right", input) {
             // GuiComponent::input

@@ -685,6 +685,15 @@ impl GuiComponent for DetailedGameListView {
     fn get_help_style(&mut self) -> HelpStyle {
         i_game_list_view::get_help_style(&self.basic.simple.theme, self.get_name())
     }
+    /// `GuiComponent::onHide`, then the info panel update of the list's
+    /// STOPPED event when hiding stopped its scrolling (see
+    /// `TextListComponent::on_hide`).
+    fn on_hide(&mut self) {
+        for c in &self.basic.simple.base.children {
+            c.borrow_mut().on_hide();
+        }
+        self.cursor_changed_hook();
+    }
     fn on_focus_lost(&mut self) {
         self.md.desc_container.borrow_mut().reset();
         self.basic.list.borrow_mut().stop_scrolling(true);
@@ -802,6 +811,34 @@ mod tests {
         v.update(75);
         assert_eq!(v.md.name.borrow().get_opacity(), 127);
         v.update(75);
+        assert_eq!(v.md.name.borrow().get_opacity(), 255);
+    }
+
+    #[test]
+    fn hiding_stops_the_scrolling_and_shows_the_game() {
+        let env = setup();
+        let files: Vec<String> = (0..20).map(|i| format!("g{i:02}.nes")).collect();
+        let files: Vec<&str> = files.iter().map(String::as_str).collect();
+        let s = add_system(&env, "nes", &files);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        v.input(&keyboard(), key("down", 1));
+        v.update(600);
+        assert!(v.basic.list.borrow().is_scrolling());
+        assert_eq!(v.md.name.borrow().get_opacity(), 0);
+
+        // hidden while held (a launch): the release never comes
+        v.on_hide();
+        // ES bug fixed: the list stopped, and the panel fades the stopped
+        // game in
+        let list = v.basic.list.clone();
+        assert_eq!(list.borrow().get_scrolling_velocity(), 0);
+        let selected = list.borrow().get_selected().get_name();
+        assert_eq!(text(&v.md.name), selected);
+        assert!(v.fades.is_animation_playing(0));
+        let cursor = list.borrow().cursor();
+        v.update(2000);
+        assert_eq!(list.borrow().cursor(), cursor);
         assert_eq!(v.md.name.borrow().get_opacity(), 255);
     }
 }

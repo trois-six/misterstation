@@ -438,6 +438,15 @@ impl GuiComponent for VideoGameListView {
     fn get_help_style(&mut self) -> HelpStyle {
         i_game_list_view::get_help_style(&self.basic.simple.theme, self.get_name())
     }
+    /// `GuiComponent::onHide`, then the info panel update of the list's
+    /// STOPPED event when hiding stopped its scrolling (see
+    /// `TextListComponent::on_hide`).
+    fn on_hide(&mut self) {
+        for c in &self.basic.simple.base.children {
+            c.borrow_mut().on_hide();
+        }
+        self.cursor_changed_hook();
+    }
     fn on_focus_lost(&mut self) {
         self.md.desc_container.borrow_mut().reset();
         self.basic.list.borrow_mut().stop_scrolling(true);

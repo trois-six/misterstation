@@ -4,7 +4,7 @@ title: Views (ViewController, SystemView, gamelist views, camera animations)
 description: How ES's ViewController, SystemView, IGameListView, ISimpleGameListView, Basic/Detailed/Video/GridGameListView, LaunchAnimation and MoveCameraAnimation map to MiSTerStation's Rust modules, with the re-entrancy design, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, views, viewcontroller, systemview, gamelist, animations, carousel]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T13:00:00Z }
 sources:
   - { id: es-vc, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp, title: ViewController.cpp }
   - { id: es-sv, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/SystemView.cpp, title: SystemView.cpp }
@@ -151,6 +151,12 @@ the type-dependent part of `renderCarousel`.
 | Removed views leave `mChildren` | when the last `shared_ptr` goes | when removed from the map | same children once the current view is reassigned |
 | `getCursor() == NULL` events in `goToStart` / `ISimpleGameListView::input` | "NULL" branches | not ported | the cursor is never null (a placeholder at least) |
 | `std::map` of views | keyed by pointer | vector sorted by address | same order, no allocation per lookup |
+
+## ES bugs fixed
+
+| ES | Symptom | Fix |
+|---|---|---|
+| Gamelist views hidden while their list scrolls (`ViewController::launch` → `onHide`) | the list kept its velocity after the game (lost release), see [gamelist components](/porting/app-components.md)[^es-vc] | the lists stop in `on_hide`; the detailed, video and grid views then run their info panel update for the list's STOPPED event, as ES's synchronous cursor callback would |
 
 ## ES quirks kept
 
