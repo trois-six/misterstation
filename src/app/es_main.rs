@@ -1415,6 +1415,8 @@ pub struct BootVideo {
     events: Option<Box<dyn EventSource>>,
     video: Rc<RefCell<crate::core::components::video_component::VideoComponent>>,
     frame_start: std::time::Instant,
+    /// Set by the video's end callback (`setOnVideoEnded`).
+    ended: Rc<std::cell::Cell<bool>>,
 }
 
 impl BootVideoHooks for BootVideo {
@@ -1437,10 +1439,7 @@ impl BootVideoHooks for BootVideo {
     }
 
     fn video_ended(&mut self) -> bool {
-        // The players loop their video like ES's (`handleLooping`) and do
-        // not report its end yet: the boot video stops on the other
-        // conditions.
-        false
+        self.ended.get()
     }
 
     fn frame(&mut self, delta_time: i32) {
@@ -1491,9 +1490,16 @@ fn play_video(cmd: &CmdLine) {
     settings::set_bool("VideoAudio", true);
 
     let video = video::create_video_component(video::VideoUse::GameList);
+    let ended = Rc::new(std::cell::Cell::new(false));
     {
         let mut vid = video.borrow_mut();
         vid.set_video(&cmd.play_video);
+        // the players report the end of the file: stop there, not loop
+        let flag = ended.clone();
+        vid.set_on_video_ended(Some(Box::new(move || {
+            flag.set(true);
+            false
+        })));
         vid.set_origin(0.5, 0.5);
         let width = renderer::get_screen_width() as f32;
         let height = renderer::get_screen_height() as f32;
@@ -1508,6 +1514,7 @@ fn play_video(cmd: &CmdLine) {
         events,
         video,
         frame_start: std::time::Instant::now(),
+        ended,
     };
     let end = boot_video_loop(&mut hooks, cmd.play_video_duration);
     log::info!("Boot video stopped: {end:?}");
