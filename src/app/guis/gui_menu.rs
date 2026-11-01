@@ -19,7 +19,7 @@ use super::gui_scraper_start::GuiScraperStart;
 use super::gui_settings::{GuiSettings, system_help_style};
 use crate::app::collection_system_manager;
 use crate::app::emulation_station::{PROGRAM_BUILT_STRING, PROGRAM_VERSION_STRING};
-use crate::app::file_data::{FileChangeType, get_sort_type_from_string};
+use crate::app::file_data::{FileChangeType, FileDataRef, get_sort_type_from_string};
 use crate::app::scrapers::scraper::get_scraper_list;
 use crate::app::system_data;
 use crate::app::views::ui_mode_controller;
@@ -175,6 +175,16 @@ impl GuiMenu {
 }
 
 /// `openScraperSettings`.
+/// `rootFolder->sort(getSortTypeFromString(rootFolder->getSortName()))`.
+///
+/// ES bug fixed: ES passes getSortName(), the root folder's name (the
+/// system's full name), not its sort description, so changing "ignore
+/// articles" re-sorted every list "name, ascending" whatever sort the user
+/// had chosen; the current sort is applied again.
+fn sort_again(root: &FileDataRef) {
+    root.sort(&get_sort_type_from_string(&root.get_sort_description()));
+}
+
 fn open_scraper_settings() {
     let mut s = GuiSettings::new("SCRAPER");
 
@@ -183,12 +193,16 @@ fn open_scraper_settings() {
     let scrapers = get_scraper_list();
 
     // Select either the first entry of the one read from the settings, just in case the scraper from settings has vanished.
-    // ES quirk: nothing is selected if it vanished; saving then fails like
-    // ES's getSelected() (std::out_of_range).
-    for it in &scrapers {
+    // ES bug fixed: ES selects nothing when the scraper vanished (a
+    // `Scraper` left by an older ES), and closing the menu then aborts on
+    // getSelected()'s std::out_of_range; the first entry is selected, as
+    // the comment above intends.
+    let scraper = settings::get_string("Scraper");
+    let vanished = !scrapers.contains(&scraper);
+    for (i, it) in scrapers.iter().enumerate() {
         scraper_list
             .borrow_mut()
-            .add(it, it.clone(), *it == settings::get_string("Scraper"));
+            .add(it, it.clone(), *it == scraper || (vanished && i == 0));
     }
 
     s.add_with_label("SCRAPE FROM", scraper_list.clone());
@@ -526,10 +540,7 @@ fn open_ui_settings() {
             for system in system_data::system_vector() {
                 //Apply sort recursively
                 let root = system.get_root_folder().clone();
-                // ES quirk: the root folder's sort name is its name (the
-                // system's full name), not a sort description, so this is
-                // "name, ascending" unless a system is named like a sort.
-                root.sort(&get_sort_type_from_string(&root.get_sort_name()));
+                sort_again(&root);
 
                 //Notify that the root folder was sorted
                 view_controller::get()
@@ -1317,6 +1328,38 @@ pub(crate) mod tests {
         assert!(file.contains("<string name=\"StartupSystem\" value=\"\" />"));
 
         system_data::with_system_vector(Vec::clear);
+        set_defaults();
+    }
+
+    #[test]
+    fn ignoring_articles_sorts_again_with_the_current_sort() {
+        let _env = Env::new();
+        let env_data = Rc::new(SystemEnvironmentData::default());
+        let snes = SystemData::new("snes", "Super Nintendo", env_data, "snes", true);
+        let root = snes.get_root_folder().clone();
+        root.sort(&get_sort_type_from_string("rating, descending"));
+        sort_again(&root);
+        // ES bug fixed: ES sorts "name, ascending" (the root's name is not a
+        // sort description)
+        assert_eq!(root.get_sort_description(), "rating, descending");
+    }
+
+    #[test]
+    fn a_vanished_scraper_selects_the_first_one() {
+        let env = Env::new();
+        set_defaults();
+        settings::set_string("Scraper", "TheArchive");
+        push_menu();
+        env.press(KEY_A);
+        with_top(|s: &GuiSettings| {
+            // ES bug fixed: ES selects nothing, and aborts when saving
+            assert_eq!(
+                options::<String>(s.menu(), 0).1,
+                vec!["ScreenScraper".to_owned()]
+            );
+        });
+        env.press(KEY_B);
+        assert_eq!(settings::get_string("Scraper"), "ScreenScraper");
         set_defaults();
     }
 
