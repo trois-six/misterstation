@@ -36,7 +36,6 @@ use crate::app::guis::gui_game_scraper::GuiGameScraper;
 use crate::app::guis::gui_gamelist_options::is_dynamic_collection;
 use crate::app::guis::gui_meta_data_ed::{Callback, GuiMetaDataEd};
 use crate::app::guis::gui_settings::{self, GuiSettings};
-use crate::app::meta_data::{MetaDataList, MetaDataType};
 use crate::app::scrapers::scraper::{ScraperSearchParams, ScraperSearchResult};
 use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::ui_mode_controller;
@@ -163,30 +162,6 @@ fn toggle_label(remove: bool, collection: &str) -> String {
         if remove { "REMOVE FROM" } else { "ADD TO" },
         string_util::to_upper(collection)
     )
-}
-
-/// `game->getMetadata().importScrappedMetadata(result.mdl)` (merge only):
-/// the scraped values replace the game's, except its own flags (favorite,
-/// hidden, kid game), its tags, the statistics (but the scraper's game
-/// id) and the media the result has none of.
-fn import_scraped_metadata(metadata: &mut MetaDataList, result: &MetaDataList) {
-    let keep = |key: &str| matches!(key, "favorite" | "hidden" | "kidgame" | "tags");
-    for decl in result.get_mdd() {
-        if decl.is_statistic || keep(decl.key) {
-            continue;
-        }
-        let value = result.get(decl.key);
-        if decl.r#type == MetaDataType::MdPath && value.is_empty() {
-            continue;
-        }
-        metadata.set(decl.key, value.to_owned());
-    }
-    for (decl, value) in result.sparse_values() {
-        if (decl.is_statistic && decl.key != "id") || keep(decl.key) {
-            continue;
-        }
-        metadata.set(decl.key, value.to_owned());
-    }
 }
 
 /// `GuiGameOptions::deleteGame(file)`: deletes the game's file(s) and its
@@ -389,7 +364,7 @@ impl State {
                 system.get_index().borrow_mut().remove_from_index(&scraped);
                 {
                     let mut metadata = scraped.metadata.borrow_mut();
-                    import_scraped_metadata(&mut metadata, &result.mdl);
+                    metadata.import_scraped_metadata(&result.mdl);
                     metadata.set_scrape_date(&settings::get_string("Scraper"), time_util::now());
                 }
                 scraped.detect_language_and_region(true);
@@ -694,7 +669,6 @@ impl GuiComponent for GuiGameOptions {
 pub(crate) mod tests {
     use super::*;
     use crate::app::guis::test_util::{self, A, B, DOWN, Fixture};
-    use crate::app::meta_data::GameMetadata;
     use crate::core::components::i_list::IListComponent;
     use crate::core::components::multi_line_menu_entry::MultiLineMenuEntry;
     use crate::core::components::text_component::TextComponent;
@@ -1019,32 +993,5 @@ pub(crate) mod tests {
         let log = fake::take_log();
         assert_eq!(log[0], "go to nes");
         assert!(log[1].starts_with("view cursor Super Mario Bros"));
-    }
-
-    #[test]
-    fn importing_scraped_metadata() {
-        let mut md = MetaDataList::new(GameMetadata);
-        md.set("name", "mine");
-        md.set("favorite", "true");
-        md.set("image", "/a.png");
-        md.set("tags", "LIKED");
-        md.set("playcount", "3");
-        let mut result = MetaDataList::new(GameMetadata);
-        result.set("name", "Scraped");
-        result.set("desc", "text");
-        result.set("playcount", "9");
-        result.set("id", "42");
-        result.set("md5", "x");
-        import_scraped_metadata(&mut md, &result);
-        assert_eq!(md.get("name"), "Scraped");
-        assert_eq!(md.get("desc"), "text");
-        // the user's flags, tags, statistics, and media kept
-        assert_eq!(md.get("favorite"), "true");
-        assert_eq!(md.get("tags"), "LIKED");
-        assert_eq!(md.get("playcount"), "3");
-        assert_eq!(md.get("image"), "/a.png");
-        assert_eq!(md.get("md5"), "");
-        // the scraper's id
-        assert_eq!(md.get("id"), "42");
     }
 }

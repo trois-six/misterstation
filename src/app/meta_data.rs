@@ -771,6 +771,157 @@ impl MetaDataList {
             .iter()
             .any(|d| d.key == name && d.xml == XmlForm::Attribute)
     }
+
+    /// Batocera's `importScrappedMetadata(source)`: merges a scraper's
+    /// result into this list, following the scraper settings (see
+    /// [`ScrapedImportRules::from_settings`]). To be called on the UI
+    /// thread.
+    pub fn import_scraped_metadata(&mut self, source: &MetaDataList) {
+        self.import_scraped_metadata_with(source, &ScrapedImportRules::from_settings());
+    }
+
+    /// [`import_scraped_metadata`](Self::import_scraped_metadata) with
+    /// explicit rules (S27, S28).
+    ///
+    /// Every key of this list (ES's, then Batocera's) takes the source's
+    /// value, except:
+    /// * the statistics (play count, hashes, emulator...) but the
+    ///   scraper's game id (`id`);
+    /// * what the user sets and no scraper gives: `kidgame`, `tags`,
+    ///   `region`, `lang`, `favorite`, `hidden`;
+    /// * the name and the description when they must not be overwritten
+    ///   (`ScrapeNames`, `ScrapeDescription` off) and are not empty;
+    /// * a media the source has none of, or that the rules exclude;
+    /// * a rating the source has none of (negative).
+    ///
+    /// A source name starting with `ZZZ(notgame)` (ScreenScraper's marker
+    /// of files that are not games) hides the game.
+    ///
+    /// Batocera bug fixed: a path key outside Batocera's media list
+    /// (`bezel`, `magazine`) was copied even when the source had none,
+    /// so scraping a game cleared the bezel or magazine the user had set.
+    /// Every path key is now kept when the source has none.
+    pub fn import_scraped_metadata_with(
+        &mut self,
+        source: &MetaDataList,
+        rules: &ScrapedImportRules,
+    ) {
+        let decls = self
+            .get_mdd()
+            .iter()
+            .chain(self.get_sparse_mdd().iter().copied());
+        for mdd in decls {
+            let key = mdd.key;
+            if mdd.is_statistic && key != "id" {
+                continue;
+            }
+
+            // Not scrapped yet / not scrapped / the user's
+            if matches!(
+                key,
+                "kidgame" | "tags" | "region" | "lang" | "favorite" | "hidden"
+            ) {
+                continue;
+            }
+
+            if key == "name" && !rules.overwrite_names && !self.get(key).is_empty() {
+                continue;
+            }
+
+            if key == "desc" && !rules.overwrite_descriptions && !self.get(key).is_empty() {
+                continue;
+            }
+
+            if mdd.r#type == MdPath
+                && (source.get(key).is_empty() || rules.excluded_media.contains(&key))
+            {
+                continue;
+            }
+
+            if key == "rating" && source.get_float(key) < 0.0 {
+                continue;
+            }
+
+            let value = source.get(key).to_owned();
+            self.set(key, value);
+        }
+
+        if source.get("name").starts_with("ZZZ(notgame)") {
+            self.set("hidden", "true");
+        }
+    }
+}
+
+/// What [`MetaDataList::import_scraped_metadata_with`] imports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScrapedImportRules {
+    /// `ScrapeNames`: the scraped name replaces a name already set.
+    pub overwrite_names: bool,
+    /// `ScrapeDescription`: the scraped description replaces one already
+    /// set.
+    pub overwrite_descriptions: bool,
+    /// The media keys never imported.
+    pub excluded_media: Vec<&'static str>,
+}
+
+impl Default for ScrapedImportRules {
+    fn default() -> Self {
+        Self {
+            overwrite_names: true,
+            overwrite_descriptions: true,
+            excluded_media: Vec::new(),
+        }
+    }
+}
+
+impl ScrapedImportRules {
+    /// Batocera's rules from the settings: `ScrapeNames`,
+    /// `ScrapeDescription`, and, with ScreenScraper as the configured
+    /// scraper, the media whose source or switch is off (`ScrapperImageSrc`,
+    /// `ScrapperThumbSrc`, `ScrapperLogoSrc`, `ScrapeVideos`, `ScrapeFanart`,
+    /// `ScrapeBoxBack`, `ScrapeTitleShot`, `ScrapeMap`, `ScrapeManual`,
+    /// `ScrapeCartridge`).
+    ///
+    /// Batocera quirk: the media exclusions apply only when ScreenScraper
+    /// is the configured scraper (the other engines give no media the
+    /// settings do not ask for).
+    pub fn from_settings() -> Self {
+        use crate::core::settings;
+
+        let mut excluded_media = Vec::new();
+        if settings::get_string("Scraper") == "ScreenScraper" {
+            let sources = [
+                ("image", "ScrapperImageSrc"),
+                ("thumbnail", "ScrapperThumbSrc"),
+                ("marquee", "ScrapperLogoSrc"),
+            ];
+            for (key, setting) in sources {
+                if settings::get_string(setting).is_empty() {
+                    excluded_media.push(key);
+                }
+            }
+            let switches = [
+                ("video", "ScrapeVideos"),
+                ("fanart", "ScrapeFanart"),
+                ("boxback", "ScrapeBoxBack"),
+                ("titleshot", "ScrapeTitleShot"),
+                ("map", "ScrapeMap"),
+                ("manual", "ScrapeManual"),
+                ("cartridge", "ScrapeCartridge"),
+            ];
+            for (key, setting) in switches {
+                if !settings::get_bool(setting) {
+                    excluded_media.push(key);
+                }
+            }
+        }
+
+        Self {
+            overwrite_names: settings::get_bool("ScrapeNames"),
+            overwrite_descriptions: settings::get_bool("ScrapeDescription"),
+            excluded_media,
+        }
+    }
 }
 
 /// C `isspace` in the "C" locale.
@@ -836,6 +987,7 @@ pub fn atof(s: &str) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::settings;
     use crate::core::utils::pugixml::XmlDocument;
     use crate::core::utils::xml_writer::Document;
 
@@ -1248,5 +1400,88 @@ mod tests {
         let node = out.child("game").unwrap();
         assert_eq!(node.child_text("image"), "~/media/x.png");
         assert_eq!(node.child_text("video"), "/elsewhere/v.mp4");
+    }
+
+    #[test]
+    fn importing_scraped_metadata() {
+        let mut md = MetaDataList::new(GameMetadata);
+        md.set("name", "mine");
+        md.set("favorite", "true");
+        md.set("image", "/a.png");
+        md.set("bezel", "/b.png");
+        md.set("tags", "LIKED");
+        md.set("playcount", "3");
+        md.set("rating", "0.8");
+        md.set("region", "eu");
+        let mut result = MetaDataList::new(GameMetadata);
+        result.set("name", "Scraped");
+        result.set("desc", "text");
+        result.set("playcount", "9");
+        result.set("id", "42");
+        result.set("md5", "x");
+        result.set("family", "Mario");
+        result.set("rating", "-1");
+        result.set("region", "us");
+        md.import_scraped_metadata_with(&result, &ScrapedImportRules::default());
+        assert_eq!(md.get("name"), "Scraped");
+        assert_eq!(md.get("desc"), "text");
+        assert_eq!(md.get("family"), "Mario");
+        // the user's flags, tags, statistics, region and media kept
+        assert_eq!(md.get("favorite"), "true");
+        assert_eq!(md.get("tags"), "LIKED");
+        assert_eq!(md.get("playcount"), "3");
+        assert_eq!(md.get("region"), "eu");
+        assert_eq!(md.get("image"), "/a.png");
+        // Batocera bug fixed: a bezel the result has none of is kept
+        assert_eq!(md.get("bezel"), "/b.png");
+        assert_eq!(md.get("md5"), "");
+        // no rating in the result
+        assert_eq!(md.get("rating"), "0.8");
+        // the scraper's id
+        assert_eq!(md.get("id"), "42");
+
+        // names and descriptions kept, excluded media, not-a-game marker
+        let rules = ScrapedImportRules {
+            overwrite_names: false,
+            overwrite_descriptions: false,
+            excluded_media: vec!["image"],
+        };
+        let mut result = MetaDataList::new(GameMetadata);
+        result.set("name", "ZZZ(notgame) Bios");
+        result.set("desc", "other");
+        result.set("image", "/new.png");
+        result.set("video", "/v.mp4");
+        result.set("rating", "0.5");
+        md.import_scraped_metadata_with(&result, &rules);
+        assert_eq!(md.get("name"), "Scraped");
+        assert_eq!(md.get("desc"), "text");
+        assert_eq!(md.get("image"), "/a.png");
+        assert_eq!(md.get("video"), "/v.mp4");
+        assert_eq!(md.get("rating"), "0.5");
+        assert_eq!(md.get("hidden"), "true");
+        // an empty name is filled even when names are kept
+        let mut empty = MetaDataList::new(GameMetadata);
+        empty.import_scraped_metadata_with(&result, &rules);
+        assert_eq!(empty.get("name"), "ZZZ(notgame) Bios");
+    }
+
+    #[test]
+    fn import_rules_from_settings() {
+        let _lock = crate::core::test_lock::lock();
+        settings::set_string("Scraper", "ScreenScraper");
+        settings::set_string("ScrapperImageSrc", "");
+        settings::set_bool("ScrapeVideos", true);
+        settings::set_bool("ScrapeNames", false);
+        let rules = ScrapedImportRules::from_settings();
+        assert!(!rules.overwrite_names);
+        assert!(rules.overwrite_descriptions);
+        assert!(rules.excluded_media.contains(&"image"));
+        assert!(!rules.excluded_media.contains(&"video"));
+        assert!(rules.excluded_media.contains(&"fanart"));
+        assert!(!rules.excluded_media.contains(&"marquee"));
+
+        // other scrapers: no media exclusion
+        settings::set_string("Scraper", "TheGamesDB");
+        assert!(ScrapedImportRules::from_settings().excluded_media.is_empty());
     }
 }
