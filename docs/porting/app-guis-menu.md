@@ -364,7 +364,9 @@ Built on the theme dialect's subsets and custom views[^batocera-theme].
 With the default settings and a RetroPie theme (carbon), the main menu is
 ES's: no hook is filled in, RetroPie themes have no menu icons, and
 SYSTEM SETTINGS needs the MiSTer mode and its option. The recorded
-baseline of `scripts/compare-screens.sh menu` holds. Expected differences
+baseline of `scripts/compare-screens.sh menu` (`ES_KEYS=F5`) holds: 73
+pixels differ by more than 2 % (SVG edges), PSNR 52.6 dB, against 85 and
+52.1 dB recorded before. Expected differences
 with ES, by design: the Kid and Kiosk main menus (UNLOCK USER INTERFACE
 MODE, INFORMATION once filled in), the entries of filled-in hooks, menu
 icons of Batocera themes, the QUIT menu's FAST SHUTDOWN SYSTEM row, and
