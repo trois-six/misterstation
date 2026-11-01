@@ -6,6 +6,10 @@
 //! ROM trees and gamelists. Skipped when the reference is not built (see
 //! `docs/es-reference.md`).
 //!
+//! ES bugs fixed (documented deviations, `docs/porting/app-data.md`): a
+//! rewritten entry keeps the elements and attributes ES does not declare,
+//! and a symlink to a sibling folder sharing a name prefix is followed.
+//!
 //! Settings and the home path are process-wide in both programs, so this
 //! file holds a single test running every scenario in turn. Each side gets
 //! its own identical copy of the trees (`<tmp>/es`, `<tmp>/rs`, written
@@ -239,6 +243,63 @@ fn random_gamelist(rng: &mut StdRng, files: &[String], dirs: &[String]) -> Strin
     out += "</gameList>\n";
     if rng.random_bool(0.05) {
         out += "<!-- trailing -->junk\n";
+    }
+    out
+}
+
+/// The porting-notes entry of the gamelist deviation.
+const KEEP_UNKNOWN_DATA: &str =
+    "app-data: ES bug fixed: a rewritten gamelist entry keeps unknown elements and attributes";
+
+/// A written gamelist without what ES drops from the entries it rewrites
+/// and MiSTerStation keeps (the `unknowntag` elements, the `id` / `source`
+/// attributes of `random_gamelist`, and in folders the game-only keys,
+/// which are not folder metadata), and without the entries left with only
+/// a path and a name (ES drops a rewritten entry holding only the default
+/// name; MiSTerStation keeps it when it has unknown data). Applied to both
+/// sides, so an unchanged entry compares the same way.
+fn without_unknown_data(xml: &str) -> String {
+    const GAME_ONLY: [&str; 5] = ["favorite", "hidden", "kidgame", "playcount", "lastplayed"];
+    let xml = xml.replace(" id=\"42\" source=\"ScreenScraper.fr\"", "");
+    let mut in_folder = false;
+    let lines: Vec<&str> = xml
+        .lines()
+        .filter(|l| {
+            match *l {
+                "\t<folder>" => in_folder = true,
+                "\t</folder>" => in_folder = false,
+                _ => {}
+            }
+            let game_only = in_folder
+                && GAME_ONLY.iter().any(|k| {
+                    l.strip_prefix("\t\t<")
+                        .and_then(|r| r.strip_prefix(k))
+                        .is_some_and(|r| r.starts_with('>') || r.starts_with(" />"))
+                });
+            *l != "\t\t<unknowntag>kept</unknowntag>" && !game_only
+        })
+        .collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        let close = match line {
+            "\t<game>" => Some("\t</game>"),
+            "\t<folder>" => Some("\t</folder>"),
+            _ => None,
+        };
+        if let Some(close) = close
+            && i + 3 < lines.len()
+            && lines[i + 1].starts_with("\t\t<path>")
+            && lines[i + 2].starts_with("\t\t<name>")
+            && lines[i + 3] == close
+        {
+            i += 4;
+            continue;
+        }
+        out += line;
+        out.push('\n');
+        i += 1;
     }
     out
 }
@@ -487,10 +548,16 @@ fn gamelists() {
             let path = system.get_gamelist_path(true);
             let ours = fs::read_to_string(&path).unwrap_or_default();
             gamelist_bytes += ours.len();
-            diff.eq(
+            let theirs = vec![es_norm(&theirs[0]), es_norm(&theirs[1])];
+            let ours = vec![rs_norm(&path), rs_norm(&ours)];
+            let deviation = theirs[0] == ours[0]
+                && without_unknown_data(&theirs[1]) == without_unknown_data(&ours[1]);
+            diff.eq_or_deviation(
                 what(&format!("updateGamelist round {round}")),
-                vec![es_norm(&theirs[0]), es_norm(&theirs[1])],
-                vec![rs_norm(&path), rs_norm(&ours)],
+                theirs,
+                ours,
+                deviation,
+                KEEP_UNKNOWN_DATA,
             );
         }
 
