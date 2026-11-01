@@ -1098,3 +1098,27 @@ fn every_label_has_a_glyph() {
         assert_eq!(missing(&cjk, &east_asian), [], "CJK font");
     }
 }
+
+#[test]
+fn invert_buttons_swaps_the_confirm_and_cancel_buttons() {
+    let (_lock, cfg, log) = setup();
+    crate::core::settings::set_bool(crate::core::input_config::INVERT_BUTTONS, true);
+    let popup = push(GuiTextEditPopupKeyboard::with_layout(
+        "name",
+        "",
+        callback(&log),
+        false,
+        &KB_US,
+    ));
+    let p = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    press(&cfg, SDLK_DOWN);
+    let prompts = popup.borrow_mut().get_help_prompts();
+    assert_eq!(prompts[0], p("b", "1"));
+    assert!(prompts.contains(&p("a", "BACK")));
+    // "b" (Backspace here) presses the key, "a" (Return) closes
+    press(&cfg, BACKSPACE);
+    assert_eq!(value(&popup), "1");
+    press(&cfg, SDLK_RETURN);
+    assert_eq!(window::get_gui_stack_size(), 0);
+    assert!(log.borrow().is_empty());
+}

@@ -34,7 +34,7 @@ use crate::core::components::text_component::TextComponent;
 use crate::core::components::text_edit_component::TextEditComponent;
 use crate::core::gui_component::{self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
-use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
+use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, button_back, button_ok};
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{
@@ -49,12 +49,6 @@ use super::gui_text_edit_popup::OkCallback;
 mod layouts;
 
 use layouts::{BUTTON_LAYER_SIZE, KANA_MARK, KEYS_PER_ROW, Layout, layout_for_language};
-
-/// The confirm button (Batocera's `BUTTON_OK`, ES's `"a"` until the
-/// confirm / cancel swap exists, feature I1).
-const BUTTON_OK: &str = "a";
-/// The cancel button (Batocera's `BUTTON_BACK`, see [`BUTTON_OK`]).
-const BUTTON_BACK: &str = "b";
 
 /// Icons of the special keys, from the icon font (FontAwesome code points,
 /// as Batocera's bundled icon font).
@@ -603,7 +597,7 @@ impl GuiComponent for KeyButton {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if config.is_mapped_to(BUTTON_OK, input) && input.value != 0 {
+        if config.is_mapped_to(button_ok(), input) && input.value != 0 {
             self.press();
             return true;
         }
@@ -671,7 +665,7 @@ impl GuiComponent for KeyButton {
             KeyKind::Shift => "SHIFTS FOR UPPER, LOWER, AND SPECIAL".to_owned(),
             KeyKind::Alt => "ALT GR".to_owned(),
         };
-        vec![(BUTTON_OK.to_owned(), help)]
+        vec![(button_ok().to_owned(), help)]
     }
 }
 
@@ -1073,7 +1067,7 @@ impl GuiComponent for GuiTextEditPopupKeyboard {
         }
 
         // pressing back when not text editing closes us
-        if config.is_mapped_to(BUTTON_BACK, input) && input.value != 0 {
+        if config.is_mapped_to(button_back(), input) && input.value != 0 {
             window::remove_gui(self.id());
             return true;
         }
@@ -1108,7 +1102,7 @@ impl GuiComponent for GuiTextEditPopupKeyboard {
         prompts.push(p("x", "RESET"));
         prompts.push(p("y", "SHIFT"));
         prompts.push(p("start", "OK"));
-        prompts.push(p(BUTTON_BACK, "BACK"));
+        prompts.push(p(button_back(), "BACK"));
         prompts.push(p("r", "SPACE"));
         prompts.push(p("l", "DELETE"));
         prompts
