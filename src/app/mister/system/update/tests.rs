@@ -441,10 +441,9 @@ fn differential_against_downloader() {
     // each accepts the other's card unchanged
     for (i, ini) in STEPS.iter().enumerate().take(2) {
         let ours_first = t.path().join(format!("x{i}/ours-then-downloader"));
-        let first = (0..=i)
-            .map(|s| run_ours(&ours_first, STEPS[s], &server))
-            .last();
-        assert!(first.is_some());
+        for step in &STEPS[..=i] {
+            run_ours(&ours_first, step, &server);
+        }
         let before = state(&ours_first);
         let log = run_downloader(&dl, &zip, &ours_first, ini, &server);
         if let Some(d) = diff(&before, &state(&ours_first), "") {
@@ -454,8 +453,8 @@ fn differential_against_downloader() {
             );
         }
         let theirs_first = t.path().join(format!("x{i}/downloader-then-ours"));
-        for s in 0..=i {
-            run_downloader(&dl, &zip, &theirs_first, STEPS[s], &server);
+        for step in &STEPS[..=i] {
+            run_downloader(&dl, &zip, &theirs_first, step, &server);
         }
         let before = state(&theirs_first);
         let report = run_ours(&theirs_first, ini, &server);

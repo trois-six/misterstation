@@ -395,11 +395,9 @@ fn folder_has_items(p: &str) -> bool {
 
 impl<'e, 'a> Run<'e, 'a> {
     fn progress_item(&mut self, text: &str) {
-        let pct = if self.out.planned == 0 {
-            0
-        } else {
-            (self.out.done * 100 / self.out.planned).min(100) as i32
-        };
+        let pct = (self.out.done * 100)
+            .checked_div(self.out.planned)
+            .map_or(0, |p| p.min(100) as i32);
         self.env.progress.item(text, pct);
     }
 
@@ -1453,6 +1451,9 @@ fn recover_from_backup_or_tmp(pkg: &PathPkg, exists: bool) {
     }
 }
 
+/// Downloader's fingerprints and the external drives' ones.
+type Fingerprints = (Option<Map>, HashMap<String, Vec<String>>);
+
 /// Runs Downloader's update for every database of `env.config`.
 pub fn run(env: &Env, paths: &StorePaths) -> Result<Report, RunError> {
     let config = env.config;
@@ -1481,7 +1482,7 @@ pub fn run(env: &Env, paths: &StorePaths) -> Result<Report, RunError> {
     let configured: Vec<String> = config.databases.iter().map(|d| d.id.clone()).collect();
     let sections = config.sorted_databases();
 
-    let mut fingerprints: Option<(Option<Map>, HashMap<String, Vec<String>>)> = None;
+    let mut fingerprints: Option<Fingerprints> = None;
     let mut local: Option<LocalStore> = None;
     let mut fetched_ok = 0usize;
     let mut fetch_errors = 0usize;

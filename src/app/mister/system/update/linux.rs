@@ -293,13 +293,9 @@ pub fn write_verified(device: &Path, offset: u64, data: &[u8]) -> io::Result<()>
     let mut r = File::open(device)?;
     // drop the buffer cache so the read comes from the device
     // (`BLKFLSBUF`; refused on regular files, which is fine)
-    #[allow(clippy::useless_conversion)]
     // SAFETY: an ioctl without argument on a descriptor we own.
     unsafe {
-        libc::ioctl(
-            std::os::fd::AsRawFd::as_raw_fd(&r),
-            0x1261u32.try_into().unwrap_or_default(),
-        );
+        libc::ioctl(std::os::fd::AsRawFd::as_raw_fd(&r), 0x1261 as _);
     }
     r.seek(SeekFrom::Start(offset))?;
     let mut back = vec![0u8; data.len()];

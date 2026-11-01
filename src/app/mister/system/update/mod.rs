@@ -414,8 +414,11 @@ pub enum Job {
 #[derive(Debug)]
 pub enum TaskResult {
     Check(Result<check::CheckReport, UpdateError>),
-    Update(Result<UpdateOutcome, UpdateError>),
+    Update(Result<Box<UpdateOutcome>, UpdateError>),
 }
+
+/// What runs on the UI thread when a task ends.
+pub type DoneCallback = Box<dyn FnOnce(&TaskResult) + Send>;
 
 /// A check or an update on its own thread.
 pub struct UpdateTask {
@@ -432,7 +435,7 @@ impl UpdateTask {
         job: Job,
         setup: Setup,
         ui: Option<UiThread>,
-        on_done: Option<Box<dyn FnOnce(&TaskResult) + Send>>,
+        on_done: Option<DoneCallback>,
     ) -> io::Result<Self> {
         let progress: Box<dyn Progress> = match &ui {
             Some(ui) => Box::new(CardProgress(ui.create_async_notification(true))),
@@ -473,7 +476,9 @@ impl UpdateTask {
                 let f = fetcher.as_deref();
                 let r = match job {
                     Job::Check => TaskResult::Check(run_check(&setup, f, progress.as_ref(), &c)),
-                    Job::Update => TaskResult::Update(run_update(&setup, f, progress.as_ref(), &c)),
+                    Job::Update => TaskResult::Update(
+                        run_update(&setup, f, progress.as_ref(), &c).map(Box::new),
+                    ),
                 };
                 progress.item("", -1);
                 drop(progress);
