@@ -23,16 +23,17 @@ use std::rc::Rc;
 use super::component_list::CursorChangedCallback;
 use super::grid_tile_component::GridTileComponent;
 use super::i_list::{CursorState, Entry, IList, IListComponent};
+use super::theme_ext;
 use crate::app::file_data::{FileDataRef, FileType};
 use crate::core::animations::LambdaAnimation;
-use crate::core::gui_component::{GuiComponent, GuiComponentBase, apply_theme_base};
+use crate::core::gui_component::{ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base};
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3, Vec4};
 use crate::core::renderer;
 use crate::core::resources::resource_manager;
 use crate::core::resources::texture_resource::TextureResource;
 use crate::core::sound::Sound;
-use crate::core::theme_data::{ThemeData, theme_flags};
+use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 
 /// `EXTRAITEMS`: tiles added before and after the visible ones (in rows or
 /// columns) to buffer texture loading.
@@ -87,6 +88,23 @@ fn idiv(a: i32, b: i32) -> i32 {
     if b == 0 { 0 } else { a / b }
 }
 
+/// Binds an `<itemTemplate>` instance to a grid entry (batocera themes):
+/// the view resolves the entry's bindings, typically with
+/// `theme_ext::update_bindings(instance, &source_of(object))`.
+pub type TemplateBinder<T> = Rc<dyn Fn(&T, &ComponentRef)>;
+
+/// An `<itemTemplate>` of a batocera theme's `imagegrid`: one instance per
+/// tile (a pool, re-bound when a tile shows another entry), drawn instead
+/// of the tile.
+struct GridTemplate<T> {
+    theme: Rc<ThemeData>,
+    element: ThemeElement,
+    /// Per tile: the entry it is bound to, whether it is the selected one,
+    /// the instance.
+    instances: Vec<(Option<i32>, bool, ComponentRef)>,
+    binder: Option<TemplateBinder<T>>,
+}
+
 /// `class ImageGridComponent<T>`.
 pub struct ImageGridComponent<T> {
     base: GuiComponentBase,
@@ -130,6 +148,9 @@ pub struct ImageGridComponent<T> {
     tiles_update_pending: Rc<Cell<bool>>,
     /// `updateTiles`' `previousTextures`, kept to reuse its buffer.
     previous_textures: Vec<Option<Rc<TextureResource>>>,
+
+    /// The `<itemTemplate>` of a batocera theme (`None` otherwise).
+    template: Option<Box<GridTemplate<T>>>,
 }
 
 impl<T: ImageGridObject + 'static> Default for ImageGridComponent<T> {
@@ -184,6 +205,48 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
 
             tiles_update_pending: Rc::new(Cell::new(false)),
             previous_textures: Vec::new(),
+            template: None,
+        }
+    }
+
+    /// Sets what binds the `<itemTemplate>` instances to the entries
+    /// (batocera themes); without one, templates show unbound values.
+    pub fn set_item_template_binder(&mut self, binder: Option<TemplateBinder<T>>) {
+        if let Some(t) = &mut self.template {
+            t.binder = binder;
+            for inst in &mut t.instances {
+                inst.0 = None;
+            }
+            self.entries_dirty = true;
+        } else if binder.is_some() {
+            log::debug!("ImageGridComponent: no item template to bind");
+        }
+    }
+
+    /// Whether the theme replaced the tiles with an `<itemTemplate>`.
+    pub fn has_item_template(&self) -> bool {
+        self.template.is_some()
+    }
+
+    /// The item template instance shown by each tile.
+    pub fn template_instances(&self) -> Vec<ComponentRef> {
+        self.template.as_ref().map_or(Vec::new(), |t| {
+            t.instances.iter().map(|i| i.2.clone()).collect()
+        })
+    }
+
+    /// Creates one template instance per tile.
+    fn build_template_instances(&mut self) {
+        let tile_size = self.tile_size;
+        let count = self.tiles.len();
+        let Some(t) = &mut self.template else {
+            return;
+        };
+        t.instances.clear();
+        for _ in 0..count {
+            if let Some(inst) = theme_ext::instantiate_template(&t.theme, &t.element, tile_size) {
+                t.instances.push((None, false, inst));
+            }
         }
     }
 
@@ -488,6 +551,10 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                 self.tiles.push(tile);
             }
         }
+
+        if self.template.is_some() {
+            self.build_template_instances();
+        }
     }
 
     /// `updateTiles(allowAnimation = true, updateSelectedState = true)`.
@@ -560,6 +627,11 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
 
             tile.reset();
             tile.set_visible(false);
+            if let Some(t) = &mut self.template {
+                if let Some(inst) = t.instances.get_mut(tile_pos as usize) {
+                    inst.0 = None;
+                }
+            }
         } else {
             let entry = &self.list.entries[img_pos as usize];
             let tile = &mut self.tiles[tile_pos as usize];
@@ -593,6 +665,27 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                     );
                 } else {
                     tile.set_selected(img_pos == cursor, allow_animation, None, false);
+                }
+            }
+
+            // the template instance of the tile: bound once per entry,
+            // `activate` / `deactivate` on selection changes
+            if let Some(t) = &mut self.template {
+                if let Some(inst) = t.instances.get_mut(tile_pos as usize) {
+                    if inst.0 != Some(img_pos) {
+                        inst.0 = Some(img_pos);
+                        if let Some(binder) = &t.binder {
+                            binder(&self.list.entries[img_pos as usize].object, &inst.2);
+                        }
+                    }
+                    let selected = img_pos == cursor;
+                    if selected != inst.1 {
+                        inst.1 = selected;
+                        theme_ext::play_storyboard(
+                            &inst.2,
+                            if selected { "activate" } else { "deactivate" },
+                        );
+                    }
                 }
             }
         }
@@ -745,6 +838,11 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         for tile in &mut self.tiles {
             tile.update(delta_time);
         }
+        if let Some(t) = &self.template {
+            for inst in &t.instances {
+                inst.2.borrow_mut().update(delta_time);
+            }
+        }
     }
 
     /// ES quirk: the transform is `getTransform() * parentTrans` (reversed)
@@ -789,6 +887,38 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         );
 
         renderer::push_clip_rect(pos, clip_size);
+
+        if let Some(t) = &self.template {
+            // batocera `<itemTemplate>`: the instances replace the tiles
+            let half = self.tile_size / 2.0;
+            let mut selected = None;
+            for (i, tile) in self.tiles.iter().enumerate() {
+                let Some(inst) = t.instances.get(i) else {
+                    continue;
+                };
+                if !tile.is_visible() || inst.0.is_none() {
+                    continue;
+                }
+                if inst.1 {
+                    selected = Some(i);
+                    continue;
+                }
+                let p = tile.get_position();
+                let mut it = tile_trans;
+                it.translate(Vec3::new(p.x - half.x, p.y - half.y, 0.0));
+                inst.2.borrow_mut().render(&it);
+            }
+            renderer::pop_clip_rect();
+            if let Some(i) = selected {
+                let p = self.tiles[i].get_position();
+                let mut it = tile_trans;
+                it.translate(Vec3::new(p.x - half.x, p.y - half.y, 0.0));
+                t.instances[i].2.borrow_mut().render(&it);
+            }
+            self.list_render_title_overlay(&trans);
+            self.base.render_children(&trans);
+            return;
+        }
 
         // Render all the tiles but the selected one
         let mut selected_tile = None;
@@ -920,6 +1050,19 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
             if elem.has("scrollSound") {
                 self.scroll_sound = elem.get_string("scrollSound").to_owned();
+            }
+
+            // batocera `<itemTemplate>`: replaces the tile drawing
+            let binder = self.template.take().and_then(|t| t.binder);
+            if theme.is_batocera() {
+                if let Some(template) = elem.item_template() {
+                    self.template = Some(Box::new(GridTemplate {
+                        theme: theme.clone(),
+                        element: template.clone(),
+                        instances: Vec::new(),
+                        binder,
+                    }));
+                }
             }
         }
 
@@ -1066,6 +1209,55 @@ mod tests {
 
     fn frame(g: &mut Grid, ms: i32) {
         g.update(ms);
+    }
+
+    /// A batocera theme's item template replaces the tiles: one pooled
+    /// instance per tile, bound once per shown entry.
+    #[test]
+    fn item_templates_replace_the_tiles() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        crate::core::components::register_theme_extras();
+        let rec = Recorder::install(1280, 720);
+        let (dir, paths) = images(3);
+        let mut g = Grid::new();
+        for (i, p) in paths.iter().enumerate() {
+            g.add(
+                &format!("game {i}"),
+                p.to_str().unwrap(),
+                Obj {
+                    id: i as i32,
+                    folder: false,
+                },
+            );
+        }
+        let theme = test_util::theme_batocera(
+            r#"<view name="grid">
+                <imagegrid name="gamegrid">
+                    <margin>0 0</margin><size>0.4 0.4</size>
+                    <itemTemplate>
+                        <text name="label"><text>x</text></text>
+                    </itemTemplate>
+                </imagegrid>
+                <gridtile name="default"><size>0.1 0.1</size></gridtile>
+            </view>"#,
+        );
+        let bound = Rc::new(RefCell::new(Vec::new()));
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        assert!(g.has_item_template());
+        assert_eq!(g.template_instances().len(), g.tiles().len());
+        let b = bound.clone();
+        g.set_item_template_binder(Some(Rc::new(move |o: &Obj, _: &ComponentRef| {
+            b.borrow_mut().push(o.id)
+        })));
+        g.render(&Transform::IDENTITY);
+        assert_eq!(*bound.borrow(), vec![0, 1, 2]);
+        let cmds = rec.frame();
+        assert!(!cmds.is_empty(), "the instances are drawn");
+        // the same entries are not bound again
+        g.render(&Transform::IDENTITY);
+        assert_eq!(bound.borrow().len(), 3);
+        drop(dir);
     }
 
     #[test]
