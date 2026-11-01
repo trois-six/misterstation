@@ -631,7 +631,6 @@ dependencies = [
  "pkg-config",
  "rand",
  "resvg",
- "roxmltree",
  "sdl2",
  "tempfile",
  "ureq",
