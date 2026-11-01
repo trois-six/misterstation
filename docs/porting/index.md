@@ -51,4 +51,5 @@
 # MiSTer integration
 
 * [MiSTer system integration foundations](mister-system.md) - API, cost and Main_MiSTer behaviors reproduced by the foundations of the native MiSTer Linux system menus (worker, read-write root, atomic writer, system information, MiSTer.ini parser, network status).
+* [MiSTer services, security, network shares and persistence](mister-system-services.md) - Backend APIs of the MiSTer system menus for SSH, FTP and Samba, the root and Samba passwords, the neutral security page, CIFS shares from cifs_mount.ini and the settings re-applied after Linux updates.
 * [MiSTer integration porting notes](mister.md) - API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.

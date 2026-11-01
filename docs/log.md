@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [MiSTer services, security, network shares and persistence notes](/porting/mister-system-services.md).
 * **Creation**: Added the [Batocera file data and launch notes](/porting/batocera-launch.md).
 * **Creation**: Added the [Batocera reference data and ROM hasher notes](/porting/batocera-data.md).
 * **Creation**: Added the [Batocera systems notes](/porting/batocera-systems.md).
