@@ -255,11 +255,7 @@ impl SystemScreenSaver {
             })
             .unwrap_or_default();
         let first = LAST_INDEX.load(Ordering::SeqCst);
-        let probes: Vec<MediaProbe> = files
-            .iter()
-            .skip(first)
-            .map(|f| MediaProbe::of(f))
-            .collect();
+        let probes: Vec<MediaProbe> = files.iter().skip(first).map(MediaProbe::of).collect();
         let total = files.len();
         drop(files);
         let exit = self.exit.clone();
