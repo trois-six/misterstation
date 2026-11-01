@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [main menu and settings menus porting notes](/porting/app-guis-menu.md); closed the `_OMX_` settings item of the backlog.
 * **Creation**: Added the [main program and screensaver porting notes](/porting/app-main.md); closed the main-loop items of the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [collections porting notes](/porting/app-collections.md); updated the data model notes and features.
 * **Creation**: Added the [Batocera fork analysis](/research/batocera/report.md).

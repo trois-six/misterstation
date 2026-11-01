@@ -72,7 +72,6 @@ sources:
 
 | Gap | ES behavior | Fix |
 |---|---|---|
-| `omxplayer` builds lack ES's `_OMX_` setting defaults[^core-video] | `ScreenSaverOmxPlayer` on and the `Subtitle*` settings | Add them to `settings.rs` under the `omxplayer` feature |
 
 # Input (CEC)
 
