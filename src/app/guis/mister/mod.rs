@@ -7,5 +7,13 @@
 pub mod bluetooth;
 pub mod controllers;
 pub(crate) mod countries;
+pub mod date_time;
+pub mod info;
+pub mod ini_settings;
 pub(crate) mod live;
 pub mod network;
+pub mod security;
+pub mod services;
+pub mod storage;
+pub mod system_screen;
+pub mod updates;
