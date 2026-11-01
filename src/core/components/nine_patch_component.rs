@@ -74,6 +74,7 @@ impl NinePatchComponent {
     /// `updateColors`.
     fn update_colors(&mut self) {
         let edge_color = convert_color(self.edge_color);
+        let center_color = convert_color(self.center_color);
 
         // ES dereferences a NULL mVertices here when the texture is
         // missing; nothing to color then.
@@ -85,8 +86,13 @@ impl NinePatchComponent {
             v.col = edge_color;
         }
 
-        // ES quirk: `for(int i = 6*4; i < 6; ++i)` never runs, so the center
-        // color is never applied and the center slice uses the edge color.
+        // ES bug fixed: ES's `for(int i = 6*4; i < 6; ++i)` never runs, so
+        // the center slice kept the edge color (and the gridtile
+        // `backgroundCenterColor` of THEMES.md did nothing). The loop over
+        // the 6 vertices of the center slice (the 5th) is the intended one.
+        for v in &mut vertices[6 * 4..6 * 4 + 6] {
+            v.col = center_color;
+        }
     }
 
     /// `buildVertices`.
@@ -275,5 +281,32 @@ impl GuiComponent for NinePatchComponent {
         if properties & PATH != 0 && elem.has("path") {
             self.set_image_path(elem.get_string("path"));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn center_color_applies_to_the_center_slice() {
+        let _lock = crate::core::test_lock::lock();
+        crate::core::components::test_util::screen();
+        let mut n = NinePatchComponent::new_ex(":/frame.png", 0x112233FF, 0x445566FF);
+        n.set_size(100.0, 100.0);
+        let cols = |n: &NinePatchComponent| n.vertices().unwrap().map(|v| v.col);
+        let edge = convert_color(0x112233FF);
+        let center = convert_color(0x445566FF);
+        // ES bug fixed: the 5th slice (vertices 24..30) is the center
+        for (i, col) in cols(&n).into_iter().enumerate() {
+            let expected = if (24..30).contains(&i) { center } else { edge };
+            assert_eq!(col, expected, "vertex {i}");
+        }
+        n.set_center_color(0x778899FF);
+        assert_eq!(cols(&n)[24], convert_color(0x778899FF));
+        assert_eq!(cols(&n)[23], edge);
+        n.set_edge_color(0xAABBCCFF);
+        assert_eq!(cols(&n)[0], convert_color(0xAABBCCFF));
+        assert_eq!(cols(&n)[29], convert_color(0x778899FF));
     }
 }

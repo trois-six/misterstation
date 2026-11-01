@@ -137,8 +137,9 @@ without `window::init()` (tools, tests) calls
 
 | ES | Symptom | Fix |
 |---|---|---|
-| `SliderComponent::input` (`SliderComponent.cpp:22-43`) | returns `true` for left/right **releases** too; a hat release "is" every direction of the hat (`InputConfig::isMappedTo`), so a d-pad hat release on a slider row never reached `ComponentList`, which kept scrolling to the end of the menu (and the power saver stayed off) | return `input.value != 0`, after the repeat state is reset |
+| `SliderComponent::input` (`SliderComponent.cpp:22-43`) | returns `true` for left/right **releases** too; a hat release "is" every direction of the hat (`InputConfig::isMappedTo`), so a d-pad hat release on a slider row never reached `ComponentList`, which kept scrolling to the end of the menu (and the power saver stayed off)[^es-slider] | return `input.value != 0`, after the repeat state is reset |
 | `SliderComponent::onValueChanged` (`SliderComponent.cpp:134`) | the knob is placed at `(mValue + mMin) / mMax` of the line: with a minimum above 0 (video screensaver swap 10-1000 s, omxplayer font size 1-64, slideshow 1-60 s) it never reaches the far left and goes past the end of the line at the maximum[^es-slider] | `(value - min) / (max - min)`, as the constructor documents (minimum far left, maximum far right); sliders starting at 0 are unchanged |
+| `NinePatchComponent::updateColors` (`NinePatchComponent.cpp:31-32`) | `for(int i = 6*4; i < 6; ++i)` never runs, so the center slice keeps the edge color: `setCenterColor`, and the gridtile `backgroundCenterColor` documented in THEMES.md, do nothing[^es-ninepatch] | color the 6 vertices of the center (5th) slice with the center color; nine-patches whose two colors are equal (every ES GUI) are unchanged |
 
 ## ES quirks kept
 
@@ -155,8 +156,6 @@ without `window::init()` (tools, tests) calls
 * Crop setters don't rebuild the vertices; a `setMinSize` crop stays after
   switching back to `setResize`.
 * `ImageComponent::setOpacity` doesn't propagate to children.
-* `NinePatchComponent::updateColors`'s center loop never runs: the center
-  uses the edge color[^es-ninepatch].
 * `TextComponent::onTextChanged` builds the cache with the component
   opacity as alpha, not the color's alpha[^es-text].
 * `AnimatedImageComponent::update` subtracts the duration of the frame it

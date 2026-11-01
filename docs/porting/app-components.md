@@ -4,7 +4,7 @@ title: Gamelist components (TextListComponent, RatingComponent, GridTileComponen
 description: How ES's TextListComponent, RatingComponent, GridTileComponent and ImageGridComponent map to MiSTerStation's Rust modules, with the generic API the views use, the quirks kept and the deliberate differences.
 tags: [porting, es-app, es-core, components, textlist, rating, imagegrid, gridtile]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T04:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
 sources:
   - { id: es-textlist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h, title: TextListComponent.h }
   - { id: es-rating, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/RatingComponent.cpp, title: RatingComponent.cpp }
@@ -117,6 +117,12 @@ synchronous `setImage` like ES (dynamic textures; the views use
 | Rating `setValue` with no number | `std::stof` throws, ES terminates | logs an error, value 0 | no crash on a bad gamelist value |
 | Rating `setValue` out of `float` range | `std::stof` throws | `strtof`'s result, clamped to [0, 1] | same |
 
+## ES bugs fixed
+
+| ES | Symptom | Fix |
+|---|---|---|
+| GridTile background (`GridTileComponent.cpp:57`, through `NinePatchComponent::updateColors`) | the `backgroundCenterColor` of the `default` / `selected` gridtiles (THEMES.md) is never drawn: the center of the tile background keeps the edge color[^es-gridtile] | fixed in the nine-patch (see [base components](/porting/core-components-base.md)); themes that set only `backgroundColor`, or equal center and edge colors, are unchanged |
+
 ## ES quirks kept
 
 * TextList: `render` ignores `isVisible()`; a negative viewport top renders
@@ -136,8 +142,7 @@ synchronous `setImage` like ES (dynamic textures; the views use
   `element` / `properties` and reads the `default` / `selected` gridtiles
   of the view; the selected size, padding, background image and corner
   size are reset from the default ones before the `selected` element is
-  applied; `mAnimPosition` is written and never read; the background's
-  center color is never applied (nine-patch quirk).
+  applied; `mAnimPosition` is written and never read.
 * ImageGrid: `render` uses `getTransform() * parentTrans`, ignores
   `isVisible()` and draws the selected tile after popping the clip rect;
   `applyTheme`'s SIZE-only second pass resets the z-index to the default
