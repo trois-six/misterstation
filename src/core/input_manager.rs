@@ -47,6 +47,7 @@ use super::cec_input;
 use super::input_config::{DEVICE_CEC, DEVICE_KEYBOARD, Input, InputConfig, InputType};
 use super::platform;
 use super::scripting;
+use super::test_lock;
 use super::utils::file_system_util;
 use super::utils::xml_writer::Document;
 use super::window;
@@ -724,6 +725,7 @@ static THREAD_EVENTS: Mutex<VecDeque<Event>> = Mutex::new(VecDeque::new());
 
 /// `SDL_PushEvent` from any thread (libCEC's key press callback).
 pub fn push_event_from_any_thread(ev: Event) {
+    test_lock::assert_held("input_manager::push_event_from_any_thread");
     THREAD_EVENTS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -732,10 +734,26 @@ pub fn push_event_from_any_thread(ev: Event) {
 
 /// The oldest event [`push_event_from_any_thread`] queued.
 fn pop_thread_event() -> Option<Event> {
+    // in tests, the queue belongs to the test holding the test lock (its
+    // events must not be stolen by the tests polling in parallel)
+    #[cfg(test)]
+    if !test_lock::held() {
+        return None;
+    }
     THREAD_EVENTS
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .pop_front()
+}
+
+/// Empties the queue of [`push_event_from_any_thread`] (the test lock,
+/// when released).
+#[cfg(test)]
+pub(crate) fn clear_thread_events() {
+    THREAD_EVENTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
 }
 
 /// `SDL_GetModState`.

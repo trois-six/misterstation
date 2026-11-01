@@ -501,6 +501,7 @@ mod tests {
 
     #[test]
     fn autosize_fits_one_line() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         let t = text("Hello");
         assert_eq!(t.get_size(), f.size_text("Hello", 1.5));
@@ -513,6 +514,7 @@ mod tests {
 
     #[test]
     fn fixed_width_wraps_and_grows_vertically() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         let mut t = text("one two three four five six");
         t.set_size(100.0, 0.0);
@@ -526,6 +528,7 @@ mod tests {
 
     #[test]
     fn one_liner_is_abbreviated() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         let line_height = f.get_height(1.5);
         let mut t = text("A rather long title that will not fit\nsecond line");
@@ -552,6 +555,7 @@ mod tests {
 
     #[test]
     fn uppercase_changes_the_cache_not_the_value() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         let mut t = text("hello");
         t.set_uppercase(true);
@@ -561,6 +565,7 @@ mod tests {
 
     #[test]
     fn opacity_scales_color_alpha() {
+        let _lock = crate::core::test_lock::lock();
         let mut t = text("x");
         t.set_color(0xFF000080);
         t.set_opacity(128);
@@ -579,6 +584,7 @@ mod tests {
 
     #[test]
     fn cache_alpha_is_the_component_opacity() {
+        let _lock = crate::core::test_lock::lock();
         // ES quirk: onTextChanged builds the cache with mOpacity as alpha
         let mut t = TextComponent::with_text("x", font(), 0x11223380, Alignment::Left);
         t.set_text("y");
@@ -644,6 +650,7 @@ mod tests {
 
     #[test]
     fn theme_properties() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let theme = test_util::theme(
             r#"<view name="detailed">
@@ -678,6 +685,7 @@ mod tests {
 
     #[test]
     fn text_provider_plays_the_derived_on_text_changed() {
+        let _lock = crate::core::test_lock::lock();
         let mut t = text("ignored");
         t.set_text_provider(Some(Box::new(|| "from provider".to_owned())));
         t.on_text_changed();

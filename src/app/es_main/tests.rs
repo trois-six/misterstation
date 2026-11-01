@@ -12,7 +12,7 @@ use crate::core::utils::file_system_util::test_home_lock;
 /// Settings the command line may change, restored on drop; also holds the
 /// settings lock.
 struct SettingsGuard {
-    _lock: std::sync::MutexGuard<'static, ()>,
+    _lock: crate::core::test_lock::TestLock,
     ints: Vec<(&'static str, i32)>,
     bools: Vec<(&'static str, bool)>,
     strings: Vec<(&'static str, String)>,

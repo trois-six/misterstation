@@ -240,6 +240,7 @@ mod tests {
 
     #[test]
     fn size_text_and_help() {
+        let _lock = crate::core::test_lock::lock();
         crate::core::components::test_util::screen();
         let b = ButtonComponent::new("ok", "", None);
         assert_eq!(b.get_text(), "OK");
@@ -263,6 +264,7 @@ mod tests {
 
     #[test]
     fn a_presses_when_enabled() {
+        let _lock = crate::core::test_lock::lock();
         crate::core::components::test_util::screen();
         let count = Rc::new(Cell::new(0));
         let c = count.clone();

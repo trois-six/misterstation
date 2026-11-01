@@ -702,7 +702,7 @@ pub(crate) mod tests {
     /// Sets a temporary home (the constructor creates
     /// `~/.emulationstation/tmp`) and holds the settings lock.
     pub(crate) struct TestEnv {
-        _lock: std::sync::MutexGuard<'static, ()>,
+        _lock: crate::core::test_lock::TestLock,
         _dir: tempfile::TempDir,
     }
 

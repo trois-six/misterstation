@@ -236,6 +236,7 @@ mod tests {
 
     #[test]
     fn bundled_resources_are_found_through_the_cwd() {
+        let _lock = crate::core::test_lock::lock();
         // `cargo test` runs in the repository root, which has resources/.
         let path = get_resource_path(":/mamenames.xml");
         assert!(path.ends_with("/resources/mamenames.xml"), "{path}");

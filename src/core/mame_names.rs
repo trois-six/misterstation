@@ -8,6 +8,7 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::core::resources::resource_manager;
+use crate::core::test_lock;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 
@@ -35,6 +36,7 @@ fn instance() -> MutexGuard<'static, Option<MameNames>> {
 
 /// `MameNames::init`.
 pub fn init() {
+    test_lock::assert_held("mame_names::init");
     let mut instance = instance();
     if instance.is_none() {
         *instance = Some(MameNames::new());
@@ -43,6 +45,7 @@ pub fn init() {
 
 /// `MameNames::deinit`.
 pub fn deinit() {
+    test_lock::assert_held("mame_names::deinit");
     *instance() = None;
 } // deinit
 
@@ -218,6 +221,7 @@ mod tests {
 
     #[test]
     fn lookups_on_bundled_resources() {
+        let _lock = crate::core::test_lock::lock();
         // `cargo test` runs in the repository root, which has resources/.
         let names = MameNames::new();
         assert!(names.name_pairs.len() > 1000);
@@ -231,6 +235,7 @@ mod tests {
 
     #[test]
     fn global_functions() {
+        let _lock = crate::core::test_lock::lock();
         init();
         assert!(is_bios("3dobios"));
         assert_eq!(get_real_name("005"), "005");

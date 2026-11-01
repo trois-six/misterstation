@@ -83,6 +83,7 @@ mod tests {
 
     #[test]
     fn defaults_follow_the_screen_size() {
+        let _lock = crate::core::test_lock::lock();
         crate::core::components::test_util::screen();
         let style = HelpStyle::new();
         let (w, h) = (
@@ -101,6 +102,7 @@ mod tests {
 
     #[test]
     fn missing_element_keeps_defaults() {
+        let _lock = crate::core::test_lock::lock();
         crate::core::components::test_util::screen();
         let mut style = HelpStyle::new();
         let before = style.position;
@@ -110,6 +112,7 @@ mod tests {
 
     #[test]
     fn helpsystem_element() {
+        let _lock = crate::core::test_lock::lock();
         crate::core::components::test_util::screen();
         let theme = crate::core::components::test_util::theme(
             r#"<view name="system">

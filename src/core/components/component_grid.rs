@@ -658,6 +658,7 @@ mod tests {
 
     #[test]
     fn auto_sizes_share_the_free_space() {
+        let _lock = crate::core::test_lock::lock();
         let mut grid = ComponentGrid::new(Vec2i::new(4, 2));
         grid.set_size(200.0, 100.0);
         grid.set_col_width_perc(0, 0.25, true);
@@ -692,6 +693,7 @@ mod tests {
 
     #[test]
     fn navigation_skips_non_focusable_cells_and_spreads() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut grid = ComponentGrid::new(Vec2i::new(3, 3));
         grid.set_size(300.0, 300.0);
@@ -760,6 +762,7 @@ mod tests {
 
     #[test]
     fn spanning_cell_is_not_reselected() {
+        let _lock = crate::core::test_lock::lock();
         let mut grid = ComponentGrid::new(Vec2i::new(3, 1));
         grid.set_size(300.0, 100.0);
         let wide = probe();
@@ -783,6 +786,7 @@ mod tests {
 
     #[test]
     fn update_types_and_remove_entry() {
+        let _lock = crate::core::test_lock::lock();
         let mut grid = ComponentGrid::new(Vec2i::new(3, 1));
         let always = probe();
         let selected = probe();
@@ -843,6 +847,7 @@ mod tests {
 
     #[test]
     fn help_prompts_add_the_free_directions() {
+        let _lock = crate::core::test_lock::lock();
         let mut grid = ComponentGrid::new(Vec2i::new(2, 2));
         let a = probe();
         grid.set_entry(a.clone(), Vec2i::new(0, 0), true, true);

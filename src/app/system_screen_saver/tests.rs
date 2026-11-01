@@ -424,4 +424,7 @@ fn new_registers_with_the_window_and_creates_the_title_folder() {
     assert!(std::path::Path::new(&get_title_folder()).is_dir());
     assert!(!std::path::Path::new(&get_title_path()).exists());
     assert!(!ss.borrow_mut().is_screen_saver_active());
+    // drop it under the test lock, not with the window at thread exit (its
+    // destructor removes the title file of the current home)
+    window::with(|w| w.screen_saver = None);
 }

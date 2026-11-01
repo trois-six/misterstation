@@ -304,6 +304,7 @@ mod tests {
 
     #[test]
     fn defaults_to_half_and_five_stars_of_64px() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let r = RatingComponent::new();
         assert_eq!(r.get_size(), Vec2::new(320.0, 64.0));
@@ -319,6 +320,7 @@ mod tests {
 
     #[test]
     fn values_map_to_filled_width_and_clamp() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut r = RatingComponent::new();
         r.set_value("0.7");
@@ -346,6 +348,7 @@ mod tests {
 
     #[test]
     fn size_derives_the_missing_axis() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut r = RatingComponent::new();
         r.set_size(0.0, 32.0);
@@ -361,6 +364,7 @@ mod tests {
 
     #[test]
     fn color_shift_and_opacity_scale_alpha() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut r = RatingComponent::new();
         r.set_color_shift(0xFF000080);
@@ -374,6 +378,7 @@ mod tests {
 
     #[test]
     fn a_adds_a_star_and_wraps_to_zero() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let cfg = keyboard();
         let mut r = RatingComponent::new();
@@ -395,6 +400,7 @@ mod tests {
 
     #[test]
     fn theme_sets_color_and_textures() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let theme = test_util::theme(
             r#"<view name="detailed">
@@ -424,6 +430,7 @@ mod tests {
 
     #[test]
     fn renders_unfilled_then_filled() {
+        let _lock = crate::core::test_lock::lock();
         let rec = Recorder::install(1280, 720);
         let mut r = RatingComponent::new();
         r.set_position(10.0, 20.0, 0.0);

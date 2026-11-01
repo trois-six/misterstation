@@ -1053,6 +1053,7 @@ mod tests {
 
     #[test]
     fn defaults() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let g = Grid::new();
         assert_eq!(g.get_size(), Vec2::new(1280.0, 720.0) * 0.8);
@@ -1067,6 +1068,7 @@ mod tests {
 
     #[test]
     fn vertical_layout_with_extra_rows() {
+        let _lock = crate::core::test_lock::lock();
         let (g, _dir) = grid(10, "");
         assert_eq!(g.get_size(), Vec2::new(512.0, 288.0));
         assert_eq!(g.tile_size(), Vec2::new(128.0, 72.0));
@@ -1093,6 +1095,7 @@ mod tests {
 
     #[test]
     fn horizontal_layout_with_extra_columns() {
+        let _lock = crate::core::test_lock::lock();
         let (g, _dir) = grid(6, "<scrollDirection>horizontal</scrollDirection>");
         assert_eq!(g.grid_dimension(), Vec2i::new(8, 4));
         assert_eq!(g.tiles().len(), 32);
@@ -1128,6 +1131,7 @@ mod tests {
 
     #[test]
     fn partial_rows_and_grid_sizes() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         for (size, dim, partial) in [
             ("0.4 0.4", Vec2i::new(4, 8), false),
@@ -1145,6 +1149,7 @@ mod tests {
 
     #[test]
     fn cursor_moves_scroll_the_rows_and_reuse_tiles() {
+        let _lock = crate::core::test_lock::lock();
         let (mut g, _dir) = grid(40, "");
         let ids: Vec<_> = g.tiles().iter().map(|t| t.id()).collect();
         let cfg = keyboard();
@@ -1186,6 +1191,7 @@ mod tests {
 
     #[test]
     fn camera_animates_while_scrolling() {
+        let _lock = crate::core::test_lock::lock();
         let (mut g, _dir) = grid(40, "");
         g.set_cursor_index(4);
         frame(&mut g, 250);
@@ -1216,6 +1222,7 @@ mod tests {
 
     #[test]
     fn interrupted_animation_updates_tiles_at_once() {
+        let _lock = crate::core::test_lock::lock();
         let (mut g, _dir) = grid(40, "");
         g.set_cursor_index(12);
         frame(&mut g, 100);
@@ -1232,6 +1239,7 @@ mod tests {
 
     #[test]
     fn without_animation_tiles_update_immediately() {
+        let _lock = crate::core::test_lock::lock();
         let (mut g, _dir) = grid(40, "<animate>false</animate>");
         assert!(!g.animate);
         let calls = Rc::new(RefCell::new(Vec::new()));
@@ -1248,6 +1256,7 @@ mod tests {
 
     #[test]
     fn cursor_callback_on_stop_without_move() {
+        let _lock = crate::core::test_lock::lock();
         let (mut g, _dir) = grid(10, "");
         let calls = Rc::new(RefCell::new(Vec::new()));
         let c = calls.clone();
@@ -1266,6 +1275,7 @@ mod tests {
 
     #[test]
     fn center_selection_and_scroll_loop() {
+        let _lock = crate::core::test_lock::lock();
         let (mut g, _dir) = grid(
             20,
             "<centerSelection>true</centerSelection><scrollLoop>true</scrollLoop>",
@@ -1311,6 +1321,7 @@ mod tests {
 
     #[test]
     fn highest_scroll_tier_hides_tiles() {
+        let _lock = crate::core::test_lock::lock();
         let (mut g, _dir) = grid(10, "");
         g.list.scroll_tier = 3;
         g.update_tiles(true, true);
@@ -1326,6 +1337,7 @@ mod tests {
 
     #[test]
     fn missing_images_use_the_default_textures() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let dir = tempfile::tempdir().unwrap();
         let folder_png = dir.path().join("folder.png");
@@ -1383,6 +1395,7 @@ mod tests {
 
     #[test]
     fn theme_properties() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut g = Grid::new();
         let theme = grid_theme(
@@ -1427,6 +1440,7 @@ mod tests {
 
     #[test]
     fn theme_without_default_gridtile_builds_tiles() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut g = Grid::new();
         let theme = test_util::theme(
@@ -1442,6 +1456,7 @@ mod tests {
 
     #[test]
     fn renders_clipped_tiles_then_the_selected_one() {
+        let _lock = crate::core::test_lock::lock();
         let rec = Recorder::install(1280, 720);
         let (mut g, _dir) = grid(3, "");
         g.set_position(100.0, 50.0, 0.0);

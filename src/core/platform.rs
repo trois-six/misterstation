@@ -9,6 +9,8 @@ use std::ffi::CString;
 use std::os::unix::fs::OpenOptionsExt;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
+use super::test_lock;
+
 /// `enum QuitMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(i32)]
@@ -61,6 +63,7 @@ pub fn run_system_command(cmd_utf8: &str) -> i32 {
 /// `quitES(mode = QUIT)`: records the mode and requests the main loop to
 /// quit (ES pushes `SDL_QUIT`).
 pub fn quit_es(mode: QuitMode) -> i32 {
+    test_lock::assert_held("platform::quit_es");
     QUIT_MODE.store(mode as i32, Ordering::SeqCst);
     QUIT_EVENT_PENDING.store(true, Ordering::SeqCst);
     0
@@ -69,11 +72,13 @@ pub fn quit_es(mode: QuitMode) -> i32 {
 /// Consumes the quit event pushed by [`quit_es`] (`SDL_PollEvent`
 /// returning that `SDL_QUIT`).
 pub fn take_pushed_quit_event() -> bool {
+    test_lock::assert_held("platform::take_pushed_quit_event");
     QUIT_EVENT_PENDING.swap(false, Ordering::SeqCst)
 }
 
 /// The mode recorded by the last [`quit_es`].
 pub fn get_quit_mode() -> QuitMode {
+    test_lock::assert_read("platform::get_quit_mode");
     QuitMode::from_i32(QUIT_MODE.load(Ordering::SeqCst))
 }
 
@@ -113,6 +118,24 @@ pub fn process_quit_mode() {
     }
 }
 
+/// The quit request, saved and restored by the test lock.
+#[cfg(test)]
+pub(crate) type TestState = (i32, bool);
+
+#[cfg(test)]
+pub(crate) fn test_state() -> TestState {
+    (
+        QUIT_MODE.load(Ordering::SeqCst),
+        QUIT_EVENT_PENDING.load(Ordering::SeqCst),
+    )
+}
+
+#[cfg(test)]
+pub(crate) fn restore_test_state((mode, pending): TestState) {
+    QUIT_MODE.store(mode, Ordering::SeqCst);
+    QUIT_EVENT_PENDING.store(pending, Ordering::SeqCst);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,6 +150,7 @@ mod tests {
 
     #[test]
     fn quit_event() {
+        let _lock = crate::core::test_lock::lock();
         assert!(!take_pushed_quit_event());
         assert_eq!(quit_es(QuitMode::Quit), 0);
         assert_eq!(get_quit_mode(), QuitMode::Quit);

@@ -630,6 +630,7 @@ mod tests {
 
     #[test]
     fn defaults_follow_the_screen() {
+        let _lock = crate::core::test_lock::lock();
         let t = tile();
         assert_eq!(
             GridTileComponent::get_default_tile_size(),
@@ -661,6 +662,7 @@ mod tests {
 
     #[test]
     fn selecting_without_animation_zooms_at_once() {
+        let _lock = crate::core::test_lock::lock();
         let mut t = tile();
         t.set_image(":/cartridge.svg");
         let d = t.default_properties().clone();
@@ -690,6 +692,7 @@ mod tests {
 
     #[test]
     fn selection_animates_with_a_cubic_ease_out() {
+        let _lock = crate::core::test_lock::lock();
         let mut t = tile();
         t.set_image(":/cartridge.svg");
         let d = t.default_properties().clone();
@@ -742,6 +745,7 @@ mod tests {
 
     #[test]
     fn theme_sets_default_and_selected_properties() {
+        let _lock = crate::core::test_lock::lock();
         let mut t = tile();
         let theme = test_util::theme(
             r#"<view name="grid">
@@ -791,6 +795,7 @@ mod tests {
 
     #[test]
     fn theme_pixel_paddings_are_fixed_up() {
+        let _lock = crate::core::test_lock::lock();
         let mut t = tile();
         let theme = test_util::theme(
             r#"<view name="grid">
@@ -806,6 +811,7 @@ mod tests {
 
     #[test]
     fn force_size_and_background_position() {
+        let _lock = crate::core::test_lock::lock();
         let mut t = tile();
         t.force_size(Vec2::new(100.0, 50.0), 1.5);
         assert_eq!(t.default_properties().size, Vec2::new(100.0, 50.0));
@@ -819,6 +825,7 @@ mod tests {
 
     #[test]
     fn render_uses_the_tile_visibility() {
+        let _lock = crate::core::test_lock::lock();
         let rec = Recorder::install(1280, 720);
         let mut t = tile();
         t.set_image(":/cartridge.svg");
@@ -845,6 +852,7 @@ mod tests {
 
     #[test]
     fn reset_and_texture() {
+        let _lock = crate::core::test_lock::lock();
         let mut t = tile();
         assert!(t.get_texture().is_none());
         t.set_image(":/cartridge.svg");

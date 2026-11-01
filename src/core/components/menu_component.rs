@@ -349,6 +349,7 @@ mod tests {
 
     #[test]
     fn size_follows_rows_and_caps_at_three_quarters_of_the_screen() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut m = MenuComponent::new("settings");
         assert_eq!(m.title().borrow().text(), "SETTINGS");
@@ -386,6 +387,7 @@ mod tests {
 
     #[test]
     fn buttons_grid_and_cursor() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let pressed = Rc::new(Cell::new(0));
         let mut m = MenuComponent::new("menu");
@@ -439,6 +441,7 @@ mod tests {
 
     #[test]
     fn arrow_is_a_medium_letter_high() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let a = make_arrow();
         assert_eq!(

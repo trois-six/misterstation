@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::scripting;
+use super::test_lock;
 use super::utils::file_system_util;
 use super::utils::pugixml::{self, XmlDocument, XmlNode};
 use super::utils::xml_writer::{self, Document};
@@ -484,6 +485,7 @@ fn with<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
 
 /// `loadFile`: merges `es_settings.cfg` into the current values.
 pub fn load_file() {
+    test_lock::assert_held("settings::load_file");
     let path = settings_path();
     with(|s| s.load_file_from(&path));
 }
@@ -499,34 +501,61 @@ pub fn save_file() {
 }
 
 pub fn get_bool(name: &str) -> bool {
+    test_lock::assert_read("settings::get_bool");
     with(|s| s.get_bool(name))
 }
 pub fn get_int(name: &str) -> i32 {
+    test_lock::assert_read("settings::get_int");
     with(|s| s.get_int(name))
 }
 pub fn get_float(name: &str) -> f32 {
+    test_lock::assert_read("settings::get_float");
     with(|s| s.get_float(name))
 }
 pub fn get_string(name: &str) -> String {
+    test_lock::assert_read("settings::get_string");
     with(|s| s.get_string(name))
 }
 pub fn get_map(name: &str) -> BTreeMap<String, i32> {
+    test_lock::assert_read("settings::get_map");
     with(|s| s.get_map(name))
 }
 pub fn set_bool(name: &str, value: bool) {
+    test_lock::assert_held("settings::set_bool");
     with(|s| s.set_bool(name, value));
 }
 pub fn set_int(name: &str, value: i32) {
+    test_lock::assert_held("settings::set_int");
     with(|s| s.set_int(name, value));
 }
 pub fn set_float(name: &str, value: f32) {
+    test_lock::assert_held("settings::set_float");
     with(|s| s.set_float(name, value));
 }
 pub fn set_string(name: &str, value: &str) {
+    test_lock::assert_held("settings::set_string");
     with(|s| s.set_string(name, value));
 }
 pub fn set_map(name: &str, map: &BTreeMap<String, i32>) {
+    test_lock::assert_held("settings::set_map");
     with(|s| s.set_map(name, map));
+}
+
+/// The instance, saved and restored by the test lock.
+#[cfg(test)]
+pub(crate) type TestState = Option<Settings>;
+
+#[cfg(test)]
+pub(crate) fn test_state() -> TestState {
+    INSTANCE
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+#[cfg(test)]
+pub(crate) fn restore_test_state(state: TestState) {
+    *INSTANCE.lock().unwrap_or_else(PoisonError::into_inner) = state;
 }
 
 #[cfg(test)]

@@ -567,6 +567,7 @@ mod tests {
 
     #[test]
     fn single_select_cycles_and_sizes_itself() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let cfg = keyboard();
         let ol = OptionListComponent::<i32>::new("speed", false);
@@ -614,6 +615,7 @@ mod tests {
 
     #[test]
     fn multi_select_counts_and_selects_all_or_none() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let cfg = keyboard();
         let ol = OptionListComponent::<i32>::new("systems", true);
@@ -643,6 +645,7 @@ mod tests {
 
     #[test]
     fn popup_single_select_picks_and_closes() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let cfg = keyboard();
         let ol = OptionListComponent::<i32>::new("speed", false);
@@ -693,6 +696,7 @@ mod tests {
 
     #[test]
     fn popup_multi_select_toggles_and_select_all_none() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let cfg = keyboard();
         let ol = OptionListComponent::<i32>::new("systems", true);
@@ -745,6 +749,7 @@ mod tests {
 
     #[test]
     fn selection_change_relayouts_the_parent_list() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let cfg = keyboard();
         let list = ComponentList::new();

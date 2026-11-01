@@ -1157,6 +1157,7 @@ mod tests {
 
     #[test]
     fn freetype_metrics_at_32px() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         let mut inner = f.inner.borrow_mut();
         let s = inner.get_glyph(u32::from('S')).unwrap();
@@ -1184,6 +1185,7 @@ mod tests {
 
     #[test]
     fn fonts_are_shared_per_path_and_size() {
+        let _lock = crate::core::test_lock::lock();
         let a = font();
         let b = Font::get(32, FONT_PATH_REGULAR);
         let c = Font::get(20, FONT_PATH_REGULAR);
@@ -1216,6 +1218,7 @@ mod tests {
 
     #[test]
     fn size_text_and_newline_quirk() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         assert_eq!(f.size_text("", 1.5), Vec2::new(0.0, 49.5));
         assert_eq!(f.size_text("A", 1.5), Vec2::new(14.0, 49.5));
@@ -1234,6 +1237,7 @@ mod tests {
 
     #[test]
     fn wrap_text_cases() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         assert_eq!(f.wrap_text("abc", 0.0), "");
         assert_eq!(f.wrap_text("", 100.0), "");
@@ -1261,6 +1265,7 @@ mod tests {
 
     #[test]
     fn wrapped_cursor_offset() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         let w = width(&f, "aaa ");
         let text = "aaa bbb";
@@ -1288,6 +1293,7 @@ mod tests {
 
     #[test]
     fn text_cache_vertex_layout() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         let cache = f.build_text_cache(
             "S",
@@ -1337,6 +1343,7 @@ mod tests {
 
     #[test]
     fn text_cache_alignment() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         let first_x = |text: &str, align: Alignment| {
             let cache = f.build_text_cache(text, Vec2::ZERO, 0xFFFF_FFFF, 100.0, align, 1.5);
@@ -1357,6 +1364,7 @@ mod tests {
 
     #[test]
     fn set_color_and_render() {
+        let _lock = crate::core::test_lock::lock();
         let f = font();
         let mut cache = f.build_text_cache_at("Hi", 0.0, 0.0, 0x0000_00FF);
         cache.set_color(0xABCD_EF80);
@@ -1377,6 +1385,7 @@ mod tests {
 
     #[test]
     fn unload_and_reload_rebuild_the_atlas() {
+        let _lock = crate::core::test_lock::lock();
         let f = Font::get(24, FONT_PATH_LIGHT);
         let cache = f.build_text_cache_at("Hello", 0.0, 0.0, 0xFFFF_FFFF);
         let before = alpha_sum(&f);

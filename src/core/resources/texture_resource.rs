@@ -423,6 +423,7 @@ mod tests {
 
     #[test]
     fn dedup_by_path_and_tile_except_svg() {
+        let _lock = crate::core::test_lock::lock();
         let dir = tempfile::tempdir().unwrap();
         let png = dir.path().join("a.png");
         let svg = dir.path().join("a.svg");
@@ -475,6 +476,7 @@ mod tests {
 
     #[test]
     fn rasterize_at_resizes_svg() {
+        let _lock = crate::core::test_lock::lock();
         let dir = tempfile::tempdir().unwrap();
         let svg = dir.path().join("b.svg");
         std::fs::write(
@@ -493,6 +495,7 @@ mod tests {
 
     #[test]
     fn async_texture_reports_size_when_loaded() {
+        let _lock = crate::core::test_lock::lock();
         let dir = tempfile::tempdir().unwrap();
         let png = dir.path().join("c.png");
         write_png(&png, 5, 3);
@@ -515,6 +518,7 @@ mod tests {
 
     #[test]
     fn eviction_order_protects_recently_bound_textures() {
+        let _lock = crate::core::test_lock::lock();
         let dir = tempfile::tempdir().unwrap();
         // Four 16x16 textures of 1 KiB each, loaded and uploaded.
         let textures: Vec<_> = (0..4)

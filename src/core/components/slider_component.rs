@@ -260,6 +260,7 @@ mod tests {
 
     #[test]
     fn steps_clamps_and_repeats() {
+        let _lock = crate::core::test_lock::lock();
         crate::core::components::test_util::screen();
         let cfg = keyboard();
         let mut s = SliderComponent::new(0.0, 100.0, 5.0, "%");
@@ -290,6 +291,7 @@ mod tests {
 
     #[test]
     fn knob_and_suffix_layout() {
+        let _lock = crate::core::test_lock::lock();
         crate::core::components::test_util::screen();
         let mut s = SliderComponent::new(0.0, 100.0, 1.0, "%");
         s.set_size(200.0, 20.0);

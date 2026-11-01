@@ -26,6 +26,7 @@ use super::audio::{self, AUDIO_S16, AudioDevice, AudioSpec, AudioStatus, MIX_MAX
 use super::power_saver;
 use super::settings;
 use super::sound::Sound;
+use super::test_lock;
 
 /// `AudioManager::sAudioFormat`.
 static AUDIO_FORMAT: Mutex<AudioSpec> = Mutex::new(AudioSpec {
@@ -118,6 +119,7 @@ fn power_saver_audio_check() {
 
 /// `init`: initializes the audio subsystem and opens the device, paused.
 pub fn init() {
+    test_lock::assert_held("audio_manager::init");
     if let Err(e) = audio::init_subsystem() {
         error!("Error initializing SDL audio!\n{e}");
         return;
@@ -160,6 +162,7 @@ pub fn init() {
 /// a second time; that second pass has no effect (nothing playing, device
 /// already closed) and is not reproduced.
 pub fn deinit() {
+    test_lock::assert_held("audio_manager::deinit");
     //stop all playback
     stop();
     //completely tear down SDL audio. else SDL hogs audio resources and emulators might fail to start...
@@ -269,7 +272,7 @@ pub(crate) mod tests {
     }
 
     /// Sets up the fake device and the settings; hold the guard.
-    pub(crate) fn setup() -> std::sync::MutexGuard<'static, ()> {
+    pub(crate) fn setup() -> crate::core::test_lock::TestLock {
         let guard = file_system_util::test_home_lock();
         audio::set_device_factory(Some(open_fake));
         settings::set_bool("EnableSounds", true);

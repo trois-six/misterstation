@@ -502,6 +502,7 @@ mod tests {
 
     #[test]
     fn display_modes_and_autosize() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut d = DateTimeEditComponent::new(DisplayMode::Date);
         // ES quirk: an unset date shows time 0's local date
@@ -549,6 +550,7 @@ mod tests {
 
     #[test]
     fn editing_increments_wrap_and_cancel() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let cfg = keyboard();
         let mut d = DateTimeEditComponent::new(DisplayMode::Date);
@@ -614,6 +616,7 @@ mod tests {
 
     #[test]
     fn relative_mode_refreshes_every_second() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut d = DateTimeEditComponent::new(DisplayMode::RelativeToNow);
         d.set_value(&time_util::time_to_string(
@@ -632,6 +635,7 @@ mod tests {
 
     #[test]
     fn render_centers_text_and_draws_the_edit_box() {
+        let _lock = crate::core::test_lock::lock();
         let rec = Recorder::install(1280, 720);
         test_util::screen();
         let cfg = keyboard();

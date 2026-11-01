@@ -28,6 +28,7 @@ use std::io::{BufWriter, Write};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use super::test_lock;
 use super::utils::file_system_util;
 use super::utils::time_util;
 
@@ -162,6 +163,7 @@ pub fn get_reporting_level() -> LogLevel {
 
 /// `Log::setReportingLevel`.
 pub fn set_reporting_level(level: LogLevel) {
+    test_lock::assert_held("log::set_reporting_level");
     REPORTING_LEVEL.store(level as u8, Ordering::Relaxed);
     install();
 }
@@ -181,6 +183,7 @@ pub fn flush() {
 
 /// `Log::init`: rotates the previous log to `es_log.txt.bak`.
 pub fn init() {
+    test_lock::assert_held("log::init");
     install();
     let path = get_log_path();
     let _ = std::fs::remove_file(path.clone() + ".bak");
@@ -190,6 +193,7 @@ pub fn init() {
 
 /// `Log::open`: truncates and opens the log file (`fopen(path, "w")`).
 pub fn open() {
+    test_lock::assert_held("log::open");
     install();
     let output = File::create(get_log_path())
         .ok()
@@ -199,8 +203,30 @@ pub fn open() {
 
 /// `Log::close`.
 pub fn close() {
+    test_lock::assert_held("log::close");
     if let Some(mut output) = file().take() {
         let _ = output.flush();
+    }
+}
+
+/// The reporting level and whether the file is open, saved and restored
+/// (the file closed) by the test lock.
+#[cfg(test)]
+pub(crate) type TestState = (u8, bool);
+
+#[cfg(test)]
+pub(crate) fn test_state() -> TestState {
+    (REPORTING_LEVEL.load(Ordering::Relaxed), file().is_some())
+}
+
+#[cfg(test)]
+pub(crate) fn restore_test_state((level, open): TestState) {
+    REPORTING_LEVEL.store(level, Ordering::Relaxed);
+    log::set_max_level(get_reporting_level().to_filter());
+    if !open {
+        if let Some(mut output) = file().take() {
+            let _ = output.flush();
+        }
     }
 }
 

@@ -9,6 +9,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use super::settings;
+use super::test_lock;
 
 /// `PowerSaver::mode`; the value is a timeout in milliseconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,6 +52,7 @@ static AUDIO_CHECK: Mutex<Option<fn()>> = Mutex::new(None);
 
 /// Registers the audio check run by [`get_timeout`] (see [`AUDIO_CHECK`]).
 pub fn set_audio_check(check: Option<fn()>) {
+    test_lock::assert_held("power_saver::set_audio_check");
     *AUDIO_CHECK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = check;
@@ -58,12 +60,14 @@ pub fn set_audio_check(check: Option<fn()>) {
 
 /// `init`: Call when you want PS to reload all state and settings.
 pub fn init() {
+    test_lock::assert_held("power_saver::init");
     set_state(true);
     update_mode();
 }
 
 /// `getTimeout`: Get timeout to wake up from for the next event.
 pub fn get_timeout() -> i32 {
+    test_lock::assert_read("power_saver::get_timeout");
     let check = *AUDIO_CHECK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -97,6 +101,7 @@ fn load_wakeup_time() {
 /// `updateTimeouts`: Update currently set timeouts after User changes
 /// Timeout settings.
 pub fn update_timeouts() {
+    test_lock::assert_held("power_saver::update_timeouts");
     // ES: (unsigned int) getInt(...) stored back into an int (no change)
     let time = settings::get_int("ScreenSaverTime");
     let timeout = if time > 0 {
@@ -111,11 +116,13 @@ pub fn update_timeouts() {
 /// `getMode`: Use this to check which mode you are in or get the mode
 /// timeout.
 pub fn get_mode() -> Mode {
+    test_lock::assert_read("power_saver::get_mode");
     Mode::from_i32(MODE.load(Ordering::Relaxed))
 }
 
 /// `updateMode`: Called when user changes mode from Settings.
 pub fn update_mode() {
+    test_lock::assert_held("power_saver::update_mode");
     let mode = settings::get_string("PowerSaverMode");
 
     let mode = match mode.as_str() {
@@ -130,11 +137,13 @@ pub fn update_mode() {
 
 /// `getState`: Get current state of PS. Not to be confused with Mode.
 pub fn get_state() -> bool {
+    test_lock::assert_read("power_saver::get_state");
     STATE.load(Ordering::Relaxed)
 }
 
 /// `setState`: State is used to temporarily pause and resume PS.
 pub fn set_state(state: bool) {
+    test_lock::assert_held("power_saver::set_state");
     let ps_enabled = settings::get_string("PowerSaverMode") != "disabled";
     STATE.store(ps_enabled && state, Ordering::Relaxed);
 }
@@ -153,6 +162,7 @@ pub fn resume() {
 /// `runningScreenSaver`: This is used by ScreenSaver to let PS know when to
 /// switch to SS timeouts.
 pub fn running_screen_saver(state: bool) {
+    test_lock::assert_held("power_saver::running_screen_saver");
     RUNNING_SCREEN_SAVER.store(state, Ordering::Relaxed);
     if WAKEUP_TIMEOUT.load(Ordering::Relaxed) < get_mode().value() {
         // Disable PS if wake up time is less than mode as PS will never trigger
@@ -162,7 +172,45 @@ pub fn running_screen_saver(state: bool) {
 
 /// `isScreenSaverActive`.
 pub fn is_screen_saver_active() -> bool {
+    test_lock::assert_read("power_saver::is_screen_saver_active");
     RUNNING_SCREEN_SAVER.load(Ordering::Relaxed)
+}
+
+/// The statics, saved and restored by the test lock.
+#[cfg(test)]
+pub(crate) struct TestState {
+    state: bool,
+    running_screen_saver: bool,
+    wakeup_timeout: i32,
+    screen_saver_timeout: i32,
+    mode: i32,
+    audio_check: Option<fn()>,
+}
+
+#[cfg(test)]
+pub(crate) fn test_state() -> TestState {
+    TestState {
+        state: STATE.load(Ordering::Relaxed),
+        running_screen_saver: RUNNING_SCREEN_SAVER.load(Ordering::Relaxed),
+        wakeup_timeout: WAKEUP_TIMEOUT.load(Ordering::Relaxed),
+        screen_saver_timeout: SCREEN_SAVER_TIMEOUT.load(Ordering::Relaxed),
+        mode: MODE.load(Ordering::Relaxed),
+        audio_check: *AUDIO_CHECK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn restore_test_state(s: TestState) {
+    STATE.store(s.state, Ordering::Relaxed);
+    RUNNING_SCREEN_SAVER.store(s.running_screen_saver, Ordering::Relaxed);
+    WAKEUP_TIMEOUT.store(s.wakeup_timeout, Ordering::Relaxed);
+    SCREEN_SAVER_TIMEOUT.store(s.screen_saver_timeout, Ordering::Relaxed);
+    MODE.store(s.mode, Ordering::Relaxed);
+    *AUDIO_CHECK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = s.audio_check;
 }
 
 #[cfg(test)]

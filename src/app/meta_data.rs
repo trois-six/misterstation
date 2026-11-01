@@ -473,6 +473,7 @@ mod tests {
 
     #[test]
     fn create_from_xml_and_append() {
+        let _lock = crate::core::test_lock::lock();
         let xml = "<gameList><game><path>./a.sfc</path><name>A</name>\
                    <image>./images/a.png</image><developer>unknown</developer>\
                    <rating>0.6</rating><thumbnail>  </thumbnail><unknowntag>z</unknowntag>\

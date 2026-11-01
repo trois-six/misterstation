@@ -4,7 +4,6 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::sync::MutexGuard;
 
 use rand::SeedableRng;
 use rand::rngs::StdRng;
@@ -129,7 +128,7 @@ impl views::Double for FakeViews {
 }
 
 struct Env {
-    _lock: MutexGuard<'static, ()>,
+    _lock: crate::core::test_lock::TestLock,
     _dir: tempfile::TempDir,
     home: String,
     roms: String,

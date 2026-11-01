@@ -26,7 +26,6 @@ pub mod gui_video_screensaver_options;
 pub(crate) mod test_util {
     use std::cell::RefCell;
     use std::rc::Rc;
-    use std::sync::MutexGuard;
 
     use crate::app::file_data::{FileChangeType, FileDataRef};
     use crate::app::platform_id::PlatformId;
@@ -92,7 +91,7 @@ pub(crate) mod test_util {
     /// The process-wide state locked for a test: home path, settings and
     /// screen size, plus a ROM folder.
     pub struct Fixture {
-        _lock: MutexGuard<'static, ()>,
+        _lock: crate::core::test_lock::TestLock,
         _dir: tempfile::TempDir,
         pub home: String,
         pub roms: String,

@@ -125,6 +125,7 @@ mod tests {
 
     #[test]
     fn toggles_on_a_and_reports_value() {
+        let _lock = crate::core::test_lock::lock();
         crate::core::components::test_util::screen();
         let cfg = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
         cfg.map_input("a", key(SDLK_a, 1));

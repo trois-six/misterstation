@@ -149,6 +149,7 @@ mod tests {
 
     #[test]
     fn layout_centers_animation_and_text() {
+        let _lock = crate::core::test_lock::lock();
         crate::core::components::test_util::screen();
         let mut b = BusyComponent::new();
         assert_eq!(b.animation.borrow().frame_count(), 4);

@@ -603,6 +603,7 @@ mod tests {
 
     #[test]
     fn quick_tiers_accelerate_over_time() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut l = quick(1000);
         assert!(l.list_input(1));
@@ -656,6 +657,7 @@ mod tests {
 
     #[test]
     fn long_frames_are_capped_to_one_scroll_delay() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut l = quick(100);
         l.list_input(1);
@@ -668,6 +670,7 @@ mod tests {
 
     #[test]
     fn pause_at_end_loops_only_single_steps_at_tier_0() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut l = quick(5);
         l.list.cursor = 4;
@@ -700,6 +703,7 @@ mod tests {
 
     #[test]
     fn never_loop_clamps_and_always_loop_wraps() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut l = TestList::new(5, &LIST_SCROLL_STYLE_SLOW, ListLoopType::NeverLoop);
         assert!(!l.list_input(-1));
@@ -718,6 +722,7 @@ mod tests {
 
     #[test]
     fn single_entry_lists_never_scroll() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut l = quick(1);
         assert!(!l.list_input(1));
@@ -728,6 +733,7 @@ mod tests {
 
     #[test]
     fn title_overlay_fades_in_at_the_last_tier_only() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut l = TestList::new(100, &LIST_SCROLL_STYLE_SLOW, ListLoopType::PauseAtEnd);
         l.list_input(1);
@@ -752,6 +758,7 @@ mod tests {
 
     #[test]
     fn title_overlay_renders_gradient_and_two_letters() {
+        let _lock = crate::core::test_lock::lock();
         let rec = Recorder::install(1280, 720);
         let mut l = quick(3);
         l.list_render_title_overlay(&Transform::IDENTITY);
@@ -785,6 +792,7 @@ mod tests {
 
     #[test]
     fn remove_and_set_cursor() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut l = quick(5);
         assert!(l.set_cursor(&3));

@@ -850,6 +850,7 @@ mod identity_tests {
 
     #[test]
     fn file_data_refs_compare_by_identity() {
+        let _lock = crate::core::test_lock::lock();
         let env = Rc::new(SystemEnvironmentData::default());
         let system = SystemData::new("nes", "nes", env.clone(), "nes", true);
         let a = FileData::new(FileType::Game, "/roms/nes/a.nes", &env, &system);

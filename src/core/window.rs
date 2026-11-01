@@ -311,6 +311,7 @@ mod push_from_handler_tests {
 
     #[test]
     fn pushing_from_the_top_gui_handler_defers_its_top_window_call() {
+        let _lock = crate::core::test_lock::lock();
         let top = Rc::new(Cell::new(None));
         let opener = make(Opener {
             base: GuiComponentBase::new(),

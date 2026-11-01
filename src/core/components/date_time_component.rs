@@ -289,6 +289,7 @@ mod tests {
 
     #[test]
     fn displays_formatted_unknown_blank_and_relative_times() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut d = DateTimeComponent::new();
         // time 0: NOT_A_DATE_TIME
@@ -331,6 +332,7 @@ mod tests {
 
     #[test]
     fn constructor_with_text_and_theme() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let font = Font::get(20, FONT_PATH_REGULAR);
         let mut d = DateTimeComponent::with_text("ignored", font);

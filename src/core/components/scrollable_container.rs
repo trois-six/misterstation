@@ -249,6 +249,7 @@ mod tests {
 
     #[test]
     fn render_clips_and_offsets_children() {
+        let _lock = crate::core::test_lock::lock();
         let rec = Recorder::install(640, 480);
         let mut c = ScrollableContainer::new();
         c.set_position(10.0, 20.0, 0.0);

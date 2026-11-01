@@ -435,6 +435,7 @@ mod tests {
 
     #[test]
     fn sizes_and_help_prompts() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut gui = GuiMsgBox::new_ex("SHORT", "YES", None, "NO", None, "MAYBE", None);
         let medium = Font::get(font_size_medium() as i32, Font::get_default_path());

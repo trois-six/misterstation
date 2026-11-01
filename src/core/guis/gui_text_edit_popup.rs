@@ -343,6 +343,7 @@ mod tests {
 
     #[test]
     fn layout_and_help_prompts() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let log = Log::default();
         let mut popup = GuiTextEditPopup::new_ex("rename", "x", callback(&log), false, "SAVE");

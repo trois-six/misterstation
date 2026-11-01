@@ -901,6 +901,7 @@ mod tests {
 
     #[test]
     fn defaults() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let l = List::new();
         assert_eq!(l.alignment, Alignment::Center);
@@ -1102,6 +1103,7 @@ mod tests {
 
     #[test]
     fn cursor_callback_resets_the_marquee() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut l = list(5, 5);
         let calls = Rc::new(RefCell::new(Vec::new()));
@@ -1122,6 +1124,7 @@ mod tests {
 
     #[test]
     fn marquee_scrolls_long_names_after_a_delay() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let long = "a very long game name that cannot fit in the list at all";
         let mut l = List::new();

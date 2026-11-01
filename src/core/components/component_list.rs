@@ -699,6 +699,7 @@ mod tests {
 
     #[test]
     fn elements_share_the_width_and_are_centered() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let list = ComponentList::new();
         list.borrow_mut().set_size(300.0, 200.0);
@@ -736,6 +737,7 @@ mod tests {
 
     #[test]
     fn cursor_focus_selector_and_camera() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let (list, probes) = list_with_rows(200.0, 100.0, &[40.0; 6]);
         let mut l = list.borrow_mut();
@@ -785,6 +787,7 @@ mod tests {
 
     #[test]
     fn input_routing() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let cfg = keyboard();
         let (list, probes) = list_with_rows(200.0, 100.0, &[40.0; 3]);
@@ -832,6 +835,7 @@ mod tests {
 
     #[test]
     fn update_text_input_and_help_prompts() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let (list, probes) = list_with_rows(200.0, 100.0, &[40.0; 2]);
         let mut l = list.borrow_mut();
@@ -859,6 +863,7 @@ mod tests {
 
     #[test]
     fn render_selector_bar_and_separators() {
+        let _lock = crate::core::test_lock::lock();
         let rec = Recorder::install(1280, 720);
         test_util::screen();
         let list = ComponentList::new();
@@ -920,6 +925,7 @@ mod tests {
 
     #[test]
     fn parent_size_change_is_deferred_to_the_list() {
+        let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let (list, probes) = list_with_rows(200.0, 100.0, &[40.0; 2]);
         let id = probes[0].borrow().id();

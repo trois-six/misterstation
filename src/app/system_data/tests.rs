@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::sync::MutexGuard;
 
 use super::*;
 use crate::app::file_data::{FileDataRef, get_sort_type_from_string};
@@ -13,7 +12,7 @@ use crate::app::gamelist::{update_gamelist, wait_for_gamelist_writes};
 use crate::core::utils::file_system_util::{set_home_path, test_home_lock};
 
 struct Env {
-    _lock: MutexGuard<'static, ()>,
+    _lock: crate::core::test_lock::TestLock,
     _dir: tempfile::TempDir,
     home: String,
     root: String,

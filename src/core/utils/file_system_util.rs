@@ -18,6 +18,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
+use crate::core::test_lock;
+
 static HOME_PATH: Mutex<String> = Mutex::new(String::new());
 static EXE_PATH: Mutex<String> = Mutex::new(String::new());
 static PATH_EXISTS_INDEX: LazyLock<Mutex<HashMap<String, bool>>> =
@@ -91,12 +93,14 @@ pub fn get_path_list(path: &str) -> Vec<String> {
 
 /// `setHomePath`.
 pub fn set_home_path(path: &str) {
+    test_lock::assert_held("file_system_util::set_home_path");
     *lock(&HOME_PATH) = get_generic_path(path);
 }
 
 /// `getHomePath`: computed once: the exe folder if it holds
 /// `.emulationstation/es_systems.cfg`, else `$HOME`, else the cwd.
 pub fn get_home_path() -> String {
+    test_lock::assert_read("file_system_util::get_home_path");
     // only construct the homepath once
     {
         let home = lock(&HOME_PATH);
@@ -152,6 +156,7 @@ pub fn get_cwd_path() -> String {
 /// `setExePath`: folder of the running binary (`/proc/self/exe`), falling
 /// back to `path` (`argv[0]`).
 pub fn set_exe_path(path: &str) {
+    test_lock::assert_held("file_system_util::set_exe_path");
     let mut exe_path = lock(&EXE_PATH).clone();
 
     if let Ok(result) = std::fs::read_link("/proc/self/exe") {
@@ -173,6 +178,7 @@ pub fn set_exe_path(path: &str) {
 
 /// `getExePath`.
 pub fn get_exe_path() -> String {
+    test_lock::assert_read("file_system_util::get_exe_path");
     // return constructed exepath
     lock(&EXE_PATH).clone()
 }
@@ -655,12 +661,26 @@ pub fn is_executable(path: &str) -> bool {
     }
 }
 
-/// Serializes the tests (of any module) that change the process-wide home
-/// path with [`set_home_path`].
+/// The test lock (see [`crate::core::test_lock`]), under the name the
+/// tests changing the home path know it by.
 #[cfg(test)]
-pub(crate) fn test_home_lock() -> MutexGuard<'static, ()> {
-    static LOCK: Mutex<()> = Mutex::new(());
-    lock(&LOCK)
+pub(crate) fn test_home_lock() -> crate::core::test_lock::TestLock {
+    crate::core::test_lock::lock()
+}
+
+/// The home and exe paths, saved and restored by the test lock.
+#[cfg(test)]
+pub(crate) type TestState = (String, String);
+
+#[cfg(test)]
+pub(crate) fn test_state() -> TestState {
+    (lock(&HOME_PATH).clone(), lock(&EXE_PATH).clone())
+}
+
+#[cfg(test)]
+pub(crate) fn restore_test_state((home, exe): TestState) {
+    *lock(&HOME_PATH) = home;
+    *lock(&EXE_PATH) = exe;
 }
 
 #[cfg(test)]
@@ -897,6 +917,7 @@ mod tests {
 
     #[test]
     fn cwd_and_exe() {
+        let _lock = crate::core::test_lock::lock();
         let cwd = get_cwd_path();
         assert_eq!(
             cwd,

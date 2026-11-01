@@ -658,7 +658,7 @@ pub(crate) mod test_util {
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::rc::Rc;
-    use std::sync::{Arc, Mutex, MutexGuard};
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
     use crate::app::file_data::{FileData, FileDataRef, FileType};
@@ -738,7 +738,7 @@ pub(crate) mod test_util {
     /// A temporary home (the process-wide home path and settings are
     /// locked for the duration of the test).
     pub struct Home {
-        _lock: MutexGuard<'static, ()>,
+        _lock: crate::core::test_lock::TestLock,
         _dir: tempfile::TempDir,
         pub home: String,
     }

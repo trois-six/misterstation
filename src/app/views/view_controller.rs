@@ -1249,7 +1249,6 @@ pub(crate) mod test_util {
     use std::cell::RefCell;
     use std::fs;
     use std::rc::Rc;
-    use std::sync::MutexGuard;
 
     use crate::app::file_data::{FileChangeType, FileDataRef};
     use crate::app::system_data::{self, SystemData, SystemDataRef, SystemEnvironmentData};
@@ -1266,7 +1265,7 @@ pub(crate) mod test_util {
     /// A test environment: the settings / home lock, a temporary home and
     /// ROM folder, a 1280x720 recording renderer.
     pub(crate) struct Env {
-        _lock: MutexGuard<'static, ()>,
+        _lock: crate::core::test_lock::TestLock,
         _dir: tempfile::TempDir,
         pub roms: String,
         pub rec: Recorder,

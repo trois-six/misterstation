@@ -174,6 +174,7 @@ mod tests {
 
     #[test]
     fn missing_frames_are_skipped_and_loop_advances() {
+        let _lock = crate::core::test_lock::lock();
         let mut a = AnimatedImageComponent::new();
         a.set_size(16.0, 16.0);
         a.load(&AnimationDef {
@@ -199,6 +200,7 @@ mod tests {
 
     #[test]
     fn non_looping_stops_at_last_frame() {
+        let _lock = crate::core::test_lock::lock();
         let mut a = AnimatedImageComponent::new();
         a.load(&AnimationDef {
             frames: &FRAMES,

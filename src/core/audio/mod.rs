@@ -38,6 +38,8 @@ mod threaded;
 
 use std::sync::{Mutex, PoisonError};
 
+use crate::core::test_lock;
+
 /// `SDL_AudioFormat`.
 pub type AudioFormat = u16;
 
@@ -190,6 +192,23 @@ static FACTORY_OVERRIDE: Mutex<Option<DeviceFactory>> = Mutex::new(None);
 /// Replaces the output backend selection of [`open_audio`] (tests, or a
 /// front end that brings its own output). `None` restores it.
 pub fn set_device_factory(factory: Option<DeviceFactory>) {
+    test_lock::assert_held("audio::set_device_factory");
+    *FACTORY_OVERRIDE
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner) = factory;
+}
+
+/// The device factory, saved and restored by the test lock.
+#[cfg(test)]
+pub(crate) type TestState = Option<DeviceFactory>;
+
+#[cfg(test)]
+pub(crate) fn test_state() -> TestState {
+    factory_override()
+}
+
+#[cfg(test)]
+pub(crate) fn restore_test_state(factory: TestState) {
     *FACTORY_OVERRIDE
         .lock()
         .unwrap_or_else(PoisonError::into_inner) = factory;

@@ -38,6 +38,7 @@ use log::{debug, error};
 use crate::app::mister::command::{Command, CommandWriter, Volume};
 use crate::app::mister::{framebuffer, paths};
 use crate::core::settings;
+use crate::core::test_lock;
 
 #[cfg(target_os = "linux")]
 use crate::core::audio::alsa_ctl::{
@@ -147,11 +148,13 @@ pub fn get_instance() {
 
 /// `init`: opens the mixer.
 pub fn init() {
+    test_lock::assert_held("volume_control::init");
     with(VolumeControl::init);
 }
 
 /// `deinit`: closes the mixer.
 pub fn deinit() {
+    test_lock::assert_held("volume_control::deinit");
     with(VolumeControl::deinit);
 }
 
@@ -162,6 +165,7 @@ pub fn get_volume() -> i32 {
 
 /// `setVolume`: 0-100 (clamped).
 pub fn set_volume(volume: i32) {
+    test_lock::assert_held("volume_control::set_volume");
     with(|vc| vc.set_volume(volume));
 }
 

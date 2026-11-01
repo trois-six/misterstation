@@ -41,17 +41,15 @@ pub(crate) mod test_util {
     use std::cell::RefCell;
     use std::collections::BTreeMap;
     use std::rc::Rc;
-    use std::sync::MutexGuard;
 
     use crate::core::renderer::{self, Backend, DrawCmd, Geometry};
     use crate::core::theme_data::ThemeData;
-    use crate::core::utils::file_system_util;
 
     /// Serializes the tests that change or depend on process-wide settings
     /// (`Debug*`, `ShowHelpPrompts`, `ScreenSaverTime`...): settings are a
     /// global like ES's singleton, while tests run in parallel.
-    pub fn settings_lock() -> MutexGuard<'static, ()> {
-        file_system_util::test_home_lock()
+    pub fn settings_lock() -> crate::core::test_lock::TestLock {
+        crate::core::test_lock::lock()
     }
 
     /// Restores a 1280x720 screen before code that derives sizes from it

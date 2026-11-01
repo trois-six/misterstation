@@ -262,7 +262,6 @@ impl GuiComponent for GuiSettings {
 pub(crate) mod test_util {
     use std::cell::RefCell;
     use std::rc::Rc;
-    use std::sync::MutexGuard;
 
     use crate::core::backend::keycodes::{
         SDLK_BACKSPACE, SDLK_DOWN, SDLK_ESCAPE, SDLK_LEFT, SDLK_RETURN, SDLK_RIGHT, SDLK_UP,
@@ -292,7 +291,7 @@ pub(crate) mod test_util {
     pub struct Env {
         pub home: tempfile::TempDir,
         pub config: InputConfig,
-        _lock: MutexGuard<'static, ()>,
+        _lock: crate::core::test_lock::TestLock,
     }
 
     impl Env {

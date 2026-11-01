@@ -1009,6 +1009,7 @@ mod tests {
 
     #[test]
     fn memory_image_and_default_path() {
+        let _lock = crate::core::test_lock::lock();
         let mut img = ImageComponent::new();
         img.set_image_data(&png(6, 3), false);
         assert_eq!(img.get_size(), Vec2::new(6.0, 3.0));
