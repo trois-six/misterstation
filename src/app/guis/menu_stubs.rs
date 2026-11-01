@@ -188,7 +188,14 @@ pub fn stop_scraper() {}
 
 /// SYSTEM SETTINGS > NETWORK SETTINGS (Ethernet, Wi-Fi, shares).
 pub fn mister_network() -> Option<MenuAction> {
-    None
+    #[cfg(any(feature = "mister-system", test))]
+    {
+        Some(super::mister::network::open as MenuAction)
+    }
+    #[cfg(not(any(feature = "mister-system", test)))]
+    {
+        None
+    }
 }
 
 /// SYSTEM SETTINGS > BLUETOOTH (pairing, devices).

@@ -23,6 +23,8 @@ pub mod gui_system_options;
 pub mod gui_theme_configuration;
 pub mod gui_video_screensaver_options;
 pub mod menu_stubs;
+#[cfg(any(feature = "mister-system", test))]
+pub mod mister;
 
 /// Helpers shared by the tests of the gamelist and scraper GUIs: a
 /// keyboard input config, a ROM tree fixture, and fakes standing for the
