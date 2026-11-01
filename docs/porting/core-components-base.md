@@ -138,6 +138,7 @@ without `window::init()` (tools, tests) calls
 | ES | Symptom | Fix |
 |---|---|---|
 | `SliderComponent::input` (`SliderComponent.cpp:22-43`) | returns `true` for left/right **releases** too; a hat release "is" every direction of the hat (`InputConfig::isMappedTo`), so a d-pad hat release on a slider row never reached `ComponentList`, which kept scrolling to the end of the menu (and the power saver stayed off) | return `input.value != 0`, after the repeat state is reset |
+| `SliderComponent::onValueChanged` (`SliderComponent.cpp:134`) | the knob is placed at `(mValue + mMin) / mMax` of the line: with a minimum above 0 (video screensaver swap 10-1000 s, omxplayer font size 1-64, slideshow 1-60 s) it never reaches the far left and goes past the end of the line at the maximum[^es-slider] | `(value - min) / (max - min)`, as the constructor documents (minimum far left, maximum far right); sliders starting at 0 are unchanged |
 
 ## ES quirks kept
 
@@ -163,7 +164,6 @@ without `window::init()` (tools, tests) calls
   ignores visibility and children; `update` doesn't call the base[^es-animated].
 * `SwitchComponent` always starts with `:/off.svg`, whatever the initial
   state[^es-switch].
-* `SliderComponent` places the knob at `(value + min) / max`[^es-slider].
 * `Window::setHelpPrompts` sorts with `aVal > bVal` (the reverse of its
   comment: select, start, r, l, y, x, b, a, left/right, up/down, dpad),
   unknown buttons rank 0; a dpad prompt whose action matches a non-dpad

@@ -115,10 +115,13 @@ impl SliderComponent {
                 .value_cache
                 .as_ref()
                 .map_or(0.0, |c| c.metrics.size.x + 4.0);
-        // ES quirk: `(mValue + mMin) / mMax`, not `(mValue - mMin) / (mMax -
-        // mMin)`: only right for sliders starting at 0.
+        // ES bug fixed: ES places the knob at `(mValue + mMin) / mMax`, only
+        // right for sliders starting at 0: with a minimum above 0 the knob is
+        // never at the far left and goes past the end of the line at the
+        // maximum (the constructor's "minimum value (far left of the
+        // slider), maximum value (far right of the slider)").
         self.knob.set_position(
-            ((self.value + self.min) / self.max) * line_length + knob_size.x / 2.0,
+            ((self.value - self.min) / (self.max - self.min)) * line_length + knob_size.x / 2.0,
             size.y / 2.0,
             0.0,
         );
@@ -358,13 +361,18 @@ mod tests {
         assert_eq!(pos.x, 0.5 * line + knob.x / 2.0);
         assert_eq!(pos.y, 10.0);
 
-        // ES quirk: (value + min) / max
+        // ES bug fixed: the minimum is at the far left and the maximum at
+        // the far right (ES: `(value + min) / max`, so 1.0 and 1.5 here)
         let mut q = SliderComponent::new(10.0, 20.0, 1.0, "");
         q.set_size(100.0, 20.0);
         q.set_value(10.0);
         assert!(q.value_cache().is_none());
         let knob = q.knob().get_size();
         let line = 100.0 - knob.x;
+        assert_eq!(q.knob().get_position().x, knob.x / 2.0);
+        q.set_value(15.0);
+        assert_eq!(q.knob().get_position().x, 0.5 * line + knob.x / 2.0);
+        q.set_value(20.0);
         assert_eq!(q.knob().get_position().x, line + knob.x / 2.0);
     }
 }
