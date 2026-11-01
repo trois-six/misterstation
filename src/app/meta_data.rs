@@ -9,6 +9,15 @@
 //! declaration's string instead of allocating: same behavior, a fraction
 //! of the memory for thousands of games. A key outside the declarations
 //! (ES's `set` accepts any key) is kept in a small side list.
+//!
+//! MiSTerStation addition, Batocera's metadata (see "Extended metadata"
+//! in `docs/porting/app-data.md`): the keys Batocera adds (`fanart`,
+//! `manual`, `md5`, `gametime`, `id="..."`, `<scrap>`...) and, in
+//! folders, the game keys ES does not declare for folders, are read from
+//! and written to `gamelist.xml` like ES's keys, but stored sparsely in
+//! that same side list: only the keys a file actually has take memory, so
+//! a game without them costs what it costs without the addition, and an
+//! ES-only gamelist is written byte for byte as ES writes it.
 
 use std::borrow::Cow;
 use std::ffi::CString;
@@ -37,6 +46,19 @@ pub enum MetaDataType {
 
 use MetaDataType::*;
 
+/// How a declared key is stored in `gamelist.xml`. ES's keys are all
+/// child elements; Batocera adds an attribute (`id`) and a key computed
+/// in memory only (`genres`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum XmlForm {
+    /// `<key>value</key>`.
+    Element,
+    /// `<game key="value">`.
+    Attribute,
+    /// Never read from nor written to `gamelist.xml`.
+    InMemory,
+}
+
 /// `struct MetaDataDecl`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetaDataDecl {
@@ -49,6 +71,8 @@ pub struct MetaDataDecl {
     pub display_name: &'static str,
     /// phrase displayed in editors when prompted to enter value (currently only for strings)
     pub display_prompt: &'static str,
+    /// How the key is stored in `gamelist.xml` (all of ES's: elements).
+    pub xml: XmlForm,
 }
 
 /// `enum MetaDataListType`.
@@ -75,6 +99,7 @@ fn decl(
         is_statistic,
         display_name,
         display_prompt,
+        xml: XmlForm::Element,
     }
 }
 
@@ -139,44 +164,299 @@ pub fn get_mdd_by_type(r#type: MetaDataListType) -> &'static [MetaDataDecl] {
     }
 }
 
+// Extended metadata (Batocera) ---------------------------------------------------
+
+/// The keys Batocera adds to ES's game declarations, in Batocera's order.
+/// Games and folders both accept them (Batocera has a single table for
+/// both); they are stored only when set, see [`get_sparse_mdd_by_type`].
+///
+/// * `emulator` / `core`: the per-game emulator and core; Batocera reads
+///   and writes them everywhere and hides them from the editor outside
+///   Windows (statistic).
+/// * `cartridge`, `boxart`, `wheel`, `mix`: media the scrapers do not
+///   fill (statistic).
+/// * `genres`: the genre ids, computed in memory; a `<genres>` element
+///   found in a gamelist is kept as an unknown element.
+/// * `id`: the scraper's game id, the `id="..."` attribute of the entry.
+#[rustfmt::skip]
+static EXTENDED_MDD: LazyLock<Vec<MetaDataDecl>> = LazyLock::new(|| {
+    let with = |d: MetaDataDecl, xml: XmlForm| MetaDataDecl { xml, ..d };
+    vec![
+        // key,                     type,       default, statistic, name in editors,        prompt in editors
+        decl("tags",                MdString,   "",      false,     "tags",                  "tags"),
+        decl("emulator",            MdString,   "",      true,      "emulator",              "emulator"),
+        decl("core",                MdString,   "",      true,      "core",                  "core"),
+        decl("fanart",              MdPath,     "",      false,     "fan art",               "enter path to fan art"),
+        decl("titleshot",           MdPath,     "",      false,     "title shot",            "enter path to title shot"),
+        decl("manual",              MdPath,     "",      false,     "manual",                "enter path to manual"),
+        decl("magazine",            MdPath,     "",      false,     "magazine",              "enter path to magazine"),
+        decl("map",                 MdPath,     "",      false,     "map",                   "enter path to map"),
+        decl("bezel",               MdPath,     "",      false,     "bezel (16:9)",          "enter path to bezel (16:9)"),
+        decl("cartridge",           MdPath,     "",      true,      "cartridge",             "enter path to cartridge"),
+        decl("boxart",              MdPath,     "",      true,      "alt boxart",            "enter path to alt boxart"),
+        decl("boxback",             MdPath,     "",      false,     "box backside",          "enter path to box background"),
+        decl("wheel",               MdPath,     "",      true,      "wheel",                 "enter path to wheel"),
+        decl("mix",                 MdPath,     "",      true,      "mix",                   "enter path to mix"),
+        decl("family",              MdString,   "",      false,     "game family",           "this game's game family"),
+        with(decl("genres",         MdString,   "",      false,     "genres",                "enter game genres"), XmlForm::InMemory),
+        decl("arcadesystemname",    MdString,   "",      false,     "arcade system",         "this game's arcade system"),
+        decl("crc32",               MdString,   "",      true,      "crc32",                 "crc32 checksum"),
+        decl("md5",                 MdString,   "",      true,      "md5",                   "md5 checksum"),
+        decl("gametime",            MdInt,      "0",     true,      "game time",             "how long the game has been played in total (seconds)"),
+        decl("lang",                MdString,   "",      false,     "languages",             "this game's languages"),
+        decl("region",              MdString,   "",      false,     "region",                "this game's region"),
+        decl("cheevosHash",         MdString,   "",      true,      "cheevos hash",          "cheevos checksum"),
+        decl("cheevosId",           MdInt,      "",      true,      "cheevos game id",       "cheevos game id"),
+        with(decl("id",             MdInt,      "",      true,      "screenscraper game id", "screenscraper game id"), XmlForm::Attribute),
+        decl("multidisk",           MdString,   "",      true,      "multidisk",             "multidisk"),
+    ]
+});
+
+/// The keys Batocera adds (see [`get_sparse_mdd_by_type`] for the keys a
+/// list accepts).
+pub fn get_extended_mdd() -> &'static [MetaDataDecl] {
+    &EXTENDED_MDD
+}
+
+/// The scrapers whose last scrape date is kept, as `<scrap name="..."
+/// date="..."/>` elements (Batocera's `KnowScrapersIds`), in the order the
+/// elements are written.
+pub const KNOWN_SCRAPERS: [&str; 4] = ["ScreenScraper", "TheGamesDB", "HfsDB", "ArcadeDB"];
+
+/// The format of `<scrap date="...">` (`DateTime::getIsoString`).
+const SCRAPE_DATE_FORMAT: &str = "%Y%m%dT%H%M%S";
+
+/// The element holding a scrape date.
+const SCRAP_TAG: &str = "scrap";
+
+/// The pre-`crc32` element Batocera migrates (`MetaDataList::migrate`).
+const HASH_TAG: &str = "hash";
+
+/// Sparse keys of games: Batocera's.
+static GAME_SPARSE_MDD: LazyLock<Vec<&'static MetaDataDecl>> =
+    LazyLock::new(|| EXTENDED_MDD.iter().collect());
+
+/// Sparse keys of folders: the game keys ES does not declare for folders
+/// (`favorite`, `hidden`, `kidgame`, `playcount`, `lastplayed`, with their
+/// game defaults), then Batocera's.
+static FOLDER_SPARSE_MDD: LazyLock<Vec<&'static MetaDataDecl>> = LazyLock::new(|| {
+    GAME_MDD
+        .iter()
+        .filter(|d| !FOLDER_MDD.iter().any(|f| f.key == d.key))
+        .chain(EXTENDED_MDD.iter())
+        .collect()
+});
+
+/// The keys a list of this type accepts besides [`get_mdd_by_type`]'s,
+/// stored only when set, in the order they are written.
+pub fn get_sparse_mdd_by_type(r#type: MetaDataListType) -> &'static [&'static MetaDataDecl] {
+    match r#type {
+        GameMetadata => &GAME_SPARSE_MDD,
+        FolderMetadata => &FOLDER_SPARSE_MDD,
+    }
+}
+
+/// Whether `date` has the shape of [`SCRAPE_DATE_FORMAT`] (`YYYYMMDDTHHMMSS`).
+/// Batocera keeps a date whose parsed time is not 0; ES's parser turns
+/// any text into some time, so the shape is checked first.
+fn is_iso_date(date: &str) -> bool {
+    let b = date.as_bytes();
+    b.len() == 15 && b[8] == b'T' && b[..8].iter().chain(&b[9..]).all(u8::is_ascii_digit)
+}
+
+/// Batocera's `IS_TRIMCHAR`.
+fn is_trim_char(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n')
+}
+
+/// Batocera's `set` trims a value that both starts and ends with a space,
+/// tab or line break.
+fn trim_sparse_value(value: &str) -> &str {
+    match (value.chars().next(), value.chars().next_back()) {
+        (Some(f), Some(l)) if is_trim_char(f) && is_trim_char(l) => {
+            value.trim_matches(is_trim_char)
+        }
+        _ => value,
+    }
+}
+
+/// `FileData::parsePlayersRange` (Batocera; for player filters and
+/// collections, ES's `players` key and default are unchanged): `players`
+/// as a `(min, max)` range. `"1-4"` is `(1, 4)`, `"2+"` is `(2, 99999)`, a
+/// single number `n` is `(1, n)`; `None` when empty. A part that is not a
+/// number counts as 0 (Batocera's `toInteger`).
+pub fn parse_players_range(players: &str) -> Option<(i32, i32)> {
+    if players.is_empty() {
+        return None;
+    }
+
+    let key = players.replace('+', "-99999");
+    let (min, max) = match key.rfind('-') {
+        Some(split) => (to_integer(&key[..split]), &key[split + 1..]),
+        None => (1, key.as_str()),
+    };
+    Some((min, to_integer(max)))
+}
+
+/// Batocera's `Utils::String::toInteger`: leading spaces, a sign, then
+/// digits up to a `.`, space or line break; 0 when any other character
+/// comes first.
+fn to_integer(string: &str) -> i32 {
+    let b = string.trim_start_matches(' ').as_bytes();
+    let (neg, digits) = match b.first() {
+        Some(b'-') => (true, &b[1..]),
+        Some(b'+') => (false, &b[1..]),
+        _ => (false, b),
+    };
+    let mut value: i64 = 0;
+    for &c in digits {
+        if matches!(c, b'.' | b' ' | b'\r' | b'\n') {
+            break;
+        }
+        if !c.is_ascii_digit() {
+            return 0;
+        }
+        value = value.wrapping_mul(10).wrapping_add(i64::from(c - b'0'));
+    }
+    (if neg { value.wrapping_neg() } else { value }) as i32
+}
+
+/// What an entry of [`MetaDataList`]'s side list holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ExtraKey {
+    /// A key of [`get_sparse_mdd_by_type`], by index.
+    Sparse(u8),
+    /// The scrape date of a [`KNOWN_SCRAPERS`] entry, by index.
+    Scrap(u8),
+    /// A key nobody declares (ES's `set` accepts any key; never written).
+    Other(Box<str>),
+}
+
+/// An entry of [`MetaDataList`]'s side list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Extra {
+    key: ExtraKey,
+    value: Box<str>,
+}
+
 /// `class MetaDataList`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetaDataList {
     r#type: MetaDataListType,
     /// `mMap`, in the order of [`get_mdd`](Self::get_mdd).
     values: Box<[Cow<'static, str>]>,
-    /// `mMap` entries whose key is not declared (rare: ES's `set` accepts
-    /// any key).
-    extra: Vec<(String, String)>,
+    /// The sparse keys that are set (Batocera's keys, the game keys of a
+    /// folder), the scrape dates and the undeclared keys, in the order
+    /// they were set. Empty, and unallocated, for an ES-only entry.
+    extra: Vec<Extra>,
     was_changed: bool,
 }
 
 impl MetaDataList {
     /// `createFromXML(type, node, relativeTo)`: `node` is a `<game>` or
     /// `<folder>` element of a gamelist.
+    ///
+    /// ES looks up each declared key with `node.child(key)`; one pass
+    /// over the children gives the same values (the first element of each
+    /// name), and also reads the sparse keys (Batocera's `loadFromXML`:
+    /// values equal to the default are not stored, `<scrap>` elements of
+    /// known scrapers with a valid date, the `id` attribute) and migrates
+    /// `<hash>` to `crc32` (`migrate`).
     pub fn create_from_xml(r#type: MetaDataListType, node: XmlNode<'_>, relative_to: &str) -> Self {
         let mut mdl = MetaDataList::new(r#type);
 
         let mdd = mdl.get_mdd();
+        let sparse = mdl.get_sparse_mdd();
+        let mut seen: u32 = 0;
+        let mut hash = None;
 
-        for (i, iter) in mdd.iter().enumerate() {
-            if let Some(md) = node.child(iter.key) {
+        for child in node.children() {
+            let name = child.name();
+            if let Some(i) = mdd.iter().position(|d| d.key == name) {
+                if seen & (1 << i) != 0 {
+                    continue;
+                }
+                seen |= 1 << i;
                 // if it's a path, resolve relative paths
-                let mut value = md.text().get().to_owned();
-                if iter.r#type == MdPath {
+                let mut value = child.text().get().to_owned();
+                if mdd[i].r#type == MdPath {
                     value =
                         file_system_util::resolve_relative_path(&value, relative_to, true, true);
                 }
                 mdl.set_index(i, Cow::Owned(value));
-            } else {
-                mdl.set_index(i, Cow::Borrowed(iter.default_value.as_str()));
+            } else if let Some(i) = sparse
+                .iter()
+                .position(|d| d.key == name && d.xml == XmlForm::Element)
+            {
+                // the first element of a name, like ES's keys; one with
+                // child elements is not metadata (kept as unknown data)
+                if mdl.sparse_value(i).is_none() && !child.children().any(|c| c.is_element()) {
+                    mdl.load_sparse(i, child.text().get(), relative_to);
+                }
+            } else if name == SCRAP_TAG {
+                let (Some(scraper), Some(date)) =
+                    (child.attribute("name"), child.attribute("date"))
+                else {
+                    continue;
+                };
+                let Some(id) = KNOWN_SCRAPERS.iter().position(|s| *s == scraper.value()) else {
+                    continue;
+                };
+                if !is_iso_date(date.value()) {
+                    continue;
+                }
+                let date = time_util::DateTime::from_iso_string(date.value());
+                if date.get_time() == 0 {
+                    continue;
+                }
+                mdl.put(ExtraKey::Scrap(id as u8), date.get_iso_string());
+            } else if name == HASH_TAG && hash.is_none() {
+                hash = Some(child.text().get());
             }
+        }
+
+        for attribute in node.attributes() {
+            let name = attribute.name();
+            if let Some(i) = sparse
+                .iter()
+                .position(|d| d.key == name && d.xml == XmlForm::Attribute)
+                && mdl.sparse_value(i).is_none()
+            {
+                mdl.load_sparse(i, attribute.value(), relative_to);
+            }
+        }
+
+        // Add migration for alternative formats & old tags
+        if let Some(hash) = hash
+            && mdl.get("crc32").is_empty()
+        {
+            mdl.set("crc32", hash);
         }
 
         mdl
     }
 
+    /// A sparse value read from a gamelist (`relative_to`: the folder
+    /// relative paths start from).
+    fn load_sparse(&mut self, i: usize, value: &str, relative_to: &str) {
+        let decl = self.get_sparse_mdd()[i];
+        let value = trim_sparse_value(value);
+        if value.is_empty() || value == decl.default_value {
+            return;
+        }
+        if decl.r#type == MdPath {
+            let value = file_system_util::resolve_relative_path(value, relative_to, true, true);
+            self.put(ExtraKey::Sparse(i as u8), &value);
+        } else {
+            self.put(ExtraKey::Sparse(i as u8), value);
+        }
+    }
+
     /// `appendToXML(parent, ignoreDefaults, relativeTo)`.
+    ///
+    /// After ES's keys: the sparse keys that are set (elements, or
+    /// attributes of `parent`), in [`get_sparse_mdd`](Self::get_sparse_mdd)
+    /// order, then the scrape dates.
     pub fn append_to_xml(&self, parent: &mut Element, ignore_defaults: bool, relative_to: &str) {
         let mdd = self.get_mdd();
 
@@ -203,6 +483,46 @@ impl MetaDataList {
             let value = value.split('\0').next().unwrap_or("");
             parent.append_child(mdd_iter.key).set_text(value);
         }
+
+        if self.extra.is_empty() {
+            return;
+        }
+
+        // sparse values are never their default: written whatever
+        // `ignore_defaults`
+        for (i, decl) in self.get_sparse_mdd().iter().enumerate() {
+            if decl.xml == XmlForm::InMemory {
+                continue;
+            }
+            let Some(value) = self.sparse_value(i) else {
+                continue;
+            };
+            let value = if decl.r#type == MdPath {
+                Cow::Owned(file_system_util::create_relative_path(
+                    value,
+                    relative_to,
+                    true,
+                    true,
+                ))
+            } else {
+                Cow::Borrowed(value)
+            };
+            let value = value.split('\0').next().unwrap_or("");
+            if decl.xml == XmlForm::Attribute {
+                parent.append_attribute(decl.key, value);
+            } else {
+                parent.append_child(decl.key).set_text(value);
+            }
+        }
+
+        for (id, scraper) in KNOWN_SCRAPERS.iter().enumerate() {
+            if let Some(date) = self.find(&ExtraKey::Scrap(id as u8)) {
+                parent
+                    .append_child(SCRAP_TAG)
+                    .append_attribute("name", *scraper)
+                    .append_attribute("date", date);
+            }
+        }
     }
 
     /// `MetaDataList(type)`: every declared key with its default.
@@ -225,6 +545,10 @@ impl MetaDataList {
         self.get_mdd().iter().position(|d| d.key == key)
     }
 
+    fn sparse_index_of(&self, key: &str) -> Option<usize> {
+        self.get_sparse_mdd().iter().position(|d| d.key == key)
+    }
+
     fn set_index(&mut self, i: usize, value: Cow<'static, str>) {
         // keep defaults borrowed from the declaration
         let decl = &self.get_mdd()[i];
@@ -236,39 +560,110 @@ impl MetaDataList {
         self.was_changed = true;
     }
 
+    /// The side-list value of `key`.
+    fn find(&self, key: &ExtraKey) -> Option<&str> {
+        self.extra.iter().find(|e| e.key == *key).map(|e| &*e.value)
+    }
+
+    /// Sets the side-list value of `key` (no change flag).
+    fn put(&mut self, key: ExtraKey, value: &str) {
+        match self.extra.iter_mut().find(|e| e.key == key) {
+            Some(e) => e.value = value.into(),
+            None => self.extra.push(Extra {
+                key,
+                value: value.into(),
+            }),
+        }
+    }
+
+    /// The value of the `i`-th sparse key, `None` when not set.
+    fn sparse_value(&self, i: usize) -> Option<&str> {
+        self.find(&ExtraKey::Sparse(i as u8))
+    }
+
+    /// Batocera's `set` for a sparse key: the value is trimmed when it
+    /// starts and ends with blanks, and an empty or default value removes
+    /// the key (Batocera never stores an empty value). Like ES's `set`
+    /// (Batocera skips an unchanged value), the list is marked changed,
+    /// except for a value computed in memory, which has nothing to save.
+    fn set_sparse(&mut self, i: usize, value: &str) {
+        let decl = self.get_sparse_mdd()[i];
+        let value = trim_sparse_value(value);
+        let key = ExtraKey::Sparse(i as u8);
+        if value.is_empty() || value == decl.default_value {
+            if let Some(p) = self.extra.iter().position(|e| e.key == key) {
+                self.extra.remove(p);
+                if self.extra.is_empty() {
+                    self.extra = Vec::new();
+                }
+            }
+        } else {
+            self.put(key, value);
+        }
+        if decl.xml != XmlForm::InMemory {
+            self.was_changed = true;
+        }
+    }
+
     /// `set(key, value)`.
+    ///
+    /// A sparse key (see [`get_sparse_mdd`](Self::get_sparse_mdd)) is
+    /// trimmed like Batocera does, and removed when empty or set to its
+    /// default.
     pub fn set(&mut self, key: &str, value: impl Into<String>) {
         let value = value.into();
-        match self.index_of(key) {
-            Some(i) => self.set_index(i, Cow::Owned(value)),
-            None => {
-                match self.extra.iter_mut().find(|(k, _)| k == key) {
-                    Some((_, v)) => *v = value,
-                    None => self.extra.push((key.to_owned(), value)),
-                }
-                self.was_changed = true;
+        if let Some(i) = self.index_of(key) {
+            self.set_index(i, Cow::Owned(value));
+        } else if let Some(i) = self.sparse_index_of(key) {
+            self.set_sparse(i, &value);
+        } else {
+            match self
+                .extra
+                .iter_mut()
+                .find(|e| matches!(&e.key, ExtraKey::Other(k) if **k == *key))
+            {
+                Some(e) => e.value = value.into(),
+                None => self.extra.push(Extra {
+                    key: ExtraKey::Other(key.into()),
+                    value: value.into(),
+                }),
             }
+            self.was_changed = true;
         }
     }
 
     /// `get(key)`.
     ///
-    /// Panics, like ES's `mMap.at(key)` throws, when `key` was never set.
+    /// A sparse key that is not set gives its default (Batocera).
+    /// Panics, like ES's `mMap.at(key)` throws, when `key` is neither
+    /// declared nor ever set.
     pub fn get(&self, key: &str) -> &str {
-        self.get_opt(key)
-            .unwrap_or_else(|| panic!("MetaDataList::get: unknown key \"{key}\""))
+        if let Some(value) = self.get_opt(key) {
+            return value;
+        }
+        match self.sparse_index_of(key) {
+            Some(i) => &self.get_sparse_mdd()[i].default_value,
+            None => panic!("MetaDataList::get: unknown key \"{key}\""),
+        }
     }
 
-    /// The value of `key`, `None` when it was never set (where `get`
-    /// panics).
+    /// The value of `key`, `None` when it is not one of ES's keys of this
+    /// type and was never set (where ES's `get` throws, and for a sparse
+    /// key that is not set).
     pub fn get_opt(&self, key: &str) -> Option<&str> {
-        match self.index_of(key) {
-            Some(i) => Some(&self.values[i]),
+        if let Some(i) = self.index_of(key) {
+            return Some(&self.values[i]);
+        }
+        if self.extra.is_empty() {
+            return None;
+        }
+        match self.sparse_index_of(key) {
+            Some(i) => self.sparse_value(i),
             None => self
                 .extra
                 .iter()
-                .find(|(k, _)| k == key)
-                .map(|(_, v)| v.as_str()),
+                .find(|e| matches!(&e.key, ExtraKey::Other(k) if **k == *key))
+                .map(|e| &*e.value),
         }
     }
 
@@ -292,6 +687,12 @@ impl MetaDataList {
         self.was_changed = false;
     }
 
+    /// Batocera's `setDirty()`: marks the list changed (a replayed
+    /// recovery entry must be saved).
+    pub fn set_dirty(&mut self) {
+        self.was_changed = true;
+    }
+
     /// `getType()`.
     pub fn get_type(&self) -> MetaDataListType {
         self.r#type
@@ -300,6 +701,75 @@ impl MetaDataList {
     /// `getMDD()`.
     pub fn get_mdd(&self) -> &'static [MetaDataDecl] {
         get_mdd_by_type(self.r#type)
+    }
+
+    /// The keys this list stores only when set (Batocera's keys; for a
+    /// folder, also the game keys ES does not declare for folders).
+    pub fn get_sparse_mdd(&self) -> &'static [&'static MetaDataDecl] {
+        get_sparse_mdd_by_type(self.r#type)
+    }
+
+    /// The sparse keys that are set, with their values, in the order they
+    /// were set.
+    pub fn sparse_values(&self) -> impl Iterator<Item = (&'static MetaDataDecl, &str)> {
+        let sparse = self.get_sparse_mdd();
+        self.extra.iter().filter_map(move |e| match e.key {
+            ExtraKey::Sparse(i) => Some((sparse[usize::from(i)], &*e.value)),
+            _ => None,
+        })
+    }
+
+    /// Batocera's `setScrapeDate(scraper)`: records that `scraper` (one of
+    /// [`KNOWN_SCRAPERS`], others are ignored) scraped this file at `time`.
+    pub fn set_scrape_date(&mut self, scraper: &str, time: time_util::TimeT) {
+        let Some(id) = KNOWN_SCRAPERS.iter().position(|s| *s == scraper) else {
+            return;
+        };
+        let date = time_util::time_to_string(time, SCRAPE_DATE_FORMAT);
+        self.put(ExtraKey::Scrap(id as u8), &date);
+        self.was_changed = true;
+    }
+
+    /// Batocera's `getScrapeDate(scraper)`: when `scraper` last scraped
+    /// this file, `None` if never.
+    pub fn get_scrape_date(&self, scraper: &str) -> Option<time_util::TimeT> {
+        let id = KNOWN_SCRAPERS.iter().position(|s| *s == scraper)?;
+        let date = self.find(&ExtraKey::Scrap(id as u8))?;
+        Some(time_util::string_to_time(date, SCRAPE_DATE_FORMAT))
+    }
+
+    /// Whether `element`, a child of the gamelist entry this list replaces,
+    /// is rewritten from this list by [`append_to_xml`](Self::append_to_xml)
+    /// (so the rewrite drops it): one of ES's keys, a sparse key holding
+    /// text (one with child elements is another program's data, never
+    /// read), a `<scrap>` of a known scraper, or a `<hash>` migrated to
+    /// `crc32`. Other elements are unknown and kept.
+    pub fn rewrites_element(&self, element: &Element) -> bool {
+        let name = element.name.as_str();
+        if self.get_mdd().iter().any(|d| d.key == name)
+            || (self
+                .get_sparse_mdd()
+                .iter()
+                .any(|d| d.key == name && d.xml == XmlForm::Element)
+                && element.elements().next().is_none())
+        {
+            return true;
+        }
+        match name {
+            SCRAP_TAG => element
+                .attribute("name")
+                .is_some_and(|n| KNOWN_SCRAPERS.contains(&n)),
+            HASH_TAG => self.get_opt("crc32").is_some(),
+            _ => false,
+        }
+    }
+
+    /// Whether the attribute `name` of the gamelist entry this list
+    /// replaces is rewritten from this list (`id`).
+    pub fn rewrites_attribute(&self, name: &str) -> bool {
+        self.get_sparse_mdd()
+            .iter()
+            .any(|d| d.key == name && d.xml == XmlForm::Attribute)
     }
 }
 
@@ -451,7 +921,266 @@ mod tests {
     #[test]
     #[should_panic(expected = "unknown key")]
     fn get_unknown_key_panics() {
-        MetaDataList::new(FolderMetadata).get("playcount");
+        MetaDataList::new(FolderMetadata).get("nosuchkey");
+    }
+
+    #[test]
+    fn extended_declarations() {
+        let ext: Vec<_> = get_extended_mdd().iter().map(|d| d.key).collect();
+        assert_eq!(
+            ext,
+            [
+                "tags",
+                "emulator",
+                "core",
+                "fanart",
+                "titleshot",
+                "manual",
+                "magazine",
+                "map",
+                "bezel",
+                "cartridge",
+                "boxart",
+                "boxback",
+                "wheel",
+                "mix",
+                "family",
+                "genres",
+                "arcadesystemname",
+                "crc32",
+                "md5",
+                "gametime",
+                "lang",
+                "region",
+                "cheevosHash",
+                "cheevosId",
+                "id",
+                "multidisk"
+            ]
+        );
+        // no key of ES's tables is redeclared, and ES's keys are elements
+        for d in get_extended_mdd() {
+            assert!(!GAME_MDD.iter().any(|g| g.key == d.key), "{}", d.key);
+        }
+        assert!(GAME_MDD.iter().all(|d| d.xml == XmlForm::Element));
+        assert!(FOLDER_MDD.iter().all(|d| d.xml == XmlForm::Element));
+        let find = |k: &str| get_extended_mdd().iter().find(|d| d.key == k).unwrap();
+        assert_eq!(find("id").xml, XmlForm::Attribute);
+        assert_eq!(find("genres").xml, XmlForm::InMemory);
+        assert_eq!(find("gametime").default_value, "0");
+        assert!(find("gametime").is_statistic);
+        assert_eq!(find("fanart").r#type, MdPath);
+        assert!(get_extended_mdd().len() < 256);
+
+        // games: Batocera's keys; folders: the game-only keys first
+        assert_eq!(get_sparse_mdd_by_type(GameMetadata).len(), ext.len());
+        let folder: Vec<_> = get_sparse_mdd_by_type(FolderMetadata)
+            .iter()
+            .map(|d| d.key)
+            .collect();
+        assert_eq!(
+            folder[..5],
+            ["favorite", "hidden", "kidgame", "playcount", "lastplayed"]
+        );
+        assert_eq!(folder[5..], ext[..]);
+    }
+
+    #[test]
+    fn no_memory_for_unused_keys() {
+        // the side list is the only addition: same size as before (two
+        // boxed slices / vectors and two bytes), nothing allocated
+        assert!(std::mem::size_of::<MetaDataList>() <= 6 * std::mem::size_of::<usize>());
+        let md = MetaDataList::new(GameMetadata);
+        assert_eq!(md.extra.capacity(), 0);
+
+        let mut md = MetaDataList::new(GameMetadata);
+        md.set("region", "eu");
+        md.set("region", "");
+        assert_eq!(md.extra.capacity(), 0);
+    }
+
+    #[test]
+    fn sparse_keys_get_and_set() {
+        let mut md = MetaDataList::new(GameMetadata);
+        md.reset_changed_flag();
+        // defaults, not stored
+        assert_eq!(md.get("gametime"), "0");
+        assert_eq!(md.get_int("gametime"), 0);
+        assert_eq!(md.get("md5"), "");
+        assert_eq!(md.get_opt("md5"), None);
+        assert_eq!(md.sparse_values().count(), 0);
+
+        // setting the default stores nothing, but every set marks the list
+        // changed, like ES's set
+        md.set("gametime", "0");
+        assert!(md.was_changed());
+        assert_eq!(md.extra.capacity(), 0);
+
+        md.set("gametime", "125");
+        assert_eq!(md.get_int("gametime"), 125);
+        assert_eq!(md.get_opt("gametime"), Some("125"));
+        md.reset_changed_flag();
+        md.set("gametime", "125");
+        assert!(md.was_changed());
+
+        // Batocera trims values that start and end with blanks
+        md.set("region", " us \n");
+        assert_eq!(md.get("region"), "us");
+        md.set("lang", " en");
+        assert_eq!(md.get("lang"), " en");
+
+        // back to the default: removed
+        md.set("gametime", "0");
+        assert_eq!(md.get_opt("gametime"), None);
+        let set: Vec<_> = md.sparse_values().map(|(d, v)| (d.key, v)).collect();
+        assert_eq!(set, [("region", "us"), ("lang", " en")]);
+
+        // genre ids live in memory only: nothing to save
+        md.reset_changed_flag();
+        md.set("genres", "256,257");
+        assert_eq!(md.get("genres"), "256,257");
+        assert!(!md.was_changed());
+
+        // folders accept the game keys and Batocera's
+        let mut folder = MetaDataList::new(FolderMetadata);
+        assert_eq!(folder.get("hidden"), "false");
+        assert_eq!(folder.get_opt("lastplayed"), None);
+        folder.set("hidden", "true");
+        folder.set("fanart", "/roms/f.png");
+        assert_eq!(folder.get("hidden"), "true");
+        assert_eq!(folder.get("fanart"), "/roms/f.png");
+        // ES's folder keys keep their folder defaults
+        assert_eq!(folder.get("players"), "");
+    }
+
+    #[test]
+    fn players_ranges() {
+        assert_eq!(parse_players_range(""), None);
+        assert_eq!(parse_players_range("1"), Some((1, 1)));
+        assert_eq!(parse_players_range("4"), Some((1, 4)));
+        assert_eq!(parse_players_range("1-4"), Some((1, 4)));
+        assert_eq!(parse_players_range("2+"), Some((2, 99999)));
+        assert_eq!(parse_players_range("2-"), Some((2, 0)));
+        assert_eq!(parse_players_range("x"), Some((1, 0)));
+        assert_eq!(parse_players_range(" 3 "), Some((1, 3)));
+        assert_eq!(parse_players_range("1.5"), Some((1, 1)));
+    }
+
+    #[test]
+    fn scrape_dates() {
+        let mut md = MetaDataList::new(GameMetadata);
+        md.reset_changed_flag();
+        md.set_scrape_date("Unknown", 1_000_000);
+        assert!(!md.was_changed());
+        assert_eq!(md.get_scrape_date("Unknown"), None);
+        assert_eq!(md.get_scrape_date("ScreenScraper"), None);
+        let t = time_util::string_to_time("20240102T030405", SCRAPE_DATE_FORMAT);
+        md.set_scrape_date("ScreenScraper", t);
+        assert!(md.was_changed());
+        assert_eq!(md.get_scrape_date("ScreenScraper"), Some(t));
+    }
+
+    #[test]
+    fn extended_xml_round_trip() {
+        let _home = file_system_util::test_home_lock();
+        file_system_util::set_home_path("/home/pi");
+        let xml = "<gameList><game id=\"1234\" source=\"ScreenScraper.fr\">\
+                   <path>./a.sfc</path><name>A</name>\
+                   <md5>abc</md5><fanart>./media/fanart/a.png</fanart>\
+                   <region> eu </region><gametime>0</gametime><lang></lang>\
+                   <hash>DEADBEEF</hash><genres>256</genres><md5>second</md5>\
+                   <scrap name=\"ScreenScraper\" date=\"20240102T030405\"/>\
+                   <scrap name=\"Other\" date=\"20240102T030405\"/>\
+                   <scrap name=\"TheGamesDB\" date=\"garbage\"/>\
+                   <image>./i.png</image><unknowntag>z</unknowntag><manual><p>1</p></manual>\
+                   </game></gameList>";
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let game = doc.child("gameList").unwrap().child("game").unwrap();
+        let md = MetaDataList::create_from_xml(GameMetadata, game, "/roms/snes");
+        assert_eq!(md.get("md5"), "abc", "first element wins, like ES's keys");
+        assert_eq!(md.get("fanart"), "/roms/snes/media/fanart/a.png");
+        assert_eq!(md.get("region"), "eu");
+        assert_eq!(md.get("id"), "1234");
+        assert_eq!(md.get("crc32"), "DEADBEEF", "<hash> migrated");
+        assert_eq!(md.get_opt("gametime"), None, "default: not stored");
+        assert_eq!(md.get_opt("lang"), None);
+        assert_eq!(md.get_opt("genres"), None, "not read from gamelists");
+        assert_eq!(md.get_opt("manual"), None, "structured: not metadata");
+        assert_eq!(md.get("image"), "/roms/snes/i.png");
+        assert!(md.get_scrape_date("ScreenScraper").is_some());
+        assert_eq!(md.get_scrape_date("TheGamesDB"), None);
+
+        let mut out = Document::new();
+        let node = out.append_child("game");
+        md.append_to_xml(node, true, "/roms/snes");
+        assert_eq!(
+            out.save(),
+            "<?xml version=\"1.0\"?>\n<game id=\"1234\">\n\t<name>A</name>\n\
+             \t<image>./i.png</image>\n\
+             \t<fanart>./media/fanart/a.png</fanart>\n\t<crc32>DEADBEEF</crc32>\n\
+             \t<md5>abc</md5>\n\t<region>eu</region>\n\
+             \t<scrap name=\"ScreenScraper\" date=\"20240102T030405\" />\n</game>\n"
+        );
+
+        // what the gamelist rewrite drops from the old entry
+        let old = Document::parse(xml).unwrap();
+        let old = old.child("gameList").unwrap().child("game").unwrap();
+        let rewritten: Vec<_> = old
+            .elements()
+            .filter(|e| !md.rewrites_element(e))
+            .map(|e| {
+                format!(
+                    "{}{}",
+                    e.name,
+                    e.attribute("name")
+                        .map(|n| format!(":{n}"))
+                        .unwrap_or_default()
+                )
+            })
+            .collect();
+        assert_eq!(
+            rewritten,
+            ["path", "genres", "scrap:Other", "unknowntag", "manual"],
+            "unknown data is kept"
+        );
+        assert!(md.rewrites_attribute("id"));
+        assert!(!md.rewrites_attribute("source"));
+
+        // an ES-only entry gets no side list and the same output as before
+        let xml = "<game><name>B</name><genre>x</genre></game>";
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let md = MetaDataList::create_from_xml(GameMetadata, doc.first_child().unwrap(), "/r");
+        assert_eq!(md.extra.capacity(), 0);
+        // <hash> is kept when there is no crc32 to replace it
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string("<game><hash></hash></game>").ok());
+        let md = MetaDataList::create_from_xml(GameMetadata, doc.first_child().unwrap(), "/r");
+        assert_eq!(md.get_opt("crc32"), None);
+        assert!(!md.rewrites_element(&Element::new("hash")));
+    }
+
+    #[test]
+    fn folder_game_keys_round_trip() {
+        let _home = file_system_util::test_home_lock();
+        file_system_util::set_home_path("/home/pi");
+        let xml = "<folder><path>./sub</path><name>S</name><hidden>true</hidden>\
+                   <favorite>false</favorite><playcount>2</playcount></folder>";
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let md = MetaDataList::create_from_xml(FolderMetadata, doc.first_child().unwrap(), "/roms");
+        assert_eq!(md.get("hidden"), "true");
+        assert_eq!(md.get_opt("favorite"), None, "default: not stored");
+        assert_eq!(md.get("playcount"), "2");
+        let mut out = Document::new();
+        let node = out.append_child("folder");
+        md.append_to_xml(node, true, "/roms");
+        assert_eq!(
+            out.save(),
+            "<?xml version=\"1.0\"?>\n<folder>\n\t<name>S</name>\n\
+             \t<hidden>true</hidden>\n\t<playcount>2</playcount>\n</folder>\n"
+        );
     }
 
     #[test]
