@@ -269,7 +269,17 @@ impl SystemData {
         //make sure that this isn't a symlink to a thing we already have
         if file_system_util::is_symlink(folder_path) {
             //if this symlink resolves to somewhere that's at the beginning of our path, it's gonna recurse
-            if folder_path.starts_with(&file_system_util::get_canonical_path(folder_path)) {
+            // ES bug fixed: ES tests a plain string prefix, so a link to a
+            // sibling folder whose name begins the link's name
+            // ("<root>/sublink" -> "<root>/sub") was skipped as recursive;
+            // the target must be the path itself or one of its folders
+            let target = file_system_util::get_canonical_path(folder_path);
+            let inside = folder_path
+                .strip_prefix(target.as_str())
+                .is_some_and(|rest| {
+                    rest.is_empty() || rest.starts_with('/') || target.ends_with('/')
+                });
+            if inside {
                 log::warn!("Skipping infinitely recursive symlink \"{folder_path}\"");
                 return;
             }

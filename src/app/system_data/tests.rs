@@ -221,12 +221,12 @@ fn populate_folder_rules() {
     // sorted by name (case-insensitive); folders matching an extension are
     // games; folders without games, hidden files and other extensions are
     // skipped; the symlink to an ancestor is skipped, other links followed.
-    // ES quirk: "sublink" -> "sub" is skipped too, because the recursion
+    // ES bug fixed: ES skips "sublink" -> "sub" too, because its recursion
     // test is a plain string prefix test ("<root>/sublink" starts with
     // "<root>/sub").
     assert_eq!(
         child_names(root),
-        ["A.NES", "b.nes", "dir.nes", "sub", "zlink"]
+        ["A.NES", "b.nes", "dir.nes", "sub", "sublink", "zlink"]
     );
     let sub = root.get_children_by_filename()["sub"].clone();
     assert_eq!(sub.get_type(), FileType::Folder);
@@ -236,17 +236,17 @@ fn populate_folder_rules() {
         root.get_children_by_filename()["dir.nes"].get_type(),
         FileType::Game
     );
-    assert_eq!(sys.get_game_count(), 7);
+    assert_eq!(sys.get_game_count(), 9);
     assert_eq!(
         names(&root.get_files_recursive(FileType::Folder.mask(), false)),
-        ["sub", "deeper", "zlink", "deeper"]
+        ["sub", "deeper", "sublink", "deeper", "zlink", "deeper"]
     );
 
     settings::set_bool("ShowHiddenFiles", true);
     let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
     assert_eq!(
         child_names(sys.get_root_folder()),
-        [".hidden.nes", "b.nes", "dir.nes", "sub", "zlink"]
+        [".hidden.nes", "b.nes", "dir.nes", "sub", "sublink", "zlink"]
     );
 
     // ParseGamelistOnly: no scan at all
