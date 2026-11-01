@@ -959,6 +959,12 @@ impl FileData {
 
     // Launching ------------------------------------------------------------
 
+    /// Whether the game is launched as a MiSTer core (a `<mister>` spec on
+    /// a MiSTer), like [`Self::launch_game`] decides.
+    pub fn is_mister_launch(&self) -> bool {
+        self.env_data.mister.is_some() && mister::framebuffer::is_mister()
+    }
+
     /// The game's choices for its MGL on a MiSTer: its core (E1/D9) and
     /// its `mister.` options (E6). No RetroArch option in MiSTer mode.
     fn mister_choice(&self) -> mister::launcher::GameChoice {

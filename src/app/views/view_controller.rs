@@ -66,7 +66,7 @@ use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
 use crate::app::views::gamelist::video_game_list_view::VideoGameListView;
 use crate::app::views::system_view::SystemView;
 use crate::app::views::ui_mode_controller;
-use crate::app::{collection_system_manager, volume_control};
+use crate::app::{collection_system_manager, mister, volume_control};
 use crate::core::animations::{Animation, AnimationController, FinishedCallback, LambdaAnimation};
 use crate::core::backend::keycodes::SDLK_F5;
 use crate::core::gui_component::{
@@ -348,6 +348,22 @@ fn launch_durations(transition_style: &str) -> (i32, i32, bool) {
         // instant: the slide in 10 ms each way
         _ => (10, 10, false),
     }
+}
+
+/// MiSTer: the box shown instead of a launch while a system update waits
+/// for a restart (`mister::launcher::reboot_pending`): RESTART NOW quits
+/// like the quit menu's RESTART SYSTEM (game lists saved, then init
+/// restarts the board).
+pub fn offer_restart_for_update() {
+    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+        "A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\nRESTART NOW?",
+        "RESTART NOW",
+        Some(Rc::new(crate::app::guis::gui_menu::reboot_system)),
+        "CANCEL",
+        None,
+        "",
+        None,
+    )));
 }
 
 /// Batocera's `ViewController::saveState` (C12): with `StartupSystem` set
@@ -985,6 +1001,13 @@ impl ViewController {
         let mut center = center_camera_on;
         if game.get_type() != FileType::Game {
             log::error!("tried to launch something that isn't a game");
+            return;
+        }
+
+        // MiSTer: a system update replaced Main_MiSTer; no core may load
+        // until the system restarts
+        if mister::launcher::reboot_pending() && game.get_source_file_data().is_mister_launch() {
+            offer_restart_for_update();
             return;
         }
 
@@ -2667,6 +2690,36 @@ mod tests {
         deinit();
         window::close_splash_screen();
         unload_systems();
+    }
+
+    #[test]
+    fn pending_restart_offers_to_restart_instead_of_launching() {
+        let _env = setup();
+        crate::app::guis::gui_menu::tests::take_quit_requests();
+        let stack = window::get_gui_stack_size();
+        offer_restart_for_update();
+        assert_eq!(window::get_gui_stack_size(), stack + 1);
+        let top = window::peek_gui().unwrap();
+        {
+            let top = top.borrow();
+            let msg = top.as_any().downcast_ref::<GuiMsgBox>().unwrap();
+            assert!(
+                msg.msg()
+                    .borrow()
+                    .text()
+                    .starts_with("A SYSTEM UPDATE NEEDS A RESTART")
+            );
+        }
+        // RESTART NOW (the first button) quits for a reboot
+        let id = top.borrow().id();
+        top.borrow_mut().input(&keyboard(), key("a", 1));
+        window::flush_deferred();
+        assert_eq!(
+            crate::app::guis::gui_menu::tests::take_quit_requests(),
+            [crate::core::platform::QuitMode::Reboot]
+        );
+        window::remove_gui(id);
+        window::flush_deferred();
     }
 
     #[test]

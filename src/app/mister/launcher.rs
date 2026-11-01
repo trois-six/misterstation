@@ -357,6 +357,10 @@ impl Launcher {
     /// `load_core` of a prepared target (an MGL, `.mra` or `.rbf`), then
     /// the wait until Main restarted with it.
     pub fn launch_target(&self, target: &Path) -> Result<LaunchOutcome> {
+        // Main would cold-reset the board instead of loading the core
+        if reboot_pending() {
+            return Err(MisterError::RebootPending);
+        }
         let target = target.to_path_buf();
         let watcher = CoreNameWatcher::new(&self.cfg.corename)?;
         watcher.reset()?;
@@ -385,6 +389,39 @@ impl Launcher {
         CoreNameWatcher::new(&self.cfg.corename)?
             .wait_until(timeout, |c| c == paths::MENU_CORE_NAME)
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: [`reboot_pending`] answers true.
+    static TEST_REBOOT_PENDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether a system update replaced Main_MiSTer or its menu core
+/// (`mister::system::update::reboot_pending`, feature `mister-system`):
+/// until the system restarts, no MGL or core may be loaded (Main would
+/// cold-reset the board), and the UI offers the restart instead. One
+/// atomic load; always false without the system menus.
+pub fn reboot_pending() -> bool {
+    #[cfg(test)]
+    if TEST_REBOOT_PENDING.with(std::cell::Cell::get) {
+        return true;
+    }
+    #[cfg(any(feature = "mister-system", test))]
+    {
+        super::system::update::reboot_pending()
+    }
+    #[cfg(not(any(feature = "mister-system", test)))]
+    {
+        false
+    }
+}
+
+/// Tests: makes [`reboot_pending`] true (on this thread) or back to the
+/// system's answer.
+#[cfg(test)]
+pub fn set_reboot_pending_for_tests(pending: bool) {
+    TEST_REBOOT_PENDING.with(|p| p.set(pending));
 }
 
 /// `<rom stem>.mgl`, made safe for a file name and bounded in length.
@@ -802,5 +839,40 @@ mod tests {
             Err(MisterError::Timeout(_))
         ));
         assert!(drain.join().unwrap() > 0);
+    }
+
+    #[test]
+    fn nothing_is_loaded_while_a_restart_is_pending() {
+        use std::os::unix::fs::OpenOptionsExt;
+        let t = tempfile::tempdir().unwrap();
+        let mut l = test_launcher(t.path());
+        l.cfg.check_installed = false;
+        fs::write(&l.cfg.corename, "MENU").unwrap();
+        // a reader that would see any command
+        let reader = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(l.writer.path())
+            .unwrap();
+        let s = spec(r#"<system><name>x</name><mister rbf="_Console/X" type="f"/></system>"#);
+
+        assert!(!reboot_pending());
+        set_reboot_pending_for_tests(true);
+        let r = l.launch(&s, Path::new("/g/a.bin"));
+        set_reboot_pending_for_tests(false);
+        assert!(matches!(r, Err(MisterError::RebootPending)), "{r:?}");
+        assert_eq!(
+            MisterError::RebootPending.to_string(),
+            "a system update needs a restart first"
+        );
+        // no load_core written
+        let mut buf = [0u8; 64];
+        let mut reader = reader;
+        assert!(
+            reader
+                .read(&mut buf)
+                .is_err_and(|e| e.kind() == std::io::ErrorKind::WouldBlock)
+        );
     }
 }

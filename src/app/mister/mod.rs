@@ -87,6 +87,9 @@ pub enum MisterError {
     NotOnMenu(String),
     /// An MGL document cannot be produced for these values.
     InvalidMgl(String),
+    /// A system update replaced Main_MiSTer or its menu core: no core may
+    /// load until the system restarts.
+    RebootPending,
 }
 
 impl MisterError {
@@ -115,6 +118,7 @@ impl fmt::Display for MisterError {
             Self::InvalidSpec(why) => write!(f, "invalid <mister> element: {why}"),
             Self::NotOnMenu(core) => write!(f, "core \"{core}\" is running, not the menu core"),
             Self::InvalidMgl(why) => write!(f, "cannot write MGL: {why}"),
+            Self::RebootPending => write!(f, "a system update needs a restart first"),
         }
     }
 }
