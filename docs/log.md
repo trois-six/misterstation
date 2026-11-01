@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Creation**: Added the [Batocera application-layer integration notes](/porting/batocera-integration.md); the app porting notes record what it wired.
 * **Update**: [Input notes](/porting/core-input.md), [controller mappings notes](/porting/mister-system-input.md), [native backend notes](/porting/backend-native.md), [base components and window notes](/porting/core-components-base.md) and [theme rendering notes](/porting/batocera-theme-rendering.md): InvertButtons helpers, players' controllers provider, Main_MiSTer mapping save and read-back, joystick device paths, menu background blur and screen view extras.
 * **Update**: [Batocera input helpers and HTTP](/porting/batocera-input-http.md): on-screen keyboard layouts added for German, Spanish, Italian, Portuguese (Portugal, Brazil) and Japanese kana.
 * **Creation**: Added the [Batocera emulator and option menus notes](/porting/batocera-emulator-menus.md) and the [Batocera theme rendering notes](/porting/batocera-theme-rendering.md); [collections notes](/porting/app-collections.md): dynamic collections, theme `collections.info`, collection settings menu.
