@@ -120,6 +120,9 @@ pub struct ImageGridComponent<T> {
     last_row_partial: bool,
     auto_layout: Vec2,
     auto_layout_zoom: f32,
+    /// Batocera's `setGridSizeOverride`: the columns and rows chosen for
+    /// the system (both non-zero), replacing the theme's `autoLayout`.
+    grid_size_override: Vec2,
 
     padding: Vec4,
     margin: Vec2,
@@ -182,6 +185,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             last_row_partial: false,
             auto_layout: Vec2::ZERO,
             auto_layout_zoom: 1.0,
+            grid_size_override: Vec2::ZERO,
 
             padding: Vec4::default(),
             margin: screen * 0.07,
@@ -476,10 +480,21 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         );
     }
 
+    /// Batocera's `setGridSizeOverride`: the grid's columns and rows for
+    /// this system; ignored unless both are non-zero. Takes effect at the
+    /// next tile build (theme application).
+    pub fn set_grid_size_override(&mut self, size: Vec2) {
+        self.grid_size_override = size;
+    }
+
     /// `buildTiles`: create and position tiles (`mTiles`).
     fn build_tiles(&mut self) {
         self.start_position = 0;
         self.tiles.clear();
+
+        if self.grid_size_override.x != 0.0 && self.grid_size_override.y != 0.0 {
+            self.auto_layout = self.grid_size_override;
+        }
 
         self.calc_grid_dimension();
 
@@ -1257,6 +1272,32 @@ mod tests {
         // the same entries are not bound again
         g.render(&Transform::IDENTITY);
         assert_eq!(bound.borrow().len(), 3);
+        drop(dir);
+    }
+
+    /// Batocera: the system's grid size replaces the theme's layout when
+    /// the tiles are built.
+    #[test]
+    fn grid_size_override_sets_the_layout() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let (dir, paths) = images(10);
+        let mut g = Grid::new();
+        for (i, p) in paths.iter().enumerate() {
+            g.add(
+                &format!("game {i}"),
+                p.to_str().unwrap(),
+                Obj {
+                    id: i as i32,
+                    folder: false,
+                },
+            );
+        }
+        g.set_grid_size_override(Vec2::new(3.0, 2.0));
+        let theme = grid_theme("<size>0.4 0.4</size>");
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        // 3 columns, 2 rows + 2 above + 2 below
+        assert_eq!(g.grid_dimension(), Vec2i::new(3, 6));
         drop(dir);
     }
 

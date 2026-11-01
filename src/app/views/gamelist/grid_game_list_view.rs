@@ -57,6 +57,12 @@ pub struct GridGameListView {
 
 impl GridGameListView {
     /// `GridGameListView(window, root)`.
+    /// Batocera: the grid size chosen for the system (columns, rows),
+    /// applied when the theme builds the tiles.
+    pub fn set_grid_size_override(&mut self, size: crate::core::math::Vec2) {
+        self.grid.borrow_mut().set_grid_size_override(size);
+    }
+
     pub fn new(root: &FileDataRef) -> Self {
         let simple = ISimpleGameListView::new(root);
 

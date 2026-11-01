@@ -1343,7 +1343,9 @@ impl ViewController {
                 (v.clone(), v)
             }
             GameListViewType::Grid => {
-                let v = gui_component::make(GridGameListView::new(&root));
+                let mut grid = GridGameListView::new(&root);
+                grid.set_grid_size_override(choice.grid_size);
+                let v = gui_component::make(grid);
                 (v.clone(), v)
             }
             GameListViewType::Basic | GameListViewType::Automatic => {
