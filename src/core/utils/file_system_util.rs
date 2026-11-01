@@ -137,9 +137,11 @@ pub fn get_home_path() -> String {
     home.clone()
 }
 
-/// `getCWDPath`: `getcwd` into a 512 byte buffer, `""` if it does not fit.
+/// `getCWDPath`: the current working directory, `""` if `getcwd` fails.
 pub fn get_cwd_path() -> String {
-    let mut temp = [0u8; 512];
+    // ES bug fixed: ES's buffer is 512 bytes, so a longer (valid) cwd gave
+    // `""`, as if there were none; PATH_MAX holds any cwd.
+    let mut temp = [0u8; libc::PATH_MAX as usize];
 
     // SAFETY: `temp` is a writable buffer of the given length.
     let ok = unsafe { !libc::getcwd(temp.as_mut_ptr().cast(), temp.len()).is_null() };
@@ -334,11 +336,27 @@ pub fn get_canonical_path(path: &str) -> String {
 
 /// `getAbsolutePath(path, base = getCWDPath())`.
 pub fn get_absolute_path(path: &str, base: &str) -> String {
+    absolute_path_with_cwd(path, base, get_cwd_path)
+}
+
+/// [`get_absolute_path`] with the cwd taken from `cwd`.
+fn absolute_path_with_cwd(path: &str, base: &str, cwd: fn() -> String) -> String {
     let path = get_generic_path(path);
     let base = if is_absolute(base) {
         get_generic_path(base)
     } else {
-        get_absolute_path(base, &get_cwd_path())
+        // ES bug fixed: ES resolves a relative base against `getCWDPath()`,
+        // which is `""` when `getcwd` fails (cwd deleted, or too long): the
+        // `""` base is resolved against `""` again, forever (stack
+        // overflow, e.g. at startup through `setExePath`). Without a cwd,
+        // the base is resolved against `/`.
+        let current = cwd();
+        let current = if is_absolute(&current) {
+            current
+        } else {
+            "/".to_owned()
+        };
+        absolute_path_with_cwd(base, &current, cwd)
     };
 
     // return absolute path
@@ -922,6 +940,12 @@ mod tests {
         let (_dir, root) = tmp();
         assert_eq!(get_absolute_path("b/c", "/a"), "/a/b/c");
         assert_eq!(get_absolute_path("/x", "/a"), "/x");
+        // ES bug fixed: without a cwd (getcwd failing), ES recursed forever
+        let no_cwd = String::new;
+        assert_eq!(absolute_path_with_cwd("b", "", no_cwd), "/b");
+        assert_eq!(absolute_path_with_cwd("b", "a", no_cwd), "/a/b");
+        assert_eq!(absolute_path_with_cwd("", "", no_cwd), "/");
+        assert_eq!(absolute_path_with_cwd("/x", "", no_cwd), "/x");
         assert!(is_absolute("/x"));
         assert!(!is_absolute("x"));
         assert!(!is_absolute(""));
