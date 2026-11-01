@@ -21,8 +21,9 @@
 //!   opened, given back for cores, and watched from the main loop
 //!   ([`ScreenOwner`], `docs/MISTER.md`).
 
-use std::cell::RefCell;
+use std::cell::{Cell, OnceCell, RefCell};
 use std::io::Write;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -30,6 +31,7 @@ use std::time::Duration;
 use crate::app::collection_system_manager;
 use crate::app::emulation_station::{PROGRAM_BUILT_STRING, PROGRAM_VERSION_STRING};
 use crate::app::file_data::launch_platform::{self, LaunchPlatform};
+use crate::app::file_data::{self, controllers};
 use crate::app::gamelist;
 use crate::app::mister;
 use crate::app::scraper_cmd_line;
@@ -52,6 +54,8 @@ use crate::core::platform;
 use crate::core::power_saver;
 use crate::core::renderer;
 use crate::core::settings;
+use crate::core::system_conf;
+use crate::core::theme_data::{self, ThemeEnvironment, environment};
 use crate::core::utils::file_system_util;
 use crate::core::video;
 use crate::core::window;
@@ -513,6 +517,12 @@ pub trait ScreenOwner {
     fn release_for_core(&mut self);
     /// At exit: give the screen back to Main's menu.
     fn shutdown(&mut self);
+    /// The size of the video mode the screen is shown in (MiSTer: the
+    /// output the FPGA scaler magnifies the framebuffer to), when it
+    /// differs from the render surface.
+    fn output_size(&self) -> Option<(i32, i32)> {
+        None
+    }
 }
 
 impl ScreenOwner for mister::framebuffer::FbOwner {
@@ -542,6 +552,13 @@ impl ScreenOwner for mister::framebuffer::FbOwner {
         if let Err(e) = mister::framebuffer::FbOwner::shutdown(self, true) {
             log::error!("MiSTer: giving the screen back failed: {e}");
         }
+    }
+
+    /// The console mode Main set for the output (the output size divided
+    /// by `fb_size`): Main reports no other output size.
+    fn output_size(&self) -> Option<(i32, i32)> {
+        self.geometry()
+            .map(|g| (g.native_width as i32, g.native_height as i32))
     }
 }
 
@@ -623,6 +640,11 @@ impl PlatformState {
                 ScreenChange::Unchanged
             }
         }
+    }
+
+    /// The output size of the screen owner (MiSTer), if any.
+    pub fn output_size(&self) -> Option<(i32, i32)> {
+        self.screen.as_ref().and_then(|s| s.output_size())
     }
 
     /// At exit, after the display was closed.
@@ -715,6 +737,145 @@ fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
     let mut state = PlatformState::new(config, Box::new(backend::create), screen);
     state.acquire_screen();
     Ok(state)
+}
+
+// ---------------------------------------------------------------------------
+// Batocera: startup game (E10)
+
+/// What [`launch_startup_game`] runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StartupGame {
+    None,
+    /// A shell command; `%CONTROLLERSCONFIG%` is expanded when it runs.
+    Command(String),
+    /// A MiSTer `load_core` target (the game's MGL or MRA).
+    Mister(PathBuf),
+}
+
+/// Batocera's `launchStartupGame()` decision: nothing with
+/// `--no-startup-game`, without a startup game (`global.bootgame.path`) or
+/// when its file is gone (`exists`), else its stored command.
+pub fn startup_game(
+    no_startup_game: bool,
+    path: &str,
+    command: &str,
+    exists: impl FnOnce(&str) -> bool,
+) -> StartupGame {
+    if no_startup_game || path.is_empty() || !exists(path) || command.is_empty() {
+        return StartupGame::None;
+    }
+
+    match command.strip_prefix(file_data::MISTER_STARTUP_PREFIX) {
+        Some(target) => StartupGame::Mister(PathBuf::from(target)),
+        None => StartupGame::Command(command.to_owned()),
+    }
+}
+
+/// Runs the startup game (LAUNCH THIS GAME AT STARTUP), before the display
+/// is created (Batocera: "before Window Create for linux"); returns when
+/// it ends. On a MiSTer the core is loaded before MiSTerStation takes the
+/// screen, and the UI starts once the user is back on the menu core.
+///
+/// Free when unused: one settings lookup.
+fn launch_startup_game(cmd: &CmdLine) {
+    let game = startup_game(
+        cmd.no_startup_game,
+        &system_conf::get(file_data::STARTUP_GAME_PATH_KEY),
+        &system_conf::get(file_data::STARTUP_GAME_CMD_KEY),
+        file_system_util::exists,
+    );
+
+    match game {
+        StartupGame::None => {}
+        StartupGame::Command(command) => {
+            // the controllers are known only if the input layer already
+            // lists them (see `file_data::controllers`)
+            let command = if command.contains("%CONTROLLERSCONFIG%") {
+                command.replace(
+                    "%CONTROLLERSCONFIG%",
+                    &controllers::configure_emulators("/tmp"),
+                )
+            } else {
+                command
+            };
+            log::info!("Launching the startup game: {command}");
+            platform::run_system_command(&command);
+        }
+        StartupGame::Mister(target) => {
+            if !mister::framebuffer::is_mister() {
+                log::warn!("The startup game is a MiSTer game: not launched");
+                return;
+            }
+            log::info!("Launching the startup game: {}", target.display());
+            if let Err(e) = mister::launcher::launch_startup_game(&target) {
+                log::error!("MiSTer: the startup game failed: {e}");
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Batocera: theme environment
+
+thread_local! {
+    /// The architecture themes see (`ifArch`), computed once.
+    static THEME_ARCH: OnceCell<String> = const { OnceCell::new() };
+    /// The output size of the screen (MiSTer), when not the render size.
+    static THEME_OUTPUT_SIZE: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
+}
+
+/// The architecture name of a board: `mister` on a MiSTer, the Raspberry
+/// Pi model of `device_tree_model` (`/proc/device-tree/model`), else the
+/// build's (`default_arch`).
+pub fn theme_arch_of(on_mister: bool, device_tree_model: Option<&str>) -> String {
+    if on_mister {
+        return "mister".to_owned();
+    }
+    let arch = device_tree_model
+        .map(environment::arch_from_device_tree_model)
+        .unwrap_or("");
+    if arch.is_empty() {
+        environment::default_arch().to_owned()
+    } else {
+        arch.to_owned()
+    }
+}
+
+/// [`theme_arch_of`] this machine. `/proc/device-tree/model` is read only
+/// on ARM builds (one small read, once).
+fn theme_arch() -> String {
+    THEME_ARCH.with(|arch| {
+        arch.get_or_init(|| {
+            let on_mister = mister::framebuffer::is_mister();
+            let model = if !on_mister && cfg!(any(target_arch = "arm", target_arch = "aarch64")) {
+                std::fs::read("/proc/device-tree/model")
+                    .ok()
+                    .map(|b| String::from_utf8_lossy(&b).into_owned())
+            } else {
+                None
+            };
+            theme_arch_of(on_mister, model.as_deref())
+        })
+        .clone()
+    })
+}
+
+/// Installs the environment of the `batocera` theme dialect
+/// (`docs/porting/batocera-theme.md`) for the next theme loads, from the
+/// current settings, the render size and the output size: call it before
+/// the system themes load, at startup and on every theme reload
+/// (`ViewController::reloadAll`, a theme or language change).
+pub fn install_theme_environment() {
+    let (width, height) = (renderer::get_screen_width(), renderer::get_screen_height());
+    let (output_width, output_height) =
+        THEME_OUTPUT_SIZE.with(Cell::get).unwrap_or((width, height));
+    theme_data::set_environment(ThemeEnvironment::from_settings(
+        &theme_arch(),
+        width,
+        height,
+        output_width,
+        output_height,
+    ));
 }
 
 // ---------------------------------------------------------------------------
@@ -1313,6 +1474,11 @@ pub fn run(argv: &[String]) -> i32 {
     //always close the log on exit
     let _on_exit = OnExit;
 
+    // Batocera: run boot game, before Window Create for linux
+    if !cmd.scrape {
+        launch_startup_game(&cmd);
+    }
+
     // Window window; (the thread-local window)
     let _screensaver = SystemScreenSaver::new();
     power_saver::init();
@@ -1343,12 +1509,23 @@ pub fn run(argv: &[String]) -> i32 {
             log::error!("Window failed to initialize!");
             return 1;
         }
+        THEME_OUTPUT_SIZE.with(|s| {
+            s.set(
+                platform_state
+                    .as_ref()
+                    .and_then(|p| p.borrow().output_size()),
+            );
+        });
 
         if splash_screen {
             let progress_text = "Loading system config...";
             window::render_loading_screen(progress_text, -1.0, 255);
         }
     }
+
+    // Batocera's theme dialect reads the board, the screen and the settings
+    // (before any system theme loads)
+    install_theme_environment();
 
     // ES bug fixed: in scrape mode the loading screen is still asked for when
     // SplashScreen is on, and ES throws on the missing fonts; it is drawn

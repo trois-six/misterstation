@@ -1009,3 +1009,85 @@ fn platform_steps_quit_or_resume() {
     main_loop(&mut s);
     assert!(s.log.is_empty());
 }
+
+#[test]
+fn startup_game_decision() {
+    let exists = |_: &str| true;
+    assert_eq!(
+        startup_game(false, "/r/g.nes", "emu /r/g.nes", exists),
+        StartupGame::Command("emu /r/g.nes".to_owned())
+    );
+    assert_eq!(
+        startup_game(false, "/r/g.nes", "mister:/home/bootgame.mgl", exists),
+        StartupGame::Mister(PathBuf::from("/home/bootgame.mgl"))
+    );
+    // --no-startup-game, none set, the game is gone, no command
+    assert_eq!(
+        startup_game(true, "/r/g.nes", "emu", exists),
+        StartupGame::None
+    );
+    assert_eq!(startup_game(false, "", "emu", exists), StartupGame::None);
+    assert_eq!(
+        startup_game(false, "/r/g.nes", "emu", |_| false),
+        StartupGame::None
+    );
+    assert_eq!(
+        startup_game(false, "/r/g.nes", "", exists),
+        StartupGame::None
+    );
+}
+
+#[test]
+fn startup_game_runs_its_command() {
+    let _guard = SettingsGuard::new();
+    let dir = tempfile::tempdir().unwrap();
+    let game = dir.path().join("g.nes");
+    std::fs::write(&game, "").unwrap();
+    let marker = dir.path().join("ran");
+    system_conf::set(file_data::STARTUP_GAME_PATH_KEY, game.to_str().unwrap());
+    system_conf::set(
+        file_data::STARTUP_GAME_CMD_KEY,
+        &format!("touch {}", marker.display()),
+    );
+    let mut cmd = CmdLine {
+        no_startup_game: true,
+        ..CmdLine::default()
+    };
+    launch_startup_game(&cmd);
+    assert!(!marker.exists());
+    cmd.no_startup_game = false;
+    launch_startup_game(&cmd);
+    assert!(marker.exists());
+    file_data::clear_startup_game();
+}
+
+#[test]
+fn theme_architecture() {
+    assert_eq!(
+        theme_arch_of(true, Some("Raspberry Pi 4 Model B")),
+        "mister"
+    );
+    assert_eq!(
+        theme_arch_of(false, Some("Raspberry Pi 4 Model B Rev 1.4\0")),
+        "rpi4"
+    );
+    let build = environment::default_arch();
+    assert_eq!(theme_arch_of(false, Some("Some board")), build);
+    assert_eq!(theme_arch_of(false, None), build);
+}
+
+#[test]
+fn theme_environment_follows_the_output_size() {
+    let _guard = SettingsGuard::new();
+    THEME_OUTPUT_SIZE.with(|s| s.set(Some((1280, 720))));
+    install_theme_environment();
+    let env = environment::environment();
+    assert!(!env.small_screen);
+    assert_eq!(env.arch, theme_arch());
+
+    // a 15 kHz output is a tiny screen, whatever the render size
+    THEME_OUTPUT_SIZE.with(|s| s.set(Some((320, 240))));
+    install_theme_environment();
+    assert!(environment::environment().small_screen);
+    THEME_OUTPUT_SIZE.with(|s| s.set(None));
+}
