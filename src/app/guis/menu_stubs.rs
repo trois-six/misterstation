@@ -200,12 +200,26 @@ pub fn mister_network() -> Option<MenuAction> {
 
 /// SYSTEM SETTINGS > BLUETOOTH (pairing, devices).
 pub fn mister_bluetooth() -> Option<MenuAction> {
-    None
+    #[cfg(any(feature = "mister-system", test))]
+    {
+        Some(super::mister::bluetooth::open as MenuAction)
+    }
+    #[cfg(not(any(feature = "mister-system", test)))]
+    {
+        None
+    }
 }
 
 /// SYSTEM SETTINGS > CONTROLLERS (Main_MiSTer's mappings, player order).
 pub fn mister_controllers() -> Option<MenuAction> {
-    None
+    #[cfg(any(feature = "mister-system", test))]
+    {
+        Some(super::mister::controllers::open as MenuAction)
+    }
+    #[cfg(not(any(feature = "mister-system", test)))]
+    {
+        None
+    }
 }
 
 /// SYSTEM SETTINGS > SERVICES (SSH, FTP, Samba...).

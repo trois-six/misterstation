@@ -4,6 +4,8 @@
 //! `mister-system` feature; the main menu shows them only when
 //! `mister::system::enabled()`. See `docs/porting/mister-system-menus.md`.
 
+pub mod bluetooth;
+pub mod controllers;
 pub(crate) mod countries;
 pub(crate) mod live;
 pub mod network;
