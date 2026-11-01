@@ -472,11 +472,11 @@ pub trait IListComponent {
         if stale {
             let text = if key.is_empty() { "??" } else { key };
 
-            let mut off = font.size_text(&text, DEFAULT_LINE_SPACING);
+            let mut off = font.size_text(text, DEFAULT_LINE_SPACING);
             off.x = (renderer::get_screen_width() as f32 - off.x) * 0.5;
             off.y = (renderer::get_screen_height() as f32 - off.y) * 0.5;
 
-            let cache = font.build_text_cache_at(&text, off.x, off.y, color);
+            let cache = font.build_text_cache_at(text, off.x, off.y, color);
             l.title_overlay_cache = Some(TitleOverlayCache {
                 key: key.as_bytes().to_vec(),
                 cache,
