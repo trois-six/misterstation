@@ -411,7 +411,10 @@ impl Document {
 
     /// `save_file(path)`: `false` if the file could not be written.
     pub fn save_file(&self, path: &str) -> bool {
-        std::fs::write(path, self.save()).is_ok()
+        // ES bug fixed: pugixml truncates the file in place; written
+        // atomically so a power cut keeps the previous file.
+        crate::core::utils::file_system_util::write_file_atomic(path, self.save().as_bytes())
+            .is_ok()
     }
 }
 

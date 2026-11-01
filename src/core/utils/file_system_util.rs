@@ -661,6 +661,72 @@ pub fn is_executable(path: &str) -> bool {
     }
 }
 
+/// MiSTerStation addition (ES bug fixed: ES truncates `gamelist.xml`,
+/// `es_settings.cfg`, `es_input.cfg` and collection files in place, so a
+/// power cut during a save leaves a truncated file): writes `data` to a
+/// temporary file next to the target, syncs it, then renames it over the
+/// target. Readers see either the old or the new content.
+///
+/// A symlinked target is resolved first so the link itself is kept; the
+/// permissions of an existing target are kept. When the directory refuses
+/// the temporary file or the rename (read-only folder holding a writable
+/// file, some network file systems), falls back to writing in place.
+/// Like ES's own writes, the [`exists`] cache is not updated.
+pub fn write_file_atomic(path: &str, data: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static COUNTER: AtomicU32 = AtomicU32::new(0);
+
+    let generic = get_generic_path(path);
+    // write through symlinks: replace the file the link points to
+    let target = match std::fs::symlink_metadata(&generic) {
+        Ok(m) if m.file_type().is_symlink() => match std::fs::canonicalize(&generic) {
+            Ok(p) => p,
+            Err(_) => return std::fs::write(&generic, data),
+        },
+        _ => std::path::PathBuf::from(&generic),
+    };
+    let permissions = std::fs::metadata(&target).ok().map(|m| m.permissions());
+
+    let mut tmp_name = target.as_os_str().to_owned();
+    tmp_name.push(format!(
+        ".{}.{}.tmp",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    let tmp = std::path::PathBuf::from(tmp_name);
+
+    let written = (|| {
+        let mut file = std::fs::File::create(&tmp)?;
+        file.write_all(data)?;
+        if let Some(permissions) = &permissions {
+            file.set_permissions(permissions.clone())?;
+        }
+        file.sync_all()?;
+        std::fs::rename(&tmp, &target)
+    })();
+    match written {
+        Ok(()) => {
+            // make the rename itself durable
+            if let Some(parent) = target.parent()
+                && let Ok(dir) = std::fs::File::open(if parent.as_os_str().is_empty() {
+                    std::path::Path::new(".")
+                } else {
+                    parent
+                })
+            {
+                let _ = dir.sync_all();
+            }
+            Ok(())
+        }
+        Err(_) => {
+            let _ = std::fs::remove_file(&tmp);
+            std::fs::write(&target, data)
+        }
+    }
+}
+
 /// The test lock (see [`crate::core::test_lock`]), under the name the
 /// tests changing the home path know it by.
 #[cfg(test)]
@@ -687,6 +753,42 @@ pub(crate) fn restore_test_state((home, exe): TestState) {
 mod tests {
     use super::*;
     use std::os::unix::fs::{PermissionsExt, symlink};
+
+    #[test]
+    fn write_file_atomic_replaces_the_content_and_keeps_links_and_permissions() {
+        let (_dir, base) = tmp();
+        let file = format!("{base}/gamelist.xml");
+        std::fs::write(&file, "old content, longer than the new one").unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let link = format!("{base}/link.xml");
+        symlink(&file, &link).unwrap();
+
+        write_file_atomic(&link, b"new").unwrap();
+
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        assert!(
+            std::fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        // no temporary file left behind
+        let mut names: Vec<_> = std::fs::read_dir(&base)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["gamelist.xml", "link.xml"]);
+
+        // a new file
+        let created = format!("{base}/new.cfg");
+        write_file_atomic(&created, b"x").unwrap();
+        assert_eq!(std::fs::read(&created).unwrap(), b"x");
+        // a missing folder is an error, like ES's failed open
+        assert!(write_file_atomic(&format!("{base}/missing/a.cfg"), b"x").is_err());
+    }
 
     fn tmp() -> (tempfile::TempDir, String) {
         let dir = tempfile::tempdir().unwrap();
