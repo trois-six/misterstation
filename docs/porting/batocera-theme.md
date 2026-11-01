@@ -68,7 +68,9 @@ the root file is then remembered (`clear_dialect_cache`, also called by
 `ThemeData` never reads the settings or the renderer (its tests and the
 `retropie` dialect stay free of global state). The application builds a
 `ThemeEnvironment` when it (re)loads the themes and installs it with
-`theme_data::set_environment` (thread-local, UI thread):
+`theme_data::set_environment` (thread-local, UI thread);
+`ThemeEnvironment::from_settings(arch, screen_w, screen_h, output_w,
+output_h)` builds it from the settings without creating missing ones:
 
 | Field | Source | Used by |
 |---|---|---|
@@ -200,6 +202,15 @@ value, `if` false, `${}` substitution for variables).
 | Bindings | one expression compile per bound property | evaluated by the components | 0 |
 | Storyboards | parsed into `Rc` data shared by copies | started by the components | only while running |
 | Menu theme | once per theme change | 0 | 0 |
+| File cache (`FileCacheScope`) | each file parsed once per scope instead of once per system; freed with the scope | 0 | 0 |
+
+Measured on a PC (release build, busy machine): Batocera's carbon (one
+root file, 135 files, about 430 elements in 12 views, 81 subset entries)
+loads in 3 to 13 ms per system, 15 to 20 % less with the file cache;
+expect about ten times more on the DE10-Nano's A9. Memory: about 1 KB per
+element (ES's six-slot `Property`), so about 0.4 MB per system for that
+theme; sharing identical elements across systems (the specification's
+hash-consing) is a follow-up.
 
 ## Batocera bugs fixed
 
@@ -241,9 +252,13 @@ value, `if` false, `${}` substitution for variables).
 
 ## Integration (other modules)
 
-* Application startup and theme reloads: build and install the
-  `ThemeEnvironment` (table above) before loading system themes; it needs a
-  settings lookup that does not create missing settings.
+* Application startup and theme reloads: install
+  `ThemeEnvironment::from_settings(...)` with `set_environment` before
+  loading the system themes, and keep a `FileCacheScope` alive while every
+  system's theme loads (`SystemData::loadConfig`, theme reloads) so shared
+  files are parsed once.
+* Settings: an added default `ThemeDialect` = `auto` (values `auto`,
+  `retropie`, `batocera`); it is read with `get_string_or` until then.
 * `SystemData::loadTheme`: Batocera's system map (`system.manufacturer`,
   `releaseYear`, `hardwareType`, `cheevos`, `netplay`, `savestates`,
   `sortedBy`...) once the data exists; `global.*` and `screen.*` come from
@@ -262,7 +277,9 @@ the strict dialect with ES on carbon, crafted and random themes, and checks
 that `auto` keeps every theme ES loads in the `retropie` dialect with the
 same result; only themes ES rejects for a Batocera construct, and the
 fixtures written for Batocera (`batocera-*.xml`), switch dialect, as
-documented deviations.
+documented deviations. With `BATOCERA_CARBON_DIR` set to a checkout of
+Batocera's carbon theme (not in the repository: it is CC BY-NC-SA),
+`batocera_carbon_smoke` loads it for a few systems and prints the times.
 
 [^theme-format]: Batocera theme format extensions: specification against RetroPie ES
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration

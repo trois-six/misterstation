@@ -1185,8 +1185,8 @@ fn theme_name_rule_and_menu_defaults() {
     assert_eq!(*super::super::menu::get_menu_theme(), MenuTheme::default());
 }
 
-/// Loads Batocera's own carbon theme (not in the repository: its license
-/// does not allow it) for a few systems, when `BATOCERA_CARBON_DIR` names a
+/// Loads Batocera's own carbon theme (not in the repository: it is
+/// CC BY-NC-SA) for a few systems, when `BATOCERA_CARBON_DIR` names a
 /// checkout of <https://github.com/fabricecaruso/es-theme-carbon>.
 #[test]
 fn batocera_carbon_smoke() {

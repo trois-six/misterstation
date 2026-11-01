@@ -122,6 +122,44 @@ impl Default for ThemeEnvironment {
 }
 
 impl ThemeEnvironment {
+    /// The environment of the current settings (`ThemeDialect`, `Language`,
+    /// `ThemeRegionName`, `ShowHelpPrompts`, `DrawClock`, `ClockMode12`,
+    /// `ThemeSet`, `ForceSmallScreen`; any setting through
+    /// [`setting`](Self::setting)), for a render surface of
+    /// `screen_width` x `screen_height` shown on an output of
+    /// `output_width` x `output_height` (the same sizes except on MiSTer,
+    /// where the FPGA scaler magnifies the surface), on architecture
+    /// `arch`. Reads the settings without creating missing ones.
+    pub fn from_settings(
+        arch: &str,
+        screen_width: i32,
+        screen_height: i32,
+        output_width: i32,
+        output_height: i32,
+    ) -> Self {
+        use crate::core::settings;
+
+        Self {
+            dialect: DialectSetting::from_setting(&settings::get_string_or("ThemeDialect", "auto")),
+            arch: arch.to_owned(),
+            screen_width,
+            screen_height,
+            small_screen: is_small_screen(
+                &settings::get_string_or("ForceSmallScreen", ""),
+                output_width,
+                output_height,
+            ),
+            language: settings::get_string_or("Language", ""),
+            region: settings::get_string_or("ThemeRegionName", ""),
+            show_help_prompts: settings::get_bool_or("ShowHelpPrompts", true),
+            draw_clock: settings::get_bool_or("DrawClock", false),
+            clock_mode_12: settings::get_bool_or("ClockMode12", false),
+            theme_set: settings::get_string_or("ThemeSet", ""),
+            settings: Some(Rc::new(lookup_setting)),
+            translate: None,
+        }
+    }
+
     /// A setting's value, `None` when it does not exist or no lookup is
     /// installed.
     pub fn setting(&self, name: &str) -> Option<String> {
@@ -169,6 +207,32 @@ impl ThemeEnvironment {
             None => text.to_owned(),
         }
     }
+}
+
+/// Any setting as text (`true` / `false` for booleans), without creating
+/// it: the settings module has no typed "does it exist" query for
+/// booleans and numbers, so a value is taken as present when two different
+/// defaults give the same result.
+fn lookup_setting(name: &str) -> Option<String> {
+    use crate::core::settings;
+
+    if let Some(s) = settings::with_string(name, |v| v.map(str::to_owned)) {
+        return Some(s);
+    }
+    let b = settings::get_bool_or(name, false);
+    if b == settings::get_bool_or(name, true) {
+        return Some(if b { "true" } else { "false" }.to_owned());
+    }
+    let i = settings::get_int_or(name, i32::MIN);
+    if i == settings::get_int_or(name, i32::MAX) {
+        return Some(i.to_string());
+    }
+    let f = settings::get_float_or(name, f32::MIN);
+    if f == settings::get_float_or(name, f32::MAX) {
+        // `std::to_string(float)`, like Batocera's `settings.*` variables
+        return Some(format!("{f:.6}"));
+    }
+    None
 }
 
 /// The architecture name of the build target, used when the application
@@ -329,6 +393,28 @@ mod tests {
             DialectSetting::Batocera
         );
         assert_eq!(DialectSetting::from_setting(""), DialectSetting::Auto);
+    }
+
+    #[test]
+    fn from_the_settings() {
+        use crate::core::settings;
+        let _lock = crate::core::test_lock::lock();
+        settings::set_string("Language", "fr_FR");
+        settings::set_string("ThemeColorSet", "dark");
+        settings::set_bool("ShowHelpPrompts", false);
+        settings::set_int("MaxVRAM", 80);
+        let env = ThemeEnvironment::from_settings("mister", 640, 360, 1280, 720);
+        assert_eq!(env.dialect, DialectSetting::Auto);
+        assert_eq!(env.arch, "mister");
+        assert!(!env.small_screen, "decided on the output size");
+        assert_eq!(env.short_language(), "fr");
+        assert!(!env.show_help_prompts);
+        assert_eq!(env.setting("ThemeColorSet").as_deref(), Some("dark"));
+        assert_eq!(env.setting("ShowHelpPrompts").as_deref(), Some("false"));
+        assert_eq!(env.setting("MaxVRAM").as_deref(), Some("80"));
+        assert_eq!(env.setting("NoSuchSetting"), None);
+        let env = ThemeEnvironment::from_settings("mister", 640, 360, 320, 240);
+        assert!(env.small_screen);
     }
 
     #[test]
