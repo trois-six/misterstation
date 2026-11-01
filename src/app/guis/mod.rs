@@ -2,6 +2,7 @@
 
 pub mod gui_collection_systems_options;
 pub mod gui_fast_select;
+pub mod gui_file_browser;
 pub mod gui_game_scraper;
 pub mod gui_gamelist_filter;
 pub mod gui_gamelist_options;
