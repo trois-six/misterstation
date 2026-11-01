@@ -260,6 +260,7 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("StopMusicOnScreenSaver", B(true)),
         ("TTS", B(false)),
         ("ThemeColorSet", S("")),
+        ("ThemeDialect", S("auto")),
         ("ThemeGamelistView", S("")),
         ("ThemeIconSet", S("")),
         ("ThemeMenu", S("")),
