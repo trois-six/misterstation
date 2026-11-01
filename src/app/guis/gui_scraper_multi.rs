@@ -593,11 +593,8 @@ mod tests {
             assert_ne!(md.get("developer"), "Me");
         }
         assert_eq!(s.games[1].metadata.borrow().get("playcount"), "0");
-        let gamelist = std::fs::read_to_string(format!(
-            "{}/.emulationstation/gamelists/megadrive/gamelist.xml",
-            fx.home
-        ))
-        .unwrap();
+        let gamelist =
+            std::fs::read_to_string(format!("{}/megadrive/gamelist.xml", fx.roms)).unwrap();
         assert_eq!(
             gamelist.matches("<name>Sonic The Hedgehog</name>").count(),
             2

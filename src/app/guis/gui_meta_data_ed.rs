@@ -891,11 +891,7 @@ mod tests {
             assert_eq!(favorites.get("FALSE"), None);
         }
         // SaveGamelistsMode "always"
-        let gamelist = std::fs::read_to_string(format!(
-            "{}/.emulationstation/gamelists/nes/gamelist.xml",
-            fx.home
-        ))
-        .unwrap();
+        let gamelist = std::fs::read_to_string(format!("{}/nes/gamelist.xml", fx.roms)).unwrap();
         assert!(gamelist.contains("<name>Zelda II</name>"));
     }
 

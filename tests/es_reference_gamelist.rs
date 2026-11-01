@@ -274,6 +274,20 @@ fn random_gamelist(rng: &mut StdRng, files: &[String], dirs: &[String]) -> Strin
     out
 }
 
+/// The porting-notes entries of Batocera's system model deviations.
+const BATOCERA_DOT_FOLDERS: &str =
+    "batocera-systems: dot folders are never scanned, even with ShowHiddenFiles";
+const BATOCERA_GAMELIST_LOCATION: &str =
+    "batocera-systems: a new gamelist is written next to the ROMs, not in the home folder";
+
+/// Whether a folder of the tree under `dir` starts with a dot.
+fn has_dot_folder(dir: &Path) -> bool {
+    fs::read_dir(dir).into_iter().flatten().flatten().any(|e| {
+        let is_dir = e.file_type().is_ok_and(|t| t.is_dir());
+        is_dir && (e.file_name().to_string_lossy().starts_with('.') || has_dot_folder(&e.path()))
+    })
+}
+
 /// The porting-notes entry of the gamelist deviation.
 const KEEP_UNKNOWN_DATA: &str =
     "app-data: ES bug fixed: a rewritten gamelist entry keeps unknown elements and attributes";
@@ -492,6 +506,7 @@ fn gamelists() {
         let rs_norm = |s: &str| s.replace(&format!("{base}/rs"), "$ROOT");
 
         // settings for this scenario, on both sides
+        let mut show_hidden = false;
         for (key, p) in [
             ("ShowHiddenFiles", 0.2),
             ("ParseGamelistOnly", 0.1),
@@ -501,16 +516,32 @@ fn gamelists() {
             let v = rng.random_bool(p);
             es.ok("settings.setbool", &[key, &fmt_b(v)]);
             settings::set_bool(key, v);
+            if key == "ShowHiddenFiles" {
+                show_hidden = v;
+            }
+        }
+
+        // Batocera never scans dot folders, even with ShowHiddenFiles
+        // (documented deviation): nothing to compare in such a tree
+        if show_hidden && has_dot_folder(Path::new(&format!("{rs_root}/roms/sys"))) {
+            diff.record_deviation(
+                BATOCERA_DOT_FOLDERS,
+                format!("scenario {scenario}: a dot folder with ShowHiddenFiles"),
+            );
+            continue;
         }
 
         let name = format!("sys{scenario}");
         let platforms = if arcade { "arcade" } else { "nes" };
+        // Batocera matches the extensions without case: ES gets every case
+        // variant the trees use
         let exts = if arcade {
             ".zip .ZIP"
         } else {
-            ".nes .NES .zip .7z"
+            ".nes .NES .Nes .zip .7z"
         };
         let what = |s: &str| format!("scenario {scenario} ({platforms}): {s}");
+        let had_gamelist = Path::new(&format!("{rs_root}/roms/sys/gamelist.xml")).exists();
 
         let theirs = es.ok(
             "system.create",
@@ -659,8 +690,27 @@ fn gamelists() {
             gamelist_bytes += ours.len();
             let theirs = vec![es_norm(&theirs[0]), es_norm(&theirs[1])];
             let ours = vec![rs_norm(&path), rs_norm(&ours)];
-            let same_without =
-                |f: &dyn Fn(&str) -> String| theirs[0] == ours[0] && f(&theirs[1]) == f(&ours[1]);
+            // Batocera writes a new gamelist next to the ROMs, ES in the
+            // home folder (documented deviation)
+            let moved = theirs[0] != ours[0]
+                && theirs[0]
+                    == format!("$ROOT/home/.emulationstation/gamelists/{name}/gamelist.xml")
+                && ours[0] == format!("$ROOT/s{scenario}/roms/sys/gamelist.xml");
+            if moved {
+                diff.record_deviation(
+                    BATOCERA_GAMELIST_LOCATION,
+                    format!("{}: {} -> {}", what("updateGamelist"), theirs[0], ours[0]),
+                );
+            }
+            let (theirs, ours) = if moved {
+                (vec![theirs[1].clone()], vec![ours[1].clone()])
+            } else {
+                (theirs, ours)
+            };
+            let n = theirs.len() - 1;
+            let same_without = |f: &dyn Fn(&str) -> String| {
+                theirs[..n] == ours[..n] && f(&theirs[n]) == f(&ours[n])
+            };
             let (deviation, doc) = if same_without(&without_unknown_data) {
                 (true, KEEP_UNKNOWN_DATA)
             } else {
@@ -680,9 +730,12 @@ fn gamelists() {
 
         // ES reads the gamelist MiSTerStation wrote (with Batocera's keys)
         // as MiSTerStation does. Only for gamelists in the ROM folder: both
-        // programs cache the existence of the gamelist paths they looked at.
+        // programs cache the existence of the gamelist paths they looked at
+        // (and ES, unlike MiSTerStation, wrote its own in its home folder
+        // when the ROM folder had none).
         let rs_gamelist = format!("{rs_root}/roms/sys/gamelist.xml");
-        if system.get_gamelist_path(true) == rs_gamelist
+        if had_gamelist
+            && system.get_gamelist_path(true) == rs_gamelist
             && let Ok(ours) = fs::read_to_string(&rs_gamelist)
         {
             fs::write(
