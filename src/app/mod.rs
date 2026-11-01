@@ -11,6 +11,7 @@ pub mod file_filter_index;
 pub mod file_sorts;
 pub mod file_tag;
 pub mod gamelist;
+pub mod genres;
 pub mod guis;
 pub mod meta_data;
 pub mod mister;
