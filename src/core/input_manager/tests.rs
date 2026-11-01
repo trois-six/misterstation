@@ -6,6 +6,7 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use super::*;
+use crate::core::backend::evdev::{AbsInfo, DeviceCaps, InputId};
 use crate::core::backend::hat;
 use crate::core::backend::keycodes::{SDLK_BACKSPACE, SDLK_F4, SDLK_a};
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
@@ -30,6 +31,10 @@ struct FakeSource {
     devices: Vec<JoystickInfo>,
     log: Rc<RefCell<SourceLog>>,
     mods: u16,
+    /// `SDL_JoystickPathForIndex` by device index (`None`: unknown).
+    paths: Vec<Option<String>>,
+    /// What the evdev source tells about open joysticks.
+    described: Vec<(JoystickId, std::path::PathBuf, DeviceCaps)>,
 }
 
 impl FakeSource {
@@ -40,6 +45,8 @@ impl FakeSource {
             devices,
             log: log.clone(),
             mods: 0x0040,
+            paths: Vec::new(),
+            described: Vec::new(),
         });
         (source, log)
     }
@@ -73,6 +80,15 @@ impl EventSource for FakeSource {
     }
     fn shutdown(&mut self) {
         self.log.borrow_mut().shutdown = true;
+    }
+    fn joystick_path(&mut self, device_index: i32) -> Option<String> {
+        self.paths.get(device_index as usize).cloned().flatten()
+    }
+    fn joystick_device(&mut self, id: JoystickId) -> Option<(std::path::PathBuf, DeviceCaps)> {
+        self.described
+            .iter()
+            .find(|(i, _, _)| *i == id)
+            .map(|(_, p, c)| (p.clone(), c.clone()))
     }
 }
 
@@ -904,4 +920,264 @@ fn config_paths() {
         get_temporary_config_path(),
         "/home/pi/.emulationstation/es_temporaryinput.cfg"
     );
+}
+
+// Additions --------------------------------------------------------------------
+
+#[test]
+fn configured_joysticks_feed_the_players_controllers() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+
+    let mut other = xbox(1);
+    other.name = "Other pad".to_owned();
+    other.guid = "03000000aaaa0000bbbb000000000000".to_owned();
+    other.num_hats = 0;
+    let (mut source, _log) = FakeSource::new(vec![xbox(0), other, xbox(2)], vec![]);
+    source.paths = vec![None, Some("/dev/input/event7".to_owned()), None];
+    init(source);
+
+    // only configured joysticks: the Xbox pads (the other has no entry)
+    let devices = configured_joysticks();
+    let summary: Vec<_> = devices
+        .iter()
+        .map(|d| {
+            (
+                d.index,
+                d.path.as_str(),
+                d.name.as_str(),
+                d.guid.as_str(),
+                (d.nb_buttons, d.nb_hats, d.nb_axes),
+                d.config.as_ref().map(|c| c.get_device_id()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        vec![
+            (
+                0,
+                "0000@030003f05e0400008e02000014010000",
+                "Xbox 360 Controller",
+                XBOX_GUID,
+                (11, 1, 6),
+                Some(0)
+            ),
+            (
+                2,
+                "0002@030003f05e0400008e02000014010000",
+                "Xbox 360 Controller",
+                XBOX_GUID,
+                (11, 1, 6),
+                Some(2)
+            ),
+        ]
+    );
+
+    // what the players' assignment receives
+    let players = crate::app::file_data::controllers::assign_players(devices, |_| String::new());
+    assert_eq!(players.iter().flatten().count(), 2);
+
+    // removed joysticks are forgotten
+    parse_event(&Event::JoyDeviceRemoved { which: 0 });
+    let left: Vec<_> = configured_joysticks().iter().map(|d| d.index).collect();
+    assert_eq!(left, vec![2]);
+    drop(deinit());
+    assert!(configured_joysticks().is_empty());
+}
+
+#[test]
+fn source_paths_are_the_device_paths() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let (mut source, _log) = FakeSource::new(vec![xbox(4)], vec![]);
+    source.paths = vec![Some("/dev/input/event3".to_owned())];
+    init(source);
+    let devices = configured_joysticks();
+    assert_eq!(devices.len(), 1);
+    assert_eq!(
+        (devices[0].index, devices[0].path.as_str()),
+        (0, "/dev/input/event3")
+    );
+    drop(deinit());
+}
+
+/// A wired Xbox 360 pad as the `xpad` driver exposes it (SDL numbering of
+/// the ES configurations above).
+fn xbox360_caps() -> DeviceCaps {
+    let absinfo = |minimum, maximum, fuzz, flat| AbsInfo {
+        value: 0,
+        minimum,
+        maximum,
+        fuzz,
+        flat,
+        resolution: 0,
+    };
+    let stick = absinfo(-32768, 32767, 16, 128);
+    let trigger = absinfo(0, 255, 0, 0);
+    let mut caps = DeviceCaps::default();
+    for b in [
+        0x130, 0x131, 0x133, 0x134, 0x136, 0x137, 0x13a, 0x13b, 0x13c, 0x13d, 0x13e,
+    ] {
+        caps = caps.with_key(b);
+    }
+    caps = caps
+        .with_abs(0x00, stick)
+        .with_abs(0x01, stick)
+        .with_abs(0x02, trigger)
+        .with_abs(0x03, stick)
+        .with_abs(0x04, stick)
+        .with_abs(0x05, trigger)
+        .with_abs(0x10, absinfo(-1, 1, 0, 0))
+        .with_abs(0x11, absinfo(-1, 1, 0, 0));
+    caps.id = InputId {
+        bustype: 0x03,
+        vendor: 0x045e,
+        product: 0x028e,
+        version: 0x0114,
+    };
+    caps
+}
+
+/// MiSTer mode on a fake tree: Main's root is `<tree>/media/fat`.
+fn mister_tree(map: Option<&MainMap>) -> tempfile::TempDir {
+    use crate::app::mister::system::Roots;
+    use crate::app::mister::system::input_map::identity::DeviceIdentity;
+    let tree = tempfile::tempdir().unwrap();
+    let inputs = tree.path().join("media/fat/config/inputs");
+    std::fs::create_dir_all(&inputs).unwrap();
+    if let Some(map) = map {
+        std::fs::write(inputs.join("input_045e_028e_v3.map"), map.to_bytes()).unwrap();
+    }
+    let identity = DeviceIdentity {
+        bustype: 3,
+        vendor: 0x045e,
+        product: 0x028e,
+        version: 0x0114,
+        ..DeviceIdentity::default()
+    };
+    mister_map::set_test_env(Some((Roots::under(tree.path()), identity)));
+    tree
+}
+
+fn described_xbox(instance_id: JoystickId) -> Box<FakeSource> {
+    let (mut source, _log) = FakeSource::new(vec![xbox(instance_id)], vec![]);
+    source.described = vec![(
+        instance_id,
+        std::path::PathBuf::from("/dev/input/event3"),
+        xbox360_caps(),
+    )];
+    source
+}
+
+fn keyboard_only() -> String {
+    format!("<?xml version=\"1.0\"?>\n<inputList>\n{DEFAULT_KEYBOARD}</inputList>\n")
+}
+
+use crate::app::mister::system::input_map::MainMap;
+
+#[test]
+fn an_unknown_pad_takes_main_s_mapping_in_mister_mode() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&keyboard_only()));
+    let _tree = mister_tree(Some(&MainMap::main_default()));
+
+    // at startup: read while opening, saved once `init` is done
+    init(described_xbox(0));
+    let pad = get_input_config_by_device(0).unwrap();
+    assert!(pad.is_configured());
+    assert_eq!(
+        pad.get_input_by_name("a"),
+        Some(Input::new(0, InputType::Button, 1, 1, true))
+    );
+    assert_eq!(
+        pad.get_input_by_name("up"),
+        Some(Input::new(0, InputType::Hat, 0, 1, true))
+    );
+    assert_eq!(pad.get_input_by_name("lefttrigger"), None);
+    let file = read(&get_config_path());
+    assert!(
+        file.contains(&format!("deviceGUID=\"{XBOX_GUID}\"")),
+        "{file}"
+    );
+    assert!(file.contains("<input name=\"hotkeyenable\" type=\"button\" id=\"8\" value=\"1\" />"));
+    drop(deinit());
+
+    // plugged in later: written right away
+    std::fs::write(get_config_path(), keyboard_only()).unwrap();
+    let (source, _log) = FakeSource::new(vec![], vec![]);
+    init(source);
+    with(|s| s.events = Some(described_xbox(5)));
+    parse_event(&Event::JoyDeviceAdded { device_index: 0 });
+    assert!(get_input_config_by_device(5).unwrap().is_configured());
+    assert!(read(&get_config_path()).contains(XBOX_GUID));
+    drop(deinit());
+    mister_map::set_test_env(None);
+}
+
+#[test]
+fn incomplete_or_missing_main_mappings_leave_the_pad_unconfigured() {
+    use crate::app::mister::system::input_map::slot;
+    let _home = test_home_lock();
+
+    // no file: Main would use gamecontrollerdb or its default, not read
+    let _dir = home(Some(&keyboard_only()));
+    let _tree = mister_tree(None);
+    init(described_xbox(0));
+    assert!(!get_input_config_by_device(0).unwrap().is_configured());
+    drop(deinit());
+
+    // a file without "A": ES's screen is still needed
+    let mut map = MainMap::main_default();
+    map.0[slot::A] = 0;
+    let _tree = mister_tree(Some(&map));
+    init(described_xbox(0));
+    assert!(!get_input_config_by_device(0).unwrap().is_configured());
+    assert!(!read(&get_config_path()).contains(XBOX_GUID));
+    drop(deinit());
+
+    // not MiSTer mode: never read
+    mister_map::set_test_env(None);
+    let _tree = mister_tree(Some(&MainMap::main_default()));
+    mister_map::set_test_env(None);
+    init(described_xbox(0));
+    assert!(!get_input_config_by_device(0).unwrap().is_configured());
+    drop(deinit());
+}
+
+#[test]
+fn saving_writes_main_s_mapping_for_the_device() {
+    use crate::app::mister::system::input_map::convert::OsdChoice;
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let tree = mister_tree(None);
+    init(described_xbox(0));
+
+    // the RetroPie configuration of `es_input_cfg` (A on the south button)
+    let pad = get_input_config_by_device(0).unwrap();
+    let saved = mister_map::save_main_mapping(&pad).unwrap().unwrap();
+    let file = tree
+        .path()
+        .join("media/fat/config/inputs/input_045e_028e_v3.map");
+    assert_eq!(saved.path, file);
+    let written = MainMap::from_bytes(&std::fs::read(&file).unwrap()).unwrap();
+    assert_eq!(written, saved.conversion.map);
+    // RetroPie's hotkey is the guide button (8 = BTN_MODE), alone
+    assert_eq!(saved.conversion.osd, OsdChoice::Hotkey);
+    assert_eq!(saved.osd_label(), "HOTKEY ENABLE");
+
+    // keyboards are not converted
+    let kb = get_input_config_by_device(DEVICE_KEYBOARD).unwrap();
+    assert!(mister_map::save_main_mapping(&kb).is_none());
+
+    // a joystick the source cannot describe
+    let other = InputConfig::new(9, "pad", "guid");
+    assert!(mister_map::save_main_mapping(&other).is_none());
+
+    // outside MiSTer mode nothing is written
+    mister_map::set_test_env(None);
+    std::fs::remove_file(&file).unwrap();
+    assert!(mister_map::save_main_mapping(&pad).is_none());
+    assert!(!file.exists());
+    drop(deinit());
 }

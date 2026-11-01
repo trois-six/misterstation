@@ -33,6 +33,18 @@
 //!   `SDL_StopTextInput` / `SDL_IsTextInputActive`. Text input starts
 //!   enabled like SDL's (`SDL_VideoInit` starts it), and its state
 //!   survives `deinit` / `init` like SDL's video subsystem does.
+//!
+//! # Additions
+//!
+//! * Batocera keeps each joystick's device index and device path
+//!   (`SDL_JoystickPathForIndex`, else `<index>@<guid>`); [`init`]
+//!   registers [`configured_joysticks`] as the provider of the players'
+//!   controllers (`%CONTROLLERSCONFIG%`, `file_data::controllers`). It is
+//!   only called when a launch command asks for them.
+//! * MiSTer mode (feature `mister-system`, system menus on): a joystick
+//!   added without ES configuration takes the one Main_MiSTer's mapping
+//!   file gives, when complete, and it is saved to `es_input.cfg`
+//!   ([`mister_map`]).
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
@@ -88,6 +100,23 @@ struct InputManagerState {
     text_input_active: bool,
     /// Events pushed with `SDL_PushEvent`, not polled yet.
     pushed_events: VecDeque<Event>,
+    /// Batocera's `InputConfig::getDeviceIndex` / `getDevicePath` of each
+    /// open joystick.
+    devices: BTreeMap<JoystickId, DeviceSlot>,
+    /// Configurations read from Main_MiSTer's mappings while `init` opens
+    /// the joysticks, saved once `init` is done (`writeDeviceConfig`
+    /// needs an initialized manager).
+    pending_writes: Vec<Rc<InputConfig>>,
+}
+
+/// Where an open joystick was found.
+#[derive(Debug, Clone)]
+struct DeviceSlot {
+    /// The SDL device index it was opened with.
+    index: i32,
+    /// `SDL_JoystickPathForIndex`, or Batocera's `<index>@<guid>` (index
+    /// on four digits) when the source does not know it.
+    path: String,
 }
 
 thread_local! {
@@ -100,6 +129,8 @@ thread_local! {
         prev_axis_values: BTreeMap::new(),
         text_input_active: true,
         pushed_events: VecDeque::new(),
+        devices: BTreeMap::new(),
+        pending_writes: Vec::new(),
     });
 }
 
@@ -148,6 +179,14 @@ pub fn init(mut events: Box<dyn EventSource>) {
     let cec = Rc::new(InputConfig::new(DEVICE_CEC, "CEC", CEC_GUID_STRING));
     with(|s| s.cec_input_config = Some(cec.clone()));
     load_input_config(&cec);
+
+    // configurations read from Main_MiSTer's mappings while opening
+    for config in with(|s| std::mem::take(&mut s.pending_writes)) {
+        write_device_config(&config);
+    }
+
+    // Batocera: the players' controllers of `%CONTROLLERSCONFIG%`
+    crate::app::file_data::controllers::set_provider(Box::new(configured_joysticks));
 }
 
 /// `addJoystickByDeviceIndex`.
@@ -172,6 +211,14 @@ fn add_joystick_by_device_index(id: i32) {
 
     let (name, guid, num_axes) = (joy.name.clone(), joy.guid.clone(), joy.num_axes);
     with(|s| {
+        // Batocera: if SDL_JoystickPathForIndex does not exist, store a
+        // value containing index + guid
+        let path = s
+            .events
+            .as_mut()
+            .and_then(|e| e.joystick_path(id))
+            .unwrap_or_else(|| format!("{id:04}@{guid}"));
+        s.devices.insert(joy_id, DeviceSlot { index: id, path });
         s.joysticks.insert(joy_id, joy);
         // ES quirk: a joystick added twice (every joystick present at
         // startup also sends a "device added" event) gets a fresh config
@@ -180,9 +227,20 @@ fn add_joystick_by_device_index(id: i32) {
     });
 
     if !load_input_config(&config) {
-        log::info!(
-            "Added unconfigured joystick '{name}' (GUID: {guid}, instance ID: {joy_id}, device index: {id})."
-        );
+        if read_main_mapping(&config) {
+            log::info!(
+                "Added joystick '{name}' configured from Main_MiSTer's mapping (GUID: {guid}, instance ID: {joy_id}, device index: {id})."
+            );
+            if initialized() {
+                write_device_config(&config);
+            } else {
+                with(|s| s.pending_writes.push(config.clone()));
+            }
+        } else {
+            log::info!(
+                "Added unconfigured joystick '{name}' (GUID: {guid}, instance ID: {joy_id}, device index: {id})."
+            );
+        }
     } else {
         log::info!("Added known joystick '{name}' (instance ID: {joy_id}, device index: {id})");
     }
@@ -190,6 +248,53 @@ fn add_joystick_by_device_index(id: i32) {
     // set up the prevAxisValues
     let num_axes = usize::try_from(num_axes).unwrap_or(0);
     with(|s| s.prev_axis_values.insert(joy_id, vec![0; num_axes])); //initialize array to 0
+}
+
+/// MiSTer mode: fills the configuration of a joystick ES does not know
+/// from Main_MiSTer's mapping file (see [`mister_map::read_main_mapping`]).
+#[cfg(any(feature = "mister-system", test))]
+fn read_main_mapping(config: &InputConfig) -> bool {
+    mister_map::read_main_mapping(config)
+}
+
+#[cfg(not(any(feature = "mister-system", test)))]
+fn read_main_mapping(_config: &InputConfig) -> bool {
+    false
+}
+
+/// The event node and capabilities of an open joystick, when the event
+/// source knows them (evdev); see [`EventSource::joystick_device`].
+pub fn joystick_device(
+    id: JoystickId,
+) -> Option<(std::path::PathBuf, super::backend::evdev::DeviceCaps)> {
+    with(|s| s.events.as_mut()?.joystick_device(id))
+}
+
+/// The configured joysticks, for Batocera's players' controllers
+/// (`computePlayersConfigs`' `availableConfigured`): device index, GUID,
+/// name, device path, button, hat and axis counts and configuration.
+pub fn configured_joysticks() -> Vec<crate::app::file_data::controllers::PlayerDevice> {
+    use crate::app::file_data::controllers::PlayerDevice;
+    with(|s| {
+        s.input_configs
+            .iter()
+            .filter(|(_, config)| config.is_configured())
+            .filter_map(|(id, config)| {
+                let joy = s.joysticks.get(id)?;
+                let slot = s.devices.get(id)?;
+                Some(PlayerDevice {
+                    index: slot.index,
+                    guid: config.get_device_guid_string().to_owned(),
+                    name: config.get_device_name().to_owned(),
+                    path: slot.path.clone(),
+                    nb_buttons: joy.num_buttons,
+                    nb_hats: joy.num_hats,
+                    nb_axes: joy.num_axes,
+                    config: Some(config.clone()),
+                })
+            })
+            .collect()
+    })
 }
 
 /// `removeJoystickByJoystickID`.
@@ -202,6 +307,7 @@ fn remove_joystick_by_joystick_id(joy_id: JoystickId) {
 
         // delete old InputConfig
         s.input_configs.remove(&joy_id);
+        s.devices.remove(&joy_id);
 
         // close the joystick
         if let Some(joy) = s.joysticks.remove(&joy_id) {
@@ -230,6 +336,8 @@ pub fn deinit() -> Option<Box<dyn EventSource>> {
         }
         s.joysticks.clear();
         s.input_configs.clear();
+        s.devices.clear();
+        s.pending_writes.clear();
         s.prev_axis_values.clear();
         s.keyboard_input_config = None;
         s.cec_input_config = None;
@@ -811,6 +919,9 @@ fn set_text_input(enabled: bool) {
 pub fn is_text_input_active() -> bool {
     with(|s| s.text_input_active)
 }
+
+#[cfg(any(feature = "mister-system", test))]
+pub mod mister_map;
 
 #[cfg(test)]
 mod tests;
