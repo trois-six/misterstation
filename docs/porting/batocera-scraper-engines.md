@@ -1,0 +1,197 @@
+---
+type: Porting Notes
+title: "Batocera scraper engines: ArcadeDB, HfsDB, IGDB and the ScreenScraper additions"
+description: "How MiSTerStation adds Batocera's ArcadeDB, HfsDB and IGDB scrapers and its ScreenScraper account, query, region, language and metadata additions, with the shared request layer, the user accounts, their costs, the hooks left to the scraper core and the differences from Batocera."
+tags: [batocera, scrapers, arcadedb, hfsdb, igdb, screenscraper, http, json, xml, mister]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:50:00Z }
+sources:
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: scrapers, resource: /porting/app-scrapers.md, title: "Scrapers porting notes" }
+  - { id: data, resource: /porting/batocera-data.md, title: "Batocera reference data (genres, hasher)" }
+  - { id: bato-scraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/Scraper.cpp, title: "Batocera Scraper.cpp" }
+  - { id: bato-arcadedb, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ArcadeDBJSONScraper.cpp, title: "Batocera ArcadeDBJSONScraper.cpp" }
+  - { id: bato-hfsdb, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/HfsDBScraper.cpp, title: "Batocera HfsDBScraper.cpp" }
+  - { id: bato-igdb, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/IGDBScraper.cpp, title: "Batocera IGDBScraper.cpp" }
+  - { id: bato-ss, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera ScreenScraper.cpp" }
+---
+
+# Batocera scraper engines
+
+Wave 3b of the Batocera integration[^features]: Batocera's extra scraper
+back-ends and its ScreenScraper additions, re-implemented from their
+behavior (Batocera's code is not copied; the platform id tables are data).
+They plug into the request / search-handle layer of the
+[scrapers](/porting/app-scrapers.md)[^scrapers]: every engine fills a
+`ScraperRequestQueue` and the shared `ScraperResults`, polled through
+`ScraperSearchHandle` like ES's own scrapers.
+
+## Files
+
+| Batocera | Rust | Items |
+|---|---|---|
+| `Scraper.{h,cpp}` (`ScraperHttpRequest`, `ScraperMediaSource`, `ensureToken`)[^bato-scraper] | `src/app/scrapers/scraper_engine.rs` (new) | shared |
+| `ArcadeDBJSONScraper.{h,cpp}`[^bato-arcadedb] | `src/app/scrapers/arcade_db_json_scraper.rs` (new) | S12 |
+| `HfsDBScraper.{h,cpp}`[^bato-hfsdb] | `src/app/scrapers/hfs_db_scraper.rs` (new) | S13 |
+| `IGDBScraper.{h,cpp}`[^bato-igdb] | `src/app/scrapers/igdb_scraper.rs` (new) | S14 |
+| `ScreenScraper.{h,cpp}` (account, queries, region, metadata)[^bato-ss] | `src/app/scrapers/screen_scraper_extensions.rs` (new) | S5-S9, S30 hook |
+| test answers | `tests/fixtures/scrapers/*.json`, `*.xml` (new) | |
+
+## Shared layer (`scraper_engine.rs`)
+
+* `ScraperEngine`: name, `generate` (an ES `GenerateScraperRequestsFunc`),
+  `is_available` (listed or not), `is_supported_platform`,
+  `supported_medias` (`MediaSource`, Batocera's `ScraperMediaSource` with
+  its values), `max_threads`. `engines()` returns HfsDB, IGDB, ArcadeDB in
+  the order of Batocera's `Scraper::scrapers`; `find_engine(name)` the
+  available one of that name.
+* `EngineResult` (metadata, engine name, media URLs per metadata key) and
+  `push_result`, the one place where an engine's result becomes a search
+  result (see "Hooks").
+* `EngineHttpRequest<P>`: Batocera's `ScraperHttpRequest` on
+  `HttpReq::with_options` (POST bodies, headers): `429` retried after
+  `Retry-After` once (else every 15 s, up to 4 times), a manual search not
+  waiting more than 5 s; `404` and I/O errors end the request without
+  result; other HTTP errors fail the search with the server's text, tags
+  removed. The retry wait compares an `Instant` when polled: no sleep, no
+  thread.
+* `TokenRequest` + `TokenCache`: an access token reused for 30 minutes
+  after its last use (Batocera's sliding `mTokenDate`), keyed by the
+  credentials (changing the account asks for a new token). Any failure is
+  `INVALID CREDENTIALS`.
+* `DeferredRequest<T>`: work on a short-lived worker thread (ROM hashing,
+  MRA reading), whose result then makes the HTTP requests on the polling
+  thread.
+* `MediaOptions`: `ScrapperImageSrc`, `ScrapperThumbSrc`,
+  `ScrapperLogoSrc`, `ScrapeTitleShot`, `ScrapeVideos`, `ScrapeManual`,
+  `ScrapeFanart`, `ScrapeBoxBack`, read once per answer.
+
+## Engines
+
+| Engine | Account | Requests | Media | Threads |
+|---|---|---|---|---|
+| ArcadeDB (S12) | none | one GET, plain HTTP, `service_scraper.php?ajax=query_mame&lang=en&use_parent=1&game_name=<name>` | image, thumbnail, marquee, title shot (`.png`), short video | 1 |
+| HfsDB (S13) | `HfsDBUser` / `HfsDBPass` (hidden without) | token POST (Basic auth), then one GET per HfsDB platform id (`games?search=...&system=...&limit=25`); arcade: `games?medias__description=<rom>&system_id=29794`, first result | image, thumbnail, marquee, title shot, video, manual, fan art, box back | 1 |
+| IGDB (S14) | `IGDBClientID` / `IGDBSecret` (Twitch application; listed without, the search then fails) | Twitch token POST, then one Apicalypse POST per IGDB platform id | screenshot (`image`), cover (`thumbnail`), artwork (`fanart`) | 1 |
+
+Decision: users enter their own accounts[^decisions]. Batocera builds an
+HfsDB developer login in; here the user's own HfsDB account is used the same
+way (Basic authentication and the login posted to `auth/token`).
+
+### MiSTer arcade games (ArcadeDB)
+
+ArcadeDB looks games up by MAME short name. MiSTer's `.mra` files are
+named after the long name; for them the MRA's `<setname>` is read (on a
+worker thread, at most 1 MiB, usually a few kilobytes) and used as the
+query, falling back on the file name. MAME zips keep Batocera's query
+(file stem, parentheses, spaces and dots removed).
+
+## ScreenScraper additions (`screen_scraper_extensions.rs`)
+
+* S5: `user_credentials`, `dev_login_query`, `game_search_url`,
+  `user_info_url` (account appended as `&ssid=&sspassword=`),
+  `process_user_info`, and `ThreadCountRequest`, a non-blocking
+  `getThreadCount` (`<maxthreads>`, 1 when absent, -1 and the server's
+  message on error).
+* S6 + S30: `generate_requests(params, queue, results, platform_id,
+  new_request)`: Batocera's `generateRequests`. A ROM search runs on a
+  `DeferredRequest`: the folder check, `hasher::screen_scraper_rom_query`
+  (size, MD5 up to 128 MiB, cached MD5 over 1 MiB, first disc of an
+  `.m3u`, see the [reference data notes](/porting/batocera-data.md)[^data]) off the polling thread, then `romtype=rom`, `md5`, `crc`,
+  `romtaille`; the new MD5 is stored in the game's `md5` metadata (and the
+  gamelist recovery journal, like the hasher). A typed name uses
+  `jeuRecherche.php` with `_` and `-` as spaces. Host
+  `api.screenscraper.fr` (`API_URL_BASE`). `ensure_url` completes media
+  URLs.
+* S7: `RegionLanguage` (`region`, `language`, `romlang` from the ROM's
+  tags through `LangInfo` and `system.language`, with Batocera's region
+  fixes) and its fallback lists for names, synopses and dates.
+* S8: `RegionLanguage::media_languages` applies PREFERRED REGION
+  (`ScraperRegion`) to media only; `find_media` is Batocera's region
+  fallback (language, region, wor, us, eu, jp, ss, cus, none).
+* S9: `apply_game_metadata`: id, name, description (`decodeXmlString`),
+  genre (principal / secondary in the UI language, else English), genre
+  ids from the English names (a sub-genre replaces its parent), `kidgame`
+  false for adult games, family, date, developer, publisher, players,
+  arcade board (`platform_id::get_arcade_system`), rating (`-1` without
+  `ScrapeRatings`).
+
+## Hooks for the scraper core (wave 3a)
+
+These modules do not edit `scraper.rs` nor `screen_scraper.rs`:
+
+* Registry: `scraper_engine::engines()` lists the three engines; the
+  registry adds those whose `is_available()` is true after ScreenScraper
+  and TheGamesDB, and dispatches to `find_engine(name)`.
+* Media: `push_result` gives only `image` to ES's `ScraperSearchResult`
+  (`image_url`, `image_type`) and drops the other media and the engine
+  name; once the results carry Batocera's media map and engine name, only
+  this function changes.
+* ScreenScraper: `screenscraper_generate_scraper_requests` delegates to
+  `screen_scraper_extensions::generate_requests`; `process_game` builds a
+  `RegionLanguage` from the request's file name, calls
+  `apply_game_metadata`, then picks media with `media_languages` and
+  `find_media`; the API base is `API_URL_BASE`.
+* Settings: `ScreenScraperUser`, `ScreenScraperPass`, `HfsDBUser`,
+  `HfsDBPass` are read with `settings::get_string_or(.., "")`; adding
+  them to the added defaults (`""`) lets the ACCOUNTS tab edit them.
+
+## Cost
+
+Free when unused: the engines are constant tables, the token caches empty
+thread-locals; nothing is read, allocated or spawned until a search runs.
+Per game: ArcadeDB one small HTTP request (no TLS), plus one MRA read on
+MiSTer; HfsDB one HTTPS request per platform id (answers of 25 games, a
+few hundred kilobytes parsed at most) and one token request per 30
+minutes; IGDB one HTTPS POST per platform id (10 games, tens of
+kilobytes) and one token request per 30 minutes; IGDB's images are
+originals (larger downloads, resized as every scraped image).
+ScreenScraper hashes a ROM once (up to 128 MiB, about 6 s per 128 MB from
+an SD card on the DE10-Nano) on a worker thread, then reuses the cached
+MD5. One game at a time for the three new engines (their services' rate
+limits; `429` is retried without blocking).
+
+## Differences from Batocera
+
+| Batocera | Here |
+|---|---|
+| tokens fetched with a blocking `HttpReq::wait()` in `generateRequests` | first request of the search, non-blocking |
+| ROM hashed and `<maxthreads>` fetched on the calling thread | worker thread / non-blocking request |
+| missing or refused credentials: no result in a manual search | the search fails with `INVALID CREDENTIALS` (the search parameters do not say whether a search is manual) |
+| HfsDB: developer login built in | the user's own HfsDB account |
+| HfsDB arcade filter (bug): TeknoParrot shares the arcade id, every arcade game was dropped | TeknoParrot treated as arcade |
+| HfsDB media extension from the last `.` of the whole URL (bug) | the file name's extension |
+| HfsDB login and IGDB secret posted without URL encoding (bug) | URL-encoded |
+| IGDB query `fields ...; limit 10; search "x";fields ...; limit 10;` (operator bug) and unescaped `"` | `fields ...; search "x"; limit 10;`, quotes escaped |
+| IGDB body sent as a form with a `ContentType` header (typo) | `Content-Type: text/plain` |
+| ArcadeDB on `.mra` files: the long file name | the MRA's `<setname>` |
+| FastScrap (S33) | not taken |
+
+Quirks kept: ScreenScraper URLs accumulate `&systemeid=` between platforms;
+the region fix's `region == "US"` test never matches (lower case); genre
+ids are sorted as text; `404` and I/O errors give "no result"; the HfsDB
+arcade search stops after the first result even when it is filtered out.
+
+## Verification
+
+Unit tests in each module use recorded fixture answers
+(`tests/fixtures/scrapers/`) served by a local HTTP server
+(`scraper_engine::test_server`, which records methods, headers and
+bodies); no test reaches the network. They cover the request URLs and
+bodies, the authentication headers and token reuse, refused accounts,
+`429` / `404` / error handling, the non-blocking retry wait, answer
+parsing and media selection, MRA set names, the platform tables, the
+ScreenScraper region and language rules, the preferred region, the
+metadata of a `<jeu>`, the user info and thread count, and the ROM hash
+query built off the polling thread.
+
+[^features]: Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^scrapers]: Scrapers porting notes
+[^data]: Batocera reference data (genres, hasher)
+[^bato-scraper]: Batocera Scraper.cpp
+[^bato-arcadedb]: Batocera ArcadeDBJSONScraper.cpp
+[^bato-hfsdb]: Batocera HfsDBScraper.cpp
+[^bato-igdb]: Batocera IGDBScraper.cpp
+[^bato-ss]: Batocera ScreenScraper.cpp
