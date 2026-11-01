@@ -46,8 +46,10 @@ use super::help_style::HelpStyle;
 use super::input_config::{Input, InputConfig};
 use super::math::Transform;
 use super::power_saver;
+use super::renderer::effects::MenuBackgroundShader;
 use super::resources::font::{Font, TextCache};
 use super::splash::Splash;
+use super::theme_data::menu::MenuTheme;
 use crate::app::file_data::FileDataRef;
 use crate::app::guis::gui_info_popup::GuiInfoPopup;
 use crate::app::system_data::SystemDataRef;
@@ -107,6 +109,16 @@ pub(crate) struct WindowState {
     pub(crate) notification_hold: bool,
     /// `mSplash`.
     pub(crate) splash: Option<SplashState>,
+    /// `mMenuBackgroundShaderTextureCache`: the processed frozen screen
+    /// drawn instead of the bottom GUI while a menu is open (`fadeShader`
+    /// of a Batocera theme's `menu` view).
+    pub(crate) menu_background: MenuBackgroundShader,
+    /// The menu theme `menu_background` was computed for (kept so a theme
+    /// change is noticed; `None` while it is inactive).
+    pub(crate) menu_background_theme: Option<Rc<MenuTheme>>,
+    /// `mScreenExtras`: the `screen` view's extras of a Batocera theme,
+    /// drawn above the GUIs; empty otherwise.
+    pub(crate) screen_extras: Vec<ComponentRef>,
 }
 
 /// What `mSplash` shows.
@@ -144,6 +156,9 @@ thread_local! {
         async_notifications: Vec::new(),
         notification_hold: false,
         splash: None,
+        menu_background: MenuBackgroundShader::default(),
+        menu_background_theme: None,
+        screen_extras: Vec::new(),
     });
 }
 
@@ -511,9 +526,9 @@ pub const REBOOT_REQUIRED_MESSAGE: &str =
 /// The parts of `Window.cpp` that need components, fonts and settings
 /// (init, render, loading screen, help prompts, screensaver, sleep).
 pub use window_impl::{
-    cancel_screen_saver, close_splash_screen, deinit, init, render_help_prompts_early,
-    render_loading_screen, render_screen_saver, render_splash_screen, set_custom_splash_screen,
-    start_screen_saver, stop_notification_popups,
+    cancel_screen_saver, close_splash_screen, deinit, init, on_theme_changed,
+    render_help_prompts_early, render_loading_screen, render_screen_saver, render_splash_screen,
+    set_custom_splash_screen, start_screen_saver, stop_notification_popups,
 };
 
 #[path = "window_impl.rs"]

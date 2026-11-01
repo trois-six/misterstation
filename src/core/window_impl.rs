@@ -114,6 +114,12 @@ pub fn init() -> bool {
 /// `Window::deinit`, without the final `Renderer::deinit()` (the platform
 /// layer's, see the module docs).
 pub fn deinit() {
+    // Batocera: the processed menu background and the screen extras
+    reset_menu_background_shader();
+    for extra in with(|w| w.screen_extras.clone()) {
+        extra.borrow_mut().on_hide();
+    }
+
     // Hide all GUI elements on uninitialisation - this disable
     for gui in gui_stack() {
         gui.borrow_mut().on_hide();
@@ -224,6 +230,13 @@ pub(super) fn update(delta_time: i32) {
 
     if let Some(top) = peek_gui() {
         top.borrow_mut().update(delta_time);
+    }
+
+    // Batocera: the `screen` view's extras
+    if !with(|w| w.screen_extras.is_empty()) {
+        for extra in with(|w| w.screen_extras.clone()) {
+            extra.borrow_mut().update(delta_time);
+        }
     }
 
     // Update the screensaver
@@ -495,11 +508,23 @@ pub(super) fn render() {
 
     // draw only bottom and top of GuiStack (if they are different)
     if let (Some(bottom), Some(top)) = (bottom, top) {
-        bottom.borrow_mut().render(&transform);
-        if !Rc::ptr_eq(&bottom, &top) {
+        let single = Rc::ptr_eq(&bottom, &top);
+        // Batocera: the frozen screen processed by the menu theme's
+        // `fadeShader` replaces the bottom GUI while a menu is open
+        if single {
+            reset_menu_background_shader();
+        } else {
+            render_menu_background_shader();
+        }
+        if !with(|w| w.menu_background.is_active()) {
+            bottom.borrow_mut().render(&transform);
+        }
+        if !single {
             background_overlay().borrow_mut().render(&transform);
             top.borrow_mut().render(&transform);
         }
+    } else {
+        reset_menu_background_shader();
     }
 
     if !with(|w| w.rendered_help_prompts) {
@@ -529,6 +554,13 @@ pub(super) fn render() {
     // or not because it may perform a fade on transition
     render_screen_saver();
 
+    // Batocera: the `screen` view's extras, above everything else
+    if !with(|w| w.render_screen_saver || w.screen_extras.is_empty()) {
+        for extra in with(|w| w.screen_extras.clone()) {
+            extra.borrow_mut().render(&transform);
+        }
+    }
+
     if let Some(info_popup) = with(|w| w.info_popup.clone()) {
         info_popup.borrow_mut().render(&transform);
     }
@@ -549,6 +581,98 @@ pub(super) fn render() {
     // Mark the end of a frame for the texture cache so its eviction logic can
     // distinguish textures that were just rendered from older entries.
     TextureResource::next_bind_generation();
+}
+
+/// Batocera's `Window::renderMenuBackgroundShader`: draws the frozen screen
+/// processed by the menu theme's `fadeShader`, computing it once (see
+/// [`MenuBackgroundShader`]). Without a `fadeShader` (every RetroPie theme)
+/// it stays inactive and costs one menu-theme lookup per frame drawn with
+/// a menu open.
+///
+/// Unlike Batocera, the cache is not reset by every `pushGui` /
+/// `removeGui`: the frame read back is the one on display, which shows the
+/// previous menu once a menu is open, so it is kept until the stack is
+/// back to one GUI or the menu theme changes.
+///
+/// [`MenuBackgroundShader`]: renderer::effects::MenuBackgroundShader
+fn render_menu_background_shader() {
+    let theme = crate::core::theme_data::menu::get_menu_theme();
+    let Some(shader) = theme.background.shader.as_ref() else {
+        reset_menu_background_shader();
+        return;
+    };
+    // a theme change since it was computed
+    if with(|w| {
+        w.menu_background_theme
+            .as_ref()
+            .is_some_and(|t| !Rc::ptr_eq(t, &theme))
+    }) {
+        reset_menu_background_shader();
+    }
+    let effect =
+        renderer::effects::FrozenScreenEffect::from_shader(&shader.path, &shader.parameters);
+    // taken out while it renders (the renderer is not the window)
+    let mut menu_background = with(|w| std::mem::take(&mut w.menu_background));
+    menu_background.render(effect);
+    let active = menu_background.is_active();
+    with(|w| {
+        w.menu_background = menu_background;
+        w.menu_background_theme = active.then_some(theme);
+    });
+}
+
+/// Batocera's `Window::resetMenuBackgroundShader`: frees the processed
+/// screen.
+fn reset_menu_background_shader() {
+    with(|w| {
+        if w.menu_background.is_active() {
+            w.menu_background.reset();
+        }
+        w.menu_background_theme = None;
+    });
+}
+
+/// Batocera's `Window::onThemeChanged`: the `screen` view's extras of the
+/// new theme (Batocera themes only, sorted by z-index), the menu
+/// background overlay of its menu theme, and the processed menu background
+/// dropped. The view controller calls it when the UI theme changes.
+pub fn on_theme_changed(theme: Option<&Rc<crate::core::theme_data::ThemeData>>) {
+    let old = with(|w| std::mem::take(&mut w.screen_extras));
+    for extra in old {
+        extra.borrow_mut().on_hide();
+    }
+    let mut extras = match theme {
+        Some(theme) if theme.is_batocera() => {
+            crate::core::theme_data::ThemeData::make_extras(theme, "screen")
+        }
+        _ => Vec::new(),
+    };
+    extras.sort_by(|a, b| {
+        a.borrow()
+            .get_z_index()
+            .partial_cmp(&b.borrow().get_z_index())
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    for extra in &extras {
+        extra.borrow_mut().on_show();
+    }
+    with(|w| w.screen_extras = extras);
+
+    {
+        let fade_path = crate::core::theme_data::menu::get_menu_theme()
+            .background
+            .fade_path
+            .clone();
+        let overlay = background_overlay();
+        let mut overlay = overlay.borrow_mut();
+        overlay.set_image(&fade_path, false);
+        overlay.set_resize(
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+    }
+
+    reset_menu_background_shader();
 }
 
 /// `Window::renderLoadingScreen(text, percent = -1, opacity = 255)`, which is
@@ -799,6 +923,10 @@ pub fn start_screen_saver(system: Option<SystemDataRef>) {
     };
     if !with(|w| w.render_screen_saver) {
         scripting::fire_event("screensaver-start", &[]);
+        // Batocera: the screen extras too
+        for extra in with(|w| w.screen_extras.clone()) {
+            extra.borrow_mut().on_screen_saver_activate();
+        }
         // Tell the GUI components the screensaver is starting
         for gui in gui_stack() {
             gui.borrow_mut().on_screen_saver_activate();
@@ -822,6 +950,9 @@ pub fn cancel_screen_saver() -> bool {
         // Tell the GUI components the screensaver has stopped
         for gui in gui_stack() {
             gui.borrow_mut().on_screen_saver_deactivate();
+        }
+        for extra in with(|w| w.screen_extras.clone()) {
+            extra.borrow_mut().on_screen_saver_deactivate();
         }
 
         return true;
@@ -1515,5 +1646,163 @@ mod tests {
         assert!(crate::core::platform::take_pushed_quit_event());
         window::update(16);
         assert!(with(|w| w.notification_popups.is_empty()));
+    }
+
+    /// A backend that can read its frame back (the software renderer's
+    /// ability), counting the read-backs.
+    #[derive(Clone, Default)]
+    struct Capturing {
+        frames: Rc<RefCell<Vec<Vec<renderer::DrawCmd>>>>,
+        captures: Rc<std::cell::Cell<usize>>,
+    }
+
+    impl renderer::Backend for Capturing {
+        fn render(&mut self, cmds: &[renderer::DrawCmd], _force: bool) {
+            self.frames.borrow_mut().push(cmds.to_vec());
+        }
+        fn capture_frame(&mut self, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
+            self.captures.set(self.captures.get() + 1);
+            f(&vec![0xFF20_4060; 64 * 36], 64, 36);
+            true
+        }
+    }
+
+    impl Capturing {
+        fn install() -> Self {
+            let backend = Self::default();
+            renderer::init(
+                renderer::Geometry {
+                    window_width: 64,
+                    window_height: 36,
+                    screen_width: 64,
+                    screen_height: 36,
+                    ..renderer::Geometry::default()
+                },
+                Box::new(backend.clone()),
+            );
+            backend
+        }
+
+        fn frame(&self) -> Vec<renderer::DrawCmd> {
+            renderer::swap_buffers();
+            self.frames.borrow_mut().pop().unwrap_or_default()
+        }
+    }
+
+    fn fade_theme(shader: &str) -> Rc<crate::core::theme_data::ThemeData> {
+        test_util::theme_batocera(&format!(
+            "<view name=\"menu\"><menuBackground name=\"menubg\">\
+             <fadeShader>{shader}</fadeShader></menuBackground></view>"
+        ))
+    }
+
+    #[test]
+    fn a_fade_shader_replaces_the_bottom_gui_while_a_menu_is_open() {
+        use crate::core::theme_data::menu;
+        let _lock = test_util::settings_lock();
+        let backend = Capturing::install();
+        assert!(init());
+        let log = Log::default();
+        menu::set_default_theme(Some(fade_theme(":/shaders/kawase_blur_5pass.glslp")));
+
+        let _bottom = push("bottom", &log, &[]);
+        window::render();
+        assert_eq!(take(&log), ["bottom render"]);
+        assert!(!with(|w| w.menu_background.is_active()));
+
+        // a menu opens: the frozen frame is processed once and drawn
+        // instead of the bottom GUI
+        let top = push("top", &log, &[]);
+        window::render();
+        assert_eq!(take(&log), ["top render"]);
+        assert_eq!(backend.captures.get(), 1);
+        assert!(with(|w| w.menu_background.is_active()));
+        assert!(with(|w| w.menu_background.mem_usage()) > 0);
+        let frame = backend.frame();
+        assert!(frame.first().is_some_and(|c| c.texture.is_some()));
+
+        // kept while menus open and close above it
+        let popup = push("popup", &log, &[]);
+        window::render();
+        assert_eq!(take(&log), ["popup render"]);
+        window::remove_gui(popup.borrow().id());
+        window::flush_deferred();
+        window::render();
+        assert_eq!(take(&log), ["top render"]);
+        assert_eq!(backend.captures.get(), 1);
+
+        // a theme change computes it again
+        menu::set_default_theme(Some(fade_theme(":/shaders/negative.glsl")));
+        window::render();
+        assert_eq!(take(&log), ["top render"]);
+        assert_eq!(backend.captures.get(), 2);
+
+        // back to one GUI: dropped
+        window::remove_gui(top.borrow().id());
+        window::flush_deferred();
+        window::render();
+        assert_eq!(take(&log), ["bottom render"]);
+        assert!(!with(|w| w.menu_background.is_active()));
+        assert_eq!(with(|w| w.menu_background.mem_usage()), 0);
+
+        // a shader the software renderer does not run: ES's rendering
+        menu::set_default_theme(Some(fade_theme(":/shaders/crt.glsl")));
+        let _top = push("top", &log, &[]);
+        window::render();
+        assert_eq!(take(&log), ["bottom render", "top render"]);
+        assert_eq!(backend.captures.get(), 2);
+
+        // RetroPie themes (no menu theme): ES's rendering, nothing read back
+        menu::set_default_theme(None);
+        window::render();
+        assert_eq!(take(&log), ["bottom render", "top render"]);
+        assert_eq!(backend.captures.get(), 2);
+        assert!(!with(|w| w.menu_background.is_active()));
+
+        // deinit drops it
+        menu::set_default_theme(Some(fade_theme(":/shaders/kawase_blur_5pass.glslp")));
+        window::render();
+        assert!(with(|w| w.menu_background.is_active()));
+        deinit();
+        assert!(!with(|w| w.menu_background.is_active()));
+        menu::set_default_theme(None);
+    }
+
+    #[test]
+    fn screen_view_extras_render_above_the_guis() {
+        let _lock = test_util::settings_lock();
+        let backend = Capturing::install();
+        assert!(init());
+        let log = Log::default();
+        let _bottom = push("bottom", &log, &[]);
+        window::render();
+        let without = backend.frame().len();
+
+        let theme = test_util::theme_batocera(
+            "<view name=\"screen\">\
+             <rectangle name=\"r\" extra=\"true\"><pos>0 0</pos><size>0.5 0.5</size>\
+             <color>FF0000FF</color></rectangle></view>",
+        );
+        window::on_theme_changed(Some(&theme));
+        assert_eq!(with(|w| w.screen_extras.len()), 1);
+        window::update(16);
+        window::render();
+        let frame = backend.frame();
+        assert_eq!(frame.len(), without + 1);
+        // last: above the GUIs and the help
+        let last = frame.last().unwrap();
+        assert_eq!(last.verts[0].col, 0xFF0000FF);
+
+        // hidden by the screensaver
+        with(|w| w.render_screen_saver = true);
+        window::render();
+        assert_eq!(backend.frame().len(), without);
+        with(|w| w.render_screen_saver = false);
+
+        // RetroPie themes and no theme have none
+        window::on_theme_changed(None);
+        assert!(with(|w| w.screen_extras.is_empty()));
+        window::render();
+        assert_eq!(backend.frame().len(), without);
     }
 }
