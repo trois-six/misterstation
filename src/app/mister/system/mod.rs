@@ -35,6 +35,7 @@
 
 pub mod atomic;
 pub mod ini;
+pub mod net;
 pub mod root_rw;
 pub mod worker;
 
@@ -199,6 +200,18 @@ pub(crate) fn cstring(path: &Path) -> io::Result<std::ffi::CString> {
     use std::os::unix::ffi::OsStrExt;
     std::ffi::CString::new(path.as_os_str().as_bytes())
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path contains a NUL byte"))
+}
+
+/// Reads a small text file (procfs, sysfs) whole; `None` when it cannot be
+/// read. Trailing newlines are kept.
+pub(crate) fn read_small(path: &Path) -> Option<String> {
+    std::fs::read_to_string(path).ok()
+}
+
+/// Reads the first line of a small text file, without its newline.
+pub(crate) fn read_line(path: &Path) -> Option<String> {
+    let s = read_small(path)?;
+    Some(s.lines().next().unwrap_or("").to_owned())
 }
 
 #[cfg(test)]
