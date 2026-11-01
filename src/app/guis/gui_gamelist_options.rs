@@ -88,6 +88,22 @@ mod ext {
         view_controller::get().reload_game_list_view_for(system, false);
     }
 
+    /// `getCustomCollectionSystems()[name].filteredIndex`: the filter of
+    /// a dynamic collection.
+    pub fn collection_filter(
+        name: &str,
+    ) -> Option<std::rc::Rc<std::cell::RefCell<crate::app::file_filter_index::CollectionFilter>>>
+    {
+        collection_system_manager::get_collection_filter(name)
+    }
+
+    /// The system of the custom collection `name`.
+    pub fn collection_system(name: &str) -> Option<SystemDataRef> {
+        collection_system_manager::get_custom_collection_systems()
+            .get(name)
+            .map(|d| d.system.clone())
+    }
+
     /// The view rebuilt for a new view style, its theme reloaded
     /// (Batocera's `loadTheme` and `reloadGameListView`).
     pub fn reload_game_list_view_with_theme(system: &SystemDataRef) {
@@ -413,15 +429,19 @@ impl State {
     /// `editCollectionFilters` (Batocera).
     fn edit_collection_filters(&self) {
         let name = self.get_custom_collection_name();
-        let mut filter = CollectionFilter::new();
-        if !filter.load(&CollectionFilter::path_for(&name)) {
+        // the collection's own filter (`filteredIndex`)
+        let Some(filter) = ext::collection_filter(&name) else {
             return;
-        }
+        };
 
         self.filters_changed.set(true);
-        let mut ggf = GuiGamelistFilter::new_collection(Rc::new(RefCell::new(filter)));
+        let mut ggf = GuiGamelistFilter::new_collection(filter);
         // the collection is evaluated again (Batocera's reloadCollection)
-        ggf.set_on_finalize(|| window::defer(|| ext::reload_collections(None)));
+        ggf.set_on_finalize(move || {
+            if let Some(system) = ext::collection_system(&name) {
+                ext::recreate_collection(&system);
+            }
+        });
         window::push_gui(gui_component::make(ggf));
     }
 
@@ -1168,6 +1188,27 @@ pub(crate) mod tests {
             true
         }
 
+        /// The filter file of the collection, as the manager loads it.
+        pub fn collection_filter(
+            name: &str,
+        ) -> Option<std::rc::Rc<std::cell::RefCell<crate::app::file_filter_index::CollectionFilter>>>
+        {
+            let mut filter = crate::app::file_filter_index::CollectionFilter::new();
+            filter
+                .load(&crate::app::file_filter_index::CollectionFilter::path_for(
+                    name,
+                ))
+                .then(|| std::rc::Rc::new(std::cell::RefCell::new(filter)))
+        }
+
+        /// A collection system named `name`.
+        pub fn collection_system(name: &str) -> Option<crate::app::system_data::SystemDataRef> {
+            let env = std::rc::Rc::new(crate::app::system_data::SystemEnvironmentData::default());
+            Some(crate::app::system_data::SystemData::new(
+                name, name, env, name, true,
+            ))
+        }
+
         pub fn reload_game_list_view_with_theme(system: &crate::app::system_data::SystemDataRef) {
             log(format!("reload view and theme {}", system.get_name()));
         }
@@ -1789,11 +1830,11 @@ pub(crate) mod tests {
         assert_eq!(labels(&gui)[i + 1], "DELETE COLLECTION");
         select(&cfg, &gui, "EDIT DYNAMIC COLLECTION FILTERS");
         assert!(top_is::<GuiGamelistFilter>());
-        // leaving the filters saves them and reloads the collections
+        // leaving the filters saves them and populates the collection again
         test_util::press(&cfg, B);
         window::flush_deferred();
         assert!(top_is::<GuiGamelistOptions>());
-        assert!(fake::take_log().contains(&"reload collections -".to_owned()));
+        assert!(fake::take_log().contains(&"recreate shooters".to_owned()));
         test_util::clear_stack();
         fake::take_log();
 

@@ -564,3 +564,22 @@ fn dynamic_collection_from_a_theme_folder() {
     collection_system_manager::deinit();
     set_defaults();
 }
+
+#[test]
+fn named_dynamic_collection_opens_its_filters() {
+    let _env = Env::new();
+    set_defaults();
+    settings::set_string("CollectionSystemsCustom", "");
+    collection_system_manager::ensure_init_for_tests();
+    let gui = GuiCollectionSystemsOptions::with_manager_data(data(None, &[]));
+    let state = gui.state.clone();
+    drop(gui);
+    calls();
+    // a name typed: no text filter, the filter editor opens
+    create_filter_collection(&state, "racing", true);
+    let path = CollectionFilter::path_for("racing");
+    assert!(!std::fs::read_to_string(&path).unwrap().contains("<text>"));
+    assert_eq!(calls(), ["show racing", "edit filters racing racing"]);
+    collection_system_manager::deinit();
+    set_defaults();
+}

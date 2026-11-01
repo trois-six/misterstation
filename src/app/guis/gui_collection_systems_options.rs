@@ -816,6 +816,12 @@ fn create_filter_collection(state: &State, in_name: &str, edit_filters: bool) {
 
     actions::show_new_collection(&new_sys);
     delete_guis_above_view_controller();
+
+    // Batocera: a collection created from a name opens its filter editor;
+    // leaving it populates the collection and shows its games
+    if edit_filters {
+        actions::edit_new_collection_filters(&name, &new_sys);
+    }
 }
 
 /// The popup of a collection that could not be written.
@@ -1164,6 +1170,28 @@ mod actions {
         view_controller::get().go_to_system_view(&to_view);
     }
 
+    /// The end of Batocera's `createFilterCollection(name, true)`: the
+    /// filter editor of the new collection (`filteredIndex`); leaving it
+    /// populates the collection again and shows its games.
+    #[cfg(not(test))]
+    pub(super) fn edit_new_collection_filters(name: &str, system: &SystemDataRef) {
+        use crate::app::guis::gui_gamelist_filter::GuiGamelistFilter;
+        use crate::core::gui_component;
+
+        let Some(filter) = collection_system_manager::get_collection_filter(name) else {
+            return;
+        };
+        let mut ggf = GuiGamelistFilter::new_collection(filter);
+        let system = system.clone();
+        ggf.set_on_finalize(move || {
+            window::render_loading_screen("", -1.0, 255);
+            collection_system_manager::recreate_collection(&system);
+            view_controller::get().go_to_game_list(&system);
+            window::close_splash_screen();
+        });
+        window::push_gui(gui_component::make(ggf));
+    }
+
     /// Batocera's `reloadSystems` (the menu's finalize): the menus closed,
     /// the view controller, the collections and the systems built again,
     /// right after the current event (the menu handling it is dropped
@@ -1218,6 +1246,11 @@ mod actions {
     #[cfg(test)]
     pub(super) fn reload_systems() {
         record("reload systems".to_owned());
+    }
+
+    #[cfg(test)]
+    pub(super) fn edit_new_collection_filters(name: &str, system: &SystemDataRef) {
+        record(format!("edit filters {name} {}", system.get_name()));
     }
 }
 
