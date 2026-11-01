@@ -628,7 +628,7 @@ fn static_ip_settings_are_applied_then_reverted() {
 
     select(&menu, "APPLY");
     env.press(KEY_A);
-    pump_until(|| top_is::<GuiMsgBox>());
+    pump_until(top_is::<GuiMsgBox>);
     let conf = fs::read_to_string(f.roots.map("/etc/dhcpcd.conf")).unwrap();
     assert!(conf.contains("static ip_address=192.168.1.50/24"), "{conf}");
     assert!(conf.contains("static domain_name_servers=1.1.1.1 9.9.9.9"));

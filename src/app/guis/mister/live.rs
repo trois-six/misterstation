@@ -466,17 +466,21 @@ impl<S: Screen> GuiComponent for LiveMenu<S> {
 // Dialogs
 // ---------------------------------------------------------------------------
 
+/// Tests: answers a text entry (`title`, `value`); `None`: cancelled.
+#[cfg(test)]
+pub(crate) type TestEditor = Rc<dyn Fn(&str, &str) -> Option<String>>;
+
 #[cfg(test)]
 thread_local! {
     /// Tests: answers text entries instead of the popup.
-    static TEST_EDITOR: RefCell<Option<Rc<dyn Fn(&str, &str) -> Option<String>>>> =
+    static TEST_EDITOR: RefCell<Option<TestEditor>> =
         const { RefCell::new(None) };
 }
 
 /// Tests: `editor(title, value)` answers the next text entries (`None`:
 /// cancelled); `None` restores the popup.
 #[cfg(test)]
-pub(crate) fn set_test_editor(editor: Option<Rc<dyn Fn(&str, &str) -> Option<String>>>) {
+pub(crate) fn set_test_editor(editor: Option<TestEditor>) {
     TEST_EDITOR.with(|e| *e.borrow_mut() = editor);
 }
 
