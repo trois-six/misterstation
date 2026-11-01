@@ -1,12 +1,12 @@
 //! Batocera's system metadata (D23): `SystemMetadata` (`<manufacturer>`,
 //! `<release>`, `<hardware>` of `es_systems.cfg`), and the defaults of
 //! systems whose `es_systems.cfg` has none (every ES file) from
-//! `resources/systems.tsv`, built from Batocera's system data (see
-//! `LICENSES/Batocera-systems.txt`).
+//! `resources/systems.tsv`, a data file authored for MiSTerStation (MIT,
+//! its header gives the conventions).
 //!
 //! The data file is read on first use only (a Batocera-dialect theme
 //! asking for `system.manufacturer`, `releaseYear` or `hardwareType`),
-//! once per process: about 9 KB read, about 20 KB kept.
+//! once per process: about 8 KB read, about 20 KB kept.
 
 use std::sync::OnceLock;
 
@@ -56,7 +56,7 @@ type Table = Vec<(Box<str>, SystemMetadata)>;
 static TABLE: OnceLock<Table> = OnceLock::new();
 
 /// Parses the data file: `name<TAB>manufacturer<TAB>year<TAB>hardware`
-/// lines, `#` comments.
+/// lines (an empty or invalid year is 0), `#` comments.
 pub(super) fn parse_table(text: &str) -> Table {
     let mut table: Table = text
         .lines()
@@ -149,21 +149,47 @@ mod tests {
         .unwrap();
         let table = parse_table(&text);
         assert!(table.len() > 250);
-        // sorted in the file already (byte order), names unique
-        let names: Vec<_> = text
-            .lines()
-            .filter(|l| !l.starts_with('#'))
-            .map(|l| l.split('\t').next().unwrap())
-            .collect();
+        // sorted in the file already (byte order), names unique, four
+        // fields per row
+        let rows: Vec<_> = text.lines().filter(|l| !l.starts_with('#')).collect();
+        assert!(rows.iter().all(|l| l.split('\t').count() == 4), "{rows:?}");
+        let names: Vec<_> = rows.iter().map(|l| l.split('\t').next().unwrap()).collect();
         assert!(names.windows(2).all(|w| w[0] < w[1]));
+        // the hardware types of the file's header
+        let types = [
+            "console", "portable", "computer", "arcade", "engine", "port",
+        ];
+        assert!(
+            table
+                .iter()
+                .all(|(_, m)| types.contains(&m.hardware_type.as_str()))
+        );
         let snes = lookup_in(&table, "snes").unwrap();
         assert_eq!(snes.manufacturer, "Nintendo");
         assert_eq!(snes.release_year, 1990);
         assert_eq!(snes.hardware_type, "console");
-        // RetroPie and MiSTer names of Batocera's systems
+        // first release anywhere: the Famicom's Japanese launch
+        assert_eq!(lookup_in(&table, "nes").unwrap().release_year, 1983);
+        assert_eq!(lookup_in(&table, "gb").unwrap().hardware_type, "portable");
+        // unknown values stay empty
+        let arcade = lookup_in(&table, "arcade").unwrap();
+        assert_eq!((arcade.manufacturer.as_str(), arcade.release_year), ("", 0));
+        assert_eq!(arcade.hardware_type, "arcade");
+        // RetroPie, MiSTer and Batocera names of one machine share a row
         assert_eq!(lookup_in(&table, "genesis"), lookup_in(&table, "megadrive"));
         assert_eq!(lookup_in(&table, "arcade"), lookup_in(&table, "mame"));
         assert_eq!(lookup_in(&table, "segacd"), lookup_in(&table, "megacd"));
+        assert_eq!(lookup_in(&table, "lynx"), lookup_in(&table, "atarilynx"));
+        // every MiSTer system name has a row
+        let mister = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/resources/mister/es_systems.cfg"
+        ))
+        .unwrap();
+        for name in mister.split("<name>").skip(1) {
+            let name = &name[..name.find('<').unwrap()];
+            assert!(lookup_in(&table, name).is_some(), "{name}");
+        }
     }
 
     #[test]

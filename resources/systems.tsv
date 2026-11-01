@@ -1,29 +1,43 @@
 # System manufacturers, release years and hardware types, by system name.
-# Derived from Batocera's es_systems.yml (batocera.linux, commit
-# 04c541a71fc3ee7488391f2dd143246ad908e042), LGPL-3.0-or-later: see
-# LICENSES/Batocera-systems.txt. Rows for RetroPie and MiSTer system
-# names (genesis, segacd, arcade...) repeat the row of the same machine.
-# Format: name<TAB>manufacturer<TAB>release year (0: unknown)<TAB>hardware,
-# sorted by name (byte order).
-3do	Panasonic - Sanyo - Goldstar	1993	console
+# Authored for MiSTerStation from general knowledge of the hardware, MIT
+# like the rest of the repository (see LICENSE).
+# Format: name<TAB>manufacturer<TAB>release year<TAB>hardware type, one
+# row per system name, sorted by name (byte order), no empty lines. An
+# empty field is unknown (an empty year reads as 0).
+# Names: RetroPie, MiSTer and Batocera system names and the platform names
+# of src/app/platform_id.rs. Aliases of one machine (genesis/megadrive,
+# segacd/megacd, arcade/mame...) repeat the same row.
+# Release year: first commercial release anywhere (for Japanese hardware
+# usually the Japanese launch: nes 1983, snes 1990). Ports: developer and
+# release year of the original game. Engines: the project, and the year
+# of its first release when well known.
+# Hardware types: console, portable (handhelds), computer, arcade, engine
+# (game engines, interpreters, fantasy consoles), port (ports of games).
+32x	Sega	1994	console
+3do	The 3DO Company	1993	console
 3ds	Nintendo	2011	portable
-abuse	Ports	1996	port
+abuse	Crack dot Com	1996	port
+actionmax	Worlds of Wonder	1987	console
 adam	Coleco	1983	computer
 advision	Entex	1982	console
-amiga	Commodore	1987	computer
+ags	Adventure Game Studio		engine
+amiga	Commodore	1985	computer
 amiga1200	Commodore	1992	computer
+amiga4000	Commodore	1992	computer
 amiga500	Commodore	1987	computer
-amigacd32	Commodore	1994	console
+amigacd32	Commodore	1993	console
 amigacdtv	Commodore	1991	console
 amstradcpc	Amstrad	1984	computer
 apfm1000	APF Electronics	1978	console
 apple2	Apple	1977	computer
 apple2gs	Apple	1986	computer
-arcade	Arcade	1997	arcade
+aquarius	Mattel	1983	computer
+arcade			arcade
 arcadia	Emerson	1982	console
-archimedes	Acorn Computers	1987	computer
-arduboy	Kevin Bates	2015	portable
+archimedes	Acorn	1987	computer
+arduboy	Arduboy	2016	portable
 astrocade	Bally	1978	console
+astrocde	Bally	1978	console
 atari2600	Atari	1977	console
 atari5200	Atari	1982	console
 atari7800	Atari	1986	console
@@ -32,262 +46,235 @@ atarijaguar	Atari	1993	console
 atarijaguarcd	Atari	1995	console
 atarilynx	Atari	1989	portable
 atarist	Atari	1985	computer
-atom	Acorn Computers	1979	computer
+atarixe	Atari	1985	computer
+atom	Acorn	1980	computer
 atomiswave	Sammy	2003	arcade
-bbcmicro	Acorn Computers	1981	computer
-beena	Sega	2005	console
-bennugd	SplinterGU	2008	computer
+bbc	Acorn	1981	computer
+bbcmicro	Acorn	1981	computer
 bk	Elektronika	1985	computer
-bstone	Ports	1993	port
 c128	Commodore	1985	computer
 c16	Commodore	1984	computer
 c20	Commodore	1980	computer
 c64	Commodore	1982	computer
 camplynx	Camputers	1983	computer
-cannonball	Ports	0	port
+cannonball	Sega	1986	port
 cassettevision	Epoch	1981	console
-catacomb	Ports	1991	port
-cave3rd	Sega	2004	arcade
-cavestory	Daisuke "Pixel" Amaya	2004	port
-cdi	Philips	1990	console
-cdimono1	Philips	1990	console
-cdogs	Ports	1997	port
-cgenie	EACA	1982	computer
-cgenius	The Commander Genius Team	1990	port
+cavestory	Studio Pixel	2004	port
+cdi	Philips	1991	console
+cdimono1	Philips	1991	console
 channelf	Fairchild	1976	console
-chihiro	Sega & Microsoft	2002	arcade
-coco	Tandy Radio Shack	1980	computer
-coco3	Tandy Radio Shack	1980	computer
+chihiro	Sega	2002	arcade
+chip8	RCA	1977	engine
+coco	Tandy	1980	computer
+coco3	Tandy	1986	computer
 colecovision	Coleco	1982	console
-commanderx16	The 8-Bit Guy	2019	computer
-corsixth	Ports	0	port
+corsixth	Bullfrog	1997	port
+cpet	Commodore	1977	computer
 cplus4	Commodore	1984	computer
-creativision	VTech	1982	console
-crvision	VTech	1982	console
-ctvboy	Gakken	1983	console
-daphne	Arcade	1983	arcade
-devilutionx	Ports	1996	port
-dice	Arcade	1972	arcade
-doom3	Ports	2004	port
-dos	Microsoft	1981	computer
-dragon64	Dragon Data	1983	computer
+cps1	Capcom	1988	arcade
+cps2	Capcom	1993	arcade
+cps3	Capcom	1996	arcade
+creativision	VTech	1981	console
+crvision	VTech	1981	console
+daphne		1983	arcade
+devilutionx	Blizzard	1996	port
+dos	IBM	1981	computer
+dragon32	Dragon Data	1982	computer
 dreamcast	Sega	1998	console
-dxx-rebirth	Ports	1998	port
-easyrpg	EasyRPG Team	2000	port
-ecwolf	Ports	2013	port
-eduke32	Ports	0	port
-electron	Acorn Computers	1983	computer
+dxx-rebirth	Parallax Software	1995	port
+easyrpg	EasyRPG		engine
+ecwolf	id Software	1992	port
+eduke32	3D Realms	1996	port
+electron	Acorn	1983	computer
 enterprise	Enterprise Computers	1985	computer
-etlegacy	Ports	2010	port
-fallout1-ce	Ports	1997	port
-fallout2-ce	Ports	1998	port
-fba	Arcade	2019	arcade
-fbneo	Arcade	2019	arcade
+fallout1-ce	Interplay	1997	port
+fallout2-ce	Interplay	1998	port
+famicom	Nintendo	1983	console
+fba			arcade
+fbneo			arcade
 fds	Nintendo	1986	console
-flash	Adobe	1996	port
+flash	Macromedia	1996	engine
 fm7	Fujitsu	1982	computer
-fmtowns	Fujitsu	1987	computer
-fury	Ports	2019	port
-gaelco	Sega	1999	arcade
-gamate	Bitcorp	1990	portable
+fmtowns	Fujitsu	1989	computer
+fpinball			engine
+gamate	Bit Corporation	1990	portable
 gameandwatch	Nintendo	1980	portable
-gamecom	Tiger Electronics	1997	portable
+gamecom	Tiger	1997	portable
 gamecube	Nintendo	2001	console
 gamegear	Sega	1990	portable
 gamepock	Epoch	1984	portable
-gametank	Clyde Shaffer	2022	console
 gb	Nintendo	1989	portable
 gb2players	Nintendo	1989	portable
 gba	Nintendo	2001	portable
+gba2players	Nintendo	2001	portable
 gbc	Nintendo	1998	portable
 gbc2players	Nintendo	1998	portable
+gc	Nintendo	2001	console
 genesis	Sega	1988	console
 gmaster	Hartung	1990	portable
-gong	Ports	1972	console
 gp32	GamePark	2001	portable
-gx4000	Amstrad	1991	console
-halflife	Ports	1998	port
-hcl	Ports	2011	port
+gx4000	Amstrad	1990	console
+gzdoom	id Software	1993	port
 hikaru	Sega	1999	arcade
-hurrican	Ports	2007	port
-ikemen	Elecbyte	2021	port
-imageviewer	Misc. System	0	system
+ikemen	Ikemen GO		engine
 intellivision	Mattel	1979	console
-j2me	Sun	2001	portable
+j2me	Sun Microsystems	1999	portable
 jaguar	Atari	1993	console
 jaguarcd	Atari	1995	console
-jazz2	Ports	1998	port
-jkdf2	Ports	1993	port
-jknight	Ports	2003	port
-laser310	VTech	1984	computer
-lcdgames	Various	1979	portable
-library	Misc. System	0	system
-lindbergh	Sega	2005	arcade
+laseractive	Pioneer	1993	console
+laserdisc		1983	arcade
+lcdgames			portable
 loopy	Casio	1995	console
-lowresnx	Fantasy	2018	console
-lutro	Ports	0	port
+love	LOVE	2008	engine
+lowresnx			engine
+lutro	Libretro		engine
 lynx	Atari	1989	portable
 macintosh	Apple	1984	computer
-mame	Arcade	1997	arcade
-mame-advmame	Arcade	1997	arcade
-mame-libretro	Arcade	1997	arcade
-mame-mame4all	Arcade	1997	arcade
+mame			arcade
+mame-advmame			arcade
+mame-libretro			arcade
+mame-mame4all			arcade
+mame2003			arcade
+mame2003-plus			arcade
+mame2010			arcade
+markiii	Sega	1985	console
 mastersystem	Sega	1985	console
-mc10	Tandy Radio Shack	1983	computer
 megacd	Sega	1991	console
 megadrive	Sega	1988	console
-megadrive-msu	Sega	2020	console
-megaduck	Welback Holdings	1993	portable
+megadrive-japan	Sega	1988	console
+megaduck	Welback	1993	portable
 model2	Sega	1993	arcade
 model3	Sega	1996	arcade
-mohaa	Ports	2002	port
-moonlight	Misc. System	0	system
-moto	Thomson	1984	computer
-mrboom	Ports	0	port
+moto	Thomson	1982	computer
+mrboom			port
+msu-md	Sega	1988	console
 msx	Microsoft	1983	computer
 msx1	Microsoft	1983	computer
 msx2	Microsoft	1985	computer
 msx2+	Microsoft	1988	computer
+msx2turbor	Microsoft	1990	computer
 msxturbor	Microsoft	1990	computer
-mugen	Elecbyte	1999	port
+mugen	Elecbyte	1999	engine
 multivision	Tsukuda Original	1983	console
-mz2000	Sharp	1982	computer
-mz2500	Sharp	1985	computer
-mz700	Sharp	1982	computer
-mz800	Sharp	1984	computer
-mz80k	Sharp	1978	computer
+n3ds	Nintendo	2011	portable
 n64	Nintendo	1996	console
 n64dd	Nintendo	1999	console
-namco22	Namco	1992	arcade
-namco2x6	Sony / Namco	2000	arcade
-namco3xx	Namco	2007	arcade
+namco22	Namco	1993	arcade
+namco2x6	Namco	2001	arcade
 naomi	Sega	1998	arcade
 naomi2	Sega	2000	arcade
 nds	Nintendo	2004	portable
-neogeo	SNK	1990	console
+neogeo	SNK	1990	arcade
 neogeocd	SNK	1994	console
+neogeomvs	SNK	1990	arcade
 nes	Nintendo	1983	console
 ngage	Nokia	2003	portable
+ngc	Nintendo	2001	console
 ngp	SNK	1998	portable
 ngpc	SNK	1999	portable
-odcommander	Ports	2022	port
-odyssey2	Magnavox - Philips	1978	console
-openbor	Ports	0	port
-opengoal	Naughty Dog	2001	port
-openjazz	Ports	1994	port
-oric	Tangerine Computer Systems	1984	computer
-oricatmos	Tangerine Computer Systems	1984	computer
-pc	Microsoft	1981	computer
-pc60	NEC	1981	computer
-pc80	NEC	1979	computer
+o2em	Magnavox	1978	console
+odyssey2	Magnavox	1978	console
+openbor	OpenBOR		engine
+openjazz	Epic MegaGames	1994	port
+oric	Tangerine	1983	computer
+oricatmos	Tangerine	1984	computer
+palm	Palm	1996	portable
+pc	IBM	1981	computer
 pc88	NEC	1981	computer
 pc98	NEC	1982	computer
+pcarcade			arcade
 pcengine	NEC	1987	console
 pcenginecd	NEC	1988	console
 pcfx	NEC	1994	console
-pcw	Amstrad	1985	computer
-pdp1	Digital Equipment Corporation	1961	computer
+pcxt	IBM	1983	computer
 pet	Commodore	1977	computer
 pico	Sega	1993	console
-pico8	Fantasy	2015	console
+pico8	Lexaloffle	2015	engine
+pocketchallengev2	Benesse	2000	portable
 pokemini	Nintendo	2001	portable
-ports	Ports	0	port
-prboom	Ports	0	port
+ports			port
+prboom	id Software	1993	port
 ps2	Sony	2000	console
 ps3	Sony	2006	console
 ps4	Sony	2013	console
 psp	Sony	2004	portable
-psvita	Sony	2012	portable
+pspminis	Sony	2004	portable
+psvita	Sony	2011	portable
 psx	Sony	1994	console
 pv1000	Casio	1983	console
-pv2000	Casio	1983	console
-pygame	Pygame Team	2000	library
-pyxel	Fantasy	2021	console
-quake	Ports	1996	port
-quake2	Ports	1997	port
-quake3	Ports	1999	port
-raze	Ports	0	port
-recordings	Misc. System	0	system
-reminiscence	Ports	1992	port
-rott	Ports	1994	port
-rtcw	Ports	2001	port
-rx78	Bandai	1983	computer
-samcoupe	Miles Gordon Technology	1989	computer
+quake3	id Software	1999	port
+reminiscence	Delphine Software	1992	port
+residualvm	ResidualVM		engine
+samcoupe	MGT	1989	computer
 satellaview	Nintendo	1995	console
 saturn	Sega	1994	console
-sc3000	Sega	1983	computer
-scummvm	LucasArts	1987	computer
+scummvm	ScummVM	2001	engine
 scv	Epoch	1984	console
-sdlpop	Ports	0	port
+sdlpop	Broderbund	1989	port
 sega32x	Sega	1994	console
-segaai	Sega	1986	computer
 segacd	Sega	1991	console
+segastv	Sega	1994	arcade
+sfc	Nintendo	1990	console
 sg-1000	Sega	1983	console
 sg1000	Sega	1983	console
 sgb	Nintendo	1994	console
-sgb-msu1	Nintendo	1994	console
-singe	Arcade	1990	arcade
 snes	Nintendo	1990	console
-snes-msu1	Nintendo	1991	console
+snes-msu1	Nintendo	1990	console
 socrates	VTech	1988	console
-solarus	Solarus Team	2011	port
-sonic-mania	Sega	2017	port
-sonic3-air	Sega	2019	port
-sonicretro	Sega	2021	port
+solarus	Solarus		engine
+sonic3-air	Sega	1994	port
+sonicretro	Sega	1991	port
 spectravideo	Spectravideo	1983	computer
-steam	Valve	0	
+steam	Valve	2003	computer
 sufami	Bandai	1996	console
-superbroswar	Ports	2006	port
 supergrafx	NEC	1989	console
 supervision	Watara	1992	portable
-supracan	Funtech Entertainment	1995	console
-sv8000	Bandai	1979	console
-systemsp	Sega	2004	arcade
+supracan	Funtech	1995	console
+sv328	Spectravideo	1983	computer
+switch	Nintendo	2017	console
+taitox	Taito	2004	arcade
+tamagotchi	Bandai	1996	portable
+teknoparrot			arcade
 tg-cd	NEC	1988	console
 tg16	NEC	1987	console
-theforceengine	Ports	1995	port
-thextech	Wohlstand	2020	port
-thomson	Thomson	1984	computer
+theforceengine	LucasArts	1995	port
+thomson	Thomson	1982	computer
 ti99	Texas Instruments	1981	computer
-tic80	Fantasy	2016	console
-traider	Core Design	1996	port
-triforce	Namco, Sega, Nintendo	2003	arcade
-trs-80	Tandy Radio Shack	1977	computer
-trs80	Tandy Radio Shack	1977	computer
-tutor	Tomy	1983	computer
-tvc	Videoton	1986	computer
-tvgames	Various	2002	console
-tyrian	Ports	1995	port
-uqm	Ports	1992	port
-uzdoom	Ports	0	port
-uzebox	Atmel	2008	console
+ti99_4a	Texas Instruments	1981	computer
+tic80	Nesbox	2017	engine
+triforce	Sega	2002	arcade
+trs-80	Tandy	1977	computer
+tutor	Tomy	1982	computer
+tyrquake	id Software	1996	port
+uzebox	Uzebox	2008	console
+vb	Nintendo	1995	portable
 vc4000	Interton	1978	console
-vectrex	MB	1982	console
-vemulator	Sega	1998	console
-vgmplay	Various	1980	computer
+vectrex	GCE	1982	console
 vic20	Commodore	1980	computer
-videopac	Magnavox - Philips	1978	console
+videopac	Philips	1978	console
 videopacplus	Philips	1983	console
-vircon32	Fantasy	2022	console
-virtualboy	Nintendo	1995	console
-vis	Tandy / Memorex	1992	computer
-vpinball	Randy Davis	2000	pinball
-vsmile	VTech	2005	console
-wasm4	Fantasy	2021	console
+vircon32			engine
+virtualboy	Nintendo	1995	portable
+vis	Tandy	1992	console
+vpinball			engine
+vsmile	VTech	2004	console
+wasm4	WASM-4	2021	engine
+watara	Watara	1992	portable
 wii	Nintendo	2006	console
 wiiu	Nintendo	2012	console
-windows	Microsoft	1992	computer
-windows_installers	Microsoft	1992	computer
+windows	Microsoft	1985	computer
 wonderswan	Bandai	1999	portable
 wonderswancolor	Bandai	2000	portable
 wswan	Bandai	1999	portable
 wswanc	Bandai	2000	portable
 x1	Sharp	1982	computer
 x68000	Sharp	1987	computer
-xbox	Microsoft	2003	console
+xash3d_fwgs	Valve	1998	port
+xbox	Microsoft	2001	console
 xbox360	Microsoft	2005	console
-xegs	Atari	1987	computer
-xrick	Ports	0	port
-zc210	Ports	1999	console
+xegs	Atari	1987	console
+xrick	Core Design	1989	port
+zmachine	Infocom	1979	engine
 zx81	Sinclair	1981	computer
+zxnext	SpecNext	2020	computer
 zxspectrum	Sinclair	1982	computer
