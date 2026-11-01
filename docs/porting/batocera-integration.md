@@ -183,7 +183,13 @@ atomic load per launch; always false without the system menus.
   view names, the view chosen from a custom view, SELECT's QUICK ACCESS,
   the UI theme at startup and after a reload, the restart offered instead
   of a launch; launcher: no `load_core` while a restart is pending.
-* Screen comparison with the RetroPie theme: see the integrator's report.
+* Screen comparison with the RetroPie theme (`scripts/compare-screens.sh`,
+  pixels differing by more than 2%, before and after this pass): `menu`
+  (F5) 73 and 73; `gamelist` (Return) 3057 and 3379, the A prompt now
+  "game options (hold)" (the game menu is registered); `system` 658 and
+  2988, the SELECT prompt now "quick access" instead of ES's "launch
+  screensaver", which shifts the prompts after it. Nothing else differs
+  (logos, extras and texts are drawn as before).
 
 [^features]: Inventory of Batocera EmulationStation features
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
