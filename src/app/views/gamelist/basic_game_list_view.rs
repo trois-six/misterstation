@@ -445,9 +445,7 @@ mod tests {
         let env = setup();
         let s = add_system(&env, "nes", &["b.nes", "a.nes", "sub/c.nes"]);
         let empty = add_system(&env, "retropie", &[]);
-        if csm_stubbed(&s) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         let v = view(&s);
         assert_eq!(names(&v), ["a", "b", "sub"]);
         let colors: Vec<u32> = v
@@ -478,9 +476,7 @@ mod tests {
             "nes",
             &["a.nes", "sub/c.nes", "sub/d.nes", "sub/deep/e.nes"],
         );
-        if csm_stubbed(&s) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = view(&s);
         let config = keyboard();
         assert_eq!(names(&v), ["a", "sub"]);
@@ -518,9 +514,7 @@ mod tests {
     fn remove_selects_the_next_game() {
         let env = setup();
         let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes"]);
-        if csm_stubbed(&s) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = view(&s);
         let children = s.get_root_folder().get_children().clone();
         v.set_cursor(&children[1], false);
@@ -542,9 +536,7 @@ mod tests {
     fn random_game_and_viewport() {
         let env = setup();
         let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes"]);
-        if csm_stubbed(&s) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = view(&s);
         assert!(v.input(&keyboard(), key("x", 1)));
         assert_eq!(v.get_cursor().get_type(), FileType::Game);

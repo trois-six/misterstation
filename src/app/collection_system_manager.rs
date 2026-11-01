@@ -289,6 +289,15 @@ fn set_info_popup(message: &str, duration: i32, fadein: i32, fadeout: i32) {
  * a CollectionSystemManager Instance */
 
 /// `CollectionSystemManager::init(window)`: `new CollectionSystemManager(window)`.
+/// Initializes the manager on this thread unless it already is (tests that
+/// build their own systems, the way `main` does before the views).
+#[cfg(test)]
+pub(crate) fn ensure_init_for_tests() {
+    if INSTANCE.with(|i| i.borrow().is_none()) {
+        init();
+    }
+}
+
 pub fn init() {
     debug_assert!(INSTANCE.with(|i| i.borrow().is_none()));
 

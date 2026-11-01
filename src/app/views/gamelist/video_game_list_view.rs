@@ -459,9 +459,7 @@ mod tests {
              <video>./a.mp4</video></game></gameList>",
         );
         let s = add_system(&env, "nes", &["a.nes"]);
-        if csm_stubbed(&s) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = VideoGameListView::new(s.get_root_folder());
         v.set_theme(&s.get_theme());
         assert_eq!(v.get_name(), "video");

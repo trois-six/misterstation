@@ -1251,7 +1251,6 @@ pub(crate) mod test_util {
     use std::rc::Rc;
     use std::sync::MutexGuard;
 
-    use crate::app::collection_system_manager;
     use crate::app::file_data::{FileChangeType, FileDataRef};
     use crate::app::system_data::{self, SystemData, SystemDataRef, SystemEnvironmentData};
     use crate::app::views::gamelist::i_game_list_view::IGameListView;
@@ -1358,17 +1357,6 @@ pub(crate) mod test_util {
 
     /// Whether `CollectionSystemManager` is still a stub: populating a
     /// gamelist (`getChildrenListToDisplay`) needs `getSystemToView`.
-    pub(crate) fn csm_stubbed(system: &SystemDataRef) -> bool {
-        let s = system.clone();
-        let stubbed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
-            collection_system_manager::get_system_to_view(&s);
-        }))
-        .is_err();
-        if stubbed {
-            eprintln!("CollectionSystemManager is a stub: skipping this gamelist test");
-        }
-        stubbed
-    }
 
     const KEYS: [(&str, i32); 12] = [
         ("up", 1),
@@ -1885,9 +1873,7 @@ mod tests {
         let plain = add_system(&env, "plain", &["p.nes"]);
         let thumbs = add_system(&env, "thumbs", &["t.nes"]);
         let videos = add_system(&env, "videos", &["t.nes", "v.nes"]);
-        if csm_stubbed(&plain) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         init();
         let vc = get();
         assert_eq!(view_name(&vc, &plain), "basic");
@@ -1907,9 +1893,7 @@ mod tests {
     fn real_gamelists_navigation_and_reload() {
         let env = setup();
         let systems = three_systems(&env);
-        if csm_stubbed(&systems[0]) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         settings::set_string("TransitionStyle", "instant");
         init();
         let vc = get();

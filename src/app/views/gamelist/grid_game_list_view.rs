@@ -502,9 +502,7 @@ mod tests {
     fn grid_cursor_and_theme_repopulation() {
         let env = setup();
         let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes", "sub/d.nes"]);
-        if csm_stubbed(&s) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = GridGameListView::new(s.get_root_folder());
         v.set_theme(&s.get_theme());
         assert_eq!(v.get_name(), "grid");

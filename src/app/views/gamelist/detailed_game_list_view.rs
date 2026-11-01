@@ -721,9 +721,7 @@ mod tests {
         let env = setup();
         env.write("nes/gamelist.xml", GAMELIST);
         let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
-        if csm_stubbed(&s) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = view(&s);
         assert_eq!(v.get_name(), "detailed");
         assert_eq!(text(&v.md.description), "The first game");
@@ -751,9 +749,7 @@ mod tests {
     fn metadata_layout() {
         let env = setup();
         let s = add_system(&env, "nes", &["a.nes"]);
-        if csm_stubbed(&s) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         let v = view(&s);
         // two columns of four labels from (1%, 62.5%)
         let pos: Vec<Vec3> =
@@ -787,9 +783,7 @@ mod tests {
         let files: Vec<String> = (0..20).map(|i| format!("g{i:02}.nes")).collect();
         let files: Vec<&str> = files.iter().map(String::as_str).collect();
         let s = add_system(&env, "nes", &files);
-        if csm_stubbed(&s) {
-            return;
-        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = view(&s);
         let config = keyboard();
         v.input(&config, key("down", 1));
