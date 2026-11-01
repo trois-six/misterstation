@@ -1332,8 +1332,52 @@ fn emulator_and_core_resolution() {
     assert_eq!(plain.get_core(true), "");
     assert!(!plain.has_emulator_selection());
     assert_eq!(plain.get_launch_command("", ""), "emu %ROM%");
-    assert!(plain.is_current_feature_supported());
-    assert!(!sys.is_current_feature_supported());
+    assert!(plain.is_current_feature_supported(custom_features::Flags::AUTOSAVE));
+    assert!(!sys.is_current_feature_supported(custom_features::Flags::AUTOSAVE));
+}
+
+#[test]
+fn features_from_es_features_cfg() {
+    let env = setup();
+    env.touch("snes/a.sfc");
+    let cfg = write_cfg(
+        &env,
+        "es_systems.cfg",
+        &format!(
+            "<systemList><system><name>snes</name><path>{}/snes</path><extension>.sfc</extension>\
+             <command>c %NETPLAY%</command><emulators>\
+             <emulator name=\"libretro\"><cores><core default=\"true\">bsnes</core>\
+             <core netplay=\"true\">snes9x</core></cores></emulator>\
+             </emulators></system></systemList>",
+            env.root
+        ),
+    );
+    let node = read_config(&cfg).unwrap().remove(0);
+
+    // without es_features.cfg: the attribute, no feature with emulators
+    custom_features::invalidate();
+    let sys = SystemData::load_system(&node).unwrap();
+    assert!(sys.is_netplay_supported());
+    assert!(!sys.is_current_feature_supported(custom_features::Flags::AUTOSAVE));
+
+    // with it: the cores' features only
+    write_cfg(
+        &env,
+        "es_features.cfg",
+        "<features><emulator name=\"libretro\"><cores>\
+         <core name=\"bsnes\" features=\"autosave, cheevos\"/>\
+         <core name=\"snes9x\"/></cores></emulator></features>",
+    );
+    custom_features::invalidate();
+    let sys = SystemData::load_system(&node).unwrap();
+    assert!(!sys.is_netplay_supported());
+    assert!(sys.is_cheevos_supported());
+    assert!(sys.is_current_feature_supported(custom_features::Flags::AUTOSAVE));
+    system_conf::set("snes.core", "snes9x");
+    assert!(!sys.is_current_feature_supported(custom_features::Flags::AUTOSAVE));
+    system_conf::set("snes.core", "");
+    fs::remove_file(format!("{}/.emulationstation/es_features.cfg", env.home)).unwrap();
+    custom_features::invalidate();
 }
 
 #[test]

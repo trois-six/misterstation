@@ -54,6 +54,7 @@ pub use stats::GameCountInfo;
 pub use system_info::SystemMetadata;
 
 use crate::app::collection_system_manager;
+use crate::app::custom_features;
 use crate::app::file_data::{FileData, FileDataRef, FileType};
 use crate::app::file_filter_index::FileFilterIndex;
 use crate::app::file_sorts;
@@ -590,28 +591,70 @@ impl SystemData {
         self.emulator_list().has_selection()
     }
 
-    /// `isFeatureSupported` without `es_features.cfg` (not loaded yet):
-    /// Batocera then reports no feature for a system with emulators, every
-    /// feature for one without.
-    pub fn is_current_feature_supported(&self) -> bool {
-        self.emulators.is_empty()
+    /// `isCurrentFeatureSupported(feature)`: the chosen emulator and core
+    /// have the feature in `es_features.cfg`. Without the file, Batocera
+    /// reports no feature for a system with emulators (its `loadFeatures`
+    /// clears them) and every feature for one without.
+    pub fn is_current_feature_supported(&self, feature: custom_features::Flags) -> bool {
+        match custom_features::get() {
+            Some(catalog) => catalog.is_feature_supported(
+                &self.name,
+                &self.get_emulator(true),
+                &self.get_core(true),
+                feature,
+            ),
+            None => self.emulators.is_empty(),
+        }
     }
 
-    /// `isNetplaySupported()`: a core declares `netplay="true"`, or
-    /// (without `es_features.cfg`) `<command>` has `%NETPLAY%`.
+    /// Whether a core of the system has `flag` in `catalog` (Batocera's
+    /// per-core `features` after `loadFeatures`).
+    fn has_core_with(
+        &self,
+        catalog: &custom_features::CustomFeatures,
+        flag: custom_features::Flags,
+    ) -> bool {
+        self.emulators.iter().any(|emul| {
+            emul.cores.iter().any(|core| {
+                catalog
+                    .flags_for(&self.name, &emul.name, &core.name)
+                    .1
+                    .contains(flag)
+            })
+        })
+    }
+
+    /// `isNetplaySupported()`: with `es_features.cfg`, a core with the
+    /// `netplay` feature; without, a core declaring `netplay="true"` or
+    /// `%NETPLAY%` in `<command>`.
     ///
-    /// Batocera bug fixed: `loadFeatures` resets the `netplay` attribute
-    /// before reading `es_features.cfg`, so the attribute never counted.
+    /// Batocera bug fixed: without `es_features.cfg`, `loadFeatures`
+    /// cleared the `netplay` attribute, so it never counted.
     pub fn is_netplay_supported(&self) -> bool {
-        if self.emulator_list().has_netplay_core() {
-            return true;
+        let catalog = if self.emulators.is_empty() {
+            None
+        } else {
+            custom_features::get()
+        };
+        match catalog {
+            Some(catalog) => {
+                if self.has_core_with(&catalog, custom_features::Flags::NETPLAY) {
+                    return true;
+                }
+            }
+            None => {
+                if self.emulator_list().has_netplay_core() {
+                    return true;
+                }
+            }
         }
 
         if !self.is_game_system() {
             return false;
         }
 
-        self.env_data.launch_command.contains("%NETPLAY%")
+        // without es_features.cfg
+        custom_features::get().is_none() && self.env_data.launch_command.contains("%NETPLAY%")
     }
 
     /// `isCheevosSupported()`: a group system when one of its systems is;
@@ -631,6 +674,13 @@ impl SystemData {
                         && *sys.group.borrow() == self.name
                         && sys.is_cheevos_supported()
                 });
+                self.is_cheevos_supported.set(i8::from(supported));
+                return supported;
+            }
+
+            // with es_features.cfg: a core with the cheevos feature
+            if let Some(catalog) = custom_features::get() {
+                let supported = self.has_core_with(&catalog, custom_features::Flags::CHEEVOS);
                 self.is_cheevos_supported.set(i8::from(supported));
                 return supported;
             }
@@ -1314,6 +1364,10 @@ impl SystemData {
 
         load_additional_config(&mut systems, &path);
 
+        // Batocera's loadEsFeaturesFile: es_features.cfg is read again, on
+        // its first use
+        custom_features::invalidate();
+
         if hardware_concurrency() > 1 && settings::get_bool("ThreadedLoading") {
             let system_count = systems.len();
             let current_system = system_count;
@@ -1867,7 +1921,8 @@ impl SystemData {
         );
         set(
             "system.savestates",
-            bool_text(self.is_current_feature_supported()).to_owned(),
+            bool_text(self.is_current_feature_supported(custom_features::Flags::AUTOSAVE))
+                .to_owned(),
         );
 
         let metadata = self.get_system_metadata_or_default();

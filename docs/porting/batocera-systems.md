@@ -84,16 +84,20 @@ elements directly in `<emulator>`. Resolution, as Batocera:
 A system without `<emulators>` keeps ES's `<command>` and offers no
 choice. Launching with the choice belongs to the launcher.
 
-* `es_features.cfg` is not read yet: `is_current_feature_supported` gives
-  Batocera's answer without it (every feature for a system without
-  emulators, none for one with emulators); `is_netplay_supported` is a
-  `netplay="true"` core or `%NETPLAY%` in `<command>`. Batocera bug fixed:
-  its `loadFeatures` resets the `netplay` attribute before reading the
-  features file, so the attribute never counted.
-* `is_cheevos_supported`: Batocera's list of systems with achievements
-  (used without `es_features.cfg`), plus the RetroPie and MiSTer names of
-  the same systems (`genesis`, `atarijaguar`, `wonderswancolor`, `ngpc`,
-  `msx`, `videopac`, `tg-cd`); a group system when one of its systems is.
+* Features come from `es_features.cfg` (`app::custom_features`, read on
+  first use; `load_config` invalidates it where Batocera reloads it):
+  `is_current_feature_supported(flag)` asks the catalog for the chosen
+  emulator and core; without the file, Batocera's answer (every feature
+  for a system without emulators, none for one with emulators).
+* `is_netplay_supported`: with the file, a core with the `netplay`
+  feature; without, a `netplay="true"` core or `%NETPLAY%` in
+  `<command>`. Batocera bug fixed: without the file its `loadFeatures`
+  cleared the `netplay` attribute, so the attribute never counted.
+* `is_cheevos_supported`: with the file, a core with the `cheevos`
+  feature; without, Batocera's list of systems with achievements plus
+  the RetroPie and MiSTer names of the same systems (`genesis`,
+  `atarijaguar`, `wonderswancolor`, `ngpc`, `msx`, `videopac`, `tg-cd`);
+  a group system when one of its systems is. Computed once per system.
 
 # System metadata data file (D23)
 
