@@ -16,6 +16,7 @@
 //! * texture row 0 is the first row uploaded and `v = 0` samples it;
 //! * magnification is nearest (`GL_TEXTURE_MAG_FILTER` is `GL_NEAREST` in ES).
 
+pub mod effects;
 pub mod software;
 
 use std::cell::{Cell, Ref, RefCell};
@@ -263,6 +264,61 @@ impl Texture {
         self.mips.borrow_mut().clear();
     }
 
+    /// A texture of `0xAARRGGBB` texels (baked effects, captured frames).
+    pub fn from_argb(
+        width: u32,
+        height: u32,
+        pixels: Vec<u32>,
+        linear: bool,
+        repeat: bool,
+    ) -> TextureRef {
+        debug_assert_eq!(pixels.len(), width as usize * height as usize);
+        Self::from_pixels(
+            TextureType::Rgba,
+            width,
+            height,
+            Pixels::Rgba(pixels),
+            linear,
+            repeat,
+        )
+    }
+
+    /// An alpha texture of `alpha` texels (baked glows).
+    pub fn from_alpha(width: u32, height: u32, alpha: Vec<u8>, linear: bool) -> TextureRef {
+        debug_assert_eq!(alpha.len(), width as usize * height as usize);
+        Self::from_pixels(
+            TextureType::Alpha,
+            width,
+            height,
+            Pixels::Alpha(alpha),
+            linear,
+            false,
+        )
+    }
+
+    fn from_pixels(
+        kind: TextureType,
+        width: u32,
+        height: u32,
+        pixels: Pixels,
+        linear: bool,
+        repeat: bool,
+    ) -> TextureRef {
+        let tex = Texture {
+            kind,
+            linear,
+            repeat,
+            width,
+            height,
+            pixels: RefCell::new(pixels),
+            version: Cell::new(0),
+            mips: RefCell::new(Vec::new()),
+            gpu: RefCell::new(None),
+        };
+        TEXTURE_BYTES.fetch_add(tex.mem_usage(), Ordering::Relaxed);
+        Rc::new(tex)
+    }
+
     /// GPU handle cached by a backend, with the texture version it holds.
     pub fn gpu_handle(&self) -> Ref<'_, Option<(u32, Box<dyn GpuHandle>)>> {
         self.gpu.borrow()
@@ -423,6 +479,19 @@ pub trait Backend {
     /// Draws `cmds` (in order, over a black clear). `force` means the
     /// previous contents of the display can't be trusted.
     fn render(&mut self, cmds: &[DrawCmd], force: bool);
+
+    /// The screen effects of the next frame ([`push_screen_effect`]),
+    /// called before [`render`](Self::render) when there are some or when
+    /// the previous frame had some. Backends that can't apply them ignore
+    /// them (the frame is drawn without the effects).
+    fn set_screen_effects(&mut self, _effects: &[effects::ScreenEffectRegion]) {}
+
+    /// Calls `f` with the frame on display (`0xFFRRGGBB`, top-down rows,
+    /// width, height) and returns true, or returns false when the backend
+    /// can't read its frame back.
+    fn capture_frame(&mut self, _f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
+        false
+    }
 }
 
 /// The state ES keeps in `namespace Renderer` statics.
@@ -439,6 +508,12 @@ struct State {
     cmds: Vec<DrawCmd>,
     force: bool,
     backend: Option<Box<dyn Backend>>,
+    /// Screen effects of the frame being recorded (batocera themes).
+    screen_effects: Vec<effects::ScreenEffectRegion>,
+    /// The previous frame had screen effects.
+    had_screen_effects: bool,
+    /// Recording into an offscreen list ([`record_offscreen`]).
+    offscreen: bool,
 }
 
 thread_local! {
@@ -455,6 +530,9 @@ thread_local! {
         cmds: Vec::new(),
         force: true,
         backend: None,
+        screen_effects: Vec::new(),
+        had_screen_effects: false,
+        offscreen: false,
     });
 }
 
@@ -490,6 +568,8 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
         s.cmds.clear();
         s.force = true;
         s.backend = Some(backend);
+        s.screen_effects.clear();
+        s.had_screen_effects = false;
     });
 }
 
@@ -702,7 +782,7 @@ pub fn draw_lines(verts: &[Vertex]) {
 
 fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
     with(|s| {
-        if verts.len() < 2 || s.scissor.is_empty() || s.backend.is_none() {
+        if verts.len() < 2 || s.scissor.is_empty() || (s.backend.is_none() && !s.offscreen) {
             return;
         }
         let m = s.matrix;
@@ -746,14 +826,28 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
 pub fn swap_buffers() {
     // Take the backend out while it renders so it may call back into this
     // module (e.g. to read the geometry) without a re-entrant borrow.
-    let (cmds, force, backend) = with(|s| {
+    let (cmds, force, backend, screen_effects) = with(|s| {
+        // one test per frame for themes without screen effects
+        let screen_effects = if s.screen_effects.is_empty() && !s.had_screen_effects {
+            None
+        } else {
+            s.had_screen_effects = !s.screen_effects.is_empty();
+            Some(std::mem::take(&mut s.screen_effects))
+        };
         (
             std::mem::take(&mut s.cmds),
             std::mem::take(&mut s.force),
             s.backend.take(),
+            screen_effects,
         )
     });
     let Some(mut backend) = backend else { return };
+    if let Some(mut screen_effects) = screen_effects {
+        backend.set_screen_effects(&screen_effects);
+        // keep the allocation for the next frame
+        screen_effects.clear();
+        with(|s| s.screen_effects = screen_effects);
+    }
     // ES quirk: `Renderer::init` only sets a viewport and a projection for
     // a `ScreenRotate` of 0 to 3; any other value leaves a 0x0 viewport, so
     // every frame is just the cleared (black) window.
@@ -771,6 +865,70 @@ pub fn swap_buffers() {
         s.matrix = Transform::IDENTITY;
         s.texture = None;
     });
+}
+
+/// Adds a pointwise effect over `rect` (screen pixels, clipped to the
+/// current clip rectangle) to the frame being recorded: the backend applies
+/// it when the frame is shown (`screenshader` elements of batocera
+/// themes). Effects are per frame, like draw commands.
+pub fn push_screen_effect(rect: Rect, effect: effects::ScreenEffect) {
+    with(|s| {
+        if s.backend.is_none() {
+            return;
+        }
+        let rect = rect.intersect(&s.scissor);
+        if rect.is_empty() {
+            return;
+        }
+        s.screen_effects.push(effects::ScreenEffectRegion {
+            rect,
+            effect,
+            screen_height: screen_height(),
+        });
+    });
+}
+
+/// Calls `f` with the frame on display (see [`Backend::capture_frame`]);
+/// false when the backend can't read it back.
+pub fn capture_frame(f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
+    let backend = with(|s| s.backend.take());
+    let Some(mut backend) = backend else {
+        return false;
+    };
+    let done = backend.capture_frame(f);
+    with(|s| s.backend = Some(backend));
+    done
+}
+
+/// Runs `f` and returns the commands it drew instead of adding them to the
+/// frame (to rasterize them offscreen, e.g. to bake a text glow). The
+/// matrix starts as the identity and nothing is clipped; the frame's state
+/// is restored afterwards.
+pub fn record_offscreen(f: impl FnOnce()) -> Vec<DrawCmd> {
+    let saved = with(|s| {
+        let saved = (
+            std::mem::take(&mut s.cmds),
+            s.matrix,
+            s.texture.take(),
+            std::mem::take(&mut s.clip_stack),
+            s.scissor,
+            s.offscreen,
+        );
+        s.matrix = Transform::IDENTITY;
+        s.scissor = Rect::new(i32::MIN / 4, i32::MIN / 4, i32::MAX / 2, i32::MAX / 2);
+        s.offscreen = true;
+        saved
+    });
+    f();
+    with(|s| {
+        let cmds = std::mem::replace(&mut s.cmds, saved.0);
+        s.matrix = saved.1;
+        s.texture = saved.2;
+        s.clip_stack = saved.3;
+        s.scissor = saved.4;
+        s.offscreen = saved.5;
+        cmds
+    })
 }
 
 #[cfg(test)]

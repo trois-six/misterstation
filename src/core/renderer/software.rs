@@ -10,6 +10,7 @@
 //! unless rotated) take a fixed-point fast path; anything else goes through a
 //! generic affine triangle rasterizer.
 
+use super::effects::{self, ScreenEffectRegion};
 use super::{Backend, Blend, DrawCmd, MipLevel, Pixels, Primitive, Rect, TextureType, Vertex};
 use crate::core::math::Vec2;
 
@@ -18,6 +19,15 @@ pub trait Surface {
     /// `frame` is `width * height` pixels of `0xFFRRGGBB`; only `dirty`
     /// changed since the previous call (unless it's the first).
     fn present(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect);
+
+    /// The screen effects to fold into the next presents (batocera
+    /// themes' `screenshader` elements). Returns true when the surface
+    /// applies them itself while copying the frame (the framebuffer's
+    /// per-row copy); false lets the backend apply them to a copy of the
+    /// dirty area.
+    fn set_screen_effects(&mut self, _effects: &[ScreenEffectRegion]) -> bool {
+        false
+    }
 }
 
 pub struct SoftwareBackend {
@@ -26,6 +36,15 @@ pub struct SoftwareBackend {
     frame: Vec<u32>,
     prev: Vec<DrawCmd>,
     surface: Box<dyn Surface>,
+    /// Screen effects of the current frame (empty for RetroPie themes).
+    effects: Vec<ScreenEffectRegion>,
+    /// Area to repaint because the effects changed.
+    effects_dirty: Rect,
+    /// The surface applies the effects itself.
+    surface_fuses: bool,
+    /// The frame with the effects applied, for surfaces that don't fuse
+    /// them (allocated only while effects are active).
+    scratch: Vec<u32>,
 }
 
 impl SoftwareBackend {
@@ -36,6 +55,10 @@ impl SoftwareBackend {
             frame: vec![0xFF00_0000; (width * height) as usize],
             prev: Vec::new(),
             surface,
+            effects: Vec::new(),
+            effects_dirty: Rect::default(),
+            surface_fuses: false,
+            scratch: Vec::new(),
         }
     }
 
@@ -51,11 +74,15 @@ impl SoftwareBackend {
 impl Backend for SoftwareBackend {
     fn render(&mut self, cmds: &[DrawCmd], force: bool) {
         let screen = Rect::new(0, 0, self.width, self.height);
-        let dirty = if force {
+        let mut dirty = if force {
             screen
         } else {
             diff_area(&self.prev, cmds).intersect(&screen)
         };
+        if !self.effects_dirty.is_empty() {
+            dirty = dirty.union(&self.effects_dirty.intersect(&screen));
+            self.effects_dirty = Rect::default();
+        }
         if !dirty.is_empty() {
             fill(&mut self.frame, self.width, dirty, 0xFF00_0000);
             for cmd in cmds {
@@ -64,12 +91,75 @@ impl Backend for SoftwareBackend {
                     draw(&mut self.frame, self.width, clip, cmd);
                 }
             }
-            self.surface
-                .present(&self.frame, self.width, self.height, dirty);
+            if self.effects.is_empty() || self.surface_fuses {
+                self.surface
+                    .present(&self.frame, self.width, self.height, dirty);
+            } else {
+                self.present_with_effects(dirty);
+            }
         }
         self.prev.clear();
         self.prev.extend_from_slice(cmds);
     }
+
+    fn set_screen_effects(&mut self, effects: &[ScreenEffectRegion]) {
+        if effects == self.effects.as_slice() {
+            return;
+        }
+        // repaint where an effect appears, moves or goes away
+        self.effects_dirty = self
+            .effects_dirty
+            .union(&effects::regions_bounds(&self.effects))
+            .union(&effects::regions_bounds(effects));
+        self.effects.clear();
+        self.effects.extend_from_slice(effects);
+        self.surface_fuses = self.surface.set_screen_effects(&self.effects);
+        if self.effects.is_empty() || self.surface_fuses {
+            self.scratch = Vec::new();
+        }
+    }
+
+    fn capture_frame(&mut self, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
+        f(&self.frame, self.width, self.height);
+        true
+    }
+}
+
+impl SoftwareBackend {
+    /// Presents the frame with the screen effects applied to a copy of the
+    /// dirty area (surfaces that can't fold them into their own copy).
+    fn present_with_effects(&mut self, dirty: Rect) {
+        let n = self.frame.len();
+        let mut dirty = dirty;
+        if self.scratch.len() != n {
+            self.scratch = self.frame.clone();
+            dirty = Rect::new(0, 0, self.width, self.height);
+        }
+        let w = self.width as usize;
+        for y in dirty.y..dirty.y + dirty.h {
+            let start = y as usize * w + dirty.x as usize;
+            let end = start + dirty.w as usize;
+            let row = &mut self.scratch[start..end];
+            row.copy_from_slice(&self.frame[start..end]);
+            effects::apply_row(&self.effects, row, dirty.x, y);
+        }
+        self.surface
+            .present(&self.scratch, self.width, self.height, dirty);
+    }
+}
+
+/// Rasterizes `cmds` over a black `width` x `height` buffer (offscreen
+/// rendering: text glow baking), returning `0xFFRRGGBB` pixels.
+pub fn rasterize(cmds: &[DrawCmd], width: i32, height: i32) -> Vec<u32> {
+    let mut buf = vec![0xFF00_0000; (width.max(0) * height.max(0)) as usize];
+    let screen = Rect::new(0, 0, width, height);
+    for cmd in cmds {
+        let clip = cmd.clip.intersect(&screen);
+        if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
+            draw(&mut buf, width, clip, cmd);
+        }
+    }
+    buf
 }
 
 /// Union of the bounds of every command that differs between two frames.

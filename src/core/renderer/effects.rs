@@ -1,0 +1,1100 @@
+//! Effects of the `batocera` theme dialect on the renderer (Batocera's
+//! shaders, re-implemented for a CPU without a GPU; see
+//! `docs/porting/batocera-theme-rendering.md`).
+//!
+//! Batocera runs its effects as GLSL shaders on every draw or every frame.
+//! Here each one is placed where it costs least on the DE10-Nano:
+//!
+//! * **per-image effects** (`saturation`, the `grayscale` / `negative`
+//!   shaders, `roundCorners`, the `shadow` shader) are baked once into a
+//!   texture variant ([`bake_image`]), cached and counted in `MaxVRAM` by
+//!   `TextureResource::baked`; a draw then costs a plain image draw;
+//! * **text glow** is baked once into an alpha layer ([`glow_alpha`]);
+//! * **screen effects** (`screenshader` elements: `grayscale`,
+//!   `negative`, `scanlines`) are pointwise: they are folded into the copy
+//!   of the dirty rectangle to the display ([`ScreenEffectRegion`],
+//!   [`apply_row`]), so a static screen stays free and the shadow frame
+//!   stays clean;
+//! * **menu background blur** (`fadeShader` of the `menu` view) is computed
+//!   once, on the frozen frame, at reduced resolution ([`blur_frame`],
+//!   [`MenuBackgroundShader`]);
+//! * `crt`, `pixelate`, region blurs and custom GLSL files are not rendered
+//!   by the software renderer (Batocera's own GL 2.1 renderer drops them
+//!   too); [`ScreenEffect::from_shader`] returns `None` for them.
+//!
+//! Nothing here runs for a RetroPie theme: the renderer only looks at an
+//! empty list of screen effects once per frame.
+
+use super::{Rect, TextureRef, TextureType};
+use crate::core::math::Vec2;
+
+// Shader files -------------------------------------------------------------
+
+/// The bundled Batocera shader a path names (`:/shaders/<name>.glsl`), by
+/// file name; `None` for any other file (a theme's own GLSL).
+pub fn bundled_shader_name(path: &str) -> Option<&str> {
+    let rest = path
+        .strip_prefix(":/shaders/")
+        .or_else(|| path.strip_prefix(":/shaders\\"))?;
+    let name = rest.rsplit(['/', '\\']).next().unwrap_or(rest);
+    Some(name.strip_suffix(".glsl").unwrap_or(name))
+}
+
+/// A shader uniform written as text (`setUniformEx`): a float.
+pub fn uniform_float(params: &[(String, String)], name: &str) -> Option<f32> {
+    params
+        .iter()
+        .find(|(n, _)| n == name)
+        .map(|(_, v)| crate::core::utils::pugixml::as_double(v.trim()) as f32)
+}
+
+/// A `vec4` shader uniform written as text, as a color: an HTML color or
+/// hex value (`setUniformEx`'s color branch), `0` / `1` as all zeros / all
+/// ones, else four numbers in `[0, 1]`.
+pub fn uniform_color(params: &[(String, String)], name: &str) -> Option<u32> {
+    let (_, value) = params.iter().find(|(n, _)| n == name)?;
+    let value = value.trim();
+    if value != "0" && value != "1" && !value.contains(' ') && !value.contains('.') {
+        return Some(crate::core::theme_data::html_color::parse(value));
+    }
+    let v = crate::core::theme_data::storyboard::parse_rect_lenient(value);
+    let c = |f: f32| (f.clamp(0.0, 1.0) * 255.0 + 0.5) as u32;
+    Some(c(v.x) << 24 | c(v.y) << 16 | c(v.z) << 8 | c(v.w))
+}
+
+// Screen effects -----------------------------------------------------------
+
+/// A pointwise effect over a screen region (a `screenshader` element with
+/// one of Batocera's bundled pointwise shaders).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ScreenEffect {
+    /// `grayscale.glsl`: luma, multiplied by `colorize` when it is not 0.
+    Grayscale { colorize: u32 },
+    /// `negative.glsl`: `1 - rgb`, then a saturation mix.
+    Negative { saturation: f32 },
+    /// `scanlines.glsl`: every other display row at half brightness, then a
+    /// saturation mix.
+    Scanlines { saturation: f32 },
+}
+
+impl ScreenEffect {
+    /// The effect of a shader file on the software renderer; `None` for
+    /// the shaders it does not render (`crt`, `pixelate`, `blur`, kawase,
+    /// custom files: drawn without the effect).
+    pub fn from_shader(path: &str, params: &[(String, String)]) -> Option<Self> {
+        let saturation = || uniform_float(params, "saturation").unwrap_or(1.0);
+        match bundled_shader_name(path)? {
+            "grayscale" => Some(Self::Grayscale {
+                colorize: uniform_color(params, "colorize").unwrap_or(0),
+            }),
+            "negative" => Some(Self::Negative {
+                saturation: saturation(),
+            }),
+            "scanlines" => Some(Self::Scanlines {
+                saturation: saturation(),
+            }),
+            _ => None,
+        }
+    }
+}
+
+/// A screen effect and the screen rectangle it applies to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ScreenEffectRegion {
+    pub rect: Rect,
+    pub effect: ScreenEffect,
+    /// The screen height, for the row parity of `scanlines` (GL counts rows
+    /// from the bottom).
+    pub screen_height: i32,
+}
+
+/// `dot(rgb, (0.34, 0.55, 0.11))` in 16-bit fixed point, rounded
+/// (Batocera's saturation weights).
+#[inline(always)]
+fn sat_luma(r: i32, g: i32, b: i32) -> i32 {
+    (22282 * r + 36045 * g + 7209 * b + 32768) >> 16
+}
+
+/// `mix(gray, rgb, saturation)`, clamped (saturation above 1 is kept:
+/// over-saturation).
+#[inline(always)]
+fn saturate(rgb: [i32; 3], s256: i32) -> [i32; 3] {
+    let gray = sat_luma(rgb[0], rgb[1], rgb[2]);
+    rgb.map(|c| (gray + (((c - gray) * s256) >> 8)).clamp(0, 255))
+}
+
+#[inline(always)]
+fn split(p: u32) -> [i32; 3] {
+    [
+        ((p >> 16) & 0xFF) as i32,
+        ((p >> 8) & 0xFF) as i32,
+        (p & 0xFF) as i32,
+    ]
+}
+
+#[inline(always)]
+fn join(a: u32, c: [i32; 3]) -> u32 {
+    a | (c[0] as u32) << 16 | (c[1] as u32) << 8 | c[2] as u32
+}
+
+/// `0.299, 0.587, 0.114` (grayscale.glsl) in 16-bit fixed point,
+/// rounded like GL's conversion to 8 bits.
+#[inline(always)]
+fn luma(c: [i32; 3]) -> i32 {
+    (19595 * c[0] + 38470 * c[1] + 7471 * c[2] + 32768) >> 16
+}
+
+impl ScreenEffectRegion {
+    /// Applies the effect to `row`, the pixels `x0..` of screen row `y`
+    /// (`0xAARRGGBB`, alpha kept). Only the part inside the region changes.
+    #[inline]
+    pub fn apply(&self, row: &mut [u32], x0: i32, y: i32) {
+        let r = self.rect;
+        if y < r.y || y >= r.y + r.h {
+            return;
+        }
+        let start = (r.x - x0).max(0);
+        let end = (r.x + r.w - x0).min(row.len() as i32);
+        if start >= end {
+            return;
+        }
+        let px = &mut row[start as usize..end as usize];
+        match self.effect {
+            ScreenEffect::Grayscale { colorize } => {
+                let k = if colorize == 0 {
+                    [256, 256, 256]
+                } else {
+                    let c = |s: u32| ((colorize >> s) & 0xFF) as i32 + 1;
+                    [c(24), c(16), c(8)]
+                };
+                for p in px {
+                    let g = luma(split(*p));
+                    *p = join(
+                        *p & 0xFF00_0000,
+                        [(g * k[0]) >> 8, (g * k[1]) >> 8, (g * k[2]) >> 8],
+                    );
+                }
+            }
+            ScreenEffect::Negative { saturation } => {
+                let s = (saturation * 256.0) as i32;
+                for p in px {
+                    let c = split(*p).map(|c| 255 - c);
+                    let c = if s == 256 { c } else { saturate(c, s) };
+                    *p = join(*p & 0xFF00_0000, c);
+                }
+            }
+            ScreenEffect::Scanlines { saturation } => {
+                // `mod(gl_FragCoord.y, 2.0) < 1.0`: rows counted from the
+                // bottom of the screen
+                let dark = (self.screen_height - 1 - y) & 1 == 0;
+                let s = (saturation * 256.0) as i32;
+                if !dark && s == 256 {
+                    return;
+                }
+                for p in px {
+                    let mut c = split(*p);
+                    if dark {
+                        c = c.map(|c| c / 2);
+                    }
+                    if s != 256 {
+                        c = saturate(c, s);
+                    }
+                    *p = join(*p & 0xFF00_0000, c);
+                }
+            }
+        }
+    }
+}
+
+/// Applies every region to a row of pixels `x0..` of screen row `y`.
+#[inline]
+pub fn apply_row(effects: &[ScreenEffectRegion], row: &mut [u32], x0: i32, y: i32) {
+    for e in effects {
+        e.apply(row, x0, y);
+    }
+}
+
+/// The union of the regions' rectangles.
+pub fn regions_bounds(effects: &[ScreenEffectRegion]) -> Rect {
+    effects
+        .iter()
+        .fold(Rect::default(), |acc, e| acc.union(&e.rect))
+}
+
+// Per-image effects ---------------------------------------------------------
+
+/// Batocera's image `<shader>` effects the software renderer bakes.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum ImageTint {
+    #[default]
+    None,
+    /// `grayscale.glsl` (`colorize` 0 = none).
+    Grayscale { colorize: u32 },
+    /// `negative.glsl`.
+    Negative { saturation: f32 },
+}
+
+/// `shadow.glsl`: a drop shadow inside the image's quad.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ImageShadow {
+    /// `blur` (default 3; unused by the shader beyond its taps).
+    pub blur: f32,
+    /// `shadowOffset` in display pixels (default 6).
+    pub offset: f32,
+}
+
+/// The effects baked into a texture variant.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ImageEffects {
+    /// `saturation` (1 = none; above 1 over-saturates).
+    pub saturation: f32,
+    pub tint: ImageTint,
+    /// `roundCorners` radius in display pixels (0 = none).
+    pub corner_radius: f32,
+    pub shadow: Option<ImageShadow>,
+}
+
+impl Default for ImageEffects {
+    fn default() -> Self {
+        Self {
+            saturation: 1.0,
+            tint: ImageTint::None,
+            corner_radius: 0.0,
+            shadow: None,
+        }
+    }
+}
+
+impl ImageEffects {
+    /// No effect: the image is drawn from its own texture.
+    pub fn is_identity(&self) -> bool {
+        self.saturation == 1.0
+            && self.tint == ImageTint::None
+            && self.corner_radius <= 0.0
+            && self.shadow.is_none()
+    }
+
+    /// Whether the result depends on the display size (radii and offsets
+    /// are in display pixels).
+    pub fn depends_on_size(&self) -> bool {
+        self.corner_radius > 0.0 || self.shadow.is_some()
+    }
+
+    /// The image `<shader>` effects of a bundled shader (`None` for the
+    /// shaders the software renderer does not bake).
+    pub fn with_shader(mut self, path: &str, params: &[(String, String)]) -> Option<Self> {
+        match bundled_shader_name(path)? {
+            "grayscale" => {
+                self.tint = ImageTint::Grayscale {
+                    colorize: uniform_color(params, "colorize").unwrap_or(0),
+                }
+            }
+            "negative" => {
+                self.tint = ImageTint::Negative {
+                    saturation: uniform_float(params, "saturation").unwrap_or(1.0),
+                }
+            }
+            "shadow" => {
+                let or = |v: Option<f32>, d: f32| v.filter(|v| *v != 0.0).unwrap_or(d);
+                self.shadow = Some(ImageShadow {
+                    blur: or(uniform_float(params, "blur"), 3.0),
+                    offset: or(uniform_float(params, "shadowOffset"), 6.0),
+                });
+            }
+            _ => return None,
+        }
+        Some(self)
+    }
+
+    /// A hashable key (floats by bits).
+    pub fn key(&self, display: Vec2) -> [u32; 8] {
+        let (tint_kind, tint_value) = match self.tint {
+            ImageTint::None => (0, 0),
+            ImageTint::Grayscale { colorize } => (1, colorize),
+            ImageTint::Negative { saturation } => (2, saturation.to_bits()),
+        };
+        let (shadow_blur, shadow_offset) = self
+            .shadow
+            .map_or((0, 0), |s| (s.blur.to_bits(), s.offset.to_bits()));
+        let (dw, dh) = if self.depends_on_size() {
+            (display.x.to_bits(), display.y.to_bits())
+        } else {
+            (0, 0)
+        };
+        [
+            self.saturation.to_bits(),
+            tint_kind,
+            tint_value,
+            self.corner_radius.to_bits(),
+            shadow_blur,
+            shadow_offset,
+            dw,
+            dh,
+        ]
+    }
+}
+
+/// An `0xAARRGGBB` image.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArgbImage {
+    pub width: usize,
+    pub height: usize,
+    pub pixels: Vec<u32>,
+}
+
+/// Box-reduces `src` by an integer `factor` (premultiplied, so transparent
+/// texels don't bleed).
+fn reduce(src: &[u32], w: usize, h: usize, factor: usize) -> ArgbImage {
+    let (ow, oh) = ((w / factor).max(1), (h / factor).max(1));
+    let mut out = Vec::with_capacity(ow * oh);
+    for oy in 0..oh {
+        for ox in 0..ow {
+            let mut acc = [0u32; 4];
+            let mut n = 0;
+            for y in oy * factor..((oy + 1) * factor).min(h) {
+                for x in ox * factor..((ox + 1) * factor).min(w) {
+                    let c = src[y * w + x];
+                    let a = c >> 24;
+                    acc[0] += a;
+                    acc[1] += ((c >> 16) & 0xFF) * a;
+                    acc[2] += ((c >> 8) & 0xFF) * a;
+                    acc[3] += (c & 0xFF) * a;
+                    n += 1;
+                }
+            }
+            let a = acc[0];
+            out.push(if a == 0 {
+                0
+            } else {
+                ((a / n) << 24) | ((acc[1] / a) << 16) | ((acc[2] / a) << 8) | (acc[3] / a)
+            });
+        }
+    }
+    ArgbImage {
+        width: ow,
+        height: oh,
+        pixels: out,
+    }
+}
+
+/// Bakes `effects` into a copy of `src` (`w` x `h`, rows bottom-up like
+/// every texture), drawn at `display` pixels. The copy is reduced to about
+/// the display size when the source is at least twice as large (the
+/// effects already change the pixels; it keeps the cached variant small).
+pub fn bake_image(src: &[u32], w: usize, h: usize, display: Vec2, fx: &ImageEffects) -> ArgbImage {
+    let factor = if display.x >= 1.0 && display.y >= 1.0 {
+        ((w as f32 / display.x).min(h as f32 / display.y).floor() as usize).max(1)
+    } else {
+        1
+    };
+    let mut img = if factor >= 2 {
+        reduce(src, w, h, factor)
+    } else {
+        ArgbImage {
+            width: w,
+            height: h,
+            pixels: src[..w * h].to_vec(),
+        }
+    };
+
+    if fx.saturation != 1.0 {
+        let s = (fx.saturation.max(0.0) * 256.0) as i32;
+        for p in &mut img.pixels {
+            *p = join(*p & 0xFF00_0000, saturate(split(*p), s));
+        }
+    }
+    match fx.tint {
+        ImageTint::None => {}
+        ImageTint::Grayscale { .. } | ImageTint::Negative { .. } => {
+            let region = ScreenEffectRegion {
+                rect: Rect::new(0, 0, img.width as i32, 1),
+                effect: match fx.tint {
+                    ImageTint::Grayscale { colorize } => ScreenEffect::Grayscale { colorize },
+                    ImageTint::Negative { saturation } => ScreenEffect::Negative { saturation },
+                    ImageTint::None => unreachable!(),
+                },
+                screen_height: 1,
+            };
+            for row in img.pixels.chunks_exact_mut(img.width) {
+                region.apply(row, 0, 0);
+            }
+            if let ImageTint::Grayscale { colorize } = fx.tint {
+                // the shader multiplies the alpha by colorize's too
+                if colorize != 0 {
+                    let a = (colorize & 0xFF) + 1;
+                    for p in &mut img.pixels {
+                        *p = ((((*p >> 24) * a) >> 8) << 24) | (*p & 0x00FF_FFFF);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(shadow) = fx.shadow {
+        img = bake_shadow(&img, display, shadow);
+    }
+    if fx.corner_radius > 0.0 {
+        round_corners(&mut img, display, fx.corner_radius);
+    }
+    img
+}
+
+/// `shadow.glsl` evaluated once per texel: the image shrunk by the offset
+/// with its alpha, blurred, black, at half alpha, behind it.
+fn bake_shadow(img: &ArgbImage, display: Vec2, shadow: ImageShadow) -> ArgbImage {
+    let (w, h) = (img.width, img.height);
+    let out_w = if display.x > 0.0 { display.x } else { w as f32 };
+    let out_h = if display.y > 0.0 { display.y } else { h as f32 };
+    let decal = Vec2::new(-shadow.offset / out_w, shadow.offset / out_h);
+    let step = Vec2::new(1.0 / w as f32, 1.0 / h as f32);
+    let sample = |t: Vec2| -> u32 {
+        if !(0.0..=1.0).contains(&t.x) || !(0.0..=1.0).contains(&t.y) {
+            return 0;
+        }
+        let x = ((t.x * w as f32) as usize).min(w - 1);
+        let y = ((t.y * h as f32) as usize).min(h - 1);
+        img.pixels[y * w + x]
+    };
+    const SAMPLES: usize = 3;
+    let dirs: [Vec2; SAMPLES] = std::array::from_fn(|i| {
+        let a = i as f32 * std::f32::consts::PI * 2.0 / SAMPLES as f32;
+        Vec2::new(a.cos(), a.sin())
+    });
+    let mut out = Vec::with_capacity(w * h);
+    for y in 0..h {
+        for x in 0..w {
+            let v_tex = Vec2::new((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32);
+            let mut padtex = Vec2::new(
+                v_tex.x / (1.0 + decal.x),
+                v_tex.y * (1.0 + decal.y) - decal.y,
+            );
+            if decal.y < 0.0 {
+                padtex.y = v_tex.y * (1.0 - decal.y);
+            }
+            let source = sample(padtex + decal) >> 24;
+            let mut blur_a = source * SAMPLES as u32;
+            let mut total = SAMPLES as u32;
+            for dir in &dirs {
+                for b in 1..SAMPLES {
+                    let s = sample(
+                        padtex
+                            + Vec2::new(dir.x * b as f32 * step.x, dir.y * b as f32 * step.y)
+                            + decal,
+                    ) >> 24;
+                    blur_a += s;
+                    total += 1;
+                }
+            }
+            let shadow_a = blur_a / total / 2;
+            let tex = sample(padtex);
+            let a = ((tex >> 24) + shadow_a).min(255);
+            // (texColor + blurColor): the shadow adds alpha, no color
+            out.push(a << 24 | (tex & 0x00FF_FFFF));
+        }
+    }
+    ArgbImage {
+        width: w,
+        height: h,
+        pixels: out,
+    }
+}
+
+/// Multiplies the alpha of the corner areas by the coverage of a rounded
+/// rectangle of radius `radius` display pixels (elliptical in texels when
+/// the image is stretched), antialiased over about one pixel.
+fn round_corners(img: &mut ArgbImage, display: Vec2, radius: f32) {
+    let (w, h) = (img.width, img.height);
+    let sx = if display.x > 0.0 {
+        w as f32 / display.x
+    } else {
+        1.0
+    };
+    let sy = if display.y > 0.0 {
+        h as f32 / display.y
+    } else {
+        1.0
+    };
+    let rx = (radius * sx).min(w as f32 / 2.0);
+    let ry = (radius * sy).min(h as f32 / 2.0);
+    if rx <= 0.0 || ry <= 0.0 {
+        return;
+    }
+    let cw = rx.ceil() as usize;
+    let ch = ry.ceil() as usize;
+    // coverage of the corner box, computed once for the four corners
+    let soft = rx.min(ry).max(1.0);
+    let mut cov = vec![0u32; cw * ch];
+    for y in 0..ch {
+        for x in 0..cw {
+            // distance from the corner's circle center (at (rx, ry))
+            let dx = (rx - (x as f32 + 0.5)) / rx;
+            let dy = (ry - (y as f32 + 0.5)) / ry;
+            let d = (dx * dx + dy * dy).sqrt();
+            let c = if dx <= 0.0 || dy <= 0.0 {
+                1.0
+            } else {
+                ((1.0 - d) * soft + 0.5).clamp(0.0, 1.0)
+            };
+            cov[y * cw + x] = (c * 256.0) as u32;
+        }
+    }
+    for y in 0..ch.min(h) {
+        for x in 0..cw.min(w) {
+            let c = cov[y * cw + x];
+            if c >= 256 {
+                continue;
+            }
+            for (px, py) in [
+                (x, y),
+                (w - 1 - x, y),
+                (x, h - 1 - y),
+                (w - 1 - x, h - 1 - y),
+            ] {
+                let p = &mut img.pixels[py * w + px];
+                let a = ((*p >> 24) * c) >> 8;
+                *p = a << 24 | (*p & 0x00FF_FFFF);
+            }
+        }
+    }
+}
+
+/// Makes a renderer texture of a baked image (linear, like ES's textures).
+pub fn texture_of(img: ArgbImage) -> TextureRef {
+    super::Texture::from_argb(img.width as u32, img.height as u32, img.pixels, true, false)
+}
+
+// Text glow -------------------------------------------------------------------
+
+/// The glow alpha layer of text whose coverage is `coverage` (`w` x `h`,
+/// one byte per pixel, text drawn once at `(size, size)`): Batocera draws
+/// the text again in the glow color at each point of the square ring of
+/// radius `size` (8 x size copies; 4 copies at doubled alpha for a size of
+/// 1 without offset) with "over" blending. With one color, the copies
+/// composite to one layer of alpha `1 - prod(1 - a * c)`, baked here once.
+pub fn glow_alpha(
+    coverage: &[u8],
+    w: usize,
+    h: usize,
+    size: i32,
+    alpha: u8,
+    cross: bool,
+) -> Vec<u8> {
+    let mut offsets: Vec<(i32, i32)> = Vec::new();
+    if cross {
+        offsets.extend([(1, 0), (0, 1), (-1, 0), (0, -1)]);
+    } else {
+        let (mut x, mut y) = (-size, -size);
+        offsets.push((x, y));
+        for _ in 0..2 * size {
+            x += 1;
+            offsets.push((x, y));
+        }
+        for _ in 0..2 * size {
+            y += 1;
+            offsets.push((x, y));
+        }
+        for _ in 0..2 * size {
+            x -= 1;
+            offsets.push((x, y));
+        }
+        for _ in 0..2 * size {
+            y -= 1;
+            offsets.push((x, y));
+        }
+        // the last step comes back to the start: Batocera draws it twice
+    }
+    let a = u32::from(alpha);
+    let mut out = vec![0u8; w * h];
+    for y in 0..h as i32 {
+        for x in 0..w as i32 {
+            // transparency left, in 1/65025 units
+            let mut left: u32 = 255;
+            for &(ox, oy) in &offsets {
+                let (sx, sy) = (x - ox, y - oy);
+                if sx < 0 || sy < 0 || sx >= w as i32 || sy >= h as i32 {
+                    continue;
+                }
+                let c = u32::from(coverage[sy as usize * w + sx as usize]);
+                if c == 0 {
+                    continue;
+                }
+                let ca = (c * a + 127) / 255;
+                left = (left * (255 - ca) + 127) / 255;
+                if left == 0 {
+                    break;
+                }
+            }
+            out[y as usize * w + x as usize] = (255 - left) as u8;
+        }
+    }
+    out
+}
+
+/// Makes an alpha texture.
+pub fn alpha_texture_of(w: usize, h: usize, alpha: Vec<u8>) -> TextureRef {
+    super::Texture::from_alpha(w as u32, h as u32, alpha, true)
+}
+
+// Blur --------------------------------------------------------------------
+
+/// One running-sum box blur pass of radius `r` along rows (`stride` 1) or
+/// columns, on `[r, g, b]` planes of `w` x `h`.
+fn box_pass(
+    src: &[[u16; 3]],
+    dst: &mut [[u16; 3]],
+    w: usize,
+    h: usize,
+    r: usize,
+    horizontal: bool,
+) {
+    let (lines, len) = if horizontal { (h, w) } else { (w, h) };
+    let idx = |line: usize, i: usize| {
+        if horizontal {
+            line * w + i
+        } else {
+            i * w + line
+        }
+    };
+    let win = (2 * r + 1) as u32;
+    for line in 0..lines {
+        let at = |i: isize| src[idx(line, i.clamp(0, len as isize - 1) as usize)];
+        let mut acc = [0u32; 3];
+        for i in -(r as isize)..=(r as isize) {
+            let p = at(i);
+            for c in 0..3 {
+                acc[c] += u32::from(p[c]);
+            }
+        }
+        for i in 0..len {
+            dst[idx(line, i)] = acc.map(|a| (a / win) as u16);
+            let add = at(i as isize + r as isize + 1);
+            let sub = at(i as isize - r as isize);
+            for c in 0..3 {
+                acc[c] = acc[c] + u32::from(add[c]) - u32::from(sub[c]);
+            }
+        }
+    }
+}
+
+/// Blurs a `0xFFRRGGBB` frame: reduced by `factor`, three box passes of
+/// radius `radius / factor` in each direction (about a gaussian), then
+/// upsampled bilinearly to the full size. Returns `w * h` pixels.
+pub fn blur_frame(frame: &[u32], w: usize, h: usize, radius: f32, factor: usize) -> Vec<u32> {
+    let factor = factor.max(1);
+    let (bw, bh) = ((w / factor).max(1), (h / factor).max(1));
+    // downsample (box average)
+    let mut a = vec![[0u16; 3]; bw * bh];
+    for by in 0..bh {
+        for bx in 0..bw {
+            let mut acc = [0u32; 3];
+            let mut n = 0;
+            for y in by * factor..((by + 1) * factor).min(h) {
+                for x in bx * factor..((bx + 1) * factor).min(w) {
+                    let p = frame[y * w + x];
+                    acc[0] += (p >> 16) & 0xFF;
+                    acc[1] += (p >> 8) & 0xFF;
+                    acc[2] += p & 0xFF;
+                    n += 1;
+                }
+            }
+            a[by * bw + bx] = acc.map(|c| (c / n.max(1)) as u16);
+        }
+    }
+    let r = ((radius / factor as f32).round() as usize).max(1);
+    let mut b = vec![[0u16; 3]; bw * bh];
+    for _ in 0..3 {
+        box_pass(&a, &mut b, bw, bh, r, true);
+        box_pass(&b, &mut a, bw, bh, r, false);
+    }
+    // bilinear upsample (texel centers)
+    let mut out = Vec::with_capacity(w * h);
+    for y in 0..h {
+        let fy = ((y as f32 + 0.5) / factor as f32 - 0.5).clamp(0.0, (bh - 1) as f32);
+        let y0 = fy as usize;
+        let y1 = (y0 + 1).min(bh - 1);
+        let ty = ((fy - y0 as f32) * 256.0) as u32;
+        for x in 0..w {
+            let fx = ((x as f32 + 0.5) / factor as f32 - 0.5).clamp(0.0, (bw - 1) as f32);
+            let x0 = fx as usize;
+            let x1 = (x0 + 1).min(bw - 1);
+            let tx = ((fx - x0 as f32) * 256.0) as u32;
+            let mix = |c: usize| {
+                let p = |yy: usize, xx: usize| u32::from(a[yy * bw + xx][c]);
+                let top = p(y0, x0) * (256 - tx) + p(y0, x1) * tx;
+                let bot = p(y1, x0) * (256 - tx) + p(y1, x1) * tx;
+                (top * (256 - ty) + bot * ty) >> 16
+            };
+            out.push(0xFF00_0000 | mix(0) << 16 | mix(1) << 8 | mix(2));
+        }
+    }
+    out
+}
+
+// Menu background --------------------------------------------------------
+
+/// The processing of the frozen screen behind menus (`<fadeShader>` of the
+/// `menu` view's `menubg`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FrozenScreenEffect {
+    /// `blur.glsl` / `kawase_blur_*`: radius in pixels of a 720-line
+    /// screen.
+    Blur { radius: f32 },
+    /// A pointwise effect.
+    Pointwise(ScreenEffect),
+}
+
+impl FrozenScreenEffect {
+    /// The software rendering of a `fadeShader`; `None` when it is not
+    /// rendered (the GUI below is then drawn as usual).
+    pub fn from_shader(path: &str, params: &[(String, String)]) -> Option<Self> {
+        let name = if path.ends_with(".glslp") {
+            path.rsplit(['/', '\\'])
+                .next()
+                .and_then(|n| n.strip_suffix(".glslp"))?
+        } else {
+            bundled_shader_name(path)?
+        };
+        match name {
+            // kawase: offsets 0, 1, 2, 2, 3 (5 passes) or up to 7 (9
+            // passes) of 4 bilinear taps at full size
+            "kawase_blur_5pass" => Some(Self::Blur { radius: 10.0 }),
+            "kawase_blur_9pass" => Some(Self::Blur { radius: 24.0 }),
+            "blur" => Some(Self::Blur {
+                radius: 1.4
+                    * uniform_float(params, "blur")
+                        .filter(|b| *b > 0.0)
+                        .unwrap_or(3.0),
+            }),
+            _ => ScreenEffect::from_shader(path, params).map(Self::Pointwise),
+        }
+    }
+
+    /// Processes a captured frame (`w` x `h`, `0xFFRRGGBB`).
+    pub fn process(&self, frame: &[u32], w: usize, h: usize) -> Vec<u32> {
+        match *self {
+            Self::Blur { radius } => {
+                let scale = h as f32 / 720.0;
+                // 1/4 of the pixels at 360 lines, 1/16 at 720
+                let factor = if h > 400 { 4 } else { 2 };
+                blur_frame(frame, w, h, radius * scale, factor)
+            }
+            Self::Pointwise(effect) => {
+                let mut out = frame[..w * h].to_vec();
+                let region = ScreenEffectRegion {
+                    rect: Rect::new(0, 0, w as i32, h as i32),
+                    effect,
+                    screen_height: h as i32,
+                };
+                for (y, row) in out.chunks_exact_mut(w).enumerate() {
+                    region.apply(row, 0, y as i32);
+                }
+                out
+            }
+        }
+    }
+}
+
+/// `Window::renderMenuBackgroundShader` / `resetMenuBackgroundShader`: the
+/// processed frozen screen drawn behind menus, computed once when a menu
+/// opens over the bottom GUI and kept until the stack is back to one GUI.
+/// The window does not render the bottom GUI while [`is_active`] (the
+/// processed copy covers it), as in Batocera.
+///
+/// [`is_active`]: MenuBackgroundShader::is_active
+#[derive(Default)]
+pub struct MenuBackgroundShader {
+    texture: Option<TextureRef>,
+    /// Bytes counted in the texture budget.
+    bytes: usize,
+}
+
+impl MenuBackgroundShader {
+    /// Whether a processed screen is cached.
+    pub fn is_active(&self) -> bool {
+        self.texture.is_some()
+    }
+
+    /// Draws the processed screen, computing it on first use from the
+    /// frame on display (the screen before the menu opened). Does nothing
+    /// (and stays inactive) when the theme has no `fadeShader`, the
+    /// software renderer does not render it, or the backend cannot read
+    /// its frame back.
+    pub fn render(&mut self, effect: Option<FrozenScreenEffect>) {
+        let Some(effect) = effect else {
+            self.reset();
+            return;
+        };
+        if self.texture.is_none() {
+            let mut result = None;
+            super::capture_frame(&mut |frame, w, h| {
+                let (w, h) = (w as usize, h as usize);
+                result = Some((effect.process(frame, w, h), w, h));
+            });
+            let Some((pixels, w, h)) = result else {
+                return;
+            };
+            self.bytes = w * h * 4;
+            self.texture = Some(super::Texture::from_argb(
+                w as u32, h as u32, pixels, false, false,
+            ));
+        }
+        let Some(texture) = &self.texture else { return };
+        let (w, h) = (texture.width() as f32, texture.height() as f32);
+        super::set_matrix(&crate::core::math::Transform::IDENTITY);
+        super::bind_texture(Some(texture));
+        // the captured frame is top-down: v = 0 is the top row
+        let v = [
+            super::Vertex::new(Vec2::new(0.0, 0.0), Vec2::new(0.0, 0.0), 0xFFFFFFFF),
+            super::Vertex::new(Vec2::new(0.0, h), Vec2::new(0.0, 1.0), 0xFFFFFFFF),
+            super::Vertex::new(Vec2::new(w, 0.0), Vec2::new(1.0, 0.0), 0xFFFFFFFF),
+            super::Vertex::new(Vec2::new(w, h), Vec2::new(1.0, 1.0), 0xFFFFFFFF),
+        ];
+        super::draw_triangle_strips(&v);
+        super::bind_texture(None);
+    }
+
+    /// Frees the cached screen.
+    pub fn reset(&mut self) {
+        self.texture = None;
+        self.bytes = 0;
+    }
+
+    /// Bytes held by the cached screen.
+    pub fn mem_usage(&self) -> usize {
+        self.bytes
+    }
+}
+
+impl std::fmt::Debug for MenuBackgroundShader {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MenuBackgroundShader")
+            .field("active", &self.is_active())
+            .finish()
+    }
+}
+
+/// Whether a texture is an alpha texture (helper for tests).
+pub fn is_alpha(t: &TextureRef) -> bool {
+    t.kind() == TextureType::Alpha
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn params(p: &[(&str, &str)]) -> Vec<(String, String)> {
+        p.iter()
+            .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn bundled_shaders_only() {
+        assert_eq!(
+            bundled_shader_name(":/shaders/grayscale.glsl"),
+            Some("grayscale")
+        );
+        assert_eq!(bundled_shader_name("/themes/x/my.glsl"), None);
+        assert_eq!(
+            ScreenEffect::from_shader(":/shaders/grayscale.glsl", &[]),
+            Some(ScreenEffect::Grayscale { colorize: 0 })
+        );
+        assert_eq!(
+            ScreenEffect::from_shader(":/shaders/negative.glsl", &params(&[("saturation", "0.5")])),
+            Some(ScreenEffect::Negative { saturation: 0.5 })
+        );
+        // not pointwise or not bundled: not rendered
+        assert_eq!(ScreenEffect::from_shader(":/shaders/crt.glsl", &[]), None);
+        assert_eq!(
+            ScreenEffect::from_shader(":/shaders/pixelate.glsl", &[]),
+            None
+        );
+        assert_eq!(
+            ScreenEffect::from_shader("./custom/grayscale.glsl", &[]),
+            None
+        );
+    }
+
+    #[test]
+    fn uniforms() {
+        let p = params(&[("c", "red"), ("v", "1 0 0 1"), ("f", "2.5")]);
+        assert_eq!(uniform_color(&p, "c"), Some(0xFF0000FF));
+        assert_eq!(uniform_color(&p, "v"), Some(0xFF0000FF));
+        assert_eq!(uniform_float(&p, "f"), Some(2.5));
+        assert_eq!(uniform_float(&p, "x"), None);
+    }
+
+    fn region(effect: ScreenEffect, h: i32) -> ScreenEffectRegion {
+        ScreenEffectRegion {
+            rect: Rect::new(1, 0, 2, h),
+            effect,
+            screen_height: h,
+        }
+    }
+
+    #[test]
+    fn grayscale_is_luma_inside_the_region_only() {
+        let mut row = [0xFFFF0000u32, 0xFFFF0000, 0xFF00FF00, 0xFF0000FF];
+        region(ScreenEffect::Grayscale { colorize: 0 }, 1).apply(&mut row, 0, 0);
+        assert_eq!(row[0], 0xFFFF0000);
+        assert_eq!(row[1], 0xFF4C4C4C); // 0.299 * 255
+        assert_eq!(row[2], 0xFF969696); // 0.587 * 255
+        assert_eq!(row[3], 0xFF0000FF);
+        // colorize multiplies
+        let mut row = [0xFFFFFFFFu32; 2];
+        region(
+            ScreenEffect::Grayscale {
+                colorize: 0xFF000080,
+            },
+            1,
+        )
+        .apply(&mut row, 0, 0);
+        assert_eq!(row[1], 0xFFFF0000);
+    }
+
+    #[test]
+    fn negative_and_scanlines() {
+        let mut row = [0xFF102030u32; 3];
+        region(ScreenEffect::Negative { saturation: 1.0 }, 1).apply(&mut row, 0, 0);
+        assert_eq!(row[1], 0xFFEFDFCF);
+        // 4 rows: GL's row 0 is the bottom one, darkened
+        let h = 4;
+        let mut rows = [[0xFFC8C8C8u32; 3]; 4];
+        for (y, row) in rows.iter_mut().enumerate() {
+            region(ScreenEffect::Scanlines { saturation: 1.0 }, h).apply(row, 0, y as i32);
+        }
+        assert_eq!(rows[3][1], 0xFF646464);
+        assert_eq!(rows[2][1], 0xFFC8C8C8);
+        assert_eq!(rows[1][1], 0xFF646464);
+        assert_eq!(rows[1][0], 0xFFC8C8C8);
+    }
+
+    #[test]
+    fn saturation_bake_keeps_alpha_and_gray() {
+        let src = [0x80FF0000u32, 0xFF808080];
+        let fx = ImageEffects {
+            saturation: 0.0,
+            ..ImageEffects::default()
+        };
+        let out = bake_image(&src, 2, 1, Vec2::new(2.0, 1.0), &fx);
+        assert_eq!(out.pixels[0] >> 24, 0x80);
+        let r = (out.pixels[0] >> 16) & 0xFF;
+        assert_eq!(r, (out.pixels[0] >> 8) & 0xFF);
+        assert_eq!(out.pixels[1], 0xFF808080);
+        // over-saturation is kept (clamped per channel)
+        let fx = ImageEffects {
+            saturation: 2.0,
+            ..ImageEffects::default()
+        };
+        let out = bake_image(&[0xFF806060], 1, 1, Vec2::new(1.0, 1.0), &fx);
+        assert!(((out.pixels[0] >> 16) & 0xFF) > 0x80);
+    }
+
+    #[test]
+    fn round_corners_clear_the_corners_only() {
+        let src = vec![0xFFFFFFFFu32; 20 * 20];
+        let fx = ImageEffects {
+            corner_radius: 6.0,
+            ..ImageEffects::default()
+        };
+        let out = bake_image(&src, 20, 20, Vec2::new(20.0, 20.0), &fx);
+        let a = |x: usize, y: usize| out.pixels[y * 20 + x] >> 24;
+        for (x, y) in [(0, 0), (19, 0), (0, 19), (19, 19)] {
+            assert_eq!(a(x, y), 0, "corner {x},{y}");
+        }
+        assert_eq!(a(10, 0), 255);
+        assert_eq!(a(0, 10), 255);
+        assert_eq!(a(10, 10), 255);
+        // radius in display pixels: a 2x larger texture has 2x larger corners
+        let src = vec![0xFFFFFFFFu32; 40 * 40];
+        let out2 = bake_image(&src, 40, 40, Vec2::new(40.0, 40.0), &fx);
+        assert_eq!(out2.pixels[2 * 40 + 2] >> 24, a(2, 2));
+    }
+
+    #[test]
+    fn large_sources_are_reduced_to_the_display_size() {
+        let src = vec![0xFF00FF00u32; 64 * 32];
+        let fx = ImageEffects {
+            saturation: 0.5,
+            ..ImageEffects::default()
+        };
+        let out = bake_image(&src, 64, 32, Vec2::new(16.0, 8.0), &fx);
+        assert_eq!((out.width, out.height), (16, 8));
+        assert_eq!(out.pixels.len(), 16 * 8);
+    }
+
+    #[test]
+    fn shadow_adds_alpha_below_and_right() {
+        // an opaque 20x20 square in a 40x40 transparent texture
+        let mut src = vec![0u32; 40 * 40];
+        for y in 10..30 {
+            for x in 10..30 {
+                src[y * 40 + x] = 0xFFFFFFFF;
+            }
+        }
+        let fx = ImageEffects::default()
+            .with_shader(":/shaders/shadow.glsl", &[])
+            .unwrap();
+        let out = bake_image(&src, 40, 40, Vec2::new(40.0, 40.0), &fx);
+        // the shadow lands where the image was transparent, black
+        let shadowed = out
+            .pixels
+            .iter()
+            .filter(|p| **p >> 24 > 0 && **p & 0xFFFFFF == 0);
+        assert!(shadowed.count() > 20);
+    }
+
+    #[test]
+    fn glow_ring_alpha() {
+        // one opaque pixel in a 5x5 layer, glow size 1 with offset: the
+        // 3x3 ring around it lights, the center (drawn twice by Batocera
+        // only on the ring) stays clear
+        let mut cov = vec![0u8; 25];
+        cov[12] = 255;
+        let out = glow_alpha(&cov, 5, 5, 1, 255, false);
+        assert_eq!(out[12], 0);
+        for i in [6, 7, 8, 11, 13, 16, 17, 18] {
+            assert_eq!(out[i], 255, "{i}");
+        }
+        assert_eq!(out[0], 0);
+        // half alpha: overlaps compound
+        let mut cov = vec![0u8; 9];
+        cov[3] = 255;
+        cov[5] = 255;
+        let out = glow_alpha(&cov, 3, 3, 1, 128, true);
+        // the center is reached from both sides: 1 - 0.5 * 0.5
+        assert!((190..=192).contains(&out[4]), "{}", out[4]);
+    }
+
+    #[test]
+    fn blur_keeps_flat_areas_and_softens_edges() {
+        let (w, h) = (64, 32);
+        let mut frame = vec![0xFF000000u32; w * h];
+        for y in 0..h {
+            for x in w / 2..w {
+                frame[y * w + x] = 0xFFFFFFFF;
+            }
+        }
+        let out = blur_frame(&frame, w, h, 4.0, 2);
+        assert_eq!(out.len(), w * h);
+        assert_eq!(out[16 * w] & 0xFF, 0);
+        assert_eq!(out[16 * w + w - 1] & 0xFF, 255);
+        let mid = out[16 * w + w / 2] & 0xFF;
+        assert!(mid > 40 && mid < 215, "{mid}");
+    }
+
+    #[test]
+    fn frozen_screen_effects() {
+        assert_eq!(
+            FrozenScreenEffect::from_shader(":/shaders/kawase_blur_5pass.glslp", &[]),
+            Some(FrozenScreenEffect::Blur { radius: 10.0 })
+        );
+        assert!(matches!(
+            FrozenScreenEffect::from_shader(":/shaders/negative.glsl", &[]),
+            Some(FrozenScreenEffect::Pointwise(_))
+        ));
+        assert_eq!(
+            FrozenScreenEffect::from_shader(":/shaders/crt.glsl", &[]),
+            None
+        );
+    }
+}
