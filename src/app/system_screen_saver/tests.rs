@@ -99,6 +99,9 @@ impl Drop for Fixture {
         settings::set_int("ScreenSaverSwapVideoTimeout", 30000);
         settings::set_int("ScreenSaverSwapMediaTimeout", 10000);
         settings::set_string("PowerSaverMode", "disabled");
+        // `omxplayer` builds default to omxplayer for the screensaver (ES's
+        // `_OMX_`); these tests drive the null player, not a real process.
+        settings::set_bool("ScreenSaverOmxPlayer", false);
         power_saver::update_mode();
         power_saver::running_screen_saver(false);
         let _ = &self.dir;

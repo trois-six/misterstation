@@ -328,13 +328,18 @@ impl VideoPlayer for VideoPlayerComponent {
                 } else if pid > 0 {
                     self.player_pid = pid;
                     // Update the playing state
-                    // SAFETY: installs a handler that only calls waitpid.
-                    unsafe {
-                        libc::signal(
-                            libc::SIGCHLD,
-                            catch_child as extern "C" fn(c_int) as libc::sighandler_t,
-                        )
-                    };
+                    // Test builds leave SIGCHLD alone: the handler is
+                    // process-wide and would reap the children of unrelated
+                    // tests running `system()` concurrently.
+                    if !cfg!(test) {
+                        // SAFETY: installs a handler that only calls waitpid.
+                        unsafe {
+                            libc::signal(
+                                libc::SIGCHLD,
+                                catch_child as extern "C" fn(c_int) as libc::sighandler_t,
+                            )
+                        };
+                    }
                     v.is_playing = true;
                     v.fade_in = 0.0;
                 } else {
