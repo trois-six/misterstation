@@ -26,6 +26,7 @@ pub mod video_component;
 #[cfg(feature = "omxplayer")]
 pub mod video_player_component;
 pub mod video_vlc_component;
+pub mod web_image_component;
 
 /// Registers the components `ThemeData::makeExtras` instantiates (`image`
 /// and `text`), see [`crate::core::theme_data::register_extra_factory`].
