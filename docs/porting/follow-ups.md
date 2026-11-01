@@ -115,6 +115,7 @@ intent is unclear.
 | Joysticks are opened twice at startup: with evdev, one fd per startup pad stays open after unplugging until the next launch | coordinated fix in `input_manager` and both backends |
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept: unwinding tables cost binary size and a panic is a bug to fix |
 | `sTextureMap` keeps expired entries | bounded by the number of files |
+| Kana and Hangul on the on-screen keyboard need a CJK fallback font on MiSTer (`DroidSansFallbackFull.ttf` is absent there) | add a fallback path or bundle a subset font (`core::resources::font`) |
 | A boot video (`--video FILE`) cannot stop at its end: the players loop and do not report it | video players (Batocera wave 3) |
 | Text-entry tests of five callers still drive ES's popup, so test builds default to it instead of the on-screen keyboard | move them to the keyboard, then drop the test-build default in `gui_text_edit_popup.rs` |
 | The long-press helper and the on-screen keyboard use `a` / `b` | adopt the confirm/back helpers following `InvertButtons` (Batocera input wave) |
