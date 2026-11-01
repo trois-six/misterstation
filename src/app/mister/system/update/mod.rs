@@ -1,6 +1,27 @@
-//! The native updater: Downloader's databases installed by MiSTerStation,
-//! with Downloader's store kept in Downloader's format.
+//! The native updater: Downloader's databases checked and installed by
+//! MiSTerStation, Downloader's store kept in Downloader's own format so
+//! Downloader (and Update_All) stay usable afterwards (decisions,
+//! "Updates"; study, "Updates", waves 6 and 7).
+//!
+//! * [`config`]: `downloader.ini` and its drop-ins.
+//! * [`db`]: a database (`db.json`/`db.json.zip`), validated.
+//! * [`filter`]: download filters.
+//! * [`paths`]: where entries go (SD card, system folder, external drives).
+//! * [`store`]: Downloader's local store, its migrations, its fingerprints
+//!   and the external drives' stores.
+//! * [`importer`]: the update itself; [`check`]: "check for updates".
+//! * [`fetch`]: HTTP(S) and local transfers, MD5 and size verified;
+//!   [`zip`], [`json`]: the formats; [`space`]: free space; [`clock`]: the
+//!   wait for a usable clock before HTTPS.
+//! * `linux` (cargo feature `mister-linux-update`): the Linux image and
+//!   bootloader update.
+//!
+//! Nothing runs by itself: a menu calls [`UpdateTask::spawn`] (one worker
+//! thread for the whole check or update, ended with it), which reports
+//! through a progress card and hands the result to the UI thread. When no
+//! update is running there is no thread, file descriptor or timer.
 
+pub mod check;
 pub mod clock;
 pub mod config;
 pub mod db;
@@ -8,9 +29,493 @@ pub mod fetch;
 pub mod filter;
 pub mod importer;
 pub mod json;
+#[cfg(any(feature = "mister-linux-update", test))]
+pub mod linux;
 pub mod paths;
 pub mod space;
 pub mod store;
+pub mod zip;
+
 #[cfg(test)]
 mod tests;
-pub mod zip;
+
+use std::fs::File;
+use std::io;
+use std::os::fd::AsRawFd;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use super::Roots;
+use crate::core::components::async_notification_component::AsyncNotificationHandle;
+use crate::core::window::UiThread;
+use config::{AllowReboot, Config};
+use importer::Progress;
+
+/// Stack of the update thread (JSON nesting, zip and LZMA decoders keep
+/// their state on the heap).
+pub const STACK_SIZE: usize = 512 * 1024;
+
+/// How long a check or update waits for the clock (NTP) before giving up.
+pub const CLOCK_TIMEOUT: Duration = Duration::from_secs(90);
+
+/// Set once a file with `reboot: true` (`MiSTer`, `menu.rbf`) or a new
+/// Linux image was installed, until the system restarts.
+static REBOOT_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// Whether the system must restart before anything else: Main_MiSTer or
+/// its menu core was replaced. Main can no longer re-`exec` itself (its
+/// executable is a deleted inode) and would cold-reset the board on the
+/// next `load_core`, so nothing may ask Main to load a core until the
+/// restart, which must go through init ([`reboot_via_init`]).
+pub fn reboot_pending() -> bool {
+    REBOOT_PENDING.load(Ordering::Relaxed)
+}
+
+/// Where the updater works.
+#[derive(Debug, Clone)]
+pub struct Setup {
+    pub roots: Roots,
+    /// `/media/fat/downloader.ini`.
+    pub ini: PathBuf,
+    /// `/tmp`: archives being extracted, the run lock, the reboot flag.
+    pub tmp: PathBuf,
+    /// Skip the free space reservation (Downloader's
+    /// `SKIP_FREE_SPACE_CHECKS`).
+    pub skip_free_space_checks: bool,
+}
+
+impl Setup {
+    /// The real layout.
+    pub fn system() -> Self {
+        Self::for_roots(Roots::system())
+    }
+
+    /// `roots`' layout (`downloader.ini` on the SD card, `<root>/tmp`).
+    pub fn for_roots(roots: Roots) -> Self {
+        Self {
+            ini: roots.media_fat.join("downloader.ini"),
+            tmp: roots.root.join("tmp"),
+            roots,
+            skip_free_space_checks: false,
+        }
+    }
+}
+
+/// Why a check or an update could not run.
+#[derive(Debug)]
+pub enum UpdateError {
+    Config(config::ConfigError),
+    /// Downloader or Update_All is running, or another update.
+    Busy(String),
+    Clock(clock::ClockError),
+    Run(importer::RunError),
+    Io(io::Error),
+}
+
+impl std::fmt::Display for UpdateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            UpdateError::Config(e) => write!(f, "{e}"),
+            UpdateError::Busy(who) => write!(f, "{who} is already running"),
+            UpdateError::Clock(e) => write!(f, "{e}"),
+            UpdateError::Run(e) => write!(f, "{e}"),
+            UpdateError::Io(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for UpdateError {}
+
+/// An exclusive run: our lock file is held and neither Downloader nor
+/// Update_All is running. Released when dropped.
+pub struct RunLock {
+    _file: File,
+}
+
+/// Processes that write the same files (`/proc/<pid>/cmdline` contains
+/// one of these, case-insensitively).
+const CONCURRENT: [(&str, &str); 3] = [
+    ("update_all", "Update_All"),
+    ("downloader", "Downloader"),
+    ("/update.sh", "Downloader"),
+];
+
+/// Who else is updating the card, from `/proc`.
+pub fn concurrent_updater(proc_dir: &Path) -> Option<&'static str> {
+    let me = std::process::id().to_string();
+    for e in std::fs::read_dir(proc_dir).ok()?.flatten() {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        if !name.bytes().all(|b| b.is_ascii_digit()) || name == me.as_str() {
+            continue;
+        }
+        let Ok(cmd) = std::fs::read(e.path().join("cmdline")) else {
+            continue;
+        };
+        let cmd = String::from_utf8_lossy(&cmd).to_lowercase();
+        if let Some((_, who)) = CONCURRENT.iter().find(|(needle, _)| cmd.contains(needle)) {
+            return Some(who);
+        }
+    }
+    None
+}
+
+/// Takes the run lock (`<tmp>/misterstation-update.lock`, `flock`), then
+/// checks that no Downloader or Update_All is running.
+pub fn acquire_lock(setup: &Setup) -> Result<RunLock, UpdateError> {
+    std::fs::create_dir_all(&setup.tmp).map_err(UpdateError::Io)?;
+    let file =
+        File::create(setup.tmp.join("misterstation-update.lock")).map_err(UpdateError::Io)?;
+    // SAFETY: flock on a descriptor we own.
+    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+        return Err(UpdateError::Busy("Another update".to_owned()));
+    }
+    if let Some(who) = concurrent_updater(&setup.roots.proc_dir) {
+        return Err(UpdateError::Busy(who.to_owned()));
+    }
+    Ok(RunLock { _file: file })
+}
+
+/// Reads the configuration and the connected drives.
+fn prepare(setup: &Setup) -> Result<(Config, Vec<String>, String), UpdateError> {
+    let base = setup.roots.media_fat.to_string_lossy().into_owned();
+    let mut config = config::read(&setup.ini, &base).map_err(UpdateError::Config)?;
+    // `base_path` settings are real paths: map them into the roots
+    config.base_path = map_path(&setup.roots, &config.base_path);
+    config.base_system_path = map_path(&setup.roots, &config.base_system_path);
+    let mounts = std::fs::read_to_string(setup.roots.proc_dir.join("mounts")).unwrap_or_default();
+    let roots = setup.roots.clone();
+    let drives = paths::connected_drives(&mounts, &|d| map_path(&roots, d));
+    Ok((config, drives, mounts))
+}
+
+fn map_path(roots: &Roots, p: &str) -> String {
+    roots.map(p).to_string_lossy().into_owned()
+}
+
+fn store_paths(config: &Config) -> store::StorePaths {
+    store::StorePaths {
+        system: PathBuf::from(&config.base_system_path),
+        stem: config.config_stem(),
+    }
+}
+
+/// Waits for a usable clock when a database is fetched over HTTPS.
+fn wait_for_clock(setup: &Setup, config: &Config, cancel: &AtomicBool) -> Result<(), UpdateError> {
+    if !config
+        .databases
+        .iter()
+        .any(|d| d.db_url.starts_with("https"))
+    {
+        return Ok(());
+    }
+    let sys = setup.roots.sys.clone();
+    clock::wait_until_usable(&|| clock::status(&sys).usable(), CLOCK_TIMEOUT, cancel)
+        .map_err(UpdateError::Clock)
+}
+
+/// Checks for updates (read-only). Blocking: call it on a worker thread.
+pub fn run_check(
+    setup: &Setup,
+    fetcher: Option<&dyn fetch::Fetcher>,
+    progress: &dyn Progress,
+    cancel: &AtomicBool,
+) -> Result<check::CheckReport, UpdateError> {
+    let (config, drives, mounts) = prepare(setup)?;
+    wait_for_clock(setup, &config, cancel)?;
+    let net;
+    let fetcher = match fetcher {
+        Some(f) => f,
+        None => {
+            net = fetch::NetFetcher::new(config.downloader_timeout, &config.http_proxy)
+                .map_err(UpdateError::Io)?;
+            &net
+        }
+    };
+    let roots = setup.roots.clone();
+    let map = move |p: &str| map_path(&roots, p);
+    let env = importer::Env {
+        config: &config,
+        fetcher,
+        space: &space::Statvfs,
+        drives,
+        mounts,
+        map: &map,
+        tmp_dir: setup.tmp.clone(),
+        cancel,
+        progress,
+        skip_free_space_checks: setup.skip_free_space_checks,
+    };
+    Ok(check::check(&env, &store_paths(&config), &setup.roots.root))
+}
+
+/// What an update did, and what should follow.
+#[derive(Debug, Clone)]
+pub struct UpdateOutcome {
+    pub report: importer::Report,
+    pub reboot: RebootAdvice,
+    /// A Linux release newer than `/MiSTer.version`, offered by the first
+    /// database (INI order) that has one: `(current, version)`. Installing
+    /// it is a separate, confirmed step (`linux`).
+    pub linux: Option<(String, String)>,
+}
+
+/// Installs every database's updates. Blocking: call it on a worker
+/// thread (see [`UpdateTask`]).
+pub fn run_update(
+    setup: &Setup,
+    fetcher: Option<&dyn fetch::Fetcher>,
+    progress: &dyn Progress,
+    cancel: &AtomicBool,
+) -> Result<UpdateOutcome, UpdateError> {
+    let _lock = acquire_lock(setup)?;
+    let (config, drives, mounts) = prepare(setup)?;
+    wait_for_clock(setup, &config, cancel)?;
+    let net;
+    let fetcher = match fetcher {
+        Some(f) => f,
+        None => {
+            net = fetch::NetFetcher::new(config.downloader_timeout, &config.http_proxy)
+                .map_err(UpdateError::Io)?;
+            &net
+        }
+    };
+    let roots = setup.roots.clone();
+    let map = move |p: &str| map_path(&roots, p);
+    let env = importer::Env {
+        config: &config,
+        fetcher,
+        space: &space::Statvfs,
+        drives,
+        mounts,
+        map: &map,
+        tmp_dir: setup.tmp.clone(),
+        cancel,
+        progress,
+        skip_free_space_checks: setup.skip_free_space_checks,
+    };
+    let report = importer::run(&env, &store_paths(&config)).map_err(UpdateError::Run)?;
+    if report.needs_reboot {
+        REBOOT_PENDING.store(true, Ordering::Relaxed);
+    }
+    let linux = if config.update_linux {
+        linux_offer(&config, &report.installed_dbs, &setup.roots.root)
+    } else {
+        None
+    };
+    let reboot = reboot_advice(config.allow_reboot, false, report.needs_reboot);
+    if matches!(reboot, RebootAdvice::Recommended { .. }) {
+        let _ = store::touch(&setup.tmp.join("MiSTer_downloader_needs_reboot"));
+    }
+    Ok(UpdateOutcome {
+        report,
+        reboot,
+        linux,
+    })
+}
+
+/// The Linux release Downloader would install: the first processed
+/// database with a `linux` entry, in INI order, when its version differs
+/// from `/MiSTer.version`.
+pub fn linux_offer(
+    config: &Config,
+    installed: &[importer::InstalledDb],
+    root: &Path,
+) -> Option<(String, String)> {
+    let position = |id: &str| {
+        config
+            .databases
+            .iter()
+            .position(|d| d.id == id)
+            .unwrap_or(usize::MAX)
+    };
+    let mut with_linux: Vec<&importer::InstalledDb> =
+        installed.iter().filter(|d| d.linux.is_some()).collect();
+    with_linux.sort_by_key(|d| position(&d.db_id));
+    let first = with_linux.first()?;
+    let version = first.linux.as_ref()?.str_of("version")?;
+    let chars: Vec<char> = version.chars().collect();
+    let short: String = chars[chars.len().saturating_sub(6)..].iter().collect();
+    let current = check::current_linux_version(root);
+    (current != short).then_some((current, short))
+}
+
+/// What to do after an update (Downloader's reboot calculation with
+/// `allow_reboot`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RebootAdvice {
+    None,
+    /// Restart now (`allow_reboot` allows it).
+    Reboot {
+        linux: bool,
+    },
+    /// Tell the user a restart is needed (`allow_reboot` forbids doing
+    /// it); Downloader's `/tmp/MiSTer_downloader_needs_reboot` is written.
+    Recommended {
+        linux: bool,
+    },
+}
+
+/// Downloader's `RebootCalculator`.
+pub fn reboot_advice(allow: AllowReboot, linux: bool, files: bool) -> RebootAdvice {
+    let (will, should) = match allow {
+        AllowReboot::Never => (false, linux || files),
+        AllowReboot::OnlyAfterLinuxUpdate => (linux, files),
+        AllowReboot::Always => (linux || files, false),
+    };
+    if will {
+        RebootAdvice::Reboot { linux }
+    } else if should {
+        RebootAdvice::Recommended { linux }
+    } else {
+        RebootAdvice::None
+    }
+}
+
+/// Restarts the system through BusyBox init (`sync`, then `SIGTERM` to
+/// PID 1: init runs `rcK` and unmounts before rebooting). Never Main's
+/// own restart and never `reboot(2)` directly (study, "Power").
+pub fn reboot_via_init() -> io::Result<()> {
+    // SAFETY: plain syscalls.
+    unsafe {
+        libc::sync();
+        if libc::kill(1, libc::SIGTERM) != 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
+
+/// Progress shown on a Batocera-style progress card (title: the step,
+/// text: the file, bar: the percentage).
+pub struct CardProgress(pub AsyncNotificationHandle);
+
+impl Progress for CardProgress {
+    fn step(&self, title: &str) {
+        self.0.update_title(title);
+    }
+
+    fn item(&self, text: &str, percent: i32) {
+        self.0.update_text(text, "");
+        self.0.update_percent(percent);
+    }
+}
+
+/// Which job a task runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Job {
+    Check,
+    Update,
+}
+
+/// A finished task's result.
+#[derive(Debug)]
+pub enum TaskResult {
+    Check(Result<check::CheckReport, UpdateError>),
+    Update(Result<UpdateOutcome, UpdateError>),
+}
+
+/// A check or an update on its own thread.
+pub struct UpdateTask {
+    cancel: Arc<AtomicBool>,
+    result: Arc<Mutex<Option<TaskResult>>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl UpdateTask {
+    /// Starts `job`. Progress goes to a card created through `ui` (or
+    /// nowhere); `on_done` gets the result on the UI thread (or on the
+    /// task's thread without `ui`); [`Self::take`] gives it too.
+    pub fn spawn(
+        job: Job,
+        setup: Setup,
+        ui: Option<UiThread>,
+        on_done: Option<Box<dyn FnOnce(&TaskResult) + Send>>,
+    ) -> io::Result<Self> {
+        let progress: Box<dyn Progress> = match &ui {
+            Some(ui) => Box::new(CardProgress(ui.create_async_notification(true))),
+            None => Box::new(importer::NoProgress),
+        };
+        Self::spawn_with(job, setup, progress, None, move |slot| {
+            let Some(done) = on_done else { return };
+            let call = move |slot: &Mutex<Option<TaskResult>>| {
+                if let Some(r) = slot.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
+                    done(r);
+                }
+            };
+            match ui {
+                Some(ui) => {
+                    let slot = slot.clone();
+                    ui.post(move || call(&slot));
+                }
+                None => call(slot),
+            }
+        })
+    }
+
+    /// [`Self::spawn`] with any progress sink and fetcher (tests).
+    pub fn spawn_with(
+        job: Job,
+        setup: Setup,
+        progress: Box<dyn Progress>,
+        fetcher: Option<Arc<dyn fetch::Fetcher>>,
+        finish: impl FnOnce(&Arc<Mutex<Option<TaskResult>>>) + Send + 'static,
+    ) -> io::Result<Self> {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let result: Arc<Mutex<Option<TaskResult>>> = Arc::new(Mutex::new(None));
+        let (c, slot) = (cancel.clone(), result.clone());
+        let thread = std::thread::Builder::new()
+            .name("misterstation-update".into())
+            .stack_size(STACK_SIZE)
+            .spawn(move || {
+                let f = fetcher.as_deref();
+                let r = match job {
+                    Job::Check => TaskResult::Check(run_check(&setup, f, progress.as_ref(), &c)),
+                    Job::Update => TaskResult::Update(run_update(&setup, f, progress.as_ref(), &c)),
+                };
+                progress.item("", -1);
+                drop(progress);
+                *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(r);
+                finish(&slot);
+            })?;
+        Ok(Self {
+            cancel,
+            result,
+            thread: Some(thread),
+        })
+    }
+
+    /// Asks the task to stop: transfers end within one read, what was
+    /// installed is recorded in the store.
+    pub fn cancel(&self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.thread.as_ref().is_none_or(|t| t.is_finished())
+    }
+
+    /// The result, once finished.
+    pub fn take(&self) -> Option<TaskResult> {
+        if !self.is_finished() {
+            return None;
+        }
+        self.result
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+    }
+}
+
+impl Drop for UpdateTask {
+    /// Dropping a running task cancels it and waits for it (at most one
+    /// read, or the file being written).
+    fn drop(&mut self) {
+        self.cancel();
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}

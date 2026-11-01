@@ -169,19 +169,32 @@ pub(crate) const STEPS: [&str; 5] = [
 
 /// Runs the updater on `card` as Downloader's PC launcher runs.
 pub(crate) fn run_ours(card: &Path, ini: &str, server: &FixtureServer) -> Report {
+    run_with(card, ini, server, &[], &|cfg| {
+        // the PC launcher's overrides
+        cfg.storage_priority = StoragePriority::Off;
+        cfg.allow_reboot = AllowReboot::Never;
+        cfg.update_linux = false;
+        if cfg.file_checking < FileChecking::Exhaustive {
+            cfg.file_checking = FileChecking::Exhaustive;
+        }
+    })
+}
+
+/// Runs the updater on `card` with these connected drives and settings.
+pub(crate) fn run_with(
+    card: &Path,
+    ini: &str,
+    server: &FixtureServer,
+    drives: &[String],
+    adjust: &dyn Fn(&mut config::Config),
+) -> Report {
     std::fs::create_dir_all(card).unwrap();
     std::fs::write(card.join("downloader.ini"), ini).unwrap();
     let base = card.to_string_lossy().into_owned();
     let mut cfg = config::read(&card.join("downloader.ini"), &base).unwrap();
-    // the PC launcher's overrides
     cfg.base_path = base.clone();
     cfg.base_system_path = base.clone();
-    cfg.storage_priority = StoragePriority::Off;
-    cfg.allow_reboot = AllowReboot::Never;
-    cfg.update_linux = false;
-    if cfg.file_checking < FileChecking::Exhaustive {
-        cfg.file_checking = FileChecking::Exhaustive;
-    }
+    adjust(&mut cfg);
     let fetcher = NetFetcher::new(cfg.downloader_timeout, &server.proxy()).unwrap();
     let cancel = AtomicBool::new(false);
     let tmp = card.parent().unwrap().join("tmp");
@@ -191,7 +204,7 @@ pub(crate) fn run_ours(card: &Path, ini: &str, server: &FixtureServer) -> Report
         config: &cfg,
         fetcher: &fetcher,
         space: &Statvfs,
-        drives: Vec::new(),
+        drives: drives.to_vec(),
         mounts: String::new(),
         map: &identity,
         tmp_dir: tmp,
@@ -454,4 +467,149 @@ fn differential_against_downloader() {
             );
         }
     }
+}
+
+#[test]
+fn pext_files_go_to_an_external_drive_that_has_their_folder() {
+    let server = FixtureServer::start();
+    let t = tempfile::tempdir().unwrap();
+    let card = t.path().join("card");
+    let usb = t.path().join("usb0");
+    std::fs::create_dir_all(usb.join("games/NES")).unwrap();
+    let drives = vec![usb.to_string_lossy().into_owned()];
+    let prefer_sd = |cfg: &mut config::Config| {
+        cfg.storage_priority = StoragePriority::PreferSd;
+        cfg.update_linux = false;
+    };
+    let r = run_with(&card, STEPS[0], &server, &drives, &prefer_sd);
+    assert!(r.failed_files.is_empty(), "{r:?}");
+    // games/NES is on the drive, docs/NES is not
+    assert!(usb.join("games/NES/boot0.rom").is_file());
+    assert!(usb.join("games/NES/Palettes/p00.pal").is_file());
+    assert!(usb.join("games/NES/homebrew.nes").is_file());
+    assert!(!card.join("games/NES/boot0.rom").exists());
+    assert!(card.join("docs/NES/readme.txt").is_file());
+    // the drive's entries are in its own store, fingerprinted
+    let ext = super::store::load_json_file(&usb.join(super::store::EXTERNAL_STORE)).unwrap();
+    let frag = ext.get("dbs").unwrap().get("distribution_mister").unwrap();
+    assert!(
+        frag.get("files")
+            .unwrap()
+            .get("games/NES/boot0.rom")
+            .is_some()
+    );
+    let main = super::store::load_json_file(&card.join(super::store::STORE_JSON)).unwrap();
+    let db = main.get("dbs").unwrap().get("distribution_mister").unwrap();
+    assert!(
+        db.get("files")
+            .unwrap()
+            .get("games/NES/boot0.rom")
+            .is_none()
+    );
+    assert!(
+        db.get("external").is_none(),
+        "external fragments are not in the main store"
+    );
+    let fp = main
+        .get("db_fingerprints")
+        .unwrap()
+        .get("distribution_mister")
+        .unwrap();
+    let expected = super::store::fragment_fingerprint(frag);
+    assert_eq!(
+        fp.get(super::store::EXTERNAL_FINGERPRINTS_KEY)
+            .unwrap()
+            .as_arr()
+            .unwrap(),
+        [Json::Str(expected)]
+    );
+    // nothing to do the second time: with `fastest` the databases are
+    // skipped through their fingerprints
+    let before = (state(&card), tree(&usb));
+    let fastest = |cfg: &mut config::Config| {
+        prefer_sd(cfg);
+        cfg.file_checking = FileChecking::Fastest;
+    };
+    let r = run_with(&card, STEPS[0], &server, &drives, &fastest);
+    assert_eq!(r.skipped_dbs.len(), 2, "{r:?}");
+    assert_eq!(before, (state(&card), tree(&usb)));
+    // the drive disconnected: the database is processed again and its
+    // files come back to the SD card
+    let r = run_with(&card, STEPS[0], &server, &[], &fastest);
+    assert!(
+        !r.skipped_dbs.contains(&"distribution_mister".to_owned()),
+        "{r:?}"
+    );
+    assert!(card.join("games/NES/boot0.rom").is_file());
+}
+
+/// Cancels after a few files.
+struct CancelAfter<'a>(&'a AtomicBool, std::sync::atomic::AtomicUsize);
+
+impl super::importer::Progress for CancelAfter<'_> {
+    fn step(&self, _: &str) {}
+    fn item(&self, _: &str, _: i32) {
+        if self.1.fetch_add(1, Ordering::Relaxed) == 3 {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+#[test]
+fn cancelling_keeps_the_store_consistent() {
+    let server = FixtureServer::start();
+    let t = tempfile::tempdir().unwrap();
+    let card = t.path().join("card");
+    std::fs::create_dir_all(&card).unwrap();
+    std::fs::write(card.join("downloader.ini"), STEPS[0]).unwrap();
+    let base = card.to_string_lossy().into_owned();
+    let mut cfg = config::read(&card.join("downloader.ini"), &base).unwrap();
+    cfg.base_path = base.clone();
+    cfg.base_system_path = base;
+    cfg.storage_priority = StoragePriority::Off;
+    let fetcher = NetFetcher::new(180, &server.proxy()).unwrap();
+    let cancel = AtomicBool::new(false);
+    let progress = CancelAfter(&cancel, Default::default());
+    let identity = |p: &str| p.to_owned();
+    let env = Env {
+        config: &cfg,
+        fetcher: &fetcher,
+        space: &Statvfs,
+        drives: Vec::new(),
+        mounts: String::new(),
+        map: &identity,
+        tmp_dir: t.path().to_path_buf(),
+        cancel: &cancel,
+        progress: &progress,
+        skip_free_space_checks: true,
+    };
+    let paths = StorePaths {
+        system: card.clone(),
+        stem: "downloader".into(),
+    };
+    let r = importer::run(&env, &paths).unwrap();
+    assert!(r.cancelled);
+    assert!(!r.failed_files.is_empty());
+    // every file the store records is on the card with its hash
+    let store = super::store::load_json_file(&card.join(super::store::STORE_JSON)).unwrap();
+    for (_, db) in store.get("dbs").unwrap().as_obj().unwrap().iter() {
+        for (p, d) in db.get("files").unwrap().as_obj().unwrap().iter() {
+            assert_eq!(
+                super::fetch::md5_file(&card.join(p)).as_deref(),
+                d.str_of("hash"),
+                "{p}"
+            );
+        }
+    }
+    // no temporary file is left
+    assert!(
+        tree(&card)
+            .keys()
+            .all(|k| !k.ends_with("._downloader_in_progress"))
+    );
+    // a full run afterwards completes the card like an uninterrupted one
+    run_ours(&card, STEPS[0], &server);
+    let fresh = t.path().join("fresh");
+    run_ours(&fresh, STEPS[0], &server);
+    assert_eq!(tree(&card), tree(&fresh));
 }
