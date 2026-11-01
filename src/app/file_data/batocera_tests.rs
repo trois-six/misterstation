@@ -448,6 +448,22 @@ fn languages_and_regions_stay_in_memory() {
     other.detect_language_and_region(false);
     assert_eq!(other.metadata.borrow().get("lang"), "en");
     assert_eq!(other.metadata.borrow().get("region"), "");
+
+    // REDETECT (D21) keeps them for the gamelist
+    other.metadata.borrow_mut().reset_changed_flag();
+    let changed = crate::app::gamelist::redetect_languages_and_regions(&s, |g| {
+        g.redetect_language_and_region()
+    });
+    // "Game" moved back from "us" to "eu" earlier; "Other" is unchanged
+    assert_eq!(changed, 0);
+    assert!(!other.metadata.borrow().was_changed());
+    game.metadata.borrow_mut().set("region", "jp");
+    let changed = crate::app::gamelist::redetect_languages_and_regions(&s, |g| {
+        g.redetect_language_and_region()
+    });
+    assert_eq!(changed, 1);
+    assert!(game.metadata.borrow().was_changed());
+    assert_eq!(game.metadata.borrow().get("region"), "eu");
 }
 
 #[test]

@@ -28,7 +28,7 @@ compatible.
 
 | Item | Rust |
 |---|---|
-| D8 languages and regions from file names | `app::lang_parser` (new), `FileData::detect_language_and_region` |
+| D8 languages and regions from file names | `app::lang_parser` (new), `FileData::{detect_language_and_region, redetect_language_and_region}` |
 | D9 per-game emulator and core | `FileData::{get_emulator, get_core, set_emulator, set_core, get_configuration_name, get_current_game_setting}` |
 | D10 play time | `FileData::add_game_time`, called by `launch_game` |
 | D12 extended local art | `FileData::{get_thumbnail_path, get_image_path, get_video_path, get_marquee_path}` |
@@ -69,8 +69,9 @@ compatible.
   `region` of a game (not of a folder or a collection entry) unless one is
   set. **Lean**: the values stay in memory and the gamelist is not marked
   changed (Batocera rewrote every gamelist at load); REDETECT ALL GAMES'
-  LANG/REGION (D21) marks the metadata changed after calling it with
-  `overwrite`.
+  LANG/REGION (D21) uses `redetect_language_and_region()`, which
+  overwrites and marks the metadata changed
+  (`gamelist::redetect_languages_and_regions(&system, |g| g.redetect_language_and_region())`).
 * Deviations: the languages keep the order they were found in (Batocera's
   `unordered_set` gave an unspecified order); the Japanese defaults
   compare system names exactly (Batocera searched the name inside the

@@ -1236,6 +1236,18 @@ impl FileData {
         }
     }
 
+    /// REDETECT ALL GAMES' LANG/REGION for one game (D21): the detection,
+    /// overwriting, kept for the gamelist (the metadata is marked changed;
+    /// `gamelist::redetect_languages_and_regions` clears the mark again on
+    /// the games whose values did not change).
+    pub fn redetect_language_and_region(&self) {
+        if self.r#type != FileType::Game || self.get_system().is_collection() {
+            return;
+        }
+        self.detect_language_and_region(true);
+        self.metadata.borrow_mut().set_dirty();
+    }
+
     // Batocera: game files (G-3) ---------------------------------------------
 
     /// `hasContentFiles()`: a `.m3u`, `.cue`, `.ccd` or `.gdi` game of a
