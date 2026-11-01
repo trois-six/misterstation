@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters, UI mode)
-description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, the ES bugs fixed, preserved quirks and deliberate differences.
-tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister]
+description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys and gamelist recovery, the ES bugs fixed, preserved quirks and deliberate differences.
+tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T13:03:53Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -24,6 +24,11 @@ sources:
   - { id: mister, resource: /MISTER.md, title: MiSTerStation on MiSTer FPGA }
   - { id: core-utils, resource: /porting/core-utils.md, title: Core utilities porting notes }
   - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
+  - { id: batocera-features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features for MiSTerStation" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: bat-metadata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/MetaData.cpp, title: Batocera MetaData.cpp }
+  - { id: bat-gamelist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/Gamelist.cpp, title: Batocera Gamelist.cpp }
+  - { id: bat-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: Batocera FileData.cpp }
 ---
 
 # App data model: porting notes
@@ -213,6 +218,50 @@ ES's pending `std::future`s still block at exit, Rust threads do not:
 `es_main` must call `wait_for_gamelist_writes()` again after
 `SystemData::delete_systems()`.
 
+### Gamelist recovery (Batocera)
+
+With `SaveGamelistsMode` "on exit" (ES's default), ES writes the
+gamelists only when it quits, so a crash or a power cut loses the play
+counts, favorites and edits of the session. Batocera journals each
+change[^bat-gamelist] (feature D13[^batocera-features]); this is its
+behavior, on by default with no setting[^decisions].
+
+| Batocera | Rust |
+|---|---|
+| `saveToGamelistRecovery(file)` | `gamelist::save_to_gamelist_recovery(&FileData)`: only in "on exit" mode (and not with `IgnoreGamelist`, nor for collection entries); writes `~/.emulationstation/recovery/<system>/<path in the system>.xml`, `<gameList parentHash="<gamelist size>">` with the entry as `updateGamelist` writes it (atomically) |
+| `removeFromGamelistRecovery(file)` | `remove_from_gamelist_recovery(&FileData)` |
+| `parseGamelist`: the recovery files whose `parentHash` is the gamelist's size are loaded after it, their files marked changed (`setDirty`) | `parse_gamelist` → `replay_gamelist_recovery` |
+| `clearTemporaryGamelistRecovery` after a save, or when nothing is changed | same, in `update_gamelist` (after the asynchronous write lands, with `AsyncFileIO`) |
+| `getGamelistHash` / `setGamelistHash`: the size read at load | the size at load or at the last save (the size written), else a `stat` when the first entry is written |
+
+The callers are where ES calls `onMetaDataSavePoint()`: launch
+statistics (`FileData::launch_game`), the metadata editor, the favorites
+and collection toggles; the scraper's entries are journaled when a game
+is scraped.
+
+Cost: nothing in the "always" and "never" modes. At start, one `readdir`
+of `recovery/` for all systems (a failed `open` when it does not exist),
+not one per system; a system with recovery entries costs one `stat` of
+its gamelist, one listing of its folder and one small parse per entry.
+Each journaled change writes one small file (well under 1 KiB) with a
+temporary file, `fsync` and rename. Memory: the list of systems having a
+recovery folder and one size per system that journaled.
+
+Deviations from Batocera:
+
+* The file name is the file's whole name plus `.xml` (`a.zip.xml`):
+  Batocera replaces the extension, so `a.zip` and `a.7z` overwrite each
+  other's entry.
+* An entry left with only the default name removes the recovery file
+  (Batocera leaves the previous entry, which comes back at the next start).
+* After a save during the session, the next entries are made for the
+  size written (Batocera keeps the size read at start, so they are
+  ignored at the next start).
+* An entry journaled while an asynchronous gamelist write is in flight
+  is removed with the others when the write lands; its file stays
+  changed in memory and is saved on exit (only a crash in that window
+  loses it).
+
 ## MetaData
 
 | ES | Rust |
@@ -228,6 +277,62 @@ value equal to its default borrows the declaration's string: same
 behavior, a fraction of the memory per game. Keys outside the
 declarations are kept in a side list. ES at this commit has no
 `isDefault` / `getTime`.
+
+## Extended metadata (Batocera)
+
+Batocera's metadata[^bat-metadata] is added with Batocera's behavior by
+default[^decisions] (features D1-D5[^batocera-features]), keeping
+`gamelist.xml` compatible with ES both ways.
+
+| Batocera | Rust |
+|---|---|
+| keys added to `gameDecls` (`MetaData.cpp:30-101`) | `get_extended_mdd()`: `tags`, `emulator`, `core`, `fanart`, `titleshot`, `manual`, `magazine`, `map`, `bezel`, `cartridge`, `boxart`, `boxback`, `wheel`, `mix`, `family`, `genres`, `arcadesystemname`, `crc32`, `md5`, `gametime`, `lang`, `region`, `cheevosHash`, `cheevosId`, `id`, `multidisk` |
+| `MetaDataDecl::isAttribute`, `GenreIds` not serialized | `MetaDataDecl::xml`: `XmlForm::Element` (all ES keys), `Attribute` (`id`), `InMemory` (`genres`) |
+| one table for games and folders (`visibleForFolder` only hides editor rows) | `get_sparse_mdd_by_type`: games accept Batocera's keys; folders accept the game keys ES does not declare for folders (`favorite`, `hidden`, `kidgame`, `playcount`, `lastplayed`, game defaults) and Batocera's (D3) |
+| `loadFromXML` | `create_from_xml`: one pass over the children; ES's keys as ES reads them (first element of each name), sparse keys skipped when empty or equal to their default, trimmed when they start and end with blanks, paths resolved like ES's; `id` from the attribute |
+| `migrate`: `<hash>` to `crc32` (D5) | in `create_from_xml`, when `crc32` is not set |
+| `<scrap name date/>`, `setScrapeDate`, `getScrapeDate` | `set_scrape_date(scraper, time)`, `get_scrape_date(scraper)`, `KNOWN_SCRAPERS` (ScreenScraper, TheGamesDB, HfsDB, ArcadeDB) |
+| `appendToXML` | ES's keys in ES's order, then the sparse keys that are set (elements, or attributes of the entry) in table order, then the `<scrap>` elements |
+| `set` (`MetaDataList::set`) | `set` on a sparse key: trimmed like Batocera, removed when empty or default, the list marked changed by every `set` as ES does (Batocera skips an unchanged value: an ES-style `set` keeps the rewrite of the entry identical to ES's), except `genres` (nothing to save) |
+| `get` of an unset key: its default | same for sparse keys; `get_opt` is `None` for an unset sparse key, and `get` still panics on a key nobody declares |
+| `FileData::parsePlayersRange`[^bat-filedata] (D2) | `meta_data::parse_players_range`: `"1-4"` → (1, 4), `"2+"` → (2, 99999), `"n"` → (1, n), `""` → `None`; ES's `players` key, type and `"1"` default are unchanged (and the `"unknown"` defaults of developer / publisher / genre) |
+
+* **Memory**: the sparse values live in the side list ES's port already
+  had (`Vec`, unallocated while empty), so `MetaDataList` keeps its size
+  (6 words, 24 bytes on ARMv7) and a game without Batocera keys costs
+  nothing more. A set key costs one side-list entry (20 bytes on ARMv7)
+  plus its text; with Batocera's single `std::map`-like layout or ES's
+  map it would be 40-80 bytes. 20,000 games of an ES-only gamelist: 0
+  bytes added.
+* **CPU**: `create_from_xml` used one `node.child(key)` scan per declared
+  key (18 scans of the children); it now makes one pass, with a lookup in
+  the 18 ES keys per child and, only for the other children, in the 26 to
+  31 sparse keys. Same or less work for ES-only gamelists.
+* **Writing**: Batocera keys are written only when set; an ES-only
+  gamelist is rewritten byte for byte as ES writes it. ES ignores the
+  added elements and the `id` attribute when it reads a gamelist written
+  here (checked by `tests/es_reference_gamelist.rs`).
+* **Rewrite of an entry** (`add_file_data_node`): from the replaced entry,
+  the elements the metadata writes (`MetaDataList::rewrites_element`: ES's
+  keys, sparse keys holding text, `<scrap>` of known scrapers, `<hash>`
+  once migrated) and the attributes it writes (`id`) are dropped; every
+  other element and attribute is kept after the metadata, in order (the
+  ES bug fix below). A sparse-key element with child elements (another
+  program's structured data) is never read and is kept as is.
+* Display names follow ES's lower-case style ("fan art", "game time");
+  the editor rows, the scraper fields and the emulator / core choice that
+  use these keys come with their own features (G-2, S9, D9).
+
+Deviations from Batocera:
+
+* Duplicate entries of a file: the last entry gives the metadata, as in
+  ES (Batocera merges the entries).
+* `<scrap>` dates are kept only when they have the
+  `YYYYMMDDTHHMMSS` shape (ES's date parser accepts any text).
+* A `<genres>` element of a gamelist is kept as unknown data instead of
+  being dropped on rewrite.
+* `emulator` and `core` have the string type (Batocera's `MD_LIST` only
+  selects an editor widget).
 
 ## FileSorts
 
@@ -267,7 +372,7 @@ Marked `// ES bug fixed:` in the code; the reference tests
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
-| `updateGamelist` / `addFileDataNode` (`Gamelist.cpp:318`[^es-gamelist]) | a changed entry (any launch updates `playcount`) is rebuilt from the declared metadata: its other child elements and its attributes (Skraper / Skyscraper `<md5>`, `<region>`, `<fanart>`, `id="..."`) are lost | the replaced entry's attributes are kept, and its child elements that are neither `<path>` nor a declared key of its type are appended after the metadata, in order (the first entry when the file has several); such an entry is kept even when only the default name is left. Gamelists with only ES's elements are written byte for byte as ES does (Batocera study, A4[^batocera]) |
+| `updateGamelist` / `addFileDataNode` (`Gamelist.cpp:318`[^es-gamelist]) | a changed entry (any launch updates `playcount`) is rebuilt from the declared metadata: its other child elements and its attributes (Skraper / Skyscraper `<md5>`, `<region>`, `<fanart>`, `id="..."`) are lost | the replaced entry's attributes are kept, and its child elements that are neither `<path>` nor written from the metadata (ES's keys and Batocera's, see "Extended metadata") are appended after the metadata, in order (the first entry when the file has several); such an entry is kept even when only the default name is left. Gamelists with only ES's elements are written byte for byte as ES does (Batocera study, A4[^batocera]) |
 | `updateGamelist` writes (`Gamelist.cpp:348, 373-377`[^es-gamelist]) | `save_file` / `std::ofstream` truncate the file in place: a power cut during the save leaves a truncated file ES then refuses to update; two `AsyncFileIO` writes of the same path run at once, the older content may land last | `Document::save_file` / `write_file_atomic` (temporary file, sync, rename); each write of a path first joins the pending write of that path |
 | `writeExampleConfig` (`SystemData.cpp:395`[^es-systemdata]) | written in place | `write_file_atomic` |
 | `populateFolder` (`SystemData.cpp:83-90`[^es-systemdata]) | the recursive-symlink test is a string prefix test: `<root>/sublink -> <root>/sub` is skipped | the target must be the path itself or one of its folders |
@@ -285,6 +390,8 @@ Marked `// ES bug fixed:` in the code; the reference tests
 | `updateGamelist` compares every XML entry with every changed file | a set of changed paths | same result, O(n) |
 | `loadCollectionSystems(true)` runs on a pool worker | on the main thread during threaded loading | collection systems are `Rc`-based |
 | `MetaDataList` is a `std::map` | values in declaration order | memory |
+| `createFromXML` looks each declared key up with `node.child(key)` | one pass over the children | same values; also reads Batocera's keys |
+| `get` of a key the list does not declare throws (`mMap.at`), e.g. a folder's `playcount` | Batocera's keys and a folder's game keys give their default | Batocera accepts the full key set everywhere (D3) |
 
 ## Preserved ES quirks
 
@@ -347,7 +454,18 @@ kiosk modes, collection entries, media paths,
 MAME names and BIOS sets, `%ROM%` expansion and escaping, launch
 statistics, random games and systems, `getNext` / `getPrev`, threaded
 loading order, local themes with system variables, metadata defaults and
-XML, platform ids and the UI mode passkey.
+XML, platform ids and the UI mode passkey. Batocera's metadata: the
+extended table, sparse storage (no allocation and the same
+`MetaDataList` size without Batocera keys), get / set semantics,
+`<hash>` migration, `<scrap>` dates, the `id` attribute, folder game
+keys, structured elements kept, player ranges, and in `gamelist.rs` the
+byte-exact rewrite of an ES-only gamelist, a rewrite keeping Batocera
+keys and unknown data, and the recovery journal (replay after a crash,
+stale entries ignored then removed, no gamelist, default-only entries,
+other save modes, size baseline after an asynchronous save).
+`tests/es_reference_gamelist.rs` adds Batocera keys to its random
+gamelists and has the reference ES load every gamelist MiSTerStation
+wrote: ES sees the same metadata.
 
 [^es-filedata]: FileData.cpp
 [^es-filedata-h]: FileData.h
@@ -367,3 +485,8 @@ XML, platform ids and the UI mode passkey.
 [^mister]: MiSTerStation on MiSTer FPGA
 [^core-utils]: Core utilities porting notes
 [^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
+[^batocera-features]: Inventory of Batocera EmulationStation features for MiSTerStation
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^bat-metadata]: Batocera MetaData.cpp
+[^bat-gamelist]: Batocera Gamelist.cpp
+[^bat-filedata]: Batocera FileData.cpp
