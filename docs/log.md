@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [MiSTer Bluetooth notes](/porting/mister-system-bluetooth.md) (D-Bus client, BlueZ backend).
 * **Creation**: Added the [MiSTer system settings writers notes](/porting/mister-system-settings.md).
 * **Creation**: Added the [MiSTer Wi-Fi and network configuration notes](/porting/mister-system-network.md).
 * **Creation**: Added the [controller mappings shared with Main_MiSTer notes](/porting/mister-system-input.md).

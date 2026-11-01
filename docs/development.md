@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -31,7 +31,7 @@ sudo apt install pkg-config cmake libsdl2-dev \
   qemu-user qemu-user-binfmt \
   libvlc-dev \
   libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev \
-  libcec-dev glslc spirv-tools vulkan-validationlayers \
+  libcec-dev dbus-daemon glslc spirv-tools vulkan-validationlayers \
   libfreeimage-dev libfreetype-dev libcurl4-openssl-dev rapidjson-dev \
   libasound2-dev libgl1-mesa-dev fonts-droid-fallback xvfb
 ```

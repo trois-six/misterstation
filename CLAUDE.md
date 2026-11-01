@@ -188,7 +188,7 @@ scripts/test-arm.sh   # the test suite as ARM binaries under qemu-arm
 
 Development machine packages (Debian): `pkg-config libsdl2-dev qemu-user
 qemu-user-binfmt libvlc-dev libavcodec-dev libavformat-dev libavutil-dev
-libswscale-dev libswresample-dev libcec-dev glslc spirv-tools
+libswscale-dev libswresample-dev libcec-dev dbus-daemon glslc spirv-tools
 vulkan-validationlayers cmake`, plus, for the reference ES build:
 `libfreeimage-dev libfreetype-dev libcurl4-openssl-dev rapidjson-dev
 libasound2-dev libgl1-mesa-dev fonts-droid-fallback xvfb`, plus `cargo-zigbuild`
