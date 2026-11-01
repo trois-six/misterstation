@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T01:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -32,7 +32,7 @@ compatible.
 | D9 per-game emulator and core | `FileData::{get_emulator, get_core, set_emulator, set_core, get_configuration_name, get_current_game_setting}` |
 | D10 play time | `FileData::add_game_time`, called by `launch_game` |
 | D12 extended local art | `FileData::{get_thumbnail_path, get_image_path, get_video_path, get_marquee_path}` |
-| E1 several emulators and cores per system | `file_data::{EmulatorData, CoreData, emulators_of, default_emulator, default_core, system_emulator, system_core, emulator_command, is_extension_compatible_in}` |
+| E1 several emulators and cores per system | the system model's (`system_data::{EmulatorData, CoreData}`, `SystemData::{get_emulators, get_emulator, get_core, get_default_core, get_launch_command}`), used by `FileData` through the private `SystemEmulators` trait; `file_data::is_extension_compatible_in` |
 | E6 option delivery | `custom_features::expand_command` called by the launch command; `mister::launcher::GameChoice` on MiSTer |
 | E7 launch placeholders | `file_data::expand_command`, `FileData::launch_command` |
 | E8 launch error popup | `FileData::launch_game`, `get_message_from_exit_code` |
@@ -81,19 +81,12 @@ compatible.
 
 # D9 and E1: emulators and cores
 
-* `EmulatorData` / `CoreData` hold Batocera's `<emulators><emulator name
-  command incompatible_extensions><cores><core default netplay command
-  incompatible_extensions>` of `es_systems.cfg`.
-* **Integration point**: `file_data::emulators_of(system)` returns the
-  system's emulators; it returns none until `system_data.rs` parses
-  `<emulators>` (the systems agent's E1). Without emulators everything
-  below resolves to `""` and the system's `<command>` is used: ES.
-* System level (Batocera's `SystemData` methods[^batocera-systemdata],
-  here free functions over the list): `system_emulator` is `<system>.emulator` when the system has
-  it, else (with `resolve_default`) the emulator of the first
-  `default="true"` core, else the first emulator; `system_core` is
-  `<system>.core` when the system's emulator has it, else that emulator's
-  default core.
+* The system model (`system_data.rs`) parses `<emulators>` and resolves
+  the system's choice (`<system>.emulator` / `<system>.core`, else the
+  `default="true"` core's emulator and core)[^batocera-systemdata];
+  `FileData` adds the game's choice on top. Without emulators (every ES
+  file) everything resolves to `""` and the system's `<command>` is used:
+  ES.
 * Game level: `<system>["<file>"].emulator` and `.core` in the system
   configuration store (`core::system_conf`, kept in `es_settings.cfg`),
   `""` or `auto` removing the choice. A choice the system does not offer
@@ -101,8 +94,8 @@ compatible.
 * Batocera bug fixed: a game with its own emulator and no core took the
   system's core even when that emulator lacks it; it now takes the
   emulator's default core.
-* `emulator_command(emulators, command, emulator, core)`: the core's
-  `command`, else the emulator's, else the system's `<command>`.
+* The command is `SystemData::get_launch_command(emulator, core)`: the
+  core's `command`, else the emulator's, else the system's `<command>`.
 * `is_extension_compatible()`: the game's extension is not in its
   emulator's or core's `incompatible_extensions` (for the launch warning,
   E3).
@@ -292,11 +285,10 @@ system. Cost: two settings lookups per call.
 
 # G-3: multi-file and directory games
 
-* `has_content_files()`: a `.m3u`, `.cue`, `.ccd` or `.gdi` game of a
-  system with other extensions.
-* `get_content_files()`: the tracks of a `.cue` (`FILE` lines) or `.gdi`,
-  `.cue/.img/.bin/.sub` of a `.ccd`, the discs of a `.m3u` (relative
-  lines resolved), the files of a directory game.
+* `has_content_files()` and `get_content_files()` use the system model's
+  multi-disc reading (`system_data::multi_disk`: the tracks of a `.cue` or
+  `.gdi`, the files of a `.ccd`, the discs of a `.m3u`); a directory game
+  lists its files.
 * `delete_game_files()`: removes the game file and its content files, or
   the whole folder of a directory game. The media are left to the game
   list view, which keeps ES's check for media shared with another game
@@ -323,8 +315,6 @@ system. Cost: two settings lookups per call.
 
 | File (owner) | Change |
 |---|---|
-| `src/app/system_data.rs` (E1) | Parse `<emulators>` into `file_data::{EmulatorData, CoreData}` (or adapt `emulators_of`) and replace the body of `file_data::emulators_of` with the system's list |
-| `src/app/system_data.rs` | Batocera reads `<system>.ShowHiddenFiles` in `populateFolder` for dot files too |
 | `src/app/system_data.rs` | Sort the root at load with `file_sorts::get_system_sort_type(name)` instead of `SORT_TYPES[0]` (the per-system sort); the game list options then call both `set_system_sort_id` and `root.sort` |
 | `src/core/input_manager.rs` | Register `file_data::controllers::set_provider` with the configured joysticks (device index, GUID, name, path, buttons, hats, axes, config); hats and the device path are not exposed today |
 | `src/core/utils/file_system_util.rs` | A `reset_exists_cache()` for Batocera's file cache reset after a launch (E11), if wanted |
@@ -343,7 +333,7 @@ folders.
 * `cargo test --lib lang_parser`: tags, hard regions and the system
   region, translations, system defaults, flags.
 * `cargo test --lib file_data`: folder modes, hidden games, favorites and
-  folders on top, the flattened sort, file names, local art and its cache,
+  folders on top, the flattened sort, relevance order, file names, local art and its cache,
   PNG games, emulator and core resolution, placeholders (one pass, unknown
   kept), the launch command with its files and the options engine's
   placeholders, exit
