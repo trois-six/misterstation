@@ -53,6 +53,7 @@ pub mod root_rw;
 pub mod security;
 pub mod services;
 pub mod storage;
+pub mod time;
 pub mod timezone;
 pub mod uboot;
 pub mod worker;
