@@ -1,0 +1,255 @@
+---
+type: Porting Notes
+title: "Batocera game list views: buttons, letters, search, parent folder, breadcrumb, info panel elements, per-game themes, bindings"
+description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
+tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+sources:
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: theme, resource: /porting/batocera-theme.md, title: "Batocera theme dialect: parsing and parsed-data API" }
+  - { id: launch, resource: /porting/batocera-launch.md, title: "Batocera file data and launch" }
+  - { id: b-isgl, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/gamelist/ISimpleGameListView.cpp, title: "Batocera ISimpleGameListView.cpp" }
+  - { id: b-basic, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/gamelist/BasicGameListView.cpp, title: "Batocera BasicGameListView.cpp" }
+  - { id: b-detailed, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/gamelist/DetailedContainer.cpp, title: "Batocera DetailedContainer.cpp" }
+  - { id: b-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: "Batocera FileData.cpp" }
+  - { id: b-binding, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/BindingManager.cpp, title: "Batocera BindingManager.cpp" }
+  - { id: b-ilist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/IList.h, title: "Batocera IList.h" }
+  - { id: es-isgl, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/ISimpleGameListView.cpp, title: "RetroPie ISimpleGameListView.cpp" }
+  - { id: es-basic, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/BasicGameListView.cpp, title: "RetroPie BasicGameListView.cpp" }
+---
+
+# Batocera game list views
+
+Wave 2 of the Batocera features[^features], "game list views":
+re-implemented from Batocera's behavior[^b-isgl][^b-basic][^b-detailed],
+Batocera's behavior by default with no switch back to ES's[^decisions].
+RetroPie themes render as in ES: the theme-driven additions only exist for
+Batocera-dialect themes[^theme].
+
+| Item | Rust |
+|---|---|
+| N1, N2, M23, U2 buttons | `SimpleGameListView::{simple_input, simple_update_long_presses, simple_get_help_prompts}` (`i_simple_game_list_view.rs`) |
+| N4 random game | `move_to_random_game` (long Y) |
+| F6 text filter | `show_quick_search` (short Y) |
+| F10 favorites only | `toggle_favorites_filter` (long Select) |
+| M21 letter jumps, N3 initials | `get_entries_letters`, `move_to_letter`, `move_to_letter_by_offset`, `name_letter` |
+| N10 actions | `SimpleGameListView::on_action` |
+| V7 parent folder | `ISimpleGameListView::{create_parent_folder_data, shows_parent_folder}`, `basic_populate_list`, `launch_selected_game` |
+| V8 breadcrumb | `ISimpleGameListView::{folder_path, update_folder_path}`, `game_binding::bread_crumb_path` |
+| M8 media during fast scrolling | `detailed_game_list_view::is_scrolling_without_medias` |
+| V9 folder preview | `batocera_details::folder_preview`, `detailed_game_list_view::show_folder_preview` |
+| V10 per-game theme files | `BatoceraPanel::per_game_theme`, `BatoceraDetails::per_game_theme_file` |
+| V12 new elements | `batocera_details::BatoceraDetails` |
+| V12 bindings | `game_binding::GameBindingSource`, `SimpleGameListView::update_theme_extras_bindings` |
+| G-3 deletion | `basic_remove` / grid `remove`: `FileData::delete_game_files`[^launch] |
+| Other modules' services | `gamelist::hooks` |
+
+## Buttons (N1, N2, M23, U2, N4, F6, F10, M21)
+
+| Button | Short press (on release) | Long press (500 ms) |
+|---|---|---|
+| A | launch; enter a folder; on `. .`, back to the folder above | game menu (`GameOptionsAtNorth`: save states) |
+| X | save states (`GameOptionsAtNorth`: game menu) | toggle favorite; kid mode: save states (game menu with `GameOptionsAtNorth`) |
+| Y | FILTER GAMES BY TEXT | random entry among the displayed ones |
+| Select | game list options (not in kid mode, not during a relevance search) | favorites only / every game |
+| B | back (folder, then the system view; a group child goes to its group) | |
+| L3 (`leftthumb`) | save states | |
+| L2 / R2 (`lefttrigger` / `righttrigger`) | previous / next system; with `QuickJumpLetter`, previous / next letter | |
+
+* Short presses fire on the release (`MultiStateInput`, A10). The press of
+  a watched button arms `power_saver::wake_in(HOLD_TIME)`, so the main loop
+  runs one frame after 500 ms to fire the long press: no frame is rendered
+  while a button is held. `is_button_held()` tells a caller whether the
+  view is waiting for one.
+* ES's `IGameListView::input` no longer opens the options on `select`: the
+  view consumes it first. Ctrl-R (debug reload) is unchanged.
+* Kept from ES (features §28): the collection edit mode. While a custom
+  collection is being edited (started from the list options), Y adds or
+  removes the game as in ES and the Y prompt shows the collection's name.
+  Long X uses ES's `toggleGameInCollection` (favorites, ES's double press
+  to remove); Batocera passes `"Favorites"` explicitly, so during edit mode
+  long X toggles the edited collection here (see "Changes needed
+  elsewhere").
+* L2/R2 use ES's input names, so `es_input.cfg` stays compatible.
+* Help prompts are Batocera's: `left/right` SYSTEM (only for the views
+  whose quick select is left/right) and `up/down` CHOOSE above a 1.4
+  screen ratio, BACK, A's hold action, OPTIONS, X (SAVESTATES/FAVORITE,
+  GAME OPTIONS/FAVORITE or FAVORITE), Y SEARCH/RANDOM. Until the game menu
+  (G-1) registers itself, A's prompt is ES's LAUNCH (the hold does nothing
+  then).
+* Letters (M21, N3): the first character upper-cased with the Unicode
+  table (F3), the initial consonant of a Hangul syllable, a Hangul
+  consonant itself; Hangul vowels have no letter. Batocera bug fixed: it
+  took the first byte, so names starting with a non-ASCII letter gave an
+  invalid one-byte string. `move_to_letter` keeps Batocera's search (the
+  first entry of the last run of the letter, scanning backwards).
+* Text filter (F6): `GuiTextEditPopup` (the on-screen keyboard with
+  `UseOSK`), title FILTER GAMES BY TEXT, initial text the current filter;
+  OK sets `set_text_filter(text, false)` on the root system's index and
+  reloads the view. Favorites only (F10) sets or clears the favorites
+  filter of the system (a group child's group) and reloads.
+* Random (N4): among the entries shown (`get_file_data_entries`), so it
+  stays in the current folder and respects the filters; ES's X took a
+  random game of the whole system.
+
+## Actions (N10)
+
+`on_action(name)`: `back`, `options`, `gameoptions`, `launch`, `search`,
+`savestates`, `favorite` (Batocera's: the favorites-only toggle), `random`,
+and the media actions `video`, `manual`, `map`, `medias`, `cheevos` given
+to the registered media viewer. Returns false for an unknown action. The
+caller is the component layer (a theme element's `action` property, a
+mouse click), see "Changes needed elsewhere".
+
+## Parent folder entry (V7) and breadcrumb (V8)
+
+* With the system's `ShowParentFolder` (Batocera default on) and inside a
+  sub-folder, the list starts with `. .` (folder color), the first game
+  selected. The entry is a `Placeholder` with path `..`, so the
+  controller's reloads, the list options and `jumpToLetter` treat it like
+  ES's placeholder (no parent dereferenced); its description is "Back to
+  `<folder or system>`", its images the folder above's, or the system logo
+  at the first level. `onFileChanged` with the cursor on it repopulates
+  the folder shown (Batocera dereferenced its missing parent). With
+  Batocera's `FolderViewMode` default `never`, the root shows no folders,
+  so the entry only appears when folders are shown.
+* `folderpath` text element: created only when the theme defines it
+  (Batocera: a themed element is visible unless `visible` is false); its
+  text is `bread_crumb_path` of the folder shown (`A > B > C`), empty at
+  the root.
+
+## Info panel (M8, V9, V10, V12)
+
+* M8 `ScrollLoadMedias`[^b-ilist] (off by default, ES): when on, the detailed,
+  video and grid panels update during fast scrolls. The list's letter
+  overlay and `CURSOR_STOPPED` state belong to `IList` (core).
+* V9 folder preview, in every dialect: a folder without description shows
+  "This folder contains N game(s), including:" and its first six
+  displayed entries, and, when it has no image, the image of its first
+  game having one. Cost: the folder's display list (one pointer per
+  entry) and one image path lookup per game until one is found, on cursor
+  moves onto a folder only. The 3x2 thumbnail mosaic of Batocera is not
+  drawn (it needs image children inside `ImageComponent`).
+* V12 elements (`BatoceraDetails`, Batocera themes only): `md_marquee`,
+  `md_fanart`, `md_titleshot`, `md_boxart`, `md_wheel`, `md_cartridge`,
+  `md_boxback`, `md_mix` (with Batocera's fallbacks) and their `_only`
+  forms; `md_flag` (`:/flags/<flag>.png` of `lang_parser::get_flag`, the
+  language detected on first use); images shown by a property:
+  `md_kidgame`, `md_gungame`, `md_wheelgame`, `md_trackballgame`,
+  `md_spinnergame`, `md_cheevos`, `md_netplay`, `md_favorite`,
+  `md_hidden`, `md_manual`, `md_map`, `md_savestate` and their
+  `not`/`no` forms; texts `md_gametime` (Batocera's `secondsToString`:
+  `1 h 2 mn`) and `md_favorite` (YES / NO) with their `md_lbl_*` labels.
+  Only elements the theme defines get a component; they are not faded with
+  ES's panel (Batocera animates them with storyboards, which the component
+  layer plays).
+* V10 per-game theme files: with a `gameextras` element (`path` or a
+  `{game:...}` binding), on a cursor change the view looks for
+  `<rom>.xml`, `<crc32>.xml`, `<rom>/theme.xml`, `<crc32>/theme.xml` in
+  that folder (a `.xml` path is the file itself), clones the view's theme,
+  `append_file(path, per_game = true)` and applies it; a game without one
+  goes back to the view's theme. Lean: the file applied is remembered, so
+  moving between games without a file, or onto the same file, parses
+  nothing; `exists` answers are cached by `file_system_util`.
+
+## Bindings (V12)
+
+`GameBindingSource` answers the parsed-data API's `BindingSource` with
+Batocera's bindables[^b-filedata][^b-binding]:
+
+| Namespace | Values |
+|---|---|
+| `game` | Batocera's `FileData::getProperty`: `name`, `rom`, `stem`, `path`, `image`, `thumbnail`, `video`, `marquee`, `favorite`, `hidden`, `kidGame`, `cheevos`, `genre`, `systemName`, `fullName`, `nameShort`, `nameExtra`, `collection`, `system`, `directory`, `type`, `stars`, `folder`, `virtualfolder`, `placeholder`, `playerCount`, `hasManual`, `hasSaveState`, `releaseYear`, then any metadata typed by its declaration (path, int, rating as float, bool, dates as `%Y%m%d`); `system:x` and `collection:x` chains |
+| `system` | the game's (source) system: `SystemData::get_property` |
+| `global` | `help`, `clock`, `architecture` (theme environment), `cheevos`, `cheevosUser`, `netplay` (`false`), `screenWidth`, `screenHeight`, `screenRatio`, `vertical` |
+| `settings` | the theme environment's setting lookup (`true` / `false` as booleans) |
+
+* `fullName*` are the plain name until the name formatter (V4) exists;
+  `gunGame`, `wheelGame`, `trackballGame`, `spinnerGame` are false until
+  the arcade and controller tables (D34) are reachable (see below); `ip`,
+  `network`, `battery*` are unresolved.
+* The extras of a Batocera theme are bound on every cursor change (basic
+  view: its own cursor flag; detailed, video, grid: their info panel
+  update) through the registered bindings updater; nothing happens for a
+  RetroPie theme (`extras_have_bindings` false) or before the component
+  layer registers its updater.
+
+## Hooks (`gamelist::hooks`)
+
+Thread-local `Option<Rc<...>>` slots, read only when their button or
+action is used: `set_game_options` (G-1 game menu), `set_save_states`
+(`SaveStates`: `is_enabled`, `show`, `launch`, `has_save_states`),
+`set_media_viewer` (`MediaAction`), `set_bindings_updater`. Without a
+registration the matching buttons do nothing, as Batocera does without
+save states.
+
+## Costs (DE10-Nano, estimates)
+
+| Feature | Cost when used | When unused |
+|---|---|---|
+| Long presses | four 8-byte states per view; one wake-up 500 ms after a press | one bool test per watched button per frame |
+| Letters | one pass over the displayed entries per L2/R2 press (a `BTreeSet` of first letters) | nothing |
+| Random, favorites only, text filter | one pass / one filter apply and view reload per press | nothing |
+| `. .` entry | one small `FileData` per populate inside a folder | nothing at the root |
+| Breadcrumb | one `TextComponent` and a walk to the root per populate | not created |
+| Folder preview | the folder's display list per cursor move onto a folder | nothing on games |
+| V12 elements | one component per themed element; a few cached `exists` per cursor change | `None` (RetroPie themes) |
+| Per-game themes | up to 4 cached `exists` per cursor change; one parse when the file changes | nothing without `gameextras` |
+| Bindings | lookups only for bound properties, per cursor change | not called |
+
+## Differences from ES and screen comparisons
+
+* The game list buttons and help prompts are Batocera's (decision: no
+  switch back). `scripts/compare-screens.sh gamelist` therefore differs
+  from the recorded baseline in the help bar only (the prompt texts and
+  icons); the list, header and panel pixels of carbon are unchanged. The
+  system view is not touched.
+* A launches on the release of the button (ES: on the press)[^es-isgl].
+* The basic view's prompts were ES's own list[^es-basic]; every view now
+  shows `ISimpleGameListView`'s.
+* ES's X random game is now the long Y, among the displayed entries.
+* `ShowParentFolder` adds `. .` inside folders (only reachable with
+  `FolderViewMode` other than `never`).
+
+## Changes needed elsewhere
+
+| File (owner) | Change |
+|---|---|
+| `src/app/collection_system_manager.rs` | `toggle_game_in_collection_named(file, "Favorites")` (Batocera's `toggleGameInCollection(file, name)`), so long X always toggles favorites, even during the edit mode |
+| `src/app/file_filter_index.rs` | make `game_has_trait` public, for `{game:gunGame}`... and `md_gungame`... |
+| `src/core/gui_component.rs` / components (theme rendering) | `GuiComponent::update_bindings(&dyn BindingSource)` applying `ThemeElement::binding` values (text, path, color, visible, storyboards' `enabled`), recursively; register it with `gamelist::hooks::set_bindings_updater(Some(Rc::new(\|c, s\| c.borrow_mut().update_bindings(s))))`; theme elements with an `action` property (and mouse clicks) call `SimpleGameListView::on_action` |
+| `src/core/components/i_list.rs` | M8: with `ScrollLoadMedias`, no letter overlay and `on_cursor_changed(Stopped)` while scrolling (Batocera's `IList`) |
+| `src/core/components/image_component.rs` | V9 mosaic: image children (a 3x2 `ComponentGrid` of thumbnails) inside the image; flag images under `:/flags/` (V4 resources) |
+| G-1 game menu, save states (wave 3), media viewers | register with `gamelist::hooks::{set_game_options, set_save_states, set_media_viewer}` |
+| `src/app/guis/gui_gamelist_options.rs` | N3/N4: jump to letter with `i_simple_game_list_view::name_letter`, a RANDOM GAME entry calling the view's `move_to_random_game` |
+| `src/core/multi_state_input.rs` | none needed; `is_held` is used by `SimpleGameListView::is_button_held` |
+| Main loop / view controller | optional: keep frames coming with `is_button_held()` if `wake_in` is not enough on a platform |
+
+## Verification
+
+* `cargo test --lib views::gamelist`: prompts with and without the game
+  menu, A on release entering folders, the cursor stack, `. .` entries
+  ("Back to" texts, colors, first game selected, A going back, file
+  changes on it), deletion through `delete_game_files`, long Y random,
+  long A game menu, long Select favorites filter on and off, long X
+  favorite, short Y text filter popup, X without save states, letter
+  jumps with wrap-around, Unicode and Hangul letters, bindings (game,
+  system, chains, metadata types, global), breadcrumbs, game time texts,
+  the folder preview, a Batocera theme's new elements (created only when
+  themed, favorite toggles, game time) and per-game theme files applied
+  and removed.
+
+[^features]: Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^theme]: Batocera theme dialect: parsing and parsed-data API
+[^launch]: Batocera file data and launch
+[^b-isgl]: Batocera ISimpleGameListView.cpp
+[^b-basic]: Batocera BasicGameListView.cpp
+[^b-detailed]: Batocera DetailedContainer.cpp
+[^b-filedata]: Batocera FileData.cpp
+[^b-binding]: Batocera BindingManager.cpp
+[^b-ilist]: Batocera IList.h
+[^es-isgl]: RetroPie ISimpleGameListView.cpp
+[^es-basic]: RetroPie BasicGameListView.cpp
