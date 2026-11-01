@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [Batocera theme format specification](/research/batocera/theme-format.md) and the [carbon adaptation plan](/research/batocera/carbon-extended.md).
 * **Creation**: Added the [Batocera feature inventory](/research/batocera/features.md).
 * **Creation**: Added the [native MiSTer system integration study](/research/mister-system.md).
 * **Update**: Porting notes of every area gain an "ES bugs fixed" section (core utilities, resources, input, theme, audio, video, CEC; components, lists, GUIs, app components, views; data model, collections, scrapers, gamelist and main menus, main program); the quirks that were bugs left the preserved quirks.
