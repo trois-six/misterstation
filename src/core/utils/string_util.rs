@@ -318,6 +318,214 @@ pub fn scramble(input: &str, key: &str) -> String {
     from_bytes(scramble_bytes(input.as_bytes(), key.as_bytes()))
 }
 
+// ---- Batocera additions (not in ES) ---------------------------------------
+//
+// Batocera's case-insensitive compare, search and number parsing, used by
+// the game list sorts and filters (`docs/porting/batocera-sort-filter.md`).
+// ES's `toUpper` / `toLower` above stay ASCII only: ES's rendering
+// (`forceUppercase`, menu titles) is unchanged.
+
+mod pinyin;
+mod unicode_case;
+
+/// Batocera's `toupperUnicode` (plus ASCII): the upper case of a code
+/// point, for the letters of Batocera's case table
+/// ([`unicode_case`]); other code points are unchanged.
+pub fn upper_code_point(c: u32) -> u32 {
+    if c < 0x80 {
+        return if (u32::from(b'a')..=u32::from(b'z')).contains(&c) {
+            c - 0x20
+        } else {
+            c
+        };
+    }
+    lookup_case(&unicode_case::UPPER, c)
+}
+
+/// Batocera's `tolowerUnicode` (plus ASCII): the lower case of a code
+/// point.
+///
+/// Batocera bug fixed: `tolowerUnicode` binary-searches its table of
+/// upper-case letters, which is not sorted, so many upper-case letters
+/// (Latin Extended-B, Greek, Georgian...) were never lowered; this is the
+/// exact inverse of [`upper_code_point`].
+pub fn lower_code_point(c: u32) -> u32 {
+    if c < 0x80 {
+        return if (u32::from(b'A')..=u32::from(b'Z')).contains(&c) {
+            c + 0x20
+        } else {
+            c
+        };
+    }
+    lookup_case(&unicode_case::LOWER, c)
+}
+
+fn lookup_case(table: &[(u16, u16)], c: u32) -> u32 {
+    let Ok(key) = u16::try_from(c) else {
+        return c;
+    };
+    match table.binary_search_by_key(&key, |&(from, _)| from) {
+        Ok(i) => u32::from(table[i].1),
+        Err(_) => c,
+    }
+}
+
+fn map_code_points(string: &str, f: fn(u32) -> u32, ascii: fn(&str) -> String) -> String {
+    if string.is_ascii() {
+        return ascii(string);
+    }
+    string
+        .chars()
+        .map(|c| char::from_u32(f(c as u32)).unwrap_or(c))
+        .collect()
+}
+
+/// Batocera's `toUpper`: [`upper_code_point`] on every character.
+///
+/// Batocera bug fixed: `toUpper` rewrites the bytes in place, adding the
+/// new three-byte sequence to the old one (`+=`) and writing a two-byte
+/// sequence for a letter whose upper case is ASCII (`ı`), which produced
+/// invalid UTF-8; the result here is the upper-cased text.
+pub fn to_upper_unicode(string: &str) -> String {
+    map_code_points(string, upper_code_point, str::to_ascii_uppercase)
+}
+
+/// Batocera's `toLower`: [`lower_code_point`] on every character (same
+/// bug fixed as [`to_upper_unicode`]).
+pub fn to_lower_unicode(string: &str) -> String {
+    map_code_points(string, lower_code_point, str::to_ascii_lowercase)
+}
+
+/// The upper-cased code points of `string` up to its end or a NUL, as
+/// Batocera's case-insensitive functions read them.
+fn folded(string: &str) -> impl Iterator<Item = u32> + '_ {
+    string
+        .chars()
+        .map(|c| upper_code_point(c as u32))
+        .take_while(|&c| c != 0)
+}
+
+/// Batocera's `compareIgnoreCase`: compares the code points of both
+/// strings, upper-cased by [`upper_code_point`]; a string that is a prefix
+/// of the other comes first. Same order as comparing
+/// [`to_upper_unicode`] of both (a NUL ends a string here, which XML text
+/// never contains). No allocation.
+pub fn compare_ignore_case(name1: &str, name2: &str) -> std::cmp::Ordering {
+    folded(name1).cmp(folded(name2))
+}
+
+/// Batocera's `startsWithIgnoreCase`: whether `name1` starts with `name2`,
+/// compared like [`compare_ignore_case`].
+///
+/// Batocera bug fixed: when both strings end together Batocera reads past
+/// their ends; equal strings start with each other here.
+pub fn starts_with_ignore_case(name1: &str, name2: &str) -> bool {
+    let mut it1 = folded(name1);
+    folded(name2).all(|u2| it1.next() == Some(u2))
+}
+
+/// Batocera's `containsIgnoreCase`: whether `what` occurs in `string`,
+/// comparing bytes with C's `toupper`, i.e. ASCII letters case-insensitive
+/// and every other byte exactly (no accent or Unicode case folding).
+///
+/// Batocera quirk kept (`std::search`): an empty `what` is found in any
+/// non-empty string, and in no empty one.
+pub fn contains_ignore_case(string: &str, what: &str) -> bool {
+    let (s, w) = (string.as_bytes(), what.as_bytes());
+    if w.is_empty() {
+        return !s.is_empty();
+    }
+    s.windows(w.len())
+        .any(|window| window.eq_ignore_ascii_case(w))
+}
+
+/// The pinyin initials of a CJK ideograph, as a bitmask of `a` (bit 0) to
+/// `z` (bit 25); 0 when it has none or is not in the table.
+fn pinyin_initials(c: u32) -> u32 {
+    if let Some(i) = c.checked_sub(pinyin::FIRST)
+        && let Some(&set) = pinyin::INDEX.get(i as usize)
+    {
+        return pinyin::SETS[usize::from(set)];
+    }
+    pinyin::OTHERS
+        .iter()
+        .find(|&&(code, _)| code == c)
+        .map_or(0, |&(_, set)| set)
+}
+
+/// Batocera's `containsIgnoreCasePinyin`: whether `what` matches a run of
+/// consecutive characters of `string`, each byte of `what` matching one
+/// character: an ASCII character case-insensitively, a Chinese character
+/// when the byte is the initial of one of its pinyin readings (`zg`
+/// matches `中国`). `false` when `string` is all ASCII.
+///
+/// Lean: the initials are a 21 KB table of set indexes (Batocera builds a
+/// hash map of 20,903 strings at startup), and the search walks the
+/// string instead of building a vector per call.
+pub fn contains_ignore_case_pinyin(string: &str, what: &str) -> bool {
+    if string.is_ascii() {
+        // all chars < 0x80
+        return false;
+    }
+    let matches = |c: char, ch2: u8| -> bool {
+        if c.is_ascii() {
+            return (c as u8).eq_ignore_ascii_case(&ch2);
+        }
+        ch2.is_ascii_alphabetic()
+            && pinyin_initials(c as u32) & (1 << (ch2.to_ascii_lowercase() - b'a')) != 0
+    };
+    string.char_indices().any(|(start, _)| {
+        let mut chars = string[start..].chars();
+        what.bytes()
+            .all(|ch2| chars.next().is_some_and(|c| matches(c, ch2)))
+    })
+}
+
+/// Batocera's `toInteger`: leading spaces, a sign, then decimal digits up
+/// to the end, a `.`, a space or a line break; 0 when any other character
+/// comes first (`"1-4"` is 0, where C's `atoi` gives 1).
+pub fn to_integer(string: &str) -> i32 {
+    let b = string.trim_start_matches(' ').as_bytes();
+    let (neg, digits) = match b.first() {
+        Some(b'-') => (true, &b[1..]),
+        Some(b'+') => (false, &b[1..]),
+        _ => (false, b),
+    };
+    let mut value: i64 = 0;
+    for &c in digits {
+        if matches!(c, b'.' | b' ' | b'\r' | b'\n' | 0) {
+            break;
+        }
+        if !c.is_ascii_digit() {
+            return 0;
+        }
+        value = value.wrapping_mul(10).wrapping_add(i64::from(c - b'0'));
+    }
+    // int64_t returned as int
+    (if neg { value.wrapping_neg() } else { value }) as i32
+}
+
+/// Batocera's `split(s, separator, removeEmptyEntries)`: the pieces of
+/// `string` between the separators, without the empty ones when
+/// `remove_empty`; nothing for an empty string. Borrowed, no allocation.
+pub fn split_entries(
+    string: &str,
+    separator: char,
+    remove_empty: bool,
+) -> impl Iterator<Item = &str> {
+    (!string.is_empty())
+        .then(|| string.split(separator))
+        .into_iter()
+        .flatten()
+        .filter(move |piece| !remove_empty || !piece.is_empty())
+}
+
+/// Batocera's `trim`: strips spaces, tabs and line breaks (ES's [`trim`]
+/// strips spaces and tabs only).
+pub fn trim_whitespace(string: &str) -> &str {
+    string.trim_matches([' ', '\t', '\r', '\n'])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -459,6 +667,117 @@ mod tests {
         let v = vec!["a".to_owned(), String::new(), "b".to_owned()];
         assert_eq!(vector_to_delimited_string(&v, ","), "a,b");
         assert_eq!(vector_to_delimited_string(&[], ","), "");
+    }
+
+    #[test]
+    fn batocera_case_table() {
+        use std::cmp::Ordering::*;
+
+        // tables sorted for the binary searches, and inverse of each other
+        for table in [&unicode_case::UPPER[..], &unicode_case::LOWER[..]] {
+            assert!(table.windows(2).all(|w| w[0].0 < w[1].0));
+        }
+        for &(lower, upper) in &unicode_case::UPPER {
+            assert_eq!(upper_code_point(u32::from(lower)), u32::from(upper));
+            if upper >= 0x80 {
+                assert_eq!(lower_code_point(u32::from(upper)), u32::from(lower));
+            }
+        }
+        assert_eq!(unicode_case::UPPER.len(), 640);
+
+        assert_eq!(to_upper_unicode("été ÿ ı ⓐ ｚ abc"), "ÉTÉ Ÿ I Ⓐ Ｚ ABC");
+        assert_eq!(to_lower_unicode("ÉTÉ Ÿ Ⓐ Ｚ ABC Ǝ"), "été ÿ ⓐ ｚ abc ɘ");
+        // outside the table: unchanged (no full Unicode case mapping)
+        assert_eq!(to_upper_unicode("ǝ ß ﬀ 😀"), "ǝ ß ﬀ 😀");
+
+        assert_eq!(compare_ignore_case("abc", "ABC"), Equal);
+        assert_eq!(compare_ignore_case("été", "ÉTÉ"), Equal);
+        assert_eq!(compare_ignore_case("ab", "abc"), Less);
+        assert_eq!(compare_ignore_case("abc", "AB"), Greater);
+        // by code point after folding: '_' after the letters, as in ES
+        assert_eq!(compare_ignore_case("_x", "z"), Greater);
+        assert_eq!(compare_ignore_case("Zelda", "été"), Less);
+        assert_eq!(compare_ignore_case("", ""), Equal);
+        assert_eq!(compare_ignore_case("a\0b", "A"), Equal);
+        // same order as the folded strings
+        let words = [
+            "Été", "ete", "Ägypten", "zz", "ZZ", "_", "1942", "", "ı", "I",
+        ];
+        for a in words {
+            for b in words {
+                assert_eq!(
+                    compare_ignore_case(a, b),
+                    to_upper_unicode(a).cmp(&to_upper_unicode(b)),
+                    "{a} {b}"
+                );
+            }
+        }
+
+        assert!(starts_with_ignore_case("Super Mario", "super"));
+        assert!(starts_with_ignore_case("ÉTÉ", "été"));
+        assert!(starts_with_ignore_case("abc", "abc"));
+        assert!(starts_with_ignore_case("abc", ""));
+        assert!(!starts_with_ignore_case("ab", "abc"));
+        assert!(!starts_with_ignore_case("abc", "b"));
+    }
+
+    #[test]
+    fn batocera_search() {
+        assert!(contains_ignore_case("Super Mario Bros", "mario"));
+        assert!(contains_ignore_case("Super Mario Bros", "O BRO"));
+        assert!(!contains_ignore_case("Super Mario", "luigi"));
+        // ASCII only: no Unicode case or accent folding
+        assert!(!contains_ignore_case("Pokémon", "POKÉMON"));
+        assert!(!contains_ignore_case("Pokémon", "pokemon"));
+        assert!(contains_ignore_case("Pokémon", "KéM"));
+        // std::search quirk
+        assert!(contains_ignore_case("a", ""));
+        assert!(!contains_ignore_case("", ""));
+
+        // 中 = zhong, 国 = guo, 王 = wang
+        assert!(contains_ignore_case_pinyin("中国", "zg"));
+        assert!(contains_ignore_case_pinyin("超级中国2", "ZG2"));
+        assert!(contains_ignore_case_pinyin("a中国", "AZ"));
+        assert!(!contains_ignore_case_pinyin("中国", "gz"));
+        assert!(!contains_ignore_case_pinyin("中国", "zgx"));
+        assert!(!contains_ignore_case_pinyin("王", "1"));
+        assert!(contains_ignore_case_pinyin("王", "w"));
+        // U+3007 (〇), outside the main range
+        assert!(contains_ignore_case_pinyin("〇", "l"));
+        // all ASCII: never (the plain search handles it)
+        assert!(!contains_ignore_case_pinyin("abc", "a"));
+        assert!(contains_ignore_case_pinyin("中", ""));
+        assert_eq!(pinyin_initials(0x4E00), 1 << (b'y' - b'a'));
+        assert_eq!(pinyin_initials(0x4DFF), 0);
+        assert_eq!(pinyin_initials(0x9FA6), 0);
+        assert_eq!(
+            pinyin_initials(0x4E04),
+            1 << (b's' - b'a'),
+            "repeated initials ('ss')"
+        );
+        assert_eq!(pinyin_initials(0x4E06), 0, "no initials");
+    }
+
+    #[test]
+    fn batocera_numbers_and_split() {
+        assert_eq!(to_integer("12"), 12);
+        assert_eq!(to_integer("  -7"), -7);
+        assert_eq!(to_integer("+3.9"), 3);
+        assert_eq!(to_integer("4 players"), 4);
+        assert_eq!(to_integer("1-4"), 0);
+        assert_eq!(to_integer("abc"), 0);
+        assert_eq!(to_integer(""), 0);
+        assert_eq!(to_integer("5\r\n"), 5);
+
+        let v: Vec<&str> = split_entries("a,,b,", ',', true).collect();
+        assert_eq!(v, ["a", "b"]);
+        let v: Vec<&str> = split_entries("a,,b,", ',', false).collect();
+        assert_eq!(v, ["a", "", "b", ""]);
+        assert_eq!(split_entries("", ',', false).count(), 0);
+        assert_eq!(split_entries(",", ',', true).count(), 0);
+
+        assert_eq!(trim_whitespace(" \r\n\tx y\n"), "x y");
+        assert_eq!(trim(" \nx\n "), "\nx\n");
     }
 
     #[test]
