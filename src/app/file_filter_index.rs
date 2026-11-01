@@ -434,10 +434,11 @@ impl FileFilterIndex {
         self.manage_index_entry(GenreFilter, key, remove);
 
         let key = self.get_indexable_key(game, GenreFilter, true);
-        // ES quirk: the condition is inverted, so the secondary genre is
-        // only "managed" when it is UNKNOWN, which manageIndexEntry
-        // ignores: the first genre of "A/B" is never indexed.
-        if !include_unknown && key == UNKNOWN_LABEL {
+        // ES bug fixed: the condition is inverted, so the secondary genre
+        // was only "managed" when it is UNKNOWN, which manageIndexEntry
+        // ignores: the first genre of "A/B", which showFile() matches as
+        // the secondary key, was never offered in the genre filter.
+        if include_unknown || key != UNKNOWN_LABEL {
             self.manage_index_entry(GenreFilter, key, remove);
         }
     }

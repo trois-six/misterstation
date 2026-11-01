@@ -746,9 +746,14 @@ fn filter_index_and_ui_modes() {
     let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
     {
         let idx = sys.get_index().borrow();
-        assert_eq!(idx.all_index_keys(FilterIndexType::GenreFilter).len(), 1);
+        // ES bug fixed: the first genre of "Platform/Action" is indexed too
+        assert_eq!(idx.all_index_keys(FilterIndexType::GenreFilter).len(), 2);
         assert_eq!(
             idx.all_index_keys(FilterIndexType::GenreFilter)["PLATFORM/ACTION"],
+            1
+        );
+        assert_eq!(
+            idx.all_index_keys(FilterIndexType::GenreFilter)["PLATFORM"],
             1
         );
         assert_eq!(idx.all_index_keys(FilterIndexType::PlayerFilter)["1"], 3);
@@ -787,6 +792,21 @@ fn filter_index_and_ui_modes() {
     );
     assert_eq!(sys.get_displayed_game_count(), 1);
     assert!(!sys.get_index().borrow().show_file(&sub));
+    // the first genre, offered now, shows it as well (secondary key)
+    sys.get_index()
+        .borrow_mut()
+        .set_filter(FilterIndexType::GenreFilter, &["PLATFORM".to_owned()]);
+    assert_eq!(sys.get_displayed_game_count(), 1);
+    // removing the game takes both keys out
+    let b = root.get_children_by_filename()["b.nes"].clone();
+    sys.get_index().borrow_mut().remove_from_index(&b);
+    assert!(
+        sys.get_index()
+            .borrow()
+            .all_index_keys(FilterIndexType::GenreFilter)
+            .is_empty()
+    );
+    sys.get_index().borrow_mut().add_to_index(&b);
 
     // kid mode: kid games only, folders shown when a child is
     assert!(ui_mode_controller::is_ui_mode_full());
