@@ -332,6 +332,54 @@ fn guid_takes_precedence_over_name_when_loading() {
 }
 
 #[test]
+fn guid_without_crc_is_the_last_resort_when_loading() {
+    let _home = test_home_lock();
+    // written by ES built with SDL 2.0.10 (no CRC), under an older name
+    let cfg = "<inputList>\
+        <inputConfig type=\"joystick\" deviceName=\"Microsoft X-Box 360 pad\" deviceGUID=\"030000005e0400008e02000014010000\">\
+        <input name=\"a\" type=\"button\" id=\"3\" value=\"1\" /></inputConfig>\
+        </inputList>";
+    let _dir = home(Some(cfg));
+    let mut other = xbox(1);
+    other.guid = "030003f05e0400008f02000014010000".to_owned();
+    other.name = "Other pad".to_owned();
+    let (source, _log) = FakeSource::new(vec![xbox(0), other], vec![]);
+    init(source);
+    // ES bug fixed: ES matched neither the GUID nor the name
+    assert_eq!(
+        get_input_config_by_device(0)
+            .unwrap()
+            .get_input_by_name("a")
+            .unwrap()
+            .id,
+        3
+    );
+    // another product id stays unconfigured
+    assert!(
+        get_input_config_by_device(1)
+            .unwrap()
+            .get_input_by_name("a")
+            .is_none()
+    );
+    drop(deinit());
+
+    assert!(guid_eq_ignoring_crc(
+        "030003f05e0400008e02000014010000",
+        "030000005e0400008e02000014010000"
+    ));
+    assert!(guid_eq_ignoring_crc(
+        "03004ab1020500000913000010010000",
+        "03000000020500000913000010010000"
+    ));
+    assert!(!guid_eq_ignoring_crc(
+        "030003f05e0400008e02000014010000",
+        "050003f05e0400008e02000014010000"
+    ));
+    assert!(!guid_eq_ignoring_crc("-1", "-1"));
+    assert!(!guid_eq_ignoring_crc("", ""));
+}
+
+#[test]
 fn parse_event_sequences() {
     let _home = test_home_lock();
     let _dir = home(Some(&es_input_cfg()));

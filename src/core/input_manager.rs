@@ -445,6 +445,21 @@ fn load_input_config(config: &InputConfig) -> bool {
         .or_else(|| {
             root.find_child_by_attribute("inputConfig", "deviceName", config.get_device_name())
         })
+        .or_else(|| {
+            // ES bug fixed: SDL 2.26 put a CRC of the device name in GUID
+            // bytes 2-3 and renamed many pads, so a pad configured with an
+            // older SDL matched neither its GUID nor its name and showed as
+            // unconfigured. Last resort: the GUID without the CRC bytes.
+            let guid = config.get_device_guid_string();
+            root.children.iter().position(|n| {
+                n.as_element().is_some_and(|e| {
+                    e.name == "inputConfig"
+                        && e.attributes
+                            .iter()
+                            .any(|a| a.name == "deviceGUID" && guid_eq_ignoring_crc(&a.value, guid))
+                })
+            })
+        })
         .and_then(|i| root.children[i].as_element());
     let Some(config_node) = config_node else {
         return false;
@@ -452,6 +467,18 @@ fn load_input_config(config: &InputConfig) -> bool {
 
     config.load_from_xml(config_node);
     true
+}
+
+/// Whether two SDL joystick GUID strings are equal once the CRC16 of the
+/// device name that SDL 2.26 stores in bytes 2-3 (hex characters 4 to 7)
+/// is ignored on both sides: an older SDL wrote `0000` there.
+pub fn guid_eq_ignoring_crc(a: &str, b: &str) -> bool {
+    const GUID_LEN: usize = 32;
+    const CRC: std::ops::Range<usize> = 4..8;
+    a.len() == GUID_LEN
+        && b.len() == GUID_LEN
+        && a.as_bytes()[..CRC.start] == b.as_bytes()[..CRC.start]
+        && a.as_bytes()[CRC.end..] == b.as_bytes()[CRC.end..]
 }
 
 /// `loadDefaultKBConfig`: used in an "emergency" where no keyboard config

@@ -498,6 +498,41 @@ fn trigger_filters() {
     drop(input_manager::deinit());
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn trigger_filters_ignore_the_guid_crc() {
+    let _lock = test_util::settings_lock();
+    // ES bug fixed: the GUIDs of ES's list, as SDL 2.26 (BigBen, with a
+    // name CRC) and SDL 2.0 (Anbernic, without) report them
+    let _dir = setup(
+        None,
+        vec![
+            pad(
+                0,
+                "Bigben Interactive Bigben Game Pad",
+                "0300a1b26b1400000209000011010000",
+            ),
+            pad(1, "Gamepad", "03000000020500000913000010010000"),
+        ],
+    );
+    let log = Log::default();
+    let bigben = input_manager::get_input_config_by_device(0).unwrap();
+    let gui = push(&bigben, true, &log);
+    tap(&bigben, button(6, 1));
+    assert_eq!(text(&gui, 0), "PRESS ANYTHING");
+    clear_stack();
+
+    let anbernic = input_manager::get_input_config_by_device(1).unwrap();
+    let gui = push(&anbernic, true, &log);
+    tap(&anbernic, Input::new(1, InputType::Button, 8, 1, false));
+    assert_eq!(text(&gui, 0), "PRESS ANYTHING");
+    tap(&anbernic, Input::new(1, InputType::Button, 6, 1, false));
+    assert_eq!(text(&gui, 0), "BUTTON 6");
+
+    clear_stack();
+    drop(input_manager::deinit());
+}
+
 #[test]
 fn layout_and_titles() {
     let _lock = test_util::settings_lock();

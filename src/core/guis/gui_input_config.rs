@@ -681,8 +681,15 @@ impl State {
             || name.contains("PS3 Ga")
             || name.contains("PS(R) Ga")
             // BigBen kid's PS3 gamepad 146b:0902, matched on SDL GUID because its name "Bigben Interactive Bigben Game Pad" may be too generic
-            || config.get_device_guid_string() == "030000006b1400000209000011010000";
-        let is_anbernic = config.get_device_guid_string() == "03004ab1020500000913000010010000"; // Anbernic RG P01 has same issue
+            // ES bug fixed: ES compares whole GUIDs, which differ between
+            // SDL versions by the name CRC of bytes 2-3 (this one never
+            // matches with SDL 2.26 or later, the Anbernic one only with
+            // them); the CRC is ignored on both sides.
+            || input_manager::guid_eq_ignoring_crc(config.get_device_guid_string(), "030000006b1400000209000011010000");
+        let is_anbernic = input_manager::guid_eq_ignoring_crc(
+            config.get_device_guid_string(),
+            "03004ab1020500000913000010010000",
+        ); // Anbernic RG P01 has same issue
 
         if (is_playstation || is_anbernic)
             && input_manager::get_axis_count_by_device(config.get_device_id()) == 6
