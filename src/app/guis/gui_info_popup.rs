@@ -2,6 +2,17 @@
 //! top of the screen (collection edit mode, favorites, ...). It is not on
 //! the GUI stack: it is installed with `window::set_info_popup` and the
 //! window renders it after everything else until its duration is over.
+//!
+//! Batocera addition: the same popup as a stacked toast
+//! ([`GuiInfoPopup::new_notification`], created by
+//! `window::display_notification_message`). The window keeps a list of
+//! them, top first, updates them every frame and lays them out
+//! (`Window::layoutNotificationPopups`). A toast fades in and out in 250 ms
+//! with a cubic ease, its scale following its opacity, and slides up when
+//! the toast above it fades out. Its text uses the menu text color of
+//! Batocera's default menu theme (0x777777FF); RetroPie themes have no menu
+//! theme. Icons are private-use glyphs of the icon font in the message
+//! (U+F011 power, U+F028 music...).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -28,11 +39,50 @@ pub struct GuiInfoPopup {
     grid: Rc<RefCell<ComponentGrid>>,
     frame: Rc<RefCell<NinePatchComponent>>,
     running: bool,
+    /// A Batocera toast (see the module documentation).
+    notification: bool,
+    /// `mFadeOut`: how far the toast has faded out (0 to 1).
+    fade_out: f32,
+}
+
+/// The toast's fade in / fade out time (`FADE_DURATION`).
+const NOTIFICATION_FADE_DURATION: i32 = 250;
+
+/// `ThemeData::getMenuTheme()->Text.color` of Batocera's default menu theme.
+const NOTIFICATION_TEXT_COLOR: u32 = 0x777777FF;
+
+/// `Math::easeOutCubic`.
+fn ease_out_cubic(x: f32) -> f32 {
+    1.0 - (1.0 - x).powi(3)
 }
 
 impl GuiInfoPopup {
     /// `GuiInfoPopup(window, message, duration, fadein = 500, fadeout = 500)`.
     pub fn new(message: &str, duration: i32, fadein: i32, fadeout: i32) -> Self {
+        Self::build(message, duration, fadein, fadeout, 0x444444FF, false)
+    }
+
+    /// Batocera's `GuiInfoPopup(window, message, duration)`: a stacked toast,
+    /// driven by [`GuiComponent::update`].
+    pub fn new_notification(message: &str, duration: i32) -> Self {
+        Self::build(
+            message,
+            duration,
+            NOTIFICATION_FADE_DURATION,
+            NOTIFICATION_FADE_DURATION,
+            NOTIFICATION_TEXT_COLOR,
+            true,
+        )
+    }
+
+    fn build(
+        message: &str,
+        duration: i32,
+        fadein: i32,
+        fadeout: i32,
+        color: u32,
+        notification: bool,
+    ) -> Self {
         let frame = gui_component::make(NinePatchComponent::new(""));
         let max_width = renderer::get_screen_width() as f32 * 0.9;
         let max_height = renderer::get_screen_height() as f32 * 0.2;
@@ -40,7 +90,7 @@ impl GuiInfoPopup {
         let s = gui_component::make(TextComponent::with_text(
             "",
             Font::get(font_size_mini() as i32, Font::get_default_path()),
-            0x444444FF,
+            color,
             Alignment::Center,
         ));
 
@@ -77,6 +127,8 @@ impl GuiInfoPopup {
             grid,
             frame,
             running: true,
+            notification,
+            fade_out: 0.0,
         };
         this.base.set_size_raw(size);
 
@@ -104,9 +156,86 @@ impl GuiInfoPopup {
         this
     }
 
-    /// `mMessage`.
+    /// `mMessage` (`getMessage`).
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    /// `isRunning`.
+    pub fn is_running(&self) -> bool {
+        self.running
+    }
+
+    /// `getFadeOut`.
+    pub fn get_fade_out(&self) -> f32 {
+        self.fade_out
+    }
+
+    /// The toast fades in or out (or has not started): it needs frames.
+    pub fn is_animating(&self, cur_time: i32) -> bool {
+        let elapsed = cur_time.wrapping_sub(self.start_time);
+        self.start_time == 0 || elapsed <= self.fadein || elapsed >= self.duration - self.fadeout
+    }
+
+    /// Milliseconds until the toast starts fading out (0 once it does).
+    pub fn ms_until_fade_out(&self, cur_time: i32) -> i32 {
+        let elapsed = cur_time.wrapping_sub(self.start_time);
+        (self.duration - self.fadeout - elapsed).max(0)
+    }
+
+    /// Batocera's `update`: the toast's fade in / out, as opacity and
+    /// scale.
+    fn update_notification(&mut self) {
+        let cur_time = get_ticks() as i32;
+
+        // we only init the actual time when we first start to render
+        if self.start_time == 0 {
+            self.start_time = cur_time;
+        } else if cur_time.wrapping_sub(self.start_time) > self.duration
+            || cur_time < self.start_time
+        {
+            // If we're past the popup duration, no need to render or if SDL reset : Stop
+            self.running = false;
+            self.fade_out = 1.0;
+            return;
+        }
+
+        // compute fade in effect
+        let elapsed = cur_time.wrapping_sub(self.start_time);
+        let mut alpha = 255;
+
+        if elapsed <= self.fadein {
+            alpha = elapsed * 255 / self.fadein;
+        } else if elapsed >= self.duration - self.fadeout {
+            alpha = (-(elapsed - self.duration) * 255) / self.fadeout;
+            self.fade_out = (255 - alpha) as f32 / 255.0;
+        }
+
+        let alpha = ((ease_out_cubic(alpha as f32 / 255.0) * 255.0) as i32).clamp(0, 255);
+        self.alpha = alpha;
+
+        // ES's NinePatchComponent ignores the opacity: its colors carry it
+        self.grid.borrow_mut().set_opacity(alpha as u8);
+        {
+            let mut frame = self.frame.borrow_mut();
+            frame.set_edge_color(0xFFFFFF00 | u32::from(alpha as u8));
+            frame.set_center_color(0xFFFFFF00 | u32::from(alpha as u8));
+        }
+        self.base.opacity = alpha as u8;
+        self.set_scale(alpha as f32 / 255.0);
+    }
+
+    /// Batocera's `render`.
+    fn render_notification(&mut self) {
+        if !self.running {
+            return;
+        }
+
+        // we use identity as we want to render on a specific window position, not on the view
+        let trans = self.get_transform() * Transform::IDENTITY;
+
+        renderer::set_matrix(&trans);
+        self.base.render_children(&trans);
     }
 
     /// `render(parentTrans)`, shared by both base classes (one C++
@@ -168,7 +297,18 @@ impl GuiComponent for GuiInfoPopup {
         &mut self.base
     }
     fn render(&mut self, _parent_trans: &Transform) {
-        self.render_popup();
+        if self.notification {
+            self.render_notification();
+        } else {
+            self.render_popup();
+        }
+    }
+    fn update(&mut self, delta_time: i32) {
+        self.base.update_self(delta_time);
+        self.base.update_children(delta_time);
+        if self.notification {
+            self.update_notification();
+        }
     }
 }
 
@@ -272,5 +412,68 @@ mod tests {
         set_test_ticks(None);
         // render did nothing: the clock never started
         assert_eq!(p.start_time, 0);
+    }
+
+    /// A toast's (alpha, scale, fade out) after its update at `ticks`, or
+    /// `None` once it stopped.
+    fn toast_at(p: &mut GuiInfoPopup, ticks: u32) -> Option<(i32, f32, f32)> {
+        set_test_ticks(Some(ticks));
+        GuiComponent::update(p, 16);
+        set_test_ticks(None);
+        p.is_running()
+            .then(|| (p.alpha, p.get_scale(), p.get_fade_out()))
+    }
+
+    #[test]
+    fn toasts_fade_and_scale_with_a_cubic_ease() {
+        let _lock = test_util::settings_lock();
+        test_util::screen();
+        let mut p = GuiInfoPopup::new_notification("\u{F011}  REBOOT", 2000);
+        // same layout as ES's popup, Batocera's menu text color
+        let es = GuiInfoPopup::new("\u{F011}  REBOOT", 2000, 500, 500);
+        assert_eq!(p.get_size(), es.get_size());
+        assert_eq!(p.get_position(), es.get_position());
+
+        // the clock starts at the first update
+        assert_eq!(toast_at(&mut p, 10_000), Some((0, 0.0, 0.0)));
+        assert!(p.is_animating(10_000));
+        // 125 ms: linear 127, eased 1 - (1 - 127/255)^3
+        let eased = (ease_out_cubic(127.0 / 255.0) * 255.0) as i32;
+        assert_eq!(
+            toast_at(&mut p, 10_125),
+            Some((eased, eased as f32 / 255.0, 0.0))
+        );
+        assert_eq!(p.grid.borrow().get_opacity(), eased as u8);
+        assert_eq!(toast_at(&mut p, 10_250), Some((255, 1.0, 0.0)));
+        assert!(!p.is_animating(10_300));
+        assert_eq!(p.ms_until_fade_out(10_300), 2000 - 250 - 300);
+        assert_eq!(toast_at(&mut p, 11_000), Some((255, 1.0, 0.0)));
+        // fade out from duration - 250: fade out grows to 1
+        let (alpha, _, fade) = toast_at(&mut p, 11_875).unwrap();
+        let linear = 125 * 255 / 250;
+        assert_eq!(
+            alpha,
+            (ease_out_cubic(linear as f32 / 255.0) * 255.0) as i32
+        );
+        assert_eq!(fade, (255 - linear) as f32 / 255.0);
+        assert!(p.is_animating(11_875));
+        assert_eq!(p.ms_until_fade_out(11_875), 0);
+        // past the duration: stopped, fully faded out
+        assert_eq!(toast_at(&mut p, 12_001), None);
+        assert_eq!(p.get_fade_out(), 1.0);
+    }
+
+    #[test]
+    fn a_stopped_toast_draws_nothing() {
+        let _lock = test_util::settings_lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        let mut p = GuiInfoPopup::new_notification("hello", 2000);
+        toast_at(&mut p, 10_000);
+        toast_at(&mut p, 10_300);
+        GuiComponent::render(&mut p, &Transform::IDENTITY);
+        assert!(!rec.frame().is_empty());
+        toast_at(&mut p, 20_000);
+        GuiComponent::render(&mut p, &Transform::IDENTITY);
+        assert!(rec.frame().is_empty());
     }
 }
