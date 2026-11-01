@@ -135,19 +135,23 @@ fn string_util() {
             es.ok1("str.startswith", &[&s, &t]),
             fmt_b(su::starts_with(&s, &t)),
         );
-        diff.eq(
+        diff.eq_or_deviation(
             format!("endsWith({s:?}, {t:?})"),
             es.ok1("str.endswith", &[&s, &t]),
             fmt_b(su::ends_with(&s, &t)),
+            es_ends_with(&s, &t) != s.ends_with(t.as_str()),
+            "core-utils ES bugs fixed: endsWith compares the first occurrence",
         );
         let w = random_string(&mut rng, 2);
         // ES loops forever when `with` contains `replace` or `replace` is
-        // empty (quirk kept by the port): not a comparable input.
+        // empty (a bug the port fixes): not inputs ES can answer.
         if !t.is_empty() && !w.contains(&t) {
-            diff.eq(
+            diff.eq_or_deviation(
                 format!("replace({s:?}, {t:?}, {w:?})"),
                 es.ok1("str.replace", &[&s, &t, &w]),
                 su::replace(&s, &t, &w),
+                es_replace(&s, &t, &w) != s.replace(&t, &w),
+                "core-utils ES bugs fixed: replace rescans from the start",
             );
         }
         for sort in [false, true] {
@@ -166,7 +170,7 @@ fn string_util() {
                     );
                 }
                 (Response::Exception(e), Ok(o)) if t.is_empty() => diff.record_deviation(
-                    "core-utils: delimited_string_to_vector with empty delimiter",
+                    "core-utils ES bugs fixed: delimitedStringToVector with an empty delimiter throws",
                     format!("({s:?}, \"\"): ES throws {e}, ours {o:?}"),
                 ),
                 (theirs, ours) => {
@@ -236,14 +240,50 @@ fn string_util() {
             Response::Ok(mut v) => v.remove(0),
             Response::Exception(e) => panic!("unicode2Chars threw {e}"),
         };
-        diff.eq(
+        diff.eq_or_deviation(
             format!("unicode2Chars({u:#x})"),
             theirs,
             su::unicode2_chars_bytes(u),
+            u == 0xFFFF,
+            "core-utils ES bugs fixed: unicode2Chars(0xFFFF) is overlong",
         );
     }
 
     diff.finish();
+}
+
+/// ES's `endsWith`: the *first* occurrence of `end` at `size - end.size`
+/// (unsigned).
+fn es_ends_with(string: &str, end: &str) -> bool {
+    let expected = string.len().wrapping_sub(end.len());
+    match string.find(end) {
+        Some(pos) => pos == expected,
+        None => expected == usize::MAX,
+    }
+}
+
+/// ES's `replace`: searches again from the start after each replacement
+/// (only for inputs where it terminates).
+fn es_replace(string: &str, replace: &str, with: &str) -> String {
+    let mut string = string.to_owned();
+    while let Some(pos) = string.find(replace) {
+        string.replace_range(pos..pos + replace.len(), with);
+    }
+    string
+}
+
+/// Whether ES's `removeCommonPath(path, common)` meets the cases the port
+/// fixes: a prefix not ending at a `/`, or the root as common path.
+fn plain_prefix_case(path: &str, common: &str, skip_directory_check: bool) -> bool {
+    let path = fsu::get_generic_path(path);
+    let common = if skip_directory_check || fsu::is_directory(common) {
+        fsu::get_generic_path(common)
+    } else {
+        fsu::get_parent(common)
+    };
+    path.starts_with(&common)
+        && (common.ends_with('/')
+            || !(path.len() == common.len() || path.as_bytes()[common.len()] == b'/'))
 }
 
 // Utils::FileSystem --------------------------------------------------------------
@@ -426,10 +466,12 @@ fn file_system_util() {
             let ours = catch(ours).unwrap_or_else(|e| format!("panic {e}"));
             diff.eq(format!("{cmd}({p:?})"), theirs, ours.into_bytes());
         }
-        diff.eq(
+        diff.eq_or_deviation(
             format!("fs.resolvesymlink({p:?})"),
             bytes(es.call("fs.resolvesymlink", &[p])),
             fsu::resolve_symlink(p).into_bytes(),
+            !fsu::is_symlink(p),
+            "core-utils ES bugs fixed: resolveSymlink of a non-symlink is st_size NULs",
         );
         diff.eq(
             format!("getPathList({p:?})"),
@@ -474,6 +516,8 @@ fn file_system_util() {
                 format!("createRelativePath({p:?}, {q:?}, {allow_home}, {skip})"),
                 theirs,
                 ours.map(|s| vec![s]),
+                plain_prefix_case(p, q, skip)
+                    || (allow_home && plain_prefix_case(p, &fsu::get_home_path(), true)),
             );
         }
         for skip in [false, true] {
@@ -484,6 +528,7 @@ fn file_system_util() {
                 format!("removeCommonPath({p:?}, {q:?}, {skip})"),
                 theirs,
                 ours.map(|(s, c)| vec![s, fmt_b(c)]),
+                plain_prefix_case(p, q, skip),
             );
         }
     }
@@ -554,12 +599,14 @@ type PathQuery<'a> = Box<dyn Fn() -> String + 'a>;
 
 /// Compares a result that ES may produce by throwing (a C++ exception,
 /// i.e. an ES crash) against the port's result or panic; the documented
-/// `removeCommonPath(p, p)` deviation is accepted.
+/// `removeCommonPath(p, p)` deviation is accepted, and the plain prefix
+/// fix when `plain_prefix` says the inputs meet it.
 fn compare_or_crash(
     diff: &mut Diff,
     what: String,
     theirs: Response,
     ours: Result<Vec<String>, String>,
+    plain_prefix: bool,
 ) {
     match (theirs, ours) {
         (Response::Ok(v), Ok(o)) => {
@@ -567,10 +614,16 @@ fn compare_or_crash(
                 .iter()
                 .map(|b| String::from_utf8_lossy(b).into_owned())
                 .collect();
-            diff.eq(what, v, o);
+            diff.eq_or_deviation(
+                what,
+                v,
+                o,
+                plain_prefix,
+                "core-utils ES bugs fixed: removeCommonPath is a plain prefix test",
+            );
         }
         (Response::Exception(e), Ok(o)) => diff.record_deviation(
-            "core-utils: remove_common_path(p, p) returns \"\" where ES throws",
+            "core-utils ES bugs fixed: removeCommonPath(p, p) throws",
             format!("{what}: ES throws {e}, ours {o:?}"),
         ),
         (theirs, ours) => {
@@ -648,15 +701,14 @@ fn time_util() {
     }
     for s in &strings {
         for fmt in &formats[..4] {
-            if reads_past_terminator(s, fmt) {
-                // ES's cursor walks past the string's NUL (undefined
-                // behavior: SSO/heap garbage); not comparable.
-                continue;
-            }
-            diff.eq(
+            // ES's cursor may walk past the string's NUL (undefined
+            // behavior: SSO/heap garbage); the port reads NULs there
+            diff.eq_or_deviation(
                 format!("stringToTime({s:?}, {fmt:?})"),
                 es.ok1("time.stringtotime", &[s, fmt]),
                 tu::string_to_time(s, fmt).to_string(),
+                reads_past_terminator(s, fmt),
+                "core-utils ES bugs fixed: stringToTime reads past the string",
             );
         }
         let ours = tu::DateTime::from_iso_string(s);

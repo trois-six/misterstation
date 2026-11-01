@@ -13,7 +13,6 @@
 //! raw bytes); such entries cannot be opened again through these paths.
 
 use std::collections::HashMap;
-use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
@@ -258,9 +257,9 @@ pub fn get_escaped_path(path: &str) -> String {
 
 /// `getCanonicalPath`: absolute path with `.`/`..` and symlinks resolved.
 ///
-/// ES quirks: a path that does not exist is not made absolute against the
-/// cwd but rooted at `/` (`foo/bar` gives `/foo/bar`); a symlink cycle
-/// loops forever; a symlink whose target cannot be read gives `""`.
+/// ES quirk: a path that does not exist is not made absolute against the
+/// cwd but rooted at `/` (`foo/bar` gives `/foo/bar`). A symlink whose
+/// target cannot be read gives `""`.
 pub fn get_canonical_path(path: &str) -> String {
     // temporary hack for builtin resources
     if path.as_bytes().starts_with(b":/") {
@@ -272,6 +271,13 @@ pub fn get_canonical_path(path: &str) -> String {
     } else {
         get_generic_path(path)
     };
+
+    // ES bug fixed: ES resolves symlinks until none is left, so a symlink
+    // cycle (`a -> b`, `b -> a`, e.g. in a ROM folder) hung it forever.
+    // After MAXSYMLINKS resolutions (the kernel's ELOOP limit) the path is
+    // treated like an unreadable link: `""`.
+    const MAXSYMLINKS: usize = 40;
+    let mut resolutions = 0;
 
     // cleanup path
     let mut scan = true;
@@ -307,7 +313,8 @@ pub fn get_canonical_path(path: &str) -> String {
             if is_symlink(&path) {
                 let resolved = resolve_symlink(&path);
 
-                if resolved.is_empty() {
+                resolutions += 1;
+                if resolved.is_empty() || resolutions > MAXSYMLINKS {
                     return String::new();
                 }
 
@@ -507,10 +514,13 @@ pub fn create_relative_path(
 /// `removeCommonPath`: returns the path with `common` removed and whether
 /// it started with it.
 ///
-/// ES quirks: the test is a plain string prefix test (`/home/pi2/x` with
-/// common `/home/pi` gives `/x`), and one byte after the prefix is always
-/// dropped. When `path == common`, ES calls `substr(length() + 1)` which
-/// throws `std::out_of_range` (crash); here the result is `""`.
+/// ES bugs fixed:
+/// * ES's test is a plain string prefix test, and the byte after the
+///   prefix is always dropped: `/home/pi2/x` with common `/home/pi` gave
+///   `/x` (saved as `.//x` or `~//x`, which resolves to another file), and
+///   `/a` with common `/` gave `""`. The prefix must end at a `/` here.
+/// * When `path == common`, ES calls `substr(length() + 1)`, which throws
+///   `std::out_of_range` (crash); here the result is `""`.
 pub fn remove_common_path(path: &str, common: &str, skip_directory_check: bool) -> (String, bool) {
     let path = get_generic_path(path);
     let common = if skip_directory_check || is_directory(common) {
@@ -521,43 +531,37 @@ pub fn remove_common_path(path: &str, common: &str, skip_directory_check: bool) 
 
     // check if path contains common
     if path.starts_with(common.as_str()) {
-        let start = (common.len() + 1).min(path.len());
-        return (from_bytes(&path.as_bytes()[start..]), true);
+        // `common` is a generic path: only `/` itself ends with a slash
+        let rest = &path.as_bytes()[common.len()..];
+        if common.ends_with('/') {
+            return (from_bytes(rest), true);
+        }
+        if rest.is_empty() || rest[0] == b'/' {
+            let start = (common.len() + 1).min(path.len());
+            return (from_bytes(&path.as_bytes()[start..]), true);
+        }
     }
 
     // it didn't
     (path, false)
 }
 
-/// `resolveSymlink`: the target of the symlink `path`, as a generic path.
+/// `resolveSymlink`: the target of the symlink `path`, as a generic path,
+/// `""` when it cannot be read.
 ///
-/// ES quirk: ES reads the link into a buffer of `lstat`'s `st_size` bytes,
-/// so for a path that is not a symlink (or a `/proc` link, whose size is
-/// 0) the result is `st_size` NUL characters (`""` for size 0), and `""`
-/// when `lstat` fails.
+/// ES bug fixed: ES reads the link into a buffer of `lstat`'s `st_size`
+/// bytes and returns that buffer whatever `readlink` did, so a path that is
+/// not a symlink gave `st_size` NUL characters, and a `/proc` link (size 0)
+/// gave `""`. Here `readlink`'s own result is used.
 pub fn resolve_symlink(path: &str) -> String {
     let path = get_generic_path(path);
-    let mut resolved = String::new();
 
-    // check if lstat64 succeeded
-    if let Ok(info) = std::fs::symlink_metadata(&path) {
-        let mut buffer = vec![0u8; info.len() as usize];
-        let read = match CString::new(path.as_bytes()) {
-            // SAFETY: `c_path` is NUL terminated and `buffer` is writable for
-            // its length.
-            Ok(c_path) => unsafe {
-                libc::readlink(c_path.as_ptr(), buffer.as_mut_ptr().cast(), buffer.len())
-            },
-            Err(_) => -1,
-        };
-        resolved = from_bytes(&buffer);
-        if read > 0 {
-            resolved = get_generic_path(&resolved);
+    match std::fs::read_link(&path) {
+        Ok(target) if !target.as_os_str().is_empty() => {
+            get_generic_path(&from_bytes(target.as_os_str().as_bytes()))
         }
+        _ => String::new(),
     }
-
-    // return resolved path
-    resolved
 }
 
 /// `removeFile`: `true` if the file was removed or did not exist.
@@ -664,8 +668,9 @@ pub fn is_hidden(path: &str) -> bool {
 
 /// `isExecutable`: regular file with any execute bit.
 ///
-/// ES quirk: the type test is `(st_mode & S_IFREG) == S_IFREG`, which
-/// sockets (`S_IFSOCK` contains the `S_IFREG` bit) also pass.
+/// ES bug fixed: ES's type test is `(st_mode & S_IFREG) == S_IFREG`, which
+/// sockets (`S_IFSOCK` contains the `S_IFREG` bit) also passed; the type
+/// is compared whole (`S_ISREG`), as its comment intends.
 pub fn is_executable(path: &str) -> bool {
     // regular files and executables, but not setuid, setgid, shared text
     const MASK: u32 = libc::S_IFREG;
@@ -674,7 +679,7 @@ pub fn is_executable(path: &str) -> bool {
     // check if stat64 succeeded
     match std::fs::metadata(get_generic_path(path)) {
         // check for mask attributes
-        Ok(info) => (info.mode() & MASK) == MASK && (info.mode() & MASK_EXEC) != 0,
+        Ok(info) => (info.mode() & libc::S_IFMT) == MASK && (info.mode() & MASK_EXEC) != 0,
         Err(_) => false,
     }
 }
@@ -920,10 +925,22 @@ mod tests {
             create_relative_path("/home/test/a.sfc", base, true, true),
             "~/a.sfc"
         );
-        // ES quirk: plain prefix test
+        // ES bug fixed: plain prefix test (".//a" in ES)
         assert_eq!(
             create_relative_path("/roms/snes2/a", "/roms/snes", false, true),
-            ".//a"
+            "/roms/snes2/a"
+        );
+        assert_eq!(
+            create_relative_path("/home/test2/a.sfc", base, true, true),
+            "/home/test2/a.sfc"
+        );
+        assert_eq!(
+            remove_common_path("/a/b", "/", true),
+            ("a/b".to_owned(), true)
+        );
+        assert_eq!(
+            remove_common_path("/ab/c", "/a", true),
+            ("/ab/c".to_owned(), false)
         );
         assert_eq!(
             remove_common_path("/a/b", "/a/b", true),
@@ -977,9 +994,17 @@ mod tests {
         assert!(is_symlink(&format!("{root}/abs")));
         assert!(!is_symlink(&format!("{root}/real")));
         assert_eq!(resolve_symlink(&format!("{root}/rel")), "real/sub");
-        // ES quirk: not a symlink -> st_size NULs
-        assert_eq!(resolve_symlink(&format!("{root}/real/sub/file")), "\0");
+        // ES bug fixed: not a symlink gave st_size NULs
+        assert_eq!(resolve_symlink(&format!("{root}/real/sub/file")), "");
         assert_eq!(resolve_symlink(&format!("{root}/missing")), "");
+        // ES bug fixed: a /proc link (size 0) gave ""
+        assert!(is_absolute(&resolve_symlink("/proc/self/exe")));
+
+        // ES bug fixed: a symlink cycle hung ES
+        symlink(format!("{root}/loop_b"), format!("{root}/loop_a")).unwrap();
+        symlink("loop_a", format!("{root}/loop_b")).unwrap();
+        assert_eq!(get_canonical_path(&format!("{root}/loop_a")), "");
+        assert_eq!(get_canonical_path(&format!("{root}/loop_b/x")), "");
     }
 
     #[test]
@@ -1031,6 +1056,11 @@ mod tests {
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o744)).unwrap();
         assert!(is_executable(&file));
         assert!(!is_executable(&deep));
+        // ES bug fixed: a socket (with execute bits) passed the type test
+        let socket = format!("{root}/s.sock");
+        let _listener = std::os::unix::net::UnixListener::bind(&socket).unwrap();
+        std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(!is_executable(&socket));
 
         let other = format!("{root}/g");
         std::fs::write(&other, b"").unwrap();

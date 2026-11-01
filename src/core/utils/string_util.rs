@@ -80,9 +80,9 @@ pub fn unicode2_chars_bytes(unicode: u32) -> Vec<u8> {
         // two byte character
         result.push((((unicode >> 6) & 0xFF) | 0xC0) as u8);
         result.push(((unicode & 0x3F) | 0x80) as u8);
-    } else if unicode < 0xFFFF {
-        // ES quirk: U+FFFF itself falls through to the four byte branch
-        // (overlong encoding).
+    } else if unicode <= 0xFFFF {
+        // ES bug fixed: ES tests `< 0xFFFF`, so U+FFFF fell through to the
+        // four byte branch (an overlong, invalid encoding).
         // three byte character
         result.push((((unicode >> 12) & 0xFF) | 0xE0) as u8);
         result.push((((unicode >> 6) & 0x3F) | 0x80) as u8);
@@ -102,8 +102,8 @@ pub fn unicode2_chars_bytes(unicode: u32) -> Vec<u8> {
 }
 
 /// `unicode2Chars`. A Rust `String` must be valid UTF-8: the code points
-/// for which ES emits invalid bytes (surrogates, U+FFFF, > U+10FFFF) come
-/// out as U+FFFD; every valid scalar value is encoded exactly like ES.
+/// for which ES emits invalid bytes (surrogates, > U+10FFFF) come out as
+/// U+FFFD; every valid scalar value is encoded exactly like ES.
 pub fn unicode2_chars(unicode: u32) -> String {
     from_bytes(unicode2_chars_bytes(unicode))
 }
@@ -177,28 +177,17 @@ pub fn trim(string: &str) -> String {
 
 /// `replace`: replaces every occurrence of `replace` with `with`.
 ///
-/// ES quirk: ES searches again from the start of the string after every
-/// replacement, so text produced by a replacement can match again
-/// (`replace("aab", "ab", "b")` is `"b"`, not `"ab"`), and the call never
-/// returns when `with` contains `replace` or `replace` is empty. Both are
-/// kept. A new match can only start less than `replace.len()` bytes before
-/// the previous replacement, so the search resumes there: same result as
-/// ES without rescanning the untouched prefix.
+/// ES bug fixed: ES searches again from the start of the string after
+/// every replacement, so the call never returned when `with` contains
+/// `replace` (a ROM path containing `%ROM%` hung the game launch) or
+/// `replace` is empty, and text produced by a replacement matched again
+/// (`replace("aab", "ab", "b")` was `"b"`). Occurrences are replaced once,
+/// left to right; an empty `replace` changes nothing.
 pub fn replace(string: &str, replace: &str, with: &str) -> String {
-    let mut string = string.to_owned();
-    let mut from = 0;
-
-    while let Some(found) = string[from..].find(replace) {
-        let pos = from + found;
-        string.replace_range(pos..pos + replace.len(), with);
-        // resume where a match overlapping the inserted text could start
-        from = pos.saturating_sub(replace.len().saturating_sub(1));
-        while !string.is_char_boundary(from) {
-            from -= 1;
-        }
+    if replace.is_empty() {
+        return string.to_owned();
     }
-
-    string
+    string.replace(replace, with)
 }
 
 /// `startsWith` (`_string.find(_start) == 0`).
@@ -208,18 +197,14 @@ pub fn starts_with(string: &str, start: &str) -> bool {
 
 /// `endsWith`.
 ///
-/// ES quirk: ES compares the position of the *first* occurrence of `end`
-/// with `size() - end.size()` (unsigned), so:
-/// * `ends_with("abab", "ab")` is `false` (first match at 0);
-/// * `ends_with("x", "")` is `false` for any non-empty string;
-/// * `ends_with(s, e)` is `true` when `e` is exactly one byte longer than
-///   `s` and not found (`npos == size_t(-1)`).
+/// ES bug fixed: ES compares the position of the *first* occurrence of
+/// `end` with `size() - end.size()` (unsigned), so `"custom-a.cfg.cfg"`
+/// did not end with `".cfg"` (that custom collection was ignored),
+/// `ends_with("x", "")` was `false`, and a suffix one byte longer than the
+/// string, not found, "matched" (`npos == size_t(-1)`). This is a plain
+/// suffix test.
 pub fn ends_with(string: &str, end: &str) -> bool {
-    let expected = string.len().wrapping_sub(end.len());
-    match string.find(end) {
-        Some(pos) => pos == expected,
-        None => usize::MAX == expected,
-    }
+    string.ends_with(end)
 }
 
 /// `removeParenthesis`: removes every `(...)` and `[...]` group (innermost
@@ -348,8 +333,9 @@ mod tests {
             assert_eq!(chars2_unicode(&s, &mut cursor), cp);
             assert_eq!(cursor, bytes.len());
         }
-        // ES quirk: U+FFFF is written with the four byte form
-        assert_eq!(unicode2_chars_bytes(0xFFFF), vec![0xF0, 0x8F, 0xBF, 0xBF]);
+        // ES bug fixed: ES wrote U+FFFF with the four byte form
+        assert_eq!(unicode2_chars_bytes(0xFFFF), vec![0xEF, 0xBF, 0xBF]);
+        assert_eq!(unicode2_chars(0xFFFF), "\u{FFFF}");
         assert_eq!(unicode2_chars(0x200000), "?");
     }
 
@@ -397,7 +383,14 @@ mod tests {
 
     #[test]
     fn replace_rescans_from_start() {
-        assert_eq!(replace("aab", "ab", "b"), "b");
+        // ES bug fixed: ES rescanned ("b"), and looped forever on the next
+        // two
+        assert_eq!(replace("aab", "ab", "b"), "ab");
+        assert_eq!(
+            replace("%ROM%", "%ROM%", "/roms/%ROM%.nes"),
+            "/roms/%ROM%.nes"
+        );
+        assert_eq!(replace("abc", "", "x"), "abc");
         assert_eq!(replace("a b c", " ", "%20"), "a%20b%20c");
         assert_eq!(replace("%ROM% %ROM%", "%ROM%", "x"), "x x");
         assert_eq!(replace("abc", "d", "e"), "abc");
@@ -412,12 +405,13 @@ mod tests {
         assert!(ends_with("abc", "bc"));
         assert!(ends_with("abc", "abc"));
         assert!(!ends_with("abc", "ab"));
-        // ES quirks
-        assert!(!ends_with("abab", "ab"));
-        assert!(!ends_with("x", ""));
+        // ES bugs fixed: first occurrence compared, unsigned wrap
+        assert!(ends_with("abab", "ab"));
+        assert!(ends_with("custom-a.cfg.cfg", ".cfg"));
+        assert!(ends_with("x", ""));
         assert!(ends_with("", ""));
-        assert!(ends_with("ab", "abc"));
-        assert!(ends_with("ab", "xyz"));
+        assert!(!ends_with("ab", "abc"));
+        assert!(!ends_with("ab", "xyz"));
         assert!(!ends_with("ab", "wxyz"));
     }
 
