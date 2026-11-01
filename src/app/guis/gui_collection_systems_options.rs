@@ -1,5 +1,6 @@
 //! Port of `es-app/src/guis/GuiCollectionSystemsOptions.{h,cpp}`: the
-//! "GAME COLLECTION SETTINGS" menu.
+//! "GAME COLLECTION SETTINGS" menu, with Batocera's entries (features
+//! C10, C13, D25, D28, D29).
 //!
 //! ES's lambdas capture `this` and use its members when they run (from a
 //! row of this menu, from the theme folder menu or from the name popup).
@@ -7,20 +8,52 @@
 //! through a `Weak` from the closures. ES's `mSystem` member is never set
 //! nor used and is not ported.
 //!
-//! What the menu shows comes from the collection manager; it is read once
-//! into a [`ManagerData`] before the menu is built (ES reads the same
-//! getters while building it, with nothing changing in between).
+//! What the menu shows comes from the collection manager and the systems;
+//! it is read once into a [`ManagerData`] before the menu is built (ES
+//! reads the same getters while building it, with nothing changing in
+//! between).
+//!
+//! # Batocera's entries
+//!
+//! The menu keeps ES's look, input and options (random collection,
+//! system name and parenthesis in collections, double press, screensaver
+//! collection, sort all systems); Batocera's reorganized screen adds, in
+//! Batocera's order and under its group headers (shown only when the
+//! theme styles them):
+//!
+//! * COLLECTIONS TO DISPLAY: the systems displayed (D28, `HiddenSystems`),
+//!   the automatic collections, those per genre (C3) and per arcade board
+//!   with games (C4), the editable and dynamic custom collections (C5),
+//!   the grouped systems (D25, `<system>.ungroup`);
+//! * CREATE CUSTOM COLLECTION: an editable or a dynamic collection, named
+//!   or from a theme folder or a `collections.info` entry (C10);
+//! * OPTIONS: SORT SYSTEMS (C11), GROUP CUSTOM COLLECTIONS (C9), the games
+//!   of hidden systems in collections, SHOW EMPTY SYSTEMS (D29), DON'T
+//!   SHOW GROUPS WITH ONLY ONE SYSTEM.
+//!
+//! Batocera's option lists have group headers inside their popups; ES's
+//! `OptionListComponent` has none, so each Batocera group is a list of
+//! its own (automatic, per genre, per arcade board; editable, dynamic).
+//!
+//! Changing the systems displayed, the grouping, the games of hidden
+//! systems, the empty systems or the single-system groups reloads the
+//! systems (Batocera's `reloadSystems`); the collection settings refresh
+//! the collections as ES does.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::{Rc, Weak};
 
 use super::gui_info_popup::GuiInfoPopup;
 use super::gui_random_collection_options::GuiRandomCollectionOptions;
 use super::gui_settings::{GuiSettings, delete_gui, delete_guis_above_view_controller};
-use crate::app::collection_system_manager::{self, CollectionSystemData};
-use crate::app::system_data;
-use crate::app::views::view_controller;
+use crate::app::collection_system_manager::{
+    self, CollectionSystemData, CollectionSystemDecl, CollectionSystemType,
+};
+use crate::app::file_data::FileType;
+use crate::app::file_filter_index::CollectionFilter;
+use crate::app::platform_id::PlatformId;
+use crate::app::system_data::{self, SystemData};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::menu_component::{MenuComponent, make_arrow};
 use crate::core::components::option_list_component::OptionListComponent;
@@ -39,23 +72,70 @@ use crate::core::window;
 /// `std::shared_ptr< OptionListComponent<std::string> >`.
 type StringList = Rc<RefCell<OptionListComponent<String>>>;
 
-/// What the menu reads from `CollectionSystemManager::get()`.
+/// A switch row.
+type SwitchRef = Rc<RefCell<SwitchComponent>>;
+
+/// A game system of the SYSTEMS DISPLAYED list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SystemEntry {
+    pub name: String,
+    pub full_name: String,
+}
+
+/// A group of the GROUPED SYSTEMS list (D25).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct GroupEntry {
+    /// The group's name.
+    pub name: String,
+    /// Its label: the group system's full name, else its name, upper
+    /// case.
+    pub label: String,
+    /// Its systems (the group itself excepted): name, label, grouped.
+    pub systems: Vec<(String, String, bool)>,
+    /// Every system of the group (`getGroupChildSystemNames`), for the
+    /// save.
+    pub all_systems: Vec<String>,
+}
+
+/// What the menu reads from `CollectionSystemManager::get()` and the
+/// systems.
 pub(crate) struct ManagerData {
-    /// `getAutoCollectionSystems()`.
-    pub auto_systems: BTreeMap<String, CollectionSystemData>,
+    /// Every automatic collection declaration and whether it is enabled
+    /// (`getAutoCollectionSystems()` with Batocera's genre and arcade
+    /// board collections).
+    pub auto_decls: Vec<(CollectionSystemDecl, bool)>,
+    /// The arcade boards (`arcadesystemname`) of the games of the arcade
+    /// systems: an arcade board collection is listed only when it has
+    /// games (Batocera).
+    pub arcade_boards: BTreeSet<String>,
     /// `getCustomCollectionSystems()`.
     pub custom_systems: BTreeMap<String, CollectionSystemData>,
+    /// The dynamic ones among them (Batocera's `filteredIndex`).
+    pub dynamic: BTreeSet<String>,
     /// `getEditingCollection()` when `isEditing()`.
     pub editing: Option<String>,
     /// `getUnusedSystemsFromTheme()`, read when not editing.
     pub unused_folders: Vec<String>,
+    /// The game systems (`sSystemVector` without the collections).
+    pub systems: Vec<SystemEntry>,
+    /// `HiddenSystems`.
+    pub hidden_systems: Vec<String>,
+    /// The groups of systems.
+    pub groups: Vec<GroupEntry>,
+    /// `SystemData::IsManufacturerSupported`.
+    pub manufacturer_supported: bool,
 }
 
 impl ManagerData {
-    /// Reads the collection manager.
+    /// Reads the collection manager and the systems.
     fn get() -> Self {
-        let auto_systems = collection_system_manager::get_auto_collection_systems();
+        let auto_decls = collection_system_manager::get_auto_collection_decls();
         let custom_systems = collection_system_manager::get_custom_collection_systems();
+        let dynamic = custom_systems
+            .keys()
+            .filter(|n| collection_system_manager::is_dynamic_collection(n))
+            .cloned()
+            .collect();
         let (editing, unused_folders) = if collection_system_manager::is_editing() {
             (
                 Some(collection_system_manager::get_editing_collection()),
@@ -67,27 +147,163 @@ impl ManagerData {
                 collection_system_manager::get_unused_systems_from_theme(),
             )
         };
+
+        let systems_vector = system_data::system_vector();
+        let systems = systems_vector
+            .iter()
+            .filter(|s| !s.is_collection())
+            .map(|s| SystemEntry {
+                name: s.get_name().to_owned(),
+                full_name: s.get_full_name().to_owned(),
+            })
+            .collect();
+
+        // the boards only matter when there are arcade board collections:
+        // one pass over the games of the arcade systems
+        let mut arcade_boards = BTreeSet::new();
+        if auto_decls
+            .iter()
+            .any(|(d, _)| d.r#type.is_arcade_sub_system())
+        {
+            for sys in systems_vector.iter().filter(|s| {
+                s.is_game_system() && !s.is_collection() && s.has_platform_id(PlatformId::Arcade)
+            }) {
+                for game in sys
+                    .get_root_folder()
+                    .get_files_recursive(FileType::Game.mask(), false)
+                {
+                    let md = game.metadata.borrow();
+                    let board = md.get("arcadesystemname");
+                    if !board.is_empty() && !arcade_boards.contains(board) {
+                        arcade_boards.insert(board.to_owned());
+                    }
+                }
+            }
+        }
+
         Self {
-            auto_systems,
+            auto_decls,
+            arcade_boards,
             custom_systems,
+            dynamic,
             editing,
             unused_folders,
+            systems,
+            hidden_systems: system_data::hidden_systems(),
+            groups: read_groups(),
+            manufacturer_supported: system_data::is_manufacturer_supported(),
         }
     }
+}
+
+/// The groups of systems as Batocera's GROUPED SYSTEMS lists them: sorted,
+/// their systems sorted, a group of one system without a system of its
+/// own left out with `HideUniqueGroups`.
+fn read_groups() -> Vec<GroupEntry> {
+    let mut group_names = SystemData::get_all_group_names();
+    group_names.sort();
+
+    let find = |name: &str| {
+        system_data::system_vector()
+            .into_iter()
+            .find(|s| s.get_name() == name)
+    };
+
+    let mut groups = Vec::new();
+    for group_name in group_names {
+        let mut system_names = SystemData::get_group_child_system_names(&group_name);
+        system_names.sort();
+
+        let group_sys = find(&group_name);
+
+        // Don't group if system count is only 1 ?
+        if settings::get_bool_or("HideUniqueGroups", true) {
+            let count = system_names.iter().filter(|n| **n != group_name).count();
+            if count == 1 && group_sys.is_none() {
+                continue;
+            }
+        }
+
+        let label = string_util::to_upper(
+            group_sys
+                .as_ref()
+                .map_or(group_name.as_str(), |s| s.get_full_name()),
+        );
+
+        let group_ungrouped = ungroup(&group_name);
+        let systems = system_names
+            .iter()
+            .filter(|n| **n != group_name)
+            .map(|n| {
+                let checked = !group_ungrouped && !ungroup(n);
+                let label = find(n).map_or_else(|| n.clone(), |s| s.get_full_name().to_owned());
+                (n.clone(), label, checked)
+            })
+            .collect();
+
+        groups.push(GroupEntry {
+            name: group_name,
+            label,
+            systems,
+            all_systems: system_names,
+        });
+    }
+    groups
+}
+
+/// `<name>.ungroup`.
+fn ungroup(name: &str) -> bool {
+    settings::get_bool_or(&format!("{name}.ungroup"), false)
 }
 
 /// The members the closures use.
 struct State {
     /// `this`, for `delete this`.
     id: ComponentId,
-    auto_option_list: StringList,
+    /// SYSTEMS DISPLAYED and the systems it lists.
+    displayed_systems: StringList,
+    systems: Vec<String>,
+    /// `autoOptionList`: the automatic, per-genre and per-arcade-board
+    /// lists.
+    auto_option_lists: Vec<StringList>,
+    /// `customOptionList`: the editable collections.
     custom_option_list: StringList,
+    /// The dynamic collections (Batocera's second group of
+    /// `customOptionList`).
+    dynamic_option_list: Option<StringList>,
+    /// GROUPED SYSTEMS and its groups.
+    grouped_systems: Option<(StringList, Vec<GroupEntry>)>,
+    sort_systems: StringList,
+    group_custom_collections: StringList,
+    /// The value GROUP CUSTOM COLLECTIONS showed when the menu opened.
+    group_custom_collections_shown: String,
     default_screen_saver_collection: StringList,
-    sort_all_systems_switch: Rc<RefCell<SwitchComponent>>,
-    bundle_custom_collections: Rc<RefCell<SwitchComponent>>,
-    toggle_system_name_in_collections: Rc<RefCell<SwitchComponent>>,
-    toggle_parenthesis_in_collections: Rc<RefCell<SwitchComponent>>,
-    double_press_to_remove_favs: Rc<RefCell<SwitchComponent>>,
+    sort_all_systems_switch: SwitchRef,
+    toggle_system_name_in_collections: SwitchRef,
+    toggle_parenthesis_in_collections: SwitchRef,
+    hidden_systems_show_games: SwitchRef,
+    load_empty_systems: SwitchRef,
+    hide_unique_groups: SwitchRef,
+    double_press_to_remove_favs: SwitchRef,
+}
+
+impl State {
+    /// The automatic collections selected, in the lists' order.
+    fn auto_selected(&self) -> Vec<String> {
+        self.auto_option_lists
+            .iter()
+            .flat_map(|l| l.borrow().get_selected_objects())
+            .collect()
+    }
+
+    /// The custom collections selected: editable, then dynamic.
+    fn custom_selected(&self) -> Vec<String> {
+        let mut selected = self.custom_option_list.borrow().get_selected_objects();
+        if let Some(list) = &self.dynamic_option_list {
+            selected.extend(list.borrow().get_selected_objects());
+        }
+        selected
+    }
 }
 
 /// `class GuiCollectionSystemsOptions`.
@@ -104,10 +320,42 @@ fn font_medium() -> Rc<Font> {
 }
 
 /// `std::make_shared<SwitchComponent>(mWindow)` set to the `setting`.
-fn switch_for(setting: &str) -> Rc<RefCell<SwitchComponent>> {
+fn switch_for(setting: &str) -> SwitchRef {
+    switch_with(settings::get_bool(setting))
+}
+
+/// A switch set to `state`.
+fn switch_with(state: bool) -> SwitchRef {
     let switch = gui_component::make(SwitchComponent::new(false));
-    switch.borrow_mut().set_state(settings::get_bool(setting));
+    switch.borrow_mut().set_state(state);
     switch
+}
+
+/// A multi-select list of `(label, value, selected)`.
+fn multi_list<'a>(
+    title: &str,
+    entries: impl IntoIterator<Item = (&'a str, String, bool)>,
+) -> StringList {
+    let list = OptionListComponent::<String>::new(title, true);
+    for (label, value, selected) in entries {
+        list.borrow_mut().add(label, value, selected);
+    }
+    list
+}
+
+/// A list of `(label, value)` with `value` selected (the first one when
+/// none is).
+fn single_list(title: &str, entries: &[(&str, &str)], value: &str) -> StringList {
+    let list = OptionListComponent::<String>::new(title, false);
+    let has_selection = entries.iter().any(|(_, v)| *v == value);
+    for (i, (label, v)) in entries.iter().enumerate() {
+        list.borrow_mut().add(
+            label,
+            (*v).to_owned(),
+            *v == value || (!has_selection && i == 0),
+        );
+    }
+    list
 }
 
 impl GuiCollectionSystemsOptions {
@@ -144,9 +392,41 @@ fn initialize_menu(
     weak: &Weak<State>,
     data: ManagerData,
 ) -> State {
+    menu.borrow_mut()
+        .add_group("COLLECTIONS TO DISPLAY", false, true);
+
+    // SYSTEMS DISPLAYED (Batocera, D28)
+    let displayed_systems = multi_list(
+        "SYSTEMS DISPLAYED",
+        data.systems.iter().map(|s| {
+            (
+                s.full_name.as_str(),
+                s.name.clone(),
+                !data.hidden_systems.contains(&s.name),
+            )
+        }),
+    );
+    menu.borrow_mut()
+        .add_with_label("SYSTEMS DISPLAYED", displayed_systems.clone(), false, true);
+
     // get collections
-    let (auto_option_list, custom_option_list) =
-        add_systems_to_menu(menu, &data.auto_systems, &data.custom_systems);
+    let (auto_option_lists, custom_option_list, dynamic_option_list) =
+        add_systems_to_menu(menu, &data);
+
+    // GROUPED SYSTEMS (Batocera, D25)
+    let grouped_systems = (!data.groups.is_empty()).then(|| {
+        let list = multi_list(
+            "GROUPED SYSTEMS",
+            data.groups.iter().flat_map(|g| {
+                g.systems
+                    .iter()
+                    .map(move |(name, label, checked)| (label.as_str(), name.clone(), *checked))
+            }),
+        );
+        menu.borrow_mut()
+            .add_with_label("GROUPED SYSTEMS", list.clone(), false, true);
+        (list, data.groups.clone())
+    });
 
     // manage random collection
     add_entry(
@@ -157,8 +437,11 @@ fn initialize_menu(
         open_random_collection_settings,
     );
 
-    let mut row = ComponentListRow::new();
+    menu.borrow_mut()
+        .add_group("CREATE CUSTOM COLLECTION", false, true);
+
     if let Some(editing) = &data.editing {
+        let mut row = ComponentListRow::new();
         row.add_element(
             gui_component::make(TextComponent::with_text(
                 &format!(
@@ -180,94 +463,59 @@ fn initialize_menu(
         });
         menu.borrow_mut().add_row(&row, false);
     } else {
-        // add "Create New Custom Collection from Theme"
-        let unused_folders = data.unused_folders;
-        if !unused_folders.is_empty() {
+        let unused_folders = Rc::new(data.unused_folders);
+        for (label, dynamic) in [
+            ("CREATE NEW EDITABLE COLLECTION", false),
+            ("CREATE NEW DYNAMIC COLLECTION", true),
+        ] {
             let weak = weak.clone();
-            add_entry(
-                menu,
-                "CREATE NEW CUSTOM COLLECTION FROM THEME",
-                0x777777FF,
-                true,
-                move || {
-                    let mut s = GuiSettings::new("SELECT THEME FOLDER");
-                    // ES quirk: created and never used
-                    let _folder_themes =
-                        OptionListComponent::<String>::new("SELECT THEME FOLDER", true);
-
-                    // add Custom Systems
-                    for name in &unused_folders {
-                        let mut row = ComponentListRow::new();
-                        let name = name.clone();
-
-                        let weak = weak.clone();
-                        let collection_name = name.clone();
-                        row.make_accept_input_handler(move || {
-                            if let Some(state) = weak.upgrade() {
-                                create_collection(&state, &collection_name);
-                            }
-                        });
-
-                        let theme_folder = gui_component::make(TextComponent::with_text(
-                            &string_util::to_upper(&name),
-                            Font::get(font_size_small() as i32, Font::get_default_path()),
-                            0x777777FF,
-                            Alignment::Left,
-                        ));
-                        row.add_element(theme_folder, true, true);
-                        s.add_row(&row);
-                    }
-                    window::push_gui(gui_component::make(s));
-                },
-            );
+            let unused_folders = unused_folders.clone();
+            add_entry(menu, label, 0x777777FF, true, move || {
+                create_custom_collection(&weak, &unused_folders, label, dynamic);
+            });
         }
-
-        row.add_element(
-            gui_component::make(TextComponent::with_text(
-                "CREATE NEW CUSTOM COLLECTION",
-                font_medium(),
-                0x777777FF,
-                Alignment::Left,
-            )),
-            true,
-            true,
-        );
-        let create_custom_collection = {
-            let weak = weak.clone();
-            Rc::new(move |new_val: &str| {
-                let name = new_val.to_owned();
-                // we need to store the first Gui and remove it, as it'll be deleted by the actual Gui
-                if let Some(top_gui) = window::peek_gui_id() {
-                    window::remove_gui(top_gui);
-                }
-                if let Some(state) = weak.upgrade() {
-                    create_collection(&state, &name);
-                }
-            })
-        };
-        row.make_accept_input_handler(move || {
-            window::push_gui(gui_component::make(GuiTextEditPopup::new(
-                "New Collection Name",
-                "",
-                create_custom_collection.clone(),
-                false,
-            )));
-        });
-        menu.borrow_mut().add_row(&row, false);
     }
 
-    let bundle_custom_collections = switch_for("UseCustomCollectionsSystem");
-    menu.borrow_mut().add_with_label(
-        "GROUP UNTHEMED CUSTOM COLLECTIONS",
-        bundle_custom_collections.clone(),
-        false,
-        true,
+    menu.borrow_mut().add_group("OPTIONS", false, true);
+
+    // SORT SYSTEMS (Batocera, C11)
+    let mut sort_entries = vec![("NO", ""), ("ALPHABETICALLY", "alpha")];
+    if data.manufacturer_supported {
+        sort_entries.extend([
+            ("BY MANUFACTURER", "manufacturer"),
+            ("BY HARDWARE TYPE THEN ALPHABETICALLY", "hardware"),
+            ("BY HARDWARE TYPE THEN YEAR", "hardware-year"),
+            ("BY MANUFACTURER AND TYPE", "subgroup"),
+            ("BY RELEASE YEAR", "releaseDate"),
+        ]);
+    }
+    let sort_systems = single_list(
+        "SORT COLLECTIONS AND SYSTEMS",
+        &sort_entries,
+        &settings::get_string("SortSystems"),
     );
+    menu.borrow_mut()
+        .add_with_label("SORT SYSTEMS", sort_systems.clone(), false, true);
 
     let sort_all_systems_switch = switch_for("SortAllSystems");
     menu.borrow_mut().add_with_label(
         "SORT CUSTOM COLLECTIONS AND SYSTEMS",
         sort_all_systems_switch.clone(),
+        false,
+        true,
+    );
+
+    // GROUP CUSTOM COLLECTIONS (Batocera, C9): replaces ES's GROUP
+    // UNTHEMED CUSTOM COLLECTIONS switch, whose "off" it shows as NEVER
+    let group_custom_collections_shown = group_custom_collections_value();
+    let group_custom_collections = single_list(
+        "GROUP CUSTOM COLLECTIONS",
+        &[("UNTHEMED", ""), ("NEVER", "false"), ("ALWAYS", "true")],
+        &group_custom_collections_shown,
+    );
+    menu.borrow_mut().add_with_label(
+        "GROUP CUSTOM COLLECTIONS",
+        group_custom_collections.clone(),
         false,
         true,
     );
@@ -284,6 +532,30 @@ fn initialize_menu(
     menu.borrow_mut().add_with_label(
         "SHOW PARENTHESIS IN COLLECTIONS",
         toggle_parenthesis_in_collections.clone(),
+        false,
+        true,
+    );
+
+    // Batocera (D28, D29, D25)
+    let hidden_systems_show_games =
+        switch_with(settings::get_bool_or("HiddenSystemsShowGames", true));
+    menu.borrow_mut().add_with_label(
+        "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS",
+        hidden_systems_show_games.clone(),
+        false,
+        true,
+    );
+    let load_empty_systems = switch_with(settings::get_bool_or("LoadEmptySystems", false));
+    menu.borrow_mut().add_with_label(
+        "SHOW EMPTY SYSTEMS",
+        load_empty_systems.clone(),
+        false,
+        true,
+    );
+    let hide_unique_groups = switch_with(settings::get_bool_or("HideUniqueGroups", true));
+    menu.borrow_mut().add_with_label(
+        "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM",
+        hide_unique_groups.clone(),
         false,
         true,
     );
@@ -308,9 +580,10 @@ fn initialize_menu(
         default_screen_saver_collection_name.is_empty(),
     );
 
-    // add all enabled Custom Systems
+    // add all enabled Custom Systems (Batocera: dynamic collections cannot
+    // be edited)
     for it in data.custom_systems.values() {
-        if it.is_enabled {
+        if it.is_enabled && !data.dynamic.contains(&it.decl.name) {
             default_screen_saver_collection.borrow_mut().add(
                 &it.decl.long_name,
                 it.decl.name.clone(),
@@ -344,15 +617,35 @@ fn initialize_menu(
 
     State {
         id,
-        auto_option_list,
+        displayed_systems,
+        systems: data.systems.into_iter().map(|s| s.name).collect(),
+        auto_option_lists,
         custom_option_list,
+        dynamic_option_list,
+        grouped_systems,
+        sort_systems,
+        group_custom_collections,
+        group_custom_collections_shown,
         default_screen_saver_collection,
         sort_all_systems_switch,
-        bundle_custom_collections,
         toggle_system_name_in_collections,
         toggle_parenthesis_in_collections,
+        hidden_systems_show_games,
+        load_empty_systems,
+        hide_unique_groups,
         double_press_to_remove_favs,
     }
+}
+
+/// The value GROUP CUSTOM COLLECTIONS shows: `UseCustomCollectionsSystemEx`,
+/// or, when it is empty, ES's `UseCustomCollectionsSystem` (`""` when on,
+/// NEVER when off).
+fn group_custom_collections_value() -> String {
+    let ex = settings::get_string_or("UseCustomCollectionsSystemEx", "");
+    if ex.is_empty() && !settings::get_bool("UseCustomCollectionsSystem") {
+        return "false".to_owned();
+    }
+    ex
 }
 
 /// `addEntry`.
@@ -383,41 +676,152 @@ fn add_entry(
     menu.borrow_mut().add_row(&row, false);
 }
 
+/// Batocera's `createCustomCollection(label, dynamicCollection)`: without
+/// theme folder left, the name popup; else a menu offering a name or one
+/// of the folders.
+fn create_custom_collection(
+    weak: &Weak<State>,
+    unused_folders: &Rc<Vec<String>>,
+    label: &str,
+    dynamic: bool,
+) {
+    let final_create = {
+        let weak = weak.clone();
+        Rc::new(move |new_val: &str| {
+            let name = new_val.to_owned();
+            // we need to store the first Gui and remove it, as it'll be deleted by the actual Gui
+            if let Some(top_gui) = window::peek_gui_id() {
+                window::remove_gui(top_gui);
+            }
+            if let Some(state) = weak.upgrade() {
+                if dynamic {
+                    create_filter_collection(&state, &name, true);
+                } else {
+                    create_collection(&state, &name);
+                }
+            }
+        })
+    };
+    let open_popup = move || {
+        window::push_gui(gui_component::make(GuiTextEditPopup::new(
+            "New Collection Name",
+            "",
+            final_create.clone(),
+            false,
+        )));
+    };
+
+    if unused_folders.is_empty() {
+        open_popup();
+        return;
+    }
+
+    let mut s = GuiSettings::new(label);
+    s.add_group("CREATE CUSTOM COLLECTION");
+    s.add_entry("ENTER NAME", true, Some(Rc::new(open_popup)), false, false);
+
+    s.add_group("CREATE FROM THEME");
+
+    // add Custom Systems
+    for name in unused_folders.iter() {
+        let mut row = ComponentListRow::new();
+
+        let weak = weak.clone();
+        let collection_name = name.clone();
+        row.make_accept_input_handler(move || {
+            if let Some(state) = weak.upgrade() {
+                if dynamic {
+                    create_filter_collection(&state, &collection_name, false);
+                } else {
+                    create_collection(&state, &collection_name);
+                }
+            }
+        });
+
+        let theme_folder = gui_component::make(TextComponent::with_text(
+            &string_util::to_upper(name),
+            Font::get(font_size_small() as i32, Font::get_default_path()),
+            0x777777FF,
+            Alignment::Left,
+        ));
+        row.add_element(theme_folder, true, true);
+        s.add_row(&row);
+    }
+    window::push_gui(gui_component::make(s));
+}
+
 /// `createCollection(inName)`.
 fn create_collection(state: &State, in_name: &str) {
     let name = collection_system_manager::get_valid_new_collection_name(in_name, 0);
 
     let new_sys = collection_system_manager::add_new_custom_collection(&name, true);
     if !collection_system_manager::save_custom_collection(&new_sys) {
-        let s = GuiInfoPopup::new(
-            &format!(
-                "Failed creating '{}' Collection. See log for details.",
-                string_util::to_upper(&name)
-            ),
-            8000,
-            500,
-            500,
-        );
-        window::set_info_popup(Some(Rc::new(RefCell::new(s))));
+        failed_popup(&name);
         return;
     }
     state
         .custom_option_list
         .borrow_mut()
         .add(&name, name.clone(), true);
-    let out_auto = string_util::vector_to_delimited_string(
-        &state.auto_option_list.borrow().get_selected_objects(),
-        ",",
-    );
-    let out_custom = string_util::vector_to_delimited_string(
-        &state.custom_option_list.borrow().get_selected_objects(),
-        ",",
-    );
+    let out_auto = string_util::vector_to_delimited_string(&state.auto_selected(), ",");
+    let out_custom = string_util::vector_to_delimited_string(&state.custom_selected(), ",");
     update_settings(state, &out_auto, &out_custom);
-    view_controller::get().go_to_system_view(&new_sys);
+    actions::go_to_system_view(&new_sys);
 
     collection_system_manager::set_edit_mode(&name, false);
     delete_guis_above_view_controller();
+}
+
+/// Batocera's `createFilterCollection(inName, editFilters)`: a dynamic
+/// collection (C5), enabled at once. From a theme folder, its filter
+/// searches the folder's name (upper case); from a name, it starts empty
+/// (every game), to be edited.
+fn create_filter_collection(state: &State, in_name: &str, edit_filters: bool) {
+    let name = collection_system_manager::get_valid_new_collection_name(in_name, 0);
+    if name.is_empty() {
+        return;
+    }
+
+    let mut cf = CollectionFilter::new();
+    if !edit_filters {
+        cf.index_mut()
+            .set_text_filter(&string_util::to_upper(&name), false);
+    }
+    if !cf.create(&name) {
+        failed_popup(&name);
+        return;
+    }
+
+    let new_sys = collection_system_manager::add_new_dynamic_collection(&name);
+
+    if let Some(list) = &state.dynamic_option_list {
+        list.borrow_mut().add(&name, name.clone(), true);
+    }
+    let mut setting = settings::get_string("CollectionSystemsCustom");
+    if setting.is_empty() {
+        setting = name.clone();
+    } else {
+        setting = setting + "," + &name;
+    }
+    settings::set_string("CollectionSystemsCustom", &setting);
+    settings::save_file();
+
+    actions::show_new_collection(&new_sys);
+    delete_guis_above_view_controller();
+}
+
+/// The popup of a collection that could not be written.
+fn failed_popup(name: &str) {
+    let s = GuiInfoPopup::new(
+        &format!(
+            "Failed creating '{}' Collection. See log for details.",
+            string_util::to_upper(name)
+        ),
+        8000,
+        500,
+        500,
+    );
+    window::set_info_popup(Some(Rc::new(RefCell::new(s))));
 }
 
 /// `openRandomCollectionSettings`.
@@ -431,37 +835,71 @@ fn exit_edit_mode(state: &State) {
     apply_settings(state);
 }
 
-/// `addSystemsToMenu`: returns `autoOptionList` and `customOptionList`.
+/// `addSystemsToMenu`: returns `autoOptionList` (here the automatic,
+/// per-genre and per-arcade-board lists), `customOptionList` (the
+/// editable collections) and the dynamic collections' list.
 fn add_systems_to_menu(
     menu: &Rc<RefCell<MenuComponent>>,
-    auto_systems: &BTreeMap<String, CollectionSystemData>,
-    custom_systems: &BTreeMap<String, CollectionSystemData>,
-) -> (StringList, StringList) {
-    let auto_option_list = OptionListComponent::<String>::new("SELECT COLLECTIONS", true);
+    data: &ManagerData,
+) -> (Vec<StringList>, StringList, Option<StringList>) {
+    let mut auto_option_lists = Vec::new();
+
+    let fixed = data.auto_decls.iter().filter(|(d, _)| d.display_if_empty());
+    let genres = data
+        .auto_decls
+        .iter()
+        .filter(|(d, _)| d.r#type.is_genre_collection());
+    // Batocera: an arcade board collection is offered when it has games
+    let boards = data.auto_decls.iter().filter(|(d, _)| {
+        matches!(d.r#type, CollectionSystemType::ArcadeSystem(_))
+            && data.arcade_boards.contains(&d.theme_folder)
+    });
 
     // add Auto Systems
-    for it in auto_systems.values() {
-        auto_option_list
-            .borrow_mut()
-            .add(&it.decl.long_name, it.decl.name.clone(), it.is_enabled);
-    }
+    let auto_option_list = multi_list(
+        "SELECT COLLECTIONS",
+        fixed.map(|(d, enabled)| (d.long_name.as_str(), d.name.clone(), *enabled)),
+    );
     menu.borrow_mut().add_with_label(
         "AUTOMATIC GAME COLLECTIONS",
         auto_option_list.clone(),
         false,
         true,
     );
+    auto_option_lists.push(auto_option_list);
 
-    let custom_option_list = OptionListComponent::<String>::new("SELECT COLLECTIONS", true);
+    for (label, decls) in [
+        ("COLLECTIONS PER GENRE", genres.collect::<Vec<_>>()),
+        ("COLLECTIONS PER ARCADE SYSTEM", boards.collect::<Vec<_>>()),
+    ] {
+        if decls.is_empty() {
+            continue;
+        }
+        let list = multi_list(
+            "SELECT COLLECTIONS",
+            decls
+                .into_iter()
+                .map(|(d, enabled)| (d.long_name.as_str(), d.name.clone(), *enabled)),
+        );
+        menu.borrow_mut()
+            .add_with_label(label, list.clone(), false, true);
+        auto_option_lists.push(list);
+    }
 
     // add Custom Systems
-    for it in custom_systems.values() {
-        custom_option_list.borrow_mut().add(
-            &it.decl.long_name,
-            it.decl.name.clone(),
-            it.is_enabled,
-        );
-    }
+    let custom_option_list = multi_list(
+        "SELECT COLLECTIONS",
+        data.custom_systems
+            .values()
+            .filter(|it| !data.dynamic.contains(&it.decl.name))
+            .map(|it| {
+                (
+                    it.decl.long_name.as_str(),
+                    it.decl.name.clone(),
+                    it.is_enabled,
+                )
+            }),
+    );
     menu.borrow_mut().add_with_label(
         "CUSTOM GAME COLLECTIONS",
         custom_option_list.clone(),
@@ -469,29 +907,45 @@ fn add_systems_to_menu(
         true,
     );
 
-    (auto_option_list, custom_option_list)
+    // Batocera: the dynamic collections (C5)
+    let dynamic_option_list = (!data.dynamic.is_empty()).then(|| {
+        let list = multi_list(
+            "SELECT COLLECTIONS",
+            data.custom_systems
+                .values()
+                .filter(|it| data.dynamic.contains(&it.decl.name))
+                .map(|it| {
+                    (
+                        it.decl.long_name.as_str(),
+                        it.decl.name.clone(),
+                        it.is_enabled,
+                    )
+                }),
+        );
+        menu.borrow_mut()
+            .add_with_label("DYNAMIC GAME COLLECTIONS", list.clone(), false, true);
+        list
+    });
+
+    (auto_option_lists, custom_option_list, dynamic_option_list)
 }
 
 /// `applySettings`.
 fn apply_settings(state: &State) {
-    let out_auto = string_util::vector_to_delimited_string(
-        &state.auto_option_list.borrow().get_selected_objects(),
-        ",",
-    );
+    let out_auto = string_util::vector_to_delimited_string(&state.auto_selected(), ",");
     let prev_auto = settings::get_string("CollectionSystemsAuto");
-    let out_custom = string_util::vector_to_delimited_string(
-        &state.custom_option_list.borrow().get_selected_objects(),
-        ",",
-    );
+    let out_custom = string_util::vector_to_delimited_string(&state.custom_selected(), ",");
     let prev_custom = settings::get_string("CollectionSystemsCustom");
     let out_sort = state.sort_all_systems_switch.borrow().get_state();
     let prev_sort = settings::get_bool("SortAllSystems");
-    let out_bundle = state.bundle_custom_collections.borrow().get_state();
-    let prev_bundle = settings::get_bool("UseCustomCollectionsSystem");
     let prev_show = settings::get_bool("CollectionShowSystemInfo");
     let out_show = state.toggle_system_name_in_collections.borrow().get_state();
     let prev_parenthesis = settings::get_bool("CollectionsShowParenthesisData");
     let out_parenthesis = state.toggle_parenthesis_in_collections.borrow().get_state();
+    let prev_sort_systems = settings::get_string("SortSystems");
+    let out_sort_systems = state.sort_systems.borrow().get_selected();
+    let out_group = state.group_custom_collections.borrow().get_selected();
+    let group_changed = out_group != state.group_custom_collections_shown;
 
     // check if custom collection is still enabled for 'collection during screensaver'.
     // if not set 'collection during screensaver' to "" which renders as <DEFAULT>
@@ -518,13 +972,34 @@ fn apply_settings(state: &State) {
         state.double_press_to_remove_favs.borrow().get_state(),
     );
     settings::set_bool("CollectionsShowParenthesisData", out_parenthesis);
+    settings::set_string("SortSystems", &out_sort_systems);
+    if group_changed {
+        settings::set_string("UseCustomCollectionsSystemEx", &out_group);
+        if out_group.is_empty() {
+            // UNTHEMED: ES's own setting groups the unthemed collections
+            settings::set_bool("UseCustomCollectionsSystem", true);
+        }
+    }
+
+    // Batocera: what the system list is made of reloads the systems
+    let reload_systems = save_systems_settings(state);
 
     let need_refresh_collection_settings = prev_auto != out_auto
         || prev_custom != out_custom
         || out_sort != prev_sort
-        || out_bundle != prev_bundle
         || prev_show != out_show
-        || prev_parenthesis != out_parenthesis;
+        || prev_parenthesis != out_parenthesis
+        || prev_sort_systems != out_sort_systems
+        || group_changed;
+
+    if reload_systems {
+        write_collection_settings(state, &out_auto, &out_custom);
+        settings::save_file();
+        // delete this
+        delete_gui(state.id);
+        actions::reload_systems();
+        return;
+    }
 
     if need_refresh_collection_settings {
         update_settings(state, &out_auto, &out_custom);
@@ -535,17 +1010,76 @@ fn apply_settings(state: &State) {
     delete_gui(state.id);
 }
 
-/// `updateSettings(newAutoSettings, newCustomSettings)`.
-fn update_settings(state: &State, new_auto_settings: &str, new_custom_settings: &str) {
+/// Saves SYSTEMS DISPLAYED, GROUPED SYSTEMS and the switches that change
+/// the system list (Batocera); returns whether the systems must be
+/// reloaded.
+fn save_systems_settings(state: &State) -> bool {
+    let mut reload = false;
+
+    // SYSTEMS DISPLAYED
+    let displayed = state.displayed_systems.borrow().get_selected_objects();
+    let hidden: Vec<String> = state
+        .systems
+        .iter()
+        .filter(|s| !displayed.contains(s))
+        .cloned()
+        .collect();
+    let hidden = hidden.join(";");
+    if settings::get_string_or("HiddenSystems", "") != hidden {
+        settings::set_string("HiddenSystems", &hidden);
+        reload = true;
+    }
+
+    // GROUPED SYSTEMS
+    if let Some((list, groups)) = &state.grouped_systems {
+        let checked_items = list.borrow().get_selected_objects();
+        for group in groups {
+            // (a group is never an item of the list: its own ungroup flag
+            // is cleared, as in Batocera)
+            if ungroup(&group.name) {
+                settings::set_bool(&format!("{}.ungroup", group.name), false);
+            }
+
+            for system_name in &group.all_systems {
+                if *system_name == group.name {
+                    continue;
+                }
+                let un_grouped = !checked_items.contains(system_name);
+                if ungroup(system_name) == un_grouped {
+                    continue;
+                }
+                settings::set_bool(&format!("{system_name}.ungroup"), un_grouped);
+                reload = true;
+            }
+        }
+    }
+
+    for (key, default, switch) in [
+        (
+            "HiddenSystemsShowGames",
+            true,
+            &state.hidden_systems_show_games,
+        ),
+        ("LoadEmptySystems", false, &state.load_empty_systems),
+        ("HideUniqueGroups", true, &state.hide_unique_groups),
+    ] {
+        let value = switch.borrow().get_state();
+        if settings::get_bool_or(key, default) != value {
+            settings::set_bool(key, value);
+            reload = true;
+        }
+    }
+
+    reload
+}
+
+/// The settings `updateSettings` writes.
+fn write_collection_settings(state: &State, new_auto_settings: &str, new_custom_settings: &str) {
     settings::set_string("CollectionSystemsAuto", new_auto_settings);
     settings::set_string("CollectionSystemsCustom", new_custom_settings);
     settings::set_bool(
         "SortAllSystems",
         state.sort_all_systems_switch.borrow().get_state(),
-    );
-    settings::set_bool(
-        "UseCustomCollectionsSystem",
-        state.bundle_custom_collections.borrow().get_state(),
     );
     settings::set_bool(
         "CollectionShowSystemInfo",
@@ -555,25 +1089,127 @@ fn update_settings(state: &State, new_auto_settings: &str, new_custom_settings: 
         "CollectionsShowParenthesisData",
         state.toggle_parenthesis_in_collections.borrow().get_state(),
     );
+}
+
+/// `updateSettings(newAutoSettings, newCustomSettings)`.
+fn update_settings(state: &State, new_auto_settings: &str, new_custom_settings: &str) {
+    write_collection_settings(state, new_auto_settings, new_custom_settings);
 
     settings::save_file();
 
-    collection_system_manager::load_enabled_list_from_settings();
-    collection_system_manager::update_systems_list();
+    actions::refresh_collections();
+}
 
-    // Invalidating all collections cache after the changes
-    for system in system_data::system_vector() {
-        if system.is_collection() {
-            for file in system.get_root_folder().get_children().iter() {
-                if file.is_collection_file_data() {
-                    file.refresh_metadata();
+/// What the menu asks of the collection manager and the views once the
+/// settings are written. A seam: the tests record the calls.
+mod actions {
+    use crate::app::system_data::SystemDataRef;
+
+    #[cfg(not(test))]
+    use crate::app::collection_system_manager;
+    #[cfg(not(test))]
+    use crate::app::guis::gui_settings::delete_guis_above_view_controller;
+    #[cfg(not(test))]
+    use crate::app::system_data::{self, SystemData};
+    #[cfg(not(test))]
+    use crate::app::views::view_controller;
+    #[cfg(not(test))]
+    use crate::core::window;
+
+    /// The rest of ES's `updateSettings`: the collections enabled again,
+    /// their entries refreshed, the views rebuilt.
+    #[cfg(not(test))]
+    pub(super) fn refresh_collections() {
+        collection_system_manager::load_enabled_list_from_settings();
+        collection_system_manager::update_systems_list();
+
+        // Invalidating all collections cache after the changes
+        for system in system_data::system_vector() {
+            if system.is_collection() {
+                for file in system.get_root_folder().get_children().iter() {
+                    if file.is_collection_file_data() {
+                        file.refresh_metadata();
+                    }
                 }
             }
         }
+
+        view_controller::get().go_to_start();
+        view_controller::get().reload_all(false);
     }
 
-    view_controller::get().go_to_start();
-    view_controller::get().reload_all(false);
+    /// `ViewController::get()->goToSystemView(system)`.
+    #[cfg(not(test))]
+    pub(super) fn go_to_system_view(system: &SystemDataRef) {
+        view_controller::get().go_to_system_view(system);
+    }
+
+    /// The end of Batocera's `createFilterCollection`: the collections
+    /// enabled again, the views rebuilt, the new collection shown.
+    #[cfg(not(test))]
+    pub(super) fn show_new_collection(system: &SystemDataRef) {
+        collection_system_manager::load_enabled_list_from_settings();
+        collection_system_manager::update_systems_list();
+        view_controller::get().reload_all(false);
+        view_controller::get().go_to_start();
+        let to_view = collection_system_manager::get_system_to_view(system);
+        view_controller::get().go_to_system_view(&to_view);
+    }
+
+    /// Batocera's `reloadSystems` (the menu's finalize): the menus closed,
+    /// the view controller, the collections and the systems built again,
+    /// right after the current event (the menu handling it is dropped
+    /// with the others).
+    #[cfg(not(test))]
+    pub(super) fn reload_systems() {
+        window::defer(|| {
+            window::render_loading_screen("Loading...", -1.0, 255);
+
+            view_controller::get().go_to_start();
+            delete_guis_above_view_controller();
+            view_controller::deinit();
+            collection_system_manager::deinit();
+
+            view_controller::init();
+            collection_system_manager::init();
+            SystemData::load_config(true);
+
+            view_controller::get().preload();
+            view_controller::get().go_to_start();
+            window::close_splash_screen();
+        });
+    }
+
+    #[cfg(test)]
+    thread_local! {
+        pub(super) static CALLS: std::cell::RefCell<Vec<String>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    #[cfg(test)]
+    fn record(call: String) {
+        CALLS.with(|c| c.borrow_mut().push(call));
+    }
+
+    #[cfg(test)]
+    pub(super) fn refresh_collections() {
+        record("refresh".to_owned());
+    }
+
+    #[cfg(test)]
+    pub(super) fn go_to_system_view(system: &SystemDataRef) {
+        record(format!("system view {}", system.get_name()));
+    }
+
+    #[cfg(test)]
+    pub(super) fn show_new_collection(system: &SystemDataRef) {
+        record(format!("show {}", system.get_name()));
+    }
+
+    #[cfg(test)]
+    pub(super) fn reload_systems() {
+        record("reload systems".to_owned());
+    }
 }
 
 impl GuiComponent for GuiCollectionSystemsOptions {
@@ -613,215 +1249,4 @@ impl GuiComponent for GuiCollectionSystemsOptions {
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
-    use super::super::gui_settings::test_util::*;
-    use super::*;
-    use crate::app::collection_system_manager::{CollectionSystemDecl, CollectionSystemType};
-    use crate::app::system_data::{SystemData, SystemEnvironmentData};
-
-    /// A collection `name` / `long_name`.
-    pub(crate) fn collection(
-        name: &str,
-        long_name: &str,
-        custom: bool,
-        enabled: bool,
-    ) -> (String, CollectionSystemData) {
-        let system = SystemData::new(
-            name,
-            long_name,
-            Rc::new(SystemEnvironmentData::default()),
-            name,
-            true,
-        );
-        (
-            name.to_owned(),
-            CollectionSystemData {
-                system,
-                decl: CollectionSystemDecl {
-                    r#type: if custom {
-                        CollectionSystemType::CustomCollection
-                    } else {
-                        CollectionSystemType::AutoAllGames
-                    },
-                    name: name.to_owned(),
-                    long_name: long_name.to_owned(),
-                    default_sort: String::new(),
-                    theme_folder: name.to_owned(),
-                    is_custom: custom,
-                },
-                is_enabled: enabled,
-                is_populated: false,
-                needs_save: false,
-            },
-        )
-    }
-
-    fn data(editing: Option<&str>, unused_folders: &[&str]) -> ManagerData {
-        ManagerData {
-            auto_systems: [
-                collection("all", "all games", false, true),
-                collection("favorites", "favorites", false, false),
-            ]
-            .into_iter()
-            .collect(),
-            custom_systems: [
-                collection("mycoll", "My Collection", true, true),
-                collection("other", "Other", true, false),
-            ]
-            .into_iter()
-            .collect(),
-            editing: editing.map(str::to_owned),
-            unused_folders: unused_folders.iter().map(|f| (*f).to_owned()).collect(),
-        }
-    }
-
-    fn set_defaults() {
-        settings::set_string("CollectionSystemsAuto", "all");
-        settings::set_string("CollectionSystemsCustom", "mycoll");
-        settings::set_bool("UseCustomCollectionsSystem", true);
-        settings::set_bool("SortAllSystems", false);
-        settings::set_bool("CollectionShowSystemInfo", true);
-        settings::set_bool("CollectionsShowParenthesisData", false);
-        settings::set_bool("DoublePressRemovesFromFavs", false);
-        settings::set_string("DefaultScreenSaverCollection", "");
-    }
-
-    #[test]
-    fn rows() {
-        let _env = Env::new();
-        set_defaults();
-        let mut gui = GuiCollectionSystemsOptions::with_manager_data(data(None, &["arcade"]));
-        let menu = gui.menu().clone();
-        assert_eq!(
-            menu.borrow().title().borrow().text(),
-            "GAME COLLECTION SETTINGS"
-        );
-        assert_eq!(
-            labels(&menu),
-            [
-                "AUTOMATIC GAME COLLECTIONS",
-                "CUSTOM GAME COLLECTIONS",
-                "RANDOM GAME COLLECTION SETTINGS",
-                "CREATE NEW CUSTOM COLLECTION FROM THEME",
-                "CREATE NEW CUSTOM COLLECTION",
-                "GROUP UNTHEMED CUSTOM COLLECTIONS",
-                "SORT CUSTOM COLLECTIONS AND SYSTEMS",
-                "SHOW SYSTEM NAME IN COLLECTIONS",
-                "SHOW PARENTHESIS IN COLLECTIONS",
-                "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL.",
-                "ADD/REMOVE GAMES WHILE SCREENSAVER TO",
-            ]
-        );
-        assert_eq!(
-            options::<String>(&menu, 0),
-            (
-                vec!["all games".to_owned(), "favorites".to_owned()],
-                vec!["all".to_owned()]
-            )
-        );
-        assert_eq!(
-            options::<String>(&menu, 1),
-            (
-                vec!["My Collection".to_owned(), "Other".to_owned()],
-                vec!["mycoll".to_owned()]
-            )
-        );
-        // only the enabled custom collections
-        assert_eq!(
-            options::<String>(&menu, 10),
-            (
-                vec!["<DEFAULT>".to_owned(), "My Collection".to_owned()],
-                vec![String::new()]
-            )
-        );
-        assert!(switch_state(&menu, 5));
-        assert!(!switch_state(&menu, 6));
-        let buttons: Vec<String> = menu
-            .borrow()
-            .buttons()
-            .iter()
-            .map(|b| b.borrow().get_text().to_owned())
-            .collect();
-        assert_eq!(buttons, ["BACK"]);
-        assert_eq!(
-            gui.get_help_prompts().last(),
-            Some(&("b".to_owned(), "back".to_owned()))
-        );
-
-        // no theme folder left: no "from theme" entry
-        let gui = GuiCollectionSystemsOptions::with_manager_data(data(None, &[]));
-        assert_eq!(labels(gui.menu())[3], "CREATE NEW CUSTOM COLLECTION");
-    }
-
-    #[test]
-    fn editing_offers_to_finish() {
-        let _env = Env::new();
-        set_defaults();
-        let gui = GuiCollectionSystemsOptions::with_manager_data(data(Some("mycoll"), &["arcade"]));
-        let labels = labels(gui.menu());
-        assert_eq!(labels[3], "FINISH EDITING 'MYCOLL' COLLECTION");
-        assert_eq!(labels[4], "GROUP UNTHEMED CUSTOM COLLECTIONS");
-        assert_eq!(labels.len(), 10);
-    }
-
-    #[test]
-    fn b_applies_without_refresh() {
-        let env = Env::new();
-        set_defaults();
-        settings::set_string("DefaultScreenSaverCollection", "other");
-        window::push_gui(gui_component::make(
-            GuiCollectionSystemsOptions::with_manager_data(data(None, &["arcade"])),
-        ));
-        window::flush_deferred();
-        // "other" is not enabled: <DEFAULT> is shown, nothing selected
-        with_top(|g: &GuiCollectionSystemsOptions| {
-            assert!(options::<String>(g.menu(), 10).1.is_empty());
-        });
-        // double press on, screensaver collection -> My Collection
-        go_to_row(&env, 9);
-        env.press(KEY_A);
-        env.press(KEY_DOWN);
-        env.press(KEY_RIGHT);
-        env.press(KEY_B);
-        assert_eq!(window::get_gui_stack_size(), 1);
-        assert!(settings::get_bool("DoublePressRemovesFromFavs"));
-        assert_eq!(
-            settings::get_string("DefaultScreenSaverCollection"),
-            "mycoll"
-        );
-        let file = env.settings_file();
-        assert!(file.contains("<bool name=\"DoublePressRemovesFromFavs\" value=\"true\" />"));
-        assert!(file.contains("<string name=\"DefaultScreenSaverCollection\" value=\"mycoll\" />"));
-        set_defaults();
-    }
-
-    #[test]
-    fn theme_folder_menu_and_name_popup() {
-        let env = Env::new();
-        set_defaults();
-        window::push_gui(gui_component::make(
-            GuiCollectionSystemsOptions::with_manager_data(data(None, &["arcade", "nes"])),
-        ));
-        window::flush_deferred();
-        go_to_row(&env, 3);
-        env.press(KEY_A);
-        assert!(top_is::<GuiSettings>());
-        with_top(|s: &GuiSettings| {
-            assert_eq!(
-                s.menu().borrow().title().borrow().text(),
-                "SELECT THEME FOLDER"
-            );
-            assert_eq!(labels(s.menu()), ["ARCADE", "NES"]);
-        });
-        env.press(KEY_B);
-        assert!(top_is::<GuiCollectionSystemsOptions>());
-
-        env.press(KEY_DOWN);
-        env.press(KEY_A);
-        assert!(top_is::<GuiTextEditPopup>());
-        with_top(|p: &GuiTextEditPopup| assert_eq!(p.text().borrow().get_value(), ""));
-        // B cancels
-        env.press(KEY_B);
-        assert!(top_is::<GuiCollectionSystemsOptions>());
-    }
-}
+pub(crate) mod tests;
