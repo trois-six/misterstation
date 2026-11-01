@@ -42,6 +42,7 @@ pub mod info;
 pub mod ini;
 pub mod input_map;
 pub mod net;
+pub mod netconfig;
 pub mod persist;
 pub mod root_rw;
 pub mod security;
