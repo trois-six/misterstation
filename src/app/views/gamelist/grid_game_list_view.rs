@@ -27,7 +27,6 @@ use crate::core::input_config::{Input, InputConfig};
 use crate::core::math::{Transform, Vec3};
 use crate::core::renderer;
 use crate::core::theme_data::{ThemeData, theme_flags};
-use crate::core::utils::file_system_util;
 use crate::core::video::{self, VideoUse};
 use crate::core::{settings, window};
 
@@ -363,7 +362,9 @@ impl IGameListView for GridGameListView {
     fn set_viewport_top(&mut self, _index: i32) {}
     fn remove(&mut self, game: &FileDataRef, delete_file: bool, refresh_view: bool) {
         if delete_file {
-            file_system_util::remove_file(game.get_path()); // actually delete the file on the filesystem
+            // actually delete the file on the filesystem (Batocera, G-3: with
+            // the files of a multi-disc game, or the folder of a directory game)
+            game.delete_game_files();
         }
         let parent = game.get_parent().expect("a game has a parent");
         if self.get_cursor() == *game {

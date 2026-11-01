@@ -208,7 +208,9 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
     /// `BasicGameListView::remove`.
     fn basic_remove(&mut self, game: &FileDataRef, delete_file: bool, refresh_view: bool) {
         if delete_file {
-            file_system_util::remove_file(game.get_path()); // actually delete the file on the filesystem
+            // actually delete the file on the filesystem (Batocera, G-3: with
+            // the files of a multi-disc game, or the folder of a directory game)
+            game.delete_game_files();
 
             // we want to delete related/scraped files, but check first if resources are shared with another game
             let mut keep_video = game.get_video_path().is_empty();
