@@ -1,9 +1,10 @@
 //! `MiSTer.ini` as Main_MiSTer reads it (`cfg.cpp` at `afb917f`): the
 //! option table (`ini_vars`), the defaults (`cfg_parse`), the line,
 //! section and value rules, the error list, and the alternative INI files
-//! (`cfg_get_name`, `cfg_get_label`, `altcfg`). Read-only: Main never
-//! writes the INI and neither does this module yet (the format-preserving
-//! editor comes with wave 2).
+//! (`cfg_get_name`, `cfg_get_label`, `altcfg`). Main never writes the
+//! INI; the writer side ([`IniDocument`], [`IniFile`], [`validate`],
+//! [`MENU_OPTIONS`]) edits it for the system menus without reformatting
+//! it, and only writes values Main reads back without an error.
 //!
 //! The parser is a function-by-function port of `ini_getline`,
 //! `ini_get_section`, `ini_parse_var`, `ini_parse_numeric`, `ini_parse`
@@ -27,7 +28,9 @@
 //!
 //! Cost: nothing until a menu parses a file; a parse reads the file once
 //! (about 20 KB) and holds the 113 values (a few KB) while the menu is
-//! open.
+//! open. An edit holds the file's lines (about 20 KB) while the menu is
+//! open; applying it re-reads the file and writes it and its backup
+//! (two atomic writes of about 20 KB), only when something changed.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -859,49 +862,17 @@ impl Parser<'_> {
 
     /// `ini_get_section`.
     fn get_section(&mut self, line: &[u8], vmode: Option<&str>) -> bool {
-        // get section start marker (`[` or the include marker `+`)
-        let buf = &line[1..];
-        let mut wc_pos = None;
-        let mut eq_pos = None;
-        // get section stop marker
-        let mut i = 0;
-        while i < buf.len() {
-            if buf[i] == b']' {
-                break;
+        match section_match(&line[1..], self.ctx, vmode) {
+            SectionMatch::Yes => true,
+            SectionMatch::No => false,
+            SectionMatch::Video(matched) => {
+                self.has_video_sections = true;
+                if matched {
+                    self.using_video_section = true;
+                }
+                matched
             }
-            if buf[i] == b'*' {
-                wc_pos = Some(i);
-            }
-            if buf[i] == b'=' {
-                eq_pos = Some(i);
-            }
-            i += 1;
         }
-        let name = &buf[..i];
-        let ctx = self.ctx;
-        let core = |core: &str| match wc_pos {
-            Some(wc) => strncasecmp(name, core.as_bytes(), wc) == 0,
-            None => strcasecmp(name, core.as_bytes()) == 0,
-        };
-
-        if strcasecmp(name, b"MiSTer") == 0
-            || (ctx.is_arcade && strcasecmp(name, b"arcade") == 0)
-            || (ctx.is_vertical && strcasecmp(name, b"arcade_vertical") == 0)
-            || core(&ctx.orig_name)
-            || core(&ctx.core_name)
-        {
-            return true;
-        } else if let Some(eq) = eq_pos
-            && strncasecmp(name, b"video", eq) == 0
-        {
-            self.has_video_sections = true;
-            if vmode.is_some_and(|v| strcasecmp(&name[eq + 1..], v.as_bytes()) == 0) {
-                self.using_video_section = true;
-                return true;
-            }
-            return false;
-        }
-        false
     }
 
     /// `ini_parse_var`.
@@ -986,54 +957,136 @@ impl Parser<'_> {
 
     /// `ini_parse_numeric`.
     fn parse_numeric(&mut self, var: &IniVar, text: &[u8]) -> Num {
-        let mut out_of_range = true;
-        let invalid_format = var.ty.is_hex() && strncasecmp(text, b"0x", 2) != 0;
-        let (num, used) = match var.ty {
-            VarType::Int8 | VarType::Int16 | VarType::Int32 => {
-                let (mut v, used) = strtol32(text);
-                if i64::from(v) < var.min {
-                    v = var.min as i32;
-                } else if i64::from(v) > var.max {
-                    v = var.max as i32;
-                } else {
-                    out_of_range = false;
-                }
-                (Num::I(v), used)
-            }
-            VarType::Float => {
-                let (mut v, used) = strtof(text);
-                if v < var.min as f32 {
-                    v = var.min as f32;
-                } else if v > var.max as f32 {
-                    v = var.max as f32;
-                } else {
-                    out_of_range = false;
-                }
-                (Num::F(v), used)
-            }
-            _ => {
-                let (mut v, used) = strtoul32(text);
-                if i64::from(v) < var.min {
-                    v = var.min as u32;
-                } else if i64::from(v) > var.max {
-                    v = var.max as u32;
-                } else {
-                    out_of_range = false;
-                }
-                (Num::U(v), used)
-            }
-        };
-
-        let shown = ascii(text);
-        if used < text.len() {
-            self.error(format!("{}: '{shown}' not a number", var.name));
-        } else if out_of_range {
-            self.error(format!("{}: '{shown}' out of range", var.name));
-        } else if invalid_format {
-            self.error(format!("{}: '{shown}' invalid format", var.name));
+        let (num, error) = parse_numeric(var, text);
+        if let Some(error) = error {
+            self.error(format!("{}: '{}' {}", var.name, ascii(text), error.text()));
         }
         num
     }
+}
+
+/// The error `ini_parse_numeric` reports for a value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NumericError {
+    NotANumber,
+    OutOfRange,
+    InvalidFormat,
+}
+
+impl NumericError {
+    /// Main's wording.
+    pub fn text(self) -> &'static str {
+        match self {
+            NumericError::NotANumber => "not a number",
+            NumericError::OutOfRange => "out of range",
+            NumericError::InvalidFormat => "invalid format",
+        }
+    }
+}
+
+/// `ini_parse_numeric` without the error list: the (clamped) value and
+/// the error Main would report, in Main's order of precedence.
+fn parse_numeric(var: &IniVar, text: &[u8]) -> (Num, Option<NumericError>) {
+    let mut out_of_range = true;
+    let invalid_format = var.ty.is_hex() && strncasecmp(text, b"0x", 2) != 0;
+    let (num, used) = match var.ty {
+        VarType::Int8 | VarType::Int16 | VarType::Int32 => {
+            let (mut v, used) = strtol32(text);
+            if i64::from(v) < var.min {
+                v = var.min as i32;
+            } else if i64::from(v) > var.max {
+                v = var.max as i32;
+            } else {
+                out_of_range = false;
+            }
+            (Num::I(v), used)
+        }
+        VarType::Float => {
+            let (mut v, used) = strtof(text);
+            if v < var.min as f32 {
+                v = var.min as f32;
+            } else if v > var.max as f32 {
+                v = var.max as f32;
+            } else {
+                out_of_range = false;
+            }
+            (Num::F(v), used)
+        }
+        _ => {
+            let (mut v, used) = strtoul32(text);
+            if i64::from(v) < var.min {
+                v = var.min as u32;
+            } else if i64::from(v) > var.max {
+                v = var.max as u32;
+            } else {
+                out_of_range = false;
+            }
+            (Num::U(v), used)
+        }
+    };
+
+    let error = if used < text.len() {
+        Some(NumericError::NotANumber)
+    } else if out_of_range {
+        Some(NumericError::OutOfRange)
+    } else if invalid_format {
+        Some(NumericError::InvalidFormat)
+    } else {
+        None
+    };
+    (num, error)
+}
+
+/// What `ini_get_section` decides for a section line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SectionMatch {
+    /// `[MiSTer]`, `[arcade]`, `[arcade_vertical]`, the core.
+    Yes,
+    No,
+    /// A `[video=...]` section; whether it is the output mode.
+    Video(bool),
+}
+
+/// `ini_get_section` on the text after the section start marker (`[` or
+/// the include marker `+`).
+fn section_match(buf: &[u8], ctx: &ParseContext, vmode: Option<&str>) -> SectionMatch {
+    let mut wc_pos = None;
+    let mut eq_pos = None;
+    // get section stop marker
+    let mut i = 0;
+    while i < buf.len() {
+        if buf[i] == b']' {
+            break;
+        }
+        if buf[i] == b'*' {
+            wc_pos = Some(i);
+        }
+        if buf[i] == b'=' {
+            eq_pos = Some(i);
+        }
+        i += 1;
+    }
+    let name = &buf[..i];
+    let core = |core: &str| match wc_pos {
+        Some(wc) => strncasecmp(name, core.as_bytes(), wc) == 0,
+        None => strcasecmp(name, core.as_bytes()) == 0,
+    };
+
+    if strcasecmp(name, b"MiSTer") == 0
+        || (ctx.is_arcade && strcasecmp(name, b"arcade") == 0)
+        || (ctx.is_vertical && strcasecmp(name, b"arcade_vertical") == 0)
+        || core(&ctx.orig_name)
+        || core(&ctx.core_name)
+    {
+        return SectionMatch::Yes;
+    } else if let Some(eq) = eq_pos
+        && strncasecmp(name, b"video", eq) == 0
+    {
+        return SectionMatch::Video(
+            vmode.is_some_and(|v| strcasecmp(&name[eq + 1..], v.as_bytes()) == 0),
+        );
+    }
+    SectionMatch::No
 }
 
 /// The alternative INI files of a root directory, as `cfg_get_name`
@@ -1183,6 +1236,1051 @@ pub fn read_altcfg(dev_mem: &Path) -> io::Result<u8> {
             0
         })
     }
+}
+
+// ---------------------------------------------------------------------
+// Writer side (wave 2): validation, the format-preserving editor, the
+// options the menus show.
+
+/// The section every core reads (`[MiSTer]`).
+pub const MAIN_SECTION: &str = "MiSTer";
+
+/// The file Main reads when no alternative INI is selected.
+pub const INI_NAME: &str = "MiSTer.ini";
+/// The example Main_MiSTer's distribution ships next to it; a missing
+/// `MiSTer.ini` starts from it, as `ini_settings.sh` does.
+pub const EXAMPLE_INI_NAME: &str = "MiSTer_example.ini";
+/// Suffix of the one backup kept (`MiSTer.ini.bak`, the Scripts'
+/// convention).
+pub const BACKUP_SUFFIX: &str = ".bak";
+
+/// Why a write to `MiSTer.ini` was refused.
+#[derive(Debug)]
+pub enum IniError {
+    /// Not an option of [`INI_VARS`]: Main would report "unknown option".
+    UnknownOption(String),
+    /// The value would make Main report an error, change it (dropped
+    /// characters, truncation, clamping), or is not a sensible value.
+    InvalidValue {
+        name: &'static str,
+        value: String,
+        reason: String,
+    },
+    /// A list option given to a scalar setter, or the reverse.
+    WrongKind {
+        name: &'static str,
+        list: bool,
+    },
+    /// A section name Main cannot match as written.
+    InvalidSection(String),
+    /// A value MiSTerStation refuses because it would hide its own screen
+    /// (`fb_terminal=0`).
+    Protected {
+        name: &'static str,
+        reason: &'static str,
+    },
+    /// The file contains a NUL byte: Main stops reading there, the editor
+    /// does not touch it.
+    NulByte,
+    /// The file changed on disk since it was loaded (a script, Update_All,
+    /// another editor): reload and apply the change again.
+    Conflict(PathBuf),
+    Io {
+        context: String,
+        source: io::Error,
+    },
+}
+
+impl std::fmt::Display for IniError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            IniError::UnknownOption(n) => write!(f, "{n}: unknown option"),
+            IniError::InvalidValue {
+                name,
+                value,
+                reason,
+            } => write!(f, "{name}: '{value}' {reason}"),
+            IniError::WrongKind { name, list: true } => write!(f, "{name} is a list option"),
+            IniError::WrongKind { name, list: false } => write!(f, "{name} is not a list option"),
+            IniError::InvalidSection(s) => write!(f, "invalid section name '{s}'"),
+            IniError::Protected { name, reason } => write!(f, "{name}: {reason}"),
+            IniError::NulByte => f.write_str("the file contains a NUL byte"),
+            IniError::Conflict(p) => write!(f, "{} changed on disk", p.display()),
+            IniError::Io { context, source } => write!(f, "{context}: {source}"),
+        }
+    }
+}
+
+impl std::error::Error for IniError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            IniError::Io { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+/// Whether an option holds a list (repeated lines that append).
+pub fn is_list(var: &IniVar) -> bool {
+    matches!(
+        var.ty,
+        VarType::StrArr | VarType::Uint32Arr | VarType::Hex32Arr
+    )
+}
+
+/// Longest `STRING` value Main keeps for `var` (`snprintf(var, sizeof -
+/// 1, ...)`), or the item size of a `STRINGARR`.
+fn kept_len(var: &IniVar) -> usize {
+    (var.max - 1).max(0) as usize
+}
+
+/// Checks one value (one line's worth for a list) of option `name` as
+/// Main would parse it, and returns the option's index in [`INI_VARS`].
+///
+/// Accepted values are those Main reads back exactly, without an error:
+/// only the characters `ini_getline` keeps, no leading separator (`=`,
+/// space) or trailing space, no `;`, at most the length Main keeps
+/// (`STRING` size, 1023-character line), numbers that `ini_parse_numeric`
+/// reads whole and in range (`0x` for `HEX*`). Stricter than Main on
+/// purpose: empty numbers (Main reads 0), non-finite floats and empty list
+/// items (ignored by Main) are refused. `fb_terminal=0` is refused: it
+/// would hide MiSTerStation's own screen.
+pub fn validate(name: &str, value: &str) -> Result<usize, IniError> {
+    let index = find_var(name).ok_or_else(|| IniError::UnknownOption(name.to_owned()))?;
+    let var = &INI_VARS[index];
+    let bad = |reason: String| IniError::InvalidValue {
+        name: var.name,
+        value: value.to_owned(),
+        reason,
+    };
+    if let Some(c) = value
+        .chars()
+        .find(|&c| !c.is_ascii() || !is_kept_char(c as u8))
+    {
+        return Err(bad(format!("contains '{c}', which Main drops")));
+    }
+    let bytes = value.as_bytes();
+    if bytes.first().is_some_and(|&c| c == b'=' || is_space(c)) {
+        return Err(bad("starts with a separator".into()));
+    }
+    if bytes.last().is_some_and(|&c| is_space(c)) {
+        return Err(bad("ends with a space".into()));
+    }
+    // "name=value" must fit in the 1023 characters of a line
+    if var.name.len() + 1 + bytes.len() > LINE_SIZE - 1 {
+        return Err(bad(format!(
+            "is too long (lines keep {} characters)",
+            LINE_SIZE - 1
+        )));
+    }
+    match var.ty {
+        VarType::Str | VarType::StrArr => {
+            if bytes.len() > kept_len(var) {
+                return Err(bad(format!(
+                    "is too long (Main keeps {} characters)",
+                    kept_len(var)
+                )));
+            }
+            if var.ty == VarType::StrArr && bytes.is_empty() {
+                return Err(bad("is empty (Main ignores empty items)".into()));
+            }
+        }
+        _ => {
+            if bytes.is_empty() {
+                return Err(bad("is empty".into()));
+            }
+            let (num, error) = parse_numeric(var, bytes);
+            if let Some(error) = error {
+                return Err(bad(error.text().into()));
+            }
+            if let Num::F(v) = num
+                && !v.is_finite()
+            {
+                return Err(bad("is not a finite number".into()));
+            }
+            if var.name == "FB_TERMINAL" && matches!(num, Num::U(0)) {
+                return Err(IniError::Protected {
+                    name: var.name,
+                    reason: "0 turns off the Linux framebuffer MiSTerStation draws in",
+                });
+            }
+        }
+    }
+    Ok(index)
+}
+
+/// Checks a section name for [`IniDocument`] targets: what Main can match
+/// once written as `[name]` (kept characters only, no `[`/`]`, no
+/// leading or trailing space). `*` (wildcard) and `video=<mode>` names
+/// are allowed.
+pub fn validate_section(name: &str) -> Result<(), IniError> {
+    let b = name.as_bytes();
+    let ok = !b.is_empty()
+        && b.len() < LINE_SIZE - 3
+        && b.iter().all(|&c| is_kept_char(c) && c != b'[' && c != b']')
+        && !is_space(b[0])
+        && !is_space(b[b.len() - 1]);
+    if ok {
+        Ok(())
+    } else {
+        Err(IniError::InvalidSection(name.to_owned()))
+    }
+}
+
+/// One line as `ini_getline` keeps it, with the position in the raw line
+/// of each kept byte.
+fn filter_line(raw: &[u8], out: &mut Vec<u8>, map: &mut Vec<usize>) {
+    out.clear();
+    map.clear();
+    let mut ignore = false;
+    let mut skip = true;
+    for (i, &c) in raw.iter().enumerate() {
+        if c == b'\n' {
+            break;
+        }
+        if !is_space(c) {
+            skip = false;
+        }
+        if out.len() >= LINE_SIZE - 1 || c == b';' {
+            ignore = true;
+        }
+        if (is_space(c) || is_valid(c)) && !ignore && !skip {
+            out.push(c);
+            map.push(i);
+        }
+    }
+    while out.last().is_some_and(|&c| is_space(c)) {
+        out.pop();
+        map.pop();
+    }
+}
+
+/// What a filtered line is to Main.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LineKind {
+    /// `[name...`: the name ends at `]` or at the end of the line.
+    Header { name_end: usize },
+    /// `name=value` or `name value` (`ini_parse_var`): the name is
+    /// `[..name_end]`, the value `[value_start..]`.
+    Assign { name_end: usize, value_start: usize },
+    /// Blank, comment, `+include`, or text without a separator.
+    Other,
+}
+
+fn classify(filtered: &[u8]) -> LineKind {
+    match filtered.first() {
+        None | Some(b'+') => LineKind::Other,
+        Some(b'[') => LineKind::Header {
+            name_end: filtered[1..]
+                .iter()
+                .position(|&c| c == b']')
+                .map_or(filtered.len(), |p| p + 1),
+        },
+        Some(_) => {
+            let Some(name_end) = filtered.iter().position(|&c| c == b'=' || is_space(c)) else {
+                return LineKind::Other;
+            };
+            let mut value_start = name_end + 1;
+            while value_start < filtered.len()
+                && (filtered[value_start] == b'=' || is_space(filtered[value_start]))
+            {
+                value_start += 1;
+            }
+            LineKind::Assign {
+                name_end,
+                value_start,
+            }
+        }
+    }
+}
+
+/// Length of a raw line's terminator (`\n`, `\r\n` or none).
+fn eol_len(raw: &[u8]) -> usize {
+    if raw.ends_with(b"\r\n") {
+        2
+    } else if raw.ends_with(b"\n") {
+        1
+    } else {
+        0
+    }
+}
+
+/// `raw` with its value (after the separators, up to the comment or the
+/// end of the line) replaced by `value`. A comment aligned with spaces
+/// keeps its column when the value length changes (`shift`: columns removed
+/// before the value, kept on the comment). `None` when the line is
+/// not an assignment.
+fn replace_value(raw: &[u8], value: &[u8], shift: usize) -> Option<Vec<u8>> {
+    let (mut filtered, mut map) = (Vec::new(), Vec::new());
+    filter_line(raw, &mut filtered, &mut map);
+    let LineKind::Assign { value_start, .. } = classify(&filtered) else {
+        return None;
+    };
+    // value_start >= 1: there is at least one separator before it
+    let mut start = map[value_start - 1] + 1;
+    let body_end = raw.len() - eol_len(raw);
+    while start < body_end && is_space(raw[start]) {
+        start += 1;
+    }
+    let comment = raw[start..body_end]
+        .iter()
+        .position(|&c| c == b';')
+        .map(|p| start + p);
+    let mut end = comment.unwrap_or(body_end);
+    while end > start && is_space(raw[end - 1]) {
+        end -= 1;
+    }
+    let mut out = Vec::with_capacity(raw.len() + value.len());
+    out.extend_from_slice(&raw[..start]);
+    out.extend_from_slice(value);
+    match comment {
+        Some(c) if c > end && raw[end..c].iter().all(|&b| b == b' ') => {
+            let column = c - start + shift;
+            let pad = column.saturating_sub(value.len()).max(1);
+            out.extend(std::iter::repeat_n(b' ', pad));
+            out.extend_from_slice(&raw[c..]);
+        }
+        _ => out.extend_from_slice(&raw[end..]),
+    }
+    Some(out)
+}
+
+/// A block of lines: a section header and the lines up to the next one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Block {
+    /// The header line; `None` for the lines before the first section.
+    header: Option<usize>,
+    /// The section name (bytes between `[` and `]`).
+    name: Vec<u8>,
+    /// The lines after the header, `start..end`.
+    start: usize,
+    end: usize,
+}
+
+/// `MiSTer.ini` as text, edited without reformatting: comments, blank
+/// lines, ordering, unknown options and line endings stay as they are,
+/// and only the lines an operation targets change.
+///
+/// Lines are classified exactly as Main's `ini_getline` filters them, so a
+/// line the editor sees as `name=value` is the line Main parses. Sections
+/// are matched by name, case-insensitively, like Main; a name can appear
+/// in several blocks (`[MiSTer]` twice), which Main reads in order.
+///
+/// Limitation: `+name` lines (Main starts a section from them only when
+/// it is outside a matching one, which depends on the running core) are
+/// kept as plain lines and never targeted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IniDocument {
+    /// The lines, each with its terminator (the last may have none).
+    lines: Vec<Vec<u8>>,
+    /// Line terminator for inserted lines: `\r\n` when the file's first
+    /// line uses it.
+    crlf: bool,
+}
+
+impl IniDocument {
+    /// An empty document (a missing file).
+    pub fn new() -> Self {
+        Self {
+            lines: Vec::new(),
+            crlf: false,
+        }
+    }
+
+    /// Splits `data` into lines. Refuses a NUL byte: Main stops reading
+    /// the file there, so lines after it would be edited for nothing.
+    pub fn from_bytes(data: &[u8]) -> Result<Self, IniError> {
+        if data.contains(&0) {
+            return Err(IniError::NulByte);
+        }
+        let lines: Vec<Vec<u8>> = data
+            .split_inclusive(|&c| c == b'\n')
+            .map(<[u8]>::to_vec)
+            .collect();
+        let crlf = lines.first().is_some_and(|l| l.ends_with(b"\r\n"));
+        Ok(Self { lines, crlf })
+    }
+
+    /// The document as bytes.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        self.lines.concat()
+    }
+
+    fn eol(&self) -> &'static [u8] {
+        if self.crlf { b"\r\n" } else { b"\n" }
+    }
+
+    fn blocks(&self) -> Vec<Block> {
+        let mut blocks = vec![Block {
+            header: None,
+            name: Vec::new(),
+            start: 0,
+            end: 0,
+        }];
+        let (mut f, mut m) = (Vec::new(), Vec::new());
+        for (i, raw) in self.lines.iter().enumerate() {
+            filter_line(raw, &mut f, &mut m);
+            if let LineKind::Header { name_end } = classify(&f) {
+                blocks.last_mut().expect("never empty").end = i;
+                blocks.push(Block {
+                    header: Some(i),
+                    name: f[1..name_end].to_vec(),
+                    start: i + 1,
+                    end: i + 1,
+                });
+            }
+        }
+        blocks.last_mut().expect("never empty").end = self.lines.len();
+        blocks
+    }
+
+    /// The blocks of `section` (case-insensitive), in file order.
+    fn section_blocks(&self, section: &str) -> Vec<Block> {
+        self.blocks()
+            .into_iter()
+            .filter(|b| b.header.is_some() && strcasecmp(&b.name, section.as_bytes()) == 0)
+            .collect()
+    }
+
+    /// The lines of `lines` assigning option `name`.
+    fn assignments(&self, lines: std::ops::Range<usize>, name: &str) -> Vec<usize> {
+        let (mut f, mut m) = (Vec::new(), Vec::new());
+        lines
+            .filter(|&i| {
+                filter_line(&self.lines[i], &mut f, &mut m);
+                matches!(classify(&f), LineKind::Assign { name_end, .. }
+                    if strcasecmp(&f[..name_end], name.as_bytes()) == 0)
+            })
+            .collect()
+    }
+
+    /// The value of line `i` as Main reads it (after the separators).
+    fn line_value(&self, i: usize) -> String {
+        let (mut f, mut m) = (Vec::new(), Vec::new());
+        filter_line(&self.lines[i], &mut f, &mut m);
+        match classify(&f) {
+            LineKind::Assign { value_start, .. } => ascii(&f[value_start.min(f.len())..]),
+            _ => String::new(),
+        }
+    }
+
+    /// The section names, in order of first appearance (see
+    /// [`sections`]).
+    pub fn sections(&self) -> Vec<String> {
+        sections(&self.to_bytes())
+    }
+
+    /// Whether `[section]` exists.
+    pub fn has_section(&self, section: &str) -> bool {
+        !self.section_blocks(section).is_empty()
+    }
+
+    /// The value option `name` has in `section` alone: its last line
+    /// there, as Main reads it (before type conversion). `None` when the
+    /// section does not set it. For lists, see [`Self::get_list`].
+    pub fn get(&self, section: &str, name: &str) -> Option<String> {
+        let blocks = self.section_blocks(section);
+        let last = blocks
+            .iter()
+            .flat_map(|b| self.assignments(b.start..b.end, name))
+            .next_back()?;
+        Some(self.line_value(last))
+    }
+
+    /// The items of list option `name` in `section` alone: the lines of
+    /// the last block that sets it (each matching section restarts the
+    /// list in Main). Empty items are skipped, as Main does for strings.
+    pub fn get_list(&self, section: &str, name: &str) -> Vec<String> {
+        self.section_blocks(section)
+            .iter()
+            .rev()
+            .map(|b| self.assignments(b.start..b.end, name))
+            .find(|lines| !lines.is_empty())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|i| self.line_value(i))
+            .filter(|v| !v.is_empty())
+            .collect()
+    }
+
+    /// Sets option `name` to `value` in `section` (validated with
+    /// [`validate`]):
+    ///
+    /// * the last line setting it in the section gets the new value (its
+    ///   indentation, spelling, separator and comment are kept);
+    /// * else a commented-out `;name=...` line of the section (the shipped
+    ///   file's placeholders) is uncommented with the new value;
+    /// * else `name=value` is added after the last content line of the
+    ///   section's last block;
+    /// * else the section is created: `[MiSTer]` before the first section
+    ///   (so every other section still overrides it), any other at the end
+    ///   of the file.
+    ///
+    /// Returns whether the document changed.
+    pub fn set(&mut self, section: &str, name: &str, value: &str) -> Result<bool, IniError> {
+        validate_section(section)?;
+        let index = validate(name, value)?;
+        let var = &INI_VARS[index];
+        if is_list(var) {
+            return Err(IniError::WrongKind {
+                name: var.name,
+                list: true,
+            });
+        }
+        let before = self.lines.clone();
+        let blocks = self.section_blocks(section);
+        let last = blocks
+            .iter()
+            .flat_map(|b| self.assignments(b.start..b.end, name))
+            .next_back();
+        if let Some(i) = last {
+            let new = replace_value(&self.lines[i], value.as_bytes(), 0).expect("an assignment");
+            self.lines[i] = new;
+        } else if let Some(i) = blocks
+            .iter()
+            .flat_map(|b| self.commented(b.start..b.end, name))
+            .next_back()
+        {
+            self.uncomment(i, value);
+        } else {
+            let line = self.new_line(var, value);
+            self.insert_in_section(section, &blocks, vec![line]);
+        }
+        Ok(self.lines != before)
+    }
+
+    /// Sets list option `name` in `section` to `values` (each validated):
+    /// the lines of the last block that sets it are replaced in place
+    /// (extra ones removed, new ones added after them); earlier blocks are
+    /// left alone, since Main restarts the list at each matching section.
+    /// An empty list is [`Self::unset`]. Returns whether the document
+    /// changed.
+    pub fn set_list(
+        &mut self,
+        section: &str,
+        name: &str,
+        values: &[&str],
+    ) -> Result<bool, IniError> {
+        validate_section(section)?;
+        let index = find_var(name).ok_or_else(|| IniError::UnknownOption(name.to_owned()))?;
+        let var = &INI_VARS[index];
+        if !is_list(var) {
+            return Err(IniError::WrongKind {
+                name: var.name,
+                list: false,
+            });
+        }
+        let capacity = match var.ty {
+            VarType::StrArr => var.min as usize,
+            _ => ARRAY_CAPACITY,
+        };
+        if values.len() > capacity {
+            return Err(IniError::InvalidValue {
+                name: var.name,
+                value: values.join(","),
+                reason: format!("has more than {capacity} items"),
+            });
+        }
+        for v in values {
+            validate(name, v)?;
+        }
+        if values.is_empty() {
+            return Ok(self.unset(section, name)? > 0);
+        }
+        let before = self.lines.clone();
+        let blocks = self.section_blocks(section);
+        let existing = blocks
+            .iter()
+            .rev()
+            .map(|b| self.assignments(b.start..b.end, name))
+            .find(|l| !l.is_empty());
+        match existing {
+            Some(lines) => {
+                for (&i, v) in lines.iter().zip(values) {
+                    self.lines[i] = replace_value(&self.lines[i], v.as_bytes(), 0).expect("assign");
+                }
+                let last = *lines.last().expect("not empty");
+                if values.len() > lines.len() {
+                    let eol = self.eol();
+                    if eol_len(&self.lines[last]) == 0 {
+                        self.lines[last].extend_from_slice(eol);
+                    }
+                    let new: Vec<Vec<u8>> = values[lines.len()..]
+                        .iter()
+                        .map(|v| self.new_line(var, v))
+                        .collect();
+                    self.lines.splice(last + 1..last + 1, new);
+                } else {
+                    for &i in lines[values.len()..].iter().rev() {
+                        self.lines.remove(i);
+                    }
+                }
+            }
+            None => {
+                let new = values.iter().map(|v| self.new_line(var, v)).collect();
+                self.insert_in_section(section, &blocks, new);
+            }
+        }
+        Ok(self.lines != before)
+    }
+
+    /// Removes option `name` from `section` so Main uses its default (or
+    /// what an earlier section sets): every line setting it in the section
+    /// is commented out (`;name=value`), which a later [`Self::set`]
+    /// uncomments. Returns the number of lines commented out.
+    pub fn unset(&mut self, section: &str, name: &str) -> Result<usize, IniError> {
+        validate_section(section)?;
+        find_var(name).ok_or_else(|| IniError::UnknownOption(name.to_owned()))?;
+        let lines: Vec<usize> = self
+            .section_blocks(section)
+            .iter()
+            .flat_map(|b| self.assignments(b.start..b.end, name))
+            .collect();
+        for &i in &lines {
+            let raw = &mut self.lines[i];
+            let at = raw.iter().position(|&c| !is_space(c)).unwrap_or(0);
+            raw.insert(at, b';');
+        }
+        Ok(lines.len())
+    }
+
+    /// Lines of `range` that are `name` commented out with `;` right
+    /// before the name (`;dvi_mode=0`, as the shipped file has them;
+    /// `; text` comments are left alone).
+    fn commented(&self, range: std::ops::Range<usize>, name: &str) -> Vec<usize> {
+        range
+            .filter(|&i| {
+                let raw = &self.lines[i];
+                let start = raw.iter().position(|&c| !is_space(c)).unwrap_or(raw.len());
+                let rest = &raw[start..];
+                let semis = rest.iter().take_while(|&&c| c == b';').count();
+                let rest = &rest[semis..];
+                semis > 0
+                    && starts_with_ci(rest, name.as_bytes())
+                    && rest
+                        .get(name.len())
+                        .is_some_and(|&c| c == b'=' || is_space(c))
+            })
+            .collect()
+    }
+
+    fn uncomment(&mut self, i: usize, value: &str) {
+        let raw = &self.lines[i];
+        let start = raw.iter().position(|&c| !is_space(c)).unwrap_or(0);
+        let semis = raw[start..].iter().take_while(|&&c| c == b';').count();
+        let mut line = raw[..start].to_vec();
+        line.extend_from_slice(&raw[start + semis..]);
+        self.lines[i] =
+            replace_value(&line, value.as_bytes(), semis).expect("a commented assignment");
+    }
+
+    fn new_line(&self, var: &IniVar, value: &str) -> Vec<u8> {
+        let mut line = var.name.to_ascii_lowercase().into_bytes();
+        line.push(b'=');
+        line.extend_from_slice(value.as_bytes());
+        line.extend_from_slice(self.eol());
+        line
+    }
+
+    /// Makes sure line `i` ends with a terminator before a line is
+    /// inserted after it.
+    fn terminate(&mut self, i: usize) {
+        if eol_len(&self.lines[i]) == 0 {
+            let eol = self.eol();
+            self.lines[i].extend_from_slice(eol);
+        }
+    }
+
+    fn insert_in_section(&mut self, section: &str, blocks: &[Block], new: Vec<Vec<u8>>) {
+        if let Some(b) = blocks.last() {
+            let header = b.header.expect("a section block");
+            let (mut f, mut m) = (Vec::new(), Vec::new());
+            let after = (b.start..b.end)
+                .rev()
+                .find(|&i| {
+                    filter_line(&self.lines[i], &mut f, &mut m);
+                    !f.is_empty()
+                })
+                .unwrap_or(header);
+            self.terminate(after);
+            self.lines.splice(after + 1..after + 1, new);
+            return;
+        }
+        let eol = self.eol();
+        let mut header = format!("[{section}]").into_bytes();
+        header.extend_from_slice(eol);
+        let first_header = self.blocks().get(1).and_then(|b| b.header);
+        match first_header {
+            Some(at) if strcasecmp(section.as_bytes(), MAIN_SECTION.as_bytes()) == 0 => {
+                let mut lines = vec![header];
+                lines.extend(new);
+                lines.push(eol.to_vec());
+                self.lines.splice(at..at, lines);
+            }
+            _ => {
+                if let Some(last) = self.lines.len().checked_sub(1) {
+                    self.terminate(last);
+                    let blank = self.lines[last].iter().all(|&c| c.is_ascii_whitespace());
+                    if !blank {
+                        self.lines.push(eol.to_vec());
+                    }
+                }
+                self.lines.push(header);
+                self.lines.extend(new);
+            }
+        }
+    }
+
+    /// The section whose line gives option `name` its value for the core
+    /// and output mode of `ctx`, following Main's parse (matching sections
+    /// in file order, the second pass without the refresh rate, `+name`
+    /// lines); `None` when no matching section sets it (Main's default).
+    /// The menus show it to explain why a value set in `[MiSTer]` is not
+    /// the one in effect.
+    pub fn effective_section(&self, name: &str, ctx: &ParseContext) -> Option<String> {
+        let mut vmode = ctx.vmode.as_deref();
+        let (has_video, using_video) = self.walk(name, ctx, vmode, &mut |_, _| {});
+        if has_video && !using_video {
+            vmode = ctx.vmode_no_refresh.as_deref();
+        }
+        let mut found = None;
+        self.walk(name, ctx, vmode, &mut |section, _| {
+            found = Some(section.to_owned());
+        });
+        found
+    }
+
+    /// `ini_parse`'s section logic over the document, calling `f(section,
+    /// line)` for each line setting `name` in a matching section. Returns
+    /// `(has_video_sections, using_video_section)`.
+    fn walk(
+        &self,
+        name: &str,
+        ctx: &ParseContext,
+        vmode: Option<&str>,
+        f: &mut dyn FnMut(&str, usize),
+    ) -> (bool, bool) {
+        let (mut has_video, mut using_video) = (false, false);
+        let mut section: Option<String> = None;
+        let (mut fl, mut m) = (Vec::new(), Vec::new());
+        for (i, raw) in self.lines.iter().enumerate() {
+            filter_line(raw, &mut fl, &mut m);
+            let starts = match fl.first() {
+                Some(b'[') => true,
+                Some(b'+') => section.is_none(),
+                _ => false,
+            };
+            if starts {
+                let matched = match section_match(&fl[1..], ctx, vmode) {
+                    SectionMatch::Yes => true,
+                    SectionMatch::No => false,
+                    SectionMatch::Video(m) => {
+                        has_video = true;
+                        using_video |= m;
+                        m
+                    }
+                };
+                section = matched.then(|| {
+                    let end = fl[1..]
+                        .iter()
+                        .position(|&c| c == b']')
+                        .map_or(fl.len(), |p| p + 1);
+                    ascii(&fl[1..end])
+                });
+            } else if let Some(s) = &section
+                && let LineKind::Assign { name_end, .. } = classify(&fl)
+                && strcasecmp(&fl[..name_end], name.as_bytes()) == 0
+            {
+                f(s, i);
+            }
+        }
+        (has_video, using_video)
+    }
+}
+
+impl Default for IniDocument {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A `MiSTer.ini` (or alternative INI) opened for editing: the document
+/// and what the file held when it was read, to detect concurrent edits
+/// and skip writes that change nothing.
+#[derive(Debug, Clone)]
+pub struct IniFile {
+    path: PathBuf,
+    /// The file's bytes when loaded (or last saved); `None` when it did
+    /// not exist.
+    original: Option<Vec<u8>>,
+    /// The document's bytes when loaded or last saved (the example's for
+    /// a missing file).
+    loaded: Vec<u8>,
+    pub doc: IniDocument,
+}
+
+impl IniFile {
+    /// Reads `path`. A missing file starts from [`EXAMPLE_INI_NAME`] in
+    /// the same directory, or from an empty document.
+    pub fn open(path: &Path) -> Result<Self, IniError> {
+        let original = read_optional(path)?;
+        let doc = match &original {
+            Some(data) => IniDocument::from_bytes(data)?,
+            None => {
+                let example = path.with_file_name(EXAMPLE_INI_NAME);
+                match read_optional(&example)? {
+                    Some(data) => IniDocument::from_bytes(&data)?,
+                    None => IniDocument::new(),
+                }
+            }
+        };
+        Ok(Self {
+            path: path.to_path_buf(),
+            original,
+            loaded: doc.to_bytes(),
+            doc,
+        })
+    }
+
+    /// The INI Main reads in `root_dir` (Main's `getRootDir()`, see
+    /// [`super::main_root_dir`]) for selection `alt` (0 = `MiSTer.ini`);
+    /// an alternative that does not exist is refused as not found.
+    pub fn open_alt(root_dir: &Path, alt: u8) -> Result<Self, IniError> {
+        let alts = AltInis::scan(root_dir).map_err(|e| IniError::Io {
+            context: format!("read {}", root_dir.display()),
+            source: e,
+        })?;
+        let path = alts.path(root_dir, alt).ok_or_else(|| IniError::Io {
+            context: format!("alternative INI {alt}"),
+            source: io::ErrorKind::NotFound.into(),
+        })?;
+        Self::open(&path)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Whether the document was changed since it was loaded or saved.
+    pub fn is_modified(&self) -> bool {
+        self.doc.to_bytes() != self.loaded
+    }
+
+    /// Writes the document if it changed: the file is read again first
+    /// and must still hold what was loaded ([`IniError::Conflict`]
+    /// otherwise), the previous content goes to `MiSTer.ini.bak`, then the
+    /// new one replaces the file atomically. Returns whether anything was
+    /// written. Two small writes per apply (about 20 KB each); nothing
+    /// when unchanged.
+    pub fn save(&mut self) -> Result<bool, IniError> {
+        if !self.is_modified() {
+            return Ok(false);
+        }
+        let current = read_optional(&self.path)?;
+        if current != self.original {
+            return Err(IniError::Conflict(self.path.clone()));
+        }
+        let data = self.doc.to_bytes();
+        if let Some(previous) = &self.original {
+            let mut backup = self.path.as_os_str().to_owned();
+            backup.push(BACKUP_SUFFIX);
+            super::atomic::write_atomic(Path::new(&backup), previous, None).map_err(|e| {
+                IniError::Io {
+                    context: format!("write {}", Path::new(&backup).display()),
+                    source: e,
+                }
+            })?;
+        }
+        super::atomic::write_atomic(&self.path, &data, None).map_err(|e| IniError::Io {
+            context: format!("write {}", self.path.display()),
+            source: e,
+        })?;
+        log::info!("MiSTer.ini: saved {}", self.path.display());
+        self.loaded.clone_from(&data);
+        self.original = Some(data);
+        Ok(true)
+    }
+
+    /// Main's view of the document for `ctx` (what the menus display).
+    pub fn parsed(&self, ctx: &ParseContext) -> Parsed {
+        parse(Some(&self.doc.to_bytes()), ctx)
+    }
+}
+
+/// Reads a file; `None` when it does not exist.
+fn read_optional(path: &Path) -> Result<Option<Vec<u8>>, IniError> {
+    match std::fs::read(path) {
+        Ok(d) => Ok(Some(d)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(IniError::Io {
+            context: format!("read {}", path.display()),
+            source: e,
+        }),
+    }
+}
+
+/// The groups of options the menus show, from the study's "Options worth
+/// a frontend menu" table.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OptionGroup {
+    VideoOutput,
+    AnalogOutput,
+    Picture,
+    Audio,
+    MenuOsd,
+    Boot,
+    Input,
+    HdmiCec,
+    /// Every other option, shown raw and validated.
+    Expert,
+}
+
+/// One option of a menu group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MenuOption {
+    pub group: OptionGroup,
+    /// Lower-case name, as written in the file.
+    pub name: &'static str,
+    /// Shown but not editable (`fb_terminal`: MiSTerStation needs it).
+    pub read_only: bool,
+}
+
+const fn opt(group: OptionGroup, name: &'static str) -> MenuOption {
+    MenuOption {
+        group,
+        name,
+        read_only: false,
+    }
+}
+
+/// The menu-relevant options, by group, in the study's order. An option
+/// may be in two groups (`hdmi_audio_96k`). Every option of [`INI_VARS`]
+/// not listed in a named group is in [`OptionGroup::Expert`] (see
+/// [`menu_options`]).
+pub static MENU_OPTIONS: &[MenuOption] = {
+    use OptionGroup::*;
+    &[
+        opt(VideoOutput, "video_mode"),
+        opt(VideoOutput, "video_mode_ntsc"),
+        opt(VideoOutput, "video_mode_pal"),
+        opt(VideoOutput, "vsync_adjust"),
+        opt(VideoOutput, "vscale_mode"),
+        opt(VideoOutput, "vscale_border"),
+        opt(VideoOutput, "vrr_mode"),
+        opt(VideoOutput, "hdr"),
+        opt(VideoOutput, "dvi_mode"),
+        opt(VideoOutput, "hdmi_limited"),
+        opt(VideoOutput, "hdmi_audio_96k"),
+        opt(VideoOutput, "hdmi_game_mode"),
+        opt(VideoOutput, "refresh_min"),
+        opt(VideoOutput, "refresh_max"),
+        opt(AnalogOutput, "vga_mode"),
+        opt(AnalogOutput, "ntsc_mode"),
+        opt(AnalogOutput, "composite_sync"),
+        opt(AnalogOutput, "vga_scaler"),
+        opt(AnalogOutput, "vga_sog"),
+        opt(AnalogOutput, "forced_scandoubler"),
+        opt(AnalogOutput, "direct_video"),
+        opt(Picture, "video_brightness"),
+        opt(Picture, "video_contrast"),
+        opt(Picture, "video_saturation"),
+        opt(Picture, "video_hue"),
+        opt(Picture, "video_gain_offset"),
+        opt(Picture, "vfilter_default"),
+        opt(Picture, "vfilter_vertical_default"),
+        opt(Picture, "vfilter_scanlines_default"),
+        opt(Picture, "shmask_default"),
+        opt(Picture, "shmask_mode_default"),
+        opt(Picture, "preset_default"),
+        opt(Audio, "afilter_default"),
+        opt(Audio, "hdmi_audio_96k"),
+        opt(MenuOsd, "osd_timeout"),
+        opt(MenuOsd, "video_off"),
+        opt(MenuOsd, "video_off_logo"),
+        opt(MenuOsd, "osd_rotate"),
+        opt(MenuOsd, "rbf_hide_datecode"),
+        opt(MenuOsd, "menu_pal"),
+        opt(MenuOsd, "logo"),
+        opt(MenuOsd, "recents"),
+        opt(MenuOsd, "browse_expand"),
+        opt(MenuOsd, "lookahead"),
+        opt(MenuOsd, "video_info"),
+        opt(MenuOsd, "controller_info"),
+        opt(MenuOsd, "osd_lock"),
+        opt(MenuOsd, "osd_lock_time"),
+        MenuOption {
+            group: MenuOsd,
+            name: "fb_terminal",
+            read_only: true,
+        },
+        opt(Boot, "bootcore"),
+        opt(Boot, "bootcore_timeout"),
+        opt(Boot, "bootscreen"),
+        opt(Input, "bt_auto_disconnect"),
+        opt(Input, "bt_reset_before_pair"),
+        opt(Input, "rumble"),
+        opt(Input, "deadzone"),
+        opt(Input, "dpad_threshold"),
+        opt(Input, "gamepad_defaults"),
+        opt(Input, "sniper_mode"),
+        opt(Input, "reset_combo"),
+        opt(Input, "key_menu_as_rgui"),
+        opt(Input, "disable_autofire"),
+        opt(Input, "autofire_rates"),
+        opt(Input, "wheel_force"),
+        opt(Input, "wheel_range"),
+        opt(Input, "player_1_controller"),
+        opt(Input, "player_2_controller"),
+        opt(Input, "player_3_controller"),
+        opt(Input, "player_4_controller"),
+        opt(Input, "player_5_controller"),
+        opt(Input, "player_6_controller"),
+        opt(HdmiCec, "hdmi_cec"),
+        opt(HdmiCec, "hdmi_cec_input_mode"),
+        opt(HdmiCec, "hdmi_cec_power_on"),
+        opt(HdmiCec, "hdmi_cec_sleep"),
+        opt(HdmiCec, "hdmi_cec_wake"),
+    ]
+};
+
+/// The options of `group`: [`MENU_OPTIONS`] entries, or for
+/// [`OptionGroup::Expert`] every option of [`INI_VARS`] in no other
+/// group, in Main's order. No allocation besides the returned list.
+pub fn menu_options(group: OptionGroup) -> Vec<MenuOption> {
+    if group != OptionGroup::Expert {
+        return MENU_OPTIONS
+            .iter()
+            .filter(|o| o.group == group)
+            .copied()
+            .collect();
+    }
+    INI_VARS
+        .iter()
+        .filter(|v| {
+            !MENU_OPTIONS
+                .iter()
+                .any(|o| o.name.eq_ignore_ascii_case(v.name))
+        })
+        .map(|v| MenuOption {
+            group,
+            name: lower_name(v.name),
+            read_only: false,
+        })
+        .collect()
+}
+
+/// The lower-case spelling of an [`INI_VARS`] name, from a static table
+/// (names are written lower-case in the file).
+fn lower_name(upper: &'static str) -> &'static str {
+    static LOWER: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let lower = LOWER.get_or_init(|| {
+        INI_VARS
+            .iter()
+            .map(|v| v.name.to_ascii_lowercase())
+            .collect()
+    });
+    let i = find_var(upper).expect("a table name");
+    lower[i].as_str()
 }
 
 #[cfg(test)]
@@ -1593,5 +2691,438 @@ mod tests {
         f.write_all_at(&[0x35], 0x1FFF_FF04).unwrap();
         assert_eq!(read_altcfg(&mem).unwrap(), 0);
         assert!(read_altcfg(&t.path().join("missing")).is_err());
+    }
+}
+
+#[cfg(test)]
+mod editor_tests {
+    use super::*;
+
+    fn doc(text: &str) -> IniDocument {
+        IniDocument::from_bytes(text.as_bytes()).unwrap()
+    }
+
+    fn text(d: &IniDocument) -> String {
+        String::from_utf8(d.to_bytes()).unwrap()
+    }
+
+    fn menu() -> ParseContext {
+        ParseContext::menu(Some((1920, 1080, 1_666_667)))
+    }
+
+    /// The shipped `MiSTer.ini` fixture with its comments and alignment.
+    const COMMENTED: &str =
+        include_str!("../../../../tests/fixtures/mister-system/MiSTer_commented.ini");
+
+    #[test]
+    fn validation_follows_mains_parser() {
+        assert_eq!(
+            validate("video_info", "3").unwrap(),
+            find_var("VIDEO_INFO").unwrap()
+        );
+        assert!(validate("VIDEO_INFO", "10").is_ok());
+        let err = |n: &str, v: &str| validate(n, v).unwrap_err().to_string();
+        assert_eq!(err("video_info", "11"), "VIDEO_INFO: '11' out of range");
+        assert_eq!(err("video_info", "1x"), "VIDEO_INFO: '1x' not a number");
+        assert_eq!(err("video_info", "08"), "VIDEO_INFO: '08' not a number");
+        assert_eq!(
+            err("keyrah_mode", "123"),
+            "KEYRAH_MODE: '123' invalid format"
+        );
+        assert!(validate("keyrah_mode", "0x18D80002").is_ok());
+        assert_eq!(err("nonsense", "1"), "nonsense: unknown option");
+        assert_eq!(err("video_info", ""), "VIDEO_INFO: '' is empty");
+        assert!(validate("bootcore_timeout", "2").is_ok());
+        assert!(validate("bootcore_timeout", "1").is_err());
+        assert!(validate("spinner_throttle", "-10000").is_ok());
+        assert!(validate("refresh_min", "49.5").is_ok());
+        assert!(validate("refresh_min", "151").is_err());
+        assert!(validate("hdmi_cec_clock", "nan").is_err());
+        // characters Main drops, separators, comments
+        assert!(err("bootcore", "\"menu\"").contains("which Main drops"));
+        assert!(err("bootcore", "caf\u{e9}").contains("which Main drops"));
+        assert!(err("bootcore", "a;b").contains("which Main drops"));
+        assert!(err("bootcore", "a\nb").contains("which Main drops"));
+        assert!(err("bootcore", " a").contains("separator"));
+        assert!(err("bootcore", "=a").contains("separator"));
+        assert!(err("bootcore", "a ").contains("ends with a space"));
+        // strings: the length Main keeps
+        assert!(validate("vga_mode", "subcarrier").is_ok());
+        assert!(validate("vga_mode", &"a".repeat(14)).is_ok());
+        assert!(validate("vga_mode", &"a".repeat(15)).is_err());
+        assert!(validate("bootcore", &"a".repeat(254)).is_ok());
+        assert!(validate("bootcore", &"a".repeat(255)).is_err());
+        // and the 1023-character line
+        assert!(validate("video_mode", &"1".repeat(1023 - 11)).is_ok());
+        assert!(validate("video_mode", &"1".repeat(1023 - 10)).is_err());
+        // lists: one item each
+        assert!(validate("deadzone", "0x046d:0xc21d,4").is_ok());
+        assert!(validate("deadzone", "").is_err());
+        assert!(validate("no_merge_vidpid", "0x12345678").is_ok());
+        assert!(validate("no_merge_vidpid", "12").is_err());
+        // fb_terminal stays on
+        assert!(matches!(
+            validate("fb_terminal", "0"),
+            Err(IniError::Protected { .. })
+        ));
+        assert!(validate("fb_terminal", "2").is_ok());
+        // sections
+        assert!(validate_section("SNES").is_ok());
+        assert!(validate_section("video=1920x1080@60.0").is_ok());
+        assert!(validate_section("SNES*").is_ok());
+        assert!(validate_section("").is_err());
+        assert!(validate_section("a]b").is_err());
+        assert!(validate_section(" x").is_err());
+        assert!(validate_section("x;y").is_err());
+    }
+
+    #[test]
+    fn round_trip_is_byte_exact() {
+        for t in [
+            "",
+            "[MiSTer]\nvideo_info=1",
+            "[MiSTer]\r\nvideo_info=1\r\n",
+            COMMENTED,
+        ] {
+            assert_eq!(text(&doc(t)), t);
+        }
+        assert!(matches!(
+            IniDocument::from_bytes(b"[MiSTer]\0\n"),
+            Err(IniError::NulByte)
+        ));
+    }
+
+    #[test]
+    fn set_replaces_the_value_and_keeps_the_rest_of_the_line() {
+        let mut d = doc("; head\n[MiSTer]\n  VIDEO_INFO = 3   ; seconds\nlogo=1\n");
+        assert!(d.set("MiSTer", "video_info", "10").unwrap());
+        assert_eq!(
+            text(&d),
+            "; head\n[MiSTer]\n  VIDEO_INFO = 10  ; seconds\nlogo=1\n"
+        );
+        // same value: unchanged
+        assert!(!d.set("mister", "video_info", "10").unwrap());
+        // the comment column is kept, with at least one space
+        let mut d = doc("[MiSTer]\nvga_mode=rgb           ; supported modes\n");
+        d.set("MiSTer", "vga_mode", "subcarrier").unwrap();
+        assert_eq!(
+            text(&d),
+            "[MiSTer]\nvga_mode=subcarrier    ; supported modes\n"
+        );
+        d.set("MiSTer", "vga_mode", "subcarrier").unwrap();
+        let mut d = doc("[MiSTer]\nbootcore=x ; c\n");
+        d.set("MiSTer", "bootcore", "lastcore").unwrap();
+        assert_eq!(text(&d), "[MiSTer]\nbootcore=lastcore ; c\n");
+        // tabs before the comment are kept as they are
+        let mut d = doc("[MiSTer]\nlogo=1\t; c\n");
+        d.set("MiSTer", "logo", "0").unwrap();
+        assert_eq!(text(&d), "[MiSTer]\nlogo=0\t; c\n");
+        // dropped characters around the value go with it
+        let mut d = doc("[MiSTer]\nbootcore = \"menu\"\r\n");
+        d.set("MiSTer", "bootcore", "lastcore").unwrap();
+        assert_eq!(text(&d), "[MiSTer]\nbootcore = lastcore\r\n");
+        // an empty value, a "name value" line, no final newline
+        let mut d = doc("[MiSTer]\nvideo_mode=\nvideo_info 3");
+        d.set("MiSTer", "video_mode", "8").unwrap();
+        d.set("MiSTer", "video_info", "4").unwrap();
+        assert_eq!(text(&d), "[MiSTer]\nvideo_mode=8\nvideo_info 4");
+        // the last line of the section is the one Main keeps
+        let mut d = doc("[MiSTer]\nlogo=1\nlogo=1\n[SNES]\nlogo=1\n");
+        d.set("MiSTer", "logo", "0").unwrap();
+        assert_eq!(text(&d), "[MiSTer]\nlogo=1\nlogo=0\n[SNES]\nlogo=1\n");
+        // also across two blocks of the same section
+        let mut d = doc("[MiSTer]\nlogo=1\n[SNES]\n[MiSTer]\nrumble=1\n");
+        d.set("MiSTer", "logo", "0").unwrap();
+        assert_eq!(text(&d), "[MiSTer]\nlogo=0\n[SNES]\n[MiSTer]\nrumble=1\n");
+        d.set("MiSTer", "recents", "1").unwrap();
+        assert_eq!(
+            text(&d),
+            "[MiSTer]\nlogo=0\n[SNES]\n[MiSTer]\nrumble=1\nrecents=1\n"
+        );
+        // invalid values change nothing
+        let before = d.clone();
+        assert!(d.set("MiSTer", "logo", "2").is_err());
+        assert!(d.set("MiSTer", "deadzone", "x").is_err());
+        assert_eq!(d, before);
+    }
+
+    #[test]
+    fn set_uncomments_placeholders_or_adds_a_line() {
+        let mut d =
+            doc("[MiSTer]\n;dvi_mode=0\n; video_gain_offset= -1, 1\nlogo=1\n\n; next\n[SNES]\n");
+        d.set("MiSTer", "dvi_mode", "1").unwrap();
+        // "; text" comments are not placeholders
+        d.set("MiSTer", "video_gain_offset", "1,0,1,0,1,0").unwrap();
+        assert_eq!(
+            text(&d),
+            "[MiSTer]\ndvi_mode=1\n; video_gain_offset= -1, 1\nlogo=1\n\
+             video_gain_offset=1,0,1,0,1,0\n\n; next\n[SNES]\n"
+        );
+        // a placeholder with its own comment
+        let mut d = doc("[MiSTer]\n;;bootscreen=0          ; uncomment to disable\n");
+        d.set("MiSTer", "bootscreen", "1").unwrap();
+        assert_eq!(
+            text(&d),
+            "[MiSTer]\nbootscreen=1            ; uncomment to disable\n"
+        );
+        // an empty section: right after the header
+        let mut d = doc("[MiSTer]\n\n[SNES]\nlogo=0\n");
+        d.set("SNES", "video_info", "2").unwrap();
+        d.set("MiSTer", "video_info", "1").unwrap();
+        assert_eq!(
+            text(&d),
+            "[MiSTer]\nvideo_info=1\n\n[SNES]\nlogo=0\nvideo_info=2\n"
+        );
+        // CRLF files get CRLF lines; a missing final newline is added
+        let mut d = doc("[MiSTer]\r\nlogo=1");
+        d.set("MiSTer", "rumble", "0").unwrap();
+        assert_eq!(text(&d), "[MiSTer]\r\nlogo=1\r\nrumble=0\r\n");
+    }
+
+    #[test]
+    fn missing_sections_are_created() {
+        // a core section goes to the end, after a blank line
+        let mut d = doc("[MiSTer]\nlogo=1");
+        d.set("SNES", "vscale_mode", "1").unwrap();
+        assert_eq!(text(&d), "[MiSTer]\nlogo=1\n\n[SNES]\nvscale_mode=1\n");
+        // [MiSTer] before the first section, so the others still override it
+        let mut d = doc("; my settings\n[video=640x480]\nvideo_info=1\n");
+        d.set("MiSTer", "video_info", "2").unwrap();
+        assert_eq!(
+            text(&d),
+            "; my settings\n[MiSTer]\nvideo_info=2\n\n[video=640x480]\nvideo_info=1\n"
+        );
+        // an empty file
+        let mut d = IniDocument::new();
+        d.set("MiSTer", "logo", "0").unwrap();
+        assert_eq!(text(&d), "[MiSTer]\nlogo=0\n");
+        assert!(d.has_section("mister"));
+        assert_eq!(d.sections(), ["MiSTer"]);
+        // the written value is what Main reads
+        let r = parse(Some(&d.to_bytes()), &menu());
+        assert_eq!(r.config.uint("logo"), Some(0));
+        assert!(r.errors.is_empty());
+    }
+
+    #[test]
+    fn get_and_unset() {
+        let mut d = doc("logo=0\n[MiSTer]\nlogo = \"1\" ; x\n[SNES]\nlogo=0\n");
+        assert_eq!(d.get("MiSTer", "LOGO").as_deref(), Some("1"));
+        assert_eq!(d.get("snes", "logo").as_deref(), Some("0"));
+        assert_eq!(d.get("MiSTer", "rumble"), None);
+        assert_eq!(d.get("Other", "logo"), None);
+        assert_eq!(d.unset("SNES", "logo").unwrap(), 1);
+        assert_eq!(
+            text(&d),
+            "logo=0\n[MiSTer]\nlogo = \"1\" ; x\n[SNES]\n;logo=0\n"
+        );
+        assert_eq!(d.get("SNES", "logo"), None);
+        // a later set uncomments it
+        d.set("SNES", "logo", "1").unwrap();
+        assert_eq!(
+            text(&d),
+            "logo=0\n[MiSTer]\nlogo = \"1\" ; x\n[SNES]\nlogo=1\n"
+        );
+        assert_eq!(d.unset("Other", "logo").unwrap(), 0);
+        assert!(d.unset("MiSTer", "nonsense").is_err());
+        // dvi_mode back to "auto" (2), which cannot be written
+        let mut d = doc("[MiSTer]\n  dvi_mode=1\n");
+        d.unset("MiSTer", "dvi_mode").unwrap();
+        assert_eq!(text(&d), "[MiSTer]\n  ;dvi_mode=1\n");
+        let r = parse(Some(&d.to_bytes()), &menu());
+        assert_eq!(r.config.uint("dvi_mode"), Some(2));
+    }
+
+    #[test]
+    fn lists() {
+        let mut d = doc(
+            "[MiSTer]\ndeadzone=a\nlogo=1\ndeadzone=b\n[SNES]\n[MiSTer]\ndeadzone=c\ndeadzone=d\n",
+        );
+        assert_eq!(d.get_list("MiSTer", "deadzone"), ["c", "d"]);
+        assert!(matches!(
+            d.set("MiSTer", "deadzone", "x"),
+            Err(IniError::WrongKind { list: true, .. })
+        ));
+        assert!(matches!(
+            d.set_list("MiSTer", "logo", &["1"]),
+            Err(IniError::WrongKind { list: false, .. })
+        ));
+        // fewer items: extra lines removed, in the last block only
+        d.set_list("MiSTer", "deadzone", &["e"]).unwrap();
+        assert_eq!(
+            text(&d),
+            "[MiSTer]\ndeadzone=a\nlogo=1\ndeadzone=b\n[SNES]\n[MiSTer]\ndeadzone=e\n"
+        );
+        // more items: added after the last one
+        d.set_list("MiSTer", "deadzone", &["e", "f", "g"]).unwrap();
+        assert_eq!(
+            text(&d),
+            "[MiSTer]\ndeadzone=a\nlogo=1\ndeadzone=b\n[SNES]\n[MiSTer]\ndeadzone=e\n\
+             deadzone=f\ndeadzone=g\n"
+        );
+        let r = parse(Some(&d.to_bytes()), &menu());
+        assert_eq!(
+            r.config.get("deadzone"),
+            Some(&Value::StrList(vec!["e".into(), "f".into(), "g".into()]))
+        );
+        // an empty list comments out every line of the section
+        d.set_list("MiSTer", "deadzone", &[]).unwrap();
+        assert!(d.get_list("MiSTer", "deadzone").is_empty());
+        let r = parse(Some(&d.to_bytes()), &menu());
+        assert_eq!(r.config.get("deadzone"), Some(&Value::StrList(vec![])));
+        // new list in a new section
+        d.set_list("N64", "controller_unique_mapping", &["0x1", "2"])
+            .unwrap();
+        assert!(
+            text(&d)
+                .ends_with("[N64]\ncontroller_unique_mapping=0x1\ncontroller_unique_mapping=2\n")
+        );
+        // capacity and item validation
+        let nine = ["p"; 9];
+        assert!(d.set_list("MiSTer", "player_1_controller", &nine).is_err());
+        assert!(
+            d.set_list("MiSTer", "player_1_controller", &nine[..8])
+                .is_ok()
+        );
+        assert!(d.set_list("MiSTer", "no_merge_vidpid", &["1"]).is_err());
+    }
+
+    #[test]
+    fn effective_section_follows_mains_parse() {
+        let d = doc(
+            "[MiSTer]\nvideo_info=1\n[SNES]\nvideo_info=2\n[video=1920x1080]\nvscale_mode=1\n\
+             [MiSTer]\nvscale_mode=2\n",
+        );
+        assert_eq!(
+            d.effective_section("video_info", &menu()).as_deref(),
+            Some("MiSTer")
+        );
+        let snes = ParseContext {
+            core_name: "SNES".into(),
+            orig_name: "SNES".into(),
+            ..menu()
+        };
+        assert_eq!(
+            d.effective_section("video_info", &snes).as_deref(),
+            Some("SNES")
+        );
+        // the later [MiSTer] block wins over the video section
+        assert_eq!(
+            d.effective_section("vscale_mode", &menu()).as_deref(),
+            Some("MiSTer")
+        );
+        // found by the second pass, without the refresh rate
+        let d = doc("[MiSTer]\nvscale_mode=2\n[video=1920x1080]\nvscale_mode=1\n");
+        assert_eq!(
+            d.effective_section("vscale_mode", &menu()).as_deref(),
+            Some("video=1920x1080")
+        );
+        assert_eq!(d.effective_section("logo", &menu()), None);
+        // "+name" lines start a section outside a matching one
+        let d = doc("[other]\n+MiSTer\nlogo=0\n");
+        assert_eq!(
+            d.effective_section("logo", &menu()).as_deref(),
+            Some("MiSTer")
+        );
+    }
+
+    #[test]
+    fn the_shipped_ini_is_edited_in_place() {
+        let mut d = doc(COMMENTED);
+        d.set("MiSTer", "vscale_mode", "4").unwrap();
+        d.set("MiSTer", "video_mode", "8").unwrap();
+        d.set("MiSTer", "dvi_mode", "0").unwrap();
+        let after = text(&d);
+        let changed: Vec<(&str, &str)> = COMMENTED
+            .lines()
+            .zip(after.lines())
+            .filter(|(a, b)| a != b)
+            .collect();
+        assert_eq!(after.lines().count(), COMMENTED.lines().count());
+        assert_eq!(changed.len(), 3, "{changed:?}");
+        let r = parse(Some(&d.to_bytes()), &menu());
+        assert!(r.errors.is_empty(), "{:?}", r.errors);
+        assert_eq!(r.config.uint("vscale_mode"), Some(4));
+        assert_eq!(r.config.str("video_mode"), Some("8"));
+        assert_eq!(r.config.uint("dvi_mode"), Some(0));
+    }
+
+    #[test]
+    fn files_are_saved_atomically_with_one_backup() {
+        let t = tempfile::tempdir().unwrap();
+        let path = t.path().join(INI_NAME);
+        // missing file: starts from the example, no backup
+        std::fs::write(t.path().join(EXAMPLE_INI_NAME), "[MiSTer]\n;logo=1\n").unwrap();
+        let mut f = IniFile::open(&path).unwrap();
+        assert!(!f.is_modified());
+        assert!(!f.save().unwrap());
+        assert!(!path.exists());
+        f.doc.set("MiSTer", "logo", "0").unwrap();
+        assert!(f.is_modified());
+        assert!(f.save().unwrap());
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "[MiSTer]\nlogo=0\n"
+        );
+        assert!(!t.path().join("MiSTer.ini.bak").exists());
+        // second change: the previous content is the backup
+        f.doc.set("MiSTer", "logo", "1").unwrap();
+        assert!(f.save().unwrap());
+        assert_eq!(
+            std::fs::read_to_string(t.path().join("MiSTer.ini.bak")).unwrap(),
+            "[MiSTer]\nlogo=0\n"
+        );
+        assert!(!f.save().unwrap());
+        // a concurrent edit is detected, nothing is written
+        std::fs::write(&path, "[MiSTer]\nlogo=1\nrumble=0\n").unwrap();
+        f.doc.set("MiSTer", "logo", "0").unwrap();
+        assert!(matches!(f.save(), Err(IniError::Conflict(_))));
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "[MiSTer]\nlogo=1\nrumble=0\n"
+        );
+        let f = IniFile::open(&path).unwrap();
+        assert_eq!(f.parsed(&menu()).config.uint("rumble"), Some(0));
+        // no example either: an empty document
+        let other = t.path().join("sub");
+        std::fs::create_dir(&other).unwrap();
+        let f = IniFile::open(&other.join(INI_NAME)).unwrap();
+        assert_eq!(f.doc, IniDocument::new());
+        // alternative INIs (Main lists MiSTer_example.ini as one too)
+        std::fs::write(t.path().join("MiSTer_crt.ini"), "[MiSTer]\n").unwrap();
+        let f = IniFile::open_alt(t.path(), 1).unwrap();
+        assert_eq!(f.path(), t.path().join("MiSTer_crt.ini"));
+        let f = IniFile::open_alt(t.path(), 2).unwrap();
+        assert_eq!(f.path(), t.path().join(EXAMPLE_INI_NAME));
+        assert!(IniFile::open_alt(t.path(), 3).is_err());
+        assert_eq!(IniFile::open_alt(t.path(), 0).unwrap().path(), path);
+    }
+
+    #[test]
+    fn menu_groups_cover_every_option() {
+        for o in MENU_OPTIONS {
+            assert!(find_var(o.name).is_some(), "{}", o.name);
+            assert_eq!(o.name, o.name.to_ascii_lowercase());
+        }
+        let expert = menu_options(OptionGroup::Expert);
+        for v in &INI_VARS {
+            let listed = MENU_OPTIONS
+                .iter()
+                .any(|o| o.name.eq_ignore_ascii_case(v.name))
+                || expert.iter().any(|o| o.name.eq_ignore_ascii_case(v.name));
+            assert!(listed, "{}", v.name);
+        }
+        assert!(expert.iter().any(|o| o.name == "keyrah_mode"));
+        assert!(expert.iter().all(|o| o.name != "video_mode"));
+        let video = menu_options(OptionGroup::VideoOutput);
+        assert_eq!(video[0].name, "video_mode");
+        assert!(
+            menu_options(OptionGroup::Audio)
+                .iter()
+                .any(|o| o.name == "hdmi_audio_96k")
+        );
+        let osd = menu_options(OptionGroup::MenuOsd);
+        assert!(osd.iter().any(|o| o.name == "fb_terminal" && o.read_only));
+        assert_eq!(menu_options(OptionGroup::Input).len(), 19);
     }
 }
