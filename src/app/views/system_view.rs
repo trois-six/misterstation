@@ -33,6 +33,7 @@ use std::rc::Rc;
 
 use crate::app::guis::gui_settings::{self, GuiSettings};
 use crate::app::system_data::{self, SystemData, SystemDataRef};
+use crate::app::views::gamelist::game_binding::SystemBindingSource;
 use crate::app::views::gamelist::i_game_list_view::input_children;
 use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
@@ -44,6 +45,7 @@ use crate::core::components::i_list::{
 };
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
+use crate::core::components::theme_ext::BoundComponents;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
@@ -183,6 +185,13 @@ pub enum CarouselType {
 pub struct SystemViewData {
     pub logo: ComponentRef,
     pub background_extras: Vec<ComponentRef>,
+    /// Batocera themes (V12): the extras bound to the system, re-bound
+    /// when it is selected (empty otherwise: nothing to do).
+    pub bound_extras: BoundComponents,
+    /// Batocera themes: the extras are shown (`onShow`, their storyboards
+    /// start) while the system is selected and hidden otherwise
+    /// (`activateExtras`); ES never shows or hides them.
+    pub activate_extras: bool,
 }
 
 /// `struct SystemViewCarousel`.
@@ -396,12 +405,20 @@ impl SystemView {
                     az.partial_cmp(&bz).unwrap_or(Ordering::Equal)
                 });
 
+                let batocera = it.get_theme().is_batocera();
+                let bound_extras = if batocera {
+                    BoundComponents::collect(&background_extras)
+                } else {
+                    BoundComponents::default()
+                };
                 let e = Entry {
                     name: it.get_name().to_owned(),
                     object: it.clone(),
                     data: SystemViewData {
                         logo,
                         background_extras,
+                        bound_extras,
+                        activate_extras: batocera,
                     },
                 };
                 IListComponent::add(self, e);
@@ -446,6 +463,41 @@ impl SystemView {
     /// `IList::getSelected()`: the system under the cursor.
     pub fn get_selected_system(&self) -> SystemDataRef {
         self.get_selected().clone()
+    }
+
+    /// Batocera's `updateExtraTextBinding`: the selected system's bound
+    /// extras resolve their `{system:...}` bindings.
+    fn update_extra_bindings(&self) {
+        let Some(entry) = self.list.entries.get(self.list.cursor as usize) else {
+            return;
+        };
+        if entry.data.bound_extras.is_empty() {
+            return;
+        }
+        entry
+            .data
+            .bound_extras
+            .update(&SystemBindingSource::new(entry.object.clone()));
+    }
+
+    /// Batocera's `activateExtras`: while the view shows, the selected
+    /// system's extras are shown (their storyboards play) and the others
+    /// hidden (paused). Only for Batocera themes.
+    fn activate_extras(&self) {
+        let cursor = self.list.cursor as usize;
+        for (i, entry) in self.list.entries.iter().enumerate() {
+            if !entry.data.activate_extras {
+                continue;
+            }
+            let show = i == cursor && self.showing;
+            for extra in &entry.data.background_extras {
+                if show {
+                    extra.borrow_mut().on_show();
+                } else {
+                    extra.borrow_mut().on_hide();
+                }
+            }
+        }
     }
 
     /// Moves the cursor to the entry `index` (the side bar's choice).
@@ -1094,6 +1146,11 @@ impl IListComponent for SystemView {
             entry.object.preload_media_listings();
         }
 
+        // Batocera (V12): the selected system's extras are bound to it and
+        // shown, the others hidden
+        self.update_extra_bindings();
+        self.activate_extras();
+
         // update help style
         self.update_help_prompts();
 
@@ -1259,10 +1316,20 @@ impl GuiComponent for SystemView {
 
     fn on_show(&mut self) {
         self.showing = true;
+        // Batocera: the selected system's extras start their storyboards
+        self.activate_extras();
     }
 
     fn on_hide(&mut self) {
         self.showing = false;
+        // Batocera: every extra pauses
+        for entry in &self.list.entries {
+            if entry.data.activate_extras {
+                for extra in &entry.data.background_extras {
+                    extra.borrow_mut().on_hide();
+                }
+            }
+        }
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
@@ -1379,6 +1446,13 @@ impl GuiComponent for SystemView {
             if config.is_mapped_to("b", input) && self.show_navigation_bar() {
                 return true;
             }
+            // Batocera (M4): SELECT opens the QUICK ACCESS menu (LAUNCH
+            // SCREENSAVER, then the quit entries) where ES launched the
+            // screensaver on its release (`ScreenSaverControls`)
+            if config.is_mapped_to("select", input) {
+                crate::app::guis::gui_menu::open_quick_access_menu();
+                return true;
+            }
         } else {
             if config.is_mapped_like("left", input)
                 || config.is_mapped_like("right", input)
@@ -1389,18 +1463,6 @@ impl GuiComponent for SystemView {
             }
             let name = self.get_selected().get_name().to_owned();
             scripting::fire_event("system-select", &[&name, "input"]);
-            if !ui_mode_controller::is_ui_mode_kid()
-                && config.is_mapped_to("select", input)
-                && settings::get_bool("ScreenSaverControls")
-            {
-                // the screensaver notifies every GUI of the stack, this
-                // view's controller included: run it after this input
-                window::defer(|| {
-                    window::start_screen_saver(None);
-                    window::render_screen_saver();
-                });
-                return true;
-            }
         }
 
         input_children(&self.base, config, input)
@@ -1415,6 +1477,15 @@ impl GuiComponent for SystemView {
         }
 
         self.list_update(delta_time);
+        // Batocera themes: the selected system's extras play their
+        // storyboards (ES's extras are static and never updated)
+        if let Some(entry) = self.list.entries.get(self.list.cursor as usize)
+            && entry.data.activate_extras
+        {
+            for extra in &entry.data.background_extras {
+                extra.borrow_mut().update(delta_time);
+            }
+        }
         // GuiComponent::update
         self.base.update_self(delta_time);
         if let Some(game_count) = self.info_text_pending.take() {
@@ -1471,8 +1542,10 @@ impl GuiComponent for SystemView {
         prompts.push(("a".to_owned(), "select".to_owned()));
         prompts.push(("x".to_owned(), "random".to_owned()));
 
-        if !ui_mode_controller::is_ui_mode_kid() && settings::get_bool("ScreenSaverControls") {
-            prompts.push(("select".to_owned(), "launch screensaver".to_owned()));
+        // Batocera shows no prompt for its QUICK ACCESS menu; ES's place
+        // and button are kept for it
+        if !ui_mode_controller::is_ui_mode_kid() {
+            prompts.push(("select".to_owned(), "quick access".to_owned()));
         }
 
         prompts
@@ -1729,6 +1802,56 @@ mod tests {
                 "{style} {theme}"
             );
         }
+    }
+
+    #[test]
+    fn select_opens_the_quick_access_menu() {
+        let env = setup();
+        add_system(&env, "nes", &["a.nes"]);
+        let mut v = SystemView::new();
+        let stack = window::get_gui_stack_size();
+        assert!(v.input(&keyboard(), key("select", 1)));
+        assert_eq!(window::get_gui_stack_size(), stack + 1);
+        let top = window::peek_gui().unwrap();
+        {
+            let top = top.borrow();
+            let s = top.as_any().downcast_ref::<GuiSettings>().unwrap();
+            assert_eq!(s.menu().borrow().title().borrow().text(), "QUICK ACCESS");
+        }
+        window::remove_gui(top.borrow().id());
+        window::flush_deferred();
+    }
+
+    #[test]
+    fn batocera_extras_are_bound_and_shown_with_their_system() {
+        let env = setup();
+        let theme = "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <text name=\"label\" extra=\"true\"><text>{system:name}</text></text>\
+             </view></theme>";
+        env.write("nes/theme.xml", theme);
+        env.write("snes/theme.xml", theme);
+        add_system(&env, "nes", &["a.nes"]);
+        add_system(&env, "snes", &["a.nes"]);
+        let mut v = SystemView::new();
+        assert!(v.list.entries.iter().all(|e| e.data.activate_extras));
+        assert_eq!(v.list.entries[0].data.bound_extras.len(), 1);
+        let label = |v: &SystemView, i: usize| {
+            let extra = v.list.entries[i].data.background_extras[0].clone();
+            let extra = extra.borrow();
+            extra
+                .as_any()
+                .downcast_ref::<TextComponent>()
+                .unwrap()
+                .text()
+                .to_owned()
+        };
+        v.on_show();
+        assert!(v.input(&keyboard(), key("right", 1)));
+        v.input(&keyboard(), key("right", 0));
+        // the selected system's extras resolve its bindings
+        assert_eq!(label(&v, 1), "snes");
+        v.update(16);
+        v.on_hide();
     }
 
     #[test]

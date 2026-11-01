@@ -1,9 +1,10 @@
 //! Services the game list views call into that live in other modules
-//! (Batocera's game menu, save states, media viewers, theme bindings).
+//! (Batocera's game menu, save states, media viewers).
 //!
 //! Not an ES file. Batocera's `ISimpleGameListView` calls `GuiGameOptions`,
 //! `GuiSaveState`, `SaveStateRepository`, `GuiVideoViewer`,
-//! `GuiImageViewer`, `GuiGameAchievements` and `BindingManager` directly;
+//! `GuiImageViewer` and `GuiGameAchievements` directly (the theme bindings
+//! go through `theme_ext::BoundComponents`);
 //! here each of them registers itself once it exists, so the views build
 //! without them and pay nothing until one is registered: each hook is a
 //! thread-local `Option<Rc<...>>` read when its button or action is used
@@ -13,8 +14,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::app::file_data::FileDataRef;
-use crate::core::gui_component::ComponentRef;
-use crate::core::theme_data::BindingSource;
 
 /// The media actions of Batocera's theme elements and game menu
 /// (`onAction`: `video`, `manual`, `map`, `medias`, `cheevos`).
@@ -55,17 +54,11 @@ pub type GameOptions = Rc<dyn Fn(&FileDataRef)>;
 /// Shows a media of a game.
 pub type MediaViewer = Rc<dyn Fn(&FileDataRef, MediaAction)>;
 
-/// Updates the bound properties of a theme extra (and its children) for
-/// the selected game: Batocera's `BindingManager::updateBindings(comp,
-/// bindable)`.
-pub type BindingsUpdater = Rc<dyn Fn(&ComponentRef, &dyn BindingSource)>;
-
 #[derive(Default)]
 struct Hooks {
     game_options: Option<GameOptions>,
     save_states: Option<Rc<dyn SaveStates>>,
     media: Option<MediaViewer>,
-    bindings: Option<BindingsUpdater>,
 }
 
 thread_local! {
@@ -88,11 +81,6 @@ pub fn set_save_states(s: Option<Rc<dyn SaveStates>>) {
 /// achievements).
 pub fn set_media_viewer(f: Option<MediaViewer>) {
     HOOKS.with(|h| h.borrow_mut().media = f);
-}
-
-/// Registers the component side of the theme bindings (V12).
-pub fn set_bindings_updater(f: Option<BindingsUpdater>) {
-    HOOKS.with(|h| h.borrow_mut().bindings = f);
 }
 
 /// The registered game menu.
@@ -120,11 +108,6 @@ pub fn media_viewer() -> Option<MediaViewer> {
     HOOKS.with(|h| h.borrow().media.clone())
 }
 
-/// The registered bindings updater.
-pub fn bindings_updater() -> Option<BindingsUpdater> {
-    HOOKS.with(|h| h.borrow().bindings.clone())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -134,7 +117,6 @@ mod tests {
         assert!(game_options().is_none());
         assert!(save_states().is_none());
         assert!(media_viewer().is_none());
-        assert!(bindings_updater().is_none());
 
         set_game_options(Some(Rc::new(|_| {})));
         assert!(game_options().is_some());

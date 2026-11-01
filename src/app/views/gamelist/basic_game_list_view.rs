@@ -419,7 +419,11 @@ impl IGameListView for BasicGameListView {
         self.basic_remove(game, delete_file, refresh_view);
     }
     fn get_name(&self) -> &'static str {
-        "basic"
+        self.simple.custom_theme_name.unwrap_or("basic")
+    }
+    fn set_theme_name(&mut self, name: &str) {
+        self.simple.custom_theme_name =
+            (!name.is_empty()).then(|| i_game_list_view::intern_theme_name(name));
     }
     fn launch(&mut self, game: &FileDataRef) {
         self.basic_launch(game);
@@ -512,6 +516,41 @@ mod tests {
             .iter()
             .map(|p| (p.0.as_str(), p.1.as_str()))
             .collect()
+    }
+
+    #[test]
+    fn batocera_extras_follow_the_selected_game() {
+        let env = setup();
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"basic\">\
+             <text name=\"label\" extra=\"true\"><text>{game:name}</text></text>\
+             </view></theme>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        assert_eq!(v.simple.bound_extras.len(), 1);
+        let label = |v: &BasicGameListView| {
+            let extra = v.simple.theme_extras[0].clone();
+            let extra = extra.borrow();
+            extra
+                .as_any()
+                .downcast_ref::<crate::core::components::text_component::TextComponent>()
+                .unwrap()
+                .text()
+                .to_owned()
+        };
+        let b = s.get_root_folder().get_children()[1].clone();
+        v.set_cursor(&b, false);
+        v.update(16);
+        assert_eq!(label(&v), "b");
+
+        // a custom view of the theme draws the view
+        v.set_theme_name("Boxes");
+        assert_eq!(v.get_name(), "Boxes");
+        v.set_theme_name("");
+        assert_eq!(v.get_name(), "basic");
     }
 
     #[test]

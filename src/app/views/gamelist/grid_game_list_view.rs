@@ -10,6 +10,7 @@ use super::batocera_details::BatoceraPanel;
 use super::detailed_game_list_view::{
     MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade, show_folder_preview,
 };
+use super::game_binding::GameBindingSource;
 use super::i_game_list_view::{
     self, ComponentAnimations, IGameListView, add_child, input_children,
 };
@@ -20,6 +21,7 @@ use crate::app::views::view_controller;
 use crate::core::components::i_list::IListComponent;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::image_grid_component::{ImageGridComponent, ImageSource};
+use crate::core::components::theme_ext;
 use crate::core::components::video_component::VideoComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
@@ -97,6 +99,16 @@ impl GridGameListView {
             grid.set_default_z_index(20.0);
             let flag = v.cursor_changed.clone();
             grid.set_cursor_changed_callback(Some(Rc::new(move |_state| flag.set(true))));
+            // Batocera themes' <itemTemplate>: each tile's instance is bound
+            // to its game (only called when the theme has a template)
+            grid.set_item_template_binder(Some(Rc::new(
+                |file: &FileDataRef, instance: &ComponentRef| {
+                    theme_ext::update_bindings(
+                        instance,
+                        &GameBindingSource::new(Some(file.clone())),
+                    );
+                },
+            )));
         }
         add_child(&mut v.simple.base, v.grid.clone());
 
@@ -417,7 +429,11 @@ impl IGameListView for GridGameListView {
         }
     }
     fn get_name(&self) -> &'static str {
-        "grid"
+        self.simple.custom_theme_name.unwrap_or("grid")
+    }
+    fn set_theme_name(&mut self, name: &str) {
+        self.simple.custom_theme_name =
+            (!name.is_empty()).then(|| i_game_list_view::intern_theme_name(name));
     }
     fn launch(&mut self, game: &FileDataRef) {
         let screen_width = renderer::get_screen_width() as f32;

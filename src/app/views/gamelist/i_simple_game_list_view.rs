@@ -54,6 +54,7 @@ use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
+use crate::core::components::theme_ext::BoundComponents;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
@@ -90,9 +91,12 @@ pub struct ISimpleGameListView {
     pub folder_path: Option<Rc<RefCell<TextComponent>>>,
 
     pub theme_extras: Vec<ComponentRef>,
-    /// Whether an extra has bindings (only in a Batocera theme): the
-    /// extras are then bound to each selected game.
-    pub extras_have_bindings: bool,
+    /// The extras with bindings (only in a Batocera theme), bound to each
+    /// selected game; empty otherwise (nothing done on cursor changes).
+    pub bound_extras: BoundComponents,
+    /// Batocera's `mCustomThemeName`: the theme view a custom view of the
+    /// theme is drawn with (`IGameListView::setThemeName`), interned.
+    pub custom_theme_name: Option<&'static str>,
 
     /// `std::stack<FileData*>`: the top is the last element.
     pub cursor_stack: Vec<FileDataRef>,
@@ -117,7 +121,8 @@ impl ISimpleGameListView {
             background: gui_component::make(ImageComponent::new()),
             folder_path: None,
             theme_extras: Vec::new(),
-            extras_have_bindings: false,
+            bound_extras: BoundComponents::default(),
+            custom_theme_name: None,
             cursor_stack: Vec::new(),
             ok_button: MultiStateInput::new("OK"),
             x_button: MultiStateInput::new("x"),
@@ -351,9 +356,13 @@ pub trait SimpleGameListView: IGameListView {
         for extra in s.theme_extras.clone() {
             add_child(&mut s.base, extra);
         }
-        // Batocera (V12): extras bound to the selected game
-        // (the updater skips the extras without bindings)
-        s.extras_have_bindings = theme.is_batocera() && !s.theme_extras.is_empty();
+        // Batocera (V12): the extras bound to the selected game, collected
+        // once
+        s.bound_extras = if theme.is_batocera() {
+            BoundComponents::collect(&s.theme_extras)
+        } else {
+            BoundComponents::default()
+        };
 
         if s.header_image.borrow().has_image() {
             s.base.remove_child(&gui_component::as_ref(&s.header_text));
@@ -367,16 +376,11 @@ pub trait SimpleGameListView: IGameListView {
     /// Batocera's `updateThemeExtrasBindings()` (V12): binds the extras to
     /// the selected game. Nothing for a theme without bound extras.
     fn update_theme_extras_bindings(&mut self, file: Option<&FileDataRef>) {
-        if !self.simple().extras_have_bindings {
+        let bound = &self.simple().bound_extras;
+        if bound.is_empty() {
             return;
         }
-        let Some(update) = hooks::bindings_updater() else {
-            return;
-        };
-        let source = GameBindingSource::new(file.cloned());
-        for extra in &self.simple().theme_extras {
-            update(extra, &source);
-        }
+        bound.update(&GameBindingSource::new(file.cloned()));
     }
 
     /// `ISimpleGameListView::onFileChanged`.

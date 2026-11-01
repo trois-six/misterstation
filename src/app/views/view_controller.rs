@@ -1309,7 +1309,8 @@ impl ViewController {
         //if we didn't, make it, remember it, and return it
 
         //decide type
-        let selected_view_type = self.choose_game_list_view(system).view_type;
+        let choice = self.choose_game_list_view(system);
+        let selected_view_type = choice.view_type;
 
         // Create the view
         let root = system.get_root_folder().clone();
@@ -1333,6 +1334,10 @@ impl ViewController {
         };
 
         let theme: Rc<ThemeData> = system.get_theme();
+        // Batocera (V3): a custom view of the theme draws the view
+        if !choice.custom_view.is_empty() {
+            view.borrow_mut().set_theme_name(&choice.custom_view);
+        }
         view.borrow_mut().set_theme(&theme);
 
         let id = self.get_system_id(system);
@@ -2887,6 +2892,10 @@ mod tests {
         set_system_view_mode(&plain, "", Vec2::ZERO);
         settings::set_string("DefaultGridSize", "");
         settings::set_string("GamelistViewStyle", "automatic");
+
+        // the custom view draws the view made from its base (V3)
+        vc.remove_game_list_view(&bato);
+        assert_eq!(view_name(&vc, &bato), "Boxes");
         deinit();
     }
 

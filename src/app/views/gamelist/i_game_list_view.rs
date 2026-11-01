@@ -59,8 +59,34 @@ pub trait IGameListView: GuiComponent {
     fn set_viewport_top(&mut self, index: i32);
     /// `remove(game, deleteFile, refreshView = true)`.
     fn remove(&mut self, game: &FileDataRef, delete_file: bool, refresh_view: bool);
+    /// The theme view the view is drawn with: its type (`basic`...), or
+    /// the custom view of the theme it was made for.
     fn get_name(&self) -> &'static str;
     fn launch(&mut self, game: &FileDataRef);
+    /// Batocera's `setThemeName(name)` (V3): draws the view with the
+    /// theme's custom view `name` (made from this view's type), before
+    /// [`set_theme`](Self::set_theme). Views without theme have nothing to do.
+    fn set_theme_name(&mut self, _name: &str) {}
+}
+
+thread_local! {
+    /// The custom view names given to views, kept for the run: a theme
+    /// declares a few, and views are rebuilt with the same names.
+    static THEME_NAMES: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `name` as a `&'static str` for [`IGameListView::get_name`]: the theme
+/// view names are interned (leaked once per distinct name, a few bytes).
+pub fn intern_theme_name(name: &str) -> &'static str {
+    THEME_NAMES.with(|names| {
+        let mut names = names.borrow_mut();
+        if let Some(found) = names.iter().find(|n| **n == name) {
+            return *found;
+        }
+        let leaked: &'static str = Box::leak(name.to_owned().into_boxed_str());
+        names.push(leaked);
+        leaked
+    })
 }
 
 /// `std::shared_ptr<IGameListView>`. Code reachable from a view's own input

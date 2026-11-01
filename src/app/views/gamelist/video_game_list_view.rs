@@ -385,7 +385,11 @@ impl IGameListView for VideoGameListView {
         self.basic_remove(game, delete_file, refresh_view);
     }
     fn get_name(&self) -> &'static str {
-        "video"
+        self.basic.simple.custom_theme_name.unwrap_or("video")
+    }
+    fn set_theme_name(&mut self, name: &str) {
+        self.basic.simple.custom_theme_name =
+            (!name.is_empty()).then(|| i_game_list_view::intern_theme_name(name));
     }
     fn launch(&mut self, game: &FileDataRef) {
         let screen_width = renderer::get_screen_width() as f32;

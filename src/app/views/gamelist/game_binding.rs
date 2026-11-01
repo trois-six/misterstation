@@ -55,6 +55,31 @@ impl BindingSource for GameBindingSource {
     }
 }
 
+/// A [`BindingSource`] for the selected system of the system view
+/// (Batocera's `BindingManager::updateBindings(extra, system)`): the
+/// `system`, `global` and `settings` namespaces; a `{game:...}` binding is
+/// left unresolved.
+pub struct SystemBindingSource {
+    system: SystemDataRef,
+}
+
+impl SystemBindingSource {
+    pub fn new(system: SystemDataRef) -> Self {
+        Self { system }
+    }
+}
+
+impl BindingSource for SystemBindingSource {
+    fn get(&self, namespace: &str, path: &str) -> Option<BoundValue> {
+        match namespace {
+            "system" => system_property(&self.system, path),
+            "global" => global_property(path),
+            "settings" => settings_property(path),
+            _ => None,
+        }
+    }
+}
+
 /// The system a game's `{system:...}` bindings read: the system of its
 /// source (a collection entry reads its game's system).
 fn bindable_system(game: &FileDataRef) -> SystemDataRef {
