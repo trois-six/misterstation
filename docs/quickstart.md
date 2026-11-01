@@ -19,9 +19,8 @@ sources:
 > Part of the [MiSTerStation documentation](/index.md).
 > See also: [Features](/features.md) · [Development](/development.md) · [MiSTer FPGA](/MISTER.md)
 
-> **Status:** the port is under way. The engine, data model and platform
-> layers are in place, but the views and the main loop are not ported yet,
-> so the program does not open its interface yet. See the
+> **Status:** every EmulationStation module is ported; validation on
+> real hardware and the review and performance pass remain, see the
 > [roadmap](/roadmap.md).
 
 # Requirements

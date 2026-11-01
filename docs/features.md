@@ -29,19 +29,19 @@ tracks the remaining waves.
 | Area | Feature | Status |
 |---|---|---|
 | Systems | Systems declared in `es_systems.cfg` (paths, extensions, commands, platforms, themes), ROM folders scanned with ES's rules | Ported |
-| Systems | System carousel with transitions, quick system select, random system | To come |
+| Systems | System carousel with transitions, quick system select, random system | Ported |
 | Game lists | `gamelist.xml` read and updated in place, metadata (name, description, images, video, marquee, rating, dates, developer, publisher, genre, players, favorite, hidden, kid game, play count, last played) | Ported |
-| Game lists | Basic, detailed, video and grid views, folders, jump to letter, random game | To come |
+| Game lists | Basic, detailed, video and grid views, folders, jump to letter, random game | Ported |
 | Sorting and filtering | Every ES sort type and the filter index (genre, players, publisher, rating, favorites, hidden, kid game) | Ported |
 | Collections | Automatic (all games, last played, favorites), custom and random collections, bundled custom collections | Ported |
 | Themes | ES theme format: views, elements, variables, includes, features, resolution, theme sets, extras | Ported |
 | Components | Images (resize, tile, crop, color shift), nine-patch, text, buttons, switches, sliders, help bar, busy indicator | Ported |
 | Components | Lists, grids, menus, option lists, text and date editing | Ported |
 | Video | Video snaps in game lists and screensaver (libVLC like ES, FFmpeg software decoding on MiSTer, omxplayer on legacy Raspberry Pi) | Ported |
-| Menus | Main menu, scraper, sound, UI settings, game collections, other settings, input configuration, quit | To come |
+| Menus | Main menu, scraper, sound, UI settings, game collections, other settings, input configuration, quit | Ported |
 | Scraping | TheGamesDB and ScreenScraper engines, command-line scraper | Ported |
-| Scraping | Single game and batch scraping screens | To come |
-| Metadata | Metadata editor, favorites toggle | To come |
+| Scraping | Single game and batch scraping screens | Ported |
+| Metadata | Metadata editor, favorites toggle | Ported |
 | UI modes | Full, Kiosk and Kid modes with the passkey sequence | Ported |
 | Screensavers | Dim, black, random video, slideshow, with screensaver controls | Ported |
 | Input | Keyboard and gamepad configuration in `es_input.cfg`, SDL-compatible numbering and GUIDs, HDMI-CEC remotes | Ported |
