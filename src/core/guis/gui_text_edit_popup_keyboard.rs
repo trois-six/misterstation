@@ -7,7 +7,7 @@
 //! which builds this keyboard (see its factory).
 //!
 //! Layout: a title, the text field, then a 13x5 key grid in the layout of
-//! the language setting (US, French AZERTY or Korean 2-set), with four
+//! the language (`system.language`) (US, French AZERTY or Korean 2-set), with four
 //! layers: plain, SHIFT, ALT GR and ALT GR + SHIFT. The last row holds
 //! SHIFT, SPACE, RESET (accept an empty text) and CANCEL; DEL and OK sit
 //! on the right. The pad shortcuts: L deletes, R adds a space, Y toggles
@@ -38,7 +38,7 @@ use crate::core::renderer;
 use crate::core::resources::font::{
     Alignment, DEFAULT_LINE_SPACING, Font, TextCache, font_size_large, font_size_medium,
 };
-use crate::core::settings;
+use crate::core::system_conf;
 use crate::core::utils::string_util;
 use crate::core::window;
 
@@ -723,9 +723,10 @@ pub struct GuiTextEditPopupKeyboard {
 
 impl GuiTextEditPopupKeyboard {
     /// `GuiTextEditPopupKeyboard(window, title, initValue, okCallback,
-    /// multiLine)`, in the layout of the `Language` setting.
+    /// multiLine)`, in the layout of the language (`system.language`, the
+    /// `Language` setting).
     pub fn new(title: &str, init_value: &str, ok_callback: OkCallback, multi_line: bool) -> Self {
-        let language = settings::get_string("Language");
+        let language = system_conf::get("system.language");
         Self::with_layout(
             title,
             init_value,

@@ -32,7 +32,7 @@ as decided[^decisions]; everything is free until used.
 |---|---|---|
 | A10 long press | `MultiStateInput.cpp`[^bat-msi] | `src/core/multi_state_input.rs` |
 | P6 on-screen keyboard | `GuiTextEditPopupKeyboard.cpp`[^bat-osk] | `src/core/guis/gui_text_edit_popup_keyboard.rs` (tests in `gui_text_edit_popup_keyboard/tests.rs`) |
-| P6 factory | (callers choose with `UseOSK`) | `src/core/guis/gui_text_edit_popup.rs` |
+| P6 factory | (each caller tests `UseOSK`) | `src/core/guis/gui_text_edit_popup.rs` |
 | A11 HTTP options | `HttpReq.cpp`[^bat-http] | `src/core/http_req.rs` (tests in `http_req/tests.rs`) |
 | A12 web image | `WebImageComponent.cpp`[^bat-webimage] | `src/core/components/web_image_component.rs` |
 
@@ -64,9 +64,11 @@ a wrapper holding either Batocera's keyboard or ES's popup
 either popup removes the wrapper, and callers downcasting to
 `GuiTextEditPopup` and reading `text()` / `is_multi_line()` keep working.
 
-* The application always builds the keyboard (Batocera's default
-  `UseOSK=true`; no switch, as decided). ES's `acceptBtnText` is ignored
-  by the keyboard: its OK key is an icon, as in Batocera.
+* The keyboard is built while Batocera's `UseOSK` setting is on, its
+  default (Batocera's ON-SCREEN KEYBOARD option; read once per popup).
+  With it off, ES's popup is built, as Batocera's callers do. ES's
+  `acceptBtnText` is ignored by the keyboard: its OK key is an icon, as in
+  Batocera.
 * Test builds start with ES's popup (`set_use_keyboard`, thread-local):
   the ES characterization tests of the callers (metadata editor,
   collection options, screensaver options, scraper search) drive ES's
@@ -82,8 +84,9 @@ either popup removes the wrapper, and callers downcasting to
   (`BORDER_TOP`, four lines high when multi-line), then a 13 x 5 key grid.
   Rows heights: title + `OSK_PADDINGY`, text + 2 `OSK_PADDINGY`, the rest
   for the keys, inset by `OSK_PADDINGX` / `OSK_PADDINGY`.
-* Layouts US, French (AZERTY) and Korean (2-set), chosen by the
-  `Language` setting (`fr_*` → French, `ko_*` → Korean, else US), each with
+* Layouts US, French (AZERTY) and Korean (2-set), chosen by the language
+  (`system.language`, the `Language` setting: `fr_*` → French, `ko_*` →
+  Korean, else US), each with
   four layers: plain, SHIFT, ALT GR, ALT GR + SHIFT. Special keys DEL, OK
   (spanning two rows; a newline icon on the other layers in multi-line),
   ALT GR (two columns), SHIFT (two columns), SPACE (seven columns), RESET

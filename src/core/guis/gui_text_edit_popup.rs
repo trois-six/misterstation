@@ -7,11 +7,11 @@
 //! [`window::remove_gui`]).
 //!
 //! Callers build a [`GuiTextEditPopup`]: a factory that builds Batocera's
-//! on-screen keyboard ([`GuiTextEditPopupKeyboard`], Batocera's default
-//! text entry, feature P6) in its place, so every text entry gets it
-//! without changing its callers. Test builds start with ES's popup (see
-//! `set_use_keyboard`) so that the ES characterization tests of the
-//! callers keep driving ES's layout.
+//! on-screen keyboard ([`GuiTextEditPopupKeyboard`], feature P6) in its
+//! place while Batocera's `UseOSK` setting is on (its default), so every
+//! text entry gets it without changing its callers. Test builds start with
+//! ES's popup (see `set_use_keyboard`) so that the ES characterization
+//! tests of the callers keep driving ES's layout.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -30,6 +30,7 @@ use crate::core::math::Transform;
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font, font_size_large};
+use crate::core::settings;
 use crate::core::utils::string_util;
 use crate::core::window;
 
@@ -39,25 +40,27 @@ use super::gui_text_edit_popup_keyboard::GuiTextEditPopupKeyboard;
 pub type OkCallback = Rc<dyn Fn(&str)>;
 
 thread_local! {
-    /// What [`GuiTextEditPopup`] builds: the on-screen keyboard (always,
-    /// in the application), or ES's popup.
+    /// Whether [`GuiTextEditPopup`] may build the on-screen keyboard:
+    /// always in the application; test builds start with ES's popup.
     static USE_KEYBOARD: Cell<bool> = const { Cell::new(!cfg!(test)) };
 }
 
-/// True when [`GuiTextEditPopup`] builds the on-screen keyboard.
+/// True when [`GuiTextEditPopup`] builds the on-screen keyboard:
+/// Batocera's `UseOSK` setting (on by default).
 pub fn uses_keyboard() -> bool {
-    USE_KEYBOARD.with(Cell::get)
+    USE_KEYBOARD.with(Cell::get) && settings::get_bool("UseOSK")
 }
 
-/// Makes [`GuiTextEditPopup`] build the on-screen keyboard (`true`) or
-/// ES's popup, on this thread. Test builds start with ES's popup.
+/// Lets [`GuiTextEditPopup`] build the on-screen keyboard (`true`, when
+/// `UseOSK` is on) or always ES's popup, on this thread. Test builds start
+/// with ES's popup.
 #[cfg(test)]
 pub(crate) fn set_use_keyboard(keyboard: bool) {
     USE_KEYBOARD.with(|c| c.set(keyboard));
 }
 
 /// The text entry popup: Batocera's on-screen keyboard, or ES's popup
-/// (test builds, see the module docs).
+/// (`UseOSK` off, or test builds: see the module docs).
 pub struct GuiTextEditPopup {
     popup: Popup,
 }

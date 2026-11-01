@@ -97,11 +97,11 @@ fn layouts_follow_the_language() {
     assert!(std::ptr::eq(layout_for_language("de_DE"), &KB_US));
 
     let (_lock, _cfg, log) = setup();
-    settings::set_string("Language", "fr_FR");
+    crate::core::settings::set_string("Language", "fr_FR");
     let popup = GuiTextEditPopupKeyboard::new("t", "", callback(&log), false);
     assert_eq!(label_at(&popup, Vec2i::new(0, 0)), "&");
     assert_eq!(label_at(&popup, Vec2i::new(0, 1)), "a");
-    settings::set_string("Language", "ko_KR");
+    crate::core::system_conf::set("system.language", "ko_KR");
     let popup = GuiTextEditPopupKeyboard::new("t", "", callback(&log), false);
     assert_eq!(label_at(&popup, Vec2i::new(0, 1)), "ㅂ");
 }
@@ -628,6 +628,13 @@ fn the_factory_builds_the_keyboard() {
 
     let popup = GuiTextEditPopup::new_ex("notes", "", callback(&log), true, "SAVE");
     assert!(popup.is_multi_line());
+
+    // Batocera's UseOSK off: ES's popup
+    crate::core::settings::set_bool("UseOSK", false);
+    assert!(!gui_text_edit_popup::uses_keyboard());
+    let popup = GuiTextEditPopup::new("name", "abc", callback(&log), false);
+    assert!(popup.es().is_some());
+    crate::core::settings::set_bool("UseOSK", true);
 
     gui_text_edit_popup::set_use_keyboard(false);
     let popup = GuiTextEditPopup::new("name", "abc", callback(&log), false);
