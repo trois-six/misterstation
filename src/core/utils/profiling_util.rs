@@ -109,8 +109,9 @@ pub fn begin(index: u32, message: &str) {
 }
 
 /// `_end`: returns the elapsed time truncated to an `int` (whole seconds,
-/// as ES's `return timeElapsed;` does). ES dereferences a null stack when
-/// `_end` has no matching `_begin`; this returns 0 instead.
+/// as ES's `return timeElapsed;` does). ES bug fixed: ES dereferences a
+/// null stack when `_end` has no matching `_begin`; this returns 0
+/// instead.
 pub fn end() -> i32 {
     let time_end = get_time();
     let thread_id = std::thread::current().id();

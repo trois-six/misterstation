@@ -165,8 +165,9 @@ impl TextureDataShared {
         if !path.is_empty() {
             let data = resource_manager::get_file_data(&path);
             // is it an SVG?
-            // ES quirk: ES compares `substr(size - 4)`, which throws on paths
-            // shorter than 4 bytes; those are simply not SVGs here.
+            // ES bug fixed: ES compares `substr(size - 4)`, which throws
+            // (crash) on paths shorter than 4 bytes; those are simply not
+            // SVGs here.
             if path.ends_with(".svg") {
                 self.lock().scalable = true;
                 retval = self.init_svg_from_memory(data.as_slice());

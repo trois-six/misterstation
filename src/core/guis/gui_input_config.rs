@@ -128,7 +128,8 @@ struct State {
     held_input: Cell<Input>,
     held_time: Cell<i32>,
     held_input_id: Cell<usize>,
-    /// ES leaves `mSkipAxis` uninitialized; it starts false here.
+    /// ES bug fixed: ES leaves `mSkipAxis` uninitialized (undefined
+    /// behavior); it starts false here.
     skip_axis: Cell<bool>,
 }
 

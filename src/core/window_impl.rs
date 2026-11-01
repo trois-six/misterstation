@@ -343,8 +343,8 @@ pub fn render_loading_screen(text: &str, percent: f32, opacity: u8) {
     );
     splash.render(&trans);
 
-    // ES throws (std::out_of_range) when init() hasn't loaded the default
-    // fonts; the text is skipped instead.
+    // ES bug fixed: ES throws (std::out_of_range, a crash) when init()
+    // hasn't loaded the default fonts; the text is skipped instead.
     if let Some(font) = with(|w| w.default_fonts.get(1).cloned()) {
         let cache = font.build_text_cache_at(text, 0.0, 0.0, 0x656565FF);
 

@@ -239,9 +239,12 @@ pub fn remove_parenthesis(string: &str) -> String {
 ///
 /// ES quirk: after a delimiter ES skips only one byte (`start = comma + 1`),
 /// so with a multi-byte delimiter the following element starts with the
-/// rest of the delimiter. Kept (pieces that are not valid UTF-8 are decoded
-/// lossily). With an empty delimiter ES ends with `substr(length() + 1)`,
-/// which throws `std::out_of_range`; here the last piece is empty instead.
+/// rest of the delimiter. Kept: ES only splits on `,` and ` ` (pieces that
+/// are not valid UTF-8 are decoded lossily).
+///
+/// ES bug fixed: with an empty delimiter ES ends with
+/// `substr(length() + 1)`, which throws `std::out_of_range` (crash); here
+/// the last piece is empty instead.
 pub fn delimited_string_to_vector(string: &str, delimiter: &str, sort: bool) -> Vec<String> {
     let s = string.as_bytes();
     let d = delimiter.as_bytes();

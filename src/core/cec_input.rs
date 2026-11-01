@@ -48,7 +48,7 @@ thread_local! {
     static INSTANCE: RefCell<Option<CecInput>> = const { RefCell::new(None) };
 }
 
-/// A C string from libCEC, for the log. ES quirk: ES streams the
+/// A C string from libCEC, for the log. ES bug fixed: ES streams the
 /// `char*` as is, which is undefined for a null pointer (libCEC's alerts
 /// without a parameter); here it prints nothing.
 #[cfg(feature = "cec")]

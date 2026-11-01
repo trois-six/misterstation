@@ -304,9 +304,9 @@ impl VideoPlayer for VideoFfmpegComponent {
                 // Set the video that we are going to be playing so we don't attempt to restart it
                 v.playing_video_path = v.video_path.clone();
 
-                // ES quirk: a media parsed without a video track is
-                // replaced without being released; here its (finished)
-                // session is stopped.
+                // ES bug fixed: a media parsed without a video track is
+                // replaced without being released (a leak); here its
+                // (finished) session is stopped.
                 if let Some(old) = self.media.take() {
                     old.stop();
                 }

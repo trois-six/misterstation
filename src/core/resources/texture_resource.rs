@@ -224,7 +224,7 @@ impl TextureResource {
         // if we run low
         if force_load {
             tex.force_load.set(force_load);
-            // ES quirk: ES dereferences a null pointer here for a
+            // ES bug fixed: ES dereferences a null pointer here for a
             // non-dynamic texture (it is not in the manager); nothing to do.
             if let Some(data) = data {
                 data.load();

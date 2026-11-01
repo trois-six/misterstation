@@ -1152,8 +1152,8 @@ impl ThemeData {
                 } else {
                     None
                 };
-                // ES dereferences a NULL component for any other type (or
-                // crashes); a missing factory is a wiring bug
+                // ES bug fixed: ES dereferences a NULL component for any
+                // other type (crash); a missing factory is a wiring bug
                 let Some(factory) = comp else {
                     log::error!(
                         "ThemeData::makeExtras: no component for extra element [{view}.{key}] of type \"{t}\""
@@ -1234,8 +1234,8 @@ fn theme_sets_in(paths: &[String]) -> BTreeMap<String, ThemeSet> {
 
 /// RESOLUTION_RECT / NORMALIZED_RECT: `"x y"` or `"x y z w"`.
 ///
-/// ES quirk: any other count of space-separated values leaves ES's
-/// `Vector4f val` uninitialized; it is zero here.
+/// ES bug fixed: any other count of space-separated values leaves ES's
+/// `Vector4f val` uninitialized (undefined behavior); it is zero here.
 fn parse_rect(str: &str) -> Vec4 {
     let splits = string_util::delimited_string_to_vector(str, " ", false);
     match splits.len() {

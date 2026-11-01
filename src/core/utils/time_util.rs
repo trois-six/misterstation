@@ -106,8 +106,9 @@ fn mktime(tm: &mut Tm) -> TimeT {
     time as TimeT
 }
 
-/// C `localtime` (reentrant variant). ES dereferences the result without a
-/// check; an unrepresentable time gives a zeroed struct here.
+/// C `localtime` (reentrant variant). ES bug fixed: ES dereferences the
+/// result without a check (null for an unrepresentable time: crash); a
+/// zeroed struct here.
 // `libc::time_t` is flagged deprecated on 32-bit musl (it is 32-bit there;
 // musl keeps the 32-bit `localtime_r`/`mktime` symbols for that ABI).
 #[allow(deprecated)]
