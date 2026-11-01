@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Creation**: Added the [native MiSTer updater notes](/porting/mister-system-update.md); the DE10-Nano build uses `--features mister-linux-update` ([Development](/development.md), [Quickstart](/quickstart.md), [Architecture](/ARCHITECTURE.md)).
 * **Update**: [Batocera systems notes](/porting/batocera-systems.md): `resources/systems.tsv` is now authored for MiSTerStation (MIT); `LICENSES/Batocera-systems.txt` is removed.
 * **Update**: [Decisions](/research/decisions.md): ES's menu look; system manufacturer, year and hardware data authored independently.
 
