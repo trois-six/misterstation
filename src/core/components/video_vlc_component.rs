@@ -32,7 +32,7 @@ use std::thread::JoinHandle;
 
 #[cfg(feature = "vlc")]
 use crate::core::components::video_component::{
-    VideoBase, VideoComponent, VideoPlayer, remove_title_path,
+    EndAction, VideoBase, VideoComponent, VideoPlayer, remove_title_path,
 };
 #[cfg(feature = "vlc")]
 use crate::core::gui_component::GuiComponent;
@@ -45,6 +45,10 @@ use crate::core::renderer::Vertex;
 #[cfg(feature = "vlc")]
 use crate::core::renderer::{self, TextureRef, TextureType};
 use crate::core::settings;
+#[cfg(feature = "vlc")]
+use crate::core::system_conf;
+#[cfg(feature = "vlc")]
+use crate::core::video;
 
 /// The libVLC 3 API ES uses (`<vlc/vlc.h>`).
 #[cfg(feature = "vlc")]
@@ -88,6 +92,7 @@ mod ffi {
         pub psz_description: *mut c_char,
     }
 
+    pub const LIBVLC_TRACK_AUDIO: c_int = 0;
     pub const LIBVLC_TRACK_VIDEO: c_int = 1;
     pub const LIBVLC_MEDIA_FETCH_LOCAL: c_int = 0x02;
     /// `libvlc_state_t::libvlc_Ended`.
@@ -130,6 +135,7 @@ mod ffi {
             p_md: *mut libvlc_media_t,
         );
         pub fn libvlc_media_player_play(p_mi: *mut libvlc_media_player_t) -> c_int;
+        pub fn libvlc_media_player_set_pause(p_mi: *mut libvlc_media_player_t, do_pause: c_int);
         pub fn libvlc_media_player_stop(p_mi: *mut libvlc_media_player_t);
         pub fn libvlc_media_player_release(p_mi: *mut libvlc_media_player_t);
         pub fn libvlc_media_player_get_state(p_mi: *mut libvlc_media_player_t) -> c_int;
@@ -263,6 +269,12 @@ pub struct VideoVlcComponent {
     /// `context.frames` at the last upload.
     uploaded_frames: u32,
     media_parsing: bool,
+    /// Batocera's paused state (`isPaused`): the player is kept, its last
+    /// picture shown.
+    paused: bool,
+    /// The media has an audio track that is not muted
+    /// (`AudioManager::setVideoPlaying`).
+    audible: bool,
 }
 
 #[cfg(feature = "vlc")]
@@ -276,6 +288,8 @@ impl VideoVlcComponent {
             texture: None,
             uploaded_frames: 0,
             media_parsing: false,
+            paused: false,
+            audible: false,
         };
 
         // Make sure VLC has been initialised
@@ -347,7 +361,7 @@ impl VideoVlcComponent {
     pub fn setup_vlc(subtitles: &str) {
         // If VLC hasn't been initialised yet then do it now
         if VLC.load(Ordering::SeqCst).is_null() {
-            let args = vlc_args(subtitles);
+            let args = vlc_args(subtitles, &system_conf::get("vlc.commandline"));
             let argv: Vec<*const c_char> = args.iter().map(|a| a.as_ptr()).collect();
             // SAFETY: argv holds valid C strings that outlive the call.
             let vlc = unsafe { libvlc_new(argv.len() as c_int, argv.as_ptr()) };
@@ -435,15 +449,20 @@ impl VideoVlcComponent {
     /// finishes.
     fn on_media_parsed(&mut self, v: &mut VideoBase) {
         let mut tracks: *mut *mut libvlc_media_track_t = ptr::null_mut();
+        let mut has_audio_track = false;
         // SAFETY: media is a live parsed media; tracks are released below.
         unsafe {
             let track_count = libvlc_media_tracks_get(self.media, &mut tracks);
             for track in 0..track_count as usize {
                 let t = &**tracks.add(track);
-                if t.i_type == LIBVLC_TRACK_VIDEO {
+                if t.i_type == LIBVLC_TRACK_AUDIO {
+                    has_audio_track = true;
+                } else if t.i_type == LIBVLC_TRACK_VIDEO && v.video_width == 0 {
                     v.video_width = (*t.video).i_width;
                     v.video_height = (*t.video).i_height;
-                    break;
+                    if has_audio_track {
+                        break;
+                    }
                 }
             }
             libvlc_media_tracks_release(tracks, track_count);
@@ -462,6 +481,17 @@ impl VideoVlcComponent {
                 );
             } else {
                 remove_title_path();
+            }
+            // Batocera's OptimizeVideo: never decode above the screen or
+            // the (smaller) drawn size
+            if let Some((w, h)) = video::optimized_video_size(
+                v.video_width,
+                v.video_height,
+                v.target_size,
+                false,
+                (renderer::get_screen_width(), renderer::get_screen_height()),
+            ) {
+                (v.video_width, v.video_height) = (w, h);
             }
             power_saver::pause();
             self.setup_context(v);
@@ -499,12 +529,17 @@ impl VideoVlcComponent {
             // Update the playing state
             v.is_playing = true;
             v.fade_in = 0.0;
+
+            self.audible = has_audio_track && !is_muted(v.screensaver_mode, v.play_audio);
+            if self.audible {
+                video::notify_playing(true);
+            }
         }
     }
 
     /// `setMuteMode`.
     fn set_mute_mode(&self, v: &VideoBase) {
-        if is_muted(v.screensaver_mode) {
+        if is_muted(v.screensaver_mode, v.play_audio) {
             // SAFETY: media is live.
             unsafe { libvlc_media_add_option(self.media, c":no-audio".as_ptr()) };
         }
@@ -528,20 +563,38 @@ impl VideoVlcComponent {
 }
 
 #[cfg(feature = "vlc")]
-/// The arguments of `libvlc_new` in `setupVLC`.
-fn vlc_args(subtitles: &str) -> Vec<CString> {
+/// The arguments of `libvlc_new` in `setupVLC`, then Batocera's
+/// `--no-video-title-show` and the space-separated tokens of the
+/// `vlc.commandline` system setting.
+fn vlc_args(subtitles: &str, command_line: &str) -> Vec<CString> {
     let mut args = vec![CString::from(c"--quiet")];
     if !subtitles.is_empty() {
         args.push(CString::from(c"--sub-file"));
         args.push(CString::new(subtitles).unwrap_or_default());
     }
+    args.push(CString::from(c"--no-video-title-show"));
+    args.extend(split_options(command_line));
     args
 }
 
+#[cfg(feature = "vlc")]
+/// Batocera's `Utils::String::split(value, ' ')` of `vlc.commandline` and
+/// `vlc.options`, as C strings (empty tokens skipped).
+fn split_options(value: &str) -> impl Iterator<Item = CString> + '_ {
+    value
+        .split(' ')
+        .filter(|t| !t.is_empty())
+        .filter_map(|t| CString::new(t).ok())
+}
+
 #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
-/// The mute condition of `setMuteMode` (shared with the FFmpeg player).
-pub(crate) fn is_muted(screensaver_mode: bool) -> bool {
-    !settings::get_bool("VideoAudio")
+/// The mute condition of `setMuteMode` (shared with the FFmpeg player),
+/// Batocera's: the element's `audio`, then `VideoAudio` outside the
+/// screensaver and `ScreenSaverVideoMute` in it (ES also muted the
+/// screensaver with `VideoAudio` off).
+pub(crate) fn is_muted(screensaver_mode: bool, play_audio: bool) -> bool {
+    !play_audio
+        || (!screensaver_mode && !settings::get_bool("VideoAudio"))
         || (settings::get_bool("ScreenSaverVideoMute") && screensaver_mode)
 }
 
@@ -638,11 +691,16 @@ pub(crate) fn screensaver_video_size(
 }
 
 #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
-/// The quad of `render`, faded in from black.
-pub(crate) fn video_vertices(size: Vec2, fade_in: f32) -> [Vertex; 4] {
+/// The quad of `render`, faded in from black, modulated by Batocera's
+/// `color` (`0xFFFFFFFF`: ES's quad).
+pub(crate) fn video_vertices(size: Vec2, fade_in: f32, color_shift: u32) -> [Vertex; 4] {
     let fade_in = (math::clamp(0.0, 1.0, fade_in) * 255.0) as u32;
     // Renderer::convertColor is the identity (ES colors are 0xRRGGBBAA).
-    let color = (fade_in << 24) | (fade_in << 16) | (fade_in << 8) | 255;
+    let mut color = (fade_in << 24) | (fade_in << 16) | (fade_in << 8) | 255;
+    if color_shift != 0xFFFFFFFF {
+        let channel = |shift: u32| (((color_shift >> shift) & 0xFF) * fade_in / 255) << shift;
+        color = channel(24) | channel(16) | channel(8) | (color_shift & 0xFF);
+    }
     let mut vertices = [
         Vertex::new(Vec2::new(0.0, 0.0), Vec2::new(0.0, 0.0), color),
         Vertex::new(Vec2::new(0.0, size.y), Vec2::new(0.0, 1.0), color),
@@ -674,11 +732,16 @@ impl VideoPlayer for VideoVlcComponent {
         v.base.render_children(&trans);
         renderer::set_matrix(&trans);
 
-        if v.is_playing && self.context.as_ref().is_some_and(|c| c.valid) {
-            let vertices = video_vertices(v.base.size(), v.fade_in);
+        // Batocera: a paused video keeps showing its last picture
+        if (v.is_playing || self.paused) && self.context.as_ref().is_some_and(|c| c.valid) {
+            let vertices = video_vertices(v.base.size(), v.fade_in, v.color_shift);
+            let picture = v.picture_transform(parent_trans);
+            renderer::set_matrix(&picture);
 
             // Build a texture for the video frame
-            self.upload_frame();
+            if !self.paused {
+                self.upload_frame();
+            }
             renderer::bind_texture(self.texture.as_ref());
 
             // Render it
@@ -714,6 +777,9 @@ impl VideoPlayer for VideoVlcComponent {
                 // Set the video that we are going to be playing so we don't attempt to restart it
                 v.playing_video_path = v.video_path.clone();
 
+                v.current_loop = 0;
+                self.paused = false;
+
                 // Open the media
                 let Ok(c_path) = CString::new(path) else {
                     return;
@@ -721,6 +787,11 @@ impl VideoPlayer for VideoVlcComponent {
                 // SAFETY: vlc is a live instance, c_path a valid C string.
                 self.media = unsafe { libvlc_media_new_path(vlc, c_path.as_ptr()) };
                 if !self.media.is_null() {
+                    // Batocera: the `vlc.options` system setting
+                    for option in split_options(&system_conf::get("vlc.options")) {
+                        // SAFETY: media is live, option a valid C string.
+                        unsafe { libvlc_media_add_option(self.media, option.as_ptr()) };
+                    }
                     // Start async parse — we will poll for completion in handleParsing()
                     // SAFETY: media is live.
                     unsafe {
@@ -736,6 +807,10 @@ impl VideoPlayer for VideoVlcComponent {
         v.is_playing = false;
         v.start_delayed = false;
         v.playing_video_path.clear();
+        self.paused = false;
+        if std::mem::take(&mut self.audible) {
+            video::notify_playing(false);
+        }
         // If we were mid-parse with no player yet, cancel the parse on a background
         // thread so the blocking libvlc_media_parse_stop call doesn't stall the UI.
         if self.media_parsing && !self.media.is_null() {
@@ -789,17 +864,69 @@ impl VideoPlayer for VideoVlcComponent {
 
     fn handle_looping(&mut self, v: &mut VideoBase) {
         if v.is_playing && !self.media_player.is_null() {
-            // SAFETY: the player and media are live.
-            unsafe {
-                let state = libvlc_media_player_get_state(self.media_player);
-                if state == LIBVLC_ENDED {
-                    self.set_mute_mode(v);
+            // SAFETY: the player is live.
+            let state = unsafe { libvlc_media_player_get_state(self.media_player) };
+            if state == LIBVLC_ENDED {
+                // Batocera: the theme's `loops`, then the end callback
+                match v.on_end_reached() {
+                    EndAction::StopAndForget => {
+                        self.stop_video(v);
+                        v.forget_video();
+                        return;
+                    }
+                    EndAction::Stop => {
+                        self.stop_video(v);
+                        return;
+                    }
+                    EndAction::Restart => {}
+                }
+                self.set_mute_mode(v);
+                // SAFETY: the player and media are live.
+                unsafe {
                     //libvlc_media_player_set_position(mMediaPlayer, 0.0f);
                     libvlc_media_player_set_media(self.media_player, self.media);
                     libvlc_media_player_play(self.media_player);
                 }
             }
         }
+    }
+
+    fn pause_video(&mut self, v: &mut VideoBase) {
+        if !v.is_playing && !v.start_delayed {
+            return;
+        }
+        v.is_playing = false;
+        v.start_delayed = false;
+
+        if self.media_player.is_null() || self.media.is_null() {
+            self.stop_video(v);
+            return;
+        }
+        // SAFETY: the player is live.
+        unsafe { libvlc_media_player_set_pause(self.media_player, 1) };
+        self.paused = true;
+        power_saver::resume();
+        if self.audible {
+            video::notify_playing(false);
+        }
+    }
+
+    fn resume_video(&mut self, v: &mut VideoBase) {
+        if v.is_playing || !self.paused {
+            return;
+        }
+        self.paused = false;
+        v.is_playing = true;
+        // SAFETY: a paused component keeps its live player.
+        unsafe { libvlc_media_player_play(self.media_player) };
+        power_saver::pause();
+        if self.audible {
+            video::notify_playing(true);
+        }
+    }
+
+    fn is_paused(&self) -> bool {
+        self.paused
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -874,21 +1001,43 @@ mod tests {
 
     #[test]
     fn vertices_fade_from_black() {
-        let v = video_vertices(Vec2::new(10.4, 20.6), 0.5);
+        let v = video_vertices(Vec2::new(10.4, 20.6), 0.5, 0xFFFFFFFF);
         assert_eq!(v[0].col, 0x7F7F7FFF);
         assert_eq!(v[3].pos, Vec2::new(10.0, 21.0));
         assert_eq!(v[1].tex, Vec2::new(0.0, 1.0));
-        assert_eq!(video_vertices(Vec2::ZERO, 3.0)[0].col, 0xFFFFFFFF);
+        assert_eq!(
+            video_vertices(Vec2::ZERO, 3.0, 0xFFFFFFFF)[0].col,
+            0xFFFFFFFF
+        );
+        // Batocera's `color` modulates the quad, faded the same way
+        assert_eq!(
+            video_vertices(Vec2::ZERO, 1.0, 0xFF000080)[0].col,
+            0xFF000080
+        );
+        assert_eq!(
+            video_vertices(Vec2::ZERO, 0.5, 0x80FF00FF)[0].col,
+            0x3F7F00FF
+        );
     }
 
     #[cfg(feature = "vlc")]
     #[test]
     fn vlc_arguments() {
-        let a = vlc_args("");
-        assert_eq!(a, vec![CString::from(c"--quiet")]);
-        let a = vlc_args("/t.srt");
+        let a = vlc_args("", "");
+        assert_eq!(
+            a,
+            vec![
+                CString::from(c"--quiet"),
+                CString::from(c"--no-video-title-show")
+            ]
+        );
+        let a = vlc_args("/t.srt", " --avcodec-hw=none  --no-audio ");
         assert_eq!(a[1].to_str().unwrap(), "--sub-file");
         assert_eq!(a[2].to_str().unwrap(), "/t.srt");
+        assert_eq!(a[3].to_str().unwrap(), "--no-video-title-show");
+        assert_eq!(a[4].to_str().unwrap(), "--avcodec-hw=none");
+        assert_eq!(a[5].to_str().unwrap(), "--no-audio");
+        assert_eq!(a.len(), 6);
     }
 
     #[test]
@@ -896,11 +1045,15 @@ mod tests {
         let _env = TestEnv::new();
         settings::set_bool("VideoAudio", true);
         settings::set_bool("ScreenSaverVideoMute", true);
-        assert!(!is_muted(false));
-        assert!(is_muted(true));
+        assert!(!is_muted(false, true));
+        assert!(is_muted(true, true));
+        // the element's `audio`
+        assert!(is_muted(false, false));
         settings::set_bool("ScreenSaverVideoMute", false);
         settings::set_bool("VideoAudio", false);
-        assert!(is_muted(false));
+        assert!(is_muted(false, true));
+        // Batocera: VideoAudio is the game list previews' setting only
+        assert!(!is_muted(true, true));
         settings::set_bool("VideoAudio", true);
     }
 
@@ -930,6 +1083,8 @@ mod tests {
             texture: None,
             uploaded_frames: 0,
             media_parsing: false,
+            paused: false,
+            audible: false,
         };
         assert!(!p.media.is_null());
         let mut v = VideoBase::new();

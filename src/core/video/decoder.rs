@@ -87,6 +87,9 @@ struct State {
     ready: VecDeque<Frame>,
     free: Vec<Vec<u8>>,
     pacer: FramePacer,
+    /// When the playback was paused (Batocera's `pauseVideo`): the clock
+    /// stands still until [`Session::resume`].
+    paused_at: Option<i64>,
 }
 
 /// One playback of one file.
@@ -111,6 +114,7 @@ impl Session {
                 ready: VecDeque::with_capacity(QUEUE_FRAMES + 1),
                 free: Vec::with_capacity(QUEUE_FRAMES + 2),
                 pacer: FramePacer::new(),
+                paused_at: None,
             }),
             cond: Condvar::new(),
             quit: AtomicBool::new(false),
@@ -174,6 +178,26 @@ impl Session {
         self.cond.notify_all();
     }
 
+    /// Pauses the playback: the clock stops; the thread fills its queue
+    /// and waits.
+    pub fn pause(&self) {
+        let now = self.now_us();
+        let mut s = lock(&self.state);
+        if s.paused_at.is_none() {
+            s.paused_at = Some(now);
+        }
+    }
+
+    /// Resumes a paused playback where it stopped.
+    pub fn resume(&self) {
+        let now = self.now_us();
+        let mut s = lock(&self.state);
+        if let Some(at) = s.paused_at.take() {
+            s.pacer.shift(now - at);
+        }
+        self.cond.notify_all();
+    }
+
     /// Stops the thread; it releases the file and the decoders itself.
     pub fn stop(&self) {
         self.quit.store(true, Ordering::Relaxed);
@@ -215,7 +239,9 @@ impl Session {
     /// The playback position, once the first picture was shown.
     pub fn clock_us(&self) -> Option<i64> {
         let s = lock(&self.state);
-        s.pacer.clock_us(self.now_us())
+        // paused: the position it stopped at
+        let now = s.paused_at.unwrap_or_else(|| self.now_us());
+        s.pacer.clock_us(now)
     }
 
     /// Waits until the session leaves [`Phase::Opening`] (tests).
@@ -322,7 +348,8 @@ fn run(s: &Session, path: &str) {
                 let pts_us = pts.next(pts_us, duration_us);
                 let mut buf = {
                     let mut st = lock(&s.state);
-                    let t0 = st.pacer.t0_us();
+                    // nothing is late while the clock stands still
+                    let t0 = st.pacer.t0_us().filter(|_| st.paused_at.is_none());
                     if FramePacer::is_late(t0, s.now_us(), pts_us, dropped) {
                         dropped += 1;
                         continue;

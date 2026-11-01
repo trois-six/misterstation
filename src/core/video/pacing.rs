@@ -37,6 +37,14 @@ impl FramePacer {
         self.t0_us = None;
     }
 
+    /// Moves the clock origin `delta_us` later: the playback stood still
+    /// that long (pause).
+    pub fn shift(&mut self, delta_us: i64) {
+        if let Some(t0) = &mut self.t0_us {
+            *t0 += delta_us;
+        }
+    }
+
     /// The clock origin, once started.
     pub fn t0_us(&self) -> Option<i64> {
         self.t0_us
@@ -112,6 +120,19 @@ mod tests {
         assert_eq!(p.due(5_000_000, [100_000, 200_000]), 1);
         assert_eq!(p.t0_us(), Some(4_900_000));
         assert_eq!(p.clock_us(5_000_000), Some(100_000));
+    }
+
+    #[test]
+    fn a_pause_shifts_the_clock() {
+        let mut p = FramePacer::new();
+        p.shift(1_000);
+        assert_eq!(p.t0_us(), None, "nothing to shift before the start");
+        assert_eq!(p.due(1_000_000, [0, 100_000]), 1);
+        // paused 2 s at 1.05 s: on resume the position is still 50 ms
+        p.shift(2_000_000);
+        assert_eq!(p.clock_us(3_050_000), Some(50_000));
+        assert_eq!(p.due(3_050_000, [100_000]), 0);
+        assert_eq!(p.due(3_100_000, [100_000]), 1);
     }
 
     #[test]

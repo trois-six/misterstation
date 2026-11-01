@@ -31,7 +31,7 @@ pub mod pacing;
 #[cfg(any(feature = "ffmpeg", test))]
 pub mod subtitles;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use crate::core::components::video_component::{VideoBase, VideoComponent, VideoPlayer};
@@ -114,6 +114,106 @@ pub fn deinit() {
     decoder::deinit();
 }
 
+thread_local! {
+    /// What [`notify_playing`] calls.
+    static PLAYING_LISTENER: Cell<Option<fn(bool)>> = const { Cell::new(None) };
+}
+
+/// Registers what is told when a video with sound starts or stops playing
+/// (Batocera's `AudioManager::setVideoPlaying`, which lowers the music):
+/// the audio manager registers it; nothing is called before.
+pub fn set_playing_listener(listener: Option<fn(bool)>) {
+    PLAYING_LISTENER.with(|l| l.set(listener));
+}
+
+/// Batocera's `AudioManager::setVideoPlaying(playing)`, called by the
+/// players: `true` when a video with an audible sound track starts or
+/// resumes, `false` when a video stops or pauses.
+#[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+pub(crate) fn notify_playing(playing: bool) {
+    if let Some(listener) = PLAYING_LISTENER.with(Cell::get) {
+        listener(playing);
+    }
+}
+
+/// Batocera's `ImageIO::adjustPictureSize(imageSize, maxSize,
+/// externSize)`: the size of a `image`-sized picture fitting in `max`
+/// (aspect ratio kept), or, with `extern_size`, covering it
+/// (`getPictureMinSize`).
+pub fn adjust_picture_size(image: (i32, i32), max: (i32, i32), extern_size: bool) -> (i32, i32) {
+    if extern_size {
+        // getPictureMinSize
+        if image.0 == 0 || image.1 == 0 {
+            return image;
+        }
+        let (iw, ih) = (image.0 as f32, image.1 as f32);
+        let (mw, mh) = (max.0 as f32, max.1 as f32);
+        let (mut cx, mut cy) = (mw, mh);
+        let x_coef = mw / iw;
+        let y_coef = mh / ih;
+        if iw * y_coef < mw {
+            cy = ih * x_coef;
+        } else {
+            cx = iw * y_coef;
+        }
+        return (cx as i32, cy as i32);
+    }
+
+    let (mut cx, mut cy) = image;
+    if cx == 0 || cy == 0 {
+        return image;
+    }
+    let (max_x, max_y) = max;
+    let x_coef = f64::from(max_x) / f64::from(cx);
+    let y_coef = f64::from(max_y) / f64::from(cy);
+    let coef = x_coef.max(y_coef);
+    cy = (f64::from(cy) * coef) as i32;
+    cx = (f64::from(cx) * coef) as i32;
+
+    if cx > max_x {
+        cy = (f64::from(cy) * f64::from(max_x) / f64::from(cx)) as i32;
+        cx = max_x;
+    }
+    if cy > max_y {
+        cx = (f64::from(cx) * f64::from(max_y) / f64::from(cy)) as i32;
+        cy = max_y;
+    }
+    (cx, cy)
+}
+
+/// Batocera's `OptimizeVideo` (`onMediaParsed`): the size a `width` x
+/// `height` video is decoded at, never above the screen nor, when it is
+/// smaller, the component's target size. `None` when the setting is off
+/// or the video is already small enough.
+#[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+pub(crate) fn optimized_video_size(
+    width: u32,
+    height: u32,
+    target: Vec2,
+    target_is_min: bool,
+    screen: (i32, i32),
+) -> Option<(u32, u32)> {
+    if width <= 1 || height == 0 || !crate::core::settings::get_bool("OptimizeVideo") {
+        return None;
+    }
+    // Avoid videos bigger than resolution
+    let mut max = Vec2::new(screen.0 as f32, screen.1 as f32);
+    if target.x > 0.0 && target.y > 0.0 && (target.x < max.x || target.y < max.y) {
+        max = target;
+    }
+    // If video is bigger than display, ask for a smaller image
+    let (w, h) = adjust_picture_size(
+        (width as i32, height as i32),
+        (max.x as i32, max.y as i32),
+        target_is_min,
+    );
+    if w > 0 && h > 0 && ((w as u32) < width || (h as u32) < height) {
+        Some((w as u32, h as u32))
+    } else {
+        None
+    }
+}
+
 /// The player of builds without a video backend: never finds a video
 /// track, like a VLC component given a file it cannot parse.
 pub struct NullPlayer;
@@ -178,6 +278,74 @@ mod tests {
         assert!(!c.is_playing());
         let s = create_video_component(VideoUse::ScreenSaver);
         s.borrow_mut().set_screensaver_mode(true);
+    }
+
+    #[test]
+    fn picture_sizes_follow_batocera() {
+        // fit (aspect kept), or cover with `extern_size`
+        assert_eq!(
+            adjust_picture_size((640, 480), (320, 320), false),
+            (320, 240)
+        );
+        assert_eq!(
+            adjust_picture_size((640, 480), (1280, 720), false),
+            (960, 720)
+        );
+        assert_eq!(
+            adjust_picture_size((640, 480), (320, 320), true),
+            (426, 320)
+        );
+        assert_eq!(adjust_picture_size((0, 480), (320, 320), false), (0, 480));
+    }
+
+    #[test]
+    fn optimize_video_never_decodes_above_the_screen_or_the_view() {
+        let _env = TestEnv::new();
+        settings_guard(true, || {
+            let screen = (1280, 720);
+            // a 1080p video on a 720p screen
+            assert_eq!(
+                optimized_video_size(1920, 1080, Vec2::ZERO, false, screen),
+                Some((1280, 720))
+            );
+            // drawn smaller than the screen: that size
+            assert_eq!(
+                optimized_video_size(640, 480, Vec2::new(320.0, 240.0), false, screen),
+                Some((320, 240))
+            );
+            // already small enough
+            assert_eq!(
+                optimized_video_size(320, 240, Vec2::new(640.0, 480.0), false, screen),
+                None
+            );
+        });
+        settings_guard(false, || {
+            assert_eq!(
+                optimized_video_size(1920, 1080, Vec2::ZERO, false, (1280, 720)),
+                None
+            );
+        });
+    }
+
+    fn settings_guard(optimize: bool, f: impl FnOnce()) {
+        crate::core::settings::set_bool("OptimizeVideo", optimize);
+        f();
+        crate::core::settings::set_bool("OptimizeVideo", true);
+    }
+
+    thread_local! {
+        static PLAYING: Cell<Option<bool>> = const { Cell::new(None) };
+    }
+
+    #[test]
+    fn the_playing_listener_is_told_when_registered() {
+        notify_playing(true);
+        set_playing_listener(Some(|p| PLAYING.with(|c| c.set(Some(p)))));
+        notify_playing(true);
+        assert_eq!(PLAYING.with(Cell::get), Some(true));
+        notify_playing(false);
+        assert_eq!(PLAYING.with(Cell::get), Some(false));
+        set_playing_listener(None);
     }
 
     #[test]

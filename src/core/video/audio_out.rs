@@ -110,6 +110,12 @@ impl AudioRing {
         lock(&self.state).started = true;
     }
 
+    /// Stops playing the ring, keeping what it holds (the video paused):
+    /// [`AudioRing::start`] plays it again.
+    pub fn pause(&self) {
+        lock(&self.state).started = false;
+    }
+
     /// Wakes and fails pending pushes (the player stops).
     pub fn close(&self) {
         lock(&self.state).closed = true;

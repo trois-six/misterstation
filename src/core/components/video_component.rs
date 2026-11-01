@@ -30,7 +30,7 @@ use crate::core::math::{Transform, Vec2};
 use crate::core::power_saver;
 use crate::core::renderer;
 use crate::core::settings;
-use crate::core::theme_data::{ThemeData, theme_flags};
+use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 use crate::core::utils::file_system_util;
 use crate::core::window;
 
@@ -110,6 +110,73 @@ pub struct Configuration {
     pub show_snapshot_no_video: bool,
     pub show_snapshot_delay: bool,
     pub default_video_path: String,
+    /// Batocera's `snapshotSource`: the game media the view shows as the
+    /// snapshot (read by the views).
+    pub snapshot_source: SnapshotSource,
+}
+
+/// Batocera's `VideoVlcFlags::VideoVlcEffect`: how a video with a start
+/// delay appears (`effect` theme property).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum VideoEffect {
+    /// ES's appearance: the fade from black only.
+    #[default]
+    None,
+    /// A bounce of the scale (Batocera's default in its theme dialect).
+    Bump,
+    /// The scale grows from 0 (cubic ease out).
+    Size,
+    /// Batocera's slide (its code is commented out: drawn as `None`).
+    SlideRight,
+}
+
+/// Batocera's `ImageSource` for the video snapshot (`snapshotSource`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SnapshotSource {
+    Thumbnail,
+    /// Batocera's default.
+    #[default]
+    Image,
+    Marquee,
+    Fanart,
+    Titleshot,
+    Boxart,
+    Cartridge,
+    Boxback,
+    Mix,
+}
+
+impl SnapshotSource {
+    /// The `snapshotSource` value (anything unknown is the thumbnail).
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "image" => Self::Image,
+            "marquee" => Self::Marquee,
+            "fanart" => Self::Fanart,
+            "titleshot" => Self::Titleshot,
+            "boxart" => Self::Boxart,
+            "cartridge" => Self::Cartridge,
+            "boxback" => Self::Boxback,
+            "mix" => Self::Mix,
+            _ => Self::Thumbnail,
+        }
+    }
+}
+
+/// Batocera's `mVideoEnded`: called when a playback reaches the end of the
+/// file; returning `false` stops the video instead of looping it.
+pub type VideoEndedCallback = Box<dyn FnMut() -> bool>;
+
+/// What a player does when its media reached its end (Batocera's
+/// `handleLooping` on `libvlc_Ended`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EndAction {
+    /// Play it again (ES's loop).
+    Restart,
+    /// Stop the playback (the end callback asked for it).
+    Stop,
+    /// Stop and forget the video: its `loops` are played.
+    StopAndForget,
 }
 
 /// The virtual functions of `VideoComponent` that the concrete players
@@ -140,8 +207,24 @@ pub trait VideoPlayer {
     fn stop_video(&mut self, _v: &mut VideoBase) {}
 
     /// `handleLooping`: handle looping the video. Must be called
-    /// periodically.
+    /// periodically. Players reaching the end of their media ask
+    /// [`VideoBase::on_end_reached`] what to do.
     fn handle_looping(&mut self, _v: &mut VideoBase) {}
+
+    /// Batocera's `pauseVideo`: pauses a playing video, keeping its media
+    /// and its last picture (a menu opened above it). Players that cannot
+    /// pause stop instead.
+    fn pause_video(&mut self, v: &mut VideoBase) {
+        self.stop_video(v);
+    }
+
+    /// Batocera's `resumeVideo`: plays a paused video again.
+    fn resume_video(&mut self, _v: &mut VideoBase) {}
+
+    /// Batocera's `isPaused`.
+    fn is_paused(&self) -> bool {
+        false
+    }
 
     /// The player as `Any`, so tests and callers can reach the concrete
     /// type.
@@ -171,6 +254,24 @@ pub struct VideoBase {
     pub(crate) target_is_max: bool,
 
     pub(crate) config: Configuration,
+
+    // Batocera additions
+    /// `mEnabled` (`enabled` theme property): a disabled video is paused.
+    pub(crate) enabled: bool,
+    /// `mPlayAudio` (`audio` theme property).
+    pub(crate) play_audio: bool,
+    /// `mLoops`: plays after the first one before the video stops; -1
+    /// loops forever (ES).
+    pub(crate) loops: i32,
+    /// `mCurrentLoop`.
+    #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+    pub(crate) current_loop: i32,
+    /// `mEffect`.
+    pub(crate) effect: VideoEffect,
+    /// `mColorShift` (`color` theme property).
+    pub(crate) color_shift: u32,
+    /// `mVideoEnded`.
+    on_video_ended: Option<VideoEndedCallback>,
 }
 
 impl VideoBase {
@@ -196,6 +297,151 @@ impl VideoBase {
             target_is_max: false,
             // Setup the default configuration
             config: Configuration::default(),
+            enabled: true,
+            play_audio: true,
+            loops: -1,
+            current_loop: 0,
+            effect: VideoEffect::None,
+            color_shift: 0xFFFFFFFF,
+            on_video_ended: None,
+        }
+    }
+
+    /// Batocera's `setOnVideoEnded`: `callback` runs each time the video
+    /// reaches its end; returning `false` stops it (otherwise it loops).
+    pub fn set_on_video_ended(&mut self, callback: Option<VideoEndedCallback>) {
+        self.on_video_ended = callback;
+    }
+
+    /// Batocera's `setPlayAudio`.
+    pub fn set_play_audio(&mut self, play_audio: bool) {
+        self.play_audio = play_audio;
+    }
+
+    /// Batocera's `getPlayAudio`.
+    pub fn play_audio(&self) -> bool {
+        self.play_audio
+    }
+
+    /// `mEffect`.
+    pub fn effect(&self) -> VideoEffect {
+        self.effect
+    }
+
+    /// `mLoops`.
+    pub fn loops(&self) -> i32 {
+        self.loops
+    }
+
+    /// `mEnabled`.
+    pub fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
+    /// The end of the media was reached (Batocera's `handleLooping` on
+    /// `libvlc_Ended`): counts the loops, then asks the end callback.
+    #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+    pub(crate) fn on_end_reached(&mut self) -> EndAction {
+        if self.loops >= 0 {
+            self.current_loop += 1;
+            if self.current_loop > self.loops {
+                return EndAction::StopAndForget;
+            }
+        }
+
+        if let Some(mut callback) = self.on_video_ended.take() {
+            let cont = callback();
+            // the callback may have replaced itself
+            if self.on_video_ended.is_none() {
+                self.on_video_ended = Some(callback);
+            }
+            if !cont {
+                return EndAction::Stop;
+            }
+        }
+        EndAction::Restart
+    }
+
+    /// What follows `stopVideo` once the `loops` are played: the video is
+    /// forgotten, so it is not started again.
+    #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+    pub(crate) fn forget_video(&mut self) {
+        self.fade_in = 0.0;
+        self.playing_video_path.clear();
+        self.video_path.clear();
+    }
+
+    /// The transform of the video picture: Batocera's start `effect` scales
+    /// it while a delayed video fades in, around its origin.
+    #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+    pub(crate) fn picture_transform(&mut self, parent_trans: &Transform) -> Transform {
+        let bump = match self.effect {
+            _ if !(self.fade_in > 0.0 && self.fade_in < 1.0 && self.config.start_delay > 0) => None,
+            // Math::easeOutCubic
+            VideoEffect::Size => Some(1.0 - (1.0 - self.fade_in).powi(3)),
+            VideoEffect::Bump => {
+                let f = self.fade_in;
+                Some(
+                    (std::f32::consts::FRAC_PI_2 * f).sin()
+                        + (std::f32::consts::PI * f).sin() / 2.0,
+                )
+            }
+            VideoEffect::None | VideoEffect::SlideRight => None,
+        };
+        let Some(bump) = bump else {
+            return *parent_trans * self.get_transform();
+        };
+        let scale = self.base.scale;
+        self.base.scale = scale * bump;
+        let trans = *parent_trans * self.get_transform();
+        self.base.scale = scale;
+        trans
+    }
+
+    /// The Batocera properties of a `video` element (`VideoComponent` and
+    /// `VideoVlcComponent::applyTheme`), for themes of the `batocera`
+    /// dialect only. `roundCorners`, `saturation`, `<shader>`, `minSize`
+    /// and `linearSmooth` are not rendered (see the porting notes).
+    fn apply_batocera_theme(&mut self, elem: &ThemeElement, properties: u32) {
+        use theme_flags::*;
+
+        // Batocera's default effect (`BUMP`, set by its constructor)
+        self.effect = if elem.has("effect") {
+            match elem.get_string("effect") {
+                "slideRight" => VideoEffect::SlideRight,
+                "size" => VideoEffect::Size,
+                "bump" => VideoEffect::Bump,
+                _ => VideoEffect::None,
+            }
+        } else {
+            VideoEffect::Bump
+        };
+
+        if properties & COLOR != 0 && elem.has("color") {
+            self.color_shift = elem.get_uint("color");
+        }
+
+        self.loops = if elem.has("loops") {
+            elem.get_float("loops") as i32
+        } else {
+            -1
+        };
+
+        if elem.has("enabled") {
+            self.enabled = elem.get_bool("enabled");
+        }
+
+        if elem.has("snapshotSource") {
+            self.config.snapshot_source = SnapshotSource::parse(elem.get_string("snapshotSource"));
+        }
+
+        if properties & VISIBLE != 0 && elem.has("audio") {
+            self.set_play_audio(elem.get_bool("audio"));
+        }
+
+        if elem.has("defaultSnapshot") {
+            self.static_image
+                .set_default_image(elem.get_string("defaultSnapshot"));
         }
     }
 
@@ -349,6 +595,10 @@ impl VideoBase {
         if elem.has("showSnapshotDelay") {
             self.config.show_snapshot_delay = elem.get_bool("showSnapshotDelay");
         }
+
+        if theme.is_batocera() {
+            self.apply_batocera_theme(elem, properties);
+        }
     }
 
     /// `handleStartDelay`: handle any delay to the start of playing the
@@ -429,14 +679,41 @@ impl VideoBase {
     /// `manageState`: manage the playing state of the component.
     pub(crate) fn manage_state(&mut self, p: &mut dyn VideoPlayer) {
         // We will only show if the component is on display and the screensaver
-        // is not active and the component is visible
-        let show = self.showing && !self.screensaver_active && !self.disable && self.base.visible;
+        // is not active and the component is visible (and, Batocera, enabled)
+        let show = self.showing
+            && !self.screensaver_active
+            && !self.disable
+            && self.base.visible
+            && self.enabled;
 
-        // See if we're already playing (or mid-parse preparing to play)
-        if self.is_playing || !self.playing_video_path.is_empty() {
-            // If we are not on display then stop the video from playing
-            if !show {
+        if p.is_paused() {
+            // Batocera keeps a paused video (and its decoder) through the
+            // screensaver and while hidden; it is stopped here, so at most
+            // the videos under the open menus hold their media.
+            if !self.showing
+                || self.screensaver_active
+                || !self.base.visible
+                || self.video_path != self.playing_video_path
+            {
                 p.stop_video(self);
+            } else if show {
+                p.resume_video(self);
+            }
+        } else if self.is_playing || !self.playing_video_path.is_empty() {
+            // See if we're already playing (or mid-parse preparing to play)
+            if !show {
+                // If we are not on display then stop the video from playing;
+                // Batocera pauses it under a menu (or disabled) instead
+                if (self.disable || !self.enabled)
+                    && self.showing
+                    && !self.screensaver_active
+                    && self.is_playing
+                    && self.base.visible
+                {
+                    p.pause_video(self);
+                } else {
+                    p.stop_video(self);
+                }
             } else if self.video_path != self.playing_video_path {
                 // Path changed. Stop the video. We will start it again below because
                 // mIsPlaying will be modified by stopVideo to be false
@@ -444,7 +721,7 @@ impl VideoBase {
             }
         }
         // Need to recheck variable rather than 'else' because it may be modified above
-        if !self.is_playing && self.playing_video_path.is_empty() {
+        if !self.is_playing && self.playing_video_path.is_empty() && !p.is_paused() {
             // If we are on display then see if we should start the video
             if show && !self.video_path.is_empty() {
                 self.start_video_with_delay(p);
@@ -611,6 +888,21 @@ impl VideoComponent {
     pub fn is_playing(&self) -> bool {
         self.v.is_playing
     }
+
+    /// Batocera's `isPaused`.
+    pub fn is_paused(&self) -> bool {
+        self.player.is_paused()
+    }
+
+    /// Batocera's `setOnVideoEnded` (see [`VideoBase::set_on_video_ended`]).
+    pub fn set_on_video_ended(&mut self, callback: Option<VideoEndedCallback>) {
+        self.v.set_on_video_ended(callback);
+    }
+
+    /// Batocera's `setPlayAudio`.
+    pub fn set_play_audio(&mut self, play_audio: bool) {
+        self.v.set_play_audio(play_audio);
+    }
 }
 
 impl Drop for VideoComponent {
@@ -697,6 +989,7 @@ pub(crate) mod tests {
 
     use super::*;
     use crate::core::components::test_util::{self, Recorder};
+    use crate::core::math::Vec3;
     use crate::core::theme_data::theme_flags;
 
     /// Sets a temporary home (the constructor creates
@@ -731,6 +1024,11 @@ pub(crate) mod tests {
     /// component once its media is parsed.
     pub(crate) struct FakePlayer {
         pub calls: Rc<RefCell<Vec<String>>>,
+        /// Pauses like Batocera's players (else the trait's stop).
+        pub pausable: bool,
+        pub paused: bool,
+        /// The media reached its end (checked by `handle_looping`).
+        pub at_end: Rc<std::cell::Cell<bool>>,
     }
 
     impl VideoPlayer for FakePlayer {
@@ -769,12 +1067,40 @@ pub(crate) mod tests {
         }
         fn stop_video(&mut self, v: &mut VideoBase) {
             self.calls.borrow_mut().push("stop".to_owned());
+            self.paused = false;
             v.is_playing = false;
             v.start_delayed = false;
             v.playing_video_path.clear();
         }
-        fn handle_looping(&mut self, _v: &mut VideoBase) {
+        fn handle_looping(&mut self, v: &mut VideoBase) {
             self.calls.borrow_mut().push("loop".to_owned());
+            if v.is_playing && self.at_end.replace(false) {
+                match v.on_end_reached() {
+                    EndAction::Restart => self.calls.borrow_mut().push("restart".to_owned()),
+                    EndAction::Stop => self.stop_video(v),
+                    EndAction::StopAndForget => {
+                        self.stop_video(v);
+                        v.forget_video();
+                    }
+                }
+            }
+        }
+        fn pause_video(&mut self, v: &mut VideoBase) {
+            if !self.pausable {
+                self.stop_video(v);
+                return;
+            }
+            self.calls.borrow_mut().push("pause".to_owned());
+            v.is_playing = false;
+            self.paused = true;
+        }
+        fn resume_video(&mut self, v: &mut VideoBase) {
+            self.calls.borrow_mut().push("resume".to_owned());
+            v.is_playing = true;
+            self.paused = false;
+        }
+        fn is_paused(&self) -> bool {
+            self.paused
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
@@ -782,11 +1108,26 @@ pub(crate) mod tests {
     }
 
     fn fake() -> (VideoComponent, Rc<RefCell<Vec<String>>>) {
+        fake_ex(false).0
+    }
+
+    /// A component on a fake player; `pausable` players pause under a
+    /// menu. Also returns the player's end-of-media switch.
+    fn fake_ex(
+        pausable: bool,
+    ) -> (
+        (VideoComponent, Rc<RefCell<Vec<String>>>),
+        Rc<std::cell::Cell<bool>>,
+    ) {
         let calls = Rc::new(RefCell::new(Vec::new()));
+        let at_end = Rc::new(std::cell::Cell::new(false));
         let c = VideoComponent::new(Box::new(FakePlayer {
             calls: calls.clone(),
+            pausable,
+            paused: false,
+            at_end: at_end.clone(),
         }));
-        (c, calls)
+        ((c, calls), at_end)
     }
 
     fn take(calls: &Rc<RefCell<Vec<String>>>) -> Vec<String> {
@@ -1033,6 +1374,172 @@ pub(crate) mod tests {
             c.get_help_prompts(),
             vec![("a".to_owned(), "select".to_owned())]
         );
+    }
+
+    #[test]
+    fn menus_pause_and_resume_the_video() {
+        let _env = TestEnv::new();
+        let ((mut c, calls), _) = fake_ex(true);
+        c.set_video("/a.mp4");
+        c.on_show();
+        assert_eq!(take(&calls), ["start /a.mp4"]);
+
+        // a menu opens: paused, kept while it stays open
+        c.top_window(false);
+        assert_eq!(take(&calls), ["pause"]);
+        assert!(c.is_paused() && !c.is_playing());
+        c.update(16);
+        assert!(take(&calls).is_empty());
+
+        // closed: resumed, not restarted
+        c.top_window(true);
+        assert_eq!(take(&calls), ["resume"]);
+        assert!(c.is_playing() && !c.is_paused());
+
+        // a paused video is stopped when hidden or by the screensaver
+        c.top_window(false);
+        take(&calls);
+        c.on_hide();
+        assert_eq!(take(&calls), ["stop"]);
+        assert!(!c.is_paused());
+        c.top_window(true);
+        c.on_show();
+        assert_eq!(take(&calls), ["start /a.mp4"]);
+        c.top_window(false);
+        assert_eq!(take(&calls), ["pause"]);
+        c.on_screen_saver_activate();
+        assert_eq!(take(&calls), ["stop"]);
+        c.on_screen_saver_deactivate();
+        assert!(take(&calls).is_empty(), "still under the menu");
+        c.top_window(true);
+        assert_eq!(take(&calls), ["start /a.mp4"]);
+
+        // a new path while paused: stopped, then the new one starts
+        c.top_window(false);
+        take(&calls);
+        c.set_video("/b.mp4");
+        c.update(16);
+        assert_eq!(take(&calls), ["stop"]);
+        c.top_window(true);
+        assert_eq!(take(&calls), ["start /b.mp4"]);
+    }
+
+    #[test]
+    fn the_end_callback_and_loops_stop_the_video() {
+        let _env = TestEnv::new();
+        let ((mut c, calls), at_end) = fake_ex(false);
+        c.set_video("/a.mp4");
+        c.on_show();
+        take(&calls);
+
+        // ES: loops forever
+        at_end.set(true);
+        c.render(&Transform::IDENTITY);
+        assert_eq!(take(&calls), ["loop", "restart"]);
+
+        // the callback can stop it (the boot video)
+        let ends = Rc::new(std::cell::Cell::new(0));
+        let n = ends.clone();
+        c.set_on_video_ended(Some(Box::new(move || {
+            n.set(n.get() + 1);
+            n.get() < 2
+        })));
+        at_end.set(true);
+        c.render(&Transform::IDENTITY);
+        assert_eq!(take(&calls), ["loop", "restart"]);
+        at_end.set(true);
+        c.render(&Transform::IDENTITY);
+        assert_eq!(take(&calls), ["loop", "stop"]);
+        assert_eq!(ends.get(), 2);
+        assert!(!c.is_playing());
+        c.set_on_video_ended(None);
+
+        // Batocera's `loops`: played once more, then forgotten
+        c.update(16);
+        take(&calls);
+        c.v.loops = 1;
+        at_end.set(true);
+        c.render(&Transform::IDENTITY);
+        assert_eq!(take(&calls), ["loop", "restart"]);
+        at_end.set(true);
+        c.render(&Transform::IDENTITY);
+        assert_eq!(take(&calls), ["loop", "stop"]);
+        assert_eq!(c.video().video_path(), "");
+        c.update(16);
+        assert!(take(&calls).is_empty(), "not started again");
+    }
+
+    #[test]
+    fn batocera_video_properties() {
+        let _env = TestEnv::new();
+        let props = r#"<view name="video"><video name="md_video">
+               <effect>size</effect><loops>2</loops><audio>false</audio>
+               <enabled>false</enabled><color>FF000080</color>
+               <snapshotSource>marquee</snapshotSource></video>
+               <video name="plain"><delay>1</delay></video></view>"#;
+
+        // RetroPie themes: ES's video (no start effect)
+        let (mut c, _) = fake();
+        let retropie = test_util::theme(
+            r#"<view name="video"><video name="plain"><delay>1</delay></video></view>"#,
+        );
+        assert!(!retropie.is_batocera());
+        c.apply_theme(&retropie, "video", "plain", theme_flags::ALL);
+        let v = c.video();
+        assert_eq!(v.effect(), VideoEffect::None);
+        assert_eq!(v.loops(), -1);
+        assert!(v.play_audio() && v.is_enabled());
+        assert_eq!(v.color_shift, 0xFFFFFFFF);
+        assert_eq!(v.config().snapshot_source, SnapshotSource::Image);
+
+        let theme = test_util::theme_batocera(props);
+        let (mut c, calls) = fake();
+        c.apply_theme(&theme, "video", "md_video", theme_flags::ALL);
+        let v = c.video();
+        assert_eq!(v.effect(), VideoEffect::Size);
+        assert_eq!(v.loops(), 2);
+        assert!(!v.play_audio() && !v.is_enabled());
+        assert_eq!(v.color_shift, 0xFF000080);
+        assert_eq!(v.config().snapshot_source, SnapshotSource::Marquee);
+        // disabled: never started
+        take(&calls);
+        c.set_video("/a.mp4");
+        c.on_show();
+        c.update(16);
+        assert!(take(&calls).is_empty());
+
+        // Batocera's default effect is the bump; loops reset
+        c.apply_theme(&theme, "video", "plain", theme_flags::ALL);
+        assert_eq!(c.video().effect(), VideoEffect::Bump);
+        assert_eq!(c.video().loops(), -1);
+        assert_eq!(SnapshotSource::parse("other"), SnapshotSource::Thumbnail);
+    }
+
+    #[test]
+    fn start_effects_scale_the_picture_while_it_fades_in() {
+        let _env = TestEnv::new();
+        let (mut c, _) = fake();
+        c.set_position(100.0, 50.0, 0.0);
+        c.v.base.set_size_raw(Vec2::new(40.0, 20.0));
+        let at = |c: &mut VideoComponent| {
+            let t = c.v.picture_transform(&Transform::IDENTITY);
+            (t * Vec3::new(40.0, 20.0, 0.0)).x
+        };
+        // no effect, no delay, or not fading: ES's transform
+        c.v.fade_in = 0.5;
+        assert_eq!(at(&mut c), 140.0);
+        c.v.effect = VideoEffect::Size;
+        assert_eq!(at(&mut c), 140.0, "needs a start delay");
+        c.v.config.start_delay = 1000;
+        // easeOutCubic(0.5) = 0.875
+        assert!((at(&mut c) - (100.0 + 40.0 * 0.875)).abs() < 1e-3);
+        // bump: sin(pi/4) + sin(pi/2)/2
+        c.v.effect = VideoEffect::Bump;
+        let bump = std::f32::consts::FRAC_1_SQRT_2 + 0.5;
+        assert!((at(&mut c) - (100.0 + 40.0 * bump)).abs() < 1e-3);
+        c.v.fade_in = 1.0;
+        assert_eq!(at(&mut c), 140.0);
+        assert_eq!(c.v.base.scale, 1.0, "the scale is restored");
     }
 
     #[test]

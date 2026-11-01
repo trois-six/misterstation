@@ -27,7 +27,7 @@ use super::audio_out::{self, AudioRing};
 use super::decoder::{Phase, Session};
 use super::subtitles::{self, Cue};
 use crate::core::components::video_component::{
-    VideoBase, VideoComponent, VideoPlayer, remove_title_path,
+    EndAction, VideoBase, VideoComponent, VideoPlayer, remove_title_path,
 };
 use crate::core::gui_component::GuiComponent;
 use crate::core::math::{self, Transform, Vec2, Vec3};
@@ -63,6 +63,11 @@ pub struct VideoFfmpegComponent {
     ring: Option<Arc<AudioRing>>,
     audio_started: bool,
     overlay: SubtitleOverlay,
+    /// Batocera's `isPaused`: the session is kept, its last picture shown.
+    paused: bool,
+    /// `OptimizeVideo` when the media was parsed: pictures converted at
+    /// the drawn size (else at the video's own size).
+    optimize: bool,
 }
 
 impl VideoFfmpegComponent {
@@ -78,6 +83,8 @@ impl VideoFfmpegComponent {
             ring: None,
             audio_started: false,
             overlay: SubtitleOverlay::default(),
+            paused: false,
+            optimize: true,
         }))
     }
 
@@ -96,8 +103,12 @@ impl VideoFfmpegComponent {
     }
 
     /// The size pictures are converted to: the drawn size, at most the
-    /// video's.
-    fn output_size(v: &VideoBase) -> (u32, u32) {
+    /// video's (Batocera's `OptimizeVideo`); the video's own size when the
+    /// setting is off.
+    fn output_size(&self, v: &VideoBase) -> (u32, u32) {
+        if !self.optimize {
+            return (v.video_width.max(1), v.video_height.max(1));
+        }
         let size = v.base.size();
         let fit = |s: f32, max: u32| -> u32 {
             let s = math::round(s);
@@ -114,7 +125,7 @@ impl VideoFfmpegComponent {
     fn setup_context(&mut self, v: &mut VideoBase) {
         if self.context.is_none() {
             Self::resize(v);
-            let (w, h) = Self::output_size(v);
+            let (w, h) = self.output_size(v);
             self.context = Some(VideoContext {
                 texture: renderer::create_texture(TextureType::Rgba, true, false, w, h, None),
                 width: w,
@@ -163,6 +174,7 @@ impl VideoFfmpegComponent {
             } else {
                 remove_title_path();
             }
+            self.optimize = settings::get_bool("OptimizeVideo");
             power_saver::pause();
             self.setup_context(v);
 
@@ -185,12 +197,16 @@ impl VideoFfmpegComponent {
             // Update the playing state
             v.is_playing = true;
             v.fade_in = 0.0;
+
+            if self.ring.is_some() {
+                super::notify_playing(true);
+            }
         }
     }
 
     /// `setMuteMode`.
     fn set_mute_mode(&mut self, v: &VideoBase) {
-        if is_muted(v.screensaver_mode) {
+        if is_muted(v.screensaver_mode, v.play_audio) {
             self.no_audio = true;
         }
     }
@@ -200,6 +216,7 @@ impl VideoFfmpegComponent {
         if let Some(ring) = self.ring.take() {
             ring.close();
             audio_out::release(&ring);
+            super::notify_playing(false);
         }
     }
 
@@ -249,20 +266,25 @@ impl VideoPlayer for VideoFfmpegComponent {
         v.base.render_children(&trans);
         renderer::set_matrix(&trans);
 
-        if v.is_playing && self.context.as_ref().is_some_and(|c| c.valid) {
+        // Batocera: a paused video keeps showing its last picture
+        if (v.is_playing || self.paused) && self.context.as_ref().is_some_and(|c| c.valid) {
             let size = v.base.size();
-            let vertices = video_vertices(size, v.fade_in);
+            let vertices = video_vertices(size, v.fade_in, v.color_shift);
+            let picture = v.picture_transform(parent_trans);
+            renderer::set_matrix(&picture);
 
-            // Follow the drawn size
-            let wanted = Self::output_size(v);
-            if let Some(media) = &self.media {
-                if media.output_size() != wanted {
-                    media.set_output_size(wanted.0, wanted.1);
+            if !self.paused {
+                // Follow the drawn size
+                let wanted = self.output_size(v);
+                if let Some(media) = &self.media {
+                    if media.output_size() != wanted {
+                        media.set_output_size(wanted.0, wanted.1);
+                    }
                 }
-            }
 
-            // Build a texture for the video frame
-            self.upload_frame();
+                // Build a texture for the video frame
+                self.upload_frame();
+            }
             let texture = self.context.as_ref().map(|c| c.texture.clone());
             renderer::bind_texture(texture.as_ref());
 
@@ -272,7 +294,7 @@ impl VideoPlayer for VideoFfmpegComponent {
             // The subtitles libVLC would draw into the picture
             let clock = self.media.as_ref().and_then(|m| m.clock_us());
             if let Some(clock) = clock {
-                self.overlay.render(&trans, size, v.fade_in, clock / 1000);
+                self.overlay.render(&picture, size, v.fade_in, clock / 1000);
             }
         } else {
             v.render_snapshot(parent_trans);
@@ -303,6 +325,8 @@ impl VideoPlayer for VideoFfmpegComponent {
             if !path.is_empty() {
                 // Set the video that we are going to be playing so we don't attempt to restart it
                 v.playing_video_path = v.video_path.clone();
+                v.current_loop = 0;
+                self.paused = false;
 
                 // ES bug fixed: a media parsed without a video track is
                 // replaced without being released (a leak); here its
@@ -323,6 +347,7 @@ impl VideoPlayer for VideoFfmpegComponent {
         v.is_playing = false;
         v.start_delayed = false;
         v.playing_video_path.clear();
+        self.paused = false;
         // If we were mid-parse with no player yet, cancel the parse (the
         // decoder thread gives up by itself, never stalling the UI).
         if self.media_parsing && self.media.is_some() {
@@ -353,6 +378,19 @@ impl VideoPlayer for VideoFfmpegComponent {
                 .as_ref()
                 .is_some_and(|m| m.phase() == Phase::Ended);
             if ended {
+                // Batocera: the theme's `loops`, then the end callback
+                match v.on_end_reached() {
+                    EndAction::StopAndForget => {
+                        self.stop_video(v);
+                        v.forget_video();
+                        return;
+                    }
+                    EndAction::Stop => {
+                        self.stop_video(v);
+                        return;
+                    }
+                    EndAction::Restart => {}
+                }
                 self.set_mute_mode(v);
                 if self.no_audio {
                     self.release_audio();
@@ -367,6 +405,52 @@ impl VideoPlayer for VideoFfmpegComponent {
                 self.overlay.load(&self.subtitles);
             }
         }
+    }
+
+    fn pause_video(&mut self, v: &mut VideoBase) {
+        if !v.is_playing && !v.start_delayed {
+            return;
+        }
+        v.is_playing = false;
+        v.start_delayed = false;
+
+        let Some(media) = self.media.as_ref().filter(|_| self.player_started) else {
+            self.stop_video(v);
+            return;
+        };
+        media.pause();
+        // the output goes back to the sounds of the menu meanwhile
+        if let Some(ring) = &self.ring {
+            ring.pause();
+            audio_out::release(ring);
+            super::notify_playing(false);
+        }
+        self.paused = true;
+        power_saver::resume();
+    }
+
+    fn resume_video(&mut self, v: &mut VideoBase) {
+        if v.is_playing || !self.paused {
+            return;
+        }
+        self.paused = false;
+        v.is_playing = true;
+        if let Some(ring) = &self.ring {
+            if audio_out::claim(ring) {
+                if self.audio_started {
+                    ring.start();
+                }
+                super::notify_playing(true);
+            }
+        }
+        if let Some(media) = &self.media {
+            media.resume();
+        }
+        power_saver::pause();
+    }
+
+    fn is_paused(&self) -> bool {
+        self.paused
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -571,6 +655,75 @@ mod tests {
 
         c.on_hide();
         assert!(!c.is_playing());
+        settings::set_bool("VideoAudio", true);
+    }
+
+    #[test]
+    fn reports_the_end_and_stops_when_asked() {
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        let rec = Recorder::install(320, 240);
+        let mut c = VideoFfmpegComponent::new_component("");
+        c.set_max_size(32.0, 32.0);
+        let ended = Rc::new(std::cell::Cell::new(0));
+        let n = ended.clone();
+        // the boot video: stop at the end of the file
+        c.set_on_video_ended(Some(Box::new(move || {
+            n.set(n.get() + 1);
+            false
+        })));
+        c.set_video(&fixture("red_blue_64x48.mp4"));
+        c.on_show();
+        assert!(pump(&mut c, &rec, |c, _| c.is_playing()));
+        assert!(pump(&mut c, &rec, |_, _| ended.get() > 0));
+        assert_eq!(ended.get(), 1);
+        assert!(!c.is_playing());
+        c.on_hide();
+        settings::set_bool("VideoAudio", true);
+    }
+
+    #[test]
+    fn pauses_under_a_menu_and_resumes_where_it_was() {
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        settings::set_bool("OptimizeVideo", false);
+        let rec = Recorder::install(320, 240);
+        let mut c = VideoFfmpegComponent::new_component("");
+        c.set_max_size(32.0, 32.0);
+        c.set_video(&fixture("red_blue_64x48.mp4"));
+        c.on_show();
+        let player = |c: &VideoComponent| -> (bool, Option<i64>, (u32, u32)) {
+            let p = c
+                .player()
+                .as_any()
+                .downcast_ref::<VideoFfmpegComponent>()
+                .unwrap();
+            p.media.as_ref().map_or((p.paused, None, (0, 0)), |media| {
+                (p.paused, media.clock_us(), media.output_size())
+            })
+        };
+        // playing, its first picture shown (the clock started)
+        assert!(pump(&mut c, &rec, |c, _| c.is_playing() && player(c).1.is_some()));
+        // OptimizeVideo off: converted at the video's size
+        assert_eq!(player(&c).2, (64, 48));
+
+        c.top_window(false);
+        assert!(c.is_paused() && !c.is_playing());
+        let (paused, clock, _) = player(&c);
+        assert!(paused);
+        std::thread::sleep(Duration::from_millis(100));
+        // the clock stands still, the last picture is still drawn
+        assert_eq!(player(&c).1, clock);
+        c.update(16);
+        c.render(&Transform::IDENTITY);
+        assert_eq!(rec.frame().len(), 1);
+
+        c.top_window(true);
+        assert!(c.is_playing() && !c.is_paused());
+        let resumed = player(&c).1.unwrap();
+        assert!(resumed - clock.unwrap() < 50_000, "resumed where it was");
+        c.on_hide();
+        settings::set_bool("OptimizeVideo", true);
         settings::set_bool("VideoAudio", true);
     }
 
