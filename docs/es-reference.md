@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:30:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -273,6 +273,23 @@ neither 2 nor 4 values reads as zero (ES: uninitialized; core-theme),
 (core-input), "last played" sorts with folders (ES aborts; app-data), and
 MiSTerStation's `Renderer` / `VideoDriver` / `FbDevice` settings
 (core-utils)[^core-utils][^core-resources][^app-data].
+
+Every ES bug the port fixes is a documented deviation labelled
+`<area> ES bugs fixed: ...` (string utilities `endsWith` / `replace` /
+`unicode2Chars`, `removeCommonPath` prefix and crash, `resolveSymlink`
+NULs, `stringToTime` reads past the end, `delimitedStringToVector` empty
+delimiter, `wrapText` hang, theme self-include). Fixtures named
+`es-crash-*.xml` crash ES and run on the port's side only. Rewritten
+gamelist entries keep their unknown elements and attributes: the outputs
+are equal once the unknown tags, the `id` / `source` attributes, game-only
+keys in folders and path-and-name-only entries are stripped (29 such
+deviations in the default run; app-data)[^app-data].
+
+The settings comparison loads each `es_settings.cfg` when the instance is
+created: a fresh harness per file and `settings::reset()` on our side,
+with the file in place first (both programs cache `exists()`), and it
+asserts that ES really loaded it. Until then, both sides silently kept
+their defaults.
 
 ### (c) Environment finding
 
