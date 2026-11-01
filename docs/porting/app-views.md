@@ -4,7 +4,7 @@ title: Views (ViewController, SystemView, gamelist views, camera animations)
 description: How ES's ViewController, SystemView, IGameListView, ISimpleGameListView, Basic/Detailed/Video/GridGameListView, LaunchAnimation and MoveCameraAnimation map to MiSTerStation's Rust modules, with the re-entrancy design, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, views, viewcontroller, systemview, gamelist, animations, carousel]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T16:00:00Z }
 sources:
   - { id: es-vc, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp, title: ViewController.cpp }
   - { id: es-sv, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/SystemView.cpp, title: SystemView.cpp }
@@ -143,8 +143,6 @@ the type-dependent part of `renderCarousel`.
 
 | Item | ES | Rust | Why |
 |---|---|---|---|
-| `mShowing` | uninitialized until `onShow`/`onHide` | `false` | undefined behavior |
-| `SystemViewCarousel` | uninitialized until `getDefaultElements` | zeroed | undefined behavior |
 | Calls from a view into the controller | synchronous | after the current input (`window::defer`) | the view is borrowed; nothing happens in between |
 | `y` (favorite / collection toggle) | `toggleGameInCollection` inline; `game-select` fired when it returns false | toggled after the input, `game-select` fired then if it returns false | the collection manager updates this view through the controller |
 | `updateInfoPanel` from the list callback | inside the list operation, once per `onCursorChanged` | once right after the operation | the list is borrowed; the state seen is the final one (differs only for `IList::remove`'s callback-before-erase quirk) |
@@ -158,6 +156,8 @@ the type-dependent part of `renderCarousel`.
 |---|---|---|
 | Gamelist views hidden while their list scrolls (`ViewController::launch` → `onHide`) | the list kept its velocity after the game (lost release), see [gamelist components](/porting/app-components.md)[^es-vc] | the lists stop in `on_hide`; the detailed, video and grid views then run their info panel update for the list's STOPPED event, as ES's synchronous cursor callback would |
 | `SystemView::onCursorChanged` (`SystemView.cpp:277-279`) | "we're not going anywhere" returns when the camera is already on the target even while the carousel animation of a previous move, not started yet, heads elsewhere: two moves in the same frame (likely at a low frame rate), or a non-animated `goToSystem` right after a move, leave the carousel on another system than the selected one[^es-sv] | return only when animation 0 is not playing; otherwise the move's animation replaces it as for any other move |
+| `mShowing` | uninitialized until `onShow` / `onHide` (undefined behavior) | `false` |
+| `SystemViewCarousel` | uninitialized until `getDefaultElements` (undefined behavior) | zeroed |
 
 ## ES quirks kept
 

@@ -108,14 +108,9 @@ synchronous `setImage` like ES (dynamic textures; the views use
 | TextList marquee speed | `sizeText("A..Z")` every frame | cached per font | no per-frame work |
 | TextList row colors | `setColor` on every visible cache every frame | only when the row's color changed | same output |
 | TextList favorite icon | `setResize` every frame per favorite row | only when the icon size changed | idempotent, no re-rasterization |
-| TextList `mViewportHeight` | uninitialized until the first render | 0 | undefined behavior |
 | GridTile `update` | re-applies the background path, corner size, `fitTo` and image max size every frame | skipped when the arguments did not change | idempotent; ES rebuilds the nine-patch and looks up its texture per tile per frame |
 | GridTile `mCurrentProperties` | copied (with the background path string) on every update | interpolated values only; the path is read from the selected/default properties | no per-frame allocation |
-| GridTile `mSelected` | read uninitialized by the constructor's `setSelected(false, false)` | starts `false` | undefined behavior |
 | ImageGrid `previousTextures` | a new vector per `updateTiles` | a reused buffer | no allocation while scrolling |
-| ImageGrid integer divisions by a zero grid dimension | undefined behavior (after ES logs "dimension below 1") | 0 | no panic on a broken theme |
-| Rating `setValue` with no number | `std::stof` throws, ES terminates | logs an error, value 0 | no crash on a bad gamelist value |
-| Rating `setValue` out of `float` range | `std::stof` throws | `strtof`'s result, clamped to [0, 1] | same |
 
 ## ES bugs fixed
 
@@ -124,6 +119,11 @@ synchronous `setImage` like ES (dynamic textures; the views use
 | GridTile background (`GridTileComponent.cpp:57`, through `NinePatchComponent::updateColors`) | the `backgroundCenterColor` of the `default` / `selected` gridtiles (THEMES.md) is never drawn: the center of the tile background keeps the edge color[^es-gridtile] | fixed in the nine-patch (see [base components](/porting/core-components-base.md)); themes that set only `backgroundColor`, or equal center and edge colors, are unchanged |
 | `TextListComponent` and `ImageGridComponent` keep `GuiComponent::onHide` (`TextListComponent.h`, `ImageGridComponent.h`) | a list scrolling when its view is hidden keeps its velocity: holding down then pressing A loses the release (`mLockInput` during the launch animation, the input manager closed during the game), so the gamelist scrolls by itself after the game[^es-textlist][^es-imagegrid] | `on_hide` stops the scrolling (`stopScrolling()`, with its STOPPED cursor event) when the velocity is not 0, then hides the children; any velocity counts, not only tiers above 0 like Batocera's `isScrolling()`, so holds shorter than 500 ms stop too |
 | `TextListComponent::viewportTop` (`TextListComponent.h:299-329`) | with `UseFullscreenPaging`, a page from the bottom (top) row moves the top by the page while the cursor is outside the clamped zones: the top goes below 0, and `render`'s signed/unsigned loop then draws **no row** (41 games, 6 rows: end of the list, then 6 page-ups), or above `size - viewportHeight`, leaving blank rows at the end[^es-textlist] | the result is clamped to `[0, size - viewportHeight]`; without paging the top is always in that range already |
+| TextList `mViewportHeight` | uninitialized until the first render (undefined behavior) | 0 |
+| GridTile `mSelected` | read uninitialized by the constructor's `setSelected(false, false)` (undefined behavior) | starts `false` |
+| ImageGrid integer divisions by a zero grid dimension | undefined behavior (after ES logs "dimension below 1") | 0, no panic on a broken theme |
+| Rating `setValue` with no number | `std::stof` throws and ES terminates (crash on a bad gamelist value) | logs an error, value 0 |
+| Rating `setValue` out of `float` range | `std::stof` throws (crash) | `strtof`'s result, clamped to [0, 1] |
 
 ## ES quirks kept
 
