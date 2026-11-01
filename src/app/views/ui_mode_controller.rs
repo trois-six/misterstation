@@ -55,11 +55,16 @@ impl UIModeController {
 
     /// `monitorUIMode()`: returns whether the mode changed (the caller then
     /// reloads the views, see [`monitor_ui_mode`]).
+    ///
+    /// Called every frame: the setting is compared in place (Batocera only
+    /// looks when the setting changes; ES copied it every frame).
     fn monitor_ui_mode(&mut self) -> bool {
-        let uimode = settings::get_string("UIMode");
-        if uimode != self.current_ui_mode {
+        let changed = settings::with_string("UIMode", |uimode| {
+            uimode.unwrap_or("") != self.current_ui_mode
+        });
+        if changed {
             // UIMODE HAS CHANGED
-            self.current_ui_mode = uimode;
+            self.current_ui_mode = settings::get_string("UIMode");
             return true;
         }
         false
@@ -119,8 +124,13 @@ impl UIModeController {
     }
 
     /// `isUIModeFull()`.
+    ///
+    /// ES bug fixed (as Batocera): `ForceKid` also makes the mode not full
+    /// (ES reported Full and Kid at once).
     pub fn is_ui_mode_full(&self) -> bool {
-        self.current_ui_mode == "Full" && !settings::get_bool("ForceKiosk")
+        self.current_ui_mode == "Full"
+            && !settings::get_bool("ForceKiosk")
+            && !settings::get_bool("ForceKid")
     }
 
     /// `isUIModeKid()`.
@@ -315,6 +325,14 @@ mod tests {
     #[test]
     fn forced_modes() {
         let _lock = test_home_lock();
+        settings::set_string("UIMode", "Full");
+        let c = UIModeController::new();
+        assert!(c.is_ui_mode_full());
+        // ES bug fixed: ForceKid is not full too
+        settings::set_bool("ForceKid", true);
+        assert!(!c.is_ui_mode_full() && c.is_ui_mode_kid());
+        settings::set_bool("ForceKid", false);
+
         settings::set_string("UIMode", "Kiosk");
         let c = UIModeController::new();
         assert!(c.is_ui_mode_kiosk());
