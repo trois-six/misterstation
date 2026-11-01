@@ -33,7 +33,7 @@ tracks the remaining waves.
 | Game lists | `gamelist.xml` read and updated in place, metadata (name, description, images, video, marquee, rating, dates, developer, publisher, genre, players, favorite, hidden, kid game, play count, last played) | Ported |
 | Game lists | Basic, detailed, video and grid views, folders, jump to letter, random game | To come |
 | Sorting and filtering | Every ES sort type and the filter index (genre, players, publisher, rating, favorites, hidden, kid game) | Ported |
-| Collections | Automatic (all games, last played, favorites), custom and random collections, bundled custom collections | To come |
+| Collections | Automatic (all games, last played, favorites), custom and random collections, bundled custom collections | Ported |
 | Themes | ES theme format: views, elements, variables, includes, features, resolution, theme sets, extras | Ported |
 | Components | Images (resize, tile, crop, color shift), nine-patch, text, buttons, switches, sliders, help bar, busy indicator | Ported |
 | Components | Lists, grids, menus, option lists, text and date editing | Ported |

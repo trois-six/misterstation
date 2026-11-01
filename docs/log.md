@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [collections porting notes](/porting/app-collections.md); updated the data model notes and features.
 * **Creation**: Added the [Batocera fork analysis](/research/batocera/report.md).
 * **Creation**: Added the [reference EmulationStation and differential tests](/es-reference.md); recorded its divergences in the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [gamelist components porting notes](/porting/app-components.md).

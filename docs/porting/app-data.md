@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T10:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -297,10 +297,11 @@ only in kid mode, unless `ForceDisableFilters`.
 
 ## Stub contracts used
 
-`collection_system_manager::{load_collection_systems, update_systems_list,
-refresh_collection_systems, get_system_to_view}`,
+When this module was ported, `collection_system_manager::{load_collection_systems,
+update_systems_list, refresh_collection_systems, get_system_to_view}`,
 `view_controller::reload_and_go_to_start`, and `window::{init, deinit,
-render_loading_screen}` are not ported yet and panic. Tests therefore stop
+render_loading_screen}` were not ported yet (the collection manager and the
+window are ported now, see [collections](/porting/app-collections.md)). Tests therefore stop
 before them: `load_config` is tested on its error paths, the threaded and
 sequential loaders directly, and `launch_game` through `launch_command`
 and the statistics update.
