@@ -19,12 +19,42 @@
 //! `makeExtras` creates components (`ImageComponent`, `TextComponent`) that
 //! live in later porting waves: they register a factory with
 //! [`register_extra_factory`] (see that function).
+//!
+//! # Dialects
+//!
+//! Each root theme file is parsed in one of two dialects
+//! ([`ThemeDialect`]):
+//! * `retropie`: the strict port of ES's `ThemeData` above, unchanged;
+//! * `batocera`: Batocera's theme format (filters, subsets, custom views,
+//!   new views, elements and properties, bindings, storyboards...), see
+//!   `theme_data/batocera.rs` and `docs/porting/batocera-theme.md`.
+//!
+//! The dialect comes from the `ThemeDialect` setting of the
+//! [`ThemeEnvironment`]; `auto` (the default) picks `batocera` for a
+//! `formatVersion` of 7 or more, a Batocera-only attribute on a node ES
+//! reads, or a Batocera construct ES rejects, and `retropie` otherwise.
 
+mod batocera;
+pub mod binding;
+pub mod element_map;
+pub mod environment;
+pub mod expr;
+pub mod html_color;
+pub mod menu;
+mod model;
+pub mod storyboard;
+
+use std::borrow::Cow;
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::{self, Display, Write as _};
 use std::rc::Rc;
 
+pub use self::binding::{Binding, BindingSource, BoundValue};
+pub use self::environment::{DialectSetting, ThemeEnvironment, environment, set_environment};
+use self::model::{ElementExt, ThemeExt};
+pub use self::model::{ExtraMode, ShaderSpec, Subset, ViewInfo};
+pub use self::storyboard::{Animation, AnimationKind, AnimationValue, Easing, Storyboard};
 use super::gui_component::ComponentRef;
 use super::math::{Vec2, Vec4};
 use super::settings;
@@ -186,6 +216,9 @@ pub struct ThemeElement {
     pub r#type: &'static str,
     /// `properties`, in insertion order (ES: a `std::map`; only looked up).
     properties: Vec<(&'static str, Property)>,
+    /// The `batocera` dialect's data (bindings, storyboards, children...);
+    /// always `None` in the `retropie` dialect.
+    ext: Option<Box<ElementExt>>,
 }
 
 impl ThemeElement {
@@ -194,17 +227,197 @@ impl ThemeElement {
         self.get_property(prop).is_some()
     }
 
-    /// `properties.find(prop)`.
+    /// `properties.find(prop)` (also the free-form properties of the
+    /// `batocera` dialect: shader uniforms, menu icons).
     pub fn get_property(&self, prop: &str) -> Option<&Property> {
         self.properties
             .iter()
             .find(|(name, _)| *name == prop)
             .map(|(_, p)| p)
+            .or_else(|| {
+                let ext = self.ext.as_deref()?;
+                ext.dyn_properties
+                    .iter()
+                    .find(|(name, _)| &**name == prop)
+                    .map(|(_, p)| p)
+            })
     }
 
-    /// `properties`: every parsed property with its name.
+    /// `properties`: every parsed property of the element map with its
+    /// name (see [`dyn_properties`](Self::dyn_properties) for the others).
     pub fn properties(&self) -> impl Iterator<Item = (&'static str, &Property)> {
         self.properties.iter().map(|(name, p)| (*name, p))
+    }
+
+    // Batocera dialect ------------------------------------------------------
+
+    /// Batocera's `extra` value ([`ExtraMode::Normal`] for ES's
+    /// `extra="true"`).
+    pub fn extra_mode(&self) -> ExtraMode {
+        match &self.ext {
+            Some(ext) => ext.extra_mode,
+            None if self.extra => ExtraMode::Normal,
+            None => ExtraMode::None,
+        }
+    }
+
+    /// The binding of a property (`<prop>{game:name}</prop>`), if any:
+    /// Batocera's `<prop>_binding`.
+    pub fn binding(&self, prop: &str) -> Option<&Rc<Binding>> {
+        let ext = self.ext.as_deref()?;
+        ext.bindings
+            .iter()
+            .find(|(name, _)| name == prop)
+            .map(|(_, b)| b)
+    }
+
+    /// Every bound property with its binding.
+    pub fn bindings(&self) -> impl Iterator<Item = (&str, &Rc<Binding>)> {
+        self.ext
+            .iter()
+            .flat_map(|ext| ext.bindings.iter().map(|(n, b)| (n.as_ref(), b)))
+    }
+
+    /// Whether any property is bound (the component must be re-bound on
+    /// cursor changes).
+    pub fn has_bindings(&self) -> bool {
+        self.ext
+            .as_ref()
+            .is_some_and(|ext| !ext.bindings.is_empty())
+    }
+
+    /// The storyboard started by `event` (`""` at theme application).
+    pub fn storyboard(&self, event: &str) -> Option<&Rc<Storyboard>> {
+        let ext = self.ext.as_deref()?;
+        ext.storyboards.iter().find(|sb| sb.event == event)
+    }
+
+    /// Every storyboard, in definition order.
+    pub fn storyboards(&self) -> &[Rc<Storyboard>] {
+        self.ext.as_deref().map_or(&[], |ext| &ext.storyboards)
+    }
+
+    /// Themed children (child elements, item templates, shaders), in
+    /// definition order, keyed by name (or type when unnamed).
+    pub fn children(&self) -> &[(String, ThemeElement)] {
+        self.ext.as_deref().map_or(&[], |ext| &ext.children)
+    }
+
+    /// The `<itemTemplate>` of a `textlist`, `imagegrid`, `carousel` or
+    /// `gamecarousel`.
+    pub fn item_template(&self) -> Option<&ThemeElement> {
+        self.children()
+            .iter()
+            .find(|(k, e)| k == "itemTemplate" && e.extra_mode() == ExtraMode::Template)
+            .map(|(_, e)| e)
+    }
+
+    /// Properties whose names are not in the element map (shader uniforms,
+    /// `menuIcons` entries), in definition order.
+    pub fn dyn_properties(&self) -> impl Iterator<Item = (&str, &Property)> {
+        self.ext
+            .iter()
+            .flat_map(|ext| ext.dyn_properties.iter().map(|(n, p)| (&**n, p)))
+    }
+
+    /// `parseCustomShader`: the shader of the children of type
+    /// `shader_type` (`shader`, `menuShader`, `fadeShader`) with a path,
+    /// the last one winning.
+    pub fn shader(&self, shader_type: &str) -> Option<ShaderSpec> {
+        let mut spec = None;
+        for (_, child) in self.children() {
+            if child.r#type != shader_type || !child.has("path") {
+                continue;
+            }
+            let path = child.get_string("path");
+            if path.is_empty() {
+                continue;
+            }
+            let mut s = ShaderSpec {
+                path: path.to_owned(),
+                ..Default::default()
+            };
+            for (name, p) in child.dyn_properties() {
+                if matches!(name, "pos" | "path" | "size" | "zIndex") {
+                    continue;
+                }
+                s.parameters.push((name.to_owned(), p.s.clone()));
+            }
+            for (name, b) in child.bindings() {
+                s.bindings.push((name.to_owned(), b.clone()));
+            }
+            spec = Some(s);
+        }
+        spec
+    }
+
+    fn ext_mut(&mut self) -> &mut ElementExt {
+        let extra = self.extra;
+        self.ext.get_or_insert_with(|| {
+            Box::new(ElementExt {
+                extra_mode: if extra {
+                    ExtraMode::Normal
+                } else {
+                    ExtraMode::None
+                },
+                ..Default::default()
+            })
+        })
+    }
+
+    /// Sets Batocera's `extra` value (and ES's `extra` flag with it).
+    fn set_extra_mode(&mut self, mode: ExtraMode) {
+        self.extra = mode != ExtraMode::None;
+        if matches!(mode, ExtraMode::None | ExtraMode::Normal) && self.ext.is_none() {
+            return;
+        }
+        self.ext_mut().extra_mode = mode;
+    }
+
+    /// `element.properties[name] = value` for any property name.
+    fn set_any(&mut self, name: model::PropName<'_>, value: PropertyValue) {
+        match name {
+            model::PropName::Static(name) => self.set(name, value),
+            model::PropName::Dyn(name) => {
+                let props = &mut self.ext_mut().dyn_properties;
+                let index = match props.iter().position(|(n, _)| &**n == name) {
+                    Some(index) => index,
+                    None => {
+                        props.push((name.into(), Property::default()));
+                        props.len() - 1
+                    }
+                };
+                props[index].1.assign(value);
+            }
+        }
+    }
+
+    /// `element.properties.erase(name)`.
+    fn remove_any(&mut self, name: &str) {
+        self.properties.retain(|(n, _)| *n != name);
+        if let Some(ext) = self.ext.as_deref_mut() {
+            ext.dyn_properties.retain(|(n, _)| &**n != name);
+        }
+    }
+
+    /// `element.properties[name + "_binding"] = value`.
+    fn set_binding(&mut self, name: model::PropName<'_>, binding: Binding) {
+        let key: Cow<'static, str> = match name {
+            model::PropName::Static(s) => Cow::Borrowed(s),
+            model::PropName::Dyn(s) => Cow::Owned(s.to_owned()),
+        };
+        let bindings = &mut self.ext_mut().bindings;
+        match bindings.iter_mut().find(|(n, _)| *n == key) {
+            Some(entry) => entry.1 = Rc::new(binding),
+            None => bindings.push((key, Rc::new(binding))),
+        }
+    }
+
+    /// `element.properties.erase(name + "_binding")`.
+    fn remove_binding(&mut self, name: &str) {
+        if let Some(ext) = self.ext.as_deref_mut() {
+            ext.bindings.retain(|(n, _)| n != name);
+        }
     }
 
     /// `properties.at(prop)`: like ES (`std::out_of_range`), asking for a
@@ -263,6 +476,8 @@ impl ThemeElement {
 #[derive(Debug, Clone, Default)]
 struct ThemeView {
     elements: Vec<(String, ThemeElement)>,
+    /// The `batocera` dialect's view data; always `None` in `retropie`.
+    info: Option<Box<ViewInfo>>,
 }
 
 impl ThemeView {
@@ -624,14 +839,82 @@ fn get_hex_color(str: &str) -> Result<u32, ThemeException> {
 }
 
 /// `xml_document::load_file`: the document, or pugixml's description of
-/// what failed.
-fn load_xml_file(path: &str) -> Result<XmlDocument, &'static str> {
+/// what failed. While a [`FileCacheScope`] is alive each file is read and
+/// parsed once.
+fn load_xml_file(path: &str) -> Result<Rc<XmlDocument>, &'static str> {
+    if let Some(cached) = FILE_CACHE.with(|c| {
+        let c = c.borrow();
+        if c.depth == 0 {
+            return None;
+        }
+        c.files.get(path).cloned()
+    }) {
+        return cached;
+    }
+
     let mut doc = XmlDocument::new();
     let res = doc.load_file(path);
-    if res.ok() {
-        Ok(doc)
+    let result = if res.ok() {
+        Ok(Rc::new(doc))
     } else {
         Err(res.description())
+    };
+
+    FILE_CACHE.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.depth > 0 {
+            c.files.insert(path.to_owned(), result.clone());
+        }
+    });
+    result
+}
+
+/// The parsed theme files of a [`FileCacheScope`].
+#[derive(Default)]
+struct FileCache {
+    depth: usize,
+    files: HashMap<String, Result<Rc<XmlDocument>, &'static str>>,
+}
+
+thread_local! {
+    static FILE_CACHE: RefCell<FileCache> = RefCell::new(FileCache::default());
+}
+
+/// While alive, theme files are read and parsed once (Batocera's
+/// `ThemeFileCache`): the systems of a theme set share their files (RetroPie
+/// carbon's `carbon.xml` is included by 93 system themes, Batocera themes
+/// have one root file for every system). Create one around the loading of
+/// every system's theme (`SystemData::loadConfig`, theme reloads); the
+/// cache is freed when the last scope is dropped. Without a scope, each
+/// file is read and parsed at each use, like ES.
+pub struct FileCacheScope {
+    _not_send: std::marker::PhantomData<*const ()>,
+}
+
+impl FileCacheScope {
+    pub fn new() -> Self {
+        FILE_CACHE.with(|c| c.borrow_mut().depth += 1);
+        Self {
+            _not_send: std::marker::PhantomData,
+        }
+    }
+}
+
+impl Default for FileCacheScope {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for FileCacheScope {
+    fn drop(&mut self) {
+        FILE_CACHE.with(|c| {
+            let mut c = c.borrow_mut();
+            c.depth -= 1;
+            if c.depth == 0 {
+                c.files = HashMap::new();
+            }
+        });
     }
 }
 
@@ -680,15 +963,42 @@ fn extra_factory(element_type: &str) -> Option<ExtraFactory> {
 
 // ThemeData --------------------------------------------------------------
 
+/// The theme dialect a theme was parsed in (see the module documentation).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ThemeDialect {
+    /// ES's format and parser, unchanged.
+    #[default]
+    RetroPie,
+    /// Batocera's format and parsing rules.
+    Batocera,
+}
+
+/// The state of `auto` dialect detection during a strict parse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Detection {
+    /// Strict parse, no detection (`retropie` forced).
+    #[default]
+    Off,
+    /// Strict parse watching for Batocera constructs.
+    Watching,
+    /// A Batocera construct was met: the strict parse was aborted.
+    Found,
+}
+
 /// `class ThemeData`.
 #[derive(Debug, Clone)]
 pub struct ThemeData {
     paths: Vec<String>,
     version: f32,
     resolution: Vec2,
-    /// `mViews` (keys from [`SUPPORTED_VIEWS`]).
-    views: Vec<(&'static str, ThemeView)>,
+    /// `mViews` (keys from [`SUPPORTED_VIEWS`] in the `retropie` dialect;
+    /// custom view names too in `batocera`).
+    views: Vec<(Cow<'static, str>, ThemeView)>,
     variables: HashMap<String, String>,
+    dialect: ThemeDialect,
+    detection: Detection,
+    /// The `batocera` dialect's theme data; always `None` in `retropie`.
+    ext: Option<Box<ThemeExt>>,
 }
 
 impl Default for ThemeData {
@@ -696,6 +1006,42 @@ impl Default for ThemeData {
         Self::new()
     }
 }
+
+thread_local! {
+    /// Root theme files `auto` detection found to be `batocera` themes
+    /// without a `formatVersion` of 7 (so later loads skip the aborted
+    /// strict parse).
+    static BATOCERA_ROOTS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Forgets the dialects detected so far (theme reload, environment
+/// change).
+pub fn clear_dialect_cache() {
+    BATOCERA_ROOTS.with(|r| r.borrow_mut().clear());
+}
+
+/// The Batocera-only attributes on nodes ES reads that make `auto` pick the
+/// `batocera` dialect.
+const BATOCERA_ATTRIBUTES: &[&str] = &[
+    "subset",
+    "ifSubset",
+    "if",
+    "lang",
+    "region",
+    "tinyScreen",
+    "verticalScreen",
+    "ifHelpPrompts",
+    "ifCheevos",
+    "ifArch",
+    "ifNotArch",
+    "appliesTo",
+    "importProperties",
+    "defaultView",
+    "defaultTransition",
+    "extraTransition",
+    "extraTransitionSpeed",
+    "extraTransitionDirection",
+];
 
 impl ThemeData {
     pub fn new() -> Self {
@@ -705,11 +1051,51 @@ impl ThemeData {
             resolution: Vec2::new(1.0, 1.0),
             views: Vec::new(),
             variables: HashMap::new(),
+            dialect: ThemeDialect::RetroPie,
+            detection: Detection::Off,
+            ext: None,
         }
     }
 
     fn find_view(&self, view: &str) -> Option<&ThemeView> {
         self.views.iter().find(|(k, _)| *k == view).map(|(_, v)| v)
+    }
+
+    /// `auto` detection: `node` carries a Batocera-only attribute (or
+    /// `extra="static"`). Only called while watching.
+    fn has_batocera_attribute(node: XmlNode<'_>) -> bool {
+        node.attributes().any(|a| {
+            BATOCERA_ATTRIBUTES.contains(&a.name())
+                || (a.name() == "extra" && a.value() == "static")
+        })
+    }
+
+    /// `auto` detection: aborts the strict parse when watching and `found`.
+    fn detect(&mut self, found: impl FnOnce() -> bool) -> Result<(), ThemeException> {
+        if self.detection == Detection::Watching && found() {
+            self.detection = Detection::Found;
+            return Err(ThemeException::new().with("batocera theme"));
+        }
+        Ok(())
+    }
+
+    /// `auto` detection at a strict parse error: the error is about a
+    /// construct Batocera accepts.
+    fn detect_error(&mut self, error: ThemeException, batocera: bool) -> ThemeException {
+        if self.detection == Detection::Watching && batocera {
+            self.detection = Detection::Found;
+        }
+        error
+    }
+
+    /// The dialect this theme was parsed in.
+    pub fn dialect(&self) -> ThemeDialect {
+        self.dialect
+    }
+
+    /// Whether the theme was parsed in the `batocera` dialect.
+    pub fn is_batocera(&self) -> bool {
+        self.dialect == ThemeDialect::Batocera
     }
 
     /// `resolvePlaceholders`: replaces each `${name}` by the variable's value.
@@ -744,8 +1130,51 @@ impl ThemeData {
         }
     }
 
-    /// `loadFile`.
+    /// `loadFile`, in the dialect chosen by the current
+    /// [`ThemeEnvironment`] (see the module documentation).
     pub fn load_file(
+        &mut self,
+        sys_data_map: &BTreeMap<String, String>,
+        path: &str,
+    ) -> Result<(), ThemeException> {
+        let env = environment::environment();
+        self.load_file_with(sys_data_map, path, env.dialect)
+    }
+
+    /// `loadFile` in a given dialect (`Auto`: detected).
+    pub fn load_file_with(
+        &mut self,
+        sys_data_map: &BTreeMap<String, String>,
+        path: &str,
+        dialect: DialectSetting,
+    ) -> Result<(), ThemeException> {
+        match dialect {
+            DialectSetting::RetroPie => self.load_file_retropie(sys_data_map, path),
+            DialectSetting::Batocera => {
+                self.load_file_batocera(sys_data_map, path, environment::environment())
+            }
+            DialectSetting::Auto => {
+                let known = BATOCERA_ROOTS.with(|r| r.borrow().iter().any(|p| p == path));
+                if known {
+                    return self.load_file_batocera(sys_data_map, path, environment::environment());
+                }
+                self.detection = Detection::Watching;
+                let result = self.load_file_retropie(sys_data_map, path);
+                let found = self.detection == Detection::Found;
+                self.detection = Detection::Off;
+                if !found {
+                    return result;
+                }
+                log::debug!("ThemeData: \"{path}\" is a Batocera theme");
+                BATOCERA_ROOTS.with(|r| r.borrow_mut().push(path.to_owned()));
+                *self = ThemeData::new();
+                self.load_file_batocera(sys_data_map, path, environment::environment())
+            }
+        }
+    }
+
+    /// `loadFile` (ES's strict parser, the `retropie` dialect).
+    fn load_file_retropie(
         &mut self,
         sys_data_map: &BTreeMap<String, String>,
         path: &str,
@@ -805,6 +1234,10 @@ impl ThemeData {
                 .with("."));
         }
 
+        // auto dialect: Batocera's format version, or <theme defaultView>...
+        let version = self.version;
+        self.detect(|| version >= 7.0 || Self::has_batocera_attribute(root))?;
+
         // parse resolution
         let resolution = root.child("resolution").map_or("", |n| n.text().get());
 
@@ -834,16 +1267,19 @@ impl ThemeData {
         let mut error = ThemeException::from_files(&self.paths);
 
         for node in root.children_named("include") {
+            self.detect(|| Self::has_batocera_attribute(node))?;
             let rel_path = self.resolve_placeholders(node.text().get());
             let back = self.paths.last().map_or("", String::as_str);
             let path = fs::resolve_relative_path(&rel_path, back, true, false);
             if !crate::core::resources::resource_manager::file_exists(&path) {
-                return Err(error
+                // auto dialect: Batocera skips a missing include
+                let error = error
                     .with("Included file \"")
                     .with(&rel_path)
                     .with("\" not found! (resolved to \"")
                     .with(&path)
-                    .with("\")"));
+                    .with("\")");
+                return Err(self.detect_error(error, true));
             }
 
             error
@@ -893,6 +1329,7 @@ impl ThemeData {
         let error = ThemeException::from_files(&self.paths);
 
         for node in root.children_named("feature") {
+            self.detect(|| Self::has_batocera_attribute(node))?;
             let Some(supported_attr) = node.attribute("supported").map(|a| a.value()) else {
                 return Err(error.with("Feature missing \"supported\" attribute!"));
             };
@@ -910,6 +1347,16 @@ impl ThemeData {
         let Some(variables) = root.child("variables") else {
             return Ok(());
         };
+
+        // auto dialect: Batocera reads every <variables> block, filtered
+        if self.detection == Detection::Watching {
+            self.detect(|| {
+                root.children_named("variables").any(|v| {
+                    Self::has_batocera_attribute(v)
+                        || v.children().any(Self::has_batocera_attribute)
+                })
+            })?;
+        }
 
         for it in variables.children() {
             let key = it.name();
@@ -929,6 +1376,7 @@ impl ThemeData {
 
         // parse views
         for node in root.children_named("view") {
+            self.detect(|| Self::has_batocera_attribute(node))?;
             let Some(name_attr) = node.attribute("name").map(|a| a.value()) else {
                 return Err(error.with("View missing \"name\" attribute!"));
             };
@@ -938,7 +1386,8 @@ impl ThemeData {
                     let index = match self.views.iter().position(|(k, _)| *k == view_key) {
                         Some(index) => index,
                         None => {
-                            self.views.push((view_key, ThemeView::default()));
+                            self.views
+                                .push((Cow::Borrowed(view_key), ThemeView::default()));
                             self.views.len() - 1
                         }
                     };
@@ -962,18 +1411,24 @@ impl ThemeData {
         let error = ThemeException::from_files(&self.paths);
 
         for node in root.children() {
+            self.detect(|| Self::has_batocera_attribute(node))?;
             let Some(name_attr) = node.attribute("name").map(|a| a.value()) else {
-                return Err(error
+                // auto dialect: Batocera skips an element without name
+                let error = error
                     .with("Element of type \"")
                     .with(node.name())
-                    .with("\" missing \"name\" attribute!"));
+                    .with("\" missing \"name\" attribute!");
+                return Err(self.detect_error(error, true));
             };
 
             let Some((elem_type, type_map)) = find_element_type(node.name()) else {
-                return Err(error
+                // auto dialect: one of Batocera's element types
+                let batocera = element_map::find_element_type(node.name()).is_some();
+                let error = error
                     .with("Unknown element of type \"")
                     .with(node.name())
-                    .with("\"!"));
+                    .with("\"!");
+                return Err(self.detect_error(error, batocera));
             };
 
             for elem_key in split_names(name_attr) {
@@ -1000,15 +1455,20 @@ impl ThemeData {
         element.extra = root.attribute("extra").is_some_and(|a| a.as_bool());
 
         for node in root.children() {
+            self.detect(|| Self::has_batocera_attribute(node))?;
             let node_name = node.name();
             let Some(&(name, property_type)) = type_map.iter().find(|(n, _)| *n == node_name)
             else {
-                return Err(error
+                // auto dialect: a property, storyboard, child element...
+                // Batocera accepts for this type
+                let batocera = batocera::accepts_child(root_name, node_name);
+                let error = error
                     .with("Unknown property type \"")
                     .with(node_name)
                     .with("\" (for element of type ")
                     .with(root_name)
-                    .with(")."));
+                    .with(").");
+                return Err(self.detect_error(error, batocera));
             };
 
             let text = node.text().get();
@@ -1026,7 +1486,13 @@ impl ThemeData {
                 ElementPropertyType::ResolutionPair => {
                     // ES quirk: the message says "normalized pair" for
                     // resolution pairs too
-                    let val = parse_pair(&str).ok_or_else(|| invalid_pair(&error, name, &str))?;
+                    let val = match parse_pair(&str) {
+                        Some(val) => val,
+                        None => {
+                            let e = invalid_pair(&error, name, &str);
+                            return Err(self.detect_error(e, batocera::is_single_number(&str)));
+                        }
+                    };
                     element.set(name, PropertyValue::Pair(val / self.resolution));
                 }
                 ElementPropertyType::ResolutionFloat => {
@@ -1037,7 +1503,13 @@ impl ThemeData {
                     element.set(name, PropertyValue::Rect(parse_rect(&str)));
                 }
                 ElementPropertyType::NormalizedPair => {
-                    let val = parse_pair(&str).ok_or_else(|| invalid_pair(&error, name, &str))?;
+                    let val = match parse_pair(&str) {
+                        Some(val) => val,
+                        None => {
+                            let e = invalid_pair(&error, name, &str);
+                            return Err(self.detect_error(e, batocera::is_single_number(&str)));
+                        }
+                    };
                     element.set(name, PropertyValue::Pair(val));
                 }
                 ElementPropertyType::String => {
@@ -1056,7 +1528,17 @@ impl ThemeData {
                     element.set(name, PropertyValue::String(path));
                 }
                 ElementPropertyType::Color => {
-                    element.set(name, PropertyValue::UInt(get_hex_color(&str)?));
+                    let color = match get_hex_color(&str) {
+                        Ok(color) => color,
+                        Err(e) => {
+                            // auto dialect: an HTML color or a binding
+                            let batocera = html_color::is_html_color(&str)
+                                || str == "transparent"
+                                || binding::is_binding(&str);
+                            return Err(self.detect_error(e, batocera));
+                        }
+                    };
+                    element.set(name, PropertyValue::UInt(color));
                 }
                 ElementPropertyType::Float => {
                     let float_val = atof(&str);
@@ -1289,6 +1771,29 @@ mod tests {
     use super::*;
     use crate::core::gui_component::{BasicComponent, make};
 
+    /// These tests characterize ES's strict parser: the `retropie` dialect
+    /// is forced (`auto` would re-parse ES's error cases as Batocera
+    /// themes, see `auto_dialect_*`).
+    trait Strict {
+        fn load_strict(
+            &mut self,
+            sys: &BTreeMap<String, String>,
+            path: &str,
+        ) -> Result<(), ThemeException>;
+    }
+
+    impl Strict for ThemeData {
+        fn load_strict(
+            &mut self,
+            sys: &BTreeMap<String, String>,
+            path: &str,
+        ) -> Result<(), ThemeException> {
+            let r = self.load_file_with(sys, path, DialectSetting::RetroPie);
+            assert_eq!(self.dialect(), ThemeDialect::RetroPie);
+            r
+        }
+    }
+
     struct Dir {
         _dir: tempfile::TempDir,
         path: String,
@@ -1322,7 +1827,7 @@ mod tests {
     fn load(dir: &Dir, name: &str, body: &str) -> Result<ThemeData, ThemeException> {
         let path = dir.write(name, &theme(body));
         let mut t = ThemeData::new();
-        t.load_file(&BTreeMap::new(), &path).map(|()| t)
+        t.load_strict(&BTreeMap::new(), &path).map(|()| t)
     }
 
     fn sys_map() -> BTreeMap<String, String> {
@@ -1356,7 +1861,7 @@ mod tests {
             ),
         );
         let mut t = ThemeData::new();
-        t.load_file(&sys_map(), &path).unwrap();
+        t.load_strict(&sys_map(), &path).unwrap();
         // system variables are inserted first and never overwritten
         assert_eq!(t.get_variable("system.name"), "snes");
         assert_eq!(t.get_variable("main"), "Hello Super Nintendo");
@@ -1427,7 +1932,7 @@ mod tests {
         let a = format!("{}/a.xml", dir.path);
         let b = format!("{}/b.xml", dir.path);
         let mut t = ThemeData::new();
-        let e = t.load_file(&BTreeMap::new(), &main).unwrap_err();
+        let e = t.load_strict(&BTreeMap::new(), &main).unwrap_err();
         assert_eq!(
             e.what(),
             format!(
@@ -1442,7 +1947,7 @@ mod tests {
         let dir = Dir::new();
         let main = dir.write("theme.xml", &theme("<include>./theme.xml</include>"));
         let mut t = ThemeData::new();
-        let e = t.load_file(&BTreeMap::new(), &main).unwrap_err();
+        let e = t.load_strict(&BTreeMap::new(), &main).unwrap_err();
         assert!(
             e.what().ends_with(&format!(
                 "Too many nested includes (does the theme include itself?) at \"./theme.xml\" (resolved to \"{main}\")"
@@ -1455,7 +1960,7 @@ mod tests {
         dir.write("b.xml", &theme("<include>./a.xml</include>"));
         let main = dir.write("cycle.xml", &theme("<include>./a.xml</include>"));
         let mut t = ThemeData::new();
-        let e = t.load_file(&BTreeMap::new(), &main).unwrap_err();
+        let e = t.load_strict(&BTreeMap::new(), &main).unwrap_err();
         assert!(
             e.what().contains("Too many nested includes"),
             "{}",
@@ -1472,7 +1977,7 @@ mod tests {
         dir.write(&format!("d{}.xml", MAX_INCLUDE_DEPTH - 1), &theme(""));
         let main = dir.write("deep.xml", &theme("<include>./d0.xml</include>"));
         let mut t = ThemeData::new();
-        assert!(t.load_file(&BTreeMap::new(), &main).is_ok());
+        assert!(t.load_strict(&BTreeMap::new(), &main).is_ok());
     }
 
     #[test]
@@ -1484,7 +1989,7 @@ mod tests {
             &theme("<include>./ok.xml</include><include>./missing.xml</include>"),
         );
         let mut t = ThemeData::new();
-        let e = t.load_file(&BTreeMap::new(), &main).unwrap_err();
+        let e = t.load_strict(&BTreeMap::new(), &main).unwrap_err();
         assert_eq!(
             e.what(),
             format!(
@@ -1500,7 +2005,7 @@ mod tests {
         dir.write("bad.xml", "<theme><view></theme>");
         let main = dir.write("theme.xml", &theme("<include>./bad.xml</include>"));
         let e = ThemeData::new()
-            .load_file(&BTreeMap::new(), &main)
+            .load_strict(&BTreeMap::new(), &main)
             .unwrap_err();
         assert_eq!(
             e.what(),
@@ -1512,7 +2017,7 @@ mod tests {
         dir.write("notheme.xml", "<other/>");
         let main = dir.write("theme2.xml", &theme("<include>./notheme.xml</include>"));
         let e = ThemeData::new()
-            .load_file(&BTreeMap::new(), &main)
+            .load_strict(&BTreeMap::new(), &main)
             .unwrap_err();
         assert_eq!(
             e.what(),
@@ -1776,7 +2281,7 @@ mod tests {
         let check = |content: &str, expected: &str| {
             let path = dir.write("theme.xml", content);
             let e = ThemeData::new()
-                .load_file(&BTreeMap::new(), &path)
+                .load_strict(&BTreeMap::new(), &path)
                 .unwrap_err();
             assert_eq!(e.what(), format!("from theme \"{path}\"\n    {expected}"));
         };
@@ -1809,7 +2314,7 @@ mod tests {
 
         let missing = format!("{}/missing.xml", dir.path);
         let e = ThemeData::new()
-            .load_file(&BTreeMap::new(), &missing)
+            .load_strict(&BTreeMap::new(), &missing)
             .unwrap_err();
         assert_eq!(
             e.what(),

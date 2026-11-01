@@ -1,0 +1,344 @@
+//! What the `batocera` theme dialect reads from outside the theme files:
+//! the forced dialect, the architecture (`ifArch`), the screen
+//! (`tinyScreen`, `verticalScreen`, `screen.*`), the language (`lang`),
+//! the region, a few settings (`ifHelpPrompts`, subset selections,
+//! `settings.*`, `global.*`).
+//!
+//! `ThemeData` never reads the settings or the renderer itself (theme
+//! loading stays free of global state, and the `retropie` dialect reads
+//! nothing at all): the application builds a [`ThemeEnvironment`] when it
+//! (re)loads the themes and installs it with [`set_environment`]. Without
+//! one, a default environment is used (automatic dialect, English, region
+//! `eu`, no settings).
+
+use std::cell::RefCell;
+use std::fmt;
+use std::rc::Rc;
+
+/// The `ThemeDialect` setting.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DialectSetting {
+    /// Chosen per root theme file (`auto`, the default).
+    #[default]
+    Auto,
+    /// Every theme is parsed by the strict ES parser.
+    RetroPie,
+    /// Every theme is parsed with Batocera's rules and extensions.
+    Batocera,
+}
+
+impl DialectSetting {
+    /// The value of the `ThemeDialect` setting: `retropie`, `batocera`,
+    /// anything else is `auto`.
+    pub fn from_setting(value: &str) -> Self {
+        match value {
+            "retropie" => Self::RetroPie,
+            "batocera" => Self::Batocera,
+            _ => Self::Auto,
+        }
+    }
+}
+
+/// Reads a setting by name, as text (`true` / `false` for booleans); `None`
+/// when the setting does not exist. Must not create the setting.
+pub type SettingLookup = Rc<dyn Fn(&str) -> Option<String>>;
+
+/// Translates a message (`_()`).
+pub type Translator = Rc<dyn Fn(&str) -> String>;
+
+/// The inputs of the `batocera` dialect (see the module documentation).
+#[derive(Clone)]
+pub struct ThemeEnvironment {
+    /// The `ThemeDialect` setting.
+    pub dialect: DialectSetting,
+    /// `getArchString()`: `mister` on the DE10-Nano, Batocera's board names
+    /// on a Raspberry Pi (see [`arch_from_device_tree_model`]), `x86_64` /
+    /// `x86` on a PC. Empty makes every `ifArch` / `ifNotArch` pass.
+    pub arch: String,
+    /// The render surface, for `screen.*` and `verticalScreen`.
+    pub screen_width: i32,
+    pub screen_height: i32,
+    /// `tinyScreen`: decided on the real **output** resolution (see
+    /// [`is_small_screen`]), not the internal render size.
+    pub small_screen: bool,
+    /// The language setting (`fr_FR`); empty is English.
+    pub language: String,
+    /// `ThemeRegionName` (empty is `eu`).
+    pub region: String,
+    /// `ShowHelpPrompts`.
+    pub show_help_prompts: bool,
+    /// `DrawClock` (`global.clock`).
+    pub draw_clock: bool,
+    /// `ClockMode12` (expression `time()`).
+    pub clock_mode_12: bool,
+    /// `ThemeSet`, for Batocera's theme name rules.
+    pub theme_set: String,
+    /// Any setting by name: subset selections (`ThemeColorSet`,
+    /// `subset.<name>`, `subset.<system>.<name>`...), `settings.<name>`
+    /// variables.
+    pub settings: Option<SettingLookup>,
+    /// `_()` for the expression functions; identity when `None`.
+    pub translate: Option<Translator>,
+}
+
+impl fmt::Debug for ThemeEnvironment {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ThemeEnvironment")
+            .field("dialect", &self.dialect)
+            .field("arch", &self.arch)
+            .field("screen_width", &self.screen_width)
+            .field("screen_height", &self.screen_height)
+            .field("small_screen", &self.small_screen)
+            .field("language", &self.language)
+            .field("region", &self.region)
+            .field("show_help_prompts", &self.show_help_prompts)
+            .field("draw_clock", &self.draw_clock)
+            .field("clock_mode_12", &self.clock_mode_12)
+            .field("theme_set", &self.theme_set)
+            .field("settings", &self.settings.is_some())
+            .field("translate", &self.translate.is_some())
+            .finish()
+    }
+}
+
+impl Default for ThemeEnvironment {
+    fn default() -> Self {
+        Self {
+            dialect: DialectSetting::Auto,
+            arch: default_arch().to_owned(),
+            screen_width: 0,
+            screen_height: 0,
+            small_screen: false,
+            language: String::new(),
+            region: String::new(),
+            show_help_prompts: true,
+            draw_clock: false,
+            clock_mode_12: false,
+            theme_set: String::new(),
+            settings: None,
+            translate: None,
+        }
+    }
+}
+
+impl ThemeEnvironment {
+    /// A setting's value, `None` when it does not exist or no lookup is
+    /// installed.
+    pub fn setting(&self, name: &str) -> Option<String> {
+        self.settings.as_ref().and_then(|lookup| lookup(name))
+    }
+
+    /// A string setting, empty when missing.
+    pub fn setting_or_empty(&self, name: &str) -> String {
+        self.setting(name).unwrap_or_default()
+    }
+
+    /// `mLanguage`: the lower-case language without its region (`fr`),
+    /// `en` by default.
+    pub fn short_language(&self) -> String {
+        let lang = self.language.split('_').next().unwrap_or("");
+        if lang.is_empty() {
+            "en".to_owned()
+        } else {
+            lang.to_ascii_lowercase()
+        }
+    }
+
+    /// `mLangAndRegion`: the language setting (`fr_FR`), `en` by default.
+    pub fn language_and_region(&self) -> String {
+        if self.language.is_empty() {
+            "en".to_owned()
+        } else {
+            self.language.clone()
+        }
+    }
+
+    /// `mRegion`: `ThemeRegionName`, `eu` by default.
+    pub fn region_or_default(&self) -> &str {
+        if self.region.is_empty() {
+            "eu"
+        } else {
+            &self.region
+        }
+    }
+
+    /// `_()`.
+    pub fn tr(&self, text: &str) -> String {
+        match &self.translate {
+            Some(t) => t(text),
+            None => text.to_owned(),
+        }
+    }
+}
+
+/// The architecture name of the build target, used when the application
+/// sets none (`getArchString()`'s compile-time fallback).
+pub fn default_arch() -> &'static str {
+    if cfg!(target_arch = "x86_64") {
+        "x86_64"
+    } else if cfg!(target_arch = "x86") {
+        "x86"
+    } else {
+        ""
+    }
+}
+
+/// Batocera's board name of a Raspberry Pi from `/proc/device-tree/model`
+/// (read once at startup by the caller); empty when unknown.
+pub fn arch_from_device_tree_model(model: &str) -> &'static str {
+    let model = model.trim_end_matches('\0');
+    if model.contains("Raspberry Pi Zero 2") {
+        "rpizero2"
+    } else if model.contains("Raspberry Pi 5") {
+        "rpi5"
+    } else if model.contains("Raspberry Pi 4")
+        || model.contains("Raspberry Pi Compute Module 4")
+        || model.contains("Raspberry Pi 400")
+    {
+        "rpi4"
+    } else if model.contains("Raspberry Pi 3") || model.contains("Raspberry Pi Compute Module 3") {
+        "rpi3"
+    } else if model.contains("Raspberry Pi 2") {
+        "rpi2"
+    } else if model.contains("Raspberry Pi") {
+        "rpi1"
+    } else {
+        ""
+    }
+}
+
+/// `ScreenSettings::isSmallScreen`: the `ForceSmallScreen` setting when set
+/// (`true` / anything else), else an output of 480 pixels or less in
+/// either dimension. On MiSTer the output is the video mode the FPGA
+/// scaler sends to the display (720p, 1080p...), not the 640x360 render
+/// surface.
+pub fn is_small_screen(force_small_screen: &str, output_width: i32, output_height: i32) -> bool {
+    if !force_small_screen.is_empty() {
+        return force_small_screen == "true";
+    }
+    output_width <= 480 || output_height <= 480
+}
+
+/// `Renderer::getAspectRatio`: the nearest of Batocera's ratio names
+/// (`16/9`, `4/3`...), in Batocera's (sorted) order on ties.
+pub fn aspect_ratio(width: i32, height: i32) -> &'static str {
+    const RATIOS: &[(&str, f32)] = &[
+        ("1/1", 1.0),
+        ("16/10", 16.0 / 10.0),
+        ("16/15", 16.0 / 15.0),
+        ("16/9", 16.0 / 9.0),
+        ("19/12", 19.0 / 12.0),
+        ("19/14", 19.0 / 14.0),
+        ("2/1", 2.0),
+        ("21/9", 21.0 / 9.0),
+        ("3/2", 3.0 / 2.0),
+        ("3/4", 3.0 / 4.0),
+        ("30/17", 30.0 / 17.0),
+        ("32/9", 32.0 / 9.0),
+        ("4/1", 4.0),
+        ("4/3", 4.0 / 3.0),
+        ("5/4", 5.0 / 4.0),
+        ("6/5", 6.0 / 5.0),
+        ("7/9", 7.0 / 9.0),
+        ("8/3", 8.0 / 3.0),
+        ("8/7", 8.0 / 7.0),
+        ("9/16", 9.0 / 16.0),
+    ];
+    let prop = if height == 0 {
+        1.0
+    } else {
+        width as f32 / height as f32
+    };
+    let mut near = ("", f32::MAX);
+    for &(name, ratio) in RATIOS {
+        let dist = (prop - ratio).abs();
+        if dist < near.1 {
+            near = (name, dist);
+        }
+    }
+    near.0
+}
+
+thread_local! {
+    static ENVIRONMENT: RefCell<Option<Rc<ThemeEnvironment>>> = const { RefCell::new(None) };
+}
+
+/// Installs the environment of the next theme loads (on the UI thread),
+/// and forgets the dialects detected so far.
+pub fn set_environment(env: ThemeEnvironment) {
+    ENVIRONMENT.with(|e| *e.borrow_mut() = Some(Rc::new(env)));
+    super::clear_dialect_cache();
+}
+
+/// The current environment (the default one when none is installed).
+pub fn environment() -> Rc<ThemeEnvironment> {
+    ENVIRONMENT.with(|e| {
+        e.borrow_mut()
+            .get_or_insert_with(|| Rc::new(ThemeEnvironment::default()))
+            .clone()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn languages_and_region() {
+        let mut env = ThemeEnvironment::default();
+        assert_eq!(env.short_language(), "en");
+        assert_eq!(env.language_and_region(), "en");
+        assert_eq!(env.region_or_default(), "eu");
+        env.language = "fr_FR".to_owned();
+        env.region = "us".to_owned();
+        assert_eq!(env.short_language(), "fr");
+        assert_eq!(env.language_and_region(), "fr_FR");
+        assert_eq!(env.region_or_default(), "us");
+    }
+
+    #[test]
+    fn small_screen_uses_the_output_size() {
+        assert!(!is_small_screen("", 1280, 720));
+        assert!(is_small_screen("", 320, 240));
+        assert!(is_small_screen("", 640, 480));
+        assert!(is_small_screen("true", 1920, 1080));
+        assert!(!is_small_screen("false", 320, 240));
+    }
+
+    #[test]
+    fn ratios_and_boards() {
+        assert_eq!(aspect_ratio(1280, 720), "16/9");
+        assert_eq!(aspect_ratio(640, 480), "4/3");
+        assert_eq!(aspect_ratio(640, 360), "16/9");
+        assert_eq!(aspect_ratio(0, 0), "1/1");
+        assert_eq!(
+            arch_from_device_tree_model("Raspberry Pi 4 Model B Rev 1.4\0"),
+            "rpi4"
+        );
+        assert_eq!(
+            arch_from_device_tree_model("Raspberry Pi 3 Model B+"),
+            "rpi3"
+        );
+        assert_eq!(
+            arch_from_device_tree_model("Raspberry Pi Zero 2 W Rev 1.0"),
+            "rpizero2"
+        );
+        assert_eq!(arch_from_device_tree_model("Terasic DE10-Nano"), "");
+        assert_eq!(
+            DialectSetting::from_setting("batocera"),
+            DialectSetting::Batocera
+        );
+        assert_eq!(DialectSetting::from_setting(""), DialectSetting::Auto);
+    }
+
+    #[test]
+    fn settings_lookup() {
+        let mut env = ThemeEnvironment::default();
+        assert_eq!(env.setting("ThemeColorSet"), None);
+        env.settings = Some(Rc::new(|name: &str| {
+            (name == "ThemeColorSet").then(|| "dark".to_owned())
+        }));
+        assert_eq!(env.setting("ThemeColorSet").as_deref(), Some("dark"));
+        assert_eq!(env.setting_or_empty("Other"), "");
+    }
+}
