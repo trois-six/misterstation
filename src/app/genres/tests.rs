@@ -178,7 +178,7 @@ fn bundled_file() {
     assert_eq!(id("Action / Breakout games"), Some(2917));
     assert_eq!(id("Rollenspiele"), Some(8));
     assert_eq!(id("Role-Playing Game"), Some(8));
-    assert_eq!(id("Shoot'em Up").is_some(), true);
+    assert!(id("Shoot'em Up").is_some());
     let lightgun = g.get_game_genre(&GENRE_LIGHTGUN.to_string()).unwrap();
     assert_eq!(lightgun.nom_en, "Lightgun Shooter");
     assert_eq!(

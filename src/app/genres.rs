@@ -492,9 +492,7 @@ impl Genres {
     /// parents) include `id`.
     pub fn genre_exists_in(&self, metadata: &MetaDataList, id: i32) -> bool {
         let id_to_find = id.to_string();
-        self.get_genre_filters_names(metadata)
-            .iter()
-            .any(|id| *id == id_to_find)
+        self.get_genre_filters_names(metadata).contains(&id_to_find)
     }
 
     /// `convertGenreToGenreIds(file)`: sets the `genres` ids (ascending,
