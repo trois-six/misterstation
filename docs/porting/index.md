@@ -16,6 +16,12 @@
 * [ThemeData](core-theme.md) - How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 * [Core utilities, settings, log, platform, scripting, power saver, HTTP](core-utils.md) - How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's writer map to MiSTerStation's Rust modules.
 
+# Batocera additions
+
+* [Batocera settings and startup: system configuration, added keys, paths, command line, ready flag](batocera-settings-startup.md) - How MiSTerStation adds Batocera's system-level key/value store, per-system overrides, the setting keys of Batocera's features, the configurable directory layout, the new command-line options and the ready flag file, with what each costs and how it stays free when unused.
+* [Batocera notifications, busy popup, UI-thread queue and splash screens](batocera-notifications.md) - How MiSTerStation adds Batocera's stacked toasts, async progress cards, GuiLoading busy popup, post-to-UI-thread queue with its main-loop wake-up, and themable loading and launch splash screens, with their costs and the differences from Batocera.
+* [Batocera input helpers and HTTP: long press, on-screen keyboard, HTTP options, web images](batocera-input-http.md) - How MiSTerStation re-implements Batocera's long-press helper, on-screen keyboard, HTTP request options and web image component, with their costs, the Batocera bugs fixed and the deliberate differences.
+
 # Platform backends
 
 * [Vulkan backend](backend-vulkan.md) - Design of the Vulkan 1.0 renderer backend (an addition, not part of EmulationStation) and how its output is kept equal to the OpenGL and software backends.
@@ -37,4 +43,5 @@
 
 # MiSTer integration
 
+* [MiSTer system integration foundations](mister-system.md) - API, cost and Main_MiSTer behaviors reproduced by the foundations of the native MiSTer Linux system menus (worker, read-write root, atomic writer, system information, MiSTer.ini parser, network status).
 * [MiSTer integration porting notes](mister.md) - API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.

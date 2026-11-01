@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -46,7 +46,7 @@ Consequences for every module:
 * I/O on SD cards is slow: never re-read or re-stat files ES doesn't.
 * Prefer `std` and small pure-Rust crates; any C dependency must be behind a
   feature flag and must cross-compile for `armv7-unknown-linux-musleabihf`
-  (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features`).
+  (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-system`).
   Exceptions, bundled and statically linked because ES needs them: FreeType
   (exact glyph metrics drive ES's layout) and `ring` (scraper TLS).
 

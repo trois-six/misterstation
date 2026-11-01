@@ -3,7 +3,7 @@
 # override: `+neon` turns it back on (integer SIMD in the renderer, image
 # and font code; LLVM keeps f32 math scalar since NEON is not IEEE-exact).
 # rustc warns that the `neon` feature name is unstable on 32-bit ARM.
-# Build with: cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features
+# Build with: cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-system
 # `libc_unstable_musl_v1_2`: 64-bit `time_t` through musl >= 1.2's
 # `__*_time64` symbols. Without it the libc crate keeps musl's legacy 32-bit
 # `time_t` ABI and dates outside 1901-2038 overflow (gamelist release dates,

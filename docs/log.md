@@ -1,6 +1,9 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the porting notes of Batocera's [settings and startup](/porting/batocera-settings-startup.md), [notifications and splash screens](/porting/batocera-notifications.md), [input helpers and HTTP](/porting/batocera-input-http.md), and the [MiSTer system integration foundations](/porting/mister-system.md).
+* **Update**: [Data model notes](/porting/app-data.md): Batocera's extended metadata and the gamelist recovery journal; [MiSTer FPGA](/MISTER.md): system integration section; DE10-Nano build command gains `--features mister-system` ([Development](/development.md), [Quickstart](/quickstart.md), [Architecture](/ARCHITECTURE.md)).
+* **Update**: [Porting backlog](/porting/follow-ups.md): follow-ups of Batocera's wave 0.
 * **Update**: The default theme stays carbon: the [carbon adaptation plan](/research/batocera/carbon-extended.md) is deprecated ([decisions](/research/decisions.md)).
 * **Creation**: Added the [decisions on Batocera features, theme extensions and MiSTer system integration](/research/decisions.md).
 * **Creation**: Added the [Batocera theme format specification](/research/batocera/theme-format.md) and the [carbon adaptation plan](/research/batocera/carbon-extended.md).

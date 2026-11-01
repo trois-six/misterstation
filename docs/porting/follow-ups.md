@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -115,6 +115,11 @@ intent is unclear.
 | Joysticks are opened twice at startup: with evdev, one fd per startup pad stays open after unplugging until the next launch | coordinated fix in `input_manager` and both backends |
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept: unwinding tables cost binary size and a panic is a bug to fix |
 | `sTextureMap` keeps expired entries | bounded by the number of files |
+| A boot video (`--video FILE`) cannot stop at its end: the players loop and do not report it | video players (Batocera wave 3) |
+| Text-entry tests of five callers still drive ES's popup, so test builds default to it instead of the on-screen keyboard | move them to the keyboard, then drop the test-build default in `gui_text_edit_popup.rs` |
+| The long-press helper and the on-screen keyboard use `a` / `b` | adopt the confirm/back helpers following `InvertButtons` (Batocera input wave) |
+| Batocera's `webimage` theme element, the icon and Hangul fonts | theme components and fonts (Batocera waves) |
+| Launch splash, stacked toasts for ES's popups and "reboot required" are not wired into the views and menus yet | Batocera wave 2 (views and menus) |
 
 [^backend-sdl-gl]: SDL2 and OpenGL backend porting notes
 [^backend-native]: Native backend porting notes

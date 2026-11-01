@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -65,7 +65,7 @@ cargo build --no-default-features
 cargo test
 cargo clippy --all-targets -- -D warnings
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
-  --target armv7-unknown-linux-musleabihf --no-default-features
+  --target armv7-unknown-linux-musleabihf --no-default-features --features mister-system
 scripts/test-arm.sh
 ```
 
