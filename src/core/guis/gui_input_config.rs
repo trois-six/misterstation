@@ -99,6 +99,25 @@ static GUI_INPUT_CONFIG_LIST: [InputConfigStructure; INPUT_COUNT] = [
 
 const HOLD_TO_SKIP_MS: i32 = 1000;
 
+/// Index of `A` in [`GUI_INPUT_CONFIG_LIST`].
+const ROW_A: usize = 6;
+
+/// Batocera's `initInputConfigStructure` (I9): which rows a joystick may
+/// skip. A pad without hats may skip the d-pad (its directions are on
+/// axes, or it has none), and a device with at most one button (or the
+/// five buttons and nothing else of some arcade buttons) may skip `A`.
+/// Keyboards and CEC keep ES's list.
+fn skippable_rows(device_id: i32, buttons: i32, hats: i32, axes: i32) -> [bool; INPUT_COUNT] {
+    let mut rows = GUI_INPUT_CONFIG_LIST.each_ref().map(|e| e.skippable);
+    if device_id >= 0 {
+        rows[ROW_A] = buttons <= 1 || (buttons == 5 && axes == 0 && hats == 0);
+        for row in &mut rows[..4] {
+            *row = hats == 0;
+        }
+    }
+    rows
+}
+
 /// The `okCallback` (`std::function<void()>`, `nullptr` is `None`).
 pub type OkCallback = Rc<dyn Fn()>;
 
@@ -136,6 +155,11 @@ struct State {
     held_input: Cell<Input>,
     held_time: Cell<i32>,
     held_input_id: Cell<usize>,
+    /// Batocera: the inputs of the target device received while an input is
+    /// held (`mAllInputs`).
+    all_inputs: RefCell<Vec<Input>>,
+    /// Which rows may be skipped for this device ([`skippable_rows`]).
+    skippable: [bool; INPUT_COUNT],
     /// ES bug fixed: ES leaves `mSkipAxis` uninitialized (undefined
     /// behavior); it starts false here.
     skip_axis: Cell<bool>,
@@ -165,6 +189,13 @@ impl GuiInputConfig {
 
         let configuring_all = reconfigure_all;
         let configuring_row = configuring_all;
+        let device_id = target.get_device_id();
+        let skippable = skippable_rows(
+            device_id,
+            input_manager::get_button_count_by_device(device_id),
+            input_manager::get_hat_count_by_device(device_id),
+            input_manager::get_axis_count_by_device(device_id),
+        );
 
         base.add_child(background.clone());
         base.add_child(grid.clone());
@@ -210,7 +241,7 @@ impl GuiInputConfig {
         ));
         subtitle2
             .borrow_mut()
-            .set_opacity(u8::from(GUI_INPUT_CONFIG_LIST[0].skippable) * 255);
+            .set_opacity(u8::from(skippable[0]) * 255);
         grid.borrow_mut()
             .set_entry(subtitle2.clone(), Vec2i::new(0, 3), false, true);
 
@@ -285,7 +316,7 @@ impl GuiInputConfig {
                             return;
                         };
                         let cursor = this.list.borrow().get_cursor_id() as usize;
-                        let skippable = GUI_INPUT_CONFIG_LIST[cursor].skippable;
+                        let skippable = this.skippable[cursor];
                         this.subtitle2
                             .borrow_mut()
                             .set_opacity(u8::from(skippable) * 255);
@@ -306,6 +337,8 @@ impl GuiInputConfig {
                 held_input: Cell::new(Input::default()),
                 held_time: Cell::new(0),
                 held_input_id: Cell::new(0),
+                all_inputs: RefCell::new(Vec::new()),
+                skippable,
                 skip_axis: Cell::new(false),
             }
         });
@@ -496,7 +529,7 @@ impl GuiComponent for GuiInputConfig {
         let this = &self.state;
         if this.configuring_row.get()
             && this.holding_input.get()
-            && GUI_INPUT_CONFIG_LIST[this.held_input_id.get()].skippable
+            && this.skippable[this.held_input_id.get()]
         {
             let prev_sec = this.held_time.get() / 1000;
             this.held_time.set(this.held_time.get() + delta_time);
@@ -551,6 +584,10 @@ impl State {
             return false;
         }
 
+        if self.holding_input.get() {
+            self.all_inputs.borrow_mut().push(input);
+        }
+
         // apply filtering for quirks related to trigger mapping
         if self.filter_trigger(input, config, i) {
             return false;
@@ -569,6 +606,8 @@ impl State {
             self.held_time.set(0);
             self.held_input_id.set(i);
 
+            *self.all_inputs.borrow_mut() = vec![input];
+
             true
         } else {
             // input up
@@ -583,6 +622,22 @@ impl State {
             }
 
             self.holding_input.set(false);
+
+            // Batocera: a trigger reporting a button and an axis is mapped
+            // to its axis (two or more moves of one axis of the device
+            // while the button was held)
+            let mut held = held;
+            if held.r#type == InputType::Button {
+                let all = std::mem::take(&mut *self.all_inputs.borrow_mut());
+                let alt_axis: Vec<Input> = all
+                    .into_iter()
+                    .filter(|x| x.device == held.device && x.r#type == InputType::Axis)
+                    .collect();
+                if alt_axis.len() >= 2 && alt_axis.iter().all(|x| x.id == alt_axis[0].id) {
+                    held = alt_axis[0];
+                }
+            }
+            self.all_inputs.borrow_mut().clear();
 
             if self.assign(held, i) {
                 // if successful, move cursor/stop configuring - if not, we'll just try again

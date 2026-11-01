@@ -691,3 +691,67 @@ fn main_mapping_message_lists_the_osd_button_and_ignored_inputs() {
         assert!(text.ends_with(label), "{text}");
     }
 }
+
+#[test]
+fn rows_a_device_lacks_may_be_skipped() {
+    // ES's list for keyboards
+    assert_eq!(
+        skippable_rows(DEVICE_KEYBOARD, 120, 0, 0),
+        GUI_INPUT_CONFIG_LIST.each_ref().map(|e| e.skippable)
+    );
+    // a pad with a hat: ES's list
+    let xbox = skippable_rows(0, 11, 1, 6);
+    assert_eq!(xbox, GUI_INPUT_CONFIG_LIST.each_ref().map(|e| e.skippable));
+    // no hat: the d-pad may be skipped (directions on the stick)
+    let no_hat = skippable_rows(0, 11, 0, 2);
+    assert!(no_hat[..4].iter().all(|&s| s) && !no_hat[ROW_A]);
+    // one button, or five buttons and nothing else: A may be skipped
+    assert!(skippable_rows(0, 1, 1, 2)[ROW_A]);
+    assert!(skippable_rows(0, 5, 0, 0)[ROW_A]);
+    assert!(!skippable_rows(0, 5, 1, 0)[ROW_A]);
+    assert_eq!(GUI_INPUT_CONFIG_LIST[ROW_A].name, "A");
+}
+
+#[test]
+fn a_pad_without_hat_skips_the_d_pad_and_triggers_map_to_their_axis() {
+    let _lock = test_util::settings_lock();
+    let mut no_hat = pad(0, "Stick only", "0300000011110000222200000000000");
+    no_hat.num_hats = 0;
+    let _dir = setup(None, vec![no_hat]);
+    let target = input_manager::get_input_config_by_device(0).unwrap();
+    let log = Log::default();
+    let gui = push(&target, true, &log);
+
+    // the d-pad: holding skips it
+    assert_eq!(subtitle_opacity(&gui), 255);
+    for row in 0..4 {
+        window::input(&target, button(9, 1));
+        window::update(1000);
+        assert_eq!(text(&gui, row), "-NOT DEFINED-");
+        window::input(&target, button(9, 0));
+    }
+    assert_eq!(cursor(&gui), 4);
+
+    // Start: a trigger reporting a button and an axis takes the axis
+    window::input(&target, button(8, 1));
+    window::input(&target, axis(2, 1));
+    window::input(&target, axis(2, 0));
+    window::input(&target, button(8, 0));
+    assert_eq!(text(&gui, 4), "AXIS 2+");
+    assert_eq!(
+        target.get_input_by_name("start").map(|i| (i.r#type, i.id)),
+        Some((InputType::Axis, 2))
+    );
+
+    // Select: a single axis event with the button keeps the button
+    window::input(&target, button(6, 1));
+    window::input(&target, axis(3, 1));
+    window::input(&target, button(6, 0));
+    assert_eq!(
+        target.get_input_by_name("select").map(|i| (i.r#type, i.id)),
+        Some((InputType::Button, 6))
+    );
+
+    clear_stack();
+    drop(input_manager::deinit());
+}

@@ -14,7 +14,7 @@ use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_input_config::GuiInputConfig;
-use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, InputType};
+use crate::core::input_config::{DEVICE_KEYBOARD, DEVICE_MOUSE, Input, InputConfig, InputType};
 use crate::core::input_manager;
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::power_saver;
@@ -122,7 +122,8 @@ impl GuiDetectDevice {
         let msg2str = if first_run {
             "PRESS F4 TO QUIT AT ANY TIME."
         } else {
-            "PRESS ESC TO CANCEL."
+            // Batocera (I10): a hotkey cancels too
+            "PRESS ESC OR A HOTKEY TO CANCEL."
         };
         let msg2 = gui_component::make(TextComponent::with_text(
             msg2str,
@@ -218,12 +219,22 @@ impl GuiComponent for GuiDetectDevice {
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         power_saver::pause();
 
-        if !self.first_run
-            && input.device == DEVICE_KEYBOARD
+        // Batocera: the mouse (and a gun's trigger) configures nothing
+        if input.device == DEVICE_MOUSE {
+            return true;
+        }
+
+        // Batocera (I10): outside the first run, a joystick's hotkey cancels
+        // too (Batocera's operator precedence also let it cancel the first
+        // run, which has nothing to go back to: not kept)
+        let escape = input.device == DEVICE_KEYBOARD
             && input.r#type == InputType::Key
             && input.value != 0
-            && input.id == SDLK_ESCAPE
-        {
+            && input.id == SDLK_ESCAPE;
+        let hotkey = input.device != DEVICE_KEYBOARD
+            && input.value != 0
+            && config.is_mapped_to("hotkeyenable", input);
+        if !self.first_run && (escape || hotkey) {
             // cancel configuring
             power_saver::resume();
             // delete this
@@ -438,12 +449,43 @@ mod tests {
         let gui = GuiDetectDevice::new(false, None);
         assert_eq!(gui.device_info().borrow().text(), "1 GAMEPAD DETECTED");
         assert_eq!(gui.title.borrow().text(), "CONFIGURE INPUT");
-        assert_eq!(gui.msg2.borrow().text(), "PRESS ESC TO CANCEL.");
+        assert_eq!(gui.msg2.borrow().text(), "PRESS ESC OR A HOTKEY TO CANCEL.");
         drop(input_manager::deinit());
 
         let _dir = setup(None, vec![pad(0), pad(1)]);
         let gui = GuiDetectDevice::new(false, None);
         assert_eq!(gui.device_info().borrow().text(), "2 GAMEPADS DETECTED");
+        drop(input_manager::deinit());
+    }
+
+    #[test]
+    fn a_hotkey_cancels_outside_the_first_run_and_the_mouse_is_ignored() {
+        let _lock = test_util::settings_lock();
+        let _dir = setup(None, vec![pad(0)]);
+        let pad0 = input_manager::get_input_config_by_device(0).unwrap();
+        pad0.map_input("hotkeyenable", Input::new(0, InputType::Button, 8, 1, true));
+        let log = Log::default();
+
+        // first run: the hotkey is held like any button
+        let (id, gui) = push(true, &log);
+        window::input(&pad0, button(0, 8, 1));
+        assert_eq!(window::peek_gui_id(), Some(id));
+        assert_eq!(held_text(&gui), "XBOX 360 CONTROLLER");
+        window::remove_gui(id);
+        window::flush_deferred();
+
+        let (id, gui) = push(false, &log);
+        // a mouse button configures nothing
+        let mouse = Input::new(DEVICE_MOUSE, InputType::Button, 1, 1, false);
+        window::input(&pad0, mouse);
+        assert_eq!(held_text(&gui), "");
+        // the hotkey's release does not cancel, its press does
+        window::input(&pad0, button(0, 8, 0));
+        assert_eq!(window::peek_gui_id(), Some(id));
+        window::input(&pad0, button(0, 8, 1));
+        window::flush_deferred();
+        assert_eq!(window::peek_gui_id(), None);
+        assert!(log.borrow().is_empty());
         drop(input_manager::deinit());
     }
 
