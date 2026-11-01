@@ -17,15 +17,21 @@
 //! read and written with ES's (see `meta_data`), and with
 //! `SaveGamelistsMode` "on exit", each metadata change can be journaled
 //! in a small per-game file replayed at the next start after a crash (see
-//! [`save_to_gamelist_recovery`]).
+//! [`save_to_gamelist_recovery`]). A dot-file listed in a gamelist is
+//! loaded hidden. The gamelist tools are explicit actions: packing
+//! ([`pack_gamelist`], run by UPDATE GAMELISTS through
+//! [`UpdateGamelists`]).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
 use crate::app::file_data::{FileData, FileDataRef, FileType};
-use crate::app::meta_data::{FolderMetadata, GameMetadata, MetaDataList};
+use crate::app::meta_data::{
+    FolderMetadata, GameMetadata, MetaDataList, MetaDataType, get_extended_mdd, get_mdd_by_type,
+};
 use crate::app::system_data::{SystemData, SystemDataRef};
 use crate::core::settings;
 use crate::core::utils::file_system_util;
@@ -146,6 +152,11 @@ fn find_or_create_file(
 /// replays the system's recovery entries (see
 /// [`save_to_gamelist_recovery`]).
 pub fn parse_gamelist(system: &SystemDataRef) {
+    // Batocera: UPDATE GAMELISTS packs them first (see UpdateGamelists)
+    if PACK_GAMELISTS.load(Ordering::Relaxed) {
+        pack_gamelist(system);
+    }
+
     let xmlpath = system.get_gamelist_path(false);
     parse_gamelist_file(system, &xmlpath);
     replay_gamelist_recovery(system, &xmlpath);
@@ -804,6 +815,221 @@ fn replay_gamelist_recovery(system: &SystemDataRef, xmlpath: &str) {
     }
 }
 
+// Gamelist tools (Batocera) ------------------------------------------------------
+//
+// Explicit actions: UPDATE GAMELISTS packs the gamelists while the systems
+// reload. Nothing here runs, reads or
+// allocates until one of them is called; their file checks bypass the
+// `exists` cache (they are about files that changed on disk).
+
+/// Batocera's `PackGamelists` setting: set while UPDATE GAMELISTS reloads
+/// the systems (see [`UpdateGamelists`]); [`parse_gamelist`] then packs
+/// each gamelist before reading it. Atomic: systems may load on worker
+/// threads.
+static PACK_GAMELISTS: AtomicBool = AtomicBool::new(false);
+
+/// UPDATE GAMELISTS (Batocera's `reloadAllGames` with `updateGameLists`):
+/// created before the systems are reloaded, dropped after. Meanwhile the
+/// gamelists are read and their ROMs checked (`ParseGamelistOnly` and
+/// `IgnoreGamelist` off, multi-disk content removed), and when the user
+/// trusts the gamelists (`ParseGamelistOnly` on), each one is packed
+/// first ([`pack_gamelist`]): their missing ROMs would not be noticed
+/// otherwise. The settings are restored on drop.
+#[must_use = "the reload must happen while the guard is alive"]
+pub struct UpdateGamelists {
+    parse_gamelist_only: bool,
+    ignore_gamelist: bool,
+    remove_multi_disk_content: bool,
+}
+
+impl UpdateGamelists {
+    /// Sets the reload up.
+    pub fn begin() -> Self {
+        let saved = Self {
+            parse_gamelist_only: settings::get_bool("ParseGamelistOnly"),
+            ignore_gamelist: settings::get_bool("IgnoreGamelist"),
+            remove_multi_disk_content: settings::get_bool("RemoveMultiDiskContent"),
+        };
+        settings::set_bool("ParseGamelistOnly", false);
+        settings::set_bool("IgnoreGamelist", false);
+        settings::set_bool("RemoveMultiDiskContent", true);
+        PACK_GAMELISTS.store(saved.parse_gamelist_only, Ordering::Relaxed);
+        saved
+    }
+}
+
+impl Drop for UpdateGamelists {
+    fn drop(&mut self) {
+        settings::set_bool("ParseGamelistOnly", self.parse_gamelist_only);
+        settings::set_bool("IgnoreGamelist", self.ignore_gamelist);
+        settings::set_bool("RemoveMultiDiskContent", self.remove_multi_disk_content);
+        PACK_GAMELISTS.store(false, Ordering::Relaxed);
+    }
+}
+
+/// The keys whose values are media paths (Batocera's `MD_PATH` keys), in
+/// the order they are written.
+fn media_keys() -> impl Iterator<Item = &'static str> {
+    get_mdd_by_type(GameMetadata)
+        .iter()
+        .chain(get_extended_mdd())
+        .filter(|d| d.r#type == MetaDataType::MdPath)
+        .map(|d| d.key)
+}
+
+/// Whether `element` is a media reference: a media key holding text only
+/// (one with child elements is not metadata, see `meta_data`).
+fn is_media_element(element: &Element) -> bool {
+    media_keys().any(|k| k == element.name)
+        && !element.children.iter().any(|n| n.as_element().is_some())
+}
+
+/// Whether `path` exists now (a `stat`, not the `exists` cache).
+fn exists_now(path: &str) -> bool {
+    !path.is_empty() && std::fs::metadata(path).is_ok()
+}
+
+/// The gamelist of `system` as a round-trip tree, for a tool (`tool`
+/// prefixes the log messages); `None` when there is none or it cannot be
+/// read. Pending asynchronous writes land first.
+fn load_gamelist_for_tool(system: &SystemData, tool: &str) -> Option<Document> {
+    wait_for_gamelist_writes();
+
+    let xml_read_path = system.get_gamelist_path(false);
+    if !exists_now(&xml_read_path) {
+        return None;
+    }
+
+    let mut doc = Document::new();
+    let result = doc.load_file(&xml_read_path);
+    if !result.ok() {
+        log::error!(
+            "{tool} : Error parsing XML file \"{xml_read_path}\"!\n\t{}",
+            result.description()
+        );
+        return None;
+    }
+    if doc.child("gameList").is_none() {
+        log::error!("{tool} : Could not find <gameList> node in gamelist \"{xml_read_path}\"!");
+        return None;
+    }
+    Some(doc)
+}
+
+/// Writes a gamelist a tool changed: the previous file is kept as
+/// `gamelist.xml.old` (Batocera), then replaced atomically. The recovery
+/// entries are cleared like after any save, and the files still changed
+/// in memory are journaled again (their changes are not in this file).
+fn save_tool_gamelist(system: &SystemData, doc: &Document) -> bool {
+    //make sure the folders leading up to this path exist (or the write will fail)
+    let xml_write_path = system.get_gamelist_path(true);
+    file_system_util::create_directory(&file_system_util::get_parent(&xml_write_path));
+
+    let old_xml = xml_write_path.clone() + ".old";
+    if let Err(e) = std::fs::copy(&xml_write_path, &old_xml)
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        log::warn!("Could not copy \"{xml_write_path}\" to \"{old_xml}\": {e}");
+    }
+
+    let xml_content = doc.save();
+    if file_system_util::write_file_atomic(&xml_write_path, xml_content.as_bytes()).is_err() {
+        log::error!(
+            "Error saving gamelist.xml to \"{xml_write_path}\" (for system {})!",
+            system.get_name()
+        );
+        return false;
+    }
+    gamelist_saved(system.get_name(), Some(xml_content.len()));
+
+    if settings::get_string("SaveGamelistsMode") == "on exit"
+        && let Some(root) = system.root_folder_opt()
+    {
+        for file in root.get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false)
+        {
+            if file.metadata.borrow().was_changed() {
+                save_to_gamelist_recovery(&file);
+            }
+        }
+    }
+    true
+}
+
+/// Batocera's `packGamelist(system)`: removes from `system`'s gamelist the
+/// entries whose file is gone, and the media references whose file is
+/// gone, keeping the previous file as `gamelist.xml.old`. `true` if the
+/// gamelist was rewritten (an unchanged gamelist is not written).
+///
+/// An entry is kept when ES would load it: its `<path>` (resolved like
+/// `parseGamelist` does) is in the system's folder and exists. Elements
+/// other than `<game>` and `<folder>` are kept.
+///
+/// Cost: one `stat` per entry and per media reference, one gamelist read,
+/// and one write when something was removed.
+///
+/// Deviations from Batocera: Batocera lists the whole ROM folder and
+/// removes every root element without a `<path>` (a scraper's
+/// `<provider>` included), and clears the recovery entries even when
+/// nothing changed.
+pub fn pack_gamelist(system: &SystemData) -> bool {
+    if !system.is_game_system() || system.is_collection() {
+        return false;
+    }
+    let Some(mut doc) = load_gamelist_for_tool(system, "PackGamelist") else {
+        return false;
+    };
+    let relative_to = system.get_start_path();
+    let root = doc.child_mut("gameList").expect("checked when loaded");
+
+    let mut dirty = false;
+    root.children.retain_mut(|node| {
+        let Some(entry) = node.as_element_mut() else {
+            return true;
+        };
+        if entry.name != "game" && entry.name != "folder" {
+            return true;
+        }
+
+        // the game itself
+        let path = entry
+            .child("path")
+            .map(|p| file_system_util::resolve_relative_path(p.text(), relative_to, false, true));
+        let loadable = path.as_deref().is_some_and(|path| {
+            let (relative, contains) =
+                file_system_util::remove_common_path(path, relative_to, true);
+            contains && !relative.is_empty() && exists_now(path)
+        });
+        if !loadable {
+            log::info!(
+                "PackGamelist : Remove {} from system {}",
+                path.as_deref().unwrap_or("<no path>"),
+                system.get_name()
+            );
+            dirty = true;
+            return false;
+        }
+
+        // its media
+        let before = entry.children.len();
+        entry.children.retain(|n| match n.as_element() {
+            Some(e) if is_media_element(e) => exists_now(&file_system_util::resolve_relative_path(
+                e.text(),
+                relative_to,
+                true,
+                true,
+            )),
+            _ => true,
+        });
+        dirty |= entry.children.len() != before;
+        true
+    });
+
+    if !dirty {
+        return false;
+    }
+    save_tool_gamelist(system, &doc)
+}
+
 /// The pending writes, whatever a panicking writer left.
 fn lock_pending_writes() -> std::sync::MutexGuard<'static, Vec<(String, JoinHandle<()>)>> {
     GAMELIST_PENDING_WRITES
@@ -1149,6 +1375,97 @@ mod tests {
             file(&system, ".d.nes").metadata.borrow().get("hidden"),
             "false"
         );
+    }
+
+    /// A gamelist for the tools: `a.nes` with an existing and a missing
+    /// image, a missing ROM, an entry without path, one outside the
+    /// system, a scraper's `<provider>`, and the folder `sub`.
+    const TOOLS: &str = "<?xml version=\"1.0\"?>\n<gameList>\n\
+        \t<provider>\n\t\t<System>nes</System>\n\t</provider>\n\
+        \t<game id=\"3\">\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\
+        \t\t<image>./images/a.png</image>\n\t\t<marquee>./images/gone.png</marquee>\n\
+        \t\t<manual>\n\t\t\t<page>1</page>\n\t\t</manual>\n\t\t<fanart />\n\t</game>\n\
+        \t<game>\n\t\t<path>./missing.nes</path>\n\t\t<name>M</name>\n\t</game>\n\
+        \t<game>\n\t\t<name>No path</name>\n\t</game>\n\
+        \t<game>\n\t\t<path>/elsewhere/x.nes</path>\n\t\t<name>X</name>\n\t</game>\n\
+        \t<folder>\n\t\t<path>./sub</path>\n\t\t<name>Sub</name>\n\t</folder>\n\
+        </gameList>\n";
+
+    /// [`TOOLS`] once packed.
+    const TOOLS_PACKED: &str = "<?xml version=\"1.0\"?>\n<gameList>\n\
+        \t<provider>\n\t\t<System>nes</System>\n\t</provider>\n\
+        \t<game id=\"3\">\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\
+        \t\t<image>./images/a.png</image>\n\
+        \t\t<manual>\n\t\t\t<page>1</page>\n\t\t</manual>\n\t</game>\n\
+        \t<folder>\n\t\t<path>./sub</path>\n\t\t<name>Sub</name>\n\t</folder>\n\
+        </gameList>\n";
+
+    #[test]
+    fn pack_removes_entries_and_media_of_missing_files() {
+        let env = setup(Some(TOOLS));
+        fs::create_dir_all(format!("{}/images", env.roms)).unwrap();
+        fs::write(format!("{}/images/a.png", env.roms), "png").unwrap();
+        let system = env.system();
+        assert!(pack_gamelist(&system));
+        assert_eq!(env.gamelist(), TOOLS_PACKED);
+        assert_eq!(
+            fs::read_to_string(format!("{}/gamelist.xml.old", env.roms)).unwrap(),
+            TOOLS
+        );
+        // nothing left to remove: not written
+        assert!(!pack_gamelist(&system));
+        assert_eq!(
+            fs::read_to_string(format!("{}/gamelist.xml.old", env.roms)).unwrap(),
+            TOOLS
+        );
+    }
+
+    #[test]
+    fn pack_leaves_complete_gamelists_untouched() {
+        {
+            let env = setup(Some(ES_ONLY));
+            let system = env.system();
+            assert!(!pack_gamelist(&system));
+            assert_eq!(env.gamelist(), ES_ONLY);
+            assert!(!fs::exists(format!("{}/gamelist.xml.old", env.roms)).unwrap());
+        }
+        let env = setup(None);
+        assert!(!pack_gamelist(&env.system()));
+    }
+
+    #[test]
+    fn update_gamelists_packs_trusted_gamelists() {
+        let env = setup(Some(TOOLS));
+        fs::create_dir_all(format!("{}/images", env.roms)).unwrap();
+        fs::write(format!("{}/images/a.png", env.roms), "png").unwrap();
+
+        // gamelists checked against the ROMs: nothing to pack
+        let update = UpdateGamelists::begin();
+        drop(env.system());
+        drop(update);
+        assert_eq!(env.gamelist(), TOOLS);
+
+        settings::set_bool("ParseGamelistOnly", true);
+        settings::set_bool("IgnoreGamelist", true);
+        settings::set_bool("RemoveMultiDiskContent", false);
+        let update = UpdateGamelists::begin();
+        assert!(!settings::get_bool("ParseGamelistOnly"));
+        assert!(!settings::get_bool("IgnoreGamelist"));
+        assert!(settings::get_bool("RemoveMultiDiskContent"));
+        let system = env.system();
+        drop(update);
+        assert_eq!(env.gamelist(), TOOLS_PACKED);
+        assert!(
+            file(&system, "a.nes")
+                .metadata
+                .borrow()
+                .get("image")
+                .ends_with("/a.png")
+        );
+        assert!(settings::get_bool("ParseGamelistOnly"));
+        assert!(settings::get_bool("IgnoreGamelist"));
+        assert!(!settings::get_bool("RemoveMultiDiskContent"));
+        assert!(!PACK_GAMELISTS.load(Ordering::Relaxed));
     }
 
     #[test]
