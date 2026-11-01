@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -13,6 +13,7 @@ sources:
   - { id: es-window, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Window.cpp, title: Window.cpp }
   - { id: es-input, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp, title: InputManager.cpp }
   - { id: mister, resource: /MISTER.md, title: MiSTerStation on MiSTer FPGA }
+  - { id: batocera-ss, resource: /porting/batocera-screensaver-video.md, title: "Batocera screensaver and video" }
 ---
 
 # Scope
@@ -196,6 +197,16 @@ iteration):
   `screensaver-game-select` events are ES's.
 * Videos come from `video::create_video_component(VideoUse::ScreenSaver)`
   (VLC, omxplayer, FFmpeg or the null player).
+* Batocera's additions[^batocera-ss]: the game info, marquee, decoration
+  and clock overlay (`system_screen_saver::game_overlay`, Batocera's
+  `GameScreenSaverBase`), which replaces the game info subtitles (only
+  written for omxplayer now); the custom video folder of "random video";
+  the next video when one ends; `StopMusicOnScreenSaver` through
+  `set_music_hooks`. The media are fitted and clipped in the decoration's
+  viewport (the whole screen without decoration, as ES).
+* Boot video (`--video FILE`): the players now report the end of the
+  file (`set_on_video_ended`), so the boot video stops there, like
+  Batocera's `playVideo`[^batocera-ss].
 * Background indexing (`BackgroundIndexing`): `FileData` is `Rc` and
   cannot cross threads, so the four media getters' inputs (metadata and
   the local-art base path) are copied on the main thread, from the first
@@ -245,10 +256,12 @@ Marked `// ES bug fixed:` in the code.
   directory creation, missing `es_systems.cfg`, launch platform with a
   fake factory and screen owner, main loop timing: polling, quit, sleep,
   negative delta, power-saver standby, platform steps).
-* `cargo test --lib system_screen_saver`: 12 tests with fixture systems
+* `cargo test --lib system_screen_saver`: 19 tests with fixture systems
   and the null video player (dim/black rendering, swap timer reset, random
-  video fades and swaps with subtitles, fallback, instant mode,
-  slideshow, custom media, controls, indexing probes, registration).
+  video fades and swaps with game info, fallback, instant mode,
+  slideshow, custom media, controls, indexing probes, registration;
+  Batocera's overlay, marquee, clock, decorations, custom videos and the
+  next video, music hooks).
 * `cargo run -- --help` matches ES's help text; `--renderer foo` prints the
   error and exits with 0. A full run needs the views (`ViewController`)
   and `CollectionSystemManager`, ported separately.
@@ -260,3 +273,4 @@ Marked `// ES bug fixed:` in the code.
 [^es-window]: EmulationStation Window.cpp
 [^es-input]: EmulationStation InputManager.cpp
 [^mister]: MiSTerStation on MiSTer FPGA
+[^batocera-ss]: Batocera screensaver and video

@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC and on MiSTer, its static armv7 build and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -19,6 +19,7 @@ sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: libvlc, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/include/vlc/libvlc_media.h, title: libVLC 3 libvlc_media.h }
   - { id: ffmpeg, resource: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz, title: FFmpeg 9.0.2 }
+  - { id: batocera-video, resource: /porting/batocera-screensaver-video.md, title: "Batocera screensaver and video" }
 ---
 
 # Video: porting notes
@@ -74,6 +75,13 @@ of `video_component.rs`. `SDL_GetTicks` is `video_component::get_ticks`
   `top_window`, `on_screen_saver_activate`, `update`, `render`...).
 * `video::deinit()`: called by `es_main` after `window.deinit()`, like
   ES's `VideoVlcComponent::deinit()`[^es-main].
+* Batocera additions[^batocera-video]: `set_on_video_ended` (the end of
+  the file, for the boot video and the screensaver), `set_play_audio`,
+  `is_paused`; the trait's `pause_video` / `resume_video` / `is_paused`
+  (a video under a menu is paused, not stopped); the `batocera` theme
+  properties (`effect`, `loops`, `audio`, `enabled`, `color`,
+  `snapshotSource`, `defaultSnapshot`); `video::set_playing_listener`;
+  `video::adjust_picture_size` and `OptimizeVideo`.
 * `ThemeData::makeExtras` does not create video components in
   ES[^es-theme], so no `"video"` extra factory is registered.
 
@@ -112,8 +120,12 @@ configuration as ES builds that file.
   already more than 40 ms late (at most 4 in a row), so a slow CPU drops
   pictures instead of drifting.
 * Looping: at the end of the file the session reports `Ended`;
-  `handle_looping` re-evaluates `setMuteMode` and restarts it (seek to
-  the start, decoders flushed), like VLC's `set_media` + `play`.
+  `handle_looping` asks `VideoBase::on_end_reached` (Batocera's `loops`
+  and end callback), then re-evaluates `setMuteMode` and restarts it (seek
+  to the start, decoders flushed), like VLC's `set_media` + `play`.
+* Pause (Batocera, a menu above the video): the session's clock stops,
+  the decoder fills its queue and waits, the sound output is released;
+  resuming shifts the clock by the pause.
 * Audio: when ES would play it (`VideoAudio`, not muted by
   `ScreenSaverVideoMute` in screensaver mode), libswresample converts it to
   48 kHz stereo S16 into a 2 s ring, played by a second output opened for
@@ -238,6 +250,13 @@ once playing.
 | FFmpeg player: loop restarts without reopening the file | VLC reopens the input | shorter gap, same behavior |
 | FFmpeg subtitles: ES's default font, no italics, approximated VLC style | libVLC's freetype renderer | no libass / VLC text renderer |
 
+## Batocera additions
+
+See [the Batocera screensaver and video notes](/porting/batocera-screensaver-video.md)[^batocera-video]:
+pause under menus, end of the video, `OptimizeVideo`, libVLC options,
+the mute condition, the video theme properties and what the software
+renderer does not draw.
+
 ## Follow-ups
 
 * `settings.rs` should take ES's `_OMX_` defaults when built with
@@ -269,6 +288,7 @@ once playing.
   armv7 under qemu with the static FFmpeg.
 
 [^es-video-h]: VideoComponent.h
+[^batocera-video]: Batocera screensaver and video
 [^es-main]: main.cpp
 [^es-theme]: ThemeData.cpp
 [^es-settings]: Settings.cpp
