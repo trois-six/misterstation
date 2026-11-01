@@ -15,8 +15,13 @@ use super::utils::file_system_util;
 /// Returns the status of the last script run (0 if none ran or all
 /// succeeded).
 ///
-/// ES quirk: arguments are wrapped in double quotes without escaping, and
-/// an empty argument hides all the following ones.
+/// ES quirk: an empty argument hides all the following ones.
+///
+/// ES bug fixed: ES wraps the arguments in double quotes without escaping
+/// them and leaves the script path bare, so the shell expanded `$`, `` ` ``
+/// and `\` in game names and paths (`Ca$h` reached the script as `Ca`, a
+/// name could run commands) and a `"` or a space in the path broke the
+/// command. Both are quoted with [`shell_quote`].
 pub fn fire_event(event_name: &str, args: &[&str]) -> i32 {
     let arg = |i: usize| args.get(i).copied().unwrap_or("");
     let (arg1, arg2, arg3, arg4) = (arg(0), arg(1), arg(2), arg(3));
@@ -45,15 +50,15 @@ pub fn fire_event(event_name: &str, args: &[&str]) -> i32 {
                 log::warn!("{it} is not executable. Review file permissions.");
                 continue;
             }
-            let mut script = it.clone();
+            let mut script = shell_quote(it);
             if !arg1.is_empty() {
-                script += &format!(" \"{arg1}\"");
+                script += &format!(" {}", shell_quote(arg1));
                 if !arg2.is_empty() {
-                    script += &format!(" \"{arg2}\"");
+                    script += &format!(" {}", shell_quote(arg2));
                     if !arg3.is_empty() {
-                        script += &format!(" \"{arg3}\"");
+                        script += &format!(" {}", shell_quote(arg3));
                         if !arg4.is_empty() {
-                            script += &format!(" \"{arg4}\"");
+                            script += &format!(" {}", shell_quote(arg4));
                         }
                     }
                 }
@@ -79,6 +84,22 @@ pub fn fire_event(event_name: &str, args: &[&str]) -> i32 {
         }
     }
     ret
+}
+
+/// `value` in double quotes, with the characters the shell still
+/// interprets there (`\`, `"`, `$`, `` ` ``) escaped: `system()` passes it
+/// on verbatim.
+fn shell_quote(value: &str) -> String {
+    let mut quoted = String::with_capacity(value.len() + 2);
+    quoted.push('"');
+    for c in value.chars() {
+        if matches!(c, '\\' | '"' | '$' | '`') {
+            quoted.push('\\');
+        }
+        quoted.push(c);
+    }
+    quoted.push('"');
+    quoted
 }
 
 #[cfg(test)]
@@ -127,5 +148,25 @@ mod tests {
         assert!(!std::path::Path::new(&out).exists());
 
         assert_eq!(fire_event("no-such-event", &["x"]), 0);
+    }
+
+    #[test]
+    fn arguments_and_paths_reach_the_script_verbatim() {
+        let _home = test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let home = format!("{}/my \"home\"", dir.path().to_str().unwrap());
+        set_home_path(&home);
+        let scripts = format!("{home}/.emulationstation/scripts/game-end");
+        std::fs::create_dir_all(&scripts).unwrap();
+        let out = format!("{}/out", dir.path().to_str().unwrap());
+        script(
+            &format!("{scripts}/a b.sh"),
+            &format!("printf '%s|%s|%s|%s' \"$1\" \"$2\" \"$3\" \"$4\" > {out}"),
+        );
+        // ES bug fixed: ES ran `.../my "home"/.../a b.sh "Ca$h"...`
+        let args = ["Ca$h", "a \"b\" c", "`touch x` $(id) \\n", "it's"];
+        assert_eq!(fire_event("game-end", &args), 0);
+        assert_eq!(std::fs::read_to_string(&out).unwrap(), args.join("|"));
+        assert_eq!(shell_quote("a$b"), "\"a\\$b\"");
     }
 }
