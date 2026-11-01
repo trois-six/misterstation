@@ -1129,6 +1129,30 @@ fn saved_volume_is_restored_only_when_set() {
 }
 
 #[test]
+fn game_menu_is_registered_with_the_game_lists() {
+    use crate::app::guis::gui_game_options::GuiGameOptions;
+    use crate::app::views::gamelist::hooks;
+    use crate::app::views::view_controller::test_util::{add_system, setup};
+
+    let env = setup();
+    let nes = add_system(&env, "nes", &["a.nes"]);
+    let game = nes.get_root_folder().get_children()[0].clone();
+    assert!(hooks::game_options().is_none());
+    register_game_options();
+    let open = hooks::game_options().unwrap();
+    let stack = window::get_gui_stack_size();
+    open(&game);
+    // pushed after the input
+    assert_eq!(window::get_gui_stack_size(), stack);
+    window::flush_deferred();
+    let top = window::peek_gui().unwrap();
+    assert!(top.borrow().as_any().is::<GuiGameOptions>());
+    window::remove_gui(top.borrow().id());
+    window::flush_deferred();
+    hooks::set_game_options(None);
+}
+
+#[test]
 fn boot_report_reaches_the_ui_thread_once() {
     use crate::app::mister::system::persist::BootReport;
     use crate::app::mister::system::services::Job;

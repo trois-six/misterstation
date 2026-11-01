@@ -40,9 +40,9 @@ use crate::app::components::text_list_component::REFRESH_LIST_CURSOR_POS;
 use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
 use crate::app::file_filter_index::CollectionFilter;
 use crate::app::file_sorts::{self, SORT_TYPES};
-use crate::app::guis::gui_game_options::{has_configuration, open_configuration};
 use crate::app::guis::gui_gamelist_filter::GuiGamelistFilter;
 use crate::app::guis::gui_meta_data_ed::{Callback, GuiMetaDataEd};
+use crate::app::guis::gui_system_options;
 use crate::app::scrapers::scraper::ScraperSearchParams;
 use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
@@ -845,18 +845,11 @@ impl GuiGamelistOptions {
             } else {
                 system.clone()
             };
-            if has_configuration(&sys_options) {
+            if gui_system_options::has_options(&sys_options) {
                 entry(
                     "ADVANCED SYSTEM OPTIONS",
                     true,
-                    Rc::new(move || {
-                        open_configuration(
-                            sys_options.get_full_name(),
-                            sys_options.get_name(),
-                            &sys_options,
-                            None,
-                        );
-                    }),
+                    Rc::new(move || gui_system_options::open_system_options(&sys_options)),
                 );
             }
         }

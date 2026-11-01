@@ -477,20 +477,10 @@ fn add_emulator_choice(
 
 /// LAUNCH THIS GAME AT STARTUP (E10), in a game's menu.
 fn add_startup_game(settings: &mut GuiSettings, ctx: &Context) {
-    let Some(file) = &ctx.file else {
-        return;
-    };
-    let initial = file.is_startup_game();
-    let bootgame = gui_component::make(SwitchComponent::new(false));
-    bootgame.borrow_mut().set_state(initial);
-    settings.add_with_label("LAUNCH THIS GAME AT STARTUP", bootgame.clone());
-    let file = file.clone();
-    settings.add_save_func(move || {
-        let state = bootgame.borrow().get_state();
-        if state != initial {
-            file.set_startup_game(state);
-        }
-    });
+    if let Some(file) = &ctx.file {
+        // saved with the settings file, which keeps the system values
+        crate::app::guis::gui_menu::add_startup_game_switch(settings, file);
+    }
 }
 
 /// `addFeatures(features, ..., configName, ..., defaultGroupName,

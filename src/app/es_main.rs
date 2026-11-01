@@ -407,6 +407,19 @@ pub fn apply_saved_vsync(cmd: &CmdLine) {
     }
 }
 
+/// Registers Batocera's game menu (`GuiGameOptions`) with the game lists:
+/// pushed after the input that opens it (the view is handling it).
+pub fn register_game_options() {
+    use crate::app::guis::gui_game_options::GuiGameOptions;
+    use crate::app::views::gamelist::hooks;
+    hooks::set_game_options(Some(Rc::new(|game: &file_data::FileDataRef| {
+        let game = game.clone();
+        window::defer(move || {
+            window::push_gui(gui_component::make(GuiGameOptions::new(&game)));
+        });
+    })));
+}
+
 /// The system volume to restore at startup: the `audio.volume` system
 /// configuration key the menus and the right stick keep (Batocera's
 /// `VolumeControl::init`), when it is set to a number.
@@ -1587,6 +1600,9 @@ pub fn run(argv: &[String]) -> i32 {
     // controller tables and of the achievements (looked up when first
     // asked, once per game)
     crate::app::file_filter_index::set_game_trait_provider(Some(file_data::FileData::game_trait));
+    // Batocera's game menu (G-1): a long A (X with GameOptionsAtNorth) in
+    // the game lists
+    register_game_options();
     // window.pushGui(ViewController::get()): the window holds the
     // controller's forwarding GUI, which `view_controller::init` pushes
     let view_controller_id = view_controller_gui(stack_before);

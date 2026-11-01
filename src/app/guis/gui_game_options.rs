@@ -9,8 +9,8 @@
 //!   and any enabled custom collection; DELETE COLLECTION on a custom
 //!   collection's folder.
 //! * OPTIONS (full UI mode): SCRAPE (G-7), ADVANCED GAME OPTIONS (the
-//!   options engine, E4/E5, see [`open_configuration`]), EDIT THIS GAME'S
-//!   METADATA / EDIT FOLDER METADATA.
+//!   options engine, E4/E5: `gui_system_options::open_game_options`),
+//!   EDIT THIS GAME'S METADATA / EDIT FOLDER METADATA.
 //!
 //! Entries appear only when their feature is available: the GAME MEDIA
 //! viewers, save states, netplay and NFC / Zaparoo entries come with the
@@ -27,14 +27,11 @@
 //! a view may push it from its own input.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::rc::Rc;
 
-use crate::app::custom_features::{self, Feature, Preset, SliderParams};
 use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
 use crate::app::file_filter_index::FileFilterIndex;
 use crate::app::file_sorts;
-use crate::app::guis::gui_file_browser::FileTypes;
 use crate::app::guis::gui_game_scraper::GuiGameScraper;
 use crate::app::guis::gui_gamelist_options::is_dynamic_collection;
 use crate::app::guis::gui_meta_data_ed::{Callback, GuiMetaDataEd};
@@ -43,20 +40,13 @@ use crate::app::meta_data::{MetaDataList, MetaDataType};
 use crate::app::scrapers::scraper::{ScraperSearchParams, ScraperSearchResult};
 use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::ui_mode_controller;
-use crate::core::components::component_list::ComponentListRow;
-use crate::core::components::menu_component::{MenuComponent, make_arrow};
-use crate::core::components::menu_theme::menu_theme;
-use crate::core::components::slider_component::SliderComponent;
-use crate::core::components::switch_component::SwitchComponent;
-use crate::core::components::text_component::TextComponent;
+use crate::core::components::menu_component::MenuComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::renderer;
-use crate::core::resources::font::Alignment;
-use crate::core::system_conf;
 use crate::core::utils::{file_system_util, string_util, time_util};
 use crate::core::{settings, window};
 
@@ -142,6 +132,16 @@ mod ext {
         collection_system_manager::delete_custom_collection(name)
     }
 
+    /// `hasFeatures() || hasEmulatorSelection()` of the game's system.
+    pub fn has_options(system: &SystemDataRef) -> bool {
+        crate::app::guis::gui_system_options::has_options(system)
+    }
+
+    /// `GuiMenu::popGameConfigurationGui(game)`.
+    pub fn open_game_options(game: &FileDataRef) {
+        crate::app::guis::gui_system_options::open_game_options(game);
+    }
+
     /// What Batocera does after deleting a collection:
     /// `loadEnabledListFromSettings`, `updateSystemsList`, `goToStart`,
     /// `reloadAll`.
@@ -163,12 +163,6 @@ fn toggle_label(remove: bool, collection: &str) -> String {
         if remove { "REMOVE FROM" } else { "ADD TO" },
         string_util::to_upper(collection)
     )
-}
-
-/// Whether the system is shown in MiSTer mode: a `<mister>` spec and the
-/// MiSTer framebuffer driver (one `stat`, as the launch checks it).
-fn is_mister_mode(system: &SystemDataRef) -> bool {
-    system.get_mister_spec().is_some() && crate::app::mister::framebuffer::is_mister()
 }
 
 /// `game->getMetadata().importScrappedMetadata(result.mdl)` (merge only):
@@ -286,397 +280,6 @@ fn open_similar_games(game: &FileDataRef) {
         );
     }
     window::push_gui(gui_component::make(gui));
-}
-
-// ---------------------------------------------------------------------------
-// ADVANCED GAME OPTIONS / ADVANCED SYSTEM OPTIONS (options engine, E5)
-// ---------------------------------------------------------------------------
-
-/// Whether a system has options to show: an emulator or core to choose,
-/// or options in `es_features.cfg` for one of its emulators
-/// (`hasFeatures() || hasEmulatorSelection()`).
-pub fn has_configuration(system: &SystemDataRef) -> bool {
-    if system.has_emulator_selection() {
-        return true;
-    }
-    if system.get_emulators().is_empty() {
-        return false;
-    }
-    let Some(catalog) = custom_features::get() else {
-        return false;
-    };
-    system.get_emulators().iter().any(|emulator| {
-        let cores: Vec<&str> = emulator.cores.iter().map(|c| c.name.as_str()).collect();
-        catalog.has_features(system.get_name(), &emulator.name, &cores)
-    })
-}
-
-/// The choices of the EMULATOR row: `(label, "emulator/core")`, AUTO
-/// first (Batocera's list: one entry per core, the emulator alone when it
-/// has no core or a core of its name).
-pub fn emulator_choices(system: &SystemDataRef) -> Vec<(String, String)> {
-    let mut choices = vec![("AUTO".to_owned(), String::new())];
-    for emul in system.get_emulators() {
-        if emul.cores.is_empty() {
-            choices.push((emul.name.clone(), emul.name.clone()));
-            continue;
-        }
-        for core in &emul.cores {
-            let value = format!("{}/{}", emul.name, core.name);
-            if emul.name == core.name {
-                choices.push((emul.name.clone(), value));
-            } else {
-                choices.push((
-                    format!("{}: {}", emul.name, core.name.replace('_', " ")),
-                    value,
-                ));
-            }
-        }
-    }
-    choices
-}
-
-/// Adds the editor of one option (`GuiMenu::addFeatureItem`), bound to
-/// the `system_conf` key of `config_name`.
-pub fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, config_name: &str) {
-    let kind = feat.kind();
-    if kind == Preset::Hidden {
-        return;
-    }
-
-    let storage_name = custom_features::storage_name(config_name, &feat.value);
-
-    let browser = match kind {
-        Preset::Input | Preset::Password => {
-            settings.add_input_text_config_row(
-                &feat.name,
-                &storage_name,
-                kind == Preset::Password,
-                false,
-                None,
-            );
-            return;
-        }
-        Preset::Image => Some(FileTypes::IMAGES),
-        Preset::Video => Some(FileTypes::VIDEO),
-        Preset::Folder => Some(FileTypes::DIRECTORY),
-        Preset::Document => Some(FileTypes::MANUALS),
-        Preset::Files => Some(FileTypes::FILES),
-        _ => None,
-    };
-    if let Some(types) = browser {
-        settings.add_file_browser(&feat.name, &storage_name, types, false);
-        return;
-    }
-
-    let stored_value = system_conf::get(&storage_name);
-    let inherited_value = custom_features::inherited_value(&storage_name, &stored_value);
-
-    let mut description = feat.description.clone();
-    if !inherited_value.is_empty() {
-        let current = format!("Current setting : {}", feat.display_value(&inherited_value));
-        description = if description.is_empty() {
-            current
-        } else {
-            description + "\n" + &current
-        };
-    }
-
-    match kind {
-        Preset::Switch | Preset::SwitchOn | Preset::SwitchOff => {
-            let (on, _) = kind.switch_state(&stored_value).unwrap_or_default();
-            let switch = gui_component::make(SwitchComponent::new(on));
-            add_labelled(settings, &feat.name, &description, switch.clone());
-            settings.add_save_func(move || {
-                let value = kind
-                    .switch_value(switch.borrow().get_state(), false)
-                    .unwrap_or_default();
-                system_conf::set(&storage_name, value);
-            });
-        }
-        Preset::SwitchAuto => {
-            // a three-state switch: AUTO, ON, OFF
-            settings.add_option_list(
-                &feat.name,
-                &description,
-                &[("AUTO", ""), ("ON", "1"), ("OFF", "0")],
-                &storage_name,
-                false,
-                None,
-            );
-        }
-        Preset::Slider | Preset::SliderAuto => {
-            let params = feat.slider().expect("a slider preset");
-            let slider = gui_component::make(SliderComponent::new(
-                params.from,
-                params.to,
-                params.step,
-                &params.suffix,
-            ));
-            let initial = params.value_of(&stored_value).unwrap_or(params.from);
-            slider.borrow_mut().set_value(initial);
-            add_labelled(settings, &feat.name, &description, slider.clone());
-            settings.add_save_func(move || {
-                let value = slider.borrow().get_value();
-                // lean: an untouched slider stores nothing (Batocera
-                // writes its value at every close)
-                if value != initial {
-                    system_conf::set(&storage_name, &SliderParams::stored(value));
-                }
-            });
-        }
-        _ => {
-            let mut values = vec![("AUTO".to_owned(), String::new())];
-            for choice in feat.available_choices() {
-                values.push((choice.name.clone(), choice.value.clone()));
-            }
-            let values: Vec<(&str, &str)> = values
-                .iter()
-                .map(|(n, v)| (n.as_str(), v.as_str()))
-                .collect();
-            settings.add_option_list(
-                &feat.name,
-                &description,
-                &values,
-                &storage_name,
-                false,
-                None,
-            );
-        }
-    }
-}
-
-/// `addWithDescription` when there is a description, `addWithLabel`
-/// otherwise.
-fn add_labelled(
-    settings: &mut GuiSettings,
-    title: &str,
-    description: &str,
-    comp: crate::core::gui_component::ComponentRef,
-) {
-    if description.is_empty() {
-        settings.add_with_label(title, comp);
-    } else {
-        settings.add_with_description(title, description, Some(comp), None, false, false);
-    }
-}
-
-/// `getFeatureMenuDescription`: the options of a submenu that are set.
-fn feature_menu_description(config_name: &str, items: &[&Feature]) -> String {
-    let mut description = String::new();
-    for item in items {
-        let stored = system_conf::get(&custom_features::storage_name(config_name, &item.value));
-        if stored.is_empty() {
-            continue;
-        }
-        let text = format!("{} : {}", item.name, item.display_value(&stored));
-        if !description.is_empty() {
-            description.push('\n');
-        }
-        description += &text;
-    }
-    description
-}
-
-/// `GuiMenu::addFeatures`: the options, grouped by `group` (group names
-/// in order, ungrouped first), options of a `submenu` behind one entry.
-pub fn add_features(settings: &mut GuiSettings, features: &[&Feature], config_name: &str) {
-    let mut groups: BTreeMap<&str, Vec<&Feature>> = BTreeMap::new();
-    for feat in features {
-        groups.entry(feat.group.as_str()).or_default().push(feat);
-    }
-
-    for (group, items) in groups {
-        settings.remove_last_row_if_group();
-        if !group.is_empty() {
-            settings.add_group(group);
-        }
-
-        let mut processed: Vec<&str> = Vec::new();
-        for feat in &items {
-            if feat.submenu.is_empty() {
-                add_feature_item(settings, feat, config_name);
-                continue;
-            }
-            if processed.contains(&feat.submenu.as_str()) {
-                continue;
-            }
-            processed.push(&feat.submenu);
-
-            let sub: Vec<Feature> = features
-                .iter()
-                .filter(|x| x.kind() != Preset::Hidden && x.submenu == feat.submenu)
-                .map(|x| (*x).clone())
-                .collect();
-            if sub.is_empty() {
-                continue;
-            }
-            let refs: Vec<&Feature> = sub.iter().collect();
-            let description = feature_menu_description(config_name, &refs);
-            let title = feat.submenu.clone();
-            let config_name = config_name.to_owned();
-            settings.add_with_description(
-                &string_util::to_upper(&feat.submenu),
-                &description,
-                Some(make_arrow()),
-                Some(Rc::new(move || {
-                    let mut group_settings = GuiSettings::new(&title);
-                    for feat in &sub {
-                        add_feature_item(&mut group_settings, feat, &config_name);
-                    }
-                    window::push_gui(gui_component::make(group_settings));
-                })),
-                false,
-                false,
-            );
-        }
-    }
-}
-
-/// `GuiMenu::popSpecificConfigurationGui`: the options of a game
-/// (`game`, config `<system>["<rom>"]`, ADVANCED GAME OPTIONS) or of a
-/// system (config `<system>`, ADVANCED SYSTEM OPTIONS): the emulator and
-/// core, then the options `es_features.cfg` declares for them that are
-/// available and offered in the current mode (no RetroArch option in
-/// MiSTer mode, MGL options only there).
-pub fn open_configuration(
-    title: &str,
-    config_name: &str,
-    system: &SystemDataRef,
-    game: Option<&FileDataRef>,
-) {
-    window::push_gui(gui_component::make(configuration_gui(
-        title,
-        config_name,
-        system,
-        game,
-    )));
-}
-
-/// The menu [`open_configuration`] pushes.
-pub fn configuration_gui(
-    title: &str,
-    config_name: &str,
-    system: &SystemDataRef,
-    game: Option<&FileDataRef>,
-) -> GuiSettings {
-    let mut gui = GuiSettings::new(title);
-    if game.is_some() {
-        gui.set_subtitle(system.get_full_name());
-    }
-
-    let (emulator, core) = match game {
-        Some(game) => (game.get_emulator(true), game.get_core(true)),
-        None => (system.get_emulator(true), system.get_core(true)),
-    };
-
-    if system.has_emulator_selection() {
-        let (stored_emulator, stored_core) = match game {
-            Some(game) => (game.get_emulator(false), game.get_core(false)),
-            None => (system.get_emulator(false), system.get_core(false)),
-        };
-        let choices = emulator_choices(system);
-        let current = if stored_emulator.is_empty() {
-            String::new()
-        } else if system
-            .get_emulators()
-            .iter()
-            .any(|e| e.name == stored_emulator && e.cores.is_empty())
-        {
-            stored_emulator.clone()
-        } else {
-            format!("{stored_emulator}/{stored_core}")
-        };
-        let shown = choices
-            .iter()
-            .find(|(_, v)| *v == current)
-            .map_or("AUTO", |(n, _)| n.as_str())
-            .to_owned();
-
-        let theme = menu_theme();
-        let mut row = ComponentListRow::new();
-        row.add_element(
-            gui_component::make(TextComponent::with_text(
-                "EMULATOR",
-                theme.text_font(),
-                theme.text_color,
-                Alignment::Left,
-            )),
-            true,
-            true,
-        );
-        row.add_element(
-            gui_component::make(TextComponent::with_text(
-                &string_util::to_upper(&shown),
-                theme.text_font(),
-                theme.text_color,
-                Alignment::Right,
-            )),
-            false,
-            true,
-        );
-        row.add_element(make_arrow(), false, true);
-
-        let id = gui.id();
-        let title = title.to_owned();
-        let config_name = config_name.to_owned();
-        let system = system.clone();
-        let game = game.cloned();
-        row.make_accept_input_handler(move || {
-            let mut chooser = GuiSettings::new("EMULATOR");
-            for (label, value) in &choices {
-                let (title, config_name, system, game) = (
-                    title.clone(),
-                    config_name.clone(),
-                    system.clone(),
-                    game.clone(),
-                );
-                let value = value.clone();
-                chooser.add_entry(
-                    &string_util::to_upper(label),
-                    false,
-                    Some(Rc::new(move || {
-                        let mut parts = value.splitn(2, '/');
-                        let new_emul = parts.next().unwrap_or("");
-                        let new_core = parts.next().unwrap_or("");
-                        match &game {
-                            Some(game) => {
-                                game.set_emulator(new_emul);
-                                game.set_core(new_core);
-                            }
-                            None => {
-                                system_conf::set(&format!("{config_name}.emulator"), new_emul);
-                                system_conf::set(&format!("{config_name}.core"), new_core);
-                            }
-                        }
-                        // the chooser and the options it changes are replaced
-                        // by the options of the new emulator
-                        if let Some(top) = window::peek_gui_id() {
-                            window::remove_gui(top);
-                        }
-                        gui_settings::delete_gui(id);
-                        open_configuration(&title, &config_name, &system, game.as_ref());
-                    })),
-                    false,
-                    false,
-                );
-            }
-            window::push_gui(gui_component::make(chooser));
-        });
-        gui.add_row(&row);
-    }
-
-    if let Some(catalog) = custom_features::get() {
-        let mister = is_mister_mode(system);
-        let features: Vec<&Feature> = catalog
-            .features_for(system.get_name(), &emulator, &core)
-            .into_iter()
-            .filter(|f| f.is_available() && f.is_offered(mister))
-            .collect();
-        add_features(&mut gui, &features, config_name);
-    }
-
-    gui
 }
 
 // ---------------------------------------------------------------------------
@@ -804,15 +407,10 @@ impl State {
         self.close();
     }
 
-    /// ADVANCED GAME OPTIONS (`GuiMenu::popGameConfigurationGui`).
+    /// ADVANCED GAME OPTIONS (`GuiMenu::popGameConfigurationGui`): the
+    /// options menu of the game (`gui_system_options`).
     fn open_game_configuration(&self) {
-        let source = self.game.get_source_file_data();
-        open_configuration(
-            &self.game.get_name(),
-            &source.get_configuration_name(),
-            &source.get_system(),
-            Some(&source),
-        );
+        ext::open_game_options(&self.game);
         self.close();
     }
 }
@@ -1000,7 +598,7 @@ impl GuiGameOptions {
             let s = state.clone();
             entry("SCRAPE", Rc::new(move || s.scrape()));
 
-            if game.get_type() != FileType::Folder && has_configuration(&source.get_system()) {
+            if game.get_type() != FileType::Folder && ext::has_options(&source.get_system()) {
                 has_advanced_game_options = true;
                 let s = state.clone();
                 entry(
@@ -1099,6 +697,7 @@ pub(crate) mod tests {
     use crate::app::meta_data::GameMetadata;
     use crate::core::components::i_list::IListComponent;
     use crate::core::components::multi_line_menu_entry::MultiLineMenuEntry;
+    use crate::core::components::text_component::TextComponent;
     use crate::core::gui_component::{BasicComponent, ComponentRef};
 
     /// The label of a row's first element (a text or a label with a
@@ -1194,6 +793,14 @@ pub(crate) mod tests {
         pub fn delete_custom_collection(name: &str) -> bool {
             log(format!("delete collection {name}"));
             true
+        }
+
+        pub fn has_options(system: &SystemDataRef) -> bool {
+            crate::app::guis::gui_system_options::has_options(system)
+        }
+
+        pub fn open_game_options(game: &FileDataRef) {
+            log(format!("game options {}", game.get_name()));
         }
 
         pub fn reload_collections() {
@@ -1439,68 +1046,5 @@ pub(crate) mod tests {
         assert_eq!(md.get("md5"), "");
         // the scraper's id
         assert_eq!(md.get("id"), "42");
-    }
-
-    fn feature(name: &str, value: &str, preset: &str, choices: &[(&str, &str)]) -> Feature {
-        Feature {
-            name: name.to_owned(),
-            value: value.to_owned(),
-            preset: preset.to_owned(),
-            choices: choices
-                .iter()
-                .map(|(n, v)| custom_features::Choice {
-                    name: (*n).to_owned(),
-                    value: (*v).to_owned(),
-                })
-                .collect(),
-            ..Feature::default()
-        }
-    }
-
-    #[test]
-    fn feature_items() {
-        let _fx = Fixture::new();
-        system_conf::set("global.ratio", "4/3");
-        let ratio = feature("RATIO", "ratio", "", &[("4:3", "4/3"), ("16:9", "16/9")]);
-        let smooth = feature("SMOOTH", "smooth", "switchon", &[]);
-        let hidden = feature("SECRET", "secret", "hidden", &[]);
-        let mut sub = feature("SHADER", "shader", "", &[("CRT", "crt")]);
-        sub.submenu = "VIDEO".to_owned();
-        system_conf::set("nes.shader", "crt");
-        let features = [&ratio, &smooth, &hidden, &sub];
-
-        let gui = gui_component::make(GuiSettings::new("OPTIONS"));
-        add_features(&mut gui.borrow_mut(), &features, "nes");
-        let menu = gui.borrow().menu().clone();
-        let labels: Vec<String> = (0..3)
-            .map(|i| entry_text(&first_element(&menu, i)))
-            .collect();
-        assert_eq!(labels, ["RATIO", "SMOOTH", "VIDEO"]);
-        assert_eq!(menu.borrow().size(), 3);
-        // the inherited global value, the submenu's values
-        assert_eq!(
-            entry_description(&first_element(&menu, 0)),
-            "Current setting : 4:3"
-        );
-        assert_eq!(entry_description(&first_element(&menu, 2)), "SHADER : CRT");
-        let (names, selected) = gui_settings::test_util::options::<String>(&menu, 0);
-        assert_eq!(names, ["AUTO", "4:3", "16:9"]);
-        assert_eq!(selected, [String::new()]);
-
-        // switches store their kind's values when the menu closes
-        assert!(gui_settings::test_util::switch_state(&menu, 1));
-        let switch = gui_settings::test_util::row_component(&menu, 1);
-        switch
-            .borrow_mut()
-            .as_any_mut()
-            .downcast_mut::<SwitchComponent>()
-            .unwrap()
-            .set_state(false);
-        gui.borrow().save();
-        assert_eq!(system_conf::get("nes.smooth"), "0");
-        assert_eq!(system_conf::get("nes.ratio"), "");
-        system_conf::set("nes.smooth", "");
-        system_conf::set("global.ratio", "");
-        system_conf::set("nes.shader", "");
     }
 }
