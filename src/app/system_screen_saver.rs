@@ -7,6 +7,12 @@
 //! window calls it through [`ScreenSaver`] with the instance borrowed, so
 //! everything it does to itself goes through `self`.
 //!
+//! Batocera's additions (re-implemented from its behavior, see
+//! `docs/porting/batocera-screensaver-video.md`): the game info, marquee,
+//! decoration and clock drawn over the media ([`game_overlay`]), a custom
+//! video folder for "random video", the next video when one ends, and the
+//! music hooks of `StopMusicOnScreenSaver`.
+//!
 //! Background indexing: ES's thread reads the `FileData` graph directly.
 //! `FileData` is `Rc`-based here and cannot cross threads, so the strings
 //! the four media getters need (metadata, local-art base path) are taken
@@ -14,7 +20,7 @@
 //! thread runs the getters' `exists` calls on them: the same files are
 //! stat'ed, in the same order, off the main thread.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -42,7 +48,42 @@ use crate::core::utils::file_system_util;
 use crate::core::video::{self, VideoUse};
 use crate::core::window::{self, ScreenSaver};
 
+mod game_overlay;
+
+pub use game_overlay::has_decoration_folders;
+use game_overlay::{DecorationSet, GameOverlay, Viewport, uses_omx_player};
+
 const FADE_TIME: i32 = 300;
+
+/// What the music player does around the screensaver (Batocera's
+/// `StopMusicOnScreenSaver`): registered by the audio manager.
+#[derive(Debug, Clone, Copy)]
+pub struct MusicHooks {
+    /// The screensaver starts (`AudioManager::deinit`).
+    pub stop: fn(),
+    /// The screensaver ends (`AudioManager::init`, then the playlist of
+    /// the view shown).
+    pub restore: fn(),
+}
+
+thread_local! {
+    static MUSIC_HOOKS: Cell<Option<MusicHooks>> = const { Cell::new(None) };
+}
+
+/// Registers the [`MusicHooks`] (`None`: the screensaver leaves the music
+/// alone, as without background music).
+pub fn set_music_hooks(hooks: Option<MusicHooks>) {
+    MUSIC_HOOKS.with(|h| h.set(hooks));
+}
+
+/// Runs a music hook when `StopMusicOnScreenSaver` is on.
+fn music_hook(pick: fn(&MusicHooks) -> fn()) {
+    if let Some(hooks) = MUSIC_HOOKS.with(Cell::get) {
+        if settings::get_bool("StopMusicOnScreenSaver") {
+            pick(&hooks)();
+        }
+    }
+}
 
 /// `static int lastIndex`: how far background indexing got, kept across
 /// screensaver sessions.
@@ -81,6 +122,18 @@ pub struct SystemScreenSaver {
     thread: Option<JoinHandle<()>>,
     exit: Arc<AtomicBool>,
     regular_editing_collection: String,
+    // Batocera additions
+    /// `GameScreenSaverBase` of the current media item, when it shows
+    /// something.
+    overlay: Option<Box<GameOverlay>>,
+    /// The decoration sets, listed once per screensaver session.
+    decoration_sets: Option<Vec<DecorationSet>>,
+    /// The custom videos left to show (`SlideshowScreenSaverCustomVideoSource`).
+    custom_video_files: Vec<String>,
+    /// Set by the video's end callback: the next video is due.
+    video_ended: Rc<Cell<bool>>,
+    /// The screensaver is changing media, not starting or stopping.
+    changing_media: bool,
 }
 
 impl SystemScreenSaver {
@@ -118,7 +171,34 @@ impl SystemScreenSaver {
             thread: None,
             exit: Arc::new(AtomicBool::new(false)),
             regular_editing_collection: String::new(),
+            overlay: None,
+            decoration_sets: None,
+            custom_video_files: Vec::new(),
+            video_ended: Rc::new(Cell::new(false)),
+            changing_media: false,
         }
+    }
+
+    /// Batocera's `GameScreenSaverBase` for the media item about to be
+    /// shown (none when nothing would be drawn); returns where the media
+    /// goes.
+    fn set_overlay(&mut self) -> Viewport {
+        self.overlay = None;
+        if GameOverlay::wanted(self.current_game.is_some()) {
+            let mut overlay = Box::new(GameOverlay::new());
+            overlay.set_game(self.current_game.as_ref(), &mut self.decoration_sets);
+            self.overlay = Some(overlay);
+        }
+        self.overlay
+            .as_ref()
+            .map_or_else(Viewport::screen, |o| o.viewport())
+    }
+
+    /// The viewport of the current media item.
+    fn viewport(&self) -> Viewport {
+        self.overlay
+            .as_ref()
+            .map_or_else(Viewport::screen, |o| o.viewport())
     }
 
     /// `mState` (tests and diagnostics).
@@ -133,31 +213,31 @@ impl SystemScreenSaver {
 
     /// `setVideoScreensaver(path)`.
     fn set_video_screensaver(&mut self, path: &str) {
+        let viewport = self.set_overlay();
         // `#ifdef _OMX_` picks the player: done by the factory
         let video = video::create_video_component(VideoUse::ScreenSaver);
         {
             let mut v = video.borrow_mut();
             v.top_window(true);
             v.set_origin(0.5, 0.5);
-            v.set_position(
-                renderer::get_screen_width() as f32 / 2.0,
-                renderer::get_screen_height() as f32 / 2.0,
-                0.0,
-            );
+            let center = viewport.center();
+            v.set_position(center.x, center.y, 0.0);
 
             if settings::get_bool("StretchVideoOnScreenSaver") {
-                v.set_resize(
-                    renderer::get_screen_width() as f32,
-                    renderer::get_screen_height() as f32,
-                );
+                v.set_resize(viewport.w, viewport.h);
             } else {
-                v.set_max_size(
-                    renderer::get_screen_width() as f32,
-                    renderer::get_screen_height() as f32,
-                );
+                v.set_max_size(viewport.w, viewport.h);
             }
             v.set_video(path);
             v.set_screensaver_mode(true);
+            // Batocera: "random video" goes to the next video when one ends
+            if settings::get_string("ScreenSaverBehavior") == "random video" {
+                let ended = self.video_ended.clone();
+                v.set_on_video_ended(Some(Box::new(move || {
+                    ended.set(true);
+                    false
+                })));
+            }
             v.on_show();
         }
         self.video_screensaver = Some(video);
@@ -169,28 +249,20 @@ impl SystemScreenSaver {
 
     /// `setImageScreensaver(path)`.
     fn set_image_screensaver(&mut self, path: &str) {
+        let viewport = self.set_overlay();
         let image = self
             .image_screensaver
             .get_or_insert_with(|| Box::new(ImageComponent::new_ex(false, false)));
 
         image.set_image(path, false);
         image.set_origin(0.5, 0.5);
-        image.set_position(
-            renderer::get_screen_width() as f32 / 2.0,
-            renderer::get_screen_height() as f32 / 2.0,
-            0.0,
-        );
+        let center = viewport.center();
+        image.set_position(center.x, center.y, 0.0);
 
         if settings::get_bool("SlideshowScreenSaverStretch") {
-            image.set_resize(
-                renderer::get_screen_width() as f32,
-                renderer::get_screen_height() as f32,
-            );
+            image.set_resize(viewport.w, viewport.h);
         } else {
-            image.set_max_size(
-                renderer::get_screen_width() as f32,
-                renderer::get_screen_height() as f32,
-            );
+            image.set_max_size(viewport.w, viewport.h);
         }
 
         self.handle_screen_saver_editing_collection();
@@ -325,7 +397,9 @@ impl SystemScreenSaver {
                 game.get_image_path()
             };
             let game_info = settings::get_string("ScreenSaverGameInfo");
-            if game_info != "never" {
+            // Batocera draws the game info itself (`GameOverlay`); only
+            // omxplayer, drawing above the window, still gets subtitles
+            if game_info != "never" && uses_omx_player() {
                 let source = game.get_source_file_data();
                 let system_name = source.get_system().get_full_name().to_owned();
                 write_subtitle(&source.get_name(), &system_name, game_info == "always");
@@ -372,6 +446,46 @@ impl SystemScreenSaver {
         }
     }
 
+    /// Batocera's `pickRandomCustomImage(true)`: a video of
+    /// `SlideshowScreenSaverVideoDir` (the screenshots folder when empty),
+    /// recursively with `SlideshowScreenSaverVideoRecurse`, matching
+    /// `SlideshowScreenSaverVideoFilter`. The folder is listed once per
+    /// screensaver session and its videos shown in a shuffled order.
+    fn pick_random_custom_video(&mut self, path: &mut String) {
+        if self.custom_video_files.is_empty() {
+            let mut video_dir = settings::get_string("SlideshowScreenSaverVideoDir");
+            if video_dir.is_empty() {
+                video_dir = crate::core::paths::get().screenshots.clone();
+            }
+            if !file_system_util::is_directory(&video_dir) {
+                log::error!(
+                    "Slideshow Screensaver - Image directory does not exist: {video_dir}\n"
+                );
+                return;
+            }
+            let video_filter = settings::get_string("SlideshowScreenSaverVideoFilter");
+            self.custom_video_files = file_system_util::get_dir_content(
+                &video_dir,
+                settings::get_bool("SlideshowScreenSaverVideoRecurse"),
+            )
+            .into_iter()
+            .filter(|it| {
+                file_system_util::is_regular_file(it)
+                    && (video_filter.is_empty()
+                        || video_filter.contains(&file_system_util::get_extension(it)))
+            })
+            .collect();
+            if self.custom_video_files.is_empty() {
+                log::error!("Slideshow Screensaver - No image files found\n");
+                return;
+            }
+            system_data::with_urng(|rng| self.custom_video_files.shuffle(rng));
+        }
+        if let Some(p) = self.custom_video_files.pop() {
+            *path = p;
+        }
+    }
+
     /// `getCustomMediaFiles(mediaDir)`.
     ///
     /// ES quirk: a file matching both filters (any file when both are
@@ -411,9 +525,11 @@ impl SystemScreenSaver {
             self.previous_game = self.current_game.take();
         }
         self.stop_background_audio = false;
+        self.changing_media = true;
         self.stop_screen_saver(true);
         let system = self.system.clone();
         self.start_screen_saver(system);
+        self.changing_media = false;
         self.state = State::ScreenSaverActive;
     }
 
@@ -440,6 +556,7 @@ impl Drop for SystemScreenSaver {
         self.current_game = None;
         self.video_screensaver = None;
         self.image_screensaver = None;
+        self.overlay = None;
     }
 }
 
@@ -454,6 +571,10 @@ impl ScreenSaver for SystemScreenSaver {
         }
 
         let screensaver_behavior = settings::get_string("ScreenSaverBehavior");
+        if !self.changing_media && self.state == State::Inactive {
+            // Batocera's StopMusicOnScreenSaver (every screensaver type)
+            music_hook(|h| h.stop);
+        }
         if self.video_screensaver.is_none() && screensaver_behavior == "random video" {
             // Configure to fade out the windows, Skip Fading if Instant mode
             self.state = if power_saver::get_mode() == power_saver::Mode::Instant {
@@ -466,16 +587,22 @@ impl ScreenSaver for SystemScreenSaver {
 
             // Load a random video
             let mut path = String::new();
-            let keep_same = self.current_game.is_some();
-            self.pick_random_video(&mut path, keep_same);
+            if settings::get_bool("SlideshowScreenSaverCustomVideoSource") {
+                // Batocera: custom videos are not tied to the game list
+                self.pick_random_custom_video(&mut path);
+                self.current_game = None;
+            } else {
+                let keep_same = self.current_game.is_some();
+                self.pick_random_video(&mut path, keep_same);
 
-            let mut retry = 200;
-            while retry > 0
-                && ((path.is_empty() || !file_system_util::exists(&path))
-                    || self.current_game.is_none())
-            {
-                retry -= 1;
-                self.pick_random_video(&mut path, false);
+                let mut retry = 200;
+                while retry > 0
+                    && ((path.is_empty() || !file_system_util::exists(&path))
+                        || self.current_game.is_none())
+                {
+                    retry -= 1;
+                    self.pick_random_video(&mut path, false);
+                }
             }
 
             if !path.is_empty() && file_system_util::exists(&path) {
@@ -574,6 +701,8 @@ impl ScreenSaver for SystemScreenSaver {
 
         self.video_screensaver = None;
         self.image_screensaver = None;
+        self.overlay = None;
+        self.video_ended.set(false);
 
         if !to_resume {
             // if we're not changing videos or images, let's delete the random list
@@ -582,6 +711,12 @@ impl ScreenSaver for SystemScreenSaver {
             self.previous_game = None;
             self.all_files.clear();
             self.system = None;
+            self.custom_video_files.clear();
+            self.decoration_sets = None;
+            if self.state != State::Inactive {
+                // Batocera's StopMusicOnScreenSaver: the music comes back
+                music_hook(|h| h.restore);
+            }
         }
 
         // Exit the indexing thread in case it's running. Check if thread still exists.
@@ -611,8 +746,22 @@ impl ScreenSaver for SystemScreenSaver {
 
             // Only render the video if the state requires it
             if self.state >= State::FadeInVideo {
+                let clipped = self.viewport().push_clip();
                 if let Some(video) = &self.video_screensaver {
                     video.borrow_mut().render(&Transform::IDENTITY);
+                }
+                if clipped {
+                    renderer::pop_clip_rect();
+                }
+
+                // Batocera's game info, decoration and clock
+                let opacity = 255 - (self.opacity * 255.0) as u8;
+                if let Some(overlay) = &mut self.overlay {
+                    let show_info = settings::get_string("ScreenSaverGameInfo") != "never"
+                        && !uses_omx_player()
+                        && overlay.fade() != 0.0;
+                    let info = show_info.then(|| (f32::from(opacity) * overlay.fade()) as u8);
+                    overlay.render(opacity, info);
                 }
             }
 
@@ -628,12 +777,22 @@ impl ScreenSaver for SystemScreenSaver {
             Self::set_background();
 
             // Only render the image if the state requires it
-            let opacity = self.opacity;
+            let opacity = 255 - (self.opacity * 255.0) as u8;
+            let viewport = self.viewport();
             if let Some(image) = &mut self.image_screensaver {
                 if self.state >= State::FadeInVideo && image.has_image() {
-                    image.set_opacity(255 - (opacity * 255.0) as u8);
+                    image.set_opacity(opacity);
 
+                    let clipped = viewport.push_clip();
                     image.render(&Transform::IDENTITY);
+                    if clipped {
+                        renderer::pop_clip_rect();
+                    }
+
+                    // Batocera's game info, decoration and clock
+                    if let Some(overlay) = &mut self.overlay {
+                        overlay.render(opacity, Some(opacity));
+                    }
                 }
             }
 
@@ -670,6 +829,11 @@ impl ScreenSaver for SystemScreenSaver {
 
     /// `update(deltaTime)`.
     fn update(&mut self, delta_time: i32) {
+        // Batocera: the video ended, show the next one
+        if self.video_ended.replace(false) && self.state != State::Inactive {
+            self.change_media_item(true);
+        }
+
         // Use this to update the fade value for the current fade stage
         if self.state == State::FadeOutWindow {
             self.opacity += delta_time as f32 / FADE_TIME as f32;
@@ -700,6 +864,17 @@ impl ScreenSaver for SystemScreenSaver {
             video.borrow_mut().update(delta_time);
         } else if let Some(image) = &mut self.image_screensaver {
             image.update(delta_time);
+        }
+
+        // Batocera's overlay: the clock, the game info fades of a video
+        if let Some(overlay) = &mut self.overlay {
+            let next_second = overlay.update(delta_time);
+            if self.video_screensaver.is_some() {
+                overlay.update_video(delta_time);
+            } else if let Some(ms) = next_second {
+                // a still slideshow sleeps: wake it when the clock changes
+                power_saver::wake_in(ms);
+            }
         }
     }
 

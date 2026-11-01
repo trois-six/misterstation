@@ -10,7 +10,7 @@ use crate::core::components::test_util::{Recorder, screen};
 use crate::core::components::video_component::tests::TestEnv;
 use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
 
-/// Settings these tests change, restored to ES's defaults on drop.
+/// Settings these tests change, restored to their defaults on drop.
 const TOUCHED: &[(&str, &str)] = &[
     ("ScreenSaverBehavior", "dim"),
     ("ScreenSaverGameInfo", "never"),
@@ -18,6 +18,20 @@ const TOUCHED: &[(&str, &str)] = &[
     ("SlideshowScreenSaverImageFilter", ".png,.jpg"),
     ("SlideshowScreenSaverVideoFilter", ".mp4,.avi"),
     ("SlideshowScreenSaverBackgroundAudioFile", ""),
+    ("ScreenSaverDecorations", "systems"),
+    ("SlideshowScreenSaverVideoDir", ""),
+    ("ScreenSaverDateFormat", "%Y-%m-%d"),
+    ("ScreenSaverTimeFormat", "%H:%M:%S"),
+];
+
+/// Bool settings these tests change, restored to their defaults on drop.
+const TOUCHED_BOOLS: &[(&str, bool)] = &[
+    ("ScreenSaverDateTime", false),
+    ("ScreenSaverMarquee", true),
+    ("SlideshowScreenSaverGameName", true),
+    ("SlideshowScreenSaverCustomVideoSource", false),
+    ("SlideshowScreenSaverVideoRecurse", false),
+    ("StopMusicOnScreenSaver", true),
 ];
 
 /// A temporary home with one "nes" system whose games have media.
@@ -93,6 +107,10 @@ impl Drop for Fixture {
         for (key, value) in TOUCHED {
             settings::set_string(key, value);
         }
+        for (key, value) in TOUCHED_BOOLS {
+            settings::set_bool(key, *value);
+        }
+        set_music_hooks(None);
         settings::set_bool("SlideshowScreenSaverCustomMediaSource", false);
         settings::set_bool("SlideshowScreenSaverRecurse", false);
         settings::set_bool("StretchVideoOnScreenSaver", false);
@@ -187,11 +205,12 @@ fn random_video_fades_and_swaps() {
     assert!(!ss.allow_sleep());
     assert!(power_saver::is_screen_saver_active());
 
-    // game info subtitle: game name, then the system in italics
-    let srt = std::fs::read_to_string(get_title_path()).unwrap();
-    assert!(srt.contains(&game.get_name()));
-    assert!(srt.contains("<i>Nintendo Entertainment System</i>"));
-    assert!(srt.contains("00:00:01,000 --> 00:00:30,000"));
+    // Batocera: the game info is drawn by the screensaver (the game name,
+    // then the system), not written as subtitles for the player
+    let overlay = ss.overlay.as_ref().expect("game info");
+    assert_eq!(overlay.game_text(), Some(game.get_name().as_str()));
+    assert_eq!(overlay.system_text(), Some("Nintendo Entertainment System"));
+    assert!(!std::path::Path::new(&get_title_path()).exists());
 
     // fade out the window, then fade in the video
     ss.update(150);
@@ -414,6 +433,229 @@ fn media_probes_match_the_file_data_getters() {
     index_media(&[], 2, 2, &exit);
     assert_eq!(LAST_INDEX.load(Ordering::SeqCst), 2);
     LAST_INDEX.store(0, Ordering::SeqCst);
+}
+
+/// A 4x4 PNG at `path`.
+fn png(path: &std::path::Path) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))
+        .save(path)
+        .unwrap();
+}
+
+#[test]
+fn the_overlay_is_built_only_when_it_shows_something() {
+    let fx = Fixture::new(&[("a", true, true)]);
+    settings::set_string("ScreenSaverBehavior", "slideshow");
+    settings::set_bool("SlideshowScreenSaverGameName", false);
+    settings::set_string("ScreenSaverDecorations", "none");
+    let mut ss = fx.saver();
+    ss.start_screen_saver(None);
+    assert!(ss.image_screensaver.is_some());
+    assert!(ss.overlay.is_none(), "nothing to draw: no overlay");
+    ss.stop_screen_saver(false);
+
+    // the game info of the slideshow (SHOW GAME INFO)
+    settings::set_bool("SlideshowScreenSaverGameName", true);
+    ss.start_screen_saver(None);
+    let overlay = ss.overlay.as_ref().unwrap();
+    assert_eq!(overlay.game_text(), Some("a"));
+    assert!(!overlay.has_marquee() && !overlay.has_decoration());
+    assert!(overlay.date_time_texts().is_none());
+    assert_eq!(overlay.viewport(), Viewport::screen());
+    ss.stop_screen_saver(false);
+    assert!(ss.overlay.is_none());
+}
+
+#[test]
+fn the_marquee_replaces_the_game_name() {
+    let fx = Fixture::new(&[("a", false, true)]);
+    let rec = Recorder::install(1280, 720);
+    settings::set_string("ScreenSaverBehavior", "slideshow");
+    settings::set_string("ScreenSaverDecorations", "none");
+    let game = fx.system.get_root_folder().get_children()[0].clone();
+    let marquee = format!("{}/a-marquee.png", fx.media_dir);
+    png(std::path::Path::new(&marquee));
+    game.metadata.borrow_mut().set("marquee", marquee);
+    let mut ss = fx.saver();
+    ss.start_screen_saver(None);
+    assert!(ss.overlay.as_ref().unwrap().has_marquee());
+    ss.update(300);
+    ss.update(300);
+    assert_eq!(ss.state(), State::ScreenSaverActive);
+    ss.render_screen_saver();
+    // background, image, marquee (not the name), system name
+    assert_eq!(rec.frame().len(), 4);
+
+    settings::set_bool("ScreenSaverMarquee", false);
+    ss.change_media_item(true);
+    assert!(!ss.overlay.as_ref().unwrap().has_marquee());
+    drop(renderer::deinit());
+}
+
+#[test]
+fn the_clock_shows_the_date_and_time_in_the_chosen_formats() {
+    let fx = Fixture::new(&[("a", false, true)]);
+    settings::set_string("ScreenSaverBehavior", "slideshow");
+    settings::set_bool("ScreenSaverDateTime", true);
+    settings::set_string("ScreenSaverDateFormat", "%Y");
+    settings::set_string("ScreenSaverTimeFormat", "%p");
+    let mut ss = fx.saver();
+    ss.start_screen_saver(None);
+    ss.update(16);
+    let (date, time) = ss.overlay.as_ref().unwrap().date_time_texts().unwrap();
+    assert_eq!(date, chrono::Local::now().format("%Y").to_string());
+    assert!(time == "AM" || time == "PM");
+
+    // the formats, and Batocera's Korean fixes
+    let at = chrono::TimeZone::with_ymd_and_hms(&chrono::Local, 2024, 3, 9, 14, 5, 7).unwrap();
+    use game_overlay::format_date_time as f;
+    assert_eq!(f(&at, "%Y-%m-%d", ""), "2024-03-09");
+    assert_eq!(f(&at, "%d-%m-%Y", ""), "09-03-2024");
+    assert_eq!(f(&at, "%A, %B %d", ""), "Saturday, March 09");
+    assert_eq!(f(&at, "%b %d, %Y", ""), "Mar 09, 2024");
+    assert_eq!(f(&at, "%H:%M:%S", ""), "14:05:07");
+    assert_eq!(f(&at, "%I:%M %p", ""), "02:05 PM");
+    assert_eq!(f(&at, "%p %I:%M", ""), "PM 02:05");
+    assert_eq!(f(&at, "%A, %B %d", "ko_KR"), "Saturday, March 09일");
+    assert_eq!(f(&at, "%b %d, %Y", "ko_KR"), "Mar 09일, 2024년");
+    assert_eq!(f(&at, "%Q", ""), "", "an invalid format shows nothing");
+}
+
+#[test]
+fn decorations_frame_the_media_in_their_viewport() {
+    let fx = Fixture::new(&[("a", false, true)]);
+    // a decoration folder, found by the paths detection
+    let user_es = format!("{}/.emulationstation", file_system_util::get_home_path());
+    std::fs::create_dir_all(&user_es).unwrap();
+    std::fs::write(format!("{user_es}/emulationstation.ini"), "").unwrap();
+    let decorations = format!("{user_es}/decorations");
+    png(std::path::Path::new(&format!(
+        "{decorations}/default/systems/nes.png"
+    )));
+    std::fs::write(
+        format!("{decorations}/default/systems/nes.info"),
+        r#"{"width":1920,"height":1080,"top":0,"left":240,"bottom":0,"right":240}"#,
+    )
+    .unwrap();
+    png(std::path::Path::new(&format!(
+        "{decorations}/zz/default.png"
+    )));
+    assert!(has_decoration_folders());
+
+    let sets = game_overlay::list_decoration_sets();
+    let names: Vec<&str> = sets.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["default", "zz"]);
+    assert!(game_overlay::decoration_image(&sets[0], "nes").ends_with("default/systems/nes.png"));
+    assert!(game_overlay::decoration_image(&sets[0], "snes").is_empty());
+    assert!(game_overlay::decoration_image(&sets[1], "nes").ends_with("zz/default.png"));
+    // "systems" prefers the default set, "random" takes any
+    assert_eq!(
+        game_overlay::pick_decoration_set(&sets, "systems", "nes", 1),
+        Some(0)
+    );
+    assert_eq!(
+        game_overlay::pick_decoration_set(&sets, "random", "nes", 1),
+        Some(1)
+    );
+    assert_eq!(
+        game_overlay::pick_decoration_set(&[], "random", "nes", 1),
+        None
+    );
+
+    settings::set_string("ScreenSaverBehavior", "slideshow");
+    let mut ss = fx.saver();
+    ss.start_screen_saver(None);
+    let overlay = ss.overlay.as_ref().unwrap();
+    assert!(overlay.has_decoration());
+    let vp = overlay.viewport();
+    assert!((vp.x - 160.0).abs() < 0.01 && vp.y == 0.0);
+    assert!((vp.w - 960.0).abs() < 0.01 && (vp.h - 720.0).abs() < 0.01);
+    // the image is fitted in the viewport
+    let image = ss.image_screensaver.as_ref().unwrap();
+    assert_eq!(image.get_position().x, 640.0);
+    assert!(ss.decoration_sets.is_some(), "listed once per session");
+    ss.stop_screen_saver(false);
+    assert!(ss.decoration_sets.is_none());
+
+    // a bad .info keeps the whole screen
+    assert!(game_overlay::info_viewport(b"{", (1280, 720)).is_none());
+    assert!(game_overlay::info_viewport(br#"{"width":0}"#, (1280, 720)).is_none());
+}
+
+#[test]
+fn random_video_plays_custom_videos_and_moves_on_when_one_ends() {
+    let fx = Fixture::new(&[("a", true, true)]);
+    let custom = format!("{}/custom", fx.media_dir);
+    std::fs::create_dir_all(format!("{custom}/sub")).unwrap();
+    std::fs::write(format!("{custom}/one.mp4"), "").unwrap();
+    std::fs::write(format!("{custom}/two.avi"), "").unwrap();
+    std::fs::write(format!("{custom}/notes.txt"), "").unwrap();
+    std::fs::write(format!("{custom}/sub/three.mp4"), "").unwrap();
+    settings::set_string("ScreenSaverBehavior", "random video");
+    settings::set_bool("SlideshowScreenSaverCustomVideoSource", true);
+    settings::set_string("SlideshowScreenSaverVideoDir", &custom);
+    let mut ss = fx.saver();
+    ss.start_screen_saver(None);
+    assert!(ss.get_current_game().is_none(), "not tied to the game list");
+    assert!(ss.video_screensaver.is_some());
+    // listed once: two videos, one being shown
+    assert_eq!(ss.custom_video_files.len(), 1);
+
+    // the end of a video shows the next one
+    ss.update(10);
+    ss.video_ended.set(true);
+    ss.update(10);
+    assert!(ss.custom_video_files.is_empty());
+    assert!(ss.video_screensaver.is_some());
+    assert_eq!(ss.state(), State::ScreenSaverActive);
+    ss.stop_screen_saver(false);
+
+    // recursive
+    settings::set_bool("SlideshowScreenSaverVideoRecurse", true);
+    ss.start_screen_saver(None);
+    assert_eq!(ss.custom_video_files.len(), 2);
+    ss.stop_screen_saver(false);
+    assert!(ss.custom_video_files.is_empty());
+
+    // a missing folder: black
+    settings::set_string("SlideshowScreenSaverVideoDir", "/nonexistent/videos");
+    ss.start_screen_saver(None);
+    assert!(ss.video_screensaver.is_none());
+    assert_eq!(ss.state(), State::ScreenSaverActive);
+}
+
+thread_local! {
+    static MUSIC: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[test]
+fn music_stops_while_the_screensaver_runs() {
+    let fx = Fixture::new(&[("a", true, false), ("b", true, false)]);
+    set_music_hooks(Some(MusicHooks {
+        stop: || MUSIC.with(|m| m.borrow_mut().push("stop")),
+        restore: || MUSIC.with(|m| m.borrow_mut().push("restore")),
+    }));
+    let take = || MUSIC.with(|m| std::mem::take(&mut *m.borrow_mut()));
+    for behavior in ["dim", "random video"] {
+        settings::set_string("ScreenSaverBehavior", behavior);
+        let mut ss = fx.saver();
+        ss.start_screen_saver(None);
+        assert_eq!(take(), ["stop"]);
+        // changing media leaves the music alone
+        ss.change_media_item(true);
+        assert!(take().is_empty());
+        ss.stop_screen_saver(false);
+        assert_eq!(take(), ["restore"]);
+        // stopping again (inactive) does nothing
+        ss.stop_screen_saver(false);
+        assert!(take().is_empty());
+    }
+    settings::set_bool("StopMusicOnScreenSaver", false);
+    let mut ss = fx.saver();
+    ss.start_screen_saver(None);
+    ss.stop_screen_saver(false);
+    assert!(take().is_empty());
 }
 
 #[test]
