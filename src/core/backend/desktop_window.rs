@@ -210,7 +210,7 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
             ..WindowOptions::default()
         },
     )
-    .map_err(|e| format!("Error creating window!\n\t{e}"))?;
+    .map_err(|e| format!("Error creating window!\n\t{e:?}"))?;
     // ES paces itself; don't let minifb sleep in update().
     window.set_target_fps(0);
     let chars = Rc::new(RefCell::new(Vec::new()));
