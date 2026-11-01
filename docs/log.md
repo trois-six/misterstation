@@ -1,6 +1,11 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [native MiSTer system integration study](/research/mister-system.md).
+* **Update**: Porting notes of every area gain an "ES bugs fixed" section (core utilities, resources, input, theme, audio, video, CEC; components, lists, GUIs, app components, views; data model, collections, scrapers, gamelist and main menus, main program); the quirks that were bugs left the preserved quirks.
+* **Update**: [Reference notes](/es-reference.md): ES bugs fixed are documented deviations; the settings comparison now really loads each file.
+* **Update**: [Porting backlog](/porting/follow-ups.md): bug-or-quirk candidates to decide, and other follow-ups from the bug triage.
+* **Update**: [MiSTer FPGA](/MISTER.md) and [MiSTer notes](/porting/mister.md): reboot and power-off through BusyBox init; MGL files written atomically.
 * **Update**: [Porting backlog](/porting/follow-ups.md): the development window now keeps every key event.
 * **Update**: [Quickstart](/quickstart.md): the "no systems" message and the demo launcher.
 * **Update**: [Architecture](/ARCHITECTURE.md) porting rules: ES bugs are fixed, not copied; ES quirks are kept.
