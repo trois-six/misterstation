@@ -36,7 +36,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use log::{debug, error};
 
 use crate::app::mister::command::{Command, CommandWriter, Volume};
-use crate::app::mister::{framebuffer, paths};
+use crate::app::mister::framebuffer;
 use crate::core::settings;
 use crate::core::test_lock;
 
@@ -228,7 +228,18 @@ impl VolumeControl {
         //initialize audio mixer interface
         if framebuffer::is_mister() {
             if self.mister.is_none() {
-                let path = format!("{}/{MISTER_VOLUME_DAT}", paths::MEDIA_FAT);
+                // Main keeps its config under its root folder, which is the
+                // USB drive when `device.bin` selects USB storage
+                #[cfg(feature = "mister-system")]
+                let path = crate::app::mister::system::main_root_dir(
+                    &crate::app::mister::system::Roots::system(),
+                )
+                .join(MISTER_VOLUME_DAT);
+                #[cfg(not(feature = "mister-system"))]
+                let path = format!(
+                    "{}/{MISTER_VOLUME_DAT}",
+                    crate::app::mister::paths::MEDIA_FAT
+                );
                 // Main's default vol_att is 0 (loudest, not muted)
                 let vol_att = std::fs::read(&path)
                     .ok()
