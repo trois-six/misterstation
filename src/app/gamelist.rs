@@ -20,8 +20,10 @@
 //! [`save_to_gamelist_recovery`]). A dot-file listed in a gamelist is
 //! loaded hidden. The gamelist tools are explicit actions: packing
 //! ([`pack_gamelist`], run by UPDATE GAMELISTS through
-//! [`UpdateGamelists`]) and cleaning with removal of unused media
-//! ([`cleanup_gamelist`]).
+//! [`UpdateGamelists`]), cleaning with removal of unused media
+//! ([`cleanup_gamelist`]), resetting the play statistics
+//! ([`reset_gamelist_usage_data`]) and saving redetected languages and
+//! regions ([`redetect_languages_and_regions`]).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
@@ -821,7 +823,8 @@ fn replay_gamelist_recovery(system: &SystemDataRef, xmlpath: &str) {
 // Gamelist tools (Batocera) ------------------------------------------------------
 //
 // Explicit actions: UPDATE GAMELISTS packs the gamelists while the systems
-// reload, and the developer menu cleans them. Nothing here runs, reads or
+// reload, and the developer menu cleans them, resets the play statistics
+// and redetects the languages and regions. Nothing here runs, reads or
 // allocates until one of them is called; their file checks bypass the
 // `exists` cache (they are about files that changed on disk).
 
@@ -973,6 +976,15 @@ fn save_tool_gamelist(system: &SystemData, doc: &Document) -> bool {
         }
     }
     true
+}
+
+/// Saves a change made to many games at once: right away (one gamelist
+/// write instead of a recovery entry per game), unless the gamelists are
+/// never saved.
+fn save_bulk_change(system: &SystemData) {
+    if settings::get_string("SaveGamelistsMode") != "never" {
+        update_gamelist(system);
+    }
 }
 
 /// Batocera's `packGamelist(system)`: removes from `system`'s gamelist the
@@ -1477,6 +1489,96 @@ pub fn cleanup_gamelist(system: &SystemDataRef) -> GamelistCleanup {
         result.gamelist_written = save_tool_gamelist(system, &doc);
     }
     result
+}
+
+/// The default value of `key` in `md`.
+fn default_value(md: &MetaDataList, key: &str) -> &'static str {
+    md.get_mdd()
+        .iter()
+        .chain(md.get_sparse_mdd().iter().copied())
+        .find(|d| d.key == key)
+        .map_or("", |d| d.default_value.as_str())
+}
+
+/// Batocera's `resetGamelistUsageData(system)` (RESET GAMELISTS USAGE
+/// DATA): sets the play time, play count and last played date of every
+/// game of `system` back to their defaults, then saves the gamelist (see
+/// [`save_bulk_change`]). Returns the number of games changed; only those
+/// are marked changed (Batocera rewrites every entry).
+///
+/// Cost: one pass over the games in memory, one gamelist write if any
+/// game had statistics.
+pub fn reset_gamelist_usage_data(system: &SystemData) -> usize {
+    if !system.is_game_system() || system.is_collection() {
+        return 0;
+    }
+    let Some(root_folder) = system.root_folder_opt() else {
+        log::error!(
+            "resetGamelistUsageData : Found no root folder for system \"{}\"!",
+            system.get_name()
+        );
+        return 0;
+    };
+
+    let mut changed = 0;
+    for game in root_folder.get_files_recursive(FileType::Game.mask(), false) {
+        let mut md = game.metadata.borrow_mut();
+        let mut reset = false;
+        for key in ["gametime", "playcount", "lastplayed"] {
+            let default = default_value(&md, key);
+            if md.get(key) != default {
+                md.set(key, default);
+                reset = true;
+            }
+        }
+        changed += usize::from(reset);
+    }
+
+    if changed > 0 {
+        save_bulk_change(system);
+    }
+    changed
+}
+
+/// REDETECT ALL GAMES' LANG/REGION, for `system`: runs `detect` (the
+/// detection from the file name, overwriting, `FileData`'s) on each of
+/// its games and saves the gamelist when a language or region changed
+/// (see [`save_bulk_change`]). Returns the number of games changed; a
+/// game whose values did not change is not marked changed.
+///
+/// Cost: one pass over the games in memory plus `detect`'s, one gamelist
+/// write if anything changed.
+pub fn redetect_languages_and_regions(
+    system: &SystemData,
+    mut detect: impl FnMut(&FileDataRef),
+) -> usize {
+    if !system.is_game_system() || system.is_collection() {
+        return 0;
+    }
+    let Some(root_folder) = system.root_folder_opt() else {
+        return 0;
+    };
+
+    let snapshot = |game: &FileData| {
+        let md = game.metadata.borrow();
+        (md.get("lang").to_owned(), md.get("region").to_owned())
+    };
+    let mut changed = 0;
+    for game in root_folder.get_files_recursive(FileType::Game.mask(), false) {
+        let before = snapshot(&game);
+        let was_changed = game.metadata.borrow().was_changed();
+        detect(&game);
+        if snapshot(&game) != before {
+            changed += 1;
+        } else if !was_changed {
+            game.metadata.borrow_mut().reset_changed_flag();
+        }
+    }
+
+    if changed > 0 {
+        save_bulk_change(system);
+    }
+    changed
 }
 
 /// The pending writes, whatever a panicking writer left.
@@ -2072,6 +2174,59 @@ mod tests {
         let result = cleanup_gamelist(&system);
         assert_eq!(result.deleted_files, 0);
         assert!(fs::exists(format!("{r}/images/a-image.png")).unwrap());
+    }
+
+    #[test]
+    fn reset_usage_data_resets_only_played_games() {
+        let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+            \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\t\t<genre>x</genre>\n\t</game>\n\
+            \t<game>\n\t\t<path>./b.nes</path>\n\t\t<name>B</name>\n\t\t<playcount>2</playcount>\n\
+            \t\t<lastplayed>20201024T201500</lastplayed>\n\t\t<gametime>120</gametime>\n\t</game>\n\
+            </gameList>\n";
+        let env = setup(Some(gamelist));
+        let system = env.system();
+        settings::set_string("SaveGamelistsMode", "never");
+        assert_eq!(reset_gamelist_usage_data(&system), 1);
+        assert_eq!(env.gamelist(), gamelist);
+        assert!(!file(&system, "a.nes").metadata.borrow().was_changed());
+        let b = file(&system, "b.nes");
+        assert!(b.metadata.borrow().was_changed());
+        assert_eq!(b.metadata.borrow().get("playcount"), "0");
+        assert_eq!(b.metadata.borrow().get("gametime"), "0");
+
+        settings::set_string("SaveGamelistsMode", "on exit");
+        b.metadata.borrow_mut().set("playcount", "1");
+        assert_eq!(reset_gamelist_usage_data(&system), 1);
+        assert_eq!(
+            env.gamelist(),
+            "<?xml version=\"1.0\"?>\n<gameList>\n\
+             \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\t\t<genre>x</genre>\n\t</game>\n\
+             \t<game>\n\t\t<path>./b.nes</path>\n\t\t<name>B</name>\n\t</game>\n\
+             </gameList>\n"
+        );
+        assert_eq!(reset_gamelist_usage_data(&system), 0);
+    }
+
+    #[test]
+    fn redetected_languages_and_regions_are_saved() {
+        let env = setup(Some(ES_ONLY));
+        let system = env.system();
+        let changed = redetect_languages_and_regions(&system, |game| {
+            let mut md = game.metadata.borrow_mut();
+            // the detection sets what it finds, changed or not
+            md.set(
+                "region",
+                if game.get_path().ends_with("a.nes") {
+                    "eu"
+                } else {
+                    ""
+                },
+            );
+        });
+        assert_eq!(changed, 1);
+        assert!(env.gamelist().contains("<region>eu</region>"));
+        assert!(!file(&system, "b.nes").metadata.borrow().was_changed());
+        assert_eq!(redetect_languages_and_regions(&system, |_| {}), 0);
     }
 
     #[test]
