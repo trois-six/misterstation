@@ -1,11 +1,18 @@
 ---
 type: Porting Notes
 title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and collection options)
-description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept and the deliberate differences.
-tags: [porting, es-app, guis, menu, settings, screensaver, collections]
+description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
+tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
 sources:
+  - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
+  - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
+  - { id: b-log, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Log.cpp, title: "Batocera Log.cpp" }
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: app-data, resource: /porting/app-data.md, title: "Data model porting notes" }
+  - { id: batocera-theme, resource: /porting/batocera-theme.md, title: "Batocera theme dialect porting notes" }
   - { id: es-menu, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiMenu.cpp, title: GuiMenu.cpp }
   - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiSettings.cpp, title: GuiSettings.cpp }
   - { id: es-ss-options, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiScreensaverOptions.cpp, title: GuiScreensaverOptions.cpp }
@@ -185,6 +192,250 @@ build --no-default-features`, `cargo test` (also with `--features
 omxplayer` for these modules), `cargo clippy --all-targets -- -D warnings`,
 the armv7 musl `cargo zigbuild` and `scripts/test-arm.sh` pass.
 
+## Batocera's main menu additions
+
+Batocera features M1-M5, M9, M10, M13-M15, M17-M20, M22, M26, M27,
+D20-D22, F12, U1, U3, AU8, T5 and the gamelist tools[^features],
+re-implemented from Batocera's behavior[^b-menu], with Batocera's behavior
+by default[^decisions]. ES's menus keep their look, their entries and their
+order: Batocera's entries are added next to ES's, never moved, and built
+with the GuiSettings framework[^batocera-menus].
+
+### Where each addition is
+
+| Feature | Menu | Entry | Setting / action |
+|---|---|---|---|
+| M1 | every main menu entry | the theme's `menuIcons` icon before the label (`iconScraper`, `iconSound`, `iconUI`, `iconAdvanced`, `iconSystem`, `iconControllers`, `iconQuit`...) | none with RetroPie themes |
+| M3, U1 | main menu, Kid and Kiosk modes | INFORMATION (hook), UNLOCK USER INTERFACE MODE after ES's SOUND SETTINGS | passkey box |
+| M4 | `gui_menu::open_quick_access_menu()` (SELECT on the system view[^b-systemview]) | QUICK ACCESS: music rows (hook), LAUNCH SCREENSAVER, VIEW USER MANUAL (hook), then the quit entries | SELECT closes |
+| M5 | QUIT (and QUICK ACCESS) | FAST SHUTDOWN SYSTEM, "REALLY SHUTDOWN WITHOUT SAVING METADATA?" | `IgnoreGamelist` then shutdown |
+| M6, M8, M16, M21, M23 | UI SETTINGS, after ES's rows | GAME LAUNCH TRANSITION, GAME MEDIAS DURING FAST SCROLLING, PRELOAD UI ELEMENTS ON BOOT, QUICK JUMP LETTER, ACCESS GAME OPTIONS WITH NORTH BUTTON | `GameTransitionStyle`, `ScrollLoadMedias`, `PreloadUI`, `QuickJumpLetter`, `GameOptionsAtNorth` (read by the views, agents 2a/2b) |
+| M7 | UI SETTINGS > TRANSITION STYLE | adds "fade & slide" and "auto" after ES's values | `TransitionStyle` |
+| M9 | OTHER SETTINGS | VSYNC | `VSync`, reboot required |
+| M10 | OTHER SETTINGS (GPU renderers) | ANTI-ALIASING (MSAA): DISABLED, 2X, 4X | `AntiAliasing`, reboot required |
+| M13 | OTHER SETTINGS | LOG LEVEL: default, disabled, warning, error, debug | `LogLevel` (`""` for default), applied at once |
+| M14 | OTHER SETTINGS | CLEAR CACHES | empties `<user>/tmp` and `<user>/pdftmp`, reloads the games |
+| M15 | OTHER SETTINGS > VRAM LIMIT | ES's slider, 40 to 1000 Mb (ES: 0) | `MaxVRAM` |
+| M17-M20 | OTHER SETTINGS, optimizations | PRELOAD METADATA MEDIA ON BOOT, DIRECTORY DEPTH TO INDEX (UNLIMITED, 1-10), THREADED LOADING, ASYNC IMAGE LOADING, OPTIMIZE IMAGES VRAM USE, OPTIMIZE VIDEO VRAM USAGE, USE FILESYSTEM CACHE | `PreloadMedias`, `IndexDirectoryDepth` (reloads the games), `ThreadedLoading`, `AsyncImages`, `OptimizeVRAM`, `OptimizeVideo`, `UseFileCache` (resets the caches) |
+| M22 | OTHER SETTINGS (not on a MiSTer, where the frame buffer goes to the core) | HIDE EMULATIONSTATION WHEN RUNNING A GAME | `HideWindow` |
+| M26 | UI SETTINGS > GAMELIST VIEW STYLE | ES's values, or "automatic" and the theme's views (custom views with their display names) when the theme has custom views | `GamelistViewStyle` |
+| M27 | UI SETTINGS, after THEME SET (themes with options or a grid view) | THEME CONFIGURATION | see below |
+| D20, D22, F12 | OTHER SETTINGS, UI SETTINGS | ES's PARSE GAMESLISTS ONLY, SAVE METADATA (on exit / always / never) and ENABLE FILTERS rows | unchanged |
+| D21, tools | OTHER SETTINGS, tools | UPDATE GAMELISTS, CLEAN GAMELISTS & REMOVE UNUSED MEDIA, RESET GAMELISTS USAGE DATA, RESET FILE EXTENSIONS, REDETECT ALL GAMES' LANG/REGION | see below |
+| E10 | OTHER SETTINGS, tools (when set); `gui_menu::add_startup_game_switch` for game menus | STOP LAUNCHING THIS GAME AT STARTUP (`<game> [<folder>]`); LAUNCH THIS GAME AT STARTUP | `file_data::clear_startup_game` / `set_startup_game`, settings file saved |
+| AU8 | SOUND SETTINGS > SYSTEM VOLUME | the volume follows the slider while it moves | `audio.volume` (system configuration) saved on close |
+| T5 | UI SETTINGS | LANGUAGE (REGION): native names | `system.language` (`Language`), views reloaded |
+| U3 | | "Basic" UI mode | not added (decision) |
+
+OTHER SETTINGS is ES's counterpart of Batocera's FRONTEND DEVELOPER
+OPTIONS: Batocera's rows follow ES's, under the group headers VIDEO
+OPTIONS, TOOLS, USER INTERFACE and OPTIMIZATIONS (invisible with RetroPie
+themes, which do not style groups).
+
+### Hooks of later features (`menu_stubs`)
+
+`app::guis::menu_stubs` holds one function per entry of a later feature
+(Batocera waves 3 and 4, MiSTer system menus); `gui_menu.rs` gives each
+its place, label and order and asks the hook when building the menu. A
+feature fills in its hooks there and never edits `gui_menu.rs` (or its
+tests, which derive the expected entries from the hooks).
+
+| Kind | Signature | Empty (default) | Filled |
+|---|---|---|---|
+| Entry | `fn() -> Option<MenuAction>` (`MenuAction = fn()`) | `None`: entry hidden | `Some(open)`: entry shown, A runs `open` |
+| Rows | `fn(&mut GuiSettings, &MenuFlagsRef)` | adds nothing | adds rows (and save functions) at the reserved place; sets `MenuFlags` (`reboot`, `exit_reboot`, `reload_all`, `reload_games`) for the menu to act on when it closes |
+| State | `fn() -> bool`, `fn()` | "not running", nothing | the feature's answer |
+
+| Hook | Place | Feature (wave) |
+|---|---|---|
+| `retro_achievements` | main menu, first, every UI mode | RetroAchievements (3j) |
+| `game_settings` | main menu, after UI SETTINGS | emulators and options (2f) |
+| `controllers_settings` | main menu, after CONFIGURE INPUT | input (3f) |
+| `updates_and_downloads` | main menu, before QUIT | content (3l) |
+| `system_information` | Kid / Kiosk main menu, SYSTEM SETTINGS | system information (4) |
+| `scraper_settings_rows` | SCRAPER, before SCRAPE NOW | scrapers (3a, 3c) |
+| `sound_settings_rows` | SOUND SETTINGS, last | music (3d) |
+| `ui_display_rows` | UI SETTINGS, last | overlays (3e) |
+| `video_options_rows` | OTHER SETTINGS, video options | overlays (3e: FPS LIMIT...) |
+| `web_api_rows` | OTHER SETTINGS, tools | web API (3k: ENABLE PUBLIC WEB API ACCESS) |
+| `find_achievement_games` | OTHER SETTINGS, tools | RetroAchievements (3j) |
+| `scripting_rows` | OTHER SETTINGS, tools | scripting (3h) |
+| `input_options_rows` | OTHER SETTINGS, user interface | input (3f) |
+| `screensaver_video_rows` | OTHER SETTINGS, user interface | screensaver and video (3g) |
+| `save_states_rows` | OTHER SETTINGS, user interface | save states (3i) |
+| `quick_access_music_rows` | QUICK ACCESS, first | music (3d) |
+| `user_manual` | QUICK ACCESS | viewers (3i) |
+| `scraper_is_running`, `stop_scraper` | UPDATE GAMELISTS, GAME COLLECTION SETTINGS | threaded scraper (3c) |
+| `mister_network`, `mister_bluetooth`, `mister_controllers`, `mister_services`, `mister_security`, `mister_storage`, `mister_video_audio`, `mister_date_time`, `mister_updates` (`MISTER_SYSTEM_ENTRIES`) | SYSTEM SETTINGS | MiSTer system menus (4) |
+
+SYSTEM SETTINGS (main menu, before QUIT) is shown when
+`mister::system::enabled()` (MiSTer mode with `MiSTerSystemMenus`,
+feature `mister-system`; always false without the feature) and one of its
+entries is filled in.
+
+### Closing a menu: reboot and reloads
+
+Each menu with Batocera rows registers a last save function acting on its
+`MenuFlags` (Batocera's `onFinalize` reading the menu variables). It runs
+when the menu closes with B, BACK or START (ES's destructor path), after
+every row saved: `window::reboot_required(exit_reboot)` (the "REBOOT
+REQUIRED" toast, or quitting with `--exit-on-reboot-required`), then the
+games reloaded (`reload_games`) or the views (`reload_all`). The flags are
+cleared once acted on, so SCRAPE NOW (which saves early) does not act
+twice.
+
+ES's "Files sorted" info popup (IGNORE ARTICLES) is now a toast
+(`window::display_notification_message`, 4 s), stacked with the others.
+
+### Gamelist tools
+
+Built on `gamelist`'s tools[^app-data]:
+
+* UPDATE GAMELISTS (`gui_menu::update_game_lists(confirm)`, also for the
+  collection menu): while the background scraper runs, "SCRAPER IS
+  RUNNING. DO YOU WANT TO STOP IT?" (YES stops it), while the hasher runs,
+  "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"; otherwise "REALLY
+  UPDATE GAMELISTS?", then the `update-gamelists` event and every game
+  reloaded with the gamelists checked (`reload_all_games(true)`).
+* CLEAN GAMELISTS & REMOVE UNUSED MEDIA ("ARE YOU SURE?"): each game
+  system cleaned (`gamelist::cleanup_gamelist`) under a "Cleaning:
+  <system>" progress screen.
+* RESET GAMELISTS USAGE DATA ("ARE YOU SURE?"): same progress, then the
+  games reloaded.
+* RESET FILE EXTENSIONS: every `<system>.HiddenExt` removed, settings
+  saved, games reloaded.
+* REDETECT ALL GAMES' LANG/REGION: a "PLEASE WAIT" `GuiLoading`. The games
+  live on the UI thread (`Rc`), so the popup's background call hands the
+  systems one at a time to the UI thread (`UiThread::post`), which
+  redetects one system per frame while the popup animates; each system's
+  gamelist is saved by the tool.
+* GAME COLLECTION SETTINGS opens "THIS FUNCTION IS DISABLED WHILE THE
+  SCRAPER IS RUNNING" while the scraper or the hasher runs.
+
+The games reload (`ViewController::reloadAllGames`) is the view
+controller's (wave 2b); until it exists, `gui_menu::ext::reload_all_games`
+rebuilds the views from the games in memory.
+
+### Theme configuration (`gui_theme_configuration`)
+
+Built on the theme dialect's subsets and custom views[^batocera-theme].
+
+
+* THEME CONFIGURATION (`open_theme_configuration(theme_set)`): refused
+  with "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION" when
+  the THEME SET row is not the applied theme. DEFAULT GRID SIZE (themes
+  with a grid view), the theme's options (theme-wide ones first, then
+  those applying to views, described with the views' names), RESET
+  CUSTOMIZATIONS. A value equal to the option's first entry is not stored.
+  Changes update the systems list and reload every view.
+* VIEW CUSTOMIZATION (`open_view_customization(system, view)`, for the
+  game list options menu): the options applying to the view (stored as
+  `subset.<theme folder>.<option>`, empty when equal to the global
+  choice), the grid size (`<system>.gridSize`), then per-system overrides
+  (AUTO, YES / NO...) of SHOW FAVORITES ON TOP, SHOW HIDDEN FILES,
+  DIRECTORY DEPTH TO INDEX, SHOW FOLDERS, SHOW '..' PARENT FOLDER, the
+  icons, SHOW FILENAMES INSTEAD (described with the global value), and
+  FILE EXTENSIONS. Changes reload the system's view, or the games when the
+  files shown changed.
+* Theme switch (THEME SET): the old theme's choices are written to
+  `<user>/themesettings/<theme>.cfg` (`name=value` records ended by `\r`,
+  Batocera's format), the choices reset (theme options, `subset.*`,
+  `DefaultGridSize`, `GamelistViewStyle`, each system's `defaultView` and
+  `gridSize`), and the new theme's file read back.
+* Grid sizes are stored like Batocera's `Vector2f::toString` without
+  decimals (`"5 3"`).
+
+### Cost on the DE10-Nano (estimates)
+
+| Item | When used | When unused |
+|---|---|---|
+| Hooks | one call each when a menu is built (< 1 us) | nothing loaded |
+| Menu icons | one image per entry with a Batocera theme defining `menuIcons` | one lookup in the menu theme (built once per theme) |
+| SYSTEM SETTINGS check | one setting read and the MiSTer check, once per main menu | idem |
+| Live volume | one mixer write per slider step | none |
+| Menu flags | one cell per flag per menu | none |
+| Gamelist tools | see `gamelist`'s costs; REDETECT: one system per frame on the UI thread | nothing |
+| CLEAR CACHES | one directory walk and removals | nothing |
+| Theme memory | one small file written and one read per theme switch | nothing |
+| Theme configuration | the menu's rows, built when opened | nothing |
+
+### Main menu screen comparison
+
+With the default settings and a RetroPie theme (carbon), the main menu is
+ES's: no hook is filled in, RetroPie themes have no menu icons, and
+SYSTEM SETTINGS needs the MiSTer mode and its option. The recorded
+baseline of `scripts/compare-screens.sh menu` holds. Expected differences
+with ES, by design: the Kid and Kiosk main menus (UNLOCK USER INTERFACE
+MODE, INFORMATION once filled in), the entries of filled-in hooks, menu
+icons of Batocera themes, the QUIT menu's FAST SHUTDOWN SYSTEM row, and
+the rows added to the submenus.
+
+### Deliberate differences with Batocera
+
+| Item | Batocera | Rust | Why |
+|---|---|---|---|
+| Main menu structure | GAME SETTINGS, CONTROLLER & BLUETOOTH, USER INTERFACE, SOUND, NETWORK, SCRAPER, UPDATES, SYSTEM SETTINGS | ES's entries, Batocera's added next to them | ES's menus are kept |
+| Kid / Kiosk main menu | INFORMATION, UNLOCK, QUIT | ES's SOUND SETTINGS kept before them | additions only |
+| Developer options | FRONTEND DEVELOPER OPTIONS in SYSTEM SETTINGS | appended to ES's OTHER SETTINGS | ES has no system settings menu |
+| Main menu footer | the version in the button area, product name | ES's "EMULATIONSTATION V..." under the menu | ES's look (M1) |
+| LOG LEVEL "default" | errors only[^b-log] | ES's level (info, debug with `--debug`) | the startup level is ES's |
+| VSYNC | applied at once (`setSwapInterval`) | reboot required | the renderers set the swap interval at startup |
+| GAMELIST VIEW STYLE with a theme configuration | only in THEME CONFIGURATION | always in UI SETTINGS (not in THEME CONFIGURATION) | ES's row kept; one row per setting |
+| UI SETTINGS rows untouched | saved again | GAMELIST VIEW STYLE saved only when changed | THEME CONFIGURATION's reset is not undone |
+| Theme switch | stores an empty `GamelistViewStyle` | `automatic` | ES's default, no empty value written |
+| Reopening the main menu after a theme or language change | `delete GuiMenu; new GuiMenu` | not done | the icons are read when the menu opens next |
+| VIEW CUSTOMIZATION reload | system theme, filters, system view theme, game list view | game list view with its theme | the system view theme belongs to the view controller |
+| RTL language names | shaped by `Font::processRTLText` | shown as stored | no bidirectional layout |
+| CLEAR CACHES | creates the folders it empties | skips missing folders | no work when unused |
+| Gamelist tools | every system, collections included | game systems only | collections have no gamelist |
+| LAUNCH SCREENSAVER | `postToUiThread` | deferred after the menu closes | same timing |
+| Plane mode, support file, disk format, overscan, RetroArch menu driver, PS3 controllers, Kodi | ApiSystem scripts | not added | Batocera system scripts (class B) or later waves |
+
+### Batocera bugs fixed
+
+| Batocera | Symptom | Fix |
+|---|---|---|
+| LANGUAGE (REGION) with a value not in the list | nothing selected; saving reads an empty selection | the value is added and selected |
+| `loadSubsetSettings` | only `\r` ends a record (a file edited by hand with new lines is one record) | `\r` and new lines |
+| REDETECT ALL GAMES' LANG/REGION | the game data is changed from a background thread | changed on the UI thread, one system per frame |
+
+### Changes needed outside these files
+
+* `core::settings`: `VSync` is on ES's "don't save" list (it is ES's
+  `--vsync` option), so the VSYNC row does not persist across restarts;
+  Batocera saves it. Remove `VSync` from `SETTINGS_DONT_SAVE` or keep the
+  menu's value under another key (owner's decision).
+* Startup (`es_main` or `volume_control`): set the system volume from the
+  `audio.volume` system configuration key when it is set (AU8).
+* `core::log` / `es_main`: apply `LogLevel` at startup (Batocera's
+  `Log::init`; `apply_log_level` in `gui_menu.rs` gives the mapping).
+* View controller (2b): `reload_all_games(delete_current_gui,
+  update_gamelists)` (Batocera's `reloadAllGames`, with a
+  `gamelist::UpdateGamelists` guard when `update_gamelists`); then
+  `gui_menu::ext::reload_all_games` calls it. The view selection reads
+  `GamelistViewStyle` with custom views, `<system>.defaultView` and
+  `<system>.gridSize`, `DefaultGridSize`.
+* System view (2b): SELECT opens `gui_menu::open_quick_access_menu()`
+  (Batocera's `SystemView::input`).
+* Game list options (2d): VIEW CUSTOMIZATION entry calling
+  `gui_theme_configuration::open_view_customization(system, view_name)`;
+  game options: `gui_menu::add_startup_game_switch(s, game)`.
+* Collection menu (2f): UPDATE GAMELISTS calling
+  `gui_menu::update_game_lists(true)`.
+
+### Verification
+
+Unit tests (`gui_menu.rs`, `gui_menu/batocera_tests.rs`,
+`gui_theme_configuration/tests.rs`) cover: the main menu entries in each
+mode derived from the hooks, the unlock box (passkey, B kept for the
+passkey, BACK), FAST SHUTDOWN, QUICK ACCESS (rows, centering, LAUNCH
+SCREENSAVER), the live and persisted volume, the reboot and reload flags,
+LOG LEVEL, UPDATE GAMELISTS' confirmation, RESET FILE EXTENSIONS, CLEAN and
+RESET USAGE progress, REDETECT in its loading popup, CLEAR CACHES, the
+startup game entries, SYSTEM SETTINGS, the "Files sorted" toast, the view
+style values, grid sizes, the per-theme memory file and reset, and the
+THEME CONFIGURATION and VIEW CUSTOMIZATION menus with a Batocera theme.
+
 [^es-menu]: GuiMenu.cpp
 [^es-ss-video]: GuiVideoScreensaverOptions.cpp
 [^es-ss-general]: GuiGeneralScreensaverOptions.cpp
@@ -192,3 +443,10 @@ the armv7 musl `cargo zigbuild` and `scripts/test-arm.sh` pass.
 [^es-random]: GuiRandomCollectionOptions.cpp
 [^es-main]: main.cpp
 [^batocera-menus]: Settings-menu framework and file browser porting notes
+[^b-menu]: Batocera GuiMenu.cpp
+[^features]: Inventory of Batocera EmulationStation features
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^app-data]: Data model porting notes
+[^b-systemview]: Batocera SystemView.cpp
+[^b-log]: Batocera Log.cpp
+[^batocera-theme]: Batocera theme dialect porting notes
