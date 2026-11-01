@@ -4,7 +4,7 @@ title: Quickstart — Build and Run MiSTerStation
 description: How to build MiSTerStation for a PC, a GPU board or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
 tags: [misterstation, quickstart, build, install]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:30:00Z }
 sources:
   - id: mister
     resource: /MISTER.md
@@ -53,6 +53,15 @@ gamelists, themes), and accepts ES's command-line options.
 | Window, software renderer | `misterstation --windowed --resolution 1280 720` |
 | Window, OpenGL | `misterstation --video sdl --renderer gl --windowed` |
 | Full screen on a framebuffer | `misterstation --video fbdev --renderer software` |
+| Demo home, in a window | `scripts/run-demo.sh` |
+
+Like ES, MiSTerStation shows "We can't find any systems!" until
+`es_systems.cfg` lists at least one system whose `<path>` holds a file
+with one of its extensions; on the first start it writes ES's example
+file, whose NES system points to `~/roms/nes`. To try it without setting
+up ROMs, `scripts/run-demo.sh` runs it on a temporary home with two
+systems, fake ROMs, a gamelist and the carbon theme (fetched by
+`scripts/build-es-reference.sh`), leaving `~/.emulationstation` alone.
 
 # Install on a MiSTer
 

@@ -1,6 +1,8 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Update**: [Quickstart](/quickstart.md): the "no systems" message and the demo launcher.
+* **Update**: [Architecture](/ARCHITECTURE.md) porting rules: ES bugs are fixed, not copied; ES quirks are kept.
 * **Update**: Documented the test lock for process-wide state in [Development](/development.md).
 * **Update**: Added screen comparisons with the reference ES to the [reference notes](/es-reference.md) and their findings to the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [views porting notes](/porting/app-views.md); every ES module is ported (features, roadmap and quickstart updated).
