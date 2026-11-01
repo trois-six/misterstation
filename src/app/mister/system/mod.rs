@@ -48,6 +48,7 @@ pub mod root_rw;
 pub mod security;
 pub mod services;
 pub mod worker;
+pub mod wpa;
 
 use std::io;
 use std::os::unix::fs::MetadataExt;

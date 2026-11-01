@@ -1,0 +1,4 @@
+network id / ssid / bssid / flags
+0	Home	any	[CURRENT]
+1	Office	any	[DISABLED]
+2	tab\there	any	[TEMP-DISABLED]

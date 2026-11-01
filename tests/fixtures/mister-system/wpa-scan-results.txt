@@ -1,0 +1,8 @@
+bssid / frequency / signal level / flags / ssid
+a0:b1:c2:d3:e4:f5	5180	-48	[WPA2-PSK+SAE-CCMP][ESS]	Home
+a0:b1:c2:d3:e4:f6	2437	-61	[WPA2-PSK+SAE-CCMP][WPS][ESS]	Home
+3c:84:6a:11:22:33	2412	-67	[ESS]	Caf\xc3\xa9 \"Wi-Fi\"
+3c:84:6a:11:22:34	2412	-70	[WPA2-PSK-CCMP][ESS]	\x00\x00\x00\x00\x00\x00
+00:11:32:aa:bb:cc	5500	-72	[WPA2-EAP-CCMP][ESS]	Office
+00:11:32:aa:bb:cd	5745	-80	[WPA2-SAE-CCMP][ESS]	WPA3 only
+f8:1a:67:01:02:03	2462	-88	[WEP][ESS]	Old
