@@ -1355,9 +1355,6 @@ pub(crate) mod test_util {
         system
     }
 
-    /// Whether `CollectionSystemManager` is still a stub: populating a
-    /// gamelist (`getChildrenListToDisplay`) needs `getSystemToView`.
-
     const KEYS: [(&str, i32); 12] = [
         ("up", 1),
         ("down", 2),

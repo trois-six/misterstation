@@ -40,7 +40,6 @@ use super::file_data::{
     FileChangeType, FileData, FileDataRef, FileType, get_sort_type_from_string,
 };
 use super::guis::gui_info_popup::GuiInfoPopup;
-use super::meta_data::xml;
 use super::platform_id::PlatformId;
 use super::system_data::{
     self, SystemData, SystemDataRef, SystemEnvironmentData, with_system_vector, with_urng,
@@ -49,6 +48,7 @@ use crate::app::components::text_list_component::REFRESH_LIST_CURSOR_POS;
 use crate::core::components::video_component::get_ticks;
 use crate::core::settings;
 use crate::core::theme_data::ThemeData;
+use crate::core::utils::pugixml::XmlDocument;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
 
@@ -1697,20 +1697,22 @@ fn get_systems_from_config() -> Vec<String> {
         return systems;
     }
 
-    let parsed = xml::load_file(&path, |doc| {
-        //actually read the file
-        xml::child(doc, "systemList").map(|system_list| {
-            xml::children(system_list, "system")
-                // theme folder
-                .map(|system| xml::child_text(system, "theme").to_owned())
-                .collect::<Vec<_>>()
-        })
-    });
+    let mut doc = XmlDocument::new();
+    let res = doc.load_file(&path);
 
-    match parsed {
-        Ok(Some(list)) => systems = list,
-        // parse error or no <systemList>
-        Ok(None) | Err(_) => return systems,
+    if !res.ok() {
+        return systems;
+    }
+
+    //actually read the file
+    let Some(system_list) = doc.child("systemList") else {
+        return systems;
+    };
+
+    for system in system_list.children_named("system") {
+        // theme folder
+        let theme_folder = system.child("theme").map_or("", |t| t.text().get());
+        systems.push(theme_folder.to_owned());
     }
     systems.sort();
     systems
