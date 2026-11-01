@@ -1,7 +1,11 @@
 //! Port of `es-app/src/scrapers`.
 
+pub mod arcade_db_json_scraper;
 pub mod games_db_json_scraper;
 pub mod games_db_json_scraper_resources;
+pub mod hfs_db_scraper;
+pub mod igdb_scraper;
 pub mod rapid_json;
 pub mod scraper;
+pub mod scraper_engine;
 pub mod screen_scraper;

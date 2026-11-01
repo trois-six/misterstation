@@ -1,0 +1,19 @@
+[
+{"id":1026,"name":"The Legend of Zelda: A Link to the Past",
+ "summary":"Link sets out to save Hyrule.",
+ "aggregated_rating":95.0,
+ "cover":{"id":1,"alpha_channel":false,"animated":false,"game":1026,"height":1000,"image_id":"co1","url":"//images.igdb.com/igdb/image/upload/t_thumb/co1.jpg","width":750},
+ "screenshots":[{"id":10,"game":1026},{"id":11,"game":1026,"image_id":"sc2","url":"//images.igdb.com/igdb/image/upload/t_thumb/sc2.jpg"},{"id":12,"image_id":"sc3"}],
+ "artworks":[{"id":20,"image_id":"ar1"}],
+ "genres":[{"id":12,"name":"Role-playing (RPG)"}],
+ "involved_companies":[
+  {"id":100,"company":{"id":70,"name":"Nintendo"},"developer":false,"publisher":true},
+  {"id":101,"company":{"id":71,"name":"Nintendo EAD"},"developer":true,"publisher":false},
+  {"id":102,"company":{"id":72,"name":""},"developer":true,"publisher":true},
+  {"id":103,"company":72,"developer":true},
+  {"id":104,"company":{"id":73,"name":"Imagineer"},"developer":1,"publisher":"true"}
+ ],
+ "release_dates":[{"id":5,"date":700099200,"platform":19,"region":8}],
+ "url":"https://www.igdb.com/games/the-legend-of-zelda-a-link-to-the-past"},
+{"id":9999,"name":"Zelda Classic"}
+]

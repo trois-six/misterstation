@@ -1,0 +1,33 @@
+{"count":3,"next":null,"previous":null,"results":[
+{"id":1001,"name_en":"The Legend of Zelda: A Link to the Past","name_fr":"Zelda : A Link to the Past",
+ "description_en":"Link must save Hyrule.","description_fr":"Link doit sauver Hyrule.",
+ "system":{"id":82351,"name":"Super Nintendo"},
+ "released_at_WORLD":null,"released_at_US":"","released_at_PAL":"1992-04-13T00:00:00Z","released_at_JPN":"1991-11-21T00:00:00Z",
+ "metadata":[
+  {"name":"genre","value":"Action-RPG"},
+  {"name":"players","value":"1 joueur"},
+  {"name":"editor","value":"Nintendo"},
+  {"name":"developer","value":"Nintendo EAD"},
+  {"name":"system","value":"Super Nintendo"},
+  {"name":"language","value":"fr"},
+  {"name":"rating","value":"PEGI 7"},
+  {"name":"empty","value":""},
+  {"name":42,"value":"x"}
+ ],
+ "medias":[
+  {"type":"screenshot","file":"https://db.hfsplay.fr/media/games/zelda/screenshot-title.jpg","metadata":[{"name":"screenshottype","value":"title"}]},
+  {"type":"screenshot","file":"https://db.hfsplay.fr/media/games/zelda/screenshot-ingame.png","metadata":[{"name":"screenshottype","value":"in game"}]},
+  {"type":"cover2d","file":"https://db.hfsplay.fr/media/games/zelda/cover-front.png","description":"front"},
+  {"type":"cover2d","file":"https://db.hfsplay.fr/media/games/zelda/cover-back.png","description":"back"},
+  {"type":"artwork","file":"https://db.hfsplay.fr/media/games/zelda/marquee","description":"Marquee"},
+  {"type":"wallpaper","file":"https://db.hfsplay.fr/media/games/zelda/wallpaper.jpg?v=2"},
+  {"type":"video","file":"https://db.hfsplay.fr/media/games/zelda/video.mp4"},
+  {"type":"manual","file":"https://db.hfsplay.fr/media/games/zelda/manual.pdf"},
+  {"type":"manual"},
+  {"file":"https://db.hfsplay.fr/media/games/zelda/untyped.png"}
+ ]},
+{"id":1002,"name_en":"Zelda II",
+ "metadata":[{"name":"players","value":"+ de 2 joueurs"},{"name":"manufacturer","value":"Capcom"}],
+ "medias":[{"type":"logo","file":"https://db.hfsplay.fr/media/games/zelda2/logo.png"}]},
+{"id":1003,"name_en":"Nothing","metadata":[],"medias":[]}
+]}

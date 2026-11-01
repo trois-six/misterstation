@@ -1,0 +1,6 @@
+{"count":2,"next":null,"previous":null,"results":[
+{"id":2001,"name_en":"Street Fighter II","description_en":"The World Warrior.","system":{"id":29794,"name":"Arcade"},
+ "medias":[{"type":"screenshot","file":"https://db.hfsplay.fr/media/games/sf2/ss.png","description":"sf2"}]},
+{"id":2002,"name_en":"Street Fighter II (SNES)","description_en":"The SNES port.","system":{"id":82351,"name":"Super Nintendo"},
+ "medias":[]}
+]}
