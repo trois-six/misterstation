@@ -157,19 +157,19 @@ fn dim_and_black_draw_a_translucent_or_opaque_rectangle() {
 }
 
 #[test]
-fn dim_restarts_on_every_update_after_the_swap_timeout() {
+fn dim_restarts_once_per_swap_timeout() {
     let fx = Fixture::new(&[("a", false, false)]);
     let mut ss = fx.saver();
     ss.start_screen_saver(None);
     ss.update(29_999);
     assert_eq!(ss.timer, 29_999);
-    // ES quirk: the timer is never reset for "dim", so every update past
-    // the timeout restarts the screensaver
+    // ES bug fixed: ES never resets the timer for "dim", so every update
+    // past the timeout restarted the screensaver
     ss.update(2);
     assert_eq!(ss.state(), State::ScreenSaverActive);
-    assert_eq!(ss.timer, 30_001);
+    assert_eq!(ss.timer, 0);
     ss.update(1);
-    assert_eq!(ss.timer, 30_002);
+    assert_eq!(ss.timer, 1);
     assert_eq!(ss.state(), State::ScreenSaverActive);
 }
 

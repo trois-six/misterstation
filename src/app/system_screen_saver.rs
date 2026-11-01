@@ -204,7 +204,7 @@ impl SystemScreenSaver {
             return false;
         }
         let path_filter = settings::get_string("SlideshowScreenSaverVideoFilter");
-        // ES quirk: `path.substr(path.find_last_of("."))` throws
+        // ES bug fixed: `path.substr(path.find_last_of("."))` throws
         // `std::out_of_range` for a path without a dot; such a path is
         // reported as not a video instead.
         let Some(dot) = path.rfind('.') else {
@@ -550,6 +550,12 @@ impl ScreenSaver for SystemScreenSaver {
         // No videos. Just use a standard screensaver
         self.state = State::ScreenSaverActive;
         self.current_game = None;
+        // ES bug fixed: only setting a video or an image resets the swap
+        // timer, so once the swap timeout has passed, "dim", "black" (and a
+        // "random video" one without videos) restarted on every frame:
+        // a file removal, a PowerSaver reset and, with BackgroundIndexing,
+        // a new indexing thread per frame. They restart once per timeout.
+        self.timer = 0;
     }
 
     /// `stopScreenSaver(toResume = false)`.
@@ -579,7 +585,7 @@ impl ScreenSaver for SystemScreenSaver {
         }
 
         // Exit the indexing thread in case it's running. Check if thread still exists.
-        // ES quirk: `mThread` is never initialized by the constructor, so
+        // ES bug fixed: `mThread` is never initialized by the constructor, so
         // ES joins a garbage pointer when indexing is on and no thread was
         // ever started; `None` here.
         if settings::get_bool("BackgroundIndexing") {
@@ -682,10 +688,7 @@ impl ScreenSaver for SystemScreenSaver {
             }
         } else if self.state == State::ScreenSaverActive {
             // Update the timer that swaps the videos/images
-            // ES quirk: only setting a video or an image resets the timer,
-            // so the "dim" and "black" screensavers (and a "random video"
-            // one without videos) restart on every update once the swap
-            // timeout has passed.
+            // (ES bug fixed: see the end of start_screen_saver)
             self.timer += delta_time;
             if self.timer > self.swap_timeout {
                 self.change_media_item(true);
