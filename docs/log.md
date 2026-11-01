@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-02
+* **Update**: [Decisions](/research/decisions.md): ES's menu look; system manufacturer, year and hardware data authored independently.
+
 ## 2026-11-01
 * **Creation**: Added the [MiSTer Bluetooth notes](/porting/mister-system-bluetooth.md) (D-Bus client, BlueZ backend).
 * **Creation**: Added the [MiSTer system settings writers notes](/porting/mister-system-settings.md).

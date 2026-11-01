@@ -4,8 +4,8 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T17:00:00Z }
-verified: { by: "human:trois-six", at: 2026-11-01T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:00:00Z }
+verified: { by: "human:trois-six", at: 2026-11-02T00:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format specification" }
@@ -39,7 +39,8 @@ reports[^features][^theme-format][^mister-system].
 | Credentials | ES's scraper credentials are kept; users enter their own ScreenScraper and RetroAchievements accounts |
 | Manuals | Images and CBZ everywhere; PDF only on PC and Raspberry Pi (feature flag) |
 | Web API | Off by default, localhost only; a token is required to open it to the network; destructive routes are a separate opt-in |
-| Batocera data files (MIT) | Reused with attribution (genres, gun and wheel games, arcade lists, flags, system manufacturer / year / hardware type) |
+| Batocera data files (MIT) | Reused with attribution (genres, gun and wheel games, arcade lists, flags) |
+| System manufacturer / year / hardware type | Authored independently for MiSTerStation (Batocera's only source of it, batocera.linux's `es_systems.yml`, is LGPL-3.0) |
 | Translations | Keyed on ES's English strings |
 | Save states | Emulator mode: as Batocera. MiSTer: list, view, delete and copy; loading a slot at launch to be tried through the core's load-state shortcut sent by the virtual keyboard, verified core by core |
 | RetroAchievements | Profile and achievement lists everywhere; unlocking on MiSTer only with a Main_MiSTer that supports it |
@@ -51,6 +52,7 @@ reports[^features][^theme-format][^mister-system].
 | Topic | Decision |
 |---|---|
 | Dialects | Chosen per root theme: `retropie` (the strict port, zero extra cost) or `batocera` (`formatVersion` 7 or more, a Batocera construct RetroPie would reject, or Batocera filter / subset attributes) |
+| Menus | ES's menu look, with Batocera's new entries and functions inside; a Batocera theme can still restyle menus through its `menu` view |
 | Shared properties | ES's rendering in both dialects; Batocera's behavior only where it enables something ES ignores |
 | `ifArch` | `mister` on the DE10-Nano |
 | `tinyScreen` | Decided on the real output resolution, not the internal one |
