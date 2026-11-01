@@ -1,0 +1,221 @@
+---
+type: Porting Notes
+title: Views (ViewController, SystemView, gamelist views, camera animations)
+description: How ES's ViewController, SystemView, IGameListView, ISimpleGameListView, Basic/Detailed/Video/GridGameListView, LaunchAnimation and MoveCameraAnimation map to MiSTerStation's Rust modules, with the re-entrancy design, the preserved quirks and the deliberate differences.
+tags: [porting, es-app, views, viewcontroller, systemview, gamelist, animations, carousel]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
+sources:
+  - { id: es-vc, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp, title: ViewController.cpp }
+  - { id: es-sv, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/SystemView.cpp, title: SystemView.cpp }
+  - { id: es-igl, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/IGameListView.cpp, title: IGameListView.cpp }
+  - { id: es-isgl, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/ISimpleGameListView.cpp, title: ISimpleGameListView.cpp }
+  - { id: es-basic, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/BasicGameListView.cpp, title: BasicGameListView.cpp }
+  - { id: es-detailed, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/DetailedGameListView.cpp, title: DetailedGameListView.cpp }
+  - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/VideoGameListView.cpp, title: VideoGameListView.cpp }
+  - { id: es-grid, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/GridGameListView.cpp, title: GridGameListView.cpp }
+  - { id: es-launch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/animations/LaunchAnimation.h, title: LaunchAnimation.h }
+  - { id: es-movecam, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/animations/MoveCameraAnimation.h, title: MoveCameraAnimation.h }
+  - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
+---
+
+# Views: porting notes
+
+Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md),
+on top of [the gamelist components](/porting/app-components.md),
+[the data model](/porting/app-data.md) and
+[the video components](/porting/core-video.md). Every function of each ES
+file is ported in ES's order with ES's comments; quirks are kept and marked
+`// ES quirk:` in the code. Nothing is registered in `ThemeData`.
+
+## Module mapping
+
+| ES | Rust |
+|---|---|
+| `views/ViewController.{h,cpp}` | `app::views::view_controller` (`init`, `get`, `get_gui`, `deinit`, `ViewController`, `State`, `ViewMode`, `GameListViewType`) |
+| `views/SystemView.{h,cpp}` | `app::views::system_view` (`SystemView`, `SystemViewData`, `SystemViewCarousel`, `CarouselType`) |
+| `views/gamelist/IGameListView` | `gamelist::i_game_list_view` (`IGameListView`, `IGameListViewRef`, `input`, `render`, `get_help_style`, plus `input_children`, `add_child`, `ComponentAnimations`) |
+| `views/gamelist/ISimpleGameListView` | `gamelist::i_simple_game_list_view` (`ISimpleGameListView` data, `SimpleGameListView` trait, `DESCRIPTION_SCROLL_DELAY`) |
+| `views/gamelist/BasicGameListView` | `gamelist::basic_game_list_view` (`BasicGameListView`, `BasicGameListViewImpl` trait, `FileList`) |
+| `views/gamelist/DetailedGameListView` | `gamelist::detailed_game_list_view` (`DetailedGameListView`, `MetaDataPanel`, `fade_components`) |
+| `views/gamelist/VideoGameListView` | `gamelist::video_game_list_view` (`VideoGameListView`) |
+| `views/gamelist/GridGameListView` | `gamelist::grid_game_list_view` (`GridGameListView`, `FileGrid`) |
+| `animations/LaunchAnimation.h` | `app::animations::launch_animation` (`LaunchAnimation`) |
+| `animations/MoveCameraAnimation.h` | `app::animations::move_camera_animation` (`MoveCameraAnimation`) |
+
+## ViewController and re-entrancy
+
+`ViewController::get()` returns an `Rc<ViewController>` whose methods take
+`&self`[^es-vc]. Its members are per-field `Cell` / `RefCell`s that are
+never borrowed across a call into a view, so a view (or a GUI) can call
+the controller while the controller is dispatching to it.
+
+* `init()` creates the controller and, like ES's `main`
+  (`ViewController::init(&window)` then `window.pushGui(
+  ViewController::get())`)[^es-main], pushes its forwarding GUI on the
+  window stack: the bottom GUI `es_main` keeps for its shutdown loop.
+  `get_gui()` returns that GUI; `deinit()` (`delete ViewController::get()`)
+  removes it and drops the singleton.
+* The forwarding GUI (`ViewControllerGui`) sends `input`, `update`,
+  `render` and the help prompts / style to the controller; the
+  `GuiComponent` defaults ES's controller inherits (`textInput`, `onShow`,
+  `onHide`, `topWindow`, `onScreenSaverActivate/Deactivate`,
+  `setOpacity`) reach the controller's children (the system view and the
+  gamelist views, kept in `addChild` order). `mWindow->peekGui() == this`
+  compares the forwarder's id.
+* The controller's animation slots are its own (`AnimationSlots`): a
+  controller is taken out of its slot while it advances, so the finished
+  callbacks (fade second half, slide rollover restore, the launch
+  sequence) run with nothing borrowed, where ES runs them, and may call
+  `setAnimation` on the same slot.
+* `mCamera` / `mFadeOpacity` are `Rc<Cell<_>>` shared with
+  `MoveCameraAnimation` / `LaunchAnimation`[^es-launch][^es-movecam].
+* `mGameListViews` (`std::map<SystemData*, ...>`) is a vector sorted by the
+  systems' addresses: the map's iteration order (render, `reloadAll`).
+* Calls from a view's input into the controller (`goToSystemView`,
+  `goToNextGameList`, `goToPrevGameList`, `launch`, `goToGameList` from
+  the system view, `reloadAll` on Ctrl-R, the screensaver start, pushing
+  `GuiGamelistOptions`) are queued with `window::defer`: they run right
+  after the input, where ES's call returned with nothing else in between.
+* A view reloading itself (`reloadGameListView(this)` from
+  `BasicGameListView::onFileChanged`, Ctrl-R) calls
+  `request_reload_game_list_view(view_id, reload_theme)`: served right
+  after `ViewController::on_file_changed` returns (so the launch sequence
+  finds the new view, like ES) or after the current event otherwise.
+* `on_file_changed` defers itself when the target view is busy (borrowed
+  further up the stack, e.g. by the collection manager called from that
+  view's input).
+
+Public API beyond the contract: `get_gui`, `deinit`,
+`request_reload_game_list_view`, and the read accessors `get_camera`,
+`get_fade_opacity`, `is_input_locked`, `is_animation_playing`,
+`get_current_view`.
+
+## Gamelist views
+
+ES's hierarchy (`IGameListView` ← `ISimpleGameListView` ← `Basic` ←
+`Detailed` / `Video`; `ISimple` ← `Grid`)[^es-igl][^es-isgl] is composition
+plus traits, like `IList`: `ISimpleGameListView` holds the data members,
+the `SimpleGameListView` trait declares the virtual functions its code calls
+(`populate_list`, the quick select buttons) and provides that code
+(`simple_on_theme_changed`, `simple_on_file_changed`, `simple_input`), and
+`BasicGameListViewImpl` provides `BasicGameListView`'s code to the basic,
+detailed and video views. Each concrete view implements `GuiComponent`,
+`IGameListView` and these traits by delegation, so virtual calls
+(`getName`, `onFileChanged`, `setViewportTop`, `launch`, `onFocusLost`)
+dispatch to the concrete view like ES[^es-basic][^es-detailed][^es-video][^es-grid].
+
+* `IGameListView::input` is `i_game_list_view::input` (select and Ctrl-R)
+  followed by the children; `IGameListView::render` clips to the view.
+* ES's `addChild` moves an existing child to the end (push, then remove
+  from the old parent); `i_game_list_view::add_child` does the same, which
+  the header text / image swap of `onThemeChanged` relies on.
+* The text list's and the grid's cursor-changed callback runs while the
+  list is borrowed: it raises a flag, and the view runs `updateInfoPanel`
+  (`SimpleGameListView::cursor_changed_hook`) right after each list
+  operation and after each child it updates or sends input to, so the
+  panel changes before the later children update in the same frame, as in
+  ES.
+* The info panel fades (an animation in slot 0 of each metadata component
+  calling `comp->setOpacity()`) live in the view's `ComponentAnimations`,
+  advanced right before the view updates the child the component belongs
+  to (the description through its container): ES's `updateSelf` runs at
+  the start of the component's `update`.
+* The detailed, video and grid views each declare the same metadata
+  members and the same `initMDLabels` / `initMDValues` / theme code in ES;
+  that code is shared in `MetaDataPanel` (same order of operations, each
+  view adds the children at its own point of its constructor).
+* Videos are created with `video::create_video_component(GameList)`;
+  `VideoGameListView` removes the subtitle file first with `omxplayer`.
+* Images load with `setImageAsync` exactly where ES does.
+
+## SystemView
+
+`SystemView` embeds an `IList<SystemViewData, SystemDataRef>`[^es-sv].
+`mCamOffset`, `mExtrasCamOffset`, `mExtrasFadeOpacity` and `mSystemInfo`
+are shared with the animation closures. The fade-out's finished callback
+records the game count; the text (`N GAMES AVAILABLE` /
+`CONFIGURATION`) is set right after the animations advanced in `update`,
+where ES's callback runs (the view has no children). `carousel_layout` is
+the type-dependent part of `renderCarousel`.
+
+## Deliberate differences
+
+| Item | ES | Rust | Why |
+|---|---|---|---|
+| `mShowing` | uninitialized until `onShow`/`onHide` | `false` | undefined behavior |
+| `SystemViewCarousel` | uninitialized until `getDefaultElements` | zeroed | undefined behavior |
+| Calls from a view into the controller | synchronous | after the current input (`window::defer`) | the view is borrowed; nothing happens in between |
+| `y` (favorite / collection toggle) | `toggleGameInCollection` inline; `game-select` fired when it returns false | toggled after the input, `game-select` fired then if it returns false | the collection manager updates this view through the controller |
+| `updateInfoPanel` from the list callback | inside the list operation, once per `onCursorChanged` | once right after the operation | the list is borrowed; the state seen is the final one (differs only for `IList::remove`'s callback-before-erase quirk) |
+| Removed views leave `mChildren` | when the last `shared_ptr` goes | when removed from the map | same children once the current view is reassigned |
+| `getCursor() == NULL` events in `goToStart` / `ISimpleGameListView::input` | "NULL" branches | not ported | the cursor is never null (a placeholder at least) |
+| `std::map` of views | keyed by pointer | vector sorted by address | same order, no allocation per lookup |
+
+## ES quirks kept
+
+* Controller: the fade fast-forward reads `mFadeOpacity` after the skipped
+  first half set it to 1, so going back to the same screen restarts the
+  fade in from black; a rollover slide (more than two screens) moves the
+  target view next to the camera and locks input until the animation ends;
+  a pre-existing `mLockInput` makes any slide restore the view position;
+  render culling bounds are inclusive, so neighbouring gamelists whose
+  edge touches the screen are rendered; `launch` dereferences
+  `mCurrentView` (a missing current view panics here).
+* System view: `render` applies `getTransform() * parentTrans` (component
+  first); the wheels never set `logoSpacing`; the carousel comes from the
+  first system theme having a `system` view (systems before it apply the
+  defaults again); a non-animated `goToSystem` to the system the camera is
+  already on finishes the previous carousel animation (towards another
+  system); the info bar fade-out of a fully transparent bar has a 0 ms
+  duration.
+* Gamelists: `remove` never selects the first entry when the second and
+  last one is removed (`gamePos > 1`, grid `gamePos - 1 > 0`); the video
+  view hides the image twice and leaves the marquee visible; the video and
+  grid views update their video twice per frame (child, then again), so
+  its fade runs twice as fast; `GridGameListView::setCursor` ignores
+  `refreshListCursorPos`; the detailed and video views keep the previous
+  game's last played / play count when the selection is a folder.
+
+## Follow-ups
+
+| Gap | Fix |
+|---|---|
+| The tests populating real gamelists skip themselves while `CollectionSystemManager::getSystemToView` is a stub (`test_util::csm_stubbed`); they were run against a stub returning the system | run once the collection manager lands; if it needs `init`/`loadCollectionSystems` first, add that to `test_util::setup` |
+| The start menu (`GuiMenu`) and `GuiGamelistOptions` are not opened in tests (stub constructors) | add tests once they are ported |
+
+## Verification
+
+Characterization tests cover: `MoveCameraAnimation` easing and
+`LaunchAnimation` zoom / center / fade at t = 0, 0.5, 1; the view type
+setting; the system view navigation and camera with the instant, slide and
+fade transitions (times, rollovers both ways, input lock, fast-forward
+quirk); the launch sequence values (slide zoom at 750 ms, fade at 400 ms,
+non-game refusal); `onFileChanged` routing; view removal; render culling;
+kid mode without the start menu; `goToStart` fallback; the window
+forwarder; the automatic view type (basic / detailed / video, grid
+setting); preload, entering a gamelist from the system view input, quick
+system select, the reload on a metadata change keeping the cursor, back to
+the system view, `reloadAll`; the basic view population (folders, colors,
+placeholder, prompts), folder navigation with the cursor stack, cursor
+stack rebuild, removal with file deletion and the selection quirk, random
+selection and viewport; the detailed metadata values, layout and the
+same-frame fade on fast scrolling; the video view setup quirk and video
+path; the grid cursor, folder repopulation and theme repopulation; the
+system view defaults, text logos, carousel layout and extras order for each
+type, cursor animations (shortest path, wrap-around, info text), instant
+transition and help prompts. `cargo fmt --check`, `cargo build`, `cargo
+build --no-default-features`, `cargo test`, `cargo clippy --all-targets --
+-D warnings`, the ARMv7 `cargo zigbuild` and `scripts/test-arm.sh` pass.
+
+[^es-vc]: ViewController.cpp
+[^es-sv]: SystemView.cpp
+[^es-igl]: IGameListView.cpp
+[^es-isgl]: ISimpleGameListView.cpp
+[^es-launch]: LaunchAnimation.h
+[^es-movecam]: MoveCameraAnimation.h
+[^es-main]: main.cpp
+[^es-basic]: BasicGameListView.cpp
+[^es-detailed]: DetailedGameListView.cpp
+[^es-video]: VideoGameListView.cpp
+[^es-grid]: GridGameListView.cpp
