@@ -4,7 +4,7 @@ title: Base components, HelpStyle and Window
 description: How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
 tags: [porting, es-core, components, window, help, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T00:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
 sources:
   - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
   - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
@@ -132,6 +132,12 @@ without `window::init()` (tools, tests) calls
 | `ButtonComponent::render` | `mTextCache->setColor` every frame | only when the color changed | same output, no per-frame vertex loop |
 | `NinePatchComponent` vertices | `new Vertex[54]` per rebuild | inline array | no allocation |
 | `TextComponent` derived classes | virtual `onTextChanged` | `set_text_provider` hook run first by `on_text_changed` | lets `DateTimeComponent` keep its override |
+
+## ES bugs fixed
+
+| ES | Symptom | Fix |
+|---|---|---|
+| `SliderComponent::input` (`SliderComponent.cpp:22-43`) | returns `true` for left/right **releases** too; a hat release "is" every direction of the hat (`InputConfig::isMappedTo`), so a d-pad hat release on a slider row never reached `ComponentList`, which kept scrolling to the end of the menu (and the power saver stayed off) | return `input.value != 0`, after the repeat state is reset |
 
 ## ES quirks kept
 

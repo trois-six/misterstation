@@ -155,7 +155,11 @@ impl GuiComponent for SliderComponent {
                 0.0
             };
             self.move_accumulator = -MOVE_REPEAT_DELAY;
-            return true;
+            // ES bug fixed: ES returns true for releases too. A hat release
+            // "is" every direction of the hat (`isMappedTo`), so a d-pad hat
+            // release on a slider row never reached `ComponentList`, which
+            // kept scrolling to the end of the menu.
+            return input.value != 0;
         }
         if config.is_mapped_like("right", input) {
             if input.value != 0 {
@@ -168,7 +172,11 @@ impl GuiComponent for SliderComponent {
                 0.0
             };
             self.move_accumulator = -MOVE_REPEAT_DELAY;
-            return true;
+            // ES bug fixed: ES returns true for releases too. A hat release
+            // "is" every direction of the hat (`isMappedTo`), so a d-pad hat
+            // release on a slider row never reached `ComponentList`, which
+            // kept scrolling to the end of the menu.
+            return input.value != 0;
         }
 
         // GuiComponent::input
@@ -274,7 +282,8 @@ mod tests {
         assert_eq!(s.get_value(), 60.0);
         s.update(1000);
         assert_eq!(s.get_value(), 100.0);
-        assert!(s.input(&cfg, key(SDLK_RIGHT, 0)));
+        // ES bug fixed: the release stops the repeat but is not consumed
+        assert!(!s.input(&cfg, key(SDLK_RIGHT, 0)));
         s.update(1000);
         assert_eq!(s.get_value(), 100.0);
         assert!(s.input(&cfg, key(SDLK_LEFT, 1)));
@@ -287,6 +296,48 @@ mod tests {
             s.get_help_prompts(),
             vec![("left/right".into(), "change".into())]
         );
+    }
+
+    #[test]
+    fn hat_release_on_a_slider_row_stops_the_menu_scrolling() {
+        use crate::core::components::component_list::{ComponentList, ComponentListRow};
+        use crate::core::components::i_list::IListComponent;
+        use crate::core::gui_component::{self, BasicComponent};
+
+        let _lock = crate::core::test_lock::lock();
+        crate::core::components::test_util::screen();
+        let hat = |value| Input::new(0, InputType::Hat, 0, value, true);
+        let cfg = InputConfig::new(0, "Pad", "guid");
+        for (name, value) in [("up", 1), ("right", 2), ("down", 4), ("left", 8)] {
+            cfg.map_input(name, hat(value));
+        }
+
+        let list = ComponentList::new();
+        list.borrow_mut().set_size(200.0, 100.0);
+        for i in 0..4 {
+            let mut row = ComponentListRow::new();
+            let element: gui_component::ComponentRef = if i == 1 {
+                gui_component::make(SliderComponent::new(0.0, 100.0, 1.0, "%"))
+            } else {
+                gui_component::make(BasicComponent::default())
+            };
+            element.borrow_mut().set_size(30.0, 20.0);
+            row.add_element(element, false, true);
+            list.borrow_mut().add_row(&row, false);
+        }
+
+        let mut l = list.borrow_mut();
+        // hat down: the list scrolls onto the slider row
+        assert!(l.input(&cfg, hat(4)));
+        assert_eq!(l.get_cursor_id(), 1);
+        assert_eq!(l.get_scrolling_velocity(), 1);
+        // hat release on the slider row: the slider lets it through (a hat
+        // release is also "left" / "right") and the list stops (not
+        // consumed: the cursor doesn't move)
+        assert!(!l.input(&cfg, hat(0)));
+        assert_eq!(l.get_scrolling_velocity(), 0);
+        l.update(2000);
+        assert_eq!(l.get_cursor_id(), 1);
     }
 
     #[test]
