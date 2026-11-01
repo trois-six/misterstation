@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: Collections (CollectionSystemManager, GuiInfoPopup)
-description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, the ES bugs fixed, the preserved quirks and the deliberate differences.
-tags: [porting, es-app, collections, favorites, custom-collections, random, info-popup]
+description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, grouping, system sorts and collection files with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
+tags: [porting, es-app, collections, favorites, custom-collections, random, info-popup, batocera, system-sort]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -14,6 +14,10 @@ sources:
   - { id: app-data, resource: /porting/app-data.md, title: App data model porting notes }
   - { id: es-filterindex, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileFilterIndex.cpp, title: FileFilterIndex.cpp }
   - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (C1-C4, C6, C8, C9, C11)" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: batocera-csm, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/CollectionSystemManager.cpp, title: Batocera CollectionSystemManager.cpp }
+  - { id: batocera-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: Batocera FileData.cpp }
 ---
 
 # Collections: porting notes
@@ -46,6 +50,9 @@ kept and marked `// ES quirk:` in the code.
 | `setEditMode`, `exitEditMode`, `isEditing`, `getEditingCollection`, `toggleGameInCollection` | same names |
 | `getSystemToView`, `updateCollectionFolderMetadata` | same names |
 | free functions `getCustomCollectionConfigPath`, `getCollectionsFolder`, `systemSort` | same names |
+| Batocera: `deleteCustomCollection`, `isCustomCollection`, `inInCustomCollection` | `delete_custom_collection(name)`, `is_custom_collection`, `is_in_custom_collection` |
+| Batocera: `CollectionSystemDecl::displayIfEmpty`, `isGenreCollection`, `isArcadeSubSystem` | `display_if_empty()` (derived from the type), `CollectionSystemType::{is_genre_collection, is_arcade_sub_system}` |
+| (new) every automatic declaration with its state, for the menus | `get_auto_collection_decls()` |
 
 Settings read, with ES's keys and defaults[^es-settings]:
 `CollectionSystemsAuto`, `CollectionSystemsCustom` (comma lists),
@@ -53,9 +60,12 @@ Settings read, with ES's keys and defaults[^es-settings]:
 `RandomCollectionMaxGames`, `RandomCollectionExclusionCollection`,
 `RandomCollectionSystems`, `RandomCollectionSystemsAuto`,
 `RandomCollectionSystemsCustom` (maps keyed by system full name),
-`ThemeSet`. Custom collections are
+`ThemeSet`, and Batocera's `SortSystems`, `UseCustomCollectionsSystemEx`,
+`HiddenSystems`, `HiddenSystemsShowGames` and `PortableCollections`.
+Custom collections are
 `~/.emulationstation/collections/custom-<name>.cfg`, one full game path per
-line, `\n`-terminated.
+line, `\n`-terminated (relative paths and `#` comments are read too, see
+C6 below).
 
 ## Design
 
@@ -143,6 +153,163 @@ Marked `// ES bug fixed:` in the code.
 | `addRandomGames` and `updateCollectionFolderMetadata` | dereference a null `getRandomGame()` when filters hide every game | give up / keep empty media paths |
 | `getSystemToView` before `loadCollectionSystems` | dereferences a null bundle | returns `sys` |
 
+## Batocera's collections
+
+Batocera's features C1-C4, C6, C8, C9 and C11[^features], re-implemented
+from Batocera's behavior[^batocera-csm] (never copied), with Batocera's
+behavior by default and ES's files kept compatible[^decisions].
+
+### Added automatic collections (C1, C2)
+
+| Name | Long name | Theme folder | Games |
+|---|---|---|---|
+| `2players` | 2 players | `auto-at2players` | players range contains 2 |
+| `4players` | 4 players | `auto-at4players` | players range contains 4 |
+| `neverplayed` | never played | `auto-neverplayed` | `playcount` not above `"0"` (string comparison, like `recent`) |
+| `retroachievements` | RetroAchievements | `auto-retroachievements` | `cheevosId` above 0, on a system supporting them |
+| `arcade` | arcade | `arcade` | every game of the systems with the `arcade` platform |
+| `vertical` | vertical arcade | `auto-verticalarcade` | vertical arcade sets |
+| `lightgun`, `wheel`, `trackball`, `spinner` | lightgun games, ... | `auto-lightgun`, ... | games of the light gun / wheel / trackball / spinner database |
+
+* All of them only take games ES's automatic collections take
+  (`includeFileInAutoCollections`: not `kodi`, game systems only).
+* Players ranges (Batocera's `parsePlayersRange`[^batocera-filedata]):
+  `"4"` is 1 to 4 players (so in both collections), `"1-4"`, `"2+"` (2 to
+  99999); an empty value is in neither.
+* They are enabled through ES's `CollectionSystemsAuto`, sorted by name
+  and displayed after the game systems like ES's.
+
+### Per-genre and per-arcade-board collections (C3, C4)
+
+* One collection per top-level genre (not the light gun, wheel, trackball
+  and spinner genres, which have their own): name `_<short>`, theme folder
+  `auto-<short>`, long name the localized genre name; `<short>` is the
+  English name in lower case without spaces, `'`, `,`, `-` and `game`.
+* One per arcade board (`PlatformIds::ArcadeSystems`): name `z<board>`,
+  theme folder `<board>` (e.g. `cps1`), long name the board's (`CPS-1`);
+  games of arcade systems whose `arcadesystemname` is the board.
+* They are not displayed while empty (`displayIfEmpty`), and can be
+  folders of the custom collections bundle (C9), which then shows their
+  folder description.
+
+### Grouping (C9)
+
+`UseCustomCollectionsSystemEx` decides which collections are folders of
+the "collections" bundle:
+
+| Value | Custom collections | Genre / arcade board collections |
+|---|---|---|
+| `""` (default) | ES's `UseCustomCollectionsSystem`: on, those without a theme folder; off, none | the same, unless the theme has their folder with a system logo |
+| `"true"` | all | all, unless the theme has their folder with a system logo |
+| `"false"` | none | none |
+
+In ES's order (`SortSystems` empty), the bundle stays at ES's place; when
+only genre or arcade board collections are bundled, it is added after the
+automatic collections.
+
+### SORT SYSTEMS (C11)
+
+`SortSystems` (Batocera's default `manufacturer`):
+
+| Value | Order |
+|---|---|
+| `""` | ES's: game systems, custom collections (ES's `SortAllSystems` applies), bundle, automatic collections, random |
+| `alpha`, any other value, or no system has metadata | game systems and custom collections by full name, automatic collections, bundle, random |
+| `manufacturer` | collections last (custom before automatic), then manufacturer, release year, name |
+| `hardware` | collections last, then hardware type, name |
+| `hardware-year` | collections last, then hardware type, release year |
+| `releaseDate` | release year (collections, year 0, first among equals), name |
+| `subgroup` | collections last, then manufacturer, hardware type (not between collections), release year, name |
+
+* Any non-empty value moves the `retropie` (or `retrobat`) system to the
+  very end, after the collections (Batocera).
+* The collections' metadata are Batocera's: manufacturer "Collections",
+  hardware type "custom collection" (custom collections and the bundle)
+  or "auto collection", year 0.
+* The sort is stable (`std::sort` in Batocera); keys are computed once
+  per system and sort.
+
+### Collection files (C6)
+
+* Lines starting with `#` and empty lines are skipped.
+* A line not starting with `/` is relative to the storage root
+  (`core::paths`, `root`: the parent of the home folder by default):
+  `./x`, `x`, or `~/x` (home). Resolved without any `stat`.
+* Files are written with ES's absolute paths, so that ES still reads
+  them, unless `PortableCollections` is on: then paths under the root are
+  written `./...`, under the home `~/...` (Batocera always writes them
+  relative).
+
+### Deleting a collection (C8)
+
+`delete_custom_collection(name)` deletes `<name>.xcc` (a dynamic
+collection) or `custom-<name>.cfg`, removes the name from
+`CollectionSystemsCustom` and forgets the collection; `false` without such
+a file. Unlike Batocera, the collection also leaves the displayed systems
+and the bundle at once, its system and entries are deleted, and an edit
+of it ends without saving (which would write the file again). The caller
+then runs `load_enabled_list_from_settings`, `update_systems_list` and
+reloads the views. Also added: `is_custom_collection(name)` and
+`is_in_custom_collection(file, name)` (Batocera's `inInCustomCollection`).
+
+### Also from Batocera
+
+* Hidden systems (D28): with `HiddenSystemsShowGames` off, the games of
+  the systems listed in `HiddenSystems` (`;`-separated) are not in the
+  automatic collections (the random collection excepted).
+* `mSystemsFromTheme`: during `updateSystemsList` the theme folders are
+  scanned once (on first need) instead of once per enabled custom
+  collection.
+
+### Free when unused
+
+| What | Cost when unused | Cost when used |
+|---|---|---|
+| Fixed declarations (10 rows) | ~1 KB of strings at start | none more |
+| A Batocera automatic collection's system | none: created when enabled, or when the collection menu lists them (`get_auto_collection_systems`, the 10 fixed ones) | one `SystemData`: root folder, filter index, theme lookup (2-3 `stat`s, a parse if the theme has its folder) |
+| Population | none (never populated while disabled; arcade collections skip non-arcade systems without listing them) | one pass over the games of the game systems per enabled collection (`get_files_recursive`), plus per member one collection entry (~200 B, plus a copy of the source metadata until B10, below) |
+| Genre and arcade board declarations | none: the genre table is not loaded | added once, on the first enabled name that is not declared, or when the menus ask for every declaration (`get_auto_collection_decls`, `get_valid_new_collection_name`, `get_unused_systems_from_theme`): one genre table load (D6, lazy-once), ~100 rows (~10 KB) |
+| Random collection | Batocera's collections are skipped unless a random map (`RandomCollectionSystemsAuto`...) gives them a count above 0: ES would populate each, to add none of its games | as ES |
+| SORT SYSTEMS | `""`: ES's path | one sort per `updateSystemsList` (~50 systems) |
+| C6 | absolute lines: none | `paths::get()` once per file with a relative line; string work per line, no `stat` |
+| C9 | none | one theme folder scan per `updateSystemsList` (ES: one per custom collection) |
+
+B10[^batocera] (collection entries sharing their source's metadata values
+instead of a deep copy, ~10-50 MB saved for 20k scraped games in "all
+games") needs `MetaDataList` values to become shared (`Rc<str>`, copy on
+write) in `meta_data.rs`, used by `FileData::new_collection` and
+`refresh_metadata` in `file_data.rs`: not done here (files of other
+areas), listed in the follow-ups.
+
+### Reference data (to be wired)
+
+The `deps` module of `collection_system_manager.rs` holds the calls into
+modules written in parallel; its non-test bodies are stubs (no genres, no
+arcade boards, no light gun / wheel / trackball / spinner / vertical
+game, cheevos supported everywhere, no system metadata) to be wired to:
+
+| Function | Needs |
+|---|---|
+| `top_level_genres()` | `app::genres` (D6): the top-level genres (id, English name, localized name) |
+| `game_has_genre(game, id)` | `app::genres`: Batocera's `genreExists(&metadata, id)` (a genre id of the game, or the parent of one) |
+| `is_vertical_arcade_game`, `is_lightgun_game`, `is_wheel_game`, `is_trackball_game`, `is_spinner_game` | `core::mame_names` (D33, D34) or `FileData::is_*_game` |
+| `is_cheevos_supported(system)` | `SystemData::isCheevosSupported` (H6) |
+| `arcade_systems()` | `app::platform_id` (D32): `(board id, short name, long name)` |
+| `system_metadata(system)`, `is_manufacturer_supported()` | `app::system_data` (D23) |
+
+### Batocera differences
+
+| Batocera | MiSTerStation | Why |
+|---|---|---|
+| A system for every declared collection at start (theme loaded only when enabled) | systems created when enabled or listed | free when unused (`SystemData::new` always loads the theme) |
+| Genre declarations built at start | built on first need | the genre table is not loaded at start |
+| Collection lines trimmed; lines starting with `0` skipped | only a trailing `\r` removed; `0...` lines read | ES keys may begin or end with spaces; the `0` test is a Batocera bug (it meant `'\0'`) |
+| Relative paths always written | ES's absolute paths unless `PortableCollections` | ES compatibility |
+| Empty genre / board collections bundled | not bundled either | "hidden when empty" |
+| Bundle added after the automatic collections in every order | ES's place with `SortSystems` empty | ES's order |
+| ES's collections reworked (favorites without `kodi`, `recent` sorted by hand, no random collection) | ES's collections unchanged | outside these features |
+| Collections populated on a thread pool with `ThreadedLoading` | on the UI thread | `Rc`-based data, like ES's collections here |
+
 ## Preserved ES quirks
 
 * `updateCollectionSystem` reads `mCollectionSystemDeclsIndex[name]`
@@ -161,10 +328,10 @@ Marked `// ES bug fixed:` in the code.
 * `updateCollectionFolderMetadata` compares rating, players and release
   dates as strings (`"10" < "2"` players).
 * `playcount > "0"` is a string comparison.
-* Every enabled custom collection rescans the theme set
-  (`themeFolderExists` → `getSystemsFromTheme`) in
-  `addEnabledCollectionsToDisplayedSystems`; `getSystemsFromTheme` sets
-  `ThemeSet` to the first theme set when the selected one is missing.
+* `getSystemsFromTheme` sets `ThemeSet` to the first theme set when the
+  selected one is missing. (ES rescans the theme set for every enabled
+  custom collection in `addEnabledCollectionsToDisplayedSystems`; during
+  `updateSystemsList` it is now scanned once, as Batocera does.)
 * A `<system>` without `<theme>` in `es_systems.cfg` counts as theme
   folder `""`, so its folder is listed by `getUnusedSystemsFromTheme`.
 * `exitEditMode` keeps the stale edited-entry pointer (here, key).
@@ -203,7 +370,15 @@ exclusion collection, the other collections populated in the map), theme compati
 unused theme folders, the declarations pollution, collection names,
 `systemSort` and `SortAllSystems` with `retropie` last, folder metadata
 texts, deleting a game (and the file saved without it), `deinit`
-saving, and `getline` splitting.
+saving, and `getline` splitting. Batocera's features are tested with a
+double of the reference data (`deps::TestDeps`): the content of each added
+automatic collection and the players ranges, nothing created or loaded
+for disabled collections (and the random collection leaving them alone
+without a count), genre and arcade board declarations, content, hiding
+when empty and bundling, a themed genre collection with a logo, the three
+grouping states, comments and relative paths in collection files and
+`PortableCollections`, deleting custom and dynamic collections, every
+SORT SYSTEMS mode, and hidden systems.
 `GuiInfoPopup` is tested for its layout, width cap, alpha over time and
 stop. The ARM test suite runs the same tests under qemu-arm.
 
@@ -215,3 +390,7 @@ stop. The ARM test suite runs the same tests under qemu-arm.
 [^app-data]: App data model porting notes
 [^es-filterindex]: FileFilterIndex.cpp
 [^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
+[^features]: Inventory of Batocera EmulationStation features (C1-C4, C6, C8, C9, C11)
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^batocera-csm]: Batocera CollectionSystemManager.cpp
+[^batocera-filedata]: Batocera FileData.cpp
