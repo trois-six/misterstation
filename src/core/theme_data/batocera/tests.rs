@@ -1262,3 +1262,24 @@ fn file_cache_scope_shares_parsed_files() {
     assert_eq!(load_text(), "two");
     assert!(super::super::FILE_CACHE.with(|c| c.borrow().files.is_empty()));
 }
+
+#[test]
+fn extras_of_any_type_use_registered_factories() {
+    use crate::core::gui_component::{BasicComponent, ComponentRef, make};
+    fn make_rectangle() -> ComponentRef {
+        make(BasicComponent::default())
+    }
+    super::super::register_extra_factory("rectangle", make_rectangle);
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    let p = dir.theme(
+        "t.xml",
+        7,
+        r#"<view name="system"><rectangle name="r"><zIndex>4</zIndex></rectangle><container name="c"/></view>"#,
+    );
+    let t = Rc::new(bato(&p));
+    // the container has no component yet: skipped quietly
+    let extras = ThemeData::make_extras(&t, "system");
+    assert_eq!(extras.len(), 1);
+    assert_eq!(extras[0].borrow().get_z_index(), 4.0);
+}

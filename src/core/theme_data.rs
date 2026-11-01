@@ -1631,6 +1631,17 @@ impl ThemeData {
                 let t = elem.r#type;
                 let comp = if t == "image" || t == "text" {
                     extra_factory(t)
+                } else if theme.is_batocera() {
+                    // Batocera's extras of any type (containers, rectangles,
+                    // clocks...): the components register their factories
+                    let factory = extra_factory(t);
+                    if factory.is_none() {
+                        log::debug!(
+                            "ThemeData::makeExtras: no component yet for [{view}.{key}] of type \"{t}\""
+                        );
+                        continue;
+                    }
+                    factory
                 } else {
                     None
                 };

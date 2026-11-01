@@ -172,6 +172,7 @@ themes, views and elements are `Option<Box<...>>` that stay `None`
 | `Storyboard { event, repeat, repeat_at, animations }`, `Animation { property, kind, from, to, begin, duration, repeat, auto_reverse, easing, enabled, enabled_binding }`, `Easing::apply`, `Animation::interpolate` | storyboard data and Batocera's timing curves |
 | `menu::MenuTheme::from_theme(theme, language)`, `menu::set_default_theme`, `menu::get_menu_theme()` | menu styling (ES's look for `retropie` themes); fonts as `FontSpec` |
 | `expr::Expr::compile / evaluate`, `expr::Scope` | the expression language for other users |
+| `ThemeData::make_extras(theme, view)` | in the `batocera` dialect, extras of any type use the factory registered for their type (`register_extra_factory("rectangle", ...)`); types without one yet are skipped with a debug log |
 
 `screen` and `splash` are ordinary views: the `screen` overlay reads
 `get_element("screen", ...)` and `make_extras`-style element lists; the
