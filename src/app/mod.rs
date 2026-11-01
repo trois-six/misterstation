@@ -9,6 +9,7 @@ pub mod es_main;
 pub mod file_data;
 pub mod file_filter_index;
 pub mod file_sorts;
+pub mod file_tag;
 pub mod gamelist;
 pub mod guis;
 pub mod meta_data;
