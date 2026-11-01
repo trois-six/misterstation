@@ -36,9 +36,9 @@
 //! are only built when a menu opens. ES's menus use none of it and keep
 //! their look and behavior.
 //!
-//! Batocera's `storeInSettings = false` stores into `batocera.conf`; the
-//! port keeps every value in `es_settings.cfg` (feature A1), so the
-//! helpers take the setting name only.
+//! Batocera's `storeInSettings = false` stores into `batocera.conf`
+//! (`SystemConf`); the port's system-level keys live in `es_settings.cfg`
+//! too (feature A1, [`system_conf`]).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -66,6 +66,7 @@ use crate::core::input_config::{Input, InputConfig};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};
 use crate::core::settings;
+use crate::core::system_conf;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
 
@@ -193,6 +194,28 @@ pub type SaveValueFunc = Rc<dyn Fn(&str)>;
 pub enum SliderStore {
     Int,
     Float,
+}
+
+/// Where a row's value lives (Batocera's `storeInSettings`): a setting
+/// (`Settings`), or a system-level key (`SystemConf`, `"1"` / `"0"` for
+/// booleans), both kept in `es_settings.cfg`.
+fn get_string_value(id: &str, store_in_settings: bool) -> String {
+    if store_in_settings {
+        settings::get_string(id)
+    } else {
+        system_conf::get(id)
+    }
+}
+
+/// Stores a string value; returns whether it changed.
+fn set_string_value(id: &str, value: &str, store_in_settings: bool) -> bool {
+    if store_in_settings {
+        let changed = settings::get_string(id) != value;
+        settings::set_string(id, value);
+        changed
+    } else {
+        system_conf::set(id, value)
+    }
 }
 
 /// The value a password row shows (Batocera's mask).
@@ -570,7 +593,7 @@ impl GuiSettings {
 
     /// `addInputTextConfigRow(title, settingsID, password, storeInSettings,
     /// customEditor)` (Batocera): a text row bound to the string setting
-    /// `settings_id`.
+    /// (or system-level key) `settings_id`.
     ///
     /// Batocera bug fixed: the new value was set but only written to
     /// `es_settings.cfg` if another row of the menu had a save function;
@@ -580,6 +603,7 @@ impl GuiSettings {
         title: &str,
         settings_id: &str,
         password: bool,
+        store_in_settings: bool,
         custom_editor: Option<CustomEditor>,
     ) {
         let id = settings_id.to_owned();
@@ -588,8 +612,10 @@ impl GuiSettings {
             title,
             password,
             custom_editor,
-            Rc::new(move || settings::get_string(&id)),
-            Rc::new(move |v: &str| settings::set_string(&store, v)),
+            Rc::new(move || get_string_value(&id, store_in_settings)),
+            Rc::new(move |v: &str| {
+                set_string_value(&store, v, store_in_settings);
+            }),
         );
         self.add_save_func(|| {});
     }
@@ -655,17 +681,24 @@ impl GuiSettings {
     }
 
     /// `addFileBrowser(title, settingsID, type, storeInSettings)`
-    /// (Batocera): a row showing the path in the string setting
-    /// `settings_id`; A opens the file browser in its folder.
+    /// (Batocera): a row showing the path in the string setting (or
+    /// system-level key) `settings_id`; A opens the file browser in its
+    /// folder.
     ///
     /// Batocera bug fixed: as for the text rows, the row has a save
     /// function, so the new path is written.
-    pub fn add_file_browser(&mut self, title: &str, settings_id: &str, types: FileTypes) {
+    pub fn add_file_browser(
+        &mut self,
+        title: &str,
+        settings_id: &str,
+        types: FileTypes,
+        store_in_settings: bool,
+    ) {
         let theme = menu_theme();
         let font = theme.text_font();
         let color = theme.text_color;
 
-        let value = settings::get_string(settings_id);
+        let value = get_string_value(settings_id, store_in_settings);
 
         let upper = string_util::to_upper(title);
         let mut label = TextComponent::with_text(&upper, font.clone(), color, Alignment::Left);
@@ -684,7 +717,7 @@ impl GuiSettings {
             value_cmp.borrow_mut().set_value(new_val);
             update_menu_size(&menu);
 
-            settings::set_string(&id, new_val);
+            set_string_value(&id, new_val, store_in_settings);
         });
 
         let title = title.to_owned();
@@ -708,17 +741,22 @@ impl GuiSettings {
     }
 
     /// `addSwitch(title, description, settingsID, storeInSettings,
-    /// onChanged)` (Batocera): a switch bound to the bool setting
-    /// `settings_id`, saved when the menu closes; `on_changed` runs then
+    /// onChanged)` (Batocera): a switch bound to the bool setting (or
+    /// system-level key) `settings_id`, saved when the menu closes; `on_changed` runs then
     /// if the value changed.
     pub fn add_switch(
         &mut self,
         title: &str,
         description: &str,
         settings_id: &str,
+        store_in_settings: bool,
         on_changed: Option<Rc<dyn Fn()>>,
     ) -> Rc<RefCell<SwitchComponent>> {
-        let value = settings::get_bool(settings_id);
+        let value = if store_in_settings {
+            settings::get_bool(settings_id)
+        } else {
+            system_conf::get_bool(settings_id, false)
+        };
 
         let comp = gui_component::make(SwitchComponent::new(false));
         comp.borrow_mut().set_state(value);
@@ -729,8 +767,13 @@ impl GuiSettings {
         let switch = comp.clone();
         self.add_save_func(move || {
             let state = switch.borrow().get_state();
-            let changed = settings::get_bool(&id) != state;
-            settings::set_bool(&id, state);
+            let changed = if store_in_settings {
+                let changed = settings::get_bool(&id) != state;
+                settings::set_bool(&id, state);
+                changed
+            } else {
+                system_conf::set_bool(&id, state)
+            };
             if changed {
                 if let Some(on_changed) = &on_changed {
                     on_changed();
@@ -743,17 +786,19 @@ impl GuiSettings {
 
     /// `addOptionList(title, description, values, settingsID,
     /// storeInSettings, onChanged)` (Batocera): a list of `(name, value)`
-    /// bound to the string setting `settings_id` (the first entry when the
-    /// setting matches none), saved when the menu closes.
+    /// bound to the string setting (or system-level key) `settings_id`
+    /// (the first entry when the value matches none), saved when the menu
+    /// closes.
     pub fn add_option_list(
         &mut self,
         title: &str,
         description: &str,
         values: &[(&str, &str)],
         settings_id: &str,
+        store_in_settings: bool,
         on_changed: Option<Rc<dyn Fn()>>,
     ) -> Rc<RefCell<OptionListComponent<String>>> {
-        let value = settings::get_string(settings_id);
+        let value = get_string_value(settings_id, store_in_settings);
 
         let comp = OptionListComponent::<String>::new(title, false);
         {
@@ -775,8 +820,7 @@ impl GuiSettings {
         let list = comp.clone();
         self.add_save_func(move || {
             let selected = list.borrow().get_selected();
-            let changed = settings::get_string(&id) != selected;
-            settings::set_string(&id, &selected);
+            let changed = set_string_value(&id, &selected, store_in_settings);
             if changed {
                 if let Some(on_changed) = &on_changed {
                     on_changed();
@@ -1296,6 +1340,7 @@ mod tests {
             "quick system select",
             "jump between systems",
             "QuickSystemSelect",
+            true,
             Some(Rc::new(move || c.set(c.get() + 1))),
         );
         assert!(switch.borrow().get_state());
@@ -1331,6 +1376,7 @@ mod tests {
             "quick system select",
             "",
             "QuickSystemSelect",
+            true,
             Some(Rc::new(move || c.set(c.get() + 1))),
         );
         assert_eq!(labels(s.menu()), ["QUICK SYSTEM SELECT"]);
@@ -1350,6 +1396,7 @@ mod tests {
             "",
             &[("FADE", "fade"), ("SLIDE", "slide"), ("INSTANT", "instant")],
             "TransitionStyle",
+            true,
             None,
         );
         assert_eq!(list.borrow().get_selected(), "slide");
@@ -1372,6 +1419,7 @@ mod tests {
             "",
             &[("FADE", "fade"), ("SLIDE", "slide")],
             "TransitionStyle",
+            true,
             None,
         );
         assert_eq!(fallback.borrow().get_selected(), "fade");
@@ -1400,7 +1448,7 @@ mod tests {
             o.borrow_mut().push((title.to_owned(), value.to_owned()));
             ok("secret");
         });
-        s.add_input_text_config_row("PASSWORD", "ScreenScraperPass", true, Some(editor));
+        s.add_input_text_config_row("PASSWORD", "ScreenScraperPass", true, true, Some(editor));
         let saved = Rc::new(RefCell::new(String::new()));
         let sv = saved.clone();
         s.add_input_text_row(
@@ -1468,7 +1516,7 @@ mod tests {
             false,
         );
         settings::set_string("ScreenScraperUser", "/tmp/a/b.png");
-        s.add_file_browser("logo", "ScreenScraperUser", FileTypes::IMAGES);
+        s.add_file_browser("logo", "ScreenScraperUser", FileTypes::IMAGES, true);
         s.remove_last_row_if_group();
         // groups are hidden without a menu theme styling them
         let menu = s.menu().clone();
@@ -1593,5 +1641,36 @@ mod tests {
         with_top::<GuiSettings, _>(|s| assert_eq!(s.get_tab_index(), 1));
         env.press(KEY_LEFT);
         assert_eq!(menu.borrow().get_tab_index(), 0);
+    }
+
+    #[test]
+    fn rows_bound_to_system_level_keys() {
+        let env = Env::new();
+        let mut s = GuiSettings::new("game settings");
+        let switch = s.add_switch("smooth games", "", "global.smooth", false, None);
+        assert!(!switch.borrow().get_state());
+        let list = s.add_option_list(
+            "ratio",
+            "",
+            &[("AUTO", ""), ("4/3", "4/3")],
+            "global.ratio",
+            false,
+            None,
+        );
+        list.borrow_mut().add("16/9", "16/9".to_owned(), false);
+        window::push_gui(gui_component::make(s));
+        window::flush_deferred();
+
+        env.press(KEY_A);
+        env.press(KEY_B);
+        assert_eq!(system_conf::get("global.smooth"), "1");
+        // "" (auto) is not stored
+        assert_eq!(system_conf::get("global.ratio"), "");
+        assert!(
+            env.settings_file()
+                .contains("<string name=\"global.smooth\" value=\"1\" />")
+        );
+        assert!(!env.settings_file().contains("global.ratio"));
+        system_conf::set("global.smooth", "");
     }
 }
