@@ -1,0 +1,457 @@
+//! End-to-end tests of the updater on the fixture tree
+//! (`tests/fixtures/mister-system/update/server`, served as
+//! `http://fixture.mister.test/` by an in-process HTTP proxy), and the
+//! differential tests against Downloader itself.
+//!
+//! * [`matches_recorded_downloader_results`] runs five steps (fresh
+//!   install, database update, a filter, an unchanged run, a removed
+//!   database) and compares the card (every file's MD5) and Downloader's
+//!   store and fingerprints with what Downloader produced on the same
+//!   steps (`expected/stepN.json`, recorded by the differential test).
+//! * With `DOWNLOADER_MISTER_DIR=<Downloader_MiSTer checkout>` (Python 3.9
+//!   or later on the `PATH`), [`differential_against_downloader`] runs
+//!   Downloader's PC launcher (`src/pc_launcher.py`, with a `downloader.zip`
+//!   built from the checkout's sources) and the updater side by side on
+//!   two cards, step by step, and compares them; it also checks that each
+//!   one accepts the other's card without changing anything. With
+//!   `DOWNLOADER_RECORD=1` it rewrites the `expected/` files.
+//!
+//! The PC launcher forces `storage_priority = off`, `file_checking =
+//! exhaustive`, no reboot, no Linux update and no free space checks; the
+//! updater runs with the same overrides here.
+
+use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::config::{self, AllowReboot, FileChecking, StoragePriority};
+use super::fetch::NetFetcher;
+use super::importer::{self, Env, NoProgress, Report};
+use super::json::{self, Json};
+use super::space::Statvfs;
+use super::store::StorePaths;
+
+pub(crate) fn fixture_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mister-system/update")
+}
+
+/// An HTTP proxy serving `http://fixture.mister.test/<path>` from the
+/// fixture server folder (absolute-form requests, as proxies get them).
+pub(crate) struct FixtureServer {
+    pub port: u16,
+    stop: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl FixtureServer {
+    pub(crate) fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let stop = Arc::new(AtomicBool::new(false));
+        let root = fixture_dir().join("server");
+        let s = stop.clone();
+        let thread = std::thread::spawn(move || {
+            for conn in listener.incoming() {
+                if s.load(Ordering::Relaxed) {
+                    break;
+                }
+                let Ok(conn) = conn else { continue };
+                let root = root.clone();
+                std::thread::spawn(move || serve(conn, &root));
+            }
+        });
+        Self {
+            port,
+            stop,
+            thread: Some(thread),
+        }
+    }
+
+    pub(crate) fn proxy(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
+    }
+}
+
+impl Drop for FixtureServer {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        let _ = TcpStream::connect(("127.0.0.1", self.port));
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+fn percent_decode(s: &str) -> Vec<u8> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%'
+            && i + 2 < b.len()
+            && let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16)
+        {
+            out.push(v);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+fn serve(conn: TcpStream, root: &Path) {
+    let mut reader = BufReader::new(conn.try_clone().unwrap());
+    let mut conn = conn;
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line).unwrap_or(0) == 0 {
+            return;
+        }
+        let target = line.split_whitespace().nth(1).unwrap_or("").to_owned();
+        loop {
+            let mut h = String::new();
+            if reader.read_line(&mut h).unwrap_or(0) == 0 || h.trim().is_empty() {
+                break;
+            }
+        }
+        if line.starts_with("CONNECT ") {
+            // a tunnel (ureq tunnels plain HTTP too): the requests follow
+            if conn
+                .write_all(b"HTTP/1.1 200 Connection established\r\n\r\n")
+                .is_err()
+            {
+                return;
+            }
+            continue;
+        }
+        let path = target
+            .strip_prefix("http://fixture.mister.test/")
+            .or_else(|| target.strip_prefix("/"))
+            .unwrap_or("");
+        let path = path.split('?').next().unwrap_or("");
+        let rel = String::from_utf8(percent_decode(path)).unwrap_or_default();
+        let file = root.join(&rel);
+        let body = if !rel.contains("..") && file.is_file() {
+            std::fs::read(&file).ok()
+        } else {
+            None
+        };
+        let r = match body {
+            Some(b) => {
+                let _ = write!(
+                    conn,
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n",
+                    b.len()
+                );
+                conn.write_all(&b)
+            }
+            None => conn.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"),
+        };
+        if r.is_err() {
+            return;
+        }
+    }
+}
+
+/// The INI of each step.
+pub(crate) const STEPS: [&str; 5] = [
+    "[distribution_mister]\ndb_url = http://fixture.mister.test/v1/db.json.zip\n\n[other_db]\ndb_url = http://fixture.mister.test/other/db.json\n",
+    "[distribution_mister]\ndb_url = http://fixture.mister.test/v2/db.json.zip\n\n[other_db]\ndb_url = http://fixture.mister.test/other/db.json\n",
+    "[MiSTer]\nfilter = !cheats\n\n[distribution_mister]\ndb_url = http://fixture.mister.test/v2/db.json.zip\n\n[other_db]\ndb_url = http://fixture.mister.test/other/db.json\n",
+    "[MiSTer]\nfilter = !cheats\n\n[distribution_mister]\ndb_url = http://fixture.mister.test/v2/db.json.zip\n\n[other_db]\ndb_url = http://fixture.mister.test/other/db.json\n",
+    "[MiSTer]\nfilter = !cheats\n\n[distribution_mister]\ndb_url = http://fixture.mister.test/v2/db.json.zip\n",
+];
+
+/// Runs the updater on `card` as Downloader's PC launcher runs.
+pub(crate) fn run_ours(card: &Path, ini: &str, server: &FixtureServer) -> Report {
+    std::fs::create_dir_all(card).unwrap();
+    std::fs::write(card.join("downloader.ini"), ini).unwrap();
+    let base = card.to_string_lossy().into_owned();
+    let mut cfg = config::read(&card.join("downloader.ini"), &base).unwrap();
+    // the PC launcher's overrides
+    cfg.base_path = base.clone();
+    cfg.base_system_path = base.clone();
+    cfg.storage_priority = StoragePriority::Off;
+    cfg.allow_reboot = AllowReboot::Never;
+    cfg.update_linux = false;
+    if cfg.file_checking < FileChecking::Exhaustive {
+        cfg.file_checking = FileChecking::Exhaustive;
+    }
+    let fetcher = NetFetcher::new(cfg.downloader_timeout, &server.proxy()).unwrap();
+    let cancel = AtomicBool::new(false);
+    let tmp = card.parent().unwrap().join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    let identity = |p: &str| p.to_owned();
+    let env = Env {
+        config: &cfg,
+        fetcher: &fetcher,
+        space: &Statvfs,
+        drives: Vec::new(),
+        mounts: String::new(),
+        map: &identity,
+        tmp_dir: tmp,
+        cancel: &cancel,
+        progress: &NoProgress,
+        skip_free_space_checks: true,
+    };
+    let paths = StorePaths {
+        system: card.to_path_buf(),
+        stem: "downloader".into(),
+    };
+    importer::run(&env, &paths).unwrap()
+}
+
+/// Every file of the card (MD5), Downloader's and the launcher's own
+/// files left out.
+pub(crate) fn tree(card: &Path) -> BTreeMap<String, String> {
+    fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, String>) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                out.insert(format!("{}/", rel(root, &p)), String::new());
+                walk(root, &p, out);
+            } else {
+                let r = rel(root, &p);
+                let skip = r.ends_with(".log")
+                    || r == "downloader_pc_launcher.py"
+                    || r == "downloader.ini"
+                    || r.starts_with("Scripts/.config/downloader/");
+                if !skip {
+                    out.insert(r, super::fetch::md5_file(&p).unwrap());
+                }
+            }
+        }
+    }
+    fn rel(root: &Path, p: &Path) -> String {
+        p.strip_prefix(root)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/")
+    }
+    let mut out = BTreeMap::new();
+    walk(card, card, &mut out);
+    out.remove("Scripts/.config/");
+    out.remove("Scripts/.config/downloader/");
+    out
+}
+
+/// A store file with the card's path replaced by `<CARD>`.
+pub(crate) fn normalized(card: &Path, rel: &str) -> Json {
+    let text = std::fs::read_to_string(card.join(rel)).unwrap_or_else(|_| "null".into());
+    let card = card.to_string_lossy();
+    // in JSON text the path may be escaped (non-ASCII): compare both forms
+    let escaped = json::to_python_string(&Json::from(card.as_ref()));
+    let escaped = &escaped[1..escaped.len() - 1];
+    json::parse(
+        text.replace(card.as_ref(), "<CARD>")
+            .replace(escaped, "<CARD>")
+            .as_bytes(),
+    )
+    .unwrap()
+}
+
+/// What a step left: the card, the store and the fingerprints.
+pub(crate) fn state(card: &Path) -> Json {
+    let mut m = json::Map::new();
+    let t: json::Map = tree(card)
+        .into_iter()
+        .map(|(k, v)| (k, Json::Str(v)))
+        .collect();
+    m.insert("tree", Json::Obj(t));
+    m.insert("store", normalized(card, super::store::STORE_JSON));
+    m.insert(
+        "fingerprints",
+        normalized(card, super::store::STORE_FINGERPRINTS),
+    );
+    Json::Obj(m)
+}
+
+fn expected(step: usize) -> PathBuf {
+    fixture_dir().join(format!("expected/step{}.json", step + 1))
+}
+
+/// Explains the first difference between two states.
+pub(crate) fn diff(a: &Json, b: &Json, path: &str) -> Option<String> {
+    match (a, b) {
+        (Json::Obj(x), Json::Obj(y)) => {
+            for (k, v) in x.iter() {
+                match y.get(k) {
+                    None => {
+                        return Some(format!(
+                            "{path}/{k}: only on the left: {}",
+                            json::to_python_string(v)
+                        ));
+                    }
+                    Some(w) => {
+                        if let Some(d) = diff(v, w, &format!("{path}/{k}")) {
+                            return Some(d);
+                        }
+                    }
+                }
+            }
+            for (k, v) in y.iter() {
+                if !x.contains_key(k) {
+                    return Some(format!(
+                        "{path}/{k}: only on the right: {}",
+                        json::to_python_string(v)
+                    ));
+                }
+            }
+            None
+        }
+        _ if a == b => None,
+        _ => Some(format!(
+            "{path}: {} != {}",
+            json::to_python_string(a),
+            json::to_python_string(b)
+        )),
+    }
+}
+
+#[test]
+fn matches_recorded_downloader_results() {
+    let server = FixtureServer::start();
+    let t = tempfile::tempdir().unwrap();
+    let card = t.path().join("card");
+    for (i, ini) in STEPS.iter().enumerate() {
+        let report = run_ours(&card, ini, &server);
+        assert!(report.failed_dbs.is_empty(), "step {}: {report:?}", i + 1);
+        let want = json::parse(&std::fs::read(expected(i)).unwrap()).unwrap();
+        let got = state(&card);
+        if let Some(d) = diff(&want, &got, "") {
+            panic!(
+                "step {}: recorded Downloader result (left) differs: {d}",
+                i + 1
+            );
+        }
+    }
+}
+
+#[test]
+fn a_second_run_changes_nothing_and_downloads_nothing() {
+    let server = FixtureServer::start();
+    let t = tempfile::tempdir().unwrap();
+    let card = t.path().join("card");
+    let first = run_ours(&card, STEPS[1], &server);
+    assert!(first.installed_files.len() > 60, "{first:?}");
+    assert!(first.needs_reboot);
+    let before = state(&card);
+    let second = run_ours(&card, STEPS[1], &server);
+    assert!(second.updated_dbs.is_empty(), "{second:?}");
+    assert!(second.removed_files.is_empty());
+    assert!(
+        !second.store_saved,
+        "nothing changed: the store is not rewritten"
+    );
+    assert_eq!(diff(&before, &state(&card), ""), None);
+}
+
+/// Runs Downloader's PC launcher on `card`.
+fn run_downloader(dl: &Path, zip: &Path, card: &Path, ini: &str, server: &FixtureServer) -> String {
+    std::fs::create_dir_all(card).unwrap();
+    std::fs::copy(
+        dl.join("src/pc_launcher.py"),
+        card.join("downloader_pc_launcher.py"),
+    )
+    .unwrap();
+    std::fs::write(card.join("downloader.ini"), ini).unwrap();
+    let out = std::process::Command::new("python3")
+        .arg("-I")
+        .arg("downloader_pc_launcher.py")
+        .current_dir(card)
+        .env("DOWNLOADER_SOURCE", zip)
+        .env("PC_LAUNCHER_NO_WAIT", "1")
+        .env("HTTP_PROXY", server.proxy())
+        .env_remove("HTTPS_PROXY")
+        .output()
+        .expect("python3");
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+    assert!(out.status.success(), "Downloader failed:\n{text}");
+    text
+}
+
+/// `downloader.zip` (what Downloader's `build.sh` packs: `__main__.py`
+/// and the `downloader` package) built from the checkout.
+fn build_downloader_zip(dl: &Path, out: &Path) {
+    let script = "import os,sys,zipfile\nsrc,out=sys.argv[1],sys.argv[2]\nwith zipfile.ZipFile(out,'w') as z:\n z.write(os.path.join(src,'__main__.py'),'__main__.py')\n for r,d,f in os.walk(os.path.join(src,'downloader')):\n  d[:]=sorted(x for x in d if x!='__pycache__')\n  for n in sorted(f):\n   if n.endswith('.py'):\n    p=os.path.join(r,n); z.write(p,os.path.relpath(p,src))\n";
+    let st = std::process::Command::new("python3")
+        .arg("-I")
+        .arg("-c")
+        .arg(script)
+        .arg(dl.join("src"))
+        .arg(out)
+        .status()
+        .expect("python3");
+    assert!(st.success());
+}
+
+#[test]
+fn differential_against_downloader() {
+    let Some(dl) = std::env::var_os("DOWNLOADER_MISTER_DIR").map(PathBuf::from) else {
+        eprintln!("DOWNLOADER_MISTER_DIR not set: differential test against Downloader skipped");
+        return;
+    };
+    let record = std::env::var("DOWNLOADER_RECORD").is_ok_and(|v| v == "1");
+    let server = FixtureServer::start();
+    let t = tempfile::tempdir().unwrap();
+    let zip = t.path().join("downloader.zip");
+    build_downloader_zip(&dl, &zip);
+
+    // side by side, step by step
+    let theirs = t.path().join("theirs/card");
+    let ours = t.path().join("ours/card");
+    for (i, ini) in STEPS.iter().enumerate() {
+        run_downloader(&dl, &zip, &theirs, ini, &server);
+        run_ours(&ours, ini, &server);
+        let a = state(&theirs);
+        let b = state(&ours);
+        if record {
+            std::fs::create_dir_all(expected(i).parent().unwrap()).unwrap();
+            std::fs::write(expected(i), json::to_python_string(&a)).unwrap();
+        }
+        if let Some(d) = diff(&a, &b, "") {
+            panic!(
+                "step {}: Downloader (left) and MiSTerStation (right) differ: {d}",
+                i + 1
+            );
+        }
+    }
+
+    // each accepts the other's card unchanged
+    for (i, ini) in STEPS.iter().enumerate().take(2) {
+        let ours_first = t.path().join(format!("x{i}/ours-then-downloader"));
+        let first = (0..=i)
+            .map(|s| run_ours(&ours_first, STEPS[s], &server))
+            .last();
+        assert!(first.is_some());
+        let before = state(&ours_first);
+        let log = run_downloader(&dl, &zip, &ours_first, ini, &server);
+        if let Some(d) = diff(&before, &state(&ours_first), "") {
+            panic!(
+                "step {}: Downloader changed MiSTerStation's card: {d}\n{log}",
+                i + 1
+            );
+        }
+        let theirs_first = t.path().join(format!("x{i}/downloader-then-ours"));
+        for s in 0..=i {
+            run_downloader(&dl, &zip, &theirs_first, STEPS[s], &server);
+        }
+        let before = state(&theirs_first);
+        let report = run_ours(&theirs_first, ini, &server);
+        assert!(report.updated_dbs.is_empty(), "step {}: {report:?}", i + 1);
+        if let Some(d) = diff(&before, &state(&theirs_first), "") {
+            panic!(
+                "step {}: MiSTerStation changed Downloader's card: {d}",
+                i + 1
+            );
+        }
+    }
+}
