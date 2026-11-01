@@ -22,20 +22,51 @@
 //! is always the bottom of the stack: "the top GUI is not the view
 //! controller" is "the stack holds more than one GUI" (see
 //! [`delete_guis_above_view_controller`]).
+//!
+//! # Settings-menu framework (Batocera, features A4 and A9)
+//!
+//! Batocera builds every new menu from this template, with one-line
+//! helpers: rows bound to a setting ([`GuiSettings::add_switch`],
+//! [`GuiSettings::add_option_list`], [`GuiSettings::add_slider`],
+//! [`GuiSettings::add_input_text_config_row`] with password masking,
+//! [`GuiSettings::add_file_browser`]), submenu entries with an arrow, rows
+//! with a description line, group headers, tabs, a custom button, a
+//! finalize function and a configurable "close everything" button. The
+//! settings are written when the menu closes, as for ES's menus; the rows
+//! are only built when a menu opens. ES's menus use none of it and keep
+//! their look and behavior.
+//!
+//! Batocera's `storeInSettings = false` stores into `batocera.conf`; the
+//! port keeps every value in `es_settings.cfg` (feature A1), so the
+//! helpers take the setting name only.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
+use crate::app::guis::gui_file_browser::{
+    FileTypes, GuiFileBrowser, OkCallback as BrowserOkCallback,
+};
 use crate::app::views::view_controller;
-use crate::core::components::component_list::ComponentListRow;
-use crate::core::components::menu_component::MenuComponent;
-use crate::core::gui_component::{self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase};
+use crate::core::components::component_list::{ComponentListRow, UpdateType};
+use crate::core::components::image_component::ImageComponent;
+use crate::core::components::menu_component::{MenuComponent, make_arrow};
+use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::option_list_component::OptionListComponent;
+use crate::core::components::slider_component::SliderComponent;
+use crate::core::components::switch_component::SwitchComponent;
+use crate::core::components::text_component::TextComponent;
+use crate::core::gui_component::{
+    self, BasicComponent, ComponentId, ComponentRef, GuiComponent, GuiComponentBase,
+};
+use crate::core::guis::gui_text_edit_popup::{GuiTextEditPopup, OkCallback};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::renderer;
+use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};
 use crate::core::settings;
+use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
 
 /// A save function (`std::function<void()>`).
@@ -104,9 +135,19 @@ pub(crate) fn system_help_style() -> HelpStyle {
 
 /// `mSaveFuncs`, shared with the destructor and the closures calling
 /// `save()` (ES's lambdas keep the `GuiSettings*`).
-#[derive(Default)]
 pub struct SaveFuncs {
     funcs: RefCell<Vec<SaveFunc>>,
+    /// `mDoSave` (Batocera): `setSave(false)` turns `save` off.
+    do_save: Cell<bool>,
+}
+
+impl Default for SaveFuncs {
+    fn default() -> Self {
+        Self {
+            funcs: RefCell::new(Vec::new()),
+            do_save: Cell::new(true),
+        }
+    }
 }
 
 impl SaveFuncs {
@@ -115,8 +156,17 @@ impl SaveFuncs {
         self.funcs.borrow_mut().push(func);
     }
 
+    /// `clearSaveFuncs` (Batocera).
+    pub fn clear(&self) {
+        self.funcs.borrow_mut().clear();
+    }
+
     /// `save`.
     pub fn save(&self) {
+        if !self.do_save.get() {
+            return;
+        }
+
         let funcs = self.funcs.borrow().clone();
         if funcs.is_empty() {
             return;
@@ -130,32 +180,124 @@ impl SaveFuncs {
     }
 }
 
+/// The editor a text row opens instead of the text popup (Batocera's
+/// `customEditor`): called with the row title, the current value and the
+/// callback taking the new value.
+pub type CustomEditor = Rc<dyn Fn(&str, &str, OkCallback)>;
+
+/// A function receiving a row's new value (Batocera's `onsave`).
+pub type SaveValueFunc = Rc<dyn Fn(&str)>;
+
+/// What a slider row stores (`Settings::setInt` or `setFloat`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SliderStore {
+    Int,
+    Float,
+}
+
+/// The value a password row shows (Batocera's mask).
+const PASSWORD_MASK: &str = "*********";
+
+/// `std::function<void()>` of `onFinalize`, shared with the BACK button.
+type FinalizeFunc = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
+
+/// `GuiSettings::close`: `save()`, then the finalize function, then
+/// `delete this`.
+fn close_gui(id: ComponentId, on_finalize: &FinalizeFunc) {
+    // ~GuiSettings: just calls save()
+    run_destructor(id);
+
+    let finalize = on_finalize.borrow().clone();
+    if let Some(finalize) = finalize {
+        finalize();
+    }
+
+    window::remove_gui(id);
+}
+
+/// `mMenu.updateSize()` from a value callback: now, or right after the
+/// event when the menu is handling it (an editor calling back at once).
+fn update_menu_size(menu: &Weak<RefCell<MenuComponent>>) {
+    let Some(m) = menu.upgrade() else {
+        return;
+    };
+    if let Ok(mut m) = m.try_borrow_mut() {
+        m.update_size();
+        return;
+    }
+    let menu = menu.clone();
+    window::defer(move || {
+        if let Some(m) = menu.upgrade() {
+            m.borrow_mut().update_size();
+        }
+    });
+}
+
 /// `class GuiSettings`.
 pub struct GuiSettings {
     base: GuiComponentBase,
 
     menu: Rc<RefCell<MenuComponent>>,
     save_funcs: Rc<SaveFuncs>,
+
+    /// `mOnFinalizeFunc` (Batocera).
+    on_finalize: FinalizeFunc,
+    /// `mCloseButton` (Batocera): the button closing every menu.
+    close_button: String,
+    /// `mVariableMap` (Batocera).
+    variables: HashMap<String, bool>,
 }
 
 impl GuiSettings {
     /// `GuiSettings(window, title)`.
     pub fn new(title: &str) -> Self {
+        Self::build(MenuComponent::new(title), "", None)
+    }
+
+    /// `GuiSettings(window, title, tabbedUI = true)` (Batocera): a
+    /// settings menu with tabs (see [`add_tab`](Self::add_tab)).
+    pub fn new_tabbed(title: &str) -> Self {
+        Self::build(MenuComponent::new_tabbed(title), "", None)
+    }
+
+    /// `GuiSettings(window, title, customButton, func)` (Batocera): a
+    /// button before BACK running `func`; `"-----"` makes a menu without
+    /// buttons.
+    pub fn new_with_button(title: &str, custom_button: &str, func: Option<Rc<dyn Fn()>>) -> Self {
+        Self::build(MenuComponent::new(title), custom_button, func)
+    }
+
+    fn build(menu: MenuComponent, custom_button: &str, func: Option<Rc<dyn Fn()>>) -> Self {
         let base = GuiComponentBase::new();
         let id = base.id();
-        let menu = gui_component::make(MenuComponent::new(title));
+        let menu = gui_component::make(menu);
         let save_funcs = Rc::new(SaveFuncs::default());
+        let on_finalize: FinalizeFunc = Rc::new(RefCell::new(None));
 
         let mut gui = Self {
             base,
             menu,
             save_funcs,
+            on_finalize,
+            close_button: "start".to_owned(),
+            variables: HashMap::new(),
         };
         gui.base.add_child(gui.menu.clone());
 
-        gui.menu
-            .borrow_mut()
-            .add_button("BACK", "go back", move || delete_gui(id));
+        if !custom_button.is_empty() && custom_button != "-----" {
+            if let Some(func) = func {
+                gui.menu
+                    .borrow_mut()
+                    .add_button(custom_button, custom_button, move || func());
+            }
+        }
+
+        if custom_button != "-----" {
+            let on_finalize = gui.on_finalize.clone();
+            gui.menu
+                .borrow_mut()
+                .add_button("BACK", "go back", move || close_gui(id, &on_finalize));
+        }
 
         gui.set_size(
             renderer::get_screen_width() as f32,
@@ -179,9 +321,77 @@ impl GuiSettings {
         self.save_funcs.save();
     }
 
+    /// `close` (Batocera): saves, runs the finalize function, closes.
+    pub fn close(&self) {
+        close_gui(self.base.id(), &self.on_finalize);
+    }
+
     /// The `GuiSettings*` ES's lambdas keep to call `save()`.
     pub fn save_handle(&self) -> Rc<SaveFuncs> {
         self.save_funcs.clone()
+    }
+
+    /// `setSave` (Batocera): `false` turns saving off.
+    pub fn set_save(&mut self, save: bool) {
+        self.save_funcs.do_save.set(save);
+    }
+
+    /// `onFinalize` (Batocera): runs when the menu is closed with B or
+    /// BACK, after saving.
+    pub fn on_finalize(&mut self, func: impl Fn() + 'static) {
+        *self.on_finalize.borrow_mut() = Some(Rc::new(func));
+    }
+
+    /// `setCloseButton` (Batocera): the button closing every menu
+    /// (`"start"` by default).
+    pub fn set_close_button(&mut self, name: &str) {
+        name.clone_into(&mut self.close_button);
+    }
+
+    /// `getVariable` (Batocera).
+    pub fn get_variable(&self, name: &str) -> bool {
+        self.variables.get(name).copied().unwrap_or(false)
+    }
+
+    /// `setVariable` (Batocera).
+    pub fn set_variable(&mut self, name: &str, value: bool) {
+        self.variables.insert(name.to_owned(), value);
+    }
+
+    /// `setTitle` (Batocera).
+    pub fn set_title(&mut self, title: &str) {
+        let font = self.menu.borrow().title().borrow().get_font();
+        let font = font.unwrap_or_else(|| menu_theme().title_font());
+        self.menu.borrow_mut().set_title(title, font);
+    }
+
+    /// `setSubTitle` (Batocera).
+    pub fn set_subtitle(&mut self, text: &str) {
+        self.menu.borrow_mut().set_subtitle(text);
+    }
+
+    /// `setUpdateType` (Batocera).
+    pub fn set_update_type(&mut self, update_type: UpdateType) {
+        self.menu
+            .borrow()
+            .list()
+            .borrow_mut()
+            .set_update_type(update_type);
+    }
+
+    /// `clear` (Batocera): removes every row.
+    pub fn clear(&mut self) {
+        self.menu.borrow_mut().clear();
+    }
+
+    /// `clearSaveFuncs` (Batocera).
+    pub fn clear_save_funcs(&mut self) {
+        self.save_funcs.clear();
+    }
+
+    /// `updateSize` (Batocera).
+    pub fn update_size(&mut self) {
+        self.menu.borrow_mut().update_size();
     }
 
     /// `addRow(row)`.
@@ -196,9 +406,469 @@ impl GuiSettings {
             .add_with_label(label, comp, false, true);
     }
 
+    /// `addWithLabel(label, comp, setCursorHere, func)` (Batocera).
+    pub fn add_with_label_ex(
+        &mut self,
+        label: &str,
+        comp: Option<ComponentRef>,
+        set_cursor_here: bool,
+        func: Option<Rc<dyn Fn()>>,
+    ) {
+        self.menu
+            .borrow_mut()
+            .add_with_label_func(label, comp, func, set_cursor_here);
+    }
+
+    /// `addWithDescription(label, description, comp, func, iconName,
+    /// setCursorHere, multiLine)` (Batocera): the label with a description
+    /// line under it (or a plain label when `description` is empty).
+    pub fn add_with_description(
+        &mut self,
+        label: &str,
+        description: &str,
+        comp: Option<ComponentRef>,
+        func: Option<Rc<dyn Fn()>>,
+        set_cursor_here: bool,
+        multi_line: bool,
+    ) {
+        self.menu.borrow_mut().add_with_description(
+            label,
+            description,
+            comp,
+            func,
+            set_cursor_here,
+            multi_line,
+            "",
+            true,
+        );
+    }
+
     /// `addSaveFunc(func)`.
     pub fn add_save_func(&mut self, func: impl Fn() + 'static) {
         self.save_funcs.add(Rc::new(func));
+    }
+
+    /// `addEntry(name, add_arrow, func, iconName, onButtonRelease,
+    /// setCursorHere)` (Batocera).
+    pub fn add_entry(
+        &mut self,
+        name: &str,
+        add_arrow: bool,
+        func: Option<Rc<dyn Fn()>>,
+        on_button_release: bool,
+        set_cursor_here: bool,
+    ) {
+        self.menu.borrow_mut().add_entry(
+            name,
+            add_arrow,
+            func,
+            set_cursor_here,
+            on_button_release,
+            "",
+            true,
+        );
+    }
+
+    /// `addGroup(label)` (Batocera): a group header (shown when the menu
+    /// theme styles groups).
+    pub fn add_group(&mut self, label: &str) {
+        self.menu.borrow_mut().add_group(label, false, true);
+    }
+
+    /// `removeLastRowIfGroup` (Batocera).
+    pub fn remove_last_row_if_group(&mut self) {
+        self.menu.borrow_mut().remove_last_row_if_group(true);
+    }
+
+    /// `addSubMenu(label, func)` (Batocera): an entry with a submenu
+    /// arrow; A runs `func`.
+    pub fn add_sub_menu(&mut self, label: &str, func: impl Fn() + 'static) {
+        let theme = menu_theme();
+
+        let mut row = ComponentListRow::new();
+        row.make_accept_input_handler(func);
+
+        let entry_menu = gui_component::make(TextComponent::with_text(
+            label,
+            theme.text_font(),
+            theme.text_color,
+            Alignment::Left,
+        ));
+        row.add_element(entry_menu, true, true);
+
+        row.add_element(make_arrow(), false, true);
+
+        self.menu.borrow_mut().add_row(&row, false);
+    }
+
+    /// The label, value, spacer and arrow of a text or file row; returns
+    /// the row and the value component.
+    fn value_row(
+        &self,
+        label: TextComponent,
+        label_resizes: bool,
+        value: TextComponent,
+        value_resizes: bool,
+    ) -> (ComponentListRow, Rc<RefCell<TextComponent>>) {
+        let theme = menu_theme();
+        let letter_height = label.get_font().map_or(0.0, |f| f.get_letter_height());
+
+        let mut row = ComponentListRow::new();
+        row.add_element(gui_component::make(label), label_resizes, true);
+
+        let ed = gui_component::make(value);
+        row.add_element(ed.clone(), value_resizes, true);
+
+        let spacer = gui_component::make(BasicComponent::default());
+        spacer
+            .borrow_mut()
+            .set_size(renderer::get_screen_width() as f32 * 0.005, 0.0);
+        row.add_element(spacer, false, true);
+
+        let bracket = gui_component::make(ImageComponent::new());
+        {
+            let mut b = bracket.borrow_mut();
+            b.set_image(&theme.icon_arrow, false);
+            b.set_resize(0.0, letter_height);
+        }
+        row.add_element(bracket, false, true);
+
+        (row, ed)
+    }
+
+    /// The text a text row shows for `value`.
+    fn displayed_text(value: &str, password: bool) -> &str {
+        if password && !value.is_empty() {
+            PASSWORD_MASK
+        } else {
+            value
+        }
+    }
+
+    /// `addInputTextRow(title, value, password, customEditor, onsave)`
+    /// (Batocera): the title, then the value (masked for a password) and
+    /// an arrow; A opens the text popup (or `custom_editor`), whose new
+    /// value goes to `on_save`.
+    pub fn add_input_text_row(
+        &mut self,
+        title: &str,
+        value: &str,
+        password: bool,
+        custom_editor: Option<CustomEditor>,
+        on_save: Option<SaveValueFunc>,
+    ) {
+        let on_save = on_save.unwrap_or_else(|| Rc::new(|_: &str| {}));
+        let value = value.to_owned();
+        self.add_text_row(
+            title,
+            password,
+            custom_editor,
+            Rc::new(move || value.clone()),
+            on_save,
+        );
+    }
+
+    /// `addInputTextConfigRow(title, settingsID, password, storeInSettings,
+    /// customEditor)` (Batocera): a text row bound to the string setting
+    /// `settings_id`.
+    ///
+    /// Batocera bug fixed: the new value was set but only written to
+    /// `es_settings.cfg` if another row of the menu had a save function;
+    /// the row now has one.
+    pub fn add_input_text_config_row(
+        &mut self,
+        title: &str,
+        settings_id: &str,
+        password: bool,
+        custom_editor: Option<CustomEditor>,
+    ) {
+        let id = settings_id.to_owned();
+        let store = settings_id.to_owned();
+        self.add_text_row(
+            title,
+            password,
+            custom_editor,
+            Rc::new(move || settings::get_string(&id)),
+            Rc::new(move |v: &str| settings::set_string(&store, v)),
+        );
+        self.add_save_func(|| {});
+    }
+
+    /// The body of `addInputTextRow` / `addInputTextConfigRow`: `current`
+    /// gives the value the editor starts from.
+    fn add_text_row(
+        &mut self,
+        title: &str,
+        password: bool,
+        custom_editor: Option<CustomEditor>,
+        current: Rc<dyn Fn() -> String>,
+        on_save: SaveValueFunc,
+    ) {
+        let theme = menu_theme();
+        let font = theme.text_font();
+        let color = theme.text_color;
+
+        let value = current();
+        let text = Self::displayed_text(&value, password).to_owned();
+
+        // LABEL
+        let label = TextComponent::with_text(title, font.clone(), color, Alignment::Left);
+        let mut ed = TextComponent::with_text(&text, font.clone(), color, Alignment::Right);
+        ed.set_size(
+            font.size_text(&format!("{text}  "), DEFAULT_LINE_SPACING).x,
+            0.0,
+        );
+        let (mut row, ed) = self.value_row(label, true, ed, false);
+
+        let menu = Rc::downgrade(&self.menu);
+        let update_val: OkCallback = Rc::new(move |new_val: &str| {
+            let shown = if password { PASSWORD_MASK } else { new_val };
+            {
+                let mut ed = ed.borrow_mut();
+                ed.set_value(shown);
+                ed.set_size(
+                    font.size_text(&format!("{shown}  "), DEFAULT_LINE_SPACING)
+                        .x,
+                    0.0,
+                );
+            }
+            update_menu_size(&menu);
+
+            on_save(new_val);
+        }); // ok callback (apply new value to ed)
+
+        let title = title.to_owned();
+        row.make_accept_input_handler(move || {
+            let data = current();
+            match &custom_editor {
+                Some(editor) => editor(&title, &data, update_val.clone()),
+                None => window::push_gui(gui_component::make(GuiTextEditPopup::new(
+                    &title,
+                    &data,
+                    update_val.clone(),
+                    false,
+                ))),
+            }
+        });
+
+        self.menu.borrow_mut().add_row(&row, false);
+    }
+
+    /// `addFileBrowser(title, settingsID, type, storeInSettings)`
+    /// (Batocera): a row showing the path in the string setting
+    /// `settings_id`; A opens the file browser in its folder.
+    ///
+    /// Batocera bug fixed: as for the text rows, the row has a save
+    /// function, so the new path is written.
+    pub fn add_file_browser(&mut self, title: &str, settings_id: &str, types: FileTypes) {
+        let theme = menu_theme();
+        let font = theme.text_font();
+        let color = theme.text_color;
+
+        let value = settings::get_string(settings_id);
+
+        let upper = string_util::to_upper(title);
+        let mut label = TextComponent::with_text(&upper, font.clone(), color, Alignment::Left);
+        label.set_size(
+            font.size_text(&format!("{upper}  "), DEFAULT_LINE_SPACING)
+                .x,
+            0.0,
+        );
+        let ed = TextComponent::with_text("", font, color, Alignment::Right);
+        let (mut row, ed) = self.value_row(label, false, ed, true);
+
+        let menu = Rc::downgrade(&self.menu);
+        let id = settings_id.to_owned();
+        let value_cmp = ed.clone();
+        let update_val: BrowserOkCallback = Rc::new(move |new_val: &str| {
+            value_cmp.borrow_mut().set_value(new_val);
+            update_menu_size(&menu);
+
+            settings::set_string(&id, new_val);
+        });
+
+        let title = title.to_owned();
+        let value_cmp = ed.clone();
+        row.make_accept_input_handler(move || {
+            let value = value_cmp.borrow().get_value();
+            let parent = file_system_util::get_parent(&value);
+            window::push_gui(gui_component::make(GuiFileBrowser::new(
+                &parent,
+                &value,
+                types,
+                Some(update_val.clone()),
+                &title,
+            )));
+        });
+
+        ed.borrow_mut().set_value(&value);
+
+        self.menu.borrow_mut().add_row(&row, false);
+        self.add_save_func(|| {});
+    }
+
+    /// `addSwitch(title, description, settingsID, storeInSettings,
+    /// onChanged)` (Batocera): a switch bound to the bool setting
+    /// `settings_id`, saved when the menu closes; `on_changed` runs then
+    /// if the value changed.
+    pub fn add_switch(
+        &mut self,
+        title: &str,
+        description: &str,
+        settings_id: &str,
+        on_changed: Option<Rc<dyn Fn()>>,
+    ) -> Rc<RefCell<SwitchComponent>> {
+        let value = settings::get_bool(settings_id);
+
+        let comp = gui_component::make(SwitchComponent::new(false));
+        comp.borrow_mut().set_state(value);
+
+        self.add_labelled(title, description, comp.clone());
+
+        let id = settings_id.to_owned();
+        let switch = comp.clone();
+        self.add_save_func(move || {
+            let state = switch.borrow().get_state();
+            let changed = settings::get_bool(&id) != state;
+            settings::set_bool(&id, state);
+            if changed {
+                if let Some(on_changed) = &on_changed {
+                    on_changed();
+                }
+            }
+        });
+
+        comp
+    }
+
+    /// `addOptionList(title, description, values, settingsID,
+    /// storeInSettings, onChanged)` (Batocera): a list of `(name, value)`
+    /// bound to the string setting `settings_id` (the first entry when the
+    /// setting matches none), saved when the menu closes.
+    pub fn add_option_list(
+        &mut self,
+        title: &str,
+        description: &str,
+        values: &[(&str, &str)],
+        settings_id: &str,
+        on_changed: Option<Rc<dyn Fn()>>,
+    ) -> Rc<RefCell<OptionListComponent<String>>> {
+        let value = settings::get_string(settings_id);
+
+        let comp = OptionListComponent::<String>::new(title, false);
+        {
+            // addRange(values, value)
+            let mut c = comp.borrow_mut();
+            let has_selection = values.iter().any(|(_, v)| *v == value);
+            for (i, (name, v)) in values.iter().enumerate() {
+                c.add(
+                    name,
+                    (*v).to_owned(),
+                    *v == value || (!has_selection && i == 0),
+                );
+            }
+        }
+
+        self.add_labelled(title, description, comp.clone());
+
+        let id = settings_id.to_owned();
+        let list = comp.clone();
+        self.add_save_func(move || {
+            let selected = list.borrow().get_selected();
+            let changed = settings::get_string(&id) != selected;
+            settings::set_string(&id, &selected);
+            if changed {
+                if let Some(on_changed) = &on_changed {
+                    on_changed();
+                }
+            }
+        });
+
+        comp
+    }
+
+    /// A slider bound to the setting `settings_id` (an int, rounded, or a
+    /// float), saved when the menu closes; `on_changed` runs then if the
+    /// value changed. Batocera writes this by hand in each menu.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_slider(
+        &mut self,
+        title: &str,
+        description: &str,
+        settings_id: &str,
+        store: SliderStore,
+        min: f32,
+        max: f32,
+        increment: f32,
+        suffix: &str,
+        on_changed: Option<Rc<dyn Fn()>>,
+    ) -> Rc<RefCell<SliderComponent>> {
+        let value = match store {
+            SliderStore::Int => settings::get_int(settings_id) as f32,
+            SliderStore::Float => settings::get_float(settings_id),
+        };
+
+        let comp = gui_component::make(SliderComponent::new(min, max, increment, suffix));
+        comp.borrow_mut().set_value(value);
+
+        self.add_labelled(title, description, comp.clone());
+
+        let id = settings_id.to_owned();
+        let slider = comp.clone();
+        self.add_save_func(move || {
+            let value = slider.borrow().get_value();
+            let changed = match store {
+                SliderStore::Int => {
+                    let value = value.round() as i32;
+                    let changed = settings::get_int(&id) != value;
+                    settings::set_int(&id, value);
+                    changed
+                }
+                SliderStore::Float => {
+                    let changed = settings::get_float(&id) != value;
+                    settings::set_float(&id, value);
+                    changed
+                }
+            };
+            if changed {
+                if let Some(on_changed) = &on_changed {
+                    on_changed();
+                }
+            }
+        });
+
+        comp
+    }
+
+    /// `addWithDescription` when there is a description, `addWithLabel`
+    /// otherwise.
+    fn add_labelled(&mut self, title: &str, description: &str, comp: ComponentRef) {
+        if description.is_empty() {
+            self.add_with_label(title, comp);
+        } else {
+            self.add_with_description(title, description, Some(comp), None, false, false);
+        }
+    }
+
+    /// `addTab(label, value, setCursorHere)` (Batocera): only in a menu
+    /// built with [`new_tabbed`](Self::new_tabbed).
+    pub fn add_tab(&mut self, label: &str, value: &str, set_cursor_here: bool) {
+        self.menu
+            .borrow_mut()
+            .add_tab(label, value, set_cursor_here);
+    }
+
+    /// `setOnTabIndexChanged` (Batocera): `callback` runs right after the
+    /// event that changed the tab, when the menu can be rebuilt.
+    pub fn set_on_tab_index_changed(&mut self, callback: impl Fn() + 'static) {
+        self.menu
+            .borrow_mut()
+            .set_on_tab_index_changed(Some(Rc::new(callback)));
+    }
+
+    /// `getTabIndex` (Batocera).
+    pub fn get_tab_index(&self) -> i32 {
+        self.menu.borrow().get_tab_index()
     }
 
     /// `mMenu`.
@@ -224,11 +894,11 @@ impl GuiComponent for GuiSettings {
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         if config.is_mapped_to("b", input) && input.value != 0 {
-            delete_gui(self.id());
+            self.close();
             return true;
         }
 
-        if config.is_mapped_to("start", input) && input.value != 0 {
+        if config.is_mapped_to(&self.close_button, input) && input.value != 0 {
             // close everything
             delete_guis_above_view_controller();
             return true;
@@ -251,7 +921,7 @@ impl GuiComponent for GuiSettings {
         let mut prompts = self.menu.borrow_mut().get_help_prompts();
 
         prompts.push(("b".to_owned(), "back".to_owned()));
-        prompts.push(("start".to_owned(), "close".to_owned()));
+        prompts.push((self.close_button.clone(), "close".to_owned()));
 
         prompts
     }
@@ -454,6 +1124,7 @@ mod tests {
 
     use super::test_util::*;
     use super::*;
+    use crate::core::components::i_list::IListComponent;
     use crate::core::components::switch_component::SwitchComponent;
     use crate::core::components::text_component::TextComponent;
     use crate::core::guis::gui_msg_box::GuiMsgBox;
@@ -612,5 +1283,315 @@ mod tests {
         window::flush_deferred();
         env.press(KEY_START);
         assert_eq!(window::get_gui_stack_size(), 1);
+    }
+
+    #[test]
+    fn switch_helper_saves_and_reports_changes() {
+        let env = Env::new();
+        settings::set_bool("QuickSystemSelect", true);
+        let changes = Rc::new(Cell::new(0));
+        let c = changes.clone();
+        let mut s = GuiSettings::new("helpers");
+        let switch = s.add_switch(
+            "quick system select",
+            "jump between systems",
+            "QuickSystemSelect",
+            Some(Rc::new(move || c.set(c.get() + 1))),
+        );
+        assert!(switch.borrow().get_state());
+        // a description row: the entry, then the switch
+        {
+            let menu = s.menu().borrow();
+            let list = menu.list().borrow();
+            let row = &list.ilist().entries[0].data;
+            assert!(
+                row.elements[0]
+                    .component
+                    .borrow()
+                    .as_any()
+                    .is::<crate::core::components::multi_line_menu_entry::MultiLineMenuEntry>()
+            );
+        }
+        window::push_gui(gui_component::make(s));
+        window::flush_deferred();
+
+        env.press(KEY_A);
+        env.press(KEY_B);
+        assert!(!settings::get_bool("QuickSystemSelect"));
+        assert_eq!(changes.get(), 1);
+        assert!(
+            env.settings_file()
+                .contains("<bool name=\"QuickSystemSelect\" value=\"false\" />")
+        );
+
+        // unchanged: no callback
+        let c = changes.clone();
+        let mut s = GuiSettings::new("helpers");
+        s.add_switch(
+            "quick system select",
+            "",
+            "QuickSystemSelect",
+            Some(Rc::new(move || c.set(c.get() + 1))),
+        );
+        assert_eq!(labels(s.menu()), ["QUICK SYSTEM SELECT"]);
+        drop(s);
+        assert_eq!(changes.get(), 1);
+        settings::set_bool("QuickSystemSelect", true);
+    }
+
+    #[test]
+    fn option_list_and_slider_helpers() {
+        let _env = Env::new();
+        settings::set_string("TransitionStyle", "slide");
+        settings::set_int("ScreenSaverTime", 300000);
+        let mut s = GuiSettings::new("helpers");
+        let list = s.add_option_list(
+            "transition style",
+            "",
+            &[("FADE", "fade"), ("SLIDE", "slide"), ("INSTANT", "instant")],
+            "TransitionStyle",
+            None,
+        );
+        assert_eq!(list.borrow().get_selected(), "slide");
+        let slider = s.add_slider(
+            "screensaver after",
+            "",
+            "ScreenSaverTime",
+            SliderStore::Int,
+            0.0,
+            600000.0,
+            60000.0,
+            "",
+            None,
+        );
+        assert_eq!(slider.borrow().get_value(), 300000.0);
+        // a value matching no option: the first one
+        settings::set_string("TransitionStyle", "unknown");
+        let fallback = s.add_option_list(
+            "transition style",
+            "",
+            &[("FADE", "fade"), ("SLIDE", "slide")],
+            "TransitionStyle",
+            None,
+        );
+        assert_eq!(fallback.borrow().get_selected(), "fade");
+        settings::set_string("TransitionStyle", "slide");
+
+        list.borrow_mut().add("CUSTOM", "custom".to_owned(), false);
+        slider.borrow_mut().set_value(120000.0);
+        drop(fallback);
+        // the save functions run in order: the second list, saved last,
+        // writes "fade"
+        drop(s);
+        assert_eq!(settings::get_string("TransitionStyle"), "fade");
+        assert_eq!(settings::get_int("ScreenSaverTime"), 120000);
+        settings::set_string("TransitionStyle", "fade");
+        settings::set_int("ScreenSaverTime", 300000);
+    }
+
+    #[test]
+    fn text_rows_mask_passwords_and_store_the_value() {
+        let env = Env::new();
+        settings::set_string("ScreenScraperPass", "");
+        let mut s = GuiSettings::new("accounts");
+        let opened = Rc::new(RefCell::new(Vec::new()));
+        let o = opened.clone();
+        let editor: CustomEditor = Rc::new(move |title: &str, value: &str, ok: OkCallback| {
+            o.borrow_mut().push((title.to_owned(), value.to_owned()));
+            ok("secret");
+        });
+        s.add_input_text_config_row("PASSWORD", "ScreenScraperPass", true, Some(editor));
+        let saved = Rc::new(RefCell::new(String::new()));
+        let sv = saved.clone();
+        s.add_input_text_row(
+            "USER",
+            "me",
+            false,
+            None,
+            Some(Rc::new(move |v: &str| *sv.borrow_mut() = v.to_owned())),
+        );
+        let menu = s.menu().clone();
+        assert_eq!(labels(&menu), ["PASSWORD", "USER"]);
+        let value_of = |i: usize| -> String {
+            let menu = menu.borrow();
+            let list = menu.list().borrow();
+            list.ilist().entries[i].data.elements[1]
+                .component
+                .borrow()
+                .get_value()
+        };
+        assert_eq!(value_of(0), "");
+        assert_eq!(value_of(1), "me");
+        window::push_gui(gui_component::make(s));
+        window::flush_deferred();
+
+        // A: the editor gets the stored value; the row shows the mask
+        env.press(KEY_A);
+        assert_eq!(*opened.borrow(), [("PASSWORD".to_owned(), String::new())]);
+        assert_eq!(value_of(0), "*********");
+        assert_eq!(settings::get_string("ScreenScraperPass"), "secret");
+
+        // the plain row opens the text popup with its value
+        env.press(KEY_DOWN);
+        env.press(KEY_A);
+        assert!(top_is::<GuiTextEditPopup>());
+        with_top::<GuiTextEditPopup, _>(|p| {
+            assert_eq!(p.text().borrow().get_value(), "me");
+        });
+        window::remove_gui(window::peek_gui_id().unwrap());
+        window::flush_deferred();
+        assert_eq!(*saved.borrow(), "");
+
+        // closing writes the password (the row's save function)
+        env.press(KEY_B);
+        assert!(
+            env.settings_file()
+                .contains("<string name=\"ScreenScraperPass\" value=\"secret\" />")
+        );
+        settings::set_string("ScreenScraperPass", "");
+    }
+
+    #[test]
+    fn sub_menus_entries_groups_and_file_rows() {
+        let env = Env::new();
+        let pressed = Rc::new(Cell::new(0));
+        let p = pressed.clone();
+        let mut s = GuiSettings::new("system settings");
+        s.add_group("NETWORK");
+        s.add_sub_menu("WIFI", move || p.set(p.get() + 1));
+        let p = pressed.clone();
+        s.add_entry(
+            "UPDATE",
+            false,
+            Some(Rc::new(move || p.set(p.get() + 10))),
+            false,
+            false,
+        );
+        settings::set_string("ScreenScraperUser", "/tmp/a/b.png");
+        s.add_file_browser("logo", "ScreenScraperUser", FileTypes::IMAGES);
+        s.remove_last_row_if_group();
+        // groups are hidden without a menu theme styling them
+        let menu = s.menu().clone();
+        assert_eq!(labels(&menu), ["WIFI", "UPDATE", "LOGO"]);
+        {
+            let m = menu.borrow();
+            let list = m.list().borrow();
+            let row = &list.ilist().entries[0].data;
+            assert!(
+                row.elements[1]
+                    .component
+                    .borrow()
+                    .as_any()
+                    .is::<ImageComponent>()
+            );
+            let row = &list.ilist().entries[2].data;
+            assert_eq!(
+                row.elements[1].component.borrow().get_value(),
+                "/tmp/a/b.png"
+            );
+        }
+        window::push_gui(gui_component::make(s));
+        window::flush_deferred();
+
+        env.press(KEY_A);
+        env.press(KEY_DOWN);
+        env.press(KEY_A);
+        assert_eq!(pressed.get(), 11);
+
+        // the file row opens the browser in the file's folder (missing:
+        // the last folder, then the home folder)
+        env.press(KEY_DOWN);
+        env.press(KEY_A);
+        assert!(top_is::<GuiFileBrowser>());
+        let home = env.home.path().to_str().unwrap().to_owned();
+        with_top::<GuiFileBrowser, _>(|b| assert_eq!(b.current_path(), home));
+        settings::set_string("ScreenScraperUser", "");
+    }
+
+    #[test]
+    fn close_button_finalize_custom_button_and_no_save() {
+        let env = Env::new();
+        let calls = Rc::new(Cell::new(0));
+        let finalized = Rc::new(Cell::new(0));
+
+        // B: save, then finalize
+        let mut s = settings_gui(&calls);
+        let f = finalized.clone();
+        let c = calls.clone();
+        s.on_finalize(move || {
+            assert_eq!(c.get(), 1);
+            f.set(f.get() + 1);
+        });
+        s.set_variable("dirty", true);
+        assert!(s.get_variable("dirty") && !s.get_variable("other"));
+        window::push_gui(gui_component::make(s));
+        window::flush_deferred();
+        env.press(KEY_B);
+        assert_eq!((calls.get(), finalized.get()), (1, 1));
+
+        // another close button; START is then an ordinary input
+        let mut s = settings_gui(&calls);
+        s.set_close_button("a");
+        let prompts = s.get_help_prompts();
+        assert_eq!(
+            prompts.last().unwrap(),
+            &("a".to_owned(), "close".to_owned())
+        );
+        window::push_gui(gui_component::make(s));
+        window::flush_deferred();
+        env.press(KEY_START);
+        assert_eq!(window::get_gui_stack_size(), 2);
+        env.press(KEY_A);
+        assert_eq!(window::get_gui_stack_size(), 1);
+        assert_eq!(calls.get(), 2);
+
+        // setSave(false)
+        let mut s = settings_gui(&calls);
+        s.set_save(false);
+        drop(s);
+        assert_eq!(calls.get(), 2);
+
+        // a custom button before BACK, or none at all
+        let pressed = Rc::new(Cell::new(0));
+        let p = pressed.clone();
+        let s = GuiSettings::new_with_button("custom", "apply", Some(Rc::new(move || p.set(1))));
+        let buttons: Vec<String> = s
+            .menu()
+            .borrow()
+            .buttons()
+            .iter()
+            .map(|b| b.borrow().get_text().to_owned())
+            .collect();
+        assert_eq!(buttons, ["APPLY", "BACK"]);
+        let apply = s.menu().borrow().buttons()[0]
+            .borrow()
+            .get_pressed_func()
+            .unwrap();
+        apply();
+        assert_eq!(pressed.get(), 1);
+        let s = GuiSettings::new_with_button("none", "-----", None);
+        assert!(s.menu().borrow().buttons().is_empty());
+    }
+
+    #[test]
+    fn tabbed_settings() {
+        let env = Env::new();
+        let mut s = GuiSettings::new_tabbed("scraper");
+        s.add_tab("SCRAPE", "", false);
+        s.add_tab("OPTIONS", "", false);
+        let changed = Rc::new(Cell::new(0));
+        let c = changed.clone();
+        s.set_on_tab_index_changed(move || c.set(c.get() + 1));
+        s.add_with_label("row", gui_component::make(SwitchComponent::new(false)));
+        let menu = s.menu().clone();
+        window::push_gui(gui_component::make(s));
+        window::flush_deferred();
+
+        env.press(KEY_RIGHT);
+        assert_eq!(changed.get(), 1);
+        assert_eq!(menu.borrow().get_tab_index(), 1);
+        with_top::<GuiSettings, _>(|s| assert_eq!(s.get_tab_index(), 1));
+        env.press(KEY_LEFT);
+        assert_eq!(menu.borrow().get_tab_index(), 0);
     }
 }
