@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera input helpers and HTTP: long press, on-screen keyboard, HTTP options, web images"
-description: "How MiSTerStation re-implements Batocera's long-press helper (A10), on-screen keyboard (P6), HTTP request options (A11) and web image component (A12), with their costs, the Batocera bugs fixed and the deliberate differences."
-tags: [porting, batocera, input, keyboard, osk, http, scrapers, images]
+description: "How MiSTerStation re-implements Batocera's long-press helper (A10), on-screen keyboard (P6, with added German, Spanish, Italian, Portuguese and Japanese layouts), HTTP request options (A11) and web image component (A12), with their costs, the Batocera bugs fixed and the deliberate differences."
+tags: [porting, batocera, input, keyboard, osk, keyboard-layouts, japanese, http, scrapers, images]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -17,6 +17,7 @@ sources:
   - { id: bat-webimage, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/WebImageComponent.cpp, title: "Batocera WebImageComponent.cpp" }
   - { id: es-popup, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiTextEditPopup.cpp, title: "ES GuiTextEditPopup.cpp" }
   - { id: es-http, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/HttpReq.cpp, title: "ES HttpReq.cpp" }
+  - { id: font, resource: /porting/core-resources.md, title: "Porting notes: core resources (fonts and fallback fonts)" }
 ---
 
 # Batocera input helpers and HTTP: porting notes
@@ -31,7 +32,7 @@ as decided[^decisions]; everything is free until used.
 | Feature | Batocera | Rust |
 |---|---|---|
 | A10 long press | `MultiStateInput.cpp`[^bat-msi] | `src/core/multi_state_input.rs` |
-| P6 on-screen keyboard | `GuiTextEditPopupKeyboard.cpp`[^bat-osk] | `src/core/guis/gui_text_edit_popup_keyboard.rs` (tests in `gui_text_edit_popup_keyboard/tests.rs`) |
+| P6 on-screen keyboard | `GuiTextEditPopupKeyboard.cpp`[^bat-osk] | `src/core/guis/gui_text_edit_popup_keyboard.rs` (layout tables in `gui_text_edit_popup_keyboard/layouts.rs`, tests in `gui_text_edit_popup_keyboard/tests.rs`) |
 | P6 factory | (each caller tests `UseOSK`) | `src/core/guis/gui_text_edit_popup.rs` |
 | A11 HTTP options | `HttpReq.cpp`[^bat-http] | `src/core/http_req.rs` (tests in `http_req/tests.rs`) |
 | A12 web image | `WebImageComponent.cpp`[^bat-webimage] | `src/core/components/web_image_component.rs` |
@@ -84,10 +85,13 @@ either popup removes the wrapper, and callers downcasting to
   (`BORDER_TOP`, four lines high when multi-line), then a 13 x 5 key grid.
   Rows heights: title + `OSK_PADDINGY`, text + 2 `OSK_PADDINGY`, the rest
   for the keys, inset by `OSK_PADDINGX` / `OSK_PADDINGY`.
-* Layouts US, French (AZERTY) and Korean (2-set), chosen by the language
+* Layouts US, French (AZERTY) and Korean (2-set), plus MiSTerStation's
+  German, Spanish, Italian, Portuguese (Portugal, Brazil) and Japanese
+  (see "Added layouts" below), chosen by the language
   (`system.language`, the `Language` setting: `fr_*` → French, `ko_*` →
-  Korean, else US), each with
-  four layers: plain, SHIFT, ALT GR, ALT GR + SHIFT. Special keys DEL, OK
+  Korean, `de_*` → German, `es_*` → Spanish, `it_*` → Italian, `pt_BR`
+  → Brazilian, other `pt_*` → Portuguese, `ja_*` → Japanese, else US),
+  each with four layers: plain, SHIFT, ALT GR, ALT GR + SHIFT. Special keys DEL, OK
   (spanning two rows; a newline icon on the other layers in multi-line),
   ALT GR (two columns), SHIFT (two columns), SPACE (seven columns), RESET
   and CANCEL. Empty ALT GR keys type nothing.
@@ -115,6 +119,60 @@ either popup removes the wrapper, and callers downcasting to
 * The keyboard types through `get_value` / `set_value` / `set_cursor`,
   with the effect of Batocera's `startEditing(); textInput(); stopEditing()`
   (ES's `TextEditComponent` keeps `startEditing` private).
+
+### Added layouts
+
+Batocera has only US, French and Korean; the owner approved more. They
+use the same grid, layers, special keys, pad shortcuts and navigation;
+only the tables differ (static data in `layouts.rs`).
+
+| Language | Layout | Plain / SHIFT | ALT GR / ALT GR + SHIFT |
+|---|---|---|---|
+| `de` | German QWERTZ | the German keys: `ß ´` ending the first row, `z` and `y` swapped, `ü +`, `ö ä #`, `<` before `y` | German ALT GR symbols (`¹ ² ³ { [ ] } \ @ € ~ µ`, the `^ °` key), accented letters, `« » „ “ ” –` |
+| `es` | Spanish (Spain) | the Spanish keys: `' ¡` / `? ¿`, `` ` + ``, `ñ ´ ç` | Spanish ALT GR symbols (`@ # ~ € ¬ [ ] { }`, the `º ª` key), `á é í ó ú ü à è ò ï` and more, `« » “ ” – … ·` |
+| `it` | Italian | the Italian keys: `' ì`, `è +` / `é *`, `ò à ù` / `ç ° §` | Italian ALT GR symbols (`[ ]` / `{ }` on `è +`, `@ #` on `ò à`, the `\` key), `à á è é ì í ò ó ù ú` and more, `€ « » “ ” ñ` |
+| `pt` | Portuguese (Portugal) | the Portuguese keys: `' «`, `+ ´`, `ç º ~` | Portuguese ALT GR symbols (`@ £ § € { [ ] } \`), `á à â ã é ê í ó ô õ ú ü` and more, `« » “ ” – …` |
+| `pt_BR` | Brazilian (ABNT2) | the ABNT2 keys: `- =`, `@` on SHIFT 2, `´ [`, `ç ~ ]`, `\` before `z`, `;` | ABNT2 ALT GR symbols (`¹ ² ³ £ ¢ ¬ §`, `º ª °`), the `/ ?` key, the Portuguese accented letters, `€ « » “ ” …` |
+| `ja` | Japanese kana | hiragana / katakana in gojūon order | digits, Latin letters, `、 。 「 」 ・ 〜 …` / ASCII symbols and upper case |
+
+* Latin layouts: the national keyboard's plain and SHIFT characters at
+  their places on the 12 / 12 / 12 / 11 typing keys; the physical key
+  left out of the grid goes to ALT GR. The keyboard has no dead keys: a
+  dead key of the national layout (`´`, `` ` ``, `^`, `~`, `¨`) types
+  the spacing accent, and the accented letters are on ALT GR, grouped by
+  vowel as on Batocera's US and French ALT GR layers, with their upper
+  case on ALT GR + SHIFT. Every key types on all four layers; no
+  character appears twice in a layer.
+* Portugal and Brazil differ: the ABNT2 punctuation (`@` on SHIFT 2,
+  `- =` on the first row, the `;` and `~` keys, `ç ~ ]` on the home row)
+  is not where the Portuguese layout has it, so each has its table.
+* Japanese: hiragana on the plain layer, katakana on SHIFT (Y switches
+  them; typing katakana keeps SHIFT on, unlike Korean's jamo). Gojūon
+  order in rows of two groups (`あ`-`こ`, `さ`-`と`, `な`-`ほ`, `ま`-`ろ`),
+  then the `や ゆ よ わ` column and the `゛゜ ー を ん` column, so a gamepad
+  reaches any kana in a few moves from its group's first one. 48 keys
+  are needed (46 kana, `ー`, the mark key), one more than the other
+  layouts have: the ALT GR key is one column wide here.
+* The mark key `゛゜` cycles the kana before the cursor, as the `小゛゜`
+  key of Japanese phone keyboards: plain, small, voiced (dakuten),
+  semi-voiced (handakuten), plain, through the forms that exist (`か` →
+  `が` → `か`, `は` → `ば` → `ぱ` → `は`, `つ` → `っ` → `づ` → `つ`, `う` →
+  `ぅ` → `ゔ`, `や` → `ゃ`; katakana alike, `ウ` → `ゥ` → `ヴ`). After
+  anything else it types nothing. The small `ゕ ゖ` / `ヵ ヶ` are left
+  out so that `が げ` take one press. The composition lives in the
+  keyboard's `type_text`, beside the Korean one; the label has two
+  characters, not three, to fit a key on small screens.
+* Glyphs (a test checks them with FreeType): every Latin character of
+  every layout is in the bundled `opensans_hebrew_condensed_regular.ttf`.
+  The kana, their small and voiced forms and `゛ ゜ ー ・ 、 。 「 」 〜` (as
+  Korean's jamo and syllables) exist only in the CJK fallback font
+  `/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf`[^font]. On
+  a system without it, such as MiSTer's Linux, which ships no fonts
+  there, the Japanese and Korean keys show the missing-glyph box.
+* Cost: the tables are static, in the binary's read-only data (260
+  string slices per layout: about 2 KiB on ARMv7, plus the characters,
+  shared between equal strings); the kana cycle is a 29-entry table
+  scanned on a mark key press. Nothing runs while no keyboard is open.
 
 ### Cost
 
@@ -223,7 +281,14 @@ streamed downloads replacing the target only on success, cancellation; the
 web image's lazy download, memory mode, cache reuse and expiry; the
 keyboard's layouts, spans, sizes on 720p and small screens, typing on
 every layer, wrapping, closing, RESET / CANCEL, multi-line newlines, help
-prompts, key looks, Korean composition, and the factory.
+prompts, key looks, Korean composition, and the factory. For every
+layout: the special keys identical on the four layers, 12 / 12 / 12 / 11
+typing keys (Japanese 12 / 12 / 12 / 12), every cell covered by exactly
+one key, no character twice in a layer, every key reachable with the pad
+(a breadth-first walk over the moves), every key typing its label on
+every layer, every label's glyph in the bundled font (Latin) or the CJK
+fallback font (when installed); the national keys at their places; the
+Japanese mark key's cycles and kana typing.
 
 [^features]: Inventory of Batocera EmulationStation features
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
@@ -233,3 +298,4 @@ prompts, key looks, Korean composition, and the factory.
 [^bat-hangul]: Batocera StringUtil.cpp (Korean input)
 [^bat-http]: Batocera HttpReq.cpp
 [^bat-webimage]: Batocera WebImageComponent.cpp
+[^font]: Porting notes: core resources (fonts and fallback fonts)
