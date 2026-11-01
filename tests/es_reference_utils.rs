@@ -662,8 +662,7 @@ fn time_util() {
         let ours = tu::DateTime::from_iso_string(s);
         let tm = ours.get_time_struct();
         let theirs = es.ok("time.datetime_iso", &[s]);
-        let known = musl_year_sign(&theirs[1], ours.get_iso_string());
-        diff.eq_or_known(
+        diff.eq(
             format!("DateTime({s:?})"),
             theirs,
             [
@@ -680,7 +679,6 @@ fn time_util() {
                 tm.tm_isdst.to_string(),
             ]
             .to_vec(),
-            known,
         );
     }
 
@@ -743,6 +741,54 @@ fn time_util() {
         );
     }
 
+    // every strftime conversion, flag and modifier, on years glibc and musl
+    // print differently (0 to 999, above 9999)
+    let mut all_formats: Vec<String> = Vec::new();
+    for c in "aAbBcCdDeFgGhHIjklmMnpPrRsStTuUVwWxXyYzZ%vEOq".chars() {
+        for prefix in ["", "_", "-", "0", "^", "#", "_5", "-5", "012", "E", "O"] {
+            all_formats.push(format!("%{prefix}{c}"));
+        }
+    }
+    all_formats.extend(
+        ["%", "x%", "%E", "%5", "%E%%"]
+            .iter()
+            .map(|s| (*s).to_owned()),
+    );
+    // a few conversions per format: the result must fit ES's 256 bytes
+    let all_formats: Vec<String> = all_formats.chunks(6).map(|c| c.join("|")).collect();
+    for t in [
+        -62_135_596_800i64, // year 1
+        -62_000_000_000,
+        -59_000_000_000,
+        -30_610_224_000,
+        -2_208_988_800,
+        0,
+        1_600_000_000,
+        253_402_300_799,
+        253_402_300_800, // year 10000
+        400_000_000_000,
+        5_438_000_000_000_000,
+        67_767_976_233_316_800,
+    ] {
+        let ts = t.to_string();
+        for fmt in [tu::DEFAULT_FORMAT, "%Y-%m-%d"]
+            .into_iter()
+            .chain(all_formats.iter().map(String::as_str))
+        {
+            diff.eq(
+                format!("timeToString({t}, {fmt:?})"),
+                es.ok1("time.timetostring", &[&ts, fmt]),
+                tu::time_to_string(t, fmt),
+            );
+        }
+        let dt = tu::DateTime::from_time(t);
+        diff.eq(
+            format!("DateTime({t}).getIsoString()"),
+            es.ok("time.datetime_time", &[&ts])[1].clone(),
+            dt.get_iso_string().to_owned(),
+        );
+    }
+
     for year in [-1, 0, 1, 70, 100, 1600, 1900, 1970, 2000, 2024, 2100, 2400] {
         diff.eq(
             format!("daysInYear({year})"),
@@ -790,15 +836,6 @@ fn reads_past_terminator(string: &str, format: &str) -> bool {
         }
     }
     false
-}
-
-/// `MUSL-STRFTIME-YEAR` (docs/es-reference.md): musl's `strftime` writes
-/// `%Y` above 9999 with a `+` sign, glibc (ES's libc) does not. Only the
-/// statically linked musl builds (the DE10-Nano target, `scripts/test-arm.sh`)
-/// show it.
-fn musl_year_sign(theirs: &str, ours: &str) -> Option<&'static str> {
-    (cfg!(target_env = "musl") && ours.starts_with('+') && &ours[1..] == theirs)
-        .then_some("MUSL-STRFTIME-YEAR")
 }
 
 // pugixml (xml_writer) ----------------------------------------------------------
