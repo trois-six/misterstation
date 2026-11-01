@@ -134,6 +134,7 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("IndexDirectoryDepth", I(0)), // 0 = unlimited
         ("InvertButtons", B(false)),
         ("Language", S("en_US")),
+        ("LastFileBrowserFolder", S("")),
         ("LastSystem", S("")),
         ("LoadEmptySystems", B(false)),
         ("LogLevel", S("")),
