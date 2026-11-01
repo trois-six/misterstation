@@ -40,8 +40,9 @@ as decided[^decisions]; everything is free until used.
 ## A10: long-press input helper
 
 `MultiStateInput::new(button)` watches one input name (`"OK"` and
-`"BACK"` stand for the confirm and cancel buttons, `"a"` and `"b"` until
-feature I1 adds the swap). `is_short_pressed(config, input)` is fed every
+`"BACK"` stand for the confirm and cancel buttons,
+`input_config::button_ok()` / `button_back()`, which follow
+`InvertButtons`). `is_short_pressed(config, input)` is fed every
 input event and is true on the release of a press shorter than 500 ms;
 `is_long_pressed(delta_time)` is fed the frame time and is true once when
 the hold reaches 500 ms, after which the release is ignored. Any other
