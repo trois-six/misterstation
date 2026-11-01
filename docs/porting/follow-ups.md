@@ -118,7 +118,6 @@ intent is unclear.
 | Kana and Hangul on the on-screen keyboard need a CJK fallback font on MiSTer (`DroidSansFallbackFull.ttf` is absent there) | add a fallback path or bundle a subset font (`core::resources::font`) |
 | A boot video (`--video FILE`) cannot stop at its end: the players loop and do not report it | video players (Batocera wave 3) |
 | Text-entry tests of five callers still drive ES's popup, so test builds default to it instead of the on-screen keyboard | move them to the keyboard, then drop the test-build default in `gui_text_edit_popup.rs` |
-| The long-press helper and the on-screen keyboard use `a` / `b` | adopt the confirm/back helpers following `InvertButtons` (Batocera input wave) |
 | Batocera's `webimage` theme element, the icon and Hangul fonts | theme components and fonts (Batocera waves) |
 | Batocera theme dialect: sharing identical elements across systems; rendering of Batocera elements, binding evaluation, storyboard playback; theme environment (`set_environment`) and `FileCacheScope` wiring at load | Batocera waves 1 (systems) and 2 (components, views) |
 | Launch splash, stacked toasts for ES's popups and "reboot required" are not wired into the views and menus yet | Batocera wave 2 (views and menus) |
