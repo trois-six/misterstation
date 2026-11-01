@@ -15,6 +15,7 @@ use std::rc::{Rc, Weak};
 
 use crate::app::components::scraper_search_component::{ScraperSearchComponent, SearchType};
 use crate::app::gamelist::update_gamelist;
+use crate::app::meta_data::MetaDataList;
 use crate::app::scrapers::scraper::{ScraperSearchParams, ScraperSearchResult};
 use crate::app::system_data;
 use crate::core::components::button_component::ButtonComponent;
@@ -98,9 +99,12 @@ impl State {
 
     /// `acceptResult`.
     ///
-    /// ES quirk: the game's whole metadata is replaced by the result's, so
-    /// the statistics (`playcount`, `lastplayed`) go back to their
-    /// defaults.
+    /// ES bug fixed: ES replaces the game's whole metadata by the result's,
+    /// which resets what the user set and no scraper returns: `favorite`,
+    /// `hidden`, `kidgame`, and the statistics (`playcount`,
+    /// `lastplayed`), saved at once to `gamelist.xml`. These are restored
+    /// from the previous metadata, as the single game scraper (through
+    /// `GuiMetaDataEd::fetchDone`) keeps the statistics.
     fn accept_result(&self, result: &ScraperSearchResult) {
         let search = self
             .search_queue
@@ -110,7 +114,11 @@ impl State {
             .expect("acceptResult with an empty queue");
         let search = search.borrow();
 
-        *search.game.metadata.borrow_mut() = result.mdl.clone();
+        {
+            let mut metadata = search.game.metadata.borrow_mut();
+            let previous = std::mem::replace(&mut *metadata, result.mdl.clone());
+            keep_user_metadata(&mut metadata, &previous);
+        }
         update_gamelist(&search.system);
 
         self.search_queue.borrow_mut().pop_front();
@@ -399,6 +407,19 @@ impl Drop for GuiScraperMulti {
 }
 
 /// `text->getFont()->getLetterHeight()` / `getHeight()`.
+/// What batch scraping keeps of the game's previous metadata (see
+/// `accept_result`): the user's flags and the statistics, which no
+/// scraper returns.
+fn keep_user_metadata(metadata: &mut MetaDataList, previous: &MetaDataList) {
+    for mdd in previous.get_mdd() {
+        if mdd.is_statistic || matches!(mdd.key, "favorite" | "hidden" | "kidgame") {
+            if let Some(value) = previous.get_opt(mdd.key) {
+                metadata.set(mdd.key, value.to_owned());
+            }
+        }
+    }
+}
+
 fn font_of(text: &Rc<RefCell<TextComponent>>) -> Option<Rc<Font>> {
     text.borrow().get_font()
 }
@@ -523,7 +544,15 @@ mod tests {
     fn automatic_scraping_accepts_every_first_result_and_saves() {
         let fx = Fixture::new();
         let s = setup(&fx, true);
-        s.games[0].metadata.borrow_mut().set("playcount", "3");
+        {
+            let mut md = s.games[0].metadata.borrow_mut();
+            md.set("playcount", "3");
+            md.set("lastplayed", "20201024T201500");
+            md.set("favorite", "true");
+            md.set("hidden", "true");
+            md.set("kidgame", "true");
+            md.set("developer", "Me");
+        }
         let gui = gui_component::make(GuiScraperMulti::new(&searches(&s), false));
         window::push_gui(gui.clone());
         assert!(gui.borrow().is_processing());
@@ -552,8 +581,18 @@ mod tests {
             assert_eq!(md.get("name"), "Sonic The Hedgehog");
             assert!(md.get("image").ends_with("-image.png"));
         }
-        // ES quirk: the statistics are replaced too
-        assert_eq!(s.games[0].metadata.borrow().get("playcount"), "0");
+        // ES bug fixed: the user's flags and the statistics are kept
+        {
+            let md = s.games[0].metadata.borrow();
+            assert_eq!(md.get("playcount"), "3");
+            assert_eq!(md.get("lastplayed"), "20201024T201500");
+            assert_eq!(md.get("favorite"), "true");
+            assert_eq!(md.get("hidden"), "true");
+            assert_eq!(md.get("kidgame"), "true");
+            // replaced by the result's
+            assert_ne!(md.get("developer"), "Me");
+        }
+        assert_eq!(s.games[1].metadata.borrow().get("playcount"), "0");
         let gamelist = std::fs::read_to_string(format!(
             "{}/.emulationstation/gamelists/megadrive/gamelist.xml",
             fx.home
