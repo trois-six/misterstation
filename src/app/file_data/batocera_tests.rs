@@ -1,0 +1,600 @@
+//! Tests of the Batocera additions to `FileData` (display options, file
+//! names, local art, emulators and cores, launch commands, play time,
+//! languages, game files, startup game, controllers).
+
+use std::fs;
+use std::rc::Rc;
+
+use super::controllers::{self, PlayerDevice};
+use super::launch_options::{self, LaunchContext};
+use super::*;
+use crate::app::system_data::{SystemData, SystemDataRef, SystemEnvironmentData};
+use crate::app::views::view_controller::test_util::{Env, add_system, setup};
+
+fn names(list: &[FileDataRef]) -> Vec<String> {
+    list.iter().map(|f| f.get_name()).collect()
+}
+
+fn child(system: &SystemDataRef, name: &str) -> FileDataRef {
+    system
+        .get_root_folder()
+        .get_children()
+        .iter()
+        .find(|c| c.get_name() == name)
+        .cloned()
+        .unwrap()
+}
+
+fn displayed(system: &SystemDataRef) -> Vec<String> {
+    names(&system.get_root_folder().get_children_list_to_display())
+}
+
+/// A system of `name` on `roms/<name>` with these extensions.
+fn system_with(env: &Env, name: &str, extensions: &[&str], files: &[&str]) -> SystemDataRef {
+    let path = format!("{}/{name}", env.roms);
+    fs::create_dir_all(&path).unwrap();
+    for f in files {
+        env.write(&format!("{name}/{f}"), "");
+    }
+    let env_data = SystemEnvironmentData {
+        start_path: path,
+        search_extensions: extensions.iter().map(|e| (*e).to_owned()).collect(),
+        launch_command: "true".to_owned(),
+        ..SystemEnvironmentData::default()
+    };
+    SystemData::new(name, name, Rc::new(env_data), name, false)
+}
+
+#[test]
+fn display_list_folder_modes_hidden_and_favorites() {
+    let env = setup();
+    let s = add_system(&env, "nes", &["b.nes", "a.nes", "c.nes", "sub/d.nes"]);
+    crate::app::collection_system_manager::ensure_init_for_tests();
+    child(&s, "b").metadata.borrow_mut().set("hidden", "true");
+    child(&s, "c").metadata.borrow_mut().set("favorite", "true");
+
+    // Batocera's defaults: no folders, hidden games left out, sorted
+    assert_eq!(displayed(&s), ["a", "c", "d"]);
+    // the tree keeps ES's order
+    assert_eq!(
+        names(&s.get_root_folder().get_children()),
+        ["a", "b", "c", "sub"]
+    );
+
+    settings::set_bool("FavoritesFirst", true);
+    assert_eq!(displayed(&s), ["c", "a", "d"]);
+    // per system
+    system_conf::set("nes.FavoritesFirst", "0");
+    assert_eq!(displayed(&s), ["a", "c", "d"]);
+    system_conf::set("nes.FavoritesFirst", "");
+
+    // always: folders first
+    settings::set_string("FolderViewMode", "always");
+    // favorites before folders
+    assert_eq!(displayed(&s), ["c", "sub", "a"]);
+    settings::set_bool("FavoritesFirst", false);
+    assert_eq!(displayed(&s), ["sub", "a", "c"]);
+    settings::set_bool("ShowFoldersFirst", false);
+    assert_eq!(displayed(&s), ["a", "c", "sub"]);
+
+    // having multiple games: the game of a one-game folder
+    system_conf::set("nes.FolderViewMode", "having multiple games");
+    assert_eq!(displayed(&s), ["a", "c", "d"]);
+    system_conf::set("nes.FolderViewMode", "");
+
+    // hidden games shown with ShowHiddenFiles, per system too
+    system_conf::set("nes.ShowHiddenFiles", "1");
+    assert_eq!(displayed(&s), ["a", "b", "c", "sub"]);
+    system_conf::set("nes.ShowHiddenFiles", "");
+    settings::set_bool("ShowHiddenFiles", true);
+    // ES's list: the children themselves
+    assert_eq!(displayed(&s), ["a", "b", "c", "sub"]);
+    // kiosk mode hides them anyway
+    settings::set_bool("ForceKiosk", true);
+    assert_eq!(displayed(&s), ["a", "c", "sub"]);
+}
+
+#[test]
+fn flattened_list_follows_the_system_sort() {
+    let env = setup();
+    let s = add_system(&env, "nes", &["b.nes", "x/a.nes", "x/y/c.nes"]);
+    crate::app::collection_system_manager::ensure_init_for_tests();
+    assert_eq!(displayed(&s), ["a", "b", "c"]);
+    s.get_root_folder()
+        .sort(&get_sort_type_from_string("name, descending"));
+    assert_eq!(displayed(&s), ["c", "b", "a"]);
+}
+
+#[test]
+fn file_names_instead_of_names() {
+    let env = setup();
+    let s = add_system(&env, "nes", &["game (USA).nes", "sub/x.nes"]);
+    let game = child(&s, "game (USA)");
+    game.metadata.borrow_mut().set("name", "Pretty Name");
+    assert_eq!(game.get_name(), "Pretty Name");
+    settings::set_bool("ShowFilenames", true);
+    assert_eq!(game.get_name(), "game (USA)");
+    // the root keeps the system's name
+    assert_eq!(s.get_root_folder().get_name(), "nes full");
+    system_conf::set("nes.ShowFilenames", "0");
+    assert_eq!(game.get_name(), "Pretty Name");
+}
+
+#[test]
+fn local_art() {
+    let env = setup();
+    let s = add_system(&env, "nes", &["g.nes"]);
+    let game = child(&s, "g");
+    let start = s.get_start_path().to_owned();
+    env.write("nes/images/g-thumb.png", "");
+    env.write("nes/images/g.jpg", "");
+    env.write("nes/videos/g.mp4", "");
+    env.write("nes/images/g-marquee.png", "");
+
+    // without LocalArt: ES's lookups only (none of these names)
+    assert_eq!(game.get_thumbnail_path(), "");
+    assert_eq!(game.get_video_path(), "");
+    assert_eq!(game.get_marquee_path(), "");
+    assert_eq!(game.get_image_path(), "");
+
+    settings::set_bool("LocalArt", true);
+    game.metadata.borrow_mut().reset_changed_flag();
+    assert_eq!(
+        game.get_thumbnail_path(),
+        format!("{start}/images/g-thumb.png")
+    );
+    assert_eq!(game.get_video_path(), format!("{start}/videos/g.mp4"));
+    assert_eq!(
+        game.get_marquee_path(),
+        format!("{start}/images/g-marquee.png")
+    );
+    assert_eq!(game.get_image_path(), format!("{start}/images/g.jpg"));
+    // cached in the metadata
+    let md = game.metadata.borrow();
+    assert!(md.was_changed());
+    assert_eq!(md.get("thumbnail"), format!("{start}/images/g-thumb.png"));
+    assert_eq!(md.get("video"), format!("{start}/videos/g.mp4"));
+    assert_eq!(md.get("image"), format!("{start}/images/g.jpg"));
+}
+
+#[test]
+fn png_games_are_their_own_image() {
+    let env = setup();
+    // UTF-8 encoded: not the signature
+    env.write("pico8/png.p8", "\u{89}PNG\r\n\u{1a}\n");
+    env.write("pico8/real.p8", "");
+    fs::write(
+        format!("{}/pico8/real.p8", env.roms),
+        [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n', 0],
+    )
+    .unwrap();
+    let s = system_with(&env, "pico8", &[".png", ".p8"], &["cart.png", "text.p8"]);
+    let get = |name: &str| child(&s, name).get_image_path();
+    assert_eq!(get("cart"), format!("{}/pico8/cart.png", env.roms));
+    assert_eq!(get("real"), format!("{}/pico8/real.p8", env.roms));
+    assert_eq!(get("png"), "");
+    assert_eq!(get("text"), "");
+}
+
+fn emulators() -> Vec<EmulatorData> {
+    let core = |name: &str, default: bool| CoreData {
+        name: name.to_owned(),
+        is_default: default,
+        ..CoreData::default()
+    };
+    vec![
+        EmulatorData {
+            name: "libretro".to_owned(),
+            command: "retroarch -L %CORE% %ROM%".to_owned(),
+            cores: vec![
+                core("fceumm", false),
+                CoreData {
+                    command: "nestopia-launcher %ROM%".to_owned(),
+                    incompatible_extensions: vec![".fds".to_owned()],
+                    ..core("nestopia", true)
+                },
+            ],
+            incompatible_extensions: Vec::new(),
+        },
+        EmulatorData {
+            name: "mesen".to_owned(),
+            command: String::new(),
+            cores: vec![core("mesen", false)],
+            incompatible_extensions: vec![".unf".to_owned()],
+        },
+    ]
+}
+
+#[test]
+fn system_emulator_and_core_resolution() {
+    let _env = setup();
+    let e = emulators();
+    assert_eq!(default_emulator(&e), "libretro");
+    assert_eq!(default_core(&e, ""), "nestopia");
+    assert_eq!(default_core(&e, "mesen"), "mesen");
+    assert_eq!(default_core(&e, "unknown"), "");
+    assert_eq!(default_emulator(&[]), "");
+
+    assert_eq!(system_emulator("nes", &e, true), "libretro");
+    assert_eq!(system_emulator("nes", &e, false), "");
+    assert_eq!(system_core("nes", &e, true), "nestopia");
+    assert_eq!(system_core("nes", &e, false), "");
+    system_conf::set("nes.core", "fceumm");
+    assert_eq!(system_core("nes", &e, true), "fceumm");
+    system_conf::set("nes.emulator", "mesen");
+    assert_eq!(system_emulator("nes", &e, false), "mesen");
+    // a core of another emulator falls back to the emulator's default
+    assert_eq!(system_core("nes", &e, true), "mesen");
+    system_conf::set("nes.emulator", "gone");
+    assert_eq!(system_emulator("nes", &e, true), "libretro");
+
+    assert_eq!(
+        emulator_command(&e, "es", "libretro", "nestopia"),
+        "nestopia-launcher %ROM%"
+    );
+    assert_eq!(
+        emulator_command(&e, "es", "libretro", "fceumm"),
+        "retroarch -L %CORE% %ROM%"
+    );
+    assert_eq!(emulator_command(&e, "es", "mesen", "mesen"), "es");
+    assert_eq!(emulator_command(&[], "es", "", ""), "es");
+
+    assert!(!is_extension_compatible_in(
+        &e, "libretro", "nestopia", ".fds"
+    ));
+    assert!(is_extension_compatible_in(&e, "libretro", "fceumm", ".fds"));
+    assert!(!is_extension_compatible_in(&e, "mesen", "mesen", ".unf"));
+    assert!(is_extension_compatible_in(&e, "other", "", ".unf"));
+}
+
+#[test]
+fn game_emulator_and_core() {
+    let env = setup();
+    let s = add_system(&env, "nes", &["g.nes"]);
+    let game = child(&s, "g");
+    let e = emulators();
+    assert_eq!(game.get_configuration_name(), "nes[\"g.nes\"]");
+    assert_eq!(game.emulator_in(&e, true), "libretro");
+    assert_eq!(game.core_in(&e, true), "nestopia");
+    assert_eq!(game.emulator_in(&e, false), "");
+
+    game.set_core("fceumm");
+    assert_eq!(game.core_in(&e, false), "fceumm");
+    game.set_emulator("mesen");
+    // the core is not one of the game's emulator: its default
+    assert_eq!(game.core_in(&e, false), "");
+    assert_eq!(game.core_in(&e, true), "mesen");
+    game.set_emulator("auto");
+    game.set_core("");
+    assert!(system_conf::keys_starting_with("nes[").is_empty());
+
+    // the system's core when it belongs to the game's emulator
+    system_conf::set("nes.core", "fceumm");
+    assert_eq!(game.core_in(&e, true), "fceumm");
+
+    // ES systems have no emulators
+    assert_eq!(game.get_emulator(true), "");
+    assert_eq!(game.get_core(true), "");
+    assert!(game.is_extension_compatible());
+}
+
+#[test]
+fn command_placeholders() {
+    let expand = |t: &str| {
+        expand_command(t, |k| match k {
+            "ROM" => Some("/r/a%BASENAME%.nes".to_owned()),
+            "BASENAME" => Some("a".to_owned()),
+            _ => None,
+        })
+    };
+    // a value is not expanded again
+    assert_eq!(expand("emu %ROM% %BASENAME%"), "emu /r/a%BASENAME%.nes a");
+    // unknown names and lone '%' are kept
+    assert_eq!(expand("%foo%BASENAME% 100% x"), "%fooa 100% x");
+    assert_eq!(expand("%%ROM%"), "%/r/a%BASENAME%.nes");
+    assert_eq!(expand("plain"), "plain");
+
+    assert_eq!(format_command_line_argument("Sonic"), "Sonic");
+    assert_eq!(
+        format_command_line_argument("Sonic \"2\" X"),
+        "\"Sonic \\\"2\\\" X\""
+    );
+}
+
+#[test]
+fn launch_command_expansion() {
+    let env = setup();
+    let path = format!("{}/nes", env.roms);
+    fs::create_dir_all(&path).unwrap();
+    env.write("nes/My Game.nes", "");
+    let env_data = SystemEnvironmentData {
+        start_path: path.clone(),
+        search_extensions: vec![".nes".to_owned()],
+        launch_command: "emu %SYSTEM% %SYSTEMNAME% %GAMENAME% %EMULATOR%/%CORE% \
+                         %HOME% [%NETPLAY%] %OPTION:videomode% %GAMEINFOXML% \
+                         %CONTROLLERSCONFIG%%APPENDCONFIG% %UNKNOWN% %ROM%"
+            .to_owned(),
+        ..SystemEnvironmentData::default()
+    };
+    let s = SystemData::new("nes", "Nintendo NES", Rc::new(env_data), "nes", false);
+    let game = child(&s, "My Game");
+    game.metadata.borrow_mut().set("desc", "Jump");
+    system_conf::set("global.videomode", "720p");
+    let tmp = tempfile::tempdir().unwrap();
+    let tmp = tmp.path().to_str().unwrap();
+
+    let home = file_system_util::get_home_path();
+    let xml = format!("{tmp}/game.xml");
+    let rom = file_system_util::get_escaped_path(&format!("{path}/My Game.nes"));
+    let lc = game.launch_command_in(true, tmp);
+    assert_eq!(
+        lc.command,
+        format!("emu nes \"Nintendo NES\" \"My Game\" / {home} [] 720p {xml}  %UNKNOWN% {rom}")
+    );
+    assert_eq!(lc.rom, rom);
+    assert_eq!(
+        fs::read_to_string(&xml).unwrap(),
+        format!(
+            "<?xml version=\"1.0\"?>\n<gameList>\n\t<game>\n\t\t<path>{path}/My Game.nes</path>\n\t\t<name>My Game</name>\n\t\t<desc>Jump</desc>\n\t</game>\n</gameList>\n"
+        )
+    );
+    assert!(std::path::Path::new(&format!("{tmp}/es_input_players.cfg")).exists());
+
+    // the startup game keeps %CONTROLLERSCONFIG%
+    assert!(
+        game.launch_command_in(false, tmp)
+            .command
+            .contains(" %CONTROLLERSCONFIG% ")
+    );
+
+    // RetroArch options from the resolver
+    launch_options::set_resolver(Box::new(|ctx: &LaunchContext<'_>| {
+        vec![
+            ("video_smooth".to_owned(), "true".to_owned()),
+            ("system".to_owned(), ctx.system.to_owned()),
+        ]
+    }));
+    let lc = game.launch_command_in(true, tmp);
+    launch_options::clear_resolver();
+    let cfg = format!("{tmp}/es_appendconfig.cfg");
+    assert!(lc.command.contains(&format!(
+        "--appendconfig {}",
+        file_system_util::get_escaped_path(&cfg)
+    )));
+    assert_eq!(
+        fs::read_to_string(&cfg).unwrap(),
+        "video_smooth = \"true\"\nsystem = \"nes\"\n"
+    );
+
+    // a game with only its default name: no file
+    game.metadata.borrow_mut().set("desc", "");
+    let lc = game.launch_command_in(true, tmp);
+    assert!(lc.command.contains(" 720p  "));
+    assert!(!std::path::Path::new(&xml).exists());
+}
+
+#[test]
+fn retroarch_config_text() {
+    assert_eq!(
+        launch_options::retroarch_config(&[("a".into(), "x \"y\"\nz".into())]),
+        "a = \"x yz\"\n"
+    );
+}
+
+#[test]
+fn exit_codes_and_messages() {
+    assert_eq!(exit_code_of(0), 0);
+    assert_eq!(exit_code_of(201 << 8), 201);
+    assert_eq!(exit_code_of(-1), -1);
+    assert_eq!(exit_code_of(libc::SIGKILL), 128 + libc::SIGKILL);
+
+    let tmp = tempfile::tempdir().unwrap();
+    let tmp = tmp.path().to_str().unwrap();
+    assert_eq!(get_message_from_exit_code(205, tmp), "CORE IS MISSING");
+    assert_eq!(get_message_from_exit_code(250, tmp), "UNKNOWN ERROR : 250");
+    fs::write(format!("{tmp}/launch_error.log"), "No BIOS").unwrap();
+    assert_eq!(get_message_from_exit_code(299, tmp), "No BIOS");
+    assert!(!std::path::Path::new(&format!("{tmp}/launch_error.log")).exists());
+    assert_eq!(get_message_from_exit_code(42, tmp), "UNKNOWN ERROR : 42");
+}
+
+#[test]
+fn launch_statistics_and_game_time() {
+    let env = setup();
+    let s = add_system(&env, "nes", &["g.nes"]);
+    crate::app::collection_system_manager::ensure_init_for_tests();
+    let game = child(&s, "g");
+    game.add_game_time(9);
+    assert_eq!(game.metadata.borrow().get("gametime"), "0");
+    game.add_game_time(10);
+    game.add_game_time(95);
+    assert_eq!(game.metadata.borrow().get("gametime"), "105");
+
+    // a successful launch counts; a failing one does not
+    let launch = |command: &str| {
+        let env_data = SystemEnvironmentData {
+            start_path: s.get_start_path().to_owned(),
+            search_extensions: vec![".nes".to_owned()],
+            launch_command: command.to_owned(),
+            ..SystemEnvironmentData::default()
+        };
+        let sys = SystemData::new("nes", "nes", Rc::new(env_data), "nes", false);
+        let game = child(&sys, "g");
+        let ok = game.launch_game();
+        let playcount = game.metadata.borrow().get("playcount").to_owned();
+        (ok, playcount)
+    };
+    assert_eq!(launch("true"), (true, "1".to_owned()));
+    assert_eq!(launch("exit 3"), (false, "0".to_owned()));
+}
+
+#[test]
+fn languages_and_regions_stay_in_memory() {
+    let env = setup();
+    let s = add_system(&env, "nes", &["Game (Europe) (Fr,De).nes", "Other.nes"]);
+    let game = child(&s, "Game (Europe) (Fr,De)");
+    game.detect_language_and_region(false);
+    let md = game.metadata.borrow();
+    assert_eq!(md.get("lang"), "fr,de");
+    assert_eq!(md.get("region"), "eu");
+    assert!(!md.was_changed());
+    drop(md);
+
+    // kept unless overwritten
+    game.metadata.borrow_mut().set("region", "us");
+    game.detect_language_and_region(false);
+    assert_eq!(game.metadata.borrow().get("region"), "us");
+    game.detect_language_and_region(true);
+    assert_eq!(game.metadata.borrow().get("region"), "eu");
+
+    let other = child(&s, "Other");
+    other.detect_language_and_region(false);
+    assert_eq!(other.metadata.borrow().get("lang"), "en");
+    assert_eq!(other.metadata.borrow().get("region"), "");
+}
+
+#[test]
+fn multi_file_games_are_deleted_whole() {
+    let env = setup();
+    env.write(
+        "psx/Game.m3u",
+        "# discs\nGame (Disc 1).cue\n\nsub\\Game (Disc 2).cue\n",
+    );
+    env.write(
+        "psx/Game (Disc 1).cue",
+        "FILE \"Game (Disc 1).bin\" BINARY\n  TRACK 01 MODE2/2352\n",
+    );
+    env.write("psx/Game (Disc 1).bin", "");
+    env.write("psx/sub/Game (Disc 2).cue", "");
+    env.write("psx/Other.ccd", "");
+    env.write("psx/dir game/a.bin", "");
+    let s = system_with(&env, "psx", &[".m3u", ".cue", ".ccd", ".gdi"], &[]);
+    let root = format!("{}/psx", env.roms);
+
+    let m3u = child(&s, "Game");
+    assert!(m3u.has_content_files());
+    assert_eq!(
+        m3u.get_content_files().into_iter().collect::<Vec<_>>(),
+        [
+            format!("{root}/Game (Disc 1).cue"),
+            format!("{root}/sub/Game (Disc 2).cue"),
+        ]
+    );
+    let cue = child(&s, "Game (Disc 1)");
+    assert_eq!(
+        cue.get_content_files().into_iter().collect::<Vec<_>>(),
+        [format!("{root}/Game (Disc 1).bin")]
+    );
+    let ccd = child(&s, "Other");
+    assert_eq!(ccd.get_content_files().len(), 4);
+
+    m3u.delete_game_files();
+    assert!(!std::path::Path::new(&format!("{root}/Game.m3u")).exists());
+    assert!(!std::path::Path::new(&format!("{root}/Game (Disc 1).cue")).exists());
+    assert!(!std::path::Path::new(&format!("{root}/sub/Game (Disc 2).cue")).exists());
+    // not a member of the .m3u itself
+    assert!(std::path::Path::new(&format!("{root}/Game (Disc 1).bin")).exists());
+
+    // a system with one extension: members are not deleted
+    env.write("single/x.cue", "FILE \"x.bin\" BINARY\n");
+    let single = system_with(&env, "single", &[".cue"], &[]);
+    assert!(!child(&single, "x").has_content_files());
+
+    assert_eq!(
+        command_tokens("FILE \"a b.bin\" BINARY"),
+        ["FILE", "a b.bin", "BINARY"]
+    );
+    assert_eq!(
+        command_tokens("  3 1 0 2352 \"track 3.raw\" 0"),
+        ["3", "1", "0", "2352", "track 3.raw", "0"]
+    );
+}
+
+#[test]
+fn directory_games_are_deleted_whole() {
+    let env = setup();
+    env.write("dos/Game.pc/run.bat", "");
+    let s = system_with(&env, "dos", &[".pc"], &[]);
+    let game = child(&s, "Game");
+    assert_eq!(game.get_type(), FileType::Game);
+    assert_eq!(game.get_content_files().len(), 1);
+    game.delete_game_files();
+    assert!(!std::path::Path::new(&format!("{}/dos/Game.pc", env.roms)).exists());
+}
+
+#[test]
+fn startup_game() {
+    let env = setup();
+    let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+    let (a, b) = (child(&s, "a"), child(&s, "b"));
+    assert!(!a.is_startup_game());
+    a.set_startup_game(true);
+    assert!(a.is_startup_game());
+    assert_eq!(system_conf::get(STARTUP_GAME_PATH_KEY), a.get_path());
+    assert_eq!(system_conf::get(STARTUP_GAME_CMD_KEY), "true");
+    // switching another game off leaves it
+    b.set_startup_game(false);
+    assert!(a.is_startup_game());
+    a.set_startup_game(false);
+    assert_eq!(system_conf::get(STARTUP_GAME_PATH_KEY), "");
+    assert_eq!(system_conf::get(STARTUP_GAME_CMD_KEY), "");
+}
+
+fn device(index: i32, name: &str, guid: &str, path: &str) -> PlayerDevice {
+    PlayerDevice {
+        index,
+        guid: guid.to_owned(),
+        name: name.to_owned(),
+        path: path.to_owned(),
+        nb_buttons: 12,
+        nb_hats: 1,
+        nb_axes: 4,
+        config: None,
+    }
+}
+
+#[test]
+fn players_get_their_controllers() {
+    let devices = vec![
+        device(0, "Pad", "g1", "/dev/input/event3"),
+        device(1, "Stick", "g2", "/dev/input/event1"),
+        device(2, "Pad", "g3", "/dev/input/event2"),
+    ];
+    let names = |players: &[Option<PlayerDevice>]| -> Vec<i32> {
+        players
+            .iter()
+            .map(|p| p.as_ref().map_or(-1, |d| d.index))
+            .collect()
+    };
+
+    // nothing set: path order
+    let players = controllers::assign_players(devices.clone(), |_| String::new());
+    assert_eq!(names(&players), [1, 2, 0, -1, -1, -1, -1, -1]);
+    assert_eq!(
+        controllers::command_line(&players[..1]),
+        "-p1index 1 -p1guid g2 -p1name \"Stick\" -p1nbbuttons 12 -p1nbhats 1 -p1nbaxes 4 "
+    );
+
+    // P1 by name and GUID, P2 by name, P3 by path
+    let players = controllers::assign_players(devices.clone(), |key| {
+        match key {
+            "INPUT P1NAME" => "Pad",
+            "INPUT P1GUID" => "g3",
+            "INPUT P2NAME" => "Stick",
+            "INPUT P3PATH" => "/dev/input/event3",
+            _ => "",
+        }
+        .to_owned()
+    });
+    assert_eq!(names(&players), [2, 1, 0, -1, -1, -1, -1, -1]);
+
+    // a player set on P4 only moves up to P1
+    let players = controllers::assign_players(vec![devices[0].clone()], |key| {
+        if key == "INPUT P4PATH" {
+            "/dev/input/event3".to_owned()
+        } else {
+            String::new()
+        }
+    });
+    assert_eq!(names(&players), [0, -1, -1, -1, -1, -1, -1, -1]);
+}
