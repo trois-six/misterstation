@@ -140,6 +140,41 @@ pub fn process_quit_mode() {
     }
 }
 
+// ---- MiSTerStation additions (Batocera's features) ----------------------
+
+/// The flag file written once the UI is up, for boot scripts (Batocera's
+/// `ApiSystem::setReadyFlag`; a boot video started with `--video` stops
+/// when it appears).
+pub const READY_FLAG_PATH: &str = "/tmp/emulationstation.ready";
+
+/// Creates (empty) or, with `ready == false`, removes the ready flag file.
+pub fn set_ready_flag(ready: bool) {
+    set_ready_flag_at(READY_FLAG_PATH, ready);
+}
+
+/// [`set_ready_flag`] for a given file.
+pub fn set_ready_flag_at(path: &str, ready: bool) {
+    if !ready {
+        let _ = std::fs::remove_file(path);
+        return;
+    }
+
+    if let Err(e) = std::fs::File::create(path) {
+        log::warn!("Cannot write the ready flag {path}: {e}");
+    }
+}
+
+/// Whether the ready flag file exists (a `stat` each call: not cached like
+/// `file_system_util::exists`, since another process writes it).
+pub fn is_ready_flag_set() -> bool {
+    is_ready_flag_set_at(READY_FLAG_PATH)
+}
+
+/// [`is_ready_flag_set`] for a given file.
+pub fn is_ready_flag_set_at(path: &str) -> bool {
+    std::fs::metadata(path).is_ok()
+}
+
 /// The quit request, saved and restored by the test lock.
 #[cfg(test)]
 pub(crate) type TestState = (i32, bool);
@@ -180,6 +215,23 @@ mod tests {
         assert!(!take_pushed_quit_event());
         // a plain quit has nothing to do
         process_quit_mode();
+    }
+
+    #[test]
+    fn ready_flag() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("emulationstation.ready");
+        let path = path.to_str().unwrap();
+        assert!(!is_ready_flag_set_at(path));
+        set_ready_flag_at(path, false);
+        assert!(!is_ready_flag_set_at(path));
+        set_ready_flag_at(path, true);
+        assert!(is_ready_flag_set_at(path));
+        assert_eq!(std::fs::metadata(path).unwrap().len(), 0);
+        set_ready_flag_at(path, true);
+        set_ready_flag_at(path, false);
+        assert!(!is_ready_flag_set_at(path));
+        assert_eq!(READY_FLAG_PATH, "/tmp/emulationstation.ready");
     }
 
     #[test]
