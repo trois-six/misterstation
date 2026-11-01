@@ -3,6 +3,9 @@
 //! to the gamelist. Nothing in ES at this commit opens it; it is ported
 //! for completeness.
 //!
+//! Batocera's sorts (F1) are offered, with their icons, and the sort
+//! applied is remembered for the system (F2), as in the options menu.
+//!
 //! ES keeps an `IGameListView*`; here the shared view. The constructor and
 //! the select release borrow it, so neither may run while the view is
 //! borrowed (the view opening it would defer the push).
@@ -12,7 +15,7 @@ use std::ffi::c_char;
 use std::rc::Rc;
 
 use crate::app::file_data::FileChangeType;
-use crate::app::file_sorts::{Comparator, SORT_TYPES};
+use crate::app::file_sorts::{self, Comparator};
 use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -21,6 +24,7 @@ use crate::core::input_config::{Input, InputConfig};
 use crate::core::math::{Vec2, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::Alignment;
+use crate::core::settings;
 use crate::core::theme_data::theme_flags::{COLOR, FONT_PATH, PATH};
 use crate::core::window;
 
@@ -162,18 +166,24 @@ impl GuiFastSelect {
 
     /// `updateSortText`.
     fn update_sort_text(&mut self) {
-        let ss = format!("<- {} ->", SORT_TYPES[self.sort_id as usize].description);
+        let sort = file_sorts::get_sort_type(self.sort_id as u32);
+        let ss = format!("<- {}{} ->", sort.icon, sort.description);
         self.sort_text.borrow_mut().set_text(&ss);
     }
 
     /// `updateGameListSort`.
     fn update_game_list_sort(&mut self) {
-        let sort = &SORT_TYPES[self.sort_id as usize];
+        let sort = file_sorts::get_sort_type(self.sort_id as u32);
 
         let cursor = self.game_list.borrow_mut().get_cursor();
         let system = cursor.get_system();
+        // Batocera: remembered for the system
+        if file_sorts::get_system_sort_id(system.get_name()) != sort.id {
+            file_sorts::set_system_sort_id(system.get_name(), sort.id);
+            settings::save_file();
+        }
         let root = system.get_root_folder();
-        root.sort(sort); // will also recursively sort children
+        root.sort(&sort); // will also recursively sort children
 
         // notify that the root folder was sorted
         self.game_list
@@ -188,7 +198,7 @@ impl GuiFastSelect {
         let list = ext::children_list_to_display(&parent);
 
         // only skip by letter when the sort mode is alphabetical
-        let sort = &SORT_TYPES[self.sort_id as usize];
+        let sort = file_sorts::get_sort_type(self.sort_id as u32);
         if sort.comparison_function != Comparator::Name {
             return;
         }
@@ -254,13 +264,13 @@ impl GuiComponent for GuiFastSelect {
 
             return true;
         } else if config.is_mapped_like("left", input) && input.value != 0 {
-            self.sort_id = (self.sort_id + 1) % SORT_TYPES.len() as i32;
+            self.sort_id = (self.sort_id + 1) % file_sorts::get_sort_types().len() as i32;
             self.update_sort_text();
             return true;
         } else if config.is_mapped_like("right", input) && input.value != 0 {
             self.sort_id -= 1;
             if self.sort_id < 0 {
-                self.sort_id += SORT_TYPES.len() as i32;
+                self.sort_id += file_sorts::get_sort_types().len() as i32;
             }
 
             self.update_sort_text();
@@ -298,6 +308,12 @@ mod tests {
         self, DOWN, FakeView, Fixture, LEFT, RIGHT, SELECT, UP, key,
     };
 
+    /// The sort text of a sort id (with Batocera's icon).
+    fn sort_text(id: u32) -> String {
+        let sort = file_sorts::get_sort_type(id);
+        format!("<- {}{} ->", sort.icon, sort.description)
+    }
+
     fn open(view: &Rc<RefCell<FakeView>>) -> Rc<RefCell<GuiFastSelect>> {
         let view: IGameListViewRef = view.clone();
         let gui = gui_component::make(GuiFastSelect::new(&view));
@@ -313,10 +329,7 @@ mod tests {
         let view = FakeView::new(&metroid);
         let gui = open(&view);
         let cfg = test_util::keyboard();
-        assert_eq!(
-            gui.borrow().texts(),
-            ("M".to_owned(), "<- name, ascending ->".to_owned())
-        );
+        assert_eq!(gui.borrow().texts(), ("M".to_owned(), sort_text(0)));
         assert_eq!(
             gui.borrow().get_position(),
             Vec3::new(1280.0 * 0.2, 720.0 * 0.2, 0.0)
@@ -341,10 +354,11 @@ mod tests {
 
         // left: next sort, right: previous (wrapping)
         test_util::press(&cfg, LEFT);
-        assert_eq!(gui.borrow().texts().1, "<- name, descending ->");
+        assert_eq!(gui.borrow().texts().1, sort_text(1));
         test_util::press(&cfg, RIGHT);
         test_util::press(&cfg, RIGHT);
-        assert_eq!(gui.borrow().texts().1, "<- system, descending ->");
+        // Batocera's sorts: 28
+        assert_eq!(gui.borrow().texts().1, sort_text(27));
         test_util::press(&cfg, LEFT);
 
         // up from A goes to Z (ES terminates there)
@@ -386,6 +400,8 @@ mod tests {
         key(&cfg, SELECT, 0);
         assert_eq!(root.get_sort_description(), "name, descending");
         assert_eq!(test_util::names(root), ["Zelda", "Metroid", "Contra"]);
+        // remembered for the system (Batocera)
+        assert_eq!(file_sorts::get_system_sort_id("nes"), 1);
         assert_eq!(
             test_util::ext::take_log(),
             ["view changed NES FileSorted", "view cursor Metroid false"]
