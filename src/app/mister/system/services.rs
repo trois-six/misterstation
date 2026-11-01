@@ -1612,10 +1612,11 @@ pub(crate) mod tests {
             || 42,
         )
         .unwrap();
-        while !job.is_done() {
+        // the waker runs right after the result is published
+        while !woken.load(Ordering::SeqCst) {
             std::thread::yield_now();
         }
-        assert!(woken.load(Ordering::SeqCst));
+        assert!(job.is_done());
         assert_eq!(job.take(), Some(42));
         assert_eq!(job.take(), None);
     }
