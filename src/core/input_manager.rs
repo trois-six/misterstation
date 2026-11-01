@@ -45,6 +45,14 @@
 //!   added without ES configuration takes the one Main_MiSTer's mapping
 //!   file gives, when complete, and it is saved to `es_input.cfg`
 //!   ([`mister_map`]).
+//! * Batocera's other input features (I3, I4, I6, I7, I11, I14, M24):
+//!   `es_input.cfg` looked up by GUID and name first, then in a system-wide
+//!   `es_input.cfg` next to the binary; unknown pads configured from their
+//!   GameController mapping ([`sdl_mapping`]); "connected" /
+//!   "disconnected" toasts; the players' assignment and the
+//!   `FirstJoystickOnly` filter; trigger axes resting at their minimum;
+//!   wheels and the USB / Bluetooth parent from udev's database
+//!   ([`sysfs`]); the fixed configurations of the light guns and the mouse.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
@@ -56,16 +64,20 @@ use super::backend::keycodes::{SDLK_F4, SDLK_LEFT, SDLK_LEFTBRACKET, SDLK_RETURN
 use super::backend::keycodes::{SDLK_RIGHT, SDLK_RIGHTBRACKET, SDLK_UP};
 use super::backend::{Event, EventSource, JoystickId, JoystickInfo};
 use super::cec_input;
-use super::input_config::{DEVICE_CEC, DEVICE_KEYBOARD, Input, InputConfig, InputType};
+use super::input_config::{
+    DEVICE_CEC, DEVICE_GUN, DEVICE_KEYBOARD, DEVICE_MOUSE, Input, InputConfig, InputType,
+};
 use super::platform;
 use super::scripting;
+use super::settings;
 use super::test_lock;
 use super::utils::file_system_util;
-use super::utils::xml_writer::Document;
+use super::utils::xml_writer::{Document, Element};
 use super::window;
 
 const KEYBOARD_GUID_STRING: &str = "-1";
 const CEC_GUID_STRING: &str = "-2";
+const GUN_GUID_STRING: &str = "-4";
 
 // SO HEY POTENTIAL POOR SAP WHO IS TRYING TO MAKE SENSE OF ALL THIS (by which I mean my future self)
 // There are like four distinct IDs used for joysticks (crazy, right?)
@@ -107,6 +119,28 @@ struct InputManagerState {
     /// the joysticks, saved once `init` is done (`writeDeviceConfig`
     /// needs an initialized manager).
     pending_writes: Vec<Rc<InputConfig>>,
+    /// Batocera's `mJoysticksInitialValues`: the resting value of each axis
+    /// (`<axis>@<GUID>`), taken when a pad of that GUID is first opened and
+    /// kept for the session (I11).
+    axis_initial_values: BTreeMap<String, i32>,
+    /// Batocera's `mGunInputConfig` and `mMouseButtonsInputConfig`: fixed
+    /// configurations, not read from `es_input.cfg`.
+    gun_input_config: Option<Rc<InputConfig>>,
+    mouse_input_config: Option<Rc<InputConfig>>,
+    /// Batocera's `m_lastKnownPlayersDeviceIndexes`: the joystick of each
+    /// player, recomputed on hotplug and when the assignment changes.
+    last_known_players: Vec<Option<PlayerDeviceInfo>>,
+}
+
+/// Batocera's `PlayerDeviceInfo`: the joystick a player was given.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayerDeviceInfo {
+    /// The SDL device index.
+    pub index: i32,
+    /// The joystick's instance id (ES's device id).
+    pub device_id: JoystickId,
+    /// udev's `ID_INPUT_WHEEL`.
+    pub is_wheel: bool,
 }
 
 /// Where an open joystick was found.
@@ -117,6 +151,11 @@ struct DeviceSlot {
     /// `SDL_JoystickPathForIndex`, or Batocera's `<index>@<guid>` (index
     /// on four digits) when the source does not know it.
     path: String,
+    /// Batocera's `getSortDevicePath`: the USB or Bluetooth parent of the
+    /// device in sysfs, else `path`.
+    sort_path: String,
+    /// Batocera's `isWheel`: udev's `ID_INPUT_WHEEL`.
+    is_wheel: bool,
 }
 
 thread_local! {
@@ -131,6 +170,10 @@ thread_local! {
         pushed_events: VecDeque::new(),
         devices: BTreeMap::new(),
         pending_writes: Vec::new(),
+        axis_initial_values: BTreeMap::new(),
+        gun_input_config: None,
+        mouse_input_config: None,
+        last_known_players: Vec::new(),
     });
 }
 
@@ -180,23 +223,58 @@ pub fn init(mut events: Box<dyn EventSource>) {
     with(|s| s.cec_input_config = Some(cec.clone()));
     load_input_config(&cec);
 
-    // configurations read from Main_MiSTer's mappings while opening
+    // Batocera: the guns' and the mouse's fixed configurations
+    let gun = Rc::new(InputConfig::new(DEVICE_GUN, "Gun", GUN_GUID_STRING));
+    load_default_gun_config(&gun);
+    // Mouse input, hardcoded not configurable with es_input.cfg
+    let mouse = Rc::new(InputConfig::new(DEVICE_MOUSE, "Mouse", CEC_GUID_STRING));
+    let button = |id| Input::new(DEVICE_MOUSE, InputType::Button, id, 1, true);
+    mouse.map_input(super::input_config::button_ok(), button(1));
+    mouse.map_input(super::input_config::button_back(), button(3));
+    with(|s| {
+        s.gun_input_config = Some(gun);
+        s.mouse_input_config = Some(mouse);
+    });
+
+    // configurations read from Main_MiSTer's mappings (or a GameController
+    // mapping) while opening
     for config in with(|s| std::mem::take(&mut s.pending_writes)) {
         write_device_config(&config);
     }
 
+    compute_last_known_players_device_indexes();
+
     // Batocera: the players' controllers of `%CONTROLLERSCONFIG%`
     crate::app::file_data::controllers::set_provider(Box::new(configured_joysticks));
+
+    // Batocera: the light guns present now
+    super::gun_manager::init();
 }
 
-/// `addJoystickByDeviceIndex`.
-fn add_joystick_by_device_index(id: i32) {
+/// `loadDefaultGunConfig`: the guns' d-pad (`BTN_5`..`BTN_8`), start
+/// (`BTN_MIDDLE`) and select (`BTN_1`) buttons, as evdev key codes.
+fn load_default_gun_config(cfg: &InputConfig) {
+    use super::gun_manager::codes::{BTN_1, BTN_5, BTN_6, BTN_7, BTN_8, BTN_MIDDLE};
+    let button = |id| Input::new(DEVICE_GUN, InputType::Button, i32::from(id), 1, true);
+    cfg.clear();
+    cfg.map_input("up", button(BTN_5));
+    cfg.map_input("down", button(BTN_6));
+    cfg.map_input("left", button(BTN_7));
+    cfg.map_input("right", button(BTN_8));
+    cfg.map_input("start", button(BTN_MIDDLE));
+    cfg.map_input("select", button(BTN_1));
+}
+
+/// `addJoystickByDeviceIndex`. Returns the joystick's name and whether
+/// it is a wheel when it was not open yet (Batocera's "connected" toast),
+/// `None` otherwise.
+fn add_joystick_by_device_index(id: i32) -> Option<(String, bool)> {
     debug_assert!(id > -1);
 
     // open joystick & add to our list
     let Some(joy) = with(|s| s.events.as_mut().and_then(|e| e.open_joystick(id))) else {
         // ES asserts the joystick could be opened
-        return;
+        return None;
     };
 
     // add it to our list so we can close it again later
@@ -210,26 +288,63 @@ fn add_joystick_by_device_index(id: i32) {
     config.set_product_id(joy.product);
 
     let (name, guid, num_axes) = (joy.name.clone(), joy.guid.clone(), joy.num_axes);
-    with(|s| {
-        // Batocera: if SDL_JoystickPathForIndex does not exist, store a
-        // value containing index + guid
-        let path = s
-            .events
-            .as_mut()
-            .and_then(|e| e.joystick_path(id))
-            .unwrap_or_else(|| format!("{id:04}@{guid}"));
-        s.devices.insert(joy_id, DeviceSlot { index: id, path });
+    // Batocera: if SDL_JoystickPathForIndex does not exist, store a value
+    // containing index + guid
+    let path = with(|s| s.events.as_mut().and_then(|e| e.joystick_path(id)))
+        .unwrap_or_else(|| format!("{id:04}@{guid}"));
+    // the USB / Bluetooth parent and udev's wheel flag (a few sysfs reads
+    // per hotplug, only for `/dev/input/eventN` paths)
+    let parent = sysfs::parent_sys_path(&path);
+    let sort_path = if parent.is_empty() {
+        path.clone()
+    } else {
+        parent
+    };
+    let is_wheel = sysfs::is_wheel(&path);
+    let is_new = with(|s| {
+        let is_new = !s.input_configs.contains_key(&joy_id);
+        s.devices.insert(
+            joy_id,
+            DeviceSlot {
+                index: id,
+                path,
+                sort_path,
+                is_wheel,
+            },
+        );
+        // Batocera (I11): the resting value of each axis, the first time a
+        // pad of this GUID is seen
+        for axis in 0..num_axes.max(0) {
+            let key = format!("{axis}@{guid}");
+            if !s.axis_initial_values.contains_key(&key) {
+                let value = s
+                    .events
+                    .as_mut()
+                    .map_or(0, |e| i32::from(e.joystick_axis(joy_id, axis)));
+                s.axis_initial_values.insert(key, value);
+            }
+        }
         s.joysticks.insert(joy_id, joy);
         // ES quirk: a joystick added twice (every joystick present at
         // startup also sends a "device added" event) gets a fresh config
         // and fresh axis values
         s.input_configs.insert(joy_id, config.clone());
+        is_new
     });
 
     if !load_input_config(&config) {
-        if read_main_mapping(&config) {
+        let from = if read_main_mapping(&config) {
+            Some("Main_MiSTer's mapping")
+        } else if let Some(mapping) = sdl_mapping::mapping_from_files(&guid)
+            && sdl_mapping::load_from_sdl_mapping(&config, &mapping)
+        {
+            Some("SDL Game Controller mapping")
+        } else {
+            None
+        };
+        if let Some(from) = from {
             log::info!(
-                "Added joystick '{name}' configured from Main_MiSTer's mapping (GUID: {guid}, instance ID: {joy_id}, device index: {id})."
+                "Added joystick '{name}' configured from {from} (GUID: {guid}, instance ID: {joy_id}, device index: {id})."
             );
             if initialized() {
                 write_device_config(&config);
@@ -248,6 +363,8 @@ fn add_joystick_by_device_index(id: i32) {
     // set up the prevAxisValues
     let num_axes = usize::try_from(num_axes).unwrap_or(0);
     with(|s| s.prev_axis_values.insert(joy_id, vec![0; num_axes])); //initialize array to 0
+
+    is_new.then_some((name, is_wheel))
 }
 
 /// MiSTer mode: fills the configuration of a joystick ES does not know
@@ -286,7 +403,7 @@ pub fn configured_joysticks() -> Vec<crate::app::file_data::controllers::PlayerD
                     index: slot.index,
                     guid: config.get_device_guid_string().to_owned(),
                     name: config.get_device_name().to_owned(),
-                    path: slot.path.clone(),
+                    path: slot.sort_path.clone(),
                     nb_buttons: joy.num_buttons,
                     nb_hats: joy.num_hats,
                     nb_axes: joy.num_axes,
@@ -297,8 +414,10 @@ pub fn configured_joysticks() -> Vec<crate::app::file_data::controllers::PlayerD
     })
 }
 
-/// `removeJoystickByJoystickID`.
-fn remove_joystick_by_joystick_id(joy_id: JoystickId) {
+/// `removeJoystickByJoystickID`. Returns the name of the removed
+/// joystick's configuration and whether it was a wheel (Batocera's
+/// "disconnected" toast).
+fn remove_joystick_by_joystick_id(joy_id: JoystickId) -> Option<(String, bool)> {
     debug_assert!(joy_id != -1);
 
     with(|s| {
@@ -306,8 +425,8 @@ fn remove_joystick_by_joystick_id(joy_id: JoystickId) {
         s.prev_axis_values.remove(&joy_id);
 
         // delete old InputConfig
-        s.input_configs.remove(&joy_id);
-        s.devices.remove(&joy_id);
+        let config = s.input_configs.remove(&joy_id);
+        let slot = s.devices.remove(&joy_id);
 
         // close the joystick
         if let Some(joy) = s.joysticks.remove(&joy_id) {
@@ -316,7 +435,13 @@ fn remove_joystick_by_joystick_id(joy_id: JoystickId) {
                 events.close_joystick(joy_id);
             }
         }
-    });
+        config.map(|c| {
+            (
+                c.get_device_name().to_owned(),
+                slot.is_some_and(|d| d.is_wheel),
+            )
+        })
+    })
 }
 
 /// `deinit`: closes the joysticks, drops the configs and shuts the event
@@ -341,9 +466,13 @@ pub fn deinit() -> Option<Box<dyn EventSource>> {
         s.prev_axis_values.clear();
         s.keyboard_input_config = None;
         s.cec_input_config = None;
+        s.gun_input_config = None;
+        s.mouse_input_config = None;
+        s.last_known_players.clear();
     });
 
     cec_input::deinit();
+    super::gun_manager::deinit();
 
     // SDL_JoystickEventState(SDL_DISABLE); SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
     let mut events = with(|s| s.events.take());
@@ -384,6 +513,10 @@ pub fn get_input_config_by_device(device: i32) -> Option<Rc<InputConfig>> {
             s.keyboard_input_config.clone()
         } else if device == DEVICE_CEC {
             s.cec_input_config.clone()
+        } else if device == DEVICE_MOUSE {
+            s.mouse_input_config.clone()
+        } else if device == DEVICE_GUN {
+            s.gun_input_config.clone()
         } else {
             s.input_configs.get(&device).cloned()
         }
@@ -391,10 +524,36 @@ pub fn get_input_config_by_device(device: i32) -> Option<Rc<InputConfig>> {
 }
 
 /// `window->input(getInputConfigByDevice(device), input)`.
+///
+/// Batocera's `FirstJoystickOnly` (M24, `Window::input`): when the setting
+/// is on, a joystick other than player 1's is ignored (any joystick but
+/// device index 0 when no player has one). One settings lookup per
+/// joystick input.
 fn window_input(device: i32, input: Input) {
+    if device >= 0 && !first_joystick_accepts(device) {
+        return;
+    }
     if let Some(config) = get_input_config_by_device(device) {
         window::input(&config, input);
     }
+}
+
+/// Whether joystick `device` may control ES under `FirstJoystickOnly`.
+fn first_joystick_accepts(device: JoystickId) -> bool {
+    if !settings::get_bool("FirstJoystickOnly") {
+        return true;
+    }
+    with(|s| {
+        let Some(index) = s.devices.get(&device).map(|d| d.index) else {
+            return true;
+        };
+        match s.last_known_players.first() {
+            // Find first player controller info
+            Some(Some(player)) => index == player.index,
+            // Not found ? Use SDL device index
+            _ => index <= 0,
+        }
+    })
 }
 
 /// `parseEvent`: turns an SDL event into `Window::input` /
@@ -404,11 +563,20 @@ pub fn parse_event(ev: &Event) -> bool {
     let mut caused_event = false;
     match *ev {
         Event::JoyAxisMotion { which, axis, value } => {
-            let value = i32::from(value);
+            // Batocera (I11): some axes are "full" (from -32768 to 32767),
+            // their unpressed state is not 0 (triggers): the value is taken
+            // relative to the axis' resting value
             let axis = usize::from(axis);
-            let Some(prev) = with(|s| {
+            let Some((value, prev)) = with(|s| {
+                let guid = s.input_configs.get(&which)?.get_device_guid_string();
+                let initial = s
+                    .axis_initial_values
+                    .get(&format!("{axis}@{guid}"))
+                    .copied()
+                    .unwrap_or(0);
+                let value = i32::from(value) - initial;
                 let prev = s.prev_axis_values.get_mut(&which)?.get_mut(axis)?;
-                Some(std::mem::replace(prev, value))
+                Some((value, std::mem::replace(prev, value)))
             }) else {
                 return false;
             };
@@ -498,12 +666,23 @@ pub fn parse_event(ev: &Event) -> bool {
         }
 
         Event::JoyDeviceAdded { device_index } => {
-            add_joystick_by_device_index(device_index); // ev.jdevice.which is a device index
+            let added = add_joystick_by_device_index(device_index); // ev.jdevice.which is a device index
+            compute_last_known_players_device_indexes();
+            if let Some((name, is_wheel)) = added {
+                notify_controller(&name, is_wheel, "connected");
+            }
+            // a gun may come with a joystick node
+            super::gun_manager::rescan();
             true
         }
 
         Event::JoyDeviceRemoved { which } => {
-            remove_joystick_by_joystick_id(which); // ev.jdevice.which is an SDL_JoystickID (instance ID)
+            let removed = remove_joystick_by_joystick_id(which); // ev.jdevice.which is an SDL_JoystickID (instance ID)
+            compute_last_known_players_device_indexes();
+            if let Some((name, is_wheel)) = removed {
+                notify_controller(&name, is_wheel, "disconnected");
+            }
+            super::gun_manager::rescan();
             false
         }
 
@@ -528,16 +707,46 @@ pub fn parse_event(ev: &Event) -> bool {
     }
 }
 
+/// Batocera's controller toasts (I6): `<icon> <name> connected` (a wheel
+/// for wheels, a pad otherwise) when `ShowControllerNotifications` is on.
+fn notify_controller(name: &str, is_wheel: bool, what: &str) {
+    if name.is_empty() || !settings::get_bool("ShowControllerNotifications") {
+        return;
+    }
+    let icon = if is_wheel { "\u{F1B9}" } else { "\u{F11B}" };
+    window::display_notification_message(&format!("{icon} {} {what}", name.trim()), -1);
+}
+
 /// `loadInputConfig`: returns true if successfully loaded, false if not
 /// (or didn't exist).
+///
+/// Batocera's lookup (I3): the user's `es_input.cfg` then the system-wide
+/// one next to the binary, each first by exact device (GUID and name,
+/// then the GUID without SDL 2.26's name CRC and the name), then
+/// approximately (GUID, then name, then the GUID without the CRC on both
+/// sides). ES looked the GUID up, then the name, in the user's file only.
 fn load_input_config(config: &InputConfig) -> bool {
     let path = get_config_path();
-    if !file_system_util::exists(&path) {
+    let shared_path = get_system_config_path();
+
+    // Find exact device
+    try_load_input_config(&path, config, false)
+        // Find system exact device
+        || try_load_input_config(&shared_path, config, false)
+        // Find user Approximative device
+        || try_load_input_config(&path, config, true)
+        // Find system Approximative device
+        || try_load_input_config(&shared_path, config, true)
+}
+
+/// `tryLoadInputConfig(path, config, allowApproximate)`.
+fn try_load_input_config(path: &str, config: &InputConfig, allow_approximate: bool) -> bool {
+    if !file_system_util::exists(path) {
         return false;
     }
 
     let mut doc = Document::new();
-    let res = doc.load_file(&path);
+    let res = doc.load_file(path);
 
     if !res.ok() {
         log::error!("Error parsing input config: {}", res.description());
@@ -548,33 +757,65 @@ fn load_input_config(config: &InputConfig) -> bool {
         return false;
     };
 
-    let config_node = root
-        .find_child_by_attribute("inputConfig", "deviceGUID", config.get_device_guid_string())
-        .or_else(|| {
-            root.find_child_by_attribute("inputConfig", "deviceName", config.get_device_name())
-        })
-        .or_else(|| {
-            // ES bug fixed: SDL 2.26 put a CRC of the device name in GUID
-            // bytes 2-3 and renamed many pads, so a pad configured with an
-            // older SDL matched neither its GUID nor its name and showed as
-            // unconfigured. Last resort: the GUID without the CRC bytes.
-            let guid = config.get_device_guid_string();
-            root.children.iter().position(|n| {
-                n.as_element().is_some_and(|e| {
-                    e.name == "inputConfig"
-                        && e.attributes
-                            .iter()
-                            .any(|a| a.name == "deviceGUID" && guid_eq_ignoring_crc(&a.value, guid))
-                })
-            })
-        })
-        .and_then(|i| root.children[i].as_element());
-    let Some(config_node) = config_node else {
+    let guid = config.get_device_guid_string();
+    let name = config.get_device_name();
+    let entries: Vec<&Element> = root.elements_named("inputConfig").collect();
+    let attr = |e: &Element, key: &str| e.attribute(key).unwrap_or("").to_owned();
+
+    // Search for exact match guid + name
+    let mut found = entries
+        .iter()
+        .find(|e| attr(e, "deviceGUID") == guid && attr(e, "deviceName") == name);
+
+    // Search for guid + name match but test guid without the new crc16
+    // bytes (SDL2 2.26)
+    if found.is_none() {
+        let crc_less = guid_without_crc(guid);
+        if crc_less != guid {
+            found = entries
+                .iter()
+                .find(|e| attr(e, "deviceGUID") == crc_less && attr(e, "deviceName") == name);
+        }
+    }
+
+    if found.is_none() && allow_approximate {
+        // Search for exact match guid, then for name match (ES's order)
+        found = entries
+            .iter()
+            .find(|e| attr(e, "deviceGUID") == guid)
+            .or_else(|| entries.iter().find(|e| attr(e, "deviceName") == name))
+            .or_else(|| {
+                // ES bug fixed: SDL 2.26 put a CRC of the device name in
+                // GUID bytes 2-3 and renamed many pads, so a pad configured
+                // with an older SDL matched neither its GUID nor its name
+                // and showed as unconfigured. Last resort: the GUID without
+                // the CRC bytes.
+                entries
+                    .iter()
+                    .find(|e| guid_eq_ignoring_crc(&attr(e, "deviceGUID"), guid))
+            });
+        if let Some(e) = found {
+            log::info!(
+                "Approximative device found using guid={} name={})",
+                attr(e, "deviceGUID"),
+                attr(e, "deviceName")
+            );
+        }
+    }
+
+    let Some(config_node) = found else {
         return false;
     };
 
     config.load_from_xml(config_node);
     true
+}
+
+/// A GUID with SDL 2.26's name CRC (hex characters 4 to 7) zeroed.
+fn guid_without_crc(guid: &str) -> String {
+    guid.char_indices()
+        .map(|(i, c)| if (4..8).contains(&i) { '0' } else { c })
+        .collect()
 }
 
 /// Whether two SDL joystick GUID strings are equal once the CRC16 of the
@@ -729,6 +970,13 @@ pub fn get_config_path() -> String {
     path
 }
 
+/// Batocera's system-wide `es_input.cfg`, next to the binary
+/// (`Paths::getEmulationStationPath()`): read after the user's file, never
+/// written.
+pub fn get_system_config_path() -> String {
+    format!("{}/es_input.cfg", file_system_util::get_exe_path())
+}
+
 /// `getTemporaryConfigPath`: `~/.emulationstation/es_temporaryinput.cfg`.
 pub fn get_temporary_config_path() -> String {
     let mut path = file_system_util::get_home_path();
@@ -787,6 +1035,110 @@ pub fn get_device_guid_string(device_id: i32) -> String {
             "something went horribly wrong".to_owned()
         }
     }
+}
+
+// Batocera: players, devices -------------------------------------------------
+
+/// `computeLastKnownPlayersDeviceIndexes`: the joystick of each player
+/// (`computePlayersConfigs`), kept for `FirstJoystickOnly` and the
+/// controller activity. Recomputed on hotplug and when the assignment
+/// changes: a few settings lookups.
+pub fn compute_last_known_players_device_indexes() {
+    use crate::app::file_data::controllers::assign_players;
+    let players = assign_players(configured_joysticks(), settings::get_string);
+    let infos: Vec<Option<PlayerDeviceInfo>> = players
+        .into_iter()
+        .map(|p| {
+            let p = p?;
+            let device_id = p.config.as_ref()?.get_device_id();
+            Some(PlayerDeviceInfo {
+                index: p.index,
+                device_id,
+                is_wheel: with(|s| s.devices.get(&device_id).is_some_and(|d| d.is_wheel)),
+            })
+        })
+        .collect();
+    for (player, info) in infos.iter().enumerate() {
+        if let Some(info) = info {
+            log::info!(
+                "computePlayersConfigs : Player {player} => device index {}",
+                info.index
+            );
+        }
+    }
+    with(|s| s.last_known_players = infos);
+}
+
+/// `lastKnownPlayersDeviceIndexes`: the joystick of each player (index 0
+/// is player 1), as last computed.
+pub fn last_known_players_device_indexes() -> Vec<Option<PlayerDeviceInfo>> {
+    with(|s| s.last_known_players.clone())
+}
+
+/// `getInputConfigs`: the configured joysticks in player order.
+pub fn player_input_configs() -> Vec<Rc<InputConfig>> {
+    use crate::app::file_data::controllers::assign_players;
+    assign_players(configured_joysticks(), settings::get_string)
+        .into_iter()
+        .flatten()
+        .filter_map(|p| p.config)
+        .filter(|c| c.is_configured())
+        .collect()
+}
+
+/// An open joystick as the controller menu shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JoystickDescription {
+    /// The instance id (ES's device id).
+    pub device_id: JoystickId,
+    /// The SDL device index.
+    pub index: i32,
+    pub name: String,
+    pub guid: String,
+    /// `getSortDevicePath`: what `INPUT P<n>PATH` holds.
+    pub sort_path: String,
+    /// The device node (or `<index>@<guid>`).
+    pub path: String,
+    pub is_wheel: bool,
+    pub configured: bool,
+}
+
+/// Every open joystick, by device index.
+pub fn joysticks() -> Vec<JoystickDescription> {
+    with(|s| {
+        let mut list: Vec<JoystickDescription> = s
+            .joysticks
+            .iter()
+            .filter_map(|(id, joy)| {
+                let slot = s.devices.get(id)?;
+                Some(JoystickDescription {
+                    device_id: *id,
+                    index: slot.index,
+                    name: joy.name.clone(),
+                    guid: joy.guid.clone(),
+                    sort_path: slot.sort_path.clone(),
+                    path: slot.path.clone(),
+                    is_wheel: slot.is_wheel,
+                    configured: s.input_configs.get(id).is_some_and(|c| c.is_configured()),
+                })
+            })
+            .collect();
+        list.sort_by_key(|j| j.index);
+        list
+    })
+}
+
+/// The battery level of joystick `device` in percent, when its driver
+/// reports one (read from sysfs on each call: for menus and overlays, not
+/// per frame).
+pub fn joystick_battery_level(device: JoystickId) -> Option<i32> {
+    let path = with(|s| s.devices.get(&device).map(|d| d.path.clone()))?;
+    sysfs::battery_level(&path)
+}
+
+/// `SDL_JoystickNumHats` of an open joystick, `-1` otherwise.
+pub fn get_hat_count_by_device(id: i32) -> i32 {
+    with(|s| s.joysticks.get(&id).map_or(-1, |j| j.num_hats))
 }
 
 // SDL calls ES makes directly ------------------------------------------------
@@ -922,6 +1274,8 @@ pub fn is_text_input_active() -> bool {
 
 #[cfg(any(feature = "mister-system", test))]
 pub mod mister_map;
+pub mod sdl_mapping;
+pub mod sysfs;
 
 #[cfg(test)]
 mod tests;

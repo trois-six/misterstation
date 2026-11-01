@@ -1,0 +1,1050 @@
+//! Light guns (Batocera's `GunManager`, I12, and the Sinden border of
+//! `Window::renderSindenBorders`, I13). Not part of RetroPie ES.
+//!
+//! A light gun is an input device udev marks `ID_INPUT_GUN=1` (Batocera's
+//! udev rules; `ID_INPUT_GUN_NEED_BORDERS=1` for a Sinden, which finds the
+//! screen by a white border) with absolute X and Y axes. For each gun:
+//!
+//! * its d-pad (`BTN_5`..`BTN_8`), start (`BTN_MIDDLE`) and select
+//!   (`BTN_1`) are ES inputs of the fixed gun configuration
+//!   ([`DEVICE_GUN`]); the trigger (`BTN_LEFT`) and the second button
+//!   (`BTN_RIGHT`) are the mouse's buttons 1 and 3 (confirm and back), as
+//!   SDL reports them for Batocera;
+//! * a crosshair (`:/gun.png`) is drawn where it aims, tinted per gun when
+//!   there are several, hidden 5 s after its last move or button;
+//! * `KEY_CONFIG` (the Sinden's calibration) shows "CALIBRATING GUN";
+//! * "connected" / "disconnected" toasts (`ShowGunsNotifications`).
+//!
+//! # Cost (lean redesign)
+//!
+//! Batocera keeps a libudev monitor and polls it every frame, and reads
+//! each gun's position with two `ioctl`s per frame. Here:
+//!
+//! * no gun: nothing is kept (no fd, no thread). The scan
+//!   ([`rescan`]) lists `/sys/class/input` and reads udev's database entry
+//!   of each event node (small files in RAM, well under 1 ms), at
+//!   [`init`] (start, return from a game) and on each joystick hotplug;
+//! * guns present: one thread blocked in `poll` on their event nodes reads
+//!   their events and hands them to the UI thread (one wake per burst,
+//!   coalesced); a last wake 5 s after the last event hides the
+//!   crosshairs. Positions come from the `ABS_X` / `ABS_Y` events.
+//!
+//! A gun plugged while no joystick is plugged or removed is found at the
+//! next scan; the event source can call [`rescan`] on any `/dev/input`
+//! change to find it at once (see the porting notes).
+//!
+//! The window draws [`render_borders`] (before the help prompts) and
+//! [`render_overlays`] (last); the mouse pointer of Batocera (hit-testing
+//! GUI elements with the gun) is not ported, see the porting notes.
+
+use std::cell::RefCell;
+use std::os::fd::{AsRawFd, OwnedFd, RawFd};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use super::components::text_component::TextComponent;
+use super::gui_component::GuiComponent;
+use super::input_config::{DEVICE_GUN, DEVICE_MOUSE, Input, InputType};
+use super::input_manager;
+use super::input_manager::sysfs;
+use super::math::{Transform, Vec2};
+use super::renderer::{self, Vertex};
+use super::resources::font::{Alignment, Font, font_size_medium};
+use super::resources::texture_resource::TextureResource;
+use super::settings;
+use super::system_conf;
+use super::window;
+
+/// Linux input codes (`linux/input-event-codes.h`).
+pub mod codes {
+    pub const EV_KEY: u16 = 0x01;
+    pub const EV_ABS: u16 = 0x03;
+    pub const ABS_X: u16 = 0x00;
+    pub const ABS_Y: u16 = 0x01;
+    pub const KEY_CONFIG: u16 = 171;
+    pub const BTN_1: u16 = 0x101;
+    pub const BTN_5: u16 = 0x105;
+    pub const BTN_6: u16 = 0x106;
+    pub const BTN_7: u16 = 0x107;
+    pub const BTN_8: u16 = 0x108;
+    pub const BTN_LEFT: u16 = 0x110;
+    pub const BTN_RIGHT: u16 = 0x111;
+    pub const BTN_MIDDLE: u16 = 0x112;
+}
+use codes::*;
+
+/// A crosshair is hidden this long after the gun's last event
+/// (`Gun::isLastTickElapsed`).
+pub const CROSSHAIR_TIMEOUT: Duration = Duration::from_millis(5000);
+
+/// `_gunAimColors`: the crosshair colors when there are several guns.
+const GUN_AIM_COLORS: [u32; 6] = [
+    0xFFFFFF00, 0xFFFF00FF, 0xFF00FFFF, 0xFF0000FF, 0xFFFF0000, 0xFF00FF00,
+];
+
+/// One `struct input_event` of a gun (type, code, value).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RawEvent {
+    pub kind: u16,
+    pub code: u16,
+    pub value: i32,
+}
+
+/// The range of an absolute axis (`struct input_absinfo`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AxisRange {
+    pub minimum: i32,
+    pub maximum: i32,
+}
+
+impl AxisRange {
+    /// `(value - minimum) / (maximum - minimum)`.
+    fn normalize(&self, value: i32) -> f32 {
+        let span = self.maximum - self.minimum;
+        if span == 0 {
+            return 0.0;
+        }
+        (value - self.minimum) as f32 / span as f32
+    }
+}
+
+/// `GunData`: the buttons and the aimed position of a gun.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct GunData {
+    /// Normalized position (0 to 1), -1 before the first report.
+    pub x: f32,
+    pub y: f32,
+    pub l_button: bool,
+    pub r_button: bool,
+    pub m_button: bool,
+    pub start: bool,
+    pub select: bool,
+    pub dpad_up: bool,
+    pub dpad_down: bool,
+    pub dpad_left: bool,
+    pub dpad_right: bool,
+}
+
+/// What a burst of events asked about calibration (`readGunEvents`'s
+/// return value).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Calibration {
+    Start,
+    Stop,
+}
+
+/// `Gun`.
+#[derive(Debug, Clone)]
+pub struct Gun {
+    pub index: usize,
+    pub name: String,
+    /// `/dev/input/eventN`.
+    pub devnode: String,
+    /// A Sinden: draw the white border it needs.
+    pub need_borders: bool,
+    pub data: GunData,
+    x_range: AxisRange,
+    y_range: AxisRange,
+    last_tick: Option<Instant>,
+    is_calibrating: bool,
+}
+
+impl Gun {
+    /// `readGunEvents` and `updateGunPosition`: applies a burst of events.
+    pub fn apply(&mut self, events: &[RawEvent], now: Instant) -> Option<Calibration> {
+        let mut calibration = None;
+        for ev in events {
+            match ev.kind {
+                EV_KEY => {
+                    self.last_tick = Some(now);
+                    let down = ev.value != 0;
+                    match ev.code {
+                        KEY_CONFIG => {
+                            // starting / stopping calibration
+                            self.is_calibrating = ev.value == 1;
+                            calibration = Some(if self.is_calibrating {
+                                Calibration::Start
+                            } else {
+                                Calibration::Stop
+                            });
+                        }
+                        BTN_LEFT => self.data.l_button = down,
+                        BTN_RIGHT => self.data.r_button = down,
+                        BTN_MIDDLE => self.data.start = down,
+                        BTN_1 => self.data.select = down,
+                        BTN_5 => self.data.dpad_up = down,
+                        BTN_6 => self.data.dpad_down = down,
+                        BTN_7 => self.data.dpad_left = down,
+                        BTN_8 => self.data.dpad_right = down,
+                        _ => {}
+                    }
+                }
+                EV_ABS if ev.code == ABS_X || ev.code == ABS_Y => {
+                    let (pos, range) = if ev.code == ABS_X {
+                        (&mut self.data.x, self.x_range)
+                    } else {
+                        (&mut self.data.y, self.y_range)
+                    };
+                    let value = range.normalize(ev.value);
+                    if value != *pos {
+                        *pos = value;
+                        self.last_tick = Some(now);
+                    }
+                }
+                _ => {}
+            }
+        }
+        calibration
+    }
+
+    /// `isLastTickElapsed`: no event for 5 s (never while calibrating).
+    pub fn is_last_tick_elapsed(&self, now: Instant) -> bool {
+        if self.is_calibrating {
+            return false;
+        }
+        self.last_tick
+            .is_none_or(|t| now.duration_since(t) > CROSSHAIR_TIMEOUT)
+    }
+
+    /// `x()` / `y()`: the position in screen pixels.
+    pub fn screen_pos(&self) -> Vec2 {
+        Vec2::new(
+            self.data.x * renderer::get_screen_width() as f32,
+            self.data.y * renderer::get_screen_height() as f32,
+        )
+    }
+}
+
+/// An open gun device: what `udev_addGun` reads with `ioctl`s.
+pub struct OpenedGun {
+    pub fd: OwnedFd,
+    pub name: String,
+    pub x_range: AxisRange,
+    pub y_range: AxisRange,
+    pub x: i32,
+    pub y: i32,
+}
+
+/// Opens a gun's event node (tests replace it).
+type Opener = fn(&str) -> Option<OpenedGun>;
+
+/// The reader thread and what it shares with the UI thread.
+struct Reader {
+    stop: OwnedFd,
+    /// Returns the descriptors it still reads when stopped.
+    handle: Option<std::thread::JoinHandle<Vec<(String, OwnedFd)>>>,
+}
+
+impl Reader {
+    /// Stops the thread; the descriptors it was reading.
+    fn stop_and_take(mut self) -> Vec<(String, OwnedFd)> {
+        wake_fd(self.stop.as_raw_fd());
+        self.handle
+            .take()
+            .and_then(|h| h.join().ok())
+            .unwrap_or_default()
+    }
+}
+
+impl Drop for Reader {
+    fn drop(&mut self) {
+        wake_fd(self.stop.as_raw_fd());
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+/// Events the reader collected for the UI thread: per gun device node,
+/// its events, or `None` when the device went away.
+type Inbox = Arc<Mutex<Vec<(String, Option<Vec<RawEvent>>)>>>;
+
+#[derive(Default)]
+struct State {
+    initialized: bool,
+    guns: Vec<Gun>,
+    reader: Option<Reader>,
+    calibrating: bool,
+    calibration_text: Option<TextComponent>,
+    aim_texture: Option<Rc<TextureResource>>,
+    /// `controllers.guns.bordersmode`, read at the scan and when the
+    /// menu changes it (Batocera reads it every frame).
+    borders_mode: String,
+    #[cfg(test)]
+    opener: Option<Opener>,
+}
+
+thread_local! {
+    static STATE: RefCell<State> = RefCell::new(State::default());
+}
+
+fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
+    STATE.with(|s| f(&mut s.borrow_mut()))
+}
+
+/// Tests: opens guns with `opener` instead of the device nodes.
+#[cfg(test)]
+pub(crate) fn set_test_opener(opener: Option<Opener>) {
+    with(|s| s.opener = opener);
+}
+
+/// `GunManager()`: the guns present now, without toasts.
+pub fn init() {
+    with(|s| s.initialized = true);
+    reload_settings();
+    scan(false);
+}
+
+/// `~GunManager`: closes the guns (game launch, exit).
+pub fn deinit() {
+    let reader = with(|s| {
+        s.initialized = false;
+        s.guns.clear();
+        s.calibrating = false;
+        s.calibration_text = None;
+        s.reader.take()
+    });
+    drop(reader);
+}
+
+/// Scans again (a joystick was added or removed, or the event source saw
+/// `/dev/input` change): new guns are opened, gone ones closed, with
+/// toasts.
+pub fn rescan() {
+    if with(|s| s.initialized) {
+        scan(true);
+    }
+}
+
+/// Reads the settings the drawing uses (the Sinden border mode); called by
+/// the menu that changes them.
+pub fn reload_settings() {
+    let mode = system_conf::get("controllers.guns.bordersmode");
+    with(|s| s.borders_mode = mode);
+}
+
+/// The guns (Batocera's `getGuns`).
+pub fn guns() -> Vec<Gun> {
+    with(|s| s.guns.clone())
+}
+
+/// Whether a gun needs the Sinden border.
+pub fn has_sinden() -> bool {
+    with(|s| s.guns.iter().any(|g| g.need_borders))
+}
+
+/// `udev_initial_gunsList` / `updateGuns`' hotplug part: the event nodes
+/// udev marks as guns.
+fn candidates() -> Vec<(String, bool)> {
+    let mut found = Vec::new();
+    let Ok(entries) = std::fs::read_dir(sysfs::class_input_dir()) else {
+        return found;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if !name.starts_with("event") {
+            continue;
+        }
+        let devnode = format!("/dev/input/{name}");
+        let Some(props) = sysfs::udev_properties(&devnode) else {
+            continue;
+        };
+        // ID_INPUT_GUN and ID_INPUT_MOUSE for some tests
+        if sysfs::udev_flag(&props, "ID_INPUT_GUN") {
+            found.push((
+                devnode,
+                sysfs::udev_flag(&props, "ID_INPUT_GUN_NEED_BORDERS"),
+            ));
+        }
+    }
+    found.sort();
+    found
+}
+
+fn scan(notify: bool) {
+    let found = candidates();
+    let mut changed = false;
+
+    // removed guns
+    let removed: Vec<Gun> = with(|s| {
+        let (gone, kept): (Vec<Gun>, Vec<Gun>) = std::mem::take(&mut s.guns)
+            .into_iter()
+            .partition(|g| !found.iter().any(|(d, _)| *d == g.devnode));
+        s.guns = kept;
+        gone
+    });
+    for gun in &removed {
+        log::info!("Gun removed found at {}", gun.devnode);
+        changed = true;
+        if notify {
+            notify_gun(&gun.name, "disconnected");
+        }
+    }
+
+    // new guns
+    let opener = opener();
+    let mut opened: Vec<(String, OwnedFd)> = Vec::new();
+    for (devnode, need_borders) in found {
+        if with(|s| s.guns.iter().any(|g| g.devnode == devnode)) {
+            continue;
+        }
+        let Some(gun) = opener(&devnode) else {
+            continue;
+        };
+        log::info!("Gun found at {devnode}");
+        changed = true;
+        if notify {
+            notify_gun(&gun.name, "connected");
+        }
+        let mut new_gun = Gun {
+            index: 0,
+            name: gun.name,
+            devnode: devnode.clone(),
+            need_borders,
+            data: GunData {
+                x: -1.0,
+                y: -1.0,
+                ..GunData::default()
+            },
+            x_range: gun.x_range,
+            y_range: gun.y_range,
+            last_tick: Some(Instant::now()),
+            is_calibrating: false,
+        };
+        new_gun.data.x = new_gun.x_range.normalize(gun.x);
+        new_gun.data.y = new_gun.y_range.normalize(gun.y);
+        with(|s| s.guns.push(new_gun));
+        opened.push((devnode, gun.fd));
+    }
+
+    if changed {
+        renumber_guns();
+        restart_reader(opened);
+    }
+}
+
+/// `renumberGuns`.
+fn renumber_guns() {
+    with(|s| {
+        for (i, gun) in s.guns.iter_mut().enumerate() {
+            gun.index = i;
+        }
+    });
+}
+
+/// The `ShowGunsNotifications` toast.
+fn notify_gun(name: &str, what: &str) {
+    if name.is_empty() || !settings::get_bool("ShowGunsNotifications") {
+        return;
+    }
+    window::display_notification_message(&format!("\u{F05B} {} {what}", name.trim()), -1);
+}
+
+fn opener() -> Opener {
+    #[cfg(test)]
+    if let Some(opener) = with(|s| s.opener) {
+        return opener;
+    }
+    open_device
+}
+
+// ---------------------------------------------------------------------------
+// The device and the reader thread
+// ---------------------------------------------------------------------------
+
+/// `udev_addGun`: opens the node and checks it has absolute X and Y axes.
+fn open_device(devnode: &str) -> Option<OpenedGun> {
+    use crate::core::backend::evdev::AbsInfo;
+    use std::os::fd::FromRawFd;
+
+    // check that devnode is of form /dev/input/eventXX (to not include
+    // devices aliases)
+    if !devnode.starts_with("/dev/input/event") {
+        return None;
+    }
+    let path = std::ffi::CString::new(devnode).ok()?;
+    // SAFETY: plain syscall on a NUL-terminated path; the result is checked.
+    let raw = unsafe {
+        libc::open(
+            path.as_ptr(),
+            libc::O_RDONLY | libc::O_NONBLOCK | libc::O_CLOEXEC,
+        )
+    };
+    if raw < 0 {
+        return None;
+    }
+    // SAFETY: `raw` is a descriptor this function just opened.
+    let fd = unsafe { OwnedFd::from_raw_fd(raw) };
+
+    // check absolute capabilities x and y
+    let mut abscaps = [0u8; 8];
+    // SAFETY: the buffer is as large as the size in the request.
+    if !unsafe {
+        ioctl_read(
+            raw,
+            eviocgbit(u32::from(EV_ABS), abscaps.len()),
+            abscaps.as_mut_ptr(),
+        )
+    } {
+        return None;
+    }
+    if abscaps[0] & 0b11 != 0b11 {
+        return None;
+    }
+
+    let mut ident = [0u8; 256];
+    // SAFETY: the buffer is as large as the size in the request.
+    let name = if unsafe { ioctl_read(raw, eviocgname(ident.len()), ident.as_mut_ptr()) } {
+        let end = ident.iter().position(|&b| b == 0).unwrap_or(ident.len());
+        String::from_utf8_lossy(&ident[..end]).into_owned()
+    } else {
+        String::new()
+    };
+
+    let abs = |axis: u16| {
+        let mut info = AbsInfo::default();
+        // SAFETY: `info` is a `struct input_absinfo`, the request's size.
+        unsafe { ioctl_read(raw, eviocgabs(usize::from(axis)), &mut info) }.then_some(info)
+    };
+    let x = abs(ABS_X)?;
+    let y = abs(ABS_Y)?;
+    Some(OpenedGun {
+        fd,
+        name,
+        x_range: AxisRange {
+            minimum: x.minimum,
+            maximum: x.maximum,
+        },
+        y_range: AxisRange {
+            minimum: y.minimum,
+            maximum: y.maximum,
+        },
+        x: x.value,
+        y: y.value,
+    })
+}
+
+/// `_IOC(_IOC_READ, 'E', nr, size)`.
+const fn ioc_read(nr: u32, size: usize) -> u32 {
+    2 << 30 | (size as u32) << 16 | (b'E' as u32) << 8 | nr
+}
+const fn eviocgname(len: usize) -> u32 {
+    ioc_read(0x06, len)
+}
+const fn eviocgbit(ev: u32, len: usize) -> u32 {
+    ioc_read(0x20 + ev, len)
+}
+const fn eviocgabs(abs: usize) -> u32 {
+    ioc_read(0x40 + abs as u32, 24)
+}
+
+/// `ioctl(fd, request, ptr)`, whether it succeeded.
+///
+/// # Safety
+/// `ptr` must point to a writable object of the size encoded in `request`.
+unsafe fn ioctl_read<T>(fd: RawFd, request: u32, ptr: *mut T) -> bool {
+    // The request parameter is `c_ulong` on glibc and `c_int` on musl.
+    unsafe { libc::ioctl(fd, request as _, ptr) >= 0 }
+}
+
+/// `struct input_event`: the kernel ABI uses two native `long`s for the
+/// timestamp, even with a 64-bit `time_t` on a 32-bit libc (musl armv7).
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct InputEvent {
+    sec: libc::c_ulong,
+    usec: libc::c_ulong,
+    kind: u16,
+    code: u16,
+    value: i32,
+}
+
+/// Signals an `eventfd`.
+fn wake_fd(fd: RawFd) {
+    let one: u64 = 1;
+    // SAFETY: writes 8 bytes from a valid `u64` to an eventfd.
+    unsafe { libc::write(fd, (&one as *const u64).cast(), 8) };
+}
+
+/// Replaces the reader thread by one reading the guns: the descriptors
+/// the old thread had (for the guns still present) and `opened`. No thread
+/// when there is no gun.
+fn restart_reader(opened: Vec<(String, OwnedFd)>) {
+    let old = with(|s| s.reader.take());
+    let mut fds = old.map(Reader::stop_and_take).unwrap_or_default();
+    let present: Vec<String> = with(|s| s.guns.iter().map(|g| g.devnode.clone()).collect());
+    fds.retain(|(d, _)| present.contains(d));
+    fds.extend(opened);
+    if fds.is_empty() {
+        return;
+    }
+
+    // SAFETY: plain syscall; the result is checked.
+    let stop = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
+    if stop < 0 {
+        log::error!("GunManager: eventfd: {}", std::io::Error::last_os_error());
+        return;
+    }
+    // SAFETY: `stop` was just created.
+    let stop = unsafe { <OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(stop) };
+    let stop_raw = stop.as_raw_fd();
+    let inbox: Inbox = Arc::new(Mutex::new(Vec::new()));
+    let pending = Arc::new(AtomicBool::new(false));
+    let ui = window::ui_thread();
+    let handle = std::thread::Builder::new()
+        .name("guns".to_owned())
+        .stack_size(64 * 1024)
+        .spawn(move || read_loop(fds, stop_raw, &inbox, &pending, &ui))
+        .ok();
+    with(|s| s.reader = Some(Reader { stop, handle }));
+}
+
+/// The reader thread: waits on the guns' nodes, collects their events and
+/// wakes the UI thread once per burst; wakes it once more 5 s after the
+/// last event (crosshairs hidden).
+fn read_loop(
+    mut fds: Vec<(String, OwnedFd)>,
+    stop: RawFd,
+    inbox: &Inbox,
+    pending: &Arc<AtomicBool>,
+    ui: &window::UiThread,
+) -> Vec<(String, OwnedFd)> {
+    let mut timeout: i32 = -1;
+    let mut buf = [InputEvent::default(); 64];
+    loop {
+        let mut pollfds: Vec<libc::pollfd> = fds
+            .iter()
+            .map(|(_, fd)| libc::pollfd {
+                fd: fd.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            })
+            .collect();
+        pollfds.push(libc::pollfd {
+            fd: stop,
+            events: libc::POLLIN,
+            revents: 0,
+        });
+        // SAFETY: `pollfds` is a valid array of `pollfd`.
+        let n = unsafe { libc::poll(pollfds.as_mut_ptr(), pollfds.len() as libc::nfds_t, timeout) };
+        if n < 0 {
+            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            return fds;
+        }
+        if pollfds.last().is_some_and(|p| p.revents != 0) {
+            // stopped: the descriptors go back to the UI thread
+            return fds;
+        }
+        let mut batch: Vec<(String, Option<Vec<RawEvent>>)> = Vec::new();
+        if n == 0 {
+            // the crosshairs' timeout: redraw once
+            timeout = -1;
+            batch.push((String::new(), Some(Vec::new())));
+        }
+        let mut gone = Vec::new();
+        for (i, p) in pollfds[..fds.len()].iter().enumerate() {
+            if p.revents == 0 {
+                continue;
+            }
+            let fd = p.fd;
+            let mut events = Vec::new();
+            let mut alive = p.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) == 0;
+            loop {
+                let size = std::mem::size_of_val(&buf);
+                // SAFETY: `buf` is valid for `size` bytes of plain data.
+                let r = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), size) };
+                if r < 0 {
+                    let errno = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
+                    if errno != libc::EAGAIN && errno != libc::EINTR {
+                        alive = false;
+                    }
+                    break;
+                }
+                if r == 0 {
+                    alive = false;
+                    break;
+                }
+                let count = r as usize / std::mem::size_of::<InputEvent>();
+                events.extend(buf[..count].iter().map(|e| RawEvent {
+                    kind: e.kind,
+                    code: e.code,
+                    value: e.value,
+                }));
+                if (r as usize) < size {
+                    break;
+                }
+            }
+            let devnode = fds[i].0.clone();
+            if !events.is_empty() {
+                batch.push((devnode.clone(), Some(events)));
+                timeout = (CROSSHAIR_TIMEOUT.as_millis() + 100) as i32;
+            }
+            if !alive {
+                batch.push((devnode, None));
+                gone.push(i);
+            }
+        }
+        for i in gone.into_iter().rev() {
+            fds.remove(i);
+        }
+        if batch.is_empty() {
+            continue;
+        }
+        inbox
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .extend(batch);
+        if !pending.swap(true, Ordering::AcqRel) {
+            let inbox = inbox.clone();
+            let pending = pending.clone();
+            ui.post(move || {
+                pending.store(false, Ordering::Release);
+                let batch =
+                    std::mem::take(&mut *inbox.lock().unwrap_or_else(PoisonError::into_inner));
+                on_events(batch);
+            });
+        }
+        if fds.is_empty() {
+            return fds;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Events on the UI thread
+// ---------------------------------------------------------------------------
+
+/// Applies what the reader collected (`updateGuns`), on the UI thread.
+pub fn on_events(batch: Vec<(String, Option<Vec<RawEvent>>)>) {
+    let now = Instant::now();
+    let mut calibration = None;
+    let mut removed = false;
+    for (devnode, events) in batch {
+        let Some(events) = events else {
+            // the device went away
+            let gun = with(|s| {
+                let i = s.guns.iter().position(|g| g.devnode == devnode)?;
+                Some(s.guns.remove(i))
+            });
+            if let Some(gun) = gun {
+                log::info!("Gun removed found at {devnode}");
+                notify_gun(&gun.name, "disconnected");
+                removed = true;
+            }
+            continue;
+        };
+        // one event at a time: a press and its release read together are
+        // two inputs (Batocera compared the states once per frame)
+        for ev in events {
+            let Some((old, new)) = with(|s| {
+                let gun = s.guns.iter_mut().find(|g| g.devnode == devnode)?;
+                let old = gun.data;
+                if let Some(c) = gun.apply(&[ev], now) {
+                    calibration = Some(c);
+                }
+                Some((old, gun.data))
+            }) else {
+                break;
+            };
+            send_inputs(&old, &new);
+        }
+    }
+    if removed {
+        renumber_guns();
+        if with(|s| s.guns.is_empty()) {
+            drop(with(|s| s.reader.take()));
+        }
+    }
+    if let Some(c) = calibration {
+        set_gun_calibration_state(c == Calibration::Start);
+    }
+}
+
+/// The ES inputs of a gun's button changes: the gun configuration's
+/// buttons, and the mouse buttons for the trigger and the second button.
+pub fn send_inputs(old: &GunData, new: &GunData) {
+    let gun_buttons = [
+        (old.dpad_up, new.dpad_up, BTN_5),
+        (old.dpad_down, new.dpad_down, BTN_6),
+        (old.dpad_left, new.dpad_left, BTN_7),
+        (old.dpad_right, new.dpad_right, BTN_8),
+        // start / select
+        (old.start, new.start, BTN_MIDDLE),
+        (old.select, new.select, BTN_1),
+    ];
+    for (was, is, code) in gun_buttons {
+        if was != is
+            && let Some(config) = input_manager::get_input_config_by_device(DEVICE_GUN)
+        {
+            window::input(
+                &config,
+                Input::new(
+                    DEVICE_GUN,
+                    InputType::Button,
+                    i32::from(code),
+                    i32::from(is),
+                    true,
+                ),
+            );
+        }
+    }
+    // SDL reports the trigger and the second button as mouse buttons 1 and
+    // 3 (`processMouseButton` then `DEVICE_MOUSE` inputs)
+    for (was, is, button) in [
+        (old.l_button, new.l_button, 1),
+        (old.r_button, new.r_button, 3),
+    ] {
+        if was != is
+            && let Some(config) = input_manager::get_input_config_by_device(DEVICE_MOUSE)
+        {
+            window::input(
+                &config,
+                Input::new(
+                    DEVICE_MOUSE,
+                    InputType::Button,
+                    button,
+                    i32::from(is),
+                    false,
+                ),
+            );
+        }
+    }
+}
+
+/// `Window::setGunCalibrationState`.
+pub fn set_gun_calibration_state(is_calibrating: bool) {
+    with(|s| {
+        s.calibrating = is_calibrating;
+        if !is_calibrating {
+            s.calibration_text = None;
+        }
+    });
+}
+
+/// Whether "CALIBRATING GUN" shows.
+pub fn is_calibrating() -> bool {
+    with(|s| s.calibrating)
+}
+
+// ---------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------
+
+/// One rectangle of the Sinden border: x, y, width, height, color.
+pub type BorderRect = (f32, f32, f32, f32, u32);
+
+/// The border settings (`controllers.guns.borders*`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BorderSettings {
+    /// `thin`, `big`, else medium.
+    pub size: String,
+    /// `red`, `green`, `blue`, else white.
+    pub color: String,
+    /// `4:3`, else the full width.
+    pub ratio: String,
+}
+
+/// Whether the border is drawn: a gun needs it unless the mode is
+/// `hidden` or `gameonly` (borders shown by the games only), or the mode
+/// is `force`.
+pub fn borders_shown(need_borders: bool, mode: &str) -> bool {
+    if need_borders {
+        !matches!(mode, "hidden" | "gameonly")
+    } else {
+        // SETTING FOR DEBUGGING BORDERS
+        mode == "force"
+    }
+}
+
+/// The rectangles of `renderSindenBorders` for a `width` x `height` screen
+/// and the margin the UI is shrunk by (x, y).
+pub fn sinden_border_rects(
+    width: i32,
+    height: i32,
+    settings: &BorderSettings,
+) -> (Vec<BorderRect>, (i32, i32)) {
+    let w = width as f32;
+    let ceil = |f: f32| (w * f).ceil() as i32;
+    let (outer, inner) = match settings.size.as_str() {
+        "thin" => (ceil(0.00), ceil(0.01)),
+        "big" => (ceil(0.01), ceil(0.02)),
+        _ => (ceil(0.00), ceil(0.02)),
+    };
+
+    let outer_color = 0x000000FF;
+    let inner_color = match settings.color.as_str() {
+        "red" => 0xFF0000FF,
+        "green" => 0x00FF00FF,
+        "blue" => 0x0000FFFF,
+        _ => 0xFFFFFFFF,
+    };
+
+    let (border_width, border_offset) = if settings.ratio == "4:3" {
+        let bw = height / 3 * 4;
+        (bw, (width - bw) / 2)
+    } else {
+        (width, 0)
+    };
+
+    let f = |v: i32| v as f32;
+    let (bo, bw, ow, iw, h) = (border_offset, border_width, outer, inner, height);
+    let rects = vec![
+        // outer border
+        (f(bo), 0.0, f(bw), f(ow), outer_color),
+        (f(bo + bw - ow), 0.0, f(ow), f(h), outer_color),
+        (f(bo), f(h - ow), f(bw), f(ow), outer_color),
+        (f(bo), 0.0, f(ow), f(h), outer_color),
+        // inner border
+        (f(bo + ow), f(ow), f(bw - ow * 2), f(iw), inner_color),
+        (
+            f(bo + bw - ow - iw),
+            f(ow),
+            f(iw),
+            f(h - ow * 2),
+            inner_color,
+        ),
+        (
+            f(bo + ow),
+            f(h - ow - iw),
+            f(bw - ow * 2),
+            f(iw),
+            inner_color,
+        ),
+        (f(bo + ow), f(ow), f(iw), f(h - ow * 2), inner_color),
+    ];
+    (rects, (bo + ow + iw, ow + iw))
+}
+
+/// `renderSindenBorders`: the white border a Sinden gun needs, drawn over
+/// the frame when a gun needs it (or `controllers.guns.bordersmode` is
+/// `force`), not over the screensaver. Returns the margin (x, y) the UI
+/// should be shrunk by (Batocera's `Renderer::setScreenMargin`), `(0, 0)`
+/// when no border is drawn. Nothing is read when no gun needs it and the
+/// mode is not `force`.
+pub fn render_borders(screensaver_shown: bool) -> (i32, i32) {
+    let (need, mode) = with(|s| {
+        (
+            s.guns.iter().any(|g| g.need_borders),
+            s.borders_mode.clone(),
+        )
+    });
+    if !borders_shown(need, &mode) || screensaver_shown {
+        return (0, 0);
+    }
+    let settings = BorderSettings {
+        size: system_conf::get("controllers.guns.borderssize"),
+        color: system_conf::get("controllers.guns.borderscolor"),
+        ratio: system_conf::get("controllers.guns.bordersratio"),
+    };
+    let (rects, margin) = sinden_border_rects(
+        renderer::get_screen_width(),
+        renderer::get_screen_height(),
+        &settings,
+    );
+    renderer::set_matrix(&Transform::IDENTITY);
+    for (x, y, w, h, color) in rects {
+        renderer::draw_rect(x, y, w, h, color, color);
+    }
+    margin
+}
+
+/// The crosshair color of gun `index` of `count` (`aimColor`), pressed or
+/// not.
+pub fn aim_color(index: usize, count: usize, pressed: bool) -> u32 {
+    let mut color = if count == 1 {
+        0xFFFFFFFF
+    } else {
+        GUN_AIM_COLORS[index % GUN_AIM_COLORS.len()]
+    };
+    if pressed {
+        let invert = GUN_AIM_COLORS[(index + 3) % GUN_AIM_COLORS.len()];
+        color = super::components::grid_tile_component::mix_colors(color, invert, 0.5);
+    }
+    color
+}
+
+/// The calibration screen and the crosshairs (`Window::render`'s end):
+/// nothing when there is no gun.
+pub fn render_overlays(transform: &Transform, screensaver_shown: bool) {
+    if with(|s| s.guns.is_empty() && !s.calibrating) {
+        return;
+    }
+
+    // Render calibration dark background & text
+    if is_calibrating() {
+        renderer::set_matrix(transform);
+        renderer::draw_rect(
+            0.0,
+            0.0,
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+            0x000000A0,
+            0x000000A0,
+        );
+        with(|s| {
+            let text = s.calibration_text.get_or_insert_with(|| {
+                let mut t = TextComponent::with_text(
+                    "CALIBRATING GUN\nFire on targets to calibrate",
+                    Font::get(font_size_medium() as i32, Font::get_default_path()),
+                    0xFFFFFFFF,
+                    Alignment::Center,
+                );
+                t.set_size(
+                    renderer::get_screen_width() as f32,
+                    renderer::get_screen_height() as f32 / 2.1,
+                );
+                t
+            });
+            text.render(transform);
+        });
+    }
+
+    // Render guns aims
+    let guns = guns();
+    if screensaver_shown || guns.is_empty() || !settings::get_bool("DrawGunCrosshair") {
+        return;
+    }
+    let now = Instant::now();
+    let texture = with(|s| {
+        s.aim_texture
+            .get_or_insert_with(|| TextureResource::get(":/gun.png", false, false, true, false))
+            .clone()
+    });
+    if !texture.bind() {
+        return;
+    }
+    renderer::set_matrix(&Transform::IDENTITY);
+    let (w, h) = (renderer::get_screen_width(), renderer::get_screen_height());
+    let vertical = h > w;
+    let pointer_size = (if vertical { w } else { h } / 32) as f32;
+    for gun in &guns {
+        if gun.is_last_tick_elapsed(now) {
+            continue;
+        }
+        let pos = gun.screen_pos();
+        let (tl, br) = (
+            Vec2::new(pos.x - pointer_size, pos.y - pointer_size),
+            Vec2::new(pos.x + pointer_size, pos.y + pointer_size),
+        );
+        let color = aim_color(
+            gun.index,
+            guns.len(),
+            gun.data.l_button || gun.data.r_button,
+        );
+        let vertices = [
+            Vertex::new(Vec2::new(tl.x, tl.y), Vec2::new(0.0, 0.0), color),
+            Vertex::new(Vec2::new(tl.x, br.y), Vec2::new(0.0, 1.0), color),
+            Vertex::new(Vec2::new(br.x, tl.y), Vec2::new(1.0, 0.0), color),
+            Vertex::new(Vec2::new(br.x, br.y), Vec2::new(1.0, 1.0), color),
+        ];
+        renderer::draw_triangle_strips(&vertices);
+    }
+}
+
+#[cfg(test)]
+mod tests;

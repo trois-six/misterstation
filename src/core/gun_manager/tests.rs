@@ -1,0 +1,323 @@
+//! Tests of the light guns: event decoding, drawing geometry, the scan of
+//! a fake sysfs / udev tree, and the ES inputs a gun produces.
+
+use std::cell::RefCell;
+use std::os::fd::FromRawFd;
+
+use super::*;
+use crate::core::backend::{Event, EventSource, JoystickId, JoystickInfo};
+use crate::core::gui_component::{self, GuiComponentBase};
+use crate::core::help_style::HelpStyle;
+use crate::core::input_config::InputConfig;
+use crate::core::input_manager::sysfs;
+use crate::core::utils::file_system_util::{set_home_path, test_home_lock};
+
+fn key(code: u16, value: i32) -> RawEvent {
+    RawEvent {
+        kind: EV_KEY,
+        code,
+        value,
+    }
+}
+
+fn abs(code: u16, value: i32) -> RawEvent {
+    RawEvent {
+        kind: EV_ABS,
+        code,
+        value,
+    }
+}
+
+fn gun(index: usize) -> Gun {
+    Gun {
+        index,
+        name: "Sinden".to_owned(),
+        devnode: format!("/dev/input/event{index}"),
+        need_borders: true,
+        data: GunData::default(),
+        x_range: AxisRange {
+            minimum: 0,
+            maximum: 1000,
+        },
+        y_range: AxisRange {
+            minimum: -500,
+            maximum: 500,
+        },
+        last_tick: None,
+        is_calibrating: false,
+    }
+}
+
+#[test]
+fn events_update_buttons_position_and_calibration() {
+    let mut g = gun(0);
+    let t0 = Instant::now();
+    assert!(g.is_last_tick_elapsed(t0));
+    let c = g.apply(
+        &[
+            abs(ABS_X, 250),
+            abs(ABS_Y, 0),
+            key(BTN_LEFT, 1),
+            key(BTN_MIDDLE, 1),
+            key(BTN_5, 1),
+            key(BTN_1, 1),
+            RawEvent {
+                kind: 0,
+                code: 0,
+                value: 0,
+            },
+        ],
+        t0,
+    );
+    assert_eq!(c, None);
+    assert_eq!((g.data.x, g.data.y), (0.25, 0.5));
+    assert!(g.data.l_button && g.data.start && g.data.dpad_up && g.data.select);
+    assert!(!g.data.r_button && !g.data.dpad_down);
+    assert!(!g.is_last_tick_elapsed(t0 + Duration::from_secs(5)));
+    assert!(g.is_last_tick_elapsed(t0 + Duration::from_millis(5001)));
+
+    // calibration keeps the crosshair
+    assert_eq!(g.apply(&[key(KEY_CONFIG, 1)], t0), Some(Calibration::Start));
+    assert!(!g.is_last_tick_elapsed(t0 + Duration::from_secs(60)));
+    assert_eq!(g.apply(&[key(KEY_CONFIG, 0)], t0), Some(Calibration::Stop));
+    assert!(g.is_last_tick_elapsed(t0 + Duration::from_secs(60)));
+}
+
+#[test]
+fn sinden_border_geometry() {
+    let (rects, margin) = sinden_border_rects(1280, 720, &BorderSettings::default());
+    // medium: no outer border, a 2% white inner border
+    assert_eq!(margin, (26, 26));
+    assert_eq!(rects[4], (0.0, 0.0, 1280.0, 26.0, 0xFFFFFFFF));
+    assert_eq!(rects[5], (1254.0, 0.0, 26.0, 720.0, 0xFFFFFFFF));
+    assert_eq!(rects[0].2 * rects[0].3, 0.0);
+
+    let big = BorderSettings {
+        size: "big".to_owned(),
+        color: "red".to_owned(),
+        ratio: "4:3".to_owned(),
+    };
+    let (rects, margin) = sinden_border_rects(1280, 720, &big);
+    // 4:3 inside 16:9: 960 wide from x = 160; outer 13 black, inner 26 red
+    assert_eq!(margin, (160 + 13 + 26, 39));
+    assert_eq!(rects[0], (160.0, 0.0, 960.0, 13.0, 0x000000FF));
+    assert_eq!(rects[4], (173.0, 13.0, 934.0, 26.0, 0xFF0000FF));
+    let (_, thin) = sinden_border_rects(
+        1280,
+        720,
+        &BorderSettings {
+            size: "thin".to_owned(),
+            ..BorderSettings::default()
+        },
+    );
+    assert_eq!(thin, (13, 13));
+}
+
+#[test]
+fn border_modes() {
+    assert!(borders_shown(true, ""));
+    assert!(borders_shown(true, "normal"));
+    assert!(!borders_shown(true, "hidden"));
+    assert!(!borders_shown(true, "gameonly"));
+    assert!(!borders_shown(false, ""));
+    assert!(borders_shown(false, "force"));
+}
+
+#[test]
+fn crosshair_colors() {
+    assert_eq!(aim_color(0, 1, false), 0xFFFFFFFF);
+    assert_eq!(aim_color(1, 2, false), 0xFFFF00FF);
+    assert_eq!(aim_color(7, 2, false), 0xFFFF00FF);
+    // pressed: mixed with the color three places further
+    assert_ne!(aim_color(0, 2, true), aim_color(0, 2, false));
+}
+
+/// An event source without devices.
+struct NoDevices;
+
+impl EventSource for NoDevices {
+    fn poll_event(&mut self) -> Option<Event> {
+        None
+    }
+    fn wait_event_timeout(&mut self, _timeout_ms: i32) -> Option<Event> {
+        None
+    }
+    fn num_joysticks(&mut self) -> i32 {
+        0
+    }
+    fn open_joystick(&mut self, _device_index: i32) -> Option<JoystickInfo> {
+        None
+    }
+    fn close_joystick(&mut self, _id: JoystickId) {}
+    fn joystick_axis(&mut self, _id: JoystickId, _axis: i32) -> i16 {
+        0
+    }
+    fn mod_state(&mut self) -> u16 {
+        0
+    }
+    fn set_text_input(&mut self, _enabled: bool) {}
+}
+
+/// Opens every gun as an idle `eventfd`, X and Y from 0 to 100 at 50.
+fn fake_open(devnode: &str) -> Option<OpenedGun> {
+    // SAFETY: plain syscall; checked below.
+    let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
+    assert!(fd >= 0);
+    let range = AxisRange {
+        minimum: 0,
+        maximum: 100,
+    };
+    Some(OpenedGun {
+        // SAFETY: `fd` was just created.
+        fd: unsafe { OwnedFd::from_raw_fd(fd) },
+        name: format!("Gun {devnode}"),
+        x_range: range,
+        y_range: range,
+        x: 50,
+        y: 50,
+    })
+}
+
+/// A GUI recording the inputs it receives.
+struct Recorder {
+    base: GuiComponentBase,
+    log: Rc<RefCell<Vec<String>>>,
+}
+
+impl GuiComponent for Recorder {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        self.log.borrow_mut().push(format!(
+            "{} {}={}",
+            input.string(),
+            input.value,
+            config.get_mapped_to(input).join(",")
+        ));
+        true
+    }
+    fn get_help_style(&mut self) -> HelpStyle {
+        HelpStyle {
+            position: Vec2::new(0.0, 0.0),
+            origin: Vec2::new(0.0, 0.0),
+            icon_color: 0,
+            text_color: 0,
+            font: None,
+        }
+    }
+}
+
+fn toasts() -> Vec<String> {
+    window::take_posted()
+        .map(|p| p.messages.into_iter().map(|(m, _)| m).collect())
+        .unwrap_or_default()
+}
+
+#[test]
+fn guns_are_found_in_udev_s_database_and_send_inputs() {
+    let _lock = test_home_lock();
+    let home = tempfile::tempdir().unwrap();
+    std::fs::create_dir(home.path().join(".emulationstation")).unwrap();
+    set_home_path(home.path().to_str().unwrap());
+    let tree = tempfile::tempdir().unwrap();
+    sysfs::fake::add_event(
+        tree.path(),
+        2,
+        false,
+        "usb1/1-1",
+        "E:ID_INPUT_JOYSTICK=1\n",
+        None,
+    );
+    sysfs::fake::add_event(
+        tree.path(),
+        5,
+        false,
+        "usb1/1-2",
+        "E:ID_INPUT_GUN=1\nE:ID_INPUT_GUN_NEED_BORDERS=1\n",
+        None,
+    );
+    sysfs::set_test_root(Some(tree.path().to_path_buf()));
+    set_test_opener(Some(fake_open));
+
+    // the guns present at startup: no toast
+    input_manager::init(Box::new(NoDevices));
+    let _ = toasts();
+    let list = guns();
+    assert_eq!(list.len(), 1);
+    assert_eq!(
+        (
+            list[0].index,
+            list[0].devnode.as_str(),
+            list[0].need_borders
+        ),
+        (0, "/dev/input/event5", true)
+    );
+    assert_eq!((list[0].data.x, list[0].data.y), (0.5, 0.5));
+    assert!(has_sinden());
+    assert!(with(|s| s.reader.is_some()));
+
+    // a second gun: a toast
+    sysfs::fake::add_event(
+        tree.path(),
+        7,
+        false,
+        "usb1/1-3",
+        "E:ID_INPUT_GUN=1\n",
+        None,
+    );
+    rescan();
+    assert_eq!(toasts(), ["\u{F05B} Gun /dev/input/event7 connected"]);
+    assert_eq!(guns().len(), 2);
+
+    // its buttons are ES inputs
+    let log = Rc::new(RefCell::new(Vec::new()));
+    window::push_gui(gui_component::as_ref(&gui_component::make(Recorder {
+        base: GuiComponentBase::new(),
+        log: log.clone(),
+    })));
+    on_events(vec![(
+        "/dev/input/event7".to_owned(),
+        Some(vec![key(BTN_MIDDLE, 1), key(BTN_LEFT, 1), key(BTN_LEFT, 0)]),
+    )]);
+    assert_eq!(
+        *log.borrow(),
+        ["Button 274 1=start", "Button 1 1=a", "Button 1 0=a"]
+    );
+
+    // unplugged: read error, then the scan agrees
+    on_events(vec![("/dev/input/event5".to_owned(), None)]);
+    assert_eq!(toasts(), ["\u{F05B} Gun /dev/input/event5 disconnected"]);
+    let list = guns();
+    assert_eq!(
+        (list.len(), list[0].index, list[0].devnode.as_str()),
+        (1, 0, "/dev/input/event7")
+    );
+    assert!(!has_sinden());
+
+    // calibration
+    on_events(vec![(
+        "/dev/input/event7".to_owned(),
+        Some(vec![key(KEY_CONFIG, 1)]),
+    )]);
+    assert!(is_calibrating());
+    set_gun_calibration_state(false);
+
+    // game launch: everything closed
+    drop(input_manager::deinit());
+    assert!(guns().is_empty());
+    assert!(with(|s| s.reader.is_none()));
+    // no gun: no thread
+    std::fs::remove_file(tree.path().join("run/udev/data/c13:71")).unwrap();
+    std::fs::remove_file(tree.path().join("run/udev/data/c13:69")).unwrap();
+    input_manager::init(Box::new(NoDevices));
+    assert!(guns().is_empty());
+    assert!(with(|s| s.reader.is_none()));
+    drop(input_manager::deinit());
+
+    set_test_opener(None);
+    sysfs::set_test_root(None);
+}

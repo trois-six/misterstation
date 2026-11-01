@@ -9,6 +9,7 @@ pub mod cec_input;
 pub mod components;
 pub mod gui_component;
 pub mod guis;
+pub mod gun_manager;
 pub mod help_prompt;
 pub mod help_style;
 pub mod http_req;

@@ -35,6 +35,8 @@ struct FakeSource {
     paths: Vec<Option<String>>,
     /// What the evdev source tells about open joysticks.
     described: Vec<(JoystickId, std::path::PathBuf, DeviceCaps)>,
+    /// `SDL_JoystickGetAxis` of every joystick, by axis.
+    axes: Vec<i16>,
 }
 
 impl FakeSource {
@@ -47,6 +49,7 @@ impl FakeSource {
             mods: 0x0040,
             paths: Vec::new(),
             described: Vec::new(),
+            axes: Vec::new(),
         });
         (source, log)
     }
@@ -69,8 +72,8 @@ impl EventSource for FakeSource {
     fn close_joystick(&mut self, id: JoystickId) {
         self.log.borrow_mut().closed.push(id);
     }
-    fn joystick_axis(&mut self, _id: JoystickId, _axis: i32) -> i16 {
-        0
+    fn joystick_axis(&mut self, _id: JoystickId, axis: i32) -> i16 {
+        self.axes.get(axis as usize).copied().unwrap_or(0)
     }
     fn mod_state(&mut self) -> u16 {
         self.mods
@@ -1122,4 +1125,304 @@ fn saving_writes_main_s_mapping_for_the_device() {
     assert!(mister_map::save_main_mapping(&pad).is_none());
     assert!(!file.exists());
     drop(deinit());
+}
+
+// Batocera input features -------------------------------------------------------
+
+/// A pad named `name` with GUID `guid`.
+fn pad(instance_id: JoystickId, name: &str, guid: &str) -> JoystickInfo {
+    JoystickInfo {
+        name: name.to_owned(),
+        guid: guid.to_owned(),
+        ..xbox(instance_id)
+    }
+}
+
+fn entry(name: &str, guid: &str, button: i32) -> String {
+    format!(
+        "<inputConfig type=\"joystick\" deviceName=\"{name}\" deviceGUID=\"{guid}\">\
+         <input name=\"a\" type=\"button\" id=\"{button}\" value=\"1\" /></inputConfig>"
+    )
+}
+
+fn a_button(device: i32) -> Option<i32> {
+    get_input_config_by_device(device)
+        .and_then(|c| c.get_input_by_name("a"))
+        .map(|i| i.id)
+}
+
+#[test]
+fn batocera_lookup_prefers_guid_and_name() {
+    let _home = test_home_lock();
+    // two cheap pads sharing a GUID; the second entry is this pad's
+    let cfg = format!(
+        "<inputList>{}{}{}</inputList>",
+        entry("Generic USB Joystick", XBOX_GUID, 1),
+        entry("Xbox 360 Controller", XBOX_GUID, 2),
+        entry("Old SDL pad", "030000005e0400008e02000014010000", 3),
+    );
+    let _dir = home(Some(&cfg));
+    let renamed = pad(1, "Other name", XBOX_GUID);
+    // SDL 2.26 GUID of the pad an older SDL wrote with name "Old SDL pad"
+    let crc = pad(2, "Old SDL pad", "0300abcd5e0400008e02000014010000");
+    let by_name = pad(3, "Xbox 360 Controller", "unknown");
+    let (source, _log) = FakeSource::new(vec![xbox(0), renamed, crc, by_name], vec![]);
+    init(source);
+    // GUID + name first (ES took the first GUID match)
+    assert_eq!(a_button(0), Some(2));
+    // then the GUID alone, the first entry
+    assert_eq!(a_button(1), Some(1));
+    // then the GUID without the name CRC, with the name
+    assert_eq!(a_button(2), Some(3));
+    // then the name
+    assert_eq!(a_button(3), Some(2));
+    drop(deinit());
+}
+
+#[test]
+fn system_es_input_cfg_next_to_the_binary_is_read_after_the_users() {
+    let _home = test_home_lock();
+    let user = format!("<inputList>{}</inputList>", entry("Generic", "g1", 1));
+    let _dir = home(Some(&user));
+    let exe = tempfile::tempdir().unwrap();
+    let system = format!(
+        "<inputList>{}{}</inputList>",
+        entry("Xbox 360 Controller", XBOX_GUID, 5),
+        entry("Generic", "g2", 6),
+    );
+    std::fs::write(exe.path().join("es_input.cfg"), system).unwrap();
+    let (home_path, _) = file_system_util::test_state();
+    file_system_util::restore_test_state((home_path, exe.path().to_str().unwrap().to_owned()));
+    assert_eq!(
+        get_system_config_path(),
+        format!("{}/es_input.cfg", exe.path().display())
+    );
+
+    let (source, _log) = FakeSource::new(
+        vec![xbox(0), pad(1, "Generic", "g2"), pad(2, "Generic", "g3")],
+        vec![],
+    );
+    init(source);
+    // only in the system file
+    assert_eq!(a_button(0), Some(5));
+    // the system file's exact entry beats the user's approximate one
+    assert_eq!(a_button(1), Some(6));
+    // the user's approximate entry (same name) beats the system's
+    assert_eq!(a_button(2), Some(1));
+    drop(deinit());
+}
+
+#[test]
+fn trigger_axes_are_relative_to_their_resting_value() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let (mut source, _log) = FakeSource::new(vec![xbox(0)], vec![]);
+    // the triggers (axes 2 and 5) rest at their minimum
+    source.axes = vec![0, 0, -32768, 0, 0, -32768];
+    init(source);
+    let rec = push_recorder();
+    let trigger = |value| Event::JoyAxisMotion {
+        which: 0,
+        axis: 2,
+        value,
+    };
+    // resting: no input (ES saw -32768 as a "left" press)
+    assert!(!parse_event(&trigger(-32768)));
+    assert!(!parse_event(&trigger(-20000)));
+    // half pressed
+    assert!(parse_event(&trigger(0)));
+    assert!(parse_event(&trigger(-32768)));
+    assert_eq!(
+        take(&rec),
+        [
+            "Xbox 360 Controller 0 Axis 2+ 1=lefttrigger",
+            "Xbox 360 Controller 0 Axis 2- 0=lefttrigger",
+        ]
+    );
+    drop(deinit());
+}
+
+#[test]
+fn hotplug_toasts_name_the_new_and_removed_pads() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let (source, _log) = FakeSource::new(vec![xbox(0), pad(1, "  New pad ", "g")], vec![]);
+    init(source);
+    let _ = crate::core::window::take_posted();
+    // a pad present at startup: its second "added" event is no news
+    parse_event(&Event::JoyDeviceAdded { device_index: 0 });
+    // a new one
+    parse_event(&Event::JoyDeviceRemoved { which: 1 });
+    parse_event(&Event::JoyDeviceAdded { device_index: 1 });
+    let messages: Vec<String> = crate::core::window::take_posted()
+        .map(|p| p.messages.into_iter().map(|(m, _)| m).collect())
+        .unwrap_or_default();
+    assert_eq!(
+        messages,
+        [
+            "\u{F11B} New pad disconnected",
+            "\u{F11B} New pad connected"
+        ]
+    );
+
+    settings::set_bool("ShowControllerNotifications", false);
+    parse_event(&Event::JoyDeviceRemoved { which: 1 });
+    assert!(crate::core::window::take_posted().is_none());
+    drop(deinit());
+}
+
+#[test]
+fn first_joystick_only_ignores_the_other_players() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let (source, _log) = FakeSource::new(vec![xbox(0), xbox(1)], vec![]);
+    init(source);
+    let rec = push_recorder();
+    let press = |which| Event::JoyButtonDown { which, button: 0 };
+
+    parse_event(&press(0));
+    parse_event(&press(1));
+    assert_eq!(take(&rec).len(), 2);
+
+    settings::set_bool("FirstJoystickOnly", true);
+    parse_event(&press(0));
+    parse_event(&press(1));
+    assert_eq!(take(&rec), ["Xbox 360 Controller 0 Button 0 1=a"]);
+
+    // player 1 is given the second pad
+    settings::set_string("INPUT P1PATH", "0001@030003f05e0400008e02000014010000");
+    compute_last_known_players_device_indexes();
+    assert_eq!(
+        last_known_players_device_indexes()[0],
+        Some(PlayerDeviceInfo {
+            index: 1,
+            device_id: 1,
+            is_wheel: false
+        })
+    );
+    parse_event(&press(0));
+    parse_event(&press(1));
+    assert_eq!(take(&rec), ["Xbox 360 Controller 1 Button 0 1=a"]);
+    // the keyboard is not a joystick
+    parse_event(&Event::KeyDown {
+        keycode: 13,
+        repeat: false,
+    });
+    assert_eq!(take(&rec).len(), 1);
+    drop(deinit());
+}
+
+#[test]
+fn unknown_pads_are_configured_from_a_gamecontrollerdb_file() {
+    let _home = test_home_lock();
+    let dir = home(None);
+    let guid = "03000000aaaa0000bbbb000000000000";
+    std::fs::write(
+        dir.path().join(".emulationstation/gamecontrollerdb.txt"),
+        format!(
+            "# comment\n{guid},Pad,a:b9,platform:Windows,\n\
+             {guid},Pad,a:b0,b:b1,x:b2,y:b3,back:b6,start:b7,leftshoulder:b4,\
+             dpup:h0.1,dpdown:h0.4,leftx:a0,lefty:a1,lefttrigger:a2,guide:b8,platform:Linux,\n"
+        ),
+    )
+    .unwrap();
+    let (source, _log) = FakeSource::new(vec![pad(0, "Pad", guid)], vec![]);
+    init(source);
+    let config = get_input_config_by_device(0).unwrap();
+    let get = |name| {
+        config
+            .get_input_by_name(name)
+            .map(|i| (i.r#type, i.id, i.value))
+    };
+    // SDL's south button is ES's "b"
+    assert_eq!(get("b"), Some((InputType::Button, 0, 1)));
+    assert_eq!(get("a"), Some((InputType::Button, 1, 1)));
+    assert_eq!(get("y"), Some((InputType::Button, 2, 1)));
+    assert_eq!(get("x"), Some((InputType::Button, 3, 1)));
+    assert_eq!(get("up"), Some((InputType::Hat, 0, 1)));
+    assert_eq!(get("leftanalogleft"), Some((InputType::Axis, 0, -1)));
+    assert_eq!(get("leftanalogright"), Some((InputType::Axis, 0, 1)));
+    assert_eq!(get("leftanalogup"), Some((InputType::Axis, 1, -1)));
+    assert_eq!(get("lefttrigger"), Some((InputType::Axis, 2, 1)));
+    // select is the hotkey
+    assert_eq!(get("hotkeyenable"), Some((InputType::Button, 6, 1)));
+    // saved like a configuration made in ES's screen
+    let saved = read(&get_config_path());
+    assert!(saved.contains("deviceGUID=\"03000000aaaa0000bbbb000000000000\""));
+    assert!(
+        saved.contains("<input name=\"leftanalogright\" type=\"axis\" id=\"0\" value=\"1\" />")
+    );
+    drop(deinit());
+}
+
+#[test]
+fn players_are_sorted_by_their_usb_parent_and_wheels_known() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let tree = tempfile::tempdir().unwrap();
+    sysfs::fake::add_event(
+        tree.path(),
+        3,
+        false,
+        "usb1/1-2",
+        "E:ID_INPUT_WHEEL=1\n",
+        Some("40"),
+    );
+    sysfs::fake::add_event(tree.path(), 4, false, "usb1/1-1", "E:ID_INPUT=1\n", None);
+    sysfs::set_test_root(Some(tree.path().to_path_buf()));
+    let (mut source, _log) = FakeSource::new(vec![xbox(0), xbox(1)], vec![]);
+    source.paths = vec![
+        Some("/dev/input/event3".to_owned()),
+        Some("/dev/input/event4".to_owned()),
+    ];
+    init(source);
+
+    let list = joysticks();
+    assert_eq!(list[0].sort_path, "/sys/devices/platform/usb1/1-2");
+    assert!(list[0].is_wheel && !list[1].is_wheel);
+    assert_eq!(joystick_battery_level(0), Some(40));
+    assert_eq!(joystick_battery_level(1), None);
+    // player 1 is the pad on the first USB port
+    let players = last_known_players_device_indexes();
+    assert_eq!(players[0].as_ref().map(|p| p.device_id), Some(1));
+    assert_eq!(
+        players[1].as_ref().map(|p| (p.device_id, p.is_wheel)),
+        Some((0, true))
+    );
+    assert_eq!(
+        player_input_configs()
+            .iter()
+            .map(|c| c.get_device_id())
+            .collect::<Vec<_>>(),
+        [1, 0]
+    );
+    // the players' controllers use the same path
+    assert_eq!(
+        configured_joysticks()[0].path,
+        "/sys/devices/platform/usb1/1-2"
+    );
+    sysfs::set_test_root(None);
+    drop(deinit());
+}
+
+#[test]
+fn guns_and_mouse_have_fixed_configurations() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let (source, _log) = FakeSource::new(vec![], vec![]);
+    init(source);
+    let gun = get_input_config_by_device(DEVICE_GUN).unwrap();
+    assert_eq!(
+        gun.get_input_by_name("start"),
+        Some(Input::new(DEVICE_GUN, InputType::Button, 0x112, 1, true))
+    );
+    assert_eq!(gun.get_input_by_name("up").map(|i| i.id), Some(0x105));
+    let mouse = get_input_config_by_device(DEVICE_MOUSE).unwrap();
+    assert_eq!(mouse.get_input_by_name("a").map(|i| i.id), Some(1));
+    assert_eq!(mouse.get_input_by_name("b").map(|i| i.id), Some(3));
+    // neither counts as a configured device
+    assert_eq!(get_num_configured_devices(), 1);
+    assert_eq!(get_hat_count_by_device(0), -1);
+    drop(deinit());
+    assert!(get_input_config_by_device(DEVICE_GUN).is_none());
 }
