@@ -450,18 +450,27 @@ pub trait IListComponent {
 
         // ES doesn't cache this ("only two letters"); the cache is kept
         // until the letters change and recolored when the opacity does.
-        let name = l.entries[l.cursor as usize].name.as_bytes();
-        let key = if name.len() >= 2 { &name[..2] } else { &[][..] };
+        let name = l.entries[l.cursor as usize].name.as_str();
+        // ES bug fixed: ES's `substr(0, 2)` cuts bytes, so a name starting
+        // with a character of 3 or 4 bytes (CJK, symbols) showed the garbage
+        // decoded from half a character. The cut is moved to the end of that
+        // character; ASCII and 2-byte starts are cut like ES.
+        let key = if name.len() >= 2 {
+            let mut end = 2;
+            while !name.is_char_boundary(end) {
+                end += 1;
+            }
+            &name[..end]
+        } else {
+            ""
+        };
         let color = 0xFFFFFF00 | u32::from(l.title_overlay_opacity);
-        let stale = l.title_overlay_cache.as_ref().is_none_or(|c| c.key != key);
+        let stale = l
+            .title_overlay_cache
+            .as_ref()
+            .is_none_or(|c| c.key != key.as_bytes());
         if stale {
-            // ES quirk: `substr(0, 2)` cuts bytes, not characters; a cut
-            // multi-byte character is shown as U+FFFD here.
-            let text = if key.is_empty() {
-                std::borrow::Cow::Borrowed("??")
-            } else {
-                String::from_utf8_lossy(key)
-            };
+            let text = if key.is_empty() { "??" } else { key };
 
             let mut off = font.size_text(&text, DEFAULT_LINE_SPACING);
             off.x = (renderer::get_screen_width() as f32 - off.x) * 0.5;
@@ -469,7 +478,7 @@ pub trait IListComponent {
 
             let cache = font.build_text_cache_at(&text, off.x, off.y, color);
             l.title_overlay_cache = Some(TitleOverlayCache {
-                key: key.to_vec(),
+                key: key.as_bytes().to_vec(),
                 cache,
                 color,
             });
@@ -788,6 +797,19 @@ mod tests {
         l.list.entries[0].name = "x".into();
         l.list_render_title_overlay(&Transform::IDENTITY);
         assert_eq!(l.list.title_overlay_cache.as_ref().unwrap().key, b"");
+
+        // two bytes, like ES, when they end a character
+        let key = |l: &mut TestList, name: &str| {
+            l.list.entries[0].name = name.into();
+            l.list_render_title_overlay(&Transform::IDENTITY);
+            String::from_utf8(l.list.title_overlay_cache.as_ref().unwrap().key.clone()).unwrap()
+        };
+        assert_eq!(key(&mut l, "abc"), "ab");
+        assert_eq!(key(&mut l, "\u{e9}t\u{e9}"), "\u{e9}");
+        // ES bug fixed: a cut character is completed (ES: 2 bytes of 3)
+        assert_eq!(key(&mut l, "\u{30bc}\u{30eb}\u{30c0}"), "\u{30bc}");
+        assert_eq!(key(&mut l, "\u{1f3ae}x"), "\u{1f3ae}");
+        assert_eq!(key(&mut l, "a\u{30bc}"), "a\u{30bc}");
     }
 
     #[test]

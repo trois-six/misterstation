@@ -4,7 +4,7 @@ title: Lists, grids, menus and editors
 description: How ES's IList, ComponentList, ComponentGrid, MenuComponent, ScrollableContainer, OptionListComponent, TextEditComponent, DateTimeComponent and DateTimeEditComponent map to MiSTerStation's Rust modules, with the API, the quirks kept and the deviations.
 tags: [porting, es-core, components, lists, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:00:00Z }
 sources:
   - { id: es-ilist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/IList.h, title: IList.h }
   - { id: es-list, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ComponentList.cpp, title: ComponentList.cpp }
@@ -153,15 +153,20 @@ comparisons use the allocation address so they work on borrowed cells.
 | Item | ES | Rust | Why |
 |---|---|---|---|
 | Title overlay text | rebuilt every frame | cached until the letters change | no per-frame allocation |
-| Title overlay letters | `substr(0, 2)` bytes, a cut UTF-8 character is decoded as garbage | the cut character shows as U+FFFD | Rust strings are UTF-8 |
 | `mParent->onSizeChanged()` | immediate, any parent | deferred to after the event, `ComponentList` parents only | no parent pointer; caller is borrowed |
-| `ComponentList` rows without elements | `elements.back()` UB | skipped | safety |
-| `OptionListComponent` left/right with no entries | `std::out_of_range` | input ignored | safety |
-| `TextEditComponent::setCursor` past the end / inside a character | stored as is (later insert throws or breaks UTF-8) | clamped to the end / the character start | Rust strings are UTF-8 |
 | `TextEditComponent` cursor position | measured every frame while editing | cached until text/cursor/size change | no per-frame wrap allocation |
 | `DateTimeEditComponent::render` | recolors the cache every frame | only when the color changed | same output |
-| `ScrollableContainer::mAtEnd`, `TextEditComponent::mCursorRepeatTimer` | uninitialized | `false` / `0` | undefined behavior |
 | `ComponentGrid::setCursorTo` unknown component | `assert(false)` | `debug_assert!` | same as ES release builds |
+
+## ES bugs fixed
+
+| ES | Symptom | Fix |
+|---|---|---|
+| `IList::listRenderTitleOverlay` (`IList.h`) | `substr(0, 2)` cuts bytes: a name starting with a 3- or 4-byte UTF-8 character (CJK, symbols), or an ASCII letter followed by one, shows the garbage decoded from a cut character[^es-ilist] | the cut is moved to the end of the cut character; ASCII and 2-byte starts show the same two bytes as ES |
+| `ComponentList` rows without elements | `elements.back()` on an empty vector (undefined behavior) | skipped |
+| `OptionListComponent` left/right with no entries | `std::out_of_range` (crash) | input ignored |
+| `TextEditComponent::setCursor` past the end / inside a character | stored as is: a later insert throws (crash) or breaks UTF-8 | clamped to the end / the character start |
+| `ScrollableContainer::mAtEnd`, `TextEditComponent::mCursorRepeatTimer` | uninitialized (undefined behavior) | `false` / `0` |
 
 ## ES quirks kept
 
