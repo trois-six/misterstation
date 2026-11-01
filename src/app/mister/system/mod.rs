@@ -48,6 +48,7 @@
 //! `/proc`, `/sys` and `/media/fat` trees.
 
 pub mod atomic;
+pub mod bluetooth;
 pub mod cifs;
 pub mod dbus;
 pub mod info;
