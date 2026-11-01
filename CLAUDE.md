@@ -26,6 +26,16 @@ skipped or "improved" in behavior; the port must only be faster and
 lighter. The one exception: **ES bugs are fixed, not copied** (see the
 porting rules).
 
+On top of that 1:1 core, MiSTerStation adds **every feature of
+Batocera's EmulationStation fork** (re-implemented from the behavior, not
+copied), **with Batocera's behavior by default and no switch to turn it
+off**, plus a native integration of MiSTer's Linux system side (network,
+Bluetooth, controllers, updates including the Linux image...) so the user
+never needs Main_MiSTer's menu or its scripts. Limits: ES's files stay
+compatible (`es_systems.cfg`, `es_input.cfg`, `gamelist.xml`, collections,
+settings), and RetroPie themes render exactly as in ES. Research and
+decisions: `docs/research/batocera/`, `docs/research/mister-system.md`.
+
 It runs in two modes, both first-class:
 
 * **EmulationStation replacement**: same files as ES (`~/.emulationstation`:
