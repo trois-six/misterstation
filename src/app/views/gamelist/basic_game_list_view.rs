@@ -443,6 +443,8 @@ mod tests {
     #[test]
     fn populates_with_folders_and_a_placeholder() {
         let env = setup();
+        // ES's folder navigation: folders shown, in the sort order
+        crate::app::file_data::use_es_folder_display_for_tests();
         let s = add_system(&env, "nes", &["b.nes", "a.nes", "sub/c.nes"]);
         let empty = add_system(&env, "retropie", &[]);
         crate::app::collection_system_manager::ensure_init_for_tests();
@@ -471,6 +473,8 @@ mod tests {
     #[test]
     fn folders_push_and_pop_the_cursor_stack() {
         let env = setup();
+        // ES's folder navigation: folders shown, in the sort order
+        crate::app::file_data::use_es_folder_display_for_tests();
         let s = add_system(
             &env,
             "nes",

@@ -510,6 +510,8 @@ mod tests {
     #[test]
     fn grid_cursor_and_theme_repopulation() {
         let env = setup();
+        // ES's folder navigation: folders shown, in the sort order
+        crate::app::file_data::use_es_folder_display_for_tests();
         let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes", "sub/d.nes"]);
         crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = GridGameListView::new(s.get_root_folder());
