@@ -51,7 +51,9 @@ use crate::app::lang_parser::LangInfo;
 use crate::app::meta_data::{FolderMetadata, GameMetadata, MetaDataList};
 use crate::app::mister;
 use crate::app::platform_id::PlatformId;
-use crate::app::system_data::{SystemData, SystemDataRef, SystemEnvironmentData};
+use crate::app::system_data::{
+    EmulatorData, SystemData, SystemDataRef, SystemEnvironmentData, multi_disk,
+};
 use crate::app::views::ui_mode_controller;
 use crate::core::backend::EventSource;
 use crate::core::utils::{file_system_util, string_util, time_util};
@@ -348,9 +350,9 @@ impl FileData {
     /// `getShowFilenames()` of the file's system (V5): `ShowFilenames`, or
     /// its `<system>.ShowFilenames` override.
     fn show_filenames(&self) -> bool {
-        self.system.upgrade().is_some_and(|system| {
-            system_conf::system_bool_setting(system.get_name(), "ShowFilenames")
-        })
+        self.system
+            .upgrade()
+            .is_some_and(|system| system.get_show_filenames())
     }
 
     /// `getName()`. A collection entry shows its source's name, without
@@ -874,10 +876,9 @@ impl FileData {
 
     /// `getEmulator(resolveDefault)`: the game's emulator
     /// (`<system>["<file>"].emulator`, when the system has it), else, with
-    /// `resolve_default`, the system's ([`system_emulator`]).
+    /// `resolve_default`, the system's (`SystemData::get_emulator`).
     pub fn get_emulator(&self, resolve_default: bool) -> String {
-        let system = self.source().get_system();
-        self.emulator_in(emulators_of(&system), resolve_default)
+        self.emulator_in(&*self.source().get_system(), resolve_default)
     }
 
     /// `getCore(resolveDefault)`: the game's core
@@ -885,8 +886,7 @@ impl FileData {
     /// `resolve_default`, the system's core when it belongs to the game's
     /// emulator, else that emulator's default core.
     pub fn get_core(&self, resolve_default: bool) -> String {
-        let system = self.source().get_system();
-        self.core_in(emulators_of(&system), resolve_default)
+        self.core_in(&*self.source().get_system(), resolve_default)
     }
 
     /// `setEmulator(value)`: `""` or `auto` removes the game's choice.
@@ -902,24 +902,25 @@ impl FileData {
         system_conf::set(&format!("{}.core", self.get_configuration_name()), value);
     }
 
-    /// [`get_emulator`](Self::get_emulator) among `emulators`.
-    fn emulator_in(&self, emulators: &[EmulatorData], resolve_default: bool) -> String {
+    /// [`get_emulator`](Self::get_emulator) on the emulators of `system`.
+    fn emulator_in(&self, system: &impl SystemEmulators, resolve_default: bool) -> String {
         let mut emulator = system_conf::get(&format!("{}.emulator", self.get_configuration_name()));
-        if emulator == "auto" || !emulators.iter().any(|e| e.name == emulator) {
+        if emulator == "auto" || !system.emulators().iter().any(|e| e.name == emulator) {
             emulator.clear();
         }
 
         if resolve_default && emulator.is_empty() {
-            emulator = system_emulator(&self.source().get_system_name(), emulators, true);
+            emulator = system.system_emulator();
         }
 
         emulator
     }
 
-    /// [`get_core`](Self::get_core) among `emulators`.
-    fn core_in(&self, emulators: &[EmulatorData], resolve_default: bool) -> String {
-        let emulator = self.emulator_in(emulators, true);
-        let cores = emulators
+    /// [`get_core`](Self::get_core) on the emulators of `system`.
+    fn core_in(&self, system: &impl SystemEmulators, resolve_default: bool) -> String {
+        let emulator = self.emulator_in(system, true);
+        let cores = system
+            .emulators()
             .iter()
             .find(|e| e.name == emulator)
             .map_or(&[][..], |e| &e.cores);
@@ -932,11 +933,11 @@ impl FileData {
         if resolve_default && core.is_empty() {
             // Batocera bug fixed: Batocera took the system's core even when
             // the game has its own emulator that lacks it
-            let system_core = system_core(&self.source().get_system_name(), emulators, true);
+            let system_core = system.system_core();
             core = if cores.iter().any(|c| c.name == system_core) {
                 system_core
             } else {
-                default_core(emulators, &emulator)
+                system.default_core(&emulator)
             };
         }
 
@@ -947,14 +948,13 @@ impl FileData {
     /// `incompatible_extensions` of its emulator or core (E3).
     pub fn is_extension_compatible(&self) -> bool {
         let system = self.source().get_system();
-        let emulators = emulators_of(&system);
-        if emulators.is_empty() {
+        if system.get_emulators().is_empty() {
             return true;
         }
         let extension = string_util::to_lower(&file_system_util::get_extension(&self.path));
-        let emulator = self.emulator_in(emulators, true);
-        let core = self.core_in(emulators, true);
-        is_extension_compatible_in(emulators, &emulator, &core, &extension)
+        let emulator = self.emulator_in(&*system, true);
+        let core = self.core_in(&*system, true);
+        is_extension_compatible_in(system.get_emulators(), &emulator, &core, &extension)
     }
 
     // Launching ------------------------------------------------------------
@@ -1002,13 +1002,12 @@ impl FileData {
 
         let source = self.source();
         let system = source.get_system();
-        let emulators = emulators_of(&system);
-        let emulator = self.emulator_in(emulators, true);
-        let core = self.core_in(emulators, true);
-        let template = emulator_command(emulators, &self.env_data.launch_command, &emulator, &core);
+        let emulator = self.emulator_in(&*system, true);
+        let core = self.core_in(&*system, true);
+        let template = system.get_launch_command(&emulator, &core);
 
         let rom_raw = file_system_util::get_preferred_path(self.get_path());
-        let command = expand_command(template, |key| {
+        let command = expand_command(&template, |key| {
             Some(match key {
                 "ROM" => rom.clone(),
                 "BASENAME" => basename.clone(),
@@ -1277,35 +1276,28 @@ impl FileData {
     /// system that lists other extensions too (its members are games of
     /// their own otherwise).
     pub fn has_content_files(&self) -> bool {
-        let ext = string_util::to_lower(&file_system_util::get_extension(&self.path));
-        if !matches!(ext.as_str(), ".m3u" | ".cue" | ".ccd" | ".gdi") {
-            return false;
-        }
-        let env = &self.source().env_data;
-        env.search_extensions
-            .iter()
-            .any(|e| string_util::to_lower(e) == ext)
-            && env.search_extensions.len() > 1
+        multi_disk::has_content_files(&self.path, &self.source().env_data.search_extensions)
     }
 
     /// `getContentFiles()`: the files a multi-file game is made of (the
-    /// files of a directory game, the tracks of a `.cue` / `.gdi`, the
-    /// `.cue/.img/.bin/.sub` of a `.ccd`, the discs of a `.m3u`), sorted.
-    pub fn get_content_files(&self) -> std::collections::BTreeSet<String> {
-        let mut files = std::collections::BTreeSet::new();
+    /// files of a directory game; the files a sheet refers to, see
+    /// `system_data::multi_disk::get_content_files`), sorted.
+    pub fn get_content_files(&self) -> Vec<String> {
         if self.path.is_empty() {
-            return files;
+            return Vec::new();
         }
 
         if file_system_util::is_directory(&self.path) {
-            for file in file_system_util::get_dir_content(&self.path, true) {
-                files.insert(file);
-            }
-        } else if self.has_content_files() {
-            content_files_of(&self.path, &mut files);
+            let mut files = file_system_util::get_dir_content(&self.path, true);
+            files.sort();
+            return files;
         }
 
-        files
+        if self.has_content_files() {
+            return multi_disk::get_content_files(&self.path);
+        }
+
+        Vec::new()
     }
 
     /// Batocera's `deleteGameFiles()` for the game itself: removes the game
@@ -1522,89 +1514,6 @@ fn get_message_from_exit_code(exit_code: i32, temp_dir: &str) -> String {
     format!("UNKNOWN ERROR : {exit_code}")
 }
 
-/// The files of a `.cue`, `.ccd`, `.m3u` or `.gdi` game at `path`.
-fn content_files_of(path: &str, files: &mut std::collections::BTreeSet<String>) {
-    let dir = file_system_util::get_parent(path);
-    let ext = string_util::to_lower(&file_system_util::get_extension(path));
-    let read = || std::fs::read(path).map(|b| String::from_utf8_lossy(&b).into_owned());
-
-    match ext.as_str() {
-        ".cue" => {
-            let Ok(text) = read() else { return };
-            for line in text.lines().filter(|l| l.starts_with("FILE")) {
-                let tokens = command_tokens(line);
-                if tokens.len() > 1 {
-                    files.insert(format!("{dir}/{}", tokens[1]));
-                }
-            }
-        }
-        ".ccd" => {
-            let stem = file_system_util::get_stem(path);
-            for ext in [".cue", ".img", ".bin", ".sub"] {
-                files.insert(format!("{dir}/{stem}{ext}"));
-            }
-        }
-        ".m3u" => {
-            let Ok(text) = read() else { return };
-            for line in text.lines() {
-                let line = line.trim();
-                if line.is_empty() || line.starts_with('#') {
-                    continue;
-                }
-                let line = line.replace('\\', "/");
-                if file_system_util::is_absolute(&line) {
-                    files.insert(file_system_util::get_generic_path(&line));
-                } else {
-                    files.insert(file_system_util::get_canonical_path(&format!(
-                        "{dir}/{line}"
-                    )));
-                }
-            }
-        }
-        ".gdi" => {
-            let Ok(text) = read() else { return };
-            for line in text.lines() {
-                let tokens = command_tokens(line);
-                if tokens.len() > 5 && tokens[4].contains('.') {
-                    files.insert(format!("{dir}/{}", tokens[4]));
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
-/// Batocera's `getTokens`: the words of a line, `"..."` keeping spaces.
-fn command_tokens(line: &str) -> Vec<&str> {
-    let mut tokens = Vec::new();
-    let mut in_string = false;
-    let mut start = 0;
-    for (i, c) in line.char_indices() {
-        match c {
-            '"' => {
-                // a closing quote ends a token; text glued before an
-                // opening one is dropped (Batocera)
-                if in_string && i > start {
-                    tokens.push(&line[start..i]);
-                }
-                start = i + 1;
-                in_string = !in_string;
-            }
-            ' ' | '\t' | '\r' | '\n' if !in_string => {
-                if i > start {
-                    tokens.push(&line[start..i]);
-                }
-                start = i + 1;
-            }
-            _ => {}
-        }
-    }
-    if start < line.len() {
-        tokens.push(&line[start..]);
-    }
-    tokens
-}
-
 /// The MiSTer replacement of `runSystemCommand(command)` (docs/MISTER.md):
 /// load the core (`core`, the game's core choice, replaces the system's
 /// in the MGL), then sleep until the menu core is back. Returns the exit
@@ -1635,140 +1544,36 @@ fn launch_mister_core(
 
 // Batocera: emulators and cores of a system (E1) ---------------------------
 
-/// A `<core>` of an `<emulator>` in `es_systems.cfg` (Batocera's
-/// `CoreData`).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct CoreData {
-    pub name: String,
-    /// `default="true"`.
-    pub is_default: bool,
-    /// `netplay="true"`.
-    pub netplay: bool,
-    /// `command`: replaces the emulator's and the system's command.
-    pub command: String,
-    /// `incompatible_extensions`: lower-case, with their dot.
-    pub incompatible_extensions: Vec<String>,
+/// What a game's emulator and core choice needs of its system (the system
+/// model of `system_data.rs`; a trait so that the resolution is tested
+/// without building systems).
+trait SystemEmulators {
+    /// `getEmulators()`.
+    fn emulators(&self) -> &[EmulatorData];
+    /// `getEmulator(true)`.
+    fn system_emulator(&self) -> String;
+    /// `getCore(true)`.
+    fn system_core(&self) -> String;
+    /// `getDefaultCore(emulator)`.
+    fn default_core(&self, emulator: &str) -> String;
 }
 
-/// An `<emulator>` of a system in `es_systems.cfg` (Batocera's
-/// `EmulatorData`).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct EmulatorData {
-    pub name: String,
-    /// `command`: replaces the system's command.
-    pub command: String,
-    pub cores: Vec<CoreData>,
-    /// `incompatible_extensions`: lower-case, with their dot.
-    pub incompatible_extensions: Vec<String>,
-}
-
-/// The `<emulators>` of a system (E1), in file order.
-///
-/// Integration point: `es_systems.cfg`'s `<emulators>` element is parsed by
-/// `system_data.rs`; until it is, systems have none (ES's single
-/// `<command>`).
-pub fn emulators_of(_system: &SystemData) -> &[EmulatorData] {
-    &[]
-}
-
-/// `SystemData::getDefaultEmulator()`: the emulator of the first
-/// `default="true"` core, else the first emulator.
-pub fn default_emulator(emulators: &[EmulatorData]) -> String {
-    emulators
-        .iter()
-        .find(|e| e.cores.iter().any(|c| c.is_default))
-        .or(emulators.first())
-        .map(|e| e.name.clone())
-        .unwrap_or_default()
-}
-
-/// `SystemData::getDefaultCore(emulator)`: the `default="true"` core of
-/// the emulator (the default emulator for `""` or `auto`), else its first
-/// core.
-pub fn default_core(emulators: &[EmulatorData], emulator: &str) -> String {
-    let emulator = if emulator.is_empty() || emulator == "auto" {
-        default_emulator(emulators)
-    } else {
-        emulator.to_owned()
-    };
-    if emulator.is_empty() {
-        return String::new();
+impl SystemEmulators for SystemData {
+    fn emulators(&self) -> &[EmulatorData] {
+        self.get_emulators()
     }
 
-    for e in emulators.iter().filter(|e| e.name == emulator) {
-        if let Some(core) = e.cores.iter().find(|c| c.is_default).or(e.cores.first()) {
-            return core.name.clone();
-        }
+    fn system_emulator(&self) -> String {
+        self.get_emulator(true)
     }
 
-    String::new()
-}
-
-/// `SystemData::getEmulator(resolveDefault)`: `<system>.emulator` when
-/// the system has it, else (with `resolve_default`) its default emulator.
-pub fn system_emulator(system: &str, emulators: &[EmulatorData], resolve_default: bool) -> String {
-    let emulator = system_conf::get(&format!("{system}.emulator"));
-    if emulators.iter().any(|e| e.name == emulator) {
-        return emulator;
+    fn system_core(&self) -> String {
+        self.get_core(true)
     }
 
-    if resolve_default {
-        return default_emulator(emulators);
+    fn default_core(&self, emulator: &str) -> String {
+        self.get_default_core(emulator)
     }
-
-    String::new()
-}
-
-/// `SystemData::getCore(resolveDefault)`: `<system>.core` when the
-/// system's emulator has it, else that emulator's default core.
-pub fn system_core(system: &str, emulators: &[EmulatorData], resolve_default: bool) -> String {
-    let core = system_conf::get(&format!("{system}.core"));
-    if !core.is_empty() && core != "auto" {
-        let emulator = system_emulator(system, emulators, true);
-        if emulators
-            .iter()
-            .filter(|e| e.name == emulator)
-            .any(|e| e.cores.iter().any(|c| c.name == core))
-        {
-            return core;
-        }
-    }
-
-    let chosen = system_emulator(system, emulators, false);
-    if !chosen.is_empty() {
-        return default_core(emulators, &chosen);
-    }
-
-    if resolve_default {
-        return default_core(emulators, &system_emulator(system, emulators, true));
-    }
-
-    String::new()
-}
-
-/// `SystemData::getLaunchCommand(emulator, core)`: the core's `command`,
-/// else the emulator's, else the system's `<command>`.
-pub fn emulator_command<'a>(
-    emulators: &'a [EmulatorData],
-    system_command: &'a str,
-    emulator: &str,
-    core: &str,
-) -> &'a str {
-    for e in emulators.iter().filter(|e| e.name == emulator) {
-        if let Some(c) = e
-            .cores
-            .iter()
-            .find(|c| c.name == core && !c.command.is_empty())
-        {
-            return &c.command;
-        }
-
-        if !e.command.is_empty() {
-            return &e.command;
-        }
-    }
-
-    system_command
 }
 
 /// `isExtensionCompatible()` among `emulators`: `extension` (lower-case,
@@ -2069,31 +1874,15 @@ pub struct DisplayOptions {
 impl DisplayOptions {
     /// The options of `system` (the system the folder belongs to).
     pub fn of(system: &SystemData) -> Self {
-        let name = system.get_name();
-
-        let folder_view_mode =
-            if system.is_collection() && name == collection_system_manager::CUSTOM_COLL_ID {
-                FolderViewMode::Always
-            } else {
-                FolderViewMode::from_setting(&system_conf::system_string_setting(
-                    name,
-                    "FolderViewMode",
-                ))
-            };
-
-        let mut show_hidden = system_conf::system_bool_setting(name, "ShowHiddenFiles");
+        let mut show_hidden = system.get_bool_setting("ShowHiddenFiles");
         if !settings::get_bool("ForceDisableFilters") && ui_mode_controller::is_ui_mode_kiosk() {
             show_hidden = false;
         }
 
-        let favorites_first = name != "favorites"
-            && name != "recent"
-            && system_conf::system_bool_setting(name, "FavoritesFirst");
-
         Self {
-            folder_view_mode,
+            folder_view_mode: FolderViewMode::from_setting(&system.get_folder_view_mode()),
             show_hidden,
-            favorites_first,
+            favorites_first: system.get_show_favorites_first(),
             folders_first: settings::get_bool("ShowFoldersFirst"),
         }
     }

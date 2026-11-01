@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use super::controllers::{self, PlayerDevice};
 use super::*;
-use crate::app::system_data::{SystemData, SystemDataRef, SystemEnvironmentData};
+use crate::app::system_data::{CoreData, SystemData, SystemDataRef, SystemEnvironmentData};
 use crate::app::views::view_controller::test_util::{Env, add_system, setup};
 
 fn names(list: &[FileDataRef]) -> Vec<String> {
@@ -211,60 +211,57 @@ fn emulators() -> Vec<EmulatorData> {
     vec![
         EmulatorData {
             name: "libretro".to_owned(),
-            command: "retroarch -L %CORE% %ROM%".to_owned(),
             cores: vec![
                 core("fceumm", false),
                 CoreData {
-                    command: "nestopia-launcher %ROM%".to_owned(),
                     incompatible_extensions: vec![".fds".to_owned()],
                     ..core("nestopia", true)
                 },
             ],
-            incompatible_extensions: Vec::new(),
+            ..EmulatorData::default()
         },
         EmulatorData {
             name: "mesen".to_owned(),
-            command: String::new(),
             cores: vec![core("mesen", false)],
             incompatible_extensions: vec![".unf".to_owned()],
+            ..EmulatorData::default()
         },
     ]
 }
 
+/// A system's side of the choice: its emulators and its own choice.
+struct FakeSystem {
+    list: Vec<EmulatorData>,
+    emulator: &'static str,
+    core: &'static str,
+}
+
+impl SystemEmulators for FakeSystem {
+    fn emulators(&self) -> &[EmulatorData] {
+        &self.list
+    }
+
+    fn system_emulator(&self) -> String {
+        self.emulator.to_owned()
+    }
+
+    fn system_core(&self) -> String {
+        self.core.to_owned()
+    }
+
+    fn default_core(&self, emulator: &str) -> String {
+        match emulator {
+            "libretro" => "nestopia",
+            "mesen" => "mesen",
+            _ => "",
+        }
+        .to_owned()
+    }
+}
+
 #[test]
-fn system_emulator_and_core_resolution() {
-    let _env = setup();
+fn extension_compatibility() {
     let e = emulators();
-    assert_eq!(default_emulator(&e), "libretro");
-    assert_eq!(default_core(&e, ""), "nestopia");
-    assert_eq!(default_core(&e, "mesen"), "mesen");
-    assert_eq!(default_core(&e, "unknown"), "");
-    assert_eq!(default_emulator(&[]), "");
-
-    assert_eq!(system_emulator("nes", &e, true), "libretro");
-    assert_eq!(system_emulator("nes", &e, false), "");
-    assert_eq!(system_core("nes", &e, true), "nestopia");
-    assert_eq!(system_core("nes", &e, false), "");
-    system_conf::set("nes.core", "fceumm");
-    assert_eq!(system_core("nes", &e, true), "fceumm");
-    system_conf::set("nes.emulator", "mesen");
-    assert_eq!(system_emulator("nes", &e, false), "mesen");
-    // a core of another emulator falls back to the emulator's default
-    assert_eq!(system_core("nes", &e, true), "mesen");
-    system_conf::set("nes.emulator", "gone");
-    assert_eq!(system_emulator("nes", &e, true), "libretro");
-
-    assert_eq!(
-        emulator_command(&e, "es", "libretro", "nestopia"),
-        "nestopia-launcher %ROM%"
-    );
-    assert_eq!(
-        emulator_command(&e, "es", "libretro", "fceumm"),
-        "retroarch -L %CORE% %ROM%"
-    );
-    assert_eq!(emulator_command(&e, "es", "mesen", "mesen"), "es");
-    assert_eq!(emulator_command(&[], "es", "", ""), "es");
-
     assert!(!is_extension_compatible_in(
         &e, "libretro", "nestopia", ".fds"
     ));
@@ -278,7 +275,11 @@ fn game_emulator_and_core() {
     let env = setup();
     let s = add_system(&env, "nes", &["g.nes"]);
     let game = child(&s, "g");
-    let e = emulators();
+    let e = FakeSystem {
+        list: emulators(),
+        emulator: "libretro",
+        core: "nestopia",
+    };
     assert_eq!(game.get_configuration_name(), "nes[\"g.nes\"]");
     assert_eq!(game.emulator_in(&e, true), "libretro");
     assert_eq!(game.core_in(&e, true), "nestopia");
@@ -290,13 +291,19 @@ fn game_emulator_and_core() {
     // the core is not one of the game's emulator: its default
     assert_eq!(game.core_in(&e, false), "");
     assert_eq!(game.core_in(&e, true), "mesen");
+    // an emulator the system has not is ignored
+    game.set_emulator("gone");
+    assert_eq!(game.emulator_in(&e, true), "libretro");
     game.set_emulator("auto");
     game.set_core("");
     assert!(system_conf::keys_starting_with("nes[").is_empty());
 
     // the system's core when it belongs to the game's emulator
-    system_conf::set("nes.core", "fceumm");
-    assert_eq!(game.core_in(&e, true), "fceumm");
+    let fceumm = FakeSystem {
+        core: "fceumm",
+        ..e
+    };
+    assert_eq!(game.core_in(&fceumm, true), "fceumm");
 
     // ES systems have no emulators
     assert_eq!(game.get_emulator(true), "");
@@ -508,13 +515,15 @@ fn multi_file_games_are_deleted_whole() {
     env.write("psx/sub/Game (Disc 2).cue", "");
     env.write("psx/Other.ccd", "");
     env.write("psx/dir game/a.bin", "");
+    // the members stay in the list (they are hidden by default)
+    settings::set_bool("RemoveMultiDiskContent", false);
     let s = system_with(&env, "psx", &[".m3u", ".cue", ".ccd", ".gdi"], &[]);
     let root = format!("{}/psx", env.roms);
 
     let m3u = child(&s, "Game");
     assert!(m3u.has_content_files());
     assert_eq!(
-        m3u.get_content_files().into_iter().collect::<Vec<_>>(),
+        m3u.get_content_files(),
         [
             format!("{root}/Game (Disc 1).cue"),
             format!("{root}/sub/Game (Disc 2).cue"),
@@ -522,7 +531,7 @@ fn multi_file_games_are_deleted_whole() {
     );
     let cue = child(&s, "Game (Disc 1)");
     assert_eq!(
-        cue.get_content_files().into_iter().collect::<Vec<_>>(),
+        cue.get_content_files(),
         [format!("{root}/Game (Disc 1).bin")]
     );
     let ccd = child(&s, "Other");
@@ -539,15 +548,6 @@ fn multi_file_games_are_deleted_whole() {
     env.write("single/x.cue", "FILE \"x.bin\" BINARY\n");
     let single = system_with(&env, "single", &[".cue"], &[]);
     assert!(!child(&single, "x").has_content_files());
-
-    assert_eq!(
-        command_tokens("FILE \"a b.bin\" BINARY"),
-        ["FILE", "a b.bin", "BINARY"]
-    );
-    assert_eq!(
-        command_tokens("  3 1 0 2352 \"track 3.raw\" 0"),
-        ["3", "1", "0", "2352", "track 3.raw", "0"]
-    );
 }
 
 #[test]
