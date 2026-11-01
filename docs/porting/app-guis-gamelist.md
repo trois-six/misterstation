@@ -4,7 +4,7 @@ title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, f
 description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiFastSelect, GuiGameScraper, GuiScraperMulti, GuiScraperStart, ScraperSearchComponent and AsyncReqComponent map to MiSTerStation's Rust modules, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T02:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -403,6 +403,12 @@ release is remembered for the system (settings written when it changed).
 | Tag and sort icons | the icon font | the glyphs, drawn once the icon font is bundled (name decorations, V4) | the font comes with V4 |
 
 ### Integration (other modules)
+
+Done in the [integration pass](/porting/batocera-integration.md): the game menu opened from the game list (long
+A), the named collection toggle, dynamic collections edited through the
+manager's filter, the view style per system, VIEW CUSTOMIZATION, the
+options menus of `gui_system_options` in place of `open_configuration`.
+The list below is kept as written.
 
 * Views (wave 2a): open `GuiGameOptions::new(&cursor)` from the game list
   (long A, Batocera's layout), with a deferred push like the options

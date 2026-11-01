@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -211,6 +211,10 @@ wired, an estimated 20 to 30 KB (MD5, the zip reader, the run logic).
   archives are extracted for hashing until such ids exist.
 
 ## Integration left to other modules
+
+Done in the [integration pass](/porting/batocera-integration.md): the MAME input flags and the vertical flag
+cached per game in `FileData` (one byte). The list below is kept as
+written.
 
 * `app::gamelist` (or the views): `genres::convert_genre_to_genre_ids`
   on loaded games, lazily (when a genre filter, collection or the

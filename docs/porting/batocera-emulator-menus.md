@@ -4,7 +4,7 @@ title: "Batocera emulator and option menus (E2, E5)"
 description: "How MiSTerStation re-implements Batocera's EMULATOR SETTINGS, ADVANCED SYSTEM OPTIONS, ADVANCED GAME OPTIONS and the global defaults of GAME SETTINGS from the options engine, in ES's menu look, with MiSTer mode offering the core choice and the MGL options only, their costs and the Batocera bugs fixed."
 tags: [batocera, porting, menus, options, emulators, mister, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:59:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (E2, E5)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -180,6 +180,10 @@ Batocera showed its built-in RetroArch options there.
 | list rows | a stored value of a system-filled list (shaders...) that the list does not offer was replaced by AUTO when the menu closed | kept as an entry |
 
 # Integration (other agents' files)
+
+Done in the [integration pass](/porting/batocera-integration.md) (GAME SETTINGS shown with a catalog; the game
+menu's own options menus replaced by these). The list below is kept as
+written.
 
 * Main menu (`gui_menu.rs`, wave 2e): GAME SETTINGS calls
   `gui_system_options::add_game_settings_options(&mut s)` where Batocera

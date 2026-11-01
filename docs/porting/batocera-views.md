@@ -4,7 +4,7 @@ title: "Batocera system view and view controller (N5-N9, F7, C12, D19, E3, I5, M
 description: "How Batocera's system view navigation, quick search, transitions, startup system, lazy gamelist views, view choice, launch effects, UPDATE GAMELISTS reload, F5 reload, unconfigured pad and right-stick volume are re-implemented in the system view, the view controller and the UI mode controller, with their costs on the DE10-Nano and the differences from ES and Batocera."
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -257,6 +257,13 @@ from `go_to_game_list` needs a "move to folder" on the gamelist views
 | Media listings (V14) | one background `readdir` per media folder of a newly focused system | nothing |
 
 ## Integration (other modules)
+
+Done in the [integration pass](/porting/batocera-integration.md): `save_state` at exit, `on_boot_report`,
+UPDATE GAMELISTS and START ON SYSTEM in the main menu, the per-system
+view style, `custom_view` (`set_theme_name`), the collection manager
+notifying only the views made, SELECT's QUICK ACCESS. Left:
+`grid_size` needs `ImageGridComponent::set_grid_size_override`
+(core); the `gamecarousel` view. The list below is kept as written.
 
 * `es_main` (exit): call `view_controller::save_state()` before the
   systems are deleted (Batocera saves `LastSystem` at exit).

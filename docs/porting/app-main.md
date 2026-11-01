@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -86,6 +86,17 @@ Every ES option, same texts, same order of processing:
    event source of the display, then `goToStart` or the first-run
    `GuiDetectDevice` when `es_input.cfg` is missing or no device is
    configured.
+
+Batocera's additions (see the
+[integration pass](/porting/batocera-integration.md)): `VSync` takes the
+VSYNC row's `SavedVSync` unless `--vsync` is given; LOG LEVEL is applied
+once the log is open; the game trait provider and the game menu are
+registered after `MameNames::init`; after the splash, the system volume
+is restored from `audio.volume` when set and, with the MiSTer system
+menus on, the boot tasks start on a thread; once the systems are loaded,
+the first system's theme becomes the UI theme. At exit,
+`ViewController::saveState` runs after the GUIs are removed, before the
+systems are deleted.
 
 `VideoConfig` reads what `Renderer::createWindow` reads (`MonitorID`,
 `WindowWidth/Height`, `ScreenWidth/Height`, `ScreenOffsetX/Y`,

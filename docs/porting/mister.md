@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -69,6 +69,13 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
 * The config ships no `.zip` or `.mgl` extensions, and no Archimedes
   (Main gives it its own menu, with no MGL support).
 
+* **No core load while a restart is pending**: after a system update
+  replaced Main_MiSTer or its menu core (`mister::system::update::
+  reboot_pending`), `Launcher::launch_target` returns
+  `MisterError::RebootPending` without writing `load_core` (Main would
+  cold-reset the board), and the view controller offers RESTART NOW
+  instead of launching (see the
+  [integration pass](/porting/batocera-integration.md)).
 * **Reboot and power-off through init** (`power.rs`): MiSTer Linux has no
   `shutdown` command, so `platform::set_power_commands` replaces ES's
   `sudo shutdown -r/-h now` with `SIGTERM` / `SIGUSR2` to BusyBox init.

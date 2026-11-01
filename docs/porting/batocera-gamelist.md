@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -214,6 +214,12 @@ save states.
   `FolderViewMode` other than `never`).
 
 ## Changes needed elsewhere
+
+Done in the [integration pass](/porting/batocera-integration.md): the named collection toggle (long X), the
+public `game_has_trait` with the arcade and controller traits, the game
+menu registered with `set_game_options`, the bindings through
+`theme_ext::BoundComponents` (the `set_bindings_updater` hook is gone).
+The other rows are left to their owners.
 
 | File (owner) | Change |
 |---|---|

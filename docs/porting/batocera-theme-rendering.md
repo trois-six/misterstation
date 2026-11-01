@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards, item templates and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, a menu blur computed once), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -200,6 +200,11 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   backends ignore `set_screen_effects` and `capture_frame` for now).
 
 ## Integration (other modules)
+
+Views: done in the [integration pass](/porting/batocera-integration.md) (bound extras in every game list and
+the system view, extras shown and hidden with the selected system,
+item template binder, the UI theme given to the window and the menus).
+The list below is kept as written.
 
 * Window (done): `window_impl` keeps the `MenuBackgroundShader`, renders
   it before the GUIs above the bottom one while the stack has more than
