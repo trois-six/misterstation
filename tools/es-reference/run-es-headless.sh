@@ -59,6 +59,8 @@ for k in $keys; do
   xdotool key "$k"
   sleep 0.5
 done
+# let transitions (fades, slides) finish
+sleep "${ES_SETTLE:-2}"
 xwd -root -silent | convert xwd:- "png:$shot"
 kill -TERM "$pid"
 wait "$pid"
