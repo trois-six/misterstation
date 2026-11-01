@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:00:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -21,6 +21,7 @@ sources:
   - { id: core-cec, resource: /porting/core-cec.md, title: CEC input porting notes }
   - { id: es-gui-input-config, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiInputConfig.cpp, title: GuiInputConfig.cpp }
   - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
+  - { id: batocera-input-http, resource: /porting/batocera-input-http.md, title: "Batocera input helpers and HTTP porting notes" }
 ---
 
 # Core input: porting notes
@@ -235,6 +236,12 @@ Marked `// ES bug fixed:` in the code.
 | Axis previous value | stored after `Window::input` | stored before dispatch | Same result; avoids writing into state a GUI may have re-initialized (game launch) |
 | CEC events | `SDL_USER_CECBUTTONDOWN` / `UP` registered user events, pushed from libCEC's threads | fixed `Event::CecButtonDown` / `CecButtonUp`, queued by `push_event_from_any_thread` (a mutex-protected queue polled after this thread's pushed events); `wait_event_timeout` waits in 10 ms slices while libCEC is open | Thread-local input state, no wake-up in `EventSource`; see [the CEC notes](/porting/core-cec.md)[^core-cec] |
 
+## Batocera additions
+
+The long-press helper (`src/core/multi_state_input.rs`) and the
+on-screen keyboard that replaces the text entry popup are described in
+[their own notes](/porting/batocera-input-http.md)[^batocera-input-http].
+
 ## Verification
 
 * `cargo test`: `input_config` (string forms, type strings, name case,
@@ -267,3 +274,4 @@ Marked `// ES bug fixed:` in the code.
 [^core-cec]: CEC input porting notes
 [^es-gui-input-config]: GuiInputConfig.cpp
 [^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
+[^batocera-input-http]: Batocera input helpers and HTTP porting notes
