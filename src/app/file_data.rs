@@ -28,8 +28,8 @@
 //! languages and regions from file names, the displayed list (folder view
 //! modes, hidden games, favorites and folders on top), file names instead
 //! of names, extended local art, emulators and cores per system and game,
-//! the launch placeholders with the RetroArch options hook
-//! ([`launch_options`]) and the players' controllers ([`controllers`]),
+//! the launch placeholders (with the options of `custom_features`) and the
+//! players' controllers ([`controllers`]),
 //! play time, exit code handling, the startup game and the deletion of
 //! multi-file games.
 //!
@@ -45,6 +45,7 @@ use std::path::Path;
 use std::rc::{Rc, Weak};
 
 use crate::app::collection_system_manager;
+use crate::app::custom_features;
 use crate::app::file_sorts::{self, Comparator, SortContext, SortType};
 use crate::app::lang_parser::LangInfo;
 use crate::app::meta_data::{FolderMetadata, GameMetadata, MetaDataList};
@@ -935,6 +936,15 @@ impl FileData {
 
     // Launching ------------------------------------------------------------
 
+    /// The game's choices for its MGL on a MiSTer: its core (E1/D9) and
+    /// its `mister.` options (E6). No RetroArch option in MiSTer mode.
+    fn mister_choice(&self) -> mister::launcher::GameChoice {
+        mister::launcher::GameChoice {
+            core: self.get_core(true),
+            options: custom_features::mister_options(&self.source().get_system_name(), &self.path),
+        }
+    }
+
     /// What the `game-start` event receives (`%ROM%`, `%BASENAME%`, the
     /// name), without a command.
     fn launch_event_args(&self) -> LaunchCommand {
@@ -992,19 +1002,17 @@ impl FileData {
                 }
                 // netplay is not supported: Batocera's empty value
                 "NETPLAY" => String::new(),
-                "APPENDCONFIG" => {
-                    let context = launch_options::LaunchContext {
-                        game: source,
-                        system: system.get_name(),
-                        emulator: &emulator,
-                        core: &core,
-                    };
-                    launch_options::append_config_argument(&context, temp_dir)
+                // the options engine's (E6): `%OPTION:<key>%`,
+                // `%RETROARCHCONFIG%`
+                _ if key == "RETROARCHCONFIG" || key.starts_with("OPTION:") => {
+                    custom_features::expand_command(
+                        &format!("%{key}%"),
+                        system.get_name(),
+                        &self.path,
+                    )
+                    .into_owned()
                 }
-                _ => {
-                    let option = key.strip_prefix("OPTION:")?;
-                    self.get_current_game_setting(option)
-                }
+                _ => return None,
             })
         });
 
@@ -1037,9 +1045,9 @@ impl FileData {
 
         // no RetroArch options nor command in MiSTer mode: the core choice
         // goes through the MGL
-        let (args, core) = match mister_spec {
-            Some(_) => (self.launch_event_args(), self.get_core(true)),
-            None => (self.launch_command(), String::new()),
+        let (args, choice) = match mister_spec {
+            Some(_) => (self.launch_event_args(), self.mister_choice()),
+            None => (self.launch_command(), Default::default()),
         };
         let LaunchCommand {
             command,
@@ -1061,7 +1069,7 @@ impl FileData {
 
         let start = time_util::now();
         let exit_code = match mister_spec {
-            Some(spec) => launch_mister_core(spec, self.get_path(), &core),
+            Some(spec) => launch_mister_core(spec, self.get_path(), &choice),
             None => {
                 log::info!("\t{command}");
                 let exit_code = exit_code_of(platform::run_system_command(&command));
@@ -1177,11 +1185,11 @@ impl FileData {
             "{}/.emulationstation/bootgame.mgl",
             file_system_util::get_home_path()
         );
-        let core = self.get_core(true);
+        let choice = self.mister_choice();
         match mister::launcher::prepare_startup(
             spec,
             Path::new(&self.path),
-            &core,
+            &choice,
             Path::new(&file),
         ) {
             Ok(target) => format!("{MISTER_STARTUP_PREFIX}{}", target.display()),
@@ -1308,7 +1316,7 @@ pub struct LaunchCommand {
 }
 
 /// Where launches write the files their command refers to
-/// (`%GAMEINFOXML%`, `%CONTROLLERSCONFIG%`, `%APPENDCONFIG%`, the error
+/// (`%GAMEINFOXML%`, `%CONTROLLERSCONFIG%`, the error
 /// message of exit codes 250 and 299).
 const LAUNCH_TEMP_DIR: &str = "/tmp";
 
@@ -1342,8 +1350,8 @@ pub fn clear_startup_game() {
 /// | `%GAMEINFOXML%` | `/tmp/game.xml`, the game written as a one-entry gamelist |
 /// | `%CONTROLLERSCONFIG%` | the players' controllers (E12), see [`controllers`] |
 /// | `%NETPLAY%` | nothing (netplay is not supported) |
-/// | `%OPTION:<name>%` | the game's value of an option (game, system, then `global.`) |
-/// | `%APPENDCONFIG%` | `--appendconfig <file>` with the game's RetroArch options, see [`launch_options`] |
+/// | `%OPTION:<key>%` | the game's value of an option (game, system, then `global.`), quoted for the shell (`custom_features::expand_command`) |
+/// | `%RETROARCHCONFIG%` | a RetroArch config file with the game's `retroarch.` options, for `--appendconfig` (`custom_features::expand_command`) |
 ///
 /// ES bug fixed: ES replaced its placeholders one after the other, so a
 /// path holding `%BASENAME%` was expanded again.
@@ -1567,8 +1575,12 @@ fn command_tokens(line: &str) -> Vec<&str> {
 /// in the MGL), then sleep until the menu core is back. Returns the exit
 /// code: 0 when the core started, 205 (CORE IS MISSING) when it is not
 /// installed, 1 on other errors (logged).
-fn launch_mister_core(spec: &mister::spec::MisterSpec, path: &str, core: &str) -> i32 {
-    match mister::launcher::launch_with_core(spec, Path::new(path), core) {
+fn launch_mister_core(
+    spec: &mister::spec::MisterSpec,
+    path: &str,
+    choice: &mister::launcher::GameChoice,
+) -> i32 {
+    match mister::launcher::launch_with(spec, Path::new(path), choice) {
         Ok(mister::launcher::LaunchOutcome::Started { core, .. }) => {
             log::info!("\tMiSTer core \"{core}\" running {path}");
             if let Err(e) = mister::launcher::wait_until_menu() {
@@ -1742,93 +1754,6 @@ pub fn is_extension_compatible_in(
         .iter()
         .find(|c| c.name == core)
         .is_none_or(|c| !c.incompatible_extensions.iter().any(|x| x == extension))
-}
-
-/// The game options delivered to the launch (E6): the hook the option
-/// catalog (`custom_features`, E4) registers, and the RetroArch
-/// `--appendconfig` file MiSTerStation writes for `%APPENDCONFIG%`.
-///
-/// Free when unused: nothing is called nor written unless the system's
-/// command holds `%APPENDCONFIG%` and a resolver is registered.
-pub mod launch_options {
-    use super::*;
-
-    /// The game being launched, for the resolver.
-    pub struct LaunchContext<'a> {
-        /// The game (the source game of a collection entry).
-        pub game: &'a FileData,
-        pub system: &'a str,
-        pub emulator: &'a str,
-        pub core: &'a str,
-    }
-
-    /// Gives the RetroArch configuration keys and values of a launch (the
-    /// options the game, its system and `global.` set, translated by the
-    /// option catalog), in the order they are written.
-    pub type Resolver = Box<dyn Fn(&LaunchContext<'_>) -> Vec<(String, String)>>;
-
-    thread_local! {
-        static RESOLVER: RefCell<Option<Rc<Resolver>>> = const { RefCell::new(None) };
-    }
-
-    /// Registers the resolver (replaces the previous one).
-    pub fn set_resolver(resolver: Resolver) {
-        RESOLVER.with(|r| *r.borrow_mut() = Some(Rc::new(resolver)));
-    }
-
-    /// Unregisters the resolver.
-    pub fn clear_resolver() {
-        RESOLVER.with(|r| *r.borrow_mut() = None);
-    }
-
-    /// The resolved pairs of a launch, empty without a resolver.
-    pub fn resolve(context: &LaunchContext<'_>) -> Vec<(String, String)> {
-        let resolver = RESOLVER.with(|r| r.borrow().clone());
-        resolver.map(|r| r(context)).unwrap_or_default()
-    }
-
-    /// The text of a RetroArch configuration file holding `pairs`
-    /// (`key = "value"` lines; a `"` or a line break in a value, which
-    /// RetroArch cannot read, is dropped).
-    pub fn retroarch_config(pairs: &[(String, String)]) -> String {
-        let mut out = String::new();
-        for (key, value) in pairs {
-            let value: String = value
-                .chars()
-                .filter(|c| !matches!(c, '"' | '\n' | '\r'))
-                .collect();
-            out += &format!("{key} = \"{value}\"\n");
-        }
-        out
-    }
-
-    /// Writes `pairs` to the RetroArch configuration file `file`.
-    pub fn write_append_config(file: &str, pairs: &[(String, String)]) -> bool {
-        match file_system_util::write_file_atomic(file, retroarch_config(pairs).as_bytes()) {
-            Ok(()) => true,
-            Err(e) => {
-                log::error!("Error writing \"{file}\": {e}");
-                false
-            }
-        }
-    }
-
-    /// `%APPENDCONFIG%`: `--appendconfig <file>` when the launch has
-    /// options (written to `<temp_dir>/es_appendconfig.cfg`), else `""`.
-    pub(super) fn append_config_argument(context: &LaunchContext<'_>, temp_dir: &str) -> String {
-        let pairs = resolve(context);
-        if pairs.is_empty() {
-            return String::new();
-        }
-        let file = format!("{temp_dir}/es_appendconfig.cfg");
-        if !write_append_config(&file, &pairs) {
-            return String::new();
-        }
-        format!(
-            "--appendconfig {}",
-            file_system_util::get_escaped_path(&file)
-        )
-    }
 }
 
 /// The players' controllers handed to emulators by `%CONTROLLERSCONFIG%`

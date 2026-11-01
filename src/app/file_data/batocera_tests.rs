@@ -6,7 +6,6 @@ use std::fs;
 use std::rc::Rc;
 
 use super::controllers::{self, PlayerDevice};
-use super::launch_options::{self, LaunchContext};
 use super::*;
 use crate::app::system_data::{SystemData, SystemDataRef, SystemEnvironmentData};
 use crate::app::views::view_controller::test_util::{Env, add_system, setup};
@@ -312,7 +311,7 @@ fn launch_command_expansion() {
         search_extensions: vec![".nes".to_owned()],
         launch_command: "emu %SYSTEM% %SYSTEMNAME% %GAMENAME% %EMULATOR%/%CORE% \
                          %HOME% [%NETPLAY%] %OPTION:videomode% %GAMEINFOXML% \
-                         %CONTROLLERSCONFIG%%APPENDCONFIG% %UNKNOWN% %ROM%"
+                         %CONTROLLERSCONFIG% %UNKNOWN% %ROM%"
             .to_owned(),
         ..SystemEnvironmentData::default()
     };
@@ -347,23 +346,29 @@ fn launch_command_expansion() {
             .contains(" %CONTROLLERSCONFIG% ")
     );
 
-    // RetroArch options from the resolver
-    launch_options::set_resolver(Box::new(|ctx: &LaunchContext<'_>| {
-        vec![
-            ("video_smooth".to_owned(), "true".to_owned()),
-            ("system".to_owned(), ctx.system.to_owned()),
-        ]
-    }));
-    let lc = game.launch_command_in(true, tmp);
-    launch_options::clear_resolver();
-    let cfg = format!("{tmp}/es_appendconfig.cfg");
-    assert!(lc.command.contains(&format!(
-        "--appendconfig {}",
-        file_system_util::get_escaped_path(&cfg)
-    )));
+    // the options engine's placeholders
+    system_conf::set("nes.retroarch.video_smooth", "true");
+    let template = "emu --appendconfig %RETROARCHCONFIG% %OPTION:videomode% %ROM%";
+    let env_data = SystemEnvironmentData {
+        start_path: path.clone(),
+        search_extensions: vec![".nes".to_owned()],
+        launch_command: template.to_owned(),
+        ..SystemEnvironmentData::default()
+    };
+    let s2 = SystemData::new("nes", "Nintendo NES", Rc::new(env_data), "nes", false);
+    let lc = child(&s2, "My Game").launch_command_in(true, tmp);
+    let cfg = crate::app::custom_features::retroarch_config_path();
     assert_eq!(
-        fs::read_to_string(&cfg).unwrap(),
-        "video_smooth = \"true\"\nsystem = \"nes\"\n"
+        lc.command,
+        format!(
+            "emu --appendconfig {} 720p {rom}",
+            crate::app::custom_features::shell_quote(&cfg.to_string_lossy())
+        )
+    );
+    assert!(
+        fs::read_to_string(&cfg)
+            .unwrap()
+            .contains("video_smooth = \"true\"\n")
     );
 
     // a game with only its default name: no file
@@ -371,14 +376,6 @@ fn launch_command_expansion() {
     let lc = game.launch_command_in(true, tmp);
     assert!(lc.command.contains(" 720p  "));
     assert!(!std::path::Path::new(&xml).exists());
-}
-
-#[test]
-fn retroarch_config_text() {
-    assert_eq!(
-        launch_options::retroarch_config(&[("a".into(), "x \"y\"\nz".into())]),
-        "a = \"x yz\"\n"
-    );
 }
 
 #[test]
