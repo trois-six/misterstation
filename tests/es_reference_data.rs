@@ -185,10 +185,25 @@ fn meta_data() {
                 .iter()
                 .map(|d| format!("{}={}", d.key, md.get(d.key))),
         );
-        diff.eq(
+        // Batocera (D3): folders keep the game keys ES declares for games
+        // only; without them, the output must be ES's
+        let deviation = tag == "folder" && {
+            let mut es_view = md.clone();
+            for key in ["favorite", "hidden", "kidgame", "playcount", "lastplayed"] {
+                es_view.set(key, "");
+            }
+            let mut out = Document::new();
+            let mut parent = Element::new(tag);
+            es_view.append_to_xml(&mut parent, ignore, rel);
+            out.append_node(Node::Element(parent));
+            theirs.first() == Some(&out.save()) && theirs[1..] == ours[1..]
+        };
+        diff.eq_or_deviation(
             format!("createFromXML/appendToXML({tag}, {xml:?}, {rel:?}, {ignore})"),
             theirs,
             ours,
+            deviation,
+            "app-data: Batocera's extended metadata: folders keep the game keys",
         );
     }
 

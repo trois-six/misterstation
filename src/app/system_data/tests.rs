@@ -494,16 +494,17 @@ fn gamelist_update_keeps_unknown_elements_and_attributes() {
          <!-- c --><playcount>1</playcount><fanart><x>1</x></fanart></game>\n\
          <game><path>./b.nes</path><md5>def</md5></game>\n\
          <folder><path>./sub</path><favorite>true</favorite><name>Sub</name></folder>\n\
-         <game><path>./b.nes</path><region>second entry: dropped</region></game>\n\
+         <game><path>./b.nes</path><region>second entry: its metadata</region></game>\n\
          </gameList>\n",
     );
     let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
     let root = sys.get_root_folder();
     let get = |n: &str| root.get_children_by_filename()[n].clone();
     get("a.nes").metadata.borrow_mut().set("playcount", "2");
-    // only the default name left: kept for its unknown element
+    // only the default name left: kept for its Batocera key (the metadata
+    // of the last duplicate entry, as ES; md5 of the first is lost)
     get("b.nes").metadata.borrow_mut().set("name", "b");
-    // `favorite` is not a folder key
+    // `favorite`: a game key folders accept (Batocera), kept
     get("sub").metadata.borrow_mut().set("desc", "d");
     update_gamelist(&sys);
     assert_eq!(
@@ -523,7 +524,7 @@ fn gamelist_update_keeps_unknown_elements_and_attributes() {
 \t<game>
 \t\t<path>./b.nes</path>
 \t\t<name>b</name>
-\t\t<md5>def</md5>
+\t\t<region>second entry: its metadata</region>
 \t</game>
 \t<folder>
 \t\t<path>./sub</path>
