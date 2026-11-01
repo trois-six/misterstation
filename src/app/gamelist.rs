@@ -12,8 +12,14 @@
 //! does not know (see [`add_file_data_node`]); the file is replaced
 //! atomically, and the writes of one path happen in order (see
 //! [`update_gamelist`]).
+//!
+//! MiSTerStation additions (Batocera): the metadata keys Batocera adds are
+//! read and written with ES's (see `meta_data`), and with
+//! `SaveGamelistsMode` "on exit", each metadata change can be journaled
+//! in a small per-game file replayed at the next start after a crash (see
+//! [`save_to_gamelist_recovery`]).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
 use std::thread::JoinHandle;
 use std::time::Instant;
@@ -23,7 +29,7 @@ use crate::app::meta_data::{FolderMetadata, GameMetadata, MetaDataList};
 use crate::app::system_data::{SystemData, SystemDataRef};
 use crate::core::settings;
 use crate::core::utils::file_system_util;
-use crate::core::utils::pugixml::XmlDocument;
+use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 use crate::core::utils::xml_writer::{Document, Element, Node};
 
 // Async gamelist write infrastructure
@@ -136,20 +142,25 @@ fn find_or_create_file(
     None
 }
 
-/// `parseGamelist(system)`: loads gamelist.xml data into a system.
+/// `parseGamelist(system)`: loads gamelist.xml data into a system, then
+/// replays the system's recovery entries (see
+/// [`save_to_gamelist_recovery`]).
 pub fn parse_gamelist(system: &SystemDataRef) {
-    let trust_gamelist = settings::get_bool("ParseGamelistOnly");
     let xmlpath = system.get_gamelist_path(false);
-    let allowed_extensions = system.get_extensions();
+    parse_gamelist_file(system, &xmlpath);
+    replay_gamelist_recovery(system, &xmlpath);
+}
 
-    if !file_system_util::exists(&xmlpath) {
+/// ES's `parseGamelist` body: loads `xmlpath`'s entries into a system.
+fn parse_gamelist_file(system: &SystemDataRef, xmlpath: &str) {
+    if !file_system_util::exists(xmlpath) {
         return;
     }
 
     log::info!("Parsing XML file \"{xmlpath}\"...");
 
     let mut doc = XmlDocument::new();
-    let result = doc.load_file(&xmlpath);
+    let result = doc.load_file(xmlpath);
 
     if !result.ok() {
         log::error!(
@@ -164,6 +175,16 @@ pub fn parse_gamelist(system: &SystemDataRef) {
         return;
     };
 
+    load_gamelist_entries(system, root, false);
+}
+
+/// The entry loop of `parseGamelist` over the `<gameList>` element
+/// `root`. `replayed`: the entries come from recovery files, and their
+/// files stay marked changed so the next save writes them (Batocera's
+/// `setDirty`).
+fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bool) {
+    let trust_gamelist = settings::get_bool("ParseGamelistOnly");
+    let allowed_extensions = system.get_extensions();
     let relative_to = system.get_start_path();
 
     const TAG_LIST: [&str; 2] = ["game", "folder"];
@@ -209,7 +230,11 @@ pub fn parse_gamelist(system: &SystemDataRef) {
                         metadata.set("name", default_name);
                     }
 
-                    metadata.reset_changed_flag();
+                    if replayed {
+                        metadata.set_dirty();
+                    } else {
+                        metadata.reset_changed_flag();
+                    }
                     *file.metadata.borrow_mut() = metadata;
                 }
                 Some(_) => {}
@@ -226,9 +251,12 @@ pub fn parse_gamelist(system: &SystemDataRef) {
 /// replaces (`<md5>`, `<region>`, `id="..."` written by Skraper,
 /// Skyscraper or other frontends), on any change, a game launch
 /// included. `old` is the entry being replaced: its attributes are kept,
-/// and its child elements that are neither `<path>` nor a declared
-/// metadata key are appended after the metadata, in their order. An entry
-/// holding only ES's elements gives the same output as ES.
+/// and its child elements that are neither `<path>` nor written from the
+/// metadata (ES's keys, Batocera's, see
+/// [`MetaDataList::rewrites_element`]) are appended after the metadata,
+/// in their order. The attributes written from the metadata (`id`) come
+/// first. An entry holding only ES's elements gives the same output as
+/// ES.
 fn add_file_data_node(
     parent: &mut Element,
     file: &FileData,
@@ -243,8 +271,7 @@ fn add_file_data_node(
     let metadata = file.metadata.borrow();
     metadata.append_to_xml(&mut new_node, true, system.get_start_path());
 
-    // what ES does not know of the replaced entry
-    let mdd = metadata.get_mdd();
+    // what the metadata does not hold of the replaced entry
     let (attributes, unknown) = match old {
         Some(old) => {
             let unknown: Vec<Node> = old
@@ -252,10 +279,15 @@ fn add_file_data_node(
                 .into_iter()
                 .filter(|n| {
                     n.as_element()
-                        .is_some_and(|e| e.name != "path" && !mdd.iter().any(|d| d.key == e.name))
+                        .is_some_and(|e| e.name != "path" && !metadata.rewrites_element(e))
                 })
                 .collect();
-            (old.attributes, unknown)
+            let attributes: Vec<_> = old
+                .attributes
+                .into_iter()
+                .filter(|a| !metadata.rewrites_attribute(&a.name))
+                .collect();
+            (attributes, unknown)
         }
         None => (Vec::new(), Vec::new()),
     };
@@ -267,6 +299,7 @@ fn add_file_data_node(
         && new_node.children.len() == 1 //theres only one element
         && new_node.child_text("name") == file.get_display_name()
     //the name is the default
+        && new_node.attributes.is_empty()
         && attributes.is_empty()
         && unknown.is_empty()
     {
@@ -285,7 +318,7 @@ fn add_file_data_node(
         new_node
             .prepend_child("path")
             .set_text(rel_path.split('\0').next().unwrap_or(""));
-        new_node.attributes = attributes;
+        new_node.attributes.extend(attributes);
         new_node.children.extend(unknown);
         parent.append_element(new_node);
     }
@@ -440,11 +473,17 @@ pub fn update_gamelist(system: &SystemData) {
                 let _ = previous.join();
             }
             let start_ts = Instant::now();
-            if !doc.save_file(&xml_write_path) {
+            // Document::save_file, keeping the content's size for the
+            // recovery entries
+            let xml_content = doc.save();
+            if file_system_util::write_file_atomic(&xml_write_path, xml_content.as_bytes()).is_err()
+            {
                 log::error!(
                     "Error saving gamelist.xml to \"{xml_write_path}\" (for system {})!",
                     system.get_name()
                 );
+            } else {
+                gamelist_saved(system.get_name(), Some(xml_content.len()));
             }
             log::info!(
                 "Saved gamelist.xml for system \"{}\" in {} ms",
@@ -457,6 +496,9 @@ pub fn update_gamelist(system: &SystemData) {
             // avoid blocking the UI on slow NAS I/O.
             let xml_content = doc.save();
             let sys_name = system.get_name().to_owned();
+            // the recovery entries written from now on are for this content
+            let recovery = recovery_dir_if_any(&sys_name);
+            set_recovery_gamelist_size(&sys_name, xml_content.len());
 
             // Clean up finished futures
             let mut pending = lock_pending_writes();
@@ -487,6 +529,12 @@ pub fn update_gamelist(system: &SystemData) {
                     log::error!(
                         "Error saving gamelist.xml to \"{xml_write_path}\" (for system {sys_name})!"
                     );
+                } else if let Some(recovery) = recovery {
+                    // saved: the recovery entries are in the gamelist now
+                    // (an entry journaled while this write was in flight
+                    // goes too; its file is still changed in memory and is
+                    // saved again on exit)
+                    remove_recovery_dir(&sys_name, &recovery);
                 }
 
                 log::info!(
@@ -496,6 +544,253 @@ pub fn update_gamelist(system: &SystemData) {
             });
             pending.push((path, handle));
         }
+    } else {
+        // nothing changed in memory: the recovery entries, if any, are
+        // stale (Batocera)
+        gamelist_saved(system.get_name(), None);
+    }
+}
+
+// Gamelist recovery (Batocera) ---------------------------------------------------
+//
+// With `SaveGamelistsMode` "on exit", ES writes the gamelists only when it
+// quits: a crash or a power cut loses every play count, favorite and edit
+// of the session. Batocera journals each change in a small file,
+// `~/.emulationstation/recovery/<system>/<path of the file>.xml`, holding
+// the file's entry and the size of the gamelist it applies to
+// (`<gameList parentHash="size">`). At the next start, the entries whose
+// size matches the system's gamelist are loaded on top of it and marked
+// changed; a save of the gamelist removes them.
+//
+// Free when unused: nothing is read or written in the other modes; at
+// start, one `readdir` of `recovery/` (absent: one failed `open`) for
+// all systems; the gamelist size is read (one `stat`) only when a system
+// has recovery entries or journals its first change.
+
+/// The systems that have a recovery folder, read once from `recovery/`
+/// (with the recovery folder they were read from: the home path can
+/// change), then kept up to date by the writes and removals.
+static RECOVERY_SYSTEMS: Mutex<Option<(String, HashSet<String>)>> = Mutex::new(None);
+
+/// The size of the gamelist each system's recovery entries are for, by
+/// recovery folder, once known.
+static RECOVERY_GAMELIST_SIZES: Mutex<BTreeMap<String, u64>> = Mutex::new(BTreeMap::new());
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// `~/.emulationstation/recovery`.
+fn recovery_root() -> String {
+    file_system_util::get_home_path() + "/.emulationstation/recovery"
+}
+
+/// Batocera's `getGamelistRecoveryPath(system)`.
+fn recovery_dir(system_name: &str) -> String {
+    recovery_root() + "/" + system_name
+}
+
+/// The recovery folder of `system_name` when it has one (the first call
+/// lists `recovery/`).
+fn recovery_dir_if_any(system_name: &str) -> Option<String> {
+    let root = recovery_root();
+    let mut systems = lock(&RECOVERY_SYSTEMS);
+    if systems.as_ref().is_none_or(|(r, _)| *r != root) {
+        let names = std::fs::read_dir(&root)
+            .map(|dir| {
+                dir.flatten()
+                    .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                    .map(|e| e.file_name().to_string_lossy().into_owned())
+                    .collect()
+            })
+            .unwrap_or_default();
+        *systems = Some((root.clone(), names));
+    }
+    let (_, names) = systems.as_ref().expect("set above");
+    names
+        .contains(system_name)
+        .then(|| root + "/" + system_name)
+}
+
+/// Records whether `system_name` has a recovery folder (when `recovery/`
+/// was already listed).
+fn set_has_recovery(system_name: &str, present: bool) {
+    let root = recovery_root();
+    if let Some((r, names)) = lock(&RECOVERY_SYSTEMS).as_mut()
+        && *r == root
+    {
+        if present {
+            names.insert(system_name.to_owned());
+        } else {
+            names.remove(system_name);
+        }
+    }
+}
+
+/// The recorded gamelist size of `system_name`'s recovery entries.
+fn set_recovery_gamelist_size(system_name: &str, size: usize) {
+    lock(&RECOVERY_GAMELIST_SIZES).insert(recovery_dir(system_name), size as u64);
+}
+
+/// Removes the recovery folder `dir` of `system_name`.
+fn remove_recovery_dir(system_name: &str, dir: &str) {
+    if let Err(e) = std::fs::remove_dir_all(dir)
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        log::warn!("Could not remove the gamelist recovery folder \"{dir}\": {e}");
+        return;
+    }
+    set_has_recovery(system_name, false);
+}
+
+/// After a synchronous gamelist save of `system_name` (`size`: the size
+/// written) or an update with nothing to save (`None`): Batocera's
+/// `clearTemporaryGamelistRecovery`.
+fn gamelist_saved(system_name: &str, size: Option<usize>) {
+    if let Some(size) = size {
+        set_recovery_gamelist_size(system_name, size);
+    }
+    if let Some(dir) = recovery_dir_if_any(system_name) {
+        remove_recovery_dir(system_name, &dir);
+    }
+}
+
+/// The size of `system`'s gamelist the recovery entries are for: the
+/// size at the last save, else the current file's (0 when there is none).
+fn recovery_gamelist_size(system: &SystemData) -> u64 {
+    let dir = recovery_dir(system.get_name());
+    let mut sizes = lock(&RECOVERY_GAMELIST_SIZES);
+    *sizes.entry(dir).or_insert_with(|| {
+        std::fs::metadata(system.get_gamelist_path(false)).map_or(0, |m| m.len())
+    })
+}
+
+/// The recovery file of `file` (a game or folder of `system`'s tree):
+/// its path relative to the system's folder, plus `.xml`. (Batocera
+/// replaces the extension, so `a.zip` and `a.7z` share a file.)
+fn recovery_file_path(system: &SystemData, file: &FileData) -> Option<String> {
+    let (relative, contains) = file_system_util::remove_common_path(
+        file.get_path(),
+        system.get_root_folder().get_path(),
+        true,
+    );
+    if !contains || relative.is_empty() {
+        return None;
+    }
+    Some(recovery_dir(system.get_name()) + "/" + &relative + ".xml")
+}
+
+/// Batocera's `saveToGamelistRecovery(file)`: with `SaveGamelistsMode`
+/// "on exit", journals the metadata of `file` (a game or folder of a game
+/// system, not a collection entry: pass its source file) so a crash
+/// before the gamelist is saved does not lose it. To be called where ES
+/// calls `onMetaDataSavePoint()` (launch statistics, metadata editor,
+/// favorites...). `true` if an entry was written.
+///
+/// One small file written (atomically) per call; nothing in the other
+/// modes. An entry with only its default name removes the file instead
+/// (Batocera leaves the previous entry, which would come back).
+pub fn save_to_gamelist_recovery(file: &FileData) -> bool {
+    if settings::get_string("SaveGamelistsMode") != "on exit"
+        || settings::get_bool("IgnoreGamelist")
+    {
+        return false;
+    }
+
+    let system = file.get_system();
+    if system.is_collection() || file.get_type() == FileType::Placeholder {
+        return false;
+    }
+    let Some(path) = recovery_file_path(&system, file) else {
+        return false;
+    };
+
+    let mut doc = Document::new();
+    let root = doc.append_child("gameList");
+    root.append_attribute("parentHash", recovery_gamelist_size(&system).to_string());
+    let tag = if file.get_type() == FileType::Game {
+        "game"
+    } else {
+        "folder"
+    };
+    add_file_data_node(root, file, tag, &system, None);
+    if root.children.is_empty() {
+        let _ = std::fs::remove_file(&path);
+        return false;
+    }
+
+    let parent = file_system_util::get_parent(&path);
+    if let Err(e) = std::fs::create_dir_all(&parent) {
+        log::error!(
+            "Error saving metadata to \"{path}\" (for system {}): {e}",
+            system.get_name()
+        );
+        return false;
+    }
+    set_has_recovery(system.get_name(), true);
+    if let Err(e) = file_system_util::write_file_atomic(&path, doc.save().as_bytes()) {
+        log::error!(
+            "Error saving metadata to \"{path}\" (for system {}): {e}",
+            system.get_name()
+        );
+        return false;
+    }
+    true
+}
+
+/// Batocera's `removeFromGamelistRecovery(file)`: removes the recovery
+/// entry of `file` (a game being deleted). `true` if there was one.
+pub fn remove_from_gamelist_recovery(file: &FileData) -> bool {
+    let system = file.get_system();
+    if system.is_collection() || recovery_dir_if_any(system.get_name()).is_none() {
+        return false;
+    }
+    recovery_file_path(&system, file).is_some_and(|path| std::fs::remove_file(path).is_ok())
+}
+
+/// The recovery part of Batocera's `parseGamelist`: loads the recovery
+/// entries of `system` made for its gamelist at `xmlpath` (same size),
+/// marking their files changed. Entries made for another gamelist (saved
+/// since, by MiSTerStation or another program) are ignored.
+fn replay_gamelist_recovery(system: &SystemDataRef, xmlpath: &str) {
+    let Some(dir) = recovery_dir_if_any(system.get_name()) else {
+        return;
+    };
+
+    let size = std::fs::metadata(xmlpath).map_or(0, |m| m.len());
+    lock(&RECOVERY_GAMELIST_SIZES).insert(dir.clone(), size);
+
+    for path in file_system_util::get_dir_content(&dir, true) {
+        if !path.ends_with(".xml") || !std::fs::metadata(&path).is_ok_and(|m| m.is_file()) {
+            continue;
+        }
+
+        log::info!("Parsing XML file \"{path}\"...");
+
+        let mut doc = XmlDocument::new();
+        let result = doc.load_file(&path);
+        if !result.ok() {
+            log::error!(
+                "Error parsing XML file \"{path}\"!\n\t{}",
+                result.description()
+            );
+            continue;
+        }
+        let Some(root) = doc.child("gameList") else {
+            log::error!("Could not find <gameList> node in gamelist \"{path}\"!");
+            continue;
+        };
+        let parent_size = root
+            .attribute("parentHash")
+            .and_then(|a| a.value().parse::<u64>().ok());
+        if parent_size != Some(size) {
+            log::warn!("gamelist size don't match ! ({path})");
+            continue;
+        }
+
+        load_gamelist_entries(system, root, true);
     }
 }
 
@@ -526,5 +821,303 @@ pub fn wait_for_gamelist_writes() {
     let mut pending = lock_pending_writes();
     for (_, f) in pending.drain(..) {
         let _ = f.join();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::app::platform_id;
+    use crate::app::system_data::SystemEnvironmentData;
+    use crate::core::test_lock::TestLock;
+
+    struct Env {
+        _lock: TestLock,
+        _dir: tempfile::TempDir,
+        home: String,
+        roms: String,
+    }
+
+    /// A home and a ROM folder with `a.nes`, `b.nes` and `sub/c.nes`, ES's
+    /// defaults for the settings read here, and `gamelist` (if any).
+    fn setup(gamelist: Option<&str>) -> Env {
+        let lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().to_str().unwrap().to_owned();
+        let home = format!("{base}/home");
+        let roms = format!("{base}/roms");
+        fs::create_dir_all(format!("{home}/.emulationstation")).unwrap();
+        fs::create_dir_all(format!("{roms}/sub")).unwrap();
+        for f in ["a.nes", "b.nes", "sub/c.nes"] {
+            fs::write(format!("{roms}/{f}"), "rom").unwrap();
+        }
+        if let Some(g) = gamelist {
+            fs::write(format!("{roms}/gamelist.xml"), g).unwrap();
+        }
+        file_system_util::set_home_path(&home);
+        for (k, v) in [
+            ("ParseGamelistOnly", false),
+            ("IgnoreGamelist", false),
+            ("ShowHiddenFiles", false),
+            ("AsyncFileIO", false),
+            ("LocalArt", false),
+        ] {
+            settings::set_bool(k, v);
+        }
+        settings::set_string("SaveGamelistsMode", "on exit");
+        Env {
+            _lock: lock,
+            _dir: dir,
+            home,
+            roms,
+        }
+    }
+
+    impl Env {
+        fn system(&self) -> SystemDataRef {
+            let env = Rc::new(SystemEnvironmentData {
+                start_path: self.roms.clone(),
+                search_extensions: vec![".nes".to_owned()],
+                launch_command: "emu %ROM%".to_owned(),
+                platform_ids: vec![platform_id::get_platform_id("nes")],
+                mister: None,
+            });
+            SystemData::new("nes", "Nintendo", env, "nes", false)
+        }
+
+        fn gamelist(&self) -> String {
+            fs::read_to_string(format!("{}/gamelist.xml", self.roms)).unwrap()
+        }
+
+        fn recovery(&self, rel: &str) -> String {
+            format!("{}/.emulationstation/recovery/nes{rel}", self.home)
+        }
+    }
+
+    fn file(system: &SystemDataRef, rel: &str) -> FileDataRef {
+        let path = format!("{}/{rel}", system.get_start_path());
+        system
+            .get_root_folder()
+            .get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false)
+            .into_iter()
+            .find(|f| f.get_path() == path)
+            .unwrap()
+    }
+
+    const ES_ONLY: &str = "<?xml version=\"1.0\"?>\n<gameList>\n\
+        \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\t\t<genre>x</genre>\n\t</game>\n\
+        \t<game>\n\t\t<path>./b.nes</path>\n\t\t<name>B</name>\n\t\t<playcount>2</playcount>\n\t</game>\n\
+        </gameList>\n";
+
+    #[test]
+    fn es_only_gamelist_rewritten_as_es_does() {
+        let env = setup(Some(ES_ONLY));
+        let system = env.system();
+        let b = file(&system, "b.nes");
+        assert_eq!(b.metadata.borrow().sparse_values().count(), 0);
+        b.metadata.borrow_mut().set("playcount", "3");
+        update_gamelist(&system);
+        assert_eq!(
+            env.gamelist(),
+            ES_ONLY.replace("<playcount>2", "<playcount>3")
+        );
+    }
+
+    #[test]
+    fn extended_keys_read_and_written() {
+        let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+            \t<game source=\"ScreenScraper.fr\" id=\"77\">\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\
+            \t\t<md5>0123</md5>\n\t\t<other>kept</other>\n\t\t<fanart>./media/fanart/a.png</fanart>\n\
+            \t\t<hash>CAFE</hash>\n\t\t<scrap name=\"ScreenScraper\" date=\"20240102T030405\" />\n\t</game>\n\
+            \t<folder>\n\t\t<path>./sub</path>\n\t\t<name>Sub</name>\n\t\t<hidden>true</hidden>\n\t</folder>\n\
+            </gameList>\n";
+        let env = setup(Some(gamelist));
+        let system = env.system();
+        let a = file(&system, "a.nes");
+        {
+            let md = a.metadata.borrow();
+            assert_eq!(md.get("md5"), "0123");
+            assert_eq!(md.get("id"), "77");
+            assert_eq!(md.get("crc32"), "CAFE");
+            assert_eq!(md.get("fanart"), format!("{}/media/fanart/a.png", env.roms));
+            assert!(!md.was_changed());
+        }
+        let sub = file(&system, "sub");
+        assert_eq!(sub.metadata.borrow().get("hidden"), "true");
+
+        // a launch: the entry is rebuilt, nothing is lost
+        a.metadata.borrow_mut().set("playcount", "1");
+        a.metadata.borrow_mut().set("gametime", "600");
+        sub.metadata.borrow_mut().set("desc", "d");
+        update_gamelist(&system);
+        assert_eq!(
+            env.gamelist(),
+            "<?xml version=\"1.0\"?>\n<gameList>\n\
+             \t<game id=\"77\" source=\"ScreenScraper.fr\">\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\
+             \t\t<playcount>1</playcount>\n\t\t<fanart>./media/fanart/a.png</fanart>\n\
+             \t\t<crc32>CAFE</crc32>\n\t\t<md5>0123</md5>\n\t\t<gametime>600</gametime>\n\
+             \t\t<scrap name=\"ScreenScraper\" date=\"20240102T030405\" />\n\
+             \t\t<other>kept</other>\n\t</game>\n\
+             \t<folder>\n\t\t<path>./sub</path>\n\t\t<name>Sub</name>\n\t\t<desc>d</desc>\n\
+             \t\t<hidden>true</hidden>\n\t</folder>\n\
+             </gameList>\n"
+        );
+    }
+
+    #[test]
+    fn entry_with_only_an_id_is_kept() {
+        let env = setup(None);
+        let system = env.system();
+        let a = file(&system, "a.nes");
+        a.metadata.borrow_mut().set("id", "5");
+        update_gamelist(&system);
+        assert!(
+            fs::read_to_string(system.get_gamelist_path(true))
+                .unwrap()
+                .contains(
+                    "\t<game id=\"5\">\n\t\t<path>./a.nes</path>\n\t\t<name>a</name>\n\t</game>\n"
+                )
+        );
+    }
+
+    #[test]
+    fn recovery_entries_replayed_after_a_crash() {
+        let env = setup(Some(ES_ONLY));
+        let size = ES_ONLY.len().to_string();
+        {
+            let system = env.system();
+            assert!(!fs::exists(env.recovery("")).unwrap());
+            let b = file(&system, "b.nes");
+            b.metadata.borrow_mut().set("playcount", "3");
+            b.metadata.borrow_mut().set("gametime", "42");
+            assert!(save_to_gamelist_recovery(&b));
+            let c = file(&system, "sub/c.nes");
+            c.metadata.borrow_mut().set("favorite", "true");
+            assert!(save_to_gamelist_recovery(&c));
+            // "crash": the system goes away without saving
+        }
+        assert_eq!(
+            fs::read_to_string(env.recovery("/b.nes.xml")).unwrap(),
+            format!(
+                "<?xml version=\"1.0\"?>\n<gameList parentHash=\"{size}\">\n\
+                 \t<game>\n\t\t<path>./b.nes</path>\n\t\t<name>B</name>\n\
+                 \t\t<playcount>3</playcount>\n\t\t<gametime>42</gametime>\n\t</game>\n</gameList>\n"
+            )
+        );
+        assert!(fs::exists(env.recovery("/sub/c.nes.xml")).unwrap());
+        assert_eq!(env.gamelist(), ES_ONLY);
+
+        // next start: replayed, and marked changed
+        let system = env.system();
+        let b = file(&system, "b.nes");
+        assert_eq!(b.metadata.borrow().get("playcount"), "3");
+        assert_eq!(b.metadata.borrow().get("gametime"), "42");
+        assert!(b.metadata.borrow().was_changed());
+        let c = file(&system, "sub/c.nes");
+        assert_eq!(c.metadata.borrow().get("favorite"), "true");
+        assert!(!file(&system, "a.nes").metadata.borrow().was_changed());
+
+        // the save on exit writes them and removes the recovery folder
+        system.destroy();
+        assert!(env.gamelist().contains("<playcount>3</playcount>"));
+        assert!(env.gamelist().contains("<favorite>true</favorite>"));
+        assert!(!fs::exists(env.recovery("")).unwrap());
+    }
+
+    #[test]
+    fn recovery_entries_of_another_gamelist_are_ignored() {
+        let env = setup(Some(ES_ONLY));
+        {
+            let system = env.system();
+            let b = file(&system, "b.nes");
+            b.metadata.borrow_mut().set("playcount", "3");
+            assert!(save_to_gamelist_recovery(&b));
+        }
+        // another program saved the gamelist since
+        fs::write(
+            format!("{}/gamelist.xml", env.roms),
+            ES_ONLY.replace("<name>B</name>", "<name>Bb</name>"),
+        )
+        .unwrap();
+        let system = env.system();
+        let b = file(&system, "b.nes");
+        assert_eq!(b.metadata.borrow().get("playcount"), "2");
+        assert_eq!(b.metadata.borrow().get("name"), "Bb");
+        assert!(!b.metadata.borrow().was_changed());
+
+        // nothing to save: the stale entries are removed
+        update_gamelist(&system);
+        assert!(!fs::exists(env.recovery("")).unwrap());
+    }
+
+    #[test]
+    fn recovery_without_gamelist_and_default_entries() {
+        let env = setup(None);
+        let system = env.system();
+        let a = file(&system, "a.nes");
+        a.metadata.borrow_mut().set("rating", "0.5");
+        assert!(save_to_gamelist_recovery(&a));
+        assert!(
+            fs::read_to_string(env.recovery("/a.nes.xml"))
+                .unwrap()
+                .contains("<gameList parentHash=\"0\">")
+        );
+        // back to the defaults: the entry goes
+        a.metadata.borrow_mut().set("rating", "0");
+        assert!(!save_to_gamelist_recovery(&a));
+        assert!(!fs::exists(env.recovery("/a.nes.xml")).unwrap());
+
+        a.metadata.borrow_mut().set("rating", "0.5");
+        assert!(save_to_gamelist_recovery(&a));
+        assert!(remove_from_gamelist_recovery(&a));
+        assert!(!remove_from_gamelist_recovery(&a));
+    }
+
+    #[test]
+    fn recovery_only_when_saving_on_exit() {
+        let env = setup(Some(ES_ONLY));
+        let system = env.system();
+        let b = file(&system, "b.nes");
+        b.metadata.borrow_mut().set("playcount", "3");
+        for mode in ["always", "never"] {
+            settings::set_string("SaveGamelistsMode", mode);
+            assert!(!save_to_gamelist_recovery(&b));
+        }
+        settings::set_string("SaveGamelistsMode", "on exit");
+        settings::set_bool("IgnoreGamelist", true);
+        assert!(!save_to_gamelist_recovery(&b));
+        assert!(!fs::exists(env.recovery("")).unwrap());
+    }
+
+    #[test]
+    fn recovery_baseline_follows_saves() {
+        let env = setup(Some(ES_ONLY));
+        settings::set_bool("AsyncFileIO", true);
+        let system = env.system();
+        let b = file(&system, "b.nes");
+        b.metadata.borrow_mut().set("playcount", "3");
+        assert!(save_to_gamelist_recovery(&b));
+        // a save in the session (the scraper's): entries removed, the next
+        // ones are for the new content
+        update_gamelist(&system);
+        wait_for_gamelist_writes();
+        assert!(!fs::exists(env.recovery("")).unwrap());
+        b.metadata.borrow_mut().set("playcount", "4");
+        assert!(save_to_gamelist_recovery(&b));
+        let size = env.gamelist().len();
+        assert!(
+            fs::read_to_string(env.recovery("/b.nes.xml"))
+                .unwrap()
+                .contains(&format!("parentHash=\"{size}\""))
+        );
+        drop(system);
+        let system = env.system();
+        assert_eq!(
+            file(&system, "b.nes").metadata.borrow().get("playcount"),
+            "4"
+        );
     }
 }
