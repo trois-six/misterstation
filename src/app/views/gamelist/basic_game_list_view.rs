@@ -6,16 +6,14 @@
 //! (`getName`, `onFileChanged`, `setViewportTop`...) reach the derived view
 //! (see `i_simple_game_list_view`).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::i_game_list_view::{self, IGameListView, add_child};
 use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
-use crate::app::collection_system_manager;
 use crate::app::components::text_list_component::{REFRESH_LIST_CURSOR_POS, TextListComponent};
 use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
 use crate::app::system_data;
-use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
 use crate::core::components::i_list::IListComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
@@ -26,7 +24,7 @@ use crate::core::math::{Transform, Vec3};
 use crate::core::renderer;
 use crate::core::theme_data::{ThemeData, theme_flags};
 use crate::core::utils::file_system_util;
-use crate::core::{settings, window};
+use crate::core::window;
 
 /// `TextListComponent<FileData*>`.
 pub type FileList = TextListComponent<FileDataRef>;
@@ -35,6 +33,9 @@ pub type FileList = TextListComponent<FileDataRef>;
 pub struct BasicGameListView {
     pub simple: ISimpleGameListView,
     pub list: Rc<RefCell<FileList>>,
+    /// Raised by the list's cursor-changed callback (the basic view's
+    /// own: the views deriving from it install theirs).
+    cursor_changed: Rc<Cell<bool>>,
 }
 
 impl BasicGameListView {
@@ -43,10 +44,13 @@ impl BasicGameListView {
         let mut v = Self {
             simple: ISimpleGameListView::new(root),
             list: gui_component::make(FileList::new()),
+            cursor_changed: Rc::new(Cell::new(false)),
         };
         let size = v.simple.base.size();
         {
             let mut list = v.list.borrow_mut();
+            let flag = v.cursor_changed.clone();
+            list.set_cursor_changed_callback(Some(Rc::new(move |_state| flag.set(true))));
             list.set_size(size.x, size.y * 0.8);
             list.set_position(0.0, size.y * 0.2, 0.0);
             list.set_default_z_index(20.0);
@@ -107,7 +111,16 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
             .borrow_mut()
             .set_text(&full_name);
         if !files.is_empty() {
+            // Batocera (V7): ". ." goes back to the parent folder
+            let parent_folder = self
+                .basic()
+                .simple
+                .shows_parent_folder()
+                .then(|| self.basic().simple.create_parent_folder_data());
             let mut list = self.basic().list.borrow_mut();
+            if let Some(folder) = &parent_folder {
+                list.add(". .", folder.clone(), 1);
+            }
             for it in files {
                 list.add(
                     &it.get_name(),
@@ -115,9 +128,26 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
                     u32::from(it.get_type() == FileType::Folder),
                 );
             }
+
+            // if we have the ".." PLACEHOLDER, then select the first game instead of the placeholder
+            if parent_folder.is_some() && list.size() > 1 && list.cursor() == 0 {
+                list.set_cursor_index(1);
+            }
+            drop(list);
+            self.cursor_changed_hook();
         } else {
             self.add_placeholder();
         }
+
+        // Batocera (V8)
+        self.basic().simple.update_folder_path();
+    }
+
+    /// The selected entry, `None` while the list is empty or scrolling
+    /// (what Batocera binds its extras and info panel to).
+    fn basic_selected_file(&self) -> Option<FileDataRef> {
+        let list = self.basic().list.borrow();
+        (list.size() != 0 && !list.is_scrolling()).then(|| list.get_selected().clone())
     }
 
     /// `BasicGameListView::getCursor`.
@@ -298,28 +328,21 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
         }
     }
 
-    /// `BasicGameListView::getHelpPrompts`.
+    /// `BasicGameListView::getHelpPrompts`: Batocera's (the game list's
+    /// buttons are Batocera's, see `i_simple_game_list_view`).
     fn basic_get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        let mut prompts: Vec<HelpPrompt> = Vec::new();
+        self.simple_get_help_prompts()
+    }
 
-        if settings::get_bool("QuickSystemSelect") {
-            prompts.push(("left/right".to_owned(), "system".to_owned()));
-        }
-        prompts.push(("up/down".to_owned(), "choose".to_owned()));
-        prompts.push(("a".to_owned(), "launch".to_owned()));
-        prompts.push(("b".to_owned(), "back".to_owned()));
-        if !ui_mode_controller::is_ui_mode_kid() {
-            prompts.push(("select".to_owned(), "options".to_owned()));
-        }
-        let system = self.basic().simple.root.get_system();
-        if system.is_game_system() {
-            prompts.push(("x".to_owned(), "random".to_owned()));
-        }
-        if system.is_game_system() && !ui_mode_controller::is_ui_mode_kid() {
-            let prompt = collection_system_manager::get_editing_collection();
-            prompts.push(("y".to_owned(), prompt));
-        }
-        prompts
+    /// Batocera's `getFileDataEntries()`: the list's entries.
+    fn basic_get_file_data_entries(&self) -> Vec<FileDataRef> {
+        self.basic()
+            .list
+            .borrow()
+            .entries()
+            .iter()
+            .map(|e| e.object.clone())
+            .collect()
     }
 
     /// `BasicGameListView::onFocusLost`.
@@ -353,6 +376,16 @@ impl SimpleGameListView for BasicGameListView {
     }
     fn populate_list(&mut self, files: &[FileDataRef]) {
         self.basic_populate_list(files);
+    }
+    fn get_file_data_entries(&self) -> Vec<FileDataRef> {
+        self.basic_get_file_data_entries()
+    }
+    fn cursor_changed_hook(&mut self) {
+        // Batocera (V12): the extras follow the selected game
+        if self.cursor_changed.replace(false) {
+            let file = self.basic_selected_file();
+            self.update_theme_extras_bindings(file.as_ref());
+        }
     }
 }
 
@@ -406,6 +439,7 @@ impl GuiComponent for BasicGameListView {
     fn update(&mut self, delta_time: i32) {
         self.simple.base.update_self(delta_time);
         self.simple_update_children(delta_time);
+        self.simple_update_long_presses(delta_time);
     }
     fn render(&mut self, parent_trans: &Transform) {
         i_game_list_view::render(self, parent_trans);
@@ -424,8 +458,12 @@ impl GuiComponent for BasicGameListView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::file_filter_index::FilterIndexType;
     use crate::app::system_data::SystemDataRef;
+    use crate::app::views::gamelist::hooks;
     use crate::app::views::view_controller::test_util::*;
+    use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
+    use crate::core::{settings, window};
 
     fn names(v: &BasicGameListView) -> Vec<String> {
         v.list
@@ -440,6 +478,40 @@ mod tests {
         let mut v = BasicGameListView::new(system.get_root_folder());
         v.set_theme(&system.get_theme());
         v
+    }
+
+    /// A short press: pressed, then released.
+    fn tap(v: &mut BasicGameListView, config: &InputConfig, button: &str) -> bool {
+        let pressed = v.input(config, key(button, 1));
+        let released = v.input(config, key(button, 0));
+        pressed && released
+    }
+
+    /// A long press: pressed, held 500 ms, released.
+    fn hold(v: &mut BasicGameListView, config: &InputConfig, button: &str) {
+        assert!(v.input(config, key(button, 1)));
+        assert!(v.is_button_held());
+        v.update(250);
+        v.update(250);
+        assert!(!v.is_button_held());
+        v.input(config, key(button, 0));
+    }
+
+    /// The keyboard of `keyboard()` with the triggers and the left thumb.
+    fn keyboard_with_triggers() -> (InputConfig, Input, Input) {
+        let config = keyboard();
+        let l2 = Input::new(DEVICE_KEYBOARD, InputType::Key, 101, 1, true);
+        let r2 = Input::new(DEVICE_KEYBOARD, InputType::Key, 102, 1, true);
+        config.map_input("lefttrigger", l2);
+        config.map_input("righttrigger", r2);
+        (config, l2, r2)
+    }
+
+    fn buttons(prompts: &[HelpPrompt]) -> Vec<(&str, &str)> {
+        prompts
+            .iter()
+            .map(|p| (p.0.as_str(), p.1.as_str()))
+            .collect()
     }
 
     #[test]
@@ -466,10 +538,25 @@ mod tests {
         let mut e = view(&empty);
         assert_eq!(names(&e), ["<No Entries Found>"]);
         assert!(e.get_cursor().is_place_holder());
-        // not a game system: no random / collection prompts
+        // Batocera's prompts; without the game menu, A only launches
+        assert_eq!(
+            buttons(&e.get_help_prompts()),
+            [
+                ("left/right", "system"),
+                ("up/down", "choose"),
+                ("b", "back"),
+                ("a", "launch"),
+                ("select", "options"),
+                ("x", "favorite"),
+                ("y", "search/random"),
+            ]
+        );
+
+        // with the game menu (G-1)
+        hooks::set_game_options(Some(Rc::new(|_| {})));
         let prompts = e.get_help_prompts();
-        let buttons: Vec<&str> = prompts.iter().map(|p| p.0.as_str()).collect();
-        assert_eq!(buttons, ["left/right", "up/down", "a", "b", "select"]);
+        hooks::set_game_options(None);
+        assert_eq!(buttons(&prompts)[3], ("a", "game options (hold)"));
     }
 
     #[test]
@@ -477,20 +564,25 @@ mod tests {
         let env = setup();
         // ES's folder navigation: folders shown, in the sort order
         crate::app::file_data::use_es_folder_display_for_tests();
+        settings::set_bool("ShowParentFolder", false);
         let s = add_system(
             &env,
             "nes",
             &["a.nes", "sub/c.nes", "sub/d.nes", "sub/deep/e.nes"],
         );
         crate::app::collection_system_manager::ensure_init_for_tests();
+        // A asks the controller whether a transition is running
+        crate::app::views::view_controller::init();
         let mut v = view(&s);
         let config = keyboard();
         assert_eq!(names(&v), ["a", "sub"]);
         let sub = s.get_root_folder().get_children()[1].clone();
         v.set_cursor(&sub, false);
 
-        // a: enter the folder
+        // a: enter the folder, on the release (Batocera)
         assert!(v.input(&config, key("a", 1)));
+        assert_eq!(names(&v), ["a", "sub"]);
+        assert!(v.input(&config, key("a", 0)));
         assert_eq!(names(&v), ["c", "d", "deep"]);
         assert!(v.simple.cursor_stack == [sub.clone()]);
 
@@ -514,6 +606,56 @@ mod tests {
         assert!(v.get_cursor() == deep);
         v.input(&config, key("b", 1));
         assert_eq!(names(&v), ["a", "sub"]);
+        settings::set_bool("ShowParentFolder", true);
+    }
+
+    #[test]
+    fn parent_folder_entry_goes_back() {
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        let s = add_system(&env, "nes", &["a.nes", "sub/c.nes", "sub/deep/e.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        // A asks the controller whether a transition is running
+        crate::app::views::view_controller::init();
+        let mut v = view(&s);
+        let config = keyboard();
+        let sub = s.get_root_folder().get_children()[1].clone();
+        v.set_cursor(&sub, false);
+
+        // V7: ". ." first, the first game selected
+        assert!(tap(&mut v, &config, "a"));
+        assert_eq!(names(&v), [". .", "c", "deep"]);
+        assert_eq!(v.get_cursor().get_name(), "c");
+        let colors: Vec<u32> = v
+            .list
+            .borrow()
+            .entries()
+            .iter()
+            .map(|e| e.data.color_id)
+            .collect();
+        assert_eq!(colors, [1, 0, 1]);
+        let back = v.list.borrow().entries()[0].object.clone();
+        assert!(back.is_place_holder());
+        assert_eq!(back.metadata.borrow().get("desc"), "Back to nes");
+
+        // one level deeper: "Back to sub"
+        let deep = sub.get_children()[1].clone();
+        v.set_cursor(&deep, false);
+        assert!(tap(&mut v, &config, "a"));
+        assert_eq!(names(&v), [". .", "e"]);
+        let back = v.list.borrow().entries()[0].object.clone();
+        assert_eq!(back.metadata.borrow().get("desc"), "Back to sub");
+
+        // A on ". .": back to the folder above, on the folder left
+        v.set_cursor(&back, false);
+        assert!(tap(&mut v, &config, "a"));
+        assert_eq!(names(&v), [". .", "c", "deep"]);
+        assert!(v.get_cursor() == deep);
+        // a file change on ". ." keeps the folder shown
+        let first = v.list.borrow().entries()[0].object.clone();
+        v.set_cursor(&first, false);
+        v.on_file_changed(&sub, FileChangeType::FileSorted);
+        assert_eq!(names(&v), [". .", "c", "deep"]);
     }
 
     #[test]
@@ -544,13 +686,103 @@ mod tests {
         let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes"]);
         crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = view(&s);
-        assert!(v.input(&keyboard(), key("x", 1)));
+        // N4: a long Y picks among the displayed entries
+        hold(&mut v, &keyboard(), "y");
         assert_eq!(v.get_cursor().get_type(), FileType::Game);
+        assert!(window::get_gui_stack_size() == 0);
         v.set_viewport_top(2);
         assert_eq!(v.get_viewport_top(), 2);
         let first = s.get_root_folder().get_children()[0].clone();
         v.set_cursor(&first, true);
         assert_eq!(v.get_viewport_top(), REFRESH_LIST_CURSOR_POS);
         assert!(v.get_cursor() == first);
+    }
+
+    #[test]
+    fn short_and_long_presses() {
+        let env = setup();
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        // A asks the controller whether a transition is running
+        crate::app::views::view_controller::init();
+        let mut v = view(&s);
+        let config = keyboard();
+
+        let guis = window::get_gui_stack_size();
+
+        // F6: Y opens FILTER GAMES BY TEXT
+        assert!(tap(&mut v, &config, "y"));
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), guis + 1);
+        window::remove_gui(window::peek_gui_id().unwrap());
+        window::flush_deferred();
+
+        // the presses of A, X, Y and Select are the view's
+        assert!(v.input(&config, key("x", 1)));
+        assert!(v.input(&config, key("x", 0)));
+        // without save states, X does nothing
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), guis);
+
+        // N2: a long A opens the game menu
+        let opened = Rc::new(RefCell::new(Vec::<String>::new()));
+        let o = opened.clone();
+        hooks::set_game_options(Some(Rc::new(move |g: &FileDataRef| {
+            o.borrow_mut().push(g.get_name())
+        })));
+        hold(&mut v, &config, "a");
+        window::flush_deferred();
+        hooks::set_game_options(None);
+        assert_eq!(*opened.borrow(), ["a"]);
+
+        // F10: a long Select shows the favorites only, again every game
+        hold(&mut v, &config, "select");
+        assert!(
+            s.get_index()
+                .borrow()
+                .get_filter(FilterIndexType::FavoritesFilter)
+                .is_some()
+        );
+        hold(&mut v, &config, "select");
+        assert!(
+            s.get_index()
+                .borrow()
+                .get_filter(FilterIndexType::FavoritesFilter)
+                .is_none()
+        );
+        window::flush_deferred();
+
+        // a long X toggles the favorite
+        let a = s.get_root_folder().get_children()[0].clone();
+        v.set_cursor(&a, false);
+        hold(&mut v, &config, "x");
+        window::flush_deferred();
+        assert!(a.is_favorite());
+    }
+
+    #[test]
+    fn quick_jump_letter() {
+        let env = setup();
+        let s = add_system(
+            &env,
+            "nes",
+            &["alpha.nes", "atom.nes", "beta.nes", "bravo.nes", "zulu.nes"],
+        );
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        let (config, l2, r2) = keyboard_with_triggers();
+        assert_eq!(v.get_entries_letters(), ["A", "B", "Z"]);
+
+        settings::set_bool("QuickJumpLetter", true);
+        assert!(v.input(&config, r2));
+        assert_eq!(v.get_cursor().get_name(), "beta");
+        assert!(v.input(&config, r2));
+        assert_eq!(v.get_cursor().get_name(), "zulu");
+        // wraps
+        assert!(v.input(&config, r2));
+        assert_eq!(v.get_cursor().get_name(), "alpha");
+        assert!(v.input(&config, l2));
+        assert_eq!(v.get_cursor().get_name(), "zulu");
+        settings::set_bool("QuickJumpLetter", false);
     }
 }

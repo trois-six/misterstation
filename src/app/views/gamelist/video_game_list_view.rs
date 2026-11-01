@@ -8,7 +8,10 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::basic_game_list_view::{BasicGameListView, BasicGameListViewImpl};
-use super::detailed_game_list_view::{MetaDataPanel, fade_components, register_fade};
+use super::batocera_details::BatoceraPanel;
+use super::detailed_game_list_view::{
+    MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade, show_folder_preview,
+};
 use super::i_game_list_view::{self, ComponentAnimations, IGameListView, add_child};
 use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
 use crate::app::components::text_list_component::Alignment as ListAlignment;
@@ -42,6 +45,9 @@ pub struct VideoGameListView {
 
     fades: ComponentAnimations,
     cursor_changed: Rc<Cell<bool>>,
+
+    /// Batocera's elements and per-game theme files (V10, V12).
+    batocera: BatoceraPanel,
 }
 
 impl VideoGameListView {
@@ -68,6 +74,7 @@ impl VideoGameListView {
             video_playing: false,
             fades: ComponentAnimations::new(),
             cursor_changed: Rc::new(Cell::new(false)),
+            batocera: BatoceraPanel::default(),
         };
         let size = v.basic.simple.base.size();
 
@@ -167,7 +174,7 @@ impl VideoGameListView {
         self.cursor_changed.set(false);
         let file = {
             let list = self.basic.list.borrow();
-            if list.size() == 0 || list.is_scrolling() {
+            if list.size() == 0 || is_scrolling_without_medias(list.is_scrolling()) {
                 None
             } else {
                 Some(list.get_selected().clone())
@@ -185,6 +192,12 @@ impl VideoGameListView {
                 true
             }
             Some(file) => {
+                // Batocera (V10): the game's own theme file
+                let theme = self.basic.simple.theme.clone();
+                if let Some(custom) = self.batocera.per_game_theme(&theme, self.get_name(), &file) {
+                    self.apply_theme(&custom);
+                }
+
                 {
                     let mut video = self.video.borrow_mut();
                     if !video.set_video(&file.get_video_path()) {
@@ -208,11 +221,62 @@ impl VideoGameListView {
 
                 self.md.set_values(&file);
 
+                // Batocera (V9, V12)
+                show_folder_preview(&self.md, &self.image, &file);
+                self.batocera.update(&file);
+                self.update_theme_extras_bindings(Some(&file));
+
                 false
             }
         };
 
         fade_components(&mut self.fades, fading_out);
+    }
+
+    /// `onThemeChanged` with `theme` (the view's, or a game's own theme,
+    /// V10); `mTheme` is not changed.
+    fn apply_theme(&mut self, theme: &Rc<ThemeData>) {
+        self.basic_on_theme_changed(theme);
+
+        use theme_flags::*;
+        let name = self.get_name();
+        self.thumbnail.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_thumbnail",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.marquee.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_marquee",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.image.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_image",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.video.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_video",
+            POSITION | SIZE | DELAY | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.md
+            .name
+            .borrow_mut()
+            .apply_theme(theme, name, "md_name", ALL);
+
+        self.md
+            .apply_theme(theme, name, self.basic.simple.base.size());
+
+        // Batocera (V12): the new elements of a Batocera theme
+        self.batocera
+            .on_theme_changed(theme, name, &mut self.basic.simple.base);
+
+        self.basic.simple.base.sort_children();
     }
 
     /// The metadata components (labels, values, name, description).
@@ -277,6 +341,9 @@ impl SimpleGameListView for VideoGameListView {
     fn populate_list(&mut self, files: &[FileDataRef]) {
         self.basic_populate_list(files);
     }
+    fn get_file_data_entries(&self) -> Vec<FileDataRef> {
+        self.basic_get_file_data_entries()
+    }
     fn cursor_changed_hook(&mut self) {
         if self.cursor_changed.get() {
             self.update_info_panel();
@@ -293,43 +360,7 @@ impl IGameListView for VideoGameListView {
         self.basic_on_file_changed(file, change);
     }
     fn on_theme_changed(&mut self, theme: &Rc<ThemeData>) {
-        self.basic_on_theme_changed(theme);
-
-        use theme_flags::*;
-        let name = self.get_name();
-        self.thumbnail.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_thumbnail",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.marquee.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_marquee",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.image.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_image",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.video.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_video",
-            POSITION | SIZE | DELAY | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.md
-            .name
-            .borrow_mut()
-            .apply_theme(theme, name, "md_name", ALL);
-
-        self.md
-            .apply_theme(theme, name, self.basic.simple.base.size());
-
-        self.basic.simple.base.sort_children();
+        self.apply_theme(theme);
     }
     fn set_theme(&mut self, theme: &Rc<ThemeData>) {
         self.basic.simple.theme = theme.clone();
@@ -428,6 +459,7 @@ impl GuiComponent for VideoGameListView {
         let video: ComponentRef = self.video.clone();
         self.advance_component_animations(&video, delta_time);
         self.video.borrow_mut().update(delta_time);
+        self.simple_update_long_presses(delta_time);
     }
     fn render(&mut self, parent_trans: &Transform) {
         i_game_list_view::render(self, parent_trans);

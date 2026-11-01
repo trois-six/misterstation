@@ -1,4 +1,6 @@
-//! Port of `es-app/src/views/gamelist/ISimpleGameListView.{h,cpp}`.
+//! Port of `es-app/src/views/gamelist/ISimpleGameListView.{h,cpp}`, with
+//! Batocera's game list behavior (re-implemented from Batocera's
+//! `ISimpleGameListView`, never copied).
 //!
 //! ES's class hierarchy (`IGameListView` ← `ISimpleGameListView` ←
 //! `BasicGameListView` ← `DetailedGameListView` / `VideoGameListView`, and
@@ -16,27 +18,61 @@
 //! them: the callback raises a flag and the view runs
 //! [`SimpleGameListView::cursor_changed_hook`] right after each list
 //! operation and after each child it updates or sends input to.
+//!
+//! # Batocera's buttons (N1, N2, N4, F6, F10, M21, M23, U2)
+//!
+//! | Button | Short press | Long press (500 ms) |
+//! |---|---|---|
+//! | A | launch, enter a folder, `..` goes back | game menu (save states with `GameOptionsAtNorth`) |
+//! | X | save states (game menu with `GameOptionsAtNorth`) | toggle favorite (kid mode: save states) |
+//! | Y | text filter (ES's collection edit mode: add / remove) | random game among the displayed entries |
+//! | Select | game list options | favorites only |
+//! | L3 (`leftthumb`) | save states | |
+//! | L2 / R2 (`lefttrigger`, `righttrigger`) | previous / next system, or letter with `QuickJumpLetter` | |
+//!
+//! Short presses fire on the release ([`MultiStateInput`]); a press arms a
+//! wake-up of the main loop after the hold time (`power_saver::wake_in`),
+//! so a held button needs no frames until then. The game menu, save
+//! states and media viewers are other modules' (see `hooks`): without them
+//! their buttons do nothing.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use rand::Rng;
+
+use super::game_binding::{self, GameBindingSource};
+use super::hooks::{self, MediaAction};
 use super::i_game_list_view::{self, IGameListView, add_child};
 use crate::app::collection_system_manager;
-use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
+use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
+use crate::app::file_filter_index::FilterIndexType;
+use crate::app::guis::gui_gamelist_options::GuiGamelistOptions;
+use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
+use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
+use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::multi_state_input::{HOLD_TIME, MultiStateInput};
 use crate::core::renderer;
 use crate::core::resources::font::Alignment;
 use crate::core::sound::Sound;
-use crate::core::theme_data::{ThemeData, theme_flags};
-use crate::core::{scripting, settings, window};
+use crate::core::theme_data::{BoundValue, ThemeData, theme_flags};
+use crate::core::utils::{file_system_util, string_util};
+use crate::core::{power_saver, scripting, settings, window};
 
 /// `DESCRIPTION_SCROLL_DELAY`: five secs.
 pub const DESCRIPTION_SCROLL_DELAY: i32 = 5 * 1000;
+
+/// ES's input names of Batocera's `l2`, `r2` and `l3`.
+const L2: &str = "lefttrigger";
+const R2: &str = "righttrigger";
+const L3: &str = "leftthumb";
 
 /// The data members of `IGameListView` and `ISimpleGameListView`.
 pub struct ISimpleGameListView {
@@ -49,11 +85,23 @@ pub struct ISimpleGameListView {
     pub header_text: Rc<RefCell<TextComponent>>,
     pub header_image: Rc<RefCell<ImageComponent>>,
     pub background: Rc<RefCell<ImageComponent>>,
+    /// Batocera's `mFolderPath` (V8): the `folderpath` text of the theme,
+    /// created only when the theme defines it.
+    pub folder_path: Option<Rc<RefCell<TextComponent>>>,
 
     pub theme_extras: Vec<ComponentRef>,
+    /// Whether an extra has bindings (only in a Batocera theme): the
+    /// extras are then bound to each selected game.
+    pub extras_have_bindings: bool,
 
     /// `std::stack<FileData*>`: the top is the last element.
     pub cursor_stack: Vec<FileDataRef>,
+
+    /// Batocera's `mOKButton`, `mXButton`, `mYButton`, `mSelectButton`.
+    pub ok_button: MultiStateInput,
+    pub x_button: MultiStateInput,
+    pub y_button: MultiStateInput,
+    pub select_button: MultiStateInput,
 }
 
 impl ISimpleGameListView {
@@ -67,8 +115,14 @@ impl ISimpleGameListView {
             header_text: gui_component::make(TextComponent::new()),
             header_image: gui_component::make(ImageComponent::new()),
             background: gui_component::make(ImageComponent::new()),
+            folder_path: None,
             theme_extras: Vec::new(),
+            extras_have_bindings: false,
             cursor_stack: Vec::new(),
+            ok_button: MultiStateInput::new("OK"),
+            x_button: MultiStateInput::new("x"),
+            y_button: MultiStateInput::new("y"),
+            select_button: MultiStateInput::new("select"),
         };
         // IGameListView: setSize(screen); no onSizeChanged override
         s.base.set_size_raw(crate::core::math::Vec2::new(
@@ -104,6 +158,98 @@ impl ISimpleGameListView {
         add_child(&mut s.base, s.background.clone());
         s
     }
+
+    /// Batocera's `createParentFolderData()` (V7): the `..` entry shown
+    /// first in a sub-folder, "Back to" the folder (or system) above, with
+    /// its images (the system's logo at the first level).
+    pub fn create_parent_folder_data(&self) -> FileDataRef {
+        let system = self
+            .cursor_stack
+            .last()
+            .map_or_else(|| self.root.get_system(), |top| top.get_system());
+        let folder = FileData::new(
+            FileType::Placeholder,
+            "..",
+            system.get_system_env_data(),
+            &system,
+        );
+
+        let mut dest = self.root.get_system().get_name().to_owned();
+        {
+            let mut md = folder.metadata.borrow_mut();
+            md.set("name", ". .");
+
+            if self.cursor_stack.len() > 1 {
+                let top = &self.cursor_stack[self.cursor_stack.len() - 2];
+                dest = top.get_name();
+                let tmd = top.metadata.borrow();
+                for key in ["image", "thumbnail", "marquee"] {
+                    md.set(key, tmd.get(key));
+                }
+            }
+
+            md.set("desc", format!("Back to {dest}"));
+        }
+
+        if self.cursor_stack.len() <= 1 {
+            let logo = match self.root.get_system().get_property("logo") {
+                Some(BoundValue::Path(logo)) => logo,
+                _ => String::new(),
+            };
+            if file_system_util::exists(&logo) {
+                let mut md = folder.metadata.borrow_mut();
+                md.set("image", logo.as_str());
+                md.set("marquee", logo.as_str());
+            }
+        }
+
+        folder.metadata.borrow_mut().reset_changed_flag();
+        folder
+    }
+
+    /// Whether the `..` entry is shown: in a sub-folder, with the system's
+    /// `ShowParentFolder` (V7).
+    pub fn shows_parent_folder(&self) -> bool {
+        !self.cursor_stack.is_empty() && self.root.get_system().get_show_parent_folder()
+    }
+
+    /// Batocera's `updateFolderPath()` (V8).
+    pub fn update_folder_path(&self) {
+        if let Some(folder_path) = &self.folder_path {
+            let text = self
+                .cursor_stack
+                .last()
+                .map(game_binding::bread_crumb_path)
+                .unwrap_or_default();
+            folder_path.borrow_mut().set_text(&text);
+        }
+    }
+}
+
+/// The first letter of `name` for the letter navigation (Batocera's
+/// `moveToLetter`, N3 / M21): the initial consonant of a Hangul syllable,
+/// a Hangul consonant itself, else the first character upper-cased
+/// (Unicode, F3). `None` for an empty name or a Hangul vowel.
+///
+/// Batocera bug fixed: Batocera took the first byte, so a name starting
+/// with a non-ASCII letter gave a lone UTF-8 lead byte.
+pub fn name_letter(name: &str) -> Option<String> {
+    /// The 19 initial consonants, as compatibility jamo.
+    const CHOSUNG: [char; 19] = [
+        'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ',
+        'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ',
+    ];
+    let c = name.chars().next()?;
+    let u = c as u32;
+    match u {
+        // consonants
+        0x3131..=0x314E => Some(c.to_string()),
+        // vowels: Korean supports chosung search only
+        0x314F..=0x3163 => None,
+        // syllables
+        0xAC00..=0xD7A3 => Some(CHOSUNG[((u - 0xAC00) / (28 * 21)) as usize].to_string()),
+        _ => Some(string_util::to_upper_unicode(c.encode_utf8(&mut [0; 4]))),
+    }
 }
 
 /// ISimpleGameListView's virtual functions and code (see the module
@@ -118,6 +264,8 @@ pub trait SimpleGameListView: IGameListView {
     fn get_quick_system_select_left_button(&self) -> &'static str;
     /// `populateList`.
     fn populate_list(&mut self, files: &[FileDataRef]);
+    /// Batocera's `getFileDataEntries()`: the entries shown, in order.
+    fn get_file_data_entries(&self) -> Vec<FileDataRef>;
 
     /// Runs what the list's cursor-changed callback asked for (ES calls it
     /// from inside the list). Nothing by default.
@@ -173,6 +321,26 @@ pub trait SimpleGameListView: IGameListView {
             .borrow_mut()
             .apply_theme(theme, name, "logoText", ALL);
 
+        // Batocera (V8): the folder breadcrumb, when the theme has one
+        if theme.get_element(name, "folderpath", "text").is_some() {
+            let folder_path = s.folder_path.get_or_insert_with(|| {
+                let mut t = TextComponent::new();
+                t.set_horizontal_alignment(Alignment::Center);
+                t.set_default_z_index(55.0);
+                gui_component::make(t)
+            });
+            {
+                let mut f = folder_path.borrow_mut();
+                // Batocera: a themed element is shown unless `visible` is false
+                f.set_visible(true);
+                f.apply_theme(theme, name, "folderpath", ALL);
+            }
+            add_child(&mut s.base, folder_path.clone());
+            s.update_folder_path();
+        } else if let Some(folder_path) = s.folder_path.take() {
+            s.base.remove_child(&gui_component::as_ref(&folder_path));
+        }
+
         // Remove old theme extras
         for extra in std::mem::take(&mut s.theme_extras) {
             s.base.remove_child(&extra);
@@ -183,6 +351,9 @@ pub trait SimpleGameListView: IGameListView {
         for extra in s.theme_extras.clone() {
             add_child(&mut s.base, extra);
         }
+        // Batocera (V12): extras bound to the selected game
+        // (the updater skips the extras without bindings)
+        s.extras_have_bindings = theme.is_batocera() && !s.theme_extras.is_empty();
 
         if s.header_image.borrow().has_image() {
             s.base.remove_child(&gui_component::as_ref(&s.header_text));
@@ -193,12 +364,30 @@ pub trait SimpleGameListView: IGameListView {
         }
     }
 
+    /// Batocera's `updateThemeExtrasBindings()` (V12): binds the extras to
+    /// the selected game. Nothing for a theme without bound extras.
+    fn update_theme_extras_bindings(&mut self, file: Option<&FileDataRef>) {
+        if !self.simple().extras_have_bindings {
+            return;
+        }
+        let Some(update) = hooks::bindings_updater() else {
+            return;
+        };
+        let source = GameBindingSource::new(file.cloned());
+        for extra in &self.simple().theme_extras {
+            update(extra, &source);
+        }
+    }
+
     /// `ISimpleGameListView::onFileChanged`.
     fn simple_on_file_changed(&mut self, _file: &FileDataRef, _change: FileChangeType) {
         // we could be tricky here to be efficient;
         // but this shouldn't happen very often so we'll just always repopulate
         let cursor = self.get_cursor();
-        if !cursor.is_place_holder() {
+        if game_binding::is_parent_folder_entry(&cursor) {
+            // Batocera (V7): the ".." entry of the folder shown
+            self.repopulate();
+        } else if !cursor.is_place_holder() {
             let parent = cursor.get_parent().expect("the cursor has a parent");
             self.populate_list(&parent.get_children_list_to_display());
             self.set_cursor(&cursor, false);
@@ -209,85 +398,373 @@ pub trait SimpleGameListView: IGameListView {
         }
     }
 
-    /// `ISimpleGameListView::input`.
+    /// Batocera's `repopulate()`: the folder shown, again.
+    fn repopulate(&mut self) {
+        let folder = self
+            .simple()
+            .cursor_stack
+            .last()
+            .filter(|top| top.get_type() == FileType::Folder)
+            .cloned()
+            .unwrap_or_else(|| self.simple().root.clone());
+        self.populate_list(&folder.get_children_list_to_display());
+    }
+
+    /// Batocera's `moveToFolder(folder)`: enters a folder with children.
+    fn move_to_folder(&mut self, folder: &FileDataRef) {
+        if folder.get_children().is_empty() {
+            return;
+        }
+        self.simple_mut().cursor_stack.push(folder.clone());
+        self.populate_list(&folder.get_children_list_to_display());
+        let cursor = self.get_cursor();
+        self.set_cursor(&cursor, false);
+    }
+
+    /// Back to the parent folder (`b`, or A on the `..` entry): true if
+    /// in a sub-folder.
+    fn go_back_folder(&mut self) -> bool {
+        let Some(top) = self.simple().cursor_stack.last().cloned() else {
+            return false;
+        };
+        let parent = top.get_parent().expect("a folder has a parent");
+        self.simple_mut().cursor_stack.pop();
+        self.populate_list(&parent.get_children_list_to_display());
+        self.set_cursor(&top, false);
+        Sound::get_from_theme(&self.get_theme(), self.get_name(), "back").play();
+        true
+    }
+
+    /// Batocera's `launchSelectedGame()`: A's short press.
+    fn launch_selected_game(&mut self) {
+        // Don't launch game if transition is still running
+        if view_controller::get().is_animation_playing(0) {
+            return;
+        }
+
+        let cursor = self.get_cursor();
+        if !self.simple().cursor_stack.is_empty() && game_binding::is_parent_folder_entry(&cursor) {
+            self.go_back_folder();
+        } else if cursor.get_type() == FileType::Game {
+            if hooks::save_states().is_some_and(|s| s.is_enabled(&cursor) && s.launch(&cursor)) {
+                return;
+            }
+            Sound::get_from_theme(&self.get_theme(), self.get_name(), "launch").play();
+            self.launch(&cursor);
+        } else if cursor.get_type() == FileType::Folder {
+            // it's a folder
+            self.move_to_folder(&cursor);
+        }
+    }
+
+    /// Batocera's `showGamelistOptions()`: not during a relevance search
+    /// (FIND SIMILAR GAMES).
+    fn show_gamelist_options(&mut self) {
+        let system = self.simple().root.get_system();
+        if system.get_index().borrow().has_relevancy() {
+            return;
+        }
+        Sound::get_from_theme(&self.get_theme(), self.get_name(), "menuOpen").play();
+        // its constructor reads this view through the controller
+        window::defer(move || {
+            window::push_gui(gui_component::make(GuiGamelistOptions::new(&system)));
+        });
+    }
+
+    /// Batocera's `showSelectedGameOptions()` (N2): the game menu.
+    fn show_selected_game_options(&mut self) {
+        let Some(show) = hooks::game_options() else {
+            return;
+        };
+        let cursor = self.get_cursor();
+        Sound::get_from_theme(&self.get_theme(), self.get_name(), "menuOpen").play();
+        window::defer(move || show(&cursor));
+    }
+
+    /// Batocera's `cursorHasSaveStatesEnabled()`.
+    fn cursor_has_save_states_enabled(&mut self) -> bool {
+        let cursor = self.get_cursor();
+        cursor.get_type() == FileType::Game && hooks::save_states_enabled(&cursor)
+    }
+
+    /// Batocera's `showSelectedGameSaveSnapshots()`.
+    fn show_selected_game_save_snapshots(&mut self) {
+        let cursor = self.get_cursor();
+        if cursor.get_type() != FileType::Game {
+            return;
+        }
+        if let Some(states) = hooks::save_states().filter(|s| s.is_enabled(&cursor)) {
+            Sound::get_from_theme(&self.get_theme(), self.get_name(), "menuOpen").play();
+            window::defer(move || states.show(&cursor));
+        }
+    }
+
+    /// Batocera's `showQuickSearch()` (F6): FILTER GAMES BY TEXT.
+    fn show_quick_search(&mut self) {
+        let system = self.simple().root.get_system();
+        let search_text = system.get_index().borrow().get_text_filter().to_owned();
+
+        let update_val = Rc::new(move |new_val: &str| {
+            system
+                .get_index()
+                .borrow_mut()
+                .set_text_filter(new_val, false);
+            system.update_displayed_game_count();
+            view_controller::get().reload_game_list_view_for(&system, false);
+        });
+
+        window::defer(move || {
+            window::push_gui(gui_component::make(GuiTextEditPopup::new(
+                "FILTER GAMES BY TEXT",
+                &search_text,
+                update_val,
+                false,
+            )));
+        });
+    }
+
+    /// Batocera's `toggleFavoritesFilter()` (F10): favorites only, or
+    /// every game again.
+    fn toggle_favorites_filter(&mut self) {
+        let cursor = self.get_cursor();
+        let mut system = cursor.get_system();
+        if system.is_group_child_system() {
+            system = system.get_parent_group_system();
+        }
+
+        {
+            let mut index = system.get_index().borrow_mut();
+            if index.get_filter(FilterIndexType::FavoritesFilter).is_none() {
+                index.set_filter(FilterIndexType::FavoritesFilter, &["TRUE".to_owned()]);
+            } else {
+                index.set_filter(FilterIndexType::FavoritesFilter, &[]);
+            }
+        }
+        system.update_displayed_game_count();
+
+        reload_after_input(self.id(), &self.simple().root.get_system(), &system);
+    }
+
+    /// Batocera's `moveToRandomGame()` (N4): a random entry among the
+    /// displayed ones.
+    fn move_to_random_game(&mut self) {
+        let list = self.get_file_data_entries();
+        if list.is_empty() {
+            return;
+        }
+        let target = system_data::with_urng(|rng| rng.random_range(0..list.len()));
+        self.set_cursor(&list[target], false);
+    }
+
+    /// Batocera's `getEntriesLetters()`: the first letters of the games
+    /// shown, sorted.
+    fn get_entries_letters(&self) -> Vec<String> {
+        let mut letters = BTreeSet::new();
+        for file in self.get_file_data_entries() {
+            if file.get_type() != FileType::Game {
+                continue;
+            }
+            if let Some(letter) = name_letter(&file.get_name()) {
+                letters.insert(letter);
+            }
+        }
+        letters.into_iter().collect()
+    }
+
+    /// Batocera's `moveToLetter(letter)`: the first entry of the last run
+    /// of entries starting with `letter`.
+    fn move_to_letter(&mut self, letter: &str) -> bool {
+        let files = self.get_file_data_entries();
+        let mut letter_index: Option<usize> = None;
+
+        for i in (0..files.len()).rev() {
+            let Some(check_letter) = name_letter(&files[i].get_name()) else {
+                continue;
+            };
+
+            if letter_index.is_some() && check_letter != letter {
+                break;
+            }
+
+            if check_letter == letter {
+                letter_index = Some(i);
+            }
+        }
+
+        if let Some(i) = letter_index {
+            self.set_cursor(&files[i], false);
+            return true;
+        }
+
+        false
+    }
+
+    /// Batocera's `moveToLetterByOffset(offset)` (M21): the previous or
+    /// next letter, wrapping.
+    fn move_to_letter_by_offset(&mut self, offset: i32) {
+        let letters = self.get_entries_letters();
+        if letters.is_empty() {
+            return;
+        }
+
+        let cursor = self.get_cursor();
+        // Korean supports chosung search only: a vowel starts at the first letter
+        let cur_letter = name_letter(&cursor.get_name()).unwrap_or_else(|| letters[0].clone());
+
+        if let Some(pos) = letters.iter().position(|l| *l == cur_letter) {
+            let mut index = pos as i32 + offset;
+            if index < 0 {
+                index = letters.len() as i32 - 1;
+            } else if index >= letters.len() as i32 {
+                index = 0;
+            }
+            let letter = letters[index as usize].clone();
+            self.move_to_letter(&letter);
+        }
+    }
+
+    /// The `b` button: Batocera's `goBack()`.
+    fn go_back(&mut self) {
+        if self.go_back_folder() {
+            return;
+        }
+        self.on_focus_lost();
+        let mut system_to_view = self.get_cursor().get_system();
+        if system_to_view.is_group_child_system() {
+            system_to_view = system_to_view.get_parent_group_system();
+        } else if system_to_view.is_collection() {
+            system_to_view = collection_system_manager::get_system_to_view(&system_to_view);
+        }
+        // the controller is dispatching this input to us
+        window::defer(move || {
+            view_controller::get().go_to_system_view(&system_to_view);
+        });
+    }
+
+    /// The long presses of Batocera's `ISimpleGameListView::update`, run
+    /// after the children's update.
+    fn simple_update_long_presses(&mut self, delta_time: i32) {
+        if self.simple_mut().ok_button.is_long_pressed(delta_time) {
+            if settings::get_bool("GameOptionsAtNorth") {
+                self.show_selected_game_save_snapshots();
+            } else {
+                self.show_selected_game_options();
+            }
+            return;
+        }
+
+        if self.simple_mut().select_button.is_long_pressed(delta_time) {
+            self.toggle_favorites_filter();
+            return;
+        }
+
+        if self.simple_mut().y_button.is_long_pressed(delta_time) {
+            self.move_to_random_game();
+            return;
+        }
+
+        if self.simple_mut().x_button.is_long_pressed(delta_time) {
+            let kid = ui_mode_controller::is_ui_mode_kid();
+            if kid && self.cursor_has_save_states_enabled() {
+                // U2
+                if settings::get_bool("GameOptionsAtNorth") {
+                    self.show_selected_game_options();
+                } else {
+                    self.show_selected_game_save_snapshots();
+                }
+            } else if !kid {
+                let system = self.simple().root.get_system();
+                if system.is_game_system() || system.is_group_system() {
+                    let cursor = self.get_cursor();
+                    collection_system_manager::toggle_game_in_collection(&cursor);
+                }
+            }
+        }
+    }
+
+    /// `ISimpleGameListView::input`, with Batocera's buttons (see the
+    /// module documentation).
     fn simple_input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if input.value != 0 {
-            if config.is_mapped_to("a", input) {
-                let cursor = self.get_cursor();
-                if cursor.get_type() == FileType::Game {
-                    Sound::get_from_theme(&self.get_theme(), self.get_name(), "launch").play();
-                    self.launch(&cursor);
-                } else {
-                    // it's a folder
-                    if !cursor.get_children().is_empty() {
-                        self.simple_mut().cursor_stack.push(cursor.clone());
-                        self.populate_list(&cursor.get_children_list_to_display());
-                        let cursor = self.get_cursor();
-                        self.set_cursor(&cursor, false);
-                    }
-                }
+        if self.simple_mut().ok_button.is_short_pressed(config, input) {
+            self.launch_selected_game();
+            return true;
+        }
 
-                return true;
-            } else if config.is_mapped_to("b", input) {
-                if let Some(top) = self.simple().cursor_stack.last().cloned() {
-                    let parent = top.get_parent().expect("a folder has a parent");
-                    self.populate_list(&parent.get_children_list_to_display());
-                    self.set_cursor(&top, false);
-                    self.simple_mut().cursor_stack.pop();
-                    Sound::get_from_theme(&self.get_theme(), self.get_name(), "back").play();
-                } else {
-                    self.on_focus_lost();
-                    let mut system_to_view = self.get_cursor().get_system();
-                    if system_to_view.is_collection() {
-                        system_to_view =
-                            collection_system_manager::get_system_to_view(&system_to_view);
-                    }
-                    // the controller is dispatching this input to us
-                    window::defer(move || {
-                        view_controller::get().go_to_system_view(&system_to_view);
-                    });
-                }
-
-                return true;
-            } else if config.is_mapped_like(self.get_quick_system_select_right_button(), input) {
-                if settings::get_bool("QuickSystemSelect") {
-                    self.on_focus_lost();
-                    window::defer(|| view_controller::get().go_to_next_game_list());
-                    return true;
-                }
-            } else if config.is_mapped_like(self.get_quick_system_select_left_button(), input) {
-                if settings::get_bool("QuickSystemSelect") {
-                    self.on_focus_lost();
-                    window::defer(|| view_controller::get().go_to_prev_game_list());
-                    return true;
-                }
-            } else if config.is_mapped_to("x", input) {
-                if self.simple().root.get_system().is_game_system() {
-                    // go to random system game
-                    let random_game = self.get_cursor().get_system().get_random_game();
-                    if let Some(random_game) = random_game {
-                        self.set_cursor(&random_game, false);
-                    }
-                    return true;
-                }
-            } else if config.is_mapped_to("y", input)
+        if self.simple_mut().y_button.is_short_pressed(config, input) {
+            let system = self.simple().root.get_system();
+            if collection_system_manager::is_editing()
                 && !ui_mode_controller::is_ui_mode_kid()
-                && self.simple().root.get_system().is_game_system()
+                && system.is_game_system()
             {
-                // The collection manager updates the views (this one
-                // included) through the controller: toggle right after
-                // this input. ES returns here when the toggle succeeds and
-                // fires "game-select" otherwise; the event is fired then.
-                let cursor = self.get_cursor();
-                let system_name = self.simple().root.get_system().get_name().to_owned();
-                window::defer(move || {
-                    if !collection_system_manager::toggle_game_in_collection(&cursor) {
-                        scripting::fire_event(
-                            "game-select",
-                            &[&system_name, cursor.get_path(), &cursor.get_name(), "input"],
-                        );
-                    }
-                });
+                // ES's collection edit mode (kept): Y adds or removes the game
+                self.toggle_in_edited_collection();
+            } else {
+                self.show_quick_search();
+            }
+            return true;
+        }
+
+        if self.simple_mut().x_button.is_short_pressed(config, input) {
+            if settings::get_bool("GameOptionsAtNorth") {
+                self.show_selected_game_options();
+            } else {
+                self.show_selected_game_save_snapshots();
+            }
+            return true;
+        }
+
+        if !ui_mode_controller::is_ui_mode_kid()
+            && self
+                .simple_mut()
+                .select_button
+                .is_short_pressed(config, input)
+        {
+            self.show_gamelist_options();
+            return true;
+        }
+
+        if config.is_mapped_to("a", input)
+            || config.is_mapped_to("x", input)
+            || config.is_mapped_to("y", input)
+            || config.is_mapped_to("select", input)
+        {
+            if input.value != 0 {
+                // the long press needs one frame after the hold time
+                power_saver::wake_in(HOLD_TIME);
+            }
+            return true;
+        }
+
+        if input.value != 0 {
+            if config.is_mapped_to(L3, input) {
+                self.show_selected_game_save_snapshots();
+                return true;
+            }
+
+            let quick_system_select = settings::get_bool("QuickSystemSelect");
+            let quick_jump_letter = settings::get_bool("QuickJumpLetter");
+            if config.is_mapped_to("b", input) {
+                self.go_back();
+                return true;
+            } else if (quick_system_select
+                && config.is_mapped_like(self.get_quick_system_select_right_button(), input))
+                || (!quick_jump_letter && config.is_mapped_like(R2, input))
+            {
+                self.on_focus_lost();
+                window::defer(|| view_controller::get().go_to_next_game_list());
+                return true;
+            } else if (quick_system_select
+                && config.is_mapped_like(self.get_quick_system_select_left_button(), input))
+                || (!quick_jump_letter && config.is_mapped_like(L2, input))
+            {
+                self.on_focus_lost();
+                window::defer(|| view_controller::get().go_to_prev_game_list());
+                return true;
+            } else if quick_jump_letter && config.is_mapped_like(L2, input) {
+                self.move_to_letter_by_offset(-1);
+                return true;
+            } else if quick_jump_letter && config.is_mapped_like(R2, input) {
+                self.move_to_letter_by_offset(1);
                 return true;
             }
         }
@@ -307,5 +784,154 @@ pub trait SimpleGameListView: IGameListView {
         let root = self.simple().root.clone();
         i_game_list_view::input(self, &root, config, input)
             || self.simple_input_children(config, input)
+    }
+
+    /// ES's `y` in collection edit mode: the game is added to or removed
+    /// from the collection being edited. The collection manager updates
+    /// the views (this one included) through the controller: toggle right
+    /// after this input. ES fires "game-select" when the toggle does not
+    /// happen.
+    fn toggle_in_edited_collection(&mut self) {
+        let cursor = self.get_cursor();
+        let system_name = self.simple().root.get_system().get_name().to_owned();
+        window::defer(move || {
+            if !collection_system_manager::toggle_game_in_collection(&cursor) {
+                scripting::fire_event(
+                    "game-select",
+                    &[&system_name, cursor.get_path(), &cursor.get_name(), "input"],
+                );
+            }
+        });
+    }
+
+    /// Batocera's `getHelpPrompts()`.
+    fn simple_get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        let mut prompts: Vec<HelpPrompt> = Vec::new();
+        let p = |button: &str, text: &str| (button.to_owned(), text.to_owned());
+
+        let (w, h) = (renderer::get_screen_width(), renderer::get_screen_height());
+        if h > 0 && w as f32 / h as f32 > 1.4 {
+            if settings::get_bool("QuickSystemSelect")
+                && self.get_quick_system_select_left_button() == "left"
+            {
+                prompts.push(p("left/right", "system"));
+            }
+            prompts.push(p("up/down", "choose"));
+        }
+
+        let invert_north_button = settings::get_bool("GameOptionsAtNorth");
+        let kid = ui_mode_controller::is_ui_mode_kid();
+
+        prompts.push(p("b", "back"));
+
+        if hooks::game_options().is_none() {
+            // without the game menu, A only launches
+            prompts.push(p("a", "launch"));
+        } else if invert_north_button {
+            prompts.push(p("a", "savestates (hold)"));
+        } else {
+            prompts.push(p("a", "game options (hold)"));
+        }
+
+        if !kid {
+            prompts.push(p("select", "options"));
+        }
+
+        if self.cursor_has_save_states_enabled() {
+            let first = if invert_north_button {
+                "game options"
+            } else {
+                "savestates"
+            };
+            if kid {
+                prompts.push(p("x", first));
+            } else {
+                prompts.push(p("x", &format!("{first}/favorite")));
+            }
+        } else if !kid {
+            prompts.push(p("x", "favorite"));
+        }
+
+        let system = self.simple().root.get_system();
+        if collection_system_manager::is_editing() && !kid && system.is_game_system() {
+            // ES's collection edit mode (kept)
+            prompts.push(p("y", &collection_system_manager::get_editing_collection()));
+        } else {
+            prompts.push(p("y", "search/random"));
+        }
+
+        prompts
+    }
+
+    /// Batocera's `onAction(action)` (N10): the actions of theme elements
+    /// (`action` property) and mouse clicks. True if `action` is known.
+    fn on_action(&mut self, action: &str) -> bool {
+        let media = |action: MediaAction, this: &mut Self| {
+            if let Some(view) = hooks::media_viewer() {
+                let game = this.get_cursor();
+                window::defer(move || view(&game, action));
+            }
+        };
+        match action {
+            "back" => self.go_back(),
+            "options" => self.show_gamelist_options(),
+            "gameoptions" => self.show_selected_game_options(),
+            "launch" => self.launch_selected_game(),
+            "search" => self.show_quick_search(),
+            "savestates" => self.show_selected_game_save_snapshots(),
+            "favorite" => self.toggle_favorites_filter(),
+            "random" => self.move_to_random_game(),
+            "video" => media(MediaAction::Video, self),
+            "manual" => media(MediaAction::Manual, self),
+            "map" => media(MediaAction::Map, self),
+            "medias" => media(MediaAction::Medias, self),
+            "cheevos" => media(MediaAction::Cheevos, self),
+            _ => return false,
+        }
+        true
+    }
+
+    /// Whether a watched button is held: the view needs frames (for its
+    /// long press) only then.
+    fn is_button_held(&self) -> bool {
+        let s = self.simple();
+        s.ok_button.is_held()
+            || s.x_button.is_held()
+            || s.y_button.is_held()
+            || s.select_button.is_held()
+    }
+}
+
+/// `ViewController::get()->reloadGameListView(system)` from the view of
+/// `own`: this view is busy, so it reloads once the current event ends.
+fn reload_after_input(
+    view: gui_component::ComponentId,
+    own: &SystemDataRef,
+    system: &SystemDataRef,
+) {
+    if Rc::ptr_eq(own, system) {
+        view_controller::get().request_reload_game_list_view(view, false);
+    } else {
+        let system = system.clone();
+        window::defer(move || view_controller::get().reload_game_list_view_for(&system, false));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn letters_of_names() {
+        assert_eq!(name_letter("zelda").as_deref(), Some("Z"));
+        assert_eq!(name_letter("1942").as_deref(), Some("1"));
+        assert_eq!(name_letter("élan").as_deref(), Some("É"));
+        assert_eq!(name_letter(""), None);
+        // Hangul: the initial consonant of a syllable, a consonant itself
+        assert_eq!(name_letter("한국").as_deref(), Some("ㅎ"));
+        assert_eq!(name_letter("가").as_deref(), Some("ㄱ"));
+        assert_eq!(name_letter("ㄲ").as_deref(), Some("ㄲ"));
+        // vowels: chosung search only
+        assert_eq!(name_letter("ㅏ"), None);
     }
 }

@@ -9,6 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::basic_game_list_view::{BasicGameListView, BasicGameListViewImpl};
+use super::batocera_details::{self, BatoceraPanel};
 use super::i_game_list_view::{self, ComponentAnimations, IGameListView, add_child};
 use super::i_simple_game_list_view::{
     DESCRIPTION_SCROLL_DELAY, ISimpleGameListView, SimpleGameListView,
@@ -33,7 +34,7 @@ use crate::core::resources::font::{
     Alignment, DEFAULT_LINE_SPACING, FONT_PATH_REGULAR, Font, font_size_medium, font_size_small,
 };
 use crate::core::theme_data::{ThemeData, theme_flags};
-use crate::core::window;
+use crate::core::{settings, window};
 
 /// The `md_lbl_*` elements, in `getMDLabels()` order.
 pub const LBL_ELEMENTS: [&str; 8] = [
@@ -367,6 +368,33 @@ pub fn fade_components(fades: &mut ComponentAnimations, fading_out: bool) {
     }
 }
 
+/// Whether the info panel waits for the list to stop: the list scrolls
+/// fast, and Batocera's `ScrollLoadMedias` (M8, off by default: ES) does
+/// not ask for the media during fast scrolls.
+pub fn is_scrolling_without_medias(scrolling: bool) -> bool {
+    scrolling && !settings::get_bool("ScrollLoadMedias")
+}
+
+/// Batocera's folder preview (V9) in an info panel: a folder without a
+/// description shows the games it contains, and the image of the first
+/// one having one when it has no image itself.
+pub fn show_folder_preview(
+    md: &MetaDataPanel,
+    image: &Rc<RefCell<ImageComponent>>,
+    folder: &FileDataRef,
+) {
+    if folder.get_type() != FileType::Folder {
+        return;
+    }
+    if let Some((desc, first_image)) = batocera_details::folder_preview(folder) {
+        md.description.borrow_mut().set_text(&desc);
+        md.desc_container.borrow_mut().reset();
+        if folder.get_image_path().is_empty() && !first_image.is_empty() {
+            image.borrow_mut().set_image_async(&first_image, false);
+        }
+    }
+}
+
 /// Registers `comp` in `fades`, updated through itself.
 pub(crate) fn register_fade(fades: &mut ComponentAnimations, comp: ComponentRef) {
     let id = comp.borrow().id();
@@ -385,6 +413,9 @@ pub struct DetailedGameListView {
 
     fades: ComponentAnimations,
     cursor_changed: Rc<Cell<bool>>,
+
+    /// Batocera's elements and per-game theme files (V10, V12).
+    batocera: BatoceraPanel,
 }
 
 impl DetailedGameListView {
@@ -398,6 +429,7 @@ impl DetailedGameListView {
             md: MetaDataPanel::new(),
             fades: ComponentAnimations::new(),
             cursor_changed: Rc::new(Cell::new(false)),
+            batocera: BatoceraPanel::default(),
         };
         let size = v.basic.simple.base.size();
 
@@ -488,7 +520,7 @@ impl DetailedGameListView {
         self.cursor_changed.set(false);
         let file = {
             let list = self.basic.list.borrow();
-            if list.size() == 0 || list.is_scrolling() {
+            if list.size() == 0 || is_scrolling_without_medias(list.is_scrolling()) {
                 None
             } else {
                 Some(list.get_selected().clone())
@@ -502,6 +534,12 @@ impl DetailedGameListView {
                 true
             }
             Some(file) => {
+                // Batocera (V10): the game's own theme file
+                let theme = self.basic.simple.theme.clone();
+                if let Some(custom) = self.batocera.per_game_theme(&theme, self.get_name(), &file) {
+                    self.apply_theme(&custom);
+                }
+
                 self.thumbnail
                     .borrow_mut()
                     .set_image_async(&file.get_thumbnail_path(), false);
@@ -513,11 +551,61 @@ impl DetailedGameListView {
                     .set_image_async(&file.get_marquee_path(), false);
                 self.md.set_values(&file);
 
+                // Batocera (V9, V12)
+                show_folder_preview(&self.md, &self.image, &file);
+                self.batocera.update(&file);
+                self.update_theme_extras_bindings(Some(&file));
+
                 false
             }
         };
 
         fade_components(&mut self.fades, fading_out);
+    }
+
+    /// `onThemeChanged` with `theme` (the view's, or a game's own theme,
+    /// V10); `mTheme` is not changed.
+    fn apply_theme(&mut self, theme: &Rc<ThemeData>) {
+        self.basic_on_theme_changed(theme);
+
+        use theme_flags::*;
+        let name = self.get_name();
+        self.thumbnail.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_thumbnail",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.marquee.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_marquee",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.image.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_image",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.md
+            .name
+            .borrow_mut()
+            .apply_theme(theme, name, "md_name", ALL);
+
+        self.md
+            .apply_theme(theme, name, self.basic.simple.base.size());
+
+        // Batocera (V12): the new elements of a Batocera theme
+        self.batocera
+            .on_theme_changed(theme, name, &mut self.basic.simple.base);
+
+        self.basic.simple.base.sort_children();
+    }
+
+    /// Batocera's elements (V12).
+    pub fn batocera(&self) -> &BatoceraPanel {
+        &self.batocera
     }
 
     /// The metadata components (labels, values, name, description).
@@ -571,6 +659,9 @@ impl SimpleGameListView for DetailedGameListView {
     fn populate_list(&mut self, files: &[FileDataRef]) {
         self.basic_populate_list(files);
     }
+    fn get_file_data_entries(&self) -> Vec<FileDataRef> {
+        self.basic_get_file_data_entries()
+    }
     fn cursor_changed_hook(&mut self) {
         if self.cursor_changed.get() {
             self.update_info_panel();
@@ -587,37 +678,7 @@ impl IGameListView for DetailedGameListView {
         self.basic_on_file_changed(file, change);
     }
     fn on_theme_changed(&mut self, theme: &Rc<ThemeData>) {
-        self.basic_on_theme_changed(theme);
-
-        use theme_flags::*;
-        let name = self.get_name();
-        self.thumbnail.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_thumbnail",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.marquee.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_marquee",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.image.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_image",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.md
-            .name
-            .borrow_mut()
-            .apply_theme(theme, name, "md_name", ALL);
-
-        self.md
-            .apply_theme(theme, name, self.basic.simple.base.size());
-
-        self.basic.simple.base.sort_children();
+        self.apply_theme(theme);
     }
     fn set_theme(&mut self, theme: &Rc<ThemeData>) {
         self.basic.simple.theme = theme.clone();
@@ -675,6 +736,7 @@ impl GuiComponent for DetailedGameListView {
     fn update(&mut self, delta_time: i32) {
         self.basic.simple.base.update_self(delta_time);
         self.simple_update_children(delta_time);
+        self.simple_update_long_presses(delta_time);
     }
     fn render(&mut self, parent_trans: &Transform) {
         i_game_list_view::render(self, parent_trans);
@@ -752,6 +814,91 @@ mod tests {
         // the fields of the new game are all set, defaults included
         assert_eq!(text(&v.md.publisher), "unknown");
         v.input(&keyboard(), key("down", 0));
+    }
+
+    #[test]
+    fn folder_preview_without_description() {
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./sub/d.nes</path><name>Delta</name>\
+             <image>./d.png</image></game></gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "sub/c.nes", "sub/d.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        let sub = s.get_root_folder().get_children()[1].clone();
+        assert_eq!(sub.get_type(), FileType::Folder);
+        v.set_cursor(&sub, false);
+        // V9: the games of the folder, and the first image
+        assert_eq!(
+            text(&v.md.description),
+            "This folder contains 2 games, including: \n- c\n- Delta"
+        );
+        // a game shows its own description again
+        let a = s.get_root_folder().get_children()[0].clone();
+        v.set_cursor(&a, false);
+        assert_eq!(text(&v.md.description), "");
+    }
+
+    #[test]
+    fn batocera_theme_elements_and_per_game_theme() {
+        let env = setup();
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"detailed\">\
+             <text name=\"md_gametime\"><pos>0.1 0.1</pos></text>\
+             <text name=\"md_lbl_gametime\"><pos>0 0.1</pos></text>\
+             <image name=\"md_favorite\"><pos>0.5 0.5</pos><size>0.1 0.1</size></image>\
+             <image name=\"md_notfavorite\"><pos>0.5 0.5</pos><size>0.1 0.1</size></image>\
+             <gameextras name=\"gameextras\"><path>./extras</path></gameextras>\
+             </view></theme>",
+        );
+        env.write(
+            "nes/extras/a.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"detailed\">\
+             <text name=\"pergame\" extra=\"true\"><text>Alpha!</text></text>\
+             </view></theme>",
+        );
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>Alpha</name>\
+             <favorite>true</favorite><gametime>3720</gametime></game></gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        assert!(s.get_theme().is_batocera());
+        let mut v = view(&s);
+        // the elements of the theme, and nothing else
+        assert_eq!(v.batocera().components().len(), 4);
+
+        let children = s.get_root_folder().get_children().clone();
+        v.set_cursor(&children[1], false);
+        let extras = v.basic.simple.theme_extras.len();
+        v.set_cursor(&children[0], false);
+        // V10: a.xml adds its extra for Alpha only
+        assert_eq!(v.basic.simple.theme_extras.len(), extras + 1);
+        let texts: Vec<String> = v
+            .batocera()
+            .components()
+            .iter()
+            .map(|c| c.borrow().get_value())
+            .collect();
+        assert!(texts.iter().any(|t| t == "1 h 2 mn"), "{texts:?}");
+        let visible: Vec<bool> = v
+            .batocera()
+            .components()
+            .iter()
+            .map(|c| c.borrow().is_visible())
+            .collect();
+        // md_favorite shown, md_notfavorite hidden
+        assert_eq!(visible[0..2], [true, false]);
+
+        v.set_cursor(&children[1], false);
+        assert_eq!(v.basic.simple.theme_extras.len(), extras);
+        // the view's theme is kept
+        assert!(Rc::ptr_eq(&v.get_theme(), &s.get_theme()));
     }
 
     #[test]

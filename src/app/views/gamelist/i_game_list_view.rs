@@ -31,20 +31,17 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::app::file_data::{FileChangeType, FileDataRef};
-use crate::app::guis::gui_gamelist_options::GuiGamelistOptions;
-use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
 use crate::core::animations::{Animation, AnimationController, FinishedCallback};
 use crate::core::backend::keycodes::SDLK_r;
 use crate::core::backend::keymod;
-use crate::core::gui_component::{self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase};
+use crate::core::gui_component::{ComponentId, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
 use crate::core::math::{self, Transform, Vec2i};
 use crate::core::renderer;
-use crate::core::sound::Sound;
 use crate::core::theme_data::ThemeData;
-use crate::core::{input_manager, settings, window};
+use crate::core::{input_manager, settings};
 
 /// `class IGameListView : public GuiComponent`: the pure virtual interface
 /// plus `setTheme` / `getTheme`.
@@ -74,28 +71,18 @@ pub type IGameListViewRef = Rc<RefCell<dyn IGameListView>>;
 /// `GuiComponent::input(config, input)`: returns true if the input was
 /// consumed; the caller then runs the children (see [`input_children`]).
 ///
-/// ES pushes `GuiGamelistOptions` here; its constructor reads this view
-/// through the controller, so it is created right after this input.
+/// ES opens `GuiGamelistOptions` on `select` here; with Batocera's
+/// buttons, `select` is the game list's own (`ISimpleGameListView`: a
+/// short press opens the options, a long press shows the favorites only),
+/// so it never reaches this function.
 pub fn input<V: IGameListView + ?Sized>(
     view: &mut V,
-    root: &FileDataRef,
+    _root: &FileDataRef,
     config: &InputConfig,
     input: Input,
 ) -> bool {
-    // select to open GuiGamelistOptions
-    if !ui_mode_controller::is_ui_mode_kid()
-        && config.is_mapped_to("select", input)
-        && input.value != 0
-    {
-        Sound::get_from_theme(&view.get_theme(), view.get_name(), "menuOpen").play();
-        let system = root.get_system();
-        window::defer(move || {
-            window::push_gui(gui_component::make(GuiGamelistOptions::new(&system)));
-        });
-        return true;
-
-        // Ctrl-R to reload a view when debugging
-    } else if settings::get_bool("Debug")
+    // Ctrl-R to reload a view when debugging
+    if settings::get_bool("Debug")
         && config.get_device_id() == DEVICE_KEYBOARD
         && (input_manager::get_mod_state() & (keymod::LCTRL | keymod::RCTRL)) != 0
         && input.id == SDLK_r
@@ -266,7 +253,7 @@ mod tests {
 
     use super::*;
     use crate::core::animations::LambdaAnimation;
-    use crate::core::gui_component::BasicComponent;
+    use crate::core::gui_component::{self, BasicComponent};
 
     #[test]
     fn add_child_moves_an_existing_child_to_the_end() {

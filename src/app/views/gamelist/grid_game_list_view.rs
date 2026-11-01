@@ -6,15 +6,16 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use super::detailed_game_list_view::{MetaDataPanel, fade_components, register_fade};
+use super::batocera_details::BatoceraPanel;
+use super::detailed_game_list_view::{
+    MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade, show_folder_preview,
+};
 use super::i_game_list_view::{
     self, ComponentAnimations, IGameListView, add_child, input_children,
 };
 use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
 use super::video_game_list_view::on_screen;
-use crate::app::collection_system_manager;
 use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
-use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
 use crate::core::components::i_list::IListComponent;
 use crate::core::components::image_component::ImageComponent;
@@ -28,7 +29,7 @@ use crate::core::math::{Transform, Vec3};
 use crate::core::renderer;
 use crate::core::theme_data::{ThemeData, theme_flags};
 use crate::core::video::{self, VideoUse};
-use crate::core::{settings, window};
+use crate::core::window;
 
 /// `ImageGridComponent<FileData*>`.
 pub type FileGrid = ImageGridComponent<FileDataRef>;
@@ -47,6 +48,9 @@ pub struct GridGameListView {
 
     fades: ComponentAnimations,
     cursor_changed: Rc<Cell<bool>>,
+
+    /// Batocera's elements (V12).
+    batocera: BatoceraPanel,
 }
 
 impl GridGameListView {
@@ -69,6 +73,7 @@ impl GridGameListView {
             md: MetaDataPanel::new(),
             fades: ComponentAnimations::new(),
             cursor_changed: Rc::new(Cell::new(false)),
+            batocera: BatoceraPanel::default(),
         };
         let size = v.simple.base.size();
 
@@ -169,7 +174,7 @@ impl GridGameListView {
         self.cursor_changed.set(false);
         let file = {
             let grid = self.grid.borrow();
-            if grid.size() == 0 || grid.is_scrolling() {
+            if grid.size() == 0 || is_scrolling_without_medias(grid.is_scrolling()) {
                 None
             } else {
                 Some(grid.get_selected().clone())
@@ -206,6 +211,11 @@ impl GridGameListView {
                     .set_image_async(&file.get_image_path(), false);
 
                 self.md.set_values(&file);
+
+                // Batocera (V9, V12)
+                show_folder_preview(&self.md, &self.image, &file);
+                self.batocera.update(&file);
+                self.update_theme_extras_bindings(Some(&file));
 
                 false
             }
@@ -261,6 +271,15 @@ impl SimpleGameListView for GridGameListView {
     }
     fn get_quick_system_select_left_button(&self) -> &'static str {
         "leftshoulder"
+    }
+    fn get_file_data_entries(&self) -> Vec<FileDataRef> {
+        self.grid
+            .borrow()
+            .ilist()
+            .entries
+            .iter()
+            .map(|e| e.object.clone())
+            .collect()
     }
     fn populate_list(&mut self, files: &[FileDataRef]) {
         self.grid.borrow_mut().clear();
@@ -326,6 +345,10 @@ impl IGameListView for GridGameListView {
         );
 
         self.md.apply_theme(theme, name, self.simple.base.size());
+
+        // Batocera (V12): the new elements of a Batocera theme
+        self.batocera
+            .on_theme_changed(theme, name, &mut self.simple.base);
 
         // Repopulate list in case new theme is displaying a different image.  Preserve selection.
         let file = self.grid.borrow().get_selected().clone();
@@ -469,31 +492,14 @@ impl GuiComponent for GridGameListView {
         let video: ComponentRef = self.video.clone();
         self.advance_component_animations(&video, delta_time);
         self.video.borrow_mut().update(delta_time);
+        self.simple_update_long_presses(delta_time);
     }
     fn render(&mut self, parent_trans: &Transform) {
         i_game_list_view::render(self, parent_trans);
     }
+    /// Batocera's (`ISimpleGameListView::getHelpPrompts`).
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        let mut prompts: Vec<HelpPrompt> = Vec::new();
-
-        if settings::get_bool("QuickSystemSelect") {
-            prompts.push(("lr".to_owned(), "system".to_owned()));
-        }
-        prompts.push(("up/down/left/right".to_owned(), "choose".to_owned()));
-        prompts.push(("a".to_owned(), "launch".to_owned()));
-        prompts.push(("b".to_owned(), "back".to_owned()));
-        if !ui_mode_controller::is_ui_mode_kid() {
-            prompts.push(("select".to_owned(), "options".to_owned()));
-        }
-        let system = self.simple.root.get_system();
-        if system.is_game_system() {
-            prompts.push(("x".to_owned(), "random".to_owned()));
-        }
-        if system.is_game_system() && !ui_mode_controller::is_ui_mode_kid() {
-            let prompt = collection_system_manager::get_editing_collection();
-            prompts.push(("y".to_owned(), prompt));
-        }
-        prompts
+        self.simple_get_help_prompts()
     }
     fn get_help_style(&mut self) -> HelpStyle {
         i_game_list_view::get_help_style(&self.simple.theme, self.get_name())
