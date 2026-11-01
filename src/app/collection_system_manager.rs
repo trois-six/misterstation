@@ -396,17 +396,6 @@ pub fn save_custom_collection(sys: &SystemDataRef) -> bool {
 
     if sys_data.needs_save {
         let abs_collection_fn = get_custom_collection_config_path(name);
-        let mut config_file = match std::fs::File::create(&abs_collection_fn) {
-            Ok(f) => f,
-            Err(e) => {
-                let err_no = e.raw_os_error().unwrap_or(0);
-                log::error!(
-                    "Failed to create file, collection not created: {abs_collection_fn}: {} ({err_no})",
-                    strerror(err_no)
-                );
-                return false;
-            }
-        };
         // ES iterates getChildrenByFilename(), an unordered_map; the same
         // keys are written here in the order of the children list
         let mut text = String::new();
@@ -415,8 +404,18 @@ pub fn save_custom_collection(sys: &SystemDataRef) -> bool {
             text += &path;
             text.push('\n');
         }
-        // ES ignores write errors on the opened stream
-        let _ = std::io::Write::write_all(&mut config_file, text.as_bytes());
+        // ES bug fixed: ES truncates the file in place (a power cut during
+        // the save loses the collection) and ignores write errors; the file
+        // is replaced atomically, and a failed write is reported like a
+        // failed open
+        if let Err(e) = file_system_util::write_file_atomic(&abs_collection_fn, text.as_bytes()) {
+            let err_no = e.raw_os_error().unwrap_or(0);
+            log::error!(
+                "Failed to create file, collection not created: {abs_collection_fn}: {} ({err_no})",
+                strerror(err_no)
+            );
+            return false;
+        }
     }
     true
 }
@@ -696,9 +695,18 @@ pub fn delete_collection_files(file: &FileDataRef) {
                 .get(&key)
                 .cloned();
             if let Some(collection_entry) = found {
-                // ES quirk: needsSave is set on the copy in allCollections,
-                // never on the collection itself
                 sys_data.needs_save = true;
+                // ES bug fixed: ES sets needsSave on its copy in
+                // allCollections only, so the custom collection file kept
+                // the deleted game; it is set on the collection itself
+                let name = sys_data.system.get_name().to_owned();
+                with(|s| {
+                    if let Some(data) = s.custom_collection_systems_data.get_mut(&name)
+                        && Rc::ptr_eq(&data.system, &sys_data.system)
+                    {
+                        data.needs_save = true;
+                    }
+                });
                 let system_view_to_update = get_system_to_view(&sys_data.system);
                 views::get_game_list_view(&system_view_to_update)
                     .borrow_mut()
@@ -1614,12 +1622,18 @@ fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
     sys_data.is_populated = true;
 }
 
-/// The lines `std::getline` reads: split on `\n` (a `\r` is kept), no
-/// empty line after a final newline.
+/// The lines `std::getline` reads: split on `\n`, no empty line after a
+/// final newline.
+///
+/// ES bug fixed: `getline` keeps the `\r` of a file with CRLF line endings
+/// (edited on Windows, on the SD card), so no entry matched, and the next
+/// save rewrote the file from the empty collection: all its entries were
+/// lost. One trailing `\r` is removed from each line (not a full trim:
+/// paths may really begin or end with spaces).
 fn getlines(input: &[u8]) -> Vec<String> {
     let mut lines: Vec<String> = input
         .split(|&c| c == b'\n')
-        .map(|l| String::from_utf8_lossy(l).into_owned())
+        .map(|l| String::from_utf8_lossy(l.strip_suffix(b"\r").unwrap_or(l)).into_owned())
         .collect();
     if input.is_empty() || input.ends_with(b"\n") {
         lines.pop();

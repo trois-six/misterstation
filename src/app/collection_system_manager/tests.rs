@@ -1016,8 +1016,14 @@ fn deleting_a_game_removes_it_from_the_collections() {
     assert!(log.contains(&"view all: remove A".to_owned()));
     // bundled: removed through the bundle's view
     assert!(log.contains(&"view collections: remove A".to_owned()));
-    // ES quirk: needsSave is set on a copy
-    assert!(!custom("mine").needs_save);
+    // ES bug fixed: needsSave is set on the collection (ES: on a copy),
+    // so the file loses the deleted game when saved
+    assert!(custom("mine").needs_save);
+    deinit();
+    assert_eq!(
+        fs::read_to_string(get_custom_collection_config_path("mine")).unwrap(),
+        format!("{dir}/B.nes\n")
+    );
 }
 
 #[test]
@@ -1055,6 +1061,8 @@ fn getlines_like_std_getline() {
     assert!(getlines(b"").is_empty());
     assert_eq!(getlines(b"a\nb"), ["a", "b"]);
     assert_eq!(getlines(b"a\n\nb\n"), ["a", "", "b"]);
-    assert_eq!(getlines(b"a\r\n"), ["a\r"]);
+    // ES bug fixed: one trailing \r is removed (CRLF files), nothing else
+    assert_eq!(getlines(b"a\r\n"), ["a"]);
+    assert_eq!(getlines(b"a\r\r\n b \r\nc\r"), ["a\r", " b ", "c"]);
     assert_eq!(getlines(b"\n"), [""]);
 }
