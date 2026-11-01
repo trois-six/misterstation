@@ -4,7 +4,7 @@ title: Core GUIs (message box, text edit popup, device detection, input configur
 description: How ES's GuiMsgBox, GuiTextEditPopup, GuiDetectDevice and GuiInputConfig map to MiSTerStation's Rust modules, with the ownership design, preserved quirks and deliberate differences.
 tags: [porting, es-core, guis, input, es_input.cfg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T22:15:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:30:00Z }
 sources:
   - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp, title: GuiMsgBox.cpp }
   - { id: es-textedit-popup, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiTextEditPopup.cpp, title: GuiTextEditPopup.cpp }
@@ -85,11 +85,15 @@ Accessors used by tests and callers: `GuiMsgBox::{buttons, msg}`,
   (`getInputConfigByDevice`), which is what `Window::input` hands out;
   identity checks compare pointers like ES.
 
+## ES bugs fixed
+
+| ES | Symptom | Fix |
+|---|---|---|
+| `GuiMsgBox` constructor (`GuiMsgBox.cpp:23`) | the second button gets `name3` as help text: with three buttons its help prompt names the third button's action[^es-msgbox] | `name2`; with two buttons the prompt is unchanged (ES's empty help text fell back to the button text, the help bar upper-cases both) |
+| `GuiMsgBox::input`, unconfigured-keyboard case | calls `mAcceleratorFunc` unchecked, throwing `std::bad_function_call` (crash) when no button is OK / NO | nothing happens (the input is still consumed) |
+
 ## ES quirks kept
 
-* `GuiMsgBox`: the second button's help text is `name3`, not
-  `name2`[^es-msgbox]; with two buttons it is empty, so the help prompt
-  shows the button text.
 * `GuiMsgBox`: the "unconfigured keyboard" special case accepts RETURN,
   ESCAPE and SPACE presses without checking the input type.
 * `GuiInputConfig::error` ignores its message and always shows
@@ -115,9 +119,6 @@ Accessors used by tests and callers: `GuiMsgBox::{buttons, msg}`,
 
 ## Deliberate differences
 
-* `GuiMsgBox`: ES calls `mAcceleratorFunc` unchecked in the
-  unconfigured-keyboard case, throwing `std::bad_function_call` when no
-  button is OK / NO; here nothing happens (the input is still consumed).
 * `mSkipAxis` is uninitialized in ES; it starts `false`.
 * `GuiDetectDevice`: the fade color `(unsigned char)(t * 255)` goes
   through `i32` then `u8` (wrapping like ES's targets) for the

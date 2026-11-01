@@ -86,10 +86,13 @@ impl GuiMsgBox {
             Some(delete_me_and_call(id, func1)),
         ))];
         if !name2.is_empty() {
-            // ES quirk: the second button's help text is name3, not name2
+            // ES bug fixed: ES passes name3 as the second button's help
+            // text, so with three buttons its help prompt names the third
+            // button's action (with two, the empty text fell back to the
+            // button text, which shows the same as name2)
             buttons.push(gui_component::make(ButtonComponent::new(
                 name2,
-                name3,
+                name2,
                 Some(delete_me_and_call(id, func2)),
             )));
         }
@@ -466,13 +469,19 @@ mod tests {
             gui.get_help_prompts(),
             [p("a", "YES"), p("up/down/left/right", "choose")]
         );
-        // ES quirk: the second button's help text is the third name
+        // ES bug fixed: the second button's help text is its own name (ES:
+        // the third one, "MAYBE")
+        gui.button_grid.borrow_mut().move_cursor(Vec2i::new(1, 0));
+        assert_eq!(
+            gui.get_help_prompts(),
+            [p("a", "NO"), p("up/down/left/right", "choose")]
+        );
         gui.button_grid.borrow_mut().move_cursor(Vec2i::new(1, 0));
         assert_eq!(
             gui.get_help_prompts(),
             [p("a", "MAYBE"), p("up/down/left/right", "choose")]
         );
-        // with two buttons it is empty: the prompt falls back to the text
+        // with two buttons, the same as ES's fallback to the button text
         let two = GuiMsgBox::new_ex("SHORT", "YES", None, "NO", None, "", None);
         two.button_grid.borrow_mut().move_cursor(Vec2i::new(1, 0));
         let mut two = two;
