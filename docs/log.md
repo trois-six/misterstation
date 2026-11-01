@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Creation**: Added the [Batocera system view and view controller notes](/porting/batocera-views.md) (`TransitionStyle` defaults to `auto`, `StartupSystem` to `lastsystem`) and the [Batocera game list views notes](/porting/batocera-gamelist.md).
 * **Update**: [Main menu notes](/porting/app-guis-menu.md): Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features), costs and the main menu screen comparison.
 * **Update**: [Gamelist and scraper menus notes](/porting/app-guis-gamelist.md): Batocera's game menu, list options, filter dimensions and dynamic collection editor, metadata editor rows and media browsers, per-game and per-system options; the unset release date fix.
 * **Creation**: Added the [native MiSTer updater notes](/porting/mister-system-update.md); the DE10-Nano build uses `--features mister-linux-update` ([Development](/development.md), [Quickstart](/quickstart.md), [Architecture](/ARCHITECTURE.md)).
