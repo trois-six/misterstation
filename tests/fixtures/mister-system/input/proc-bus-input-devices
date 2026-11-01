@@ -1,0 +1,82 @@
+I: Bus=0003 Vendor=046d Product=c31c Version=0110
+N: Name="Logitech USB Keyboard"
+P: Phys=usb-ffb40000.usb-1.1/input0
+S: Sysfs=/devices/platform/soc/ffb40000.usb/usb1/1-1/1-1.1/1-1.1:1.0/0003:046D:C31C.0001/input/input0
+U: Uniq=
+H: Handlers=sysrq kbd leds event0 
+B: PROP=0
+B: EV=120013
+B: KEY=1000000000007 ff9f207ac14057ff febeffdfffefffff fffffffffffffffe
+B: MSC=10
+B: LED=7
+
+I: Bus=0003 Vendor=045e Product=028e Version=0114
+N: Name="Microsoft X-Box 360 pad"
+P: Phys=usb-ffb40000.usb-1.2/input0
+S: Sysfs=/devices/platform/soc/ffb40000.usb/usb1/1-1/1-1.2/1-1.2:1.0/input/input2
+U: Uniq=
+H: Handlers=event2 js0 
+B: PROP=0
+B: EV=20000b
+B: KEY=7cdb000000000000 0 0 0 0
+B: ABS=3003f
+B: FF=107030000 0
+
+I: Bus=0003 Vendor=054c Product=09cc Version=8111
+N: Name="Sony Interactive Entertainment Wireless Controller Touchpad"
+P: Phys=usb-ffb40000.usb-1.3/input3
+S: Sysfs=/devices/platform/soc/ffb40000.usb/usb1/1-1/1-1.3/1-1.3:1.3/0003:054C:09CC.0003/input/input5
+U: Uniq=a4:ae:12:34:56:78
+H: Handlers=mouse0 event5 
+B: PROP=5
+B: EV=b
+B: KEY=2420 0 10000 0 0 0 0 0 0 0 0
+B: ABS=2608000 3
+
+I: Bus=0003 Vendor=054c Product=09cc Version=8111
+N: Name="Sony Interactive Entertainment Wireless Controller Motion Sensors"
+P: Phys=usb-ffb40000.usb-1.3/input3
+S: Sysfs=/devices/platform/soc/ffb40000.usb/usb1/1-1/1-1.3/1-1.3:1.3/0003:054C:09CC.0003/input/input4
+U: Uniq=a4:ae:12:34:56:78
+H: Handlers=event4 
+B: PROP=40
+B: EV=19
+B: ABS=3f
+B: MSC=20
+
+I: Bus=0003 Vendor=054c Product=09cc Version=8111
+N: Name="Sony Interactive Entertainment Wireless Controller"
+P: Phys=usb-ffb40000.usb-1.3/input3
+S: Sysfs=/devices/platform/soc/ffb40000.usb/usb1/1-1/1-1.3/1-1.3:1.3/0003:054C:09CC.0003/input/input3
+U: Uniq=a4:ae:12:34:56:78
+H: Handlers=event3 js1 
+B: PROP=0
+B: EV=20000b
+B: KEY=7fdb000000000000 0 0 0 0
+B: ABS=3003f
+B: FF=107030000 0
+
+I: Bus=0003 Vendor=2341 Product=8036 Version=0101
+N: Name="Arduino LLC Arduino Leonardo"
+P: Phys=usb-ffb40000.usb-1.4/input2
+S: Sysfs=/devices/platform/soc/ffb40000.usb/usb1/1-1/1-1.4/1-1.4:1.2/0003:2341:8036.0004/input/input6
+U: Uniq=RZordPsGun 1:A
+H: Handlers=event6 js2 
+B: PROP=0
+B: EV=1b
+B: KEY=ffff 0 0 0 0 0 0 0 0 0
+B: ABS=3
+B: MSC=10
+
+I: Bus=0005 Vendor=2dc8 Product=6101 Version=0001
+N: Name="8BitDo SN30 Pro"
+P: Phys=b8:27:eb:00:11:22
+S: Sysfs=/devices/virtual/misc/uhid/0005:2DC8:6101.0005/input/input7
+U: Uniq=e4:17:d8:aa:bb:cc
+H: Handlers=event7 js3 
+B: PROP=0
+B: EV=10001b
+B: KEY=7fff000000000000 0 0 0 0
+B: ABS=3003f
+B: MSC=10
+

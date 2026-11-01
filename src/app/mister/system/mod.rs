@@ -22,6 +22,9 @@
 //!   uptime, display...), read on demand.
 //! * [`ini`]: `MiSTer.ini` as Main_MiSTer parses it (`cfg.cpp`), with its
 //!   option table and the alternative INI files; read-only for now.
+//! * [`input_map`]: controller mappings shared with Main_MiSTer (its
+//!   binary `config/inputs/*.map` files, device ids, conversion from and
+//!   to ES input configurations).
 //! * [`net`]: network status (interfaces, addresses, link state, gateway,
 //!   DNS) and a netlink listener for change events, opened only while a
 //!   network menu is open.
@@ -37,6 +40,7 @@ pub mod atomic;
 pub mod cifs;
 pub mod info;
 pub mod ini;
+pub mod input_map;
 pub mod net;
 pub mod persist;
 pub mod root_rw;
