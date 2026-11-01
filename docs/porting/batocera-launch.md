@@ -1,0 +1,350 @@
+---
+type: Porting Notes
+title: "Batocera file data and launch: languages, game lists, local art, emulators and cores, launch placeholders, startup game"
+description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
+tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:00:00Z }
+sources:
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: theme, resource: /porting/batocera-theme.md, title: "Batocera theme dialect" }
+  - { id: batocera-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: "Batocera FileData.cpp" }
+  - { id: batocera-langparser, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/LangParser.cpp, title: "Batocera LangParser.cpp" }
+  - { id: batocera-systemdata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemData.cpp, title: "Batocera SystemData.cpp" }
+  - { id: batocera-input, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputManager.cpp, title: "Batocera InputManager.cpp" }
+  - { id: batocera-main, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/main.cpp, title: "Batocera main.cpp" }
+  - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: "EmulationStation FileData.cpp" }
+---
+
+# Batocera file data and launch
+
+Wave 1 of the Batocera features[^features], "file data and launch":
+re-implemented from Batocera's behavior[^batocera-filedata], with
+Batocera's behavior as the default and no switch back to ES's[^decisions].
+ES's files (`es_systems.cfg`, `gamelist.xml`, `es_settings.cfg`) stay
+compatible.
+
+| Item | Rust |
+|---|---|
+| D8 languages and regions from file names | `app::lang_parser` (new), `FileData::detect_language_and_region` |
+| D9 per-game emulator and core | `FileData::{get_emulator, get_core, set_emulator, set_core, get_configuration_name, get_current_game_setting}` |
+| D10 play time | `FileData::add_game_time`, called by `launch_game` |
+| D12 extended local art | `FileData::{get_thumbnail_path, get_image_path, get_video_path, get_marquee_path}` |
+| E1 several emulators and cores per system | `file_data::{EmulatorData, CoreData, emulators_of, default_emulator, default_core, system_emulator, system_core, emulator_command, is_extension_compatible_in}` |
+| E6 option delivery (RetroArch) | `file_data::launch_options` |
+| E7 launch placeholders | `file_data::expand_command`, `FileData::launch_command` |
+| E8 launch error popup | `FileData::launch_game`, `get_message_from_exit_code` |
+| E9 statistics only after a clean exit | `FileData::launch_game` |
+| E10 launch a game at startup | `FileData::{set_startup_game, is_startup_game}`, `file_data::clear_startup_game`, `es_main::{startup_game, launch_startup_game}`, `mister::launcher::{prepare_startup, launch_startup_game}` |
+| E11 around a launch | `FileData::launch_game` (see below) |
+| E12 controllers handed to emulators | `file_data::controllers` |
+| E13 launch splash | `FileData::show_launch_splash` |
+| F4 favorites on top, F5 folders first, F13 hidden games, V6 folder modes | `FileData::get_children_list_to_display`, `file_data::DisplayOptions` |
+| V5 file names instead of names | `FileData::get_name` |
+| G-3 multi-file and directory games deleted whole | `FileData::{has_content_files, get_content_files, delete_game_files}` |
+| MiSTer core choice | `mister::launcher::{core_rbf, plan_with_core, Launcher::prepare_with_core, Launcher::launch_with_core}` |
+| Theme environment | `es_main::{install_theme_environment, theme_arch_of}`, `ScreenOwner::output_size` |
+
+# D8: languages and regions (`app::lang_parser`)
+
+* `LangInfo::parse(rom, system)`: every `(...)`, `[...]` and `_..._` group
+  of the lower-cased file name is split on `_`, `,` and spaces, each word
+  looked up in Batocera's table (`usa` gives `en` / `us`, `europe` gives
+  the region `eu`, `fr` gives `fr` / `eu`, `j` gives `jp` / `jp`...)[^batocera-langparser].
+  A hard region (`usa`, `europe`, `japan`, `brazil`, `korea` and their
+  short forms) replaces a soft one; between two hard regions the one of
+  the system language (`Language`, `fr_FR`) wins. `T-` clears the
+  languages found before (a translation replacing the original), `T+` is
+  ignored.
+* Arcade and Neo Geo sets use their MAME name when it has a `(`.
+* Defaults when nothing is tagged: Japanese systems (`pc88`, `pc98`,
+  `pcenginecd`, `pcfx`, `satellaview`, `sg1000`, `sufami`, `wswan`,
+  `wswanc`, `x68000`) `jp`; arcade `us` / `en` (`jp` for a `...j.zip`
+  set); `thomson` `eu` / `fr`; any other game the language `en`.
+* `get_flag(lang, region)`: Batocera's flag choice for a game, for the
+  flag display of the views.
+* `FileData::detect_language_and_region(overwrite)`: sets `lang` and
+  `region` of a game (not of a folder or a collection entry) unless one is
+  set. **Lean**: the values stay in memory and the gamelist is not marked
+  changed (Batocera rewrote every gamelist at load); REDETECT ALL GAMES'
+  LANG/REGION (D21) marks the metadata changed after calling it with
+  `overwrite`.
+* Deviations: the languages keep the order they were found in (Batocera's
+  `unordered_set` gave an unspecified order); the Japanese defaults
+  compare system names exactly (Batocera searched the name inside the
+  `|`-joined list, so `pc`, `sg`, `pcengine` or an empty name matched).
+* Cost: a few string scans per name, when a feature first needs a game's
+  languages (filters, flags, collections). Off: never computed.
+
+# D9 and E1: emulators and cores
+
+* `EmulatorData` / `CoreData` hold Batocera's `<emulators><emulator name
+  command incompatible_extensions><cores><core default netplay command
+  incompatible_extensions>` of `es_systems.cfg`.
+* **Integration point**: `file_data::emulators_of(system)` returns the
+  system's emulators; it returns none until `system_data.rs` parses
+  `<emulators>` (the systems agent's E1). Without emulators everything
+  below resolves to `""` and the system's `<command>` is used: ES.
+* System level (Batocera's `SystemData` methods[^batocera-systemdata],
+  here free functions over the list): `system_emulator` is `<system>.emulator` when the system has
+  it, else (with `resolve_default`) the emulator of the first
+  `default="true"` core, else the first emulator; `system_core` is
+  `<system>.core` when the system's emulator has it, else that emulator's
+  default core.
+* Game level: `<system>["<file>"].emulator` and `.core` in the system
+  configuration store (`core::system_conf`, kept in `es_settings.cfg`),
+  `""` or `auto` removing the choice. A choice the system does not offer
+  is ignored.
+* Batocera bug fixed: a game with its own emulator and no core took the
+  system's core even when that emulator lacks it; it now takes the
+  emulator's default core.
+* `emulator_command(emulators, command, emulator, core)`: the core's
+  `command`, else the emulator's, else the system's `<command>`.
+* `is_extension_compatible()`: the game's extension is not in its
+  emulator's or core's `incompatible_extensions` (for the launch warning,
+  E3).
+* Cost: a few map lookups per launch or menu. Off: none.
+
+# E7, E6, E12: launch command
+
+`launch_command()` expands the command of the game's emulator and core in
+one pass (`expand_command`):
+
+| Placeholder | Value |
+|---|---|
+| `%ROM%`, `%BASENAME%`, `%ROM_RAW%` | ES's[^es-filedata] |
+| `%SYSTEM%`, `%SYSTEMNAME%` | system name, full name (quoted when it has a space) |
+| `%EMULATOR%`, `%CORE%` | the game's emulator and core |
+| `%HOME%` | the home folder |
+| `%GAMENAME%` | the game's name (quoted when it has a space, `"` escaped) |
+| `%GAMEINFOXML%` | `/tmp/game.xml`: the game as a one-entry gamelist with absolute paths; `""` when the game has only its default name |
+| `%CONTROLLERSCONFIG%` | `-p<n>index -p<n>guid -p<n>name -p<n>nbbuttons -p<n>nbhats -p<n>nbaxes` per player, mappings in `/tmp/es_input_players.cfg` |
+| `%NETPLAY%` | `""` (netplay is not supported) |
+| `%OPTION:<name>%` | the game's value of an option: `<system>["<file>"].<name>`, else `<system>.<name>`, else `global.<name>` |
+| `%APPENDCONFIG%` | `--appendconfig /tmp/es_appendconfig.cfg` with the game's RetroArch options, `""` when it has none |
+
+* ES bug fixed: ES replaced its placeholders one after the other, so a
+  value holding a placeholder name (a ROM called `%BASENAME%.nes`) was
+  expanded again. Unknown `%NAME%` and lone `%` are kept.
+* Batocera's implicit additions (`-emulator`/`-core` for netplay clients,
+  `-monitor`, save-state arguments, `-lightgun`/`-wheel` flags) are not
+  added to commands: an ES command only changes through its own
+  placeholders.
+* `%APPENDCONFIG%` (the decision for RetroArch[^decisions]): the option
+  catalog (`custom_features`, E4) registers a resolver with
+  `launch_options::set_resolver`; it receives the game, its system,
+  emulator and core and returns the RetroArch keys and values. They are
+  written as `key = "value"` lines (a `"` or line break in a value is
+  dropped). No resolver, or no option: nothing written, `""`.
+* `%CONTROLLERSCONFIG%` (E12): `controllers::assign_players` is
+  Batocera's player assignment (`INPUT P<n>PATH`, then `INPUT P<n>GUID` +
+  `INPUT P<n>NAME`, then `INPUT P<n>NAME`, then the free joysticks in path
+  order, holes filled from the last players)[^batocera-input]. **Integration
+  point**: the input layer registers the configured joysticks with
+  `controllers::set_provider`; until it does, there are none and the
+  placeholder expands to `""`.
+* Lean: Batocera computed the controllers and removed `/tmp/game.xml` on
+  every launch; here a file is written only when its placeholder is in the
+  command, and nothing is done otherwise.
+* MiSTer mode: no command and no RetroArch option; the core choice goes
+  into the MGL (below).
+* Cost: one pass over the command and a few lookups per launch; one small
+  write on `/tmp` per placeholder that needs a file. Off: none.
+
+# Launching (`launch_game`)
+
+The order follows Batocera's `launchGame`:
+
+1. The command is built before the UI is released (the controllers are
+   read); an empty command launches nothing.
+2. Audio, volume, input and window are released as in ES (MiSTer: the
+   screen too).
+3. `game-start`, the run, `game-end`, then the UI comes back as in ES.
+4. E9: `playcount` and `lastplayed` change only when the game exited with
+   code 0 (ES counted every launch). D10: a session of 10 seconds or more
+   is added to `gametime` (two clock reads per launch).
+5. E8: an exit code from 200 to 300 shows "AN ERROR OCCURRED:" and
+   Batocera's message (200 THE EMULATOR EXITED UNEXPECTEDLY, 201 BAD
+   COMMAND LINE ARGUMENTS, 202 INVALID CONFIGURATION, 203 UNKNOWN
+   EMULATOR, 204 EMULATOR IS MISSING, 205 CORE IS MISSING; 250 and 299 the
+   text of `/tmp/launch_error.log`, removed once read); Batocera bug fixed:
+   "UKNOWN ERROR" is spelled UNKNOWN.
+6. Returns whether the exit code was 0.
+
+* Exit codes: `system()`'s wait status is decoded (`WEXITSTATUS`, `128 +
+  signal`); ES logged the raw status.
+* MiSTer: a started core is exit code 0, a missing core 205 (the popup
+  says CORE IS MISSING), other failures 1. The play time is the time from
+  the `load_core` to the return to the menu core.
+* E11: music is stopped and the window released as in ES; Batocera's
+  watchers and save-state repository do not exist yet; the file cache
+  reset is not done (see "Changes needed elsewhere").
+* E13: `show_launch_splash()` installs the game's launch splash (image and
+  name, `window::set_custom_splash_screen`); `ViewController::launch`
+  calls it before its launch effect (wave 2).
+
+# MiSTer core choice
+
+* `plan_with_core(spec, rom, style, core)`: a non-empty core replaces the
+  `<rbf>` of an MGL plan; `core_rbf` takes a core with a `/` as the core
+  path (`_Console/SNES_dev`), else the core in the folder of the system's
+  core (`SNES_dev` with `_Console/SNES` is `_Console/SNES_dev`). Games
+  loaded directly (`.mra`, `.mgl`, `.rbf`, `mode="direct"`) are not
+  changed. The slots stay the system's.
+* `MiSTer.ini` is not touched[^decisions]; uses only `mgl.rs`'s existing
+  API.
+
+# E10: startup game
+
+* LAUNCH THIS GAME AT STARTUP (`set_startup_game(true)`) stores
+  `global.bootgame.path` and `global.bootgame.cmd`: the launch command
+  with `%CONTROLLERSCONFIG%` left in it, or on a MiSTer
+  `mister:<path>`, the MGL written to `~/.emulationstation/bootgame.mgl`
+  (a lasting place: the MGL folder is emptied on every launch) or the
+  `.mra` itself. Switching it off on the startup game, or
+  `clear_startup_game()` (STOP LAUNCHING THIS GAME AT STARTUP), clears
+  both. The menus save the settings.
+* At boot, after the log starts and before the display is created
+  (Batocera: before the window[^batocera-main]): unless
+  `--no-startup-game`, when the game file still exists, the command runs
+  (`%CONTROLLERSCONFIG%` expanded first) and MiSTerStation starts once it
+  ends. On a MiSTer the target is `load_core`ed before MiSTerStation takes
+  the screen, and the UI starts when the user is back on the menu core.
+  Main_MiSTer's own `bootcore=` overlaps: both may be set, Main's runs
+  first.
+* At boot no joystick is open yet, so `%CONTROLLERSCONFIG%` lists no
+  player (Batocera initialized its input manager first).
+* Cost: one settings lookup at boot. On: one process, or one `load_core`.
+
+# D12: extended local art
+
+With `LocalArt` (ES's setting, default off):
+
+| Getter | Looked up |
+|---|---|
+| thumbnail | `images/<name>-thumb.png/.jpg` (cached), the image, `images/<name>-image.*`, `images/<name>.*` |
+| image | ES's `images/<name>-image.*`, then `images/<name>.*` (cached) |
+| video | `images/<name>-video.mp4`, `videos/<name>-video.mp4`, `videos/<name>.mp4` (cached) |
+| marquee | `images/<name>-marquee.*` (cached) |
+
+* A found path is kept in the metadata (Batocera), so the next lookup does
+  not `stat` again; the gamelist then records it.
+* A `.png` game, or a `.p8` cart of `pico8` starting with the PNG
+  signature, is its own image (Batocera, whatever `LocalArt`).
+* ES quirk kept: `images/<name>-image.*` is looked up even without
+  `LocalArt` (not cached then).
+* Batocera's image viewer fallbacks are not added (no `IMAGEVIEWER`
+  platform).
+* Cost: up to 6 `stat`s per media lookup with `LocalArt`, once per game
+  (cached); none without it beyond ES's.
+
+# F4, F5, F13, V6: the displayed list
+
+`get_children_list_to_display()` applies, after ES's filter index:
+
+* F13 hidden games: left out unless `ShowHiddenFiles` (or
+  `<system>.ShowHiddenFiles`); always in kiosk mode unless
+  `ForceDisableFilters`.
+* V6 `FolderViewMode` (or `<system>.FolderViewMode`, Batocera default
+  `never`; always `always` for the custom collections bundle): `never`
+  lists the games of every sub-folder, sorted with the system's sort;
+  `having multiple games` shows the only game of a folder in its place
+  (folders without games left out); `always` is ES.
+* F4 `FavoritesFirst` (or `<system>.FavoritesFirst`, never for the
+  `favorites` and `recent` collections), then F5 `ShowFoldersFirst`
+  (Batocera default on): a stable partition, the sort order kept inside
+  each group.
+* The tree (`get_children`, `sort`) keeps ES's order: the strict reference
+  run compares it with ES.
+* Deviation: the flattened list is sorted with ES's algorithm (stable
+  sort of the reversed range when descending); Batocera's comparator for
+  descending sorts (`compare(a, b) == ascending`) is not a strict order.
+* Cost: the list is rebuilt per call (when a view is populated, not per
+  frame), as ES does when a filter is active: one pointer per entry and a
+  few settings lookups; `never` with sub-folders adds a recursive listing
+  and a sort of the system's games (a few milliseconds for thousands of
+  games on the DE10-Nano). With `always`, hidden games shown and no
+  partition, the children are returned as they are (ES).
+
+# V5: file names
+
+`get_name()` of a game or sub-folder is its file name
+(`get_display_name`) with `ShowFilenames` (or `<system>.ShowFilenames`);
+the root keeps the system's name. A collection entry follows its source's
+system. Cost: two settings lookups per call.
+
+# G-3: multi-file and directory games
+
+* `has_content_files()`: a `.m3u`, `.cue`, `.ccd` or `.gdi` game of a
+  system with other extensions.
+* `get_content_files()`: the tracks of a `.cue` (`FILE` lines) or `.gdi`,
+  `.cue/.img/.bin/.sub` of a `.ccd`, the discs of a `.m3u` (relative
+  lines resolved), the files of a directory game.
+* `delete_game_files()`: removes the game file and its content files, or
+  the whole folder of a directory game. The media are left to the game
+  list view, which keeps ES's check for media shared with another game
+  (Batocera dropped it).
+
+# Theme environment
+
+* `install_theme_environment()` installs
+  `ThemeEnvironment::from_settings(arch, render_w, render_h, output_w,
+  output_h)`[^theme] with `theme_data::set_environment`. `run` calls it
+  after the window is created and before the systems (and their themes)
+  load.
+* Architecture (`theme_arch_of`, computed once): `mister` on a MiSTer;
+  on ARM builds, `arch_from_device_tree_model` of
+  `/proc/device-tree/model` (one small read); else (or when unknown) the
+  build's `default_arch()`.
+* Output size: on a MiSTer the screen owner's console mode
+  (`ScreenOwner::output_size`, Main's output size divided by `fb_size`:
+  Main reports no other), so `tinyScreen` follows the video mode (a 15 kHz
+  output is tiny, 720p or 1080p is not), not the 640x360 surface;
+  elsewhere the render size.
+
+# Changes needed elsewhere
+
+| File (owner) | Change |
+|---|---|
+| `src/app/system_data.rs` (E1) | Parse `<emulators>` into `file_data::{EmulatorData, CoreData}` (or adapt `emulators_of`) and replace the body of `file_data::emulators_of` with the system's list |
+| `src/app/system_data.rs` | Batocera reads `<system>.ShowHiddenFiles` in `populateFolder` for dot files too |
+| `src/core/input_manager.rs` | Register `file_data::controllers::set_provider` with the configured joysticks (device index, GUID, name, path, buttons, hats, axes, config); hats and the device path are not exposed today |
+| `src/core/utils/file_system_util.rs` | A `reset_exists_cache()` for Batocera's file cache reset after a launch (E11), if wanted |
+| `src/app/views/view_controller.rs` (wave 2) | `ViewController::launch`: `game.show_launch_splash()` before the effect; `reloadAll` and theme / language changes: `es_main::install_theme_environment()` before the themes reload; E3 warning with `is_extension_compatible()` |
+| `src/app/views/gamelist/basic_game_list_view.rs` (wave 2) | `remove(game, delete_file)`: `game.delete_game_files()` in place of `remove_file(game.get_path())` |
+| `src/app/file_sorts.rs` (D10) | GAME TIME sort on `gametime` |
+| `src/app/custom_features.rs` (E4) | `launch_options::set_resolver` with the RetroArch keys of the game's options |
+| Game menu (wave 2) | LAUNCH THIS GAME AT STARTUP: `set_startup_game`; STOP LAUNCHING...: `clear_startup_game`; then save the settings |
+
+The three game list view tests of ES's folder navigation call
+`file_data::use_es_folder_display_for_tests()` (`FolderViewMode`
+`always`, `ShowFoldersFirst` off), since Batocera's defaults flatten
+folders.
+
+# Verification
+
+* `cargo test --lib lang_parser`: tags, hard regions and the system
+  region, translations, system defaults, flags.
+* `cargo test --lib file_data`: folder modes, hidden games, favorites and
+  folders on top, the flattened sort, file names, local art and its cache,
+  PNG games, emulator and core resolution, placeholders (one pass, unknown
+  kept), the launch command with its files, the appendconfig file, exit
+  codes and messages, play time and statistics after real launches,
+  languages kept in memory, multi-file and directory deletion, the startup
+  game, player assignment.
+* `cargo test --lib launcher`: the core choice in the MGL, the startup
+  MGL.
+* `cargo test --lib es_main`: the startup game decision and run, the
+  architecture, the output size deciding `tinyScreen`.
+* Strict reference run: the tree order, names and sorts stay ES's.
+
+[^features]: Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^theme]: Batocera theme dialect
+[^batocera-filedata]: Batocera FileData.cpp
+[^batocera-langparser]: Batocera LangParser.cpp
+[^batocera-systemdata]: Batocera SystemData.cpp
+[^batocera-input]: Batocera InputManager.cpp
+[^batocera-main]: Batocera main.cpp
+[^es-filedata]: EmulationStation FileData.cpp
