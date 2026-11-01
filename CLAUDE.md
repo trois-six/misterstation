@@ -44,6 +44,14 @@ Primary target: **Terasic DE10-Nano** under MiSTer Linux: dual Cortex-A9
 **no GPU**. Every change must respect tight CPU, RAM and I/O budgets: no
 work ES doesn't do, no per-frame allocations in hot paths, bounded
 memory (`MaxVRAM`), no extra file reads or stats, lazy/async loading kept.
+Features added on top of ES (Batocera-style features, theme extensions,
+MiSTer system integration) obey the same budgets, and are **free when
+unused**: nothing loaded, parsed, allocated, polled or spawned until the
+user enables or opens them; no background threads or timers of their
+own while idle; event-driven (sockets, inotify, netlink) rather than
+polling; the cost of each one measured on the DE10-Nano (or estimated
+and recorded until then) in its notes. Also targeted: Raspberry Pi
+(GLES renderer), equally constrained.
 C dependencies only behind feature flags and only if they cross-compile
 for ARMv7. Exceptions, built from bundled sources and statically linked
 because ES cannot work without them: FreeType (text layout depends on its
