@@ -34,10 +34,14 @@
 //! `/proc`, `/sys` and `/media/fat` trees.
 
 pub mod atomic;
+pub mod cifs;
 pub mod info;
 pub mod ini;
 pub mod net;
+pub mod persist;
 pub mod root_rw;
+pub mod security;
+pub mod services;
 pub mod worker;
 
 use std::io;
