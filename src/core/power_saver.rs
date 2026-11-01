@@ -214,9 +214,13 @@ pub fn hold() {
 /// Batocera's `PowerSaver::resume` (counted, never below zero).
 pub fn release() {
     test_lock::assert_held("power_saver::release");
-    let _ = HOLDS.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
-        Some((n - 1).max(0))
-    });
+    let mut n = HOLDS.load(Ordering::Relaxed);
+    while n > 0 {
+        match HOLDS.compare_exchange_weak(n, n - 1, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => break,
+            Err(current) => n = current,
+        }
+    }
 }
 
 /// [`clock`] milliseconds at which the next wait must end, `u64::MAX` when
@@ -499,7 +503,7 @@ mod tests {
         assert_eq!(get_timeout(), -1);
         wake_in(300);
         let t = get_timeout();
-        assert!(t <= 300 && t >= 0, "{t}");
+        assert!((0..=300).contains(&t), "{t}");
         WAKE_AT.store(u64::MAX, Ordering::Relaxed);
     }
 
