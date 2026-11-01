@@ -1,0 +1,76 @@
+---
+type: Reference
+title: "Decisions on Batocera features, theme extensions and MiSTer system integration"
+description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
+tags: [decisions, batocera, themes, mister, system]
+status: stable
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T17:00:00Z }
+verified: { by: "human:trois-six", at: 2026-11-01T17:00:00Z }
+sources:
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
+  - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format specification" }
+  - { id: carbon, resource: /research/batocera/carbon-extended.md, title: "Carbon adaptation plan" }
+  - { id: mister-system, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
+---
+
+# Decisions on Batocera features, theme extensions and MiSTer system integration
+
+Decided by the project owner on 2026-11-01, from the research
+reports[^features][^theme-format][^mister-system].
+
+# General
+
+* Every Batocera feature is added, re-implemented from its behavior.
+  **Batocera's behavior is the default, with no switch** to return to
+  ES's behavior and no "Batocera preset".
+* Limits: ES's files stay compatible (`es_systems.cfg`, `es_input.cfg`,
+  `gamelist.xml`, collections, `es_settings.cfg`), and RetroPie themes
+  render exactly as in ES.
+* ES bugs are fixed, not copied.
+* Everything is held to the target's budgets and is free when unused
+  (CLAUDE.md, "Target constraints").
+
+# Batocera features
+
+| Topic | Decision |
+|---|---|
+| Per-game emulator, core and options | New `<command>` placeholders like `%ROM%`; for RetroArch, a generated `--appendconfig` file written by MiSTerStation itself (no configgen). On MiSTer, the core choice goes through the MGL file; `MiSTer.ini` is not touched for this |
+| RetroArch-specific options | None in MiSTer mode; as Batocera in emulator mode |
+| Credentials | ES's scraper credentials are kept; users enter their own ScreenScraper and RetroAchievements accounts |
+| Manuals | Images and CBZ everywhere; PDF only on PC and Raspberry Pi (feature flag) |
+| Web API | Off by default, localhost only; a token is required to open it to the network; destructive routes are a separate opt-in |
+| Batocera data files (MIT) | Reused with attribution (genres, gun and wheel games, arcade lists, flags, system manufacturer / year / hardware type) |
+| Translations | Keyed on ES's English strings |
+| Save states | Emulator mode: as Batocera. MiSTer: list, view, delete and copy; loading a slot at launch to be tried through the core's load-state shortcut sent by the virtual keyboard, verified core by core |
+| RetroAchievements | Profile and achievement lists everywhere; unlocking on MiSTer only with a Main_MiSTer that supports it |
+| Basic UI mode | Not added |
+| Scripting | Batocera's event names are fired too |
+
+# Theme extensions
+
+| Topic | Decision |
+|---|---|
+| Dialects | Chosen per root theme: `retropie` (the strict port, zero extra cost) or `batocera` (`formatVersion` 7 or more, a Batocera construct RetroPie would reject, or Batocera filter / subset attributes) |
+| Shared properties | ES's rendering in both dialects; Batocera's behavior only where it enables something ES ignores |
+| `ifArch` | `mister` on the DE10-Nano |
+| `tinyScreen` | Decided on the real output resolution, not the internal one |
+| `lang` | From a new language setting |
+| Saturation above 1 | Kept (intended over-saturation); `repeatAt` as Batocera |
+| Effects without a GPU | Per-pixel effects folded into the per-dirty-rect copy to the framebuffer; menu blur computed once; saturation and glow baked once; `crt` and custom GLSL not rendered by the software renderer |
+
+# MiSTer system integration
+
+| Topic | Decision |
+|---|---|
+| Scope | Everything in MiSTerStation's UI, enabled by a configuration option: the user never needs Main_MiSTer's menu or its scripts. Only a running core's own OSD options stay in Main |
+| Services | Started and stopped by running their own binaries (`wpa_supplicant`, `sshd`, FTP, Samba), never through a script |
+| Updates | Native updater for cores, MRAs, Main_MiSTer, other files **and the Linux image**, keeping Downloader's local store in Downloader's format so Downloader stays usable |
+| Linux image update | Checksum verified, space and memory checked, previous image kept, files replaced only once ready, bootloader write read back, clean reboot; tested first on the owner's board with an SD backup |
+| Settings lost by Linux updates | Root password, SSH/FTP state and NTP configuration copied under `/media/fat/linux/` and re-applied at boot |
+| Network shares | Mounted by MiSTerStation, reading the existing `cifs_mount.ini` |
+| Controllers | Configured in MiSTerStation, which also writes Main_MiSTer's mapping files; Bluetooth pairing and player order in MiSTerStation |
+| Security | A page showing the state (default password, shared SSH host keys, anonymous FTP) with fixes, without nagging; disabling SSH asks for confirmation |
+
+[^features]: Inventory of Batocera EmulationStation features
+[^theme-format]: Batocera theme format specification
+[^mister-system]: Native MiSTer Linux system integration

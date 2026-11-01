@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [decisions on Batocera features, theme extensions and MiSTer system integration](/research/decisions.md).
 * **Creation**: Added the [Batocera theme format specification](/research/batocera/theme-format.md) and the [carbon adaptation plan](/research/batocera/carbon-extended.md).
 * **Creation**: Added the [Batocera feature inventory](/research/batocera/features.md).
 * **Creation**: Added the [native MiSTer system integration study](/research/mister-system.md).
