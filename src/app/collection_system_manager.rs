@@ -39,6 +39,7 @@ use rand::seq::SliceRandom;
 use super::file_data::{
     FileChangeType, FileData, FileDataRef, FileType, get_sort_type_from_string,
 };
+use super::file_filter_index::CollectionFilter;
 use super::guis::gui_info_popup::GuiInfoPopup;
 use super::meta_data::atoi;
 use super::platform_id::PlatformId;
@@ -226,6 +227,11 @@ struct State {
     /// theme folders scanned once (on first use) instead of once per
     /// `themeFolderExists` call.
     systems_from_theme: Option<Option<Vec<String>>>,
+    /// Batocera's `CollectionSystemData::filteredIndex`, kept beside the
+    /// map: the filter of each dynamic collection (C5,
+    /// `<collections>/<name>.xcc`), by name. A custom collection without
+    /// an entry is an editable one.
+    filtered_indexes: BTreeMap<String, Rc<RefCell<CollectionFilter>>>,
 }
 
 impl State {
@@ -703,6 +709,7 @@ pub fn init() {
             random_collection: None,
             extra_decls_loaded: false,
             systems_from_theme: None,
+            filtered_indexes: BTreeMap::new(),
         });
     });
 }
@@ -738,6 +745,14 @@ pub fn save_custom_collection(sys: &SystemDataRef) -> bool {
         log::error!("Couldn't find collection to save! {name}");
         return false;
     };
+
+    // Batocera bug fixed: a dynamic collection (C5) whose game was deleted
+    // or edited got a `custom-<name>.cfg` written next to its `.xcc`,
+    // turning it into an editable collection at the next start; it is its
+    // filter and has no list of games to write
+    if is_dynamic_collection(name) {
+        return true;
+    }
 
     if sys_data.needs_save {
         let abs_collection_fn = get_custom_collection_config_path(name);
@@ -1948,11 +1963,16 @@ pub fn update_collection_folder_metadata(sys: &SystemDataRef) {
     md.set("image", image);
 }
 
-/// `initCustomCollectionSystems()`.
+/// `initCustomCollectionSystems()`: the editable collections
+/// (`custom-<name>.cfg`) and Batocera's dynamic ones (`<name>.xcc`, C5).
 fn init_custom_collection_systems() {
     let systems = get_collections_from_config_folder();
-    for name in &systems {
-        add_new_custom_collection(name, false);
+    for (name, dynamic) in &systems {
+        if *dynamic {
+            add_new_dynamic_collection(name);
+        } else {
+            add_new_custom_collection(name, false);
+        }
     }
 }
 
@@ -1976,6 +1996,44 @@ pub fn add_new_custom_collection(name: &str, needs_save: bool) -> SystemDataRef 
         flags = flags | CollectionFlags::NEEDS_SAVE;
     }
     create_new_collection_entry(name, decl, flags)
+}
+
+/// `addNewCustomCollection(name)` for a dynamic collection (Batocera, C5):
+/// the collection `name` whose games are those its filter
+/// (`<collections>/<name>.xcc`, read when it is populated) selects.
+///
+/// Batocera's `createNewCollectionEntry` tests whether the `.xcc` file
+/// exists for every custom collection; here the caller knows it (the
+/// listing of the collections folder, or the menu that just wrote it), so
+/// no `stat` is made.
+pub fn add_new_dynamic_collection(name: &str) -> SystemDataRef {
+    with(|s| {
+        s.filtered_indexes.insert(
+            name.to_owned(),
+            Rc::new(RefCell::new(CollectionFilter::new())),
+        )
+    });
+    add_new_custom_collection(name, false)
+}
+
+/// `isDynamicCollection(name)` (Batocera): a custom collection made from a
+/// filter (`<name>.xcc`).
+pub fn is_dynamic_collection(collection_name: &str) -> bool {
+    with(|s| {
+        s.filtered_indexes.contains_key(collection_name)
+            && s.custom_collection_systems_data
+                .get(collection_name)
+                .is_some_and(|d| d.decl.is_custom)
+    })
+}
+
+/// The filter of a dynamic collection (Batocera's
+/// `CollectionSystemData::filteredIndex`), for the filter editor; `None`
+/// for any other collection. It holds what the file held when the
+/// collection was last populated; after editing it, save it and call
+/// [`recreate_collection`] (Batocera's `reloadCollection`).
+pub fn get_collection_filter(collection_name: &str) -> Option<Rc<RefCell<CollectionFilter>>> {
+    with(|s| s.filtered_indexes.get(collection_name).cloned())
 }
 
 /// `deleteCustomCollection(data)` (Batocera, C8): deletes a custom
@@ -2012,6 +2070,7 @@ pub fn delete_custom_collection(name: &str) -> bool {
     }
 
     let removed = with(|s| {
+        s.filtered_indexes.remove(name);
         let data = s.custom_collection_systems_data.remove(name)?;
         if s.editing_collection_system_data.as_deref() == Some(name) {
             s.is_editing_custom = false;
@@ -2485,6 +2544,12 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
 fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
     let new_sys = sys_data.system.clone();
     let sys_decl = sys_data.decl.clone();
+
+    // Batocera: a dynamic collection is populated from its filter (C5)
+    if let Some(filter) = get_collection_filter(new_sys.get_name()) {
+        populate_dynamic_collection(sys_data, &filter);
+        return;
+    }
     let path = get_custom_collection_config_path(new_sys.get_name());
 
     if !file_system_util::exists(&path) {
@@ -2534,6 +2599,72 @@ fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
     root_folder.sort(&get_sort_type_from_string(&sys_decl.default_sort));
     update_collection_folder_metadata(&new_sys);
     sys_data.is_populated = true;
+}
+
+/// Batocera's `populateCustomCollection` for a dynamic collection (C5):
+/// reads its filter again (`<collections>/<name>.xcc`) and adds every game
+/// it selects.
+///
+/// Lean: Batocera evaluates the filter over the "all games" collection,
+/// which it populates first when it is not enabled (a copy of every
+/// game); here the filter goes over the game systems themselves, skipping
+/// those it is not limited to, and only takes the games "all games" would
+/// hold (`includeFileInAutoCollections`). The games of the selected
+/// systems feed the filter's own index (the keys the filter editor
+/// offers), as in Batocera.
+fn populate_dynamic_collection(
+    sys_data: &mut CollectionSystemData,
+    filter: &Rc<RefCell<CollectionFilter>>,
+) {
+    let new_sys = sys_data.system.clone();
+    let root_folder = new_sys.get_root_folder().clone();
+    sys_data.is_populated = true;
+
+    filter.borrow_mut().index_mut().reset_index();
+
+    let index_path = CollectionFilter::path_for(new_sys.get_name());
+    if filter.borrow_mut().load(&index_path) {
+        // Batocera: the games of the hidden systems are only listed with
+        // HiddenSystemsShowGames (D28)
+        let hidden_systems = if settings::get_bool_or("HiddenSystemsShowGames", true) {
+            Vec::new()
+        } else {
+            system_data::hidden_systems()
+        };
+
+        for sys in system_data::system_vector() {
+            if !sys.is_game_system() || sys.is_collection() {
+                continue;
+            }
+            if !filter.borrow().is_system_selected(sys.get_name())
+                || hidden_systems.iter().any(|h| h == sys.get_name())
+            {
+                continue;
+            }
+
+            let files = sys
+                .get_root_folder()
+                .get_files_recursive(FileType::Game.mask(), false);
+            for game in &files {
+                if !include_file_in_auto_collections(game) {
+                    continue;
+                }
+                let mut filter = filter.borrow_mut();
+                filter.index_mut().add_to_index(game);
+                if filter.show_file(game) <= 0 {
+                    continue;
+                }
+                drop(filter);
+
+                let new_game = FileData::new_collection(game, &new_sys);
+                root_folder.add_child(&new_game);
+                new_sys.get_index().borrow_mut().add_to_index(&new_game);
+            }
+        }
+    }
+
+    root_folder.sort(&get_sort_type_from_string(&sys_data.decl.default_sort));
+    update_collection_folder_metadata(&new_sys);
 }
 
 /// The lines `std::getline` reads: split on `\n`, no empty line after a
@@ -2723,6 +2854,17 @@ fn get_systems_from_theme() -> Vec<String> {
     if file_system_util::exists(theme_path) {
         let dir_content = file_system_util::get_dir_content(theme_path, false);
 
+        // Batocera (C10): the collections the theme declares in its
+        // `collections.info` (one name per line; empty lines and lines
+        // starting with `#`, `;` or `/` skipped), read only when the
+        // listing shows the file
+        if let Some(info_path) = dir_content
+            .iter()
+            .find(|f| f.ends_with("/collections.info"))
+        {
+            systems.extend(read_collections_info(info_path));
+        }
+
         for it in &dir_content {
             if file_system_util::is_directory(it) {
                 //... here you have a directory
@@ -2736,6 +2878,22 @@ fn get_systems_from_theme() -> Vec<String> {
     }
     systems.sort();
     systems
+}
+
+/// The collection names of a theme's `collections.info` (Batocera, C10).
+fn read_collections_info(path: &str) -> Vec<String> {
+    let Ok(input) = std::fs::read(path) else {
+        return Vec::new();
+    };
+    getlines(&input)
+        .into_iter()
+        .filter(|line| {
+            !(line.is_empty()
+                || line.starts_with('#')
+                || line.starts_with(';')
+                || line.starts_with('/'))
+        })
+        .collect()
 }
 
 /// `getUnusedSystemsFromTheme()`: returns the unused folders from current
@@ -2763,9 +2921,11 @@ pub fn get_unused_systems_from_theme() -> Vec<String> {
 }
 
 /// `getCollectionsFromConfigFolder()`: returns which collection config
-/// files exist in the user folder.
-fn get_collections_from_config_folder() -> Vec<String> {
-    let mut systems = Vec::new();
+/// files exist in the user folder, with whether each is a dynamic
+/// collection (Batocera's `<name>.xcc`, C5). A name with both files is a
+/// dynamic collection (Batocera listed it twice; its `.xcc` won).
+fn get_collections_from_config_folder() -> Vec<(String, bool)> {
+    let mut systems: Vec<(String, bool)> = Vec::new();
     let config_path = get_collections_folder();
 
     if file_system_util::exists(&config_path) {
@@ -2780,7 +2940,16 @@ fn get_collections_from_config_folder() -> Vec<String> {
                     && string_util::starts_with(&filename, "custom-")
                     && string_util::ends_with(&filename, ".cfg")
                 {
-                    systems.push(filename[7..filename.len() - 4].to_owned());
+                    let name = &filename[7..filename.len() - 4];
+                    if !systems.iter().any(|(n, _)| n == name) {
+                        systems.push((name.to_owned(), false));
+                    }
+                } else if file_system_util::get_extension(&filename) == ".xcc" {
+                    let name = file_system_util::get_stem(&filename);
+                    match systems.iter_mut().find(|(n, _)| *n == name) {
+                        Some(entry) => entry.1 = true,
+                        None => systems.push((name, true)),
+                    }
                 } else {
                     log::info!(
                         "Found non-collection config file in collections folder: {filename}"

@@ -1788,3 +1788,139 @@ fn hidden_systems_games_stay_out_of_the_collections_on_request() {
     recreate_collection(&auto("all").system);
     assert_eq!(names(&auto("all").system), ["A"]);
 }
+
+#[test]
+fn dynamic_collections_from_filters() {
+    let env = setup();
+    env.system("nes", &["Mario.nes", "Zelda.nes"]);
+    env.system("snes", &["Mario World.nes", "Metroid.nes"]);
+    let nes_dir = format!("{}/nes", env.roms);
+    // a dynamic collection limited to snes, one with a text filter, one
+    // with both files (the .xcc wins), and an editable one
+    env.collection_file(
+        "snes only.xcc",
+        "<filter name=\"snes only\"><system>snes</system></filter>",
+    );
+    env.collection_file("marios.xcc", "<filter><text>mario</text></filter>");
+    env.collection_file("both.xcc", "<filter><system>nes</system></filter>");
+    env.collection_file("custom-both.cfg", "");
+    env.collection_file("custom-mine.cfg", &format!("{nes_dir}/Zelda.nes\n"));
+    settings::set_string("CollectionSystemsCustom", "snes only,marios,both,mine");
+
+    load_collection_systems(false);
+    assert_eq!(
+        get_custom_collection_systems().keys().collect::<Vec<_>>(),
+        ["both", "marios", "mine", "snes only"]
+    );
+    assert!(is_dynamic_collection("snes only"));
+    assert!(is_dynamic_collection("both"));
+    assert!(!is_dynamic_collection("mine"));
+    assert!(!is_dynamic_collection("nope"));
+    assert!(get_collection_filter("mine").is_none());
+
+    assert_eq!(
+        names(&custom("snes only").system),
+        ["Mario World", "Metroid"]
+    );
+    assert_eq!(names(&custom("marios").system), ["Mario", "Mario World"]);
+    assert_eq!(names(&custom("both").system), ["Mario", "Zelda"]);
+    assert_eq!(names(&custom("mine").system), ["Zelda"]);
+    assert!(custom("marios").is_populated);
+    // the filter was read, and indexed the games of its systems
+    let filter = get_collection_filter("snes only").unwrap();
+    assert_eq!(filter.borrow().get_name(), "snes only");
+    assert_eq!(
+        filter.borrow().selected_systems().collect::<Vec<_>>(),
+        ["snes"]
+    );
+    assert_eq!(
+        md(custom("marios").system.get_root_folder(), "desc"),
+        "This collection contains 2 games, including 'Mario', 'Mario World'"
+    );
+
+    // a game's change never writes an editable collection file for a
+    // dynamic collection (Batocera bug fixed)
+    let marios = custom("marios").system;
+    with(|s| {
+        s.custom_collection_systems_data
+            .get_mut("marios")
+            .unwrap()
+            .needs_save = true
+    });
+    assert!(save_custom_collection(&marios));
+    assert!(!std::path::Path::new(&get_custom_collection_config_path("marios")).exists());
+
+    // the filter edited, saved and the collection recreated
+    let filter = get_collection_filter("marios").unwrap();
+    filter
+        .borrow_mut()
+        .index_mut()
+        .set_text_filter("metroid", false);
+    assert!(filter.borrow().save());
+    recreate_collection(&marios);
+    assert_eq!(names(&marios), ["Metroid"]);
+
+    // a hidden system's games stay out on request
+    settings::set_string("HiddenSystems", "snes");
+    settings::set_bool("HiddenSystemsShowGames", false);
+    recreate_collection(&custom("snes only").system);
+    assert!(names(&custom("snes only").system).is_empty());
+
+    // a broken filter: an empty collection
+    env.collection_file("marios.xcc", "<other/>");
+    recreate_collection(&marios);
+    assert!(names(&marios).is_empty());
+
+    // deleting it forgets its filter
+    assert!(delete_custom_collection("marios"));
+    assert!(get_collection_filter("marios").is_none());
+    assert!(!is_dynamic_collection("marios"));
+}
+
+#[test]
+fn new_dynamic_collection() {
+    let env = setup();
+    env.system("nes", &["Mario.nes", "Zelda.nes"]);
+    load_collection_systems(false);
+    let mut filter = CollectionFilter::new();
+    filter.index_mut().set_text_filter("ZELDA", false);
+    assert!(filter.create("zeldas"));
+    let sys = add_new_dynamic_collection("zeldas");
+    assert!(is_dynamic_collection("zeldas"));
+    settings::set_string("CollectionSystemsCustom", "zeldas");
+    load_enabled_list_from_settings();
+    update_systems_list();
+    assert_eq!(names(&sys), ["Zelda"]);
+    // no list of games is written for it
+    assert!(save_custom_collection(&sys));
+    assert!(!std::path::Path::new(&get_custom_collection_config_path("zeldas")).exists());
+    drop(env);
+}
+
+#[test]
+fn theme_collections_info() {
+    let env = setup();
+    env.theme("mytheme/nes");
+    env.theme("mytheme/unused");
+    fs::write(
+        format!(
+            "{}/.emulationstation/themes/mytheme/collections.info",
+            env.home
+        ),
+        "# collections of the theme\r\n;comment\n/comment\n\nshooters\r\nnes\nracing\n",
+    )
+    .unwrap();
+    fs::write(
+        format!("{}/.emulationstation/es_systems.cfg", env.home),
+        "<systemList><system><name>nes</name><theme>nes</theme></system></systemList>",
+    )
+    .unwrap();
+    settings::set_string("ThemeSet", "mytheme");
+    // C10: the declared collections can be created from the theme
+    assert_eq!(
+        get_unused_systems_from_theme(),
+        ["racing", "shooters", "unused"]
+    );
+    // and count as themed folders
+    assert!(theme_folder_exists("shooters"));
+}
