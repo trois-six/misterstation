@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: Main program and screensaver (main.cpp, SystemScreenSaver)
-description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the MiSTer screen ownership in the main loop, preserved quirks and deliberate differences.
+description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -184,14 +184,24 @@ iteration):
   game not indexed yet (`lastIndex`), and the thread makes the same
   `exists` calls (`MediaProbe`, tested against the getters).
 
+# ES bugs fixed
+
+Marked `// ES bug fixed:` in the code.
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `SystemScreenSaver::startScreenSaver` fallback (`SystemScreenSaver.cpp:295-297`[^es-screensaver]) | only setting a video or an image resets the swap timer: past the swap timeout, "dim", "black" (and "random video" without videos) stop and restart on every frame (subtitle file removal, `PowerSaver` reset, and with `BackgroundIndexing` a new indexing thread per frame) | the fallback resets the timer: they restart once per swap timeout |
+| `--vsync` / `--max-vram` as the last argument | read `argv[argc]` and crash | the missing value reads as `""` (vsync off, 0 MB) |
+| `isFileVideo` on a path without a dot | throws | not a video |
+| `stopScreenSaver` with indexing on and no thread ever started | joins an uninitialized `mThread` | `Option<JoinHandle>` |
+| favorite toggle in the screensaver without a current game | asserts | does nothing |
+| `--scrape` with the splash on | `renderLoadingScreen` throws (no fonts) | the loading screen is drawn without text, logged |
+
 # Preserved quirks
 
 * `--max-vram` does not skip its value, which is parsed again as an
-  argument.
+  argument (and ignored as an unknown one).
 * `--help` and invalid option values exit with status 0.
-* "dim" and "black" (and "random video" without videos) never reset the
-  swap timer: past the swap timeout, every update stops and restarts the
-  screensaver.
 * `pickGameListNode` refills and reshuffles the list on each of the 200
   retries of "random video" when no game has a video.
 * Custom media matching both filters (or every file when both are empty)
@@ -204,11 +214,6 @@ iteration):
 
 | ES | Here | Why |
 |---|---|---|
-| `--vsync` / `--max-vram` as the last argument read `argv[argc]` and crash | the missing value reads as `""` (vsync off, 0 MB) | no crash |
-| `isFileVideo` throws on a path without a dot | not a video | no crash |
-| `stopScreenSaver` joins an uninitialized `mThread` when indexing is on and never ran | `Option<JoinHandle>` | no crash |
-| favorite toggle asserts a current game | does nothing without one | no crash |
-| `--scrape` with the splash on throws in `renderLoadingScreen` (no fonts) | the loading screen is drawn without text, logged | no crash |
 | indexing thread reads `FileData` | strings copied on the main thread | `Rc` is not `Send` |
 | unused `getEditingCollection()` call in `handleScreenSaverEditingCollection` | dropped | no effect |
 | `window.pushGui(ViewController::get())` in `main` | the view controller's forwarding GUI is pushed by `view_controller::init()` (contract); `main` records its id for the shutdown loop | the forwarding GUI belongs to the view controller port |
@@ -222,7 +227,7 @@ iteration):
   fake factory and screen owner, main loop timing: polling, quit, sleep,
   negative delta, power-saver standby, platform steps).
 * `cargo test --lib system_screen_saver`: 12 tests with fixture systems
-  and the null video player (dim/black rendering, timer quirk, random
+  and the null video player (dim/black rendering, swap timer reset, random
   video fades and swaps with subtitles, fallback, instant mode,
   slideshow, custom media, controls, indexing probes, registration).
 * `cargo run -- --help` matches ES's help text; `--video foo` prints the

@@ -4,7 +4,7 @@ title: Gamelist and scraper GUIs (options, filter, metadata editor, fast select,
 description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiFastSelect, GuiGameScraper, GuiScraperMulti, GuiScraperStart, ScraperSearchComponent and AsyncReqComponent map to MiSTerStation's Rust modules, with the ownership and re-entrancy design, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-options, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiGamelistOptions.cpp, title: GuiGamelistOptions.cpp }
   - { id: es-filter, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiGamelistFilter.cpp, title: GuiGamelistFilter.cpp }
@@ -113,12 +113,20 @@ private `ext` module (the real calls); test builds swap it for
 views. Nothing else is faked: scraping runs against local HTTP servers
 through `screen_scraper::test_api_url`.
 
+## ES bugs fixed
+
+Marked `// ES bug fixed:` in the code.
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `GuiScraperMulti::acceptResult` (`GuiScraperMulti.cpp:116`[^es-multi]) | `game->metadata = result.mdl` resets favorite, hidden, kidgame, playcount and lastplayed, and saves the gamelist at once (Batocera study, A5) | the user's flags and the statistics are restored from the previous metadata (the single game scraper keeps the statistics too) |
+| `ScraperSearchComponent::update` with `ScraperSearchHandle::update` (`ScraperSearchComponent.cpp:396-412`[^es-search]) | the second `status()` turns a failed search done: every network, quota or credential error shows "NO GAMES FOUND" | a failed search stays failed: `onSearchError` shows it with RETRY / SKIP / CANCEL (see [scrapers](/porting/app-scrapers.md), with the ScreenScraper 404 handled as no result) |
+| `GuiGamelistOptions::jumpToLetter` on a game with an empty name | `continue` without changing the bounds: endless loop | stops on that game |
+| `GuiFastSelect` scrolling up from "A" | `size_t` wraps, `substr` throws, ES terminates | goes to "Z" |
+| Accept / skip callback unset | `std::bad_function_call` | nothing happens (the GUIs always set them) |
+
 ## ES quirks kept
 
-* `ScraperSearchComponent::update` polls the search handle again after it
-  finished: a failed `ScraperSearchHandle` turns `ASYNC_DONE` (see the
-  scrapers notes), so a search error shows "NO GAMES FOUND - SKIP";
-  `onSearchError` is only reached by failed image downloads.
 * `ScraperSearchComponent::search`: clearing the list runs
   `updateInfoPane()` with the previous results, which starts a thumbnail
   request for the previous result, dropped right after.
@@ -133,8 +141,9 @@ through `screen_scraper::test_api_url`.
   `FAILONERROR`): the thumbnail / image is whatever the server answered.
 * `GuiGameScraper` pauses the power saver; only B resumes it (CANCEL and
   accepting don't).
-* `GuiScraperMulti::acceptResult` replaces the game's whole metadata with
-  the result's: `playcount` and `lastplayed` go back to their defaults.
+* `GuiScraperMulti::acceptResult` still replaces the rest of the metadata
+  (sortname, video, marquee, thumbnail, an edited name...) with the
+  result's.
 * `GuiGamelistFilter`: the last one (not full) or two (kid) filter
   declarations are skipped by position; every type gets an option list
   (and a `setFilter` on BACK) even when it has no key and no row; B applies
@@ -163,9 +172,6 @@ through `screen_scraper::test_api_url`.
 | Item | ES | Rust | Why |
 |---|---|---|---|
 | Re-entrant callbacks | inline | right after the event (see above) | the component is borrowed; same order of effects |
-| `jumpToLetter` on a game with an empty name | `continue` without changing the bounds: endless loop | stops on that game | a hang is not a behavior to keep |
-| `GuiFastSelect` scrolling up from "A" | `size_t` wraps, `substr` throws, ES terminates | goes to "Z" | a crash is not a behavior to keep |
-| Accept / skip callback unset | `std::bad_function_call` | nothing happens | the GUIs always set them |
 | Jump-to letters | `getChildrenListToDisplay()` re-filtered for each of the 63 letters | computed once | same list, less work |
 | `ViewController::get()` on the stack | pointer comparison | the bottom GUI | `main` pushes it first |
 
@@ -190,9 +196,11 @@ editors, text popups, switch, save (index, collections, gamelist
 written), close prompts (B, START, NO / YES), delete and scrape; the fast
 select's letter repeat timing, sorts and cursor; the scraper flows
 against local servers (search, info pane, thumbnail, image download and
-accept, failed search, failed download with RETRY / CANCEL, input screen
+accept, failed search shown with RETRY / CANCEL, failed download with
+SKIP, input screen
 and name override, automatic mode, approve mode with SKIP / STOP, the
-summary messages, gamelist saving, the start screen's filters, systems and
+summary messages, gamelist saving with the user's flags and statistics
+kept, the start screen's filters, systems and
 platform warning); `AsyncReqComponent` success and cancel. `cargo fmt
 --check`, `cargo build`, `cargo build --no-default-features`, `cargo
 test`, `cargo clippy --all-targets -- -D warnings`, the ARMv7 `cargo

@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: Collections (CollectionSystemManager, GuiInfoPopup)
-description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, the preserved quirks and the deliberate differences.
+description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, random, info-popup]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T06:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -12,6 +12,8 @@ sources:
   - { id: es-simple-view, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/ISimpleGameListView.cpp, title: ISimpleGameListView.cpp }
   - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.cpp, title: Settings.cpp }
   - { id: app-data, resource: /porting/app-data.md, title: App data model porting notes }
+  - { id: es-filterindex, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileFilterIndex.cpp, title: FileFilterIndex.cpp }
+  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
 ---
 
 # Collections: porting notes
@@ -124,6 +126,23 @@ alpha rises linearly over `fadein`, stays at 255, then falls over
 `render`s, so both trait methods share the same code. `message()` exposes
 `mMessage`.
 
+## ES bugs fixed
+
+Marked `// ES bug fixed:` in the code.
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `populateCustomCollection` (`CollectionSystemManager.cpp:1028-1030`[^es-csm]) | `getline` keeps the `\r` of CRLF files: no entry matches, and the next save rewrites the file from the empty collection, losing every entry (Batocera study, A6[^batocera]) | one trailing `\r` is removed per line (not a full trim: keys may begin or end with spaces) |
+| `saveCustomCollection` (`CollectionSystemManager.cpp:101-131`[^es-csm]) | the file is truncated in place (a power cut loses the collection), write errors are ignored | `write_file_atomic`; a failed write is reported like a failed open (same log, `false`) |
+| `deleteCollectionFiles` (`CollectionSystemManager.cpp:326-338`[^es-csm]) | `needsSave` is set on the copy in `allCollections`: the deleted game stays in the custom collection file | set on the collection itself |
+| `populateRandomCollectionFromCollections` (`CollectionSystemManager.cpp:894-916`[^es-csm]) | populates copies: the collections stay "not populated", are not kept up to date, and are populated again when enabled (their games indexed twice, the duplicates leaked) | the map entries are populated |
+| `toggleGameInCollection`, favorites (`CollectionSystemManager.cpp:556-567`[^es-csm]) | a first press that only shows "Press again" returns with the game taken out of its system's filter index | the game is put back first |
+| `toggleGameInCollection`, custom collection removal (`CollectionSystemManager.cpp:524`[^es-csm]) | the entry is removed from the collection's index, then the view deletes it and its destructor removes it again: counts drop by two, keys other games use vanish | only the deletion removes it |
+| `FileFilterIndex::resetIndex` (`FileFilterIndex.cpp:76-86`[^es-filterindex]) | clears copies: the bundle's index, reset and refilled with `importIndex` at each collection change, keeps the keys of removed collections and counts the others again | cleared (in `recreateCollection`, after the games are removed, which take themselves out of the index) |
+| `trimCollectionCount` | reads `games.back()` of an empty vector when only folders are displayed (undefined behavior) | stops trimming |
+| `addRandomGames` and `updateCollectionFolderMetadata` | dereference a null `getRandomGame()` when filters hide every game | give up / keep empty media paths |
+| `getSystemToView` before `loadCollectionSystems` | dereferences a null bundle | returns `sys` |
+
 ## Preserved ES quirks
 
 * `updateCollectionSystem` reads `mCollectionSystemDeclsIndex[name]`
@@ -131,25 +150,14 @@ alpha rises linearly over `fadein`, stays at 255, then falls over
   declaration (auto type, empty theme folder). Afterwards
   `isThemeGenericCollectionCompatible(false)` looks for an empty theme
   folder and fails, and the name counts as reserved in
-  `getValidNewCollectionName`.
-* `populateRandomCollectionFromCollections` populates copies of the other
-  collections: their games are added but their map entries stay "not
-  populated", so they are populated again later (`addChild` drops the
-  duplicates, the filter index counts them twice).
-* `deleteCollectionFiles` sets `needsSave` on the copy in `allCollections`:
-  a deleted game is only removed from a custom collection file if the
-  collection is saved for another reason.
+  `getValidNewCollectionName`. Kept: nothing calls the `false` variant
+  outside the manager, and the name is in use anyway.
 * `getValidNewCollectionName` strips the numbered infix only for names in
   use, not for reserved declaration names: the next try appends another
   infix.
 * The double-press window counts from the first press, not the last one;
   `getPressCountInDuration` also runs (and resets the window) when
   `DoublePressRemovesFromFavs` is off.
-* Toggling a favorite: the file is removed from its source system's filter
-  index first; a first press that only shows "Press again" returns before
-  it is added back.
-* Removing a custom collection entry removes it from the filter index,
-  then the view deletes it, which removes it again.
 * `updateCollectionFolderMetadata` compares rating, players and release
   dates as strings (`"10" < "2"` players).
 * `playcount > "0"` is a string comparison.
@@ -168,9 +176,6 @@ alpha rises linearly over `fadein`, stays at 255, then falls over
 | ES | MiSTerStation | Why |
 |---|---|---|
 | `saveCustomCollection` and `updateCollectionFolderMetadata` iterate `getChildrenByFilename()`, an `unordered_map` (libstdc++ hash order) | the children list (sorted collection order) | Rust's `HashMap` order changes on every run; same lines and texts, deterministic order |
-| `trimCollectionCount` reads `games.back()` of an empty vector when only folders are displayed | stops trimming | undefined behavior |
-| `addRandomGames` and `updateCollectionFolderMetadata` dereference a null `getRandomGame()` when filters hide every game | give up / keep empty media paths | crash |
-| `getSystemToView` before `loadCollectionSystems` dereferences a null bundle | returns `sys` | `getChildrenListToDisplay` may run before (tests, other threads) |
 | `getSystemToView` looks the root folder up in the bundle before testing `isCollection()` | tests `isCollection()` first | same answer, no allocation or lookup for game systems in a hot path |
 | `std::sort(sSystemVector, systemSort)` | stable `sort_by` | identical unless two names only differ in case |
 | `populateCustomCollection` copies the all-games map; `addRandomGames` copies the exclusion map | short borrows of the maps | same lookups, no copy |
@@ -185,17 +190,20 @@ folder creation, auto collections content and order (kodi and non-game
 systems excluded, favorites keeping kodi, last played descending),
 async loading, last played trimming to 50 on load and after a launch,
 favorites following metadata changes and removals through the view,
-custom collection files (loading with missing games, non-collection
-files ignored, bundling, edit mode popups, toggles, saving), theme
+custom collection files (loading with missing games, CRLF line endings,
+non-collection files ignored, bundling, edit mode popups, toggles,
+saving), the filter indexes of a custom collection and of the bundle
+across removals and collection changes, theme
 folders and `UseCustomCollectionsSystem` deciding between the bundle and
 an own system, exit of edit mode when the collection is disabled, the
 double-press timing with an injected clock, toggling from a collection
 entry, the random collection with a seeded `sURNG` (per-system counts,
 `RANDOM_SYSTEM_MAX`, negative counts, `RandomCollectionMaxGames`,
-exclusion collection, copies left unpopulated), theme compatibility and
+exclusion collection, the other collections populated in the map), theme compatibility and
 unused theme folders, the declarations pollution, collection names,
 `systemSort` and `SortAllSystems` with `retropie` last, folder metadata
-texts, deleting a game, `deinit` saving, and `getline` splitting.
+texts, deleting a game (and the file saved without it), `deinit`
+saving, and `getline` splitting.
 `GuiInfoPopup` is tested for its layout, width cap, alpha over time and
 stop. The ARM test suite runs the same tests under qemu-arm.
 
@@ -205,3 +213,5 @@ stop. The ARM test suite runs the same tests under qemu-arm.
 [^es-simple-view]: ISimpleGameListView.cpp
 [^es-settings]: Settings.cpp
 [^app-data]: App data model porting notes
+[^es-filterindex]: FileFilterIndex.cpp
+[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork

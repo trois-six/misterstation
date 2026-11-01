@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, menu, settings, screensaver, collections]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-menu, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiMenu.cpp, title: GuiMenu.cpp }
   - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiSettings.cpp, title: GuiSettings.cpp }
@@ -92,6 +92,15 @@ Constructors return the GUI by value; push it with
 * The rows are exactly those of `d9efd746`[^es-menu]: this revision has
   no VSync row, and SHOW HIDDEN FILES is in OTHER SETTINGS.
 
+## ES bugs fixed
+
+Marked `// ES bug fixed:` in the code.
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| "SCRAPE FROM" (`GuiMenu.cpp:56-62`[^es-menu]) | a `Scraper` setting no longer offered (left by an older ES: `TheArchive`, `Mamedb`) selects nothing, and closing the menu aborts on `getSelected()` (`std::out_of_range`), although ES's comment promises the first entry | the first scraper is selected |
+| IGNORE ARTICLES (`GuiMenu.cpp:344`[^es-menu]) | each root folder is re-sorted with `getSortTypeFromString(root->getSortName())`, the system's name: every list becomes "name, ascending" whatever sort the user chose | `getSortDescription()`, the current sort, is applied again |
+
 ## ES quirks kept
 
 * START in a settings menu deletes the message boxes its save functions
@@ -100,13 +109,11 @@ Constructors return the GUI by value; push it with
 * `GuiVideoScreensaverOptions::save()` is never called: the destructor
   that calls `save()` is the base class's, where the virtual call resolves
   to `GuiScreensaverOptions::save`[^es-ss-video].
-* An option list whose setting value is not one of its options has
-  nothing selected; saving then fails like ES's `getSelected()`
-  (`std::out_of_range`, a panic here). The "SCRAPE FROM" comment promises
-  a fallback the code doesn't have[^es-menu].
-* IGNORE ARTICLES re-sorts each root folder with
-  `getSortTypeFromString(root->getSortName())`: the root's name, so
-  "name, ascending" unless a system is named like a sort description.
+* An option list whose setting value is not one of its options (other
+  than SCRAPE FROM, see above) has nothing selected; saving then fails
+  like ES's `getSelected()` (`std::out_of_range`, a panic here). This is
+  the same bug class; the general fix belongs to `OptionListComponent`
+  (core), see the [follow-ups](/porting/follow-ups.md).
 * `GuiCollectionSystemsOptions::input` and
   `GuiRandomCollectionOptions::input` return `false` after B applied the
   settings and deleted the menu.

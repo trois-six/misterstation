@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine)
-description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with the preserved quirks and deliberate differences.
+description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -17,6 +17,7 @@ sources:
   - { id: rapidjson, resource: https://github.com/Tencent/rapidjson/blob/v1.1.0/include/rapidjson/reader.h, title: RapidJSON 1.1.0 reader.h }
   - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
   - { id: core-utils, resource: /porting/core-utils.md, title: Core utilities porting notes }
+  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
 ---
 
 # Scrapers: porting notes
@@ -88,7 +89,8 @@ progress.
 
 * Requests start when they are created (`HttpReq` constructor); a search
   runs its requests one after the other through `update()`; the first
-  error empties the queue and becomes the search's error.
+  error empties the queue and becomes the search's error (shown by
+  `ScraperSearchComponent`, see "ES bugs fixed").
 * TheGamesDB: URL `https://api.thegamesdb.net/v1/Games/ByGameName` (or
   `ByGameID` for a name override `id:<n>`), ES's API key and field list,
   `&filter%5Bplatform%5D=` with the mapped platforms (table copied
@@ -113,29 +115,43 @@ progress.
   `ScraperResizeWidth` x `ScraperResizeHeight` with ES's `float`
   arithmetic and `(int)` truncation (0 keeps the aspect ratio, images are
   always rescaled, upscaling included), saved in the format it was read
-  in.
+  in. The download goes through `<stem>.tmp<ext>` next to the image (see
+  "ES bugs fixed").
 * ScraperCmdLine: the same prompts, answers and output, then
   `ACTUALLY THIS IS STILL TODO` (ES's scraping block is commented out; the
   comment is kept). `std::cin` rules are reproduced by `Cin`.
+
+## ES bugs fixed
+
+Marked `// ES bug fixed:` in the code; the reference tests treat them as
+documented deviations. Items A1 and A9 of the Batocera study[^batocera].
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `ImageDownloadHandle::update` (`Scraper.cpp:220-242`[^es-scraper]) | the image is truncated before the response is checked: an error page, a `NOMEDIA` text, an empty body or a short write destroys an image `gamelist.xml` still references, or leaves a corrupt orphan | written and resized in `<stem>.tmp<ext>` (extension last, the type detection falls back on it), synced, renamed over the image on success, removed on failure; a successful download gives ES's file |
+| same, `stream.bad()` after opening | a failed open only sets failbit, so "Failed to open image path to write. Permission error? Disk full?" is never reported (the resize fails with another message, or a 0 x 0 target "succeeds" without a file) | the open failure is reported with that message |
+| `ScraperSearchHandle::update` (`Scraper.cpp:60`[^es-scraper]) | only `ASYNC_DONE` returns early; `ScraperSearchComponent::update` calls `status()` twice, so a failed search turns done: network, quota and credential errors show as "NO GAMES FOUND" | `ASYNC_ERROR` returns early too: `onSearchError` shows the error (RETRY / SKIP / CANCEL) |
+| `ScreenScraperRequest::process` (`ScreenScraper.cpp:183-200`[^es-screenscraper]) | ScreenScraper answers an unknown game with a 404 and plain text, parsed as XML: "Error parsing XML", and the error empties the queue, so the other platforms are never tried | a 404 (`HttpReq::get_response_code`) is a request done without result |
+| `processGame` boxart (`GamesDBJSONScraper.cpp:341-347`[^es-gamesdb]) | an empty boxart list gives `base_url + "/"` image URLs, whose download fails and blocks accepting the result | no image URL |
+| `writeResource` (`GamesDBJSONScraperResources.cpp:147`[^es-gamesdb-res]) | written in place: an interrupted write leaves a resource that fails to load | `write_file_atomic` |
+| ScraperCmdLine filter and platform loops (`ScraperCmdLine.cpp:50-52, 94-113`[^es-cmdline]) | a closed terminal after an invalid filter number or a platform name loops forever (the failed stream keeps the old value) | a failed stream ends the question |
 
 ## ES quirks preserved
 
 | Quirk | Where |
 |---|---|
-| Updating a failed `ScraperSearchHandle` again turns it `ASYNC_DONE` (only `DONE` returns early) | `ScraperSearchHandle::update` |
-| ScreenScraper: `path` is not reset between platforms, the second request carries `&systemeid=A&systemeid=B` | `screenscraper_generate_scraper_requests` |
+| ScreenScraper: `path` is not reset between platforms, the second request carries `&systemeid=A&systemeid=B` (the server takes the last one) | `screenscraper_generate_scraper_requests` |
 | ScreenScraper: every platform without id adds one request without `systemeid`; no platform at all gives no request (search done, no result) | same |
-| ScreenScraper answers plain text for unknown games or bad credentials: pugixml fails with "No document element found", the search fails with `ScreenScraperRequest - Error parsing XML.\nNo document element found` | `ScreenScraperRequest::process` |
+| ScreenScraper answers other errors (quota, credentials, closed API) with plain text too: the search fails with `ScreenScraperRequest - Error parsing XML.\nNo document element found`, now shown to the user | `ScreenScraperRequest::process` |
 | ScreenScraper: a missing `joueurs` sets players to `""` | `process_game` |
 | TheGamesDB: `&filter%5Bplatform%5D=` is added even when no platform maps | `thegamesdb_generate_json_scraper_requests` |
-| TheGamesDB: an empty boxart list gives `base_url + "/"` image URLs; a non-int id in `developers` / `publishers` / `genres` (or a boxart entry without `side`) drops the whole game | `process_game` |
+| TheGamesDB: a non-int id in `developers` / `publishers` / `genres` (or a boxart entry without `side`) drops the whole game | `process_game` |
 | TheGamesDB: the warnings / errors keep their trailing `"\n"` | `process`, `load_resource`, `ensure_resources` |
 | The image extension falls back to the URL's last dot, query included (`.php?gameid=...`) | `MDResolveHandle::new` |
-| A failed `std::ofstream` open only sets failbit: "Failed to open image path to write" is never reported, the resize then fails (or succeeds with a 0 x 0 target) | `ImageDownloadHandle::update` |
-| A finished `ImageDownloadHandle` writes and resizes again on every further `status()` | same |
+| A finished `ImageDownloadHandle` writes and resizes again on every further `status()` (unreachable: `MDResolveHandle` drops its handles once done) | `ImageDownloadHandle::update` |
+| An HTTP error page is a successful download; with `ScraperResizeWidth` = `ScraperResizeHeight` = 0 nothing validates it | same |
 | FreeImage cannot save a rescaled GIF (palettized images become 24/32 bits, the GIF plugin refuses them): GIF downloads fail | `save_image` |
 | `handle_interrupt_signal` sleeps 50 **seconds** before saving and exiting | `scraper_cmd_line` |
-| ScraperCmdLine: an invalid filter number followed by a closed terminal, or a closed terminal after a non-empty platform name, loops forever (the failed stream keeps the old value) | `run_scraper_cmdline_io` |
 
 ## Deliberate differences
 
@@ -198,6 +214,7 @@ ES's TheGamesDB API key and ScreenScraper developer credentials (identifying as 
 [^es-scraper-h]: Scraper.h
 [^es-gamesdb]: GamesDBJSONScraper.cpp
 [^es-gamesdb-res]: GamesDBJSONScraperResources.cpp
+[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
 [^es-screenscraper]: ScreenScraper.cpp
 [^es-screenscraper-h]: ScreenScraper.h
 [^es-cmdline]: ScraperCmdLine.cpp

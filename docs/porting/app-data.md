@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters, UI mode)
-description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, preserved quirks and deliberate differences.
+description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -23,6 +23,7 @@ sources:
   - { id: libstdcxx-algo, resource: https://github.com/gcc-mirror/gcc/blob/releases/gcc-12/libstdc%2B%2B-v3/include/bits/stl_algo.h, title: libstdc++ stl_algo.h (std::stable_sort) }
   - { id: mister, resource: /MISTER.md, title: MiSTerStation on MiSTer FPGA }
   - { id: core-utils, resource: /porting/core-utils.md, title: Core utilities porting notes }
+  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
 ---
 
 # App data model: porting notes
@@ -203,7 +204,9 @@ entries (metadata in declaration order, paths made relative with `./` or
 `~/`), and writes it back: unknown tags and entries of files that are not
 loaded are kept byte-for-byte as pugixml would write them[^es-gamelists-md]. With
 `AsyncFileIO` the document is serialized on the calling thread and written
-by a spawned thread; `wait_for_gamelist_writes` joins them.
+by a spawned thread; `wait_for_gamelist_writes` joins them. A rewritten
+entry keeps the unknown elements and attributes of the entry it replaces,
+and the file is replaced atomically, in order (see "ES bugs fixed").
 
 `main.cpp` calls `waitForGamelistWrites()` before `deleteSystems()`[^es-main];
 ES's pending `std::future`s still block at exit, Rust threads do not:
@@ -257,16 +260,30 @@ only in kid mode, unless `ForceDisableFilters`.
 `UIMode` to `Full` and saves the settings. `monitor_ui_mode()` calls
 `view_controller::reload_and_go_to_start()` when the setting changed.
 
+## ES bugs fixed
+
+Marked `// ES bug fixed:` in the code; the reference tests
+(`tests/es_reference_gamelist.rs`) treat them as documented deviations.
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `updateGamelist` / `addFileDataNode` (`Gamelist.cpp:318`[^es-gamelist]) | a changed entry (any launch updates `playcount`) is rebuilt from the declared metadata: its other child elements and its attributes (Skraper / Skyscraper `<md5>`, `<region>`, `<fanart>`, `id="..."`) are lost | the replaced entry's attributes are kept, and its child elements that are neither `<path>` nor a declared key of its type are appended after the metadata, in order (the first entry when the file has several); such an entry is kept even when only the default name is left. Gamelists with only ES's elements are written byte for byte as ES does (Batocera study, A4[^batocera]) |
+| `updateGamelist` writes (`Gamelist.cpp:348, 373-377`[^es-gamelist]) | `save_file` / `std::ofstream` truncate the file in place: a power cut during the save leaves a truncated file ES then refuses to update; two `AsyncFileIO` writes of the same path run at once, the older content may land last | `Document::save_file` / `write_file_atomic` (temporary file, sync, rename); each write of a path first joins the pending write of that path |
+| `writeExampleConfig` (`SystemData.cpp:395`[^es-systemdata]) | written in place | `write_file_atomic` |
+| `populateFolder` (`SystemData.cpp:83-90`[^es-systemdata]) | the recursive-symlink test is a string prefix test: `<root>/sublink -> <root>/sub` is skipped | the target must be the path itself or one of its folders |
+| `FileFilterIndex::manageGenreEntryInIndex` (`FileFilterIndex.cpp:389-393`[^es-filterindex]) | inverted condition: the secondary key (the first genre of `A/B`, which `showFile` matches) is never indexed, so it is never offered in the genre filter | indexed unless it is `UNKNOWN` |
+| `FileFilterIndex::resetIndex` / `clearIndex` (`FileFilterIndex.cpp:76-86, 537-540`[^es-filterindex]) | `clearIndex` takes the map by value: nothing is cleared, the collections bundle keeps the keys of the collections taken out of it and counts the others again | the maps are cleared (see [collections](/porting/app-collections.md) for the caller) |
+| Sorting by "last played" with folders in the list: `mMap.at("lastplayed")` throws `std::out_of_range` | ES aborts | folders compare as `""` |
+| `FileFilterIndex` rating key: `std::stod` throws on a non-numeric rating; `catch (int)` does not catch it | ES aborts | the rating is logged and ignored (`UNKNOWN`) |
+| `getNext` / `getPrev` on a system missing from `sSystemVector` | start from `end()` (undefined behavior) | start from the last / first system |
+
 ## Deliberate differences
 
 | ES | MiSTerStation | Why |
 |---|---|---|
-| Sorting by "last played" with folders in the list: `mMap.at("lastplayed")` throws `std::out_of_range` and ES aborts | folders compare as `""` | a crash is not a behavior to keep |
-| `FileFilterIndex` rating key: `std::stod` throws on a non-numeric rating; `catch (int)` does not catch it and ES aborts | the rating is logged and ignored (`UNKNOWN`) | same |
 | Comparators re-read the metadata, upper-case and re-read `IgnoreLeadingArticles` / `LeadingArticles` on every comparison | keys computed once per file and per sort | same order, no allocation in the comparison loop |
 | `updateGamelist` compares every XML entry with every changed file | a set of changed paths | same result, O(n) |
 | `loadCollectionSystems(true)` runs on a pool worker | on the main thread during threaded loading | collection systems are `Rc`-based |
-| `getNext` / `getPrev` on a system missing from `sSystemVector` start from `end()` (undefined) | start from the last / first system | defined behavior |
 | `MetaDataList` is a `std::map` | values in declaration order | memory |
 
 ## Preserved ES quirks
@@ -275,18 +292,15 @@ only in kid mode, unless `ForceDisableFilters`.
   `LocalArt` is off; the other media paths require it.
 * `getFilesRecursive`: `PLACEHOLDER` (3) matches both the `GAME` and
   `FOLDER` masks.
-* `populateFolder`'s recursive-symlink test is a string prefix test:
-  `<root>/sublink -> <root>/sub` is skipped as recursive.
 * A folder whose name matches an extension is a game (higan, ES issue #75).
 * `ignoreLeadingArticles` removes an article found at the start everywhere
   in the name, and tries the next articles on the result.
 * `compareTimesPlayed` returns false when either file is a folder.
 * `MetaDataList` keeps the changed flag raised by its constructor; files
-  reset it. Gamelist saves never reset it.
-* `FileFilterIndex::resetIndex` clears filters only: `clearIndex` takes the
-  map by value. The secondary genre is never indexed (inverted condition
-  in `manageGenreEntryInIndex`). `setFilter` with values absent from the
-  index still turns the filter on (nothing shown).
+  reset it. Gamelist saves never reset it, so a changed entry is rewritten
+  (with the same content) at every later save.
+* `setFilter` with values absent from the index still turns the filter on
+  (nothing shown); the filter GUI only offers indexed values.
 * `addFileDataNode` drops an entry whose only element is the default
   name.
 * `loadConfig`'s "Favorites" loading step uses an integer division.
@@ -317,16 +331,19 @@ and the statistics update.
 `es_systems.cfg` parsing (multiple systems, extensions, platform lists
 with unknown and `ignore` platforms, theme defaults, missing tags, invalid
 XML, the example config), `<mister>` parsing on a system,
-`populateFolder` (extension case, hidden files, symlink loops and the
-prefix quirk, folders without games, folders matching an extension,
+`populateFolder` (extension case, hidden files, symlink loops, links to
+sibling folders sharing a name prefix, folders without games, folders
+matching an extension,
 `ParseGamelistOnly`), gamelist parsing (relative paths, missing files,
 unregistered extensions, folders, `ParseGamelistOnly` creating folders,
 home gamelists, parse errors), byte-exact gamelist updates (unknown tags
-and missing files kept, changed entries replaced, new ones appended,
-default-only entries skipped, `~/` paths, `AsyncFileIO`, `IgnoreGamelist`,
-"always" and "on exit" saves), every sort type against the ES
+and missing files kept, changed entries replaced keeping their unknown
+elements and attributes, new ones appended, default-only entries
+skipped, `~/` paths, `AsyncFileIO` writes landing in order without
+temporary files left, `IgnoreGamelist`, "always" and "on exit" saves), every sort type against the ES
 comparators with and without leading articles, the libstdc++ merge order,
-filter indexes and kid / kiosk modes, collection entries, media paths,
+filter indexes (the first genre of a genre list included) and kid /
+kiosk modes, collection entries, media paths,
 MAME names and BIOS sets, `%ROM%` expansion and escaping, launch
 statistics, random games and systems, `getNext` / `getPrev`, threaded
 loading order, local themes with system variables, metadata defaults and
@@ -349,3 +366,4 @@ XML, platform ids and the UI mode passkey.
 [^libstdcxx-algo]: libstdc++ stl_algo.h
 [^mister]: MiSTerStation on MiSTer FPGA
 [^core-utils]: Core utilities porting notes
+[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
