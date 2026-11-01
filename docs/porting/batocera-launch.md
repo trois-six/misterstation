@@ -263,6 +263,14 @@ With `LocalArt` (ES's setting, default off):
   `favorites` and `recent` collections), then F5 `ShowFoldersFirst`
   (Batocera default on): a stable partition, the sort order kept inside
   each group.
+* A relevance search of the filter index (`has_relevancy`) orders the
+  list by score, then by the system's sort
+  (`file_sorts::sort_by_relevance`), without the favorites and folders
+  grouping, as Batocera.
+* The sort of a flattened or relevance list is the root's current sort
+  (`get_sort_type_from_string` now also knows Batocera's added sorts); the
+  per-system sort (`<system>.sort`) applies once the system is sorted with
+  it at load (see "Changes needed elsewhere").
 * The tree (`get_children`, `sort`) keeps ES's order: the strict reference
   run compares it with ES.
 * Deviation: the flattened list is sorted with ES's algorithm (stable
@@ -317,6 +325,7 @@ system. Cost: two settings lookups per call.
 |---|---|
 | `src/app/system_data.rs` (E1) | Parse `<emulators>` into `file_data::{EmulatorData, CoreData}` (or adapt `emulators_of`) and replace the body of `file_data::emulators_of` with the system's list |
 | `src/app/system_data.rs` | Batocera reads `<system>.ShowHiddenFiles` in `populateFolder` for dot files too |
+| `src/app/system_data.rs` | Sort the root at load with `file_sorts::get_system_sort_type(name)` instead of `SORT_TYPES[0]` (the per-system sort); the game list options then call both `set_system_sort_id` and `root.sort` |
 | `src/core/input_manager.rs` | Register `file_data::controllers::set_provider` with the configured joysticks (device index, GUID, name, path, buttons, hats, axes, config); hats and the device path are not exposed today |
 | `src/core/utils/file_system_util.rs` | A `reset_exists_cache()` for Batocera's file cache reset after a launch (E11), if wanted |
 | `src/app/views/view_controller.rs` (wave 2) | `ViewController::launch`: `game.show_launch_splash()` before the effect; `reloadAll` and theme / language changes: `es_main::install_theme_environment()` before the themes reload; E3 warning with `is_extension_compatible()` |

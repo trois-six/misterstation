@@ -568,6 +568,10 @@ impl FileData {
             &children
         };
 
+        // Batocera's relevance search: the scores of the shown entries
+        let relevancy = filtered && idx.has_relevancy();
+        let mut scores = Vec::new();
+
         let mut out = folder.filtered_children.borrow_mut();
         out.clear();
         for it in items {
@@ -575,7 +579,8 @@ impl FileData {
                 continue;
             }
 
-            if filtered && !idx.show_file(it) {
+            let score = if filtered { idx.show_file_score(it) } else { 1 };
+            if score == 0 {
                 continue;
             }
 
@@ -591,13 +596,31 @@ impl FileData {
                         continue;
                     }
                     out.push(game);
+                    if relevancy {
+                        scores.push(score);
+                    }
                     continue;
                 }
             }
 
             out.push(it.clone());
+            if relevancy {
+                scores.push(score);
+            }
         }
         drop(children);
+
+        if relevancy {
+            // by score, then the system's sort (no favorites / folders
+            // grouping, as Batocera)
+            let sort_type = own_system
+                .root_folder_opt()
+                .map(|root| get_sort_type_from_string(&root.get_sort_description()))
+                .unwrap_or(file_sorts::SORT_TYPES[0]);
+            file_sorts::sort_by_relevance(&mut out, &scores, &sort_type);
+            drop(out);
+            return folder.filtered_children.borrow();
+        }
 
         if flatten {
             // the games of the sub-folders, sorted like the system
@@ -2093,11 +2116,12 @@ pub(crate) fn use_es_folder_display_for_tests() {
     settings::set_bool("ShowFoldersFirst", false);
 }
 
-/// `getSortTypeFromString(desc)`: the sort type with this description,
+/// `getSortTypeFromString(desc)`: the sort type with this description
+/// (among ES's, then Batocera's added sorts),
 /// `"name, ascending"` if none.
 pub fn get_sort_type_from_string(desc: &str) -> SortType {
     // find it
-    for sort in &file_sorts::SORT_TYPES {
+    for sort in file_sorts::get_sort_types() {
         if sort.description == desc {
             return *sort;
         }

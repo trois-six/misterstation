@@ -105,6 +105,33 @@ fn flattened_list_follows_the_system_sort() {
 }
 
 #[test]
+fn relevance_search_orders_by_score() {
+    let env = setup();
+    let s = add_system(
+        &env,
+        "nes",
+        &[
+            "super mario.nes",
+            "mario.nes",
+            "dr mario world.nes",
+            "zelda.nes",
+        ],
+    );
+    crate::app::collection_system_manager::ensure_init_for_tests();
+    settings::set_bool("FavoritesFirst", true);
+    child(&s, "zelda")
+        .metadata
+        .borrow_mut()
+        .set("favorite", "true");
+    s.get_index().borrow_mut().set_text_filter("mario", true);
+    let shown = displayed(&s);
+    // the same name first, then the other matches; no favorites grouping
+    assert_eq!(shown[0], "mario");
+    assert!(!shown.contains(&"zelda".to_owned()));
+    assert_eq!(shown.len(), 3);
+}
+
+#[test]
 fn file_names_instead_of_names() {
     let env = setup();
     let s = add_system(&env, "nes", &["game (USA).nes", "sub/x.nes"]);
