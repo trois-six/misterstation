@@ -23,7 +23,8 @@ MiSTerStation is a **line-by-line, 1:1 Rust port of EmulationStation**
 (RetroPie fork, commit `d9efd746`)[^es]. Every feature, screen, setting,
 behavior and quirk of ES must be reproduced. Nothing is simplified,
 skipped or "improved" in behavior; the port must only be faster and
-lighter.
+lighter. The one exception: **ES bugs are fixed, not copied** (see the
+porting rules).
 
 It runs in two modes, both first-class:
 
@@ -57,8 +58,18 @@ The full rules, layout and ownership model are in
   `src/core/foo.rs`, `es-app/...` → `src/app/...`). Port every function,
   in order, keeping ES's comments; names in snake_case.
 * Same control flow, constants, defaults, edge cases and log messages.
-  Keep ES bugs/quirks, mark them `// ES quirk: ...` and list them in the
-  porting notes.
+* **ES bugs are fixed, not copied.** A bug is a crash, hang, undefined
+  behavior, leak, data loss or corruption, or a result that contradicts
+  ES's own intent (its comments, its option names, the behavior of the
+  same feature elsewhere). Fix it the smallest way that gives the
+  intended result, mark it `// ES bug fixed: ...`, list it under "ES bugs
+  fixed" in the porting notes, and classify it as a documented deviation
+  in the reference tests (`tests/es_reference*`).
+* **ES quirks are kept**: deliberate or harmless behavior that users,
+  themes or ES's files rely on (layout rounding, theme variable rules,
+  sort orders, file formats, timings). Mark them `// ES quirk: ...` and
+  list them in the porting notes. When unsure whether something is a bug
+  or a quirk, ask.
 * ES singletons and `Window*` become thread-local state behind module
   functions (`window::push_gui`, `settings::get_bool`,
   `renderer::draw_rect`); `delete this` is `window::remove_gui(self.id())`;

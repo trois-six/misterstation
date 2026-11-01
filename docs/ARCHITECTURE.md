@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -72,8 +72,14 @@ a suffix (`set_position` / `set_position_v`).
 
 1. **Line by line, behavior first.** Same control flow, same constants, same
    order of operations, same defaults, same edge cases. Do not "improve"
-   behavior. If ES has a bug or quirk, keep it and mark it
-   `// ES quirk: ...`, and list it in the area's porting notes.
+   behavior. **ES bugs are fixed, not copied**: a crash, hang, undefined
+   behavior, leak, data loss or corruption, or a result contradicting
+   ES's own intent is fixed the smallest way, marked
+   `// ES bug fixed: ...`, listed under "ES bugs fixed" in the area's
+   porting notes and classified as a documented deviation in the
+   reference tests. **ES quirks are kept**: deliberate or harmless
+   behavior that users, themes or files rely on is marked
+   `// ES quirk: ...` and listed in the porting notes.
 2. **More performant where it is free**: the same algorithm with fewer
    allocations/copies is welcome; a different algorithm only to remove a real
    cost on the DE10-Nano, documented in the porting notes.
@@ -94,7 +100,8 @@ a suffix (`set_position` / `set_position_v`).
    `cargo clippy --all-targets -- -D warnings`, `cargo build
    --no-default-features` must pass.
 8. Porting notes: each area writes `docs/porting/<area>.md` with the API
-   mapping table, deliberate differences, preserved quirks and verification.
+   mapping table, deliberate differences, ES bugs fixed, preserved quirks
+   and verification.
 
 ## Language and commits
 
