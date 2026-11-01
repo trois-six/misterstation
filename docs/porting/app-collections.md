@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
-title: Collections (CollectionSystemManager, GuiInfoPopup)
-description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, grouping, system sorts and collection files with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
-tags: [porting, es-app, collections, favorites, custom-collections, random, info-popup, batocera, system-sort]
+title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
+description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
+tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -18,6 +18,9 @@ sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: batocera-csm, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/CollectionSystemManager.cpp, title: Batocera CollectionSystemManager.cpp }
   - { id: batocera-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: Batocera FileData.cpp }
+  - { id: batocera-options, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiCollectionSystemsOptions.cpp, title: Batocera GuiCollectionSystemsOptions.cpp }
+  - { id: es-options, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiCollectionSystemsOptions.cpp, title: GuiCollectionSystemsOptions.cpp }
+  - { id: sort-filter, resource: /porting/batocera-sort-filter.md, title: "Batocera sort, filter and search (CollectionFilter)" }
 ---
 
 # Collections: porting notes
@@ -52,6 +55,8 @@ kept and marked `// ES quirk:` in the code.
 | free functions `getCustomCollectionConfigPath`, `getCollectionsFolder`, `systemSort` | same names |
 | Batocera: `deleteCustomCollection`, `isCustomCollection`, `inInCustomCollection` | `delete_custom_collection(name)`, `is_custom_collection`, `is_in_custom_collection` |
 | Batocera: `CollectionSystemDecl::displayIfEmpty`, `isGenreCollection`, `isArcadeSubSystem` | `display_if_empty()` (derived from the type), `CollectionSystemType::{is_genre_collection, is_arcade_sub_system}` |
+| Batocera: `isDynamicCollection`, `CollectionSystemData::filteredIndex`, `reloadCollection` (dynamic) | `is_dynamic_collection(name)`, `get_collection_filter(name)` (kept beside the map), `recreate_collection` |
+| Batocera: `addNewCustomCollection` of a `.xcc` | `add_new_dynamic_collection(name)` |
 | (new) every automatic declaration with its state, for the menus | `get_auto_collection_decls()` |
 
 Settings read, with ES's keys and defaults[^es-settings]:
@@ -261,6 +266,96 @@ reloads the views. Also added: `is_custom_collection(name)` and
   scanned once (on first need) instead of once per enabled custom
   collection.
 
+### Dynamic collections (C5)
+
+A dynamic collection is a saved filter,
+`~/.emulationstation/collections/<name>.xcc` (`CollectionFilter`, see the
+sort and filter notes[^sort-filter]); its games are those the filter
+selects, computed when it is populated.
+
+* The listing of the collections folder gives the `.xcc` files (their
+  stem is the name) with the `custom-<name>.cfg` ones; a name with both
+  files is a dynamic collection. They are enabled like any custom
+  collection, in `CollectionSystemsCustom`.
+* Population (Batocera's `populateCustomCollection` with a
+  `filteredIndex`): the filter is read again from its file, then every
+  game the "all games" collection would hold
+  (`includeFileInAutoCollections`) of the systems it is limited to (all
+  when none) is indexed into the filter (the keys its editor offers) and
+  added when the filter shows it; the games of hidden systems stay out
+  unless `HiddenSystemsShowGames`. Sorted by the custom collections'
+  default sort, with the folder metadata of the others. A missing or
+  invalid file gives an empty collection.
+* After editing a filter: save it (`CollectionFilter::save`) and call
+  `recreate_collection(system)` (Batocera's `reloadCollection`).
+* `delete_custom_collection` forgets the filter too.
+* Batocera bug fixed: a dynamic collection whose game was deleted or
+  edited got a `custom-<name>.cfg` written next to its `.xcc` (an
+  editable collection at the next start, with the games of the moment);
+  `save_custom_collection` writes nothing for a dynamic collection.
+* Lean: Batocera evaluates the filter over the "all games" collection,
+  populating it first when it is not enabled (an entry per game); here
+  the filter goes over the game systems' own games and skips the systems
+  it is not limited to. Batocera tests whether `<name>.xcc` exists for
+  every custom collection it creates; here the folder listing (or the
+  menu that wrote it) tells, without a `stat`.
+
+### Theme-declared collections (C10)
+
+A Batocera theme lists the collections it styles in `collections.info`
+at its root, one name per line (empty lines and lines starting with `#`,
+`;` or `/` skipped). These names join the theme's folders: they can be
+created "from the theme" (`get_unused_systems_from_theme`) and count as
+themed (`theme_folder_exists`: such a custom collection is not bundled
+as an unthemed one). The file is read only when the listing of the theme
+folder, which the theme scan makes anyway, shows it.
+
+### The collection settings menu (C13, D25, D28, D29)
+
+`GuiCollectionSystemsOptions` keeps ES's look, input (B applies the
+settings and closes) and options (random collection, system name and
+parenthesis in collections, double press, screensaver collection, sort
+all systems), and gains Batocera's entries in Batocera's
+order[^batocera-options][^es-options], under group headers that only show
+when the theme styles groups:
+
+| Group | Rows |
+|---|---|
+| COLLECTIONS TO DISPLAY | SYSTEMS DISPLAYED (D28: the game systems; the unchecked ones are written to `HiddenSystems`, `;`-separated); AUTOMATIC GAME COLLECTIONS; COLLECTIONS PER GENRE (C3); COLLECTIONS PER ARCADE SYSTEM (C4, only the boards whose games exist); CUSTOM GAME COLLECTIONS (editable); DYNAMIC GAME COLLECTIONS (C5, when there are some); GROUPED SYSTEMS (D25, when there are groups: the systems of each group; the unchecked ones get `<system>.ungroup`); RANDOM GAME COLLECTION SETTINGS |
+| CREATE CUSTOM COLLECTION | CREATE NEW EDITABLE COLLECTION, CREATE NEW DYNAMIC COLLECTION (ES's FINISH EDITING row instead while a collection is edited) |
+| OPTIONS | SORT SYSTEMS (C11: NO, ALPHABETICALLY, and the metadata sorts when the systems have metadata); SORT CUSTOM COLLECTIONS AND SYSTEMS (ES); GROUP CUSTOM COLLECTIONS (C9: UNTHEMED, NEVER, ALWAYS); SHOW SYSTEM NAME IN COLLECTIONS and SHOW PARENTHESIS IN COLLECTIONS (ES); SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS; SHOW EMPTY SYSTEMS (D29, `LoadEmptySystems`); DON'T SHOW GROUPS WITH ONLY ONE SYSTEM (`HideUniqueGroups`); PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL. (ES); ADD/REMOVE GAMES WHILE SCREENSAVER TO (ES; editable collections only) |
+
+* Creating a collection: without an unused theme folder, the name popup;
+  otherwise a menu with ENTER NAME and the theme's unused folders and
+  declared collections (CREATE FROM THEME). An editable collection is
+  created as in ES (saved, enabled, edit mode, system view); a dynamic
+  one gets a `.xcc` (from a theme folder, its filter searches the
+  folder's name in upper case; from a name, it starts empty: every game),
+  is enabled and shown.
+* Applying: the collection settings refresh the collections as in ES
+  (also on a SORT SYSTEMS or GROUP CUSTOM COLLECTIONS change); the
+  systems displayed, the grouping, the games of hidden systems, the empty
+  systems and the single-system groups reload the systems (Batocera's
+  `reloadSystems`: the menus closed, the view controller, the collection
+  manager and the systems built again, right after the event).
+* GROUP CUSTOM COLLECTIONS replaces ES's GROUP UNTHEMED CUSTOM
+  COLLECTIONS switch: with `UseCustomCollectionsSystemEx` empty it shows
+  ES's `UseCustomCollectionsSystem` (on: UNTHEMED, off: NEVER); it is
+  written only when changed, and UNTHEMED also turns ES's switch on.
+* Deviations: Batocera's option lists have group headers in their popup
+  (systems by manufacturer, automatic collections by kind, groups); ES's
+  `OptionListComponent` has none, so each kind is a list of its own and
+  GROUPED SYSTEMS is flat. START ON SYSTEM and START ON GAMELIST (C12)
+  stay in ES's UI settings menu. CREATE NEW DYNAMIC COLLECTION with a
+  name shows the new collection, whose filter is then edited with the
+  gamelist options' filter editor (wave 2d); Batocera opens the editor at
+  once.
+* Cost: nothing until the menu opens; then the declarations (the genre
+  table on first need, as before), one pass over the games of the arcade
+  systems when arcade board collections exist, one theme scan for the
+  unused folders (as ES), the group lists from the system vector.
+
+
 ### Free when unused
 
 | What | Cost when unused | Cost when used |
@@ -273,6 +368,9 @@ reloads the views. Also added: `is_custom_collection(name)` and
 | SORT SYSTEMS | `""`: ES's path | one sort per `updateSystemsList` (~50 systems) |
 | C6 | absolute lines: none | `paths::get()` once per file with a relative line; string work per line, no `stat` |
 | C9 | none | one theme folder scan per `updateSystemsList` (ES: one per custom collection) |
+| C5 dynamic collections | no `.xcc`: nothing (the folder listing ES does anyway) | per enabled one, one small XML read and one pass over the games of its systems, an entry per member; its filter's index |
+| C10 `collections.info` | no file: nothing (seen in the theme listing) | one small read per theme scan |
+| Collection settings menu | nothing | see above |
 
 B10[^batocera] (collection entries sharing their source's metadata values
 instead of a deep copy, ~10-50 MB saved for 20k scraped games in "all
@@ -309,6 +407,8 @@ game, cheevos supported everywhere, no system metadata) to be wired to:
 | Bundle added after the automatic collections in every order | ES's place with `SortSystems` empty | ES's order |
 | ES's collections reworked (favorites without `kodi`, `recent` sorted by hand, no random collection) | ES's collections unchanged | outside these features |
 | Collections populated on a thread pool with `ThreadedLoading` | on the UI thread | `Rc`-based data, like ES's collections here |
+| Dynamic collections evaluated over "all games" (populated for them) | over the game systems | no "all games" copy for them |
+| A dynamic collection could be written as a `custom-<name>.cfg` | never | Batocera bug |
 
 ## Preserved ES quirks
 
@@ -378,7 +478,15 @@ without a count), genre and arcade board declarations, content, hiding
 when empty and bundling, a themed genre collection with a logo, the three
 grouping states, comments and relative paths in collection files and
 `PortableCollections`, deleting custom and dynamic collections, every
-SORT SYSTEMS mode, and hidden systems.
+SORT SYSTEMS mode, and hidden systems; dynamic collections (listing,
+both files, population limited to systems or by text, hidden systems,
+no `.cfg` written, edited and recreated, invalid file, deletion, a new
+one), and `collections.info`. The collection settings menu is tested
+for its rows (ES's and Batocera's lists, sort entries, grouping value),
+editing, applying without refresh, refreshing on collection settings,
+reloading on system list changes (hidden systems, grouping, empty
+systems), the creation menus and popups, and a dynamic collection
+created from a theme folder.
 `GuiInfoPopup` is tested for its layout, width cap, alpha over time and
 stop. The ARM test suite runs the same tests under qemu-arm.
 
@@ -394,3 +502,6 @@ stop. The ARM test suite runs the same tests under qemu-arm.
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^batocera-csm]: Batocera CollectionSystemManager.cpp
 [^batocera-filedata]: Batocera FileData.cpp
+[^batocera-options]: Batocera GuiCollectionSystemsOptions.cpp
+[^es-options]: GuiCollectionSystemsOptions.cpp
+[^sort-filter]: Batocera sort, filter and search (CollectionFilter)
