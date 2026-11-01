@@ -25,12 +25,14 @@
 //! only.
 //!
 //! Cost, free when unused: neither file is read until a lookup needs it.
-//! `gamesdb.xml` is parsed once (~10 ms on the DE10-Nano) into a table of
-//! ~2,900 ids (~100 KB). `arcaderoms.xml` is parsed once, and only for
-//! arcade lookups ES's files cannot answer, into one string arena and a
-//! sorted array of 12-byte records (~3 MB resident, ~15 MB peak while the
-//! XML document exists; Batocera keeps ~8 MB of hash map); a lookup is a
-//! binary search. The input flags of a non-arcade game cost one scan of
+//! `gamesdb.xml` is parsed once (6 ms on the development PC, ~60 ms
+//! estimated on the DE10-Nano) into a table of ~2,900 ids (~100 KB).
+//! `arcaderoms.xml` is parsed once, and only for arcade lookups ES's files
+//! cannot answer, into one string arena (2.2 MB) and a sorted array of
+//! 12-byte records (0.6 MB): 2.8 MB resident, ~11 MB more at the peak
+//! while the XML document exists, 0.1 s on the development PC (~1 s
+//! estimated on the DE10-Nano); Batocera keeps ~8 MB of hash map. A
+//! lookup is a binary search. The input flags of a non-arcade game cost one scan of
 //! its system's ids (a few microseconds); callers cache them per game.
 
 use std::collections::{BTreeMap, HashMap};
