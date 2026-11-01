@@ -21,6 +21,10 @@ okf_version: "0.2"
 * [Reference EmulationStation and differential tests](es-reference.md) - How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
 * [Development](development.md) - The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
 
+# Research
+
+* [Research](research/) - Analyses of other EmulationStation forks and what MiSTerStation could take from them.
+
 # Porting notes
 
 * [Porting notes](porting/) - Per-area notes: API mapping, deliberate differences and preserved quirks.
