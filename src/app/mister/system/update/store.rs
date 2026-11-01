@@ -75,6 +75,7 @@ pub enum StoreError {
 }
 
 impl std::fmt::Display for StoreError {
+    #[inline(never)]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             StoreError::Newer(v) => write!(
@@ -455,11 +456,13 @@ pub struct StorePaths {
 }
 
 impl StorePaths {
+    #[inline(never)]
     pub fn path(&self, rel: &str) -> PathBuf {
         self.system.join(rel)
     }
 
     /// `downloader.json.zip` when it exists, else `downloader.json`.
+    #[inline(never)]
     pub fn load_path(&self) -> PathBuf {
         let zip = self.path(STORE_ZIP);
         if zip.is_file() {
@@ -538,6 +541,7 @@ pub fn fingerprints_covered(expected: &[String], available: &[String]) -> bool {
 
 impl LocalStore {
     /// An empty store.
+    #[inline(never)]
     pub fn new() -> Self {
         Self {
             root: new_local_store(true),
@@ -552,6 +556,7 @@ impl LocalStore {
     /// databases of the INI. A store that cannot be read is replaced by an
     /// empty one (Downloader does the same, then rebuilds it by checking
     /// the files); one from a newer Downloader is an error.
+    #[inline(never)]
     pub fn load(
         paths: &StorePaths,
         base_path: &str,
@@ -633,14 +638,17 @@ impl LocalStore {
         Ok(store)
     }
 
+    #[inline(never)]
     pub fn needs_save(&self) -> bool {
         self.dirty
     }
 
+    #[inline(never)]
     pub fn mark_force_save(&mut self) {
         self.dirty = true;
     }
 
+    #[inline(never)]
     pub fn dbs(&self) -> &Map {
         self.root
             .get("dbs")
@@ -648,6 +656,7 @@ impl LocalStore {
             .expect("validated store")
     }
 
+    #[inline(never)]
     fn dbs_mut(&mut self) -> &mut Map {
         self.root
             .get_mut("dbs")
@@ -655,6 +664,7 @@ impl LocalStore {
             .expect("validated store")
     }
 
+    #[inline(never)]
     fn fingerprints_mut(&mut self) -> &mut Map {
         self.root
             .get_mut("db_fingerprints")
@@ -662,6 +672,7 @@ impl LocalStore {
             .expect("validated store")
     }
 
+    #[inline(never)]
     pub fn fingerprints(&self) -> &Map {
         self.root
             .get("db_fingerprints")
@@ -669,12 +680,14 @@ impl LocalStore {
             .expect("validated store")
     }
 
+    #[inline(never)]
     pub fn db_ids(&self) -> Vec<String> {
         self.dbs().keys().map(str::to_owned).collect()
     }
 
     /// Downloader's `store_by_id`: creates the database's empty store and
     /// fingerprint when missing (not a change by itself).
+    #[inline(never)]
     pub fn ensure_db(&mut self, db_id: &str) {
         let dbs = self.dbs_mut();
         if !matches!(dbs.get(db_id), Some(Json::Obj(_))) {
@@ -687,6 +700,7 @@ impl LocalStore {
     }
 
     /// A database's store (after [`Self::ensure_db`]).
+    #[inline(never)]
     pub fn db(&self, db_id: &str) -> &Map {
         self.dbs()
             .get(db_id)
@@ -694,6 +708,7 @@ impl LocalStore {
             .expect("ensured db")
     }
 
+    #[inline(never)]
     fn db_mut(&mut self, db_id: &str) -> &mut Map {
         self.dbs_mut()
             .get_mut(db_id)
@@ -701,10 +716,12 @@ impl LocalStore {
             .expect("ensured db")
     }
 
+    #[inline(never)]
     pub fn fingerprint(&self, db_id: &str) -> Option<&Map> {
         self.fingerprints().get(db_id).and_then(Json::as_obj)
     }
 
+    #[inline(never)]
     fn fingerprint_mut(&mut self, db_id: &str) -> &mut Map {
         self.fingerprints_mut()
             .get_mut(db_id)
@@ -713,6 +730,7 @@ impl LocalStore {
     }
 
     /// A read-only view of a database's whole store.
+    #[inline(never)]
     pub fn view(&self, db_id: &str) -> View<'_> {
         View {
             store: self.db(db_id),
@@ -720,6 +738,7 @@ impl LocalStore {
         }
     }
 
+    #[inline(never)]
     fn additions(&mut self, db_id: &str) -> &mut Additions {
         if !self.additions.contains_key(db_id) {
             let mut a = Additions::default();
@@ -757,6 +776,7 @@ impl LocalStore {
 
     // ----- writes (Downloader's write-only store adapter) -----
 
+    #[inline(never)]
     pub fn set_base_path(&mut self, db_id: &str, base_path: &str) {
         let db = self.db_mut(db_id);
         if db.get("base_path").and_then(Json::as_str) == Some(base_path) {
@@ -769,6 +789,7 @@ impl LocalStore {
         }
     }
 
+    #[inline(never)]
     pub fn set_fingerprint(
         &mut self,
         db_id: &str,
@@ -795,10 +816,12 @@ impl LocalStore {
         }
     }
 
+    #[inline(never)]
     pub fn invalidate_fingerprint(&mut self, db_id: &str) {
         self.set_fingerprint(db_id, NO_HASH, NO_SIZE, 0, "");
     }
 
+    #[inline(never)]
     pub fn set_not_overwritten(&mut self, db_id: &str, full_paths: &[String]) {
         let mut current: Vec<String> = full_paths.to_vec();
         current.sort();
@@ -819,6 +842,7 @@ impl LocalStore {
         self.dirty = true;
     }
 
+    #[inline(never)]
     pub fn remove_zip_ids(&mut self, db_id: &str, zip_ids: &[String]) {
         if zip_ids.is_empty() {
             return;
@@ -854,6 +878,7 @@ impl LocalStore {
         self.dirty = true;
     }
 
+    #[inline(never)]
     fn clean_external_additions(&mut self, db_id: &str, kind: &str, path: &str) {
         let a = self.additions(db_id);
         if kind == "files" {
@@ -877,6 +902,7 @@ impl LocalStore {
         }
     }
 
+    #[inline(never)]
     fn add_entry(&mut self, db_id: &str, kind: &str, path: &str, mut desc: Json) {
         self.clean_external_additions(db_id, kind, path);
         strip_tags(&mut desc);
@@ -894,6 +920,7 @@ impl LocalStore {
         self.dirty = true;
     }
 
+    #[inline(never)]
     pub fn add_file(&mut self, db_id: &str, path: &str, desc: Json) {
         let drives = self.additions(db_id).files.get(path).cloned();
         for d in drives.into_iter().flatten() {
@@ -902,10 +929,12 @@ impl LocalStore {
         self.add_entry(db_id, "files", path, desc);
     }
 
+    #[inline(never)]
     pub fn add_folder(&mut self, db_id: &str, path: &str, desc: Json) {
         self.add_entry(db_id, "folders", path, desc);
     }
 
+    #[inline(never)]
     fn external_by_drive(&mut self, db_id: &str, drive: &str) -> &mut Map {
         let db = self.db_mut(db_id);
         let ext = db
@@ -917,6 +946,7 @@ impl LocalStore {
             .expect("drive fragment")
     }
 
+    #[inline(never)]
     fn add_external_entry(
         &mut self,
         db_id: &str,
@@ -940,6 +970,7 @@ impl LocalStore {
         self.dirty = true;
     }
 
+    #[inline(never)]
     pub fn add_external_file(
         &mut self,
         db_id: &str,
@@ -967,10 +998,12 @@ impl LocalStore {
         self.add_external_entry(db_id, "files", drive, path, desc);
     }
 
+    #[inline(never)]
     pub fn add_external_folder(&mut self, db_id: &str, drive: &str, path: &str, desc: Json) {
         self.add_external_entry(db_id, "folders", drive, path, desc);
     }
 
+    #[inline(never)]
     fn remove_external(&mut self, db_id: &str, kind: &str, drive: &str, path: &str) {
         let db = self.db_mut(db_id);
         let removed = db
@@ -984,6 +1017,7 @@ impl LocalStore {
         }
     }
 
+    #[inline(never)]
     fn remove_local(&mut self, db_id: &str, kind: &str, path: &str) {
         let db = self.db_mut(db_id);
         if db
@@ -995,22 +1029,27 @@ impl LocalStore {
         }
     }
 
+    #[inline(never)]
     pub fn remove_file(&mut self, db_id: &str, path: &str) {
         self.remove_local(db_id, "files", path);
     }
 
+    #[inline(never)]
     pub fn remove_local_folder(&mut self, db_id: &str, path: &str) {
         self.remove_local(db_id, "folders", path);
     }
 
+    #[inline(never)]
     pub fn remove_external_file(&mut self, db_id: &str, drive: &str, path: &str) {
         self.remove_external(db_id, "files", drive, path);
     }
 
+    #[inline(never)]
     pub fn remove_external_folder(&mut self, db_id: &str, drive: &str, path: &str) {
         self.remove_external(db_id, "folders", drive, path);
     }
 
+    #[inline(never)]
     fn remove_from_zips(&mut self, db_id: &str, kind: &str, path: &str) {
         let db = self.db_mut(db_id);
         let mut changed = false;
@@ -1028,6 +1067,7 @@ impl LocalStore {
         }
     }
 
+    #[inline(never)]
     pub fn remove_file_from_zips(&mut self, db_id: &str, path: &str) {
         if !self.db(db_id).contains_key("zips") {
             return;
@@ -1036,6 +1076,7 @@ impl LocalStore {
         self.remove_from_zips(db_id, "files", path);
     }
 
+    #[inline(never)]
     pub fn remove_local_folder_from_zips(&mut self, db_id: &str, path: &str) {
         if !self.db(db_id).contains_key("zips") {
             return;
@@ -1043,6 +1084,7 @@ impl LocalStore {
         self.remove_from_zips(db_id, "folders", path);
     }
 
+    #[inline(never)]
     pub fn remove_external_folder_from_zips(&mut self, db_id: &str, drive: &str, path: &str) {
         if !self.db(db_id).contains_key("zips") {
             return;
@@ -1054,6 +1096,7 @@ impl LocalStore {
 
     /// Records an installed file, on its drive's store when it went to an
     /// external drive.
+    #[inline(never)]
     pub fn add_file_pkg(&mut self, db_id: &str, pkg: &PathPkg, repeated: bool) {
         if pkg.is_pext_external() {
             let drive = pkg.pext.as_ref().expect("pext").drive.clone();
@@ -1063,6 +1106,7 @@ impl LocalStore {
         }
     }
 
+    #[inline(never)]
     pub fn remove_file_pkg(&mut self, db_id: &str, pkg: &PathPkg) {
         if pkg.is_pext_external() {
             let drive = pkg.drive.clone().unwrap_or_default();
@@ -1072,6 +1116,7 @@ impl LocalStore {
         }
     }
 
+    #[inline(never)]
     pub fn add_folder_pkg(&mut self, db_id: &str, pkg: &PathPkg) {
         if pkg.is_pext_external() {
             let drive = pkg.pext.as_ref().expect("pext").drive.clone();
@@ -1081,6 +1126,7 @@ impl LocalStore {
         }
     }
 
+    #[inline(never)]
     pub fn remove_folder_pkg(&mut self, db_id: &str, pkg: &PathPkg) {
         if pkg.is_pext_external() {
             let drive = pkg.drive.clone().unwrap_or_default();
@@ -1091,6 +1137,7 @@ impl LocalStore {
     }
 
     /// `filtered_zip_data`: archive entries the filter excluded.
+    #[inline(never)]
     pub fn save_filtered_zip_data(&mut self, db_id: &str, mut data: Map) {
         data.retain(|_, d| {
             let empty = |k: &str| d.get(k).and_then(Json::as_obj).is_none_or(Map::is_empty);
@@ -1109,6 +1156,7 @@ impl LocalStore {
     }
 
     /// Records an archive's description and summary entries.
+    #[inline(never)]
     pub fn add_zip_summary(
         &mut self,
         db_id: &str,
@@ -1145,6 +1193,7 @@ impl LocalStore {
     }
 
     /// Drops empty external fragments (Downloader's `cleanup_externals`).
+    #[inline(never)]
     pub fn cleanup_externals(&mut self, db_id: &str) {
         if !self.db(db_id).contains_key("external") {
             return;
@@ -1227,6 +1276,7 @@ impl LocalStore {
 
     /// Downloader's `_clean_store`, run on every processed database's
     /// store before it is saved.
+    #[inline(never)]
     pub fn clean_db(&mut self, db_id: &str) {
         let db = self.db_mut(db_id);
         for field in ["files", "folders"] {
@@ -1251,6 +1301,7 @@ impl LocalStore {
     }
 
     /// Sets `store_replica` for a database.
+    #[inline(never)]
     pub fn set_replica(&mut self, db_id: &str, path: &str) {
         if self.dbs().contains_key(db_id) && path.starts_with('/') {
             self.replicas.retain(|(d, _)| d != db_id);
@@ -1263,6 +1314,7 @@ impl LocalStore {
     /// stores and manifests, then `<stem>.last_successful_run`.
     /// `connected`: the store drives (connected drives except the base
     /// paths). Every file is written atomically.
+    #[inline(never)]
     pub fn save(mut self, paths: &StorePaths, connected: &[String]) -> Result<bool, StoreError> {
         if !self.dirty {
             return Ok(false);
@@ -1364,6 +1416,7 @@ impl LocalStore {
 }
 
 impl Default for LocalStore {
+    #[inline(never)]
     fn default() -> Self {
         Self::new()
     }
@@ -1486,6 +1539,7 @@ pub struct View<'a> {
 }
 
 impl<'a> View<'a> {
+    #[inline(never)]
     pub fn with(self, sel: Sel<'a>) -> Self {
         Self {
             store: self.store,
@@ -1493,6 +1547,7 @@ impl<'a> View<'a> {
         }
     }
 
+    #[inline(never)]
     fn sees(&self, kind: &str, path: &str) -> bool {
         match self.sel {
             Sel::All => true,
@@ -1513,11 +1568,13 @@ impl<'a> View<'a> {
         }
     }
 
+    #[inline(never)]
     fn base(&self, kind: &str) -> Option<&'a Map> {
         self.store.get(kind).and_then(Json::as_obj)
     }
 
     /// The external fragments, `(drive, fragment)`.
+    #[inline(never)]
     pub fn externals(&self) -> Vec<(&'a str, &'a Map)> {
         match self.store.get("external").and_then(Json::as_obj) {
             Some(m) => m
@@ -1528,15 +1585,18 @@ impl<'a> View<'a> {
         }
     }
 
+    #[inline(never)]
     pub fn has_externals(&self) -> bool {
         self.store.contains_key("external")
     }
 
+    #[inline(never)]
     pub fn base_path(&self) -> Option<&'a str> {
         self.store.get("base_path").and_then(Json::as_str)
     }
 
     /// A base entry (on the SD card).
+    #[inline(never)]
     pub fn get(&self, kind: &str, path: &str) -> Option<&'a Json> {
         if !self.sees(kind, path) {
             return None;
@@ -1545,6 +1605,7 @@ impl<'a> View<'a> {
     }
 
     /// An entry on an external drive.
+    #[inline(never)]
     pub fn get_external(&self, kind: &str, drive: &str, path: &str) -> Option<&'a Json> {
         if !self.sees(kind, path) {
             return None;
@@ -1559,6 +1620,7 @@ impl<'a> View<'a> {
 
     /// All entries of `kind`, the SD card's first, then each drive's
     /// (a path appears once, with its first description).
+    #[inline(never)]
     pub fn all(&self, kind: &str) -> Vec<(&'a str, &'a Json)> {
         let mut seen: HashSet<&'a str> = HashSet::new();
         let mut out = Vec::new();
@@ -1583,6 +1645,7 @@ impl<'a> View<'a> {
 
     /// Whether the stored hash of `pkg` differs from its database hash (or
     /// is not recorded where the file is).
+    #[inline(never)]
     pub fn invalid_hash(&self, pkg: &PathPkg) -> bool {
         let stored = if pkg.is_pext_external() {
             self.get_external("files", pkg.drive.as_deref().unwrap_or(""), &pkg.rel_path)
@@ -1596,6 +1659,7 @@ impl<'a> View<'a> {
     }
 
     /// The other places `path` is recorded: `(is_external, drive)`.
+    #[inline(never)]
     pub fn other_drives_for_file(&self, path: &str, drive: Option<&str>) -> Vec<(bool, String)> {
         let base = self.base_path().unwrap_or("");
         let drive = drive.unwrap_or(base);
@@ -1617,6 +1681,7 @@ impl<'a> View<'a> {
     }
 
     /// The other places a folder is recorded: `(is_external, drive)`.
+    #[inline(never)]
     pub fn other_drives_for_folder(&self, path: &str, drive: Option<&str>) -> Vec<(bool, String)> {
         let base = self.base_path().unwrap_or("");
         let mut out: Vec<(bool, String)> = self
@@ -1638,6 +1703,7 @@ impl<'a> View<'a> {
 
     /// The stored archive summaries rebuilt from the entries carrying a
     /// `zip_id` (and the filtered ones), with the summary file's hash.
+    #[inline(never)]
     pub fn zip_summaries(&self) -> HashMap<String, (Map, Map, String)> {
         let mut grouped: HashMap<String, (Map, Map, String)> = HashMap::new();
         let mut add = |zip_id: &str, kind: &str, p: &str, d: &Json| {
@@ -1707,6 +1773,7 @@ impl<'a> View<'a> {
 
     /// Paths recorded with the same name: case-insensitively on the SD
     /// card, exactly on external drives.
+    #[inline(never)]
     pub fn matching_files(
         &self,
         names: &HashSet<String>,
@@ -1734,6 +1801,7 @@ impl<'a> View<'a> {
 
     /// The lowercased paths of `kind` that match `lowered` case-insensitively,
     /// on the SD card and on external drives.
+    #[inline(never)]
     pub fn matching_paths_ci(&self, kind: &str, lowered: &HashSet<String>) -> HashSet<String> {
         let mut out = HashSet::new();
         let mut scan = |m: &Map| {
@@ -1756,6 +1824,7 @@ impl<'a> View<'a> {
     }
 
     /// The fingerprints of the external fragments (one per drive).
+    #[inline(never)]
     pub fn external_fragment_fingerprints(&self) -> Vec<String> {
         self.externals()
             .into_iter()

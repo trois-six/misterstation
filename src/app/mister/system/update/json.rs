@@ -186,6 +186,7 @@ impl Map {
     }
 
     /// `d[key] = value`: an existing member keeps its position.
+    #[inline(never)]
     pub fn insert(&mut self, key: impl Into<String>, value: Json) -> Option<Json> {
         let key = key.into();
         if let Some(&i) = self.index.get(&key) {
@@ -198,6 +199,7 @@ impl Map {
     }
 
     /// `d.pop(key, None)`.
+    #[inline(never)]
     pub fn remove(&mut self, key: &str) -> Option<Json> {
         let i = self.index.remove(key)?;
         let (_, v) = self.entries[i].take()?;
@@ -217,6 +219,7 @@ impl Map {
     }
 
     /// `d.setdefault(key, default())`, as a mutable reference.
+    #[inline(never)]
     pub fn entry_or_insert_with(&mut self, key: &str, default: impl FnOnce() -> Json) -> &mut Json {
         if !self.index.contains_key(key) {
             self.insert(key, default());
