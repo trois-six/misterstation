@@ -1,6 +1,7 @@
 //! Port of `es-app/src/guis`.
 
 pub mod gui_collection_systems_options;
+pub mod gui_emulator_settings;
 pub mod gui_fast_select;
 pub mod gui_file_browser;
 pub mod gui_game_options;
@@ -18,6 +19,7 @@ pub mod gui_scraper_start;
 pub mod gui_screensaver_options;
 pub mod gui_settings;
 pub mod gui_slideshow_screensaver_options;
+pub mod gui_system_options;
 pub mod gui_theme_configuration;
 pub mod gui_video_screensaver_options;
 pub mod menu_stubs;
