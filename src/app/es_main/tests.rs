@@ -1091,3 +1091,72 @@ fn theme_environment_follows_the_output_size() {
     assert!(environment::environment().small_screen);
     THEME_OUTPUT_SIZE.with(|s| s.set(None));
 }
+
+#[test]
+fn vsync_menu_value_applies_unless_given_on_the_command_line() {
+    let _guard = SettingsGuard::new();
+    let saved = settings::get_bool(settings::SAVED_VSYNC);
+    settings::set_bool(settings::SAVED_VSYNC, false);
+
+    let (_, _, _, cmd) = parse(&[]);
+    assert!(!cmd.vsync_given);
+    settings::set_bool("VSync", true);
+    apply_saved_vsync(&cmd);
+    assert!(!settings::get_bool("VSync"));
+
+    let (_, _, _, cmd) = parse(&["--vsync", "1"]);
+    assert!(cmd.vsync_given);
+    apply_saved_vsync(&cmd);
+    assert!(settings::get_bool("VSync"));
+
+    settings::set_bool(settings::SAVED_VSYNC, saved);
+}
+
+#[test]
+fn saved_volume_is_restored_only_when_set() {
+    let _guard = SettingsGuard::new();
+    let key = crate::app::guis::gui_menu::VOLUME_KEY;
+    let before = system_conf::get(key);
+    system_conf::set(key, "");
+    assert_eq!(saved_volume(), None);
+    system_conf::set(key, "42");
+    assert_eq!(saved_volume(), Some(42));
+    system_conf::set(key, "250");
+    assert_eq!(saved_volume(), Some(100));
+    system_conf::set(key, "loud");
+    assert_eq!(saved_volume(), None);
+    system_conf::set(key, &before);
+}
+
+#[test]
+fn boot_report_reaches_the_ui_thread_once() {
+    use crate::app::mister::system::persist::BootReport;
+    use crate::app::mister::system::services::Job;
+
+    let _guard = SettingsGuard::new();
+    // drain what other code posted
+    while window::take_posted().is_some() {}
+
+    let job = Job::spawn("boot-test", Some(boot_tasks::waker()), BootReport::default).unwrap();
+    boot_tasks::set_job(Some(job));
+    assert!(boot_tasks::is_pending());
+
+    // the waker posts the delivery to the UI thread
+    let start = std::time::Instant::now();
+    let mut posted = loop {
+        if let Some(p) = window::take_posted() {
+            break p;
+        }
+        assert!(start.elapsed() < Duration::from_secs(5), "never woken");
+        std::thread::sleep(Duration::from_millis(1));
+    };
+    assert!(boot_tasks::is_pending());
+    window::process_posted_functions(&mut posted);
+    // taken (no share mounted: nothing to reload)
+    assert!(!boot_tasks::is_pending());
+    window::flush_deferred();
+
+    // a second delivery finds nothing
+    boot_tasks::deliver();
+    assert!(!boot_tasks::is_pending());
+}

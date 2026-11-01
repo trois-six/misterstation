@@ -81,6 +81,9 @@ pub struct CmdLine {
     pub play_video_duration: i32,
     /// `!enable_startup_game`: `--no-startup-game`.
     pub no_startup_game: bool,
+    /// `--vsync` was given: the VSYNC menu row's saved value
+    /// ([`settings::SAVED_VSYNC`]) is not applied.
+    pub vsync_given: bool,
 }
 
 /// C's `atoi`: leading white space, an optional sign, then digits; 0 when
@@ -330,6 +333,7 @@ pub fn parse_args(
                 let v = value(i + 1);
                 let vsync = v == "on" || v == "1";
                 settings::set_bool("VSync", vsync);
+                cmd.vsync_given = true;
                 i += 1; // skip vsync value
             }
             "--scrape" => cmd.scrape = true,
@@ -392,6 +396,96 @@ pub fn verify_home_folder_exists(out: &mut dyn Write, err: &mut dyn Write) -> bo
     }
 
     true
+}
+
+/// The VSYNC menu row's value kept across restarts (Batocera saves
+/// `VSync`; ES never saves it, it is the `--vsync` option): `VSync` takes
+/// the saved value unless `--vsync` was given.
+pub fn apply_saved_vsync(cmd: &CmdLine) {
+    if !cmd.vsync_given {
+        settings::set_bool("VSync", settings::get_bool(settings::SAVED_VSYNC));
+    }
+}
+
+/// The system volume to restore at startup: the `audio.volume` system
+/// configuration key the menus and the right stick keep (Batocera's
+/// `VolumeControl::init`), when it is set to a number.
+pub fn saved_volume() -> Option<i32> {
+    let volume = system_conf::get(crate::app::guis::gui_menu::VOLUME_KEY);
+    volume.trim().parse::<i32>().ok().map(|v| v.clamp(0, 100))
+}
+
+/// Restores the system volume from `audio.volume` when it is set; nothing
+/// (no mixer opened) otherwise.
+fn restore_volume() {
+    if let Some(volume) = saved_volume() {
+        volume_control::set_volume(volume);
+    }
+}
+
+/// The MiSTer boot tasks (saved settings, network shares; system menus
+/// on): started on a thread before the systems load, their report handed
+/// to the view controller once they are done (it reloads the game lists
+/// when shares were mounted). Nothing runs when the system menus are off,
+/// or on later starts since boot.
+#[cfg(any(feature = "mister-system", test))]
+mod boot_tasks {
+    use std::cell::RefCell;
+    use std::sync::Arc;
+
+    use crate::app::mister::system::persist::BootReport;
+    use crate::app::mister::system::services::Job;
+    use crate::app::mister::system::worker::Waker;
+    use crate::app::views::view_controller;
+    use crate::core::window;
+
+    thread_local! {
+        /// The running boot tasks, until their report is taken.
+        static JOB: RefCell<Option<Job<BootReport>>> = const { RefCell::new(None) };
+    }
+
+    /// A waker posting [`deliver`] to the UI thread, where it runs once
+    /// the report is ready.
+    pub(super) fn waker() -> Waker {
+        let ui = window::ui_thread();
+        Arc::new(move || ui.post(deliver))
+    }
+
+    /// Starts the boot tasks when the system menus are on.
+    #[cfg(feature = "mister-system")]
+    pub(super) fn start() {
+        if !crate::app::mister::system::enabled() {
+            return;
+        }
+        match crate::app::mister::system::persist::start_boot_tasks(Some(waker())) {
+            Ok(job) => set_job(job),
+            Err(e) => log::error!("MiSTer: cannot start the boot tasks: {e}"),
+        }
+    }
+
+    pub(super) fn set_job(job: Option<Job<BootReport>>) {
+        JOB.with(|j| *j.borrow_mut() = job);
+    }
+
+    /// Whether boot tasks run or their report waits to be taken.
+    #[cfg(test)]
+    pub(super) fn is_pending() -> bool {
+        JOB.with(|j| j.borrow().is_some())
+    }
+
+    /// Takes the report of the finished boot tasks (on the UI thread) and
+    /// hands it to the view controller.
+    pub(super) fn deliver() {
+        let report = JOB.with(|j| {
+            let mut j = j.borrow_mut();
+            let report = j.as_ref()?.take()?;
+            *j = None;
+            Some(report)
+        });
+        if let Some(report) = report {
+            view_controller::on_boot_report(&report);
+        }
+    }
 }
 
 /// `loadSystemConfigFile(window, &errorString)`: returns true if everything
@@ -1451,6 +1545,7 @@ pub fn run(argv: &[String]) -> i32 {
     ) {
         return 0;
     }
+    apply_saved_vsync(&cmd);
 
     // (Windows console handling and FreeImage_Initialise: not applicable)
 
@@ -1469,6 +1564,8 @@ pub fn run(argv: &[String]) -> i32 {
     //start the logger
     es_log::init();
     es_log::open();
+    // Batocera's `Log::init`: the LOG LEVEL setting (`--debug` wins)
+    crate::app::guis::gui_menu::apply_log_level();
     log::info!("EmulationStation - v{PROGRAM_VERSION_STRING}, built {PROGRAM_BUILT_STRING}");
 
     //always close the log on exit
@@ -1521,6 +1618,14 @@ pub fn run(argv: &[String]) -> i32 {
             let progress_text = "Loading system config...";
             window::render_loading_screen(progress_text, -1.0, 255);
         }
+
+        // Batocera: the system volume the menus saved
+        restore_volume();
+
+        // MiSTer: saved system settings and network shares, while the
+        // systems load
+        #[cfg(feature = "mister-system")]
+        boot_tasks::start();
     }
 
     // Batocera's theme dialect reads the board, the screen and the settings
@@ -1599,6 +1704,10 @@ pub fn run(argv: &[String]) -> i32 {
         window::remove_gui(top);
         window::flush_deferred();
     }
+
+    // Batocera's `ViewController::saveState`: the system shown, for START
+    // ON SYSTEM: LAST SYSTEM (before the systems are deleted)
+    view_controller::save_state();
 
     let events = input_manager::deinit();
     window::deinit();
