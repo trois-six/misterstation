@@ -1678,6 +1678,11 @@ pub fn run(argv: &[String]) -> i32 {
         )));
     }
     let error_msg = if config_ok { None } else { error_msg };
+    if config_ok && !cmd.scrape {
+        // Batocera: the first system's theme styles the menus and the
+        // screen
+        view_controller::apply_ui_theme();
+    }
 
     //run the command line scraper then quit
     if cmd.scrape {

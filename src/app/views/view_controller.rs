@@ -350,6 +350,24 @@ fn launch_durations(transition_style: &str) -> (i32, i32, bool) {
     }
 }
 
+/// Batocera's `ViewController::onThemeChanged(theme)`: `theme` becomes the
+/// theme of the whole UI (its `menu` view styles the menus, its `screen`
+/// view's extras cover every screen, `ThemeData::setDefaultTheme`) and
+/// the window drops what it built from the previous one.
+pub fn on_theme_changed(theme: &Rc<ThemeData>) {
+    theme_data::menu::set_default_theme(Some(theme.clone()));
+    window::on_theme_changed(Some(theme));
+}
+
+/// The UI theme after the systems (re)loaded their themes: Batocera's
+/// first system with a theme, at startup and on every reload. Nothing
+/// without systems.
+pub fn apply_ui_theme() {
+    if let Some(system) = system_data::with_system_vector(|v| v.first().cloned()) {
+        on_theme_changed(&system.get_theme());
+    }
+}
+
 /// MiSTer: the box shown instead of a launch while a system update waits
 /// for a restart (`mister::launcher::reboot_pending`): RESTART NOW quits
 /// like the quit menu's RESTART SYSTEM (game lists saved, then init
@@ -436,6 +454,7 @@ fn reload_all_games_now(update_gamelists: bool) {
         log::error!("UPDATE GAMELISTS: no system could be loaded");
         return;
     }
+    apply_ui_theme();
 
     let vc = get();
     let system = system_name.and_then(|name| {
@@ -1709,6 +1728,8 @@ impl ViewController {
             system.load_theme();
             system.get_index().borrow_mut().reset_filters();
         }
+        // Batocera: the first system's theme styles the menus and the screen
+        apply_ui_theme();
         for (system, cursor) in &cursor_map {
             if !remade(system) {
                 continue;
@@ -2695,6 +2716,25 @@ mod tests {
         deinit();
         window::close_splash_screen();
         unload_systems();
+    }
+
+    #[test]
+    fn the_first_system_theme_is_the_ui_theme() {
+        let env = setup();
+        let systems = three_systems(&env);
+        theme_data::menu::set_default_theme(None);
+        apply_ui_theme();
+        let default = theme_data::menu::get_default_theme().unwrap();
+        assert!(Rc::ptr_eq(&default, &systems[0].get_theme()));
+
+        // a reload loads the themes again: the new one is the UI's
+        init();
+        get().reload_all(true);
+        let default = theme_data::menu::get_default_theme().unwrap();
+        assert!(Rc::ptr_eq(&default, &systems[0].get_theme()));
+        deinit();
+        theme_data::menu::set_default_theme(None);
+        window::on_theme_changed(None);
     }
 
     #[test]
