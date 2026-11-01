@@ -25,6 +25,7 @@ pub mod resources;
 pub mod scripting;
 pub mod settings;
 pub mod sound;
+pub mod system_conf;
 pub(crate) mod test_lock;
 pub mod theme_data;
 pub mod utils;
