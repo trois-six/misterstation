@@ -35,24 +35,10 @@
 //! }
 //! ```
 
-use super::input_config::{Input, InputConfig};
+use super::input_config::{Input, InputConfig, button_back, button_ok};
 
 /// The hold time, in milliseconds, that makes a press a long press.
 pub const HOLD_TIME: i32 = 500; // ms
-
-/// The input name of the "OK" button.
-///
-/// Batocera resolves `"OK"` / `"BACK"` through `BUTTON_OK` / `BUTTON_BACK`,
-/// which follow its "switch confirm and cancel buttons" setting. Until that
-/// setting exists (feature I1), OK is ES's `"a"` and BACK ES's `"b"`.
-fn button_ok() -> &'static str {
-    "a"
-}
-
-/// The input name of the "BACK" button, see [`button_ok`].
-fn button_back() -> &'static str {
-    "b"
-}
 
 /// A watched button with a short and a long press.
 #[derive(Debug, Clone)]
@@ -64,7 +50,9 @@ pub struct MultiStateInput {
 
 impl MultiStateInput {
     /// Watches `button_name`: an input name (`"select"`, `"x"`...) or
-    /// `"OK"` / `"BACK"` for the confirm / cancel buttons.
+    /// `"OK"` / `"BACK"` for the confirm / cancel buttons (Batocera's
+    /// `BUTTON_OK` / `BUTTON_BACK`, which follow `InvertButtons`: see
+    /// [`button_ok`]).
     pub fn new(button_name: &str) -> Self {
         Self {
             button_name: button_name.to_owned(),
@@ -223,6 +211,7 @@ mod tests {
 
     #[test]
     fn ok_and_back_are_the_confirm_and_cancel_buttons() {
+        let _lock = crate::core::test_lock::lock();
         let cfg = keyboard();
         let mut ok = MultiStateInput::new("OK");
         ok.is_short_pressed(&cfg, key(SDLK_RETURN, 1));
@@ -236,5 +225,22 @@ mod tests {
         let mut none = MultiStateInput::new("select");
         none.is_short_pressed(&cfg, key(SDLK_x, 1));
         assert!(!none.is_held());
+    }
+
+    #[test]
+    fn invert_buttons_swaps_ok_and_back() {
+        let _lock = crate::core::test_lock::lock();
+        crate::core::settings::set_bool(crate::core::input_config::INVERT_BUTTONS, true);
+        let cfg = keyboard();
+        // OK is now "b" (Escape here), BACK "a" (Return)
+        let mut ok = MultiStateInput::new("OK");
+        ok.is_short_pressed(&cfg, key(SDLK_ESCAPE, 1));
+        assert!(ok.is_short_pressed(&cfg, key(SDLK_ESCAPE, 0)));
+        ok.is_short_pressed(&cfg, key(SDLK_RETURN, 1));
+        assert!(!ok.is_held());
+
+        let mut back = MultiStateInput::new("BACK");
+        back.is_short_pressed(&cfg, key(SDLK_RETURN, 1));
+        assert!(back.is_long_pressed(HOLD_TIME));
     }
 }

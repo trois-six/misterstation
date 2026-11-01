@@ -127,6 +127,35 @@ pub fn string_to_input_type(r#type: &str) -> InputType {
     }
 }
 
+/// The setting swapping the confirm and cancel buttons (Batocera's
+/// "switch confirm & cancel buttons", I1).
+pub const INVERT_BUTTONS: &str = "InvertButtons";
+
+/// Batocera's `BUTTON_OK`: the input name of the confirm button, ES's
+/// `"a"` (east), or `"b"` (south) when [`INVERT_BUTTONS`] is on.
+///
+/// Batocera recomputes `BUTTON_OK` / `BUTTON_BACK` when the setting
+/// changes (`AssignActionButtons`); here the setting is read on each call
+/// (one map lookup), so callers ask only for an input that may concern
+/// them.
+pub fn button_ok() -> &'static str {
+    if super::settings::get_bool(INVERT_BUTTONS) {
+        "b"
+    } else {
+        "a"
+    }
+}
+
+/// Batocera's `BUTTON_BACK`: the cancel button, `"b"` or, with
+/// [`INVERT_BUTTONS`], `"a"`.
+pub fn button_back() -> &'static str {
+    if super::settings::get_bool(INVERT_BUTTONS) {
+        "a"
+    } else {
+        "b"
+    }
+}
+
 /// `class InputConfig`. Mutating methods take `&self` (interior
 /// mutability) because configs are shared (`Rc<InputConfig>`) between the
 /// input manager and the GUIs receiving input.
@@ -661,5 +690,16 @@ mod tests {
              \t<inputConfig type=\"joystick\" deviceName=\"Pad &amp; &quot;Co&quot;\" vendorId=\"1118\" productId=\"654\" deviceGUID=\"abc\" />\n\
              </inputList>\n"
         );
+    }
+
+    #[test]
+    fn confirm_and_cancel_follow_invert_buttons() {
+        let _lock = crate::core::test_lock::lock();
+        // ES: confirm east ("a"), cancel south ("b")
+        assert_eq!((button_ok(), button_back()), ("a", "b"));
+        crate::core::settings::set_bool(INVERT_BUTTONS, true);
+        assert_eq!((button_ok(), button_back()), ("b", "a"));
+        crate::core::settings::set_bool(INVERT_BUTTONS, false);
+        assert_eq!((button_ok(), button_back()), ("a", "b"));
     }
 }
