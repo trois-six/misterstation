@@ -20,6 +20,12 @@ use super::utils::xml_writer::{self, Element};
 
 pub const DEVICE_KEYBOARD: i32 = -1;
 pub const DEVICE_CEC: i32 = -2;
+/// Batocera's `DEVICE_MOUSE`: the mouse buttons (no mouse input is
+/// produced yet: the event sources have no mouse events).
+pub const DEVICE_MOUSE: i32 = -3;
+/// Batocera's `DEVICE_GUN`: the buttons of the light guns
+/// (`core::gun_manager`), with a fixed configuration.
+pub const DEVICE_GUN: i32 = -4;
 
 /// `enum InputType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -155,6 +161,23 @@ pub fn button_back() -> &'static str {
         "b"
     }
 }
+
+/// Batocera's input names (`GuiInputConfig`'s list) that differ from
+/// ES's: Batocera's name, ES's name, and ES's name of the reversed axis
+/// for the sticks Batocera names by one direction.
+pub const BATOCERA_INPUT_NAMES: &[(&str, &str, Option<&str>)] = &[
+    ("pageup", "leftshoulder", None),
+    ("pagedown", "rightshoulder", None),
+    ("l2", "lefttrigger", None),
+    ("r2", "righttrigger", None),
+    ("l3", "leftthumb", None),
+    ("r3", "rightthumb", None),
+    ("hotkey", "hotkeyenable", None),
+    ("joystick1up", "leftanalogup", Some("leftanalogdown")),
+    ("joystick1left", "leftanalogleft", Some("leftanalogright")),
+    ("joystick2up", "rightanalogup", Some("rightanalogdown")),
+    ("joystick2left", "rightanalogleft", Some("rightanalogright")),
+];
 
 /// `class InputConfig`. Mutating methods take `&self` (interior
 /// mutability) because configs are shared (`Rc<InputConfig>`) between the
@@ -360,6 +383,44 @@ impl InputConfig {
                 string_util::to_lower(name),
                 Input::new(self.device_id, type_enum, id, value, true),
             );
+        }
+
+        self.add_batocera_aliases();
+    }
+
+    /// Batocera (I2): an `es_input.cfg` written by Batocera names some
+    /// inputs differently (`pageup`, `l2`, `joystick1up`, `hotkey`...).
+    /// Each such input is also mapped under ES's name when the entry has
+    /// no input of that name, so the pad works in ES's screens; Batocera's
+    /// names are kept (written back unchanged). A stick axis Batocera
+    /// names once (`joystick1up`: up, and down by reversing the axis) gives
+    /// ES's two names (`leftanalogup` and `leftanalogdown`). One lookup per
+    /// input read; nothing for an ES configuration.
+    fn add_batocera_aliases(&self) {
+        let mut map = self.name_map.borrow_mut();
+        let mut added: Vec<(&'static str, Input)> = Vec::new();
+        for (name, input) in map.iter() {
+            let Some(&(_, es_name, reversed)) = BATOCERA_INPUT_NAMES
+                .iter()
+                .find(|(batocera, _, _)| batocera == name)
+            else {
+                continue;
+            };
+            added.push((es_name, *input));
+            if let Some(reversed) = reversed
+                && input.r#type == InputType::Axis
+            {
+                added.push((
+                    reversed,
+                    Input {
+                        value: -input.value,
+                        ..*input
+                    },
+                ));
+            }
+        }
+        for (name, input) in added {
+            map.entry(name.to_owned()).or_insert(input);
         }
     }
 
@@ -654,6 +715,45 @@ mod tests {
         assert_eq!(cfg.get_input_by_name("stale"), None);
         // vendor and product ids are not read
         assert_eq!((cfg.get_vendor_id(), cfg.get_product_id()), (0, 0));
+    }
+
+    #[test]
+    fn batocera_input_names_also_get_es_names() {
+        let doc = Document::parse(
+            "<inputConfig type=\"joystick\" deviceName=\"Pad\" deviceGUID=\"g\">\
+             <input name=\"pageup\" type=\"button\" id=\"4\" value=\"1\" />\
+             <input name=\"l2\" type=\"axis\" id=\"2\" value=\"1\" />\
+             <input name=\"r3\" type=\"button\" id=\"10\" value=\"1\" />\
+             <input name=\"hotkey\" type=\"button\" id=\"8\" value=\"1\" />\
+             <input name=\"joystick1up\" type=\"axis\" id=\"1\" value=\"-1\" />\
+             <input name=\"joystick2left\" type=\"axis\" id=\"3\" value=\"-1\" />\
+             <input name=\"pagedown\" type=\"button\" id=\"5\" value=\"1\" />\
+             <input name=\"rightshoulder\" type=\"button\" id=\"7\" value=\"1\" />\
+             </inputConfig>",
+        )
+        .unwrap();
+        let cfg = InputConfig::new(0, "Pad", "g");
+        cfg.load_from_xml(doc.child("inputConfig").unwrap());
+        let get = |name| {
+            cfg.get_input_by_name(name)
+                .map(|i| (i.r#type, i.id, i.value))
+        };
+
+        assert_eq!(get("leftshoulder"), Some((InputType::Button, 4, 1)));
+        assert_eq!(get("lefttrigger"), Some((InputType::Axis, 2, 1)));
+        assert_eq!(get("rightthumb"), Some((InputType::Button, 10, 1)));
+        assert_eq!(get("hotkeyenable"), Some((InputType::Button, 8, 1)));
+        // a stick named by one direction gives both of ES's names
+        assert_eq!(get("leftanalogup"), Some((InputType::Axis, 1, -1)));
+        assert_eq!(get("leftanalogdown"), Some((InputType::Axis, 1, 1)));
+        assert_eq!(get("rightanalogleft"), Some((InputType::Axis, 3, -1)));
+        assert_eq!(get("rightanalogright"), Some((InputType::Axis, 3, 1)));
+        // ES's own name wins
+        assert_eq!(get("rightshoulder"), Some((InputType::Button, 7, 1)));
+        // Batocera's names are kept
+        assert_eq!(get("pageup"), Some((InputType::Button, 4, 1)));
+        assert_eq!(get("joystick1up"), Some((InputType::Axis, 1, -1)));
+        assert!(cfg.is_mapped_like("up", joy(InputType::Axis, 1, -1)));
     }
 
     #[test]
