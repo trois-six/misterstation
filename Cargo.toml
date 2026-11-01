@@ -50,6 +50,11 @@ omxplayer = []
 # Links the system FFmpeg (pkg-config), or the static build of
 # scripts/build-ffmpeg-armv7.sh given by FFMPEG_DIR (see build.rs).
 ffmpeg = ["dep:cc"]
+# Native MiSTer Linux system integration (src/app/mister/system): the
+# system menus' network, INI, information... support. Enabled for the
+# DE10-Nano build (`--no-default-features --features mister-system`);
+# pure Rust on libc, no new dependency.
+mister-system = []
 # ES's USE_PROFILING: enables the profile_* macros of core::utils::profiling_util.
 profiling = []
 
