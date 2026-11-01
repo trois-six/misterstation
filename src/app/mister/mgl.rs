@@ -18,9 +18,24 @@
 //!   `HomeDir()/path`, `HomeDir()` being the core's games folder found by
 //!   `findPrefixDir` (`menu.cpp`, `MENU_GENERIC_FILE_SELECTED`).
 //!
+//! * `<option name value [page] [default="1"]>` (`mgl_apply_options`, after
+//!   the core's saved config is loaded): sets the OSD option whose label is
+//!   `name` (on the page titled `page`) to the choice labelled `value`;
+//!   labels compare case-insensitively, outer spaces ignored (`mgl_same`);
+//!   each field is cut to 63 bytes (`char[64]`); `default="1"` only applies
+//!   when the core has no saved config. Unknown or ambiguous options are
+//!   reported in an OSD message once the core runs.
+//!
 //! The parser (sxmlc) decodes `&lt; &gt; &quot; &apos; &amp;` in attribute
 //! values (`html2str`) but **not** in element text, so `<rbf>` and
 //! `<setname>` are written raw and attribute values escaped.
+//!
+//! Per-game choices (Batocera's emulator / core / options, see
+//! `app::custom_features`): the chosen core replaces `<rbf>`
+//! ([`Mgl::set_core`], pinned with [`pinned_rbf_reference`] when Main's
+//! prefix lookup would pick another core), the chosen options are merged
+//! into the `<option>`s ([`Mgl::merge_options`]). `MiSTer.ini` is never
+//! written for them.
 
 use std::fmt::Write as _;
 use std::path::{Component, Path};
@@ -33,6 +48,8 @@ pub const MAX_ITEMS: usize = 6;
 pub const MAX_OPTIONS: usize = 16;
 /// `mgl_item_struct.path` is `char[1024]`.
 pub const MAX_PATH_LEN: usize = 1023;
+/// `mgl_option_struct.name` / `page` / `value` are `char[64]`.
+pub const MAX_OPTION_FIELD_LEN: usize = 63;
 
 /// How a `<file>` is loaded: `type="f"` (file, `F` OSD entries: ROMs,
 /// cartridges, tapes) or `type="s"` (mounted image, `S` entries: disks, CDs).
@@ -212,6 +229,84 @@ impl Mgl {
         Ok(out)
     }
 
+    /// Uses `core` (a per-game or per-system core choice) instead of the
+    /// spec's core: an `<rbf>` reference when it contains `/`
+    /// (`_Console/NES_YC`), else a core name in the same folder as the
+    /// current one (`NES_YC` with `_Console/NES` gives `_Console/NES_YC`).
+    /// `""` and `auto` keep the current core.
+    pub fn set_core(&mut self, core: &str) -> Result<()> {
+        let core = core.trim();
+        if core.is_empty() || core == "auto" {
+            return Ok(());
+        }
+        let rbf = if core.contains('/') {
+            core.trim_matches('/').to_owned()
+        } else {
+            match self.rbf.rfind('/') {
+                Some(i) => format!("{}/{core}", &self.rbf[..i]),
+                None => core.to_owned(),
+            }
+        };
+        check_text("rbf", &rbf)?;
+        if rbf.is_empty()
+            || rbf
+                .split('/')
+                .any(|c| c.is_empty() || c == "." || c == "..")
+        {
+            return Err(MisterError::InvalidMgl(format!("invalid core \"{core}\"")));
+        }
+        self.rbf = rbf;
+        Ok(())
+    }
+
+    /// Sets an option: replaces the one with the same name and page (as
+    /// Main compares labels), else appends it. Returns `false`, leaving
+    /// the document unchanged, when the option is empty, has a field Main
+    /// would cut (more than [`MAX_OPTION_FIELD_LEN`] bytes) or would be
+    /// the 17th.
+    pub fn set_option(&mut self, option: MglOption) -> bool {
+        let fields = [
+            Some(&option.name),
+            Some(&option.value),
+            option.page.as_ref(),
+        ];
+        if option.name.trim().is_empty()
+            || option.value.trim().is_empty()
+            || fields
+                .iter()
+                .flatten()
+                .any(|f| f.len() > MAX_OPTION_FIELD_LEN)
+        {
+            return false;
+        }
+        let page = option.page.as_deref().unwrap_or("");
+        if let Some(o) = self.options.iter_mut().find(|o| {
+            same_label(&o.name, &option.name) && same_label(o.page.as_deref().unwrap_or(""), page)
+        }) {
+            *o = option;
+            return true;
+        }
+        if self.options.len() >= MAX_OPTIONS {
+            return false;
+        }
+        self.options.push(option);
+        true
+    }
+
+    /// [`Mgl::set_option`] for each option, in order; the ones dropped are
+    /// logged.
+    pub fn merge_options(&mut self, options: impl IntoIterator<Item = MglOption>) {
+        for option in options {
+            let (name, value) = (option.name.clone(), option.value.clone());
+            if !self.set_option(option) {
+                log::warn!(
+                    "MGL option \"{name}\" = \"{value}\" dropped (empty, longer than \
+                     {MAX_OPTION_FIELD_LEN} bytes, or more than {MAX_OPTIONS} options)"
+                );
+            }
+        }
+    }
+
     fn file_path(&self, path: &str) -> Result<String> {
         if !path.starts_with('/') {
             return Err(MisterError::InvalidMgl(format!(
@@ -252,6 +347,64 @@ pub fn rbf_reference(root: &Path, rbf: &Path) -> Option<String> {
         base.to_string()
     } else {
         format!("{dir}/{base}")
+    })
+}
+
+/// Main's `mgl_same`: equal, ignoring ASCII case and outer spaces.
+pub fn same_label(a: &str, b: &str) -> bool {
+    a.trim_matches(' ')
+        .eq_ignore_ascii_case(b.trim_matches(' '))
+}
+
+/// The `<rbf>` reference that makes Main load the newest installed core
+/// named exactly like `reference` (`dir/Name`, relative to `root`), or
+/// `None` when no such core is installed.
+///
+/// Main's `get_rbf` takes the greatest file name starting with `Name`
+/// followed by `.` or `_`: with `NES_20240101.rbf` and
+/// `NES_YC_20240101.rbf` in one folder, `<rbf>_Console/NES</rbf>` loads
+/// the YC core. The reference is then the chosen file's full stem
+/// (`_Console/NES_20240101`), which only matches that file. One listing
+/// of the core's folder.
+pub fn pinned_rbf_reference(root: &Path, reference: &str) -> Option<String> {
+    let (dir, base) = match reference.rfind('/') {
+        Some(i) => (&reference[..i], &reference[i + 1..]),
+        None => ("", reference),
+    };
+    let mut main_choice: Option<String> = None;
+    let mut wanted: Option<String> = None;
+    for entry in std::fs::read_dir(root.join(dir)).ok()?.flatten() {
+        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        let n = name.as_bytes();
+        if n.len() <= 4 || !n[n.len() - 4..].eq_ignore_ascii_case(b".rbf") {
+            continue;
+        }
+        let greater = |best: &Option<String>| best.as_deref().is_none_or(|b| b < name.as_str());
+        if n.len() > base.len()
+            && n[..base.len()].eq_ignore_ascii_case(base.as_bytes())
+            && matches!(n[base.len()], b'.' | b'_')
+            && greater(&main_choice)
+        {
+            main_choice = Some(name.clone());
+        }
+        if super::cores::rbf_base_name(&name).eq_ignore_ascii_case(base) && greater(&wanted) {
+            wanted = Some(name);
+        }
+    }
+    let wanted = wanted?;
+    if main_choice.as_deref() == Some(wanted.as_str()) {
+        return Some(reference.to_owned());
+    }
+    let stem = &wanted[..wanted.len() - 4];
+    Some(if dir.is_empty() {
+        stem.to_owned()
+    } else {
+        format!("{dir}/{stem}")
     })
 }
 
@@ -387,6 +540,104 @@ mod tests {
         let mut many = Mgl::new("_Console/NES");
         many.items = vec![Item::Reset(ResetItem { delay: 0, hold: 0 }); 7];
         assert!(many.to_xml().is_err());
+    }
+
+    fn option(name: &str, value: &str, page: Option<&str>) -> MglOption {
+        MglOption {
+            name: name.into(),
+            value: value.into(),
+            page: page.map(Into::into),
+            default: false,
+        }
+    }
+
+    #[test]
+    fn core_choice_replaces_rbf() {
+        let mut mgl = nes("/media/fat/games/NES/A.nes");
+        mgl.set_core("").unwrap();
+        mgl.set_core("auto").unwrap();
+        assert_eq!(mgl.rbf, "_Console/NES");
+        mgl.set_core("NES_YC").unwrap();
+        assert_eq!(mgl.rbf, "_Console/NES_YC");
+        mgl.set_core("_Other/Famicom/").unwrap();
+        assert_eq!(mgl.rbf, "_Other/Famicom");
+        assert!(
+            mgl.to_xml()
+                .unwrap()
+                .contains("\t<rbf>_Other/Famicom</rbf>\n")
+        );
+        let mut top = Mgl::new("menu");
+        top.set_core("Other").unwrap();
+        assert_eq!(top.rbf, "Other");
+        for bad in ["../x", "_Console/../NES", "a//b", "N<ES"] {
+            assert!(mgl.set_core(bad).is_err(), "{bad}");
+        }
+        assert_eq!(mgl.rbf, "_Other/Famicom");
+    }
+
+    #[test]
+    fn options_merge_as_main_compares_labels() {
+        let mut mgl = nes("/media/fat/games/NES/A.nes");
+        mgl.options = vec![MglOption {
+            default: true,
+            ..option("Region", "NTSC", None)
+        }];
+        mgl.merge_options([
+            option(" region ", "PAL", None),
+            option("Region", "Dendy", Some("System")),
+            option("", "x", None),
+            option("Aspect", &"x".repeat(64), None),
+        ]);
+        assert_eq!(
+            mgl.options,
+            [
+                option(" region ", "PAL", None),
+                option("Region", "Dendy", Some("System"))
+            ]
+        );
+        assert!(mgl.set_option(option("region", "NTSC", Some(" SYSTEM"))));
+        assert_eq!(mgl.options[1].value, "NTSC");
+        for i in 0..14 {
+            assert!(mgl.set_option(option(&format!("O{i}"), "1", None)));
+        }
+        assert!(!mgl.set_option(option("O16", "1", None)));
+        // replacing still works when full
+        assert!(mgl.set_option(option("O0", "2", None)));
+        assert_eq!(mgl.options.len(), MAX_OPTIONS);
+        assert!(mgl.to_xml().is_ok());
+        assert!(same_label(" Aspect Ratio", "aspect ratio "));
+        assert!(!same_label("Aspect", "Aspect ratio"));
+    }
+
+    #[test]
+    fn pinned_reference_avoids_prefix_matches() {
+        let t = tempfile::tempdir().unwrap();
+        let console = t.path().join("_Console");
+        std::fs::create_dir_all(console.join("NES_dir.rbf")).unwrap();
+        let touch = |n: &str| std::fs::write(console.join(n), b"").unwrap();
+        assert_eq!(pinned_rbf_reference(t.path(), "_Console/NES"), None);
+        touch("NES_20230101.rbf");
+        touch("NES_20240101.rbf");
+        assert_eq!(
+            pinned_rbf_reference(t.path(), "_Console/NES").as_deref(),
+            Some("_Console/NES")
+        );
+        // Main would pick NES_YC for "NES"
+        touch("NES_YC_20240101.rbf");
+        assert_eq!(
+            pinned_rbf_reference(t.path(), "_Console/NES").as_deref(),
+            Some("_Console/NES_20240101")
+        );
+        assert_eq!(
+            pinned_rbf_reference(t.path(), "_Console/NES_YC").as_deref(),
+            Some("_Console/NES_YC")
+        );
+        assert_eq!(pinned_rbf_reference(t.path(), "_Console/SNES"), None);
+        std::fs::write(t.path().join("Menu.rbf"), b"").unwrap();
+        assert_eq!(
+            pinned_rbf_reference(t.path(), "Menu").as_deref(),
+            Some("Menu")
+        );
     }
 
     #[test]
