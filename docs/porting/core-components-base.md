@@ -4,7 +4,7 @@ title: Base components, HelpStyle and Window
 description: How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
 tags: [porting, es-core, components, window, help, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
 sources:
   - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
   - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
@@ -20,6 +20,7 @@ sources:
   - { id: es-window, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Window.cpp, title: Window.cpp }
   - { id: es-texture-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureData.cpp, title: TextureData.cpp }
   - { id: batocera-notifications, resource: /porting/batocera-notifications.md, title: Batocera notifications, busy popup, UI-thread queue and splash screens }
+  - { id: batocera-theme-rendering, resource: /porting/batocera-theme-rendering.md, title: "Batocera theme dialect: rendering in the core components" }
 ---
 
 # Base components, HelpStyle and Window: porting notes
@@ -138,6 +139,29 @@ Detailed in [the Batocera notifications notes](/porting/batocera-notifications.m
   stays ES's otherwise; the launch splash (`set_custom_splash_screen`,
   `render_splash_screen`, `close_splash_screen`); `reboot_required`.
 
+Theme additions, detailed in [the theme rendering notes](/porting/batocera-theme-rendering.md)[^batocera-theme-rendering]:
+
+* The menu background (`renderMenuBackgroundShader` /
+  `resetMenuBackgroundShader`): while the stack has more than one GUI
+  and the menu theme has a `fadeShader` the software renderer runs, a
+  `MenuBackgroundShader` processes the frame on display once and draws
+  it instead of the bottom GUI. It is dropped when the stack is back to
+  one GUI, when the menu theme changes (the `Rc<MenuTheme>` it was made
+  for is kept and compared), and in `deinit`. Batocera resets it on
+  every `pushGui` / `removeGui`, reading back the frame it is drawing;
+  here the frame read back is the one on display, which already shows
+  the previous menu, so it is kept across pushes and removals.
+  RetroPie themes have no menu theme: one lookup per frame with a menu
+  open, ES's rendering.
+* `on_theme_changed(theme)` (`Window::onThemeChanged`): the `screen`
+  view's extras of a Batocera theme (none otherwise), sorted by z-index,
+  updated after the top GUI, drawn after the screensaver call when the
+  screensaver is not running, told of screensaver start / stop and
+  hidden by `deinit`; the background overlay takes the menu theme's
+  `fadePath` (`:/scroll_gradient.png` by default, ES's); the processed
+  menu background is dropped. The view controller calls it when the UI
+  theme changes.
+
 ## Deliberate differences
 
 | Item | ES | Rust | Why |
@@ -220,3 +244,4 @@ screen layout. `cargo build`, `cargo build --no-default-features`,
 [^es-window]: Window.cpp
 [^es-texture-data]: TextureData.cpp
 [^batocera-notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
+[^batocera-theme-rendering]: Batocera theme dialect: rendering in the core components

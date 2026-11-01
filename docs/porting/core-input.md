@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -22,6 +22,10 @@ sources:
   - { id: es-gui-input-config, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiInputConfig.cpp, title: GuiInputConfig.cpp }
   - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
   - { id: batocera-input-http, resource: /porting/batocera-input-http.md, title: "Batocera input helpers and HTTP porting notes" }
+  - { id: batocera-inputmanager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputManager.cpp, title: Batocera InputManager.cpp }
+  - { id: batocera-inputconfig, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputConfig.cpp, title: Batocera InputConfig.cpp }
+  - { id: mister-system-input, resource: /porting/mister-system-input.md, title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)" }
+  - { id: batocera-launch, resource: /porting/batocera-launch.md, title: "Batocera file data and launch: languages, game lists, local art, emulators and cores, launch placeholders, startup game" }
 ---
 
 # Core input: porting notes
@@ -242,6 +246,40 @@ The long-press helper (`src/core/multi_state_input.rs`) and the
 on-screen keyboard that replaces the text entry popup are described in
 [their own notes](/porting/batocera-input-http.md)[^batocera-input-http].
 
+* **Confirm and cancel buttons** (I1): `input_config::button_ok()` /
+  `button_back()` are Batocera's `BUTTON_OK` / `BUTTON_BACK`: `"a"` /
+  `"b"` (ES), swapped when the `InvertButtons` setting is on (default
+  off, ES's east confirm)[^batocera-inputconfig]. Batocera recomputes them
+  when the setting changes (`AssignActionButtons`); here each call reads
+  the setting (one map lookup), only for inputs that may concern the
+  caller. The long-press helper (`"OK"` / `"BACK"`) and the on-screen
+  keyboard (key press, close, help prompts) use them; ES's own screens
+  keep ES's `"a"` / `"b"`.
+* **Device index and path**: `InputManager` keeps, per open joystick, the
+  SDL device index and the device path (`EventSource::joystick_path`,
+  `SDL_JoystickPathForIndex`; else Batocera's `<index on 4 digits>@<guid>`)
+  [^batocera-inputmanager]. `configured_joysticks()` lists the configured
+  joysticks (index, GUID, name, path, buttons, hats, axes, config), and
+  `init` registers it as `file_data::controllers`' provider for
+  `%CONTROLLERSCONFIG%` ([launch notes](/porting/batocera-launch.md)[^batocera-launch]).
+  Cost: one small string per joystick; the list is built only when a
+  launch command asks for it.
+* **Pads defined in Main_MiSTer** (feature `mister-system`, MiSTer with
+  the system menus on): when a joystick without ES configuration is
+  added, `input_manager::mister_map::read_main_mapping` reads Main's
+  mapping file of the device (`EventSource::joystick_device`: event node
+  and capabilities, evdev only) and, when it is a file (not a
+  `gamecontrollerdb` entry nor Main's default) giving every input ES
+  requires, uses it and saves it to `es_input.cfg` with
+  `writeDeviceConfig` (after `init` for the joysticks present at
+  startup). Otherwise the pad stays unconfigured, as in ES. Outside MiSTer
+  mode: one setting lookup per unconfigured pad. Details in
+  [the MiSTer input notes](/porting/mister-system-input.md)[^mister-system-input].
+* **`GuiInputConfig` in MiSTer mode**: OK also writes Main's system
+  mapping of the joystick (`mister_map::save_main_mapping`) and, once the
+  screen is closed, a message box gives the OSD button and the ignored
+  inputs grouped by reason. Keyboards and CEC are not converted.
+
 ## Verification
 
 * `cargo test`: `input_config` (string forms, type strings, name case,
@@ -255,7 +293,12 @@ on-screen keyboard that replaces the text entry popup are described in
   keyboard config written byte for byte, merging into an ES-written
   `es_input.cfg` (keyboard + Xbox 360 pad) byte for byte, and `onfinish`
   commands run through the shell, and CEC events pushed from another
-  thread turned into `CEC-Button` inputs.
+  thread turned into `CEC-Button` inputs; the players' controllers
+  (index, path fallback, configured only, removal), Main_MiSTer's
+  mappings read at startup and on hotplug, ignored when missing,
+  incomplete or outside MiSTer mode, and written for a configured pad
+  (fake `/media/fat` tree, `mister_map::set_test_env`); `InvertButtons`
+  for the confirm / cancel helpers.
 * `cargo clippy --all-targets -- -D warnings`, `cargo build
   --no-default-features`, and the armv7 musl release build pass.
 
@@ -275,3 +318,7 @@ on-screen keyboard that replaces the text entry popup are described in
 [^es-gui-input-config]: GuiInputConfig.cpp
 [^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
 [^batocera-input-http]: Batocera input helpers and HTTP porting notes
+[^batocera-inputmanager]: Batocera InputManager.cpp
+[^batocera-inputconfig]: Batocera InputConfig.cpp
+[^mister-system-input]: Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)
+[^batocera-launch]: Batocera file data and launch: languages, game lists, local art, emulators and cores, launch placeholders, startup game

@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -282,6 +282,22 @@ changes axis numbers:
   dropped and larger indices are decremented. SDL 2.26 computes that index
   from the list of *open* joysticks, newest first, and this port keeps the
   quirk.
+
+### Device paths and capabilities
+
+Two `EventSource` calls ES does not make (default: `None`):
+
+- `joystick_path(device_index)`: SDL 2.24's `SDL_JoystickPathForIndex`,
+  which Batocera's `InputManager` keeps as the device path of the
+  players' assignment (`%CONTROLLERSCONFIG%`). The evdev source answers
+  with the joylist entry's node, SDL with `SDL_JoystickPathForIndex`.
+- `joystick_device(id)`: the event node and the `DeviceCaps` of an open
+  joystick, read when the device appeared (a copy, about 1.7 KB, made
+  only when asked). Only the evdev source answers: Main_MiSTer's mapping
+  files are named and converted from them (see the MiSTer input notes,
+  `docs/porting/mister-system-input.md`).
+
+The desktop window forwards both to its evdev joysticks on Linux.
 
 ## Framebuffer
 

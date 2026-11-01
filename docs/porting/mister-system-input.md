@@ -4,7 +4,7 @@ title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mist
 description: Main_MiSTer's controller mapping files (binary layout, names, device ids, how Main loads them and decides a pad is configured), and how MiSTerStation converts ES input configurations to and from them so a pad configured in either place works in both.
 tags: [porting, mister, system, input, controllers, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -343,31 +343,42 @@ uses), so it is not converted, and keyboards keep Main's fixed OSD keys
 (F12...). Keyboards used as a joystick (`keyboard_as_joystick`) are left
 to Main's OSD.
 
-# Hookup (later waves)
+# Hookup
 
-Not done in this wave (files owned by others); what the callers do:
-
-* **Backend** (`core/backend/evdev.rs`, `core/backend/mod.rs`): expose,
-  for an opened joystick, its event node path and its `DeviceCaps`
-  (`JoyItem` already holds both), e.g.
-  `EventSource::joystick_device(id) -> Option<(PathBuf, DeviceCaps)>`.
-* **Saving** (`GuiInputConfig`'s OK, MiSTer mode with the feature): after
-  ES writes `es_input.cfg`, build `DeviceIdentity::read(path,
-  "/proc/bus/input/devices")`, parse `MiSTer.ini` (menu context) for
-  `controller_unique_mapping`, load the existing system mapping, call
-  `system_map_from_es`, write it with `MapFiles::save_map`, and show
-  `skipped` and the OSD choice in a message box. Blocking, on the GUI
-  thread: one `open` + three `ioctl`s, three small reads (proc file, INI,
-  existing map), one 128-byte atomic write on the SD card.
-* **Unconfigured pad** (`InputManager` when a joystick without
-  configuration is added, before `GuiDetectDevice` asks for one): read
-  `effective_system_map`; if the source is a file (or, if the owner
-  wants it, a `gamecontrollerdb` entry) and
-  `ReadBack::is_complete()`, use the read-back configuration and save it
-  in `es_input.cfg`; otherwise ES's screen as usual.
-* **Controller menu** (MiSTer system menus): list a pad's files
-  (`device_files`), "Reset Main's mappings" (`delete_map` after
-  confirmation), show the source (`MapSource`).
+* **Backend**: `EventSource::joystick_device(id) -> Option<(PathBuf,
+  DeviceCaps)>` gives an open joystick's event node and the capabilities
+  read when it appeared (evdev source and the desktop window's evdev
+  joysticks; `None` with SDL, whose devices are not evdev-described).
+* **Glue**: `src/core/input_manager/mister_map.rs` (`MainEnv`):
+  `MainEnv::active()` is `Some` only when `mister::system::enabled()`
+  (MiSTer mode and the `MiSTerSystemMenus` setting); the identity is
+  `DeviceIdentity::read(node, /proc/bus/input/devices)`; Main's root is
+  `main_root_dir`; `controller_unique_mapping` comes from the INI Main
+  reads (`MiSTer.ini`, or the alternative `read_altcfg` reports, parsed
+  in the menu context).
+* **Saving** (`GuiInputConfig`'s OK): after ES writes `es_input.cfg`,
+  `save_main_mapping` loads the existing system mapping, converts with
+  `system_map_from_es`, writes it with `MapFiles::save_map`; after the
+  screen closes, a message box shows the OSD button (`Saved::osd_label`)
+  and the skipped inputs grouped by `SkipReason` (ES's "no hotkey" marker,
+  a keyboard key 0, is not listed). An I/O error is shown instead.
+  Blocking, on the GUI thread: one `open` + three `ioctl`s, three small
+  reads (proc file, INI, existing map), one 128-byte atomic write on the
+  SD card.
+* **Unconfigured pad** (`InputManager` when a joystick without ES
+  configuration is added, before `GuiDetectDevice` asks for one):
+  `read_main_mapping` loads the system mapping **file** only (the
+  `gamecontrollerdb` and the built-in default are not definitions the
+  user made, and are not read: no `gamecontrollerdb` I/O), and when
+  `ReadBack::is_complete()` applies it and saves it in `es_input.cfg`
+  (`writeDeviceConfig`, deferred to the end of `InputManager::init` for
+  the pads present at startup); otherwise ES's screen as usual.
+* **Tests**: `mister_map::set_test_env` replaces the live system with a
+  fake tree (`Roots::under`) and a fixed identity; the input manager and
+  `GuiInputConfig` tests run the whole flow on it.
+* Not done yet (MiSTer system menus, application layer): the controller
+  menu listing a pad's files (`device_files`), "Reset Main's mappings"
+  (`delete_map` after confirmation), the source (`MapSource`).
 
 # Cost
 
@@ -376,7 +387,8 @@ Not done in this wave (files owned by others); what the callers do:
 | Feature off | not compiled | | | |
 | No save, no controller menu | 0 | 0 | 0 | 0 |
 | Saving a pad configuration | 0 (GUI thread) | 1 transient | the device's `ioctl`s, `/proc/bus/input/devices` (about 2 KB), `MiSTer.ini` (about 20 KB), one map (128 B) | one 128-byte file + temporary, directory `fsync` |
-| Unconfigured pad added | 0 | 0 | up to two map files (128 B) and two `gamecontrollerdb` files (the distributed one is several hundred KB, estimate; read once, only for a pad that has no ES configuration and no file) | 0 |
+| Unconfigured pad added | 0 | 1 transient | the device's `ioctl`s, `/proc/bus/input/devices`, `MiSTer.ini`, up to two map files (128 B); only for a pad without ES configuration | `es_input.cfg` when the mapping is used |
+| Outside MiSTer mode (feature on) | 0 | 0 | one setting lookup per save or unconfigured pad | 0 |
 
 Conversions allocate a few hundred bytes (SDL numbering of one device,
 the skip list); nothing is kept between calls.

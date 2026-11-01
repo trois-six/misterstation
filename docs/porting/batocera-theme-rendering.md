@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards, item templates and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, a menu blur computed once), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -201,15 +201,14 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 
 ## Integration (other modules)
 
-* Window: Batocera renders the processed frozen screen instead of the
-  bottom GUI while a menu is open. In `Window::render`, keep a
-  `renderer::effects::MenuBackgroundShader`; when the stack has more than
-  one GUI, call `menu_bg.render(fade)` (with `fade` the
-  `FrozenScreenEffect::from_shader` of
-  `theme_data::menu::get_menu_theme().background.shader`) before the GUIs
-  above the bottom one and skip `bottom.render` while
-  `menu_bg.is_active()`; call `menu_bg.reset()` when the stack is back to
-  one GUI or the theme changes.
+* Window (done): `window_impl` keeps the `MenuBackgroundShader`, renders
+  it before the GUIs above the bottom one while the stack has more than
+  one GUI and the menu theme has a rendered `fadeShader`, skips the
+  bottom GUI while it is active, and drops it when the stack is back to
+  one GUI, the menu theme changes or the window is deinitialized (see
+  [the window notes](/porting/core-components-base.md)). It is not reset
+  on each push / remove like Batocera's: the frame read back is the one
+  on display, which shows the previous menu once one is open.
 * Views: keep `BoundComponents::collect(&extras)` when themed and call
   `update(&source)` on cursor changes (system view: the selected system);
   call `on_show` / `on_hide` on extras as today (starts / pauses the `""`
@@ -218,8 +217,11 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 * `RatingComponent` (application layer): `unfilledColor`, `value`,
   `horizontalAlignment`, `padding` and the shared properties can follow
   the same pattern (`Themed`, `register_kind`).
-* `screen` view overlay: render its extras after the GUI stack; their
-  `screenshader`s then cover everything.
+* `screen` view overlay (done in the window): `window::on_theme_changed`
+  builds its extras (Batocera themes only) and they are drawn after the
+  GUI stack, so their `screenshader`s cover everything. The view
+  controller must call `window::on_theme_changed` when the UI theme
+  changes (application layer).
 
 ## Verification
 
