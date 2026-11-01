@@ -1,1 +1,813 @@
-//! Port of `es-app/src/views/gamelist/DetailedGameListView`. TODO: not ported yet.
+//! Port of `es-app/src/views/gamelist/DetailedGameListView.{h,cpp}`.
+//!
+//! The list's cursor-changed callback (`updateInfoPanel` in ES) raises a
+//! flag served by [`SimpleGameListView::cursor_changed_hook`]; the panel's
+//! fade animations live in a [`ComponentAnimations`] (see
+//! `i_game_list_view`).
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use super::basic_game_list_view::{BasicGameListView, BasicGameListViewImpl};
+use super::i_game_list_view::{self, ComponentAnimations, IGameListView, add_child};
+use super::i_simple_game_list_view::{
+    DESCRIPTION_SCROLL_DELAY, ISimpleGameListView, SimpleGameListView,
+};
+use crate::app::components::rating_component::RatingComponent;
+use crate::app::components::text_list_component::Alignment as ListAlignment;
+use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
+use crate::app::views::view_controller;
+use crate::core::animations::LambdaAnimation;
+use crate::core::components::date_time_component::DateTimeComponent;
+use crate::core::components::i_list::IListComponent;
+use crate::core::components::image_component::ImageComponent;
+use crate::core::components::scrollable_container::ScrollableContainer;
+use crate::core::components::text_component::TextComponent;
+use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
+use crate::core::help_prompt::HelpPrompt;
+use crate::core::help_style::HelpStyle;
+use crate::core::input_config::{Input, InputConfig};
+use crate::core::math::{self, Transform, Vec3};
+use crate::core::renderer;
+use crate::core::resources::font::{
+    Alignment, DEFAULT_LINE_SPACING, FONT_PATH_REGULAR, Font, font_size_medium, font_size_small,
+};
+use crate::core::theme_data::{ThemeData, theme_flags};
+use crate::core::window;
+
+/// The `md_lbl_*` elements, in `getMDLabels()` order.
+pub const LBL_ELEMENTS: [&str; 8] = [
+    "md_lbl_rating",
+    "md_lbl_releasedate",
+    "md_lbl_developer",
+    "md_lbl_publisher",
+    "md_lbl_genre",
+    "md_lbl_players",
+    "md_lbl_lastplayed",
+    "md_lbl_playcount",
+];
+
+/// The `md_*` value elements, in `getMDValues()` order.
+pub const VAL_ELEMENTS: [&str; 8] = [
+    "md_rating",
+    "md_releasedate",
+    "md_developer",
+    "md_publisher",
+    "md_genre",
+    "md_players",
+    "md_lastplayed",
+    "md_playcount",
+];
+
+/// The label texts, in `getMDLabels()` order.
+pub const LBL_TEXTS: [&str; 8] = [
+    "Rating: ",
+    "Released: ",
+    "Developer: ",
+    "Publisher: ",
+    "Genre: ",
+    "Players: ",
+    "Last played: ",
+    "Times played: ",
+];
+
+/// `Font::get(FONT_SIZE_SMALL)`.
+pub(crate) fn small_font() -> Rc<Font> {
+    Font::get(font_size_small() as i32, FONT_PATH_REGULAR)
+}
+
+/// `Font::get(FONT_SIZE_MEDIUM)`.
+pub(crate) fn medium_font() -> Rc<Font> {
+    Font::get(font_size_medium() as i32, FONT_PATH_REGULAR)
+}
+
+/// The metadata components shared by the detailed, video and grid views
+/// (each ES file declares the same members).
+pub struct MetaDataPanel {
+    /// `mLblRating` ... `mLblPlayCount`.
+    pub labels: [Rc<RefCell<TextComponent>>; 8],
+    pub rating: Rc<RefCell<RatingComponent>>,
+    pub release_date: Rc<RefCell<DateTimeComponent>>,
+    pub developer: Rc<RefCell<TextComponent>>,
+    pub publisher: Rc<RefCell<TextComponent>>,
+    pub genre: Rc<RefCell<TextComponent>>,
+    pub players: Rc<RefCell<TextComponent>>,
+    pub last_played: Rc<RefCell<DateTimeComponent>>,
+    pub play_count: Rc<RefCell<TextComponent>>,
+    pub name: Rc<RefCell<TextComponent>>,
+
+    pub desc_container: Rc<RefCell<ScrollableContainer>>,
+    pub description: Rc<RefCell<TextComponent>>,
+}
+
+impl MetaDataPanel {
+    /// The members' constructors.
+    pub fn new() -> Self {
+        Self {
+            labels: std::array::from_fn(|_| gui_component::make(TextComponent::new())),
+            rating: gui_component::make(RatingComponent::new()),
+            release_date: gui_component::make(DateTimeComponent::new()),
+            developer: gui_component::make(TextComponent::new()),
+            publisher: gui_component::make(TextComponent::new()),
+            genre: gui_component::make(TextComponent::new()),
+            players: gui_component::make(TextComponent::new()),
+            last_played: gui_component::make(DateTimeComponent::new()),
+            play_count: gui_component::make(TextComponent::new()),
+            name: gui_component::make(TextComponent::new()),
+            desc_container: gui_component::make(ScrollableContainer::new_ex(
+                DESCRIPTION_SCROLL_DELAY,
+            )),
+            description: gui_component::make(TextComponent::new()),
+        }
+    }
+
+    /// `getMDLabels()`.
+    pub fn get_md_labels(&self) -> [ComponentRef; 8] {
+        std::array::from_fn(|i| gui_component::as_ref(&self.labels[i]))
+    }
+
+    /// `getMDValues()`.
+    pub fn get_md_values(&self) -> [ComponentRef; 8] {
+        [
+            self.rating.clone(),
+            self.release_date.clone(),
+            self.developer.clone(),
+            self.publisher.clone(),
+            self.genre.clone(),
+            self.players.clone(),
+            self.last_played.clone(),
+            self.play_count.clone(),
+        ]
+    }
+
+    /// The "metadata labels + values", name and description part of the
+    /// constructors.
+    pub fn add_children(&self, base: &mut GuiComponentBase, padding: f32) {
+        let size = base.size();
+        let values = self.get_md_values();
+        // metadata labels + values
+        for i in 0..8 {
+            self.labels[i].borrow_mut().set_text(LBL_TEXTS[i]);
+            add_child(base, self.labels[i].clone());
+            if i == 6 {
+                self.last_played.borrow_mut().set_display_relative(true);
+            }
+            add_child(base, values[i].clone());
+        }
+
+        {
+            let mut name = self.name.borrow_mut();
+            name.set_position(size.x, size.y, 0.0);
+            name.set_default_z_index(40.0);
+            name.set_color(0xAAAAAAFF);
+            name.set_font(Some(medium_font()));
+            name.set_horizontal_alignment(Alignment::Center);
+        }
+        add_child(base, self.name.clone());
+
+        {
+            let mut c = self.desc_container.borrow_mut();
+            c.set_position(size.x * padding, size.y * 0.65, 0.0);
+            let y = c.get_position().y;
+            c.set_size(size.x * (0.50 - 2.0 * padding), size.y - y);
+            c.set_auto_scroll(true);
+            c.set_default_z_index(40.0);
+        }
+        add_child(base, self.desc_container.clone());
+
+        {
+            let mut d = self.description.borrow_mut();
+            d.set_font(Some(small_font()));
+            d.set_size(self.desc_container.borrow().get_size().x, 0.0);
+        }
+        self.desc_container
+            .borrow_mut()
+            .base_mut()
+            .add_child(self.description.clone());
+    }
+
+    /// `initMDLabels()`.
+    pub fn init_md_labels(&self, size: crate::core::math::Vec2) {
+        let components = &self.labels;
+
+        let col_count: usize = 2;
+        let row_count: usize = components.len() / 2;
+
+        let start = Vec3::new(size.x * 0.01, size.y * 0.625, 0.0);
+
+        let col_size = (size.x * 0.48) / col_count as f32;
+        let row_padding = 0.01 * size.y;
+
+        for i in 0..components.len() {
+            let row = i % row_count;
+            let pos = if row == 0 {
+                start + Vec3::new(col_size * (i / row_count) as f32, 0.0, 0.0)
+            } else {
+                // work from the last component
+                let lc = components[i - 1].borrow();
+                lc.get_position() + Vec3::new(0.0, lc.get_size().y + row_padding, 0.0)
+            };
+
+            let mut c = components[i].borrow_mut();
+            c.set_font(Some(small_font()));
+            c.set_position_v(pos);
+            c.set_default_z_index(40.0);
+        }
+    }
+
+    /// `initMDValues()`.
+    pub fn init_md_values(&self, size: crate::core::math::Vec2) {
+        let labels = &self.labels;
+        let values = self.get_md_values();
+
+        let default_font = small_font();
+        self.rating.borrow_mut().set_size(
+            default_font.get_height(DEFAULT_LINE_SPACING) * 5.0,
+            default_font.get_height(DEFAULT_LINE_SPACING),
+        );
+        self.release_date
+            .borrow_mut()
+            .set_font(Some(default_font.clone()));
+        self.developer
+            .borrow_mut()
+            .set_font(Some(default_font.clone()));
+        self.publisher
+            .borrow_mut()
+            .set_font(Some(default_font.clone()));
+        self.genre.borrow_mut().set_font(Some(default_font.clone()));
+        self.players
+            .borrow_mut()
+            .set_font(Some(default_font.clone()));
+        self.last_played
+            .borrow_mut()
+            .set_font(Some(default_font.clone()));
+        self.play_count.borrow_mut().set_font(Some(default_font));
+
+        let mut bottom = 0.0f32;
+
+        let col_size = (size.x * 0.48) / 2.0;
+        for i in 0..labels.len() {
+            let (label_pos, label_size) = {
+                let l = labels[i].borrow();
+                (l.get_position(), l.get_size())
+            };
+            let mut v = values[i].borrow_mut();
+            let height_diff = (label_size.y - v.get_size().y) / 2.0;
+            v.set_position_v(label_pos + Vec3::new(label_size.x, height_diff, 0.0));
+            let h = v.get_size().y;
+            v.set_size(col_size - label_size.x, h);
+            v.set_default_z_index(40.0);
+
+            let test_bot = v.get_position().y + v.get_size().y;
+            if test_bot > bottom {
+                bottom = test_bot;
+            }
+        }
+
+        let mut c = self.desc_container.borrow_mut();
+        let x = c.get_position().x;
+        c.set_position(x, bottom + size.y * 0.01, 0.0);
+        let (w, y) = (c.get_size().x, c.get_position().y);
+        c.set_size(w, size.y - y);
+    }
+
+    /// The labels, values, name and description part of `onThemeChanged`
+    /// (from `initMDLabels()` on), without the final `sortChildren()`.
+    pub fn apply_theme(&self, theme: &Rc<ThemeData>, view: &str, size: crate::core::math::Vec2) {
+        use theme_flags::*;
+        self.init_md_labels(size);
+        let labels = self.get_md_labels();
+
+        for (label, element) in labels.iter().zip(LBL_ELEMENTS) {
+            label.borrow_mut().apply_theme(theme, view, element, ALL);
+        }
+
+        self.init_md_values(size);
+        let values = self.get_md_values();
+
+        for (value, element) in values.iter().zip(VAL_ELEMENTS) {
+            value
+                .borrow_mut()
+                .apply_theme(theme, view, element, ALL ^ TEXT);
+        }
+
+        self.desc_container.borrow_mut().apply_theme(
+            theme,
+            view,
+            "md_description",
+            POSITION | SIZE | Z_INDEX | VISIBLE,
+        );
+        let w = self.desc_container.borrow().get_size().x;
+        let mut d = self.description.borrow_mut();
+        d.set_size(w, 0.0);
+        d.apply_theme(
+            theme,
+            view,
+            "md_description",
+            ALL ^ (POSITION | SIZE | ORIGIN | TEXT | ROTATION),
+        );
+    }
+
+    /// The metadata part of `updateInfoPanel()` for a selected file.
+    pub fn set_values(&self, file: &FileDataRef) {
+        let md = file.metadata.borrow();
+        self.description.borrow_mut().set_text(md.get("desc"));
+        self.desc_container.borrow_mut().reset();
+
+        self.rating.borrow_mut().set_value(md.get("rating"));
+        self.release_date
+            .borrow_mut()
+            .set_value(md.get("releasedate"));
+        self.developer.borrow_mut().set_value(md.get("developer"));
+        self.publisher.borrow_mut().set_value(md.get("publisher"));
+        self.genre.borrow_mut().set_value(md.get("genre"));
+        self.players.borrow_mut().set_value(md.get("players"));
+        self.name.borrow_mut().set_value(md.get("name"));
+
+        if file.get_type() == FileType::Game {
+            self.last_played
+                .borrow_mut()
+                .set_value(md.get("lastplayed"));
+            self.play_count.borrow_mut().set_value(md.get("playcount"));
+        }
+    }
+}
+
+impl Default for MetaDataPanel {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The fading loop of `updateInfoPanel()`: animates each component of
+/// `fades` whose fade is not already heading for `fading_out`.
+pub fn fade_components(fades: &mut ComponentAnimations, fading_out: bool) {
+    for i in 0..fades.len() {
+        let comp = fades.component(i).clone();
+        // an animation is playing
+        //   then animate if reverse != fadingOut
+        // an animation is not playing
+        //   then animate if opacity != our target opacity
+        if (fades.is_animation_playing(i) && fades.is_animation_reversed(i) != fading_out)
+            || (!fades.is_animation_playing(i)
+                && comp.borrow().get_opacity() != if fading_out { 0 } else { 255 })
+        {
+            let func = move |t: f32| {
+                comp.borrow_mut()
+                    .set_opacity((math::lerp(0.0, 1.0, t) * 255.0) as u8);
+            };
+            fades.set_animation(
+                i,
+                Box::new(LambdaAnimation::new(func, 150)),
+                0,
+                None,
+                fading_out,
+            );
+        }
+    }
+}
+
+/// Registers `comp` in `fades`, updated through itself.
+pub(crate) fn register_fade(fades: &mut ComponentAnimations, comp: ComponentRef) {
+    let id = comp.borrow().id();
+    fades.register(comp, id);
+}
+
+/// `class DetailedGameListView : public BasicGameListView`.
+pub struct DetailedGameListView {
+    basic: BasicGameListView,
+
+    thumbnail: Rc<RefCell<ImageComponent>>,
+    marquee: Rc<RefCell<ImageComponent>>,
+    image: Rc<RefCell<ImageComponent>>,
+
+    md: MetaDataPanel,
+
+    fades: ComponentAnimations,
+    cursor_changed: Rc<Cell<bool>>,
+}
+
+impl DetailedGameListView {
+    /// `DetailedGameListView(window, root)`.
+    pub fn new(root: &FileDataRef) -> Self {
+        let mut v = Self {
+            basic: BasicGameListView::new(root),
+            thumbnail: gui_component::make(ImageComponent::new()),
+            marquee: gui_component::make(ImageComponent::new()),
+            image: gui_component::make(ImageComponent::new()),
+            md: MetaDataPanel::new(),
+            fades: ComponentAnimations::new(),
+            cursor_changed: Rc::new(Cell::new(false)),
+        };
+        let size = v.basic.simple.base.size();
+
+        //mHeaderImage.setPosition(mSize.x() * 0.25f, 0);
+
+        let padding = 0.01;
+
+        {
+            let mut list = v.basic.list.borrow_mut();
+            let y = list.get_position().y;
+            list.set_position(size.x * (0.50 + padding), y, 0.0);
+            let h = list.get_size().y;
+            list.set_size(size.x * (0.50 - padding), h);
+            list.set_alignment(ListAlignment::Left);
+            let flag = v.cursor_changed.clone();
+            list.set_cursor_changed_callback(Some(Rc::new(move |_state| flag.set(true))));
+        }
+
+        // Image
+        {
+            let mut image = v.image.borrow_mut();
+            image.set_origin(0.5, 0.5);
+            let list_y = v.basic.list.borrow().get_position().y;
+            image.set_position(size.x * 0.25, list_y + size.y * 0.2125, 0.0);
+            image.set_max_size(size.x * (0.50 - 2.0 * padding), size.y * 0.4);
+            image.set_default_z_index(30.0);
+        }
+        add_child(&mut v.basic.simple.base, v.image.clone());
+
+        // Thumbnail
+        // Default to off the screen
+        {
+            let mut thumbnail = v.thumbnail.borrow_mut();
+            thumbnail.set_origin(0.5, 0.5);
+            thumbnail.set_position(2.0, 2.0, 0.0);
+            thumbnail.set_max_size(size.x, size.y);
+            thumbnail.set_default_z_index(35.0);
+            thumbnail.set_visible(false);
+        }
+        add_child(&mut v.basic.simple.base, v.thumbnail.clone());
+
+        // Marquee
+        // Default to off the screen
+        {
+            let mut marquee = v.marquee.borrow_mut();
+            marquee.set_origin(0.5, 0.5);
+            marquee.set_position(2.0, 2.0, 0.0);
+            marquee.set_max_size(size.x, size.y);
+            marquee.set_default_z_index(35.0);
+            marquee.set_visible(false);
+        }
+        add_child(&mut v.basic.simple.base, v.marquee.clone());
+
+        v.md.add_children(&mut v.basic.simple.base, padding);
+
+        // the components updateInfoPanel fades, in its order
+        for c in v.md.get_md_values() {
+            register_fade(&mut v.fades, c);
+        }
+        register_fade(&mut v.fades, v.thumbnail.clone());
+        register_fade(&mut v.fades, v.marquee.clone());
+        register_fade(&mut v.fades, v.image.clone());
+        let container = v.md.desc_container.borrow().id();
+        v.fades.register(v.md.description.clone(), container);
+        register_fade(&mut v.fades, v.md.name.clone());
+        for c in v.md.get_md_labels() {
+            register_fade(&mut v.fades, c);
+        }
+
+        v.init_md_labels();
+        v.init_md_values();
+        v.update_info_panel();
+        v
+    }
+
+    /// `initMDLabels()`.
+    fn init_md_labels(&self) {
+        self.md.init_md_labels(self.basic.simple.base.size());
+    }
+
+    /// `initMDValues()`.
+    fn init_md_values(&self) {
+        self.md.init_md_values(self.basic.simple.base.size());
+    }
+
+    /// `updateInfoPanel()`.
+    fn update_info_panel(&mut self) {
+        self.cursor_changed.set(false);
+        let file = {
+            let list = self.basic.list.borrow();
+            if list.size() == 0 || list.is_scrolling() {
+                None
+            } else {
+                Some(list.get_selected().clone())
+            }
+        };
+
+        let fading_out = match file {
+            None => {
+                //mImage.setImage("");
+                //mDescription.setText("");
+                true
+            }
+            Some(file) => {
+                self.thumbnail
+                    .borrow_mut()
+                    .set_image_async(&file.get_thumbnail_path(), false);
+                self.image
+                    .borrow_mut()
+                    .set_image_async(&file.get_image_path(), false);
+                self.marquee
+                    .borrow_mut()
+                    .set_image_async(&file.get_marquee_path(), false);
+                self.md.set_values(&file);
+
+                false
+            }
+        };
+
+        fade_components(&mut self.fades, fading_out);
+    }
+
+    /// The metadata components (labels, values, name, description).
+    pub fn md(&self) -> &MetaDataPanel {
+        &self.md
+    }
+
+    /// `mImage`.
+    pub fn image(&self) -> &Rc<RefCell<ImageComponent>> {
+        &self.image
+    }
+
+    /// `mThumbnail`.
+    pub fn thumbnail(&self) -> &Rc<RefCell<ImageComponent>> {
+        &self.thumbnail
+    }
+
+    /// `mMarquee`.
+    pub fn marquee(&self) -> &Rc<RefCell<ImageComponent>> {
+        &self.marquee
+    }
+
+    /// The fade animations of the info panel.
+    pub fn fades(&self) -> &ComponentAnimations {
+        &self.fades
+    }
+}
+
+impl BasicGameListViewImpl for DetailedGameListView {
+    fn basic(&self) -> &BasicGameListView {
+        &self.basic
+    }
+    fn basic_mut(&mut self) -> &mut BasicGameListView {
+        &mut self.basic
+    }
+}
+
+impl SimpleGameListView for DetailedGameListView {
+    fn simple(&self) -> &ISimpleGameListView {
+        &self.basic.simple
+    }
+    fn simple_mut(&mut self) -> &mut ISimpleGameListView {
+        &mut self.basic.simple
+    }
+    fn get_quick_system_select_right_button(&self) -> &'static str {
+        "right"
+    }
+    fn get_quick_system_select_left_button(&self) -> &'static str {
+        "left"
+    }
+    fn populate_list(&mut self, files: &[FileDataRef]) {
+        self.basic_populate_list(files);
+    }
+    fn cursor_changed_hook(&mut self) {
+        if self.cursor_changed.get() {
+            self.update_info_panel();
+        }
+    }
+    fn advance_component_animations(&mut self, child: &ComponentRef, delta_time: i32) {
+        let id = child.borrow().id();
+        self.fades.advance_for(id, delta_time);
+    }
+}
+
+impl IGameListView for DetailedGameListView {
+    fn on_file_changed(&mut self, file: &FileDataRef, change: FileChangeType) {
+        self.basic_on_file_changed(file, change);
+    }
+    fn on_theme_changed(&mut self, theme: &Rc<ThemeData>) {
+        self.basic_on_theme_changed(theme);
+
+        use theme_flags::*;
+        let name = self.get_name();
+        self.thumbnail.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_thumbnail",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.marquee.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_marquee",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.image.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_image",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.md
+            .name
+            .borrow_mut()
+            .apply_theme(theme, name, "md_name", ALL);
+
+        self.md
+            .apply_theme(theme, name, self.basic.simple.base.size());
+
+        self.basic.simple.base.sort_children();
+    }
+    fn set_theme(&mut self, theme: &Rc<ThemeData>) {
+        self.basic.simple.theme = theme.clone();
+        self.on_theme_changed(theme);
+    }
+    fn get_theme(&self) -> Rc<ThemeData> {
+        self.basic.simple.theme.clone()
+    }
+    fn get_cursor(&mut self) -> FileDataRef {
+        self.basic_get_cursor()
+    }
+    fn set_cursor(&mut self, file: &FileDataRef, refresh_list_cursor_pos: bool) {
+        self.basic_set_cursor(file, refresh_list_cursor_pos);
+    }
+    fn get_viewport_top(&mut self) -> i32 {
+        self.basic_get_viewport_top()
+    }
+    fn set_viewport_top(&mut self, index: i32) {
+        self.basic_set_viewport_top(index);
+    }
+    fn remove(&mut self, game: &FileDataRef, delete_file: bool, refresh_view: bool) {
+        self.basic_remove(game, delete_file, refresh_view);
+    }
+    fn get_name(&self) -> &'static str {
+        "detailed"
+    }
+    fn launch(&mut self, game: &FileDataRef) {
+        let mut target = Vec3::new(
+            renderer::get_screen_width() as f32 / 2.0,
+            renderer::get_screen_height() as f32 / 2.0,
+            0.0,
+        );
+        let image = self.image.borrow();
+        if image.has_image() {
+            let center = image.get_center();
+            target = Vec3::new(center.x, center.y, 0.0);
+        }
+
+        // the controller hides this view first: launch right after this input
+        let game = game.clone();
+        window::defer(move || view_controller::get().launch(&game, target));
+    }
+}
+
+impl GuiComponent for DetailedGameListView {
+    fn base(&self) -> &GuiComponentBase {
+        &self.basic.simple.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.basic.simple.base
+    }
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        self.simple_input(config, input)
+    }
+    fn update(&mut self, delta_time: i32) {
+        self.basic.simple.base.update_self(delta_time);
+        self.simple_update_children(delta_time);
+    }
+    fn render(&mut self, parent_trans: &Transform) {
+        i_game_list_view::render(self, parent_trans);
+    }
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        self.basic_get_help_prompts()
+    }
+    fn get_help_style(&mut self) -> HelpStyle {
+        i_game_list_view::get_help_style(&self.basic.simple.theme, self.get_name())
+    }
+    fn on_focus_lost(&mut self) {
+        self.md.desc_container.borrow_mut().reset();
+        self.basic.list.borrow_mut().stop_scrolling(true);
+        self.cursor_changed_hook();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::system_data::SystemDataRef;
+    use crate::app::views::view_controller::test_util::*;
+
+    const GAMELIST: &str = "<gameList>\
+        <game><path>./a.nes</path><name>Alpha</name><desc>The first game</desc>\
+        <rating>0.8</rating><releasedate>19900102T000000</releasedate>\
+        <developer>Dev A</developer><publisher>Pub A</publisher><genre>Shooter</genre>\
+        <players>2</players><playcount>3</playcount><image>./a.png</image></game>\
+        <game><path>./b.nes</path><name>Beta</name><developer>Dev B</developer></game>\
+        </gameList>";
+
+    fn view(system: &SystemDataRef) -> DetailedGameListView {
+        let mut v = DetailedGameListView::new(system.get_root_folder());
+        v.set_theme(&system.get_theme());
+        v
+    }
+
+    fn text(c: &Rc<RefCell<TextComponent>>) -> String {
+        c.borrow().text().to_owned()
+    }
+
+    #[test]
+    fn info_panel_shows_the_selected_game() {
+        let env = setup();
+        env.write("nes/gamelist.xml", GAMELIST);
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        if csm_stubbed(&s) {
+            return;
+        }
+        let mut v = view(&s);
+        assert_eq!(v.get_name(), "detailed");
+        assert_eq!(text(&v.md.description), "The first game");
+        assert_eq!(text(&v.md.developer), "Dev A");
+        assert_eq!(text(&v.md.publisher), "Pub A");
+        assert_eq!(text(&v.md.genre), "Shooter");
+        assert_eq!(text(&v.md.players), "2");
+        assert_eq!(text(&v.md.play_count), "3");
+        assert_eq!(text(&v.md.name), "Alpha");
+        assert_eq!(v.md.rating.borrow().get_value(), "0.8");
+        assert_eq!(v.md.release_date.borrow().get_value(), "19900102T000000");
+        let labels: Vec<String> = v.md.labels.iter().map(text).collect();
+        assert_eq!(labels, LBL_TEXTS);
+
+        // the list's cursor change updates the panel
+        assert!(v.input(&keyboard(), key("down", 1)));
+        assert_eq!(text(&v.md.developer), "Dev B");
+        assert_eq!(text(&v.md.name), "Beta");
+        // the fields of the new game are all set, defaults included
+        assert_eq!(text(&v.md.publisher), "unknown");
+        v.input(&keyboard(), key("down", 0));
+    }
+
+    #[test]
+    fn metadata_layout() {
+        let env = setup();
+        let s = add_system(&env, "nes", &["a.nes"]);
+        if csm_stubbed(&s) {
+            return;
+        }
+        let v = view(&s);
+        // two columns of four labels from (1%, 62.5%)
+        let pos: Vec<Vec3> =
+            v.md.labels
+                .iter()
+                .map(|l| l.borrow().get_position())
+                .collect();
+        let near = |a: Vec3, b: Vec3| (a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3;
+        assert!(near(pos[0], Vec3::new(12.8, 450.0, 0.0)), "{pos:?}");
+        assert!(near(
+            pos[4],
+            Vec3::new(12.8 + 1280.0 * 0.48 / 2.0, 450.0, 0.0)
+        ));
+        let h = v.md.labels[0].borrow().get_size().y;
+        assert!((pos[1].y - (450.0 + h + 7.2)).abs() < 1e-3);
+        // values right of their labels, filling the column
+        let l = v.md.labels[2].borrow();
+        let d = v.md.developer.borrow();
+        assert_eq!(d.get_position().x, l.get_position().x + l.get_size().x);
+        assert!((d.get_size().x - (1280.0 * 0.24 - l.get_size().x)).abs() < 1e-3);
+        // the list on the right half
+        let list = v.basic.list.borrow();
+        assert_eq!(list.get_position(), Vec3::new(1280.0 * 0.51, 144.0, 0.0));
+        assert!(!v.thumbnail.borrow().is_visible());
+        assert!(!v.marquee.borrow().is_visible());
+    }
+
+    #[test]
+    fn scrolling_fades_the_panel_out_in_the_same_frame() {
+        let env = setup();
+        let files: Vec<String> = (0..20).map(|i| format!("g{i:02}.nes")).collect();
+        let files: Vec<&str> = files.iter().map(String::as_str).collect();
+        let s = add_system(&env, "nes", &files);
+        if csm_stubbed(&s) {
+            return;
+        }
+        let mut v = view(&s);
+        let config = keyboard();
+        v.input(&config, key("down", 1));
+        assert_eq!(v.md.name.borrow().get_opacity(), 255);
+        // past the first scroll tier: the list scrolls fast, the panel fades
+        v.update(600);
+        assert!(v.basic.list.borrow().is_scrolling());
+        // the components after the list advanced their fade this frame
+        assert_eq!(v.md.name.borrow().get_opacity(), 0);
+        assert!(!v.fades.is_animation_playing(0));
+
+        // released: the panel fades back in
+        v.input(&config, key("down", 0));
+        assert!(v.fades.is_animation_playing(0));
+        assert!(!v.fades.is_animation_reversed(0));
+        v.update(75);
+        assert_eq!(v.md.name.borrow().get_opacity(), 127);
+        v.update(75);
+        assert_eq!(v.md.name.borrow().get_opacity(), 255);
+    }
+}

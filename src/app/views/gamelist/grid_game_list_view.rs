@@ -1,1 +1,535 @@
-//! Port of `es-app/src/views/gamelist/GridGameListView`. TODO: not ported yet.
+//! Port of `es-app/src/views/gamelist/GridGameListView.{h,cpp}`.
+//!
+//! The grid's cursor-changed callback and the info panel fades work like
+//! in the detailed view (see `detailed_game_list_view`).
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use super::detailed_game_list_view::{MetaDataPanel, fade_components, register_fade};
+use super::i_game_list_view::{
+    self, ComponentAnimations, IGameListView, add_child, input_children,
+};
+use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
+use super::video_game_list_view::on_screen;
+use crate::app::collection_system_manager;
+use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
+use crate::app::views::ui_mode_controller;
+use crate::app::views::view_controller;
+use crate::core::components::i_list::IListComponent;
+use crate::core::components::image_component::ImageComponent;
+use crate::core::components::image_grid_component::{ImageGridComponent, ImageSource};
+use crate::core::components::video_component::VideoComponent;
+use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
+use crate::core::help_prompt::HelpPrompt;
+use crate::core::help_style::HelpStyle;
+use crate::core::input_config::{Input, InputConfig};
+use crate::core::math::{Transform, Vec3};
+use crate::core::renderer;
+use crate::core::theme_data::{ThemeData, theme_flags};
+use crate::core::utils::file_system_util;
+use crate::core::video::{self, VideoUse};
+use crate::core::{settings, window};
+
+/// `ImageGridComponent<FileData*>`.
+pub type FileGrid = ImageGridComponent<FileDataRef>;
+
+/// `class GridGameListView : public ISimpleGameListView`.
+pub struct GridGameListView {
+    simple: ISimpleGameListView,
+    grid: Rc<RefCell<FileGrid>>,
+
+    marquee: Rc<RefCell<ImageComponent>>,
+    video: Rc<RefCell<VideoComponent>>,
+    video_playing: bool,
+    image: Rc<RefCell<ImageComponent>>,
+
+    md: MetaDataPanel,
+
+    fades: ComponentAnimations,
+    cursor_changed: Rc<Cell<bool>>,
+}
+
+impl GridGameListView {
+    /// `GridGameListView(window, root)`.
+    pub fn new(root: &FileDataRef) -> Self {
+        let simple = ISimpleGameListView::new(root);
+
+        let padding = 0.01;
+
+        // Create the correct type of video window
+        let video = video::create_video_component(VideoUse::GameList);
+
+        let mut v = Self {
+            simple,
+            grid: gui_component::make(FileGrid::new()),
+            marquee: gui_component::make(ImageComponent::new()),
+            video,
+            video_playing: false,
+            image: gui_component::make(ImageComponent::new()),
+            md: MetaDataPanel::new(),
+            fades: ComponentAnimations::new(),
+            cursor_changed: Rc::new(Cell::new(false)),
+        };
+        let size = v.simple.base.size();
+
+        // the components updateInfoPanel fades, in its order
+        for c in v.md.get_md_values() {
+            register_fade(&mut v.fades, c);
+        }
+        let container = v.md.desc_container.borrow().id();
+        v.fades.register(v.md.description.clone(), container);
+        register_fade(&mut v.fades, v.md.name.clone());
+        register_fade(&mut v.fades, v.marquee.clone());
+        register_fade(&mut v.fades, v.video.clone());
+        register_fade(&mut v.fades, v.image.clone());
+        for c in v.md.get_md_labels() {
+            register_fade(&mut v.fades, c);
+        }
+
+        {
+            let mut grid = v.grid.borrow_mut();
+            grid.set_position(size.x * 0.1, size.y * 0.1, 0.0);
+            grid.set_default_z_index(20.0);
+            let flag = v.cursor_changed.clone();
+            grid.set_cursor_changed_callback(Some(Rc::new(move |_state| flag.set(true))));
+        }
+        add_child(&mut v.simple.base, v.grid.clone());
+
+        v.populate_list(&root.get_children_list_to_display());
+
+        v.md.add_children(&mut v.simple.base, padding);
+
+        // Image
+        // Default to off the screen
+        {
+            let mut image = v.image.borrow_mut();
+            image.set_origin(0.5, 0.5);
+            image.set_position(2.0, 2.0, 0.0);
+            image.set_max_size(size.x, size.y);
+            image.set_default_z_index(30.0);
+            image.set_visible(false);
+        }
+        add_child(&mut v.simple.base, v.image.clone());
+
+        // Video
+        // Default to off the screen
+        {
+            let mut video = v.video.borrow_mut();
+            video.set_origin(0.5, 0.5);
+            video.set_position(2.0, 2.0, 0.0);
+            video.set_size(size.x, size.y);
+            video.set_default_z_index(30.0);
+            video.set_visible(false);
+        }
+        add_child(&mut v.simple.base, v.video.clone());
+
+        // Marquee
+        // Default to off the screen
+        {
+            let mut marquee = v.marquee.borrow_mut();
+            marquee.set_origin(0.5, 0.5);
+            marquee.set_position(2.0, 2.0, 0.0);
+            marquee.set_max_size(size.x, size.y);
+            marquee.set_default_z_index(35.0);
+            marquee.set_visible(false);
+        }
+        add_child(&mut v.simple.base, v.marquee.clone());
+
+        v.init_md_labels();
+        v.init_md_values();
+        v.update_info_panel();
+        v
+    }
+
+    /// `getImagePath(file)`: the image of the grid's image source.
+    fn get_image_path(&self, file: &FileData) -> String {
+        let src = self.grid.borrow().get_image_source();
+
+        if src == ImageSource::Image {
+            return file.get_image_path();
+        } else if src == ImageSource::Marquee {
+            return file.get_marquee_path();
+        }
+
+        file.get_thumbnail_path()
+    }
+
+    /// `initMDLabels()`.
+    fn init_md_labels(&self) {
+        self.md.init_md_labels(self.simple.base.size());
+    }
+
+    /// `initMDValues()`.
+    fn init_md_values(&self) {
+        self.md.init_md_values(self.simple.base.size());
+    }
+
+    /// `updateInfoPanel()`.
+    fn update_info_panel(&mut self) {
+        self.cursor_changed.set(false);
+        let file = {
+            let grid = self.grid.borrow();
+            if grid.size() == 0 || grid.is_scrolling() {
+                None
+            } else {
+                Some(grid.get_selected().clone())
+            }
+        };
+
+        let fading_out = match file {
+            None => {
+                let mut video = self.video.borrow_mut();
+                video.set_video("");
+                video.set_image("");
+                self.video_playing = false;
+
+                //mDescription.setText("");
+                true
+            }
+            Some(file) => {
+                {
+                    let mut video = self.video.borrow_mut();
+                    if !video.set_video(&file.get_video_path()) {
+                        video.set_default_video();
+                    }
+                }
+                self.video_playing = true;
+
+                self.video
+                    .borrow_mut()
+                    .set_image_async(&file.get_thumbnail_path());
+                self.marquee
+                    .borrow_mut()
+                    .set_image_async(&file.get_marquee_path(), false);
+                self.image
+                    .borrow_mut()
+                    .set_image_async(&file.get_image_path(), false);
+
+                self.md.set_values(&file);
+
+                false
+            }
+        };
+
+        fade_components(&mut self.fades, fading_out);
+    }
+
+    /// `addPlaceholder()`.
+    fn add_placeholder(&mut self) {
+        // empty grid - add a placeholder
+        let system = self.simple.root.get_system();
+        let placeholder = FileData::new(
+            FileType::Placeholder,
+            "<No Entries Found>",
+            system.get_system_env_data(),
+            &system,
+        );
+        let name = placeholder.get_name();
+        self.grid.borrow_mut().add(&name, "", placeholder);
+    }
+
+    /// `mGrid`.
+    pub fn grid(&self) -> &Rc<RefCell<FileGrid>> {
+        &self.grid
+    }
+
+    /// The metadata components (labels, values, name, description).
+    pub fn md(&self) -> &MetaDataPanel {
+        &self.md
+    }
+
+    /// `mVideo`.
+    pub fn video(&self) -> &Rc<RefCell<VideoComponent>> {
+        &self.video
+    }
+
+    /// `mVideoPlaying`.
+    pub fn is_video_playing(&self) -> bool {
+        self.video_playing
+    }
+}
+
+impl SimpleGameListView for GridGameListView {
+    fn simple(&self) -> &ISimpleGameListView {
+        &self.simple
+    }
+    fn simple_mut(&mut self) -> &mut ISimpleGameListView {
+        &mut self.simple
+    }
+    fn get_quick_system_select_right_button(&self) -> &'static str {
+        "rightshoulder"
+    }
+    fn get_quick_system_select_left_button(&self) -> &'static str {
+        "leftshoulder"
+    }
+    fn populate_list(&mut self, files: &[FileDataRef]) {
+        self.grid.borrow_mut().clear();
+        self.cursor_changed_hook();
+        let full_name = self.simple.root.get_system().get_full_name().to_owned();
+        self.simple.header_text.borrow_mut().set_text(&full_name);
+        if !files.is_empty() {
+            for it in files {
+                let image_path = self.get_image_path(it);
+                self.grid
+                    .borrow_mut()
+                    .add(&it.get_name(), &image_path, it.clone());
+            }
+        } else {
+            self.add_placeholder();
+        }
+    }
+    fn cursor_changed_hook(&mut self) {
+        if self.cursor_changed.get() {
+            self.update_info_panel();
+        }
+    }
+    fn advance_component_animations(&mut self, child: &ComponentRef, delta_time: i32) {
+        let id = child.borrow().id();
+        self.fades.advance_for(id, delta_time);
+    }
+}
+
+impl IGameListView for GridGameListView {
+    fn on_file_changed(&mut self, file: &FileDataRef, change: FileChangeType) {
+        self.simple_on_file_changed(file, change);
+    }
+    fn on_theme_changed(&mut self, theme: &Rc<ThemeData>) {
+        self.simple_on_theme_changed(theme);
+
+        use theme_flags::*;
+        let name = self.get_name();
+
+        self.grid
+            .borrow_mut()
+            .apply_theme(theme, name, "gamegrid", ALL);
+        self.md
+            .name
+            .borrow_mut()
+            .apply_theme(theme, name, "md_name", ALL);
+        self.marquee.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_marquee",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.image.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_image",
+            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
+        );
+        self.video.borrow_mut().apply_theme(
+            theme,
+            name,
+            "md_video",
+            POSITION | SIZE | DELAY | Z_INDEX | ROTATION | VISIBLE,
+        );
+
+        self.md.apply_theme(theme, name, self.simple.base.size());
+
+        // Repopulate list in case new theme is displaying a different image.  Preserve selection.
+        let file = self.grid.borrow().get_selected().clone();
+        let root = self.simple.root.clone();
+        self.populate_list(&root.get_children_list_to_display());
+        self.grid.borrow_mut().set_cursor(&file);
+        self.cursor_changed_hook();
+
+        self.simple.base.sort_children();
+    }
+    fn set_theme(&mut self, theme: &Rc<ThemeData>) {
+        self.simple.theme = theme.clone();
+        self.on_theme_changed(theme);
+    }
+    fn get_theme(&self) -> Rc<ThemeData> {
+        self.simple.theme.clone()
+    }
+    fn get_cursor(&mut self) -> FileDataRef {
+        self.grid.borrow().get_selected().clone()
+    }
+    fn set_cursor(&mut self, file: &FileDataRef, _refresh_list_cursor_pos: bool) {
+        let found = self.grid.borrow_mut().set_cursor(file);
+        self.cursor_changed_hook();
+        if !found && !file.is_place_holder() {
+            let parent = file.get_parent().expect("the cursor has a parent");
+            self.populate_list(&parent.get_children_list_to_display());
+            self.grid.borrow_mut().set_cursor(file);
+            self.cursor_changed_hook();
+        }
+    }
+    fn get_viewport_top(&mut self) -> i32 {
+        -1
+    }
+    fn set_viewport_top(&mut self, _index: i32) {}
+    fn remove(&mut self, game: &FileDataRef, delete_file: bool, refresh_view: bool) {
+        if delete_file {
+            file_system_util::remove_file(game.get_path()); // actually delete the file on the filesystem
+        }
+        let parent = game.get_parent().expect("a game has a parent");
+        if self.get_cursor() == *game {
+            // Select next element in list, or prev if none
+            let siblings: Vec<FileDataRef> = parent.get_children_list_to_display().clone();
+            if let Some(game_pos) = siblings.iter().position(|s| s == game) {
+                let game_pos = game_pos as i32;
+                if (game_pos + 1) < siblings.len() as i32 {
+                    self.set_cursor(&siblings[(game_pos + 1) as usize], false);
+                } else if (game_pos - 1) > 0 {
+                    // ES quirk: `(gamePos - 1) > 0`, so the first game is
+                    // never selected when the second (and last) one is
+                    // removed.
+                    self.set_cursor(&siblings[(game_pos - 1) as usize], false);
+                }
+            }
+        }
+        self.grid.borrow_mut().remove(game);
+        self.cursor_changed_hook();
+        if self.grid.borrow().size() == 0 {
+            self.add_placeholder();
+        }
+        game.destroy(); // remove before repopulating (removes from parent)
+
+        if refresh_view {
+            self.on_file_changed(&parent, FileChangeType::FileRemoved); // update the view, with game removed
+        }
+    }
+    fn get_name(&self) -> &'static str {
+        "grid"
+    }
+    fn launch(&mut self, game: &FileDataRef) {
+        let screen_width = renderer::get_screen_width() as f32;
+        let screen_height = renderer::get_screen_height() as f32;
+
+        let mut target = Vec3::new(screen_width / 2.0, screen_height / 2.0, 0.0);
+
+        let center = |c: &dyn GuiComponent| {
+            let center = c.get_center();
+            Vec3::new(center.x, center.y, 0.0)
+        };
+        let marquee = self.marquee.borrow();
+        let image = self.image.borrow();
+        let video = self.video.borrow();
+        if marquee.has_image()
+            && on_screen(marquee.get_position(), 0.0, screen_width, screen_height)
+        {
+            target = center(&*marquee);
+        } else if image.has_image()
+            && on_screen(image.get_position(), 2.0, screen_width, screen_height)
+        {
+            target = center(&*image);
+        } else if on_screen(video.get_position(), 0.0, screen_width, screen_height) {
+            target = center(&*video);
+        }
+
+        // the controller hides this view first: launch right after this input
+        let game = game.clone();
+        window::defer(move || view_controller::get().launch(&game, target));
+    }
+}
+
+impl GuiComponent for GridGameListView {
+    fn base(&self) -> &GuiComponentBase {
+        &self.simple.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.simple.base
+    }
+    fn on_show(&mut self) {
+        // GuiComponent::onShow
+        for c in &self.simple.base.children {
+            c.borrow_mut().on_show();
+        }
+        self.update_info_panel();
+    }
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if config.is_mapped_like("left", input) || config.is_mapped_like("right", input) {
+            // GuiComponent::input
+            let consumed = input_children(&self.simple.base, config, input);
+            self.cursor_changed_hook();
+            return consumed;
+        }
+
+        self.simple_input(config, input)
+    }
+    fn update(&mut self, delta_time: i32) {
+        // ISimpleGameListView::update
+        self.simple.base.update_self(delta_time);
+        self.simple_update_children(delta_time);
+        // ES quirk: the video is a child too, so it is updated (and its
+        // fade advanced) twice per frame.
+        let video: ComponentRef = self.video.clone();
+        self.advance_component_animations(&video, delta_time);
+        self.video.borrow_mut().update(delta_time);
+    }
+    fn render(&mut self, parent_trans: &Transform) {
+        i_game_list_view::render(self, parent_trans);
+    }
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        let mut prompts: Vec<HelpPrompt> = Vec::new();
+
+        if settings::get_bool("QuickSystemSelect") {
+            prompts.push(("lr".to_owned(), "system".to_owned()));
+        }
+        prompts.push(("up/down/left/right".to_owned(), "choose".to_owned()));
+        prompts.push(("a".to_owned(), "launch".to_owned()));
+        prompts.push(("b".to_owned(), "back".to_owned()));
+        if !ui_mode_controller::is_ui_mode_kid() {
+            prompts.push(("select".to_owned(), "options".to_owned()));
+        }
+        let system = self.simple.root.get_system();
+        if system.is_game_system() {
+            prompts.push(("x".to_owned(), "random".to_owned()));
+        }
+        if system.is_game_system() && !ui_mode_controller::is_ui_mode_kid() {
+            let prompt = collection_system_manager::get_editing_collection();
+            prompts.push(("y".to_owned(), prompt));
+        }
+        prompts
+    }
+    fn get_help_style(&mut self) -> HelpStyle {
+        i_game_list_view::get_help_style(&self.simple.theme, self.get_name())
+    }
+    fn on_focus_lost(&mut self) {
+        self.md.desc_container.borrow_mut().reset();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::views::view_controller::test_util::*;
+
+    #[test]
+    fn grid_cursor_and_theme_repopulation() {
+        let env = setup();
+        let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes", "sub/d.nes"]);
+        if csm_stubbed(&s) {
+            return;
+        }
+        let mut v = GridGameListView::new(s.get_root_folder());
+        v.set_theme(&s.get_theme());
+        assert_eq!(v.get_name(), "grid");
+        assert_eq!(v.get_viewport_top(), -1);
+        assert_eq!(v.grid.borrow().size(), 4);
+        assert_eq!(v.get_quick_system_select_right_button(), "rightshoulder");
+
+        // a game in a folder repopulates the grid with the folder
+        let sub = s.get_root_folder().get_children()[3].clone();
+        let d = sub.get_children()[0].clone();
+        v.set_cursor(&d, false);
+        assert_eq!(v.grid.borrow().size(), 1);
+        assert!(v.get_cursor() == d);
+
+        // a new theme repopulates from the root and keeps the selection
+        let b = s.get_root_folder().get_children()[1].clone();
+        v.set_cursor(&b, false);
+        assert_eq!(v.grid.borrow().size(), 4);
+        v.set_theme(&s.get_theme());
+        assert!(v.get_cursor() == b);
+
+        // left / right go to the grid only
+        assert!(v.input(&keyboard(), key("right", 1)));
+        v.input(&keyboard(), key("right", 0));
+        assert!(v.get_cursor() == s.get_root_folder().get_children()[2]);
+        assert_eq!(v.md.name.borrow().text(), "c");
+    }
+}

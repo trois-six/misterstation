@@ -1,5 +1,1302 @@
-//! Port of `es-app/src/views/SystemView.{h,cpp}`. TODO: not ported yet
-//! (wave 4b, views).
+//! Port of `es-app/src/views/SystemView.{h,cpp}`: the system carousel.
+//!
+//! `SystemView` derives from `IList<SystemViewData, SystemData*>` in ES; here
+//! it embeds an [`IList`] and implements [`IListComponent`] (see
+//! `core::components::i_list`).
+//!
+//! The values ES's animations write (`mCamOffset`, `mExtrasCamOffset`,
+//! `mExtrasFadeOpacity`, `mSystemInfo`'s opacity) are shared `Rc<Cell<_>>` /
+//! `Rc<RefCell<_>>` captured by the animation closures. The finished
+//! callback of the system info fade-out reads the selected system: it
+//! records the game count in a shared cell and the text is set right after
+//! the animations advanced in `update`, which is where ES's callback runs.
 
-/// `class SystemView`: the system carousel.
-pub struct SystemView {}
+use std::cell::{Cell, RefCell};
+use std::cmp::Ordering;
+use std::rc::Rc;
+
+use crate::app::system_data::{self, SystemData, SystemDataRef};
+use crate::app::views::gamelist::i_game_list_view::input_children;
+use crate::app::views::ui_mode_controller;
+use crate::app::views::view_controller;
+use crate::core::animations::{Animation, LambdaAnimation};
+use crate::core::backend::keycodes::SDLK_r;
+use crate::core::backend::keymod;
+use crate::core::components::i_list::{
+    CursorState, Entry, IList, IListComponent, LIST_SCROLL_STYLE_SLOW, ListLoopType,
+};
+use crate::core::components::image_component::ImageComponent;
+use crate::core::components::text_component::TextComponent;
+use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
+use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::help_prompt::HelpPrompt;
+use crate::core::help_style::HelpStyle;
+use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
+use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3};
+use crate::core::renderer;
+use crate::core::resources::font::{Alignment, Font, font_size_large, font_size_small};
+use crate::core::resources::resource_manager;
+use crate::core::sound::Sound;
+use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
+use crate::core::{input_manager, scripting, settings, window};
+
+// buffer values for scrolling velocity (left, stopped, right)
+const LOGO_BUFFERS_LEFT: [i32; 3] = [-5, -2, -1];
+const LOGO_BUFFERS_RIGHT: [i32; 3] = [1, 2, 5];
+
+/// `enum CarouselType`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CarouselType {
+    Horizontal = 0,
+    Vertical = 1,
+    VerticalWheel = 2,
+    HorizontalWheel = 3,
+}
+
+/// `struct SystemViewData`.
+pub struct SystemViewData {
+    pub logo: ComponentRef,
+    pub background_extras: Vec<ComponentRef>,
+}
+
+/// `struct SystemViewCarousel`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SystemViewCarousel {
+    pub r#type: CarouselType,
+    pub pos: Vec2,
+    pub size: Vec2,
+    pub origin: Vec2,
+    pub logo_scale: f32,
+    pub logo_rotation: f32,
+    pub logo_rotation_origin: Vec2,
+    pub logo_alignment: Alignment,
+    pub color: u32,
+    pub color_end: u32,
+    pub color_gradient_horizontal: bool,
+    /// number of logos shown on the carousel
+    pub max_logo_count: i32,
+    pub logo_size: Vec2,
+    pub z_index: f32,
+}
+
+impl Default for SystemViewCarousel {
+    /// ES leaves the struct uninitialized until `getDefaultElements`.
+    fn default() -> Self {
+        Self {
+            r#type: CarouselType::Horizontal,
+            pos: Vec2::ZERO,
+            size: Vec2::ZERO,
+            origin: Vec2::ZERO,
+            logo_scale: 0.0,
+            logo_rotation: 0.0,
+            logo_rotation_origin: Vec2::ZERO,
+            logo_alignment: Alignment::Center,
+            color: 0,
+            color_end: 0,
+            color_gradient_horizontal: false,
+            max_logo_count: 0,
+            logo_size: Vec2::ZERO,
+            z_index: 0.0,
+        }
+    }
+}
+
+/// `class SystemView : public IList<SystemViewData, SystemData*>`.
+pub struct SystemView {
+    base: GuiComponentBase,
+    list: IList<SystemViewData, SystemDataRef>,
+
+    carousel: SystemViewCarousel,
+    system_info: Rc<RefCell<TextComponent>>,
+    scroll_sound: String,
+
+    // unit is list index
+    cam_offset: Rc<Cell<f32>>,
+    extras_cam_offset: Rc<Cell<f32>>,
+    extras_fade_opacity: Rc<Cell<f32>>,
+
+    view_needs_reload: bool,
+    showing: bool,
+
+    /// Set by the finished callback of the system info fade-out (the game
+    /// count it captured); served right after the animations advanced.
+    info_text_pending: Rc<Cell<Option<u32>>>,
+}
+
+impl SystemView {
+    /// `SystemView(window)`.
+    ///
+    /// ES leaves `mShowing` uninitialized until the first `onShow` /
+    /// `onHide`; it starts `false` here.
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Self {
+        let mut s = Self {
+            base: GuiComponentBase::new(),
+            list: IList::new(&LIST_SCROLL_STYLE_SLOW, ListLoopType::AlwaysLoop),
+            carousel: SystemViewCarousel::default(),
+            system_info: gui_component::make(TextComponent::with_text(
+                "SYSTEM INFO",
+                Font::get(font_size_small() as i32, Font::get_default_path()),
+                0x33333300,
+                Alignment::Center,
+            )),
+            scroll_sound: String::new(),
+            cam_offset: Rc::new(Cell::new(0.0)),
+            extras_cam_offset: Rc::new(Cell::new(0.0)),
+            extras_fade_opacity: Rc::new(Cell::new(0.0)),
+            view_needs_reload: true,
+            showing: false,
+            info_text_pending: Rc::new(Cell::new(None)),
+        };
+
+        s.set_size(
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+        s.populate();
+        s
+    }
+
+    fn populate(&mut self) {
+        self.list.entries.clear();
+
+        for it in system_data::system_vector() {
+            let theme = it.get_theme();
+
+            if self.view_needs_reload {
+                self.get_view_elements(&theme);
+            }
+
+            if it.is_visible() {
+                let mut logo: Option<ComponentRef> = None;
+
+                // make logo
+                if let Some(logo_elem) = theme.get_element("system", "logo", "image") {
+                    let path = logo_elem.get_string("path");
+                    let default_path = if logo_elem.has("default") {
+                        logo_elem.get_string("default")
+                    } else {
+                        ""
+                    };
+                    if (!path.is_empty() && resource_manager::file_exists(path))
+                        || (!default_path.is_empty() && resource_manager::file_exists(default_path))
+                    {
+                        let mut l = ImageComponent::new_ex(false, false);
+                        l.set_max_size_v(self.carousel.logo_size * self.carousel.logo_scale);
+                        l.apply_theme(
+                            &theme,
+                            "system",
+                            "logo",
+                            theme_flags::PATH | theme_flags::COLOR,
+                        );
+                        l.set_rotate_by_target_size(true);
+                        logo = Some(gui_component::make(l));
+                    }
+                }
+                let logo = match logo {
+                    Some(logo) => logo,
+                    None => {
+                        // no logo in theme; use text
+                        let mut text = TextComponent::with_text(
+                            it.get_name(),
+                            Font::get(font_size_large() as i32, Font::get_default_path()),
+                            0x000000FF,
+                            Alignment::Center,
+                        );
+                        text.set_size_v(self.carousel.logo_size * self.carousel.logo_scale);
+                        text.apply_theme(
+                            &it.get_theme(),
+                            "system",
+                            "logoText",
+                            theme_flags::FONT_PATH
+                                | theme_flags::FONT_SIZE
+                                | theme_flags::COLOR
+                                | theme_flags::FORCE_UPPERCASE
+                                | theme_flags::LINE_SPACING
+                                | theme_flags::TEXT,
+                        );
+
+                        if self.carousel.r#type == CarouselType::Vertical
+                            || self.carousel.r#type == CarouselType::VerticalWheel
+                        {
+                            text.set_horizontal_alignment(self.carousel.logo_alignment);
+                            text.set_vertical_alignment(Alignment::Center);
+                        } else {
+                            text.set_horizontal_alignment(Alignment::Center);
+                            text.set_vertical_alignment(self.carousel.logo_alignment);
+                        }
+                        gui_component::make(text)
+                    }
+                };
+
+                {
+                    let mut l = logo.borrow_mut();
+                    if self.carousel.r#type == CarouselType::Vertical
+                        || self.carousel.r#type == CarouselType::VerticalWheel
+                    {
+                        if self.carousel.logo_alignment == Alignment::Left {
+                            l.set_origin(0.0, 0.5);
+                        } else if self.carousel.logo_alignment == Alignment::Right {
+                            l.set_origin(1.0, 0.5);
+                        } else {
+                            l.set_origin(0.5, 0.5);
+                        }
+                    } else if self.carousel.logo_alignment == Alignment::Top {
+                        l.set_origin(0.5, 0.0);
+                    } else if self.carousel.logo_alignment == Alignment::Bottom {
+                        l.set_origin(0.5, 1.0);
+                    } else {
+                        l.set_origin(0.5, 0.5);
+                    }
+
+                    let denormalized = self.carousel.logo_size * l.get_origin();
+                    l.set_position(denormalized.x, denormalized.y, 0.0);
+                }
+
+                // make background extras
+                let mut background_extras = ThemeData::make_extras(&it.get_theme(), "system");
+
+                // sort the extras by z-index
+                background_extras.sort_by(|a, b| {
+                    let (az, bz) = (a.borrow().get_z_index(), b.borrow().get_z_index());
+                    az.partial_cmp(&bz).unwrap_or(Ordering::Equal)
+                });
+
+                let e = Entry {
+                    name: it.get_name().to_owned(),
+                    object: it.clone(),
+                    data: SystemViewData {
+                        logo,
+                        background_extras,
+                    },
+                };
+                IListComponent::add(self, e);
+            }
+        }
+        if self.list.entries.is_empty() {
+            // Something is wrong, there is not a single system to show, check if UI mode is not full
+            if !ui_mode_controller::is_ui_mode_full() {
+                settings::set_string("UIMode", "Full");
+                window::push_gui(gui_component::make(GuiMsgBox::new(
+                    "The selected UI mode has nothing to show,\n returning to UI mode: FULL",
+                )));
+            }
+        }
+    }
+
+    /// `goToSystem(system, animate)`.
+    pub fn go_to_system(&mut self, system: &SystemDataRef, animate: bool) {
+        self.set_cursor_system(system);
+
+        if !animate {
+            self.base.finish_animation(0);
+        }
+    }
+
+    /// `IList::setCursor(const UserData&)` (systems compare by pointer).
+    fn set_cursor_system(&mut self, system: &SystemDataRef) -> bool {
+        match self
+            .list
+            .entries
+            .iter()
+            .position(|e| Rc::ptr_eq(&e.object, system))
+        {
+            Some(i) => {
+                self.set_cursor_index(i);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// `IList::getSelected()`: the system under the cursor.
+    pub fn get_selected_system(&self) -> SystemDataRef {
+        self.get_selected().clone()
+    }
+
+    /// `onThemeChanged(theme)`.
+    pub fn on_theme_changed(&mut self, _theme: &Rc<ThemeData>) {
+        log::debug!("SystemView::onThemeChanged()");
+        self.view_needs_reload = true;
+        self.populate();
+    }
+
+    /// The carousel geometry the theme produced.
+    pub fn carousel(&self) -> &SystemViewCarousel {
+        &self.carousel
+    }
+
+    /// `mSystemInfo`.
+    pub fn system_info(&self) -> &Rc<RefCell<TextComponent>> {
+        &self.system_info
+    }
+
+    /// The entries (systems with their logo and extras).
+    pub fn entries(&self) -> &[Entry<SystemViewData, SystemDataRef>] {
+        &self.list.entries
+    }
+
+    /// `mCamOffset`.
+    pub fn cam_offset(&self) -> f32 {
+        self.cam_offset.get()
+    }
+
+    /// `mExtrasCamOffset`.
+    pub fn extras_cam_offset(&self) -> f32 {
+        self.extras_cam_offset.get()
+    }
+
+    /// `mExtrasFadeOpacity`.
+    pub fn extras_fade_opacity(&self) -> f32 {
+        self.extras_fade_opacity.get()
+    }
+
+    /// `mShowing`.
+    pub fn is_showing(&self) -> bool {
+        self.showing
+    }
+
+    /// The text of the system info bar, set at the end of its fade-out.
+    fn set_info_text(&mut self, game_count: u32) {
+        let text = if !self.get_selected().is_game_system() {
+            "CONFIGURATION".to_owned()
+        } else {
+            format!(
+                "{game_count} GAME{} AVAILABLE",
+                if game_count == 1 { "" } else { "S" }
+            )
+        };
+
+        self.system_info.borrow_mut().set_text(&text);
+    }
+
+    //  Get the ThemeElements that make up the SystemView.
+    fn get_view_elements(&mut self, theme: &Rc<ThemeData>) {
+        log::debug!("SystemView::getViewElements()");
+
+        self.get_default_elements();
+
+        if !theme.has_view("system") {
+            return;
+        }
+
+        if let Some(carousel_elem) = theme.get_element("system", "systemcarousel", "carousel") {
+            self.get_carousel_from_theme(carousel_elem);
+        }
+
+        if theme.get_element("system", "systemInfo", "text").is_some() {
+            self.system_info.borrow_mut().apply_theme(
+                theme,
+                "system",
+                "systemInfo",
+                theme_flags::ALL,
+            );
+        }
+
+        self.view_needs_reload = false;
+    }
+
+    /// The logo spacing and offsets of `renderCarousel` (the part of it
+    /// that depends on the carousel type).
+    fn carousel_layout(&self) -> (Vec2, f32, f32) {
+        let c = &self.carousel;
+        let cam_offset = self.cam_offset.get();
+        let mut logo_spacing = Vec2::new(0.0, 0.0); // NB: logoSpacing will include the size of the logo itself as well!
+        let x_off;
+        let y_off;
+
+        match c.r#type {
+            CarouselType::VerticalWheel => {
+                y_off = (c.size.y - c.logo_size.y) / 2.0 - (cam_offset * logo_spacing.y);
+                x_off = if c.logo_alignment == Alignment::Left {
+                    c.logo_size.x / 10.0
+                } else if c.logo_alignment == Alignment::Right {
+                    c.size.x - (c.logo_size.x * 1.1)
+                } else {
+                    (c.size.x - c.logo_size.x) / 2.0
+                };
+            }
+            CarouselType::Vertical => {
+                logo_spacing.y = ((c.size.y - (c.logo_size.y * c.max_logo_count as f32))
+                    / (c.max_logo_count as f32))
+                    + c.logo_size.y;
+                y_off = (c.size.y - c.logo_size.y) / 2.0 - (cam_offset * logo_spacing.y);
+
+                x_off = if c.logo_alignment == Alignment::Left {
+                    c.logo_size.x / 10.0
+                } else if c.logo_alignment == Alignment::Right {
+                    c.size.x - (c.logo_size.x * 1.1)
+                } else {
+                    (c.size.x - c.logo_size.x) / 2.0
+                };
+            }
+            CarouselType::HorizontalWheel => {
+                // ES quirk: the wheels never set logoSpacing, so the logos
+                // all sit at the center and only rotate around it.
+                x_off = (c.size.x - c.logo_size.x) / 2.0 - (cam_offset * logo_spacing.y);
+                y_off = if c.logo_alignment == Alignment::Top {
+                    c.logo_size.y / 10.0
+                } else if c.logo_alignment == Alignment::Bottom {
+                    c.size.y - (c.logo_size.y * 1.1)
+                } else {
+                    (c.size.y - c.logo_size.y) / 2.0
+                };
+            }
+            CarouselType::Horizontal => {
+                logo_spacing.x = ((c.size.x - (c.logo_size.x * c.max_logo_count as f32))
+                    / (c.max_logo_count as f32))
+                    + c.logo_size.x;
+                x_off = (c.size.x - c.logo_size.x) / 2.0 - (cam_offset * logo_spacing.x);
+
+                y_off = if c.logo_alignment == Alignment::Top {
+                    c.logo_size.y / 10.0
+                } else if c.logo_alignment == Alignment::Bottom {
+                    c.size.y - (c.logo_size.y * 1.1)
+                } else {
+                    (c.size.y - c.logo_size.y) / 2.0
+                };
+            }
+        }
+        (logo_spacing, x_off, y_off)
+    }
+
+    /// The logos `renderCarousel` draws: (entry index, logo transform
+    /// relative to the carousel, scale, opacity, rotation in degrees for
+    /// the wheels), in drawing order. Calls `f` for each.
+    fn for_each_carousel_logo(
+        &self,
+        carousel_trans: &Transform,
+        mut f: impl FnMut(usize, Transform, f32, u8, Option<f32>),
+    ) {
+        let (logo_spacing, x_off, y_off) = self.carousel_layout();
+        let cam_offset = self.cam_offset.get();
+        let n = self.list.entries.len() as i32;
+
+        let center = cam_offset as i32;
+        let logo_count = self.carousel.max_logo_count.min(n);
+
+        // Adding texture loading buffers depending on scrolling speed and status
+        let buffer_index = (self.get_scrolling_velocity() + 1) as usize;
+        let mut buffer_left = LOGO_BUFFERS_LEFT[buffer_index];
+        let mut buffer_right = LOGO_BUFFERS_RIGHT[buffer_index];
+        if logo_count == 1 {
+            buffer_left = 0;
+            buffer_right = 0;
+        }
+
+        let mut i = center - logo_count / 2 + buffer_left;
+        while i <= center + logo_count / 2 + buffer_right {
+            let mut index = i;
+            while index < 0 {
+                index += n;
+            }
+            while index >= n {
+                index -= n;
+            }
+
+            let mut logo_trans = *carousel_trans;
+            logo_trans.translate(Vec3::new(
+                i as f32 * logo_spacing.x + x_off,
+                i as f32 * logo_spacing.y + y_off,
+                0.0,
+            ));
+
+            let distance = i as f32 - cam_offset;
+
+            let mut scale = 1.0 + ((self.carousel.logo_scale - 1.0) * (1.0 - distance.abs()));
+            scale = self.carousel.logo_scale.min(scale.max(1.0));
+            scale /= self.carousel.logo_scale;
+
+            let mut opacity =
+                math::round(0x80 as f32 + ((0xFF - 0x80) as f32 * (1.0 - distance.abs()))) as i32;
+            opacity = opacity.max(0x80);
+
+            let rotation = if self.carousel.r#type == CarouselType::VerticalWheel
+                || self.carousel.r#type == CarouselType::HorizontalWheel
+            {
+                Some(self.carousel.logo_rotation * distance)
+            } else {
+                None
+            };
+            f(index as usize, logo_trans, scale, opacity as u8, rotation);
+            i += 1;
+        }
+    }
+
+    /// The transform of the carousel's top-left corner.
+    fn carousel_trans(&self, trans: &Transform) -> Transform {
+        // background box behind logos
+        let mut carousel_trans = *trans;
+        carousel_trans.translate(Vec3::new(self.carousel.pos.x, self.carousel.pos.y, 0.0));
+        carousel_trans.translate(Vec3::new(
+            -(self.carousel.origin.x * self.carousel.size.x),
+            -(self.carousel.origin.y * self.carousel.size.y),
+            0.0,
+        ));
+        carousel_trans
+    }
+
+    //  Render system carousel
+    fn render_carousel(&mut self, trans: &Transform) {
+        // background box behind logos
+        let carousel_trans = self.carousel_trans(trans);
+
+        let clip_pos = Vec2::new(
+            carousel_trans.translation().x,
+            carousel_trans.translation().y,
+        );
+        renderer::push_clip_rect(
+            Vec2i::new(clip_pos.x as i32, clip_pos.y as i32),
+            Vec2i::new(self.carousel.size.x as i32, self.carousel.size.y as i32),
+        );
+
+        renderer::set_matrix(&carousel_trans);
+        renderer::draw_rect_ex(
+            0.0,
+            0.0,
+            self.carousel.size.x,
+            self.carousel.size.y,
+            self.carousel.color,
+            self.carousel.color_end,
+            self.carousel.color_gradient_horizontal,
+            renderer::Blend::SrcAlpha,
+            renderer::Blend::OneMinusSrcAlpha,
+        );
+
+        // draw logos
+        let rotation_origin = self.carousel.logo_rotation_origin;
+        self.for_each_carousel_logo(
+            &carousel_trans,
+            |index, logo_trans, scale, opacity, rotation| {
+                let comp = &self.list.entries[index].data.logo;
+                let mut comp = comp.borrow_mut();
+                if let Some(rotation) = rotation {
+                    comp.set_rotation_degrees(rotation);
+                    comp.set_rotation_origin(rotation_origin.x, rotation_origin.y);
+                }
+                comp.set_scale(scale);
+                comp.set_opacity(opacity);
+                comp.render(&logo_trans);
+            },
+        );
+        renderer::pop_clip_rect();
+    }
+
+    fn render_info_bar(&mut self, trans: &Transform) {
+        renderer::set_matrix(trans);
+        self.system_info.borrow_mut().render(trans);
+    }
+
+    // Draw background extras
+    fn render_extras(&mut self, trans: &Transform, lower: f32, upper: f32) {
+        let extras_cam_offset = self.extras_cam_offset.get();
+        let extras_center = extras_cam_offset as i32;
+        let size = self.base.size();
+        let n = self.list.entries.len() as i32;
+
+        // Adding texture loading buffers depending on scrolling speed and status
+        let buffer_index = (self.get_scrolling_velocity() + 1) as usize;
+
+        renderer::push_clip_rect(Vec2i::new(0, 0), Vec2i::new(size.x as i32, size.y as i32));
+
+        let mut i = extras_center + LOGO_BUFFERS_LEFT[buffer_index];
+        while i <= extras_center + LOGO_BUFFERS_RIGHT[buffer_index] {
+            let mut index = i;
+            while index < 0 {
+                index += n;
+            }
+            while index >= n {
+                index -= n;
+            }
+
+            //Only render selected system when not showing
+            if self.showing || index == self.list.cursor {
+                let mut extras_trans = *trans;
+                if self.carousel.r#type == CarouselType::Horizontal
+                    || self.carousel.r#type == CarouselType::HorizontalWheel
+                {
+                    extras_trans.translate(Vec3::new(
+                        (i as f32 - extras_cam_offset) * size.x,
+                        0.0,
+                        0.0,
+                    ));
+                } else {
+                    extras_trans.translate(Vec3::new(
+                        0.0,
+                        (i as f32 - extras_cam_offset) * size.y,
+                        0.0,
+                    ));
+                }
+
+                renderer::push_clip_rect(
+                    Vec2i::new(
+                        extras_trans.translation().x as i32,
+                        extras_trans.translation().y as i32,
+                    ),
+                    Vec2i::new(size.x as i32, size.y as i32),
+                );
+                let data = &self.list.entries[index as usize].data;
+                for extra in &data.background_extras {
+                    let mut extra = extra.borrow_mut();
+                    if extra.get_z_index() >= lower && extra.get_z_index() < upper {
+                        extra.render(&extras_trans);
+                    }
+                }
+                renderer::pop_clip_rect();
+            }
+            i += 1;
+        }
+        renderer::pop_clip_rect();
+    }
+
+    fn render_fade(&mut self, trans: &Transform) {
+        // fade extras if necessary
+        let fade = self.extras_fade_opacity.get();
+        if fade != 0.0 {
+            let fade_color = (fade * 255.0) as u8 as u32;
+            let size = self.base.size();
+            renderer::set_matrix(trans);
+            renderer::draw_rect(0.0, 0.0, size.x, size.y, fade_color, fade_color);
+        }
+    }
+
+    // Populate the system carousel with the legacy values
+    fn get_default_elements(&mut self) {
+        let size = self.base.size();
+
+        // Carousel
+        let c = &mut self.carousel;
+        c.r#type = CarouselType::Horizontal;
+        c.logo_alignment = Alignment::Center;
+        c.size.x = size.x;
+        c.size.y = 0.2325 * size.y;
+        c.pos.x = 0.0;
+        c.pos.y = 0.5 * (size.y - c.size.y);
+        c.origin.x = 0.0;
+        c.origin.y = 0.0;
+        c.color = 0xFFFFFFD8;
+        c.color_end = 0xFFFFFFD8;
+        c.color_gradient_horizontal = true;
+        c.logo_scale = 1.2;
+        c.logo_rotation = 7.5;
+        c.logo_rotation_origin.x = -5.0;
+        c.logo_rotation_origin.y = 0.5;
+        c.logo_size.x = 0.25 * size.x;
+        c.logo_size.y = 0.155 * size.y;
+        c.max_logo_count = 3;
+        c.z_index = 40.0;
+
+        // System Info Bar
+        let (pos_y, size_y) = (c.pos.y, c.size.y);
+        let mut info = self.system_info.borrow_mut();
+        let letter_height = info.get_font().map_or(0.0, |f| f.get_letter_height());
+        info.set_size(size.x, letter_height * 2.2);
+        info.set_position(0.0, pos_y + size_y - 0.2, 0.0);
+        info.set_background_color(0xDDDDDDD8);
+        info.set_render_background(true);
+        info.set_font(Some(Font::get(
+            (0.035 * size.y) as i32,
+            Font::get_default_path(),
+        )));
+        info.set_color(0x000000FF);
+        info.set_z_index(50.0);
+        info.set_default_z_index(50.0);
+    }
+
+    fn get_carousel_from_theme(&mut self, elem: &ThemeElement) {
+        let size = self.base.size();
+        let c = &mut self.carousel;
+        if elem.has("type") {
+            c.r#type = match elem.get_string("type") {
+                "vertical" => CarouselType::Vertical,
+                "vertical_wheel" => CarouselType::VerticalWheel,
+                "horizontal_wheel" => CarouselType::HorizontalWheel,
+                _ => CarouselType::Horizontal,
+            };
+        }
+        if elem.has("size") {
+            c.size = elem.get_vec2("size") * size;
+        }
+        if elem.has("pos") {
+            c.pos = elem.get_vec2("pos") * size;
+        }
+        if elem.has("origin") {
+            c.origin = elem.get_vec2("origin");
+        }
+        if elem.has("color") {
+            c.color = elem.get_uint("color");
+            c.color_end = c.color;
+        }
+        if elem.has("colorEnd") {
+            c.color_end = elem.get_uint("colorEnd");
+        }
+        if elem.has("gradientType") {
+            c.color_gradient_horizontal = elem.get_string("gradientType") == "horizontal";
+        }
+        if elem.has("logoScale") {
+            c.logo_scale = elem.get_float("logoScale");
+        }
+        if elem.has("logoSize") {
+            c.logo_size = elem.get_vec2("logoSize") * size;
+        }
+        if elem.has("maxLogoCount") {
+            c.max_logo_count = math::round(elem.get_float("maxLogoCount")) as i32;
+        }
+        if elem.has("zIndex") {
+            c.z_index = elem.get_float("zIndex");
+        }
+        if elem.has("logoRotation") {
+            c.logo_rotation = elem.get_float("logoRotation");
+        }
+        if elem.has("logoRotationOrigin") {
+            c.logo_rotation_origin = elem.get_vec2("logoRotationOrigin");
+        }
+        if elem.has("logoAlignment") {
+            c.logo_alignment = match elem.get_string("logoAlignment") {
+                "left" => Alignment::Left,
+                "right" => Alignment::Right,
+                "top" => Alignment::Top,
+                "bottom" => Alignment::Bottom,
+                _ => Alignment::Center,
+            };
+        }
+        if elem.has("scrollSound") {
+            self.scroll_sound = elem.get_string("scrollSound").to_owned();
+        }
+    }
+}
+
+impl IListComponent for SystemView {
+    type EntryData = SystemViewData;
+    type UserData = SystemDataRef;
+
+    fn ilist(&self) -> &IList<SystemViewData, SystemDataRef> {
+        &self.list
+    }
+    fn ilist_mut(&mut self) -> &mut IList<SystemViewData, SystemDataRef> {
+        &mut self.list
+    }
+
+    fn on_scroll(&mut self, _amt: i32) {
+        if !self.scroll_sound.is_empty() {
+            Sound::get(&self.scroll_sound).play();
+        }
+    }
+
+    fn on_cursor_changed(&mut self, _state: CursorState) {
+        // update help style
+        self.update_help_prompts();
+
+        let start_pos = self.cam_offset.get();
+
+        let pos_max = self.list.entries.len() as f32;
+        let target = self.list.cursor as f32;
+
+        // what's the shortest way to get to our target?
+        // it's one of these...
+
+        let mut end_pos = target; // directly
+        let dist = (end_pos - start_pos).abs();
+
+        if (target + pos_max - start_pos).abs() < dist {
+            end_pos = target + pos_max; // loop around the end (0 -> max)
+        }
+        if (target - pos_max - start_pos).abs() < dist {
+            end_pos = target - pos_max; // loop around the start (max - 1 -> -1)
+        }
+
+        // animate mSystemInfo's opacity (fade out, wait, fade back in)
+
+        self.base.cancel_animation(1);
+        self.base.cancel_animation(2);
+
+        let transition_style = settings::get_string("TransitionStyle");
+        let go_fast = transition_style == "instant";
+        let info_start_opacity = f32::from(self.system_info.borrow().get_opacity()) / 255.0;
+
+        let info = self.system_info.clone();
+        let info_fade_out: Box<dyn Animation> = Box::new(LambdaAnimation::new(
+            move |t| {
+                info.borrow_mut()
+                    .set_opacity((math::lerp(info_start_opacity, 0.0, t) * 255.0) as u8);
+            },
+            (info_start_opacity * if go_fast { 10.0 } else { 150.0 }) as i32,
+        ));
+
+        let game_count = self.get_selected().get_displayed_game_count();
+
+        // also change the text after we've fully faded out
+        let pending = self.info_text_pending.clone();
+        self.base.set_animation(
+            info_fade_out,
+            0,
+            Some(Box::new(move || pending.set(Some(game_count)))),
+            false,
+            1,
+        );
+
+        let info = self.system_info.clone();
+        let info_fade_in: Box<dyn Animation> = Box::new(LambdaAnimation::new(
+            move |t| {
+                info.borrow_mut()
+                    .set_opacity((math::lerp(0.0, 1.0, t) * 255.0) as u8);
+            },
+            if go_fast { 10 } else { 300 },
+        ));
+
+        // wait 600ms to fade in
+        self.base
+            .set_animation(info_fade_in, if go_fast { 0 } else { 2000 }, None, false, 2);
+
+        // no need to animate transition, we're not going anywhere (probably mEntries.size() == 1)
+        if end_pos == self.cam_offset.get() && end_pos == self.extras_cam_offset.get() {
+            return;
+        }
+
+        let move_carousel = settings::get_bool("MoveCarousel");
+        let cam_offset = self.cam_offset.clone();
+        let extras_cam_offset = self.extras_cam_offset.clone();
+        let anim: Box<dyn Animation> = if transition_style == "fade" {
+            let extras_fade_opacity = self.extras_fade_opacity.clone();
+            let start_extras_fade = extras_fade_opacity.get();
+            Box::new(LambdaAnimation::new(
+                move |t| {
+                    let mut t = t - 1.0;
+                    let mut f = math::lerp(start_pos, end_pos, t * t * t + 1.0);
+                    if f < 0.0 {
+                        f += pos_max;
+                    }
+                    if f >= pos_max {
+                        f -= pos_max;
+                    }
+
+                    cam_offset.set(if move_carousel { f } else { end_pos });
+
+                    t += 1.0;
+                    if t < 0.3 {
+                        extras_fade_opacity.set(math::lerp(0.0, 1.0, t / 0.3 + start_extras_fade));
+                    } else if t < 0.7 {
+                        extras_fade_opacity.set(1.0);
+                    } else {
+                        extras_fade_opacity.set(math::lerp(1.0, 0.0, (t - 0.7) / 0.3));
+                    }
+
+                    if t > 0.5 {
+                        extras_cam_offset.set(end_pos);
+                    }
+                },
+                500,
+            ))
+        } else if transition_style == "slide" {
+            // slide
+            Box::new(LambdaAnimation::new(
+                move |t| {
+                    let t = t - 1.0;
+                    let mut f = math::lerp(start_pos, end_pos, t * t * t + 1.0);
+                    if f < 0.0 {
+                        f += pos_max;
+                    }
+                    if f >= pos_max {
+                        f -= pos_max;
+                    }
+
+                    cam_offset.set(if move_carousel { f } else { end_pos });
+                    extras_cam_offset.set(f);
+                },
+                500,
+            ))
+        } else {
+            // instant
+            Box::new(LambdaAnimation::new(
+                move |t| {
+                    let t = t - 1.0;
+                    let mut f = math::lerp(start_pos, end_pos, t * t * t + 1.0);
+                    if f < 0.0 {
+                        f += pos_max;
+                    }
+                    if f >= pos_max {
+                        f -= pos_max;
+                    }
+
+                    cam_offset.set(if move_carousel { f } else { end_pos });
+                    extras_cam_offset.set(end_pos);
+                },
+                if move_carousel { 500 } else { 1 },
+            ))
+        };
+
+        self.base.set_animation(anim, 0, None, false, 0);
+    }
+}
+
+impl GuiComponent for SystemView {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn on_show(&mut self) {
+        self.showing = true;
+    }
+
+    fn on_hide(&mut self) {
+        self.showing = false;
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if input.value != 0 {
+            if config.get_device_id() == DEVICE_KEYBOARD
+                && input.value != 0
+                && input.id == SDLK_r
+                && input_manager::get_mod_state() & keymod::LCTRL != 0
+                && settings::get_bool("Debug")
+            {
+                log::info!(" Reloading all");
+                // the controller is dispatching this input to us
+                window::defer(|| view_controller::get().reload_all(false));
+                return true;
+            }
+
+            match self.carousel.r#type {
+                CarouselType::Vertical | CarouselType::VerticalWheel => {
+                    if config.is_mapped_like("up", input) {
+                        self.list_input(-1);
+                        return true;
+                    }
+                    if config.is_mapped_like("down", input) {
+                        self.list_input(1);
+                        return true;
+                    }
+                }
+                CarouselType::Horizontal | CarouselType::HorizontalWheel => {
+                    if config.is_mapped_like("left", input) {
+                        self.list_input(-1);
+                        return true;
+                    }
+                    if config.is_mapped_like("right", input) {
+                        self.list_input(1);
+                        return true;
+                    }
+                }
+            }
+
+            if config.is_mapped_to("a", input) {
+                self.stop_scrolling(false);
+                let selected = self.get_selected().clone();
+                // the controller is dispatching this input to us
+                window::defer(move || view_controller::get().go_to_game_list(&selected));
+                return true;
+            }
+            if config.is_mapped_to("x", input) {
+                // get random system
+                // go to system
+                if let Some(system) = SystemData::get_random_system() {
+                    self.set_cursor_system(&system);
+                }
+                return true;
+            }
+        } else {
+            if config.is_mapped_like("left", input)
+                || config.is_mapped_like("right", input)
+                || config.is_mapped_like("up", input)
+                || config.is_mapped_like("down", input)
+            {
+                self.list_input(0);
+            }
+            let name = self.get_selected().get_name().to_owned();
+            scripting::fire_event("system-select", &[&name, "input"]);
+            if !ui_mode_controller::is_ui_mode_kid()
+                && config.is_mapped_to("select", input)
+                && settings::get_bool("ScreenSaverControls")
+            {
+                // the screensaver notifies every GUI of the stack, this
+                // view's controller included: run it after this input
+                window::defer(|| {
+                    window::start_screen_saver(None);
+                    window::render_screen_saver();
+                });
+                return true;
+            }
+        }
+
+        input_children(&self.base, config, input)
+    }
+
+    fn update(&mut self, delta_time: i32) {
+        self.list_update(delta_time);
+        // GuiComponent::update
+        self.base.update_self(delta_time);
+        if let Some(game_count) = self.info_text_pending.take() {
+            self.set_info_text(game_count);
+        }
+        self.base.update_children(delta_time);
+    }
+
+    fn render(&mut self, parent_trans: &Transform) {
+        if self.size() == 0 {
+            return; // nothing to render
+        }
+
+        // ES quirk: the component's transform is applied before the
+        // parent's (`getTransform() * parentTrans`).
+        let trans = self.get_transform() * *parent_trans;
+
+        let system_info_z_index = self.system_info.borrow().get_z_index();
+        let (lo, hi) = if system_info_z_index < self.carousel.z_index {
+            (system_info_z_index, self.carousel.z_index)
+        } else {
+            (self.carousel.z_index, system_info_z_index)
+        };
+
+        self.render_extras(&trans, f32::from(i16::MIN), lo);
+        self.render_fade(&trans);
+
+        if self.carousel.z_index > system_info_z_index {
+            self.render_info_bar(&trans);
+        } else {
+            self.render_carousel(&trans);
+        }
+
+        self.render_extras(&trans, lo, hi);
+
+        if self.carousel.z_index > system_info_z_index {
+            self.render_carousel(&trans);
+        } else {
+            self.render_info_bar(&trans);
+        }
+
+        self.render_extras(&trans, hi, f32::from(i16::MAX));
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        let mut prompts = Vec::new();
+        if self.carousel.r#type == CarouselType::Vertical
+            || self.carousel.r#type == CarouselType::VerticalWheel
+        {
+            prompts.push(("up/down".to_owned(), "choose".to_owned()));
+        } else {
+            prompts.push(("left/right".to_owned(), "choose".to_owned()));
+        }
+        prompts.push(("a".to_owned(), "select".to_owned()));
+        prompts.push(("x".to_owned(), "random".to_owned()));
+
+        if !ui_mode_controller::is_ui_mode_kid() && settings::get_bool("ScreenSaverControls") {
+            prompts.push(("select".to_owned(), "launch screensaver".to_owned()));
+        }
+
+        prompts
+    }
+
+    fn get_help_style(&mut self) -> HelpStyle {
+        let mut style = HelpStyle::new();
+        style.apply_theme(
+            &self.list.entries[self.list.cursor as usize]
+                .object
+                .get_theme(),
+            "system",
+        );
+        style
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::views::view_controller::test_util::*;
+
+    fn theme(carousel: &str) -> String {
+        format!(
+            "<theme><formatVersion>6</formatVersion><view name=\"system\">\
+             <carousel name=\"systemcarousel\">{carousel}</carousel>\
+             <image name=\"bg\" extra=\"true\"><path>./bg.png</path><zIndex>5</zIndex></image>\
+             <image name=\"fg\" extra=\"true\"><path>./fg.png</path><zIndex>3</zIndex></image>\
+             </view></theme>"
+        )
+    }
+
+    fn names(v: &SystemView) -> Vec<String> {
+        v.entries().iter().map(|e| e.name.clone()).collect()
+    }
+
+    #[test]
+    fn defaults_and_text_logos_for_visible_systems() {
+        let env = setup();
+        add_system(&env, "nes", &["a.nes", "b.nes"]);
+        add_system(&env, "empty", &[]);
+        add_system(&env, "snes", &["c.nes"]);
+        let v = SystemView::new();
+        assert_eq!(names(&v), ["nes", "snes"]);
+
+        let c = v.carousel();
+        assert_eq!(c.r#type, CarouselType::Horizontal);
+        assert_eq!(c.size, Vec2::new(1280.0, 0.2325 * 720.0));
+        assert_eq!(c.pos, Vec2::new(0.0, 0.5 * (720.0 - 0.2325 * 720.0)));
+        assert_eq!(c.logo_size, Vec2::new(320.0, 0.155 * 720.0));
+        assert_eq!(c.max_logo_count, 3);
+        assert_eq!(c.z_index, 40.0);
+
+        let info = v.system_info().borrow();
+        assert_eq!(info.get_position().y, c.pos.y + c.size.y - 0.2);
+        assert_eq!(info.get_z_index(), 50.0);
+
+        let logo = v.entries()[0].data.logo.borrow();
+        let text = logo.as_any().downcast_ref::<TextComponent>().unwrap();
+        assert_eq!(text.text(), "nes");
+        assert_eq!(logo.get_origin(), Vec2::new(0.5, 0.5));
+        assert_eq!(
+            logo.get_position(),
+            Vec3::new(160.0, 0.155 * 720.0 / 2.0, 0.0)
+        );
+    }
+
+    #[test]
+    fn carousel_layout_for_each_type() {
+        let env = setup();
+        for (ty, alignment) in [
+            ("horizontal", "top"),
+            ("vertical", "left"),
+            ("vertical_wheel", "right"),
+            ("horizontal_wheel", "bottom"),
+        ] {
+            env.write(
+                "nes/theme.xml",
+                &theme(&format!(
+                    "<type>{ty}</type><size>0.5 0.8</size><pos>0.25 0.1</pos>\
+                     <logoSize>0.2 0.1</logoSize><maxLogoCount>4</maxLogoCount>\
+                     <logoAlignment>{alignment}</logoAlignment><zIndex>60</zIndex>"
+                )),
+            );
+            crate::app::system_data::with_system_vector(Vec::clear);
+            add_system(&env, "nes", &["a.nes"]);
+            let v = SystemView::new();
+            let c = *v.carousel();
+            assert_eq!(c.size, Vec2::new(640.0, 576.0));
+            assert_eq!(c.pos, Vec2::new(320.0, 72.0));
+            assert_eq!(c.z_index, 60.0);
+            let (spacing, x_off, y_off) = v.carousel_layout();
+            match ty {
+                "horizontal" => {
+                    assert_eq!(c.r#type, CarouselType::Horizontal);
+                    assert_eq!(spacing, Vec2::new((640.0 - 256.0 * 4.0) / 4.0 + 256.0, 0.0));
+                    assert_eq!(x_off, (640.0 - 256.0) / 2.0);
+                    assert_eq!(y_off, 72.0 / 10.0);
+                }
+                "vertical" => {
+                    assert_eq!(c.r#type, CarouselType::Vertical);
+                    assert_eq!(spacing, Vec2::new(0.0, (576.0 - 72.0 * 4.0) / 4.0 + 72.0));
+                    assert_eq!(y_off, (576.0 - 72.0) / 2.0);
+                    assert_eq!(x_off, 256.0 / 10.0);
+                }
+                "vertical_wheel" => {
+                    assert_eq!(c.r#type, CarouselType::VerticalWheel);
+                    // ES quirk: no spacing on the wheels
+                    assert_eq!(spacing, Vec2::ZERO);
+                    assert_eq!(x_off, 640.0 - 256.0 * 1.1);
+                }
+                _ => {
+                    assert_eq!(c.r#type, CarouselType::HorizontalWheel);
+                    assert_eq!(spacing, Vec2::ZERO);
+                    assert_eq!(y_off, 576.0 - 72.0 * 1.1);
+                }
+            }
+            // the background extras, sorted by z-index
+            let z: Vec<f32> = v.entries()[0]
+                .data
+                .background_extras
+                .iter()
+                .map(|e| e.borrow().get_z_index())
+                .collect();
+            assert_eq!(z, [3.0, 5.0]);
+        }
+    }
+
+    #[test]
+    fn cursor_changes_animate_the_carousel_and_the_info_bar() {
+        let env = setup();
+        add_system(&env, "nes", &["a.nes", "b.nes"]);
+        add_system(&env, "snes", &["c.nes"]);
+        add_system(&env, "retropie", &["d.nes"]);
+        let mut v = SystemView::new();
+        let config = keyboard();
+
+        // right: slide to the next system
+        assert!(v.input(&config, key("right", 1)));
+        assert_eq!(v.list.cursor, 1);
+        v.input(&config, key("right", 0));
+        v.update(250);
+        assert_eq!(v.cam_offset(), 0.875);
+        assert_eq!(v.extras_cam_offset(), 0.875);
+        // the info bar faded out after 150 ms and got its new text
+        assert_eq!(v.system_info().borrow().text(), "1 GAME AVAILABLE");
+        v.update(250);
+        assert_eq!(v.cam_offset(), 1.0);
+
+        // left twice: from 0 the shortest way to the last one wraps around
+        v.input(&config, key("left", 1));
+        v.input(&config, key("left", 0));
+        v.update(500);
+        assert_eq!(v.cam_offset(), 0.0);
+        v.input(&config, key("left", 1));
+        v.input(&config, key("left", 0));
+        assert_eq!(v.list.cursor, 2);
+        v.update(250);
+        // lerp(0, -1, 0.875) wrapped into [0, 3)
+        assert_eq!(v.cam_offset(), 3.0 - 0.875);
+        v.update(250);
+        assert_eq!(v.cam_offset(), 2.0);
+        assert_eq!(v.system_info().borrow().text(), "CONFIGURATION");
+
+        // up / down do nothing on a horizontal carousel
+        assert!(!v.input(&config, key("up", 1)));
+        // the info bar fades back in after 2 s
+        v.update(2000);
+        v.update(300);
+        assert_eq!(v.system_info().borrow().get_opacity(), 255);
+    }
+
+    #[test]
+    fn instant_transition_without_moving_carousel() {
+        let env = setup();
+        settings::set_string("TransitionStyle", "instant");
+        settings::set_bool("MoveCarousel", false);
+        add_system(&env, "nes", &["a.nes", "b.nes"]);
+        add_system(&env, "snes", &["c.nes"]);
+        let mut v = SystemView::new();
+        v.input(&keyboard(), key("right", 1));
+        v.update(1);
+        assert_eq!(v.cam_offset(), 1.0);
+        assert_eq!(v.extras_cam_offset(), 1.0);
+        // the info bar is updated within 10 ms
+        v.update(10);
+        assert_eq!(v.system_info().borrow().text(), "1 GAME AVAILABLE");
+    }
+
+    #[test]
+    fn help_prompts_and_go_to_system() {
+        let env = setup();
+        env.write("nes/theme.xml", &theme("<type>vertical</type>"));
+        let nes = add_system(&env, "nes", &["a.nes"]);
+        let snes = add_system(&env, "snes", &["c.nes"]);
+        let mut v = SystemView::new();
+        let buttons: Vec<String> = v.get_help_prompts().into_iter().map(|p| p.0).collect();
+        assert_eq!(buttons, ["up/down", "a", "x", "select"]);
+        assert!(v.input(&keyboard(), key("down", 1)));
+        assert!(Rc::ptr_eq(&v.get_selected_system(), &snes));
+
+        v.go_to_system(&nes, false);
+        assert!(Rc::ptr_eq(&v.get_selected_system(), &nes));
+        // ES quirk: the camera is already on the target, so no new carousel
+        // animation replaces the one heading for snes, which the
+        // non-animated goToSystem then finishes: the carousel shows snes
+        // with nes selected
+        assert_eq!(v.cam_offset(), 1.0);
+        assert!(!v.base.is_animation_playing(0));
+
+        // render: the carousel background then the logos, clipped
+        v.on_show();
+        v.render(&Transform::IDENTITY);
+        assert!(!env.rec.frame().is_empty());
+    }
+}
