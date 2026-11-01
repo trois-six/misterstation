@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T13:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -307,6 +307,23 @@ Once views and `main` are ported:
    image per step; exact geometry checks (text positions from the text
    caches, image rectangles) stay in the differential tests above, which
    are far more precise than pixels.
+
+
+# Screen comparisons
+
+`scripts/compare-screens.sh NAME [seconds]` runs the reference ES and
+MiSTerStation headless on the same fixture home (carbon theme), sends the
+same keys (`ES_KEYS="Return Down"`, X keysyms through xdotool), waits for
+transitions (`ES_SETTLE`, 2 s by default) and compares the screenshots:
+pixels differing by more than 2 % and the PSNR, with a diff image in
+`target/es-reference/screens/`. `MISTERSTATION_BIN` selects the binary;
+pass `-- --video sdl` (binary built with `--features sdl`) to use the SDL
+backend like ES.
+
+First results (software renderer, 1280x720): system view, gamelist and main
+menu match except on SVG edges (726, 430 and 85 differing pixels out of
+921,600; PSNR 40.5, 41.4 and 52.1 dB). Text, layout and colors are pixel
+identical.
 
 [^es]: EmulationStation (RetroPie fork)
 [^es-cmake]: CMakeLists.txt

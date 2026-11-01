@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Update**: Added screen comparisons with the reference ES to the [reference notes](/es-reference.md) and their findings to the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [views porting notes](/porting/app-views.md); every ES module is ported (features, roadmap and quickstart updated).
 * **Update**: Documented the pugixml port and glibc-compatible time formatting in the [core utilities notes](/porting/core-utils.md); removed the fixed divergences from the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [gamelist and scraper menus porting notes](/porting/app-guis-gamelist.md).
