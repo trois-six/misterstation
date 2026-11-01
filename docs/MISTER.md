@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T19:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -296,6 +296,30 @@ Games folders follow Main's `findPrefixDir` order: `/media/usb0..5/<f>`,
 `/media/usbN/games/<f>`, `/media/network[/games]/<f>`,
 `/media/fat/cifs[/games]/<f>`, `/media/fat[/games]/<f>`[^main-file-io]
 (`cores::Storage`).
+
+# System integration (`mister-system`)
+
+The Batocera-style system menus (network, Wi-Fi, Bluetooth, services,
+storage, updates, `MiSTer.ini`, information) manage MiSTer Linux from
+MiSTerStation itself, without scripts. The design is in the
+[system integration study](/research/mister-system.md); the code is in
+`src/app/mister/system/`, with
+[porting notes](/porting/mister-system.md).
+
+* Build: the cargo feature `mister-system`, enabled for the DE10-Nano
+  (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf
+  --no-default-features --features mister-system`). Desktop builds do not
+  contain it.
+* Run time: the `MiSTerSystemMenus` setting, in MiSTer mode only. Off, the
+  main menu is ES's.
+* Cost: nothing runs until a system menu opens. An open menu has at most
+  one worker thread that sleeps until the kernel or a daemon reports an
+  event; no timer, no polling, no SD writes until the user applies a
+  change.
+* Done (wave 1, read-only): system information, the `MiSTer.ini` parser
+  (Main's exact rules and option table, alternative INIs), network status
+  with netlink change events, the worker, the read-write remount of the
+  root and the atomic writer.
 
 # Testing on the device
 
