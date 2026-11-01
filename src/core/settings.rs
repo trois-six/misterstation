@@ -11,8 +11,8 @@
 //!
 //! Preprocessor branches of `setDefaults` (MiSTerStation targets the
 //! DE10-Nano and PCs, not a Raspberry Pi): `_RPI_` is **not** defined
-//! (`MaxVRAM` 100, `AudioDevice` "Master") and `_OMX_` is **not** defined
-//! (`ScreenSaverOmxPlayer` false, no `Subtitle*` keys).
+//! (`MaxVRAM` 100, `AudioDevice` "Master"); `_OMX_` is the `omxplayer`
+//! feature (`ScreenSaverOmxPlayer` true and the `Subtitle*` keys).
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -160,8 +160,23 @@ impl Settings {
         // This setting only applies to raspberry pi but set it for all platforms so
         // we don't get a warning if we encounter it on a different platform
         b.insert(s("VideoOmxPlayer"), false);
-        // #ifdef _OMX_ ... #else: no OMX player
-        b.insert(s("ScreenSaverOmxPlayer"), false);
+        if cfg!(feature = "omxplayer") {
+            // _OMX_: we're defaulting to OMX Player for full screen video on the Pi
+            b.insert(s("ScreenSaverOmxPlayer"), true);
+            // use OMX Player defaults
+            st.insert(
+                s("SubtitleFont"),
+                s("/usr/share/fonts/truetype/freefont/FreeSans.ttf"),
+            );
+            st.insert(
+                s("SubtitleItalicFont"),
+                s("/usr/share/fonts/truetype/freefont/FreeSansOblique.ttf"),
+            );
+            i.insert(s("SubtitleSize"), 55);
+            st.insert(s("SubtitleAlignment"), s("left"));
+        } else {
+            b.insert(s("ScreenSaverOmxPlayer"), false);
+        }
 
         i.insert(s("ScreenSaverSwapVideoTimeout"), 30000);
 
