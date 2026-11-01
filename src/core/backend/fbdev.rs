@@ -10,6 +10,7 @@
 
 use super::{Platform, VideoConfig};
 use crate::core::renderer::Rect;
+use crate::core::renderer::effects::{self, ScreenEffectRegion};
 
 /// A color channel of `struct fb_bitfield` (`msb_right` is assumed 0).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -252,6 +253,9 @@ pub struct Blitter {
     line_length: usize,
     placement: Placement,
     row: Vec<u32>,
+    /// Pointwise screen effects folded into the copy (batocera themes'
+    /// `screenshader`s); empty for RetroPie themes.
+    effects: Vec<ScreenEffectRegion>,
 }
 
 impl Blitter {
@@ -274,7 +278,17 @@ impl Blitter {
             line_length,
             placement,
             row: Vec::new(),
+            effects: Vec::new(),
         })
+    }
+
+    /// The screen effects applied while copying the next dirty areas: each
+    /// dirty pixel already streams through the CPU once on its way to the
+    /// framebuffer, so a pointwise effect costs a few operations per
+    /// pixel, only for the rows that changed.
+    pub fn set_screen_effects(&mut self, effects: &[ScreenEffectRegion]) {
+        self.effects.clear();
+        self.effects.extend_from_slice(effects);
     }
 
     /// Bytes of memory the blitter writes into (`line_length * fb_height`).
@@ -350,7 +364,25 @@ impl Blitter {
                 _ => (out.x - ox, wy - oy, 1),
             };
             let first = y as isize * fw + x as isize;
-            if step == 1 {
+            if !self.effects.is_empty() {
+                // gather, apply the effects at their frame coordinates,
+                // convert
+                let mut i = first;
+                for px in &mut self.row {
+                    *px = frame[i as usize];
+                    i += step;
+                }
+                if step == 1 {
+                    effects::apply_row(&self.effects, &mut self.row, x, y);
+                } else {
+                    for (k, px) in self.row.iter_mut().enumerate() {
+                        let idx = first + k as isize * step;
+                        let (fx, fy) = ((idx % fw) as i32, (idx / fw) as i32);
+                        effects::apply_row(&self.effects, std::slice::from_mut(px), fx, fy);
+                    }
+                }
+                self.converter.convert_row(&self.row, dst_row);
+            } else if step == 1 {
                 let first = first as usize;
                 self.converter
                     .convert_row(&frame[first..first + n], dst_row);
@@ -579,6 +611,14 @@ mod device {
     }
 
     impl Surface for FbSurface {
+        fn set_screen_effects(
+            &mut self,
+            effects: &[crate::core::renderer::effects::ScreenEffectRegion],
+        ) -> bool {
+            self.blitter.set_screen_effects(effects);
+            true
+        }
+
         fn present(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect) {
             if self.vsync {
                 let mut crtc: u32 = 0;
@@ -934,6 +974,39 @@ mod tests {
         // Screen (1,0) -> window (0, 5 - 1 - 1) = (0, 3); nothing else.
         let changed: Vec<usize> = (0..30).filter(|&i| mem[i] != 0x55).collect();
         assert_eq!(changed, vec![18, 19]);
+    }
+
+    #[test]
+    fn screen_effects_are_folded_into_the_copy() {
+        use crate::core::renderer::effects::ScreenEffect;
+        let region = |rect| ScreenEffectRegion {
+            rect,
+            effect: ScreenEffect::Negative { saturation: 1.0 },
+            screen_height: 2,
+        };
+        // unrotated: only the region changes, the source frame is untouched
+        let pl = placement((3, 2), (3, 2), (0, 0), 0);
+        let mut b = Blitter::new(PixelFormat::XRGB8888, 12, pl).unwrap();
+        b.set_screen_effects(&[region(Rect::new(1, 0, 2, 1))]);
+        let f = frame(3, 2);
+        let mut mem = vec![0u8; 24];
+        b.blit(&f, 3, 2, Rect::new(0, 0, 3, 2), &mut mem);
+        assert_eq!(px32(&mem, 12, 0, 0), 0xFF00_0000);
+        assert_eq!(px32(&mem, 12, 1, 0), 0xFFFF_FEFF);
+        assert_eq!(px32(&mem, 12, 1, 1), 0xFF00_0101);
+        assert_eq!(f, frame(3, 2));
+        // rotated: the effect follows the screen coordinates
+        let pl = placement((2, 3), (2, 3), (0, 0), 1);
+        let mut b = Blitter::new(PixelFormat::XRGB8888, 8, pl).unwrap();
+        b.set_screen_effects(&[region(Rect::new(0, 0, 1, 1))]);
+        let mut mem = vec![0u8; 24];
+        b.blit(&frame(3, 2), 3, 2, Rect::new(0, 0, 3, 2), &mut mem);
+        assert_eq!(px32(&mem, 8, 1, 0), 0xFFFF_FFFF); // screen (0,0) inverted
+        assert_eq!(px32(&mem, 8, 0, 0), 0xFF00_0001); // screen (0,1) kept
+        // back to no effect
+        b.set_screen_effects(&[]);
+        b.blit(&frame(3, 2), 3, 2, Rect::new(0, 0, 3, 2), &mut mem);
+        assert_eq!(px32(&mem, 8, 1, 0), 0xFF00_0000);
     }
 
     #[test]
