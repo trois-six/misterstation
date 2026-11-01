@@ -4,7 +4,7 @@ title: Lists, grids, menus and editors
 description: How ES's IList, ComponentList, ComponentGrid, MenuComponent, ScrollableContainer, OptionListComponent, TextEditComponent, DateTimeComponent and DateTimeEditComponent map to MiSTerStation's Rust modules, with the API, the quirks kept and the deviations.
 tags: [porting, es-core, components, lists, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
 sources:
   - { id: es-ilist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/IList.h, title: IList.h }
   - { id: es-list, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ComponentList.cpp, title: ComponentList.cpp }
@@ -15,6 +15,7 @@ sources:
   - { id: es-textedit, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/TextEditComponent.cpp, title: TextEditComponent.cpp }
   - { id: es-datetime, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/DateTimeComponent.cpp, title: DateTimeComponent.cpp }
   - { id: es-datetime-edit, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/DateTimeEditComponent.cpp, title: DateTimeEditComponent.cpp }
+  - { id: batocera-menus, resource: /porting/batocera-menus.md, title: Settings-menu framework and file browser porting notes }
 ---
 
 # Lists, grids, menus and editors: porting notes
@@ -40,6 +41,13 @@ are kept and marked `// ES quirk:` in the code.
 
 `HelpComponent` and `BusyComponent` now lay out with `ComponentGrid`; the
 temporary `CellGrid` is gone.
+
+Batocera's settings-menu framework (group headers, unselectable rows, row
+user data, description rows, tabs, scrollbar, subtitle) extends
+`ComponentList` and `MenuComponent` and adds `menu_theme`,
+`scrollbar_component`, `component_tab` and `multi_line_menu_entry`: see
+[its notes](/porting/batocera-menus.md)[^batocera-menus]. A list or menu
+built the ES way is unchanged by it.
 
 ## IList: the generic list
 
@@ -157,6 +165,8 @@ comparisons use the allocation address so they work on borrowed cells.
 | `TextEditComponent` cursor position | measured every frame while editing | cached until text/cursor/size change | no per-frame wrap allocation |
 | `DateTimeEditComponent::render` | recolors the cache every frame | only when the color changed | same output |
 | `ComponentGrid::setCursorTo` unknown component | `assert(false)` | `debug_assert!` | same as ES release builds |
+| `ComponentList::render` | draws every row and separator, clipped | skips those entirely outside the visible area (1 px margin past the clip) | same pixels; long lists (file browser) stay cheap |
+| `ComponentList::onSizeChanged` | sums the rows above each row (quadratic) | running offset | same layout, linear |
 
 ## ES bugs fixed
 
@@ -230,3 +240,4 @@ warnings`, `cargo fmt --check`, the ARMv7 `cargo zigbuild` and
 [^es-textedit]: TextEditComponent.cpp
 [^es-datetime]: DateTimeComponent.cpp
 [^es-datetime-edit]: DateTimeEditComponent.cpp
+[^batocera-menus]: Settings-menu framework and file browser porting notes

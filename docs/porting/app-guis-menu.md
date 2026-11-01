@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, menu, settings, screensaver, collections]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
 sources:
   - { id: es-menu, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiMenu.cpp, title: GuiMenu.cpp }
   - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiSettings.cpp, title: GuiSettings.cpp }
@@ -17,6 +17,7 @@ sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: core-guis, resource: /porting/core-guis.md, title: Core GUIs porting notes }
   - { id: core-lists, resource: /porting/core-components-lists.md, title: Lists, grids, menus and editors porting notes }
+  - { id: batocera-menus, resource: /porting/batocera-menus.md, title: Settings-menu framework and file browser porting notes }
 ---
 
 # Main menu and settings menus: porting notes
@@ -39,6 +40,15 @@ is ported in ES's order with ES's comments; quirks are kept and marked
 | `guis/GuiSlideshowScreensaverOptions` | `app::guis::gui_slideshow_screensaver_options::GuiSlideshowScreensaverOptions` |
 | `guis/GuiCollectionSystemsOptions` | `app::guis::gui_collection_systems_options::GuiCollectionSystemsOptions` |
 | `guis/GuiRandomCollectionOptions` | `app::guis::gui_random_collection_options` (`GuiRandomCollectionOptions`, `NumberList`, `SystemGames`) |
+| Batocera `guis/GuiFileBrowser` | `app::guis::gui_file_browser` (`GuiFileBrowser`, `FileTypes`) |
+
+`GuiSettings` also carries Batocera's settings-menu helpers (setting-bound
+switches, option lists, sliders, text and file rows, submenus, groups,
+description rows, tabs, finalize function, close button) and the file
+browser is new: see [their notes](/porting/batocera-menus.md)[^batocera-menus].
+ES's menus do not use them. B (and BACK) now go through `close()`:
+save, then the finalize function (none in ES's menus), then removal, the
+same sequence as ES's `delete this`.
 
 ## Public API
 
@@ -181,3 +191,4 @@ the armv7 musl `cargo zigbuild` and `scripts/test-arm.sh` pass.
 [^es-collections]: GuiCollectionSystemsOptions.cpp
 [^es-random]: GuiRandomCollectionOptions.cpp
 [^es-main]: main.cpp
+[^batocera-menus]: Settings-menu framework and file browser porting notes
