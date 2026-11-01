@@ -420,7 +420,15 @@ pub(crate) mod deps {
     /// loads the genre table (lazy-once).
     #[cfg(not(test))]
     pub fn top_level_genres() -> Vec<GenreInfo> {
-        Vec::new()
+        crate::app::genres::get_game_genres()
+            .iter()
+            .filter(|g| g.parent_id == 0)
+            .map(|g| GenreInfo {
+                id: g.id,
+                name_en: g.nom_en.clone(),
+                localized_name: g.get_localized_name().to_owned(),
+            })
+            .collect()
     }
     #[cfg(test)]
     pub fn top_level_genres() -> Vec<GenreInfo> {
@@ -435,8 +443,18 @@ pub(crate) mod deps {
     /// game's genre ids, or the parent of one of them, is `id`. Wire to
     /// `crate::app::genres` (D6).
     #[cfg(not(test))]
-    pub fn game_has_genre(_game: &FileData, _id: i32) -> bool {
-        false
+    pub fn game_has_genre(game: &FileData, id: i32) -> bool {
+        use crate::app::genres;
+        let metadata = game.metadata.borrow();
+        if !metadata.get("genres").is_empty() || metadata.get("genre").is_empty() {
+            return genres::genre_exists_in(&metadata, id);
+        }
+        // the ids are derived from the free-text genre on a copy, so the
+        // game is not marked changed
+        let mut copy = metadata.clone();
+        drop(metadata);
+        genres::convert_genre_to_genre_ids(&mut copy);
+        genres::genre_exists_in(&copy, id)
     }
     #[cfg(test)]
     pub fn game_has_genre(game: &FileData, id: i32) -> bool {
@@ -451,8 +469,22 @@ pub(crate) mod deps {
     /// `FileData::isVerticalArcadeGame()`: an arcade system's game whose
     /// set is vertical. Wire to `crate::core::mame_names` (D33).
     #[cfg(not(test))]
-    pub fn is_vertical_arcade_game(_game: &FileData) -> bool {
-        false
+    pub fn is_vertical_arcade_game(game: &FileData) -> bool {
+        let (stem, _, arcade) = input_lookup(game);
+        arcade && crate::core::mame_names::is_vertical(&stem)
+    }
+
+    /// The file stem, the game's system name and whether that system is
+    /// an arcade one, as the MAME lookups take them.
+    #[cfg(not(test))]
+    fn input_lookup(game: &FileData) -> (String, String, bool) {
+        let system = game.get_system();
+        let arcade = system.has_platform_id(crate::app::platform_id::PlatformId::Arcade);
+        (
+            crate::core::utils::file_system_util::get_stem(game.get_path()),
+            system.get_name().to_owned(),
+            arcade,
+        )
     }
     #[cfg(test)]
     pub fn is_vertical_arcade_game(game: &FileData) -> bool {
@@ -462,8 +494,9 @@ pub(crate) mod deps {
     /// `FileData::isLightGunGame()`. Wire to `crate::core::mame_names`
     /// (D34: file stem, system name, arcade system).
     #[cfg(not(test))]
-    pub fn is_lightgun_game(_game: &FileData) -> bool {
-        false
+    pub fn is_lightgun_game(game: &FileData) -> bool {
+        let (stem, system, arcade) = input_lookup(game);
+        crate::core::mame_names::is_lightgun(&stem, &system, arcade)
     }
     #[cfg(test)]
     pub fn is_lightgun_game(game: &FileData) -> bool {
@@ -472,8 +505,9 @@ pub(crate) mod deps {
 
     /// `FileData::isWheelGame()`. Wire like [`is_lightgun_game`].
     #[cfg(not(test))]
-    pub fn is_wheel_game(_game: &FileData) -> bool {
-        false
+    pub fn is_wheel_game(game: &FileData) -> bool {
+        let (stem, system, arcade) = input_lookup(game);
+        crate::core::mame_names::is_wheel(&stem, &system, arcade)
     }
     #[cfg(test)]
     pub fn is_wheel_game(game: &FileData) -> bool {
@@ -482,8 +516,9 @@ pub(crate) mod deps {
 
     /// `FileData::isTrackballGame()`. Wire like [`is_lightgun_game`].
     #[cfg(not(test))]
-    pub fn is_trackball_game(_game: &FileData) -> bool {
-        false
+    pub fn is_trackball_game(game: &FileData) -> bool {
+        let (stem, system, arcade) = input_lookup(game);
+        crate::core::mame_names::is_trackball(&stem, &system, arcade)
     }
     #[cfg(test)]
     pub fn is_trackball_game(game: &FileData) -> bool {
@@ -492,8 +527,9 @@ pub(crate) mod deps {
 
     /// `FileData::isSpinnerGame()`. Wire like [`is_lightgun_game`].
     #[cfg(not(test))]
-    pub fn is_spinner_game(_game: &FileData) -> bool {
-        false
+    pub fn is_spinner_game(game: &FileData) -> bool {
+        let (stem, system, arcade) = input_lookup(game);
+        crate::core::mame_names::is_spinner(&stem, &system, arcade)
     }
     #[cfg(test)]
     pub fn is_spinner_game(game: &FileData) -> bool {
