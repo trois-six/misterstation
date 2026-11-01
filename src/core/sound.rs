@@ -139,15 +139,14 @@ impl Sound {
             }
         };
         //build conversion buffer
-        // ES quirk: the result of SDL_BuildAudioCVT is not checked. When it
+        // ES bug fixed: ES ignores the result of SDL_BuildAudioCVT. When it
         // fails (more than 8 channels, absurd rates) SDL has zeroed the
         // conversion, ES copies the data into a zero-sized buffer (a heap
         // overflow) and SDL_ConvertAudio returns it unconverted: the raw
-        // data is played as 16-bit stereo 44.1 kHz. The data is kept as is
-        // here, without the overflow.
+        // data was played as 16-bit stereo 44.1 kHz noise. The failure goes
+        // to ES's "Error converting sound" branch instead (otherwise
+        // unreachable: SDL_ConvertAudio only fails without a buffer).
         //convert buffer to stereo, 16bit, 44.1kHz
-        // (SDL_ConvertAudio only fails without a buffer, so ES's "Error
-        // converting sound" branch is unreachable.)
         let converted = match cvt::build_audio_cvt(
             wave.spec.format,
             wave.spec.channels,
@@ -157,7 +156,12 @@ impl Sound {
             44100,
         ) {
             Ok(cvt) => cvt.convert(&wave.data),
-            Err(_) => wave.data,
+            Err(e) => {
+                error!(
+                    "Error converting sound \"{path}\" to 44.1kHz, 16bit, stereo format!\n\t{e}"
+                );
+                return;
+            }
         };
 
         //worked. set up member data
@@ -277,6 +281,21 @@ mod tests {
         assert_eq!(length_ms(176_400), 1500);
         assert_eq!(length_ms(24_000), 204);
         assert_eq!(length_ms(0), 0);
+    }
+
+    #[test]
+    fn unconvertible_sounds_are_not_played() {
+        use crate::core::audio::wave::test_util::{s16, wav};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.wav");
+        let path = path.to_str().unwrap();
+        // ES bug fixed: 10 channels cannot be converted; ES played the raw
+        // data as stereo
+        std::fs::write(path, wav(1, 10, 44100, 16, 20, &s16(&[1000; 40]))).unwrap();
+        assert!(audio::wave::load_wav(path).is_ok());
+        assert!(Sound::new(path).lock_state().sample_data.is_none());
+        std::fs::write(path, wav(1, 1, 44100, 16, 2, &s16(&[1000; 40]))).unwrap();
+        assert!(Sound::new(path).lock_state().sample_data.is_some());
     }
 
     #[test]
