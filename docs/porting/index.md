@@ -51,6 +51,7 @@
 # MiSTer integration
 
 * [MiSTer system integration foundations](mister-system.md) - API, cost and Main_MiSTer behaviors reproduced by the foundations of the native MiSTer Linux system menus (worker, read-write root, atomic writer, system information, MiSTer.ini parser, network status).
+* [MiSTer system settings writers](mister-system-settings.md) - API, threads, costs and Main_MiSTer or Scripts behaviors of the MiSTer system settings writers that only touch the exFAT card (MiSTer.ini editor and typed output settings, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 * [MiSTer Wi-Fi and network configuration](mister-system-network.md) - Native wpa_supplicant control client, first-time Wi-Fi configuration and daemon start, and the static IP, DNS and hostname writers of MiSTer Linux, with their APIs, threads, costs, deviations and what to validate on a DE10-Nano.
 * [MiSTer services, security, network shares and persistence](mister-system-services.md) - Backend APIs of the MiSTer system menus for SSH, FTP and Samba, the root and Samba passwords, the neutral security page, CIFS shares from cifs_mount.ini and the settings re-applied after Linux updates.
 * [Controller mappings shared with Main_MiSTer](mister-system-input.md) - Main_MiSTer's controller mapping files (binary layout, names, device ids, how Main loads them and decides a pad is configured), and how MiSTerStation converts ES input configurations to and from them so a pad configured in either place works in both.

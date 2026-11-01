@@ -28,6 +28,13 @@
 //! * [`net`]: network status (interfaces, addresses, link state, gateway,
 //!   DNS) and a netlink listener for change events, opened only while a
 //!   network menu is open.
+//! * [`output`]: typed audio and video output settings of `MiSTer.ini`;
+//!   [`ini`] also edits the file without reformatting it.
+//! * [`timezone`], [`uboot`] (MAC address), [`storage`] (drives, eject,
+//!   Main's storage switch), [`time`] (clock, NTP, RTC).
+//! * [`services`], [`security`], [`cifs`], [`persist`]: services,
+//!   passwords, network shares and the settings re-applied after Linux
+//!   updates; [`input_map`]: controller mappings shared with Main.
 //! * [`wpa`]: wpa_supplicant control client, first-time Wi-Fi configuration
 //!   and daemon start, and the Wi-Fi menu's worker.
 //! * [`netconfig`]: static IP, DNS and hostname (`dhcpcd.conf`, `hostname`,
