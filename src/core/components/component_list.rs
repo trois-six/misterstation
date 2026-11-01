@@ -10,6 +10,22 @@
 //! its row elements, which `OptionListComponent` and
 //! `DateTimeEditComponent` use to call `mParent->onSizeChanged()` (see
 //! [`notify_parent_size_changed`]).
+//!
+//! # Settings-menu framework (Batocera, features A4 and P10)
+//!
+//! The new menus add, on top of ES's list:
+//!
+//! * rows that cannot be selected, among them group headers
+//!   ([`ComponentList::add_group`]): the cursor skips them;
+//! * a user data string per row ([`ComponentList::add_row_ex`],
+//!   [`ComponentList::get_selected_user_data`]), removal of rows, clearing
+//!   ([`ComponentList::clear_rows`]);
+//! * an update policy ([`UpdateType`]) and a read-only mode;
+//! * a scrollbar, built only when the menu theme has one.
+//!
+//! None of it changes a list made of ES's rows: their layout, input and
+//! rendering are ES's. Rows outside the visible area are not drawn (they
+//! were clipped away in ES), which keeps long lists (file browser) cheap.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -18,7 +34,10 @@ use std::rc::{Rc, Weak};
 use super::i_list::{
     CursorState, Entry, IList, IListComponent, LIST_SCROLL_STYLE_SLOW, ListLoopType,
 };
-use crate::core::gui_component::{ComponentId, ComponentRef, GuiComponent, GuiComponentBase};
+use super::menu_theme::menu_theme;
+use super::scrollbar_component::ScrollbarComponent;
+use super::text_component::TextComponent;
+use crate::core::gui_component::{self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::math::{self, Transform, Vec2i, Vec3};
@@ -26,6 +45,9 @@ use crate::core::renderer::{self, Blend};
 use crate::core::window;
 
 const TOTAL_HORIZONTAL_PADDING_PX: i32 = 20;
+
+/// ES's separator color (Batocera's default `Text.separatorColor`).
+const SEPARATOR_COLOR: u32 = 0xC6C7C6FF;
 
 /// `ComponentListRow::input_handler`: called with the input while the row
 /// is highlighted; returns true if the input has been consumed. Shared
@@ -35,6 +57,18 @@ pub type InputHandler = Rc<dyn Fn(&InputConfig, Input) -> bool>;
 
 /// `std::function<void(CursorState state)>` of `setCursorChangedCallback`.
 pub type CursorChangedCallback = Rc<dyn Fn(CursorState)>;
+
+/// `ComponentListFlags::UpdateType`: which rows `update` reaches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum UpdateType {
+    /// Every row (descriptions scrolling while the menu is shown).
+    Always,
+    /// The selected row only (ES's behavior).
+    #[default]
+    WhenSelected,
+    /// No row.
+    Never,
+}
 
 /// `struct ComponentListElement`.
 #[derive(Clone)]
@@ -56,7 +90,7 @@ impl ComponentListElement {
 }
 
 /// `struct ComponentListRow`.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct ComponentListRow {
     pub elements: Vec<ComponentListElement>,
 
@@ -67,6 +101,30 @@ pub struct ComponentListRow {
     /// forward the input to the rightmost element in the currently selected
     /// row.
     pub input_handler: Option<InputHandler>,
+
+    /// Whether the cursor can stop on this row (Batocera; ES's rows all
+    /// can). An unselectable row is laid out without the horizontal
+    /// padding.
+    pub selectable: bool,
+    /// Whether this row is a group header (Batocera).
+    pub group: bool,
+    /// Whether every element learns that the row is selected or not
+    /// (`onFocusGained` / `onFocusLost`), as in Batocera, instead of only
+    /// the rightmost one, as in ES. Set by the rows that need it (a
+    /// description that scrolls while selected).
+    pub focus_all_elements: bool,
+}
+
+impl Default for ComponentListRow {
+    fn default() -> Self {
+        Self {
+            elements: Vec::new(),
+            input_handler: None,
+            selectable: true,
+            group: false,
+            focus_all_elements: false,
+        }
+    }
 }
 
 impl ComponentListRow {
@@ -91,13 +149,108 @@ impl ComponentListRow {
     /// `makeAcceptInputHandler`: utility method for making an input handler
     /// for "when the users presses A on this, do func."
     pub fn make_accept_input_handler(&mut self, func: impl Fn() + 'static) {
+        self.make_accept_input_handler_ex(func, false);
+    }
+
+    /// `makeAcceptInputHandler(func, onButtonRelease)` (Batocera): with
+    /// `on_button_release`, `func` runs when A is released instead of
+    /// pressed.
+    pub fn make_accept_input_handler_ex(
+        &mut self,
+        func: impl Fn() + 'static,
+        on_button_release: bool,
+    ) {
         self.input_handler = Some(Rc::new(move |config: &InputConfig, input: Input| {
-            if config.is_mapped_to("a", input) && input.value != 0 {
+            if config.is_mapped_to("a", input)
+                && (if on_button_release {
+                    input.value == 0
+                } else {
+                    input.value != 0
+                })
+            {
                 func();
                 return true;
             }
             false
         }));
+    }
+}
+
+/// A group header (Batocera's `ComponentList::addGroup` text): a label in
+/// the menu theme's group font and color, inset by half the row padding on
+/// each side, over a background spanning the whole row.
+pub struct GroupHeaderComponent {
+    base: GuiComponentBase,
+    text: TextComponent,
+    background_color: u32,
+}
+
+impl GroupHeaderComponent {
+    /// The header of `label`, styled by the current menu theme.
+    pub fn new(label: &str) -> Self {
+        let theme = menu_theme();
+        let mut text = TextComponent::with_text(
+            label,
+            theme.group_font(),
+            theme.group.color,
+            theme.group.alignment,
+        );
+        text.set_line_spacing(theme.group.line_spacing);
+
+        let mut header = Self {
+            base: GuiComponentBase::new(),
+            text,
+            background_color: theme.group.background_color,
+        };
+        // the text's own size, plus the padding
+        let size = header.text.get_size();
+        header.set_size(size.x + TOTAL_HORIZONTAL_PADDING_PX as f32, size.y);
+        header
+    }
+
+    /// The label.
+    pub fn text(&self) -> &str {
+        self.text.text()
+    }
+}
+
+impl GuiComponent for GroupHeaderComponent {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn on_size_changed(&mut self) {
+        let size = self.base.size();
+        let pad = (TOTAL_HORIZONTAL_PADDING_PX / 2) as f32;
+        self.text.set_position(pad, 0.0, 0.0);
+        self.text.set_size((size.x - 2.0 * pad).max(0.0), size.y);
+    }
+
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        let trans = *parent_trans * self.get_transform();
+        let size = self.base.size();
+        if self.background_color != 0 {
+            renderer::set_matrix(&trans);
+            renderer::draw_rect(
+                0.0,
+                0.0,
+                size.x,
+                size.y,
+                self.background_color,
+                self.background_color,
+            );
+        }
+        self.text.render(&trans);
+    }
+
+    fn get_value(&self) -> String {
+        self.text.text().to_owned()
     }
 }
 
@@ -130,10 +283,11 @@ pub fn notify_parent_size_changed(child: ComponentId) {
     });
 }
 
-/// `class ComponentList : public IList<ComponentListRow, void*>`.
+/// `class ComponentList : public IList<ComponentListRow, void*>` (Batocera:
+/// `IList<ComponentListRow, std::string>`, the row's user data).
 pub struct ComponentList {
     base: GuiComponentBase,
-    list: IList<ComponentListRow, ()>,
+    list: IList<ComponentListRow, String>,
 
     focused: bool,
 
@@ -142,12 +296,25 @@ pub struct ComponentList {
 
     cursor_changed_callback: Option<CursorChangedCallback>,
 
+    /// `mUpdateType` (Batocera).
+    update_type: UpdateType,
+    /// `mScrollbar` (Batocera), only when the menu theme has one.
+    scrollbar: Option<Box<ScrollbarComponent>>,
+    /// `mReadOnly` (Batocera).
+    read_only: bool,
+    /// The menu theme's `Group.separatorColor` when the list was built.
+    group_separator_color: u32,
+
     self_weak: Weak<RefCell<ComponentList>>,
 }
 
 impl ComponentList {
     /// `ComponentList(window)`, shared (see the module docs).
     pub fn new() -> Rc<RefCell<Self>> {
+        let theme = menu_theme();
+        // mScrollbar.loadFromMenuTheme()
+        let scrollbar = ScrollbarComponent::from_menu_theme(&theme).map(Box::new);
+        let group_separator_color = theme.group.separator_color;
         Rc::new_cyclic(|self_weak| {
             RefCell::new(Self {
                 base: GuiComponentBase::new(),
@@ -156,6 +323,10 @@ impl ComponentList {
                 selector_bar_offset: 0.0,
                 camera_offset: 0.0,
                 cursor_changed_callback: None,
+                update_type: UpdateType::default(),
+                scrollbar,
+                read_only: false,
+                group_separator_color,
                 self_weak: self_weak.clone(),
             })
         })
@@ -163,9 +334,22 @@ impl ComponentList {
 
     /// `addRow(row, setCursorHere = false)`.
     pub fn add_row(&mut self, row: &ComponentListRow, set_cursor_here: bool) {
+        self.add_row_ex(row, set_cursor_here, true, "");
+    }
+
+    /// `addRow(row, setCursorHere, updateSize, userData)` (Batocera).
+    /// Without `update_size`, the row is laid out by the next size change
+    /// (a GUI adding many rows, then sizing the list once).
+    pub fn add_row_ex(
+        &mut self,
+        row: &ComponentListRow,
+        mut set_cursor_here: bool,
+        update_size: bool,
+        user_data: &str,
+    ) {
         let e = Entry {
             name: String::new(),
-            object: (),
+            object: user_data.to_owned(),
             data: row.clone(),
         };
 
@@ -178,13 +362,137 @@ impl ComponentList {
         }
 
         let last = self.list.entries.len() - 1;
-        self.update_element_size(last);
-        self.update_element_position(last);
+        if update_size {
+            self.update_element_size(last);
+            self.update_element_position(last, None);
+        }
+
+        // Fix group initial cursor position
+        if self.list.cursor == 0
+            && self.list.entries.len() == 2
+            && !self.list.entries[0].data.selectable
+        {
+            set_cursor_here = true;
+        }
 
         if set_cursor_here {
             self.list.cursor = last as i32;
             self.on_cursor_changed(CursorState::Stopped);
         }
+    }
+
+    /// `addGroup(label, forceVisible = false)` (Batocera): a group header
+    /// row, which the cursor skips. Batocera only shows them when the menu
+    /// theme styles groups, or with `force_visible`.
+    pub fn add_group(&mut self, label: &str, force_visible: bool) {
+        if !force_visible && !menu_theme().group.visible {
+            return;
+        }
+
+        let mut row = ComponentListRow::new();
+        row.add_element(
+            gui_component::make(GroupHeaderComponent::new(label)),
+            true,
+            true,
+        );
+        row.selectable = false;
+        row.group = true;
+        self.add_row(&row, false);
+    }
+
+    /// Takes the components of `row` out of the list (Batocera keeps them
+    /// as children of the list when it erases or clears rows).
+    fn release_row_children(&mut self, row: &ComponentListRow) {
+        for el in &row.elements {
+            let id = el.component.borrow().id();
+            let _ = ROW_PARENTS.try_with(|p| p.borrow_mut().remove(&id));
+            self.base.remove_child(&el.component);
+        }
+    }
+
+    /// `removeLastRowIfGroup` (Batocera): drops a trailing group header
+    /// (a group left without rows).
+    pub fn remove_last_row_if_group(&mut self) {
+        let Some(last) = self.list.entries.last() else {
+            return;
+        };
+
+        if last.data.group {
+            let entry = self.list.entries.pop().expect("a last row");
+            // Batocera bug fixed: the header stayed a child of the list.
+            self.release_row_children(&entry.data);
+        }
+    }
+
+    /// `clear` (Batocera's, through `MenuComponent::clear`): removes every
+    /// row. (`IListComponent::clear` stays ES's `IList::clear`, which keeps
+    /// the row components as children.)
+    pub fn clear_rows(&mut self) {
+        let entries = std::mem::take(&mut self.list.entries);
+        // Batocera bug fixed: the row components stayed children of the
+        // list (a file browser leaked every folder it showed).
+        for e in &entries {
+            self.release_row_children(&e.data);
+        }
+        IListComponent::clear(self);
+    }
+
+    /// `remove(userData)` (Batocera): removes the first row added with
+    /// `user_data`. Returns whether there was one.
+    pub fn remove_row(&mut self, user_data: &str) -> bool {
+        let Some(i) = self.list.entries.iter().position(|e| e.object == user_data) else {
+            return false;
+        };
+        let row = self.list.entries[i].data.clone();
+        self.remove_at(i);
+        self.release_row_children(&row);
+        self.on_size_changed();
+        true
+    }
+
+    /// `setCursorIndex(index, force = false)` (Batocera): moves the cursor
+    /// to the row `index`, or the next selectable row below it.
+    pub fn set_cursor_to_row(&mut self, index: i32, force: bool) {
+        if self.list.cursor == index && !force {
+            return;
+        }
+
+        if index >= 0 && index < self.list.size() {
+            self.list.cursor = self.on_before_scroll(index, 1);
+
+            self.list_input(0);
+            self.on_cursor_changed(CursorState::Stopped);
+        }
+    }
+
+    /// `getSelectedUserData` (Batocera).
+    pub fn get_selected_user_data(&self) -> String {
+        let cursor = self.list.cursor;
+        if cursor >= 0 && cursor < self.list.size() {
+            return self.list.entries[cursor as usize].object.clone();
+        }
+
+        String::new()
+    }
+
+    /// `setUpdateType` (Batocera).
+    pub fn set_update_type(&mut self, update_type: UpdateType) {
+        self.update_type = update_type;
+    }
+
+    /// `mUpdateType`.
+    pub fn update_type(&self) -> UpdateType {
+        self.update_type
+    }
+
+    /// `setReadOnly` (Batocera): no selector bar, no input.
+    pub fn set_read_only(&mut self, value: bool) {
+        self.read_only = value;
+    }
+
+    /// `mScrollbar`, when the menu theme has one.
+    pub fn scrollbar(&self) -> Option<&ScrollbarComponent> {
+        self.scrollbar.as_deref()
     }
 
     /// `moveCursor`.
@@ -224,12 +532,28 @@ impl ComponentList {
         self.cursor_changed_callback.as_ref()
     }
 
+    /// `onBeforeScroll` (Batocera): the cursor skips the rows that cannot
+    /// be selected, in the direction of the move; it stays where it is if
+    /// there is no selectable row that way.
+    fn on_before_scroll(&self, mut cursor: i32, direction: i32) -> i32 {
+        let looped = cursor;
+        let size = self.list.size();
+        while cursor >= 0 && cursor < size && !self.list.entries[cursor as usize].data.selectable {
+            cursor += direction;
+            if cursor == looped || cursor < 0 || cursor >= size {
+                return self.list.cursor;
+            }
+        }
+
+        cursor
+    }
+
     /// `updateCameraOffset`.
     fn update_camera_offset(&mut self) {
         // move the camera to scroll
         let size = self.base.size();
         let total_height = self.get_total_row_height();
-        if total_height > size.y {
+        if total_height > size.y && (self.list.cursor as usize) < self.list.entries.len() {
             let target = self.selector_bar_offset
                 + row_height(&self.list.entries[self.list.cursor as usize].data) / 2.0
                 - (size.y / 2.0);
@@ -253,17 +577,26 @@ impl ComponentList {
     }
 
     /// `updateElementPosition`: ES finds the row by address; here by index.
-    fn update_element_position(&self, row: usize) {
-        let mut y_offset = 0.0;
-        for e in &self.list.entries[..row] {
-            y_offset += row_height(&e.data);
-        }
+    /// Batocera passes the row's offset when it is known (`y_offset`),
+    /// which makes laying out the whole list linear instead of quadratic.
+    fn update_element_position(&self, row: usize, y_offset: Option<f32>) {
+        let y_offset = y_offset.unwrap_or_else(|| {
+            let mut y_offset = 0.0;
+            for e in &self.list.entries[..row] {
+                y_offset += row_height(&e.data);
+            }
+            y_offset
+        });
 
         // assumes updateElementSize has already been called
         let row = &self.list.entries[row].data;
         let row_height = row_height(row);
 
-        let mut x = (TOTAL_HORIZONTAL_PADDING_PX / 2) as f32;
+        let mut x = if row.selectable {
+            (TOTAL_HORIZONTAL_PADDING_PX / 2) as f32
+        } else {
+            0.0
+        };
         for el in &row.elements {
             let mut comp = el.component.borrow_mut();
 
@@ -277,7 +610,12 @@ impl ComponentList {
     /// `updateElementSize`.
     fn update_element_size(&self, row: usize) {
         let row = &self.list.entries[row].data;
-        let mut width = self.base.size().x - TOTAL_HORIZONTAL_PADDING_PX as f32;
+        let mut width = self.base.size().x
+            - if row.selectable {
+                TOTAL_HORIZONTAL_PADDING_PX as f32
+            } else {
+                0.0
+            };
         let mut resize_count = 0usize;
 
         for el in &row.elements {
@@ -336,17 +674,21 @@ impl Drop for ComponentList {
 
 impl IListComponent for ComponentList {
     type EntryData = ComponentListRow;
-    type UserData = ();
+    type UserData = String;
 
-    fn ilist(&self) -> &IList<ComponentListRow, ()> {
+    fn ilist(&self) -> &IList<ComponentListRow, String> {
         &self.list
     }
-    fn ilist_mut(&mut self) -> &mut IList<ComponentListRow, ()> {
+    fn ilist_mut(&mut self) -> &mut IList<ComponentListRow, String> {
         &mut self.list
     }
 
     /// `onCursorChanged`.
     fn on_cursor_changed(&mut self, state: CursorState) {
+        if let Some(scrollbar) = &mut self.scrollbar {
+            scrollbar.on_cursor_changed();
+        }
+
         // update the selector bar position
         // in the future this might be animated
         self.selector_bar_offset = 0.0;
@@ -357,18 +699,23 @@ impl IListComponent for ComponentList {
         self.update_camera_offset();
 
         // this is terribly inefficient but we don't know what we came from so...
-        if self.size() != 0 {
+        if self.size() != 0 && (self.list.cursor as usize) < self.list.entries.len() {
             for e in &self.list.entries {
-                if let Some(last) = e.data.elements.last() {
+                if e.data.focus_all_elements {
+                    for el in &e.data.elements {
+                        el.component.borrow_mut().on_focus_lost();
+                    }
+                } else if let Some(last) = e.data.elements.last() {
                     last.component.borrow_mut().on_focus_lost();
                 }
             }
 
-            if let Some(last) = self.list.entries[self.list.cursor as usize]
-                .data
-                .elements
-                .last()
-            {
+            let row = &self.list.entries[self.list.cursor as usize].data;
+            if row.focus_all_elements {
+                for el in &row.elements {
+                    el.component.borrow_mut().on_focus_gained();
+                }
+            } else if let Some(last) = row.elements.last() {
                 last.component.borrow_mut().on_focus_gained();
             }
         }
@@ -378,6 +725,60 @@ impl IListComponent for ComponentList {
         }
 
         self.update_help_prompts();
+    }
+
+    /// `IList::scroll`, with Batocera's `onBeforeScroll` hook: the cursor
+    /// skips unselectable rows. A list made of ES's rows (all selectable)
+    /// scrolls exactly as ES's.
+    fn scroll(&mut self, amt: i32) {
+        let l = &mut self.list;
+        if l.scroll_velocity == 0 || l.size() < 2 {
+            return;
+        }
+
+        let mut cursor = l.cursor + amt;
+        let abs_amt = if amt < 0 { -amt } else { amt };
+
+        // stop at the end if we've been holding down the button for a long time or
+        // we're scrolling faster than one item at a time (e.g. page up/down)
+        // otherwise, loop around
+        if (l.loop_type == ListLoopType::PauseAtEnd && (l.scroll_tier > 0 || abs_amt > 1))
+            || l.loop_type == ListLoopType::NeverLoop
+        {
+            if cursor < 0 {
+                cursor = 0;
+                l.scroll_velocity = 0;
+                l.scroll_tier = 0;
+            } else if cursor >= l.size() {
+                cursor = l.size() - 1;
+                l.scroll_velocity = 0;
+                l.scroll_tier = 0;
+            }
+        } else {
+            while cursor < 0 {
+                cursor += l.size();
+            }
+            while cursor >= l.size() {
+                cursor -= l.size();
+            }
+        }
+
+        if amt != 0 {
+            cursor = self.on_before_scroll(cursor, if amt > 0 { 1 } else { -1 });
+        }
+
+        if cursor != self.list.cursor {
+            self.on_scroll(abs_amt);
+        }
+
+        let l = &mut self.list;
+        l.cursor = cursor;
+        let state = if l.scroll_tier > 0 {
+            CursorState::Scrolling
+        } else {
+            CursorState::Stopped
+        };
+        self.on_cursor_changed(state);
     }
 }
 
@@ -390,9 +791,11 @@ impl GuiComponent for ComponentList {
     }
 
     fn on_size_changed(&mut self) {
+        let mut y_offset = 0.0;
         for i in 0..self.list.entries.len() {
             self.update_element_size(i);
-            self.update_element_position(i);
+            self.update_element_position(i, Some(y_offset));
+            y_offset += row_height(&self.list.entries[i].data);
         }
 
         self.update_camera_offset();
@@ -407,7 +810,7 @@ impl GuiComponent for ComponentList {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if self.size() == 0 {
+        if self.read_only || self.size() == 0 {
             return false;
         }
 
@@ -441,12 +844,28 @@ impl GuiComponent for ComponentList {
     }
 
     fn update(&mut self, delta_time: i32) {
+        if let Some(scrollbar) = &mut self.scrollbar {
+            scrollbar.update(delta_time);
+        }
+
         self.list_update(delta_time);
 
         if self.size() != 0 {
-            // update our currently selected row
-            for el in &self.list.entries[self.list.cursor as usize].data.elements {
-                el.component.borrow_mut().update(delta_time);
+            match self.update_type {
+                UpdateType::Always => {
+                    for e in &self.list.entries {
+                        for el in &e.data.elements {
+                            el.component.borrow_mut().update(delta_time);
+                        }
+                    }
+                }
+                UpdateType::WhenSelected => {
+                    // update our currently selected row
+                    for el in &self.list.entries[self.list.cursor as usize].data.elements {
+                        el.component.borrow_mut().update(delta_time);
+                    }
+                }
+                UpdateType::Never => {}
             }
         }
     }
@@ -468,30 +887,49 @@ impl GuiComponent for ComponentList {
         );
 
         // scroll the camera
-        trans.translate(Vec3::new(0.0, -math::round(self.camera_offset), 0.0));
+        let camera = math::round(self.camera_offset);
+        trans.translate(Vec3::new(0.0, -camera, 0.0));
+
+        // The clip rectangle is one screen pixel taller than the list, and
+        // ES's coordinates are rounded: a row is skipped only when it lies
+        // entirely beyond that, so nothing that was drawn disappears.
+        let scale_y = trans.m[5].abs().max(0.01);
+        let margin = 1.0 / scale_y + 1.0;
+        let is_visible = |top: f32, height: f32| -> bool {
+            top + height - camera >= -margin && top - camera <= size.y + margin
+        };
 
         // draw our entries
         // (ES collects the skipped elements in `drawAfterCursor`; they are
         // the cursor row's elements without invert_when_selected, rendered
         // again below in the same order.)
         let cursor = self.list.cursor as usize;
+        let selector_shown = !self.read_only
+            && self.focused
+            && cursor < self.list.entries.len()
+            && self.list.entries[cursor].data.selectable;
         let mut draw_after_cursor = false;
+        let mut y = 0.0;
         for (i, entry) in self.list.entries.iter().enumerate() {
-            let draw_all = !self.focused || i != cursor;
-            for el in &entry.data.elements {
-                if draw_all || el.invert_when_selected {
-                    el.component.borrow_mut().render(&trans);
-                } else {
-                    draw_after_cursor = true;
+            let height = row_height(&entry.data);
+            if is_visible(y, height) {
+                let draw_all = !selector_shown || i != cursor;
+                for el in &entry.data.elements {
+                    if draw_all || el.invert_when_selected {
+                        el.component.borrow_mut().render(&trans);
+                    } else {
+                        draw_after_cursor = true;
+                    }
                 }
             }
+            y += height;
         }
 
         // custom rendering
         renderer::set_matrix(&trans);
 
         // draw selector bar
-        if self.focused {
+        if selector_shown {
             // inversion: src * (1 - dst) + dst * 0 = where src = 1
             // need a function that goes roughly 0x777777 -> 0xFFFFFF
             // and 0xFFFFFF -> 0x777777
@@ -546,14 +984,41 @@ impl GuiComponent for ComponentList {
         }
 
         // draw separators
+        // (Batocera: below a group header, the menu theme's group
+        // separator color, 2 px higher, when it differs from the text
+        // one; with the default menu theme, ES's line.)
+        let group_separator = self.group_separator_color;
+        let mut prev_is_group = false;
         let mut y = 0.0;
         for e in &self.list.entries {
-            renderer::draw_rect(0.0, y, size.x, 1.0, 0xC6C7C6FF, 0xC6C7C6FF);
+            if is_visible(y, 1.0) || is_visible(y - 2.0, 1.0) {
+                if prev_is_group && group_separator != SEPARATOR_COLOR {
+                    renderer::draw_rect(
+                        0.0,
+                        y - 2.0,
+                        size.x,
+                        1.0,
+                        group_separator,
+                        group_separator,
+                    );
+                } else {
+                    renderer::draw_rect(0.0, y, size.x, 1.0, SEPARATOR_COLOR, SEPARATOR_COLOR);
+                }
+            }
             y += row_height(&e.data);
+            prev_is_group = e.data.group;
         }
-        renderer::draw_rect(0.0, y, size.x, 1.0, 0xC6C7C6FF, 0xC6C7C6FF);
+        renderer::draw_rect(0.0, y, size.x, 1.0, SEPARATOR_COLOR, SEPARATOR_COLOR);
 
         renderer::pop_clip_rect();
+
+        if let Some(mut scrollbar) = self.scrollbar.take() {
+            scrollbar.set_container_bounds(self.base.position, size, true);
+            scrollbar.set_range(0.0, self.get_total_row_height(), size.y);
+            scrollbar.set_scroll_position(self.camera_offset);
+            scrollbar.render(parent_trans);
+            self.scrollbar = Some(scrollbar);
+        }
     }
 
     fn text_input(&mut self, text: &str) {
@@ -940,5 +1405,245 @@ mod tests {
         notify_parent_size_changed(id);
         window::flush_deferred();
         assert!(ROW_PARENTS.with(|p| !p.borrow().contains_key(&id)));
+    }
+
+    /// A menu theme showing group headers, for the length of a test (the
+    /// menu theme is per thread).
+    fn groups_visible() {
+        use crate::core::components::menu_theme::{MenuGroup, MenuTheme, set_menu_theme};
+        set_menu_theme(Some(MenuTheme {
+            group: MenuGroup {
+                visible: true,
+                ..MenuTheme::default().group
+            },
+            ..MenuTheme::default()
+        }));
+    }
+
+    fn probe_row(h: f32) -> (ComponentListRow, Rc<RefCell<Probe>>) {
+        let p = probe(30.0, h);
+        let mut row = ComponentListRow::new();
+        row.add_element(gui_component::make(BasicComponent::default()), true, true);
+        row.add_element(p.clone(), false, true);
+        (row, p)
+    }
+
+    #[test]
+    fn group_headers_are_hidden_unless_themed() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        crate::core::components::menu_theme::set_menu_theme(None);
+        let list = ComponentList::new();
+        list.borrow_mut().set_size(400.0, 300.0);
+        list.borrow_mut().add_group("HIDDEN", false);
+        assert_eq!(list.borrow().size(), 0);
+        list.borrow_mut().add_group("FORCED", true);
+        assert_eq!(list.borrow().size(), 1);
+        let row = list.borrow().ilist().entries[0].data.clone();
+        assert!(row.group && !row.selectable);
+        let header = row.elements[0].component.borrow();
+        let header = header
+            .as_any()
+            .downcast_ref::<GroupHeaderComponent>()
+            .unwrap();
+        assert_eq!(header.text(), "FORCED");
+        // unpadded: the whole width, from x = 0
+        assert_eq!(header.get_position().x, 0.0);
+        assert_eq!(header.get_size().x, 400.0);
+    }
+
+    #[test]
+    fn the_cursor_skips_group_headers() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        groups_visible();
+        let cfg = keyboard();
+        let list = ComponentList::new();
+        list.borrow_mut().set_size(400.0, 1000.0);
+        list.borrow_mut().add_group("FIRST", false);
+        let (r1, _) = probe_row(40.0);
+        list.borrow_mut().add_row(&r1, false);
+        // the cursor starts on the first selectable row
+        assert_eq!(list.borrow().get_cursor_id(), 1);
+        list.borrow_mut().add_group("SECOND", false);
+        let (r3, _) = probe_row(40.0);
+        list.borrow_mut().add_row(&r3, false);
+
+        // down jumps over the header, up too, and up at the top stays
+        let mut l = list.borrow_mut();
+        assert!(l.input(&cfg, key(SDLK_DOWN, 1)));
+        l.input(&cfg, key(SDLK_DOWN, 0));
+        assert_eq!(l.get_cursor_id(), 3);
+        assert!(l.input(&cfg, key(SDLK_UP, 1)));
+        l.input(&cfg, key(SDLK_UP, 0));
+        assert_eq!(l.get_cursor_id(), 1);
+        assert!(!l.input(&cfg, key(SDLK_UP, 1)));
+        l.input(&cfg, key(SDLK_UP, 0));
+        assert_eq!(l.get_cursor_id(), 1);
+
+        // setCursorIndex on a header: the next selectable row
+        l.set_cursor_to_row(2, false);
+        assert_eq!(l.get_cursor_id(), 3);
+
+        // a trailing header is dropped, with its component
+        l.add_group("EMPTY", false);
+        let children = l.base().get_child_count();
+        l.remove_last_row_if_group();
+        assert_eq!(l.size(), 4);
+        assert_eq!(l.base().get_child_count(), children - 1);
+        l.remove_last_row_if_group();
+        assert_eq!(l.size(), 4);
+        drop(l);
+        crate::core::components::menu_theme::set_menu_theme(None);
+    }
+
+    #[test]
+    fn user_data_removal_and_clearing() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let list = ComponentList::new();
+        list.borrow_mut().set_size(400.0, 300.0);
+        let mut probes = Vec::new();
+        for name in ["a", "b", "c"] {
+            let (row, p) = probe_row(40.0);
+            list.borrow_mut().add_row_ex(&row, name == "b", true, name);
+            probes.push(p);
+        }
+        let mut l = list.borrow_mut();
+        assert_eq!(l.get_selected_user_data(), "b");
+        assert_eq!(l.base().get_child_count(), 6);
+
+        assert!(l.remove_row("a"));
+        assert!(!l.remove_row("a"));
+        assert_eq!(l.size(), 2);
+        assert_eq!(l.base().get_child_count(), 4);
+        // the cursor follows its row, and the rows below move up
+        assert_eq!(l.get_selected_user_data(), "b");
+        assert_eq!(probes[1].borrow().get_position().y, 0.0);
+
+        l.clear_rows();
+        assert_eq!(l.size(), 0);
+        assert_eq!(l.base().get_child_count(), 0);
+        assert_eq!(l.get_selected_user_data(), "");
+    }
+
+    #[test]
+    fn rows_added_without_layout_are_laid_out_by_the_next_size() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let list = ComponentList::new();
+        let (r0, p0) = probe_row(40.0);
+        let (r1, p1) = probe_row(30.0);
+        list.borrow_mut().add_row_ex(&r0, false, false, "");
+        list.borrow_mut().add_row_ex(&r1, false, false, "");
+        assert_eq!(p1.borrow().get_position(), Vec3::ZERO);
+        list.borrow_mut().set_size(300.0, 200.0);
+        assert_eq!(p0.borrow().get_position(), Vec3::new(260.0, 0.0, 0.0));
+        assert_eq!(p1.borrow().get_position(), Vec3::new(260.0, 40.0, 0.0));
+    }
+
+    #[test]
+    fn rows_outside_the_visible_area_are_not_drawn() {
+        let _lock = crate::core::test_lock::lock();
+        let _rec = Recorder::install(1280, 720);
+        test_util::screen();
+        let list = ComponentList::new();
+        list.borrow_mut().set_size(200.0, 100.0);
+        let renders = Rc::new(Cell::new(0));
+        for _ in 0..50 {
+            let p = probe(30.0, 40.0);
+            p.borrow_mut().renders = renders.clone();
+            let mut row = ComponentListRow::new();
+            row.add_element(p, false, true);
+            list.borrow_mut().add_row(&row, false);
+        }
+        // rows at 0, 40 and 80 are (partly) visible, the one at 120 is not
+        list.borrow_mut().render(&Transform::IDENTITY);
+        assert_eq!(renders.get(), 3);
+
+        // in the middle
+        renders.set(0);
+        list.borrow_mut().move_cursor(25);
+        let cam = list.borrow().camera_offset();
+        list.borrow_mut().render(&Transform::IDENTITY);
+        let expected = (0..50)
+            .filter(|i| {
+                let top = *i as f32 * 40.0;
+                top + 40.0 - cam >= -2.0 && top - cam <= 102.0
+            })
+            .count();
+        assert_eq!(renders.get() as usize, expected);
+    }
+
+    #[test]
+    fn focus_all_elements_rows_notify_every_element() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let list = ComponentList::new();
+        list.borrow_mut().set_size(200.0, 100.0);
+        let first = probe(10.0, 20.0);
+        let last = probe(10.0, 20.0);
+        let mut row = ComponentListRow::new();
+        row.add_element(first.clone(), true, true);
+        row.add_element(last.clone(), false, true);
+        row.focus_all_elements = true;
+        list.borrow_mut().add_row(&row, true);
+        assert!(first.borrow().focused && last.borrow().focused);
+
+        // ES's rows: the rightmost element only
+        let es_first = probe(10.0, 20.0);
+        let mut row = ComponentListRow::new();
+        row.add_element(es_first.clone(), true, true);
+        row.add_element(probe(10.0, 20.0), false, true);
+        list.borrow_mut().add_row(&row, true);
+        assert!(!first.borrow().focused && !last.borrow().focused);
+        assert!(!es_first.borrow().focused);
+    }
+
+    #[test]
+    fn update_types_and_read_only() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let cfg = keyboard();
+        let (list, probes) = list_with_rows(200.0, 100.0, &[40.0; 3]);
+        let mut l = list.borrow_mut();
+        assert_eq!(l.update_type(), UpdateType::WhenSelected);
+        l.set_update_type(UpdateType::Always);
+        l.update(16);
+        assert!(probes.iter().all(|p| p.borrow().updates == 1));
+        l.set_update_type(UpdateType::Never);
+        l.update(16);
+        assert!(probes.iter().all(|p| p.borrow().updates == 1));
+
+        l.set_read_only(true);
+        assert!(!l.input(&cfg, key(SDLK_DOWN, 1)));
+        assert_eq!(probes[0].borrow().inputs, 0);
+    }
+
+    #[test]
+    fn a_themed_scrollbar_follows_the_camera() {
+        use crate::core::components::menu_theme::{MenuTheme, set_menu_theme};
+        let _lock = crate::core::test_lock::lock();
+        let rec = Recorder::install(1280, 720);
+        test_util::screen();
+        let mut theme = MenuTheme::default();
+        theme.scrollbar.color = 0xFF0000FF;
+        set_menu_theme(Some(theme));
+        let (list, _) = list_with_rows(200.0, 100.0, &[40.0; 10]);
+        set_menu_theme(None);
+        assert!(list.borrow().scrollbar().is_some());
+        list.borrow_mut().move_cursor(9);
+        list.borrow_mut().render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        let bar = cmds.last().unwrap();
+        assert_eq!(bar.verts[0].col, 0xFF0000FF);
+        // at the bottom of the list's right edge (Batocera's integer
+        // thumb leaves the last pixel)
+        assert_eq!(bar.verts[3].pos.x, 200.0);
+        assert_eq!(bar.verts[3].pos.y, 99.0);
+
+        // no theme color: no scrollbar at all
+        let (plain, _) = list_with_rows(200.0, 100.0, &[40.0; 10]);
+        assert!(plain.borrow().scrollbar().is_none());
     }
 }
