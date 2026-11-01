@@ -14,6 +14,7 @@ sources:
   - { id: batocera-systemdata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemData.cpp, title: "Batocera SystemData.cpp" }
   - { id: batocera-input, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputManager.cpp, title: "Batocera InputManager.cpp" }
   - { id: batocera-main, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/main.cpp, title: "Batocera main.cpp" }
+  - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: "EmulationStation FileData.cpp" }
 ---
 
@@ -32,7 +33,7 @@ compatible.
 | D10 play time | `FileData::add_game_time`, called by `launch_game` |
 | D12 extended local art | `FileData::{get_thumbnail_path, get_image_path, get_video_path, get_marquee_path}` |
 | E1 several emulators and cores per system | `file_data::{EmulatorData, CoreData, emulators_of, default_emulator, default_core, system_emulator, system_core, emulator_command, is_extension_compatible_in}` |
-| E6 option delivery (RetroArch) | `file_data::launch_options` |
+| E6 option delivery | `custom_features::expand_command` called by the launch command; `mister::launcher::GameChoice` on MiSTer |
 | E7 launch placeholders | `file_data::expand_command`, `FileData::launch_command` |
 | E8 launch error popup | `FileData::launch_game`, `get_message_from_exit_code` |
 | E9 statistics only after a clean exit | `FileData::launch_game` |
@@ -43,7 +44,7 @@ compatible.
 | F4 favorites on top, F5 folders first, F13 hidden games, V6 folder modes | `FileData::get_children_list_to_display`, `file_data::DisplayOptions` |
 | V5 file names instead of names | `FileData::get_name` |
 | G-3 multi-file and directory games deleted whole | `FileData::{has_content_files, get_content_files, delete_game_files}` |
-| MiSTer core choice | `mister::launcher::{core_rbf, plan_with_core, Launcher::prepare_with_core, Launcher::launch_with_core}` |
+| MiSTer core and options | `mister::launcher::{GameChoice, plan_with, Launcher::prepare_with, Launcher::launch_with}`, `FileData::mister_choice` |
 | Theme environment | `es_main::{install_theme_environment, theme_arch_of}`, `ScreenOwner::output_size` |
 
 # D8: languages and regions (`app::lang_parser`)
@@ -121,8 +122,8 @@ one pass (`expand_command`):
 | `%GAMEINFOXML%` | `/tmp/game.xml`: the game as a one-entry gamelist with absolute paths; `""` when the game has only its default name |
 | `%CONTROLLERSCONFIG%` | `-p<n>index -p<n>guid -p<n>name -p<n>nbbuttons -p<n>nbhats -p<n>nbaxes` per player, mappings in `/tmp/es_input_players.cfg` |
 | `%NETPLAY%` | `""` (netplay is not supported) |
-| `%OPTION:<name>%` | the game's value of an option: `<system>["<file>"].<name>`, else `<system>.<name>`, else `global.<name>` |
-| `%APPENDCONFIG%` | `--appendconfig /tmp/es_appendconfig.cfg` with the game's RetroArch options, `""` when it has none |
+| `%OPTION:<key>%` | the options engine's: the game's value of an option (game, system, `global.`), quoted for the shell |
+| `%RETROARCHCONFIG%` | the options engine's: a RetroArch config file of the game's `retroarch.` options, for `--appendconfig` |
 
 * ES bug fixed: ES replaced its placeholders one after the other, so a
   value holding a placeholder name (a ROM called `%BASENAME%.nes`) was
@@ -131,12 +132,11 @@ one pass (`expand_command`):
   `-monitor`, save-state arguments, `-lightgun`/`-wheel` flags) are not
   added to commands: an ES command only changes through its own
   placeholders.
-* `%APPENDCONFIG%` (the decision for RetroArch[^decisions]): the option
-  catalog (`custom_features`, E4) registers a resolver with
-  `launch_options::set_resolver`; it receives the game, its system,
-  emulator and core and returns the RetroArch keys and values. They are
-  written as `key = "value"` lines (a `"` or line break in a value is
-  dropped). No resolver, or no option: nothing written, `""`.
+* `%OPTION:<key>%` and `%RETROARCHCONFIG%` (the RetroArch decision[^decisions])
+  belong to the options engine[^options]: inside the single pass, their
+  value is `custom_features::expand_command` of the placeholder alone
+  (for the game's own system), so its quoting and file are used and the
+  inserted text is never scanned again.
 * `%CONTROLLERSCONFIG%` (E12): `controllers::assign_players` is
   Batocera's player assignment (`INPUT P<n>PATH`, then `INPUT P<n>GUID` +
   `INPUT P<n>NAME`, then `INPUT P<n>NAME`, then the free joysticks in path
@@ -184,16 +184,23 @@ The order follows Batocera's `launchGame`:
   name, `window::set_custom_splash_screen`); `ViewController::launch`
   calls it before its launch effect (wave 2).
 
-# MiSTer core choice
+# MiSTer core and options
 
-* `plan_with_core(spec, rom, style, core)`: a non-empty core replaces the
-  `<rbf>` of an MGL plan; `core_rbf` takes a core with a `/` as the core
-  path (`_Console/SNES_dev`), else the core in the folder of the system's
-  core (`SNES_dev` with `_Console/SNES` is `_Console/SNES_dev`). Games
-  loaded directly (`.mra`, `.mgl`, `.rbf`, `mode="direct"`) are not
-  changed. The slots stay the system's.
-* `MiSTer.ini` is not touched[^decisions]; uses only `mgl.rs`'s existing
-  API.
+* `FileData::mister_choice()`: the game's core (`get_core(true)`, E1/D9)
+  and its `mister.` options (`custom_features::mister_options`, E6) as a
+  `mister::launcher::GameChoice`; no RetroArch option in MiSTer
+  mode[^decisions].
+* `plan_with(spec, rom, style, choice, fat)`: for an MGL plan, `mgl.rs`'s
+  `Mgl::set_core` replaces `<rbf>` (a core with `/` is a full reference,
+  else a name in the folder of the system's core), pinned with
+  `mgl::pinned_rbf_reference` when the launcher checks installed cores (so
+  that Main does not pick a longer-named core), then
+  `Mgl::merge_options`. Games loaded directly (`.mra`, `.mgl`, `.rbf`,
+  `mode="direct"`) are not changed; the slots stay the system's.
+* The launcher itself reads no setting: the choice is built by
+  `file_data`. `MiSTer.ini` is not touched[^decisions].
+* Cost: one listing of the core's folder when a core is chosen; nothing
+  otherwise.
 
 # E10: startup game
 
@@ -314,7 +321,6 @@ system. Cost: two settings lookups per call.
 | `src/app/views/view_controller.rs` (wave 2) | `ViewController::launch`: `game.show_launch_splash()` before the effect; `reloadAll` and theme / language changes: `es_main::install_theme_environment()` before the themes reload; E3 warning with `is_extension_compatible()` |
 | `src/app/views/gamelist/basic_game_list_view.rs` (wave 2) | `remove(game, delete_file)`: `game.delete_game_files()` in place of `remove_file(game.get_path())` |
 | `src/app/file_sorts.rs` (D10) | GAME TIME sort on `gametime` |
-| `src/app/custom_features.rs` (E4) | `launch_options::set_resolver` with the RetroArch keys of the game's options |
 | Game menu (wave 2) | LAUNCH THIS GAME AT STARTUP: `set_startup_game`; STOP LAUNCHING...: `clear_startup_game`; then save the settings |
 
 The three game list view tests of ES's folder navigation call
@@ -329,12 +335,13 @@ folders.
 * `cargo test --lib file_data`: folder modes, hidden games, favorites and
   folders on top, the flattened sort, file names, local art and its cache,
   PNG games, emulator and core resolution, placeholders (one pass, unknown
-  kept), the launch command with its files, the appendconfig file, exit
+  kept), the launch command with its files and the options engine's
+  placeholders, exit
   codes and messages, play time and statistics after real launches,
   languages kept in memory, multi-file and directory deletion, the startup
   game, player assignment.
-* `cargo test --lib launcher`: the core choice in the MGL, the startup
-  MGL.
+* `cargo test --lib launcher`: the core choice, pinning and options in
+  the MGL, the startup MGL.
 * `cargo test --lib es_main`: the startup game decision and run, the
   architecture, the output size deciding `tinyScreen`.
 * Strict reference run: the tree order, names and sorts stay ES's.
@@ -342,6 +349,7 @@ folders.
 [^features]: Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^theme]: Batocera theme dialect
+[^options]: Batocera options engine
 [^batocera-filedata]: Batocera FileData.cpp
 [^batocera-langparser]: Batocera LangParser.cpp
 [^batocera-systemdata]: Batocera SystemData.cpp
