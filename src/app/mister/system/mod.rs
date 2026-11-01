@@ -65,6 +65,7 @@ pub mod storage;
 pub mod time;
 pub mod timezone;
 pub mod uboot;
+pub mod update;
 pub mod worker;
 pub mod wpa;
 
