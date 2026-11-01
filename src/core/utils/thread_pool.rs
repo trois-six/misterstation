@@ -89,11 +89,12 @@ fn do_work(shared: &Shared) {
 impl ThreadPool {
     /// `ThreadPool()`: starts `hardware_concurrency() - 1` workers.
     ///
-    /// ES quirk: on a single-core machine there is no worker and `wait()`
-    /// never returns once work is queued (ES only creates a pool when there
-    /// are more than 2 cores).
+    /// ES bug fixed: on a single-core machine ES starts no worker, and
+    /// `wait()` never returns once work is queued (ES's only caller creates
+    /// a pool with more than 2 cores, but nothing in the pool says so).
+    /// There is always at least one worker.
     pub fn new() -> Self {
-        let num_threads = hardware_concurrency().saturating_sub(1);
+        let num_threads = hardware_concurrency().saturating_sub(1).max(1);
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 running: true,
@@ -191,9 +192,6 @@ mod tests {
 
     #[test]
     fn runs_all_items() {
-        if hardware_concurrency() < 2 {
-            return;
-        }
         let pool = ThreadPool::new();
         let counter = Arc::new(AtomicUsize::new(0));
         for _ in 0..100 {
@@ -208,9 +206,6 @@ mod tests {
 
     #[test]
     fn wait_with_calls_back_and_survives_panics() {
-        if hardware_concurrency() < 2 {
-            return;
-        }
         let pool = ThreadPool::new();
         let counter = Arc::new(AtomicUsize::new(0));
         pool.queue_work_item(Box::new(|| panic!("ignored like ES's catch(...)")));
