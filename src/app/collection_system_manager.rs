@@ -1,12 +1,56 @@
-//! Port of `es-app/src/CollectionSystemManager.{h,cpp}`. TODO: not ported
-//! yet (wave 4b). The API below is the contract other modules code against:
-//! `CollectionSystemManager::get()->foo()` is `collection_system_manager::foo()`
-//! (thread-local singleton). The port keeps every signature.
+//! Port of `es-app/src/CollectionSystemManager.{h,cpp}`: the automatic
+//! collections (all games, last played, favorites, random), the custom
+//! collections (`~/.emulationstation/collections/custom-<name>.cfg`), their
+//! "collections" bundle system and the collection edit mode.
+//!
+//! # Singleton
+//!
+//! `CollectionSystemManager::get()->foo()` is `collection_system_manager::foo()`:
+//! the manager is thread-local state created by [`init`] and destroyed by
+//! [`deinit`]. Its borrows never span a call into another module (systems,
+//! files, views, settings), so any of those may call back into the
+//! manager ([`get_system_to_view`] is called by
+//! `FileData::get_children_list_to_display`).
+//!
+//! # Pointers into the maps
+//!
+//! ES passes `CollectionSystemData*` pointing into its maps to the populate
+//! functions, which set `isPopulated` through them. Here those functions
+//! take a `&mut CollectionSystemData` copy and the callers working on a map
+//! entry write the flag back ([`populate_entry`]). Where ES works on a
+//! copy (`CollectionSystemData csd = c.second;`), so does the port, quirks
+//! included.
+//!
+//! # Re-entrancy
+//!
+//! [`toggle_game_in_collection`] is called from a gamelist view's input
+//! (the Y button). ES then calls back into views, possibly the very view
+//! being dispatched to, which is borrowed up the stack here: the toggle
+//! runs through `window::defer`, right after the input event is handled.
 
+use std::cell::RefCell;
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
+use std::ops::{BitAnd, BitOr};
+use std::rc::Rc;
 
-use super::file_data::FileDataRef;
-use super::system_data::SystemDataRef;
+use rand::seq::SliceRandom;
+
+use super::file_data::{
+    FileChangeType, FileData, FileDataRef, FileType, get_sort_type_from_string,
+};
+use super::guis::gui_info_popup::GuiInfoPopup;
+use super::meta_data::xml;
+use super::platform_id::PlatformId;
+use super::system_data::{
+    self, SystemData, SystemDataRef, SystemEnvironmentData, with_system_vector, with_urng,
+};
+use crate::app::components::text_list_component::REFRESH_LIST_CURSOR_POS;
+use crate::core::components::video_component::get_ticks;
+use crate::core::settings;
+use crate::core::theme_data::ThemeData;
+use crate::core::utils::{file_system_util, string_util};
+use crate::core::window;
 
 pub const CUSTOM_COLL_ID: &str = "collections";
 pub const RANDOM_COLL_ID: &str = "random";
@@ -14,6 +58,9 @@ pub const LAST_PLAYED_MAX: i32 = 50;
 pub const RANDOM_SYSTEM_MAX: i32 = 5;
 pub const DEFAULT_RANDOM_SYSTEM_GAMES: i32 = 1;
 pub const DEFAULT_RANDOM_COLLECTIONS_GAMES: i32 = 0;
+
+/// `DOUBLE_PRESS_DETECTION_DURATION` (millis).
+const DOUBLE_PRESS_DETECTION_DURATION: u32 = 1500;
 
 /// `enum CollectionSystemType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -23,6 +70,34 @@ pub enum CollectionSystemType {
     AutoFavorites,
     AutoRandom,
     CustomCollection,
+}
+
+/// `enum class CollectionFlags`: flags when loading or creating a
+/// collection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CollectionFlags(u8);
+
+impl CollectionFlags {
+    /// create only
+    pub const NONE: Self = Self(0);
+    /// create and keep in mAutoCollectionSystemsData or mCustomCollectionSystemsData
+    pub const HOLD_IN_MAP: Self = Self(1);
+    /// force save of newly added collection
+    pub const NEEDS_SAVE: Self = Self(2);
+}
+
+impl BitOr for CollectionFlags {
+    type Output = Self;
+    fn bitor(self, b: Self) -> Self {
+        Self(self.0 | b.0)
+    }
+}
+
+impl BitAnd for CollectionFlags {
+    type Output = Self;
+    fn bitand(self, b: Self) -> Self {
+        Self(self.0 & b.0)
+    }
 }
 
 /// `struct CollectionSystemDecl`.
@@ -36,6 +111,22 @@ pub struct CollectionSystemDecl {
     pub is_custom: bool,
 }
 
+impl CollectionSystemDecl {
+    /// `CollectionSystemDecl()` value-initialized, what
+    /// `mCollectionSystemDeclsIndex[name]` inserts for an unknown name: type
+    /// 0 (`AUTO_ALL_GAMES`), empty strings, not custom.
+    fn value_initialized() -> Self {
+        Self {
+            r#type: CollectionSystemType::AutoAllGames,
+            name: String::new(),
+            long_name: String::new(),
+            default_sort: String::new(),
+            theme_folder: String::new(),
+            is_custom: false,
+        }
+    }
+}
+
 /// `struct CollectionSystemData`.
 #[derive(Clone)]
 pub struct CollectionSystemData {
@@ -46,110 +137,1765 @@ pub struct CollectionSystemData {
     pub needs_save: bool,
 }
 
-/// `CollectionSystemManager::init(window)`.
+/// Which of the two maps an entry lives in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MapKind {
+    /// `mAutoCollectionSystemsData`.
+    Auto,
+    /// `mCustomCollectionSystemsData`.
+    Custom,
+}
+
+/// The members of `class CollectionSystemManager`.
+struct State {
+    collection_env_data: Rc<SystemEnvironmentData>,
+    collection_system_decls_index: BTreeMap<String, CollectionSystemDecl>,
+    auto_collection_systems_data: BTreeMap<String, CollectionSystemData>,
+    custom_collection_systems_data: BTreeMap<String, CollectionSystemData>,
+    is_editing_custom: bool,
+    editing_collection: String,
+    /// `mEditingCollectionSystemData`: the key of the entry of
+    /// `custom_collection_systems_data` it points to.
+    editing_collection_system_data: Option<String>,
+    first_press_ms: u32,
+    custom_collections_bundle: Option<SystemDataRef>,
+    random_collection: Option<SystemDataRef>,
+}
+
+impl State {
+    fn map(&self, kind: MapKind) -> &BTreeMap<String, CollectionSystemData> {
+        match kind {
+            MapKind::Auto => &self.auto_collection_systems_data,
+            MapKind::Custom => &self.custom_collection_systems_data,
+        }
+    }
+
+    fn map_mut(&mut self, kind: MapKind) -> &mut BTreeMap<String, CollectionSystemData> {
+        match kind {
+            MapKind::Auto => &mut self.auto_collection_systems_data,
+            MapKind::Custom => &mut self.custom_collection_systems_data,
+        }
+    }
+
+    /// `mCollectionSystemDeclsIndex[name]` (`std::map::operator[]`:
+    /// inserts a value-initialized declaration for an unknown name).
+    fn decl_index(&mut self, name: &str) -> CollectionSystemDecl {
+        self.collection_system_decls_index
+            .entry(name.to_owned())
+            .or_insert_with(CollectionSystemDecl::value_initialized)
+            .clone()
+    }
+
+    /// `map[name]` for an entry ES knows exists (`operator[]` on a
+    /// missing entry would give a null `system`, dereferenced right away).
+    fn entry(&self, kind: MapKind, name: &str) -> CollectionSystemData {
+        self.map(kind)
+            .get(name)
+            .unwrap_or_else(|| panic!("collection \"{name}\" is not loaded"))
+            .clone()
+    }
+}
+
+thread_local! {
+    /// `CollectionSystemManager::sInstance`.
+    static INSTANCE: RefCell<Option<State>> = const { RefCell::new(None) };
+}
+
+/// `CollectionSystemManager::get()->...`: the manager's state for the
+/// duration of `f`, which must not call out of this module's state.
+fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
+    INSTANCE.with(|i| {
+        f(i.borrow_mut()
+            .as_mut()
+            .expect("CollectionSystemManager used before init()"))
+    })
+}
+
+/// The calls into `ViewController::get()`. A seam: the tests replace the
+/// view controller with a double.
+mod views {
+    use super::*;
+    use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
+    #[cfg(not(test))]
+    use crate::app::views::view_controller;
+
+    #[cfg(test)]
+    pub(super) trait Double {
+        fn get_game_list_view(&self, system: &SystemDataRef) -> IGameListViewRef;
+        fn on_file_changed(&self, file: &FileDataRef, change: FileChangeType);
+        fn remove_game_list_view(&self, system: &SystemDataRef);
+    }
+
+    #[cfg(test)]
+    thread_local! {
+        pub(super) static DOUBLE: RefCell<Option<Rc<dyn Double>>> = const { RefCell::new(None) };
+    }
+
+    #[cfg(test)]
+    fn double() -> Rc<dyn Double> {
+        DOUBLE.with(|d| d.borrow().clone().expect("no view controller double"))
+    }
+
+    /// `ViewController::get()->getGameListView(system)`.
+    #[cfg(not(test))]
+    pub(super) fn get_game_list_view(system: &SystemDataRef) -> IGameListViewRef {
+        view_controller::get().get_game_list_view(system)
+    }
+
+    /// `ViewController::get()->onFileChanged(file, change)`.
+    #[cfg(not(test))]
+    pub(super) fn on_file_changed(file: &FileDataRef, change: FileChangeType) {
+        view_controller::get().on_file_changed(file, change);
+    }
+
+    /// `ViewController::get()->removeGameListView(system)`.
+    #[cfg(not(test))]
+    pub(super) fn remove_game_list_view(system: &SystemDataRef) {
+        view_controller::get().remove_game_list_view(system);
+    }
+
+    #[cfg(test)]
+    pub(super) fn get_game_list_view(system: &SystemDataRef) -> IGameListViewRef {
+        double().get_game_list_view(system)
+    }
+
+    #[cfg(test)]
+    pub(super) fn on_file_changed(file: &FileDataRef, change: FileChangeType) {
+        double().on_file_changed(file, change);
+    }
+
+    #[cfg(test)]
+    pub(super) fn remove_game_list_view(system: &SystemDataRef) {
+        double().remove_game_list_view(system);
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The messages of the info popups shown, for the tests.
+    static POPUPS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `mWindow->setInfoPopup(new GuiInfoPopup(mWindow, message, duration,
+/// fadein, fadeout))`.
+fn set_info_popup(message: &str, duration: i32, fadein: i32, fadeout: i32) {
+    #[cfg(test)]
+    POPUPS.with(|p| p.borrow_mut().push(message.to_owned()));
+    let s = GuiInfoPopup::new(message, duration, fadein, fadeout);
+    window::set_info_popup(Some(Rc::new(RefCell::new(s))));
+}
+
+/* Handling the getting, initialization, deinitialization, saving and deletion of
+ * a CollectionSystemManager Instance */
+
+/// `CollectionSystemManager::init(window)`: `new CollectionSystemManager(window)`.
 pub fn init() {
-    todo!()
+    debug_assert!(INSTANCE.with(|i| i.borrow().is_none()));
+
+    #[rustfmt::skip]
+    let system_decls = [
+        //type                                      name             long name (display)  default sort (key, order)   theme folder            isCustom
+        (CollectionSystemType::AutoAllGames,        "all",           "all games",         "name, ascending",          "auto-allgames",        false),
+        (CollectionSystemType::AutoLastPlayed,      "recent",        "last played",       "last played, descending",  "auto-lastplayed",      false),
+        (CollectionSystemType::AutoFavorites,       "favorites",     "favorites",         "name, ascending",          "auto-favorites",       false),
+        (CollectionSystemType::AutoRandom,          RANDOM_COLL_ID,  "random",            "name, ascending",          "auto-random",          false),
+        (CollectionSystemType::CustomCollection,    CUSTOM_COLL_ID,  "collections",       "name, ascending",          "custom-collections",   true),
+    ];
+
+    // create a map
+    let mut collection_system_decls_index = BTreeMap::new();
+    for (r#type, name, long_name, default_sort, theme_folder, is_custom) in system_decls {
+        collection_system_decls_index.insert(
+            name.to_owned(),
+            CollectionSystemDecl {
+                r#type,
+                name: name.to_owned(),
+                long_name: long_name.to_owned(),
+                default_sort: default_sort.to_owned(),
+                theme_folder: theme_folder.to_owned(),
+                is_custom,
+            },
+        );
+    }
+
+    // creating standard environment data
+    let collection_env_data = Rc::new(SystemEnvironmentData {
+        start_path: String::new(),
+        search_extensions: Vec::new(),
+        launch_command: String::new(),
+        platform_ids: vec![PlatformId::PlatformIgnore],
+        mister: None,
+    });
+
+    let path = get_collections_folder();
+    if !file_system_util::exists(&path) {
+        file_system_util::create_directory(&path);
+    }
+
+    // SDL_GetTicks() counts from SDL_Init, long before the first Y press:
+    // start the shared clock now so that the first press is not taken for
+    // a double press (mFirstPressMs starts at 0)
+    get_ticks();
+
+    INSTANCE.with(|i| {
+        *i.borrow_mut() = Some(State {
+            collection_env_data,
+            collection_system_decls_index,
+            auto_collection_systems_data: BTreeMap::new(),
+            custom_collection_systems_data: BTreeMap::new(),
+            is_editing_custom: false,
+            editing_collection: "Favorites".to_owned(),
+            editing_collection_system_data: None,
+            first_press_ms: 0,
+            custom_collections_bundle: None,
+            random_collection: None,
+        });
+    });
 }
-/// `CollectionSystemManager::deinit()`.
+
+/// `CollectionSystemManager::deinit()`: `delete sInstance`, whose
+/// destructor removes the collections from the displayed systems, saves
+/// the populated custom collections and deletes their systems.
 pub fn deinit() {
-    todo!()
+    if INSTANCE.with(|i| i.borrow().is_none()) {
+        return;
+    }
+
+    remove_collections_from_displayed_systems();
+
+    // iterate the map
+    let customs: Vec<CollectionSystemData> =
+        with(|s| s.custom_collection_systems_data.values().cloned().collect());
+    for it in &customs {
+        if it.is_populated {
+            save_custom_collection(&it.system);
+        }
+        it.system.destroy();
+    }
+    INSTANCE.with(|i| *i.borrow_mut() = None);
 }
-pub fn save_custom_collection(_sys: &SystemDataRef) -> bool {
-    todo!()
+
+/// `saveCustomCollection(sys)`: writes the collection's config file (one
+/// full path per line) if it needs saving.
+pub fn save_custom_collection(sys: &SystemDataRef) -> bool {
+    let name = sys.get_name();
+    let found = with(|s| s.custom_collection_systems_data.get(name).cloned());
+    let Some(sys_data) = found else {
+        log::error!("Couldn't find collection to save! {name}");
+        return false;
+    };
+
+    if sys_data.needs_save {
+        let abs_collection_fn = get_custom_collection_config_path(name);
+        let mut config_file = match std::fs::File::create(&abs_collection_fn) {
+            Ok(f) => f,
+            Err(e) => {
+                let err_no = e.raw_os_error().unwrap_or(0);
+                log::error!(
+                    "Failed to create file, collection not created: {abs_collection_fn}: {} ({err_no})",
+                    strerror(err_no)
+                );
+                return false;
+            }
+        };
+        // ES iterates getChildrenByFilename(), an unordered_map; the same
+        // keys are written here in the order of the children list
+        let mut text = String::new();
+        for game in sys.get_root_folder().get_children().iter() {
+            let path = game.get_key();
+            text += &path;
+            text.push('\n');
+        }
+        // ES ignores write errors on the opened stream
+        let _ = std::io::Write::write_all(&mut config_file, text.as_bytes());
+    }
+    true
 }
-/// `loadCollectionSystems(bool async = false)`.
-pub fn load_collection_systems(_async: bool) {
-    todo!("port CollectionSystemManager::loadCollectionSystems")
+
+/// C `strerror(errnum)`.
+fn strerror(errnum: i32) -> String {
+    // SAFETY: strerror returns a valid NUL-terminated string for any value;
+    // it is copied before any other call could overwrite it.
+    unsafe { std::ffi::CStr::from_ptr(libc::strerror(errnum)) }
+        .to_string_lossy()
+        .into_owned()
 }
+
+/* Methods to load all Collections into memory, and handle enabling the active ones */
+
+/// `loadCollectionSystems(bool async = false)`: loads all Collection
+/// Systems.
+pub fn load_collection_systems(r#async: bool) {
+    init_auto_collection_systems();
+    let decl = with(|s| s.decl_index(CUSTOM_COLL_ID));
+    let bundle = create_new_collection_entry(&decl.name.clone(), decl, CollectionFlags::NONE);
+    with(|s| s.custom_collections_bundle = Some(bundle));
+    // we will also load custom systems here
+    init_custom_collection_systems();
+    if !settings::get_string("CollectionSystemsAuto").is_empty()
+        || !settings::get_string("CollectionSystemsCustom").is_empty()
+    {
+        // Now see which ones are enabled
+        load_enabled_list_from_settings();
+
+        // add to the main System Vector, and create Views as needed
+        if !r#async {
+            update_systems_list();
+        }
+    }
+}
+
+/// `loadEnabledListFromSettings()`: loads settings.
 pub fn load_enabled_list_from_settings() {
-    todo!()
+    // we parse the auto collection settings list
+    let auto_selected = string_util::delimited_string_to_vector(
+        &settings::get_string("CollectionSystemsAuto"),
+        ",",
+        true,
+    );
+
+    // we parse the custom collection settings list
+    let custom_selected = string_util::delimited_string_to_vector(
+        &settings::get_string("CollectionSystemsCustom"),
+        ",",
+        true,
+    );
+
+    with(|s| {
+        // iterate the map
+        for (name, data) in s.auto_collection_systems_data.iter_mut() {
+            data.is_enabled = auto_selected.contains(name);
+        }
+
+        // iterate the map
+        for (name, data) in s.custom_collection_systems_data.iter_mut() {
+            data.is_enabled = custom_selected.contains(name);
+        }
+    });
 }
-/// `updateSystemsList()`.
+
+/// `updateSystemsList()`: updates enabled system list in System View.
 pub fn update_systems_list() {
-    todo!("port CollectionSystemManager::updateSystemsList")
+    // remove all Collection Systems
+    remove_collections_from_displayed_systems();
+    // add custom enabled ones
+    add_enabled_collections_to_displayed_systems(MapKind::Custom, false);
+
+    if settings::get_bool("SortAllSystems") {
+        with_system_vector(|systems| {
+            // sort custom individual systems with other systems
+            // (std::sort is not stable; systems never compare equal unless
+            // their names only differ in case)
+            systems.sort_by(system_ordering);
+
+            // move RetroPie system to end, before auto collections
+            if let Some(i) = systems.iter().position(|s| s.get_name() == "retropie") {
+                let retro_pie_system = systems.remove(i);
+                systems.push(retro_pie_system);
+            }
+        });
+    }
+
+    let bundle = custom_collections_bundle();
+    if !bundle.get_root_folder().get_children().is_empty() {
+        let default_sort = with(|s| s.decl_index(CUSTOM_COLL_ID).default_sort);
+        bundle
+            .get_root_folder()
+            .sort(&get_sort_type_from_string(&default_sort));
+        with_system_vector(|v| v.push(bundle.clone()));
+    }
+
+    // add auto enabled ones except random
+    add_enabled_collections_to_displayed_systems(MapKind::Auto, false);
+    // finally, add random
+    add_enabled_collections_to_displayed_systems(MapKind::Auto, true);
+
+    // create views for collections, before reload
+    for sys in system_data::system_vector() {
+        if sys.is_collection() {
+            views::get_game_list_view(&sys);
+        }
+    }
+
+    // if we were editing a custom collection, and it's no longer enabled, exit edit mode
+    let exit = with(|s| {
+        s.is_editing_custom
+            && !s
+                .editing_collection_system_data
+                .as_ref()
+                .is_some_and(|key| s.entry(MapKind::Custom, key).is_enabled)
+    });
+    if exit {
+        exit_edit_mode(false);
+    }
 }
-/// `refreshCollectionSystems(FileData* file)`.
-pub fn refresh_collection_systems(_file: &FileDataRef) {
-    todo!("port CollectionSystemManager::refreshCollectionSystems")
+
+/// [`system_sort`] as an ordering.
+fn system_ordering(a: &SystemDataRef, b: &SystemDataRef) -> Ordering {
+    if system_sort(a, b) {
+        Ordering::Less
+    } else if system_sort(b, a) {
+        Ordering::Greater
+    } else {
+        Ordering::Equal
+    }
 }
-pub fn update_collection_system(_file: &FileDataRef, _sys_data: &CollectionSystemData) {
-    todo!()
+
+/// `mCustomCollectionsBundle`, set by `loadCollectionSystems`.
+fn custom_collections_bundle() -> SystemDataRef {
+    with(|s| s.custom_collections_bundle.clone()).expect("collection systems not loaded")
 }
-pub fn delete_collection_files(_file: &FileDataRef) {
-    todo!()
+
+/// Every collection, auto ones first: `allCollections.insert(auto)` then
+/// `allCollections.insert(custom)` (which keeps the auto entry on a name
+/// clash).
+fn all_collections() -> BTreeMap<String, CollectionSystemData> {
+    with(|s| {
+        let mut all = s.auto_collection_systems_data.clone();
+        for (name, data) in &s.custom_collection_systems_data {
+            all.entry(name.clone()).or_insert_with(|| data.clone());
+        }
+        all
+    })
 }
-pub fn recreate_collection(_sys_data: &SystemDataRef) {
-    todo!()
+
+/* Methods to manage collection files related to a source FileData */
+
+/// `refreshCollectionSystems(FileData* file)`: updates all collection
+/// files related to the source file.
+pub fn refresh_collection_systems(file: &FileDataRef) {
+    if !file.get_system().is_game_system() || file.get_type() != FileType::Game {
+        return;
+    }
+
+    let all_collections = all_collections();
+
+    for sys_data in all_collections.values() {
+        update_collection_system(file, sys_data);
+    }
 }
-pub fn get_auto_collection_systems() -> BTreeMap<String, CollectionSystemData> {
-    todo!()
+
+/// `updateCollectionSystem(file, sysData)`.
+pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemData) {
+    if !sys_data.is_populated {
+        return;
+    }
+
+    // collection files use the full path as key, to avoid clashes
+    let key = file.get_full_path();
+
+    let cur_sys = sys_data.system.clone();
+    let root_folder = cur_sys.get_root_folder().clone();
+    let found = root_folder.get_children_by_filename().get(&key).cloned();
+    let name = cur_sys.get_name().to_owned();
+
+    if let Some(collection_entry) = found {
+        // if we found it, we need to update it
+        // remove from index, so we can re-index metadata after refreshing
+        cur_sys
+            .get_index()
+            .borrow_mut()
+            .remove_from_index(&collection_entry);
+        collection_entry.refresh_metadata();
+        // found and we are removing
+        if name == "favorites" && file.metadata.borrow().get("favorite") == "false" {
+            // need to check if still marked as favorite, if not remove
+            views::get_game_list_view(&cur_sys)
+                .borrow_mut()
+                .remove(&collection_entry, false, true);
+        } else {
+            // re-index with new metadata
+            cur_sys
+                .get_index()
+                .borrow_mut()
+                .add_to_index(&collection_entry);
+            views::on_file_changed(&collection_entry, FileChangeType::FileMetadataChanged);
+        }
+    } else {
+        // we didn't find it here - we need to check if we should add it
+        let add = {
+            let md = file.metadata.borrow();
+            // ES compares the strings: "10" > "0", "" < "0"
+            (name == "recent"
+                && md.get("playcount") > "0"
+                && include_file_in_auto_collections(file))
+                || (name == "favorites" && md.get("favorite") == "true")
+        };
+        if add {
+            let new_game = FileData::new_collection(file, &cur_sys);
+            root_folder.add_child(&new_game);
+            cur_sys.get_index().borrow_mut().add_to_index(&new_game);
+            views::on_file_changed(file, FileChangeType::FileMetadataChanged);
+            views::get_game_list_view(&cur_sys)
+                .borrow_mut()
+                .on_file_changed(&new_game, FileChangeType::FileMetadataChanged);
+        }
+    }
+    // ES quirk: mCollectionSystemDeclsIndex[name] inserts a value-initialized
+    // declaration (not custom, empty theme folder) for a custom collection
+    let default_sort = with(|s| s.decl_index(&name).default_sort);
+    root_folder.sort(&get_sort_type_from_string(&default_sort));
+    if name == "recent" {
+        trim_collection_count(&root_folder, LAST_PLAYED_MAX, false);
+        views::on_file_changed(&root_folder, FileChangeType::FileMetadataChanged);
+        // Force re-calculation of cursor position
+        views::get_game_list_view(&cur_sys)
+            .borrow_mut()
+            .set_viewport_top(REFRESH_LIST_CURSOR_POS);
+    } else {
+        views::on_file_changed(&root_folder, FileChangeType::FileSorted);
+    }
 }
-pub fn get_custom_collection_systems() -> BTreeMap<String, CollectionSystemData> {
-    todo!()
+
+/// `trimCollectionCount(rootFolder, limit, shuffle)`: removes the last
+/// (or, shuffled, random) displayed games until at most `limit` are
+/// displayed.
+pub fn trim_collection_count(root_folder: &FileDataRef, limit: i32, shuffle: bool) {
+    let cur_sys = root_folder.get_system();
+    while root_folder.get_children_list_to_display().len() as i32 > limit {
+        let mut games = root_folder.get_files_recursive(FileType::Game.mask(), true);
+        if shuffle {
+            with_urng(|urng| games.shuffle(urng));
+        }
+
+        // ES reads games.back() of an empty vector (undefined behavior)
+        // when the displayed children are folders only; stop instead
+        let Some(game_to_remove) = games.last().cloned() else {
+            break;
+        };
+        views::get_game_list_view(&cur_sys)
+            .borrow_mut()
+            .remove(&game_to_remove, false, false);
+    }
+    views::on_file_changed(root_folder, FileChangeType::FileRemoved);
 }
-pub fn get_custom_collections_bundle() -> Option<SystemDataRef> {
-    todo!()
+
+/// `deleteCollectionFiles(file)`: deletes all collection files from
+/// collection systems related to the source file.
+pub fn delete_collection_files(file: &FileDataRef) {
+    // collection files use the full path as key, to avoid clashes
+    let key = file.get_full_path();
+    // find games in collection systems
+    let mut all_collections = all_collections();
+
+    for sys_data in all_collections.values_mut() {
+        if sys_data.is_populated {
+            let found = sys_data
+                .system
+                .get_root_folder()
+                .get_children_by_filename()
+                .get(&key)
+                .cloned();
+            if let Some(collection_entry) = found {
+                // ES quirk: needsSave is set on the copy in allCollections,
+                // never on the collection itself
+                sys_data.needs_save = true;
+                let system_view_to_update = get_system_to_view(&sys_data.system);
+                views::get_game_list_view(&system_view_to_update)
+                    .borrow_mut()
+                    .remove(&collection_entry, false, true);
+            }
+        }
+    }
 }
-pub fn get_random_collection() -> Option<SystemDataRef> {
-    todo!()
+
+/// `isThemeGenericCollectionCompatible(genericCustomCollections)`: returns
+/// whether the current theme is compatible with Automatic or Custom
+/// Collections.
+pub fn is_theme_generic_collection_compatible(generic_custom_collections: bool) -> bool {
+    let cfg_sys = get_collection_theme_folders(generic_custom_collections);
+    for sys in &cfg_sys {
+        if !theme_folder_exists(sys) {
+            return false;
+        }
+    }
+    true
 }
-pub fn get_unused_systems_from_theme() -> Vec<String> {
-    todo!()
+
+/// `isThemeCustomCollectionCompatible(stringVector)`.
+pub fn is_theme_custom_collection_compatible(string_vector: &[String]) -> bool {
+    if is_theme_generic_collection_compatible(true) {
+        return true;
+    }
+
+    // get theme path
+    let theme_sets = ThemeData::get_theme_sets();
+    if let Some(set) = theme_sets.get(&settings::get_string("ThemeSet")) {
+        let default_theme_file_path = set.path.clone() + "/theme.xml";
+        if file_system_util::exists(&default_theme_file_path) {
+            return true;
+        }
+    }
+
+    for sys in string_vector {
+        if !theme_folder_exists(sys) {
+            return false;
+        }
+    }
+    true
 }
-/// `addNewCustomCollection(name, needsSave = false)`.
-pub fn add_new_custom_collection(_name: &str, _needs_save: bool) -> SystemDataRef {
-    todo!()
-}
-pub fn is_theme_generic_collection_compatible(_generic_custom_collections: bool) -> bool {
-    todo!()
-}
-pub fn is_theme_custom_collection_compatible(_string_vector: &[String]) -> bool {
-    todo!()
-}
+
 /// `getValidNewCollectionName(name, index = 0)`.
-pub fn get_valid_new_collection_name(_name: &str, _index: i32) -> String {
-    todo!()
+pub fn get_valid_new_collection_name(in_name: &str, index: i32) -> String {
+    const VALID: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-[]() ";
+
+    let mut name = in_name.to_owned();
+    let infix = format!(" ({index})");
+
+    if index == 0 {
+        // get valid name (byte-wise, like find_first_not_of: every byte of
+        // a multi-byte character is removed)
+        name = name
+            .bytes()
+            .filter(|c| VALID.contains(c))
+            .map(char::from)
+            .collect();
+    } else {
+        name += &infix;
+    }
+
+    if name.is_empty() {
+        name = "New Collection".to_owned();
+    }
+
+    if name != in_name {
+        log::info!("Name collision, had to change name from: {in_name} to: {name}");
+    }
+
+    // get used systems in es_systems.cfg
+    let mut systems_in_use = get_systems_from_config();
+    // get folders assigned to custom collections
+    let auto_sys = get_collection_theme_folders(false);
+    // get folder assigned to custom collections
+    let custom_sys = get_collection_theme_folders(true);
+    // get folders assigned to user collections
+    let user_sys = get_user_collection_theme_folders();
+    // add them all to the list of systems in use
+    systems_in_use.extend(auto_sys);
+    systems_in_use.extend(custom_sys);
+    systems_in_use.extend(user_sys);
+    for sys in &systems_in_use {
+        if *sys == name {
+            if index > 0 {
+                name.truncate(name.len() - infix.len());
+            }
+            return get_valid_new_collection_name(&name, index + 1);
+        }
+    }
+    // if it matches one of the custom collections reserved names
+    // ES quirk: the infix of a numbered name is not removed here, so the
+    // next try appends a second one
+    if with(|s| s.collection_system_decls_index.contains_key(&name)) {
+        return get_valid_new_collection_name(&name, index + 1);
+    }
+    name
 }
+
 /// `setEditMode(collectionName, quiet = false)`.
-pub fn set_edit_mode(_collection_name: &str, _quiet: bool) {
-    todo!()
+pub fn set_edit_mode(collection_name: &str, quiet: bool) {
+    if !with(|s| {
+        s.custom_collection_systems_data
+            .contains_key(collection_name)
+    }) {
+        log::error!("Tried to edit a non-existing collection: {collection_name}");
+        return;
+    }
+    let populated = with(|s| {
+        s.is_editing_custom = true;
+        s.editing_collection = collection_name.to_owned();
+        s.entry(MapKind::Custom, collection_name).is_populated
+    });
+
+    if !populated {
+        populate_entry(MapKind::Custom, collection_name, true);
+    }
+    // if it's bundled, this needs to be the bundle system
+    with(|s| s.editing_collection_system_data = Some(collection_name.to_owned()));
+
+    if !quiet {
+        set_info_popup(
+            &format!(
+                "Editing the '{}' Collection. Add/remove games with Y.",
+                string_util::to_upper(collection_name)
+            ),
+            8000,
+            500,
+            500,
+        );
+    }
 }
+
 /// `exitEditMode(quiet = false)`.
-pub fn exit_edit_mode(_quiet: bool) {
-    todo!()
+pub fn exit_edit_mode(quiet: bool) {
+    if !quiet {
+        let editing = with(|s| s.editing_collection.clone());
+        set_info_popup(
+            &format!(
+                "Finished editing the '{}' Collection.",
+                string_util::to_upper(&editing)
+            ),
+            4000,
+            500,
+            500,
+        );
+    }
+    let system = with(|s| {
+        if !s.is_editing_custom {
+            return None;
+        }
+        s.is_editing_custom = false;
+        s.editing_collection = "Favorites".to_owned();
+        let key = s.editing_collection_system_data.clone()?;
+        Some(s.entry(MapKind::Custom, &key).system)
+    });
+    if let Some(system) = system {
+        system.on_meta_data_save_point();
+        save_custom_collection(&system);
+    }
 }
+
+/// `isEditing()`.
 pub fn is_editing() -> bool {
-    todo!()
+    with(|s| s.is_editing_custom)
 }
+
+/// `getEditingCollection()`.
 pub fn get_editing_collection() -> String {
-    todo!()
+    with(|s| s.editing_collection.clone())
 }
-pub fn toggle_game_in_collection(_file: &FileDataRef) -> bool {
-    todo!()
+
+/// `getPressCountInDuration()`: 2 if the previous first press was less
+/// than `DOUBLE_PRESS_DETECTION_DURATION` ago, else 1 (and this press
+/// becomes the first one).
+fn get_press_count_in_duration() -> i32 {
+    let now = get_ticks();
+    with(|s| {
+        if now.wrapping_sub(s.first_press_ms) < DOUBLE_PRESS_DETECTION_DURATION {
+            2
+        } else {
+            s.first_press_ms = now;
+            1
+        }
+    })
 }
-/// `getSystemToView(SystemData* sys)`.
-pub fn get_system_to_view(_sys: &SystemDataRef) -> SystemDataRef {
-    todo!("port CollectionSystemManager::getSystemToView")
+
+/// `toggleGameInCollection(file)`: adds or removes a game from a specific
+/// collection (the one being edited, else favorites). Returns whether
+/// `file` is a game, i.e. whether the toggle happens.
+///
+/// The toggle itself runs through `window::defer`, right after the event
+/// being handled: ES calls it from a gamelist view's input and calls back
+/// into the views, possibly into that very view.
+pub fn toggle_game_in_collection(file: &FileDataRef) -> bool {
+    if file.get_type() == FileType::Game {
+        let file = file.clone();
+        window::defer(move || toggle_game_in_collection_now(&file));
+        return true;
+    }
+    false
 }
-pub fn update_collection_folder_metadata(_sys: &SystemDataRef) {
-    todo!()
+
+/// The body of `toggleGameInCollection` for a game.
+fn toggle_game_in_collection_now(file: &FileDataRef) {
+    let mut adding = true;
+    let name = file.get_name();
+    let (sys_name, is_editing_custom) =
+        with(|s| (s.editing_collection.clone(), s.is_editing_custom));
+    if is_editing_custom {
+        let editing_key = with(|s| s.editing_collection_system_data.clone())
+            .expect("editing a custom collection");
+        let editing = with(|s| {
+            let data = s
+                .custom_collection_systems_data
+                .get_mut(&editing_key)
+                .expect("edited collection");
+            data.needs_save = true;
+            data.clone()
+        });
+        let sys_data = editing.system.clone();
+        if !editing.is_populated {
+            populate_entry(MapKind::Custom, &editing_key, true);
+        }
+        let key = file.get_full_path();
+        let root_folder = sys_data.get_root_folder().clone();
+        let found = root_folder.get_children_by_filename().get(&key).cloned();
+
+        let system_view_to_update = get_system_to_view(&sys_data);
+
+        if let Some(collection_entry) = found {
+            if need_double_press(get_press_count_in_duration()) {
+                return;
+            }
+            adding = false;
+            // if we found it, we need to remove it
+            // remove from index
+            sys_data
+                .get_index()
+                .borrow_mut()
+                .remove_from_index(&collection_entry);
+            // remove from bundle index as well, if needed
+            if !Rc::ptr_eq(&system_view_to_update, &sys_data) {
+                system_view_to_update
+                    .get_index()
+                    .borrow_mut()
+                    .remove_from_index(&collection_entry);
+            }
+            views::get_game_list_view(&system_view_to_update)
+                .borrow_mut()
+                .remove(&collection_entry, false, true);
+        } else {
+            // we didn't find it here, we should add it
+            let new_game = FileData::new_collection(file, &sys_data);
+            root_folder.add_child(&new_game);
+            sys_data.get_index().borrow_mut().add_to_index(&new_game);
+            // this is the biggest performance bottleneck for this process.
+            // this code has been here for 7 years, since this feature was added.
+            // I might have been playing it safe back then, but it feels unnecessary, especially given following onFileChanged to sort
+            // Commenting this out for now.
+            //ViewController::get()->getGameListView(systemViewToUpdate)->onFileChanged(newGame, FILE_METADATA_CHANGED);
+            root_folder.sort(&get_sort_type_from_string(&editing.decl.default_sort));
+            views::on_file_changed(
+                system_view_to_update.get_root_folder(),
+                FileChangeType::FileSorted,
+            );
+            // add to bundle index as well, if needed
+            if !Rc::ptr_eq(&system_view_to_update, &sys_data) {
+                system_view_to_update
+                    .get_index()
+                    .borrow_mut()
+                    .add_to_index(&new_game);
+            }
+        }
+        sys_data.set_shuffled_cache_dirty();
+        update_collection_folder_metadata(&sys_data);
+    } else {
+        let source = file.get_source_file_data();
+        let source_system = source.get_system();
+        source_system
+            .get_index()
+            .borrow_mut()
+            .remove_from_index(file);
+        let value = source.metadata.borrow().get("favorite").to_owned();
+        if value == "false" {
+            source.metadata.borrow_mut().set("favorite", "true");
+        } else {
+            if need_double_press(get_press_count_in_duration()) {
+                // ES quirk: the file stays out of its system's filter index
+                return;
+            }
+            adding = false;
+            source.metadata.borrow_mut().set("favorite", "false");
+        }
+        source_system.get_index().borrow_mut().add_to_index(file);
+
+        source_system.on_meta_data_save_point();
+
+        refresh_collection_systems(&source);
+    }
+    let message = if adding {
+        format!(
+            "Added '{}' to '{}'",
+            string_util::remove_parenthesis(&name),
+            string_util::to_upper(&sys_name)
+        )
+    } else {
+        format!(
+            "Removed '{}' from '{}'",
+            string_util::remove_parenthesis(&name),
+            string_util::to_upper(&sys_name)
+        )
+    };
+
+    set_info_popup(&message, 4000, 500, 500);
 }
+
+/// `getSystemToView(SystemData* sys)`: the bundle system for a custom
+/// collection shown inside it, else `sys`.
+///
+/// Called for every `getChildrenListToDisplay()`: before
+/// `loadCollectionSystems` (or on another thread) there is no bundle and
+/// `sys` is returned, where ES would dereference a null bundle.
+pub fn get_system_to_view(sys: &SystemDataRef) -> SystemDataRef {
+    let bundle = INSTANCE.with(|i| {
+        i.borrow()
+            .as_ref()
+            .and_then(|s| s.custom_collections_bundle.clone())
+    });
+    let Some(bundle) = bundle else {
+        return sys.clone();
+    };
+
+    // is the rootFolder bundled in the "My Collections" system?
+    // (ES looks it up before testing isCollection(); testing it first
+    // gives the same answer without a lookup for game systems)
+    if sys.is_collection() {
+        let root_folder = sys.get_root_folder();
+        let bundle_root_folder = bundle.get_root_folder();
+        let sys_found_in_bundle = bundle_root_folder
+            .get_children_by_filename()
+            .contains_key(&root_folder.get_key());
+        if sys_found_in_bundle {
+            return bundle;
+        }
+    }
+    sys.clone()
+}
+
+/// `recreateCollection(sysData)`: empties a collection and populates it
+/// again.
+pub fn recreate_collection(sys_data: &SystemDataRef) {
+    let name = sys_data.get_name().to_owned();
+    let kind = with(|s| {
+        if s.auto_collection_systems_data.contains_key(&name) {
+            // it's an auto collection
+            Some(MapKind::Auto)
+        } else if s.custom_collection_systems_data.contains_key(&name) {
+            // it's a custom collection
+            Some(MapKind::Custom)
+        } else {
+            None
+        }
+    });
+    let Some(kind) = kind else {
+        log::debug!(
+            "Couldn't find collection to recreate in either custom or auto collections: {name}"
+        );
+        return;
+    };
+
+    let sys_decl = with(|s| s.entry(kind, &name).decl);
+    let root_folder = sys_data.get_root_folder().clone();
+
+    sys_data.get_index().borrow_mut().reset_index();
+
+    let system_view_to_update = get_system_to_view(sys_data);
+
+    // while there are games there, remove them from the view and system
+    loop {
+        let first = root_folder
+            .get_children_by_filename()
+            .values()
+            .next()
+            .cloned();
+        let Some(first) = first else {
+            break;
+        };
+        views::get_game_list_view(&system_view_to_update)
+            .borrow_mut()
+            .remove(&first, false, false);
+    }
+
+    with(|s| {
+        if let Some(data) = s.map_mut(kind).get_mut(&name) {
+            data.is_populated = false;
+        }
+    });
+    populate_entry(kind, &name, sys_decl.is_custom);
+
+    let default_sort = with(|s| s.entry(kind, &name).decl.default_sort);
+    root_folder.sort(&get_sort_type_from_string(&default_sort));
+    views::on_file_changed(
+        system_view_to_update.get_root_folder(),
+        FileChangeType::FileSorted,
+    );
+
+    // Workaround to force video to play
+    let cursor = views::get_game_list_view(&system_view_to_update)
+        .borrow_mut()
+        .get_cursor();
+    views::get_game_list_view(&system_view_to_update)
+        .borrow_mut()
+        .set_cursor(&cursor, true);
+}
+
+/* Handles loading a collection system, creating an empty one, and populating on demand */
+
+/// `initAutoCollectionSystems()`: loads Automatic Collection systems (All,
+/// Favorites, Last Played, Random).
+fn init_auto_collection_systems() {
+    let decls: Vec<CollectionSystemDecl> =
+        with(|s| s.collection_system_decls_index.values().cloned().collect());
+    for sys_decl in decls {
+        if !sys_decl.is_custom {
+            let name = sys_decl.name.clone();
+            let is_random = sys_decl.r#type == CollectionSystemType::AutoRandom;
+            let new_col =
+                create_new_collection_entry(&name, sys_decl, CollectionFlags::HOLD_IN_MAP);
+            if is_random {
+                with(|s| s.random_collection = Some(new_col));
+            }
+        }
+    }
+}
+
+/// `updateCollectionFolderMetadata(sys)`: this may come in handy if at any
+/// point in time in the future we want to automatically generate metadata
+/// for a folder.
+pub fn update_collection_folder_metadata(sys: &SystemDataRef) {
+    let root_folder = sys.get_root_folder().clone();
+
+    let mut desc = "This collection is empty.".to_owned();
+    let mut rating = "0".to_owned();
+    let mut players = "1".to_owned();
+    let mut releasedate = "N/A".to_owned();
+    let mut developer = "None".to_owned();
+    let mut genre = "None".to_owned();
+    let mut video = String::new();
+    let mut thumbnail = String::new();
+    let mut image = String::new();
+
+    // ES iterates getChildrenByFilename(), an unordered_map; the same games
+    // are visited here in the order of the children list
+    let games: Vec<FileDataRef> = root_folder.get_children().clone();
+
+    if !games.is_empty() {
+        let mut games_list = String::new();
+        let mut games_counter = 0;
+        for file in &games {
+            games_counter += 1;
+
+            let (new_rating, new_releasedate, new_developer, new_genre, new_players) = {
+                let md = file.metadata.borrow();
+                (
+                    md.get("rating").to_owned(),
+                    md.get("releasedate").to_owned(),
+                    md.get("developer").to_owned(),
+                    md.get("genre").to_owned(),
+                    md.get("players").to_owned(),
+                )
+            };
+
+            if new_rating > rating && !new_rating.is_empty() {
+                rating = new_rating;
+            }
+            if new_players > players && !new_players.is_empty() {
+                players = new_players;
+            }
+            if new_releasedate < releasedate && !new_releasedate.is_empty() {
+                releasedate = new_releasedate;
+            }
+            developer = if developer == "None" {
+                new_developer
+            } else if new_developer != developer {
+                "Various".to_owned()
+            } else {
+                new_developer
+            };
+            genre = if genre == "None" {
+                new_genre
+            } else if new_genre != genre {
+                "Various".to_owned()
+            } else {
+                new_genre
+            };
+
+            match games_counter {
+                2 | 3 => {
+                    games_list += ", ";
+                    // fall through
+                    games_list += &format!("'{}'", file.get_name());
+                }
+                1 => {
+                    games_list += &format!("'{}'", file.get_name());
+                }
+                4 => {
+                    games_list += " among other titles.";
+                }
+                _ => {}
+            }
+        }
+
+        desc = format!(
+            "This collection contains {games_counter} game{}, including {games_list}",
+            if games_counter == 1 { "" } else { "s" }
+        );
+
+        // ES dereferences a null random game when the filters hide every
+        // game; the media stay empty here
+        if let Some(random_game) = sys.get_random_game() {
+            video = random_game.get_video_path();
+            thumbnail = random_game.get_thumbnail_path();
+            image = random_game.get_image_path();
+        }
+    }
+
+    let mut md = root_folder.metadata.borrow_mut();
+    md.set("desc", desc);
+    md.set("rating", rating);
+    md.set("players", players);
+    md.set("genre", genre);
+    md.set("releasedate", releasedate);
+    md.set("developer", developer);
+    md.set("video", video);
+    md.set("thumbnail", thumbnail);
+    md.set("image", image);
+}
+
+/// `initCustomCollectionSystems()`.
+fn init_custom_collection_systems() {
+    let systems = get_collections_from_config_folder();
+    for name in &systems {
+        add_new_custom_collection(name, false);
+    }
+}
+
+/// `getAllGamesCollection()`: the "all" collection, populated.
 pub fn get_all_games_collection() -> Option<SystemDataRef> {
-    todo!()
+    let all_sys_data = with(|s| s.entry(MapKind::Auto, "all"));
+    if !all_sys_data.is_populated {
+        populate_entry(MapKind::Auto, "all", false);
+    }
+    Some(all_sys_data.system)
 }
-pub fn trim_collection_count(_root_folder: &FileDataRef, _limit: i32, _shuffle: bool) {
-    todo!()
+
+/// `addNewCustomCollection(name, needsSave = false)`.
+pub fn add_new_custom_collection(name: &str, needs_save: bool) -> SystemDataRef {
+    let mut decl = with(|s| s.decl_index(CUSTOM_COLL_ID));
+    decl.theme_folder = name.to_owned();
+    decl.name = name.to_owned();
+    decl.long_name = name.to_owned();
+    let mut flags = CollectionFlags::HOLD_IN_MAP;
+    if needs_save {
+        flags = flags | CollectionFlags::NEEDS_SAVE;
+    }
+    create_new_collection_entry(name, decl, flags)
+}
+
+/// `createNewCollectionEntry(name, sysDecl, flags)`: creates a new, empty
+/// Collection system, based on the name and declaration.
+fn create_new_collection_entry(
+    name: &str,
+    sys_decl: CollectionSystemDecl,
+    flags: CollectionFlags,
+) -> SystemDataRef {
+    let env_data = with(|s| s.collection_env_data.clone());
+    let new_sys = SystemData::new(
+        name,
+        &sys_decl.long_name,
+        env_data,
+        &sys_decl.theme_folder,
+        true,
+    );
+
+    let new_collection_data = CollectionSystemData {
+        system: new_sys.clone(),
+        is_enabled: false,
+        is_populated: false,
+        needs_save: flags & CollectionFlags::NEEDS_SAVE == CollectionFlags::NEEDS_SAVE,
+        decl: sys_decl,
+    };
+
+    if flags & CollectionFlags::HOLD_IN_MAP == CollectionFlags::HOLD_IN_MAP {
+        let kind = if !new_collection_data.decl.is_custom {
+            MapKind::Auto
+        } else {
+            MapKind::Custom
+        };
+        with(|s| s.map_mut(kind).insert(name.to_owned(), new_collection_data));
+    }
+
+    new_sys
+}
+
+/// `addRandomGames(newSys, sourceSystem, rootFolder, index,
+/// mapsForRandomColl, defaultValue)`: adds `defaultValue` (or the
+/// configured count, 0 to `RANDOM_SYSTEM_MAX`) random games of
+/// `source_system` to the random collection `new_sys`.
+fn add_random_games(
+    new_sys: &SystemDataRef,
+    source_system: &SystemDataRef,
+    root_folder: &FileDataRef,
+    maps_for_random_coll: &BTreeMap<String, BTreeMap<String, i32>>,
+    default_value: i32,
+) {
+    let mut games_for_source_system = default_value;
+    for coll_map in maps_for_random_coll.values() {
+        // m.first unused
+        if let Some(&max_for_sys) = coll_map.get(source_system.get_full_name()) {
+            // we won't add more than the max and less than 0
+            games_for_source_system = RANDOM_SYSTEM_MAX.min(max_for_sys).max(0);
+            break;
+        }
+    }
+
+    // load exclusion collection
+    let exclusion_collection = settings::get_string("RandomCollectionExclusionCollection");
+    let exclusion = with(|s| {
+        s.custom_collection_systems_data
+            .get(&exclusion_collection)
+            .cloned()
+    });
+
+    let mut exclusion_root = None;
+    if let Some(exclusion) = exclusion.filter(|_| !exclusion_collection.is_empty()) {
+        if !exclusion.is_populated {
+            populate_entry(MapKind::Custom, &exclusion_collection, true);
+        }
+
+        exclusion_root = Some(exclusion.system.get_root_folder().clone());
+    }
+
+    // we do this to avoid trying to add more games than there are in the system
+    games_for_source_system = games_for_source_system.min(
+        source_system
+            .get_root_folder()
+            .get_files_recursive(FileType::Game.mask(), false)
+            .len() as i32,
+    );
+
+    let game_count = || {
+        root_folder
+            .get_files_recursive(FileType::Game.mask(), false)
+            .len() as i32
+    };
+    let start_count = game_count();
+    let end_count = start_count + games_for_source_system;
+    let mut retry_count = 10;
+
+    let mut iter_count = start_count;
+    while iter_count < end_count {
+        // ES dereferences a null random game when the source system's
+        // filters hide every game; give up instead
+        let Some(random_game) = source_system.get_random_game() else {
+            return;
+        };
+        let random_game = random_game.get_source_file_data();
+        let mut new_game = None;
+
+        let excluded = exclusion_root.as_ref().is_some_and(|root| {
+            root.get_children_by_filename()
+                .contains_key(&random_game.get_full_path())
+        });
+        if !excluded {
+            // Not in the exclusion collection
+            let game = FileData::new_collection(&random_game, new_sys);
+            root_folder.add_child(&game);
+            new_sys.get_index().borrow_mut().add_to_index(&game);
+            new_game = Some(game);
+        }
+
+        if game_count() > iter_count {
+            // added game, proceed
+            iter_count += 1;
+            retry_count = 10;
+        } else {
+            // the game already exists in the collection, let's try again
+            log::debug!(
+                "Clash: {} already exists or in exclusion list. Deleting and trying again",
+                random_game.get_name()
+            );
+            if let Some(new_game) = new_game {
+                // delete newGame
+                new_game.destroy();
+            }
+            retry_count -= 1;
+            if retry_count == 0 {
+                // we give up. Either we were very unlucky, or all the games in this system are already there.
+                log::debug!("Giving up retrying: cannot add this game. Deleting and moving on.");
+                return;
+            }
+        }
+    }
+}
+
+/// `populateRandomCollectionFromCollections(mapsForRandomColl)`.
+fn populate_random_collection_from_collections(
+    maps_for_random_coll: &BTreeMap<String, BTreeMap<String, i32>>,
+) {
+    let new_sys = with(|s| s.entry(MapKind::Auto, RANDOM_COLL_ID).system);
+    let root_folder = new_sys.get_root_folder().clone();
+
+    // iterate the auto collections map
+    let auto_keys: Vec<String> = with(|s| s.auto_collection_systems_data.keys().cloned().collect());
+    for key in &auto_keys {
+        let mut csd = with(|s| s.entry(MapKind::Auto, key));
+        // we can't add games from the random collection to the random collection
+        if csd.decl.r#type != CollectionSystemType::AutoRandom {
+            // collections might not be populated
+            // ES quirk: csd is a copy, the collection stays "not populated"
+            // in the map although its games were added
+            if !csd.is_populated {
+                populate_auto_collection(&mut csd);
+            }
+
+            if csd.is_populated {
+                add_random_games(
+                    &new_sys,
+                    &csd.system,
+                    &root_folder,
+                    maps_for_random_coll,
+                    DEFAULT_RANDOM_COLLECTIONS_GAMES,
+                );
+            }
+        }
+    }
+
+    // iterate the custom collections map
+    let custom_keys: Vec<String> =
+        with(|s| s.custom_collection_systems_data.keys().cloned().collect());
+    for key in &custom_keys {
+        let mut csd = with(|s| s.entry(MapKind::Custom, key));
+        // collections might not be populated
+        // ES quirk: populates a copy, as above
+        if !csd.is_populated {
+            populate_custom_collection(&mut csd);
+        }
+
+        if csd.is_populated {
+            add_random_games(
+                &new_sys,
+                &csd.system,
+                &root_folder,
+                maps_for_random_coll,
+                DEFAULT_RANDOM_COLLECTIONS_GAMES,
+            );
+        }
+    }
+}
+
+/// Populates the entry `name` of a map (ES's populate functions called
+/// with a pointer into the map): auto or custom population according to
+/// `custom`, then `isPopulated` is written back.
+fn populate_entry(kind: MapKind, name: &str, custom: bool) {
+    let mut data = with(|s| s.entry(kind, name));
+    if custom {
+        populate_custom_collection(&mut data);
+    } else {
+        populate_auto_collection(&mut data);
+    }
+    with(|s| {
+        if let Some(entry) = s.map_mut(kind).get_mut(name) {
+            entry.is_populated = data.is_populated;
+        }
+    });
+}
+
+/// `populateAutoCollection(sysData)`: populates an Automatic Collection
+/// System.
+fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
+    let new_sys = sys_data.system.clone();
+    let sys_decl = sys_data.decl.clone();
+    let root_folder = new_sys.get_root_folder().clone();
+
+    let mut maps_for_random_coll = BTreeMap::new();
+    if sys_decl.r#type == CollectionSystemType::AutoRandom {
+        // user may have defined a custom collection with the same name as a system name, thus keeping maps in another map
+        let random_systems = settings::get_map("RandomCollectionSystems");
+        maps_for_random_coll.insert("RandomCollectionSystems".to_owned(), random_systems);
+        let random_auto_coll = settings::get_map("RandomCollectionSystemsAuto");
+        maps_for_random_coll.insert("RandomCollectionSystemsAuto".to_owned(), random_auto_coll);
+        let random_cust_coll = settings::get_map("RandomCollectionSystemsCustom");
+        maps_for_random_coll.insert("RandomCollectionSystemsCustom".to_owned(), random_cust_coll);
+    }
+    // Only iterate through game systems, not collections yet
+    for sys in system_data::system_vector() {
+        // we won't iterate all collections
+        if sys.is_game_system() && !sys.is_collection() {
+            if sys_decl.r#type == CollectionSystemType::AutoRandom {
+                add_random_games(
+                    &new_sys,
+                    &sys,
+                    &root_folder,
+                    &maps_for_random_coll,
+                    DEFAULT_RANDOM_SYSTEM_GAMES,
+                );
+            } else {
+                let files = sys
+                    .get_root_folder()
+                    .get_files_recursive(FileType::Game.mask(), false);
+
+                for game in &files {
+                    let mut include = include_file_in_auto_collections(game);
+                    match sys_decl.r#type {
+                        CollectionSystemType::AutoLastPlayed => {
+                            include = include && game.metadata.borrow().get("playcount") > "0";
+                        }
+                        CollectionSystemType::AutoFavorites => {
+                            // we may still want to add files we don't want in auto collections in "favorites"
+                            include = game.metadata.borrow().get("favorite") == "true";
+                        }
+                        CollectionSystemType::AutoAllGames => {}
+                        _ => {
+                            // No-op to prevent compiler warnings
+                            // Getting here means that the file is not part of a pre-defined collection.
+                            include = false;
+                        }
+                    }
+
+                    if include {
+                        let new_game = FileData::new_collection(game, &new_sys);
+                        root_folder.add_child(&new_game);
+                        new_sys.get_index().borrow_mut().add_to_index(&new_game);
+                    }
+                }
+            }
+        }
+    }
+
+    // here we finish populating the Random collection based on other Collections
+    if sys_decl.r#type == CollectionSystemType::AutoRandom {
+        populate_random_collection_from_collections(&maps_for_random_coll);
+    }
+
+    // sort before optional trimming, if collection is displayed
+    if sys_data.is_enabled {
+        root_folder.sort(&get_sort_type_from_string(&sys_decl.default_sort));
+    }
+
+    if sys_data.is_enabled
+        && (sys_decl.r#type == CollectionSystemType::AutoLastPlayed
+            || sys_decl.r#type == CollectionSystemType::AutoRandom)
+    {
+        let mut trim_value = LAST_PLAYED_MAX;
+        if sys_decl.r#type == CollectionSystemType::AutoRandom {
+            trim_value = settings::get_int("RandomCollectionMaxGames");
+        }
+        if trim_value > 0 {
+            trim_collection_count(
+                &root_folder,
+                trim_value,
+                sys_decl.r#type == CollectionSystemType::AutoRandom,
+            );
+        }
+    }
+
+    sys_data.is_populated = true;
+}
+
+/// `populateCustomCollection(sysData)`: populates a Custom Collection
+/// System from its config file.
+fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
+    let new_sys = sys_data.system.clone();
+    let sys_decl = sys_data.decl.clone();
+    let path = get_custom_collection_config_path(new_sys.get_name());
+
+    if !file_system_util::exists(&path) {
+        log::info!("Couldn't find custom collection config file at {path}");
+        return;
+    }
+    log::info!("Loading custom collection config file at {path}");
+
+    let root_folder = new_sys.get_root_folder().clone();
+
+    // get Configuration for this Custom System
+    let input = std::fs::read(&path).unwrap_or_default();
+
+    // get all files map
+    let all_files_root = get_all_games_collection()
+        .expect("the all games collection")
+        .get_root_folder()
+        .clone();
+
+    // iterate list of files in config file
+    for game_key in getlines(&input) {
+        let found = all_files_root
+            .get_children_by_filename()
+            .get(&game_key)
+            .cloned();
+        if let Some(game) = found {
+            let new_game = FileData::new_collection(&game, &new_sys);
+            root_folder.add_child(&new_game);
+            new_sys.get_index().borrow_mut().add_to_index(&new_game);
+        } else {
+            log::info!("Couldn't find game referenced at '{game_key}' for system config '{path}'");
+        }
+    }
+    root_folder.sort(&get_sort_type_from_string(&sys_decl.default_sort));
+    update_collection_folder_metadata(&new_sys);
+    sys_data.is_populated = true;
+}
+
+/// The lines `std::getline` reads: split on `\n` (a `\r` is kept), no
+/// empty line after a final newline.
+fn getlines(input: &[u8]) -> Vec<String> {
+    let mut lines: Vec<String> = input
+        .split(|&c| c == b'\n')
+        .map(|l| String::from_utf8_lossy(l).into_owned())
+        .collect();
+    if input.is_empty() || input.ends_with(b"\n") {
+        lines.pop();
+    }
+    lines
+}
+
+/* Handle System View removal and insertion of Collections */
+
+/// `removeCollectionsFromDisplayedSystems()`.
+fn remove_collections_from_displayed_systems() {
+    // remove all Collection Systems
+    with_system_vector(|systems| systems.retain(|s| !s.is_collection()));
+
+    // remove all custom collections in bundle
+    // this should not delete the objects from memory!
+    if let Some(bundle) = with(|s| s.custom_collections_bundle.clone()) {
+        let custom_root = bundle.get_root_folder().clone();
+        let children: Vec<FileDataRef> = custom_root.get_children().clone();
+        for it in &children {
+            custom_root.remove_child(it);
+        }
+        // clear index
+        bundle.get_index().borrow_mut().reset_index();
+        // remove view so it's re-created as needed
+        views::remove_game_list_view(&bundle);
+    }
+}
+
+/// `addEnabledCollectionsToDisplayedSystems(colSystemData, processRandom)`:
+/// the "random" collection relies on all other collections to have been
+/// initialized, so we defer its processing.
+fn add_enabled_collections_to_displayed_systems(kind: MapKind, process_random: bool) {
+    // add auto enabled ones
+    let keys: Vec<String> = with(|s| s.map(kind).keys().cloned().collect());
+    for key in &keys {
+        let data = with(|s| s.entry(kind, key));
+        let is_random = data.decl.r#type == CollectionSystemType::AutoRandom;
+        if ((!process_random && !is_random) || (process_random && is_random)) && data.is_enabled {
+            // check if populated, otherwise populate
+            if !data.is_populated {
+                populate_entry(kind, key, data.decl.is_custom);
+            }
+
+            // check if it has its own view
+            if !data.decl.is_custom
+                || theme_folder_exists(key)
+                || !settings::get_bool("UseCustomCollectionsSystem")
+            {
+                // exists theme folder, or we chose not to bundle it under the custom-collections system
+                // so we need to create a view
+                with_system_vector(|v| v.push(data.system.clone()));
+            } else {
+                let new_sys_root_folder = data.system.get_root_folder().clone();
+                let bundle = custom_collections_bundle();
+                bundle.get_root_folder().add_child(&new_sys_root_folder);
+                bundle
+                    .get_index()
+                    .borrow_mut()
+                    .import_index(&data.system.get_index().borrow());
+            }
+        }
+    }
+}
+
+/* Auxiliary methods to get available custom collection possibilities */
+
+/// `getSystemsFromConfig()`: the theme folders of `es_systems.cfg`,
+/// sorted.
+fn get_systems_from_config() -> Vec<String> {
+    let mut systems = Vec::new();
+    let path = SystemData::get_config_path(false);
+
+    if !file_system_util::exists(&path) {
+        return systems;
+    }
+
+    let parsed = xml::load_file(&path, |doc| {
+        //actually read the file
+        xml::child(doc, "systemList").map(|system_list| {
+            xml::children(system_list, "system")
+                // theme folder
+                .map(|system| xml::child_text(system, "theme").to_owned())
+                .collect::<Vec<_>>()
+        })
+    });
+
+    match parsed {
+        Ok(Some(list)) => systems = list,
+        // parse error or no <systemList>
+        Ok(None) | Err(_) => return systems,
+    }
+    systems.sort();
+    systems
+}
+
+/// `getSystemsFromTheme()`: gets all folders from the current theme path.
+fn get_systems_from_theme() -> Vec<String> {
+    let mut systems = Vec::new();
+
+    let theme_sets = ThemeData::get_theme_sets();
+    if theme_sets.is_empty() {
+        // no theme sets available
+        return systems;
+    }
+
+    let theme_set = settings::get_string("ThemeSet");
+    let set = match theme_sets.get(&theme_set) {
+        Some(set) => set,
+        None => {
+            // currently selected theme set is missing, so just pick the first available set
+            let (first, set) = theme_sets.iter().next().expect("not empty");
+            settings::set_string("ThemeSet", first);
+            set
+        }
+    };
+
+    let theme_path = &set.path;
+
+    if file_system_util::exists(theme_path) {
+        let dir_content = file_system_util::get_dir_content(theme_path, false);
+
+        for it in &dir_content {
+            if file_system_util::is_directory(it) {
+                //... here you have a directory
+                let folder = it.get(theme_path.len() + 1..).unwrap_or_default();
+
+                if file_system_util::exists(&set.get_theme_path(folder)) {
+                    systems.push(folder.to_owned());
+                }
+            }
+        }
+    }
+    systems.sort();
+    systems
+}
+
+/// `getUnusedSystemsFromTheme()`: returns the unused folders from current
+/// theme path.
+pub fn get_unused_systems_from_theme() -> Vec<String> {
+    // get used systems in es_systems.cfg
+    let mut systems_in_use = get_systems_from_config();
+    // get available folders in theme
+    let mut theme_sys = get_systems_from_theme();
+    // get folders assigned to custom collections
+    let auto_sys = get_collection_theme_folders(false);
+    // get folder assigned to custom collections
+    let custom_sys = get_collection_theme_folders(true);
+    // get folders assigned to user collections
+    let user_sys = get_user_collection_theme_folders();
+    // add them all to the list of systems in use
+    systems_in_use.extend(auto_sys);
+    systems_in_use.extend(custom_sys);
+    systems_in_use.extend(user_sys);
+
+    theme_sys.retain(|sys| !systems_in_use.contains(sys));
+    theme_sys
+}
+
+/// `getCollectionsFromConfigFolder()`: returns which collection config
+/// files exist in the user folder.
+fn get_collections_from_config_folder() -> Vec<String> {
+    let mut systems = Vec::new();
+    let config_path = get_collections_folder();
+
+    if file_system_util::exists(&config_path) {
+        let dir_content = file_system_util::get_dir_content(&config_path, false);
+        for it in &dir_content {
+            if file_system_util::is_regular_file(it) {
+                // it's a file
+                let filename = file_system_util::get_file_name(it);
+
+                // need to confirm filename matches config format
+                if filename != "custom-.cfg"
+                    && string_util::starts_with(&filename, "custom-")
+                    && string_util::ends_with(&filename, ".cfg")
+                {
+                    systems.push(filename[7..filename.len() - 4].to_owned());
+                } else {
+                    log::info!(
+                        "Found non-collection config file in collections folder: {filename}"
+                    );
+                }
+            }
+        }
+    }
+    systems
+}
+
+/// `getCollectionThemeFolders(custom)`: returns the theme folders for
+/// Automatic Collections (All, Favorites, Last Played) or generic Custom
+/// Collections folder.
+fn get_collection_theme_folders(custom: bool) -> Vec<String> {
+    with(|s| {
+        s.collection_system_decls_index
+            .values()
+            .filter(|sys_decl| sys_decl.is_custom == custom)
+            .map(|sys_decl| sys_decl.theme_folder.clone())
+            .collect()
+    })
+}
+
+/// `getUserCollectionThemeFolders()`: returns the theme folders in use for
+/// the user-defined Custom Collections.
+fn get_user_collection_theme_folders() -> Vec<String> {
+    with(|s| {
+        s.custom_collection_systems_data
+            .values()
+            .map(|data| data.decl.theme_folder.clone())
+            .collect()
+    })
+}
+
+/// `themeFolderExists(folder)`: returns whether a specific folder exists
+/// in the theme.
+fn theme_folder_exists(folder: &str) -> bool {
+    let theme_sys = get_systems_from_theme();
+    theme_sys.iter().any(|s| s == folder)
+}
+
+/// `includeFileInAutoCollections(file)`.
+fn include_file_in_auto_collections(file: &FileData) -> bool {
+    // we exclude non-game files from collections (i.e. "kodi", entries from non-game systems)
+    // if/when there are more in the future, maybe this can be a more complex method, with a proper list
+    // but for now a simple string comparison is more performant
+    file.get_name() != "kodi" && file.get_system().is_game_system()
+}
+
+/// `needDoublePress(presscount)`: with `DoublePressRemovesFromFavs`, a
+/// first press only shows a "press again" popup.
+fn need_double_press(presscount: i32) -> bool {
+    if settings::get_bool("DoublePressRemovesFromFavs") && presscount < 2 {
+        let editing = with(|s| s.editing_collection.clone());
+        set_info_popup(
+            &format!(
+                "Press again to remove from '{}'",
+                string_util::to_upper(&editing)
+            ),
+            DOUBLE_PRESS_DETECTION_DURATION as i32,
+            100,
+            200,
+        );
+        return true;
+    }
+    false
+}
+
+/// `getAutoCollectionSystems()`.
+pub fn get_auto_collection_systems() -> BTreeMap<String, CollectionSystemData> {
+    with(|s| s.auto_collection_systems_data.clone())
+}
+
+/// `getCustomCollectionSystems()`.
+pub fn get_custom_collection_systems() -> BTreeMap<String, CollectionSystemData> {
+    with(|s| s.custom_collection_systems_data.clone())
+}
+
+/// `getCustomCollectionsBundle()`.
+pub fn get_custom_collections_bundle() -> Option<SystemDataRef> {
+    with(|s| s.custom_collections_bundle.clone())
+}
+
+/// `getRandomCollection()`.
+pub fn get_random_collection() -> Option<SystemDataRef> {
+    with(|s| s.random_collection.clone())
 }
 
 /// `getCustomCollectionConfigPath(collectionName)`.
-pub fn get_custom_collection_config_path(_collection_name: &str) -> String {
-    todo!()
+pub fn get_custom_collection_config_path(collection_name: &str) -> String {
+    get_collections_folder() + "/custom-" + collection_name + ".cfg"
 }
+
 /// `getCollectionsFolder()`.
 pub fn get_collections_folder() -> String {
-    todo!()
+    file_system_util::get_generic_path(
+        &(file_system_util::get_home_path() + "/.emulationstation/collections"),
+    )
 }
+
 /// `systemSort(sys1, sys2)`: true if `sys1` sorts before `sys2`.
-pub fn system_sort(_sys1: &SystemDataRef, _sys2: &SystemDataRef) -> bool {
-    todo!()
+pub fn system_sort(sys1: &SystemDataRef, sys2: &SystemDataRef) -> bool {
+    let name1 = string_util::to_upper(sys1.get_name());
+    let name2 = string_util::to_upper(sys2.get_name());
+    name1 < name2
 }
+
+#[cfg(test)]
+mod tests;
