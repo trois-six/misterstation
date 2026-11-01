@@ -77,6 +77,20 @@ impl LoaderShared {
     }
 }
 
+/// Loads `data` with `load` on the loader thread.
+///
+/// ES bug fixed: an exception while loading ended ES's loader thread, and
+/// with it every later asynchronous load. A panic marks this texture as
+/// failed instead, and the thread goes on (when panics unwind: release
+/// builds abort on panic).
+fn load_guarded(data: &TextureDataShared, load: impl FnOnce(&TextureDataShared) -> bool) {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| load(data)));
+    if result.is_err() {
+        log::error!("Texture loading failed unexpectedly");
+        data.set_load_failed();
+    }
+}
+
 /// `class TextureLoader`: decodes queued textures on a background thread.
 pub struct TextureLoader {
     shared: Arc<LoaderShared>,
@@ -125,7 +139,7 @@ impl TextureLoader {
             // Queue has been released here but we might have a texture to
             // process
             while let Some(data) = texture_data {
-                data.load();
+                load_guarded(&data, TextureDataShared::load);
 
                 // See if there is another item in the queue
                 texture_data = shared.lock().queue.pop_front();
@@ -450,6 +464,17 @@ mod tests {
 
     fn shared() -> Arc<TextureDataShared> {
         Arc::new(TextureDataShared::default())
+    }
+
+    #[test]
+    fn a_panic_while_loading_fails_the_texture() {
+        // ES bug fixed: the loader thread survives
+        let data = shared();
+        load_guarded(&data, |_| panic!("decoder bug"));
+        assert_eq!(data.load_status(), LoadStatus::Failed);
+        let data = shared();
+        load_guarded(&data, |_| false);
+        assert_eq!(data.load_status(), LoadStatus::Loading);
     }
 
     #[test]

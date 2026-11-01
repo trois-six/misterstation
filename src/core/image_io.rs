@@ -9,7 +9,21 @@
 //! Decoding uses the `image` crate: PNG, JPEG, GIF (first frame), BMP, WebP,
 //! TGA and ICO, the FreeImage formats themes and scraped media use.
 
-use image::{ImageError, ImageFormat};
+use image::{ImageError, ImageFormat, ImageReader, Limits};
+
+/// The most memory one decoded image may take, in bytes (decoder buffer
+/// and RGBA result alike).
+///
+/// ES bug fixed: FreeImage decodes any size, and a large image (a
+/// 10000x10000 scan is 400 MB of RGBA) exhausts the memory of a small
+/// board, where the kernel's OOM killer may pick Main_MiSTer or ES. Larger
+/// images fail to load like corrupt ones. 128 MiB (a 5800x5800 RGBA image)
+/// on 32-bit targets such as the DE10-Nano, the `image` crate's default
+/// 512 MiB elsewhere.
+#[cfg(target_pointer_width = "32")]
+pub const MAX_IMAGE_BYTES: u64 = 128 << 20;
+#[cfg(not(target_pointer_width = "32"))]
+pub const MAX_IMAGE_BYTES: u64 = 512 << 20;
 
 /// `ImageIO::loadFromMemoryRGBA32`: decodes `data` into straight-alpha RGBA
 /// bytes, rows bottom-up (FreeImage order). Returns the pixels, the width
@@ -28,7 +42,15 @@ pub fn load_from_memory_rgba32(data: &[u8]) -> (Vec<u8>, usize, usize) {
     };
 
     //file type is supported. load image
-    let image = match image::load_from_memory_with_format(data, format) {
+    let mut reader = ImageReader::with_format(std::io::Cursor::new(data), format);
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(MAX_IMAGE_BYTES);
+    reader.limits(limits);
+    let image = match reader.decode() {
+        Ok(image) if u64::from(image.width()) * u64::from(image.height()) * 4 > MAX_IMAGE_BYTES => {
+            log::error!("Error - Failed to load image from memory!");
+            return (Vec::new(), 0, 0);
+        }
         Ok(image) => image,
         Err(ImageError::Unsupported(_)) => {
             log::error!("Error - File type unsupported!");
@@ -134,6 +156,34 @@ mod tests {
         assert_eq!(load_from_memory_rgba32(&[]), (Vec::new(), 0, 0));
         let mut png = png_2x3();
         png.truncate(40);
+        assert_eq!(load_from_memory_rgba32(&png), (Vec::new(), 0, 0));
+    }
+
+    /// zlib's CRC-32 (PNG chunks).
+    fn crc32(data: &[u8]) -> u32 {
+        let mut crc = !0u32;
+        for &b in data {
+            crc ^= u32::from(b);
+            for _ in 0..8 {
+                crc = if crc & 1 != 0 {
+                    (crc >> 1) ^ 0xEDB8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        !crc
+    }
+
+    #[test]
+    fn images_above_the_memory_limit_are_rejected() {
+        // ES bug fixed: a 30000x30000 PNG (3.6 GB of RGBA) is not
+        // allocated; its header is patched, its data is a 2x3 image's
+        let mut png = png_2x3();
+        png[16..20].copy_from_slice(&30000u32.to_be_bytes());
+        png[20..24].copy_from_slice(&30000u32.to_be_bytes());
+        let crc = crc32(&png[12..29]);
+        png[29..33].copy_from_slice(&crc.to_be_bytes());
         assert_eq!(load_from_memory_rgba32(&png), (Vec::new(), 0, 0));
     }
 

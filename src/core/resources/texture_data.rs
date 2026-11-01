@@ -25,6 +25,10 @@ use crate::core::resources::resource_manager;
 /// `DPI`: the resolution nanosvg parses SVG units at.
 const DPI: f32 = 96.0;
 
+/// The largest SVG raster, in pixels (64 MiB of RGBA): far above any
+/// screen ES runs on, low enough to be allocated.
+pub(crate) const MAX_SVG_PIXELS: usize = 4096 * 4096;
+
 /// `TextureData::LoadStatus`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoadStatus {
@@ -188,9 +192,27 @@ impl TextureDataShared {
         LoadStatus::Loading
     }
 
+    /// Whether a size getter must `load()`: its size is unknown (`unknown`)
+    /// and loading has not failed yet.
+    ///
+    /// Deliberate difference: ES's getters call `load()` whenever the size
+    /// is 0, so a missing or corrupt image was read and decoded 5 times on
+    /// the main thread (`TextureResource` asks for the 4 sizes right after
+    /// the first load). A failed load is final (the loader never retries
+    /// it), so the getters don't retry either: same sizes, 1 load.
+    fn needs_load(&self, unknown: impl FnOnce(&Inner) -> bool) -> bool {
+        let inner = self.lock();
+        unknown(&inner) && !inner.load_failed
+    }
+
+    /// Marks the load as failed (a panic while loading).
+    pub(crate) fn set_load_failed(&self) {
+        self.lock().load_failed = true;
+    }
+
     /// `width`: loads the texture synchronously if its size is unknown.
     pub fn width(&self) -> usize {
-        if self.lock().width == 0 {
+        if self.needs_load(|inner| inner.width == 0) {
             self.load();
         }
         self.lock().width
@@ -198,7 +220,7 @@ impl TextureDataShared {
 
     /// `height`.
     pub fn height(&self) -> usize {
-        if self.lock().height == 0 {
+        if self.needs_load(|inner| inner.height == 0) {
             self.load();
         }
         self.lock().height
@@ -206,7 +228,7 @@ impl TextureDataShared {
 
     /// `sourceWidth`.
     pub fn source_width(&self) -> f32 {
-        if self.lock().source_width == 0.0 {
+        if self.needs_load(|inner| inner.source_width == 0.0) {
             self.load();
         }
         self.lock().source_width
@@ -214,7 +236,7 @@ impl TextureDataShared {
 
     /// `sourceHeight`.
     pub fn source_height(&self) -> f32 {
-        if self.lock().source_height == 0.0 {
+        if self.needs_load(|inner| inner.source_height == 0.0) {
             self.load();
         }
         self.lock().source_height
@@ -465,7 +487,15 @@ pub(crate) fn rasterize_svg(file_data: &[u8], source_height: f32) -> Option<SvgR
     let width = math::round(source_width) as usize;
     let height = math::round(source_height) as usize;
 
-    let mut pixels = vec![0u8; width * height * 4];
+    // ES bug fixed: ES allocates `mWidth * mHeight * 4` bytes whatever the
+    // size, so a huge `width`/`height` (or source size) overflowed the
+    // multiplication or exhausted the memory. Such an SVG is rejected like
+    // an unparsable one.
+    let pixel_count = width
+        .checked_mul(height)
+        .filter(|&count| count <= MAX_SVG_PIXELS)?;
+
+    let mut pixels = vec![0u8; pixel_count * 4];
 
     let scale = (height as f32 / svg_height).min(width as f32 / svg_width);
     if let Some(mut pixmap) =
@@ -628,6 +658,50 @@ mod tests {
         assert!(!t.load());
         assert_eq!(t.load_status(), LoadStatus::Failed);
         assert_eq!(t.get_vram_usage(), 0);
+    }
+
+    #[test]
+    fn size_getters_do_not_reload_a_failed_texture() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.png");
+        std::fs::write(&path, b"corrupt").unwrap();
+        let t = TextureData::new(false);
+        t.init_from_path(path.to_str().unwrap());
+        assert!(!t.load());
+        // Deliberate difference: ES's getters would read the file again
+        // (and decode it now)
+        std::fs::write(&path, png_1x1()).unwrap();
+        assert_eq!((t.width(), t.height()), (0, 0));
+        assert_eq!((t.source_width(), t.source_height()), (0.0, 0.0));
+        assert_eq!(t.load_status(), LoadStatus::Failed);
+
+        // a texture that never failed still loads from its getters
+        let t = TextureData::new(false);
+        t.init_from_path(path.to_str().unwrap());
+        assert_eq!((t.width(), t.height()), (1, 1));
+        assert_eq!(t.load_status(), LoadStatus::Loaded);
+    }
+
+    fn png_1x1() -> Vec<u8> {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::new(1, 1)
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
+        out.into_inner()
+    }
+
+    #[test]
+    fn huge_svgs_are_rejected() {
+        // ES bug fixed: ES allocated (or overflowed) width * height * 4
+        assert!(rasterize_svg(&svg("100000", "100000", None, ""), 0.0).is_none());
+        assert!(rasterize_svg(&svg("1e30", "1", None, ""), 0.0).is_none());
+        assert!(rasterize_svg(&svg("64", "32", None, ""), 1e30).is_none());
+        assert!(rasterize_svg(&svg("64", "32", None, ""), 5000.0).is_none());
+        // the largest accepted raster
+        let r = rasterize_svg(&svg("1", "1", None, ""), 4096.0).unwrap();
+        assert_eq!((r.width, r.height), (4096, 4096));
+        let t = TextureDataShared::default();
+        assert!(!t.init_svg_from_memory(&svg("100000", "100000", None, "")));
     }
 
     #[test]
