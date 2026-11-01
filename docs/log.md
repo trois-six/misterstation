@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Update**: [Batocera systems notes](/porting/batocera-systems.md): `resources/systems.tsv` is now authored for MiSTerStation (MIT); `LICENSES/Batocera-systems.txt` is removed.
 * **Update**: [Decisions](/research/decisions.md): ES's menu look; system manufacturer, year and hardware data authored independently.
 
 ## 2026-11-01
