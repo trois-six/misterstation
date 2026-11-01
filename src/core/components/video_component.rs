@@ -174,7 +174,7 @@ pub struct VideoBase {
 }
 
 impl VideoBase {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             base: GuiComponentBase::new(),
             video_width: 0,

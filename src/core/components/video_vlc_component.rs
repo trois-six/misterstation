@@ -777,9 +777,14 @@ impl VideoPlayer for VideoVlcComponent {
                 drop(context);
                 power_saver::resume();
             }));
+        } else if !self.media.is_null() {
+            // ES bug fixed: a parsed media without a video track gets no
+            // player, and ES never released it (one libVLC media leaked per
+            // such file shown).
+            // SAFETY: the media is live and owned by this component.
+            unsafe { libvlc_media_release(self.media) };
+            self.media = ptr::null_mut();
         }
-        // ES quirk: a parsed media without a video track (no player) is
-        // never released; it is leaked here too.
     }
 
     fn handle_looping(&mut self, v: &mut VideoBase) {
@@ -902,6 +907,34 @@ mod tests {
     #[cfg(feature = "vlc")]
     fn fixture(name: &str) -> String {
         format!("{}/tests/fixtures/video/{name}", env!("CARGO_MANIFEST_DIR"))
+    }
+
+    /// ES bug fixed: stopping releases a media that got no player (no
+    /// video track). Skipped when libVLC cannot start.
+    #[cfg(feature = "vlc")]
+    #[test]
+    fn stop_releases_a_media_without_player() {
+        let _env = TestEnv::new();
+        drop(VideoVlcComponent::new_component(""));
+        let vlc = VLC.load(Ordering::SeqCst);
+        if vlc.is_null() {
+            eprintln!("libVLC unavailable, skipped");
+            return;
+        }
+        let path = CString::new(fixture("green_64x48.avi")).unwrap();
+        let mut p = VideoVlcComponent {
+            // SAFETY: vlc is a live instance, path a valid C string.
+            media: unsafe { libvlc_media_new_path(vlc, path.as_ptr()) },
+            media_player: ptr::null_mut(),
+            context: None,
+            texture: None,
+            uploaded_frames: 0,
+            media_parsing: false,
+        };
+        assert!(!p.media.is_null());
+        let mut v = VideoBase::new();
+        p.stop_video(&mut v);
+        assert!(p.media.is_null());
     }
 
     /// Plays a real clip through libVLC (skipped when libVLC cannot start,
