@@ -165,8 +165,8 @@ impl GuiSystemEmulatorSettings {
     }
 }
 
-/// The value of the first emulator selected (`selectFirstItem` when the
-/// stored one is not offered).
+/// Adds AUTO, then the `(label, value)` choices, with `current` selected
+/// (AUTO when it is not offered: `selectFirstItem`).
 fn add_choices(list: &StringList, choices: &[(String, String)], current: &str) {
     let mut l = list.borrow_mut();
     let found = choices.iter().any(|(_, v)| v == current);

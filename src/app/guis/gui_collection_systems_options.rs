@@ -1167,10 +1167,11 @@ mod actions {
 
             view_controller::get().go_to_start();
             delete_guis_above_view_controller();
+            // (the collection manager's deinit takes its views out of the
+            // new view controller, as in Batocera)
             view_controller::deinit();
-            collection_system_manager::deinit();
-
             view_controller::init();
+            collection_system_manager::deinit();
             collection_system_manager::init();
             SystemData::load_config(true);
 

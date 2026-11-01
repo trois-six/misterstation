@@ -40,9 +40,10 @@
 //! (`custom_features::get`, cached), and one row per option is built;
 //! submenus are built when opened.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeSet;
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 
 use super::gui_emulator_settings::is_mister_mode;
 use super::gui_file_browser::FileTypes;
@@ -99,6 +100,19 @@ fn features_emulator(emulator: String, mister_mode: bool) -> String {
 /// hasEmulatorSelection()`): a game system with a choice of emulators,
 /// or options in the catalog.
 pub fn has_options(system: &SystemData) -> bool {
+    has_options_in(system, &Lookups::default())
+}
+
+/// What [`has_options`] reads at most once for many systems: the catalog,
+/// and whether this is a MiSTer.
+#[derive(Default)]
+struct Lookups {
+    catalog: OnceCell<Option<Arc<CustomFeatures>>>,
+    on_mister: OnceCell<bool>,
+}
+
+/// [`has_options`] with `lookups`.
+fn has_options_in(system: &SystemData, lookups: &Lookups) -> bool {
     if system.is_collection()
         || !system.is_game_system()
         || system.has_platform_id(PlatformId::PlatformIgnore)
@@ -108,19 +122,20 @@ pub fn has_options(system: &SystemData) -> bool {
     if system.has_emulator_selection() {
         return true;
     }
-    match custom_features::get() {
-        Some(catalog) => has_features(&catalog, system, is_mister_mode(system)),
-        // no catalog, no options (decision E4; Batocera shows its
-        // built-in RetroArch options)
-        None => false,
-    }
-}
+    // no catalog, no options (decision E4; Batocera shows its built-in
+    // RetroArch options)
+    let Some(catalog) = lookups.catalog.get_or_init(custom_features::get) else {
+        return false;
+    };
 
-/// `SystemData::hasFeatures()` on `catalog`.
-fn has_features(catalog: &CustomFeatures, system: &SystemData, mister_mode: bool) -> bool {
+    // `SystemData::hasFeatures()`
     let emulators = system.get_emulators();
     if emulators.is_empty() {
-        return mister_mode && catalog.has_features(system.get_name(), "mister", &[]);
+        return system.get_mister_spec().is_some()
+            && *lookups
+                .on_mister
+                .get_or_init(mister::framebuffer::is_mister)
+            && catalog.has_features(system.get_name(), "mister", &[]);
     }
     emulators.iter().any(|e| {
         let cores: Vec<&str> = e.cores.iter().map(|c| c.name.as_str()).collect();
@@ -130,9 +145,10 @@ fn has_features(catalog: &CustomFeatures, system: &SystemData, mister_mode: bool
 
 /// The systems PER SYSTEM ADVANCED CONFIGURATION lists.
 pub fn systems_with_options() -> Vec<SystemDataRef> {
+    let lookups = Lookups::default();
     system_data::system_vector()
         .into_iter()
-        .filter(|s| has_options(s))
+        .filter(|s| has_options_in(s, &lookups))
         .collect()
 }
 
