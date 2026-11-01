@@ -232,9 +232,13 @@ pub fn run_scraper_cmdline_io<R: BufRead, W: Write>(
         cin.read_int(&mut filter_choice);
         cin.ignore_one(); //skip the unconsumed newline
 
-        // ES quirk: once the stream has failed with an invalid value
-        // stored, this loops forever
         if !(FILTER_MISSING_IMAGES..=FILTER_ALL).contains(&filter_choice) {
+            // ES bug fixed: once the stream has failed (closed terminal)
+            // with an invalid value stored, ES loops forever; the question
+            // ends instead
+            if cin.fail {
+                break;
+            }
             continue;
         }
         break;
@@ -281,7 +285,10 @@ pub fn run_scraper_cmdline_io<R: BufRead, W: Write>(
             flush!();
             cin.getline(&mut sys_name);
 
-            if sys_name.is_empty() {
+            // ES bug fixed: a failed read (closed terminal) leaves a
+            // non-empty name untouched and ES loops forever; it ends the
+            // list instead
+            if sys_name.is_empty() || cin.fail {
                 break;
             }
 
@@ -570,6 +577,24 @@ mod tests {
                 "{HEADER}{FILTER}{PLATFORMS}{ENTER}{MANUAL}Scraping in automatic mode!\n{TAIL}"
             )
         );
+        // ES bug fixed: a closed terminal after an invalid number or a
+        // platform name ends the question (ES loops forever)
+        assert_eq!(
+            run("5\n"),
+            format!(
+                "{HEADER}{FILTER}{FILTER}{PLATFORMS}{ENTER}{MANUAL}Scraping in automatic mode!\n{TAIL}"
+            )
+        );
+        systems();
+        let list = "   \"nes\" (2 games)\n   \"snes\" (1 games)\n";
+        let chosen = "   \"nes\" (2 games)\n C \"snes\" (1 games)\n";
+        assert_eq!(
+            run("0\nn\nsnes"),
+            format!(
+                "{HEADER}{FILTER}{PLATFORMS}{ENTER}{list}{chosen}{MANUAL}Scraping in automatic mode!\n{TAIL}"
+            )
+        );
+        with_system_vector(Vec::clear);
         // the rest of the line after the number (but one character) is
         // the next answer
         assert_eq!(

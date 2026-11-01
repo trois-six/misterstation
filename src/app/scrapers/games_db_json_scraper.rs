@@ -358,8 +358,13 @@ fn process_game(
         let id = get_int_or_throw_key(game, "id")?.to_string();
         if boxart.get("data").has_member(&id) {
             let image = get_boxart_image(boxart.get("data").get(&id))?;
-            result.thumbnail_url = base_image_url_thumb + "/" + &image;
-            result.image_url = base_image_url_large + "/" + &image;
+            // ES bug fixed: an empty boxart list ("no image") gave the base
+            // URLs + "/", whose download fails: accepting the result failed
+            // (and stopped a batch scrape on an error box). No image now.
+            if !image.is_empty() {
+                result.thumbnail_url = base_image_url_thumb + "/" + &image;
+                result.image_url = base_image_url_large + "/" + &image;
+            }
         }
     }
 
@@ -633,15 +638,15 @@ mod tests {
         assert_eq!(base.get_status(), AsyncHandleStatus::Done);
         assert!(results.is_empty());
 
-        // ES quirk: an empty image list gives the base URLs; a players
-        // number that is not an int keeps the default
+        // ES bug fixed: an empty image list gives no image (ES: the base
+        // URLs); a players number that is not an int keeps the default
         let (_, results) = process(
             br#"{"data":{"games":[{"id":1,"game_title":"a","players":1.0}]},"include":{"boxart":{"base_url":{"thumb":"t","large":"l"},"data":{"1":[]}}}}"#,
         );
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].mdl.get("players"), "1");
-        assert_eq!(results[0].image_url, "l/");
-        assert_eq!(results[0].thumbnail_url, "t/");
+        assert_eq!(results[0].image_url, "");
+        assert_eq!(results[0].thumbnail_url, "");
     }
 
     #[test]
