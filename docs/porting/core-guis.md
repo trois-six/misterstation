@@ -4,7 +4,7 @@ title: Core GUIs (message box, text edit popup, device detection, input configur
 description: How ES's GuiMsgBox, GuiTextEditPopup, GuiDetectDevice and GuiInputConfig map to MiSTerStation's Rust modules, with the ownership design, preserved quirks and deliberate differences.
 tags: [porting, es-core, guis, input, es_input.cfg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:00:00Z }
 sources:
   - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp, title: GuiMsgBox.cpp }
   - { id: es-textedit-popup, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiTextEditPopup.cpp, title: GuiTextEditPopup.cpp }
@@ -13,6 +13,7 @@ sources:
   - { id: es-gui-component, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/GuiComponent.cpp, title: GuiComponent.cpp }
   - { id: core-input, resource: /porting/core-input.md, title: Core input porting notes }
   - { id: core-lists, resource: /porting/core-components-lists.md, title: Lists, grids, menus and editors porting notes }
+  - { id: batocera-notifications, resource: /porting/batocera-notifications.md, title: Batocera notifications, busy popup, UI-thread queue and splash screens }
 ---
 
 # Core GUIs: porting notes
@@ -117,6 +118,18 @@ Accessors used by tests and callers: `GuiMsgBox::{buttons, msg}`,
   first-run skip and the pick resume it. ESC cancels without calling the
   done callback[^es-detect].
 
+## Batocera additions
+
+Detailed in [the Batocera notifications notes](/porting/batocera-notifications.md)[^batocera-notifications]:
+
+* `app::guis::gui_loading::GuiLoading<T>` (Batocera's `GuiLoading.h`):
+  the "please wait" popup running a call on the shared background worker
+  (`run_in_background`, one thread while jobs are queued) and handing its
+  result to a callback on the UI thread; the call updates the text through
+  `GuiLoadingHandler::set_text`.
+* `GuiInfoPopup::new_notification`: Batocera's stacked toast, shown by
+  `window::display_notification_message` from any thread.
+
 ## Deliberate differences
 
 * `mSkipAxis` is uninitialized in ES; it starts `false`.
@@ -151,3 +164,4 @@ by a fake event source and a temporary home folder:
 [^es-inputconfig-gui]: GuiInputConfig.cpp
 [^es-detect]: GuiDetectDevice.cpp
 [^es-gui-component]: GuiComponent.cpp
+[^batocera-notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens

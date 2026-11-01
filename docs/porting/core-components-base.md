@@ -4,7 +4,7 @@ title: Base components, HelpStyle and Window
 description: How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
 tags: [porting, es-core, components, window, help, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:00:00Z }
 sources:
   - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
   - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
@@ -19,6 +19,7 @@ sources:
   - { id: es-help-style, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/HelpStyle.cpp, title: HelpStyle.cpp }
   - { id: es-window, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Window.cpp, title: Window.cpp }
   - { id: es-texture-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/TextureData.cpp, title: TextureData.cpp }
+  - { id: batocera-notifications, resource: /porting/batocera-notifications.md, title: Batocera notifications, busy popup, UI-thread queue and splash screens }
 ---
 
 # Base components, HelpStyle and Window: porting notes
@@ -121,6 +122,22 @@ without `window::init()` (tools, tests) calls
 * `mHelp` and `mBackgroundOverlay`, created in ES's constructor, are
   created on first use.
 
+### Batocera additions
+
+Detailed in [the Batocera notifications notes](/porting/batocera-notifications.md)[^batocera-notifications]:
+
+* `window::UiThread` (`ui_thread`, `post`, `post_for`,
+  `display_notification_message`, `create_async_notification`) for other
+  threads; `update` takes their work first, reading one atomic flag when
+  there is none.
+* Stacked toasts (`GuiInfoPopup::new_notification`) and progress cards
+  (`AsyncNotificationComponent`), updated after the screensaver and drawn
+  before it, holding the power saver only while they animate.
+* `render_loading_screen` becomes Batocera's splash (`core::splash`) when
+  the theme set has a `splash.xml` or `AlternateSplashScreen` is set, and
+  stays ES's otherwise; the launch splash (`set_custom_splash_screen`,
+  `render_splash_screen`, `close_splash_screen`); `reboot_required`.
+
 ## Deliberate differences
 
 | Item | ES | Rust | Why |
@@ -202,3 +219,4 @@ screen layout. `cargo build`, `cargo build --no-default-features`,
 [^es-help-style]: HelpStyle.cpp
 [^es-window]: Window.cpp
 [^es-texture-data]: TextureData.cpp
+[^batocera-notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
