@@ -1,10 +1,19 @@
-//! Port of `es-core/src/guis/GuiTextEditPopup.{h,cpp}`.
+//! Port of `es-core/src/guis/GuiTextEditPopup.{h,cpp}`, and the factory
+//! that makes Batocera's on-screen keyboard the text entry popup.
 //!
-//! A popup with a title, a single or multi-line [`TextEditComponent`] and
-//! OK / CANCEL buttons. OK calls the callback with the edited text, then
-//! closes the popup (`delete this`, here [`window::remove_gui`]).
+//! ES's popup ([`EsTextEditPopup`]) has a title, a single or multi-line
+//! [`TextEditComponent`] and OK / CANCEL buttons. OK calls the callback
+//! with the edited text, then closes the popup (`delete this`, here
+//! [`window::remove_gui`]).
+//!
+//! Callers build a [`GuiTextEditPopup`]: a factory that builds Batocera's
+//! on-screen keyboard ([`GuiTextEditPopupKeyboard`], Batocera's default
+//! text entry, feature P6) in its place, so every text entry gets it
+//! without changing its callers. Test builds start with ES's popup (see
+//! `set_use_keyboard`) so that the ES characterization tests of the
+//! callers keep driving ES's layout.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use crate::core::components::button_component::ButtonComponent;
@@ -17,17 +26,167 @@ use crate::core::components::text_edit_component::TextEditComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::math::Transform;
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font, font_size_large};
 use crate::core::utils::string_util;
 use crate::core::window;
 
+use super::gui_text_edit_popup_keyboard::GuiTextEditPopupKeyboard;
+
 /// `std::function<void(const std::string&)>`: receives the edited text.
 pub type OkCallback = Rc<dyn Fn(&str)>;
 
-/// `class GuiTextEditPopup`.
+thread_local! {
+    /// What [`GuiTextEditPopup`] builds: the on-screen keyboard (always,
+    /// in the application), or ES's popup.
+    static USE_KEYBOARD: Cell<bool> = const { Cell::new(!cfg!(test)) };
+}
+
+/// True when [`GuiTextEditPopup`] builds the on-screen keyboard.
+pub fn uses_keyboard() -> bool {
+    USE_KEYBOARD.with(Cell::get)
+}
+
+/// Makes [`GuiTextEditPopup`] build the on-screen keyboard (`true`) or
+/// ES's popup, on this thread. Test builds start with ES's popup.
+#[cfg(test)]
+pub(crate) fn set_use_keyboard(keyboard: bool) {
+    USE_KEYBOARD.with(|c| c.set(keyboard));
+}
+
+/// The text entry popup: Batocera's on-screen keyboard, or ES's popup
+/// (test builds, see the module docs).
 pub struct GuiTextEditPopup {
+    popup: Popup,
+}
+
+/// The popup a [`GuiTextEditPopup`] shows.
+enum Popup {
+    Es(EsTextEditPopup),
+    Keyboard(GuiTextEditPopupKeyboard),
+}
+
+impl GuiTextEditPopup {
+    /// `GuiTextEditPopup(window, title, initValue, okCallback, multiLine)`
+    /// with ES's default accept button text, "OK".
+    pub fn new(title: &str, init_value: &str, ok_callback: OkCallback, multi_line: bool) -> Self {
+        Self::new_ex(title, init_value, ok_callback, multi_line, "OK")
+    }
+
+    /// `GuiTextEditPopup(window, title, initValue, okCallback, multiLine,
+    /// acceptBtnText)`. The keyboard has no accept button text (its OK key
+    /// is an icon, as Batocera's).
+    pub fn new_ex(
+        title: &str,
+        init_value: &str,
+        ok_callback: OkCallback,
+        multi_line: bool,
+        accept_btn_text: &str,
+    ) -> Self {
+        let popup = if uses_keyboard() {
+            Popup::Keyboard(GuiTextEditPopupKeyboard::new(
+                title,
+                init_value,
+                ok_callback,
+                multi_line,
+            ))
+        } else {
+            Popup::Es(EsTextEditPopup::new_ex(
+                title,
+                init_value,
+                ok_callback,
+                multi_line,
+                accept_btn_text,
+            ))
+        };
+        Self { popup }
+    }
+
+    /// `mText`.
+    pub fn text(&self) -> &Rc<RefCell<TextEditComponent>> {
+        match &self.popup {
+            Popup::Es(p) => p.text(),
+            Popup::Keyboard(p) => p.text(),
+        }
+    }
+
+    /// `mMultiLine`.
+    pub fn is_multi_line(&self) -> bool {
+        match &self.popup {
+            Popup::Es(p) => p.is_multi_line(),
+            Popup::Keyboard(p) => p.is_multi_line(),
+        }
+    }
+
+    /// The on-screen keyboard, when it is the popup.
+    pub fn keyboard(&self) -> Option<&GuiTextEditPopupKeyboard> {
+        match &self.popup {
+            Popup::Keyboard(p) => Some(p),
+            Popup::Es(_) => None,
+        }
+    }
+
+    /// ES's popup, when it is the popup.
+    pub fn es(&self) -> Option<&EsTextEditPopup> {
+        match &self.popup {
+            Popup::Es(p) => Some(p),
+            Popup::Keyboard(_) => None,
+        }
+    }
+
+    fn inner(&self) -> &dyn GuiComponent {
+        match &self.popup {
+            Popup::Es(p) => p,
+            Popup::Keyboard(p) => p,
+        }
+    }
+
+    fn inner_mut(&mut self) -> &mut dyn GuiComponent {
+        match &mut self.popup {
+            Popup::Es(p) => p,
+            Popup::Keyboard(p) => p,
+        }
+    }
+}
+
+/// The popup is the component: same id, children, size and behavior.
+impl GuiComponent for GuiTextEditPopup {
+    fn base(&self) -> &GuiComponentBase {
+        self.inner().base()
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        self.inner_mut().base_mut()
+    }
+
+    fn text_input(&mut self, text: &str) {
+        self.inner_mut().text_input(text);
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        self.inner_mut().input(config, input)
+    }
+
+    fn update(&mut self, delta_time: i32) {
+        self.inner_mut().update(delta_time);
+    }
+
+    fn render(&mut self, parent_trans: &Transform) {
+        self.inner_mut().render(parent_trans);
+    }
+
+    fn on_size_changed(&mut self) {
+        self.inner_mut().on_size_changed();
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        self.inner_mut().get_help_prompts()
+    }
+}
+
+/// `class GuiTextEditPopup`: ES's popup.
+pub struct EsTextEditPopup {
     base: GuiComponentBase,
 
     background: Rc<RefCell<NinePatchComponent>>,
@@ -40,7 +199,7 @@ pub struct GuiTextEditPopup {
     multi_line: bool,
 }
 
-impl GuiTextEditPopup {
+impl EsTextEditPopup {
     /// `GuiTextEditPopup(window, title, initValue, okCallback, multiLine)`
     /// with ES's default accept button text, "OK".
     pub fn new(title: &str, init_value: &str, ok_callback: OkCallback, multi_line: bool) -> Self {
@@ -166,7 +325,7 @@ fn title_font_height(title: &Rc<RefCell<TextComponent>>) -> f32 {
         .map_or(0.0, |f| f.get_height(DEFAULT_LINE_SPACING))
 }
 
-impl GuiComponent for GuiTextEditPopup {
+impl GuiComponent for EsTextEditPopup {
     fn base(&self) -> &GuiComponentBase {
         &self.base
     }
@@ -346,7 +505,7 @@ mod tests {
         let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let log = Log::default();
-        let mut popup = GuiTextEditPopup::new_ex("rename", "x", callback(&log), false, "SAVE");
+        let mut popup = EsTextEditPopup::new_ex("rename", "x", callback(&log), false, "SAVE");
         assert!(!popup.is_multi_line());
         assert_eq!(popup.title.borrow().text(), "RENAME");
         let title_h = title_font_height(&popup.title);
@@ -383,7 +542,7 @@ mod tests {
         );
 
         // multi-line: six lines high, the cursor stays at the start
-        let popup = GuiTextEditPopup::new("notes", "abc", callback(&log), true);
+        let popup = EsTextEditPopup::new("notes", "abc", callback(&log), true);
         assert!(popup.is_multi_line());
         assert_eq!(popup.text().borrow().get_size().y, text_h * 6.0);
         assert_eq!(popup.text().borrow().cursor(), 0);
