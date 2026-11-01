@@ -1,24 +1,38 @@
 //! Port of `es-app/src/FileSorts.{h,cpp}` (`FileSorts`): the gamelist sort
-//! comparators and the table of sort types shown in the gamelist options.
+//! comparators and the table of sort types shown in the gamelist options,
+//! with Batocera's sorts and compare (`docs/porting/batocera-sort-filter.md`).
 //!
-//! The `compare_*` functions are ES's comparators, line by line. To sort,
+//! Batocera's behavior: names, genres, developers, publishers and systems
+//! compare case-insensitively with Batocera's Unicode case table
+//! ([`string_util::compare_ignore_case`]; ES upper-cased ASCII only), only
+//! the first word of a name is checked against the leading articles, and
+//! the table gains file creation date, game time, system + release year
+//! and release year + system, each sort with an id (remembered per system)
+//! and an icon.
+//!
+//! The `compare_*` functions are the comparators, line by line. To sort,
 //! [`FileData::sort`](crate::app::file_data::FileData::sort) computes each
 //! file's comparison key once ([`Comparator::key`]) instead of re-reading
-//! the metadata, upper-casing names and re-reading the settings on every
-//! comparison like ES: the keys are exactly what the comparators compare,
-//! so the order is the same, without allocations in the comparison loop.
+//! the metadata, folding names, re-reading the settings and (for the file
+//! creation date) calling `stat` twice on every comparison like ES and
+//! Batocera: the keys are exactly what the comparators compare, so the
+//! order is the same, without allocations or system calls in the
+//! comparison loop.
 //!
 //! The sort algorithm itself is a port of libstdc++'s `std::stable_sort`
 //! ([`stable_sort`]): `compareTimesPlayed` is not a strict weak ordering
 //! when games and folders are mixed (a folder compares equal to every
 //! game), and with such a comparator the result depends on the algorithm.
 
-use crate::app::file_data::FileData;
-use crate::app::meta_data::{GameMetadata, atoi};
+use std::cmp::Ordering;
+use std::os::unix::fs::MetadataExt;
+
+use crate::app::file_data::{FileData, FileDataRef};
+use crate::app::meta_data::{GameMetadata, MetaDataList, atoi};
 use crate::core::settings;
 use crate::core::utils::string_util;
 
-/// `FileData::ComparisonFunction`: one of ES's comparators (a C function
+/// `FileData::ComparisonFunction`: one of the comparators (a C function
 /// pointer in ES).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Comparator {
@@ -32,70 +46,244 @@ pub enum Comparator {
     Developer,
     Publisher,
     System,
+    // Batocera
+    FileCreationDate,
+    GameTime,
+    SystemReleaseYear,
+    ReleaseYearSystem,
 }
 
-/// `FileData::SortType`.
+/// `FileData::SortType`, with Batocera's id and icon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SortType {
+    /// Batocera's `FileSorts::SortId`, what `<system>.sort` stores.
+    pub id: u32,
     pub comparison_function: Comparator,
     pub ascending: bool,
     pub description: &'static str,
+    /// An icon-font glyph and a space, shown before the description in
+    /// Batocera's sort list.
+    pub icon: &'static str,
 }
 
 impl SortType {
     const fn new(
+        id: u32,
         comparison_function: Comparator,
         ascending: bool,
         description: &'static str,
+        icon: &'static str,
     ) -> Self {
         Self {
+            id,
             comparison_function,
             ascending,
             description,
+            icon,
         }
     }
 }
 
-/// `FileSorts::SortTypes` (`typesArr`).
-pub const SORT_TYPES: [SortType; 20] = [
-    SortType::new(Comparator::Name, true, "name, ascending"),
-    SortType::new(Comparator::Name, false, "name, descending"),
-    SortType::new(Comparator::Rating, true, "rating, ascending"),
-    SortType::new(Comparator::Rating, false, "rating, descending"),
-    SortType::new(Comparator::TimesPlayed, true, "times played, ascending"),
-    SortType::new(Comparator::TimesPlayed, false, "times played, descending"),
-    SortType::new(Comparator::LastPlayed, true, "last played, ascending"),
-    SortType::new(Comparator::LastPlayed, false, "last played, descending"),
-    SortType::new(Comparator::NumPlayers, true, "number players, ascending"),
-    SortType::new(Comparator::NumPlayers, false, "number players, descending"),
-    SortType::new(Comparator::ReleaseDate, true, "release date, ascending"),
-    SortType::new(Comparator::ReleaseDate, false, "release date, descending"),
-    SortType::new(Comparator::Genre, true, "genre, ascending"),
-    SortType::new(Comparator::Genre, false, "genre, descending"),
-    SortType::new(Comparator::Developer, true, "developer, ascending"),
-    SortType::new(Comparator::Developer, false, "developer, descending"),
-    SortType::new(Comparator::Publisher, true, "publisher, ascending"),
-    SortType::new(Comparator::Publisher, false, "publisher, descending"),
-    SortType::new(Comparator::System, true, "system, ascending"),
-    SortType::new(Comparator::System, false, "system, descending"),
+/// Batocera's `FileSorts::SortId` values.
+pub mod sort_id {
+    pub const FILENAME_ASCENDING: u32 = 0;
+    pub const FILENAME_DESCENDING: u32 = 1;
+    pub const RATING_ASCENDING: u32 = 2;
+    pub const RATING_DESCENDING: u32 = 3;
+    pub const TIMESPLAYED_ASCENDING: u32 = 4;
+    pub const TIMESPLAYED_DESCENDING: u32 = 5;
+    pub const LASTPLAYED_ASCENDING: u32 = 6;
+    pub const LASTPLAYED_DESCENDING: u32 = 7;
+    pub const NUMBERPLAYERS_ASCENDING: u32 = 8;
+    pub const NUMBERPLAYERS_DESCENDING: u32 = 9;
+    pub const RELEASEDATE_ASCENDING: u32 = 10;
+    pub const RELEASEDATE_DESCENDING: u32 = 11;
+    pub const GENRE_ASCENDING: u32 = 12;
+    pub const GENRE_DESCENDING: u32 = 13;
+    pub const DEVELOPER_ASCENDING: u32 = 14;
+    pub const DEVELOPER_DESCENDING: u32 = 15;
+    pub const PUBLISHER_ASCENDING: u32 = 16;
+    pub const PUBLISHER_DESCENDING: u32 = 17;
+    pub const SYSTEM_ASCENDING: u32 = 18;
+    pub const SYSTEM_DESCENDING: u32 = 19;
+    pub const FILECREATION_DATE_ASCENDING: u32 = 20;
+    pub const FILECREATION_DATE_DESCENDING: u32 = 21;
+    pub const GAMETIME_ASCENDING: u32 = 22;
+    pub const GAMETIME_DESCENDING: u32 = 23;
+    pub const SYSTEM_RELEASEDATE_ASCENDING: u32 = 24;
+    pub const SYSTEM_RELEASEDATE_DESCENDING: u32 = 25;
+    pub const RELEASEDATE_SYSTEM_ASCENDING: u32 = 26;
+    pub const RELEASEDATE_SYSTEM_DESCENDING: u32 = 27;
+}
+
+use sort_id::*;
+
+// Batocera's icons (FontAwesome code points)
+const ICON_ALPHA_ASC: &str = "\u{F15D} ";
+const ICON_ALPHA_DESC: &str = "\u{F15E} ";
+const ICON_RATING_ASC: &str = "\u{F165} ";
+const ICON_RATING_DESC: &str = "\u{F164} ";
+const ICON_ASC: &str = "\u{F160} ";
+const ICON_DESC: &str = "\u{F161} ";
+const ICON_NUMERIC_ASC: &str = "\u{F162} ";
+const ICON_NUMERIC_DESC: &str = "\u{F163} ";
+
+/// Batocera's `FileSorts::getSortTypes()`: ES's table (ES's descriptions),
+/// then Batocera's sorts, in id order.
+#[rustfmt::skip]
+pub const ALL_SORT_TYPES: [SortType; 28] = [
+    SortType::new(FILENAME_ASCENDING, Comparator::Name, true, "name, ascending", ICON_ALPHA_ASC),
+    SortType::new(FILENAME_DESCENDING, Comparator::Name, false, "name, descending", ICON_ALPHA_DESC),
+    SortType::new(RATING_ASCENDING, Comparator::Rating, true, "rating, ascending", ICON_RATING_ASC),
+    SortType::new(RATING_DESCENDING, Comparator::Rating, false, "rating, descending", ICON_RATING_DESC),
+    SortType::new(TIMESPLAYED_ASCENDING, Comparator::TimesPlayed, true, "times played, ascending", ICON_ASC),
+    SortType::new(TIMESPLAYED_DESCENDING, Comparator::TimesPlayed, false, "times played, descending", ICON_DESC),
+    SortType::new(LASTPLAYED_ASCENDING, Comparator::LastPlayed, true, "last played, ascending", ICON_ASC),
+    SortType::new(LASTPLAYED_DESCENDING, Comparator::LastPlayed, false, "last played, descending", ICON_DESC),
+    SortType::new(NUMBERPLAYERS_ASCENDING, Comparator::NumPlayers, true, "number players, ascending", ICON_NUMERIC_ASC),
+    SortType::new(NUMBERPLAYERS_DESCENDING, Comparator::NumPlayers, false, "number players, descending", ICON_NUMERIC_DESC),
+    SortType::new(RELEASEDATE_ASCENDING, Comparator::ReleaseDate, true, "release date, ascending", ICON_ASC),
+    SortType::new(RELEASEDATE_DESCENDING, Comparator::ReleaseDate, false, "release date, descending", ICON_DESC),
+    SortType::new(GENRE_ASCENDING, Comparator::Genre, true, "genre, ascending", ICON_ALPHA_ASC),
+    SortType::new(GENRE_DESCENDING, Comparator::Genre, false, "genre, descending", ICON_ALPHA_DESC),
+    SortType::new(DEVELOPER_ASCENDING, Comparator::Developer, true, "developer, ascending", ICON_ALPHA_ASC),
+    SortType::new(DEVELOPER_DESCENDING, Comparator::Developer, false, "developer, descending", ICON_ALPHA_DESC),
+    SortType::new(PUBLISHER_ASCENDING, Comparator::Publisher, true, "publisher, ascending", ICON_ALPHA_ASC),
+    SortType::new(PUBLISHER_DESCENDING, Comparator::Publisher, false, "publisher, descending", ICON_ALPHA_DESC),
+    SortType::new(SYSTEM_ASCENDING, Comparator::System, true, "system, ascending", ICON_ALPHA_ASC),
+    SortType::new(SYSTEM_DESCENDING, Comparator::System, false, "system, descending", ICON_ALPHA_DESC),
+    SortType::new(FILECREATION_DATE_ASCENDING, Comparator::FileCreationDate, true, "file creation date, ascending", ICON_ASC),
+    SortType::new(FILECREATION_DATE_DESCENDING, Comparator::FileCreationDate, false, "file creation date, descending", ICON_DESC),
+    SortType::new(GAMETIME_ASCENDING, Comparator::GameTime, true, "game time, ascending", ICON_ASC),
+    SortType::new(GAMETIME_DESCENDING, Comparator::GameTime, false, "game time, descending", ICON_DESC),
+    SortType::new(SYSTEM_RELEASEDATE_ASCENDING, Comparator::SystemReleaseYear, true, "system, release year, ascending", ICON_ASC),
+    SortType::new(SYSTEM_RELEASEDATE_DESCENDING, Comparator::SystemReleaseYear, false, "system, release year, descending", ICON_DESC),
+    SortType::new(RELEASEDATE_SYSTEM_ASCENDING, Comparator::ReleaseYearSystem, true, "release year, system, ascending", ICON_ASC),
+    SortType::new(RELEASEDATE_SYSTEM_DESCENDING, Comparator::ReleaseYearSystem, false, "release year, system, descending", ICON_DESC),
 ];
+
+/// The number of ES's sort types, the first of [`ALL_SORT_TYPES`].
+pub const ES_SORT_TYPE_COUNT: usize = 20;
+
+/// `FileSorts::SortTypes` (`typesArr`): ES's 20 sort types, the ones the
+/// reference ES knows.
+pub const SORT_TYPES: [SortType; ES_SORT_TYPE_COUNT] = {
+    let mut types = [ALL_SORT_TYPES[0]; ES_SORT_TYPE_COUNT];
+    let mut i = 0;
+    while i < ES_SORT_TYPE_COUNT {
+        types[i] = ALL_SORT_TYPES[i];
+        i += 1;
+    }
+    types
+};
+
+/// Batocera's `FileSorts::getSortTypes()`: every sort type, ES's then
+/// Batocera's.
+pub fn get_sort_types() -> &'static [SortType] {
+    &ALL_SORT_TYPES
+}
+
+/// Batocera's `FileSorts::getSortType(sortId)`: the sort type with this
+/// id, the first one (name, ascending) if none.
+pub fn get_sort_type(sort_id: u32) -> SortType {
+    ALL_SORT_TYPES
+        .iter()
+        .find(|s| s.id == sort_id)
+        .copied()
+        .unwrap_or(ALL_SORT_TYPES[0])
+}
+
+/// The `<system>.sort` setting: the sort a system's game list uses,
+/// remembered across restarts (Batocera's `SystemData::getSortId`).
+fn sort_setting(system_name: &str) -> String {
+    format!("{system_name}.sort")
+}
+
+/// Batocera's `SystemData::getSortId()`: the id of the sort remembered for
+/// this system (`<system>.sort`), 0 (name, ascending) when none.
+///
+/// Batocera bug fixed: an id equal to the number of sorts passed
+/// Batocera's `> size()` check and `getSortTypes().at()` threw; any id
+/// that is not a sort gives 0.
+pub fn get_system_sort_id(system_name: &str) -> u32 {
+    let id = settings::get_int_or(&sort_setting(system_name), 0);
+    match u32::try_from(id) {
+        Ok(id) if (id as usize) < ALL_SORT_TYPES.len() => id,
+        _ => 0,
+    }
+}
+
+/// Batocera's `SystemData::setSortId(sortId)`: remembers the sort of this
+/// system's game list; the setting is removed when it is the default
+/// (name, ascending), so unused systems add nothing to `es_settings.cfg`.
+/// The caller saves the settings (as Batocera's gamelist options do).
+pub fn set_system_sort_id(system_name: &str, sort_id: u32) {
+    let id = i32::try_from(sort_id).unwrap_or(0);
+    settings::set_int_unless_default(&sort_setting(system_name), id, 0);
+}
+
+/// The sort type remembered for this system (see [`get_system_sort_id`]).
+pub fn get_system_sort_type(system_name: &str) -> SortType {
+    get_sort_type(get_system_sort_id(system_name))
+}
 
 //returns if file1 should come before file2
 /// `compareName`.
 pub fn compare_name(file1: &FileData, file2: &FileData) -> bool {
     // we compare the actual metadata name, as collection files have the system appended which messes up the order
-    let mut name1 = string_util::to_upper(file1.metadata.borrow().get("sortname"));
-    let mut name2 = string_util::to_upper(file2.metadata.borrow().get("sortname"));
-    if name1.is_empty() {
-        name1 = string_util::to_upper(file1.metadata.borrow().get("name"));
-    }
-    if name2.is_empty() {
-        name2 = string_util::to_upper(file2.metadata.borrow().get("name"));
+    let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
+    let name1 = sort_name(&md1);
+    let name2 = sort_name(&md2);
+
+    if let Some(articles) = leading_articles() {
+        let name1a = strip_leading_article(name1, &articles);
+        let name2a = strip_leading_article(name2, &articles);
+
+        return string_util::compare_ignore_case(name1a, name2a) == Ordering::Less;
     }
 
-    ignore_leading_articles(&mut name1, &mut name2);
+    string_util::compare_ignore_case(name1, name2) == Ordering::Less
+}
 
-    name1 < name2
+/// `FileData::getSortName()`: the sort name, else the name.
+///
+/// Batocera bug fixed: Batocera falls back to the virtual `getName()`,
+/// which for a collection entry has its parenthesis removed and the
+/// system appended, the very thing ES's comment above avoids; the
+/// metadata name is used, as in ES.
+fn sort_name(md: &MetaDataList) -> &str {
+    // Try to get sortname first to get precedence over (scraped) name
+    let sort_name = md.get("sortname");
+    // If empty, fallback to the standard display name
+    if sort_name.is_empty() {
+        md.get("name")
+    } else {
+        sort_name
+    }
+}
+
+/// `stripLeadingArticle(string, articles)`: `string` without its first
+/// word when that word is one of the articles (compared
+/// case-insensitively), trimmed; unchanged otherwise. Borrowed, no
+/// allocation.
+///
+/// ES bug fixed by Batocera's design: ES removed an article found at the
+/// start everywhere in the name ("An American Tail" sorted as
+/// "AMERICTAIL") and tried the next articles on the result.
+pub fn strip_leading_article<'a>(string: &'a str, articles: &[String]) -> &'a str {
+    let candidate = string_util::trim_whitespace(string);
+    let Some(index) = candidate.find([' ', '\t', '\r', '\n']) else {
+        return string;
+    };
+    let maybe_article = &candidate[..index];
+    for article in articles {
+        if string_util::compare_ignore_case(article, maybe_article) == Ordering::Equal {
+            // Batocera cuts `article.length()` bytes: the same as the
+            // word's length unless a folded letter changes its UTF-8 size
+            return string_util::trim_whitespace(&candidate[index..]);
+        }
+    }
+    string
 }
 
 /// `compareRating`.
@@ -114,6 +302,22 @@ pub fn compare_times_played(file1: &FileData, file2: &FileData) -> bool {
     false
 }
 
+/// `compareGameTime` (Batocera): the total play time of games.
+pub fn compare_game_time(file1: &FileData, file2: &FileData) -> bool {
+    //only games have playcount metadata
+    let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
+    if md1.get_type() == GameMetadata && md2.get_type() == GameMetadata {
+        return game_time(&md1) < game_time(&md2);
+    }
+
+    false
+}
+
+/// `getInt(MetaDataId::GameTime)`.
+fn game_time(md: &MetaDataList) -> i32 {
+    atoi(md.get_opt("gametime").unwrap_or(""))
+}
+
 /// `compareLastPlayed`.
 pub fn compare_last_played(file1: &FileData, file2: &FileData) -> bool {
     // since it's stored as an ISO string (YYYYMMDDTHHMMSS), we can compare as a string
@@ -127,13 +331,65 @@ pub fn compare_last_played(file1: &FileData, file2: &FileData) -> bool {
 
 /// `metadata.get("lastplayed")`, `""` for folders (see
 /// [`compare_last_played`]).
-fn last_played(md: &crate::app::meta_data::MetaDataList) -> &str {
+fn last_played(md: &MetaDataList) -> &str {
     md.get_opt("lastplayed").unwrap_or("")
 }
 
 /// `compareNumPlayers`.
 pub fn compare_num_players(file1: &FileData, file2: &FileData) -> bool {
     file1.metadata.borrow().get_int("players") < file2.metadata.borrow().get_int("players")
+}
+
+/// `get(MetaDataId::ReleaseDate).substr(0, 4)`: the release year, bytes.
+fn release_year(md: &MetaDataList) -> &[u8] {
+    let date = md.get("releasedate").as_bytes();
+    &date[..date.len().min(4)]
+}
+
+/// `compareSystemReleaseYear` (Batocera): by system, then release year,
+/// then name.
+///
+/// Batocera quirk kept: the systems are tested for equality exactly but
+/// ordered case-insensitively.
+pub fn compare_system_release_year(file1: &FileData, file2: &FileData) -> bool {
+    let system1 = file1.get_system_name();
+    let system2 = file2.get_system_name();
+
+    if system1 == system2 {
+        let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
+        let year1 = release_year(&md1);
+        let year2 = release_year(&md2);
+
+        if year1 == year2 {
+            return string_util::compare_ignore_case(md1.get("name"), md2.get("name"))
+                == Ordering::Less;
+        }
+
+        return year1 < year2;
+    }
+    string_util::compare_ignore_case(&system1, &system2) == Ordering::Less
+}
+
+/// `compareReleaseYearSystem` (Batocera): by release year, then system,
+/// then name.
+pub fn compare_release_year_system(file1: &FileData, file2: &FileData) -> bool {
+    let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
+    let year1 = release_year(&md1);
+    let year2 = release_year(&md2);
+
+    if year1 == year2 {
+        let system1 = file1.get_system_name();
+        let system2 = file2.get_system_name();
+
+        if system1 == system2 {
+            return string_util::compare_ignore_case(md1.get("name"), md2.get("name"))
+                == Ordering::Less;
+        }
+
+        return string_util::compare_ignore_case(&system1, &system2) == Ordering::Less;
+    }
+
+    year1 < year2
 }
 
 /// `compareReleaseDate`.
@@ -143,47 +399,61 @@ pub fn compare_release_date(file1: &FileData, file2: &FileData) -> bool {
     file1.metadata.borrow().get("releasedate") < file2.metadata.borrow().get("releasedate")
 }
 
+/// `compareFileCreationDate` (Batocera): by the files' `st_ctime`.
+///
+/// Batocera calls `stat` on both files at every comparison ("As this sort
+/// mode is rarely used, don't care about storing date, always ask the file
+/// system"); [`Comparator::key`] reads the date once per file instead.
+/// Batocera compares the local-time ISO strings of the dates; the seconds
+/// compare the same, except across a daylight saving time change.
+pub fn compare_file_creation_date(file1: &FileData, file2: &FileData) -> bool {
+    file_creation_date(file1.get_path()) < file_creation_date(file2.get_path())
+}
+
+/// `getFileCreationDate(path)`: `st_ctime`, the oldest date when `stat`
+/// fails (Batocera's empty `DateTime`).
+fn file_creation_date(path: &str) -> i64 {
+    std::fs::metadata(path).map_or(i64::MIN, |m| m.ctime())
+}
+
 /// `compareGenre`.
 pub fn compare_genre(file1: &FileData, file2: &FileData) -> bool {
-    let genre1 = string_util::to_upper(file1.metadata.borrow().get("genre"));
-    let genre2 = string_util::to_upper(file2.metadata.borrow().get("genre"));
-    genre1 < genre2
+    let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
+    string_util::compare_ignore_case(md1.get("genre"), md2.get("genre")) == Ordering::Less
 }
 
 /// `compareDeveloper`.
 pub fn compare_developer(file1: &FileData, file2: &FileData) -> bool {
-    let developer1 = string_util::to_upper(file1.metadata.borrow().get("developer"));
-    let developer2 = string_util::to_upper(file2.metadata.borrow().get("developer"));
-    developer1 < developer2
+    let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
+    string_util::compare_ignore_case(md1.get("developer"), md2.get("developer")) == Ordering::Less
 }
 
 /// `comparePublisher`.
 pub fn compare_publisher(file1: &FileData, file2: &FileData) -> bool {
-    let publisher1 = string_util::to_upper(file1.metadata.borrow().get("publisher"));
-    let publisher2 = string_util::to_upper(file2.metadata.borrow().get("publisher"));
-    publisher1 < publisher2
+    let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
+    string_util::compare_ignore_case(md1.get("publisher"), md2.get("publisher")) == Ordering::Less
 }
 
 /// `compareSystem`.
 pub fn compare_system(file1: &FileData, file2: &FileData) -> bool {
-    let system1 = string_util::to_upper(&file1.get_system_name());
-    let system2 = string_util::to_upper(&file2.get_system_name());
-    system1 < system2
+    let system1 = file1.get_system_name();
+    let system2 = file2.get_system_name();
+    string_util::compare_ignore_case(&system1, &system2) == Ordering::Less
 }
 
-/// The leading articles to strip (`" "`-terminated, upper case), when
-/// `IgnoreLeadingArticles` is set.
+/// The leading articles to ignore when `IgnoreLeadingArticles` is set:
+/// ES's `LeadingArticles` setting (`a,an,the` by default), trimmed.
+///
+/// Batocera reads a translated `"A,AN,THE"` instead; the ES setting keeps
+/// `es_settings.cfg` compatible and has the same default.
 fn leading_articles() -> Option<Vec<String>> {
     if settings::get_bool("IgnoreLeadingArticles") {
-        let articles = string_util::delimited_string_to_vector(
-            &settings::get_string("LeadingArticles"),
-            ",",
-            false,
-        );
+        let articles = settings::get_string("LeadingArticles");
         Some(
-            articles
-                .iter()
-                .map(|a| string_util::to_upper(a) + " ")
+            string_util::split_entries(&articles, ',', true)
+                .map(string_util::trim_whitespace)
+                .filter(|a| !a.is_empty())
+                .map(str::to_owned)
                 .collect(),
         )
     } else {
@@ -191,39 +461,57 @@ fn leading_articles() -> Option<Vec<String>> {
     }
 }
 
-/// The per-name half of `ignoreLeadingArticles`.
-///
-/// ES quirk: an article found at the start is then removed everywhere in
-/// the name (`replace`), and the articles are tried in turn on the result.
-fn strip_leading_articles(name: &mut String, articles: &[String]) {
-    for article in articles {
-        if string_util::starts_with(&string_util::to_upper(name), article) {
-            *name = string_util::replace(&string_util::to_upper(name), article, "");
-        }
-    }
-}
-
-/// `ignoreLeadingArticles`: if the option is enabled, ignore leading
-/// articles by temporarily modifying the name prior to sorting (articles
-/// are defined within the settings config file).
-pub fn ignore_leading_articles(name1: &mut String, name2: &mut String) {
-    if let Some(articles) = leading_articles() {
-        strip_leading_articles(name1, &articles);
-        strip_leading_articles(name2, &articles);
-    }
-}
-
-/// What a comparator compares, computed once per file for a sort.
+/// What a comparator compares, computed once per file for a sort. Strings
+/// are folded with [`string_util::to_upper_unicode`], so comparing them
+/// bytewise is [`string_util::compare_ignore_case`].
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SortKey {
     Str(String),
     Float(f32),
     Int(i32),
-    /// `playcount` of games, `None` for folders (never ordered).
+    /// `playcount` / `gametime` of games, `None` for folders (never
+    /// ordered).
     TimesPlayed(Option<i32>),
+    /// `st_ctime`.
+    Time(i64),
+    /// [`Comparator::SystemReleaseYear`].
+    SystemYear(Box<SystemYearKey>),
+    /// [`Comparator::ReleaseYearSystem`].
+    YearSystem(Box<SystemYearKey>),
 }
 
-/// Settings a sort reads once (ES reads them on every comparison).
+/// The values the system / release year sorts compare.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct SystemYearKey {
+    system: String,
+    folded_system: String,
+    year: [u8; 4],
+    year_len: u8,
+    folded_name: String,
+}
+
+impl SystemYearKey {
+    fn new(file: &FileData, md: &MetaDataList) -> Self {
+        let system = file.get_system_name();
+        let year_bytes = release_year(md);
+        let mut year = [0; 4];
+        year[..year_bytes.len()].copy_from_slice(year_bytes);
+        Self {
+            folded_system: string_util::to_upper_unicode(&system),
+            system,
+            year,
+            year_len: year_bytes.len() as u8,
+            folded_name: string_util::to_upper_unicode(md.get("name")),
+        }
+    }
+
+    fn year(&self) -> &[u8] {
+        &self.year[..usize::from(self.year_len)]
+    }
+}
+
+/// Settings a sort reads once (ES and Batocera read them on every
+/// comparison).
 pub(crate) struct SortContext {
     articles: Option<Vec<String>>,
 }
@@ -250,37 +538,48 @@ impl Comparator {
             Comparator::Developer => compare_developer(file1, file2),
             Comparator::Publisher => compare_publisher(file1, file2),
             Comparator::System => compare_system(file1, file2),
+            Comparator::FileCreationDate => compare_file_creation_date(file1, file2),
+            Comparator::GameTime => compare_game_time(file1, file2),
+            Comparator::SystemReleaseYear => compare_system_release_year(file1, file2),
+            Comparator::ReleaseYearSystem => compare_release_year_system(file1, file2),
         }
     }
 
     /// The value this comparator compares for `file`.
     pub(crate) fn key(self, file: &FileData, ctx: &SortContext) -> SortKey {
         let md = file.metadata.borrow();
-        let upper = |k: &str| SortKey::Str(string_util::to_upper(md.get(k)));
+        let folded = |k: &str| SortKey::Str(string_util::to_upper_unicode(md.get(k)));
         match self {
             Comparator::Name => {
-                let mut name = string_util::to_upper(md.get("sortname"));
-                if name.is_empty() {
-                    name = string_util::to_upper(md.get("name"));
-                }
+                let mut name = sort_name(&md);
                 if let Some(articles) = &ctx.articles {
-                    strip_leading_articles(&mut name, articles);
+                    name = strip_leading_article(name, articles);
                 }
-                SortKey::Str(name)
+                SortKey::Str(string_util::to_upper_unicode(name))
             }
             Comparator::Rating => SortKey::Float(md.get_float("rating")),
             Comparator::TimesPlayed => SortKey::TimesPlayed(
                 (md.get_type() == GameMetadata).then(|| atoi(md.get("playcount"))),
             ),
+            Comparator::GameTime => {
+                SortKey::TimesPlayed((md.get_type() == GameMetadata).then(|| game_time(&md)))
+            }
             Comparator::LastPlayed => SortKey::Str(last_played(&md).to_owned()),
             Comparator::NumPlayers => SortKey::Int(md.get_int("players")),
             Comparator::ReleaseDate => SortKey::Str(md.get("releasedate").to_owned()),
-            Comparator::Genre => upper("genre"),
-            Comparator::Developer => upper("developer"),
-            Comparator::Publisher => upper("publisher"),
+            Comparator::Genre => folded("genre"),
+            Comparator::Developer => folded("developer"),
+            Comparator::Publisher => folded("publisher"),
             Comparator::System => {
                 drop(md);
-                SortKey::Str(string_util::to_upper(&file.get_system_name()))
+                SortKey::Str(string_util::to_upper_unicode(&file.get_system_name()))
+            }
+            Comparator::FileCreationDate => SortKey::Time(file_creation_date(file.get_path())),
+            Comparator::SystemReleaseYear => {
+                SortKey::SystemYear(Box::new(SystemYearKey::new(file, &md)))
+            }
+            Comparator::ReleaseYearSystem => {
+                SortKey::YearSystem(Box::new(SystemYearKey::new(file, &md)))
             }
         }
     }
@@ -293,8 +592,53 @@ pub(crate) fn key_less(a: &SortKey, b: &SortKey) -> bool {
         (SortKey::Float(a), SortKey::Float(b)) => a < b,
         (SortKey::Int(a), SortKey::Int(b)) => a < b,
         (SortKey::TimesPlayed(Some(a)), SortKey::TimesPlayed(Some(b))) => a < b,
+        (SortKey::Time(a), SortKey::Time(b)) => a < b,
+        (SortKey::SystemYear(a), SortKey::SystemYear(b)) => {
+            if a.system == b.system {
+                if a.year() == b.year() {
+                    return a.folded_name < b.folded_name;
+                }
+                return a.year() < b.year();
+            }
+            a.folded_system < b.folded_system
+        }
+        (SortKey::YearSystem(a), SortKey::YearSystem(b)) => {
+            if a.year() == b.year() {
+                if a.system == b.system {
+                    return a.folded_name < b.folded_name;
+                }
+                return a.folded_system < b.folded_system;
+            }
+            a.year() < b.year()
+        }
         _ => false,
     }
+}
+
+/// The relevance order of Batocera's search results
+/// (`FolderData::getChildrenListToDisplay` with a relevance text filter):
+/// by score (lower first, see
+/// [`FileFilterIndex::show_file_score`](crate::app::file_filter_index::FileFilterIndex::show_file_score)),
+/// then by the sort's comparator, always ascending (Batocera ignores
+/// `ascending` here). `scores[i]` is the score of `files[i]`.
+///
+/// Batocera uses `std::sort`, which leaves the order of equal elements
+/// unspecified; this sort is stable. Keys are computed once per file.
+pub fn sort_by_relevance(files: &mut Vec<FileDataRef>, scores: &[i32], sort_type: &SortType) {
+    debug_assert_eq!(files.len(), scores.len());
+    let ctx = SortContext::new();
+    let comparator = sort_type.comparison_function;
+    let keys: Vec<SortKey> = files.iter().map(|f| comparator.key(f, &ctx)).collect();
+    let mut order: Vec<u32> = (0..files.len() as u32).collect();
+    stable_sort(&mut order, &mut |&a, &b| {
+        let (a, b) = (a as usize, b as usize);
+        if scores[a] != scores[b] {
+            return scores[a] < scores[b];
+        }
+        key_less(&keys[a], &keys[b])
+    });
+    let sorted: Vec<FileDataRef> = order.iter().map(|&i| files[i as usize].clone()).collect();
+    *files = sorted;
 }
 
 // libstdc++ std::stable_sort ---------------------------------------------
@@ -529,21 +873,280 @@ mod tests {
         assert!(SORT_TYPES[0].ascending);
         assert_eq!(SORT_TYPES[19].comparison_function, Comparator::System);
         assert!(!SORT_TYPES[19].ascending);
+        assert_eq!(SORT_TYPES[..], ALL_SORT_TYPES[..ES_SORT_TYPE_COUNT]);
+
+        // Batocera's table: ids in order, ascending then descending
+        assert_eq!(get_sort_types().len(), 28);
+        for (i, sort) in get_sort_types().iter().enumerate() {
+            assert_eq!(sort.id as usize, i);
+            assert_eq!(sort.ascending, i % 2 == 0, "{}", sort.description);
+            assert!(sort.icon.ends_with(' '));
+        }
+        assert_eq!(
+            get_sort_type(sort_id::GAMETIME_DESCENDING).description,
+            "game time, descending"
+        );
+        assert_eq!(
+            get_sort_type(sort_id::RELEASEDATE_SYSTEM_ASCENDING).comparison_function,
+            Comparator::ReleaseYearSystem
+        );
+        assert_eq!(get_sort_type(28), ALL_SORT_TYPES[0]);
     }
 
     #[test]
-    fn articles_quirk() {
-        let articles = vec!["THE ".to_owned(), "A ".to_owned()];
-        let mut name = "THE A TEAM OF THE A".to_owned();
-        strip_leading_articles(&mut name, &articles);
-        // every "THE " goes, then the now-leading "A " (everywhere)
-        assert_eq!(name, "TEAM OF A");
-        let mut name = "THE LEGEND OF THE A TEAM".to_owned();
-        strip_leading_articles(&mut name, &articles);
-        assert_eq!(name, "LEGEND OF A TEAM");
-        let mut name = "ATHENA".to_owned();
-        strip_leading_articles(&mut name, &articles);
-        assert_eq!(name, "ATHENA");
+    fn leading_article_is_the_first_word_only() {
+        let articles = vec!["a".to_owned(), "an".to_owned(), "the".to_owned()];
+        // ES removed "AN " everywhere: "AMERICTAIL"
+        assert_eq!(
+            strip_leading_article("An American Tail", &articles),
+            "American Tail"
+        );
+        assert_eq!(
+            strip_leading_article("THE A TEAM OF THE A", &articles),
+            "A TEAM OF THE A"
+        );
+        assert_eq!(strip_leading_article("  the\t Zelda ", &articles), "Zelda");
+        // a single word is never an article
+        assert_eq!(strip_leading_article("The", &articles), "The");
+        assert_eq!(strip_leading_article("  spaced  ", &articles), "  spaced  ");
+        assert_eq!(strip_leading_article("Athena", &articles), "Athena");
+        assert_eq!(strip_leading_article("Theme Park", &articles), "Theme Park");
+    }
+
+    #[test]
+    fn system_year_keys() {
+        let key = |system: &str, year: &[u8], name: &str| SystemYearKey {
+            system: system.to_owned(),
+            folded_system: string_util::to_upper_unicode(system),
+            year: {
+                let mut y = [0; 4];
+                y[..year.len()].copy_from_slice(year);
+                y
+            },
+            year_len: year.len() as u8,
+            folded_name: string_util::to_upper_unicode(name),
+        };
+        let sy = |k: SystemYearKey| SortKey::SystemYear(Box::new(k));
+        let ys = |k: SystemYearKey| SortKey::YearSystem(Box::new(k));
+        let (a, b, c) = (
+            key("snes", b"1991", "Zelda"),
+            key("nes", b"1993", "Contra"),
+            key("NES", b"1993", "Alpha"),
+        );
+        // system first
+        assert!(key_less(&sy(b.clone()), &sy(a.clone())));
+        // year first
+        assert!(key_less(&ys(a.clone()), &ys(b.clone())));
+        // Batocera quirk: "nes" and "NES" differ but order as equal
+        assert!(!key_less(&sy(b.clone()), &sy(c.clone())));
+        assert!(!key_less(&sy(c.clone()), &sy(b.clone())));
+        assert!(!key_less(&ys(c.clone()), &ys(b.clone())));
+        // same system and year: by name
+        let d = key("nes", b"1993", "alpha");
+        assert!(key_less(&sy(d.clone()), &sy(b.clone())));
+        assert!(key_less(&ys(d), &ys(b)));
+        // short years compare as bytes
+        assert!(key_less(&ys(key("x", b"", "")), &ys(key("x", b"1", ""))));
+    }
+
+    /// The keys order the files exactly as the comparators do, for every
+    /// sort type, with and without leading articles.
+    #[test]
+    fn keys_match_comparators() {
+        use crate::app::guis::test_util::{Fixture, child};
+
+        let fx = Fixture::new();
+        let system = fx.system(
+            "nes",
+            &[],
+            &[
+                "a.nes",
+                "b.nes",
+                "c.nes",
+                "d.nes",
+                "e.nes",
+                "f.nes",
+                "g.nes",
+                "sub/h.nes",
+            ],
+        );
+        let root = system.get_root_folder().clone();
+        let games = [
+            (
+                "a",
+                "An American Tail",
+                "",
+                "0.5",
+                "2",
+                "Action",
+                "19870101T000000",
+                "3",
+                "120",
+            ),
+            (
+                "b",
+                "été",
+                "",
+                "0.9",
+                "1-4",
+                "rpg",
+                "19900101T000000",
+                "0",
+                "x",
+            ),
+            ("c", "Été 2", "Aaa", "0.5", "4", "Action", "", "10", "5"),
+            ("d", "A Game", "", "", "x", "", "19870101T000000", "3", "5"),
+            (
+                "e",
+                "the apple",
+                "",
+                "nan",
+                "2",
+                "RPG",
+                "20000101T000000",
+                "1",
+                "",
+            ),
+            ("f", "Ägypten", "", "1", "2", "éco", "1987", "1", "7"),
+            ("g", "ÉCO", "", "0.1", "3", "Éco", "garbage", "-1", "-3"),
+        ];
+        for (file, name, sortname, rating, players, genre, date, playcount, gametime) in games {
+            let game = child(&root, file);
+            let mut md = game.metadata.borrow_mut();
+            md.set("name", name);
+            md.set("sortname", sortname);
+            md.set("rating", rating);
+            md.set("players", players);
+            md.set("genre", genre);
+            md.set("developer", genre);
+            md.set("publisher", name);
+            md.set("releasedate", date);
+            md.set("playcount", playcount);
+            md.set("gametime", gametime);
+        }
+        for ignore_articles in [false, true] {
+            settings::set_bool("IgnoreLeadingArticles", ignore_articles);
+            settings::set_string("LeadingArticles", "a, an,the");
+            for sort_type in get_sort_types() {
+                if sort_type.comparison_function == Comparator::FileCreationDate {
+                    // same ctime for every file: checked below
+                    continue;
+                }
+                let kids: Vec<FileDataRef> = root.get_children().clone();
+                let mut order: Vec<usize> = (0..kids.len()).collect();
+                let cmp = sort_type.comparison_function;
+                if !sort_type.ascending {
+                    order.reverse();
+                }
+                stable_sort(&mut order, &mut |a, b| cmp.compare(&kids[*a], &kids[*b]));
+                if !sort_type.ascending {
+                    order.reverse();
+                }
+                let expected: Vec<String> = order.iter().map(|&i| kids[i].get_name()).collect();
+                root.sort(sort_type);
+                let ours: Vec<String> = root.get_children().iter().map(|f| f.get_name()).collect();
+                assert_eq!(
+                    ours, expected,
+                    "{} ({ignore_articles})",
+                    sort_type.description
+                );
+            }
+        }
+
+        settings::set_bool("IgnoreLeadingArticles", true);
+        root.sort(&get_sort_type(sort_id::FILENAME_ASCENDING));
+        let names: Vec<String> = root.get_children().iter().map(|f| f.get_name()).collect();
+        // case-insensitive with Batocera's table: AAA, AMERICAN TAIL,
+        // APPLE, GAME, SUB, ÄGYPTEN, ÉCO, ÉTÉ
+        assert_eq!(
+            names,
+            [
+                "Été 2",
+                "An American Tail",
+                "the apple",
+                "A Game",
+                "sub",
+                "Ägypten",
+                "ÉCO",
+                "été"
+            ]
+        );
+        root.sort(&get_sort_type(sort_id::SYSTEM_RELEASEDATE_ASCENDING));
+        let names: Vec<String> = root.get_children().iter().map(|f| f.get_name()).collect();
+        // one system: by year ("", the folder's "1970", "1987" x3, "1990",
+        // "2000", "garb"), then by name (not the sort name)
+        assert_eq!(
+            names,
+            [
+                "Été 2",
+                "sub",
+                "A Game",
+                "An American Tail",
+                "Ägypten",
+                "été",
+                "the apple",
+                "ÉCO"
+            ]
+        );
+    }
+
+    #[test]
+    fn file_creation_date_reads_each_date_once() {
+        use crate::app::guis::test_util::{Fixture, child};
+
+        let fx = Fixture::new();
+        let system = fx.system("nes", &[], &["new.nes", "old.nes"]);
+        let root = system.get_root_folder().clone();
+        let (old, new) = (child(&root, "old"), child(&root, "new"));
+        // a missing file is the oldest
+        let missing = SortKey::Time(file_creation_date("/nonexistent/x.nes"));
+        let ctx = SortContext::new();
+        let k_old = Comparator::FileCreationDate.key(&old, &ctx);
+        assert!(key_less(&missing, &k_old));
+        assert!(!key_less(&k_old, &missing));
+        assert_eq!(
+            key_less(&k_old, &Comparator::FileCreationDate.key(&new, &ctx)),
+            compare_file_creation_date(&old, &new)
+        );
+    }
+
+    #[test]
+    fn sort_remembered_per_system() {
+        let _lock = crate::core::test_lock::lock();
+        assert_eq!(get_system_sort_id("snes"), 0);
+        set_system_sort_id("snes", sort_id::RATING_DESCENDING);
+        assert_eq!(settings::get_int_or("snes.sort", -1), 3);
+        assert_eq!(
+            get_system_sort_type("snes").description,
+            "rating, descending"
+        );
+        assert_eq!(get_system_sort_id("nes"), 0);
+        // the default is not stored
+        set_system_sort_id("snes", 0);
+        assert_eq!(settings::get_int_or("snes.sort", -1), -1);
+        // out of range (Batocera threw on 28)
+        settings::set_int("snes.sort", 28);
+        assert_eq!(get_system_sort_id("snes"), 0);
+        settings::set_int("snes.sort", -2);
+        assert_eq!(get_system_sort_id("snes"), 0);
+    }
+
+    #[test]
+    fn relevance_order() {
+        use crate::app::guis::test_util::{Fixture, child};
+
+        let fx = Fixture::new();
+        let system = fx.system("nes", &[], &["a.nes", "b.nes", "c.nes"]);
+        let root = system.get_root_folder().clone();
+        let mut files = vec![child(&root, "c"), child(&root, "b"), child(&root, "a")];
+        // descending is ignored: by score, then name ascending
+        sort_by_relevance(
+            &mut files,
+            &[2, 1, 2],
+            &get_sort_type(sort_id::FILENAME_DESCENDING),
+        );
+        let names: Vec<String> = files.iter().map(|f| f.get_name()).collect();
+        assert_eq!(names, ["b", "a", "c"]);
     }
 
     #[test]
