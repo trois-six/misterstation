@@ -80,12 +80,14 @@ static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
         .into()
 });
 
-type Outcome = Result<Vec<u8>, String>;
+/// The response's HTTP status code and body, or curl's error text.
+type Outcome = Result<(u16, Vec<u8>), String>;
 
 /// `class HttpReq`.
 pub struct HttpReq {
     status: Status,
     content: Vec<u8>,
+    response_code: u16,
     error_msg: String,
     result: Option<Receiver<Outcome>>,
     cancel: Arc<AtomicBool>,
@@ -147,6 +149,7 @@ fn perform(url: &str, cancel: &AtomicBool) -> Outcome {
         .get(with_scheme(url).as_ref())
         .call()
         .map_err(|e| curl_strerror(&e))?;
+    let code = response.status().as_u16();
     let mut reader = response
         .into_body()
         .into_with_config()
@@ -167,7 +170,7 @@ fn perform(url: &str, cancel: &AtomicBool) -> Outcome {
             Err(e) => return Err(curl_strerror(&ureq::Error::from(e))),
         }
     }
-    Ok(content)
+    Ok((code, content))
 }
 
 impl HttpReq {
@@ -206,6 +209,7 @@ impl HttpReq {
         let mut req = Self {
             status: Status::InProgress,
             content: Vec::new(),
+            response_code: 0,
             error_msg: String::new(),
             result: None,
             cancel: cancel.clone(),
@@ -239,7 +243,8 @@ impl HttpReq {
                 return self.status;
             };
             match rx.try_recv() {
-                Ok(Ok(content)) => {
+                Ok(Ok((code, content))) => {
+                    self.response_code = code;
                     self.content = content;
                     self.status = Status::Success;
                     self.result = None;
@@ -272,6 +277,14 @@ impl HttpReq {
     /// The content as text (invalid UTF-8 replaced).
     pub fn get_content_string(&self) -> Cow<'_, str> {
         String::from_utf8_lossy(self.get_content())
+    }
+
+    /// MiSTerStation addition: the HTTP status code of the response
+    /// (curl's `CURLINFO_RESPONSE_CODE`), 0 until the request succeeded.
+    /// Any status is still a success (see the module docs); the scrapers
+    /// use it to tell "not found" from other answers.
+    pub fn get_response_code(&self) -> u16 {
+        self.response_code
     }
 
     /// `onError`.
@@ -363,8 +376,10 @@ mod tests {
         let host = server();
 
         let mut req = HttpReq::new(&format!("http://{host}/hello"));
+        assert_eq!(req.get_response_code(), 0);
         assert_eq!(finish(&mut req), Status::Success);
         assert_eq!(req.get_content(), b"/hello");
+        assert_eq!(req.get_response_code(), 200);
 
         // no scheme: http, like curl
         let mut req = HttpReq::new(&format!("{host}/plain"));
@@ -375,6 +390,7 @@ mod tests {
         let mut req = HttpReq::new(&format!("http://{host}/missing"));
         assert_eq!(finish(&mut req), Status::Success);
         assert_eq!(req.get_content(), b"no such page");
+        assert_eq!(req.get_response_code(), 404);
 
         // no User-Agent, no compression
         let mut req = HttpReq::new(&format!("http://{host}/headers"));
