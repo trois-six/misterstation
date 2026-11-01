@@ -16,6 +16,8 @@ use super::resource_manager::{self, IReloadable};
 use super::texture_data::{LoadStatus, TextureData};
 use super::texture_data_manager::{TextureDataManager, TextureKey};
 use crate::core::math::{Vec2, Vec2i};
+use crate::core::renderer::effects::{self, ImageEffects};
+use crate::core::renderer::{Pixels, TextureRef};
 use crate::core::utils::file_system_util;
 
 /// `TextureKeyType`: canonical path and tile flag.
@@ -36,6 +38,61 @@ thread_local! {
 }
 
 static NEXT_KEY: AtomicU64 = AtomicU64::new(1);
+
+/// The cache key of a baked variant: the source texture, its size and the
+/// effects (with the display size when they depend on it).
+type BakedKey = (TextureKey, (i32, i32), [u32; 8]);
+
+thread_local! {
+    /// Baked effect variants (batocera themes), shared by the components
+    /// showing the same image with the same effects; weak like
+    /// `sTextureMap`.
+    static BAKED: RefCell<HashMap<BakedKey, Weak<BakedTexture>>> = RefCell::new(HashMap::new());
+    /// Bytes of the live baked variants, counted in `MaxVRAM`.
+    static BAKED_BYTES: Cell<usize> = const { Cell::new(0) };
+}
+
+/// A texture with per-image effects baked in (`saturation`,
+/// `roundCorners`, `grayscale` / `negative` / `shadow` shaders of batocera
+/// themes): computed once from the source texture, drawn like any image.
+/// Its memory counts in [`get_total_mem_usage`] while it lives.
+#[derive(Debug)]
+pub struct BakedTexture {
+    key: BakedKey,
+    texture: TextureRef,
+    bytes: usize,
+}
+
+impl BakedTexture {
+    /// The renderer texture.
+    pub fn texture(&self) -> &TextureRef {
+        &self.texture
+    }
+
+    /// Its size in texels (a source much larger than the display is
+    /// reduced).
+    pub fn size(&self) -> Vec2i {
+        Vec2i::new(self.texture.width() as i32, self.texture.height() as i32)
+    }
+}
+
+impl Drop for BakedTexture {
+    fn drop(&mut self) {
+        let _ = BAKED_BYTES.try_with(|b| b.set(b.get().saturating_sub(self.bytes)));
+        let _ = BAKED.try_with(|map| {
+            if let Ok(mut map) = map.try_borrow_mut() {
+                if map.get(&self.key).is_some_and(|w| w.strong_count() == 0) {
+                    map.remove(&self.key);
+                }
+            }
+        });
+    }
+}
+
+/// Bytes held by baked effect variants.
+pub fn get_baked_mem_usage() -> usize {
+    BAKED_BYTES.with(Cell::get)
+}
 
 /// Runs `f` on `sTextureDataManager`.
 pub fn with_manager<R>(f: impl FnOnce(&TextureDataManager) -> R) -> R {
@@ -334,6 +391,44 @@ impl TextureResource {
     pub fn key(&self) -> TextureKey {
         self.key
     }
+
+    /// This texture with `effects` baked in for a display size of
+    /// `display` pixels: computed once from the loaded pixels and shared
+    /// while some component holds it. `None` while the texture is not
+    /// loaded (bind it first) or when there is no effect.
+    pub fn baked(&self, effects: &ImageEffects, display: Vec2) -> Option<Rc<BakedTexture>> {
+        if effects.is_identity() {
+            return None;
+        }
+        let size = self.get_size();
+        let key: BakedKey = (self.key, (size.x, size.y), effects.key(display));
+        if let Some(found) = BAKED.with(|map| map.borrow().get(&key).and_then(Weak::upgrade)) {
+            return Some(found);
+        }
+        let texture = self.texture_data()?.texture()?;
+        let img = {
+            let pixels = texture.pixels();
+            let Pixels::Rgba(src) = &*pixels else {
+                return None;
+            };
+            effects::bake_image(
+                src,
+                texture.width() as usize,
+                texture.height() as usize,
+                display,
+                effects,
+            )
+        };
+        let bytes = img.width * img.height * 4;
+        let baked = Rc::new(BakedTexture {
+            key,
+            texture: effects::texture_of(img),
+            bytes,
+        });
+        BAKED_BYTES.with(|b| b.set(b.get() + bytes));
+        BAKED.with(|map| map.borrow_mut().insert(key, Rc::downgrade(&baked)));
+        Some(baked)
+    }
 }
 
 /// `TextureResource::getTotalMemUsage`.
@@ -353,7 +448,8 @@ pub fn get_total_mem_usage() -> usize {
         // And the size of the loading queue
         total += m.get_queue_size();
     });
-    total
+    // Baked effect variants (batocera themes; 0 otherwise)
+    total + get_baked_mem_usage()
 }
 
 impl IReloadable for TextureResource {
@@ -456,6 +552,34 @@ mod tests {
         assert!(with_manager(|m| m.get(key, false)).is_none());
         let d = TextureResource::get(png, false, false, true, true);
         assert_ne!(d.key(), key);
+    }
+
+    #[test]
+    fn baked_variants_are_shared_and_counted() {
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("b.png");
+        write_png(&png, 8, 4);
+        let png = png.to_str().unwrap();
+        let tex = TextureResource::get(png, false, false, true, true);
+        let fx = ImageEffects {
+            saturation: 0.0,
+            ..ImageEffects::default()
+        };
+        let display = Vec2::new(8.0, 4.0);
+        // not uploaded yet
+        assert!(tex.baked(&fx, display).is_none());
+        assert!(tex.bind());
+        let before = get_total_mem_usage();
+        let a = tex.baked(&fx, display).expect("loaded");
+        let b = tex.baked(&fx, display).expect("loaded");
+        assert!(Rc::ptr_eq(&a, &b));
+        assert_eq!(a.size(), Vec2i::new(8, 4));
+        assert_eq!(get_total_mem_usage(), before + 8 * 4 * 4);
+        // no effect, no variant
+        assert!(tex.baked(&ImageEffects::default(), display).is_none());
+        drop((a, b));
+        assert_eq!(get_total_mem_usage(), before);
     }
 
     #[test]
