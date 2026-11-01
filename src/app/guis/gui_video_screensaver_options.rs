@@ -1,26 +1,29 @@
 //! Port of `es-app/src/guis/GuiVideoScreensaverOptions.{h,cpp}`: the
 //! "VIDEO SCREENSAVER" menu. ES's `_OMX_` parts are built with the
 //! `omxplayer` feature.
+//!
+//! Batocera's random video rows follow ES's (its `addVideoScreensaverOptions`):
+//! the clock, the marquee and decoration, and the custom video folder
+//! (picked with the file browser).
 
-#[cfg(feature = "omxplayer")]
 use std::rc::Rc;
 
-use super::gui_screensaver_options::{GuiScreensaverOptions, forward_screensaver_options};
-#[cfg(feature = "omxplayer")]
+use super::gui_file_browser::FileTypes;
+use super::gui_screensaver_options::{
+    GuiScreensaverOptions, add_date_time_rows, add_marquee_and_decoration_rows, add_setting_switch,
+    forward_screensaver_options,
+};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
-#[cfg(feature = "omxplayer")]
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component;
-#[cfg(feature = "omxplayer")]
 use crate::core::gui_component::GuiComponent;
 #[cfg(feature = "omxplayer")]
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::math;
 use crate::core::power_saver;
-#[cfg(feature = "omxplayer")]
 use crate::core::resources::font::{Alignment, Font, font_size_small};
 use crate::core::settings;
 #[cfg(feature = "omxplayer")]
@@ -187,7 +190,64 @@ impl GuiVideoScreensaverOptions {
             });
         }
 
+        s.add_batocera_rows();
         s
+    }
+
+    /// Batocera's rows: the clock, the marquee and decoration (not drawn
+    /// over omxplayer), the custom videos.
+    fn add_batocera_rows(&mut self) {
+        let omx = cfg!(feature = "omxplayer") && settings::get_bool("ScreenSaverOmxPlayer");
+        add_date_time_rows(self);
+        if !omx {
+            add_marquee_and_decoration_rows(self);
+        }
+
+        // video source
+        add_setting_switch(
+            self,
+            "USE CUSTOM VIDEOS",
+            "SlideshowScreenSaverCustomVideoSource",
+        );
+        let row = ComponentListRow::new();
+
+        // custom video directory
+        let video_dir = small_text();
+        self.add_browsable_path(
+            &row,
+            "CUSTOM VIDEO DIRECTORY",
+            video_dir.clone(),
+            &settings::get_string("SlideshowScreenSaverVideoDir"),
+            FileTypes::DIRECTORY,
+        );
+        self.add_save_func(move || {
+            settings::set_string(
+                "SlideshowScreenSaverVideoDir",
+                &video_dir.borrow().get_value(),
+            );
+        });
+
+        // recurse custom video directory
+        add_setting_switch(
+            self,
+            "USE VIDEOS IN SUBFOLDERS OF CUSTOM DIRECTORY",
+            "SlideshowScreenSaverVideoRecurse",
+        );
+
+        // custom video filter
+        let video_filter = small_text();
+        self.add_editable_text_component(
+            &row,
+            "CUSTOM VIDEO FILE EXTENSIONS",
+            video_filter.clone(),
+            &settings::get_string("SlideshowScreenSaverVideoFilter"),
+        );
+        self.add_save_func(move || {
+            settings::set_string(
+                "SlideshowScreenSaverVideoFilter",
+                &video_filter.borrow().get_value(),
+            );
+        });
     }
 
     /// `save()` override.
@@ -222,7 +282,6 @@ impl GuiVideoScreensaverOptions {
 }
 
 /// `std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF)`.
-#[cfg(feature = "omxplayer")]
 fn small_text() -> Rc<std::cell::RefCell<TextComponent>> {
     gui_component::make(TextComponent::with_text(
         "",
@@ -264,7 +323,31 @@ mod tests {
                 "OMX: PATH TO ITALIC FONT FILE",
             ]);
         }
+        // Batocera's rows
+        expected.extend([
+            "SHOW DATE TIME",
+            "DATE FORMAT",
+            "TIME FORMAT",
+            "USE MARQUEE AS GAME INFO",
+            "USE CUSTOM VIDEOS",
+            "CUSTOM VIDEO DIRECTORY",
+            "USE VIDEOS IN SUBFOLDERS OF CUSTOM DIRECTORY",
+            "CUSTOM VIDEO FILE EXTENSIONS",
+        ]);
         assert_eq!(labels(s.menu()), expected);
+        let date = expected.iter().position(|l| *l == "DATE FORMAT").unwrap();
+        assert_eq!(
+            options::<String>(s.menu(), date),
+            (
+                vec![
+                    "%Y-%m-%d".to_owned(),
+                    "%d-%m-%Y".to_owned(),
+                    "%A, %B %d".to_owned(),
+                    "%b %d, %Y".to_owned()
+                ],
+                vec!["%Y-%m-%d".to_owned()]
+            )
+        );
         let info = expected
             .iter()
             .position(|l| *l == "SHOW GAME INFO ON SCREENSAVER")
@@ -299,5 +382,45 @@ mod tests {
         assert!(file.contains("<bool name=\"ScreenSaverVideoMute\" value=\"true\" />"));
         settings::set_int("ScreenSaverSwapVideoTimeout", 30000);
         settings::set_bool("ScreenSaverVideoMute", false);
+    }
+
+    #[test]
+    fn batocera_rows_save_and_browse() {
+        use super::super::gui_file_browser::GuiFileBrowser;
+        let env = Env::new();
+        settings::set_string("SubtitleAlignment", "left");
+        let videos = tempfile::tempdir().unwrap();
+        let dir = videos.path().to_str().unwrap().to_owned();
+        settings::set_string("SlideshowScreenSaverVideoDir", &dir);
+        let s = GuiVideoScreensaverOptions::new("VIDEO SCREENSAVER");
+        let rows = labels(s.menu());
+        let at = |l: &str| rows.iter().position(|r| r == l).unwrap();
+        let (clock, custom, folder) = (
+            at("SHOW DATE TIME"),
+            at("USE CUSTOM VIDEOS"),
+            at("CUSTOM VIDEO DIRECTORY"),
+        );
+        window::push_gui(gui_component::make(s));
+        window::flush_deferred();
+
+        // (go_to_row moves down from the current row)
+        go_to_row(&env, clock);
+        env.press(KEY_A);
+        go_to_row(&env, custom - clock);
+        env.press(KEY_A);
+        // the folder row opens the file browser in the folder's parent
+        go_to_row(&env, folder - custom);
+        env.press(KEY_A);
+        assert!(top_is::<GuiFileBrowser>());
+        env.press(KEY_B);
+        assert!(top_is::<GuiVideoScreensaverOptions>());
+        env.press(KEY_B);
+        assert_eq!(window::get_gui_stack_size(), 1);
+        assert!(settings::get_bool("ScreenSaverDateTime"));
+        assert!(settings::get_bool("SlideshowScreenSaverCustomVideoSource"));
+        assert_eq!(settings::get_string("SlideshowScreenSaverVideoDir"), dir);
+        settings::set_bool("ScreenSaverDateTime", false);
+        settings::set_bool("SlideshowScreenSaverCustomVideoSource", false);
+        settings::set_string("SlideshowScreenSaverVideoDir", "");
     }
 }

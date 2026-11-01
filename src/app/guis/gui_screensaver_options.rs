@@ -14,9 +14,12 @@ use super::gui_settings::{
     SaveFuncs, delete_gui, delete_guis_above_view_controller, register_destructor, run_destructor,
     system_help_style,
 };
+use crate::app::guis::gui_file_browser::{FileTypes, GuiFileBrowser, OkCallback};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::MenuComponent;
+use crate::core::components::option_list_component::OptionListComponent;
+use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
     self, BasicComponent, ComponentRef, GuiComponent, GuiComponentBase,
@@ -27,7 +30,8 @@ use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_medium};
-use crate::core::utils::string_util;
+use crate::core::settings;
+use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
 
 /// `class GuiScreensaverOptions`.
@@ -157,6 +161,71 @@ impl GuiScreensaverOptions {
         ed.borrow_mut().set_value(value);
     }
 
+    /// Batocera's `addBrowsablePath(label, value)`: a row like
+    /// [`Self::add_editable_text_component`]'s whose A opens the file
+    /// browser (`types`) in the folder of the value, instead of a text
+    /// entry.
+    pub fn add_browsable_path(
+        &mut self,
+        row: &ComponentListRow,
+        label: &str,
+        ed: ComponentRef,
+        value: &str,
+        types: FileTypes,
+    ) {
+        let mut row = row.clone();
+        row.elements.clear();
+
+        let lbl = gui_component::make(TextComponent::with_text(
+            &string_util::to_upper(label),
+            Font::get(font_size_medium() as i32, Font::get_default_path()),
+            0x777777FF,
+            Alignment::Left,
+        ));
+        let letter_height = lbl
+            .borrow()
+            .get_font()
+            .map_or(0.0, |f| f.get_letter_height());
+        row.add_element(lbl, true, true); // label
+
+        row.add_element(ed.clone(), true, true);
+
+        let spacer = gui_component::make(BasicComponent::default());
+        spacer
+            .borrow_mut()
+            .set_size(renderer::get_screen_width() as f32 * 0.005, 0.0);
+        row.add_element(spacer, false, true);
+
+        let bracket = gui_component::make(ImageComponent::new());
+        {
+            let mut b = bracket.borrow_mut();
+            b.set_image(":/arrow.svg", false);
+            b.set_resize(0.0, letter_height);
+        }
+        row.add_element(bracket, false, true);
+
+        // ok callback (apply new value to ed)
+        let update_val: OkCallback = {
+            let ed = ed.clone();
+            Rc::new(move |new_val: &str| ed.borrow_mut().set_value(new_val))
+        };
+        let label = label.to_owned();
+        let ed_for_browser = ed.clone();
+        row.make_accept_input_handler(move || {
+            let value = ed_for_browser.borrow().get_value();
+            let parent = file_system_util::get_parent(&value);
+            window::push_gui(gui_component::make(GuiFileBrowser::new(
+                &parent,
+                &value,
+                types,
+                Some(update_val.clone()),
+                &label,
+            )));
+        });
+        self.add_row(&row);
+        ed.borrow_mut().set_value(value);
+    }
+
     /// `mMenu`.
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
@@ -210,6 +279,73 @@ impl GuiComponent for GuiScreensaverOptions {
         prompts.push(("start".to_owned(), "close".to_owned()));
 
         prompts
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Batocera's screensaver rows (`GuiGeneralScreensaverOptions.cpp`), added to
+// ES's video and slideshow menus.
+
+/// A switch bound to the bool setting `key`, saved with the menu.
+pub(crate) fn add_setting_switch(s: &mut GuiScreensaverOptions, label: &str, key: &'static str) {
+    let switch = gui_component::make(SwitchComponent::new(false));
+    switch.borrow_mut().set_state(settings::get_bool(key));
+    s.add_with_label(label, switch.clone());
+    s.add_save_func(move || settings::set_bool(key, switch.borrow().get_state()));
+}
+
+/// An option list of `values` bound to the string setting `key` (the first
+/// value selected when the setting holds another), saved with the menu.
+pub(crate) fn add_setting_options(
+    s: &mut GuiScreensaverOptions,
+    label: &str,
+    key: &'static str,
+    values: &[&str],
+) {
+    let list = OptionListComponent::<String>::new(label, false);
+    let current = settings::get_string(key);
+    let known = values.contains(&current.as_str());
+    for (i, value) in values.iter().enumerate() {
+        list.borrow_mut().add(
+            value,
+            (*value).to_owned(),
+            *value == current || (!known && i == 0),
+        );
+    }
+    s.add_with_label(label, list.clone());
+    s.add_save_func(move || settings::set_string(key, &list.borrow().get_selected()));
+}
+
+/// SHOW DATE TIME, DATE FORMAT, TIME FORMAT (Batocera shows the formats
+/// only while the clock is on, rebuilding the menu; here they are always
+/// listed, like ES's custom media rows).
+pub(crate) fn add_date_time_rows(s: &mut GuiScreensaverOptions) {
+    add_setting_switch(s, "SHOW DATE TIME", "ScreenSaverDateTime");
+    add_setting_options(
+        s,
+        "DATE FORMAT",
+        "ScreenSaverDateFormat",
+        &["%Y-%m-%d", "%d-%m-%Y", "%A, %B %d", "%b %d, %Y"],
+    );
+    add_setting_options(
+        s,
+        "TIME FORMAT",
+        "ScreenSaverTimeFormat",
+        &["%H:%M:%S", "%I:%M %p", "%p %I:%M"],
+    );
+}
+
+/// USE MARQUEE AS GAME INFO, then DECORATION SET USED when a decoration
+/// folder exists (Batocera: when its decorations script is there).
+pub(crate) fn add_marquee_and_decoration_rows(s: &mut GuiScreensaverOptions) {
+    add_setting_switch(s, "USE MARQUEE AS GAME INFO", "ScreenSaverMarquee");
+    if crate::app::system_screen_saver::has_decoration_folders() {
+        add_setting_options(
+            s,
+            "DECORATION SET USED",
+            "ScreenSaverDecorations",
+            &["none", "systems", "random"],
+        );
     }
 }
 

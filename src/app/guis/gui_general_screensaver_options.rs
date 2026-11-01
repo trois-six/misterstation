@@ -1,9 +1,12 @@
 //! Port of `es-app/src/guis/GuiGeneralScreensaverOptions.{h,cpp}`: the
-//! "SCREENSAVER SETTINGS" menu.
+//! "SCREENSAVER SETTINGS" menu, with Batocera's STOP MUSIC ON SCREENSAVER
+//! after the screensaver type (when the background music is on).
 
 use std::rc::Rc;
 
-use super::gui_screensaver_options::{GuiScreensaverOptions, forward_screensaver_options};
+use super::gui_screensaver_options::{
+    GuiScreensaverOptions, add_setting_switch, forward_screensaver_options,
+};
 use super::gui_slideshow_screensaver_options::GuiSlideshowScreensaverOptions;
 use super::gui_video_screensaver_options::GuiVideoScreensaverOptions;
 use crate::core::components::component_list::ComponentListRow;
@@ -92,6 +95,15 @@ impl GuiGeneralScreensaverOptions {
             settings::set_string("ScreenSaverBehavior", &selected);
             power_saver::update_timeouts();
         });
+
+        // Batocera: screensaver stops music
+        if settings::get_bool("audio.bgmusic") {
+            add_setting_switch(
+                &mut s,
+                "STOP MUSIC ON SCREENSAVER",
+                "StopMusicOnScreenSaver",
+            );
+        }
 
         let mut row = ComponentListRow::new();
 
@@ -218,11 +230,13 @@ mod tests {
                 "SCREENSAVER AFTER",
                 "SCREENSAVER CONTROLS",
                 "SCREENSAVER BEHAVIOR",
+                "STOP MUSIC ON SCREENSAVER",
                 "VIDEO SCREENSAVER SETTINGS",
                 "SLIDESHOW SCREENSAVER SETTINGS",
                 "SYSTEM SLEEP AFTER",
             ]
         );
+        assert!(switch_state(s.menu(), 3));
         assert_eq!(slider_value(&s, 0), 5.0);
         assert!(switch_state(s.menu(), 1));
         assert_eq!(
@@ -237,7 +251,30 @@ mod tests {
                 vec!["dim".to_owned()]
             )
         );
-        assert_eq!(slider_value(&s, 5), 0.0);
+        assert_eq!(slider_value(&s, 6), 0.0);
+
+        // no background music: no STOP MUSIC row
+        settings::set_bool("audio.bgmusic", false);
+        let s = GuiGeneralScreensaverOptions::new("SCREENSAVER SETTINGS");
+        assert_eq!(labels(s.menu())[3], "VIDEO SCREENSAVER SETTINGS");
+        settings::set_bool("audio.bgmusic", true);
+    }
+
+    #[test]
+    fn stop_music_is_saved() {
+        let env = Env::new();
+        set_defaults();
+        window::push_gui(gui_component::make(GuiGeneralScreensaverOptions::new("SS")));
+        window::flush_deferred();
+        go_to_row(&env, 3);
+        env.press(KEY_A);
+        env.press(KEY_B);
+        assert!(!settings::get_bool("StopMusicOnScreenSaver"));
+        assert!(
+            env.settings_file()
+                .contains("<bool name=\"StopMusicOnScreenSaver\" value=\"false\" />")
+        );
+        settings::set_bool("StopMusicOnScreenSaver", true);
     }
 
     #[test]
@@ -313,7 +350,7 @@ mod tests {
         set_defaults();
         window::push_gui(gui_component::make(GuiGeneralScreensaverOptions::new("SS")));
         window::flush_deferred();
-        go_to_row(&env, 3);
+        go_to_row(&env, 4);
         env.press(KEY_A);
         assert!(top_is::<GuiVideoScreensaverOptions>());
         with_top(|v: &GuiVideoScreensaverOptions| {
