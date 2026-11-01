@@ -164,7 +164,7 @@ fn meta_data() {
                 // removeCommonPath throws (documented deviation)
                 assert!(rel.is_empty(), "ES threw on {xml}: {e}");
                 diff.record_deviation(
-                    "core-utils: remove_common_path(p, p) returns \"\" where ES throws",
+                    "core-utils ES bugs fixed: removeCommonPath(p, p) throws",
                     format!("appendToXML({xml:?}, relativeTo \"\"): ES throws {e}"),
                 );
                 continue;
