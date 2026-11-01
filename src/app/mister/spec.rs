@@ -39,7 +39,7 @@
 
 use std::path::{Path, PathBuf};
 
-use roxmltree::Node;
+use crate::core::utils::pugixml::XmlNode;
 
 use super::mgl::{FileItem, Item, LoadType, Mgl, MglOption, PathStyle, ResetItem};
 use super::{MisterError, Result};
@@ -100,33 +100,27 @@ const DIRECT_EXTENSIONS: [&str; 3] = [".mra", ".mgl", ".rbf"];
 impl MisterSpec {
     /// Reads the `<mister>` child of a `<system>` node; `Ok(None)` when the
     /// system has none.
-    pub fn from_system_node(system: Node) -> Result<Option<Self>> {
-        let Some(m) = system.children().find(|n| n.has_tag_name("mister")) else {
+    pub fn from_system_node(system: XmlNode<'_>) -> Result<Option<Self>> {
+        let Some(m) = system.child("mister") else {
             return Ok(None);
         };
-        let name = system
-            .children()
-            .find(|n| n.has_tag_name("name"))
-            .and_then(|n| n.text())
-            .unwrap_or("")
-            .trim();
+        let name = system.child("name").map_or("", |n| n.text().get()).trim();
         Self::from_node(m, name).map(Some)
     }
 
     /// Reads a `<mister>` element.
-    pub fn from_node(node: Node, system: &str) -> Result<Self> {
+    pub fn from_node(node: XmlNode<'_>, system: &str) -> Result<Self> {
         let err = |why: String| MisterError::InvalidSpec(format!("system \"{system}\": {why}"));
-        let mode = match node.attribute("mode").map(str::trim) {
+        let mode = match attr(node, "mode").map(str::trim) {
             None | Some("") | Some("mgl") => LaunchMode::Mgl,
             Some("direct") => LaunchMode::Direct,
             Some(other) => return Err(err(format!("unknown mode \"{other}\""))),
         };
-        let rbf = non_empty(node.attribute("rbf"));
+        let rbf = non_empty(attr(node, "rbf"));
         if mode == LaunchMode::Mgl && rbf.is_none() {
             return Err(err("rbf is required unless mode=\"direct\"".to_string()));
         }
-        let folders = node
-            .attribute("folder")
+        let folders = attr(node, "folder")
             .map(|f| {
                 f.split(',')
                     .map(str::trim)
@@ -136,27 +130,27 @@ impl MisterSpec {
             })
             .unwrap_or_default();
 
-        let default_slot = if node.attribute("type").is_some() {
+        let default_slot = if attr(node, "type").is_some() {
             Some(parse_slot(node, false).map_err(err)?)
         } else {
             None
         };
         let mut slots = Vec::new();
         let mut options = Vec::new();
-        for child in node.children().filter(Node::is_element) {
-            match child.tag_name().name() {
+        for child in node.children().filter(|n| n.is_element()) {
+            match child.name() {
                 "slot" => slots.push(parse_slot(child, true).map_err(err)?),
                 "option" => {
-                    let name = child.attribute("name").unwrap_or("").to_string();
-                    let value = child.attribute("value").unwrap_or("").to_string();
+                    let name = attr(child, "name").unwrap_or("").to_string();
+                    let value = attr(child, "value").unwrap_or("").to_string();
                     if name.is_empty() || value.is_empty() {
                         return Err(err("<option> needs name and value".to_string()));
                     }
                     options.push(MglOption {
                         name,
                         value,
-                        page: non_empty(child.attribute("page")),
-                        default: child.attribute("default") == Some("1"),
+                        page: non_empty(attr(child, "page")),
+                        default: attr(child, "default") == Some("1"),
                     });
                 }
                 other => log::warn!("system \"{system}\": unknown <mister> child <{other}>"),
@@ -169,8 +163,8 @@ impl MisterSpec {
             system: system.to_string(),
             mode,
             rbf,
-            setname: non_empty(node.attribute("setname")),
-            same_dir: node.attribute("same_dir") == Some("1"),
+            setname: non_empty(attr(node, "setname")),
+            same_dir: attr(node, "same_dir") == Some("1"),
             folders,
             slots,
             default_slot,
@@ -251,20 +245,29 @@ fn non_empty(s: Option<&str>) -> Option<String> {
         .map(str::to_string)
 }
 
-fn parse_u32(node: Node, attr: &str, default: Option<u32>) -> std::result::Result<u32, String> {
-    match node.attribute(attr).map(str::trim) {
-        None | Some("") => default.ok_or_else(|| format!("missing {attr}")),
+/// The value of an attribute, if present.
+fn attr<'a>(node: XmlNode<'a>, name: &str) -> Option<&'a str> {
+    node.attribute(name).map(|a| a.value())
+}
+
+fn parse_u32(
+    node: XmlNode<'_>,
+    name: &str,
+    default: Option<u32>,
+) -> std::result::Result<u32, String> {
+    match attr(node, name).map(str::trim) {
+        None | Some("") => default.ok_or_else(|| format!("missing {name}")),
         Some(v) => v
             .parse()
-            .map_err(|_| format!("{attr}=\"{v}\" is not a number")),
+            .map_err(|_| format!("{name}=\"{v}\" is not a number")),
     }
 }
 
-fn parse_slot(node: Node, is_slot: bool) -> std::result::Result<Slot, String> {
-    let ty = node.attribute("type").unwrap_or("").trim();
+fn parse_slot(node: XmlNode<'_>, is_slot: bool) -> std::result::Result<Slot, String> {
+    let ty = attr(node, "type").unwrap_or("").trim();
     let load_type = LoadType::parse(ty).ok_or_else(|| format!("type=\"{ty}\" is not f or s"))?;
     let extensions: Vec<String> = if is_slot {
-        let raw = node.attribute("ext").unwrap_or("");
+        let raw = attr(node, "ext").unwrap_or("");
         let v: Vec<String> = raw
             .split(|c: char| c.is_whitespace() || c == ',')
             .filter(|s| !s.is_empty())
@@ -284,7 +287,7 @@ fn parse_slot(node: Node, is_slot: bool) -> std::result::Result<Slot, String> {
     } else {
         Vec::new()
     };
-    let reset = match (node.attribute("reset_delay"), node.attribute("reset_hold")) {
+    let reset = match (attr(node, "reset_delay"), attr(node, "reset_hold")) {
         (None, None) => None,
         _ => Some(ResetItem {
             delay: parse_u32(node, "reset_delay", Some(0))?,
@@ -298,17 +301,17 @@ fn parse_slot(node: Node, is_slot: bool) -> std::result::Result<Slot, String> {
         delay: parse_u32(node, "delay", Some(1))?,
         reset,
         rbf: if is_slot {
-            non_empty(node.attribute("rbf"))
+            non_empty(attr(node, "rbf"))
         } else {
             None
         },
         setname: if is_slot {
-            non_empty(node.attribute("setname"))
+            non_empty(attr(node, "setname"))
         } else {
             None
         },
         same_dir: if is_slot {
-            node.attribute("same_dir").map(|v| v == "1")
+            attr(node, "same_dir").map(|v| v == "1")
         } else {
             None
         },
@@ -328,10 +331,12 @@ fn ext_matches(name: &str, ext: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::utils::pugixml::XmlDocument;
 
     fn parse(xml: &str) -> Result<Option<MisterSpec>> {
-        let doc = roxmltree::Document::parse(xml).unwrap();
-        MisterSpec::from_system_node(doc.root_element())
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        MisterSpec::from_system_node(doc.document_element().unwrap())
     }
 
     fn mgl_of(plan: LaunchPlan) -> Mgl {
@@ -499,19 +504,14 @@ mod tests {
     #[test]
     fn shipped_es_systems_cfg_is_valid() {
         let xml = include_str!("../../../resources/mister/es_systems.cfg");
-        let doc = roxmltree::Document::parse(xml).unwrap();
-        let list = doc.root_element();
-        assert_eq!(list.tag_name().name(), "systemList");
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let list = doc.document_element().unwrap();
+        assert_eq!(list.name(), "systemList");
         let mut names = std::collections::HashSet::new();
         let mut count = 0;
-        for sys in list.children().filter(|n| n.has_tag_name("system")) {
-            let child = |t: &str| {
-                sys.children()
-                    .find(|n| n.has_tag_name(t))
-                    .and_then(|n| n.text())
-                    .unwrap_or("")
-                    .to_string()
-            };
+        for sys in list.children_named("system") {
+            let child = |t: &str| sys.child(t).map_or("", |n| n.text().get()).to_string();
             let name = child("name");
             assert!(names.insert(name.clone()), "duplicate system {name}");
             // What ES's SystemData::loadSystem requires.

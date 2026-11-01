@@ -433,8 +433,9 @@ mod tests {
     }
 
     fn spec(xml: &str) -> MisterSpec {
-        let doc = roxmltree::Document::parse(xml).unwrap();
-        MisterSpec::from_system_node(doc.root_element())
+        let mut doc = crate::core::utils::pugixml::XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        MisterSpec::from_system_node(doc.document_element().unwrap())
             .unwrap()
             .unwrap()
     }

@@ -13,8 +13,8 @@
 //!   `std::map`s (a few dozen entries at most). A view's elements are kept in
 //!   ES's `orderedKeys` order, which is exactly the order ES inserts them in
 //!   `elements`;
-//! * XML is walked directly on the `roxmltree` tree, filtered like pugixml's
-//!   `parse_default` (no comments, no whitespace-only text).
+//! * XML is read with the pugixml parser port
+//!   ([`pugixml`](super::utils::pugixml)), with ES's `parse_default`.
 //!
 //! `makeExtras` creates components (`ImageComponent`, `TextComponent`) that
 //! live in later porting waves: they register a factory with
@@ -25,14 +25,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::{self, Display, Write as _};
 use std::rc::Rc;
 
-use roxmltree::Node;
-
 use super::gui_component::ComponentRef;
 use super::math::{Vec2, Vec4};
 use super::settings;
 use super::utils::file_system_util as fs;
+use super::utils::pugixml::{self, XmlDocument, XmlNode};
 use super::utils::string_util;
-use super::utils::xml_writer;
 
 /// `namespace ThemeFlags`.
 pub mod theme_flags {
@@ -558,7 +556,7 @@ fn ostream_float(value: f32) -> String {
 
 /// `(float)atof(s)` / `(float)strtod(s, 0)`.
 fn atof(s: &str) -> f32 {
-    xml_writer::as_double(s) as f32
+    pugixml::as_double(s) as f32
 }
 
 /// `std::stringstream(str) >> std::hex >> unsigned int` (libstdc++
@@ -621,116 +619,16 @@ fn get_hex_color(str: &str) -> Result<u32, ThemeException> {
     Ok(val)
 }
 
-/// pugixml's `parse_default` drops whitespace-only PCDATA.
-fn is_pugi_whitespace(text: &str) -> bool {
-    text.bytes()
-        .all(|c| matches!(c, b' ' | b'\t' | b'\r' | b'\n'))
-}
-
-/// The children pugixml keeps with `parse_default`: elements and text that
-/// is not only white space (comments and processing instructions are not
-/// kept).
-fn pugi_children<'a, 'input>(node: Node<'a, 'input>) -> impl Iterator<Item = Node<'a, 'input>> {
-    node.children()
-        .filter(|c| c.is_element() || (c.is_text() && !is_pugi_whitespace(c.text().unwrap_or(""))))
-}
-
-/// `node.child(name)`.
-fn pugi_child<'a, 'input>(node: Node<'a, 'input>, name: &str) -> Option<Node<'a, 'input>> {
-    node.children()
-        .find(|c| c.is_element() && pugi_name(*c) == name)
-}
-
-/// `node.children(name)` (`child(name)` + `next_sibling(name)`).
-fn pugi_children_named<'a, 'input>(
-    node: Node<'a, 'input>,
-    name: &'a str,
-) -> impl Iterator<Item = Node<'a, 'input>> {
-    node.children()
-        .filter(move |c| c.is_element() && pugi_name(*c) == name)
-}
-
-/// `node.name()`: the qualified name of an element, `""` for text.
-fn pugi_name<'input>(node: Node<'_, 'input>) -> &'input str {
-    if !node.is_element() {
-        return "";
+/// `xml_document::load_file`: the document, or pugixml's description of
+/// what failed.
+fn load_xml_file(path: &str) -> Result<XmlDocument, &'static str> {
+    let mut doc = XmlDocument::new();
+    let res = doc.load_file(path);
+    if res.ok() {
+        Ok(doc)
+    } else {
+        Err(res.description())
     }
-    let tag = node.tag_name();
-    if tag.namespace().is_none() {
-        return tag.name();
-    }
-    // prefixed name: take it from the source text
-    let input = node.document().input_text();
-    let s = &input[node.range()];
-    let s = s.get(1..).unwrap_or("");
-    let end = s
-        .find(|c: char| c.is_ascii_whitespace() || c == '/' || c == '>')
-        .unwrap_or(s.len());
-    &s[..end]
-}
-
-/// `node.text()`: the node itself if it is text, else its first kept text
-/// child; `None` when there is none (`as_string()` then gives `""`).
-fn pugi_text<'a>(node: Node<'a, '_>) -> Option<&'a str> {
-    if node.is_text() {
-        return node.text();
-    }
-    node.children()
-        .filter(Node::is_text)
-        .filter_map(|c| c.text())
-        .find(|t| !is_pugi_whitespace(t))
-}
-
-/// pugixml's `xml_parse_result::description()` for a roxmltree error.
-fn pugi_error_description(error: &roxmltree::Error) -> &'static str {
-    use roxmltree::Error as E;
-    match error {
-        E::UnexpectedCloseTag(..) | E::UnexpectedEntityCloseTag(_) | E::UnclosedRootNode => {
-            "Start-end tags mismatch"
-        }
-        E::NoRootNode => "No document element found",
-        E::InvalidAttributeValue(_) | E::DuplicatedAttribute(..) => {
-            "Error parsing element attribute"
-        }
-        E::InvalidComment(_) => "Error parsing comment",
-        E::InvalidCharacterData(_) => "Error parsing PCDATA section",
-        E::UnexpectedDeclaration(_) => "Error parsing document declaration/processing instruction",
-        E::DtdDetected | E::InvalidExternalID(_) | E::EntityReferenceLoop(_) => {
-            "Error parsing document type declaration"
-        }
-        _ => "Error parsing start element tag",
-    }
-}
-
-/// `xml_document::load_file` + traversal of its children with `f`: the
-/// error is pugixml's description of what failed.
-fn load_xml_file<R>(path: &str, f: impl FnOnce(Node<'_, '_>) -> R) -> Result<R, &'static str> {
-    let text = match std::fs::read(path) {
-        Ok(bytes) => match String::from_utf8(bytes) {
-            Ok(s) => s,
-            Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
-        },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err("File was not found"),
-        Err(_) => return Err("Error reading from file/stream"),
-    };
-    // pugixml fails documents without any element
-    let parsed = xml_writer::parse_with(&text, |doc| {
-        doc.children()
-            .any(|c| c.is_element())
-            .then(|| f(doc))
-            .ok_or("No document element found")
-    });
-    parsed.map_err(|_| {
-        // error path only: parse again to get the error kind
-        let options = roxmltree::ParsingOptions {
-            allow_dtd: true,
-            ..roxmltree::ParsingOptions::default()
-        };
-        match roxmltree::Document::parse_with_options(&text, options) {
-            Err(e) => pugi_error_description(&e),
-            Ok(_) => "Error parsing start element tag",
-        }
-    })?
 }
 
 /// `{ " \t\r\n," }` tokenizer of view and element names (ES's
@@ -865,8 +763,8 @@ impl ThemeData {
             self.variables.entry(k.clone()).or_insert_with(|| v.clone());
         }
 
-        match load_xml_file(path, |doc| self.load_root(doc, &error)) {
-            Ok(result) => result,
+        match load_xml_file(path) {
+            Ok(doc) => self.load_root(doc.root(), &error),
             Err(description) => Err(error.with("XML parsing error: \n    ").with(description)),
         }
     }
@@ -874,18 +772,17 @@ impl ThemeData {
     /// The part of `loadFile` working on the parsed document.
     fn load_root(
         &mut self,
-        doc: Node<'_, '_>,
+        doc: XmlNode<'_>,
         error: &ThemeException,
     ) -> Result<(), ThemeException> {
-        let Some(root) = pugi_child(doc, "theme") else {
+        let Some(root) = doc.child("theme") else {
             return Err(error.clone().with("Missing <theme> tag!"));
         };
 
         // parse version
-        self.version = match pugi_child(root, "formatVersion").and_then(pugi_text) {
-            Some(text) => xml_writer::as_float(text),
-            None => -404.0,
-        };
+        self.version = root
+            .child("formatVersion")
+            .map_or(-404.0, |n| n.text().as_float(-404.0));
         if self.version == -404.0 {
             return Err(error
                 .clone()
@@ -905,9 +802,7 @@ impl ThemeData {
         }
 
         // parse resolution
-        let resolution = pugi_child(root, "resolution")
-            .and_then(pugi_text)
-            .unwrap_or("");
+        let resolution = root.child("resolution").map_or("", |n| n.text().get());
 
         if !resolution.is_empty() {
             if let Some(divider) = resolution.find(' ') {
@@ -931,11 +826,11 @@ impl ThemeData {
     /// `from included file "..."` line for every include processed, so an
     /// error about a later include also lists the earlier ones. A theme
     /// that includes itself recurses until the stack overflows, like ES.
-    fn parse_includes(&mut self, root: Node<'_, '_>) -> Result<(), ThemeException> {
+    fn parse_includes(&mut self, root: XmlNode<'_>) -> Result<(), ThemeException> {
         let mut error = ThemeException::from_files(&self.paths);
 
-        for node in pugi_children_named(root, "include") {
-            let rel_path = self.resolve_placeholders(pugi_text(node).unwrap_or(""));
+        for node in root.children_named("include") {
+            let rel_path = self.resolve_placeholders(node.text().get());
             let back = self.paths.last().map_or("", String::as_str);
             let path = fs::resolve_relative_path(&rel_path, back, true, false);
             if !crate::core::resources::resource_manager::file_exists(&path) {
@@ -954,22 +849,21 @@ impl ThemeData {
 
             self.paths.push(path.clone());
 
-            let result = load_xml_file(&path, |include_doc| {
-                let Some(theme) = pugi_child(include_doc, "theme") else {
-                    return Err(error.clone().with("Missing <theme> tag!"));
-                };
-
-                self.parse_variables(theme)?;
-                self.parse_includes(theme)?;
-                self.parse_views(theme)?;
-                self.parse_features(theme)
-            });
-            match result {
-                Ok(result) => result?,
+            let include_doc = match load_xml_file(&path) {
+                Ok(doc) => doc,
                 Err(description) => {
                     return Err(error.with("Error parsing file: \n    ").with(description));
                 }
-            }
+            };
+
+            let Some(theme) = include_doc.child("theme") else {
+                return Err(error.clone().with("Missing <theme> tag!"));
+            };
+
+            self.parse_variables(theme)?;
+            self.parse_includes(theme)?;
+            self.parse_views(theme)?;
+            self.parse_features(theme)?;
 
             self.paths.pop();
         }
@@ -978,11 +872,11 @@ impl ThemeData {
     }
 
     /// `parseFeatures`.
-    fn parse_features(&mut self, root: Node<'_, '_>) -> Result<(), ThemeException> {
+    fn parse_features(&mut self, root: XmlNode<'_>) -> Result<(), ThemeException> {
         let error = ThemeException::from_files(&self.paths);
 
-        for node in pugi_children_named(root, "feature") {
-            let Some(supported_attr) = node.attribute("supported") else {
+        for node in root.children_named("feature") {
+            let Some(supported_attr) = node.attribute("supported").map(|a| a.value()) else {
                 return Err(error.with("Feature missing \"supported\" attribute!"));
             };
 
@@ -995,14 +889,14 @@ impl ThemeData {
     }
 
     /// `parseVariables`.
-    fn parse_variables(&mut self, root: Node<'_, '_>) -> Result<(), ThemeException> {
-        let Some(variables) = pugi_child(root, "variables") else {
+    fn parse_variables(&mut self, root: XmlNode<'_>) -> Result<(), ThemeException> {
+        let Some(variables) = root.child("variables") else {
             return Ok(());
         };
 
-        for it in pugi_children(variables) {
-            let key = pugi_name(it);
-            let val = self.resolve_placeholders(pugi_text(it).unwrap_or(""));
+        for it in variables.children() {
+            let key = it.name();
+            let val = self.resolve_placeholders(it.text().get());
 
             if !val.is_empty() && !self.variables.contains_key(key) {
                 self.variables.insert(key.to_owned(), val);
@@ -1013,12 +907,12 @@ impl ThemeData {
     }
 
     /// `parseViews`.
-    fn parse_views(&mut self, root: Node<'_, '_>) -> Result<(), ThemeException> {
+    fn parse_views(&mut self, root: XmlNode<'_>) -> Result<(), ThemeException> {
         let error = ThemeException::from_files(&self.paths);
 
         // parse views
-        for node in pugi_children_named(root, "view") {
-            let Some(name_attr) = node.attribute("name") else {
+        for node in root.children_named("view") {
+            let Some(name_attr) = node.attribute("name").map(|a| a.value()) else {
                 return Err(error.with("View missing \"name\" attribute!"));
             };
 
@@ -1045,23 +939,23 @@ impl ThemeData {
     /// `parseView`.
     fn parse_view(
         &mut self,
-        root: Node<'_, '_>,
+        root: XmlNode<'_>,
         view: &mut ThemeView,
     ) -> Result<(), ThemeException> {
         let error = ThemeException::from_files(&self.paths);
 
-        for node in pugi_children(root) {
-            let Some(name_attr) = node.attribute("name") else {
+        for node in root.children() {
+            let Some(name_attr) = node.attribute("name").map(|a| a.value()) else {
                 return Err(error
                     .with("Element of type \"")
-                    .with(pugi_name(node))
+                    .with(node.name())
                     .with("\" missing \"name\" attribute!"));
             };
 
-            let Some((elem_type, type_map)) = find_element_type(pugi_name(node)) else {
+            let Some((elem_type, type_map)) = find_element_type(node.name()) else {
                 return Err(error
                     .with("Unknown element of type \"")
-                    .with(pugi_name(node))
+                    .with(node.name())
                     .with("\"!"));
             };
 
@@ -1078,7 +972,7 @@ impl ThemeData {
     /// `parseElement`.
     fn parse_element(
         &mut self,
-        root: Node<'_, '_>,
+        root: XmlNode<'_>,
         root_name: &'static str,
         type_map: PropertyTypeMap,
         element: &mut ThemeElement,
@@ -1086,10 +980,10 @@ impl ThemeData {
         let error = ThemeException::from_files(&self.paths);
 
         element.r#type = root_name;
-        element.extra = xml_writer::as_bool(root.attribute("extra").unwrap_or(""));
+        element.extra = root.attribute("extra").is_some_and(|a| a.as_bool());
 
-        for node in pugi_children(root) {
-            let node_name = pugi_name(node);
+        for node in root.children() {
+            let node_name = node.name();
             let Some(&(name, property_type)) = type_map.iter().find(|(n, _)| *n == node_name)
             else {
                 return Err(error
@@ -1100,7 +994,7 @@ impl ThemeData {
                     .with(")."));
             };
 
-            let text = pugi_text(node).unwrap_or("");
+            let text = node.text().get();
             let str = self.resolve_placeholders(text);
 
             match property_type {
@@ -1154,7 +1048,7 @@ impl ThemeData {
                 ElementPropertyType::Boolean => {
                     // only look at first char
                     // 1*, t* (true), T* (True), y* (yes), Y* (YES)
-                    let bool_val = xml_writer::as_bool(&str);
+                    let bool_val = pugixml::as_bool(&str);
 
                     element.set(name, PropertyValue::Bool(bool_val));
                 } // ES's `default:` ("Unknown ElementPropertyType") cannot

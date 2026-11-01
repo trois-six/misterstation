@@ -14,10 +14,11 @@ use std::thread::JoinHandle;
 use std::time::Instant;
 
 use crate::app::file_data::{FileData, FileDataRef, FileType};
-use crate::app::meta_data::{FolderMetadata, GameMetadata, MetaDataList, xml};
+use crate::app::meta_data::{FolderMetadata, GameMetadata, MetaDataList};
 use crate::app::system_data::{SystemData, SystemDataRef};
 use crate::core::settings;
 use crate::core::utils::file_system_util;
+use crate::core::utils::pugixml::XmlDocument;
 use crate::core::utils::xml_writer::{Document, Element, Node};
 
 // Async gamelist write infrastructure
@@ -141,68 +142,73 @@ pub fn parse_gamelist(system: &SystemDataRef) {
 
     log::info!("Parsing XML file \"{xmlpath}\"...");
 
-    let parsed = xml::load_file(&xmlpath, |doc| {
-        let Some(root) = xml::child(doc, "gameList") else {
-            log::error!("Could not find <gameList> node in gamelist \"{xmlpath}\"!");
-            return;
-        };
+    let mut doc = XmlDocument::new();
+    let result = doc.load_file(&xmlpath);
 
-        let relative_to = system.get_start_path();
+    if !result.ok() {
+        log::error!(
+            "Error parsing XML file \"{xmlpath}\"!\n\t{}",
+            result.description()
+        );
+        return;
+    }
 
-        const TAG_LIST: [&str; 2] = ["game", "folder"];
-        const TYPE_LIST: [FileType; 2] = [FileType::Game, FileType::Folder];
-        for i in 0..2 {
-            let tag = TAG_LIST[i];
-            let r#type = TYPE_LIST[i];
-            for file_node in xml::children(root, tag) {
-                let path = xml::child_text(file_node, "path");
-                let path = file_system_util::resolve_relative_path(path, relative_to, false, true);
+    let Some(root) = doc.child("gameList") else {
+        log::error!("Could not find <gameList> node in gamelist \"{xmlpath}\"!");
+        return;
+    };
 
-                if !trust_gamelist && !file_system_util::exists(&path) {
-                    log::warn!("File \"{path}\" does not exist! Ignoring.");
+    let relative_to = system.get_start_path();
+
+    const TAG_LIST: [&str; 2] = ["game", "folder"];
+    const TYPE_LIST: [FileType; 2] = [FileType::Game, FileType::Folder];
+    for i in 0..2 {
+        let tag = TAG_LIST[i];
+        let r#type = TYPE_LIST[i];
+        for file_node in root.children_named(tag) {
+            let path = file_node.child("path").map_or("", |n| n.text().get());
+            let path = file_system_util::resolve_relative_path(path, relative_to, false, true);
+
+            if !trust_gamelist && !file_system_util::exists(&path) {
+                log::warn!("File \"{path}\" does not exist! Ignoring.");
+                continue;
+            }
+
+            // Check whether the file's extension is allowed in the system
+            if i == 0 /*game*/ && !allowed_extensions.contains(&file_system_util::get_extension(&path))
+            {
+                log::debug!("file {path} found in gamelist, but has unregistered extension");
+                continue;
+            }
+
+            match find_or_create_file(system, &path, r#type) {
+                None => {
+                    log::error!("Error finding/creating FileData for \"{path}\", skipping.");
                     continue;
                 }
+                Some(file) if !file.is_arcade_asset() => {
+                    let default_name = file.metadata.borrow().get("name").to_owned();
+                    let mut metadata = MetaDataList::create_from_xml(
+                        if file.get_type() == FileType::Game {
+                            GameMetadata
+                        } else {
+                            FolderMetadata
+                        },
+                        file_node,
+                        relative_to,
+                    );
 
-                // Check whether the file's extension is allowed in the system
-                if i == 0 /*game*/ && !allowed_extensions.contains(&file_system_util::get_extension(&path))
-                {
-                    log::debug!("file {path} found in gamelist, but has unregistered extension");
-                    continue;
-                }
-
-                match find_or_create_file(system, &path, r#type) {
-                    None => {
-                        log::error!("Error finding/creating FileData for \"{path}\", skipping.");
-                        continue;
+                    //make sure name gets set if one didn't exist
+                    if metadata.get("name").is_empty() {
+                        metadata.set("name", default_name);
                     }
-                    Some(file) if !file.is_arcade_asset() => {
-                        let default_name = file.metadata.borrow().get("name").to_owned();
-                        let mut metadata = MetaDataList::create_from_xml(
-                            if file.get_type() == FileType::Game {
-                                GameMetadata
-                            } else {
-                                FolderMetadata
-                            },
-                            file_node,
-                            relative_to,
-                        );
 
-                        //make sure name gets set if one didn't exist
-                        if metadata.get("name").is_empty() {
-                            metadata.set("name", default_name);
-                        }
-
-                        metadata.reset_changed_flag();
-                        *file.metadata.borrow_mut() = metadata;
-                    }
-                    Some(_) => {}
+                    metadata.reset_changed_flag();
+                    *file.metadata.borrow_mut() = metadata;
                 }
+                Some(_) => {}
             }
         }
-    });
-
-    if let Err(description) = parsed {
-        log::error!("Error parsing XML file \"{xmlpath}\"!\n\t{description}");
     }
 }
 
@@ -255,19 +261,21 @@ pub fn update_gamelist(system: &SystemData) {
         return;
     }
 
-    let mut doc;
+    let mut doc = Document::new();
     let xml_read_path = system.get_gamelist_path(false);
 
     let relative_to = system.get_start_path();
 
     if file_system_util::exists(&xml_read_path) {
         //parse an existing file first
-        match xml::load_file(&xml_read_path, Document::from_roxmltree) {
-            Ok(d) => doc = d,
-            Err(description) => {
-                log::error!("Error parsing XML file \"{xml_read_path}\"!\n\t{description}");
-                return;
-            }
+        let result = doc.load_file(&xml_read_path);
+
+        if !result.ok() {
+            log::error!(
+                "Error parsing XML file \"{xml_read_path}\"!\n\t{}",
+                result.description()
+            );
+            return;
         }
 
         if doc.child("gameList").is_none() {
@@ -276,7 +284,6 @@ pub fn update_gamelist(system: &SystemData) {
         }
     } else {
         //set up an empty gamelist to append to
-        doc = Document::new();
         doc.append_child("gameList");
     }
     let root = doc.child_mut("gameList").expect("checked above");

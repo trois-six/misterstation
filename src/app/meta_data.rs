@@ -14,8 +14,7 @@ use std::borrow::Cow;
 use std::ffi::CString;
 use std::sync::LazyLock;
 
-use roxmltree::Node;
-
+use crate::core::utils::pugixml::XmlNode;
 use crate::core::utils::xml_writer::Element;
 use crate::core::utils::{file_system_util, time_util};
 
@@ -155,19 +154,15 @@ pub struct MetaDataList {
 impl MetaDataList {
     /// `createFromXML(type, node, relativeTo)`: `node` is a `<game>` or
     /// `<folder>` element of a gamelist.
-    pub fn create_from_xml(
-        r#type: MetaDataListType,
-        node: Node<'_, '_>,
-        relative_to: &str,
-    ) -> Self {
+    pub fn create_from_xml(r#type: MetaDataListType, node: XmlNode<'_>, relative_to: &str) -> Self {
         let mut mdl = MetaDataList::new(r#type);
 
         let mdd = mdl.get_mdd();
 
         for (i, iter) in mdd.iter().enumerate() {
-            if let Some(md) = xml::child(node, iter.key) {
+            if let Some(md) = node.child(iter.key) {
                 // if it's a path, resolve relative paths
-                let mut value = xml::text(md).to_owned();
+                let mut value = md.text().get().to_owned();
                 if iter.r#type == MdPath {
                     value =
                         file_system_util::resolve_relative_path(&value, relative_to, true, true);
@@ -368,115 +363,10 @@ pub fn atof(s: &str) -> f64 {
     strtod(s).0
 }
 
-/// pugixml-style access to a roxmltree tree (what ES's `node.child(name)`
-/// and `node.text().get()` see with `parse_default`).
-pub(crate) mod xml {
-    use roxmltree::Node;
-
-    fn is_pugi_whitespace(s: &str) -> bool {
-        s.bytes().all(|c| matches!(c, b' ' | b'\t' | b'\r' | b'\n'))
-    }
-
-    /// `node.child(name)`: the first child element with this name.
-    pub(crate) fn child<'a, 'input>(
-        node: Node<'a, 'input>,
-        name: &str,
-    ) -> Option<Node<'a, 'input>> {
-        node.children()
-            .find(|c| c.is_element() && c.tag_name().name() == name)
-    }
-
-    /// `node.children(name)`.
-    pub(crate) fn children<'a, 'input: 'a>(
-        node: Node<'a, 'input>,
-        name: &'a str,
-    ) -> impl Iterator<Item = Node<'a, 'input>> + 'a {
-        node.children()
-            .filter(move |c| c.is_element() && c.tag_name().name() == name)
-    }
-
-    /// `node.text()`: the first text child that pugixml keeps (whitespace
-    /// only text is dropped by `parse_default`), if any.
-    pub(crate) fn text_node<'a>(node: Node<'a, '_>) -> Option<&'a str> {
-        node.children()
-            .filter(Node::is_text)
-            .filter_map(|c| c.text())
-            .find(|t| !is_pugi_whitespace(t))
-    }
-
-    /// `node.text().get()`: `""` when there is no text.
-    pub(crate) fn text<'a>(node: Node<'a, '_>) -> &'a str {
-        text_node(node).unwrap_or("")
-    }
-
-    /// `node.child(name).text().get()`.
-    pub(crate) fn child_text<'a>(node: Node<'a, '_>, name: &str) -> &'a str {
-        child(node, name).map_or("", text)
-    }
-
-    /// pugixml's `xml_parse_result::description()` for a roxmltree error.
-    pub(crate) fn error_description(error: &roxmltree::Error) -> &'static str {
-        use roxmltree::Error as E;
-        match error {
-            E::UnexpectedCloseTag(..) | E::UnexpectedEntityCloseTag(_) | E::UnclosedRootNode => {
-                "Start-end tags mismatch"
-            }
-            E::NoRootNode => "No document element found",
-            E::InvalidAttributeValue(_) | E::DuplicatedAttribute(..) => {
-                "Error parsing element attribute"
-            }
-            E::InvalidComment(_) => "Error parsing comment",
-            E::InvalidCharacterData(_) => "Error parsing PCDATA section",
-            E::UnexpectedDeclaration(_) => {
-                "Error parsing document declaration/processing instruction"
-            }
-            E::DtdDetected | E::InvalidExternalID(_) | E::EntityReferenceLoop(_) => {
-                "Error parsing document type declaration"
-            }
-            _ => "Error parsing start element tag",
-        }
-    }
-
-    /// `doc.load_file(path)` then `f` on the document's top-level nodes;
-    /// the error is pugixml's description of what failed.
-    pub(crate) fn load_file<R>(
-        path: &str,
-        f: impl FnOnce(Node<'_, '_>) -> R,
-    ) -> Result<R, &'static str> {
-        let text = match std::fs::read(path) {
-            Ok(bytes) => match String::from_utf8(bytes) {
-                Ok(s) => s,
-                Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
-            },
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err("File was not found");
-            }
-            Err(_) => return Err("Error reading from file/stream"),
-        };
-        // pugixml fails documents without any element
-        let parsed = crate::core::utils::xml_writer::parse_with(&text, |doc| {
-            doc.children()
-                .any(|c| c.is_element())
-                .then(|| f(doc))
-                .ok_or("No document element found")
-        });
-        parsed.map_err(|_| {
-            // error path only: parse again to get the error kind
-            let options = roxmltree::ParsingOptions {
-                allow_dtd: true,
-                ..roxmltree::ParsingOptions::default()
-            };
-            match roxmltree::Document::parse_with_options(&text, options) {
-                Err(e) => error_description(&e),
-                Ok(_) => "Error parsing start element tag",
-            }
-        })?
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::utils::pugixml::XmlDocument;
     use crate::core::utils::xml_writer::Document;
 
     #[test]
@@ -587,8 +477,9 @@ mod tests {
                    <image>./images/a.png</image><developer>unknown</developer>\
                    <rating>0.6</rating><thumbnail>  </thumbnail><unknowntag>z</unknowntag>\
                    </game></gameList>";
-        let doc = roxmltree::Document::parse(xml).unwrap();
-        let game = doc.root_element().first_element_child().unwrap();
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let game = doc.child("gameList").unwrap().child("game").unwrap();
         let md = MetaDataList::create_from_xml(GameMetadata, game, "/roms/snes");
         assert_eq!(md.get("name"), "A");
         assert_eq!(md.get("image"), "/roms/snes/images/a.png");

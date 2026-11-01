@@ -427,13 +427,13 @@ fn load_input_config(config: &InputConfig) -> bool {
         return false;
     }
 
-    let doc = match Document::load_file(&path) {
-        Ok(doc) => doc,
-        Err(description) => {
-            log::error!("Error parsing input config: {description}");
-            return false;
-        }
-    };
+    let mut doc = Document::new();
+    let res = doc.load_file(&path);
+
+    if !res.ok() {
+        log::error!("Error parsing input config: {}", res.description());
+        return false;
+    }
 
     let Some(root) = doc.child("inputList") else {
         return false;
@@ -494,38 +494,36 @@ pub fn write_device_config(config: &InputConfig) {
 
     if file_system_util::exists(&path) {
         // merge files
-        match Document::load_file(&path) {
-            Err(description) => {
-                log::error!("Error parsing input config: {description}");
-            }
-            Ok(loaded) => {
-                doc = loaded;
-                // successfully loaded, delete the old entry if it exists
-                let has_on_finish = doc.child("inputList").is_some_and(|root| {
-                    root.find_child_by_attribute("inputAction", "type", "onfinish")
-                        .is_some()
-                });
-                if has_on_finish {
-                    // if inputAction @type=onfinish is set, let onfinish command take care for creating input configuration.
-                    // we just put the input configuration into a temporary input config file.
-                    path = get_temporary_config_path();
-                    doc.reset();
-                    doc.append_child("inputList");
-                } else if let Some(root) = doc.child_mut("inputList") {
-                    if let Some(old_entry) = root.find_child_by_attribute(
-                        "inputConfig",
-                        "deviceGUID",
-                        config.get_device_guid_string(),
-                    ) {
-                        root.remove_child(old_entry);
-                    }
-                    if let Some(old_entry) = root.find_child_by_attribute(
-                        "inputConfig",
-                        "deviceName",
-                        config.get_device_name(),
-                    ) {
-                        root.remove_child(old_entry);
-                    }
+        let result = doc.load_file(&path);
+        if !result.ok() {
+            // the partially parsed document is kept and saved below, like ES
+            log::error!("Error parsing input config: {}", result.description());
+        } else {
+            // successfully loaded, delete the old entry if it exists
+            let has_on_finish = doc.child("inputList").is_some_and(|root| {
+                root.find_child_by_attribute("inputAction", "type", "onfinish")
+                    .is_some()
+            });
+            if has_on_finish {
+                // if inputAction @type=onfinish is set, let onfinish command take care for creating input configuration.
+                // we just put the input configuration into a temporary input config file.
+                path = get_temporary_config_path();
+                doc.reset();
+                doc.append_child("inputList");
+            } else if let Some(root) = doc.child_mut("inputList") {
+                if let Some(old_entry) = root.find_child_by_attribute(
+                    "inputConfig",
+                    "deviceGUID",
+                    config.get_device_guid_string(),
+                ) {
+                    root.remove_child(old_entry);
+                }
+                if let Some(old_entry) = root.find_child_by_attribute(
+                    "inputConfig",
+                    "deviceName",
+                    config.get_device_name(),
+                ) {
+                    root.remove_child(old_entry);
                 }
             }
         }
@@ -557,13 +555,12 @@ pub fn do_on_finish() {
         return;
     }
 
-    let doc = match Document::load_file(&path) {
-        Ok(doc) => doc,
-        Err(description) => {
-            log::error!("Error parsing input config: {description}");
-            return;
-        }
-    };
+    let mut doc = Document::new();
+    let result = doc.load_file(&path);
+    if !result.ok() {
+        log::error!("Error parsing input config: {}", result.description());
+        return;
+    }
 
     let Some(root) = doc.child("inputList") else {
         return;

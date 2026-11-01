@@ -1,9 +1,10 @@
 //! XML document tree and writer producing exactly what pugixml's
 //! `xml_document::save_file(path)` / `save(stream)` write with ES's
-//! (default) options, plus pugixml-compatible parsing on top of
-//! `roxmltree` and pugixml's value conversions. Not an ES file: it replaces
-//! the parts of pugixml ES uses to *write* XML (`es_settings.cfg`,
-//! `es_input.cfg`, `gamelist.xml`, ...).
+//! (default) options. Not an ES file: it is the modifiable `xml_document`
+//! ES uses to *write* XML (`es_settings.cfg`, `es_input.cfg`,
+//! `gamelist.xml`, ...). Documents are read with the pugixml parser port
+//! ([`pugixml`](super::pugixml)) and copied into this tree, so
+//! `load_file` + edits + `save_file` give the bytes ES gives.
 //!
 //! # Output format
 //!
@@ -26,16 +27,13 @@
 //!
 //! # Parsing
 //!
-//! [`parse_with`] / [`Document::parse`] accept what pugixml's default
-//! `load_file` accepts and roxmltree does not on its own: several
-//! top-level elements (`es_settings.cfg`), a DOCTYPE, and `&` that does not
-//! start a known entity or character reference (pugixml keeps such text
-//! verbatim, e.g. `&nbsp;`). The tree keeps what pugixml's `parse_default`
-//! keeps: elements, attributes (in source order, `xmlns` declarations
-//! included) and text, but not comments, processing instructions, the
-//! declaration, the DOCTYPE or whitespace-only text nodes. So
-//! `Document::parse(text)?.save()` produces the same bytes as ES's
-//! `doc.load_file(...)` + `doc.save_file(...)`.
+//! [`Document::load_file`], [`Document::load_string`] and
+//! [`Document::load_buffer`] are pugixml's, with its `parse_default`
+//! options: the tree keeps elements, attributes (in source order, duplicates
+//! included), PCDATA and CDATA, but not comments, processing instructions,
+//! the declaration, the DOCTYPE or whitespace-only text; a failed load
+//! keeps what was parsed before the error. So `load` + `save` produces the
+//! same bytes as ES's `doc.load_file(...)` + `doc.save_file(...)`.
 //!
 //! # Example
 //!
@@ -54,8 +52,12 @@
 //! );
 //! ```
 
-use std::borrow::Cow;
-use std::ffi::CString;
+use super::pugixml::{XmlDocument, XmlNode, XmlNodeType, XmlParseResult, c_str};
+
+pub use super::pugixml::{
+    as_bool, as_double, as_float, as_int, as_uint, format_bool, format_double, format_float,
+    format_int,
+};
 
 /// An attribute (`xml_attribute`). Order is preserved, duplicates allowed
 /// (like pugixml's `append_attribute`).
@@ -253,91 +255,40 @@ impl Element {
         self.child(name).map_or("", Element::text)
     }
 
-    fn from_roxmltree(node: roxmltree::Node<'_, '_>, input: &str) -> Self {
-        let range = node.range();
-        let tag = &input[range.clone()];
-        let qname_len = tag[1..]
-            .find(|c: char| c.is_ascii_whitespace() || c == '/' || c == '>')
-            .unwrap_or(tag.len() - 1);
-        let mut element = Element::new(&tag[1..1 + qname_len]);
-        element.attributes = attributes_from_roxmltree(node, &tag[1 + qname_len..]);
-        append_roxmltree_children(&mut element.children, node, input, true);
+    /// Copies an element of a parsed document.
+    fn from_dom(node: XmlNode<'_>) -> Self {
+        let mut element = Element::new(node.name());
+        element.attributes = node.attributes().map(Attribute::from_dom).collect();
+        element.children = node.children().map(Node::from_dom).collect();
         element
     }
 }
 
-/// Attributes in source order, `xmlns` declarations included (roxmltree
-/// reports those separately). `rest` is the start tag after its name.
-fn attributes_from_roxmltree(node: roxmltree::Node<'_, '_>, rest: &str) -> Vec<Attribute> {
-    let input = node.document().input_text();
-    let mut attributes = Vec::new();
-    let b = rest.as_bytes();
-    let mut i = 0;
-
-    loop {
-        while i < b.len() && b[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= b.len() || b[i] == b'/' || b[i] == b'>' {
-            break;
-        }
-        let start = i;
-        while i < b.len() && b[i] != b'=' && !b[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        let qname = &rest[start..i];
-        while i < b.len() && b[i] != b'\'' && b[i] != b'"' {
-            i += 1;
-        }
-        let Some(&quote) = b.get(i) else { break };
-        i += 1;
-        while i < b.len() && b[i] != quote {
-            i += 1;
-        }
-        i += 1;
-
-        let value = if qname == "xmlns" || qname.starts_with("xmlns:") {
-            let prefix = qname.strip_prefix("xmlns:");
-            node.namespaces()
-                .find(|ns| ns.name() == prefix)
-                .map(|ns| ns.uri().to_owned())
-        } else {
-            node.attributes()
-                .find(|a| &input[a.range_qname()] == qname)
-                .map(|a| a.value().to_owned())
-        };
-
-        if let Some(value) = value {
-            attributes.push(Attribute {
-                name: qname.to_owned(),
-                value,
-            });
+impl Attribute {
+    fn from_dom(a: super::pugixml::XmlAttribute<'_>) -> Self {
+        Attribute {
+            name: a.name().to_owned(),
+            value: a.value().to_owned(),
         }
     }
-
-    attributes
 }
 
-/// `parse_default` keeps elements and non-whitespace text only (and no
-/// text at all outside the root element).
-fn append_roxmltree_children(
-    children: &mut Vec<Node>,
-    parent: roxmltree::Node<'_, '_>,
-    input: &str,
-    keep_text: bool,
-) {
-    for child in parent.children() {
-        if child.is_element() {
-            children.push(Node::Element(Element::from_roxmltree(child, input)));
-        } else if child.is_text() && keep_text {
-            let text = child.text().unwrap_or("");
-            // whitespace-only pcdata is dropped (no parse_ws_pcdata)
-            if !text
-                .bytes()
-                .all(|c| matches!(c, b' ' | b'\t' | b'\r' | b'\n'))
-            {
-                children.push(Node::Pcdata(text.to_owned()));
+impl Node {
+    /// Copies a node of a parsed document.
+    fn from_dom(node: XmlNode<'_>) -> Self {
+        match node.node_type() {
+            XmlNodeType::Pcdata => Node::Pcdata(node.value().to_owned()),
+            XmlNodeType::Cdata => Node::Cdata(node.value().to_owned()),
+            XmlNodeType::Comment => Node::Comment(node.value().to_owned()),
+            XmlNodeType::Pi => Node::Pi {
+                target: node.name().to_owned(),
+                value: (!node.value().is_empty()).then(|| node.value().to_owned()),
+            },
+            XmlNodeType::Declaration => {
+                Node::Declaration(node.attributes().map(Attribute::from_dom).collect())
             }
+            XmlNodeType::Doctype => Node::Doctype(node.value().to_owned()),
+            _ => Node::Element(Element::from_dom(node)),
         }
     }
 }
@@ -359,25 +310,49 @@ impl Document {
         self.children.clear();
     }
 
-    /// `load_string`: parses `text` like pugixml's `parse_default` (see the
-    /// module documentation).
+    /// `load_file(path)`: replaces the document with the file's content,
+    /// parsed with `parse_default`. On error the document keeps what was
+    /// parsed before it, like pugixml.
+    pub fn load_file(&mut self, path: &str) -> XmlParseResult {
+        let mut dom = XmlDocument::new();
+        let result = dom.load_file(path);
+        *self = Self::from_dom(&dom);
+        result
+    }
+
+    /// `load_string(contents)`: UTF-8, up to the first NUL.
+    pub fn load_string(&mut self, contents: &str) -> XmlParseResult {
+        let mut dom = XmlDocument::new();
+        let result = dom.load_string(contents);
+        *self = Self::from_dom(&dom);
+        result
+    }
+
+    /// `load_buffer(contents, size)`: encoding auto-detected.
+    pub fn load_buffer(&mut self, contents: &[u8]) -> XmlParseResult {
+        let mut dom = XmlDocument::new();
+        let result = dom.load_buffer(contents);
+        *self = Self::from_dom(&dom);
+        result
+    }
+
+    /// [`load_string`](Self::load_string) into a new document; the error
+    /// is pugixml's description.
     pub fn parse(text: &str) -> Result<Self, String> {
-        parse_with(text, Self::from_roxmltree)
-    }
-
-    /// `load_file`. The error is the description of what failed.
-    pub fn load_file(path: &str) -> Result<Self, String> {
-        let text = read_file(path)?;
-        Self::parse(&text)
-    }
-
-    /// Copies a parsed roxmltree document (or the container node handed out
-    /// by [`parse_with`]) with pugixml's `parse_default` filtering.
-    pub fn from_roxmltree(root: roxmltree::Node<'_, '_>) -> Self {
         let mut doc = Self::new();
-        let input = root.document().input_text();
-        append_roxmltree_children(&mut doc.children, root, input, false);
-        doc
+        let result = doc.load_string(text);
+        if result.ok() {
+            Ok(doc)
+        } else {
+            Err(result.description().to_owned())
+        }
+    }
+
+    /// Copies a parsed document.
+    pub fn from_dom(dom: &XmlDocument) -> Self {
+        Self {
+            children: dom.children().map(Node::from_dom).collect(),
+        }
     }
 
     /// `child(name)`: the first top-level element with this name.
@@ -440,140 +415,6 @@ impl Document {
     }
 }
 
-fn read_file(path: &str) -> Result<String, String> {
-    match std::fs::read(path) {
-        Ok(bytes) => Ok(match String::from_utf8(bytes) {
-            Ok(s) => s,
-            Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
-        }),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err("File was not found".to_owned()),
-        Err(_) => Err("Error reading from file/stream".to_owned()),
-    }
-}
-
-const WRAPPER: &str = "misterstation-document";
-
-/// Parses `text` with roxmltree, accepting what pugixml's default
-/// `load_string` accepts (several top-level elements, DOCTYPE, stray `&`),
-/// and calls `f` with the node whose children are the document's
-/// top-level nodes (the document root, or a synthetic wrapper element for
-/// multi-root documents: use `.children()`, never `.parent()` or
-/// `.tag_name()` on it).
-///
-/// The document is first parsed as is; the compatibility rewrites are only
-/// tried when that fails, so well-formed files cost a single parse.
-pub fn parse_with<R>(
-    text: &str,
-    f: impl FnOnce(roxmltree::Node<'_, '_>) -> R,
-) -> Result<R, String> {
-    let options = roxmltree::ParsingOptions {
-        allow_dtd: true,
-        ..roxmltree::ParsingOptions::default()
-    };
-
-    let error = match roxmltree::Document::parse_with_options(text, options) {
-        Ok(doc) => return Ok(f(doc.root())),
-        Err(e) => e.to_string(),
-    };
-
-    // pugixml keeps unknown entities and lone '&' as text
-    let escaped = escape_stray_ampersands(text);
-    if let Cow::Owned(ref fixed) = escaped {
-        if let Ok(doc) = roxmltree::Document::parse_with_options(fixed, options) {
-            return Ok(f(doc.root()));
-        }
-    }
-
-    // several top-level elements (es_settings.cfg)
-    let wrapped = wrap_document(&escaped);
-    match roxmltree::Document::parse_with_options(&wrapped, options) {
-        Ok(doc) => {
-            let wrapper = doc.root_element();
-            Ok(f(wrapper))
-        }
-        Err(_) => Err(error),
-    }
-}
-
-/// Puts everything after the XML declaration / DOCTYPE inside a wrapper
-/// element.
-fn wrap_document(text: &str) -> String {
-    let mut prolog_end = 0;
-    let body = text.trim_start_matches('\u{feff}');
-    let offset = text.len() - body.len();
-    if body.starts_with("<?xml") {
-        if let Some(end) = body.find("?>") {
-            prolog_end = offset + end + 2;
-        }
-    }
-    let rest = &text[prolog_end..];
-    if let Some(doctype) = rest.find("<!DOCTYPE") {
-        if let Some(end) = rest[doctype..].find('>') {
-            // DOCTYPE with an internal subset ends with "]>"
-            let tail = &rest[doctype..];
-            let end = match (tail.find('['), tail.find("]>")) {
-                (Some(open), Some(close)) if open < end => close + 2,
-                _ => end + 1,
-            };
-            prolog_end += doctype + end;
-        }
-    }
-    let mut wrapped = String::with_capacity(text.len() + 2 * WRAPPER.len() + 5);
-    wrapped.push_str(&text[..prolog_end]);
-    wrapped.push('<');
-    wrapped.push_str(WRAPPER);
-    wrapped.push('>');
-    wrapped.push_str(&text[prolog_end..]);
-    wrapped.push_str("</");
-    wrapped.push_str(WRAPPER);
-    wrapped.push('>');
-    wrapped
-}
-
-/// Escapes `&` that does not start `&amp;` `&lt;` `&gt;` `&quot;` `&apos;`
-/// or a character reference, outside comments and CDATA sections.
-fn escape_stray_ampersands(text: &str) -> Cow<'_, str> {
-    fn is_reference(s: &[u8]) -> bool {
-        let Some(end) = s.iter().take(16).position(|&c| c == b';') else {
-            return false;
-        };
-        let name = &s[1..end];
-        match name {
-            b"amp" | b"lt" | b"gt" | b"quot" | b"apos" => true,
-            [b'#', b'x', hex @ ..] => !hex.is_empty() && hex.iter().all(u8::is_ascii_hexdigit),
-            [b'#', dec @ ..] => !dec.is_empty() && dec.iter().all(u8::is_ascii_digit),
-            _ => false,
-        }
-    }
-
-    let b = text.as_bytes();
-    let mut out: Option<String> = None;
-    let mut copied = 0;
-    let mut i = 0;
-    while i < b.len() {
-        if b[i..].starts_with(b"<!--") {
-            i = text[i..].find("-->").map_or(b.len(), |e| i + e + 3);
-        } else if b[i..].starts_with(b"<![CDATA[") {
-            i = text[i..].find("]]>").map_or(b.len(), |e| i + e + 3);
-        } else if b[i] == b'&' && !is_reference(&b[i..]) {
-            let o = out.get_or_insert_with(|| String::with_capacity(text.len() + 16));
-            o.push_str(&text[copied..i]);
-            o.push_str("&amp;");
-            i += 1;
-            copied = i;
-        } else {
-            i += 1;
-        }
-    }
-    match out {
-        Some(mut o) => {
-            o.push_str(&text[copied..]);
-            Cow::Owned(o)
-        }
-        None => Cow::Borrowed(text),
-    }
-}
-
 const INDENT_NEWLINE: u8 = 1;
 const INDENT_INDENT: u8 = 2;
 
@@ -587,11 +428,6 @@ fn has_declaration(children: &[Node]) -> bool {
         }
     }
     false
-}
-
-/// The part of a pugixml string before its first NUL.
-fn c_str(s: &str) -> &str {
-    s.split('\0').next().unwrap_or("")
 }
 
 /// `text_output_escaped` with `ctx_special_pcdata` / `ctx_special_attr`.
@@ -769,158 +605,6 @@ fn node_output(out: &mut String, node: &Node, depth: usize, indent_flags: &mut u
     *indent_flags = INDENT_NEWLINE | INDENT_INDENT;
 }
 
-/// `xml_attribute::set_value(int)` / `xml_text::set(int)`.
-pub fn format_int(value: i32) -> String {
-    value.to_string()
-}
-
-/// `set_value(bool)`: `"true"` / `"false"`.
-pub fn format_bool(value: bool) -> String {
-    if value { "true" } else { "false" }.to_owned()
-}
-
-fn snprintf_g(precision: i32, value: f64) -> String {
-    let mut buf = [0u8; 128];
-    // SAFETY: the buffer is writable for its length and the format string
-    // takes exactly an int and a double.
-    let len = unsafe {
-        libc::snprintf(
-            buf.as_mut_ptr().cast(),
-            buf.len(),
-            c"%.*g".as_ptr(),
-            precision,
-            value,
-        )
-    };
-    let len = usize::try_from(len).unwrap_or(0).min(buf.len() - 1);
-    String::from_utf8_lossy(&buf[..len]).into_owned()
-}
-
-/// `set_value(float)`: `"%.9g"` (pugixml's default float precision).
-pub fn format_float(value: f32) -> String {
-    snprintf_g(9, f64::from(value))
-}
-
-/// `set_value(double)`: `"%.17g"`.
-pub fn format_double(value: f64) -> String {
-    snprintf_g(17, value)
-}
-
-/// `as_bool()`: true when the first character is `1`, `t`, `T`, `y` or
-/// `Y`.
-pub fn as_bool(value: &str) -> bool {
-    matches!(
-        value.as_bytes().first(),
-        Some(b'1' | b't' | b'T' | b'y' | b'Y')
-    )
-}
-
-/// pugixml's `string_to_integer<unsigned>` for `as_int` / `as_uint`:
-/// leading whitespace, sign, `0x` hex, saturating on overflow. Returns the
-/// magnitude and whether it was negative.
-fn string_to_integer(value: &str, minv_magnitude: u64, maxv: u64) -> (u64, bool) {
-    let b = value.as_bytes();
-    let at = |i: usize| b.get(i).copied().unwrap_or(0);
-    let mut s = 0;
-
-    while matches!(at(s), b' ' | b'\t' | b'\r' | b'\n') {
-        s += 1;
-    }
-
-    let negative = at(s) == b'-';
-    if at(s) == b'+' || at(s) == b'-' {
-        s += 1;
-    }
-
-    let mut result: u32 = 0;
-
-    let overflow = if at(s) == b'0' && (at(s + 1) | b' ') == b'x' {
-        s += 2;
-
-        // since overflow detection relies on length of the sequence skip leading zeros
-        while at(s) == b'0' {
-            s += 1;
-        }
-        let start = s;
-        loop {
-            let c = at(s);
-            if c.is_ascii_digit() {
-                result = result.wrapping_mul(16).wrapping_add(u32::from(c - b'0'));
-            } else if (b'a'..=b'f').contains(&(c | b' ')) {
-                result = result
-                    .wrapping_mul(16)
-                    .wrapping_add(u32::from((c | b' ') - b'a' + 10));
-            } else {
-                break;
-            }
-            s += 1;
-        }
-        s - start > 8
-    } else {
-        // since overflow detection relies on length of the sequence skip leading zeros
-        while at(s) == b'0' {
-            s += 1;
-        }
-        let start = s;
-        while at(s).is_ascii_digit() {
-            result = result
-                .wrapping_mul(10)
-                .wrapping_add(u32::from(at(s) - b'0'));
-            s += 1;
-        }
-        let digits = s - start;
-        digits >= 10
-            && !(digits == 10 && (at(start) < b'4' || (at(start) == b'4' && result >> 31 != 0)))
-    };
-
-    let result = u64::from(result);
-    if negative {
-        if overflow || result > minv_magnitude {
-            (minv_magnitude, true)
-        } else {
-            (result, true)
-        }
-    } else if overflow || result > maxv {
-        (maxv, false)
-    } else {
-        (result, false)
-    }
-}
-
-/// `as_int()`.
-pub fn as_int(value: &str) -> i32 {
-    let (magnitude, negative) = string_to_integer(value, 1 << 31, i32::MAX as u64);
-    if negative {
-        (-(magnitude as i64)) as i32
-    } else {
-        magnitude as i32
-    }
-}
-
-/// `as_uint()`.
-pub fn as_uint(value: &str) -> u32 {
-    let (magnitude, negative) = string_to_integer(value, 0, u64::from(u32::MAX));
-    if negative {
-        0u32.wrapping_sub(magnitude as u32)
-    } else {
-        magnitude as u32
-    }
-}
-
-/// `as_double()`: C `strtod`.
-pub fn as_double(value: &str) -> f64 {
-    let Ok(c) = CString::new(c_str(value)) else {
-        return 0.0;
-    };
-    // SAFETY: `c` is NUL terminated; a null end pointer is allowed.
-    unsafe { libc::strtod(c.as_ptr(), std::ptr::null_mut()) }
-}
-
-/// `as_float()`: C `strtod` narrowed to `float`.
-pub fn as_float(value: &str) -> f32 {
-    as_double(value) as f32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1039,32 +723,41 @@ mod tests {
 
     #[test]
     fn lenient_parsing() {
-        // pugixml keeps unknown entities and lone ampersands verbatim
+        // pugixml keeps unknown entities and lone ampersands verbatim, and
+        // CDATA as CDATA
         let doc = Document::parse("<a b=\"x&y\">&nbsp;R&D &amp; <![CDATA[&raw]]></a>").unwrap();
         let a = doc.child("a").unwrap();
         assert_eq!(a.attribute("b"), Some("x&y"));
-        assert_eq!(a.text(), "&nbsp;R&D & &raw");
-        // DOCTYPE
-        let doc = Document::parse("<!DOCTYPE x><x>1</x>").unwrap();
-        assert_eq!(doc.child("x").unwrap().text(), "1");
+        assert_eq!(a.text(), "&nbsp;R&D & ");
+        assert_eq!(
+            doc.save(),
+            format!("{DECL}<a b=\"x&amp;y\">&amp;nbsp;R&amp;D &amp; <![CDATA[&raw]]></a>\n")
+        );
+        // DOCTYPE, control characters, text outside the root, ]]> in text
+        let doc = Document::parse("<!DOCTYPE x>junk<x>1&#1;]]>\u{1b}</x>junk").unwrap();
+        assert_eq!(doc.save(), format!("{DECL}<x>1&#01;]]&gt;&#27;</x>\n"));
         // multi-root with declaration
         let doc = Document::parse("<?xml version=\"1.0\"?>\n<a/>\n<b/>").unwrap();
         assert_eq!(doc.children.len(), 2);
-        // real errors are still errors
-        assert!(Document::parse("<a><b></a>").is_err());
-        assert!(
-            Document::load_file("/nonexistent/misterstation.xml")
-                .unwrap_err()
-                .contains("not found")
+        // errors: pugixml's descriptions; a document without element fails
+        assert_eq!(
+            Document::parse("<a><b></a>").unwrap_err(),
+            "Start-end tags mismatch"
         );
-
-        let names = parse_with("<int name=\"a\"/><int name=\"b\"/>", |root| {
-            root.children()
-                .filter_map(|n| n.attribute("name"))
-                .collect::<Vec<_>>()
-                .join(",")
-        });
-        assert_eq!(names.unwrap(), "a,b");
+        assert_eq!(
+            Document::parse("<!-- c -->").unwrap_err(),
+            "No document element found"
+        );
+        let mut doc = Document::new();
+        let result = doc.load_file("/nonexistent/misterstation.xml");
+        assert_eq!(result.description(), "File was not found");
+        // a failed load keeps the partial tree
+        let result = doc.load_string("<inputList><inputConfig type=\"k\"/><x");
+        assert!(!result.ok());
+        assert_eq!(
+            doc.save(),
+            format!("{DECL}<inputList>\n\t<inputConfig type=\"k\" />\n\t<x />\n</inputList>\n")
+        );
     }
 
     #[test]
@@ -1091,28 +784,5 @@ mod tests {
         e.set_text("a").set_text("b");
         assert_eq!(e.children.len(), 1);
         assert_eq!(e.text(), "b");
-    }
-
-    #[test]
-    fn value_conversions() {
-        assert_eq!(format_float(0.1), "0.100000001");
-        assert_eq!(format_float(1.5), "1.5");
-        assert_eq!(format_float(100.0), "100");
-        assert_eq!(format_double(0.1), "0.10000000000000001");
-        assert!(
-            as_bool("true") && as_bool("1") && as_bool("Yes") && !as_bool("false") && !as_bool("")
-        );
-        assert_eq!(as_int(" 42abc"), 42);
-        assert_eq!(as_int("-17"), -17);
-        assert_eq!(as_int("+0x1F"), 31);
-        assert_eq!(as_int("99999999999"), i32::MAX);
-        assert_eq!(as_int("-99999999999"), i32::MIN);
-        assert_eq!(as_int("2147483648"), i32::MAX);
-        assert_eq!(as_int("-2147483648"), i32::MIN);
-        assert_eq!(as_int("abc"), 0);
-        assert_eq!(as_uint("4294967295"), u32::MAX);
-        assert_eq!(as_uint("-1"), 0);
-        assert_eq!(as_float(" 1.5e2x"), 150.0);
-        assert_eq!(as_float(""), 0.0);
     }
 }

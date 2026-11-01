@@ -19,6 +19,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::scripting;
 use super::utils::file_system_util;
+use super::utils::pugixml::{self, XmlDocument, XmlNode};
 use super::utils::xml_writer::{self, Document};
 
 pub const ONE_MINUTE_IN_MS: i32 = 1000 * 60;
@@ -330,46 +331,47 @@ impl Settings {
             return;
         }
 
-        let doc = match Document::load_file(path) {
-            Ok(doc) => doc,
-            Err(description) => {
-                log::error!("Could not parse Settings file!\n   {description}");
-                return;
-            }
-        };
-
-        let top = |type_: &'static str| {
-            doc.children
-                .iter()
-                .filter_map(|n| n.as_element())
-                .filter(move |e| e.name == type_)
-        };
-        let name = |e: &xml_writer::Element| e.attribute("name").unwrap_or("").to_owned();
-        let value = |e: &xml_writer::Element| e.attribute("value").unwrap_or("").to_owned();
-
-        for node in top("bool") {
-            self.set_bool(&name(node), xml_writer::as_bool(&value(node)));
-        }
-        for node in top("int") {
-            self.set_int(&name(node), xml_writer::as_int(&value(node)));
-        }
-        for node in top("float") {
-            self.set_float(&name(node), xml_writer::as_float(&value(node)));
-        }
-        for node in top("string") {
-            self.set_string(&name(node), &value(node));
+        let mut doc = XmlDocument::new();
+        let result = doc.load_file(path);
+        if !result.ok() {
+            log::error!(
+                "Could not parse Settings file!\n   {}",
+                result.description()
+            );
+            return;
         }
 
-        for node in top("map") {
+        // attribute(n).as_string()
+        fn name(node: XmlNode<'_>) -> &str {
+            node.attribute("name").map_or("", |a| a.value())
+        }
+        fn value(node: XmlNode<'_>) -> &str {
+            node.attribute("value").map_or("", |a| a.value())
+        }
+
+        for node in doc.root().children_named("bool") {
+            self.set_bool(name(node), pugixml::as_bool(value(node)));
+        }
+        for node in doc.root().children_named("int") {
+            self.set_int(name(node), pugixml::as_int(value(node)));
+        }
+        for node in doc.root().children_named("float") {
+            self.set_float(name(node), pugixml::as_float(value(node)));
+        }
+        for node in doc.root().children_named("string") {
+            self.set_string(name(node), value(node));
+        }
+
+        for node in doc.root().children_named("map") {
             let map_name = name(node);
-            let map_type = node.attribute("type").unwrap_or("");
+            let map_type = node.attribute("type").map_or("", |a| a.value());
             if map_type == "int" {
                 // only supporting int value maps currently
                 let mut map = BTreeMap::new();
-                for entry in node.elements_named(map_type) {
-                    map.insert(name(entry), xml_writer::as_int(&value(entry)));
+                for entry in node.children_named(map_type) {
+                    map.insert(name(entry).to_owned(), pugixml::as_int(value(entry)));
                 }
-                self.set_map(&map_name, &map);
+                self.set_map(map_name, &map);
             } else {
                 log::warn!("Map: '{map_name}'. Unsupported data type '{map_type}'. Value ignored!");
             }

@@ -8,7 +8,8 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::core::resources::resource_manager;
-use crate::core::utils::{file_system_util, xml_writer};
+use crate::core::utils::file_system_util;
+use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 
 /// `MameNames::NamePair`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,35 +68,29 @@ pub fn is_device(device_name: &str) -> bool {
     with(|m| m.is_device(device_name))
 }
 
-/// Parses `xmlpath` and collects the top-level `element` nodes with `f`;
-/// `None` (after logging like ES) when the file is unreadable or invalid.
-fn parse_file<T>(
-    xmlpath: &str,
-    f: impl FnOnce(roxmltree::Node<'_, '_>) -> Vec<T>,
-) -> Option<Vec<T>> {
+/// Parses `xmlpath` (`doc.load_file`) and collects its top-level nodes
+/// with `f`; `None` (after logging like ES) when the file is unreadable or
+/// invalid.
+fn parse_file<T>(xmlpath: &str, f: impl FnOnce(XmlNode<'_>) -> Vec<T>) -> Option<Vec<T>> {
     log::info!("Parsing XML file \"{xmlpath}\"...");
 
-    let result = std::fs::read(xmlpath)
-        .map_err(|e| e.to_string())
-        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
-        .and_then(|text| xml_writer::parse_with(&text, f));
+    let mut doc = XmlDocument::new();
+    let result = doc.load_file(xmlpath);
 
-    match result {
-        Ok(items) => Some(items),
-        Err(description) => {
-            log::error!("Error parsing XML file \"{xmlpath}\"!\n\t{description}");
-            None
-        }
+    if !result.ok() {
+        log::error!(
+            "Error parsing XML file \"{xmlpath}\"!\n\t{}",
+            result.description()
+        );
+        return None;
     }
+
+    Some(f(doc.root()))
 }
 
-/// pugixml's `node.text().get()`: the first text child, `""` if none.
-fn node_text<'a>(node: Option<roxmltree::Node<'a, '_>>) -> &'a str {
-    node.and_then(|n| n.text()).unwrap_or("")
-}
-
-fn child<'a, 'i>(node: roxmltree::Node<'a, 'i>, name: &str) -> Option<roxmltree::Node<'a, 'i>> {
-    node.children().find(|c| c.has_tag_name(name))
+/// `node.child(name).text().get()`.
+fn child_text<'a>(node: XmlNode<'a>, name: &str) -> &'a str {
+    node.child(name).map_or("", |n| n.text().get())
 }
 
 impl MameNames {
@@ -111,11 +106,10 @@ impl MameNames {
         }
 
         let Some(pairs) = parse_file(&xmlpath, |root| {
-            root.children()
-                .filter(|n| n.has_tag_name("game"))
+            root.children_named("game")
                 .map(|game_node| NamePair {
-                    mame_name: node_text(child(game_node, "mamename")).to_owned(),
-                    real_name: node_text(child(game_node, "realname")).to_owned(),
+                    mame_name: child_text(game_node, "mamename").to_owned(),
+                    real_name: child_text(game_node, "realname").to_owned(),
                 })
                 .collect()
         }) else {
@@ -131,9 +125,8 @@ impl MameNames {
         }
 
         let Some(bioses) = parse_file(&xmlpath, |root| {
-            root.children()
-                .filter(|n| n.has_tag_name("bios"))
-                .map(|bios_node| node_text(Some(bios_node)).to_owned())
+            root.children_named("bios")
+                .map(|bios_node| bios_node.text().get().to_owned())
                 .collect()
         }) else {
             return names;
@@ -148,9 +141,8 @@ impl MameNames {
         }
 
         let Some(devices) = parse_file(&xmlpath, |root| {
-            root.children()
-                .filter(|n| n.has_tag_name("device"))
-                .map(|device_node| node_text(Some(device_node)).to_owned())
+            root.children_named("device")
+                .map(|device_node| device_node.text().get().to_owned())
                 .collect()
         }) else {
             return names;

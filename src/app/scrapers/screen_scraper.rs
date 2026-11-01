@@ -1,10 +1,11 @@
 //! Port of `es-app/src/scrapers/ScreenScraper.{h,cpp}`: the ScreenScraper
 //! (`api2/jeuInfos.php`, XML output) scraper.
 //!
-//! pugixml is replaced by the `parse_default` reader of
-//! [`xml_writer`](crate::core::utils::xml_writer); the parse error is
-//! pugixml's `description()` of what failed. The XPath queries ES runs
-//! (`//name`, `media[@type='...']`) are written out as tree walks.
+//! The answer is parsed with the pugixml port
+//! ([`pugixml`](crate::core::utils::pugixml)) like ES's `load_string`, and
+//! read through the [`xml_writer`](crate::core::utils::xml_writer) tree.
+//! The XPath queries ES runs (`//name`, `media[@type='...']`) are written
+//! out as tree walks.
 
 use std::rc::Rc;
 
@@ -12,6 +13,7 @@ use crate::app::platform_id::{PlatformId, get_platform_name};
 use crate::core::async_handle::AsyncHandleBase;
 use crate::core::http_req::HttpReq;
 use crate::core::settings;
+use crate::core::utils::pugixml::{PARSE_DEFAULT, XmlDocument, XmlEncoding};
 use crate::core::utils::string_util;
 use crate::core::utils::time_util;
 use crate::core::utils::xml_writer::{Document, Element, Node};
@@ -264,47 +266,19 @@ fn ostream_float(value: f32) -> String {
     String::from_utf8_lossy(&buf[..len]).into_owned()
 }
 
-/// pugixml's `xml_parse_result::description()` for a roxmltree error.
-fn pugi_error_description(error: &roxmltree::Error) -> &'static str {
-    use roxmltree::Error as E;
-    match error {
-        E::UnexpectedCloseTag(..) | E::UnexpectedEntityCloseTag(_) | E::UnclosedRootNode => {
-            "Start-end tags mismatch"
-        }
-        E::NoRootNode => "No document element found",
-        E::InvalidAttributeValue(_) | E::DuplicatedAttribute(..) => {
-            "Error parsing element attribute"
-        }
-        E::InvalidComment(_) => "Error parsing comment",
-        E::InvalidCharacterData(_) => "Error parsing PCDATA section",
-        E::UnexpectedDeclaration(_) => "Error parsing document declaration/processing instruction",
-        E::DtdDetected | E::InvalidExternalID(_) | E::EntityReferenceLoop(_) => {
-            "Error parsing document type declaration"
-        }
-        _ => "Error parsing start element tag",
-    }
-}
-
-/// `xml_document::load_string(text)`: the document, or pugixml's
-/// description of the parse error (a document without any element fails
-/// with "No document element found", text outside elements is ignored).
-fn load_string(text: &str) -> Result<Document, &'static str> {
-    match Document::parse(text) {
-        Ok(doc) if doc.children.iter().any(|c| c.as_element().is_some()) => Ok(doc),
-        Ok(_) => Err("No document element found"),
-        Err(_) => {
-            // error path only: parse again to get the error kind
-            let options = roxmltree::ParsingOptions {
-                allow_dtd: true,
-                ..roxmltree::ParsingOptions::default()
-            };
-            Err(
-                match roxmltree::Document::parse_with_options(text, options) {
-                    Err(e) => pugi_error_description(&e),
-                    Ok(_) => "Error parsing start element tag",
-                },
-            )
-        }
+/// `xml_document::load_string(content.c_str())`: UTF-8, up to the first
+/// NUL; the document, or pugixml's description of the parse error.
+fn load_string(content: &[u8]) -> Result<Document, &'static str> {
+    let len = content
+        .iter()
+        .position(|&c| c == 0)
+        .unwrap_or(content.len());
+    let mut dom = XmlDocument::new();
+    let result = dom.load_buffer_with(&content[..len], PARSE_DEFAULT, XmlEncoding::Utf8);
+    if result.ok() {
+        Ok(Document::from_dom(&dom))
+    } else {
+        Err(result.description())
     }
 }
 
@@ -709,15 +683,7 @@ impl ScraperHttpProcess for ScreenScraperRequest {
     fn process(&mut self, handle: &mut AsyncHandleBase, req: &HttpReq, results: &ScraperResults) {
         // assert(req->status() == HttpReq::REQ_SUCCESS): get_content checks it
 
-        // `load_string(getContent().c_str())`: the content ends at its first NUL
-        let content = req.get_content();
-        let content = &content[..content
-            .iter()
-            .position(|&c| c == 0)
-            .unwrap_or(content.len())];
-        let text = String::from_utf8_lossy(content);
-
-        let doc = match load_string(&text) {
+        let doc = match load_string(req.get_content()) {
             Ok(doc) => doc,
             Err(description) => {
                 let err = format!("ScreenScraperRequest - Error parsing XML.\n{description}");
@@ -875,7 +841,7 @@ mod tests {
     }
 
     fn parse(xml: &str) -> Vec<ScraperSearchResult> {
-        let doc = load_string(xml).unwrap();
+        let doc = load_string(xml.as_bytes()).unwrap();
         let mut results = Vec::new();
         ScreenScraperRequest {
             request_queue: None,
@@ -949,13 +915,13 @@ mod tests {
         test_api_url::set(None);
         settings::set_string("Scraper", "TheGamesDB");
 
-        assert_eq!(load_string("").unwrap_err(), "No document element found");
+        assert_eq!(load_string(b"").unwrap_err(), "No document element found");
         assert_eq!(
-            load_string("<Data><jeu>").unwrap_err(),
+            load_string(b"<Data><jeu>").unwrap_err(),
             "Start-end tags mismatch"
         );
         assert_eq!(
-            load_string("<Data></Jeu>").unwrap_err(),
+            load_string(b"<Data></Jeu>").unwrap_err(),
             "Start-end tags mismatch"
         );
     }
@@ -969,7 +935,7 @@ mod tests {
             xml += &format!("<jeu><id>{i}</id><nom>Game {i}</nom><systemeid>1</systemeid></jeu>");
         }
         xml += "</Data>";
-        let doc = load_string(&xml).unwrap();
+        let doc = load_string(xml.as_bytes()).unwrap();
 
         let handle = ScraperSearchHandle::new();
         let list = ScreenScraperRequest {
@@ -996,7 +962,7 @@ mod tests {
         assert_eq!(ostream_float(1.0), "1");
         assert_eq!(ostream_float(17.0 / 20.0), "0.85");
 
-        let doc = load_string("<a><b><c id='1'/></b><c id='2'/><d/></a>").unwrap();
+        let doc = load_string(b"<a><b><c id='1'/></b><c id='2'/><d/></a>").unwrap();
         assert_eq!(
             find_node_by_name_re(&doc, &["x", "c"])
                 .unwrap()

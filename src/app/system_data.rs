@@ -35,13 +35,13 @@ use crate::app::file_data::{FileData, FileDataRef, FileType};
 use crate::app::file_filter_index::FileFilterIndex;
 use crate::app::file_sorts;
 use crate::app::gamelist::{parse_gamelist, update_gamelist};
-use crate::app::meta_data::xml;
 use crate::app::mister::spec::MisterSpec;
 use crate::app::platform_id::{self, PlatformId};
 use crate::app::views::ui_mode_controller;
 use crate::core::settings;
 use crate::core::theme_data::ThemeData;
 use crate::core::utils::file_system_util;
+use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 use crate::core::utils::thread_pool::ThreadPool;
 use crate::core::window;
 
@@ -766,8 +766,9 @@ struct SystemNode {
 }
 
 impl SystemNode {
-    fn from_xml(system: roxmltree::Node<'_, '_>) -> Self {
-        let text = |name| xml::child_text(system, name).to_owned();
+    fn from_xml(system: XmlNode<'_>) -> Self {
+        // system.child(name).text().get()
+        let text = |name| system.child(name).map_or("", |n| n.text().get()).to_owned();
         let name = text("name");
         let mister = match MisterSpec::from_system_node(system) {
             Ok(spec) => spec,
@@ -783,8 +784,9 @@ impl SystemNode {
             extension: text("extension"),
             command: text("command"),
             platform: text("platform"),
-            theme: xml::child(system, "theme")
-                .and_then(xml::text_node)
+            theme: system
+                .child("theme")
+                .and_then(|n| n.text().data())
                 .map(str::to_owned),
             mister,
             name,
@@ -795,27 +797,27 @@ impl SystemNode {
 /// Parses `es_systems.cfg` and reads its `<system>` elements, logging
 /// ES's errors.
 fn read_config(path: &str) -> Option<Vec<SystemNode>> {
-    let parsed = xml::load_file(path, |doc| {
-        //actually read the file
-        xml::child(doc, "systemList").map(|system_list| {
-            xml::children(system_list, "system")
-                .map(SystemNode::from_xml)
-                .collect()
-        })
-    });
+    let mut doc = XmlDocument::new();
+    let res = doc.load_file(path);
 
-    match parsed {
-        Err(description) => {
-            log::error!("Could not parse es_systems.cfg file!");
-            log::error!("{description}");
-            None
-        }
-        Ok(None) => {
-            log::error!("es_systems.cfg is missing the <systemList> tag!");
-            None
-        }
-        Ok(Some(systems)) => Some(systems),
+    if !res.ok() {
+        log::error!("Could not parse es_systems.cfg file!");
+        log::error!("{}", res.description());
+        return None;
     }
+
+    //actually read the file
+    let Some(system_list) = doc.child("systemList") else {
+        log::error!("es_systems.cfg is missing the <systemList> tag!");
+        return None;
+    };
+
+    Some(
+        system_list
+            .children_named("system")
+            .map(SystemNode::from_xml)
+            .collect(),
+    )
 }
 
 /// `systemCount == 0 ? 0 : currentSystem / systemCount`.
