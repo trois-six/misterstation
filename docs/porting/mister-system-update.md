@@ -1,0 +1,396 @@
+---
+type: Porting Notes
+title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
+description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
+tags: [porting, mister, system, updates, downloader, linux, batocera]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:00:00Z }
+sources:
+  - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: foundations, resource: /porting/mister-system.md, title: "Porting notes: MiSTer system integration foundations" }
+  - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue and splash screens" }
+  - { id: dl-readme, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/README.md", title: "Downloader_MiSTer README (options)" }
+  - { id: dl-dbs, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/docs/custom-databases.md", title: "Downloader_MiSTer custom databases" }
+  - { id: dl-archives, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/docs/custom-databases-archives.md", title: "Downloader_MiSTer archives" }
+  - { id: dl-filters, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/docs/download-filters.md", title: "Downloader_MiSTer download filters" }
+  - { id: dl-dropin, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/docs/drop-in-databases.md", title: "Downloader_MiSTer drop-in databases" }
+  - { id: dl-check, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/docs/check.md", title: "Downloader_MiSTer check" }
+  - { id: dl-pc, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/docs/pc-launcher.md", title: "Downloader_MiSTer PC launcher" }
+  - { id: release, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/releases/download/all_releases/linux_release_20260912.7z", title: "MiSTer Linux release 260912 (updateboot, linux.img)" }
+  - { id: main-fpga, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/fpga_io.cpp", title: "Main_MiSTer fpga_io.cpp (app_restart, reboot)" }
+---
+
+# Scope
+
+`src/app/mister/system/update/` is not an ES file. It is the native
+updater of the system integration, waves 6 and 7 of the
+[study](/research/mister-system.md)[^study]: MiSTerStation checks and
+installs the cores, MRAs, Main_MiSTer, `menu.rbf` and every other file of
+the databases listed in `downloader.ini`, and the Linux image, and keeps
+**Downloader's local store in Downloader's own format**, so Downloader and
+Update_All stay usable afterwards[^decisions]. Downloader is GPL-3.0: the
+behavior and the file formats are re-implemented from its documentation
+and from what it does to a card and to its store, checked by differential
+tests against Downloader itself; no code is copied.
+
+No GUI in this wave: the menus (wave "UPDATES & DOWNLOADS") call the APIs
+below.
+
+| File | Content |
+|---|---|
+| `mod.rs` | [`Setup`](#apis-for-the-menus), `run_check`, `run_update`, `UpdateTask` (worker thread and progress card), run lock, reboot advice and `reboot_via_init`, `reboot_pending` |
+| `config.rs` | `downloader.ini`, drop-ins, `effective_filter` |
+| `db.rs` | databases: validation, v0 migration, archive field names, path and URL rules, `calculate_url` |
+| `filter.rs` | download filters |
+| `paths.rs` | target paths: base, system and pext entries, storage priority, connected drives |
+| `store.rs` | the local store: load, 13 migrations, write operations, views, save, fingerprints, external drives' stores |
+| `importer.rs` | the update (processing, transfers, extraction, removals, store application) |
+| `check.rs` | check for updates (read-only) |
+| `fetch.rs` | transfers (HTTP(S) and local files), MD5 and size verification |
+| `zip.rs`, `json.rs` | zip reader; JSON with insertion order and Python's `json.dumps` output |
+| `space.rs` | free space reservation and the `balanced` snapshot |
+| `clock.rs` | the wait for a usable clock before HTTPS |
+| `linux.rs` | the Linux image and bootloader update (feature `mister-linux-update`) |
+| `tests.rs` | end-to-end and differential tests |
+
+# Gating, build and cost
+
+* Compiled with the `mister-system` feature (and in tests), like the
+  foundations[^foundations]. `linux.rs` needs `mister-linux-update`
+  (implies `mister-system`, adds `sevenz-rust2`); its tests run in every
+  test build with a zip-based extractor, the 7z reader itself only with the
+  feature.
+* Nothing runs by itself. A check or an update is one thread
+  (`misterstation-update`, 512 KiB stack) that lives for the job; when no
+  job runs there is no thread, file descriptor, timer or file read.
+
+| State | Threads | RAM (estimate) | Reads | SD writes |
+|---|---|---|---|---|
+| No job | 0 | 0 | 0 | 0 |
+| Check | 1 | the databases' JSON (Distribution: about 0.5 MB zipped, 3 to 6 MB parsed), then the store if the fingerprints do not settle it | `downloader.ini`, fingerprints, sometimes the store | 0 |
+| Update | 1 | the above plus the store (Distribution with its archive summaries: 10 to 20 MB of JSON maps, estimate), 64 KiB transfer buffers, 32 KiB inflate window | each recorded file is `stat`ed; a file is hashed only when the store does not vouch for it | the new files (through a temporary name), the store (one atomic write each for `downloader.json`, `downloader_fingerprints.json`, external stores), `previous_free_space.json` |
+| Linux update | 1 | about 70 MB: the 64 MiB LZMA2 dictionary and buffers | the archive once | archive (126 MB), staging (400 MB), image swap (renames), u-boot (0.5 MB raw) |
+
+Archives (cheats up to 16 MB) are downloaded to `/tmp` and read with seeks,
+not held in memory as Downloader does.
+
+## Binary size
+
+Measured on `armv7-unknown-linux-musleabihf` with the release profile
+(`cargo zigbuild --release --no-default-features`), compared with the same
+build without the feature:
+
+| Build | Size | Delta |
+|---|---|---|
+| `--features mister-system` (before this work) | see the integrator's report | |
+| `--features mister-system` with the updater | | about +150 KB (estimate: no new crate; `ureq`, `md5`, `flate2`, `crc32fast` are already linked) |
+| `--features mister-linux-update` | | `sevenz-rust2` 0.20 without default features: +273 KB measured by the study, plus `linux.rs` |
+
+# APIs for the menus
+
+All blocking functions run on the update thread; `UpdateTask` is the only
+entry point the GUIs need.
+
+* `UpdateTask::spawn(Job::Check | Job::Update, Setup::system(),
+  Some(window::ui_thread()), Some(on_done))`: starts the job. Progress
+  goes to a Batocera progress card created through the `UiThread`
+  (`create_async_notification`): title = the database or archive being
+  processed, text = the file, bar = percentage of the files to transfer;
+  the card closes when the task ends[^notifications]. `on_done(&TaskResult)`
+  runs on the UI thread (posted with `UiThread::post`); `take()` gives the
+  result once finished. `cancel()` stops after the current read; dropping a
+  running task cancels it and joins it.
+* `run_check(&Setup, fetcher, &dyn Progress, &cancel) -> CheckReport`:
+  per database `UpToDate`, `UpdateAvailable { changed_files }` (entries
+  whose stored hash differs; the card is not read) or `Failed`, plus the
+  Linux release when it differs from `/MiSTer.version`; `status()` is
+  Downloader's `UP_TO_DATE` / `UPDATE_AVAILABLE` / `FAILED`. Writes
+  nothing.
+* `run_update(...) -> UpdateOutcome { report, reboot, linux }`: takes the
+  run lock, installs, saves the store. `report` lists installed, removed
+  and failed files, failed and skipped databases, files kept because of
+  `overwrite: false`, full partitions, unused filter terms, warnings.
+  `reboot` is Downloader's reboot calculation with `allow_reboot`:
+  `Reboot`, `Recommended` (then `/tmp/MiSTer_downloader_needs_reboot` is
+  written, as Downloader does) or `None`. `linux` offers the Linux release
+  (installing it is a separate, confirmed step).
+* `reboot_via_init()`: `sync()`, `kill(1, SIGTERM)`; BusyBox init runs
+  `rcK` and unmounts before rebooting (study, "Power").
+* `reboot_pending()`: true once `MiSTer`, `menu.rbf` (any file with
+  `reboot: true`) or a Linux image was installed.
+* `linux::update(&LinuxSetup, &Release, fetcher, &SevenZip, &RealSystem,
+  progress, cancel)`: the Linux update (see [below](#linux-image-update)).
+  `linux::remove_previous` frees the kept image once the new one booted.
+* `config::read`, `check::current_linux_version`, `linux_offer`,
+  `reboot_advice`: helpers for the menus (database list, versions).
+
+# Downloader behaviors reproduced
+
+From Downloader's documentation[^dl-readme][^dl-dbs][^dl-archives][^dl-filters][^dl-dropin][^dl-check]
+and its observed results.
+
+## Configuration
+
+* `[MiSTer]` options: `base_path`, `base_system_path` (`/media/...`
+  only), `storage_priority` (`prefer_sd`, `prefer_external`, `off` and its
+  synonyms, or a path, which then makes pext entries fail), `allow_delete`
+  (0, 1, 2), `allow_reboot` (0, 1, 2), `file_checking` (unknown values
+  become `balanced` with a warning), `verbose`, `update_linux`,
+  `downloader_timeout`, `downloader_retries`, `filter`,
+  `minimum_system_free_space_mb` (512), `minimum_external_free_space_mb`
+  (128), `http_proxy`. Values lose surrounding spaces and quotes; integers
+  are Python's `int()` (with `_` separators), invalid ones keep the
+  default; an invalid boolean refuses the file.
+* Every other section is a database (`db_url`, `description`, `filter`);
+  `[distribution_mister]` without `db_url` uses Distribution's. `DEFAULT`
+  values apply to every section; without any database section,
+  Distribution is added. A repeated section is skipped (warning), a
+  repeated `[MiSTer]`, a repeated key or a line that is not `key = value`
+  refuses the file, like `configparser`.
+* Drop-ins: `downloader/*.ini` then `downloader_*.ini`, sorted, hidden
+  files skipped, no `[MiSTer]` or `[distribution_mister]`, the first
+  definition of a database wins.
+* Filter of a database: its `default_options.filter` when the user set no
+  global filter (or when it contains `[mister]`), the section's own filter
+  over both, `[mister]` replaced by the global filter.
+
+## Databases
+
+* Mandatory `db_id` (lowercased, must match the section), `files`,
+  `folders`, `timestamp`; `v` 0 or 1 (v0 `|path` entries become pext
+  entries). Archives are renamed to Downloader's internal fields
+  (`contents_file`, `internal_summary`, `target_folder_path`, `kind`), at
+  the end of the description, as its store records them.
+* Paths: relative, no `..`, no `linux/`, `screenshots/`, `savestates/`,
+  `downloader/` (except `linux/gamecontrollerdb/...`, and `linux/glow`,
+  `linux/lesskey`, `linux/pdfviewer` for Distribution), never `MiSTer.ini`
+  and its alternatives, `MiSTer.new`, `downloader.ini`, `downloader_*.ini`;
+  `MiSTer`, `menu.rbf`, `Scripts/update.sh` only for Distribution; files
+  in `saves/` only with `overwrite: false`. URLs: `http`/`https`, not
+  `localhost` or a private address. A file failing these is skipped.
+* A file's URL is its `url`, else `base_files_url` plus the path quoted
+  as `urllib.parse.quote` does.
+
+## Processing
+
+* Order: Distribution first, then the INI's order. The first database to
+  claim a path owns it this run.
+* `file_checking`: `balanced` becomes `fastest` when the store has a
+  `last_successful_run`, no pext backup, and `previous_free_space.json`
+  shows the same partitions with no partition grown (and no external one
+  shrunk) by more than 128 KiB; else `exhaustive`. A store without
+  `last_successful_run` forces `verify_integrity`.
+* Skip: with `fastest`, a database whose transfer MD5 and size, and
+  filter, equal its fingerprint, whose external drives still hold the
+  fingerprinted fragments and whose `not_overwritten` files still exist,
+  is skipped without reading the store.
+* Archives: a summary is taken from the store when its `summary_file`
+  hash is unchanged, else downloaded (the stored one is the fallback); an
+  archive with fewer than 60 files and less than 100 MB to install is not
+  downloaded: its files are fetched one by one; otherwise it is downloaded
+  (verified) and the needed members extracted, all of them when more than
+  70 % are needed (`extract_all_contents`), the filtered ones then
+  removed. A member that does not come out right is fetched by URL when
+  possible.
+* Per file: missing on the card: fetched; recorded with the same hash:
+  kept without reading it; else hashed: kept if equal, kept and noted in
+  `not_overwritten` with `overwrite: false`, fetched otherwise. In
+  `verify_integrity` every kept file is hashed.
+* Space: sizes rounded up to the partition's block size are reserved per
+  partition before any transfer; a partition left at or below its minimum
+  fails the database (or archive).
+* Transfers: retried `downloader_retries` times; MD5 and size verified;
+  `tmp`/`backup` honored (`MiSTer` goes to `MiSTer.new`, the old one is
+  copied to `.MiSTer.old`, then the rename).
+* Removals: recorded entries the database (after its filter) no longer
+  has, sorted by path; never a path another store claims
+  (case-insensitively), never one whose `tangle` matches a file that
+  failed this run (the previous core version stays); `allow_delete` 2
+  removes only `.rbf`, 0 nothing. Empty folders are removed, longest
+  first, unless claimed.
+* Store application: fingerprints of processed databases, removed
+  archives, ownership taken from skipped or unconfigured databases (their
+  fingerprint invalidated when the file was rewritten), installed files on
+  the SD card or on their drive's store (`external`), folders, archive
+  summaries and `filtered_zip_data`, empty external fragments dropped,
+  `tags` kept only on archive entries. Every configured database gets a
+  store entry. The fingerprint files are deleted before the store is
+  written, then rewritten.
+* Saved only when something changed: `downloader.json` (Python
+  `json.dumps` text, members in Downloader's order), the fingerprints
+  (each with `external_store_fingerprints`, the sorted MD5s of its
+  external fragments' canonical JSON), each drive's `.downloader_db.json`
+  and `.downloader_db_fingerprints.json` (removed from drives with
+  nothing), `store_replica` copies, then `<stem>.last_successful_run`.
+  `previous_free_space.json` is written after a run unless `fastest`
+  (removed after failures in `balanced`).
+
+## Main_MiSTer update
+
+`MiSTer` is an ordinary Distribution file (`path: system`, `tmp`,
+`backup`, `reboot`). The trap of the study: after the rename, Main's
+`/proc/<pid>/exe` is a deleted file, its `app_restart` `execl` fails and it
+falls through to a cold hardware reset on the next `load_core`[^main-fpga].
+So after an update with `reboot_pending()`, nothing may ask Main to load a
+core (the MiSTer launcher must refuse, see the integrator notes), and the
+restart goes through init.
+
+## Linux image update
+
+`linux.rs`, feature `mister-linux-update`. The steps, from Downloader's
+Linux updater and the release's `updateboot`[^release], with guards:
+
+1. Offered by the first processed database (INI order) whose `linux`
+   version's last 6 characters differ from `/MiSTer.version`
+   (`linux_offer`).
+2. **Refused** (nothing written) unless: `MemAvailable` ≥ 80 MiB, free
+   space ≥ archive + 4 × archive + 64 MiB, `/media/fat` mounted from
+   `<disk>p1`, `<disk>` and the u-boot partition (`p3` when it exists,
+   old layout, else `p2`) block devices, the MBR signed and that
+   partition's type `0xA2`. After the download the real unpacked size is
+   checked again, and with `uboot.img` known, the partition's size.
+3. Download to `/media/fat/linux.7z` (MD5, size); one pass of the 7z
+   reader verifies every member's CRC and unpacks `files/linux/*` to
+   `/media/fat/linux.update` (Downloader runs `7za t` then `7za x`; the
+   archive is solid, so one pass halves the decompression). Errors remove
+   the staging folder and the archive; nothing installed was touched.
+4. The six user files are copied into the new image through a native loop
+   mount (`LOOP_CTL_GET_FREE`, `LOOP_SET_FD`, `mount(2)`, `umount2`,
+   `LOOP_CLR_FD`).
+5. Then: `linux.img` → `linux/linux.img.new`, `zImage_dtb` kept as
+   `zImage_dtb.prev`, the other files replace `linux/`'s through temporary
+   files, `gamecontrollerdb/` kept.
+6. Bootloader: sector 1 of the disk (saved environment) zeroed, then
+   `uboot.img` written to its partition, `O_SYNC`, `fsync`, buffer cache
+   dropped (`BLKFLSBUF`), read back and compared; one retry each.
+7. `linux.img` kept as `linux.img.prev`, `linux.img.new` renamed to
+   `linux.img`, folder synced, `/tmp/downloader_needs_reboot_after_linux_update`
+   written; the caller restarts through init.
+
+`7za` is never fetched (Downloader downloads `7za.gz` from SD-Installer).
+
+## Clock
+
+The DE10-Nano has no RTC: HTTPS waits (90 s at most) until the clock is
+at or after the release date, sleeping on a `timerfd` with
+`TFD_TIMER_CANCEL_ON_SET` that the kernel wakes when `ntpd -g` steps the
+clock. `clock::status` also reports `adjtimex`'s synchronization and RTC
+presence.
+
+## Concurrency
+
+`run_update` takes `/tmp/misterstation-update.lock` (`flock`) and refuses
+while a process whose command line contains `update_all`, `downloader` or
+`/update.sh` runs (Update_All or Downloader launched from Main's Scripts
+menu).
+
+# Deviations
+
+* Downloads always go to a temporary name (`._downloader_in_progress` or
+  the entry's `tmp`), renamed once verified; Downloader writes a new file
+  in place. Sizes are checked as well as MD5. Archives go to `/tmp`, not
+  to memory.
+* Databases are processed one after the other. With Downloader's threads,
+  a path claimed by two databases goes to whichever is processed first
+  (databases without archives usually); here the INI order decides.
+* An archive whose description is invalid or whose processing fails keeps
+  its stored entries; Downloader removes them with the database's other
+  stale entries.
+* A store that cannot be parsed is replaced by an empty one, as Downloader
+  does; a store from a newer Downloader (`migration_version` above 13) is
+  refused instead of being used.
+* The pext-bug backup (`downloader_backup_pext.json`) is honored (it
+  forces `exhaustive`) but never written: old `|` paths are migrated.
+* Downloader's logs, `--check` exit codes, uninstall, `store_replica`
+  options from the INI (only database defaults are supported, as in
+  Downloader), certificate fixing and the run signal file are not
+  reproduced. The `downloader_threads_limit` option is accepted and
+  ignored (one thread).
+* Linux update: the previous image and kernel are kept (`.prev`), the
+  bootloader write is verified, and the update refuses to start without
+  memory, space or the expected disk layout; Downloader's
+  `linux.img.new` + `rsync` + `updateboot` + `mv` sequence is otherwise
+  the same.
+
+# Tests
+
+`cargo test` runs about 60 tests of the module:
+
+* units: JSON (Python output, order, escapes), zip, INI (configparser
+  rules, drop-ins), databases and paths rules, filters, target paths,
+  store migrations from version 0, write operations, save and reload with
+  an external drive, free space, clock, check;
+* `tests.rs` serves `tests/fixtures/mister-system/update/server` as
+  `http://fixture.mister.test/` through an in-process HTTP proxy (with
+  `CONNECT`) and runs five steps: a fresh install (Distribution-like
+  database with `MiSTer`, `menu.rbf`, pext and system entries, an
+  `overwrite: false` file, three archives: 61 palettes extracted from a
+  zip with a zipped summary, selective cheats with an inline summary, two
+  fonts fetched one by one; and a second database), an update (new
+  `MiSTer` with its backup, a core renamed with a `tangle`, a removed file
+  and folders, a changed palette, a removed cheat, `overwrite: false`
+  kept), a `!cheats` filter, an unchanged run and a removed database.
+  After each step, every file's MD5, the store and the fingerprints are
+  compared with Downloader's results recorded in
+  `tests/fixtures/mister-system/update/expected/` (paths normalized to
+  `<CARD>`);
+* `linux.rs` runs the whole Linux update on a fake disk (an MBR'd file
+  and partition files declared block devices), checks each refusal leaves
+  everything untouched, the old layout, and the bootloader read-back.
+
+## Differential tests against Downloader
+
+```sh
+# a Downloader_MiSTer checkout (Python 3.9 or later on the PATH)
+git clone https://github.com/MiSTer-devel/Downloader_MiSTer /path/to/Downloader_MiSTer
+DOWNLOADER_MISTER_DIR=/path/to/Downloader_MiSTer \
+  cargo test --lib update::tests::differential -- --nocapture
+# to re-record the expected results from Downloader:
+DOWNLOADER_MISTER_DIR=... DOWNLOADER_RECORD=1 cargo test --lib update::tests::differential
+```
+
+The test builds Downloader's `downloader.zip` from the checkout's `src/`,
+runs its PC launcher[^dl-pc] (`src/pc_launcher.py` copied next to the card, with
+`DOWNLOADER_SOURCE`, `PC_LAUNCHER_NO_WAIT=1`, `HTTP_PROXY` pointing at the
+fixture proxy) and the updater with the same overrides as the launcher
+(`storage_priority = off`, `exhaustive`, no reboot, no Linux, no space
+checks) on two cards, step by step, and requires the same files and the
+same store; then each runs on the other's card and must change nothing.
+Validated with Downloader 2.4 at `5d07713`.
+
+The real 7z reader is checked on a real release with:
+
+```sh
+MISTER_LINUX_RELEASE=/path/linux_release_20260912.7z \
+MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
+  cargo test --release --features mister-linux-update --lib update::linux -- --nocapture
+```
+
+## To validate on a DE10-Nano
+
+* A check and an update against the real Distribution database with an
+  existing Downloader store, then Downloader run from the Scripts menu
+  must report nothing to do (and the reverse).
+* External drives: `prefer_sd` with `games/NES` on a USB drive (the
+  PC launcher cannot exercise storage priority), and a disconnected drive.
+* `MiSTer` replaced, `.MiSTer.old` written, restart through init with Main
+  running, and no `load_core` before it.
+* The clock wait on a cold boot without RTC.
+* The Linux update on a sacrificial card, both partition layouts: peak
+  memory with Main idle on the menu core, the loop mount of the new image,
+  the u-boot read-back through `BLKFLSBUF`, the boot after the restart.
+
+[^study]: Native MiSTer Linux system integration
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^foundations]: Porting notes: MiSTer system integration foundations
+[^notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
+[^dl-readme]: Downloader_MiSTer README (options)
+[^dl-dbs]: Downloader_MiSTer custom databases
+[^dl-archives]: Downloader_MiSTer archives
+[^dl-filters]: Downloader_MiSTer download filters
+[^dl-dropin]: Downloader_MiSTer drop-in databases
+[^dl-check]: Downloader_MiSTer check
+[^dl-pc]: Downloader_MiSTer PC launcher
+[^release]: MiSTer Linux release 260912 (updateboot, linux.img)
+[^main-fpga]: Main_MiSTer fpga_io.cpp (app_restart, reboot)
