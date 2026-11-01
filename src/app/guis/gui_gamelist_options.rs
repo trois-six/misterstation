@@ -9,25 +9,55 @@
 //! [`window::remove_gui`]. The constructor borrows the system's gamelist
 //! view (`getGamelist()->getCursor()`), so it must not run while that view
 //! is borrowed: a view opening it from its own input defers the push.
+//!
+//! # Batocera (features G-4, F2, F11, N3, N4, C5)
+//!
+//! Batocera's menu, re-implemented from its behavior, in ES's look, with
+//! ES's entries kept:
+//!
+//! * NAVIGATION: RESET FILTERS (when filtered), FILTER GAMES BY TEXT,
+//!   FILTER GAMELIST with the active filters under it (F11), SELECT
+//!   RANDOM GAME among the displayed entries (N4), JUMP TO ... under any
+//!   sort (N3: switches to "name, ascending"; Unicode and Hangul
+//!   initials, display names), ES's LAUNCH SYSTEM SCREENSAVER, SORT GAMES
+//!   BY with Batocera's sorts and icons, remembered per system (F2);
+//! * COLLECTION: ES's collection edit entries, then Batocera's dynamic
+//!   collection entries (C5): EDIT DYNAMIC COLLECTION FILTERS and DELETE
+//!   COLLECTION in a custom collection, CREATE NEW DYNAMIC COLLECTION from
+//!   the current filters of a game system;
+//! * OPTIONS: ADVANCED SYSTEM OPTIONS (options engine), ES's metadata
+//!   editor entry.
+//!
+//! Group headers show only with a theme styling them (menu framework).
 
 use std::cell::{Cell, RefCell};
-use std::ffi::c_char;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use rand::Rng;
+
 use crate::app::components::text_list_component::REFRESH_LIST_CURSOR_POS;
-use crate::app::file_data::{FileChangeType, FileData, FileType};
-use crate::app::file_sorts::{SORT_TYPES, SortType};
+use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
+use crate::app::file_filter_index::CollectionFilter;
+use crate::app::file_sorts::{self, SORT_TYPES};
+use crate::app::guis::gui_game_options::{has_configuration, open_configuration};
 use crate::app::guis::gui_gamelist_filter::GuiGamelistFilter;
 use crate::app::guis::gui_meta_data_ed::{Callback, GuiMetaDataEd};
 use crate::app::scrapers::scraper::ScraperSearchParams;
-use crate::app::system_data::SystemDataRef;
+use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
 use crate::app::views::ui_mode_controller;
 use crate::core::components::component_list::ComponentListRow;
+use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, make_arrow};
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
-use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
+use crate::core::gui_component::{
+    self, BasicComponent, ComponentId, GuiComponent, GuiComponentBase,
+};
+use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::guis::gui_text_edit_popup::{GuiTextEditPopup, OkCallback};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
@@ -46,6 +76,7 @@ mod ext {
     use crate::app::system_data::SystemDataRef;
     use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
     use crate::app::views::view_controller;
+    use crate::core::settings;
 
     /// `ViewController::get()->getGameListView(system)`.
     pub fn game_list_view(system: &SystemDataRef) -> IGameListViewRef {
@@ -107,29 +138,108 @@ mod ext {
     pub fn delete_collection_files(file: &FileDataRef) {
         collection_system_manager::delete_collection_files(file);
     }
+
+    /// `CollectionSystemManager::get()->deleteCustomCollection(name)`.
+    pub fn delete_custom_collection(name: &str) -> bool {
+        collection_system_manager::delete_custom_collection(name)
+    }
+
+    /// `getValidNewCollectionName(name)`.
+    pub fn get_valid_new_collection_name(name: &str) -> String {
+        collection_system_manager::get_valid_new_collection_name(name, 0)
+    }
+
+    /// After a collection was added or deleted (Batocera):
+    /// `loadEnabledListFromSettings`, `updateSystemsList`, `goToStart`,
+    /// `reloadAll`, then the new collection's system view.
+    pub fn reload_collections(go_to: Option<&str>) {
+        collection_system_manager::load_enabled_list_from_settings();
+        collection_system_manager::update_systems_list();
+        let vc = view_controller::get();
+        vc.go_to_start();
+        vc.reload_all(false);
+        if let Some(name) = go_to {
+            if let Some(system) = collection_system_manager::get_custom_collection_systems()
+                .get(name)
+                .map(|d| d.system.clone())
+            {
+                vc.go_to_system_view(&system);
+            }
+        }
+    }
+
+    /// `addNewCustomCollection(name)`, with the name added to
+    /// `CollectionSystemsCustom` (and the settings saved).
+    pub fn add_new_custom_collection(name: &str) {
+        let setting = settings::get_string("CollectionSystemsCustom");
+        let setting = if setting.is_empty() {
+            name.to_owned()
+        } else {
+            setting + "," + name
+        };
+        settings::set_string("CollectionSystemsCustom", &setting);
+        settings::save_file();
+        collection_system_manager::add_new_custom_collection(name, false);
+    }
 }
 #[cfg(test)]
-use crate::app::guis::test_util::ext;
+use tests::ext;
 
-/// `typedef OptionListComponent<char> LetterList`.
-type LetterList = OptionListComponent<u8>;
+/// `typedef OptionListComponent<std::string> LetterList` (Batocera: the
+/// letters are strings, a Hangul initial is three bytes).
+type LetterList = OptionListComponent<String>;
 
-/// `typedef OptionListComponent<const FileData::SortType*> SortList`.
-type SortList = OptionListComponent<SortType>;
+/// `typedef OptionListComponent<unsigned int> SortList` (Batocera: sort
+/// ids).
+type SortList = OptionListComponent<u32>;
 
-/// `(char)toupper(c)` in the "C" locale.
-fn to_upper_char(c: c_char) -> c_char {
-    if (c as u8).is_ascii_lowercase() {
-        (c as u8).to_ascii_uppercase() as c_char
-    } else {
-        c
+/// Whether the custom collection `name` is a dynamic one (Batocera's
+/// `filteredIndex != nullptr`): it has a `<name>.xcc` filter file (one
+/// `stat`).
+pub(crate) fn is_dynamic_collection(name: &str) -> bool {
+    file_system_util::exists(&CollectionFilter::path_for(name))
+}
+
+/// The compatibility jamo of the 19 initial consonants of Hangul
+/// syllables (`KOREAN_CHOSUNG_LIST`).
+const HANGUL_INITIALS: [char; 19] = [
+    'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ',
+    'ㅌ', 'ㅍ', 'ㅎ',
+];
+
+/// The letter a name is listed under in JUMP TO (Batocera's
+/// `getEntriesLetters`): the initial consonant of a Hangul syllable or
+/// consonant (`None` for a vowel), else the first character, upper-cased.
+///
+/// Batocera bug fixed: Batocera took the first byte (`toupper(name[0])`),
+/// so a name starting with a non-ASCII letter gave an invalid one-byte
+/// letter; the first character is taken, upper-cased like the Unicode
+/// sort (F3).
+pub fn initial_letter(name: &str) -> Option<String> {
+    let c = name.chars().next()?;
+    let code = u32::from(c);
+    match code {
+        // Hangul consonants
+        0x3131..=0x314E => Some(c.to_string()),
+        // Hangul vowels: no initial consonant (Batocera skips them)
+        0x314F..=0x3163 => None,
+        // Hangul syllables
+        0xAC00..=0xD7A3 => {
+            let index = ((code - 0xAC00) / (28 * 21)) as usize;
+            Some(HANGUL_INITIALS[index].to_string())
+        }
+        _ => Some(string_util::to_upper_unicode(&c.to_string())),
     }
 }
 
-/// `(char)toupper(file->getSortName()[0])`: a `char`, signed or not like
-/// the target's (`'\0'` for an empty name).
-fn sort_letter(file: &FileData) -> c_char {
-    to_upper_char(file.get_sort_name().bytes().next().unwrap_or(0) as c_char)
+/// `getEntriesLetters()`: the initials of the games listed, sorted.
+pub fn entries_letters(files: &[FileDataRef]) -> Vec<String> {
+    let letters: BTreeSet<String> = files
+        .iter()
+        .filter(|f| f.get_type() == FileType::Game)
+        .filter_map(|f| initial_letter(&f.get_name()))
+        .collect();
+    letters.into_iter().collect()
 }
 
 /// `Font::get(FONT_SIZE_MEDIUM)`.
@@ -156,12 +266,40 @@ struct State {
     filters_changed: Cell<bool>,
     jump_to_selected: Cell<bool>,
     metadata_changed: Cell<bool>,
+    /// `mListSort`.
+    list_sort: RefCell<Option<Rc<RefCell<SortList>>>>,
 }
 
 impl State {
     /// `getGamelist`.
     fn get_gamelist(&self) -> IGameListViewRef {
         ext::game_list_view(&self.system)
+    }
+
+    /// The entries of the list shown (`getFileDataEntries`): the
+    /// displayed children of the cursor's folder.
+    fn displayed_entries(&self) -> Vec<FileDataRef> {
+        let cursor = self.get_gamelist().borrow_mut().get_cursor();
+        match cursor.get_parent() {
+            Some(parent) => ext::children_list_to_display(&parent),
+            None => Vec::new(),
+        }
+    }
+
+    /// `getCustomCollectionName` (Batocera): the custom collection the
+    /// list shows (in the bundle: the one under the cursor).
+    fn get_custom_collection_name(&self) -> String {
+        let editing_system = self.system.get_name().to_owned();
+        // need to check if we're editing the collections bundle, as we will want to edit the selected collection within
+        if ext::custom_collections_bundle().is_some_and(|b| b.get_name() == editing_system) {
+            let file = self.get_gamelist().borrow_mut().get_cursor();
+            // do we have the cursor on a specific collection?
+            if file.get_type() == FileType::Folder {
+                return file.get_name();
+            }
+            return file.get_system().get_name().to_owned();
+        }
+        editing_system
     }
 
     /// `launchSystemScreenSaver`.
@@ -196,6 +334,40 @@ impl State {
         window::push_gui(gui_component::make(ggf));
     }
 
+    /// The text filter row's popup result (Batocera's `updateVal`).
+    fn set_text_filter(&self, new_val: &str) {
+        self.filters_changed.set(true);
+        self.system
+            .get_index()
+            .borrow_mut()
+            .set_text_filter(new_val, false);
+        // delete this
+        window::remove_gui(self.id);
+    }
+
+    /// RESET FILTERS (Batocera's `deleteIndex`: the UI mode's filters
+    /// stay).
+    fn reset_filters(&self) {
+        self.system.get_index().borrow_mut().reset_filters();
+        self.filters_changed.set(true);
+        // delete this
+        window::remove_gui(self.id);
+    }
+
+    /// SELECT RANDOM GAME (`ISimpleGameListView::moveToRandomGame`): a
+    /// random entry of the list shown.
+    fn move_to_random_game(&self) {
+        let list = self.displayed_entries();
+        if !list.is_empty() {
+            let target = system_data::with_urng(|rng| rng.random_range(0..list.len()));
+            self.get_gamelist()
+                .borrow_mut()
+                .set_cursor(&list[target], false);
+        }
+        // delete this
+        window::remove_gui(self.id);
+    }
+
     /// `recreateCollection`.
     fn recreate_collection(&self) {
         ext::recreate_collection(&self.system);
@@ -227,6 +399,80 @@ impl State {
         ext::exit_edit_mode();
         // delete this
         window::remove_gui(self.id);
+    }
+
+    /// `editCollectionFilters` (Batocera).
+    fn edit_collection_filters(&self) {
+        let name = self.get_custom_collection_name();
+        let mut filter = CollectionFilter::new();
+        if !filter.load(&CollectionFilter::path_for(&name)) {
+            return;
+        }
+
+        self.filters_changed.set(true);
+        let mut ggf = GuiGamelistFilter::new_collection(Rc::new(RefCell::new(filter)));
+        // the collection is evaluated again (Batocera's reloadCollection)
+        ggf.set_on_finalize(|| window::defer(|| ext::reload_collections(None)));
+        window::push_gui(gui_component::make(ggf));
+    }
+
+    /// `createNewCollectionFilter` (Batocera).
+    fn create_new_collection_filter(self: &Rc<Self>) {
+        let def_name = string_util::to_lower(self.system.get_index().borrow().get_text_filter());
+
+        let this = self.clone();
+        let ok: OkCallback = Rc::new(move |val: &str| this.create_collection(val));
+        window::push_gui(gui_component::make(GuiTextEditPopup::new(
+            "New Collection Name",
+            &def_name,
+            ok,
+            false,
+        )));
+    }
+
+    /// `createCollection` (Batocera): a dynamic collection holding the
+    /// current filters of the list.
+    fn create_collection(&self, in_name: &str) {
+        let name = ext::get_valid_new_collection_name(in_name);
+        if name.is_empty() {
+            return;
+        }
+
+        let mut cf = CollectionFilter::new();
+        cf.create_from_system(&name, &self.system);
+
+        ext::add_new_custom_collection(&name);
+
+        self.filters_changed.set(false);
+        self.metadata_changed.set(false);
+
+        crate::app::guis::gui_settings::delete_guis_above_view_controller();
+        window::defer(move || ext::reload_collections(Some(&name)));
+    }
+
+    /// `deleteCollection` (Batocera).
+    fn delete_collection(&self) {
+        let name = self.get_custom_collection_name();
+        if ext::custom_collections_bundle().is_some_and(|b| b.get_name() == name) {
+            return;
+        }
+
+        let id = self.id;
+        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+            "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?",
+            "YES",
+            Some(Rc::new(move || {
+                if ext::delete_custom_collection(&name) {
+                    window::defer(|| ext::reload_collections(None));
+                    // delete this
+                    window::remove_gui(id);
+                }
+            })),
+            "NO",
+            None,
+            "",
+            None,
+        )));
     }
 
     /// `openMetaDataEd`.
@@ -279,49 +525,41 @@ impl State {
         )));
     }
 
-    /// `jumpToLetter`.
+    /// `jumpToLetter` (Batocera): under another sort, the list is sorted
+    /// by name first; the cursor goes to the first entry of the letter.
     fn jump_to_letter(&self, letter_list: &Rc<RefCell<LetterList>>) {
-        let letter = letter_list.borrow().get_selected() as c_char;
+        let letter = letter_list.borrow().get_selected();
         let gamelist = self.get_gamelist();
 
-        // this is a really shitty way to get a list of files
-        let cursor = gamelist.borrow_mut().get_cursor();
-        let parent = cursor.get_parent().expect("the cursor has a parent");
-        let files = ext::children_list_to_display(&parent);
+        let root = self.system.get_root_folder().clone();
+        if root.get_sort_description() != SORT_TYPES[0].description {
+            file_sorts::set_system_sort_id(self.system.get_name(), 0);
+            settings::save_file();
+            root.sort(&SORT_TYPES[0]);
+            gamelist
+                .borrow_mut()
+                .on_file_changed(&root, FileChangeType::FileSorted);
+        }
+        // flag to force default sort order "name, asc", if user changed the sortorder in the options dialog
+        self.jump_to_selected.set(true);
 
-        let mut min: i64 = 0;
-        let mut max: i64 = files.len() as i64 - 1;
-        let mut mid: i64 = 0;
-
-        while max >= min {
-            mid = ((max - min) / 2) + min;
-
-            // game somehow has no first character to check
-            if files[mid as usize].get_name().is_empty() {
-                // ES `continue`s without changing the bounds: an endless
-                // loop. The port stops on that game instead.
+        let files = self.displayed_entries();
+        let mut letter_index: Option<usize> = None;
+        for i in (0..files.len()).rev() {
+            let Some(check_letter) = initial_letter(&files[i].get_name()) else {
+                continue;
+            };
+            if letter_index.is_some() && check_letter != letter {
                 break;
             }
-
-            let check_letter = sort_letter(&files[mid as usize]);
-
-            if check_letter < letter {
-                min = mid + 1;
-            } else if check_letter > letter
-                || (mid > 0 && letter == sort_letter(&files[(mid - 1) as usize]))
-            {
-                max = mid - 1;
-            } else {
-                break; //exact match found
+            if check_letter == letter {
+                letter_index = Some(i);
             }
         }
 
-        gamelist
-            .borrow_mut()
-            .set_cursor(&files[mid as usize], false);
-
-        // flag to force default sort order "name, asc", if user changed the sortorder in the options dialog
-        self.jump_to_selected.set(true);
+        if let Some(i) = letter_index {
+            gamelist.borrow_mut().set_cursor(&files[i], false);
+        }
 
         // delete this
         window::remove_gui(self.id);
@@ -336,7 +574,7 @@ pub struct GuiGamelistOptions {
 
     jump_to_letter_list: Option<Rc<RefCell<LetterList>>>,
 
-    list_sort: Option<Rc<RefCell<SortList>>>,
+    text_filter: Option<Rc<RefCell<TextComponent>>>,
 
     state: Rc<State>,
 }
@@ -352,172 +590,281 @@ impl GuiGamelistOptions {
             filters_changed: Cell::new(false),
             jump_to_selected: Cell::new(false),
             metadata_changed: Cell::new(false),
+            list_sort: RefCell::new(None),
         });
         let menu = gui_component::make(MenuComponent::new("OPTIONS"));
         base.add_child(menu.clone());
 
         let mut jump_to_letter_list = None;
-        let mut list_sort = None;
+        let mut text_filter = None;
+        let full = ui_mode_controller::is_ui_mode_full();
 
         // check it's not a placeholder folder - if it is, only show "Filter Options"
         let file = state.get_gamelist().borrow_mut().get_cursor();
         state.from_placeholder.set(file.is_place_holder());
         let from_placeholder = state.from_placeholder.get();
-        let mut row = ComponentListRow::new();
+        let is_in_relevancy_mode = system.get_index().borrow().has_relevancy();
 
-        if !from_placeholder {
-            row.elements.clear();
-
-            let current_sort = system.get_root_folder().get_sort_description();
-            let req_sort = SORT_TYPES[0].description;
-
-            // "jump to letter" menuitem only available (and correct jumping) on sort order "name, asc"
-            if current_sort == req_sort {
-                let mut out_of_range = false;
-                let cursor = state.get_gamelist().borrow_mut().get_cursor();
-                let mut cur_char = sort_letter(&cursor);
-                // define supported character range
-                // this range includes all numbers, capital letters, and most reasonable symbols
-                let start_char = b'!' as c_char;
-                let end_char = b'_' as c_char;
-                if cur_char < start_char || cur_char > end_char {
-                    // most likely 8 bit ASCII or Unicode (Prefix: 0xc2 or 0xe2) value
-                    cur_char = start_char;
-                    out_of_range = true;
-                }
-
-                let letters = LetterList::new("JUMP TO ...", false);
-                // check if c is a valid first letter in current list
-                // (ES gets the list again for each letter: same list)
-                let parent = cursor.get_parent().expect("the cursor has a parent");
-                let files = ext::children_list_to_display(&parent);
-                for c in start_char..=end_char {
-                    for file in &files {
-                        let candidate = sort_letter(file);
-                        if c == candidate {
-                            letters.borrow_mut().add(
-                                &(c as u8 as char).to_string(),
-                                c as u8,
-                                (c == cur_char) || out_of_range,
-                            );
-                            out_of_range = false; // only override selection on very first c == candidate match
-                            break;
-                        }
-                    }
-                }
-
-                row.add_element(label("JUMP TO ..."), true, true);
-                row.add_element(letters.clone(), false, true);
-                let handler_state = state.clone();
-                let handler_letters = letters.clone();
-                row.input_handler = Some(Rc::new(move |config: &InputConfig, input: Input| {
-                    if config.is_mapped_to("a", input) && input.value != 0 {
-                        handler_state.jump_to_letter(&handler_letters);
-                        return true;
-                    } else if handler_letters.borrow_mut().input(config, input) {
-                        return true;
-                    }
-                    false
-                }));
-                menu.borrow_mut().add_row(&row, false);
-                jump_to_letter_list = Some(letters);
-            }
-
-            // add launch system screensaver
-            let screensaver_behavior = settings::get_string("ScreenSaverBehavior");
-            let use_gamelist_media = screensaver_behavior == "random video"
-                || (screensaver_behavior == "slideshow"
-                    && !settings::get_bool("SlideshowScreenSaverCustomMediaSource"));
-            let rp_config_selected = "retropie" == system.get_name();
-            let collections_selected =
-                ext::custom_collections_bundle().is_some_and(|b| system.get_name() == b.get_name());
-
-            if !rp_config_selected
-                && use_gamelist_media
-                && (!collections_selected
-                    || collections_selected && file.get_type() == FileType::Game)
-            {
-                row.elements.clear();
-                row.add_element(label("LAUNCH SYSTEM SCREENSAVER"), true, true);
-                let s = state.clone();
-                row.make_accept_input_handler(move || {
-                    s.launch_system_screen_saver();
-                });
-                menu.borrow_mut().add_row(&row, false);
-            }
-
-            // "sort list by" menuitem
-            let sorts = SortList::new("SORT GAMES BY", false);
-            for sort in &SORT_TYPES {
-                sorts
-                    .borrow_mut()
-                    .add(sort.description, *sort, sort.description == current_sort);
-            }
-
+        let entry = |label: &str, add_arrow: bool, func: Rc<dyn Fn()>| {
             menu.borrow_mut()
-                .add_with_label("SORT GAMES BY", sorts.clone(), false, true);
-            list_sort = Some(sorts);
-        }
+                .add_entry(label, add_arrow, Some(func), false, false, "", true);
+        };
 
-        // show filtered menu
-        if !settings::get_bool("ForceDisableFilters") {
-            row.elements.clear();
-            row.add_element(label("FILTER GAMELIST"), true, true);
-            row.add_element(make_arrow(), false, true);
+        if !is_in_relevancy_mode {
+            menu.borrow_mut().add_group("NAVIGATION", false, true);
+
+            // show filtered menu
+            if !settings::get_bool("ForceDisableFilters") {
+                let filter_info = {
+                    let index = system.get_index().borrow();
+                    if index.is_filtered() {
+                        index.get_display_label(false)
+                    } else {
+                        String::new()
+                    }
+                };
+
+                if system.get_index().borrow().is_filtered() {
+                    let s = state.clone();
+                    entry("RESET FILTERS", false, Rc::new(move || s.reset_filters()));
+                }
+
+                text_filter = Some(Self::add_text_filter_to_menu(&menu, &state));
+
+                // the active filters under the entry (F11)
+                let s = state.clone();
+                let open: Rc<dyn Fn()> = Rc::new(move || s.open_gamelist_filter());
+                if filter_info.is_empty() {
+                    entry("FILTER GAMELIST", true, open);
+                } else {
+                    menu.borrow_mut().add_with_description(
+                        "FILTER GAMELIST",
+                        &filter_info,
+                        Some(make_arrow()),
+                        Some(open),
+                        false,
+                        false,
+                        "",
+                        true,
+                    );
+                }
+            }
+
             let s = state.clone();
-            row.make_accept_input_handler(move || s.open_gamelist_filter());
-            menu.borrow_mut().add_row(&row, false);
+            entry(
+                "SELECT RANDOM GAME",
+                false,
+                Rc::new(move || s.move_to_random_game()),
+            );
+
+            if !from_placeholder {
+                // jump to letter, under any sort
+                let letters = entries_letters(&state.displayed_entries());
+                if !letters.is_empty() {
+                    let mut cur_char = initial_letter(&file.get_name()).unwrap_or_default();
+                    if !letters.contains(&cur_char) {
+                        cur_char = letters[0].clone();
+                    }
+
+                    let list = LetterList::new("JUMP TO ...", false);
+                    for letter in &letters {
+                        list.borrow_mut()
+                            .add(letter, letter.clone(), *letter == cur_char);
+                    }
+
+                    let mut row = ComponentListRow::new();
+                    row.add_element(label("JUMP TO ..."), true, true);
+                    row.add_element(list.clone(), false, true);
+                    let handler_state = state.clone();
+                    let handler_letters = list.clone();
+                    row.input_handler = Some(Rc::new(move |config: &InputConfig, input: Input| {
+                        if config.is_mapped_to("a", input) && input.value != 0 {
+                            handler_state.jump_to_letter(&handler_letters);
+                            return true;
+                        } else if handler_letters.borrow_mut().input(config, input) {
+                            return true;
+                        }
+                        false
+                    }));
+                    menu.borrow_mut().add_row(&row, false);
+                    jump_to_letter_list = Some(list);
+                }
+
+                // add launch system screensaver
+                let screensaver_behavior = settings::get_string("ScreenSaverBehavior");
+                let use_gamelist_media = screensaver_behavior == "random video"
+                    || (screensaver_behavior == "slideshow"
+                        && !settings::get_bool("SlideshowScreenSaverCustomMediaSource"));
+                let rp_config_selected = "retropie" == system.get_name();
+                let collections_selected = ext::custom_collections_bundle()
+                    .is_some_and(|b| system.get_name() == b.get_name());
+
+                if !rp_config_selected
+                    && use_gamelist_media
+                    && (!collections_selected
+                        || collections_selected && file.get_type() == FileType::Game)
+                {
+                    let mut row = ComponentListRow::new();
+                    row.add_element(label("LAUNCH SYSTEM SCREENSAVER"), true, true);
+                    let s = state.clone();
+                    row.make_accept_input_handler(move || {
+                        s.launch_system_screen_saver();
+                    });
+                    menu.borrow_mut().add_row(&row, false);
+                }
+
+                // "sort list by" menuitem: Batocera's sorts, the current one selected
+                let current_sort = system.get_root_folder().get_sort_description();
+                let sorts = SortList::new("SORT GAMES BY", false);
+                for sort in file_sorts::get_sort_types() {
+                    let name = sort.icon.to_owned() + sort.description;
+                    sorts
+                        .borrow_mut()
+                        .add(&name, sort.id, sort.description == current_sort);
+                }
+                if sorts.borrow().get_selected_objects().is_empty() {
+                    // a sort that is not in the table (a collection's
+                    // default): the remembered one
+                    let id = file_sorts::get_system_sort_id(system.get_name());
+                    let rebuilt = SortList::new("SORT GAMES BY", false);
+                    for sort in file_sorts::get_sort_types() {
+                        let name = sort.icon.to_owned() + sort.description;
+                        rebuilt.borrow_mut().add(&name, sort.id, sort.id == id);
+                    }
+                    *state.list_sort.borrow_mut() = Some(rebuilt);
+                } else {
+                    *state.list_sort.borrow_mut() = Some(sorts);
+                }
+
+                let sorts = state.list_sort.borrow().clone().expect("set above");
+                menu.borrow_mut()
+                    .add_with_label("SORT GAMES BY", sorts, false, true);
+            }
         }
 
         let bundle_name = ext::custom_collections_bundle().map(|b| b.get_name().to_owned());
 
-        if ui_mode_controller::is_ui_mode_full()
+        if full {
+            menu.borrow_mut().add_group("COLLECTION", false, true);
+        }
+
+        if full
             && ((ext::is_custom_collection(system.get_name())
                 && ext::get_editing_collection() != system.get_name())
                 || bundle_name.as_deref() == Some(system.get_name()))
         {
-            row.elements.clear();
-            row.add_element(
-                label("ADD/REMOVE GAMES TO THIS GAME COLLECTION"),
-                true,
-                true,
-            );
             let s = state.clone();
-            row.make_accept_input_handler(move || s.start_edit_mode());
-            menu.borrow_mut().add_row(&row, false);
+            entry(
+                "ADD/REMOVE GAMES TO THIS GAME COLLECTION",
+                false,
+                Rc::new(move || s.start_edit_mode()),
+            );
         }
 
-        if ui_mode_controller::is_ui_mode_full() && ext::is_editing() {
-            row.elements.clear();
-            row.add_element(
-                label(
-                    &("FINISH EDITING '".to_owned()
-                        + &string_util::to_upper(&ext::get_editing_collection())
-                        + "' COLLECTION"),
-                ),
-                true,
-                true,
-            );
+        if full && ext::is_editing() {
             let s = state.clone();
-            row.make_accept_input_handler(move || s.exit_edit_mode());
-            menu.borrow_mut().add_row(&row, false);
+            entry(
+                &("FINISH EDITING '".to_owned()
+                    + &string_util::to_upper(&ext::get_editing_collection())
+                    + "' COLLECTION"),
+                false,
+                Rc::new(move || s.exit_edit_mode()),
+            );
         }
 
-        if ui_mode_controller::is_ui_mode_full()
-            && ext::get_random_collection().is_some_and(|r| Rc::ptr_eq(&r, system))
+        if full && ext::get_random_collection().is_some_and(|r| Rc::ptr_eq(&r, system)) {
+            let s = state.clone();
+            entry(
+                "GET NEW RANDOM GAMES",
+                false,
+                Rc::new(move || s.recreate_collection()),
+            );
+        }
+
+        // Batocera's dynamic collections (C5)
+        if full && !is_in_relevancy_mode && !settings::get_bool("ForceDisableFilters") {
+            let collection_name = state.get_custom_collection_name();
+            if ext::is_custom_collection(&collection_name)
+                && bundle_name.as_deref() != Some(collection_name.as_str())
+            {
+                if is_dynamic_collection(&collection_name) {
+                    let mut filter = CollectionFilter::new();
+                    let filter_info = if filter.load(&CollectionFilter::path_for(&collection_name))
+                        && filter.is_filtered()
+                    {
+                        filter.index().get_display_label(true)
+                    } else {
+                        String::new()
+                    };
+                    let s = state.clone();
+                    menu.borrow_mut().add_with_description(
+                        "EDIT DYNAMIC COLLECTION FILTERS",
+                        &filter_info,
+                        None,
+                        Some(Rc::new(move || s.edit_collection_filters())),
+                        false,
+                        false,
+                        "",
+                        true,
+                    );
+                }
+                let s = state.clone();
+                entry(
+                    "DELETE COLLECTION",
+                    false,
+                    Rc::new(move || s.delete_collection()),
+                );
+            } else if (!system.is_collection() || system.get_name() == "all")
+                && system.get_index().borrow().is_filtered()
+            {
+                let s = state.clone();
+                entry(
+                    "CREATE NEW DYNAMIC COLLECTION",
+                    false,
+                    Rc::new(move || s.create_new_collection_filter()),
+                );
+            }
+        }
+
+        if full {
+            menu.borrow_mut().remove_last_row_if_group(true);
+            menu.borrow_mut().add_group("OPTIONS", false, true);
+        }
+
+        // ADVANCED SYSTEM OPTIONS (Batocera): the options of the list's
+        // system, or of the game's for a collection or a group
+        let mut options_placeholder = from_placeholder;
+        if file.get_type() == FileType::Folder && bundle_name.as_deref() == Some(system.get_name())
         {
-            row.elements.clear();
-            row.add_element(label("GET NEW RANDOM GAMES"), true, true);
-            let s = state.clone();
-            row.make_accept_input_handler(move || s.recreate_collection());
-            menu.borrow_mut().add_row(&row, false);
+            options_placeholder = true;
+        }
+        if full && !options_placeholder {
+            let src_system = file.get_source_file_data().get_system();
+            let sys_options = if !system.is_game_system() || system.is_group_system() {
+                src_system
+            } else {
+                system.clone()
+            };
+            if has_configuration(&sys_options) {
+                entry(
+                    "ADVANCED SYSTEM OPTIONS",
+                    true,
+                    Rc::new(move || {
+                        open_configuration(
+                            sys_options.get_full_name(),
+                            sys_options.get_name(),
+                            &sys_options,
+                            None,
+                        );
+                    }),
+                );
+            }
         }
 
-        if ui_mode_controller::is_ui_mode_full()
+        if full
             && !from_placeholder
             && !(system.is_collection() && file.get_type() == FileType::Folder)
         {
-            row.elements.clear();
             let mut lbl_txt = "EDIT THIS ".to_owned();
             lbl_txt += if file.get_type() == FileType::Folder {
                 "FOLDER"
@@ -525,6 +872,7 @@ impl GuiGamelistOptions {
                 "GAME"
             };
             lbl_txt += "'S METADATA";
+            let mut row = ComponentListRow::new();
             row.add_element(label(&lbl_txt), true, true);
             row.add_element(make_arrow(), false, true);
             let s = state.clone();
@@ -532,11 +880,15 @@ impl GuiGamelistOptions {
             menu.borrow_mut().add_row(&row, false);
         }
 
+        if full {
+            menu.borrow_mut().remove_last_row_if_group(true);
+        }
+
         let mut gui = Self {
             base,
             menu,
             jump_to_letter_list,
-            list_sort,
+            text_filter,
             state,
         };
 
@@ -555,19 +907,95 @@ impl GuiGamelistOptions {
         gui
     }
 
+    /// `addTextFilterToMenu` (Batocera): FILTER GAMES BY TEXT, showing
+    /// the current text; the popup's text filters the list at once.
+    fn add_text_filter_to_menu(
+        menu: &Rc<RefCell<MenuComponent>>,
+        state: &Rc<State>,
+    ) -> Rc<RefCell<TextComponent>> {
+        let theme = menu_theme();
+        let font = theme.text_font();
+        let color = theme.text_color;
+
+        let mut row = ComponentListRow::new();
+
+        let lbl = gui_component::make(TextComponent::with_text(
+            "FILTER GAMES BY TEXT",
+            font.clone(),
+            color,
+            Alignment::Left,
+        ));
+        row.add_element(lbl, true, true); // label
+
+        let search_text = state
+            .system
+            .get_index()
+            .borrow()
+            .get_text_filter()
+            .to_owned();
+        let text_filter = gui_component::make(TextComponent::with_text(
+            &string_util::to_upper(&search_text),
+            font.clone(),
+            color,
+            Alignment::Right,
+        ));
+        row.add_element(text_filter.clone(), true, true);
+
+        let spacer = gui_component::make(BasicComponent::default());
+        spacer
+            .borrow_mut()
+            .set_size(renderer::get_screen_width() as f32 * 0.005, 0.0);
+        row.add_element(spacer, false, true);
+
+        // Batocera's search icon is a theme icon; ES's arrow here
+        let bracket = gui_component::make(ImageComponent::new());
+        {
+            let mut b = bracket.borrow_mut();
+            b.set_image(&theme.icon_arrow, false);
+            b.set_resize(0.0, font.get_letter_height());
+        }
+        row.add_element(bracket, false, true);
+
+        let s = state.clone();
+        let target = text_filter.clone();
+        let update_val: OkCallback = Rc::new(move |new_val: &str| {
+            target
+                .borrow_mut()
+                .set_value(&string_util::to_upper(new_val));
+            s.set_text_filter(new_val);
+        });
+
+        row.make_accept_input_handler(move || {
+            window::push_gui(gui_component::make(GuiTextEditPopup::new(
+                "FILTER GAMES BY TEXT",
+                &search_text,
+                update_val.clone(),
+                false,
+            )));
+        });
+
+        menu.borrow_mut().add_row(&row, false);
+        text_filter
+    }
+
     /// `mMenu`.
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }
 
     /// `mJumpToLetterList`.
-    pub fn jump_to_letter_list(&self) -> Option<&Rc<RefCell<OptionListComponent<u8>>>> {
+    pub fn jump_to_letter_list(&self) -> Option<&Rc<RefCell<OptionListComponent<String>>>> {
         self.jump_to_letter_list.as_ref()
     }
 
     /// `mListSort`.
-    pub fn list_sort(&self) -> Option<&Rc<RefCell<OptionListComponent<SortType>>>> {
-        self.list_sort.as_ref()
+    pub fn list_sort(&self) -> Option<Rc<RefCell<OptionListComponent<u32>>>> {
+        self.state.list_sort.borrow().clone()
+    }
+
+    /// `mTextFilter` (Batocera).
+    pub fn text_filter(&self) -> Option<&Rc<RefCell<TextComponent>>> {
+        self.text_filter.as_ref()
     }
 }
 
@@ -576,18 +1004,18 @@ impl Drop for GuiGamelistOptions {
     fn drop(&mut self) {
         let state = &self.state;
         let root = state.system.get_root_folder().clone();
-        // apply sort
-        if !state.from_placeholder.get() {
-            let selected_sort = if state.jump_to_selected.get() {
-                SORT_TYPES[0] /* force "name, asc" */
-            } else {
-                self.list_sort
-                    .as_ref()
-                    .expect("not a placeholder")
-                    .borrow()
-                    .get_selected()
-            };
+        // apply sort (Batocera: remembered for the system)
+        let list_sort = state.list_sort.borrow().clone();
+        if let (false, false, Some(list_sort)) = (
+            state.from_placeholder.get(),
+            state.jump_to_selected.get(),
+            list_sort,
+        ) {
+            let selected_id = list_sort.borrow().get_selected();
+            let selected_sort = file_sorts::get_sort_type(selected_id);
             if root.get_sort_description() != selected_sort.description {
+                file_sorts::set_system_sort_id(state.system.get_name(), selected_id);
+                settings::save_file();
                 root.sort(&selected_sort); // will also recursively sort children
                 // notify that the root folder was sorted
                 state
@@ -649,17 +1077,47 @@ impl GuiComponent for GuiGamelistOptions {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
-    use crate::app::file_data::FileDataRef;
+    use crate::app::file_data::FileData;
+    use crate::app::file_filter_index::FilterIndexType;
+    use crate::app::guis::gui_game_options::tests::{entry_description, entry_text, first_element};
     use crate::app::guis::test_util::{
-        self, A, B, DOWN, Fixture, LEFT, RIGHT, SELECT, ext as fake,
+        self, A, B, DOWN, Fixture, LEFT, RIGHT, SELECT, UP, ext as fake,
     };
     use crate::app::system_data::{SystemData, SystemEnvironmentData};
     use crate::core::components::i_list::IListComponent;
     use crate::core::gui_component::BasicComponent;
     use crate::core::input_config::InputConfig as Config;
     use crate::core::window::ScreenSaver;
+
+    /// The fakes of the `ext` module: the shared gamelist fakes, plus the
+    /// dynamic collection calls, logged.
+    pub(crate) mod ext {
+        pub use crate::app::guis::test_util::ext::{
+            children_list_to_display, custom_collections_bundle, delete_collection_files,
+            exit_edit_mode, game_list_view, get_editing_collection, get_random_collection,
+            is_custom_collection, is_editing, log, recreate_collection, reload_game_list_view,
+            set_edit_mode,
+        };
+
+        pub fn delete_custom_collection(name: &str) -> bool {
+            log(format!("delete collection {name}"));
+            true
+        }
+
+        pub fn get_valid_new_collection_name(name: &str) -> String {
+            name.to_owned()
+        }
+
+        pub fn reload_collections(go_to: Option<&str>) {
+            log(format!("reload collections {}", go_to.unwrap_or("-")));
+        }
+
+        pub fn add_new_custom_collection(name: &str) {
+            log(format!("new collection {name}"));
+        }
+    }
 
     fn open(system: &SystemDataRef) -> Rc<RefCell<GuiGamelistOptions>> {
         // the ViewController's place
@@ -679,15 +1137,21 @@ mod tests {
         list.ilist()
             .entries
             .iter()
-            .map(|e| {
-                let c = e.data.elements[0].component.borrow();
-                c.as_any()
-                    .downcast_ref::<TextComponent>()
-                    .unwrap()
-                    .text()
-                    .to_owned()
-            })
+            .map(|e| entry_text(&e.data.elements[0].component))
             .collect()
+    }
+
+    fn row_of(gui: &Rc<RefCell<GuiGamelistOptions>>, label: &str) -> usize {
+        labels(gui)
+            .iter()
+            .position(|l| l == label)
+            .unwrap_or_else(|| panic!("no row {label}"))
+    }
+
+    /// Moves to the row `label` (from the first row) and presses A.
+    fn select(cfg: &Config, gui: &Rc<RefCell<GuiGamelistOptions>>, label: &str) {
+        repeat(cfg, DOWN, row_of(gui, label));
+        test_util::press(cfg, A);
     }
 
     fn letters(gui: &Rc<RefCell<GuiGamelistOptions>>) -> (Vec<String>, String) {
@@ -695,7 +1159,7 @@ mod tests {
         let list = gui.jump_to_letter_list().unwrap().borrow();
         (
             list.names().map(str::to_owned).collect(),
-            (list.get_selected() as char).to_string(),
+            list.get_selected(),
         )
     }
 
@@ -739,7 +1203,21 @@ mod tests {
     }
 
     #[test]
-    fn rows_of_a_game_list_sorted_by_name() {
+    fn initial_letters() {
+        assert_eq!(initial_letter("Zelda").as_deref(), Some("Z"));
+        assert_eq!(initial_letter("metroid").as_deref(), Some("M"));
+        // Unicode letters (Batocera bug fixed: not their first byte)
+        assert_eq!(initial_letter("été").as_deref(), Some("É"));
+        // Hangul: the initial consonant; vowels have none
+        assert_eq!(initial_letter("가나다").as_deref(), Some("ㄱ"));
+        assert_eq!(initial_letter("한국").as_deref(), Some("ㅎ"));
+        assert_eq!(initial_letter("ㅋㅋ").as_deref(), Some("ㅋ"));
+        assert_eq!(initial_letter("ㅏ"), None);
+        assert_eq!(initial_letter(""), None);
+    }
+
+    #[test]
+    fn rows_of_a_game_list() {
         let fx = Fixture::new();
         let system = nes(&fx);
         let metroid = test_util::child(system.get_root_folder(), "metroid");
@@ -753,24 +1231,32 @@ mod tests {
         assert_eq!(
             labels(&gui),
             [
+                "FILTER GAMES BY TEXT",
+                "FILTER GAMELIST",
+                "SELECT RANDOM GAME",
                 "JUMP TO ...",
                 "SORT GAMES BY",
-                "FILTER GAMELIST",
                 "EDIT THIS GAME'S METADATA"
             ]
         );
-        // the first letters of the list, in the supported range ('!' to
-        // '_'), upper-cased; the cursor's is selected
+        // the initials of the list (any character), upper-cased; the
+        // cursor's is selected
         assert_eq!(
             letters(&gui),
             (
-                ["1", "C", "M", "Z", "_"].map(String::from).to_vec(),
+                ["1", "C", "M", "Z", "_", "~"].map(String::from).to_vec(),
                 "M".to_owned()
             )
         );
-        let sort = gui.borrow().list_sort().unwrap().clone();
-        assert_eq!(sort.borrow().names().count(), 20);
-        assert_eq!(sort.borrow().get_selected(), SORT_TYPES[0]);
+        // Batocera's sorts, with their icons
+        let sort = gui.borrow().list_sort().unwrap();
+        assert_eq!(sort.borrow().names().count(), 28);
+        assert_eq!(sort.borrow().get_selected(), 0);
+        let first = file_sorts::get_sort_type(0);
+        assert_eq!(
+            sort.borrow().names().next().unwrap(),
+            first.icon.to_owned() + first.description
+        );
         // centered
         let menu_size = gui.borrow().menu().borrow().get_size();
         assert_eq!(
@@ -789,34 +1275,34 @@ mod tests {
         );
         test_util::clear_stack();
 
-        // a cursor outside the range: the first letter is selected
-        let tilde = test_util::child(system.get_root_folder(), "~tilde");
-        fake::set_view(&system, &tilde);
-        let gui = open(&system);
-        assert_eq!(letters(&gui).1, "1");
-        test_util::clear_stack();
-
-        // no jump outside "name, ascending"; no filters when disabled
+        // under another sort: jump offered, the sort selected
         system.get_root_folder().sort(&SORT_TYPES[2]);
         settings::set_bool("ForceDisableFilters", true);
         let gui = open(&system);
-        assert_eq!(labels(&gui), ["SORT GAMES BY", "EDIT THIS GAME'S METADATA"]);
-        assert_eq!(sort_selected(&gui).description, "rating, ascending");
+        assert_eq!(
+            labels(&gui),
+            [
+                "SELECT RANDOM GAME",
+                "JUMP TO ...",
+                "SORT GAMES BY",
+                "EDIT THIS GAME'S METADATA"
+            ]
+        );
+        assert_eq!(gui.borrow().list_sort().unwrap().borrow().get_selected(), 2);
         settings::set_bool("ForceDisableFilters", false);
         test_util::clear_stack();
+        system.get_root_folder().sort(&SORT_TYPES[0]);
 
-        // kiosk: no metadata editing
+        // kiosk: no collection or metadata entries
         settings::set_bool("ForceKiosk", true);
         let gui = open(&system);
-        assert_eq!(labels(&gui), ["SORT GAMES BY", "FILTER GAMELIST"]);
+        let l = labels(&gui);
+        assert_eq!(l.last().unwrap(), "SORT GAMES BY");
+        assert!(!l.contains(&"EDIT THIS GAME'S METADATA".to_owned()));
         settings::set_bool("ForceKiosk", false);
         // closing without change: nothing happens
         test_util::clear_stack();
         assert!(fake::take_log().is_empty());
-    }
-
-    fn sort_selected(gui: &Rc<RefCell<GuiGamelistOptions>>) -> SortType {
-        gui.borrow().list_sort().unwrap().borrow().get_selected()
     }
 
     #[test]
@@ -829,46 +1315,66 @@ mod tests {
         let cfg = test_util::keyboard();
 
         // "C": the first game starting with C
-        open(&system);
+        let gui = open(&system);
+        repeat(&cfg, DOWN, row_of(&gui, "JUMP TO ..."));
         test_util::press(&cfg, LEFT);
         test_util::press(&cfg, A);
         assert_eq!(window::get_gui_stack_size(), 1);
         assert_eq!(fake::take_log(), ["view cursor Castlevania false"]);
 
-        // "_" after choosing another sort: the jump forces "name, ascending"
+        // under another sort: sorted by name first, remembered
+        root.sort(&SORT_TYPES[2]);
+        file_sorts::set_system_sort_id("nes", 2);
         fake::set_view(&system, &metroid);
-        open(&system);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, RIGHT);
-        test_util::press(&cfg, crate::app::guis::test_util::UP);
-        test_util::press(&cfg, RIGHT);
-        test_util::press(&cfg, RIGHT);
+        let gui = open(&system);
+        repeat(&cfg, DOWN, row_of(&gui, "JUMP TO ..."));
+        repeat(&cfg, RIGHT, 2);
         test_util::press(&cfg, A);
-        assert_eq!(fake::take_log(), ["view cursor _secret false"]);
+        assert_eq!(
+            fake::take_log(),
+            ["view changed NES FileSorted", "view cursor _secret false"]
+        );
         assert_eq!(root.get_sort_description(), "name, ascending");
+        assert_eq!(file_sorts::get_system_sort_id("nes"), 0);
     }
 
     #[test]
-    fn closing_applies_the_sort() {
+    fn closing_applies_and_remembers_the_sort() {
         let fx = Fixture::new();
         let system = nes(&fx);
         let root = system.get_root_folder();
         fake::set_view(&system, &test_util::child(root, "metroid"));
         let cfg = test_util::keyboard();
 
-        open(&system);
-        test_util::press(&cfg, DOWN);
+        let gui = open(&system);
+        repeat(&cfg, DOWN, row_of(&gui, "SORT GAMES BY"));
+        drop(gui);
         test_util::press(&cfg, RIGHT);
         test_util::press(&cfg, SELECT);
         assert_eq!(window::get_gui_stack_size(), 1);
         assert_eq!(root.get_sort_description(), "name, descending");
         assert_eq!(test_util::names(root)[0], "~tilde");
         assert_eq!(fake::take_log(), ["view changed NES FileSorted"]);
+        assert_eq!(file_sorts::get_system_sort_id("nes"), 1);
 
         // the same sort again: nothing to do
         open(&system);
         test_util::press(&cfg, B);
         assert!(fake::take_log().is_empty());
+
+        // a Batocera sort
+        let gui = open(&system);
+        repeat(&cfg, DOWN, row_of(&gui, "SORT GAMES BY"));
+        drop(gui);
+        test_util::press(&cfg, LEFT);
+        test_util::press(&cfg, LEFT);
+        test_util::press(&cfg, B);
+        assert_eq!(file_sorts::get_system_sort_id("nes"), 27);
+        assert_eq!(
+            root.get_sort_description(),
+            file_sorts::get_sort_type(27).description
+        );
+        file_sorts::set_system_sort_id("nes", 0);
     }
 
     #[test]
@@ -881,9 +1387,9 @@ mod tests {
         );
         let cfg = test_util::keyboard();
 
-        open(&system);
-        repeat(&cfg, DOWN, 2);
-        test_util::press(&cfg, A);
+        let gui = open(&system);
+        select(&cfg, &gui, "FILTER GAMELIST");
+        drop(gui);
         assert!(top_is::<GuiGamelistFilter>());
         test_util::press(&cfg, B);
         assert!(top_is::<GuiGamelistOptions>());
@@ -900,6 +1406,85 @@ mod tests {
     }
 
     #[test]
+    fn text_filter_summary_and_reset() {
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        fake::set_view(
+            &system,
+            &test_util::child(system.get_root_folder(), "Zelda"),
+        );
+        let cfg = test_util::keyboard();
+
+        // the popup's text filters the list at once
+        let gui = open(&system);
+        test_util::press(&cfg, A);
+        assert!(top_is::<GuiTextEditPopup>());
+        window::remove_gui(window::peek_gui_id().unwrap());
+        window::flush_deferred();
+        let state = gui.borrow().state.clone();
+        drop(gui);
+        state.set_text_filter("zel");
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), 1);
+        assert_eq!(system.get_index().borrow().get_text_filter(), "zel");
+        assert_eq!(
+            fake::take_log(),
+            [
+                "view viewport -1",
+                "reload nes",
+                "view changed NES FileSorted"
+            ]
+        );
+
+        // filtered: RESET FILTERS, the text, the active filters under
+        // FILTER GAMELIST (F11), CREATE NEW DYNAMIC COLLECTION
+        let zelda = test_util::child(system.get_root_folder(), "Zelda");
+        system.get_index().borrow_mut().remove_from_index(&zelda);
+        zelda.metadata.borrow_mut().set("genre", "Adventure");
+        system.get_index().borrow_mut().add_to_index(&zelda);
+        system
+            .get_index()
+            .borrow_mut()
+            .set_filter(FilterIndexType::GenreFilter, &["ADVENTURE".to_owned()]);
+        let gui = open(&system);
+        let l = labels(&gui);
+        assert_eq!(l[0], "RESET FILTERS");
+        assert_eq!(l[1], "FILTER GAMES BY TEXT");
+        assert_eq!(gui.borrow().text_filter().unwrap().borrow().text(), "ZEL");
+        let menu = gui.borrow().menu().clone();
+        assert_eq!(entry_text(&first_element(&menu, 2)), "FILTER GAMELIST");
+        assert_eq!(
+            entry_description(&first_element(&menu, 2)),
+            "GENRE : ADVENTURE"
+        );
+        assert!(l.contains(&"CREATE NEW DYNAMIC COLLECTION".to_owned()));
+
+        // RESET FILTERS
+        test_util::press(&cfg, A);
+        assert_eq!(window::get_gui_stack_size(), 1);
+        assert!(!system.get_index().borrow().is_filtered());
+        fake::take_log();
+    }
+
+    #[test]
+    fn selecting_a_random_game() {
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        fake::set_view(
+            &system,
+            &test_util::child(system.get_root_folder(), "Zelda"),
+        );
+        let cfg = test_util::keyboard();
+        let gui = open(&system);
+        select(&cfg, &gui, "SELECT RANDOM GAME");
+        assert_eq!(window::get_gui_stack_size(), 1);
+        let log = fake::take_log();
+        assert_eq!(log.len(), 1);
+        assert!(log[0].starts_with("view cursor "), "{log:?}");
+        assert!(log[0].ends_with(" false"));
+    }
+
+    #[test]
     fn editing_metadata() {
         let fx = Fixture::new();
         let system = nes(&fx);
@@ -907,12 +1492,22 @@ mod tests {
         fake::set_view(&system, &zelda);
         let cfg = test_util::keyboard();
 
+        let to_buttons = |cfg: &Config| {
+            let editor = window::peek_gui().unwrap();
+            let rows = {
+                let editor = editor.borrow();
+                let editor = editor.as_any().downcast_ref::<GuiMetaDataEd>().unwrap();
+                editor.list().borrow().size() as usize
+            };
+            repeat(cfg, DOWN, rows);
+        };
+
         // SAVE
-        open(&system);
-        repeat(&cfg, DOWN, 3);
-        test_util::press(&cfg, A);
+        let gui = open(&system);
+        select(&cfg, &gui, "EDIT THIS GAME'S METADATA");
+        drop(gui);
         assert!(top_is::<GuiMetaDataEd>());
-        repeat(&cfg, DOWN, 16);
+        to_buttons(&cfg);
         test_util::press(&cfg, RIGHT);
         test_util::press(&cfg, A);
         assert!(top_is::<GuiGamelistOptions>());
@@ -928,10 +1523,10 @@ mod tests {
         assert_eq!(fake::take_log(), ["view viewport -1", "reload nes"]);
 
         // DELETE
-        open(&system);
-        repeat(&cfg, DOWN, 3);
-        test_util::press(&cfg, A);
-        repeat(&cfg, DOWN, 16);
+        let gui = open(&system);
+        select(&cfg, &gui, "EDIT THIS GAME'S METADATA");
+        drop(gui);
+        to_buttons(&cfg);
         repeat(&cfg, RIGHT, 3);
         test_util::press(&cfg, A);
         test_util::press(&cfg, A); // YES
@@ -953,8 +1548,8 @@ mod tests {
         fake::set_view(&fx_folder, &rpg);
         let gui = open(&fx_folder);
         assert_eq!(labels(&gui).last().unwrap(), "EDIT THIS FOLDER'S METADATA");
-        repeat(&cfg, DOWN, 3);
-        test_util::press(&cfg, A);
+        select(&cfg, &gui, "EDIT THIS FOLDER'S METADATA");
+        drop(gui);
         let editor = window::peek_gui().unwrap();
         let editor = editor.borrow();
         let editor = editor.as_any().downcast_ref::<GuiMetaDataEd>().unwrap();
@@ -971,7 +1566,14 @@ mod tests {
         fake::set_view(&system, &placeholder);
 
         let gui = open(&system);
-        assert_eq!(labels(&gui), ["FILTER GAMELIST"]);
+        assert_eq!(
+            labels(&gui),
+            [
+                "FILTER GAMES BY TEXT",
+                "FILTER GAMELIST",
+                "SELECT RANDOM GAME"
+            ]
+        );
         assert!(gui.borrow().list_sort().is_none());
         drop(gui);
         test_util::clear_stack();
@@ -989,65 +1591,129 @@ mod tests {
         let mine = collection("mine", &[]);
         let cfg = test_util::keyboard();
 
-        // the bundle, on a collection: edit it; no metadata for folders
+        // the bundle, on a collection: edit it, delete it; no metadata
+        // for folders
         fake::set_collections(Some(bundle.clone()), &["mine"], "", None);
         fake::set_view(&bundle, &mine_folder);
         let gui = open(&bundle);
-        assert_eq!(
-            labels(&gui),
-            [
-                "JUMP TO ...",
-                "SORT GAMES BY",
-                "FILTER GAMELIST",
-                "ADD/REMOVE GAMES TO THIS GAME COLLECTION"
-            ]
-        );
-        repeat(&cfg, DOWN, 3);
-        test_util::press(&cfg, A);
+        let l = labels(&gui);
+        assert!(l.contains(&"ADD/REMOVE GAMES TO THIS GAME COLLECTION".to_owned()));
+        assert_eq!(l.last().unwrap(), "DELETE COLLECTION");
+        select(&cfg, &gui, "ADD/REMOVE GAMES TO THIS GAME COLLECTION");
         assert_eq!(window::get_gui_stack_size(), 1);
         assert_eq!(fake::take_log(), ["edit mode mine"]);
 
+        // DELETE COLLECTION: asked first
+        let gui = open(&bundle);
+        select(&cfg, &gui, "DELETE COLLECTION");
+        drop(gui);
+        test_util::press(&cfg, A); // YES
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), 1);
+        assert_eq!(
+            fake::take_log(),
+            ["delete collection mine", "reload collections -"]
+        );
+
         // the bundle, on a game: edit its system's collection
         fake::set_view(&bundle, &zelda);
-        open(&bundle);
-        repeat(&cfg, DOWN, 3);
-        test_util::press(&cfg, A);
+        let gui = open(&bundle);
+        select(&cfg, &gui, "ADD/REMOVE GAMES TO THIS GAME COLLECTION");
         assert_eq!(fake::take_log(), ["edit mode nes"]);
 
         // a custom collection being edited: finish editing only
         fake::set_collections(Some(bundle.clone()), &["mine"], "mine", Some(mine.clone()));
         fake::set_view(&mine, &zelda);
         let gui = open(&mine);
-        assert_eq!(
-            labels(&gui),
-            [
-                "JUMP TO ...",
-                "SORT GAMES BY",
-                "FILTER GAMELIST",
-                "FINISH EDITING 'MINE' COLLECTION",
-                "GET NEW RANDOM GAMES",
-                "EDIT THIS GAME'S METADATA"
-            ]
-        );
-        repeat(&cfg, DOWN, 3);
-        test_util::press(&cfg, A);
+        let l = labels(&gui);
+        assert!(l.contains(&"FINISH EDITING 'MINE' COLLECTION".to_owned()));
+        assert!(l.contains(&"GET NEW RANDOM GAMES".to_owned()));
+        assert!(!l.contains(&"ADD/REMOVE GAMES TO THIS GAME COLLECTION".to_owned()));
+        assert_eq!(l.last().unwrap(), "EDIT THIS GAME'S METADATA");
+        select(&cfg, &gui, "FINISH EDITING 'MINE' COLLECTION");
         assert_eq!(fake::take_log(), ["exit edit mode"]);
 
         // the random collection
-        open(&mine);
-        repeat(&cfg, DOWN, 4);
-        test_util::press(&cfg, A);
+        let gui = open(&mine);
+        select(&cfg, &gui, "GET NEW RANDOM GAMES");
         assert_eq!(window::get_gui_stack_size(), 1);
         assert_eq!(fake::take_log(), ["recreate mine"]);
 
         // kiosk: none of these
         settings::set_bool("ForceKiosk", true);
         let gui = open(&mine);
-        assert_eq!(
-            labels(&gui),
-            ["JUMP TO ...", "SORT GAMES BY", "FILTER GAMELIST"]
-        );
+        let l = labels(&gui);
+        assert!(!l.iter().any(|l| l.contains("COLLECTION")));
+        assert!(!l.contains(&"GET NEW RANDOM GAMES".to_owned()));
         settings::set_bool("ForceKiosk", false);
+    }
+
+    #[test]
+    fn dynamic_collections() {
+        let fx = Fixture::new();
+        let nes = nes(&fx);
+        let zelda = test_util::child(nes.get_root_folder(), "Zelda");
+        let shooters = collection("shooters", &[]);
+        let cfg = test_util::keyboard();
+        std::fs::create_dir_all(fx.home.clone() + "/.emulationstation/collections").unwrap();
+        std::fs::write(
+            CollectionFilter::path_for("shooters"),
+            "<filter name=\"shooters\"><text>contra</text></filter>",
+        )
+        .unwrap();
+
+        // a dynamic collection: its filters (with a summary), deletion
+        fake::set_collections(None, &["shooters"], "", None);
+        fake::set_view(&shooters, &zelda);
+        let gui = open(&shooters);
+        let i = row_of(&gui, "EDIT DYNAMIC COLLECTION FILTERS");
+        let menu = gui.borrow().menu().clone();
+        assert_eq!(
+            entry_description(&first_element(&menu, i)),
+            "SEARCH : contra"
+        );
+        assert_eq!(labels(&gui)[i + 1], "DELETE COLLECTION");
+        select(&cfg, &gui, "EDIT DYNAMIC COLLECTION FILTERS");
+        assert!(top_is::<GuiGamelistFilter>());
+        // leaving the filters saves them and reloads the collections
+        test_util::press(&cfg, B);
+        window::flush_deferred();
+        assert!(top_is::<GuiGamelistOptions>());
+        assert!(fake::take_log().contains(&"reload collections -".to_owned()));
+        test_util::clear_stack();
+        fake::take_log();
+
+        // a filtered game list: a new dynamic collection from its filters
+        nes.get_index().borrow_mut().set_text_filter("zel", false);
+        fake::set_view(&nes, &zelda);
+        let gui = open(&nes);
+        select(&cfg, &gui, "CREATE NEW DYNAMIC COLLECTION");
+        drop(gui);
+        assert!(top_is::<GuiTextEditPopup>());
+        let popup = window::peek_gui().unwrap();
+        let value = {
+            let popup = popup.borrow();
+            let popup = popup.as_any().downcast_ref::<GuiTextEditPopup>().unwrap();
+            popup.text().borrow().get_value()
+        };
+        assert_eq!(value, "zel");
+        drop(popup);
+        test_util::clear_stack();
+        let gui = gui_component::make(GuiGamelistOptions::new(&nes));
+        let state = gui.borrow().state.clone();
+        drop(gui);
+        fake::take_log();
+        state.create_collection("zel games");
+        window::flush_deferred();
+        assert_eq!(
+            fake::take_log(),
+            ["new collection zel games", "reload collections zel games"]
+        );
+        let mut created = CollectionFilter::new();
+        assert!(created.load(&CollectionFilter::path_for("zel games")));
+        assert_eq!(created.index().get_text_filter(), "zel");
+        assert_eq!(created.selected_systems().collect::<Vec<_>>(), ["nes"]);
+        nes.get_index().borrow_mut().set_text_filter("", false);
     }
 
     /// Records the screensaver calls.
@@ -1109,10 +1775,8 @@ mod tests {
 
         settings::set_string("ScreenSaverBehavior", "random video");
         let gui = open(&nes);
-        assert_eq!(labels(&gui)[1], "LAUNCH SYSTEM SCREENSAVER");
+        select(&cfg, &gui, "LAUNCH SYSTEM SCREENSAVER");
         drop(gui);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, A);
         assert_eq!(*saver.borrow(), ["start nes", "render"]);
         assert_eq!(window::get_gui_stack_size(), 1);
         test_util::clear_stack();
@@ -1142,12 +1806,11 @@ mod tests {
         test_util::clear_stack();
         fake::set_view(&bundle, &zelda);
         let gui = open(&bundle);
-        assert_eq!(labels(&gui)[1], "LAUNCH SYSTEM SCREENSAVER");
-        drop(gui);
         saver.borrow_mut().clear();
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, A);
+        select(&cfg, &gui, "LAUNCH SYSTEM SCREENSAVER");
+        drop(gui);
         assert_eq!(*saver.borrow(), ["start nes", "render"]);
         window::cancel_screen_saver();
+        let _ = UP;
     }
 }
