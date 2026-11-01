@@ -160,7 +160,21 @@ fn random_gamelist(rng: &mut StdRng, files: &[String], dirs: &[String]) -> Strin
             "name",
             &["Renamed", "", "  spaced  ", "The Best", "a &amp; b", "Zzz"],
         ),
-        ("desc", &["A game.", "", "multi\nline"]),
+        (
+            "desc",
+            &[
+                "A game.",
+                "",
+                "multi\nline",
+                "x&#1;y",
+                "esc \u{1b}[0m",
+                "<![CDATA[cdata & <b>]]>",
+                "a ]]> b",
+                "&unknown; &#x41;&#;",
+                "crlf\r\nline",
+                "<!-- c -->after",
+            ],
+        ),
         // (a non-numeric rating aborts ES in FileFilterIndex: documented
         // deviation, not an input)
         (
@@ -223,6 +237,9 @@ fn random_gamelist(rng: &mut StdRng, files: &[String], dirs: &[String]) -> Strin
         out += &format!("\t</{tag}>\n");
     }
     out += "</gameList>\n";
+    if rng.random_bool(0.05) {
+        out += "<!-- trailing -->junk\n";
+    }
     out
 }
 
@@ -514,35 +531,35 @@ fn gamelists() {
         }
     }
 
-    // Gamelists pugixml reads and roxmltree rejects (known divergences of
-    // docs/es-reference.md): ES keeps the metadata, we lose the whole file.
-    for (i, (gamelist, known)) in [
-        (
-            "<gameList><game><path>./a.nes</path><name>A</name><desc>x&#1;y</desc></game></gameList>",
-            "XML-CONTROL-CHARS",
-        ),
-        (
-            "<gameList><game><path>./a.nes</path><name>A</name><desc>esc \u{1b}[0m</desc></game></gameList>",
-            "XML-CONTROL-CHARS",
-        ),
-        (
-            "<gameList><game><path>./a.nes</path><name>A</name></game></gameList>\n\0junk",
-            "XML-LENIENT-TEXT",
-        ),
-        (
-            "<gameList><game><path>./a.nes</path><name>A ]]> B</name></game></gameList>",
-            "XML-LENIENT-TEXT",
-        ),
+    // Gamelists roxmltree used to reject (former XML-* divergences of
+    // docs/es-reference.md), and other encodings.
+    let latin1 = b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><gameList><game><path>./a.nes</path><name>Pok\xe9mon</name></game></gameList>".to_vec();
+    let utf16: Vec<u8> =
+        "\u{feff}<gameList><game><path>./a.nes</path><name>Pok\u{e9}mon</name></game></gameList>"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+    for (i, gamelist) in [
+        b"<gameList><game><path>./a.nes</path><name>A</name><desc>x&#1;y</desc></game></gameList>".to_vec(),
+        "<gameList><game><path>./a.nes</path><name>A</name><desc>esc \u{1b}[0m</desc></game></gameList>".as_bytes().to_vec(),
+        b"<gameList><game><path>./a.nes</path><name>A</name></game></gameList>\n\0junk".to_vec(),
+        b"<gameList><game><path>./a.nes</path><name>A ]]> B</name></game></gameList>".to_vec(),
+        b"<gameList><game><path><![CDATA[./a.nes]]></path><name>A<!-- c --> B</name></game></gameList>".to_vec(),
+        b"<gameList><game><path>./a.nes</path><name>A</name></game>".to_vec(),
+        b"".to_vec(),
+        b"<!-- empty -->".to_vec(),
+        latin1,
+        utf16,
     ]
     .into_iter()
     .enumerate()
     {
-        let name = format!("known{i}");
+        let name = format!("special{i}");
         for side in ["es", "rs"] {
             let rom = format!("{base}/{side}/{name}/roms/sys");
             fs::create_dir_all(&rom).unwrap();
             fs::write(format!("{rom}/a.nes"), b"rom").unwrap();
-            fs::write(format!("{rom}/gamelist.xml"), gamelist).unwrap();
+            fs::write(format!("{rom}/gamelist.xml"), &gamelist).unwrap();
         }
         es.ok(
             "system.create",
@@ -556,11 +573,36 @@ fn gamelists() {
             mister: None,
         });
         let system = SystemData::new(&name, "Full Name", env, "nes", false);
-        diff.eq_or_known(
-            format!("gamelist {gamelist:?}"),
+        diff.eq(
+            format!("gamelist {:?}", String::from_utf8_lossy(&gamelist)),
             es.ok1("system.dump", &[&name]).replace(&format!("{base}/es"), "$ROOT"),
             dump(&system).replace(&format!("{base}/rs"), "$ROOT"),
-            Some(known),
+        );
+
+        // and both rewrite the file the same way after a change
+        let es_rom = format!("{base}/es/{name}/roms/sys/a.nes");
+        let rs_rom = format!("{base}/rs/{name}/roms/sys/a.nes");
+        es.ok("system.setmeta", &[&name, &es_rom, "playcount", "3"]);
+        if let Some(file) = find_file(system.get_root_folder(), &rs_rom) {
+            file.metadata.borrow_mut().set("playcount", "3");
+        }
+        let theirs = es.ok("system.update", &[&name]);
+        gamelist::update_gamelist(&system);
+        gamelist::wait_for_gamelist_writes();
+        let path = system.get_gamelist_path(true);
+        let ours = fs::read(&path)
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .unwrap_or_default();
+        diff.eq(
+            format!("updateGamelist of {:?}", String::from_utf8_lossy(&gamelist)),
+            theirs
+                .iter()
+                .map(|s| s.replace(&format!("{base}/es"), "$ROOT"))
+                .collect::<Vec<_>>(),
+            vec![
+                path.replace(&format!("{base}/rs"), "$ROOT"),
+                ours.replace(&format!("{base}/rs"), "$ROOT"),
+            ],
         );
     }
 

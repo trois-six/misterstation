@@ -16,6 +16,7 @@ use misterstation::core::input_config::{
 };
 use misterstation::core::mame_names;
 use misterstation::core::utils::file_system_util as fsu;
+use misterstation::core::utils::pugixml::XmlDocument;
 use misterstation::core::utils::xml_writer::{Document, Element, Node};
 use rand::Rng;
 use rand::rngs::StdRng;
@@ -170,8 +171,10 @@ fn meta_data() {
             }
         };
 
-        let doc = roxmltree::Document::parse(&xml).unwrap();
-        let md = MetaDataList::create_from_xml(list_type(tag), doc.root_element(), rel);
+        // the harness: load_buffer, then first_child()
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_buffer(xml.as_bytes()).ok(), "{xml}");
+        let md = MetaDataList::create_from_xml(list_type(tag), doc.first_child().unwrap(), rel);
         let mut out = Document::new();
         let mut parent = Element::new(tag);
         md.append_to_xml(&mut parent, ignore, rel);

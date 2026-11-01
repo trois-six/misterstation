@@ -1,6 +1,6 @@
 //! Differential tests of the utility layer against the reference
 //! EmulationStation: `Utils::String`, `Utils::FileSystem`, `Utils::Time`
-//! and the pugixml behavior `core::utils::xml_writer` reproduces. Skipped
+//! and pugixml (`core::utils::pugixml` and `xml_writer`). Skipped
 //! when the reference is not built (see `docs/es-reference.md`).
 
 mod es_reference;
@@ -986,9 +986,16 @@ fn random_xml(rng: &mut StdRng, depth: usize) -> String {
         "]]>",
         "line\nbreak",
         "\u{1}",
+        "&#1;&#01;&#27;",
+        "&#;&#x;&#1a;",
+        "&#xD800;",
+        "cr\r\nlf\r",
+        "\u{1b}[0m",
+        "&amp",
     ];
     let attr_values = [
-        "v", "", "a&amp;b", "&lt;", "q\"uote", "'", "x y", "\t\n", "&#10;", ">",
+        "v", "", "a&amp;b", "&lt;", "q\"uote", "'", "x y", "\t\n", "&#10;", ">", "&#1;", "\r\n",
+        "<", "&x;",
     ];
     let mut out = String::new();
     let n = rng.random_range(0..4);
@@ -1027,6 +1034,250 @@ fn random_xml(rng: &mut StdRng, depth: usize) -> String {
     out
 }
 
+/// Edge cases of pugixml's parser (`parse_default`): references, CDATA,
+/// comments, PIs, DOCTYPE, encodings, attributes, whitespace, several
+/// roots, errors.
+fn xml_edge_cases() -> Vec<Vec<u8>> {
+    let mut docs: Vec<Vec<u8>> = [
+        "<a/>",
+        "<?xml version=\"1.0\"?><a/>",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gameList>\n\t<game>\n\t\t<path>./x.nes</path>\n\t</game>\n</gameList>\n",
+        "<a></a>",
+        "<a> </a>",
+        "<a>x<b/>y</a>",
+        "<bool name=\"x\" value=\"true\" /><int name=\"y\" value=\"1\" />",
+        "<a/><b/>text<c/>",
+        "",
+        "   ",
+        "\r\n\t ",
+        "text only",
+        "<!-- only a comment -->",
+        "<?pi only?>",
+        "<?xml version=\"1.0\"?>",
+        "<!DOCTYPE x>",
+        // references
+        "<a>&amp; &lt; &gt; &quot; &apos; &#9; &#13;</a>",
+        "<a>&#65;&#x42;&#X43;&#x6a;&#x6A;&#0065;</a>",
+        "<a>&#233;&#xe9;&#x20AC;&#x1F600;&#128512;</a>",
+        "<a>&#1;</a>",
+        "<a>&#01;</a>",
+        "<a>&#31;&#x1f;&#127;&#x80;&#x9F;</a>",
+        "<a>x&#0;y</a>",
+        "<a b=\"x&#0;y\"/>",
+        "<a>&#;&#x;&#a;&#1a;&#x1g;&#-1;&# 1;&#x 1;</a>",
+        "<a>&#xD800;&#xDFFF;&#xFFFE;&#xFFFF;</a>",
+        "<a>&#x10FFFF;&#x110000;&#xFFFFFFFF;&#x100000041;&#99999999999;</a>",
+        "<a>&amp&lt&gt&quot&apos&am;&ap;&qu;</a>",
+        "<a>&AMP;&Amp;&LT;&nbsp;&copy;&unknown;</a>",
+        "<a>AT&T &</a>",
+        "<a>&",
+        "<a>&#",
+        "<a>&#x",
+        "<a>&amp",
+        "<a b=\"&#9;&#10;&#13;\"/>",
+        "<a b=\"&#1;\"/>",
+        "<a b=\"&#27;\"/>",
+        "<a b=\"&unknown; & &amp\"/>",
+        "<a b='&quot;&apos;\"'/>",
+        // control and special characters
+        "<a>\u{1b}[0m</a>",
+        "<a>\u{1}\u{2}\u{7f}</a>",
+        "<a b=\"\u{1}\t\n\r\"/>",
+        "<a>\0junk</a>",
+        "<a/>\0junk",
+        "<a/>\0",
+        // CDATA
+        "<a><![CDATA[x]]></a>",
+        "<a><![CDATA[]]></a>",
+        "<a><![CDATA[ ]]></a>",
+        "<a><![CDATA[<b>&amp;]]]]></a>",
+        "<a><![CDATA[x]]><![CDATA[y]]>z</a>",
+        "<a><![CDATA[x\r\ny\rz]]></a>",
+        "<a><![CDATA[x</a>",
+        "<a><![CDAT[x]]></a>",
+        "<a><![cdata[x]]></a>",
+        "<![CDATA[top]]><a/>",
+        // ]]> and > in text
+        "<a>x]]>y</a>",
+        "<a>]]></a>",
+        "<a>x > y</a>",
+        // comments
+        "<!-- c --><a/><!-- d -->",
+        "<a><!-- c --></a>",
+        "<a>x<!-- c -->y</a>",
+        "<a><!-- a -- b --></a>",
+        "<a><!----></a>",
+        "<a><!---></a>",
+        "<a><!-- c</a>",
+        "<a><!- c --></a>",
+        "<!-- c",
+        // processing instructions and declarations
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><a/>",
+        "<?xml version='1.0'?><a/>",
+        "<?XML version=\"1.0\"?><a/>",
+        "<?xml?><a/>",
+        "<?xml version=\"1.0\"><a/>",
+        "<?xml-stylesheet href=\"x\"?><a/>",
+        "<a><?pi x?></a>",
+        "<a><?xml v?></a>",
+        "<a><?pi</a>",
+        "<? pi?><a/>",
+        "<?1pi?><a/>",
+        "<a/><?pi?>",
+        // DOCTYPE
+        "<!DOCTYPE x><x/>",
+        "<!DOCTYPE x SYSTEM \"x.dtd\"><x/>",
+        "<!DOCTYPE x [<!ENTITY e \"v\">]><x>&e;</x>",
+        "<!DOCTYPE x [<!ELEMENT x ANY><!-- c > --><?pi > ?>]><x/>",
+        "<!DOCTYPE x [<![IGNORE[ <!x> ]]>]><x/>",
+        "<!DOCTYPE x [<!ENTITY e \"v>\">]><x/>",
+        "<!DOCTYPE x [",
+        "<!DOCTYPE x",
+        "<!DOCTYPE x [<!ENTITY e \"v]><x/>",
+        "<x><!DOCTYPE y></x>",
+        "<!DOCTYPEx><x/>",
+        "<!doctype x><x/>",
+        "<!x><x/>",
+        // attributes
+        "<a b=\"1\" b=\"2\"/>",
+        "<a\tb='1'\nc=\"2\"\r\nd = \"3\" />",
+        "<a b=\"x\r\ny\tz\n\"/>",
+        "<a b=\"  x  \"/>",
+        "<a b=\"\"/>",
+        "<a b=''/>",
+        "<a b=\"'\" c='\"'/>",
+        "<a b=\"<>\"/>",
+        "<a b=1/>",
+        "<a b/>",
+        "<a b=/>",
+        "<a b=\"1\"c=\"2\"/>",
+        "<a b=\"1\"/c>",
+        "<a b=\"1",
+        "<a b=\"1\"",
+        "<a 1b=\"1\"/>",
+        "<a b:c=\"1\" xmlns:b=\"u\" xmlns=\"v\"/>",
+        "<a -b=\"1\"/>",
+        // names, prefixes and tags
+        "<p:a/>",
+        "<p:a></p:a>",
+        "<_a/>",
+        "<a.b-c_d:e/>",
+        "<é/>",
+        "<1a/>",
+        "<-a/>",
+        "< a/>",
+        "<a ></a>",
+        "<a></a >",
+        "<a></a\n>",
+        "<a></ a>",
+        "<a></ab>",
+        "<ab></a>",
+        "<a></A>",
+        "<a/ >",
+        "<a//>",
+        "<a>",
+        "<a></b>",
+        "<a><b></a>",
+        "</a>",
+        "<a/></a>",
+        "<",
+        "<a",
+        "<a ",
+        "<a/",
+        "<a>x",
+        "<a>x<",
+        "<a>x</",
+        "<a>x</a",
+        "<a/><",
+        "<>",
+        "<a><></a>",
+        "<a><=/></a>",
+        // whitespace and line ends
+        "<a>\r\n</a>",
+        "<a>x\r\ny\rz\n</a>",
+        "<a>  x  </a>",
+        "<a>\n  <b>t</b>\n  </a>",
+        "\n\n<a/>\n\n",
+        // several roots, text outside
+        "<a/>junk",
+        "junk<a/>",
+        "junk<a/>junk<b/>junk",
+        "<a/>\n</b>",
+        "</gameList>",
+        "<gameList></gameList>\n\0junk",
+    ]
+    .iter()
+    .map(|s| s.as_bytes().to_vec())
+    .collect();
+
+    // encodings and BOMs
+    let utf16le = |s: &str| -> Vec<u8> { s.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+    let utf16be = |s: &str| -> Vec<u8> { s.encode_utf16().flat_map(u16::to_be_bytes).collect() };
+    let utf32le =
+        |s: &str| -> Vec<u8> { s.chars().flat_map(|c| u32::from(c).to_le_bytes()).collect() };
+    let utf32be =
+        |s: &str| -> Vec<u8> { s.chars().flat_map(|c| u32::from(c).to_be_bytes()).collect() };
+    let sample = "<a b=\"é\">x€😀</a>";
+    for (bom, enc) in [
+        ("\u{feff}", &utf16le as &dyn Fn(&str) -> Vec<u8>),
+        ("", &utf16le),
+        ("\u{feff}", &utf16be),
+        ("", &utf16be),
+        ("\u{feff}", &utf32le),
+        ("", &utf32le),
+        ("\u{feff}", &utf32be),
+        ("", &utf32be),
+    ] {
+        docs.push(enc(&format!("{bom}{sample}")));
+        docs.push(enc(&format!("{bom}<?xml version=\"1.0\"?>{sample}")));
+    }
+    // odd lengths, lone surrogates, garbage after a UTF-16 BOM
+    let mut odd = utf16le("\u{feff}<a>x</a>");
+    odd.push(b'y');
+    docs.push(odd);
+    docs.push(b"\xff\xfe<\x00a\x00>\x00\x00\xd8x\x00<\x00/\x00a\x00>\x00".to_vec());
+    docs.push(b"\xfe\xff\x00<\x00a\x00/\x00>\xd8\x00".to_vec());
+    docs.push(b"\xff\xfe".to_vec());
+    docs.push(b"\xef\xbb\xbf<a/>".to_vec());
+    docs.push(b"\xef\xbb\xbf".to_vec());
+    docs.push(b"\xef\xbb\xbf\xef\xbb\xbf<a/>".to_vec());
+    for decl in [
+        "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>",
+        "<?xml version=\"1.0\" encoding=\"iso-8859-1\"?>",
+        "<?xml version=\"1.0\" encoding='latin1'?>",
+        "<?xml version=\"1.0\" encoding = \"Latin1\"?>",
+        "<?xml version=\"1.0\" encoding=\"latin-1\"?>",
+        "<?xml version=\"1.0\" encoding=\"windows-1252\"?>",
+        "<?xml encoding=\"latin1\" version=\"1.0\"?>",
+        "<?xml version=\"1.0\" encoding=\"latin1\"",
+    ] {
+        docs.push(format!("{decl}<a b=\"\u{e9}\">t</a>").into_bytes());
+        let mut latin1 = decl.as_bytes().to_vec();
+        latin1.extend_from_slice(b"<a b=\"\xe9\">\xe9\xff\x80</a>");
+        docs.push(latin1);
+        // ASCII only: parsed in place, the last character is `endch`
+        docs.push(format!("{decl}<a/>").into_bytes());
+        docs.push(format!("{decl}<a/><").into_bytes());
+        docs.push(format!("{decl}<a></a>\n").into_bytes());
+    }
+    // raw bytes that are not UTF-8
+    docs.push(b"<a b=\"\xe9\">\xe9\xff</a>".to_vec());
+    docs.push(b"<a>\xc3</a>".to_vec());
+
+    // every truncation of a few documents
+    for full in [
+        "<?xml version=\"1.0\"?>\n<!DOCTYPE g [<!ENTITY e \"v\">]>\n<gameList>\n\t<game id=\"1\" a='x&amp;y'>\n\t\t<path>./a&#1;.nes</path>\n\t\t<desc><![CDATA[c]]>&lt;d&gt;</desc>\n\t\t<!-- c -->\n\t\t<?pi v?>\n\t</game>\n</gameList>\n",
+        "<a b=\"1\"><c/>t&#x41;<![CDATA[x]]></a>",
+    ] {
+        for end in 0..=full.len() {
+            if full.is_char_boundary(end) {
+                docs.push(full.as_bytes()[..end].to_vec());
+            }
+        }
+    }
+    docs
+}
+
 #[test]
 fn xml_round_trip() {
     let Some(mut es) = Harness::start() else {
@@ -1035,144 +1286,48 @@ fn xml_round_trip() {
     let mut diff = Diff::new("pugixml round trip");
     let mut rng = rng();
 
-    let mut docs: Vec<String> = [
-        "<a/>",
-        "<?xml version=\"1.0\"?><a/>",
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gameList>\n\t<game>\n\t\t<path>./x.nes</path>\n\t</game>\n</gameList>\n",
-        "<a></a>",
-        "<a> </a>",
-        "<a>x<b/>y</a>",
-        "<bool name=\"x\" value=\"true\" /><int name=\"y\" value=\"1\" />",
-        "<!DOCTYPE x><x/>",
-        "<a>&amp; &lt; &gt; &quot; &apos; &#9; &#13;</a>",
-        "<a b=\"&#9;&#10;&#13;\"/>",
-        "<a>AT&T</a>",
-        "",
-        "   ",
-        "text only",
-        "<a>",
-        "<a></b>",
-        "<a b=\"1\" b=\"2\"/>",
-        "<p:a/>",
-        "<a><![CDATA[x]]></a>",
-        "<!-- c --><a/><!-- d -->",
-        "<a\tb='1'\nc=\"2\"/>",
-        "\u{feff}<a/>",
-        // minimal repros of the known divergences (docs/es-reference.md)
-        "<!-- only a comment -->",
-        "<a>&#1;</a>",
-        "<a>&#01;</a>",
-        "<a b=\"&#27;\"/>",
-        "<a>\u{1b}[0m</a>",
-        "<a/>junk",
-        "junk<a/>",
-        "<a>x]]>y</a>",
-        "<a>&unknown;</a>",
-        "<a>&#0;</a>",
-    ]
-    .iter()
-    .map(|s| (*s).to_owned())
-    .collect();
+    let mut docs = xml_edge_cases();
     for _ in 0..iterations(600) {
-        docs.push(random_xml(&mut rng, 3));
+        docs.push(random_xml(&mut rng, 3).into_bytes());
+    }
+    // random byte damage of random documents
+    for _ in 0..iterations(300) {
+        let mut doc = random_xml(&mut rng, 3).into_bytes();
+        for _ in 0..rng.random_range(1..4) {
+            if doc.is_empty() {
+                break;
+            }
+            let at = rng.random_range(0..doc.len());
+            doc[at] = *b"<>/&;\"'=!?[]-#x \0\r\n\x01".choose(&mut rng).unwrap();
+        }
+        docs.push(doc);
     }
 
     for doc in &docs {
-        let theirs = es.ok("pugi.roundtrip", &[doc]);
-        let ours = xml_writer::Document::parse(doc);
-        let cdata = doc.contains("<![CDATA[");
-        let strict = doc.contains("b=\"1\" b=\"2\"") || doc.contains("<p:") || doc.contains("b:c");
-        let known = xml_known_divergence(doc, &theirs);
-        match (theirs[0].as_str(), ours) {
-            ("ok", Ok(d)) => diff.eq_or_deviation(
-                format!("round trip of {doc:?}"),
-                theirs[1].clone(),
-                d.save(),
-                cdata,
-                "core-utils: CDATA merged into text",
-            ),
-            ("error", Err(e)) => diff.eq_or_deviation(
-                format!("parse error of {doc:?}"),
-                theirs[1].clone(),
-                e,
-                true,
-                "core-utils: XML parse error texts are roxmltree's",
-            ),
-            (_, ours) if strict => diff.eq_or_deviation(
-                format!("parse status of {doc:?}"),
-                format!("{theirs:?}"),
-                format!("{:?}", ours.map(|d| d.save())),
-                true,
-                "core-theme: roxmltree rejects duplicated attributes and undeclared prefixes",
-            ),
-            (_, ours) => diff.eq_or_known(
-                format!("parse status of {doc:?}"),
-                format!("{theirs:?}"),
-                format!("{:?}", ours.map(|d| d.save())),
-                known,
-            ),
-        }
+        let theirs = match es.call_bytes("pugi.roundtrip", &[doc]) {
+            Response::Ok(fields) => fields
+                .iter()
+                .map(|f| String::from_utf8_lossy(f).into_owned())
+                .collect::<Vec<_>>(),
+            Response::Exception(e) => panic!("ES threw on {doc:?}: {e}"),
+        };
+        let mut ours = xml_writer::Document::new();
+        let result = ours.load_buffer(doc);
+        let ours = if result.ok() {
+            vec!["ok".to_owned(), ours.save()]
+        } else {
+            vec![
+                "error".to_owned(),
+                result.description().to_owned(),
+                result.offset.to_string(),
+            ]
+        };
+        diff.eq(
+            format!("load_buffer + save of {:?}", String::from_utf8_lossy(doc)),
+            theirs,
+            ours,
+        );
     }
 
     diff.finish();
-}
-
-/// The known divergence (docs/es-reference.md) a document whose parse
-/// status differs exhibits, if any.
-fn xml_known_divergence(doc: &str, theirs: &[String]) -> Option<&'static str> {
-    if theirs[0] == "error" && theirs[1] == "No document element found" {
-        // pugixml fails on a document without any element
-        return Some("XML-NO-ELEMENT");
-    }
-    if theirs[0] != "ok" {
-        return None;
-    }
-    let control_ref = (0..32)
-        .filter(|c| ![9, 10, 13].contains(c))
-        .any(|c| doc.contains(&format!("&#{c};")) || doc.contains(&format!("&#{c:02};")));
-    if control_ref
-        || doc
-            .chars()
-            .any(|c| c < ' ' && !matches!(c, '\t' | '\n' | '\r'))
-    {
-        // C0 control characters (raw or as references), which pugixml
-        // accepts and writes as `&#NN;`
-        return Some("XML-CONTROL-CHARS");
-    }
-    if doc.contains("]]>") || doc.contains("&unknown;") || has_top_level_text(doc) {
-        // text outside the root element, `]]>` in text, unknown entities
-        return Some("XML-LENIENT-TEXT");
-    }
-    None
-}
-
-/// Whether `doc` has non-whitespace text outside of every element.
-fn has_top_level_text(doc: &str) -> bool {
-    let mut depth = 0i32;
-    let mut rest = doc;
-    while !rest.is_empty() {
-        if let Some(r) = rest.strip_prefix("<!--") {
-            rest = r.split_once("-->").map_or("", |(_, r)| r);
-        } else if let Some(r) = rest.strip_prefix("<![CDATA[") {
-            rest = r.split_once("]]>").map_or("", |(_, r)| r);
-        } else if let Some(r) = rest.strip_prefix("<?") {
-            rest = r.split_once("?>").map_or("", |(_, r)| r);
-        } else if let Some(r) = rest.strip_prefix("</") {
-            depth -= 1;
-            rest = r.split_once('>').map_or("", |(_, r)| r);
-        } else if let Some(r) = rest.strip_prefix('<') {
-            let (tag, r) = r.split_once('>').unwrap_or((r, ""));
-            if !tag.ends_with('/') && !tag.starts_with('!') {
-                depth += 1;
-            }
-            rest = r;
-        } else {
-            let c = rest.chars().next().unwrap();
-            if depth == 0 && !c.is_whitespace() {
-                return true;
-            }
-            rest = &rest[c.len_utf8()..];
-        }
-    }
-    false
 }
