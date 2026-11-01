@@ -128,7 +128,8 @@ pub(crate) fn omx_args(
             let y2 = (y1 as f32 + size.x) as i32;
             format!("{x1},{y1},{x2},{y2}")
         }
-        // ES quirk: buf1 is left uninitialized for another rotation.
+        // ES bug fixed: buf1 is left uninitialized (undefined behavior) for
+        // another rotation; empty here.
         _ => String::new(),
     };
 
@@ -138,7 +139,7 @@ pub(crate) fn omx_args(
         1 => "90",
         2 => "180",
         3 => "270",
-        // ES quirk: uninitialized buffer.
+        // ES bug fixed: uninitialized buffer (undefined behavior); empty.
         _ => "",
     }
     .to_owned();
@@ -185,8 +186,9 @@ pub(crate) fn omx_args(
     } else {
         let percent_volume = s.volume as f32;
         let omx_volume = ((percent_volume - 98.0) * 105.0) as i32;
-        // ES quirk: ES stores the pointer of a destroyed temporary string
-        // here (undefined behavior that usually works); the value is used.
+        // ES bug fixed: ES stores the pointer of a destroyed temporary
+        // string here (undefined behavior that usually works); the value is
+        // used.
         argv[8] = omx_volume.to_string();
     }
 

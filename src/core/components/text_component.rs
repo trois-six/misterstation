@@ -65,8 +65,9 @@ impl Default for TextComponent {
 impl TextComponent {
     /// `TextComponent(window)`.
     ///
-    /// ES quirk: ES leaves `mColorOpacity` / `mBgColorOpacity`
-    /// uninitialized here; they start as the alpha of the initial colors
+    /// ES bug fixed: ES leaves `mColorOpacity` / `mBgColorOpacity`
+    /// uninitialized here (undefined behavior); they start as the alpha of
+    /// the initial colors
     /// (`0xFF` and `0x00`) so `set_opacity` before any `set_color` keeps
     /// the text visible.
     pub fn new() -> Self {

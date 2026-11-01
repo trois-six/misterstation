@@ -90,8 +90,8 @@ pub fn write_subtitle(game_name: &str, system_name: &str, always: bool) {
         );
     }
 
-    // ES quirk: ES writes through `fopen` without checking it, and crashes
-    // when the file cannot be created; the error is logged here instead.
+    // ES bug fixed: ES writes through `fopen` without checking it, and
+    // crashes when the file cannot be created; the error is logged instead.
     if let Err(e) = std::fs::write(get_title_path(), s) {
         log::error!("writeSubtitle: {}: {e}", get_title_path());
     }

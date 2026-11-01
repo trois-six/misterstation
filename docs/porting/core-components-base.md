@@ -4,7 +4,7 @@ title: Base components, HelpStyle and Window
 description: How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
 tags: [porting, es-core, components, window, help, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
   - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
@@ -125,10 +125,6 @@ without `window::init()` (tools, tests) calls
 
 | Item | ES | Rust | Why |
 |---|---|---|---|
-| Null dereferences | `NinePatchComponent::updateColors` without vertices, `HelpComponent::setOpacity` without grid, `HelpComponent::updateGrid` without font | no-ops (a log for the missing font) | safety; the visible result is the same as the normal path |
-| `renderLoadingScreen` before `init` | `std::out_of_range` (`mDefaultFonts.at(1)`) | logs and skips the text | safety |
-| `TextComponent(window)` opacities | `mColorOpacity`/`mBgColorOpacity` uninitialized | `0xFF` / `0x00` (the alphas of the initial colors) | undefined behavior can't be reproduced |
-| `AnimationFrame::path` | `const char*`, may be `NULL` (then UB) | `&'static str` | no null strings |
 | `ButtonComponent::render` | `mTextCache->setColor` every frame | only when the color changed | same output, no per-frame vertex loop |
 | `NinePatchComponent` vertices | `new Vertex[54]` per rebuild | inline array | no allocation |
 | `TextComponent` derived classes | virtual `onTextChanged` | `set_text_provider` hook run first by `on_text_changed` | lets `DateTimeComponent` keep its override |
@@ -140,6 +136,10 @@ without `window::init()` (tools, tests) calls
 | `SliderComponent::input` (`SliderComponent.cpp:22-43`) | returns `true` for left/right **releases** too; a hat release "is" every direction of the hat (`InputConfig::isMappedTo`), so a d-pad hat release on a slider row never reached `ComponentList`, which kept scrolling to the end of the menu (and the power saver stayed off)[^es-slider] | return `input.value != 0`, after the repeat state is reset |
 | `SliderComponent::onValueChanged` (`SliderComponent.cpp:134`) | the knob is placed at `(mValue + mMin) / mMax` of the line: with a minimum above 0 (video screensaver swap 10-1000 s, omxplayer font size 1-64, slideshow 1-60 s) it never reaches the far left and goes past the end of the line at the maximum[^es-slider] | `(value - min) / (max - min)`, as the constructor documents (minimum far left, maximum far right); sliders starting at 0 are unchanged |
 | `NinePatchComponent::updateColors` (`NinePatchComponent.cpp:31-32`) | `for(int i = 6*4; i < 6; ++i)` never runs, so the center slice keeps the edge color: `setCenterColor`, and the gridtile `backgroundCenterColor` documented in THEMES.md, do nothing[^es-ninepatch] | color the 6 vertices of the center (5th) slice with the center color; nine-patches whose two colors are equal (every ES GUI) are unchanged |
+| `NinePatchComponent::updateColors` without vertices, `HelpComponent::setOpacity` without grid, `HelpComponent::updateGrid` without font | null dereferences (crash) | no-ops (a log for the missing font); the visible result is the same as the normal path |
+| `Window::renderLoadingScreen` before `init` | `std::out_of_range` from `mDefaultFonts.at(1)` (crash) | logs and skips the text |
+| `TextComponent(window)` | `mColorOpacity` / `mBgColorOpacity` uninitialized (undefined behavior) | `0xFF` / `0x00`, the alphas of the initial colors, so `setOpacity` before any `setColor` keeps the text visible[^es-text] |
+| `AnimationFrame::path` | a `const char*` that may be `NULL` (undefined behavior) | `&'static str` |
 
 ## ES quirks kept
 
