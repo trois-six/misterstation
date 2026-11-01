@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Update**: [Core utilities notes](/porting/core-utils.md): ES keys default to Batocera's values.
 * **Creation**: Added the [settings-menu framework and file browser notes](/porting/batocera-menus.md).
 * **Creation**: Added the porting notes of Batocera's [settings and startup](/porting/batocera-settings-startup.md), [notifications and splash screens](/porting/batocera-notifications.md), [input helpers and HTTP](/porting/batocera-input-http.md), and the [MiSTer system integration foundations](/porting/mister-system.md).
 * **Update**: [Data model notes](/porting/app-data.md): Batocera's extended metadata and the gamelist recovery journal; [MiSTer FPGA](/MISTER.md): system integration section; DE10-Nano build command gains `--features mister-system` ([Development](/development.md), [Quickstart](/quickstart.md), [Architecture](/ARCHITECTURE.md)).

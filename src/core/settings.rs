@@ -69,6 +69,62 @@ pub enum AddedDefault {
 }
 
 /// The keys MiSTerStation adds to ES's (Batocera's features), with
+/// Defaults of ES's own keys follow Batocera's (the owner's decision);
+/// the reference tests switch to ES's values ([`use_es_defaults`]) to
+/// compare the rest of the settings logic with ES.
+static ES_DEFAULTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn batocera_or_es<T>(batocera: T, es: T) -> T {
+    if ES_DEFAULTS.load(std::sync::atomic::Ordering::Relaxed) {
+        es
+    } else {
+        batocera
+    }
+}
+
+/// For the reference tests: the next instance ([`reset`]) uses ES's
+/// defaults for the ES keys whose Batocera default differs.
+#[doc(hidden)]
+pub fn use_es_defaults(es: bool) {
+    ES_DEFAULTS.store(es, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The ES keys whose default follows Batocera's, with ES's value.
+pub const BATOCERA_DEFAULTED_KEYS: &[&str] = &[
+    "CollectionSystemsAuto",
+    "EnableSounds",
+    "MaxVRAM",
+    "Scraper",
+    "ScraperResizeWidth",
+    "SortAllSystems",
+    "ThreadedLoading",
+    "UIMode_passkey",
+];
+
+/// Batocera's `MaxVRAM` default (MB) from the system RAM (MB): 128 up
+/// to 1 GB (and when the RAM is unknown), 256 up to 2 GB, 384 up to 4 GB,
+/// 512 above.
+fn default_max_vram(total_ram_mb: u64) -> i32 {
+    match total_ram_mb {
+        0..=1024 => 128,
+        1025..=2048 => 256,
+        2049..=4096 => 384,
+        _ => 512,
+    }
+}
+
+/// The system RAM in MB (`sysinfo`), 0 when unknown.
+fn total_system_memory_mb() -> u64 {
+    // SAFETY: `sysinfo` fills the zeroed struct it is given.
+    unsafe {
+        let mut info: libc::sysinfo = std::mem::zeroed();
+        if libc::sysinfo(&mut info) != 0 {
+            return 0;
+        }
+        (info.totalram as u64).saturating_mul(info.mem_unit as u64) / (1024 * 1024)
+    }
+}
+
 /// Batocera's defaults, sorted by name (byte order; checked by a test).
 ///
 /// Unlike ES's defaults they are not inserted in the maps: the getters fall
@@ -296,7 +352,7 @@ impl Settings {
 
         b.insert(s("VSync"), true);
 
-        b.insert(s("EnableSounds"), true);
+        b.insert(s("EnableSounds"), batocera_or_es(false, true));
         b.insert(s("ShowHelpPrompts"), true);
         b.insert(s("DoublePressRemovesFromFavs"), false);
         b.insert(s("ScrapeRatings"), true);
@@ -305,7 +361,7 @@ impl Settings {
         b.insert(s("QuickSystemSelect"), true);
         b.insert(s("MoveCarousel"), true);
 
-        b.insert(s("ThreadedLoading"), false);
+        b.insert(s("ThreadedLoading"), batocera_or_es(true, false));
 
         b.insert(s("Debug"), false);
         b.insert(s("DebugGrid"), false);
@@ -316,15 +372,22 @@ impl Settings {
         #[allow(clippy::erasing_op)]
         i.insert(s("SystemSleepTime"), 0 * ONE_MINUTE_IN_MS);
         b.insert(s("SystemSleepTimeHintDisplayed"), false);
-        i.insert(s("ScraperResizeWidth"), 400);
+        i.insert(s("ScraperResizeWidth"), batocera_or_es(640, 400));
         i.insert(s("ScraperResizeHeight"), 0);
-        // #ifdef _RPI_ 80 #else 100: not a Raspberry Pi build
-        i.insert(s("MaxVRAM"), 100);
+        // Batocera's default scales with the system RAM (ES: 80 on a
+        // Raspberry Pi build, 100 otherwise)
+        i.insert(
+            s("MaxVRAM"),
+            batocera_or_es(default_max_vram(total_system_memory_mb()), 100),
+        );
 
         st.insert(s("TransitionStyle"), s("fade"));
         st.insert(s("ThemeSet"), s(""));
         st.insert(s("ScreenSaverBehavior"), s("dim"));
-        st.insert(s("Scraper"), s("TheGamesDB"));
+        st.insert(
+            s("Scraper"),
+            s(batocera_or_es("ScreenScraper", "TheGamesDB")),
+        );
         st.insert(s("GamelistViewStyle"), s("automatic"));
         st.insert(s("SaveGamelistsMode"), s("on exit"));
 
@@ -385,11 +448,14 @@ impl Settings {
         self.map_int_map
             .insert(s("RandomCollectionSystems"), BTreeMap::new());
         st.insert(s("RandomCollectionExclusionCollection"), s(""));
-        st.insert(s("CollectionSystemsAuto"), s(""));
+        st.insert(
+            s("CollectionSystemsAuto"),
+            s(batocera_or_es("all,favorites", "")),
+        );
         st.insert(s("CollectionSystemsCustom"), s(""));
         st.insert(s("DefaultScreenSaverCollection"), s(""));
         b.insert(s("CollectionShowSystemInfo"), true);
-        b.insert(s("SortAllSystems"), false);
+        b.insert(s("SortAllSystems"), batocera_or_es(true, false));
         b.insert(s("UseCustomCollectionsSystem"), true);
         b.insert(s("BackgroundIndexing"), false);
 
@@ -403,7 +469,10 @@ impl Settings {
 
         st.insert(s("AudioCard"), s("default"));
         st.insert(s("UIMode"), s("Full"));
-        st.insert(s("UIMode_passkey"), s("uuddlrlrba"));
+        st.insert(
+            s("UIMode_passkey"),
+            s(batocera_or_es("aaaba", "uuddlrlrba")),
+        );
         b.insert(s("ForceKiosk"), false);
         b.insert(s("ForceKid"), false);
         b.insert(s("ForceDisableFilters"), false);
@@ -938,8 +1007,13 @@ mod tests {
         assert!(s.get_bool("ShowExit"));
         assert!(!s.get_bool("ParseGamelistOnly"));
         assert_eq!(s.get_int("ScreenSaverTime"), 5 * 60 * 1000);
-        assert_eq!(s.get_int("MaxVRAM"), 100);
-        assert_eq!(s.get_string("Scraper"), "TheGamesDB");
+        assert_eq!(
+            s.get_int("MaxVRAM"),
+            default_max_vram(total_system_memory_mb())
+        );
+        assert_eq!(s.get_string("Scraper"), "ScreenScraper");
+        assert!(!s.get_bool("EnableSounds"));
+        assert_eq!(s.get_string("CollectionSystemsAuto"), "all,favorites");
         assert_eq!(s.get_string("LeadingArticles"), "a,an,the");
         assert_eq!(s.get_string("AudioDevice"), "Master");
         assert_eq!(s.get_string("FbDevice"), "/dev/fb0");
@@ -996,7 +1070,10 @@ mod tests {
         assert!(!text.contains("\"Debug\""));
         assert!(!text.contains("\"ShowExit\""));
         assert!(!text.contains("\"WindowWidth\""));
-        assert!(text.contains("<int name=\"MaxVRAM\" value=\"100\" />\n"));
+        assert!(text.contains(&format!(
+            "<int name=\"MaxVRAM\" value=\"{}\" />\n",
+            default_max_vram(total_system_memory_mb())
+        )));
         assert!(text.contains("<float name=\"Ratio\" value=\"0.100000001\" />\n"));
         assert!(
             text.contains("<string name=\"ThemeSet\" value=\"carbon &amp; &quot;co&quot;\" />\n")
@@ -1060,6 +1137,16 @@ mod tests {
         let mut s2 = defaults();
         s2.load_file_from(&bad);
         assert_eq!(s2, defaults());
+    }
+
+    #[test]
+    fn max_vram_follows_the_system_ram() {
+        assert_eq!(default_max_vram(0), 128);
+        assert_eq!(default_max_vram(512), 128);
+        assert_eq!(default_max_vram(1024), 128);
+        assert_eq!(default_max_vram(2048), 256);
+        assert_eq!(default_max_vram(4096), 384);
+        assert_eq!(default_max_vram(8192), 512);
     }
 
     #[test]

@@ -1378,7 +1378,7 @@ pub(crate) mod tests {
         with_top(|m: &GuiMsgBox| {
             assert_eq!(
                 m.msg().borrow().text(),
-                "You are changing the UI to a restricted mode:\nKid\nThis will hide most menu-options to prevent changes to the system.\nTo unlock and return to the full UI, enter this code: \n\"\u{2191}, \u{2191}, \u{2193}, \u{2193}, \u{2190}, \u{2192}, \u{2190}, \u{2192}, B, A\"\n\nDo you want to proceed?"
+                "You are changing the UI to a restricted mode:\nKid\nThis will hide most menu-options to prevent changes to the system.\nTo unlock and return to the full UI, enter this code: \n\"A, A, A, B, A\"\n\nDo you want to proceed?"
             );
             let buttons: Vec<String> = m
                 .buttons()

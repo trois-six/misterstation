@@ -190,6 +190,10 @@ fn our_home(cfg: Option<&str>) -> (tempfile::TempDir, String) {
 #[test]
 fn settings() {
     let mut diff = Diff::new("Settings");
+    // ES's own keys default to Batocera's values (documented deviation,
+    // checked at the end); the rest of the logic is compared with ES's
+    // defaults
+    settings::use_es_defaults(true);
 
     // 1. each file loaded at the creation of the instance, then saved
     for (i, text) in FILES.iter().enumerate() {
@@ -341,6 +345,36 @@ fn settings() {
             diff.record_deviation(
                 "core-utils: MiSTerStation settings Renderer, VideoDriver, FbDevice",
                 format!("{key} saved"),
+            );
+        }
+    }
+
+    // 3. our defaults of ES's own keys are Batocera's
+    settings::use_es_defaults(false);
+    if let Some(mut es) = Harness::start() {
+        let (_home, _) = our_home(None);
+        settings::reset();
+        for key in settings::BATOCERA_DEFAULTED_KEYS {
+            let (theirs, ours) = match *key {
+                "EnableSounds" | "SortAllSystems" | "ThreadedLoading" => (
+                    es.ok1("settings.getbool", &[key]),
+                    fmt_b(settings::get_bool(key)),
+                ),
+                "MaxVRAM" | "ScraperResizeWidth" => (
+                    es.ok1("settings.getint", &[key]),
+                    settings::get_int(key).to_string(),
+                ),
+                _ => (
+                    es.ok1("settings.getstring", &[key]),
+                    settings::get_string(key),
+                ),
+            };
+            diff.eq_or_deviation(
+                format!("default of {key}"),
+                theirs,
+                ours,
+                true,
+                "core-utils: ES keys default to Batocera's values",
             );
         }
     }
