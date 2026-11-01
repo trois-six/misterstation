@@ -306,7 +306,13 @@ impl<T: 'static> TextListComponent<T> {
             top_new = viewport_top_max;
         }
 
-        top_new
+        // ES bug fixed: with UseFullscreenPaging, a page from the bottom row
+        // can move the top out of [0, viewportTopMax] while the cursor is
+        // outside the clamped zones above: below 0 the list draws no row at
+        // all (`render` compares it as unsigned), above the maximum it
+        // leaves blank rows at the end. Without paging the top is always in
+        // range already.
+        top_new.clamp(0, viewport_top_max)
     }
 
     /// The width of the selected entry's text, as `update` measures it.
@@ -434,6 +440,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
         }
 
         // ES compares as unsigned: a negative viewport top renders nothing
+        // (only reachable through `set_viewport_top` now, see `viewport_top`)
         let viewport_top = self.list.viewport_top;
         let mut list_cutoff = (viewport_top + self.viewport_height) as u32;
         if list_cutoff > self.size() as u32 {
@@ -1088,6 +1095,49 @@ mod tests {
         assert_eq!(l.cursor(), 4);
         l.render(&Transform::IDENTITY);
         assert_eq!(l.get_viewport_top(), 1);
+        settings::set_bool("UseFullscreenPaging", false);
+    }
+
+    #[test]
+    fn fullscreen_paging_keeps_the_viewport_in_the_list() {
+        let _lock = test_util::settings_lock();
+        settings::set_bool("UseFullscreenPaging", true);
+        let rec = Recorder::install(1280, 720);
+        let cfg = keyboard();
+        // 41 entries, 6 rows: the last top is 35
+        let mut l = list(41, 6);
+        l.render(&Transform::IDENTITY);
+        l.input(&cfg, key(SDLK_UP, 1));
+        l.input(&cfg, key(SDLK_UP, 0));
+        l.render(&Transform::IDENTITY);
+        assert_eq!((l.cursor(), l.get_viewport_top()), (40, 35));
+        // pages up keep the cursor on the bottom row...
+        for _ in 0..5 {
+            l.input(&cfg, key(SDLK_PAGEUP, 1));
+            l.input(&cfg, key(SDLK_PAGEUP, 0));
+            l.render(&Transform::IDENTITY);
+            assert_eq!(l.cursor() - l.get_viewport_top(), 5);
+        }
+        assert_eq!(l.cursor(), 10);
+        rec.frame();
+        // ES bug fixed: ...until the top would be -1 (ES: no row drawn)
+        l.input(&cfg, key(SDLK_PAGEUP, 1));
+        l.input(&cfg, key(SDLK_PAGEUP, 0));
+        l.render(&Transform::IDENTITY);
+        assert_eq!((l.cursor(), l.get_viewport_top()), (4, 0));
+        // the selector and the 6 rows
+        assert_eq!(rec.frame().len(), 7);
+
+        // pages down from the top row: the top stops at the last one (ES:
+        // 36, a blank row at the end)
+        l.set_cursor_index(0);
+        l.render(&Transform::IDENTITY);
+        for _ in 0..6 {
+            l.input(&cfg, key(SDLK_PAGEDOWN, 1));
+            l.input(&cfg, key(SDLK_PAGEDOWN, 0));
+            l.render(&Transform::IDENTITY);
+        }
+        assert_eq!((l.cursor(), l.get_viewport_top()), (36, 35));
         settings::set_bool("UseFullscreenPaging", false);
     }
 

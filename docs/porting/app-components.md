@@ -4,7 +4,7 @@ title: Gamelist components (TextListComponent, RatingComponent, GridTileComponen
 description: How ES's TextListComponent, RatingComponent, GridTileComponent and ImageGridComponent map to MiSTerStation's Rust modules, with the generic API the views use, the quirks kept and the deliberate differences.
 tags: [porting, es-app, es-core, components, textlist, rating, imagegrid, gridtile]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:30:00Z }
 sources:
   - { id: es-textlist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h, title: TextListComponent.h }
   - { id: es-rating, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/RatingComponent.cpp, title: RatingComponent.cpp }
@@ -123,11 +123,12 @@ synchronous `setImage` like ES (dynamic textures; the views use
 |---|---|---|
 | GridTile background (`GridTileComponent.cpp:57`, through `NinePatchComponent::updateColors`) | the `backgroundCenterColor` of the `default` / `selected` gridtiles (THEMES.md) is never drawn: the center of the tile background keeps the edge color[^es-gridtile] | fixed in the nine-patch (see [base components](/porting/core-components-base.md)); themes that set only `backgroundColor`, or equal center and edge colors, are unchanged |
 | `TextListComponent` and `ImageGridComponent` keep `GuiComponent::onHide` (`TextListComponent.h`, `ImageGridComponent.h`) | a list scrolling when its view is hidden keeps its velocity: holding down then pressing A loses the release (`mLockInput` during the launch animation, the input manager closed during the game), so the gamelist scrolls by itself after the game[^es-textlist][^es-imagegrid] | `on_hide` stops the scrolling (`stopScrolling()`, with its STOPPED cursor event) when the velocity is not 0, then hides the children; any velocity counts, not only tiers above 0 like Batocera's `isScrolling()`, so holds shorter than 500 ms stop too |
+| `TextListComponent::viewportTop` (`TextListComponent.h:299-329`) | with `UseFullscreenPaging`, a page from the bottom (top) row moves the top by the page while the cursor is outside the clamped zones: the top goes below 0, and `render`'s signed/unsigned loop then draws **no row** (41 games, 6 rows: end of the list, then 6 page-ups), or above `size - viewportHeight`, leaving blank rows at the end[^es-textlist] | the result is clamped to `[0, size - viewportHeight]`; without paging the top is always in that range already |
 
 ## ES quirks kept
 
-* TextList: `render` ignores `isVisible()`; a negative viewport top renders
-  no row (ES compares it as unsigned); `applyTheme` computes the selector
+* TextList: `render` ignores `isVisible()`; a negative viewport top (now only
+  set through `setViewportTop`) renders no row (ES compares it as unsigned); `applyTheme` computes the selector
   height with the line spacing in effect *before* the theme's
   `lineSpacing`; `horizontalMargin` and `selectorOffsetY` scale with the
   parent's size, `selectorHeight` with the screen height; with
