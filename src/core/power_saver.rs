@@ -335,6 +335,12 @@ pub fn push_refresh_event() {
     }
 }
 
+/// A refresh event is pending: for a backend that waits by polling (the
+/// desktop window), which ends its wait with `Event::Other` when true.
+pub fn refresh_pending() -> bool {
+    REFRESH_PENDING.load(Ordering::Acquire)
+}
+
 /// `resetRefreshEvent`: true once per burst of [`push_refresh_event`],
 /// draining the wake descriptor. One atomic load when nothing was pushed.
 pub fn take_refresh_event() -> bool {
@@ -541,7 +547,9 @@ mod tests {
             // SAFETY: one valid pollfd.
             assert_eq!(unsafe { libc::poll(&raw mut p, 1, 0) }, 1);
         }
+        assert!(refresh_pending());
         assert!(take_refresh_event());
+        assert!(!refresh_pending());
         assert!(!take_refresh_event());
         #[cfg(target_os = "linux")]
         {
