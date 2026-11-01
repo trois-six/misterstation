@@ -56,6 +56,7 @@ reports[^features][^theme-format][^mister-system].
 | `tinyScreen` | Decided on the real output resolution, not the internal one |
 | `lang` | From a new language setting |
 | Saturation above 1 | Kept (intended over-saturation); `repeatAt` as Batocera |
+| Default theme | RetroPie's carbon, unchanged. The adaptation plan (`carbon-extended`) is dropped: it would render identically, and its one gain, loading one root file instead of 93, comes from the theme engine's file cache instead[^carbon] |
 | Effects without a GPU | Per-pixel effects folded into the per-dirty-rect copy to the framebuffer; menu blur computed once; saturation and glow baked once; `crt` and custom GLSL not rendered by the software renderer |
 
 # MiSTer system integration
@@ -74,3 +75,4 @@ reports[^features][^theme-format][^mister-system].
 [^features]: Inventory of Batocera EmulationStation features
 [^theme-format]: Batocera theme format specification
 [^mister-system]: Native MiSTer Linux system integration
+[^carbon]: Carbon adaptation plan
