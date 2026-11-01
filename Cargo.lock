@@ -640,6 +640,7 @@ dependencies = [
  "pkg-config",
  "rand",
  "resvg",
+ "ring",
  "sdl2",
  "tempfile",
  "ureq",

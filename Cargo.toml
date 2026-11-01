@@ -78,6 +78,10 @@ ureq = { version = "3.5", default-features = false, features = ["rustls"] }
 # inflating of zip entries reuse the crates png already links.
 md5 = "0.8"
 crc32fast = "1.5"
+# SHA-256/512 and the system random generator for the MiSTer system menus'
+# sha-crypt (`/etc/shadow`) and SSH host key fingerprints: ring is already
+# linked by ureq's rustls, so this adds no code of its own.
+ring = { version = "0.17", default-features = false }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 minifb = { version = "0.28", optional = true }
 sdl2 = { version = "0.38", optional = true, default-features = false }
