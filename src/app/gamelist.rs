@@ -20,9 +20,12 @@
 //! [`save_to_gamelist_recovery`]). A dot-file listed in a gamelist is
 //! loaded hidden. The gamelist tools are explicit actions: packing
 //! ([`pack_gamelist`], run by UPDATE GAMELISTS through
-//! [`UpdateGamelists`]).
+//! [`UpdateGamelists`]) and cleaning with removal of unused media
+//! ([`cleanup_gamelist`]).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
@@ -32,7 +35,7 @@ use crate::app::file_data::{FileData, FileDataRef, FileType};
 use crate::app::meta_data::{
     FolderMetadata, GameMetadata, MetaDataList, MetaDataType, get_extended_mdd, get_mdd_by_type,
 };
-use crate::app::system_data::{SystemData, SystemDataRef};
+use crate::app::system_data::{SystemData, SystemDataRef, system_vector};
 use crate::core::settings;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
@@ -818,7 +821,7 @@ fn replay_gamelist_recovery(system: &SystemDataRef, xmlpath: &str) {
 // Gamelist tools (Batocera) ------------------------------------------------------
 //
 // Explicit actions: UPDATE GAMELISTS packs the gamelists while the systems
-// reload. Nothing here runs, reads or
+// reload, and the developer menu cleans them. Nothing here runs, reads or
 // allocates until one of them is called; their file checks bypass the
 // `exists` cache (they are about files that changed on disk).
 
@@ -865,6 +868,23 @@ impl Drop for UpdateGamelists {
         settings::set_bool("RemoveMultiDiskContent", self.remove_multi_disk_content);
         PACK_GAMELISTS.store(false, Ordering::Relaxed);
     }
+}
+
+/// What [`cleanup_gamelist`] did.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct GamelistCleanup {
+    /// Entries removed: no `<path>`, or not a file of the system.
+    pub removed_entries: usize,
+    /// Entries added for files the gamelist did not list.
+    pub added_entries: usize,
+    /// Missing media references replaced by a file found by its name.
+    pub relinked_media: usize,
+    /// Media references removed (file missing, none found by its name).
+    pub removed_media: usize,
+    /// Media files deleted (referenced by no game).
+    pub deleted_files: usize,
+    /// Whether the gamelist was rewritten.
+    pub gamelist_written: bool,
 }
 
 /// The keys whose values are media paths (Batocera's `MD_PATH` keys), in
@@ -1028,6 +1048,435 @@ pub fn pack_gamelist(system: &SystemData) -> bool {
         return false;
     }
     save_tool_gamelist(system, &doc)
+}
+
+/// The media folders of a system's folder, listed on first use, for
+/// [`find_media_by_name`].
+#[derive(Default)]
+struct MediaFolders(HashMap<&'static str, HashSet<String>>);
+
+impl MediaFolders {
+    /// Whether `<start>/<folder>/<name>` exists.
+    fn contains(&mut self, start: &str, folder: &'static str, name: &str) -> bool {
+        self.0
+            .entry(folder)
+            .or_insert_with(|| {
+                std::fs::read_dir(format!("{start}/{folder}"))
+                    .map(|dir| {
+                        dir.flatten()
+                            .map(|e| e.file_name().to_string_lossy().into_owned())
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            })
+            .contains(name)
+    }
+}
+
+/// The media file of `key` for the game named `stem` (its file name
+/// without extension), found by the names Batocera's scraper and Skraper
+/// give them in the system's folder: `images/<stem>-<suffix>.jpg` or
+/// `.png` (`<stem>.jpg` or `.png` too for `image`), `videos/<stem>-video.mp4`
+/// or `<stem>.mp4`, `manuals/<stem>-manual.pdf`, `<stem>.pdf` or
+/// `<stem>.cbz` (`magazines/` likewise). `bezel` and `mix` have none.
+fn find_media_by_name(
+    key: &str,
+    stem: &str,
+    start: &str,
+    folders: &mut MediaFolders,
+) -> Option<String> {
+    let (folder, candidates): (&'static str, Vec<String>) = match key {
+        "video" => (
+            "videos",
+            vec![format!("{stem}-video.mp4"), format!("{stem}.mp4")],
+        ),
+        "manual" | "magazine" => (
+            if key == "manual" {
+                "manuals"
+            } else {
+                "magazines"
+            },
+            vec![
+                format!("{stem}-{key}.pdf"),
+                format!("{stem}.pdf"),
+                format!("{stem}.cbz"),
+            ],
+        ),
+        _ => {
+            let suffix = match key {
+                "image" => "image",
+                "thumbnail" => "thumb",
+                "marquee" => "marquee",
+                "fanart" => "fanart",
+                "boxback" => "boxback",
+                "boxart" => "box",
+                "wheel" => "wheel",
+                "titleshot" => "titleshot",
+                "map" => "map",
+                "cartridge" => "cartridge",
+                _ => return None,
+            };
+            let mut names = vec![
+                format!("{stem}-{suffix}.jpg"),
+                format!("{stem}-{suffix}.png"),
+            ];
+            if key == "image" {
+                names.extend([format!("{stem}.jpg"), format!("{stem}.png")]);
+            }
+            ("images", names)
+        }
+    };
+    candidates
+        .into_iter()
+        .find(|name| folders.contains(start, folder, name))
+        .map(|name| format!("{start}/{folder}/{name}"))
+}
+
+/// Sets `key` of `file`'s metadata to `value` (a media path, `""` to
+/// clear it) when it still holds `old` (the gamelist's value: a change not
+/// saved yet wins), without marking it changed (the gamelist has it).
+fn sync_media(file: &FileData, key: &str, old: &str, value: &str) {
+    let mut md = file.metadata.borrow_mut();
+    if md.get_opt(key).unwrap_or("") != old {
+        return;
+    }
+    let was_changed = md.was_changed();
+    md.set(key, value);
+    if !was_changed {
+        md.reset_changed_flag();
+    }
+}
+
+/// The media paths `file`'s metadata references.
+fn media_of(file: &FileData, out: &mut HashSet<String>) {
+    let md = file.metadata.borrow();
+    for key in media_keys() {
+        if let Some(path) = md.get_opt(key).filter(|p| !p.is_empty()) {
+            out.insert(path.to_owned());
+        }
+    }
+}
+
+/// The files `cleanup_gamelist` may delete in the tree of `start`: those
+/// of a folder named `images`, `videos`, `manuals`, `downloaded_images` or
+/// `downloaded_videos` (any case) that is in `start` or in a folder named
+/// `media`, except `.txt`, `.xml` and `.old` files. Symlinked folders are
+/// not followed (nothing is deleted through a link).
+fn deletable_media(start: &str) -> Vec<String> {
+    fn walk(dir: &str, start: &str, out: &mut Vec<String>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        let media_folder = {
+            let name = file_system_util::get_file_name(dir).to_lowercase();
+            let parent = file_system_util::get_parent(dir);
+            matches!(
+                name.as_str(),
+                "images" | "videos" | "manuals" | "downloaded_images" | "downloaded_videos"
+            ) && (parent == start || file_system_util::get_file_name(&parent) == "media")
+        };
+        for entry in entries.flatten() {
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            let path = format!("{dir}/{}", entry.file_name().to_string_lossy());
+            if file_type.is_dir() {
+                walk(&path, start, out);
+            } else if media_folder && !file_type.is_symlink() {
+                let ext = file_system_util::get_extension(&path).to_lowercase();
+                if ext != ".txt" && ext != ".xml" && ext != ".old" {
+                    out.push(path);
+                }
+            }
+        }
+    }
+
+    let mut out = Vec::new();
+    walk(start, start, &mut out);
+    out.sort_unstable();
+    out
+}
+
+/// Whether the folders `a` and `b` are the same or one contains the other.
+fn overlapping_folders(a: &str, b: &str) -> bool {
+    let within = |p: &str, f: &str| p == f || p.strip_prefix(f).is_some_and(|r| r.starts_with('/'));
+    within(a, b) || within(b, a)
+}
+
+/// Batocera's `cleanupGamelist(system)` (CLEAN GAMELISTS & REMOVE UNUSED
+/// MEDIA), for a loaded system with a gamelist:
+///
+/// * removes the entries without `<path>` and those of files the system
+///   did not load;
+/// * replaces each missing media reference with the file found by its
+///   name (see [`find_media_by_name`]), else removes it;
+/// * adds the entries of the loaded files the gamelist does not list
+///   (when they hold more than their default name);
+/// * **deletes** the media files no game references (see
+///   [`deletable_media`]);
+/// * writes the gamelist if it changed, keeping `gamelist.xml.old`.
+///
+/// The metadata in memory follows the media references changed (unless a
+/// change not saved yet is there), so a later save keeps them.
+///
+/// Cost: one gamelist read, a `stat` per media reference, one listing of
+/// each media folder in the system's folder, one walk of the folder (one
+/// `readdir` per folder; files are not `stat`ed), a `realpath` per folder
+/// and per unreferenced media file, and the removals; one write if the
+/// gamelist changed. Memory: the paths of the system's files and media
+/// for the duration of the call.
+///
+/// Deviations from Batocera (its bugs fixed): a media reference is
+/// replaced in place (Batocera appends a second element, and the broken
+/// first one stays the one read); media are looked up by the file's name
+/// (Batocera uses the display name, an arcade game's full title, while
+/// the scrapers name media after the file); the media referenced by the
+/// metadata in memory (changes not saved yet) and by the other systems
+/// sharing the folder are not deleted, nor the entries of a gamelist
+/// shared with another system that are its games; root elements other than
+/// `<game>` and `<folder>` are kept; the recovery entries are cleared only
+/// when the gamelist is written.
+pub fn cleanup_gamelist(system: &SystemDataRef) -> GamelistCleanup {
+    let mut result = GamelistCleanup::default();
+    if !system.is_game_system() || system.is_collection() {
+        return result;
+    }
+    let Some(root_folder) = system.root_folder_opt() else {
+        log::error!(
+            "CleanupGamelist : Found no root folder for system \"{}\"!",
+            system.get_name()
+        );
+        return result;
+    };
+    let Some(mut doc) = load_gamelist_for_tool(system, "CleanupGamelist") else {
+        return result;
+    };
+    let start = system.get_start_path();
+    let root = doc.child_mut("gameList").expect("checked when loaded");
+
+    let files =
+        root_folder.get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false);
+    let file_map: HashMap<&str, &FileDataRef> = files.iter().map(|f| (f.get_path(), f)).collect();
+    // by canonical path, built on the first entry not found by its path
+    let mut canonical_map: Option<HashMap<PathBuf, &FileDataRef>> = None;
+    let mut find_file = |path: &str| -> Option<&FileDataRef> {
+        if let Some(file) = file_map.get(path) {
+            return Some(*file);
+        }
+        let canonical = std::fs::canonicalize(path).ok()?;
+        canonical_map
+            .get_or_insert_with(|| {
+                files
+                    .iter()
+                    .filter_map(|f| std::fs::canonicalize(f.get_path()).ok().map(|c| (c, f)))
+                    .collect()
+            })
+            .get(&canonical)
+            .copied()
+    };
+
+    // the other game systems in, above or below this folder: their media
+    // are not deleted, and those in this very folder share its gamelist
+    let others: Vec<SystemDataRef> = system_vector()
+        .into_iter()
+        .filter(|other| {
+            !Rc::ptr_eq(other, system)
+                && other.is_game_system()
+                && !other.is_collection()
+                && other.root_folder_opt().is_some()
+                && overlapping_folders(other.get_start_path(), start)
+        })
+        .collect();
+    let shared_gamelist = system.get_gamelist_path(false) == format!("{start}/gamelist.xml");
+    let others_files: HashSet<String> = others
+        .iter()
+        .filter(|other| shared_gamelist && other.get_start_path() == start)
+        .flat_map(|other| {
+            other
+                .get_root_folder()
+                .get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false)
+        })
+        .map(|f| f.get_path().to_owned())
+        .collect();
+
+    let mut known_entries: HashSet<String> = HashSet::new();
+    let mut known_media: HashSet<String> = HashSet::new();
+    let mut folders = MediaFolders::default();
+    let mut dirty = false;
+
+    let mut index = 0;
+    while index < root.children.len() {
+        let Some(entry) = root.children[index]
+            .as_element_mut()
+            .filter(|e| e.name == "game" || e.name == "folder")
+        else {
+            index += 1;
+            continue;
+        };
+
+        let path = entry
+            .child("path")
+            .map(|p| file_system_util::resolve_relative_path(p.text(), start, false, true));
+        let Some(file) = path.as_deref().and_then(&mut find_file) else {
+            if path.as_deref().is_some_and(|p| others_files.contains(p)) {
+                index += 1; // another system's game
+                continue;
+            }
+            log::info!(
+                "CleanupGamelist : Remove {} from system {}",
+                path.as_deref().unwrap_or("<no path>"),
+                system.get_name()
+            );
+            root.remove_child(index);
+            result.removed_entries += 1;
+            dirty = true;
+            continue;
+        };
+        known_entries.insert(file.get_path().to_owned());
+        let stem = file_system_util::get_stem(file.get_path());
+
+        for key in media_keys() {
+            let element = entry
+                .children
+                .iter()
+                .position(|n| n.as_element().is_some_and(|e| e.name == key));
+            let old = element.map_or(String::new(), |i| {
+                let text = entry.children[i].as_element().expect("an element").text();
+                if text.is_empty() {
+                    String::new()
+                } else {
+                    file_system_util::resolve_relative_path(text, start, true, true)
+                }
+            });
+            if element.is_some_and(|i| {
+                !is_media_element(entry.children[i].as_element().expect("an element"))
+            }) {
+                continue; // not metadata: kept as is
+            }
+            if exists_now(&old) {
+                known_media.insert(old);
+                continue;
+            }
+
+            if let Some(found) = find_media_by_name(key, &stem, start, &mut folders) {
+                let relative = file_system_util::create_relative_path(&found, start, true, true);
+                match element {
+                    Some(i) => {
+                        let e = entry.children[i].as_element_mut().expect("an element");
+                        e.children.clear();
+                        e.set_text(relative);
+                    }
+                    None => {
+                        entry.append_child(key).set_text(relative);
+                    }
+                }
+                log::info!(
+                    "CleanupGamelist : Add resolved {key} path {found} to game {} in system {}",
+                    file.get_path(),
+                    system.get_name()
+                );
+                sync_media(file, key, &old, &found);
+                known_media.insert(found);
+                result.relinked_media += 1;
+                dirty = true;
+            } else if let Some(i) = element {
+                log::info!(
+                    "CleanupGamelist : Remove {key} path to game {} in system {}",
+                    file.get_path(),
+                    system.get_name()
+                );
+                entry.remove_child(i);
+                sync_media(file, key, &old, "");
+                result.removed_media += 1;
+                dirty = true;
+            }
+        }
+        index += 1;
+    }
+
+    // the files the gamelist does not list
+    let mut missing: Vec<&FileDataRef> = files
+        .iter()
+        .filter(|f| !known_entries.contains(f.get_path()))
+        .collect();
+    missing.sort_by(|a, b| a.get_path().cmp(b.get_path()));
+    for file in missing {
+        // their media found by name too (else they would be deleted below)
+        let stem = file_system_util::get_stem(file.get_path());
+        for key in media_keys() {
+            let current = file.metadata.borrow().get_opt(key).unwrap_or("").to_owned();
+            if exists_now(&current) {
+                continue;
+            }
+            if let Some(found) = find_media_by_name(key, &stem, start, &mut folders) {
+                sync_media(file, key, &current, &found);
+                result.relinked_media += 1;
+            }
+        }
+
+        let tag = if file.get_type() == FileType::Game {
+            "game"
+        } else {
+            "folder"
+        };
+        let before = root.children.len();
+        add_file_data_node(root, file, tag, system, None);
+        if root.children.len() != before {
+            log::info!(
+                "CleanupGamelist : Add {} to system {}",
+                file.get_path(),
+                system.get_name()
+            );
+            result.added_entries += 1;
+            dirty = true;
+        }
+    }
+
+    // the media no game references: those of the gamelist, of the
+    // metadata in memory, and of the other systems sharing the folder
+    for file in &files {
+        media_of(file, &mut known_media);
+    }
+    for other in &others {
+        for file in other
+            .get_root_folder()
+            .get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false)
+        {
+            media_of(&file, &mut known_media);
+        }
+    }
+    let mut known_canonical: Option<HashSet<PathBuf>> = None;
+    for media in deletable_media(start) {
+        if known_media.contains(&media) {
+            continue;
+        }
+        // referenced through another path (a symlink)?
+        if let Ok(canonical) = std::fs::canonicalize(&media)
+            && known_canonical
+                .get_or_insert_with(|| {
+                    known_media
+                        .iter()
+                        .filter_map(|m| std::fs::canonicalize(m).ok())
+                        .collect()
+                })
+                .contains(&canonical)
+        {
+            continue;
+        }
+        log::info!(
+            "CleanupGamelist : Remove unknown file {media} to system {}",
+            system.get_name()
+        );
+        match std::fs::remove_file(&media) {
+            Ok(()) => result.deleted_files += 1,
+            Err(e) => log::warn!("CleanupGamelist : Could not remove \"{media}\": {e}"),
+        }
+    }
+
+    if dirty {
+        result.gamelist_written = save_tool_gamelist(system, &doc);
+    }
+    result
 }
 
 /// The pending writes, whatever a panicking writer left.
@@ -1466,6 +1915,163 @@ mod tests {
         assert!(settings::get_bool("IgnoreGamelist"));
         assert!(!settings::get_bool("RemoveMultiDiskContent"));
         assert!(!PACK_GAMELISTS.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn cleanup_relinks_adds_and_deletes_unused_media() {
+        let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+            \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\
+            \t\t<image>./images/gone.png</image>\n\t\t<bezel>./gone.png</bezel>\n\t</game>\n\
+            \t<game>\n\t\t<path>./b.nes</path>\n\t\t<name>B</name>\n\
+            \t\t<thumbnail>./images/b-thumb.jpg</thumbnail>\n\t</game>\n\
+            \t<game>\n\t\t<path>./missing.nes</path>\n\t\t<name>M</name>\n\
+            \t\t<image>./images/missing-image.png</image>\n\t</game>\n\
+            </gameList>\n";
+        let env = setup(Some(gamelist));
+        let r = &env.roms;
+        for d in [
+            "images",
+            "videos",
+            "manuals",
+            "media/images",
+            "other/images",
+        ] {
+            fs::create_dir_all(format!("{r}/{d}")).unwrap();
+        }
+        for f in [
+            "images/a-image.png",
+            "images/b-thumb.jpg",
+            "images/missing-image.png",
+            "images/orphan.png",
+            "images/keep.png",
+            "images/notes.txt",
+            "videos/a.mp4",
+            "videos/old-video.mp4",
+            "manuals/c.cbz",
+            "media/images/z.png",
+            "other/images/q.png",
+        ] {
+            fs::write(format!("{r}/{f}"), "x").unwrap();
+        }
+        let system = env.system();
+        let a = file(&system, "a.nes");
+        let b = file(&system, "b.nes");
+        let c = file(&system, "sub/c.nes");
+        // changes not saved yet
+        b.metadata
+            .borrow_mut()
+            .set("marquee", format!("{r}/images/keep.png"));
+        c.metadata.borrow_mut().set("favorite", "true");
+
+        let result = cleanup_gamelist(&system);
+        assert_eq!(
+            result,
+            GamelistCleanup {
+                removed_entries: 1,
+                added_entries: 1,
+                relinked_media: 3,
+                removed_media: 1,
+                deleted_files: 4,
+                gamelist_written: true,
+            }
+        );
+        assert_eq!(
+            env.gamelist(),
+            "<?xml version=\"1.0\"?>\n<gameList>\n\
+             \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\
+             \t\t<image>./images/a-image.png</image>\n\t\t<video>./videos/a.mp4</video>\n\t</game>\n\
+             \t<game>\n\t\t<path>./b.nes</path>\n\t\t<name>B</name>\n\
+             \t\t<thumbnail>./images/b-thumb.jpg</thumbnail>\n\t</game>\n\
+             \t<game>\n\t\t<path>./sub/c.nes</path>\n\t\t<name>c</name>\n\
+             \t\t<favorite>true</favorite>\n\t\t<manual>./manuals/c.cbz</manual>\n\t</game>\n\
+             </gameList>\n"
+        );
+        assert_eq!(
+            fs::read_to_string(format!("{r}/gamelist.xml.old")).unwrap(),
+            gamelist
+        );
+        for (f, kept) in [
+            ("images/a-image.png", true),
+            ("images/b-thumb.jpg", true),
+            ("images/keep.png", true),
+            ("images/notes.txt", true),
+            ("videos/a.mp4", true),
+            ("manuals/c.cbz", true),
+            ("other/images/q.png", true),
+            ("images/missing-image.png", false),
+            ("images/orphan.png", false),
+            ("videos/old-video.mp4", false),
+            ("media/images/z.png", false),
+        ] {
+            assert_eq!(fs::exists(format!("{r}/{f}")).unwrap(), kept, "{f}");
+        }
+
+        // the metadata in memory follows, without being marked changed
+        let md = a.metadata.borrow();
+        assert_eq!(md.get("image"), format!("{r}/images/a-image.png"));
+        assert_eq!(md.get("video"), format!("{r}/videos/a.mp4"));
+        assert_eq!(md.get_opt("bezel"), None);
+        assert!(!md.was_changed());
+        drop(md);
+        assert!(b.metadata.borrow().was_changed());
+        // the change not saved yet is journaled again
+        assert!(fs::exists(env.recovery("/b.nes.xml")).unwrap());
+
+        // all clean now
+        assert_eq!(cleanup_gamelist(&system), GamelistCleanup::default());
+    }
+
+    #[test]
+    fn cleanup_keeps_what_systems_sharing_the_folder_use() {
+        let shared = ES_ONLY.replace(
+            "</gameList>",
+            "\t<game>\n\t\t<path>./x.fds</path>\n\t\t<name>X</name>\n\t</game>\n</gameList>",
+        );
+        let env = setup(Some(&shared));
+        fs::create_dir_all(format!("{}/images", env.roms)).unwrap();
+        fs::write(format!("{}/images/other.png", env.roms), "x").unwrap();
+        fs::write(format!("{}/x.fds", env.roms), "rom").unwrap();
+        let system = env.system();
+        let other_env = Rc::new(SystemEnvironmentData {
+            start_path: env.roms.clone(),
+            search_extensions: vec![".fds".to_owned()],
+            launch_command: "emu %ROM%".to_owned(),
+            platform_ids: vec![platform_id::get_platform_id("fds")],
+            mister: None,
+        });
+        let other = SystemData::new("fds", "Famicom Disk System", other_env, "fds", false);
+        file(&other, "x.fds")
+            .metadata
+            .borrow_mut()
+            .set("image", format!("{}/images/other.png", env.roms));
+        crate::app::system_data::with_system_vector(|v| v.push(other.clone()));
+
+        let result = cleanup_gamelist(&system);
+        crate::app::system_data::with_system_vector(Vec::clear);
+        assert_eq!(result.deleted_files, 0);
+        assert_eq!(result.removed_entries, 0);
+        assert!(!result.gamelist_written);
+        assert_eq!(env.gamelist(), shared);
+        assert!(fs::exists(format!("{}/images/other.png", env.roms)).unwrap());
+    }
+
+    #[test]
+    fn cleanup_keeps_media_referenced_through_symlinks() {
+        let env = setup(Some(ES_ONLY));
+        let r = &env.roms;
+        fs::create_dir_all(format!("{r}/images")).unwrap();
+        fs::write(format!("{r}/images/a-image.png"), "x").unwrap();
+        std::os::unix::fs::symlink(".", format!("{r}/loop")).unwrap();
+        std::os::unix::fs::symlink(format!("{r}/images"), format!("{r}/sub/images")).unwrap();
+        let system = env.system();
+        // referenced through the link
+        file(&system, "b.nes")
+            .metadata
+            .borrow_mut()
+            .set("image", format!("{r}/loop/images/a-image.png"));
+        let result = cleanup_gamelist(&system);
+        assert_eq!(result.deleted_files, 0);
+        assert!(fs::exists(format!("{r}/images/a-image.png")).unwrap());
     }
 
     #[test]
