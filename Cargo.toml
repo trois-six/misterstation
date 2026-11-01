@@ -74,6 +74,11 @@ resvg = { version = "0.45", default-features = false }
 # Rust TLS (rustls + ring) with bundled Mozilla roots, no gzip (ES's libcurl
 # does not ask for compression either).
 ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+# ROM hashing (app::hasher): MD5 (pure Rust, no dependency); CRC32 and the
+# inflating of zip entries reuse the crates png already links.
+md5 = "0.8"
+crc32fast = "1.5"
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 minifb = { version = "0.28", optional = true }
 sdl2 = { version = "0.38", optional = true, default-features = false }
 glow = { version = "0.18", optional = true }

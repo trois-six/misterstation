@@ -13,6 +13,7 @@ pub mod file_tag;
 pub mod gamelist;
 pub mod genres;
 pub mod guis;
+pub mod hasher;
 pub mod meta_data;
 pub mod mister;
 pub mod platform_id;
