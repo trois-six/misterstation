@@ -140,6 +140,7 @@ impl Drop for Env {
     fn drop(&mut self) {
         set_test_ticks(None);
         views::DOUBLE.with(|d| *d.borrow_mut() = None);
+        deps::TEST.with(|t| *t.borrow_mut() = deps::TestDeps::default());
         INSTANCE.with(|i| *i.borrow_mut() = None);
         with_system_vector(Vec::clear);
     }
@@ -163,6 +164,31 @@ impl Env {
             mister: None,
         });
         let sys = SystemData::new(name, &format!("{name} full"), env_data, name, false);
+        with_system_vector(|v| v.push(sys.clone()));
+        sys
+    }
+
+    /// [`system`](Self::system) with a full name and platforms.
+    fn system_with(
+        &self,
+        name: &str,
+        full_name: &str,
+        games: &[&str],
+        platform_ids: Vec<PlatformId>,
+    ) -> SystemDataRef {
+        let dir = format!("{}/{name}", self.roms);
+        fs::create_dir_all(&dir).unwrap();
+        for game in games {
+            fs::write(format!("{dir}/{game}"), "").unwrap();
+        }
+        let env_data = Rc::new(SystemEnvironmentData {
+            start_path: dir,
+            search_extensions: vec![".nes".to_owned(), ".zip".to_owned()],
+            launch_command: "emu %ROM%".to_owned(),
+            platform_ids,
+            mister: None,
+        });
+        let sys = SystemData::new(name, full_name, env_data, name, false);
         with_system_vector(|v| v.push(sys.clone()));
         sys
     }
@@ -214,6 +240,8 @@ fn setup() -> Env {
         ("SortAllSystems", false),
         ("UseCustomCollectionsSystem", true),
         ("DoublePressRemovesFromFavs", false),
+        ("HiddenSystemsShowGames", true),
+        ("PortableCollections", false),
     ] {
         settings::set_bool(k, v);
     }
@@ -224,6 +252,10 @@ fn setup() -> Env {
         ("CollectionSystemsAuto", ""),
         ("CollectionSystemsCustom", ""),
         ("RandomCollectionExclusionCollection", ""),
+        // ES's order (SortAllSystems); Batocera's sorts have their tests
+        ("SortSystems", ""),
+        ("UseCustomCollectionsSystemEx", ""),
+        ("HiddenSystems", ""),
     ] {
         settings::set_string(k, v);
     }
@@ -237,6 +269,7 @@ fn setup() -> Env {
     }
     with_system_vector(Vec::clear);
     POPUPS.with(|p| p.borrow_mut().clear());
+    deps::TEST.with(|t| *t.borrow_mut() = deps::TestDeps::default());
 
     let log = Log::default();
     views::DOUBLE.with(|d| {
@@ -320,14 +353,35 @@ fn init_declares_the_collections_and_creates_the_folder() {
             env.home
         )
     );
+    // (in the order of the names)
     assert_eq!(
         get_collection_theme_folders(false),
         [
+            "auto-at2players",
+            "auto-at4players",
             "auto-allgames",
+            "arcade",
             "auto-favorites",
+            "auto-lightgun",
+            "auto-neverplayed",
             "auto-random",
-            "auto-lastplayed"
+            "auto-lastplayed",
+            "auto-retroachievements",
+            "auto-spinner",
+            "auto-trackball",
+            "auto-verticalarcade",
+            "auto-wheel",
         ]
+    );
+    // only ES's automatic collections have a system before being enabled
+    load_collection_systems(false);
+    assert_eq!(
+        with(|s| s
+            .auto_collection_systems_data
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>()),
+        ["all", "favorites", "random", "recent"]
     );
     assert_eq!(get_collection_theme_folders(true), ["custom-collections"]);
     assert!(!is_editing());
@@ -1151,4 +1205,586 @@ fn getlines_like_std_getline() {
     assert_eq!(getlines(b"a\r\n"), ["a"]);
     assert_eq!(getlines(b"a\r\r\n b \r\nc\r"), ["a\r", " b ", "c"]);
     assert_eq!(getlines(b"\n"), [""]);
+}
+
+// ---- Batocera's collections (C1-C4, C6, C8, C9, C11) ----------------------
+
+fn set_deps(f: impl FnOnce(&mut deps::TestDeps)) {
+    deps::TEST.with(|t| f(&mut t.borrow_mut()));
+}
+
+fn genre_loads() -> u32 {
+    deps::TEST.with(|t| t.borrow().genre_loads.get())
+}
+
+fn auto_entries() -> Vec<String> {
+    with(|s| s.auto_collection_systems_data.keys().cloned().collect())
+}
+
+fn genre(id: i32, name_en: &str, localized_name: &str) -> deps::GenreInfo {
+    deps::GenreInfo {
+        id,
+        name_en: name_en.to_owned(),
+        localized_name: localized_name.to_owned(),
+    }
+}
+
+fn sorted_names(sys: &SystemDataRef) -> Vec<String> {
+    let mut n = names(sys);
+    n.sort();
+    n
+}
+
+#[test]
+fn players_ranges_like_batocera() {
+    assert_eq!(parse_players_range(""), (-1, -1));
+    assert_eq!(parse_players_range("4"), (1, 4));
+    assert_eq!(parse_players_range("1-4"), (1, 4));
+    assert_eq!(parse_players_range("2+"), (2, 99999));
+    assert_eq!(parse_players_range("3-"), (3, 0));
+    assert_eq!(parse_players_range("-2"), (0, 2));
+}
+
+#[test]
+fn batocera_automatic_collections_content() {
+    let env = setup();
+    let nes = env.system(
+        "nes",
+        &["Solo.nes", "Duo.nes", "Party.nes", "Range.nes", "Plus.nes"],
+    );
+    let arcade = env.system_with(
+        "mame",
+        "Arcade",
+        &["tfight1.zip", "tshoot1.zip", "tgun1.zip", "trace1.zip"],
+        vec![PlatformId::Arcade],
+    );
+    for (file, players) in [
+        ("Solo.nes", "1"),
+        ("Duo.nes", "2"),
+        ("Party.nes", "4"),
+        ("Range.nes", "3-4"),
+        ("Plus.nes", "2+"),
+    ] {
+        set_md(&game(&nes, file), "players", players);
+    }
+    set_md(&game(&nes, "Duo.nes"), "playcount", "2");
+    set_md(&game(&arcade, "tfight1.zip"), "playcount", "1");
+    set_md(&game(&nes, "Party.nes"), "cheevosId", "123");
+    set_md(&game(&arcade, "tshoot1.zip"), "cheevosId", "77");
+    set_deps(|d| {
+        d.game_flags
+            .insert("tshoot1".into(), vec!["vertical", "spinner"]);
+        d.game_flags
+            .insert("tgun1".into(), vec!["lightgun", "trackball"]);
+        d.game_flags.insert("trace1".into(), vec!["wheel"]);
+        // a flag on a non-arcade game: not vertical
+        d.game_flags.insert("Solo".into(), vec!["vertical"]);
+        d.cheevos_unsupported.push("mame".into());
+    });
+    settings::set_string(
+        "CollectionSystemsAuto",
+        "2players,4players,neverplayed,arcade,vertical,lightgun,wheel,trackball,spinner,retroachievements",
+    );
+
+    load_collection_systems(false);
+
+    // "4" is "up to 4": in both; "3-4" is not a 2 players game
+    assert_eq!(names(&auto("2players").system), ["Duo", "Party", "Plus"]);
+    assert_eq!(names(&auto("4players").system), ["Party", "Plus", "Range"]);
+    assert_eq!(
+        names(&auto("neverplayed").system),
+        [
+            "Party", "Plus", "Range", "Solo", "tgun1", "trace1", "tshoot1"
+        ]
+    );
+    assert_eq!(
+        names(&auto("arcade").system),
+        ["tfight1", "tgun1", "trace1", "tshoot1"]
+    );
+    assert_eq!(names(&auto("vertical").system), ["tshoot1"]);
+    assert_eq!(names(&auto("lightgun").system), ["tgun1"]);
+    assert_eq!(names(&auto("wheel").system), ["trace1"]);
+    assert_eq!(names(&auto("trackball").system), ["tgun1"]);
+    assert_eq!(names(&auto("spinner").system), ["tshoot1"]);
+    // a cheevos id on a system supporting them
+    assert_eq!(names(&auto("retroachievements").system), ["Party"]);
+    assert_eq!(auto("arcade").system.get_theme_folder(), "arcade");
+    assert_eq!(auto("2players").system.get_full_name(), "2 players");
+    // ES's displayed order: game systems, then the auto collections by name
+    assert_eq!(
+        system_names(),
+        [
+            "nes",
+            "mame",
+            "2players",
+            "4players",
+            "arcade",
+            "lightgun",
+            "neverplayed",
+            "retroachievements",
+            "spinner",
+            "trackball",
+            "vertical",
+            "wheel"
+        ]
+    );
+    // entries are clones of their source, in their collection
+    let entry = auto("wheel").system.get_root_folder().get_children()[0].clone();
+    assert!(Rc::ptr_eq(
+        &entry.get_source_file_data(),
+        &game(&arcade, "trace1.zip")
+    ));
+    // ES's collections that are not enabled are not populated
+    assert!(!auto("all").is_populated);
+}
+
+#[test]
+fn disabled_batocera_collections_cost_nothing() {
+    let env = setup();
+    env.system("nes", &["A.nes"]);
+    set_deps(|d| {
+        d.genres = vec![genre(1, "Action", "Action")];
+        d.arcade_systems = vec![(6, "cps1", "CPS-1")];
+    });
+    settings::set_string("CollectionSystemsAuto", "all,favorites");
+    load_collection_systems(false);
+    // no system for Batocera's collections, no genre table
+    assert_eq!(auto_entries(), ["all", "favorites", "random", "recent"]);
+    assert_eq!(genre_loads(), 0);
+    assert!(with(|s| !s
+        .collection_system_decls_index
+        .contains_key("_action")));
+
+    // the collection menu lists the fixed ones (systems created, not
+    // populated) ...
+    let listed = get_auto_collection_systems();
+    assert_eq!(listed.len(), 14);
+    assert!(!listed["2players"].is_populated && !listed["2players"].is_enabled);
+    assert_eq!(genre_loads(), 0);
+    // ... and every declaration without creating systems
+    let decls = get_auto_collection_decls();
+    assert_eq!(genre_loads(), 1);
+    let names: Vec<_> = decls.iter().map(|(d, _)| d.name.as_str()).collect();
+    assert!(names.contains(&"_action") && names.contains(&"zcps1"));
+    assert!(decls.iter().any(|(d, on)| d.name == "all" && *on));
+    assert!(decls.iter().all(|(d, _)| !d.is_custom));
+    assert!(!auto_entries().contains(&"_action".to_owned()));
+    get_auto_collection_decls();
+    assert_eq!(genre_loads(), 1);
+
+    // the random collection does not populate them without a count
+    settings::set_string("CollectionSystemsAuto", "random");
+    load_enabled_list_from_settings();
+    update_systems_list();
+    assert!(auto(RANDOM_COLL_ID).is_populated);
+    assert!(auto("all").is_populated);
+    assert!(!auto("2players").is_populated);
+    // ... but does with one
+    let mut counts = BTreeMap::new();
+    counts.insert("never played".to_owned(), 1);
+    settings::set_map("RandomCollectionSystemsAuto", &counts);
+    recreate_collection(&auto(RANDOM_COLL_ID).system);
+    assert!(auto("neverplayed").is_populated);
+    assert!(!auto("2players").is_populated);
+}
+
+#[test]
+fn genre_and_arcade_board_collections() {
+    let env = setup();
+    let nes = env.system("nes", &["Fight.nes", "Shmup.nes", "Puzzle.nes"]);
+    let arcade = env.system_with(
+        "mame",
+        "Arcade",
+        &["tcps1a.zip", "tcps1b.zip", "tcps2.zip"],
+        vec![PlatformId::Arcade],
+    );
+    set_md(&game(&arcade, "tcps1a.zip"), "arcadesystemname", "cps1");
+    set_md(&game(&arcade, "tcps1b.zip"), "arcadesystemname", "cps1");
+    set_md(&game(&arcade, "tcps2.zip"), "arcadesystemname", "cps2");
+    // a non-arcade game with a board name is not in the board collection
+    set_md(&game(&nes, "Puzzle.nes"), "arcadesystemname", "cps1");
+    set_deps(|d| {
+        d.genres = vec![
+            genre(1, "Action", "Action"),
+            genre(5, "Shoot'em Up, Game - X", "Shoot'em up"),
+            genre(32, "Lightgun", "Lightgun"),
+            genre(9, "Sports", "Sports"),
+        ];
+        d.game_genres.insert("Fight".into(), vec![1]);
+        d.game_genres.insert("tcps1a".into(), vec![1]);
+        d.game_genres.insert("Shmup".into(), vec![5, 1]);
+        d.arcade_systems = vec![
+            (6, "cps1", "CPS-1"),
+            (7, "cps2", "CPS-2"),
+            (8, "cps3", "CPS-3"),
+        ];
+    });
+    settings::set_string(
+        "CollectionSystemsAuto",
+        "_action,_shootemupx,_sports,zcps1,zcps3",
+    );
+
+    load_collection_systems(false);
+    assert_eq!(genre_loads(), 1);
+    let decl = with(|s| s.collection_system_decls_index["_shootemupx"].clone());
+    assert_eq!(decl.r#type, CollectionSystemType::Genre(5));
+    assert_eq!(decl.long_name, "Shoot'em up");
+    assert_eq!(decl.theme_folder, "auto-shootemupx");
+    assert!(!decl.display_if_empty());
+    // the light gun genre has its own automatic collection
+    assert!(with(|s| !s
+        .collection_system_decls_index
+        .contains_key("_lightgun")));
+    let cps1 = with(|s| s.collection_system_decls_index["zcps1"].clone());
+    assert_eq!(cps1.r#type, CollectionSystemType::ArcadeSystem(6));
+    assert_eq!(
+        (cps1.long_name.as_str(), cps1.theme_folder.as_str()),
+        ("CPS-1", "cps1")
+    );
+
+    assert_eq!(names(&auto("_action").system), ["Fight", "Shmup", "tcps1a"]);
+    assert_eq!(names(&auto("_shootemupx").system), ["Shmup"]);
+    assert_eq!(names(&auto("zcps1").system), ["tcps1a", "tcps1b"]);
+    // empty ones are not displayed; the others, without a theme folder,
+    // are folders of the bundle, which describe their content
+    assert!(names(&auto("_sports").system).is_empty());
+    assert!(names(&auto("zcps3").system).is_empty());
+    assert_eq!(system_names(), ["nes", "mame", "collections"]);
+    let bundle = get_custom_collections_bundle().unwrap();
+    assert_eq!(sorted_names(&bundle), ["_action", "_shootemupx", "zcps1"]);
+    assert!(Rc::ptr_eq(
+        &get_system_to_view(&auto("zcps1").system),
+        &bundle
+    ));
+    assert_eq!(
+        md(auto("zcps1").system.get_root_folder(), "desc"),
+        "This collection contains 2 games, including 'tcps1a', 'tcps1b'"
+    );
+
+    // never grouped: each its own system
+    settings::set_string("UseCustomCollectionsSystemEx", "false");
+    update_systems_list();
+    assert_eq!(
+        system_names(),
+        ["nes", "mame", "_action", "_shootemupx", "zcps1"]
+    );
+}
+
+#[test]
+fn a_themed_genre_collection_with_a_logo_gets_its_own_system() {
+    let env = setup();
+    env.system("nes", &["Fight.nes"]);
+    let dir = format!("{}/.emulationstation/themes/set/auto-action", env.home);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(format!("{dir}/logo.png"), "").unwrap();
+    fs::write(
+        format!("{dir}/theme.xml"),
+        "<theme>\n<formatVersion>6</formatVersion>\n<view name=\"system\">\
+         <image name=\"logo\"><path>./logo.png</path></image></view>\n</theme>\n",
+    )
+    .unwrap();
+    settings::set_string("ThemeSet", "set");
+    set_deps(|d| {
+        d.genres = vec![genre(1, "Action", "Action")];
+        d.game_genres.insert("Fight".into(), vec![1]);
+    });
+    settings::set_string("CollectionSystemsAuto", "_action");
+    load_collection_systems(false);
+    assert!(has_system_logo(&auto("_action").system));
+    assert_eq!(system_names(), ["nes", "_action"]);
+    // even when every collection is grouped
+    settings::set_string("UseCustomCollectionsSystemEx", "true");
+    update_systems_list();
+    assert_eq!(system_names(), ["nes", "_action"]);
+}
+
+#[test]
+fn custom_collections_grouping_three_states() {
+    let env = setup();
+    env.system("nes", &["A.nes"]);
+    let dir = format!("{}/nes", env.roms);
+    env.collection_file("custom-mine.cfg", &format!("{dir}/A.nes\n"));
+    env.collection_file("custom-themed.cfg", &format!("{dir}/A.nes\n"));
+    env.theme("set/themed");
+    settings::set_string("ThemeSet", "set");
+    settings::set_string("CollectionSystemsCustom", "themed,mine");
+    load_collection_systems(false);
+    // "": like ES's UseCustomCollectionsSystem (on): the unthemed ones
+    assert_eq!(system_names(), ["nes", "themed", "collections"]);
+    // "" with ES's switch off: none
+    settings::set_bool("UseCustomCollectionsSystem", false);
+    update_systems_list();
+    assert_eq!(system_names(), ["nes", "mine", "themed"]);
+    // "true": all of them, themed or not, whatever ES's switch
+    settings::set_string("UseCustomCollectionsSystemEx", "true");
+    update_systems_list();
+    assert_eq!(system_names(), ["nes", "collections"]);
+    assert_eq!(
+        sorted_names(&get_custom_collections_bundle().unwrap()),
+        ["mine", "themed"]
+    );
+    // "false": none, whatever ES's switch
+    settings::set_bool("UseCustomCollectionsSystem", true);
+    settings::set_string("UseCustomCollectionsSystemEx", "false");
+    update_systems_list();
+    assert_eq!(system_names(), ["nes", "mine", "themed"]);
+    // the theme folders scanned for the update are not kept
+    assert!(with(|s| s.systems_from_theme.is_none()));
+}
+
+#[test]
+fn custom_collection_files_with_comments_and_relative_paths() {
+    let env = setup();
+    let nes = env.system("nes", &["A.nes", "B.nes", "C.nes", "D.nes"]);
+    let dir = format!("{}/nes", env.roms);
+    // the storage root is the parent of the home folder: the roms' parent
+    assert_eq!(
+        crate::core::paths::get().root,
+        file_system_util::get_parent(&env.roms)
+    );
+    env.collection_file(
+        "custom-mine.cfg",
+        &format!("# my games\n\n./roms/nes/A.nes\nroms/nes/B.nes\n{dir}/C.nes\n#{dir}/D.nes\n"),
+    );
+    settings::set_string("CollectionSystemsCustom", "mine");
+    load_collection_systems(false);
+    assert_eq!(names(&custom("mine").system), ["A", "B", "C"]);
+
+    // written back with ES's absolute paths ...
+    set_edit_mode("mine", true);
+    assert!(toggle_at(&game(&nes, "D.nes"), 10_000));
+    exit_edit_mode(true);
+    assert_eq!(
+        fs::read_to_string(get_custom_collection_config_path("mine")).unwrap(),
+        format!("{dir}/A.nes\n{dir}/B.nes\n{dir}/C.nes\n{dir}/D.nes\n")
+    );
+    // ... or relative ones with PortableCollections
+    settings::set_bool("PortableCollections", true);
+    set_edit_mode("mine", true);
+    assert!(toggle_at(&game(&nes, "D.nes"), 20_000));
+    exit_edit_mode(true);
+    assert_eq!(
+        fs::read_to_string(get_custom_collection_config_path("mine")).unwrap(),
+        "./roms/nes/A.nes\n./roms/nes/B.nes\n./roms/nes/C.nes\n"
+    );
+}
+
+#[test]
+fn deleting_a_custom_collection() {
+    let env = setup();
+    let nes = env.system("nes", &["A.nes"]);
+    let dir = format!("{}/nes", env.roms);
+    env.collection_file("custom-mine.cfg", &format!("{dir}/A.nes\n"));
+    env.collection_file("custom-other.cfg", "");
+    settings::set_string("CollectionSystemsCustom", "mine,other");
+    settings::set_bool("UseCustomCollectionsSystem", false);
+    load_collection_systems(false);
+    assert_eq!(system_names(), ["nes", "mine", "other"]);
+    set_edit_mode("mine", true);
+    assert!(is_custom_collection("mine"));
+    assert!(is_in_custom_collection(&game(&nes, "A.nes"), "mine"));
+    assert!(!is_in_custom_collection(&game(&nes, "A.nes"), "other"));
+    assert!(!is_in_custom_collection(&game(&nes, "A.nes"), "nope"));
+
+    assert!(delete_custom_collection("mine"));
+    assert!(!std::path::Path::new(&get_custom_collection_config_path("mine")).exists());
+    assert_eq!(settings::get_string("CollectionSystemsCustom"), "other");
+    assert!(!get_custom_collection_systems().contains_key("mine"));
+    assert!(!is_custom_collection("mine"));
+    assert_eq!(system_names(), ["nes", "other"]);
+    // its edit ends without writing the file again
+    assert!(!is_editing());
+    assert_eq!(get_editing_collection(), "Favorites");
+    load_enabled_list_from_settings();
+    update_systems_list();
+    assert_eq!(system_names(), ["nes", "other"]);
+    assert!(!std::path::Path::new(&get_custom_collection_config_path("mine")).exists());
+    // no file: nothing to delete
+    assert!(!delete_custom_collection("mine"));
+    assert!(!delete_custom_collection("nope"));
+
+    // a bundled collection leaves the bundle; a dynamic collection's file
+    settings::set_bool("UseCustomCollectionsSystem", true);
+    update_systems_list();
+    assert_eq!(names(&get_custom_collections_bundle().unwrap()), ["other"]);
+    assert!(delete_custom_collection("other"));
+    assert!(names(&get_custom_collections_bundle().unwrap()).is_empty());
+    assert_eq!(settings::get_string("CollectionSystemsCustom"), "");
+    env.collection_file("dyn.xcc", "<filter/>");
+    assert!(delete_custom_collection("dyn"));
+    assert!(!std::path::Path::new(&format!("{}/dyn.xcc", get_collections_folder())).exists());
+}
+
+/// Systems for the sort tests, with their metadata, a custom collection
+/// and two automatic ones.
+fn sort_fixture(env: &Env) {
+    for (name, full_name, md) in [
+        ("snes", "Super Nintendo", ("Nintendo", "console", 1990)),
+        ("gb", "Game Boy", ("Nintendo", "portable", 1989)),
+        ("megadrive", "Mega Drive", ("Sega", "console", 1988)),
+        ("gamegear", "Game Gear", ("Sega", "portable", 1990)),
+        ("nes", "Nintendo", ("Nintendo", "console", 1983)),
+    ] {
+        env.system_with(name, full_name, &["A.nes"], Vec::new());
+        set_deps(|d| {
+            d.metadata.insert(
+                name.to_owned(),
+                deps::SystemMetadata {
+                    manufacturer: md.0.to_owned(),
+                    hardware_type: md.1.to_owned(),
+                    release_year: md.2,
+                },
+            );
+        });
+    }
+    env.system_with("retropie", "RetroPie", &["Setup.nes"], Vec::new());
+    env.collection_file("custom-mine.cfg", "");
+    settings::set_string("CollectionSystemsCustom", "mine");
+    settings::set_string("CollectionSystemsAuto", "all,favorites");
+    settings::set_bool("UseCustomCollectionsSystem", false);
+}
+
+#[test]
+fn sort_systems_alphabetically() {
+    let env = setup();
+    sort_fixture(&env);
+    // SortAllSystems is ES's switch: not used by SORT SYSTEMS
+    settings::set_bool("SortAllSystems", true);
+    settings::set_string("SortSystems", "alpha");
+    load_collection_systems(false);
+    // by full name, the custom collections among them, then the automatic
+    // ones, the RetroPie system last
+    let alphabetical = [
+        "gb",
+        "gamegear",
+        "megadrive",
+        "mine",
+        "nes",
+        "snes",
+        "all",
+        "favorites",
+        "retropie",
+    ];
+    assert_eq!(system_names(), alphabetical);
+    // Batocera's default, "manufacturer", without system metadata
+    settings::set_string("SortSystems", "manufacturer");
+    update_systems_list();
+    assert_eq!(system_names(), alphabetical);
+}
+
+#[test]
+fn sort_systems_by_metadata() {
+    let env = setup();
+    sort_fixture(&env);
+    set_deps(|d| d.manufacturer_supported = true);
+    let sorted = |mode: &str| {
+        settings::set_string("SortSystems", mode);
+        update_systems_list();
+        system_names()
+    };
+    settings::set_string("SortSystems", "manufacturer");
+    load_collection_systems(false);
+    // manufacturer (the RetroPie system has none), year, name; the
+    // collections last, custom ones first
+    assert_eq!(
+        system_names(),
+        [
+            "nes",
+            "gb",
+            "snes",
+            "megadrive",
+            "gamegear",
+            "mine",
+            "all",
+            "favorites",
+            "retropie"
+        ]
+    );
+    assert_eq!(
+        sorted("hardware"),
+        [
+            "megadrive",
+            "nes",
+            "snes",
+            "gamegear",
+            "gb",
+            "all",
+            "favorites",
+            "mine",
+            "retropie"
+        ]
+    );
+    assert_eq!(
+        sorted("hardware-year"),
+        [
+            "nes",
+            "megadrive",
+            "snes",
+            "gb",
+            "gamegear",
+            "all",
+            "favorites",
+            "mine",
+            "retropie"
+        ]
+    );
+    // collections first
+    assert_eq!(
+        sorted("releaseDate"),
+        [
+            "all",
+            "favorites",
+            "mine",
+            "nes",
+            "megadrive",
+            "gb",
+            "gamegear",
+            "snes",
+            "retropie"
+        ]
+    );
+    assert_eq!(
+        sorted("subgroup"),
+        [
+            "nes",
+            "snes",
+            "gb",
+            "megadrive",
+            "gamegear",
+            "mine",
+            "all",
+            "favorites",
+            "retropie"
+        ]
+    );
+    // ES's order with SORT SYSTEMS empty (the game systems keep their
+    // current order)
+    assert_eq!(
+        sorted(""),
+        [
+            "nes",
+            "snes",
+            "gb",
+            "megadrive",
+            "gamegear",
+            "retropie",
+            "mine",
+            "all",
+            "favorites"
+        ]
+    );
+}
+
+#[test]
+fn hidden_systems_games_stay_out_of_the_collections_on_request() {
+    let env = setup();
+    env.system("nes", &["A.nes"]);
+    env.system("snes", &["B.nes"]);
+    settings::set_string("HiddenSystems", "snes;other");
+    settings::set_string("CollectionSystemsAuto", "all");
+    load_collection_systems(false);
+    assert_eq!(names(&auto("all").system), ["A", "B"]);
+    settings::set_bool("HiddenSystemsShowGames", false);
+    recreate_collection(&auto("all").system);
+    assert_eq!(names(&auto("all").system), ["A"]);
 }

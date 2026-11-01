@@ -40,6 +40,7 @@ use super::file_data::{
     FileChangeType, FileData, FileDataRef, FileType, get_sort_type_from_string,
 };
 use super::guis::gui_info_popup::GuiInfoPopup;
+use super::meta_data::atoi;
 use super::platform_id::PlatformId;
 use super::system_data::{
     self, SystemData, SystemDataRef, SystemEnvironmentData, with_system_vector, with_urng,
@@ -62,7 +63,9 @@ pub const DEFAULT_RANDOM_COLLECTIONS_GAMES: i32 = 0;
 /// `DOUBLE_PRESS_DETECTION_DURATION` (millis).
 const DOUBLE_PRESS_DETECTION_DURATION: u32 = 1500;
 
-/// `enum CollectionSystemType`.
+/// `enum CollectionSystemType`, with Batocera's automatic collections
+/// (C1, C2) and its per-genre (C3, `10000 + genre id` in Batocera) and
+/// per-arcade-board (C4, `1000 + board id`) collections.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CollectionSystemType {
     AutoAllGames,
@@ -70,6 +73,55 @@ pub enum CollectionSystemType {
     AutoFavorites,
     AutoRandom,
     CustomCollection,
+    /// Games for 2 players or more (Batocera).
+    AutoAt2Players,
+    /// Games for 4 players or more (Batocera).
+    AutoAt4Players,
+    /// Games never played (Batocera).
+    AutoNeverPlayed,
+    /// Every game of the arcade systems (Batocera).
+    AutoArcade,
+    /// Games with RetroAchievements (Batocera).
+    AutoRetroAchievements,
+    /// Vertical arcade games (Batocera).
+    AutoVerticalArcade,
+    /// Light gun games (Batocera).
+    AutoLightgun,
+    /// Wheel games (Batocera).
+    AutoWheel,
+    /// Trackball games (Batocera).
+    AutoTrackball,
+    /// Spinner games (Batocera).
+    AutoSpinner,
+    /// The games of a top-level genre, by genre id (Batocera).
+    Genre(i32),
+    /// The games of an arcade board (`arcadesystemname`), by board id
+    /// (Batocera).
+    ArcadeSystem(u16),
+}
+
+impl CollectionSystemType {
+    /// `isGenreCollection()`.
+    pub fn is_genre_collection(self) -> bool {
+        matches!(self, Self::Genre(_))
+    }
+
+    /// `isArcadeSubSystem()`.
+    pub fn is_arcade_sub_system(self) -> bool {
+        matches!(self, Self::ArcadeSystem(_))
+    }
+
+    /// One of ES's own types (not added by Batocera).
+    fn is_es_type(self) -> bool {
+        matches!(
+            self,
+            Self::AutoAllGames
+                | Self::AutoLastPlayed
+                | Self::AutoFavorites
+                | Self::AutoRandom
+                | Self::CustomCollection
+        )
+    }
 }
 
 /// `enum class CollectionFlags`: flags when loading or creating a
@@ -112,6 +164,12 @@ pub struct CollectionSystemDecl {
 }
 
 impl CollectionSystemDecl {
+    /// `displayIfEmpty` (Batocera): false for the per-genre and
+    /// per-arcade-board collections, which are not shown while empty.
+    pub fn display_if_empty(&self) -> bool {
+        !(self.r#type.is_genre_collection() || self.r#type.is_arcade_sub_system())
+    }
+
     /// `CollectionSystemDecl()` value-initialized, what
     /// `mCollectionSystemDeclsIndex[name]` inserts for an unknown name: type
     /// 0 (`AUTO_ALL_GAMES`), empty strings, not custom.
@@ -160,6 +218,14 @@ struct State {
     first_press_ms: u32,
     custom_collections_bundle: Option<SystemDataRef>,
     random_collection: Option<SystemDataRef>,
+    /// Whether the per-genre and per-arcade-board declarations were added
+    /// (Batocera adds them in the constructor; here on first need, see
+    /// [`ensure_extra_decls`]).
+    extra_decls_loaded: bool,
+    /// While `updateSystemsList` runs: Batocera's `mSystemsFromTheme`, the
+    /// theme folders scanned once (on first use) instead of once per
+    /// `themeFolderExists` call.
+    systems_from_theme: Option<Option<Vec<String>>>,
 }
 
 impl State {
@@ -270,6 +336,228 @@ mod views {
     }
 }
 
+/// What Batocera's collections need from modules written in parallel
+/// (wave 1: reference data, systems). A seam like [`views`]: the
+/// non-test bodies are stubs to be wired to those modules (each says to
+/// what), the tests install a double ([`deps::TestDeps`]).
+///
+/// Every function is called only while populating a collection that uses
+/// it, so nothing here runs (or loads) for disabled collections.
+pub(crate) mod deps {
+    #[cfg(test)]
+    use std::cell::RefCell;
+
+    use super::{FileData, SystemData};
+
+    /// A top-level genre (`GameGenre` with `parentId == 0`).
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct GenreInfo {
+        /// `id`.
+        pub id: i32,
+        /// `nom_en`: the English name (the collection's name is built
+        /// from it).
+        pub name_en: String,
+        /// `getLocalizedName()`: the collection's long name.
+        pub localized_name: String,
+    }
+
+    /// The `SystemMetadata` fields the system sorts use.
+    #[derive(Debug, Clone, Default, PartialEq, Eq)]
+    pub struct SystemMetadata {
+        /// `manufacturer`.
+        pub manufacturer: String,
+        /// `hardwareType`.
+        pub hardware_type: String,
+        /// `releaseYear`.
+        pub release_year: i32,
+    }
+
+    /// Batocera's genre ids of the light gun, wheel, trackball and spinner
+    /// genres (`GENRE_LIGHTGUN`..`GENRE_SPINNER`), which have their own
+    /// automatic collections instead of a genre collection.
+    pub const DEVICE_GENRES: [i32; 4] = [32, 33, 34, 35];
+
+    /// The doubles of the tests.
+    #[cfg(test)]
+    #[derive(Default)]
+    pub struct TestDeps {
+        pub genres: Vec<GenreInfo>,
+        /// Genre ids per game file stem (parents included).
+        pub game_genres: std::collections::HashMap<String, Vec<i32>>,
+        /// Flags (`vertical`, `lightgun`, `wheel`, `trackball`,
+        /// `spinner`) per game file stem.
+        pub game_flags: std::collections::HashMap<String, Vec<&'static str>>,
+        pub cheevos_unsupported: Vec<String>,
+        pub arcade_systems: Vec<(u16, &'static str, &'static str)>,
+        pub metadata: std::collections::HashMap<String, SystemMetadata>,
+        pub manufacturer_supported: bool,
+        /// How many times the genre table was asked for.
+        pub genre_loads: std::cell::Cell<u32>,
+    }
+
+    #[cfg(test)]
+    thread_local! {
+        pub static TEST: RefCell<TestDeps> = RefCell::default();
+    }
+
+    #[cfg(test)]
+    fn stem(game: &FileData) -> String {
+        crate::core::utils::file_system_util::get_stem(game.get_path())
+    }
+
+    #[cfg(test)]
+    fn has_flag(game: &FileData, flag: &str) -> bool {
+        TEST.with(|t| {
+            t.borrow()
+                .game_flags
+                .get(&stem(game))
+                .is_some_and(|f| f.contains(&flag))
+        })
+    }
+
+    /// The top-level genres, without their parents (`Genres::getGameGenres()`
+    /// filtered on `parentId == 0`). Wire to `crate::app::genres` (D6):
+    /// loads the genre table (lazy-once).
+    #[cfg(not(test))]
+    pub fn top_level_genres() -> Vec<GenreInfo> {
+        Vec::new()
+    }
+    #[cfg(test)]
+    pub fn top_level_genres() -> Vec<GenreInfo> {
+        TEST.with(|t| {
+            let t = t.borrow();
+            t.genre_loads.set(t.genre_loads.get() + 1);
+            t.genres.clone()
+        })
+    }
+
+    /// `Genres::genreExists(&game->getMetadata(), id)`: whether one of the
+    /// game's genre ids, or the parent of one of them, is `id`. Wire to
+    /// `crate::app::genres` (D6).
+    #[cfg(not(test))]
+    pub fn game_has_genre(_game: &FileData, _id: i32) -> bool {
+        false
+    }
+    #[cfg(test)]
+    pub fn game_has_genre(game: &FileData, id: i32) -> bool {
+        TEST.with(|t| {
+            t.borrow()
+                .game_genres
+                .get(&stem(game))
+                .is_some_and(|g| g.contains(&id))
+        })
+    }
+
+    /// `FileData::isVerticalArcadeGame()`: an arcade system's game whose
+    /// set is vertical. Wire to `crate::core::mame_names` (D33).
+    #[cfg(not(test))]
+    pub fn is_vertical_arcade_game(_game: &FileData) -> bool {
+        false
+    }
+    #[cfg(test)]
+    pub fn is_vertical_arcade_game(game: &FileData) -> bool {
+        has_flag(game, "vertical")
+    }
+
+    /// `FileData::isLightGunGame()`. Wire to `crate::core::mame_names`
+    /// (D34: file stem, system name, arcade system).
+    #[cfg(not(test))]
+    pub fn is_lightgun_game(_game: &FileData) -> bool {
+        false
+    }
+    #[cfg(test)]
+    pub fn is_lightgun_game(game: &FileData) -> bool {
+        has_flag(game, "lightgun")
+    }
+
+    /// `FileData::isWheelGame()`. Wire like [`is_lightgun_game`].
+    #[cfg(not(test))]
+    pub fn is_wheel_game(_game: &FileData) -> bool {
+        false
+    }
+    #[cfg(test)]
+    pub fn is_wheel_game(game: &FileData) -> bool {
+        has_flag(game, "wheel")
+    }
+
+    /// `FileData::isTrackballGame()`. Wire like [`is_lightgun_game`].
+    #[cfg(not(test))]
+    pub fn is_trackball_game(_game: &FileData) -> bool {
+        false
+    }
+    #[cfg(test)]
+    pub fn is_trackball_game(game: &FileData) -> bool {
+        has_flag(game, "trackball")
+    }
+
+    /// `FileData::isSpinnerGame()`. Wire like [`is_lightgun_game`].
+    #[cfg(not(test))]
+    pub fn is_spinner_game(_game: &FileData) -> bool {
+        false
+    }
+    #[cfg(test)]
+    pub fn is_spinner_game(game: &FileData) -> bool {
+        has_flag(game, "spinner")
+    }
+
+    /// `SystemData::isCheevosSupported()` (H6). Stub: every system, so
+    /// that the collection holds the games with a RetroAchievements id.
+    #[cfg(not(test))]
+    pub fn is_cheevos_supported(_system: &SystemData) -> bool {
+        true
+    }
+    #[cfg(test)]
+    pub fn is_cheevos_supported(system: &SystemData) -> bool {
+        TEST.with(|t| {
+            !t.borrow()
+                .cheevos_unsupported
+                .iter()
+                .any(|s| s == system.get_name())
+        })
+    }
+
+    /// `PlatformIds::ArcadeSystems`: (board id, short name, long name),
+    /// e.g. `(6, "cps1", "CPS-1")`. Wire to `crate::app::platform_id`
+    /// (D32).
+    #[cfg(not(test))]
+    pub fn arcade_systems() -> Vec<(u16, &'static str, &'static str)> {
+        Vec::new()
+    }
+    #[cfg(test)]
+    pub fn arcade_systems() -> Vec<(u16, &'static str, &'static str)> {
+        TEST.with(|t| t.borrow().arcade_systems.clone())
+    }
+
+    /// `getSystemMetadata()` of a game system (D23: `<manufacturer>`,
+    /// `<hardware>`, `<release>` of `es_systems.cfg`). Wire to
+    /// `crate::app::system_data`.
+    #[cfg(not(test))]
+    pub fn system_metadata(_system: &SystemData) -> SystemMetadata {
+        SystemMetadata::default()
+    }
+    #[cfg(test)]
+    pub fn system_metadata(system: &SystemData) -> SystemMetadata {
+        TEST.with(|t| {
+            t.borrow()
+                .metadata
+                .get(system.get_name())
+                .cloned()
+                .unwrap_or_default()
+        })
+    }
+
+    /// `SystemData::IsManufacturerSupported`: whether a loaded system has
+    /// a manufacturer (D23). Wire to `crate::app::system_data`.
+    #[cfg(not(test))]
+    pub fn is_manufacturer_supported() -> bool {
+        false
+    }
+    #[cfg(test)]
+    pub fn is_manufacturer_supported() -> bool {
+        TEST.with(|t| t.borrow().manufacturer_supported)
+    }
+}
+
 #[cfg(test)]
 thread_local! {
     /// The messages of the info popups shown, for the tests.
@@ -309,7 +597,21 @@ pub fn init() {
         (CollectionSystemType::AutoFavorites,       "favorites",     "favorites",         "name, ascending",          "auto-favorites",       false),
         (CollectionSystemType::AutoRandom,          RANDOM_COLL_ID,  "random",            "name, ascending",          "auto-random",          false),
         (CollectionSystemType::CustomCollection,    CUSTOM_COLL_ID,  "collections",       "name, ascending",          "custom-collections",   true),
+        // Batocera's automatic collections (C1, C2)
+        (CollectionSystemType::AutoAt2Players,      "2players",      "2 players",         "name, ascending",          "auto-at2players",      false),
+        (CollectionSystemType::AutoAt4Players,      "4players",      "4 players",         "name, ascending",          "auto-at4players",      false),
+        (CollectionSystemType::AutoNeverPlayed,     "neverplayed",   "never played",      "name, ascending",          "auto-neverplayed",     false),
+        (CollectionSystemType::AutoRetroAchievements, "retroachievements", "RetroAchievements", "name, ascending",   "auto-retroachievements", false),
+        // Arcade meta
+        (CollectionSystemType::AutoArcade,          "arcade",        "arcade",            "name, ascending",          "arcade",               false),
+        (CollectionSystemType::AutoVerticalArcade,  "vertical",      "vertical arcade",   "name, ascending",          "auto-verticalarcade",  false),
+        (CollectionSystemType::AutoLightgun,        "lightgun",      "lightgun games",    "name, ascending",          "auto-lightgun",        false),
+        (CollectionSystemType::AutoWheel,           "wheel",         "wheel games",       "name, ascending",          "auto-wheel",           false),
+        (CollectionSystemType::AutoTrackball,       "trackball",     "trackball games",   "name, ascending",          "auto-trackball",       false),
+        (CollectionSystemType::AutoSpinner,         "spinner",       "spinner games",     "name, ascending",          "auto-spinner",         false),
     ];
+    // (the per-genre and per-arcade-board declarations are added on first
+    // need: ensure_extra_decls)
 
     // create a map
     let mut collection_system_decls_index = BTreeMap::new();
@@ -358,6 +660,8 @@ pub fn init() {
             first_press_ms: 0,
             custom_collections_bundle: None,
             random_collection: None,
+            extra_decls_loaded: false,
+            systems_from_theme: None,
         });
     });
 }
@@ -398,9 +702,18 @@ pub fn save_custom_collection(sys: &SystemDataRef) -> bool {
         let abs_collection_fn = get_custom_collection_config_path(name);
         // ES iterates getChildrenByFilename(), an unordered_map; the same
         // keys are written here in the order of the children list
+        // Batocera writes the paths relative to the storage root (C6); ES
+        // cannot read those, so its absolute paths are kept unless
+        // PortableCollections is on
+        let relative_to = settings::get_bool_or("PortableCollections", false)
+            .then(|| crate::core::paths::get().root.clone());
         let mut text = String::new();
         for game in sys.get_root_folder().get_children().iter() {
-            let path = game.get_key();
+            let mut path = game.get_key();
+            if let Some(relative_to) = &relative_to {
+                // Allow collection items to be portable, relative to home
+                path = file_system_util::create_relative_path(&path, relative_to, true, true);
+            }
             text += &path;
             text.push('\n');
         }
@@ -469,6 +782,9 @@ pub fn load_enabled_list_from_settings() {
         true,
     );
 
+    // Batocera's automatic collections get their system once enabled
+    ensure_auto_entries(auto_selected.iter().map(String::as_str));
+
     with(|s| {
         // iterate the map
         for (name, data) in s.auto_collection_systems_data.iter_mut() {
@@ -483,40 +799,87 @@ pub fn load_enabled_list_from_settings() {
 }
 
 /// `updateSystemsList()`: updates enabled system list in System View.
+///
+/// With `SortSystems` set (Batocera's SORT SYSTEMS, C11; its default is
+/// `manufacturer`), the systems are sorted by full name, or by the
+/// systems' metadata when the systems have some, and the "retropie" /
+/// "retrobat" system goes last. With `SortSystems` empty, ES's order and
+/// ES's `SortAllSystems` apply.
 pub fn update_systems_list() {
+    // Batocera: the theme folders are scanned once for the whole update
+    // (on first use)
+    with(|s| s.systems_from_theme = Some(None));
+
+    let sort_mode = settings::get_string("SortSystems");
+    let metadata_sort = if !sort_mode.is_empty() && deps::is_manufacturer_supported() {
+        SystemSort::from_setting(&sort_mode)
+    } else {
+        None
+    };
+
     // remove all Collection Systems
     remove_collections_from_displayed_systems();
     // add custom enabled ones
     add_enabled_collections_to_displayed_systems(MapKind::Custom, false);
 
-    if settings::get_bool("SortAllSystems") {
-        with_system_vector(|systems| {
-            // sort custom individual systems with other systems
-            // (std::sort is not stable; systems never compare equal unless
-            // their names only differ in case)
-            systems.sort_by(system_ordering);
+    if sort_mode.is_empty() {
+        if settings::get_bool("SortAllSystems") {
+            with_system_vector(|systems| {
+                // sort custom individual systems with other systems
+                // (std::sort is not stable; systems never compare equal unless
+                // their names only differ in case)
+                systems.sort_by(system_ordering);
 
-            // move RetroPie system to end, before auto collections
-            if let Some(i) = systems.iter().position(|s| s.get_name() == "retropie") {
+                // move RetroPie system to end, before auto collections
+                if let Some(i) = systems.iter().position(|s| s.get_name() == "retropie") {
+                    let retro_pie_system = systems.remove(i);
+                    systems.push(retro_pie_system);
+                }
+            });
+        }
+
+        let pushed = push_custom_collections_bundle(false);
+
+        // add auto enabled ones except random
+        add_enabled_collections_to_displayed_systems(MapKind::Auto, false);
+        // Batocera's genre and arcade board collections may have been
+        // bundled: the bundle is sorted again, and added after them if it
+        // was empty
+        if with(|s| s.extra_decls_loaded) {
+            push_custom_collections_bundle(pushed);
+        }
+        // finally, add random
+        add_enabled_collections_to_displayed_systems(MapKind::Auto, true);
+    } else {
+        if metadata_sort.is_none() {
+            // alphabetical (or no system metadata): by full name
+            with_system_vector(|systems| {
+                systems.sort_by_cached_key(|s| string_util::to_upper(s.get_full_name()));
+            });
+        }
+
+        // add auto enabled ones except random
+        add_enabled_collections_to_displayed_systems(MapKind::Auto, false);
+        // Add custom collections bundle to the system list, if there are items
+        push_custom_collections_bundle(false);
+        // finally, add random
+        add_enabled_collections_to_displayed_systems(MapKind::Auto, true);
+
+        if let Some(sort) = metadata_sort {
+            sort_systems_by_metadata(sort);
+        }
+
+        // Move RetroPie / Retrobat system to end
+        with_system_vector(|systems| {
+            if let Some(i) = systems
+                .iter()
+                .position(|s| s.get_name() == "retropie" || s.get_name() == "retrobat")
+            {
                 let retro_pie_system = systems.remove(i);
                 systems.push(retro_pie_system);
             }
         });
     }
-
-    let bundle = custom_collections_bundle();
-    if !bundle.get_root_folder().get_children().is_empty() {
-        let default_sort = with(|s| s.decl_index(CUSTOM_COLL_ID).default_sort);
-        bundle
-            .get_root_folder()
-            .sort(&get_sort_type_from_string(&default_sort));
-        with_system_vector(|v| v.push(bundle.clone()));
-    }
-
-    // add auto enabled ones except random
-    add_enabled_collections_to_displayed_systems(MapKind::Auto, false);
-    // finally, add random
-    add_enabled_collections_to_displayed_systems(MapKind::Auto, true);
 
     // create views for collections, before reload
     for sys in system_data::system_vector() {
@@ -536,6 +899,185 @@ pub fn update_systems_list() {
     if exit {
         exit_edit_mode(false);
     }
+
+    with(|s| s.systems_from_theme = None);
+}
+
+/// Sorts the custom collections bundle and adds it to the displayed
+/// systems (unless `already_pushed`) if it holds collections; returns
+/// whether it is displayed.
+fn push_custom_collections_bundle(already_pushed: bool) -> bool {
+    let bundle = custom_collections_bundle();
+    if bundle.get_root_folder().get_children().is_empty() {
+        return already_pushed;
+    }
+    let default_sort = with(|s| s.decl_index(CUSTOM_COLL_ID).default_sort);
+    bundle
+        .get_root_folder()
+        .sort(&get_sort_type_from_string(&default_sort));
+    if !already_pushed {
+        with_system_vector(|v| v.push(bundle.clone()));
+    }
+    true
+}
+
+/// Batocera's system sorts by metadata (`SortSystems`, C11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SystemSort {
+    /// `manufacturer`: collections last, then manufacturer, release year,
+    /// name.
+    Manufacturer,
+    /// `hardware`: collections last, then hardware type, name.
+    Hardware,
+    /// `hardware-year`: collections last, then hardware type, release
+    /// year.
+    HardwareYear,
+    /// `releaseDate`: release year (collections first among equals), name.
+    ReleaseDate,
+    /// `subgroup`: collections last, then manufacturer, hardware type,
+    /// release year, name.
+    Subgroup,
+}
+
+impl SystemSort {
+    /// The sort of a `SortSystems` value; `None` for the alphabetical sort
+    /// (`alpha` or any other value).
+    fn from_setting(mode: &str) -> Option<Self> {
+        match mode {
+            "manufacturer" => Some(Self::Manufacturer),
+            "hardware" => Some(Self::Hardware),
+            "hardware-year" => Some(Self::HardwareYear),
+            "releaseDate" => Some(Self::ReleaseDate),
+            "subgroup" => Some(Self::Subgroup),
+            _ => None,
+        }
+    }
+}
+
+/// What the metadata sorts compare of a system, upper-cased once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SystemSortKey {
+    collection: bool,
+    manufacturer: String,
+    hardware: String,
+    year: i32,
+    name: String,
+}
+
+impl SystemSortKey {
+    /// Batocera's comparators, as "a sorts before b".
+    fn less(&self, b: &Self, sort: SystemSort) -> bool {
+        let a = self;
+        if sort == SystemSort::ReleaseDate {
+            if a.year != b.year {
+                return a.year < b.year;
+            }
+            // Move collection at Begin
+            if a.collection != b.collection {
+                return !b.collection;
+            }
+            // Then by name
+            return a.name < b.name;
+        }
+
+        // Move collection at End
+        if a.collection != b.collection {
+            return b.collection;
+        }
+
+        if matches!(sort, SystemSort::Hardware | SystemSort::HardwareYear) {
+            // Order by hardware
+            if a.hardware != b.hardware {
+                return a.hardware < b.hardware;
+            }
+            if sort == SystemSort::HardwareYear {
+                // Then by year
+                return a.year < b.year;
+            }
+            // Then by name
+            return a.name < b.name;
+        }
+
+        // Move custom collections before auto collections
+        if a.collection && b.collection && a.hardware != b.hardware {
+            return a.hardware > b.hardware;
+        }
+        // Order by manufacturer
+        if a.manufacturer != b.manufacturer {
+            return a.manufacturer < b.manufacturer;
+        }
+        // Order by hardware
+        if sort == SystemSort::Subgroup
+            && (!a.collection || !b.collection)
+            && a.hardware != b.hardware
+        {
+            return a.hardware < b.hardware;
+        }
+        // Then by release date
+        if a.year != b.year {
+            return a.year < b.year;
+        }
+        // Then by name
+        a.name < b.name
+    }
+}
+
+/// Sorts the displayed systems with a metadata sort. The collections'
+/// metadata are Batocera's: manufacturer "Collections", hardware type
+/// "custom collection" or "auto collection", year 0.
+fn sort_systems_by_metadata(sort: SystemSort) {
+    let customs: Vec<SystemDataRef> = with(|s| {
+        s.custom_collection_systems_data
+            .values()
+            .map(|d| d.system.clone())
+            .chain(s.custom_collections_bundle.clone())
+            .collect()
+    });
+    let systems = system_data::system_vector();
+    let mut keyed: Vec<(SystemSortKey, SystemDataRef)> = systems
+        .into_iter()
+        .map(|sys| {
+            let key = if sys.is_collection() {
+                let custom = customs.iter().any(|c| Rc::ptr_eq(c, &sys));
+                SystemSortKey {
+                    collection: true,
+                    manufacturer: "COLLECTIONS".to_owned(),
+                    hardware: if custom {
+                        "CUSTOM COLLECTION"
+                    } else {
+                        "AUTO COLLECTION"
+                    }
+                    .to_owned(),
+                    year: 0,
+                    name: string_util::to_upper(sys.get_name()),
+                }
+            } else {
+                let md = deps::system_metadata(&sys);
+                SystemSortKey {
+                    collection: false,
+                    manufacturer: string_util::to_upper(&md.manufacturer),
+                    hardware: string_util::to_upper(&md.hardware_type),
+                    year: md.release_year,
+                    name: string_util::to_upper(sys.get_name()),
+                }
+            };
+            (key, sys)
+        })
+        .collect();
+    // (std::sort; stable here, so systems comparing equal keep their order)
+    keyed.sort_by(|(a, _), (b, _)| {
+        if a.less(b, sort) {
+            Ordering::Less
+        } else if b.less(a, sort) {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
+    });
+    with_system_vector(|v| {
+        v.clear();
+        v.extend(keyed.into_iter().map(|(_, s)| s));
+    });
 }
 
 /// [`system_sort`] as an ordering.
@@ -719,8 +1261,17 @@ pub fn delete_collection_files(file: &FileDataRef) {
 /// `isThemeGenericCollectionCompatible(genericCustomCollections)`: returns
 /// whether the current theme is compatible with Automatic or Custom
 /// Collections.
+///
+/// Only ES's own collections are checked: no RetroPie theme has folders
+/// for Batocera's.
 pub fn is_theme_generic_collection_compatible(generic_custom_collections: bool) -> bool {
-    let cfg_sys = get_collection_theme_folders(generic_custom_collections);
+    let cfg_sys: Vec<String> = with(|s| {
+        s.collection_system_decls_index
+            .values()
+            .filter(|d| d.is_custom == generic_custom_collections && d.r#type.is_es_type())
+            .map(|d| d.theme_folder.clone())
+            .collect()
+    });
     for sys in &cfg_sys {
         if !theme_folder_exists(sys) {
             return false;
@@ -779,6 +1330,8 @@ pub fn get_valid_new_collection_name(in_name: &str, index: i32) -> String {
         log::info!("Name collision, had to change name from: {in_name} to: {name}");
     }
 
+    // (every declaration's name and theme folder is reserved)
+    ensure_extra_decls();
     // get used systems in es_systems.cfg
     let mut systems_in_use = get_systems_from_config();
     // get folders assigned to custom collections
@@ -1140,11 +1693,16 @@ pub fn recreate_collection(sys_data: &SystemDataRef) {
 
 /// `initAutoCollectionSystems()`: loads Automatic Collection systems (All,
 /// Favorites, Last Played, Random).
+///
+/// Only ES's own automatic collections get their system here; Batocera's
+/// get it when they are enabled ([`load_enabled_list_from_settings`]) or
+/// listed ([`get_auto_collection_systems`]): a collection system loads its
+/// theme, which a disabled collection must not cost.
 fn init_auto_collection_systems() {
     let decls: Vec<CollectionSystemDecl> =
         with(|s| s.collection_system_decls_index.values().cloned().collect());
     for sys_decl in decls {
-        if !sys_decl.is_custom {
+        if !sys_decl.is_custom && sys_decl.r#type.is_es_type() {
             let name = sys_decl.name.clone();
             let is_random = sys_decl.r#type == CollectionSystemType::AutoRandom;
             let new_col =
@@ -1152,6 +1710,96 @@ fn init_auto_collection_systems() {
             if is_random {
                 with(|s| s.random_collection = Some(new_col));
             }
+        }
+    }
+}
+
+/// The name part of a genre collection (Batocera): the English genre name
+/// in lower case without spaces, `'`, `,`, `-` and "game".
+fn genre_short_name(name_en: &str) -> String {
+    let mut short_name = string_util::to_lower(name_en);
+    for removed in [" ", "'", ",", "-", "game"] {
+        short_name = string_util::replace(&short_name, removed, "");
+    }
+    short_name
+}
+
+/// Adds the per-genre (C3) and per-arcade-board (C4) declarations, once.
+///
+/// Batocera declares them in its constructor, which loads the genre table
+/// at every start; here they are added when a name that is not declared
+/// yet is enabled, or when every declaration is needed (the collection
+/// menus, reserved names and theme folders).
+fn ensure_extra_decls() {
+    if with(|s| s.extra_decls_loaded) {
+        return;
+    }
+    let mut decls = Vec::new();
+
+    // Per Genre collections
+    for genre in deps::top_level_genres() {
+        // the light gun, wheel, trackball and spinner genres: see their
+        // own automatic collections instead
+        if deps::DEVICE_GENRES.contains(&genre.id) {
+            continue;
+        }
+        let short_name = genre_short_name(&genre.name_en);
+        decls.push(CollectionSystemDecl {
+            r#type: CollectionSystemType::Genre(genre.id),
+            name: format!("_{short_name}"),
+            long_name: genre.localized_name,
+            default_sort: "name, ascending".to_owned(),
+            theme_folder: format!("auto-{short_name}"),
+            is_custom: false,
+        });
+    }
+
+    // Arcade systems
+    for (id, short_name, long_name) in deps::arcade_systems() {
+        decls.push(CollectionSystemDecl {
+            r#type: CollectionSystemType::ArcadeSystem(id),
+            name: format!("z{short_name}"),
+            long_name: long_name.to_owned(),
+            default_sort: "name, ascending".to_owned(),
+            theme_folder: short_name.to_owned(),
+            is_custom: false,
+        });
+    }
+
+    with(|s| {
+        s.extra_decls_loaded = true;
+        for decl in decls {
+            s.collection_system_decls_index
+                .insert(decl.name.clone(), decl);
+        }
+    });
+}
+
+/// Creates the system of each automatic collection of `names` that is
+/// declared and has none yet (the declarations of genres and arcade boards
+/// are added first if a name is not declared).
+fn ensure_auto_entries<'a>(names: impl IntoIterator<Item = &'a str> + Clone) {
+    let unknown = with(|s| {
+        names
+            .clone()
+            .into_iter()
+            .any(|n| !n.is_empty() && !s.collection_system_decls_index.contains_key(n))
+    });
+    if unknown {
+        ensure_extra_decls();
+    }
+    for name in names {
+        let decl = with(|s| {
+            if s.auto_collection_systems_data.contains_key(name) {
+                return None;
+            }
+            s.collection_system_decls_index
+                .get(name)
+                .filter(|d| !d.is_custom)
+                .cloned()
+        });
+        if let Some(decl) = decl {
+            create_new_collection_entry(name, decl, CollectionFlags::HOLD_IN_MAP);
         }
     }
 }
@@ -1287,6 +1935,96 @@ pub fn add_new_custom_collection(name: &str, needs_save: bool) -> SystemDataRef 
         flags = flags | CollectionFlags::NEEDS_SAVE;
     }
     create_new_collection_entry(name, decl, flags)
+}
+
+/// `deleteCustomCollection(data)` (Batocera, C8): deletes a custom
+/// collection's file (`<name>.xcc` first, then `custom-<name>.cfg`),
+/// removes it from `CollectionSystemsCustom` and forgets it. `false` when
+/// there is no such file.
+///
+/// The caller then refreshes the displayed systems
+/// (`loadEnabledListFromSettings`, `updateSystemsList`) and reloads the
+/// views. Unlike Batocera, the collection also leaves the displayed
+/// systems and the bundle at once, its system is deleted, and an edit of
+/// it ends (without saving, which would write the file again).
+pub fn delete_custom_collection(name: &str) -> bool {
+    let mut path = get_collections_folder() + "/" + name + ".xcc";
+    if !file_system_util::exists(&path) {
+        path = get_custom_collection_config_path(name);
+    }
+
+    if !file_system_util::exists(&path) {
+        return false;
+    }
+
+    let mut custom_selected = string_util::delimited_string_to_vector(
+        &settings::get_string("CollectionSystemsCustom"),
+        ",",
+        true,
+    );
+    if let Some(idx) = custom_selected.iter().position(|c| c == name) {
+        custom_selected.remove(idx);
+        settings::set_string(
+            "CollectionSystemsCustom",
+            &string_util::vector_to_delimited_string(&custom_selected, ","),
+        );
+    }
+
+    let removed = with(|s| {
+        let data = s.custom_collection_systems_data.remove(name)?;
+        if s.editing_collection_system_data.as_deref() == Some(name) {
+            s.is_editing_custom = false;
+            s.editing_collection = "Favorites".to_owned();
+            s.editing_collection_system_data = None;
+        }
+        Some(data)
+    });
+    if let Some(data) = removed {
+        let root = data.system.get_root_folder().clone();
+        with_system_vector(|v| v.retain(|s| !Rc::ptr_eq(s, &data.system)));
+        if let Some(bundle) = with(|s| s.custom_collections_bundle.clone()) {
+            let bundle_root = bundle.get_root_folder();
+            if bundle_root
+                .get_children()
+                .iter()
+                .any(|c| Rc::ptr_eq(c, &root))
+            {
+                bundle_root.remove_child(&root);
+            }
+        }
+        data.system.destroy();
+    }
+
+    file_system_util::remove_file(&path);
+    true
+}
+
+/// `isCustomCollection(name)` (Batocera).
+pub fn is_custom_collection(collection_name: &str) -> bool {
+    with(|s| {
+        s.custom_collection_systems_data
+            .get(collection_name)
+            .is_some_and(|d| d.decl.is_custom)
+    })
+}
+
+/// `inInCustomCollection(file, name)` (Batocera): whether a game is in a
+/// custom collection (populated first if needed).
+pub fn is_in_custom_collection(file: &FileDataRef, collection_name: &str) -> bool {
+    let Some(data) = with(|s| {
+        s.custom_collection_systems_data
+            .get(collection_name)
+            .cloned()
+    }) else {
+        return false;
+    };
+    if !data.is_populated {
+        populate_entry(MapKind::Custom, collection_name, true);
+    }
+    data.system
+        .get_root_folder()
+        .get_children_by_filename()
+        .contains_key(&file.get_full_path())
 }
 
 /// `createNewCollectionEntry(name, sysDecl, flags)`: creates a new, empty
@@ -1426,6 +2164,18 @@ fn add_random_games(
     }
 }
 
+/// Whether [`add_random_games`] would add games of the collection whose
+/// full name is `full_name` (a count above 0 in the first map holding it).
+fn random_games_configured(
+    maps_for_random_coll: &BTreeMap<String, BTreeMap<String, i32>>,
+    full_name: &str,
+) -> bool {
+    maps_for_random_coll
+        .values()
+        .find_map(|m| m.get(full_name))
+        .is_some_and(|&n| n > 0)
+}
+
 /// `populateRandomCollectionFromCollections(mapsForRandomColl)`.
 fn populate_random_collection_from_collections(
     maps_for_random_coll: &BTreeMap<String, BTreeMap<String, i32>>,
@@ -1433,10 +2183,31 @@ fn populate_random_collection_from_collections(
     let new_sys = with(|s| s.entry(MapKind::Auto, RANDOM_COLL_ID).system);
     let root_folder = new_sys.get_root_folder().clone();
 
+    // Batocera's automatic collections take part only with a configured
+    // count (with none, ES adds no game of them but would populate each):
+    // they get their system if they have none yet
+    let configured: Vec<String> = with(|s| {
+        s.collection_system_decls_index
+            .values()
+            .filter(|d| {
+                !d.is_custom
+                    && !d.r#type.is_es_type()
+                    && random_games_configured(maps_for_random_coll, &d.long_name)
+            })
+            .map(|d| d.name.clone())
+            .collect()
+    });
+    ensure_auto_entries(configured.iter().map(String::as_str));
+
     // iterate the auto collections map
     let auto_keys: Vec<String> = with(|s| s.auto_collection_systems_data.keys().cloned().collect());
     for key in &auto_keys {
         let mut csd = with(|s| s.entry(MapKind::Auto, key));
+        if !csd.decl.r#type.is_es_type()
+            && !random_games_configured(maps_for_random_coll, csd.system.get_full_name())
+        {
+            continue;
+        }
         // we can't add games from the random collection to the random collection
         if csd.decl.r#type != CollectionSystemType::AutoRandom {
             // collections might not be populated
@@ -1520,10 +2291,42 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
         let random_cust_coll = settings::get_map("RandomCollectionSystemsCustom");
         maps_for_random_coll.insert("RandomCollectionSystemsCustom".to_owned(), random_cust_coll);
     }
+    // Batocera: the games of the hidden systems are only listed in the
+    // collections with HiddenSystemsShowGames (D28)
+    let hidden_systems: Vec<String> = if sys_decl.r#type == CollectionSystemType::AutoRandom
+        || settings::get_bool_or("HiddenSystemsShowGames", true)
+    {
+        Vec::new()
+    } else {
+        settings::with_string("HiddenSystems", |h| {
+            h.unwrap_or_default()
+                .split(';')
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+    };
+
     // Only iterate through game systems, not collections yet
     for sys in system_data::system_vector() {
         // we won't iterate all collections
-        if sys.is_game_system() && !sys.is_collection() {
+        if sys.is_game_system()
+            && !sys.is_collection()
+            && !hidden_systems.iter().any(|h| h == sys.get_name())
+        {
+            let is_arcade = sys.has_platform_id(PlatformId::Arcade);
+            // (no game of a non-arcade system can be in an arcade
+            // collection: skip the listing)
+            if !is_arcade
+                && matches!(
+                    sys_decl.r#type,
+                    CollectionSystemType::AutoArcade
+                        | CollectionSystemType::AutoVerticalArcade
+                        | CollectionSystemType::ArcadeSystem(_)
+                )
+            {
+                continue;
+            }
             if sys_decl.r#type == CollectionSystemType::AutoRandom {
                 add_random_games(
                     &new_sys,
@@ -1548,6 +2351,47 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
                             include = game.metadata.borrow().get("favorite") == "true";
                         }
                         CollectionSystemType::AutoAllGames => {}
+                        // Batocera's collections (C1-C4): only among the
+                        // games of the automatic collections
+                        CollectionSystemType::AutoAt2Players => {
+                            include = include && players_include(game, 2);
+                        }
+                        CollectionSystemType::AutoAt4Players => {
+                            include = include && players_include(game, 4);
+                        }
+                        CollectionSystemType::AutoNeverPlayed => {
+                            include = include && game.metadata.borrow().get("playcount") <= "0";
+                        }
+                        CollectionSystemType::AutoArcade => {
+                            include = include && is_arcade;
+                        }
+                        CollectionSystemType::AutoRetroAchievements => {
+                            include = include && has_cheevos(game);
+                        }
+                        CollectionSystemType::AutoVerticalArcade => {
+                            include = include && deps::is_vertical_arcade_game(game);
+                        }
+                        CollectionSystemType::AutoLightgun => {
+                            include = include && deps::is_lightgun_game(game);
+                        }
+                        CollectionSystemType::AutoWheel => {
+                            include = include && deps::is_wheel_game(game);
+                        }
+                        CollectionSystemType::AutoTrackball => {
+                            include = include && deps::is_trackball_game(game);
+                        }
+                        CollectionSystemType::AutoSpinner => {
+                            include = include && deps::is_spinner_game(game);
+                        }
+                        CollectionSystemType::Genre(id) => {
+                            include = include && deps::game_has_genre(game, id);
+                        }
+                        CollectionSystemType::ArcadeSystem(_) => {
+                            include = include
+                                && is_arcade
+                                && game.metadata.borrow().get("arcadesystemname")
+                                    == sys_decl.theme_folder;
+                        }
                         _ => {
                             // No-op to prevent compiler warnings
                             // Getting here means that the file is not part of a pre-defined collection.
@@ -1619,8 +2463,21 @@ fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
         .get_root_folder()
         .clone();
 
+    // the storage root relative paths are resolved against, read once
+    let mut relative_to: Option<String> = None;
+
     // iterate list of files in config file
-    for game_key in getlines(&input) {
+    for mut game_key in getlines(&input) {
+        // Batocera: comments and empty lines are skipped (C6)
+        if game_key.is_empty() || game_key.starts_with('#') {
+            continue;
+        }
+        // Batocera: a path relative to the storage root (C6); ES's
+        // absolute paths are used as they are
+        if !game_key.starts_with('/') {
+            let root = relative_to.get_or_insert_with(|| crate::core::paths::get().root.clone());
+            game_key = file_system_util::resolve_relative_path(&game_key, root, true, true);
+        }
         let found = all_files_root
             .get_children_by_filename()
             .get(&game_key)
@@ -1694,15 +2551,25 @@ fn add_enabled_collections_to_displayed_systems(kind: MapKind, process_random: b
                 populate_entry(kind, key, data.decl.is_custom);
             }
 
-            // check if it has its own view
-            if !data.decl.is_custom
-                || theme_folder_exists(key)
-                || !settings::get_bool("UseCustomCollectionsSystem")
+            // Batocera: the per-genre and per-arcade-board collections are
+            // only displayed with games
+            if !data.decl.display_if_empty()
+                && data.system.get_root_folder().get_children().is_empty()
             {
+                continue;
+            }
+
+            // check if it has its own view
+            if !is_bundled(key, &data) {
                 // exists theme folder, or we chose not to bundle it under the custom-collections system
                 // so we need to create a view
                 with_system_vector(|v| v.push(data.system.clone()));
             } else {
+                if !data.decl.is_custom {
+                    // a bundled genre or arcade board collection shows its
+                    // folder's description
+                    update_collection_folder_metadata(&data.system);
+                }
                 let new_sys_root_folder = data.system.get_root_folder().clone();
                 let bundle = custom_collections_bundle();
                 bundle.get_root_folder().add_child(&new_sys_root_folder);
@@ -1713,6 +2580,47 @@ fn add_enabled_collections_to_displayed_systems(kind: MapKind, process_random: b
             }
         }
     }
+}
+
+/// Whether an enabled collection is shown as a folder of the custom
+/// collections bundle rather than as its own system (C9).
+///
+/// ES bundles a custom collection without a theme folder when
+/// `UseCustomCollectionsSystem` is on. Batocera's `UseCustomCollectionsSystemEx`
+/// has three states: `""` (the default: the unthemed ones, or none when
+/// ES's `UseCustomCollectionsSystem` is off), `"true"` (always) and
+/// `"false"` (never). The per-genre and per-arcade-board collections can be
+/// bundled too, unless the theme has a folder for them with a system logo.
+fn is_bundled(key: &str, data: &CollectionSystemData) -> bool {
+    let groupable = if data.decl.is_custom {
+        true
+    } else if data.decl.r#type.is_genre_collection() || data.decl.r#type.is_arcade_sub_system() {
+        // For Genre & Arcade auto-collections without theme Folder : Check
+        // if system logo exist. If not : allow CustomCollections Bundle
+        !(theme_folder_exists(&data.decl.theme_folder) && has_system_logo(&data.system))
+    } else {
+        false
+    };
+    if !groupable {
+        return false;
+    }
+
+    let mode = settings::get_string("UseCustomCollectionsSystemEx");
+    match mode.as_str() {
+        "true" => true,
+        "false" => false,
+        // "": ES's UseCustomCollectionsSystem
+        "" => settings::get_bool("UseCustomCollectionsSystem") && !theme_folder_exists(key),
+        _ => !theme_folder_exists(key),
+    }
+}
+
+/// Whether a system's theme has a system logo image with a path.
+fn has_system_logo(system: &SystemDataRef) -> bool {
+    system
+        .get_theme()
+        .get_element("system", "logo", "image")
+        .is_some_and(|e| e.has("path"))
 }
 
 /* Auxiliary methods to get available custom collection possibilities */
@@ -1792,6 +2700,8 @@ fn get_systems_from_theme() -> Vec<String> {
 /// `getUnusedSystemsFromTheme()`: returns the unused folders from current
 /// theme path.
 pub fn get_unused_systems_from_theme() -> Vec<String> {
+    // (every declaration's theme folder is in use)
+    ensure_extra_decls();
     // get used systems in es_systems.cfg
     let mut systems_in_use = get_systems_from_config();
     // get available folders in theme
@@ -1867,9 +2777,29 @@ fn get_user_collection_theme_folders() -> Vec<String> {
 
 /// `themeFolderExists(folder)`: returns whether a specific folder exists
 /// in the theme.
+///
+/// While `updateSystemsList` runs, the theme folders are scanned once and
+/// kept (Batocera's `mSystemsFromTheme`); otherwise each call scans them,
+/// like ES.
 fn theme_folder_exists(folder: &str) -> bool {
-    let theme_sys = get_systems_from_theme();
-    theme_sys.iter().any(|s| s == folder)
+    let cached = with(|s| {
+        s.systems_from_theme
+            .as_ref()
+            .map(|c| c.as_ref().map(|v| v.iter().any(|s| s == folder)))
+    });
+    match cached {
+        Some(Some(found)) => found,
+        Some(None) => {
+            let theme_sys = get_systems_from_theme();
+            let found = theme_sys.iter().any(|s| s == folder);
+            with(|s| s.systems_from_theme = Some(Some(theme_sys)));
+            found
+        }
+        None => {
+            let theme_sys = get_systems_from_theme();
+            theme_sys.iter().any(|s| s == folder)
+        }
+    }
 }
 
 /// `includeFileInAutoCollections(file)`.
@@ -1878,6 +2808,47 @@ fn include_file_in_auto_collections(file: &FileData) -> bool {
     // if/when there are more in the future, maybe this can be a more complex method, with a proper list
     // but for now a simple string comparison is more performant
     file.get_name() != "kodi" && file.get_system().is_game_system()
+}
+
+/// `FileData::parsePlayersRange()` (Batocera): `players` as `(min, max)`:
+/// `"4"` is `(1, 4)`, `"1-4"` is `(1, 4)`, `"2+"` is `(2, 99999)`, empty
+/// is `(-1, -1)`.
+fn parse_players_range(players: &str) -> (i32, i32) {
+    if players.is_empty() {
+        return (-1, -1);
+    }
+    let key = players.replace('+', "-99999");
+    let mut min = 1;
+    let mut max_text = key.as_str();
+    if let Some(split) = key.rfind('-') {
+        min = atoi(&key[..split]);
+        max_text = &key[split + 1..];
+    }
+    (min, atoi(max_text))
+}
+
+/// Whether a game is in the "2 players" (`val` 2) or "4 players" (4)
+/// collection: its players range contains `val` (a range without minimum
+/// must end at `val`).
+fn players_include(game: &FileData, val: i32) -> bool {
+    let md = game.metadata.borrow();
+    let players = md.get("players");
+    if players.is_empty() {
+        return false;
+    }
+    let (min, max) = parse_players_range(players);
+    if min <= 0 {
+        val == max
+    } else {
+        min <= val && val <= max
+    }
+}
+
+/// `FileData::hasCheevos()` (Batocera): a RetroAchievements game id, on a
+/// system supporting them.
+fn has_cheevos(game: &FileDataRef) -> bool {
+    let id = atoi(game.metadata.borrow().get("cheevosId"));
+    id > 0 && deps::is_cheevos_supported(&game.get_source_file_data().get_system())
 }
 
 /// `needDoublePress(presscount)`: with `DoublePressRemovesFromFavs`, a
@@ -1900,8 +2871,41 @@ fn need_double_press(presscount: i32) -> bool {
 }
 
 /// `getAutoCollectionSystems()`.
+///
+/// Batocera's fixed automatic collections (C1, C2) get their system here
+/// if they have none yet, so that the collection menu lists them; the
+/// per-genre and per-arcade-board ones only once enabled (see
+/// [`get_auto_collection_decls`]).
 pub fn get_auto_collection_systems() -> BTreeMap<String, CollectionSystemData> {
+    let fixed: Vec<String> = with(|s| {
+        s.collection_system_decls_index
+            .values()
+            .filter(|d| !d.is_custom && d.display_if_empty())
+            .map(|d| d.name.clone())
+            .collect()
+    });
+    ensure_auto_entries(fixed.iter().map(String::as_str));
     with(|s| s.auto_collection_systems_data.clone())
+}
+
+/// Every automatic collection declaration, the per-genre (C3) and
+/// per-arcade-board (C4) ones included, with whether it is enabled: what
+/// a collection menu lists without creating a system for each.
+pub fn get_auto_collection_decls() -> Vec<(CollectionSystemDecl, bool)> {
+    ensure_extra_decls();
+    with(|s| {
+        s.collection_system_decls_index
+            .values()
+            .filter(|d| !d.is_custom)
+            .map(|d| {
+                let enabled = s
+                    .auto_collection_systems_data
+                    .get(&d.name)
+                    .is_some_and(|data| data.is_enabled);
+                (d.clone(), enabled)
+            })
+            .collect()
+    })
 }
 
 /// `getCustomCollectionSystems()`.
