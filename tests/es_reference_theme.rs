@@ -123,7 +123,7 @@ fn compare(es: &mut Harness, diff: &mut Diff, path: &str, sys: &BTreeMap<String,
                     es_dump.clone(),
                     ours,
                     only_rects,
-                    "core-theme: a rect with neither 2 nor 4 values is zero (uninitialized in ES)",
+                    "core-theme ES bugs fixed: a rect with neither 2 nor 4 values is uninitialized",
                 );
             } else {
                 diff.eq(format!("theme {path}"), true, true);
@@ -207,6 +207,24 @@ fn crafted_themes() {
     files.sort();
     files.push(dir.join("does-not-exist.xml").to_str().unwrap().to_owned());
     for path in &files {
+        if is_es_crash(Path::new(path)) {
+            // ES overflows its stack on these: only ours is run
+            let mut theme = ThemeData::new();
+            match theme.load_file(&sys_vars("nes"), path) {
+                Err(e) if e.what().contains("Too many nested includes") => diff.record_deviation(
+                    "core-theme ES bugs fixed: a theme including itself overflows the stack",
+                    format!("theme {path}: ES crashes, ours {:?}", e.what()),
+                ),
+                ours => {
+                    diff.eq(
+                        format!("theme {path}"),
+                        "an include depth error".to_owned(),
+                        format!("{:?}", ours.map_err(|e| e.what().to_owned())),
+                    );
+                }
+            }
+            continue;
+        }
         compare(&mut es, &mut diff, path, &sys_vars("nes"));
     }
     diff.finish();
@@ -217,6 +235,13 @@ fn is_include(p: &Path) -> bool {
     p.file_name()
         .and_then(|n| n.to_str())
         .is_some_and(|n| n.starts_with("inc-"))
+}
+
+/// Files on which ES crashes (an ES bug the port fixes).
+fn is_es_crash(p: &Path) -> bool {
+    p.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.starts_with("es-crash-"))
 }
 
 // Random themes -------------------------------------------------------------------

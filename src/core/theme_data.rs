@@ -530,6 +530,10 @@ pub const ELEMENT_MAP: &[(&str, PropertyTypeMap)] = &[
 pub const MINIMUM_THEME_FORMAT_VERSION: i32 = 3;
 pub const CURRENT_THEME_FORMAT_VERSION: i32 = 6;
 
+/// The deepest chain of `<include>`s a theme may nest (not in ES): real
+/// themes nest a few levels, a cycle reaches it at once.
+pub const MAX_INCLUDE_DEPTH: usize = 100;
+
 /// `sElementMap.find(name)`.
 fn find_element_type(name: &str) -> Option<(&'static str, PropertyTypeMap)> {
     ELEMENT_MAP.iter().copied().find(|(t, _)| *t == name)
@@ -846,6 +850,19 @@ impl ThemeData {
                 .append("    from included file \"")
                 .append(&rel_path)
                 .append("\":\n    ");
+
+            // ES bug fixed: ES follows includes without limit, so a theme
+            // including itself (directly or through other files) recursed
+            // until the stack overflowed (crash). Past MAX_INCLUDE_DEPTH
+            // nested includes the theme fails to load with an error.
+            if self.paths.len() > MAX_INCLUDE_DEPTH {
+                return Err(error
+                    .with("Too many nested includes (does the theme include itself?) at \"")
+                    .with(&rel_path)
+                    .with("\" (resolved to \"")
+                    .with(&path)
+                    .with("\")"));
+            }
 
             self.paths.push(path.clone());
 
@@ -1417,6 +1434,45 @@ mod tests {
                 "from theme \"{main}\"\n  (from included file \"{a}\")\n  (from included file \"{b}\")\n    Unknown element of type \"bogus\"!"
             )
         );
+    }
+
+    #[test]
+    fn self_including_themes_fail_to_load() {
+        // ES bug fixed: ES recursed until the stack overflowed
+        let dir = Dir::new();
+        let main = dir.write("theme.xml", &theme("<include>./theme.xml</include>"));
+        let mut t = ThemeData::new();
+        let e = t.load_file(&BTreeMap::new(), &main).unwrap_err();
+        assert!(
+            e.what().ends_with(&format!(
+                "Too many nested includes (does the theme include itself?) at \"./theme.xml\" (resolved to \"{main}\")"
+            )),
+            "{}",
+            e.what()
+        );
+
+        dir.write("a.xml", &theme("<include>./b.xml</include>"));
+        dir.write("b.xml", &theme("<include>./a.xml</include>"));
+        let main = dir.write("cycle.xml", &theme("<include>./a.xml</include>"));
+        let mut t = ThemeData::new();
+        let e = t.load_file(&BTreeMap::new(), &main).unwrap_err();
+        assert!(
+            e.what().contains("Too many nested includes"),
+            "{}",
+            e.what()
+        );
+
+        // a deep but finite chain still loads
+        for i in 0..MAX_INCLUDE_DEPTH - 1 {
+            dir.write(
+                &format!("d{i}.xml"),
+                &theme(&format!("<include>./d{}.xml</include>", i + 1)),
+            );
+        }
+        dir.write(&format!("d{}.xml", MAX_INCLUDE_DEPTH - 1), &theme(""));
+        let main = dir.write("deep.xml", &theme("<include>./d0.xml</include>"));
+        let mut t = ThemeData::new();
+        assert!(t.load_file(&BTreeMap::new(), &main).is_ok());
     }
 
     #[test]
