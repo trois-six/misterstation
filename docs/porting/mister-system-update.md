@@ -78,14 +78,20 @@ not held in memory as Downloader does.
 ## Binary size
 
 Measured on `armv7-unknown-linux-musleabihf` with the release profile
-(`cargo zigbuild --release --no-default-features`), compared with the same
-build without the feature:
+(`cargo zigbuild --release --no-default-features`, stripped). Until the
+menus call the updater, LTO removes it from the binary; the figures below
+come from a build where `main` references `run_check`, `run_update` and
+`linux::update` (not committed):
 
 | Build | Size | Delta |
 |---|---|---|
-| `--features mister-system` (before this work) | see the integrator's report | |
-| `--features mister-system` with the updater | | about +150 KB (estimate: no new crate; `ureq`, `md5`, `flate2`, `crc32fast` are already linked) |
-| `--features mister-linux-update` | | `sevenz-rust2` 0.20 without default features: +273 KB measured by the study, plus `linux.rs` |
+| no feature | 6,588,760 B | |
+| `mister-system` (updater not referenced) | 6,591,864 B | |
+| `mister-system`, updater referenced | 7,091,704 B | +499,840 B (no new crate: `ureq`, `md5`, `flate2`, `crc32fast` were linked; the check alone is about +190 KB) |
+| `mister-linux-update`, everything referenced | 7,303,880 B | +212,176 B more (`sevenz-rust2` 0.20 without default features, `lzma-rust2`, and `linux.rs`) |
+
+The store's write operations and the JSON map's are `#[inline(never)]`:
+inlined into the store application they cost about 55 KB more.
 
 # APIs for the menus
 
