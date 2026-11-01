@@ -18,6 +18,7 @@ pub mod input_manager;
 pub mod log;
 pub mod mame_names;
 pub mod math;
+pub mod paths;
 pub mod platform;
 pub mod power_saver;
 pub mod renderer;
