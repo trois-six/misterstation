@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -46,9 +46,16 @@ Every ES option, same texts, same order of processing:
   `--force-disable-filters`, `--scrape`, `--help` / `-h`.
 * MiSTerStation adds `--video fbdev|sdl|desktop` (setting `VideoDriver`)
   and `--renderer software|gl|gl-legacy|vulkan` (setting `Renderer`);
-  an invalid or missing value prints `Invalid video driver supplied.` /
-  `Invalid renderer supplied.` and exits like ES's invalid values. Both
-  settings are saved with the others (marked `(p)` in the help).
+  a missing value prints `Invalid video driver supplied.` /
+  `Invalid renderer supplied.`, as does an invalid renderer, and exits
+  like ES's invalid values. Both settings are saved with the others
+  (marked `(p)` in the help).
+* Batocera's options are added too (`--video FILE` when the value is not
+  a driver name, `--videoduration`, `--exit-on-reboot-required`,
+  `--no-startup-game`, `--splash-image`, `--fullscreen`,
+  `--anti-aliasing`), with the boot video mode and the ready flag
+  `/tmp/emulationstation.ready` written before the main loop: see
+  [Batocera settings and startup](/porting/batocera-settings-startup.md).
 * `--help` prints ES's text byte for byte (checked against the C++
   literal) plus a `MiSTerStation:` section before `Generic switches:`.
 * Exit codes are ES's: `--help` and every invalid value exit with 0;
@@ -220,7 +227,8 @@ Marked `// ES bug fixed:` in the code.
 
 # Verification
 
-* `cargo test --lib es_main`: 19 tests (every option, missing and
+* `cargo test --lib es_main`: 22 tests (every option, Batocera's options
+  and boot video loop, missing and
   invalid values, `--help`, unknown options, `atoi`, `VideoConfig` for
   each driver and renderer, MiSTer default driver and resolution, config
   directory creation, missing `es_systems.cfg`, launch platform with a
@@ -230,7 +238,7 @@ Marked `// ES bug fixed:` in the code.
   and the null video player (dim/black rendering, swap timer reset, random
   video fades and swaps with subtitles, fallback, instant mode,
   slideshow, custom media, controls, indexing probes, registration).
-* `cargo run -- --help` matches ES's help text; `--video foo` prints the
+* `cargo run -- --help` matches ES's help text; `--renderer foo` prints the
   error and exits with 0. A full run needs the views (`ViewController`)
   and `CollectionSystemManager`, ported separately.
 

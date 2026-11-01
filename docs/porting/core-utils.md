@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -196,6 +196,16 @@ combinations) and against ES's `timeToString`[^es-reference].
   ("sdl" with `sdl`, else "desktop" with `desktop`, else "fbdev"),
   `FbDevice` ("/dev/fb0"). They are strings, so (like every ES string)
   they are always saved.
+* The keys of Batocera's features (`ADDED_DEFAULTS`, Batocera's defaults,
+  plus `MiSTerSystemMenus`) are not inserted by `setDefaults`: the getters
+  fall back to the table, and `saveFile` skips them while they hold their
+  default, so the saved file stays ES's. Non-inserting getters
+  (`get_*_or`, `with_string`) and `set_*_unless_default` serve the keys
+  built at run time; `core::system_conf` (system-level keys) and
+  `core::paths` (`emulationstation.ini`) build on them. See
+  [Batocera settings and startup](/porting/batocera-settings-startup.md).
+* `core::platform` also writes Batocera's ready flag
+  (`/tmp/emulationstation.ready`, `set_ready_flag`, `is_ready_flag_set`).
 * File format: multi-root XML, bools, ints, floats, strings, then maps,
   each in key order; the "don't save" list applies to bools, ints and
   floats only.
