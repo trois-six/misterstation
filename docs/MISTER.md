@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T18:09:21Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:30:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -67,6 +67,11 @@ checks `MiSTer.ini` but never edits it. `--autostart` adds
 * At boot: `misterstation.sh --boot`, from `user-startup.sh`.
 * `misterstation.sh --stop` sends `SIGTERM`. MiSTerStation then gives the
   console back and presses F12 to show Main's menu.
+
+The quit menu's **Restart system** and **Shutdown system** signal BusyBox
+init (`SIGTERM` reboots, `SIGUSR2` powers off, which halts the
+DE10-Nano: it cannot cut its own power), since MiSTer Linux has no
+`shutdown` command for ES's `sudo shutdown` (`power.rs`).
 
 `HOME` is `/media/fat/misterstation`, so ES's `~/.emulationstation` (settings,
 gamelists, themes) lives on the SD card.

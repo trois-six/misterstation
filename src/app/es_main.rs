@@ -633,6 +633,13 @@ fn install_term_signal_handler() {
 /// framebuffer driver) the screen taken from Main_MiSTer.
 fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
     let on_mister = mister::framebuffer::is_mister();
+    if on_mister {
+        // MiSTer Linux has no `shutdown` command
+        platform::set_power_commands(platform::PowerCommands {
+            shutdown: mister::power::shutdown,
+            restart: mister::power::reboot,
+        });
+    }
     let config = video_config_from_settings(on_mister, cmd.video_driver_given)?;
     let mut screen: Option<Box<dyn ScreenOwner>> = None;
     if on_mister && config.driver == VideoDriver::Fbdev {

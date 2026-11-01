@@ -14,6 +14,7 @@
 //! * [`spec`]: the `<mister>` element of `es_systems.cfg`.
 //! * [`launcher`]: the MiSTer equivalent of `FileData::launchGame` and the
 //!   wait for the return to the menu core.
+//! * [`power`]: reboot and power-off through BusyBox init.
 //!
 //! The full launch/return sequence is documented in `docs/MISTER.md`.
 
@@ -22,6 +23,7 @@ pub mod cores;
 pub mod framebuffer;
 pub mod launcher;
 pub mod mgl;
+pub mod power;
 pub mod spec;
 mod sys;
 

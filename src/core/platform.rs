@@ -38,13 +38,35 @@ static QUIT_MODE: AtomicI32 = AtomicI32::new(QuitMode::Quit as i32);
 /// The `SDL_QUIT` event pushed by [`quit_es`], not consumed yet.
 static QUIT_EVENT_PENDING: AtomicBool = AtomicBool::new(false);
 
+/// MiSTerStation addition: the platform's own power-off and reboot, used
+/// instead of `sudo shutdown` where that command does not exist (MiSTer
+/// Linux). Set once at startup.
+#[derive(Debug, Clone, Copy)]
+pub struct PowerCommands {
+    pub shutdown: fn() -> i32,
+    pub restart: fn() -> i32,
+}
+
+static POWER_COMMANDS: std::sync::OnceLock<PowerCommands> = std::sync::OnceLock::new();
+
+/// Installs the platform's power commands (first call wins).
+pub fn set_power_commands(commands: PowerCommands) {
+    let _ = POWER_COMMANDS.set(commands);
+}
+
 /// `runShutdownCommand`.
 fn run_shutdown_command() -> i32 {
+    if let Some(commands) = POWER_COMMANDS.get() {
+        return (commands.shutdown)();
+    }
     run_system_command("sudo shutdown -h now")
 }
 
 /// `runRestartCommand`.
 fn run_restart_command() -> i32 {
+    if let Some(commands) = POWER_COMMANDS.get() {
+        return (commands.restart)();
+    }
     run_system_command("sudo shutdown -r now")
 }
 
