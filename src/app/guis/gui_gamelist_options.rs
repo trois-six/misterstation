@@ -42,11 +42,11 @@ use crate::app::file_filter_index::CollectionFilter;
 use crate::app::file_sorts::{self, SORT_TYPES};
 use crate::app::guis::gui_gamelist_filter::GuiGamelistFilter;
 use crate::app::guis::gui_meta_data_ed::{Callback, GuiMetaDataEd};
-use crate::app::guis::gui_system_options;
+use crate::app::guis::{gui_system_options, gui_theme_configuration};
 use crate::app::scrapers::scraper::ScraperSearchParams;
 use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
-use crate::app::views::ui_mode_controller;
+use crate::app::views::{ui_mode_controller, view_controller};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, make_arrow};
@@ -86,6 +86,12 @@ mod ext {
     /// `ViewController::get()->reloadGameListView(system)`.
     pub fn reload_game_list_view(system: &SystemDataRef) {
         view_controller::get().reload_game_list_view_for(system, false);
+    }
+
+    /// The view rebuilt for a new view style, its theme reloaded
+    /// (Batocera's `loadTheme` and `reloadGameListView`).
+    pub fn reload_game_list_view_with_theme(system: &SystemDataRef) {
+        view_controller::get().reload_game_list_view_for(system, true);
     }
 
     /// `folder->getChildrenListToDisplay()`.
@@ -268,6 +274,9 @@ struct State {
     metadata_changed: Cell<bool>,
     /// `mListSort`.
     list_sort: RefCell<Option<Rc<RefCell<SortList>>>>,
+    /// Batocera's `mViewMode`: GAMELIST VIEW STYLE, when the theme has
+    /// more than two views.
+    view_mode: RefCell<Option<Rc<RefCell<OptionListComponent<String>>>>>,
 }
 
 impl State {
@@ -591,6 +600,7 @@ impl GuiGamelistOptions {
             jump_to_selected: Cell::new(false),
             metadata_changed: Cell::new(false),
             list_sort: RefCell::new(None),
+            view_mode: RefCell::new(None),
         });
         let menu = gui_component::make(MenuComponent::new("OPTIONS"));
         base.add_child(menu.clone());
@@ -826,6 +836,41 @@ impl GuiGamelistOptions {
             }
         }
 
+        // Batocera (V2, M26): the system's view style and the theme's
+        // options for the view shown
+        if full && !is_in_relevancy_mode {
+            menu.borrow_mut().remove_last_row_if_group(true);
+            menu.borrow_mut().add_group("VIEW OPTIONS", false, true);
+
+            let theme = system.get_theme();
+            if theme.get_views_of_theme().len() > 2 {
+                let current = view_controller::system_view_mode(system);
+                let styles = gui_theme_configuration::gamelist_view_styles(Some(&theme));
+                let is_current =
+                    |value: &str| (current.is_empty() && value == "automatic") || current == value;
+                // a style the list lacks: the first one (`selectFirstItem`)
+                let found = styles.iter().any(|(value, _)| is_current(value));
+                let list = OptionListComponent::<String>::new("GAMELIST VIEW STYLE", false);
+                for (i, (value, label)) in styles.into_iter().enumerate() {
+                    let sel = if found { is_current(&value) } else { i == 0 };
+                    list.borrow_mut().add(&label, value, sel);
+                }
+                menu.borrow_mut()
+                    .add_with_label("GAMELIST VIEW STYLE", list.clone(), false, true);
+                *state.view_mode.borrow_mut() = Some(list);
+            }
+
+            let view_name = state.get_gamelist().borrow().get_name();
+            let target = system.clone();
+            entry(
+                "VIEW CUSTOMIZATION",
+                true,
+                Rc::new(move || {
+                    gui_theme_configuration::open_view_customization(&target, view_name)
+                }),
+            );
+        }
+
         if full {
             menu.borrow_mut().remove_last_row_if_group(true);
             menu.borrow_mut().add_group("OPTIONS", false, true);
@@ -1018,6 +1063,30 @@ impl Drop for GuiGamelistOptions {
             }
         }
 
+        // Batocera (V2): the system's view style; a new style forgets the
+        // theme options chosen for the system's view, and the view is
+        // rebuilt with its theme
+        if let Some(view_mode) = state.view_mode.borrow().as_ref() {
+            let selected = view_mode.borrow().get_selected();
+            let wanted = if selected == "automatic" {
+                ""
+            } else {
+                selected.as_str()
+            };
+            if view_controller::system_view_mode(&state.system) != wanted {
+                let prefix = format!("subset.{}.", state.system.get_theme_folder());
+                for key in settings::string_keys_starting_with(&prefix) {
+                    settings::set_string(&key, "");
+                }
+            }
+            let grid_size = view_controller::system_grid_size_override(&state.system);
+            if view_controller::set_system_view_mode(&state.system, &selected, grid_size) {
+                settings::save_file();
+                ext::reload_game_list_view_with_theme(&state.system);
+                return;
+            }
+        }
+
         if state.filters_changed.get() || state.metadata_changed.get() {
             // force refresh of cursor list position
             ext::game_list_view(&state.system)
@@ -1097,6 +1166,10 @@ pub(crate) mod tests {
         pub fn delete_custom_collection(name: &str) -> bool {
             log(format!("delete collection {name}"));
             true
+        }
+
+        pub fn reload_game_list_view_with_theme(system: &crate::app::system_data::SystemDataRef) {
+            log(format!("reload view and theme {}", system.get_name()));
         }
 
         pub fn get_valid_new_collection_name(name: &str) -> String {
@@ -1229,6 +1302,7 @@ pub(crate) mod tests {
                 "SELECT RANDOM GAME",
                 "JUMP TO ...",
                 "SORT GAMES BY",
+                "VIEW CUSTOMIZATION",
                 "EDIT THIS GAME'S METADATA"
             ]
         );
@@ -1278,6 +1352,7 @@ pub(crate) mod tests {
                 "SELECT RANDOM GAME",
                 "JUMP TO ...",
                 "SORT GAMES BY",
+                "VIEW CUSTOMIZATION",
                 "EDIT THIS GAME'S METADATA"
             ]
         );
@@ -1368,6 +1443,48 @@ pub(crate) mod tests {
             file_sorts::get_sort_type(27).description
         );
         file_sorts::set_system_sort_id("nes", 0);
+    }
+
+    #[test]
+    fn view_style_is_stored_and_rebuilds_the_view() {
+        let fx = Fixture::new();
+        std::fs::create_dir_all(format!("{}/bato", fx.roms)).unwrap();
+        std::fs::write(
+            format!("{}/bato/theme.xml", fx.roms),
+            "<theme><formatVersion>7</formatVersion>\
+             <view name=\"basic\"><text name=\"t\"/></view>\
+             <view name=\"detailed\"><text name=\"t\"/></view>\
+             <view name=\"grid\"><imagegrid name=\"gamegrid\"/></view>\
+             <customView name=\"Boxes\" inherits=\"grid\"/></theme>",
+        )
+        .unwrap();
+        let system = fx.system("bato", &[], &["a.nes", "b.nes"]);
+        let root = system.get_root_folder();
+        fake::set_view(&system, &test_util::child(root, "a"));
+        settings::set_string("subset.bato.colorset", "dark");
+        let cfg = test_util::keyboard();
+
+        let gui = open(&system);
+        let l = labels(&gui);
+        let style = row_of(&gui, "GAMELIST VIEW STYLE");
+        assert_eq!(l[style + 1], "VIEW CUSTOMIZATION");
+        repeat(&cfg, DOWN, style);
+        drop(gui);
+        // automatic -> the theme's first view
+        test_util::press(&cfg, RIGHT);
+        test_util::press(&cfg, B);
+        assert_eq!(window::get_gui_stack_size(), 1);
+        let stored = view_controller::system_view_mode(&system);
+        assert!(!stored.is_empty());
+        // the system's theme options are forgotten, the view rebuilt
+        assert_eq!(settings::get_string_or("subset.bato.colorset", ""), "");
+        assert_eq!(fake::take_log(), ["reload view and theme bato"]);
+
+        // unchanged: nothing done
+        open(&system);
+        test_util::press(&cfg, B);
+        assert!(fake::take_log().is_empty());
+        view_controller::set_system_view_mode(&system, "automatic", crate::core::math::Vec2::ZERO);
     }
 
     #[test]
@@ -1564,7 +1681,10 @@ pub(crate) mod tests {
             [
                 "FILTER GAMES BY TEXT",
                 "FILTER GAMELIST",
-                "SELECT RANDOM GAME"
+                "SELECT RANDOM GAME",
+                // Batocera's VIEW OPTIONS (no view style: the theme has two
+                // views at most)
+                "VIEW CUSTOMIZATION"
             ]
         );
         assert!(gui.borrow().list_sort().is_none());
@@ -1591,7 +1711,8 @@ pub(crate) mod tests {
         let gui = open(&bundle);
         let l = labels(&gui);
         assert!(l.contains(&"ADD/REMOVE GAMES TO THIS GAME COLLECTION".to_owned()));
-        assert_eq!(l.last().unwrap(), "DELETE COLLECTION");
+        assert_eq!(l[l.len() - 2], "DELETE COLLECTION");
+        assert_eq!(l.last().unwrap(), "VIEW CUSTOMIZATION");
         select(&cfg, &gui, "ADD/REMOVE GAMES TO THIS GAME COLLECTION");
         assert_eq!(window::get_gui_stack_size(), 1);
         assert_eq!(fake::take_log(), ["edit mode mine"]);
