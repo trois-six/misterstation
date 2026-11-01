@@ -28,6 +28,10 @@
 //! * [`net`]: network status (interfaces, addresses, link state, gateway,
 //!   DNS) and a netlink listener for change events, opened only while a
 //!   network menu is open.
+//! * [`wpa`]: wpa_supplicant control client, first-time Wi-Fi configuration
+//!   and daemon start, and the Wi-Fi menu's worker.
+//! * [`netconfig`]: static IP, DNS and hostname (`dhcpcd.conf`, `hostname`,
+//!   `hosts` and their `/media/fat/linux/` copies), dhcpcd reload.
 //!
 //! The volume mapping of this wave (ES's "SYSTEM VOLUME" onto Main's
 //! `volume` FIFO command) lives in `src/app/volume_control.rs`; its

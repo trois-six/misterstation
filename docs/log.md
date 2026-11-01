@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [MiSTer Wi-Fi and network configuration notes](/porting/mister-system-network.md).
 * **Creation**: Added the [controller mappings shared with Main_MiSTer notes](/porting/mister-system-input.md).
 * **Creation**: Added the [MiSTer services, security, network shares and persistence notes](/porting/mister-system-services.md).
 * **Creation**: Added the [Batocera file data and launch notes](/porting/batocera-launch.md).
