@@ -4,14 +4,14 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T18:51:38Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
   - { id: es-themes-md, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/THEMES.md, title: THEMES.md }
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-system-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp, title: SystemData.cpp }
-  - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/v1.13/src/pugixml.cpp, title: pugixml.cpp (v1.13) }
+  - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
 ---
 
 # ThemeData: porting notes
@@ -83,31 +83,25 @@ adds the components as children, as in ES.
 * `Property` keeps all six slots of ES's struct, so a property re-parsed
   with another type keeps its other slots exactly like ES.
 * Getters return `&str` or `Copy` values; nothing is cloned on lookup.
-* XML is walked directly on the `roxmltree` tree, without copying it. Each
-  file (main theme, every include) is read and parsed once per occurrence,
-  like ES.
+* XML is walked directly on the pugixml port's DOM
+  (`core::utils::pugixml`), without copying it. Each file (main theme,
+  every include) is read and parsed once per occurrence, like ES.
 
 ## pugixml compatibility
 
-Parsing goes through `core::utils::xml_writer::parse_with`, which accepts
-what pugixml's `load_file` accepts and roxmltree rejects (stray `&` and
-unknown entities kept as text, DOCTYPE, several top-level elements). The
-tree is filtered like pugixml's `parse_default`[^pugixml]: comments and
-processing instructions are not nodes, whitespace-only text is dropped, so
-`node.text()` is the first non-whitespace text child and a stray
+Files are loaded with `XmlDocument::load_file`, the port of pugixml 1.15
+ES uses, with its default `parse_default` options[^pugixml]: what pugixml
+accepts loads (stray `&` and unknown entities kept as text, control
+characters, DOCTYPE, several top-level elements, duplicated attributes,
+namespace prefixes as plain names), comments and processing instructions
+are not nodes, whitespace-only text is dropped, CDATA is a text node, so
+`node.text()` is the first PCDATA or CDATA child and a stray
 non-whitespace text inside `<view>` is an element of type `""`. A document
-without any element fails with pugixml's `No document element found`.
-
-Parse errors are reported with pugixml's `description()` texts, mapped
-from the roxmltree error (only on the error path, by parsing once more):
-`Start-end tags mismatch`, `Error parsing element attribute`,
-`Error parsing comment`, `Error parsing PCDATA section`,
-`Error parsing document declaration/processing instruction`,
-`Error parsing document type declaration`, and
-`Error parsing start element tag` for everything else.
+without any element fails with pugixml's `No document element found`, and
+every parse error carries pugixml's own `description()` text.
 
 Values use pugixml / C conversions: `as_float` and `atof` / `strtod` go
-through libc `strtod` (`xml_writer::as_double`), `as_bool` looks at the
+through libc `strtod` (`pugixml::as_double`), `as_bool` looks at the
 first character, the version in messages is printed like
 `std::ostream << float` (`%g`).
 
@@ -121,11 +115,6 @@ first character, the version in messages is printed like
 * `ResourceManager::fileExists` / `getResourcePath`[^es-resource-manager]
   are reproduced as private helpers because `ResourceManager` is not
   ported yet; they should call the ported `ResourceManager` once it lands.
-* roxmltree is stricter than pugixml on a few malformed inputs that never
-  appear in real themes: duplicated attributes and undeclared namespace
-  prefixes are parse errors; whitespace-only CDATA is dropped (roxmltree
-  merges CDATA into text). The exact pugixml error description may differ
-  for unusual malformations.
 * `get<T>` on a missing property throws `std::out_of_range` in ES; here it
   panics with the property name. Callers check `has` first, like ES.
 
@@ -182,4 +171,4 @@ precedence and `ThemeException::setFiles`.
 [^es-themes-md]: THEMES.md
 [^es-resource-manager]: ResourceManager.cpp
 [^es-system-data]: SystemData.cpp
-[^pugixml]: pugixml.cpp (v1.13)
+[^pugixml]: pugixml.cpp (v1.15, ES's submodule)

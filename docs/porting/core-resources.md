@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T20:08:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -21,6 +21,7 @@ sources:
   - { id: es-image-component, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
   - { id: nanosvg-rast, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/external/nanosvg/nanosvgrast.h, title: nanosvgrast.h (as vendored by ES) }
   - { id: freetype-sys-nopng, resource: https://crates.io/crates/freetype-sys-nopng/0.24.0, title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2) }
+  - { id: es-reference, resource: /es-reference.md, title: Reference comparison against the real EmulationStation }
 ---
 
 # Core resources: porting notes
@@ -95,9 +96,14 @@ quirks are kept and marked `// ES quirk:` in the code.
   behind a feature flag: text layout is not optional and a pure-Rust
   rasterizer cannot reproduce FreeType's hinted metrics; it cross-compiles
   for `armv7-unknown-linux-musleabihf` with `cargo zigbuild` (as `ring`
-  does). `fontdue` was removed. Rendering differences only exist against
-  an ES built with a much older FreeType (different default TrueType
-  interpreter before 2.7).
+  does). `fontdue` was removed. Glyph metrics, and so ES's text layout,
+  depend on the exact FreeType release, not only on old ones: an ES linked
+  against Debian's FreeType 2.14.3 differs from the bundled 2.13.2 on 721 of
+  the 1508 font comparisons of the reference tests, mostly by one pixel at
+  small sizes (OpenSans Hebrew Condensed Regular at 8 px: `getHeight(1)` 8
+  vs 9, `getLetterHeight` 5 vs 7)[^es-reference]. MiSTerStation matches an
+  ES built with FreeType 2.13.2 exactly; an ES installation renders like
+  whatever FreeType its distribution ships.
 * **Images**: `image` with `png`, `jpeg`, `gif`, `bmp` plus `webp`, `tga`
   and `ico` (pure Rust, small). FreeImage's other formats (TIFF, PSD, PCX,
   ...) are not supported.
@@ -141,8 +147,8 @@ quirks are kept and marked `// ES quirk:` in the code.
   `rebuildTextures`) the port uses 0 / skips / logs.
 * `renderTextCache` doesn't copy each vertex list per frame (ES's unused
   `auto vertexList = *it;`); no allocation happens while rendering text.
-* `MameNames` parses with `roxmltree` through `xml_writer::parse_with`
-  (multi-root documents like pugixml); parse error texts differ.
+* `MameNames` parses with the pugixml port (`core::utils::pugixml`): same
+  accepted documents, multi-root files and error descriptions as ES.
 * Format detection: TGA, which has no magic number, is recognized from its
   header like FreeImage's validator. 16-bit PNG channels are reduced by
   rounding (`image`) where FreeImage truncates (`>> 8`).
@@ -228,3 +234,4 @@ quirks are kept and marked `// ES quirk:` in the code.
 [^es-mame-names]: MameNames.cpp
 [^nanosvg-rast]: nanosvgrast.h (as vendored by ES)
 [^freetype-sys-nopng]: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
+[^es-reference]: Reference comparison against the real EmulationStation

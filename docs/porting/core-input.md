@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T22:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -161,7 +161,10 @@ job (see the open follow-ups).
   then the one with the same name, and append the config at the end of
   `<inputList>` (creating it when missing). Save with pugixml's format,
   fire `config-changed` and `controls-changed`, run `doOnFinish`, reload
-  the config from `es_input.cfg`.
+  the config from `es_input.cfg`. ES quirk: when the file fails to parse,
+  the error is logged and the part pugixml parsed before the error is
+  kept and saved with the new config[^pugixml-docs]; the pugixml port
+  (`core::utils::pugixml`) keeps the same partial tree.
 * `doOnFinish`: run each `<command>` of the `onfinish` action through
   `platform::run_system_command` (`system()`), with the same stdout
   banners and log lines as ES; a non-zero status only warns.
@@ -216,7 +219,6 @@ threads push them with `push_event_from_any_thread`.
 | Unknown device ids | `std::map::operator[]` inserts null entries; null configs reach GUIs; unknown joysticks crash | `-1` counts (`SDL_JoystickNumAxes(NULL)`), `None` config, events of unknown joysticks or axes are ignored | Undefined behavior in ES; never reached by ES's call sites |
 | `SDL_JoystickOpen` failure | `assert(joy)` | the add is skipped | Same as a release build would not survive |
 | Axis previous value | stored after `Window::input` | stored before dispatch | Same result; avoids writing into state a GUI may have re-initialized (game launch) |
-| Corrupt `es_input.cfg` when writing | pugixml keeps the part parsed before the error[^pugixml-docs] | treated as an empty document: the file is rewritten with only the new config | roxmltree has no partial tree |
 | CEC events | `SDL_USER_CECBUTTONDOWN` / `UP` registered user events, pushed from libCEC's threads | fixed `Event::CecButtonDown` / `CecButtonUp`, queued by `push_event_from_any_thread` (a mutex-protected queue polled after this thread's pushed events); `wait_event_timeout` waits in 10 ms slices while libCEC is open | Thread-local input state, no wake-up in `EventSource`; see [the CEC notes](/porting/core-cec.md)[^core-cec] |
 
 ## Verification

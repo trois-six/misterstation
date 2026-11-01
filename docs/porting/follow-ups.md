@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -36,12 +36,6 @@ sources:
   - id: backend-vulkan
     resource: /porting/backend-vulkan.md
     title: Vulkan backend notes
-  - id: app-scrapers
-    resource: /porting/app-scrapers.md
-    title: Scrapers porting notes
-  - id: es-reference
-    resource: /es-reference.md
-    title: Reference EmulationStation and differential tests
   - id: mister
     resource: /porting/mister.md
     title: MiSTer integration porting notes
@@ -79,27 +73,11 @@ sources:
 |---|---|---|
 | `cec` / `cec-rpi` features only tested without an adapter, against libCEC 8.1.7[^core-cec] | libCEC with a real adapter, libCEC 4 to 7 on older distributions | Test on a USB adapter, `/dev/cec0` and a Raspberry Pi; run the layout test against the target's libCEC |
 
-# Scrapers
-
-| Gap | ES behavior | Fix |
-|---|---|---|
-| pugixml error descriptions duplicated between `theme_data` and the scrapers[^app-scrapers] | n/a | Share one mapping |
-
-# Divergences found by the reference ES
-
-| Gap | ES behavior | Fix |
-|---|---|---|
-| `XML-CONTROL-CHARS`: control characters (raw or `&#1;`-style references) in XML text make the whole file unreadable[^es-reference] | pugixml loads them; ES itself writes such references from scraped descriptions | Replace roxmltree with a port of pugixml's parser |
-| `XML-LENIENT-TEXT`: text after the root element or `]]>` inside text rejected[^es-reference] | pugixml accepts both | Same |
-| `XML-NO-ELEMENT`: a document without elements parses as empty[^es-reference] | pugixml reports an error | Same |
-| `MUSL-STRFTIME-YEAR`: years above 9999 printed with a `+` on the ARM/musl build[^es-reference] | glibc prints the digits only | Format years without libc's `strftime` |
-
 # Utilities
 
 | Gap | ES behavior | Fix |
 |---|---|---|
 | `remove_common_path(p, p)` and empty delimiters return `""`[^core-utils] | ES throws and aborts | Kept as a deliberate safety deviation |
-| `<` inside XML attribute values is rejected[^core-utils] | pugixml accepts it | Pre-process or switch parser if real files need it |
 
 [^backend-sdl-gl]: SDL2 and OpenGL backend porting notes
 [^backend-native]: Native backend porting notes
@@ -112,5 +90,3 @@ sources:
 [^core-cec]: HDMI-CEC input porting notes
 [^core-video]: Video porting notes
 [^backend-vulkan]: Vulkan backend notes
-[^app-scrapers]: Scrapers porting notes
-[^es-reference]: Reference EmulationStation and differential tests

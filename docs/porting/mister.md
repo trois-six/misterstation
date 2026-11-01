@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T18:09:21Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -30,7 +30,7 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
 |---|---|
 | `FileData::launchGame` `runSystemCommand` | `launcher::Launcher::launch` + `wait_until_menu` |
 | `<command>` expansion (`%ROM%`, ...) | `spec::MisterSpec::plan` → `spec::LaunchPlan` |
-| `SystemData::loadSystem` reading `<system>` children[^es-systemdata] | `spec::MisterSpec::from_system_node(roxmltree::Node)` |
+| `SystemData::loadSystem` reading `<system>` children[^es-systemdata] | `spec::MisterSpec::from_system_node(pugixml::XmlNode)` |
 | Main `CMD_FIFO` handler[^main-input] | `command::{Command, CommandWriter}` |
 | Main `scan_mgl` / `xml_scan_rbf` / setname pre-parse[^main-mra-loader] | `mgl::Mgl::to_xml` |
 | Main `get_rbf`[^main-mra-loader] | `cores::find_rbf`, `cores::resolve_rbf_in`, `cores::resolve_mra_rbf` |

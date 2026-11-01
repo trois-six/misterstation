@@ -2,9 +2,9 @@
 type: Playbook
 title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
-tags: [testing, differential, reference, emulationstation, freetype, xml]
+tags: [testing, differential, reference, emulationstation, freetype, xml, strftime]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T23:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -169,7 +169,7 @@ resources resolve to `resources/` on both sides.
 | `fs.` | every `Utils::FileSystem` function except `getExePath` |
 | `time.` | `stringToTime`, `timeToString`, `DateTime` from ISO / `time_t` (with the `tm` fields), `Duration`, `daysInMonth`, `daysInYear`, `BLANK_DATE` |
 | `settings.` | `get*` / `set*` of every type, `loadFile`, `saveFile` (returns the file), a dump of every map |
-| `pugi.` | document round trip (`parse_default`, then `save` with tab indent), `as_int/uint/float/double/bool`, value formatting |
+| `pugi.` | document round trip (`load_buffer` with `parse_default` and encoding detection, then `save` with tab indent, or the error description and offset), `as_int/uint/float/double/bool`, value formatting |
 | `theme.` | `loadFile` with system variables: views, elements (type, extra, properties typed as ES reads them), variables and `orderedKeys`, or the `ThemeException` text; the element and feature tables |
 | `md.` | metadata declarations, `createFromXML` + `appendToXML`, `getInt`, `getFloat` |
 | `platform.` | `PLATFORM_COUNT`, `getPlatformId`, `getPlatformName` |
@@ -198,11 +198,11 @@ Corpora are edge cases plus random inputs from a fixed seed
 
 | Test file | Coverage | Comparisons |
 |---|---|---|
-| `es_reference_utils.rs` | `Utils::String` on every byte offset of ~450 strings; `Utils::FileSystem` on a temporary tree with relative, absolute, dangling and chained symlinks, hidden and executable files (path functions on ~600 paths and 1500 random pairs, `createDirectory` / `removeFile` on twin trees); `Utils::Time` with 12 formats over 1900-2100; pugixml values and ~630 document round trips | ~80 000 |
+| `es_reference_utils.rs` | `Utils::String` on every byte offset of ~450 strings; `Utils::FileSystem` on a temporary tree with relative, absolute, dangling and chained symlinks, hidden and executable files (path functions on ~600 paths and 1500 random pairs, `createDirectory` / `removeFile` on twin trees); `Utils::Time` with 12 formats over 1900-2100 and every `strftime` conversion (flags, widths, modifiers) on years 1 to 2 147 485 547; pugixml values and ~1 360 `load_buffer` + `save` round trips with error descriptions and offsets (edge cases, other encodings, every truncation of two documents, damaged random documents) | ~82 500 |
 | `es_reference_settings.rs` | defaults, four `es_settings.cfg` files merged in turn (backward-compatibility renames, odd values, unparsable file, don't-save keys), 300 random changes with periodic byte-exact `saveFile` | ~660 |
 | `es_reference_theme.rs` | the 94 theme files of the carbon theme, 28 crafted themes (every error text, includes, placeholders, features, resolution), 400 random themes with includes | ~1 900 |
 | `es_reference_data.rs` | metadata declarations and 800 random round trips, `PlatformIds`, `InputConfig` (400 random configs with lookups), `MameNames` on resource-derived names | ~4 400 |
-| `es_reference_gamelist.rs` | 150 random ROM trees + gamelists (hidden files, symlink loops, folders matching extensions, arcade assets, missing / absolute / `~` paths, unknown tags): system trees, names, `getFilesRecursive`, all 20 sort types, two `updateGamelist` rounds byte-exact (~780 files, ~260 KB of gamelists) | ~4 200 |
+| `es_reference_gamelist.rs` | 150 random ROM trees + gamelists (hidden files, symlink loops, folders matching extensions, arcade assets, missing / absolute / `~` paths, unknown tags): system trees, names, `getFilesRecursive`, all 20 sort types, two `updateGamelist` rounds byte-exact (~720 files, ~270 KB of gamelists, scraped descriptions with control characters, CDATA, comments, `]]>`), plus loading and rewriting ten special gamelists (control characters, text after the root, empty or element-less files, Latin-1, UTF-16) | ~4 400 |
 | `es_reference_font.rs` | three fonts at 8 to 100 px with the DejaVu / FreeMono / DroidSansFallback fallbacks: heights, code points, 300 random texts through every layout function and `buildTextCache`; SVG sizes of ES's and carbon's SVGs at five requested sizes | ~1 600 |
 
 All pass; the whole run takes about 30 s.
@@ -215,9 +215,8 @@ All pass; the whole run takes about 30 s.
   `stringToTime` inputs where literal format characters push the cursor
   more than one byte past the string's NUL[^es-time-util];
   `getWrappedTextCursorOffset` with a width `<= 0` (`wrapText` returns `""`
-  and ES walks past it)[^es-font]. The port reads zeros there, which the
-  porting notes describe only for the first byte past the end (core-utils
-  says "reads past the end see `'\0'`"): worth a sentence in those notes.
+  and ES walks past it)[^es-font]. The port reads zeros there (the
+  core-utils notes say so).
 * **ES crashes** are not inputs either: empty `scramble` key (division by
   zero), `replace` loops (with `with` containing `replace`), non-numeric
   ratings in `FileFilterIndex` (`std::stod` abort, a documented deviation).
@@ -240,50 +239,35 @@ All pass; the whole run takes about 30 s.
 
 ## Divergences found
 
-### (b) Porting bugs: known divergences
+### (b) Porting bugs: found and fixed
 
-The three `XML-*` divergences come from
-`core::utils::xml_writer::parse_with` (roxmltree) accepting a different
-language than pugixml's `parse_default`, which every ES file loader uses.
-`MUSL-STRFTIME-YEAR` comes from `time_util` delegating to the C library's
-`strftime`, which is musl on the DE10-Nano (ES uses glibc); it only
-affects dates ES itself could not have produced from a sane gamelist.
+No known divergence remains: the reference tests pass with
+`ES_REFERENCE_STRICT=1`, natively and on ARM (`scripts/test-arm.sh`).
+The first runs found four porting bugs, fixed since:
 
-| Id | Input | ES (pugixml) | MiSTerStation |
-|---|---|---|---|
-| `XML-CONTROL-CHARS` | C0 control characters in text or attribute values, raw or as references: `<a>&#1;</a>`, `<a>&#01;</a>`, `<a b="&#27;"/>`, `<a>\x1b[0m</a>` | accepted; written back as `&#01;` | parse error (`malformed entity reference`, `a non-XML character`): **the whole file is rejected** |
-| `XML-LENIENT-TEXT` | text outside the root element (`<a/>junk`, `junk<a/>`, `</gameList>\n\0junk`), `]]>` in text (`<a>x]]>y</a>`) | accepted; document-level text dropped, `]]>` written `]]&gt;` | parse error |
-| `XML-NO-ELEMENT` | a document without any element: `""`, whitespace, comments / PIs / text only | load error `No document element found` | parsed as an empty document |
-| `MUSL-STRFTIME-YEAR` | `DateTime` / `timeToString` of a year above 9999 (garbage dates), only in the musl builds (DE10-Nano target, `scripts/test-arm.sh`) | `%Y` = `172340101` (glibc) | `+172340101` (musl's `strftime`) |
+| Id | Input | ES | MiSTerStation before the fix | Fix |
+|---|---|---|---|---|
+| `XML-CONTROL-CHARS` | C0 control characters in text or attribute values, raw or as references: `<a>&#1;</a>`, `<a>&#01;</a>`, `<a b="&#27;"/>`, `<a>\x1b[0m</a>` | accepted; written back as `&#01;` | parse error: **the whole file was rejected** (a `gamelist.xml` with such a scraped description lost all its metadata and could not be rewritten) | `core::utils::pugixml`, a port of pugixml 1.15's parser, replaces roxmltree |
+| `XML-LENIENT-TEXT` | text outside the root element (`<a/>junk`, `junk<a/>`, `</gameList>\n\0junk`), `]]>` in text (`<a>x]]>y</a>`) | accepted; document-level text dropped, `]]>` written `]]&gt;` | parse error | same |
+| `XML-NO-ELEMENT` | a document without any element: `""`, whitespace, comments / PIs / text only | load error `No document element found` | parsed as an empty document | same |
+| `MUSL-STRFTIME-YEAR` | `DateTime` / `timeToString` of a year above 9999, only in the musl builds (DE10-Nano) | `%Y` = `172340101` (glibc) | `+172340101` (musl's `strftime`; musl also pads years below 1000 and fails on unknown conversions) | `time_util` formats like glibc's `strftime` itself, on every target |
 
-Impact: `XML-CONTROL-CHARS` and `XML-LENIENT-TEXT` make MiSTerStation
-drop a whole `gamelist.xml` that ES reads fine; `es_reference_gamelist.rs`
-shows it: with
-
-```xml
-<gameList><game><path>./a.nes</path><name>A</name><desc>x&#1;y</desc></game></gameList>
-```
-
-ES loads `name=A desc=x\u{1}y` while MiSTerStation keeps the file-name
-default `name=a` and no metadata[^es-gamelist]. ES itself writes such
-references when a scraped description contains a control character, so a
-real ES gamelist can hit this. MiSTerStation's `updateGamelist` then
-cannot rewrite the file either (it stops on the parse error, so edits made
-in MiSTerStation are not saved), while ES rewrites it normally.
-`XML-NO-ELEMENT` only changes which error is logged (ES: "Error parsing XML
-file", MiSTerStation: "Could not find <gameList> node"), and empty
-`es_systems.cfg` / `es_input.cfg` / `es_settings.cfg` files fail the same
-way in both; `ThemeData` already reproduces ES's text. Minimal repros are
-in `tests/es_reference_utils.rs` (`xml_round_trip`) and
-`tests/es_reference_gamelist.rs`.
+The XML corpus now compares parse results, error descriptions and error
+offsets exactly, with pugixml edge cases (entities, valid and invalid
+character references, CDATA, comments, PIs, DOCTYPE with internal
+subsets, BOMs, UTF-16 / UTF-32 / Latin-1, unquoted and duplicated
+attributes, broken tags, several roots, every truncation of two
+documents) and randomly damaged documents; with
+`ES_REFERENCE_ITERATIONS=40000`, 80 000 documents match. Minimal repros
+of the former divergences stay in `tests/es_reference_utils.rs`
+(`xml_round_trip`) and `tests/es_reference_gamelist.rs`, which also
+rewrites them with `updateGamelist`[^es-gamelist].
 
 ### (a) Documented deviations met
 
 Every other difference observed is described in the porting notes:
 `delimitedStringToVector` with an empty delimiter and `removeCommonPath`
-with an empty common path (ES throws; core-utils), XML parse error texts
-and CDATA merged into text (core-utils), roxmltree's rejection of
-duplicated attributes and undeclared prefixes (core-theme), a rect with
+with an empty common path (ES throws; core-utils), a rect with
 neither 2 nor 4 values reads as zero (ES: uninitialized; core-theme),
 `wrapText` cannot hang (core-resources), CEC key names without libCEC
 (core-input), "last played" sorts with folders (ES aborts; app-data), and
@@ -292,11 +276,12 @@ MiSTerStation's `Renderer` / `VideoDriver` / `FbDevice` settings
 
 ### (c) Environment finding
 
-The core-resources notes state that rendering differs only against a
-FreeType older than 2.7. Against FreeType 2.14.3 (Debian testing) about
-half of the glyph metrics differ by a pixel or more; ES's text layout
-follows whatever FreeType the distribution ships. Identical results need
-the same FreeType, which is why the reference links the bundled one.
+Against FreeType 2.14.3 (Debian testing) about half of the glyph metrics
+differ from the bundled 2.13.2 by a pixel or more (721 of 1508 font
+comparisons); ES's text layout follows whatever FreeType the distribution
+ships. Identical results need the same FreeType, which is why the
+reference links the bundled one; the core-resources notes, which first
+said that only FreeType releases before 2.7 differ, are corrected.
 
 ## Golden screenshots: plan
 

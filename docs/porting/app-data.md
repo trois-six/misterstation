@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -163,7 +163,8 @@ next sound), so there is no fourth marker.
 
 `loadSystem` reads `name`, `fullname`, `path`, `defaultCore` (unused, as
 in ES), `extension`, `command`, `platform` and `theme` with pugixml's text
-rules (first non-whitespace text child), plus `<mister>` through
+rules (`child(name).text()`: the first PCDATA or CDATA child, whitespace-only
+text being dropped by `parse_default`), plus `<mister>` through
 `MisterSpec::from_system_node`. An invalid `<mister>` is logged and
 ignored; the system keeps working with its `<command>`[^es-systems-md].
 
@@ -190,9 +191,13 @@ workers load.
 | `waitForGamelistWrites()` | `wait_for_gamelist_writes()` |
 | `findOrCreateFile`, `addFileDataNode` | private, same logic |
 
-Reading uses roxmltree with pugixml's tolerance (`xml_writer::parse_with`)
-and pugixml's error descriptions. `updateGamelist` re-reads the file into
-the XML writer's round-trip tree (`Document`), removes the `<game>` /
+`es_systems.cfg` and `gamelist.xml` are read with the pugixml port
+(`core::utils::pugixml::XmlDocument::load_file`), so every file ES loads
+loads here (control characters and references to them in scraped
+descriptions, text after `</gameList>`, other encodings) and every error
+has pugixml's description. `updateGamelist` re-reads the file into
+the XML writer's round-trip tree (`Document`, also loaded through the
+pugixml port), removes the `<game>` /
 `<folder>` entries whose resolved path is a changed file, appends the new
 entries (metadata in declaration order, paths made relative with `./` or
 `~/`), and writes it back: unknown tags and entries of files that are not
@@ -211,7 +216,7 @@ ES's pending `std::future`s still block at exit, Rust threads do not:
 |---|---|
 | `MetaDataType`, `MetaDataDecl`, `MetaDataListType` | `MetaDataType::Md*`, `MetaDataDecl`, `GameMetadata` / `FolderMetadata` |
 | `getMDDByType` | `get_mdd_by_type` (folder `releasedate` default computed from `BLANK_DATE` on first use) |
-| `MetaDataList::createFromXML(type, node, relativeTo)` | `create_from_xml(type, roxmltree::Node, relative_to)` |
+| `MetaDataList::createFromXML(type, node, relativeTo)` | `create_from_xml(type, pugixml::XmlNode, relative_to)` |
 | `appendToXML(parent, ignoreDefaults, relativeTo)` | `append_to_xml(&mut Element, ...)` |
 | `set`, `get`, `getInt` (`atoi`), `getFloat` (`atof`), `wasChanged`, `resetChangedFlag`, `getType`, `getMDD` | same names; `get_opt` added (`None` where `get` panics like `std::map::at`) |
 

@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: Core utilities, settings, log, platform, scripting, power saver, HTTP
-description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's writer map to MiSTerStation's Rust modules.
-tags: [porting, es-core, utils, settings, log, xml, http]
+description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
+tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T21:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -29,7 +29,9 @@ sources:
   - { id: es-http-req, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/HttpReq.cpp, title: HttpReq.cpp }
   - { id: es-http-req-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/HttpReq.h, title: HttpReq.h }
   - { id: es-async-handle, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/AsyncHandle.h, title: AsyncHandle.h }
-  - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/v1.13/src/pugixml.cpp, title: pugixml.cpp (v1.13) }
+  - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
+  - { id: glibc-strftime, resource: https://sourceware.org/glibc/manual/latest/html_node/Formatting-Calendar-Time.html, title: GNU C Library manual, Formatting Calendar Time }
+  - { id: es-reference, resource: /es-reference.md, title: Reference comparison against the real EmulationStation }
 ---
 
 # Core utilities: porting notes
@@ -44,10 +46,11 @@ quirks are kept and marked `// ES quirk:` in the code.
 |---|---|---|
 | `Utils::String` | `core::utils::string_util` | cursors are byte offsets; `format` replaced by `format!` |
 | `Utils::FileSystem` | `core::utils::file_system_util` | Unix branches only |
-| `Utils::Time` | `core::utils::time_util` | C `mktime` / `localtime_r` / `strftime` |
+| `Utils::Time` | `core::utils::time_util` | C `mktime` / `localtime_r`; glibc's `strftime` reimplemented (see [Time formatting](#time-formatting)) |
 | `Utils::ThreadPool` | `core::utils::thread_pool::ThreadPool` | |
 | `Utils::Profiling` + `Profile*` macros | `core::utils::profiling_util` + `profile_begin!` / `profile_end!` / `profile_scope!` / `profile_dump!` | macros active with the `profiling` cargo feature (ES's `USE_PROFILING`) |
-| pugixml writer (`append_child`, `save_file`, `as_int`...) | `core::utils::xml_writer` (new) | see [XML writer](#xml-writer) |
+| pugixml parser (`xml_document::load_file` / `load_string` / `load_buffer`, `xml_node`, `xml_attribute`, `xml_text`, `as_int`...) | `core::utils::pugixml` (new) | see [XML](#xml) |
+| pugixml writer (`append_child`, `save_file`...) | `core::utils::xml_writer` (new) | see [XML](#xml) |
 | `Log` | `core::log` | sink of the `log` crate facade |
 | `Settings` | `core::settings` | free functions over a process-wide instance |
 | `platform.h` | `core::platform` | |
@@ -77,6 +80,12 @@ quirks are kept and marked `// ES quirk:` in the code.
 | `PowerSaver::mode` | `power_saver::Mode` (`value()` is ES's `int`) |
 | `HttpReq::Status` `REQ_*` | `http_req::Status::*` (`Display` prints the integer, like ES's `<<`) |
 | `HttpReq::getContent()` (`std::string`) | `get_content() -> &[u8]`, `get_content_string()` |
+| `pugi::xml_document doc; doc.load_file(p)` | `let mut doc = XmlDocument::new(); doc.load_file(p) -> XmlParseResult` |
+| `if(!result) ... result.description()` | `if !result.ok() { ... result.description() }`; `result.offset`, `result.encoding` |
+| `node.child(n)`, `node.next_sibling(n)`, `node.children(n)` (null nodes) | `child(n) -> Option<XmlNode>`, `next_sibling_named(n)`, `children_named(n)` |
+| `node.attribute(n).value()` / `.as_int()` | `attribute(n) -> Option<XmlAttribute>`, `.value()`, `.as_int()`... |
+| `node.text().get()` / `.as_float(def)` / `.as_string(def)`, `child_value()` | `text().get()`, `text().as_float(def)`, `text().as_string(def)`, `text().data() -> Option<&str>`, `child_value()` |
+| modifiable `xml_document` (`load_file` + edits + `save_file`) | `xml_writer::Document` (`load_file` / `load_string` / `load_buffer` return the `XmlParseResult`) |
 
 No pre-existing signature of the stubs was changed. Additions: the `*_bytes`
 variants, `log::install` / `log::format_line`, `settings::Settings` (the
@@ -84,7 +93,38 @@ struct, used by tests), `platform::{take_pushed_quit_event, get_quit_mode}`,
 `power_saver::set_audio_check`, `time_util::DEFAULT_FORMAT` and the
 `Duration::get_*` getters.
 
-## XML writer
+## XML
+
+### Parser (`core::utils::pugixml`)
+
+ES's XML library is pugixml 1.15 (submodule `ee86beb`), and every ES file
+loader uses `load_file` (`load_string` for ScreenScraper answers) with the
+default options, `parse_default` = `parse_cdata | parse_escapes |
+parse_wconv_attribute | parse_eol`. MiSTerStation ports pugixml's DOM
+parser instead of using a conforming XML parser, because pugixml accepts a
+different language and ES's files rely on it[^pugixml]:
+
+* encoding detection like `get_buffer_encoding`: UTF-8 (BOM skipped),
+  UTF-16 and UTF-32 from their BOMs or from `<` / `<?` patterns, Latin-1
+  from `<?xml ... encoding="ISO-8859-1"?>` or `latin1`; non-UTF-8 input is
+  converted with pugixml's decoders (invalid sequences skipped);
+* the in-place parser (`xml_parser::parse_tree`, `parse_question`,
+  `parse_exclamation`, the DOCTYPE scanners, the `strconv_*` functions and
+  their gaps), with every parse option; ES only uses the defaults;
+* the statuses, `description()` texts and error offsets, including the
+  final-character (`endch`) handling and the `No document element found`
+  check;
+* the node API ES uses, with pugixml's null nodes as `Option`.
+
+Nodes and attributes are two arrays indexed by `u32` (no allocation per
+node); the parse buffer is decoded in place exactly like pugixml, then the
+names and values (C strings in the buffer) are copied into one string
+table and the buffer is freed. pugixml's value conversions (`as_int`,
+`as_uint` with its saturating `0x` parser, `as_float` / `as_double` through
+`strtod`, `as_bool`) and `set_value` formats (`%.9g`, `%.17g`) live there
+too and are re-exported by `xml_writer`.
+
+### Writer (`core::utils::xml_writer`)
 
 pugixml's `save_file` output (versions 1.9 to 1.15, `format_default`, tab
 indent) is reproduced by porting its `node_output` state machine and its
@@ -100,17 +140,50 @@ escaping tables[^pugixml]:
   values escape `& < "` and all control characters, never `'` or `>`;
   control characters as two-digit `&#NN;`; a value ends at its first NUL.
 
-Parsing goes through `roxmltree` with pugixml's `parse_default` filtering:
-elements, attributes (source order, `xmlns` included) and text are kept;
-comments, PIs, declaration, DOCTYPE and whitespace-only text are dropped,
-exactly what ES loses when it rewrites `gamelist.xml`. `parse_with` also
-accepts what pugixml accepts and roxmltree rejects: several top-level
-elements (`es_settings.cfg`), a DOCTYPE, and `&` not starting a known
-reference (kept verbatim, like pugixml). These rewrites are tried only after
-a plain parse fails. Value helpers: `as_bool` / `as_int` / `as_uint`
-(pugixml's saturating parser with `0x`) / `as_float` / `as_double`
-(`strtod`), `format_bool` / `format_int` / `format_float` (`%.9g`) /
-`format_double` (`%.17g`).
+`Document::load_file` / `load_string` / `load_buffer` parse with the
+pugixml port and copy the tree (elements, attributes, PCDATA and CDATA:
+what `parse_default` keeps; no comments, PIs, declaration, DOCTYPE or
+whitespace-only text), so `load` + edits + `save` gives ES's bytes; on a
+parse error the document holds the partial tree, like pugixml's.
+
+### pugixml behavior preserved
+
+* Control characters load, raw or as references (`&#1;`, `&#01;`,
+  `&#x1b;`), and are written back as `&#NN;`; ES writes them when a
+  scraped description contains one.
+* Unknown entities and malformed references (`&nbsp;`, `&amp`, `&#;`,
+  `&#1a;`, a lone `&`) stay verbatim; `&#0;` ends the value (C string);
+  surrogates and code points above U+10FFFF are encoded like pugixml's
+  UTF-8 writer (then stored lossily, see below); `&#X41;` (capital X) is
+  not a reference.
+* Text outside the root element is skipped, several top-level elements
+  are kept (`es_settings.cfg`), `]]>` and `>` are ordinary text, duplicated
+  attributes and namespace prefixes are plain names, a raw NUL ends the
+  document, a non-top-level `<?xml ...?>` is skipped.
+* A document without any element fails with `No document element found`.
+* A Latin-1 file without non-ASCII byte is parsed in place without a
+  terminator: its last character is checked as pugixml's `endch` (a
+  trailing `<` is `Could not determine tag type`).
+* `load_file` reports `File was not found` for any `fopen` failure and
+  `Error reading from file/stream` for directories and other non-regular
+  files.
+
+## Time formatting
+
+`timeToString` is C `strftime` into a 256 byte buffer. ES is built
+against glibc, whose results differ from musl's, the DE10-Nano's C
+library: musl writes years above 9999 with a `+` (`+172340101`), pads
+years below 1000 to four digits (`0005`), computes `%C` / `%y` / `%g`
+differently for negative years and fails the whole conversion on an
+unknown specifier (`%v`). `time_util` therefore formats with its own
+implementation of glibc's `strftime` in the "C" locale (ES never calls
+`setlocale`): every conversion, the GNU flags `_ - 0 ^ #`, field widths,
+the `E` and `O` modifiers (no era or alternative digits in the C locale),
+unknown conversions copied as written, a final `%` printed, `""` when the
+result needs 256 bytes or more[^glibc-strftime]. It was written from
+glibc's documented and observed behavior (no glibc code) and is checked
+against the C library on glibc targets (about 200 000 format and date
+combinations) and against ES's `timeToString`[^es-reference].
 
 ## Settings
 
@@ -139,16 +212,15 @@ a plain parse fails. Value helpers: `as_bool` / `as_int` / `as_uint`
 | `get_generic_path` | repeated `find`/`erase` | single pass with a no-op fast path | identical result |
 | `remove_common_path(p, p)` | `substr(size + 1)` throws (crash) | returns `""` | a crash cannot be meaningfully reproduced |
 | `delimited_string_to_vector` with empty delimiter | throws at the end | last piece is `""` | same |
-| strings that are not UTF-8 | raw bytes | lossy UTF-8 (`unicode2_chars` of surrogates / U+FFFF, `scramble`, non-UTF-8 file names) | Rust strings are UTF-8; byte-exact `*_bytes` variants exist |
+| strings that are not UTF-8 | raw bytes | lossy UTF-8 (`unicode2_chars` of surrogates / U+FFFF, `scramble`, non-UTF-8 file names, XML names and values: raw Latin-1 without declaration, `&#xD800;`) | Rust strings are UTF-8; byte-exact `*_bytes` variants exist |
 | `Log` | every `LOG` line | only this crate's records; `trace!` ignored | dependencies log through the same facade |
-| `Settings` / XML parse errors | pugixml's `description()` text | roxmltree's error text | different parser |
-| XML CDATA in parsed files | kept as CDATA | merged into text (escaped on output) | roxmltree does not expose CDATA; equivalent content |
 | `HttpReq` | curl multi handle advanced by `status()` | one thread per request, `status()` polls it | same non-blocking API |
 | `HttpReq` errors | `curl_easy_strerror` | the same texts (curl 7.88) mapped from `ureq` errors | |
 | `HttpReq` TLS | system OpenSSL + CA store | rustls + bundled Mozilla roots | cross-compiles statically for the DE10-Nano |
 | `PowerSaver::getTimeout` audio check | calls SDL and `AudioManager` | calls the hook registered with `set_audio_check` | the audio manager is another module |
 | `quitES` | `SDL_PushEvent(SDL_QUIT)` | flag polled with `take_pushed_quit_event` | event sources are pluggable |
 | `BLANK_DATE` | computed at static init | computed on first use | same value |
+| `timeToString` | the C library's `strftime` | glibc's `strftime` reimplemented | identical to ES on glibc on every target (musl's differs) |
 
 ## Preserved quirks
 
@@ -175,9 +247,13 @@ a plain parse fails. Value helpers: `as_bool` / `as_int` / `as_uint`
   `/roms/snes` gives `.//a`).
 * `isExecutable` accepts sockets (`S_IFREG` mask test).
 * `stringToTime`: literal format characters skip a character without
-  checking it and are not counted; reads past the end see `'\0'`
-  (`"2020-0"` with `%Y-%m-%d` is 2016-01-01 after `mktime`); years below
-  1900 are years since 1900[^es-time-util].
+  checking it and are not counted; the first byte read past the end is
+  the string's terminating `'\0'`, like in ES (`"2020-0"` with `%Y-%m-%d`
+  is 2016-01-01 after `mktime`). Reading further (literal format
+  characters pushing the cursor more than one byte past the end) is
+  undefined behavior in ES, which reads whatever follows the buffer; the
+  port reads `'\0'` there too, and the reference tests exclude such
+  inputs. Years below 1900 are years since 1900[^es-time-util].
 * `DateTime::setTime` clamps negative times to 0 (so `not-a-date-time` is
   0).
 * `ThreadPool` has no worker on a single-core machine (`wait()` never
@@ -221,8 +297,21 @@ a plain parse fails. Value helpers: `as_bool` / `as_int` / `as_uint`
   1901 or after 2038 overflowed (caught by `scripts/test-arm.sh`).
 * `scripts/test-arm.sh` runs the whole test suite as ARM binaries under
   qemu-arm: all tests pass.
+* pugixml: unit tests of the parser (`src/core/utils/pugixml/tests.rs`:
+  options, references, encodings, statuses and offsets, partial trees,
+  `load_file` statuses, the `endch` case), checked against pugixml 1.15;
+  the differential round trip compares `load_buffer` + `save`, error
+  descriptions and offsets with ES's pugixml on ~1 360 documents (edge
+  cases, every truncation of two documents, damaged random documents;
+  80 000 with `ES_REFERENCE_ITERATIONS=40000`): no difference[^es-reference].
+* `strftime`: `strftime_matches_the_c_library` compares every conversion
+  with flags, widths and modifiers on years from -2147481748 to
+  2147483647 with glibc's; the reference tests compare `timeToString` on
+  years 1 to 10000 and above with ES, natively and on ARM (musl).
 
-[^pugixml]: pugixml.cpp (v1.13), `node_output`, `text_output_escaped`, `chartypex_table`
+[^pugixml]: pugixml.cpp (v1.15, ES's submodule): `xml_parser`, `strconv_*`, `get_buffer_encoding`, `node_output`, `text_output_escaped`, `chartypex_table`
+[^glibc-strftime]: GNU C Library manual, Formatting Calendar Time
+[^es-reference]: Reference comparison against the real EmulationStation
 [^es-settings]: Settings.cpp
 [^es-string-util]: StringUtil.cpp
 [^es-fs-util]: FileSystemUtil.cpp

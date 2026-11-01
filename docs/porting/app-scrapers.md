@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine)
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T04:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -15,7 +15,7 @@ sources:
   - { id: es-cmdline, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/ScraperCmdLine.cpp, title: ScraperCmdLine.cpp }
   - { id: es-search-component, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/ScraperSearchComponent.cpp, title: ScraperSearchComponent.cpp }
   - { id: rapidjson, resource: https://github.com/Tencent/rapidjson/blob/v1.1.0/include/rapidjson/reader.h, title: RapidJSON 1.1.0 reader.h }
-  - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/v1.13/src/pugixml.cpp, title: pugixml.cpp (v1.13) }
+  - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
   - { id: core-utils, resource: /porting/core-utils.md, title: Core utilities porting notes }
 ---
 
@@ -149,9 +149,10 @@ progress.
   object answers false where RapidJSON asserts (undefined behavior in
   release builds); a number is "too big" when it does not fit a finite
   `double` (RapidJSON's overflow test differs only at the `DBL_MAX` edge).
-* **XML**: pugixml's `load_string` is `xml_writer::Document::parse`
-  (`parse_default` filtering); the parse error is pugixml's
-  `description()` mapped from the roxmltree error[^pugixml]. XPath queries
+* **XML**: pugixml's `load_string` is the pugixml port's
+  (`core::utils::pugixml`: UTF-8, up to the first NUL, `parse_default`),
+  read through an `xml_writer::Document`; the parse error is pugixml's own
+  `description()`[^pugixml]. XPath queries
   are tree walks: `//name` (`find_node_by_name_re`, unused in ES) takes
   the document because `//` is absolute.
 * **Images**: FreeImage is the `image` crate: detection by content then
@@ -202,5 +203,5 @@ ES's TheGamesDB API key and ScreenScraper developer credentials (identifying as 
 [^es-cmdline]: ScraperCmdLine.cpp
 [^es-search-component]: ScraperSearchComponent.cpp
 [^rapidjson]: RapidJSON 1.1.0 reader.h
-[^pugixml]: pugixml.cpp (v1.13)
+[^pugixml]: pugixml.cpp (v1.15, ES's submodule)
 [^core-utils]: Core utilities porting notes

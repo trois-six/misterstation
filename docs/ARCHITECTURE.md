@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T01:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -81,9 +81,12 @@ a suffix (`set_position` / `set_position_v`).
    (`log::error!` + return). Use `Result` only for new APIs (platform layer).
 4. Logging: `LOG(LogError) << a << b` → `log::error!("{a}{b}")` (same text).
    `LogWarning` → `warn!`, `LogInfo` → `info!`, `LogDebug` → `debug!`.
-5. XML (pugixml in ES): parse with `roxmltree`; write with the small writer
-   in `core::utils` (same element order and formatting as pugixml's
-   `save_file` default: tab indentation).
+5. XML (pugixml in ES): read with `core::utils::pugixml`, a port of ES's
+   pugixml 1.15 parser (`XmlDocument::load_file`, `XmlParseResult::
+   description()` for ES's error texts), never with a conforming XML
+   parser: ES's files rely on what pugixml accepts. Modify and write with
+   `core::utils::xml_writer::Document` (loaded through the same parser,
+   saved like pugixml's `save_file` default: tab indentation).
 6. Strings: ES manipulates UTF-8 byte cursors (`Utils::String::nextCursor`
    etc.); keep byte offsets, use `core::utils::string_util`.
 7. Tests: each module gets unit tests for its observable behavior (port
