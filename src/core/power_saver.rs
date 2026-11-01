@@ -4,9 +4,29 @@
 //! `PowerSaver` only has static members in ES; they are process-wide atomics
 //! here, reached through free functions (`PowerSaver::getTimeout()` is
 //! `power_saver::get_timeout()`).
+//!
+//! # Additions (Batocera)
+//!
+//! * [`hold`] / [`release`]: Batocera's counted `pause` / `resume`
+//!   (`mPauseCounter`), for the new users only (toasts, progress cards);
+//!   ES's own [`pause`] / [`resume`] keep ES's uncounted behavior. The
+//!   loop may wait only when [`get_state`] is true, which it no longer is
+//!   while something holds the power saver.
+//! * [`wake_in`]: a deadline shortening the next wait, so a static toast
+//!   needs no frame until its fade-out starts (no timer thread: the main
+//!   loop's own `SDL_WaitEventTimeout` ends earlier).
+//! * [`push_refresh_event`] (`PowerSaver::pushRefreshEvent`): ends the
+//!   main loop's wait from any thread. The wake goes through an `eventfd`
+//!   the fbdev/evdev backend polls with its devices ([`refresh_fd`]), and
+//!   through a hook a backend that cannot poll a descriptor (SDL:
+//!   `SDL_PushEvent`) registers with [`set_refresh_hook`]. Nothing is
+//!   created until the UI thread calls [`enable_refresh_events`] (the first
+//!   cross-thread user), and pushes are coalesced until the UI thread takes
+//!   them with [`take_refresh_event`] (`resetRefreshEvent`).
 
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
 
 use super::settings;
 use super::test_lock;
@@ -76,11 +96,12 @@ pub fn get_timeout() -> i32 {
     }
 
     // Used only for SDL_WaitEventTimeout. Use `getMode()` for modes.
-    if RUNNING_SCREEN_SAVER.load(Ordering::Relaxed) {
+    let timeout = if RUNNING_SCREEN_SAVER.load(Ordering::Relaxed) {
         WAKEUP_TIMEOUT.load(Ordering::Relaxed)
     } else {
         SCREEN_SAVER_TIMEOUT.load(Ordering::Relaxed)
-    }
+    };
+    apply_wake_deadline(timeout)
 }
 
 /// `loadWakeupTime`.
@@ -136,9 +157,11 @@ pub fn update_mode() {
 }
 
 /// `getState`: Get current state of PS. Not to be confused with Mode.
+///
+/// Also false while something [`hold`]s the power saver.
 pub fn get_state() -> bool {
     test_lock::assert_read("power_saver::get_state");
-    STATE.load(Ordering::Relaxed)
+    STATE.load(Ordering::Relaxed) && HOLDS.load(Ordering::Relaxed) == 0
 }
 
 /// `setState`: State is used to temporarily pause and resume PS.
@@ -176,6 +199,153 @@ pub fn is_screen_saver_active() -> bool {
     RUNNING_SCREEN_SAVER.load(Ordering::Relaxed)
 }
 
+// Batocera additions ----------------------------------------------------------
+
+/// Batocera's `mPauseCounter`, for [`hold`] / [`release`].
+static HOLDS: AtomicI32 = AtomicI32::new(0);
+
+/// Batocera's `PowerSaver::pause` (counted): keeps the main loop rendering
+/// frames (no wait for events) until the matching [`release`].
+pub fn hold() {
+    test_lock::assert_held("power_saver::hold");
+    HOLDS.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Batocera's `PowerSaver::resume` (counted, never below zero).
+pub fn release() {
+    test_lock::assert_held("power_saver::release");
+    let _ = HOLDS.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| {
+        Some((n - 1).max(0))
+    });
+}
+
+/// [`clock`] milliseconds at which the next wait must end, `u64::MAX` when
+/// no wake is requested.
+static WAKE_AT: AtomicU64 = AtomicU64::new(u64::MAX);
+
+/// A monotonic millisecond clock for [`wake_in`].
+fn clock() -> u64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+/// Ends the main loop's next wait for events after at most `ms`
+/// milliseconds (the earliest request wins; it is forgotten once passed).
+/// Lets an animation that stays static for a while (a toast between its
+/// fade-in and fade-out) release its [`hold`] without a timer.
+pub fn wake_in(ms: i32) {
+    test_lock::assert_held("power_saver::wake_in");
+    let at = clock() + u64::from(ms.max(0).unsigned_abs());
+    WAKE_AT.fetch_min(at, Ordering::Relaxed);
+}
+
+/// `timeout` shortened to the [`wake_in`] deadline.
+fn apply_wake_deadline(timeout: i32) -> i32 {
+    let at = WAKE_AT.load(Ordering::Relaxed);
+    if at == u64::MAX {
+        return timeout;
+    }
+    let now = clock();
+    if at <= now {
+        WAKE_AT.store(u64::MAX, Ordering::Relaxed);
+        return 0;
+    }
+    let left = i32::try_from(at - now).unwrap_or(i32::MAX);
+    if timeout < 0 { left } else { timeout.min(left) }
+}
+
+/// A refresh event was pushed and not taken yet (`mHasPushedEvent`).
+static REFRESH_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// What a backend that cannot poll [`refresh_fd`] does to end its wait
+/// (SDL: `SDL_PushEvent` of an event it reports as `Event::Other`).
+static REFRESH_HOOK: Mutex<Option<fn()>> = Mutex::new(None);
+
+/// The `eventfd` ending the evdev backend's `poll`.
+#[cfg(target_os = "linux")]
+static REFRESH_FD: OnceLock<std::os::fd::OwnedFd> = OnceLock::new();
+
+/// Creates the wake descriptor (once). Called on the UI thread by the first
+/// user of cross-thread events (`window::ui_thread`), before the main loop
+/// can wait for them; costs one file descriptor, no thread.
+pub fn enable_refresh_events() {
+    #[cfg(target_os = "linux")]
+    if REFRESH_FD.get().is_none() {
+        use std::os::fd::FromRawFd;
+        // SAFETY: plain syscall; the result is checked before use.
+        let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
+        if fd < 0 {
+            log::error!(
+                "PowerSaver: eventfd failed: {}",
+                std::io::Error::last_os_error()
+            );
+            return;
+        }
+        // SAFETY: `fd` is a fresh descriptor nothing else owns.
+        let fd = unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) };
+        // only the UI thread creates it; a lost race just closes `fd`
+        let _ = REFRESH_FD.set(fd);
+    }
+}
+
+/// The descriptor that becomes readable when a refresh event is pushed,
+/// once [`enable_refresh_events`] created it. A backend polling
+/// descriptors adds it to its set and ends its wait with `Event::Other`
+/// when it is readable (the UI thread drains it in
+/// [`take_refresh_event`]).
+#[cfg(target_os = "linux")]
+pub fn refresh_fd() -> Option<std::os::fd::RawFd> {
+    use std::os::fd::AsRawFd;
+    REFRESH_FD.get().map(AsRawFd::as_raw_fd)
+}
+
+/// Registers the backend's wake hook (see [`REFRESH_HOOK`]). The hook runs
+/// on the thread pushing the event.
+pub fn set_refresh_hook(hook: Option<fn()>) {
+    test_lock::assert_held("power_saver::set_refresh_hook");
+    *REFRESH_HOOK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = hook;
+}
+
+/// `pushRefreshEvent`: ends the main loop's wait for events, from any
+/// thread. Nothing to do while the power saver is off or held, as in
+/// Batocera: the loop does not wait then, and runs a frame (which takes
+/// the posted work) before it can wait again. Pushes are coalesced until
+/// [`take_refresh_event`].
+pub fn push_refresh_event() {
+    if !get_state() || REFRESH_PENDING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(fd) = refresh_fd() {
+        let one: u64 = 1;
+        // SAFETY: writes the 8 bytes of a valid u64 to an eventfd.
+        let _ = unsafe { libc::write(fd, (&raw const one).cast(), 8) };
+    }
+    let hook = *REFRESH_HOOK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(hook) = hook {
+        hook();
+    }
+}
+
+/// `resetRefreshEvent`: true once per burst of [`push_refresh_event`],
+/// draining the wake descriptor. One atomic load when nothing was pushed.
+pub fn take_refresh_event() -> bool {
+    if !REFRESH_PENDING.load(Ordering::Acquire) || !REFRESH_PENDING.swap(false, Ordering::AcqRel) {
+        return false;
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(fd) = refresh_fd() {
+        let mut value: u64 = 0;
+        // SAFETY: reads 8 bytes into a valid u64 from a non-blocking eventfd.
+        let _ = unsafe { libc::read(fd, (&raw mut value).cast(), 8) };
+    }
+    true
+}
+
 /// The statics, saved and restored by the test lock.
 #[cfg(test)]
 pub(crate) struct TestState {
@@ -185,6 +355,10 @@ pub(crate) struct TestState {
     screen_saver_timeout: i32,
     mode: i32,
     audio_check: Option<fn()>,
+    holds: i32,
+    wake_at: u64,
+    refresh_pending: bool,
+    refresh_hook: Option<fn()>,
 }
 
 #[cfg(test)]
@@ -196,6 +370,12 @@ pub(crate) fn test_state() -> TestState {
         screen_saver_timeout: SCREEN_SAVER_TIMEOUT.load(Ordering::Relaxed),
         mode: MODE.load(Ordering::Relaxed),
         audio_check: *AUDIO_CHECK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+        holds: HOLDS.load(Ordering::Relaxed),
+        wake_at: WAKE_AT.load(Ordering::Relaxed),
+        refresh_pending: REFRESH_PENDING.load(Ordering::Relaxed),
+        refresh_hook: *REFRESH_HOOK
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner),
     }
@@ -211,6 +391,12 @@ pub(crate) fn restore_test_state(s: TestState) {
     *AUDIO_CHECK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = s.audio_check;
+    HOLDS.store(s.holds, Ordering::Relaxed);
+    WAKE_AT.store(s.wake_at, Ordering::Relaxed);
+    REFRESH_PENDING.store(s.refresh_pending, Ordering::Relaxed);
+    *REFRESH_HOOK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = s.refresh_hook;
 }
 
 #[cfg(test)]
@@ -262,5 +448,118 @@ mod tests {
 
         settings::set_string("PowerSaverMode", "disabled");
         set_audio_check(None);
+    }
+
+    #[test]
+    fn holds_are_counted_and_keep_the_loop_awake() {
+        let _lock = test_lock::lock();
+        settings::set_string("PowerSaverMode", "instant");
+        init();
+        assert!(get_state());
+        hold();
+        hold();
+        assert!(!get_state());
+        release();
+        assert!(!get_state());
+        release();
+        assert!(get_state());
+        // never below zero
+        release();
+        hold();
+        assert!(!get_state());
+        release();
+        assert!(get_state());
+        // ES's uncounted pause / resume are unchanged
+        pause();
+        pause();
+        resume();
+        assert!(get_state());
+    }
+
+    #[test]
+    fn wake_in_shortens_the_next_wait_once() {
+        let _lock = test_lock::lock();
+        settings::set_string("PowerSaverMode", "instant");
+        settings::set_string("ScreenSaverBehavior", "dim");
+        settings::set_int("ScreenSaverTime", 60000);
+        init();
+        assert_eq!(get_timeout(), 60000 - 200);
+        wake_in(5000);
+        let t = get_timeout();
+        assert!(t <= 5000 && t > 4000, "{t}");
+        // the earliest request wins
+        wake_in(100_000);
+        assert!(get_timeout() <= 5000);
+        wake_in(0);
+        assert_eq!(get_timeout(), 0);
+        // forgotten once passed
+        assert_eq!(get_timeout(), 60000 - 200);
+        settings::set_int("ScreenSaverTime", 0);
+        update_mode();
+        assert_eq!(get_timeout(), -1);
+        wake_in(300);
+        let t = get_timeout();
+        assert!(t <= 300 && t >= 0, "{t}");
+        WAKE_AT.store(u64::MAX, Ordering::Relaxed);
+    }
+
+    static HOOK_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    #[test]
+    fn refresh_events_are_coalesced_and_wake_the_descriptor() {
+        let _lock = test_lock::lock();
+        settings::set_string("PowerSaverMode", "default");
+        init();
+        enable_refresh_events();
+        HOOK_CALLS.store(0, Ordering::SeqCst);
+        set_refresh_hook(Some(|| {
+            HOOK_CALLS.fetch_add(1, Ordering::SeqCst);
+        }));
+        while take_refresh_event() {}
+
+        assert!(!take_refresh_event());
+        // from another thread, twice: one wake
+        std::thread::spawn(|| {
+            push_refresh_event();
+            push_refresh_event();
+        })
+        .join()
+        .unwrap();
+        assert_eq!(HOOK_CALLS.load(Ordering::SeqCst), 1);
+        #[cfg(target_os = "linux")]
+        {
+            let fd = refresh_fd().unwrap();
+            let mut p = libc::pollfd {
+                fd,
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            // SAFETY: one valid pollfd.
+            assert_eq!(unsafe { libc::poll(&raw mut p, 1, 0) }, 1);
+        }
+        assert!(take_refresh_event());
+        assert!(!take_refresh_event());
+        #[cfg(target_os = "linux")]
+        {
+            let mut p = libc::pollfd {
+                fd: refresh_fd().unwrap(),
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            // SAFETY: one valid pollfd.
+            assert_eq!(unsafe { libc::poll(&raw mut p, 1, 0) }, 0);
+        }
+
+        // the loop is not waiting while held or disabled: nothing to wake
+        hold();
+        push_refresh_event();
+        assert!(!take_refresh_event());
+        release();
+        settings::set_string("PowerSaverMode", "disabled");
+        init();
+        push_refresh_event();
+        assert!(!take_refresh_event());
+        assert_eq!(HOOK_CALLS.load(Ordering::SeqCst), 1);
+        set_refresh_hook(None);
     }
 }
