@@ -482,7 +482,8 @@ impl SystemData {
     /// `writeExampleConfig(path)`.
     pub fn write_example_config(path: &str) {
         // ES writes through an std::ofstream and ignores failures
-        let _ = std::fs::write(path, EXAMPLE_CONFIG);
+        // (ES bug fixed: in place; replaced atomically here)
+        let _ = file_system_util::write_file_atomic(path, EXAMPLE_CONFIG.as_bytes());
 
         log::error!("Example config written!  Go read it at \"{path}\"!");
     }

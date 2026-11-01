@@ -346,7 +346,10 @@ fn write_mgl(dir: &Path, file: &Path, xml: &str) -> Result<()> {
             }
         }
     }
-    fs::write(file, xml).map_err(|e| MisterError::io(format!("write {}", file.display()), e))
+    // replaced atomically: Main_MiSTer never reads a half-written MGL
+    let path = file.to_string_lossy();
+    crate::core::utils::file_system_util::write_file_atomic(&path, xml.as_bytes())
+        .map_err(|e| MisterError::io(format!("write {}", file.display()), e))
 }
 
 /// [`Launcher::launch`] with the default settings.
@@ -487,6 +490,8 @@ mod tests {
              </mistergamedescription>\n"
         );
         assert!(!l.cfg.mgl_dir.join("Old.mgl").exists());
+        // written atomically: only the MGL is left
+        assert_eq!(fs::read_dir(&l.cfg.mgl_dir).unwrap().count(), 1);
 
         let arcade = spec(r#"<system><name>arcade</name><mister mode="direct"/></system>"#);
         let mra = t.path().join("fat/_Arcade/Pac.mra");

@@ -224,7 +224,9 @@ fn save_resource(
     ensure_scrapers_resources_dir();
 
     // std::ofstream: failures are ignored
-    let _ = std::fs::write(file_name, req.get_content());
+    // ES bug fixed: written in place, an interrupted write left a truncated
+    // resource that failed to load at every start; replaced atomically
+    let _ = file_system_util::write_file_atomic(file_name, req.get_content());
     load_resource(resource, resource_name, file_name);
     true
 }
