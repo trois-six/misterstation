@@ -946,10 +946,11 @@ fn toggle_game_in_collection_now(file: &FileDataRef) {
             adding = false;
             // if we found it, we need to remove it
             // remove from index
-            sys_data
-                .get_index()
-                .borrow_mut()
-                .remove_from_index(&collection_entry);
+            // ES bug fixed: ES removes the entry from the collection's index
+            // here, then the view deletes it, and its destructor removes it
+            // again: the counts of its genre, players... dropped by two, and
+            // keys still used by other games of the collection vanished from
+            // the filters. Only the deletion removes it now.
             // remove from bundle index as well, if needed
             if !Rc::ptr_eq(&system_view_to_update, &sys_data) {
                 system_view_to_update
@@ -997,7 +998,11 @@ fn toggle_game_in_collection_now(file: &FileDataRef) {
             source.metadata.borrow_mut().set("favorite", "true");
         } else {
             if need_double_press(get_press_count_in_duration()) {
-                // ES quirk: the file stays out of its system's filter index
+                // ES bug fixed: ES returns with the file taken out of its
+                // system's filter index (its genre, players... no longer
+                // listed, and the next press removes it again); it is put
+                // back first
+                source_system.get_index().borrow_mut().add_to_index(file);
                 return;
             }
             adding = false;
@@ -1083,7 +1088,10 @@ pub fn recreate_collection(sys_data: &SystemDataRef) {
     let sys_decl = with(|s| s.entry(kind, &name).decl);
     let root_folder = sys_data.get_root_folder().clone();
 
-    sys_data.get_index().borrow_mut().reset_index();
+    // (ES resets the index here; its resetIndex() cleared nothing, and
+    // the games removed below take themselves out of the index. Now that
+    // it clears, it runs after the removals, which would otherwise log a
+    // "Couldn't find entry in index!" per key and game.)
 
     let system_view_to_update = get_system_to_view(sys_data);
 
@@ -1101,6 +1109,8 @@ pub fn recreate_collection(sys_data: &SystemDataRef) {
             .borrow_mut()
             .remove(&first, false, false);
     }
+
+    sys_data.get_index().borrow_mut().reset_index();
 
     with(|s| {
         if let Some(data) = s.map_mut(kind).get_mut(&name) {
@@ -1429,10 +1439,14 @@ fn populate_random_collection_from_collections(
         // we can't add games from the random collection to the random collection
         if csd.decl.r#type != CollectionSystemType::AutoRandom {
             // collections might not be populated
-            // ES quirk: csd is a copy, the collection stays "not populated"
-            // in the map although its games were added
+            // ES bug fixed: ES populates its copy `csd`, so the collection
+            // stays "not populated" in the map although its games were
+            // added: it is not kept up to date, and populating it again
+            // when it is enabled indexes its games twice (and leaks the
+            // duplicates). The map entry is populated instead.
             if !csd.is_populated {
-                populate_auto_collection(&mut csd);
+                populate_entry(MapKind::Auto, key, false);
+                csd = with(|s| s.entry(MapKind::Auto, key));
             }
 
             if csd.is_populated {
@@ -1453,9 +1467,10 @@ fn populate_random_collection_from_collections(
     for key in &custom_keys {
         let mut csd = with(|s| s.entry(MapKind::Custom, key));
         // collections might not be populated
-        // ES quirk: populates a copy, as above
+        // ES bug fixed: populates the map entry, not a copy (as above)
         if !csd.is_populated {
-            populate_custom_collection(&mut csd);
+            populate_entry(MapKind::Custom, key, true);
+            csd = with(|s| s.entry(MapKind::Custom, key));
         }
 
         if csd.is_populated {

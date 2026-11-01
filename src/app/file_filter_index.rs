@@ -155,8 +155,11 @@ impl FileFilterIndex {
     /// `resetIndex()`.
     pub fn reset_index(&mut self) {
         self.clear_all_filters();
-        // ES quirk: clearIndex() takes the map by value and clears the
-        // copy: the indexes are never cleared.
+        // ES bug fixed: clearIndex() takes the map by value and clears the
+        // copy, so the indexes were never cleared: the "custom-collections"
+        // bundle, reset then refilled with importIndex() at each
+        // collection change, kept the keys of the collections taken out
+        // of it and counted the others again.
         for t in [
             GenreFilter,
             PlayerFilter,
@@ -166,7 +169,7 @@ impl FileFilterIndex {
             HiddenFilter,
             KidgameFilter,
         ] {
-            Self::clear_index(self.state(t).all_keys.clone());
+            Self::clear_index(&mut self.state_mut(t).all_keys);
         }
     }
 
@@ -565,9 +568,9 @@ impl FileFilterIndex {
         }
     }
 
-    /// `clearIndex(std::map<std::string, int> indexMap)`: clears its own
-    /// copy (see [`reset_index`](Self::reset_index)).
-    fn clear_index(mut index_map: BTreeMap<String, i32>) {
+    /// `clearIndex(std::map<std::string, int> indexMap)` (see
+    /// [`reset_index`](Self::reset_index)).
+    fn clear_index(index_map: &mut BTreeMap<String, i32>) {
         index_map.clear();
     }
 }
@@ -635,9 +638,11 @@ mod tests {
 
         a.set_filter(GenreFilter, &["RPG".to_owned()]);
         a.reset_index();
-        // ES quirk: filters cleared, indexes kept
+        // ES bug fixed: filters and indexes cleared
         assert!(!a.is_filtered());
-        assert_eq!(a.all_index_keys(GenreFilter)["RPG"], 3);
+        assert!(a.all_index_keys(GenreFilter).is_empty());
+        assert!(a.all_index_keys(KidgameFilter).is_empty());
+        a.import_index(&b);
 
         a.manage_index_entry(KidgameFilter, "TRUE".into(), true);
         assert!(!a.all_index_keys(KidgameFilter).contains_key("TRUE"));

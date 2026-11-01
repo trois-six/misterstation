@@ -9,6 +9,7 @@ use rand::SeedableRng;
 use rand::rngs::StdRng;
 
 use super::*;
+use crate::app::file_filter_index::FilterIndexType;
 use crate::app::views::gamelist::i_game_list_view::{IGameListView, IGameListViewRef};
 use crate::core::components::test_util;
 use crate::core::components::video_component::set_test_ticks;
@@ -599,6 +600,80 @@ fn custom_collections_round_trip() {
 }
 
 #[test]
+fn crlf_custom_collections_keep_their_games() {
+    let env = setup();
+    let _nes = env.system("nes", &["A.nes", "B.nes"]);
+    let dir = format!("{}/nes", env.roms);
+    env.collection_file(
+        "custom-mine.cfg",
+        &format!("{dir}/B.nes\r\n{dir}/A.nes\r\n"),
+    );
+    settings::set_string("CollectionSystemsCustom", "mine");
+    load_collection_systems(false);
+    // ES bug fixed: ES finds no game (the keys end with \r) and the next
+    // save empties the file
+    assert_eq!(names(&custom("mine").system), ["A", "B"]);
+}
+
+#[test]
+fn removing_a_custom_collection_entry_unindexes_it_once() {
+    let env = setup();
+    let nes = env.system("nes", &["A.nes", "B.nes"]);
+    for g in ["A.nes", "B.nes"] {
+        game(&nes, g).metadata.borrow_mut().set("genre", "Shooter");
+    }
+    let dir = format!("{}/nes", env.roms);
+    env.collection_file("custom-mine.cfg", &format!("{dir}/A.nes\n{dir}/B.nes\n"));
+    settings::set_string("CollectionSystemsCustom", "mine");
+    load_collection_systems(false);
+    let genres = || {
+        custom("mine")
+            .system
+            .get_index()
+            .borrow()
+            .all_index_keys(FilterIndexType::GenreFilter)
+            .clone()
+    };
+    assert_eq!(genres()["SHOOTER"], 2);
+    set_edit_mode("mine", true);
+    assert!(toggle_at(&game(&nes, "A.nes"), 10_000));
+    assert_eq!(names(&custom("mine").system), ["B"]);
+    // ES bug fixed: ES removes A twice, and B's genre disappears
+    assert_eq!(genres()["SHOOTER"], 1);
+}
+
+#[test]
+fn bundle_index_is_rebuilt_when_the_collections_change() {
+    let env = setup();
+    let nes = env.system("nes", &["A.nes"]);
+    game(&nes, "A.nes")
+        .metadata
+        .borrow_mut()
+        .set("genre", "Shooter");
+    let dir = format!("{}/nes", env.roms);
+    env.collection_file("custom-mine.cfg", &format!("{dir}/A.nes\n"));
+    settings::set_string("CollectionSystemsCustom", "mine");
+    load_collection_systems(false);
+    let genres = || {
+        get_custom_collections_bundle()
+            .unwrap()
+            .get_index()
+            .borrow()
+            .all_index_keys(FilterIndexType::GenreFilter)
+            .clone()
+    };
+    assert_eq!(genres()["SHOOTER"], 1);
+    update_systems_list();
+    // ES bug fixed: resetIndex() cleared nothing, the bundle counted the
+    // collection again at each update
+    assert_eq!(genres()["SHOOTER"], 1);
+    settings::set_string("CollectionSystemsCustom", "");
+    load_enabled_list_from_settings();
+    update_systems_list();
+    assert!(genres().is_empty());
+}
+
+#[test]
 fn custom_collection_with_a_theme_folder_or_unbundled_gets_its_own_system() {
     let env = setup();
     env.system("nes", &["A.nes"]);
@@ -642,14 +717,24 @@ fn favorites_double_press_timing() {
     let favorites = auto("favorites").system;
     let a = game(&nes, "A.nes");
     let b = game(&nes, "B.nes");
+    nes.get_index().borrow_mut().remove_from_index(&a);
     set_md(&a, "favorite", "true");
+    nes.get_index().borrow_mut().add_to_index(&a);
     refresh_collection_systems(&a);
     popups();
 
     // first press: only a warning
+    let favorite_keys = || {
+        nes.get_index()
+            .borrow()
+            .all_index_keys(FilterIndexType::FavoritesFilter)
+            .clone()
+    };
     assert!(toggle_at(&a, 100_000));
     assert_eq!(md(&a, "favorite"), "true");
     assert_eq!(popups(), ["Press again to remove from 'FAVORITES'"]);
+    // ES bug fixed: the game stays in its system's filter index
+    assert_eq!(favorite_keys().values().sum::<i32>(), 2);
     // second press within 1.5 s: removed
     assert!(toggle_at(&a, 100_500));
     assert_eq!(md(&a, "favorite"), "false");
@@ -728,8 +813,9 @@ fn random_collection_is_drawn_with_the_urng() {
     assert_eq!(first.len(), 4);
     assert_eq!(first.iter().filter(|n| n.starts_with('N')).count(), 1);
     assert_eq!(first.iter().filter(|n| n.starts_with('S')).count(), 3);
-    // ES quirk: the other collections were populated through copies
-    assert!(!auto("all").is_populated);
+    // ES bug fixed: the other collections are populated in the map (ES
+    // populates copies)
+    assert!(auto("all").is_populated);
     assert_eq!(
         auto("all").system.get_root_folder().get_children().len(),
         12
