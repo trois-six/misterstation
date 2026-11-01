@@ -163,6 +163,10 @@ Not reproduced (Batocera-only hard-coded folders): `wiiu`'s
   visible, any system is with `LoadEmptySystems`.
 * Batocera: a system that will be dropped as empty loads no theme (ES
   loaded one, then threw it away).
+* Not reproduced: Batocera skips the gamelist of a system whose scan found
+  nothing; ES's behavior is kept (the gamelist can list games the scan
+  skips, such as hidden files), at the cost of reading the gamelist of an
+  empty system that has one.
 * `get_random_system` draws only among visible-capable systems (not
   hidden, not grouped), Batocera's fix of a cursor jumping to a system
   absent from the carousel.

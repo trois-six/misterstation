@@ -179,7 +179,9 @@ pub fn hidden_systems() -> Vec<String> {
 /// `UIModeController::LoadEmptySystems()`: `LoadEmptySystems` in the Full
 /// UI mode.
 pub fn load_empty_systems() -> bool {
-    ui_mode_controller::is_ui_mode_full() && settings::get_bool("LoadEmptySystems")
+    // the setting first: off (the default), no UI mode controller is made
+    // on the loading threads
+    settings::get_bool("LoadEmptySystems") && ui_mode_controller::is_ui_mode_full()
 }
 
 /// Folders the scan never enters (Batocera's `excludedFolders`, besides
@@ -364,15 +366,14 @@ impl SystemData {
         if !parse_gamelist_only {
             self.populate_folder(root, 0, index_depth, None);
 
-            if !load_empty_systems() {
-                // With a depth limit, games may only be known from gamelist.xml : check after parsing it
-                if root.get_children().is_empty() && index_depth == 0 {
-                    return false;
-                }
-
-                if self.hidden.get() && !settings::get_bool("HiddenSystemsShowGames") {
-                    return false;
-                }
+            // Not reproduced: Batocera stops here when the scan found
+            // nothing, but ES adds the games the gamelist lists and the
+            // scan skips (hidden files), so the gamelist is still read.
+            if !load_empty_systems()
+                && self.hidden.get()
+                && !settings::get_bool("HiddenSystemsShowGames")
+            {
+                return false;
             }
         }
 
