@@ -387,12 +387,18 @@ impl UiThread {
         });
     }
 
-    /// `displayNotificationMessage(message, duration = -1)`: shows a toast;
-    /// a duration of 0 or less means 10 seconds (Batocera's default
-    /// `audio.display_titles_time`).
+    /// `displayNotificationMessage(message, duration = -1)`: shows a toast
+    /// for `duration` milliseconds; 0 or less means the
+    /// `audio.display_titles_time` setting (seconds), 10 s when it is not
+    /// within 3 to 120.
     pub fn display_notification_message(&self, message: &str, duration: i32) {
         let duration = if duration <= 0 {
-            DEFAULT_NOTIFICATION_DURATION
+            let seconds = super::settings::get_int("audio.display_titles_time");
+            if seconds <= 2 || seconds > 120 {
+                DEFAULT_NOTIFICATION_DURATION
+            } else {
+                seconds * 1000
+            }
         } else {
             duration
         };

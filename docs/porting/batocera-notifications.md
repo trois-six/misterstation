@@ -69,8 +69,8 @@ messages, new progress cards) is behind one mutex, like Batocera's
 ## Stacked toasts (A5)
 
 * `display_notification_message(message, duration)` works from any thread;
-  a duration of 0 or less is 10 s (Batocera's `audio.display_titles_time`
-  default). One toast is created per update, as in Batocera, but in the
+  a duration of 0 or less is the `audio.display_titles_time` setting in
+  seconds (10 s when not within 3 to 120). One toast is created per update, as in Batocera, but in the
   order they were posted (Batocera pops the newest first).
 * Toasts stack at the top center from 2 % of the screen height, spaced by
   that margin; a toast fading out slides the ones below it up with a cubic
@@ -161,7 +161,7 @@ result[^bato-loading].
   picture or the default one, the game's name at 83.5 %, the picture boxed
   in 71 % x 55 % around 50 % / 42 %, `gamesplash.xml` theming),
   `render_splash_screen(opacity, swap)` during the launch fade,
-  `close_splash_screen()` after it.
+  `close_splash_screen()` after it. Nothing is shown with `HideWindow`.
 * The default picture is ES's `:/splash.svg` (Batocera's `:/logo.png` is
   not bundled).
 * Not rendered (RetroPie's components lack them): the text glow, rounded

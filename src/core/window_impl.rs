@@ -588,8 +588,13 @@ pub fn render_loading_screen(text: &str, percent: f32, opacity: u8) {
 
 /// `Window::setCustomSplashScreen(imagePath, customText)`: the launch splash
 /// of a game (its picture, else the default one, and its name), shown by
-/// [`render_splash_screen`] until [`close_splash_screen`].
+/// [`render_splash_screen`] until [`close_splash_screen`]. Nothing with
+/// `HideWindow` (the frontend's window stays hidden while a game runs).
 pub fn set_custom_splash_screen(image_path: &str, custom_text: &str) {
+    if settings::get_bool("HideWindow") {
+        return;
+    }
+
     let image = if fs::exists(image_path) {
         image_path.to_owned()
     } else {
@@ -1327,6 +1332,32 @@ mod tests {
         render_splash_screen(1.0, false);
         renderer::swap_buffers();
         assert!(rec.0.borrow_mut().pop().unwrap().is_empty());
+
+        // no launch splash while the window hides during games
+        settings::set_bool("HideWindow", true);
+        set_custom_splash_screen("", "Sonic");
+        assert!(with(|w| w.splash.is_none()));
+        settings::set_bool("HideWindow", false);
+    }
+
+    #[test]
+    fn toast_durations_default_to_the_titles_time_setting() {
+        let _lock = test_util::settings_lock();
+        let durations = |setting: i32| {
+            settings::set_int("audio.display_titles_time", setting);
+            let ui = window::ui_thread();
+            ui.display_notification_message("a", 0);
+            ui.display_notification_message("b", -1);
+            ui.display_notification_message("c", 1500);
+            let posted = window::take_posted().unwrap();
+            posted.messages.iter().map(|m| m.1).collect::<Vec<_>>()
+        };
+        assert_eq!(durations(10), [10_000, 10_000, 1500]);
+        assert_eq!(durations(5), [5000, 5000, 1500]);
+        assert_eq!(durations(2), [10_000, 10_000, 1500]);
+        assert_eq!(durations(121), [10_000, 10_000, 1500]);
+        assert_eq!(durations(120), [120_000, 120_000, 1500]);
+        settings::set_int("audio.display_titles_time", 10);
     }
 
     #[test]
