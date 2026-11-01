@@ -9,12 +9,28 @@
 //! slow SD cards, and is also an ES quirk: a file created by other means
 //! after a negative answer is still reported missing.
 //!
+//! Batocera additions:
+//!
+//! * [`get_directory_files`] (`getDirectoryFiles`): a listing with the
+//!   type of each entry taken from `readdir` (no `stat` per entry).
+//! * Directory listing cache (Batocera's `FileCache` folder entries, V14):
+//!   [`warm_directory_cache`] lists a folder once and keeps the names of
+//!   its entries; [`exists`] then answers for any file of that folder
+//!   without a `stat` (an entry missing from the listing does not exist).
+//!   [`preload_file_system_cache`] warms the media folders of a ROM folder
+//!   on a short-lived thread when a system is focused. The listings are
+//!   kept current by [`remove_file`], [`create_directory`],
+//!   [`write_file_atomic`] and [`note_file_created`] (for files written by
+//!   other means). Nothing is listed or kept until a folder is warmed; RAM
+//!   is the entry names (about 50 to 100 bytes each).
+//!
 //! File names that are not valid UTF-8 are converted lossily (ES handles
 //! raw bytes); such entries cannot be opened again through these paths.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use crate::core::test_lock;
@@ -23,6 +39,15 @@ static HOME_PATH: Mutex<String> = Mutex::new(String::new());
 static EXE_PATH: Mutex<String> = Mutex::new(String::new());
 static PATH_EXISTS_INDEX: LazyLock<Mutex<HashMap<String, bool>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// The listed folders (generic path) and the names of their entries.
+static LISTINGS: LazyLock<Mutex<HashMap<String, HashSet<Box<str>>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Whether [`LISTINGS`] may hold anything (skips its lock in [`exists`]
+/// until a folder is warmed).
+static LISTINGS_USED: AtomicBool = AtomicBool::new(false);
+/// The ROM folders [`preload_file_system_cache`] was called for.
+static PRELOADED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -72,6 +97,155 @@ pub fn get_dir_content(path: &str, recursive: bool) -> Vec<String> {
 
     // return the content list
     content_list
+}
+
+/// `FileInfo` of Batocera's `getDirectoryFiles`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileInfo {
+    /// The generic path of the entry.
+    pub path: String,
+    /// The file name starts with `.`.
+    pub hidden: bool,
+    /// A folder, or a link to a folder.
+    pub directory: bool,
+    /// A symbolic link.
+    pub symlink: bool,
+}
+
+/// Batocera's `getDirectoryFiles`: every entry of the folder (except `.`
+/// and `..`), sorted byte-wise like [`get_dir_content`], with its type
+/// from `readdir` (`d_type`): no `stat` per entry, except for symbolic
+/// links (followed) and on file systems that do not report the type.
+/// A missing folder gives an empty list.
+pub fn get_directory_files(path: &str) -> Vec<FileInfo> {
+    let path = get_generic_path(path);
+    let mut content_list = Vec::new();
+
+    if let Ok(dir) = std::fs::read_dir(&path) {
+        for entry in dir.flatten() {
+            let name = entry.file_name();
+            let full_name = get_generic_path(&format!(
+                "{path}/{}",
+                String::from_utf8_lossy(name.as_bytes())
+            ));
+            let (directory, symlink) = match entry.file_type() {
+                Ok(t) if t.is_symlink() => (
+                    std::fs::metadata(&full_name).is_ok_and(|m| m.is_dir()),
+                    true,
+                ),
+                Ok(t) => (t.is_dir(), false),
+                Err(_) => (false, false),
+            };
+            content_list.push(FileInfo {
+                hidden: name.as_bytes().first() == Some(&b'.'),
+                path: full_name,
+                directory,
+                symlink,
+            });
+        }
+    }
+
+    content_list.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    content_list
+}
+
+/// V14: lists `path` once and keeps the names of its entries, so that
+/// [`exists`] answers for its files without a `stat`. Returns false when
+/// the folder cannot be listed (nothing is kept). Already listed: no I/O.
+pub fn warm_directory_cache(path: &str) -> bool {
+    let path = get_generic_path(path);
+    if lock(&LISTINGS).contains_key(&path) {
+        return true;
+    }
+
+    let Ok(dir) = std::fs::read_dir(&path) else {
+        return false;
+    };
+    let names: HashSet<Box<str>> = dir
+        .flatten()
+        .map(|e| String::from_utf8_lossy(e.file_name().as_bytes()).into())
+        .collect();
+
+    lock(&LISTINGS).entry(path).or_insert(names);
+    LISTINGS_USED.store(true, Ordering::Release);
+    true
+}
+
+/// Whether `path`'s folder is listed (see [`warm_directory_cache`]).
+pub fn is_directory_cached(path: &str) -> bool {
+    LISTINGS_USED.load(Ordering::Acquire) && lock(&LISTINGS).contains_key(&get_generic_path(path))
+}
+
+/// The answer of the listing of `path`'s folder, if it is listed.
+fn listed_exists(path: &str) -> Option<bool> {
+    if !LISTINGS_USED.load(Ordering::Acquire) {
+        return None;
+    }
+    let generic = get_generic_path(path);
+    let (parent, name) = generic.rsplit_once('/')?;
+    let parent = if parent.is_empty() { "/" } else { parent };
+    lock(&LISTINGS)
+        .get(parent)
+        .map(|names| names.contains(name))
+}
+
+/// Updates the listing of `path`'s folder, if it is listed.
+fn update_listing(path: &str, present: bool) {
+    if !LISTINGS_USED.load(Ordering::Acquire) {
+        return;
+    }
+    let generic = get_generic_path(path);
+    let Some((parent, name)) = generic.rsplit_once('/') else {
+        return;
+    };
+    let parent = if parent.is_empty() { "/" } else { parent };
+    if let Some(names) = lock(&LISTINGS).get_mut(parent) {
+        if present {
+            names.insert(name.into());
+        } else {
+            names.remove(name);
+        }
+    }
+}
+
+/// Records a file written without this module (downloads, renames...):
+/// [`exists`] reports it from now on.
+pub fn note_file_created(path: &str) {
+    lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), true);
+    update_listing(path, true);
+}
+
+/// Batocera's `FileSystemCache::reset`: forgets every listing (the
+/// [`exists`] answers of ES's cache are kept, as in ES).
+pub fn reset_directory_cache() {
+    lock(&LISTINGS).clear();
+    lock(&PRELOADED).clear();
+    LISTINGS_USED.store(false, Ordering::Release);
+}
+
+/// Batocera's `preloadFileSystemCache`: the first time it is called for a
+/// ROM folder (a system gets the focus), lists its `images`, `videos` and
+/// `manuals` folders on a short-lived background thread
+/// ([`warm_directory_cache`]). The caller checks `UseFileCache`.
+///
+/// Not done (no user yet): Batocera also lists the system's save folder
+/// for the save states.
+pub fn preload_file_system_cache(path: &str) {
+    if path.is_empty() || !lock(&PRELOADED).insert(path.to_owned()) {
+        return;
+    }
+
+    let dir = get_generic_path(path);
+    let spawned = std::thread::Builder::new()
+        .name("PreloadFileSystemCache".to_owned())
+        .spawn(move || {
+            for media in ["images", "videos", "manuals"] {
+                warm_directory_cache(&format!("{dir}/{media}"));
+            }
+        });
+    if let Err(e) = spawned {
+        log::warn!("preloadFileSystemCache: {e}");
+    }
 }
 
 /// `getPathList`: the non-empty components of the generic path.
@@ -577,6 +751,7 @@ pub fn remove_file(path: &str) -> bool {
     let removed = std::fs::remove_file(&generic).is_ok();
     if removed {
         lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), false);
+        update_listing(&generic, false);
     }
     removed
 }
@@ -597,6 +772,7 @@ pub fn create_directory(path: &str) -> bool {
     // try to create directory
     if mkdir(&generic) {
         lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), true);
+        update_listing(&generic, true);
         return true;
     }
 
@@ -612,6 +788,7 @@ pub fn create_directory(path: &str) -> bool {
     let created = mkdir(&generic);
     if created {
         lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), true);
+        update_listing(&generic, true);
     }
     created
 }
@@ -622,6 +799,11 @@ pub fn exists(path: &str) -> bool {
     // Fast path: return cached result without doing any I/O.
     if let Some(&cached) = lock(&PATH_EXISTS_INDEX).get(path) {
         return cached;
+    }
+
+    // Batocera: a file of a listed folder (not stored again)
+    if let Some(listed) = listed_exists(path) {
+        return listed;
     }
 
     // Slow path: stat outside the lock so a blocking NAS call on the
@@ -694,8 +876,20 @@ pub fn is_executable(path: &str) -> bool {
 /// permissions of an existing target are kept. When the directory refuses
 /// the temporary file or the rename (read-only folder holding a writable
 /// file, some network file systems), falls back to writing in place.
-/// Like ES's own writes, the [`exists`] cache is not updated.
+///
+/// The written file is recorded in the [`exists`] cache and in the listing
+/// of its folder (ES quirk fixed: a file that did not exist when first
+/// asked for stayed missing after ES wrote it, which Batocera's gamelists
+/// next to the ROMs would hit).
 pub fn write_file_atomic(path: &str, data: &[u8]) -> std::io::Result<()> {
+    let result = write_file_atomic_inner(path, data);
+    if result.is_ok() {
+        note_file_created(path);
+    }
+    result
+}
+
+fn write_file_atomic_inner(path: &str, data: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -1083,5 +1277,103 @@ mod tests {
         let exe = std::env::current_exe().unwrap();
         let expected = std::fs::canonicalize(exe).unwrap();
         assert_eq!(get_exe_path(), expected.parent().unwrap().to_str().unwrap());
+    }
+
+    #[test]
+    fn directory_files_carry_the_entry_types() {
+        let (_dir, base) = tmp();
+        std::fs::create_dir(format!("{base}/sub")).unwrap();
+        std::fs::write(format!("{base}/b.nes"), "").unwrap();
+        std::fs::write(format!("{base}/.hidden"), "").unwrap();
+        symlink(format!("{base}/sub"), format!("{base}/a_link")).unwrap();
+        symlink(format!("{base}/missing"), format!("{base}/dangling")).unwrap();
+
+        let files = get_directory_files(&base);
+        let summary: Vec<_> = files
+            .iter()
+            .map(|f| {
+                (
+                    f.path.strip_prefix(&base).unwrap().to_owned(),
+                    f.hidden,
+                    f.directory,
+                    f.symlink,
+                )
+            })
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("/.hidden".to_owned(), true, false, false),
+                ("/a_link".to_owned(), false, true, true),
+                ("/b.nes".to_owned(), false, false, false),
+                ("/dangling".to_owned(), false, false, true),
+                ("/sub".to_owned(), false, true, false),
+            ]
+        );
+        // same order as getDirContent
+        let paths: Vec<_> = files.iter().map(|f| f.path.clone()).collect();
+        assert_eq!(paths, get_dir_content(&base, false));
+        assert!(get_directory_files(&format!("{base}/none")).is_empty());
+    }
+
+    #[test]
+    fn listed_folders_answer_exists_without_stat() {
+        let _lock = crate::core::test_lock::lock();
+        reset_directory_cache();
+        let (_dir, base) = tmp();
+        let images = format!("{base}/images");
+        std::fs::create_dir(&images).unwrap();
+        std::fs::write(format!("{images}/mario.png"), "").unwrap();
+
+        assert!(!is_directory_cached(&images));
+        assert!(warm_directory_cache(&images));
+        assert!(is_directory_cached(&images));
+        assert!(!warm_directory_cache(&format!("{base}/videos")));
+
+        // a file created behind the cache's back is not seen: the listing
+        // answers, no stat is made
+        std::fs::write(format!("{images}/zelda.png"), "").unwrap();
+        assert!(exists(&format!("{images}/mario.png")));
+        assert!(!exists(&format!("{images}/zelda.png")));
+        assert!(!exists(&format!("{images}/metroid.png")));
+
+        // our own writes and removals keep it current
+        write_file_atomic(&format!("{images}/metroid.png"), b"x").unwrap();
+        assert!(exists(&format!("{images}/metroid.png")));
+        note_file_created(&format!("{images}/kirby.png"));
+        assert!(exists(&format!("{images}/kirby.png")));
+        assert!(remove_file(&format!("{images}/mario.png")));
+        assert!(!exists(&format!("{images}/mario.png")));
+        assert!(create_directory(&format!("{images}/sub")));
+        assert!(listed_exists(&format!("{images}/sub")).unwrap());
+
+        // a reset forgets the listings, not ES's cache
+        reset_directory_cache();
+        assert!(!is_directory_cached(&images));
+        assert_eq!(listed_exists(&format!("{images}/sub")), None);
+        assert!(exists(&format!("{images}/zelda.png")));
+    }
+
+    #[test]
+    fn preload_lists_the_media_folders_once() {
+        let _lock = crate::core::test_lock::lock();
+        reset_directory_cache();
+        let (_dir, base) = tmp();
+        for media in ["images", "videos", "manuals"] {
+            std::fs::create_dir(format!("{base}/{media}")).unwrap();
+        }
+        preload_file_system_cache(&base);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !["images", "videos", "manuals"]
+            .iter()
+            .all(|m| is_directory_cached(&format!("{base}/{m}")))
+        {
+            assert!(std::time::Instant::now() < deadline, "not preloaded");
+            std::thread::yield_now();
+        }
+        // a second call does nothing
+        assert!(!lock(&PRELOADED).insert(base.clone()));
+        preload_file_system_cache("");
+        reset_directory_cache();
     }
 }
