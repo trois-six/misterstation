@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Creation**: Added the [Batocera emulator and option menus notes](/porting/batocera-emulator-menus.md) and the [Batocera theme rendering notes](/porting/batocera-theme-rendering.md); [collections notes](/porting/app-collections.md): dynamic collections, theme `collections.info`, collection settings menu.
 * **Creation**: Added the [Batocera system view and view controller notes](/porting/batocera-views.md) (`TransitionStyle` defaults to `auto`, `StartupSystem` to `lastsystem`) and the [Batocera game list views notes](/porting/batocera-gamelist.md).
 * **Update**: [Main menu notes](/porting/app-guis-menu.md): Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features), costs and the main menu screen comparison.
 * **Update**: [Gamelist and scraper menus notes](/porting/app-guis-gamelist.md): Batocera's game menu, list options, filter dimensions and dynamic collection editor, metadata editor rows and media browsers, per-game and per-system options; the unset release date fix.
