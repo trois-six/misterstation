@@ -509,6 +509,7 @@ fn transfer(
         if std::fs::rename(temp_stream_path(output), output).is_err() {
             return Err(Failure::io("file rename failed"));
         }
+        crate::core::utils::file_system_util::note_file_created(output);
     }
 
     Ok(Reply {

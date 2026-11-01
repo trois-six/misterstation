@@ -200,7 +200,7 @@ fn parse_gamelist_file(system: &SystemDataRef, xmlpath: &str) {
 /// `setDirty`).
 fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bool) {
     let trust_gamelist = settings::get_bool("ParseGamelistOnly");
-    let allowed_extensions = system.get_extensions();
+    let env_data = system.get_system_env_data().clone();
     let relative_to = system.get_start_path();
 
     const TAG_LIST: [&str; 2] = ["game", "folder"];
@@ -218,7 +218,8 @@ fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bo
             }
 
             // Check whether the file's extension is allowed in the system
-            if i == 0 /*game*/ && !allowed_extensions.contains(&file_system_util::get_extension(&path))
+            // (Batocera: matched without case, like the scan)
+            if i == 0 /*game*/ && !env_data.is_valid_extension(&file_system_util::get_extension(&path))
             {
                 log::debug!("file {path} found in gamelist, but has unregistered extension");
                 continue;
@@ -407,6 +408,11 @@ pub fn update_gamelist(system: &SystemData) {
     for fit in &files {
         // do not touch if it wasn't changed anyway
         if !fit.metadata.borrow().was_changed() {
+            continue;
+        }
+        // a Batocera group system holds its child systems' games, which
+        // each child saves in its own gamelist
+        if !std::ptr::eq(Rc::as_ptr(&fit.get_system()), system) {
             continue;
         }
 

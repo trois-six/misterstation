@@ -215,6 +215,12 @@ pub fn note_file_created(path: &str) {
     update_listing(path, true);
 }
 
+/// Batocera's UPDATE GAMELISTS (`reloadAllGames`): forgets every cached
+/// [`exists`] answer, so files added or removed since are seen.
+pub fn reset_exists_cache() {
+    lock(&PATH_EXISTS_INDEX).clear();
+}
+
 /// Batocera's `FileSystemCache::reset`: forgets every listing (the
 /// [`exists`] answers of ES's cache are kept, as in ES).
 pub fn reset_directory_cache() {

@@ -1059,6 +1059,8 @@ impl ViewController {
         drop(old_views);
 
         // load themes, create gamelistviews and reset filters
+        // (Batocera: the systems share their parsed theme files)
+        let _theme_files = crate::core::theme_data::FileCacheScope::new();
         for (system, cursor) in &cursor_map {
             system.load_theme();
             system.get_index().borrow_mut().reset_filters();

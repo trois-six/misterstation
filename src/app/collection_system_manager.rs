@@ -503,8 +503,8 @@ pub(crate) mod deps {
     /// `SystemData::isCheevosSupported()` (H6). Stub: every system, so
     /// that the collection holds the games with a RetroAchievements id.
     #[cfg(not(test))]
-    pub fn is_cheevos_supported(_system: &SystemData) -> bool {
-        true
+    pub fn is_cheevos_supported(system: &SystemData) -> bool {
+        system.is_cheevos_supported()
     }
     #[cfg(test)]
     pub fn is_cheevos_supported(system: &SystemData) -> bool {
@@ -521,7 +521,7 @@ pub(crate) mod deps {
     /// (D32).
     #[cfg(not(test))]
     pub fn arcade_systems() -> Vec<(u16, &'static str, &'static str)> {
-        Vec::new()
+        crate::app::platform_id::ARCADE_SYSTEMS.to_vec()
     }
     #[cfg(test)]
     pub fn arcade_systems() -> Vec<(u16, &'static str, &'static str)> {
@@ -532,8 +532,13 @@ pub(crate) mod deps {
     /// `<hardware>`, `<release>` of `es_systems.cfg`). Wire to
     /// `crate::app::system_data`.
     #[cfg(not(test))]
-    pub fn system_metadata(_system: &SystemData) -> SystemMetadata {
-        SystemMetadata::default()
+    pub fn system_metadata(system: &SystemData) -> SystemMetadata {
+        let m = system.get_system_metadata_or_default();
+        SystemMetadata {
+            manufacturer: m.manufacturer,
+            hardware_type: m.hardware_type,
+            release_year: m.release_year,
+        }
     }
     #[cfg(test)]
     pub fn system_metadata(system: &SystemData) -> SystemMetadata {
@@ -550,7 +555,7 @@ pub(crate) mod deps {
     /// a manufacturer (D23). Wire to `crate::app::system_data`.
     #[cfg(not(test))]
     pub fn is_manufacturer_supported() -> bool {
-        false
+        crate::app::system_data::is_manufacturer_supported()
     }
     #[cfg(test)]
     pub fn is_manufacturer_supported() -> bool {
