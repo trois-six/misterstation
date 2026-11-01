@@ -3,25 +3,49 @@
 //! The standard menu window: a `:/frame.png` background, a title, a
 //! [`ComponentList`] of rows and an optional row of buttons, laid out in a
 //! 1x3 [`ComponentGrid`].
+//!
+//! # Settings-menu framework (Batocera, features A4, P9 and P10)
+//!
+//! For the new menus, on top of ES's menu:
+//!
+//! * row builders: [`MenuComponent::add_with_description`] (a label with a
+//!   description line, [`MultiLineMenuEntry`]), [`MenuComponent::add_entry`]
+//!   (a plain entry, optionally with a submenu arrow), group headers,
+//!   user data per row, removal and clearing of rows;
+//! * a subtitle under the title ([`MenuComponent::set_subtitle`]);
+//! * tabs between the title and the list ([`MenuComponent::new_tabbed`]):
+//!   the grid then has 4 rows (title, tabs, list, buttons) and LEFT/RIGHT
+//!   switch tabs while the list has the focus;
+//! * a maximum height ([`MenuComponent::set_max_height`]).
+//!
+//! A menu built as ES builds it keeps ES's grid, sizes and look: the tabs,
+//! the subtitle header and the description rows exist only in the menus
+//! that use them.
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::cell::{Cell, RefCell};
+use std::rc::{Rc, Weak};
 
 use super::button_component::ButtonComponent;
 use super::component_grid::ComponentGrid;
+use super::component_grid::grid_flags::{BORDER_BOTTOM, UpdateType};
 use super::component_list::{ComponentList, ComponentListRow};
+use super::component_tab::ComponentTab;
 use super::i_list::IListComponent;
 use super::image_component::ImageComponent;
+use super::menu_theme::menu_theme;
+use super::multi_line_menu_entry::MultiLineMenuEntry;
 use super::nine_patch_component::NinePatchComponent;
 use super::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
+use crate::core::input_config::{Input, InputConfig, InputType};
 use crate::core::math::{self, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{
     Alignment, DEFAULT_LINE_SPACING, Font, font_size_large, font_size_medium,
 };
 use crate::core::utils::string_util;
+use crate::core::window;
 
 const BUTTON_GRID_VERT_PADDING: i32 = 32;
 const BUTTON_GRID_HORIZ_PADDING: i32 = 10;
@@ -31,9 +55,72 @@ pub fn title_vert_padding() -> f32 {
     renderer::get_screen_height() as f32 * 0.0637
 }
 
+/// `TITLE_WITHSUB_VERT_PADDING` (Batocera): the title's padding when a
+/// subtitle follows.
+pub fn title_with_sub_vert_padding() -> f32 {
+    renderer::get_screen_height() as f32 * 0.05
+}
+
+/// `SUBTITLE_VERT_PADDING` (Batocera): the padding under a subtitle.
+pub fn subtitle_vert_padding() -> f32 {
+    renderer::get_screen_height() as f32 * 0.019
+}
+
 /// `Font::get(FONT_SIZE_MEDIUM)`.
 fn font_medium() -> Rc<Font> {
     Font::get(font_size_medium() as i32, Font::get_default_path())
+}
+
+/// The title and the subtitle under it (Batocera's `mHeaderGrid`), in the
+/// title's grid cell while the menu has a subtitle.
+struct MenuHeader {
+    base: GuiComponentBase,
+    title: Rc<RefCell<TextComponent>>,
+    subtitle: Rc<RefCell<TextComponent>>,
+}
+
+impl MenuHeader {
+    /// The title's part: its letter height and padding.
+    fn title_part_height(&self) -> f32 {
+        self.title
+            .borrow()
+            .get_font()
+            .map_or(0.0, |f| f.get_letter_height())
+            + title_with_sub_vert_padding()
+    }
+}
+
+impl GuiComponent for MenuHeader {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn on_size_changed(&mut self) {
+        let size = self.base.size();
+        let title_h = self.title_part_height();
+        {
+            let mut t = self.title.borrow_mut();
+            t.set_position(0.0, 0.0, 0.0);
+            t.set_size(size.x, title_h);
+        }
+        let mut s = self.subtitle.borrow_mut();
+        s.set_position(0.0, title_h, 0.0);
+        s.set_size(size.x, 0.0);
+    }
+}
+
+/// `std::function<void()>` of `setOnTabIndexChanged`.
+pub type TabIndexChangedCallback = Rc<dyn Fn()>;
+
+/// The tabs of a tabbed menu (Batocera's `mTabs`, `mTabIndex`,
+/// `mOnTabIndexChanged`).
+struct MenuTabs {
+    tabs: Rc<RefCell<ComponentTab>>,
+    tab_index: Rc<Cell<i32>>,
+    on_tab_index_changed: Rc<RefCell<Option<TabIndexChangedCallback>>>,
 }
 
 /// `class MenuComponent`.
@@ -47,6 +134,13 @@ pub struct MenuComponent {
     list: Rc<RefCell<ComponentList>>,
     button_grid: Option<Rc<RefCell<ComponentGrid>>>,
     buttons: Vec<Rc<RefCell<ButtonComponent>>>,
+
+    /// The title and subtitle, while there is a subtitle (Batocera).
+    header: Option<Rc<RefCell<MenuHeader>>>,
+    /// The tabs of a tabbed menu (Batocera).
+    tabs: Option<MenuTabs>,
+    /// `mMaxHeight` (Batocera): 0 = 75 % of the screen.
+    max_height: f32,
 }
 
 impl MenuComponent {
@@ -61,8 +155,26 @@ impl MenuComponent {
 
     /// `MenuComponent(window, title, titleFont)`.
     pub fn new_ex(title: &str, title_font: Rc<Font>) -> Self {
+        Self::build(title, title_font, false)
+    }
+
+    /// `MenuComponent(window, title, titleFont, subTitle, tabbedUI = true)`
+    /// (Batocera): a menu with a row of tabs between its title and its
+    /// list (see [`add_tab`](Self::add_tab)).
+    pub fn new_tabbed(title: &str) -> Self {
+        Self::build(
+            title,
+            Font::get(font_size_large() as i32, Font::get_default_path()),
+            true,
+        )
+    }
+
+    fn build(title: &str, title_font: Rc<Font>, tabbed: bool) -> Self {
         let background = gui_component::make(NinePatchComponent::new(""));
-        let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 3)));
+        let grid = gui_component::make(ComponentGrid::new(Vec2i::new(
+            1,
+            if tabbed { 4 } else { 3 },
+        )));
 
         let mut base = GuiComponentBase::new();
         base.add_child(background.clone());
@@ -81,6 +193,47 @@ impl MenuComponent {
         // set up list which will never change (externally, anyway)
         let list = ComponentList::new();
 
+        let tabs = tabbed.then(|| {
+            // Tabs
+            let tabs = gui_component::make(ComponentTab::new());
+            let tab_index = Rc::new(Cell::new(0));
+            let on_tab_index_changed: Rc<RefCell<Option<TabIndexChangedCallback>>> =
+                Rc::new(RefCell::new(None));
+
+            // The tabs call back while they handle the input, the menu
+            // (and the GUI owning it) borrowed up the stack: the menu's
+            // callback runs right after the event (`window::defer`), when
+            // it can rebuild the menu.
+            let weak: Weak<RefCell<ComponentTab>> = Rc::downgrade(&tabs);
+            let index = tab_index.clone();
+            let callback = on_tab_index_changed.clone();
+            tabs.borrow_mut()
+                .set_cursor_changed_callback(Some(Rc::new(move |_state| {
+                    let weak = weak.clone();
+                    let index = index.clone();
+                    let callback = callback.clone();
+                    window::defer(move || {
+                        let Some(tabs) = weak.upgrade() else {
+                            return;
+                        };
+                        let idx = tabs.borrow().get_cursor_id();
+                        if index.get() != idx {
+                            index.set(idx);
+                            // OnTabChanged(idx)
+                            let cb = callback.borrow().clone();
+                            if let Some(cb) = cb {
+                                cb();
+                            }
+                        }
+                    });
+                })));
+            MenuTabs {
+                tabs,
+                tab_index,
+                on_tab_index_changed,
+            }
+        });
+
         let mut menu = Self {
             base,
             background,
@@ -89,6 +242,9 @@ impl MenuComponent {
             list,
             button_grid: None,
             buttons: Vec::new(),
+            header: None,
+            tabs,
+            max_height: 0.0,
         };
 
         menu.set_title(title, title_font);
@@ -96,15 +252,38 @@ impl MenuComponent {
             .borrow_mut()
             .set_entry(menu.title.clone(), Vec2i::new(0, 0), false, true);
 
+        if let Some(tabs) = &menu.tabs {
+            menu.grid.borrow_mut().set_entry_ex(
+                tabs.tabs.clone(),
+                Vec2i::new(0, 1),
+                false,
+                true,
+                Vec2i::new(1, 1),
+                BORDER_BOTTOM,
+                UpdateType::Always,
+            );
+        }
+
+        let list_row = menu.list_row();
         menu.grid
             .borrow_mut()
-            .set_entry(menu.list.clone(), Vec2i::new(0, 1), true, true);
+            .set_entry(menu.list.clone(), Vec2i::new(0, list_row), true, true);
 
         menu.update_grid();
         menu.update_size();
 
         menu.grid.borrow_mut().reset_cursor();
         menu
+    }
+
+    /// The grid row of the list: 1, or 2 below the tabs.
+    fn list_row(&self) -> i32 {
+        if self.tabs.is_some() { 2 } else { 1 }
+    }
+
+    /// The grid row of the buttons: 2, or 3 below the tabs.
+    fn button_row(&self) -> i32 {
+        self.list_row() + 1
     }
 
     /// `setTitle`.
@@ -114,13 +293,111 @@ impl MenuComponent {
         t.set_font(Some(font));
     }
 
+    /// `setSubTitle` (Batocera): a line (or more) of small text under the
+    /// title, e.g. the folder a file browser shows; empty removes it.
+    ///
+    /// Lean: the subtitle is laid out at the menu's width (Batocera
+    /// measures it at 88 % of the screen width, wider than the menu, and
+    /// cuts what then does not fit).
+    pub fn set_subtitle(&mut self, text: &str) {
+        if text.is_empty() {
+            if let Some(header) = self.header.take() {
+                let header_ref: ComponentRef = header.clone();
+                self.grid.borrow_mut().remove_entry(&header_ref);
+                let title: ComponentRef = self.title.clone();
+                header.borrow_mut().base.remove_child(&title);
+                self.grid
+                    .borrow_mut()
+                    .set_entry(self.title.clone(), Vec2i::new(0, 0), false, true);
+                self.update_size();
+            }
+            return;
+        }
+
+        if self.header.is_none() {
+            let theme = menu_theme();
+            let subtitle = gui_component::make(TextComponent::with_text(
+                "",
+                theme.text_small_font(),
+                theme.text_small_color,
+                Alignment::Center,
+            ));
+            {
+                let mut s = subtitle.borrow_mut();
+                s.set_vertical_alignment(Alignment::Top);
+                s.set_line_spacing(1.1);
+            }
+
+            let title: ComponentRef = self.title.clone();
+            self.grid.borrow_mut().remove_entry(&title);
+
+            let mut header = MenuHeader {
+                base: GuiComponentBase::new(),
+                title: self.title.clone(),
+                subtitle: subtitle.clone(),
+            };
+            header.base.add_child(self.title.clone());
+            header.base.add_child(subtitle);
+            let header = gui_component::make(header);
+            self.grid
+                .borrow_mut()
+                .set_entry(header.clone(), Vec2i::new(0, 0), false, true);
+            self.header = Some(header);
+        }
+
+        let width = self.menu_width();
+        if let Some(header) = &self.header {
+            let header = header.borrow();
+            let mut s = header.subtitle.borrow_mut();
+            s.set_text(text);
+            s.set_size(width, 0.0);
+        }
+
+        self.update_size();
+    }
+
+    /// The subtitle's text, if there is one.
+    pub fn subtitle(&self) -> Option<String> {
+        self.header
+            .as_ref()
+            .map(|h| h.borrow().subtitle.borrow().text().to_owned())
+    }
+
     /// `TITLE_HEIGHT`.
     fn title_height(&self) -> f32 {
-        self.title
+        let letter_height = self
+            .title
             .borrow()
             .get_font()
-            .map_or(0.0, |f| f.get_letter_height())
-            + title_vert_padding()
+            .map_or(0.0, |f| f.get_letter_height());
+        match &self.header {
+            None => letter_height + title_vert_padding(),
+            Some(header) => {
+                letter_height
+                    + title_with_sub_vert_padding()
+                    + header.borrow().subtitle.borrow().get_size().y
+                    + subtitle_vert_padding()
+            }
+        }
+    }
+
+    /// `getTitleHeight` (Batocera).
+    pub fn get_title_height(&self) -> f32 {
+        self.title_height()
+    }
+
+    /// The height of the tab row: two title letters, when there are tabs.
+    fn tabs_height(&self) -> f32 {
+        match &self.tabs {
+            Some(t) if t.tabs.borrow().size() != 0 => {
+                self.title
+                    .borrow()
+                    .get_font()
+                    .map_or(0.0, |f| f.get_letter_height())
+                    * 2.0
+            }
+            _ => 0.0,
+        }
     }
 
     /// `getButtonGridHeight`.
@@ -133,13 +410,25 @@ impl MenuComponent {
         }
     }
 
+    /// The menu width: `min(screen height, 90 % of the screen width)`.
+    fn menu_width(&self) -> f32 {
+        (renderer::get_screen_height()).min((renderer::get_screen_width() as f32 * 0.90) as i32)
+            as f32
+    }
+
     /// `updateSize`.
-    fn update_size(&mut self) {
-        let max_height = renderer::get_screen_height() as f32 * 0.75;
+    pub fn update_size(&mut self) {
+        let max_height = if self.max_height <= 0.0 {
+            renderer::get_screen_height() as f32 * 0.75
+        } else {
+            self.max_height
+        };
         let mut height = self.title_height()
             + self.list.borrow().get_total_row_height()
             + self.get_button_grid_height()
             + 2.0;
+        // (Batocera) the tab row
+        height += self.tabs_height();
         if height > max_height {
             height = self.title_height() + self.get_button_grid_height();
             let list = self.list.borrow();
@@ -155,15 +444,45 @@ impl MenuComponent {
             }
         }
 
-        let width = (renderer::get_screen_height())
-            .min((renderer::get_screen_width() as f32 * 0.90) as i32) as f32;
+        let width = self.menu_width();
         self.set_size(width, height);
+    }
+
+    /// `setMaxHeight` (Batocera).
+    pub fn set_max_height(&mut self, max_height: f32) {
+        if self.max_height == max_height {
+            return;
+        }
+
+        self.max_height = max_height;
+        self.update_size();
     }
 
     /// `addRow(row, setCursorHere = false)`.
     pub fn add_row(&mut self, row: &ComponentListRow, set_cursor_here: bool) {
         self.list.borrow_mut().add_row(row, set_cursor_here);
         self.update_size();
+    }
+
+    /// `addRow(row, setCursorHere, doUpdateSize, userData)` (Batocera).
+    ///
+    /// Lean: without `do_update_size`, the row is not laid out either
+    /// (Batocera lays out each row, summing the heights of the rows above
+    /// it: quadratic in a long file list); the size the caller sets next
+    /// lays out the whole list once.
+    pub fn add_row_ex(
+        &mut self,
+        row: &ComponentListRow,
+        set_cursor_here: bool,
+        do_update_size: bool,
+        user_data: &str,
+    ) {
+        self.list
+            .borrow_mut()
+            .add_row_ex(row, set_cursor_here, do_update_size, user_data);
+        if do_update_size {
+            self.update_size();
+        }
     }
 
     /// `addWithLabel(label, comp, setCursorHere = false,
@@ -190,6 +509,167 @@ impl MenuComponent {
         self.add_row(&row, set_cursor_here);
     }
 
+    /// `addWithLabel(label, comp, func, iconName, setCursorHere)`
+    /// (Batocera): the component is optional, and A on the row runs
+    /// `func`.
+    pub fn add_with_label_func(
+        &mut self,
+        label: &str,
+        comp: Option<ComponentRef>,
+        func: Option<Rc<dyn Fn()>>,
+        set_cursor_here: bool,
+    ) {
+        self.add_with_description(label, "", comp, func, set_cursor_here, false, "", true);
+    }
+
+    /// `addWithDescription(label, description, comp, func, iconName,
+    /// setCursorHere, multiLine, userData, doUpdateSize)` (Batocera): the
+    /// uppercase label, with `description` under it when not empty
+    /// ([`MultiLineMenuEntry`]), then `comp`; A on the row runs `func`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_with_description(
+        &mut self,
+        label: &str,
+        description: &str,
+        comp: Option<ComponentRef>,
+        func: Option<Rc<dyn Fn()>>,
+        set_cursor_here: bool,
+        multi_line: bool,
+        user_data: &str,
+        do_update_size: bool,
+    ) {
+        let theme = menu_theme();
+
+        let mut row = ComponentListRow::new();
+
+        if !description.is_empty() {
+            // Lean: Batocera updates every row of the list each frame
+            // (`UPDATE_ALWAYS`) for the scrolling description, which only
+            // scrolls on the selected row, the one ES updates.
+            row.add_element(
+                gui_component::make(MultiLineMenuEntry::new(
+                    &string_util::to_upper(label),
+                    description,
+                    multi_line,
+                )),
+                true,
+                true,
+            );
+            // the entry is not the rightmost element: it learns that its
+            // row is selected like every element does in Batocera
+            row.focus_all_elements = true;
+        } else {
+            row.add_element(
+                gui_component::make(TextComponent::with_text(
+                    &string_util::to_upper(label),
+                    theme.text_font(),
+                    theme.text_color,
+                    Alignment::Left,
+                )),
+                true,
+                true,
+            );
+        }
+
+        if let Some(comp) = comp {
+            row.add_element(comp, false, true);
+        }
+
+        if let Some(func) = func {
+            row.make_accept_input_handler(move || func());
+        }
+
+        self.add_row_ex(&row, set_cursor_here, do_update_size, user_data);
+    }
+
+    /// `addEntry(name, add_arrow, func, iconName, setCursorHere,
+    /// onButtonRelease, userData, doUpdateSize)` (Batocera): an entry
+    /// (not uppercased), with a submenu arrow when `add_arrow`; A (or its
+    /// release) runs `func`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_entry(
+        &mut self,
+        name: &str,
+        add_arrow: bool,
+        func: Option<Rc<dyn Fn()>>,
+        set_cursor_here: bool,
+        on_button_release: bool,
+        user_data: &str,
+        do_update_size: bool,
+    ) {
+        let theme = menu_theme();
+
+        // populate the list
+        let mut row = ComponentListRow::new();
+
+        row.add_element(
+            gui_component::make(TextComponent::with_text(
+                name,
+                theme.text_font(),
+                theme.text_color,
+                Alignment::Left,
+            )),
+            true,
+            true,
+        );
+
+        if add_arrow {
+            row.add_element(make_arrow(), false, true);
+        }
+
+        if let Some(func) = func {
+            row.make_accept_input_handler_ex(move || func(), on_button_release);
+        }
+
+        self.add_row_ex(&row, set_cursor_here, do_update_size, user_data);
+    }
+
+    /// `addGroup(label, forceVisible = false, doUpdateSize = true)`
+    /// (Batocera).
+    pub fn add_group(&mut self, label: &str, force_visible: bool, do_update_size: bool) {
+        self.list.borrow_mut().add_group(label, force_visible);
+        if do_update_size {
+            self.update_size();
+        }
+    }
+
+    /// `removeLastRowIfGroup(doUpdateSize = true)` (Batocera).
+    pub fn remove_last_row_if_group(&mut self, do_update_size: bool) {
+        self.list.borrow_mut().remove_last_row_if_group();
+        if do_update_size {
+            self.update_size();
+        }
+    }
+
+    /// `removeEntry(userData, doUpdateSize = true)` (Batocera).
+    pub fn remove_entry(&mut self, user_data: &str, do_update_size: bool) {
+        self.list.borrow_mut().remove_row(user_data);
+        if do_update_size {
+            self.update_size();
+        }
+    }
+
+    /// `clear` (Batocera): removes every row (the size is kept until the
+    /// next `updateSize`).
+    pub fn clear(&mut self) {
+        self.list.borrow_mut().clear_rows();
+    }
+
+    /// `size` (Batocera): the number of rows.
+    pub fn size(&self) -> i32 {
+        self.list.borrow().size()
+    }
+
+    /// `getCursorIndex` (Batocera).
+    pub fn get_cursor_index(&self) -> i32 {
+        self.list.borrow().get_cursor_id()
+    }
+
+    /// `getSelected` (Batocera): the user data of the selected row.
+    pub fn get_selected(&self) -> String {
+        self.list.borrow().get_selected_user_data()
+    }
+
     /// `addButton`.
     pub fn add_button(&mut self, name: &str, help_text: &str, callback: impl Fn() + 'static) {
         self.buttons.push(gui_component::make(ButtonComponent::new(
@@ -197,6 +677,13 @@ impl MenuComponent {
             help_text,
             Some(Rc::new(callback)),
         )));
+        self.update_grid();
+        self.update_size();
+    }
+
+    /// `clearButtons` (Batocera).
+    pub fn clear_buttons(&mut self) {
+        self.buttons.clear();
         self.update_grid();
         self.update_size();
     }
@@ -212,9 +699,10 @@ impl MenuComponent {
 
         if !self.buttons.is_empty() {
             let button_grid = make_button_grid(&self.buttons);
+            let row = self.button_row();
             self.grid
                 .borrow_mut()
-                .set_entry(button_grid.clone(), Vec2i::new(0, 2), true, false);
+                .set_entry(button_grid.clone(), Vec2i::new(0, row), true, false);
             self.button_grid = Some(button_grid);
         }
     }
@@ -225,13 +713,59 @@ impl MenuComponent {
         self.grid.borrow_mut().set_cursor_to(&list);
     }
 
-    /// `setCursorToButtons`.
+    /// `setCursorToButtons` (Batocera: nothing without buttons).
     pub fn set_cursor_to_buttons(&mut self) {
-        let button_grid: ComponentRef = self
-            .button_grid
-            .clone()
-            .expect("setCursorToButtons without buttons");
+        let Some(button_grid) = self.button_grid.clone() else {
+            return;
+        };
+        let button_grid: ComponentRef = button_grid;
         self.grid.borrow_mut().set_cursor_to(&button_grid);
+    }
+
+    /// `isCursorToButtons` (Batocera).
+    pub fn is_cursor_to_buttons(&self) -> bool {
+        let Some(button_grid) = &self.button_grid else {
+            return false;
+        };
+        let button_grid: ComponentRef = button_grid.clone();
+        self.grid
+            .borrow()
+            .get_selected_component()
+            .is_some_and(|c| Rc::ptr_eq(&c, &button_grid))
+    }
+
+    /// `addTab(label, value = "", setCursorHere = false)` (Batocera): only
+    /// in a tabbed menu.
+    pub fn add_tab(&mut self, label: &str, value: &str, set_cursor_here: bool) {
+        let Some(tabs) = &self.tabs else {
+            return;
+        };
+        let was_empty = tabs.tabs.borrow().size() == 0;
+        tabs.tabs
+            .borrow_mut()
+            .add_tab(label, value, set_cursor_here);
+        if was_empty {
+            // the tab row appears
+            self.update_size();
+        }
+    }
+
+    /// `setOnTabIndexChanged` (Batocera): `callback` runs after the event
+    /// that changed the tab.
+    pub fn set_on_tab_index_changed(&mut self, callback: Option<TabIndexChangedCallback>) {
+        if let Some(tabs) = &self.tabs {
+            *tabs.on_tab_index_changed.borrow_mut() = callback;
+        }
+    }
+
+    /// `getTabIndex` (Batocera).
+    pub fn get_tab_index(&self) -> i32 {
+        self.tabs.as_ref().map_or(0, |t| t.tab_index.get())
+    }
+
+    /// `mTabs`.
+    pub fn tabs(&self) -> Option<&Rc<RefCell<ComponentTab>>> {
+        self.tabs.as_ref().map(|t| &t.tabs)
     }
 
     /// `mList`.
@@ -282,11 +816,50 @@ impl GuiComponent for MenuComponent {
         // update grid row/col sizes
         let title_height = self.title_height();
         let button_grid_height = self.get_button_grid_height();
+        let tabs_height = self.tabs_height();
+        let button_row = self.button_row();
         let mut grid = self.grid.borrow_mut();
         grid.set_row_height_perc(0, title_height / size.y, true);
-        grid.set_row_height_perc(2, button_grid_height / size.y, true);
+        if self.tabs.is_some() {
+            // (Batocera) a hairline row while there are no tabs
+            let h = if tabs_height > 0.0 {
+                tabs_height
+            } else {
+                0.00001
+            };
+            grid.set_row_height_perc(1, h / size.y, true);
+        }
+        grid.set_row_height_perc(button_row, button_grid_height / size.y, true);
 
         grid.set_size_v(size);
+    }
+
+    /// `input` (Batocera): LEFT/RIGHT switch tabs, unless the buttons have
+    /// the focus. ES's menus have no tabs: `GuiComponent::input`.
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if let Some(tabs) = &self.tabs {
+            let has_tabs = tabs.tabs.borrow().size() != 0;
+            if has_tabs
+                && !self.is_cursor_to_buttons()
+                && (config.is_mapped_like("left", input) || config.is_mapped_like("right", input))
+            {
+                let ret = tabs.tabs.borrow_mut().input(config, input);
+
+                if input.r#type != InputType::Hat || input.value != 0 {
+                    return ret;
+                }
+
+                // continue processing if the HAT value was reset to 0
+            }
+        }
+
+        // GuiComponent::input
+        for c in &self.base.children {
+            if c.borrow_mut().input(config, input) {
+                return true;
+            }
+        }
+        false
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
@@ -448,5 +1021,222 @@ mod tests {
             a.borrow().get_size().y,
             math::round(font_medium().get_letter_height())
         );
+    }
+
+    fn keyboard() -> InputConfig {
+        use crate::core::backend::keycodes::{
+            SDLK_DOWN, SDLK_LEFT, SDLK_RETURN, SDLK_RIGHT, SDLK_UP,
+        };
+        use crate::core::input_config::DEVICE_KEYBOARD;
+        let c = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
+        for (name, id) in [
+            ("left", SDLK_LEFT),
+            ("right", SDLK_RIGHT),
+            ("up", SDLK_UP),
+            ("down", SDLK_DOWN),
+            ("a", SDLK_RETURN),
+        ] {
+            c.map_input(
+                name,
+                Input::new(DEVICE_KEYBOARD, InputType::Key, id, 1, true),
+            );
+        }
+        c
+    }
+
+    fn press(m: &mut MenuComponent, cfg: &InputConfig, id: i32) -> bool {
+        use crate::core::input_config::DEVICE_KEYBOARD;
+        let ret = m.input(
+            cfg,
+            Input::new(DEVICE_KEYBOARD, InputType::Key, id, 1, true),
+        );
+        m.input(
+            cfg,
+            Input::new(DEVICE_KEYBOARD, InputType::Key, id, 0, true),
+        );
+        ret
+    }
+
+    #[test]
+    fn description_rows_entries_and_user_data() {
+        use crate::core::components::component_list::ComponentListElement;
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let mut m = MenuComponent::new("settings");
+        let pressed = Rc::new(Cell::new(0));
+        let p = pressed.clone();
+        m.add_with_description(
+            "audio",
+            "the volume of the music",
+            Some(gui_component::make(BasicComponent::default())),
+            Some(Rc::new(move || p.set(p.get() + 1))),
+            false,
+            false,
+            "audio-row",
+            true,
+        );
+        m.add_entry("Submenu", true, None, false, false, "sub", true);
+        m.add_with_label_func("plain", None, None, true);
+
+        let list = m.list().clone();
+        let l = list.borrow();
+        assert_eq!(l.size(), 3);
+        let row: Vec<ComponentListElement> = l.ilist().entries[0].data.elements.clone();
+        {
+            let entry = row[0].component.borrow();
+            let entry = entry.as_any().downcast_ref::<MultiLineMenuEntry>().unwrap();
+            assert_eq!(entry.get_text(), "AUDIO");
+            assert_eq!(entry.get_description(), "the volume of the music");
+        }
+        assert!(l.ilist().entries[0].data.focus_all_elements);
+        assert!(l.ilist().entries[0].data.input_handler.is_some());
+        // the entry's label is not uppercased; the arrow follows it
+        let row = &l.ilist().entries[1].data;
+        let text = row.elements[0].component.borrow();
+        assert_eq!(
+            text.as_any()
+                .downcast_ref::<TextComponent>()
+                .unwrap()
+                .text(),
+            "Submenu"
+        );
+        assert!(
+            row.elements[1]
+                .component
+                .borrow()
+                .as_any()
+                .is::<ImageComponent>()
+        );
+        // a label without component: a single resizable text
+        assert_eq!(l.ilist().entries[2].data.elements.len(), 1);
+        drop(text);
+        drop(l);
+
+        // set_cursor_here on the last row; user data of the selected row
+        assert_eq!(m.get_cursor_index(), 2);
+        assert_eq!(m.get_selected(), "");
+        list.borrow_mut().set_cursor_to_row(0, false);
+        assert_eq!(m.get_selected(), "audio-row");
+        assert_eq!(m.size(), 3);
+
+        // the menu grows with its rows
+        let h = m.get_size().y;
+        m.remove_entry("sub", true);
+        assert!(m.get_size().y < h);
+        m.clear();
+        assert_eq!(m.size(), 0);
+    }
+
+    #[test]
+    fn max_height() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let mut m = MenuComponent::new("menu");
+        for _ in 0..20 {
+            m.add_row(&row(50.0), false);
+        }
+        let title_h = m.title_height();
+        let button_h = font_medium().get_height(1.5) + 32.0;
+        m.set_max_height(300.0);
+        let mut expected = title_h + button_h;
+        while expected + 50.0 < 300.0 {
+            expected += 50.0;
+        }
+        assert_eq!(m.get_size().y, expected);
+    }
+
+    #[test]
+    fn a_subtitle_goes_under_the_title() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let mut m = MenuComponent::new("file browser");
+        let es_title_h = m.title_height();
+        let es_size = m.get_size();
+
+        m.set_subtitle("/media/fat/games");
+        assert_eq!(m.subtitle().as_deref(), Some("/media/fat/games"));
+        let letter = m.title().borrow().get_font().unwrap().get_letter_height();
+        let small = menu_theme().text_small_font();
+        let sub_h = small.size_text("/media/fat/games", 1.1).y;
+        let expected = letter + 720.0 * 0.05 + sub_h + 720.0 * 0.019;
+        assert!((m.title_height() - expected).abs() < 1e-3);
+        assert!((m.grid().borrow().get_row_height(0) - expected).abs() < 1e-3);
+        // the title keeps its text, now in the header
+        assert_eq!(m.title().borrow().text(), "FILE BROWSER");
+        assert!((m.title().borrow().get_size().y - (letter + 720.0 * 0.05)).abs() < 1e-3);
+
+        // removed: ES's title again
+        m.set_subtitle("");
+        assert_eq!(m.subtitle(), None);
+        assert_eq!(m.title_height(), es_title_h);
+        assert_eq!(m.get_size(), es_size);
+    }
+
+    #[test]
+    fn tabs_switch_with_left_right_after_the_event() {
+        use crate::core::backend::keycodes::{SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT};
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let cfg = keyboard();
+        let mut m = MenuComponent::new_tabbed("scraper");
+        assert_eq!(m.grid().borrow().grid_size(), Vec2i::new(1, 4));
+        let no_tabs_h = m.get_size().y;
+        // no tab yet: a hairline row
+        assert!(m.grid().borrow().get_row_height(1) < 0.01);
+
+        m.add_tab("SCRAPE", "", false);
+        m.add_tab("OPTIONS", "", false);
+        m.add_tab("ACCOUNTS", "", false);
+        let letter = m.title().borrow().get_font().unwrap().get_letter_height();
+        assert!((m.get_size().y - (no_tabs_h + letter * 2.0)).abs() < 1e-3);
+        assert!((m.grid().borrow().get_row_height(1) - letter * 2.0).abs() < 1e-3);
+        m.add_row(&row(40.0), false);
+        m.add_row(&row(40.0), false);
+
+        let changes = Rc::new(Cell::new(0));
+        let c = changes.clone();
+        m.set_on_tab_index_changed(Some(Rc::new(move || c.set(c.get() + 1))));
+        assert_eq!(m.get_tab_index(), 0);
+
+        assert!(press(&mut m, &cfg, SDLK_RIGHT));
+        // the callback waits for the end of the event
+        assert_eq!(changes.get(), 0);
+        window::flush_deferred();
+        assert_eq!((changes.get(), m.get_tab_index()), (1, 1));
+        press(&mut m, &cfg, SDLK_RIGHT);
+        press(&mut m, &cfg, SDLK_RIGHT);
+        window::flush_deferred();
+        assert_eq!((changes.get(), m.get_tab_index()), (2, 2));
+        press(&mut m, &cfg, SDLK_LEFT);
+        window::flush_deferred();
+        assert_eq!(m.get_tab_index(), 1);
+        assert_eq!(m.tabs().unwrap().borrow().get_selected(), "OPTIONS");
+
+        // up/down still move in the list
+        press(&mut m, &cfg, SDLK_DOWN);
+        assert_eq!(m.get_cursor_index(), 1);
+
+        // with the focus on the buttons, left/right are theirs
+        m.add_button("back", "go back", || {});
+        m.set_cursor_to_buttons();
+        assert!(m.is_cursor_to_buttons());
+        press(&mut m, &cfg, SDLK_LEFT);
+        window::flush_deferred();
+        assert_eq!(m.get_tab_index(), 1);
+    }
+
+    #[test]
+    fn es_menus_have_no_tabs() {
+        use crate::core::backend::keycodes::SDLK_RIGHT;
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let cfg = keyboard();
+        let mut m = MenuComponent::new("main menu");
+        assert_eq!(m.grid().borrow().grid_size(), Vec2i::new(1, 3));
+        assert!(m.tabs().is_none());
+        m.add_tab("IGNORED", "", false);
+        m.add_row(&row(40.0), false);
+        assert!(!press(&mut m, &cfg, SDLK_RIGHT));
+        assert_eq!(m.get_tab_index(), 0);
     }
 }
