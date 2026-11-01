@@ -157,6 +157,7 @@ the type-dependent part of `renderCarousel`.
 | ES | Symptom | Fix |
 |---|---|---|
 | Gamelist views hidden while their list scrolls (`ViewController::launch` → `onHide`) | the list kept its velocity after the game (lost release), see [gamelist components](/porting/app-components.md)[^es-vc] | the lists stop in `on_hide`; the detailed, video and grid views then run their info panel update for the list's STOPPED event, as ES's synchronous cursor callback would |
+| `SystemView::onCursorChanged` (`SystemView.cpp:277-279`) | "we're not going anywhere" returns when the camera is already on the target even while the carousel animation of a previous move, not started yet, heads elsewhere: two moves in the same frame (likely at a low frame rate), or a non-animated `goToSystem` right after a move, leave the carousel on another system than the selected one[^es-sv] | return only when animation 0 is not playing; otherwise the move's animation replaces it as for any other move |
 
 ## ES quirks kept
 
@@ -171,9 +172,7 @@ the type-dependent part of `renderCarousel`.
 * System view: `render` applies `getTransform() * parentTrans` (component
   first); the wheels never set `logoSpacing`; the carousel comes from the
   first system theme having a `system` view (systems before it apply the
-  defaults again); a non-animated `goToSystem` to the system the camera is
-  already on finishes the previous carousel animation (towards another
-  system); the info bar fade-out of a fully transparent bar has a 0 ms
+  defaults again); the info bar fade-out of a fully transparent bar has a 0 ms
   duration.
 * Gamelists: `remove` never selects the first entry when the second and
   last one is removed (`gamePos > 1`, grid `gamePos - 1 > 0`); the video

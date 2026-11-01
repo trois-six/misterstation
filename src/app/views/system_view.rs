@@ -849,7 +849,15 @@ impl IListComponent for SystemView {
             .set_animation(info_fade_in, if go_fast { 0 } else { 2000 }, None, false, 2);
 
         // no need to animate transition, we're not going anywhere (probably mEntries.size() == 1)
-        if end_pos == self.cam_offset.get() && end_pos == self.extras_cam_offset.get() {
+        // ES bug fixed: ES returns here even while the carousel animation of
+        // a previous move (not started yet: two moves in the same frame, or
+        // a non-animated goToSystem right after a move) heads elsewhere; that
+        // animation then lands on another system than the selected one. It
+        // is replaced like for any other move.
+        if end_pos == self.cam_offset.get()
+            && end_pos == self.extras_cam_offset.get()
+            && !self.base.is_animation_playing(0)
+        {
             return;
         }
 
@@ -1271,6 +1279,19 @@ mod tests {
         // the info bar is updated within 10 ms
         v.update(10);
         assert_eq!(v.system_info().borrow().text(), "1 GAME AVAILABLE");
+
+        // ES bug fixed: left then right in the same frame: the carousel
+        // stays on the selected system instead of moving to the other one
+        v.input(&keyboard(), key("right", 0));
+        v.update(1000);
+        assert_eq!(v.cam_offset(), 1.0);
+        v.input(&keyboard(), key("left", 1));
+        v.input(&keyboard(), key("left", 0));
+        v.input(&keyboard(), key("right", 1));
+        v.input(&keyboard(), key("right", 0));
+        v.update(1000);
+        assert_eq!(v.cam_offset(), 1.0);
+        assert_eq!(v.extras_cam_offset(), 1.0);
     }
 
     #[test]
@@ -1287,11 +1308,12 @@ mod tests {
 
         v.go_to_system(&nes, false);
         assert!(Rc::ptr_eq(&v.get_selected_system(), &nes));
-        // ES quirk: the camera is already on the target, so no new carousel
-        // animation replaces the one heading for snes, which the
-        // non-animated goToSystem then finishes: the carousel shows snes
-        // with nes selected
-        assert_eq!(v.cam_offset(), 1.0);
+        // ES bug fixed: the camera is still on nes, but the carousel
+        // animation heading for snes is replaced (ES kept it, and the
+        // non-animated goToSystem finished it: the carousel showed snes with
+        // nes selected)
+        assert_eq!(v.cam_offset(), 0.0);
+        assert_eq!(v.extras_cam_offset(), 0.0);
         assert!(!v.base.is_animation_playing(0));
 
         // render: the carousel background then the logos, clipped
