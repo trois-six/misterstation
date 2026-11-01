@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Data>
+  <header>
+    <APIversion>2.0</APIversion>
+    <success>true</success>
+  </header>
+  <ssuser>
+    <id>me</id>
+    <maxthreads>4</maxthreads>
+  </ssuser>
+  <jeu id="1234" romid="5678" notgame="false">
+    <noms>
+      <nom region="jp">Sonic the Hedgehog JP</nom>
+      <nom region="us">Sonic the Hedgehog</nom>
+      <nom region="fr">Sonic le hérisson</nom>
+      <nom region="ss">Sonic SS</nom>
+    </noms>
+    <systeme id="6">Mega Drive</systeme>
+    <editeur id="1">Sega&amp;nbsp;Europe</editeur>
+    <developpeur id="2">Sonic Team</developpeur>
+    <joueurs>1-2</joueurs>
+    <note>17</note>
+    <synopsis>
+      <synopsis langue="en">Sonic versus Robotnik.</synopsis>
+      <synopsis langue="fr">Sonic &amp;amp; &amp;quot;Tails&amp;quot; contre Robotnik.</synopsis>
+    </synopsis>
+    <dates>
+      <date region="jp">1991-07-26</date>
+      <date region="wor">1991-06-23</date>
+      <date region="us">1991-06-23</date>
+    </dates>
+    <genres>
+      <genre id="7" nomcourt="" principale="1" parentid="0" langue="en">Platform</genre>
+      <genre id="7" nomcourt="" principale="1" parentid="0" langue="fr">Plates-formes</genre>
+      <genre id="28" nomcourt="" principale="0" parentid="0" langue="en">Race</genre>
+      <genre id="28" nomcourt="" principale="0" parentid="0" langue="fr">Course</genre>
+      <genre id="413" nomcourt="" principale="0" parentid="0" langue="de">Erwachsene</genre>
+      <genre id="413" nomcourt="" principale="0" parentid="0" langue="en">Adult</genre>
+    </genres>
+    <familles>
+      <famille id="1" nomcourt="" principale="0" parentid="0" langue="en">Sonic spin-offs</famille>
+      <famille id="2" nomcourt="" principale="1" parentid="0" langue="en">Sonic</famille>
+      <famille id="2" nomcourt="" principale="1" parentid="0" langue="fr">Sonic FR</famille>
+    </familles>
+    <medias>
+      <media type="ss" parent="jeu" region="jp" crc="" md5="" sha1="" size="1" format="png">https://www.screenscraper.fr/medias/ss(jp).png</media>
+      <media type="ss" parent="jeu" region="wor" crc="" md5="" sha1="" size="1" format="png">https://www.screenscraper.fr/medias/ss(wor).png</media>
+      <media type="box-2D" parent="jeu" region="us" format="png">https://www.screenscraper.fr/medias/box-2D(us).png</media>
+      <media type="box-2D" parent="jeu" region="eu" format="png">https://www.screenscraper.fr/medias/box-2D(eu).png</media>
+      <media type="box-2D" parent="jeu" region="jp" format="png">#screenscraperserveur#medias/box-2D(jp).png</media>
+      <media type="wheel-hd" parent="jeu" format="png">https://www.screenscraper.fr/medias/wheel hd.png</media>
+    </medias>
+  </jeu>
+</Data>

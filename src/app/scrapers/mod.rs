@@ -9,3 +9,4 @@ pub mod rapid_json;
 pub mod scraper;
 pub mod scraper_engine;
 pub mod screen_scraper;
+pub mod screen_scraper_extensions;

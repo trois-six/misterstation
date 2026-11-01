@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Data>
+  <header>
+    <APIversion>2.0</APIversion>
+    <dateTime>2026-11-01 12:00:00</dateTime>
+    <commandRequested>https://api.screenscraper.fr/api2/ssuserInfos.php</commandRequested>
+    <success>true</success>
+    <error></error>
+  </header>
+  <ssuser>
+    <id>me</id>
+    <numid>42</numid>
+    <niveau>1</niveau>
+    <contribution>0</contribution>
+    <maxthreads>4</maxthreads>
+    <maxdownloadspeed>1024</maxdownloadspeed>
+    <requeststoday>120</requeststoday>
+    <requestskotoday>3</requestskotoday>
+    <maxrequestspermin>256</maxrequestspermin>
+    <maxrequestsperday>20000</maxrequestsperday>
+    <maxrequestskoperday>2000</maxrequestskoperday>
+    <visites>12</visites>
+    <favregion>fr</favregion>
+  </ssuser>
+</Data>
