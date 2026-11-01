@@ -218,7 +218,7 @@ impl FileFilterIndex {
                         // std::stod: leading spaces, longest number prefix
                         match crate::app::meta_data::strtod(rating_string) {
                             (_, 0) => {
-                                // ES quirk (not kept): std::stod throws
+                                // ES bug fixed: std::stod throws
                                 // std::invalid_argument, which the
                                 // `catch (int)` does not catch, and ES
                                 // aborts. The rating is ignored instead.

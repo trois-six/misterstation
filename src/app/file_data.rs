@@ -126,7 +126,7 @@ thread_local! {
 /// through MAME names for arcade and Neo Geo systems.
 fn display_name(path: &str, system: &SystemData) -> String {
     let mut stem = file_system_util::get_stem(path);
-    // ES quirk: `mSystem && A || B` dereferences a null mSystem for B; the
+    // ES's `mSystem && A || B` would dereference a null mSystem for B; the
     // system is never null here.
     if system.has_platform_id(PlatformId::Arcade) || system.has_platform_id(PlatformId::Neogeo) {
         stem = mame_names::get_real_name(&stem);

@@ -118,7 +118,7 @@ pub fn compare_times_played(file1: &FileData, file2: &FileData) -> bool {
 pub fn compare_last_played(file1: &FileData, file2: &FileData) -> bool {
     // since it's stored as an ISO string (YYYYMMDDTHHMMSS), we can compare as a string
     // as it's a lot faster than the time casts and then time comparisons
-    // ES quirk (not kept): folders have no "lastplayed", and ES's
+    // ES bug fixed: folders have no "lastplayed", and ES's
     // `mMap.at("lastplayed")` throws std::out_of_range and aborts when a
     // list with folders is sorted by last played. A folder compares as "".
     let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());

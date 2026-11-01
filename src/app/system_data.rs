@@ -514,7 +514,7 @@ impl SystemData {
     /// `getNext()`: the next visible system, wrapping around.
     pub fn get_next(&self) -> SystemDataRef {
         let systems = system_vector();
-        // ES quirk: a system missing from the vector starts from end()
+        // ES bug fixed: a system missing from the vector starts from end()
         // (undefined behavior in ES); here it wraps to the first one.
         let mut it = self
             .get_iterator(&systems)

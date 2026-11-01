@@ -195,7 +195,7 @@ pub fn parse_args(
         }
     }
 
-    // ES quirk: options whose value is missing at the very end of the
+    // ES bug fixed: options whose value is missing at the very end of the
     // command line (`--vsync`, `--max-vram`) read `argv[argc]` (NULL) and
     // crash; a missing value reads as "" here.
     let value = |i: usize| argv.get(i).map_or("", String::as_str);
@@ -1095,7 +1095,7 @@ pub fn run(argv: &[String]) -> i32 {
         }
     }
 
-    // ES quirk: in scrape mode the loading screen is still asked for when
+    // ES bug fixed: in scrape mode the loading screen is still asked for when
     // SplashScreen is on, and ES throws on the missing fonts; it is drawn
     // without its text here (and the renderer has no display).
     let (config_ok, error_msg) = load_system_config_file(splash_screen);
