@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T11:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -47,23 +47,10 @@ sources:
     title: MiSTer integration porting notes
 ---
 
-# Main loop and platform (wave 4, `es_main`)
-
-| Gap | ES behavior | Fix |
-|---|---|---|
-| Mouse and window events are dropped by the SDL source[^backend-sdl-gl] | Any SDL event resets the power-saver timer in `main.cpp` | Add an `Event::Other` variant and forward it |
-| `BackgroundJoystickInput` not passed to SDL[^backend-sdl-gl] | Sets `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS` | Add the flag to `VideoConfig` |
-| `--video` / `--renderer` command-line options not parsed yet[^mister] | n/a (new options) | Parse them in `es_main` alongside ES's options, incl. `gl-legacy` and `vulkan` renderer kinds |
-| `platform::quit_es` records a quit request instead of pushing `SDL_QUIT`[^core-utils] | `SDL_PushEvent(SDL_QUIT)` | Main loop polls `platform::take_pushed_quit_event()` |
-| MiSTer reclaim signal[^mister] | n/a | Main loop calls `install_reclaim_signal_handler()` and `take_reclaim_request()` |
-| Platform recreation around game launches[^app-data] | `SDL_Quit` / window recreation inside `launchGame` | `es_main` registers a `file_data::launch_platform::LaunchPlatform` implementation |
-| Async gamelist saves at exit[^app-data] | Pending futures block at exit | `es_main` calls `gamelist::wait_for_gamelist_writes()` after `delete_systems()` |
-
 # Rendering
 
 | Gap | ES behavior | Fix |
 |---|---|---|
-| Invalid `ScreenRotate` treated as 0[^backend-native] | Nothing visible (no projection set) | Reproduce: render nothing |
 | Window icon embedded in the binary[^backend-sdl-gl] | Loaded from `:/window_icon_256.png` through `ResourceManager` | Use `ResourceManager` once ported (wave 2) |
 | Batching and vertex layout duplicated in `gl.rs`, `gl_legacy.rs` and `vulkan.rs`[^backend-vulkan] | n/a | Move them to a shared module compiled with any GPU feature |
 | GL font atlas re-uploaded whole once per frame on change[^backend-sdl-gl] | `glTexSubImage2D` per glyph | Track dirty rectangles in `Texture` if profiling shows a cost |
@@ -86,8 +73,6 @@ sources:
 | Gap | ES behavior | Fix |
 |---|---|---|
 | `omxplayer` builds lack ES's `_OMX_` setting defaults[^core-video] | `ScreenSaverOmxPlayer` on and the `Subtitle*` settings | Add them to `settings.rs` under the `omxplayer` feature |
-| Views and screensaver must create videos through `video::create_video_component`[^core-video] | `new VideoVlcComponent` / `VideoPlayerComponent` | Done by the view and screensaver ports (wave 4) |
-| `video::deinit()` at exit[^core-video] | `VideoVlcComponent::deinit()` in `main.cpp` | `es_main` (wave 4) |
 
 # Input (CEC)
 

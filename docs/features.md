@@ -43,7 +43,7 @@ tracks the remaining waves.
 | Scraping | Single game and batch scraping screens | To come |
 | Metadata | Metadata editor, favorites toggle | To come |
 | UI modes | Full, Kiosk and Kid modes with the passkey sequence | Ported |
-| Screensavers | Dim, black, random video, slideshow, with screensaver controls | To come |
+| Screensavers | Dim, black, random video, slideshow, with screensaver controls | Ported |
 | Input | Keyboard and gamepad configuration in `es_input.cfg`, SDL-compatible numbering and GUIDs, HDMI-CEC remotes | Ported |
 | Sound | Theme navigation sounds, system volume | Ported |
 | System | Power saver, sleep, `es_settings.cfg`, scripting events, restart/shutdown/reboot | Ported |
