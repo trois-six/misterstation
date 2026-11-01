@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters, UI mode)
-description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys and gamelist recovery, the ES bugs fixed, preserved quirks and deliberate differences.
+description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T13:03:53Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -29,6 +29,9 @@ sources:
   - { id: bat-metadata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/MetaData.cpp, title: Batocera MetaData.cpp }
   - { id: bat-gamelist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/Gamelist.cpp, title: Batocera Gamelist.cpp }
   - { id: bat-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: Batocera FileData.cpp }
+  - { id: bat-guimenu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: Batocera GuiMenu.cpp }
+  - { id: bat-viewcontroller, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/ViewController.cpp, title: Batocera ViewController.cpp }
+  - { id: bat-systemdata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemData.cpp, title: Batocera SystemData.cpp }
 ---
 
 # App data model: porting notes
@@ -262,6 +265,106 @@ Deviations from Batocera:
   changed in memory and is saved on exit (only a crash in that window
   loses it).
 
+### Dot-files listed in a gamelist (Batocera)
+
+A file whose name starts with a dot is hidden: the scan skips it unless
+`ShowHiddenFiles` is on. ES still loads it when a gamelist lists it, as a
+normal game. Batocera loads it with `hidden` set[^bat-gamelist] (D15[^batocera-features]),
+so it is filtered like any hidden game; this is the behavior here,
+with no setting[^decisions]. Not with `ParseGamelistOnly` (the gamelist
+is taken as is), and not for a dot-file found only by the scan. The flag
+is set in memory without marking the file changed: the gamelist is
+written only when the entry changes for another reason (it then holds
+`<hidden>true</hidden>`, which ES reads). Cost: a test of the file name's
+first byte per entry.
+
+### Gamelist tools (Batocera)
+
+Explicit actions (features D16-D19, D21[^batocera-features]); nothing is
+read, allocated or run until one is called. Their file checks are fresh
+`stat`s, not the `exists` cache, since they are about files that changed
+on disk; a gamelist they rewrite is kept as `gamelist.xml.old` and
+replaced atomically, after the pending asynchronous writes landed. The
+recovery entries are cleared like after any save, and the files still
+changed in memory are journaled again.
+
+| Batocera | Rust |
+|---|---|
+| `packGamelist(system)` | `gamelist::pack_gamelist(&SystemData) -> bool` |
+| `SystemData`: `packGamelist` before `parseGamelist` when `PackGamelists` is set[^bat-systemdata] | `parse_gamelist` packs first while an `UpdateGamelists` guard asks for it |
+| `reloadAllGames(..., updateGameLists)`: `ParseGamelistOnly` and `IgnoreGamelist` off, `RemoveMultiDiskContent` on, `PackGamelists` = the user's `ParseGamelistOnly`, restored after[^bat-viewcontroller] | `gamelist::UpdateGamelists::begin()`, restored on drop |
+| `cleanupGamelist(system)` (CLEAN GAMELISTS & REMOVE UNUSED MEDIA[^bat-guimenu]) | `gamelist::cleanup_gamelist(&SystemDataRef) -> GamelistCleanup` (counts for the UI) |
+| `resetGamelistUsageData(system)` (RESET GAMELISTS USAGE DATA) | `gamelist::reset_gamelist_usage_data(&SystemData) -> usize` |
+| REDETECT ALL GAMES' LANG/REGION: `detectLanguageAndRegion(true)` on every game[^bat-guimenu] | `gamelist::redetect_languages_and_regions(&SystemData, detect) -> usize`, `detect` being `FileData`'s detection |
+
+* **Pack**: removes the `<game>` / `<folder>` entries ES would not load
+  (no `<path>`, outside the system's folder, file missing) and the media
+  references (`image`, `video`, `marquee`, `thumbnail` and Batocera's
+  media keys) whose file is missing. Run by UPDATE GAMELISTS when the user
+  trusts the gamelists (`ParseGamelistOnly`), whose missing ROMs would
+  otherwise stay listed. Cost: one gamelist read, one `stat` per entry and
+  per media reference, one write if something was removed.
+* **Clean**: for a loaded system, removes the entries of files the system
+  did not load; replaces each missing media reference with the file named
+  after the game in the system's folder (`images/<stem>-image.jpg|png`,
+  `<stem>.jpg|png` for the image, `-thumb`, `-marquee`, `-fanart`,
+  `-boxback`, `-box`, `-wheel`, `-titleshot`, `-map`, `-cartridge`;
+  `videos/<stem>-video.mp4` or `<stem>.mp4`; `manuals/` and `magazines/`
+  `<stem>-manual.pdf`, `<stem>.pdf` or `<stem>.cbz`), else removes it;
+  adds entries for the loaded files it does not list (with their media
+  found by name); then **deletes** the files of the folders `images`,
+  `videos`, `manuals`, `downloaded_images` and `downloaded_videos` (in
+  the system's folder or in a folder named `media`) that nothing
+  references, except `.txt`, `.xml` and `.old` files. The metadata in
+  memory follows the references changed (unless a change not saved yet is
+  there), without being marked changed. Cost: one gamelist read, a `stat`
+  per media reference, one listing per media folder (the names are then
+  looked up in memory, not `stat`ed), one walk of the folder (a `readdir`
+  per folder, files not `stat`ed), a `realpath` per unreferenced media
+  file (and once per referenced one when there is any), the removals, one
+  write if the gamelist changed.
+* **Reset usage data**: sets `gametime`, `playcount` and `lastplayed` of
+  every game back to their defaults. **Redetect languages and regions**:
+  runs the detection on every game. Both mark changed only the games whose
+  values changed, then save the gamelist right away (one write instead of
+  a recovery entry per game) unless `SaveGamelistsMode` is "never". Cost:
+  one pass over the games in memory, one write if anything changed.
+
+Deviations from Batocera (its bugs fixed):
+
+* Pack and clean keep the root elements other than `<game>` and
+  `<folder>` (Batocera removes every element without `<path>`, a
+  scraper's `<provider>` included), and media elements with child
+  elements (not metadata, see "Extended metadata").
+* Pack checks each entry with a `stat` instead of listing and
+  canonicalizing the whole ROM folder; an entry is kept when ES would
+  load it.
+* A missing media reference is replaced in place (Batocera appends a
+  second element and the broken first one stays the one read), and the
+  metadata in memory follows (Batocera's next save of the game put the
+  broken reference back).
+* Media are looked up by the file's name, as the scrapers name them
+  (Batocera uses the display name, an arcade game's full title).
+* Entries added by the cleaning get their media by name (Batocera then
+  deletes those media, which nothing references).
+* The media referenced by the metadata in memory (changes not saved yet)
+  and by the other systems sharing the folder are not deleted, nor media
+  reached through a symlinked folder or referenced through a symlink.
+* The entries of a gamelist shared with another system (same folder)
+  that are that system's games are kept (Batocera removes them).
+* The recovery entries are cleared only when a tool writes the gamelist,
+  and the changes still in memory are journaled again.
+* Reset and redetect save the gamelist themselves and mark only the
+  games that changed (Batocera marks every game; its menu then reloads
+  everything, which saves in "on exit" mode only).
+* Batocera's tools skip its hidden systems unless their games feed
+  collections; the port has no hidden systems yet (D28).
+
+The menu entries (confirmation box, progress per system, reload),
+UPDATE GAMELISTS' reload and `update-gamelists` event, and RESET FILE
+EXTENSIONS (clearing the `<system>.HiddenExt` settings, D24) belong to
+the menu and view controller.
+
 ## MetaData
 
 | ES | Rust |
@@ -462,10 +565,21 @@ keys, structured elements kept, player ranges, and in `gamelist.rs` the
 byte-exact rewrite of an ES-only gamelist, a rewrite keeping Batocera
 keys and unknown data, and the recovery journal (replay after a crash,
 stale entries ignored then removed, no gamelist, default-only entries,
-other save modes, size baseline after an asynchronous save).
+other save modes, size baseline after an asynchronous save), dot-files
+listed in a gamelist (hidden, not written unless changed, not with
+`ParseGamelistOnly`), and the gamelist tools (pack output and
+`gamelist.xml.old`, untouched complete gamelists, packing during UPDATE
+GAMELISTS and the settings restored, cleaning with relinks, added
+entries, deleted and kept media, memory sync and re-journaled changes,
+folders shared with another system, media referenced through a symlink,
+usage reset and redetection saving only changed games).
 `tests/es_reference_gamelist.rs` adds Batocera keys to its random
 gamelists and has the reference ES load every gamelist MiSTerStation
-wrote: ES sees the same metadata.
+wrote: ES sees the same metadata. Dot-files listed in its gamelists are
+hidden here and not in ES (documented deviation "app-data: Batocera: a
+dot-file listed in a gamelist is loaded hidden"): trees, sorts and
+written gamelists that differ are compared again without the `hidden`
+flag of dot-files.
 
 [^es-filedata]: FileData.cpp
 [^es-filedata-h]: FileData.h
