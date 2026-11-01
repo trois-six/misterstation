@@ -231,6 +231,27 @@ impl EventSource for WindowEvents {
         self.shared.borrow_mut().text_input = enabled;
     }
 
+    fn joystick_path(&mut self, _device_index: i32) -> Option<String> {
+        #[cfg(target_os = "linux")]
+        {
+            self.joysticks.joystick_path(_device_index)
+        }
+        #[cfg(not(target_os = "linux"))]
+        None
+    }
+
+    fn joystick_device(
+        &mut self,
+        _id: JoystickId,
+    ) -> Option<(std::path::PathBuf, super::evdev::DeviceCaps)> {
+        #[cfg(target_os = "linux")]
+        {
+            self.joysticks.joystick_device(_id)
+        }
+        #[cfg(not(target_os = "linux"))]
+        None
+    }
+
     fn shutdown(&mut self) {
         #[cfg(target_os = "linux")]
         self.joysticks.shutdown();

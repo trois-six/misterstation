@@ -24,6 +24,8 @@ pub mod sdl;
 #[cfg(feature = "vulkan")]
 pub mod vulkan;
 
+use std::path::PathBuf;
+
 use super::renderer::{Backend, Geometry};
 
 /// `SDL_JoystickID`: instance id of an opened joystick.
@@ -130,6 +132,20 @@ pub trait EventSource {
     fn mod_state(&mut self) -> u16;
     /// `SDL_StartTextInput` / `SDL_StopTextInput`.
     fn set_text_input(&mut self, enabled: bool);
+    /// `SDL_JoystickPathForIndex` (SDL 2.24): the device node of joystick
+    /// `device_index` (`/dev/input/event3`), `None` when the source does
+    /// not know it. Batocera's `InputManager` keeps it for the players'
+    /// assignment (`%CONTROLLERSCONFIG%`).
+    fn joystick_path(&mut self, _device_index: i32) -> Option<String> {
+        None
+    }
+    /// The event node and the capabilities of an open joystick (not an
+    /// SDL call): what Main_MiSTer's mapping files need to name and
+    /// convert the device (`app::mister::system::input_map`). Only the
+    /// evdev source knows them; `None` elsewhere.
+    fn joystick_device(&mut self, _id: JoystickId) -> Option<(PathBuf, evdev::DeviceCaps)> {
+        None
+    }
     /// Releases the input devices (ES calls `SDL_Quit` before launching a
     /// game); [`create`] reopens them.
     fn shutdown(&mut self) {}

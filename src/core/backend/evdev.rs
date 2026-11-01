@@ -1829,6 +1829,19 @@ impl EventSource for EvdevEventSource {
         self.text_input = enabled;
     }
 
+    fn joystick_path(&mut self, device_index: i32) -> Option<String> {
+        let item = self.joylist.get(usize::try_from(device_index).ok()?)?;
+        Some(item.path.to_string_lossy().into_owned())
+    }
+
+    fn joystick_device(&mut self, id: JoystickId) -> Option<(PathBuf, DeviceCaps)> {
+        // the joylist entry of an open joystick: its node and the
+        // capabilities read when it appeared
+        self.joysticks.iter().find(|j| j.instance_id == id)?;
+        let item = self.joylist.iter().find(|j| j.instance_id == id)?;
+        Some((item.path.clone(), item.caps.clone()))
+    }
+
     fn shutdown(&mut self) {
         self.joysticks.clear();
         self.joylist.clear();

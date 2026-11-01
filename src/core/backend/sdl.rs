@@ -652,6 +652,17 @@ impl EventSource for SdlEvents {
         self.joysticks.remove(&id);
     }
 
+    fn joystick_path(&mut self, device_index: i32) -> Option<String> {
+        self.joystick.as_ref()?;
+        // SAFETY: the joystick subsystem is initialized; SDL returns NULL
+        // for an invalid index, else a string it owns.
+        unsafe {
+            let path = sys::SDL_JoystickPathForIndex(device_index);
+            (!path.is_null())
+                .then(|| std::ffi::CStr::from_ptr(path).to_string_lossy().into_owned())
+        }
+    }
+
     fn joystick_axis(&mut self, id: JoystickId, axis: i32) -> i16 {
         self.joysticks
             .get(&id)

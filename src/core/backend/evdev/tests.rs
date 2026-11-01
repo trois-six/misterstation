@@ -665,3 +665,29 @@ fn input_event_has_the_kernel_layout() {
     assert_eq!(eviocgabs(0), 0x8018_4540);
     assert_eq!(eviocgbit(1, 96), 0x8060_4521);
 }
+
+#[test]
+fn open_joysticks_expose_their_node_and_capabilities() {
+    let (_dir, mut src) = empty_source();
+    fake_item(&mut src, 7, "/x/event4");
+    fake_item(&mut src, 8, "/x/event5");
+    // SDL_JoystickPathForIndex
+    assert_eq!(src.joystick_path(0).as_deref(), Some("/x/event4"));
+    assert_eq!(src.joystick_path(1).as_deref(), Some("/x/event5"));
+    assert_eq!(src.joystick_path(2), None);
+    assert_eq!(src.joystick_path(-1), None);
+
+    // only open joysticks are described
+    assert!(src.joystick_device(7).is_none());
+    src.joysticks
+        .push(Joystick::new(7, "pad".into(), [0; 16], &xbox360()));
+    let (path, caps) = src.joystick_device(7).unwrap();
+    assert_eq!(path, PathBuf::from("/x/event4"));
+    assert_eq!(caps.id.vendor, xbox360().id.vendor);
+    assert!(caps.has_key(BTN_SOUTH as usize));
+    assert!(src.joystick_device(8).is_none());
+
+    // gone from the device list: nothing to describe any more
+    src.maybe_remove_device(Path::new("/x/event4"));
+    assert!(src.joystick_device(7).is_none());
+}
