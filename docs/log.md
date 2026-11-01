@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Creation**: Added the [Batocera reference data and ROM hasher notes](/porting/batocera-data.md).
 * **Creation**: Added the [Batocera systems notes](/porting/batocera-systems.md).
 * **Creation**: Added the [Batocera sorting, filters, search and dynamic collections notes](/porting/batocera-sort-filter.md).
 * **Update**: [Data model notes](/porting/app-data.md): dot-files listed in a gamelist are hidden; Batocera's gamelist tools (pack, update, clean and remove unused media, reset usage data, redetect languages and regions).
