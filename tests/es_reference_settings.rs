@@ -27,6 +27,41 @@ use rand::seq::IndexedRandom;
 /// notes): present only in our saved file.
 const OUR_SETTINGS: &[&str] = &["Renderer", "VideoDriver", "FbDevice"];
 
+/// Keys MiSTerStation adds for Batocera's features
+/// (`settings::added_default`): not saved while at their default, so
+/// setting them to it on our side only must leave the saved file ES's.
+const ADDED_KEYS: &[&str] = &[
+    "DrawClock",
+    "MiSTerSystemMenus",
+    "FolderViewMode",
+    "MusicVolume",
+    "GunMoveTolerence",
+    "INPUT P1NAME",
+    "audio.bgmusic",
+    // command-line keys, never saved
+    "ExitOnRebootRequired",
+    "AlternateSplashScreen",
+];
+
+/// Sets an added key to its default (the two command-line keys to any
+/// value), on our side only.
+fn set_added_key_to_default(key: &str) {
+    use settings::AddedDefault;
+    match settings::added_default(key) {
+        Some(AddedDefault::Bool(_)) if key == "ExitOnRebootRequired" => {
+            settings::set_bool(key, true)
+        }
+        Some(AddedDefault::String(_)) if key == "AlternateSplashScreen" => {
+            settings::set_string(key, "/boot/splash.png")
+        }
+        Some(AddedDefault::Bool(v)) => settings::set_bool(key, v),
+        Some(AddedDefault::Int(v)) => settings::set_int(key, v),
+        Some(AddedDefault::Float(v)) => settings::set_float(key, v),
+        Some(AddedDefault::String(v)) => settings::set_string(key, v),
+        None => panic!("{key} is not an added key"),
+    }
+}
+
 /// The saved file without MiSTerStation's own settings, with our home path
 /// written `$HOME`.
 fn without_ours(saved: &str) -> String {
@@ -210,6 +245,10 @@ fn settings() {
     // random changes, saved now and then
     for i in 0..iterations(300) {
         let key = *KEYS.choose(&mut rng).unwrap();
+        // now and then, an added key set to its default on our side only
+        if rng.random_range(0..10) == 0 {
+            set_added_key_to_default(ADDED_KEYS.choose(&mut rng).unwrap());
+        }
         match rng.random_range(0..6) {
             0 => {
                 let v = rng.random_bool(0.5);
@@ -277,7 +316,25 @@ fn settings() {
     }
     compare_values(&mut es, &mut diff, &our_home_path, "end");
 
-    // MiSTerStation's own settings are the only extra lines we write.
+    // MiSTerStation's own settings are the only extra lines we write: the
+    // added keys at their default are not saved.
+    for key in ADDED_KEYS {
+        set_added_key_to_default(key);
+    }
+    let theirs = es_norm(es.ok1("settings.save", &[]));
+    settings::save_file();
+    let ours = fs::read_to_string(&our_cfg).unwrap();
+    diff.eq(
+        "saveFile() with the added keys at their default",
+        theirs,
+        without_ours(&ours),
+    );
+    for key in ADDED_KEYS {
+        assert!(
+            !ours.contains(&format!("name=\"{key}\"")),
+            "{key} saved at its default"
+        );
+    }
     let ours = fs::read_to_string(&our_cfg).unwrap();
     for key in OUR_SETTINGS {
         if ours.contains(&format!("<string name=\"{key}\" ")) {

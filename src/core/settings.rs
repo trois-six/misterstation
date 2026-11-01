@@ -13,6 +13,13 @@
 //! DE10-Nano and PCs, not a Raspberry Pi): `_RPI_` is **not** defined
 //! (`MaxVRAM` 100, `AudioDevice` "Master"); `_OMX_` is the `omxplayer`
 //! feature (`ScreenSaverOmxPlayer` true and the `Subtitle*` keys).
+//!
+//! MiSTerStation additions: the keys of Batocera's features with
+//! Batocera's defaults ([`added_default`]), which read as their default
+//! when unset and are saved only once changed, so the saved file stays
+//! ES's own while they are left alone; non-inserting getters and
+//! "remove when default" setters for the keys built at run time
+//! (`core::system_conf`).
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -51,6 +58,188 @@ const SETTINGS_DONT_SAVE: &[&str] = &[
     "ScreenRotate",
     "MonitorID",
 ];
+
+/// The default value of a key MiSTerStation adds to ES's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AddedDefault {
+    Bool(bool),
+    Int(i32),
+    Float(f32),
+    String(&'static str),
+}
+
+/// The keys MiSTerStation adds to ES's (Batocera's features), with
+/// Batocera's defaults, sorted by name (byte order; checked by a test).
+///
+/// Unlike ES's defaults they are not inserted in the maps: the getters fall
+/// back to this table (one binary search, no allocation), and `saveFile`
+/// skips a key of the table whose value is its default. So an
+/// `es_settings.cfg` saved with these keys left alone is byte-identical to
+/// ES's, and a key the user changed is saved like any ES setting.
+const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
+    use AddedDefault::{Bool as B, Float as F, Int as I, String as S};
+    &[
+        ("AlternateSplashScreen", S("")),
+        ("AntiAliasing", I(0)),
+        ("AsyncImages", B(true)),
+        ("CheckBiosesAtLaunch", B(true)),
+        ("CheevosCheckIndexesAtStart", B(false)),
+        ("ClockMode12", B(false)),
+        ("DefaultGridSize", S("")),
+        ("DisabledManualScrapers", S("")),
+        ("DrawClock", B(true)),
+        ("DrawGunCrosshair", B(true)),
+        ("ExitOnRebootRequired", B(false)),
+        ("FavoritesFirst", B(false)),
+        ("FirstJoystickOnly", B(false)),
+        ("FolderViewMode", S("never")),
+        ("FontScale", S("")),
+        ("ForceSmallScreen", S("")),
+        ("FpsLimit", I(0)),
+        ("FullScreenMenu", S("")),
+        ("GameOptionsAtNorth", B(false)),
+        ("GameTransitionStyle", S("auto")),
+        ("GunMoveTolerence", F(2.5)),
+        ("HiddenSystems", S("")),
+        ("HiddenSystemsShowGames", B(true)),
+        ("HideUniqueGroups", B(true)),
+        ("HideWindow", B(false)),
+        ("HideWindowFullReinit", B(false)),
+        ("IGDBClientID", S("")),
+        ("IGDBSecret", S("")),
+        ("INPUT P1GUID", S("")),
+        ("INPUT P1NAME", S("DEFAULT")),
+        ("INPUT P1PATH", S("")),
+        ("INPUT P2GUID", S("")),
+        ("INPUT P2NAME", S("DEFAULT")),
+        ("INPUT P2PATH", S("")),
+        ("INPUT P3GUID", S("")),
+        ("INPUT P3NAME", S("DEFAULT")),
+        ("INPUT P3PATH", S("")),
+        ("INPUT P4GUID", S("")),
+        ("INPUT P4NAME", S("DEFAULT")),
+        ("INPUT P4PATH", S("")),
+        ("INPUT P5GUID", S("")),
+        ("INPUT P5NAME", S("DEFAULT")),
+        ("INPUT P5PATH", S("")),
+        ("INPUT P6GUID", S("")),
+        ("INPUT P6NAME", S("DEFAULT")),
+        ("INPUT P6PATH", S("")),
+        ("INPUT P7GUID", S("")),
+        ("INPUT P7NAME", S("DEFAULT")),
+        ("INPUT P7PATH", S("")),
+        ("INPUT P8GUID", S("")),
+        ("INPUT P8NAME", S("DEFAULT")),
+        ("INPUT P8PATH", S("")),
+        ("IndexDirectoryDepth", I(0)), // 0 = unlimited
+        ("InvertButtons", B(false)),
+        ("Language", S("en_US")),
+        ("LastSystem", S("")),
+        ("LoadEmptySystems", B(false)),
+        ("LogLevel", S("")),
+        ("MenuFontScale", S("")),
+        // the MiSTer system menus (network, updates, services...) are
+        // enabled by this option
+        ("MiSTerSystemMenus", B(false)),
+        ("MusicVolume", I(128)),
+        ("OptimizeVRAM", B(true)),
+        ("OptimizeVideo", B(true)),
+        ("PreloadMedias", B(false)),
+        ("PreloadUI", B(false)),
+        ("PublicWebAccess", B(false)),
+        ("QuickJumpLetter", B(false)),
+        ("RecentlyScrappedFilter", I(3)),
+        ("RemoveMultiDiskContent", B(true)),
+        ("RetroachievementsMenuitem", B(true)),
+        ("RightStickVolume", B(true)),
+        ("ScrapeBezel", B(false)),
+        ("ScrapeBoxBack", B(false)),
+        ("ScrapeCartridge", B(false)),
+        ("ScrapeDescription", B(true)),
+        ("ScrapeFanart", B(false)),
+        ("ScrapeManual", B(false)),
+        ("ScrapeMap", B(false)),
+        ("ScrapeNames", B(true)),
+        ("ScrapeOverWrite", B(true)),
+        ("ScrapeShortTitle", B(false)),
+        ("ScrapeTitleShot", B(false)),
+        ("ScrapeVideos", B(false)),
+        ("ScraperMediaFilter", I(1)),
+        ("ScraperRegion", S("")),
+        ("ScrapperImageSrc", S("ss")),
+        ("ScrapperLogoSrc", S("wheel")),
+        ("ScrapperThumbSrc", S("box-2D")),
+        ("ScreenSaverDateFormat", S("%Y-%m-%d")),
+        ("ScreenSaverDateTime", B(false)),
+        ("ScreenSaverDecorations", S("systems")),
+        ("ScreenSaverMarquee", B(true)),
+        ("ScreenSaverTimeFormat", S("%H:%M:%S")),
+        ("ScrollLoadMedias", B(false)),
+        ("ShowBattery", S("text")),
+        ("ShowCheevosIcon", B(true)),
+        ("ShowControllerActivity", B(true)),
+        ("ShowControllerBattery", B(true)),
+        ("ShowControllerNotifications", B(true)),
+        ("ShowFilenames", B(false)),
+        ("ShowFlags", S("")),
+        ("ShowFoldersFirst", B(true)),
+        ("ShowGunIconOnGames", B(true)),
+        ("ShowGunsNotifications", B(true)),
+        ("ShowManualIcon", B(false)),
+        ("ShowNetworkIndicator", B(true)),
+        ("ShowParentFolder", B(true)),
+        ("ShowSaveStates", B(false)),
+        ("ShowSpinnerIconOnGames", B(true)),
+        ("ShowTags", S("")),
+        ("ShowTrackballIconOnGames", B(true)),
+        ("ShowWheelIconOnGames", B(true)),
+        ("SlideshowScreenSaverCustomVideoSource", B(false)),
+        ("SlideshowScreenSaverGameName", B(true)),
+        ("SlideshowScreenSaverVideoDir", S("")),
+        ("SlideshowScreenSaverVideoRecurse", B(false)),
+        ("SortSystems", S("manufacturer")),
+        ("SplashScreenProgress", B(true)),
+        ("StartupOnGameList", B(false)),
+        ("StopMusicOnScreenSaver", B(true)),
+        ("TTS", B(false)),
+        ("ThemeColorSet", S("")),
+        ("ThemeGamelistView", S("")),
+        ("ThemeIconSet", S("")),
+        ("ThemeMenu", S("")),
+        ("ThemeRegionName", S("")),
+        ("ThemeSystemView", S("")),
+        ("UseCustomCollectionsSystemEx", S("")),
+        ("UseFileCache", B(true)),
+        ("UseOSK", B(true)),
+        ("VideoLowersMusic", B(true)),
+        ("VolumePopup", B(true)),
+        ("audio.bgmusic", B(true)),
+        ("audio.display_titles", B(true)),
+        ("audio.display_titles_time", I(10)),
+        ("audio.persystem", B(false)),
+        ("audio.thememusics", B(true)),
+        ("audio.useFavoriteMusic", B(false)),
+    ]
+};
+
+/// Added keys set from the command line (`--exit-on-reboot-required`,
+/// `--splash-image`): never saved, whatever their type (ES's own list
+/// keeps its quirk of not applying to strings).
+const ADDED_DONT_SAVE: &[&str] = &["AlternateSplashScreen", "ExitOnRebootRequired"];
+
+/// The default of a key MiSTerStation adds to ES's, if `name` is one.
+pub fn added_default(name: &str) -> Option<AddedDefault> {
+    ADDED_DEFAULTS
+        .binary_search_by(|(key, _)| (*key).cmp(name))
+        .ok()
+        .map(|i| ADDED_DEFAULTS[i].1)
+}
+
+/// Whether `saveFile` leaves out an entry of the added keys: on the
+/// added "don't save" list, or `is_default` of its default.
+fn added_unsaved(name: &str, is_default: impl FnOnce(AddedDefault) -> bool) -> bool {
+    ADDED_DONT_SAVE.contains(&name) || added_default(name).is_some_and(is_default)
+}
 
 /// `class Settings`: the maps (`std::map`, ordered by key).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -263,16 +452,21 @@ impl Settings {
     }
 
     /// `saveMap`: one `<type name="" value="" />` per entry not on the
-    /// "don't save" list.
+    /// "don't save" list. MiSTerStation: nor an added key left at its
+    /// default (`is_default`).
     fn save_map<V>(
         doc: &mut Document,
         map: &BTreeMap<String, V>,
         type_: &str,
         format: impl Fn(&V) -> String,
+        is_default: impl Fn(AddedDefault, &V) -> bool,
     ) {
         for (name, value) in map {
             // key is on the "don't save" list, so don't save it
             if SETTINGS_DONT_SAVE.contains(&name.as_str()) {
+                continue;
+            }
+            if added_unsaved(name, |d| is_default(d, value)) {
                 continue;
             }
 
@@ -286,19 +480,35 @@ impl Settings {
     pub fn to_document(&self) -> Document {
         let mut doc = Document::new();
 
-        Self::save_map(&mut doc, &self.bool_map, "bool", |v| {
-            xml_writer::format_bool(*v)
-        });
-        Self::save_map(&mut doc, &self.int_map, "int", |v| {
-            xml_writer::format_int(*v)
-        });
-        Self::save_map(&mut doc, &self.float_map, "float", |v| {
-            xml_writer::format_float(*v)
-        });
+        Self::save_map(
+            &mut doc,
+            &self.bool_map,
+            "bool",
+            |v| xml_writer::format_bool(*v),
+            |d, v| d == AddedDefault::Bool(*v),
+        );
+        Self::save_map(
+            &mut doc,
+            &self.int_map,
+            "int",
+            |v| xml_writer::format_int(*v),
+            |d, v| d == AddedDefault::Int(*v),
+        );
+        Self::save_map(
+            &mut doc,
+            &self.float_map,
+            "float",
+            |v| xml_writer::format_float(*v),
+            |d, v| d == AddedDefault::Float(*v),
+        );
 
         // ES quirk: strings ignore the "don't save" list
         //saveMap<std::string, std::string>(doc, mStringMap, "string");
         for (name, value) in &self.string_map {
+            // MiSTerStation: an added key left at its default is not saved
+            if added_unsaved(name, |d| matches!(d, AddedDefault::String(s) if s == value)) {
+                continue;
+            }
             doc.append_child("string")
                 .append_attribute("name", name.as_str())
                 .append_attribute("value", value.as_str());
@@ -446,17 +656,108 @@ impl Settings {
         map.entry(name.to_owned()).or_default().clone()
     }
 
+    // MiSTerStation: an added key that is not set reads as its default
+    // (`ADDED_DEFAULTS`), without being inserted or logged.
     pub fn get_bool(&mut self, name: &str) -> bool {
+        if let Some(v) = self.lookup_bool(name) {
+            return v;
+        }
         Self::get(&mut self.bool_map, name)
     }
     pub fn get_int(&mut self, name: &str) -> i32 {
+        if let Some(v) = self.lookup_int(name) {
+            return v;
+        }
         Self::get(&mut self.int_map, name)
     }
     pub fn get_float(&mut self, name: &str) -> f32 {
+        if let Some(v) = self.lookup_float(name) {
+            return v;
+        }
         Self::get(&mut self.float_map, name)
     }
     pub fn get_string(&mut self, name: &str) -> String {
+        if let Some(v) = self.lookup_string(name) {
+            return v.to_owned();
+        }
         Self::get(&mut self.string_map, name)
+    }
+
+    /// The value set for `name`, else its added default; `None` (nothing
+    /// inserted, nothing logged) for a key that is neither. Not in ES.
+    pub fn lookup_bool(&self, name: &str) -> Option<bool> {
+        self.bool_map
+            .get(name)
+            .copied()
+            .or_else(|| match added_default(name) {
+                Some(AddedDefault::Bool(v)) => Some(v),
+                _ => None,
+            })
+    }
+    pub fn lookup_int(&self, name: &str) -> Option<i32> {
+        self.int_map
+            .get(name)
+            .copied()
+            .or_else(|| match added_default(name) {
+                Some(AddedDefault::Int(v)) => Some(v),
+                _ => None,
+            })
+    }
+    pub fn lookup_float(&self, name: &str) -> Option<f32> {
+        self.float_map
+            .get(name)
+            .copied()
+            .or_else(|| match added_default(name) {
+                Some(AddedDefault::Float(v)) => Some(v),
+                _ => None,
+            })
+    }
+    pub fn lookup_string(&self, name: &str) -> Option<&str> {
+        self.string_map
+            .get(name)
+            .map(String::as_str)
+            .or_else(|| match added_default(name) {
+                Some(AddedDefault::String(v)) => Some(v),
+                _ => None,
+            })
+    }
+
+    /// Sets `name`, or removes it when `value` is `default`: for keys built
+    /// at run time (`<system>.FavoritesFirst`, `global.<option>`...), which
+    /// are then only stored, and saved, while they differ from their
+    /// default (Batocera saves only non-default values). Not in ES.
+    pub fn set_bool_unless_default(&mut self, name: &str, value: bool, default: bool) {
+        if value == default {
+            self.bool_map.remove(name);
+        } else {
+            self.set_bool(name, value);
+        }
+    }
+    pub fn set_int_unless_default(&mut self, name: &str, value: i32, default: i32) {
+        if value == default {
+            self.int_map.remove(name);
+        } else {
+            self.set_int(name, value);
+        }
+    }
+    pub fn set_string_unless_default(&mut self, name: &str, value: &str, default: &str) {
+        if value == default {
+            self.string_map.remove(name);
+        } else {
+            self.set_string(name, value);
+        }
+    }
+
+    /// The string keys starting with `prefix`, in order. Not in ES.
+    pub fn string_keys_starting_with(&self, prefix: &str) -> Vec<String> {
+        self.string_map
+            .range::<str, _>((
+                std::ops::Bound::Included(prefix),
+                std::ops::Bound::Unbounded,
+            ))
+            .take_while(|(k, _)| k.starts_with(prefix))
+            .map(|(k, _)| k.clone())
+            .collect()
     }
     pub fn set_bool(&mut self, name: &str, value: bool) {
         self.bool_map.insert(name.to_owned(), value);
@@ -549,6 +850,55 @@ pub fn set_string(name: &str, value: &str) {
 pub fn set_map(name: &str, map: &BTreeMap<String, i32>) {
     test_lock::assert_held("settings::set_map");
     with(|s| s.set_map(name, map));
+}
+
+// ---- MiSTerStation additions (not in ES) ---------------------------------
+
+/// The value of `name`, else its added default, else `default`; nothing is
+/// inserted (unlike [`get_bool`]). For keys built at run time.
+pub fn get_bool_or(name: &str, default: bool) -> bool {
+    test_lock::assert_read("settings::get_bool_or");
+    with(|s| s.lookup_bool(name).unwrap_or(default))
+}
+pub fn get_int_or(name: &str, default: i32) -> i32 {
+    test_lock::assert_read("settings::get_int_or");
+    with(|s| s.lookup_int(name).unwrap_or(default))
+}
+pub fn get_float_or(name: &str, default: f32) -> f32 {
+    test_lock::assert_read("settings::get_float_or");
+    with(|s| s.lookup_float(name).unwrap_or(default))
+}
+pub fn get_string_or(name: &str, default: &str) -> String {
+    test_lock::assert_read("settings::get_string_or");
+    with(|s| s.lookup_string(name).unwrap_or(default).to_owned())
+}
+
+/// Calls `f` with the string value of `name` (or its added default), or
+/// `None`, without copying it.
+pub fn with_string<R>(name: &str, f: impl FnOnce(Option<&str>) -> R) -> R {
+    test_lock::assert_read("settings::with_string");
+    with(|s| f(s.lookup_string(name)))
+}
+
+/// Sets `name`, or removes it when `value` is `default` (see
+/// [`Settings::set_bool_unless_default`]).
+pub fn set_bool_unless_default(name: &str, value: bool, default: bool) {
+    test_lock::assert_held("settings::set_bool_unless_default");
+    with(|s| s.set_bool_unless_default(name, value, default));
+}
+pub fn set_int_unless_default(name: &str, value: i32, default: i32) {
+    test_lock::assert_held("settings::set_int_unless_default");
+    with(|s| s.set_int_unless_default(name, value, default));
+}
+pub fn set_string_unless_default(name: &str, value: &str, default: &str) {
+    test_lock::assert_held("settings::set_string_unless_default");
+    with(|s| s.set_string_unless_default(name, value, default));
+}
+
+/// The string keys starting with `prefix`, in order.
+pub fn string_keys_starting_with(prefix: &str) -> Vec<String> {
+    test_lock::assert_read("settings::string_keys_starting_with");
+    with(|s| s.string_keys_starting_with(prefix))
 }
 
 /// The instance, saved and restored by the test lock.
@@ -709,6 +1059,158 @@ mod tests {
         let mut s2 = defaults();
         s2.load_file_from(&bad);
         assert_eq!(s2, defaults());
+    }
+
+    #[test]
+    fn added_defaults_are_sorted_and_new() {
+        let _home = file_system_util::test_home_lock();
+        for w in ADDED_DEFAULTS.windows(2) {
+            assert!(w[0].0 < w[1].0, "{} must sort before {}", w[0].0, w[1].0);
+        }
+        let es = defaults();
+        for (name, _) in ADDED_DEFAULTS {
+            assert!(
+                !es.bool_map.contains_key(*name)
+                    && !es.int_map.contains_key(*name)
+                    && !es.float_map.contains_key(*name)
+                    && !es.string_map.contains_key(*name)
+                    && !es.map_int_map.contains_key(*name),
+                "{name} is an ES setting"
+            );
+            assert_eq!(
+                added_default(name),
+                Some(ADDED_DEFAULTS.iter().find(|(k, _)| k == name).unwrap().1)
+            );
+        }
+        for name in ADDED_DONT_SAVE {
+            assert!(added_default(name).is_some());
+        }
+        assert_eq!(added_default("NoSuchKey"), None);
+        assert_eq!(added_default("ShowExit"), None);
+    }
+
+    #[test]
+    fn added_keys_read_their_default_without_insertion() {
+        let _home = file_system_util::test_home_lock();
+        let mut s = defaults();
+        let before = s.clone();
+        assert!(s.get_bool("DrawClock"));
+        assert!(!s.get_bool("MiSTerSystemMenus"));
+        assert!(s.get_bool("audio.bgmusic"));
+        assert_eq!(s.get_int("MusicVolume"), 128);
+        assert_eq!(s.get_float("GunMoveTolerence"), 2.5);
+        assert_eq!(s.get_string("FolderViewMode"), "never");
+        assert_eq!(s.get_string("INPUT P8NAME"), "DEFAULT");
+        assert_eq!(s.get_string("INPUT P8GUID"), "");
+        assert_eq!(s, before);
+        // another type than the default's: ES's unset-key path
+        assert_eq!(s.get_string("DrawClock"), "");
+        assert!(s.string_map.contains_key("DrawClock"));
+        // a value set wins
+        s.set_bool("DrawClock", false);
+        assert!(!s.get_bool("DrawClock"));
+        assert_eq!(s.lookup_bool("DrawClock"), Some(false));
+        assert_eq!(s.lookup_int("DrawClock"), None);
+        assert_eq!(s.lookup_string("NoSuchKey"), None);
+        assert_eq!(s.lookup_string("ShowBattery"), Some("text"));
+    }
+
+    #[test]
+    fn added_keys_are_saved_only_when_changed() {
+        let _home = file_system_util::test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = |n: &str| dir.path().join(n).to_str().unwrap().to_owned();
+
+        // left alone, or set to their defaults: ES's own file
+        let es = defaults();
+        es.save_file_to(&path("es.cfg"));
+        let mut same = defaults();
+        same.set_bool("DrawClock", true);
+        same.set_int("MusicVolume", 128);
+        same.set_float("GunMoveTolerence", 2.5);
+        same.set_string("FolderViewMode", "never");
+        same.set_bool("ExitOnRebootRequired", true); // never saved
+        same.set_string("AlternateSplashScreen", "/boot/splash.png"); // never saved
+        same.save_file_to(&path("same.cfg"));
+        let es_text = std::fs::read_to_string(path("es.cfg")).unwrap();
+        assert_eq!(es_text, std::fs::read_to_string(path("same.cfg")).unwrap());
+        for (name, _) in ADDED_DEFAULTS {
+            assert!(!es_text.contains(&format!("\"{name}\"")));
+        }
+
+        // changed: saved like any setting, and loaded back
+        let mut changed = defaults();
+        changed.set_bool("DrawClock", false);
+        changed.set_int("MusicVolume", 64);
+        changed.set_float("GunMoveTolerence", 1.5);
+        changed.set_string("FolderViewMode", "always");
+        changed.set_string("snes.FavoritesFirst", "1");
+        changed.save_file_to(&path("changed.cfg"));
+        let text = std::fs::read_to_string(path("changed.cfg")).unwrap();
+        assert!(text.contains("<bool name=\"DrawClock\" value=\"false\" />\n"));
+        assert!(text.contains("<int name=\"MusicVolume\" value=\"64\" />\n"));
+        assert!(text.contains("<float name=\"GunMoveTolerence\" value=\"1.5\" />\n"));
+        assert!(text.contains("<string name=\"FolderViewMode\" value=\"always\" />\n"));
+        assert!(text.contains("<string name=\"snes.FavoritesFirst\" value=\"1\" />\n"));
+        let mut loaded = defaults();
+        loaded.load_file_from(&path("changed.cfg"));
+        assert!(!loaded.get_bool("DrawClock"));
+        assert_eq!(loaded.get_int("MusicVolume"), 64);
+        assert_eq!(loaded.get_float("GunMoveTolerence"), 1.5);
+        assert_eq!(loaded.get_string("FolderViewMode"), "always");
+    }
+
+    #[test]
+    fn unless_default_setters_and_prefix_keys() {
+        let _home = file_system_util::test_home_lock();
+        let mut s = defaults();
+        let before = s.clone();
+        s.set_bool_unless_default("snes.ungroup", true, false);
+        s.set_int_unless_default("snes.sort", 3, 0);
+        s.set_string_unless_default("snes.FolderViewMode", "always", "");
+        s.set_string_unless_default("snes[\"a.zip\"].core", "x", "");
+        s.set_string_unless_default("nes.FolderViewMode", "always", "");
+        assert_eq!(s.lookup_bool("snes.ungroup"), Some(true));
+        assert_eq!(s.lookup_int("snes.sort"), Some(3));
+        assert_eq!(
+            s.string_keys_starting_with("snes"),
+            vec!["snes.FolderViewMode", "snes[\"a.zip\"].core"]
+        );
+        assert_eq!(
+            s.string_keys_starting_with("snes."),
+            vec!["snes.FolderViewMode"]
+        );
+        assert!(s.string_keys_starting_with("zz").is_empty());
+        s.set_bool_unless_default("snes.ungroup", false, false);
+        s.set_int_unless_default("snes.sort", 0, 0);
+        s.set_string_unless_default("snes.FolderViewMode", "", "");
+        s.set_string_unless_default("snes[\"a.zip\"].core", "", "");
+        s.set_string_unless_default("nes.FolderViewMode", "", "");
+        assert_eq!(s, before);
+    }
+
+    #[test]
+    fn global_non_inserting_api() {
+        let _home = file_system_util::test_home_lock();
+        assert!(get_bool_or("MiSTerStationTest.dyn", true));
+        assert_eq!(get_int_or("MiSTerStationTest.dyn", 5), 5);
+        assert_eq!(get_float_or("MiSTerStationTest.dyn", 0.5), 0.5);
+        assert_eq!(get_string_or("MiSTerStationTest.dyn", "d"), "d");
+        assert_eq!(get_string_or("SortSystems", "d"), "manufacturer");
+        assert!(with(|s| s.lookup_string("MiSTerStationTest.dyn").is_none()));
+        set_string_unless_default("MiSTerStationTest.dyn", "v", "");
+        assert_eq!(
+            with_string("MiSTerStationTest.dyn", |v| v.map(str::len)),
+            Some(1)
+        );
+        assert_eq!(
+            string_keys_starting_with("MiSTerStationTest."),
+            vec!["MiSTerStationTest.dyn"]
+        );
+        set_bool_unless_default("MiSTerStationTest.b", true, false);
+        assert!(get_bool_or("MiSTerStationTest.b", false));
+        set_int_unless_default("MiSTerStationTest.i", 0, 0);
+        assert_eq!(get_int_or("MiSTerStationTest.i", 9), 9);
     }
 
     #[test]
