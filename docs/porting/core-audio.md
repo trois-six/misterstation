@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl)
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T20:30:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-audio-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/AudioManager.cpp, title: AudioManager.cpp }
   - { id: es-audio-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/AudioManager.h, title: AudioManager.h }
@@ -206,9 +206,6 @@ ALSA's default device to it.
   the audio device; PowerSaver closes it again on the next loop iteration.
 * `getLengthMS` divides a byte count by 44100 and 2 and multiplies by 0.75
   ("I have no idea why the *0.75 is necessary").
-* `SDL_BuildAudioCVT`'s result is ignored: for a WAV SDL cannot convert
-  (more than 8 channels), ES plays the unconverted data as S16 stereo
-  44.1 kHz (here without ES's heap overflow).
 * alsa-lib's cache: `getVolume` returns the value read when the mixer was
   loaded or last set by ES (ES never calls `snd_mixer_handle_events`), so
   changes made by other programs appear only after `deinit`/`init`.
@@ -216,6 +213,15 @@ ALSA's default device to it.
   value is a successful no-op; writing an unchanged value does nothing.
 * The SDL resampler computes frames 0 and 1 for the same time, and uses the
   whole interpolation factor with the table difference.
+
+## ES bugs fixed
+
+Marked `// ES bug fixed:` in the code.
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `Sound::init` (`Sound.cpp:69-79`[^es-sound]) | `SDL_BuildAudioCVT`'s result is ignored: for a WAV SDL cannot convert (more than 8 channels, absurd rates) ES copies the data into a zero-sized buffer (heap overflow) and plays it unconverted, as S16 stereo 44.1 kHz noise | the failure goes to ES's own "Error converting sound ... to 44.1kHz, 16bit, stereo format!" branch: the sound stays silent |
+| `VolumeControl` (`src/app/volume_control.rs`) | an empty volume range (`max == min`) divides by zero (undefined conversion) | reads 100 |
 
 ## Deliberate differences
 
@@ -234,8 +240,6 @@ ALSA's default device to it.
   0), `hw:N`, `hw:ID`, `hw:CARD=ID` (also `plughw:`, `sysdefault:`) and
   bare ids. On desktops where ALSA's `default` is a sound-server plugin, ES
   would drive the server's volume; here card 0's hardware control is used.
-* An empty volume range (`max == min`) makes ES divide by zero (undefined
-  conversion); it reads 100 here.
 * The null backend replaces ES's behavior on machines without audio (SDL
   init failing, sounds never finishing): sounds advance and end silently.
 * The WAV data buffer grows with what can be read instead of being

@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -32,6 +32,7 @@ sources:
   - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
   - { id: glibc-strftime, resource: https://sourceware.org/glibc/manual/latest/html_node/Formatting-Calendar-Time.html, title: GNU C Library manual, Formatting Calendar Time }
   - { id: es-reference, resource: /es-reference.md, title: Reference comparison against the real EmulationStation }
+  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
 ---
 
 # Core utilities: porting notes
@@ -201,6 +202,13 @@ combinations) and against ES's `timeToString`[^es-reference].
 * The instance is process-wide behind a `Mutex`, not thread-local: ES has
   one instance that worker threads also read, and values set from the
   command line are never saved, so per-thread copies would diverge.
+* `settings::reset()` (not in ES, hidden from the docs) drops the
+  instance so the next use creates it again from the file, as a new
+  process would; the reference tests use it to compare the loading of
+  `es_settings.cfg` with ES's.
+* `saveFile` goes through `xml_writer::Document::save_file`, which writes
+  atomically (temporary file, `fsync`, rename); so does
+  `InputManager::writeDeviceConfig` for `es_input.cfg`.
 
 ## Deliberate differences
 
@@ -210,8 +218,6 @@ combinations) and against ES's `timeToString`[^es-reference].
 | `string_util::replace` | rescans from offset 0 after each replacement | resumes `len(replace) - 1` bytes before the last replacement | identical result, O(n) instead of O(n²) |
 | `get_escaped_path` | one pass per special character | single pass | provably identical: generic paths contain no `\` |
 | `get_generic_path` | repeated `find`/`erase` | single pass with a no-op fast path | identical result |
-| `remove_common_path(p, p)` | `substr(size + 1)` throws (crash) | returns `""` | a crash cannot be meaningfully reproduced |
-| `delimited_string_to_vector` with empty delimiter | throws at the end | last piece is `""` | same |
 | strings that are not UTF-8 | raw bytes | lossy UTF-8 (`unicode2_chars` of surrogates / U+FFFF, `scramble`, non-UTF-8 file names, XML names and values: raw Latin-1 without declaration, `&#xD800;`) | Rust strings are UTF-8; byte-exact `*_bytes` variants exist |
 | `Log` | every `LOG` line | only this crate's records; `trace!` ignored | dependencies log through the same facade |
 | `HttpReq` | curl multi handle advanced by `status()` | one thread per request, `status()` polls it | same non-blocking API |
@@ -222,54 +228,68 @@ combinations) and against ES's `timeToString`[^es-reference].
 | `BLANK_DATE` | computed at static init | computed on first use | same value |
 | `timeToString` | the C library's `strftime` | glibc's `strftime` reimplemented | identical to ES on glibc on every target (musl's differs) |
 
+## ES bugs fixed
+
+Marked `// ES bug fixed:` in the code; the reference tests classify each
+difference they meet as a documented deviation ("core-utils ES bugs
+fixed: ...")[^es-reference].
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `getAbsolutePath` (`FileSystemUtil.cpp:405-411`[^es-fs-util]), `getCWDPath` (`:205-212`) | when `getcwd` fails (cwd deleted, or 512 bytes or longer) the `""` base is resolved against `""` again forever: stack overflow, e.g. at startup through `setExePath` (Batocera study, A2[^batocera]) | without a cwd the base is resolved against `/`; the `getcwd` buffer is `PATH_MAX` bytes |
+| `replace` (`StringUtil.cpp:190-200`[^es-string-util]) | rescans from the start after each replacement: hangs when `with` contains `replace` (a ROM path containing `%ROM%` hangs the launch) or `replace` is empty; `replace("aab", "ab", "b")` is `"b"` | occurrences replaced once, left to right; an empty `replace` changes nothing |
+| `endsWith` (`StringUtil.cpp:212-216`[^es-string-util]) | compares the *first* occurrence with `size - end.size` (unsigned): `"custom-a.cfg.cfg"` does not end with `".cfg"` (that custom collection is ignored), `endsWith("x", "")` is false, a suffix one byte longer than the string "matches" | plain suffix test |
+| `unicode2Chars` (`StringUtil.cpp:68`[^es-string-util]) | `< 0xFFFF`: U+FFFF gets the overlong four byte form | `<= 0xFFFF` |
+| `delimitedStringToVector` with an empty delimiter (`StringUtil.cpp:251-270`[^es-string-util]) | ends with `substr(length() + 1)`: throws (crash) | the last piece is `""` |
+| `getCanonicalPath` (`FileSystemUtil.cpp:334-397`[^es-fs-util]) | a symlink cycle (in a ROM folder, say) loops forever | `""` after 40 symlinks (the kernel's `MAXSYMLINKS`), like an unreadable link |
+| `resolveSymlink` (`FileSystemUtil.cpp:562-595`[^es-fs-util]) | returns the `st_size` buffer whatever `readlink` did: a non-symlink gives `st_size` NULs, a `/proc` link (size 0) gives `""` | `readlink`'s result, `""` on failure |
+| `removeCommonPath` (`FileSystemUtil.cpp:542`[^es-fs-util]) | plain string prefix test, then drops one more byte: `/home/pi2/x` with `/home/pi` gives `/x` (saved as `.//x` or `~//x`, which resolves to another file), `/a` with `/` gives `""`; `removeCommonPath(p, p)` throws (crash) | the prefix must end at a `/` (or be `/`); `p, p` gives `""` |
+| `isExecutable` (`FileSystemUtil.cpp:781-797`[^es-fs-util]) | `(st_mode & S_IFREG) == S_IFREG` also accepts sockets | the whole type is compared (`S_ISREG`), as its comment intends |
+| `stringToTime` (`TimeUtil.cpp`[^es-time-util]) | literal format characters can push the cursor more than one byte past the string's NUL: undefined behavior | reads `'\0'` there |
+| `localtime` results (`TimeUtil.cpp`[^es-time-util]) | dereferenced without a check (null for an unrepresentable time) | a zeroed struct |
+| `ThreadPool()` (`ThreadPool.cpp:11`[^es-thread-pool]) | `hardware_concurrency() - 1` workers: none on one core, and `wait()` never returns once work is queued (ES's only caller needs more than 2 cores) | at least one worker |
+| `Profiling::_end` (`ProfilingUtil.cpp`[^es-profiling]) | dereferences a null stack without a matching `_begin` | returns 0 |
+| `Scripting::fireEvent` (`Scripting.cpp:39-47`[^es-scripting]) | arguments wrapped in double quotes without escaping, script path bare: the shell expands `$`, `` ` `` and `\` in game names and paths (`Ca$h` arrives as `Ca`, a name can run commands); a space or `"` in the path breaks the command | path and arguments double-quoted with `\`, `"`, `$` and `` ` `` escaped: scripts receive them verbatim |
+| `HttpReq` (`HttpReq.cpp:43-95`[^es-http-req]) | no read timeout: a transfer the server stops answering stays `REQ_IN_PROGRESS` forever; in the port, a dropped `HttpReq` leaked its thread, socket and buffer for good (Batocera study, A7[^batocera]) | 60 s per-read timeout (`READ_TIMEOUT`, ureq `timeout_per_read`, like curl's `LOW_SPEED_TIME`), curl's "Timeout was reached"; the 300 s connect timeout is kept |
+
 ## Preserved quirks
 
-* `endsWith` compares the *first* occurrence: `ends_with("abab", "ab")` is
-  false, `ends_with("x", "")` false, and true when the suffix is exactly one
-  byte longer than the string[^es-string-util].
-* `replace` rescans, so `replace("aab", "ab", "b")` is `"b"`; it loops
-  forever when `with` contains `replace` or `replace` is empty.
-* `delimitedStringToVector` skips only one byte of a multi-byte delimiter;
+* `delimitedStringToVector` skips only one byte of a multi-byte delimiter
+  (ES only splits on `,` and ` `)[^es-string-util];
   `vectorToDelimitedString` always sorts and drops the delimiter after
-  leading empty items.
+  leading empty items (ES joins collection names, never empty).
 * `toLower` / `toUpper` are ASCII only (C locale); `trim` strips only space
   and tab.
-* `unicode2Chars(0xFFFF)` uses the 4-byte form.
 * `exists` caches every answer forever (keyed by the path as given); only
   `removeFile` / `createDirectory` update it[^es-fs-util].
 * `getExtension` of a name without dot is `"."`; `getFileName("/")` is
   `"."`; `getParent("/a")` is `""`.
 * `getGenericPath` turns `\` into `/` even on Unix.
-* `getCanonicalPath` roots missing relative paths at `/` and loops forever
-  on symlink cycles; `resolveSymlink` of a non-symlink returns `st_size`
-  NUL characters.
-* `removeCommonPath` is a plain prefix test (`/roms/snes2/a` against
-  `/roms/snes` gives `.//a`).
-* `isExecutable` accepts sockets (`S_IFREG` mask test).
+* `getCanonicalPath` roots missing relative paths at `/` (a missing path
+  stays missing either way).
 * `stringToTime`: literal format characters skip a character without
   checking it and are not counted; the first byte read past the end is
   the string's terminating `'\0'`, like in ES (`"2020-0"` with `%Y-%m-%d`
-  is 2016-01-01 after `mktime`). Reading further (literal format
-  characters pushing the cursor more than one byte past the end) is
-  undefined behavior in ES, which reads whatever follows the buffer; the
-  port reads `'\0'` there too, and the reference tests exclude such
-  inputs. Years below 1900 are years since 1900[^es-time-util].
+  is 2016-01-01 after `mktime`). Reading further is an ES bug fixed (see
+  above). Years below 1900 are years since 1900[^es-time-util].
 * `DateTime::setTime` clamps negative times to 0 (so `not-a-date-time` is
   0).
-* `ThreadPool` has no worker on a single-core machine (`wait()` never
-  returns with queued work); workers exit once `wait()` was called and the
-  queue is empty[^es-thread-pool].
-* `Profiling::_end` returns whole seconds (`double` to `int`)[^es-profiling].
+* `ThreadPool` workers exit once `wait()` was called and the queue is
+  empty[^es-thread-pool].
+* `Profiling::_end` returns whole seconds (`double` to `int`; nothing
+  uses the value)[^es-profiling].
 * `Settings::getX` of an unknown key logs, then inserts the default, which
-  is later saved; `setDefaults` clears only the bool and int maps; strings
-  ignore the "don't save" list[^es-settings].
+  is later saved; `setDefaults` clears only the bool and int maps (it only
+  runs on an empty instance); strings ignore the "don't save" list (which
+  holds no string setting)[^es-settings].
 * `Log` echoes errors (and everything at debug level) to stderr, and writes
   to stderr with an error banner before `Log::open`[^es-log].
-* `Scripting::fireEvent` quotes arguments without escaping and stops at the
-  first empty one; the first failing script ends the event[^es-scripting].
+* `Scripting::fireEvent` stops at the first empty argument; the first
+  failing script ends the event[^es-scripting].
 * `PowerSaver::runningScreenSaver` disables the power saver while the
   screensaver runs if the wake-up time is below the mode[^es-power-saver].
-* `HttpReq`: any HTTP status is `REQ_SUCCESS` (no `CURLOPT_FAILONERROR`);
+* `HttpReq`: any HTTP status is `REQ_SUCCESS` (no `CURLOPT_FAILONERROR`;
+  the scrapers rely on it, see the scraper notes);
   `REQ_BAD_STATUS_CODE` and `REQ_INVALID_RESPONSE` are never produced; at
   most 2 redirects; no `User-Agent`[^es-http-req].
 
@@ -322,3 +342,4 @@ combinations) and against ES's `timeToString`[^es-reference].
 [^es-scripting]: Scripting.cpp
 [^es-power-saver]: PowerSaver.cpp
 [^es-http-req]: HttpReq.cpp
+[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork

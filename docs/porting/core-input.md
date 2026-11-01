@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -19,6 +19,8 @@ sources:
   - { id: pugixml-docs, resource: https://pugixml.org/docs/manual.html, title: pugixml manual }
   - { id: backend-native, resource: /porting/backend-native.md, title: Native backend porting notes }
   - { id: core-cec, resource: /porting/core-cec.md, title: CEC input porting notes }
+  - { id: es-gui-input-config, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiInputConfig.cpp, title: GuiInputConfig.cpp }
+  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
 ---
 
 # Core input: porting notes
@@ -192,6 +194,18 @@ TYPE_CEC_BUTTON, code, pressed)` for the CEC config in every build, like
 ES's unconditional `SDL_USER_CECBUTTONDOWN` / `UP` test; libCEC's
 threads push them with `push_event_from_any_thread`.
 
+## ES bugs fixed
+
+Marked `// ES bug fixed:` in the code.
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `loadInputConfig` (`InputManager.cpp:313-317`[^es-inputmanager]) | SDL 2.26 stores a CRC16 of the device name in GUID bytes 2-3 and renamed many pads: an `es_input.cfg` written with an older SDL matches neither the GUID nor the name, so a configured pad shows as unconfigured (Batocera study, A8[^batocera]) | a third, last-resort lookup compares the GUIDs with hex characters 4-7 ignored on both sides (`guid_eq_ignoring_crc`) |
+| `filterTrigger` (`GuiInputConfig.cpp:352-355`[^es-gui-input-config]) | the BigBen GUID (written without CRC) never matches with SDL 2.26 or later, the Anbernic one (with a CRC) only with them | the same CRC-less comparison |
+| `GuiInputConfig::mSkipAxis` | left uninitialized (undefined behavior) | starts `false` |
+| unknown device ids | `std::map::operator[]` inserts null entries; null configs reach GUIs; unknown joysticks crash | `-1` counts (`SDL_JoystickNumAxes(NULL)`), `None` config, events of unknown joysticks or axes are ignored |
+| `SDL_JoystickOpen` failure | `assert(joy)`: a release build dereferences null | the add is skipped |
+
 ## Quirks preserved
 
 * `isMappedTo` ignores the device; only `getMappedTo` compares it.
@@ -203,9 +217,11 @@ threads push them with `push_event_from_any_thread`.
   their `JoyDeviceAdded` event, see [the native backend notes](/porting/backend-native.md)[^backend-native]):
   the second open replaces the config with a fresh one and resets the
   previous axis values, so a held axis is reported again. Removal closes
-  the joystick once.
+  the joystick once (with the native backend the extra reference keeps
+  the closed pad's device open until the next game launch: one file
+  descriptor per pad present at startup, left as in ES).
 * `getButtonCountByDevice(DEVICE_CEC)` is always 0, even with libCEC:
-  ES tests `HAVE_CECLIB`, which is never defined.
+  ES tests `HAVE_CECLIB`, which is never defined (nothing calls it).
 * `loadFromXML` does not read `vendorId` / `productId`.
 * `loadDefaultKBConfig` exists but nothing calls it.
 
@@ -216,8 +232,6 @@ threads push them with `push_event_from_any_thread`.
 | Pushed events | `SDL_PushEvent` appends to SDL's queue | pushed events are returned before the source's queued events | The source has no push; the main loop drains the queue in the same iteration either way |
 | `platform::quit_es` | pushes `SDL_QUIT` | still recorded in `platform` (main loop polls `take_pushed_quit_event`) | Not routed through `poll_event`, to keep that flag's consumers unchanged |
 | Text input state | SDL's video subsystem | tracked here, starts enabled, survives `deinit` / `init`; a new source is told when it is off | `EventSource` has no getter |
-| Unknown device ids | `std::map::operator[]` inserts null entries; null configs reach GUIs; unknown joysticks crash | `-1` counts (`SDL_JoystickNumAxes(NULL)`), `None` config, events of unknown joysticks or axes are ignored | Undefined behavior in ES; never reached by ES's call sites |
-| `SDL_JoystickOpen` failure | `assert(joy)` | the add is skipped | Same as a release build would not survive |
 | Axis previous value | stored after `Window::input` | stored before dispatch | Same result; avoids writing into state a GUI may have re-initialized (game launch) |
 | CEC events | `SDL_USER_CECBUTTONDOWN` / `UP` registered user events, pushed from libCEC's threads | fixed `Event::CecButtonDown` / `CecButtonUp`, queued by `push_event_from_any_thread` (a mutex-protected queue polled after this thread's pushed events); `wait_event_timeout` waits in 10 ms slices while libCEC is open | Thread-local input state, no wake-up in `EventSource`; see [the CEC notes](/porting/core-cec.md)[^core-cec] |
 
@@ -251,3 +265,5 @@ threads push them with `push_event_from_any_thread`.
 [^pugixml-docs]: pugixml manual
 [^backend-native]: Native backend porting notes
 [^core-cec]: CEC input porting notes
+[^es-gui-input-config]: GuiInputConfig.cpp
+[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork

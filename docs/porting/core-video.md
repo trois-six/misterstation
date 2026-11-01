@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC and on MiSTer, its static armv7 build and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T22:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -212,9 +212,15 @@ once playing.
 | The fade-in darkens the picture (vertex color), it is not an opacity; the component's opacity only reaches the snapshot | `video_vertices` |
 | libVLC is initialised once, with the `--sub-file` of the first component created | `VideoVlcComponent::setup_vlc` |
 | `setMuteMode` adds `:no-audio` again at each loop: muting takes effect at the next loop, unmuting never during a playback | VLC and FFmpeg `handle_looping` |
-| A media parsed without a video track is never released by the VLC component | `VideoVlcComponent::stop_video` (kept); the FFmpeg player stops its finished session instead (no visible effect) |
+| A media parsed without a video track is never released by the VLC component (a leak per such video; not fixed yet in `video_vlc_component.rs`, see the ES bugs fixed below for the FFmpeg player) | `VideoVlcComponent::stop_video` |
 | After `deinit`, the cleanup worker never runs new tasks | `VideoVlcComponent::deinit` |
-| omxplayer: `argv` slots point at destroyed temporaries (volume, subtitle settings) | the values are used (undefined behavior not reproduced) |
+
+## ES bugs fixed
+
+| ES | Here |
+|---|---|
+| A media parsed without a video track is replaced without being released (a leak) | the FFmpeg player stops its finished session (`// ES bug fixed:` in `src/core/video/ffmpeg.rs`) |
+| omxplayer: `argv` slots point at destroyed temporaries (volume, subtitle settings): undefined behavior | the values are used |
 | omxplayer: an unknown `ScreenRotate` leaves the window/orientation buffers uninitialized | empty strings |
 | `writeSubtitle` crashes when the file cannot be created | logged instead |
 | `mFadeIn` is uninitialized until a start or `setImage` | 0 |

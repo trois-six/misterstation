@@ -4,7 +4,7 @@ title: CEC input (CECInput with libCEC)
 description: How ES's HAVE_LIBCEC build of CECInput maps to the `cec` feature, with the libCEC FFI, the event path into InputManager, preserved quirks, deliberate differences and what still needs real hardware.
 tags: [porting, es-core, input, cec, libcec, ffi, raspberry-pi]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T22:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-cecinput, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.cpp, title: CECInput.cpp }
   - { id: es-cecinput-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.h, title: CECInput.h }
@@ -174,10 +174,15 @@ build[^es-inputmanager]. The port keeps this unconditional:
 |---|---|---|---|
 | Event queue from libCEC's threads | `SDL_PushEvent` into SDL's thread-safe queue | `push_event_from_any_thread`: a `static Mutex<VecDeque<Event>>` drained by `poll_event` / `wait_event_timeout` after this thread's pushed events, before the source's | The input manager state is thread-local |
 | Waking `SDL_WaitEventTimeout` (power saver, timeout may be -1[^es-main]) | a pushed event ends the wait (SDL 2 polled every millisecond) | while libCEC is open (`is_open()`), the source is waited on in slices of at most `CEC_WAIT_SLICE_MS` (10 ms); otherwise one plain wait as before | `EventSource` has no wake-up; costs nothing without a CEC adapter |
-| `config.callbacks` | points to a local of the constructor, which libCEC keeps | a `Box` kept in the singleton until after `libcec_destroy` | Avoids a dangling pointer |
 | `LibCecInitialise` | `dlopen("libcec.so.<major>")`, prints `dlerror()` to stdout on failure | libCEC is linked (ES links it too) | The `dlopen` failure cannot happen when the library is linked |
 | Registered event numbers | new numbers on every `init`; events queued before a re-init are no longer recognized | fixed variants | No observable difference for events pushed while libCEC is open |
-| Null alert parameter | streams a null `char*` (undefined) | prints nothing | ES quirk, marked in the code |
+
+## ES bugs fixed
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `config.callbacks` | points to a local of the constructor, which libCEC keeps (dangling pointer) | a `Box` kept in the singleton until after `libcec_destroy` |
+| null alert parameter | streams a null `char*` (undefined behavior) | prints nothing (`// ES bug fixed:` in `src/core/cec_input.rs`) |
 
 ## Verification
 

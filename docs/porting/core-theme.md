@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -107,16 +107,22 @@ first character, the version in messages is printed like
 
 ## Deliberate differences
 
-* `makeExtras` with `extra="true"` on an element that is neither an image
-  nor a text dereferences a NULL component in ES (crash). Here the element
-  is skipped and an error is logged. The same happens if the image / text
-  factory was never registered.
 * `Window*` parameters are gone (see the architecture's ownership model).
 * `ResourceManager::fileExists` / `getResourcePath`[^es-resource-manager]
   are reproduced as private helpers because `ResourceManager` is not
   ported yet; they should call the ported `ResourceManager` once it lands.
 * `get<T>` on a missing property throws `std::out_of_range` in ES; here it
   panics with the property name. Callers check `has` first, like ES.
+
+## ES bugs fixed
+
+Marked `// ES bug fixed:` in the code.
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `parseIncludes` (`ThemeData.cpp:287-313`[^es-theme-data]) | includes are followed without limit: a theme including itself, directly or through other files, recurses until the stack overflows (crash) | past `MAX_INCLUDE_DEPTH` (100) nested includes, loading fails with `Too many nested includes (does the theme include itself?) at "<include>" (resolved to "<path>")` in the usual theme error context; the reference tests run such a fixture (`es-crash-*.xml`) on the port's side only |
+| `makeExtras` | `extra="true"` on an element that is neither an image nor a text dereferences a NULL component (crash) | the element is skipped and an error is logged (also when the image / text factory was never registered) |
+| RESOLUTION_RECT / NORMALIZED_RECT | a value with neither 2 nor 4 space-separated numbers leaves the `Vector4f` uninitialized (undefined behavior) | zero |
 
 ## Preserved ES quirks
 
@@ -135,8 +141,6 @@ first character, the version in messages is printed like
   with `std::hex` stream extraction (stops at the first non-hex character,
   `0` when nothing is read), 6-digit colors get `FF` alpha.
 * RESOLUTION_PAIR errors say `invalid normalized pair`.
-* A rect with neither 2 nor 4 space-separated values is uninitialized in
-  ES; it is zero here.
 * `<formatVersion>` with non-numeric text is version `0` (`strtod`);
   missing or whitespace-only text is `-404` (tag missing).
 * `<resolution>` is split at the first space; without a space it is
@@ -151,7 +155,6 @@ first character, the version in messages is printed like
 * `getThemeSets` keys sets by `getStem` of the folder (`my.theme` is
   named `my`); `~/.emulationstation/themes` overrides
   `/etc/emulationstation/themes`.
-* A theme including itself recurses until the stack overflows.
 
 ## Verification
 

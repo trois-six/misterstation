@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -22,6 +22,7 @@ sources:
   - { id: nanosvg-rast, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/external/nanosvg/nanosvgrast.h, title: nanosvgrast.h (as vendored by ES) }
   - { id: freetype-sys-nopng, resource: https://crates.io/crates/freetype-sys-nopng/0.24.0, title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2) }
   - { id: es-reference, resource: /es-reference.md, title: Reference comparison against the real EmulationStation }
+  - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
 ---
 
 # Core resources: porting notes
@@ -138,13 +139,13 @@ quirks are kept and marked `// ES quirk:` in the code.
   per texture with an ordered index: `get()` is `O(log n)`, and eviction
   walks from the least recently used texture exactly like ES's reverse list
   walk. The loader queue is a `VecDeque` with linear removal (short queue).
-* **`wrapText` cannot hang.** When the first character of a line is wider
-  than the box and is not whitespace, ES computes a cut of 0 and loops
-  forever; here the line is cut after that character[^es-font].
-* **Null pointers.** Where ES would dereference null (`getGlyph('S')` failing
-  in `buildTextCache`/`getLetterHeight`, `forceLoad` on a non-dynamic
-  texture, `initFromPixels` on a file texture, a null face in
-  `rebuildTextures`) the port uses 0 / skips / logs.
+* **Failed loads are not retried by the size getters.** ES's
+  `width()`/`height()`/`sourceWidth()`/`sourceHeight()` call `load()`
+  whenever the size is 0, so a missing or corrupt image is read and
+  decoded 5 times on the main thread (`TextureResource` asks for the four
+  sizes right after the first load; Batocera study, A11[^batocera]). A
+  failed load is final (the loader never queues a failed texture again),
+  so the getters skip `load()` after a failure: same sizes, one load.
 * `renderTextCache` doesn't copy each vertex list per frame (ES's unused
   `auto vertexList = *it;`); no allocation happens while rendering text.
 * `MameNames` parses with the pugixml port (`core::utils::pugixml`): same
@@ -155,6 +156,19 @@ quirks are kept and marked `// ES quirk:` in the code.
 * SVG sizes come from usvg: same 96 DPI units, but files without
   `width`/`height` and without `viewBox` default to 100x100 instead of
   nanosvg's shape bounds.
+
+## ES bugs fixed
+
+Marked `// ES bug fixed:` in the code.
+
+| ES | Symptom in ES | Fix |
+|---|---|---|
+| `initSVGFromMemory` (`TextureData.cpp:63-66`[^es-texture-data]) | allocates `mWidth * mHeight * 4` bytes whatever the SVG's `width`/`height` (or the requested source size): the product overflows or exhausts the memory (Batocera study, A10[^batocera]) | rasters above 4096x4096 pixels (`MAX_SVG_PIXELS`, 64 MiB) are rejected like an unparsable SVG ("Error parsing SVG image.") |
+| `loadFromMemoryRGBA32` (`ImageIO.cpp:12-19`[^es-image-io]) | decodes any size: a large image (a 10000x10000 scan is 400 MB of RGBA) exhausts a small board's memory, and the OOM killer may pick Main_MiSTer or ES | decoder allocations and the RGBA result are limited to `MAX_IMAGE_BYTES` (128 MiB on 32-bit targets such as the DE10-Nano, 512 MiB elsewhere); larger images fail like corrupt ones |
+| `TextureLoader::threadProc` (`TextureDataManager.cpp:197-216`[^es-texture-data-manager]) | an exception while loading ends the loader thread, and every later asynchronous load with it | a panic marks that texture as failed and the thread goes on (when panics unwind: release builds abort on panic, so this guards debug and test builds; the limits above are the release protection) |
+| `TextureData::load` (`TextureData.cpp`[^es-texture-data]) | `substr(size - 4)` throws (crash) on paths shorter than 4 bytes | such paths are not SVGs |
+| `wrapText` (`Font.cpp`[^es-font]) | when the first character of a line is wider than the box and is not whitespace, the cut is 0 and the loop never ends | the line is cut after that character |
+| null pointers (`Font.cpp`, `TextureResource.cpp`[^es-texture-resource]) | `getGlyph('S')` failing in `buildTextCache`/`getLetterHeight`, `forceLoad` on a non-dynamic texture, `initFromPixels` on a file texture, a null face in `rebuildTextures` are dereferenced | 0 / skipped / logged |
 
 ## Preserved quirks
 
@@ -194,9 +208,7 @@ quirks are kept and marked `// ES quirk:` in the code.
 * `MameNames` uses binary search over the files' order (they must be sorted
   by `strcmp`), and stops reading at the first missing or invalid
   file[^es-mame-names].
-* `TextureData::load` treats any path ending in `.svg` as SVG; ES's
-  `substr(size - 4)` would throw on paths shorter than 4 bytes (here they are
-  not SVGs).
+* `TextureData::load` treats any path ending in `.svg` as SVG.
 
 ## Verification
 
@@ -235,3 +247,4 @@ quirks are kept and marked `// ES quirk:` in the code.
 [^nanosvg-rast]: nanosvgrast.h (as vendored by ES)
 [^freetype-sys-nopng]: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
 [^es-reference]: Reference comparison against the real EmulationStation
+[^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
