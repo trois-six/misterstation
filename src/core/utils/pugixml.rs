@@ -1891,6 +1891,12 @@ fn parse(mut buffer: Vec<u8>, doc: &mut XmlDocument, optmsk: u32) -> XmlParseRes
         error_status: XmlParseStatus::Ok,
         optmsk,
     };
+    // Every element and almost every text node follows a '<': reserving
+    // that many nodes up front avoids growing (copying) the arrays while
+    // parsing large gamelists.
+    let tags = parser.b.iter().filter(|&&c| c == b'<').count();
+    parser.nodes.reserve(tags);
+    parser.last_child.reserve(parser.nodes.capacity());
     parser.last_child.resize(parser.nodes.len(), NONE);
 
     // perform actual parsing
