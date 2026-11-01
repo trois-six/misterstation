@@ -398,7 +398,7 @@ pub fn parse_event(ev: &Event) -> bool {
             false
         }
 
-        Event::Quit => false,
+        Event::Quit | Event::Other => false,
 
         // SDL_USER_CECBUTTONDOWN / SDL_USER_CECBUTTONUP (tested after the
         // switch in ES)

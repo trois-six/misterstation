@@ -129,8 +129,9 @@ pub fn window_to_screen(wx: i32, wy: i32, g: &Geometry) -> (i32, i32) {
 }
 
 /// Maps an SDL event to the subset ES handles (`InputManager::parseEvent`
-/// and `main.cpp`). Keycodes, joystick indices and hat bits keep SDL's
-/// numbering.
+/// and `main.cpp`); every other event becomes [`Event::Other`], which
+/// `main.cpp` still counts as activity. Keycodes, joystick indices and hat
+/// bits keep SDL's numbering.
 pub fn map_event(event: SdlEvent) -> Option<Event> {
     Some(match event {
         SdlEvent::Quit { .. } => Event::Quit,
@@ -182,7 +183,7 @@ pub fn map_event(event: SdlEvent) -> Option<Event> {
         SdlEvent::JoyDeviceRemoved { which, .. } => Event::JoyDeviceRemoved {
             which: which as JoystickId,
         },
-        _ => return None,
+        _ => Event::Other,
     })
 }
 
@@ -389,7 +390,7 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
                 (geometry, Box::new(backend), sdl)
             }
         };
-    let events = SdlEvents::new(sdl)?;
+    let events = SdlEvents::new(sdl, config.background_joystick_input)?;
     Ok(Platform {
         geometry,
         backend,
@@ -538,15 +539,15 @@ pub struct SdlEvents {
 
 impl SdlEvents {
     /// `InputManager::init`'s SDL calls.
-    fn new(sdl: Sdl) -> Result<Self, String> {
+    fn new(sdl: Sdl, background_joystick_input: bool) -> Result<Self, String> {
+        sdl2::hint::set(
+            "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS",
+            if background_joystick_input { "1" } else { "0" },
+        );
         // Don't enable the HIDAPI drivers by default, it will break the
         // existing configurations for a few controller types, since the
         // names and the input mappings are different.
         sdl2::hint::set("SDL_JOYSTICK_HIDAPI", "0");
-        // `BackgroundJoystickInput` (SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS)
-        // keeps SDL's default ("0", the setting's default); it can be set
-        // through the SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS environment
-        // variable.
         let joystick = sdl.joystick()?;
         joystick.set_event_state(true);
         let video = sdl.video()?;
@@ -560,19 +561,14 @@ impl SdlEvents {
         })
     }
 
-    /// Maps queued events, skipping the ones ES ignores.
+    /// Maps a received event, noting the ones after which the window must
+    /// be repainted.
     fn drain(&mut self, first: Option<SdlEvent>) -> Option<Event> {
-        let mut next = first;
-        loop {
-            let event = next?;
-            if needs_repaint(&event) {
-                renderer::invalidate();
-            }
-            if let Some(e) = map_event(event) {
-                return Some(e);
-            }
-            next = self.pump.as_mut()?.poll_event();
+        let event = first?;
+        if needs_repaint(&event) {
+            renderer::invalidate();
         }
+        map_event(event)
     }
 }
 
@@ -590,7 +586,7 @@ impl EventSource for SdlEvents {
             pump.wait_event_timeout(timeout_ms as u32)
         };
         // An event ES ignores (mouse motion...) ends the wait like in ES,
-        // reported as a timeout.
+        // as `Event::Other`.
         self.drain(first)
     }
 
@@ -710,6 +706,7 @@ pub(super) mod tests {
             vsync: true,
             monitor_id: -1,
             fb_device: String::new(),
+            background_joystick_input: false,
         }
     }
 
@@ -926,14 +923,14 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn ignores_other_events_but_notices_exposure() {
+    fn forwards_other_events_and_notices_exposure() {
         let exposed = SdlEvent::Window {
             timestamp: 0,
             window_id: 1,
             win_event: WindowEvent::Exposed,
         };
         assert!(needs_repaint(&exposed));
-        assert_eq!(map_event(exposed), None);
+        assert_eq!(map_event(exposed), Some(Event::Other));
         let moved = SdlEvent::MouseMotion {
             timestamp: 0,
             window_id: 1,
@@ -945,7 +942,7 @@ pub(super) mod tests {
             yrel: 1,
         };
         assert!(!needs_repaint(&moved));
-        assert_eq!(map_event(moved), None);
+        assert_eq!(map_event(moved), Some(Event::Other));
     }
 
     #[test]

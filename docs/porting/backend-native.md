@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T18:08:16Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T10:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -291,8 +291,9 @@ changes axis numbers:
 
 - A window size of 0 means the framebuffer mode (`xres` × `yres`).
 - A screen size of 0 means the window size.
-- An out-of-range `ScreenRotate` is logged and treated as 0. ES would
-  render nothing in that case.
+- An out-of-range `ScreenRotate` is kept, like ES: `renderer::swap_buffers`
+  then hands the backend an empty frame, so the screen stays black (ES
+  sets no viewport or projection for it). The placement treats it as 0.
 
 The ES window occupies the top-left of the framebuffer; there is no mode
 switch. The software renderer draws a frame of `ScreenWidth` ×

@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T01:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T10:00:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -123,11 +123,19 @@ into the display-list renderer.
 | `SDL_StartTextInput` / `SDL_StopTextInput` | `set_text_input` |
 | `InputManager::deinit` (`SDL_JoystickEventState(SDL_DISABLE)`, `SDL_QuitSubSystem(SDL_INIT_JOYSTICK)`) before a launch[^es-filedata] | `shutdown`: closes joysticks, drops the joystick subsystem, event pump and SDL handle |
 
+`InputManager::init`'s `SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,
+BackgroundJoystickInput ? "1" : "0")` is set from
+`VideoConfig::background_joystick_input` before the joystick subsystem
+starts.
+
 Event mapping (`map_event`): `SDL_QUIT`, `SDL_KEYDOWN` (keycode + repeat),
 `SDL_KEYUP`, `SDL_TEXTINPUT`, `SDL_JOYAXISMOTION`, `SDL_JOYBUTTONDOWN/UP`,
 `SDL_JOYHATMOTION` (SDL hat bits), `SDL_JOYDEVICEADDED` (device index),
 `SDL_JOYDEVICEREMOVED` (instance id). Keycodes are SDL keycodes; an
-unknown key (`SDLK_UNKNOWN`) maps to 0.
+unknown key (`SDLK_UNKNOWN`) maps to 0. Every other SDL event (mouse,
+window, audio device...) becomes `Event::Other`: `InputManager` ignores
+it, but it ends `SDL_WaitEventTimeout` and resets the power-saver timer
+in the main loop like in ES.
 
 # Design decisions
 
@@ -214,9 +222,7 @@ unknown key (`SDLK_UNKNOWN`) maps to 0.
 | Texture deletion | `glDeleteTextures` immediately | deferred to the next frame | `Texture` may be dropped without a current context |
 | Projection | `sinf`/`cosf` of 90°/180°/270° (residues around 1e-8) | exact quarter-turn coefficients | same pixels |
 | Window icon | `ResourceManager` path lookup (user/system resource dirs) | embedded `resources/window_icon_256.png` | `ResourceManager` is not ported yet; ES's `flipPixelsVert` is not needed because the `image` decoder returns top-down rows |
-| `BackgroundJoystickInput` | `SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, setting)` | SDL default (`"0"`, the setting's default); settable through the `SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS` environment variable | `VideoConfig` doesn't carry the setting; adding it would be a contract change |
 | CEC user events | `SDL_RegisterEvents(2)` for CEC buttons | not mapped | CEC input is outside this backend's event model |
-| Events ES ignores (mouse, window...) | reset the power-saver timer in `main.cpp` | skipped; a wait ended by one returns `None` (timeout) | `Event` has no "other" variant; ES resets `ps_time` on both paths, so only `lastTime` differs |
 | Cursor restore order | context, window, `SDL_ShowCursor`, `SDL_Quit` | `SDL_ShowCursor` runs just before the window is destroyed | Rust drop order; no visible effect |
 
 Behaviors kept on purpose:

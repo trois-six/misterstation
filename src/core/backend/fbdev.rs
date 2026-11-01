@@ -376,12 +376,11 @@ pub fn geometry_for(
     let or = |v: i32, d: i32| if v != 0 { v } else { d };
     let window_width = or(config.window_width, mode_width);
     let window_height = or(config.window_height, mode_height);
-    let screen_rotate = if (0..=3).contains(&config.screen_rotate) {
-        config.screen_rotate
-    } else {
-        log::warn!("ScreenRotate {} is not 0-3, using 0", config.screen_rotate);
-        0
-    };
+    // ES quirk: an out-of-range `ScreenRotate` is kept; `Renderer::init`
+    // then sets no viewport or projection and nothing is drawn (see
+    // `renderer::swap_buffers`). The placement treats it as 0, which only
+    // ever copies black.
+    let screen_rotate = config.screen_rotate;
     crate::core::renderer::Geometry {
         window_width,
         window_height,
@@ -980,6 +979,7 @@ mod tests {
             vsync: true,
             monitor_id: 0,
             fb_device: String::new(),
+            background_joystick_input: false,
         };
         let g = geometry_for(&config, 1280, 720);
         assert_eq!((g.window_width, g.window_height), (1280, 720));
@@ -993,6 +993,7 @@ mod tests {
             640,
             480,
         );
-        assert_eq!(g.screen_rotate, 0);
+        // kept: the renderer draws nothing, like ES
+        assert_eq!(g.screen_rotate, 7);
     }
 }

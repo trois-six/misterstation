@@ -90,6 +90,10 @@ pub enum Event {
     CecButtonDown { code: i32 },
     /// `SDL_USER_CECBUTTONUP`, see [`Event::CecButtonDown`].
     CecButtonUp { code: i32 },
+    /// Any other SDL event (mouse, window, audio device...): ES ignores
+    /// it in `InputManager::parseEvent`, but receiving it still resets the
+    /// power-saver timer in `main.cpp` and ends `SDL_WaitEventTimeout`.
+    Other,
 }
 
 /// What `SDL_JoystickOpen` + the `SDL_Joystick*` getters tell ES.
@@ -158,7 +162,8 @@ pub enum VideoDriver {
 
 /// Parameters of `Renderer::createWindow`, decided from the settings
 /// (`WindowWidth`, `ScreenWidth`, `ScreenOffsetX`, `ScreenRotate`,
-/// `Windowed`, `FullscreenBorderless`, `VSync`, `MonitorID`) and the
+/// `Windowed`, `FullscreenBorderless`, `VSync`, `MonitorID`), the
+/// `BackgroundJoystickInput` setting `InputManager::init` reads, and the
 /// command line.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VideoConfig {
@@ -178,6 +183,10 @@ pub struct VideoConfig {
     pub monitor_id: i32,
     /// Framebuffer device for [`VideoDriver::Fbdev`].
     pub fb_device: String,
+    /// `BackgroundJoystickInput`: SDL's
+    /// `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS` (SDL platform only; the
+    /// evdev source always reads its devices).
+    pub background_joystick_input: bool,
 }
 
 /// A live display: the renderer backend for [`crate::core::renderer::init`]

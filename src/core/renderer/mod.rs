@@ -754,7 +754,16 @@ pub fn swap_buffers() {
         )
     });
     let Some(mut backend) = backend else { return };
-    backend.render(&cmds, force);
+    // ES quirk: `Renderer::init` only sets a viewport and a projection for
+    // a `ScreenRotate` of 0 to 3; any other value leaves a 0x0 viewport, so
+    // every frame is just the cleared (black) window.
+    let rotate = with(|s| s.screen_rotate);
+    let visible = if (0..=3).contains(&rotate) {
+        &cmds[..]
+    } else {
+        &[]
+    };
+    backend.render(visible, force);
     with(|s| {
         s.backend = Some(backend);
         s.clip_stack.clear();
@@ -762,4 +771,47 @@ pub fn swap_buffers() {
         s.matrix = Transform::IDENTITY;
         s.texture = None;
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Records how many commands each frame had.
+    struct Counting(Rc<Cell<Option<usize>>>);
+
+    impl Backend for Counting {
+        fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
+            self.0.set(Some(cmds.len()));
+        }
+    }
+
+    fn frame_with_rotation(rotate: i32) -> Option<usize> {
+        let seen = Rc::new(Cell::new(None));
+        init(
+            Geometry {
+                window_width: 64,
+                window_height: 48,
+                screen_width: 64,
+                screen_height: 48,
+                screen_offset_x: 0,
+                screen_offset_y: 0,
+                screen_rotate: rotate,
+            },
+            Box::new(Counting(seen.clone())),
+        );
+        draw_rect(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        swap_buffers();
+        drop(deinit());
+        seen.get()
+    }
+
+    #[test]
+    fn invalid_screen_rotate_draws_nothing_like_es() {
+        for rotate in 0..4 {
+            assert_eq!(frame_with_rotation(rotate), Some(1), "rotate {rotate}");
+        }
+        assert_eq!(frame_with_rotation(4), Some(0));
+        assert_eq!(frame_with_rotation(-1), Some(0));
+    }
 }
