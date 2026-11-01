@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 
 use super::command::{Command, CommandWriter};
 use super::cores::{self, Storage};
-use super::mgl::PathStyle;
+use super::mgl::{self, MglOption, PathStyle};
 use super::spec::{LaunchPlan, MisterSpec};
 use super::{MisterError, Result, paths, sys};
 
@@ -253,16 +253,19 @@ impl Launcher {
     /// Plans the launch of `rom` and writes the MGL if one is needed;
     /// returns the path to give to `load_core`.
     pub fn prepare(&self, spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
-        self.prepare_with_core(spec, rom, "")
+        self.prepare_with(spec, rom, &GameChoice::default())
     }
 
-    /// [`Self::prepare`] with the game's core choice (Batocera's per-game
-    /// and per-system core, E1/D9): a non-empty `core` replaces the
-    /// `<rbf>` of the MGL ([`core_rbf`]). `.mra` / `.mgl` / `.rbf` games are
-    /// loaded as they are.
-    pub fn prepare_with_core(&self, spec: &MisterSpec, rom: &Path, core: &str) -> Result<PathBuf> {
+    /// [`Self::prepare`] with the game's choices (Batocera's per-game and
+    /// per-system core and options, E1/D9/E6), see [`plan_with`].
+    pub fn prepare_with(
+        &self,
+        spec: &MisterSpec,
+        rom: &Path,
+        choice: &GameChoice,
+    ) -> Result<PathBuf> {
         let file = self.cfg.mgl_dir.join(mgl_file_name(rom));
-        self.prepare_to(spec, rom, core, &file, true)
+        self.prepare_to(spec, rom, choice, &file, true)
     }
 
     /// Plans the launch; an MGL is written to `file` (in the MGL folder,
@@ -271,11 +274,15 @@ impl Launcher {
         &self,
         spec: &MisterSpec,
         rom: &Path,
-        core: &str,
+        choice: &GameChoice,
         file: &Path,
         clean: bool,
     ) -> Result<PathBuf> {
-        match plan_with_core(spec, rom, self.cfg.path_style, core)? {
+        let fat = self
+            .cfg
+            .check_installed
+            .then_some(self.cfg.storage.fat.as_path());
+        match plan_with(spec, rom, self.cfg.path_style, choice, fat)? {
             LaunchPlan::Direct(path) => {
                 let is_mra = path
                     .extension()
@@ -321,10 +328,10 @@ impl Launcher {
         &self,
         spec: &MisterSpec,
         rom: &Path,
-        core: &str,
+        choice: &GameChoice,
         file: &Path,
     ) -> Result<PathBuf> {
-        self.prepare_to(spec, rom, core, file, false)
+        self.prepare_to(spec, rom, choice, file, false)
     }
 
     /// Loads the core for `rom` and waits until Main restarted with it.
@@ -333,18 +340,17 @@ impl Launcher {
     /// nothing changed on the MiSTer side and the caller reacquires the
     /// screen with [`super::framebuffer::FbOwner::acquire`].
     pub fn launch(&self, spec: &MisterSpec, rom: &Path) -> Result<LaunchOutcome> {
-        self.launch_with_core(spec, rom, "")
+        self.launch_with(spec, rom, &GameChoice::default())
     }
 
-    /// [`Self::launch`] with the game's core choice (see
-    /// [`Self::prepare_with_core`]).
-    pub fn launch_with_core(
+    /// [`Self::launch`] with the game's choices (see [`plan_with`]).
+    pub fn launch_with(
         &self,
         spec: &MisterSpec,
         rom: &Path,
-        core: &str,
+        choice: &GameChoice,
     ) -> Result<LaunchOutcome> {
-        let target = self.prepare_with_core(spec, rom, core)?;
+        let target = self.prepare_with(spec, rom, choice)?;
         self.launch_target(&target)
     }
 
@@ -416,32 +422,42 @@ fn write_mgl(dir: &Path, file: &Path, xml: &str) -> Result<()> {
         .map_err(|e| MisterError::io(format!("write {}", file.display()), e))
 }
 
-/// The `<rbf>` of a core choice: `core` itself when it is a path
-/// (`_Console/SNES_dev`), else `core` in the folder of the system's own
-/// core (`SNES_dev` with `_Console/SNES` gives `_Console/SNES_dev`).
-pub fn core_rbf(system_rbf: Option<&str>, core: &str) -> String {
-    if core.contains('/') {
-        return core.to_owned();
-    }
-    match system_rbf.and_then(|rbf| rbf.rsplit_once('/')) {
-        Some((dir, _)) => format!("{dir}/{core}"),
-        None => core.to_owned(),
-    }
+/// A game's choices for its MGL (Batocera's per-game and per-system core
+/// and options, E1/D9/E6).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GameChoice {
+    /// The core choice (`mgl::Mgl::set_core`): `""` or `auto` keeps the
+    /// system's.
+    pub core: String,
+    /// The MGL options of the game (`custom_features::mister_options`).
+    pub options: Vec<MglOption>,
 }
 
-/// [`MisterSpec::plan`] with the game's core choice: a non-empty `core`
-/// replaces the `<rbf>` of an MGL plan ([`core_rbf`] of the slot's core).
-pub fn plan_with_core(
+/// [`MisterSpec::plan`] with the game's choices: for an MGL plan, the
+/// core choice replaces `<rbf>` ([`Mgl::set_core`]), pinned to the core's
+/// own file when `fat` (the storage root) is given so that Main does not
+/// pick a longer-named core ([`mgl::pinned_rbf_reference`]), then the
+/// options are merged. Games loaded directly (`.mra`, `.mgl`, `.rbf`,
+/// `mode="direct"`) are not changed.
+///
+/// [`Mgl::set_core`]: super::mgl::Mgl::set_core
+pub fn plan_with(
     spec: &MisterSpec,
     rom: &Path,
     style: PathStyle,
-    core: &str,
+    choice: &GameChoice,
+    fat: Option<&Path>,
 ) -> Result<LaunchPlan> {
     let mut plan = spec.plan(rom, style)?;
-    if let LaunchPlan::Mgl(mgl) = &mut plan
-        && !core.is_empty()
-    {
-        mgl.rbf = core_rbf(Some(&mgl.rbf), core);
+    if let LaunchPlan::Mgl(mgl) = &mut plan {
+        let core = choice.core.trim();
+        if !core.is_empty() && core != "auto" {
+            mgl.set_core(core)?;
+            if let Some(reference) = fat.and_then(|fat| mgl::pinned_rbf_reference(fat, &mgl.rbf)) {
+                mgl.rbf = reference;
+            }
+        }
+        mgl.merge_options(choice.options.iter().cloned());
     }
     Ok(plan)
 }
@@ -451,14 +467,19 @@ pub fn launch(spec: &MisterSpec, rom: &Path) -> Result<LaunchOutcome> {
     Launcher::default().launch(spec, rom)
 }
 
-/// [`Launcher::launch_with_core`] with the default settings.
-pub fn launch_with_core(spec: &MisterSpec, rom: &Path, core: &str) -> Result<LaunchOutcome> {
-    Launcher::default().launch_with_core(spec, rom, core)
+/// [`Launcher::launch_with`] with the default settings.
+pub fn launch_with(spec: &MisterSpec, rom: &Path, choice: &GameChoice) -> Result<LaunchOutcome> {
+    Launcher::default().launch_with(spec, rom, choice)
 }
 
 /// [`Launcher::prepare_startup`] with the default settings.
-pub fn prepare_startup(spec: &MisterSpec, rom: &Path, core: &str, file: &Path) -> Result<PathBuf> {
-    Launcher::default().prepare_startup(spec, rom, core, file)
+pub fn prepare_startup(
+    spec: &MisterSpec,
+    rom: &Path,
+    choice: &GameChoice,
+    file: &Path,
+) -> Result<PathBuf> {
+    Launcher::default().prepare_startup(spec, rom, choice, file)
 }
 
 /// Runs the startup game at boot (E10), before MiSTerStation takes the
@@ -630,29 +651,53 @@ mod tests {
     }
 
     #[test]
-    fn core_choices_replace_the_rbf() {
-        assert_eq!(
-            core_rbf(Some("_Console/SNES"), "SNES_dev"),
-            "_Console/SNES_dev"
-        );
-        assert_eq!(core_rbf(Some("_Console/SNES"), "_Other/X"), "_Other/X");
-        assert_eq!(core_rbf(Some("SNES"), "SNES_dev"), "SNES_dev");
-        assert_eq!(core_rbf(None, "SNES_dev"), "SNES_dev");
-
+    fn game_choices_go_into_the_mgl() {
         let s = spec(
             r#"<system><name>snes</name><mister rbf="_Console/SNES" type="f" index="0"/></system>"#,
         );
         let rom = Path::new("/media/fat/games/SNES/Zelda.sfc");
-        let rbf = |core: &str| match plan_with_core(&s, rom, PathStyle::Absolute, core).unwrap() {
-            LaunchPlan::Mgl(mgl) => mgl.rbf,
-            LaunchPlan::Direct(p) => p.display().to_string(),
+        let choice = |core: &str| GameChoice {
+            core: core.to_owned(),
+            options: vec![MglOption {
+                name: "Aspect ratio".into(),
+                value: "1".into(),
+                page: None,
+                default: false,
+            }],
         };
-        assert_eq!(rbf(""), "_Console/SNES");
-        assert_eq!(rbf("SNES_dev"), "_Console/SNES_dev");
+        let mgl = |choice: &GameChoice, fat: Option<&Path>| match plan_with(
+            &s,
+            rom,
+            PathStyle::Absolute,
+            choice,
+            fat,
+        )
+        .unwrap()
+        {
+            LaunchPlan::Mgl(mgl) => mgl,
+            LaunchPlan::Direct(p) => panic!("direct {}", p.display()),
+        };
+        assert_eq!(mgl(&GameChoice::default(), None).rbf, "_Console/SNES");
+        let m = mgl(&choice("SNES_dev"), None);
+        assert_eq!(m.rbf, "_Console/SNES_dev");
+        assert_eq!(m.options.len(), 1);
+        assert_eq!(mgl(&choice("auto"), None).rbf, "_Console/SNES");
+        assert_eq!(mgl(&choice("_Other/X"), None).rbf, "_Other/X");
+
+        // pinned to the chosen core's file
+        let t = tempfile::tempdir().unwrap();
+        fs::create_dir_all(t.path().join("_Console")).unwrap();
+        fs::write(t.path().join("_Console/SNES_20240101.rbf"), b"").unwrap();
+        fs::write(t.path().join("_Console/SNES_dev_20240202.rbf"), b"").unwrap();
+        assert_eq!(
+            mgl(&choice("SNES"), Some(t.path())).rbf,
+            "_Console/SNES_20240101"
+        );
+
         // arcade sets load as they are
         let mra = Path::new("/media/fat/_Arcade/Pac.mra");
         assert_eq!(
-            plan_with_core(&s, mra, PathStyle::Absolute, "X").unwrap(),
+            plan_with(&s, mra, PathStyle::Absolute, &choice("X"), None).unwrap(),
             LaunchPlan::Direct(mra.to_path_buf())
         );
     }
@@ -669,7 +714,11 @@ mod tests {
         );
         let file = t.path().join("home/bootgame.mgl");
         let rom = Path::new("/media/fat/games/NES/Game.nes");
-        assert_eq!(l.prepare_startup(&s, rom, "NES_alt", &file).unwrap(), file);
+        let choice = GameChoice {
+            core: "NES_alt".into(),
+            options: Vec::new(),
+        };
+        assert_eq!(l.prepare_startup(&s, rom, &choice, &file).unwrap(), file);
         assert!(
             fs::read_to_string(&file)
                 .unwrap()
