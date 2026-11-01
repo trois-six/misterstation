@@ -9,7 +9,7 @@
 //! Same transfer options as ES's curl handle: redirects followed (at most
 //! 2, http/https only), no `User-Agent` (libcurl sends none by default),
 //! no compression, curl's default 300 s connect timeout and no overall
-//! timeout, and any HTTP status is a success (ES does not set
+//! timeout (but a read timeout, see [`READ_TIMEOUT`]), and any HTTP status is a success (ES does not set
 //! `CURLOPT_FAILONERROR`: a 404 page is `REQ_SUCCESS` with the page as
 //! content; `REQ_BAD_STATUS_CODE` / `REQ_INVALID_RESPONSE` are never
 //! produced, as in ES). Like curl, a URL without scheme is fetched over
@@ -64,9 +64,22 @@ impl std::fmt::Display for Status {
     }
 }
 
+/// The longest a transfer may wait for data from the server.
+///
+/// ES bug fixed: ES sets no read timeout, so a transfer the server stops
+/// answering stays `REQ_IN_PROGRESS` forever (the scraper waits forever).
+/// Here each read gives up after 60 s of silence (like curl's
+/// `CURLOPT_LOW_SPEED_TIME`) with curl's "Timeout was reached". This also
+/// bounds the life of the thread, socket and buffer of a dropped
+/// `HttpReq`, which would otherwise leak for good on a stalled server.
+pub const READ_TIMEOUT: Duration = Duration::from_secs(60);
+
 /// The shared client (ES shares one curl multi handle, and with it the
 /// connection cache).
-static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
+static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| new_agent(READ_TIMEOUT));
+
+/// ES's curl options, with `read_timeout`.
+fn new_agent(read_timeout: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
         //set curl to handle redirects, max 2
         .max_redirects(2)
@@ -76,9 +89,10 @@ static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
         .user_agent(ureq::config::AutoHeaderValue::None)
         // CURLOPT_CONNECTTIMEOUT default
         .timeout_connect(Some(Duration::from_secs(300)))
+        .timeout_per_read(Some(read_timeout))
         .build()
         .into()
-});
+}
 
 /// The response's HTTP status code and body, or curl's error text.
 type Outcome = Result<(u16, Vec<u8>), String>;
@@ -144,8 +158,8 @@ fn with_scheme(url: &str) -> Cow<'_, str> {
 }
 
 /// The transfer, on the request's thread.
-fn perform(url: &str, cancel: &AtomicBool) -> Outcome {
-    let response = AGENT
+fn perform(agent: &ureq::Agent, url: &str, cancel: &AtomicBool) -> Outcome {
+    let response = agent
         .get(with_scheme(url).as_ref())
         .call()
         .map_err(|e| curl_strerror(&e))?;
@@ -220,7 +234,7 @@ impl HttpReq {
         let spawned = std::thread::Builder::new()
             .name("HttpReq".to_owned())
             .spawn(move || {
-                let _ = tx.send(perform(&url, &cancel));
+                let _ = tx.send(perform(&AGENT, &url, &cancel));
             });
 
         match spawned {
@@ -433,6 +447,40 @@ mod tests {
 
         // dropping a request in progress is fine
         drop(HttpReq::new(&format!("http://127.0.0.1:{port}/")));
+    }
+
+    /// A server that accepts connections, sends `head` (if any), then
+    /// never answers again.
+    fn stalled_server(head: &'static str) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            let mut open = Vec::new();
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let _ = stream.write_all(head.as_bytes());
+                open.push(stream);
+            }
+        });
+        format!("http://127.0.0.1:{}/", addr.port())
+    }
+
+    #[test]
+    fn stalled_transfers_time_out() {
+        // ES bug fixed: ES waits forever for a silent server
+        let agent = new_agent(Duration::from_millis(200));
+        let cancel = AtomicBool::new(false);
+        for head in ["", "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\npartial"] {
+            let url = stalled_server(head);
+            let start = Instant::now();
+            assert_eq!(
+                perform(&agent, &url, &cancel),
+                Err("Timeout was reached".to_owned()),
+                "{head:?}"
+            );
+            assert!(start.elapsed() < Duration::from_secs(10));
+        }
+        assert_eq!(READ_TIMEOUT, Duration::from_secs(60));
     }
 
     #[test]
