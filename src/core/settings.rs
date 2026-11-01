@@ -32,6 +32,12 @@ use super::utils::xml_writer::{self, Document};
 
 pub const ONE_MINUTE_IN_MS: i32 = 1000 * 60;
 
+/// Where the VSYNC menu row keeps its value across restarts (Batocera
+/// saves `VSync` itself; ES never saves it, since it is the `--vsync`
+/// command-line option): applied to `VSync` at startup when `--vsync` is
+/// not given. Saved only when off, so `es_settings.cfg` stays ES's.
+pub const SAVED_VSYNC: &str = "SavedVSync";
+
 // these values are NOT saved to es_settings.xml
 // since they're set through command-line arguments, and not the in-program settings menu
 const SETTINGS_DONT_SAVE: &[&str] = &[
@@ -212,6 +218,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("RemoveMultiDiskContent", B(true)),
         ("RetroachievementsMenuitem", B(true)),
         ("RightStickVolume", B(true)),
+        // the VSYNC menu row's value (Batocera saves `VSync`, which is ES's
+        // `--vsync` and never saved): read at startup unless `--vsync` is given
+        ("SavedVSync", B(true)),
         ("ScrapeBezel", B(false)),
         ("ScrapeBoxBack", B(false)),
         ("ScrapeCartridge", B(false)),
@@ -1042,6 +1051,25 @@ mod tests {
         assert!(s.bool_map.contains_key("NoSuchKey"));
         assert!(s.get_map("NoSuchMap").is_empty());
         assert!(!s.map_int_map.contains_key("NoSuchMap"));
+    }
+
+    #[test]
+    fn saved_vsync_is_saved_when_off_unlike_vsync() {
+        let _home = file_system_util::test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("es_settings.cfg");
+        let path = path.to_str().unwrap();
+        let mut s = defaults();
+        assert!(s.get_bool(SAVED_VSYNC));
+        s.save_file_to(path);
+        assert!(!std::fs::read_to_string(path).unwrap().contains("VSync"));
+
+        s.set_bool("VSync", false);
+        s.set_bool(SAVED_VSYNC, false);
+        s.save_file_to(path);
+        let text = std::fs::read_to_string(path).unwrap();
+        assert!(!text.contains("\"VSync\""), "{text}");
+        assert!(text.contains("<bool name=\"SavedVSync\" value=\"false\" />"));
     }
 
     #[test]
