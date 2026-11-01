@@ -29,6 +29,7 @@ const INTS: &[&str] = &[
     "ScreenOffsetY",
     "ScreenRotate",
     "MaxVRAM",
+    "AntiAliasing",
 ];
 const BOOLS: &[&str] = &[
     "ParseGamelistOnly",
@@ -47,8 +48,14 @@ const BOOLS: &[&str] = &[
     "ForceKid",
     "ForceDisableFilters",
     "BackgroundJoystickInput",
+    "ExitOnRebootRequired",
 ];
-const STRINGS: &[&str] = &["VideoDriver", "Renderer", "FbDevice"];
+const STRINGS: &[&str] = &[
+    "VideoDriver",
+    "Renderer",
+    "FbDevice",
+    "AlternateSplashScreen",
+];
 
 impl SettingsGuard {
     fn new() -> Self {
@@ -223,7 +230,6 @@ fn missing_values_print_es_errors_and_stop() {
         (&["--screenoffset"][..], "Invalid screenoffset supplied."),
         (&["--screenrotate"][..], "Invalid screenrotate supplied."),
         (&["--video"][..], "Invalid video driver supplied."),
-        (&["--video", "x11"][..], "Invalid video driver supplied."),
         (&["--renderer"][..], "Invalid renderer supplied."),
         (&["--renderer", "d3d"][..], "Invalid renderer supplied."),
     ] {
@@ -301,6 +307,164 @@ fn video_and_renderer_options() {
         assert_eq!(parse_renderer(name), Some(kind));
     }
     assert_eq!(parse_renderer("GL"), None);
+}
+
+#[test]
+fn video_is_a_driver_or_a_boot_video() {
+    let _g = SettingsGuard::new();
+    settings::set_string("VideoDriver", "sdl");
+    let (ok, out, err, cmd) = parse(&["--video", "/boot/intro.mp4", "--videoduration", "35"]);
+    assert!(ok && out.is_empty() && err.is_empty());
+    assert!(!cmd.video_driver_given);
+    assert_eq!(cmd.play_video, "/boot/intro.mp4");
+    assert_eq!(cmd.play_video_duration, 35);
+    assert_eq!(settings::get_string("VideoDriver"), "sdl");
+    // a driver name is a driver
+    let (ok, _, _, cmd) = parse(&["--video", "desktop"]);
+    assert!(ok && cmd.video_driver_given && cmd.play_video.is_empty());
+    // Batocera crashes on a missing duration; it reads as 0 here
+    let (ok, _, _, cmd) = parse(&["--videoduration"]);
+    assert!(ok);
+    assert_eq!(cmd.play_video_duration, 0);
+    // the duration value is skipped
+    let (ok, _, _, cmd) = parse(&["--videoduration", "--no-startup-game"]);
+    assert!(ok && !cmd.no_startup_game);
+}
+
+#[test]
+fn batocera_options() {
+    let _g = SettingsGuard::new();
+    assert!(!settings::get_bool("ExitOnRebootRequired"));
+    assert_eq!(settings::get_string("AlternateSplashScreen"), "");
+    settings::set_bool("FullscreenBorderless", true);
+    let (ok, out, err, cmd) = parse(&[
+        "--exit-on-reboot-required",
+        "--no-startup-game",
+        "--splash-image",
+        "/boot/splash.png",
+        "--fullscreen",
+        "--anti-aliasing",
+        "4",
+        "--no-confirm-quit",
+        "--scrape",
+    ]);
+    assert!(ok && out.is_empty() && err.is_empty());
+    assert!(cmd.no_startup_game && cmd.scrape);
+    assert!(settings::get_bool("ExitOnRebootRequired"));
+    assert_eq!(
+        settings::get_string("AlternateSplashScreen"),
+        "/boot/splash.png"
+    );
+    assert!(!settings::get_bool("FullscreenBorderless"));
+    assert_eq!(settings::get_int("AntiAliasing"), 4);
+    // ES's options Batocera removed are kept
+    assert!(!settings::get_bool("ConfirmQuit"));
+    settings::set_bool("ConfirmQuit", true);
+
+    for value in ["0", "2"] {
+        assert!(parse(&["--anti-aliasing", value]).0);
+        assert_eq!(settings::get_int("AntiAliasing"), atoi(value));
+    }
+    for list in [
+        &["--anti-aliasing"][..],
+        &["--anti-aliasing", "3"][..],
+        &["--anti-aliasing", "x"][..],
+    ] {
+        let (ok, out, err, _) = parse(list);
+        // "x" reads as 0, which is valid
+        if list.get(1) == Some(&"x") {
+            assert!(ok, "{list:?}");
+            continue;
+        }
+        assert!(!ok && out.is_empty(), "{list:?}");
+        assert_eq!(err, "Invalid anti-aliasing supplied.");
+    }
+    let (ok, _, err, _) = parse(&["--splash-image"]);
+    assert!(!ok);
+    assert_eq!(err, "Invalid splash image supplied.");
+
+    let help = help_text();
+    for option in [
+        "--anti-aliasing 0|2|4",
+        "--fullscreen ",
+        "--splash-image PATH",
+        "--exit-on-reboot-required",
+        "--no-startup-game",
+        "--video FILE",
+        "--videoduration N",
+        "--no-confirm-quit",
+        "--scrape",
+    ] {
+        assert!(help.contains(option), "{option}");
+    }
+}
+
+/// A scripted boot video: ticks advance by 10 ms per call of `ticks`.
+#[derive(Default)]
+struct FakeBootVideo {
+    now: i32,
+    frames: Vec<i32>,
+    playing_from_frame: usize,
+    quit_at_frame: Option<usize>,
+    end_at_frame: Option<usize>,
+    ready_at_frame: Option<usize>,
+}
+
+impl BootVideoHooks for FakeBootVideo {
+    fn ticks(&mut self) -> i32 {
+        self.now += 10;
+        self.now
+    }
+    fn quit_requested(&mut self) -> bool {
+        self.quit_at_frame == Some(self.frames.len())
+    }
+    fn is_playing(&mut self) -> bool {
+        self.frames.len() >= self.playing_from_frame
+    }
+    fn video_ended(&mut self) -> bool {
+        self.end_at_frame == Some(self.frames.len())
+    }
+    fn frame(&mut self, delta_time: i32) {
+        self.frames.push(delta_time);
+    }
+    fn ready_flag_set(&mut self) -> bool {
+        self.ready_at_frame.is_some_and(|f| self.frames.len() > f)
+    }
+}
+
+#[test]
+fn boot_video_stops_on_duration_ready_flag_end_or_quit() {
+    // 1 tenth of a second of playback, counted from the first frame
+    // playing, with the frame delta measured (Batocera never advanced it)
+    let mut h = FakeBootVideo {
+        playing_from_frame: 3,
+        ..Default::default()
+    };
+    assert_eq!(boot_video_loop(&mut h, 1), BootVideoEnd::Duration);
+    assert!(h.frames.iter().all(|&d| d == 10));
+    // frames 3.. play: 10 ms each, stops once more than 100 ms played
+    assert_eq!(h.frames.len(), 3 + 10);
+
+    let mut h = FakeBootVideo {
+        ready_at_frame: Some(4),
+        ..Default::default()
+    };
+    assert_eq!(boot_video_loop(&mut h, 0), BootVideoEnd::Ready);
+    assert_eq!(h.frames.len(), 5);
+
+    let mut h = FakeBootVideo {
+        end_at_frame: Some(2),
+        ..Default::default()
+    };
+    assert_eq!(boot_video_loop(&mut h, 0), BootVideoEnd::Ended);
+    assert_eq!(h.frames.len(), 2);
+
+    let mut h = FakeBootVideo {
+        quit_at_frame: Some(0),
+        ..Default::default()
+    };
+    assert_eq!(boot_video_loop(&mut h, 50), BootVideoEnd::Quit);
+    assert!(h.frames.is_empty());
 }
 
 #[test]

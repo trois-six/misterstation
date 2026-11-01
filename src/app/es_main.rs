@@ -60,14 +60,23 @@ use crate::core::window;
 // Command line
 
 /// What `parseArgs` decides besides the settings: ES's global
-/// `scrape_cmdline`, and whether `--video` was given (MiSTer only uses the
-/// framebuffer otherwise).
+/// `scrape_cmdline`, whether `--video` chose a video driver (MiSTer only
+/// uses the framebuffer otherwise), and Batocera's boot video and startup
+/// game options.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CmdLine {
     /// `scrape_cmdline`.
     pub scrape: bool,
-    /// `--video` was given.
+    /// `--video` was given a video driver.
     pub video_driver_given: bool,
+    /// `gPlayVideo`: `--video <file>`, the boot video to play before
+    /// exiting.
+    pub play_video: String,
+    /// `gPlayVideoDuration`: `--videoduration n`, the boot video stops after
+    /// `n` tenths of a second of playback (0: at its end).
+    pub play_video_duration: i32,
+    /// `!enable_startup_game`: `--no-startup-game`.
+    pub no_startup_game: bool,
 }
 
 /// C's `atoi`: leading white space, an optional sign, then digits; 0 when
@@ -129,6 +138,15 @@ pub fn help_text() -> String {
          --show-hidden-files            show also hidden files of filesystem, no effect\n\
          \x20                              if --gamelist-only is also set (p)\n\
          --vsync 1|0                    turn vsync on (1) or off (0) (default is on)\n\
+         --anti-aliasing 0|2|4          MSAA anti-aliasing: disabled, 2x or 4x (p)\n\
+         --fullscreen                   fullscreen window, not borderless\n\
+         --splash-image PATH            image shown by the splash screen\n\
+         --exit-on-reboot-required      quit instead of asking for a reboot\n\
+         --no-startup-game              don't launch the game set to start at boot\n\
+         --video FILE                   play a boot video, then exit (it stops when\n\
+         \x20                              the frontend writes its ready flag)\n\
+         --videoduration N              stop the boot video after N tenths of a\n\
+         \x20                              second\n\
          \nMiSTerStation:\n\
          --video fbdev|sdl|desktop      display and input platform (p)\n\
          --renderer software|gl|gl-legacy|vulkan\n\
@@ -267,6 +285,36 @@ pub fn parse_args(
             "--no-exit" => settings::set_bool("ShowExit", false),
             "--no-confirm-quit" => settings::set_bool("ConfirmQuit", false),
             "--no-splash" => settings::set_bool("SplashScreen", false),
+            // Batocera's options
+            "--exit-on-reboot-required" => settings::set_bool("ExitOnRebootRequired", true),
+            "--no-startup-game" => cmd.no_startup_game = true,
+            "--splash-image" => {
+                if i >= argc - 1 {
+                    let _ = write!(err, "Invalid splash image supplied.");
+                    return false;
+                }
+                settings::set_string("AlternateSplashScreen", &argv[i + 1]);
+                i += 1; // skip the argument value
+            }
+            "--fullscreen" => settings::set_bool("FullscreenBorderless", false),
+            "--anti-aliasing" => {
+                if i >= argc - 1 {
+                    let _ = write!(err, "Invalid anti-aliasing supplied.");
+                    return false;
+                }
+                let anti_aliasing = atoi(&argv[i + 1]);
+                if ![0, 2, 4].contains(&anti_aliasing) {
+                    let _ = write!(err, "Invalid anti-aliasing supplied.");
+                    return false;
+                }
+                settings::set_int("AntiAliasing", anti_aliasing);
+                i += 1; // skip the argument value
+            }
+            "--videoduration" => {
+                // Batocera bug fixed: a missing value read argv[argc]
+                cmd.play_video_duration = atoi(value(i + 1));
+                i += 1; // skip the argument value
+            }
             "--debug" => {
                 settings::set_bool("Debug", true);
                 settings::set_bool("HideConsole", false);
@@ -290,14 +338,19 @@ pub fn parse_args(
             "--force-kiosk" => settings::set_bool("ForceKiosk", true),
             "--force-kid" => settings::set_bool("ForceKid", true),
             "--force-disable-filters" => settings::set_bool("ForceDisableFilters", true),
-            // MiSTerStation's options
+            // MiSTerStation's video driver, or Batocera's boot video: a
+            // driver name chooses the driver, anything else is a video file
             "--video" => {
-                if i >= argc - 1 || parse_video_driver(&argv[i + 1]).is_none() {
+                if i >= argc - 1 {
                     let _ = write!(err, "Invalid video driver supplied.");
                     return false;
                 }
-                settings::set_string("VideoDriver", &argv[i + 1]);
-                cmd.video_driver_given = true;
+                if parse_video_driver(&argv[i + 1]).is_some() {
+                    settings::set_string("VideoDriver", &argv[i + 1]);
+                    cmd.video_driver_given = true;
+                } else {
+                    cmd.play_video = argv[i + 1].clone();
+                }
                 i += 1; // skip the argument value
             }
             "--renderer" => {
@@ -1013,6 +1066,194 @@ impl MainLoopHooks for EsLoop {
 }
 
 // ---------------------------------------------------------------------------
+// Boot video (Batocera's `--video`, not in ES)
+
+/// What the boot video loop calls; the real implementation is
+/// [`BootVideo`], tests drive [`boot_video_loop`] with fakes.
+pub trait BootVideoHooks {
+    /// `SDL_GetTicks()` cast to `int`.
+    fn ticks(&mut self) -> i32;
+    /// Drains the pending events: whether one was `SDL_QUIT`.
+    fn quit_requested(&mut self) -> bool;
+    /// `vid.isPlaying()`.
+    fn is_playing(&mut self) -> bool;
+    /// The video reached its end (`setOnVideoEnded`).
+    fn video_ended(&mut self) -> bool;
+    /// `vid.update(deltaTime)`, `vid.render(identity)`,
+    /// `Renderer::swapBuffers()`.
+    fn frame(&mut self, delta_time: i32);
+    /// `ApiSystem::isReadyFlagSet()`.
+    fn ready_flag_set(&mut self) -> bool;
+}
+
+/// Why the boot video stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BootVideoEnd {
+    /// A quit event.
+    Quit,
+    /// The end of the video.
+    Ended,
+    /// `--videoduration` elapsed.
+    Duration,
+    /// The frontend wrote its ready flag.
+    Ready,
+}
+
+/// `playVideo`'s loop: plays until the video ends, `duration` tenths of a
+/// second of playback have elapsed (`duration > 0`), the ready flag
+/// appears, or a quit event arrives.
+pub fn boot_video_loop(h: &mut dyn BootVideoHooks, duration: i32) -> BootVideoEnd {
+    let mut last_time = h.ticks();
+    let mut total_time: i32 = 0;
+
+    loop {
+        if h.quit_requested() {
+            return BootVideoEnd::Quit;
+        }
+        if h.video_ended() {
+            return BootVideoEnd::Ended;
+        }
+
+        let cur_time = h.ticks();
+        let delta_time = cur_time.wrapping_sub(last_time);
+        // Batocera bug fixed: `lastTime` was never advanced, so each frame
+        // counted the whole time since the start (the playback time grew
+        // quadratically and `--videoduration` stopped far too early).
+        last_time = cur_time;
+
+        if h.is_playing() {
+            total_time = total_time.saturating_add(delta_time);
+
+            if duration > 0 && total_time > duration.saturating_mul(100) {
+                return BootVideoEnd::Duration;
+            }
+        }
+
+        h.frame(delta_time);
+
+        if h.ready_flag_set() {
+            return BootVideoEnd::Ready;
+        }
+    }
+}
+
+/// The shortest frame of the boot video: Batocera relies on the vsync of
+/// `swapBuffers`; the software renderer has none, so the loop sleeps to
+/// stay near 60 frames per second instead of spinning a core.
+const BOOT_VIDEO_FRAME_MS: u64 = 16;
+
+/// The real [`BootVideoHooks`].
+pub struct BootVideo {
+    events: Option<Box<dyn EventSource>>,
+    video: Rc<RefCell<crate::core::components::video_component::VideoComponent>>,
+    frame_start: std::time::Instant,
+}
+
+impl BootVideoHooks for BootVideo {
+    fn ticks(&mut self) -> i32 {
+        video_component::get_ticks() as i32
+    }
+
+    fn quit_requested(&mut self) -> bool {
+        let mut quit = TERM_REQUESTED.swap(false, Ordering::SeqCst);
+        if let Some(events) = &mut self.events {
+            while let Some(event) = events.poll_event() {
+                quit |= event == Event::Quit;
+            }
+        }
+        quit
+    }
+
+    fn is_playing(&mut self) -> bool {
+        self.video.borrow().is_playing()
+    }
+
+    fn video_ended(&mut self) -> bool {
+        // The players loop their video like ES's (`handleLooping`) and do
+        // not report its end yet: the boot video stops on the other
+        // conditions.
+        false
+    }
+
+    fn frame(&mut self, delta_time: i32) {
+        {
+            use crate::core::gui_component::GuiComponent;
+            let mut video = self.video.borrow_mut();
+            video.update(delta_time);
+            video.render(&crate::core::math::Transform::IDENTITY);
+        }
+        renderer::swap_buffers();
+
+        let elapsed = self.frame_start.elapsed();
+        let frame = Duration::from_millis(BOOT_VIDEO_FRAME_MS);
+        if elapsed < frame {
+            std::thread::sleep(frame - elapsed);
+        }
+        self.frame_start = std::time::Instant::now();
+    }
+
+    fn ready_flag_set(&mut self) -> bool {
+        platform::is_ready_flag_set()
+    }
+}
+
+/// `playVideo()`: plays `--video`'s file full screen, then returns (the
+/// program then exits).
+fn play_video(cmd: &CmdLine) {
+    use crate::core::gui_component::GuiComponent;
+
+    platform::set_ready_flag(false);
+    // (Settings "AlwaysOnTop": a Windows window flag, not applicable)
+
+    let state = match create_platform_state(cmd) {
+        Ok(state) => Rc::new(RefCell::new(state)),
+        Err(e) => {
+            log::error!("{e}");
+            return;
+        }
+    };
+    let events = state.borrow_mut().open();
+    if events.is_none() || !window::init() {
+        log::error!("Window failed to initialize!");
+        state.borrow_mut().close();
+        state.borrow_mut().shutdown_screen();
+        return;
+    }
+
+    settings::set_bool("VideoAudio", true);
+
+    let video = video::create_video_component(video::VideoUse::GameList);
+    {
+        let mut vid = video.borrow_mut();
+        vid.set_video(&cmd.play_video);
+        vid.set_origin(0.5, 0.5);
+        let width = renderer::get_screen_width() as f32;
+        let height = renderer::get_screen_height() as f32;
+        vid.set_position(width / 2.0, height / 2.0, 0.0);
+        vid.set_max_size(width, height);
+        // (window.pushGui(&vid): the loop drives the video directly)
+        vid.on_show();
+        vid.top_window(true);
+    }
+
+    let mut hooks = BootVideo {
+        events,
+        video,
+        frame_start: std::time::Instant::now(),
+    };
+    let end = boot_video_loop(&mut hooks, cmd.play_video_duration);
+    log::info!("Boot video stopped: {end:?}");
+
+    let BootVideo { events, video, .. } = hooks;
+    drop(video);
+    window::deinit();
+    state.borrow_mut().close();
+    drop(events);
+    state.borrow_mut().shutdown_screen();
+    video::deinit();
+}
+
+// ---------------------------------------------------------------------------
 // main
 
 /// `main(argc, argv)`.
@@ -1055,6 +1296,13 @@ pub fn run(argv: &[String]) -> i32 {
     //if ~/.emulationstation doesn't exist and cannot be created, bail
     if !verify_home_folder_exists(&mut std::io::stdout(), &mut std::io::stderr()) {
         return 1;
+    }
+
+    // Batocera's boot video mode: play, then exit (before the log starts,
+    // like Batocera, so the frontend's es_log.txt is not truncated)
+    if !cmd.play_video.is_empty() {
+        play_video(&cmd);
+        return 0;
     }
 
     //start the logger
@@ -1160,6 +1408,10 @@ pub fn run(argv: &[String]) -> i32 {
             )));
         }
     }
+
+    // Batocera: create a flag in the temporary directory to signal the
+    // READY state (boot scripts; a boot video stops on it)
+    platform::set_ready_flag(true);
 
     main_loop(&mut EsLoop::new(platform_state.clone()));
 
