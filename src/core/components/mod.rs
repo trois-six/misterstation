@@ -1,6 +1,7 @@
 //! Port of `es-core/src/components`.
 
 pub mod animated_image_component;
+pub mod async_notification_component;
 pub mod busy_component;
 pub mod button_component;
 pub mod component_grid;

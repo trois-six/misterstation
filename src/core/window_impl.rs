@@ -17,19 +17,23 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, btree_map};
 use std::rc::Rc;
 
-use super::{ScreenSaver, gui_stack, peek_gui, with};
+use super::{ScreenSaver, SplashState, gui_stack, peek_gui, with};
+use crate::app::guis::gui_info_popup::GuiInfoPopup;
 use crate::app::system_data::SystemDataRef;
 use crate::core::backend::keycodes::{SDLK_g, SDLK_i, SDLK_t};
 use crate::core::backend::keymod;
 use crate::core::components;
+use crate::core::components::async_notification_component::AsyncNotificationComponent;
 use crate::core::components::help_component::HelpComponent;
 use crate::core::components::image_component::ImageComponent;
+use crate::core::components::video_component::get_ticks;
 use crate::core::gui_component::GuiComponent;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
 use crate::core::input_manager;
-use crate::core::math::{self, Transform, Vec3};
+use crate::core::math::{self, Transform, Vec2i, Vec3};
+use crate::core::power_saver;
 use crate::core::renderer;
 use crate::core::resources::font::{
     FONT_PATH_REGULAR, Font, font_size_large, font_size_medium, font_size_small,
@@ -38,6 +42,8 @@ use crate::core::resources::resource_manager;
 use crate::core::resources::texture_resource::TextureResource;
 use crate::core::scripting;
 use crate::core::settings;
+use crate::core::splash::{self, Splash};
+use crate::core::utils::file_system_util as fs;
 
 /// `mHelp` (created like ES's constructor does, on first use).
 fn help() -> Rc<RefCell<HelpComponent>> {
@@ -171,6 +177,13 @@ pub(super) fn input(config: &InputConfig, input: Input) {
 
 /// `Window::update`.
 pub(super) fn update(delta_time: i32) {
+    // Batocera: the work other threads posted, then one toast
+    if let Some(mut posted) = super::take_posted() {
+        super::process_posted_functions(&mut posted);
+        accept_posted_notifications(posted);
+    }
+    process_notification_messages();
+
     let mut delta_time = delta_time;
     let frame_stats = with(|w| {
         if w.normalize_next_update {
@@ -217,6 +230,230 @@ pub(super) fn update(delta_time: i32) {
     if let Some(ss) = screen_saver() {
         ss.borrow_mut().update(delta_time);
     }
+
+    update_async_notifications(delta_time);
+    update_notification_popups(delta_time);
+    update_notification_hold();
+}
+
+// Notifications (Batocera) ---------------------------------------------------
+
+/// Takes the toasts and progress cards other threads created.
+fn accept_posted_notifications(posted: super::Posted) {
+    if !posted.messages.is_empty() {
+        with(|w| w.notification_messages.extend(posted.messages));
+    }
+    for (shared, action_line) in posted.cards {
+        // the part of `createAsyncNotificationComponent` that needs the UI
+        // thread (fonts, textures)
+        let card = Rc::new(RefCell::new(AsyncNotificationComponent::new(
+            shared,
+            action_line,
+        )));
+        with(|w| w.async_notifications.push(card));
+    }
+}
+
+/// `Window::processNotificationMessages`: one new toast per update.
+fn process_notification_messages() {
+    let Some((message, duration)) = with(|w| w.notification_messages.pop_front()) else {
+        return;
+    };
+
+    log::debug!("Notification message :{message}");
+
+    let info_popup = Rc::new(RefCell::new(GuiInfoPopup::new_notification(
+        &message, duration,
+    )));
+    with(|w| w.notification_popups.push(info_popup));
+
+    layout_notification_popups();
+}
+
+/// `Window::stopNotificationPopups`.
+pub fn stop_notification_popups() {
+    let popups = with(|w| std::mem::take(&mut w.notification_popups));
+    if popups.is_empty() {
+        return;
+    }
+    drop(popups);
+    update_notification_hold();
+}
+
+/// `Window::updateNotificationPopups`.
+fn update_notification_popups(delta_time: i32) {
+    let count = with(|w| w.notification_popups.len());
+    if count == 0 {
+        return;
+    }
+    let mut changed = false;
+
+    for i in (0..count).rev() {
+        let popup = with(|w| w.notification_popups[i].clone());
+        popup.borrow_mut().update(delta_time);
+
+        if !popup.borrow().is_running() {
+            with(|w| w.notification_popups.remove(i));
+            changed = true;
+        } else if popup.borrow().get_fade_out() != 0.0 {
+            changed = true;
+        }
+    }
+
+    if changed {
+        layout_notification_popups();
+    }
+}
+
+/// `Window::layoutNotificationPopups`: stacks the toasts from the top,
+/// sliding up the ones under a toast that fades out.
+fn layout_notification_popups() {
+    let mut pos_y = renderer::get_screen_height() as f32 * 0.02;
+    let padding_y = pos_y as i32 as f32;
+
+    let count = with(|w| w.notification_popups.len());
+    for i in 0..count {
+        let popup = with(|w| w.notification_popups[i].clone());
+        let mut popup = popup.borrow_mut();
+        let size_y = popup.get_size().y;
+        let mut fading_out = popup.get_fade_out();
+        if fading_out != 0.0 {
+            // cubic ease in
+            fading_out -= 1.0;
+            fading_out = math::lerp(0.0, 1.0, fading_out * fading_out * fading_out + 1.0);
+
+            pos_y -= (size_y + padding_y) * fading_out;
+        }
+
+        let x = popup.get_position().x;
+        popup.set_position(x, pos_y, 0.0);
+        pos_y += size_y + padding_y;
+    }
+}
+
+/// `Window::updateAsyncNotifications`.
+fn update_async_notifications(delta_time: i32) {
+    let count = with(|w| w.async_notifications.len());
+    for i in (0..count).rev() {
+        let card = with(|w| w.async_notifications[i].clone());
+        card.borrow_mut().update(delta_time);
+
+        if !card.borrow().is_running() {
+            with(|w| w.async_notifications.remove(i));
+        }
+    }
+}
+
+/// Batocera pauses the power saver while a toast or a card is on screen.
+/// Here it is held only while one animates; a static toast asks for a wake
+/// when its fade-out starts, a card is redrawn when its task updates it.
+fn update_notification_hold() {
+    let (animating, next_change) = with(|w| {
+        if w.notification_popups.is_empty() && w.async_notifications.is_empty() {
+            return (false, None);
+        }
+        let now = get_ticks() as i32;
+        let mut animating = false;
+        let mut next: Option<i32> = None;
+        for p in &w.notification_popups {
+            let p = p.borrow();
+            if p.is_animating(now) {
+                animating = true;
+            } else {
+                let ms = p.ms_until_fade_out(now);
+                next = Some(next.map_or(ms, |n| n.min(ms)));
+            }
+        }
+        animating |= w
+            .async_notifications
+            .iter()
+            .any(|c| c.borrow().is_animating());
+        (animating, next)
+    });
+
+    let held = with(|w| std::mem::replace(&mut w.notification_hold, animating));
+    if animating && !held {
+        power_saver::hold();
+    } else if !animating && held {
+        power_saver::release();
+    }
+    if !animating {
+        if let Some(ms) = next_change {
+            power_saver::wake_in(ms);
+        }
+    }
+}
+
+/// `Window::renderAsyncNotifications`: the cards, top right, sliding in
+/// from the right and up when closing.
+fn render_async_notifications(trans: &Transform) {
+    let count = with(|w| w.async_notifications.len());
+    if count == 0 {
+        return;
+    }
+
+    let padding_h = renderer::get_screen_width() as f32 * 0.01;
+
+    let mut pos_y = renderer::get_screen_height() as f32 * 0.02;
+
+    let mut first = true;
+    for i in 0..count {
+        let child = with(|w| w.async_notifications[i].clone());
+        let mut child = child.borrow_mut();
+        let size = child.get_size();
+        let pos_x = renderer::get_screen_width() as f32 * 0.99 - size.x;
+
+        let mut offset = size.y + padding_h;
+
+        let mut fading_out = child.get_fading();
+        let clipped = fading_out != 0.0 && child.is_closing();
+        if fading_out != 0.0 {
+            // cubic ease in
+            fading_out -= 1.0;
+            fading_out = math::lerp(0.0, 1.0, fading_out * fading_out * fading_out + 1.0);
+
+            if child.is_closing() {
+                child.set_position(pos_x, pos_y - (offset * fading_out), 0.0);
+                offset -= offset * fading_out;
+
+                let t = trans.translation();
+                renderer::push_clip_rect(
+                    Vec2i::new(
+                        (t.x as i32 as f32 + pos_x - padding_h) as i32,
+                        (t.y as i32 as f32 + if first { 0.0 } else { pos_y }) as i32,
+                    ),
+                    Vec2i::new(
+                        (size.x + 2.0 * padding_h) as i32,
+                        (size.y + if first { pos_y } else { 0.0 }) as i32,
+                    ),
+                );
+            } else {
+                child.set_position(pos_x + size.x * (1.0 - fading_out), pos_y, 0.0);
+            }
+        } else {
+            child.set_position(pos_x, pos_y, 0.0);
+        }
+
+        child.render(trans);
+
+        if clipped {
+            renderer::pop_clip_rect();
+        }
+
+        pos_y += offset;
+        first = false;
+    }
+}
+
+/// The toasts, then the cards (`Window::render`'s "Render notifications").
+fn render_notifications(transform: &Transform) {
+    let count = with(|w| w.notification_popups.len());
+    for i in 0..count {
+        let popup = with(|w| w.notification_popups[i].clone());
+        popup.borrow_mut().render(transform);
+    }
+
+    render_async_notifications(transform);
 }
 
 /// The `DrawFramerate` text of `Window::update`.
@@ -240,6 +477,13 @@ fn framerate_text(frame_time_elapsed: i32, frame_count_elapsed: i32) -> String {
 /// `Window::render`.
 pub(super) fn render() {
     let transform = Transform::IDENTITY;
+
+    // Batocera's `closeSplashScreen` after loading: the loading screen is
+    // over once the main loop draws (the launch splash stays)
+    drop(with(|w| match w.splash {
+        Some(SplashState::Es | SplashState::Splash { loading: true, .. }) => w.splash.take(),
+        _ => None,
+    }));
 
     let (bottom, top) = with(|w| {
         w.rendered_help_prompts = false;
@@ -276,6 +520,11 @@ pub(super) fn render() {
         start_screen_saver(None);
     }
 
+    // Render notifications (Batocera)
+    if !with(|w| w.render_screen_saver) {
+        render_notifications(&transform);
+    }
+
     // Always call the screensaver render function regardless of whether the screensaver is active
     // or not because it may perform a fade on transition
     render_screen_saver();
@@ -302,8 +551,80 @@ pub(super) fn render() {
     TextureResource::next_bind_generation();
 }
 
-/// `Window::renderLoadingScreen(text, percent = -1, opacity = 255)`.
+/// `Window::renderLoadingScreen(text, percent = -1, opacity = 255)`, which is
+/// Batocera's `renderSplashScreen(text, percent)`: the themed splash when the
+/// theme set has a `splash.xml` or `AlternateSplashScreen` is set, ES's
+/// loading screen otherwise. The choice and the splash are kept until the
+/// main loop's next frame (or [`close_splash_screen`]).
 pub fn render_loading_screen(text: &str, percent: f32, opacity: u8) {
+    if with(|w| w.splash.is_none()) {
+        let state = if splash::loading_screen_is_themed() {
+            SplashState::Splash {
+                splash: Box::new(Splash::new(&splash::custom_splash_screen_image(), true)),
+                loading: true,
+            }
+        } else {
+            SplashState::Es
+        };
+        with(|w| w.splash = Some(state));
+    }
+
+    // rendered out of the window state (components may reach the window)
+    match with(|w| w.splash.take()) {
+        Some(SplashState::Splash {
+            mut splash,
+            loading,
+        }) => {
+            splash.update(text, percent);
+            splash.render(f32::from(opacity) / 255.0, true);
+            with(|w| w.splash = Some(SplashState::Splash { splash, loading }));
+        }
+        state => {
+            with(|w| w.splash = state);
+            render_es_loading_screen(text, percent, opacity);
+        }
+    }
+}
+
+/// `Window::setCustomSplashScreen(imagePath, customText)`: the launch splash
+/// of a game (its picture, else the default one, and its name), shown by
+/// [`render_splash_screen`] until [`close_splash_screen`].
+pub fn set_custom_splash_screen(image_path: &str, custom_text: &str) {
+    let image = if fs::exists(image_path) {
+        image_path.to_owned()
+    } else {
+        splash::custom_splash_screen_image()
+    };
+    let mut splash = Box::new(Splash::new(&image, false));
+    splash.update(custom_text, -1.0);
+    with(|w| {
+        w.splash = Some(SplashState::Splash {
+            splash,
+            loading: false,
+        });
+    });
+}
+
+/// `Window::renderSplashScreen(opacity, swapBuffers = true)`: draws the
+/// current splash, if any (the launch splash fading in over the view).
+pub fn render_splash_screen(opacity: f32, swap_buffers: bool) {
+    if let Some(SplashState::Splash {
+        mut splash,
+        loading,
+    }) = with(|w| w.splash.take())
+    {
+        splash.render(opacity, swap_buffers);
+        with(|w| w.splash = Some(SplashState::Splash { splash, loading }));
+    }
+}
+
+/// `Window::closeSplashScreen`.
+pub fn close_splash_screen() {
+    drop(with(|w| w.splash.take()));
+}
+
+/// ES's `Window::renderLoadingScreen`, unchanged.
+fn render_es_loading_screen(text: &str, percent: f32, opacity: u8) {
     let mut trans = Transform::IDENTITY;
     renderer::set_matrix(&trans);
     let sw = renderer::get_screen_width();
@@ -904,6 +1225,7 @@ mod tests {
     #[test]
     fn loading_screen_layout() {
         let _lock = test_util::settings_lock();
+        let _home = plain_home();
         let rec = Recorder::install(1280, 720);
         assert!(init());
         render_loading_screen("LOADING", 0.5, 255);
@@ -926,5 +1248,241 @@ mod tests {
             .map(|v| v.pos.y)
             .fold(f32::MAX, f32::min);
         assert!(text_y >= 561.0, "{text_y}");
+    }
+
+    // Batocera additions ------------------------------------------------------
+
+    /// A temporary home without theme sets, and no alternate splash picture.
+    fn plain_home() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        fs::set_home_path(dir.path().to_str().unwrap());
+        settings::set_string("AlternateSplashScreen", "");
+        dir
+    }
+
+    #[test]
+    fn retropie_loading_screen_is_es_and_closed_by_the_main_loop() {
+        let _lock = test_util::settings_lock();
+        let _home = plain_home();
+        let rec = Recorder::install(1280, 720);
+        assert!(init());
+        render_loading_screen("LOADING", 0.5, 255);
+        assert!(matches!(with(|w| w.splash.as_ref().map(|_| ())), Some(())));
+        assert!(with(|w| matches!(w.splash, Some(SplashState::Es))));
+        let frame = rec.0.borrow_mut().pop().unwrap();
+        // ES's own bar colors
+        assert_eq!(frame[1].verts[0].col, 0x252525FF);
+        assert_eq!(frame[2].verts[0].col, 0x006C9EFF);
+        window::render();
+        assert!(with(|w| w.splash.is_none()));
+    }
+
+    #[test]
+    fn an_alternate_picture_shows_batocera_splash() {
+        let _lock = test_util::settings_lock();
+        let home = plain_home();
+        let rec = Recorder::install(1280, 720);
+        assert!(init());
+        let picture = home.path().join("boot.svg");
+        std::fs::copy(
+            resource_manager::get_resource_path(":/splash.svg"),
+            &picture,
+        )
+        .unwrap();
+        settings::set_string("AlternateSplashScreen", picture.to_str().unwrap());
+        render_loading_screen("Loading system config...", 0.25, 255);
+        assert!(with(|w| matches!(
+            w.splash,
+            Some(SplashState::Splash { loading: true, .. })
+        )));
+        let frame = rec.0.borrow_mut().pop().unwrap();
+        assert_eq!(frame[0].verts[0].col, 0x000000FF);
+        // the picture covers the screen, the bar is Batocera's red one
+        let p = &frame[1].verts;
+        assert!(p[3].pos.x - p[0].pos.x >= 1280.0);
+        assert_eq!(frame[3].verts[0].col, 0xDF1010FF);
+        // the next step reuses the splash
+        render_loading_screen("Loading gamelists", 0.5, 255);
+        rec.0.borrow_mut().pop();
+        window::render();
+        assert!(with(|w| w.splash.is_none()));
+        settings::set_string("AlternateSplashScreen", "");
+    }
+
+    #[test]
+    fn launch_splash_stays_until_closed() {
+        let _lock = test_util::settings_lock();
+        let _home = plain_home();
+        let rec = Recorder::install(1280, 720);
+        assert!(init());
+        set_custom_splash_screen("/no/such/image.png", "Sonic");
+        window::render();
+        rec.0.borrow_mut().clear();
+        render_splash_screen(0.5, false);
+        renderer::swap_buffers();
+        let frame = rec.0.borrow_mut().pop().unwrap();
+        assert_eq!(frame[0].verts[0].col, 0x0000007F);
+        assert!(frame.len() > 2);
+        close_splash_screen();
+        render_splash_screen(1.0, false);
+        renderer::swap_buffers();
+        assert!(rec.0.borrow_mut().pop().unwrap().is_empty());
+    }
+
+    #[test]
+    fn posted_functions_run_on_the_ui_thread_in_order() {
+        let _lock = test_util::settings_lock();
+        let ui = window::ui_thread();
+        let log: std::sync::Arc<std::sync::Mutex<Vec<String>>> = Default::default();
+        let container = crate::core::gui_component::BasicComponent::default().id();
+        let ui_id = std::thread::current().id();
+        {
+            let log = log.clone();
+            std::thread::spawn(move || {
+                for i in 0..3 {
+                    let log = log.clone();
+                    ui.post(move || {
+                        assert_eq!(std::thread::current().id(), ui_id);
+                        log.lock().unwrap().push(format!("f{i}"));
+                    });
+                }
+                let log2 = log.clone();
+                ui.post_for(container, move || log2.lock().unwrap().push("gone".into()));
+            })
+            .join()
+            .unwrap();
+        }
+        assert!(log.lock().unwrap().is_empty());
+        window::unregister_posted_functions(container);
+        window::update(16);
+        assert_eq!(*log.lock().unwrap(), ["f0", "f1", "f2"]);
+        // nothing queued: no lock taken, nothing run
+        assert!(window::take_posted().is_none());
+    }
+
+    #[test]
+    fn toasts_stack_one_per_update_and_hold_only_while_animating() {
+        use crate::core::components::video_component::set_test_ticks;
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(1280, 720);
+        settings::set_string("PowerSaverMode", "instant");
+        power_saver::init();
+        assert!(init());
+
+        let ui = window::ui_thread();
+        std::thread::spawn(move || {
+            ui.display_notification_message("first", 2000);
+            ui.display_notification_message("second", 0);
+        })
+        .join()
+        .unwrap();
+
+        set_test_ticks(Some(10_000));
+        window::update(16);
+        assert_eq!(with(|w| w.notification_popups.len()), 1);
+        // fading in: the loop must not sleep
+        assert!(!power_saver::get_state());
+        window::update(16);
+        let (first, second) = with(|w| {
+            (
+                w.notification_popups[0].clone(),
+                w.notification_popups[1].clone(),
+            )
+        });
+        assert_eq!(first.borrow().message(), "first");
+        assert_eq!(second.borrow().message(), "second");
+        let y0 = first.borrow().get_position().y;
+        assert_eq!(y0, 720.0 * 0.02);
+        let pad = (720.0f32 * 0.02) as i32 as f32;
+        assert_eq!(
+            second.borrow().get_position().y,
+            y0 + first.borrow().get_size().y + pad
+        );
+
+        // both static: released, woken when the first starts fading out
+        set_test_ticks(Some(10_500));
+        window::update(16);
+        assert!(power_saver::get_state());
+        let timeout = power_saver::get_timeout();
+        assert!((0..=2000 - 250 - 500).contains(&timeout), "{timeout}");
+
+        // the first fades out: held again, the second slides up
+        set_test_ticks(Some(11_875));
+        window::update(16);
+        assert!(!power_saver::get_state());
+        assert!(first.borrow().get_fade_out() > 0.0);
+        let y1 = second.borrow().get_position().y;
+        assert!(y1 < y0 + first.borrow().get_size().y + pad, "{y1}");
+
+        // the first is gone, the second keeps its 10 s
+        set_test_ticks(Some(12_100));
+        window::update(16);
+        assert_eq!(with(|w| w.notification_popups.len()), 1);
+        assert_eq!(second.borrow().get_position().y, y0);
+        assert!(power_saver::get_state());
+
+        stop_notification_popups();
+        assert!(with(|w| w.notification_popups.is_empty()));
+        assert!(power_saver::get_state());
+        set_test_ticks(None);
+    }
+
+    #[test]
+    fn toasts_and_cards_render_above_the_guis_but_not_the_screensaver() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(1280, 720);
+        assert!(init());
+        window::display_notification_message("hello", 4000);
+        let card = window::create_async_notification_component(true);
+        card.update_title("SCRAPING");
+        window::update(16);
+        assert_eq!(with(|w| w.async_notifications.len()), 1);
+        window::render();
+        let frame = rec.frame();
+        assert!(!frame.is_empty());
+
+        // the card sits at the top right, sliding in from the right
+        let c = with(|w| w.async_notifications[0].clone());
+        let (x, size) = (c.borrow().get_position().x, c.borrow().get_size());
+        assert!(x >= 1280.0 * 0.99 - size.x);
+
+        with(|w| w.render_screen_saver = true);
+        window::render();
+        assert!(rec.frame().is_empty());
+        with(|w| w.render_screen_saver = false);
+
+        // closing: the card slides out, then goes
+        card.close();
+        for _ in 0..40 {
+            window::update(16);
+            window::render();
+            rec.frame();
+        }
+        assert!(with(|w| w.async_notifications.is_empty()));
+        stop_notification_popups();
+    }
+
+    #[test]
+    fn reboot_required_shows_a_toast_or_quits() {
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(1280, 720);
+        assert!(init());
+        settings::set_bool("ExitOnRebootRequired", false);
+        window::reboot_required(true);
+        window::update(16);
+        let message = with(|w| w.notification_popups[0].borrow().message().to_owned());
+        assert_eq!(message, window::REBOOT_REQUIRED_MESSAGE);
+        assert!(!crate::core::platform::take_pushed_quit_event());
+        stop_notification_popups();
+
+        settings::set_bool("ExitOnRebootRequired", true);
+        window::reboot_required(false);
+        assert!(!crate::core::platform::take_pushed_quit_event());
+        window::update(16);
+        stop_notification_popups();
+        window::reboot_required(true);
+        assert!(crate::core::platform::take_pushed_quit_event());
+        window::update(16);
+        assert!(with(|w| w.notification_popups.is_empty()));
     }
 }

@@ -11,10 +11,33 @@
 //! so a GUI may push/remove GUIs (including itself, ES's `delete this`)
 //! while handling an event. The removed GUI is dropped once its handler
 //! returns.
+//!
+//! # Additions (Batocera)
+//!
+//! * Other threads reach the window through a [`UiThread`] handle taken on
+//!   the UI thread ([`ui_thread`]): `postToUiThread` ([`UiThread::post`]),
+//!   toasts (`displayNotificationMessage`,
+//!   [`UiThread::display_notification_message`]) and progress cards
+//!   (`createAsyncNotificationComponent`,
+//!   [`UiThread::create_async_notification`]). Posting wakes the main
+//!   loop through `power_saver::push_refresh_event`; the UI thread takes
+//!   the work in `update`. While nothing was posted, `update` reads one
+//!   atomic flag (no lock); nothing exists before the first [`ui_thread`].
+//! * Toasts stack at the top center, progress cards at the top right
+//!   (`window_impl`); they hold the power saver only while they animate.
+//! * The themable splash screen (`Splash`, `src/core/splash.rs`) behind
+//!   [`render_loading_screen`], plus the per-game launch splash
+//!   ([`set_custom_splash_screen`]).
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
+use std::collections::VecDeque;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
+use super::components::async_notification_component::{
+    AsyncNotificationComponent, AsyncNotificationHandle, AsyncNotificationShared,
+};
 use super::components::help_component::HelpComponent;
 use super::components::image_component::ImageComponent;
 use super::gui_component::{ComponentId, ComponentRef};
@@ -22,8 +45,11 @@ use super::help_prompt::HelpPrompt;
 use super::help_style::HelpStyle;
 use super::input_config::{Input, InputConfig};
 use super::math::Transform;
+use super::power_saver;
 use super::resources::font::{Font, TextCache};
+use super::splash::Splash;
 use crate::app::file_data::FileDataRef;
+use crate::app::guis::gui_info_popup::GuiInfoPopup;
 use crate::app::system_data::SystemDataRef;
 
 /// `Window::ScreenSaver`.
@@ -70,6 +96,27 @@ pub(crate) struct WindowState {
     deferred: Vec<Box<dyn FnOnce()>>,
     /// Set by `updateHelpPrompts()`; served after dispatch.
     help_prompts_dirty: bool,
+    /// `mNotificationMessages`: toasts waiting for their popup (one is
+    /// created per update, as in Batocera).
+    pub(crate) notification_messages: VecDeque<(String, i32)>,
+    /// `mNotificationPopups`, top first.
+    pub(crate) notification_popups: Vec<Rc<RefCell<GuiInfoPopup>>>,
+    /// `mAsyncNotificationComponent`, top first.
+    pub(crate) async_notifications: Vec<Rc<RefCell<AsyncNotificationComponent>>>,
+    /// The power saver is held for an animating toast or card.
+    pub(crate) notification_hold: bool,
+    /// `mSplash`.
+    pub(crate) splash: Option<SplashState>,
+}
+
+/// What `mSplash` shows.
+pub(crate) enum SplashState {
+    /// The loading screen is ES's own (RetroPie theme set, no alternate
+    /// picture): decided once per loading sequence.
+    Es,
+    /// Batocera's splash; `loading` for the loading screen (closed by the
+    /// next frame of the main loop), not for the launch splash.
+    Splash { splash: Box<Splash>, loading: bool },
 }
 
 thread_local! {
@@ -92,6 +139,11 @@ thread_local! {
         rendered_help_prompts: false,
         deferred: Vec::new(),
         help_prompts_dirty: false,
+        notification_messages: VecDeque::new(),
+        notification_popups: Vec::new(),
+        async_notifications: Vec::new(),
+        notification_hold: false,
+        splash: None,
     });
 }
 
@@ -267,11 +319,195 @@ pub fn stop_info_popup() {
     }
 }
 
+// Cross-thread access (Batocera) ---------------------------------------------
+
+/// `PostedFunction`.
+struct PostedFunction {
+    func: Box<dyn FnOnce() + Send>,
+    /// `container`: the component the work belongs to, see
+    /// [`unregister_posted_functions`].
+    container: Option<ComponentId>,
+}
+
+/// What other threads queued for the UI thread.
+#[derive(Default)]
+pub(crate) struct Posted {
+    functions: Vec<PostedFunction>,
+    pub(crate) messages: Vec<(String, i32)>,
+    pub(crate) cards: Vec<(Arc<AsyncNotificationShared>, bool)>,
+}
+
+/// The queue behind a [`UiThread`] (Batocera's `mNotificationMessagesLock`
+/// and the lists it guards).
+struct UiQueue {
+    /// Something was queued, or a progress card changed, since the UI
+    /// thread last looked: the only thing `update` reads when idle.
+    pending: AtomicBool,
+    posted: Mutex<Posted>,
+}
+
+/// A handle on the UI thread's window for other threads: what Batocera's
+/// worker threads reach through their `Window*`. Take it on the UI thread
+/// with [`ui_thread`] and move clones into the threads.
+#[derive(Clone)]
+pub struct UiThread(Arc<UiQueue>);
+
+impl UiThread {
+    fn queue(&self, f: impl FnOnce(&mut Posted)) {
+        f(&mut self.0.posted.lock().unwrap_or_else(PoisonError::into_inner));
+        self.wake();
+    }
+
+    /// Makes the UI thread look at its queue and progress cards on its next
+    /// update, ending the main loop's wait for events if needed.
+    pub(crate) fn wake(&self) {
+        self.0.pending.store(true, Ordering::Release);
+        power_saver::push_refresh_event();
+    }
+
+    /// `postToUiThread(func)`: runs `func` on the UI thread at its next
+    /// update.
+    pub fn post(&self, func: impl FnOnce() + Send + 'static) {
+        self.queue(|p| {
+            p.functions.push(PostedFunction {
+                func: Box::new(func),
+                container: None,
+            });
+        });
+    }
+
+    /// `postToUiThread(func, data)`: like [`UiThread::post`], dropped by
+    /// [`unregister_posted_functions`]`(container)` if not run yet.
+    pub fn post_for(&self, container: ComponentId, func: impl FnOnce() + Send + 'static) {
+        self.queue(|p| {
+            p.functions.push(PostedFunction {
+                func: Box::new(func),
+                container: Some(container),
+            });
+        });
+    }
+
+    /// `displayNotificationMessage(message, duration = -1)`: shows a toast;
+    /// a duration of 0 or less means 10 seconds (Batocera's default
+    /// `audio.display_titles_time`).
+    pub fn display_notification_message(&self, message: &str, duration: i32) {
+        let duration = if duration <= 0 {
+            DEFAULT_NOTIFICATION_DURATION
+        } else {
+            duration
+        };
+        let message = message.to_owned();
+        self.queue(|p| p.messages.push((message, duration)));
+    }
+
+    /// `createAsyncNotificationComponent(actionLine = true)`: a progress
+    /// card shown at the top right until its handle is closed (or every
+    /// clone of it dropped). Updating the handle redraws the card once.
+    pub fn create_async_notification(&self, action_line: bool) -> AsyncNotificationHandle {
+        let shared = Arc::new(AsyncNotificationShared::default());
+        let handle = AsyncNotificationHandle::new(shared.clone(), self.clone());
+        self.queue(|p| p.cards.push((shared, action_line)));
+        handle
+    }
+}
+
+/// The toast duration for a duration of 0 or less.
+pub const DEFAULT_NOTIFICATION_DURATION: i32 = 10 * 1000;
+
+thread_local! {
+    /// This (UI) thread's queue, created by the first [`ui_thread`].
+    static UI_QUEUE: OnceCell<UiThread> = const { OnceCell::new() };
+}
+
+/// The [`UiThread`] handle of this (UI) thread. The first call creates the
+/// queue and the power saver's wake descriptor.
+pub fn ui_thread() -> UiThread {
+    UI_QUEUE.with(|q| {
+        q.get_or_init(|| {
+            power_saver::enable_refresh_events();
+            UiThread(Arc::new(UiQueue {
+                pending: AtomicBool::new(false),
+                posted: Mutex::new(Posted::default()),
+            }))
+        })
+        .clone()
+    })
+}
+
+/// What other threads queued since the last call, or `None` (one atomic
+/// load, no lock) when nothing was.
+pub(crate) fn take_posted() -> Option<Posted> {
+    UI_QUEUE.with(|q| {
+        let q = q.get()?;
+        if !q.0.pending.load(Ordering::Acquire) || !q.0.pending.swap(false, Ordering::AcqRel) {
+            return None;
+        }
+        power_saver::take_refresh_event();
+        Some(std::mem::take(
+            &mut *q.0.posted.lock().unwrap_or_else(PoisonError::into_inner),
+        ))
+    })
+}
+
+/// `processPostedFunctions`: runs the posted functions, in order.
+pub(crate) fn process_posted_functions(posted: &mut Posted) {
+    for f in std::mem::take(&mut posted.functions) {
+        (f.func)();
+    }
+}
+
+/// `postToUiThread` from the UI thread itself (runs at the next update).
+pub fn post_to_ui_thread(func: impl FnOnce() + Send + 'static) {
+    ui_thread().post(func);
+}
+
+/// `unregisterPostedFunctions(data)`: drops the functions posted for
+/// `container` that did not run yet.
+pub fn unregister_posted_functions(container: ComponentId) {
+    UI_QUEUE.with(|q| {
+        if let Some(q) = q.get() {
+            q.0.posted
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .functions
+                .retain(|f| f.container != Some(container));
+        }
+    });
+}
+
+/// `displayNotificationMessage` on the UI thread.
+pub fn display_notification_message(message: &str, duration: i32) {
+    ui_thread().display_notification_message(message, duration);
+}
+
+/// `createAsyncNotificationComponent` on the UI thread.
+pub fn create_async_notification_component(action_line: bool) -> AsyncNotificationHandle {
+    ui_thread().create_async_notification(action_line)
+}
+
+/// The settings change needing a reboot (Batocera's `reboot` /
+/// `exitreboot` menu variables, `GuiMenu` `onFinalize`): with
+/// `--exit-on-reboot-required` (`ExitOnRebootRequired`) an `exitreboot`
+/// change quits instead; otherwise the "REBOOT REQUIRED" toast is shown.
+pub fn reboot_required(exit_reboot: bool) {
+    if exit_reboot && super::settings::get_bool("ExitOnRebootRequired") {
+        super::platform::quit_es(super::platform::QuitMode::Quit);
+        return;
+    }
+    display_notification_message(REBOOT_REQUIRED_MESSAGE, -1);
+}
+
+/// The toast of [`reboot_required`] (U+F011 is the power icon of the
+/// icon font).
+pub const REBOOT_REQUIRED_MESSAGE: &str =
+    "\u{F011}  REBOOT REQUIRED TO APPLY THE NEW CONFIGURATION";
+
 /// The parts of `Window.cpp` that need components, fonts and settings
 /// (init, render, loading screen, help prompts, screensaver, sleep).
 pub use window_impl::{
-    cancel_screen_saver, deinit, init, render_help_prompts_early, render_loading_screen,
-    render_screen_saver, start_screen_saver,
+    cancel_screen_saver, close_splash_screen, deinit, init, render_help_prompts_early,
+    render_loading_screen, render_screen_saver, render_splash_screen, set_custom_splash_screen,
+    start_screen_saver, stop_notification_popups,
 };
 
 #[path = "window_impl.rs"]
