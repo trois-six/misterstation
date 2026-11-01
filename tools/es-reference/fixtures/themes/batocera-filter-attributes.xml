@@ -1,0 +1,11 @@
+<!-- Batocera filter attributes on nodes ES reads: ES ignores them (and
+     would apply every variant), the auto dialect picks the batocera
+     dialect by design. -->
+<theme>
+	<formatVersion>6</formatVersion>
+	<view name="basic">
+		<text name="title" ifArch="mister"><text>MiSTer</text></text>
+		<text name="title" ifNotArch="mister"><text>other</text></text>
+		<text name="lang"><text lang="fr">bonjour</text><text lang="en">hello</text></text>
+	</view>
+</theme>

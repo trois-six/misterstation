@@ -1,0 +1,8 @@
+<!-- Batocera writes a pair as one number for both coordinates: ES rejects
+     the theme, the auto dialect loads it as a batocera theme. -->
+<theme>
+	<formatVersion>6</formatVersion>
+	<view name="basic">
+		<image name="logo"><pos>0.5</pos><path>:/frame.png</path></image>
+	</view>
+</theme>

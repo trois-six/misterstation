@@ -5,6 +5,12 @@
 //! views, elements, properties and variables, or the exception texts, are
 //! compared. Skipped when the reference is not built (see
 //! `docs/es-reference.md`).
+//!
+//! ES is compared with the strict `retropie` dialect. Each theme is also
+//! loaded with the `auto` dialect detection: a theme ES loads must stay in
+//! the `retropie` dialect with the same result, and only a theme ES rejects
+//! for a construct Batocera accepts may switch to the `batocera` dialect
+//! (a documented deviation).
 
 mod es_reference;
 
@@ -13,7 +19,9 @@ use std::fs;
 use std::path::Path;
 
 use es_reference::{Diff, Harness, carbon_theme_dir, fixtures_dir, fmt_b, fmt_f, iterations, rng};
-use misterstation::core::theme_data::{ELEMENT_MAP, ElementPropertyType, Property, ThemeData};
+use misterstation::core::theme_data::{
+    DialectSetting, ELEMENT_MAP, ElementPropertyType, Property, ThemeData,
+};
 use rand::Rng;
 use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;
@@ -99,7 +107,8 @@ fn compare(es: &mut Harness, diff: &mut Diff, path: &str, sys: &BTreeMap<String,
     let theirs = es.ok("theme.load", &args);
 
     let mut theme = ThemeData::new();
-    let ours = theme.load_file(sys, path);
+    let ours = theme.load_file_with(sys, path, DialectSetting::RetroPie);
+    compare_auto(diff, path, sys, &theirs, &theme, &ours);
     match (theirs[0].as_str(), ours) {
         ("ok", Ok(())) => {
             let es_dump = &theirs[1];
@@ -153,6 +162,81 @@ fn compare(es: &mut Harness, diff: &mut Diff, path: &str, sys: &BTreeMap<String,
             );
         }
     }
+}
+
+/// The `auto` dialect: the strict result for every theme ES loads; the
+/// `batocera` dialect only for themes ES rejects.
+fn compare_auto(
+    diff: &mut Diff,
+    path: &str,
+    sys: &BTreeMap<String, String>,
+    theirs: &[String],
+    strict: &ThemeData,
+    strict_result: &Result<(), misterstation::core::theme_data::ThemeException>,
+) {
+    let mut auto = ThemeData::new();
+    let auto_result = auto.load_file_with(sys, path, DialectSetting::Auto);
+    if auto.is_batocera() {
+        if theirs[0] == "error" {
+            diff.record_deviation(
+                "core-theme dialects: a theme ES rejects for a construct Batocera accepts loads in the batocera dialect",
+                format!("theme {path}: ES {:?}, ours {auto_result:?}", theirs[1]),
+            );
+        } else if written_for_batocera(path) {
+            diff.record_deviation(
+                "core-theme dialects: format version 7 and Batocera filter / subset attributes select the batocera dialect",
+                format!("theme {path}"),
+            );
+        } else {
+            diff.eq(
+                format!("theme {path}: auto dialect"),
+                "retropie",
+                "batocera",
+            );
+        }
+        return;
+    }
+    let summary =
+        |t: &ThemeData, r: &Result<(), misterstation::core::theme_data::ThemeException>| match r {
+            Ok(()) if theirs[0] == "ok" => format!("ok\n{}", our_dump(t, &theirs[1])),
+            Ok(()) => "ok".to_owned(),
+            Err(e) => format!("error {}", e.what()),
+        };
+    diff.eq(
+        format!("theme {path}: auto dialect = retropie dialect"),
+        summary(strict, strict_result),
+        summary(&auto, &auto_result),
+    );
+}
+
+/// The theme file says it is a Batocera theme: format version 7 or more,
+/// or Batocera filter / subset attributes.
+fn written_for_batocera(path: &str) -> bool {
+    let text = fs::read_to_string(path).unwrap_or_default();
+    let version_7 = ["7", "8", "9"]
+        .iter()
+        .any(|v| text.contains(&format!("<formatVersion>{v}")));
+    let attribute = [
+        "subset",
+        "ifSubset",
+        "if",
+        "lang",
+        "region",
+        "tinyScreen",
+        "verticalScreen",
+        "ifHelpPrompts",
+        "ifCheevos",
+        "ifArch",
+        "ifNotArch",
+        "appliesTo",
+        "importProperties",
+        "defaultView",
+        "defaultTransition",
+        "extraTransition",
+    ]
+    .iter()
+    .any(|a| text.contains(&format!(" {a}=\"")));
+    version_7 || attribute || text.contains("extra=\"static\"")
 }
 
 fn sys_vars(name: &str) -> BTreeMap<String, String> {
@@ -210,7 +294,7 @@ fn crafted_themes() {
         if is_es_crash(Path::new(path)) {
             // ES overflows its stack on these: only ours is run
             let mut theme = ThemeData::new();
-            match theme.load_file(&sys_vars("nes"), path) {
+            match theme.load_file_with(&sys_vars("nes"), path, DialectSetting::RetroPie) {
                 Err(e) if e.what().contains("Too many nested includes") => diff.record_deviation(
                     "core-theme ES bugs fixed: a theme including itself overflows the stack",
                     format!("theme {path}: ES crashes, ours {:?}", e.what()),

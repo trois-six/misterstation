@@ -1,0 +1,8 @@
+<!-- Format version 7 is Batocera's: ES loads it, the auto dialect picks the
+     batocera dialect by design. -->
+<theme>
+	<formatVersion>7</formatVersion>
+	<view name="basic">
+		<text name="title"><text>v7</text></text>
+	</view>
+</theme>

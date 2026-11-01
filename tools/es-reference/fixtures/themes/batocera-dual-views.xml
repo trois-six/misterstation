@@ -1,0 +1,20 @@
+<!-- A RetroPie theme also carrying Batocera-only views and root elements:
+     ES ignores them, so the auto dialect keeps it a retropie theme. -->
+<theme>
+	<formatVersion>6</formatVersion>
+	<view name="basic">
+		<text name="title"><text>dual</text><color>112233</color></text>
+	</view>
+	<view name="menu, screen">
+		<menuText name="menutext"><color>FFFFFF</color></menuText>
+	</view>
+	<view name="gamecarousel">
+		<gamecarousel name="gamecarousel"><imageSource>marquee</imageSource></gamecarousel>
+	</view>
+	<customView name="Boxes" inherits="basic">
+		<text name="title"><text>boxes</text></text>
+	</customView>
+	<subset name="colorset">
+		<include name="dark">./inc-1.xml</include>
+	</subset>
+</theme>
