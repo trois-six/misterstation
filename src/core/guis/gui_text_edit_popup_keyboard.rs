@@ -7,7 +7,9 @@
 //! which builds this keyboard (see its factory).
 //!
 //! Layout: a title, the text field, then a 13x5 key grid in the layout of
-//! the language (`system.language`) (US, French AZERTY or Korean 2-set), with four
+//! the language (`system.language`): Batocera's US, French AZERTY and
+//! Korean 2-set, and MiSTerStation's German, Spanish, Italian, Portuguese
+//! (Portugal, Brazil) and Japanese kana (tables in [`layouts`]), with four
 //! layers: plain, SHIFT, ALT GR and ALT GR + SHIFT. The last row holds
 //! SHIFT, SPACE, RESET (accept an empty text) and CANCEL; DEL and OK sit
 //! on the right. The pad shortcuts: L deletes, R adds a space, Y toggles
@@ -44,6 +46,10 @@ use crate::core::window;
 
 use super::gui_text_edit_popup::OkCallback;
 
+mod layouts;
+
+use layouts::{BUTTON_LAYER_SIZE, KANA_MARK, KEYS_PER_ROW, Layout, layout_for_language};
+
 /// The confirm button (Batocera's `BUTTON_OK`, ES's `"a"` until the
 /// confirm / cancel swap exists, feature I1).
 const BUTTON_OK: &str = "a";
@@ -57,114 +63,6 @@ const ICON_OK: &str = "\u{F058}";
 const ICON_NEWLINE: &str = "\u{F149}";
 const ICON_SHIFT: &str = "\u{F176}";
 const ICON_ALT: &str = "\u{F141}";
-
-/// The layers of a key row: plain, SHIFT, ALT GR, ALT GR + SHIFT.
-const BUTTON_LAYER_SIZE: usize = 4;
-
-/// The keys per row.
-const KEYS_PER_ROW: usize = 13;
-
-/// A layout: 5 rows of 4 layers of 13 keys. `-rowspan-` / `-colspan-`
-/// extend the key above / on the left; an empty first-layer key is no key.
-type Layout = [[&'static str; KEYS_PER_ROW]; 5 * BUTTON_LAYER_SIZE];
-
-#[rustfmt::skip]
-const LAST_ROW: [&str; KEYS_PER_ROW] = [
-    "SHIFT", "-colspan-", "SPACE", "-colspan-", "-colspan-", "-colspan-", "-colspan-",
-    "-colspan-", "-colspan-", "RESET", "-colspan-", "CANCEL", "-colspan-",
-];
-
-#[rustfmt::skip]
-static KB_US: Layout = [
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "_", "+", "DEL"],
-    ["!", "@", "#", "$", "%", "^", "&", "*", "(", ")", "-", "=", "DEL"],
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "_", "+", "DEL"],
-    ["!", "@", "#", "$", "%", "^", "&", "*", "(", ")", "-", "=", "DEL"],
-
-    ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "{", "}", "OK"],
-    ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "OK"],
-    ["à", "ä", "è", "ë", "ì", "ï", "ò", "ö", "ù", "ü", "¨", "¿", "OK"],
-    ["à", "ä", "è", "ë", "ì", "ï", "ò", "ö", "ù", "ü", "¨", "¿", "OK"],
-
-    ["a", "s", "d", "f", "g", "h", "j", "k", "l", ";", "\"", "|", "-rowspan-"],
-    ["A", "S", "D", "F", "G", "H", "J", "K", "L", ":", "'", "\\", "-rowspan-"],
-    ["á", "â", "é", "ê", "í", "î", "ó", "ô", "ú", "û", "ñ", "¡", "-rowspan-"],
-    ["á", "â", "é", "ê", "í", "î", "ó", "ô", "ú", "û", "ñ", "¡", "-rowspan-"],
-
-    ["~", "z", "x", "c", "v", "b", "n", "m", ",", ".", "?", "ALT", "-colspan-"],
-    ["`", "Z", "X", "C", "V", "B", "N", "M", "<", ">", "/", "ALT", "-colspan-"],
-    ["€", "", "", "", "", "", "", "", "", "", "", "ALT", "-colspan-"],
-    ["€", "", "", "", "", "", "", "", "", "", "", "ALT", "-colspan-"],
-
-    LAST_ROW, LAST_ROW, LAST_ROW, LAST_ROW,
-];
-
-#[rustfmt::skip]
-static KB_FR: Layout = [
-    ["&", "é", "\"", "'", "(", "#", "è", "!", "ç", "à", ")", "-", "DEL"],
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "@", "_", "DEL"],
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "@", "_", "DEL"],
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "@", "_", "DEL"],
-
-    ["a", "z", "e", "r", "t", "y", "u", "i", "o", "p", "^", "$", "OK"],
-    ["A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P", "¨", "*", "OK"],
-    ["à", "ä", "ë", "ì", "ï", "ò", "ö", "ü", "\\", "|", "§", "°", "OK"],
-    ["à", "ä", "ë", "ì", "ï", "ò", "ö", "ü", "\\", "|", "§", "°", "OK"],
-
-    ["q", "s", "d", "f", "g", "h", "j", "k", "l", "m", "ù", "`", "-rowspan-"],
-    ["Q", "S", "D", "F", "G", "H", "J", "K", "L", "M", "%", "£", "-rowspan-"],
-    ["á", "â", "ê", "í", "î", "ó", "ô", "ú", "û", "ñ", "¡", "¿", "-rowspan-"],
-    ["á", "â", "ê", "í", "î", "ó", "ô", "ú", "û", "ñ", "¡", "¿", "-rowspan-"],
-
-    ["<", "w", "x", "c", "v", "b", "n", ",", ";", ":", "=", "ALT", "-colspan-"],
-    [">", "W", "X", "C", "V", "B", "N", "?", ".", "/", "+", "ALT", "-colspan-"],
-    ["€", "[", "]", "{", "}", "", "", "", "", "", "", "ALT", "-colspan-"],
-    ["€", "[", "]", "{", "}", "", "", "", "", "", "", "ALT", "-colspan-"],
-
-    LAST_ROW, LAST_ROW, LAST_ROW, LAST_ROW,
-];
-
-#[rustfmt::skip]
-static KB_KR: Layout = [
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "DEL"],
-    ["!", "@", "#", "$", "%", "^", "&", "*", "(", ")", "_", "+", "DEL"],
-    ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "DEL"],
-    ["!", "@", "#", "$", "%", "^", "&", "*", "(", ")", "_", "+", "DEL"],
-
-    ["ㅂ", "ㅈ", "ㄷ", "ㄱ", "ㅅ", "ㅛ", "ㅕ", "ㅑ", "ㅐ", "ㅔ", "[", "]", "OK"],
-    ["ㅃ", "ㅉ", "ㄸ", "ㄲ", "ㅆ", "ㅛ", "ㅕ", "ㅑ", "ㅒ", "ㅖ", "{", "}", "OK"],
-    ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "[", "]", "OK"],
-    ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "{", "}", "OK"],
-
-    ["ㅁ", "ㄴ", "ㅇ", "ㄹ", "ㅎ", "ㅗ", "ㅓ", "ㅏ", "ㅣ", ";", "'", "\\", "-rowspan-"],
-    ["ㅁ", "ㄴ", "ㅇ", "ㄹ", "ㅎ", "ㅗ", "ㅓ", "ㅏ", "ㅣ", ":", "\"", "|", "-rowspan-"],
-    ["a", "s", "d", "f", "g", "h", "j", "k", "l", ";", "'", "\\", "-rowspan-"],
-    ["A", "S", "D", "F", "G", "H", "J", "K", "L", ":", "\"", "|", "-rowspan-"],
-
-    ["ㅋ", "ㅌ", "ㅊ", "ㅍ", "ㅠ", "ㅜ", "ㅡ", ",", ".", "/", "`", "ALT", "-colspan-"],
-    ["ㅋ", "ㅌ", "ㅊ", "ㅍ", "ㅠ", "ㅜ", "ㅡ", "<", ">", "?", "~", "ALT", "-colspan-"],
-    ["z", "x", "c", "v", "b", "n", "m", ",", ".", "/", "`", "ALT", "-colspan-"],
-    ["Z", "X", "C", "V", "B", "N", "M", "<", ">", "?", "~", "ALT", "-colspan-"],
-
-    LAST_ROW, LAST_ROW, LAST_ROW, LAST_ROW,
-];
-
-/// The layout of a language setting value (`fr_FR` → French, `ko_KR` →
-/// Korean, anything else US).
-fn layout_for_language(language: &str) -> &'static Layout {
-    let mut language = language.to_owned();
-    if !language.is_empty()
-        && let Some(short_name_divider) = language.find('_')
-    {
-        language = string_util::to_lower(&language[..short_name_divider]);
-    }
-
-    match language.as_str() {
-        "fr" => &KB_FR,
-        "ko" => &KB_KR,
-        _ => &KB_US,
-    }
-}
 
 /// Batocera's `Renderer::ScreenSettings::fullScreenMenus()` on a screen
 /// without the `FullScreenMenu` / `ForceSmallScreen` overrides: menus fill
@@ -369,10 +267,76 @@ mod hangul {
     }
 }
 
+/// The Japanese layout's mark key (a MiSTerStation addition): the kana
+/// before the cursor cycles through its forms, as the `小゛゜` key of
+/// Japanese phone keyboards.
+mod kana {
+    /// The forms of each kana the mark key changes, in hiragana and in
+    /// cycle order: plain, small, voiced (dakuten), semi-voiced
+    /// (handakuten). The small ka / ke (`ゕ ゖ`, `ヵ ヶ`) are left out: they
+    /// would add a press before the common voiced `が げ`.
+    const CYCLES: [&[char]; 29] = [
+        &['あ', 'ぁ'],
+        &['い', 'ぃ'],
+        &['う', 'ぅ', 'ゔ'],
+        &['え', 'ぇ'],
+        &['お', 'ぉ'],
+        &['か', 'が'],
+        &['き', 'ぎ'],
+        &['く', 'ぐ'],
+        &['け', 'げ'],
+        &['こ', 'ご'],
+        &['さ', 'ざ'],
+        &['し', 'じ'],
+        &['す', 'ず'],
+        &['せ', 'ぜ'],
+        &['そ', 'ぞ'],
+        &['た', 'だ'],
+        &['ち', 'ぢ'],
+        &['つ', 'っ', 'づ'],
+        &['て', 'で'],
+        &['と', 'ど'],
+        &['は', 'ば', 'ぱ'],
+        &['ひ', 'び', 'ぴ'],
+        &['ふ', 'ぶ', 'ぷ'],
+        &['へ', 'べ', 'ぺ'],
+        &['ほ', 'ぼ', 'ぽ'],
+        &['や', 'ゃ'],
+        &['ゆ', 'ゅ'],
+        &['よ', 'ょ'],
+        &['わ', 'ゎ'],
+    ];
+
+    /// Katakana `ァ`..`ヶ` are hiragana `ぁ`..`ゖ` plus this.
+    const KATAKANA_OFFSET: u32 = 0x60;
+
+    /// The next form of `c` when the mark key is pressed after it; `None`
+    /// when `c` has a single form (the key then types nothing).
+    pub fn cycle(c: char) -> Option<char> {
+        let code = u32::from(c);
+        let katakana = (0x30A1..=0x30F6).contains(&code);
+        let hiragana = if katakana {
+            char::from_u32(code - KATAKANA_OFFSET)?
+        } else {
+            c
+        };
+
+        let forms = CYCLES.iter().find(|forms| forms.contains(&hiragana))?;
+        let i = forms.iter().position(|&f| f == hiragana)?;
+        let next = forms[(i + 1) % forms.len()];
+        if katakana {
+            char::from_u32(u32::from(next) + KATAKANA_OFFSET)
+        } else {
+            Some(next)
+        }
+    }
+}
+
 /// Types `input` into the text field at its cursor, as Batocera's
 /// `startEditing(); textInput(input); stopEditing()`: `"\x08"` deletes
 /// the character before the cursor; a Korean jamo after a Korean character
-/// is composed with it.
+/// is composed with it; the Japanese mark key changes the kana before the
+/// cursor.
 fn type_text(text: &RefCell<TextEditComponent>, input: &str) {
     let mut text = text.borrow_mut();
     let mut value = text.get_value();
@@ -384,6 +348,18 @@ fn type_text(text: &RefCell<TextEditComponent>, input: &str) {
             value.replace_range(new_cursor..cursor, "");
             text.set_value(&value);
             text.set_cursor(new_cursor);
+        }
+        return;
+    }
+
+    if input == KANA_MARK {
+        if let Some(prev) = value[..cursor].chars().next_back()
+            && let Some(next) = kana::cycle(prev)
+        {
+            let start = cursor - prev.len_utf8();
+            value.replace_range(start..cursor, next.encode_utf8(&mut [0; 4]));
+            text.set_value(&value);
+            text.set_cursor(start + next.len_utf8());
         }
         return;
     }
