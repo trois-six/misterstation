@@ -34,6 +34,7 @@
 //! `/proc`, `/sys` and `/media/fat` trees.
 
 pub mod atomic;
+pub mod info;
 pub mod ini;
 pub mod net;
 pub mod root_rw;
