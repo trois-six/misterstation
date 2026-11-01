@@ -120,17 +120,20 @@ description wraps to the row width and the row grows.
 |---|---|---|
 | `GuiSettings(title, tabbedUI)` | `new_tabbed(title)` | |
 | `GuiSettings(title, customButton, func)` | `new_with_button(title, button, func)` | `"-----"`: no buttons |
-| `addSwitch(title, description, id, storeInSettings, onChanged)` | `add_switch(title, description, id, on_changed)` | saved on close; `on_changed` if the value changed |
-| `addOptionList(title, description, values, id, ...)` | `add_option_list(title, description, &[(name, value)], id, on_changed)` | first entry when the setting matches none |
+| `addSwitch(title, description, id, storeInSettings, onChanged)` | `add_switch(title, description, id, store_in_settings, on_changed)` | saved on close; `on_changed` if the value changed |
+| `addOptionList(title, description, values, id, storeInSettings, onChanged)` | `add_option_list(title, description, &[(name, value)], id, store_in_settings, on_changed)` | first entry when the value matches none |
 | (written by hand in each Batocera menu) | `add_slider(title, description, id, Int / Float, min, max, step, suffix, on_changed)` | |
-| `addInputTextRow`, `addInputTextConfigRow` | `add_input_text_row(title, value, password, editor, on_save)`, `add_input_text_config_row(title, id, password, editor)` | password shown as `*********`; the popup (or a custom editor) starts from the stored value |
-| `addFileBrowser(title, id, type)` | `add_file_browser(title, id, FileTypes)` | opens `GuiFileBrowser` in the value's folder |
+| `addInputTextRow`, `addInputTextConfigRow` | `add_input_text_row(title, value, password, editor, on_save)`, `add_input_text_config_row(title, id, password, store_in_settings, editor)` | password shown as `*********`; the popup (or a custom editor) starts from the stored value |
+| `addFileBrowser(title, id, type, storeInSettings)` | `add_file_browser(title, id, FileTypes, store_in_settings)` | opens `GuiFileBrowser` in the value's folder |
 | `addSubMenu`, `addEntry`, `addGroup`, `removeLastRowIfGroup`, `addWithDescription`, `addWithLabel(…, func)` | same names | |
 | `close`, `onFinalize`, `setSave`, `setCloseButton`, `get/setVariable`, `setTitle`, `setSubTitle`, `clear`, `clearSaveFuncs`, `updateSize`, `addTab`, `setOnTabIndexChanged`, `getTabIndex` | same names | |
 
-Batocera's `storeInSettings = false` (`batocera.conf`) does not exist: every
-value lives in `es_settings.cfg` (feature A1). Batocera's `checkNetwork`
-(system integration) and mouse handling are not ported.
+With `store_in_settings = false` the value is a system-level key
+(`system_conf`, feature A1: `"1"` / `"0"` for switches, `""` and `auto`
+not stored), which Batocera keeps in `batocera.conf` and MiSTerStation in
+`es_settings.cfg`. The slider (not a Batocera helper) stores a setting.
+Batocera's `checkNetwork` (system integration) and mouse handling are not
+ported.
 
 ## GuiFileBrowser
 
@@ -142,7 +145,9 @@ START picks the selection (or, picking a folder, the folder shown on
 screenshots folder; LEFT/RIGHT the buttons; B closes. Picking stores the
 folder in `LastFileBrowserFolder` and writes the settings; a browser
 without a valid start folder opens there, else in the screenshots folder.
-The menu is 87.5 % of the screen high, centered.
+The menu is 87.5 % of the screen high, centered. `LastFileBrowserFolder`
+is read without being added to the settings and is not saved while
+empty, so `es_settings.cfg` stays ES's until a file is picked.
 
 ## Cost on the DE10-Nano (estimates)
 
@@ -168,7 +173,7 @@ The menu is 87.5 % of the screen high, centered.
 | Tab label of the selected tab | drawn twice (text color, then title color) | drawn once in the title color | no overdraw |
 | Scrollbar corners | rounded (radius `corner x thickness`, a fraction of a pixel by default) | square | no rounded-rectangle primitive; invisible at the defaults |
 | File browser icons | FontAwesome glyphs before each name | folders end with `/`, files have no prefix | the icon font comes with feature A5 |
-| Screenshots folder | `Paths::getScreenShotPath()` (empty off Batocera: an empty browser) | the home folder until the directory layout (A3) defines it | no dead end |
+| Screenshots folder | `Paths::getScreenShotPath()` (empty off Batocera: an empty browser) | `screenshots` of the directory layout (A3), else the home folder | no dead end |
 | Folder of the root (`/media`) | `getParent` gives `""`, an empty listing | `/` | no dead end |
 | Text editors | `UseOSK` picks the on-screen keyboard | the text popup; the keyboard factory (P6) plugs in there | wave 0d |
 | Menu icons (`iconName`), title image, animations, mouse, TTS | | not ported here | theme wave (M1), later waves |
