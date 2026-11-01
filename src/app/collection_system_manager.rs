@@ -293,7 +293,7 @@ mod views {
 
     #[cfg(test)]
     pub(super) trait Double {
-        fn get_game_list_view(&self, system: &SystemDataRef) -> IGameListViewRef;
+        fn find_game_list_view(&self, system: &SystemDataRef) -> Option<IGameListViewRef>;
         fn on_file_changed(&self, file: &FileDataRef, change: FileChangeType);
         fn remove_game_list_view(&self, system: &SystemDataRef);
     }
@@ -303,15 +303,18 @@ mod views {
         pub(super) static DOUBLE: RefCell<Option<Rc<dyn Double>>> = const { RefCell::new(None) };
     }
 
+    /// The double; tests of other modules install none: no view is made.
     #[cfg(test)]
-    fn double() -> Rc<dyn Double> {
-        DOUBLE.with(|d| d.borrow().clone().expect("no view controller double"))
+    fn double() -> Option<Rc<dyn Double>> {
+        DOUBLE.with(|d| d.borrow().clone())
     }
 
-    /// `ViewController::get()->getGameListView(system)`.
+    /// Batocera's `ViewController::get()->getGameListView(system, false)`:
+    /// the view if it was made (views are made when first shown; the
+    /// collections never make one).
     #[cfg(not(test))]
-    pub(super) fn get_game_list_view(system: &SystemDataRef) -> IGameListViewRef {
-        view_controller::get().get_game_list_view(system)
+    pub(super) fn find_game_list_view(system: &SystemDataRef) -> Option<IGameListViewRef> {
+        view_controller::get().find_game_list_view(system)
     }
 
     /// `ViewController::get()->onFileChanged(file, change)`.
@@ -327,18 +330,31 @@ mod views {
     }
 
     #[cfg(test)]
-    pub(super) fn get_game_list_view(system: &SystemDataRef) -> IGameListViewRef {
-        double().get_game_list_view(system)
+    pub(super) fn find_game_list_view(system: &SystemDataRef) -> Option<IGameListViewRef> {
+        double()?.find_game_list_view(system)
+    }
+
+    /// Batocera's `view->remove(entry)` when the view of `system` was
+    /// made, else `delete entry` (taken out of its folder and its index).
+    pub(super) fn remove_entry(system: &SystemDataRef, entry: &FileDataRef, refresh_view: bool) {
+        match find_game_list_view(system) {
+            Some(view) => view.borrow_mut().remove(entry, false, refresh_view),
+            None => entry.destroy(),
+        }
     }
 
     #[cfg(test)]
     pub(super) fn on_file_changed(file: &FileDataRef, change: FileChangeType) {
-        double().on_file_changed(file, change);
+        if let Some(d) = double() {
+            d.on_file_changed(file, change);
+        }
     }
 
     #[cfg(test)]
     pub(super) fn remove_game_list_view(system: &SystemDataRef) {
-        double().remove_game_list_view(system);
+        if let Some(d) = double() {
+            d.remove_game_list_view(system);
+        }
     }
 }
 
@@ -473,69 +489,50 @@ pub(crate) mod deps {
     }
 
     /// `FileData::isVerticalArcadeGame()`: an arcade system's game whose
-    /// set is vertical. Wire to `crate::core::mame_names` (D33).
+    /// set is vertical (D33; looked up once per game).
     #[cfg(not(test))]
     pub fn is_vertical_arcade_game(game: &FileData) -> bool {
-        let (stem, _, arcade) = input_lookup(game);
-        arcade && crate::core::mame_names::is_vertical(&stem)
-    }
-
-    /// The file stem, the game's system name and whether that system is
-    /// an arcade one, as the MAME lookups take them.
-    #[cfg(not(test))]
-    fn input_lookup(game: &FileData) -> (String, String, bool) {
-        let system = game.get_system();
-        let arcade = system.has_platform_id(crate::app::platform_id::PlatformId::Arcade);
-        (
-            crate::core::utils::file_system_util::get_stem(game.get_path()),
-            system.get_name().to_owned(),
-            arcade,
-        )
+        game.is_vertical_arcade_game()
     }
     #[cfg(test)]
     pub fn is_vertical_arcade_game(game: &FileData) -> bool {
         has_flag(game, "vertical")
     }
 
-    /// `FileData::isLightGunGame()`. Wire to `crate::core::mame_names`
-    /// (D34: file stem, system name, arcade system).
+    /// `FileData::isLightGunGame()` (D34; looked up once per game).
     #[cfg(not(test))]
     pub fn is_lightgun_game(game: &FileData) -> bool {
-        let (stem, system, arcade) = input_lookup(game);
-        crate::core::mame_names::is_lightgun(&stem, &system, arcade)
+        game.is_lightgun_game()
     }
     #[cfg(test)]
     pub fn is_lightgun_game(game: &FileData) -> bool {
         has_flag(game, "lightgun")
     }
 
-    /// `FileData::isWheelGame()`. Wire like [`is_lightgun_game`].
+    /// `FileData::isWheelGame()`.
     #[cfg(not(test))]
     pub fn is_wheel_game(game: &FileData) -> bool {
-        let (stem, system, arcade) = input_lookup(game);
-        crate::core::mame_names::is_wheel(&stem, &system, arcade)
+        game.is_wheel_game()
     }
     #[cfg(test)]
     pub fn is_wheel_game(game: &FileData) -> bool {
         has_flag(game, "wheel")
     }
 
-    /// `FileData::isTrackballGame()`. Wire like [`is_lightgun_game`].
+    /// `FileData::isTrackballGame()`.
     #[cfg(not(test))]
     pub fn is_trackball_game(game: &FileData) -> bool {
-        let (stem, system, arcade) = input_lookup(game);
-        crate::core::mame_names::is_trackball(&stem, &system, arcade)
+        game.is_trackball_game()
     }
     #[cfg(test)]
     pub fn is_trackball_game(game: &FileData) -> bool {
         has_flag(game, "trackball")
     }
 
-    /// `FileData::isSpinnerGame()`. Wire like [`is_lightgun_game`].
+    /// `FileData::isSpinnerGame()`.
     #[cfg(not(test))]
     pub fn is_spinner_game(game: &FileData) -> bool {
-        let (stem, system, arcade) = input_lookup(game);
-        crate::core::mame_names::is_spinner(&stem, &system, arcade)
+        game.is_spinner_game()
     }
     #[cfg(test)]
     pub fn is_spinner_game(game: &FileData) -> bool {
@@ -937,12 +934,8 @@ pub fn update_systems_list() {
         });
     }
 
-    // create views for collections, before reload
-    for sys in system_data::system_vector() {
-        if sys.is_collection() {
-            views::get_game_list_view(&sys);
-        }
-    }
+    // (ES creates the views of the collections here, before the reload;
+    // Batocera's views are made when first shown)
 
     // if we were editing a custom collection, and it's no longer enabled, exit edit mode
     let exit = with(|s| {
@@ -1206,9 +1199,7 @@ pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemD
         // found and we are removing
         if name == "favorites" && file.metadata.borrow().get("favorite") == "false" {
             // need to check if still marked as favorite, if not remove
-            views::get_game_list_view(&cur_sys)
-                .borrow_mut()
-                .remove(&collection_entry, false, true);
+            views::remove_entry(&cur_sys, &collection_entry, true);
         } else {
             // re-index with new metadata
             cur_sys
@@ -1232,9 +1223,10 @@ pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemD
             root_folder.add_child(&new_game);
             cur_sys.get_index().borrow_mut().add_to_index(&new_game);
             views::on_file_changed(file, FileChangeType::FileMetadataChanged);
-            views::get_game_list_view(&cur_sys)
-                .borrow_mut()
-                .on_file_changed(&new_game, FileChangeType::FileMetadataChanged);
+            if let Some(view) = views::find_game_list_view(&cur_sys) {
+                view.borrow_mut()
+                    .on_file_changed(&new_game, FileChangeType::FileMetadataChanged);
+            }
         }
     }
     // ES quirk: mCollectionSystemDeclsIndex[name] inserts a value-initialized
@@ -1245,9 +1237,9 @@ pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemD
         trim_collection_count(&root_folder, LAST_PLAYED_MAX, false);
         views::on_file_changed(&root_folder, FileChangeType::FileMetadataChanged);
         // Force re-calculation of cursor position
-        views::get_game_list_view(&cur_sys)
-            .borrow_mut()
-            .set_viewport_top(REFRESH_LIST_CURSOR_POS);
+        if let Some(view) = views::find_game_list_view(&cur_sys) {
+            view.borrow_mut().set_viewport_top(REFRESH_LIST_CURSOR_POS);
+        }
     } else {
         views::on_file_changed(&root_folder, FileChangeType::FileSorted);
     }
@@ -1269,9 +1261,7 @@ pub fn trim_collection_count(root_folder: &FileDataRef, limit: i32, shuffle: boo
         let Some(game_to_remove) = games.last().cloned() else {
             break;
         };
-        views::get_game_list_view(&cur_sys)
-            .borrow_mut()
-            .remove(&game_to_remove, false, false);
+        views::remove_entry(&cur_sys, &game_to_remove, false);
     }
     views::on_file_changed(root_folder, FileChangeType::FileRemoved);
 }
@@ -1306,9 +1296,7 @@ pub fn delete_collection_files(file: &FileDataRef) {
                     }
                 });
                 let system_view_to_update = get_system_to_view(&sys_data.system);
-                views::get_game_list_view(&system_view_to_update)
-                    .borrow_mut()
-                    .remove(&collection_entry, false, true);
+                views::remove_entry(&system_view_to_update, &collection_entry, true);
             }
         }
     }
@@ -1567,9 +1555,7 @@ fn toggle_game_in_collection_now(file: &FileDataRef) {
                     .borrow_mut()
                     .remove_from_index(&collection_entry);
             }
-            views::get_game_list_view(&system_view_to_update)
-                .borrow_mut()
-                .remove(&collection_entry, false, true);
+            views::remove_entry(&system_view_to_update, &collection_entry, true);
         } else {
             // we didn't find it here, we should add it
             let new_game = FileData::new_collection(file, &sys_data);
@@ -1639,6 +1625,120 @@ fn toggle_game_in_collection_now(file: &FileDataRef) {
     };
 
     set_info_popup(&message, 4000, 500, 500);
+}
+
+/// Batocera's `toggleGameInCollection(file, collectionName)`: adds `file`
+/// to, or removes it from, the collection `name`: the favorites (`name`
+/// is "favorites" in any case) or a custom collection, whatever
+/// collection is being edited, without ES's double press. A toast says
+/// what was done. Used by the game menu and the long X of the game lists.
+///
+/// Returns whether the toggle happens (a game, and a known collection);
+/// it runs right after the current event, as [`toggle_game_in_collection`].
+pub fn toggle_game_in_collection_named(file: &FileDataRef, name: &str) -> bool {
+    if file.get_type() != FileType::Game {
+        return false;
+    }
+    let favorites = name.eq_ignore_ascii_case("favorites");
+    if !favorites && !with(|s| s.custom_collection_systems_data.contains_key(name)) {
+        return false;
+    }
+    let file = file.clone();
+    let name = name.to_owned();
+    window::defer(move || toggle_game_in_collection_named_now(&file, &name, favorites));
+    true
+}
+
+/// The body of [`toggle_game_in_collection_named`].
+fn toggle_game_in_collection_named_now(file: &FileDataRef, name: &str, favorites: bool) {
+    let adding;
+    if favorites {
+        let source = file.get_source_file_data();
+        let source_system = source.get_system();
+        source_system
+            .get_index()
+            .borrow_mut()
+            .remove_from_index(&source);
+        adding = source.metadata.borrow().get("favorite") != "true";
+        source
+            .metadata
+            .borrow_mut()
+            .set("favorite", if adding { "true" } else { "false" });
+        source_system.get_index().borrow_mut().add_to_index(&source);
+
+        source_system.on_meta_data_save_point();
+        crate::app::gamelist::save_to_gamelist_recovery(&source);
+        refresh_collection_systems(&source);
+
+        // the source system's view, if made
+        views::on_file_changed(&source, FileChangeType::FileMetadataChanged);
+    } else {
+        let Some(collection) = with(|s| s.custom_collection_systems_data.get(name).cloned()) else {
+            return;
+        };
+        if !collection.is_populated {
+            populate_entry(MapKind::Custom, name, true);
+        }
+
+        let key = file.get_full_path();
+        let sys_data = collection.system.clone();
+        let root_folder = sys_data.get_root_folder().clone();
+        let found = root_folder.get_children_by_filename().get(&key).cloned();
+        let system_view_to_update = get_system_to_view(&sys_data);
+
+        if let Some(collection_entry) = found {
+            adding = false;
+            // (the deletion takes the entry out of the collection's index;
+            // see `toggle_game_in_collection_now`)
+            // remove from bundle index as well, if needed
+            if !Rc::ptr_eq(&system_view_to_update, &sys_data) {
+                system_view_to_update
+                    .get_index()
+                    .borrow_mut()
+                    .remove_from_index(&collection_entry);
+            }
+            views::remove_entry(&system_view_to_update, &collection_entry, true);
+        } else {
+            // we didn't find it here, we should add it
+            adding = true;
+            let new_game = FileData::new_collection(&file.get_source_file_data(), &sys_data);
+            root_folder.add_child(&new_game);
+            sys_data.get_index().borrow_mut().add_to_index(&new_game);
+            root_folder.sort(&get_sort_type_from_string(&collection.decl.default_sort));
+            views::on_file_changed(
+                system_view_to_update.get_root_folder(),
+                FileChangeType::FileSorted,
+            );
+            // add to bundle index as well, if needed
+            if !Rc::ptr_eq(&system_view_to_update, &sys_data) {
+                system_view_to_update
+                    .get_index()
+                    .borrow_mut()
+                    .add_to_index(&new_game);
+            }
+        }
+        sys_data.set_shuffled_cache_dirty();
+        update_collection_folder_metadata(&sys_data);
+        with(|s| {
+            if let Some(data) = s.custom_collection_systems_data.get_mut(name) {
+                data.needs_save = true;
+            }
+        });
+        // Batocera saves the collections when it quits; a MiSTer is often
+        // switched off instead: saved now (one small file)
+        save_custom_collection(&sys_data);
+    }
+
+    let game = string_util::remove_parenthesis(&file.get_name());
+    let collection = string_util::to_upper(name);
+    window::display_notification_message(
+        &if adding {
+            format!("Added '{game}' to '{collection}'")
+        } else {
+            format!("Removed '{game}' from '{collection}'")
+        },
+        4000,
+    );
 }
 
 /// `getSystemToView(SystemData* sys)`: the bundle system for a custom
@@ -1715,9 +1815,7 @@ pub fn recreate_collection(sys_data: &SystemDataRef) {
         let Some(first) = first else {
             break;
         };
-        views::get_game_list_view(&system_view_to_update)
-            .borrow_mut()
-            .remove(&first, false, false);
+        views::remove_entry(&system_view_to_update, &first, false);
     }
 
     sys_data.get_index().borrow_mut().reset_index();
@@ -1737,12 +1835,10 @@ pub fn recreate_collection(sys_data: &SystemDataRef) {
     );
 
     // Workaround to force video to play
-    let cursor = views::get_game_list_view(&system_view_to_update)
-        .borrow_mut()
-        .get_cursor();
-    views::get_game_list_view(&system_view_to_update)
-        .borrow_mut()
-        .set_cursor(&cursor, true);
+    if let Some(view) = views::find_game_list_view(&system_view_to_update) {
+        let cursor = view.borrow_mut().get_cursor();
+        view.borrow_mut().set_cursor(&cursor, true);
+    }
 }
 
 /* Handles loading a collection system, creating an empty one, and populating on demand */

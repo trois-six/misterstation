@@ -132,29 +132,9 @@ mod ext {
         collection_system_manager::delete_collection_files(file);
     }
 
-    /// `CollectionSystemManager::get()->isEditing()`.
-    pub fn is_editing() -> bool {
-        collection_system_manager::is_editing()
-    }
-
-    /// `CollectionSystemManager::get()->getEditingCollection()`.
-    pub fn get_editing_collection() -> String {
-        collection_system_manager::get_editing_collection()
-    }
-
-    /// `CollectionSystemManager::get()->setEditMode(name, quiet)`.
-    pub fn set_edit_mode(name: &str) {
-        collection_system_manager::set_edit_mode(name, true);
-    }
-
-    /// `CollectionSystemManager::get()->exitEditMode(quiet)`.
-    pub fn exit_edit_mode() {
-        collection_system_manager::exit_edit_mode(true);
-    }
-
-    /// `CollectionSystemManager::get()->toggleGameInCollection(file)`.
-    pub fn toggle_game_in_collection(file: &FileDataRef) {
-        collection_system_manager::toggle_game_in_collection(file);
+    /// `CollectionSystemManager::get()->toggleGameInCollection(file, name)`.
+    pub fn toggle_game_in_collection_named(file: &FileDataRef, name: &str) {
+        collection_system_manager::toggle_game_in_collection_named(file, name);
     }
 
     /// `CollectionSystemManager::get()->deleteCustomCollection(name)`.
@@ -213,69 +193,6 @@ fn import_scraped_metadata(metadata: &mut MetaDataList, result: &MetaDataList) {
         }
         metadata.set(decl.key, value.to_owned());
     }
-}
-
-/// Toggles the favorite flag of a game from the menu (Batocera's
-/// `toggleGameInCollection(game, "Favorites")`: no double press, a toast).
-fn toggle_favorite(game: &FileDataRef) {
-    let source = game.get_source_file_data();
-    let system = source.get_system();
-    system.get_index().borrow_mut().remove_from_index(&source);
-    let adding = source.metadata.borrow().get("favorite") != "true";
-    source
-        .metadata
-        .borrow_mut()
-        .set("favorite", if adding { "true" } else { "false" });
-    system.get_index().borrow_mut().add_to_index(&source);
-
-    system.on_meta_data_save_point();
-    crate::app::gamelist::save_to_gamelist_recovery(&source);
-    ext::refresh_collection_systems(&source);
-    ext::on_file_changed(&source, FileChangeType::FileMetadataChanged);
-
-    let name = string_util::remove_parenthesis(&source.get_name());
-    window::display_notification_message(
-        &if adding {
-            format!("Added '{name}' to 'FAVORITES'")
-        } else {
-            format!("Removed '{name}' from 'FAVORITES'")
-        },
-        4000,
-    );
-}
-
-/// Adds a game to, or removes it from, the custom collection `name`
-/// (Batocera's `toggleGameInCollection(game, name)`).
-///
-/// Through ES's edit mode, which does the bookkeeping (collection entry,
-/// filter indexes, bundle, sort, folder description, saving): the
-/// collection is edited quietly for this one toggle, then the previous
-/// edit mode comes back (leaving it saves the collection file). Runs after
-/// the current event, as ES's toggle does. The double press ES may ask
-/// for before a removal is not asked from a menu entry.
-fn toggle_in_custom_collection(game: &FileDataRef, name: &str) {
-    let game = game.get_source_file_data();
-    let name = name.to_owned();
-    window::defer(move || {
-        let previous = ext::is_editing().then(ext::get_editing_collection);
-        let double_press = settings::get_bool("DoublePressRemovesFromFavs");
-        settings::set_bool("DoublePressRemovesFromFavs", false);
-        ext::set_edit_mode(&name);
-        // the toggle itself runs next (deferred by the manager)
-        ext::toggle_game_in_collection(&game);
-        window::defer(move || {
-            settings::set_bool("DoublePressRemovesFromFavs", double_press);
-            match previous {
-                Some(previous) if previous == name => {}
-                Some(previous) => {
-                    // saves the collection toggled
-                    ext::exit_edit_mode();
-                    ext::set_edit_mode(&previous);
-                }
-                None => ext::exit_edit_mode(),
-            }
-        });
-    });
 }
 
 /// `GuiGameOptions::deleteGame(file)`: deletes the game's file(s) and its
@@ -1003,7 +920,7 @@ impl GuiGameOptions {
                 entry(
                     &toggle_label(game.is_favorite(), "FAVORITES"),
                     Rc::new(move || {
-                        toggle_favorite(&g);
+                        ext::toggle_game_in_collection_named(&g, "Favorites");
                         s.close();
                     }),
                 );
@@ -1038,7 +955,7 @@ impl GuiGameOptions {
                                     &string_util::to_upper(&name),
                                     false,
                                     Some(Rc::new(move || {
-                                        toggle_in_custom_collection(&g, &name);
+                                        ext::toggle_game_in_collection_named(&g, &name);
                                         window::remove_gui(popup_id);
                                         s.close();
                                     })),
@@ -1059,7 +976,7 @@ impl GuiGameOptions {
                     entry(
                         &toggle_label(*exists, name),
                         Rc::new(move || {
-                            toggle_in_custom_collection(&g, &n);
+                            ext::toggle_game_in_collection_named(&g, &n);
                             s.close();
                         }),
                     );
@@ -1220,9 +1137,8 @@ pub(crate) mod tests {
 
         use crate::app::file_data::{FileChangeType, FileDataRef};
         pub use crate::app::guis::test_util::ext::{
-            custom_collections_bundle, delete_collection_files, exit_edit_mode, game_list_view,
-            get_editing_collection, is_custom_collection, is_editing, log,
-            refresh_collection_systems, set_edit_mode,
+            custom_collections_bundle, delete_collection_files, game_list_view,
+            is_custom_collection, log, refresh_collection_systems,
         };
         use crate::app::system_data::SystemDataRef;
 
@@ -1271,8 +1187,8 @@ pub(crate) mod tests {
             log(format!("go to {}", system.get_name()));
         }
 
-        pub fn toggle_game_in_collection(file: &FileDataRef) {
-            log(format!("toggle {}", file.get_name()));
+        pub fn toggle_game_in_collection_named(file: &FileDataRef, name: &str) {
+            log(format!("toggle {} in {name}", file.get_name()));
         }
 
         pub fn delete_custom_collection(name: &str) -> bool {
@@ -1388,23 +1304,16 @@ pub(crate) mod tests {
         let cfg = test_util::keyboard();
         let gui = open(&zelda);
         select(&cfg, &gui, "ADD TO FAVORITES");
-        assert!(zelda.is_favorite());
         assert_eq!(window::get_gui_stack_size(), 1);
-        assert!(
-            system
-                .get_index()
-                .borrow()
-                .all_index_keys(crate::app::file_filter_index::FilterIndexType::FavoritesFilter)
-                .contains_key("TRUE")
-        );
-        let log = fake::take_log();
-        assert!(log.contains(&"refresh collections Zelda".to_owned()));
-        assert!(log.contains(&"changed Zelda FileMetadataChanged".to_owned()));
+        // the collection manager's named toggle (no double press, a toast)
+        assert_eq!(fake::take_log(), ["toggle Zelda in Favorites"]);
 
+        zelda.metadata.borrow_mut().set("favorite", "true");
         let gui = open(&zelda);
         assert!(labels(&gui).contains(&"REMOVE FROM FAVORITES".to_owned()));
         select(&cfg, &gui, "REMOVE FROM FAVORITES");
-        assert!(!zelda.is_favorite());
+        assert_eq!(fake::take_log(), ["toggle Zelda in Favorites"]);
+        drop(system);
     }
 
     #[test]
@@ -1420,11 +1329,8 @@ pub(crate) mod tests {
         assert!(labels(&gui).contains(&"ADD TO RPG".to_owned()));
         assert!(!labels(&gui).iter().any(|l| l.contains("OFF")));
         select(&cfg, &gui, "ADD TO RPG");
-        // edited quietly for the toggle, then left
-        assert_eq!(
-            fake::take_log(),
-            ["edit mode rpg", "toggle Zelda", "exit edit mode"]
-        );
+        // the collection manager's named toggle, whatever is edited
+        assert_eq!(fake::take_log(), ["toggle Zelda in rpg"]);
         assert_eq!(window::get_gui_stack_size(), 1);
 
         // several: one entry opening a list, the removals listed
@@ -1444,10 +1350,7 @@ pub(crate) mod tests {
         test_util::press(&cfg, A);
         window::flush_deferred();
         assert_eq!(window::get_gui_stack_size(), 1);
-        assert_eq!(
-            fake::take_log(),
-            ["edit mode todo", "toggle Zelda", "exit edit mode"]
-        );
+        assert_eq!(fake::take_log(), ["toggle Zelda in todo"]);
     }
 
     #[test]

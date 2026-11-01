@@ -676,7 +676,10 @@ pub trait SimpleGameListView: IGameListView {
                 let system = self.simple().root.get_system();
                 if system.is_game_system() || system.is_group_system() {
                     let cursor = self.get_cursor();
-                    collection_system_manager::toggle_game_in_collection(&cursor);
+                    collection_system_manager::toggle_game_in_collection_named(
+                        &cursor,
+                        "Favorites",
+                    );
                 }
             }
         }

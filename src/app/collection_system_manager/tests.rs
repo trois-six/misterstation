@@ -99,9 +99,19 @@ struct FakeViews {
     views: RefCell<HashMap<String, Rc<RefCell<FakeView>>>>,
 }
 
+thread_local! {
+    /// Whether every view counts as made (a view is made when first
+    /// asked for); false: no view was made (Batocera's lazy views).
+    static VIEWS_MADE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
 impl views::Double for FakeViews {
-    fn get_game_list_view(&self, system: &SystemDataRef) -> IGameListViewRef {
-        self.views
+    fn find_game_list_view(&self, system: &SystemDataRef) -> Option<IGameListViewRef> {
+        if !VIEWS_MADE.with(std::cell::Cell::get) {
+            return None;
+        }
+        let view = self
+            .views
             .borrow_mut()
             .entry(system.get_name().to_owned())
             .or_insert_with(|| {
@@ -113,7 +123,8 @@ impl views::Double for FakeViews {
                     viewport_top: 0,
                 }))
             })
-            .clone()
+            .clone();
+        Some(view)
     }
     fn on_file_changed(&self, file: &FileDataRef, change: FileChangeType) {
         self.log
@@ -333,6 +344,95 @@ fn toggle_at(file: &FileDataRef, ticks: u32) -> bool {
     let r = toggle_game_in_collection(file);
     window::flush_deferred();
     r
+}
+
+/// The toasts queued since the last call.
+fn toasts() -> Vec<String> {
+    let mut out = Vec::new();
+    while let Some(posted) = window::take_posted() {
+        out.extend(posted.messages.into_iter().map(|(m, _)| m));
+    }
+    out
+}
+
+#[test]
+fn named_toggle_of_the_favorites_needs_one_press() {
+    let env = setup();
+    let nes = env.system("nes", &["A.nes"]);
+    settings::set_string("CollectionSystemsAuto", "favorites");
+    settings::set_bool("DoublePressRemovesFromFavs", true);
+    load_collection_systems(false);
+    let favorites = auto("favorites").system;
+    let a = game(&nes, "A.nes");
+    // even while a custom collection is edited
+    add_new_custom_collection("mine", false);
+    set_edit_mode("mine", true);
+    toasts();
+
+    assert!(toggle_game_in_collection_named(&a, "Favorites"));
+    window::flush_deferred();
+    assert_eq!(md(&a, "favorite"), "true");
+    assert_eq!(names(&favorites), ["A"]);
+    assert_eq!(toasts(), ["Added 'A' to 'FAVORITES'"]);
+
+    // no double press
+    assert!(toggle_game_in_collection_named(&a, "favorites"));
+    window::flush_deferred();
+    assert_eq!(md(&a, "favorite"), "false");
+    assert!(names(&favorites).is_empty());
+    assert_eq!(toasts(), ["Removed 'A' from 'FAVORITES'"]);
+    assert_eq!(get_editing_collection(), "mine");
+    assert!(names(&custom("mine").system).is_empty());
+    assert!(popups().is_empty());
+
+    // not a game, or an unknown collection: nothing
+    assert!(!toggle_game_in_collection_named(
+        nes.get_root_folder(),
+        "favorites"
+    ));
+    assert!(!toggle_game_in_collection_named(&a, "nosuch"));
+    exit_edit_mode(true);
+}
+
+#[test]
+fn named_toggle_of_a_custom_collection_without_views() {
+    let env = setup();
+    let nes = env.system("nes", &["A.nes", "B.nes"]);
+    let nes_dir = format!("{}/nes", env.roms);
+    env.collection_file("custom-mine.cfg", &format!("{nes_dir}/B.nes\n"));
+    settings::set_string("CollectionSystemsCustom", "mine");
+    load_collection_systems(false);
+    let mine = custom("mine").system;
+    assert_eq!(names(&mine), ["B"]);
+    VIEWS_MADE.with(|v| v.set(false));
+    env.take_log();
+    toasts();
+
+    let a = game(&nes, "A.nes");
+    assert!(toggle_game_in_collection_named(&a, "mine"));
+    window::flush_deferred();
+    assert_eq!(names(&mine), ["A", "B"]);
+    // saved at once
+    let saved = || fs::read_to_string(format!("{}/custom-mine.cfg", get_collections_folder()));
+    assert_eq!(
+        saved().unwrap(),
+        format!("{nes_dir}/A.nes\n{nes_dir}/B.nes\n")
+    );
+    assert_eq!(toasts(), ["Added 'A' to 'MINE'"]);
+
+    // removed without a view: the entry is deleted
+    let b = game(&nes, "B.nes");
+    assert!(toggle_game_in_collection_named(&b, "mine"));
+    window::flush_deferred();
+    assert_eq!(names(&mine), ["A"]);
+    assert_eq!(saved().unwrap(), format!("{nes_dir}/A.nes\n"));
+    assert_eq!(toasts(), ["Removed 'B' from 'MINE'"]);
+    // no view made or asked to remove
+    assert!(
+        !env.take_log().iter().any(|l| l.starts_with("view ")),
+        "a view was used"
+    );
+    VIEWS_MADE.with(|v| v.set(true));
 }
 
 #[test]
