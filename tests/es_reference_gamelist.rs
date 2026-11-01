@@ -687,7 +687,12 @@ fn gamelists() {
     }
 
     // Gamelists roxmltree used to reject (former XML-* divergences of
-    // docs/es-reference.md), and other encodings.
+    // docs/es-reference.md), and other encodings. Read and checked against
+    // the ROMs, whatever the last scenario drew.
+    for key in ["ShowHiddenFiles", "ParseGamelistOnly", "IgnoreGamelist"] {
+        es.ok("settings.setbool", &[key, &fmt_b(false)]);
+        settings::set_bool(key, false);
+    }
     let latin1 = b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><gameList><game><path>./a.nes</path><name>Pok\xe9mon</name></game></gameList>".to_vec();
     let utf16: Vec<u8> =
         "\u{feff}<gameList><game><path>./a.nes</path><name>Pok\u{e9}mon</name></game></gameList>"
