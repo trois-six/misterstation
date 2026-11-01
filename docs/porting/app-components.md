@@ -122,6 +122,7 @@ synchronous `setImage` like ES (dynamic textures; the views use
 | ES | Symptom | Fix |
 |---|---|---|
 | GridTile background (`GridTileComponent.cpp:57`, through `NinePatchComponent::updateColors`) | the `backgroundCenterColor` of the `default` / `selected` gridtiles (THEMES.md) is never drawn: the center of the tile background keeps the edge color[^es-gridtile] | fixed in the nine-patch (see [base components](/porting/core-components-base.md)); themes that set only `backgroundColor`, or equal center and edge colors, are unchanged |
+| `TextListComponent` and `ImageGridComponent` keep `GuiComponent::onHide` (`TextListComponent.h`, `ImageGridComponent.h`) | a list scrolling when its view is hidden keeps its velocity: holding down then pressing A loses the release (`mLockInput` during the launch animation, the input manager closed during the game), so the gamelist scrolls by itself after the game[^es-textlist][^es-imagegrid] | `on_hide` stops the scrolling (`stopScrolling()`, with its STOPPED cursor event) when the velocity is not 0, then hides the children; any velocity counts, not only tiers above 0 like Batocera's `isScrolling()`, so holds shorter than 500 ms stop too |
 
 ## ES quirks kept
 

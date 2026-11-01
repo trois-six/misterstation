@@ -717,6 +717,23 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         false
     }
 
+    /// ES bug fixed: ES keeps the inherited `GuiComponent::onHide`, so a
+    /// grid scrolling when its view is hidden keeps its velocity. The
+    /// release is lost when the view is left while the key is held
+    /// (`mLockInput` during the launch animation, the input manager closed
+    /// during the game), and the grid scrolls by itself on return. Stop the
+    /// scrolling first, then hide the children as ES does.
+    fn on_hide(&mut self) {
+        if self.get_scrolling_velocity() != 0 {
+            self.stop_scrolling(false);
+        }
+
+        // GuiComponent::onHide
+        for c in &self.base.children {
+            c.borrow_mut().on_hide();
+        }
+    }
+
     fn update(&mut self, delta_time: i32) {
         // GuiComponent::update
         self.base.update_self(delta_time);
@@ -1271,6 +1288,33 @@ mod tests {
         // a scrolling event without a move is dropped
         g.on_cursor_changed(CursorState::Scrolling);
         assert_eq!(calls.borrow().len(), 3);
+    }
+
+    #[test]
+    fn hiding_stops_the_scrolling() {
+        let _lock = crate::core::test_lock::lock();
+        let (mut g, _dir) = grid(40, "");
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let c = calls.clone();
+        g.set_cursor_changed_callback(Some(Rc::new(move |s| c.borrow_mut().push(s))));
+        let cfg = keyboard();
+        // held right past the first tier, then hidden: the release is lost
+        g.input(&cfg, key(SDLK_RIGHT, 1));
+        frame(&mut g, 600);
+        assert!(g.is_scrolling());
+        calls.borrow_mut().clear();
+        g.on_hide();
+        // ES bug fixed: the grid stopped (with its STOPPED event) and stays
+        let cursor = g.list.cursor;
+        assert_eq!(g.get_scrolling_velocity(), 0);
+        assert_eq!(calls.borrow().first(), Some(&CursorState::Stopped));
+        frame(&mut g, 2000);
+        assert_eq!(g.list.cursor, cursor);
+
+        // a grid that isn't scrolling gets no event
+        calls.borrow_mut().clear();
+        g.on_hide();
+        assert!(calls.borrow().is_empty());
     }
 
     #[test]

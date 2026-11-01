@@ -651,6 +651,23 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
         false
     }
 
+    /// ES bug fixed: ES keeps the inherited `GuiComponent::onHide`, so a
+    /// list scrolling when its view is hidden keeps its velocity. The
+    /// release is lost when the view is left while the key is held
+    /// (`mLockInput` during the launch animation, the input manager closed
+    /// during the game), and the list scrolls by itself on return. Stop the
+    /// scrolling first, then hide the children as ES does.
+    fn on_hide(&mut self) {
+        if self.get_scrolling_velocity() != 0 {
+            self.stop_scrolling(false);
+        }
+
+        // GuiComponent::onHide
+        for c in &self.base.children {
+            c.borrow_mut().on_hide();
+        }
+    }
+
     fn update(&mut self, delta_time: i32) {
         self.list_update(delta_time);
 
@@ -1099,6 +1116,34 @@ mod tests {
         // an empty list doesn't take the input
         let mut l = List::new();
         assert!(!l.input(&cfg, key(SDLK_DOWN, 1)));
+    }
+
+    #[test]
+    fn hiding_stops_the_scrolling() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let cfg = keyboard();
+        let mut l = list(30, 5);
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let c = calls.clone();
+        l.set_cursor_changed_callback(Some(Rc::new(move |s| c.borrow_mut().push(s))));
+        // held down past the first tier, then hidden: the release is lost
+        assert!(l.input(&cfg, key(SDLK_DOWN, 1)));
+        l.update(600);
+        assert!(l.is_scrolling());
+        calls.borrow_mut().clear();
+        l.on_hide();
+        // ES bug fixed: the list stopped (with its STOPPED event) and stays
+        let cursor = l.cursor();
+        assert_eq!(l.get_scrolling_velocity(), 0);
+        assert_eq!(calls.borrow().first(), Some(&CursorState::Stopped));
+        l.update(2000);
+        assert_eq!(l.cursor(), cursor);
+
+        // a list that isn't scrolling gets no event
+        calls.borrow_mut().clear();
+        l.on_hide();
+        assert!(calls.borrow().is_empty());
     }
 
     #[test]
