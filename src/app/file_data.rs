@@ -22,6 +22,17 @@
 //! [`FileData::is_collection_file_data`] the way a virtual call would
 //! dispatch. Everything else is shared, exactly like the C++ base class.
 //!
+//! # Batocera additions
+//!
+//! Re-implemented from Batocera's behavior (`docs/porting/batocera-launch.md`):
+//! languages and regions from file names, the displayed list (folder view
+//! modes, hidden games, favorites and folders on top), file names instead
+//! of names, extended local art, emulators and cores per system and game,
+//! the launch placeholders with the RetroArch options hook
+//! ([`launch_options`]) and the players' controllers ([`controllers`]),
+//! play time, exit code handling, the startup game and the deletion of
+//! multi-file games.
+//!
 //! # Size
 //!
 //! Systems hold thousands of games on the DE10-Nano, so what only folders
