@@ -1372,7 +1372,7 @@ impl ViewController {
         if config.get_device_id() == DEVICE_KEYBOARD
             && input.value != 0
             && input.id == SDLK_F5
-            && config.get_mapped_to(input.clone()).is_empty()
+            && config.get_mapped_to(input).is_empty()
         {
             // the window is dispatching this input to the controller
             window::defer(|| get().reload_resources());
@@ -2913,11 +2913,21 @@ mod tests {
         // the cursor moved after the system view was opened
         let sv = vc.get_system_list_view();
         sv.borrow_mut().select_index(1);
-        let config = keyboard();
-        config.map_input(
-            "f5",
+        // F5 mapped to an ES input keeps that input (here START opens the
+        // menu instead of reloading)
+        let mapped = keyboard();
+        mapped.map_input(
+            "start",
             Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_F5, 1, true),
         );
+        assert!(vc.input(
+            &mapped,
+            Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_F5, 1, true)
+        ));
+        window::flush_deferred();
+        assert!(Rc::ptr_eq(&sv, &vc.get_system_list_view()));
+
+        let config = keyboard();
         assert!(vc.input(
             &config,
             Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_F5, 1, true)
