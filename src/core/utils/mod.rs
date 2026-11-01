@@ -2,6 +2,7 @@
 
 pub mod file_system_util;
 pub mod profiling_util;
+pub mod pugixml;
 pub mod string_util;
 pub mod thread_pool;
 pub mod time_util;
