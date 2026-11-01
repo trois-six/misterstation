@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-01
+* **Update**: Documented the pugixml port and glibc-compatible time formatting in the [core utilities notes](/porting/core-utils.md); removed the fixed divergences from the [porting backlog](/porting/follow-ups.md).
 * **Creation**: Added the [gamelist and scraper menus porting notes](/porting/app-guis-gamelist.md).
 * **Creation**: Added the [main menu and settings menus porting notes](/porting/app-guis-menu.md); closed the `_OMX_` settings item of the backlog.
 * **Creation**: Added the [main program and screensaver porting notes](/porting/app-main.md); closed the main-loop items of the [porting backlog](/porting/follow-ups.md).
