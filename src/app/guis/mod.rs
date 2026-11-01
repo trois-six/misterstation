@@ -7,6 +7,7 @@ pub mod gui_gamelist_filter;
 pub mod gui_gamelist_options;
 pub mod gui_general_screensaver_options;
 pub mod gui_info_popup;
+pub mod gui_loading;
 pub mod gui_menu;
 pub mod gui_meta_data_ed;
 pub mod gui_random_collection_options;
