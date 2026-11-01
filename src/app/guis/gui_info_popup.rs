@@ -1,20 +1,162 @@
-//! Port of `es-app/src/guis/GuiInfoPopup.{h,cpp}`. TODO: not ported yet
-//! (wave 4b). The constructor below is the contract other modules code
-//! against; it is installed with `window::set_info_popup`.
+//! Port of `es-app/src/guis/GuiInfoPopup.{h,cpp}`: the toast shown at the
+//! top of the screen (collection edit mode, favorites, ...). It is not on
+//! the GUI stack: it is installed with `window::set_info_popup` and the
+//! window renders it after everything else until its duration is over.
 
-use crate::core::gui_component::{GuiComponent, GuiComponentBase};
-use crate::core::math::Transform;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use crate::core::components::component_grid::ComponentGrid;
+use crate::core::components::nine_patch_component::NinePatchComponent;
+use crate::core::components::text_component::TextComponent;
+use crate::core::components::video_component::get_ticks;
+use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
+use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
+use crate::core::renderer;
+use crate::core::resources::font::{Alignment, Font, font_size_mini};
 use crate::core::window::InfoPopup;
 
 /// `class GuiInfoPopup : public GuiComponent, public Window::InfoPopup`.
 pub struct GuiInfoPopup {
     base: GuiComponentBase,
+    message: String,
+    duration: i32,
+    fadein: i32,
+    fadeout: i32,
+    alpha: i32,
+    start_time: i32,
+    grid: Rc<RefCell<ComponentGrid>>,
+    frame: Rc<RefCell<NinePatchComponent>>,
+    running: bool,
 }
 
 impl GuiInfoPopup {
     /// `GuiInfoPopup(window, message, duration, fadein = 500, fadeout = 500)`.
-    pub fn new(_message: &str, _duration: i32, _fadein: i32, _fadeout: i32) -> Self {
-        todo!("port GuiInfoPopup")
+    pub fn new(message: &str, duration: i32, fadein: i32, fadeout: i32) -> Self {
+        let frame = gui_component::make(NinePatchComponent::new(""));
+        let max_width = renderer::get_screen_width() as f32 * 0.9;
+        let max_height = renderer::get_screen_height() as f32 * 0.2;
+
+        let s = gui_component::make(TextComponent::with_text(
+            "",
+            Font::get(font_size_mini() as i32, Font::get_default_path()),
+            0x444444FF,
+            Alignment::Center,
+        ));
+
+        // we do this to force the text container to resize and return an actual expected popup size
+        s.borrow_mut().set_size(0.0, 0.0);
+        s.borrow_mut().set_text(message);
+        let mut size = s.borrow().get_size();
+
+        // confirm the size isn't larger than the screen width, otherwise cap it
+        if size.x > max_width {
+            s.borrow_mut().set_size(max_width, size.y);
+            size.x = max_width;
+        }
+        if size.y > max_height {
+            s.borrow_mut().set_size(size.x, max_height);
+            size.y = max_height;
+        }
+
+        // add a padding to the box
+        let padding_x = (renderer::get_screen_width() as f32 * 0.03) as i32;
+        let padding_y = (renderer::get_screen_height() as f32 * 0.02) as i32;
+        size.x += padding_x as f32;
+        size.y += padding_y as f32;
+
+        let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 3)));
+        let mut this = Self {
+            base: GuiComponentBase::new(),
+            message: message.to_owned(),
+            duration,
+            fadein,
+            fadeout,
+            alpha: 0,
+            start_time: 0,
+            grid,
+            frame,
+            running: true,
+        };
+        this.base.set_size_raw(size);
+
+        let pos_x = renderer::get_screen_width() as f32 * 0.5 - size.x * 0.5;
+        let pos_y = renderer::get_screen_height() as f32 * 0.02;
+
+        this.set_position(pos_x, pos_y, 0.0);
+
+        {
+            let mut frame = this.frame.borrow_mut();
+            frame.set_image_path(":/frame.png");
+            frame.fit_to(size, Vec3::ZERO, Vec2::new(-32.0, -32.0));
+        }
+        this.base.add_child(this.frame.clone());
+
+        // we only init the actual time when we first start to render
+        this.start_time = 0;
+
+        {
+            let mut grid = this.grid.borrow_mut();
+            grid.set_size_v(size);
+            grid.set_entry(s, Vec2i::new(0, 1), false, true);
+        }
+        this.base.add_child(this.grid.clone());
+        this
+    }
+
+    /// `mMessage`.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// `render(parentTrans)`, shared by both base classes (one C++
+    /// override serves `GuiComponent::render` and `InfoPopup::render`).
+    fn render_popup(&mut self) {
+        // we use identity as we want to render on a specific window position, not on the view
+        let trans = self.get_transform() * Transform::IDENTITY;
+        if self.running && self.update_state() {
+            // if we're still supposed to be rendering it
+            renderer::set_matrix(&trans);
+            self.base.render_children(&trans);
+        }
+    }
+
+    /// `updateState()`: the fade in / full / fade out alpha for the
+    /// current time; false once the popup is over.
+    fn update_state(&mut self) -> bool {
+        let cur_time = get_ticks() as i32;
+
+        // we only init the actual time when we first start to render
+        // ES quirk: 0 is the "not started" marker, so a first render at
+        // tick 0 starts the popup again on the next frame.
+        if self.start_time == 0 {
+            self.start_time = cur_time;
+        }
+
+        // compute fade in effect
+        let elapsed = cur_time.wrapping_sub(self.start_time);
+        if elapsed > self.duration {
+            // we're past the popup duration, no need to render
+            self.running = false;
+            return false;
+        } else if cur_time < self.start_time {
+            // if SDL reset
+            self.running = false;
+            return false;
+        } else if elapsed <= self.fadein {
+            self.alpha = elapsed * 255 / self.fadein;
+        } else if elapsed < self.duration - self.fadeout {
+            self.alpha = 255;
+        } else {
+            self.alpha = -(elapsed - self.duration) * 255 / self.fadeout;
+        }
+        self.grid.borrow_mut().set_opacity(self.alpha as u8);
+
+        // apply fade in effect to popup frame
+        let mut frame = self.frame.borrow_mut();
+        frame.set_edge_color(0xFFFFFF00 | u32::from(self.alpha as u8));
+        frame.set_center_color(0xFFFFFF00 | u32::from(self.alpha as u8));
+        true
     }
 }
 
@@ -25,13 +167,110 @@ impl GuiComponent for GuiInfoPopup {
     fn base_mut(&mut self) -> &mut GuiComponentBase {
         &mut self.base
     }
+    fn render(&mut self, _parent_trans: &Transform) {
+        self.render_popup();
+    }
 }
 
 impl InfoPopup for GuiInfoPopup {
     fn render(&mut self, _parent_trans: &Transform) {
-        todo!()
+        self.render_popup();
     }
     fn stop(&mut self) {
-        todo!()
+        self.running = false;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::components::test_util;
+    use crate::core::components::video_component::set_test_ticks;
+
+    fn popup(duration: i32, fadein: i32, fadeout: i32) -> GuiInfoPopup {
+        test_util::screen();
+        GuiInfoPopup::new("Hello popup", duration, fadein, fadeout)
+    }
+
+    /// The alpha after rendering at `ticks`, or `None` once it stopped.
+    fn alpha_at(p: &mut GuiInfoPopup, ticks: u32) -> Option<i32> {
+        set_test_ticks(Some(ticks));
+        let running = p.update_state();
+        set_test_ticks(None);
+        running.then_some(p.alpha)
+    }
+
+    #[test]
+    fn layout_is_centered_at_the_top_with_padding() {
+        let _lock = test_util::settings_lock();
+        let p = popup(4000, 500, 500);
+        let size = p.get_size();
+        let text_size = {
+            let grid = p.grid.borrow();
+            grid.get_size()
+        };
+        assert_eq!(size, text_size);
+        assert!(size.x > (1280.0f32 * 0.03) as i32 as f32);
+        assert!(size.x <= 1280.0 * 0.9 + (1280.0f32 * 0.03) as i32 as f32);
+        let pos = p.get_position();
+        assert_eq!(pos.x, 1280.0 * 0.5 - size.x * 0.5);
+        assert_eq!(pos.y, 720.0 * 0.02);
+        assert_eq!(p.message(), "Hello popup");
+        assert_eq!(p.base.get_child_count(), 2);
+    }
+
+    #[test]
+    fn long_messages_are_capped_to_the_screen_width() {
+        let _lock = test_util::settings_lock();
+        test_util::screen();
+        let p = GuiInfoPopup::new(&"W".repeat(400), 4000, 500, 500);
+        let padding_x = (1280.0f32 * 0.03) as i32 as f32;
+        assert_eq!(p.get_size().x, 1280.0 * 0.9 + padding_x);
+    }
+
+    #[test]
+    fn alpha_fades_in_holds_and_fades_out() {
+        let _lock = test_util::settings_lock();
+        let mut p = popup(4000, 500, 500);
+        // the clock starts at the first render
+        assert_eq!(alpha_at(&mut p, 10_000), Some(0));
+        assert_eq!(alpha_at(&mut p, 10_250), Some(127));
+        assert_eq!(alpha_at(&mut p, 10_500), Some(255));
+        assert_eq!(alpha_at(&mut p, 12_000), Some(255));
+        assert_eq!(alpha_at(&mut p, 13_499), Some(255));
+        // fade out: -(elapsed - duration) * 255 / fadeout
+        assert_eq!(alpha_at(&mut p, 13_500), Some(255));
+        assert_eq!(alpha_at(&mut p, 13_750), Some(127));
+        assert_eq!(alpha_at(&mut p, 14_000), Some(0));
+        assert_eq!(p.grid.borrow().get_opacity(), 0);
+        // past the duration: stops for good
+        assert_eq!(alpha_at(&mut p, 14_001), None);
+        assert!(!p.running);
+    }
+
+    #[test]
+    fn alpha_is_applied_to_the_grid_and_the_frame() {
+        let _lock = test_util::settings_lock();
+        let mut p = popup(1500, 100, 200);
+        assert_eq!(alpha_at(&mut p, 5_000), Some(0));
+        assert_eq!(alpha_at(&mut p, 5_050), Some(127));
+        assert_eq!(p.grid.borrow().get_opacity(), 127);
+        assert_eq!(alpha_at(&mut p, 6_400), Some(127));
+    }
+
+    #[test]
+    fn a_clock_reset_or_stop_ends_the_popup() {
+        let _lock = test_util::settings_lock();
+        let mut p = popup(4000, 500, 500);
+        assert_eq!(alpha_at(&mut p, 10_000), Some(0));
+        assert_eq!(alpha_at(&mut p, 9_000), None);
+
+        let mut p = popup(4000, 500, 500);
+        InfoPopup::stop(&mut p);
+        set_test_ticks(Some(100));
+        InfoPopup::render(&mut p, &Transform::IDENTITY);
+        set_test_ticks(None);
+        // render did nothing: the clock never started
+        assert_eq!(p.start_time, 0);
     }
 }
