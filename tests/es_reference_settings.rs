@@ -1,10 +1,16 @@
 //! Differential test of `Settings` against the reference EmulationStation:
-//! defaults, `es_settings.cfg` loading (merging, backward compatibility,
-//! odd values) and the exact `saveFile` output after random changes.
+//! defaults, `es_settings.cfg` loading (backward compatibility, odd
+//! values) and the exact `saveFile` output after random changes.
 //! Skipped when the reference is not built (see `docs/es-reference.md`).
 //!
 //! The settings instance is process-wide in both programs, so this file
-//! holds a single test that runs one scenario on both sides.
+//! holds a single test that runs the scenarios on both sides in turn.
+//!
+//! ES only reads `es_settings.cfg` when the instance is created, and both
+//! programs cache the first `exists()` answer for its path. So each file is
+//! loaded the way ES loads it: a new ES process (harness) and a new
+//! instance of ours ([`settings::reset`]), each with a home holding the
+//! file before the first use of the settings.
 
 mod es_reference;
 
@@ -37,7 +43,7 @@ fn without_ours(saved: &str) -> String {
         .collect()
 }
 
-/// Settings files loaded in turn (each merges into the current values).
+/// Settings files, each loaded by a new instance.
 const FILES: &[&str] = &[
     // a typical file, with the backward-compatibility renames
     r#"<?xml version="1.0"?>
@@ -79,6 +85,15 @@ const FILES: &[&str] = &[
 "#,
 ];
 
+/// A value each file of [`FILES`] gives (`settings.dump` line), when ES can
+/// parse it.
+const LOADED: &[Option<&str>] = &[
+    Some("string SaveGamelistsMode never"),
+    Some("int ScreenSaverTime 31"),
+    None,
+    Some("bool Debug 1"),
+];
+
 const KEYS: &[&str] = &[
     "ShowHelpPrompts",
     "MaxVRAM",
@@ -97,73 +112,102 @@ const KEYS: &[&str] = &[
     "Ünï",
 ];
 
+/// Every value ES holds, read back through our getters (the home paths
+/// written `$HOME`). Returns ES's values (`settings.dump`).
+fn compare_values(es: &mut Harness, diff: &mut Diff, our_home: &str, step: &str) -> Vec<String> {
+    let es_home = es.home_path();
+    let lines = es.ok("settings.dump", &[]);
+    for line in &lines {
+        let line = line.replace(&es_home, "$HOME");
+        let mut parts = line.splitn(3, ' ');
+        let (kind, name) = (parts.next().unwrap(), parts.next().unwrap());
+        let value = parts.next().unwrap_or("").to_owned();
+        let ours = match kind {
+            "bool" => fmt_b(settings::get_bool(name)),
+            "int" => settings::get_int(name).to_string(),
+            "float" => fmt_f(settings::get_float(name)),
+            "string" => settings::get_string(name).replace(our_home, "$HOME"),
+            _ => {
+                let map = settings::get_map(name);
+                let entries: Vec<String> = map.iter().map(|(k, v)| format!("{k}={v}")).collect();
+                diff.eq(format!("{step}: map {name}"), value, entries.join(" "));
+                continue;
+            }
+        };
+        diff.eq(format!("{step}: {kind} {name}"), value, ours);
+    }
+    lines
+}
+
+/// A home folder of ours, made the home path, with `.emulationstation`
+/// holding `cfg` (if any) as `es_settings.cfg`.
+fn our_home(cfg: Option<&str>) -> (tempfile::TempDir, String) {
+    let home = tempfile::tempdir().unwrap();
+    let path = home.path().to_str().unwrap().to_owned();
+    fs::create_dir_all(home.path().join(".emulationstation")).unwrap();
+    if let Some(cfg) = cfg {
+        fs::write(home.path().join(".emulationstation/es_settings.cfg"), cfg).unwrap();
+    }
+    fsu::set_home_path(&path);
+    (home, path)
+}
+
 #[test]
 fn settings() {
+    let mut diff = Diff::new("Settings");
+
+    // 1. each file loaded at the creation of the instance, then saved
+    for (i, text) in FILES.iter().enumerate() {
+        let Some(mut es) = Harness::start() else {
+            return;
+        };
+        fs::write(
+            es.home.path().join(".emulationstation/es_settings.cfg"),
+            text,
+        )
+        .unwrap();
+        let (_home, our_home_path) = our_home(Some(text));
+        settings::reset();
+
+        let step = format!("es_settings.cfg #{i}");
+        let values = compare_values(&mut es, &mut diff, &our_home_path, &step);
+        // the comparison is not vacuous: ES did load the file
+        if let Some(marker) = LOADED[i] {
+            assert!(
+                values.iter().any(|v| v == marker),
+                "{step}: ES did not load the file ({marker:?} missing)"
+            );
+        }
+
+        let theirs = es
+            .ok1("settings.save", &[])
+            .replace(&es.home_path(), "$HOME");
+        settings::save_file();
+        let ours = fs::read_to_string(format!("{our_home_path}/.emulationstation/es_settings.cfg"))
+            .unwrap();
+        diff.eq(format!("{step}: saveFile()"), theirs, without_ours(&ours));
+    }
+
+    // 2. an instance created without a file, then changed at random and
+    // saved now and then
     let Some(mut es) = Harness::start() else {
         return;
     };
-    let mut diff = Diff::new("Settings");
     let mut rng = rng();
-
-    // Our home, set before the first use of the settings.
-    let our_home = tempfile::tempdir().unwrap();
-    let our_home_path = our_home.path().to_str().unwrap().to_owned();
-    fs::create_dir_all(our_home.path().join(".emulationstation")).unwrap();
-    fsu::set_home_path(&our_home_path);
-    let es_cfg = es.home.path().join(".emulationstation/es_settings.cfg");
-    let our_cfg = our_home.path().join(".emulationstation/es_settings.cfg");
-
+    let (_home, our_home_path) = our_home(None);
+    settings::reset();
+    let our_cfg = format!("{our_home_path}/.emulationstation/es_settings.cfg");
     let es_home = es.home_path();
     let es_norm = move |s: String| s.replace(&es_home, "$HOME");
 
-    // 1. defaults: the first save of an instance created without a file
+    // the first save of an instance created without a file
     let theirs = es_norm(es.ok1("settings.save", &[]));
     settings::save_file();
     let ours = fs::read_to_string(&our_cfg).unwrap();
     diff.eq("saveFile() of the defaults", theirs, without_ours(&ours));
+    compare_values(&mut es, &mut diff, &our_home_path, "defaults");
 
-    // every value ES holds, read back through our getters
-    let compare_values = |es: &mut Harness, diff: &mut Diff, step: &str| {
-        let es_home = es.home_path();
-        for line in es.ok("settings.dump", &[]) {
-            let line = line.replace(&es_home, "$HOME");
-            let mut parts = line.splitn(3, ' ');
-            let (kind, name) = (parts.next().unwrap(), parts.next().unwrap());
-            let value = parts.next().unwrap_or("").to_owned();
-            let ours = match kind {
-                "bool" => fmt_b(settings::get_bool(name)),
-                "int" => settings::get_int(name).to_string(),
-                "float" => fmt_f(settings::get_float(name)),
-                "string" => settings::get_string(name).replace(&our_home_path, "$HOME"),
-                _ => {
-                    let map = settings::get_map(name);
-                    let entries: Vec<String> =
-                        map.iter().map(|(k, v)| format!("{k}={v}")).collect();
-                    let theirs = line.splitn(3, ' ').nth(2).unwrap_or("").to_owned();
-                    diff.eq(format!("{step}: map {name}"), theirs, entries.join(" "));
-                    continue;
-                }
-            };
-            diff.eq(format!("{step}: {kind} {name}"), value, ours);
-        }
-    };
-    compare_values(&mut es, &mut diff, "defaults");
-
-    // 2. files merged in turn, each followed by a save
-    for (i, text) in FILES.iter().enumerate() {
-        fs::write(&es_cfg, text).unwrap();
-        fs::write(&our_cfg, text).unwrap();
-        es.ok("settings.load", &[]);
-        settings::load_file();
-        let step = format!("loadFile #{i}");
-        compare_values(&mut es, &mut diff, &step);
-        let theirs = es_norm(es.ok1("settings.save", &[]));
-        settings::save_file();
-        let ours = fs::read_to_string(&our_cfg).unwrap();
-        diff.eq(format!("{step}: saveFile()"), theirs, without_ours(&ours));
-    }
-
-    // 3. random changes, saved now and then
+    // random changes, saved now and then
     for i in 0..iterations(300) {
         let key = *KEYS.choose(&mut rng).unwrap();
         match rng.random_range(0..6) {
@@ -231,7 +275,7 @@ fn settings() {
             );
         }
     }
-    compare_values(&mut es, &mut diff, "end");
+    compare_values(&mut es, &mut diff, &our_home_path, "end");
 
     // MiSTerStation's own settings are the only extra lines we write.
     let ours = fs::read_to_string(&our_cfg).unwrap();

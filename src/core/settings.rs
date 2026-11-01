@@ -483,6 +483,16 @@ fn with<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
     f(instance.get_or_insert_with(Settings::new))
 }
 
+/// Drops the instance: the next use creates a new one (defaults, then the
+/// settings file of the current home path), as at the start of a new
+/// process. Not in ES; for the reference tests, which compare the loading
+/// of `es_settings.cfg` with ES's.
+#[doc(hidden)]
+pub fn reset() {
+    test_lock::assert_held("settings::reset");
+    *INSTANCE.lock().unwrap_or_else(PoisonError::into_inner) = None;
+}
+
 /// `loadFile`: merges `es_settings.cfg` into the current values.
 pub fn load_file() {
     test_lock::assert_held("settings::load_file");
@@ -710,5 +720,22 @@ mod tests {
         assert_eq!(get_string("MiSTerStationTestString"), "x");
         set_map("MiSTerStationTestMap", &BTreeMap::from([(s("a"), 1)]));
         assert_eq!(get_map("MiSTerStationTestMap")[&s("a")], 1);
+    }
+
+    #[test]
+    fn reset_recreates_the_instance_from_the_file() {
+        let _home = file_system_util::test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join(".emulationstation")).unwrap();
+        std::fs::write(
+            dir.path().join(".emulationstation/es_settings.cfg"),
+            "<int name=\"MaxVRAM\" value=\"42\" />",
+        )
+        .unwrap();
+        set_int("MiSTerStationTestKey", 7);
+        file_system_util::set_home_path(dir.path().to_str().unwrap());
+        reset();
+        assert_eq!(get_int("MaxVRAM"), 42);
+        assert!(with(|s| !s.int_map.contains_key("MiSTerStationTestKey")));
     }
 }
