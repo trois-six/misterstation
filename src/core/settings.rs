@@ -97,7 +97,9 @@ pub const BATOCERA_DEFAULTED_KEYS: &[&str] = &[
     "Scraper",
     "ScraperResizeWidth",
     "SortAllSystems",
+    "StartupSystem",
     "ThreadedLoading",
+    "TransitionStyle",
     "UIMode_passkey",
 ];
 
@@ -349,7 +351,7 @@ impl Settings {
         b.insert(s("FullscreenBorderless"), false);
         b.insert(s("Windowed"), false);
         b.insert(s("SplashScreen"), true);
-        st.insert(s("StartupSystem"), s(""));
+        st.insert(s("StartupSystem"), s(batocera_or_es("lastsystem", "")));
         b.insert(s("DisableKidStartMenu"), true);
 
         b.insert(s("VSync"), true);
@@ -383,7 +385,7 @@ impl Settings {
             batocera_or_es(default_max_vram(total_system_memory_mb()), 100),
         );
 
-        st.insert(s("TransitionStyle"), s("fade"));
+        st.insert(s("TransitionStyle"), s(batocera_or_es("auto", "fade")));
         st.insert(s("ThemeSet"), s(""));
         st.insert(s("ScreenSaverBehavior"), s("dim"));
         st.insert(
