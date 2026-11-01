@@ -21,11 +21,15 @@ use std::rc::Rc;
 
 use super::animated_image_component::{AnimatedImageComponent, AnimationDef, AnimationFrame};
 use super::image_component::ImageComponent;
-use crate::core::gui_component::{GuiComponent, GuiComponentBase};
+use super::theme_ext::{self, PropValue, ThemeExt, Themed};
+use crate::core::gui_component::{
+    self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
+};
 use crate::core::http_req::{HttpReq, HttpReqOptions, Status};
 use crate::core::math::{Transform, Vec2};
 use crate::core::renderer;
 use crate::core::resources::font::{FONT_PATH_REGULAR, Font, font_size_medium};
+use crate::core::theme_data::{ThemeData, ThemeElement};
 use crate::core::utils::file_system_util;
 use crate::core::window;
 
@@ -438,6 +442,78 @@ impl GuiComponent for WebImageComponent {
             busy.render(&trans);
         }
     }
+
+    fn on_show(&mut self) {
+        self.image.on_show();
+    }
+
+    fn on_hide(&mut self) {
+        self.image.on_hide();
+    }
+
+    /// The `webimage` element of the `batocera` dialect: an image whose
+    /// `path` may be a URL.
+    fn apply_theme(&mut self, theme: &Rc<ThemeData>, view: &str, element: &str, properties: u32) {
+        apply_theme_base(self, theme, view, element, properties);
+        let Some(elem) = theme.get_element(view, element, "webimage") else {
+            return;
+        };
+        let scale = self.base().parent_size_or_screen();
+        self.apply_element(theme, elem, properties, scale);
+        theme_ext::apply_shared(self, theme, elem, properties);
+    }
+}
+
+impl Themed for WebImageComponent {
+    fn theme_ext(&self) -> Option<&ThemeExt> {
+        self.image.theme_ext()
+    }
+    fn theme_ext_slot(&mut self) -> &mut Option<Box<ThemeExt>> {
+        self.image.theme_ext_slot()
+    }
+    fn theme_type(&self) -> &'static str {
+        "webimage"
+    }
+    fn get_property(&self, name: &str) -> Option<PropValue> {
+        Themed::get_property(&self.image, name)
+    }
+    fn set_property(&mut self, name: &str, value: &PropValue) {
+        match (name, value) {
+            ("path", PropValue::Str(url)) => self.set_image(url, false),
+            _ => Themed::set_property(&mut self.image, name, value),
+        }
+    }
+    fn apply_element(
+        &mut self,
+        theme: &Rc<ThemeData>,
+        elem: &ThemeElement,
+        properties: u32,
+        scale: Vec2,
+    ) {
+        // the path is a URL (a STRING): not set as an image file
+        self.image.apply_theme_element(
+            theme,
+            elem,
+            properties & !crate::core::theme_data::theme_flags::PATH,
+            scale,
+        );
+        if properties & crate::core::theme_data::theme_flags::PATH != 0 && elem.has("path") {
+            let url = elem.get_string("path");
+            if !url.starts_with('{') {
+                let url = url.to_owned();
+                self.set_image(&url, false);
+            }
+        }
+    }
+}
+
+fn make_extra() -> ComponentRef {
+    gui_component::make(WebImageComponent::new())
+}
+
+/// Registers `webimage` (Batocera's `WebImageComponent` extras).
+pub fn register_theme_extra() {
+    theme_ext::register_kind::<WebImageComponent>("webimage", make_extra);
 }
 
 #[cfg(test)]

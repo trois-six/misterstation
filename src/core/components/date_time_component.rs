@@ -14,11 +14,14 @@ use std::cell::RefCell;
 use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
 
-use super::text_component::TextComponent;
-use crate::core::gui_component::{GuiComponent, GuiComponentBase, apply_theme_base};
+use super::text_component::{self, TextComponent};
+use super::theme_ext::{self, PropValue, ThemeExt, Themed};
+use crate::core::gui_component::{
+    self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
+};
 use crate::core::math::{Transform, Vec2, Vec3};
 use crate::core::resources::font::{Alignment, Font};
-use crate::core::theme_data::{ThemeData, theme_flags};
+use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 use crate::core::utils::time_util::{self, DateTime, Duration};
 
 /// The members `DateTimeComponent` adds to `TextComponent`, shared with the
@@ -221,6 +224,18 @@ impl GuiComponent for DateTimeComponent {
         self.text.render(parent_trans);
     }
 
+    fn update(&mut self, delta_time: i32) {
+        self.text.update(delta_time);
+    }
+
+    fn on_show(&mut self) {
+        self.text.on_show();
+    }
+
+    fn on_hide(&mut self) {
+        self.text.on_hide();
+    }
+
     fn set_value(&mut self, val: &str) {
         self.state.borrow_mut().time = DateTime::from_iso_string(val);
         self.on_text_changed();
@@ -278,7 +293,63 @@ impl GuiComponent for DateTimeComponent {
 
         let font = Font::get_from_theme(elem, properties, self.text.get_font().as_ref());
         self.text.set_font(font);
+
+        if theme.is_batocera() {
+            theme_ext::apply_shared(self, theme, elem, properties);
+        }
     }
+}
+
+impl Themed for DateTimeComponent {
+    fn theme_ext(&self) -> Option<&ThemeExt> {
+        self.text.theme_ext()
+    }
+    fn theme_ext_slot(&mut self) -> &mut Option<Box<ThemeExt>> {
+        self.text.theme_ext_slot()
+    }
+    fn theme_type(&self) -> &'static str {
+        "datetime"
+    }
+    fn get_property(&self, name: &str) -> Option<PropValue> {
+        match name {
+            "value" => Some(PropValue::Str(self.get_value())),
+            _ => text_component::text_get_property(&self.text, name),
+        }
+    }
+    fn set_property(&mut self, name: &str, value: &PropValue) {
+        match (name, value) {
+            ("value", PropValue::Str(s)) => self.set_value(s),
+            _ => {
+                if !text_component::text_set_property(&mut self.text, name, value) {
+                    theme_ext::set_shared_property(self, name, value);
+                }
+            }
+        }
+    }
+    fn apply_element(
+        &mut self,
+        theme: &Rc<ThemeData>,
+        elem: &ThemeElement,
+        properties: u32,
+        _: Vec2,
+    ) {
+        if elem.has("displayRelative") {
+            self.set_display_relative(elem.get_bool("displayRelative"));
+        }
+        if elem.has("format") {
+            self.set_format(elem.get_string("format"));
+        }
+        self.text.apply_text_element(theme, elem, properties);
+    }
+}
+
+fn make_extra() -> ComponentRef {
+    gui_component::make(DateTimeComponent::new())
+}
+
+/// Registers `datetime` (Batocera creates date extras).
+pub fn register_theme_extra() {
+    theme_ext::register_kind::<DateTimeComponent>("datetime", make_extra);
 }
 
 #[cfg(test)]

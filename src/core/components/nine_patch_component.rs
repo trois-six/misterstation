@@ -19,11 +19,14 @@
 
 use std::rc::Rc;
 
-use crate::core::gui_component::{GuiComponent, GuiComponentBase, apply_theme_base};
+use super::theme_ext::{self, PropValue, ThemeExt, Themed};
+use crate::core::gui_component::{
+    self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
+};
 use crate::core::math::{self, Transform, Vec2, Vec3};
 use crate::core::renderer::{self, Vertex};
 use crate::core::resources::texture_resource::TextureResource;
-use crate::core::theme_data::{ThemeData, theme_flags};
+use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 
 /// `Renderer::convertColor`: the renderer takes ES colors, so the identity.
 fn convert_color(color: u32) -> u32 {
@@ -45,6 +48,9 @@ pub struct NinePatchComponent {
     edge_color: u32,
     center_color: u32,
     texture: Option<Rc<TextureResource>>,
+
+    /// Batocera's shared state (`None` for RetroPie themes).
+    ext: Option<Box<ThemeExt>>,
 }
 
 impl NinePatchComponent {
@@ -64,6 +70,7 @@ impl NinePatchComponent {
             edge_color,
             center_color,
             texture: None,
+            ext: None,
         };
         if !c.path.is_empty() {
             c.build_vertices();
@@ -253,7 +260,12 @@ impl GuiComponent for NinePatchComponent {
             return;
         }
 
-        let trans = *parent_trans * self.get_transform();
+        let pre = match &self.ext {
+            None => *parent_trans,
+            Some(ext) => ext.pre_transform(parent_trans, self.base.size(), self.base.scale),
+        };
+        let trans = pre * self.get_transform();
+        let clipped = self.ext.as_ref().is_some_and(|e| e.begin_clip());
 
         if let (Some(texture), Some(vertices)) = (&self.texture, &self.vertices) {
             renderer::set_matrix(&trans);
@@ -263,6 +275,41 @@ impl GuiComponent for NinePatchComponent {
         }
 
         self.base.render_children(&trans);
+        if let Some(ext) = &self.ext {
+            theme_ext::render_children(ext, &trans, self.base.size());
+            if clipped {
+                renderer::pop_clip_rect();
+            }
+        }
+    }
+
+    fn update(&mut self, delta_time: i32) {
+        self.base.update_self(delta_time);
+        self.base.update_children(delta_time);
+        if self.ext.is_some() {
+            theme_ext::update_storyboard(self, delta_time);
+            if let Some(ext) = &self.ext {
+                theme_ext::update_children(ext, delta_time);
+            }
+        }
+    }
+
+    fn on_show(&mut self) {
+        for c in &self.base.children {
+            c.borrow_mut().on_show();
+        }
+        if self.ext.is_some() {
+            theme_ext::on_show(self);
+        }
+    }
+
+    fn on_hide(&mut self) {
+        for c in &self.base.children {
+            c.borrow_mut().on_hide();
+        }
+        if self.ext.is_some() {
+            theme_ext::on_hide(self);
+        }
     }
 
     fn on_size_changed(&mut self) {
@@ -281,7 +328,98 @@ impl GuiComponent for NinePatchComponent {
         if properties & PATH != 0 && elem.has("path") {
             self.set_image_path(elem.get_string("path"));
         }
+
+        if theme.is_batocera() {
+            let scale = self.base.parent_size_or_screen();
+            self.apply_batocera_element(elem, properties, scale);
+            theme_ext::apply_shared(self, theme, elem, properties);
+        }
     }
+}
+
+impl NinePatchComponent {
+    /// Batocera's nine-patch properties (`batocera` dialect): `color`
+    /// (edges and center), `centerColor`, `edgeColor`, `cornerSize`.
+    fn apply_batocera_element(&mut self, elem: &ThemeElement, properties: u32, _scale: Vec2) {
+        use theme_flags::*;
+        if properties & COLOR != 0 {
+            if elem.has("color") {
+                self.edge_color = elem.get_uint("color");
+                self.center_color = self.edge_color;
+            }
+            if elem.has("centerColor") {
+                self.center_color = elem.get_uint("centerColor");
+            }
+            if elem.has("edgeColor") {
+                self.edge_color = elem.get_uint("edgeColor");
+            }
+            self.update_colors();
+        }
+        if elem.has("cornerSize") {
+            self.set_corner_size_v(elem.get_vec2("cornerSize"));
+        }
+    }
+}
+
+impl Themed for NinePatchComponent {
+    fn theme_ext(&self) -> Option<&ThemeExt> {
+        self.ext.as_deref()
+    }
+    fn theme_ext_slot(&mut self) -> &mut Option<Box<ThemeExt>> {
+        &mut self.ext
+    }
+    fn theme_type(&self) -> &'static str {
+        "ninepatch"
+    }
+
+    fn get_property(&self, name: &str) -> Option<PropValue> {
+        match name {
+            "path" => Some(PropValue::Str(self.path.clone())),
+            "color" | "edgeColor" => Some(PropValue::Color(self.edge_color)),
+            "centerColor" => Some(PropValue::Color(self.center_color)),
+            "cornerSize" => Some(PropValue::Pair(self.corner_size)),
+            _ => theme_ext::get_shared_property(self, name),
+        }
+    }
+
+    fn set_property(&mut self, name: &str, value: &PropValue) {
+        match (name, value) {
+            ("path", PropValue::Str(s)) => self.set_image_path(s),
+            ("color", PropValue::Color(c)) => {
+                self.edge_color = *c;
+                self.center_color = *c;
+                self.update_colors();
+            }
+            ("edgeColor", PropValue::Color(c)) => self.set_edge_color(*c),
+            ("centerColor", PropValue::Color(c)) => self.set_center_color(*c),
+            ("cornerSize", PropValue::Pair(v)) => self.set_corner_size_v(*v),
+            _ => theme_ext::set_shared_property(self, name, value),
+        }
+    }
+
+    fn apply_element(
+        &mut self,
+        theme: &Rc<ThemeData>,
+        elem: &ThemeElement,
+        properties: u32,
+        scale: Vec2,
+    ) {
+        if properties & theme_flags::PATH != 0 && elem.has("path") {
+            self.set_image_path(elem.get_string("path"));
+        }
+        if theme.is_batocera() {
+            self.apply_batocera_element(elem, properties, scale);
+        }
+    }
+}
+
+fn make_extra() -> ComponentRef {
+    gui_component::make(NinePatchComponent::new(""))
+}
+
+/// Registers `ninepatch` (Batocera creates nine-patch extras).
+pub fn register_theme_extra() {
+    theme_ext::register_kind::<NinePatchComponent>("ninepatch", make_extra);
 }
 
 #[cfg(test)]

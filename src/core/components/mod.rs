@@ -2,11 +2,15 @@
 
 pub mod animated_image_component;
 pub mod async_notification_component;
+pub mod battery_icon_component;
+pub mod battery_text_component;
 pub mod busy_component;
 pub mod button_component;
+pub mod clock_component;
 pub mod component_grid;
 pub mod component_list;
 pub mod component_tab;
+pub mod container_component;
 pub mod date_time_component;
 pub mod date_time_edit_component;
 pub mod grid_tile_component;
@@ -17,14 +21,21 @@ pub mod image_grid_component;
 pub mod menu_component;
 pub mod menu_theme;
 pub mod multi_line_menu_entry;
+pub mod network_icon_component;
 pub mod nine_patch_component;
 pub mod option_list_component;
+pub mod rectangle_component;
+pub mod screen_shader_component;
 pub mod scrollable_container;
 pub mod scrollbar_component;
 pub mod slider_component;
+pub mod stack_panel_component;
+pub mod storyboard_animator;
 pub mod switch_component;
+pub mod system_status;
 pub mod text_component;
 pub mod text_edit_component;
+pub mod theme_ext;
 pub mod video_component;
 // ES builds VideoPlayerComponent only with _OMX_ (Raspberry Pi omxplayer).
 #[cfg(feature = "omxplayer")]
@@ -36,9 +47,25 @@ pub mod web_image_component;
 /// and `text`), see [`crate::core::theme_data::register_extra_factory`].
 /// ES creates them directly; here the registry must be filled on the main
 /// thread before any theme is applied. `window::init` calls it.
+///
+/// Also registers the element types of the `batocera` dialect the core
+/// components handle (extras, themed children and item templates, see
+/// [`theme_ext`]); the registry is a few function pointers, nothing is
+/// created until a `batocera` theme uses them.
 pub fn register_theme_extras() {
     image_component::register_theme_extra();
     text_component::register_theme_extra();
+    battery_icon_component::register_theme_extra();
+    battery_text_component::register_theme_extra();
+    clock_component::register_theme_extra();
+    container_component::register_theme_extra();
+    date_time_component::register_theme_extra();
+    network_icon_component::register_theme_extra();
+    nine_patch_component::register_theme_extra();
+    rectangle_component::register_theme_extra();
+    screen_shader_component::register_theme_extra();
+    stack_panel_component::register_theme_extra();
+    web_image_component::register_theme_extra();
 }
 
 /// Helpers shared by the component tests.
@@ -98,6 +125,23 @@ pub(crate) mod test_util {
             renderer::swap_buffers();
             self.0.borrow_mut().pop().unwrap_or_default()
         }
+    }
+
+    /// Loads a `batocera` theme made of `body` (inside `<theme>`, format
+    /// version 7).
+    pub fn theme_batocera(body: &str) -> Rc<ThemeData> {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("theme.xml");
+        std::fs::write(
+            &path,
+            format!("<theme>\n<formatVersion>7</formatVersion>\n{body}\n</theme>\n"),
+        )
+        .unwrap();
+        let mut t = ThemeData::new();
+        t.load_file(&BTreeMap::new(), path.to_str().unwrap())
+            .unwrap_or_else(|e| panic!("{}", e.what()));
+        assert!(t.is_batocera());
+        Rc::new(t)
     }
 
     /// Loads a theme made of `body` (inside `<theme>`, format version 6).

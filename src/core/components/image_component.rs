@@ -11,15 +11,17 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Instant;
 
+use super::theme_ext::{self, PropValue, ThemeExt, Themed};
 use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
 };
 use crate::core::help_prompt::HelpPrompt;
-use crate::core::math::{self, Transform, Vec2, Vec2i};
+use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3};
+use crate::core::renderer::effects::ImageEffects;
 use crate::core::renderer::{self, Vertex};
-use crate::core::resources::texture_resource::TextureResource;
+use crate::core::resources::texture_resource::{BakedTexture, TextureResource};
 use crate::core::settings;
-use crate::core::theme_data::{self, ThemeData, theme_flags};
+use crate::core::theme_data::{self, ThemeData, ThemeElement, theme_flags};
 
 /// `SDL_GetTicks`: milliseconds since the first call (only used in debug
 /// logs).
@@ -75,6 +77,88 @@ pub struct ImageComponent {
 
     top_left_crop: Vec2,
     bottom_right_crop: Vec2,
+
+    /// Batocera's shared state (`None` for RetroPie themes).
+    ext: Option<Box<ThemeExt>>,
+    /// Batocera's image properties (`None` for RetroPie themes).
+    bato: Option<Box<ImageBatocera>>,
+}
+
+/// `ALIGN_LEFT` / `ALIGN_TOP`, `ALIGN_CENTER`, `ALIGN_RIGHT` /
+/// `ALIGN_BOTTOM` of Batocera's image alignment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ImageAlign {
+    Start,
+    #[default]
+    Center,
+    End,
+}
+
+/// The image properties of the `batocera` dialect.
+#[derive(Debug)]
+struct ImageBatocera {
+    /// `reflexion`: alpha of the mirror's top and bottom.
+    reflection: Vec2,
+    /// `reflexionOnFrame`: mirror under the target box.
+    reflect_on_frame: bool,
+    horizontal_alignment: ImageAlign,
+    vertical_alignment: ImageAlign,
+    /// `roundCorners`: < 1 a fraction of the largest side, else pixels.
+    round_corners: f32,
+    /// `saturation` (above 1 over-saturates).
+    saturation: f32,
+    /// The bundled `<shader>` baked by the software renderer, if any.
+    shader: Option<(String, Vec<(String, String)>)>,
+    /// `shader.enabled`.
+    shader_enabled: bool,
+    /// `autoFade`.
+    allow_fading: bool,
+    /// `linearSmooth` (kept; the renderers sample as ES does).
+    linear: bool,
+    /// The baked variant drawn instead of the texture, and what it was
+    /// baked for (texture, size).
+    baked: Option<(Rc<BakedTexture>, usize, Vec2)>,
+}
+
+impl Default for ImageBatocera {
+    fn default() -> Self {
+        Self {
+            reflection: Vec2::ZERO,
+            reflect_on_frame: false,
+            horizontal_alignment: ImageAlign::Center,
+            vertical_alignment: ImageAlign::Center,
+            round_corners: 0.0,
+            saturation: 1.0,
+            shader: None,
+            shader_enabled: true,
+            allow_fading: true,
+            linear: false,
+            baked: None,
+        }
+    }
+}
+
+impl ImageBatocera {
+    /// The effects baked into the drawn texture.
+    fn effects(&self, size: Vec2) -> ImageEffects {
+        let mut fx = ImageEffects {
+            saturation: self.saturation,
+            corner_radius: if self.round_corners < 1.0 {
+                size.x.max(size.y) * self.round_corners
+            } else {
+                self.round_corners
+            },
+            ..ImageEffects::default()
+        };
+        if self.shader_enabled {
+            if let Some((path, params)) = &self.shader {
+                if let Some(with) = fx.with_shader(path, params) {
+                    fx = with;
+                }
+            }
+        }
+        fx
+    }
 }
 
 impl Default for ImageComponent {
@@ -114,6 +198,8 @@ impl ImageComponent {
             async_start_time: 0,
             top_left_crop: Vec2::new(0.0, 0.0),
             bottom_right_crop: Vec2::new(1.0, 1.0),
+            ext: None,
+            bato: None,
         };
         c.update_colors();
         c
@@ -569,6 +655,9 @@ impl ImageComponent {
 
     /// `fadeIn`.
     fn fade_in(&mut self, texture_loaded: bool) {
+        if self.bato.as_ref().is_some_and(|b| !b.allow_fading) {
+            return;
+        }
         if !self.force_load {
             if !texture_loaded {
                 // Start the fade if this is the first time we've encountered the unloaded texture
@@ -619,6 +708,11 @@ impl ImageComponent {
     pub fn target_size(&self) -> Vec2 {
         self.target_size
     }
+
+    /// `getTargetIsMax`: sized with `setMaxSize`.
+    pub fn target_is_max(&self) -> bool {
+        self.target_is_max
+    }
 }
 
 thread_local! {
@@ -653,6 +747,12 @@ impl GuiComponent for ImageComponent {
     fn update(&mut self, delta_time: i32) {
         self.base.update_self(delta_time);
         self.base.update_children(delta_time);
+        if self.ext.is_some() {
+            theme_ext::update_storyboard(self, delta_time);
+            if let Some(ext) = &self.ext {
+                theme_ext::update_children(ext, delta_time);
+            }
+        }
 
         if self.async_pending {
             if let Some(texture) = &self.texture {
@@ -682,6 +782,10 @@ impl GuiComponent for ImageComponent {
 
     fn render(&mut self, parent_trans: &Transform) {
         if !self.is_visible() {
+            return;
+        }
+        if self.ext.is_some() {
+            self.render_batocera(parent_trans);
             return;
         }
 
@@ -761,6 +865,47 @@ impl GuiComponent for ImageComponent {
         };
 
         let scale = self.base.parent_size_or_screen();
+        self.apply_es_element(theme, elem, properties, scale);
+        if theme.is_batocera() {
+            self.apply_batocera_element(elem, properties, scale);
+            theme_ext::apply_shared(self, theme, elem, properties);
+        }
+    }
+
+    fn on_show(&mut self) {
+        for c in &self.base.children {
+            c.borrow_mut().on_show();
+        }
+        if self.ext.is_some() {
+            theme_ext::on_show(self);
+        }
+    }
+
+    fn on_hide(&mut self) {
+        for c in &self.base.children {
+            c.borrow_mut().on_hide();
+        }
+        if self.ext.is_some() {
+            theme_ext::on_hide(self);
+        }
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        vec![("a".to_owned(), "select".to_owned())]
+    }
+}
+
+impl ImageComponent {
+    /// ES's `ImageComponent::applyTheme` after `GuiComponent::applyTheme`.
+    fn apply_es_element(
+        &mut self,
+        theme: &Rc<ThemeData>,
+        elem: &ThemeElement,
+        properties: u32,
+        scale: Vec2,
+    ) {
+        use theme_flags::*;
+        let batocera = theme.is_batocera();
 
         if properties & SIZE != 0 {
             if elem.has("size") {
@@ -777,8 +922,12 @@ impl GuiComponent for ImageComponent {
         }
 
         if properties & PATH != 0 && elem.has("path") {
-            let tile = elem.has("tile") && elem.get_bool("tile");
-            self.set_image(elem.get_string("path"), tile);
+            let path = elem.get_string("path");
+            // a bound path (`{game:image}`) is set by the binding pass
+            if !(batocera && path.starts_with('{')) {
+                let tile = elem.has("tile") && elem.get_bool("tile");
+                self.set_image(path, tile);
+            }
         }
 
         if properties & COLOR != 0 {
@@ -796,8 +945,404 @@ impl GuiComponent for ImageComponent {
         }
     }
 
-    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        vec![("a".to_owned(), "select".to_owned())]
+    /// Batocera's image properties (`batocera` dialect).
+    fn apply_batocera_element(&mut self, elem: &ThemeElement, properties: u32, scale: Vec2) {
+        use theme_flags::*;
+        let bato = self.bato.get_or_insert_with(Default::default);
+
+        if properties & COLOR != 0 {
+            bato.reflection = if elem.has("reflexion") {
+                elem.get_vec2("reflexion")
+            } else {
+                Vec2::ZERO
+            };
+            bato.reflect_on_frame =
+                elem.has("reflexionOnFrame") && elem.get_bool("reflexionOnFrame");
+            if elem.has("linearSmooth") {
+                bato.linear = elem.get_bool("linearSmooth");
+            }
+            if elem.has("saturation") {
+                // Batocera's clamp only enforces the lower bound:
+                // over-saturation is kept (project decision)
+                bato.saturation = elem.get_float("saturation").max(0.0);
+            }
+            if let Some(shader) = elem.shader("shader") {
+                bato.shader = Some((shader.path, shader.parameters));
+            }
+        }
+        for (_, child) in elem.children() {
+            if child.r#type == "shader" && child.has("enabled") {
+                bato.shader_enabled = child.get_bool("enabled");
+            }
+        }
+        if properties & ALIGNMENT != 0 {
+            let align = |s: &str, start: &str, end: &str| {
+                if s == start {
+                    ImageAlign::Start
+                } else if s == end {
+                    ImageAlign::End
+                } else {
+                    ImageAlign::Center
+                }
+            };
+            if elem.has("horizontalAlignment") {
+                bato.horizontal_alignment =
+                    align(elem.get_string("horizontalAlignment"), "left", "right");
+            }
+            if elem.has("verticalAlignment") {
+                bato.vertical_alignment =
+                    align(elem.get_string("verticalAlignment"), "top", "bottom");
+            }
+            if elem.has("roundCorners") {
+                bato.round_corners = elem.get_float("roundCorners");
+            }
+        }
+        if elem.has("autoFade") {
+            bato.allow_fading = elem.get_bool("autoFade");
+        }
+        bato.baked = None;
+
+        if properties & SIZE != 0 {
+            if elem.has("w") {
+                self.target_size.x = elem.get_float("w") * scale.x;
+                self.resize();
+            }
+            if elem.has("h") {
+                self.target_size.y = elem.get_float("h") * scale.y;
+                self.resize();
+            }
+            // a themed child without a size fills its parent's client
+            // rectangle (Batocera's default `size 1 1`)
+            if self.ext.as_ref().is_some_and(|e| e.is_child)
+                && !["size", "maxSize", "minSize", "w", "h"]
+                    .iter()
+                    .any(|p| elem.has(p))
+            {
+                self.set_resize_v(scale);
+            }
+        }
+        if properties & ROTATION != 0 {
+            if elem.has("flipX") {
+                self.set_flip_x(elem.get_bool("flipX"));
+            }
+            if elem.has("flipY") {
+                self.set_flip_y(elem.get_bool("flipY"));
+            }
+        }
+    }
+
+    /// `ImageComponent::render` of the `batocera` dialect: Batocera's
+    /// transform additions, `clipRect`, alignment in the target box, the
+    /// baked effects, the reflection and themed children.
+    fn render_batocera(&mut self, parent_trans: &Transform) {
+        let size = self.base.size();
+        let ext = self.ext.as_ref().expect("batocera");
+        let mut trans =
+            ext.pre_transform(parent_trans, size, self.base.scale) * self.get_transform();
+
+        if let Some(texture) = self.texture.clone() {
+            if self.base.opacity > 0 && !self.async_pending && texture.is_initialized() {
+                let loaded = texture.bind();
+                if !loaded {
+                    self.fade_in(false);
+                    renderer::set_matrix(&trans);
+                    self.base.render_children(&trans);
+                    return;
+                }
+                let clipped = self.ext.as_ref().is_some_and(|e| e.begin_clip());
+
+                // alignment of the fitted image inside the target box
+                let target_size_pos = (self.target_size - size) * self.base.origin * -1.0;
+                if let Some(b) = &self.bato {
+                    let (mut dx, mut dy) = (0.0, 0.0);
+                    match b.vertical_alignment {
+                        ImageAlign::Start => dy = target_size_pos.y,
+                        ImageAlign::End => {
+                            dx = target_size_pos.x;
+                            dy = target_size_pos.y + self.target_size.y - size.y;
+                        }
+                        ImageAlign::Center => {}
+                    }
+                    match b.horizontal_alignment {
+                        ImageAlign::Start => dx += target_size_pos.x,
+                        ImageAlign::End => {
+                            dx += target_size_pos.x + self.target_size.x - size.x;
+                            dy += target_size_pos.y;
+                        }
+                        ImageAlign::Center => {}
+                    }
+                    if dx != 0.0 || dy != 0.0 {
+                        trans.translate(Vec3::new(dx, dy, 0.0));
+                    }
+                }
+                renderer::set_matrix(&trans);
+                self.fade_in(true);
+
+                // baked effects: computed once, drawn like the image
+                if let Some(baked) = self.baked_texture(&texture) {
+                    renderer::bind_texture(Some(baked.texture()));
+                }
+                renderer::draw_triangle_strips(&self.vertices);
+
+                if let Some(b) = &self.bato {
+                    if b.reflection != Vec2::ZERO {
+                        self.draw_reflection(b.reflection, b.reflect_on_frame);
+                    }
+                }
+
+                self.base.render_children(&trans);
+                if let Some(ext) = &self.ext {
+                    theme_ext::render_children(ext, &trans, size);
+                }
+                if clipped {
+                    renderer::pop_clip_rect();
+                }
+                return;
+            }
+            if self.async_pending && texture.update_texture_size() {
+                self.async_pending = false;
+            }
+        }
+        renderer::set_matrix(&trans);
+        self.base.render_children(&trans);
+        if let Some(ext) = &self.ext {
+            theme_ext::render_children(ext, &trans, size);
+        }
+    }
+
+    /// The baked variant to draw, baked once per texture, size and
+    /// effects (`None`: draw the texture itself).
+    fn baked_texture(&mut self, texture: &Rc<TextureResource>) -> Option<Rc<BakedTexture>> {
+        let size = self.base.size();
+        let b = self.bato.as_mut()?;
+        if texture.is_tiled() {
+            return None;
+        }
+        let id = Rc::as_ptr(texture) as usize;
+        if let Some((baked, for_id, for_size)) = &b.baked {
+            if *for_id == id && *for_size == size {
+                return Some(baked.clone());
+            }
+        }
+        let fx = b.effects(size);
+        if fx.is_identity() {
+            return None;
+        }
+        let baked = texture.baked(&fx, size)?;
+        b.baked = Some((baked.clone(), id, size));
+        // binding the variant replaced the texture's binding
+        Some(baked)
+    }
+
+    /// Batocera's mirror quad below the image, its alpha fading from
+    /// `reflection.x` to `reflection.y`.
+    fn draw_reflection(&self, reflection: Vec2, on_frame: bool) {
+        let fade = if self.fading {
+            f64::from(self.fade_opacity) / 255.0
+        } else {
+            1.0
+        };
+        let base_opacity = (f64::from(self.base.opacity) * fade) / 255.0;
+        let mut alpha = base_opacity * f64::from(self.color_shift & 0xFF) / 255.0;
+        let alpha2 = base_opacity * alpha * f64::from(reflection.y);
+        alpha *= f64::from(reflection.x);
+        let color_t = (self.color_shift & 0xFFFFFF00) | u32::from((255.0 * alpha) as u8);
+        let color_b = (self.color_shift & 0xFFFFFF00) | u32::from((255.0 * alpha2) as u8);
+
+        let v = &self.vertices;
+        let h = if on_frame {
+            self.target_size.y
+        } else {
+            v[1].pos.y - v[0].pos.y
+        };
+        let shift = |i: usize, tex_from: usize, col: u32| {
+            Vertex::new(
+                Vec2::new(v[i].pos.x, v[i].pos.y + h),
+                Vec2::new(v[i].tex.x, v[tex_from].tex.y),
+                col,
+            )
+        };
+        let mirror = [
+            shift(0, 1, color_t),
+            shift(1, 0, color_b),
+            shift(2, 3, color_t),
+            shift(3, 2, color_b),
+        ];
+        renderer::draw_triangle_strips(&mirror);
+    }
+
+    /// `setSaturation`.
+    pub fn set_saturation(&mut self, saturation: f32) {
+        let b = self.bato.get_or_insert_with(Default::default);
+        b.saturation = saturation.max(0.0);
+        b.baked = None;
+    }
+
+    /// `setRoundCorners`.
+    pub fn set_round_corners(&mut self, round_corners: f32) {
+        let b = self.bato.get_or_insert_with(Default::default);
+        b.round_corners = round_corners;
+        b.baked = None;
+    }
+
+    /// `setReflection`.
+    pub fn set_reflection(&mut self, reflection: Vec2) {
+        self.bato.get_or_insert_with(Default::default).reflection = reflection;
+    }
+
+    /// `setAllowFading` (`autoFade`).
+    pub fn set_allow_fading(&mut self, allow: bool) {
+        self.bato.get_or_insert_with(Default::default).allow_fading = allow;
+    }
+
+    /// `setHorizontalAlignment` / `setVerticalAlignment`.
+    pub fn set_alignment(&mut self, horizontal: ImageAlign, vertical: ImageAlign) {
+        let b = self.bato.get_or_insert_with(Default::default);
+        b.horizontal_alignment = horizontal;
+        b.vertical_alignment = vertical;
+    }
+
+    /// The `batocera` part of the image's theming, `None` for RetroPie
+    /// themes.
+    pub fn has_batocera_properties(&self) -> bool {
+        self.bato.is_some()
+    }
+}
+
+impl Themed for ImageComponent {
+    fn theme_ext(&self) -> Option<&ThemeExt> {
+        self.ext.as_deref()
+    }
+
+    fn theme_ext_slot(&mut self) -> &mut Option<Box<ThemeExt>> {
+        &mut self.ext
+    }
+
+    fn theme_type(&self) -> &'static str {
+        "image"
+    }
+
+    fn get_property(&self, name: &str) -> Option<PropValue> {
+        let scale = self.base.parent_size_or_screen();
+        let b = self.bato.as_deref();
+        Some(match name {
+            "size" | "maxSize" | "minSize" => PropValue::Pair(self.base.size() / scale),
+            "color" => PropValue::Color(self.color_shift),
+            "colorEnd" => PropValue::Color(self.color_shift_end),
+            "reflexion" => PropValue::Pair(b.map_or(Vec2::ZERO, |b| b.reflection)),
+            "roundCorners" => PropValue::Float(b.map_or(0.0, |b| b.round_corners)),
+            "path" => PropValue::Str(self.texture_path.clone()),
+            "default" => PropValue::Str(self.default_path.clone()),
+            "saturation" => PropValue::Float(b.map_or(1.0, |b| b.saturation)),
+            "autoFade" => PropValue::Bool(b.is_none_or(|b| b.allow_fading)),
+            "shader.enabled" => PropValue::Bool(b.is_none_or(|b| b.shader_enabled)),
+            _ if name.starts_with("shader.") => {
+                let prop = &name[7..];
+                PropValue::Float(
+                    b.and_then(|b| b.shader.as_ref())
+                        .and_then(|(_, params)| params.iter().find(|(n, _)| n == prop))
+                        .map_or(0.0, |(_, v)| v.trim().parse().unwrap_or(0.0)),
+                )
+            }
+            _ => return theme_ext::get_shared_property(self, name),
+        })
+    }
+
+    fn set_property(&mut self, name: &str, value: &PropValue) {
+        let scale = self.base.parent_size_or_screen();
+        match (name, value) {
+            ("w", PropValue::Float(f)) => {
+                self.target_size.x = f * scale.x;
+                self.resize();
+            }
+            ("h", PropValue::Float(f)) => {
+                self.target_size.y = f * scale.y;
+                self.resize();
+            }
+            ("maxSize" | "minSize", PropValue::Pair(v)) => {
+                self.target_size = *v * scale;
+                self.resize();
+            }
+            ("color", PropValue::Color(c)) => {
+                if self.color_shift == self.color_shift_end {
+                    self.set_color_shift(*c);
+                } else {
+                    self.color_shift = *c;
+                    self.update_colors();
+                }
+            }
+            ("colorEnd", PropValue::Color(c)) => self.set_color_shift_end(*c),
+            ("autoFade", PropValue::Bool(b)) => self.set_allow_fading(*b),
+            ("reflexion", PropValue::Pair(v)) => self.set_reflection(*v),
+            ("roundCorners", PropValue::Float(f)) => self.set_round_corners(*f),
+            ("default", PropValue::Str(s)) => {
+                if self.default_path != *s
+                    && !s.is_empty()
+                    && crate::core::utils::file_system_util::exists(s)
+                    && self.texture_path.is_empty()
+                {
+                    self.set_default_image(s);
+                    self.set_image("", false);
+                } else {
+                    self.default_path = s.clone();
+                }
+            }
+            ("path", PropValue::Str(s)) => {
+                if self.texture_path != *s || self.texture.is_none() {
+                    self.texture_path = s.clone();
+                    self.set_image(s, false);
+                }
+            }
+            ("saturation", PropValue::Float(f)) => self.set_saturation(*f),
+            ("shader.enabled", PropValue::Bool(e)) => {
+                let b = self.bato.get_or_insert_with(Default::default);
+                b.shader_enabled = *e;
+                b.baked = None;
+            }
+            (_, PropValue::Float(f)) if name.starts_with("shader.") => {
+                let prop = &name[7..];
+                let b = self.bato.get_or_insert_with(Default::default);
+                if prop == "enabled" {
+                    b.shader_enabled = *f as i32 != 0;
+                } else if let Some((_, params)) = &mut b.shader {
+                    if let Some((_, v)) = params.iter_mut().find(|(n, _)| n == prop) {
+                        *v = crate::core::theme_data::expr::std_to_string(f64::from(*f));
+                    }
+                }
+                b.baked = None;
+            }
+            _ => theme_ext::set_shared_property(self, name, value),
+        }
+    }
+
+    fn apply_element(
+        &mut self,
+        theme: &Rc<ThemeData>,
+        elem: &ThemeElement,
+        properties: u32,
+        scale: Vec2,
+    ) {
+        self.apply_es_element(theme, elem, properties, scale);
+        if theme.is_batocera() {
+            self.apply_batocera_element(elem, properties, scale);
+        }
+    }
+}
+
+impl ImageComponent {
+    /// For the wrappers (web image, battery and network icons): the image's
+    /// whole `batocera` theming from an element.
+    pub fn apply_theme_element(
+        &mut self,
+        theme: &Rc<ThemeData>,
+        elem: &ThemeElement,
+        properties: u32,
+        scale: Vec2,
+    ) {
+        self.apply_es_element(theme, elem, properties, scale);
+        if theme.is_batocera() {
+            self.apply_batocera_element(elem, properties, scale);
+        }
     }
 }
 
@@ -808,10 +1353,12 @@ fn make_extra() -> ComponentRef {
 }
 
 /// Registers [`ImageComponent`] as the `"image"` theme extra (see
-/// [`theme_data::register_extra_factory`]). Called by
-/// `components::register_theme_extras`, which `window::init` runs.
+/// [`theme_data::register_extra_factory`]) and `batocera` component.
+/// Called by `components::register_theme_extras`, which `window::init`
+/// runs.
 pub fn register_theme_extra() {
     theme_data::register_extra_factory("image", make_extra);
+    theme_ext::register_kind::<ImageComponent>("image", make_extra);
 }
 
 #[cfg(test)]
