@@ -6,37 +6,49 @@
 //! dispatched to) don't need the menu. Preprocessor branches:
 //! `#if defined(__linux__)` is `#[cfg(target_os = "linux")]` (the audio
 //! card and device rows), `#ifdef _OMX_` is the `omxplayer` feature.
+//!
+//! Batocera's main menu additions (features M1-M5, M9, M10, M13-M15,
+//! M17-M20, M22, M26, D20-D22, F12, U1, AU8, T5 and the gamelist tools)
+//! are re-implemented from Batocera's behavior inside ES's menus, which
+//! keep their look and their entries; the entries of later features are
+//! hooks in [`menu_stubs`](super::menu_stubs), hidden until filled in.
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::mpsc;
 
 use log::{debug, warn};
 
 use super::gui_collection_systems_options::GuiCollectionSystemsOptions;
 use super::gui_general_screensaver_options::GuiGeneralScreensaverOptions;
-use super::gui_info_popup::GuiInfoPopup;
+use super::gui_loading::{GuiLoading, GuiLoadingHandler};
 use super::gui_scraper_start::GuiScraperStart;
-use super::gui_settings::{GuiSettings, system_help_style};
-use crate::app::collection_system_manager;
+use super::gui_settings::{self, GuiSettings, system_help_style};
+use super::gui_theme_configuration;
+use super::menu_stubs::{self, MenuAction, MenuFlags, MenuFlagsRef};
 use crate::app::emulation_station::{PROGRAM_BUILT_STRING, PROGRAM_VERSION_STRING};
-use crate::app::file_data::{FileChangeType, FileDataRef, get_sort_type_from_string};
+use crate::app::file_data::{self, FileChangeType, FileDataRef, get_sort_type_from_string};
+use crate::app::gamelist;
+use crate::app::hasher;
 use crate::app::scrapers::scraper::get_scraper_list;
 use crate::app::system_data;
 use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
 use crate::app::volume_control;
 use crate::core::components::component_list::ComponentListRow;
+use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, make_arrow};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
-use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
+use crate::core::gui_component::{self, BasicComponent, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_detect_device::GuiDetectDevice;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::log::{self as es_log, LogLevel};
 use crate::core::math;
 use crate::core::platform::QuitMode;
 use crate::core::power_saver::{self, Mode};
@@ -44,8 +56,9 @@ use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_medium, font_size_small};
 use crate::core::scripting;
 use crate::core::settings;
-use crate::core::theme_data::ThemeData;
-use crate::core::utils::string_util;
+use crate::core::system_conf;
+use crate::core::theme_data::{ThemeData, menu as theme_menu};
+use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
 
 /// `class GuiMenu`.
@@ -74,6 +87,33 @@ fn medium_text(text: &str) -> Rc<RefCell<TextComponent>> {
     ))
 }
 
+/// Batocera's `MenuComponent::addMenuIcon` (M1): the icon the theme's
+/// `menu` view gives for `icon_name` (`iconSystem`...), tinted with the
+/// text color, 1.25 letter heights high, then a 10 px spacer. Nothing for
+/// a theme without menu icons (RetroPie themes): ES's rows.
+fn add_menu_icon(row: &mut ComponentListRow, icon_name: &str, color: u32, font: &Rc<Font>) {
+    let theme = theme_menu::get_menu_theme();
+    let icon_path = theme.get_menu_icon(icon_name);
+    if icon_path.is_empty() {
+        return;
+    }
+
+    // icon
+    let icon = gui_component::make(ImageComponent::new_ex(true, true));
+    {
+        let mut i = icon.borrow_mut();
+        i.set_image(icon_path, false);
+        i.set_color_shift(color);
+        i.set_resize(0.0, font.get_letter_height() * 1.25);
+    }
+    row.add_element(icon, false, true);
+
+    // spacer between icon and text
+    let spacer = gui_component::make(BasicComponent::default());
+    spacer.borrow_mut().set_size(10.0, 0.0);
+    row.add_element(spacer, false, true);
+}
+
 impl GuiMenu {
     /// `GuiMenu(Window*)`.
     #[allow(clippy::new_without_default)]
@@ -86,23 +126,56 @@ impl GuiMenu {
 
         let is_full_ui = ui_mode_controller::is_ui_mode_full();
 
-        if is_full_ui {
-            gui.add_entry("SCRAPER", 0x777777FF, true, open_scraper_settings);
-            gui.add_entry("SOUND SETTINGS", 0x777777FF, true, open_sound_settings);
-            gui.add_entry("UI SETTINGS", 0x777777FF, true, open_ui_settings);
-            gui.add_entry(
-                "GAME COLLECTION SETTINGS",
-                0x777777FF,
-                true,
-                open_collection_system_settings,
-            );
-            gui.add_entry("OTHER SETTINGS", 0x777777FF, true, open_other_settings);
-            gui.add_entry("CONFIGURE INPUT", 0x777777FF, true, open_config_input);
-        } else {
-            gui.add_entry("SOUND SETTINGS", 0x777777FF, true, open_sound_settings);
+        // Batocera: RETROACHIEVEMENTS first, in every UI mode
+        if let Some(action) = menu_stubs::retro_achievements() {
+            gui.add_entry("RETROACHIEVEMENTS", true, action, "iconRetroachievements");
         }
 
-        gui.add_entry("QUIT", 0x777777FF, true, open_quit_menu);
+        if is_full_ui {
+            gui.add_entry("SCRAPER", true, open_scraper_settings, "iconScraper");
+            gui.add_entry("SOUND SETTINGS", true, open_sound_settings, "iconSound");
+            gui.add_entry("UI SETTINGS", true, open_ui_settings, "iconUI");
+            if let Some(action) = menu_stubs::game_settings() {
+                gui.add_entry("GAME SETTINGS", true, action, "iconGames");
+            }
+            gui.add_entry(
+                "GAME COLLECTION SETTINGS",
+                true,
+                open_collection_system_settings,
+                "iconAdvanced",
+            );
+            gui.add_entry("OTHER SETTINGS", true, open_other_settings, "iconSystem");
+            gui.add_entry(
+                "CONFIGURE INPUT",
+                true,
+                open_config_input,
+                "iconControllers",
+            );
+            if let Some(action) = menu_stubs::controllers_settings() {
+                gui.add_entry("CONTROLLER SETTINGS", true, action, "iconControllers");
+            }
+            if let Some(action) = menu_stubs::updates_and_downloads() {
+                gui.add_entry("UPDATES & DOWNLOADS", true, action, "iconUpdates");
+            }
+            if has_system_settings() {
+                gui.add_entry("SYSTEM SETTINGS", true, open_system_settings, "iconSystem");
+            }
+        } else {
+            gui.add_entry("SOUND SETTINGS", true, open_sound_settings, "iconSound");
+            // Batocera (M3, U1): the information screen and the unlock
+            // entry, after ES's SOUND SETTINGS
+            if let Some(action) = menu_stubs::system_information() {
+                gui.add_entry("INFORMATION", true, action, "iconSystem");
+            }
+            gui.add_entry(
+                "UNLOCK USER INTERFACE MODE",
+                true,
+                exit_kid_mode,
+                "iconAdvanced",
+            );
+        }
+
+        gui.add_entry("QUIT", true, open_quit_menu, "iconQuit");
 
         gui.base.add_child(gui.menu.clone());
         gui.add_version_info();
@@ -141,12 +214,22 @@ impl GuiMenu {
         self.base.add_child(self.version.clone());
     }
 
-    /// `addEntry`.
-    fn add_entry(&mut self, name: &str, color: u32, add_arrow: bool, func: impl Fn() + 'static) {
+    /// `addEntry` (ES's `color` is always `0x777777FF`), with Batocera's
+    /// `iconName` (M1): the theme's menu icon before the label, when the
+    /// theme's `menu` view has one.
+    fn add_entry(
+        &mut self,
+        name: &str,
+        add_arrow: bool,
+        func: impl Fn() + 'static,
+        icon_name: &str,
+    ) {
+        let color = 0x777777FF;
         let font = font_medium();
 
         // populate the list
         let mut row = ComponentListRow::new();
+        add_menu_icon(&mut row, icon_name, color, &font);
         row.add_element(
             gui_component::make(TextComponent::with_text(name, font, color, Alignment::Left)),
             true,
@@ -218,6 +301,10 @@ fn open_scraper_settings() {
         settings::set_bool("ScrapeRatings", scrape_ratings.borrow().get_state())
     });
 
+    // Batocera's scraper rows (wave 3)
+    let flags = MenuFlagsRef::default();
+    menu_stubs::scraper_settings_rows(&mut s, &flags);
+
     // scrape now
     let mut row = ComponentListRow::new();
     let open_scrape_now = || window::push_gui(gui_component::make(GuiScraperStart::new()));
@@ -234,6 +321,7 @@ fn open_scraper_settings() {
     row.add_element(bracket, false, true);
     s.add_row(&row);
 
+    add_finalizer(&mut s, flags);
     window::push_gui(gui_component::make(s));
 }
 
@@ -261,14 +349,23 @@ fn add_setting_values(
 fn open_sound_settings() {
     let mut s = GuiSettings::new("SOUND SETTINGS");
 
+    let flags = MenuFlagsRef::default();
+
     // volume
     let volume = gui_component::make(SliderComponent::new(0.0, 100.0, 1.0, "%"));
     volume
         .borrow_mut()
         .set_value(volume_control::get_volume() as f32);
-    s.add_with_label("SYSTEM VOLUME", volume.clone());
+    // Batocera (AU8): the volume follows the slider while it moves
+    let live_volume = LiveSlider::new(volume.clone(), |value| {
+        ext::set_volume(math::round(value) as i32);
+    });
+    s.add_with_label("SYSTEM VOLUME", gui_component::make(live_volume));
     s.add_save_func(move || {
-        volume_control::set_volume(math::round(volume.borrow().get_value()) as i32);
+        let value = math::round(volume.borrow().get_value()) as i32;
+        ext::set_volume(value);
+        // Batocera (AU8): persisted, restored at startup
+        system_conf::set(VOLUME_KEY, &value.to_string());
     });
 
     if ui_mode_controller::is_ui_mode_full() {
@@ -363,12 +460,97 @@ fn open_sound_settings() {
         }
     }
 
+    // Batocera's music rows (wave 3)
+    menu_stubs::sound_settings_rows(&mut s, &flags);
+
+    add_finalizer(&mut s, flags);
     window::push_gui(gui_component::make(s));
+}
+
+/// The system configuration key keeping the system volume (Batocera's
+/// `audio.volume`, AU8), restored at startup.
+pub const VOLUME_KEY: &str = "audio.volume";
+
+/// A slider calling `on_change` whenever its value changes, while it
+/// moves (Batocera's `SliderComponent::setOnValueChanged`, which ES's
+/// slider has not): it wraps the slider and watches its value after each
+/// input and update.
+pub struct LiveSlider {
+    base: GuiComponentBase,
+    slider: Rc<RefCell<SliderComponent>>,
+    last: f32,
+    on_change: Box<dyn Fn(f32)>,
+}
+
+impl LiveSlider {
+    pub fn new(slider: Rc<RefCell<SliderComponent>>, on_change: impl Fn(f32) + 'static) -> Self {
+        let (last, size) = {
+            let s = slider.borrow();
+            (s.get_value(), s.get_size())
+        };
+        let mut live = Self {
+            base: GuiComponentBase::new(),
+            slider: slider.clone(),
+            last,
+            on_change: Box::new(on_change),
+        };
+        live.base.add_child(slider);
+        live.set_size(size.x, size.y);
+        live
+    }
+
+    /// Calls `on_change` if the value moved since the last call.
+    fn notify(&mut self) {
+        let value = self.slider.borrow().get_value();
+        if value != self.last {
+            self.last = value;
+            (self.on_change)(value);
+        }
+    }
+}
+
+impl GuiComponent for LiveSlider {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        let consumed = self.slider.borrow_mut().input(config, input);
+        self.notify();
+        consumed
+    }
+
+    fn update(&mut self, delta_time: i32) {
+        self.base.update_self(delta_time);
+        self.base.update_children(delta_time);
+        self.notify();
+    }
+
+    fn on_size_changed(&mut self) {
+        let size = self.base.size();
+        self.slider.borrow_mut().set_size(size.x, size.y);
+    }
+
+    fn on_focus_gained(&mut self) {
+        self.slider.borrow_mut().on_focus_gained();
+    }
+
+    fn on_focus_lost(&mut self) {
+        self.slider.borrow_mut().on_focus_lost();
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        self.slider.borrow_mut().get_help_prompts()
+    }
 }
 
 /// `openUISettings`.
 fn open_ui_settings() {
     let mut s = GuiSettings::new("UI SETTINGS");
+    let flags = MenuFlagsRef::default();
 
     //UI mode
     let ui_mode_selection = OptionListComponent::<String>::new("UI MODE", false);
@@ -442,9 +624,9 @@ fn open_ui_settings() {
         settings::set_bool("MoveCarousel", move_carousel.borrow().get_state());
     });
 
-    // transition style
+    // transition style (Batocera, M7: also "fade & slide" and "auto")
     let transition_style = OptionListComponent::<String>::new("TRANSITION STYLE", false);
-    let transitions = ["fade", "slide", "instant"];
+    let transitions = ["fade", "slide", "instant", "fade & slide", "auto"];
     for it in transitions {
         transition_style.borrow_mut().add(
             it,
@@ -483,45 +665,70 @@ fn open_ui_settings() {
         }
         s.add_with_label("THEME SET", theme_set.clone());
 
+        let theme_list = theme_set.clone();
         s.add_save_func(move || {
             let mut need_reload = false;
             let old_theme = settings::get_string("ThemeSet");
-            let selected = theme_set.borrow().get_selected();
+            let selected = theme_list.borrow().get_selected();
             if old_theme != selected {
                 need_reload = true;
+                // Batocera (M27): the old theme's choices are kept in
+                // themesettings/<theme>.cfg, the new theme's restored
+                gui_theme_configuration::save_subset_settings(&old_theme);
             }
 
             settings::set_string("ThemeSet", &selected);
 
             if need_reload {
+                gui_theme_configuration::reset_theme_choices();
+                gui_theme_configuration::load_subset_settings(&selected);
                 scripting::fire_event("theme-changed", &[&selected, &old_theme]);
-                collection_system_manager::update_systems_list();
-                view_controller::get().reload_all(true); // TODO - replace this with some sort of signal-based implementation
+                ext::update_systems_list();
+                ext::reload_all(true); // TODO - replace this with some sort of signal-based implementation
             }
         });
+
+        // Batocera (M27): the theme's options and view styles
+        if let Some(theme) = ext::current_theme()
+            && (theme.has_subsets() || theme.has_view("grid"))
+        {
+            s.add_sub_menu("THEME CONFIGURATION", move || {
+                gui_theme_configuration::open_theme_configuration(Some(
+                    &theme_set.borrow().get_selected(),
+                ));
+            });
+        }
     }
 
-    // GameList view style
+    // GameList view style (Batocera, M26: the theme's views)
     let gamelist_style = OptionListComponent::<String>::new("GAMELIST VIEW STYLE", false);
-    let styles = ["automatic", "basic", "detailed", "video", "grid"];
-
-    for it in styles {
+    let styles = gui_theme_configuration::gamelist_view_styles(ext::current_theme().as_deref());
+    let view_preference = settings::get_string("GamelistViewStyle");
+    // Batocera: a style the theme lacks shows "automatic"
+    let found = styles.iter().any(|(value, _)| *value == view_preference);
+    for (i, (value, name)) in styles.iter().enumerate() {
         gamelist_style.borrow_mut().add(
-            it,
-            it.to_owned(),
-            settings::get_string("GamelistViewStyle") == it,
+            name,
+            value.clone(),
+            view_preference == *value || (!found && i == 0),
         );
     }
     s.add_with_label("GAMELIST VIEW STYLE", gamelist_style.clone());
+    let shown = gamelist_style.borrow().get_selected();
     s.add_save_func(move || {
         let mut need_reload = false;
         let selected = gamelist_style.borrow().get_selected();
+        // MiSTerStation: an untouched row keeps the setting (THEME
+        // CONFIGURATION's reset, opened from this menu, may have changed it)
+        if selected == shown {
+            return;
+        }
         if settings::get_string("GamelistViewStyle") != selected {
             need_reload = true;
         }
         settings::set_string("GamelistViewStyle", &selected);
         if need_reload {
-            view_controller::get().reload_all(false);
+            ext::reload_all(false);
         }
     });
 
@@ -550,8 +757,8 @@ fn open_ui_settings() {
             }
 
             //Display popup to inform user
-            let popup = GuiInfoPopup::new("Files sorted", 4000, 500, 500);
-            window::set_info_popup(Some(Rc::new(RefCell::new(popup))));
+            // (Batocera: a toast, stacked with the others)
+            window::display_notification_message("Files sorted", 4000);
         }
     });
 
@@ -625,15 +832,19 @@ fn open_ui_settings() {
         settings::set_bool("DisableKidStartMenu", disable_start.borrow().get_state());
     });
 
+    add_batocera_ui_settings(&mut s, &flags);
+
+    add_finalizer(&mut s, flags);
     window::push_gui(gui_component::make(s));
 }
 
 /// `openOtherSettings`.
 fn open_other_settings() {
     let mut s = GuiSettings::new("OTHER SETTINGS");
+    let flags = MenuFlagsRef::default();
 
-    // maximum vram
-    let max_vram = gui_component::make(SliderComponent::new(0.0, 1000.0, 10.0, "Mb"));
+    // maximum vram (Batocera, M15: 40 Mb at least)
+    let max_vram = gui_component::make(SliderComponent::new(40.0, 1000.0, 10.0, "Mb"));
     max_vram
         .borrow_mut()
         .set_value(settings::get_int("MaxVRAM") as f32);
@@ -764,6 +975,9 @@ fn open_other_settings() {
     s.add_with_label("SHOW FRAMERATE", framerate.clone());
     s.add_save_func(move || settings::set_bool("DrawFramerate", framerate.borrow().get_state()));
 
+    add_batocera_other_settings(&mut s, &flags);
+
+    add_finalizer(&mut s, flags);
     window::push_gui(gui_component::make(s));
 }
 
@@ -854,7 +1068,12 @@ fn make_quit_handler(
 /// `openQuitMenu`.
 fn open_quit_menu() {
     let mut s = GuiSettings::new("QUIT");
+    add_quit_rows(&mut s);
+    window::push_gui(gui_component::make(s));
+}
 
+/// The rows of `openQuitMenu`, shared with the QUICK ACCESS menu.
+fn add_quit_rows(s: &mut GuiSettings) {
     // command line switch
     let confirm_quit = settings::get_bool("ConfirmQuit");
 
@@ -881,7 +1100,8 @@ fn open_quit_menu() {
     make_quit_handler(&mut row, confirm_quit, "REALLY SHUTDOWN?", shutdown_sys_fx);
     row.add_element(medium_text("SHUTDOWN SYSTEM"), true, true);
     s.add_row(&row);
-    window::push_gui(gui_component::make(s));
+
+    add_fast_shutdown(s, confirm_quit);
 }
 
 /// `openScreensaverOptions`.
@@ -893,7 +1113,931 @@ fn open_screensaver_options() {
 
 /// `openCollectionSystemSettings`.
 fn open_collection_system_settings() {
+    // Batocera: not while a background scraper or hasher changes games
+    if menu_stubs::scraper_is_running() || hasher::is_running() {
+        window::push_gui(gui_component::make(GuiMsgBox::new(
+            "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING",
+        )));
+        return;
+    }
     window::push_gui(gui_component::make(GuiCollectionSystemsOptions::new()));
+}
+
+// Batocera additions ----------------------------------------------------------
+
+/// Adds the save function acting on `flags` (Batocera's `onFinalize`
+/// reading the menu variables): added last, it runs once every row saved,
+/// whether the menu closes with B, BACK or START. The flags are cleared
+/// once acted on (SCRAPE NOW saves before the menu closes).
+fn add_finalizer(s: &mut GuiSettings, flags: MenuFlagsRef) {
+    s.add_save_func(move || apply_flags(&flags));
+}
+
+/// Batocera's `onFinalize`: "REBOOT REQUIRED" (or quitting with
+/// `--exit-on-reboot-required`), then the games or the views reloaded.
+fn apply_flags(flags: &MenuFlags) {
+    let exit_reboot = flags.exit_reboot.take();
+    if flags.reboot.take() || exit_reboot {
+        ext::reboot_required(exit_reboot);
+    }
+    let reload_all = flags.reload_all.take();
+    if flags.reload_games.take() {
+        ext::reload_all_games(false);
+    } else if reload_all {
+        ext::reload_all(false);
+    }
+}
+
+/// An entry running a hook's action.
+fn action(func: MenuAction) -> Option<Rc<dyn Fn()>> {
+    Some(Rc::new(func))
+}
+
+/// Whether the MiSTer system menus are on (`mister::system::enabled`,
+/// feature `mister-system`).
+fn mister_system_enabled() -> bool {
+    #[cfg(any(feature = "mister-system", test))]
+    {
+        crate::app::mister::system::enabled()
+    }
+    #[cfg(not(any(feature = "mister-system", test)))]
+    {
+        false
+    }
+}
+
+/// Whether the main menu shows SYSTEM SETTINGS: the MiSTer system menus
+/// are on and one of their entries exists.
+fn has_system_settings() -> bool {
+    mister_system_enabled()
+        && (menu_stubs::system_information().is_some()
+            || menu_stubs::MISTER_SYSTEM_ENTRIES
+                .iter()
+                .any(|(_, hook)| hook().is_some()))
+}
+
+/// SYSTEM SETTINGS (MiSTer system menus): INFORMATION, then the entries
+/// of [`menu_stubs::MISTER_SYSTEM_ENTRIES`] that exist.
+fn open_system_settings() {
+    let mut s = GuiSettings::new("SYSTEM SETTINGS");
+    if let Some(func) = menu_stubs::system_information() {
+        s.add_entry("INFORMATION", true, action(func), false, false);
+    }
+    for (label, hook) in menu_stubs::MISTER_SYSTEM_ENTRIES {
+        if let Some(func) = hook() {
+            s.add_entry(label, true, action(func), false, false);
+        }
+    }
+    window::push_gui(gui_component::make(s));
+}
+
+/// `exitKidMode` (U1): the passkey box ("Basic", the only mode Batocera
+/// unlocks without the passkey, is not ported: U3).
+fn exit_kid_mode() {
+    window::push_gui(gui_component::make(GuiUnlockUiMode::new()));
+}
+
+/// Batocera's `ExitKidModeMsgBox`: a menu saying "ENTER THE CODE NOW TO
+/// UNLOCK" that listens for the UI mode passkey. B is part of the passkey,
+/// so only the BACK button closes it; once unlocked, every menu closes
+/// (the view controller then reloads in the full mode).
+pub struct GuiUnlockUiMode {
+    base: GuiComponentBase,
+    menu: Rc<RefCell<MenuComponent>>,
+}
+
+impl GuiUnlockUiMode {
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Self {
+        let mut gui = Self {
+            base: GuiComponentBase::new(),
+            menu: gui_component::make(MenuComponent::new("UNLOCK USER INTERFACE MODE")),
+        };
+        let id = gui.base.id();
+        {
+            let mut menu = gui.menu.borrow_mut();
+            let mut row = ComponentListRow::new();
+            row.add_element(medium_text("ENTER THE CODE NOW TO UNLOCK"), true, true);
+            menu.add_row(&row, false);
+            menu.add_button("BACK", "go back", move || window::remove_gui(id));
+        }
+        gui.base.add_child(gui.menu.clone());
+        gui.set_size(
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+        let menu_width = gui.menu.borrow().get_size().x;
+        gui.menu.borrow_mut().set_position(
+            (gui.base.size().x - menu_width) / 2.0,
+            renderer::get_screen_height() as f32 * 0.15,
+            0.0,
+        );
+        gui
+    }
+
+    /// `mMenu`.
+    pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
+        &self.menu
+    }
+}
+
+impl GuiComponent for GuiUnlockUiMode {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if ui_mode_controller::listen(config, input) {
+            window::defer(gui_settings::delete_guis_above_view_controller);
+            return true;
+        }
+        self.menu.borrow_mut().input(config, input)
+    }
+
+    fn get_help_style(&mut self) -> HelpStyle {
+        system_help_style()
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        self.menu.borrow_mut().get_help_prompts()
+    }
+}
+
+/// UI SETTINGS rows Batocera adds after ES's: language (T5), launch
+/// transition (M6), media while scrolling (M8), quick jump letter (M21),
+/// game options with the north button (M23), UI preloading (M16), then
+/// the display rows of later features.
+fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
+    // language
+    let language = system_conf::get(LANGUAGE_KEY);
+    let language = if language.is_empty() {
+        "en_US".to_owned()
+    } else {
+        language
+    };
+    let language_choice = OptionListComponent::<String>::new("LANGUAGE", false);
+    {
+        let mut list = language_choice.borrow_mut();
+        let mut found = false;
+        for (name, code, alias) in LANGUAGES {
+            let selected = language == *code || (!alias.is_empty() && language == *alias);
+            found |= selected;
+            list.add(name, (*code).to_owned(), selected);
+        }
+        if !found {
+            // a language set by hand stays selectable
+            list.add(&language, language.clone(), true);
+        }
+    }
+    s.add_with_label("LANGUAGE (REGION)", language_choice.clone());
+    let f = flags.clone();
+    s.add_save_func(move || {
+        let selected = language_choice.borrow().get_selected();
+        if selected != system_conf::get(LANGUAGE_KEY) && system_conf::set(LANGUAGE_KEY, &selected) {
+            // sorts, filters and theme `lang` filters follow the language
+            f.reload_all.set(true);
+        }
+    });
+
+    s.add_option_list(
+        "GAME LAUNCH TRANSITION",
+        "",
+        &[
+            ("auto", "auto"),
+            ("fade", "fade"),
+            ("fast fade", "fast fade"),
+            ("slide", "slide"),
+            ("fast slide", "fast slide"),
+            ("instant", "instant"),
+        ],
+        "GameTransitionStyle",
+        true,
+        None,
+    );
+    s.add_switch(
+        "GAME MEDIAS DURING FAST SCROLLING",
+        "",
+        "ScrollLoadMedias",
+        true,
+        None,
+    );
+    s.add_switch("QUICK JUMP LETTER", "", "QuickJumpLetter", true, None);
+    let f = flags.clone();
+    s.add_switch(
+        "ACCESS GAME OPTIONS WITH NORTH BUTTON",
+        "Switches to short-press North for Savestates & long-press South button for Game Options",
+        "GameOptionsAtNorth",
+        true,
+        Some(Rc::new(move || f.reload_all.set(true))),
+    );
+    s.add_switch(
+        "PRELOAD UI ELEMENTS ON BOOT",
+        "Reduces lag when entering gamelists from the system menu, increases boot time",
+        "PreloadUI",
+        true,
+        None,
+    );
+
+    menu_stubs::ui_display_rows(s, flags);
+}
+
+/// The system configuration key of the language (`Language` setting).
+const LANGUAGE_KEY: &str = "system.language";
+
+/// Batocera's LANGUAGE (REGION) list: native name, code, and the short
+/// code also selecting it. Right-to-left names are shown as stored (the
+/// port has no bidirectional text layout).
+const LANGUAGES: &[(&str, &str, &str)] = &[
+    ("العربية", "ar_YE", ""),
+    ("CATALÀ", "ca_ES", ""),
+    ("ČEŠTINA", "cs_CZ", ""),
+    ("CYMRAEG", "cy_GB", ""),
+    ("DEUTSCH", "de_DE", ""),
+    ("ΕΛΛΗΝΙΚΆ", "el_GR", ""),
+    ("ENGLISH (US)", "en_US", "en"),
+    ("ENGLISH (UK)", "en_GB", ""),
+    ("ESPAÑOL", "es_ES", "es"),
+    ("ESPAÑOL MEXICANO", "es_MX", ""),
+    ("EUSKARA", "eu_ES", ""),
+    ("SUOMI", "fi_FI", ""),
+    ("FRANÇAIS", "fr_FR", "fr"),
+    ("GALEGO", "gl_ES", ""),
+    ("עברית", "he_IL", ""),
+    ("HRVATSKI", "hu_HU", ""),
+    ("BAHASA INDONESIA", "id_ID", ""),
+    ("ITALIANO", "it_IT", ""),
+    ("日本語", "ja_JP", ""),
+    ("한국어", "ko_KR", "ko"),
+    ("NORSK BOKMÅL", "nb_NO", ""),
+    ("NEDERLANDS", "nl_NL", ""),
+    ("NORSK NYNORSK", "nn_NO", ""),
+    ("OCCITAN", "oc_FR", ""),
+    ("POLSKI", "pl_PL", ""),
+    ("PORTUGUÊS BRASILEIRO", "pt_BR", ""),
+    ("PORTUGUÊS", "pt_PT", ""),
+    ("ROMÂNĂ", "ro_RO", ""),
+    ("РУССКИЙ", "ru_RU", ""),
+    ("SLOVENČINA", "sk_SK", ""),
+    ("SVENSKA", "sv_SE", ""),
+    ("TÜRKÇE", "tr_TR", ""),
+    ("УКРАЇНСЬКА", "uk_UA", ""),
+    ("TIẾNG VIỆT", "vi_VN", ""),
+    ("简体中文", "zh_CN", ""),
+    ("正體中文", "zh_TW", ""),
+];
+
+/// OTHER SETTINGS rows Batocera adds after ES's (its FRONTEND DEVELOPER
+/// OPTIONS): video options (M9, M10), tools (startup game, M13, gamelist
+/// tools, D21, M14), user interface (M22) and optimizations (M17-M20),
+/// with the rows of later features.
+fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
+    s.add_group("VIDEO OPTIONS");
+
+    // VSync: applied by the renderer at startup
+    let f = flags.clone();
+    s.add_switch(
+        "VSYNC",
+        "",
+        "VSync",
+        true,
+        Some(Rc::new(move || f.reboot.set(true))),
+    );
+
+    // Antialiasing: GPU renderers only
+    if has_gpu_renderer() {
+        let anti_aliasing = OptionListComponent::<i32>::new("ANTI-ALIASING (MSAA)", false);
+        {
+            let current = settings::get_int("AntiAliasing");
+            let mut list = anti_aliasing.borrow_mut();
+            let found = matches!(current, 0 | 2 | 4);
+            list.add("DISABLED", 0, current == 0 || !found);
+            list.add("2X", 2, current == 2);
+            list.add("4X", 4, current == 4);
+        }
+        s.add_with_label("ANTI-ALIASING (MSAA)", anti_aliasing.clone());
+        let f = flags.clone();
+        s.add_save_func(move || {
+            let selected = anti_aliasing.borrow().get_selected();
+            if settings::get_int("AntiAliasing") != selected {
+                settings::set_int("AntiAliasing", selected);
+                f.reboot.set(true);
+            }
+        });
+    }
+
+    menu_stubs::video_options_rows(s, flags);
+
+    s.add_group("TOOLS");
+
+    // game at startup
+    let boot_game = system_conf::get(file_data::STARTUP_GAME_PATH_KEY);
+    if !boot_game.is_empty() {
+        let label = format!(
+            "{} [{}]",
+            file_system_util::get_stem(&boot_game),
+            file_system_util::get_stem(&file_system_util::get_parent(&boot_game))
+        );
+        let id = s.id();
+        s.add_with_description(
+            "STOP LAUNCHING THIS GAME AT STARTUP",
+            &label,
+            None,
+            Some(Rc::new(move || {
+                file_data::clear_startup_game();
+                settings::save_file();
+                gui_settings::delete_gui(id);
+            })),
+            false,
+            false,
+        );
+    }
+
+    menu_stubs::web_api_rows(s, flags);
+
+    // log level
+    s.add_option_list(
+        "LOG LEVEL",
+        "",
+        &[
+            ("default", ""),
+            ("disabled", "disabled"),
+            ("warning", "warning"),
+            ("error", "error"),
+            ("debug", "debug"),
+        ],
+        "LogLevel",
+        true,
+        Some(Rc::new(apply_log_level)),
+    );
+
+    s.add_entry(
+        "UPDATE GAMELISTS",
+        false,
+        Some(Rc::new(|| update_game_lists(true))),
+        false,
+        false,
+    );
+    s.add_with_description(
+        "CLEAN GAMELISTS & REMOVE UNUSED MEDIA",
+        "Remove unused entries, and clean references to missing medias.",
+        None,
+        Some(Rc::new(|| confirm("ARE YOU SURE?", clean_gamelists))),
+        false,
+        false,
+    );
+    s.add_with_description(
+        "RESET GAMELISTS USAGE DATA",
+        "Reset values of GameTime, PlayCount and LastPlayed metadata.",
+        None,
+        Some(Rc::new(|| {
+            confirm("ARE YOU SURE?", reset_gamelists_usage_data);
+        })),
+        false,
+        false,
+    );
+    s.add_with_description(
+        "RESET FILE EXTENSIONS",
+        "Reset customized file extensions filters to default.",
+        None,
+        Some(Rc::new(reset_file_extensions)),
+        false,
+        false,
+    );
+    s.add_entry(
+        "REDETECT ALL GAMES' LANG/REGION",
+        false,
+        Some(Rc::new(redetect_all_languages_and_regions)),
+        false,
+        false,
+    );
+    if let Some(func) = menu_stubs::find_achievement_games() {
+        s.add_entry(
+            "FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS",
+            false,
+            action(func),
+            false,
+            false,
+        );
+    }
+    s.add_entry(
+        "CLEAR CACHES",
+        true,
+        Some(Rc::new(clear_caches)),
+        false,
+        false,
+    );
+    menu_stubs::scripting_rows(s, flags);
+
+    s.add_group("USER INTERFACE");
+
+    // MiSTer releases the framebuffer to the core instead
+    if !crate::app::mister::framebuffer::is_mister() {
+        s.add_switch(
+            "HIDE EMULATIONSTATION WHEN RUNNING A GAME",
+            "",
+            "HideWindow",
+            true,
+            None,
+        );
+    }
+    menu_stubs::input_options_rows(s, flags);
+    menu_stubs::screensaver_video_rows(s, flags);
+    menu_stubs::save_states_rows(s, flags);
+
+    s.add_group("OPTIMIZATIONS");
+
+    s.add_switch(
+        "PRELOAD METADATA MEDIA ON BOOT",
+        "Reduces lag when scrolling through a fully scraped gamelist, increases boot time",
+        "PreloadMedias",
+        true,
+        None,
+    );
+
+    // directory depth to index
+    let cur_depth = settings::get_int("IndexDirectoryDepth");
+    let dir_depth = OptionListComponent::<i32>::new("DIRECTORY DEPTH TO INDEX", false);
+    {
+        let mut list = dir_depth.borrow_mut();
+        list.add("UNLIMITED", 0, cur_depth <= 0);
+        for i in 1..=10 {
+            list.add(&i.to_string(), i, cur_depth == i);
+        }
+        if cur_depth > 10 {
+            list.add(&cur_depth.to_string(), cur_depth, true);
+        }
+    }
+    s.add_with_description(
+        "DIRECTORY DEPTH TO INDEX",
+        "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files.",
+        Some(dir_depth.clone()),
+        None,
+        false,
+        false,
+    );
+    let f = flags.clone();
+    s.add_save_func(move || {
+        let selected = dir_depth.borrow().get_selected();
+        if settings::get_int("IndexDirectoryDepth") != selected {
+            settings::set_int("IndexDirectoryDepth", selected);
+            f.reload_games.set(true);
+        }
+    });
+
+    s.add_switch("THREADED LOADING", "", "ThreadedLoading", true, None);
+    s.add_switch("ASYNC IMAGE LOADING", "", "AsyncImages", true, None);
+    s.add_switch("OPTIMIZE IMAGES VRAM USE", "", "OptimizeVRAM", true, None);
+    s.add_switch("OPTIMIZE VIDEO VRAM USAGE", "", "OptimizeVideo", true, None);
+    s.add_switch(
+        "USE FILESYSTEM CACHE",
+        "",
+        "UseFileCache",
+        true,
+        Some(Rc::new(|| {
+            // FileSystemCache::reset
+            file_system_util::reset_exists_cache();
+            file_system_util::reset_directory_cache();
+        })),
+    );
+}
+
+/// Whether this build renders with a GPU (OpenGL or Vulkan), where
+/// multisampling applies.
+fn has_gpu_renderer() -> bool {
+    cfg!(any(
+        feature = "gl",
+        feature = "gl14",
+        feature = "gles1",
+        feature = "vulkan"
+    )) && settings::get_string("Renderer") != "software"
+}
+
+/// Batocera's `Log::init` level (M13): `--debug` wins, then `LogLevel`
+/// (`disabled` turns logging off); "default" is ES's level.
+fn apply_log_level() {
+    if settings::get_bool("Debug") {
+        es_log::set_reporting_level(LogLevel::Debug);
+        return;
+    }
+    match settings::get_string("LogLevel").as_str() {
+        "debug" => es_log::set_reporting_level(LogLevel::Debug),
+        "warning" => es_log::set_reporting_level(LogLevel::Warning),
+        "error" => es_log::set_reporting_level(LogLevel::Error),
+        "disabled" => {
+            es_log::set_reporting_level(LogLevel::Error);
+            log::set_max_level(log::LevelFilter::Off);
+        }
+        _ => es_log::set_reporting_level(LogLevel::Info),
+    }
+}
+
+/// A YES / NO box running `func` on YES.
+fn confirm(question: &str, func: fn()) {
+    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+        question,
+        "YES",
+        Some(Rc::new(func)),
+        "NO",
+        None,
+        "",
+        None,
+    )));
+}
+
+/// `GuiMenu::updateGameLists(window, confirm)`: refused while the
+/// background scraper or hasher runs (each offers to stop), then (after
+/// "REALLY UPDATE GAMELISTS?") the `update-gamelists` event and every
+/// game reloaded from disk, the gamelists checked against the files.
+/// Also for the collection menus (Batocera's UPDATE GAMELISTS there).
+pub fn update_game_lists(confirm_first: bool) {
+    if menu_stubs::scraper_is_running() {
+        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+            "SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?",
+            "YES",
+            Some(Rc::new(menu_stubs::stop_scraper)),
+            "NO",
+            None,
+            "",
+            None,
+        )));
+        return;
+    }
+
+    if hasher::is_running() {
+        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+            "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?",
+            "YES",
+            Some(Rc::new(hasher::stop)),
+            "NO",
+            None,
+            "",
+            None,
+        )));
+        return;
+    }
+
+    if !confirm_first {
+        ext::reload_all_games(true);
+        return;
+    }
+
+    confirm("REALLY UPDATE GAMELISTS?", || {
+        scripting::fire_event("update-gamelists", &[]);
+        ext::reload_all_games(true);
+    });
+}
+
+/// The game systems the gamelist tools work on (collections and non-game
+/// systems have no gamelist of their own).
+fn game_systems() -> Vec<system_data::SystemDataRef> {
+    system_data::system_vector()
+        .into_iter()
+        .filter(|s| s.is_game_system() && !s.is_collection())
+        .collect()
+}
+
+/// CLEAN GAMELISTS & REMOVE UNUSED MEDIA (after "ARE YOU SURE?"): each
+/// system cleaned under a "Cleaning: <system>" progress screen.
+fn clean_gamelists() {
+    let systems = game_systems();
+    let count = systems.len();
+    for (idx, system) in systems.iter().enumerate() {
+        ext::progress(
+            &format!("Cleaning: {}", system.get_full_name()),
+            idx as f32 / count as f32,
+        );
+        let result = gamelist::cleanup_gamelist(system);
+        debug!("Cleaned gamelist of {}: {result:?}", system.get_name());
+    }
+    ext::close_progress();
+}
+
+/// RESET GAMELISTS USAGE DATA (after "ARE YOU SURE?"): each system under
+/// a progress screen, then the games reloaded.
+fn reset_gamelists_usage_data() {
+    let systems = game_systems();
+    let count = systems.len();
+    for (idx, system) in systems.iter().enumerate() {
+        ext::progress(
+            &format!("Cleaning: {}", system.get_full_name()),
+            idx as f32 / count as f32,
+        );
+        gamelist::reset_gamelist_usage_data(system);
+    }
+    ext::close_progress();
+    ext::reload_all_games(false);
+}
+
+/// RESET FILE EXTENSIONS: forgets every system's hidden extensions
+/// (`<system>.HiddenExt`, D24), then reloads the games.
+fn reset_file_extensions() {
+    for system in system_data::system_vector() {
+        settings::set_string_unless_default(&format!("{}.HiddenExt", system.get_name()), "", "");
+    }
+    settings::save_file();
+    ext::reload_all_games(false);
+}
+
+/// REDETECT ALL GAMES' LANG/REGION: a "PLEASE WAIT" popup while every
+/// game's language and region are detected again from its file name and
+/// saved. The games live on the UI thread: the popup's background call
+/// hands the systems one by one to the UI thread, which redetects one
+/// system per frame while the popup animates.
+fn redetect_all_languages_and_regions() {
+    let count = system_data::system_vector().len();
+    let ui = window::ui_thread();
+    let loading = GuiLoading::<usize>::new(
+        "PLEASE WAIT",
+        move |_handler: &dyn GuiLoadingHandler| {
+            let mut changed = 0;
+            for i in 0..count {
+                let (tx, rx) = mpsc::channel();
+                ui.post(move || {
+                    let n = system_data::system_vector().get(i).map_or(0, |system| {
+                        gamelist::redetect_languages_and_regions(system, |game| {
+                            game.detect_language_and_region(true);
+                        })
+                    });
+                    let _ = tx.send(n);
+                });
+                match rx.recv() {
+                    Ok(n) => changed += n,
+                    // the UI thread is gone
+                    Err(_) => break,
+                }
+            }
+            changed
+        },
+        Some(Box::new(|changed: usize| {
+            debug!("Language and region redetected for {changed} games");
+        })),
+    );
+    window::push_gui(gui_component::make(loading));
+}
+
+/// CLEAR CACHES (M14): empties the `tmp` and `pdftmp` folders of the
+/// configuration folder (Batocera's temporary and PDF folders), then
+/// reloads the games.
+fn clear_caches() {
+    let root = crate::core::paths::get().user_emulation_station.clone();
+    delete_directory_files(&format!("{root}/tmp"));
+    delete_directory_files(&format!("{root}/pdftmp"));
+    ext::reload_all_games(false);
+}
+
+/// `deleteDirectoryFiles(path)`: removes what `path` holds, keeping the
+/// folder. Symbolic links are removed, not followed.
+fn delete_directory_files(path: &str) {
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        let is_dir = std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir());
+        let result = if is_dir {
+            std::fs::remove_dir_all(&p)
+        } else {
+            std::fs::remove_file(&p)
+        };
+        if let Err(e) = result {
+            warn!("Cannot remove {}: {e}", p.display());
+        }
+    }
+}
+
+/// LAUNCH THIS GAME AT STARTUP (Batocera's game configuration menu, E10):
+/// a switch for `game`, saved (settings file included) when the menu
+/// closes. For the game option menus.
+pub fn add_startup_game_switch(s: &mut GuiSettings, game: &FileDataRef) {
+    let switch = gui_component::make(SwitchComponent::new(false));
+    switch.borrow_mut().set_state(game.is_startup_game());
+    s.add_with_label("LAUNCH THIS GAME AT STARTUP", switch.clone());
+    let game = game.clone();
+    s.add_save_func(move || {
+        let state = switch.borrow().get_state();
+        if state != game.is_startup_game() {
+            game.set_startup_game(state);
+            settings::save_file();
+        }
+    });
+}
+
+/// FAST SHUTDOWN SYSTEM (M5): shuts down without saving the gamelists.
+fn add_fast_shutdown(s: &mut GuiSettings, confirm_quit: bool) {
+    let func: Rc<dyn Fn()> = if confirm_quit {
+        Rc::new(|| {
+            confirm(
+                "REALLY SHUTDOWN WITHOUT SAVING METADATA?",
+                fast_shutdown_sys_fx,
+            );
+        })
+    } else {
+        Rc::new(fast_shutdown_sys_fx)
+    };
+    s.add_with_description(
+        "FAST SHUTDOWN SYSTEM",
+        "Shutdown without saving metadata.",
+        None,
+        Some(func),
+        false,
+        false,
+    );
+}
+
+/// Batocera's `QuitMode::FAST_SHUTDOWN`: the exit skips the gamelists
+/// (`IgnoreGamelist`, never saved, read by the exit's gamelist saves),
+/// then shuts down like SHUTDOWN SYSTEM.
+fn fast_shutdown_sys_fx() {
+    settings::set_bool("IgnoreGamelist", true);
+    shutdown_sys_fx();
+}
+
+/// `GuiMenu::openQuitMenu_static(window, quickAccessMenu = true)` (M4):
+/// the QUICK ACCESS menu SELECT opens on the system view (and SELECT
+/// closes): the quick entries (music, screensaver, manual), then the quit
+/// entries, centered on the screen.
+pub fn open_quick_access_menu() {
+    let mut s = GuiSettings::new("QUICK ACCESS");
+    s.set_close_button("select");
+    let id = s.id();
+
+    s.add_group("QUICK ACCESS");
+    menu_stubs::quick_access_music_rows(&mut s, Rc::new(move || gui_settings::delete_gui(id)));
+    s.add_entry(
+        "LAUNCH SCREENSAVER",
+        false,
+        Some(Rc::new(move || {
+            gui_settings::delete_gui(id);
+            window::defer(|| window::start_screen_saver(None));
+        })),
+        true,
+        false,
+    );
+    if let Some(func) = menu_stubs::user_manual() {
+        s.add_entry(
+            "VIEW USER MANUAL",
+            false,
+            Some(Rc::new(move || {
+                func();
+                gui_settings::delete_gui(id);
+            })),
+            false,
+            false,
+        );
+    }
+
+    s.add_group("QUIT");
+    add_quit_rows(&mut s);
+
+    let menu = s.menu().clone();
+    let size = menu.borrow().get_size();
+    menu.borrow_mut().set_position(
+        (renderer::get_screen_width() as f32 - size.x) / 2.0,
+        (renderer::get_screen_height() as f32 - size.y) / 2.0,
+        0.0,
+    );
+    window::push_gui(gui_component::make(s));
+}
+
+/// What the menus call on the view controller, the collection manager,
+/// the mixer and the window. Unit tests run without a view controller or
+/// mixer: they record the calls instead (`ext::take_log`).
+#[cfg(not(test))]
+pub(crate) mod ext {
+    use std::rc::Rc;
+
+    use crate::app::collection_system_manager;
+    use crate::app::system_data::{self, SystemDataRef};
+    use crate::app::views::view_controller::{self, ViewMode};
+    use crate::app::volume_control;
+    use crate::core::theme_data::ThemeData;
+    use crate::core::window;
+
+    /// `ViewController::get()->reloadAll(window)`.
+    pub fn reload_all(theme_changed: bool) {
+        view_controller::get().reload_all(theme_changed);
+    }
+
+    /// `ViewController::reloadAllGames(window, false, updateGameLists)`:
+    /// the systems and games read again from disk (with
+    /// `update_gamelists`, under a `gamelist::UpdateGamelists` guard).
+    /// That entry point belongs to the view controller (wave 2b); until it
+    /// exists, the views are rebuilt from the games in memory.
+    pub fn reload_all_games(update_gamelists: bool) {
+        let _ = update_gamelists;
+        view_controller::get().reload_all(false);
+    }
+
+    /// `CollectionSystemManager::get()->updateSystemsList()`.
+    pub fn update_systems_list() {
+        collection_system_manager::update_systems_list();
+    }
+
+    /// `ViewController::get()->reloadGameListView(system)` with its theme.
+    pub fn reload_game_list_view(system: &SystemDataRef) {
+        view_controller::get().reload_game_list_view_for(system, true);
+    }
+
+    /// `VolumeControl::getInstance()->setVolume(volume)`.
+    pub fn set_volume(volume: i32) {
+        volume_control::set_volume(volume);
+    }
+
+    /// `window::reboot_required`.
+    pub fn reboot_required(exit_reboot: bool) {
+        window::reboot_required(exit_reboot);
+    }
+
+    /// `renderSplashScreen(text, percent)`: a progress screen drawn now.
+    pub fn progress(text: &str, percent: f32) {
+        window::render_loading_screen(text, percent, 255);
+    }
+
+    /// `closeSplashScreen`.
+    pub fn close_progress() {
+        window::close_splash_screen();
+    }
+
+    /// `ViewController::get()->getState().getSystem()`: the system shown,
+    /// else the first one.
+    pub fn current_system() -> Option<SystemDataRef> {
+        let state = view_controller::get().get_state();
+        if matches!(state.viewing, ViewMode::GameList | ViewMode::SystemSelect) {
+            Some(state.get_system())
+        } else {
+            system_data::system_vector().first().cloned()
+        }
+    }
+
+    /// The current system's theme.
+    pub fn current_theme() -> Option<Rc<ThemeData>> {
+        current_system().map(|s| s.get_theme())
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod ext {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use crate::app::system_data::{self, SystemDataRef};
+    use crate::core::theme_data::ThemeData;
+
+    thread_local! {
+        static LOG: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn log(line: String) {
+        LOG.with(|l| l.borrow_mut().push(line));
+    }
+
+    /// The calls recorded since the last call.
+    pub fn take_log() -> Vec<String> {
+        LOG.with(|l| std::mem::take(&mut *l.borrow_mut()))
+    }
+
+    pub fn reload_all(theme_changed: bool) {
+        log(format!("reload all {theme_changed}"));
+    }
+
+    pub fn reload_all_games(update_gamelists: bool) {
+        log(format!("reload games {update_gamelists}"));
+    }
+
+    pub fn update_systems_list() {
+        log("update systems list".to_owned());
+    }
+
+    pub fn reload_game_list_view(system: &SystemDataRef) {
+        log(format!("reload view {}", system.get_name()));
+    }
+
+    pub fn set_volume(volume: i32) {
+        log(format!("volume {volume}"));
+    }
+
+    pub fn reboot_required(exit_reboot: bool) {
+        log(format!("reboot required {exit_reboot}"));
+    }
+
+    pub fn progress(text: &str, percent: f32) {
+        log(format!("progress {text} {percent}"));
+    }
+
+    pub fn close_progress() {
+        log("close progress".to_owned());
+    }
+
+    pub fn current_system() -> Option<SystemDataRef> {
+        system_data::system_vector().first().cloned()
+    }
+
+    pub fn current_theme() -> Option<Rc<ThemeData>> {
+        current_system().map(|s| s.get_theme())
+    }
 }
 
 impl GuiComponent for GuiMenu {
@@ -945,6 +2089,9 @@ impl GuiComponent for GuiMenu {
 }
 
 #[cfg(test)]
+mod batocera_tests;
+
+#[cfg(test)]
 pub(crate) mod tests {
     use std::cell::RefCell;
 
@@ -960,12 +2107,12 @@ pub(crate) mod tests {
         pub(crate) static QUIT_REQUESTS: RefCell<Vec<QuitMode>> = const { RefCell::new(Vec::new()) };
     }
 
-    fn take_quit_requests() -> Vec<QuitMode> {
+    pub(crate) fn take_quit_requests() -> Vec<QuitMode> {
         QUIT_REQUESTS.with(|q| std::mem::take(&mut *q.borrow_mut()))
     }
 
     /// Sets the settings the menus read to ES's defaults.
-    fn set_defaults() {
+    pub(crate) fn set_defaults() {
         settings::set_string("UIMode", "Full");
         settings::set_bool("ForceKiosk", false);
         settings::set_bool("ForceKid", false);
@@ -994,22 +2141,140 @@ pub(crate) mod tests {
         }
     }
 
-    fn push_menu() {
+    pub(crate) fn push_menu() {
         window::push_gui(gui_component::make(GuiMenu::new()));
         window::flush_deferred();
     }
 
     /// Takes the top GUI off the stack without dropping it (its save
     /// functions would set the system volume).
-    fn take_without_saving() {
+    pub(crate) fn take_without_saving() {
         let top = top();
         window::remove_gui(top.borrow().id());
         window::flush_deferred();
         std::mem::forget(top);
     }
 
-    fn top_settings_labels() -> Vec<String> {
-        with_top(|s: &GuiSettings| labels(s.menu()))
+    pub(crate) fn top_settings_labels() -> Vec<String> {
+        with_top(|s: &GuiSettings| all_labels(s.menu()))
+    }
+
+    /// The labels of `menu`'s rows, description rows included.
+    pub(crate) fn all_labels(menu: &Rc<RefCell<MenuComponent>>) -> Vec<String> {
+        use crate::core::components::multi_line_menu_entry::MultiLineMenuEntry;
+        let m = menu.borrow();
+        let list = m.list().borrow();
+        (0..list.size() as usize)
+            .map(|i| {
+                let c = list.ilist().entries[i].data.elements[0].component.clone();
+                let c = c.borrow();
+                if let Some(t) = c.as_any().downcast_ref::<TextComponent>() {
+                    t.text().to_owned()
+                } else if let Some(e) = c.as_any().downcast_ref::<MultiLineMenuEntry>() {
+                    e.get_text().to_owned()
+                } else {
+                    String::new()
+                }
+            })
+            .collect()
+    }
+
+    /// The main menu entries in the full UI: ES's, and those of the hooks
+    /// filled in.
+    pub(crate) fn main_entries_full() -> Vec<&'static str> {
+        let mut v = Vec::new();
+        if menu_stubs::retro_achievements().is_some() {
+            v.push("RETROACHIEVEMENTS");
+        }
+        v.extend(["SCRAPER", "SOUND SETTINGS", "UI SETTINGS"]);
+        if menu_stubs::game_settings().is_some() {
+            v.push("GAME SETTINGS");
+        }
+        v.extend([
+            "GAME COLLECTION SETTINGS",
+            "OTHER SETTINGS",
+            "CONFIGURE INPUT",
+        ]);
+        if menu_stubs::controllers_settings().is_some() {
+            v.push("CONTROLLER SETTINGS");
+        }
+        if menu_stubs::updates_and_downloads().is_some() {
+            v.push("UPDATES & DOWNLOADS");
+        }
+        if has_system_settings() {
+            v.push("SYSTEM SETTINGS");
+        }
+        v.push("QUIT");
+        v
+    }
+
+    /// The main menu entries in the Kid and Kiosk modes.
+    pub(crate) fn main_entries_restricted() -> Vec<&'static str> {
+        let mut v = Vec::new();
+        if menu_stubs::retro_achievements().is_some() {
+            v.push("RETROACHIEVEMENTS");
+        }
+        v.push("SOUND SETTINGS");
+        if menu_stubs::system_information().is_some() {
+            v.push("INFORMATION");
+        }
+        v.extend(["UNLOCK USER INTERFACE MODE", "QUIT"]);
+        v
+    }
+
+    /// Checks that `actual` starts with ES's rows, followed by the rows
+    /// Batocera adds in this order (the row hooks of later features may
+    /// add rows between them).
+    pub(crate) fn assert_rows(actual: &[String], es: &[&str], batocera: &[&str]) {
+        assert!(
+            actual.len() >= es.len() && actual[..es.len()] == *es,
+            "{actual:?} does not start with {es:?}"
+        );
+        let mut rest = actual[es.len()..].iter();
+        for row in batocera {
+            assert!(
+                rest.any(|r| r == row),
+                "{row} missing or out of order in {actual:?}"
+            );
+        }
+    }
+
+    /// The rows Batocera adds to OTHER SETTINGS (no startup game).
+    pub(crate) fn batocera_other_settings() -> Vec<&'static str> {
+        let mut v = vec!["VSYNC"];
+        if has_gpu_renderer() {
+            v.push("ANTI-ALIASING (MSAA)");
+        }
+        v.extend([
+            "LOG LEVEL",
+            "UPDATE GAMELISTS",
+            "CLEAN GAMELISTS & REMOVE UNUSED MEDIA",
+            "RESET GAMELISTS USAGE DATA",
+            "RESET FILE EXTENSIONS",
+            "REDETECT ALL GAMES' LANG/REGION",
+            "CLEAR CACHES",
+        ]);
+        if !crate::app::mister::framebuffer::is_mister() {
+            v.push("HIDE EMULATIONSTATION WHEN RUNNING A GAME");
+        }
+        v.extend([
+            "PRELOAD METADATA MEDIA ON BOOT",
+            "DIRECTORY DEPTH TO INDEX",
+            "THREADED LOADING",
+            "ASYNC IMAGE LOADING",
+            "OPTIMIZE IMAGES VRAM USE",
+            "OPTIMIZE VIDEO VRAM USAGE",
+            "USE FILESYSTEM CACHE",
+        ]);
+        v
+    }
+
+    /// The row of a main menu entry in the full UI.
+    pub(crate) fn row_of(label: &str) -> usize {
+        main_entries_full()
+            .iter()
+            .position(|l| *l == label)
+            .unwrap()
     }
 
     #[test]
@@ -1018,18 +2283,7 @@ pub(crate) mod tests {
         set_defaults();
         let mut menu = GuiMenu::new();
         assert_eq!(menu.menu().borrow().title().borrow().text(), "MAIN MENU");
-        assert_eq!(
-            labels(menu.menu()),
-            [
-                "SCRAPER",
-                "SOUND SETTINGS",
-                "UI SETTINGS",
-                "GAME COLLECTION SETTINGS",
-                "OTHER SETTINGS",
-                "CONFIGURE INPUT",
-                "QUIT",
-            ]
-        );
+        assert_eq!(labels(menu.menu()), main_entries_full());
         {
             let m = menu.menu().borrow();
             let list = m.list().borrow();
@@ -1098,7 +2352,9 @@ pub(crate) mod tests {
         set_defaults();
         settings::set_string("UIMode", "Kid");
         let menu = GuiMenu::new();
-        assert_eq!(labels(menu.menu()), ["SOUND SETTINGS", "QUIT"]);
+        // Batocera (M3, U1): UNLOCK USER INTERFACE MODE, INFORMATION when
+        // it exists
+        assert_eq!(labels(menu.menu()), main_entries_restricted());
         settings::set_string("UIMode", "Full");
     }
 
@@ -1108,7 +2364,7 @@ pub(crate) mod tests {
         set_defaults();
         settings::set_bool("ForceKiosk", true);
         let menu = GuiMenu::new();
-        assert_eq!(labels(menu.menu()), ["SOUND SETTINGS", "QUIT"]);
+        assert_eq!(labels(menu.menu()), main_entries_restricted());
         settings::set_bool("ForceKiosk", false);
     }
 
@@ -1143,10 +2399,9 @@ pub(crate) mod tests {
             );
             assert!(switch_state(s.menu(), 1));
         });
-        assert_eq!(
-            top_settings_labels(),
-            ["SCRAPE FROM", "SCRAPE RATINGS", "SCRAPE NOW"]
-        );
+        let rows = top_settings_labels();
+        assert_rows(&rows, &["SCRAPE FROM", "SCRAPE RATINGS"], &["SCRAPE NOW"]);
+        assert_eq!(rows.last().unwrap(), "SCRAPE NOW");
 
         // TheGamesDB -> ScreenScraper, ratings off, back
         env.press(KEY_LEFT);
@@ -1176,7 +2431,7 @@ pub(crate) mod tests {
         if cfg!(feature = "omxplayer") {
             expected.push("OMX PLAYER AUDIO DEVICE");
         }
-        assert_eq!(top_settings_labels(), expected);
+        assert_rows(&top_settings_labels(), &expected, &[]);
         if cfg!(target_os = "linux") {
             with_top(|s: &GuiSettings| {
                 // the current card is appended when it is not a known one
@@ -1221,7 +2476,7 @@ pub(crate) mod tests {
         // restricted UI: the volume only
         settings::set_bool("ForceKiosk", true);
         open_sound_settings();
-        assert_eq!(top_settings_labels(), ["SYSTEM VOLUME"]);
+        assert_rows(&top_settings_labels(), &["SYSTEM VOLUME"], &[]);
         take_without_saving();
         set_defaults();
     }
@@ -1240,7 +2495,7 @@ pub(crate) mod tests {
         settings::set_string("StartupSystem", "snes");
 
         push_menu();
-        go_to_row(&env, 2);
+        go_to_row(&env, row_of("UI SETTINGS"));
         env.press(KEY_A);
         let mut expected = vec![
             "UI MODE",
@@ -1262,7 +2517,18 @@ pub(crate) mod tests {
             "ENABLE FILTERS",
             "DISABLE START MENU IN KID MODE",
         ]);
-        assert_eq!(top_settings_labels(), expected);
+        assert_rows(
+            &top_settings_labels(),
+            &expected,
+            &[
+                "LANGUAGE (REGION)",
+                "GAME LAUNCH TRANSITION",
+                "GAME MEDIAS DURING FAST SCROLLING",
+                "QUICK JUMP LETTER",
+                "ACCESS GAME OPTIONS WITH NORTH BUTTON",
+                "PRELOAD UI ELEMENTS ON BOOT",
+            ],
+        );
         with_top(|s: &GuiSettings| {
             let m = s.menu();
             assert_eq!(m.borrow().title().borrow().text(), "UI SETTINGS");
@@ -1276,7 +2542,9 @@ pub(crate) mod tests {
             assert_eq!(
                 options::<String>(m, 4),
                 (
-                    vec!["fade".to_owned(), "slide".to_owned(), "instant".to_owned()],
+                    ["fade", "slide", "instant", "fade & slide", "auto"]
+                        .map(str::to_owned)
+                        .to_vec(),
                     vec!["fade".to_owned()]
                 )
             );
@@ -1368,7 +2636,7 @@ pub(crate) mod tests {
         let env = Env::new();
         set_defaults();
         push_menu();
-        go_to_row(&env, 2);
+        go_to_row(&env, row_of("UI SETTINGS"));
         env.press(KEY_A);
         // UI MODE: Full -> Kiosk -> Kid
         env.press(KEY_RIGHT);
@@ -1405,7 +2673,7 @@ pub(crate) mod tests {
         let env = Env::new();
         set_defaults();
         push_menu();
-        go_to_row(&env, 2);
+        go_to_row(&env, row_of("UI SETTINGS"));
         env.press(KEY_A);
         env.press(KEY_RIGHT);
         // ES quirk: the box pushed by the save function is deleted by the
@@ -1421,7 +2689,7 @@ pub(crate) mod tests {
         let env = Env::new();
         set_defaults();
         push_menu();
-        go_to_row(&env, 4);
+        go_to_row(&env, row_of("OTHER SETTINGS"));
         env.press(KEY_A);
         let mut expected = vec![
             "VRAM LIMIT",
@@ -1436,7 +2704,12 @@ pub(crate) mod tests {
             expected.push("USE OMX PLAYER (HW ACCELERATED)");
         }
         expected.extend(["INDEX FILES DURING SCREENSAVER", "SHOW FRAMERATE"]);
-        assert_eq!(top_settings_labels(), expected);
+        let framerate = expected.len() - 1;
+        assert_rows(
+            &top_settings_labels(),
+            &expected,
+            &batocera_other_settings(),
+        );
         with_top(|s: &GuiSettings| {
             let m = s.menu();
             assert_eq!(m.borrow().title().borrow().text(), "OTHER SETTINGS");
@@ -1462,7 +2735,7 @@ pub(crate) mod tests {
         env.press(KEY_RIGHT);
         go_to_row(&env, 2);
         env.press(KEY_RIGHT);
-        go_to_row(&env, expected.len() - 3);
+        go_to_row(&env, framerate - 2);
         env.press(KEY_A);
         env.press(KEY_B);
         assert_eq!(settings::get_int("MaxVRAM"), 110);
@@ -1480,7 +2753,7 @@ pub(crate) mod tests {
         let env = Env::new();
         set_defaults();
         push_menu();
-        go_to_row(&env, 5);
+        go_to_row(&env, row_of("CONFIGURE INPUT"));
         env.press(KEY_A);
         assert!(top_is::<GuiMsgBox>());
         with_top(|m: &GuiMsgBox| {
@@ -1506,7 +2779,7 @@ pub(crate) mod tests {
         set_defaults();
         take_quit_requests();
         push_menu();
-        go_to_row(&env, 6);
+        go_to_row(&env, row_of("QUIT"));
         env.press(KEY_A);
         assert_eq!(
             top_settings_labels(),
@@ -1515,6 +2788,7 @@ pub(crate) mod tests {
                 "QUIT EMULATIONSTATION",
                 "RESTART SYSTEM",
                 "SHUTDOWN SYSTEM",
+                "FAST SHUTDOWN SYSTEM",
             ]
         );
         with_top(|s: &GuiSettings| {
@@ -1559,7 +2833,8 @@ pub(crate) mod tests {
             [
                 "RESTART EMULATIONSTATION",
                 "RESTART SYSTEM",
-                "SHUTDOWN SYSTEM"
+                "SHUTDOWN SYSTEM",
+                "FAST SHUTDOWN SYSTEM"
             ]
         );
         env.press(KEY_A);
@@ -1573,9 +2848,12 @@ pub(crate) mod tests {
         // restricted UI: no EmulationStation entries
         settings::set_bool("ForceKiosk", true);
         let menu = GuiMenu::new();
-        assert_eq!(labels(menu.menu()), ["SOUND SETTINGS", "QUIT"]);
+        assert_eq!(labels(menu.menu()), main_entries_restricted());
         open_quit_menu();
-        assert_eq!(top_settings_labels(), ["RESTART SYSTEM", "SHUTDOWN SYSTEM"]);
+        assert_eq!(
+            top_settings_labels(),
+            ["RESTART SYSTEM", "SHUTDOWN SYSTEM", "FAST SHUTDOWN SYSTEM"]
+        );
         set_defaults();
     }
 }

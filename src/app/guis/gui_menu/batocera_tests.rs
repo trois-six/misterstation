@@ -1,0 +1,458 @@
+//! Characterization of the main menu's Batocera additions.
+
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use super::super::gui_loading::GuiLoading;
+use super::super::gui_settings::test_util::*;
+use super::tests::*;
+use super::*;
+use crate::app::system_data::{SystemData, SystemDataRef, SystemEnvironmentData};
+use crate::core::backend::keycodes::SDLK_UP as KEY_UP;
+use crate::core::components::i_list::IListComponent;
+
+/// A game system scanning `<home>/roms/<name>`, where `files` are
+/// created, added to the system list.
+fn game_system(env: &Env, name: &str, files: &[&str]) -> SystemDataRef {
+    let start = env.home.path().join("roms").join(name);
+    std::fs::create_dir_all(&start).unwrap();
+    for f in files {
+        std::fs::write(start.join(f), "").unwrap();
+    }
+    let env_data = Rc::new(SystemEnvironmentData {
+        start_path: start.to_str().unwrap().to_owned(),
+        search_extensions: vec![".nes".to_owned()],
+        ..SystemEnvironmentData::default()
+    });
+    let system = SystemData::new(name, &name.to_uppercase(), env_data, name, false);
+    system_data::with_system_vector(|v| v.push(system.clone()));
+    system
+}
+
+/// The row labelled `label` in the top settings menu.
+fn row(label: &str) -> usize {
+    top_settings_labels()
+        .iter()
+        .position(|l| l == label)
+        .unwrap_or_else(|| panic!("no row {label}"))
+}
+
+/// Moves to the row labelled `label` of the top settings menu.
+fn go_to(env: &Env, label: &str) {
+    go_to_row(env, row(label));
+}
+
+fn cleanup() {
+    system_data::with_system_vector(Vec::clear);
+    ext::take_log();
+    set_defaults();
+}
+
+#[test]
+fn unlock_entry_needs_the_passkey() {
+    let env = Env::new();
+    // read by the (per thread) UI mode controller when first used
+    settings::set_string("UIMode_passkey", "uuddlrlrba");
+    set_defaults();
+    settings::set_string("UIMode", "Kid");
+    push_menu();
+    let entries = main_entries_restricted();
+    let unlock = entries
+        .iter()
+        .position(|e| *e == "UNLOCK USER INTERFACE MODE")
+        .unwrap();
+    go_to_row(&env, unlock);
+    env.press(KEY_A);
+    assert!(top_is::<GuiUnlockUiMode>());
+    with_top(|g: &GuiUnlockUiMode| {
+        assert_eq!(
+            g.menu().borrow().title().borrow().text(),
+            "UNLOCK USER INTERFACE MODE"
+        );
+        assert_eq!(labels(g.menu()), ["ENTER THE CODE NOW TO UNLOCK"]);
+    });
+
+    // B is part of the passkey: it does not close the box
+    env.press(KEY_START); // resets a passkey in progress
+    env.press(KEY_B);
+    assert!(top_is::<GuiUnlockUiMode>());
+
+    // uuddlrlrba
+    for key in [
+        KEY_UP, KEY_UP, KEY_DOWN, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_LEFT, KEY_RIGHT, KEY_B, KEY_A,
+    ] {
+        env.press(key);
+    }
+    window::flush_deferred();
+    assert_eq!(settings::get_string("UIMode"), "Full");
+    assert_eq!(window::get_gui_stack_size(), 1);
+    cleanup();
+}
+
+#[test]
+fn unlock_box_closes_with_its_back_button() {
+    let env = Env::new();
+    set_defaults();
+    settings::set_string("UIMode", "Kid");
+    exit_kid_mode();
+    assert!(top_is::<GuiUnlockUiMode>());
+    env.press(KEY_DOWN);
+    env.press(KEY_A);
+    window::flush_deferred();
+    assert_eq!(window::get_gui_stack_size(), 1);
+    assert_eq!(settings::get_string("UIMode"), "Kid");
+    cleanup();
+}
+
+#[test]
+fn fast_shutdown_skips_the_gamelists() {
+    let env = Env::new();
+    set_defaults();
+    take_quit_requests();
+    settings::set_bool("IgnoreGamelist", false);
+    open_quit_menu();
+    go_to(&env, "FAST SHUTDOWN SYSTEM");
+    env.press(KEY_A);
+    with_top(|m: &GuiMsgBox| {
+        assert_eq!(
+            m.msg().borrow().text(),
+            "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
+        );
+    });
+    env.press(KEY_A);
+    assert_eq!(take_quit_requests(), [QuitMode::Shutdown]);
+    assert!(settings::get_bool("IgnoreGamelist"));
+    settings::set_bool("IgnoreGamelist", false);
+    cleanup();
+}
+
+#[test]
+fn quick_access_menu() {
+    let env = Env::new();
+    set_defaults();
+    open_quick_access_menu();
+    with_top(|s: &GuiSettings| {
+        assert_eq!(s.menu().borrow().title().borrow().text(), "QUICK ACCESS");
+        // centered on the screen
+        let m = s.menu().borrow();
+        let size = m.get_size();
+        assert_eq!(m.get_position().y, (720.0 - size.y) / 2.0);
+    });
+    assert_rows(
+        &top_settings_labels(),
+        &[],
+        &[
+            "LAUNCH SCREENSAVER",
+            "RESTART EMULATIONSTATION",
+            "QUIT EMULATIONSTATION",
+            "RESTART SYSTEM",
+            "SHUTDOWN SYSTEM",
+            "FAST SHUTDOWN SYSTEM",
+        ],
+    );
+    go_to(&env, "LAUNCH SCREENSAVER");
+    env.press(KEY_A);
+    window::flush_deferred();
+    assert_eq!(window::get_gui_stack_size(), 1);
+    cleanup();
+}
+
+#[test]
+fn live_volume_slider_is_persisted() {
+    let env = Env::new();
+    set_defaults();
+    ext::take_log();
+    open_sound_settings();
+    let before = volume_control::get_volume();
+    env.press(KEY_RIGHT);
+    // applied while the slider moves
+    let expected = format!("volume {}", (before + 1).min(100));
+    assert_eq!(ext::take_log(), std::slice::from_ref(&expected));
+    env.press(KEY_B);
+    assert_eq!(ext::take_log(), [expected]);
+    assert_eq!(
+        system_conf::get(VOLUME_KEY),
+        (before + 1).min(100).to_string()
+    );
+    assert!(env.settings_file().contains("name=\"audio.volume\""));
+    cleanup();
+}
+
+#[test]
+fn reboot_and_reload_flags_act_when_the_menu_closes() {
+    let env = Env::new();
+    set_defaults();
+    let vsync = settings::get_bool("VSync");
+    settings::set_int("IndexDirectoryDepth", 0);
+    ext::take_log();
+
+    open_other_settings();
+    go_to(&env, "VSYNC");
+    env.press(KEY_A);
+    env.press(KEY_B);
+    assert_eq!(settings::get_bool("VSync"), !vsync);
+    assert_eq!(ext::take_log(), ["reboot required false"]);
+    settings::set_bool("VSync", vsync);
+
+    open_other_settings();
+    go_to(&env, "DIRECTORY DEPTH TO INDEX");
+    env.press(KEY_RIGHT);
+    env.press(KEY_B);
+    assert_eq!(settings::get_int("IndexDirectoryDepth"), 1);
+    assert_eq!(ext::take_log(), ["reload games false"]);
+
+    // nothing changed: nothing done
+    open_other_settings();
+    env.press(KEY_B);
+    assert!(ext::take_log().is_empty());
+
+    settings::set_int("IndexDirectoryDepth", 0);
+    cleanup();
+}
+
+#[test]
+fn log_level_is_applied() {
+    let env = Env::new();
+    set_defaults();
+    settings::set_string("LogLevel", "");
+    open_other_settings();
+    go_to(&env, "LOG LEVEL");
+    for _ in 0..4 {
+        env.press(KEY_RIGHT);
+    }
+    env.press(KEY_B);
+    assert_eq!(settings::get_string("LogLevel"), "debug");
+    assert_eq!(es_log::get_reporting_level(), LogLevel::Debug);
+
+    open_other_settings();
+    go_to(&env, "LOG LEVEL");
+    env.press(KEY_LEFT);
+    env.press(KEY_B);
+    assert_eq!(es_log::get_reporting_level(), LogLevel::Error);
+
+    // default: ES's level, nothing stored
+    open_other_settings();
+    go_to(&env, "LOG LEVEL");
+    for _ in 0..3 {
+        env.press(KEY_LEFT);
+    }
+    env.press(KEY_B);
+    assert_eq!(es_log::get_reporting_level(), LogLevel::Info);
+    assert!(!env.settings_file().contains("LogLevel"));
+    cleanup();
+}
+
+#[test]
+fn update_gamelists_asks_first() {
+    let env = Env::new();
+    set_defaults();
+    ext::take_log();
+    open_other_settings();
+    go_to(&env, "UPDATE GAMELISTS");
+    env.press(KEY_A);
+    with_top(|m: &GuiMsgBox| {
+        assert_eq!(m.msg().borrow().text(), "REALLY UPDATE GAMELISTS?");
+    });
+    // NO
+    env.press(KEY_RIGHT);
+    env.press(KEY_A);
+    assert!(ext::take_log().is_empty());
+    // YES
+    env.press(KEY_A);
+    env.press(KEY_A);
+    assert_eq!(ext::take_log(), ["reload games true"]);
+    update_game_lists(false);
+    assert_eq!(ext::take_log(), ["reload games true"]);
+    cleanup();
+}
+
+#[test]
+fn reset_file_extensions_forgets_hidden_extensions() {
+    let env = Env::new();
+    set_defaults();
+    game_system(&env, "nes", &[]);
+    settings::set_string("nes.HiddenExt", "zip");
+    ext::take_log();
+    open_other_settings();
+    go_to(&env, "RESET FILE EXTENSIONS");
+    env.press(KEY_A);
+    assert!(settings::string_keys_starting_with("nes.HiddenExt").is_empty());
+    assert!(!env.settings_file().contains("nes.HiddenExt"));
+    assert_eq!(ext::take_log(), ["reload games false"]);
+    cleanup();
+}
+
+#[test]
+fn clean_and_reset_usage_show_their_progress() {
+    let env = Env::new();
+    set_defaults();
+    let nes = game_system(&env, "nes", &["a.nes"]);
+    let game = nes.get_root_folder().get_children()[0].clone();
+    game.metadata.borrow_mut().set("playcount", "3");
+    ext::take_log();
+
+    open_other_settings();
+    go_to(&env, "CLEAN GAMELISTS & REMOVE UNUSED MEDIA");
+    env.press(KEY_A);
+    with_top(|m: &GuiMsgBox| assert_eq!(m.msg().borrow().text(), "ARE YOU SURE?"));
+    env.press(KEY_A);
+    assert_eq!(
+        ext::take_log(),
+        ["progress Cleaning: NES 0", "close progress"]
+    );
+
+    // RESET GAMELISTS USAGE DATA is the next row
+    env.press(KEY_DOWN);
+    env.press(KEY_A);
+    env.press(KEY_A);
+    assert_eq!(
+        ext::take_log(),
+        [
+            "progress Cleaning: NES 0",
+            "close progress",
+            "reload games false"
+        ]
+    );
+    assert_eq!(game.metadata.borrow().get("playcount"), "0");
+    take_without_saving();
+    cleanup();
+}
+
+#[test]
+fn redetection_runs_in_a_loading_popup() {
+    let env = Env::new();
+    set_defaults();
+    let nes = game_system(&env, "nes", &["Game (France).nes"]);
+    let game = nes.get_root_folder().get_children()[0].clone();
+    game.metadata.borrow_mut().set("region", "");
+    game.metadata.borrow_mut().set("lang", "");
+
+    open_other_settings();
+    go_to(&env, "REDETECT ALL GAMES' LANG/REGION");
+    env.press(KEY_A);
+    assert!(top_is::<GuiLoading<usize>>());
+    let start = Instant::now();
+    while top_is::<GuiLoading<usize>>() {
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "redetection hangs"
+        );
+        window::update(16);
+        window::flush_deferred();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(top_is::<GuiSettings>());
+    let md = game.metadata.borrow();
+    assert!(!md.get("region").is_empty() || !md.get("lang").is_empty());
+    drop(md);
+    take_without_saving();
+    cleanup();
+}
+
+#[test]
+fn clear_caches_empties_the_temporary_folders() {
+    let env = Env::new();
+    set_defaults();
+    let root = env.home.path().join(".emulationstation");
+    std::fs::create_dir_all(root.join("tmp/sub")).unwrap();
+    std::fs::write(root.join("tmp/a.txt"), "a").unwrap();
+    std::fs::write(root.join("tmp/sub/b.txt"), "b").unwrap();
+    std::fs::create_dir_all(root.join("pdftmp")).unwrap();
+    std::fs::write(root.join("pdftmp/c.png"), "c").unwrap();
+    ext::take_log();
+
+    open_other_settings();
+    go_to(&env, "CLEAR CACHES");
+    env.press(KEY_A);
+    for dir in ["tmp", "pdftmp"] {
+        assert_eq!(std::fs::read_dir(root.join(dir)).unwrap().count(), 0);
+    }
+    assert_eq!(ext::take_log(), ["reload games false"]);
+    take_without_saving();
+    cleanup();
+}
+
+#[test]
+fn startup_game_entries() {
+    let env = Env::new();
+    set_defaults();
+    let nes = game_system(&env, "nes", &["Mario.nes"]);
+    let game = nes.get_root_folder().get_children()[0].clone();
+
+    // LAUNCH THIS GAME AT STARTUP
+    let mut s = GuiSettings::new("GAME");
+    add_startup_game_switch(&mut s, &game);
+    window::push_gui(gui_component::make(s));
+    assert_eq!(top_settings_labels(), ["LAUNCH THIS GAME AT STARTUP"]);
+    env.press(KEY_A);
+    env.press(KEY_B);
+    assert!(game.is_startup_game());
+    assert!(env.settings_file().contains("global.bootgame.path"));
+
+    // STOP LAUNCHING THIS GAME AT STARTUP: "<game> [<folder>]"
+    open_other_settings();
+    with_top(|s: &GuiSettings| {
+        use crate::core::components::multi_line_menu_entry::MultiLineMenuEntry;
+        let i = all_labels(s.menu())
+            .iter()
+            .position(|l| l == "STOP LAUNCHING THIS GAME AT STARTUP")
+            .unwrap();
+        let m = s.menu().borrow();
+        let list = m.list().borrow();
+        let c = list.ilist().entries[i].data.elements[0].component.clone();
+        let c = c.borrow();
+        let entry = c.as_any().downcast_ref::<MultiLineMenuEntry>().unwrap();
+        assert_eq!(entry.get_description(), "Mario [nes]");
+    });
+    go_to(&env, "STOP LAUNCHING THIS GAME AT STARTUP");
+    env.press(KEY_A);
+    window::flush_deferred();
+    assert!(!game.is_startup_game());
+    assert!(system_conf::get(file_data::STARTUP_GAME_PATH_KEY).is_empty());
+    assert!(!env.settings_file().contains("global.bootgame.path"));
+    assert_eq!(window::get_gui_stack_size(), 1);
+    cleanup();
+}
+
+#[test]
+fn system_settings_list_the_filled_entries() {
+    let _env = Env::new();
+    set_defaults();
+    // off a MiSTer, or with the option off, there is no SYSTEM SETTINGS
+    settings::set_bool(crate::app::mister::system::SETTING, true);
+    if !crate::app::mister::framebuffer::is_mister() {
+        assert!(!has_system_settings());
+    }
+    settings::set_bool(crate::app::mister::system::SETTING, false);
+    assert!(!has_system_settings());
+
+    open_system_settings();
+    let mut expected = Vec::new();
+    if menu_stubs::system_information().is_some() {
+        expected.push("INFORMATION");
+    }
+    for (label, hook) in menu_stubs::MISTER_SYSTEM_ENTRIES {
+        if hook().is_some() {
+            expected.push(*label);
+        }
+    }
+    assert_eq!(top_settings_labels(), expected);
+    cleanup();
+}
+
+#[test]
+fn files_sorted_message_is_a_toast() {
+    let env = Env::new();
+    set_defaults();
+    push_menu();
+    go_to_row(&env, row_of("UI SETTINGS"));
+    env.press(KEY_A);
+    go_to(&env, "IGNORE ARTICLES (NAME SORT ONLY)");
+    env.press(KEY_A);
+    env.press(KEY_B);
+    assert!(settings::get_bool("IgnoreLeadingArticles"));
+    // no info popup: the message goes to the notification queue
+    assert!(top_is::<GuiMenu>());
+    settings::set_bool("IgnoreLeadingArticles", false);
+    cleanup();
+}

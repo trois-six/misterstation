@@ -18,7 +18,9 @@ pub mod gui_scraper_start;
 pub mod gui_screensaver_options;
 pub mod gui_settings;
 pub mod gui_slideshow_screensaver_options;
+pub mod gui_theme_configuration;
 pub mod gui_video_screensaver_options;
+pub mod menu_stubs;
 
 /// Helpers shared by the tests of the gamelist and scraper GUIs: a
 /// keyboard input config, a ROM tree fixture, and fakes standing for the
