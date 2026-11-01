@@ -1,15 +1,15 @@
 //! Port of `es-core/src/utils/TimeUtil.{h,cpp}` (`Utils::Time`).
 //!
 //! Local time conversions go through the C library (`mktime`,
-//! `localtime_r`, `strftime`) exactly like ES, so time zones, DST and the
-//! normalization of out-of-range fields behave the same. ES never calls
-//! `setlocale`, so `strftime` runs in the "C" locale here too.
+//! `localtime_r`) exactly like ES, so time zones, DST and the
+//! normalization of out-of-range fields behave the same. Formatting is
+//! glibc's `strftime` in the "C" locale (ES never calls `setlocale`),
+//! reimplemented here so the musl builds print what ES prints.
 //!
 //! [`TimeT`] is 64-bit; on targets whose C `time_t` is 32-bit (the `libc`
 //! crate's view of 32-bit musl/glibc) values are truncated when crossing
 //! into C, which is what ES compiled for those targets does.
 
-use std::ffi::CString;
 use std::sync::OnceLock;
 
 /// `time_t`.
@@ -374,31 +374,463 @@ pub fn string_to_time(string: &str, format: &str) -> TimeT {
 /// `timeToString(time, format = "%Y%m%dT%H%M%S")`: C `strftime` of the
 /// local time into a 256 byte buffer; `""` when it does not fit (or the
 /// result is empty).
+///
+/// The formatting is glibc's `strftime` in the "C" locale (see
+/// [`strftime`]), not the target's: musl's differs (years above 9999 get a
+/// `+`, small years are zero-padded to 4 digits, unknown conversions fail),
+/// and ES is built against glibc.
 pub fn time_to_string(time: TimeT, format: &str) -> String {
     let time_struct = localtime(time);
-    let mut buf = [0u8; 256];
     // `c_str()`: the format ends at its first NUL
     let format = format.split('\0').next().unwrap_or("");
-    let Ok(c_format) = CString::new(format) else {
-        return String::new();
-    };
 
     // Use strftime to format the string
-    // SAFETY: `buf` is writable for its length, `c_format` is NUL
-    // terminated and `time_struct` is a valid `struct tm`.
-    let len = unsafe {
-        libc::strftime(
-            buf.as_mut_ptr().cast(),
-            buf.len(),
-            c_format.as_ptr(),
-            &time_struct,
-        )
-    };
-    if len == 0 {
-        String::new()
-    } else {
-        String::from_utf8_lossy(&buf[..len]).into_owned()
+    match strftime(format.as_bytes(), &time_struct, 256) {
+        Some(out) => String::from_utf8_lossy(&out).into_owned(),
+        None => String::new(),
     }
+}
+
+/// The "C" locale's names (`LC_TIME`).
+const ABDAY: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY: [&str; 7] = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+];
+const ABMON: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+const MON: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+/// A name of the table, `"?"` when the index is out of range.
+fn name_of(table: &[&'static str], index: i32) -> &'static str {
+    usize::try_from(index)
+        .ok()
+        .and_then(|i| table.get(i))
+        .copied()
+        .unwrap_or("?")
+}
+
+/// The days of the ISO week of `yday` (with weekday `wday`) before the
+/// Monday starting it, relative to week 1 (the week with the year's first
+/// Thursday): negative when `yday` is in the last week of the previous
+/// year.
+fn iso_week_days(yday: i32, wday: i32) -> i32 {
+    const MONDAY: i32 = 1;
+    const THURSDAY: i32 = 4;
+    // a multiple of 7 making the left operand of % non-negative for any
+    // day of the year from -366
+    const BIG_ENOUGH_MULTIPLE_OF_7: i32 = (366 / 7 + 2) * 7;
+    yday - (yday - wday + THURSDAY + BIG_ENOUGH_MULTIPLE_OF_7) % 7 + THURSDAY - MONDAY
+}
+
+fn is_leap(year: i32) -> bool {
+    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+}
+
+/// The zone name glibc's `%Z` prints: `tm_zone`, else `tzname[tm_isdst]`.
+fn zone_name(tm: &libc::tm) -> Vec<u8> {
+    let zone = if tm.tm_zone.is_null() {
+        Vec::new()
+    } else {
+        // SAFETY: `tm_zone` points to a NUL-terminated string owned by the
+        // C library (set by `localtime_r`).
+        unsafe { std::ffi::CStr::from_ptr(tm.tm_zone) }
+            .to_bytes()
+            .to_vec()
+    };
+    if !zone.is_empty() || tm.tm_isdst < 0 {
+        return zone;
+    }
+    if tm.tm_isdst > 1 {
+        return b"?".to_vec();
+    }
+    unsafe extern "C" {
+        static tzname: [*const libc::c_char; 2];
+        fn tzset();
+    }
+    // SAFETY: `tzset` initializes `tzname`, two NUL-terminated strings.
+    unsafe {
+        tzset();
+        let name = tzname[tm.tm_isdst as usize];
+        if name.is_null() {
+            Vec::new()
+        } else {
+            std::ffi::CStr::from_ptr(name).to_bytes().to_vec()
+        }
+    }
+}
+
+/// The conversion being output: flags, width and case of one `%` spec.
+struct Spec {
+    /// `_`, `-`, `0` or 0.
+    pad: u8,
+    /// -1 when not given.
+    width: i32,
+    upcase: bool,
+    lowcase: bool,
+}
+
+/// The output of [`strftime`]: fails (`None`) as soon as the result does
+/// not fit in `max - 1` bytes.
+struct Out {
+    buf: Vec<u8>,
+    max: usize,
+}
+
+impl Out {
+    /// Appends `n` bytes produced by `f`, right-aligned in the spec's width
+    /// (zeros with the `0` flag, else spaces).
+    fn add(&mut self, spec: &Spec, n: usize, f: impl FnOnce(&mut Vec<u8>)) -> Option<()> {
+        let delta = usize::try_from(spec.width).unwrap_or(0).saturating_sub(n);
+        let incr = n.saturating_add(delta);
+        if incr >= self.max.saturating_sub(self.buf.len()) {
+            return None;
+        }
+        let fill = if spec.pad == b'0' { b'0' } else { b' ' };
+        self.buf.extend(std::iter::repeat_n(fill, delta));
+        f(&mut self.buf);
+        Some(())
+    }
+
+    /// Appends `s` like [`add`](Self::add), case converted.
+    fn cpy(&mut self, spec: &Spec, s: &[u8]) -> Option<()> {
+        self.add(spec, s.len(), |buf| {
+            buf.extend(s.iter().map(|&c| {
+                if spec.lowcase {
+                    c.to_ascii_lowercase()
+                } else if spec.upcase {
+                    c.to_ascii_uppercase()
+                } else {
+                    c
+                }
+            }));
+        })
+    }
+
+    /// A number with at least `digits` characters (sign included): spaces
+    /// before it with the `_` flag, zeros after the sign otherwise, none
+    /// with `-`; then the remaining width.
+    fn number(&mut self, spec: &mut Spec, digits: i32, value: i64) -> Option<()> {
+        let mut text = Vec::with_capacity(21);
+        if value < 0 {
+            text.push(b'-');
+        }
+        text.extend_from_slice(value.unsigned_abs().to_string().as_bytes());
+
+        if spec.pad != b'-' {
+            let padding = i64::from(digits) - text.len() as i64;
+            if padding > 0 {
+                let padding = padding as usize;
+                if spec.pad == b'_' {
+                    if padding >= self.max.saturating_sub(self.buf.len()) {
+                        return None;
+                    }
+                    self.buf.extend(std::iter::repeat_n(b' ', padding));
+                    spec.width = if spec.width > padding as i32 {
+                        spec.width - padding as i32
+                    } else {
+                        0
+                    };
+                } else {
+                    if digits as usize >= self.max.saturating_sub(self.buf.len()) {
+                        return None;
+                    }
+                    let digits_at = usize::from(value < 0);
+                    text.splice(digits_at..digits_at, std::iter::repeat_n(b'0', padding));
+                    spec.width = 0;
+                }
+            }
+        }
+
+        self.cpy(spec, &text)
+    }
+}
+
+/// glibc's `strftime` (2.x, "C" locale): every conversion, the GNU flags
+/// (`_` `-` `0` `^` `#`), field widths and the `E` / `O` modifiers, with
+/// glibc's results where implementations differ: numbers are printed with
+/// their own number of digits unless a width asks for more (`%Y` of year 5
+/// is `5`, of year 172340101 `172340101`), `%C` and `%y` follow the
+/// floor-division rules for negative years, an unknown or invalid
+/// conversion is copied as is (`%v`, `%OY`), and a `%` ending the format is
+/// printed. `None` when the result needs `max` bytes or more (`strftime`
+/// returning 0).
+///
+/// Written from glibc's documented behavior and checked against it (unit
+/// tests on glibc targets, `tests/es_reference_utils.rs`); no C library
+/// formatting is used, so every target prints the same as ES on glibc.
+fn strftime(format: &[u8], tm: &libc::tm, max: usize) -> Option<Vec<u8>> {
+    let mut out = Out {
+        buf: Vec::with_capacity(format.len() + 16),
+        max,
+    };
+    strftime_into(&mut out, format, tm)?;
+    Some(out.buf)
+}
+
+fn strftime_into(out: &mut Out, format: &[u8], tm: &libc::tm) -> Option<()> {
+    let hour12 = match tm.tm_hour {
+        h if h > 12 => h - 12,
+        0 => 12,
+        h => h,
+    };
+    let at = |i: usize| format.get(i).copied().unwrap_or(0);
+
+    let mut f = 0;
+    while f < format.len() {
+        let mut spec = Spec {
+            pad: 0,
+            width: -1,
+            upcase: false,
+            lowcase: false,
+        };
+        let mut change_case = false;
+
+        if format[f] != b'%' {
+            out.add(&spec, 1, |buf| buf.push(format[f]))?;
+            f += 1;
+            continue;
+        }
+        let start = f;
+
+        // flags
+        loop {
+            f += 1;
+            match at(f) {
+                c @ (b'_' | b'-' | b'0') => spec.pad = c,
+                b'^' => spec.upcase = true,
+                b'#' => change_case = true,
+                _ => break,
+            }
+        }
+
+        // field width (GNU extension), saturating at INT_MAX
+        if at(f).is_ascii_digit() {
+            let mut width: i32 = 0;
+            while at(f).is_ascii_digit() {
+                let digit = i32::from(at(f) - b'0');
+                width = width
+                    .checked_mul(10)
+                    .and_then(|w| w.checked_add(digit))
+                    .unwrap_or(i32::MAX);
+                f += 1;
+            }
+            spec.width = width;
+        }
+
+        // modifiers
+        let modifier = match at(f) {
+            c @ (b'E' | b'O') => {
+                f += 1;
+                c
+            }
+            _ => 0,
+        };
+
+        let year = tm.tm_year.wrapping_add(1900);
+        let width_or = |d: i32, spec: &Spec| d.max(spec.width);
+        let mut subformat: Option<&[u8]> = None;
+        let mut bad = false;
+
+        match at(f) {
+            b'%' if modifier == 0 => out.add(&spec, 1, |buf| buf.push(b'%'))?,
+            b'a' | b'A' if modifier == 0 => {
+                if change_case {
+                    spec.upcase = true;
+                    spec.lowcase = false;
+                }
+                let table: &[&str] = if at(f) == b'a' { &ABDAY } else { &DAY };
+                out.cpy(&spec, name_of(table, tm.tm_wday).as_bytes())?;
+            }
+            b'b' | b'h' | b'B' if modifier != b'E' => {
+                if change_case {
+                    spec.upcase = true;
+                    spec.lowcase = false;
+                }
+                // the "C" locale's alternative month names (`O`) are the
+                // same
+                let table: &[&str] = if at(f) == b'B' { &MON } else { &ABMON };
+                out.cpy(&spec, name_of(table, tm.tm_mon).as_bytes())?;
+            }
+            b'c' if modifier != b'O' => subformat = Some(b"%a %b %e %H:%M:%S %Y"),
+            b'C' => {
+                let digits = width_or(1, &spec);
+                out.number(
+                    &mut spec,
+                    digits,
+                    i64::from(year / 100 - i32::from(year % 100 < 0)),
+                )?;
+            }
+            b'x' if modifier != b'O' => subformat = Some(b"%m/%d/%y"),
+            b'D' if modifier == 0 => subformat = Some(b"%m/%d/%y"),
+            b'd' if modifier != b'E' => {
+                let digits = width_or(2, &spec);
+                out.number(&mut spec, digits, i64::from(tm.tm_mday))?;
+            }
+            b'e' | b'k' | b'l' if modifier != b'E' => {
+                // space padded unless overwritten by the `0` or `-` flag
+                if spec.pad != b'0' && spec.pad != b'-' {
+                    spec.pad = b'_';
+                }
+                let value = match at(f) {
+                    b'e' => tm.tm_mday,
+                    b'k' => tm.tm_hour,
+                    _ => hour12,
+                };
+                let digits = width_or(2, &spec);
+                out.number(&mut spec, digits, i64::from(value))?;
+            }
+            b'F' if modifier == 0 => subformat = Some(b"%Y-%m-%d"),
+            c @ (b'H' | b'I' | b'j' | b'M' | b'm' | b'S' | b'U' | b'W' | b'w')
+                if modifier != b'E' =>
+            {
+                let (d, value) = match c {
+                    b'H' => (2, tm.tm_hour),
+                    b'I' => (2, hour12),
+                    b'j' => (3, tm.tm_yday.wrapping_add(1)),
+                    b'M' => (2, tm.tm_min),
+                    b'm' => (2, tm.tm_mon.wrapping_add(1)),
+                    b'S' => (2, tm.tm_sec),
+                    b'U' => (2, (tm.tm_yday - tm.tm_wday + 7) / 7),
+                    b'W' => (2, (tm.tm_yday - (tm.tm_wday - 1 + 7) % 7 + 7) / 7),
+                    _ => (1, tm.tm_wday),
+                };
+                let digits = width_or(d, &spec);
+                out.number(&mut spec, digits, i64::from(value))?;
+            }
+            b'n' => out.add(&spec, 1, |buf| buf.push(b'\n'))?,
+            b't' => out.add(&spec, 1, |buf| buf.push(b'\t'))?,
+            c @ (b'P' | b'p') => {
+                if c == b'P' {
+                    spec.lowcase = true;
+                }
+                if change_case {
+                    spec.upcase = false;
+                    spec.lowcase = true;
+                }
+                out.cpy(&spec, if tm.tm_hour > 11 { b"PM" } else { b"AM" })?;
+            }
+            b'R' => subformat = Some(b"%H:%M"),
+            b'r' => subformat = Some(b"%I:%M:%S %p"),
+            b'X' if modifier != b'O' => subformat = Some(b"%H:%M:%S"),
+            b'T' => subformat = Some(b"%H:%M:%S"),
+            b's' => {
+                let mut copy = *tm;
+                // SAFETY: `copy` is a valid, exclusively borrowed `struct tm`.
+                #[allow(clippy::unnecessary_cast)]
+                let t = unsafe { libc::mktime(&mut copy) } as i64;
+                // digits = 1: only the width pads
+                out.number(&mut spec, 1, t)?;
+            }
+            b'u' => {
+                let digits = width_or(1, &spec);
+                out.number(&mut spec, digits, i64::from((tm.tm_wday - 1 + 7) % 7 + 1))?;
+            }
+            c @ (b'V' | b'g' | b'G') if modifier != b'E' => {
+                let mut year = year;
+                let mut days = iso_week_days(tm.tm_yday, tm.tm_wday);
+                if days < 0 {
+                    // This ISO week belongs to the previous year.
+                    year = year.wrapping_sub(1);
+                    days = iso_week_days(tm.tm_yday + (365 + i32::from(is_leap(year))), tm.tm_wday);
+                } else {
+                    let d =
+                        iso_week_days(tm.tm_yday - (365 + i32::from(is_leap(year))), tm.tm_wday);
+                    if d >= 0 {
+                        // This ISO week belongs to the next year.
+                        year = year.wrapping_add(1);
+                        days = d;
+                    }
+                }
+                let (d, value) = match c {
+                    b'g' => (2, (year % 100 + 100) % 100),
+                    b'G' => (1, year),
+                    _ => (2, days / 7 + 1),
+                };
+                let digits = width_or(d, &spec);
+                out.number(&mut spec, digits, i64::from(value))?;
+            }
+            b'Y' if modifier != b'O' => {
+                let digits = width_or(1, &spec);
+                out.number(&mut spec, digits, i64::from(year))?;
+            }
+            b'y' => {
+                let digits = width_or(2, &spec);
+                out.number(&mut spec, digits, i64::from((tm.tm_year % 100 + 100) % 100))?;
+            }
+            b'Z' => {
+                if change_case {
+                    spec.upcase = false;
+                    spec.lowcase = true;
+                }
+                out.cpy(&spec, &zone_name(tm))?;
+            }
+            b'z' => {
+                if tm.tm_isdst >= 0 {
+                    let mut diff = tm.tm_gmtoff as i32;
+                    if diff < 0 {
+                        out.add(&spec, 1, |buf| buf.push(b'-'))?;
+                        diff = diff.wrapping_neg();
+                    } else {
+                        out.add(&spec, 1, |buf| buf.push(b'+'))?;
+                    }
+                    diff /= 60;
+                    let digits = width_or(4, &spec);
+                    out.number(&mut spec, digits, i64::from((diff / 60) * 100 + diff % 60))?;
+                }
+            }
+            _ => bad = true,
+        }
+
+        if let Some(subfmt) = subformat {
+            // the sub-format's own output, padded to the width as a whole
+            let mut sub = Out {
+                buf: Vec::with_capacity(32),
+                max: usize::MAX,
+            };
+            strftime_into(&mut sub, subfmt, tm)?;
+            let from = out.buf.len();
+            out.add(&spec, sub.buf.len(), |buf| buf.extend_from_slice(&sub.buf))?;
+            if spec.upcase {
+                out.buf[from..].make_ascii_uppercase();
+            }
+        }
+
+        if bad {
+            // Unknown format; output the format from its last '%' (a `%`
+            // ending the format is printed alone)
+            let end = if f >= format.len() { f - 1 } else { f };
+            let from = (start..=end)
+                .rev()
+                .find(|&i| format[i] == b'%')
+                .unwrap_or(start);
+            out.cpy(&spec, &format[from..=end])?;
+            f = end;
+        }
+
+        f += 1;
+    }
+
+    Some(())
 }
 
 /// `daysInMonth(year, month)`: `month` is 1-based (day 0 of the next month,
@@ -526,5 +958,172 @@ mod tests {
         );
         assert_eq!(d.total_seconds, 183845);
         assert!(now() > 1_600_000_000);
+    }
+
+    fn tm_of(year: i64, mon: i32, mday: i32, hour: i32, wday: i32, yday: i32) -> libc::tm {
+        // SAFETY: all-zero is a valid `struct tm`.
+        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+        tm.tm_year = (year - 1900) as i32;
+        tm.tm_mon = mon;
+        tm.tm_mday = mday;
+        tm.tm_hour = hour;
+        tm.tm_min = 7;
+        tm.tm_sec = 9;
+        tm.tm_wday = wday;
+        tm.tm_yday = yday;
+        tm.tm_isdst = i32::from(hour == 12) - i32::from(hour == 23);
+        tm
+    }
+
+    fn ours(format: &str, tm: &libc::tm) -> String {
+        strftime(format.as_bytes(), tm, 256)
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn strftime_is_glibc() {
+        // what glibc prints, on every target (musl differs)
+        let tm = tm_of(5, 1, 3, 0, 2, 33);
+        assert_eq!(ours("%Y|%C|%y|%G|%g|%F", &tm), "5|0|05|5|05|5-02-03");
+        let tm = tm_of(172_340_101, 1, 3, 13, 2, 33);
+        assert_eq!(ours("%Y%m%dT%H%M%S", &tm), "1723401010203T130709");
+        assert_eq!(
+            ours("%C %y %10Y %_12Y|%-Y", &tm),
+            "1723401 01 0172340101    172340101|172340101"
+        );
+        let tm = tm_of(-1901, 1, 3, 0, 2, 33);
+        assert_eq!(ours("%Y %C %y %08Y", &tm), "-1901 -20 99 -0001901");
+        let tm = tm_of(1994, 2, 7, 15, 1, 65);
+        assert_eq!(
+            ours("%a %A %b %B %h %^a %#B %p %P %#p %I %l %k %e|%-e|%0e", &tm),
+            "Mon Monday Mar March Mar MON MARCH PM pm pm 03  3 15  7|7|07"
+        );
+        assert_eq!(
+            ours("%c|%x|%X|%D|%r|%R|%T|%^c", &tm),
+            "Mon Mar  7 15:07:09 1994|03/07/94|15:07:09|03/07/94|03:07:09 PM|15:07|15:07:09|\
+             MON MAR  7 15:07:09 1994"
+        );
+        assert_eq!(
+            ours("%j %U %W %V %u %w %n%t%%", &tm),
+            "066 10 10 10 1 1 \n\t%"
+        );
+        // unknown and invalid conversions are copied from their last %, in
+        // the field width; a final % is printed
+        assert_eq!(ours("%v %OY %Ed %E%% %5", &tm), "%v %OY %Ed %%    %5");
+        assert_eq!(ours("x%", &tm), "x%");
+        // the 256 byte buffer
+        assert_eq!(ours(&"x".repeat(255), &tm).len(), 255);
+        assert_eq!(ours(&"x".repeat(256), &tm), "");
+        assert_eq!(ours("%300Y", &tm), "");
+        assert_eq!(ours("%2147483648Y", &tm), "");
+    }
+
+    /// Our strftime against the C library's, where that is glibc.
+    #[cfg(target_env = "gnu")]
+    #[test]
+    fn strftime_matches_the_c_library() {
+        fn theirs(format: &str, tm: &libc::tm) -> String {
+            let c = std::ffi::CString::new(format).unwrap();
+            let mut buf = [0u8; 256];
+            // SAFETY: valid buffer, format and tm.
+            let len = unsafe { libc::strftime(buf.as_mut_ptr().cast(), buf.len(), c.as_ptr(), tm) };
+            String::from_utf8_lossy(&buf[..len]).into_owned()
+        }
+
+        let mut tms = Vec::new();
+        for year in [
+            -2_147_481_748,
+            -100_000,
+            -1901,
+            -1900,
+            -101,
+            -100,
+            -99,
+            -5,
+            -1,
+            0,
+            1,
+            5,
+            99,
+            100,
+            999,
+            1000,
+            1899,
+            1900,
+            1970,
+            1994,
+            2000,
+            2038,
+            9999,
+            10000,
+            12345,
+            99999,
+            172_340_101,
+            2_147_483_647,
+        ] {
+            for (mon, mday, yday, wday) in [
+                (0, 1, 0, 0),
+                (0, 1, 0, 4),
+                (0, 3, 2, 6),
+                (11, 31, 364, 1),
+                (11, 29, 363, 3),
+                (5, 15, 165, 5),
+                (13, 40, 400, 9),
+                (-1, 0, -1, -1),
+            ] {
+                for hour in [0, 11, 12, 23] {
+                    tms.push(tm_of(year, mon, mday, hour, wday, yday));
+                }
+            }
+        }
+        for t in (-4_000_000_000i64..4_000_000_000).step_by(37_000_017) {
+            tms.push(localtime(t));
+        }
+
+        let convs = "aAbBcCdDeFgGhHIjklmMnpPrRsStTuUVwWxXyYzZ%vEOqJ";
+        let mut formats: Vec<String> = Vec::new();
+        for c in convs.chars() {
+            for prefix in [
+                "", "_", "-", "0", "^", "#", "^#", "_5", "-5", "05", "5", "12", "E", "O", "_E",
+                "3O", "0_",
+            ] {
+                formats.push(format!("%{prefix}{c}"));
+            }
+        }
+        formats.extend(
+            [
+                "",
+                "%",
+                "x%",
+                "%E",
+                "%O",
+                "%5",
+                "%_",
+                "%E%",
+                "%%%",
+                "a%Yb%%c",
+                "%Y%m%dT%H%M%S",
+                "%b %d %T ",
+                "%m/%d/%Y",
+                "%Y-%m-%d",
+            ]
+            .iter()
+            .map(|s| (*s).to_owned()),
+        );
+
+        let mut checked = 0;
+        for tm in &tms {
+            for f in &formats {
+                assert_eq!(
+                    ours(f, tm),
+                    theirs(f, tm),
+                    "format {f:?} year {}",
+                    i64::from(tm.tm_year) + 1900
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked > 100_000);
     }
 }
