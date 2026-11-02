@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T18:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -122,10 +122,11 @@ intent is unclear.
 | Web API: `/addgames` for a system that is not loaded answers 404; `/quit?confirm=menu` shows its own box instead of the QUIT menu | load the system from es_systems.cfg; make `gui_menu::open_quit_menu` reachable |
 | Volume changes made outside MiSTerStation (other programs, Main_MiSTer's keys) are not shown; battery and network changes appear within a minute | ALSA control events and a `Volume.dat` watch, netlink, in the main loop's wait |
 | The controller activity bar reads players and guns through allocating accessors | non-allocating accessors in `input_manager` and `gun_manager` |
+| Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates | measure on the DE10-Nano |
+| MiSTerStation's own messages (MiSTer system screens, web API, Zaparoo), the on-screen keyboard's key labels and country names have no translations; Batocera's `es_features` catalogs are not loaded | translators from `resources/locale/misterstation.pot`; load the feature catalogs |
 | Scripting: Batocera fires game-selected only while the game list is shown; the port's views have no showing flag, so a list rebuilt while hidden announces its cursor too | a showing flag on the views |
-| Kana and Hangul on the on-screen keyboard need a CJK fallback font on MiSTer (`DroidSansFallbackFull.ttf` is absent there) | add a fallback path or bundle a subset font (`core::resources::font`) |
 | Text-entry tests of five callers still drive ES's popup, so test builds default to it instead of the on-screen keyboard | move them to the keyboard, then drop the test-build default in `gui_text_edit_popup.rs` |
-| Batocera's `webimage` theme element, the icon and Hangul fonts | theme components and fonts (Batocera waves) |
+| Batocera's `webimage` theme element | theme components (Batocera waves) |
 | Batocera theme dialect: sharing identical elements across systems; rendering of Batocera elements, binding evaluation, storyboard playback; theme environment (`set_environment`) and `FileCacheScope` wiring at load | Batocera waves 1 (systems) and 2 (components, views) |
 | Launch splash, stacked toasts for ES's popups and "reboot required" are not wired into the views and menus yet | Batocera wave 2 (views and menus) |
 

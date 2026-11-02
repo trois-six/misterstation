@@ -1,6 +1,9 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Creation**: Added the [Batocera locale notes](/porting/batocera-locale.md): translation catalogs (T2), right-to-left layout (T3), language switching (T5).
+* **Update**: [Core resources notes](/porting/core-resources.md): bundled subset fallback fonts (T4), fallback font bytes mapped once and shared (B8), right-to-left text, Hangul reference-test deviation.
+* **Update**: [Batocera report](/research/batocera/report.md): B8 done for the fallback fonts; [follow-ups](/porting/follow-ups.md): catalog and font measurements, untranslated messages.
 * **Creation**: Added the [Batocera RetroAchievements notes](/porting/batocera-retroachievements.md) (hashes checked against rcheevos); GAME SETTINGS is always shown and holds the account settings.
 * **Creation**: Added the [Batocera web API and Zaparoo notes](/porting/batocera-web-api.md); the API runs with the main loop, follows game launches, and the game menu offers Zaparoo tag writing.
 * **Creation**: Added the [Batocera content installer and theme downloader notes](/porting/batocera-content.md).
