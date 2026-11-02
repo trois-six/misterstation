@@ -1200,6 +1200,9 @@ impl FileData {
         crate::core::audio_manager::deinit();
         crate::app::volume_control::deinit();
         let events = input_manager::deinit();
+        // Batocera's web API: /runningGame, and library requests answered
+        // at once while the game runs
+        crate::app::services::on_game_start(self);
         window::deinit();
         let events = launch_platform::release(events, mister_spec.is_some());
 
@@ -1225,6 +1228,7 @@ impl FileData {
         crate::app::save_states::on_game_ended(self);
 
         scripting::fire_event("game-end", &[]);
+        crate::app::services::on_game_end();
 
         let events = launch_platform::reacquire(events, mister_spec.is_some());
         window::init();
