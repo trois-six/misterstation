@@ -1,0 +1,458 @@
+//! CONTROLLER SETTINGS (Batocera's `GuiControllersSettings`, I7 and the
+//! controller rows of I1, I6, I12, I13). Not part of RetroPie ES.
+//!
+//! * SETTINGS: CONTROLLER MAPPING (the device detection, then the input
+//!   configuration, coming back here), SINDEN GUN SETTINGS when a Sinden
+//!   is plugged (its border);
+//! * BLUETOOTH: the Bluetooth menu when the system menus provide one;
+//! * DISPLAY OPTIONS: controller and gun toasts, controller activity and
+//!   battery, gun crosshair;
+//! * PLAYER ASSIGNMENTS: which pad is player 1 to 8 (`INPUT P<n>NAME`,
+//!   `GUID`, `PATH`), each pad shown with its device index and, when its
+//!   driver reports it, its battery level;
+//! * MiSTer mode with the system menus on: MAIN_MISTER MAPPINGS, where
+//!   each pad's mapping in Main_MiSTer comes from (defined, its
+//!   `gamecontrollerdb`, its default), and A on a defined pad resets
+//!   Main's mapping files after a confirmation.
+//!
+//! Batocera's joystick and global hotkeys, keyboard-to-pads and LED rows
+//! are tied to its daemons (class B, not added). Everything is built when
+//! the menu opens and dropped when it closes.
+
+use std::rc::Rc;
+
+use super::gui_settings::GuiSettings;
+use super::menu_stubs;
+use crate::core::components::option_list_component::OptionListComponent;
+use crate::core::gui_component::{self, GuiComponent};
+use crate::core::guis::gui_detect_device::GuiDetectDevice;
+use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::input_manager::{self, JoystickDescription};
+use crate::core::settings;
+use crate::core::{gun_manager, window};
+
+/// The menu's title.
+pub const TITLE: &str = "CONTROLLER SETTINGS";
+
+/// `MAX_PLAYERS`.
+const MAX_PLAYERS: usize = crate::app::file_data::controllers::MAX_PLAYERS;
+
+/// The pad a player was given in the list (Batocera's `InputConfigInfo`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InputConfigInfo {
+    pub name: String,
+    pub guid: String,
+    /// `getSortDevicePath`.
+    pub path: String,
+}
+
+/// `openControllersSettings`.
+pub fn open() {
+    let mut s = build();
+    let id = s.id();
+    add_mapping_entry(&mut s, id);
+    window::push_gui(gui_component::make(s));
+}
+
+/// The menu without the CONTROLLER MAPPING entry (which needs the menu's
+/// id to come back).
+fn build() -> GuiSettings {
+    let mut s = GuiSettings::new(TITLE);
+    s.add_group("SETTINGS");
+    s
+}
+
+/// CONTROLLER MAPPING, SINDEN GUN SETTINGS, then the rest of the menu.
+fn add_mapping_entry(s: &mut GuiSettings, id: crate::core::gui_component::ComponentId) {
+    // CONTROLLER CONFIGURATION
+    s.add_entry(
+        "CONTROLLER MAPPING",
+        false,
+        Some(Rc::new(move || {
+            let reopen: Rc<dyn Fn()> = Rc::new(move || {
+                // Batocera: the menu is rebuilt with the new pad
+                window::remove_gui(id);
+                window::defer(open);
+            });
+            let detect: Rc<dyn Fn()> = Rc::new(move || {
+                window::push_gui(gui_component::make(GuiDetectDevice::new(
+                    false,
+                    Some(reopen.clone()),
+                )));
+            });
+            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+                "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, \
+                 NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, \
+                 USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY \
+                 HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE.",
+                "OK",
+                Some(detect),
+                "CANCEL",
+                None,
+                "",
+                None,
+            )));
+        })),
+        false,
+        false,
+    );
+
+    if gun_manager::has_sinden() {
+        s.add_entry(
+            "SINDEN GUN SETTINGS",
+            true,
+            Some(Rc::new(open_sinden_gun_settings)),
+            false,
+            false,
+        );
+    }
+
+    if let Some(bluetooth) = menu_stubs::mister_bluetooth() {
+        s.add_group("BLUETOOTH");
+        s.add_entry(
+            "BLUETOOTH DEVICES",
+            true,
+            Some(Rc::new(bluetooth)),
+            false,
+            false,
+        );
+    }
+
+    add_display_options(s);
+    add_player_assignments(s);
+    add_main_mappings(s);
+}
+
+/// DISPLAY OPTIONS.
+fn add_display_options(s: &mut GuiSettings) {
+    s.add_group("DISPLAY OPTIONS");
+
+    // CONTROLLER NOTIFICATION
+    s.add_switch(
+        "SHOW CONTROLLER NOTIFICATIONS",
+        "",
+        "ShowControllerNotifications",
+        true,
+        None,
+    );
+    // CONTROLLER ACTIVITY
+    s.add_switch(
+        "SHOW CONTROLLER ACTIVITY",
+        "",
+        "ShowControllerActivity",
+        true,
+        None,
+    );
+    s.add_switch(
+        "SHOW CONTROLLER BATTERY LEVEL",
+        "",
+        "ShowControllerBattery",
+        true,
+        None,
+    );
+    s.add_switch(
+        "SHOW GUN NOTIFICATIONS",
+        "",
+        "ShowGunsNotifications",
+        true,
+        None,
+    );
+    s.add_switch("DRAW GUN CROSSHAIR", "", "DrawGunCrosshair", true, None);
+}
+
+/// The label of a pad in a player's list: `#<device index> <name>`, and
+/// its battery level when known.
+pub fn display_name(index: i32, name: &str, battery: Option<i32>) -> String {
+    match battery {
+        Some(level) => format!("#{index} {name} ({level}%)"),
+        None => format!("#{index} {name}"),
+    }
+}
+
+/// One player's list (the non-Windows branch of Batocera's menu): the pad
+/// the settings name (by path, else by name and GUID), not already given
+/// to an earlier player, is selected; "default" otherwise.
+pub fn player_choices(
+    configured_name: &str,
+    configured_guid: &str,
+    configured_path: &str,
+    pads: &[(JoystickDescription, Option<i32>)],
+    already_taken: &mut Vec<i32>,
+) -> Vec<(String, Option<InputConfigInfo>, bool)> {
+    let mut found = false;
+    let mut choices = vec![("default".to_owned(), None, false)];
+    for (pad, battery) in pads {
+        let found_from_config = if !configured_path.is_empty() {
+            pad.sort_path == configured_path
+        } else {
+            configured_name == pad.name && configured_guid == pad.guid
+        };
+        let info = InputConfigInfo {
+            name: pad.name.clone(),
+            guid: pad.guid.clone(),
+            path: pad.sort_path.clone(),
+        };
+        let selected = found_from_config && !already_taken.contains(&pad.device_id) && !found;
+        if selected {
+            found = true;
+            already_taken.push(pad.device_id);
+        }
+        choices.push((
+            display_name(pad.index, &pad.name, *battery),
+            Some(info),
+            selected,
+        ));
+    }
+    if !found {
+        choices[0].2 = true;
+    }
+    choices
+}
+
+/// PLAYER ASSIGNMENTS: P1 to P8's controller, saved to `INPUT P<n>NAME`,
+/// `GUID` and `PATH`.
+fn add_player_assignments(s: &mut GuiSettings) {
+    s.add_group("PLAYER ASSIGNMENTS");
+
+    // the configured pads in player order (Batocera's `getInputConfigs`),
+    // with their battery level (a few sysfs reads per pad, once)
+    let all = input_manager::joysticks();
+    let pads: Vec<(JoystickDescription, Option<i32>)> = input_manager::player_input_configs()
+        .iter()
+        .filter_map(|c| all.iter().find(|j| j.device_id == c.get_device_id()))
+        .map(|j| {
+            (
+                j.clone(),
+                input_manager::joystick_battery_level(j.device_id),
+            )
+        })
+        .collect();
+
+    let mut already_taken = Vec::new();
+    let mut options = Vec::new();
+    for player in 0..MAX_PLAYERS {
+        let key = |what: &str| format!("INPUT P{}{what}", player + 1);
+        let choices = player_choices(
+            &settings::get_string(&key("NAME")),
+            &settings::get_string(&key("GUID")),
+            &settings::get_string(&key("PATH")),
+            &pads,
+            &mut already_taken,
+        );
+        let label = format!("P{}'S CONTROLLER", player + 1);
+        let list = OptionListComponent::<Option<InputConfigInfo>>::new(&label, false);
+        let initial = choices.iter().find(|c| c.2).and_then(|c| c.1.clone());
+        for (name, info, selected) in choices {
+            list.borrow_mut().add(&name, info, selected);
+        }
+        s.add_with_label(&label, list.clone());
+        options.push((list, initial));
+    }
+
+    s.add_save_func(move || {
+        let mut changed = false;
+        for (player, (list, initial)) in options.iter().enumerate() {
+            let key = |what: &str| format!("INPUT P{}{what}", player + 1);
+            let mut set = |what: &str, value: &str| {
+                if settings::get_string(&key(what)) != value {
+                    settings::set_string(&key(what), value);
+                    changed = true;
+                }
+            };
+            match list.borrow().get_selected() {
+                None => {
+                    set("NAME", "DEFAULT");
+                    set("GUID", "");
+                    set("PATH", "");
+                }
+                Some(selected) if Some(&selected) != initial.as_ref() => {
+                    log::info!(
+                        "Found the selected controller : {}, {}, {}",
+                        selected.name,
+                        selected.guid,
+                        selected.path
+                    );
+                    set("NAME", &selected.name);
+                    set("GUID", &selected.guid);
+                    set("PATH", &selected.path);
+                }
+                Some(_) => {}
+            }
+        }
+        if changed {
+            settings::save_file();
+        }
+        // this is dependant of this configuration, thus update it
+        input_manager::compute_last_known_players_device_indexes();
+    });
+}
+
+/// SINDEN GUN SETTINGS: the border the gun needs to find the screen
+/// (`controllers.guns.borders*`). Batocera's camera and recoil rows drive
+/// its Sinden daemon (class B, not added).
+fn open_sinden_gun_settings() {
+    let mut s = GuiSettings::new(TITLE);
+    let on_changed: Option<Rc<dyn Fn()>> = Some(Rc::new(gun_manager::reload_settings));
+    s.add_option_list(
+        "BORDER SIZE",
+        "",
+        &[
+            ("AUTO", "auto"),
+            ("THIN", "thin"),
+            ("MEDIUM", "medium"),
+            ("BIG", "big"),
+        ],
+        "controllers.guns.borderssize",
+        false,
+        on_changed.clone(),
+    );
+    s.add_option_list(
+        "BORDER MODE",
+        "",
+        &[
+            ("AUTO", "auto"),
+            ("NORMAL", "normal"),
+            ("IN GAME ONLY", "gameonly"),
+            ("HIDDEN", "hidden"),
+        ],
+        "controllers.guns.bordersmode",
+        false,
+        on_changed.clone(),
+    );
+    s.add_option_list(
+        "BORDER COLOR",
+        "",
+        &[
+            ("AUTO", "auto"),
+            ("WHITE", "white"),
+            ("RED", "red"),
+            ("GREEN", "green"),
+            ("BLUE", "blue"),
+        ],
+        "controllers.guns.borderscolor",
+        false,
+        on_changed.clone(),
+    );
+    s.add_option_list(
+        "BORDER RATIO",
+        "",
+        &[("AUTO", ""), ("4:3", "4:3")],
+        "controllers.guns.bordersratio",
+        false,
+        on_changed,
+    );
+    window::push_gui(gui_component::make(s));
+}
+
+/// MAIN_MISTER MAPPINGS (MiSTer mode with the system menus on): where the
+/// mapping Main uses for each pad comes from; A on a pad with mapping files
+/// offers to delete them. Reads Main's files of each pad when the menu
+/// opens.
+#[cfg(any(feature = "mister-system", test))]
+fn add_main_mappings(s: &mut GuiSettings) {
+    use crate::core::components::menu_theme::menu_theme;
+    use crate::core::components::text_component::TextComponent;
+    use crate::core::input_manager::mister_map::{self, MainStatus};
+    use crate::core::resources::font::Alignment;
+
+    let pads = input_manager::joysticks();
+    let statuses: Vec<_> = pads
+        .iter()
+        .filter_map(|p| Some((p.clone(), mister_map::main_status(p.device_id)?)))
+        .collect();
+    if statuses.is_empty() {
+        return;
+    }
+    s.add_group("MAIN_MISTER MAPPINGS");
+    let theme = menu_theme();
+    for (pad, (status, files)) in statuses {
+        let text = match status {
+            MainStatus::Defined => "DEFINED",
+            MainStatus::GameControllerDb => "GAMECONTROLLERDB",
+            MainStatus::Default => "MAIN'S DEFAULT",
+            MainStatus::Unknown => "UNKNOWN",
+        };
+        let value = gui_component::make(TextComponent::with_text(
+            text,
+            theme.text_font(),
+            theme.text_color,
+            Alignment::Right,
+        ));
+        let name = pad_label(&pad.name);
+        let func: Option<Rc<dyn Fn()>> = (!files.is_empty()).then(|| {
+            Rc::new(move || {
+                let count = files.len();
+                let (files, name) = (files.clone(), name.clone());
+                let question = format!(
+                    "RESET MAIN_MISTER'S MAPPINGS OF {name}? {count} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+                );
+                let reset: Rc<dyn Fn()> = Rc::new(move || {
+                    let message = match mister_map::reset_main_mappings(&files) {
+                        Ok(n) => format!(
+                            "{n} MAPPING FILE(S) OF {name} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."
+                        ),
+                        Err(e) => format!("COULD NOT DELETE THE MAPPING FILES: {e}").to_uppercase(),
+                    };
+                    window::defer(move || {
+                        window::push_gui(gui_component::make(GuiMsgBox::new(&message)));
+                    });
+                });
+                window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+                    &question,
+                    "YES",
+                    Some(reset),
+                    "NO",
+                    None,
+                    "",
+                    None,
+                )));
+            }) as Rc<dyn Fn()>
+        });
+        s.add_with_label_ex(
+            &display_name(pad.index, &pad.name, None),
+            Some(value),
+            false,
+            func,
+        );
+    }
+}
+
+#[cfg(not(any(feature = "mister-system", test)))]
+fn add_main_mappings(_s: &mut GuiSettings) {}
+
+/// A pad's name in a message.
+fn pad_label(name: &str) -> String {
+    name.to_uppercase()
+}
+
+/// OTHER SETTINGS, user interface: Batocera's control rows (I1, M24, the
+/// right stick volume). Batocera's GUN MOVE TOLERENCE only moves its mouse
+/// pointer, which is not ported (see the porting notes): not shown.
+pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::MenuFlagsRef) {
+    let f = flags.clone();
+    s.add_switch(
+        "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION",
+        "Switches the South and East buttons' functionality",
+        crate::core::input_config::INVERT_BUTTONS,
+        true,
+        Some(Rc::new(move || f.reload_all.set(true))),
+    );
+    s.add_switch(
+        "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY",
+        "",
+        "FirstJoystickOnly",
+        true,
+        None,
+    );
+    // Keep default behavior, but make it configurable
+    s.add_switch(
+        "RIGHT ANALOG STICK CHANGES VOLUME",
+        "Move the right stick up/down to raise or lower the audio volume.",
+        "RightStickVolume",
+        true,
+        None,
+    );
+}
+
+#[cfg(test)]
+mod tests;

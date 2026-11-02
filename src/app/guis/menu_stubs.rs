@@ -89,7 +89,7 @@ fn open_game_settings() {
 /// CONTROLLER SETTINGS (main menu, after CONFIGURE INPUT: players,
 /// Bluetooth pairing, guns; input, wave 3f).
 pub fn controllers_settings() -> Option<MenuAction> {
-    None
+    Some(super::gui_controllers_settings::open)
 }
 
 /// UPDATES & DOWNLOADS (main menu, before QUIT: theme and content
@@ -127,7 +127,9 @@ pub fn video_options_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
 
 /// OTHER SETTINGS, user interface: controls (first joystick only, right
 /// stick volume, gun tolerance; input, wave 3f).
-pub fn input_options_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+pub fn input_options_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
+    super::gui_controllers_settings::add_input_options_rows(s, flags);
+}
 
 /// OTHER SETTINGS, tools: ENABLE PUBLIC WEB API ACCESS (web API, wave
 /// 3k). Batocera's change needs a reboot (`flags.reboot` and

@@ -1,0 +1,258 @@
+//! Tests of CONTROLLER SETTINGS: the players' lists, their saving, the
+//! Main_MiSTer mappings section and the OTHER SETTINGS rows.
+
+use std::path::PathBuf;
+
+use super::*;
+use crate::app::guis::gui_settings::test_util::*;
+use crate::app::guis::menu_stubs::MenuFlags;
+use crate::core::backend::evdev::DeviceCaps;
+use crate::core::backend::{Event, EventSource, JoystickId, JoystickInfo};
+use crate::core::input_manager::mister_map;
+
+const XBOX_GUID: &str = "030003f05e0400008e02000014010000";
+
+/// An event source with `pads`, described like the evdev source does.
+struct Pads(Vec<JoystickInfo>);
+
+impl EventSource for Pads {
+    fn poll_event(&mut self) -> Option<Event> {
+        None
+    }
+    fn wait_event_timeout(&mut self, _timeout_ms: i32) -> Option<Event> {
+        None
+    }
+    fn num_joysticks(&mut self) -> i32 {
+        self.0.len() as i32
+    }
+    fn open_joystick(&mut self, device_index: i32) -> Option<JoystickInfo> {
+        self.0.get(device_index as usize).cloned()
+    }
+    fn close_joystick(&mut self, _id: JoystickId) {}
+    fn joystick_axis(&mut self, _id: JoystickId, _axis: i32) -> i16 {
+        0
+    }
+    fn mod_state(&mut self) -> u16 {
+        0
+    }
+    fn set_text_input(&mut self, _enabled: bool) {}
+    fn joystick_device(&mut self, id: JoystickId) -> Option<(PathBuf, DeviceCaps)> {
+        Some((
+            PathBuf::from(format!("/dev/input/event{id}")),
+            mister_map::xbox360_caps(),
+        ))
+    }
+}
+
+fn pad(instance_id: JoystickId, name: &str) -> JoystickInfo {
+    JoystickInfo {
+        instance_id,
+        name: name.to_owned(),
+        guid: XBOX_GUID.to_owned(),
+        num_axes: 6,
+        num_buttons: 11,
+        num_hats: 1,
+        vendor: 0x045e,
+        product: 0x028e,
+    }
+}
+
+/// `es_input.cfg` configuring both test pads (by GUID).
+fn configured(env: &Env) {
+    std::fs::write(
+        env.home.path().join(".emulationstation/es_input.cfg"),
+        format!(
+            "<inputList><inputConfig type=\"joystick\" deviceName=\"Pad\" deviceGUID=\"{XBOX_GUID}\">\
+             <input name=\"a\" type=\"button\" id=\"0\" value=\"1\" /></inputConfig></inputList>"
+        ),
+    )
+    .unwrap();
+}
+
+fn description(device_id: i32, name: &str, path: &str) -> JoystickDescription {
+    JoystickDescription {
+        device_id,
+        index: device_id,
+        name: name.to_owned(),
+        guid: "g".to_owned(),
+        sort_path: path.to_owned(),
+        path: path.to_owned(),
+        is_wheel: false,
+        configured: true,
+    }
+}
+
+#[test]
+fn player_lists_select_the_pad_the_settings_name() {
+    let pads = vec![
+        (description(0, "Pad A", "/sys/a"), Some(80)),
+        (description(1, "Pad B", "/sys/b"), None),
+    ];
+    let names = |c: &[(String, Option<InputConfigInfo>, bool)]| {
+        c.iter()
+            .map(|(n, _, s)| format!("{n}{}", if *s { " *" } else { "" }))
+            .collect::<Vec<_>>()
+    };
+    let mut taken = Vec::new();
+    // by path
+    let p1 = player_choices("x", "y", "/sys/b", &pads, &mut taken);
+    assert_eq!(names(&p1), ["default", "#0 Pad A (80%)", "#1 Pad B *"]);
+    assert_eq!(p1[2].1.as_ref().unwrap().path, "/sys/b");
+    // by name and GUID; a pad already given is not selected again
+    let p2 = player_choices("Pad B", "g", "", &pads, &mut taken);
+    assert_eq!(names(&p2), ["default *", "#0 Pad A (80%)", "#1 Pad B"]);
+    let p3 = player_choices("Pad A", "g", "", &pads, &mut taken);
+    assert_eq!(names(&p3), ["default", "#0 Pad A (80%) *", "#1 Pad B"]);
+    assert_eq!(taken, [1, 0]);
+    // "DEFAULT": the default entry
+    let p4 = player_choices("DEFAULT", "", "", &pads, &mut Vec::new());
+    assert_eq!(names(&p4), ["default *", "#0 Pad A (80%)", "#1 Pad B"]);
+}
+
+#[test]
+fn the_menu_lists_the_players_and_saves_the_assignment() {
+    let env = Env::new();
+    configured(&env);
+    input_manager::init(Box::new(Pads(vec![pad(0, "Pad"), pad(1, "Pad")])));
+    assert!(menu_stubs::controllers_settings().is_some());
+    open();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let labels = labels(&menu);
+    let p1 = labels.iter().position(|l| l == "P1'S CONTROLLER").unwrap();
+    assert!(labels.contains(&"CONTROLLER MAPPING".to_owned()));
+    assert!(labels.contains(&"SHOW CONTROLLER NOTIFICATIONS".to_owned()));
+    assert!(labels.contains(&"DRAW GUN CROSSHAIR".to_owned()));
+    assert!(!labels.contains(&"SINDEN GUN SETTINGS".to_owned()));
+    assert_eq!(labels[p1 + 7], "P8'S CONTROLLER");
+    // outside MiSTer mode, no Main_MiSTer section
+    assert!(!labels.contains(&"#0 PAD".to_owned()));
+
+    // nothing assigned: player 1 has the first pad, by path
+    let (names, selected) = options::<Option<InputConfigInfo>>(&menu, p1);
+    assert_eq!(names, ["default", "#0 Pad", "#1 Pad"]);
+    assert_eq!(selected, [None]);
+
+    // P1 takes the second pad
+    go_to_row(&env, p1);
+    env.press(KEY_LEFT);
+    let (_, selected) = options::<Option<InputConfigInfo>>(&menu, p1);
+    assert_eq!(
+        selected[0].as_ref().map(|i| i.path.as_str()),
+        Some("0001@030003f05e0400008e02000014010000")
+    );
+    env.press(KEY_B);
+    assert_eq!(settings::get_string("INPUT P1NAME"), "Pad");
+    assert_eq!(settings::get_string("INPUT P1GUID"), XBOX_GUID);
+    assert_eq!(
+        settings::get_string("INPUT P1PATH"),
+        "0001@030003f05e0400008e02000014010000"
+    );
+    assert!(env.settings_file().contains("INPUT P1PATH"));
+    // the players follow at once
+    assert_eq!(
+        input_manager::last_known_players_device_indexes()[0]
+            .as_ref()
+            .map(|p| p.index),
+        Some(1)
+    );
+    // reopened: P1 shows the second pad, P2 the first
+    open();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let (_, p1_selected) = options::<Option<InputConfigInfo>>(&menu, p1);
+    assert_eq!(
+        p1_selected[0].as_ref().unwrap().path,
+        settings::get_string("INPUT P1PATH")
+    );
+    clear_stack();
+    drop(input_manager::deinit());
+}
+
+#[test]
+fn controller_mapping_detects_a_device_then_comes_back() {
+    let env = Env::new();
+    input_manager::init(Box::new(Pads(vec![])));
+    open();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let row = labels(&menu)
+        .iter()
+        .position(|l| l == "CONTROLLER MAPPING")
+        .unwrap();
+    go_to_row(&env, row);
+    env.press(KEY_A);
+    assert!(top_is::<GuiMsgBox>());
+    // OK
+    env.press(KEY_A);
+    assert!(top_is::<GuiDetectDevice>());
+    clear_stack();
+    drop(input_manager::deinit());
+}
+
+#[test]
+fn main_mister_mappings_show_their_source_and_can_be_reset() {
+    let env = Env::new();
+    configured(&env);
+    let map = crate::app::mister::system::input_map::MainMap::main_default();
+    let tree = mister_map::test_tree(Some(&map));
+    let core_map = tree
+        .path()
+        .join("media/fat/config/inputs/SNES_input_045e_028e_v3.map");
+    std::fs::write(&core_map, map.to_bytes()).unwrap();
+    input_manager::init(Box::new(Pads(vec![pad(0, "Pad")])));
+
+    open();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let labels = labels(&menu);
+    let row = labels
+        .iter()
+        .position(|l| l == "#0 PAD")
+        .expect("Main_MiSTer section");
+    let status = row_component(&menu, row);
+    let status = status
+        .borrow()
+        .as_any()
+        .downcast_ref::<crate::core::components::text_component::TextComponent>()
+        .map(|t| t.text().to_owned());
+    assert_eq!(status.as_deref(), Some("DEFINED"));
+
+    // A: confirmation, then both files are gone
+    go_to_row(&env, row);
+    env.press(KEY_A);
+    assert!(top_is::<GuiMsgBox>());
+    env.press(KEY_A);
+    window::flush_deferred();
+    assert!(!core_map.exists());
+    assert!(
+        !tree
+            .path()
+            .join("media/fat/config/inputs/input_045e_028e_v3.map")
+            .exists()
+    );
+    clear_stack();
+    mister_map::set_test_env(None);
+    drop(input_manager::deinit());
+}
+
+#[test]
+fn other_settings_control_rows() {
+    let env = Env::new();
+    let flags: crate::app::guis::menu_stubs::MenuFlagsRef = Rc::new(MenuFlags::default());
+    let mut s = GuiSettings::new("OTHER SETTINGS");
+    menu_stubs::input_options_rows(&mut s, &flags);
+    let menu = s.menu().clone();
+    window::push_gui(gui_component::make(s));
+    // (the rows with a description have no plain label)
+    let labels = labels(&menu);
+    assert_eq!(labels.len(), 3);
+    assert_eq!(
+        labels[1],
+        "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+    );
+    assert!(!switch_state(&menu, 0) && !switch_state(&menu, 1) && switch_state(&menu, 2));
+    // switching the confirm button reloads the views
+    go_to_row(&env, 0);
+    env.press(KEY_A);
+    env.press(KEY_B);
+    assert!(settings::get_bool("InvertButtons"));
+    assert!(flags.reload_all.get());
+    settings::set_bool("InvertButtons", false);
+}
