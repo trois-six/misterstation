@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T18:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -30,6 +30,8 @@ sources:
   - { id: droid, resource: https://android.googlesource.com/platform/frameworks/base/, title: Droid Sans Fallback (Apache 2.0) }
   - { id: nanum, resource: https://github.com/google/fonts/tree/main/ofl/nanumgothic, title: Nanum Gothic (SIL OFL 1.1) }
   - { id: vazirmatn, resource: https://github.com/rastikerdar/vazirmatn, title: Vazirmatn v33.003 (SIL OFL 1.1) }
+  - { id: unicode-bidi, resource: https://crates.io/crates/unicode-bidi/0.3.18, title: unicode-bidi 0.3.18 }
+  - { id: locale, resource: /porting/batocera-locale.md, title: "Batocera UI translation, right-to-left layout and language switching" }
 ---
 
 # Core resources: porting notes
@@ -51,6 +53,7 @@ quirks are kept and marked `// ES quirk:` in the code.
 | `TextureResource` | `core::resources::texture_resource::TextureResource` (`Rc`) | statics are thread-locals; `with_manager` exposes `sTextureDataManager` |
 | `Font`, `TextCache`, `Alignment`, `FONT_SIZE_*`, `FONT_PATH_*` | `core::resources::font` | `Rc<Font>`; sizes are functions, paths constants |
 | `MameNames` (singleton) | `core::mame_names` | `init`, `deinit`, `get_real_name`, `is_bios`, `is_device` |
+| Batocera's `Font::processRTLText` | `core::resources::rtl` | Arabic shaping and bidi reordering, right-to-left UI languages only (T3) |
 
 ## API mapping details
 
@@ -112,6 +115,10 @@ quirks are kept and marked `// ES quirk:` in the code.
   vs 9, `getLetterHeight` 5 vs 7)[^es-reference]. MiSTerStation matches an
   ES built with FreeType 2.13.2 exactly; an ES installation renders like
   whatever FreeType its distribution ships.
+* **Right-to-left text**: `unicode-bidi` 0.3 (pure Rust, `hardcoded-data`
+  tables, 33 KB in the ARMv7 binary) for the Unicode bidirectional
+  algorithm Batocera gets from FriBidi; called only with an Arabic or
+  Hebrew UI language[^unicode-bidi].
 * **Images**: `image` with `png`, `jpeg`, `gif`, `bmp` plus `webp`, `tga`
   and `ico` (pure Rust, small). FreeImage's other formats (TIFF, PSD, PCX,
   ...) are not supported.
@@ -167,6 +174,21 @@ deterministically; licenses in `LICENSES/`)[^batocera-features]:
   Reserved Font Name). Arabic needs the presentation forms because
   FreeType alone does no shaping: the right-to-left text layer (T3) maps
   Arabic letters to their contextual forms before rendering.
+
+## Right-to-left text (Batocera T3)
+
+With an Arabic or Hebrew UI language (and only then: one atomic load per
+text build otherwise), `Font::build_text_cache` puts each line of its text
+in display order before laying it out, as Batocera's `buildTextCache`
+does: `rtl::visual` shapes Arabic letters into their presentation forms
+(isolated, initial, medial, final, lam-alef ligatures; FreeType does no
+shaping) and runs the Unicode bidirectional algorithm with the paragraph
+direction of the first strong character, mirroring brackets in
+right-to-left runs. A line without a right-to-left character is used as
+is. Sizes, wrapping and alignment offsets are computed on the logical text
+(Batocera's behavior). `Alignment::start()` is the alignment of menu
+labels: `Left`, `Right` in a right-to-left UI. The menu side is in the
+[locale notes](/porting/batocera-locale.md)[^locale].
 
 ## Deliberate differences
 
@@ -334,3 +356,5 @@ Marked `// ES bug fixed:` in the code.
 [^droid]: Droid Sans Fallback (Apache 2.0)
 [^nanum]: Nanum Gothic (SIL OFL 1.1)
 [^vazirmatn]: Vazirmatn v33.003 (SIL OFL 1.1)
+[^unicode-bidi]: unicode-bidi 0.3.18
+[^locale]: Batocera UI translation, right-to-left layout and language switching
