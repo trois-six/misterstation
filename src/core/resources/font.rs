@@ -295,6 +295,29 @@ fn shared_font_file(path: &str) -> Option<Rc<SharedFontFile>> {
     })
 }
 
+/// The shared bytes of a font's own file when it is a bundled resource
+/// (`:/...`), `None` for any other path or when it can't be opened.
+///
+/// Deliberate difference (performance): ES reads the whole font file again
+/// whenever it opens the face, once per font size and again for every text
+/// build that meets a new glyph (it clears the face cache after each one):
+/// the menu walk read the bundled light font 8 times. The bundled files sit
+/// with the program and don't change while it runs, so they are mapped
+/// once and shared like the fallback files. Theme fonts are still read per
+/// face as in ES (a theme may sit on removable storage, where a mapping
+/// would fault once the device is gone).
+fn resource_font_file(path: &str) -> Option<Rc<SharedFontFile>> {
+    if !path.starts_with(":/") {
+        return None;
+    }
+    let file = resource_manager::get_resource_path(path);
+    if file == path {
+        // not found: get_file_data fails as in ES
+        return None;
+    }
+    shared_font_file(&file)
+}
+
 /// `Font::FontFace`: a FreeType face over the file bytes it keeps alive.
 struct FontFace {
     data: FaceData,
@@ -677,7 +700,13 @@ impl FontInner {
                         || FaceData::Owned(ResourceData::default()),
                         FaceData::Shared,
                     ),
-                    _ => FaceData::Owned(resource_manager::get_file_data(&self.path)),
+                    // a bundled font file (`:/...`): shared and kept like
+                    // the fallback files (deliberate difference, see
+                    // `resource_font_file`)
+                    _ => resource_font_file(&self.path).map_or_else(
+                        || FaceData::Owned(resource_manager::get_file_data(&self.path)),
+                        FaceData::Shared,
+                    ),
                 };
                 FontFace::new(data, size)
             });
@@ -1856,6 +1885,36 @@ mod tests {
             assert!(Rc::ptr_eq(&a, &c));
             small.inner.borrow_mut().clear_face_cache();
         });
+    }
+
+    #[test]
+    fn bundled_font_bytes_are_shared_between_sizes() {
+        let _lock = crate::core::test_lock::lock();
+        let bytes_of = |font: &Font| {
+            let mut inner = font.inner.borrow_mut();
+            assert_eq!(inner.get_face_index_for_char(u32::from('e')), Some(0));
+            match &inner.face_cache[&0].data {
+                FaceData::Shared(file) => file.clone(),
+                FaceData::Owned(_) => panic!("bundled font bytes not shared"),
+            }
+        };
+        let small = Font::get(17, FONT_PATH_LIGHT);
+        let large = Font::get(43, FONT_PATH_LIGHT);
+        let a = bytes_of(&small);
+        let b = bytes_of(&large);
+        assert!(Rc::ptr_eq(&a, &b));
+        // the same bytes ES reads
+        let file = resource_manager::get_file_data(FONT_PATH_LIGHT);
+        assert_eq!(a.as_slice(), file.as_slice());
+        // still counted per face, as ES counts the file of each face
+        assert!(small.get_mem_usage() >= file.length);
+        small.inner.borrow_mut().clear_face_cache();
+        large.inner.borrow_mut().clear_face_cache();
+
+        // theme fonts and missing resources are read as in ES
+        assert!(resource_font_file(":/does_not_exist.ttf").is_none());
+        let theme = resource_manager::get_resource_path(FONT_PATH_LIGHT);
+        assert!(resource_font_file(&theme).is_none());
     }
 
     #[test]
