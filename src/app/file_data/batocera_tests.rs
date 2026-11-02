@@ -795,6 +795,12 @@ fn save_state_placeholders_and_the_end_of_a_game() {
         format!("true mdfn {file} mednafen")
     );
 
+    // the startup command keeps no state
+    assert_eq!(
+        mario.launch_command_in(false, tmp).command,
+        "true ra  [||] libretro/snes9x"
+    );
+
     // the end of the game forgets the picked state
     assert!(mario.launch_game());
     assert!(save_states::pending_for_tests().is_none());

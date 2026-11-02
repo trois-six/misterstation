@@ -262,7 +262,7 @@ Where the save states and viewers reach the application:
 | Where | What |
 |---|---|
 | `es_main::register_save_states_and_viewers`, next to `register_game_options` | `save_states::register` and `gui_image_viewer::register`: two pointers at startup |
-| `FileData::launch_command_in` | `LaunchPlaceholders`: a picked state of another emulator or core launches with that one's command (`emulator_core`, a test of the picked state only); `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` expanded when the command holds them (listed in `expand_command`'s table) |
+| `FileData::launch_command_in` | `LaunchPlaceholders`: a picked state of another emulator or core launches with that one's command (`emulator_core`, a test of the picked state only); `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` expanded when the command holds them (listed in `expand_command`'s table); empty in the stored startup command (LAUNCH THIS GAME AT STARTUP), whose Batocera counterpart has no save-state arguments |
 | `FileData::launch_game` | `on_game_ended` after the game, before `game-end`, for commands and MiSTer cores alike (Batocera's order) |
 | `ViewController::launch_ex`, after the "isn't a game" check | an image viewer system's item opens (`open_item`) instead of launching |
 | `GuiGameOptions` | a GAME MEDIA group first (`game_media_entries`: each entry opens its viewer, then the menu closes); in GAME, SAVESTATES instead of LAUNCH when the game keeps save states (the SAVESTATE MANAGER, then the menu closes)[^b-options] |

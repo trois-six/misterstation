@@ -1089,7 +1089,10 @@ impl FileData {
 
     /// [`launch_command`](Self::launch_command) writing its files in
     /// `temp_dir`; `%CONTROLLERSCONFIG%` is kept as is without
-    /// `include_controllers` (the startup game resolves it at boot).
+    /// `include_controllers` (the startup game resolves it at boot), and the
+    /// save-state placeholders are empty then (Batocera's stored startup
+    /// command has no save-state arguments: a slot fixed in it would be
+    /// written over at every boot).
     fn launch_command_in(&self, include_controllers: bool, temp_dir: &str) -> LaunchCommand {
         let LaunchCommand {
             rom,
@@ -1102,8 +1105,10 @@ impl FileData {
         let system = source.get_system();
         // Batocera's save states (K3): a state of another emulator or core
         // launches with that one's command
-        let states = crate::app::save_states::LaunchPlaceholders::new(source);
-        let (emulator, core) = states.emulator_core().unwrap_or_else(|| {
+        let states =
+            include_controllers.then(|| crate::app::save_states::LaunchPlaceholders::new(source));
+        let picked = states.as_ref().and_then(|s| s.emulator_core());
+        let (emulator, core) = picked.unwrap_or_else(|| {
             (
                 self.emulator_in(&*system, true),
                 self.core_in(&*system, true),
@@ -1131,9 +1136,10 @@ impl FileData {
                 "NETPLAY" => String::new(),
                 // Batocera's save states (K3, E7): its `emulatorlauncher`
                 // arguments as placeholders
-                "STATE_SLOT" | "STATE_FILE" | "AUTOSAVE" | "STATE_ARGS" => {
-                    return states.expand(key);
-                }
+                "STATE_SLOT" | "STATE_FILE" | "AUTOSAVE" | "STATE_ARGS" => match &states {
+                    Some(states) => return states.expand(key),
+                    None => String::new(),
+                },
                 // the options engine's (E6): `%OPTION:<key>%`,
                 // `%RETROARCHCONFIG%`
                 _ if key == "RETROARCHCONFIG" || key.starts_with("OPTION:") => {
