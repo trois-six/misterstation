@@ -111,8 +111,8 @@ fn menu_rows() {
     // closing unchanged writes nothing and starts nothing
     s.save();
     assert!(!is_running());
-    // not written: the key is still unset
-    assert!(settings::get_bool_or(WEB_API, true));
+    // nothing changed: the key keeps its default (not saved)
+    assert!(!settings::get_bool(WEB_API));
 
     // public access turned on without a token: one is made up, and shown
     sw[0].borrow_mut().set_state(true);
