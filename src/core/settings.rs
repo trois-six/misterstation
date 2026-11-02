@@ -918,7 +918,7 @@ fn bump_generation() {
 }
 
 /// Cache entries per thread (a power of two), probed `CACHE_WAYS` at a
-/// time from the key's slot: 32 x 48 bytes of thread-local storage.
+/// time from the key's slot: 32 x 64 bytes of thread-local storage.
 const CACHE_SLOTS: usize = 32;
 const CACHE_WAYS: usize = 4;
 /// Longer keys (none of ES's or Batocera's fixed keys) are not cached.
@@ -933,22 +933,63 @@ enum CacheKind {
     Float,
 }
 
-/// One cached value: the key's bytes inline (no allocation), the value's
-/// bits.
+/// A key's length and its first and last eight bytes (overlapping, or
+/// zero-padded under eight bytes): equal words and lengths are equal keys
+/// up to 16 bytes, which every per-frame key is, so they compare without
+/// a `memcmp`; longer keys also compare their middle bytes.
+#[derive(Clone, Copy)]
+struct KeyWords {
+    head: u64,
+    tail: u64,
+    len: usize,
+}
+
+impl KeyWords {
+    fn of(key: &[u8]) -> Self {
+        let len = key.len();
+        let (head, tail) = if len >= 8 {
+            let word = |at: usize| u64::from_le_bytes(key[at..at + 8].try_into().unwrap_or([0; 8]));
+            (word(0), word(len - 8))
+        } else {
+            let w = key.iter().rev().fold(0u64, |w, &b| (w << 8) | u64::from(b));
+            (w, w)
+        };
+        Self { head, tail, len }
+    }
+
+    /// The home slot: a hash of the words (collisions share the ways).
+    fn slot(&self) -> usize {
+        let h = (self.head ^ self.tail.rotate_left(29) ^ self.len as u64)
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        (h >> (64 - CACHE_SLOTS.trailing_zeros())) as usize
+    }
+
+    /// Whether `stored` (a key whose words are `self`'s) is `key`.
+    fn middle_matches(&self, stored: &[u8; CACHE_KEY_MAX], key: &[u8]) -> bool {
+        self.len <= 16 || stored[8..self.len - 8] == key[8..self.len - 8]
+    }
+}
+
+/// One cached value: the key (its words, and its bytes inline: no
+/// allocation), the value's bits.
 #[derive(Clone, Copy)]
 struct CacheEntry {
     generation: u32,
     value: u32,
-    kind: CacheKind,
+    head: u64,
+    tail: u64,
     len: u8,
+    kind: CacheKind,
     key: [u8; CACHE_KEY_MAX],
 }
 
 const EMPTY_ENTRY: CacheEntry = CacheEntry {
     generation: 0,
     value: 0,
-    kind: CacheKind::Bool,
+    head: 0,
+    tail: 0,
     len: 0,
+    kind: CacheKind::Bool,
     key: [0; CACHE_KEY_MAX],
 };
 
@@ -968,21 +1009,6 @@ thread_local! {
     };
 }
 
-/// The home slot of a key: a hash of its length and first and last eight
-/// bytes (enough to tell ES's keys apart; collisions share the ways).
-fn cache_slot(key: &[u8]) -> usize {
-    fn word(bytes: &[u8]) -> u64 {
-        let mut w = [0u8; 8];
-        w[..bytes.len()].copy_from_slice(bytes);
-        u64::from_le_bytes(w)
-    }
-    let n = key.len();
-    let head = word(&key[..n.min(8)]);
-    let tail = word(&key[n.saturating_sub(8)..]);
-    let h = (head ^ tail.rotate_left(29) ^ n as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    (h >> (64 - CACHE_SLOTS.trailing_zeros())) as usize
-}
-
 /// The value of `name` in the map `kind`, from this thread's cache, else
 /// `read` (under the instance lock) and cached.
 fn cached(kind: CacheKind, name: &str, read: impl FnOnce(&mut Settings) -> u32) -> u32 {
@@ -990,7 +1016,8 @@ fn cached(kind: CacheKind, name: &str, read: impl FnOnce(&mut Settings) -> u32) 
     if key.len() > CACHE_KEY_MAX {
         return with(read);
     }
-    let home = cache_slot(key);
+    let words = KeyWords::of(key);
+    let home = words.slot();
     let generation = GENERATION.load(Ordering::Relaxed);
     let hit = CACHE.with_borrow(|cache| {
         (0..CACHE_WAYS)
@@ -998,8 +1025,10 @@ fn cached(kind: CacheKind, name: &str, read: impl FnOnce(&mut Settings) -> u32) 
             .find(|e| {
                 e.generation == generation
                     && e.kind == kind
-                    && usize::from(e.len) == key.len()
-                    && e.key[..key.len()] == *key
+                    && e.head == words.head
+                    && e.tail == words.tail
+                    && usize::from(e.len) == words.len
+                    && words.middle_matches(&e.key, key)
             })
             .map(|e| e.value)
     });
@@ -1021,8 +1050,10 @@ fn cached(kind: CacheKind, name: &str, read: impl FnOnce(&mut Settings) -> u32) 
         *entry = CacheEntry {
             generation,
             value,
-            kind,
+            head: words.head,
+            tail: words.tail,
             len: key.len() as u8,
+            kind,
             key: entry.key,
         };
         entry.key[..key.len()].copy_from_slice(key);
@@ -1030,7 +1061,8 @@ fn cached(kind: CacheKind, name: &str, read: impl FnOnce(&mut Settings) -> u32) 
     value
 }
 
-/// String values cached per thread (fully associative): 8 x 72 bytes, plus
+/// String values cached per thread (fully associative): 8 x 72 bytes
+/// (56 on 32-bit targets), plus
 /// the values' buffers.
 const STRING_CACHE_SLOTS: usize = 8;
 
@@ -1733,7 +1765,7 @@ mod tests {
             std::mem::size_of::<LookupCache>(),
             CACHE_SLOTS * std::mem::size_of::<CacheEntry>() + std::mem::size_of::<usize>()
         );
-        assert_eq!(std::mem::size_of::<CacheEntry>(), 48);
+        assert_eq!(std::mem::size_of::<CacheEntry>(), 64);
     }
 
     /// Another thread's cache is invalidated by a change made here.
@@ -1827,6 +1859,59 @@ mod tests {
         assert!(get_bool(""));
     }
 
+    /// The cache's key comparison (words, then the middle bytes over 16
+    /// bytes) is byte equality.
+    #[test]
+    fn key_words_compare_like_bytes() {
+        let matches = |stored: &[u8], key: &[u8]| {
+            let (s, k) = (KeyWords::of(stored), KeyWords::of(key));
+            let mut inline = [0u8; CACHE_KEY_MAX];
+            inline[..stored.len()].copy_from_slice(stored);
+            s.head == k.head && s.tail == k.tail && s.len == k.len && k.middle_matches(&inline, key)
+        };
+        let keys: Vec<Vec<u8>> = [
+            &b""[..],
+            b"\0",
+            b"a",
+            b"a\0",
+            b"Debug",
+            b"DebugGri",
+            b"DebugGrid",
+            b"DebugText",
+            b"DebugImage",
+            b"ScreenSaverTime",
+            b"SystemSleepTime",
+            b"ShowHelpPrompts\0",
+            b"ShowHelpPromptsX",
+            b"INPUT P1GUID",
+            b"INPUT P2GUID",
+            b"audio.display_titles",
+            b"audio.display_titles_time",
+            b"MiSTerStationTest.k10",
+            b"MiSTerStationTest.k11",
+            b"MiSTerStationAest.k10",
+            b"MiSTerStationTest.a-key-of-38-bytes!!",
+            b"MiSTerStationTest.a-key-of-38-bytes!?",
+        ]
+        .iter()
+        .map(|k| k.to_vec())
+        .collect();
+        for a in &keys {
+            for b in &keys {
+                assert_eq!(matches(a, b), a == b, "{a:?} {b:?}");
+            }
+        }
+        // the middle bytes of a long key are compared
+        let mut a = b"0123456789abcdefghijklmnopqrstuvwxyz".to_vec();
+        for i in 0..a.len() {
+            let mut b = a.clone();
+            b[i] ^= 1;
+            assert!(!matches(&a, &b), "{i}");
+        }
+        a.truncate(16);
+        assert!(matches(&a, &a.clone()));
+    }
+
     /// The home slot spreads ES's per-frame keys.
     #[test]
     fn cache_slots_of_per_frame_keys() {
@@ -1839,12 +1924,15 @@ mod tests {
             "ScreenSaverTime",
             "SystemSleepTime",
         ];
-        let mut slots: Vec<usize> = keys.iter().map(|k| cache_slot(k.as_bytes())).collect();
+        let mut slots: Vec<usize> = keys
+            .iter()
+            .map(|k| KeyWords::of(k.as_bytes()).slot())
+            .collect();
         assert!(slots.iter().all(|&s| s < CACHE_SLOTS));
         slots.sort_unstable();
         slots.dedup();
         // at most two keys share a home slot (four ways each)
         assert!(slots.len() >= keys.len() - 2, "{slots:?}");
-        assert_eq!(cache_slot(b""), cache_slot(b""));
+        assert_eq!(KeyWords::of(b"").slot(), KeyWords::of(b"").slot());
     }
 }
