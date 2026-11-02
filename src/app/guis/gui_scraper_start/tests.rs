@@ -289,7 +289,7 @@ fn the_scraper_settings_rows() {
     let included = rows.iter().position(|r| r == "INCLUDED SCRAPERS").unwrap();
     assert_eq!(
         options::<String>(&menu, included).1,
-        ["ScreenScraper", "TheGamesDB"]
+        ["ScreenScraper", "TheGamesDB", "IGDB", "ArcadeDB"]
     );
 
     // saving: the excluded engines

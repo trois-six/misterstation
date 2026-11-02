@@ -1574,7 +1574,10 @@ mod tests {
         )]);
         test_api_url::set(Some(format!("{}/api2", api.base)));
         // ScreenScraper only (no TheGamesDB request), ES's single picture
-        crate::core::settings::set_string("DisabledManualScrapers", "TheGamesDB");
+        crate::core::settings::set_string(
+            "DisabledManualScrapers",
+            "TheGamesDB;HfsDB;IGDB;ArcadeDB",
+        );
         crate::core::settings::set_string("ScrapperImageSrc", "box-2D");
         crate::core::settings::set_string("ScrapperThumbSrc", "");
         crate::core::settings::set_string("ScrapperLogoSrc", "");

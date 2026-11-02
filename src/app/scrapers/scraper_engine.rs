@@ -188,28 +188,18 @@ impl EngineResult {
 
 /// Adds an engine's result to a search's results.
 ///
-/// The search results are ES's `ScraperSearchResult`, which downloads one
-/// image: the `image` media becomes `image_url` (and its format
-/// `image_type`). This is the one place to extend when the results carry
-/// Batocera's media map and engine name (S1/S2 of the scraper core): the
-/// other media and `scraper` are dropped here until then.
+/// The result carries the engine's name and every media (`image` as
+/// `image_url` / `image_type`, the others in `urls`), downloaded by the
+/// scraper core's `MDResolveHandle`.
 pub fn push_result(results: &mut Vec<ScraperSearchResult>, engine_result: EngineResult) {
     let EngineResult {
         scraper,
         mut result,
         medias,
     } = engine_result;
+    result.scraper = scraper.to_owned();
     for media in medias {
-        if media.metadata == "image" {
-            result.image_url = media.url;
-            result.image_type = media.format;
-        } else {
-            log::debug!(
-                "{scraper}: {} media not downloaded ({})",
-                media.metadata,
-                media.url
-            );
-        }
+        result.set_url(media.metadata, &media.url, &media.format);
     }
     results.push(result);
 }

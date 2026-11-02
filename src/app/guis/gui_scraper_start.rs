@@ -246,6 +246,9 @@ impl State {
     }
 }
 
+/// The media paths of a game the media filter checks, by metadata key.
+type MediaPaths = Vec<(&'static str, String)>;
+
 /// The games of `systems` the date filter keeps (`days` 0: all), with
 /// the paths of their media for the media filter (copied: the media
 /// checks run on another thread).
@@ -254,7 +257,7 @@ fn get_candidates(
     scraper: &str,
     days: i64,
     media_filter: i32,
-) -> (Vec<Candidate>, Vec<Vec<(&'static str, String)>>) {
+) -> (Vec<Candidate>, Vec<MediaPaths>) {
     let now = time_util::now();
     let mut candidates = Vec::new();
     let mut checks = Vec::new();
@@ -301,7 +304,7 @@ fn select_by_media(
     keys: &[&'static str],
     folders: &[String],
     media_filter: i32,
-    checks: &[Vec<(&'static str, String)>],
+    checks: &[MediaPaths],
     handler: &dyn GuiLoadingHandler,
 ) -> Vec<usize> {
     if media_filter == FILTER_ALL {
@@ -398,7 +401,7 @@ impl GuiScraperStart {
         let current = current_system_name();
         let systems = OptionListComponent::<SystemDataRef>::new("SYSTEMS INCLUDED", true);
         for it in system_data::system_vector() {
-            let known = scraper.is_none_or(|s| s.is_supported_platform(it.get_platform_ids()));
+            let known = scraper.is_none_or(|s| s.is_supported_platform(&it));
             if it.is_game_system()
                 && !it.is_collection()
                 && !it.has_platform_id(PlatformId::PlatformIgnore)
@@ -616,7 +619,7 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
         (M::ShortTitle, "SHORT NAME", "ScrapeShortTitle"),
         (M::Video, "VIDEO", "ScrapeVideos"),
         (M::FanArt, "FAN ART", "ScrapeFanart"),
-        (M::Bezel16x9, "BEZEL (16:9)", "ScrapeBezel"),
+        (M::Bezel169, "BEZEL (16:9)", "ScrapeBezel"),
         (M::BoxBack, "BOX BACKSIDE", "ScrapeBoxBack"),
         (M::Map, "MAP", "ScrapeMap"),
         (M::Manual, "MANUAL", "ScrapeManual"),

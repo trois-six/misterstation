@@ -87,7 +87,7 @@ fn background_scraping_imports_the_first_results() {
     start(searches(&[zelda.clone(), unknown.clone()]));
     assert!(is_running());
     // a second start is ignored
-    start(searches(&[zelda.clone()]));
+    start(searches(std::slice::from_ref(&zelda)));
     wait_for_run_end();
     test_api_url::set(None);
 
@@ -220,4 +220,49 @@ fn applying_a_result() {
     assert!(is_fatal_error(Some(DISK_ERROR)));
     assert!(!is_fatal_error(Some(500)));
     assert!(!is_fatal_error(None));
+}
+
+#[test]
+fn engines_of_the_ui_thread_scrape_one_game_at_a_time() {
+    let fx = Fixture::new();
+    settings::set_string("Scraper", "ArcadeDB");
+    let system = fx.system("mame", &[PlatformId::Arcade], &["sf2.zip", "dkong.zip"]);
+    let games = system.get_root_folder().get_children().clone();
+    let server = TestServer::start_with(vec![
+        TestRoute::ok(
+            "/service_scraper.php?ajax=query_mame&lang=en&use_parent=1&game_name=sf2",
+            r#"{"release":4,"result":[{"index":0,"game_name":"sf2","title":"Street Fighter II","history":"A fight."}]}"#,
+        ),
+        TestRoute::ok("/service_scraper.php", r#"{"release":4,"result":[]}"#),
+    ]);
+    test_api_url::set(Some(format!("{}/api2", server.base)));
+    start(searches(&games));
+    assert!(is_running());
+    wait_for_run_end();
+    test_api_url::set(None);
+
+    let by_path = |name: &str| {
+        games
+            .iter()
+            .find(|g| g.get_path().ends_with(name))
+            .unwrap()
+            .clone()
+    };
+    let sf2 = by_path("sf2.zip");
+    assert_eq!(sf2.metadata.borrow().get("name"), "Street Fighter II");
+    assert!(sf2.metadata.borrow().get_scrape_date("ArcadeDB").is_some());
+    // not found: its name kept, the date set
+    let dkong = by_path("dkong.zip");
+    assert_eq!(
+        dkong.metadata.borrow().get("name"),
+        "Donkey Kong (US set 1)"
+    );
+    assert!(
+        dkong
+            .metadata
+            .borrow()
+            .get_scrape_date("ArcadeDB")
+            .is_some()
+    );
+    assert_eq!(server.requests().len(), 2);
 }

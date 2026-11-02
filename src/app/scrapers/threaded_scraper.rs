@@ -43,7 +43,8 @@ use crate::core::utils::time_util;
 use crate::core::window::{self, UiThread};
 
 use super::scraper::{
-    MDResolveHandle, Scraper, ScraperQuery, ScraperSearchParams, ScraperSearchResult,
+    MDResolveHandle, Scraper, ScraperQuery, ScraperSearchHandle, ScraperSearchParams,
+    ScraperSearchResult,
 };
 
 /// Batocera's `GUIICON`: the picture icon of the card and the toast.
@@ -140,7 +141,7 @@ fn instance() -> std::sync::MutexGuard<'static, Option<Arc<Shared>>> {
 /// applied.
 struct UiRun {
     generation: u64,
-    games: Vec<FileDataRef>,
+    searches: Vec<ScraperSearchParams>,
 }
 
 thread_local! {
@@ -179,7 +180,7 @@ pub fn start(searches: Vec<ScrapeSearch>) {
     };
 
     let mut queue = VecDeque::with_capacity(searches.len());
-    let mut games = Vec::with_capacity(searches.len());
+    let mut params = Vec::with_capacity(searches.len());
     for (index, search) in searches.into_iter().enumerate() {
         queue.push_back(Job {
             index,
@@ -187,14 +188,19 @@ pub fn start(searches: Vec<ScrapeSearch>) {
             overwrite_medias: search.overwrite_medias,
             label: format_game_name(&search.params.game),
         });
-        games.push(search.params.game);
+        params.push(search.params);
     }
 
     let generation = GENERATION.with(|g| {
         g.set(g.get() + 1);
         g.get()
     });
-    UI_RUNS.with(|r| r.borrow_mut().push(UiRun { generation, games }));
+    UI_RUNS.with(|r| {
+        r.borrow_mut().push(UiRun {
+            generation,
+            searches: params,
+        });
+    });
 
     let ui = window::ui_thread();
     let card = ui.create_async_notification(false);
@@ -215,6 +221,12 @@ pub fn start(searches: Vec<ScrapeSearch>) {
         test_urls: test_urls::get(),
     });
     *instance() = Some(shared.clone());
+
+    // the engines making their requests from the game itself run here
+    if !scraper.runs_on_any_thread() {
+        ui_step(shared);
+        return;
+    }
 
     let first = shared.clone();
     let spawned = std::thread::Builder::new()
@@ -284,15 +296,7 @@ fn run_worker(shared: &Arc<Shared>) {
             break;
         };
 
-        // updateUI
-        let started = shared.started.fetch_add(1, Ordering::AcqRel) + 1;
-        shared
-            .card
-            .update_title(&format!("{GUIICON}SCRAPING {started}/{}", shared.total));
-        shared.card.update_text(&job.label, "");
-        shared
-            .card
-            .update_percent(i32::try_from(started * 100 / (shared.total + 1)).unwrap_or(100));
+        update_card(shared, &job);
 
         log::info!("ProcessNextGame : {}", job.label);
         let outcome = scrape(shared, &job);
@@ -306,14 +310,7 @@ fn run_worker(shared: &Arc<Shared>) {
                     .ui
                     .post(move || apply_result(generation, index, scraper, result, md5));
             }
-            Err((code, error)) => {
-                log::info!("ThreadedScraper error ({code:?}) : {error}");
-                if is_fatal_error(code) {
-                    shared.exit.store(true, Ordering::Release);
-                    shared.failed.store(true, Ordering::Release);
-                    error_box(shared, &format!("SCRAPE FAILED : {error}"));
-                }
-            }
+            Err((code, error)) => on_error(shared, code, error),
         }
     }
 
@@ -359,6 +356,130 @@ fn scrape(shared: &Shared, job: &Job) -> Outcome {
     }
 }
 
+/// A game being scraped on the UI thread.
+enum UiSlot {
+    /// Its search.
+    Search(Job, Box<ScraperSearchHandle>),
+    /// The first result's media.
+    Resolve(Job, Box<MDResolveHandle>),
+}
+
+thread_local! {
+    /// The game of the UI-thread run being scraped.
+    static UI_SLOT: RefCell<Option<UiSlot>> = const { RefCell::new(None) };
+}
+
+/// One step of a run with an engine that makes its requests from the game
+/// itself (`ScraperGenerate::Params`: HfsDB, IGDB, ArcadeDB; Batocera's
+/// `ScraperThread`, one game at a time as their `max_threads` say): its
+/// search and media are polled on the UI thread, at each main loop
+/// iteration while the run goes (the step posts itself again).
+fn ui_step(shared: Arc<Shared>) {
+    let slot = UI_SLOT.with(|s| s.borrow_mut().take());
+    let next = match slot {
+        None => {
+            let job = if shared.exit.load(Ordering::Acquire) {
+                None
+            } else {
+                shared
+                    .queue
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .pop_front()
+            };
+            let Some(job) = job else {
+                finish_worker(&shared);
+                return;
+            };
+            let params = UI_RUNS.with(|r| {
+                let r = r.borrow();
+                let run = r.iter().find(|run| run.generation == shared.generation)?;
+                run.searches.get(job.index).cloned()
+            });
+            let Some(params) = params else {
+                finish_worker(&shared);
+                return;
+            };
+            update_card(&shared, &job);
+            log::info!("ProcessNextGame : {}", job.label);
+            let handle = shared.scraper.search_params(&params);
+            Some(UiSlot::Search(job, handle))
+        }
+        Some(UiSlot::Search(job, mut handle)) => match handle.status() {
+            AsyncHandleStatus::InProgress => Some(UiSlot::Search(job, handle)),
+            AsyncHandleStatus::Error => {
+                on_error(&shared, handle.error_code(), handle.get_status_string());
+                None
+            }
+            AsyncHandleStatus::Done => {
+                let md5 = handle.take_rom_md5();
+                let first = handle.get_results().first().cloned();
+                match first {
+                    Some(result) if result.has_media() => {
+                        let resolve =
+                            MDResolveHandle::from_query(&result, &job.query, job.overwrite_medias);
+                        Some(UiSlot::Resolve(job, Box::new(resolve)))
+                    }
+                    result => {
+                        apply_result(
+                            shared.generation,
+                            job.index,
+                            shared.scraper.name,
+                            result,
+                            md5,
+                        );
+                        None
+                    }
+                }
+            }
+        },
+        Some(UiSlot::Resolve(job, mut handle)) => match handle.status() {
+            AsyncHandleStatus::InProgress => Some(UiSlot::Resolve(job, handle)),
+            AsyncHandleStatus::Error => {
+                on_error(&shared, handle.error_code(), handle.get_status_string());
+                None
+            }
+            AsyncHandleStatus::Done => {
+                let result = handle.get_result().clone();
+                apply_result(
+                    shared.generation,
+                    job.index,
+                    shared.scraper.name,
+                    Some(result),
+                    None,
+                );
+                None
+            }
+        },
+    };
+    UI_SLOT.with(|s| *s.borrow_mut() = next);
+    let again = shared.clone();
+    shared.ui.post(move || ui_step(again));
+}
+
+/// updateUI: the card shows the game taken.
+fn update_card(shared: &Shared, job: &Job) {
+    let started = shared.started.fetch_add(1, Ordering::AcqRel) + 1;
+    shared
+        .card
+        .update_title(&format!("{GUIICON}SCRAPING {started}/{}", shared.total));
+    shared.card.update_text(&job.label, "");
+    shared
+        .card
+        .update_percent(i32::try_from(started * 100 / (shared.total + 1)).unwrap_or(100));
+}
+
+/// `processError`: a fatal error stops the run with a message, the others
+/// skip the game.
+fn on_error(shared: &Shared, code: Option<u16>, error: String) {
+    log::info!("ThreadedScraper error ({code:?}) : {error}");
+    if is_fatal_error(code) {
+        shared.exit.store(true, Ordering::Release);
+        shared.failed.store(true, Ordering::Release);
+        error_box(shared, &format!("SCRAPE FAILED : {error}"));
+    }
+}
+
 /// The end of a worker; the last one ends the run (`~ThreadedScraper`).
 fn finish_worker(shared: &Arc<Shared>) {
     if shared.workers.fetch_sub(1, Ordering::AcqRel) != 1 {
@@ -388,7 +509,7 @@ fn apply_result(
     let game = UI_RUNS.with(|r| {
         let r = r.borrow();
         let run = r.iter().find(|run| run.generation == generation)?;
-        run.games.get(index).cloned()
+        run.searches.get(index).map(|p| p.game.clone())
     });
     let Some(game) = game else {
         return;

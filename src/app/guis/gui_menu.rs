@@ -2427,7 +2427,10 @@ pub(crate) mod tests {
             assert_eq!(
                 options::<String>(s.menu(), 0),
                 (
-                    vec!["ScreenScraper".to_owned(), "TheGamesDB".to_owned()],
+                    // Batocera's engines after ES's (HfsDB needs an account)
+                    ["ScreenScraper", "TheGamesDB", "IGDB", "ArcadeDB"]
+                        .map(str::to_owned)
+                        .to_vec(),
                     vec!["TheGamesDB".to_owned()]
                 )
             );

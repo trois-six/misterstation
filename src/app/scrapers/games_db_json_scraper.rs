@@ -24,9 +24,9 @@ use crate::core::utils::time_util;
 use super::games_db_json_scraper_resources::{TheGamesDBJSONRequestResources, gamesdb_api_url};
 use super::rapid_json::{Document, Value, get_parse_error_en};
 use super::scraper::{
-    Scraper, ScraperHttpProcess, ScraperHttpRequest, ScraperMediaSource, ScraperQuery,
-    ScraperRequestQueue, ScraperResults, ScraperSearchHandle, ScraperSearchResult,
-    WeakScraperRequestQueue, one_thread,
+    PlatformCheck, Scraper, ScraperGenerate, ScraperHttpProcess, ScraperHttpRequest,
+    ScraperMediaSource, ScraperQuery, ScraperRequestQueue, ScraperResults, ScraperSearchHandle,
+    ScraperSearchResult, ThreadCount, WeakScraperRequestQueue, always_available,
 };
 
 thread_local! {
@@ -145,10 +145,11 @@ fn knows_platform(platform: PlatformId) -> bool {
 /// Batocera's `TheGamesDBScraper`.
 pub static SCRAPER: Scraper = Scraper {
     name: "TheGamesDB",
-    generate: thegamesdb_generate_json_scraper_requests,
+    generate: ScraperGenerate::Query(thegamesdb_generate_json_scraper_requests),
     supported_medias: SUPPORTED_MEDIAS,
-    knows_platform,
-    thread_count: one_thread,
+    platforms: PlatformCheck::Ids(knows_platform),
+    thread_count: ThreadCount::Fixed(1),
+    is_available: always_available,
 };
 
 /// `thegamesdb_generate_json_scraper_requests`.
@@ -463,16 +464,17 @@ fn process_game(
     let id = get_int_or_throw_key(game, "id")?.to_string();
     let mut medias: Vec<(String, String)> = Vec::new();
 
-    if boxart.has_member("data") && boxart.get("data").is_object() {
-        if boxart.get("data").has_member(&id) {
-            let image = get_boxart_image(boxart.get("data").get(&id))?;
-            // ES bug fixed: an empty boxart list ("no image") gave the base
-            // URLs + "/", whose download fails: accepting the result failed
-            // (and stopped a batch scrape on an error box). No image now.
-            if !image.is_empty() {
-                result.thumbnail_url = base_image_url_thumb + "/" + &image;
-                medias.push(("boxart".to_owned(), base_image_url_large + "/" + &image));
-            }
+    if boxart.has_member("data")
+        && boxart.get("data").is_object()
+        && boxart.get("data").has_member(&id)
+    {
+        let image = get_boxart_image(boxart.get("data").get(&id))?;
+        // ES bug fixed: an empty boxart list ("no image") gave the base
+        // URLs + "/", whose download fails: accepting the result failed
+        // (and stopped a batch scrape on an error box). No image now.
+        if !image.is_empty() {
+            result.thumbnail_url = base_image_url_thumb + "/" + &image;
+            medias.push(("boxart".to_owned(), base_image_url_large + "/" + &image));
         }
     }
 

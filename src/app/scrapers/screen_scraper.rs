@@ -28,16 +28,21 @@ use crate::app::hasher::{self, RomQuery};
 use crate::app::platform_id::{PlatformId, get_platform_name};
 use crate::app::system_data::multi_disk;
 use crate::core::async_handle::{AsyncHandle, AsyncHandleBase, AsyncHandleStatus};
-use crate::core::http_req::{HttpReq, HttpReqOptions};
+use crate::core::http_req::HttpReq;
 use crate::core::settings;
+use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{PARSE_DEFAULT, XmlDocument, XmlEncoding};
 use crate::core::utils::xml_writer::{Document, Element, Node};
-use crate::core::utils::{file_system_util, string_util, time_util};
 
 use super::scraper::{
-    MAX_SCRAPER_RESULTS, RomMd5, Scraper, ScraperHttpProcess, ScraperHttpRequest,
-    ScraperMediaSource, ScraperQuery, ScraperRequest, ScraperRequestQueue, ScraperResults,
-    ScraperSearchHandle, ScraperSearchResult, WeakScraperRequestQueue, remove_html_tags,
+    MAX_SCRAPER_RESULTS, PlatformCheck, RomMd5, Scraper, ScraperGenerate, ScraperHttpProcess,
+    ScraperHttpRequest, ScraperMediaSource, ScraperQuery, ScraperRequest, ScraperRequestQueue,
+    ScraperResults, ScraperSearchHandle, ScraperSearchResult, ThreadCount, WeakScraperRequestQueue,
+    always_available, remove_html_tags,
+};
+use super::scraper_engine::engine_url;
+use super::screen_scraper_extensions::{
+    self, RegionLanguage, ThreadCountRequest, apply_game_metadata, ensure_url, find_media,
 };
 
 use crate::app::emulation_station::PROGRAM_VERSION_STRING;
@@ -191,98 +196,6 @@ pub fn find_child_by_attribute_list<'a>(
     None
 }
 
-/// `node.text().get()`: `""` for a null node.
-fn text(node: Option<&Element>) -> &str {
-    node.map_or("", Element::text)
-}
-
-/// pugixml's `xml_text::as_int()` (`string_to_integer<unsigned int>`):
-/// leading white space, sign, decimal or `0x` hexadecimal digits,
-/// saturated to the `int` range; 0 without text.
-fn pugi_as_int(value: Option<&str>) -> i32 {
-    let Some(value) = value else {
-        return 0;
-    };
-    let s = value.as_bytes();
-    let mut i = 0;
-    while i < s.len() && matches!(s[i], b' ' | b'\t' | b'\r' | b'\n') {
-        i += 1;
-    }
-    let negative = s.get(i) == Some(&b'-');
-    if matches!(s.get(i), Some(b'+' | b'-')) {
-        i += 1;
-    }
-
-    let mut result: u32 = 0;
-    let overflow = if s.get(i) == Some(&b'0') && s.get(i + 1).is_some_and(|c| (c | b' ') == b'x') {
-        i += 2;
-        // since overflow detection relies on length of the sequence skip leading zeros
-        while s.get(i) == Some(&b'0') {
-            i += 1;
-        }
-        let start = i;
-        while let Some(&c) = s.get(i) {
-            let digit = match c {
-                b'0'..=b'9' => c - b'0',
-                _ if ((c | b' ').wrapping_sub(b'a')) < 6 => (c | b' ') - b'a' + 10,
-                _ => break,
-            };
-            result = result.wrapping_mul(16).wrapping_add(u32::from(digit));
-            i += 1;
-        }
-        i - start > 8
-    } else {
-        while s.get(i) == Some(&b'0') {
-            i += 1;
-        }
-        let start = i;
-        while let Some(&c) = s.get(i) {
-            if !c.is_ascii_digit() {
-                break;
-            }
-            result = result.wrapping_mul(10).wrapping_add(u32::from(c - b'0'));
-            i += 1;
-        }
-        let digits = i - start;
-        let lead = s.get(start).copied().unwrap_or(0);
-        digits >= 10 && !(digits == 10 && (lead < b'4' || (lead == b'4' && result >> 31 != 0)))
-    };
-
-    const MINV: u32 = 0x8000_0000;
-    const MAXV: u32 = 0x7FFF_FFFF;
-    if negative {
-        let r = if overflow || result > MINV {
-            MINV
-        } else {
-            0u32.wrapping_sub(result)
-        };
-        r as i32
-    } else {
-        (if overflow || result > MAXV {
-            MAXV
-        } else {
-            result
-        }) as i32
-    }
-}
-
-/// `std::stringstream << float` (default precision 6, `%g`).
-fn ostream_float(value: f32) -> String {
-    let mut buf = [0u8; 64];
-    // SAFETY: the buffer is writable for its length and the format string
-    // takes exactly one double.
-    let len = unsafe {
-        libc::snprintf(
-            buf.as_mut_ptr().cast(),
-            buf.len(),
-            c"%g".as_ptr(),
-            f64::from(value),
-        )
-    };
-    let len = usize::try_from(len).unwrap_or(0).min(buf.len() - 1);
-    String::from_utf8_lossy(&buf[..len]).into_owned()
-}
-
 /// `xml_document::load_string(content.c_str())`: UTF-8, up to the first
 /// NUL; the document, or pugixml's description of the parse error.
 fn load_string(content: &[u8]) -> Result<Document, &'static str> {
@@ -349,9 +262,7 @@ impl Default for ScreenScraperConfig {
 /// The user's ScreenScraper account (`ScreenScraperUser`,
 /// `ScreenScraperPass`), when both are set.
 pub fn user_account() -> Option<(String, String)> {
-    let user = settings::get_string_or("ScreenScraperUser", "");
-    let pass = settings::get_string_or("ScreenScraperPass", "");
-    (!user.is_empty() && !pass.is_empty()).then_some((user, pass))
+    screen_scraper_extensions::user_credentials()
 }
 
 impl ScreenScraperConfig {
@@ -369,76 +280,31 @@ impl ScreenScraperConfig {
         }
     }
 
-    /// The developer login and the software name of every request.
-    fn credentials(&self) -> String {
-        let scramble = |input: &[u8]| {
-            String::from_utf8_lossy(&string_util::scramble_bytes(input, self.api_dev_key))
-                .into_owned()
-        };
-        "devid=".to_owned()
-            + &scramble(self.api_dev_u)
-            + "&devpassword="
-            + &scramble(self.api_dev_p)
-            + "&softname="
-            + &HttpReq::url_encode(&self.api_soft_name)
-            + "&output=xml"
-    }
-
-    /// The user's account, `&ssid=...&sspassword=...` (Batocera).
-    fn user_credentials() -> String {
-        match user_account() {
-            Some((user, pass)) => {
-                "&ssid=".to_owned()
-                    + &HttpReq::url_encode(&user)
-                    + "&sspassword="
-                    + &HttpReq::url_encode(&pass)
-            }
-            None => String::new(),
-        }
-    }
-
-    /// `getGameSearchUrl`.
+    /// `getGameSearchUrl`: `jeuInfos.php` for `game_name`, the user's
+    /// account appended (Batocera, `screen_scraper_extensions`).
     pub fn get_game_search_url(&self, game_name: &str) -> String {
-        self.api_url_base.clone()
-            + "/jeuInfos.php?"
-            + &self.credentials()
-            + "&romnom="
-            + &HttpReq::url_encode(game_name)
-            + &Self::user_credentials()
-    }
-
-    /// Batocera's `getUserInfoUrl`.
-    pub fn get_user_info_url(&self) -> String {
-        self.api_url_base.clone()
-            + "/ssuserInfos.php?"
-            + &self.credentials()
-            + &Self::user_credentials()
+        screen_scraper_extensions::game_search_url(self, game_name, false)
     }
 }
 
-/// `API_URL_BASE`. Tests point it to a local server.
+/// `API_URL_BASE`: Batocera's API host (`api.screenscraper.fr`). Tests
+/// point it to a local server.
 fn api_url_base() -> String {
-    #[cfg(test)]
-    if let Some(url) = test_api_url::get() {
-        return url;
-    }
-    "https://www.screenscraper.fr/api2".to_owned()
+    engine_url(screen_scraper_extensions::API_URL_BASE)
 }
 
+/// The engines' test server (`scraper_engine::test_server`), set with the
+/// API's base URL (`<server>/api2`).
 #[cfg(test)]
 pub(crate) mod test_api_url {
-    use std::cell::RefCell;
-
-    thread_local! {
-        static URL: RefCell<Option<String>> = const { RefCell::new(None) };
-    }
+    use crate::app::scrapers::scraper_engine::test_server;
 
     pub fn set(url: Option<String>) {
-        URL.with(|u| *u.borrow_mut() = url);
+        test_server::set_base(url.map(|u| u.trim_end_matches("/api2").to_owned()));
     }
 
     pub fn get() -> Option<String> {
-        URL.with(|u| u.borrow().clone())
+        test_server::base().map(|b| b + "/api2")
     }
 }
 
@@ -459,7 +325,7 @@ const SUPPORTED_MEDIAS: &[ScraperMediaSource] = &[
     ScraperMediaSource::Mix,
     ScraperMediaSource::Manual,
     ScraperMediaSource::Ratings,
-    ScraperMediaSource::Bezel16x9,
+    ScraperMediaSource::Bezel169,
     ScraperMediaSource::Region,
 ];
 
@@ -470,17 +336,24 @@ fn knows_platform(platform: PlatformId) -> bool {
 /// Batocera's `ScreenScraperScraper`.
 pub static SCRAPER: Scraper = Scraper {
     name: "ScreenScraper",
-    generate: screenscraper_generate_scraper_requests,
+    generate: ScraperGenerate::Query(screenscraper_generate_scraper_requests),
     supported_medias: SUPPORTED_MEDIAS,
-    knows_platform,
-    thread_count: get_thread_count,
+    platforms: PlatformCheck::Ids(knows_platform),
+    thread_count: ThreadCount::Account(get_thread_count),
+    is_available: always_available,
 };
 
-/// `screenscraper_generate_scraper_requests`.
+/// `screenscraper_generate_scraper_requests`: Batocera's
+/// `generateRequests` (`screen_scraper_extensions::generate_requests`)
+/// from a [`ScraperQuery`], so that the background scraper's workers can
+/// run it (`generate_requests` reads the game's `FileData`, which lives on
+/// the UI thread); same URLs.
 ///
-/// Batocera: a search by file name first hashes the ROM (on a thread, see
+/// A search by file name first hashes the ROM (on a thread, see
 /// [`ScreenScraperRomRequest`]) and sends its MD5 and size with
-/// `romtype=rom`; a directory game is searched by its display name.
+/// `romtype=rom`; a directory game is searched by its display name. A name
+/// typed by the user is searched with `jeuRecherche.php`, `_` and `-` as
+/// spaces.
 pub fn screenscraper_generate_scraper_requests(query: &ScraperQuery, handle: &ScraperSearchHandle) {
     let requests = handle.request_queue();
     let results = handle.results();
@@ -488,7 +361,8 @@ pub fn screenscraper_generate_scraper_requests(query: &ScraperQuery, handle: &Sc
     // Check if the user has overridden the file name
     if !query.name_override.is_empty() {
         let ss_config = ScreenScraperConfig::new();
-        let path = ss_config.get_game_search_url(&query.name_override);
+        let name = query.name_override.replace(['_', '-'], " ");
+        let path = screen_scraper_extensions::game_search_url(&ss_config, &name, true);
         push_platform_requests(query, path, requests, results);
         return;
     }
@@ -516,7 +390,8 @@ fn push_platform_requests(
                 get_platform_name(*platform)
             );
             // Add the scrape request without a platform/system ID
-            let request = ScreenScraperRequest::new_list_request(requests, results, &path);
+            let request =
+                ScreenScraperRequest::new_list_request(requests, results, &path, &query.file_name);
             requests.borrow_mut().push_back(Box::new(request));
         }
     }
@@ -530,7 +405,8 @@ fn push_platform_requests(
         // carries the system ids of the first one too
         path += "&systemeid=";
         path += &HttpReq::url_encode(&platform.to_string());
-        let request = ScreenScraperRequest::new_list_request(requests, results, &path);
+        let request =
+            ScreenScraperRequest::new_list_request(requests, results, &path, &query.file_name);
         requests.borrow_mut().push_back(Box::new(request));
     }
 }
@@ -668,6 +544,8 @@ impl ScraperRequest for ScreenScraperRomRequest {
 /// member that it never defines nor uses.
 pub struct ScreenScraperRequest {
     request_queue: Option<WeakScraperRequestQueue>,
+    /// The ROM's file name, for its region (Batocera's `mFileName`).
+    file_name: String,
 }
 
 /// Batocera's `getRipList(imageSource)`: the media types tried, in order,
@@ -708,80 +586,36 @@ pub fn get_rip_list(image_source: &str) -> Vec<&str> {
     }
 }
 
-/// Batocera's `findMedia(media_list, mediaName, language, region)`: the
-/// media of that type in the first region of `language`, `region`, world,
-/// USA, Europe, Japan, ScreenScraper, custom, none.
-fn find_media_named<'a>(
-    media_list: &'a Element,
-    media_name: &str,
-    language: &str,
-    region: &str,
-) -> Option<&'a Element> {
-    let results: Vec<&Element> = media_list
-        .elements_named("media")
-        .filter(|m| m.attribute("type") == Some(media_name))
-        .collect();
-    if results.is_empty() {
-        return None;
-    }
-
-    // Region fallback: WOR(LD), US, CUS(TOM?), JP, EU
-    for r in [language, region, "wor", "us", "eu", "jp", "ss", "cus", ""] {
-        for node in &results {
-            if node.attribute("region").unwrap_or("") == r {
-                return Some(node);
-            }
-        }
-    }
-    None
-}
-
-/// Batocera's `findMedia(media_list, mediaNames, language, region)`: the
-/// first media type of the list found.
-fn find_media<'a>(
-    media_list: &'a Element,
-    media_names: &[&str],
-    language: &str,
-    region: &str,
-) -> Option<&'a Element> {
-    media_names
-        .iter()
-        .find_map(|name| find_media_named(media_list, name, language, region))
-}
-
-/// Batocera's `ensureUrl`: spaces escaped (a `softname` with a space makes
-/// the API return URLs with spaces) and the server placeholder replaced.
-pub fn ensure_url(url: &str) -> String {
-    string_util::replace(
-        &string_util::replace(url, " ", "%20"),
-        "#screenscraperserveur#",
-        "https://www.screenscraper.fr/",
-    )
-}
-
 impl ScreenScraperRequest {
     /// ctor for a GetGameList request
     pub fn new_list_request(
         requests_write: &ScraperRequestQueue,
         results_write: &ScraperResults,
         url: &str,
+        file_name: &str,
     ) -> ScraperHttpRequest<Self> {
         ScraperHttpRequest::new(
             results_write,
             url,
             Self {
                 request_queue: Some(Rc::downgrade(requests_write)),
+                file_name: file_name.to_owned(),
             },
         )
     }
 
     /// ctor for a GetGame request
-    pub fn new_game_request(results_write: &ScraperResults, url: &str) -> ScraperHttpRequest<Self> {
+    pub fn new_game_request(
+        results_write: &ScraperResults,
+        url: &str,
+        file_name: &str,
+    ) -> ScraperHttpRequest<Self> {
         ScraperHttpRequest::new(
             results_write,
             url,
             Self {
                 request_queue: None,
+                file_name: file_name.to_owned(),
             },
         )
     }
@@ -810,104 +644,9 @@ impl ScreenScraperRequest {
         let mut result = ScraperSearchResult::with_scraper("ScreenScraper");
         let ss_config = ScreenScraperConfig::new();
 
-        let mut region = string_util::to_lower(&ss_config.region);
-        let language = string_util::to_lower(&ss_config.language);
-
-        // Batocera: the scraper's game id
-        result.mdl.set("id", game.attribute("id").unwrap_or(""));
-
-        // Name fallback: US, WOR(LD). ( Xpath: Data/jeu[0]/noms/nom[*] ).
-        result.mdl.set(
-            "name",
-            text(find_child_by_attribute_list(
-                game.child("noms"),
-                "nom",
-                "region",
-                &[&region, "wor", "us", "ss", "eu", "jp"],
-            )),
-        );
-
-        // Description fallback language: EN, WOR(LD)
-        let description = text(find_child_by_attribute_list(
-            game.child("synopsis"),
-            "synopsis",
-            "langue",
-            &[&language, "en", "wor"],
-        ));
-
-        if !description.is_empty() {
-            result
-                .mdl
-                .set("desc", string_util::replace(description, "&nbsp;", " "));
-        }
-
-        // Genre fallback language: EN. ( Xpath: Data/jeu[0]/genres/genre[*] )
-        result.mdl.set(
-            "genre",
-            text(find_child_by_attribute_list(
-                game.child("genres"),
-                "genre",
-                "langue",
-                &[&language, "en"],
-            )),
-        );
-        log::debug!("Genre: {}", result.mdl.get("genre"));
-
-        // Get the date proper. The API returns multiple 'date' children nodes to the 'dates' main child of 'jeu'.
-        // Date fallback: WOR(LD), US, SS, JP, EU
-        let date = text(find_child_by_attribute_list(
-            game.child("dates"),
-            "date",
-            "region",
-            &[&region, "wor", "us", "ss", "jp", "eu"],
-        ));
-        log::debug!("Release Date (unparsed): {date}");
-
-        // Date can be YYYY-MM-DD or just YYYY.
-        if date.len() > 4 {
-            result.mdl.set(
-                "releasedate",
-                time_util::DateTime::from_time(time_util::string_to_time(date, "%Y-%m-%d"))
-                    .get_iso_string(),
-            );
-        } else if !date.is_empty() {
-            result.mdl.set(
-                "releasedate",
-                time_util::DateTime::from_time(time_util::string_to_time(date, "%Y"))
-                    .get_iso_string(),
-            );
-        }
-
-        log::debug!("Release Date (parsed): {}", result.mdl.get("releasedate"));
-
-        // Developer for the game( Xpath: Data/jeu[0]/developpeur )
-        let developer = game.child_text("developpeur");
-        if !developer.is_empty() {
-            result
-                .mdl
-                .set("developer", string_util::replace(developer, "&nbsp;", " "));
-        }
-
-        // Publisher for the game ( Xpath: Data/jeu[0]/editeur )
-        let publisher = game.child_text("editeur");
-        if !publisher.is_empty() {
-            result
-                .mdl
-                .set("publisher", string_util::replace(publisher, "&nbsp;", " "));
-        }
-
-        // Players
-        result.mdl.set("players", game.child_text("joueurs"));
-
-        // TODO: Validate rating
-        // Batocera: -1 is "no rating" (the game's rating is kept)
-        match game.child("note") {
-            Some(note) if settings::get_bool("ScrapeRatings") => {
-                let rating_val = pugi_as_int(Some(note.text())) as f32 / 20.0f32;
-                result.mdl.set("rating", ostream_float(rating_val));
-            }
-            _ => result.mdl.set("rating", "-1"),
-        }
+        // Batocera: the region from the ROM's tags and the UI language
+        let rl = RegionLanguage::new(&self.file_name, &ss_config.region);
+        apply_game_metadata(game, &rl, &mut result.mdl);
 
         // Media super-node
         let Some(media_list) = game.child("medias") else {
@@ -915,12 +654,7 @@ impl ScreenScraperRequest {
         };
 
         // ScraperRegion applies only to medias -> searched first
-        let mut romlang = region.clone();
-        let region_override = settings::get_string("ScraperRegion");
-        if !region_override.is_empty() {
-            region = romlang;
-            romlang = region_override;
-        }
+        let (romlang, region) = rl.media_languages();
 
         let mut set_media = |key: &'static str, rip_list: &[&str]| match find_media(
             media_list, rip_list, &romlang, &region,
@@ -1010,7 +744,7 @@ impl ScreenScraperRequest {
             let path =
                 ss_config.get_game_search_url(name) + "&systemeid=" + platform_id + "&gameid=" + id;
 
-            let request = ScreenScraperRequest::new_game_request(results, &path);
+            let request = ScreenScraperRequest::new_game_request(results, &path, &self.file_name);
             queue.borrow_mut().push_back(Box::new(request));
         }
     }
@@ -1045,52 +779,26 @@ impl ScraperHttpProcess for ScreenScraperRequest {
     }
 }
 
-/// Batocera's `ScreenScraperUser`: what `ssuserInfos.php` says of the
-/// user's account (the fields the scraper uses).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ScreenScraperUser {
-    pub id: String,
-    pub max_threads: i32,
-}
-
-/// Batocera's `processUserInfo`.
-pub fn process_user_info(xmldoc: &Document) -> ScreenScraperUser {
-    let mut user = ScreenScraperUser::default();
-    let Some(data) = xmldoc.child("Data").and_then(|d| d.child("ssuser")) else {
-        return user;
-    };
-    user.id = data.child_text("id").to_owned();
-    if let Some(max_threads) = data.child("maxthreads") {
-        user.max_threads = pugi_as_int(Some(max_threads.text()));
-    }
-    user
-}
-
 /// Batocera's `ScreenScraperScraper::getThreadCount`: how many games the
-/// user's account may scrape at once (`<maxthreads>`); one without an
-/// account (MiSTerStation: Batocera asks the server for the developer
-/// account too) or when the answer says nothing. Blocking: called on a
-/// worker thread.
+/// user's account may scrape at once (`<maxthreads>`, asked with the
+/// non-blocking `ThreadCountRequest` of `screen_scraper_extensions`, which
+/// the calling worker thread waits for); one without an account
+/// (MiSTerStation: Batocera asks the server for the developer account
+/// too) or when the answer says nothing.
 pub fn get_thread_count() -> Result<usize, String> {
     if user_account().is_none() {
         return Ok(1);
     }
 
-    let ss_config = ScreenScraperConfig::new();
-    let mut req = HttpReq::with_options(&ss_config.get_user_info_url(), HttpReqOptions::default());
-    if !req.wait() {
-        let error = string_util::replace(&req.get_error_msg(), "<br>", "\r\n");
-        return Err(error.trim().to_owned());
+    let mut req = ThreadCountRequest::new(&ScreenScraperConfig::new());
+    while req.status() == AsyncHandleStatus::InProgress {
+        std::thread::sleep(std::time::Duration::from_millis(20));
     }
-
-    if let Ok(doc) = load_string(req.get_content()) {
-        let user = process_user_info(&doc);
-        if user.max_threads > 0 {
-            return Ok(user.max_threads as usize);
-        }
+    match req.get_thread_count() {
+        count if count > 0 => Ok(count as usize),
+        count if count < 0 => Err(req.get_status_string()),
+        _ => Ok(1),
     }
-
-    Ok(1)
 }
 
 #[cfg(test)]
@@ -1100,7 +808,9 @@ mod tests {
     use crate::app::scrapers::scraper::test_util::{
         TestRoute, TestServer, finish, game, game_in, home, params,
     };
+    use crate::app::scrapers::screen_scraper_extensions::process_user_info;
     use crate::core::async_handle::{AsyncHandle, AsyncHandleStatus};
+    use crate::core::utils::string_util;
 
     fn devid() -> String {
         String::from_utf8(string_util::scramble_bytes(API_DEV_U, API_DEV_KEY)).unwrap()
@@ -1142,7 +852,7 @@ mod tests {
     </dates>
     <genres>
       <genre id="7" langue="fr">Plateforme</genre>
-      <genre id="7" langue="en">Platform</genre>
+      <genre id="7" langue="en" principale="1">Platform</genre>
     </genres>
     <medias>
       <media type="ss" region="wor" format="png">https://www.screenscraper.fr/ss.png</media>
@@ -1202,6 +912,7 @@ mod tests {
     fn request_urls() {
         let _home = home();
         let base = base();
+        let recherche = base.replace("jeuInfos.php", "jeuRecherche.php");
         let rom = "&romtype=rom&romtaille=0";
         assert!(devid().bytes().all(|c| c.is_ascii_alphanumeric()));
         assert!(devpassword().bytes().all(|c| c.is_ascii_alphanumeric()));
@@ -1253,8 +964,8 @@ mod tests {
             ]
         );
 
-        // unsupported platforms: one request without id each; a name
-        // override is searched as is, without ROM
+        // unsupported platforms: one request without id each; Batocera: a
+        // name override is searched with jeuRecherche, without ROM
         let server = TestServer::start(vec![]);
         let handle = search(
             &server,
@@ -1271,9 +982,9 @@ mod tests {
         assert_eq!(
             requests,
             vec![
-                format!("{base}&romnom=Sonic%202"),
-                format!("{base}&romnom=Sonic%202"),
-                format!("{base}&romnom=Sonic%202&systemeid=20"),
+                format!("{recherche}&recherche=Sonic%202"),
+                format!("{recherche}&recherche=Sonic%202"),
+                format!("{recherche}&recherche=Sonic%202&systemeid=20"),
             ]
         );
 
@@ -1292,7 +1003,7 @@ mod tests {
         assert_eq!(
             server.requests(),
             vec![format!(
-                "{base}&romnom=Sonic&ssid=me%20%26%20you&sspassword=secret&systemeid=1"
+                "{recherche}&recherche=Sonic&ssid=me%20%26%20you&sspassword=secret&systemeid=1"
             )]
         );
         // only with both
@@ -1349,6 +1060,7 @@ mod tests {
         let mut results = Vec::new();
         ScreenScraperRequest {
             request_queue: None,
+            file_name: "Sonic (USA, Europe).md".to_owned(),
         }
         .process_game(&doc, &mut results);
         results
@@ -1390,7 +1102,8 @@ mod tests {
         let r = &parse(MINIMAL)[0];
         assert_eq!(r.mdl.get("name"), "Euro Name");
         assert_eq!(r.mdl.get("desc"), "");
-        assert_eq!(r.mdl.get("genre"), "");
+        // Batocera: no principal genre, none set
+        assert_eq!(r.mdl.get("genre"), "unknown");
         assert_eq!(r.mdl.get("releasedate"), "19940101T000000");
         assert_eq!(r.mdl.get("developer"), "unknown");
         assert_eq!(r.mdl.get("publisher"), "unknown");
@@ -1580,11 +1293,11 @@ mod tests {
     fn too_many_requests_are_retried_after_the_delay_asked() {
         let _home = home();
         let server = TestServer::start_with(vec![
-            TestRoute::ok("/api2/jeuInfos.php", "")
+            TestRoute::ok("/api2/jeu", "")
                 .status(429)
                 .header("Retry-After", "0")
                 .times(1),
-            TestRoute::ok("/api2/jeuInfos.php", SONIC),
+            TestRoute::ok("/api2/jeu", SONIC),
         ]);
         let handle = search(&server, "Sonic", &[PlatformId::SegaMegaDrive]);
         assert_eq!(handle.base().get_status(), AsyncHandleStatus::Done);
@@ -1593,7 +1306,7 @@ mod tests {
 
         // with Retry-After, retried once only: then no result
         let server = TestServer::start_with(vec![
-            TestRoute::ok("/api2/jeuInfos.php", "")
+            TestRoute::ok("/api2/jeu", "")
                 .status(429)
                 .header("Retry-After", "0"),
         ]);
@@ -1642,13 +1355,7 @@ mod tests {
         let doc =
             load_string(b"<Data><ssuser><id>x</id><maxthreads>2</maxthreads></ssuser></Data>")
                 .unwrap();
-        assert_eq!(
-            process_user_info(&doc),
-            ScreenScraperUser {
-                id: "x".to_owned(),
-                max_threads: 2
-            }
-        );
+        assert_eq!(process_user_info(&doc).max_threads, 2);
     }
 
     #[test]
@@ -1666,6 +1373,7 @@ mod tests {
         let handle = ScraperSearchHandle::new();
         let list = ScreenScraperRequest {
             request_queue: Some(Rc::downgrade(handle.request_queue())),
+            file_name: String::new(),
         };
         assert!(!list.is_game_request());
         list.process_list(&doc, handle.results());
@@ -1676,8 +1384,10 @@ mod tests {
     #[test]
     fn engine() {
         let _home = home();
-        assert!(SCRAPER.is_supported_platform(&[PlatformId::Daphne, PlatformId::SegaCd]));
-        assert!(!SCRAPER.is_supported_platform(&[PlatformId::Daphne]));
+        let (both, _) = game_in("x", &[PlatformId::Daphne, PlatformId::SegaCd], "/r", "/r/a");
+        let (daphne, _) = game_in("y", &[PlatformId::Daphne], "/r", "/r/a");
+        assert!(SCRAPER.is_supported_platform(&both));
+        assert!(!SCRAPER.is_supported_platform(&daphne));
         assert!(SCRAPER.is_media_supported(ScraperMediaSource::Video));
         assert!(!SCRAPER.is_media_supported(ScraperMediaSource::PadToKey));
         // what the settings ask for (Batocera's defaults: image, box, logo)
@@ -1693,19 +1403,6 @@ mod tests {
 
     #[test]
     fn helpers() {
-        assert_eq!(pugi_as_int(None), 0);
-        assert_eq!(pugi_as_int(Some(" 18")), 18);
-        assert_eq!(pugi_as_int(Some("-7x")), -7);
-        assert_eq!(pugi_as_int(Some("0x1F")), 31);
-        assert_eq!(pugi_as_int(Some("abc")), 0);
-        assert_eq!(pugi_as_int(Some("99999999999")), i32::MAX);
-        assert_eq!(pugi_as_int(Some("-99999999999")), i32::MIN);
-        assert_eq!(pugi_as_int(Some("2147483648")), i32::MAX);
-        assert_eq!(pugi_as_int(Some("-2147483648")), i32::MIN);
-        assert_eq!(ostream_float(18.0 / 20.0), "0.9");
-        assert_eq!(ostream_float(1.0), "1");
-        assert_eq!(ostream_float(17.0 / 20.0), "0.85");
-
         let doc = load_string(b"<a><b><c id='1'/></b><c id='2'/><d/></a>").unwrap();
         assert_eq!(
             find_node_by_name_re(&doc, &["x", "c"])

@@ -126,7 +126,11 @@ fn search_handle_states() {
 #[test]
 fn registry_and_settings() {
     let _home = home();
-    assert_eq!(get_scraper_list(), vec!["ScreenScraper", "TheGamesDB"]);
+    // Batocera: the engines of scraper_engine after (HfsDB needs an account)
+    assert_eq!(
+        get_scraper_list(),
+        vec!["ScreenScraper", "TheGamesDB", "IGDB", "ArcadeDB"]
+    );
     assert!(is_valid_configured_scraper());
     assert_eq!(Scraper::get("").unwrap().name, "TheGamesDB");
     assert_eq!(Scraper::get("ScreenScraper").unwrap().name, "ScreenScraper");

@@ -51,6 +51,7 @@ use std::cell::{Ref, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::io::Write;
 use std::rc::{Rc, Weak};
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
@@ -59,14 +60,14 @@ use crate::app::file_data::FileDataRef;
 use crate::app::hasher::{self, RomQueryParams};
 use crate::app::meta_data::{GameMetadata, MetaDataList};
 use crate::app::platform_id::PlatformId;
-use crate::app::system_data::SystemDataRef;
+use crate::app::system_data::{SystemData, SystemDataRef};
 use crate::core::async_handle::{AsyncHandle, AsyncHandleBase, AsyncHandleStatus};
 use crate::core::http_req::{HttpReq, HttpReqOptions, Status as HttpStatus};
 use crate::core::renderer;
 use crate::core::settings;
 use crate::core::utils::{file_system_util, string_util};
 
-use super::{games_db_json_scraper, screen_scraper};
+use super::{games_db_json_scraper, scraper_engine, screen_scraper};
 
 pub const MAX_SCRAPER_RESULTS: usize = 7;
 
@@ -266,30 +267,9 @@ impl Default for ScraperSearchResult {
     }
 }
 
-/// Batocera's `Scraper::ScraperMediaSource`: what an engine can give.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum ScraperMediaSource {
-    Screenshot = 1,
-    Video = 2,
-    Marquee = 3,
-    Box2d = 4,
-    Box3d = 5,
-    FanArt = 6,
-    TitleShot = 7,
-    Cartridge = 8,
-    Map = 9,
-    Manual = 10,
-    Wheel = 11,
-    Mix = 12,
-    BoxBack = 13,
-    Magazine = 14,
-    PadToKey = 15,
-    Ratings = 16,
-    Bezel16x9 = 17,
-    ShortTitle = 18,
-    Region = 19,
-    WheelHd = 20,
-}
+/// Batocera's `Scraper::ScraperMediaSource`: what an engine can give
+/// (shared with the engines of `scraper_engine`).
+pub use super::scraper_engine::MediaSource as ScraperMediaSource;
 
 /// How a downloaded media is sized.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -833,34 +813,96 @@ impl AsyncHandle for ScraperSearchHandle {
     }
 }
 
-/// `generate_scraper_requests_func`: fills the handle's queue (and maybe
-/// results) for a query.
-pub type GenerateScraperRequestsFunc = fn(&ScraperQuery, &ScraperSearchHandle);
+/// `generate_scraper_requests_func` (ES's signature, the engines of
+/// `scraper_engine`): fills the request queue and maybe the results. The
+/// parameters hold the game and its system: such an engine runs on the UI
+/// thread.
+pub type GenerateScraperRequestsFunc =
+    fn(&ScraperSearchParams, &ScraperRequestQueue, &ScraperResults);
+
+/// The generate function of an engine reading a [`ScraperQuery`]: usable
+/// on any thread (the background scraper's workers).
+pub type GenerateQueryRequestsFunc = fn(&ScraperQuery, &ScraperSearchHandle);
+
+/// How an engine makes its requests.
+#[derive(Clone, Copy)]
+pub enum ScraperGenerate {
+    /// From a [`ScraperQuery`], on any thread (ScreenScraper, TheGamesDB).
+    Query(GenerateQueryRequestsFunc),
+    /// From the [`ScraperSearchParams`], on the UI thread (the engines of
+    /// `scraper_engine`: HfsDB, IGDB, ArcadeDB).
+    Params(GenerateScraperRequestsFunc),
+}
+
+/// How an engine tells the systems it knows.
+#[derive(Clone, Copy)]
+pub enum PlatformCheck {
+    /// One of the system's platforms.
+    Ids(fn(PlatformId) -> bool),
+    /// The system itself (`scraper_engine::ScraperEngine::is_supported_platform`).
+    System(fn(&SystemData) -> bool),
+}
+
+/// Batocera's `getThreadCount`: how many games may be scraped at once.
+#[derive(Clone, Copy)]
+pub enum ThreadCount {
+    /// A fixed number (the service's rules).
+    Fixed(usize),
+    /// Asked to the service for the user's account (blocking: a worker
+    /// thread calls it); `Err` with the message to show.
+    Account(fn() -> Result<usize, String>),
+}
 
 /// Batocera's `class Scraper`: a scraping engine.
 pub struct Scraper {
     /// The name in the settings and the menus.
     pub name: &'static str,
     /// `generateRequests`.
-    pub generate: GenerateScraperRequestsFunc,
+    pub generate: ScraperGenerate,
     /// `getSupportedMedias`.
     pub supported_medias: &'static [ScraperMediaSource],
-    /// Whether the engine knows a platform (`isSupportedPlatform`).
-    pub knows_platform: fn(PlatformId) -> bool,
-    /// `getThreadCount`: how many games may be scraped at once (blocking:
-    /// a worker thread calls it); `Err` with the message to show.
-    pub thread_count: fn() -> Result<usize, String>,
+    /// `isSupportedPlatform`.
+    pub platforms: PlatformCheck,
+    /// `getThreadCount`.
+    pub thread_count: ThreadCount,
+    /// Whether the engine is listed (an engine needing an account the user
+    /// has not entered is hidden).
+    pub is_available: fn() -> bool,
 }
 
-/// The default `getThreadCount`: one game at a time.
-pub fn one_thread() -> Result<usize, String> {
-    Ok(1)
+/// [`Scraper::is_available`] of the engines always listed.
+pub fn always_available() -> bool {
+    true
 }
 
-/// `Scraper::scrapers` (Batocera's order). Batocera lists an engine only
-/// when its developer credentials are built in: ScreenScraper and
-/// TheGamesDB keep ES's.
+/// `Scraper::scrapers` (Batocera's order), first part: ScreenScraper and
+/// TheGamesDB, which keep ES's developer credentials.
 pub static SCRAPERS: [&Scraper; 2] = [&screen_scraper::SCRAPER, &games_db_json_scraper::SCRAPER];
+
+/// The engines of `scraper_engine` (HfsDB, IGDB, ArcadeDB), after
+/// ScreenScraper and TheGamesDB.
+static ENGINE_SCRAPERS: LazyLock<Vec<Scraper>> = LazyLock::new(|| {
+    scraper_engine::engines()
+        .into_iter()
+        .map(|e| Scraper {
+            name: e.name,
+            generate: ScraperGenerate::Params(e.generate),
+            supported_medias: e.supported_medias,
+            platforms: PlatformCheck::System(e.is_supported_platform),
+            thread_count: ThreadCount::Fixed(e.max_threads.max(1) as usize),
+            is_available: e.is_available,
+        })
+        .collect()
+});
+
+/// `Scraper::scrapers`: the listed engines, in Batocera's order.
+pub fn scrapers() -> impl Iterator<Item = &'static Scraper> {
+    SCRAPERS
+        .iter()
+        .copied()
+        .chain(ENGINE_SCRAPERS.iter())
+        .filter(|s| (s.is_available)())
+}
 
 impl Scraper {
     /// `Scraper::getScraper(name)`: the engine `name`, the configured one
@@ -871,13 +913,21 @@ impl Scraper {
         } else {
             name.to_owned()
         };
-        SCRAPERS.iter().copied().find(|s| s.name == name)
+        scrapers().find(|s| s.name == name)
     }
 
-    /// `isSupportedPlatform(system)`: the engine knows one of the
-    /// platforms.
-    pub fn is_supported_platform(&self, platform_ids: &[PlatformId]) -> bool {
-        platform_ids.iter().any(|p| (self.knows_platform)(*p))
+    /// `isSupportedPlatform(system)`.
+    pub fn is_supported_platform(&self, system: &SystemData) -> bool {
+        match self.platforms {
+            PlatformCheck::Ids(knows) => system.get_platform_ids().iter().any(|p| knows(*p)),
+            PlatformCheck::System(supports) => supports(system),
+        }
+    }
+
+    /// Whether a search can run off the UI thread (from a
+    /// [`ScraperQuery`]).
+    pub fn runs_on_any_thread(&self) -> bool {
+        matches!(self.generate, ScraperGenerate::Query(_))
     }
 
     /// `isMediaSupported`.
@@ -885,16 +935,38 @@ impl Scraper {
         self.supported_medias.contains(&media)
     }
 
-    /// `search(params)`: a new search for `query`.
+    /// `search(params)` from a query: a new search, on any thread. An
+    /// engine needing the parameters ([`ScraperGenerate::Params`]) gives
+    /// an empty search: use [`search_params`](Self::search_params).
     pub fn search(&self, query: &ScraperQuery) -> Box<ScraperSearchHandle> {
         let handle = Box::new(ScraperSearchHandle::new());
-        (self.generate)(query, &handle);
+        match self.generate {
+            ScraperGenerate::Query(generate) => generate(query, &handle),
+            ScraperGenerate::Params(_) => {
+                log::error!("{}: a search needs the UI thread", self.name);
+            }
+        }
         handle
+    }
+
+    /// `search(params)`: a new search (on the UI thread).
+    pub fn search_params(&self, params: &ScraperSearchParams) -> Box<ScraperSearchHandle> {
+        match self.generate {
+            ScraperGenerate::Query(_) => self.search(&ScraperQuery::new(params)),
+            ScraperGenerate::Params(generate) => {
+                let handle = Box::new(ScraperSearchHandle::new());
+                generate(params, handle.request_queue(), handle.results());
+                handle
+            }
+        }
     }
 
     /// `getThreadCount`.
     pub fn get_thread_count(&self) -> Result<usize, String> {
-        (self.thread_count)()
+        match self.thread_count {
+            ThreadCount::Fixed(count) => Ok(count),
+            ThreadCount::Account(ask) => ask(),
+        }
     }
 
     /// The media checks of `hasMissingMedia` / `hasAnyMedia`: the
@@ -928,7 +1000,7 @@ impl Scraper {
             (M::BoxBack, "ScrapeBoxBack", "boxback"),
             (M::TitleShot, "ScrapeTitleShot", "titleshot"),
             (M::Cartridge, "ScrapeCartridge", "cartridge"),
-            (M::Bezel16x9, "ScrapeBezel", "bezel"),
+            (M::Bezel169, "ScrapeBezel", "bezel"),
         ];
         for (media, setting, key) in switches {
             if self.is_media_supported(media) && settings::get_bool(setting) {
@@ -978,13 +1050,13 @@ pub fn start_scraper_search(params: &ScraperSearchParams) -> Box<ScraperSearchHa
             log::warn!("Configured scraper ({name}) unavailable, scraping aborted.");
             Box::new(ScraperSearchHandle::new())
         }
-        Some(scraper) => scraper.search(&ScraperQuery::new(params)),
+        Some(scraper) => scraper.search_params(params),
     }
 }
 
 /// `getScraperList`: returns a list of valid scraper names.
 pub fn get_scraper_list() -> Vec<String> {
-    SCRAPERS.iter().map(|s| s.name.to_owned()).collect()
+    scrapers().map(|s| s.name.to_owned()).collect()
 }
 
 /// `isValidConfiguredScraper`: returns true if the scraper configured in

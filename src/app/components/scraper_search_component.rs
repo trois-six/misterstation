@@ -46,9 +46,8 @@ use std::rc::{Rc, Weak};
 
 use crate::app::components::rating_component::RatingComponent;
 use crate::app::scrapers::scraper::{
-    MDResolveHandle, SCRAPERS, Scraper, ScraperQuery, ScraperSearchHandle, ScraperSearchParams,
-    ScraperSearchResult, is_valid_configured_scraper, resolve_meta_data_assets,
-    start_scraper_search,
+    MDResolveHandle, Scraper, ScraperSearchHandle, ScraperSearchParams, ScraperSearchResult,
+    is_valid_configured_scraper, resolve_meta_data_assets, scrapers, start_scraper_search,
 };
 use crate::core::async_handle::{AsyncHandle, AsyncHandleStatus};
 use crate::core::components::busy_component::BusyComponent;
@@ -148,10 +147,8 @@ fn engine_names(params: &ScraperSearchParams, multi_engine: bool) -> Vec<String>
     if multi_engine {
         let excluded = settings::get_string("DisabledManualScrapers");
         let excluded: Vec<&str> = excluded.split(';').collect();
-        let platforms = params.system.get_platform_ids();
-        let names: Vec<String> = SCRAPERS
-            .iter()
-            .filter(|s| s.is_supported_platform(platforms) && !excluded.contains(&s.name))
+        let names: Vec<String> = scrapers()
+            .filter(|s| s.is_supported_platform(&params.system) && !excluded.contains(&s.name))
             .map(|s| s.name.to_owned())
             .collect();
         if !names.is_empty() {
@@ -593,12 +590,12 @@ impl ScraperSearchComponent {
 
         let multi_engine = self.search_type == SearchType::NeverAutoAccept;
         let names = engine_names(params, multi_engine);
-        let query = (names.len() > 1).then(|| ScraperQuery::new(params));
+        let several = names.len() > 1;
         self.engines = names
             .into_iter()
             .map(|name| {
-                let handle = match (&query, Scraper::get(&name)) {
-                    (Some(query), Some(scraper)) => scraper.search(query),
+                let handle = match Scraper::get(&name) {
+                    Some(scraper) if several => scraper.search_params(params),
                     _ => start_scraper_search(params),
                 };
                 EngineSearch {
@@ -1278,7 +1275,7 @@ pub(crate) mod tests {
   <joueurs>2</joueurs><note>18</note>
   <synopsis><synopsis langue="en">Fast hedgehog.</synopsis></synopsis>
   <dates><date region="us">1991-06-23</date></dates>
-  <genres><genre langue="en">Platform</genre></genres>
+  <genres><genre langue="en" principale="1">Platform</genre></genres>
   <medias><media type="box-2D" region="us" format="png">{image_base}/img.png?id=1</media></medias>
 </jeu></Data>"#
         )
@@ -1334,7 +1331,7 @@ pub(crate) mod tests {
 
     fn component(search_type: SearchType, log: &Log) -> Rc<RefCell<ScraperSearchComponent>> {
         // ScreenScraper only, ES's single picture
-        settings::set_string("DisabledManualScrapers", "TheGamesDB");
+        settings::set_string("DisabledManualScrapers", "TheGamesDB;HfsDB;IGDB;ArcadeDB");
         settings::set_string("ScrapperImageSrc", "box-2D");
         settings::set_string("ScrapperThumbSrc", "");
         settings::set_string("ScrapperLogoSrc", "");
@@ -1670,7 +1667,7 @@ pub(crate) mod tests {
             server
                 .requests()
                 .iter()
-                .any(|r| r.ends_with("&romnom=Sonic%202&systemeid=1"))
+                .any(|r| r.ends_with("&recherche=Sonic%202&systemeid=1"))
         );
 
         // the next input screen starts from the override
@@ -1703,7 +1700,7 @@ pub(crate) mod tests {
         let game = test_util::child(system.get_root_folder(), "Sonic");
         let log = Log::default();
         let comp = component(SearchType::NeverAutoAccept, &log);
-        settings::set_string("DisabledManualScrapers", "");
+        settings::set_string("DisabledManualScrapers", "HfsDB;IGDB;ArcadeDB");
         let params = ScraperSearchParams {
             system,
             game,
@@ -1722,14 +1719,17 @@ pub(crate) mod tests {
         drop(c);
 
         // an excluded engine is not searched
-        settings::set_string("DisabledManualScrapers", "ScreenScraper");
+        settings::set_string(
+            "DisabledManualScrapers",
+            "ScreenScraper;HfsDB;IGDB;ArcadeDB",
+        );
         comp.borrow_mut().search(&params);
         assert_eq!(comp.borrow().engines.len(), 1);
         assert_eq!(comp.borrow().engines[0].name, "TheGamesDB");
         comp.borrow_mut().stop();
 
         // BACK while searching keeps what was found
-        settings::set_string("DisabledManualScrapers", "");
+        settings::set_string("DisabledManualScrapers", "HfsDB;IGDB;ArcadeDB");
         comp.borrow_mut().search(&params);
         {
             let mut c = comp.borrow_mut();
