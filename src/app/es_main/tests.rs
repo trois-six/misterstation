@@ -1153,6 +1153,38 @@ fn game_menu_is_registered_with_the_game_lists() {
 }
 
 #[test]
+fn save_states_and_viewers_are_registered_with_the_game_lists() {
+    use crate::app::views::gamelist::hooks::{self, MediaAction};
+    use crate::app::views::view_controller::test_util::{add_system, setup};
+
+    let env = setup();
+    crate::app::save_states::reset();
+    let nes = add_system(&env, "nes", &["a.nes"]);
+    let game = nes.get_root_folder().get_children()[0].clone();
+    assert!(hooks::save_states().is_none());
+    assert!(hooks::media_viewer().is_none());
+
+    register_save_states_and_viewers();
+    assert!(hooks::save_states().is_some());
+    let viewer = hooks::media_viewer().unwrap();
+
+    // free when unused: no es_savestates.cfg, no save states; a game
+    // without media opens nothing
+    assert!(!hooks::save_states_enabled(&game));
+    assert!(!hooks::has_save_states(&game));
+    let stack = window::get_gui_stack_size();
+    for action in [MediaAction::Video, MediaAction::Manual, MediaAction::Map] {
+        viewer(&game, action);
+    }
+    window::flush_deferred();
+    assert_eq!(window::get_gui_stack_size(), stack);
+
+    hooks::set_save_states(None);
+    hooks::set_media_viewer(None);
+    crate::app::save_states::reset();
+}
+
+#[test]
 fn boot_report_reaches_the_ui_thread_once() {
     use crate::app::mister::system::persist::BootReport;
     use crate::app::mister::system::services::Job;

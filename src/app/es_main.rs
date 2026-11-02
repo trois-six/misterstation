@@ -421,6 +421,15 @@ pub fn register_game_options() {
     })));
 }
 
+/// Registers Batocera's save-state service (the picker, the X / L3
+/// action, `md_savestate`) and its media viewers (the `video`, `manual`,
+/// `map` and `medias` actions) with the game lists. Nothing is read until
+/// a game list asks.
+pub fn register_save_states_and_viewers() {
+    crate::app::save_states::register();
+    crate::app::guis::gui_image_viewer::register();
+}
+
 /// The system volume to restore at startup: the `audio.volume` system
 /// configuration key the menus and the right stick keep (Batocera's
 /// `VolumeControl::init`), when it is set to a number.
@@ -1642,6 +1651,9 @@ pub fn run(argv: &[String]) -> i32 {
     // Batocera's game menu (G-1): a long A (X with GameOptionsAtNorth) in
     // the game lists
     register_game_options();
+    // Batocera's save states (K3, K4) and media viewers (J1-J6): the
+    // game lists' services, two pointers until a game list uses them
+    register_save_states_and_viewers();
     // window.pushGui(ViewController::get()): the window holds the
     // controller's forwarding GUI, which `view_controller::init` pushes
     let view_controller_id = view_controller_gui(stack_before);
