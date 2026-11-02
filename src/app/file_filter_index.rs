@@ -26,6 +26,7 @@ use crate::app::file_data::{FileData, FileType};
 use crate::app::meta_data::parse_players_range;
 use crate::app::system_data::SystemData;
 use crate::app::views::ui_mode_controller;
+use crate::core::locale::{self, tr};
 use crate::core::settings;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlParseStatus};
@@ -1153,7 +1154,7 @@ impl FileFilterIndex {
         let mut filter_info = String::new();
 
         if include_text && !self.text.text.is_empty() {
-            filter_info = format!("SEARCH : {}", self.text.text);
+            filter_info = locale::fmt(tr("SEARCH : {}"), &[&self.text.text]);
         }
 
         for decl in &ALL_FILTER_DECLS {

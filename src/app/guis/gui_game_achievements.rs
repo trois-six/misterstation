@@ -11,6 +11,7 @@
 //! Cost: nothing until opened; then one request on the background worker
 //! (reused for [`cache::LIFETIME`]) and the badges as they are drawn.
 
+use crate::core::locale::{self, tr};
 use std::rc::Rc;
 
 use crate::app::file_data::FileDataRef;
@@ -40,14 +41,14 @@ pub fn show(game_id: i32) {
     let account = Account::current();
     let transport = ra::transport();
     window::push_gui(gui_component::make(GuiLoading::new(
-        "PLEASE WAIT",
+        tr("PLEASE WAIT"),
         move |_| ra::get_game_info_and_user_progress(transport.as_ref(), &account, game_id),
         Some(Box::new(|info: GameInfoAndUserProgress| {
             if info.id == 0 {
                 let text = if info.title.is_empty() {
-                    "AN ERROR OCCURRED".to_owned()
+                    tr("AN ERROR OCCURRED").to_owned()
                 } else {
-                    format!("AN ERROR OCCURRED\r\n{}", info.title)
+                    format!("{}\r\n{}", tr("AN ERROR OCCURRED"), info.title)
                 };
                 window::push_gui(gui_component::make(GuiMsgBox::new(&text)));
             } else {
@@ -81,9 +82,10 @@ pub fn show_for_game(game: &FileDataRef) {
 pub fn achievement_description(a: &Achievement) -> String {
     let mut desc = format!("{} - Points: {}", a.description, a.points);
     if !a.date_earned_hardcore.is_empty() {
-        desc.push_str(&format!(
-            "  \u{F091}  Unlocked on: {} - HARDCORE MODE",
-            a.date_earned_hardcore
+        desc.push_str("  \u{F091}  ");
+        desc.push_str(&locale::fmt(
+            tr("Unlocked on: {} - HARDCORE MODE"),
+            &[&a.date_earned_hardcore],
         ));
     } else if !a.date_earned.is_empty() {
         desc.push_str(&format!("  \u{F091}  Unlocked on: {}", a.date_earned));
@@ -96,7 +98,7 @@ pub fn achievement_description(a: &Achievement) -> String {
 /// under the title; here they are the subtitle's lines).
 pub fn summary(info: &GameInfoAndUserProgress) -> String {
     if info.achievements.is_empty() {
-        return "THIS GAME HAS NO ACHIEVEMENTS YET".to_owned();
+        return tr("THIS GAME HAS NO ACHIEVEMENTS YET").to_owned();
     }
     let (user_points, total_points) = info.points();
     let percent =
@@ -126,7 +128,7 @@ impl GuiGameAchievements {
                 let f = f.clone();
                 GuiSettings::new_with_button(
                     &info.title,
-                    "LAUNCH",
+                    tr("LAUNCH"),
                     Some(Rc::new(move || launch(&f))),
                 )
             }

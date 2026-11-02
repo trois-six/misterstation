@@ -2,6 +2,7 @@
 //! "SCREENSAVER SETTINGS" menu, with Batocera's STOP MUSIC ON SCREENSAVER
 //! after the screensaver type (when the background music is on).
 
+use crate::core::locale::{self, tr};
 use std::rc::Rc;
 
 use super::gui_screensaver_options::{
@@ -42,7 +43,7 @@ impl GuiGeneralScreensaverOptions {
         screensaver_time
             .borrow_mut()
             .set_value((settings::get_int("ScreenSaverTime") / ONE_MINUTE_IN_MS) as f32);
-        s.add_with_label("SCREENSAVER AFTER", screensaver_time.clone());
+        s.add_with_label(tr("SCREENSAVER AFTER"), screensaver_time.clone());
         {
             let screensaver_time = screensaver_time.clone();
             s.add_save_func(move || {
@@ -59,14 +60,14 @@ impl GuiGeneralScreensaverOptions {
         ss_controls
             .borrow_mut()
             .set_state(settings::get_bool("ScreenSaverControls"));
-        s.add_with_label("SCREENSAVER CONTROLS", ss_controls.clone());
+        s.add_with_label(tr("SCREENSAVER CONTROLS"), ss_controls.clone());
         s.add_save_func(move || {
             settings::set_bool("ScreenSaverControls", ss_controls.borrow().get_state());
         });
 
         // screensaver behavior
         let screensaver_behavior =
-            OptionListComponent::<String>::new("SCREENSAVER BEHAVIOR", false);
+            OptionListComponent::<String>::new(tr("SCREENSAVER BEHAVIOR"), false);
         let screensavers = ["dim", "black", "random video", "slideshow"];
         for it in screensavers {
             screensaver_behavior.borrow_mut().add(
@@ -75,7 +76,7 @@ impl GuiGeneralScreensaverOptions {
                 settings::get_string("ScreenSaverBehavior") == it,
             );
         }
-        s.add_with_label("SCREENSAVER BEHAVIOR", screensaver_behavior.clone());
+        s.add_with_label(tr("SCREENSAVER BEHAVIOR"), screensaver_behavior.clone());
         s.add_save_func(move || {
             let selected = screensaver_behavior.borrow().get_selected();
             if settings::get_string("ScreenSaverBehavior") != "random video"
@@ -83,8 +84,8 @@ impl GuiGeneralScreensaverOptions {
             {
                 // if before it wasn't risky but now there's a risk of problems, show warning
                 window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                    "The \"Random Video\" screensaver shows videos from your gamelist.\n\nIf you do not have videos, or if in several consecutive attempts the games it selects don't have videos it will default to black.\n\nMore options in the \"UI Settings\" > \"Video Screensaver\" menu.",
-                    "OK",
+                    tr("The \"Random Video\" screensaver shows videos from your gamelist.\n\nIf you do not have videos, or if in several consecutive attempts the games it selects don't have videos it will default to black.\n\nMore options in the \"UI Settings\" > \"Video Screensaver\" menu."),
+                    tr("OK"),
                     Some(Rc::new(|| {})),
                     "",
                     None,
@@ -100,7 +101,7 @@ impl GuiGeneralScreensaverOptions {
         if settings::get_bool("audio.bgmusic") {
             add_setting_switch(
                 &mut s,
-                "STOP MUSIC ON SCREENSAVER",
+                tr("STOP MUSIC ON SCREENSAVER"),
                 "StopMusicOnScreenSaver",
             );
         }
@@ -109,13 +110,17 @@ impl GuiGeneralScreensaverOptions {
 
         // show filtered menu
         row.elements.clear();
-        row.add_element(medium_text("VIDEO SCREENSAVER SETTINGS"), true, true);
+        row.add_element(medium_text(tr("VIDEO SCREENSAVER SETTINGS")), true, true);
         row.add_element(make_arrow(), false, true);
         row.make_accept_input_handler(Self::open_video_screensaver_options);
         s.add_row(&row);
 
         row.elements.clear();
-        row.add_element(medium_text("SLIDESHOW SCREENSAVER SETTINGS"), true, true);
+        row.add_element(
+            medium_text(tr("SLIDESHOW SCREENSAVER SETTINGS")),
+            true,
+            true,
+        );
         row.add_element(make_arrow(), false, true);
         row.make_accept_input_handler(Self::open_slideshow_screensaver_options);
         s.add_row(&row);
@@ -127,7 +132,7 @@ impl GuiGeneralScreensaverOptions {
         system_sleep_time
             .borrow_mut()
             .set_value((settings::get_int("SystemSleepTime") / ONE_MINUTE_IN_MS) as f32);
-        s.add_with_label("SYSTEM SLEEP AFTER", system_sleep_time.clone());
+        s.add_with_label(tr("SYSTEM SLEEP AFTER"), system_sleep_time.clone());
         s.add_save_func(move || {
             let screensaver_value = screensaver_time.borrow().get_value();
             let sleep_value = system_sleep_time.borrow().get_value();
@@ -139,20 +144,21 @@ impl GuiGeneralScreensaverOptions {
                     .set_value(adj_system_sleep_time as f32);
                 let mut msg = String::new();
                 if !settings::get_bool("SystemSleepTimeHintDisplayed") {
-                    msg += "One time note: Enabling the system sleep time will trigger user-defined scripts.";
-                    msg += "\nPlease see Retropie/Emulationstation Wiki on events for details.";
+                    msg += tr("One time note: Enabling the system sleep time will trigger user-defined scripts.");
+                    msg += tr("\nPlease see Retropie/Emulationstation Wiki on events for details.");
                     settings::set_bool("SystemSleepTimeHintDisplayed", true);
                 }
                 if !msg.is_empty() {
                     msg += "\n\n";
                 }
-                msg += "The system sleep delay is enabled, but is less than or equal to the screen saver start delay.";
-                msg += &format!(
-                    "\n\nAdjusted system sleep time to {adj_system_sleep_time} minutes."
+                msg += tr("The system sleep delay is enabled, but is less than or equal to the screen saver start delay.");
+                msg += &locale::fmt(
+                    tr("\n\nAdjusted system sleep time to {} minutes."),
+                    &[&adj_system_sleep_time],
                 );
                 window::push_gui(gui_component::make(GuiMsgBox::new_ex(
                     &msg,
-                    "OK",
+                    tr("OK"),
                     Some(Rc::new(|| {})),
                     "",
                     None,
@@ -171,15 +177,15 @@ impl GuiGeneralScreensaverOptions {
 
     /// `openVideoScreensaverOptions`.
     fn open_video_screensaver_options() {
-        window::push_gui(gui_component::make(GuiVideoScreensaverOptions::new(
+        window::push_gui(gui_component::make(GuiVideoScreensaverOptions::new(tr(
             "VIDEO SCREENSAVER",
-        )));
+        ))));
     }
 
     /// `openSlideshowScreensaverOptions`.
     fn open_slideshow_screensaver_options() {
         window::push_gui(gui_component::make(GuiSlideshowScreensaverOptions::new(
-            "SLIDESHOW SCREENSAVER",
+            tr("SLIDESHOW SCREENSAVER"),
         )));
     }
 }

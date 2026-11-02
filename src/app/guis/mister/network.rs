@@ -20,6 +20,7 @@
 //! background thread. Connection results (connected, wrong key, not in
 //! range...) are toasts.
 
+use crate::core::locale::tr;
 use std::cell::{Cell, Ref, RefCell};
 use std::net::Ipv4Addr;
 use std::rc::Rc;
@@ -363,7 +364,7 @@ pub fn open() {
 pub(crate) fn open_with(backend: Backend) {
     let ctx = Ctx::start(backend);
     push(LiveMenu::new(
-        "NETWORK SETTINGS",
+        tr("NETWORK SETTINGS"),
         NetworkScreen { ctx, seen: (0, 0) },
     ));
 }
@@ -396,19 +397,19 @@ impl Screen for NetworkScreen {
             .as_ref()
             .map(|w| (w.state().clone(), w.received.get()));
 
-        b.group("INFORMATION");
+        b.group(tr("INFORMATION"));
         let ip = match status.main_ip() {
             Some((_, ip)) => ip.to_string(),
             None if ctx.net.is_none() => "UNKNOWN".to_owned(),
             None => "NOT CONNECTED".to_owned(),
         };
-        b.info("ip", "IP ADDRESS", &ip);
+        b.info("ip", tr("IP ADDRESS"), &ip);
         let connected = match status.main_ip() {
             Some((MainNet::Ethernet, _)) => "CONNECTED (ETHERNET)",
             Some((MainNet::Wireless, _)) => "CONNECTED (WI-FI)",
             None => "NOT CONNECTED",
         };
-        b.info("status", "NETWORK STATUS", connected);
+        b.info("status", tr("NETWORK STATUS"), connected);
         let ethernet = status
             .interfaces
             .iter()
@@ -421,7 +422,7 @@ impl Screen for NetworkScreen {
             },
             Some(_) => "NOT CONNECTED".to_owned(),
         };
-        b.info("ethernet", "ETHERNET", &ethernet_text);
+        b.info("ethernet", tr("ETHERNET"), &ethernet_text);
         if let Some((state, true)) = &wifi {
             let text = match connected_ssid(state) {
                 Some(ssid) => match state.signal.and_then(|s| s.rssi) {
@@ -431,10 +432,10 @@ impl Screen for NetworkScreen {
                 None if state.interface.is_none() => "NO ADAPTER".to_owned(),
                 None => connection_label(state).to_owned(),
             };
-            b.info("wifi-status", "WI-FI", &text);
+            b.info("wifi-status", tr("WI-FI"), &text);
         }
 
-        b.group("SETTINGS");
+        b.group(tr("SETTINGS"));
         let hostname = ctx
             .hostname
             .borrow()
@@ -443,44 +444,49 @@ impl Screen for NetworkScreen {
             .unwrap_or_default();
         let dirty = b.dirty();
         let c = ctx.clone();
-        b.text("hostname", "HOSTNAME", &hostname, move |name| {
+        b.text("hostname", tr("HOSTNAME"), &hostname, move |name| {
             apply_hostname(&c, name, dirty.clone());
         });
         let ethernet_iface = ethernet.map_or_else(|| "eth0".to_owned(), |i| i.name.clone());
         let c = ctx.clone();
         b.entry(
             "ethernet-settings",
-            "ETHERNET SETTINGS",
+            tr("ETHERNET SETTINGS"),
             true,
             Some(Rc::new(move || {
-                open_ip_settings(&c, &ethernet_iface, "ETHERNET SETTINGS");
+                open_ip_settings(&c, &ethernet_iface, tr("ETHERNET SETTINGS"));
             })),
         );
 
-        b.group("WI-FI");
+        b.group(tr("WI-FI"));
         match &wifi {
-            None => b.info("wifi", "WI-FI", "UNAVAILABLE"),
-            Some((_, false)) => b.info("wifi", "WI-FI", "PLEASE WAIT..."),
+            None => b.info("wifi", tr("WI-FI"), tr("UNAVAILABLE")),
+            Some((_, false)) => b.info("wifi", tr("WI-FI"), tr("PLEASE WAIT...")),
             Some((state, true)) if state.interface.is_none() => {
-                b.info("wifi", "WI-FI ADAPTER", "NONE");
+                b.info("wifi", tr("WI-FI ADAPTER"), tr("NONE"));
             }
             Some((state, true)) => {
                 let c = ctx.clone();
                 let country = state.country.clone();
-                b.switch("wifi-enable", "ENABLE WI-FI", state.enabled, move |on| {
-                    c.send(if on {
-                        WifiCommand::Enable {
-                            country: country.clone(),
-                        }
-                    } else {
-                        WifiCommand::Disable
-                    });
-                });
+                b.switch(
+                    "wifi-enable",
+                    tr("ENABLE WI-FI"),
+                    state.enabled,
+                    move |on| {
+                        c.send(if on {
+                            WifiCommand::Enable {
+                                country: country.clone(),
+                            }
+                        } else {
+                            WifiCommand::Disable
+                        });
+                    },
+                );
                 if state.running {
                     let c = ctx.clone();
                     b.entry(
                         "wifi-networks",
-                        "WI-FI NETWORKS",
+                        tr("WI-FI NETWORKS"),
                         true,
                         Some(Rc::new(move || open_wifi_networks(&c))),
                     );
@@ -493,7 +499,7 @@ impl Screen for NetworkScreen {
                     let c = ctx.clone();
                     b.options(
                         "wifi-country",
-                        "WI-FI COUNTRY",
+                        tr("WI-FI COUNTRY"),
                         &values,
                         state.country.as_deref().unwrap_or(""),
                         move |code| {
@@ -506,10 +512,10 @@ impl Screen for NetworkScreen {
                         let c = ctx.clone();
                         b.entry(
                             "wifi-ip-settings",
-                            "WI-FI IP SETTINGS",
+                            tr("WI-FI IP SETTINGS"),
                             true,
                             Some(Rc::new(move || {
-                                open_ip_settings(&c, &iface, "WI-FI IP SETTINGS");
+                                open_ip_settings(&c, &iface, tr("WI-FI IP SETTINGS"));
                             })),
                         );
                     }
@@ -523,9 +529,9 @@ impl Screen for NetworkScreen {
 fn apply_hostname(ctx: &Rc<Ctx>, name: &str, dirty: Rc<Cell<bool>>) {
     let name = name.trim().to_owned();
     if netconfig::validate_hostname(&name).is_err() {
-        live::message(
+        live::message(tr(
             "INVALID HOSTNAME: 1 TO 63 LETTERS, DIGITS AND HYPHENS, STARTING WITH A LETTER",
-        );
+        ));
         dirty.set(true);
         return;
     }
@@ -533,7 +539,7 @@ fn apply_hostname(ctx: &Rc<Ctx>, name: &str, dirty: Rc<Cell<bool>>) {
     let c = ctx.clone();
     let shown = name.clone();
     push(GuiLoading::new(
-        "PLEASE WAIT",
+        tr("PLEASE WAIT"),
         move |_| netconfig::apply_hostname(&roots, &*ops, &name).map_err(|e| e.to_string()),
         Some(Box::new(move |result: Result<Applied, String>| {
             match result {
@@ -562,7 +568,7 @@ fn open_wifi_networks(ctx: &Rc<Ctx>) {
     session.send(WifiCommand::Scan);
     let s = session.clone();
     push(LiveMenu::with_button(
-        "WI-FI NETWORKS",
+        tr("WI-FI NETWORKS"),
         WifiScreen {
             session,
             seen: u64::MAX,
@@ -593,20 +599,20 @@ impl Screen for WifiScreen {
         let state = self.session.state().clone();
         let session = &self.session;
 
-        b.group("CONNECTION");
-        b.info("status", "STATUS", connection_label(&state));
+        b.group(tr("CONNECTION"));
+        b.info("status", tr("STATUS"), connection_label(&state));
         if let Some(ssid) = connected_ssid(&state) {
-            b.info("ssid", "NETWORK", &ssid);
+            b.info("ssid", tr("NETWORK"), &ssid);
             if let Some(signal) = signal_label(&state) {
-                b.info("signal", "SIGNAL", &signal);
+                b.info("signal", tr("SIGNAL"), &signal);
             }
             if let Some(ip) = state.status.as_ref().and_then(|s| s.ip_address) {
-                b.info("ip", "IP ADDRESS", &ip.to_string());
+                b.info("ip", tr("IP ADDRESS"), &ip.to_string());
             }
         }
 
         if !state.networks.is_empty() {
-            b.group("SAVED NETWORKS");
+            b.group(tr("SAVED NETWORKS"));
         }
         for n in &state.networks {
             let value = if n.current {
@@ -625,16 +631,16 @@ impl Screen for WifiScreen {
             );
         }
 
-        b.group("AVAILABLE NETWORKS");
+        b.group(tr("AVAILABLE NETWORKS"));
         let visible = wpa::strongest_per_ssid(&state.scan);
         if visible.is_empty() {
             if state.scanning {
-                b.entry("none", "SEARCHING WI-FI NETWORKS...", false, None);
+                b.entry("none", tr("SEARCHING WI-FI NETWORKS..."), false, None);
             } else {
                 let s = session.clone();
                 b.entry(
                     "none",
-                    "NO WI-FI NETWORKS FOUND",
+                    tr("NO WI-FI NETWORKS FOUND"),
                     false,
                     Some(Rc::new(move || s.send(WifiCommand::Scan))),
                 );
@@ -655,7 +661,7 @@ impl Screen for WifiScreen {
         let s = session.clone();
         b.entry(
             "hidden",
-            "ADD A HIDDEN NETWORK",
+            tr("ADD A HIDDEN NETWORK"),
             true,
             Some(Rc::new(move || add_hidden_network(&s))),
         );
@@ -669,7 +675,7 @@ fn open_saved_network(session: &Rc<WifiSession>, id: u32, ssid: &str, current: b
     let w = session.clone();
     if current {
         s.add_entry(
-            "DISCONNECT",
+            tr("DISCONNECT"),
             false,
             Some(Rc::new(move || {
                 w.send(WifiCommand::Disconnect);
@@ -681,7 +687,7 @@ fn open_saved_network(session: &Rc<WifiSession>, id: u32, ssid: &str, current: b
     } else {
         let name = ssid.to_owned();
         s.add_entry(
-            "CONNECT",
+            tr("CONNECT"),
             false,
             Some(Rc::new(move || {
                 w.send(WifiCommand::Connect(id));
@@ -695,7 +701,7 @@ fn open_saved_network(session: &Rc<WifiSession>, id: u32, ssid: &str, current: b
     let w = session.clone();
     let name = ssid.to_owned();
     s.add_entry(
-        "FORGET THIS NETWORK",
+        tr("FORGET THIS NETWORK"),
         false,
         Some(Rc::new(move || {
             let w = w.clone();
@@ -752,7 +758,9 @@ fn join_network(session: &Rc<WifiSession>, result: &ScanResult) {
                 live::toast(&format!("CONNECTING TO {}...", result.ssid_text()));
             }
             Err(_) => {
-                live::message("INVALID KEY: 8 TO 63 CHARACTERS, OR 64 HEXADECIMAL DIGITS");
+                live::message(tr(
+                    "INVALID KEY: 8 TO 63 CHARACTERS, OR 64 HEXADECIMAL DIGITS",
+                ));
             }
         }),
     );
@@ -762,17 +770,17 @@ fn join_network(session: &Rc<WifiSession>, result: &ScanResult) {
 fn add_hidden_network(session: &Rc<WifiSession>) {
     let s = session.clone();
     live::edit_text(
-        "NETWORK NAME (SSID)",
+        tr("NETWORK NAME (SSID)"),
         "",
         Rc::new(move |ssid: &str| {
             if ssid.is_empty() || ssid.len() > wpa::SSID_MAX {
-                live::message("INVALID NETWORK NAME: 1 TO 32 CHARACTERS");
+                live::message(tr("INVALID NETWORK NAME: 1 TO 32 CHARACTERS"));
                 return;
             }
             let s = s.clone();
             let ssid = ssid.to_owned();
             live::edit_text(
-                "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)",
+                tr("WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"),
                 "",
                 Rc::new(move |key: &str| {
                     let key = if key.is_empty() {
@@ -781,9 +789,9 @@ fn add_hidden_network(session: &Rc<WifiSession>) {
                         match NetworkKey::parse(key) {
                             Ok(k) => k,
                             Err(_) => {
-                                live::message(
+                                live::message(tr(
                                     "INVALID KEY: 8 TO 63 CHARACTERS, OR 64 HEXADECIMAL DIGITS",
-                                );
+                                ));
                                 return;
                             }
                         }
@@ -870,7 +878,7 @@ fn open_ip_settings(ctx: &Rc<Ctx>, iface: &str, title: &str) {
     let name = iface.to_owned();
     let (c, iface, title) = (ctx.clone(), iface.to_owned(), title.to_owned());
     push(GuiLoading::new(
-        "PLEASE WAIT",
+        tr("PLEASE WAIT"),
         move |_| netconfig::read_ip_settings(&roots, &name),
         Some(Box::new(move |settings: IpSettings| {
             push(LiveMenu::new(
@@ -913,7 +921,7 @@ impl Screen for IpScreen {
         let (d, dirty) = (self.draft.clone(), b.dirty());
         b.options(
             "mode",
-            "IP CONFIGURATION",
+            tr("IP CONFIGURATION"),
             &values,
             if draft.manual { "static" } else { "dhcp" },
             move |v| {
@@ -923,16 +931,16 @@ impl Screen for IpScreen {
         );
         if draft.manual {
             let d = self.draft.clone();
-            b.text("address", "IP ADDRESS", &draft.address, move |v| {
+            b.text("address", tr("IP ADDRESS"), &draft.address, move |v| {
                 v.trim().clone_into(&mut d.borrow_mut().address);
             });
             let d = self.draft.clone();
-            b.text("gateway", "GATEWAY", &draft.gateway, move |v| {
+            b.text("gateway", tr("GATEWAY"), &draft.gateway, move |v| {
                 v.trim().clone_into(&mut d.borrow_mut().gateway);
             });
         }
         let d = self.draft.clone();
-        b.text("dns", "DNS SERVERS", &draft.dns, move |v| {
+        b.text("dns", tr("DNS SERVERS"), &draft.dns, move |v| {
             v.trim().clone_into(&mut d.borrow_mut().dns);
         });
         let (c, iface, d, dirty) = (
@@ -943,7 +951,7 @@ impl Screen for IpScreen {
         );
         b.entry(
             "apply",
-            "APPLY",
+            tr("APPLY"),
             false,
             Some(Rc::new(move || {
                 apply_ip(&c, &iface, &d, dirty.clone());
@@ -965,7 +973,7 @@ fn apply_ip(ctx: &Rc<Ctx>, iface: &str, draft: &Rc<RefCell<Draft>>, dirty: Rc<Ce
     let (roots, ops, name) = (ctx.roots.clone(), ctx.ops.clone(), iface.to_owned());
     let (c, iface, draft) = (ctx.clone(), iface.to_owned(), draft.clone());
     push(GuiLoading::new(
-        "PLEASE WAIT",
+        tr("PLEASE WAIT"),
         move |_| {
             netconfig::apply_ip_settings(&roots, &*ops, &name, &settings).map_err(|e| e.to_string())
         },
@@ -974,15 +982,15 @@ fn apply_ip(ctx: &Rc<Ctx>, iface: &str, draft: &Rc<RefCell<Draft>>, dirty: Rc<Ce
                 Err(e) => {
                     live::message(&format!("THE NETWORK SETTINGS COULD NOT BE APPLIED:\n{e}"));
                 }
-                Ok(r) if !r.applied.changed => live::toast("NETWORK SETTINGS UNCHANGED"),
+                Ok(r) if !r.applied.changed => live::toast(tr("NETWORK SETTINGS UNCHANGED")),
                 Ok(r) => {
                     let notes = applied_notes(&r.applied);
                     let previous = r.previous;
                     live::ask(
                         &format!("THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?{notes}"),
-                        "KEEP",
+                        tr("KEEP"),
                         || {},
-                        "REVERT",
+                        tr("REVERT"),
                         move || revert_ip(&c, &iface, &previous, &draft, dirty.clone()),
                     );
                 }
@@ -1003,13 +1011,13 @@ fn revert_ip(
     let old = DhcpcdConf::parse(previous).ip_settings(iface);
     let draft = draft.clone();
     push(GuiLoading::new(
-        "PLEASE WAIT",
+        tr("PLEASE WAIT"),
         move |_| netconfig::restore_dhcpcd_conf(&roots, &*ops, &text).map_err(|e| e.to_string()),
         Some(Box::new(move |result: Result<Applied, String>| {
             match result {
                 Ok(applied) => {
                     *draft.borrow_mut() = Draft::from_settings(&old);
-                    report("PREVIOUS NETWORK SETTINGS RESTORED", &applied);
+                    report(tr("PREVIOUS NETWORK SETTINGS RESTORED"), &applied);
                 }
                 Err(e) => live::message(&format!(
                     "THE PREVIOUS NETWORK SETTINGS COULD NOT BE RESTORED:\n{e}"

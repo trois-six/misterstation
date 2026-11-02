@@ -21,6 +21,7 @@
 //! hack) goes through
 //! [`component_list::notify_parent_size_changed`].
 
+use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
@@ -146,12 +147,12 @@ impl OptionListPopup {
             menu.add_row(&row, !multi_select && it.selected);
         }
 
-        menu.add_button("BACK", "accept", move || window::remove_gui(id));
+        menu.add_button(tr("BACK"), "accept", move || window::remove_gui(id));
 
         if multi_select {
             let weak_parent = parent.self_weak.clone();
             let boxes = checkboxes.clone();
-            menu.add_button("SELECT ALL", "select all", move || {
+            menu.add_button(tr("SELECT ALL"), "select all", move || {
                 let Some(parent) = weak_parent.upgrade() else {
                     return;
                 };
@@ -165,7 +166,7 @@ impl OptionListPopup {
 
             let weak_parent = parent.self_weak.clone();
             let boxes = checkboxes;
-            menu.add_button("SELECT NONE", "select none", move || {
+            menu.add_button(tr("SELECT NONE"), "select none", move || {
                 let Some(parent) = weak_parent.upgrade() else {
                     return;
                 };
@@ -383,7 +384,7 @@ impl<T: Clone + 'static> OptionListComponent<T> {
             // display # selected
             let count = self.entries.iter().filter(|e| e.selected).count();
             let mut text = self.text.borrow_mut();
-            text.set_text(&format!("{count} SELECTED"));
+            text.set_text(&locale::fmt(tr("{} SELECTED"), &[&count]));
             let h = text.get_size().y;
             text.set_size(0.0, h);
             let text_size = text.get_size();

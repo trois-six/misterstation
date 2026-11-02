@@ -40,6 +40,7 @@
 //! (`custom_features::get`, cached), and one row per option is built;
 //! submenus are built when opened.
 
+use crate::core::locale::tr;
 use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeSet;
 use std::rc::{Rc, Weak};
@@ -174,7 +175,7 @@ pub fn open_per_system_configuration() {
 
 /// The PER SYSTEM ADVANCED CONFIGURATION menu for `systems`.
 pub(crate) fn build_per_system_configuration(systems: &[SystemDataRef]) -> GuiSettings {
-    let mut configuration = GuiSettings::new("PER SYSTEM ADVANCED CONFIGURATION");
+    let mut configuration = GuiSettings::new(tr("PER SYSTEM ADVANCED CONFIGURATION"));
 
     // For each activated system
     for system in systems {
@@ -201,12 +202,12 @@ pub fn add_game_settings_options(s: &mut GuiSettings) {
     add_global_options(s, mister::framebuffer::is_mister());
 
     if !systems_with_options().is_empty() {
-        s.add_group("SYSTEM SETTINGS");
+        s.add_group(tr("SYSTEM SETTINGS"));
 
         // Custom config for systems
         let save = s.save_handle();
         s.add_entry(
-            "PER SYSTEM ADVANCED CONFIGURATION",
+            tr("PER SYSTEM ADVANCED CONFIGURATION"),
             true,
             Some(Rc::new(move || {
                 save.save();
@@ -231,7 +232,7 @@ pub(crate) fn add_global_options(s: &mut GuiSettings, mister_mode: bool) {
         .filter(|f| offered(f, mister_mode))
         .cloned()
         .collect();
-    add_features(s, &features, "global", "DEFAULT GLOBAL SETTINGS", false);
+    add_features(s, &features, "global", tr("DEFAULT GLOBAL SETTINGS"), false);
 
     if !mister_mode
         && !catalog.has_global_feature("disableautocontrollers")
@@ -243,7 +244,7 @@ pub(crate) fn add_global_options(s: &mut GuiSettings, mister_mode: bool) {
         auto_controllers
             .borrow_mut()
             .set_state(system_conf::get("global.disableautocontrollers") != "1");
-        s.add_with_label("AUTOCONFIGURE CONTROLLERS", auto_controllers.clone());
+        s.add_with_label(tr("AUTOCONFIGURE CONTROLLERS"), auto_controllers.clone());
         s.add_save_func(move || {
             let on = auto_controllers.borrow().get_state();
             system_conf::set("global.disableautocontrollers", if on { "" } else { "1" });
@@ -400,16 +401,16 @@ fn build(settings: &mut GuiSettings, ctx: &Context) -> Option<(StringList, Strin
         .filter(|f| offered(f, mister_mode))
         .cloned()
         .collect();
-    add_features(settings, &features, &ctx.config_name, "SETTINGS", true);
+    add_features(settings, &features, &ctx.config_name, tr("SETTINGS"), true);
 
     // automatic controller configuration
     if !mister_mode
         && catalog.is_feature_supported(system.get_name(), &emulator, &core, Flags::AUTOCONTROLLERS)
     {
         settings.add_option_list(
-            "AUTOCONFIGURE CONTROLLERS",
+            tr("AUTOCONFIGURE CONTROLLERS"),
             "",
-            &[("AUTO", ""), ("ON", "0"), ("OFF", "1")],
+            &[(tr("AUTO"), ""), (tr("ON"), "0"), (tr("OFF"), "1")],
             &format!("{}.disableautocontrollers", ctx.config_name),
             false,
             None,
@@ -429,7 +430,11 @@ fn add_emulator_choice(
     current_emulator: &str,
     current_core: &str,
 ) -> (StringList, String) {
-    let title = if mister_mode { "CORE" } else { "EMULATOR" };
+    let title = if mister_mode {
+        tr("CORE")
+    } else {
+        tr("EMULATOR")
+    };
 
     let mut entries: Vec<(String, String, bool)> = Vec::new();
     for emul in system.get_emulators() {
@@ -465,7 +470,7 @@ fn add_emulator_choice(
     let list = OptionListComponent::<String>::new(title, false);
     {
         let mut l = list.borrow_mut();
-        l.add("AUTO", String::new(), selected.is_empty());
+        l.add(tr("AUTO"), String::new(), selected.is_empty());
         for (label, value, _) in entries {
             let is_selected = !selected.is_empty() && value == selected;
             l.add(&label, value, is_selected);
@@ -710,9 +715,9 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
             let list = option_list(
                 &feat.name,
                 &[
-                    ("AUTO".to_owned(), String::new()),
-                    ("ON".to_owned(), "1".to_owned()),
-                    ("OFF".to_owned(), "0".to_owned()),
+                    (tr("AUTO").to_owned(), String::new()),
+                    (tr("ON").to_owned(), "1".to_owned()),
+                    (tr("OFF").to_owned(), "0".to_owned()),
                 ],
                 value,
             );
@@ -737,7 +742,7 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
             }
             // AUTO and each value of the slider (ES's slider has no AUTO
             // state); the stored text is kept for its value
-            let mut entries = vec![("AUTO".to_owned(), String::new())];
+            let mut entries = vec![(tr("AUTO").to_owned(), String::new())];
             let stored_value = if stored.is_empty() {
                 None
             } else {
@@ -779,7 +784,7 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
             );
             let auto_value = if system_list { "auto" } else { "" };
 
-            let mut entries = vec![("AUTO".to_owned(), auto_value.to_owned())];
+            let mut entries = vec![(tr("AUTO").to_owned(), auto_value.to_owned())];
             for choice in feat.available_choices() {
                 entries.push((choice.name.clone(), choice.value.clone()));
             }

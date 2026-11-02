@@ -22,6 +22,7 @@
 //! for its duration (`UpdateTask`); no thread, timer or descriptor
 //! otherwise.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -291,12 +292,15 @@ pub fn running() -> Option<Running> {
 
 /// Opens UPDATES (SYSTEM SETTINGS).
 pub fn open() {
-    open_with("UPDATES", Arc::new(SystemUpdates::default()));
+    open_with(tr("UPDATES"), Arc::new(SystemUpdates::default()));
 }
 
 /// Opens UPDATES & DOWNLOADS (main menu).
 pub fn open_downloads() {
-    open_with("UPDATES & DOWNLOADS", Arc::new(SystemUpdates::default()));
+    open_with(
+        tr("UPDATES & DOWNLOADS"),
+        Arc::new(SystemUpdates::default()),
+    );
 }
 
 /// Opens the update screen titled `title` on `backend` (the running job's
@@ -357,14 +361,14 @@ fn build(
     if downloads {
         crate::app::guis::gui_theme_installer::add_downloads_rows(s);
     }
-    s.add_group("MISTER UPDATES");
-    system_screen::add_info(s, "LINUX VERSION", "", &overview.linux_version);
+    s.add_group(tr("MISTER UPDATES"));
+    system_screen::add_info(s, tr("LINUX VERSION"), "", &overview.linux_version);
     if overview.reboot_pending {
         let backend = backend.clone();
         system_screen::add_action(
             s,
-            "RESTART MISTER",
-            "TO FINISH THE UPDATE OF MAIN_MISTER",
+            tr("RESTART MISTER"),
+            tr("TO FINISH THE UPDATE OF MAIN_MISTER"),
             "",
             move || offer_restart(&backend, false),
         );
@@ -378,7 +382,7 @@ fn build(
             };
             system_screen::add_info(s, what, "", "");
             let backend = backend.clone();
-            system_screen::add_action(s, "CANCEL", "", "", move || backend.cancel());
+            system_screen::add_action(s, tr("CANCEL"), "", "", move || backend.cancel());
         }
         None => {
             let summary = match &check {
@@ -393,7 +397,7 @@ fn build(
             {
                 let backend = backend.clone();
                 let screen = screen.clone();
-                system_screen::add_action(s, "CHECK FOR UPDATES", &summary, "", move || {
+                system_screen::add_action(s, tr("CHECK FOR UPDATES"), &summary, "", move || {
                     start(&backend, &screen, Job::Check);
                 });
             }
@@ -401,8 +405,8 @@ fn build(
             let screen = screen.clone();
             system_screen::add_action(
                 s,
-                "START UPDATE",
-                "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI",
+                tr("START UPDATE"),
+                tr("CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"),
                 "",
                 move || start(&backend2, &screen, Job::Update),
             );
@@ -416,7 +420,7 @@ fn build(
         linux_rows(s, backend, &overview.linux_version, "", running.is_none());
     }
 
-    s.add_group("DATABASES");
+    s.add_group(tr("DATABASES"));
     match &overview.databases {
         Ok(dbs) => {
             for (id, description) in dbs {
@@ -429,7 +433,7 @@ fn build(
                 system_screen::add_info(s, &to_upper(id), &to_upper(description), &state);
             }
         }
-        Err(e) => system_screen::add_info(s, "DOWNLOADER.INI", &to_upper(e), ""),
+        Err(e) => system_screen::add_info(s, tr("DOWNLOADER.INI"), &to_upper(e), ""),
     }
 }
 
@@ -450,7 +454,7 @@ fn linux_rows(
             let description = format!("{current} TO {}", release.version);
             let backend = backend.clone();
             s.add_with_description(
-                "LINUX UPDATE",
+                tr("LINUX UPDATE"),
                 &description,
                 Some(crate::core::components::menu_component::make_arrow()),
                 Some(std::rc::Rc::new(move || {
@@ -463,7 +467,7 @@ fn linux_rows(
         Some(_) => {}
         None if !available.is_empty() => system_screen::add_info(
             s,
-            "LINUX UPDATE",
+            tr("LINUX UPDATE"),
             &format!("{available} AVAILABLE, OFFERED AFTER START UPDATE"),
             "",
         ),
@@ -482,7 +486,7 @@ fn linux_rows(
     if !available.is_empty() {
         system_screen::add_info(
             s,
-            "LINUX UPDATE",
+            tr("LINUX UPDATE"),
             &format!("{available} AVAILABLE, NOT IN THIS BUILD"),
             "",
         );
@@ -504,7 +508,7 @@ fn start(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Overview>, job: Job)
                 })
             });
             if job == Job::Update {
-                system_screen::toast("UPDATE STARTED");
+                system_screen::toast(tr("UPDATE STARTED"));
             }
             screen.refresh();
         }
@@ -527,10 +531,10 @@ fn finished(outcome: Outcome) {
         Outcome::Check(result) => {
             match &result {
                 Ok(r) if r.status() == "UPDATE_AVAILABLE" => {
-                    system_screen::toast("UPDATES AVAILABLE");
+                    system_screen::toast(tr("UPDATES AVAILABLE"));
                 }
                 Ok(r) if r.status() == "UP_TO_DATE" && r.linux.is_none() => {
-                    system_screen::toast("MISTER IS UP TO DATE");
+                    system_screen::toast(tr("MISTER IS UP TO DATE"));
                 }
                 Ok(_) => {}
                 Err(e) => system_screen::message(&format!(
@@ -563,7 +567,7 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
     // a new check is needed to know what is left
     with_state(|s| s.check = None);
     if report.cancelled {
-        system_screen::toast("UPDATE CANCELLED");
+        system_screen::toast(tr("UPDATE CANCELLED"));
     } else if report.failed_dbs.is_empty() && report.failed_files.is_empty() {
         system_screen::toast(&format!(
             "UPDATE DONE: {} FILES INSTALLED, {} REMOVED",
@@ -603,8 +607,8 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
                     "LINUX {} IS AVAILABLE (INSTALLED: {current}).\nSEE THE LINUX UPDATE?",
                     release.version
                 ),
-                "YES",
-                "NO",
+                tr("YES"),
+                tr("NO"),
                 move || open_linux(&backend, release.clone()),
             );
             return;
@@ -638,10 +642,10 @@ fn offer_restart(backend: &Arc<dyn UpdatesBackend>, after_update: bool) {
         "RESTART MISTER NOW?"
     };
     let backend = backend.clone();
-    system_screen::confirm(text, "RESTART", "LATER", move || {
+    system_screen::confirm(text, tr("RESTART"), tr("LATER"), move || {
         let backend = backend.clone();
         system_screen::busy(
-            "RESTARTING...",
+            tr("RESTARTING..."),
             move || backend.restart(),
             |r| {
                 if let Err(e) = r {
@@ -668,7 +672,7 @@ fn open_linux(backend: &Arc<dyn UpdatesBackend>, release: Release) {
     let backend = backend.clone();
     let r = release.clone();
     Loaded::open(
-        "LINUX UPDATE",
+        tr("LINUX UPDATE"),
         move || load.linux_checks(&r),
         move |s, checks, _| build_linux(s, &backend, &release, &checks),
     );
@@ -684,17 +688,17 @@ fn build_linux(
     use update::linux::MEMORY_NEEDED;
     let ok = |b: bool| if b { "OK" } else { "NOT MET" };
 
-    system_screen::add_info(s, "INSTALLED", "", &checks.current);
-    system_screen::add_info(s, "NEW VERSION", "", &release.version);
+    system_screen::add_info(s, tr("INSTALLED"), "", &checks.current);
+    system_screen::add_info(s, tr("NEW VERSION"), "", &release.version);
 
-    s.add_group("SAFEGUARDS");
+    s.add_group(tr("SAFEGUARDS"));
     let memory = checks.memory.map_or_else(
         || "AVAILABLE MEMORY UNKNOWN".to_owned(),
         |m| format!("{} MB AVAILABLE", mib(m)),
     );
     system_screen::add_info(
         s,
-        "MEMORY",
+        tr("MEMORY"),
         &format!("{memory}, {} MB NEEDED", mib(MEMORY_NEEDED)),
         ok(checks.memory_ok()),
     );
@@ -704,7 +708,7 @@ fn build_linux(
     );
     system_screen::add_info(
         s,
-        "FREE SPACE",
+        tr("FREE SPACE"),
         &format!("{free}, {} MB NEEDED", mib(checks.needed)),
         ok(checks.space_ok()),
     );
@@ -712,7 +716,7 @@ fn build_linux(
         Ok(()) => "SD CARD LAYOUT AND BOOTLOADER PARTITION CHECKED".to_owned(),
         Err(e) => to_upper(e),
     };
-    system_screen::add_info(s, "BOOT DISK", &disk, ok(checks.boot_disk.is_ok()));
+    system_screen::add_info(s, tr("BOOT DISK"), &disk, ok(checks.boot_disk.is_ok()));
     for (label, description) in [
         (
             "DOWNLOAD",
@@ -732,7 +736,7 @@ fn build_linux(
         system_screen::add_info(s, label, description, "");
     }
 
-    s.add_group("INSTALL");
+    s.add_group(tr("INSTALL"));
     if checks.ok() {
         let backend = backend.clone();
         let release = release.clone();
@@ -744,7 +748,12 @@ fn build_linux(
             move || confirm_linux(&backend, &release),
         );
     } else {
-        system_screen::add_info(s, "CANNOT INSTALL", "A SAFEGUARD ABOVE IS NOT MET", "");
+        system_screen::add_info(
+            s,
+            tr("CANNOT INSTALL"),
+            tr("A SAFEGUARD ABOVE IS NOT MET"),
+            "",
+        );
     }
 }
 
@@ -760,8 +769,8 @@ fn confirm_linux(backend: &Arc<dyn UpdatesBackend>, release: &Release) {
              INSTALL LINUX {} NOW?",
             release.version
         ),
-        "INSTALL",
-        "NO",
+        tr("INSTALL"),
+        tr("NO"),
         move || start_linux(&backend, release.clone()),
     );
 }
@@ -769,7 +778,7 @@ fn confirm_linux(backend: &Arc<dyn UpdatesBackend>, release: &Release) {
 #[cfg(any(feature = "mister-linux-update", test))]
 fn start_linux(backend: &Arc<dyn UpdatesBackend>, release: Release) {
     if running().is_some() {
-        system_screen::message("AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED.");
+        system_screen::message(tr("AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."));
         return;
     }
     match backend.linux_start(release, Box::new(linux_finished)) {
@@ -808,12 +817,12 @@ fn linux_finished(result: Result<LinuxUpdated, LinuxError>) {
                     "LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\nRESTART NOW?",
                     updated.version
                 ),
-                "RESTART",
-                "LATER",
+                tr("RESTART"),
+                tr("LATER"),
                 move || {
                     let backend = backend.clone();
                     system_screen::busy(
-                        "RESTARTING...",
+                        tr("RESTARTING..."),
                         move || backend.restart(),
                         |r| {
                             if let Err(e) = r {
@@ -824,8 +833,8 @@ fn linux_finished(result: Result<LinuxUpdated, LinuxError>) {
                 },
             );
         }
-        Err(LinuxError::UpToDate) => system_screen::toast("LINUX IS UP TO DATE"),
-        Err(LinuxError::Cancelled) => system_screen::toast("LINUX UPDATE CANCELLED"),
+        Err(LinuxError::UpToDate) => system_screen::toast(tr("LINUX IS UP TO DATE")),
+        Err(LinuxError::Cancelled) => system_screen::toast(tr("LINUX UPDATE CANCELLED")),
         Err(e @ (LinuxError::Refused(_) | LinuxError::Failed(_))) => {
             system_screen::message(&format!(
                 "LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n{}",

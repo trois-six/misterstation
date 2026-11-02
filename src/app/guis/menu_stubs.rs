@@ -24,6 +24,7 @@
 //! Each hook is its own function, in its own block, so features filling
 //! in different hooks in parallel edit disjoint parts of this file.
 
+use crate::core::locale::tr;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -76,10 +77,10 @@ pub fn game_settings() -> Option<MenuAction> {
 /// Batocera's `openGamesSettings`: TOOLS (UPDATE GAMELISTS), the catalog's
 /// global options, then PER SYSTEM ADVANCED CONFIGURATION.
 fn open_game_settings() {
-    let mut s = GuiSettings::new("GAME SETTINGS");
-    s.add_group("TOOLS");
+    let mut s = GuiSettings::new(tr("GAME SETTINGS"));
+    s.add_group(tr("TOOLS"));
     s.add_entry(
-        "UPDATE GAMELISTS",
+        tr("UPDATE GAMELISTS"),
         false,
         Some(Rc::new(|| super::gui_menu::update_game_lists(true))),
         false,
@@ -94,16 +95,16 @@ fn open_game_settings() {
         && !crate::core::settings::get_bool("RetroachievementsMenuitem")
     {
         s.add_entry(
-            "RETROACHIEVEMENTS",
+            tr("RETROACHIEVEMENTS"),
             true,
             Some(Rc::new(super::gui_retro_achievements::show)),
             false,
             false,
         );
     }
-    s.add_group("ACCOUNTS");
+    s.add_group(tr("ACCOUNTS"));
     s.add_entry(
-        "RETROACHIEVEMENTS SETTINGS",
+        tr("RETROACHIEVEMENTS SETTINGS"),
         true,
         Some(Rc::new(super::gui_retro_achievements_settings::open)),
         false,
@@ -165,9 +166,9 @@ pub fn sound_settings_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
 pub fn ui_display_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     use crate::core::components::{system_status, window_overlays};
     let apply: Option<Rc<dyn Fn()>> = Some(Rc::new(window_overlays::refresh));
-    s.add_switch("SHOW CLOCK", "", "DrawClock", true, apply.clone());
+    s.add_switch(tr("SHOW CLOCK"), "", "DrawClock", true, apply.clone());
     s.add_switch(
-        "SHOW CLOCK IN 12-HOUR FORMAT",
+        tr("SHOW CLOCK IN 12-HOUR FORMAT"),
         "",
         "ClockMode12",
         true,
@@ -175,23 +176,27 @@ pub fn ui_display_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     );
     if system_status::battery().has_battery {
         s.add_option_list(
-            "SHOW BATTERY STATUS",
+            tr("SHOW BATTERY STATUS"),
             "",
-            &[("NO", ""), ("ICON", "icon"), ("ICON AND TEXT", "text")],
+            &[
+                (tr("NO"), ""),
+                (tr("ICON"), "icon"),
+                (tr("ICON AND TEXT"), "text"),
+            ],
             "ShowBattery",
             true,
             apply.clone(),
         );
     }
     s.add_switch(
-        "SHOW NETWORK INDICATOR",
+        tr("SHOW NETWORK INDICATOR"),
         "",
         "ShowNetworkIndicator",
         true,
         apply.clone(),
     );
     s.add_switch(
-        "SHOW OVERLAY WHEN VOLUME CHANGES",
+        tr("SHOW OVERLAY WHEN VOLUME CHANGES"),
         "",
         "VolumePopup",
         true,
@@ -207,11 +212,11 @@ pub fn video_options_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     use crate::core::settings;
 
     let current = settings::get_int("FpsLimit");
-    let fps_limit = OptionListComponent::<i32>::new("FPS LIMIT", false);
+    let fps_limit = OptionListComponent::<i32>::new(tr("FPS LIMIT"), false);
     {
         let mut list = fps_limit.borrow_mut();
         const LIMITS: [i32; 9] = [25, 30, 50, 60, 75, 90, 100, 120, 144];
-        list.add("NO", 0, current <= 0);
+        list.add(tr("NO"), 0, current <= 0);
         for limit in LIMITS {
             list.add(&limit.to_string(), limit, current == limit);
         }
@@ -220,7 +225,7 @@ pub fn video_options_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
             list.add(&current.to_string(), current, true);
         }
     }
-    s.add_with_label("FPS LIMIT", fps_limit.clone());
+    s.add_with_label(tr("FPS LIMIT"), fps_limit.clone());
     s.add_save_func(move || {
         let selected = fps_limit.borrow().get_selected();
         if settings::get_int("FpsLimit") != selected {

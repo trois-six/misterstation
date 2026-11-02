@@ -87,7 +87,10 @@ fn parses_entries_continuations_and_escapes() {
         c.get("ARE YOU SURE YOU WANT\nTO QUIT?"),
         Some("VOULEZ-VOUS VRAIMENT\nQUITTER ?")
     );
-    assert_eq!(c.get("QUOTE \"{}\"\tTAB \\"), Some("CITATION « {} »\tTAB \\"));
+    assert_eq!(
+        c.get("QUOTE \"{}\"\tTAB \\"),
+        Some("CITATION « {} »\tTAB \\")
+    );
     // fuzzy, untranslated and obsolete entries are left out
     assert_eq!(c.get("SCRAPE"), None);
     assert_eq!(c.get("UNTRANSLATED"), None);
@@ -158,7 +161,13 @@ fn plural_expressions() {
     assert_eq!(forms, [0, 1, 2, 3, 3, 4, 4, 5, 5, 3]);
     // Czech, Slovenian, precedence and unary not
     assert_eq!(e("(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2", 3), 1);
-    assert_eq!(e("n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3", 104), 2);
+    assert_eq!(
+        e(
+            "n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3",
+            104
+        ),
+        2
+    );
     assert_eq!(e("!(n == 1)", 1), 0);
     assert_eq!(e("1 + 2 * 3 - 4 / 2", 0), 5);
     assert_eq!(e("n % 0", 5), 0);

@@ -4,6 +4,7 @@
 //! of a device for a second opens [`GuiInputConfig`] for it. On first run,
 //! a device that is already configured skips the configuration instead.
 
+use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -71,9 +72,9 @@ impl GuiDetectDevice {
         // title
         let title = gui_component::make(TextComponent::with_text(
             if first_run {
-                "WELCOME"
+                tr("WELCOME")
             } else {
-                "CONFIGURE INPUT"
+                tr("CONFIGURE INPUT")
             },
             font(font_size_large()),
             0x555555FF,
@@ -93,12 +94,16 @@ impl GuiDetectDevice {
         let num_devices = input_manager::get_num_joysticks();
 
         let device_info_text = if num_devices > 0 {
-            format!(
-                "{num_devices} GAMEPAD{} DETECTED",
-                if num_devices > 1 { "S" } else { "" }
+            locale::fmt(
+                locale::ngettext(
+                    "{} GAMEPAD DETECTED",
+                    "{} GAMEPADS DETECTED",
+                    num_devices as u64,
+                ),
+                &[&num_devices],
             )
         } else {
-            "NO GAMEPADS DETECTED".to_owned()
+            tr("NO GAMEPADS DETECTED").to_owned()
         };
         let device_info = gui_component::make(TextComponent::with_text(
             &device_info_text,
@@ -111,7 +116,7 @@ impl GuiDetectDevice {
 
         // message
         let msg1 = gui_component::make(TextComponent::with_text(
-            "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT.",
+            tr("HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."),
             font(font_size_small()),
             0x777777FF,
             Alignment::Center,
@@ -120,10 +125,10 @@ impl GuiDetectDevice {
             .set_entry(msg1.clone(), Vec2i::new(0, 2), false, true);
 
         let msg2str = if first_run {
-            "PRESS F4 TO QUIT AT ANY TIME."
+            tr("PRESS F4 TO QUIT AT ANY TIME.")
         } else {
             // Batocera (I10): a hotkey cancels too
-            "PRESS ESC OR A HOTKEY TO CANCEL."
+            tr("PRESS ESC OR A HOTKEY TO CANCEL.")
         };
         let msg2 = gui_component::make(TextComponent::with_text(
             msg2str,

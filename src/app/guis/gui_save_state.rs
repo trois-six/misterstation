@@ -19,6 +19,7 @@
 //! load (in the background with `AsyncFileIO`) when their tile shows:
 //! about six small textures. Nothing exists until the picker opens.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -99,14 +100,14 @@ pub fn build_items(
     });
 
     let mut items = vec![Item {
-        label: "START NEW GAME".to_owned(),
+        label: tr("START NEW GAME").to_owned(),
         image: String::new(),
         state: save_states::new_game_state(),
     }];
 
     if states.supports_auto_save && autosave_setting && !list.iter().any(|s| s.slot == SLOT_AUTO) {
         items.push(Item {
-            label: "START NEW AUTO SAVE".to_owned(),
+            label: tr("START NEW AUTO SAVE").to_owned(),
             image: String::new(),
             state: save_states::new_auto_save_state(),
         });
@@ -127,7 +128,7 @@ pub fn build_items(
 
         let date = item.creation_date_string();
         let label = if item.slot == SLOT_AUTO {
-            format!("AUTO SAVE\n{date}{coreinfo}")
+            format!("{}\n{date}{coreinfo}", tr("AUTO SAVE"))
         } else if is_incremental(item) {
             format!("{date}{coreinfo}")
         } else {
@@ -216,7 +217,7 @@ impl GuiSaveState {
         background.set_center_color(theme.background_color);
 
         let title = TextComponent::with_text(
-            "SAVESTATE MANAGER",
+            tr("SAVESTATE MANAGER"),
             theme.title_font(),
             theme.title_color,
             Alignment::Center,
@@ -438,8 +439,8 @@ impl GuiSaveState {
         }
         let model = self.model.clone();
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-            "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?",
-            "YES",
+            tr("ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"),
+            tr("YES"),
             Some(Rc::new(move || {
                 let (game, state) = {
                     let m = model.borrow();
@@ -451,7 +452,7 @@ impl GuiSaveState {
                 save_states::delete_state(&game, &state);
                 model.borrow_mut().load();
             })),
-            "NO",
+            tr("NO"),
             None,
             "",
             None,

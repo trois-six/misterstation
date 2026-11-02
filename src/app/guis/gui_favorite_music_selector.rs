@@ -16,6 +16,7 @@
 //! Gate-open: the folders are walked, and the playlist read, only when a
 //! menu showing them opens; nothing is kept once it closes.
 
+use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -102,7 +103,7 @@ fn favorite_candidates() -> Vec<(String, String)> {
 
 /// `GuiFavoriteMusicSelector::openSelectFavoriteSongs`: FAVORITE SONGS.
 pub fn open_select_favorite_songs() {
-    let mut s = GuiSettings::new("FAVORITE SONGS");
+    let mut s = GuiSettings::new(tr("FAVORITE SONGS"));
     s.set_close_button("select");
 
     let files = favorite_candidates();
@@ -164,12 +165,12 @@ pub fn add_sound_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     let live = LiveSlider::new(music_volume, |value| {
         audio_manager::set_music_volume(value.round() as i32);
     });
-    s.add_with_label("MUSIC VOLUME", gui_component::make(live));
+    s.add_with_label(tr("MUSIC VOLUME"), gui_component::make(live));
 
-    s.add_group("MUSIC");
+    s.add_group(tr("MUSIC"));
 
     s.add_switch(
-        "FRONTEND MUSIC",
+        tr("FRONTEND MUSIC"),
         "",
         "audio.bgmusic",
         true,
@@ -183,7 +184,7 @@ pub fn add_sound_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     );
 
     s.add_switch(
-        "DISPLAY SONG TITLES",
+        tr("DISPLAY SONG TITLES"),
         "",
         "audio.display_titles",
         true,
@@ -192,7 +193,7 @@ pub fn add_sound_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
 
     // how long to display the song titles?
     s.add_slider(
-        "SONG TITLE DISPLAY DURATION",
+        tr("SONG TITLE DISPLAY DURATION"),
         "",
         "audio.display_titles_time",
         SliderStore::Int,
@@ -204,21 +205,21 @@ pub fn add_sound_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     );
 
     s.add_switch(
-        "ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER",
+        tr("ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER"),
         "",
         "audio.persystem",
         true,
         Some(Rc::new(refresh_playlist)),
     );
     s.add_switch(
-        "PLAY SYSTEM-SPECIFIC MUSIC",
+        tr("PLAY SYSTEM-SPECIFIC MUSIC"),
         "",
         "audio.thememusics",
         true,
         Some(Rc::new(refresh_playlist)),
     );
     s.add_switch(
-        "LOWER MUSIC WHEN PLAYING VIDEO",
+        tr("LOWER MUSIC WHEN PLAYING VIDEO"),
         "",
         "VideoLowersMusic",
         true,
@@ -234,7 +235,7 @@ pub fn add_sound_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     }
     favorite_switch.borrow_mut().set_state(should_use_favorites);
     s.add_with_description(
-        "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST",
+        tr("PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"),
         "",
         Some(favorite_switch.clone()),
         None,
@@ -260,7 +261,7 @@ pub fn add_sound_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     });
 
     s.add_entry(
-        "SELECTION OF FAVORITE SONGS",
+        tr("SELECTION OF FAVORITE SONGS"),
         true,
         Some(Rc::new(open_select_favorite_songs)),
         false,
@@ -288,8 +289,8 @@ pub fn add_quick_access_rows(s: &mut GuiSettings, close: Rc<dyn Fn()>) {
 
     let skip_close = close.clone();
     s.add_with_description(
-        "SKIP TO THE NEXT SONG",
-        &format!("NOW PLAYING: {song_name}"),
+        tr("SKIP TO THE NEXT SONG"),
+        &locale::fmt(tr("NOW PLAYING: {}"), &[&song_name]),
         None,
         Some(Rc::new(move || {
             audio_manager::play_random_music(false);
@@ -310,7 +311,7 @@ pub fn add_quick_access_rows(s: &mut GuiSettings, close: Rc<dyn Fn()>) {
 
     if in_favorites {
         s.add_with_description(
-            "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST",
+            tr("REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"),
             "",
             None,
             Some(Rc::new(move || {
@@ -327,7 +328,7 @@ pub fn add_quick_access_rows(s: &mut GuiSettings, close: Rc<dyn Fn()>) {
         );
     } else {
         s.add_with_description(
-            "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST",
+            tr("SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"),
             "",
             None,
             Some(Rc::new(move || {

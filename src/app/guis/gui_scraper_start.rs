@@ -26,6 +26,7 @@
 //! on the UI thread; the date filter is in memory. Nothing runs before
 //! SCRAPE NOW.
 
+use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -157,10 +158,12 @@ impl State {
             if it.get_platform_ids().is_empty() {
                 let this = self.clone();
                 window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                    "WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\nCONTINUE ANYWAY?",
-                    "YES",
+                    tr(
+                        "WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\nCONTINUE ANYWAY?",
+                    ),
+                    tr("YES"),
                     Some(Rc::new(move || this.start())),
-                    "NO",
+                    tr("NO"),
                     None,
                     "",
                     None,
@@ -178,10 +181,10 @@ impl State {
 
         if threaded_scraper::is_running() {
             window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?",
-                "YES",
+                tr("SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"),
+                tr("YES"),
                 Some(Rc::new(threaded_scraper::stop)),
-                "NO",
+                tr("NO"),
                 None,
                 "",
                 None,
@@ -190,9 +193,9 @@ impl State {
         }
 
         let Some(scraper) = Scraper::get("") else {
-            window::push_gui(gui_component::make(GuiMsgBox::new(
+            window::push_gui(gui_component::make(GuiMsgBox::new(tr(
                 "CONFIGURED SCRAPER IS NO LONGER AVAILABLE.\nPLEASE CHANGE THE SCRAPING SOURCE IN THE SETTINGS.",
-            )));
+            ))));
             return;
         };
 
@@ -215,9 +218,9 @@ impl State {
         let id = self.id;
         let callback = Box::new(move |selected: Vec<usize>| {
             if selected.is_empty() {
-                window::push_gui(gui_component::make(GuiMsgBox::new(
+                window::push_gui(gui_component::make(GuiMsgBox::new(tr(
                     "NO GAMES FIT THAT CRITERIA.",
-                )));
+                ))));
                 return;
             }
             let searches = selected
@@ -237,7 +240,7 @@ impl State {
         });
 
         window::push_gui(gui_component::make(GuiLoading::new(
-            "PLEASE WAIT",
+            tr("PLEASE WAIT"),
             move |handler: &dyn GuiLoadingHandler| {
                 select_by_media(&keys, &folders, media_filter, &checks, handler)
             },
@@ -317,7 +320,10 @@ fn select_by_media(
     let mut selected = Vec::new();
     for (i, media) in checks.iter().enumerate() {
         if i % 256 == 0 && !checks.is_empty() {
-            handler.set_text(&format!("PLEASE WAIT {}%", i * 100 / checks.len()));
+            handler.set_text(&locale::fmt(
+                tr("PLEASE WAIT {}%"),
+                &[&(i * 100 / checks.len())],
+            ));
         }
         let get = |key: &str| {
             media
@@ -352,7 +358,7 @@ impl GuiScraperStart {
     pub fn new() -> Self {
         let mut base = GuiComponentBase::new();
         let id = base.id();
-        let menu = gui_component::make(MenuComponent::new("SCRAPE NOW"));
+        let menu = gui_component::make(MenuComponent::new(tr("SCRAPE NOW")));
         base.add_child(menu.clone());
 
         let scraper = Scraper::get("");
@@ -362,35 +368,38 @@ impl GuiScraperStart {
         if !(0..=2).contains(&media_idx) {
             media_idx = FILTER_MISSING_ANY_MEDIA;
         }
-        let filters = OptionListComponent::<i32>::new("GAMES TO SCRAPE FOR", false);
+        let filters = OptionListComponent::<i32>::new(tr("GAMES TO SCRAPE FOR"), false);
         {
             let mut f = filters.borrow_mut();
-            f.add("ALL", FILTER_ALL, media_idx == FILTER_ALL);
+            f.add(tr("ALL"), FILTER_ALL, media_idx == FILTER_ALL);
             f.add(
-                "GAMES MISSING ANY MEDIA",
+                tr("GAMES MISSING ANY MEDIA"),
                 FILTER_MISSING_ANY_MEDIA,
                 media_idx == FILTER_MISSING_ANY_MEDIA,
             );
             f.add(
-                "GAMES MISSING ALL MEDIA",
+                tr("GAMES MISSING ALL MEDIA"),
                 FILTER_MISSING_ALL_MEDIA,
                 media_idx == FILTER_MISSING_ALL_MEDIA,
             );
         }
         menu.borrow_mut()
-            .add_with_label("GAMES TO SCRAPE FOR", filters.clone(), false, true);
+            .add_with_label(tr("GAMES TO SCRAPE FOR"), filters.clone(), false, true);
 
         // Date Filter
         let mut idx = settings::get_int("RecentlyScrappedFilter");
         if !(0..=6).contains(&idx) {
             idx = 3;
         }
-        let date_filters = OptionListComponent::<i64>::new("IGNORE RECENTLY SCRAPED GAMES", false);
+        let date_filters =
+            OptionListComponent::<i64>::new(tr("IGNORE RECENTLY SCRAPED GAMES"), false);
         for (i, (label, days)) in RECENTLY_SCRAPED.iter().enumerate() {
-            date_filters.borrow_mut().add(label, *days, i as i32 == idx);
+            date_filters
+                .borrow_mut()
+                .add(tr(label), *days, i as i32 == idx);
         }
         menu.borrow_mut().add_with_label(
-            "IGNORE RECENTLY SCRAPED GAMES",
+            tr("IGNORE RECENTLY SCRAPED GAMES"),
             date_filters.clone(),
             false,
             true,
@@ -399,7 +408,7 @@ impl GuiScraperStart {
         // System Filter: the systems the scraper knows; the one being
         // browsed, else all those with a platform
         let current = current_system_name();
-        let systems = OptionListComponent::<SystemDataRef>::new("SYSTEMS INCLUDED", true);
+        let systems = OptionListComponent::<SystemDataRef>::new(tr("SYSTEMS INCLUDED"), true);
         for it in system_data::system_vector() {
             let known = scraper.is_none_or(|s| s.is_supported_platform(&it));
             if it.is_game_system()
@@ -418,7 +427,7 @@ impl GuiScraperStart {
             }
         }
         menu.borrow_mut()
-            .add_with_label("SYSTEMS INCLUDED", systems.clone(), false, true);
+            .add_with_label(tr("SYSTEMS INCLUDED"), systems.clone(), false, true);
 
         let state = Rc::new(State {
             id,
@@ -429,9 +438,9 @@ impl GuiScraperStart {
 
         let start_state = state.clone();
         menu.borrow_mut()
-            .add_button("START", "start", move || start_state.pressed_start());
+            .add_button(tr("START"), "start", move || start_state.pressed_start());
         let back_state = state.clone();
-        menu.borrow_mut().add_button("BACK", "back", move || {
+        menu.borrow_mut().add_button(tr("BACK"), "back", move || {
             back_state.save();
             window::remove_gui(id);
         });
@@ -540,63 +549,84 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
     {
         let mut values: Vec<(&str, &str)> = Vec::new();
         if supports(M::Screenshot) {
-            values.push(("SCREENSHOT", "ss"));
+            values.push((tr("SCREENSHOT"), "ss"));
         }
         if supports(M::TitleShot) {
-            values.push(("TITLE SCREENSHOT", "sstitle"));
+            values.push((tr("TITLE SCREENSHOT"), "sstitle"));
         }
         if supports(M::Mix) {
-            values.push(("MIX V1", "mixrbv1"));
-            values.push(("MIX V2", "mixrbv2"));
+            values.push((tr("MIX V1"), "mixrbv1"));
+            values.push((tr("MIX V2"), "mixrbv2"));
         }
         if supports(M::Box2d) {
-            values.push(("BOX 2D", "box-2D"));
+            values.push((tr("BOX 2D"), "box-2D"));
         }
         if supports(M::Box3d) {
-            values.push(("BOX 3D", "box-3D"));
+            values.push((tr("BOX 3D"), "box-3D"));
         }
         if supports(M::FanArt) {
-            values.push(("FAN ART", "fanart"));
+            values.push((tr("FAN ART"), "fanart"));
         }
-        values.push(("NONE", ""));
-        s.add_option_list("IMAGE SOURCE", "", &values, "ScrapperImageSrc", true, None);
+        values.push((tr("NONE"), ""));
+        s.add_option_list(
+            tr("IMAGE SOURCE"),
+            "",
+            &values,
+            "ScrapperImageSrc",
+            true,
+            None,
+        );
     }
 
     // Box source : <thumbnail> tag
     if supports(M::Box2d) || supports(M::Box3d) {
-        let mut values = vec![("NONE", "")];
+        let mut values = vec![(tr("NONE"), "")];
         if supports(M::Box2d) {
-            values.push(("BOX 2D", "box-2D"));
+            values.push((tr("BOX 2D"), "box-2D"));
         }
         if supports(M::Box3d) {
-            values.push(("BOX 3D", "box-3D"));
+            values.push((tr("BOX 3D"), "box-3D"));
         }
-        s.add_option_list("BOX SOURCE", "", &values, "ScrapperThumbSrc", true, None);
+        s.add_option_list(
+            tr("BOX SOURCE"),
+            "",
+            &values,
+            "ScrapperThumbSrc",
+            true,
+            None,
+        );
     }
 
     // Logo source : <marquee> tag
     if supports(M::Marquee) || supports(M::Wheel) || supports(M::WheelHd) {
-        let mut values = vec![("NONE", "")];
+        let mut values = vec![(tr("NONE"), "")];
         if supports(M::Wheel) {
-            values.push(("HD WHEEL", "wheel-hd"));
-            values.push(("WHEEL", "wheel"));
+            values.push((tr("HD WHEEL"), "wheel-hd"));
+            values.push((tr("WHEEL"), "wheel"));
         }
         if supports(M::Marquee) {
-            values.push(("MARQUEE", "marquee"));
+            values.push((tr("MARQUEE"), "marquee"));
         }
-        s.add_option_list("LOGO SOURCE", "", &values, "ScrapperLogoSrc", true, None);
+        s.add_option_list(
+            tr("LOGO SOURCE"),
+            "",
+            &values,
+            "ScrapperLogoSrc",
+            true,
+            None,
+        );
     }
 
     if supports(M::Region) {
         s.add_option_list(
-            "PREFERED REGION",
+            tr("PREFERED REGION"),
             "",
             &[
-                ("AUTO", ""),
-                ("EUROPE", "eu"),
-                ("USA", "us"),
-                ("JAPAN", "jp"),
-                ("WORLD", "wor"),
+                (tr("AUTO"), ""),
+                (tr("EUROPE"), "eu"),
+                (tr("USA"), "us"),
+                (tr("JAPAN"), "jp"),
+                (tr("WORLD"), "wor"),
             ],
             "ScraperRegion",
             true,
@@ -604,25 +634,25 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
         );
     }
 
-    s.add_switch("OVERWRITE NAMES", "", "ScrapeNames", true, None);
+    s.add_switch(tr("OVERWRITE NAMES"), "", "ScrapeNames", true, None);
     s.add_switch(
-        "OVERWRITE DESCRIPTIONS",
+        tr("OVERWRITE DESCRIPTIONS"),
         "",
         "ScrapeDescription",
         true,
         None,
     );
-    s.add_switch("OVERWRITE MEDIAS", "", "ScrapeOverWrite", true, None);
+    s.add_switch(tr("OVERWRITE MEDIAS"), "", "ScrapeOverWrite", true, None);
 
-    s.add_group("SCRAPE FOR");
+    s.add_group(tr("SCRAPE FOR"));
     let switches = [
-        (M::ShortTitle, "SHORT NAME", "ScrapeShortTitle"),
-        (M::Video, "VIDEO", "ScrapeVideos"),
-        (M::FanArt, "FAN ART", "ScrapeFanart"),
-        (M::Bezel169, "BEZEL (16:9)", "ScrapeBezel"),
-        (M::BoxBack, "BOX BACKSIDE", "ScrapeBoxBack"),
-        (M::Map, "MAP", "ScrapeMap"),
-        (M::Manual, "MANUAL", "ScrapeManual"),
+        (M::ShortTitle, tr("SHORT NAME"), "ScrapeShortTitle"),
+        (M::Video, tr("VIDEO"), "ScrapeVideos"),
+        (M::FanArt, tr("FAN ART"), "ScrapeFanart"),
+        (M::Bezel169, tr("BEZEL (16:9)"), "ScrapeBezel"),
+        (M::BoxBack, tr("BOX BACKSIDE"), "ScrapeBoxBack"),
+        (M::Map, tr("MAP"), "ScrapeMap"),
+        (M::Manual, tr("MANUAL"), "ScrapeManual"),
     ];
     for (media, title, setting) in switches {
         if supports(media) {
@@ -631,17 +661,17 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
     }
     s.remove_last_row_if_group();
 
-    s.add_group("MANUAL SCRAPE");
+    s.add_group(tr("MANUAL SCRAPE"));
     let excluded = settings::get_string("DisabledManualScrapers");
     let excluded: Vec<&str> = excluded.split(';').collect();
-    let scraper_list = OptionListComponent::<String>::new("INCLUDED SCRAPERS", true);
+    let scraper_list = OptionListComponent::<String>::new(tr("INCLUDED SCRAPERS"), true);
     for engine in get_scraper_list() {
         let included = !excluded.contains(&engine.as_str());
         scraper_list
             .borrow_mut()
             .add(&engine, engine.clone(), included);
     }
-    s.add_with_label("INCLUDED SCRAPERS", scraper_list.clone());
+    s.add_with_label(tr("INCLUDED SCRAPERS"), scraper_list.clone());
     s.add_save_func(move || {
         let names = scraper_list.borrow().get_selected_objects();
         let exclusion = get_scraper_list()
@@ -652,9 +682,9 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
         settings::set_string("DisabledManualScrapers", &exclusion);
     });
 
-    s.add_group("SCREENSCRAPER");
-    s.add_input_text_config_row("USERNAME", "ScreenScraperUser", false, true, None);
-    s.add_input_text_config_row("PASSWORD", "ScreenScraperPass", true, true, None);
+    s.add_group(tr("SCREENSCRAPER"));
+    s.add_input_text_config_row(tr("USERNAME"), "ScreenScraperUser", false, true, None);
+    s.add_input_text_config_row(tr("PASSWORD"), "ScreenScraperPass", true, true, None);
 }
 
 #[cfg(test)]

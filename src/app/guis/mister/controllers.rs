@@ -18,6 +18,7 @@
 //! per pad, on the busy popup's background thread; no mapping file is
 //! read.
 
+use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -252,7 +253,7 @@ impl Ctx {
         let files = self.backend.files.clone();
         let ctx = self.clone();
         push(GuiLoading::new(
-            "PLEASE WAIT",
+            tr("PLEASE WAIT"),
             move |_| files.statuses(&events),
             Some(Box::new(move |statuses: Vec<PadStatus>| {
                 *ctx.pads.borrow_mut() = pads.into_iter().zip(statuses).collect();
@@ -284,7 +285,7 @@ pub(crate) fn open_with(backend: Backend) {
     let c = ctx.clone();
     ctx.load(move || {
         push(LiveMenu::new(
-            "CONTROLLERS",
+            tr("CONTROLLERS"),
             ControllersScreen { ctx: c, seen: 0 },
         ));
     });
@@ -310,10 +311,10 @@ impl Screen for ControllersScreen {
     }
 
     fn build(&mut self, b: &mut Builder) {
-        b.group("CONTROLLERS");
+        b.group(tr("CONTROLLERS"));
         let pads = self.ctx.pads.borrow().clone();
         if pads.is_empty() {
-            b.entry("none", "NO CONTROLLERS DETECTED", false, None);
+            b.entry("none", tr("NO CONTROLLERS DETECTED"), false, None);
         }
         for (i, (pad, status)) in pads.into_iter().enumerate() {
             let label = if pad.config.is_configured() {
@@ -331,11 +332,11 @@ impl Screen for ControllersScreen {
             );
         }
 
-        b.group("BLUETOOTH");
+        b.group(tr("BLUETOOTH"));
         let open_bluetooth = self.ctx.backend.open_bluetooth.clone();
         b.entry(
             "bluetooth",
-            "BLUETOOTH SETTINGS",
+            tr("BLUETOOTH SETTINGS"),
             true,
             Some(open_bluetooth),
         );
@@ -349,7 +350,7 @@ fn open_pad(ctx: &Rc<Ctx>, pad: &Pad, status: &PadStatus) {
     let gui = GuiComponent::id(&s);
 
     s.add_with_label(
-        "ES CONFIGURATION",
+        tr("ES CONFIGURATION"),
         live::value_text(if pad.config.is_configured() {
             "CONFIGURED"
         } else {
@@ -362,17 +363,17 @@ fn open_pad(ctx: &Rc<Ctx>, pad: &Pad, status: &PadStatus) {
         (Some(_), _) if status.defined() => "DEFINED",
         (Some(_), _) => "MAIN'S DEFAULT",
     };
-    s.add_with_label("MISTER MAPPING", live::value_text(mapping));
+    s.add_with_label(tr("MISTER MAPPING"), live::value_text(mapping));
     if status.id.is_some() {
         s.add_with_label(
-            "PER-CORE MAPPINGS",
+            tr("PER-CORE MAPPINGS"),
             live::value_text(&status.core_maps().to_string()),
         );
     }
 
     let (c, config) = (ctx.clone(), pad.config.clone());
     s.add_entry(
-        "DEFINE BUTTONS",
+        tr("DEFINE BUTTONS"),
         true,
         Some(Rc::new(move || {
             let c = c.clone();
@@ -392,7 +393,7 @@ fn open_pad(ctx: &Rc<Ctx>, pad: &Pad, status: &PadStatus) {
         let files: Vec<PathBuf> = status.files.iter().map(|f| f.path.clone()).collect();
         let count = files.len();
         s.add_entry(
-            "RESET MISTER MAPPINGS",
+            tr("RESET MISTER MAPPINGS"),
             false,
             Some(Rc::new(move || {
                 let (c, files) = (c.clone(), files.clone());
@@ -416,11 +417,11 @@ fn reset_pad(ctx: &Rc<Ctx>, gui: gui_component::ComponentId, files: Vec<PathBuf>
     let c = ctx.clone();
     window::remove_gui(gui);
     push(GuiLoading::new(
-        "PLEASE WAIT",
+        tr("PLEASE WAIT"),
         move |_| MainFiles::delete(&files).map_err(|e| e.to_string()),
         Some(Box::new(move |result: Result<usize, String>| {
             match result {
-                Ok(_) => live::toast("MISTER MAPPINGS RESET"),
+                Ok(_) => live::toast(tr("MISTER MAPPINGS RESET")),
                 Err(e) => live::message(&format!("THE MAPPINGS COULD NOT BE DELETED:\n{e}")),
             }
             c.stale.set(true);

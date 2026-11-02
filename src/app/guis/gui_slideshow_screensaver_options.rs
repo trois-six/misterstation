@@ -5,6 +5,7 @@
 //! picked with the file browser (`addBrowsablePath`), and its slideshow
 //! rows follow ES's (game info, clock, marquee and decoration).
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -45,7 +46,7 @@ impl GuiSlideshowScreensaverOptions {
         sss_media_sec
             .borrow_mut()
             .set_value((settings::get_int("ScreenSaverSwapMediaTimeout") / 1000) as f32);
-        s.add_with_label(&row, "SWAP MEDIA AFTER (SECS)", sss_media_sec.clone());
+        s.add_with_label(&row, tr("SWAP MEDIA AFTER (SECS)"), sss_media_sec.clone());
         s.add_save_func(move || {
             let play_next_timeout = math::round(sss_media_sec.borrow().get_value()) as i32 * 1000;
             settings::set_int("ScreenSaverSwapMediaTimeout", play_next_timeout);
@@ -57,7 +58,7 @@ impl GuiSlideshowScreensaverOptions {
         sss_stretch
             .borrow_mut()
             .set_state(settings::get_bool("SlideshowScreenSaverStretch"));
-        s.add_with_label(&row, "STRETCH MEDIA", sss_stretch.clone());
+        s.add_with_label(&row, tr("STRETCH MEDIA"), sss_stretch.clone());
         s.add_save_func(move || {
             settings::set_bool(
                 "SlideshowScreenSaverStretch",
@@ -69,7 +70,7 @@ impl GuiSlideshowScreensaverOptions {
         let sss_bg_audio_file = small_text();
         s.add_browsable_path(
             &row,
-            "BACKGROUND AUDIO",
+            tr("BACKGROUND AUDIO"),
             sss_bg_audio_file.clone(),
             &settings::get_string("SlideshowScreenSaverBackgroundAudioFile"),
             FileTypes::FILES,
@@ -86,7 +87,7 @@ impl GuiSlideshowScreensaverOptions {
         sss_custom_source
             .borrow_mut()
             .set_state(settings::get_bool("SlideshowScreenSaverCustomMediaSource"));
-        s.add_with_label(&row, "USE CUSTOM MEDIA", sss_custom_source.clone());
+        s.add_with_label(&row, tr("USE CUSTOM MEDIA"), sss_custom_source.clone());
         s.add_save_func(move || {
             settings::set_bool(
                 "SlideshowScreenSaverCustomMediaSource",
@@ -98,7 +99,7 @@ impl GuiSlideshowScreensaverOptions {
         let sss_media_dir = small_text();
         s.add_browsable_path(
             &row,
-            "CUSTOM MEDIA DIR",
+            tr("CUSTOM MEDIA DIR"),
             sss_media_dir.clone(),
             &settings::get_string("SlideshowScreenSaverMediaDir"),
             FileTypes::DIRECTORY,
@@ -115,7 +116,7 @@ impl GuiSlideshowScreensaverOptions {
         sss_recurse
             .borrow_mut()
             .set_state(settings::get_bool("SlideshowScreenSaverRecurse"));
-        s.add_with_label(&row, "CUSTOM MEDIA DIR RECURSIVE", sss_recurse.clone());
+        s.add_with_label(&row, tr("CUSTOM MEDIA DIR RECURSIVE"), sss_recurse.clone());
         s.add_save_func(move || {
             settings::set_bool(
                 "SlideshowScreenSaverRecurse",
@@ -127,7 +128,7 @@ impl GuiSlideshowScreensaverOptions {
         let sss_image_filter = small_text();
         s.add_editable_text_component(
             &row,
-            "CUSTOM IMAGE FILTER",
+            tr("CUSTOM IMAGE FILTER"),
             sss_image_filter.clone(),
             &settings::get_string("SlideshowScreenSaverImageFilter"),
         );
@@ -147,7 +148,7 @@ impl GuiSlideshowScreensaverOptions {
         ));
         s.add_editable_text_component(
             &row,
-            "CUSTOM VIDEO FILTER",
+            tr("CUSTOM VIDEO FILTER"),
             sss_video_filter.clone(),
             &settings::get_string("SlideshowScreenSaverVideoFilter"),
         );
@@ -159,7 +160,7 @@ impl GuiSlideshowScreensaverOptions {
         });
 
         // Batocera's slideshow rows
-        add_setting_switch(&mut s, "SHOW GAME INFO", "SlideshowScreenSaverGameName");
+        add_setting_switch(&mut s, tr("SHOW GAME INFO"), "SlideshowScreenSaverGameName");
         add_date_time_rows(&mut s);
         add_marquee_and_decoration_rows(&mut s);
 

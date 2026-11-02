@@ -24,6 +24,7 @@
 //! Cost: nothing until the menu opens; then one row per system with a
 //! choice (one pass over the systems), and for a system two small lists.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -65,7 +66,7 @@ pub fn open_emulator_settings() {
 
 /// The EMULATOR SETTINGS menu for `systems`: one entry per system.
 pub(crate) fn build_emulator_settings(systems: &[SystemDataRef]) -> GuiSettings {
-    let mut configuration = GuiSettings::new("EMULATOR SETTINGS");
+    let mut configuration = GuiSettings::new(tr("EMULATOR SETTINGS"));
 
     // For each activated system
     for system in systems {
@@ -170,7 +171,7 @@ impl GuiSystemEmulatorSettings {
 fn add_choices(list: &StringList, choices: &[(String, String)], current: &str) {
     let mut l = list.borrow_mut();
     let found = choices.iter().any(|(_, v)| v == current);
-    l.add("AUTO", String::new(), !found);
+    l.add(tr("AUTO"), String::new(), !found);
     for (name, value) in choices {
         l.add(name, value.clone(), found && value == current);
     }
@@ -197,30 +198,30 @@ fn build_rows(
             })
             .collect::<Vec<_>>();
         let current = format!("{}/{current_core}", system.get_emulator(false));
-        let core = OptionListComponent::<String>::new("CORE", false);
+        let core = OptionListComponent::<String>::new(tr("CORE"), false);
         add_choices(&core, &choices, &current);
-        settings.add_with_label("CORE", core.clone());
+        settings.add_with_label(tr("CORE"), core.clone());
         return Rows {
             emulator: None,
             core,
         };
     }
 
-    let emul_choice = OptionListComponent::<String>::new("EMULATOR", false);
+    let emul_choice = OptionListComponent::<String>::new(tr("EMULATOR"), false);
     let choices: Vec<(String, String)> = emulators
         .iter()
         .map(|e| (e.name.clone(), e.name.clone()))
         .collect();
     add_choices(&emul_choice, &choices, emulator);
-    settings.add_with_label("EMULATOR", emul_choice.clone());
+    settings.add_with_label(tr("EMULATOR"), emul_choice.clone());
 
-    let core_choice = OptionListComponent::<String>::new("CORE", false);
+    let core_choice = OptionListComponent::<String>::new(tr("CORE"), false);
     add_choices(
         &core_choice,
         &core_choices(emulators, emulator),
         &current_core,
     );
-    settings.add_with_label("CORE", core_choice.clone());
+    settings.add_with_label(tr("CORE"), core_choice.clone());
 
     Rows {
         emulator: Some(emul_choice),

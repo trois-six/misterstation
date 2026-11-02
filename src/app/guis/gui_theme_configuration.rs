@@ -18,6 +18,7 @@
 //! Cost: nothing until a menu opens or the theme set changes; then one
 //! small file written and one read.
 
+use crate::core::locale::{self, tr};
 use std::rc::Rc;
 
 use super::gui_menu::ext;
@@ -296,9 +297,9 @@ struct ThemeOption {
 /// THEME SET row's value, which must be the applied theme.
 pub fn open_theme_configuration(selected_theme_set: Option<&str>) {
     if selected_theme_set.is_some_and(|t| t != settings::get_string("ThemeSet")) {
-        window::push_gui(gui_component::make(GuiMsgBox::new(
+        window::push_gui(gui_component::make(GuiMsgBox::new(tr(
             "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION",
-        )));
+        ))));
         return;
     }
     let Some(system) = ext::current_system() else {
@@ -321,9 +322,9 @@ fn open(system: &SystemDataRef, view_name: Option<&str>) {
     let system_theme = system.get_theme_folder().to_owned();
 
     let mut s = GuiSettings::new(if per_system {
-        "VIEW CUSTOMIZATION"
+        tr("VIEW CUSTOMIZATION")
     } else {
-        "THEME CONFIGURATION"
+        tr("THEME CONFIGURATION")
     });
     let flags = MenuFlagsRef::default();
     let reset_theme = Rc::new(std::cell::Cell::new(false));
@@ -338,14 +339,14 @@ fn open(system: &SystemDataRef, view_name: Option<&str>) {
     // Default grid size
     let mut grid_size = None;
     if has_grid {
-        s.add_group("GAMELIST STYLE");
+        s.add_group(tr("GAMELIST STYLE"));
         let current = if per_system {
             get(&format!("{}.gridSize", system.get_name()))
         } else {
             get("DefaultGridSize")
         };
         let current = grid_size_value(&current);
-        let list = OptionListComponent::<String>::new("DEFAULT GRID SIZE", false);
+        let list = OptionListComponent::<String>::new(tr("DEFAULT GRID SIZE"), false);
         {
             let mut l = list.borrow_mut();
             let found = GRID_SIZES.contains(&current.as_str());
@@ -357,7 +358,7 @@ fn open(system: &SystemDataRef, view_name: Option<&str>) {
                 );
             }
         }
-        s.add_with_label("DEFAULT GRID SIZE", list.clone());
+        s.add_with_label(tr("DEFAULT GRID SIZE"), list.clone());
         grid_size = Some(list);
     }
 
@@ -422,7 +423,7 @@ fn open(system: &SystemDataRef, view_name: Option<&str>) {
         if display_name.is_empty() {
             if !has_theme_option_group {
                 has_theme_option_group = true;
-                s.add_group("THEME OPTIONS");
+                s.add_group(tr("THEME OPTIONS"));
             }
             s.add_with_label(&label, list.clone());
         } else {
@@ -443,10 +444,10 @@ fn open(system: &SystemDataRef, view_name: Option<&str>) {
 
             if has_apply_to && !has_apply_to_group {
                 has_apply_to_group = true;
-                s.add_group("GAMELIST THEME OPTIONS");
+                s.add_group(tr("GAMELIST THEME OPTIONS"));
             } else if !has_apply_to && !has_theme_option_group {
                 has_theme_option_group = true;
-                s.add_group("THEME OPTIONS");
+                s.add_group(tr("THEME OPTIONS"));
             }
 
             if display_name == "-" && entries.len() <= 1 {
@@ -464,7 +465,7 @@ fn open(system: &SystemDataRef, view_name: Option<&str>) {
             } else if !default_name.is_empty() {
                 s.add_with_description(
                     &display_name,
-                    &format!("DEFAULT VALUE : {default_name}"),
+                    &locale::fmt(tr("DEFAULT VALUE : {}"), &[&default_name]),
                     Some(list.clone()),
                     None,
                     false,
@@ -486,11 +487,11 @@ fn open(system: &SystemDataRef, view_name: Option<&str>) {
     if per_system {
         add_system_options(&mut s, &flags, system);
     } else {
-        s.add_group("TOOLS");
+        s.add_group(tr("TOOLS"));
         let reset = reset_theme.clone();
         let id = s.id();
         s.add_entry(
-            "RESET CUSTOMIZATIONS",
+            tr("RESET CUSTOMIZATIONS"),
             false,
             Some(Rc::new(move || {
                 reset.set(true);
@@ -636,11 +637,11 @@ fn add_override(
     {
         let mut l = list.borrow_mut();
         let mut found = current.is_empty();
-        l.add("AUTO", String::new(), current.is_empty());
+        l.add(tr("AUTO"), String::new(), current.is_empty());
         for (label, value) in values {
             let selected = !current.is_empty() && current == *value;
             found |= selected;
-            l.add(label, (*value).to_owned(), selected);
+            l.add(tr(label), (*value).to_owned(), selected);
         }
         if !found {
             l.add(&current, current.clone(), true);
@@ -648,7 +649,7 @@ fn add_override(
     }
     s.add_with_description(
         title,
-        &format!("DEFAULT VALUE : {default_text}"),
+        &locale::fmt(tr("DEFAULT VALUE : {}"), &[&tr(default_text)]),
         Some(list.clone()),
         None,
         false,
@@ -686,12 +687,12 @@ const YES_NO: &[(&str, &str)] = &[("YES", "1"), ("NO", "0")];
 fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &SystemDataRef) {
     let name = system.get_name();
 
-    s.add_group("GAMELIST OPTIONS");
+    s.add_group(tr("GAMELIST OPTIONS"));
     add_override(
         s,
         flags,
         name,
-        "SHOW FAVORITES ON TOP",
+        tr("SHOW FAVORITES ON TOP"),
         "FavoritesFirst",
         YES_NO,
         yes_no("FavoritesFirst"),
@@ -701,7 +702,7 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
         s,
         flags,
         name,
-        "SHOW HIDDEN FILES",
+        tr("SHOW HIDDEN FILES"),
         "ShowHiddenFiles",
         YES_NO,
         yes_no("ShowHiddenFiles"),
@@ -720,7 +721,7 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
         s,
         flags,
         name,
-        "DIRECTORY DEPTH TO INDEX",
+        tr("DIRECTORY DEPTH TO INDEX"),
         "IndexDirectoryDepth",
         &depth_values,
         &depth_text,
@@ -731,7 +732,7 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
         s,
         flags,
         name,
-        "SHOW FOLDERS",
+        tr("SHOW FOLDERS"),
         "FolderViewMode",
         &[
             ("always", "always"),
@@ -745,14 +746,14 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
         s,
         flags,
         name,
-        "SHOW '..' PARENT FOLDER",
+        tr("SHOW '..' PARENT FOLDER"),
         "ShowParentFolder",
         YES_NO,
         yes_no("ShowParentFolder"),
         false,
     );
 
-    s.add_group("ICONS");
+    s.add_group(tr("ICONS"));
     let tags = match settings::get_string("ShowTags").as_str() {
         "1" => "AFTER NAME",
         "2" => "NO",
@@ -762,7 +763,7 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
         s,
         flags,
         name,
-        "SHOW TAGS ICONS",
+        tr("SHOW TAGS ICONS"),
         "ShowTags",
         &[("BEFORE NAME", "0"), ("AFTER NAME", "1"), ("NO", "2")],
         tags,
@@ -777,21 +778,21 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
         s,
         flags,
         name,
-        "SHOW REGION FLAG",
+        tr("SHOW REGION FLAG"),
         "ShowFlags",
         &[("NO", "0"), ("BEFORE NAME", "1"), ("AFTER NAME", "2")],
         flags_text,
         false,
     );
     for (title, key) in [
-        ("SHOW SAVESTATE ICON", "ShowSaveStates"),
-        ("SHOW MANUAL ICON", "ShowManualIcon"),
-        ("SHOW RETROACHIEVEMENTS ICON", "ShowCheevosIcon"),
-        ("SHOW GUN ICON", "ShowGunIconOnGames"),
-        ("SHOW WHEEL ICON", "ShowWheelIconOnGames"),
-        ("SHOW TRACKBALL ICON", "ShowTrackballIconOnGames"),
-        ("SHOW SPINNER ICON", "ShowSpinnerIconOnGames"),
-        ("SHOW FILENAMES INSTEAD", "ShowFilenames"),
+        (tr("SHOW SAVESTATE ICON"), "ShowSaveStates"),
+        (tr("SHOW MANUAL ICON"), "ShowManualIcon"),
+        (tr("SHOW RETROACHIEVEMENTS ICON"), "ShowCheevosIcon"),
+        (tr("SHOW GUN ICON"), "ShowGunIconOnGames"),
+        (tr("SHOW WHEEL ICON"), "ShowWheelIconOnGames"),
+        (tr("SHOW TRACKBALL ICON"), "ShowTrackballIconOnGames"),
+        (tr("SHOW SPINNER ICON"), "ShowSpinnerIconOnGames"),
+        (tr("SHOW FILENAMES INSTEAD"), "ShowFilenames"),
     ] {
         add_override(s, flags, name, title, key, YES_NO, yes_no(key), false);
     }
@@ -801,7 +802,7 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
         let key = format!("{name}.HiddenExt");
         let hidden = get(&key);
         let hidden: Vec<&str> = hidden.split(';').collect();
-        let list = OptionListComponent::<String>::new("FILE EXTENSIONS", true);
+        let list = OptionListComponent::<String>::new(tr("FILE EXTENSIONS"), true);
         let ext_id = |ext: &str| string_util::to_lower(&ext.replace('.', ""));
         {
             let mut l = list.borrow_mut();
@@ -810,7 +811,7 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
                 l.add(ext, id.clone(), !hidden.contains(&id.as_str()));
             }
         }
-        s.add_with_label("FILE EXTENSIONS", list.clone());
+        s.add_with_label(tr("FILE EXTENSIONS"), list.clone());
         let flags = flags.clone();
         let system = system.clone();
         s.add_save_func(move || {

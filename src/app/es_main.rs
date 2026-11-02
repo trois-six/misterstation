@@ -21,6 +21,7 @@
 //!   opened, given back for cores, and watched from the main loop
 //!   ([`ScreenOwner`], `docs/MISTER.md`).
 
+use crate::core::locale::tr;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::io::Write;
 use std::path::PathBuf;
@@ -1641,6 +1642,8 @@ pub fn run(argv: &[String]) -> i32 {
     // Batocera's `Log::init`: the LOG LEVEL setting (`--debug` wins)
     crate::app::guis::gui_menu::apply_log_level();
     log::info!("EmulationStation - v{PROGRAM_VERSION_STRING}, built {PROGRAM_BUILT_STRING}");
+    // Batocera (T2): the UI language's catalog, nothing in English
+    crate::core::locale::set_language(&settings::get_string_or("Language", ""));
 
     //always close the log on exit
     let _on_exit = OnExit;
@@ -1737,7 +1740,7 @@ pub fn run(argv: &[String]) -> i32 {
         // we can't handle es_systems.cfg file problems inside ES itself, so display the error message then quit
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
             error_msg,
-            "QUIT",
+            tr("QUIT"),
             Some(Rc::new(|| input_manager::push_event(Event::Quit))),
             "",
             None,

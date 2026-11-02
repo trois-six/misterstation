@@ -58,6 +58,7 @@
 //! page (HTML injection). `/storage/event` (Batocera's USB storage
 //! scripts) is not served.
 
+use crate::core::locale::tr;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, atomic::AtomicBool};
@@ -1258,12 +1259,12 @@ mod ui_side {
     /// `/quit?confirm=menu`: asks on screen (Batocera opens the QUIT menu).
     pub fn confirm_quit() {
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-            "REALLY QUIT?",
-            "YES",
+            tr("REALLY QUIT?"),
+            tr("YES"),
             Some(std::rc::Rc::new(|| {
                 crate::core::platform::quit_es(crate::core::platform::QuitMode::Quit);
             })),
-            "NO",
+            tr("NO"),
             None,
             "",
             None,

@@ -36,6 +36,7 @@
 //! states and media viewers are other modules' (see `hooks`): without them
 //! their buttons do nothing.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -519,7 +520,7 @@ pub trait SimpleGameListView: IGameListView {
 
         window::defer(move || {
             window::push_gui(gui_component::make(GuiTextEditPopup::new(
-                "FILTER GAMES BY TEXT",
+                tr("FILTER GAMES BY TEXT"),
                 &search_text,
                 update_val,
                 false,

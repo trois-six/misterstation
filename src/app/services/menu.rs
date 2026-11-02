@@ -12,6 +12,7 @@
 //! no reboot. The keys are written only when not at their default, so
 //! `es_settings.cfg` stays as ES writes it while the API is unused.
 
+use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -81,7 +82,7 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
 
     let enabled = switch(settings::get_bool_or(WEB_API, false));
     s.add_with_description(
-        "ENABLE WEB API",
+        tr("ENABLE WEB API"),
         &format!("Web services on {url} (this device only without public access)"),
         Some(enabled.clone()),
         None,
@@ -91,7 +92,7 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
 
     let public = switch(settings::get_bool_or(PUBLIC_WEB_ACCESS, false));
     s.add_with_description(
-        "ENABLE PUBLIC WEB API ACCESS",
+        tr("ENABLE PUBLIC WEB API ACCESS"),
         &format!("Allow public web access API using {url}"),
         Some(public.clone()),
         None,
@@ -104,7 +105,7 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
         let token = token.clone();
         let value = token.borrow().clone();
         s.add_input_text_row(
-            "WEB API TOKEN",
+            tr("WEB API TOKEN"),
             &value,
             false,
             None,
@@ -116,8 +117,8 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
 
     let destructive = switch(settings::get_bool_or(WEB_API_DESTRUCTIVE, false));
     s.add_with_description(
-        "ALLOW DESTRUCTIVE WEB API REQUESTS",
-        "Quit, reboot and game deletion requests",
+        tr("ALLOW DESTRUCTIVE WEB API REQUESTS"),
+        tr("Quit, reboot and game deletion requests"),
         Some(destructive.clone()),
         None,
         false,
@@ -133,8 +134,9 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
             token = new_token();
             let shown = token.clone();
             window::defer(move || {
-                window::push_gui(gui_component::make(GuiMsgBox::new(&format!(
-                    "WEB API TOKEN\n{shown}"
+                window::push_gui(gui_component::make(GuiMsgBox::new(&locale::fmt(
+                    tr("WEB API TOKEN\n{}"),
+                    &[&shown],
                 ))));
             });
         }

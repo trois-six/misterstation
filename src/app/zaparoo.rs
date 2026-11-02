@@ -38,6 +38,7 @@
 //! `OK` (current Zaparoo answers `{"status":"ok",...}`); the entry was
 //! also shown for folders, which no tag can launch.
 
+use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::rc::Rc;
@@ -208,9 +209,9 @@ pub fn add_game_menu_entries(menu: &Rc<RefCell<MenuComponent>>, game: &FileDataR
     }
     let game = game.clone();
     let mut menu = menu.borrow_mut();
-    menu.add_group("ZAPAROO", false, true);
+    menu.add_group(tr("ZAPAROO"), false, true);
     menu.add_entry(
-        "WRITE AN NFC TAG FOR THIS GAME",
+        tr("WRITE AN NFC TAG FOR THIS GAME"),
         false,
         Some(Rc::new(move || confirm_write(&game))),
         false,
@@ -223,15 +224,17 @@ pub fn add_game_menu_entries(menu: &Rc<RefCell<MenuComponent>>, game: &FileDataR
 /// The explanation, then the write.
 fn confirm_write(game: &FileDataRef) {
     let path = game.get_full_path();
-    let text = format!(
-        "IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'{}'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER",
-        game.get_name()
+    let text = locale::fmt(
+        tr(
+            "IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'{}'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER",
+        ),
+        &[&game.get_name()],
     );
     window::push_gui(gui_component::make(GuiMsgBox::new_ex(
         &text,
-        "WRITE",
+        tr("WRITE"),
         Some(Rc::new(move || start_write(path.clone()))),
-        "CANCEL",
+        tr("CANCEL"),
         None,
         "",
         None,
@@ -240,7 +243,7 @@ fn confirm_write(game: &FileDataRef) {
 
 fn start_write(path: String) {
     window::push_gui(gui_component::make(GuiLoading::new(
-        "PLACE A TAG ON THE WRITER...",
+        tr("PLACE A TAG ON THE WRITER..."),
         move |_| write_tag(PORT, &path),
         Some(Box::new(|result: Result<(), WriteError>| {
             let text = match result {

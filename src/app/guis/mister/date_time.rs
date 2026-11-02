@@ -18,6 +18,7 @@
 //! RAM) on the background worker. The pickers list directories of the
 //! root file system when opened.
 
+use crate::core::locale::tr;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -121,7 +122,7 @@ pub fn open() {
 pub fn open_with(backend: Arc<dyn TimeBackend>) {
     let load = backend.clone();
     Loaded::open(
-        "DATE & TIME",
+        tr("DATE & TIME"),
         move || load.state(),
         move |s, state, screen| build(s, &backend, state, screen),
     );
@@ -158,7 +159,7 @@ fn build(
     state: TimeState,
     screen: &TimeScreen,
 ) {
-    s.add_group("TIME ZONE");
+    s.add_group(tr("TIME ZONE"));
     let zone = state
         .zone
         .as_deref()
@@ -172,12 +173,12 @@ fn build(
         let backend = backend.clone();
         let screen = screen.clone();
         let current = state.zone.clone().unwrap_or_default();
-        system_screen::add_action(s, "TIME ZONE", description, &zone, move || {
+        system_screen::add_action(s, tr("TIME ZONE"), description, &zone, move || {
             pick_region(&backend, &screen, &current);
         });
     }
 
-    s.add_group("CLOCK");
+    s.add_group(tr("CLOCK"));
     let now = state
         .clock
         .now
@@ -188,15 +189,15 @@ fn build(
     } else {
         "NOT SET".to_owned()
     };
-    system_screen::add_info(s, "DATE AND TIME", &sync_text(&state.clock), &date);
+    system_screen::add_info(s, tr("DATE AND TIME"), &sync_text(&state.clock), &date);
     {
         let backend = backend.clone();
         let screen = screen.clone();
         let description = format!("FROM {}", to_upper(time::NTP_SERVER));
-        system_screen::add_action(s, "SYNC CLOCK NOW", &description, "", move || {
+        system_screen::add_action(s, tr("SYNC CLOCK NOW"), &description, "", move || {
             let backend = backend.clone();
             screen.act(
-                "SYNCHRONIZING THE CLOCK...",
+                tr("SYNCHRONIZING THE CLOCK..."),
                 move || backend.sync_now(),
                 |r| match r {
                     Ok(offset) => {
@@ -214,18 +215,18 @@ fn build(
         (true, Some(t)) => local(t),
         (true, None) => "UNREADABLE".to_owned(),
     };
-    system_screen::add_info(s, "REAL-TIME CLOCK", "", &rtc);
+    system_screen::add_info(s, tr("REAL-TIME CLOCK"), "", &rtc);
     if state.clock.rtc_present {
         if state.clock.can_save_to_rtc() {
             let backend = backend.clone();
             let screen = screen.clone();
-            system_screen::add_action(s, "SAVE TIME TO THE RTC", "", "", move || {
+            system_screen::add_action(s, tr("SAVE TIME TO THE RTC"), "", "", move || {
                 let backend = backend.clone();
                 screen.act(
-                    "SAVING THE TIME...",
+                    tr("SAVING THE TIME..."),
                     move || backend.save_to_rtc(),
                     |r| match r {
-                        Ok(()) => system_screen::toast("TIME SAVED TO THE RTC"),
+                        Ok(()) => system_screen::toast(tr("TIME SAVED TO THE RTC")),
                         Err(e) => system_screen::message(&format!(
                             "COULD NOT SAVE THE TIME TO THE RTC:\n{e}"
                         )),
@@ -235,16 +236,16 @@ fn build(
         } else {
             system_screen::add_info(
                 s,
-                "SAVE TIME TO THE RTC",
-                "THE CLOCK MUST BE SYNCHRONIZED FIRST",
+                tr("SAVE TIME TO THE RTC"),
+                tr("THE CLOCK MUST BE SYNCHRONIZED FIRST"),
                 "",
             );
         }
     }
 
-    s.add_group("ETHERNET");
+    s.add_group(tr("ETHERNET"));
     let backend = backend.clone();
-    s.add_sub_menu("MAC ADDRESS", move || {
+    s.add_sub_menu(tr("MAC ADDRESS"), move || {
         open_mac_address_with(backend.clone())
     });
 }
@@ -261,7 +262,7 @@ fn pick_region(backend: &Arc<dyn TimeBackend>, screen: &TimeScreen, current: &st
         move |regions| {
             let selected = current.split('/').next().unwrap_or("").to_owned();
             let choices = regions.into_iter().map(|r| (zone_label(&r), r)).collect();
-            system_screen::pick("TIME ZONE", choices, &selected, move |region| {
+            system_screen::pick(tr("TIME ZONE"), choices, &selected, move |region| {
                 pick_zone(&backend, &screen, &region, &current);
             });
         },
@@ -299,7 +300,7 @@ fn set_zone(backend: &Arc<dyn TimeBackend>, screen: &TimeScreen, zone: &str) {
     let z = zone.to_owned();
     let label = zone_label(zone);
     screen.act(
-        "SETTING THE TIME ZONE...",
+        tr("SETTING THE TIME ZONE..."),
         move || b.apply_zone(&z),
         move |r| match r {
             Ok(_) => {
@@ -327,7 +328,7 @@ pub fn open_mac_address() {
 pub fn open_mac_address_with(backend: Arc<dyn TimeBackend>) {
     let load = backend.clone();
     Loaded::open(
-        "MAC ADDRESS",
+        tr("MAC ADDRESS"),
         move || load.mac_status(),
         move |s, state, screen| build_mac(s, &backend, state, screen),
     );
@@ -346,15 +347,15 @@ fn build_mac(
     let status = match state {
         Ok(status) => status,
         Err(e) => {
-            system_screen::add_info(s, "MAC ADDRESS", &to_upper(&e), "");
+            system_screen::add_info(s, tr("MAC ADDRESS"), &to_upper(&e), "");
             return;
         }
     };
     system_screen::add_info(
         s,
-        "CURRENT ADDRESS",
+        tr("CURRENT ADDRESS"),
         "",
-        &mac_text(status.current, "NO ETHERNET"),
+        &mac_text(status.current, tr("NO ETHERNET")),
     );
     let mut notes = Vec::new();
     if status.is_default() {
@@ -365,17 +366,17 @@ fn build_mac(
     }
     system_screen::add_info(
         s,
-        "AT THE NEXT RESTART",
+        tr("AT THE NEXT RESTART"),
         &notes.join(", "),
-        &mac_text(status.configured, "INVALID IN U-BOOT.TXT"),
+        &mac_text(status.configured, tr("INVALID IN U-BOOT.TXT")),
     );
     {
         let backend = backend.clone();
         let screen = screen.clone();
         system_screen::add_action(
             s,
-            "USE A RANDOM ADDRESS",
-            "LOCALLY ADMINISTERED, UNIQUE TO THIS MISTER",
+            tr("USE A RANDOM ADDRESS"),
+            tr("LOCALLY ADMINISTERED, UNIQUE TO THIS MISTER"),
             "",
             move || write_mac(&backend, &screen, Mac::random()),
         );
@@ -383,10 +384,10 @@ fn build_mac(
     let backend = backend.clone();
     let screen = screen.clone();
     let initial = mac_text(status.configured, "");
-    system_screen::add_action(s, "ENTER AN ADDRESS", "", "", move || {
+    system_screen::add_action(s, tr("ENTER AN ADDRESS"), "", "", move || {
         let backend = backend.clone();
         let screen = screen.clone();
-        system_screen::edit_text("MAC ADDRESS", &initial, move |text| {
+        system_screen::edit_text(tr("MAC ADDRESS"), &initial, move |text| {
             match Mac::parse(text.trim()).and_then(Mac::validate) {
                 Ok(mac) => write_mac(&backend, &screen, mac),
                 Err(e) => system_screen::message(&format!(
@@ -401,7 +402,7 @@ fn build_mac(
 fn write_mac(backend: &Arc<dyn TimeBackend>, screen: &MacScreen, mac: Mac) {
     let backend = backend.clone();
     screen.act(
-        "SAVING THE MAC ADDRESS...",
+        tr("SAVING THE MAC ADDRESS..."),
         move || backend.write_mac(mac),
         move |r| match r {
             Ok(true) => window::reboot_required(false),

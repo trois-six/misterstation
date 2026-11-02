@@ -11,6 +11,7 @@
 //! Cost: nothing until opened; opening scans `/proc` once (about 100
 //! small reads, RAM) on the background worker, as does each toggle.
 
+use crate::core::locale::tr;
 use std::sync::Arc;
 
 use super::system_screen::{self, Loaded};
@@ -50,7 +51,7 @@ pub fn open() {
 pub fn open_with(backend: Arc<dyn ServicesBackend>) {
     let load = backend.clone();
     Loaded::open(
-        "SERVICES",
+        tr("SERVICES"),
         move || load.states(),
         move |s, states, screen| build(s, &backend, states, screen),
     );
@@ -89,7 +90,7 @@ fn build(
     states: Vec<ServiceState>,
     screen: &Loaded<Vec<ServiceState>>,
 ) {
-    s.add_group("NETWORK SERVICES");
+    s.add_group(tr("NETWORK SERVICES"));
     for state in states {
         let service = state.service;
         let description = state_text(&state);
@@ -126,10 +127,12 @@ fn toggle(
         let backend = backend.clone();
         let screen = screen.clone();
         system_screen::confirm(
-            "DISABLING SSH STOPS IT NOW AND AT BOOT, AND CLOSES THE OPEN SSH SESSIONS. \
+            tr(
+                "DISABLING SSH STOPS IT NOW AND AT BOOT, AND CLOSES THE OPEN SSH SESSIONS. \
              IT CAN BE TURNED BACK ON FROM THIS MENU ONLY.\nDISABLE SSH?",
-            "YES",
-            "NO",
+            ),
+            tr("YES"),
+            tr("NO"),
             move || apply(&backend, &screen, service, on, true),
         );
     } else {

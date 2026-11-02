@@ -28,6 +28,7 @@
 //! their directory when their group opens; saving is two atomic writes,
 //! only when something changed.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -295,7 +296,7 @@ pub fn open_with(root: RootSource) {
                     files: Vec::new(),
                 }));
                 Loaded::open_with(
-                    "VIDEO & AUDIO",
+                    tr("VIDEO & AUDIO"),
                     (),
                     || (),
                     move |s, (), screen| {
@@ -350,11 +351,11 @@ fn build_main(s: &mut GuiSettings, session: &SessionRef, screen: &MainScreen) {
         (name, ses.section.clone(), errors)
     };
 
-    s.add_group("MISTER.INI");
+    s.add_group(tr("MISTER.INI"));
     {
         let session = session.clone();
         let screen = screen.clone();
-        system_screen::add_action(s, "INI FILE", "", &file_name, move || {
+        system_screen::add_action(s, tr("INI FILE"), "", &file_name, move || {
             pick_file(&session, &screen);
         });
     }
@@ -363,28 +364,28 @@ fn build_main(s: &mut GuiSettings, session: &SessionRef, screen: &MainScreen) {
         let screen = screen.clone();
         system_screen::add_action(
             s,
-            "SETTINGS FOR",
-            "A CORE'S SETTINGS REPLACE THOSE OF ALL CORES",
+            tr("SETTINGS FOR"),
+            tr("A CORE'S SETTINGS REPLACE THOSE OF ALL CORES"),
             &section_label(&section),
             move || pick_section(&session, &screen),
         );
     }
     if let Some(errors) = errors {
-        system_screen::add_info(s, "ERRORS IN THE FILE", &to_upper(&errors), "");
+        system_screen::add_info(s, tr("ERRORS IN THE FILE"), &to_upper(&errors), "");
     }
 
-    s.add_group("OPTIONS");
+    s.add_group(tr("OPTIONS"));
     for (title, group) in GROUPS {
         if group == OptionGroup::MenuOsd {
-            s.add_group("MORE OPTIONS");
+            s.add_group(tr("MORE OPTIONS"));
         }
         let session = session.clone();
         s.add_sub_menu(title, move || open_group(&session, title, group));
     }
     system_screen::add_info(
         s,
-        "CHANGES",
-        "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS",
+        tr("CHANGES"),
+        tr("SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"),
         "",
     );
 
@@ -405,7 +406,7 @@ fn pick_file(session: &SessionRef, screen: &MainScreen) {
     };
     let session = session.clone();
     let screen = screen.clone();
-    system_screen::pick("INI FILE", choices, &current, move |alt| {
+    system_screen::pick(tr("INI FILE"), choices, &current, move |alt| {
         let Ok(alt) = alt.parse::<u8>() else { return };
         if alt == session.borrow().alt {
             return;
@@ -460,7 +461,7 @@ fn pick_section(session: &SessionRef, screen: &MainScreen) {
     };
     let session = session.clone();
     let screen = screen.clone();
-    system_screen::pick("SETTINGS FOR", choices, &current, move |section| {
+    system_screen::pick(tr("SETTINGS FOR"), choices, &current, move |section| {
         if section != NEW {
             session.borrow_mut().section = section;
             screen.show(());
@@ -468,7 +469,7 @@ fn pick_section(session: &SessionRef, screen: &MainScreen) {
         }
         let session = session.clone();
         let screen = screen.clone();
-        system_screen::edit_text("CORE NAME", "", move |name| {
+        system_screen::edit_text(tr("CORE NAME"), "", move |name| {
             let name = name.trim();
             if name.is_empty() {
                 return;
@@ -740,7 +741,7 @@ fn save(session: &SessionRef, then: impl FnOnce() + 'static) {
     };
     let session = session.clone();
     system_screen::busy(
-        "SAVING MISTER.INI...",
+        tr("SAVING MISTER.INI..."),
         move || {
             let r = file.save();
             (file, r)
@@ -766,7 +767,7 @@ fn save(session: &SessionRef, then: impl FnOnce() + 'static) {
 
 /// The notes once saved.
 fn saved(ops: &[Op]) {
-    system_screen::toast("MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS");
+    system_screen::toast(tr("MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"));
     if ops
         .iter()
         .any(|op| BOOT_OPTIONS.contains(&op.name()) || FRONTEND_OPTIONS.contains(&op.name()))
@@ -786,9 +787,11 @@ fn conflict(session: &SessionRef, ops: Vec<Op>, then: impl FnOnce() + 'static) {
     let discard_path = path.clone();
     window::push_gui(crate::core::gui_component::make(
         crate::core::guis::gui_msg_box::GuiMsgBox::new_ex(
-            "MISTER.INI WAS CHANGED BY ANOTHER PROGRAM WHILE THIS MENU WAS OPEN.\n\
+            tr(
+                "MISTER.INI WAS CHANGED BY ANOTHER PROGRAM WHILE THIS MENU WAS OPEN.\n\
              APPLY YOUR CHANGES TO ITS NEW CONTENT?",
-            "APPLY",
+            ),
+            tr("APPLY"),
             Some(Rc::new(move || {
                 let session = session.clone();
                 let ops = ops.clone();
@@ -796,7 +799,7 @@ fn conflict(session: &SessionRef, ops: Vec<Op>, then: impl FnOnce() + 'static) {
                 let then = then.clone();
                 let ops2 = ops.clone();
                 system_screen::busy(
-                    "SAVING MISTER.INI...",
+                    tr("SAVING MISTER.INI..."),
                     move || -> Result<IniFile, IniError> {
                         let mut file = IniFile::open(&path)?;
                         for op in &ops {
@@ -824,7 +827,7 @@ fn conflict(session: &SessionRef, ops: Vec<Op>, then: impl FnOnce() + 'static) {
                     },
                 );
             })),
-            "DISCARD",
+            tr("DISCARD"),
             Some(Rc::new(move || {
                 // the menu shows the file as it is now
                 let session = discard_session.clone();

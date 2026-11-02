@@ -37,6 +37,7 @@
 //! [`render_overlays`] (last); the mouse pointer of Batocera (hit-testing
 //! GUI elements with the gun) is not ported, see the porting notes.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::rc::Rc;
@@ -1003,7 +1004,7 @@ pub fn render_overlays(transform: &Transform, screensaver_shown: bool) {
         with(|s| {
             let text = s.calibration_text.get_or_insert_with(|| {
                 let mut t = TextComponent::with_text(
-                    "CALIBRATING GUN\nFire on targets to calibrate",
+                    tr("CALIBRATING GUN\nFire on targets to calibrate"),
                     Font::get(font_size_medium() as i32, Font::get_default_path()),
                     0xFFFFFFFF,
                     Alignment::Center,

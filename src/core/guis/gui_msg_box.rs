@@ -16,6 +16,7 @@
 //!   every RetroPie theme);
 //! * a text too tall for the screen makes the box fill the screen.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -64,9 +65,10 @@ impl GuiMsgBoxIcon {
             Self::Warning => ":/warning.svg",
             Self::Error => ":/alert.svg",
             Self::Automatic => {
-                if text.contains('?') || name1 == "YES" {
+                // Batocera (T2): the button names are translated
+                if text.contains('?') || is_button(name1, "YES") {
                     ":/question.svg"
-                } else if name1 == "OK" {
+                } else if is_button(name1, "OK") {
                     if name2.is_empty() {
                         ":/info.svg"
                     } else {
@@ -78,6 +80,12 @@ impl GuiMsgBoxIcon {
             }
         }
     }
+}
+
+/// Whether a button named `name` is ES's `english` button, in English or
+/// in the UI language.
+fn is_button(name: &str, english: &str) -> bool {
+    name == english || name == string_util::to_upper(tr(english))
 }
 
 /// A button callback (`std::function<void()>`, `nullptr` is `None`).
@@ -102,7 +110,7 @@ impl GuiMsgBox {
     /// `GuiMsgBox(window, text)`: ES's defaults, a single "OK" button
     /// without callback.
     pub fn new(text: &str) -> Self {
-        Self::new_ex(text, "OK", None, "", None, "", None)
+        Self::new_ex(text, tr("OK"), None, "", None, "", None)
     }
 
     /// `GuiMsgBox(window, text, name1, func1, name2, func2, name3, func3)`:
@@ -231,9 +239,8 @@ impl GuiMsgBox {
         } else {
             for b in &buttons {
                 let b = b.borrow();
-                if string_util::to_upper(b.get_text()) == "OK"
-                    || string_util::to_upper(b.get_text()) == "NO"
-                {
+                let text = string_util::to_upper(b.get_text());
+                if is_button(&text, "OK") || is_button(&text, "NO") {
                     accelerator_func = b.get_pressed_func();
                     break;
                 }

@@ -14,6 +14,7 @@
 //! four host public keys and `proftpd.conf`, hashes `1` once (tens of
 //! milliseconds) and scans `/proc` once, on the background worker.
 
+use crate::core::locale::tr;
 use std::sync::Arc;
 
 use super::services as services_screen;
@@ -66,7 +67,7 @@ pub fn open() {
 pub fn open_with(backend: Arc<dyn SecurityBackend>) {
     let load = backend.clone();
     Loaded::open(
-        "SECURITY",
+        tr("SECURITY"),
         move || load.status(),
         move |s, status, screen| build(s, &backend, status, screen),
     );
@@ -103,7 +104,7 @@ fn build(
     status: SecurityStatus,
     screen: &Screen,
 ) {
-    s.add_group("PASSWORDS");
+    s.add_group(tr("PASSWORDS"));
     {
         let backend = backend.clone();
         let screen = screen.clone();
@@ -111,10 +112,10 @@ fn build(
             "{}, KEPT AFTER LINUX UPDATES",
             password_text(status.root_password)
         );
-        system_screen::add_action(s, "ROOT PASSWORD", &description, MASK, move || {
+        system_screen::add_action(s, tr("ROOT PASSWORD"), &description, MASK, move || {
             let backend = backend.clone();
             let screen = screen.clone();
-            system_screen::edit_text("ROOT PASSWORD", "", move |password| {
+            system_screen::edit_text(tr("ROOT PASSWORD"), "", move |password| {
                 set_password(&backend, &screen, Password::Root, password);
             });
         });
@@ -126,16 +127,16 @@ fn build(
             Some(check) => (password_text(check), MASK),
             None => ("SAMBA IS NOT SET UP", ""),
         };
-        system_screen::add_action(s, "SAMBA PASSWORD", description, value, move || {
+        system_screen::add_action(s, tr("SAMBA PASSWORD"), description, value, move || {
             let backend = backend.clone();
             let screen = screen.clone();
-            system_screen::edit_text("SAMBA PASSWORD", "", move |password| {
+            system_screen::edit_text(tr("SAMBA PASSWORD"), "", move |password| {
                 set_password(&backend, &screen, Password::Samba, password);
             });
         });
     }
 
-    s.add_group("SSH");
+    s.add_group(tr("SSH"));
     let host_keys = if status.host_keys.is_empty() {
         "NOT GENERATED YET"
     } else if status.shared_host_keys() {
@@ -145,7 +146,7 @@ fn build(
     };
     system_screen::add_info(
         s,
-        "SSH HOST KEYS",
+        tr("SSH HOST KEYS"),
         host_keys,
         &status.host_keys.len().to_string(),
     );
@@ -154,23 +155,31 @@ fn build(
         let screen = screen.clone();
         system_screen::add_action(
             s,
-            "GENERATE NEW HOST KEYS",
-            "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY",
+            tr("GENERATE NEW HOST KEYS"),
+            tr("SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"),
             "",
             move || {
                 let backend = backend.clone();
                 let screen = screen.clone();
                 system_screen::confirm(
-                    "NEW SSH HOST KEYS WILL REPLACE THE CURRENT ONES. SSH CLIENTS THAT \
+                    tr(
+                        "NEW SSH HOST KEYS WILL REPLACE THE CURRENT ONES. SSH CLIENTS THAT \
                      CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY.\nGENERATE NEW HOST KEYS?",
-                    "YES",
-                    "NO",
+                    ),
+                    tr("YES"),
+                    tr("NO"),
                     move || {
                         let backend = backend.clone();
                         screen.act(
-                            "GENERATING SSH HOST KEYS...",
+                            tr("GENERATING SSH HOST KEYS..."),
                             move || backend.regenerate_host_keys(),
-                            |r| report(r, "NEW SSH HOST KEYS GENERATED", "GENERATE THE HOST KEYS"),
+                            |r| {
+                                report(
+                                    r,
+                                    tr("NEW SSH HOST KEYS GENERATED"),
+                                    tr("GENERATE THE HOST KEYS"),
+                                )
+                            },
                         );
                     },
                 );
@@ -178,10 +187,10 @@ fn build(
         );
     }
 
-    s.add_group("FTP");
+    s.add_group(tr("FTP"));
     system_screen::add_info(
         s,
-        "ANONYMOUS FTP",
+        tr("ANONYMOUS FTP"),
         anonymous_ftp_text(status.anonymous_ftp),
         "",
     );
@@ -190,21 +199,27 @@ fn build(
         let screen = screen.clone();
         system_screen::add_action(
             s,
-            "DENY ANONYMOUS UPLOADS",
-            "NOT KEPT AFTER LINUX UPDATES",
+            tr("DENY ANONYMOUS UPLOADS"),
+            tr("NOT KEPT AFTER LINUX UPDATES"),
             "",
             move || {
                 let backend = backend.clone();
                 screen.act(
-                    "UPDATING THE FTP SETTINGS...",
+                    tr("UPDATING THE FTP SETTINGS..."),
                     move || backend.disable_anonymous_ftp_write(),
-                    |r| report(r, "ANONYMOUS UPLOADS DENIED", "CHANGE THE FTP SETTINGS"),
+                    |r| {
+                        report(
+                            r,
+                            tr("ANONYMOUS UPLOADS DENIED"),
+                            tr("CHANGE THE FTP SETTINGS"),
+                        )
+                    },
                 );
             },
         );
     }
 
-    s.add_group("SERVICES");
+    s.add_group(tr("SERVICES"));
     for state in &status.services {
         system_screen::add_info(
             s,
@@ -213,7 +228,7 @@ fn build(
             "",
         );
     }
-    s.add_sub_menu("MANAGE SERVICES", services_screen::open);
+    s.add_sub_menu(tr("MANAGE SERVICES"), services_screen::open);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -5,6 +5,7 @@
 //! behind an `Rc`, reached through a `Weak`. ES's `mSystem` member is
 //! never set nor used and is not ported.
 
+use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
@@ -79,7 +80,7 @@ impl GuiRandomCollectionOptions {
     ) -> Self {
         let mut base = GuiComponentBase::new();
         let id = base.id();
-        let menu = gui_component::make(MenuComponent::new("RANDOM COLLECTION"));
+        let menu = gui_component::make(MenuComponent::new(tr("RANDOM COLLECTION")));
 
         // customCollectionLists.clear(); autoCollectionLists.clear();
         // systemLists.clear(); mNeedsCollectionRefresh = false;
@@ -90,14 +91,14 @@ impl GuiRandomCollectionOptions {
         // the end of initializeMenu, after addChild(&mMenu)
         {
             let weak = Rc::downgrade(&state);
-            menu.borrow_mut().add_button("OK", "ok", move || {
+            menu.borrow_mut().add_button(tr("OK"), "ok", move || {
                 if let Some(state) = weak.upgrade() {
                     save_settings(&state);
                 }
             });
         }
         menu.borrow_mut()
-            .add_button("CANCEL", "cancel", move || delete_gui(id));
+            .add_button(tr("CANCEL"), "cancel", move || delete_gui(id));
 
         let menu_width = menu.borrow().get_size().x;
         menu.borrow_mut().set_position(
@@ -130,7 +131,7 @@ fn initialize_menu(
     // get collections
     {
         let weak = weak.clone();
-        add_entry(menu, "INCLUDE SYSTEMS", 0x777777FF, true, move || {
+        add_entry(menu, tr("INCLUDE SYSTEMS"), 0x777777FF, true, move || {
             if let Some(state) = weak.upgrade() {
                 select_systems(&state);
             }
@@ -140,7 +141,7 @@ fn initialize_menu(
         let weak = weak.clone();
         add_entry(
             menu,
-            "INCLUDE AUTO COLLECTIONS",
+            tr("INCLUDE AUTO COLLECTIONS"),
             0x777777FF,
             true,
             move || {
@@ -154,7 +155,7 @@ fn initialize_menu(
         let weak = weak.clone();
         add_entry(
             menu,
-            "INCLUDE CUSTOM COLLECTIONS",
+            tr("INCLUDE CUSTOM COLLECTIONS"),
             0x777777FF,
             true,
             move || {
@@ -166,11 +167,11 @@ fn initialize_menu(
     }
 
     // Add option to exclude games from a collection
-    let exclusion_collection = OptionListComponent::<String>::new("EXCLUDE GAMES FROM", false);
+    let exclusion_collection = OptionListComponent::<String>::new(tr("EXCLUDE GAMES FROM"), false);
 
     // Add default option
     exclusion_collection.borrow_mut().add(
-        "<NONE>",
+        tr("<NONE>"),
         String::new(),
         settings::get_string("RandomCollectionExclusionCollection").is_empty(),
     );
@@ -185,18 +186,18 @@ fn initialize_menu(
     }
 
     menu.borrow_mut().add_with_label(
-        "EXCLUDE GAMES FROM",
+        tr("EXCLUDE GAMES FROM"),
         exclusion_collection.clone(),
         false,
         true,
     );
 
     // Add option to trim random collection items
-    let trim_random = NumberList::new("MAX GAMES", false);
+    let trim_random = NumberList::new(tr("MAX GAMES"), false);
 
     // Add default entry
     let max_games = settings::get_int("RandomCollectionMaxGames");
-    trim_random.borrow_mut().add("ALL", 0, max_games == 0);
+    trim_random.borrow_mut().add(tr("ALL"), 0, max_games == 0);
 
     // add limit values for size of random collection
     for i in (5..=50).step_by(5) {
@@ -206,7 +207,7 @@ fn initialize_menu(
     }
 
     menu.borrow_mut()
-        .add_with_label("MAX GAMES", trim_random.clone(), false, true);
+        .add_with_label(tr("MAX GAMES"), trim_random.clone(), false, true);
 
     State {
         id,
@@ -327,7 +328,7 @@ fn select_entries(
     results: &Rc<RefCell<Vec<SystemGames>>>,
     random_collection: Option<SystemDataRef>,
 ) {
-    let mut s = GuiSettings::new("INCLUDE GAMES FROM");
+    let mut s = GuiSettings::new(tr("INCLUDE GAMES FROM"));
 
     let mut init_values = settings::get_map(settings_label);
 

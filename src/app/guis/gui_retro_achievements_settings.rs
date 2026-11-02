@@ -22,6 +22,7 @@
 //!
 //! Cost: nothing until opened; one login when the account changes.
 
+use crate::core::locale::{self, tr};
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -66,8 +67,8 @@ pub fn open() {
 
 /// The menu.
 pub fn build() -> GuiSettings {
-    let mut s = GuiSettings::new("RETROACHIEVEMENTS SETTINGS");
-    s.add_group("SETTINGS");
+    let mut s = GuiSettings::new(tr("RETROACHIEVEMENTS SETTINGS"));
+    s.add_group(tr("SETTINGS"));
 
     let was_enabled = ra::is_enabled();
     let username = ra::user_name();
@@ -76,15 +77,15 @@ pub fn build() -> GuiSettings {
     // retroachievements_enable
     let enabled = gui_component::make(SwitchComponent::new(false));
     enabled.borrow_mut().set_state(was_enabled);
-    s.add_with_label("RETROACHIEVEMENTS", enabled.clone());
+    s.add_with_label(tr("RETROACHIEVEMENTS"), enabled.clone());
 
     // retroachievements, username, password
-    s.add_input_text_config_row("USERNAME", ra::USERNAME, false, false, None);
-    s.add_input_text_config_row("PASSWORD", ra::PASSWORD, true, false, None);
+    s.add_input_text_config_row(tr("USERNAME"), ra::USERNAME, false, false, None);
+    s.add_input_text_config_row(tr("PASSWORD"), ra::PASSWORD, true, false, None);
     // MiSTerStation: the user's web API key (no key is built in)
-    s.add_input_text_config_row("WEB API KEY", ra::API_KEY, true, false, None);
+    s.add_input_text_config_row(tr("WEB API KEY"), ra::API_KEY, true, false, None);
 
-    s.add_group("OPTIONS");
+    s.add_group(tr("OPTIONS"));
     if !is_mister() {
         for (key, _, label, description) in ra::UNLOCK_OPTIONS {
             s.add_switch(label, description, key, false, None);
@@ -94,7 +95,8 @@ pub fn build() -> GuiSettings {
         let sounds = ra::unlock_sounds();
         if !sounds.is_empty() {
             let current = system_conf::get(ra::SOUND);
-            let list = OptionListComponent::<String>::new("RETROACHIEVEMENTS UNLOCK SOUND", false);
+            let list =
+                OptionListComponent::<String>::new(tr("RETROACHIEVEMENTS UNLOCK SOUND"), false);
             {
                 let mut l = list.borrow_mut();
                 let known = sounds.contains(&current);
@@ -108,7 +110,7 @@ pub fn build() -> GuiSettings {
                     l.add(&sound.to_uppercase(), sound.clone(), current == *sound);
                 }
             }
-            s.add_with_label("UNLOCK SOUND", list.clone());
+            s.add_with_label(tr("UNLOCK SOUND"), list.clone());
             s.add_save_func(move || {
                 system_conf::set(ra::SOUND, &list.borrow().get_selected());
             });
@@ -116,23 +118,23 @@ pub fn build() -> GuiSettings {
     }
 
     s.add_switch(
-        "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU",
-        "View your RetroAchievements stats right from the main menu!",
+        tr("SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"),
+        tr("View your RetroAchievements stats right from the main menu!"),
         "RetroachievementsMenuitem",
         true,
         None,
     );
 
-    s.add_group("GAME INDEXES");
+    s.add_group(tr("GAME INDEXES"));
     s.add_switch(
-        "INDEX NEW GAMES AT STARTUP",
+        tr("INDEX NEW GAMES AT STARTUP"),
         "",
         "CheevosCheckIndexesAtStart",
         true,
         None,
     );
     s.add_entry(
-        "INDEX GAMES",
+        tr("INDEX GAMES"),
         true,
         Some(Rc::new(|| {
             if hasher::check_close_if_running() {
@@ -164,7 +166,7 @@ fn on_saved(was_enabled: bool, new_state: bool, username: &str, password: &str) 
     if new_state && (!was_enabled || account_changed || token.is_empty()) {
         let transport = ra::transport();
         window::push_gui(gui_component::make(GuiLoading::new(
-            "PLEASE WAIT",
+            tr("PLEASE WAIT"),
             move |_| ra::login(transport.as_ref(), &new_username, &new_password),
             Some(Box::new(move |result: Result<String, String>| {
                 match result {
@@ -175,8 +177,8 @@ fn on_saved(was_enabled: bool, new_state: bool, username: &str, password: &str) 
                     Err(e) => {
                         system_conf::set(ra::TOKEN, "");
                         window::push_gui(gui_component::make(GuiMsgBox::new_with_icon(
-                            &format!("UNABLE TO ACTIVATE RETROACHIEVEMENTS:\n{e}"),
-                            "OK",
+                            &locale::fmt(tr("UNABLE TO ACTIVATE RETROACHIEVEMENTS:\n{}"), &[&e]),
+                            tr("OK"),
                             None,
                             "",
                             None,
@@ -232,11 +234,11 @@ pub fn open_index_games() {
 /// The INDEX GAMES menu.
 pub fn build_index_games() -> GuiSettings {
     // add filters (with first one selected)
-    let filters = OptionListComponent::<bool>::new("GAMES TO INDEX", false);
+    let filters = OptionListComponent::<bool>::new(tr("GAMES TO INDEX"), false);
     {
         let mut f = filters.borrow_mut();
-        f.add("ALL", true, false);
-        f.add("ONLY MISSING", false, true);
+        f.add(tr("ALL"), true, false);
+        f.add(tr("ONLY MISSING"), false, true);
     }
 
     let mut checked: HashSet<String> = HashSet::new();
@@ -248,7 +250,7 @@ pub fn build_index_games() -> GuiSettings {
         }
     }
 
-    let systems = OptionListComponent::<String>::new("SYSTEMS INCLUDED", true);
+    let systems = OptionListComponent::<String>::new(tr("SYSTEMS INCLUDED"), true);
     {
         let mut l = systems.borrow_mut();
         for sys in system_data::system_vector() {
@@ -268,8 +270,8 @@ pub fn build_index_games() -> GuiSettings {
     let start_filters = filters.clone();
     let start_systems = systems.clone();
     let mut s = GuiSettings::new_with_button(
-        "INDEX GAMES",
-        "START",
+        tr("INDEX GAMES"),
+        tr("START"),
         Some(Rc::new(move || {
             if !hasher::check_close_if_running() {
                 return;
@@ -283,8 +285,8 @@ pub fn build_index_games() -> GuiSettings {
             ra::start_indexing(IndexType::Cheevos, all_games, false, Some(&selected));
         })),
     );
-    s.add_with_label("GAMES TO INDEX", filters);
-    s.add_with_label("SYSTEMS INCLUDED", systems);
+    s.add_with_label(tr("GAMES TO INDEX"), filters);
+    s.add_with_label(tr("SYSTEMS INCLUDED"), systems);
     s
 }
 

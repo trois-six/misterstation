@@ -8,6 +8,7 @@
 //! `statvfs` per drive and, the first time only, a scan of Main's
 //! executable for its version (cached by size and modification time).
 
+use crate::core::locale::tr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -29,7 +30,7 @@ pub fn open() {
 /// Opens INFORMATION with `source`.
 pub fn open_with(source: InfoSource) {
     Loaded::open(
-        "INFORMATION",
+        tr("INFORMATION"),
         move || source(),
         |s, info, _| build(s, &info),
     );
@@ -76,7 +77,7 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
     };
     let or_unknown = |v: &Option<String>| v.clone().unwrap_or_else(|| UNKNOWN.to_owned());
 
-    s.add_group("VERSIONS");
+    s.add_group(tr("VERSIONS"));
     add(
         s,
         "MISTERSTATION",
@@ -87,7 +88,7 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
     add(s, "LINUX", "", &or_unknown(&info.linux_version));
     add(s, "KERNEL", "", &or_unknown(&info.kernel.release));
 
-    s.add_group("SYSTEM");
+    s.add_group(tr("SYSTEM"));
     add(s, "CPU", "", &cpu_text(info));
     let load = info.load.map_or_else(
         || UNKNOWN.to_owned(),
@@ -117,7 +118,7 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
     );
     add(s, "DISPLAY", "", &display);
 
-    s.add_group("STORAGE");
+    s.add_group(tr("STORAGE"));
     for d in &info.storages {
         let label = match d.kind {
             StorageKind::Sd => "SD CARD".to_owned(),
@@ -139,7 +140,7 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
         );
     }
 
-    s.add_group("NETWORK");
+    s.add_group(tr("NETWORK"));
     let net = &info.network;
     add(s, "HOSTNAME", "", &or_unknown(&net.hostname));
     let ip = net.main_ip().map_or_else(
@@ -179,7 +180,7 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
         add(s, "DNS", "", &dns.join(", "));
     }
 
-    s.add_group("BLUETOOTH");
+    s.add_group(tr("BLUETOOTH"));
     let adapters = if info.bluetooth_adapters.is_empty() {
         "NONE".to_owned()
     } else {

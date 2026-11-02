@@ -6,6 +6,7 @@
 //! the clock, the marquee and decoration, and the custom video folder
 //! (picked with the file browser).
 
+use crate::core::locale::tr;
 use std::rc::Rc;
 
 use super::gui_file_browser::FileTypes;
@@ -47,7 +48,7 @@ impl GuiVideoScreensaverOptions {
         let swap = gui_component::make(SliderComponent::new(10.0, 1000.0, 1.0, "s"));
         swap.borrow_mut()
             .set_value((settings::get_int("ScreenSaverSwapVideoTimeout") / 1000) as f32);
-        s.add_with_label("SWAP VIDEO AFTER (SECS)", swap.clone());
+        s.add_with_label(tr("SWAP VIDEO AFTER (SECS)"), swap.clone());
         s.add_save_func(move || {
             let play_next_timeout = math::round(swap.borrow().get_value()) as i32 * 1000;
             settings::set_int("ScreenSaverSwapVideoTimeout", play_next_timeout);
@@ -58,7 +59,10 @@ impl GuiVideoScreensaverOptions {
         stretch_screensaver
             .borrow_mut()
             .set_state(settings::get_bool("StretchVideoOnScreenSaver"));
-        s.add_with_label("STRETCH VIDEO ON SCREENSAVER", stretch_screensaver.clone());
+        s.add_with_label(
+            tr("STRETCH VIDEO ON SCREENSAVER"),
+            stretch_screensaver.clone(),
+        );
         s.add_save_func(move || {
             settings::set_bool(
                 "StretchVideoOnScreenSaver",
@@ -72,14 +76,14 @@ impl GuiVideoScreensaverOptions {
             ss_omx
                 .borrow_mut()
                 .set_state(settings::get_bool("ScreenSaverOmxPlayer"));
-            s.add_with_label("USE OMX PLAYER FOR SCREENSAVER", ss_omx.clone());
+            s.add_with_label(tr("USE OMX PLAYER FOR SCREENSAVER"), ss_omx.clone());
             s.add_save_func(move || {
                 settings::set_bool("ScreenSaverOmxPlayer", ss_omx.borrow().get_state());
             });
         }
 
         // Render Video Game Name as subtitles
-        let ss_info = OptionListComponent::<String>::new("SHOW GAME INFO", false);
+        let ss_info = OptionListComponent::<String>::new(tr("SHOW GAME INFO"), false);
         let info_type = ["always", "start & end", "never"];
         for it in info_type {
             ss_info.borrow_mut().add(
@@ -88,7 +92,7 @@ impl GuiVideoScreensaverOptions {
                 settings::get_string("ScreenSaverGameInfo") == it,
             );
         }
-        s.add_with_label("SHOW GAME INFO ON SCREENSAVER", ss_info.clone());
+        s.add_with_label(tr("SHOW GAME INFO ON SCREENSAVER"), ss_info.clone());
         s.add_save_func(move || {
             settings::set_string("ScreenSaverGameInfo", &ss_info.borrow().get_selected());
         });
@@ -97,12 +101,12 @@ impl GuiVideoScreensaverOptions {
         ss_video_mute
             .borrow_mut()
             .set_state(settings::get_bool("ScreenSaverVideoMute"));
-        s.add_with_label("MUTE SCREENSAVER AUDIO", ss_video_mute.clone());
+        s.add_with_label(tr("MUTE SCREENSAVER AUDIO"), ss_video_mute.clone());
         s.add_save_func(move || {
             settings::set_bool("ScreenSaverVideoMute", ss_video_mute.borrow().get_state());
         });
 
-        let ss_vlc_resolution = OptionListComponent::<String>::new("VIDEO RESOLUTION", false);
+        let ss_vlc_resolution = OptionListComponent::<String>::new(tr("VIDEO RESOLUTION"), false);
         let vlc_res = [
             "original", // renders at original video resolution, stretched to fit screen
             "low",      // 25% of screen resolution
@@ -118,7 +122,7 @@ impl GuiVideoScreensaverOptions {
             );
         }
         s.add_with_label(
-            "VLC: SCREENSAVER VIDEO RESOLUTION",
+            tr("VLC: SCREENSAVER VIDEO RESOLUTION"),
             ss_vlc_resolution.clone(),
         );
         s.add_save_func(move || {
@@ -134,7 +138,7 @@ impl GuiVideoScreensaverOptions {
 
             // Set subtitle position
             let ss_omx_subs_align =
-                OptionListComponent::<String>::new("GAME INFO ALIGNMENT", false);
+                OptionListComponent::<String>::new(tr("GAME INFO ALIGNMENT"), false);
             let align_mode = ["left", "center"];
             for it in align_mode {
                 ss_omx_subs_align.borrow_mut().add(
@@ -143,7 +147,7 @@ impl GuiVideoScreensaverOptions {
                     settings::get_string("SubtitleAlignment") == it,
                 );
             }
-            s.add_with_label("OMX: GAME INFO ALIGNMENT", ss_omx_subs_align.clone());
+            s.add_with_label(tr("OMX: GAME INFO ALIGNMENT"), ss_omx_subs_align.clone());
             s.add_save_func(move || {
                 settings::set_string(
                     "SubtitleAlignment",
@@ -156,7 +160,7 @@ impl GuiVideoScreensaverOptions {
             ss_omx_font_size
                 .borrow_mut()
                 .set_value(settings::get_int("SubtitleSize") as f32);
-            s.add_with_label("OMX: GAME INFO FONT SIZE", ss_omx_font_size.clone());
+            s.add_with_label(tr("OMX: GAME INFO FONT SIZE"), ss_omx_font_size.clone());
             s.add_save_func(move || {
                 let sub_size = math::round(ss_omx_font_size.borrow().get_value()) as i32;
                 settings::set_int("SubtitleSize", sub_size);
@@ -166,7 +170,7 @@ impl GuiVideoScreensaverOptions {
             let ss_omx_font_file = small_text();
             s.add_editable_text_component(
                 &row,
-                "OMX: PATH TO FONT FILE",
+                tr("OMX: PATH TO FONT FILE"),
                 ss_omx_font_file.clone(),
                 &settings::get_string("SubtitleFont"),
             );
@@ -178,7 +182,7 @@ impl GuiVideoScreensaverOptions {
             let ss_omx_italic_font_file = small_text();
             s.add_editable_text_component(
                 &row,
-                "OMX: PATH TO ITALIC FONT FILE",
+                tr("OMX: PATH TO ITALIC FONT FILE"),
                 ss_omx_italic_font_file.clone(),
                 &settings::get_string("SubtitleItalicFont"),
             );
@@ -206,7 +210,7 @@ impl GuiVideoScreensaverOptions {
         // video source
         add_setting_switch(
             self,
-            "USE CUSTOM VIDEOS",
+            tr("USE CUSTOM VIDEOS"),
             "SlideshowScreenSaverCustomVideoSource",
         );
         let row = ComponentListRow::new();
@@ -215,7 +219,7 @@ impl GuiVideoScreensaverOptions {
         let video_dir = small_text();
         self.add_browsable_path(
             &row,
-            "CUSTOM VIDEO DIRECTORY",
+            tr("CUSTOM VIDEO DIRECTORY"),
             video_dir.clone(),
             &settings::get_string("SlideshowScreenSaverVideoDir"),
             FileTypes::DIRECTORY,
@@ -230,7 +234,7 @@ impl GuiVideoScreensaverOptions {
         // recurse custom video directory
         add_setting_switch(
             self,
-            "USE VIDEOS IN SUBFOLDERS OF CUSTOM DIRECTORY",
+            tr("USE VIDEOS IN SUBFOLDERS OF CUSTOM DIRECTORY"),
             "SlideshowScreenSaverVideoRecurse",
         );
 
@@ -238,7 +242,7 @@ impl GuiVideoScreensaverOptions {
         let video_filter = small_text();
         self.add_editable_text_component(
             &row,
-            "CUSTOM VIDEO FILE EXTENSIONS",
+            tr("CUSTOM VIDEO FILE EXTENSIONS"),
             video_filter.clone(),
             &settings::get_string("SlideshowScreenSaverVideoFilter"),
         );
@@ -269,7 +273,7 @@ impl GuiVideoScreensaverOptions {
                 // if before it wasn't risky but now there's a risk of problems, show warning
                 window::push_gui(gui_component::make(GuiMsgBox::new_ex(
                     "Using OMX Player and displaying Game Info may result in the video flickering in some TV modes. If that happens, consider:\n\n\u{2022} Disabling the \"Show Game Info\" option;\n\u{2022} Disabling \"Overscan\" on the Pi configuration menu might help:\nRetroPie > Raspi-Config > Advanced Options > Overscan > \"No\".\n\u{2022} Disabling the use of OMX Player for the screensaver.",
-                    "GOT IT!",
+                    tr("GOT IT!"),
                     Some(Rc::new(|| {})),
                     "",
                     None,

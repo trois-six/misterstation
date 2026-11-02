@@ -12,6 +12,7 @@
 //! (the profile is reused for [`cache::LIFETIME`]), and the badges, each
 //! downloaded to memory the first time it is drawn.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -426,7 +427,7 @@ pub fn show() {
     let renewal = ra::token_renewal();
     let transport = ra::transport();
     window::push_gui(gui_component::make(GuiLoading::new(
-        "PLEASE WAIT",
+        tr("PLEASE WAIT"),
         move |_| {
             let summary = ra::get_user_summary(transport.as_ref(), &account, 100);
             let token =
@@ -440,9 +441,9 @@ pub fn show() {
                 }
                 if info.username.is_empty() {
                     let text = if info.error.is_empty() {
-                        "AN ERROR OCCURRED".to_owned()
+                        tr("AN ERROR OCCURRED").to_owned()
                     } else {
-                        format!("AN ERROR OCCURRED\r\n{}", info.error)
+                        format!("{}\r\n{}", tr("AN ERROR OCCURRED"), info.error)
                     };
                     window::push_gui(gui_component::make(GuiMsgBox::new(&text)));
                 } else {
@@ -504,7 +505,7 @@ pub struct GuiRetroAchievements {
 
 impl GuiRetroAchievements {
     pub fn new(ra: &RetroAchievementInfo) -> Self {
-        let mut s = GuiSettings::new(&format!("RETROACHIEVEMENTS - {}", ra.username));
+        let mut s = GuiSettings::new(&format!("{} - {}", tr("RETROACHIEVEMENTS"), ra.username));
         // Required for WebImageComponent
         s.set_update_type(UpdateType::Always);
 

@@ -9,6 +9,7 @@
 //! the next search on that same component, so they run once the current
 //! event has been handled ([`window::defer`]), before anything else.
 
+use crate::core::locale::{self, tr};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -86,11 +87,13 @@ impl State {
             .set_text(&string_util::to_upper(params.system.get_full_name()));
 
         // update subtitle
-        let ss = format!(
-            "GAME {} OF {} - {}",
-            self.current_game.get() + 1,
-            self.total_games,
-            string_util::to_upper(&file_system_util::get_file_name(params.game.get_path()))
+        let ss = locale::fmt(
+            tr("GAME {} OF {} - {}"),
+            &[
+                &(self.current_game.get() + 1),
+                &self.total_games,
+                &string_util::to_upper(&file_system_util::get_file_name(params.game.get_path())),
+            ],
         );
         self.subtitle.borrow_mut().set_text(&ss);
 
@@ -142,17 +145,27 @@ impl State {
         let skipped = self.total_skipped.get();
         let mut ss = String::new();
         if successful == 0 {
-            ss += "NO GAMES WERE SCRAPED.";
+            ss += tr("NO GAMES WERE SCRAPED.");
         } else {
-            ss += &format!(
-                "{successful} GAME{} SUCCESSFULLY SCRAPED!",
-                if successful > 1 { "S" } else { "" }
+            // ES quirk: "GAME" for 0 too (only more than one is plural)
+            ss += &locale::fmt(
+                if successful > 1 {
+                    tr("{} GAMES SUCCESSFULLY SCRAPED!")
+                } else {
+                    tr("{} GAME SUCCESSFULLY SCRAPED!")
+                },
+                &[&successful],
             );
 
             if skipped > 0 {
-                ss += &format!(
-                    "\n{skipped} GAME{} SKIPPED.",
-                    if skipped > 1 { "S" } else { "" }
+                ss += "\n";
+                ss += &locale::fmt(
+                    if skipped > 1 {
+                        tr("{} GAMES SKIPPED.")
+                    } else {
+                        tr("{} GAME SKIPPED.")
+                    },
+                    &[&skipped],
                 );
             }
         }
@@ -160,7 +173,7 @@ impl State {
         let id = self.id;
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
             &ss,
-            "OK",
+            tr("OK"),
             Some(Rc::new(move || window::remove_gui(id))),
             "",
             None,
@@ -214,7 +227,7 @@ impl GuiScraperMulti {
 
         // set up grid
         let title = gui_component::make(TextComponent::with_text(
-            "SCRAPING IN PROGRESS",
+            tr("SCRAPING IN PROGRESS"),
             Font::get(font_size_large() as i32, Font::get_default_path()),
             0x555555FF,
             Alignment::Center,
@@ -223,7 +236,7 @@ impl GuiScraperMulti {
             .set_entry(title.clone(), Vec2i::new(0, 0), false, true);
 
         let system = gui_component::make(TextComponent::with_text(
-            "SYSTEM",
+            tr("SYSTEM"),
             Font::get(font_size_medium() as i32, Font::get_default_path()),
             0x777777FF,
             Alignment::Center,
@@ -306,7 +319,7 @@ impl GuiScraperMulti {
             let input_state = state.clone();
             let input_grid = grid.clone();
             buttons.push(gui_component::make(ButtonComponent::new(
-                "INPUT",
+                tr("INPUT"),
                 "search",
                 Some(Rc::new(move || {
                     let front = input_state.search_queue.borrow().front().cloned();
@@ -323,7 +336,7 @@ impl GuiScraperMulti {
             let skip_state = state.clone();
             let skip_grid = grid.clone();
             buttons.push(gui_component::make(ButtonComponent::new(
-                "SKIP",
+                tr("SKIP"),
                 "skip",
                 Some(Rc::new(move || {
                     skip_state.skip();
@@ -334,7 +347,7 @@ impl GuiScraperMulti {
 
         let stop_state = state.clone();
         buttons.push(gui_component::make(ButtonComponent::new(
-            "STOP",
+            tr("STOP"),
             "stop (progress saved)",
             Some(Rc::new(move || stop_state.finish())),
         )));

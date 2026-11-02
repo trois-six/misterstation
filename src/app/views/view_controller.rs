@@ -50,6 +50,7 @@
 //!   configuration, the right stick changes the volume;
 //! * UPDATE GAMELISTS ([`reload_all_games`]).
 
+use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -375,10 +376,10 @@ pub fn apply_ui_theme() {
 /// restarts the board).
 pub fn offer_restart_for_update() {
     window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-        "A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\nRESTART NOW?",
-        "RESTART NOW",
+        tr("A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\nRESTART NOW?"),
+        tr("RESTART NOW"),
         Some(Rc::new(crate::app::guis::gui_menu::reboot_system)),
-        "CANCEL",
+        tr("CANCEL"),
         None,
         "",
         None,
@@ -1049,14 +1050,16 @@ impl ViewController {
         if check_launch_options && !game.is_extension_compatible() {
             let game = game.clone();
             window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\nDO YOU WANT TO LAUNCH IT ANYWAY?",
-                "YES",
+                tr(
+                    "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\nDO YOU WANT TO LAUNCH IT ANYWAY?",
+                ),
+                tr("YES"),
                 Some(Rc::new(move || {
                     let game = game.clone();
                     // the message box is handling this input
                     window::defer(move || get().launch_ex(&game, center_camera_on, false));
                 })),
-                "NO",
+                tr("NO"),
                 None,
                 "",
                 None,

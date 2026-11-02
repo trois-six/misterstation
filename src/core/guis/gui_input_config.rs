@@ -29,6 +29,7 @@
 //! is closed, a message box says which button opens Main's OSD and which
 //! inputs Main's mapping cannot hold. Elsewhere OK is ES's.
 
+use crate::core::locale::{self, tr};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -209,7 +210,7 @@ impl GuiInputConfig {
         );
 
         let title = gui_component::make(TextComponent::with_text(
-            "CONFIGURING",
+            tr("CONFIGURING"),
             Font::get(font_size_large() as i32, Font::get_default_path()),
             0x555555FF,
             Alignment::Center,
@@ -218,11 +219,11 @@ impl GuiInputConfig {
             .set_entry(title.clone(), Vec2i::new(0, 1), false, true);
 
         let ss = if target.get_device_id() == DEVICE_KEYBOARD {
-            "KEYBOARD".to_owned()
+            tr("KEYBOARD").to_owned()
         } else if target.get_device_id() == DEVICE_CEC {
-            "CEC".to_owned()
+            tr("CEC").to_owned()
         } else {
-            format!("GAMEPAD {}", target.get_device_id() + 1)
+            locale::fmt(tr("GAMEPAD {}"), &[&(target.get_device_id() + 1)])
         };
         let subtitle1 = gui_component::make(TextComponent::with_text(
             &string_util::to_upper(&ss),
@@ -234,7 +235,7 @@ impl GuiInputConfig {
             .set_entry(subtitle1.clone(), Vec2i::new(0, 2), false, true);
 
         let subtitle2 = gui_component::make(TextComponent::with_text(
-            "HOLD ANY BUTTON TO SKIP",
+            tr("HOLD ANY BUTTON TO SKIP"),
             Font::get(font_size_small() as i32, Font::get_default_path()),
             0x999999FF,
             Alignment::Center,
@@ -277,7 +278,7 @@ impl GuiInputConfig {
                 row.add_element(spacer, false, true);
 
                 let text = gui_component::make(TextComponent::with_text(
-                    entry.disp_name,
+                    tr(entry.disp_name),
                     Font::get(font_size_medium() as i32, Font::get_default_path()),
                     0x777777FF,
                     Alignment::Left,
@@ -285,7 +286,7 @@ impl GuiInputConfig {
                 row.add_element(text, true, true);
 
                 let mapping = gui_component::make(TextComponent::with_text(
-                    "-NOT DEFINED-",
+                    tr("-NOT DEFINED-"),
                     Font::get(font_size_medium() as i32, FONT_PATH_LIGHT),
                     0x999999FF,
                     Alignment::Right,
@@ -373,7 +374,7 @@ impl GuiInputConfig {
         };
         let weak = Rc::downgrade(&state);
         let buttons = vec![gui_component::make(ButtonComponent::new(
-            "OK",
+            tr("OK"),
             "ok",
             Some(Rc::new(move || {
                 let Some(this) = weak.upgrade() else {
@@ -419,10 +420,12 @@ impl GuiInputConfig {
                         }
                     };
                     let msg_box = GuiMsgBox::new_ex(
-                        "YOU DIDN'T CHOOSE A HOTKEY ENABLE BUTTON. THIS IS REQUIRED FOR EXITING GAMES WITH A CONTROLLER. DO YOU WANT TO USE THE SELECT BUTTON DEFAULT ? PLEASE ANSWER YES TO USE SELECT OR NO TO NOT SET A HOTKEY ENABLE BUTTON.",
-                        "YES",
+                        tr(
+                            "YOU DIDN'T CHOOSE A HOTKEY ENABLE BUTTON. THIS IS REQUIRED FOR EXITING GAMES WITH A CONTROLLER. DO YOU WANT TO USE THE SELECT BUTTON DEFAULT ? PLEASE ANSWER YES TO USE SELECT OR NO TO NOT SET A HOTKEY ENABLE BUTTON.",
+                        ),
+                        tr("YES"),
                         Some(Rc::new(yes)),
-                        "NO",
+                        tr("NO"),
                         Some(Rc::new(no)),
                         "",
                         None,
@@ -545,9 +548,9 @@ impl GuiComponent for GuiInputConfig {
                 // crossed when the hold is over, so this never shows
                 // crossed the second boundary, update text
                 let mut text = this.mappings[this.held_input_id.get()].borrow_mut();
-                text.set_text(&format!(
-                    "HOLD FOR {}S TO SKIP",
-                    HOLD_TO_SKIP_MS / 1000 - cur_sec
+                text.set_text(&locale::fmt(
+                    tr("HOLD FOR {}S TO SKIP"),
+                    &[&(HOLD_TO_SKIP_MS / 1000 - cur_sec)],
                 ));
                 text.set_color(0x777777FF);
             }
@@ -690,7 +693,10 @@ fn main_mapping_message(config: &InputConfig) -> Option<String> {
             Ok(saved) => main_mapping_saved_text(&saved),
             Err(e) => {
                 log::error!("Could not save Main_MiSTer's mapping: {e}");
-                string_util::to_upper(&format!("Could not save the mapping for MiSTer cores: {e}"))
+                string_util::to_upper(&locale::fmt(
+                    tr("Could not save the mapping for MiSTer cores: {}"),
+                    &[&e],
+                ))
             }
         },
     )
@@ -706,19 +712,25 @@ fn main_mapping_message(_config: &InputConfig) -> Option<String> {
 fn main_mapping_saved_text(saved: &input_manager::mister_map::Saved) -> String {
     use crate::app::mister::system::input_map::convert::SkipReason;
 
-    let mut text = format!(
-        "CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\nOSD MENU: {}",
-        saved.osd_label()
+    let mut text = locale::fmt(
+        tr("CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\nOSD MENU: {}"),
+        &[&saved.osd_label()],
     );
     let skipped = &saved.conversion.skipped;
     for (reason, what) in [
-        (SkipReason::NoSlot, "NOT IN MISTER'S MAPPING"),
-        (SkipReason::AlreadyMapped, "SAME INPUT AS ANOTHER BUTTON"),
-        (SkipReason::NeverFires, "AXIS DIRECTION MISTER IGNORES"),
-        (SkipReason::KeyboardCode, "SEEN AS A KEYBOARD KEY BY MISTER"),
-        (SkipReason::Diagonal, "DIAGONAL"),
-        (SkipReason::NotOnDevice, "NOT ON THIS DEVICE"),
-        (SkipReason::NotJoystick, "NOT A JOYSTICK INPUT"),
+        (SkipReason::NoSlot, tr("NOT IN MISTER'S MAPPING")),
+        (
+            SkipReason::AlreadyMapped,
+            tr("SAME INPUT AS ANOTHER BUTTON"),
+        ),
+        (SkipReason::NeverFires, tr("AXIS DIRECTION MISTER IGNORES")),
+        (
+            SkipReason::KeyboardCode,
+            tr("SEEN AS A KEYBOARD KEY BY MISTER"),
+        ),
+        (SkipReason::Diagonal, tr("DIAGONAL")),
+        (SkipReason::NotOnDevice, tr("NOT ON THIS DEVICE")),
+        (SkipReason::NotJoystick, tr("NOT A JOYSTICK INPUT")),
     ] {
         let names: Vec<&str> = skipped
             .iter()
@@ -731,11 +743,12 @@ fn main_mapping_saved_text(saved: &input_manager::mister_map::Saved) -> String {
                 GUI_INPUT_CONFIG_LIST
                     .iter()
                     .find(|e| e.name.eq_ignore_ascii_case(s.name))
-                    .map_or(s.name, |e| e.disp_name)
+                    .map_or(s.name, |e| tr(e.disp_name))
             })
             .collect();
         if !names.is_empty() {
-            text += &format!("\nIGNORED ({what}): {}", names.join(", "));
+            text += "\n";
+            text += &locale::fmt(tr("IGNORED ({}): {}"), &[&what, &names.join(", ")]);
         }
     }
     text
@@ -744,14 +757,14 @@ fn main_mapping_saved_text(saved: &input_manager::mister_map::Saved) -> String {
 /// `setPress`: set text to "PRESS ANYTHING" + not greyed out.
 fn set_press(text: &Rc<RefCell<TextComponent>>) {
     let mut text = text.borrow_mut();
-    text.set_text("PRESS ANYTHING");
+    text.set_text(tr("PRESS ANYTHING"));
     text.set_color(0x656565FF);
 }
 
 /// `setNotDefined`: set text to -NOT DEFINED- + greyed out.
 fn set_not_defined(text: &Rc<RefCell<TextComponent>>) {
     let mut text = text.borrow_mut();
-    text.set_text("-NOT DEFINED-");
+    text.set_text(tr("-NOT DEFINED-"));
     text.set_color(0x999999FF);
 }
 
@@ -767,7 +780,7 @@ fn set_assigned_to(text: &Rc<RefCell<TextComponent>>, input: Input) {
 /// ES quirk: `msg` is ignored, the text is always "ALREADY TAKEN".
 fn error(text: &Rc<RefCell<TextComponent>>, _msg: &str) {
     let mut text = text.borrow_mut();
-    text.set_text("ALREADY TAKEN");
+    text.set_text(tr("ALREADY TAKEN"));
     text.set_color(0x656565FF);
 }
 

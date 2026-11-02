@@ -19,6 +19,7 @@
 //! are tied to its daemons (class B, not added). Everything is built when
 //! the menu opens and dropped when it closes.
 
+use crate::core::locale::{self, tr};
 use std::rc::Rc;
 
 use super::gui_settings::GuiSettings;
@@ -57,8 +58,8 @@ pub fn open() {
 /// The menu without the CONTROLLER MAPPING entry (which needs the menu's
 /// id to come back).
 fn build() -> GuiSettings {
-    let mut s = GuiSettings::new(TITLE);
-    s.add_group("SETTINGS");
+    let mut s = GuiSettings::new(tr(TITLE));
+    s.add_group(tr("SETTINGS"));
     s
 }
 
@@ -66,7 +67,7 @@ fn build() -> GuiSettings {
 fn add_mapping_entry(s: &mut GuiSettings, id: crate::core::gui_component::ComponentId) {
     // CONTROLLER CONFIGURATION
     s.add_entry(
-        "CONTROLLER MAPPING",
+        tr("CONTROLLER MAPPING"),
         false,
         Some(Rc::new(move || {
             let reopen: Rc<dyn Fn()> = Rc::new(move || {
@@ -81,13 +82,15 @@ fn add_mapping_entry(s: &mut GuiSettings, id: crate::core::gui_component::Compon
                 )));
             });
             window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, \
+                tr(
+                    "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, \
                  NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, \
                  USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY \
                  HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE.",
-                "OK",
+                ),
+                tr("OK"),
                 Some(detect),
-                "CANCEL",
+                tr("CANCEL"),
                 None,
                 "",
                 None,
@@ -99,7 +102,7 @@ fn add_mapping_entry(s: &mut GuiSettings, id: crate::core::gui_component::Compon
 
     if gun_manager::has_sinden() {
         s.add_entry(
-            "SINDEN GUN SETTINGS",
+            tr("SINDEN GUN SETTINGS"),
             true,
             Some(Rc::new(open_sinden_gun_settings)),
             false,
@@ -108,9 +111,9 @@ fn add_mapping_entry(s: &mut GuiSettings, id: crate::core::gui_component::Compon
     }
 
     if let Some(bluetooth) = menu_stubs::mister_bluetooth() {
-        s.add_group("BLUETOOTH");
+        s.add_group(tr("BLUETOOTH"));
         s.add_entry(
-            "BLUETOOTH DEVICES",
+            tr("BLUETOOTH DEVICES"),
             true,
             Some(Rc::new(bluetooth)),
             false,
@@ -125,11 +128,11 @@ fn add_mapping_entry(s: &mut GuiSettings, id: crate::core::gui_component::Compon
 
 /// DISPLAY OPTIONS.
 fn add_display_options(s: &mut GuiSettings) {
-    s.add_group("DISPLAY OPTIONS");
+    s.add_group(tr("DISPLAY OPTIONS"));
 
     // CONTROLLER NOTIFICATION
     s.add_switch(
-        "SHOW CONTROLLER NOTIFICATIONS",
+        tr("SHOW CONTROLLER NOTIFICATIONS"),
         "",
         "ShowControllerNotifications",
         true,
@@ -137,27 +140,27 @@ fn add_display_options(s: &mut GuiSettings) {
     );
     // CONTROLLER ACTIVITY
     s.add_switch(
-        "SHOW CONTROLLER ACTIVITY",
+        tr("SHOW CONTROLLER ACTIVITY"),
         "",
         "ShowControllerActivity",
         true,
         None,
     );
     s.add_switch(
-        "SHOW CONTROLLER BATTERY LEVEL",
+        tr("SHOW CONTROLLER BATTERY LEVEL"),
         "",
         "ShowControllerBattery",
         true,
         None,
     );
     s.add_switch(
-        "SHOW GUN NOTIFICATIONS",
+        tr("SHOW GUN NOTIFICATIONS"),
         "",
         "ShowGunsNotifications",
         true,
         None,
     );
-    s.add_switch("DRAW GUN CROSSHAIR", "", "DrawGunCrosshair", true, None);
+    s.add_switch(tr("DRAW GUN CROSSHAIR"), "", "DrawGunCrosshair", true, None);
 }
 
 /// The label of a pad in a player's list: `#<device index> <name>`, and
@@ -212,7 +215,7 @@ pub fn player_choices(
 /// PLAYER ASSIGNMENTS: P1 to P8's controller, saved to `INPUT P<n>NAME`,
 /// `GUID` and `PATH`.
 fn add_player_assignments(s: &mut GuiSettings) {
-    s.add_group("PLAYER ASSIGNMENTS");
+    s.add_group(tr("PLAYER ASSIGNMENTS"));
 
     // the configured pads in player order (Batocera's `getInputConfigs`),
     // with their battery level (a few sysfs reads per pad, once)
@@ -239,7 +242,7 @@ fn add_player_assignments(s: &mut GuiSettings) {
             &pads,
             &mut already_taken,
         );
-        let label = format!("P{}'S CONTROLLER", player + 1);
+        let label = locale::fmt(tr("P{}'S CONTROLLER"), &[&(player + 1)]);
         let list = OptionListComponent::<Option<InputConfigInfo>>::new(&label, false);
         let initial = choices.iter().find(|c| c.2).and_then(|c| c.1.clone());
         for (name, info, selected) in choices {
@@ -291,52 +294,52 @@ fn add_player_assignments(s: &mut GuiSettings) {
 /// (`controllers.guns.borders*`). Batocera's camera and recoil rows drive
 /// its Sinden daemon (class B, not added).
 fn open_sinden_gun_settings() {
-    let mut s = GuiSettings::new(TITLE);
+    let mut s = GuiSettings::new(tr(TITLE));
     let on_changed: Option<Rc<dyn Fn()>> = Some(Rc::new(gun_manager::reload_settings));
     s.add_option_list(
-        "BORDER SIZE",
+        tr("BORDER SIZE"),
         "",
         &[
-            ("AUTO", "auto"),
-            ("THIN", "thin"),
-            ("MEDIUM", "medium"),
-            ("BIG", "big"),
+            (tr("AUTO"), "auto"),
+            (tr("THIN"), "thin"),
+            (tr("MEDIUM"), "medium"),
+            (tr("BIG"), "big"),
         ],
         "controllers.guns.borderssize",
         false,
         on_changed.clone(),
     );
     s.add_option_list(
-        "BORDER MODE",
+        tr("BORDER MODE"),
         "",
         &[
-            ("AUTO", "auto"),
-            ("NORMAL", "normal"),
-            ("IN GAME ONLY", "gameonly"),
-            ("HIDDEN", "hidden"),
+            (tr("AUTO"), "auto"),
+            (tr("NORMAL"), "normal"),
+            (tr("IN GAME ONLY"), "gameonly"),
+            (tr("HIDDEN"), "hidden"),
         ],
         "controllers.guns.bordersmode",
         false,
         on_changed.clone(),
     );
     s.add_option_list(
-        "BORDER COLOR",
+        tr("BORDER COLOR"),
         "",
         &[
-            ("AUTO", "auto"),
-            ("WHITE", "white"),
-            ("RED", "red"),
-            ("GREEN", "green"),
-            ("BLUE", "blue"),
+            (tr("AUTO"), "auto"),
+            (tr("WHITE"), "white"),
+            (tr("RED"), "red"),
+            (tr("GREEN"), "green"),
+            (tr("BLUE"), "blue"),
         ],
         "controllers.guns.borderscolor",
         false,
         on_changed.clone(),
     );
     s.add_option_list(
-        "BORDER RATIO",
+        tr("BORDER RATIO"),
         "",
-        &[("AUTO", ""), ("4:3", "4:3")],
+        &[(tr("AUTO"), ""), ("4:3", "4:3")],
         "controllers.guns.bordersratio",
         false,
         on_changed,
@@ -363,14 +366,14 @@ fn add_main_mappings(s: &mut GuiSettings) {
     if statuses.is_empty() {
         return;
     }
-    s.add_group("MAIN_MISTER MAPPINGS");
+    s.add_group(tr("MAIN_MISTER MAPPINGS"));
     let theme = menu_theme();
     for (pad, (status, files)) in statuses {
         let text = match status {
-            MainStatus::Defined => "DEFINED",
-            MainStatus::GameControllerDb => "GAMECONTROLLERDB",
-            MainStatus::Default => "MAIN'S DEFAULT",
-            MainStatus::Unknown => "UNKNOWN",
+            MainStatus::Defined => tr("DEFINED"),
+            MainStatus::GameControllerDb => tr("GAMECONTROLLERDB"),
+            MainStatus::Default => tr("MAIN'S DEFAULT"),
+            MainStatus::Unknown => tr("UNKNOWN"),
         };
         let value = gui_component::make(TextComponent::with_text(
             text,
@@ -383,15 +386,17 @@ fn add_main_mappings(s: &mut GuiSettings) {
             Rc::new(move || {
                 let count = files.len();
                 let (files, name) = (files.clone(), name.clone());
-                let question = format!(
-                    "RESET MAIN_MISTER'S MAPPINGS OF {name}? {count} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+                let question = locale::fmt(
+                    tr("RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."),
+                    &[&name, &count],
                 );
                 let reset: Rc<dyn Fn()> = Rc::new(move || {
                     let message = match mister_map::reset_main_mappings(&files) {
-                        Ok(n) => format!(
-                            "{n} MAPPING FILE(S) OF {name} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."
+                        Ok(n) => locale::fmt(
+                            tr("{} MAPPING FILE(S) OF {} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."),
+                            &[&n, &name],
                         ),
-                        Err(e) => format!("COULD NOT DELETE THE MAPPING FILES: {e}").to_uppercase(),
+                        Err(e) => locale::fmt(tr("COULD NOT DELETE THE MAPPING FILES: {}"), &[&e]).to_uppercase(),
                     };
                     window::defer(move || {
                         window::push_gui(gui_component::make(GuiMsgBox::new(&message)));
@@ -399,9 +404,9 @@ fn add_main_mappings(s: &mut GuiSettings) {
                 });
                 window::push_gui(gui_component::make(GuiMsgBox::new_ex(
                     &question,
-                    "YES",
+                    tr("YES"),
                     Some(reset),
-                    "NO",
+                    tr("NO"),
                     None,
                     "",
                     None,
@@ -426,14 +431,14 @@ fn add_main_mappings(_s: &mut GuiSettings) {}
 pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::MenuFlagsRef) {
     let f = flags.clone();
     s.add_switch(
-        "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION",
-        "Switches the South and East buttons' functionality",
+        tr("SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"),
+        tr("Switches the South and East buttons' functionality"),
         crate::core::input_config::INVERT_BUTTONS,
         true,
         Some(Rc::new(move || f.reload_all.set(true))),
     );
     s.add_switch(
-        "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY",
+        tr("CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"),
         "",
         "FirstJoystickOnly",
         true,
@@ -441,8 +446,8 @@ pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::Me
     );
     // Keep default behavior, but make it configurable
     s.add_switch(
-        "RIGHT ANALOG STICK CHANGES VOLUME",
-        "Move the right stick up/down to raise or lower the audio volume.",
+        tr("RIGHT ANALOG STICK CHANGES VOLUME"),
+        tr("Move the right stick up/down to raise or lower the audio volume."),
         "RightStickVolume",
         true,
         None,

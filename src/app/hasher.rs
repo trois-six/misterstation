@@ -42,6 +42,7 @@
 //!   (stored and deflated entries, ZIP64); like miniz, an entry whose CRC
 //!   or size does not match its header gives no hash.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fs::File;
@@ -536,10 +537,10 @@ pub fn check_close_if_running() -> bool {
         return true;
     }
     window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-        "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?",
-        "YES",
+        tr("GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"),
+        tr("YES"),
         Some(std::rc::Rc::new(stop) as MsgBoxFunc),
-        "NO",
+        tr("NO"),
         None,
         "",
         None,
@@ -587,9 +588,9 @@ pub fn start(run: HasherRun, silent: bool) {
 
     if queue.is_empty() {
         if !silent {
-            window::push_gui(gui_component::make(GuiMsgBox::new(
+            window::push_gui(gui_component::make(GuiMsgBox::new(tr(
                 "NO GAMES FIT THAT CRITERIA.",
-            )));
+            ))));
         }
         return;
     }

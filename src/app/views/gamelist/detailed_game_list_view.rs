@@ -28,6 +28,7 @@ use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentB
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::math::{self, Transform, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{
@@ -148,7 +149,7 @@ impl MetaDataPanel {
         let values = self.get_md_values();
         // metadata labels + values
         for i in 0..8 {
-            self.labels[i].borrow_mut().set_text(LBL_TEXTS[i]);
+            self.labels[i].borrow_mut().set_text(tr(LBL_TEXTS[i]));
             add_child(base, self.labels[i].clone());
             if i == 6 {
                 self.last_played.borrow_mut().set_display_relative(true);

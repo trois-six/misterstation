@@ -24,6 +24,7 @@
 //!
 //! [`WebImageComponent`]: crate::core::components::web_image_component::WebImageComponent
 
+use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
@@ -70,15 +71,15 @@ const DETAILS_OPACITY: u8 = 192;
 /// software updates are its own distribution's; on MiSTer the native
 /// updater's screen hosts these rows).
 pub fn open_updates_and_downloads() {
-    let mut s = GuiSettings::new("UPDATES & DOWNLOADS");
+    let mut s = GuiSettings::new(tr("UPDATES & DOWNLOADS"));
     add_downloads_rows(&mut s);
     window::push_gui(gui_component::make(s));
 }
 
 /// The DOWNLOADS group of UPDATES & DOWNLOADS: THEMES.
 pub fn add_downloads_rows(s: &mut GuiSettings) {
-    s.add_group("DOWNLOADS");
-    s.add_entry("THEMES", true, Some(Rc::new(open)), false, false);
+    s.add_group(tr("DOWNLOADS"));
+    s.add_entry(tr("THEMES"), true, Some(Rc::new(open)), false, false);
 }
 
 /// Whether `addr` reaches past this machine (`getIpAddress` is not "NOT
@@ -236,7 +237,7 @@ impl Installer {
             let mut row = ComponentListRow::new();
             row.selectable = false;
             let text = TextComponent::with_text(
-                "No items",
+                tr("No items"),
                 theme.text_small_font(),
                 theme.text_color,
                 Alignment::Center,
@@ -279,14 +280,14 @@ impl Installer {
 /// installer and downloads the theme list behind a "PLEASE WAIT" popup.
 pub fn open() {
     if !is_connected() {
-        window::push_gui(gui_component::make(GuiMsgBox::new(
+        window::push_gui(gui_component::make(GuiMsgBox::new(tr(
             "YOU ARE NOT CONNECTED TO A NETWORK",
-        )));
+        ))));
         return;
     }
 
-    let mut s = GuiSettings::new_tabbed("THEMES DOWNLOADER");
-    s.set_subtitle("SELECT THEMES TO INSTALL/REMOVE");
+    let mut s = GuiSettings::new_tabbed(tr("THEMES DOWNLOADER"));
+    s.set_subtitle(tr("SELECT THEMES TO INSTALL/REMOVE"));
     s.add_tab("All", "0", true);
     s.add_tab("Installed", "1", false);
     s.add_tab("Available", "2", false);
@@ -320,7 +321,7 @@ pub fn open() {
     let folders = content_installer::theme_folders();
     let weak = Rc::downgrade(&installer);
     window::push_gui(gui_component::make(GuiLoading::new(
-        "PLEASE WAIT",
+        tr("PLEASE WAIT"),
         move |_| content_installer::get_themes_list(&url, &folders),
         Some(Box::new(
             move |themes: Result<Vec<BatoceraTheme>, String>| {
@@ -335,9 +336,9 @@ pub fn open() {
                     // Batocera shows an empty list without a word
                     Err(e) => {
                         log::error!("GuiThemeInstaller: cannot get the theme list: {e}");
-                        window::push_gui(gui_component::make(GuiMsgBox::new(&format!(
-                            "AN ERROR OCCURRED: {}",
-                            e.to_uppercase()
+                        window::push_gui(gui_component::make(GuiMsgBox::new(&locale::fmt(
+                            tr("AN ERROR OCCURRED: {}"),
+                            &[&e.to_uppercase()],
                         ))));
                     }
                 }
@@ -363,7 +364,10 @@ fn process_theme(installer: &Weak<Installer>, theme: &BatoceraTheme, is_current_
         Rc::new(move || {
             if kind == ContentType::ThemeInstall {
                 window::display_notification_message(
-                    &format!("{ICON_DOWNLOAD} '{}' ADDED TO DOWNLOAD QUEUE", theme.name),
+                    &format!(
+                        "{ICON_DOWNLOAD} {}",
+                        locale::fmt(tr("'{}' ADDED TO DOWNLOAD QUEUE"), &[&theme.name])
+                    ),
                     -1,
                 );
             }
@@ -400,7 +404,7 @@ fn process_theme(installer: &Weak<Installer>, theme: &BatoceraTheme, is_current_
         }
     } else {
         msg_box.add_entry(
-            &format!("{ICON_DOWNLOAD} INSTALL"),
+            &format!("{ICON_DOWNLOAD} {}", tr("INSTALL")),
             false,
             Some(queue(ContentType::ThemeInstall, "install")),
             false,
@@ -437,7 +441,7 @@ fn preview_width_ratio(item_height: f32, menu_width: f32) -> f32 {
 /// repository; the theme in use or a queued theme say so.
 pub fn details_text(theme: &BatoceraTheme, current: bool, pending: bool) -> String {
     if pending && !current {
-        return "CURRENTLY IN DOWNLOAD QUEUE".to_owned();
+        return tr("CURRENTLY IN DOWNLOAD QUEUE").to_owned();
     }
 
     let mut details = format!("\u{f007}  {}", theme.author);
@@ -453,7 +457,7 @@ pub fn details_text(theme: &BatoceraTheme, current: bool, pending: bool) -> Stri
     details += &format!("\n\u{f0AC}  {}", theme.url);
 
     if current {
-        details = format!("\u{f05A}  CURRENT THEME  {details}");
+        details = format!("\u{f05A}  {}  {details}", tr("CURRENT THEME"));
     }
     details
 }

@@ -33,6 +33,7 @@
 //! [`window::remove_gui`]. The constructor reads nothing from the views, so
 //! a view may push it from its own input.
 
+use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -166,10 +167,13 @@ use tests::ext;
 
 /// `_("ADD TO %s")` / `_("REMOVE FROM %s")`.
 fn toggle_label(remove: bool, collection: &str) -> String {
-    format!(
-        "{} {}",
-        if remove { "REMOVE FROM" } else { "ADD TO" },
-        string_util::to_upper(collection)
+    locale::fmt(
+        tr(if remove {
+            "REMOVE FROM {}"
+        } else {
+            "ADD TO {}"
+        }),
+        &[&string_util::to_upper(collection)],
     )
 }
 
@@ -232,11 +236,11 @@ pub fn find_similar_games(name: &str) -> Vec<FileDataRef> {
 fn open_similar_games(game: &FileDataRef) {
     let files = find_similar_games(&game.get_name());
     if files.is_empty() {
-        window::push_gui(gui_component::make(GuiMsgBox::new("NO GAMES FOUND")));
+        window::push_gui(gui_component::make(GuiMsgBox::new(tr("NO GAMES FOUND"))));
         return;
     }
 
-    let mut gui = GuiSettings::new("FIND SIMILAR GAMES...");
+    let mut gui = GuiSettings::new(tr("FIND SIMILAR GAMES..."));
     gui.set_subtitle(&game.get_name());
     for file in files {
         let label = format!(
@@ -306,15 +310,15 @@ impl State {
         let id = self.id;
         let no_id = self.id;
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-            "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?",
-            "YES",
+            tr("ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"),
+            tr("YES"),
             Some(Rc::new(move || {
                 if ext::delete_custom_collection(&name) {
                     window::defer(ext::reload_collections);
                 }
                 window::remove_gui(id);
             })),
-            "NO",
+            tr("NO"),
             Some(Rc::new(move || window::remove_gui(no_id))),
             "",
             None,
@@ -439,7 +443,7 @@ impl GuiGameOptions {
         let media = gui_image_viewer::game_media_entries(game);
         let cheevos = game.get_type() == FileType::Game && game.has_cheevos();
         if !media.is_empty() || cheevos {
-            menu.borrow_mut().add_group("GAME MEDIA", false, true);
+            menu.borrow_mut().add_group(tr("GAME MEDIA"), false, true);
             for (label, open) in media {
                 let s = state.clone();
                 entry(
@@ -454,7 +458,7 @@ impl GuiGameOptions {
             if cheevos {
                 let (s, g) = (state.clone(), game.clone());
                 entry(
-                    "VIEW THIS GAME'S ACHIEVEMENTS",
+                    tr("VIEW THIS GAME'S ACHIEVEMENTS"),
                     Rc::new(move || {
                         super::gui_game_achievements::show_for_game(&g);
                         s.close();
@@ -464,14 +468,14 @@ impl GuiGameOptions {
         }
 
         if game.get_type() == FileType::Game {
-            menu.borrow_mut().add_group("GAME", false, true);
+            menu.borrow_mut().add_group(tr("GAME"), false, true);
 
             if hooks::save_states_enabled(game) {
                 // Batocera's SAVESTATE MANAGER (K3): it launches the game
                 // from the state picked
                 let (s, g) = (state.clone(), game.clone());
                 entry(
-                    "SAVESTATES",
+                    tr("SAVESTATES"),
                     Rc::new(move || {
                         if let Some(states) = hooks::save_states() {
                             states.show(&g);
@@ -482,7 +486,11 @@ impl GuiGameOptions {
             } else {
                 let (s, g) = (state.clone(), game.clone());
                 entry(
-                    if is_image_viewer { "OPEN" } else { "LAUNCH" },
+                    if is_image_viewer {
+                        tr("OPEN")
+                    } else {
+                        tr("LAUNCH")
+                    },
                     Rc::new(move || {
                         let g = g.clone();
                         s.close();
@@ -494,7 +502,7 @@ impl GuiGameOptions {
             if !is_image_viewer {
                 let (s, g) = (state.clone(), game.clone());
                 entry(
-                    "FIND SIMILAR GAMES...",
+                    tr("FIND SIMILAR GAMES..."),
                     Rc::new(move || {
                         s.close();
                         open_similar_games(&g);
@@ -506,20 +514,20 @@ impl GuiGameOptions {
                 let (s, g) = (state.clone(), game.clone());
                 entry(
                     if is_image_viewer {
-                        "DELETE ITEM"
+                        tr("DELETE ITEM")
                     } else {
-                        "DELETE GAME"
+                        tr("DELETE GAME")
                     },
                     Rc::new(move || {
                         let (s, g) = (s.clone(), g.clone());
                         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                            "THIS WILL DELETE THE ACTUAL GAME FILE(S)!\nARE YOU SURE?",
-                            "YES",
+                            tr("THIS WILL DELETE THE ACTUAL GAME FILE(S)!\nARE YOU SURE?"),
+                            tr("YES"),
                             Some(Rc::new(move || {
                                 delete_game(&g);
                                 s.close();
                             })),
-                            "NO",
+                            tr("NO"),
                             None,
                             "",
                             None,
@@ -540,13 +548,13 @@ impl GuiGameOptions {
 
         if full {
             if is_custom_collection || is_appendable_to_collection {
-                menu.borrow_mut().add_group("COLLECTIONS", false, true);
+                menu.borrow_mut().add_group(tr("COLLECTIONS"), false, true);
             }
 
             if is_appendable_to_collection {
                 let (s, g) = (state.clone(), game.clone());
                 entry(
-                    &toggle_label(game.is_favorite(), "FAVORITES"),
+                    &toggle_label(game.is_favorite(), tr("FAVORITES")),
                     Rc::new(move || {
                         ext::toggle_game_in_collection_named(&g, "Favorites");
                         s.close();
@@ -573,9 +581,9 @@ impl GuiGameOptions {
                         .map(|(name, _)| name.clone())
                         .collect();
                     entry(
-                        "ADD TO CUSTOM COLLECTION...",
+                        tr("ADD TO CUSTOM COLLECTION..."),
                         Rc::new(move || {
-                            let mut popup = GuiSettings::new("ADD TO CUSTOM COLLECTION...");
+                            let mut popup = GuiSettings::new(tr("ADD TO CUSTOM COLLECTION..."));
                             let popup_id = popup.id();
                             for name in &candidates {
                                 let (s, g, name) = (s.clone(), g.clone(), name.clone());
@@ -613,7 +621,10 @@ impl GuiGameOptions {
 
             if is_custom_collection {
                 let s = state.clone();
-                entry("DELETE COLLECTION", Rc::new(move || s.delete_collection()));
+                entry(
+                    tr("DELETE COLLECTION"),
+                    Rc::new(move || s.delete_collection()),
+                );
             }
         }
 
@@ -623,16 +634,16 @@ impl GuiGameOptions {
 
         let mut has_advanced_game_options = false;
         if !from_placeholder && !is_custom_collection && full {
-            menu.borrow_mut().add_group("OPTIONS", false, true);
+            menu.borrow_mut().add_group(tr("OPTIONS"), false, true);
 
             let s = state.clone();
-            entry("SCRAPE", Rc::new(move || s.scrape()));
+            entry(tr("SCRAPE"), Rc::new(move || s.scrape()));
 
             if game.get_type() != FileType::Folder && ext::has_options(&source.get_system()) {
                 has_advanced_game_options = true;
                 let s = state.clone();
                 entry(
-                    "ADVANCED GAME OPTIONS",
+                    tr("ADVANCED GAME OPTIONS"),
                     Rc::new(move || s.open_game_configuration()),
                 );
             }
@@ -640,9 +651,9 @@ impl GuiGameOptions {
             let s = state.clone();
             entry(
                 if game.get_type() == FileType::Folder {
-                    "EDIT FOLDER METADATA"
+                    tr("EDIT FOLDER METADATA")
                 } else {
-                    "EDIT THIS GAME'S METADATA"
+                    tr("EDIT THIS GAME'S METADATA")
                 },
                 Rc::new(move || s.open_meta_data_ed()),
             );

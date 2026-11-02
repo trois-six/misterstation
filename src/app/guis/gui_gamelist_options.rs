@@ -30,6 +30,7 @@
 //!
 //! Group headers show only with a theme styling them (menu framework).
 
+use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -452,7 +453,7 @@ impl State {
         let this = self.clone();
         let ok: OkCallback = Rc::new(move |val: &str| this.create_collection(val));
         window::push_gui(gui_component::make(GuiTextEditPopup::new(
-            "New Collection Name",
+            tr("New Collection Name"),
             &def_name,
             ok,
             false,
@@ -488,8 +489,8 @@ impl State {
 
         let id = self.id;
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-            "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?",
-            "YES",
+            tr("ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"),
+            tr("YES"),
             Some(Rc::new(move || {
                 if ext::delete_custom_collection(&name) {
                     window::defer(|| ext::reload_collections(None));
@@ -497,7 +498,7 @@ impl State {
                     window::remove_gui(id);
                 }
             })),
-            "NO",
+            tr("NO"),
             None,
             "",
             None,
@@ -622,7 +623,7 @@ impl GuiGamelistOptions {
             list_sort: RefCell::new(None),
             view_mode: RefCell::new(None),
         });
-        let menu = gui_component::make(MenuComponent::new("OPTIONS"));
+        let menu = gui_component::make(MenuComponent::new(tr("OPTIONS")));
         base.add_child(menu.clone());
 
         let mut jump_to_letter_list = None;
@@ -641,7 +642,7 @@ impl GuiGamelistOptions {
         };
 
         if !is_in_relevancy_mode {
-            menu.borrow_mut().add_group("NAVIGATION", false, true);
+            menu.borrow_mut().add_group(tr("NAVIGATION"), false, true);
 
             // show filtered menu
             if !settings::get_bool("ForceDisableFilters") {
@@ -656,7 +657,11 @@ impl GuiGamelistOptions {
 
                 if system.get_index().borrow().is_filtered() {
                     let s = state.clone();
-                    entry("RESET FILTERS", false, Rc::new(move || s.reset_filters()));
+                    entry(
+                        tr("RESET FILTERS"),
+                        false,
+                        Rc::new(move || s.reset_filters()),
+                    );
                 }
 
                 text_filter = Some(Self::add_text_filter_to_menu(&menu, &state));
@@ -665,10 +670,10 @@ impl GuiGamelistOptions {
                 let s = state.clone();
                 let open: Rc<dyn Fn()> = Rc::new(move || s.open_gamelist_filter());
                 if filter_info.is_empty() {
-                    entry("FILTER GAMELIST", true, open);
+                    entry(tr("FILTER GAMELIST"), true, open);
                 } else {
                     menu.borrow_mut().add_with_description(
-                        "FILTER GAMELIST",
+                        tr("FILTER GAMELIST"),
                         &filter_info,
                         Some(make_arrow()),
                         Some(open),
@@ -682,7 +687,7 @@ impl GuiGamelistOptions {
 
             let s = state.clone();
             entry(
-                "SELECT RANDOM GAME",
+                tr("SELECT RANDOM GAME"),
                 false,
                 Rc::new(move || s.move_to_random_game()),
             );
@@ -696,14 +701,14 @@ impl GuiGamelistOptions {
                         cur_char = letters[0].clone();
                     }
 
-                    let list = LetterList::new("JUMP TO ...", false);
+                    let list = LetterList::new(tr("JUMP TO ..."), false);
                     for letter in &letters {
                         list.borrow_mut()
                             .add(letter, letter.clone(), *letter == cur_char);
                     }
 
                     let mut row = ComponentListRow::new();
-                    row.add_element(label("JUMP TO ..."), true, true);
+                    row.add_element(label(tr("JUMP TO ...")), true, true);
                     row.add_element(list.clone(), false, true);
                     let handler_state = state.clone();
                     let handler_letters = list.clone();
@@ -735,7 +740,7 @@ impl GuiGamelistOptions {
                         || collections_selected && file.get_type() == FileType::Game)
                 {
                     let mut row = ComponentListRow::new();
-                    row.add_element(label("LAUNCH SYSTEM SCREENSAVER"), true, true);
+                    row.add_element(label(tr("LAUNCH SYSTEM SCREENSAVER")), true, true);
                     let s = state.clone();
                     row.make_accept_input_handler(move || {
                         s.launch_system_screen_saver();
@@ -745,7 +750,7 @@ impl GuiGamelistOptions {
 
                 // "sort list by" menuitem: Batocera's sorts, the current one selected
                 let current_sort = system.get_root_folder().get_sort_description();
-                let sorts = SortList::new("SORT GAMES BY", false);
+                let sorts = SortList::new(tr("SORT GAMES BY"), false);
                 for sort in file_sorts::get_sort_types() {
                     let name = sort.icon.to_owned() + sort.description;
                     sorts
@@ -756,7 +761,7 @@ impl GuiGamelistOptions {
                     // a sort that is not in the table (a collection's
                     // default): the remembered one
                     let id = file_sorts::get_system_sort_id(system.get_name());
-                    let rebuilt = SortList::new("SORT GAMES BY", false);
+                    let rebuilt = SortList::new(tr("SORT GAMES BY"), false);
                     for sort in file_sorts::get_sort_types() {
                         let name = sort.icon.to_owned() + sort.description;
                         rebuilt.borrow_mut().add(&name, sort.id, sort.id == id);
@@ -768,14 +773,14 @@ impl GuiGamelistOptions {
 
                 let sorts = state.list_sort.borrow().clone().expect("set above");
                 menu.borrow_mut()
-                    .add_with_label("SORT GAMES BY", sorts, false, true);
+                    .add_with_label(tr("SORT GAMES BY"), sorts, false, true);
             }
         }
 
         let bundle_name = ext::custom_collections_bundle().map(|b| b.get_name().to_owned());
 
         if full {
-            menu.borrow_mut().add_group("COLLECTION", false, true);
+            menu.borrow_mut().add_group(tr("COLLECTION"), false, true);
         }
 
         if full
@@ -785,7 +790,7 @@ impl GuiGamelistOptions {
         {
             let s = state.clone();
             entry(
-                "ADD/REMOVE GAMES TO THIS GAME COLLECTION",
+                tr("ADD/REMOVE GAMES TO THIS GAME COLLECTION"),
                 false,
                 Rc::new(move || s.start_edit_mode()),
             );
@@ -794,9 +799,9 @@ impl GuiGamelistOptions {
         if full && ext::is_editing() {
             let s = state.clone();
             entry(
-                &("FINISH EDITING '".to_owned()
+                &(tr("FINISH EDITING '").to_owned()
                     + &string_util::to_upper(&ext::get_editing_collection())
-                    + "' COLLECTION"),
+                    + tr("' COLLECTION")),
                 false,
                 Rc::new(move || s.exit_edit_mode()),
             );
@@ -805,7 +810,7 @@ impl GuiGamelistOptions {
         if full && ext::get_random_collection().is_some_and(|r| Rc::ptr_eq(&r, system)) {
             let s = state.clone();
             entry(
-                "GET NEW RANDOM GAMES",
+                tr("GET NEW RANDOM GAMES"),
                 false,
                 Rc::new(move || s.recreate_collection()),
             );
@@ -828,7 +833,7 @@ impl GuiGamelistOptions {
                     };
                     let s = state.clone();
                     menu.borrow_mut().add_with_description(
-                        "EDIT DYNAMIC COLLECTION FILTERS",
+                        tr("EDIT DYNAMIC COLLECTION FILTERS"),
                         &filter_info,
                         None,
                         Some(Rc::new(move || s.edit_collection_filters())),
@@ -840,7 +845,7 @@ impl GuiGamelistOptions {
                 }
                 let s = state.clone();
                 entry(
-                    "DELETE COLLECTION",
+                    tr("DELETE COLLECTION"),
                     false,
                     Rc::new(move || s.delete_collection()),
                 );
@@ -849,7 +854,7 @@ impl GuiGamelistOptions {
             {
                 let s = state.clone();
                 entry(
-                    "CREATE NEW DYNAMIC COLLECTION",
+                    tr("CREATE NEW DYNAMIC COLLECTION"),
                     false,
                     Rc::new(move || s.create_new_collection_filter()),
                 );
@@ -860,7 +865,7 @@ impl GuiGamelistOptions {
         // options for the view shown
         if full && !is_in_relevancy_mode {
             menu.borrow_mut().remove_last_row_if_group(true);
-            menu.borrow_mut().add_group("VIEW OPTIONS", false, true);
+            menu.borrow_mut().add_group(tr("VIEW OPTIONS"), false, true);
 
             let theme = system.get_theme();
             if theme.get_views_of_theme().len() > 2 {
@@ -870,20 +875,24 @@ impl GuiGamelistOptions {
                     |value: &str| (current.is_empty() && value == "automatic") || current == value;
                 // a style the list lacks: the first one (`selectFirstItem`)
                 let found = styles.iter().any(|(value, _)| is_current(value));
-                let list = OptionListComponent::<String>::new("GAMELIST VIEW STYLE", false);
+                let list = OptionListComponent::<String>::new(tr("GAMELIST VIEW STYLE"), false);
                 for (i, (value, label)) in styles.into_iter().enumerate() {
                     let sel = if found { is_current(&value) } else { i == 0 };
                     list.borrow_mut().add(&label, value, sel);
                 }
-                menu.borrow_mut()
-                    .add_with_label("GAMELIST VIEW STYLE", list.clone(), false, true);
+                menu.borrow_mut().add_with_label(
+                    tr("GAMELIST VIEW STYLE"),
+                    list.clone(),
+                    false,
+                    true,
+                );
                 *state.view_mode.borrow_mut() = Some(list);
             }
 
             let view_name = state.get_gamelist().borrow().get_name();
             let target = system.clone();
             entry(
-                "VIEW CUSTOMIZATION",
+                tr("VIEW CUSTOMIZATION"),
                 true,
                 Rc::new(move || {
                     gui_theme_configuration::open_view_customization(&target, view_name)
@@ -893,7 +902,7 @@ impl GuiGamelistOptions {
 
         if full {
             menu.borrow_mut().remove_last_row_if_group(true);
-            menu.borrow_mut().add_group("OPTIONS", false, true);
+            menu.borrow_mut().add_group(tr("OPTIONS"), false, true);
         }
 
         // ADVANCED SYSTEM OPTIONS (Batocera): the options of the list's
@@ -912,7 +921,7 @@ impl GuiGamelistOptions {
             };
             if gui_system_options::has_options(&sys_options) {
                 entry(
-                    "ADVANCED SYSTEM OPTIONS",
+                    tr("ADVANCED SYSTEM OPTIONS"),
                     true,
                     Rc::new(move || gui_system_options::open_system_options(&sys_options)),
                 );
@@ -923,15 +932,14 @@ impl GuiGamelistOptions {
             && !from_placeholder
             && !(system.is_collection() && file.get_type() == FileType::Folder)
         {
-            let mut lbl_txt = "EDIT THIS ".to_owned();
-            lbl_txt += if file.get_type() == FileType::Folder {
-                "FOLDER"
+            // Batocera (T2): one message per case, ES's text in English
+            let lbl_txt = tr(if file.get_type() == FileType::Folder {
+                "EDIT THIS FOLDER'S METADATA"
             } else {
-                "GAME"
-            };
-            lbl_txt += "'S METADATA";
+                "EDIT THIS GAME'S METADATA"
+            });
             let mut row = ComponentListRow::new();
-            row.add_element(label(&lbl_txt), true, true);
+            row.add_element(label(lbl_txt), true, true);
             row.add_element(make_arrow(), false, true);
             let s = state.clone();
             row.make_accept_input_handler(move || s.open_meta_data_ed());
@@ -978,7 +986,7 @@ impl GuiGamelistOptions {
         let mut row = ComponentListRow::new();
 
         let lbl = gui_component::make(TextComponent::with_text(
-            "FILTER GAMES BY TEXT",
+            tr("FILTER GAMES BY TEXT"),
             font.clone(),
             color,
             Alignment::Left,
@@ -1025,7 +1033,7 @@ impl GuiGamelistOptions {
 
         row.make_accept_input_handler(move || {
             window::push_gui(gui_component::make(GuiTextEditPopup::new(
-                "FILTER GAMES BY TEXT",
+                tr("FILTER GAMES BY TEXT"),
                 &search_text,
                 update_val.clone(),
                 false,

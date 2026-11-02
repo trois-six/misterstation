@@ -7,6 +7,7 @@
 //! The subclasses (`GuiGeneralScreensaverOptions`, ...) wrap this struct
 //! and dereference to it, like the inherited members.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -59,7 +60,7 @@ impl GuiScreensaverOptions {
 
         gui.menu
             .borrow_mut()
-            .add_button("BACK", "go back", move || delete_gui(id));
+            .add_button(tr("BACK"), "go back", move || delete_gui(id));
 
         gui.set_size(
             renderer::get_screen_width() as f32,
@@ -320,16 +321,16 @@ pub(crate) fn add_setting_options(
 /// only while the clock is on, rebuilding the menu; here they are always
 /// listed, like ES's custom media rows).
 pub(crate) fn add_date_time_rows(s: &mut GuiScreensaverOptions) {
-    add_setting_switch(s, "SHOW DATE TIME", "ScreenSaverDateTime");
+    add_setting_switch(s, tr("SHOW DATE TIME"), "ScreenSaverDateTime");
     add_setting_options(
         s,
-        "DATE FORMAT",
+        tr("DATE FORMAT"),
         "ScreenSaverDateFormat",
         &["%Y-%m-%d", "%d-%m-%Y", "%A, %B %d", "%b %d, %Y"],
     );
     add_setting_options(
         s,
-        "TIME FORMAT",
+        tr("TIME FORMAT"),
         "ScreenSaverTimeFormat",
         &["%H:%M:%S", "%I:%M %p", "%p %I:%M"],
     );
@@ -338,11 +339,11 @@ pub(crate) fn add_date_time_rows(s: &mut GuiScreensaverOptions) {
 /// USE MARQUEE AS GAME INFO, then DECORATION SET USED when a decoration
 /// folder exists (Batocera: when its decorations script is there).
 pub(crate) fn add_marquee_and_decoration_rows(s: &mut GuiScreensaverOptions) {
-    add_setting_switch(s, "USE MARQUEE AS GAME INFO", "ScreenSaverMarquee");
+    add_setting_switch(s, tr("USE MARQUEE AS GAME INFO"), "ScreenSaverMarquee");
     if crate::app::system_screen_saver::has_decoration_folders() {
         add_setting_options(
             s,
-            "DECORATION SET USED",
+            tr("DECORATION SET USED"),
             "ScreenSaverDecorations",
             &["none", "systems", "random"],
         );

@@ -22,6 +22,7 @@
 //! screen, whose rows follow when it is on top again. Nothing runs while
 //! no screen is open: sessions exist only while their screen does.
 
+use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
@@ -518,9 +519,9 @@ pub(crate) fn message_id(text: &str) -> ComponentId {
 pub(crate) fn confirm(text: &str, yes: impl Fn() + 'static) -> ComponentId {
     push_box(GuiMsgBox::new_ex(
         text,
-        "YES",
+        tr("YES"),
         Some(Rc::new(yes)),
-        "NO",
+        tr("NO"),
         None,
         "",
         None,

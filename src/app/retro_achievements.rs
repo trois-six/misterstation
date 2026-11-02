@@ -30,6 +30,7 @@
 //! the badges fetched by the images as they are drawn); indexing makes one
 //! request per console (tens to hundreds of KB) and reads the ROMs.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -1098,9 +1099,9 @@ pub fn start_indexing(
     let (games, consoles) = games_to_index(kind, force, systems);
     if games.is_empty() {
         if !silent {
-            window::push_gui(gui_component::make(GuiMsgBox::new(
+            window::push_gui(gui_component::make(GuiMsgBox::new(tr(
                 "NO GAMES FIT THAT CRITERIA.",
-            )));
+            ))));
         }
         return;
     }
@@ -1146,7 +1147,7 @@ pub fn start_indexing(
         });
     } else {
         window::push_gui(gui_component::make(GuiLoading::new(
-            "PLEASE WAIT",
+            tr("PLEASE WAIT"),
             move |_| fetch(),
             Some(done),
         )));

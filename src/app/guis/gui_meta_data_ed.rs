@@ -24,6 +24,7 @@
 //! The genre ids are computed from the `genre` text when the editor opens
 //! (in memory: the game is not marked changed).
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -247,18 +248,20 @@ impl Inner {
 
         let (yes, yes_then, no, no_then) = (self.clone(), then.clone(), self.clone(), then);
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-            "SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\nDO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?",
-            "YES",
+            tr(
+                "SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\nDO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?",
+            ),
+            tr("YES"),
             Some(Rc::new(move || {
                 yes.perform_save(&external);
                 yes_then();
             })),
-            "NO",
+            tr("NO"),
             Some(Rc::new(move || {
                 no.perform_save(&[]);
                 no_then();
             })),
-            "CANCEL",
+            tr("CANCEL"),
             None,
         )));
     }
@@ -432,12 +435,12 @@ impl Inner {
             let this = self.clone();
             let save_and_close = close_func.clone();
             window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                "SAVE CHANGES?",
-                "YES",
+                tr("SAVE CHANGES?"),
+                tr("YES"),
                 Some(Rc::new(move || {
                     this.save(save_and_close.clone());
                 })),
-                "NO",
+                tr("NO"),
                 Some(close_func),
                 "",
                 None,
@@ -586,17 +589,17 @@ impl GuiMetaDataEd {
         let header_grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 5)));
 
         let title = gui_component::make(TextComponent::with_text(
-            "EDIT METADATA",
+            tr("EDIT METADATA"),
             Font::get(font_size_large() as i32, Font::get_default_path()),
             0x555555FF,
             Alignment::Center,
         ));
         let md_type = md.metadata.borrow().get_type();
-        let tgt = if md_type == GameMetadata {
+        let tgt = tr(if md_type == GameMetadata {
             "GAME"
         } else {
             "FOLDER"
-        };
+        });
         let subt = tgt.to_owned()
             + ": "
             + &string_util::to_upper(&file_system_util::get_file_name(
@@ -667,7 +670,7 @@ impl GuiMetaDataEd {
 
             if iter.key == "tags" || iter.key == genres::GENRE_IDS_KEY {
                 let is_tags = iter.key == "tags";
-                let label = if is_tags { "TAGS" } else { "GENRES" };
+                let label = if is_tags { tr("TAGS") } else { tr("GENRES") };
                 let list_comp = OptionListComponent::<String>::new(label, true);
                 {
                     let metadata = md.metadata.borrow();
@@ -866,7 +869,7 @@ impl GuiMetaDataEd {
         {
             let this = inner.clone();
             buttons.push(gui_component::make(ButtonComponent::new(
-                "SCRAPE",
+                tr("SCRAPE"),
                 "scrape",
                 Some(Rc::new(move || this.fetch())),
             )));
@@ -874,7 +877,7 @@ impl GuiMetaDataEd {
 
         let save_this = inner.clone();
         buttons.push(gui_component::make(ButtonComponent::new(
-            "SAVE",
+            tr("SAVE"),
             "save",
             Some(Rc::new(move || {
                 // delete this
@@ -882,7 +885,7 @@ impl GuiMetaDataEd {
             })),
         )));
         buttons.push(gui_component::make(ButtonComponent::new(
-            "CANCEL",
+            tr("CANCEL"),
             "cancel",
             Some(Rc::new(move || window::remove_gui(id))),
         )));
@@ -898,17 +901,17 @@ impl GuiMetaDataEd {
             });
             let delete_btn_func = move || {
                 window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                    "THIS WILL DELETE THE ACTUAL GAME FILE(S)!\nARE YOU SURE?",
-                    "YES",
+                    tr("THIS WILL DELETE THE ACTUAL GAME FILE(S)!\nARE YOU SURE?"),
+                    tr("YES"),
                     Some(delete_file_and_self.clone()),
-                    "NO",
+                    tr("NO"),
                     None,
                     "",
                     None,
                 )));
             };
             buttons.push(gui_component::make(ButtonComponent::new(
-                "DELETE",
+                tr("DELETE"),
                 "delete",
                 Some(Rc::new(delete_btn_func)),
             )));

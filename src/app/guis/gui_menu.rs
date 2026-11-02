@@ -13,6 +13,7 @@
 //! keep their look and their entries; the entries of later features are
 //! hooks in [`menu_stubs`](super::menu_stubs), hidden until filled in.
 
+use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::mpsc;
@@ -121,7 +122,7 @@ impl GuiMenu {
     pub fn new() -> Self {
         let mut gui = Self {
             base: GuiComponentBase::new(),
-            menu: gui_component::make(MenuComponent::new("MAIN MENU")),
+            menu: gui_component::make(MenuComponent::new(tr("MAIN MENU"))),
             version: gui_component::make(TextComponent::new()),
         };
 
@@ -129,18 +130,23 @@ impl GuiMenu {
 
         // Batocera: RETROACHIEVEMENTS first, in every UI mode
         if let Some(action) = menu_stubs::retro_achievements() {
-            gui.add_entry("RETROACHIEVEMENTS", true, action, "iconRetroachievements");
+            gui.add_entry(
+                tr("RETROACHIEVEMENTS"),
+                true,
+                action,
+                "iconRetroachievements",
+            );
         }
 
         if is_full_ui {
-            gui.add_entry("SCRAPER", true, open_scraper_settings, "iconScraper");
-            gui.add_entry("SOUND SETTINGS", true, open_sound_settings, "iconSound");
-            gui.add_entry("UI SETTINGS", true, open_ui_settings, "iconUI");
+            gui.add_entry(tr("SCRAPER"), true, open_scraper_settings, "iconScraper");
+            gui.add_entry(tr("SOUND SETTINGS"), true, open_sound_settings, "iconSound");
+            gui.add_entry(tr("UI SETTINGS"), true, open_ui_settings, "iconUI");
             if let Some(action) = menu_stubs::game_settings() {
-                gui.add_entry("GAME SETTINGS", true, action, "iconGames");
+                gui.add_entry(tr("GAME SETTINGS"), true, action, "iconGames");
             }
             gui.add_entry(
-                "GAME COLLECTION SETTINGS",
+                tr("GAME COLLECTION SETTINGS"),
                 true,
                 open_collection_system_settings,
                 "iconAdvanced",
@@ -149,44 +155,54 @@ impl GuiMenu {
             // offer a choice
             if !gui_emulator_settings::systems_with_choice().is_empty() {
                 gui.add_entry(
-                    "EMULATOR SETTINGS",
+                    tr("EMULATOR SETTINGS"),
                     true,
                     gui_emulator_settings::open_emulator_settings,
                     "iconGames",
                 );
             }
-            gui.add_entry("OTHER SETTINGS", true, open_other_settings, "iconSystem");
             gui.add_entry(
-                "CONFIGURE INPUT",
+                tr("OTHER SETTINGS"),
+                true,
+                open_other_settings,
+                "iconSystem",
+            );
+            gui.add_entry(
+                tr("CONFIGURE INPUT"),
                 true,
                 open_config_input,
                 "iconControllers",
             );
             if let Some(action) = menu_stubs::controllers_settings() {
-                gui.add_entry("CONTROLLER SETTINGS", true, action, "iconControllers");
+                gui.add_entry(tr("CONTROLLER SETTINGS"), true, action, "iconControllers");
             }
             if let Some(action) = menu_stubs::updates_and_downloads() {
-                gui.add_entry("UPDATES & DOWNLOADS", true, action, "iconUpdates");
+                gui.add_entry(tr("UPDATES & DOWNLOADS"), true, action, "iconUpdates");
             }
             if has_system_settings() {
-                gui.add_entry("SYSTEM SETTINGS", true, open_system_settings, "iconSystem");
+                gui.add_entry(
+                    tr("SYSTEM SETTINGS"),
+                    true,
+                    open_system_settings,
+                    "iconSystem",
+                );
             }
         } else {
-            gui.add_entry("SOUND SETTINGS", true, open_sound_settings, "iconSound");
+            gui.add_entry(tr("SOUND SETTINGS"), true, open_sound_settings, "iconSound");
             // Batocera (M3, U1): the information screen and the unlock
             // entry, after ES's SOUND SETTINGS
             if let Some(action) = menu_stubs::system_information() {
-                gui.add_entry("INFORMATION", true, action, "iconSystem");
+                gui.add_entry(tr("INFORMATION"), true, action, "iconSystem");
             }
             gui.add_entry(
-                "UNLOCK USER INTERFACE MODE",
+                tr("UNLOCK USER INTERFACE MODE"),
                 true,
                 exit_kid_mode,
                 "iconAdvanced",
             );
         }
 
-        gui.add_entry("QUIT", true, open_quit_menu, "iconQuit");
+        gui.add_entry(tr("QUIT"), true, open_quit_menu, "iconQuit");
 
         gui.base.add_child(gui.menu.clone());
         gui.add_version_info();
@@ -280,10 +296,10 @@ fn sort_again(root: &FileDataRef) {
 }
 
 fn open_scraper_settings() {
-    let mut s = GuiSettings::new("SCRAPER");
+    let mut s = GuiSettings::new(tr("SCRAPER"));
 
     // scrape from
-    let scraper_list = OptionListComponent::<String>::new("SCRAPE FROM", false);
+    let scraper_list = OptionListComponent::<String>::new(tr("SCRAPE FROM"), false);
     let scrapers = get_scraper_list();
 
     // Select either the first entry of the one read from the settings, just in case the scraper from settings has vanished.
@@ -299,7 +315,7 @@ fn open_scraper_settings() {
             .add(it, it.clone(), *it == scraper || (vanished && i == 0));
     }
 
-    s.add_with_label("SCRAPE FROM", scraper_list.clone());
+    s.add_with_label(tr("SCRAPE FROM"), scraper_list.clone());
     s.add_save_func(move || settings::set_string("Scraper", &scraper_list.borrow().get_selected()));
 
     // scrape ratings
@@ -307,7 +323,7 @@ fn open_scraper_settings() {
     scrape_ratings
         .borrow_mut()
         .set_state(settings::get_bool("ScrapeRatings"));
-    s.add_with_label("SCRAPE RATINGS", scrape_ratings.clone());
+    s.add_with_label(tr("SCRAPE RATINGS"), scrape_ratings.clone());
     s.add_save_func(move || {
         settings::set_bool("ScrapeRatings", scrape_ratings.borrow().get_state())
     });
@@ -326,7 +342,7 @@ fn open_scraper_settings() {
     };
     row.make_accept_input_handler(open_and_save);
 
-    let scrape_now = medium_text("SCRAPE NOW");
+    let scrape_now = medium_text(tr("SCRAPE NOW"));
     let bracket = make_arrow();
     row.add_element(scrape_now, true, true);
     row.add_element(bracket, false, true);
@@ -358,7 +374,7 @@ fn add_setting_values(
 
 /// `openSoundSettings`.
 fn open_sound_settings() {
-    let mut s = GuiSettings::new("SOUND SETTINGS");
+    let mut s = GuiSettings::new(tr("SOUND SETTINGS"));
 
     let flags = MenuFlagsRef::default();
 
@@ -371,7 +387,7 @@ fn open_sound_settings() {
     let live_volume = LiveSlider::new(volume.clone(), |value| {
         ext::set_volume(math::round(value) as i32);
     });
-    s.add_with_label("SYSTEM VOLUME", gui_component::make(live_volume));
+    s.add_with_label(tr("SYSTEM VOLUME"), gui_component::make(live_volume));
     s.add_save_func(move || {
         let value = math::round(volume.borrow().get_value()) as i32;
         ext::set_volume(value);
@@ -383,13 +399,13 @@ fn open_sound_settings() {
         #[cfg(target_os = "linux")]
         {
             // audio card
-            let audio_card = OptionListComponent::<String>::new("AUDIO CARD", false);
+            let audio_card = OptionListComponent::<String>::new(tr("AUDIO CARD"), false);
             add_setting_values(
                 &audio_card,
                 &["default", "sysdefault", "dmix", "hw", "plughw", "null"],
                 "AudioCard",
             );
-            s.add_with_label("AUDIO CARD", audio_card.clone());
+            s.add_with_label(tr("AUDIO CARD"), audio_card.clone());
             s.add_save_func(move || {
                 settings::set_string("AudioCard", &audio_card.borrow().get_selected());
                 volume_control::deinit();
@@ -397,7 +413,7 @@ fn open_sound_settings() {
             });
 
             // volume control device
-            let vol_dev = OptionListComponent::<String>::new("AUDIO DEVICE", false);
+            let vol_dev = OptionListComponent::<String>::new(tr("AUDIO DEVICE"), false);
             add_setting_values(
                 &vol_dev,
                 &[
@@ -411,7 +427,7 @@ fn open_sound_settings() {
                 ],
                 "AudioDevice",
             );
-            s.add_with_label("AUDIO DEVICE", vol_dev.clone());
+            s.add_with_label(tr("AUDIO DEVICE"), vol_dev.clone());
             s.add_save_func(move || {
                 settings::set_string("AudioDevice", &vol_dev.borrow().get_selected());
                 volume_control::deinit();
@@ -424,7 +440,7 @@ fn open_sound_settings() {
         sounds_enabled
             .borrow_mut()
             .set_state(settings::get_bool("EnableSounds"));
-        s.add_with_label("ENABLE NAVIGATION SOUNDS", sounds_enabled.clone());
+        s.add_with_label(tr("ENABLE NAVIGATION SOUNDS"), sounds_enabled.clone());
         s.add_save_func(move || {
             if sounds_enabled.borrow().get_state()
                 && !settings::get_bool("EnableSounds")
@@ -440,14 +456,14 @@ fn open_sound_settings() {
         video_audio
             .borrow_mut()
             .set_state(settings::get_bool("VideoAudio"));
-        s.add_with_label("ENABLE VIDEO AUDIO", video_audio.clone());
+        s.add_with_label(tr("ENABLE VIDEO AUDIO"), video_audio.clone());
         s.add_save_func(move || settings::set_bool("VideoAudio", video_audio.borrow().get_state()));
 
         #[cfg(feature = "omxplayer")]
         {
             // OMX player Audio Device
             let omx_audio_dev =
-                OptionListComponent::<String>::new("OMX PLAYER AUDIO DEVICE", false);
+                OptionListComponent::<String>::new(tr("OMX PLAYER AUDIO DEVICE"), false);
             // RPi Specific  Audio Cards
             add_setting_values(
                 &omx_audio_dev,
@@ -461,7 +477,7 @@ fn open_sound_settings() {
                 ],
                 "OMXAudioDev",
             );
-            s.add_with_label("OMX PLAYER AUDIO DEVICE", omx_audio_dev.clone());
+            s.add_with_label(tr("OMX PLAYER AUDIO DEVICE"), omx_audio_dev.clone());
             s.add_save_func(move || {
                 let selected = omx_audio_dev.borrow().get_selected();
                 if settings::get_string("OMXAudioDev") != selected {
@@ -560,39 +576,41 @@ impl GuiComponent for LiveSlider {
 
 /// `openUISettings`.
 fn open_ui_settings() {
-    let mut s = GuiSettings::new("UI SETTINGS");
+    let mut s = GuiSettings::new(tr("UI SETTINGS"));
     let flags = MenuFlagsRef::default();
 
     //UI mode
-    let ui_mode_selection = OptionListComponent::<String>::new("UI MODE", false);
+    let ui_mode_selection = OptionListComponent::<String>::new(tr("UI MODE"), false);
     let ui_modes = ui_mode_controller::get_ui_modes();
     for it in &ui_modes {
         ui_mode_selection
             .borrow_mut()
             .add(it, it.clone(), settings::get_string("UIMode") == *it);
     }
-    s.add_with_label("UI MODE", ui_mode_selection.clone());
+    s.add_with_label(tr("UI MODE"), ui_mode_selection.clone());
     s.add_save_func(move || {
         let selected_mode = ui_mode_selection.borrow().get_selected();
         if selected_mode != "Full" {
-            let mut msg =
-                format!("You are changing the UI to a restricted mode:\n{selected_mode}\n");
-            msg += "This will hide most menu-options to prevent changes to the system.\n";
-            msg += "To unlock and return to the full UI, enter this code: \n";
+            let mut msg = locale::fmt(
+                tr("You are changing the UI to a restricted mode:\n{}\n"),
+                &[&selected_mode],
+            );
+            msg += tr("This will hide most menu-options to prevent changes to the system.\n");
+            msg += tr("To unlock and return to the full UI, enter this code: \n");
             msg += &format!(
                 "\"{}\"\n\n",
                 ui_mode_controller::get_formatted_pass_key_str()
             );
-            msg += "Do you want to proceed?";
+            msg += tr("Do you want to proceed?");
             window::push_gui(gui_component::make(GuiMsgBox::new_ex(
                 &msg,
-                "YES",
+                tr("YES"),
                 Some(Rc::new(move || {
                     debug!("Setting UI mode to {selected_mode}");
                     settings::set_string("UIMode", &selected_mode);
                     settings::save_file();
                 })),
-                "NO",
+                tr("NO"),
                 None,
                 "",
                 None,
@@ -603,7 +621,7 @@ fn open_ui_settings() {
     // screensaver
     let mut screensaver_row = ComponentListRow::new();
     screensaver_row.elements.clear();
-    screensaver_row.add_element(medium_text("SCREENSAVER SETTINGS"), true, true);
+    screensaver_row.add_element(medium_text(tr("SCREENSAVER SETTINGS")), true, true);
     screensaver_row.add_element(make_arrow(), false, true);
     screensaver_row.make_accept_input_handler(open_screensaver_options);
     s.add_row(&screensaver_row);
@@ -613,7 +631,7 @@ fn open_ui_settings() {
     quick_sys_select
         .borrow_mut()
         .set_state(settings::get_bool("QuickSystemSelect"));
-    s.add_with_label("QUICK SYSTEM SELECT", quick_sys_select.clone());
+    s.add_with_label(tr("QUICK SYSTEM SELECT"), quick_sys_select.clone());
     s.add_save_func(move || {
         settings::set_bool("QuickSystemSelect", quick_sys_select.borrow().get_state());
     });
@@ -623,7 +641,7 @@ fn open_ui_settings() {
     move_carousel
         .borrow_mut()
         .set_state(settings::get_bool("MoveCarousel"));
-    s.add_with_label("CAROUSEL TRANSITIONS", move_carousel.clone());
+    s.add_with_label(tr("CAROUSEL TRANSITIONS"), move_carousel.clone());
     s.add_save_func(move || {
         if move_carousel.borrow().get_state()
             && !settings::get_bool("MoveCarousel")
@@ -636,7 +654,7 @@ fn open_ui_settings() {
     });
 
     // transition style (Batocera, M7: also "fade & slide" and "auto")
-    let transition_style = OptionListComponent::<String>::new("TRANSITION STYLE", false);
+    let transition_style = OptionListComponent::<String>::new(tr("TRANSITION STYLE"), false);
     let transitions = ["fade", "slide", "instant", "fade & slide", "auto"];
     for it in transitions {
         transition_style.borrow_mut().add(
@@ -645,7 +663,7 @@ fn open_ui_settings() {
             settings::get_string("TransitionStyle") == it,
         );
     }
-    s.add_with_label("TRANSITION STYLE", transition_style.clone());
+    s.add_with_label(tr("TRANSITION STYLE"), transition_style.clone());
     s.add_save_func(move || {
         if settings::get_string("TransitionStyle") == "instant"
             && transition_style.borrow().get_selected() != "instant"
@@ -668,13 +686,13 @@ fn open_ui_settings() {
             theme_sets.keys().next().cloned().unwrap_or_default()
         };
 
-        let theme_set = OptionListComponent::<String>::new("THEME SET", false);
+        let theme_set = OptionListComponent::<String>::new(tr("THEME SET"), false);
         for name in theme_sets.keys() {
             theme_set
                 .borrow_mut()
                 .add(name, name.clone(), *name == selected_set);
         }
-        s.add_with_label("THEME SET", theme_set.clone());
+        s.add_with_label(tr("THEME SET"), theme_set.clone());
 
         let theme_list = theme_set.clone();
         s.add_save_func(move || {
@@ -703,7 +721,7 @@ fn open_ui_settings() {
         if let Some(theme) = ext::current_theme()
             && (theme.has_subsets() || theme.has_view("grid"))
         {
-            s.add_sub_menu("THEME CONFIGURATION", move || {
+            s.add_sub_menu(tr("THEME CONFIGURATION"), move || {
                 gui_theme_configuration::open_theme_configuration(Some(
                     &theme_set.borrow().get_selected(),
                 ));
@@ -712,7 +730,7 @@ fn open_ui_settings() {
     }
 
     // GameList view style (Batocera, M26: the theme's views)
-    let gamelist_style = OptionListComponent::<String>::new("GAMELIST VIEW STYLE", false);
+    let gamelist_style = OptionListComponent::<String>::new(tr("GAMELIST VIEW STYLE"), false);
     let styles = gui_theme_configuration::gamelist_view_styles(ext::current_theme().as_deref());
     let view_preference = settings::get_string("GamelistViewStyle");
     // Batocera: a style the theme lacks shows "automatic"
@@ -724,7 +742,7 @@ fn open_ui_settings() {
             view_preference == *value || (!found && i == 0),
         );
     }
-    s.add_with_label("GAMELIST VIEW STYLE", gamelist_style.clone());
+    s.add_with_label(tr("GAMELIST VIEW STYLE"), gamelist_style.clone());
     let shown = gamelist_style.borrow().get_selected();
     s.add_save_func(move || {
         let mut need_reload = false;
@@ -748,7 +766,10 @@ fn open_ui_settings() {
     ignore_articles
         .borrow_mut()
         .set_state(settings::get_bool("IgnoreLeadingArticles"));
-    s.add_with_label("IGNORE ARTICLES (NAME SORT ONLY)", ignore_articles.clone());
+    s.add_with_label(
+        tr("IGNORE ARTICLES (NAME SORT ONLY)"),
+        ignore_articles.clone(),
+    );
     s.add_save_func(move || {
         let articles_are_ignored = settings::get_bool("IgnoreLeadingArticles");
         let state = ignore_articles.borrow().get_state();
@@ -769,7 +790,7 @@ fn open_ui_settings() {
 
             //Display popup to inform user
             // (Batocera: a toast, stacked with the others)
-            window::display_notification_message("Files sorted", 4000);
+            window::display_notification_message(tr("Files sorted"), 4000);
         }
     });
 
@@ -779,7 +800,7 @@ fn open_ui_settings() {
         .borrow_mut()
         .set_state(settings::get_bool("UseFullscreenPaging"));
     s.add_with_label(
-        "USE FULL SCREEN PAGING FOR LB/RB",
+        tr("USE FULL SCREEN PAGING FOR LB/RB"),
         use_fullscreen_paging.clone(),
     );
     s.add_save_func(move || {
@@ -790,15 +811,15 @@ fn open_ui_settings() {
     });
 
     // Optionally start in selected system
-    let systemfocus_list = OptionListComponent::<String>::new("START ON SYSTEM", false);
+    let systemfocus_list = OptionListComponent::<String>::new(tr("START ON SYSTEM"), false);
     systemfocus_list.borrow_mut().add(
-        "NONE",
+        tr("NONE"),
         String::new(),
         settings::get_string("StartupSystem").is_empty(),
     );
     // Batocera (C12): the system shown when MiSTerStation last quit
     systemfocus_list.borrow_mut().add(
-        "RESTORE LAST SELECTED",
+        tr("RESTORE LAST SELECTED"),
         "lastsystem".to_owned(),
         settings::get_string("StartupSystem") == "lastsystem",
     );
@@ -811,7 +832,7 @@ fn open_ui_settings() {
             );
         }
     }
-    s.add_with_label("START ON SYSTEM", systemfocus_list.clone());
+    s.add_with_label(tr("START ON SYSTEM"), systemfocus_list.clone());
     s.add_save_func(move || {
         let selected = systemfocus_list.borrow().get_selected();
         // Batocera forgets the last system when the choice is saved; only
@@ -823,14 +844,14 @@ fn open_ui_settings() {
     });
 
     // Batocera (C12): the system's game list rather than the system view
-    s.add_switch("START ON GAMELIST", "", "StartupOnGameList", true, None);
+    s.add_switch(tr("START ON GAMELIST"), "", "StartupOnGameList", true, None);
 
     // show help
     let show_help = gui_component::make(SwitchComponent::new(false));
     show_help
         .borrow_mut()
         .set_state(settings::get_bool("ShowHelpPrompts"));
-    s.add_with_label("ON-SCREEN HELP", show_help.clone());
+    s.add_with_label(tr("ON-SCREEN HELP"), show_help.clone());
     s.add_save_func(move || settings::set_bool("ShowHelpPrompts", show_help.borrow().get_state()));
 
     // enable filters (ForceDisableFilters)
@@ -838,7 +859,7 @@ fn open_ui_settings() {
     enable_filter
         .borrow_mut()
         .set_state(!settings::get_bool("ForceDisableFilters"));
-    s.add_with_label("ENABLE FILTERS", enable_filter.clone());
+    s.add_with_label(tr("ENABLE FILTERS"), enable_filter.clone());
     s.add_save_func(move || {
         let filter_is_enabled = !settings::get_bool("ForceDisableFilters");
         let state = enable_filter.borrow().get_state();
@@ -853,7 +874,7 @@ fn open_ui_settings() {
     disable_start
         .borrow_mut()
         .set_state(settings::get_bool("DisableKidStartMenu"));
-    s.add_with_label("DISABLE START MENU IN KID MODE", disable_start.clone());
+    s.add_with_label(tr("DISABLE START MENU IN KID MODE"), disable_start.clone());
     s.add_save_func(move || {
         settings::set_bool("DisableKidStartMenu", disable_start.borrow().get_state());
     });
@@ -866,7 +887,7 @@ fn open_ui_settings() {
 
 /// `openOtherSettings`.
 fn open_other_settings() {
-    let mut s = GuiSettings::new("OTHER SETTINGS");
+    let mut s = GuiSettings::new(tr("OTHER SETTINGS"));
     let flags = MenuFlagsRef::default();
 
     // maximum vram (Batocera, M15: 40 Mb at least)
@@ -874,13 +895,13 @@ fn open_other_settings() {
     max_vram
         .borrow_mut()
         .set_value(settings::get_int("MaxVRAM") as f32);
-    s.add_with_label("VRAM LIMIT", max_vram.clone());
+    s.add_with_label(tr("VRAM LIMIT"), max_vram.clone());
     s.add_save_func(move || {
         settings::set_int("MaxVRAM", math::round(max_vram.borrow().get_value()) as i32);
     });
 
     // power saver
-    let power_saver_list = OptionListComponent::<String>::new("POWER SAVER MODES", false);
+    let power_saver_list = OptionListComponent::<String>::new(tr("POWER SAVER MODES"), false);
     let modes = ["disabled", "default", "enhanced", "instant"];
     for it in modes {
         power_saver_list.borrow_mut().add(
@@ -889,7 +910,7 @@ fn open_other_settings() {
             settings::get_string("PowerSaverMode") == it,
         );
     }
-    s.add_with_label("POWER SAVER MODES", power_saver_list.clone());
+    s.add_with_label(tr("POWER SAVER MODES"), power_saver_list.clone());
     s.add_save_func(move || {
         let selected = power_saver_list.borrow().get_selected();
         if settings::get_string("PowerSaverMode") != "instant" && selected == "instant" {
@@ -902,7 +923,7 @@ fn open_other_settings() {
     });
 
     // gamelists
-    let gamelists_save_mode = OptionListComponent::<String>::new("SAVE METADATA", false);
+    let gamelists_save_mode = OptionListComponent::<String>::new(tr("SAVE METADATA"), false);
     let save_modes = ["on exit", "always", "never"];
 
     for it in save_modes {
@@ -912,7 +933,7 @@ fn open_other_settings() {
             settings::get_string("SaveGamelistsMode") == it,
         );
     }
-    s.add_with_label("SAVE METADATA", gamelists_save_mode.clone());
+    s.add_with_label(tr("SAVE METADATA"), gamelists_save_mode.clone());
     s.add_save_func(move || {
         settings::set_string(
             "SaveGamelistsMode",
@@ -924,7 +945,7 @@ fn open_other_settings() {
     parse_gamelists
         .borrow_mut()
         .set_state(settings::get_bool("ParseGamelistOnly"));
-    s.add_with_label("PARSE GAMESLISTS ONLY", parse_gamelists.clone());
+    s.add_with_label(tr("PARSE GAMESLISTS ONLY"), parse_gamelists.clone());
     s.add_save_func(move || {
         settings::set_bool("ParseGamelistOnly", parse_gamelists.borrow().get_state());
     });
@@ -933,14 +954,14 @@ fn open_other_settings() {
     async_file_io
         .borrow_mut()
         .set_state(settings::get_bool("AsyncFileIO"));
-    s.add_with_label("ASYNC FILE IO", async_file_io.clone());
+    s.add_with_label(tr("ASYNC FILE IO"), async_file_io.clone());
     s.add_save_func(move || settings::set_bool("AsyncFileIO", async_file_io.borrow().get_state()));
 
     let local_art = gui_component::make(SwitchComponent::new(false));
     local_art
         .borrow_mut()
         .set_state(settings::get_bool("LocalArt"));
-    s.add_with_label("SEARCH FOR LOCAL ART", local_art.clone());
+    s.add_with_label(tr("SEARCH FOR LOCAL ART"), local_art.clone());
     s.add_save_func(move || settings::set_bool("LocalArt", local_art.borrow().get_state()));
 
     // hidden files
@@ -948,7 +969,7 @@ fn open_other_settings() {
     hidden_files
         .borrow_mut()
         .set_state(settings::get_bool("ShowHiddenFiles"));
-    s.add_with_label("SHOW HIDDEN FILES", hidden_files.clone());
+    s.add_with_label(tr("SHOW HIDDEN FILES"), hidden_files.clone());
     s.add_save_func(move || {
         settings::set_bool("ShowHiddenFiles", hidden_files.borrow().get_state())
     });
@@ -960,7 +981,7 @@ fn open_other_settings() {
         omx_player
             .borrow_mut()
             .set_state(settings::get_bool("VideoOmxPlayer"));
-        s.add_with_label("USE OMX PLAYER (HW ACCELERATED)", omx_player.clone());
+        s.add_with_label(tr("USE OMX PLAYER (HW ACCELERATED)"), omx_player.clone());
         s.add_save_func(move || {
             // need to reload all views to re-create the right video components
             let mut need_reload = false;
@@ -983,7 +1004,7 @@ fn open_other_settings() {
         .borrow_mut()
         .set_state(settings::get_bool("BackgroundIndexing"));
     s.add_with_label(
-        "INDEX FILES DURING SCREENSAVER",
+        tr("INDEX FILES DURING SCREENSAVER"),
         background_indexing.clone(),
     );
     s.add_save_func(move || {
@@ -998,7 +1019,7 @@ fn open_other_settings() {
     framerate
         .borrow_mut()
         .set_state(settings::get_bool("DrawFramerate"));
-    s.add_with_label("SHOW FRAMERATE", framerate.clone());
+    s.add_with_label(tr("SHOW FRAMERATE"), framerate.clone());
     s.add_save_func(move || settings::set_bool("DrawFramerate", framerate.borrow().get_state()));
 
     add_batocera_other_settings(&mut s, &flags);
@@ -1010,12 +1031,12 @@ fn open_other_settings() {
 /// `openConfigInput`.
 fn open_config_input() {
     window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-        "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?",
-        "YES",
+        tr("ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"),
+        tr("YES"),
         Some(Rc::new(|| {
             window::push_gui(gui_component::make(GuiDetectDevice::new(false, None)));
         })),
-        "NO",
+        tr("NO"),
         None,
         "",
         None,
@@ -1084,9 +1105,9 @@ fn make_quit_handler(
         row.make_accept_input_handler(move || {
             window::push_gui(gui_component::make(GuiMsgBox::new_ex(
                 question,
-                "YES",
+                tr("YES"),
                 Some(Rc::new(fx)),
-                "NO",
+                tr("NO"),
                 None,
                 "",
                 None,
@@ -1099,7 +1120,7 @@ fn make_quit_handler(
 
 /// `openQuitMenu`.
 fn open_quit_menu() {
-    let mut s = GuiSettings::new("QUIT");
+    let mut s = GuiSettings::new(tr("QUIT"));
     add_quit_rows(&mut s);
     window::push_gui(gui_component::make(s));
 }
@@ -1111,26 +1132,31 @@ fn add_quit_rows(s: &mut GuiSettings) {
 
     let mut row = ComponentListRow::new();
     if ui_mode_controller::is_ui_mode_full() {
-        make_quit_handler(&mut row, confirm_quit, "REALLY RESTART?", restart_es_fx);
-        row.add_element(medium_text("RESTART EMULATIONSTATION"), true, true);
+        make_quit_handler(&mut row, confirm_quit, tr("REALLY RESTART?"), restart_es_fx);
+        row.add_element(medium_text(tr("RESTART EMULATIONSTATION")), true, true);
         s.add_row(&row);
 
         if settings::get_bool("ShowExit") {
             row.elements.clear();
-            make_quit_handler(&mut row, confirm_quit, "REALLY QUIT?", quit_es_fx);
-            row.add_element(medium_text("QUIT EMULATIONSTATION"), true, true);
+            make_quit_handler(&mut row, confirm_quit, tr("REALLY QUIT?"), quit_es_fx);
+            row.add_element(medium_text(tr("QUIT EMULATIONSTATION")), true, true);
             s.add_row(&row);
         }
     }
 
     row.elements.clear();
-    make_quit_handler(&mut row, confirm_quit, "REALLY RESTART?", reboot_sys_fx);
-    row.add_element(medium_text("RESTART SYSTEM"), true, true);
+    make_quit_handler(&mut row, confirm_quit, tr("REALLY RESTART?"), reboot_sys_fx);
+    row.add_element(medium_text(tr("RESTART SYSTEM")), true, true);
     s.add_row(&row);
 
     row.elements.clear();
-    make_quit_handler(&mut row, confirm_quit, "REALLY SHUTDOWN?", shutdown_sys_fx);
-    row.add_element(medium_text("SHUTDOWN SYSTEM"), true, true);
+    make_quit_handler(
+        &mut row,
+        confirm_quit,
+        tr("REALLY SHUTDOWN?"),
+        shutdown_sys_fx,
+    );
+    row.add_element(medium_text(tr("SHUTDOWN SYSTEM")), true, true);
     s.add_row(&row);
 
     add_fast_shutdown(s, confirm_quit);
@@ -1138,18 +1164,18 @@ fn add_quit_rows(s: &mut GuiSettings) {
 
 /// `openScreensaverOptions`.
 fn open_screensaver_options() {
-    window::push_gui(gui_component::make(GuiGeneralScreensaverOptions::new(
+    window::push_gui(gui_component::make(GuiGeneralScreensaverOptions::new(tr(
         "SCREENSAVER SETTINGS",
-    )));
+    ))));
 }
 
 /// `openCollectionSystemSettings`.
 fn open_collection_system_settings() {
     // Batocera: not while a background scraper or hasher changes games
     if menu_stubs::scraper_is_running() || hasher::is_running() {
-        window::push_gui(gui_component::make(GuiMsgBox::new(
+        window::push_gui(gui_component::make(GuiMsgBox::new(tr(
             "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING",
-        )));
+        ))));
         return;
     }
     window::push_gui(gui_component::make(GuiCollectionSystemsOptions::new()));
@@ -1211,13 +1237,13 @@ fn has_system_settings() -> bool {
 /// SYSTEM SETTINGS (MiSTer system menus): INFORMATION, then the entries
 /// of [`menu_stubs::MISTER_SYSTEM_ENTRIES`] that exist.
 fn open_system_settings() {
-    let mut s = GuiSettings::new("SYSTEM SETTINGS");
+    let mut s = GuiSettings::new(tr("SYSTEM SETTINGS"));
     if let Some(func) = menu_stubs::system_information() {
-        s.add_entry("INFORMATION", true, action(func), false, false);
+        s.add_entry(tr("INFORMATION"), true, action(func), false, false);
     }
     for (label, hook) in menu_stubs::MISTER_SYSTEM_ENTRIES {
         if let Some(func) = hook() {
-            s.add_entry(label, true, action(func), false, false);
+            s.add_entry(tr(label), true, action(func), false, false);
         }
     }
     window::push_gui(gui_component::make(s));
@@ -1243,15 +1269,15 @@ impl GuiUnlockUiMode {
     pub fn new() -> Self {
         let mut gui = Self {
             base: GuiComponentBase::new(),
-            menu: gui_component::make(MenuComponent::new("UNLOCK USER INTERFACE MODE")),
+            menu: gui_component::make(MenuComponent::new(tr("UNLOCK USER INTERFACE MODE"))),
         };
         let id = gui.base.id();
         {
             let mut menu = gui.menu.borrow_mut();
             let mut row = ComponentListRow::new();
-            row.add_element(medium_text("ENTER THE CODE NOW TO UNLOCK"), true, true);
+            row.add_element(medium_text(tr("ENTER THE CODE NOW TO UNLOCK")), true, true);
             menu.add_row(&row, false);
-            menu.add_button("BACK", "go back", move || window::remove_gui(id));
+            menu.add_button(tr("BACK"), "go back", move || window::remove_gui(id));
         }
         gui.base.add_child(gui.menu.clone());
         gui.set_size(
@@ -1310,7 +1336,7 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     } else {
         language
     };
-    let language_choice = OptionListComponent::<String>::new("LANGUAGE", false);
+    let language_choice = OptionListComponent::<String>::new(tr("LANGUAGE"), false);
     {
         let mut list = language_choice.borrow_mut();
         let mut found = false;
@@ -1324,7 +1350,7 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             list.add(&language, language.clone(), true);
         }
     }
-    s.add_with_label("LANGUAGE (REGION)", language_choice.clone());
+    s.add_with_label(tr("LANGUAGE (REGION)"), language_choice.clone());
     let f = flags.clone();
     s.add_save_func(move || {
         let selected = language_choice.borrow().get_selected();
@@ -1335,7 +1361,7 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     });
 
     s.add_option_list(
-        "GAME LAUNCH TRANSITION",
+        tr("GAME LAUNCH TRANSITION"),
         "",
         &[
             ("auto", "auto"),
@@ -1350,24 +1376,24 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         None,
     );
     s.add_switch(
-        "GAME MEDIAS DURING FAST SCROLLING",
+        tr("GAME MEDIAS DURING FAST SCROLLING"),
         "",
         "ScrollLoadMedias",
         true,
         None,
     );
-    s.add_switch("QUICK JUMP LETTER", "", "QuickJumpLetter", true, None);
+    s.add_switch(tr("QUICK JUMP LETTER"), "", "QuickJumpLetter", true, None);
     let f = flags.clone();
     s.add_switch(
-        "ACCESS GAME OPTIONS WITH NORTH BUTTON",
-        "Switches to short-press North for Savestates & long-press South button for Game Options",
+        tr("ACCESS GAME OPTIONS WITH NORTH BUTTON"),
+        tr("Switches to short-press North for Savestates & long-press South button for Game Options"),
         "GameOptionsAtNorth",
         true,
         Some(Rc::new(move || f.reload_all.set(true))),
     );
     s.add_switch(
-        "PRELOAD UI ELEMENTS ON BOOT",
-        "Reduces lag when entering gamelists from the system menu, increases boot time",
+        tr("PRELOAD UI ELEMENTS ON BOOT"),
+        tr("Reduces lag when entering gamelists from the system menu, increases boot time"),
         "PreloadUI",
         true,
         None,
@@ -1426,14 +1452,14 @@ const LANGUAGES: &[(&str, &str, &str)] = &[
 /// tools, D21, M14), user interface (M22) and optimizations (M17-M20),
 /// with the rows of later features.
 fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
-    s.add_group("VIDEO OPTIONS");
+    s.add_group(tr("VIDEO OPTIONS"));
 
     // VSync: applied by the renderer at startup; ES never saves `VSync`
     // (its `--vsync` option), so the value is kept under `SavedVSync`,
     // which the next start applies unless `--vsync` is given
     let f = flags.clone();
     s.add_switch(
-        "VSYNC",
+        tr("VSYNC"),
         "",
         "VSync",
         true,
@@ -1445,16 +1471,16 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
 
     // Antialiasing: GPU renderers only
     if has_gpu_renderer() {
-        let anti_aliasing = OptionListComponent::<i32>::new("ANTI-ALIASING (MSAA)", false);
+        let anti_aliasing = OptionListComponent::<i32>::new(tr("ANTI-ALIASING (MSAA)"), false);
         {
             let current = settings::get_int("AntiAliasing");
             let mut list = anti_aliasing.borrow_mut();
             let found = matches!(current, 0 | 2 | 4);
-            list.add("DISABLED", 0, current == 0 || !found);
+            list.add(tr("DISABLED"), 0, current == 0 || !found);
             list.add("2X", 2, current == 2);
             list.add("4X", 4, current == 4);
         }
-        s.add_with_label("ANTI-ALIASING (MSAA)", anti_aliasing.clone());
+        s.add_with_label(tr("ANTI-ALIASING (MSAA)"), anti_aliasing.clone());
         let f = flags.clone();
         s.add_save_func(move || {
             let selected = anti_aliasing.borrow().get_selected();
@@ -1467,7 +1493,7 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
 
     menu_stubs::video_options_rows(s, flags);
 
-    s.add_group("TOOLS");
+    s.add_group(tr("TOOLS"));
 
     // game at startup
     let boot_game = system_conf::get(file_data::STARTUP_GAME_PATH_KEY);
@@ -1479,7 +1505,7 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         );
         let id = s.id();
         s.add_with_description(
-            "STOP LAUNCHING THIS GAME AT STARTUP",
+            tr("STOP LAUNCHING THIS GAME AT STARTUP"),
             &label,
             None,
             Some(Rc::new(move || {
@@ -1496,7 +1522,7 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
 
     // log level
     s.add_option_list(
-        "LOG LEVEL",
+        tr("LOG LEVEL"),
         "",
         &[
             ("default", ""),
@@ -1511,40 +1537,40 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     );
 
     s.add_entry(
-        "UPDATE GAMELISTS",
+        tr("UPDATE GAMELISTS"),
         false,
         Some(Rc::new(|| update_game_lists(true))),
         false,
         false,
     );
     s.add_with_description(
-        "CLEAN GAMELISTS & REMOVE UNUSED MEDIA",
-        "Remove unused entries, and clean references to missing medias.",
+        tr("CLEAN GAMELISTS & REMOVE UNUSED MEDIA"),
+        tr("Remove unused entries, and clean references to missing medias."),
         None,
-        Some(Rc::new(|| confirm("ARE YOU SURE?", clean_gamelists))),
+        Some(Rc::new(|| confirm(tr("ARE YOU SURE?"), clean_gamelists))),
         false,
         false,
     );
     s.add_with_description(
-        "RESET GAMELISTS USAGE DATA",
-        "Reset values of GameTime, PlayCount and LastPlayed metadata.",
+        tr("RESET GAMELISTS USAGE DATA"),
+        tr("Reset values of GameTime, PlayCount and LastPlayed metadata."),
         None,
         Some(Rc::new(|| {
-            confirm("ARE YOU SURE?", reset_gamelists_usage_data);
+            confirm(tr("ARE YOU SURE?"), reset_gamelists_usage_data);
         })),
         false,
         false,
     );
     s.add_with_description(
-        "RESET FILE EXTENSIONS",
-        "Reset customized file extensions filters to default.",
+        tr("RESET FILE EXTENSIONS"),
+        tr("Reset customized file extensions filters to default."),
         None,
         Some(Rc::new(reset_file_extensions)),
         false,
         false,
     );
     s.add_entry(
-        "REDETECT ALL GAMES' LANG/REGION",
+        tr("REDETECT ALL GAMES' LANG/REGION"),
         false,
         Some(Rc::new(redetect_all_languages_and_regions)),
         false,
@@ -1552,7 +1578,7 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     );
     if let Some(func) = menu_stubs::find_achievement_games() {
         s.add_entry(
-            "FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS",
+            tr("FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS"),
             false,
             action(func),
             false,
@@ -1560,7 +1586,7 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         );
     }
     s.add_entry(
-        "CLEAR CACHES",
+        tr("CLEAR CACHES"),
         true,
         Some(Rc::new(clear_caches)),
         false,
@@ -1568,12 +1594,12 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     );
     menu_stubs::scripting_rows(s, flags);
 
-    s.add_group("USER INTERFACE");
+    s.add_group(tr("USER INTERFACE"));
 
     // MiSTer releases the framebuffer to the core instead
     if !crate::app::mister::framebuffer::is_mister() {
         s.add_switch(
-            "HIDE EMULATIONSTATION WHEN RUNNING A GAME",
+            tr("HIDE EMULATIONSTATION WHEN RUNNING A GAME"),
             "",
             "HideWindow",
             true,
@@ -1584,11 +1610,11 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     menu_stubs::screensaver_video_rows(s, flags);
     menu_stubs::save_states_rows(s, flags);
 
-    s.add_group("OPTIMIZATIONS");
+    s.add_group(tr("OPTIMIZATIONS"));
 
     s.add_switch(
-        "PRELOAD METADATA MEDIA ON BOOT",
-        "Reduces lag when scrolling through a fully scraped gamelist, increases boot time",
+        tr("PRELOAD METADATA MEDIA ON BOOT"),
+        tr("Reduces lag when scrolling through a fully scraped gamelist, increases boot time"),
         "PreloadMedias",
         true,
         None,
@@ -1596,10 +1622,10 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
 
     // directory depth to index
     let cur_depth = settings::get_int("IndexDirectoryDepth");
-    let dir_depth = OptionListComponent::<i32>::new("DIRECTORY DEPTH TO INDEX", false);
+    let dir_depth = OptionListComponent::<i32>::new(tr("DIRECTORY DEPTH TO INDEX"), false);
     {
         let mut list = dir_depth.borrow_mut();
-        list.add("UNLIMITED", 0, cur_depth <= 0);
+        list.add(tr("UNLIMITED"), 0, cur_depth <= 0);
         for i in 1..=10 {
             list.add(&i.to_string(), i, cur_depth == i);
         }
@@ -1608,8 +1634,8 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         }
     }
     s.add_with_description(
-        "DIRECTORY DEPTH TO INDEX",
-        "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files.",
+        tr("DIRECTORY DEPTH TO INDEX"),
+        tr("Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."),
         Some(dir_depth.clone()),
         None,
         false,
@@ -1624,12 +1650,24 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         }
     });
 
-    s.add_switch("THREADED LOADING", "", "ThreadedLoading", true, None);
-    s.add_switch("ASYNC IMAGE LOADING", "", "AsyncImages", true, None);
-    s.add_switch("OPTIMIZE IMAGES VRAM USE", "", "OptimizeVRAM", true, None);
-    s.add_switch("OPTIMIZE VIDEO VRAM USAGE", "", "OptimizeVideo", true, None);
+    s.add_switch(tr("THREADED LOADING"), "", "ThreadedLoading", true, None);
+    s.add_switch(tr("ASYNC IMAGE LOADING"), "", "AsyncImages", true, None);
     s.add_switch(
-        "USE FILESYSTEM CACHE",
+        tr("OPTIMIZE IMAGES VRAM USE"),
+        "",
+        "OptimizeVRAM",
+        true,
+        None,
+    );
+    s.add_switch(
+        tr("OPTIMIZE VIDEO VRAM USAGE"),
+        "",
+        "OptimizeVideo",
+        true,
+        None,
+    );
+    s.add_switch(
+        tr("USE FILESYSTEM CACHE"),
         "",
         "UseFileCache",
         true,
@@ -1675,9 +1713,9 @@ pub fn apply_log_level() {
 fn confirm(question: &str, func: fn()) {
     window::push_gui(gui_component::make(GuiMsgBox::new_ex(
         question,
-        "YES",
+        tr("YES"),
         Some(Rc::new(func)),
-        "NO",
+        tr("NO"),
         None,
         "",
         None,
@@ -1692,10 +1730,10 @@ fn confirm(question: &str, func: fn()) {
 pub fn update_game_lists(confirm_first: bool) {
     if menu_stubs::scraper_is_running() {
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-            "SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?",
-            "YES",
+            tr("SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?"),
+            tr("YES"),
             Some(Rc::new(menu_stubs::stop_scraper)),
-            "NO",
+            tr("NO"),
             None,
             "",
             None,
@@ -1705,10 +1743,10 @@ pub fn update_game_lists(confirm_first: bool) {
 
     if hasher::is_running() {
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-            "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?",
-            "YES",
+            tr("GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"),
+            tr("YES"),
             Some(Rc::new(hasher::stop)),
-            "NO",
+            tr("NO"),
             None,
             "",
             None,
@@ -1721,7 +1759,7 @@ pub fn update_game_lists(confirm_first: bool) {
         return;
     }
 
-    confirm("REALLY UPDATE GAMELISTS?", || {
+    confirm(tr("REALLY UPDATE GAMELISTS?"), || {
         scripting::fire_event("update-gamelists", &[]);
         ext::reload_all_games(true);
     });
@@ -1787,7 +1825,7 @@ fn redetect_all_languages_and_regions() {
     let count = system_data::system_vector().len();
     let ui = window::ui_thread();
     let loading = GuiLoading::<usize>::new(
-        "PLEASE WAIT",
+        tr("PLEASE WAIT"),
         move |_handler: &dyn GuiLoadingHandler| {
             let mut changed = 0;
             for i in 0..count {
@@ -1851,7 +1889,7 @@ fn delete_directory_files(path: &str) {
 pub fn add_startup_game_switch(s: &mut GuiSettings, game: &FileDataRef) {
     let switch = gui_component::make(SwitchComponent::new(false));
     switch.borrow_mut().set_state(game.is_startup_game());
-    s.add_with_label("LAUNCH THIS GAME AT STARTUP", switch.clone());
+    s.add_with_label(tr("LAUNCH THIS GAME AT STARTUP"), switch.clone());
     let game = game.clone();
     s.add_save_func(move || {
         let state = switch.borrow().get_state();
@@ -1867,7 +1905,7 @@ fn add_fast_shutdown(s: &mut GuiSettings, confirm_quit: bool) {
     let func: Rc<dyn Fn()> = if confirm_quit {
         Rc::new(|| {
             confirm(
-                "REALLY SHUTDOWN WITHOUT SAVING METADATA?",
+                tr("REALLY SHUTDOWN WITHOUT SAVING METADATA?"),
                 fast_shutdown_sys_fx,
             );
         })
@@ -1875,8 +1913,8 @@ fn add_fast_shutdown(s: &mut GuiSettings, confirm_quit: bool) {
         Rc::new(fast_shutdown_sys_fx)
     };
     s.add_with_description(
-        "FAST SHUTDOWN SYSTEM",
-        "Shutdown without saving metadata.",
+        tr("FAST SHUTDOWN SYSTEM"),
+        tr("Shutdown without saving metadata."),
         None,
         Some(func),
         false,
@@ -1897,14 +1935,14 @@ fn fast_shutdown_sys_fx() {
 /// closes): the quick entries (music, screensaver, manual), then the quit
 /// entries, centered on the screen.
 pub fn open_quick_access_menu() {
-    let mut s = GuiSettings::new("QUICK ACCESS");
+    let mut s = GuiSettings::new(tr("QUICK ACCESS"));
     s.set_close_button("select");
     let id = s.id();
 
-    s.add_group("QUICK ACCESS");
+    s.add_group(tr("QUICK ACCESS"));
     menu_stubs::quick_access_music_rows(&mut s, Rc::new(move || gui_settings::delete_gui(id)));
     s.add_entry(
-        "LAUNCH SCREENSAVER",
+        tr("LAUNCH SCREENSAVER"),
         false,
         Some(Rc::new(move || {
             gui_settings::delete_gui(id);
@@ -1915,7 +1953,7 @@ pub fn open_quick_access_menu() {
     );
     if let Some(func) = menu_stubs::user_manual() {
         s.add_entry(
-            "VIEW USER MANUAL",
+            tr("VIEW USER MANUAL"),
             false,
             Some(Rc::new(move || {
                 func();
@@ -1926,7 +1964,7 @@ pub fn open_quick_access_menu() {
         );
     }
 
-    s.add_group("QUIT");
+    s.add_group(tr("QUIT"));
     add_quit_rows(&mut s);
 
     let menu = s.menu().clone();

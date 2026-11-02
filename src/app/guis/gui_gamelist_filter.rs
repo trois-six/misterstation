@@ -22,6 +22,7 @@
 //! keys offered are those of every game system, and leaving the menu
 //! saves the collection's `.xcc` file.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -174,9 +175,9 @@ fn game_systems() -> Vec<SystemDataRef> {
 /// user tag after its icon.
 fn key_label(r#type: FilterIndexType, key: &str, all_keys: &BTreeMap<String, i32>) -> String {
     match key {
-        "UNKNOWN" => return "Unknown".to_owned(),
-        "TRUE" => return "YES".to_owned(),
-        "FALSE" => return "NO".to_owned(),
+        "UNKNOWN" => return tr("Unknown").to_owned(),
+        "TRUE" => return tr("YES").to_owned(),
+        "FALSE" => return tr("NO").to_owned(),
         _ => {}
     }
 
@@ -235,7 +236,7 @@ impl GuiGamelistFilter {
             .get_index()
             .borrow_mut()
             .ensure_extended_index(system.get_root_folder());
-        Self::build("FILTER GAMELIST BY", Target::System(system.clone()))
+        Self::build(tr("FILTER GAMELIST BY"), Target::System(system.clone()))
     }
 
     /// `GuiGamelistFilter(window, filterIndex)` (Batocera): edits the
@@ -253,7 +254,7 @@ impl GuiGamelistFilter {
         // selected are accepted (`setFilter` drops unknown keys)
         filter.borrow_mut().index_mut().import_index(&keys);
         Self::build(
-            "EDIT DYNAMIC COLLECTION FILTERS",
+            tr("EDIT DYNAMIC COLLECTION FILTERS"),
             Target::Collection { filter, keys },
         )
     }
@@ -292,7 +293,7 @@ impl GuiGamelistFilter {
             let mut row = ComponentListRow::new();
             row.add_element(
                 gui_component::make(TextComponent::with_text(
-                    "RESET ALL FILTERS",
+                    tr("RESET ALL FILTERS"),
                     Font::get(font_size_medium() as i32, Font::get_default_path()),
                     0x777777FF,
                     Alignment::Left,
@@ -313,7 +314,7 @@ impl GuiGamelistFilter {
         let state = self.state.clone();
         self.menu
             .borrow_mut()
-            .add_button("BACK", "back", move || state.apply_filters());
+            .add_button(tr("BACK"), "back", move || state.apply_filters());
 
         let menu_size = self.menu.borrow().get_size();
         self.menu.borrow_mut().set_position(
@@ -332,7 +333,7 @@ impl GuiGamelistFilter {
         let mut row = ComponentListRow::new();
 
         let lbl = gui_component::make(TextComponent::with_text(
-            "FIND GAMES",
+            tr("FIND GAMES"),
             font.clone(),
             color,
             Alignment::Left,
@@ -373,7 +374,7 @@ impl GuiGamelistFilter {
         row.make_accept_input_handler(move || {
             let value = current.borrow().get_value();
             window::push_gui(gui_component::make(GuiTextEditPopup::new(
-                "FIND GAMES",
+                tr("FIND GAMES"),
                 &value,
                 update_val.clone(),
                 false,
@@ -390,7 +391,7 @@ impl GuiGamelistFilter {
             return;
         };
 
-        let systems = OptionListComponent::<String>::new("SYSTEMS", true);
+        let systems = OptionListComponent::<String>::new(tr("SYSTEMS"), true);
         {
             let filter = filter.borrow();
             let mut list = systems.borrow_mut();
@@ -406,7 +407,7 @@ impl GuiGamelistFilter {
 
         self.menu
             .borrow_mut()
-            .add_with_label("SYSTEMS", systems.clone(), false, true);
+            .add_with_label(tr("SYSTEMS"), systems.clone(), false, true);
         *self.state.system_filter.borrow_mut() = Some(systems);
     }
 

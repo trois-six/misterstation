@@ -27,6 +27,7 @@
 //!   a random system when that collection is off or on a long press;
 //! * the focused system's media folders are listed in the background.
 
+use crate::core::locale::{self, tr};
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -134,10 +135,10 @@ impl SystemGroup {
     /// The side bar's title.
     fn title(self) -> &'static str {
         match self {
-            Self::Letter => "GO TO LETTER",
-            Self::Manufacturer => "GO TO MANUFACTURER",
-            Self::Hardware => "GO TO HARDWARE",
-            Self::Decade => "GO TO DECADE",
+            Self::Letter => tr("GO TO LETTER"),
+            Self::Manufacturer => tr("GO TO MANUFACTURER"),
+            Self::Hardware => tr("GO TO HARDWARE"),
+            Self::Decade => tr("GO TO DECADE"),
         }
     }
 
@@ -277,7 +278,7 @@ impl SystemView {
             list: IList::new(&LIST_SCROLL_STYLE_SLOW, ListLoopType::AlwaysLoop),
             carousel: SystemViewCarousel::default(),
             system_info: gui_component::make(TextComponent::with_text(
-                "SYSTEM INFO",
+                tr("SYSTEM INFO"),
                 Font::get(font_size_small() as i32, Font::get_default_path()),
                 0x33333300,
                 Alignment::Center,
@@ -429,9 +430,9 @@ impl SystemView {
             // Something is wrong, there is not a single system to show, check if UI mode is not full
             if !ui_mode_controller::is_ui_mode_full() {
                 settings::set_string("UIMode", "Full");
-                window::push_gui(gui_component::make(GuiMsgBox::new(
+                window::push_gui(gui_component::make(GuiMsgBox::new(tr(
                     "The selected UI mode has nothing to show,\n returning to UI mode: FULL",
-                )));
+                ))));
             }
         }
     }
@@ -580,8 +581,12 @@ impl SystemView {
                 vc.go_to_game_list(&all);
             });
         });
-        let popup =
-            gui_component::make(GuiTextEditPopup::new("QUICK SEARCH", "", update_val, false));
+        let popup = gui_component::make(GuiTextEditPopup::new(
+            tr("QUICK SEARCH"),
+            "",
+            update_val,
+            false,
+        ));
         // the window tells the GUIs below (this view) that it is covered:
         // after this input
         window::defer(move || window::push_gui(popup));
@@ -705,11 +710,15 @@ impl SystemView {
     /// The text of the system info bar, set at the end of its fade-out.
     fn set_info_text(&mut self, game_count: u32) {
         let text = if !self.get_selected().is_game_system() {
-            "CONFIGURATION".to_owned()
+            tr("CONFIGURATION").to_owned()
         } else {
-            format!(
-                "{game_count} GAME{} AVAILABLE",
-                if game_count == 1 { "" } else { "S" }
+            locale::fmt(
+                locale::ngettext(
+                    "{} GAME AVAILABLE",
+                    "{} GAMES AVAILABLE",
+                    u64::from(game_count),
+                ),
+                &[&game_count],
             )
         };
 

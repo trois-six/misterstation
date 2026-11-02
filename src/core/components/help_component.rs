@@ -10,6 +10,7 @@ use super::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
+use crate::core::locale::tr;
 use crate::core::math::{self, Transform, Vec2i, Vec3};
 use crate::core::resources::font::Alignment;
 use crate::core::resources::resource_manager;
@@ -130,8 +131,10 @@ impl HelpComponent {
                 icon.set_resize(0.0, height);
             }
 
+            // Batocera (T2): the prompts are translated (ES's actions are
+            // the catalog keys)
             let lbl = gui_component::make(TextComponent::with_text(
-                &string_util::to_upper(action),
+                &string_util::to_upper(tr(action)),
                 font.clone(),
                 self.style.text_color,
                 Alignment::Left,

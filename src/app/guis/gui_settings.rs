@@ -40,6 +40,7 @@
 //! (`SystemConf`); the port's system-level keys live in `es_settings.cfg`
 //! too (feature A1, [`system_conf`]).
 
+use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
@@ -319,7 +320,7 @@ impl GuiSettings {
             let on_finalize = gui.on_finalize.clone();
             gui.menu
                 .borrow_mut()
-                .add_button("BACK", "go back", move || close_gui(id, &on_finalize));
+                .add_button(tr("BACK"), "go back", move || close_gui(id, &on_finalize));
         }
 
         gui.set_size(

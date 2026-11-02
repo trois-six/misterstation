@@ -20,6 +20,7 @@
 //! search stops, waiting agent questions are answered "canceled"). Results
 //! (paired, connected, failures) are toasts.
 
+use crate::core::locale::tr;
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -205,23 +206,23 @@ impl BtSession {
         match &req.kind {
             AgentRequestKind::Confirmation(passkey) => Some(live::ask(
                 &format!("PAIR WITH '{device}'?\nCHECK THAT IT SHOWS {passkey:06}."),
-                "YES",
+                tr("YES"),
                 accept,
-                "NO",
+                tr("NO"),
                 reject,
             )),
             AgentRequestKind::Authorization => Some(live::ask(
                 &format!("ACCEPT THE PAIRING OF '{device}'?"),
-                "YES",
+                tr("YES"),
                 accept,
-                "NO",
+                tr("NO"),
                 reject,
             )),
             AgentRequestKind::AuthorizeService(uuid) => Some(live::ask(
                 &format!("ALLOW '{device}' TO USE THE SERVICE {uuid}?"),
-                "YES",
+                tr("YES"),
                 accept,
-                "NO",
+                tr("NO"),
                 reject,
             )),
             AgentRequestKind::PinCode => live::edit_text(
@@ -232,7 +233,7 @@ impl BtSession {
                     {
                         answer(AgentAnswer::PinCode(pin.to_owned()));
                     } else {
-                        live::message("INVALID PIN CODE: 1 TO 16 CHARACTERS");
+                        live::message(tr("INVALID PIN CODE: 1 TO 16 CHARACTERS"));
                         answer(AgentAnswer::Reject);
                     }
                 }),
@@ -243,7 +244,7 @@ impl BtSession {
                 Rc::new(move |text: &str| match text.trim().parse::<u32>() {
                     Ok(passkey) if passkey <= 999_999 => answer(AgentAnswer::Passkey(passkey)),
                     _ => {
-                        live::message("INVALID PASSKEY: 6 DIGITS");
+                        live::message(tr("INVALID PASSKEY: 6 DIGITS"));
                         answer(AgentAnswer::Reject);
                     }
                 }),
@@ -376,7 +377,7 @@ pub(crate) fn open_with(backend: Backend) {
     let session = BtSession::start(&backend);
     let s = session.clone();
     push(LiveMenu::with_button(
-        "BLUETOOTH",
+        tr("BLUETOOTH"),
         BluetoothScreen {
             session,
             backend: Rc::new(backend),
@@ -417,59 +418,64 @@ impl Screen for BluetoothScreen {
         let session = &self.session;
 
         if self.session.link.is_none() {
-            b.info("status", "STATUS", "UNAVAILABLE");
+            b.info("status", tr("STATUS"), tr("UNAVAILABLE"));
             return;
         }
         match &state.service {
             _ if !session.received.get() => {
-                b.info("status", "STATUS", "PLEASE WAIT...");
+                b.info("status", tr("STATUS"), tr("PLEASE WAIT..."));
                 return;
             }
             Service::Connecting => {
-                b.info("status", "STATUS", "PLEASE WAIT...");
+                b.info("status", tr("STATUS"), tr("PLEASE WAIT..."));
                 return;
             }
             Service::NotRunning => {
-                b.info("status", "STATUS", "SERVICE NOT RUNNING");
+                b.info("status", tr("STATUS"), tr("SERVICE NOT RUNNING"));
                 return;
             }
             Service::Failed(e) => {
                 log::warn!("MiSTer: Bluetooth unavailable: {e}");
-                b.info("status", "STATUS", "UNAVAILABLE");
+                b.info("status", tr("STATUS"), tr("UNAVAILABLE"));
                 return;
             }
             Service::Running => {}
         }
 
         let Some(adapter) = state.adapter().cloned() else {
-            b.info("adapter", "BLUETOOTH ADAPTER", "NONE");
+            b.info("adapter", tr("BLUETOOTH ADAPTER"), tr("NONE"));
             let roots = self.backend.roots.clone();
             b.entry(
                 "usb-reset",
-                "RESET THE USB BLUETOOTH ADAPTER",
+                tr("RESET THE USB BLUETOOTH ADAPTER"),
                 false,
                 Some(Rc::new(move || reset_usb_adapter(&roots))),
             );
             return;
         };
 
-        b.group("SETTINGS");
+        b.group(tr("SETTINGS"));
         let s = session.clone();
-        b.switch("power", "ENABLE BLUETOOTH", adapter.powered, move |on| {
-            s.send(Command::SetPowered(on));
-        });
+        b.switch(
+            "power",
+            tr("ENABLE BLUETOOTH"),
+            adapter.powered,
+            move |on| {
+                s.send(Command::SetPowered(on));
+            },
+        );
         if adapter.powered {
             let (s, backend) = (session.clone(), self.backend.clone());
             b.switch(
                 "auto-pair",
-                "PAIR BLUETOOTH PADS AUTOMATICALLY",
+                tr("PAIR BLUETOOTH PADS AUTOMATICALLY"),
                 state.auto_pair,
                 move |on| {
                     if on {
                         if (backend.reset_before_pair)() {
                             s.send(Command::ResetController);
                         }
-                        live::toast("PUT YOUR PAD IN PAIRING MODE");
+                        live::toast(tr("PUT YOUR PAD IN PAIRING MODE"));
                     }
                     s.send(Command::AutoPair {
                         on,
@@ -478,20 +484,25 @@ impl Screen for BluetoothScreen {
                 },
             );
             let s = session.clone();
-            b.switch("scan", "SEARCH FOR DEVICES", state.scanning, move |on| {
-                s.send(if on {
-                    Command::StartDiscovery
-                } else {
-                    Command::StopDiscovery
-                });
-            });
+            b.switch(
+                "scan",
+                tr("SEARCH FOR DEVICES"),
+                state.scanning,
+                move |on| {
+                    s.send(if on {
+                        Command::StartDiscovery
+                    } else {
+                        Command::StopDiscovery
+                    });
+                },
+            );
         }
 
-        b.group("PAIRED DEVICES");
+        b.group(tr("PAIRED DEVICES"));
         let mut paired: Vec<&Device> = state.paired().collect();
         paired.sort_by_key(|d| d.label().to_lowercase());
         if paired.is_empty() {
-            b.entry("no-paired", "NO PAIRED DEVICES", false, None);
+            b.entry("no-paired", tr("NO PAIRED DEVICES"), false, None);
         }
         for d in &paired {
             let (s, path) = (session.clone(), d.path.clone());
@@ -504,7 +515,7 @@ impl Screen for BluetoothScreen {
         }
 
         if adapter.powered && state.scanning {
-            b.group("DEVICES IN RANGE");
+            b.group(tr("DEVICES IN RANGE"));
             let mut found: Vec<&Device> = state
                 .devices
                 .iter()
@@ -512,7 +523,7 @@ impl Screen for BluetoothScreen {
                 .collect();
             found.sort_by_key(|d| std::cmp::Reverse(d.rssi.unwrap_or(i16::MIN)));
             if found.is_empty() {
-                b.entry("searching", "SEARCHING...", false, None);
+                b.entry("searching", tr("SEARCHING..."), false, None);
             }
             for d in found {
                 let (s, path, name) = (session.clone(), d.path.clone(), d.label().to_owned());
@@ -528,16 +539,16 @@ impl Screen for BluetoothScreen {
             }
         }
 
-        b.group("TOOLS");
+        b.group(tr("TOOLS"));
         if state.devices.iter().any(|d| d.paired || d.trusted) {
             let s = session.clone();
             b.entry(
                 "forget-all",
-                "FORGET ALL DEVICES",
+                tr("FORGET ALL DEVICES"),
                 false,
                 Some(Rc::new(move || {
                     let s = s.clone();
-                    live::confirm("FORGET EVERY PAIRED BLUETOOTH DEVICE?", move || {
+                    live::confirm(tr("FORGET EVERY PAIRED BLUETOOTH DEVICE?"), move || {
                         s.send(Command::RemoveAll);
                     });
                 })),
@@ -546,7 +557,7 @@ impl Screen for BluetoothScreen {
         let s = session.clone();
         b.entry(
             "reset",
-            "RESET THE BLUETOOTH ADAPTER",
+            tr("RESET THE BLUETOOTH ADAPTER"),
             false,
             Some(Rc::new(move || s.send(Command::ResetController))),
         );
@@ -557,11 +568,11 @@ impl Screen for BluetoothScreen {
 fn reset_usb_adapter(roots: &Roots) {
     let roots = roots.clone();
     push(GuiLoading::new(
-        "PLEASE WAIT",
+        tr("PLEASE WAIT"),
         move |_| bluetooth::reset_usb_adapter(&roots, "hci0").map_err(|e| e.to_string()),
         Some(Box::new(|result: Result<usize, String>| match result {
-            Ok(0) => live::message("NO USB BLUETOOTH ADAPTER FOUND"),
-            Ok(_) => live::toast("USB BLUETOOTH ADAPTER RESET"),
+            Ok(0) => live::message(tr("NO USB BLUETOOTH ADAPTER FOUND")),
+            Ok(_) => live::toast(tr("USB BLUETOOTH ADAPTER RESET")),
             Err(e) => live::message(&format!("THE ADAPTER COULD NOT BE RESET:\n{e}")),
         })),
     ));
@@ -574,7 +585,7 @@ fn reset_usb_adapter(roots: &Roots) {
 /// Opens DEVICE OPTIONS for the device at `path`.
 fn open_device(session: &Rc<BtSession>, path: &str) {
     push(LiveMenu::new(
-        "DEVICE OPTIONS",
+        tr("DEVICE OPTIONS"),
         DeviceScreen {
             session: session.clone(),
             path: path.to_owned(),
@@ -609,14 +620,14 @@ impl Screen for DeviceScreen {
             return;
         };
         b.settings().set_subtitle(d.label());
-        b.info("address", "ADDRESS", &d.address);
-        b.info("status", "STATUS", &device_status(&d));
+        b.info("address", tr("ADDRESS"), &d.address);
+        b.info("status", tr("STATUS"), &device_status(&d));
         if let Some(battery) = d.battery {
-            b.info("battery", "BATTERY", &format!("{battery} %"));
+            b.info("battery", tr("BATTERY"), &format!("{battery} %"));
         }
         let (s, path) = (self.session.clone(), d.path.clone());
         if d.paired {
-            b.switch("trusted", "TRUSTED", d.trusted, move |on| {
+            b.switch("trusted", tr("TRUSTED"), d.trusted, move |on| {
                 s.send(Command::SetTrusted(path.clone(), on));
             });
         }
@@ -624,7 +635,7 @@ impl Screen for DeviceScreen {
         if d.connected {
             b.entry(
                 "connection",
-                "DISCONNECT",
+                tr("DISCONNECT"),
                 false,
                 Some(Rc::new(move || s.send(Command::Disconnect(path.clone())))),
             );
@@ -632,7 +643,7 @@ impl Screen for DeviceScreen {
             let paired = d.paired;
             b.entry(
                 "connection",
-                "CONNECT",
+                tr("CONNECT"),
                 false,
                 Some(Rc::new(move || {
                     s.send(if paired {
@@ -647,7 +658,7 @@ impl Screen for DeviceScreen {
             let (s, path, name) = (self.session.clone(), d.path.clone(), d.label().to_owned());
             b.entry(
                 "forget",
-                "FORGET THIS DEVICE",
+                tr("FORGET THIS DEVICE"),
                 false,
                 Some(Rc::new(move || {
                     let (s, path) = (s.clone(), path.clone());

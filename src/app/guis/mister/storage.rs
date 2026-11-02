@@ -22,6 +22,7 @@
 //! thread (64 KiB stack) and one descriptor on `/proc/self/mounts`, a
 //! re-read (1 to 2 KB, RAM) and one `statvfs` per drive per mount change.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -177,7 +178,7 @@ pub fn open_with(backend: Arc<dyn StorageBackend>) {
     let load = backend.clone();
     let b = backend.clone();
     let screen = Loaded::open(
-        "STORAGE",
+        tr("STORAGE"),
         move || StorageState {
             drives: load.drives(),
             main: load.main_storage(),
@@ -286,11 +287,11 @@ fn build_storage(
     });
     s.add_save_func(stop_watch);
 
-    s.add_group("MISTER STORAGE");
+    s.add_group(tr("MISTER STORAGE"));
     system_screen::add_info(
         s,
-        "STORAGE",
-        "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES",
+        tr("STORAGE"),
+        tr("WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"),
         &to_upper(state.main.label()),
     );
     match state.main.switch_target() {
@@ -301,14 +302,14 @@ fn build_storage(
             };
             let backend = backend.clone();
             let screen = screen.clone();
-            system_screen::add_action(s, label, "MISTER RESTARTS TO USE IT", "", move || {
+            system_screen::add_action(s, label, tr("MISTER RESTARTS TO USE IT"), "", move || {
                 switch_storage(&backend, &screen, target);
             });
         }
-        None => system_screen::add_info(s, "SWITCH TO USB", "NO USB DRIVE FOUND", ""),
+        None => system_screen::add_info(s, tr("SWITCH TO USB"), tr("NO USB DRIVE FOUND"), ""),
     }
 
-    s.add_group("DRIVES");
+    s.add_group(tr("DRIVES"));
     for drive in &state.drives {
         let label = drive_label(drive);
         let text = drive_text(drive);
@@ -317,7 +318,7 @@ fn build_storage(
             let screen = screen.clone();
             let mount_point = drive.mount_point.clone();
             let name = label.clone();
-            system_screen::add_action(s, &label, &text, "EJECT", move || {
+            system_screen::add_action(s, &label, &text, tr("EJECT"), move || {
                 eject(&backend, &screen, &mount_point, &name);
             });
         } else {
@@ -325,9 +326,11 @@ fn build_storage(
         }
     }
 
-    s.add_group("NETWORK");
+    s.add_group(tr("NETWORK"));
     let backend = backend.clone();
-    s.add_sub_menu("NETWORK SHARES", move || open_shares_with(backend.clone()));
+    s.add_sub_menu(tr("NETWORK SHARES"), move || {
+        open_shares_with(backend.clone())
+    });
 }
 
 fn eject(backend: &Arc<dyn StorageBackend>, screen: &StorageScreen, mount_point: &str, name: &str) {
@@ -335,7 +338,7 @@ fn eject(backend: &Arc<dyn StorageBackend>, screen: &StorageScreen, mount_point:
     let screen = screen.clone();
     let mount_point = mount_point.to_owned();
     let name = name.to_owned();
-    system_screen::confirm(&format!("EJECT {name}?"), "YES", "NO", move || {
+    system_screen::confirm(&format!("EJECT {name}?"), tr("YES"), tr("NO"), move || {
         let backend = backend.clone();
         let mount_point = mount_point.clone();
         let name = name.clone();
@@ -369,11 +372,11 @@ fn switch_storage(
     };
     let backend = backend.clone();
     let screen = screen.clone();
-    system_screen::confirm(warning, "YES", "NO", move || {
+    system_screen::confirm(warning, tr("YES"), tr("NO"), move || {
         let backend = backend.clone();
         let b = backend.clone();
         screen.act(
-            "CHANGING THE STORAGE...",
+            tr("CHANGING THE STORAGE..."),
             move || b.set_main_storage(target),
             move |r| match r {
                 Ok(()) => offer_restart(&backend),
@@ -388,13 +391,13 @@ fn switch_storage(
 fn offer_restart(backend: &Arc<dyn StorageBackend>) {
     let backend = backend.clone();
     system_screen::confirm(
-        "THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\nRESTART NOW?",
-        "RESTART",
-        "LATER",
+        tr("THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\nRESTART NOW?"),
+        tr("RESTART"),
+        tr("LATER"),
         move || {
             let backend = backend.clone();
             system_screen::busy(
-                "RESTARTING...",
+                tr("RESTARTING..."),
                 move || backend.restart(),
                 |r| {
                     if let Err(e) = r {
@@ -463,7 +466,7 @@ pub fn open_shares_with(backend: Arc<dyn StorageBackend>) {
     let load = backend.clone();
     let pending = Rc::new(RefCell::new(Pending::default()));
     Loaded::open(
-        "NETWORK SHARES",
+        tr("NETWORK SHARES"),
         move || load.shares(),
         move |s, state, screen| build_shares(s, &backend, &pending, state, screen),
     );
@@ -495,7 +498,7 @@ fn build_shares(
     let config = pending.borrow().config.clone().unwrap_or_default();
     let running = RUNNING.with(|r| r.borrow().as_ref().map(|r| r.mount));
 
-    s.add_group("STATUS");
+    s.add_group(tr("STATUS"));
     let status = match running {
         Some(true) => "MOUNTING...",
         Some(false) => "UNMOUNTING...",
@@ -503,21 +506,21 @@ fn build_shares(
         None if state.mounted => "MOUNTED",
         None => "NOT MOUNTED",
     };
-    system_screen::add_info(s, "STATUS", "", status);
+    system_screen::add_info(s, tr("STATUS"), "", status);
     if !state.status.kernel_support {
-        system_screen::add_info(s, "CIFS", "NOT SUPPORTED BY THE KERNEL", "");
+        system_screen::add_info(s, tr("CIFS"), tr("NOT SUPPORTED BY THE KERNEL"), "");
     }
     for m in &state.status.mounts {
         system_screen::add_info(s, &m.target, &m.source, "");
     }
 
     if running.is_none() && config.is_configured() {
-        s.add_group("ACTIONS");
+        s.add_group(tr("ACTIONS"));
         {
             let backend = backend.clone();
             let pending = pending.clone();
             let screen = screen.clone();
-            system_screen::add_action(s, "MOUNT NOW", "", "", move || {
+            system_screen::add_action(s, tr("MOUNT NOW"), "", "", move || {
                 start_job(&backend, &pending, &screen, true);
             });
         }
@@ -525,19 +528,19 @@ fn build_shares(
             let backend = backend.clone();
             let pending = pending.clone();
             let screen = screen.clone();
-            system_screen::add_action(s, "UNMOUNT", "", "", move || {
+            system_screen::add_action(s, tr("UNMOUNT"), "", "", move || {
                 start_job(&backend, &pending, &screen, false);
             });
         }
     }
 
-    s.add_group("SETTINGS");
+    s.add_group(tr("SETTINGS"));
     let file = if state.status.ini_found {
         "SCRIPTS/CIFS_MOUNT.INI"
     } else {
         "SCRIPTS/CIFS_MOUNT.INI, CREATED ON SAVE"
     };
-    system_screen::add_info(s, "SETTINGS FILE", file, "");
+    system_screen::add_info(s, tr("SETTINGS FILE"), file, "");
     for (label, key) in TEXT_KEYS {
         let value = config.get(key);
         let shown = if key == "PASSWORD" && !value.is_empty() {
@@ -596,7 +599,7 @@ fn build_shares(
             let backend = backend.clone();
             let p = pending.clone();
             system_screen::busy(
-                "SAVING...",
+                tr("SAVING..."),
                 move || backend.save_shares(&config).map(|()| config),
                 move |r| match r {
                     Ok(config) => p.borrow_mut().loaded = Some(config),
@@ -653,7 +656,7 @@ fn start_job(
         pending.borrow_mut().loaded = Some(config.clone());
     }
     let card = window::create_async_notification_component(false);
-    card.update_title("NETWORK SHARES");
+    card.update_title(tr("NETWORK SHARES"));
     card.update_text(
         if mount {
             "MOUNTING..."
@@ -713,10 +716,10 @@ fn on_job_done() {
     running.card.close();
     match (result, running.mount) {
         (Ok(report), true) if report.ok => {
-            system_screen::toast("NETWORK SHARES MOUNTED");
+            system_screen::toast(tr("NETWORK SHARES MOUNTED"));
         }
         (Ok(report), false) if report.failed.is_empty() => {
-            system_screen::toast("NETWORK SHARES UNMOUNTED");
+            system_screen::toast(tr("NETWORK SHARES UNMOUNTED"));
         }
         (Ok(report), mount) => {
             let failed: Vec<String> = report

@@ -13,6 +13,7 @@
 //! ES's popup (see `set_use_keyboard`) so that the ES characterization
 //! tests of the callers keep driving ES's layout.
 
+use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -75,7 +76,7 @@ impl GuiTextEditPopup {
     /// `GuiTextEditPopup(window, title, initValue, okCallback, multiLine)`
     /// with ES's default accept button text, "OK".
     pub fn new(title: &str, init_value: &str, ok_callback: OkCallback, multi_line: bool) -> Self {
-        Self::new_ex(title, init_value, ok_callback, multi_line, "OK")
+        Self::new_ex(title, init_value, ok_callback, multi_line, tr("OK"))
     }
 
     /// `GuiTextEditPopup(window, title, initValue, okCallback, multiLine,
@@ -206,7 +207,7 @@ impl EsTextEditPopup {
     /// `GuiTextEditPopup(window, title, initValue, okCallback, multiLine)`
     /// with ES's default accept button text, "OK".
     pub fn new(title: &str, init_value: &str, ok_callback: OkCallback, multi_line: bool) -> Self {
-        Self::new_ex(title, init_value, ok_callback, multi_line, "OK")
+        Self::new_ex(title, init_value, ok_callback, multi_line, tr("OK"))
     }
 
     /// `GuiTextEditPopup(window, title, initValue, okCallback, multiLine,
@@ -256,7 +257,7 @@ impl EsTextEditPopup {
                 })),
             )),
             gui_component::make(ButtonComponent::new(
-                "CANCEL",
+                tr("CANCEL"),
                 "discard changes",
                 Some(Rc::new(move || window::remove_gui(id))),
             )),

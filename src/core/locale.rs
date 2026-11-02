@@ -417,7 +417,9 @@ fn tokenize(s: &str) -> Option<Vec<Token>> {
             continue;
         }
         if c.is_ascii_digit() {
-            let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+            let end = rest
+                .find(|c: char| !c.is_ascii_digit())
+                .unwrap_or(rest.len());
             tokens.push(Token::Num(rest[..end].parse().ok()?));
             rest = &rest[end..];
             continue;
@@ -599,8 +601,7 @@ fn catalog_path(language: &str) -> Option<String> {
         names.push(short);
     }
     names.into_iter().find_map(|name| {
-        let path =
-            resource_manager::get_resource_path(&format!(":/locale/{name}/{CATALOG_FILE}"));
+        let path = resource_manager::get_resource_path(&format!(":/locale/{name}/{CATALOG_FILE}"));
         file_system_util::exists(&path).then_some(path)
     })
 }
@@ -614,7 +615,9 @@ pub fn set_language(language: &str) -> bool {
         current::set(None, false);
         return false;
     }
-    let mut loaded = LOADED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut loaded = LOADED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let catalog = match loaded.iter().find(|(l, _)| l == language) {
         Some(&(_, catalog)) => catalog,
         None => {

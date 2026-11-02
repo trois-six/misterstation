@@ -17,6 +17,7 @@
 //! one menu row per entry. Rows are laid out once per folder, and only the
 //! visible ones are drawn.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
@@ -207,7 +208,7 @@ impl GuiFileBrowser {
         let base = GuiComponentBase::new();
         let id = base.id();
         let menu = gui_component::make(MenuComponent::new(if title.is_empty() {
-            "FILE BROWSER"
+            tr("FILE BROWSER")
         } else {
             title
         }));
@@ -230,16 +231,18 @@ impl GuiFileBrowser {
         if has_callback {
             // Batocera bug fixed: the RESET button's help said "back"
             let state = Rc::downgrade(&gui.state);
-            gui.menu.borrow_mut().add_button("RESET", "reset", move || {
-                if let Some(state) = state.upgrade() {
-                    on_ok(&state, "");
-                }
-            });
+            gui.menu
+                .borrow_mut()
+                .add_button(tr("RESET"), "reset", move || {
+                    if let Some(state) = state.upgrade() {
+                        on_ok(&state, "");
+                    }
+                });
         }
 
         gui.menu
             .borrow_mut()
-            .add_button("BACK", "back", move || window::remove_gui(id));
+            .add_button(tr("BACK"), "back", move || window::remove_gui(id));
 
         let start = if start_path.is_empty() || !file_system_util::is_directory(start_path) {
             let mut current = settings::get_string_or(LAST_FOLDER, "");

@@ -56,6 +56,7 @@ use crate::app::system_data::{
 };
 use crate::app::views::ui_mode_controller;
 use crate::core::backend::EventSource;
+use crate::core::locale::{self, tr};
 use crate::core::utils::{file_system_util, string_util, time_util};
 use crate::core::{
     gui_component, input_manager, mame_names, platform, scripting, settings, system_conf, window,
@@ -1262,8 +1263,9 @@ impl FileData {
         if (200..=300).contains(&exit_code) {
             let message = get_message_from_exit_code(exit_code, LAUNCH_TEMP_DIR);
             window::push_gui(gui_component::make(
-                crate::core::guis::gui_msg_box::GuiMsgBox::new(&format!(
-                    "AN ERROR OCCURRED:\n{message}"
+                crate::core::guis::gui_msg_box::GuiMsgBox::new(&locale::fmt(
+                    tr("AN ERROR OCCURRED:\n{}"),
+                    &[&message],
                 )),
             ));
         }
@@ -1648,7 +1650,7 @@ fn get_message_from_exit_code(exit_code: i32, temp_dir: &str) -> String {
         _ => {}
     }
     // Batocera bug fixed: "UKNOWN"
-    format!("UNKNOWN ERROR : {exit_code}")
+    locale::fmt(tr("UNKNOWN ERROR : {}"), &[&exit_code])
 }
 
 /// The MiSTer replacement of `runSystemCommand(command)` (docs/MISTER.md):

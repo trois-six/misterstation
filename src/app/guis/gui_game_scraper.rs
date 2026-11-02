@@ -7,6 +7,7 @@
 //! after "INPUT" runs once the button press is handled, because the grid
 //! is dispatching that press.
 
+use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -113,7 +114,7 @@ impl GuiGameScraper {
         let input_grid = grid.clone();
         let buttons = vec![
             gui_component::make(ButtonComponent::new(
-                "INPUT",
+                tr("INPUT"),
                 "search",
                 Some(Rc::new(move || {
                     input_search.borrow_mut().open_input_screen(&input_params);
@@ -121,7 +122,7 @@ impl GuiGameScraper {
                 })),
             )),
             gui_component::make(ButtonComponent::new(
-                "CANCEL",
+                tr("CANCEL"),
                 "cancel",
                 Some(Rc::new(move || window::remove_gui(id))),
             )),

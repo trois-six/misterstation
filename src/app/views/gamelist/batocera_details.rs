@@ -31,6 +31,7 @@ use crate::app::lang_parser;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
+use crate::core::locale::tr;
 use crate::core::theme_data::{ThemeData, theme_flags};
 use crate::core::utils::file_system_util;
 use crate::core::{settings, system_conf};
@@ -245,7 +246,7 @@ impl BatoceraDetails {
                 let label = gui_component::make(TextComponent::new());
                 {
                     let mut l = label.borrow_mut();
-                    l.set_text(label_text);
+                    l.set_text(tr(label_text));
                     l.set_default_z_index(40.0);
                     l.apply_theme(theme, view, label_id, theme_flags::ALL);
                 }
@@ -376,7 +377,7 @@ impl BatoceraDetails {
                         String::new()
                     }
                 }
-                _ => (if file.is_favorite() { "YES" } else { "NO" }).to_owned(),
+                _ => tr(if file.is_favorite() { "YES" } else { "NO" }).to_owned(),
             };
             value.borrow_mut().set_text(&text);
         }

@@ -1,5 +1,6 @@
 //! Port of `es-core/src/components/BusyComponent.{h,cpp}`.
 
+use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -62,7 +63,7 @@ impl BusyComponent {
         let animation = gui_component::make(AnimatedImageComponent::new());
         animation.borrow_mut().load(&BUSY_ANIMATION_DEF);
         let text = gui_component::make(TextComponent::with_text(
-            "WORKING...",
+            tr("WORKING..."),
             Font::get(font_size_medium() as i32, FONT_PATH_REGULAR),
             0x777777FF,
             Alignment::Left,

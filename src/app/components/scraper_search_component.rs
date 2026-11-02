@@ -41,6 +41,7 @@
 //! Cost: one search per included engine (one HTTP request each, a hash
 //! thread for ScreenScraper), only while the screen is open.
 
+use crate::core::locale::{self, tr};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -247,7 +248,7 @@ impl ScraperSearchComponent {
 
         // selected result name
         let result_name = gui_component::make(TextComponent::with_text(
-            "Result name",
+            tr("Result name"),
             font_medium(),
             0x777777FF,
             Alignment::Left,
@@ -268,7 +269,7 @@ impl ScraperSearchComponent {
         // selected result desc + container
         let desc_container = gui_component::make(ScrollableContainer::new());
         let result_desc = gui_component::make(TextComponent::with_text(
-            "Result desc",
+            tr("Result desc"),
             font_small(),
             0x777777FF,
             Alignment::Left,
@@ -300,16 +301,24 @@ impl ScraperSearchComponent {
         let md_players = text("", md_color);
 
         let md_pairs = vec![
-            MetaDataPair::new(text("RATING:", md_lbl_color), md_rating.clone(), false),
+            MetaDataPair::new(text(tr("RATING:"), md_lbl_color), md_rating.clone(), false),
             MetaDataPair::new(
-                text("RELEASED:", md_lbl_color),
+                text(tr("RELEASED:"), md_lbl_color),
                 md_release_date.clone(),
                 true,
             ),
-            MetaDataPair::new(text("DEVELOPER:", md_lbl_color), md_developer.clone(), true),
-            MetaDataPair::new(text("PUBLISHER:", md_lbl_color), md_publisher.clone(), true),
-            MetaDataPair::new(text("GENRE:", md_lbl_color), md_genre.clone(), true),
-            MetaDataPair::new(text("PLAYERS:", md_lbl_color), md_players.clone(), true),
+            MetaDataPair::new(
+                text(tr("DEVELOPER:"), md_lbl_color),
+                md_developer.clone(),
+                true,
+            ),
+            MetaDataPair::new(
+                text(tr("PUBLISHER:"), md_lbl_color),
+                md_publisher.clone(),
+                true,
+            ),
+            MetaDataPair::new(text(tr("GENRE:"), md_lbl_color), md_genre.clone(), true),
+            MetaDataPair::new(text(tr("PLAYERS:"), md_lbl_color), md_players.clone(), true),
         ];
 
         let md_grid = gui_component::make(ComponentGrid::new(Vec2i::new(
@@ -586,7 +595,7 @@ impl ScraperSearchComponent {
         self.update_info_pane();
 
         self.last_search = Some(params.clone());
-        self.set_busy_text("WORKING...");
+        self.set_busy_text(tr("WORKING..."));
 
         let multi_engine = self.search_type == SearchType::NeverAutoAccept;
         let names = engine_names(params, multi_engine);
@@ -672,7 +681,7 @@ impl ScraperSearchComponent {
                     &string_util::to_upper(
                         "Configured scraper is no longer available.\nPlease change the scraping source in the settings.",
                     ),
-                    "FINISH",
+                    tr("FINISH"),
                     self.skip_callback.clone(),
                     "",
                     None,
@@ -683,7 +692,7 @@ impl ScraperSearchComponent {
                 let mut row = ComponentListRow::new();
                 row.add_element(
                     gui_component::make(TextComponent::with_text(
-                        "NO GAMES FOUND - SKIP",
+                        tr("NO GAMES FOUND - SKIP"),
                         font,
                         color,
                         Alignment::Left,
@@ -759,16 +768,16 @@ impl ScraperSearchComponent {
         let last_search = self.last_search.clone();
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
             &string_util::to_upper(error),
-            "RETRY",
+            tr("RETRY"),
             Some(Rc::new(move || {
                 // std::bind(&ScraperSearchComponent::search, this, mLastSearch)
                 if let (Some(this), Some(last_search)) = (weak.upgrade(), &last_search) {
                     this.borrow_mut().search(last_search);
                 }
             })),
-            "SKIP",
+            tr("SKIP"),
             self.skip_callback.clone(),
-            "CANCEL",
+            tr("CANCEL"),
             self.cancel_callback.clone(),
         )));
     }
@@ -870,9 +879,9 @@ impl ScraperSearchComponent {
                 .as_ref()
                 .expect("returnResult without a search");
             let handle = resolve_meta_data_assets(&result, last_search);
-            self.set_busy_text(&format!(
-                "DOWNLOADING {}",
-                string_util::to_upper(handle.get_current_item())
+            self.set_busy_text(&locale::fmt(
+                tr("DOWNLOADING {}"),
+                &[&string_util::to_upper(handle.get_current_item())],
             ));
             self.md_resolve_handle = Some(handle);
             return;
@@ -927,11 +936,11 @@ impl ScraperSearchComponent {
             }
         };
         window::push_gui(gui_component::make(GuiTextEditPopup::new_ex(
-            "SEARCH FOR",
+            tr("SEARCH FOR"),
             &initial,
             search_for_func,
             false,
-            "SEARCH",
+            tr("SEARCH"),
         )));
     }
 
@@ -1194,7 +1203,7 @@ impl GuiComponent for ScraperSearchComponent {
             if handle.status() == AsyncHandleStatus::Done {
                 let result = handle.get_result().clone();
                 self.md_resolve_handle = None;
-                self.set_busy_text("WORKING...");
+                self.set_busy_text(tr("WORKING..."));
 
                 // this might end in us being deleted, depending on mAcceptCallback - so make sure this is the last thing we do in update()
                 self.return_result(result);
@@ -1202,12 +1211,12 @@ impl GuiComponent for ScraperSearchComponent {
                 let error = handle.get_status_string();
                 self.on_search_error(&error);
                 self.md_resolve_handle = None;
-                self.set_busy_text("WORKING...");
+                self.set_busy_text(tr("WORKING..."));
             }
         } else if let Some(handle) = &self.md_resolve_handle {
-            let item = format!(
-                "DOWNLOADING {}",
-                string_util::to_upper(handle.get_current_item())
+            let item = locale::fmt(
+                tr("DOWNLOADING {}"),
+                &[&string_util::to_upper(handle.get_current_item())],
             );
             self.set_busy_text(&item);
         }
@@ -1764,7 +1773,7 @@ pub(crate) mod tests {
                 .to_owned()
         };
         assert_eq!(text(), "WORKING...");
-        comp.borrow_mut().set_busy_text("DOWNLOADING VIDEO");
+        comp.borrow_mut().set_busy_text(tr("DOWNLOADING VIDEO"));
         assert_eq!(text(), "DOWNLOADING VIDEO");
     }
 
