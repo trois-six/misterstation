@@ -1184,3 +1184,153 @@ fn boot_report_reaches_the_ui_thread_once() {
     boot_tasks::deliver();
     assert!(!boot_tasks::is_pending());
 }
+
+// ---------------------------------------------------------------------------
+// Batocera's background music
+
+/// A home with `~/.emulationstation/music/song.wav` (unless `with_song` is
+/// off), the fake audio device and background music on; stops the music
+/// and unregisters the hooks on drop.
+struct MusicHome {
+    _lock: crate::core::test_lock::TestLock,
+    _home: tempfile::TempDir,
+}
+
+impl MusicHome {
+    fn new(with_song: bool) -> Self {
+        use crate::core::audio::wave::test_util::{s16, wav};
+        let lock = audio_manager::tests::setup();
+        let home = tempfile::tempdir().unwrap();
+        file_system_util::set_home_path(home.path().to_str().unwrap());
+        let dir = home.path().join(".emulationstation/music");
+        std::fs::create_dir_all(&dir).unwrap();
+        if with_song {
+            // 130000 stereo frames: about 32 device chunks
+            let data = wav(1, 2, 44100, 16, 4, &s16(&vec![1000; 260_000]));
+            std::fs::write(dir.join("song.wav"), data).unwrap();
+        }
+        settings::set_bool("audio.bgmusic", true);
+        settings::set_bool("audio.persystem", false);
+        settings::set_bool("audio.useFavoriteMusic", false);
+        settings::set_bool("audio.display_titles", false);
+        settings::set_int("MusicVolume", 100);
+        audio_manager::resume_music();
+        Self {
+            _lock: lock,
+            _home: home,
+        }
+    }
+
+    fn opens() -> u32 {
+        *audio_manager::tests::FAKE_OPENS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+impl Drop for MusicHome {
+    fn drop(&mut self) {
+        system_screen_saver::set_music_hooks(None);
+        video::set_playing_listener(None);
+        audio_manager::deinit();
+        audio_manager::resume_music();
+        while window::take_posted().is_some() {}
+    }
+}
+
+#[test]
+fn the_music_starts_with_the_view_and_after_a_core() {
+    let _home = MusicHome::new(true);
+    // no system shown: a random song
+    gui_favorite_music_selector::play_music_for_current_view(false);
+    assert!(audio_manager::is_song_playing());
+
+    // a core loaded from Main's menu released the audio
+    audio_manager::deinit();
+    assert!(!audio_manager::is_song_playing());
+    assert!(!audio_manager::is_initialized());
+    resume_music_after_game();
+    assert!(audio_manager::is_initialized());
+    assert!(audio_manager::is_song_playing());
+}
+
+#[test]
+fn the_screensaver_stops_and_restores_the_music() {
+    let _home = MusicHome::new(true);
+    settings::set_bool("StopMusicOnScreenSaver", true);
+    settings::set_string("ScreenSaverBehavior", "dim");
+    let _screensaver = SystemScreenSaver::new();
+    install_music_hooks();
+    audio_manager::play_random_music(true);
+    assert!(audio_manager::is_song_playing());
+
+    window::start_screen_saver(None);
+    assert!(!audio_manager::is_song_playing());
+    assert!(!audio_manager::is_initialized());
+    assert!(window::cancel_screen_saver());
+    assert!(audio_manager::is_initialized());
+    assert!(audio_manager::is_song_playing());
+
+    // without background music: initialized again, nothing plays
+    window::start_screen_saver(None);
+    settings::set_bool("audio.bgmusic", false);
+    let opens = MusicHome::opens();
+    assert!(window::cancel_screen_saver());
+    assert!(audio_manager::is_initialized());
+    assert!(!audio_manager::is_song_playing());
+    assert_eq!(MusicHome::opens(), opens);
+
+    // StopMusicOnScreenSaver off: the music goes on
+    settings::set_bool("audio.bgmusic", true);
+    settings::set_bool("StopMusicOnScreenSaver", false);
+    audio_manager::play_random_music(true);
+    window::start_screen_saver(None);
+    assert!(audio_manager::is_song_playing());
+    assert!(window::cancel_screen_saver());
+    // drop it under the test lock, not with the window at thread exit
+    window::with(|w| w.screen_saver = None);
+}
+
+#[test]
+fn videos_with_sound_lower_the_music() {
+    let _home = MusicHome::new(true);
+    settings::set_bool("VideoAudio", true);
+    settings::set_bool("VideoLowersMusic", true);
+    install_music_hooks();
+    audio_manager::play_random_music(true);
+    let mut last = 0;
+    video::notify_playing(true);
+    for _ in 0..15 {
+        last = audio_manager::tests::run_callback(16384)[0];
+    }
+    // 5 % of the maximum volume (128)
+    assert_eq!(last, 1000 * 6 / 128);
+    video::notify_playing(false);
+    for _ in 0..15 {
+        last = audio_manager::tests::run_callback(16384)[0];
+    }
+    assert_eq!(last, 1000);
+}
+
+#[test]
+fn no_song_or_no_background_music_opens_no_device() {
+    let home = MusicHome::new(false);
+    let opens = MusicHome::opens();
+    gui_favorite_music_selector::play_music_for_current_view(false);
+    resume_music_after_game();
+    assert!(!audio_manager::is_song_playing());
+    assert_eq!(MusicHome::opens(), opens);
+    assert_eq!(
+        audio_manager::get_audio_status(),
+        crate::core::audio::AudioStatus::Stopped
+    );
+    drop(home);
+
+    let _home = MusicHome::new(true);
+    settings::set_bool("audio.bgmusic", false);
+    let opens = MusicHome::opens();
+    gui_favorite_music_selector::play_music_for_current_view(false);
+    resume_music_after_game();
+    assert!(!audio_manager::is_song_playing());
+    assert_eq!(MusicHome::opens(), opens);
+}

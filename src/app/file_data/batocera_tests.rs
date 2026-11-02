@@ -460,6 +460,34 @@ fn launch_statistics_and_game_time() {
 }
 
 #[test]
+fn the_music_of_the_game_system_comes_back_after_a_launch() {
+    use crate::app::views::view_controller::test_util::Music;
+    use crate::core::audio_manager;
+
+    let env = setup();
+    let s = add_system(&env, "nes", &["g.nes"]);
+    crate::app::collection_system_manager::ensure_init_for_tests();
+    let _music = Music::install(&["nes"]);
+    settings::set_bool("audio.persystem", true);
+    // the system shown already: its playlist is not reloaded
+    audio_manager::change_playlist(&s.get_theme(), s.get_theme_folder(), false);
+    audio_manager::stop_music(false);
+    audio_manager::change_playlist(&s.get_theme(), s.get_theme_folder(), false);
+    assert_eq!(Music::playing(), None);
+
+    // the launch released the audio; its end forces the system's playlist
+    assert!(child(&s, "g").launch_game());
+    assert!(audio_manager::is_initialized());
+    assert_eq!(Music::playing().as_deref(), Some("nes"));
+
+    // without background music: nothing plays
+    settings::set_bool("audio.bgmusic", false);
+    assert!(child(&s, "g").launch_game());
+    assert!(audio_manager::is_initialized());
+    assert_eq!(Music::playing(), None);
+}
+
+#[test]
 fn languages_and_regions_stay_in_memory() {
     let env = setup();
     let s = add_system(&env, "nes", &["Game (Europe) (Fr,De).nes", "Other.nes"]);

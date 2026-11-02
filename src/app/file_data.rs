@@ -1212,6 +1212,15 @@ impl FileData {
         crate::app::volume_control::init();
         window::normalize_next_update();
 
+        // Batocera: the music of the game's system again
+        crate::core::audio_manager::resume_music();
+        let system = self.get_source_file_data().get_system();
+        crate::core::audio_manager::change_playlist(
+            &system.get_theme(),
+            system.get_theme_folder(),
+            true,
+        );
+
         //update number of times the game has been launched
         if exit_code == 0 {
             let game_to_update = self.get_source_file_data();

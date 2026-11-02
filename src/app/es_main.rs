@@ -33,10 +33,11 @@ use crate::app::emulation_station::{PROGRAM_BUILT_STRING, PROGRAM_VERSION_STRING
 use crate::app::file_data::launch_platform::{self, LaunchPlatform};
 use crate::app::file_data::{self, controllers};
 use crate::app::gamelist;
+use crate::app::guis::gui_favorite_music_selector;
 use crate::app::mister;
 use crate::app::scraper_cmd_line;
 use crate::app::system_data::{self, SystemData};
-use crate::app::system_screen_saver::SystemScreenSaver;
+use crate::app::system_screen_saver::{self, MusicHooks, SystemScreenSaver};
 use crate::app::views::view_controller;
 use crate::app::volume_control;
 use crate::core::audio_manager;
@@ -1193,6 +1194,8 @@ impl EsLoop {
         }
         volume_control::init();
         window::normalize_next_update();
+        // Batocera: the music again after the game
+        resume_music_after_game();
     }
 
     /// Handles a screen change; returns the step for the main loop.
@@ -1552,6 +1555,34 @@ fn view_controller_gui(stack_before: usize) -> Option<ComponentId> {
 }
 
 /// `main`, with the arguments.
+/// Batocera's background music around the screensaver
+/// (`StopMusicOnScreenSaver`, tested by the screensaver) and the videos
+/// with sound (lowered with `VideoLowersMusic`). Registered once at
+/// startup; each call returns at once without `audio.bgmusic` or a song.
+fn install_music_hooks() {
+    system_screen_saver::set_music_hooks(Some(MusicHooks {
+        stop: audio_manager::deinit,
+        restore: restore_music_after_screen_saver,
+    }));
+    video::set_playing_listener(Some(audio_manager::set_video_playing));
+}
+
+/// Batocera's `SystemScreenSaver::stopScreenSaver`: `AudioManager::init`,
+/// then the playlist of the view shown.
+fn restore_music_after_screen_saver() {
+    audio_manager::resume_music();
+    if settings::get_bool("audio.bgmusic") {
+        gui_favorite_music_selector::play_music_for_current_view(true);
+    }
+}
+
+/// The end of `FileData::launchGame` for a MiSTer core loaded from Main's
+/// menu (no game, so no system): the music of the view shown again.
+fn resume_music_after_game() {
+    audio_manager::resume_music();
+    gui_favorite_music_selector::play_music_for_current_view(true);
+}
+
 pub fn run(argv: &[String]) -> i32 {
     // std::locale::global(std::locale("C")): Rust's formatting does not
     // depend on the locale.
@@ -1598,6 +1629,7 @@ pub fn run(argv: &[String]) -> i32 {
 
     // Window window; (the thread-local window)
     let _screensaver = SystemScreenSaver::new();
+    install_music_hooks();
     power_saver::init();
     let stack_before = window::get_gui_stack_size();
     view_controller::init();
@@ -1722,6 +1754,9 @@ pub fn run(argv: &[String]) -> i32 {
             )));
         }
     }
+
+    // Batocera: the music of the view shown
+    gui_favorite_music_selector::play_music_for_current_view(false);
 
     // Batocera: create a flag in the temporary directory to signal the
     // READY state (boot scripts; a boot video stops on it)
