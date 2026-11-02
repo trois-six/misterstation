@@ -54,7 +54,7 @@ use crate::core::log::{self as es_log, LogLevel};
 use crate::core::mame_names;
 use crate::core::platform;
 use crate::core::power_saver;
-use crate::core::renderer;
+use crate::core::renderer::{self, Swap};
 use crate::core::settings;
 use crate::core::system_conf;
 use crate::core::text_to_speech;
@@ -703,6 +703,8 @@ pub struct PlatformState {
     pub config: VideoConfig,
     create: PlatformFactory,
     screen: Option<Box<dyn ScreenOwner>>,
+    /// The open display's refresh rate in Hz (0: unknown).
+    refresh_rate: i32,
 }
 
 impl PlatformState {
@@ -715,6 +717,7 @@ impl PlatformState {
             config,
             create,
             screen,
+            refresh_rate: 0,
         }
     }
 
@@ -741,6 +744,7 @@ impl PlatformState {
     pub fn open(&mut self) -> Option<Box<dyn EventSource>> {
         match (self.create)(&self.config) {
             Ok(p) => {
+                self.refresh_rate = p.refresh_rate;
                 renderer::init(p.geometry, p.backend);
                 Some(p.events)
             }
@@ -773,6 +777,11 @@ impl PlatformState {
                 ScreenChange::Unchanged
             }
         }
+    }
+
+    /// The refresh rate of the display last opened, in Hz (0: unknown).
+    pub fn refresh_rate(&self) -> i32 {
+        self.refresh_rate
     }
 
     /// The output size of the screen owner (MiSTer), if any.
@@ -1047,11 +1056,66 @@ pub trait MainLoopHooks {
     /// `SDL_Delay`.
     fn delay(&mut self, ms: u32);
     /// `window.update(deltaTime)`, `window.render()`,
-    /// `Renderer::swapBuffers()`, `Log::flush()`.
-    fn frame(&mut self, delta_time: i32);
+    /// `Renderer::swapBuffers()`, `Log::flush()`; returns what the swap
+    /// did.
+    fn frame(&mut self, delta_time: i32) -> Swap;
     /// MiSTerStation's platform work (MiSTer screen ownership).
     fn platform_step(&mut self) -> PlatformStep {
         PlatformStep::Continue
+    }
+    /// The shortest time between two frames: the display's refresh period
+    /// in whole milliseconds ([`frame_period_ms`]).
+    fn frame_period(&mut self) -> i32 {
+        frame_period_ms(0)
+    }
+    /// Waits up to `timeout_ms` for an event without taking it (the next
+    /// [`poll_event`](Self::poll_event) or
+    /// [`wait_event_timeout`](Self::wait_event_timeout) returns it);
+    /// returns whether one came.
+    fn wait_input(&mut self, timeout_ms: i32) -> bool;
+}
+
+/// The refresh rate assumed when the display does not tell (Hz).
+pub const DEFAULT_REFRESH_RATE: i32 = 60;
+
+/// The frame period of a display refreshing `refresh_rate` times per
+/// second (0 or less: [`DEFAULT_REFRESH_RATE`]), in milliseconds rounded
+/// down, at least 1: a little shorter than the real period, so that a loop
+/// paced by it never falls behind the display.
+pub fn frame_period_ms(refresh_rate: i32) -> i32 {
+    let rate = if refresh_rate > 0 {
+        refresh_rate
+    } else {
+        DEFAULT_REFRESH_RATE
+    };
+    (1000 / rate).max(1)
+}
+
+/// MiSTerStation's frame pacing, after a frame that started at
+/// `frame_start` (ticks). ES's loop is paced by its swap, which blocks
+/// until the vertical blank with `VSync`; the software renderer shows
+/// nothing when nothing changed (and a window or a framebuffer without
+/// `FBIO_WAITFORVSYNC` never waits), so without this the loop would spin
+/// on every static screen. A frame whose swap did not wait for the
+/// vertical blank is followed by a wait until one frame period after its
+/// start, ended early by an event so that input is handled at once. Only
+/// one wait in a row ends early: the frame after an early one waits its
+/// whole period, so a stream of events (a noisy analog stick) runs at most
+/// two frames per period. Returns whether the next wait may end early.
+fn pace(h: &mut dyn MainLoopHooks, swap: Swap, frame_start: i32, input_wake: bool) -> bool {
+    if swap == Swap::Synced {
+        // the swap waited for the vertical blank, like ES's
+        return true;
+    }
+    let left = h.frame_period() - h.ticks().wrapping_sub(frame_start);
+    if left <= 0 {
+        return true;
+    }
+    if input_wake {
+        !h.wait_input(left)
+    } else {
+        h.delay(left.unsigned_abs());
+        true
     }
 }
 
@@ -1061,6 +1125,8 @@ pub fn main_loop(h: &mut dyn MainLoopHooks) {
     let mut ps_time = h.ticks();
 
     let mut running = true;
+    // MiSTerStation: the next pacing wait may end on an event (see `pace`)
+    let mut input_wake = true;
 
     while running {
         match h.platform_step() {
@@ -1109,7 +1175,12 @@ pub fn main_loop(h: &mut dyn MainLoopHooks) {
 
         if h.is_sleeping() {
             last_time = h.ticks();
-            h.delay(1); // this doesn't need to be accurate, we're just giving up our CPU time until something wakes us up
+            // ES: SDL_Delay(1); this doesn't need to be accurate, we're just
+            // giving up our CPU time until something wakes us up. Here the
+            // wait ends on the event that wakes the window, or after a frame
+            // period (not 1000 wake-ups per second).
+            let period = h.frame_period();
+            h.wait_input(period);
             continue;
         }
 
@@ -1122,7 +1193,10 @@ pub fn main_loop(h: &mut dyn MainLoopHooks) {
             delta_time = 1000;
         }
 
-        h.frame(delta_time);
+        let swap = h.frame(delta_time);
+        if running {
+            input_wake = pace(h, swap, cur_time, input_wake);
+        }
     }
 }
 
@@ -1139,6 +1213,9 @@ pub struct EsLoop {
     pending: Option<ScreenChange>,
     /// A `SIGUSR1` noticed during a wait.
     reclaim: bool,
+    /// The event that ended a [`MainLoopHooks::wait_input`], returned by
+    /// the next poll or wait.
+    held: Option<Event>,
 }
 
 impl EsLoop {
@@ -1148,6 +1225,7 @@ impl EsLoop {
             last_screen_poll: video_component::get_ticks() as i32,
             pending: None,
             reclaim: false,
+            held: None,
         }
     }
 
@@ -1282,10 +1360,16 @@ impl MainLoopHooks for EsLoop {
     }
 
     fn poll_event(&mut self) -> Option<Event> {
+        if let Some(event) = self.held.take() {
+            return Some(event);
+        }
         input_manager::poll_event().or_else(|| Self::quit_requested().then_some(Event::Quit))
     }
 
     fn wait_event_timeout(&mut self, timeout_ms: i32) -> Option<Event> {
+        if let Some(event) = self.held.take() {
+            return Some(event);
+        }
         if Self::quit_requested() {
             return Some(Event::Quit);
         }
@@ -1334,12 +1418,35 @@ impl MainLoopHooks for EsLoop {
         std::thread::sleep(Duration::from_millis(u64::from(ms)));
     }
 
-    fn frame(&mut self, delta_time: i32) {
+    fn frame(&mut self, delta_time: i32) -> Swap {
+        // A pushed refresh event has done its job (ending a wait) once a
+        // frame runs: this update takes what was posted (and a volume
+        // change, which has no posted work to drain it), so the wake
+        // descriptor is drained here, before the update; a push after this
+        // point wakes the next wait.
+        power_saver::take_refresh_event();
+
         window::update(delta_time);
         window::render();
-        renderer::swap_buffers();
+        let swap = renderer::swap_buffers();
 
         es_log::flush();
+        swap
+    }
+
+    fn frame_period(&mut self) -> i32 {
+        frame_period_ms(
+            self.platform
+                .as_ref()
+                .map_or(0, |p| p.borrow().refresh_rate()),
+        )
+    }
+
+    fn wait_input(&mut self, timeout_ms: i32) -> bool {
+        if self.held.is_none() {
+            self.held = self.wait_event_timeout(timeout_ms);
+        }
+        self.held.is_some()
     }
 
     fn platform_step(&mut self) -> PlatformStep {

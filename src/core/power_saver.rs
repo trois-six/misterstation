@@ -314,9 +314,11 @@ pub fn set_refresh_hook(hook: Option<fn()>) {
 
 /// `pushRefreshEvent`: ends the main loop's wait for events, from any
 /// thread. Nothing to do while the power saver is off or held, as in
-/// Batocera: the loop does not wait then, and runs a frame (which takes
-/// the posted work) before it can wait again. Pushes are coalesced until
-/// [`take_refresh_event`].
+/// Batocera: the loop does not wait for events then, only for its frame
+/// pacing (at most one frame period), and runs a frame (which takes the
+/// posted work) before it can wait again. Pushes are coalesced until
+/// [`take_refresh_event`], which the main loop calls at the start of each
+/// frame.
 pub fn push_refresh_event() {
     if !get_state() || REFRESH_PENDING.swap(true, Ordering::AcqRel) {
         return;

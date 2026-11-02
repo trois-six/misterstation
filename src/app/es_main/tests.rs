@@ -746,6 +746,9 @@ fn launch_platform_recreates_the_display() {
     assert!(events.is_some());
     assert!(renderer::with_backend(|b| b.is_some()));
     assert_eq!(renderer::get_screen_width(), 320);
+    // the main loop is paced by the display's refresh rate
+    assert_eq!(p.0.borrow().refresh_rate(), 50);
+    assert_eq!(EsLoop::new(Some(p.0.clone())).frame_period(), 20);
 
     // launchGame: InputManager::deinit shut the source down, Window::deinit
     let shut = Rc::new(Cell::new(false));
@@ -819,6 +822,9 @@ struct Script {
     steps: VecDeque<PlatformStep>,
     /// Time a `Resumed` step spent suspended.
     suspend_cost: i32,
+    /// What each frame's swap does.
+    swap: Swap,
+    period: i32,
     log: Vec<String>,
 }
 
@@ -836,6 +842,9 @@ impl Script {
             jumps: VecDeque::new(),
             steps: VecDeque::new(),
             suspend_cost: 0,
+            // the swap blocks like ES's: no pacing wait
+            swap: Swap::Synced,
+            period: 16,
             log: Vec::new(),
         }
     }
@@ -889,9 +898,27 @@ impl MainLoopHooks for Script {
         self.log.push(format!("delay {ms}"));
         self.now += ms as i32;
     }
-    fn frame(&mut self, delta_time: i32) {
+    fn frame(&mut self, delta_time: i32) -> Swap {
         self.log.push(format!("frame {delta_time}"));
         self.now += self.frame_cost;
+        self.swap
+    }
+    fn frame_period(&mut self) -> i32 {
+        self.period
+    }
+    fn wait_input(&mut self, timeout_ms: i32) -> bool {
+        self.log.push(format!("wait_input {timeout_ms}"));
+        // like `wait_event_timeout`, but the event stays queued
+        match self.next_batch() {
+            Some(e) => {
+                self.current.push_front(e);
+                true
+            }
+            None => {
+                self.now += timeout_ms;
+                false
+            }
+        }
     }
     fn platform_step(&mut self) -> PlatformStep {
         let step = self.steps.pop_front().unwrap_or(PlatformStep::Continue);
@@ -947,12 +974,116 @@ fn negative_delta_is_capped_and_sleep_skips_frames() {
             "frame 0",
             // the clock went back: deltaTime = 1000
             "frame 1000",
-            "delay 1",
-            // last time was reset before the 1 ms delay
+            // ES: a 1 ms delay; here a wait for the event that wakes the
+            // window, at most a frame period
+            "wait_input 16",
+            // last time was reset before the wait
             "parse Quit",
-            "frame 1",
+            "frame 0",
         ]
     );
+
+    // without an event, the sleeping loop wakes up once per frame period
+    let mut s = Script::new();
+    s.events = VecDeque::from([None, None, Some(vec![Event::Quit])]);
+    s.sleeping = VecDeque::from([true]);
+    main_loop(&mut s);
+    assert_eq!(s.log, ["wait_input 16", "parse Quit", "frame 16"]);
+}
+
+#[test]
+fn frames_that_do_not_wait_for_the_vertical_blank_are_paced() {
+    for swap in [Swap::Unchanged, Swap::Presented] {
+        let mut s = Script::new();
+        s.swap = swap;
+        s.frame_cost = 3;
+        s.events = VecDeque::from([
+            None, // 1000: poll
+            None, // 1003: the wait times out at 1016
+            None, // 1016: poll
+            Some(vec![Event::KeyDown {
+                keycode: 13,
+                repeat: false,
+            }]), // 1019: the wait ends early on input
+            // 1019: the key is handled at once
+            Some(vec![Event::Quit]), // 1035, after a full period
+        ]);
+        main_loop(&mut s);
+        assert_eq!(
+            s.log,
+            [
+                "frame 0",
+                "wait_input 13",
+                "frame 16",
+                "wait_input 13",
+                "parse KeyDown { keycode: 13, repeat: false }",
+                "frame 3",
+                // after an early frame the wait is a whole period: at most
+                // two frames per period whatever the events
+                "delay 13",
+                "parse Quit",
+                // the loop ends without waiting
+                "frame 16",
+            ],
+            "{swap:?}"
+        );
+    }
+}
+
+#[test]
+fn frames_synced_by_the_swap_or_longer_than_a_period_do_not_wait() {
+    // the swap waited for the vertical blank, like ES's
+    let mut s = Script::new();
+    s.frame_cost = 3;
+    s.events = VecDeque::from([None, None, Some(vec![Event::Quit])]);
+    main_loop(&mut s);
+    assert_eq!(s.log, ["frame 0", "frame 3", "parse Quit", "frame 3"]);
+
+    // a frame that took its period (or longer) is followed by the next
+    let mut s = Script::new();
+    s.swap = Swap::Unchanged;
+    s.frame_cost = 20;
+    s.events = VecDeque::from([None, None, Some(vec![Event::Quit])]);
+    main_loop(&mut s);
+    assert_eq!(s.log, ["frame 0", "frame 20", "parse Quit", "frame 20"]);
+}
+
+#[test]
+fn frame_period_from_the_refresh_rate() {
+    // unknown: 60 Hz
+    assert_eq!(frame_period_ms(0), 16);
+    assert_eq!(frame_period_ms(-1), 16);
+    assert_eq!(frame_period_ms(60), 16);
+    assert_eq!(frame_period_ms(59), 16);
+    assert_eq!(frame_period_ms(50), 20);
+    assert_eq!(frame_period_ms(75), 13);
+    assert_eq!(frame_period_ms(144), 6);
+    assert_eq!(frame_period_ms(5000), 1);
+}
+
+#[test]
+fn an_event_ending_the_pacing_wait_is_kept_for_the_next_poll() {
+    let _guard = SettingsGuard::new();
+    let mut l = EsLoop::new(None);
+    // no event source: nothing comes
+    assert!(!l.wait_input(1));
+    assert_eq!(l.poll_event(), None);
+
+    let key = Event::KeyDown {
+        keycode: 13,
+        repeat: false,
+    };
+    input_manager::push_event(key.clone());
+    assert!(l.wait_input(1000));
+    // the event stays held until it is taken
+    assert!(l.wait_input(1000));
+    assert_eq!(l.poll_event(), Some(key.clone()));
+    assert_eq!(l.poll_event(), None);
+
+    input_manager::push_event(key.clone());
+    assert!(l.wait_input(1000));
+    assert_eq!(l.wait_event_timeout(0), Some(key));
+    assert_eq!(l.poll_event(), None);
 }
 
 #[test]
