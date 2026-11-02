@@ -516,6 +516,7 @@ def frames_in(path):
 
 
 def build_shims():
+    OUT.mkdir(parents=True, exist_ok=True)
     for name, extra in (("es-frame-shim.so", []), ("es-frame-shim-nomalloc.so", ["-DNO_MALLOC"])):
         out = OUT / name
         src = ROOT / "tools" / "profile" / "es-frame-shim.c"
