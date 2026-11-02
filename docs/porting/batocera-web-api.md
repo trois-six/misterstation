@@ -1,0 +1,272 @@
+---
+type: Porting Notes
+title: Batocera web API and Zaparoo
+description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
+tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T14:00:00Z }
+sources:
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue and splash screens" }
+  - { id: bato-http, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/services/HttpServerThread.cpp, title: "Batocera HttpServerThread.cpp" }
+  - { id: bato-api, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/services/HttpApi.cpp, title: "Batocera HttpApi.cpp" }
+  - { id: bato-page, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/resources/services/index.html, title: "Batocera resources/services/index.html" }
+  - { id: bato-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
+  - { id: bato-zaparoo, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ZaparooSupport.cpp, title: "Batocera ZaparooSupport.cpp" }
+  - { id: bato-game-options, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiGameOptions.cpp, title: "Batocera GuiGameOptions.cpp" }
+  - { id: zaparoo-esapi, resource: https://github.com/ZaparooProject/zaparoo-core/blob/main/pkg/platforms/shared/esapi/esapi.go, title: "Zaparoo Core EmulationStation API client" }
+  - { id: zaparoo-api, resource: https://github.com/ZaparooProject/zaparoo-core/blob/main/pkg/api/server.go, title: "Zaparoo Core API server" }
+---
+
+# Batocera web API and Zaparoo
+
+Features W1-W6 and M25 of the inventory[^features]. Batocera starts an
+HTTP server on port 1234 at every boot, with a listener and two pool
+threads, unauthenticated, on 127.0.0.1 or, with `PublicWebAccess`, on
+every interface[^bato-http]. MiSTerStation keeps its routes and answers
+and follows the owner's decisions[^decisions]: off by default, local
+only by default, a token to open it to the network, destructive
+requests as a separate opt-in.
+
+## Module mapping
+
+| Batocera | MiSTerStation |
+|---|---|
+| `HttpServerThread` (cpp-httplib) | `src/app/services/http_server.rs` (server and minimal client), `src/app/services/mod.rs` (start, stop, settings, running game) |
+| `HttpServerThread::run` routes, `HttpApi` | `src/app/services/http_api.rs` |
+| RapidJSON `PrettyWriter` | `src/app/services/json.rs` (compact writer); reading through `scrapers::rapid_json` |
+| `resources/services/index.html`, `main.css` | `resources/services/index.html`, `main.css` (rewritten) |
+| ENABLE PUBLIC WEB API ACCESS (`GuiMenu`) | `src/app/services/menu.rs`, through `menu_stubs::web_api_rows` |
+| `ZaparooSupport`, the game menu's ZAPAROO group | `src/app/zaparoo.rs` |
+
+## Settings
+
+| Key | Default | Meaning |
+|---|---|---|
+| `WebApi` | off | The server runs (added; Batocera always runs it) |
+| `PublicWebAccess` | off | Batocera's key: listen on `0.0.0.0` instead of `127.0.0.1`; ignored (with a log) while `WebApiToken` is empty |
+| `WebApiToken` | empty | What network clients must send |
+| `WebApiDestructive` | off | `/quit`, `/restart`, `/removegames` allowed |
+
+The keys are read with `settings::get_*_or` and written with
+`set_*_unless_default`: `es_settings.cfg` holds them only when changed.
+
+OTHER SETTINGS > TOOLS shows ENABLE WEB API, ENABLE PUBLIC WEB API ACCESS
+(Batocera's label and description, "Allow public web access API using
+http://<host name>:1234"[^bato-menu]), WEB API TOKEN and ALLOW
+DESTRUCTIVE WEB API REQUESTS. Turning public access on without a token
+makes one up (16 characters without `l`, `o`, `0`, `1`, in groups of
+four: 80 bits from `ring`'s system random) and shows it in a message
+box. Batocera asks for a reboot; here the menu applies the change when
+it closes (`services::apply_settings`: the server is started, stopped or
+restarted).
+
+## Access
+
+* Requests from a loopback address are served without a token
+  (Batocera's rule; Zaparoo and local scripts rely on it).
+* Requests from the network: refused (`403`) unless public access is on;
+  then they need the token as `Authorization: Bearer <token>`, a
+  `token=<token>` query parameter (the answer then sets an `HttpOnly`,
+  `SameSite=Strict` cookie, so the web page opened as
+  `http://host:1234/?token=...` works without code of its own), or that
+  cookie. Otherwise `401`. Tokens are compared in constant time.
+* A browser request carrying an `Origin` that is not the server (another
+  site's page posting to `localhost:1234`) is refused, and so is a local
+  request whose `Host` is not `localhost`, a loopback address or the
+  machine's host name (DNS rebinding). Other clients (Zaparoo, scripts)
+  send no `Origin` and name `localhost` or `127.0.0.1`.
+* Destructive routes answer `403` unless `WebApiDestructive` is on.
+  `/quit?confirm=menu` asks on screen, so it is not destructive.
+  `/emukill` ends a game like the user's own exit key and is allowed
+  (Zaparoo needs it).
+
+## Routes
+
+Same paths, methods, bodies and status codes as Batocera[^bato-http]
+unless stated.
+
+| Route | Where it runs | Notes |
+|---|---|---|
+| `GET /` | server thread | `302` to `/index.html` |
+| `GET /index.html`, `/favicon.png`, `/{path}`, `/resources/{path}` | server thread, file streamed | `..`, empty and `.` segments refused (Batocera read any file through `/resources/../`) |
+| `GET /caps` | server thread | `{"Version": "<version>", "SortName": true}` (the sort name exists here) |
+| `GET /systems`, `/systems/{s}` | UI thread | see JSON below |
+| `GET /systems/{s}/logo` | UI thread finds the theme's `system` `logo` image, server thread sends it | |
+| `GET /systems/{s}/games` | UI thread, in parts | chunked answer, about 32 KB per part |
+| `GET /systems/{s}/games/{id}` (`?localpaths=true`) | UI thread | |
+| `POST /systems/{s}/games/{id}` | UI thread | metadata as JSON strings; `scraperId` is the `id` key; media paths are not taken |
+| `GET /systems/{s}/games/{id}/media/{type}` | UI thread finds the path, server thread sends the file | `404` when missing (Batocera answered an empty `200`) |
+| `POST /systems/{s}/games/{id}/media/{type}` | UI thread chooses the file (`Scraper::getSaveAsPath`), server thread streams the body to `<file>.tmp` and renames it, UI thread records it | `Content-Type` required; Batocera's extension rules (video: mp4, avi, mkv, webm; manual, magazine: pdf, cbz; map: images, pdf, cbz; others: jpg, png, gif) |
+| `GET /runningGame` | server thread | the game JSON, or `201` `{"msg":"NO GAME RUNNING"}` |
+| `GET /isIdle` | UI thread (scraper, hasher, MiSTer updater) | `[ true ]` `200` or `[ false ]` `201` |
+| `GET /reloadgames` | posted | `GuiMenu::updateGameLists(false)` |
+| `POST /messagebox`, `/notify` | posted / `UiThread::display_notification_message` | |
+| `POST /launch` | UI thread finds the game (full path or path, game systems only), the launch is deferred until after the answer | `404` when not found (Batocera answered `200`); a trailing newline is ignored |
+| `POST /input` | UI thread | a press and release of the keyboard configuration's input |
+| `GET /emukill` | server thread | MiSTer: `load_core menu.rbf` unless `/tmp/CORENAME` is `MENU`; elsewhere `SIGTERM` to the processes descending from MiSTerStation while a game runs (Batocera runs `batocera-es-swissknife --emukill`) |
+| `GET /quit`, `/restart` | posted | `quitES(QUIT)`, `quitES(REBOOT)`; destructive |
+| `GET /quit?confirm=menu` | posted | "REALLY QUIT?" box (Batocera opens its QUIT menu, private to `gui_menu.rs` here) |
+| `POST /addgames/{s}` | UI thread | `<game>` entries of a partial gamelist: existing games updated, new files (existing on disk, valid extension) added with their folders, the gamelist written, the list told; `204` when none; `404` when the system is not loaded (Batocera loads it from `es_systems.cfg`) |
+| `POST /removegames/{s}` | UI thread | the game menu's DELETE GAME for each entry, recovery entry removed; destructive |
+| `POST /storage/event` | | not served: Batocera's USB storage scripts |
+
+### JSON
+
+* System: `name`, `fullname`, `hardwareType`, `manufacturer`,
+  `releaseYear` (when known), `theme`, `extensions`, `visible`, `group`
+  (when set), `collection`, `gamesystem`, `groupsystem`, `totalGames`,
+  `visibleGames`, `favoriteGames`, `playedGames`, `hiddenGames`,
+  `mostPlayedGame`, `logo` (API URL, or the theme path with
+  `localpaths=true`). The system data come from
+  `get_system_metadata_or_default`[^bato-api].
+* Game: `id`, `path`, `name`, `systemName`, then every metadata key with
+  a non-empty value (ES's keys, then Batocera's), `id` written as
+  `scraperId`; media keys as `/systems/{s}/games/{id}/media/{key}` unless
+  `localpaths=true`.
+* Batocera quirk kept: `visible`, `collection`, `gamesystem` and
+  `groupsystem` are the strings `"true"` / `"false"` (pages compare
+  strings).
+* Output is compact rather than pretty-printed (about a third smaller).
+* Game ids are Batocera's, the MD5 of the path in hex, stable across
+  restarts. A lookup hashes the system's paths until it finds the game
+  (16-byte comparisons, no string per game).
+
+## The server
+
+* One thread, `es-webapi`, started by `services::start` (`WebApi` on) or
+  the menu, ended by `services::stop`. It blocks in `accept`; each
+  connection carries one request (`Connection: close`: one thread cannot
+  hold browsers' idle keep-alive connections without starving others).
+* Limits: 16 KB request head (`431`), bodies only with
+  `Content-Length` (`411` for chunked uploads), `Expect: 100-continue`
+  answered when the body is read, 1 MB text bodies, 8 MB partial
+  gamelists, 1 GB media streamed to disk (`413` above), 5 s read and
+  10 s write timeouts, a refused body up to 1 MB drained so the client
+  reads the answer.
+* `stop` sets a flag, `shutdown(2)`s the listening socket (wakes
+  `accept`) and the connection being served, and joins the thread.
+* UI thread calls (`http_api::on_ui`) post a function with
+  `UiThread::post`[^notifications] and wait up to 10 s, in 100 ms steps that check the
+  stop flag. A function given up on before it started never runs (an
+  atomic state `pending` / `taken` / `cancelled`), so a `503` is never
+  followed by the action. While a game runs (`services::on_game_start` /
+  `on_game_end`) they answer `503` with `Retry-After: 5` at once: the UI
+  thread waits for the game. Batocera reads the library from its HTTP
+  threads while the UI thread changes it (a data race).
+
+## The web page
+
+Rewritten (Batocera's page[^bato-page] is MIT; its behavior is kept): systems
+(logos, or full names) on the left, games of the chosen system (lazy
+image, name, description, Play) on the right, and Reload games, Exit and
+Stop the running game buttons. Texts are inserted as text, not HTML
+(Batocera built HTML from game names and descriptions); request errors
+show the server's message (for example the destructive opt-in).
+
+## Zaparoo (W6)
+
+What Batocera offers[^bato-zaparoo][^bato-game-options]: when Zaparoo
+Core answers on `http://127.0.0.1:7497/health`, the game menu has a
+ZAPAROO group with WRITE AN NFC TAG FOR THIS GAME. The explanation box
+("IN ORDER TO WRITE THE LAUNCH COMMAND FOR ...", WRITE / CANCEL) leads
+to a busy popup ("PLACE A TAG ON THE WRITER...") while the game's full
+path is sent with the JSON-RPC method `readers.write` to `/api/v0.1`,
+then "THE TAG WAS WRITTEN SUCCESSFULLY" or "AN ERROR OCCURRED". The write
+runs on the shared `GuiLoading` worker, with a 60 s timeout (Zaparoo
+answers once the tag is written or its reader gives up).
+
+Launching from a tag is Zaparoo Core's own work:
+
+* On MiSTer, Zaparoo uses its MiSTer platform: an MGL and `load_core`
+  through `/dev/MiSTer_cmd`, the path MiSTerStation's launches take, so
+  the paths written on tags (the ROM's full path) launch the same core
+  and slot. MiSTerStation sees the core start like one loaded from
+  Main's menu (`FbOwner::poll` reports `CoreRunning`).
+* On a PC or a Raspberry Pi, Zaparoo's EmulationStation platforms drive
+  the frontend through Batocera's web API on `localhost:1234`[^zaparoo-esapi]:
+  `POST /launch` (text body), `GET /runningGame` (`201` with
+  `NO GAME RUNNING`, else the game with `id`, `path`, `name`,
+  `systemName`...), `GET /emukill`, `POST /notify`. MiSTerStation
+  answers them the same way, without a token for local clients: turning
+  the web API on is all Zaparoo needs.
+
+Batocera bugs fixed: the path was put in the JSON-RPC request unescaped;
+a JSON-RPC error was reported as a success; the health check accepted
+only the old plain `OK` (current Zaparoo answers
+`{"status":"ok","state":"ready"}`[^zaparoo-api]); the entry was shown for
+folders. The NFC scripts of Batocera (`batocera-nfc`) are not taken.
+
+## Batocera bugs fixed
+
+* `/resources/../anything` read any file (path traversal).
+* Posting unchanged metadata answered `404 game not found`.
+* A media `Content-Type` with parameters (`image/png; charset=...`) made
+  the extension `.png; charset=...`.
+* `theme` was written twice in a system's JSON.
+* The web page built HTML from game names and descriptions (HTML
+  injection).
+* The library was read from the HTTP threads while the UI thread
+  changed it.
+* Zaparoo: see above.
+
+## Cost
+
+| State | Cost |
+|---|---|
+| `WebApi` off (default) | `services::start` reads one setting; nothing else exists. `on_game_start` / `on_game_end`: one atomic load each |
+| On, idle | one thread blocked in `accept` (stack reserved, a few KB touched), one socket, the UI thread's queue (`ui_thread`, also used by other features). No timer, no polling |
+| Per request | one request head buffer (at most 16 KB), the answer; library routes: one posted function (or one per 32 KB part of a game list) |
+| Game list of 5000 games | about 160 parts of 32 KB; never the whole document in memory (Batocera builds it in one string) |
+| Zaparoo, not running | nothing at startup; one refused connection to 127.0.0.1 when the game menu opens (tens of microseconds) |
+| Zaparoo, running | one `/health` exchange when the game menu opens (at most 100 ms), none once it answered |
+| Binary (armv7 release, DE10-Nano build) | +110 KB (10 209 408 to 10 320 240 bytes, stripped; text +109.6 KB), measured on 2026-11-02. The UI-thread wait is type-erased (one copy of the channel code): the first version, generic, cost +185 KB |
+
+Estimates to confirm on the DE10-Nano: a game id lookup hashes about one
+path per microsecond, so 5000 games take about 5 ms on the UI thread in
+the worst case; a 32 KB part of the game list about 1 to 2 ms.
+
+## Integration (files owned by others)
+
+* `es_main.rs`: `crate::app::services::start()` once the systems and
+  the view controller exist, before `main_loop` (Batocera creates
+  `HttpServerThread` there); `crate::app::services::stop()` right after
+  the main loop, before the GUIs and systems are deleted.
+* `file_data.rs`, `FileData::launch_game`: `services::on_game_start(self)`
+  before the UI is released, `services::on_game_end()` once the game has
+  returned (for `/runningGame`, `/emukill` and the `503`s).
+* `gui_game_options.rs`, after the GAME group:
+  `crate::app::zaparoo::add_game_menu_entries(&menu, game);`.
+
+## Verification
+
+Unit tests, all on 127.0.0.1 with ephemeral ports (no external network):
+
+* `services::http_server::tests`: head parsing (`400`, `411`, `431`),
+  percent decoding, loopback detection, bodies, refused bodies drained,
+  chunked answers and their interruption, files, `100-continue`,
+  stopping with a stalled client, answer parsing.
+* `services::http_api::tests`: access rules (token by header, cookie,
+  query), origins and hosts, every route through the server with the
+  test thread as UI thread (library JSON, parts of a 400-game list,
+  running game and `503`s, launch, notify, message box, input, reload,
+  destructive opt-in, quit and reboot, metadata and media writes, add
+  and remove games, files and path traversal), and a UI function given
+  up on never running.
+* `services::tests`: settings, start and stop by the settings, free when
+  off, the menu rows and the token made up.
+* `zaparoo::tests`: health answers, probing a fake Zaparoo, escaping,
+  writes (success, JSON-RPC error, unreachable), the game menu entry.
+
+[^features]: Inventory of Batocera EmulationStation features
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
+[^bato-http]: Batocera HttpServerThread.cpp
+[^bato-api]: Batocera HttpApi.cpp
+[^bato-page]: Batocera resources/services/index.html
+[^bato-menu]: Batocera GuiMenu.cpp
+[^bato-zaparoo]: Batocera ZaparooSupport.cpp
+[^bato-game-options]: Batocera GuiGameOptions.cpp
+[^zaparoo-esapi]: Zaparoo Core EmulationStation API client
+[^zaparoo-api]: Zaparoo Core API server
