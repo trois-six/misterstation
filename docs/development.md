@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T22:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -53,6 +53,7 @@ Plus Rust (stable), `cargo install cargo-zigbuild` and zig
 | `gl14` / `gles1` | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers |
 | `vulkan` | Vulkan renderer |
 | `profiling` | ES's profiling macros |
+| `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`), see [the performance baseline](/research/performance-baseline.md) |
 
 # 3. Checks
 
@@ -71,6 +72,13 @@ scripts/test-arm.sh
 
 `scripts/test-arm.sh` builds the test suite for the DE10-Nano target and runs
 it under qemu-arm, which catches 32-bit and ARM-specific behavior.
+
+Performance work proves itself with `scripts/profile-screens.sh` (per-screen
+scenarios on MiSTerStation and the reference ES: frames, CPU, allocations,
+pixels drawn, file system calls, heap and instruction counts, and a
+before/after `diff`); see [the performance baseline](/research/performance-baseline.md).
+It needs `valgrind`, `heaptrack`, `strace`, `bubblewrap` and the screen
+comparison packages (`xvfb`, `xdotool`, `x11-apps`, `imagemagick`).
 
 ## Tests and global state
 
