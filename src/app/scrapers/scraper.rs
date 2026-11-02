@@ -1,6 +1,7 @@
 //! Port of `es-app/src/scrapers/Scraper.{h,cpp}`: the scraper search
 //! handles, the registry of scraping sources, and the download of the
-//! scraped media.
+//! scraped media; with Batocera's scraper core re-implemented from its
+//! behavior (features S1-S4, S15-S23 of the Batocera inventory).
 //!
 //! # Ownership
 //!
@@ -16,26 +17,65 @@
 //! queue while it is updated (ES keeps a reference to it), so that the
 //! request may push new requests into the queue; it is put back at the
 //! front when it is still in progress.
+//!
+//! # Threads
+//!
+//! The engines read a [`ScraperQuery`], a `Send` copy of what they need of
+//! a game and its system, built on the UI thread from the
+//! [`ScraperSearchParams`]. A search, a media download and their requests
+//! are created and polled on one thread: the UI thread (manual scraping,
+//! polled from the GUI's `update`, never blocking) or a background
+//! scraper's worker (`threaded_scraper`), which blocks on them through
+//! [`ScraperSearchHandle::wait`] / [`MDResolveHandle::wait`] instead of
+//! polling. Each HTTP transfer runs on the thread of its `HttpReq`.
+//!
+//! # Batocera's additions
+//!
+//! * Engine registry ([`Scraper`]): each engine declares the media it can
+//!   give and the platforms it knows; an engine is listed only when it is
+//!   built in (ES's developer credentials are kept).
+//! * A search stops at the first request (platform) that gives results.
+//! * HTTP 429 "too many requests": the request is retried after 15 s (5
+//!   times) or after the server's `Retry-After` (once), with a deadline
+//!   checked when the request is updated: no thread sleeps on the UI
+//!   thread (a worker sleeps until the deadline in `wait`). HTTP 404 is no
+//!   result.
+//! * Every media type (image, box, logo, video, fan art, title shot,
+//!   manual, magazine, map, bezel, cartridge, box back, wheel) saved next
+//!   to the ROMs (`<system folder>/images/<rom>-<suffix>.<ext>`,
+//!   `videos/`, `manuals/`, `magazines/`), downloaded one after the other,
+//!   the extension corrected from the answer's `Content-Type`, existing
+//!   files kept when OVERWRITE MEDIAS is off.
 
 use std::cell::{Ref, RefCell};
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::io::Write;
 use std::rc::{Rc, Weak};
+use std::time::{Duration, Instant};
 
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
 
 use crate::app::file_data::FileDataRef;
+use crate::app::hasher::{self, RomQueryParams};
 use crate::app::meta_data::{GameMetadata, MetaDataList};
+use crate::app::platform_id::PlatformId;
 use crate::app::system_data::SystemDataRef;
 use crate::core::async_handle::{AsyncHandle, AsyncHandleBase, AsyncHandleStatus};
-use crate::core::http_req::{HttpReq, Status as HttpStatus};
+use crate::core::http_req::{HttpReq, HttpReqOptions, Status as HttpStatus};
+use crate::core::renderer;
 use crate::core::settings;
-use crate::core::utils::file_system_util;
+use crate::core::utils::{file_system_util, string_util};
 
-use super::games_db_json_scraper::thegamesdb_generate_json_scraper_requests;
-use super::screen_scraper::screenscraper_generate_scraper_requests;
+use super::{games_db_json_scraper, screen_scraper};
 
 pub const MAX_SCRAPER_RESULTS: usize = 7;
+
+/// Batocera's `OVERQUOTA_RETRY_DELAY`: the wait before retrying a request
+/// answered "429 too many requests" without `Retry-After`.
+pub const OVERQUOTA_RETRY_DELAY: Duration = Duration::from_millis(15000);
+
+/// Batocera's `OVERQUOTA_RETRY_COUNT`: the tries of such a request.
+pub const OVERQUOTA_RETRY_COUNT: u32 = 5;
 
 /// `struct ScraperSearchParams`.
 #[derive(Clone)]
@@ -46,15 +86,120 @@ pub struct ScraperSearchParams {
     pub name_override: String,
 }
 
+/// What the engines read of a search: a copy of the game's and system's
+/// data, built on the UI thread ([`ScraperQuery::new`]) and usable on any
+/// thread. MiSTerStation addition (Batocera's engines read the
+/// `FileData`, which here lives on the UI thread).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScraperQuery {
+    /// The system searched in (`params.system->getName()`).
+    pub system_name: String,
+    /// Its platforms.
+    pub platform_ids: Vec<PlatformId>,
+    /// The root folder of the game's own system, where its media are
+    /// saved ([`get_save_as_path`]).
+    pub media_root: String,
+    /// `getFullPath()`.
+    pub path: String,
+    /// `getFileName()`.
+    pub file_name: String,
+    /// `getCleanName()`.
+    pub clean_name: String,
+    /// `getDisplayName()`.
+    pub display_name: String,
+    /// `nameOverride`.
+    pub name_override: String,
+    /// What the ROM hash of a ScreenScraper search needs.
+    pub rom: RomQueryParams,
+    /// The game's media paths, by metadata key (only those set).
+    pub media: Vec<(&'static str, String)>,
+    /// The screen size, the largest size of the full-screen media
+    /// ([`MediaResize::Screen`]).
+    pub screen_size: (i32, i32),
+}
+
+impl ScraperQuery {
+    /// The query of a search, from the UI thread.
+    pub fn new(params: &ScraperSearchParams) -> Self {
+        let game = &params.game;
+        let source = game.get_source_file_data();
+        let source_system = source.get_system();
+        let path = game.get_full_path();
+
+        let md = source.metadata.borrow();
+        let media = MEDIA_KINDS
+            .iter()
+            .filter_map(|kind| {
+                let value = md.get_opt(kind.key).unwrap_or("");
+                (!value.is_empty()).then(|| (kind.key, value.to_owned()))
+            })
+            .collect();
+        let rom = RomQueryParams {
+            path: path.clone(),
+            cached_md5: md.get("md5").to_owned(),
+            cached_crc: md.get("crc32").to_owned(),
+            from_zip_contents: hasher::should_extract_hashes_from_archives(&params.system),
+            has_content_files: game.has_content_files(),
+        };
+        drop(md);
+
+        Self {
+            system_name: params.system.get_name().to_owned(),
+            platform_ids: params.system.get_platform_ids().to_vec(),
+            media_root: source_system.get_start_path().to_owned(),
+            file_name: game.get_file_name(),
+            clean_name: game.get_clean_name(),
+            display_name: game.get_display_name(),
+            name_override: params.name_override.clone(),
+            path,
+            rom,
+            media,
+            screen_size: (renderer::get_screen_width(), renderer::get_screen_height()),
+        }
+    }
+
+    /// The game's path for the media `key`, `""` when not set.
+    pub fn media_path(&self, key: &str) -> &str {
+        self.media
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map_or("", |(_, v)| v.as_str())
+    }
+}
+
+/// Batocera's `struct ScraperSearchItem`: the URL of a media and its file
+/// extension (`.png`) when the engine knows it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScraperSearchItem {
+    pub url: String,
+    pub format: String,
+}
+
+impl ScraperSearchItem {
+    pub fn new(url: impl Into<String>, format: impl Into<String>) -> Self {
+        Self {
+            url: url.into(),
+            format: format.into(),
+        }
+    }
+}
+
 /// `struct ScraperSearchResult`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScraperSearchResult {
     pub mdl: MetaDataList,
+    /// The `image` media (Batocera's `urls[MetaDataId::Image]`).
     pub image_url: String,
+    /// A small picture of the result shown while choosing it.
     pub thumbnail_url: String,
 
     /// Needed to pre-set the image type
     pub image_type: String,
+
+    /// Batocera's `scraper`: the engine that gave the result.
+    pub scraper: String,
+    /// Batocera's `urls`: the other media, by metadata key.
+    pub urls: BTreeMap<&'static str, ScraperSearchItem>,
 }
 
 impl ScraperSearchResult {
@@ -65,7 +210,53 @@ impl ScraperSearchResult {
             image_url: String::new(),
             thumbnail_url: String::new(),
             image_type: String::new(),
+            scraper: String::new(),
+            urls: BTreeMap::new(),
         }
+    }
+
+    /// `ScraperSearchResult(scraperName)`.
+    pub fn with_scraper(scraper: &str) -> Self {
+        Self {
+            scraper: scraper.to_owned(),
+            ..Self::new()
+        }
+    }
+
+    /// Sets the URL of the media `key` (`image` is [`image_url`](Self::image_url)).
+    pub fn set_url(&mut self, key: &'static str, url: &str, format: &str) {
+        if key == "image" {
+            self.image_url = url.to_owned();
+            self.image_type = format.to_owned();
+        } else {
+            self.urls.insert(key, ScraperSearchItem::new(url, format));
+        }
+    }
+
+    /// The URL and format of the media `key`, if any.
+    pub fn media_url(&self, key: &str) -> Option<(&str, &str)> {
+        if key == "image" {
+            return (!self.image_url.is_empty())
+                .then_some((self.image_url.as_str(), self.image_type.as_str()));
+        }
+        self.urls
+            .get(key)
+            .filter(|i| !i.url.is_empty())
+            .map(|i| (i.url.as_str(), i.format.as_str()))
+    }
+
+    /// Forgets the URL of the media `key` (downloaded or kept).
+    fn clear_url(&mut self, key: &str) {
+        if key == "image" {
+            self.image_url.clear();
+        } else if let Some(item) = self.urls.get_mut(key) {
+            item.url.clear();
+        }
+    }
+
+    /// Batocera's `hasMedia()`: a media is to be downloaded.
+    pub fn has_media(&self) -> bool {
+        !self.image_url.is_empty() || self.urls.values().any(|i| !i.url.is_empty())
     }
 }
 
@@ -73,6 +264,95 @@ impl Default for ScraperSearchResult {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Batocera's `Scraper::ScraperMediaSource`: what an engine can give.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ScraperMediaSource {
+    Screenshot = 1,
+    Video = 2,
+    Marquee = 3,
+    Box2d = 4,
+    Box3d = 5,
+    FanArt = 6,
+    TitleShot = 7,
+    Cartridge = 8,
+    Map = 9,
+    Manual = 10,
+    Wheel = 11,
+    Mix = 12,
+    BoxBack = 13,
+    Magazine = 14,
+    PadToKey = 15,
+    Ratings = 16,
+    Bezel16x9 = 17,
+    ShortTitle = 18,
+    Region = 19,
+    WheelHd = 20,
+}
+
+/// How a downloaded media is sized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaResize {
+    /// To `ScraperResizeWidth` x `ScraperResizeHeight` (the list pictures).
+    Thumb,
+    /// To the screen size (the full-screen pictures). MiSTerStation:
+    /// Batocera keeps them at their downloaded size (a 1080p fan art is
+    /// 8 MB of texture when shown).
+    Screen,
+    /// Not resized, streamed to its file (videos, documents, maps).
+    None,
+}
+
+/// A media a scraper fills: its metadata key, file suffix and folder
+/// (Batocera's `getSaveAsPath`), and how it is sized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MediaKind {
+    pub key: &'static str,
+    pub suffix: &'static str,
+    pub folder: &'static str,
+    pub resize: MediaResize,
+}
+
+const fn kind(
+    key: &'static str,
+    suffix: &'static str,
+    folder: &'static str,
+    resize: MediaResize,
+) -> MediaKind {
+    MediaKind {
+        key,
+        suffix,
+        folder,
+        resize,
+    }
+}
+
+/// The media a scraper fills, in the order they are downloaded
+/// (Batocera's `MetaDataId` order).
+///
+/// Maps are kept at their size (the map viewer zooms into them), as in
+/// Batocera.
+pub const MEDIA_KINDS: &[MediaKind] = &[
+    kind("image", "image", "images", MediaResize::Thumb),
+    kind("video", "video", "videos", MediaResize::None),
+    kind("marquee", "marquee", "images", MediaResize::Thumb),
+    kind("thumbnail", "thumb", "images", MediaResize::Thumb),
+    kind("fanart", "fanart", "images", MediaResize::Screen),
+    kind("titleshot", "titleshot", "images", MediaResize::Thumb),
+    kind("manual", "manual", "manuals", MediaResize::None),
+    kind("magazine", "magazine", "magazines", MediaResize::None),
+    kind("map", "map", "images", MediaResize::None),
+    kind("bezel", "bezel", "images", MediaResize::Screen),
+    kind("cartridge", "cartridge", "images", MediaResize::Thumb),
+    kind("boxart", "box", "images", MediaResize::Thumb),
+    kind("boxback", "boxback", "images", MediaResize::Screen),
+    kind("wheel", "wheel", "images", MediaResize::Thumb),
+];
+
+/// The [`MediaKind`] of a metadata key.
+pub fn media_kind(key: &str) -> Option<&'static MediaKind> {
+    MEDIA_KINDS.iter().find(|k| k.key == key)
 }
 
 // So let me explain why I've abstracted this so heavily.
@@ -113,17 +393,137 @@ pub type ScraperRequestQueue = Rc<RefCell<VecDeque<Box<dyn ScraperRequest>>>>;
 /// (`std::queue<...>* mRequestQueue`).
 pub type WeakScraperRequestQueue = Weak<RefCell<VecDeque<Box<dyn ScraperRequest>>>>;
 
+/// The MD5 of the ROM a ScreenScraper search computed, for the game's
+/// `md5` metadata (Batocera sets it from the search).
+pub type RomMd5 = Rc<RefCell<Option<String>>>;
+
 /// `class ScraperRequest`: a scraper search gathers results from
 /// (potentially multiple) ScraperRequests. `update()` (from
 /// [`AsyncHandle`]) returns "true" once we're done.
-pub trait ScraperRequest: AsyncHandle {}
+pub trait ScraperRequest: AsyncHandle {
+    /// Blocks until the request may have progressed (a worker thread
+    /// waiting for it; never called on the UI thread).
+    fn wait(&mut self) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
 
-/// The pure virtual `ScraperHttpRequest::process` of a concrete request.
+    /// Batocera's `getErrorCode()`: the HTTP status of a failed request.
+    fn error_code(&self) -> Option<u16> {
+        None
+    }
+}
+
+/// The pure virtual `ScraperHttpRequest::process` of a concrete request,
+/// and Batocera's hooks.
 pub trait ScraperHttpProcess {
+    /// Batocera's `preProcess(response)`: a request the answer needs
+    /// before being processed (Batocera's dependency queue; one here),
+    /// given to [`set_dependency`](Self::set_dependency) once done.
+    fn pre_process(&mut self, _content: &[u8]) -> Option<String> {
+        None
+    }
+
+    /// The answer of the [`pre_process`](Self::pre_process) request
+    /// (`None` when it failed: the answer is processed without it).
+    fn set_dependency(&mut self, _content: Option<Vec<u8>>) {}
+
+    /// Batocera's `retryOn249()`: whether a "429 too many requests" asking
+    /// for a wait longer than 5 s is retried (otherwise the request ends
+    /// without result).
+    fn retry_on_too_many_requests(&self) -> bool {
+        true
+    }
+
     /// `process(req, results)`: `handle` is the request's own status
     /// (`setError`); `results` is the shared vector the request writes to
     /// (also handed to the requests a list request creates).
-    fn process(&mut self, handle: &mut AsyncHandleBase, req: &HttpReq, results: &ScraperResults);
+    fn process(&mut self, handle: &mut AsyncHandleBase, content: &[u8], results: &ScraperResults);
+}
+
+/// Batocera's 429 handling of a request: when to retry, how many times.
+#[derive(Debug)]
+struct OverQuota {
+    retry_count: u32,
+    max_retries: u32,
+    delay: Duration,
+    /// The retry deadline, while waiting.
+    until: Option<Instant>,
+}
+
+impl OverQuota {
+    fn new() -> Self {
+        Self {
+            retry_count: 0,
+            max_retries: OVERQUOTA_RETRY_COUNT,
+            delay: OVERQUOTA_RETRY_DELAY,
+            until: None,
+        }
+    }
+
+    /// A "429 too many requests" answer, with its `Retry-After`: schedules
+    /// a retry, false when giving up. With `Retry-After`, the request is
+    /// retried once, after that delay; a delay over 5 s gives up unless
+    /// `retry_long_waits`.
+    fn on_too_many_requests(
+        &mut self,
+        retry_after: Option<Duration>,
+        retry_long_waits: bool,
+    ) -> bool {
+        self.retry_count += 1;
+        if self.retry_count >= self.max_retries {
+            return false;
+        }
+
+        if let Some(delay) = retry_after {
+            self.max_retries = 1;
+            self.delay = delay;
+            if !retry_long_waits && delay > Duration::from_millis(5000) {
+                return false;
+            }
+        }
+
+        log::debug!(
+            "REQ_429_TOOMANYREQUESTS : Retrying in {} seconds",
+            self.delay.as_millis()
+        );
+        self.until = Some(Instant::now() + self.delay);
+        true
+    }
+
+    /// While a retry is scheduled: `Some(false)` until its deadline, then
+    /// `Some(true)` once (retry now). `None` when no retry is scheduled.
+    fn poll(&mut self) -> Option<bool> {
+        let until = self.until?;
+        if Instant::now() < until {
+            return Some(false);
+        }
+        self.until = None;
+        log::debug!("REQ_429_TOOMANYREQUESTS : Retrying");
+        Some(true)
+    }
+
+    /// Sleeps until the retry deadline, if any (worker threads only).
+    fn wait(&self) -> bool {
+        let Some(until) = self.until else {
+            return false;
+        };
+        std::thread::sleep(until.saturating_duration_since(Instant::now()));
+        true
+    }
+}
+
+/// The request options of the scrapers (Batocera's defaults: its user
+/// agent, a 10 s connection timeout, HTTP errors reported as such).
+fn request(url: &str) -> HttpReq {
+    HttpReq::with_options(url, HttpReqOptions::default())
+}
+
+/// The HTTP status code of an [`HttpStatus::HttpError`].
+fn http_code(status: HttpStatus) -> Option<u16> {
+    match status {
+        HttpStatus::HttpError(code) => Some(code),
+        _ => None,
+    }
 }
 
 /// `class ScraperHttpRequest`: a single HTTP request that needs to be
@@ -131,8 +531,17 @@ pub trait ScraperHttpProcess {
 pub struct ScraperHttpRequest<P: ScraperHttpProcess> {
     base: AsyncHandleBase,
     results: ScraperResults,
-    req: HttpReq,
+    /// The URL, until the request starts.
+    url: String,
+    /// The transfer, started by the first update (MiSTerStation: ES starts
+    /// every request of a search at once; started in turn, the requests a
+    /// search drops once it has results are never sent).
+    req: Option<HttpReq>,
     processor: P,
+    over_quota: OverQuota,
+    error_code: Option<u16>,
+    /// The main answer, while the dependency request runs.
+    main_response: Option<Vec<u8>>,
 }
 
 impl<P: ScraperHttpProcess> ScraperHttpRequest<P> {
@@ -143,14 +552,55 @@ impl<P: ScraperHttpProcess> ScraperHttpRequest<P> {
         Self {
             base,
             results: results_write.clone(),
-            req: HttpReq::new(url),
+            url: url.to_owned(),
+            req: None,
             processor,
+            over_quota: OverQuota::new(),
+            error_code: None,
+            main_response: None,
         }
     }
 
     /// The concrete request.
     pub fn processor(&self) -> &P {
         &self.processor
+    }
+
+    /// Starts the request to `url` (main, dependency, retry).
+    fn start(&mut self, url: &str) {
+        self.url = url.to_owned();
+        self.req = Some(request(url));
+    }
+
+    /// The answer of the current request (main, or dependency) arrived.
+    fn on_success(&mut self) {
+        let content = self
+            .req
+            .as_ref()
+            .map(|r| r.get_content().to_vec())
+            .unwrap_or_default();
+
+        if self.main_response.is_none() {
+            if let Some(url) = self.processor.pre_process(&content) {
+                self.main_response = Some(content);
+                self.start(&url);
+                return;
+            }
+            self.base.set_status(AsyncHandleStatus::Done); // if process() has an error, status will be changed to ASYNC_ERROR
+            self.processor
+                .process(&mut self.base, &content, &self.results);
+            return;
+        }
+
+        self.processor.set_dependency(Some(content));
+        self.finish_with_dependency();
+    }
+
+    /// Processes the main answer once its dependency is done.
+    fn finish_with_dependency(&mut self) {
+        let main = self.main_response.take().unwrap_or_default();
+        self.base.set_status(AsyncHandleStatus::Done);
+        self.processor.process(&mut self.base, &main, &self.results);
     }
 }
 
@@ -165,35 +615,94 @@ impl<P: ScraperHttpProcess> AsyncHandle for ScraperHttpRequest<P> {
 
     /// `ScraperHttpRequest::update`.
     fn update(&mut self) {
-        let status = self.req.status();
-        if status == HttpStatus::Success {
-            self.base.set_status(AsyncHandleStatus::Done); // if process() has an error, status will be changed to ASYNC_ERROR
-            self.processor
-                .process(&mut self.base, &self.req, &self.results);
-            return;
+        match self.over_quota.poll() {
+            Some(false) => return,
+            Some(true) => {
+                let url = self.url.clone();
+                self.start(&url);
+            }
+            None => {}
         }
+
+        if self.req.is_none() {
+            let url = self.url.clone();
+            self.start(&url);
+        }
+        let Some(req) = self.req.as_mut() else {
+            return;
+        };
+        let status = req.status();
+        let error_msg = req.get_error_msg();
+        let retry_after = req.get_retry_after();
 
         // not ready yet
         if status == HttpStatus::InProgress {
             return;
         }
 
+        if status == HttpStatus::Success {
+            self.on_success();
+            return;
+        }
+
+        // a dependency that failed: the main answer without it
+        if self.main_response.is_some() && status != HttpStatus::HttpError(429) {
+            log::warn!("ScraperHttpRequest dependency failed (status: {status}) - {error_msg}");
+            self.processor.set_dependency(None);
+            self.finish_with_dependency();
+            return;
+        }
+
+        if status == HttpStatus::HttpError(429) {
+            let retry = self.processor.retry_on_too_many_requests();
+            if !self.over_quota.on_too_many_requests(retry_after, retry) {
+                // Ignore error
+                if self.main_response.is_some() {
+                    self.processor.set_dependency(None);
+                    self.finish_with_dependency();
+                } else {
+                    self.base.set_status(AsyncHandleStatus::Done);
+                }
+            }
+            return;
+        }
+
+        // Ignored error: not found is no result (ES bug fixed: ES took a
+        // ScreenScraper "not found" page for an answer to parse, failed,
+        // and the failure dropped the requests of the other platforms)
+        if status == HttpStatus::HttpError(404) {
+            self.base.set_status(AsyncHandleStatus::Done);
+            return;
+        }
+
         // everything else is some sort of error
-        log::error!(
-            "ScraperHttpRequest network error (status: {status}) - {}",
-            self.req.get_error_msg()
-        );
-        self.base.set_error(&self.req.get_error_msg());
+        log::error!("ScraperHttpRequest network error (status: {status}) - {error_msg}");
+        self.error_code = http_code(status);
+        self.base.set_error(&error_msg);
     }
 }
 
-impl<P: ScraperHttpProcess> ScraperRequest for ScraperHttpRequest<P> {}
+impl<P: ScraperHttpProcess> ScraperRequest for ScraperHttpRequest<P> {
+    fn wait(&mut self) {
+        if !self.over_quota.wait() {
+            if let Some(req) = &mut self.req {
+                req.wait();
+            }
+        }
+    }
+
+    fn error_code(&self) -> Option<u16> {
+        self.error_code
+    }
+}
 
 /// `class ScraperSearchHandle`: a request to get a list of results.
 pub struct ScraperSearchHandle {
     base: AsyncHandleBase,
     request_queue: ScraperRequestQueue,
     results: ScraperResults,
+    error_code: Option<u16>,
+    rom_md5: RomMd5,
 }
 
 impl Default for ScraperSearchHandle {
@@ -211,6 +720,8 @@ impl ScraperSearchHandle {
             base,
             request_queue: Rc::new(RefCell::new(VecDeque::new())),
             results: Rc::new(RefCell::new(Vec::new())),
+            error_code: None,
+            rom_md5: Rc::new(RefCell::new(None)),
         }
     }
 
@@ -229,6 +740,37 @@ impl ScraperSearchHandle {
     pub fn results(&self) -> &ScraperResults {
         &self.results
     }
+
+    /// The ROM MD5 the search computed, for the generate functions.
+    pub fn rom_md5(&self) -> &RomMd5 {
+        &self.rom_md5
+    }
+
+    /// Takes the ROM MD5 the search computed (the game's `md5` metadata).
+    pub fn take_rom_md5(&self) -> Option<String> {
+        self.rom_md5.borrow_mut().take()
+    }
+
+    /// Batocera's `getErrorCode()`: the HTTP status of the failed request.
+    pub fn error_code(&self) -> Option<u16> {
+        self.error_code
+    }
+
+    /// Blocks until the search is done or failed (worker threads only),
+    /// waiting on the current request instead of polling.
+    pub fn wait(&mut self) -> AsyncHandleStatus {
+        loop {
+            let status = self.status();
+            if status != AsyncHandleStatus::InProgress {
+                return status;
+            }
+            let front = self.request_queue.borrow_mut().pop_front();
+            if let Some(mut req) = front {
+                req.wait();
+                self.request_queue.borrow_mut().push_front(req);
+            }
+        }
+    }
 }
 
 impl AsyncHandle for ScraperSearchHandle {
@@ -246,8 +788,10 @@ impl AsyncHandle for ScraperSearchHandle {
     /// that failed (its queue was emptied) turned it into `ASYNC_DONE`;
     /// `ScraperSearchComponent` polls `status()` twice, so every network,
     /// quota or credential error was shown as "NO GAMES FOUND". A failed
-    /// search stays failed (ScreenScraper's "not found" answer, which ES
-    /// took for an error, is no result: see `ScreenScraperRequest`).
+    /// search stays failed.
+    ///
+    /// Batocera: once a request gave results, the requests left (the other
+    /// platforms of the system) are dropped.
     fn update(&mut self) {
         let status = self.base.get_status();
         if status == AsyncHandleStatus::Done || status == AsyncHandleStatus::Error {
@@ -261,7 +805,8 @@ impl AsyncHandle for ScraperSearchHandle {
             let status = req.status();
 
             if status == AsyncHandleStatus::Error {
-                // propegate error
+                // propagate error
+                self.error_code = req.error_code();
                 self.base.set_error(&req.get_status_string());
 
                 // empty our queue
@@ -270,8 +815,12 @@ impl AsyncHandle for ScraperSearchHandle {
                 return;
             }
 
-            // finished this one, see if we have any more
-            if status != AsyncHandleStatus::Done {
+            if status == AsyncHandleStatus::Done {
+                // If we have results, exit, else process the next request
+                if !self.results.borrow().is_empty() {
+                    self.request_queue.borrow_mut().clear();
+                }
+            } else {
                 // status == ASYNC_IN_PROGRESS: still the front request
                 self.request_queue.borrow_mut().push_front(req);
             }
@@ -284,68 +833,190 @@ impl AsyncHandle for ScraperSearchHandle {
     }
 }
 
-/// `generate_scraper_requests_func`.
-pub type GenerateScraperRequestsFunc =
-    fn(&ScraperSearchParams, &ScraperRequestQueue, &ScraperResults);
+/// `generate_scraper_requests_func`: fills the handle's queue (and maybe
+/// results) for a query.
+pub type GenerateScraperRequestsFunc = fn(&ScraperQuery, &ScraperSearchHandle);
 
-/// `scraper_request_funcs` (an `std::map`: sorted by name).
-const SCRAPER_REQUEST_FUNCS: [(&str, GenerateScraperRequestsFunc); 2] = [
-    ("ScreenScraper", screenscraper_generate_scraper_requests),
-    ("TheGamesDB", thegamesdb_generate_json_scraper_requests),
-];
+/// Batocera's `class Scraper`: a scraping engine.
+pub struct Scraper {
+    /// The name in the settings and the menus.
+    pub name: &'static str,
+    /// `generateRequests`.
+    pub generate: GenerateScraperRequestsFunc,
+    /// `getSupportedMedias`.
+    pub supported_medias: &'static [ScraperMediaSource],
+    /// Whether the engine knows a platform (`isSupportedPlatform`).
+    pub knows_platform: fn(PlatformId) -> bool,
+    /// `getThreadCount`: how many games may be scraped at once (blocking:
+    /// a worker thread calls it); `Err` with the message to show.
+    pub thread_count: fn() -> Result<usize, String>,
+}
 
-fn find_scraper(name: &str) -> Option<GenerateScraperRequestsFunc> {
-    SCRAPER_REQUEST_FUNCS
-        .iter()
-        .find(|(n, _)| *n == name)
-        .map(|(_, f)| *f)
+/// The default `getThreadCount`: one game at a time.
+pub fn one_thread() -> Result<usize, String> {
+    Ok(1)
+}
+
+/// `Scraper::scrapers` (Batocera's order). Batocera lists an engine only
+/// when its developer credentials are built in: ScreenScraper and
+/// TheGamesDB keep ES's.
+pub static SCRAPERS: [&Scraper; 2] = [&screen_scraper::SCRAPER, &games_db_json_scraper::SCRAPER];
+
+impl Scraper {
+    /// `Scraper::getScraper(name)`: the engine `name`, the configured one
+    /// (`Scraper` setting) when empty.
+    pub fn get(name: &str) -> Option<&'static Scraper> {
+        let name = if name.is_empty() {
+            settings::get_string("Scraper")
+        } else {
+            name.to_owned()
+        };
+        SCRAPERS.iter().copied().find(|s| s.name == name)
+    }
+
+    /// `isSupportedPlatform(system)`: the engine knows one of the
+    /// platforms.
+    pub fn is_supported_platform(&self, platform_ids: &[PlatformId]) -> bool {
+        platform_ids.iter().any(|p| (self.knows_platform)(*p))
+    }
+
+    /// `isMediaSupported`.
+    pub fn is_media_supported(&self, media: ScraperMediaSource) -> bool {
+        self.supported_medias.contains(&media)
+    }
+
+    /// `search(params)`: a new search for `query`.
+    pub fn search(&self, query: &ScraperQuery) -> Box<ScraperSearchHandle> {
+        let handle = Box::new(ScraperSearchHandle::new());
+        (self.generate)(query, &handle);
+        handle
+    }
+
+    /// `getThreadCount`.
+    pub fn get_thread_count(&self) -> Result<usize, String> {
+        (self.thread_count)()
+    }
+
+    /// The media checks of `hasMissingMedia` / `hasAnyMedia`: the
+    /// metadata key of each media the settings ask this engine for.
+    pub fn wanted_media(&self) -> Vec<&'static str> {
+        use ScraperMediaSource as M;
+        let any = |medias: &[M]| medias.iter().any(|m| self.is_media_supported(*m));
+        let mut keys = Vec::new();
+        if any(&[
+            M::Screenshot,
+            M::Box2d,
+            M::Box3d,
+            M::Mix,
+            M::TitleShot,
+            M::FanArt,
+        ]) && !settings::get_string("ScrapperImageSrc").is_empty()
+        {
+            keys.push("image");
+        }
+        if any(&[M::Box2d, M::Box3d]) && !settings::get_string("ScrapperThumbSrc").is_empty() {
+            keys.push("thumbnail");
+        }
+        if any(&[M::Wheel, M::Marquee]) && !settings::get_string("ScrapperLogoSrc").is_empty() {
+            keys.push("marquee");
+        }
+        let switches = [
+            (M::Manual, "ScrapeManual", "manual"),
+            (M::Map, "ScrapeMap", "map"),
+            (M::FanArt, "ScrapeFanart", "fanart"),
+            (M::Video, "ScrapeVideos", "video"),
+            (M::BoxBack, "ScrapeBoxBack", "boxback"),
+            (M::TitleShot, "ScrapeTitleShot", "titleshot"),
+            (M::Cartridge, "ScrapeCartridge", "cartridge"),
+            (M::Bezel16x9, "ScrapeBezel", "bezel"),
+        ];
+        for (media, setting, key) in switches {
+            if self.is_media_supported(media) && settings::get_bool(setting) {
+                keys.push(key);
+            }
+        }
+        keys
+    }
+
+    /// `hasMissingMedia(file)`: a media the settings ask for is not set or
+    /// its file is missing. `media(key)` gives the game's path.
+    pub fn has_missing_media(&self, media: &dyn Fn(&str) -> String) -> bool {
+        has_missing_media(&self.wanted_media(), media)
+    }
+
+    /// `hasAnyMedia(file)`: a media the settings ask for exists.
+    pub fn has_any_media(&self, media: &dyn Fn(&str) -> String) -> bool {
+        has_any_media(&self.wanted_media(), media)
+    }
+}
+
+/// [`Scraper::has_missing_media`] for the media `keys` (see
+/// [`Scraper::wanted_media`]).
+pub fn has_missing_media(keys: &[&str], media: &dyn Fn(&str) -> String) -> bool {
+    keys.iter().any(|key| {
+        let path = media(key);
+        path.is_empty() || !file_system_util::exists(&path)
+    })
+}
+
+/// [`Scraper::has_any_media`] for the media `keys`.
+pub fn has_any_media(keys: &[&str], media: &dyn Fn(&str) -> String) -> bool {
+    keys.iter().any(|key| {
+        let path = media(key);
+        !path.is_empty() && file_system_util::exists(&path)
+    })
 }
 
 /// `startScraperSearch`: will use the current scraper settings to pick the
 /// result source.
 pub fn start_scraper_search(params: &ScraperSearchParams) -> Box<ScraperSearchHandle> {
     let name = settings::get_string("Scraper");
-    let handle = Box::new(ScraperSearchHandle::new());
 
     // Check if the Scraper in the settings still exists as a registered scraping source.
-    match find_scraper(&name) {
+    match Scraper::get(&name) {
         None => {
             log::warn!("Configured scraper ({name}) unavailable, scraping aborted.");
+            Box::new(ScraperSearchHandle::new())
         }
-        Some(generate) => generate(params, &handle.request_queue, &handle.results),
+        Some(scraper) => scraper.search(&ScraperQuery::new(params)),
     }
-
-    handle
 }
 
 /// `getScraperList`: returns a list of valid scraper names.
 pub fn get_scraper_list() -> Vec<String> {
-    SCRAPER_REQUEST_FUNCS
-        .iter()
-        .map(|(name, _)| (*name).to_owned())
-        .collect()
+    SCRAPERS.iter().map(|s| s.name.to_owned()).collect()
 }
 
 /// `isValidConfiguredScraper`: returns true if the scraper configured in
 /// the settings is still valid.
 pub fn is_valid_configured_scraper() -> bool {
-    let name = settings::get_string("Scraper");
-    find_scraper(&name).is_some()
+    Scraper::get("").is_some()
 }
 
 // -------------------------------------------------------------------------
 
 // Meta data asset downloading stuff.
 
-/// What `MDResolveHandle` does once a download is done (the lambda
-/// capturing `this` in ES).
-type ResolveFunc = Box<dyn FnMut(&mut ScraperSearchResult)>;
+/// A media to download.
+#[derive(Debug, Clone)]
+struct MediaDownload {
+    key: &'static str,
+    url: String,
+    path: String,
+    resize: MediaResize,
+}
 
-/// `class MDResolveHandle`.
+/// `class MDResolveHandle`: downloads the media of a result, one after the
+/// other (Batocera), and sets their paths in the result's metadata.
 pub struct MDResolveHandle {
     base: AsyncHandleBase,
     result: ScraperSearchResult,
-    funcs: Vec<(Box<dyn AsyncHandle>, ResolveFunc)>,
+    pending: VecDeque<MediaDownload>,
+    current: Option<(MediaDownload, Box<ImageDownloadHandle>)>,
+    current_item: String,
+    max_size: (i32, i32),
+    screen_size: (i32, i32),
+    error_code: Option<u16>,
 }
 
 /// `resolveMetaDataAssets`: resolves all metadata assets that need to be
@@ -357,46 +1028,155 @@ pub fn resolve_meta_data_assets(
     Box::new(MDResolveHandle::new(result, search))
 }
 
+/// The extension of a URL's file (`.png`), `""` when it has none: the
+/// query and fragment are ignored.
+///
+/// ES quirk fixed: ES took everything from the URL's last `.` (query
+/// included), so an image without type was saved as
+/// `Mario-image.php?gameid=1&media=box-2D`.
+pub fn url_extension(url: &str) -> String {
+    let path = url.split(['?', '#']).next().unwrap_or("");
+    let name = path.rsplit('/').next().unwrap_or("");
+    match name.rfind('.') {
+        Some(dot) if dot > 0 => name[dot..].to_owned(),
+        _ => String::new(),
+    }
+}
+
 impl MDResolveHandle {
-    /// `MDResolveHandle(result, search)`.
+    /// `MDResolveHandle(result, search)`: every media of the result, the
+    /// existing ones replaced (manual scraping).
     pub fn new(result: &ScraperSearchResult, search: &ScraperSearchParams) -> Self {
+        Self::from_query(result, &ScraperQuery::new(search), true)
+    }
+
+    /// Batocera's `MDResolveHandle(result, search)` with
+    /// `search.overWriteMedias`: with OVERWRITE MEDIAS (`ScrapeOverWrite`)
+    /// off or `overwrite_medias` false, a media whose file exists (the
+    /// game's, or the one it would be saved to) is kept instead of
+    /// downloaded.
+    pub fn from_query(
+        result: &ScraperSearchResult,
+        query: &ScraperQuery,
+        overwrite_medias: bool,
+    ) -> Self {
+        let overwrite = settings::get_bool("ScrapeOverWrite") && overwrite_medias;
+
         let mut this = Self {
             base: AsyncHandleBase::new(),
             result: result.clone(),
-            funcs: Vec::new(),
+            pending: VecDeque::new(),
+            current: None,
+            current_item: String::new(),
+            max_size: (
+                settings::get_int("ScraperResizeWidth"),
+                settings::get_int("ScraperResizeHeight"),
+            ),
+            screen_size: query.screen_size,
+            error_code: None,
         };
 
-        if !result.image_url.is_empty() {
-            let mut ext = String::new();
+        for kind in MEDIA_KINDS {
+            let Some((url, format)) = result.media_url(kind.key) else {
+                continue;
+            };
+
+            if !overwrite {
+                let current = query.media_path(kind.key);
+                if !current.is_empty() && file_system_util::exists(current) {
+                    this.result.mdl.set(kind.key, current);
+                    this.result.clear_url(kind.key);
+                    continue;
+                }
+            }
 
             // If we have a file extension returned by the scraper, then use it.
             // Otherwise, try to guess it by the name of the URL, which point to an image.
-            if !result.image_type.is_empty() {
-                ext = result.image_type.clone();
-            } else if let Some(dot) = result.image_url.rfind('.') {
-                // ES quirk: the last '.' of the whole URL, query included
-                ext = result.image_url[dot..].to_owned();
+            let ext = if format.is_empty() {
+                url_extension(url)
+            } else {
+                format.to_owned()
+            };
+
+            let path = get_save_as_path(query, kind, &ext);
+
+            if !overwrite && file_system_util::exists(&path) {
+                this.result.mdl.set(kind.key, path);
+                this.result.clear_url(kind.key);
+                continue;
             }
 
-            let img_path = get_save_as_path(search, "image", &ext);
-
-            let handle: Box<dyn AsyncHandle> = download_image_async(&result.image_url, &img_path);
-            this.funcs.push((
-                handle,
-                Box::new(move |result: &mut ScraperSearchResult| {
-                    result.mdl.set("image", img_path.clone());
-                    result.image_url.clear();
-                }),
-            ));
+            this.pending.push_back(MediaDownload {
+                key: kind.key,
+                url: url.to_owned(),
+                path,
+                resize: kind.resize,
+            });
         }
 
+        this.start_next();
         this
     }
 
-    /// `getResult()`: the status must be done.
+    /// Starts the next download, done when none is left.
+    fn start_next(&mut self) {
+        let Some(next) = self.pending.pop_front() else {
+            self.current = None;
+            self.base.set_status(AsyncHandleStatus::Done);
+            return;
+        };
+
+        log::debug!("downloadImageAsync : {} -> {}", next.url, next.path);
+        let handle = match next.resize {
+            MediaResize::Thumb => {
+                ImageDownloadHandle::new(&next.url, &next.path, self.max_size.0, self.max_size.1)
+            }
+            MediaResize::Screen => ImageDownloadHandle::fitted(
+                &next.url,
+                &next.path,
+                self.screen_size.0,
+                self.screen_size.1,
+            ),
+            MediaResize::None => ImageDownloadHandle::streamed(&next.url, &next.path),
+        };
+        self.current_item = next.key.to_owned();
+        self.current = Some((next, Box::new(handle)));
+    }
+
+    /// `getResult()`.
     pub fn get_result(&self) -> &ScraperSearchResult {
-        debug_assert_eq!(self.base.get_status(), AsyncHandleStatus::Done);
         &self.result
+    }
+
+    /// Batocera's `getCurrentItem()`: the media being downloaded (its
+    /// metadata key).
+    pub fn get_current_item(&self) -> &str {
+        &self.current_item
+    }
+
+    /// Batocera's `getPercent()`: the progress of the current download, -1
+    /// when unknown.
+    pub fn get_percent(&self) -> i32 {
+        self.current.as_ref().map_or(-1, |(_, h)| h.get_percent())
+    }
+
+    /// Batocera's `getErrorCode()`.
+    pub fn error_code(&self) -> Option<u16> {
+        self.error_code
+    }
+
+    /// Blocks until every download is done or one failed (worker threads
+    /// only).
+    pub fn wait(&mut self) -> AsyncHandleStatus {
+        loop {
+            let status = self.status();
+            if status != AsyncHandleStatus::InProgress {
+                return status;
+            }
+            if let Some((_, handle)) = &mut self.current {
+                handle.wait();
+            }
+        }
     }
 }
 
@@ -416,47 +1196,324 @@ impl AsyncHandle for MDResolveHandle {
             return;
         }
 
-        let mut i = 0;
-        while i < self.funcs.len() {
-            let status = self.funcs[i].0.status();
-            if status == AsyncHandleStatus::Error {
-                let error = self.funcs[i].0.get_status_string();
-                self.base.set_error(&error);
-                return;
-            } else if status == AsyncHandleStatus::Done {
-                (self.funcs[i].1)(&mut self.result);
-                drop(self.funcs.remove(i));
-                continue;
-            }
-            i += 1;
-        }
-
-        if self.funcs.is_empty() {
+        let Some((download, handle)) = &mut self.current else {
             self.base.set_status(AsyncHandleStatus::Done);
+            return;
+        };
+
+        match handle.status() {
+            AsyncHandleStatus::InProgress => {}
+            AsyncHandleStatus::Error => {
+                self.error_code = handle.error_code();
+                let error = handle.get_status_string();
+                self.base.set_error(&error);
+                self.current = None;
+                self.pending.clear();
+            }
+            AsyncHandleStatus::Done => {
+                let file = handle.get_image_file_name().to_owned();
+                let key = download.key;
+                if !file.is_empty() {
+                    self.result.mdl.set(key, file);
+                }
+                self.result.clear_url(key);
+                self.start_next();
+            }
         }
     }
 }
 
-/// `class ImageDownloadHandle`.
+/// `class ImageDownloadHandle`: downloads a media to a file. An image to
+/// resize is kept in memory, resized there and written once; anything
+/// else streams to the file.
 pub struct ImageDownloadHandle {
     base: AsyncHandleBase,
     req: HttpReq,
     save_path: String,
     max_width: i32,
     max_height: i32,
+    /// The answer streams to `save_path` (not resized).
+    streamed: bool,
+    /// The picture fits within the maximum, its aspect ratio kept (ES
+    /// stretches it to the maximum when both sides are given).
+    fit: bool,
+    over_quota: OverQuota,
+    error_code: Option<u16>,
+}
+
+/// Batocera's ScreenScraper media URL tweak (B12): an image to be resized
+/// to a width (or height) is asked at that size, so the server scales it
+/// (`&maxwidth=W`, or `&maxheight=H`; both for a box). Maps are left at
+/// their size.
+fn sized_media_url(url: &str, path: &str, max_width: i32, max_height: i32) -> String {
+    let lower = path.to_ascii_lowercase();
+    if !url.contains("screenscraper")
+        || !(lower.ends_with(".jpg") || lower.ends_with(".png"))
+        || url.contains("media=map")
+    {
+        return url.to_owned();
+    }
+
+    let separator = if url.contains('?') { '&' } else { '?' };
+    match (max_width > 0, max_height > 0) {
+        (true, true) => format!("{url}{separator}maxwidth={max_width}&maxheight={max_height}"),
+        (true, false) => format!("{url}{separator}maxwidth={max_width}"),
+        (false, true) => format!("{url}{separator}maxheight={max_height}"),
+        (false, false) => url.to_owned(),
+    }
+}
+
+/// Batocera's file extension of a `Content-Type` (S22): `image/x` is
+/// `.x` (`.jpg` for `jpeg`, `.svg` for `svg+xml`), `video/x` is `.x`
+/// (`.mov` for `quicktime`). Parameters (`; charset=...`) are ignored.
+pub fn content_type_extension(content_type: &str) -> Option<String> {
+    let mime = content_type
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    if let Some(sub) = mime.strip_prefix("image/") {
+        return match sub {
+            "" => None,
+            "jpeg" => Some(".jpg".to_owned()),
+            "svg+xml" => Some(".svg".to_owned()),
+            _ => Some(format!(".{sub}")),
+        };
+    }
+    if let Some(sub) = mime.strip_prefix("video/") {
+        return match sub {
+            "" => None,
+            "quicktime" => Some(".mov".to_owned()),
+            _ => Some(format!(".{sub}")),
+        };
+    }
+    None
+}
+
+/// `path` with its extension replaced (`changeExtension`).
+fn change_extension(path: &str, extension: &str) -> String {
+    let name_start = path.rfind('/').map_or(0, |i| i + 1);
+    match path[name_start..].rfind('.') {
+        Some(dot) if dot > 0 => format!("{}{extension}", &path[..name_start + dot]),
+        _ => format!("{path}{extension}"),
+    }
+}
+
+/// The extensions of the images [`ImageDownloadHandle`] resizes.
+fn is_resizable_image(path: &str) -> bool {
+    let ext = url_extension(path).to_ascii_lowercase();
+    matches!(ext.as_str(), ".jpg" | ".jpeg" | ".png" | ".bmp" | ".gif")
 }
 
 impl ImageDownloadHandle {
-    /// `ImageDownloadHandle(url, path, maxWidth, maxHeight)`.
+    /// `ImageDownloadHandle(url, path, maxWidth, maxHeight)`: an image,
+    /// resized to fit `max_width` x `max_height` (0: keep the aspect
+    /// ratio; both 0: not resized).
     pub fn new(url: &str, path: &str, max_width: i32, max_height: i32) -> Self {
+        let url = sized_media_url(url, path, max_width, max_height);
         Self {
             base: AsyncHandleBase::new(),
             save_path: path.to_owned(),
             max_width,
             max_height,
-            req: HttpReq::new(url),
+            req: request(&url),
+            streamed: false,
+            fit: false,
+            over_quota: OverQuota::new(),
+            error_code: None,
         }
     }
+
+    /// A picture shrunk to fit within `max_width` x `max_height`, its
+    /// aspect ratio kept (the full-screen media).
+    pub fn fitted(url: &str, path: &str, max_width: i32, max_height: i32) -> Self {
+        Self {
+            fit: true,
+            ..Self::new(url, path, max_width, max_height)
+        }
+    }
+
+    /// A media streamed to `path` as it arrives (videos, documents): never
+    /// held in memory, written to `<path>.tmp` and renamed once complete.
+    pub fn streamed(url: &str, path: &str) -> Self {
+        let options = HttpReqOptions {
+            output_filename: path.to_owned(),
+            create_parent_directories: true,
+            ..HttpReqOptions::default()
+        };
+        Self {
+            base: AsyncHandleBase::new(),
+            save_path: path.to_owned(),
+            max_width: 0,
+            max_height: 0,
+            req: HttpReq::with_options(url, options),
+            streamed: true,
+            fit: false,
+            over_quota: OverQuota::new(),
+            error_code: None,
+        }
+    }
+
+    fn restart(&mut self) {
+        let url = self.req.get_url().to_owned();
+        self.req = if self.streamed {
+            let options = HttpReqOptions {
+                output_filename: self.save_path.clone(),
+                create_parent_directories: true,
+                ..HttpReqOptions::default()
+            };
+            HttpReq::with_options(&url, options)
+        } else {
+            request(&url)
+        };
+    }
+
+    /// Batocera's `getImageFileName()`: the file written (its extension
+    /// may differ from the one asked, see [`content_type_extension`]),
+    /// `""` when nothing was written (not found, not an image).
+    pub fn get_image_file_name(&self) -> &str {
+        &self.save_path
+    }
+
+    /// Batocera's `getPercent()`: the progress of a streamed download, -1
+    /// when unknown.
+    pub fn get_percent(&self) -> i32 {
+        if self.streamed {
+            self.req.get_percent()
+        } else {
+            -1
+        }
+    }
+
+    /// Batocera's `getErrorCode()`.
+    pub fn error_code(&self) -> Option<u16> {
+        self.error_code
+    }
+
+    /// Blocks until the download progressed (worker threads only).
+    pub fn wait(&mut self) {
+        if !self.over_quota.wait() {
+            self.req.wait();
+        }
+    }
+
+    /// The download succeeded: the file is written.
+    fn finish(&mut self) {
+        let ext = url_extension(&self.save_path).to_ascii_lowercase();
+        let mut final_path = self.save_path.clone();
+
+        // Make sure extension is the good one, according to the response 'Content-Type'
+        if let Some(true_ext) = self
+            .req
+            .get_response_header("Content-Type")
+            .and_then(content_type_extension)
+        {
+            if true_ext != ext {
+                final_path = change_extension(&self.save_path, &true_ext);
+            }
+        }
+
+        if self.streamed {
+            if final_path != self.save_path {
+                if std::fs::rename(&self.save_path, &final_path).is_ok() {
+                    file_system_util::note_file_created(&final_path);
+                } else {
+                    final_path = self.save_path.clone();
+                }
+            }
+            file_system_util::note_file_created(&final_path);
+            self.save_path = final_path;
+            self.base.set_status(AsyncHandleStatus::Done);
+            return;
+        }
+
+        let data = self.req.get_content();
+        let (max_width, max_height) = if self.fit {
+            fit_within(data, self.max_width, self.max_height)
+        } else {
+            (self.max_width, self.max_height)
+        };
+        let resized = if is_resizable_image(&final_path) {
+            match resize_image_data(data, &final_path, max_width, max_height) {
+                Ok(resized) => resized,
+                Err(error) => {
+                    // not an image: nothing is written, the result gets no
+                    // media of this type (Batocera saves the answer as is)
+                    log::warn!("Scraper: {error} ({})", self.req.get_url());
+                    self.save_path.clear();
+                    self.base.set_status(AsyncHandleStatus::Done);
+                    return;
+                }
+            }
+        } else {
+            None
+        };
+        let bytes = resized.as_deref().unwrap_or(data);
+
+        if let Err(error) = write_file_replacing(&final_path, bytes) {
+            self.base.set_error(error);
+            return;
+        }
+
+        file_system_util::note_file_created(&final_path);
+        self.save_path = final_path;
+        self.base.set_status(AsyncHandleStatus::Done);
+    }
+}
+
+/// The maximum of [`resize_image_data`] that fits the picture `data`
+/// within `max_width` x `max_height` keeping its aspect ratio: the width
+/// or the height, the other one 0. Read from the picture's header only.
+fn fit_within(data: &[u8], max_width: i32, max_height: i32) -> (i32, i32) {
+    if max_width <= 0 || max_height <= 0 {
+        return (max_width.max(0), max_height.max(0));
+    }
+    let dims = image::ImageReader::new(std::io::Cursor::new(data))
+        .with_guessed_format()
+        .ok()
+        .and_then(|r| r.into_dimensions().ok());
+    match dims {
+        Some((w, h)) if w > 0 && h > 0 => {
+            if u64::from(w) * max_height as u64 > u64::from(h) * max_width as u64 {
+                (max_width, 0)
+            } else {
+                (0, max_height)
+            }
+        }
+        _ => (max_width, max_height),
+    }
+}
+
+/// Writes `bytes` to a temporary file next to `path` (see
+/// [`temp_download_path`]) and renames it over `path` once complete: a
+/// failure leaves `path` untouched. The error is ES's text.
+fn write_file_replacing(path: &str, bytes: &[u8]) -> Result<(), &'static str> {
+    let parent = file_system_util::get_parent(path);
+    if !parent.is_empty() && !file_system_util::exists(&parent) {
+        file_system_util::create_directory(&parent);
+    }
+
+    let tmp_path = temp_download_path(path);
+    // ES bug fixed: ES tests `stream.bad()`, which a failed open does not
+    // set (only failbit), so this error was never reported.
+    let Ok(mut stream) = std::fs::File::create(&tmp_path) else {
+        return Err("Failed to open image path to write. Permission error? Disk full?");
+    };
+
+    let written = stream
+        .write_all(bytes)
+        .and_then(|()| stream.flush())
+        .and_then(|()| stream.sync_all());
+    drop(stream); // stream.close()
+    if written
+        .and_then(|()| std::fs::rename(&tmp_path, path))
+        .is_err()
+    {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err("Failed to save image. Disk full?");
+    }
+    Ok(())
 }
 
 impl AsyncHandle for ImageDownloadHandle {
@@ -470,77 +1527,52 @@ impl AsyncHandle for ImageDownloadHandle {
 
     /// `ImageDownloadHandle::update`.
     ///
-    /// ES quirk: nothing stops a finished handle from running again: each
-    /// further `status()` writes and resizes the image again
-    /// (`MDResolveHandle` drops its handles once done).
-    ///
     /// ES bug fixed: ES truncates the image at `mSavePath` as soon as the
     /// response arrives, before knowing whether it is an image: an error
-    /// page, a `NOMEDIA` text or a short write destroyed the existing image
-    /// (still referenced by `gamelist.xml`) or left a corrupt orphan file.
-    /// The download is written and resized in a temporary file next to it
-    /// (see [`temp_download_path`]), which replaces the image only on
-    /// success; on failure it is removed and the image is untouched. A
-    /// successful download gives the same file as ES.
+    /// page or a short write destroyed the existing image. The file is
+    /// replaced only by a complete, valid download.
     fn update(&mut self) {
-        if self.req.status() == HttpStatus::InProgress {
+        if self.base.get_status() != AsyncHandleStatus::InProgress {
             return;
         }
 
-        if self.req.status() != HttpStatus::Success {
-            let error = format!("Network error: {}", self.req.get_error_msg());
-            self.base.set_error(&error);
-            return;
+        match self.over_quota.poll() {
+            Some(false) => return,
+            Some(true) => self.restart(),
+            None => {}
         }
 
-        // download is done, save it to disk
-        let tmp_path = temp_download_path(&self.save_path);
-        // ES bug fixed: ES tests `stream.bad()`, which a failed open does not
-        // set (only failbit), so this error was never reported: the resize
-        // then failed on the missing file with a misleading message, or,
-        // with nothing to resize, the download "succeeded" without a file.
-        let Ok(mut stream) = std::fs::File::create(&tmp_path) else {
-            self.base
-                .set_error("Failed to open image path to write. Permission error? Disk full?");
-            return;
-        };
-
-        let content = self.req.get_content();
-        let bad = stream.write_all(content).is_err() || stream.flush().is_err();
-        drop(stream); // stream.close()
-        if bad {
-            let _ = std::fs::remove_file(&tmp_path);
-            self.base.set_error("Failed to save image. Disk full?");
-            return;
+        let status = self.req.status();
+        match status {
+            HttpStatus::InProgress => {}
+            HttpStatus::Success => self.finish(),
+            HttpStatus::HttpError(429) => {
+                if !self
+                    .over_quota
+                    .on_too_many_requests(self.req.get_retry_after(), true)
+                {
+                    // Ignore error
+                    self.save_path.clear();
+                    self.base.set_status(AsyncHandleStatus::Done);
+                }
+            }
+            HttpStatus::HttpError(404) => {
+                // Ignored error: no such media
+                self.save_path.clear();
+                self.base.set_status(AsyncHandleStatus::Done);
+            }
+            _ => {
+                self.error_code = http_code(status);
+                let error = format!("Network error: {}", self.req.get_error_msg());
+                self.base.set_error(&error);
+            }
         }
-
-        // resize it
-        if !resize_image(&tmp_path, self.max_width, self.max_height) {
-            let _ = std::fs::remove_file(&tmp_path);
-            self.base
-                .set_error("Error saving resized image. Out of memory? Disk full?");
-            return;
-        }
-
-        // replace the image only now that the new one is complete
-        let synced = std::fs::File::open(&tmp_path).and_then(|f| f.sync_all());
-        if synced
-            .and_then(|()| std::fs::rename(&tmp_path, &self.save_path))
-            .is_err()
-        {
-            let _ = std::fs::remove_file(&tmp_path);
-            self.base.set_error("Failed to save image. Disk full?");
-            return;
-        }
-
-        self.base.set_status(AsyncHandleStatus::Done);
     }
 }
 
-/// The temporary file an image is downloaded to before it replaces
+/// The temporary file an image is written to before it replaces
 /// `save_path` (see [`ImageDownloadHandle`]): in the same folder (so that
-/// the rename is atomic), `.tmp` inserted before the extension, which
-/// stays last because the image type detection falls back on it
+/// the rename is atomic), `.tmp` inserted before the extension
 /// (`Mario-image.png` -> `Mario-image.tmp.png`).
 fn temp_download_path(save_path: &str) -> String {
     let name_start = save_path.rfind('/').map_or(0, |i| i + 1);
@@ -585,101 +1617,138 @@ fn detect_file_type(path: &str, data: Option<&[u8]>) -> Option<ImageFormat> {
         .or_else(|| ImageFormat::from_path(path).ok())
 }
 
-/// `FreeImage_Save(format, image, path)` with the default flags.
-fn save_image(image: &DynamicImage, format: ImageFormat, path: &str) -> bool {
-    match format {
+/// The largest decoded image [`resize_image_data`] accepts (64 MiB, a
+/// 4096 x 4096 RGBA picture): a larger one is refused rather than risking
+/// the memory of a small board.
+const MAX_DECODED_IMAGE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// `FreeImage_Save(format, image, path)` with the default flags, to
+/// memory.
+fn encode_image(image: &DynamicImage, format: ImageFormat) -> Option<Vec<u8>> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    let ok = match format {
         // ES quirk: FreeImage_Rescale turns palettized images into 24/32
         // bits images, which its GIF plugin refuses to save.
         ImageFormat::Gif => false,
         // FreeImage's JPEG plugin saves 8 or 24 bits images, quality 75
         // (the `image` encoder's default)
-        ImageFormat::Jpeg => {
-            let converted;
-            let image = match image {
-                DynamicImage::ImageLuma8(_) | DynamicImage::ImageRgb8(_) => image,
-                _ => {
-                    converted = DynamicImage::ImageRgb8(image.to_rgb8());
-                    &converted
-                }
-            };
-            image.save_with_format(path, format).is_ok()
+        ImageFormat::Jpeg => match image {
+            DynamicImage::ImageLuma8(_) | DynamicImage::ImageRgb8(_) => {
+                image.write_to(&mut out, format).is_ok()
+            }
+            _ => DynamicImage::ImageRgb8(image.to_rgb8())
+                .write_to(&mut out, format)
+                .is_ok(),
+        },
+        _ => image.write_to(&mut out, format).is_ok(),
+    };
+    ok.then(|| out.into_inner())
+}
+
+/// Batocera's `resizeImage` on an image in memory (B12: no file is read
+/// back): `Ok(None)` when there is nothing to do (no maximum, an empty
+/// image, an image already within the maximum, or a format that cannot be
+/// written back: the downloaded file is kept as is), `Ok(Some(data))` the
+/// resized image in its format, `Err` when `data` is not a readable image.
+///
+/// FreeImage is replaced by the `image` crate: same detection order (file
+/// content, then file name), same target size, bilinear (triangle)
+/// filter, saved in the format it was read in. Batocera never enlarges an
+/// image (ES did).
+pub fn resize_image_data(
+    data: &[u8],
+    name: &str,
+    max_width: i32,
+    max_height: i32,
+) -> Result<Option<Vec<u8>>, String> {
+    // nothing to do
+    if max_width == 0 && max_height == 0 {
+        return Ok(None);
+    }
+
+    //detect the filetype
+    let Some(format) = detect_file_type(name, Some(data)) else {
+        return Err(format!("could not detect filetype for image \"{name}\""));
+    };
+
+    //make sure we can read this filetype first, then load it
+    if !format.reading_enabled() {
+        return Err(format!(
+            "file format reading not supported for image \"{name}\""
+        ));
+    }
+    let mut reader = image::ImageReader::with_format(std::io::Cursor::new(data), format);
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(MAX_DECODED_IMAGE_BYTES);
+    reader.limits(limits);
+    let image = reader
+        .decode()
+        .map_err(|e| format!("could not read image \"{name}\": {e}"))?;
+
+    let width = image.width() as f32;
+    let height = image.height() as f32;
+    if width == 0.0 || height == 0.0 {
+        return Ok(None);
+    }
+
+    let (max_width, max_height) = resize_dimensions(width, height, max_width, max_height);
+
+    if width <= max_width as f32 && height <= max_height as f32 {
+        return Ok(None);
+    }
+
+    // FreeImage_Rescale fails with an empty target size
+    if max_width <= 0 || max_height <= 0 {
+        log::error!("Could not resize image! (not enough memory? invalid bitdepth?)");
+        return Ok(None);
+    }
+
+    let image_rescaled =
+        image.resize_exact(max_width as u32, max_height as u32, FilterType::Triangle);
+    drop(image);
+
+    match encode_image(&image_rescaled, format) {
+        Some(encoded) => Ok(Some(encoded)),
+        None => {
+            log::error!("Failed to save resized image!");
+            Ok(None)
         }
-        _ => image.save_with_format(path, format).is_ok(),
     }
 }
 
 /// `resizeImage`: you can pass 0 for width or height to keep aspect ratio.
 /// Will overwrite the image at `path` with the new resized one. Returns
-/// true if successful, false otherwise.
-///
-/// FreeImage is replaced by the `image` crate: same detection order (file
-/// content, then file name), same target size, bilinear (triangle) filter,
-/// saved in the format it was read in.
+/// true if successful, false otherwise. See [`resize_image_data`].
 pub fn resize_image(path: &str, max_width: i32, max_height: i32) -> bool {
     // nothing to do
     if max_width == 0 && max_height == 0 {
         return true;
     }
 
-    let data = std::fs::read(path).ok();
-
-    //detect the filetype
-    let Some(format) = detect_file_type(path, data.as_deref()) else {
+    let Ok(data) = std::fs::read(path) else {
         log::error!("Error - could not detect filetype for image \"{path}\"!");
         return false;
     };
 
-    //make sure we can read this filetype first, then load it
-    let image = if format.reading_enabled() {
-        data.and_then(|d| image::load_from_memory_with_format(&d, format).ok())
-    } else {
-        log::error!("Error - file format reading not supported for image \"{path}\"!");
-        return false;
-    };
-
-    let width = image.as_ref().map_or(0.0, |i| i.width() as f32);
-    let height = image.as_ref().map_or(0.0, |i| i.height() as f32);
-
-    let (max_width, max_height) = resize_dimensions(width, height, max_width, max_height);
-
-    // FreeImage_Rescale fails without pixels or with an empty target size
-    let image_rescaled = match image {
-        Some(image) if max_width > 0 && max_height > 0 => {
-            Some(image.resize_exact(max_width as u32, max_height as u32, FilterType::Triangle))
+    match resize_image_data(&data, path, max_width, max_height) {
+        Ok(None) => true,
+        Ok(Some(resized)) => write_file_replacing(path, &resized).is_ok(),
+        Err(error) => {
+            log::error!("Error - {error}!");
+            false
         }
-        _ => None,
-    };
-
-    let Some(image_rescaled) = image_rescaled else {
-        log::error!("Could not resize image! (not enough memory? invalid bitdepth?)");
-        return false;
-    };
-
-    let saved = save_image(&image_rescaled, format, path);
-
-    if !saved {
-        log::error!("Failed to save resized image!");
     }
-
-    saved
 }
 
-/// `getSaveAsPath`: about the same as
-/// `"~/.emulationstation/downloaded_images/[system_name]/[game_name]-[suffix][extension]"`.
-/// Will create the "downloaded_images" and "subdirectory" directories if
-/// they do not exist.
-pub fn get_save_as_path(params: &ScraperSearchParams, suffix: &str, extension: &str) -> String {
-    let subdirectory = params.system.get_name().to_owned();
-    let name = file_system_util::get_stem(params.game.get_path()) + "-" + suffix;
+/// Batocera's `getSaveAsPath(game, metadataId, extension)`:
+/// `"<system folder>/<media folder>/<rom name>-<suffix><extension>"`
+/// (`images/`, `videos/`, `manuals/`, `magazines/`), the media folder
+/// created when missing. RetroPie saved its single image to
+/// `~/.emulationstation/downloaded_images/<system>/`.
+pub fn get_save_as_path(query: &ScraperQuery, kind: &MediaKind, extension: &str) -> String {
+    let name = file_system_util::get_stem(&query.path) + "-" + kind.suffix;
 
-    let mut path = file_system_util::get_home_path() + "/.emulationstation/downloaded_images/";
-
-    if !file_system_util::exists(&path) {
-        file_system_util::create_directory(&path);
-    }
-
-    path += &subdirectory;
-    path += "/";
+    let mut path = query.media_root.clone() + "/" + kind.folder + "/";
 
     if !file_system_util::exists(&path) {
         file_system_util::create_directory(&path);
@@ -688,6 +1757,23 @@ pub fn get_save_as_path(params: &ScraperSearchParams, suffix: &str, extension: &
     path += &name;
     path += extension;
     path
+}
+
+/// `Utils::String::removeHtmlTags`: the text of an HTML answer (tags
+/// removed, `<br>` as line breaks), trimmed.
+pub fn remove_html_tags(html: &str) -> String {
+    let html = string_util::replace(html, "<br>", "\n");
+    let mut out = String::with_capacity(html.len());
+    let mut in_tag = false;
+    for c in html.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            _ if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    out.trim().to_owned()
 }
 
 /// Helpers shared by the scraper tests: a local HTTP server serving
@@ -709,8 +1795,48 @@ pub(crate) mod test_util {
 
     use super::ScraperSearchParams;
 
+    /// A route of a [`TestServer`].
+    #[derive(Clone)]
+    pub struct TestRoute {
+        /// Answers the requests whose target (path and query) starts with this.
+        pub prefix: String,
+        pub status: u16,
+        pub headers: Vec<(String, String)>,
+        pub body: Vec<u8>,
+        /// Answers this many requests, then lets the next routes answer.
+        pub times: Option<usize>,
+    }
+
+    impl TestRoute {
+        pub fn ok(prefix: &str, body: impl Into<Vec<u8>>) -> Self {
+            Self {
+                prefix: prefix.to_owned(),
+                status: 200,
+                headers: Vec::new(),
+                body: body.into(),
+                times: None,
+            }
+        }
+
+        pub fn status(mut self, status: u16) -> Self {
+            self.status = status;
+            self
+        }
+
+        pub fn header(mut self, name: &str, value: &str) -> Self {
+            self.headers.push((name.to_owned(), value.to_owned()));
+            self
+        }
+
+        pub fn times(mut self, times: usize) -> Self {
+            self.times = Some(times);
+            self
+        }
+    }
+
     /// A local HTTP/1.1 server: the first route whose prefix matches the
     /// request target (path and query) answers; anything else is a 404.
+    /// `{base}` in a body is replaced with the server's address.
     pub struct TestServer {
         pub base: String,
         pub requests: Arc<Mutex<Vec<String>>>,
@@ -718,11 +1844,32 @@ pub(crate) mod test_util {
 
     impl TestServer {
         pub fn start(routes: Vec<(String, Vec<u8>)>) -> Self {
+            Self::start_with(
+                routes
+                    .into_iter()
+                    .map(|(prefix, body)| TestRoute::ok(&prefix, body))
+                    .collect(),
+            )
+        }
+
+        pub fn start_with(routes: Vec<TestRoute>) -> Self {
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
             let requests = Arc::new(Mutex::new(Vec::new()));
             let log = requests.clone();
+            let routes: Vec<TestRoute> = routes
+                .into_iter()
+                .map(|mut r| {
+                    if let Ok(text) = std::str::from_utf8(&r.body) {
+                        if text.contains("{base}") {
+                            r.body = text.replace("{base}", &base).into_bytes();
+                        }
+                    }
+                    r
+                })
+                .collect();
             std::thread::spawn(move || {
+                let mut routes = routes;
                 for stream in listener.incoming() {
                     let Ok(mut stream) = stream else { continue };
                     let mut reader = BufReader::new(stream.try_clone().unwrap());
@@ -738,17 +1885,33 @@ pub(crate) mod test_util {
                     }
                     let target = request.split(' ').nth(1).unwrap_or("/").to_owned();
                     log.lock().unwrap().push(target.clone());
-                    let (status, body) = routes
-                        .iter()
-                        .find(|(prefix, _)| target.starts_with(prefix.as_str()))
-                        .map_or(("404 Not Found", b"not found".to_vec()), |(_, b)| {
-                            ("200 OK", b.clone())
-                        });
-                    let mut response = format!(
-                        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    let route = routes
+                        .iter_mut()
+                        .find(|r| target.starts_with(r.prefix.as_str()) && r.times != Some(0));
+                    let (status, headers, body) = match route {
+                        Some(r) => {
+                            if let Some(t) = &mut r.times {
+                                *t -= 1;
+                            }
+                            (r.status, r.headers.clone(), r.body.clone())
+                        }
+                        None => (404, Vec::new(), b"not found".to_vec()),
+                    };
+                    let reason = match status {
+                        200 => "OK",
+                        404 => "Not Found",
+                        429 => "Too Many Requests",
+                        _ => "Status",
+                    };
+                    let mut response = format!("HTTP/1.1 {status} {reason}\r\n");
+                    for (name, value) in &headers {
+                        response += &format!("{name}: {value}\r\n");
+                    }
+                    response += &format!(
+                        "Content-Length: {}\r\nConnection: close\r\n\r\n",
                         body.len()
-                    )
-                    .into_bytes();
+                    );
+                    let mut response = response.into_bytes();
                     response.extend_from_slice(&body);
                     let _ = stream.write_all(&response);
                 }
@@ -807,8 +1970,18 @@ pub(crate) mod test_util {
         platforms: &[PlatformId],
         path: &str,
     ) -> (SystemDataRef, FileDataRef) {
+        game_in(system, platforms, "/roms", path)
+    }
+
+    /// [`game`] with the system's folder `root`.
+    pub fn game_in(
+        system: &str,
+        platforms: &[PlatformId],
+        root: &str,
+        path: &str,
+    ) -> (SystemDataRef, FileDataRef) {
         let env = Rc::new(SystemEnvironmentData {
-            start_path: "/roms".to_owned(),
+            start_path: root.to_owned(),
             platform_ids: platforms.to_vec(),
             ..SystemEnvironmentData::default()
         });
@@ -831,347 +2004,4 @@ pub(crate) mod test_util {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::test_util::*;
-    use super::*;
-    use crate::app::platform_id::PlatformId;
-
-    /// A request finishing after `left` updates.
-    struct Fake {
-        base: AsyncHandleBase,
-        left: u32,
-        fail: bool,
-        results: ScraperResults,
-        queue: Option<WeakScraperRequestQueue>,
-    }
-
-    impl AsyncHandle for Fake {
-        fn base(&self) -> &AsyncHandleBase {
-            &self.base
-        }
-        fn base_mut(&mut self) -> &mut AsyncHandleBase {
-            &mut self.base
-        }
-        fn update(&mut self) {
-            if self.left > 0 {
-                self.left -= 1;
-                return;
-            }
-            if self.fail {
-                self.base.set_error("boom");
-                return;
-            }
-            let mut r = ScraperSearchResult::new();
-            r.mdl
-                .set("name", format!("game {}", self.results.borrow().len()));
-            self.results.borrow_mut().push(r);
-            self.base.set_status(AsyncHandleStatus::Done);
-            // a list request pushes more requests
-            if let Some(queue) = self.queue.take().and_then(|q| q.upgrade()) {
-                queue.borrow_mut().push_back(Box::new(Fake {
-                    base: AsyncHandleBase::new(),
-                    left: 0,
-                    fail: false,
-                    results: self.results.clone(),
-                    queue: None,
-                }));
-            }
-        }
-    }
-
-    impl ScraperRequest for Fake {}
-
-    #[test]
-    fn search_handle_states() {
-        // no request: done at the first update
-        let mut handle = ScraperSearchHandle::new();
-        assert_eq!(handle.get_status_string(), "in progress");
-        assert_eq!(handle.status(), AsyncHandleStatus::Done);
-        assert!(handle.get_results().is_empty());
-
-        // requests run one after the other, pushed requests included
-        let mut handle = ScraperSearchHandle::new();
-        let results = handle.results().clone();
-        let queue = Rc::downgrade(handle.request_queue());
-        handle
-            .request_queue()
-            .borrow_mut()
-            .push_back(Box::new(Fake {
-                base: AsyncHandleBase::new(),
-                left: 1,
-                fail: false,
-                results: results.clone(),
-                queue: Some(queue),
-            }));
-        assert_eq!(handle.status(), AsyncHandleStatus::InProgress);
-        assert_eq!(handle.status(), AsyncHandleStatus::InProgress); // first done, second queued
-        assert_eq!(handle.request_queue().borrow().len(), 1);
-        assert_eq!(handle.status(), AsyncHandleStatus::Done);
-        assert_eq!(handle.get_results().len(), 2);
-        assert_eq!(handle.get_results()[1].mdl.get("name"), "game 1");
-
-        // an error empties the queue and is propagated
-        let mut handle = ScraperSearchHandle::new();
-        for fail in [true, false] {
-            let results = handle.results().clone();
-            handle
-                .request_queue()
-                .borrow_mut()
-                .push_back(Box::new(Fake {
-                    base: AsyncHandleBase::new(),
-                    left: 0,
-                    fail,
-                    results,
-                    queue: None,
-                }));
-        }
-        assert_eq!(handle.status(), AsyncHandleStatus::Error);
-        assert_eq!(handle.get_status_string(), "boom");
-        assert!(handle.request_queue().borrow().is_empty());
-        // ES bug fixed: updating it again keeps the error (ES: done)
-        assert_eq!(handle.status(), AsyncHandleStatus::Error);
-        assert_eq!(handle.get_status_string(), "boom");
-    }
-
-    #[test]
-    fn registry_and_settings() {
-        let _home = home();
-        assert_eq!(get_scraper_list(), vec!["ScreenScraper", "TheGamesDB"]);
-        assert!(is_valid_configured_scraper());
-        settings::set_string("Scraper", "Mamedb");
-        assert!(!is_valid_configured_scraper());
-
-        // an unknown scraper gives a search without requests
-        let (system, game) = game(
-            "nes",
-            &[PlatformId::NintendoEntertainmentSystem],
-            "/roms/a.nes",
-        );
-        let mut handle = start_scraper_search(&params(&system, &game, ""));
-        assert!(handle.request_queue().borrow().is_empty());
-        assert_eq!(handle.status(), AsyncHandleStatus::Done);
-        assert!(handle.get_results().is_empty());
-        settings::set_string("Scraper", "TheGamesDB");
-    }
-
-    #[test]
-    fn temporary_download_paths_keep_the_extension_last() {
-        assert_eq!(
-            temp_download_path("/h/snes/Mario (USA)-image.png"),
-            "/h/snes/Mario (USA)-image.tmp.png"
-        );
-        assert_eq!(
-            temp_download_path("/h/snes/a-image.php?gameid=1&media=box-2D"),
-            "/h/snes/a-image.tmp.php?gameid=1&media=box-2D"
-        );
-        assert_eq!(
-            temp_download_path("/h.d/snes/a-image"),
-            "/h.d/snes/a-image.tmp"
-        );
-        assert_eq!(temp_download_path("/h/.png"), "/h/.png.tmp");
-    }
-
-    #[test]
-    fn resize_dimensions_like_es() {
-        assert_eq!(resize_dimensions(640.0, 480.0, 400, 0), (400, 300));
-        assert_eq!(resize_dimensions(300.0, 427.0, 400, 0), (400, 569));
-        assert_eq!(resize_dimensions(640.0, 480.0, 0, 100), (133, 100));
-        assert_eq!(resize_dimensions(640.0, 480.0, 50, 60), (50, 60));
-        // float arithmetic then truncation: (400 / 3) * 7 = 933.3333
-        assert_eq!(resize_dimensions(3.0, 7.0, 400, 0), (400, 933));
-        // too wide: zero height
-        assert_eq!(resize_dimensions(1000.0, 1.0, 400, 0), (400, 0));
-    }
-
-    /// The size of an image file, whatever its extension.
-    fn dims(path: &str) -> (u32, u32) {
-        let img = image::load_from_memory(&std::fs::read(path).unwrap()).unwrap();
-        (img.width(), img.height())
-    }
-
-    fn png(width: u32, height: u32) -> Vec<u8> {
-        let img = DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
-            width,
-            height,
-            image::Rgba([10, 20, 30, 255]),
-        ));
-        let mut out = std::io::Cursor::new(Vec::new());
-        img.write_to(&mut out, ImageFormat::Png).unwrap();
-        out.into_inner()
-    }
-
-    #[test]
-    fn resize_image_files() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("a-image.png");
-        let path = path.to_str().unwrap();
-
-        std::fs::write(path, png(64, 32)).unwrap();
-        assert!(resize_image(path, 0, 0));
-        assert!(resize_image(path, 400, 0));
-        let img = image::open(path).unwrap();
-        assert_eq!((img.width(), img.height()), (400, 200));
-
-        // content detection wins over the extension
-        let jpg = dir.path().join("b-image.jpg");
-        let jpg = jpg.to_str().unwrap();
-        std::fs::write(jpg, png(10, 20)).unwrap();
-        assert!(resize_image(jpg, 0, 30));
-        assert_eq!(
-            image::guess_format(&std::fs::read(jpg).unwrap()).unwrap(),
-            ImageFormat::Png
-        );
-        assert_eq!(dims(jpg), (15, 30));
-
-        // JPEG stays JPEG
-        let mut out = std::io::Cursor::new(Vec::new());
-        DynamicImage::ImageRgb8(image::RgbImage::new(20, 10))
-            .write_to(&mut out, ImageFormat::Jpeg)
-            .unwrap();
-        std::fs::write(jpg, out.into_inner()).unwrap();
-        assert!(resize_image(jpg, 40, 0));
-        assert_eq!(
-            image::guess_format(&std::fs::read(jpg).unwrap()).unwrap(),
-            ImageFormat::Jpeg
-        );
-        assert_eq!(dims(jpg), (40, 20));
-
-        // unknown type, undecodable data, empty target
-        let txt = dir.path().join("c-image");
-        let txt = txt.to_str().unwrap();
-        std::fs::write(txt, "<html>").unwrap();
-        assert!(!resize_image(txt, 400, 0));
-        std::fs::write(jpg, "<html>").unwrap();
-        assert!(!resize_image(jpg, 400, 0));
-        std::fs::write(path, png(1000, 1)).unwrap();
-        assert!(!resize_image(path, 400, 0));
-        assert!(!resize_image(
-            &format!("{}/missing.png", dir.path().display()),
-            400,
-            0
-        ));
-    }
-
-    #[test]
-    fn save_as_path_and_downloads() {
-        let home = home();
-        let (system, game) = game(
-            "snes",
-            &[PlatformId::SuperNintendo],
-            "/roms/snes/Mario (USA).sfc",
-        );
-        let search = params(&system, &game, "");
-
-        let path = get_save_as_path(&search, "image", ".jpg");
-        assert_eq!(
-            path,
-            format!(
-                "{}/.emulationstation/downloaded_images/snes/Mario (USA)-image.jpg",
-                home.home
-            )
-        );
-        assert!(file_system_util::is_directory(&format!(
-            "{}/.emulationstation/downloaded_images/snes",
-            home.home
-        )));
-
-        let server = TestServer::start(vec![
-            ("/boxart/1.png".to_owned(), png(80, 40)),
-            ("/media.php".to_owned(), png(10, 10)),
-        ]);
-
-        // no image: done at once, result untouched
-        let result = ScraperSearchResult::new();
-        let mut handle = resolve_meta_data_assets(&result, &search);
-        assert_eq!(handle.status(), AsyncHandleStatus::Done);
-        assert_eq!(handle.get_result(), &result);
-
-        // extension from the URL
-        let mut result = ScraperSearchResult::new();
-        result.image_url = format!("{}/boxart/1.png", server.base);
-        let mut handle = resolve_meta_data_assets(&result, &search);
-        assert_eq!(finish(handle.as_mut()), AsyncHandleStatus::Done);
-        let expected = format!(
-            "{}/.emulationstation/downloaded_images/snes/Mario (USA)-image.png",
-            home.home
-        );
-        assert_eq!(handle.get_result().mdl.get("image"), expected);
-        assert!(handle.get_result().image_url.is_empty());
-        assert_eq!(dims(&expected), (400, 200));
-
-        // extension from the scraper; ScraperResizeHeight
-        settings::set_int("ScraperResizeWidth", 0);
-        settings::set_int("ScraperResizeHeight", 20);
-        let mut result = ScraperSearchResult::new();
-        result.image_url = format!("{}/media.php?gameid=1&media=box-2D", server.base);
-        result.image_type = ".png".to_owned();
-        let mut handle = resolve_meta_data_assets(&result, &search);
-        assert_eq!(finish(handle.as_mut()), AsyncHandleStatus::Done);
-        assert_eq!(dims(&expected), (20, 20));
-
-        // ES quirk: without type, the extension is what follows the URL's last dot
-        result.image_type.clear();
-        let mut handle = resolve_meta_data_assets(&result, &search);
-        assert_eq!(finish(handle.as_mut()), AsyncHandleStatus::Done);
-        assert_eq!(
-            handle.get_result().mdl.get("image"),
-            format!(
-                "{}/.emulationstation/downloaded_images/snes/Mario (USA)-image.php?gameid=1&media=box-2D",
-                home.home
-            )
-        );
-
-        // a 404 page is downloaded, then fails to resize
-        let before = std::fs::read(&expected).unwrap();
-        let mut result = ScraperSearchResult::new();
-        result.image_url = format!("{}/nothing.png", server.base);
-        let mut handle = resolve_meta_data_assets(&result, &search);
-        assert_eq!(finish(handle.as_mut()), AsyncHandleStatus::Error);
-        assert_eq!(
-            handle.get_status_string(),
-            "Error saving resized image. Out of memory? Disk full?"
-        );
-        // ES bug fixed: the existing image is untouched, no file is left
-        assert_eq!(std::fs::read(&expected).unwrap(), before);
-        let dir = format!("{}/.emulationstation/downloaded_images/snes", home.home);
-        let mut files: Vec<String> = std::fs::read_dir(&dir)
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        files.sort();
-        assert_eq!(
-            files,
-            [
-                "Mario (USA)-image.php?gameid=1&media=box-2D",
-                "Mario (USA)-image.png"
-            ]
-        );
-
-        // ES bug fixed: a path that cannot be written is reported
-        let mut download = download_image_async(
-            &format!("{}/boxart/1.png", server.base),
-            &format!("{dir}/missing/a-image.png"),
-        );
-        assert_eq!(finish(download.as_mut()), AsyncHandleStatus::Error);
-        assert_eq!(
-            download.get_status_string(),
-            "Failed to open image path to write. Permission error? Disk full?"
-        );
-
-        // network error
-        let port = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap()
-            .port();
-        let mut download =
-            download_image_async(&format!("http://127.0.0.1:{port}/a.png"), &expected);
-        assert_eq!(finish(download.as_mut()), AsyncHandleStatus::Error);
-        assert_eq!(
-            download.get_status_string(),
-            "Network error: Couldn't connect to server"
-        );
-        settings::set_int("ScraperResizeWidth", 400);
-        settings::set_int("ScraperResizeHeight", 0);
-    }
-}
+mod tests;

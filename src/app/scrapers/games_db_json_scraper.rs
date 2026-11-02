@@ -5,19 +5,28 @@
 //! the behavior ES depends on (error texts, `IsInt`, first duplicate
 //! member). The C++ exceptions thrown by the `get*OrThrow` helpers are
 //! `Err(String)` (the `what()` text).
+//!
+//! Batocera's additions, re-implemented from its behavior (feature S11 of
+//! the Batocera inventory): the media the scraper settings ask for
+//! (screenshot, title screen, clear logo, fan art, box back) besides the
+//! box, from `/v1/Games/Images`. Lean: one request for all the results of
+//! a search (`games_id=1,2,3`; Batocera sends one per result), and only
+//! when the settings ask for one of these media.
 
 use std::cell::RefCell;
 
 use crate::app::platform_id::{PlatformId, get_platform_name};
 use crate::core::async_handle::AsyncHandleBase;
 use crate::core::http_req::HttpReq;
+use crate::core::settings;
 use crate::core::utils::time_util;
 
 use super::games_db_json_scraper_resources::{TheGamesDBJSONRequestResources, gamesdb_api_url};
 use super::rapid_json::{Document, Value, get_parse_error_en};
 use super::scraper::{
-    ScraperHttpProcess, ScraperHttpRequest, ScraperRequestQueue, ScraperResults,
-    ScraperSearchParams, ScraperSearchResult, WeakScraperRequestQueue,
+    Scraper, ScraperHttpProcess, ScraperHttpRequest, ScraperMediaSource, ScraperQuery,
+    ScraperRequestQueue, ScraperResults, ScraperSearchHandle, ScraperSearchResult,
+    WeakScraperRequestQueue, one_thread,
 };
 
 thread_local! {
@@ -120,19 +129,42 @@ fn gamesdb_platform_id(platform: PlatformId) -> Option<&'static str> {
         .map(|(_, id)| *id)
 }
 
+/// Batocera's `TheGamesDBScraper::getSupportedMedias`.
+const SUPPORTED_MEDIAS: &[ScraperMediaSource] = &[
+    ScraperMediaSource::Screenshot,
+    ScraperMediaSource::Box2d,
+    ScraperMediaSource::Wheel,
+    ScraperMediaSource::FanArt,
+    ScraperMediaSource::TitleShot,
+];
+
+fn knows_platform(platform: PlatformId) -> bool {
+    gamesdb_platform_id(platform).is_some()
+}
+
+/// Batocera's `TheGamesDBScraper`.
+pub static SCRAPER: Scraper = Scraper {
+    name: "TheGamesDB",
+    generate: thegamesdb_generate_json_scraper_requests,
+    supported_medias: SUPPORTED_MEDIAS,
+    knows_platform,
+    thread_count: one_thread,
+};
+
 /// `thegamesdb_generate_json_scraper_requests`.
 pub fn thegamesdb_generate_json_scraper_requests(
-    params: &ScraperSearchParams,
-    requests: &ScraperRequestQueue,
-    results: &ScraperResults,
+    query: &ScraperQuery,
+    handle: &ScraperSearchHandle,
 ) {
+    let requests = handle.request_queue();
+    let results = handle.results();
     let api_key = with_resources(|resources| {
         resources.prepare();
         "apikey=".to_owned() + &resources.get_api_key()
     });
     let mut path = gamesdb_api_url();
     let mut using_game_id = false;
-    let mut clean_name = params.name_override.clone();
+    let mut clean_name = query.name_override.clone();
     if !clean_name.is_empty() && clean_name.as_bytes().starts_with(b"id:") {
         let game_id = &clean_name[3..];
         path += &("/Games/ByGameID?".to_owned()
@@ -144,7 +176,7 @@ pub fn thegamesdb_generate_json_scraper_requests(
         using_game_id = true;
     } else {
         if clean_name.is_empty() {
-            clean_name = params.game.get_clean_name();
+            clean_name = query.clean_name.clone();
         }
         path += &("/Games/ByGameName?".to_owned()
             + &api_key
@@ -160,7 +192,7 @@ pub fn thegamesdb_generate_json_scraper_requests(
         requests.borrow_mut().push_back(Box::new(request));
     } else {
         let mut platform_query_param = String::new();
-        let platforms = params.system.get_platform_ids();
+        let platforms = &query.platform_ids;
         if !platforms.is_empty() {
             let mut first = true;
             platform_query_param += "&filter%5Bplatform%5D=";
@@ -190,6 +222,8 @@ pub fn thegamesdb_generate_json_scraper_requests(
 /// `ScraperHttpRequest` (see [`ScraperHttpRequest`]).
 pub struct TheGamesDBJSONRequest {
     request_queue: Option<WeakScraperRequestQueue>,
+    /// The answer of `/v1/Games/Images` for the games of the answer.
+    images: Option<Vec<u8>>,
 }
 
 impl TheGamesDBJSONRequest {
@@ -204,6 +238,7 @@ impl TheGamesDBJSONRequest {
             url,
             Self {
                 request_queue: Some(std::rc::Rc::downgrade(requests_write)),
+                images: None,
             },
         )
     }
@@ -215,6 +250,7 @@ impl TheGamesDBJSONRequest {
             url,
             Self {
                 request_queue: None,
+                images: None,
             },
         )
     }
@@ -302,16 +338,83 @@ fn get_genre_string(v: &Value, resources: &TheGamesDBJSONRequestResources) -> Th
     get_names_string(v, &resources.gamesdb_new_genres_map)
 }
 
+/// Batocera's `getMediaTagNames`: the TheGamesDB image types of a source
+/// setting.
+fn get_media_tag_names(image_source: &str) -> &str {
+    match image_source {
+        "ss" | "mixrbv2" | "mixrbv1" | "mixrbv" => "screenshot",
+        "sstitle" => "titlescreen",
+        "box-2D" | "box-3D" => "boxart",
+        "wheel" | "marquee" | "wheel-hd" => "clearlogo",
+        _ => image_source,
+    }
+}
+
+/// Batocera's `findMedia(medias, source)`.
+fn find_media<'a>(medias: &'a [(String, String)], source: &str) -> Option<&'a str> {
+    let tag = get_media_tag_names(source);
+    medias
+        .iter()
+        .find(|(t, _)| t == tag)
+        .map(|(_, url)| url.as_str())
+}
+
+/// Whether the scraper settings ask for a media only `/v1/Games/Images`
+/// has (anything but the front box).
+fn needs_images() -> bool {
+    let is_box = |source: &str| matches!(get_media_tag_names(source), "boxart" | "");
+    let image = settings::get_string("ScrapperImageSrc");
+    let thumb = settings::get_string("ScrapperThumbSrc");
+    !is_box(&image)
+        || !is_box(&thumb)
+        || !settings::get_string("ScrapperLogoSrc").is_empty()
+        || settings::get_bool("ScrapeTitleShot")
+        || settings::get_bool("ScrapeFanart")
+        || settings::get_bool("ScrapeBoxBack")
+}
+
+/// The media of game `id` in the `/v1/Games/Images` answer: medium-sized
+/// pictures (large fan art), a back box as `box-2D-back`; the first of each
+/// type, after those already known.
+fn add_images(images: &Value, id: &str, medias: &mut Vec<(String, String)>) {
+    let data = images.get("data");
+    let base_url = data.get("base_url");
+    let path_medium = base_url.get("medium").get_string().into_owned();
+    let path_large = base_url.get("large").get_string().into_owned();
+
+    let list = data.get("images").get(id);
+    if !list.is_array() {
+        return;
+    }
+    for i in 0..list.size() {
+        let v = list.at(i);
+        let mut r#type = v.get("type").get_string().into_owned();
+        let file_name = v.get("filename").get_string();
+        if r#type == "boxart" && v.get("side").get_string() == "back" {
+            r#type = "box-2D-back".to_owned();
+        }
+        if !medias.iter().any(|(t, _)| *t == r#type) {
+            let base = if r#type == "fanart" {
+                &path_large
+            } else {
+                &path_medium
+            };
+            medias.push((r#type, base.clone() + &file_name));
+        }
+    }
+}
+
 fn process_game(
     game: &Value,
     boxart: &Value,
+    images: Option<&Value>,
     results: &mut Vec<ScraperSearchResult>,
     resources: &TheGamesDBJSONRequestResources,
 ) -> Throw<()> {
     let base_image_url_thumb = get_string_or_throw(boxart.get("base_url"), "thumb")?;
     let base_image_url_large = get_string_or_throw(boxart.get("base_url"), "large")?;
 
-    let mut result = ScraperSearchResult::new();
+    let mut result = ScraperSearchResult::with_scraper("TheGamesDB");
 
     result
         .mdl
@@ -354,8 +457,13 @@ fn process_game(
             .set("players", game.get("players").get_int().to_string());
     }
 
+    // Batocera: no rating (the game's is kept)
+    result.mdl.set("rating", "-1");
+
+    let id = get_int_or_throw_key(game, "id")?.to_string();
+    let mut medias: Vec<(String, String)> = Vec::new();
+
     if boxart.has_member("data") && boxart.get("data").is_object() {
-        let id = get_int_or_throw_key(game, "id")?.to_string();
         if boxart.get("data").has_member(&id) {
             let image = get_boxart_image(boxart.get("data").get(&id))?;
             // ES bug fixed: an empty boxart list ("no image") gave the base
@@ -363,9 +471,50 @@ fn process_game(
             // (and stopped a batch scrape on an error box). No image now.
             if !image.is_empty() {
                 result.thumbnail_url = base_image_url_thumb + "/" + &image;
-                result.image_url = base_image_url_large + "/" + &image;
+                medias.push(("boxart".to_owned(), base_image_url_large + "/" + &image));
             }
         }
+    }
+
+    if let Some(images) = images {
+        add_images(images, &id, &mut medias);
+    }
+
+    // Process medias
+    let image_source = settings::get_string("ScrapperImageSrc");
+    if let Some(art) = find_media(&medias, &image_source) {
+        result.set_url("image", art, "");
+    }
+
+    let thumb_source = settings::get_string("ScrapperThumbSrc");
+    if !thumb_source.is_empty() && thumb_source != image_source {
+        if let Some(art) = find_media(&medias, &thumb_source) {
+            result.set_url("thumbnail", art, "");
+        }
+    }
+
+    let logo_source = settings::get_string("ScrapperLogoSrc");
+    if !logo_source.is_empty() {
+        if let Some(art) = find_media(&medias, &logo_source) {
+            result.set_url("marquee", art, "");
+        }
+    }
+
+    for (setting, key, source) in [
+        ("ScrapeTitleShot", "titleshot", "sstitle"),
+        ("ScrapeFanart", "fanart", "fanart"),
+        ("ScrapeBoxBack", "boxback", "box-2D-back"),
+    ] {
+        if settings::get_bool(setting) {
+            if let Some(art) = find_media(&medias, source) {
+                result.set_url(key, art, "");
+            }
+        }
+    }
+
+    // Batocera: a result without description nor media is dropped
+    if result.mdl.get("desc").is_empty() && !result.has_media() {
+        return Ok(());
     }
 
     results.push(result);
@@ -373,11 +522,39 @@ fn process_game(
 }
 
 impl ScraperHttpProcess for TheGamesDBJSONRequest {
-    /// `TheGamesDBJSONRequest::process`.
-    fn process(&mut self, handle: &mut AsyncHandleBase, req: &HttpReq, results: &ScraperResults) {
-        // assert(req->status() == HttpReq::REQ_SUCCESS): get_content checks it
+    /// Batocera's `preProcess`: the images of the games of the answer,
+    /// when the settings ask for more than the box (one request for all).
+    fn pre_process(&mut self, content: &[u8]) -> Option<String> {
+        if !needs_images() {
+            return None;
+        }
+        let doc = Document::parse(content);
+        if doc.has_parse_error() {
+            return None;
+        }
+        let games = doc.root().get("data").get("games");
+        if !games.is_array() {
+            return None;
+        }
+        let ids: Vec<String> = (0..games.size())
+            .map(|i| games.at(i).get("id"))
+            .filter(|id| id.is_int())
+            .map(|id| id.get_int().to_string())
+            .collect();
+        if ids.is_empty() {
+            return None;
+        }
+        let api_key = with_resources(|resources| resources.get_api_key());
+        Some(gamesdb_api_url() + "/Games/Images?apikey=" + &api_key + "&games_id=" + &ids.join(","))
+    }
 
-        let doc = Document::parse(req.get_content());
+    fn set_dependency(&mut self, content: Option<Vec<u8>>) {
+        self.images = content;
+    }
+
+    /// `TheGamesDBJSONRequest::process`.
+    fn process(&mut self, handle: &mut AsyncHandleBase, content: &[u8], results: &ScraperResults) {
+        let doc = Document::parse(content);
 
         if let Some(code) = doc.get_parse_error() {
             let err = "TheGamesDBJSONRequest - Error parsing JSON. \n\t".to_owned()
@@ -412,13 +589,19 @@ impl ScraperHttpProcess for TheGamesDBJSONRequest {
             return;
         }
 
+        let images_doc = self.images.take().map(|i| Document::parse(&i));
+        let images = images_doc
+            .as_ref()
+            .filter(|d| !d.has_parse_error())
+            .map(Document::root);
+
         let mut results = results.borrow_mut();
         with_resources(|resources| {
             resources.ensure_resources();
 
             for i in 0..games.size() {
                 let v = games.at(i);
-                if let Err(e) = process_game(v, boxart, &mut results, resources) {
+                if let Err(e) = process_game(v, boxart, images, &mut results, resources) {
                     log::error!("Error while processing game: {e}");
                 }
             }
@@ -460,6 +643,13 @@ mod tests {
             .to_vec()
     }
 
+    /// ES's media: the front box as the image, nothing else.
+    fn box_only() {
+        settings::set_string("ScrapperImageSrc", "box-2D");
+        settings::set_string("ScrapperThumbSrc", "");
+        settings::set_string("ScrapperLogoSrc", "");
+    }
+
     fn search(
         server: &TestServer,
         name_override: &str,
@@ -476,6 +666,7 @@ mod tests {
     #[test]
     fn request_urls() {
         let _home = home();
+        box_only();
         let server = TestServer::start(resource_routes());
 
         // the clean name, the mapped platforms (unknown ones skipped)
@@ -489,7 +680,8 @@ mod tests {
             ],
             "/roms/snes/Super Mario World (USA) [!].sfc",
         );
-        assert_eq!(handle.base().get_status(), AsyncHandleStatus::Error);
+        // not found: no result
+        assert_eq!(handle.base().get_status(), AsyncHandleStatus::Done);
         let requests = server.requests();
         let game_request = requests
             .iter()
@@ -532,6 +724,7 @@ mod tests {
     #[test]
     fn response_parsing() {
         let _home = home();
+        box_only();
         let mut routes = resource_routes();
         routes.push(("/v1/Games/ByGameName".to_owned(), games_by_name()));
         let server = TestServer::start(routes);
@@ -559,8 +752,9 @@ mod tests {
         assert_eq!(r.mdl.get("publisher"), "Nintendo");
         assert_eq!(r.mdl.get("genre"), "Platform, Action");
         assert_eq!(r.mdl.get("players"), "2");
-        // the rating is not scraped
-        assert_eq!(r.mdl.get("rating"), "0");
+        // the rating is not scraped (Batocera: -1, the game's is kept)
+        assert_eq!(r.mdl.get("rating"), "-1");
+        assert_eq!(r.scraper, "TheGamesDB");
         assert_eq!(
             r.image_url,
             "https://cdn.thegamesdb.net/images/large//boxart/front/140-1.jpg"
@@ -588,6 +782,81 @@ mod tests {
         test_api_url::set(None);
     }
 
+    fn images() -> Vec<u8> {
+        br#"{"code":200,"data":{"count":6,"base_url":{"original":"o/","small":"s/","thumb":"t/",
+          "cropped_center_thumb":"c/","medium":"m/","large":"l/"},
+          "images":{"140":[{"id":1,"type":"fanart","side":null,"filename":"fanart/140-1.jpg"},
+                           {"id":2,"type":"screenshot","side":null,"filename":"screenshots/140-1.jpg"},
+                           {"id":3,"type":"screenshot","side":null,"filename":"screenshots/140-2.jpg"},
+                           {"id":4,"type":"clearlogo","side":null,"filename":"clearlogo/140.png"},
+                           {"id":5,"type":"boxart","side":"back","filename":"boxart/back/140-1.jpg"},
+                           {"id":6,"type":"titlescreen","side":null,"filename":"titlescreen/140-1.jpg"}]}}}"#
+            .to_vec()
+    }
+
+    #[test]
+    fn extra_media_from_the_images() {
+        let _home = home();
+        settings::set_bool("ScrapeFanart", true);
+        settings::set_bool("ScrapeBoxBack", true);
+        settings::set_bool("ScrapeTitleShot", true);
+        let mut routes = resource_routes();
+        routes.push(("/v1/Games/ByGameName".to_owned(), games_by_name()));
+        routes.push(("/v1/Games/Images".to_owned(), images()));
+        let server = TestServer::start(routes);
+
+        let handle = search(
+            &server,
+            "",
+            &[PlatformId::SuperNintendo],
+            "/roms/snes/Super Mario.sfc",
+        );
+        // one request for every game of the answer
+        assert!(server.requests().contains(&format!(
+            "/v1/Games/Images?apikey={KEY}&games_id=140,141,142,143"
+        )));
+        let results = handle.get_results();
+        assert_eq!(results.len(), 2);
+        let r = &results[0];
+        // Batocera's defaults: the screenshot, the box, the clear logo
+        assert_eq!(r.image_url, "m/screenshots/140-1.jpg");
+        assert_eq!(
+            r.media_url("thumbnail").unwrap().0,
+            "https://cdn.thegamesdb.net/images/large//boxart/front/140-1.jpg"
+        );
+        assert_eq!(r.media_url("marquee").unwrap().0, "m/clearlogo/140.png");
+        assert_eq!(r.media_url("fanart").unwrap().0, "l/fanart/140-1.jpg");
+        assert_eq!(r.media_url("boxback").unwrap().0, "m/boxart/back/140-1.jpg");
+        assert_eq!(
+            r.media_url("titleshot").unwrap().0,
+            "m/titlescreen/140-1.jpg"
+        );
+        // no image of game 142: the box of the answer only
+        let r = &results[1];
+        assert!(r.image_url.is_empty());
+        assert!(r.media_url("thumbnail").is_some());
+        drop(results);
+
+        // only the box asked: no images request
+        box_only();
+        settings::set_bool("ScrapeFanart", false);
+        settings::set_bool("ScrapeBoxBack", false);
+        settings::set_bool("ScrapeTitleShot", false);
+        let server = TestServer::start({
+            let mut routes = resource_routes();
+            routes.push(("/v1/Games/ByGameName".to_owned(), games_by_name()));
+            routes
+        });
+        search(
+            &server,
+            "",
+            &[PlatformId::SuperNintendo],
+            "/roms/snes/Super Mario.sfc",
+        );
+        assert!(!server.requests().iter().any(|r| r.contains("Images")));
+        test_api_url::set(None);
+    }
+
     fn process(content: &[u8]) -> (AsyncHandleBase, Vec<ScraperSearchResult>) {
         let server = TestServer::start(vec![("/".to_owned(), content.to_vec())]);
         let results = ScraperResults::default();
@@ -603,6 +872,7 @@ mod tests {
     #[test]
     fn response_errors() {
         let _home = home();
+        box_only();
         // resources already cached: no download
         with_resources(|r| {
             r.gamesdb_new_developers_map.insert(1, "a".to_owned());
@@ -641,12 +911,18 @@ mod tests {
         // ES bug fixed: an empty image list gives no image (ES: the base
         // URLs); a players number that is not an int keeps the default
         let (_, results) = process(
-            br#"{"data":{"games":[{"id":1,"game_title":"a","players":1.0}]},"include":{"boxart":{"base_url":{"thumb":"t","large":"l"},"data":{"1":[]}}}}"#,
+            br#"{"data":{"games":[{"id":1,"game_title":"a","overview":"o","players":1.0}]},"include":{"boxart":{"base_url":{"thumb":"t","large":"l"},"data":{"1":[]}}}}"#,
         );
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].mdl.get("players"), "1");
         assert_eq!(results[0].image_url, "");
         assert_eq!(results[0].thumbnail_url, "");
+
+        // Batocera: no description nor media, no result
+        let (_, results) = process(
+            br#"{"data":{"games":[{"id":1,"game_title":"a"}]},"include":{"boxart":{"base_url":{"thumb":"t","large":"l"},"data":{"1":[]}}}}"#,
+        );
+        assert!(results.is_empty());
     }
 
     #[test]
