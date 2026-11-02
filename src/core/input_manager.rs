@@ -560,6 +560,10 @@ fn first_joystick_accepts(device: JoystickId) -> bool {
 /// `Window::textInput` calls and handles joystick hotplug. Returns whether
 /// the event caused an input.
 pub fn parse_event(ev: &Event) -> bool {
+    // Batocera: a gun plugged or unplugged (the event source saw
+    // `/dev/input` change)
+    super::gun_manager::rescan_if_requested();
+
     let mut caused_event = false;
     match *ev {
         Event::JoyAxisMotion { which, axis, value } => {

@@ -318,6 +318,24 @@ pub fn rescan() {
     }
 }
 
+thread_local! {
+    static RESCAN_REQUESTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Asks for a [`rescan`] at the next event the input manager parses: for
+/// an event source that sees `/dev/input` change while it is borrowed
+/// (its `inotify` watch), so the scan runs outside it.
+pub fn request_rescan() {
+    RESCAN_REQUESTED.with(|r| r.set(true));
+}
+
+/// Runs a requested [`rescan`] (one thread-local read otherwise).
+pub fn rescan_if_requested() {
+    if RESCAN_REQUESTED.with(|r| r.replace(false)) {
+        rescan();
+    }
+}
+
 /// Reads the settings the drawing uses (the Sinden border mode); called by
 /// the menu that changes them.
 pub fn reload_settings() {

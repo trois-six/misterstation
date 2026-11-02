@@ -1426,3 +1426,36 @@ fn guns_and_mouse_have_fixed_configurations() {
     drop(deinit());
     assert!(get_input_config_by_device(DEVICE_GUN).is_none());
 }
+
+#[test]
+fn an_unknown_pad_takes_main_s_gamecontrollerdb_entry_in_mister_mode() {
+    use crate::app::mister::system::input_map::gcdb::{GCDB_DIR, GCDB_FILE, gcdb_guid};
+    let _home = test_home_lock();
+    let _dir = home(Some(&keyboard_only()));
+    // no mapping file, but Main's gamecontrollerdb knows the pad
+    let tree = mister_map::test_tree(None);
+    let dir = tree.path().join("media/fat").join(GCDB_DIR);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join(GCDB_FILE),
+        format!(
+            "{},Xbox 360 Controller,a:b0,b:b1,x:b2,y:b3,back:b6,guide:b8,start:b7,\
+             leftshoulder:b4,rightshoulder:b5,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,\
+             dpright:h0.2,leftx:a0,lefty:a1,rightx:a3,righty:a4,lefttrigger:a2,\
+             righttrigger:a5,platform:Linux,\n",
+            gcdb_guid(3, 0x045e, 0x028e, 0x0114)
+        ),
+    )
+    .unwrap();
+    init(described_xbox(0));
+    let pad = get_input_config_by_device(0).unwrap();
+    assert!(pad.is_configured());
+    // MiSTer's A is the east button, ES's "a"
+    assert_eq!(
+        pad.get_input_by_name("a"),
+        Some(Input::new(0, InputType::Button, 1, 1, true))
+    );
+    assert!(read(&get_config_path()).contains(XBOX_GUID));
+    drop(deinit());
+    mister_map::set_test_env(None);
+}

@@ -260,7 +260,7 @@ fn guns_are_found_in_udev_s_database_and_send_inputs() {
     assert!(has_sinden());
     assert!(with(|s| s.reader.is_some()));
 
-    // a second gun: a toast
+    // a second gun, seen by the event source: a toast at the next event
     sysfs::fake::add_event(
         tree.path(),
         7,
@@ -269,7 +269,9 @@ fn guns_are_found_in_udev_s_database_and_send_inputs() {
         "E:ID_INPUT_GUN=1\n",
         None,
     );
-    rescan();
+    request_rescan();
+    assert_eq!(guns().len(), 1);
+    input_manager::parse_event(&Event::Other);
     assert_eq!(toasts(), ["\u{F05B} Gun /dev/input/event7 connected"]);
     assert_eq!(guns().len(), 2);
 
