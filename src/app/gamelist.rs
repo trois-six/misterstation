@@ -41,7 +41,7 @@ use crate::app::system_data::{SystemData, SystemDataRef, system_vector};
 use crate::core::settings;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
-use crate::core::utils::xml_writer::{Document, Element, Node};
+use crate::core::utils::xml_writer::{Document, Element, Node, Writer};
 
 // Async gamelist write infrastructure
 /// `sGamelistWriteMutex` + `sGamelistPendingWrites`, with the path each
@@ -231,7 +231,8 @@ fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bo
                     continue;
                 }
                 Some(file) if !file.is_arcade_asset() => {
-                    let default_name = file.metadata.borrow().get("name").to_owned();
+                    // `defaultName`: the name in `file.metadata`, which is
+                    // replaced below (read there, not copied)
                     let mut metadata = MetaDataList::create_from_xml(
                         if file.get_type() == FileType::Game {
                             GameMetadata
@@ -244,7 +245,7 @@ fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bo
 
                     //make sure name gets set if one didn't exist
                     if metadata.get("name").is_empty() {
-                        metadata.set("name", default_name);
+                        metadata.set("name", file.metadata.borrow().get("name"));
                     }
 
                     // Batocera: a dot-file is a hidden file; listed in a
@@ -363,43 +364,17 @@ pub fn update_gamelist(system: &SystemData) {
         return;
     }
 
-    let mut doc = Document::new();
-    let xml_read_path = system.get_gamelist_path(false);
-
-    let relative_to = system.get_start_path();
-
-    if file_system_util::exists(&xml_read_path) {
-        //parse an existing file first
-        let result = doc.load_file(&xml_read_path);
-
-        if !result.ok() {
-            log::error!(
-                "Error parsing XML file \"{xml_read_path}\"!\n\t{}",
-                result.description()
-            );
-            return;
-        }
-
-        if doc.child("gameList").is_none() {
-            log::error!("Could not find <gameList> node in gamelist \"{xml_read_path}\"!");
-            return;
-        }
-    } else {
-        //set up an empty gamelist to append to
-        doc.append_child("gameList");
-    }
-    let root = doc.child_mut("gameList").expect("checked above");
-
+    // Batocera: the changed files are listed first, and a system without
+    // any is done before its gamelist is read (ES reads and parses every
+    // gamelist at exit, to write none of them back). Only the logs of an
+    // unreadable gamelist with nothing to save differ: Batocera's.
     let mut changed_games: Vec<FileDataRef> = Vec::new();
     let mut changed_folders: Vec<FileDataRef> = Vec::new();
 
-    //now we have all the information from the XML. now iterate through all our games and add information from there
     let Some(root_folder) = system.root_folder_opt() else {
         log::error!("Found no root folder for system \"{}\"!", system.get_name());
         return;
     };
-
-    let mut num_updated = 0;
 
     let files =
         root_folder.get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false);
@@ -423,66 +398,21 @@ pub fn update_gamelist(system: &SystemData) {
             changed_folders.push(fit.clone());
         }
     }
+    drop(files);
 
-    // Stage 2: iterate XML if needed, to remove and add changed items
-    const TAG_LIST: [&str; 2] = ["game", "folder"];
-    let changed_list = [&changed_games, &changed_folders];
-
-    for i in 0..2 {
-        let tag = TAG_LIST[i];
-        let changes = changed_list[i];
-
-        // check for changed items of this type
-        if !changes.is_empty() {
-            // check if the item already exists in the XML
-            // if it does, remove all corresponding items before adding
-            // (ES compares each entry with every change; a set of the
-            // changed paths gives the same result)
-            let changed_paths: HashSet<&str> = changes.iter().map(|c| c.get_path()).collect();
-            // the first removed entry of each changed file, to keep what ES
-            // does not know of it (see add_file_data_node)
-            let mut old_nodes: HashMap<String, Element> = HashMap::new();
-            let mut index = 0;
-            while index < root.children.len() {
-                let Some(file_node) = root.children[index].as_element().filter(|e| e.name == tag)
-                else {
-                    index += 1;
-                    continue;
-                };
-
-                let Some(path_node) = file_node.child("path") else {
-                    log::error!("<{tag}> node contains no <path> child!");
-                    index += 1;
-                    continue;
-                };
-
-                // apply the same transformation as in Gamelist::parseGamelist
-                let xmlpath = file_system_util::resolve_relative_path(
-                    path_node.text(),
-                    relative_to,
-                    false,
-                    true,
-                );
-
-                if changed_paths.contains(xmlpath.as_str()) {
-                    // found it
-                    if let Node::Element(old) = root.remove_child(index) {
-                        old_nodes.entry(xmlpath).or_insert(old);
-                    }
-                } else {
-                    index += 1;
-                }
-            }
-
-            // add items to XML
-            for cfit in changes {
-                // it was either removed or never existed to begin with; either way, we can add it now
-                let old = old_nodes.remove(cfit.get_path());
-                add_file_data_node(root, cfit, tag, system, old);
-                num_updated += 1;
-            }
-        }
+    if changed_games.is_empty() && changed_folders.is_empty() {
+        // nothing changed in memory: the recovery entries, if any, are
+        // stale (Batocera)
+        gamelist_saved(system.get_name(), None);
+        return;
     }
+
+    let xml_read_path = system.get_gamelist_path(false);
+    let Some((xml_content, num_updated)) =
+        rewrite_gamelist(system, &xml_read_path, [&changed_games, &changed_folders])
+    else {
+        return;
+    };
 
     // now write the file
 
@@ -507,7 +437,6 @@ pub fn update_gamelist(system: &SystemData) {
             let start_ts = Instant::now();
             // Document::save_file, keeping the content's size for the
             // recovery entries
-            let xml_content = doc.save();
             if file_system_util::write_file_atomic(&xml_write_path, xml_content.as_bytes()).is_err()
             {
                 log::error!(
@@ -526,7 +455,6 @@ pub fn update_gamelist(system: &SystemData) {
             // Serialize the XML document to a string on the main thread,
             // then write the string to file on a background thread to
             // avoid blocking the UI on slow NAS I/O.
-            let xml_content = doc.save();
             let sys_name = system.get_name().to_owned();
             // the recovery entries written from now on are for this content
             let recovery = recovery_dir_if_any(&sys_name);
@@ -581,6 +509,147 @@ pub fn update_gamelist(system: &SystemData) {
         // stale (Batocera)
         gamelist_saved(system.get_name(), None);
     }
+}
+
+/// The tags of `updateGamelist`'s two passes.
+const TAG_LIST: [&str; 2] = ["game", "folder"];
+
+/// Stage 2 of `updateGamelist`: the content of the gamelist at
+/// `xml_read_path` (an empty `<gameList>` when there is none) with the
+/// entries of `changes` (games, then folders) removed and appended again
+/// from their metadata, and the number of entries written; `None`, after
+/// ES's logs, when the existing file cannot be read.
+///
+/// ES loads the file into a modifiable document, removes and appends
+/// entries, then saves it. The output is written here straight from the
+/// parsed document, its entries in order but the removed ones, then the
+/// new ones ([`Writer`]): the same bytes (a test checks them against the
+/// document path, `tests::rewrite_gamelist_with_document`) without
+/// copying the thousands of entries of a large gamelist into owned
+/// strings.
+fn rewrite_gamelist(
+    system: &SystemData,
+    xml_read_path: &str,
+    changed_list: [&[FileDataRef]; 2],
+) -> Option<(String, usize)> {
+    let mut doc = XmlDocument::new();
+
+    let relative_to = system.get_start_path();
+
+    if file_system_util::exists(xml_read_path) {
+        //parse an existing file first
+        let result = doc.load_file(xml_read_path);
+
+        if !result.ok() {
+            log::error!(
+                "Error parsing XML file \"{xml_read_path}\"!\n\t{}",
+                result.description()
+            );
+            return None;
+        }
+
+        if doc.child("gameList").is_none() {
+            log::error!("Could not find <gameList> node in gamelist \"{xml_read_path}\"!");
+            return None;
+        }
+    }
+    // else: an empty gamelist to append to
+    let root = doc.child("gameList");
+    let entries: Vec<XmlNode<'_>> = root.map(|r| r.children().collect()).unwrap_or_default();
+    // the entries removed
+    let mut removed = vec![false; entries.len()];
+    // the entries appended
+    let mut appended = Element::new("gameList");
+
+    //now we have all the information from the XML. now iterate through all our games and add information from there
+    let mut num_updated = 0;
+
+    // Stage 2: iterate XML if needed, to remove and add changed items
+    for i in 0..2 {
+        let tag = TAG_LIST[i];
+        let changes = changed_list[i];
+
+        // check for changed items of this type
+        if !changes.is_empty() {
+            // check if the item already exists in the XML
+            // if it does, remove all corresponding items before adding
+            // (ES compares each entry with every change; a set of the
+            // changed paths gives the same result)
+            let changed_paths: HashSet<&str> = changes.iter().map(|c| c.get_path()).collect();
+            // the first removed entry of each changed file, to keep what ES
+            // does not know of it (see add_file_data_node)
+            let mut old_nodes: HashMap<String, Element> = HashMap::new();
+            for (index, file_node) in entries.iter().enumerate() {
+                if removed[index] || !file_node.is_element() || file_node.name() != tag {
+                    continue;
+                }
+
+                let Some(path_node) = file_node.child("path") else {
+                    log::error!("<{tag}> node contains no <path> child!");
+                    continue;
+                };
+
+                // apply the same transformation as in Gamelist::parseGamelist
+                let xmlpath = file_system_util::resolve_relative_path(
+                    path_node.text().get(),
+                    relative_to,
+                    false,
+                    true,
+                );
+
+                if changed_paths.contains(xmlpath.as_str()) {
+                    // found it
+                    removed[index] = true;
+                    old_nodes
+                        .entry(xmlpath)
+                        .or_insert_with(|| Element::from_dom(*file_node));
+                }
+            }
+
+            // add items to XML
+            for cfit in changes {
+                // it was either removed or never existed to begin with; either way, we can add it now
+                let old = old_nodes.remove(cfit.get_path());
+                add_file_data_node(&mut appended, cfit, tag, system, old);
+                num_updated += 1;
+            }
+        }
+    }
+
+    if num_updated == 0 {
+        return Some((String::new(), 0));
+    }
+
+    // doc.save()
+    let mut w = Writer::new();
+    let write_root = |w: &mut Writer, root: Option<XmlNode<'_>>| {
+        w.start_element("gameList");
+        if let Some(root) = root {
+            for a in root.attributes() {
+                w.attribute(a.name(), a.value());
+            }
+        }
+        for (entry, _) in entries.iter().zip(&removed).filter(|(_, r)| !**r) {
+            w.dom_node(*entry);
+        }
+        for node in &appended.children {
+            w.node(node);
+        }
+        w.end_element();
+    };
+    match root {
+        Some(root) => {
+            for node in doc.children() {
+                if node == root {
+                    write_root(&mut w, Some(root));
+                } else {
+                    w.dom_node(node);
+                }
+            }
+        }
+        None => write_root(&mut w, None),
+    }
+    Some((w.finish(), num_updated))
 }
 
 // Gamelist recovery (Batocera) ---------------------------------------------------
@@ -1698,6 +1767,132 @@ mod tests {
             .into_iter()
             .find(|f| f.get_path() == path)
             .unwrap()
+    }
+
+    /// ES's stage 2 of `updateGamelist`, through a modifiable document
+    /// (load, remove, append, save): the reference [`rewrite_gamelist`]
+    /// is checked against.
+    pub(super) fn rewrite_gamelist_with_document(
+        system: &SystemData,
+        xml_read_path: &str,
+        changed_list: [&[FileDataRef]; 2],
+    ) -> Option<(String, usize)> {
+        let mut doc = Document::new();
+        let relative_to = system.get_start_path();
+        if file_system_util::exists(xml_read_path) {
+            if !doc.load_file(xml_read_path).ok() || doc.child("gameList").is_none() {
+                return None;
+            }
+        } else {
+            doc.append_child("gameList");
+        }
+        let root = doc.child_mut("gameList").expect("checked above");
+        let mut num_updated = 0;
+        for i in 0..2 {
+            let tag = TAG_LIST[i];
+            let changes = changed_list[i];
+            if changes.is_empty() {
+                continue;
+            }
+            let changed_paths: HashSet<&str> = changes.iter().map(|c| c.get_path()).collect();
+            let mut old_nodes: HashMap<String, Element> = HashMap::new();
+            let mut index = 0;
+            while index < root.children.len() {
+                let Some(file_node) = root.children[index].as_element().filter(|e| e.name == tag)
+                else {
+                    index += 1;
+                    continue;
+                };
+                let Some(path_node) = file_node.child("path") else {
+                    index += 1;
+                    continue;
+                };
+                let xmlpath = file_system_util::resolve_relative_path(
+                    path_node.text(),
+                    relative_to,
+                    false,
+                    true,
+                );
+                if changed_paths.contains(xmlpath.as_str()) {
+                    if let Node::Element(old) = root.remove_child(index) {
+                        old_nodes.entry(xmlpath).or_insert(old);
+                    }
+                } else {
+                    index += 1;
+                }
+            }
+            for cfit in changes {
+                let old = old_nodes.remove(cfit.get_path());
+                add_file_data_node(root, cfit, tag, system, old);
+                num_updated += 1;
+            }
+        }
+        if num_updated == 0 {
+            return Some((String::new(), 0));
+        }
+        Some((doc.save(), num_updated))
+    }
+
+    /// The gamelist written straight from the parsed file is the one ES's
+    /// document gives, byte for byte: entries kept, removed (duplicates
+    /// too), rewritten with what ES does not know, appended games then
+    /// folders, other top-level nodes, comments, CDATA, empty texts,
+    /// entries without path, `<gameList>` attributes, and no file at all.
+    #[test]
+    fn gamelist_rewrite_matches_the_document_path() {
+        let gamelists = [
+            None,
+            Some(ES_ONLY.to_owned()),
+            Some(
+                "<?xml version=\"1.0\"?>\n<!-- head -->\n<other a=\"1\">x</other>\n\
+                 <gameList version=\"2\" b='&amp;'>\n\
+                 \t<game id=\"5\">\n\t\t<path>./a.nes</path>\n\t\t<name>A &amp; é</name>\n\
+                 \t\t<unknown x=\"1\"><deep/></unknown>\n\t\t<desc></desc>\n\t\t<thumb/>\n\t</game>\n\
+                 \t<!-- c --><game><name>no path</name></game>\n\
+                 \t<game>\n\t\t<path>./b.nes</path>\n\t\t<name><![CDATA[B <1>]]></name>\n\t</game>\n\
+                 \tloose text\n\
+                 \t<game>\n\t\t<path>a.nes</path>\n\t\t<name>A again</name>\n\t</game>\n\
+                 \t<folder>\n\t\t<path>./sub</path>\n\t\t<name>Sub</name>\n\t\t<x>y</x>\n\t</folder>\n\
+                 \t<folder><name>no path</name></folder>\n\
+                 \t<game>\n\t\t<path>./gone.nes</path>\n\t\t<name>Gone</name>\n\t</game>\n\
+                 </gameList>\n<gameList><game><path>./b.nes</path></game></gameList>\n<tail/>"
+                    .to_owned(),
+            ),
+            Some("<gameList/>".to_owned()),
+            Some("<gameList>\n\t<game>\n\t\t<path>./sub/c.nes</path>\n\t</game>\n</gameList>".to_owned()),
+        ];
+        for gamelist in gamelists {
+            let env = setup(gamelist.as_deref());
+            let system = env.system();
+            let path = system.get_gamelist_path(false);
+            let a = file(&system, "a.nes");
+            let b = file(&system, "b.nes");
+            let c = file(&system, "sub/c.nes");
+            let sub = file(&system, "sub");
+            a.metadata.borrow_mut().set("playcount", "7");
+            b.metadata.borrow_mut().set("rating", "0.5");
+            c.metadata.borrow_mut().set("name", "C & D");
+            sub.metadata.borrow_mut().set("desc", "a folder");
+            let games = [a.clone(), b.clone(), c.clone()];
+            let folders = [sub.clone()];
+            for changes in [
+                [&games[..], &folders[..]],
+                [&games[..1], &[][..]],
+                [&[][..], &folders[..]],
+                [&games[1..], &folders[..]],
+            ] {
+                let fast = rewrite_gamelist(&system, &path, changes);
+                let reference = rewrite_gamelist_with_document(&system, &path, changes);
+                assert_eq!(fast, reference, "{gamelist:?}");
+                assert!(fast.is_some_and(|(_, n)| n > 0));
+            }
+        }
+        // an invalid file: nothing written, like ES
+        let env = setup(Some("<gameList><game></gameList>"));
+        let system = env.system();
+        let path = system.get_gamelist_path(false);
+        let a = file(&system, "a.nes");
+        assert_eq!(rewrite_gamelist(&system, &path, [&[a][..], &[][..]]), None);
     }
 
     const ES_ONLY: &str = "<?xml version=\"1.0\"?>\n<gameList>\n\
