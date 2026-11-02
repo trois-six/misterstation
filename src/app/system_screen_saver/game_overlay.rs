@@ -435,9 +435,7 @@ impl GameOverlay {
     /// changes. Returns the milliseconds until the next second when the
     /// clock is shown (the screensaver wakes the loop then).
     pub fn update(&mut self, delta_time: i32) -> Option<i32> {
-        if self.label_date.is_none() {
-            return None;
-        }
+        self.label_date.as_ref()?;
         self.date_time_update_accumulator += delta_time;
         if self.date_time_update_accumulator >= DATE_TIME_UPDATE_INTERVAL {
             self.date_time_update_accumulator %= DATE_TIME_UPDATE_INTERVAL;

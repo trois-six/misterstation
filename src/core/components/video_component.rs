@@ -1107,18 +1107,16 @@ pub(crate) mod tests {
         }
     }
 
-    fn fake() -> (VideoComponent, Rc<RefCell<Vec<String>>>) {
+    /// A component on a fake player and the player's calls.
+    type Fake = (VideoComponent, Rc<RefCell<Vec<String>>>);
+
+    fn fake() -> Fake {
         fake_ex(false).0
     }
 
     /// A component on a fake player; `pausable` players pause under a
     /// menu. Also returns the player's end-of-media switch.
-    fn fake_ex(
-        pausable: bool,
-    ) -> (
-        (VideoComponent, Rc<RefCell<Vec<String>>>),
-        Rc<std::cell::Cell<bool>>,
-    ) {
+    fn fake_ex(pausable: bool) -> (Fake, Rc<std::cell::Cell<bool>>) {
         let calls = Rc::new(RefCell::new(Vec::new()));
         let at_end = Rc::new(std::cell::Cell::new(false));
         let c = VideoComponent::new(Box::new(FakePlayer {
