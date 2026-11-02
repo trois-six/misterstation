@@ -4,7 +4,7 @@ title: "Batocera scraper engines: ArcadeDB, HfsDB, IGDB and the ScreenScraper ad
 description: "How MiSTerStation adds Batocera's ArcadeDB, HfsDB and IGDB scrapers and its ScreenScraper account, query, region, language and metadata additions, with the shared request layer, the user accounts, their costs, the hooks left to the scraper core and the differences from Batocera."
 tags: [batocera, scrapers, arcadedb, hfsdb, igdb, screenscraper, http, json, xml, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:50:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T15:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -119,23 +119,7 @@ query, falling back on the file name. MAME zips keep Batocera's query
 
 ## Hooks for the scraper core (wave 3a)
 
-These modules do not edit `scraper.rs` nor `screen_scraper.rs`:
-
-* Registry: `scraper_engine::engines()` lists the three engines; the
-  registry adds those whose `is_available()` is true after ScreenScraper
-  and TheGamesDB, and dispatches to `find_engine(name)`.
-* Media: `push_result` gives only `image` to ES's `ScraperSearchResult`
-  (`image_url`, `image_type`) and drops the other media and the engine
-  name; once the results carry Batocera's media map and engine name, only
-  this function changes.
-* ScreenScraper: `screenscraper_generate_scraper_requests` delegates to
-  `screen_scraper_extensions::generate_requests`; `process_game` builds a
-  `RegionLanguage` from the request's file name, calls
-  `apply_game_metadata`, then picks media with `media_languages` and
-  `find_media`; the API base is `API_URL_BASE`.
-* Settings: `ScreenScraperUser`, `ScreenScraperPass`, `HfsDBUser`,
-  `HfsDBPass` are read with `settings::get_string_or(.., "")`; adding
-  them to the added defaults (`""`) lets the ACCOUNTS tab edit them.
+Wired by the scraper core (see [scrapers](/porting/app-scrapers.md)): the registry `scraper::scrapers()` lists the engines, `push_result` carries every media and the engine name, ScreenScraper uses these helpers, and batch runs use `ThreadCountRequest`.
 
 ## Cost
 

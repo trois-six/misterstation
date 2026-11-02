@@ -54,7 +54,7 @@
 * [Main program and screensaver](app-main.md) - How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the MiSTer screen ownership in the main loop, preserved quirks and deliberate differences.
 * [Collections and info popup](app-collections.md) - How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, grouping, system sorts and collection files with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 * [Gamelist components: TextList, Rating, GridTile, ImageGrid](app-components.md) - How ES's TextListComponent, RatingComponent, GridTileComponent and ImageGridComponent map to MiSTerStation's Rust modules, with the generic API the views use, the quirks kept and the deliberate differences.
-* [Scrapers: TheGamesDB, ScreenScraper, command-line scraper](app-scrapers.md) - How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with the preserved quirks and deliberate differences.
+* [Scrapers: TheGamesDB, ScreenScraper, command-line scraper](app-scrapers.md) - How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 
 # MiSTer integration
 
