@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Creation**: Added the [Batocera save states and media viewers notes](/porting/batocera-save-states-viewers.md) (feature `pdf`).
 * **Creation**: Added the [Batocera overlays notes](/porting/batocera-overlays.md): clock, controller activity, network and battery indicator, volume box, frame-rate box, FPS limit, message box icons.
 * **Update**: [Decisions](/research/decisions.md): event scripts that ES waits for stay waited for.
 * **Creation**: Added the [Batocera event scripts notes](/porting/batocera-scripting.md); the [core utilities notes](/porting/core-utils.md) gain a Scripting section; the start, game-selected, system-selected and screensaver-start events are fired by the startup code, the views and the screensaver.
