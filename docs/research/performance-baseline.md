@@ -445,7 +445,9 @@ spin does not happen there, but every frame is a full redraw, as in ES.
 
 ## 3.8 Bugs and differences found on the way
 
-* **Crash on game launch** (all platforms, any transition): A on a game
+* **Crash on game launch** (fixed after this baseline: the launch now runs
+  through `window::defer`, test `launch_runs_from_the_window_update`)
+  (all platforms, any transition): A on a game
   aborts with "RefCell already borrowed" at
   `src/core/window_impl.rs:130` (`window::deinit` borrows every GUI of
   the stack for `on_hide`, the view controller included, while
@@ -460,10 +462,11 @@ spin does not happen there, but every frame is a full redraw, as in ES.
   so the harness can measure the shutdown; production builds only do it
   on a MiSTer.
 * With `SortAllSystems` on, ES starts on `megadrive` (first by name) and
-  MiSTerStation on `nes` (possibly Batocera's `LastSystem` handling while
-  the setting is empty); the metadata editor shows the image path relative
-  (`./images/00000.png`) where ES shows it absolute. To check against
-  the 1:1 rules; the game list scenarios are equivalent either way
+  MiSTerStation on `nes`: explained, Batocera's default `SortSystems`
+  (`manufacturer`) puts Nintendo before Sega, which is the intended
+  Batocera behavior; the metadata editor shows the image path relative
+  (`./images/00000.png`) where ES shows it absolute. The image path is
+  checked by group G; the game list scenarios are equivalent either way
   (same sizes).
 * MiSTerStation logs "Help icon ... misisng!" and draws no help icons
   when started outside the repository root without installed resources
