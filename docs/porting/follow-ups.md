@@ -115,6 +115,8 @@ intent is unclear.
 | Joysticks are opened twice at startup: with evdev, one fd per startup pad stays open after unplugging until the next launch | coordinated fix in `input_manager` and both backends |
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept: unwinding tables cost binary size and a panic is a bug to fix |
 | `sTextureMap` keeps expired entries | bounded by the number of files |
+| Volume changes made outside MiSTerStation (other programs, Main_MiSTer's keys) are not shown; battery and network changes appear within a minute | ALSA control events and a `Volume.dat` watch, netlink, in the main loop's wait |
+| The controller activity bar reads players and guns through allocating accessors | non-allocating accessors in `input_manager` and `gun_manager` |
 | Scripting: Batocera fires game-selected only while the game list is shown; the port's views have no showing flag, so a list rebuilt while hidden announces its cursor too | a showing flag on the views |
 | Kana and Hangul on the on-screen keyboard need a CJK fallback font on MiSTer (`DroidSansFallbackFull.ttf` is absent there) | add a fallback path or bundle a subset font (`core::resources::font`) |
 | Text-entry tests of five callers still drive ES's popup, so test builds default to it instead of the on-screen keyboard | move them to the keyboard, then drop the test-build default in `gui_text_edit_popup.rs` |
