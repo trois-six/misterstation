@@ -521,6 +521,18 @@ impl<T: Clone + 'static> GuiComponent for OptionListComponent<T> {
         prompts.push(("a".to_owned(), "select".to_owned()));
         prompts
     }
+
+    /// The selected entry's name; the selected names of a multi-select
+    /// list, separated by commas (Batocera says their values).
+    fn speech_text(&self) -> Option<String> {
+        let names: Vec<&str> = self
+            .entries
+            .iter()
+            .filter(|e| e.selected)
+            .map(|e| e.name.as_str())
+            .collect();
+        Some(names.join(", "))
+    }
 }
 
 #[cfg(test)]

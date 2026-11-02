@@ -102,6 +102,11 @@ impl GuiComponent for SwitchComponent {
         if self.state { "true" } else { "false" }.to_owned()
     }
 
+    fn speech_text(&self) -> Option<String> {
+        let state = if self.state { "ENABLED" } else { "DISABLED" };
+        Some(crate::core::locale::tr(state).to_owned())
+    }
+
     fn set_value(&mut self, statestring: &str) {
         self.state = statestring == "true";
         self.on_state_changed();

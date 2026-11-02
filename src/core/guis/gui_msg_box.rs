@@ -322,6 +322,16 @@ impl GuiMsgBox {
 
         gui.base.add_child(gui.background.clone());
         gui.base.add_child(gui.grid.clone());
+
+        // Batocera (T1): the text, then the focused button. Batocera also
+        // says the text at the start of its constructor, which this one
+        // interrupts.
+        if crate::core::text_to_speech::is_enabled() {
+            crate::core::text_to_speech::say(text, false);
+            if let Some(b) = gui.buttons.iter().find(|b| b.borrow().has_focus()) {
+                crate::core::text_to_speech::say(b.borrow().get_text(), true);
+            }
+        }
         gui
     }
 
@@ -485,6 +495,36 @@ mod tests {
 
     fn take(log: &Log) -> Vec<String> {
         std::mem::take(&mut *log.borrow_mut())
+    }
+
+    #[test]
+    fn screen_reader_says_the_text_then_the_focused_button() {
+        use crate::core::text_to_speech::test_support as tts;
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        clear_stack();
+        let cfg = keyboard();
+        tts::start(None);
+        push(GuiMsgBox::new_ex(
+            "REALLY?", "YES", None, "NO", None, "", None,
+        ));
+        // the button focused while the box is built is interrupted by the
+        // text, then said again after it
+        let spoken = tts::take_spoken();
+        let tail = &spoken[spoken.len() - 2..];
+        assert_eq!(
+            tail,
+            [("REALLY?".to_owned(), false), ("YES".to_owned(), true)]
+        );
+        // moving to another button: appended
+        press(&cfg, SDLK_RIGHT);
+        assert_eq!(tts::take_spoken(), [("NO".to_owned(), true)]);
+        clear_stack();
+        tts::finish();
+        // off: nothing
+        push(GuiMsgBox::new("TEXT"));
+        assert!(tts::take_spoken().is_empty());
+        clear_stack();
     }
 
     #[test]

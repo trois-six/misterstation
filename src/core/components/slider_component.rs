@@ -250,6 +250,14 @@ impl GuiComponent for SliderComponent {
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         vec![("left/right".to_owned(), "change".to_owned())]
     }
+
+    fn speech_text(&self) -> Option<String> {
+        Some(format!(
+            "{:.0}{}",
+            self.value,
+            crate::core::locale::tr(&self.suffix)
+        ))
+    }
 }
 
 #[cfg(test)]

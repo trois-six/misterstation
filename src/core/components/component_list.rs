@@ -44,6 +44,7 @@ use crate::core::locale;
 use crate::core::math::{self, Transform, Vec2i, Vec3};
 use crate::core::renderer::{self, Blend};
 use crate::core::resources::font::Alignment;
+use crate::core::text_to_speech;
 use crate::core::window;
 
 const TOTAL_HORIZONTAL_PADDING_PX: i32 = 20;
@@ -322,6 +323,8 @@ pub struct ComponentList {
     scrollbar: Option<Box<ScrollbarComponent>>,
     /// `mReadOnly` (Batocera).
     read_only: bool,
+    /// `mOldCursor` (Batocera): the row the screen reader said last.
+    old_cursor: i32,
     /// The menu theme's `Group.separatorColor` when the list was built.
     group_separator_color: u32,
 
@@ -346,6 +349,7 @@ impl ComponentList {
                 update_type: UpdateType::default(),
                 scrollbar,
                 read_only: false,
+                old_cursor: -1,
                 group_separator_color,
                 self_weak: self_weak.clone(),
             })
@@ -508,6 +512,37 @@ impl ComponentList {
     /// `setReadOnly` (Batocera): no selector bar, no input.
     pub fn set_read_only(&mut self, value: bool) {
         self.read_only = value;
+    }
+
+    /// `saySelectedLine` (Batocera, T1): the screen reader says the
+    /// selected row, its label first, then its value, appended.
+    pub fn say_selected_line(&mut self) {
+        if self.read_only {
+            return;
+        }
+        let Some(entry) = usize::try_from(self.list.cursor)
+            .ok()
+            .and_then(|i| self.list.entries.get(i))
+        else {
+            return;
+        };
+        self.old_cursor = self.list.cursor;
+        let mut texts: Vec<String> = entry
+            .data
+            .elements
+            .iter()
+            .filter_map(|e| e.component.borrow().speech_text())
+            .collect();
+        // Batocera bug fixed: a mirrored (right-to-left) row was said value
+        // first
+        if locale::is_rtl() {
+            texts.reverse();
+        }
+        // Batocera bug fixed: a multi-select list's values interrupted the
+        // row's label; they are appended like any value
+        for (n, text) in texts.iter().enumerate() {
+            text_to_speech::say(text, n > 0);
+        }
     }
 
     /// `mScrollbar`, when the menu theme has one.
@@ -745,6 +780,14 @@ impl IListComponent for ComponentList {
         }
 
         self.update_help_prompts();
+
+        // Batocera (T1): the screen reader says the row the cursor stops on
+        if text_to_speech::is_enabled()
+            && state == CursorState::Stopped
+            && self.old_cursor != self.list.cursor
+        {
+            self.say_selected_line();
+        }
     }
 
     /// `IList::scroll`, with Batocera's `onBeforeScroll` hook: the cursor

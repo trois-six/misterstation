@@ -494,6 +494,10 @@ impl GuiComponent for TextComponent {
         self.text.clone()
     }
 
+    fn speech_text(&self) -> Option<String> {
+        Some(self.text.clone())
+    }
+
     fn set_value(&mut self, value: &str) {
         self.set_text(value);
     }

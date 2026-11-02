@@ -385,6 +385,12 @@ impl GuiComponent for MultiLineMenuEntry {
     fn get_value(&self) -> String {
         self.text.text().to_owned()
     }
+
+    /// Batocera bug fixed: Batocera's screen reader skips a row's label
+    /// when the row has a description (its entry is not a text).
+    fn speech_text(&self) -> Option<String> {
+        Some(self.text.text().to_owned())
+    }
 }
 
 #[cfg(test)]

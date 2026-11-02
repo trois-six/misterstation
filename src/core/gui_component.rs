@@ -420,6 +420,14 @@ pub trait GuiComponent: AsAny {
 
     fn set_value(&mut self, _value: &str) {}
 
+    /// What the screen reader says for this element of a menu row
+    /// (Batocera's `ComponentList::saySelectedLine`: texts, sliders,
+    /// switches and option lists); `None` for the other components. Only
+    /// called while the reader is on.
+    fn speech_text(&self) -> Option<String> {
+        None
+    }
+
     fn on_focus_gained(&mut self) {}
     fn on_focus_lost(&mut self) {}
 

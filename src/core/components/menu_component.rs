@@ -868,6 +868,24 @@ impl GuiComponent for MenuComponent {
     }
 }
 
+/// Batocera's `MenuComponent::onShow` (T1), run when a GUI is pushed while
+/// the screen reader is on (Batocera's `pushGui` calls `onShow`, ES's
+/// does not): the selected row of each menu in `gui` is said.
+pub fn say_shown_menus(gui: &ComponentRef) {
+    let Ok(g) = gui.try_borrow() else {
+        return;
+    };
+    if let Some(menu) = g.as_any().downcast_ref::<MenuComponent>() {
+        if let Ok(mut list) = menu.list().try_borrow_mut() {
+            list.say_selected_line();
+        }
+        return;
+    }
+    for child in &g.base().children {
+        say_shown_menus(child);
+    }
+}
+
 /// `makeButtonGrid`.
 pub fn make_button_grid(buttons: &[Rc<RefCell<ButtonComponent>>]) -> Rc<RefCell<ComponentGrid>> {
     let mut button_grid = ComponentGrid::new(Vec2i::new(buttons.len() as i32, 2));
@@ -1228,6 +1246,80 @@ mod tests {
         press(&mut m, &cfg, SDLK_LEFT);
         window::flush_deferred();
         assert_eq!(m.get_tab_index(), 1);
+    }
+
+    #[test]
+    fn screen_reader_says_rows_values_and_buttons() {
+        use super::super::option_list_component::OptionListComponent;
+        use super::super::slider_component::SliderComponent;
+        use super::super::switch_component::SwitchComponent;
+        use crate::core::backend::keycodes::SDLK_DOWN;
+        use crate::core::text_to_speech::test_support as tts;
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let cfg = keyboard();
+        let build = || {
+            let mut m = MenuComponent::new("ui settings");
+            let switch = gui_component::make(SwitchComponent::new(true));
+            m.add_with_label("SHOW CLOCK", switch, false, true);
+            let slider = gui_component::make(SliderComponent::new(0.0, 100.0, 5.0, "%"));
+            slider.borrow_mut().set_value(50.0);
+            m.add_with_label("VOLUME", slider, false, true);
+            let list = OptionListComponent::<String>::new("THEME", true);
+            list.borrow_mut().add("CARBON", "carbon".into(), true);
+            list.borrow_mut().add("SIMPLE", "simple".into(), false);
+            list.borrow_mut().add("PIXEL", "pixel".into(), true);
+            m.add_with_label("THEMES", list, false, true);
+            m.add_with_description(
+                "SCRAPE",
+                "From ScreenScraper",
+                None,
+                None,
+                false,
+                false,
+                "",
+                true,
+            );
+            m.add_button("back", "go back", || {});
+            gui_component::make(m)
+        };
+
+        // off: nothing
+        tts::finish();
+        let m = build();
+        window::push_gui(m.clone());
+        press(&mut m.borrow_mut(), &cfg, SDLK_DOWN);
+        window::flush_deferred();
+        assert!(tts::take_spoken().is_empty());
+        window::remove_gui(m.borrow().id());
+
+        tts::start(None);
+        let m = build();
+        tts::take_spoken();
+        // shown: the selected row, label then value
+        window::push_gui(m.clone());
+        assert_eq!(tts::take_texts(), ["SHOW CLOCK", "ENABLED"]);
+        let spoken = |expected: &[(&str, bool)]| {
+            let expected: Vec<(String, bool)> = expected
+                .iter()
+                .map(|(t, e)| ((*t).to_owned(), *e))
+                .collect();
+            assert_eq!(tts::take_spoken(), expected);
+        };
+        press(&mut m.borrow_mut(), &cfg, SDLK_DOWN);
+        spoken(&[("VOLUME", false), ("50%", true)]);
+        press(&mut m.borrow_mut(), &cfg, SDLK_DOWN);
+        // a multi-select list: its selected names, appended
+        spoken(&[("THEMES", false), ("CARBON, PIXEL", true)]);
+        press(&mut m.borrow_mut(), &cfg, SDLK_DOWN);
+        // a row with a description: its label
+        spoken(&[("SCRAPE", false)]);
+        press(&mut m.borrow_mut(), &cfg, SDLK_DOWN);
+        // the buttons: the focused one, appended
+        spoken(&[("BACK", true)]);
+        window::remove_gui(m.borrow().id());
+        window::flush_deferred();
+        tts::finish();
     }
 
     #[test]

@@ -86,6 +86,11 @@ impl ButtonComponent {
         self.update_help_prompts();
     }
 
+    /// `hasFocus` (Batocera).
+    pub fn has_focus(&self) -> bool {
+        self.focused
+    }
+
     /// `getText`.
     pub fn get_text(&self) -> &str {
         &self.text
@@ -196,6 +201,10 @@ impl GuiComponent for ButtonComponent {
     }
 
     fn on_focus_gained(&mut self) {
+        // Batocera (T1): a button getting the focus is said, appended
+        if !self.focused && crate::core::text_to_speech::is_enabled() {
+            crate::core::text_to_speech::say(&self.text, true);
+        }
         self.focused = true;
         self.update_image();
     }

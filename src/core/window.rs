@@ -228,6 +228,10 @@ pub fn push_gui(gui: ComponentRef) {
     let id = gui.borrow().id();
     with(|w| w.gui_stack.push((id, gui.clone())));
     gui.borrow_mut().update_help_prompts();
+    // Batocera (T1): `pushGui` calls `onShow`, where the menus are said
+    if crate::core::text_to_speech::is_enabled() {
+        crate::core::components::menu_component::say_shown_menus(&gui);
+    }
 }
 
 /// `gui->topWindow(is_top)`. The GUI may be the one handling the current
