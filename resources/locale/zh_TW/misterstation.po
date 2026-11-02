@@ -1,0 +1,1442 @@
+# zh_TW translation of MiSTerStation, from Batocera EmulationStation's
+# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
+# EmulationStation's English by scripts/gen-locale.py.
+# Batocera translators: James Ou, Chinese (Taiwan)
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_TW\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "QUIT"
+msgstr "離開"
+
+msgid "AN ERROR OCCURRED"
+msgstr "發生錯誤"
+
+#. Batocera: UKNOWN ERROR
+msgid "UNKNOWN ERROR"
+msgstr "未知的錯誤"
+
+msgid "SEARCH"
+msgstr "搜尋"
+
+msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "遊戲校驗正在進行中。您想要終止嗎？"
+
+msgid "YES"
+msgstr "是"
+
+msgid "NO"
+msgstr "否"
+
+msgid "PLEASE WAIT"
+msgstr "請耐心等待"
+
+msgid "CANCEL"
+msgstr "取消"
+
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "取消"
+
+#. Batocera: RATING
+msgid "RATING:"
+msgstr "評分:"
+
+#. Batocera: Released
+msgid "RELEASED:"
+msgstr "發行日期:"
+
+#. Batocera: Developer
+msgid "DEVELOPER:"
+msgstr "開發商:"
+
+#. Batocera: Publisher
+msgid "PUBLISHER:"
+msgstr "發行商:"
+
+#. Batocera: GENRE
+msgid "GENRE:"
+msgstr "類型:"
+
+#. Batocera: PLAYERS
+msgid "PLAYERS:"
+msgstr "遊戲人數:"
+
+msgid "WORKING..."
+msgstr "作業中…"
+
+msgid "NO GAMES FOUND - SKIP"
+msgstr "沒有找到遊戲 - 略過"
+
+msgid "RETRY"
+msgstr "重試"
+
+msgid "SKIP"
+msgstr "略過"
+
+msgid "DOWNLOADING"
+msgstr "正在下載"
+
+msgid "SEARCH FOR"
+msgstr "要搜尋什麼"
+
+#. Batocera: ACCEPT RESULT
+msgid "accept result"
+msgstr "確認結果"
+
+msgid "GAME COLLECTION SETTINGS"
+msgstr "遊戲合輯設定"
+
+msgid "COLLECTIONS TO DISPLAY"
+msgstr "顯示的合輯"
+
+msgid "SYSTEMS DISPLAYED"
+msgstr "顯示的遊戲平台"
+
+msgid "GROUPED SYSTEMS"
+msgstr "已分組的遊戲平台"
+
+msgid "CREATE CUSTOM COLLECTION"
+msgstr "建立自定義合輯"
+
+msgid "CREATE NEW EDITABLE COLLECTION"
+msgstr "建立新的可編輯合輯"
+
+msgid "CREATE NEW DYNAMIC COLLECTION"
+msgstr "建立新的動態合輯"
+
+msgid "OPTIONS"
+msgstr "選項"
+
+msgid "ALPHABETICALLY"
+msgstr "依字母順序"
+
+msgid "BY MANUFACTURER"
+msgstr "依製作廠商"
+
+msgid "BY MANUFACTURER AND TYPE"
+msgstr "依製造商以及類型"
+
+msgid "BY RELEASE YEAR"
+msgstr "依發行年分"
+
+msgid "SORT COLLECTIONS AND SYSTEMS"
+msgstr "排序合輯與遊戲平台"
+
+msgid "SORT SYSTEMS"
+msgstr "遊戲平台排序"
+
+msgid "GROUP CUSTOM COLLECTIONS"
+msgstr "群組化自訂合輯"
+
+msgid "UNTHEMED"
+msgstr "無主題"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "從未"
+
+msgid "ALWAYS"
+msgstr "總是"
+
+msgid "SHOW SYSTEM NAME IN COLLECTIONS"
+msgstr "在合輯中顯示遊戲平台名稱"
+
+msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
+msgstr "在合輯中顯示已隱藏的遊戲平台的遊戲"
+
+msgid "SHOW EMPTY SYSTEMS"
+msgstr "顯示空的遊戲平台"
+
+msgid "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM"
+msgstr "不要顯示只有一個系統的群組"
+
+msgid "UPDATE GAMELISTS"
+msgstr "更新遊戲清單"
+
+msgid "BACK"
+msgstr "返回"
+
+msgid "New Collection Name"
+msgstr "新的合輯名稱"
+
+msgid "ENTER NAME"
+msgstr "輸入姓名"
+
+msgid "CREATE FROM THEME"
+msgstr "從主題建立"
+
+msgid "SELECT COLLECTIONS"
+msgstr "選擇合輯"
+
+msgid "AUTOMATIC GAME COLLECTIONS"
+msgstr "自動化遊戲合輯"
+
+msgid "CUSTOM GAME COLLECTIONS"
+msgstr "自定義遊戲合輯"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "返回"
+
+msgid "CONTROLLER SETTINGS"
+msgstr "控制器設定"
+
+msgid "SETTINGS"
+msgstr "設定"
+
+msgid "CONTROLLER MAPPING"
+msgstr "遊戲控制器按鍵對映"
+
+msgid "OK"
+msgstr "確定"
+
+msgid "SINDEN GUN SETTINGS"
+msgstr "SINDEN 光線槍設定"
+
+msgid "BLUETOOTH"
+msgstr "藍牙"
+
+msgid "DISPLAY OPTIONS"
+msgstr "顯示設定"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "顯示控制器通知"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "顯示控制器活動狀態"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "顯示遊戲控制器的電池電量"
+
+msgid "DRAW GUN CROSSHAIR"
+msgstr "顯示光槍準星"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "玩家分配"
+
+#. Batocera: P%i'S CONTROLLER
+msgid "P{}'S CONTROLLER"
+msgstr "玩家 {} 的控制器"
+
+msgid "BORDER SIZE"
+msgstr "邊框尺寸"
+
+msgid "AUTO"
+msgstr "自動"
+
+msgid "THIN"
+msgstr "窄"
+
+msgid "MEDIUM"
+msgstr "中等"
+
+msgid "BIG"
+msgstr "大"
+
+msgid "BORDER MODE"
+msgstr "邊框模式"
+
+msgid "NORMAL"
+msgstr "一般"
+
+msgid "IN GAME ONLY"
+msgstr "僅在遊戲中"
+
+msgid "HIDDEN"
+msgstr "隱藏"
+
+msgid "BORDER COLOR"
+msgstr "邊框顏色"
+
+msgid "WHITE"
+msgstr "白色"
+
+msgid "RED"
+msgstr "紅色"
+
+msgid "GREEN"
+msgstr "綠色"
+
+msgid "BLUE"
+msgstr "藍色"
+
+msgid "BORDER RATIO"
+msgstr "邊框比例"
+
+#. Batocera: Unknown
+msgid "UNKNOWN"
+msgstr "未知"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "在 EMULATIONSTATION 中調換確認鍵與取消鍵"
+
+msgid "Switches the South and East buttons' functionality"
+msgstr "調換南功能鍵與東功能鍵的按鍵功能"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "僅透過第一支遊戲搖桿操作 EMULATIONSTATION"
+
+msgid "EMULATOR SETTINGS"
+msgstr "模擬器設定"
+
+#. Batocera: Core
+msgid "CORE"
+msgstr "核心"
+
+#. Batocera: Emulator
+msgid "EMULATOR"
+msgstr "模擬器"
+
+msgid "FAVORITE SONGS"
+msgstr "最愛歌曲"
+
+msgid "MUSIC VOLUME"
+msgstr "音樂音量"
+
+msgid "MUSIC"
+msgstr "音樂"
+
+msgid "FRONTEND MUSIC"
+msgstr "前端音樂"
+
+msgid "DISPLAY SONG TITLES"
+msgstr "顯示音樂名稱"
+
+msgid "SONG TITLE DISPLAY DURATION"
+msgstr "音樂名稱顯示秒數"
+
+msgid "ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER"
+msgstr "僅播放遊戲平台特定的音樂資料夾"
+
+msgid "PLAY SYSTEM-SPECIFIC MUSIC"
+msgstr "播放佈景主題音樂"
+
+msgid "LOWER MUSIC WHEN PLAYING VIDEO"
+msgstr "播放影片時降低音樂音量"
+
+msgid "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"
+msgstr "僅播放您最愛播放清單中的歌曲"
+
+msgid "SELECTION OF FAVORITE SONGS"
+msgstr "選取最愛歌曲"
+
+msgid "SKIP TO THE NEXT SONG"
+msgstr "跳至下一首歌"
+
+msgid "NOW PLAYING"
+msgstr "正在播放"
+
+msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
+msgstr "從最愛播放清單中移除目前的歌曲"
+
+msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
+msgstr "將目前的歌曲儲存到最愛播放清單"
+
+msgid "FILE BROWSER"
+msgstr "檔案瀏覽器"
+
+msgid "RESET"
+msgstr "重置"
+
+#. Batocera: RESET
+msgid "reset"
+msgstr "重置"
+
+#. Batocera: CLOSE
+msgid "close"
+msgstr "關閉"
+
+#. Batocera: PARENT FOLDER
+msgid "parent folder"
+msgstr "上層資料夾"
+
+#. Batocera: SCREENSHOTS FOLDER
+msgid "screenshots folder"
+msgstr "螢幕截圖資料夾"
+
+msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
+msgstr "這個遊戲還沒有成就"
+
+msgid "LAUNCH"
+msgstr "啟動"
+
+#. Batocera: LAUNCH
+msgid "launch"
+msgstr "啟動"
+
+msgid "NO GAMES FOUND"
+msgstr "沒有找到遊戲"
+
+msgid "FIND SIMILAR GAMES..."
+msgstr "尋找相似的遊戲…"
+
+msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
+msgstr "您確定要刪除這個項目嗎？"
+
+msgid "GAME MEDIA"
+msgstr "遊戲媒體"
+
+msgid "VIEW THIS GAME'S ACHIEVEMENTS"
+msgstr "檢視這個遊戲的成就"
+
+msgid "GAME"
+msgstr "遊戲"
+
+msgid "SAVESTATES"
+msgstr "即時存檔"
+
+msgid "OPEN"
+msgstr "開啟"
+
+msgid "DELETE ITEM"
+msgstr "刪除項目"
+
+msgid "DELETE GAME"
+msgstr "刪除遊戲"
+
+msgid ""
+"THIS WILL DELETE THE ACTUAL GAME FILE(S)!\n"
+"ARE YOU SURE?"
+msgstr ""
+"這將會刪除實際的遊戲檔案！\n"
+"您確定要刪除嗎？"
+
+msgid "COLLECTIONS"
+msgstr "合輯"
+
+msgid "FAVORITES"
+msgstr "我的最愛"
+
+msgid "ADD TO CUSTOM COLLECTION..."
+msgstr "新增至自定義合輯…"
+
+msgid "DELETE COLLECTION"
+msgstr "刪除合輯"
+
+msgid "SCRAPE"
+msgstr "資料搜刮"
+
+msgid "ADVANCED GAME OPTIONS"
+msgstr "進階遊戲選項"
+
+msgid "EDIT FOLDER METADATA"
+msgstr "編輯資料夾中繼資料"
+
+msgid "EDIT THIS GAME'S METADATA"
+msgstr "編輯此遊戲的中繼資料"
+
+#. Batocera: ADVANCED GAME OPTIONS
+msgid "advanced game options"
+msgstr "進階遊戲選項"
+
+msgid "INPUT"
+msgstr "輸入"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "FILTER GAMELIST BY"
+msgstr "篩選遊戲清單依"
+
+msgid "EDIT DYNAMIC COLLECTION FILTERS"
+msgstr "編輯動態合輯篩選器"
+
+msgid "RESET ALL FILTERS"
+msgstr "重設所有篩選器"
+
+msgid "FIND GAMES"
+msgstr "尋找遊戲"
+
+msgid "SYSTEMS"
+msgstr "遊戲平台"
+
+msgid "NAVIGATION"
+msgstr "導覽"
+
+msgid "RESET FILTERS"
+msgstr "重置篩選器"
+
+msgid "SELECT RANDOM GAME"
+msgstr "隨意選擇遊戲"
+
+#. Batocera: LAUNCH SCREENSAVER
+msgid "LAUNCH SYSTEM SCREENSAVER"
+msgstr "啟動螢幕保護程式"
+
+msgid "SORT GAMES BY"
+msgstr "排序遊戲依"
+
+msgid "COLLECTION"
+msgstr "合輯"
+
+msgid "VIEW OPTIONS"
+msgstr "檢視選項"
+
+msgid "GAMELIST VIEW STYLE"
+msgstr "遊戲清單模式"
+
+msgid "VIEW CUSTOMIZATION"
+msgstr "檢視自定義選項"
+
+msgid "ADVANCED SYSTEM OPTIONS"
+msgstr "進階遊戲平台選項"
+
+msgid "FILTER GAMES BY TEXT"
+msgstr "依文字篩選遊戲"
+
+#. Batocera: START SCREENSAVER AFTER
+msgid "SCREENSAVER AFTER"
+msgstr "螢幕保護程式啟動隔間"
+
+msgid "SCREENSAVER CONTROLS"
+msgstr "螢幕保護程式控制"
+
+#. Batocera: SCREENSAVER TYPE
+msgid "SCREENSAVER BEHAVIOR"
+msgstr "螢幕保護程式行為"
+
+msgid "STOP MUSIC ON SCREENSAVER"
+msgstr "在螢幕保護程式中停止音樂"
+
+#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+msgid "VIDEO SCREENSAVER SETTINGS"
+msgstr "隨機影片螢幕保護程式設定"
+
+msgid "SLIDESHOW SCREENSAVER SETTINGS"
+msgstr "幻燈片螢幕保護程式設定"
+
+#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+msgid "SLIDESHOW SCREENSAVER"
+msgstr "幻燈片螢幕保護程式設定"
+
+msgid "MAIN MENU"
+msgstr "主選單"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS 成就"
+
+msgid "SCRAPER"
+msgstr "資料搜刮器"
+
+msgid "SOUND SETTINGS"
+msgstr "聲音設定"
+
+#. Batocera: USER INTERFACE SETTINGS
+msgid "UI SETTINGS"
+msgstr "使用者介面設定"
+
+msgid "GAME SETTINGS"
+msgstr "遊戲設定"
+
+msgid "CONFIGURE INPUT"
+msgstr "輸入設定"
+
+msgid "UPDATES & DOWNLOADS"
+msgstr "更新＆下載"
+
+msgid "SYSTEM SETTINGS"
+msgstr "系統設定"
+
+msgid "INFORMATION"
+msgstr "系統資訊"
+
+msgid "UNLOCK USER INTERFACE MODE"
+msgstr "解鎖使用者介面模式"
+
+msgid "SCRAPE FROM"
+msgstr "搜刮資料來源"
+
+msgid "SCRAPE NOW"
+msgstr "開始搜刮"
+
+msgid "SYSTEM VOLUME"
+msgstr "系統音量"
+
+msgid "ENABLE NAVIGATION SOUNDS"
+msgstr "啟動導覽音效"
+
+msgid "Do you want to proceed?"
+msgstr "是否繼續？"
+
+msgid "SCREENSAVER SETTINGS"
+msgstr "螢幕保護程式設定"
+
+msgid "QUICK SYSTEM SELECT"
+msgstr "快速遊戲平台選擇"
+
+msgid "CAROUSEL TRANSITIONS"
+msgstr "循環轉場效果"
+
+msgid "THEME SET"
+msgstr "佈景主題"
+
+msgid "THEME CONFIGURATION"
+msgstr "佈景主題設定"
+
+#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+msgid "IGNORE ARTICLES (NAME SORT ONLY)"
+msgstr "排序時忽略冠詞"
+
+msgid "START ON SYSTEM"
+msgstr "啟動至遊戲平台"
+
+msgid "NONE"
+msgstr "無"
+
+msgid "RESTORE LAST SELECTED"
+msgstr "恢復最後選擇的"
+
+msgid "START ON GAMELIST"
+msgstr "啟動至遊戲清單"
+
+msgid "ON-SCREEN HELP"
+msgstr "螢幕上顯示說明"
+
+#. Batocera: ENABLE GAME FILTERING
+msgid "ENABLE FILTERS"
+msgstr "啟用遊戲過濾"
+
+msgid "VRAM LIMIT"
+msgstr "VRAM 限制"
+
+#. Batocera: POWER SAVING MODE
+msgid "POWER SAVER MODES"
+msgstr "省電模式"
+
+#. Batocera: PARSE GAMELISTS ONLY
+msgid "PARSE GAMESLISTS ONLY"
+msgstr "僅解析遊戲清單"
+
+msgid "SEARCH FOR LOCAL ART"
+msgstr "在本地搜尋遊戲圖片"
+
+msgid "SHOW HIDDEN FILES"
+msgstr "顯示隱藏檔案"
+
+#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+msgid "USE OMX PLAYER (HW ACCELERATED)"
+msgstr "使用 OMX 播放器（硬體加速）"
+
+msgid "SHOW FRAMERATE"
+msgstr "顯示影格速率"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
+msgstr "您確定要對輸入做設定嗎？"
+
+msgid "REALLY RESTART?"
+msgstr "確定要重新啟動嗎?"
+
+msgid "REALLY QUIT?"
+msgstr "確定要退出？"
+
+msgid "QUIT EMULATIONSTATION"
+msgstr "退出 EMULATIONSTATION"
+
+msgid "RESTART SYSTEM"
+msgstr "重新啟動系統"
+
+msgid "REALLY SHUTDOWN?"
+msgstr "確定要關機嗎?"
+
+msgid "SHUTDOWN SYSTEM"
+msgstr "系統關機"
+
+msgid "ENTER THE CODE NOW TO UNLOCK"
+msgstr "現在輸入代碼來解鎖"
+
+msgid "LANGUAGE"
+msgstr "語言"
+
+msgid "LANGUAGE (REGION)"
+msgstr "語言（地區）"
+
+msgid "GAME LAUNCH TRANSITION"
+msgstr "遊戲啟動過場"
+
+msgid "GAME MEDIAS DURING FAST SCROLLING"
+msgstr "快速滾動時的遊戲媒體"
+
+msgid "QUICK JUMP LETTER"
+msgstr "快速跳到特定字母"
+
+msgid "ACCESS GAME OPTIONS WITH NORTH BUTTON"
+msgstr "透過北功能鍵存取遊戲選項"
+
+msgid ""
+"Switches to short-press North for Savestates & long-press South button for Game Options"
+msgstr "調換北功能鍵（即時存檔）與長按南功能鍵（遊戲選項）的按鍵功能"
+
+msgid "PRELOAD UI ELEMENTS ON BOOT"
+msgstr "於啟動期間預先載入 UI 元素"
+
+msgid ""
+"Reduces lag when entering gamelists from the system menu, increases boot time"
+msgstr "減少從遊戲平台選單進入遊戲清單時的卡頓，會增加啟動時間"
+
+msgid "VIDEO OPTIONS"
+msgstr "影像選項"
+
+msgid "VSYNC"
+msgstr "垂直同步"
+
+msgid "DISABLED"
+msgstr "停用"
+
+msgid "TOOLS"
+msgstr "工具"
+
+msgid "STOP LAUNCHING THIS GAME AT STARTUP"
+msgstr "不要在啟動期間執行這個遊戲"
+
+msgid "LOG LEVEL"
+msgstr "日誌等級"
+
+msgid "CLEAN GAMELISTS & REMOVE UNUSED MEDIA"
+msgstr "清理遊戲清單 & 移除未使用的媒體"
+
+msgid "Remove unused entries, and clean references to missing medias."
+msgstr "刪除未使用的條目，並清除遺失媒體的引用"
+
+msgid "ARE YOU SURE?"
+msgstr "您確定嗎？"
+
+msgid "RESET GAMELISTS USAGE DATA"
+msgstr "重設遊戲清單使用記錄"
+
+msgid "Reset values of GameTime, PlayCount and LastPlayed metadata."
+msgstr "重置遊玩時間、遊玩次數和最後遊玩的資料值。"
+
+msgid "RESET FILE EXTENSIONS"
+msgstr "重設檔案類型"
+
+msgid "Reset customized file extensions filters to default."
+msgstr "將自訂檔案副檔名篩選器重設為預設值。"
+
+msgid "REDETECT ALL GAMES' LANG/REGION"
+msgstr "重新偵測遊戲語言/地區"
+
+msgid "FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS"
+msgstr "尋找所有提供多人遊戲/成就的遊戲"
+
+msgid "CLEAR CACHES"
+msgstr "清除快取"
+
+msgid "USER INTERFACE"
+msgstr "使用者介面"
+
+msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
+msgstr "執行遊戲時隱藏 EMULATIONSTATION"
+
+msgid "OPTIMIZATIONS"
+msgstr "最佳化"
+
+msgid "PRELOAD METADATA MEDIA ON BOOT"
+msgstr "於啟動期間預先載入中繼媒體"
+
+msgid ""
+"Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
+msgstr "藉由完全擷取遊戲清單來減少捲動時的卡頓，會增加啟動時間"
+
+msgid "THREADED LOADING"
+msgstr "多執行緒載入"
+
+msgid "ASYNC IMAGE LOADING"
+msgstr "非同步圖片載入"
+
+msgid "OPTIMIZE IMAGES VRAM USE"
+msgstr "最佳化圖片的 VRAM 使用"
+
+msgid "OPTIMIZE VIDEO VRAM USAGE"
+msgstr "最佳化影像的 VRAM 使用"
+
+msgid "SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "搜刮器正在執行中。您要終止它嗎？"
+
+msgid "REALLY UPDATE GAMELISTS?"
+msgstr "確定要更新遊戲清單嗎？"
+
+msgid "LAUNCH THIS GAME AT STARTUP"
+msgstr "在啟動期間執行這個遊戲"
+
+msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
+msgstr "確定不儲存中繼資料就直接關機嗎?"
+
+msgid "FAST SHUTDOWN SYSTEM"
+msgstr "快速關機"
+
+msgid "Shutdown without saving metadata."
+msgstr "關機並且不儲存中繼資料。"
+
+msgid "QUICK ACCESS"
+msgstr "快速存取"
+
+msgid "LAUNCH SCREENSAVER"
+msgstr "啟動螢幕保護程式"
+
+msgid "VIEW USER MANUAL"
+msgstr "檢視使用者手冊"
+
+#. Batocera: CHOOSE
+msgid "choose"
+msgstr "瀏覽"
+
+msgid "SAVE CHANGES?"
+msgstr "要儲存修改嗎？"
+
+msgid "EDIT METADATA"
+msgstr "編輯中繼資料"
+
+msgid "GENRES"
+msgstr "類型"
+
+msgid "SAVE"
+msgstr "儲存"
+
+msgid "DELETE"
+msgstr "刪除"
+
+msgid "ALL"
+msgstr "全部"
+
+#. Batocera: VIEW DETAILS
+msgid "view details"
+msgstr "檢視詳細資訊"
+
+msgid "RETROACHIEVEMENTS SETTINGS"
+msgstr "RETROACHIEVEMENTS 復古成就設定"
+
+msgid "USERNAME"
+msgstr "使用者名稱"
+
+msgid "PASSWORD"
+msgstr "使用者密碼"
+
+msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgstr "RETROACHIEVEMENTS 解鎖音效"
+
+msgid "UNLOCK SOUND"
+msgstr "解鎖音效"
+
+msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
+msgstr "顯示 RETROACHIEVEMENTS 項目在主選單"
+
+msgid "View your RetroAchievements stats right from the main menu!"
+msgstr "從主選單直接檢視您的 RetroAchievements 狀態！"
+
+msgid "GAME INDEXES"
+msgstr "遊戲索引"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "於啟動期間索引新遊戲"
+
+msgid "INDEX GAMES"
+msgstr "索引遊戲"
+
+msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
+msgstr "無法啟用 RETROACHIEVEMENTS："
+
+msgid "GAMES TO INDEX"
+msgstr "要索引哪些遊戲"
+
+msgid "ONLY MISSING"
+msgstr "僅限缺少的"
+
+msgid "SYSTEMS INCLUDED"
+msgstr "已包含的遊戲平台"
+
+msgid "START"
+msgstr "開始"
+
+msgid "START NEW GAME"
+msgstr "新遊戲"
+
+msgid "START NEW AUTO SAVE"
+msgstr "開始新的自動存檔"
+
+msgid "AUTO SAVE"
+msgstr "自動存檔"
+
+msgid "SAVESTATE MANAGER"
+msgstr "即時存檔管理員"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "刪除"
+
+#. Batocera: COPY TO FREE SLOT
+msgid "copy to free slot"
+msgstr "複製到空檔案槽"
+
+msgid "SYSTEM"
+msgstr "系統"
+
+msgid "LAST DAY"
+msgstr "昨天"
+
+msgid "LAST WEEK"
+msgstr "上週"
+
+msgid "LAST 15 DAYS"
+msgstr "最近 15 天"
+
+msgid "LAST MONTH"
+msgstr "上個月"
+
+msgid "LAST 3 MONTHS"
+msgstr "最近三個月"
+
+msgid "LAST YEAR"
+msgstr "去年"
+
+msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "搜刮器已在執行中。您要停止它嗎？"
+
+msgid "GAMES TO SCRAPE FOR"
+msgstr "欲搜刮給哪些遊戲"
+
+msgid "GAMES MISSING ANY MEDIA"
+msgstr "缺少任何媒體的遊戲"
+
+msgid "GAMES MISSING ALL MEDIA"
+msgstr "缺少全部媒體的遊戲"
+
+msgid "IGNORE RECENTLY SCRAPED GAMES"
+msgstr "忽略最近搜刮過的遊戲"
+
+msgid "SCREENSHOT"
+msgstr "螢幕截圖"
+
+msgid "TITLE SCREENSHOT"
+msgstr "標題畫面截圖"
+
+msgid "MIX V1"
+msgstr "混合版 V1"
+
+msgid "MIX V2"
+msgstr "混合版 V2"
+
+msgid "BOX 2D"
+msgstr "2D 包裝盒"
+
+msgid "BOX 3D"
+msgstr "3D 包裝盒"
+
+msgid "FAN ART"
+msgstr "粉絲繪圖"
+
+msgid "IMAGE SOURCE"
+msgstr "圖片來源"
+
+msgid "BOX SOURCE"
+msgstr "包裝盒來源"
+
+msgid "HD WHEEL"
+msgstr "HD轉輪"
+
+msgid "WHEEL"
+msgstr "商標"
+
+msgid "MARQUEE"
+msgstr "跑馬燈"
+
+msgid "LOGO SOURCE"
+msgstr "LOGO 來源"
+
+msgid "PREFERED REGION"
+msgstr "喜好區域"
+
+msgid "OVERWRITE NAMES"
+msgstr "覆蓋名稱"
+
+msgid "OVERWRITE DESCRIPTIONS"
+msgstr "覆寫描述"
+
+msgid "OVERWRITE MEDIAS"
+msgstr "覆蓋媒體"
+
+msgid "SCRAPE FOR"
+msgstr "搜刮給"
+
+msgid "SHORT NAME"
+msgstr "簡短名稱"
+
+msgid "VIDEO"
+msgstr "影片"
+
+msgid "BEZEL (16:9)"
+msgstr "框體 (16:9)"
+
+msgid "BOX BACKSIDE"
+msgstr "盒子背面"
+
+msgid "MAP"
+msgstr "地圖"
+
+msgid "MANUAL"
+msgstr "使用手冊"
+
+msgid "SHOW DATE TIME"
+msgstr "顯示日期時間"
+
+msgid "DATE FORMAT"
+msgstr "日期格式"
+
+msgid "TIME FORMAT"
+msgstr "時間格式"
+
+msgid "USE MARQUEE AS GAME INFO"
+msgstr "使用跑馬燈作為遊戲資訊"
+
+msgid "DECORATION SET USED"
+msgstr "已使用裝飾框集"
+
+#. Batocera: USE CUSTOM IMAGES
+msgid "USE CUSTOM MEDIA"
+msgstr "使用自定義圖片"
+
+#. Batocera: CUSTOM IMAGE DIRECTORY
+msgid "CUSTOM MEDIA DIR"
+msgstr "自定義圖片資料夾"
+
+#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+msgid "CUSTOM IMAGE FILTER"
+msgstr "自訂圖片副檔名"
+
+#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+msgid "CUSTOM VIDEO FILTER"
+msgstr "自訂影片副檔名"
+
+msgid "SHOW GAME INFO"
+msgstr "顯示遊戲資訊"
+
+msgid "PER SYSTEM ADVANCED CONFIGURATION"
+msgstr "遊戲平台個別進階設定"
+
+msgid "DEFAULT GLOBAL SETTINGS"
+msgstr "預設全域設定"
+
+msgid "AUTOCONFIGURE CONTROLLERS"
+msgstr "自動設定遊戲控制器"
+
+msgid "ON"
+msgstr "開"
+
+msgid "OFF"
+msgstr "關"
+
+msgid "GAMELIST STYLE"
+msgstr "遊戲清單樣式"
+
+msgid "DEFAULT GRID SIZE"
+msgstr "預設網格比例"
+
+msgid "THEME OPTIONS"
+msgstr "佈景主題選項"
+
+msgid "GAMELIST THEME OPTIONS"
+msgstr "遊戲清單主題選項"
+
+msgid "DEFAULT VALUE"
+msgstr "預設值"
+
+msgid "RESET CUSTOMIZATIONS"
+msgstr "重設自定義選項"
+
+msgid "GAMELIST OPTIONS"
+msgstr "遊戲清單選項"
+
+msgid "SHOW FAVORITES ON TOP"
+msgstr "將我的最愛遊戲顯示在頂部"
+
+msgid "SHOW FOLDERS"
+msgstr "顯示資料夾"
+
+msgid "always"
+msgstr "總是"
+
+msgid "never"
+msgstr "從未"
+
+msgid "having multiple games"
+msgstr "多人遊戲"
+
+msgid "SHOW '..' PARENT FOLDER"
+msgstr "顯示「..」上層資料夾"
+
+msgid "AFTER NAME"
+msgstr "在名字後面"
+
+msgid "BEFORE NAME"
+msgstr "在名字前面"
+
+msgid "SHOW REGION FLAG"
+msgstr "在清單中顯示語言旗幟"
+
+msgid "SHOW SAVESTATE ICON"
+msgstr "在清單中顯示存檔狀態旗幟"
+
+msgid "SHOW MANUAL ICON"
+msgstr "在清單中顯示手冊圖示"
+
+msgid "SHOW RETROACHIEVEMENTS ICON"
+msgstr "顯示RETROACHIEVEMENTS復古成就圖示"
+
+msgid "SHOW GUN ICON"
+msgstr "顯示光槍圖示"
+
+msgid "SHOW WHEEL ICON"
+msgstr "顯示方向盤圖示"
+
+msgid "SHOW TRACKBALL ICON"
+msgstr "顯示軌跡球圖示"
+
+msgid "SHOW SPINNER ICON"
+msgstr "顯示旋轉盤圖示"
+
+msgid "SHOW FILENAMES INSTEAD"
+msgstr "在清單中顯示檔案名稱"
+
+msgid "FILE EXTENSIONS"
+msgstr "檔案類型"
+
+msgid "DOWNLOADS"
+msgstr "下載"
+
+msgid "THEMES"
+msgstr "主題"
+
+msgid "No items"
+msgstr "在這個畫面中沒有項目"
+
+msgid "THEMES DOWNLOADER"
+msgstr "佈景主題下載器"
+
+msgid "SELECT THEMES TO INSTALL/REMOVE"
+msgstr "選擇要安裝或移除的佈景主題"
+
+#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+msgid "'{}' ADDED TO DOWNLOAD QUEUE"
+msgstr "已將「{}」加入到下載隊列中"
+
+msgid "INSTALL"
+msgstr "安裝"
+
+msgid "CURRENTLY IN DOWNLOAD QUEUE"
+msgstr "目前已在下載隊列中"
+
+msgid "CURRENT THEME"
+msgstr "目前的佈景主題"
+
+#. Batocera: VIDEO DURATION (SECS)
+msgid "SWAP VIDEO AFTER (SECS)"
+msgstr "影片長度（秒）"
+
+#. Batocera: STRETCH VIDEOS
+msgid "STRETCH VIDEO ON SCREENSAVER"
+msgstr "延展影片"
+
+msgid "USE OMX PLAYER FOR SCREENSAVER"
+msgstr "螢幕保護程式使用 OMX 播放器"
+
+#. Batocera: SHOW GAME INFO
+msgid "SHOW GAME INFO ON SCREENSAVER"
+msgstr "顯示遊戲資訊"
+
+#. Batocera: MUTE VIDEO AUDIO
+msgid "MUTE SCREENSAVER AUDIO"
+msgstr "關閉影片聲音"
+
+msgid "USE CUSTOM VIDEOS"
+msgstr "使用自定義影片"
+
+msgid "CUSTOM VIDEO DIRECTORY"
+msgstr "自定義影片資料夾"
+
+msgid "USE VIDEOS IN SUBFOLDERS OF CUSTOM DIRECTORY"
+msgstr "使用自訂資料夾中子資料夾裡的影片"
+
+msgid "CUSTOM VIDEO FILE EXTENSIONS"
+msgstr "自訂影片副檔名"
+
+msgid "ACCOUNTS"
+msgstr "帳戶"
+
+msgid "SHOW CLOCK"
+msgstr "顯示時鐘"
+
+msgid "SHOW CLOCK IN 12-HOUR FORMAT"
+msgstr "將時鐘顯示為 12 小時制"
+
+msgid "SHOW BATTERY STATUS"
+msgstr "顯示電池狀態"
+
+msgid "ICON"
+msgstr "圖示"
+
+msgid "ICON AND TEXT"
+msgstr "圖示與文字"
+
+msgid "SHOW NETWORK INDICATOR"
+msgstr "顯示網路指示器圖示"
+
+msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
+msgstr "調整音量時在螢幕顯示"
+
+msgid "NETWORK SETTINGS"
+msgstr "網路設定"
+
+msgid "SERVICES"
+msgstr "服務"
+
+msgid "SECURITY"
+msgstr "安全防護"
+
+msgid "STORAGE"
+msgstr "儲存"
+
+#. Batocera: PLEASE WAIT
+msgid "PLEASE WAIT..."
+msgstr "請耐心等待..."
+
+msgid "ENABLE BLUETOOTH"
+msgstr "啟用藍牙"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "自動配對藍牙手把"
+
+#. Batocera: Searching
+msgid "SEARCHING..."
+msgstr "搜尋中..."
+
+msgid "DEVICE OPTIONS"
+msgstr "裝置選項"
+
+#. Batocera: Battery
+msgid "BATTERY"
+msgstr "電池"
+
+msgid "DISCONNECT"
+msgstr "斷開連線"
+
+msgid "CONNECT"
+msgstr "連線"
+
+msgid "TIME ZONE"
+msgstr "時區"
+
+msgid "IP ADDRESS"
+msgstr "IP 位址"
+
+msgid "HOSTNAME"
+msgstr "主機名稱"
+
+msgid "ENABLE WI-FI"
+msgstr "啟用 WI-FI 無線網絡"
+
+#. Batocera: SEARCHING WI-FI NETWORKS
+msgid "SEARCHING WI-FI NETWORKS..."
+msgstr "搜尋 WI-FI 網路..."
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "沒有找到 WI-FI 網路"
+
+msgid "ROOT PASSWORD"
+msgstr "ROOT 密碼"
+
+msgid "CHECK FOR UPDATES"
+msgstr "檢查更新"
+
+msgid "START UPDATE"
+msgstr "開始更新"
+
+#. Batocera: Installed
+msgid "INSTALLED"
+msgstr "已安裝"
+
+msgid "ENABLE PUBLIC WEB API ACCESS"
+msgstr "啟用公開的網站 API 存取"
+
+msgid "GO TO LETTER"
+msgstr "前往字母"
+
+msgid "GO TO MANUFACTURER"
+msgstr "跳到製造商"
+
+msgid "GO TO HARDWARE"
+msgstr "前往硬體"
+
+msgid "GO TO DECADE"
+msgstr "前往年代"
+
+msgid "SYSTEM INFO"
+msgstr "系統資訊"
+
+msgid "QUICK SEARCH"
+msgstr "快速搜尋"
+
+msgid "CONFIGURATION"
+msgstr "設定"
+
+#. Batocera: %i GAME
+msgid "{} GAME AVAILABLE"
+msgid_plural "{} GAMES AVAILABLE"
+msgstr[0] "{} 個遊戲"
+
+msgid "random"
+msgstr "隨機"
+
+#. Batocera: QUICK ACCESS
+msgid "quick access"
+msgstr "快速存取"
+
+#. Batocera: MENU
+msgid "menu"
+msgstr "主選單"
+
+#. Batocera: Game time
+msgid "Game time: "
+msgstr "遊戲時間: "
+
+#. Batocera: Favorite
+msgid "Favorite: "
+msgstr "我的最愛: "
+
+#. Batocera: Rating
+msgid "Rating: "
+msgstr "評分: "
+
+#. Batocera: Released
+msgid "Released: "
+msgstr "發行日期: "
+
+#. Batocera: Developer
+msgid "Developer: "
+msgstr "開發商: "
+
+#. Batocera: Publisher
+msgid "Publisher: "
+msgstr "發行商: "
+
+#. Batocera: Genre
+msgid "Genre: "
+msgstr "類型: "
+
+#. Batocera: Players
+msgid "Players: "
+msgstr "遊戲人數: "
+
+#. Batocera: Last played
+msgid "Last played: "
+msgstr "上次遊玩日期: "
+
+#. Batocera: Times played
+msgid "Times played: "
+msgstr "遊戲執行次數: "
+
+#. Batocera: SYSTEM
+msgid "system"
+msgstr "系統"
+
+#. Batocera: SAVESTATES (HOLD)
+msgid "savestates (hold)"
+msgstr "即時存檔（按住）"
+
+#. Batocera: GAME OPTIONS (HOLD)
+msgid "game options (hold)"
+msgstr "遊戲選項（按住）"
+
+#. Batocera: OPTIONS
+msgid "options"
+msgstr "選項"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "我的最愛"
+
+msgid ""
+"CALIBRATING GUN\n"
+"Fire on targets to calibrate"
+msgstr ""
+"校準光線槍\n"
+"對準目標開火來校準"
+
+#. Batocera: Unknown
+msgid "unknown"
+msgstr "未知"
+
+msgid "SELECT ALL"
+msgstr "全部選擇"
+
+msgid "SELECT NONE"
+msgstr "取消選擇"
+
+#. Batocera: %i SELECTED
+msgid "{} SELECTED"
+msgid_plural "{} SELECTED"
+msgstr[0] "{} 個已選擇"
+
+#. Batocera: CHANGE
+msgid "change"
+msgstr "變更"
+
+#. Batocera: MOVE CURSOR
+msgid "move cursor"
+msgstr "移動游標"
+
+#. Batocera: EDIT
+msgid "edit"
+msgstr "編輯"
+
+msgid "WELCOME"
+msgstr "歡迎"
+
+msgid "NO GAMEPADS DETECTED"
+msgstr "沒有偵測到遊戲手把"
+
+msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
+msgstr "長按您要設定的控制器上的任一按鈕。"
+
+msgid "PRESS ESC OR A HOTKEY TO CANCEL."
+msgstr "按 ESC鍵 或 熱鍵 來取消"
+
+#. Batocera: %i GAMEPAD DETECTED
+msgid "{} GAMEPAD DETECTED"
+msgid_plural "{} GAMEPADS DETECTED"
+msgstr[0] "偵測到 {} 支手把"
+
+msgid "SELECT"
+msgstr "選擇"
+
+msgid "CONFIGURING"
+msgstr "設定中"
+
+msgid "KEYBOARD"
+msgstr "鍵盤"
+
+msgid "CEC"
+msgstr "CEC"
+
+#. Batocera: GAMEPAD %i
+msgid "GAMEPAD {}"
+msgstr "手把 {}"
+
+msgid "HOLD ANY BUTTON TO SKIP"
+msgstr "長按任意按鈕跳過"
+
+msgid "-NOT DEFINED-"
+msgstr "-未定義-"
+
+msgid "PRESS ANYTHING"
+msgstr "按下對應的按鈕"
+
+msgid "ALREADY TAKEN"
+msgstr "已經被指派了"
+
+#. Batocera: HOLD FOR %iS TO SKIP
+msgid "HOLD FOR {}S TO SKIP"
+msgid_plural "HOLD FOR {}S TO SKIP"
+msgstr[0] "長按 {} 秒跳過"

@@ -1,0 +1,1546 @@
+# ja_JP translation of MiSTerStation, from Batocera EmulationStation's
+# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
+# EmulationStation's English by scripts/gen-locale.py.
+# Batocera translators: mikakunin
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ja_JP\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "QUIT"
+msgstr "終了"
+
+msgid "AN ERROR OCCURRED"
+msgstr "エラーが発生"
+
+#. Batocera: UKNOWN ERROR
+msgid "UNKNOWN ERROR"
+msgstr "不明なエラー"
+
+msgid "SEARCH"
+msgstr "検索"
+
+msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "ゲームのハッシュ化が実行されています。 中止しますか？"
+
+msgid "YES"
+msgstr "はい"
+
+msgid "NO"
+msgstr "いいえ"
+
+msgid "PLEASE WAIT"
+msgstr "お待ちください"
+
+msgid "WRITE AN NFC TAG FOR THIS GAME"
+msgstr "このゲーム用のNFCタグを作成"
+
+msgid "WRITE"
+msgstr "書き込み"
+
+msgid "CANCEL"
+msgstr "キャンセル"
+
+msgid "PLACE A TAG ON THE WRITER..."
+msgstr "NFCタグを書き込みしています…"
+
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "キャンセル"
+
+#. Batocera: RATING
+msgid "RATING:"
+msgstr "評価:"
+
+#. Batocera: Released
+msgid "RELEASED:"
+msgstr "発売日:"
+
+#. Batocera: Developer
+msgid "DEVELOPER:"
+msgstr "開発:"
+
+#. Batocera: Publisher
+msgid "PUBLISHER:"
+msgstr "販売:"
+
+#. Batocera: GENRE
+msgid "GENRE:"
+msgstr "ジャンル:"
+
+#. Batocera: PLAYERS
+msgid "PLAYERS:"
+msgstr "プレイヤー数:"
+
+msgid "WORKING..."
+msgstr "処理中…"
+
+msgid "NO GAMES FOUND - SKIP"
+msgstr "ゲームが見つかりません - スキップ"
+
+msgid "RETRY"
+msgstr "再試行"
+
+msgid "SKIP"
+msgstr "スキップ"
+
+msgid "DOWNLOADING"
+msgstr "ダウンロード中"
+
+msgid "SEARCH FOR"
+msgstr "検索"
+
+#. Batocera: ACCEPT RESULT
+msgid "accept result"
+msgstr "結果を適用"
+
+msgid "GAME COLLECTION SETTINGS"
+msgstr "ゲームコレクション設定"
+
+msgid "COLLECTIONS TO DISPLAY"
+msgstr "システム・コレクション"
+
+msgid "SYSTEMS DISPLAYED"
+msgstr "表示するシステム"
+
+msgid "GROUPED SYSTEMS"
+msgstr "システムのグループ化"
+
+msgid "CREATE CUSTOM COLLECTION"
+msgstr "コレクション作成"
+
+msgid "CREATE NEW EDITABLE COLLECTION"
+msgstr "コレクションを作成"
+
+msgid "CREATE NEW DYNAMIC COLLECTION"
+msgstr "システム・項目別コレクションを作成"
+
+msgid "OPTIONS"
+msgstr "設定"
+
+msgid "ALPHABETICALLY"
+msgstr "アルファベット順"
+
+msgid "BY MANUFACTURER"
+msgstr "メーカー別"
+
+msgid "BY HARDWARE TYPE THEN ALPHABETICALLY"
+msgstr "ハードウェア種類別、アルファベット順"
+
+msgid "BY HARDWARE TYPE THEN YEAR"
+msgstr "ハードウェア種類別、製造年順"
+
+msgid "BY MANUFACTURER AND TYPE"
+msgstr "メーカーとゲーム機別"
+
+msgid "BY RELEASE YEAR"
+msgstr "リリース年別"
+
+msgid "SORT COLLECTIONS AND SYSTEMS"
+msgstr "コレクションとシステムの並べ替え"
+
+msgid "SORT SYSTEMS"
+msgstr "各システムの並び替え"
+
+msgid "GROUP CUSTOM COLLECTIONS"
+msgstr "カスタムコレクションのグループ化"
+
+msgid "UNTHEMED"
+msgstr "テーマに無い"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "しない"
+
+msgid "ALWAYS"
+msgstr "常に"
+
+msgid "SHOW SYSTEM NAME IN COLLECTIONS"
+msgstr "コレクションにシステム名を表示"
+
+msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
+msgstr "非表示システムにあるゲームをコレクションに表示"
+
+msgid "SHOW EMPTY SYSTEMS"
+msgstr "全てのシステムを表示"
+
+msgid "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM"
+msgstr "システムが1つしかないグループは表示しない"
+
+msgid "UPDATE GAMELISTS"
+msgstr "ゲームリストを更新"
+
+msgid "BACK"
+msgstr "戻る"
+
+msgid "New Collection Name"
+msgstr "新規コレクション名"
+
+msgid "ENTER NAME"
+msgstr "コレクション名 登録"
+
+msgid "CREATE FROM THEME"
+msgstr "テーマから作成（テーマで用意されたコレクション）"
+
+msgid "SELECT COLLECTIONS"
+msgstr "コレクションを選択"
+
+msgid "AUTOMATIC GAME COLLECTIONS"
+msgstr "基本ゲームコレクション"
+
+msgid "CUSTOM GAME COLLECTIONS"
+msgstr "マイコレクション"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "戻る"
+
+msgid "CONTROLLER SETTINGS"
+msgstr "コントローラー 設定"
+
+msgid "SETTINGS"
+msgstr "設定"
+
+msgid "CONTROLLER MAPPING"
+msgstr "ボタン設定"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "SINDEN GUN SETTINGS"
+msgstr "シンデン ライトガン 設定"
+
+msgid "BLUETOOTH"
+msgstr "BLUETOOTH"
+
+msgid "DISPLAY OPTIONS"
+msgstr "表示設定"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "コントローラーからの通知を表示"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "コントローラーアクティビティを表示"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "コントローラーバッテリーレベルを表示"
+
+msgid "SHOW GUN NOTIFICATIONS"
+msgstr "銃に関する通知を表示する"
+
+msgid "DRAW GUN CROSSHAIR"
+msgstr "銃のクロスへア(照準)表示"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "プレイヤーの割当"
+
+#. Batocera: P%i'S CONTROLLER
+msgid "P{}'S CONTROLLER"
+msgstr "プレイヤー {} コントローラー"
+
+msgid "BORDER SIZE"
+msgstr "境界サイズ"
+
+msgid "AUTO"
+msgstr "自動"
+
+msgid "THIN"
+msgstr "超極細"
+
+msgid "MEDIUM"
+msgstr "中"
+
+msgid "BIG"
+msgstr "大"
+
+msgid "BORDER MODE"
+msgstr "境界モード"
+
+msgid "NORMAL"
+msgstr "標準"
+
+msgid "IN GAME ONLY"
+msgstr "ゲーム内のみ"
+
+msgid "HIDDEN"
+msgstr "非表示"
+
+msgid "BORDER COLOR"
+msgstr "境界色"
+
+msgid "WHITE"
+msgstr "白"
+
+msgid "RED"
+msgstr "赤"
+
+msgid "GREEN"
+msgstr "緑"
+
+msgid "BLUE"
+msgstr "青"
+
+msgid "BORDER RATIO"
+msgstr "境界サイズ"
+
+#. Batocera: Unknown
+msgid "UNKNOWN"
+msgstr "---"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "ESメニューの 決定 とキャンセル のボタン入れ替え"
+
+msgid "Switches the South and East buttons' functionality"
+msgstr "Emulationstationで、南(下)と東(右)のボタンの機能を入れ替えます"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "最初のコントローラだけでESメニューを操作する"
+
+msgid "RIGHT ANALOG STICK CHANGES VOLUME"
+msgstr "右アナログスティックで音量調整をします"
+
+msgid "Move the right stick up/down to raise or lower the audio volume."
+msgstr "右スティックを上下に動かして、音量を上げ下げします"
+
+msgid "EMULATOR SETTINGS"
+msgstr "エミュレーター設定"
+
+#. Batocera: Core
+msgid "CORE"
+msgstr "コア"
+
+#. Batocera: Emulator
+msgid "EMULATOR"
+msgstr "エミュレータ"
+
+msgid "FAVORITE SONGS"
+msgstr "お気に入りの曲"
+
+msgid "MUSIC VOLUME"
+msgstr "ES-BGM音量"
+
+msgid "MUSIC"
+msgstr "音楽"
+
+msgid "FRONTEND MUSIC"
+msgstr "ES-BGM 再生"
+
+msgid "DISPLAY SONG TITLES"
+msgstr "BGM名の表示"
+
+msgid "SONG TITLE DISPLAY DURATION"
+msgstr "BGM名の表示秒数"
+
+msgid "ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER"
+msgstr "システム固有のBGMフォルダのみ再生"
+
+msgid "PLAY SYSTEM-SPECIFIC MUSIC"
+msgstr "システム固有のBGMを再生"
+
+msgid "LOWER MUSIC WHEN PLAYING VIDEO"
+msgstr "動画再生時は音量を下げる"
+
+msgid "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"
+msgstr "お気に入りプレイリストの曲だけを再生する"
+
+msgid "SELECTION OF FAVORITE SONGS"
+msgstr "お気に入りの曲の選択"
+
+msgid "SKIP TO THE NEXT SONG"
+msgstr "次の曲にスキップ"
+
+msgid "NOW PLAYING"
+msgstr "現在再生中の曲名"
+
+msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
+msgstr "お気に入りプレイリストから現在の曲を削除"
+
+msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
+msgstr "現在の曲をお気に入りプレイリストに保存"
+
+msgid "FILE BROWSER"
+msgstr "ファイルブラウザ"
+
+msgid "RESET"
+msgstr "リセット"
+
+#. Batocera: RESET
+msgid "reset"
+msgstr "リセット"
+
+#. Batocera: CLOSE
+msgid "close"
+msgstr "閉じる"
+
+#. Batocera: PARENT FOLDER
+msgid "parent folder"
+msgstr "親フォルダ"
+
+#. Batocera: SCREENSHOTS FOLDER
+msgid "screenshots folder"
+msgstr "スクリーンショットフォルダ"
+
+msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
+msgstr "このゲームにはまだアチーブメントがありません"
+
+msgid "LAUNCH"
+msgstr "ゲームを始める"
+
+#. Batocera: LAUNCH
+msgid "launch"
+msgstr "ゲームを始める"
+
+msgid "NO GAMES FOUND"
+msgstr "ゲームが見つかりません"
+
+msgid "FIND SIMILAR GAMES..."
+msgstr "類似のゲームを探す…"
+
+msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
+msgstr "削除してもよろしいですか？"
+
+msgid "GAME MEDIA"
+msgstr "ゲームメディア"
+
+msgid "VIEW THIS GAME'S ACHIEVEMENTS"
+msgstr "このゲームのアチーブメントを表示"
+
+msgid "GAME"
+msgstr "ゲーム"
+
+msgid "SAVESTATES"
+msgstr "ステートセーブ"
+
+msgid "OPEN"
+msgstr "開く"
+
+msgid "DELETE ITEM"
+msgstr "ファイルを削除"
+
+msgid "DELETE GAME"
+msgstr "ゲームを削除"
+
+msgid ""
+"THIS WILL DELETE THE ACTUAL GAME FILE(S)!\n"
+"ARE YOU SURE?"
+msgstr ""
+"これは実際にファイルを削除します！\n"
+"実行しますか？"
+
+msgid "COLLECTIONS"
+msgstr "コレクション"
+
+msgid "FAVORITES"
+msgstr "お気に入り"
+
+msgid "ADD TO CUSTOM COLLECTION..."
+msgstr "コレクションに追加…"
+
+msgid "DELETE COLLECTION"
+msgstr "コレクションを削除"
+
+msgid "SCRAPE"
+msgstr "スクレイプ"
+
+msgid "ADVANCED GAME OPTIONS"
+msgstr "このゲームの詳細設定"
+
+msgid "EDIT FOLDER METADATA"
+msgstr "フォルダのメタ情報を編集"
+
+msgid "EDIT THIS GAME'S METADATA"
+msgstr "このゲームのメタ情報を編集"
+
+#. Batocera: ADVANCED GAME OPTIONS
+msgid "advanced game options"
+msgstr "このゲームの詳細設定"
+
+msgid "INPUT"
+msgstr "入力"
+
+msgid "Unknown"
+msgstr "---"
+
+msgid "FILTER GAMELIST BY"
+msgstr "項目別(ゲームリスト)のフィルタ"
+
+msgid "EDIT DYNAMIC COLLECTION FILTERS"
+msgstr "システム・項目別コレクション詳細編集"
+
+msgid "RESET ALL FILTERS"
+msgstr "全フィルタをリセット"
+
+msgid "FIND GAMES"
+msgstr "ゲームを検索"
+
+msgid "SYSTEMS"
+msgstr "システム"
+
+msgid "NAVIGATION"
+msgstr "操作"
+
+msgid "RESET FILTERS"
+msgstr "フィルタのリセット"
+
+msgid "SELECT RANDOM GAME"
+msgstr "ランダムにゲーム選択"
+
+#. Batocera: LAUNCH SCREENSAVER
+msgid "LAUNCH SYSTEM SCREENSAVER"
+msgstr "スクリーンセーバーを起動"
+
+msgid "SORT GAMES BY"
+msgstr "ゲームの並び替え"
+
+msgid "COLLECTION"
+msgstr "コレクション"
+
+msgid "VIEW OPTIONS"
+msgstr "表示設定"
+
+msgid "GAMELIST VIEW STYLE"
+msgstr "ゲームリスト表示スタイル"
+
+msgid "VIEW CUSTOMIZATION"
+msgstr "表示のカスタマイズ"
+
+msgid "ADVANCED SYSTEM OPTIONS"
+msgstr "システム詳細設定"
+
+msgid "FILTER GAMES BY TEXT"
+msgstr "文字別ゲームフィルタ"
+
+#. Batocera: START SCREENSAVER AFTER
+msgid "SCREENSAVER AFTER"
+msgstr "スクリーンセーバー開始時間"
+
+msgid "SCREENSAVER CONTROLS"
+msgstr "スクリーンセーバー操作(スタートでそのゲームを開始)"
+
+#. Batocera: SCREENSAVER TYPE
+msgid "SCREENSAVER BEHAVIOR"
+msgstr "スクリーンセーバー種類"
+
+msgid "STOP MUSIC ON SCREENSAVER"
+msgstr "スクリーンセーバー実行時音楽を停止"
+
+#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+msgid "VIDEO SCREENSAVER SETTINGS"
+msgstr "映像スクリーンセーバー設定"
+
+msgid "SLIDESHOW SCREENSAVER SETTINGS"
+msgstr "スライドショーセーバー設定"
+
+#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+msgid "SLIDESHOW SCREENSAVER"
+msgstr "スライドショーセーバー設定"
+
+msgid "MAIN MENU"
+msgstr "メインメニュー"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "RetroAchievements 表示"
+
+msgid "SCRAPER"
+msgstr "スクレイプ"
+
+msgid "SOUND SETTINGS"
+msgstr "音声設定"
+
+#. Batocera: USER INTERFACE SETTINGS
+msgid "UI SETTINGS"
+msgstr "ユーザーインターフェイス 設定"
+
+msgid "GAME SETTINGS"
+msgstr "ゲーム(エミュレータ)設定"
+
+msgid "CONFIGURE INPUT"
+msgstr "ボタン設定"
+
+msgid "UPDATES & DOWNLOADS"
+msgstr "更新とダウンロード"
+
+msgid "SYSTEM SETTINGS"
+msgstr "システム 設定"
+
+msgid "INFORMATION"
+msgstr "情報"
+
+msgid "UNLOCK USER INTERFACE MODE"
+msgstr "ユーザーインターフェイスモードのロック解除"
+
+msgid "SCRAPE FROM"
+msgstr "スクレイプ元"
+
+msgid "SCRAPE NOW"
+msgstr "取得開始"
+
+msgid "SYSTEM VOLUME"
+msgstr "メイン音量"
+
+msgid "ENABLE NAVIGATION SOUNDS"
+msgstr "操作音を有効"
+
+msgid "Do you want to proceed?"
+msgstr "続行しますか？"
+
+msgid "SCREENSAVER SETTINGS"
+msgstr "スクリーンセーバー設定"
+
+msgid "QUICK SYSTEM SELECT"
+msgstr "クイックシステム選択"
+
+msgid "CAROUSEL TRANSITIONS"
+msgstr "メニュー回転(カルーセル)効果"
+
+msgid "THEME SET"
+msgstr "テーマ選択"
+
+msgid "THEME CONFIGURATION"
+msgstr "テーマ設定"
+
+#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+msgid "IGNORE ARTICLES (NAME SORT ONLY)"
+msgstr "ソート時に「The,a,an」を無視"
+
+msgid "START ON SYSTEM"
+msgstr "最初に表示するシステム"
+
+msgid "NONE"
+msgstr "無し"
+
+msgid "RESTORE LAST SELECTED"
+msgstr "最終選択を復元"
+
+msgid "START ON GAMELIST"
+msgstr "起動時にゲームリストを表示"
+
+msgid "ON-SCREEN HELP"
+msgstr "オンスクリーン ヘルプ"
+
+#. Batocera: ENABLE GAME FILTERING
+msgid "ENABLE FILTERS"
+msgstr "ゲームフィルタを有効"
+
+msgid "VRAM LIMIT"
+msgstr "VRAM 制限(ESテーマ用)"
+
+#. Batocera: POWER SAVING MODE
+msgid "POWER SAVER MODES"
+msgstr "省電力モード(小型マシン用)"
+
+#. Batocera: PARSE GAMELISTS ONLY
+msgid "PARSE GAMESLISTS ONLY"
+msgstr "ゲームリストを更新しない"
+
+msgid "SEARCH FOR LOCAL ART"
+msgstr "ローカルアートの検索"
+
+msgid "SHOW HIDDEN FILES"
+msgstr "非表示設定ファイルを表示"
+
+#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+msgid "USE OMX PLAYER (HW ACCELERATED)"
+msgstr "OMX PLAYERを使用(ハードウェア)"
+
+msgid "SHOW FRAMERATE"
+msgstr "フレームレート表示"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
+msgstr "ボタン設定してもよろしいですか？"
+
+msgid "REALLY RESTART?"
+msgstr "本当に再起動しますか？"
+
+msgid "REALLY QUIT?"
+msgstr "本当に終了しますか？"
+
+msgid "QUIT EMULATIONSTATION"
+msgstr "EMULATIONSTATION を終了"
+
+msgid "RESTART SYSTEM"
+msgstr "システムを再起動"
+
+msgid "REALLY SHUTDOWN?"
+msgstr "シャットダウンしますか？"
+
+msgid "SHUTDOWN SYSTEM"
+msgstr "システムをシャットダウン"
+
+msgid "ENTER THE CODE NOW TO UNLOCK"
+msgstr "ロック解除(ボタンを順に押す)"
+
+msgid "LANGUAGE"
+msgstr "言語"
+
+msgid "LANGUAGE (REGION)"
+msgstr "言語（地域）"
+
+msgid "GAME LAUNCH TRANSITION"
+msgstr "ゲーム開始の画面遷移"
+
+msgid "GAME MEDIAS DURING FAST SCROLLING"
+msgstr "ゲームメディアの高速スクロール表示"
+
+msgid "QUICK JUMP LETTER"
+msgstr "前後の英数字に移動"
+
+msgid "ACCESS GAME OPTIONS WITH NORTH BUTTON"
+msgstr "上(北)ボタン長押しでゲーム設定を開く"
+
+msgid ""
+"Switches to short-press North for Savestates & long-press South button for Game Options"
+msgstr "上(北)ボタン短押(ステートセーブ)、下(南)ボタン長押(ゲーム設定)を入れ替えます"
+
+msgid "PRELOAD UI ELEMENTS ON BOOT"
+msgstr "起動時にUI要素を先読みする"
+
+msgid ""
+"Reduces lag when entering gamelists from the system menu, increases boot time"
+msgstr "メニューからゲームリストに入るラグを減少(起動時間が長くなります)"
+
+msgid "VIDEO OPTIONS"
+msgstr "映像設定"
+
+msgid "VSYNC"
+msgstr "VSYNC(垂直同期)有効"
+
+msgid "ANTI-ALIASING (MSAA)"
+msgstr "アンチエイリアシング (MSAA)"
+
+msgid "DISABLED"
+msgstr "無効"
+
+msgid "TOOLS"
+msgstr "ツール"
+
+msgid "STOP LAUNCHING THIS GAME AT STARTUP"
+msgstr "起動時のゲーム開始を解除"
+
+msgid "LOG LEVEL"
+msgstr "ログレベル"
+
+msgid "CLEAN GAMELISTS & REMOVE UNUSED MEDIA"
+msgstr "ゲームリストの整理と未使用のメディアを削除"
+
+msgid "Remove unused entries, and clean references to missing medias."
+msgstr "使用していない項目データや、メディアが無い参照リンクを削除します"
+
+msgid "ARE YOU SURE?"
+msgstr "確認チェック"
+
+msgid "RESET GAMELISTS USAGE DATA"
+msgstr "ゲームリストの使用データをリセット"
+
+msgid "Reset values of GameTime, PlayCount and LastPlayed metadata."
+msgstr "プレイ時間, 回数, 最終プレイゲーム名 のデータ値を初期化します"
+
+msgid "RESET FILE EXTENSIONS"
+msgstr "ファイル表示拡張子設定をリセット"
+
+msgid "Reset customized file extensions filters to default."
+msgstr "カスタマイズしたファイル拡張子フィルタを初期化します"
+
+msgid "REDETECT ALL GAMES' LANG/REGION"
+msgstr "すべてのゲームの言語/地域を再検出"
+
+msgid "FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS"
+msgstr "ネットプレイ/アチーブメント ですべてのゲームを検索"
+
+msgid "CLEAR CACHES"
+msgstr "キャッシュ(一時保存データ)をクリア"
+
+msgid "USER INTERFACE"
+msgstr "ユーザーインターフェイス"
+
+msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
+msgstr "ゲーム開始時のイメージ画、ゲーム名を非表示"
+
+msgid "OPTIMIZATIONS"
+msgstr "最適化"
+
+msgid "PRELOAD METADATA MEDIA ON BOOT"
+msgstr "起動時にメタ情報メディアを先読みする"
+
+msgid ""
+"Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
+msgstr ""
+"スクレイプ済みゲームリストのスクロール時のラグを減少\n"
+"(起動時間が長くなります)"
+
+msgid "DIRECTORY DEPTH TO INDEX"
+msgstr "インデックスを生成するフォルダ階層"
+
+msgid "UNLIMITED"
+msgstr "無制限"
+
+msgid ""
+"Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
+msgstr "各ROMフォルダ内でスキャンする最大階層を設定し、多数のファイルを含むサブフォルダは無視します"
+
+msgid "THREADED LOADING"
+msgstr "スレッド読み込み(CPUコアが複数ある場合)"
+
+msgid "ASYNC IMAGE LOADING"
+msgstr "画像の非同期読み込み(画像を並行して読み込む)"
+
+msgid "OPTIMIZE IMAGES VRAM USE"
+msgstr "画像表示にVRAMを使用"
+
+msgid "OPTIMIZE VIDEO VRAM USAGE"
+msgstr "動画再生にVRAMを使用"
+
+msgid "USE FILESYSTEM CACHE"
+msgstr "ファイルシステムキャッシュを使用"
+
+msgid "SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "スクレイプが実行されています。中止しますか?"
+
+msgid "REALLY UPDATE GAMELISTS?"
+msgstr "ゲームリストを更新しますか？"
+
+msgid "LAUNCH THIS GAME AT STARTUP"
+msgstr "起動時にこのゲームを開始する"
+
+msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
+msgstr "メタ情報を保存せずに シャットダウンしますか？"
+
+msgid "FAST SHUTDOWN SYSTEM"
+msgstr "システムを高速にシャットダウン"
+
+msgid "Shutdown without saving metadata."
+msgstr "メタ情報を保存せずにシャットダウンします"
+
+msgid "QUICK ACCESS"
+msgstr "クイック アクセス"
+
+msgid "LAUNCH SCREENSAVER"
+msgstr "スクリーンセーバーを起動"
+
+msgid "VIEW USER MANUAL"
+msgstr "ユーザーズマニュアルを表示"
+
+#. Batocera: CHOOSE
+msgid "choose"
+msgstr "移動選択"
+
+msgid "SAVE CHANGES?"
+msgstr "変更を保存しますか？"
+
+msgid "EDIT METADATA"
+msgstr "メタ情報を編集"
+
+msgid "TAGS"
+msgstr "タグ"
+
+msgid "GENRES"
+msgstr "ジャンル"
+
+msgid "SAVE"
+msgstr "保存"
+
+msgid "DELETE"
+msgstr "削除"
+
+msgid "ALL"
+msgstr "すべて"
+
+#. Batocera: VIEW DETAILS
+msgid "view details"
+msgstr "詳細を表示"
+
+msgid "RETROACHIEVEMENTS SETTINGS"
+msgstr "RETROACHIEVEMENTS 設定"
+
+msgid "USERNAME"
+msgstr "ユーザー名"
+
+msgid "PASSWORD"
+msgstr "パスワード"
+
+msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgstr "RETROACHIEVEMENTロック解除効果音"
+
+msgid "UNLOCK SOUND"
+msgstr "ロック解除効果音"
+
+msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
+msgstr "メインメニューにRETROACHIEVEMENTSエントリを表示"
+
+msgid "View your RetroAchievements stats right from the main menu!"
+msgstr "メニューにRETROACHIEVEMENTSの統計を表示します!"
+
+msgid "GAME INDEXES"
+msgstr "ゲームインデックス"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "起動時に新規ゲームにインデックスを付ける"
+
+msgid "INDEX GAMES"
+msgstr "ゲームにインデックスを付ける"
+
+msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
+msgstr "RETROACHIEVEMENTSを有効にできません:"
+
+msgid "GAMES TO INDEX"
+msgstr "インデックスを付けるゲーム"
+
+msgid "ONLY MISSING"
+msgstr "不足している部分のみ"
+
+msgid "SYSTEMS INCLUDED"
+msgstr "スクレイプするシステム"
+
+msgid "START"
+msgstr "スタート"
+
+msgid "START NEW GAME"
+msgstr "最初から開始"
+
+msgid "START NEW AUTO SAVE"
+msgstr "新しくオートセーブで開始"
+
+msgid "AUTO SAVE"
+msgstr "オートセーブから開始"
+
+msgid "SAVESTATE MANAGER"
+msgstr "ステートマネージャ (西＞削除、北＞コピー)"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "削除"
+
+#. Batocera: COPY TO FREE SLOT
+msgid "copy to free slot"
+msgstr "空スロットにコピー"
+
+msgid "SYSTEM"
+msgstr "システム"
+
+msgid "LAST DAY"
+msgstr "昨日"
+
+msgid "LAST WEEK"
+msgstr "先週"
+
+msgid "LAST 15 DAYS"
+msgstr "15日間"
+
+msgid "LAST MONTH"
+msgstr "先月"
+
+msgid "LAST 3 MONTHS"
+msgstr "3か月"
+
+msgid "LAST YEAR"
+msgstr "去年"
+
+msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "スクレイプが実行されています。中止しますか?"
+
+msgid "GAMES TO SCRAPE FOR"
+msgstr "スクレイプするゲーム"
+
+msgid "GAMES MISSING ANY MEDIA"
+msgstr "メディア情報が不足"
+
+msgid "GAMES MISSING ALL MEDIA"
+msgstr "メディア情報が無い"
+
+msgid "IGNORE RECENTLY SCRAPED GAMES"
+msgstr "過去にスクレイプしたゲームを無視"
+
+msgid "SCREENSHOT"
+msgstr "ＳＳ<image>"
+
+msgid "TITLE SCREENSHOT"
+msgstr "タイトルＳＳ<image>"
+
+msgid "MIX V1"
+msgstr "MIX V1<image>"
+
+msgid "MIX V2"
+msgstr "MIX V2<image>"
+
+msgid "BOX 2D"
+msgstr "2D ボックス<thumbnail>"
+
+msgid "BOX 3D"
+msgstr "3D ボックス<thumbnail>"
+
+msgid "FAN ART"
+msgstr "ファンアート<fanart>"
+
+msgid "IMAGE SOURCE"
+msgstr "イメージ ソース元"
+
+msgid "BOX SOURCE"
+msgstr "ボックス ソース元"
+
+msgid "HD WHEEL"
+msgstr "HD ホイール"
+
+msgid "WHEEL"
+msgstr "ホイール<marquee>"
+
+msgid "MARQUEE"
+msgstr "マーキー<marquee>"
+
+msgid "LOGO SOURCE"
+msgstr "ロゴ(マーキー) ソース元"
+
+msgid "PREFERED REGION"
+msgstr "ゲーム優先リージョン<region>"
+
+msgid "OVERWRITE NAMES"
+msgstr "名前を上書き"
+
+msgid "OVERWRITE DESCRIPTIONS"
+msgstr "説明を上書き"
+
+msgid "OVERWRITE MEDIAS"
+msgstr "メディアを上書き"
+
+msgid "SCRAPE FOR"
+msgstr "スクレイプ <gamelist項目>"
+
+msgid "SHORT NAME"
+msgstr "短名"
+
+msgid "VIDEO"
+msgstr "デモ動画<video>"
+
+msgid "BEZEL (16:9)"
+msgstr "ベゼル(16:9)<bezel>(decorationsフォルダにコピー)"
+
+msgid "BOX BACKSIDE"
+msgstr "ボックス背景<boxback>"
+
+msgid "MAP"
+msgstr "マップ<map>"
+
+msgid "MANUAL"
+msgstr "マニュアル<manual>"
+
+msgid "MANUAL SCRAPE"
+msgstr "手動スクレイプ"
+
+msgid "INCLUDED SCRAPERS"
+msgstr "付属スクレーパー"
+
+msgid "SCREENSCRAPER"
+msgstr "スクリーンスクレーパー"
+
+msgid "SHOW DATE TIME"
+msgstr "日時を表示"
+
+msgid "DATE FORMAT"
+msgstr "日付表示形式"
+
+msgid "TIME FORMAT"
+msgstr "時刻表示形式"
+
+msgid "USE MARQUEE AS GAME INFO"
+msgstr "ゲーム情報としてマーキーを使用"
+
+msgid "DECORATION SET USED"
+msgstr "使用するベゼル"
+
+#. Batocera: USE CUSTOM IMAGES
+msgid "USE CUSTOM MEDIA"
+msgstr "カスタム画像を使用"
+
+#. Batocera: CUSTOM IMAGE DIRECTORY
+msgid "CUSTOM MEDIA DIR"
+msgstr "カスタム画像のディレクトリ"
+
+#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+msgid "CUSTOM IMAGE FILTER"
+msgstr "カスタム画像ファイル拡張子"
+
+#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+msgid "CUSTOM VIDEO FILTER"
+msgstr "カスタム動画ファイル拡張子"
+
+msgid "SHOW GAME INFO"
+msgstr "ゲーム情報を表示"
+
+msgid "PER SYSTEM ADVANCED CONFIGURATION"
+msgstr "システム別詳細設定"
+
+msgid "DEFAULT GLOBAL SETTINGS"
+msgstr "グローバル基本設定"
+
+msgid "AUTOCONFIGURE CONTROLLERS"
+msgstr "自動コントローラー設定"
+
+msgid "ON"
+msgstr "オン"
+
+msgid "OFF"
+msgstr "オフ"
+
+msgid "GAMELIST STYLE"
+msgstr "ゲームリストスタイル"
+
+msgid "DEFAULT GRID SIZE"
+msgstr "グリッドサイズ(既定)"
+
+msgid "THEME OPTIONS"
+msgstr "テーマ詳細設定"
+
+msgid "GAMELIST THEME OPTIONS"
+msgstr "ゲームリストテーマ設定"
+
+msgid "DEFAULT VALUE"
+msgstr "初期設定"
+
+msgid "RESET CUSTOMIZATIONS"
+msgstr "カスタマイズをリセット"
+
+msgid "GAMELIST OPTIONS"
+msgstr "ゲームリスト設定"
+
+msgid "SHOW FAVORITES ON TOP"
+msgstr "お気に入りを上に表示"
+
+msgid "SHOW FOLDERS"
+msgstr "romサブフォルダの表示"
+
+msgid "always"
+msgstr "全て"
+
+msgid "never"
+msgstr "しない"
+
+msgid "having multiple games"
+msgstr "2個以上romがあるフォルダ"
+
+msgid "SHOW '..' PARENT FOLDER"
+msgstr "親フォルダ'..'を表示"
+
+msgid "ICONS"
+msgstr "アイコン"
+
+msgid "AFTER NAME"
+msgstr "ゲーム名の後"
+
+msgid "BEFORE NAME"
+msgstr "ゲーム名の前"
+
+msgid "SHOW TAGS ICONS"
+msgstr "タグアイコンを表示"
+
+msgid "SHOW REGION FLAG"
+msgstr "ゲームリージョンの国旗を表示"
+
+msgid "SHOW SAVESTATE ICON"
+msgstr "ステートセーブアイコンを表示"
+
+msgid "SHOW MANUAL ICON"
+msgstr "マニュアルアイコンを表示"
+
+msgid "SHOW RETROACHIEVEMENTS ICON"
+msgstr "RetroAchievements アイコンを表示"
+
+msgid "SHOW GUN ICON"
+msgstr "銃 アイコンを表示"
+
+msgid "SHOW WHEEL ICON"
+msgstr "ホイール(車)アイコンを表示"
+
+msgid "SHOW TRACKBALL ICON"
+msgstr "トラックボールアイコンを表示"
+
+msgid "SHOW SPINNER ICON"
+msgstr "スピナーアイコンを表示"
+
+msgid "SHOW FILENAMES INSTEAD"
+msgstr "リストにファイル名を表示"
+
+msgid "FILE EXTENSIONS"
+msgstr "ファイル表示拡張子設定"
+
+msgid "DOWNLOADS"
+msgstr "ダウンロード"
+
+msgid "THEMES"
+msgstr "テーマ"
+
+msgid "No items"
+msgstr "項目がありません"
+
+msgid "THEMES DOWNLOADER"
+msgstr "テーマダウンローダー"
+
+msgid "SELECT THEMES TO INSTALL/REMOVE"
+msgstr "インストール/削除するテーマを選択"
+
+#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+msgid "'{}' ADDED TO DOWNLOAD QUEUE"
+msgstr "'{}' をダウンロード キューに追加しました"
+
+msgid "INSTALL"
+msgstr "インストール"
+
+msgid "CURRENTLY IN DOWNLOAD QUEUE"
+msgstr "現在ダウンロードキューにあります"
+
+msgid "CURRENT THEME"
+msgstr "現在のテーマ"
+
+#. Batocera: VIDEO DURATION (SECS)
+msgid "SWAP VIDEO AFTER (SECS)"
+msgstr "動画変更時間(秒)"
+
+#. Batocera: STRETCH VIDEOS
+msgid "STRETCH VIDEO ON SCREENSAVER"
+msgstr "動画を拡大"
+
+msgid "USE OMX PLAYER FOR SCREENSAVER"
+msgstr "スクリーンセーバーにOMX PLAYERを使用"
+
+#. Batocera: SHOW GAME INFO
+msgid "SHOW GAME INFO ON SCREENSAVER"
+msgstr "ゲーム情報を表示"
+
+#. Batocera: MUTE VIDEO AUDIO
+msgid "MUTE SCREENSAVER AUDIO"
+msgstr "動画音声をミュート"
+
+msgid "USE CUSTOM VIDEOS"
+msgstr "カスタム動画を使用"
+
+msgid "CUSTOM VIDEO DIRECTORY"
+msgstr "カスタム動画ディレクトリ"
+
+msgid "USE VIDEOS IN SUBFOLDERS OF CUSTOM DIRECTORY"
+msgstr "カスタムディレクトリのサブフォルダの動画を使用"
+
+msgid "CUSTOM VIDEO FILE EXTENSIONS"
+msgstr "カスタム動画ファイル拡張子"
+
+msgid "ACCOUNTS"
+msgstr "アカウント"
+
+msgid "SHOW CLOCK"
+msgstr "時間を表示"
+
+msgid "SHOW CLOCK IN 12-HOUR FORMAT"
+msgstr "時計を12時間形式で表示"
+
+msgid "SHOW BATTERY STATUS"
+msgstr "バッテリー状態を表示"
+
+msgid "ICON"
+msgstr "アイコン"
+
+msgid "ICON AND TEXT"
+msgstr "アイコンと文字"
+
+msgid "SHOW NETWORK INDICATOR"
+msgstr "ネットワークインジケータを表示"
+
+msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
+msgstr "音量変更を画面に表示"
+
+msgid "FPS LIMIT"
+msgstr "FPS 制限"
+
+msgid "NETWORK SETTINGS"
+msgstr "ネットワーク設定"
+
+msgid "SERVICES"
+msgstr "サービス(その他の機能)"
+
+msgid "SECURITY"
+msgstr "セキュリティ"
+
+msgid "STORAGE"
+msgstr "ストレージ"
+
+#. Batocera: PLEASE WAIT
+msgid "PLEASE WAIT..."
+msgstr "お待ちください..."
+
+msgid "ENABLE BLUETOOTH"
+msgstr "BLUETOOTH を有効"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "BLUETOOTH コントローラーをペアリング"
+
+#. Batocera: Searching
+msgid "SEARCHING..."
+msgstr "検索中..."
+
+msgid "DEVICE OPTIONS"
+msgstr "デバイスオプション"
+
+#. Batocera: Battery
+msgid "BATTERY"
+msgstr "バッテリー"
+
+msgid "DISCONNECT"
+msgstr "接続解除"
+
+msgid "CONNECT"
+msgstr "接続"
+
+msgid "TIME ZONE"
+msgstr "タイムゾーン"
+
+msgid "IP ADDRESS"
+msgstr "IP アドレス"
+
+msgid "HOSTNAME"
+msgstr "ホスト名"
+
+msgid "ENABLE WI-FI"
+msgstr "WI-FI 有効"
+
+msgid "WI-FI NETWORKS"
+msgstr "Wi-Fiネットワーク"
+
+msgid "WI-FI COUNTRY"
+msgstr "WI-FI 使用国"
+
+#. Batocera: SEARCHING WI-FI NETWORKS
+msgid "SEARCHING WI-FI NETWORKS..."
+msgstr "WI-FIネットワークの検索..."
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "WI-FI ネットワークが見つかりません"
+
+msgid "ROOT PASSWORD"
+msgstr "ルートパスワード"
+
+msgid "EJECT"
+msgstr "取り出し"
+
+msgid "CHECK FOR UPDATES"
+msgstr "更新を確認"
+
+msgid "START UPDATE"
+msgstr "更新 開始"
+
+#. Batocera: Installed
+msgid "INSTALLED"
+msgstr "インストール済"
+
+msgid "ENABLE PUBLIC WEB API ACCESS"
+msgstr "パブリック WEB API アクセスを有効"
+
+msgid "GO TO LETTER"
+msgstr "英数字に移動"
+
+msgid "GO TO MANUFACTURER"
+msgstr "エミュレータに移動"
+
+msgid "GO TO HARDWARE"
+msgstr "ハードウェアに移動"
+
+msgid "GO TO DECADE"
+msgstr "プレイ済みに移動"
+
+msgid "SYSTEM INFO"
+msgstr "システム情報"
+
+msgid "QUICK SEARCH"
+msgstr "クイック検索"
+
+msgid "CONFIGURATION"
+msgstr "設定"
+
+#. Batocera: %i GAME
+msgid "{} GAME AVAILABLE"
+msgid_plural "{} GAMES AVAILABLE"
+msgstr[0] "ゲーム数 : {}"
+
+msgid "random"
+msgstr "ランダム"
+
+#. Batocera: QUICK ACCESS
+msgid "quick access"
+msgstr "クイック アクセス"
+
+#. Batocera: MENU
+msgid "menu"
+msgstr "メニュー"
+
+#. Batocera: Game time
+msgid "Game time: "
+msgstr "プレイ時間: "
+
+#. Batocera: Favorite
+msgid "Favorite: "
+msgstr "お気に入り: "
+
+#. Batocera: Rating
+msgid "Rating: "
+msgstr "評価: "
+
+#. Batocera: Released
+msgid "Released: "
+msgstr "発売日: "
+
+#. Batocera: Developer
+msgid "Developer: "
+msgstr "開発: "
+
+#. Batocera: Publisher
+msgid "Publisher: "
+msgstr "販売: "
+
+#. Batocera: Genre
+msgid "Genre: "
+msgstr "ジャンル: "
+
+#. Batocera: Players
+msgid "Players: "
+msgstr "プレイヤー: "
+
+#. Batocera: Last played
+msgid "Last played: "
+msgstr "最後にプレイした日時: "
+
+#. Batocera: Times played
+msgid "Times played: "
+msgstr "プレイ回数: "
+
+#. Batocera: SYSTEM
+msgid "system"
+msgstr "システム"
+
+#. Batocera: SAVESTATES (HOLD)
+msgid "savestates (hold)"
+msgstr "セーブメニュー (長押し)"
+
+#. Batocera: GAME OPTIONS (HOLD)
+msgid "game options (hold)"
+msgstr "ゲーム設定 (長押し)"
+
+#. Batocera: OPTIONS
+msgid "options"
+msgstr "設定"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "お気に入り"
+
+msgid ""
+"CALIBRATING GUN\n"
+"Fire on targets to calibrate"
+msgstr ""
+"銃キャリブレーション\n"
+"ターゲットに発射して較正"
+
+#. Batocera: Unknown
+msgid "unknown"
+msgstr "---"
+
+msgid "SELECT ALL"
+msgstr "すべて選択"
+
+msgid "SELECT NONE"
+msgstr "選択解除"
+
+#. Batocera: %i SELECTED
+msgid "{} SELECTED"
+msgid_plural "{} SELECTED"
+msgstr[0] "{} 種 選択"
+
+#. Batocera: CHANGE
+msgid "change"
+msgstr "変更"
+
+#. Batocera: MOVE CURSOR
+msgid "move cursor"
+msgstr "カーソル移動"
+
+#. Batocera: EDIT
+msgid "edit"
+msgstr "編集"
+
+msgid "WELCOME"
+msgstr "ようこそ"
+
+msgid "NO GAMEPADS DETECTED"
+msgstr "ゲームパッドが検出されませんでした"
+
+msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
+msgstr "ボタンを押し続けると、 コントローラーの設定をします"
+
+msgid "PRESS ESC OR A HOTKEY TO CANCEL."
+msgstr "ESC またはホットキーを押すと、キャンセルします"
+
+#. Batocera: %i GAMEPAD DETECTED
+msgid "{} GAMEPAD DETECTED"
+msgid_plural "{} GAMEPADS DETECTED"
+msgstr[0] "{} パッドが検出されました"
+
+msgid "D-PAD UP"
+msgstr "十字キー上"
+
+msgid "D-PAD DOWN"
+msgstr "十字キー下"
+
+msgid "D-PAD LEFT"
+msgstr "十字キー左"
+
+msgid "D-PAD RIGHT"
+msgstr "十字キー右"
+
+msgid "SELECT"
+msgstr "セレクト(選択)"
+
+msgid "LEFT SHOULDER"
+msgstr "左 ショルダー(L1)"
+
+msgid "RIGHT SHOULDER"
+msgstr "右 ショルダー(R1)"
+
+msgid "LEFT TRIGGER"
+msgstr "左 トリガー(L2)"
+
+msgid "RIGHT TRIGGER"
+msgstr "右 トリガー(R2)"
+
+#. Batocera: LEFT STICK PRESS
+msgid "LEFT THUMB"
+msgstr "左 アナログST押(L3)"
+
+#. Batocera: RIGHT STICK PRESS
+msgid "RIGHT THUMB"
+msgstr "右 アナログST押(R3)"
+
+msgid "CONFIGURING"
+msgstr "設定中"
+
+msgid "KEYBOARD"
+msgstr "キーボード"
+
+msgid "CEC"
+msgstr "CEC"
+
+#. Batocera: GAMEPAD %i
+msgid "GAMEPAD {}"
+msgstr "ゲームパッド {}"
+
+msgid "HOLD ANY BUTTON TO SKIP"
+msgstr "キー/ボタンを押し続けるとスキップ"
+
+msgid "-NOT DEFINED-"
+msgstr "-未割当-"
+
+msgid "PRESS ANYTHING"
+msgstr "割当ボタンを押す"
+
+msgid "ALREADY TAKEN"
+msgstr "既に割り当て済み"
+
+#. Batocera: HOLD FOR %iS TO SKIP
+msgid "HOLD FOR {}S TO SKIP"
+msgid_plural "HOLD FOR {}S TO SKIP"
+msgstr[0] "{}S 長押しでスキップ"

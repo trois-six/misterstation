@@ -1,0 +1,381 @@
+# nn_NO translation of MiSTerStation, from Batocera EmulationStation's
+# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
+# EmulationStation's English by scripts/gen-locale.py.
+# Batocera translators: unnamed
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: nn_NO\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "QUIT"
+msgstr "SLUTT"
+
+msgid "AN ERROR OCCURRED"
+msgstr "DET OPPSTO EN FEIL"
+
+msgid "SEARCH"
+msgstr "SØK"
+
+msgid "YES"
+msgstr "JA"
+
+msgid "NO"
+msgstr "NEI"
+
+msgid "CANCEL"
+msgstr "Avbryt"
+
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "Avbryt"
+
+#. Batocera: RATING
+msgid "RATING:"
+msgstr "RANGERING:"
+
+#. Batocera: Released
+msgid "RELEASED:"
+msgstr "Utgitt:"
+
+#. Batocera: Developer
+msgid "DEVELOPER:"
+msgstr "Utvikler:"
+
+#. Batocera: Publisher
+msgid "PUBLISHER:"
+msgstr "Utgiver:"
+
+#. Batocera: GENRE
+msgid "GENRE:"
+msgstr "SJANGER:"
+
+#. Batocera: Players
+msgid "PLAYERS:"
+msgstr "Spillere:"
+
+msgid "WORKING..."
+msgstr "ARBEIDER…"
+
+msgid "NO GAMES FOUND - SKIP"
+msgstr "INGEN SPILL FUNNET - HOPP OVER"
+
+msgid "RETRY"
+msgstr "PRØV IGJEN"
+
+msgid "SKIP"
+msgstr "HOPP OVER"
+
+msgid "SEARCH FOR"
+msgstr "SØK ETTER"
+
+#. Batocera: ACCEPT RESULT
+msgid "accept result"
+msgstr "AKSEPTER RESULTAT"
+
+msgid "OPTIONS"
+msgstr "VALG"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "aldri"
+
+msgid "BACK"
+msgstr "TILBAKE"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "TILBAKE"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "AUTO"
+msgstr "AUTO"
+
+#. Batocera: Hidden
+msgid "HIDDEN"
+msgstr "Skjult"
+
+#. Batocera: Core
+msgid "CORE"
+msgstr "Kjerne"
+
+#. Batocera: Emulator
+msgid "EMULATOR"
+msgstr "Emulator"
+
+msgid "FAVORITE SONGS"
+msgstr "FAVORITTSONGAR"
+
+msgid "FRONTEND MUSIC"
+msgstr "BAKGRUNNSMUSIKK"
+
+msgid "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"
+msgstr "SPELE BERRE SONGAR FRÅ FAVORITTSPELELISTA DI"
+
+msgid "SELECTION OF FAVORITE SONGS"
+msgstr "VAL AV FAVORITTSONGAR"
+
+msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
+msgstr "FJERN NOVERANDE SONG FRÅ SPELELISTA MED FAVORITTAR"
+
+msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
+msgstr "LAGRE NOVERANDE SONG I SPELELISTA MED FAVORITTAR"
+
+#. Batocera: CLOSE
+msgid "close"
+msgstr "LUKK"
+
+msgid "LAUNCH"
+msgstr "START"
+
+#. Batocera: LAUNCH
+msgid "launch"
+msgstr "START"
+
+msgid "SCRAPE"
+msgstr "SØK"
+
+msgid "EDIT THIS GAME'S METADATA"
+msgstr "ENDRE DETTE SPILLETS METADATA"
+
+msgid "INPUT"
+msgstr "INNDATA"
+
+msgid "SYSTEMS"
+msgstr "KONSOLLER"
+
+msgid "SORT GAMES BY"
+msgstr "SORTER SPILL ETTER"
+
+#. Batocera: START SCREENSAVER AFTER
+msgid "SCREENSAVER AFTER"
+msgstr "SKJERMSPARER ETTER"
+
+#. Batocera: SCREENSAVER TYPE
+msgid "SCREENSAVER BEHAVIOR"
+msgstr "SKJERMSPARER OPPFØRSEL"
+
+msgid "MAIN MENU"
+msgstr "HOVED MENY"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROUTMERKELSER"
+
+msgid "SCRAPER"
+msgstr "INFODATABASE"
+
+msgid "SOUND SETTINGS"
+msgstr "LYDINSTILINGER"
+
+msgid "CONFIGURE INPUT"
+msgstr "KONFIGUER INNDATA"
+
+msgid "SYSTEM SETTINGS"
+msgstr "SYSTEM INSTILLINGER"
+
+msgid "SCRAPE FROM"
+msgstr "SØK I"
+
+msgid "SCRAPE NOW"
+msgstr "SØK NÅ"
+
+msgid "SYSTEM VOLUME"
+msgstr "SYSTEM VOLUM"
+
+msgid "QUICK SYSTEM SELECT"
+msgstr "RASKT PLATTFORM VALG"
+
+msgid "THEME SET"
+msgstr "TEMA INSTILLINGER"
+
+msgid "NONE"
+msgstr "INGEN"
+
+msgid "ON-SCREEN HELP"
+msgstr "OVERLEGGSHJELP"
+
+msgid "SHOW FRAMERATE"
+msgstr "VIS BILDEFREKVENS"
+
+msgid "REALLY RESTART?"
+msgstr "VIL DU VIRKELIG STARTE PÅ NYTT?"
+
+msgid "RESTART SYSTEM"
+msgstr "START PÅ NYTT"
+
+msgid "REALLY SHUTDOWN?"
+msgstr "VIL DU VIRKELIG SLÅ AV?"
+
+msgid "SHUTDOWN SYSTEM"
+msgstr "SLÅ AV"
+
+msgid "LANGUAGE"
+msgstr "SPRÅK"
+
+msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
+msgstr "VIL DU VIRKELIG SLÅ AV UTEN Å LAGRE METADATA?"
+
+msgid "FAST SHUTDOWN SYSTEM"
+msgstr "RASK AVSLUTTING"
+
+#. Batocera: CHOOSE
+msgid "choose"
+msgstr "VELG"
+
+msgid "SAVE CHANGES?"
+msgstr "LAGRE ENDRINGER?"
+
+msgid "EDIT METADATA"
+msgstr "ENDRE METADATA"
+
+msgid "SAVE"
+msgstr "LAGRE"
+
+msgid "DELETE"
+msgstr "SLETT"
+
+msgid "USERNAME"
+msgstr "BRUKERNAVN"
+
+msgid "PASSWORD"
+msgstr "PASSORD"
+
+msgid "START"
+msgstr "START"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "SLETT"
+
+msgid "SYSTEM"
+msgstr "SYSTEM"
+
+msgid "never"
+msgstr "aldri"
+
+msgid "NETWORK SETTINGS"
+msgstr "NETTVERKSINSTILLINGER"
+
+msgid "SECURITY"
+msgstr "SIKKERHET"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESSE"
+
+msgid "HOSTNAME"
+msgstr "ENHETSNAVN"
+
+msgid "ENABLE WI-FI"
+msgstr "AKTIVER WI-FI"
+
+msgid "ROOT PASSWORD"
+msgstr "ROOT PASSORD"
+
+msgid "START UPDATE"
+msgstr "START OPPDATERING"
+
+#. Batocera: MENU
+msgid "menu"
+msgstr "MENY"
+
+#. Batocera: Favorite
+msgid "Favorite: "
+msgstr "Favoritt: "
+
+#. Batocera: Rating
+msgid "Rating: "
+msgstr "Vurdering: "
+
+#. Batocera: Released
+msgid "Released: "
+msgstr "Utgitt: "
+
+#. Batocera: Developer
+msgid "Developer: "
+msgstr "Utvikler: "
+
+#. Batocera: Publisher
+msgid "Publisher: "
+msgstr "Utgiver: "
+
+#. Batocera: Genre
+msgid "Genre: "
+msgstr "Sjanger: "
+
+#. Batocera: Players
+msgid "Players: "
+msgstr "Spillere: "
+
+#. Batocera: Last played
+msgid "Last played: "
+msgstr "Sist spilt: "
+
+#. Batocera: Times played
+msgid "Times played: "
+msgstr "Ganger spilt: "
+
+#. Batocera: SYSTEM
+msgid "system"
+msgstr "SYSTEM"
+
+#. Batocera: OPTIONS
+msgid "options"
+msgstr "VALG"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Favoritt"
+
+msgid "SELECT ALL"
+msgstr "VELG ALLE"
+
+msgid "SELECT NONE"
+msgstr "VELG INGEN"
+
+#. Batocera: CHANGE
+msgid "change"
+msgstr "ENDRE"
+
+#. Batocera: MOVE CURSOR
+msgid "move cursor"
+msgstr "FLYTT MUSEPEKER"
+
+#. Batocera: EDIT
+msgid "edit"
+msgstr "ENDRE"
+
+msgid "WELCOME"
+msgstr "VELKOMMEN"
+
+msgid "NO GAMEPADS DETECTED"
+msgstr "INGEN KONTROLLERE OPPDAGET"
+
+msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
+msgstr "HOLD EN KNAPP PÅ ENHETEN DIN FOR Å KONFIGUERE DEN."
+
+msgid "SELECT"
+msgstr "VELG"
+
+msgid "CONFIGURING"
+msgstr "KONFIGUERER"
+
+msgid "KEYBOARD"
+msgstr "TASTATUR"
+
+#. Batocera: GAMEPAD %i
+msgid "GAMEPAD {}"
+msgstr "KONTROLLER {}"
+
+msgid "HOLD ANY BUTTON TO SKIP"
+msgstr "HOLD HVILKEN SOM HELST KNAPP FOR Å HOPPE OVER"
+
+msgid "-NOT DEFINED-"
+msgstr "-IKKE DEFINERT-"
+
+msgid "PRESS ANYTHING"
+msgstr "TRYKK HVA SOM HELST"
+
+msgid "ALREADY TAKEN"
+msgstr "ALLEREDE OPPTATT"

@@ -1,0 +1,1449 @@
+# cs_CZ translation of MiSTerStation, from Batocera EmulationStation's
+# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
+# EmulationStation's English by scripts/gen-locale.py.
+# Batocera translators: adajan47
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: cs_CZ\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+
+msgid "QUIT"
+msgstr "UKONČIT"
+
+msgid "AN ERROR OCCURRED"
+msgstr "DOŠLO K CHYBĚ"
+
+#. Batocera: UKNOWN ERROR
+msgid "UNKNOWN ERROR"
+msgstr "NEZNÁMA CHYBA"
+
+msgid "SEARCH"
+msgstr "HLEDAT"
+
+msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "HERNÍ HASHING JE SPUŠTĚN.  CHCETE HO ZASTAVIT?"
+
+msgid "YES"
+msgstr "ANO"
+
+msgid "NO"
+msgstr "NE"
+
+msgid "PLEASE WAIT"
+msgstr "PROSÍM, ČEKEJTE"
+
+msgid "CANCEL"
+msgstr "ZRUŠIT"
+
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ZRUŠIT"
+
+#. Batocera: RATING
+msgid "RATING:"
+msgstr "HODNOCENÍ:"
+
+#. Batocera: Released
+msgid "RELEASED:"
+msgstr "Datum vydáni:"
+
+#. Batocera: Developer
+msgid "DEVELOPER:"
+msgstr "Tvůrce:"
+
+#. Batocera: Publisher
+msgid "PUBLISHER:"
+msgstr "Vydavatel:"
+
+#. Batocera: GENRE
+msgid "GENRE:"
+msgstr "ŽÁNR:"
+
+#. Batocera: PLAYERS
+msgid "PLAYERS:"
+msgstr "HRÁČI:"
+
+msgid "WORKING..."
+msgstr "PRACUJI…"
+
+msgid "NO GAMES FOUND - SKIP"
+msgstr "NEBYLY NALEZENY ŽÁDNÉ HRY - PŘESKOČIT"
+
+msgid "RETRY"
+msgstr "ZNOVU"
+
+msgid "SKIP"
+msgstr "PŘESKOČIT"
+
+msgid "DOWNLOADING"
+msgstr "STAHOVÁNÍ"
+
+msgid "SEARCH FOR"
+msgstr "HLEDAT"
+
+#. Batocera: ACCEPT RESULT
+msgid "accept result"
+msgstr "PŘIJMOUT VÝSLEDEK"
+
+msgid "GAME COLLECTION SETTINGS"
+msgstr "NASTAVENÍ SBÍRKY HER"
+
+msgid "COLLECTIONS TO DISPLAY"
+msgstr "SBÍRKY K ZOBRAZENÍ"
+
+msgid "SYSTEMS DISPLAYED"
+msgstr "ZOBRAZENÉ SYSTÉMY"
+
+msgid "GROUPED SYSTEMS"
+msgstr "SESKUPENÉ SYSTÉMY"
+
+msgid "CREATE CUSTOM COLLECTION"
+msgstr "VYTVOŘIT VLASTNÍ SBÍRKU"
+
+msgid "CREATE NEW EDITABLE COLLECTION"
+msgstr "VYTVOŘIT NOVOU UPRAVITELNOU SBÍRKU"
+
+msgid "CREATE NEW DYNAMIC COLLECTION"
+msgstr "VYTVOŘIT NOVOU DYNAMICKOU SBÍRKU"
+
+msgid "OPTIONS"
+msgstr "VOLBY"
+
+msgid "ALPHABETICALLY"
+msgstr "ABECEDNĚ"
+
+msgid "BY MANUFACTURER"
+msgstr "PODLE VÝROBCE"
+
+msgid "BY MANUFACTURER AND TYPE"
+msgstr "PODLE VÝROBCE A TYPU"
+
+msgid "BY RELEASE YEAR"
+msgstr "PODLE ROKU VYDÁNÍ"
+
+msgid "SORT COLLECTIONS AND SYSTEMS"
+msgstr "TŘÍDĚNÍ SBÍREK A SYSTÉMŮ"
+
+msgid "SORT SYSTEMS"
+msgstr "TŘÍDICÍ SYSTÉMY"
+
+msgid "GROUP CUSTOM COLLECTIONS"
+msgstr "SKUPINOVÉ VLASTNÍ SBÍRKY"
+
+msgid "UNTHEMED"
+msgstr "NEZAMĚŘENÉ"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "nikdy"
+
+msgid "ALWAYS"
+msgstr "VŽDY"
+
+msgid "SHOW SYSTEM NAME IN COLLECTIONS"
+msgstr "ZOBRAZIT NÁZEV SYSTÉMU VE SBÍRKÁCH"
+
+msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
+msgstr "ZOBRAZIT HRY SKRYTÝCH SYSTÉMŮ VE SBÍRKÁCH"
+
+msgid "SHOW EMPTY SYSTEMS"
+msgstr "ZOBRAZIT PRÁZDNÉ SYSTÉMY"
+
+msgid "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM"
+msgstr "NEZOBRAZOVAT SUPINY S POUZE JEDNÍM SYSTÉMEM"
+
+msgid "UPDATE GAMELISTS"
+msgstr "AKTUALIZOVAT SEZNAMY HER"
+
+msgid "BACK"
+msgstr "ZPĚT"
+
+msgid "New Collection Name"
+msgstr "Název nové sbírky"
+
+msgid "ENTER NAME"
+msgstr "VLOŽIT JMÉNO"
+
+msgid "CREATE FROM THEME"
+msgstr "VYTVOŘIT Z TÉMATU"
+
+msgid "SELECT COLLECTIONS"
+msgstr "VYBRAT SBÍRKY"
+
+msgid "AUTOMATIC GAME COLLECTIONS"
+msgstr "AUTOMATICKÉ SBÍRKY HER"
+
+msgid "CUSTOM GAME COLLECTIONS"
+msgstr "VLASTNÍ KOLEKCE HER"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "ZPĚT"
+
+msgid "CONTROLLER SETTINGS"
+msgstr "NASTAVENÍ OVLADAČE"
+
+msgid "SETTINGS"
+msgstr "NASTAVENÍ"
+
+msgid "CONTROLLER MAPPING"
+msgstr "MAPOVÁNÍ HER. OVLADAČE"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "SINDEN GUN SETTINGS"
+msgstr "NASTAVENÍ ZBRANĚ SINDEN"
+
+msgid "BLUETOOTH"
+msgstr "BLUETOOTH"
+
+msgid "DISPLAY OPTIONS"
+msgstr "MOŽNOSTI DISPLEJE"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "ZOBRAZIT OZNÁMENÍ OVLADAČE"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "ZOBRAZIT AKTIVITU HER. OVLADAČE"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "ZOBRAZIT ÚROVEŇ BATERIE HER. OVLADAČE"
+
+msgid "DRAW GUN CROSSHAIR"
+msgstr "VYKRESLIT ZAMĚŘOVAČ ZBRANĚ"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "PŘIDĚLENÍ HRÁČŮ"
+
+#. Batocera: P%i'S CONTROLLER
+msgid "P{}'S CONTROLLER"
+msgstr "P{}'S HER.OVLADAČ"
+
+msgid "BORDER SIZE"
+msgstr "VELIKOST OHRANIČENÍ"
+
+msgid "AUTO"
+msgstr "AUTOMATICKY"
+
+msgid "THIN"
+msgstr "TENKÁ"
+
+msgid "MEDIUM"
+msgstr "STŘEDNÍ"
+
+msgid "BIG"
+msgstr "VELKÁ"
+
+msgid "BORDER MODE"
+msgstr "HRANIČNÍ REŽIM"
+
+msgid "NORMAL"
+msgstr "NORMÁLNÍ"
+
+msgid "IN GAME ONLY"
+msgstr "POUZE VE HŘE"
+
+msgid "HIDDEN"
+msgstr "SKRYTÝ"
+
+msgid "BORDER COLOR"
+msgstr "BARVA HRANICE"
+
+msgid "WHITE"
+msgstr "BÍLÁ"
+
+msgid "RED"
+msgstr "ČERVENÁ"
+
+msgid "GREEN"
+msgstr "ZELENÁ"
+
+msgid "BLUE"
+msgstr "MODRÁ"
+
+msgid "BORDER RATIO"
+msgstr "POMĚR OKRAJŮ"
+
+#. Batocera: Unknown
+msgid "UNKNOWN"
+msgstr "Neznámý"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "PŘEPÍNÁNÍ TLAČÍTEK POTVRZENÍ A ZRUŠENÍ V EMULATIONSTATION"
+
+msgid "Switches the South and East buttons' functionality"
+msgstr "Přepíná funkce tlačítek Jih a Východ"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "OVLÁDÁNÍ EMULÁTORU POUZE PRVNÍM JOYSTICKEM"
+
+msgid "EMULATOR SETTINGS"
+msgstr "NASTAVENÍ EMULÁTORU"
+
+#. Batocera: Core
+msgid "CORE"
+msgstr "Jádro"
+
+#. Batocera: Emulator
+msgid "EMULATOR"
+msgstr "Emulátor"
+
+msgid "FAVORITE SONGS"
+msgstr "OBLÍBENÉ SKLADBY"
+
+msgid "MUSIC VOLUME"
+msgstr "HLASITOST HUDBY"
+
+msgid "MUSIC"
+msgstr "HUDBA"
+
+msgid "FRONTEND MUSIC"
+msgstr "HUDBA V POPŘEDÍ"
+
+msgid "DISPLAY SONG TITLES"
+msgstr "ZOBRAZIT NÁZVY SKLADEB"
+
+msgid "SONG TITLE DISPLAY DURATION"
+msgstr "DÉLKA ZOBRAZENÍ NÁZVU SKLADBY"
+
+msgid "ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER"
+msgstr "PŘEHRÁT POUZE HUDEBNÍ SLOŽKU SPEC. PRO SYSTÉM"
+
+msgid "PLAY SYSTEM-SPECIFIC MUSIC"
+msgstr "PŘEHRÁT SYSTÉMOVÉ SKLADBY"
+
+msgid "LOWER MUSIC WHEN PLAYING VIDEO"
+msgstr "ZTIŠENÍ HUDBY PŘI PŘEHRÁVÁNÍ VIDEA"
+
+msgid "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"
+msgstr "PŘEHRÁT POUZE SKLADBY ZE SEZNAMU OBLÍBENÝCH"
+
+msgid "SELECTION OF FAVORITE SONGS"
+msgstr "VÝBĚR OBLÍBENÝCH SKLADEB"
+
+msgid "SKIP TO THE NEXT SONG"
+msgstr "PŘESKOČIT NA DALŠÍ SKLADBU"
+
+msgid "NOW PLAYING"
+msgstr "PRÁVĚ SE PŘEHRÁVÁ"
+
+msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
+msgstr "ODEBRAT AKTUÁLNÍ SKLADBU ZE SEZNAMU OBLÍBENÝCH"
+
+msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
+msgstr "ULOŽIT AKTUÁLNÍ SKLADBU DO SEZNAMU OBLÍBENÝCH"
+
+msgid "FILE BROWSER"
+msgstr "DATOVÝ PROHLÍŽEČ"
+
+msgid "RESET"
+msgstr "RESETOVAT"
+
+#. Batocera: RESET
+msgid "reset"
+msgstr "RESETOVAT"
+
+#. Batocera: CLOSE
+msgid "close"
+msgstr "ZAVŘÍT"
+
+#. Batocera: PARENT FOLDER
+msgid "parent folder"
+msgstr "NADŘAZENÁ SLOŽKA"
+
+#. Batocera: SCREENSHOTS FOLDER
+msgid "screenshots folder"
+msgstr "SLOŽKA SNÍMKŮ OBRAZOVKY"
+
+msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
+msgstr "TATO HRA ZATÍM NEMÁ ŽÁDNÉ ÚSPĚCHY"
+
+msgid "LAUNCH"
+msgstr "SPUSTIT"
+
+#. Batocera: LAUNCH
+msgid "launch"
+msgstr "SPUSTIT"
+
+msgid "NO GAMES FOUND"
+msgstr "NENALEZENY ŽÁDNÉ HRY"
+
+msgid "FIND SIMILAR GAMES..."
+msgstr "NAJÍT PODOBNÉ HRY…"
+
+msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
+msgstr "JSTE SI JISTI, ŽE CHCETE TUTO POLOŽKU ODSTRANIT?"
+
+msgid "GAME MEDIA"
+msgstr "MÉDIA HRY"
+
+msgid "VIEW THIS GAME'S ACHIEVEMENTS"
+msgstr "ZOBRAZIT HERNÍ ÚSPĚCHY TÉTO HRY"
+
+msgid "GAME"
+msgstr "HRA"
+
+msgid "SAVESTATES"
+msgstr "ULOŽENÉ"
+
+msgid "OPEN"
+msgstr "OTEVŘÍT"
+
+msgid "DELETE ITEM"
+msgstr "ODSTRANIT POLOŽKU"
+
+msgid "DELETE GAME"
+msgstr "ODSTRANIT HRU"
+
+msgid ""
+"THIS WILL DELETE THE ACTUAL GAME FILE(S)!\n"
+"ARE YOU SURE?"
+msgstr ""
+"OPRAVDU ODSTRANIT SOUBOR(Y) HRY!\n"
+"JSTE SI JISTI?"
+
+msgid "COLLECTIONS"
+msgstr "SBÍRKY"
+
+msgid "FAVORITES"
+msgstr "OBLÍBENÉ"
+
+msgid "ADD TO CUSTOM COLLECTION..."
+msgstr "PŘIDAT DO VLASTNÍ SBÍRKY…"
+
+msgid "DELETE COLLECTION"
+msgstr "SMAZAT SBÍRKU"
+
+msgid "SCRAPE"
+msgstr "VYHLEDÁVAČ"
+
+msgid "ADVANCED GAME OPTIONS"
+msgstr "POKROČILÉ HERNÍ NASTAVENÍ"
+
+msgid "EDIT FOLDER METADATA"
+msgstr "EUPRAVIT METADATA SLOŽKY"
+
+msgid "EDIT THIS GAME'S METADATA"
+msgstr "UPRAVIT METADATA TÉTO HRY"
+
+#. Batocera: ADVANCED GAME OPTIONS
+msgid "advanced game options"
+msgstr "POKROČILÉ HERNÍ NASTAVENÍ"
+
+msgid "INPUT"
+msgstr "ZADAT"
+
+msgid "Unknown"
+msgstr "Neznámý"
+
+msgid "FILTER GAMELIST BY"
+msgstr "FILTROVAT SEZNAM HER PODLE"
+
+msgid "EDIT DYNAMIC COLLECTION FILTERS"
+msgstr "UPRAVIT DYNAMICKÉ FILTRY SBÍREK"
+
+msgid "RESET ALL FILTERS"
+msgstr "RESETOVAT VŠECHNY FILTRY"
+
+msgid "FIND GAMES"
+msgstr "HLEDAT HRY"
+
+msgid "SYSTEMS"
+msgstr "SYSTÉMY"
+
+msgid "NAVIGATION"
+msgstr "NAVIGACE"
+
+msgid "RESET FILTERS"
+msgstr "RESET FILTRŮ"
+
+msgid "SELECT RANDOM GAME"
+msgstr "VYBRAT NÁHODNOU HRU"
+
+#. Batocera: LAUNCH SCREENSAVER
+msgid "LAUNCH SYSTEM SCREENSAVER"
+msgstr "SPUSTIT SPOŘIČ OBRAZOVKY"
+
+msgid "SORT GAMES BY"
+msgstr "Třídit hry podle"
+
+msgid "COLLECTION"
+msgstr "SBÍRKY"
+
+msgid "VIEW OPTIONS"
+msgstr "ZOBRAZIT MOŽNOSTI"
+
+msgid "GAMELIST VIEW STYLE"
+msgstr "STYL ZOBRAZENÍ HERNÍHO SEZNAMU"
+
+msgid "VIEW CUSTOMIZATION"
+msgstr "PŘIZPŮSOBENÍ ZOBRAZENÍ"
+
+msgid "ADVANCED SYSTEM OPTIONS"
+msgstr "POKROČILÉ SYSTÉMOVÉ MOŽNOSTI"
+
+msgid "FILTER GAMES BY TEXT"
+msgstr "FILTROVAT HRY PODLE TEXTU"
+
+#. Batocera: START SCREENSAVER AFTER
+msgid "SCREENSAVER AFTER"
+msgstr "SPUSTIT SPOŘIČ OBRAZOVKY PO"
+
+msgid "SCREENSAVER CONTROLS"
+msgstr "OVLÁDÁNÍ SPOŘIČE OBRAZOVKY"
+
+#. Batocera: SCREENSAVER TYPE
+msgid "SCREENSAVER BEHAVIOR"
+msgstr "TYP SPOŘIČE OBRAZOVKY"
+
+msgid "STOP MUSIC ON SCREENSAVER"
+msgstr "ZASTAVENÍ HUDBY PŘISPOŘIČI OBRAZOVKY"
+
+#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+msgid "VIDEO SCREENSAVER SETTINGS"
+msgstr "NASTAVENÍ NÁHODNÉHO SPOŘIČE OBRAZOVKY"
+
+msgid "SLIDESHOW SCREENSAVER SETTINGS"
+msgstr "NASTAVENÍ PREZENTACE SPOŘIČE OBRAZOVKY"
+
+#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+msgid "SLIDESHOW SCREENSAVER"
+msgstr "NASTAVENÍ PREZENTACE SPOŘIČE OBRAZOVKY"
+
+msgid "MAIN MENU"
+msgstr "HLAVNÍ MENU"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROÚSPĚCHY"
+
+msgid "SCRAPER"
+msgstr "VYHLEDÁVAČ"
+
+msgid "SOUND SETTINGS"
+msgstr "NASTAVENÍ ZVUKU"
+
+#. Batocera: USER INTERFACE SETTINGS
+msgid "UI SETTINGS"
+msgstr "NASTAVENÍ UŽIVATELSKÉHO ROZHRANÍ"
+
+msgid "GAME SETTINGS"
+msgstr "NASTAVENÍ HRY"
+
+msgid "CONFIGURE INPUT"
+msgstr "KONFIGURACE VSTUPU"
+
+msgid "UPDATES & DOWNLOADS"
+msgstr "AKTUALIZACE A STAHOVÁNÍ"
+
+msgid "SYSTEM SETTINGS"
+msgstr "NASTAVENÍ SYSTÉMU"
+
+msgid "INFORMATION"
+msgstr "INFORMACE"
+
+msgid "UNLOCK USER INTERFACE MODE"
+msgstr "REŽIM ODEMKNUTÍ UŽIVATELSKÉHO ROZHRANÍ"
+
+msgid "SCRAPE FROM"
+msgstr "VYHLEDÁVÁNÍ Z"
+
+msgid "SCRAPE NOW"
+msgstr "VYHLEDAT"
+
+msgid "SYSTEM VOLUME"
+msgstr "HLASITOST SYSTÉMU"
+
+msgid "ENABLE NAVIGATION SOUNDS"
+msgstr "POVOLIT NAVIGAČNÍ ZVUKY"
+
+msgid "Do you want to proceed?"
+msgstr "Chcete pokračovat?"
+
+msgid "SCREENSAVER SETTINGS"
+msgstr "NASTAVENÍ SPOŘIČE OBRAZOVKY"
+
+msgid "QUICK SYSTEM SELECT"
+msgstr "RYCHLÝ VÝBĚR SYSTÉMU"
+
+msgid "CAROUSEL TRANSITIONS"
+msgstr "CAROUSEL TRANZITY"
+
+msgid "THEME SET"
+msgstr "VYBRANÝ MOTIV"
+
+msgid "THEME CONFIGURATION"
+msgstr "NASTAVENÍ MOTIVU"
+
+#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+msgid "IGNORE ARTICLES (NAME SORT ONLY)"
+msgstr "PŘI ŘAZENÍ IGNOROVAT ÚVODNÍ ČLÁNKY"
+
+msgid "START ON SYSTEM"
+msgstr "SPUSTIT V SYSTÉMU"
+
+msgid "NONE"
+msgstr "ŽÁDNÝ"
+
+msgid "RESTORE LAST SELECTED"
+msgstr "OBNOVIT POSLEDNÍ VYBRANÉ"
+
+msgid "START ON GAMELIST"
+msgstr "ZAČÍT NA SEZNAMU HER"
+
+msgid "ON-SCREEN HELP"
+msgstr "NÁPOVĚDA NA OBRAZOVCE"
+
+#. Batocera: ENABLE GAME FILTERING
+msgid "ENABLE FILTERS"
+msgstr "POVOLIT FILTROVÁNÍ HER"
+
+msgid "VRAM LIMIT"
+msgstr "LIMIT VRAM"
+
+#. Batocera: POWER SAVING MODE
+msgid "POWER SAVER MODES"
+msgstr "ÚSPORNÝ REŽIM"
+
+#. Batocera: PARSE GAMELISTS ONLY
+msgid "PARSE GAMESLISTS ONLY"
+msgstr "ANALYZOVAT POUZE SEZNAMY HER"
+
+msgid "SEARCH FOR LOCAL ART"
+msgstr "VYHLEDAT MÍSTNÍ OBRÁZEK"
+
+msgid "SHOW HIDDEN FILES"
+msgstr "ZOBRAZIT SKRYTÉ SOUBORY"
+
+#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+msgid "USE OMX PLAYER (HW ACCELERATED)"
+msgstr "POUŽITÍ PŘEHRÁVAČE OMX (HARDWAROVÁ AKCELERACE)"
+
+msgid "SHOW FRAMERATE"
+msgstr "ZOBRAZIT FPS"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
+msgstr "JSTE SI JISTI, ŽE CHCETE KONFIGUROVAT VSTUP?"
+
+msgid "REALLY RESTART?"
+msgstr "OPRAVDU RESTARTOVAT?"
+
+msgid "REALLY QUIT?"
+msgstr "OPRAVDU UKONČIT?"
+
+msgid "QUIT EMULATIONSTATION"
+msgstr "UKONČIT EMULÁTOR"
+
+msgid "RESTART SYSTEM"
+msgstr "RESTARTOVAT"
+
+msgid "REALLY SHUTDOWN?"
+msgstr "OPRAVDU VYPNOUT?"
+
+msgid "SHUTDOWN SYSTEM"
+msgstr "VYPNOUT"
+
+msgid "ENTER THE CODE NOW TO UNLOCK"
+msgstr "ZADEJTE KÓD A ODEMKNĚTE"
+
+msgid "LANGUAGE"
+msgstr "JAZYK"
+
+msgid "LANGUAGE (REGION)"
+msgstr "JAZYK (REGION)"
+
+msgid "GAME LAUNCH TRANSITION"
+msgstr "PŘECHOD PO SPUŠTĚNÍ HRY"
+
+msgid "GAME MEDIAS DURING FAST SCROLLING"
+msgstr "HERNÍ MÉDIA PŘI RYCHLÉM POSOUVÁNÍ"
+
+msgid "QUICK JUMP LETTER"
+msgstr "RYCHLÝ SKOK NA PÍSMENO"
+
+msgid "ACCESS GAME OPTIONS WITH NORTH BUTTON"
+msgstr "PŘÍSTUP K MOŽNOSTEM HRY POMOCÍ HORNÍHO TLAČÍTKA"
+
+msgid ""
+"Switches to short-press North for Savestates & long-press South button for Game Options"
+msgstr "Obrátit horní tlačítko (uložit) a dlouhý stisk dolního (nastavení)"
+
+msgid "PRELOAD UI ELEMENTS ON BOOT"
+msgstr "PŘEDNAČÍTÁNÍ PRVKŮ UI PŘI SPUŠTĚNÍ SYSTÉMU"
+
+msgid ""
+"Reduces lag when entering gamelists from the system menu, increases boot time"
+msgstr ""
+"Snížení zpoždění při zadávání seznamů her ze systémové nabídky, prodloužení doby spouštění systému"
+
+msgid "VIDEO OPTIONS"
+msgstr "NASTAVENÍ VIDEA"
+
+msgid "VSYNC"
+msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "VYPNUTO"
+
+msgid "TOOLS"
+msgstr "NÁSTROJE"
+
+msgid "STOP LAUNCHING THIS GAME AT STARTUP"
+msgstr "PŘESTAT SPOUŠTĚT TUTO HRU PŘI STARTU"
+
+msgid "LOG LEVEL"
+msgstr "ÚROVEŇ PŘIHLÁŠENÍ"
+
+msgid "CLEAN GAMELISTS & REMOVE UNUSED MEDIA"
+msgstr "VYČISTIT SEZNAMY HER A ODSTRANIT NEPOUŽÍVANÁ MÉDIA"
+
+msgid "Remove unused entries, and clean references to missing medias."
+msgstr "Odstraňte nepoužívané položky a vyčistěte odkazy na chybějící média."
+
+msgid "ARE YOU SURE?"
+msgstr "JSTE SI JISTI?"
+
+msgid "RESET GAMELISTS USAGE DATA"
+msgstr "RESETOVÁNÍ ÚDAJŮ O POUŽÍVÁNÍ SEZNAMŮ HER"
+
+msgid "Reset values of GameTime, PlayCount and LastPlayed metadata."
+msgstr "Resetuje hodnoty GameTime, PlayCount a LastPlayed metadat."
+
+msgid "RESET FILE EXTENSIONS"
+msgstr "RESET SOUBORU ROZŠÍŘENÍ"
+
+msgid "Reset customized file extensions filters to default."
+msgstr "Obnovení výchozího nastavení filtrů přizpůsobených přípon souborů."
+
+msgid "REDETECT ALL GAMES' LANG/REGION"
+msgstr "ZNOVU ZJISTIT JAZYK/OBLAST VŠECH HER"
+
+msgid "FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS"
+msgstr "NAJÍT VŠECHNY HRY Z NETPLAY/ÚSPĚCHY"
+
+msgid "CLEAR CACHES"
+msgstr "VYČISTIT MEZIPAMĚŤ"
+
+msgid "USER INTERFACE"
+msgstr "UŽIVATELSKÉ ROZHRANÍ"
+
+msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
+msgstr "SKRÝT EMULÁTOR PŘI SPUŠTĚNÍ HRY"
+
+msgid "OPTIMIZATIONS"
+msgstr "OPTYMALIZOVAT"
+
+msgid "PRELOAD METADATA MEDIA ON BOOT"
+msgstr "PŘEDNAČÍTÁNÍ MÉDIA METADATY PŘI SPUŠTĚNÍ SYSTÉMU"
+
+msgid ""
+"Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
+msgstr ""
+"Snížení zpoždění při procházení plně medializovaného seznamu her, prodlužuje dobu spouštění systému"
+
+msgid "THREADED LOADING"
+msgstr "NAČÍST VLÁKNA"
+
+msgid "ASYNC IMAGE LOADING"
+msgstr "ASYNCHRONNÍ NAČÍTÁNÍ OBRÁZKŮ"
+
+msgid "OPTIMIZE IMAGES VRAM USE"
+msgstr "OPTIMALIZOVAT OBRÁZKY POUŽÍTÉ VRAM"
+
+msgid "OPTIMIZE VIDEO VRAM USAGE"
+msgstr "OPTIMALIZACE VYUŽITÍ VIDEOPAMĚTI"
+
+msgid "SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "VYHLEDAVAČ JE SPUŠTĚN. CHCETE HO ZASTAVIT?"
+
+msgid "REALLY UPDATE GAMELISTS?"
+msgstr "OPRAVDU AKTUALIZOVAT SEZNAMY HER?"
+
+msgid "LAUNCH THIS GAME AT STARTUP"
+msgstr "SPUSTIT TUTO HRU PŘI STARTU"
+
+msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
+msgstr "SKUTEČNĚ VYPNOUT BEZ ULOŽENÍ DAT?"
+
+msgid "FAST SHUTDOWN SYSTEM"
+msgstr "RYCHLÉ VYPNUTÍ"
+
+msgid "Shutdown without saving metadata."
+msgstr "Vypnutí bez uložení dat."
+
+msgid "QUICK ACCESS"
+msgstr "RYCHLÝ PŘÍSTUP"
+
+msgid "LAUNCH SCREENSAVER"
+msgstr "SPUSTIT SPOŘIČ OBRAZOVKY"
+
+msgid "VIEW USER MANUAL"
+msgstr "ZOBRAZIT UŽIVATELSKÝ MANUÁL"
+
+#. Batocera: CHOOSE
+msgid "choose"
+msgstr "POHYB"
+
+msgid "SAVE CHANGES?"
+msgstr "ULOŽIT ZMĚNY?"
+
+msgid "EDIT METADATA"
+msgstr "EDITACE METADAT"
+
+msgid "GENRES"
+msgstr "ŽÁNRY"
+
+msgid "SAVE"
+msgstr "ULOŽIT"
+
+msgid "DELETE"
+msgstr "ODSTRANIT"
+
+msgid "ALL"
+msgstr "VŠECHNY"
+
+#. Batocera: VIEW DETAILS
+msgid "view details"
+msgstr "ZOBRAZIT PODROBNOSTI"
+
+msgid "RETROACHIEVEMENTS SETTINGS"
+msgstr "NASTAVENÍ RETROÚSPĚCHU"
+
+msgid "USERNAME"
+msgstr "UŽIVATELSKÉ JMÉNO"
+
+msgid "PASSWORD"
+msgstr "HESLO"
+
+msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgstr "ODEMKNOUT ZVUK RETROÚSPĚCHU"
+
+msgid "UNLOCK SOUND"
+msgstr "ODEMKNOUT ZVUK"
+
+msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
+msgstr "ZOBRAZIT POLOŽKU RETROÚSPĚCHY V HLAVNÍ NABÍDCE"
+
+msgid "View your RetroAchievements stats right from the main menu!"
+msgstr "Prohlédněte si své statistiky RetroÚspechu přímo z hlavního menu!"
+
+msgid "GAME INDEXES"
+msgstr "INDEXY HRY"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEXOVAT NOVÉ HRY PŘI SPUŠTĚNÍ"
+
+msgid "INDEX GAMES"
+msgstr "INDEXOVANÉ HRY"
+
+msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
+msgstr "NELZE AKTIVOVAT RETROÚSPĚCHY:"
+
+msgid "GAMES TO INDEX"
+msgstr "HRY DO INDEXU"
+
+msgid "ONLY MISSING"
+msgstr "POUZE CHYBĚJÍCÍ"
+
+msgid "SYSTEMS INCLUDED"
+msgstr "OBSAŽENÉ SYSTÉMY"
+
+msgid "START"
+msgstr "START"
+
+msgid "START NEW GAME"
+msgstr "START NOVÉ HRY"
+
+msgid "START NEW AUTO SAVE"
+msgstr "SPUSTIT Z AUTO. ULOŽENÍ"
+
+msgid "AUTO SAVE"
+msgstr "AUTO. ULOŽENÍ"
+
+msgid "SAVESTATE MANAGER"
+msgstr "SPRÁVCE UKLÁDÁNÍ POZIC"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "ODSTRANIT"
+
+#. Batocera: COPY TO FREE SLOT
+msgid "copy to free slot"
+msgstr "KOPÍROVÁT DO VOLNÉHO SLOTU"
+
+msgid "SYSTEM"
+msgstr "SYSTÉM"
+
+msgid "LAST DAY"
+msgstr "POSLEDNÍ DEN"
+
+msgid "LAST WEEK"
+msgstr "POSLEDNÍ TÝDEN"
+
+msgid "LAST 15 DAYS"
+msgstr "POSLEDNÍCH 15 DNŮ"
+
+msgid "LAST MONTH"
+msgstr "POSLEDNÍ MĚSÍC"
+
+msgid "LAST 3 MONTHS"
+msgstr "POSLEDNÍ 3 MĚSÍCE"
+
+msgid "LAST YEAR"
+msgstr "POSLEDNÍ ROK"
+
+msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "PROBÍHÁ VYHLEDÁVÁNÍ. CHCETE HO ZASTAVIT?"
+
+msgid "GAMES TO SCRAPE FOR"
+msgstr "HRY NA VYHLEDÁNÍ"
+
+msgid "GAMES MISSING ANY MEDIA"
+msgstr "CHYBÍ JAKÁKOLI MÉDIA PRO HRY"
+
+msgid "GAMES MISSING ALL MEDIA"
+msgstr "CHYBÍ VŠECHNA MÉDIA PRO HRY"
+
+msgid "IGNORE RECENTLY SCRAPED GAMES"
+msgstr "IGNOROVAT NEDÁVNO VYHLEDANÉ HRY"
+
+msgid "SCREENSHOT"
+msgstr "SNÍMEK OBRAZOVKY"
+
+msgid "TITLE SCREENSHOT"
+msgstr "TITULNÍ SNÍMEK OBRAZOVKY"
+
+msgid "MIX V1"
+msgstr "MIX V1"
+
+msgid "MIX V2"
+msgstr "MIX V2"
+
+msgid "BOX 2D"
+msgstr "OBAL 2D"
+
+msgid "BOX 3D"
+msgstr "OBAL 3D"
+
+msgid "FAN ART"
+msgstr "OBRÁZEK FANOUŠKŮ"
+
+msgid "IMAGE SOURCE"
+msgstr "ZDROJ OBRÁZKU"
+
+msgid "BOX SOURCE"
+msgstr "ZDROJ OBALU"
+
+msgid "WHEEL"
+msgstr "KOLO"
+
+msgid "MARQUEE"
+msgstr "MARQUEE"
+
+msgid "LOGO SOURCE"
+msgstr "ZDROJ LOGA"
+
+msgid "PREFERED REGION"
+msgstr "PREFEROVANÁ OBLAST"
+
+msgid "OVERWRITE NAMES"
+msgstr "PŘEPSAT JMÉNA"
+
+msgid "OVERWRITE DESCRIPTIONS"
+msgstr "PŘEPSAT POPISY"
+
+msgid "OVERWRITE MEDIAS"
+msgstr "PŘEPSAT MÉDIA"
+
+msgid "SCRAPE FOR"
+msgstr "VYHLEDAT PRO"
+
+msgid "SHORT NAME"
+msgstr "KRÁTKÝ NÁZEV"
+
+msgid "VIDEO"
+msgstr "VIDEO"
+
+msgid "BEZEL (16:9)"
+msgstr "RÁMEČEK (16:9)"
+
+msgid "BOX BACKSIDE"
+msgstr "BOX ZADNÍ STRANA"
+
+msgid "MAP"
+msgstr "MAPA"
+
+msgid "MANUAL"
+msgstr "MANUÁL"
+
+msgid "SHOW DATE TIME"
+msgstr "ZOBRAZIT DATUM ČAS"
+
+msgid "DATE FORMAT"
+msgstr "FORMÁT DATUMU"
+
+msgid "TIME FORMAT"
+msgstr "FORMÁT ČASU"
+
+msgid "USE MARQUEE AS GAME INFO"
+msgstr "POUŽIJ MARQUEE JAKO INFORMACE O HŘE"
+
+msgid "DECORATION SET USED"
+msgstr "POUŽITÁ SADA DEKORACÍ"
+
+#. Batocera: USE CUSTOM IMAGES
+msgid "USE CUSTOM MEDIA"
+msgstr "POUŽÍT VLASTNÍ OBRÁZKY"
+
+#. Batocera: CUSTOM IMAGE DIRECTORY
+msgid "CUSTOM MEDIA DIR"
+msgstr "VLASTNÍ ADRESÁŘ OBRÁZKU"
+
+#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+msgid "CUSTOM IMAGE FILTER"
+msgstr "VLASTNÍ PŘÍPONY OBRAZOVÝCH SOUBORŮ"
+
+#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+msgid "CUSTOM VIDEO FILTER"
+msgstr "VLASTNÍ ROZŠÍŘENÍ SOUBORU VIDEA"
+
+msgid "SHOW GAME INFO"
+msgstr "ZOBRAZIT INFO O HŘE"
+
+msgid "PER SYSTEM ADVANCED CONFIGURATION"
+msgstr "POKROČILÁ KONFIGURACE SYSTÉMU"
+
+msgid "DEFAULT GLOBAL SETTINGS"
+msgstr "VÝCHOZÍ CELKOVÉ NASTAVENÍ"
+
+msgid "AUTOCONFIGURE CONTROLLERS"
+msgstr "AUTO.NASTAVENÍ HER.OVLADAČE"
+
+msgid "ON"
+msgstr "ZAPNOUT"
+
+msgid "OFF"
+msgstr "VYPNOUT"
+
+msgid "GAMELIST STYLE"
+msgstr "STYL HERNÍHO SEZNAMU"
+
+msgid "DEFAULT GRID SIZE"
+msgstr "VÝCHOZÍ VELIKOST MŘÍŽKY"
+
+msgid "THEME OPTIONS"
+msgstr "MOŽNOSTI MOTIVU"
+
+msgid "GAMELIST THEME OPTIONS"
+msgstr "MOŽNOSTI MOTIVU SEZNAMU HER"
+
+msgid "DEFAULT VALUE"
+msgstr "VÝCHOZÍ HODNOTA"
+
+msgid "RESET CUSTOMIZATIONS"
+msgstr "RESETOVÁNÍ PŘIZPŮSOBENÍ"
+
+msgid "GAMELIST OPTIONS"
+msgstr "MOŽNOSTI SEZNAMU HER"
+
+msgid "SHOW FAVORITES ON TOP"
+msgstr "ZOBRAZIT OBLÍBENÉ POLOŽKY NAHOŘE"
+
+msgid "SHOW FOLDERS"
+msgstr "ZOBRAZIT SLOŽKY"
+
+msgid "always"
+msgstr "vždy"
+
+msgid "never"
+msgstr "nikdy"
+
+msgid "having multiple games"
+msgstr "s více hrami"
+
+msgid "SHOW '..' PARENT FOLDER"
+msgstr "ZOBRAZIT '..' NADŘAZENOU SLOŽKU"
+
+msgid "AFTER NAME"
+msgstr "ZA JMÉNEM"
+
+msgid "BEFORE NAME"
+msgstr "PŘED JMÉNEM"
+
+msgid "SHOW REGION FLAG"
+msgstr "ZOBRAZIT VLAJKU JAZYKA V SEZNAMECH"
+
+msgid "SHOW SAVESTATE ICON"
+msgstr "ZOBRAZIT ZNAK ULOŽENÉ POZICE V SEZNAMECH"
+
+msgid "SHOW MANUAL ICON"
+msgstr "ZOBRAZIT IKONU MANUÁLU V SEZNAMECH"
+
+msgid "SHOW RETROACHIEVEMENTS ICON"
+msgstr "ZOBRAZIT IKONU RETROÚSPĚCHŮ"
+
+msgid "SHOW GUN ICON"
+msgstr "ZOBRAZIT IKONU ZBRANĚ"
+
+msgid "SHOW WHEEL ICON"
+msgstr "ZOBRAZIT IKONU KOLEČKA"
+
+msgid "SHOW TRACKBALL ICON"
+msgstr "ZOBRAZIT TRACKBALL IKONU"
+
+msgid "SHOW SPINNER ICON"
+msgstr "ZOBRAZIT SPINNER IKONU"
+
+msgid "SHOW FILENAMES INSTEAD"
+msgstr "ZOBRAZIT NÁZVY SOUBORŮ V SEZNAMECH"
+
+msgid "FILE EXTENSIONS"
+msgstr "PŘÍPONY SOUBORŮ"
+
+msgid "DOWNLOADS"
+msgstr "ULOŽENÉ"
+
+msgid "THEMES"
+msgstr "MOTIVY"
+
+msgid "No items"
+msgstr "Žádné položky"
+
+msgid "THEMES DOWNLOADER"
+msgstr "STAHOVAČ TÉMAT"
+
+msgid "SELECT THEMES TO INSTALL/REMOVE"
+msgstr "VYBRAT MOTIVY K INSTALACI/ODSTRANIT"
+
+#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+msgid "'{}' ADDED TO DOWNLOAD QUEUE"
+msgstr "'{}' PŘIDÁNO DO FRONTY KE STAŽENÍ"
+
+msgid "INSTALL"
+msgstr "INSTALOVAT"
+
+msgid "CURRENTLY IN DOWNLOAD QUEUE"
+msgstr "AKTUÁLNĚ VE FRONTĚ KE STAŽENÍ"
+
+msgid "CURRENT THEME"
+msgstr "AKTUÁLNÍ MOTIV"
+
+#. Batocera: VIDEO DURATION (SECS)
+msgid "SWAP VIDEO AFTER (SECS)"
+msgstr "TRVÁNÍ VIDEA (SEK)"
+
+#. Batocera: STRETCH VIDEOS
+msgid "STRETCH VIDEO ON SCREENSAVER"
+msgstr "NALEZENA VIDEA"
+
+msgid "USE OMX PLAYER FOR SCREENSAVER"
+msgstr "POUŽITÍ PŘEHRÁVAČE OMX PRO SPOŘIČ OBRAZOVKY"
+
+#. Batocera: SHOW GAME INFO
+msgid "SHOW GAME INFO ON SCREENSAVER"
+msgstr "ZOBRAZIT INFO O HŘE"
+
+#. Batocera: MUTE VIDEO AUDIO
+msgid "MUTE SCREENSAVER AUDIO"
+msgstr "VYPNUTÍ ZVUKU VIDEA"
+
+msgid "USE CUSTOM VIDEOS"
+msgstr "POUŽÍT VLASTNÍ VIDEA"
+
+msgid "CUSTOM VIDEO DIRECTORY"
+msgstr "ADRESÁŘ VLASTNÍCH VIDEI"
+
+msgid "USE VIDEOS IN SUBFOLDERS OF CUSTOM DIRECTORY"
+msgstr "POUŽITÍ VIDEÍ V PODSLOŽKÁCH VLASTNÍHO ADRESÁŘE"
+
+msgid "CUSTOM VIDEO FILE EXTENSIONS"
+msgstr "VLASTNÍ ROZŠÍŘENÍ SOUBORU VIDEA"
+
+msgid "ACCOUNTS"
+msgstr "ÚČTY"
+
+msgid "SHOW CLOCK"
+msgstr "ZOBRAZIT HODINY"
+
+msgid "SHOW CLOCK IN 12-HOUR FORMAT"
+msgstr "ZOBRAZIT HODINY VE 12 HODINOVÉM FORMÁTU"
+
+msgid "SHOW BATTERY STATUS"
+msgstr "ZOBRAZIT STAV BATERIE"
+
+msgid "ICON"
+msgstr "IKONA"
+
+msgid "ICON AND TEXT"
+msgstr "IKONA A TEXT"
+
+msgid "SHOW NETWORK INDICATOR"
+msgstr "ZOBRAZIT INDIKÁTOR SÍTĚ"
+
+msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
+msgstr "ZOBRAZIT PŘEKRYTÍ PŘI ZMĚNĚ HLASITOSTI"
+
+msgid "NETWORK SETTINGS"
+msgstr "NASTAVENÍ INTERNETU"
+
+msgid "SERVICES"
+msgstr "SLUŽBY"
+
+msgid "SECURITY"
+msgstr "BEZPEČNOST"
+
+msgid "STORAGE"
+msgstr "ULOŽIŠTĚ"
+
+#. Batocera: PLEASE WAIT
+msgid "PLEASE WAIT..."
+msgstr "PROSÍM, ČEKEJTE..."
+
+msgid "ENABLE BLUETOOTH"
+msgstr "ZAPNOUT BLUETOOTH"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "AUTOMATICKÉ PÁROVÁNÍ BLUETOOTH OVLADAČE"
+
+#. Batocera: Searching
+msgid "SEARCHING..."
+msgstr "Vyhledávání..."
+
+msgid "DEVICE OPTIONS"
+msgstr "MOŽNOSTI ZAŘÍZENÍ"
+
+#. Batocera: Battery
+msgid "BATTERY"
+msgstr "Baterie"
+
+msgid "DISCONNECT"
+msgstr "ODPOJIT"
+
+msgid "CONNECT"
+msgstr "PŘIPOJIT"
+
+msgid "TIME ZONE"
+msgstr "ČASOVÉ PÁSMO"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESA"
+
+msgid "HOSTNAME"
+msgstr "HOSTNAME"
+
+msgid "ENABLE WI-FI"
+msgstr "POVOLIT WI-FI"
+
+#. Batocera: SEARCHING WI-FI NETWORKS
+msgid "SEARCHING WI-FI NETWORKS..."
+msgstr "VYHLEDÁVÁNÍ SÍTÍ WI-FI..."
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "NEBYLY NALEZENY ŽÁDNÉ SÍTĚ WI-FI"
+
+msgid "ROOT PASSWORD"
+msgstr "HESLO ADMINISTRÁTORA"
+
+msgid "CHECK FOR UPDATES"
+msgstr "HLEDAT AKTUALIZACE"
+
+msgid "START UPDATE"
+msgstr "AKTUALIZOVAT"
+
+#. Batocera: Installed
+msgid "INSTALLED"
+msgstr "Nainstalováno"
+
+msgid "ENABLE PUBLIC WEB API ACCESS"
+msgstr "POVOLIT VEŘEJNÝ PŘÍSTUP K WEBOVÉMU ROZHRANÍ API"
+
+msgid "GO TO LETTER"
+msgstr "PŘEJÍT NA DOPIS"
+
+msgid "GO TO MANUFACTURER"
+msgstr "VÝBĚR SYSTÉMU"
+
+msgid "GO TO HARDWARE"
+msgstr "PŘEJÍT NA HARDWARE"
+
+msgid "GO TO DECADE"
+msgstr "PŘEJÍT DO SEKCE DEKADA"
+
+msgid "SYSTEM INFO"
+msgstr "INFORMACE O SYSTÉMU"
+
+msgid "QUICK SEARCH"
+msgstr "RYCHLÉ HLEDÁNÍ"
+
+msgid "CONFIGURATION"
+msgstr "KONFIGURACE"
+
+#. Batocera: %i GAME
+msgid "{} GAME AVAILABLE"
+msgid_plural "{} GAMES AVAILABLE"
+msgstr[0] "{} HRA"
+msgstr[1] "{} HRY"
+msgstr[2] "{} HER"
+
+msgid "random"
+msgstr "náhodný"
+
+#. Batocera: QUICK ACCESS
+msgid "quick access"
+msgstr "RYCHLÝ PŘÍSTUP"
+
+#. Batocera: MENU
+msgid "menu"
+msgstr "MENU"
+
+#. Batocera: Game time
+msgid "Game time: "
+msgstr "Herní čas: "
+
+#. Batocera: Favorite
+msgid "Favorite: "
+msgstr "Oblíbené: "
+
+#. Batocera: Rating
+msgid "Rating: "
+msgstr "Hodnocení: "
+
+#. Batocera: Released
+msgid "Released: "
+msgstr "Datum vydáni: "
+
+#. Batocera: Developer
+msgid "Developer: "
+msgstr "Tvůrce: "
+
+#. Batocera: Publisher
+msgid "Publisher: "
+msgstr "Vydavatel: "
+
+#. Batocera: Genre
+msgid "Genre: "
+msgstr "Žánr: "
+
+#. Batocera: Players
+msgid "Players: "
+msgstr "Hráči: "
+
+#. Batocera: Last played
+msgid "Last played: "
+msgstr "Naposledy přehrané: "
+
+#. Batocera: Times played
+msgid "Times played: "
+msgstr "Přehrané časy: "
+
+#. Batocera: SYSTEM
+msgid "system"
+msgstr "SYSTÉM"
+
+#. Batocera: SAVESTATES (HOLD)
+msgid "savestates (hold)"
+msgstr "ULOŽENÉ"
+
+#. Batocera: GAME OPTIONS (HOLD)
+msgid "game options (hold)"
+msgstr "MOŽNOSTI"
+
+#. Batocera: OPTIONS
+msgid "options"
+msgstr "VOLBY"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Oblíbené"
+
+msgid ""
+"CALIBRATING GUN\n"
+"Fire on targets to calibrate"
+msgstr ""
+"KALIBRACE ZBRANĚ\n"
+"Střelba na cíle pro kalibraci"
+
+#. Batocera: Unknown
+msgid "unknown"
+msgstr "Neznámý"
+
+msgid "SELECT ALL"
+msgstr "OZNAČIT VŠE"
+
+msgid "SELECT NONE"
+msgstr "ŽÁDNÝ VÝBĚR"
+
+#. Batocera: %i SELECTED
+msgid "{} SELECTED"
+msgid_plural "{} SELECTED"
+msgstr[0] "{} VYBRANÁ"
+msgstr[1] "{} VYBRANÉ"
+msgstr[2] "{} VYBRANÝCH"
+
+#. Batocera: CHANGE
+msgid "change"
+msgstr "ZMĚNIT"
+
+#. Batocera: MOVE CURSOR
+msgid "move cursor"
+msgstr "PŘESUNOUT KURZOR"
+
+#. Batocera: EDIT
+msgid "edit"
+msgstr "UPRAVIT"
+
+msgid "WELCOME"
+msgstr "VÍTEJ"
+
+msgid "NO GAMEPADS DETECTED"
+msgstr "NEBYLY ZJIŠTĚNY ŽÁDNÉ GAMEPADY"
+
+msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
+msgstr "PODRŽENÍM TLAČÍTKA NA ZAŘÍZENÍ JEJ NAKONFIGURUJETE."
+
+msgid "PRESS ESC OR A HOTKEY TO CANCEL."
+msgstr "STISKNĚTE ESC NEBO HOTKEY PRO ZRUŠENÍ."
+
+#. Batocera: %i GAMEPAD DETECTED
+msgid "{} GAMEPAD DETECTED"
+msgid_plural "{} GAMEPADS DETECTED"
+msgstr[0] "DETEKOVÁN {} GAMEPAD"
+msgstr[1] "DETEKOVANÉ {} GAMEPADY"
+msgstr[2] "DETEKOVÁNO {} GAMEPADŮ"
+
+msgid "SELECT"
+msgstr "VÝBĚR"
+
+msgid "CONFIGURING"
+msgstr "KONFIGUROVÁNÍ"
+
+msgid "KEYBOARD"
+msgstr "KLÁVESNICE"
+
+msgid "CEC"
+msgstr "CEC"
+
+#. Batocera: GAMEPAD %i
+msgid "GAMEPAD {}"
+msgstr "GAMEPAD {}"
+
+msgid "HOLD ANY BUTTON TO SKIP"
+msgstr "PODRŽENÍM LIBOVOLNÉHO TLAČÍTKA PŘESKOČÍTE"
+
+msgid "-NOT DEFINED-"
+msgstr "-NEDEFINOVÁNO-"
+
+msgid "PRESS ANYTHING"
+msgstr "STISKNĚTE COKOLI"
+
+msgid "ALREADY TAKEN"
+msgstr "JIŽ PŘIJATO"
+
+#. Batocera: HOLD FOR %iS TO SKIP
+msgid "HOLD FOR {}S TO SKIP"
+msgid_plural "HOLD FOR {}S TO SKIP"
+msgstr[0] "PODRŽET PRO {}S K PŘESKOČENÍ"
+msgstr[1] "PODRŽET PRO {}S K PŘESKOČENÍ"
+msgstr[2] "PODRŽET PRO {}S K PŘESKOČENÍ"

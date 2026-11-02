@@ -1,0 +1,1536 @@
+# id_ID translation of MiSTerStation, from Batocera EmulationStation's
+# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
+# EmulationStation's English by scripts/gen-locale.py.
+# Batocera translators: pwn.liangtae, Batocera Indonesia Army ( Comunity )
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: id_ID\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "QUIT"
+msgstr "KELUAR"
+
+msgid "AN ERROR OCCURRED"
+msgstr "TERJADI KESALAHAN"
+
+#. Batocera: UKNOWN ERROR
+msgid "UNKNOWN ERROR"
+msgstr "ERROR TAK DIKETAHUI"
+
+msgid "SEARCH"
+msgstr "CARI"
+
+msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "HASHING GAME SEDANG BERJALAN. INGIN MENGHENTIKANNYA?"
+
+msgid "YES"
+msgstr "YA"
+
+msgid "NO"
+msgstr "TIDAK"
+
+msgid "PLEASE WAIT"
+msgstr "MOHON TUNGGU"
+
+msgid "WRITE AN NFC TAG FOR THIS GAME"
+msgstr "TULIS LABEL NFC UNTUK GAME INI"
+
+msgid "WRITE"
+msgstr "TULIS"
+
+msgid "CANCEL"
+msgstr "BATALKAN"
+
+msgid "PLACE A TAG ON THE WRITER..."
+msgstr "TEMPATKAN LABEL PADA ALAT PENULIS…"
+
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "BATALKAN"
+
+#. Batocera: RATING
+msgid "RATING:"
+msgstr "PERINGKAT:"
+
+#. Batocera: Released
+msgid "RELEASED:"
+msgstr "Diterbitkan:"
+
+#. Batocera: Developer
+msgid "DEVELOPER:"
+msgstr "Pengembang:"
+
+#. Batocera: Publisher
+msgid "PUBLISHER:"
+msgstr "Penerbit:"
+
+#. Batocera: GENRE
+msgid "GENRE:"
+msgstr "GENRE:"
+
+#. Batocera: PLAYERS
+msgid "PLAYERS:"
+msgstr "PEMAIN:"
+
+msgid "WORKING..."
+msgstr "MEMPROSES…"
+
+msgid "NO GAMES FOUND - SKIP"
+msgstr "TIDAK ADA GAME DITEMUKAN - LEWATI"
+
+msgid "RETRY"
+msgstr "MENCOBA KEMBALI"
+
+msgid "SKIP"
+msgstr "LEWATI"
+
+msgid "DOWNLOADING"
+msgstr "MENGUNDUH"
+
+msgid "SEARCH FOR"
+msgstr "PENCARIAN UNTUK"
+
+#. Batocera: ACCEPT RESULT
+msgid "accept result"
+msgstr "DAPATKAN HASIL"
+
+msgid "GAME COLLECTION SETTINGS"
+msgstr "PENGATURAN KOLEKSI GAME"
+
+msgid "COLLECTIONS TO DISPLAY"
+msgstr "KOLEKSI UNTUK DITAMPILKAN"
+
+msgid "SYSTEMS DISPLAYED"
+msgstr "TAMPILAN SISTEM"
+
+msgid "GROUPED SYSTEMS"
+msgstr "SISTEM GRUP"
+
+msgid "CREATE CUSTOM COLLECTION"
+msgstr "BUAT KOLEKSI KUSTOM"
+
+msgid "CREATE NEW EDITABLE COLLECTION"
+msgstr "BUAT KOLEKSI BARU YANG DAPAT DIEDIT"
+
+msgid "CREATE NEW DYNAMIC COLLECTION"
+msgstr "BUAT KOLEKSI DINAMIS BARU"
+
+msgid "OPTIONS"
+msgstr "PILIHAN"
+
+msgid "ALPHABETICALLY"
+msgstr "URUT ALFABET"
+
+msgid "BY MANUFACTURER"
+msgstr "BERDASARKAN PRODUSEN"
+
+msgid "BY HARDWARE TYPE THEN ALPHABETICALLY"
+msgstr "BERDASARKAN TIPE PERANGKAT LALU ALFABET"
+
+msgid "BY HARDWARE TYPE THEN YEAR"
+msgstr "BERDASARKAN TIPE PERANGKAT LALU TAHUN"
+
+msgid "BY MANUFACTURER AND TYPE"
+msgstr "BERDASARKAN PRODUSEN DAN TIPE"
+
+msgid "BY RELEASE YEAR"
+msgstr "BERDASARKAN TAHUN RILIS"
+
+msgid "SORT COLLECTIONS AND SYSTEMS"
+msgstr "URUT KOLEKSI DAN SISTEM"
+
+msgid "SORT SYSTEMS"
+msgstr "URUT SISTEM"
+
+msgid "GROUP CUSTOM COLLECTIONS"
+msgstr "KOLEKSI KUSTOM GRUP"
+
+msgid "UNTHEMED"
+msgstr "TANPA TEMA"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "tidak pernah"
+
+msgid "ALWAYS"
+msgstr "SELALU"
+
+msgid "SHOW SYSTEM NAME IN COLLECTIONS"
+msgstr "TAMPILKAN NAMA SISTEM DALAM KOLEKSI"
+
+msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
+msgstr "TAMPILKAN GAME SISTEM TERSEMBUNYI DALAM KOLEKSI"
+
+msgid "SHOW EMPTY SYSTEMS"
+msgstr "TAMPILKAN SISTEM KOSONG"
+
+msgid "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM"
+msgstr "SEMBUNYIKAN GRUP DENGAN SISTEM TUNGGAL"
+
+msgid "UPDATE GAMELISTS"
+msgstr "PERBARUI LIST GAME"
+
+msgid "BACK"
+msgstr "KEMBALI"
+
+msgid "New Collection Name"
+msgstr "Nama Koleksi Baru"
+
+msgid "ENTER NAME"
+msgstr "MASUKKAN NAMA"
+
+msgid "CREATE FROM THEME"
+msgstr "BUAT DARI TEMA"
+
+msgid "SELECT COLLECTIONS"
+msgstr "PILIH KOLEKSI"
+
+msgid "AUTOMATIC GAME COLLECTIONS"
+msgstr "KOLEKSI GAME OTOMATIS"
+
+msgid "CUSTOM GAME COLLECTIONS"
+msgstr "KOLEKSI GAME KOSTUM"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "KEMBALI"
+
+msgid "CONTROLLER SETTINGS"
+msgstr "PENGATURAN CONTROLLER"
+
+msgid "SETTINGS"
+msgstr "PENGATURAN"
+
+msgid "CONTROLLER MAPPING"
+msgstr "PEMETAAN KONTROLER"
+
+msgid "OK"
+msgstr "OKE"
+
+msgid "SINDEN GUN SETTINGS"
+msgstr "PENGATURAN GUN SINDEN"
+
+msgid "BLUETOOTH"
+msgstr "BLUETOOTH"
+
+msgid "DISPLAY OPTIONS"
+msgstr "TAMPILAN PILIHAN"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "TAMPILKAN NOTIFIKASI KONTROLER"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "TAMPILKAN AKTIVITAS KONTROLER"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "TAMPILKAN TINGKAT BATERAI KONTROLER"
+
+msgid "SHOW GUN NOTIFICATIONS"
+msgstr "TAMPILKAN NOTIFIKASI SENJATA"
+
+msgid "DRAW GUN CROSSHAIR"
+msgstr "GAMBARKAN CROSHAIR GUN"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "TUGAS PEMAIN"
+
+#. Batocera: P%i'S CONTROLLER
+msgid "P{}'S CONTROLLER"
+msgstr "KONTROLER P{}"
+
+msgid "BORDER SIZE"
+msgstr "UKURAN"
+
+msgid "AUTO"
+msgstr "OTOMATIS"
+
+msgid "THIN"
+msgstr "KECIL"
+
+msgid "MEDIUM"
+msgstr "SEDANG"
+
+msgid "BIG"
+msgstr "BESAR"
+
+msgid "BORDER MODE"
+msgstr "MODE UKURAN"
+
+msgid "NORMAL"
+msgstr "NORMAL"
+
+msgid "IN GAME ONLY"
+msgstr "HANYA DI GAME"
+
+msgid "HIDDEN"
+msgstr "TERSEMBUNYI"
+
+msgid "BORDER COLOR"
+msgstr "WARNA BORDER"
+
+msgid "WHITE"
+msgstr "PUTIH"
+
+msgid "RED"
+msgstr "MERAH"
+
+msgid "GREEN"
+msgstr "HIJAU"
+
+msgid "BLUE"
+msgstr "BIRU"
+
+msgid "BORDER RATIO"
+msgstr "RASIO TEPI"
+
+#. Batocera: Unknown
+msgid "UNKNOWN"
+msgstr "Tidak dikenal"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "GANTI TOMBOL KONFIRMASI DAN BATALKAN DALAM EMULATIONSTATION"
+
+msgid "Switches the South and East buttons' functionality"
+msgstr "GANTI TOMBOL UTARA ( ATAS ) ATAS DAN DAN TIMUR ( KIRI )' functionality"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "KONTROL EMULATIONSTATION DENGAN JOYSTICK PERTAMA"
+
+msgid "RIGHT ANALOG STICK CHANGES VOLUME"
+msgstr "STIK ANALOG KANAN UNTUK MENGUBAH VOLUME"
+
+msgid "Move the right stick up/down to raise or lower the audio volume."
+msgstr ""
+"Gerakkan stik kanan ke atas/bawah untuk menaikkan atau menurunkan volume audio."
+
+msgid "EMULATOR SETTINGS"
+msgstr "PENGATURAN EMULATOR"
+
+#. Batocera: Core
+msgid "CORE"
+msgstr "Inti"
+
+#. Batocera: Emulator
+msgid "EMULATOR"
+msgstr "Emulator"
+
+msgid "FAVORITE SONGS"
+msgstr "LAGU FAVORIT"
+
+msgid "MUSIC VOLUME"
+msgstr "VOLUME MUSIK"
+
+msgid "MUSIC"
+msgstr "MUSIK"
+
+msgid "FRONTEND MUSIC"
+msgstr "MUSIK DEPAN"
+
+msgid "DISPLAY SONG TITLES"
+msgstr "TAMPILAN JUDUL LAGU"
+
+msgid "SONG TITLE DISPLAY DURATION"
+msgstr "DURASI TAMPILAN JUDUL LAGU"
+
+msgid "ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER"
+msgstr "HANYA MAINKAN FOLDER MUSIK KHUSUS SISTEM"
+
+msgid "PLAY SYSTEM-SPECIFIC MUSIC"
+msgstr "MAINKAN MUSIK KHUSUS SISTEM"
+
+msgid "LOWER MUSIC WHEN PLAYING VIDEO"
+msgstr "MUSIK LEBIH RENDAH SAAT MEMUTAR VIDEO"
+
+msgid "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"
+msgstr "PUTAR HANYA LAGU DARI DAFTAR PUTAR FAVORIT ANDA"
+
+msgid "SELECTION OF FAVORITE SONGS"
+msgstr "PILIHAN LAGU FAVORIT"
+
+msgid "SKIP TO THE NEXT SONG"
+msgstr "SKIP KE LAGU BERIKUTNYA"
+
+msgid "NOW PLAYING"
+msgstr "SEDANG DIMAINKAN"
+
+msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
+msgstr "HAPUS LAGU SAAT INI DARI DAFTAR PUTAR FAVORIT"
+
+msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
+msgstr "SIMPAN LAGU SAAT INI KE DAFTAR PUTAR FAVORIT"
+
+msgid "FILE BROWSER"
+msgstr "BROWSER FILE"
+
+msgid "RESET"
+msgstr "MENGATUR ULANG"
+
+#. Batocera: RESET
+msgid "reset"
+msgstr "MENGATUR ULANG"
+
+#. Batocera: CLOSE
+msgid "close"
+msgstr "TUTUP"
+
+#. Batocera: PARENT FOLDER
+msgid "parent folder"
+msgstr "FOLDER ROOT"
+
+#. Batocera: SCREENSHOTS FOLDER
+msgid "screenshots folder"
+msgstr "FOLDER TANGKAPAN LAYAR"
+
+msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
+msgstr "GAME INI BELUM MEMILIKI PRESTASI"
+
+msgid "LAUNCH"
+msgstr "LUNCURKAN"
+
+#. Batocera: LAUNCH
+msgid "launch"
+msgstr "LUNCURKAN"
+
+msgid "NO GAMES FOUND"
+msgstr "GAME TIDAK DITEMUKAN"
+
+msgid "FIND SIMILAR GAMES..."
+msgstr "TEMUKAN GAME SERUPA…"
+
+msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
+msgstr "ANDA YAKIN INGIN MENGHAPUS ITEM INI?"
+
+msgid "GAME MEDIA"
+msgstr "MEDIA GAME"
+
+msgid "VIEW THIS GAME'S ACHIEVEMENTS"
+msgstr "LIHAT PENCAPAIAN GAME INI"
+
+msgid "GAME"
+msgstr "GAME"
+
+msgid "SAVESTATES"
+msgstr "SIMPAN STATUS"
+
+msgid "OPEN"
+msgstr "BUKA"
+
+msgid "DELETE ITEM"
+msgstr "HAPUS ITEM"
+
+msgid "DELETE GAME"
+msgstr "HAPUS GAME"
+
+msgid ""
+"THIS WILL DELETE THE ACTUAL GAME FILE(S)!\n"
+"ARE YOU SURE?"
+msgstr ""
+"INI AKAN MENGHAPUS FILE GAME!\n"
+"KAU YAKIN?"
+
+msgid "COLLECTIONS"
+msgstr "KOLEKSI"
+
+msgid "FAVORITES"
+msgstr "FAVORIT"
+
+msgid "ADD TO CUSTOM COLLECTION..."
+msgstr "TAMBAHKAN KE KOLEKSI KUSTOM…"
+
+msgid "DELETE COLLECTION"
+msgstr "HAPUS KOLEKSI"
+
+msgid "SCRAPE"
+msgstr "SCRAPE"
+
+msgid "ADVANCED GAME OPTIONS"
+msgstr "OPSI GAME LANJUTAN"
+
+msgid "EDIT FOLDER METADATA"
+msgstr "EDIT METADATA FOLDER"
+
+msgid "EDIT THIS GAME'S METADATA"
+msgstr "EDIT METADATA GAME INI"
+
+#. Batocera: ADVANCED GAME OPTIONS
+msgid "advanced game options"
+msgstr "OPSI GAME LANJUTAN"
+
+msgid "INPUT"
+msgstr "MASUKAN"
+
+msgid "Unknown"
+msgstr "Tidak dikenal"
+
+msgid "FILTER GAMELIST BY"
+msgstr "FILTER DAFTAR GAME BERDASARKAN"
+
+msgid "EDIT DYNAMIC COLLECTION FILTERS"
+msgstr "EDIT FILTER KOLEKSI DINAMIS"
+
+msgid "RESET ALL FILTERS"
+msgstr "RESET SEMUA FILTER"
+
+msgid "FIND GAMES"
+msgstr "TEMUKAN GAME"
+
+msgid "SYSTEMS"
+msgstr "SISTEM"
+
+msgid "NAVIGATION"
+msgstr "NAVIGASI"
+
+msgid "RESET FILTERS"
+msgstr "ATUR ULANG FILTERS"
+
+msgid "SELECT RANDOM GAME"
+msgstr "PILIH GAME RANDOM"
+
+#. Batocera: LAUNCH SCREENSAVER
+msgid "LAUNCH SYSTEM SCREENSAVER"
+msgstr "LUNCURKAN SCREENSAVER"
+
+msgid "SORT GAMES BY"
+msgstr "URUT GAME BERDASARKAN"
+
+msgid "COLLECTION"
+msgstr "KOLEKSI"
+
+msgid "VIEW OPTIONS"
+msgstr "LIHAT PILIHAN"
+
+msgid "GAMELIST VIEW STYLE"
+msgstr "GAYA TAMPILAN GAMELIST"
+
+msgid "VIEW CUSTOMIZATION"
+msgstr "LIHAT KUSTOMISASI"
+
+msgid "ADVANCED SYSTEM OPTIONS"
+msgstr "PILIHAN SISTEM LANJUTAN"
+
+msgid "FILTER GAMES BY TEXT"
+msgstr "FILTER ULANG"
+
+#. Batocera: START SCREENSAVER AFTER
+msgid "SCREENSAVER AFTER"
+msgstr "MULAI SCREENSAVER SETELAH"
+
+msgid "SCREENSAVER CONTROLS"
+msgstr "KONTROL SCREENSAVER"
+
+#. Batocera: SCREENSAVER TYPE
+msgid "SCREENSAVER BEHAVIOR"
+msgstr "JENIS SCREENSAVER"
+
+msgid "STOP MUSIC ON SCREENSAVER"
+msgstr "STOP MUSIC ON SCREENSAVER"
+
+#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+msgid "VIDEO SCREENSAVER SETTINGS"
+msgstr "PENGATURAN SCREENSAVER VIDEO ACAK"
+
+msgid "SLIDESHOW SCREENSAVER SETTINGS"
+msgstr "PENGATURAN SLIDESHOW SCREENSAVER"
+
+#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+msgid "SLIDESHOW SCREENSAVER"
+msgstr "PENGATURAN SLIDESHOW SCREENSAVER"
+
+msgid "MAIN MENU"
+msgstr "MENU UTAMA"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS"
+
+msgid "SCRAPER"
+msgstr "SCRAPER"
+
+msgid "SOUND SETTINGS"
+msgstr "PENGATURAN SUARA"
+
+#. Batocera: USER INTERFACE SETTINGS
+msgid "UI SETTINGS"
+msgstr "PENGATURAN ANTARMUKA PENGGUNA"
+
+msgid "GAME SETTINGS"
+msgstr "PENGATURAN GAME"
+
+msgid "CONFIGURE INPUT"
+msgstr "KONFIGURASI INPUT"
+
+msgid "UPDATES & DOWNLOADS"
+msgstr "PEMBARUAN & UNDUHAN"
+
+msgid "SYSTEM SETTINGS"
+msgstr "PENGATURAN SISTEM"
+
+msgid "INFORMATION"
+msgstr "INFORMASI"
+
+msgid "UNLOCK USER INTERFACE MODE"
+msgstr "BUKA MODE ANTARMUKA PENGGUNA"
+
+msgid "SCRAPE FROM"
+msgstr "SCRAPE DARI"
+
+msgid "SCRAPE NOW"
+msgstr "HIMPUN SEKARANG"
+
+msgid "SYSTEM VOLUME"
+msgstr "VOLUME SISTEM"
+
+msgid "ENABLE NAVIGATION SOUNDS"
+msgstr "AKTIFKAN SUARA NAVIGASI"
+
+msgid "Do you want to proceed?"
+msgstr "Apakah Anda ingin melanjutkan?"
+
+msgid "SCREENSAVER SETTINGS"
+msgstr "PENGATURAN SCREENSAVER"
+
+msgid "QUICK SYSTEM SELECT"
+msgstr "PILIH SISTEM CEPAT"
+
+msgid "CAROUSEL TRANSITIONS"
+msgstr "TRANSISI CAROUSEL"
+
+msgid "THEME SET"
+msgstr "SET TEMA"
+
+msgid "THEME CONFIGURATION"
+msgstr "KONFIGURASI TEMA"
+
+#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+msgid "IGNORE ARTICLES (NAME SORT ONLY)"
+msgstr "ABAIKAN ARTIKEL TERKEMUKA SAAT MENYORTIR"
+
+msgid "START ON SYSTEM"
+msgstr "MULAI PADA SISTEM"
+
+msgid "NONE"
+msgstr "TIDAK ADA"
+
+msgid "RESTORE LAST SELECTED"
+msgstr "PULIHKAN TERAKHIR DIPILIH"
+
+msgid "START ON GAMELIST"
+msgstr "MULAI DI DAFTAR GAME"
+
+msgid "ON-SCREEN HELP"
+msgstr "BANTUAN DI LAYAR"
+
+#. Batocera: ENABLE GAME FILTERING
+msgid "ENABLE FILTERS"
+msgstr "AKTIFKAN FILTER GAME"
+
+msgid "VRAM LIMIT"
+msgstr "BATAS VRAM"
+
+#. Batocera: POWER SAVING MODE
+msgid "POWER SAVER MODES"
+msgstr "MODE HEMAT DAYA"
+
+#. Batocera: PARSE GAMELISTS ONLY
+msgid "PARSE GAMESLISTS ONLY"
+msgstr "PARSE HANYA LISTGAME"
+
+msgid "SEARCH FOR LOCAL ART"
+msgstr "CARI ART LOKAL"
+
+msgid "SHOW HIDDEN FILES"
+msgstr "TAMPILKAN FILE TERSEMBUNYI"
+
+#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+msgid "USE OMX PLAYER (HW ACCELERATED)"
+msgstr "GUNAKAN OMX PLAYER (DIBANTU HARDWARE)"
+
+msgid "SHOW FRAMERATE"
+msgstr "TAMPILKAN FRAMERATE"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
+msgstr "ANDA YAKIN INGIN MENGKONFIGURASI INPUT?"
+
+msgid "REALLY RESTART?"
+msgstr "YAKIN NYALAKAN ULANG?"
+
+msgid "REALLY QUIT?"
+msgstr "YAKIN KELUAR?"
+
+msgid "QUIT EMULATIONSTATION"
+msgstr "KELUAR EMULATIONSTATION"
+
+msgid "RESTART SYSTEM"
+msgstr "NYALAKAN ULANG SISTEM"
+
+msgid "REALLY SHUTDOWN?"
+msgstr "YAKIN MEMATIKAN?"
+
+msgid "SHUTDOWN SYSTEM"
+msgstr "MATIKAN SISTEM"
+
+msgid "ENTER THE CODE NOW TO UNLOCK"
+msgstr "MASUKKAN KODE UNTUK MEMBUKA"
+
+msgid "LANGUAGE"
+msgstr "BAHASA"
+
+msgid "LANGUAGE (REGION)"
+msgstr "BAHASA (WILAYAH)"
+
+msgid "GAME LAUNCH TRANSITION"
+msgstr "TRANSISI PELUNCURAN GAME"
+
+msgid "GAME MEDIAS DURING FAST SCROLLING"
+msgstr "MEDIA GAME SELAMA GULIR SCROLL CEPAT"
+
+msgid "QUICK JUMP LETTER"
+msgstr "TULISAN QUICK JUMP"
+
+msgid "ACCESS GAME OPTIONS WITH NORTH BUTTON"
+msgstr "OPSI AKSES GAME DENGAN NORTH BUTTON"
+
+msgid ""
+"Switches to short-press North for Savestates & long-press South button for Game Options"
+msgstr ""
+"Tekan Sebentar Ã¢â€“Â³ ( Segitiga ) untuk Penyimpanandan tekan lama Ãƒâ€” untuk pengaturan game"
+
+msgid "PRELOAD UI ELEMENTS ON BOOT"
+msgstr "PRAMUAT ELEMEN UI SAAT BOOT"
+
+msgid ""
+"Reduces lag when entering gamelists from the system menu, increases boot time"
+msgstr ""
+"Mengurangi lag saat memasukkan daftar game dari menu sistem, menambah waktu boot"
+
+msgid "VIDEO OPTIONS"
+msgstr "PILIHAN VIDEO"
+
+msgid "VSYNC"
+msgstr "VSYNC"
+
+msgid "ANTI-ALIASING (MSAA)"
+msgstr "ANTI-ALIASING (MSAA)"
+
+msgid "DISABLED"
+msgstr "TIDAK AKTIF"
+
+msgid "TOOLS"
+msgstr "PERALATAN"
+
+msgid "STOP LAUNCHING THIS GAME AT STARTUP"
+msgstr "BERHENTI MELUNCURKAN GAME INI SAAT MULAI"
+
+msgid "LOG LEVEL"
+msgstr "TINGKAT LOG"
+
+msgid "CLEAN GAMELISTS & REMOVE UNUSED MEDIA"
+msgstr "BERSIHKAN LIST GAME dan HAPUS MEDIA YANG TIDAK DIGUNAKAN"
+
+msgid "Remove unused entries, and clean references to missing medias."
+msgstr "Buang entri tidak terpakai, dan hapus referensi ke media yang hilang."
+
+msgid "ARE YOU SURE?"
+msgstr "YAKIN?"
+
+msgid "RESET GAMELISTS USAGE DATA"
+msgstr "ATUR ULANG PENGGUNAAN DATA DAFTAR GAME"
+
+msgid "Reset values of GameTime, PlayCount and LastPlayed metadata."
+msgstr ""
+"Atur ulang nilai metadata durasi main, penghitung main, dan terakhir dimainkan."
+
+msgid "RESET FILE EXTENSIONS"
+msgstr "RESET EKSTENSI FILE"
+
+msgid "Reset customized file extensions filters to default."
+msgstr "Atur ulang perubahan filter ekstensi file ke semula."
+
+msgid "REDETECT ALL GAMES' LANG/REGION"
+msgstr "DETEKSI ULANG SEMUA BAHASA/REGION GAME"
+
+msgid "FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS"
+msgstr "TEMUKAN SEMUA GAME DENGAN NETPLAY/PRESTASI"
+
+msgid "CLEAR CACHES"
+msgstr "HAPUS CACHE"
+
+msgid "USER INTERFACE"
+msgstr "ANTARMUKA PENGGUNA"
+
+msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
+msgstr "SEMBUNYIKAN EMULATIONSTATION SAAT MENJALANKAN GAME"
+
+msgid "OPTIMIZATIONS"
+msgstr "OPTIMASI"
+
+msgid "PRELOAD METADATA MEDIA ON BOOT"
+msgstr "PRAMUAT METADATA MEDIA SAAT BOOT"
+
+msgid ""
+"Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
+msgstr ""
+"Mengurangi lag saat menggulir sepenuhnya daftar game yang yang terhimpu meningkatkan waktu boot"
+
+msgid "THREADED LOADING"
+msgstr "MEMUAT THREAD"
+
+msgid "ASYNC IMAGE LOADING"
+msgstr "PEMUATAN GAMBAR ASYNC"
+
+msgid "OPTIMIZE IMAGES VRAM USE"
+msgstr "OPTIMALKAN GAMBAR UNTUK VRAM"
+
+msgid "OPTIMIZE VIDEO VRAM USAGE"
+msgstr "OPTIMALKAN VIDEO UNTUK VRAM"
+
+msgid "USE FILESYSTEM CACHE"
+msgstr "USE FILESYSTEM CACHE"
+
+msgid "SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "SCRAPER SEDANG BERJALAN. INGIN MENGHENTIKANNYA?"
+
+msgid "REALLY UPDATE GAMELISTS?"
+msgstr "BENERAN UPDATE LISTGAME?"
+
+msgid "LAUNCH THIS GAME AT STARTUP"
+msgstr "JALANKAN GAME INI SAAT MULAI"
+
+msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
+msgstr "YAKIN MEMATIKAN TANPA MENYIMPAN METADATA?"
+
+msgid "FAST SHUTDOWN SYSTEM"
+msgstr "MATIKAN SISTEM DENGAN CEPAT"
+
+msgid "Shutdown without saving metadata."
+msgstr "Matikan tanpa menyimpan metadata."
+
+msgid "QUICK ACCESS"
+msgstr "AKSES CEPAT"
+
+msgid "LAUNCH SCREENSAVER"
+msgstr "LUNCURKAN SCREENSAVER"
+
+msgid "VIEW USER MANUAL"
+msgstr "LIHAT PANDUAN PENGGUNA"
+
+#. Batocera: CHOOSE
+msgid "choose"
+msgstr "PILIH"
+
+msgid "SAVE CHANGES?"
+msgstr "SIMPAN PERUBAHAN?"
+
+msgid "EDIT METADATA"
+msgstr "UBAH METADATA"
+
+msgid "TAGS"
+msgstr "LABEL"
+
+msgid "GENRES"
+msgstr "GENRE"
+
+msgid "SAVE"
+msgstr "SIMPAN"
+
+msgid "DELETE"
+msgstr "HAPUS"
+
+msgid "ALL"
+msgstr "SEMUA"
+
+#. Batocera: VIEW DETAILS
+msgid "view details"
+msgstr "LIHAT RINCIAN"
+
+msgid "RETROACHIEVEMENTS SETTINGS"
+msgstr "PENGATURAN RETROACHIEVEMENTS"
+
+msgid "USERNAME"
+msgstr "NAMA PENGGUNA"
+
+msgid "PASSWORD"
+msgstr "KATA SANDI"
+
+msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgstr "MEMBUKA PERINGKAT SUARA RETRO"
+
+msgid "UNLOCK SOUND"
+msgstr "MEMBUKA SUARA"
+
+msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
+msgstr "TAMPILKAN PENCAPAIAN RETRO DI MENU UTAMA"
+
+msgid "View your RetroAchievements stats right from the main menu!"
+msgstr "Lihat statistik RetroAchievements Anda langsung dari menu utama!"
+
+msgid "GAME INDEXES"
+msgstr "INDEKS GAME"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEKS GAME BARU - SAAT MEMULAI"
+
+msgid "INDEX GAMES"
+msgstr "INDEK GAME"
+
+msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
+msgstr "TIDAK DAPAT MENGAKTIFKAN PENCAPAIAN:"
+
+msgid "GAMES TO INDEX"
+msgstr "GAME KE INDEKS"
+
+msgid "ONLY MISSING"
+msgstr "HANYA HILANG"
+
+msgid "SYSTEMS INCLUDED"
+msgstr "SISTEM TERMASUK"
+
+msgid "START"
+msgstr "MULAI"
+
+msgid "START NEW GAME"
+msgstr "MULAI GAME BARU"
+
+msgid "START NEW AUTO SAVE"
+msgstr "MULAI SIMPAN OTOMATIS BARU"
+
+msgid "AUTO SAVE"
+msgstr "SIMPAN OTOMATIS"
+
+msgid "SAVESTATE MANAGER"
+msgstr "MANAJER SIMPAN"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "HAPUS"
+
+#. Batocera: COPY TO FREE SLOT
+msgid "copy to free slot"
+msgstr "SALIN KE SLOT BEBAS"
+
+msgid "SYSTEM"
+msgstr "SISTEM"
+
+msgid "LAST DAY"
+msgstr "HARI TERAKHIR"
+
+msgid "LAST WEEK"
+msgstr "MINGGU LALU"
+
+msgid "LAST 15 DAYS"
+msgstr "15 HARI LALU"
+
+msgid "LAST MONTH"
+msgstr "BULAN LALU"
+
+msgid "LAST 3 MONTHS"
+msgstr "3 BULAN LALU"
+
+msgid "LAST YEAR"
+msgstr "TAHUN LALU"
+
+msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "PENGUMPULAN DATA SEDANG BERJALAN. INGIN BERHENTI?"
+
+msgid "GAMES TO SCRAPE FOR"
+msgstr "GAME UNTUK SCRAPE"
+
+msgid "GAMES MISSING ANY MEDIA"
+msgstr "GAME TIDAK MEMILIKI MEDIA APAPUN"
+
+msgid "GAMES MISSING ALL MEDIA"
+msgstr "GAME TIDAK MEMILIKI SEMUA MEDIA"
+
+msgid "IGNORE RECENTLY SCRAPED GAMES"
+msgstr "ABAIKAN GAME YANG BARU DISCRAPE"
+
+msgid "SCREENSHOT"
+msgstr "TANGKAPAN LAYAR"
+
+msgid "TITLE SCREENSHOT"
+msgstr "JUDUL TANGKAPAN LAYAR"
+
+msgid "MIX V1"
+msgstr "MIX V1"
+
+msgid "MIX V2"
+msgstr "MIX V2"
+
+msgid "BOX 2D"
+msgstr "BOX 2D"
+
+msgid "BOX 3D"
+msgstr "BOX 3D"
+
+msgid "FAN ART"
+msgstr "KARYA SENI"
+
+msgid "IMAGE SOURCE"
+msgstr "SUMBER GAMBAR"
+
+msgid "BOX SOURCE"
+msgstr "SUMBER BOX"
+
+msgid "HD WHEEL"
+msgstr "RODA HD"
+
+msgid "WHEEL"
+msgstr "WHEEL"
+
+msgid "MARQUEE"
+msgstr "MARQUEE"
+
+msgid "LOGO SOURCE"
+msgstr "SUMBER LOGO"
+
+msgid "PREFERED REGION"
+msgstr "WILAYAH PILIHAN"
+
+msgid "OVERWRITE NAMES"
+msgstr "TIMPA NAMA"
+
+msgid "OVERWRITE DESCRIPTIONS"
+msgstr "TIMPA DESKRIPSI"
+
+msgid "OVERWRITE MEDIAS"
+msgstr "TIMPA MEDIA"
+
+msgid "SCRAPE FOR"
+msgstr "SCRAPE UNTUK"
+
+msgid "SHORT NAME"
+msgstr "URUTKAN NAMA"
+
+msgid "VIDEO"
+msgstr "VIDEO"
+
+msgid "BEZEL (16:9)"
+msgstr "RESOLUSI (16:9)"
+
+msgid "BOX BACKSIDE"
+msgstr "BAGIAN BELAKANG BOX"
+
+msgid "MAP"
+msgstr "PETA"
+
+msgid "MANUAL"
+msgstr "PANDUAN"
+
+msgid "MANUAL SCRAPE"
+msgstr "SCRAPE MANUAL"
+
+msgid "INCLUDED SCRAPERS"
+msgstr "SCRAPER YANG TERSEDIA"
+
+msgid "SCREENSCRAPER"
+msgstr "SCREENSCRAPER"
+
+msgid "SHOW DATE TIME"
+msgstr "TAMPILKAN WAKTU TANGGAL"
+
+msgid "DATE FORMAT"
+msgstr "FORMAT TANGGAL"
+
+msgid "TIME FORMAT"
+msgstr "FORMAT WAKTU"
+
+msgid "USE MARQUEE AS GAME INFO"
+msgstr "GUNAKAN MARQUEE SEBAGAI INFO GAME"
+
+msgid "DECORATION SET USED"
+msgstr "SET DEKORASI YANG DIGUNAKAN"
+
+#. Batocera: USE CUSTOM IMAGES
+msgid "USE CUSTOM MEDIA"
+msgstr "GUNAKAN GAMBAR KUSTOM"
+
+#. Batocera: CUSTOM IMAGE DIRECTORY
+msgid "CUSTOM MEDIA DIR"
+msgstr "DIREKTORI GAMBAR KUSTOM"
+
+#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+msgid "CUSTOM IMAGE FILTER"
+msgstr "EKSTENSI FILE GAMBAR KUSTOM"
+
+#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+msgid "CUSTOM VIDEO FILTER"
+msgstr "EKSTENSI FILE VIDEO KUSTOM"
+
+msgid "SHOW GAME INFO"
+msgstr "TAMPILKAN INFORMASI GAME"
+
+msgid "PER SYSTEM ADVANCED CONFIGURATION"
+msgstr "KONFIGURASI LANJUTAN PER SISTEM"
+
+msgid "DEFAULT GLOBAL SETTINGS"
+msgstr "PENGATURAN GLOBAL DEFAULT"
+
+msgid "AUTOCONFIGURE CONTROLLERS"
+msgstr "KONTROL KONFIGURASI OTOMATIS"
+
+msgid "ON"
+msgstr "NYALA"
+
+msgid "OFF"
+msgstr "MATI"
+
+msgid "GAMELIST STYLE"
+msgstr "GAYA LISTGAME"
+
+msgid "DEFAULT GRID SIZE"
+msgstr "UKURAN GRID DEFAULT"
+
+msgid "THEME OPTIONS"
+msgstr "PILIHAN TEMA"
+
+msgid "GAMELIST THEME OPTIONS"
+msgstr "PILIHAN TEMA LISTGAME"
+
+msgid "DEFAULT VALUE"
+msgstr "NILAI DEFAULT"
+
+msgid "RESET CUSTOMIZATIONS"
+msgstr "RESET KUSTOMISASI"
+
+msgid "GAMELIST OPTIONS"
+msgstr "OPSI LISTGAME"
+
+msgid "SHOW FAVORITES ON TOP"
+msgstr "TAMPILKAN FAVORIT DI ATAS"
+
+msgid "SHOW FOLDERS"
+msgstr "TAMPILKAN FOLDER"
+
+msgid "always"
+msgstr "selalu"
+
+msgid "never"
+msgstr "tidak pernah"
+
+msgid "having multiple games"
+msgstr "memiliki banyak permainan"
+
+msgid "SHOW '..' PARENT FOLDER"
+msgstr "TAMPILKAN '..' FOLDER INDUK"
+
+msgid "ICONS"
+msgstr "IKON"
+
+msgid "AFTER NAME"
+msgstr "NAMA SETELAHNYA"
+
+msgid "BEFORE NAME"
+msgstr "NAMA SEBELUMNYA"
+
+msgid "SHOW TAGS ICONS"
+msgstr "TAMPILKAN IKON LABEL"
+
+msgid "SHOW REGION FLAG"
+msgstr "TAMPILKAN BENDERA WILAYAH"
+
+msgid "SHOW SAVESTATE ICON"
+msgstr "TAMPILKAN IKON PENYIMPANAN"
+
+msgid "SHOW MANUAL ICON"
+msgstr "TAMPILKAN IKON SECARA MANUAL"
+
+msgid "SHOW RETROACHIEVEMENTS ICON"
+msgstr "TAMPILKAN IKON RETROACHIEVEMENTS"
+
+msgid "SHOW GUN ICON"
+msgstr "TAMPILKAN IKON GUN"
+
+msgid "SHOW WHEEL ICON"
+msgstr "TAMPILKAN IKON WHEEL"
+
+msgid "SHOW TRACKBALL ICON"
+msgstr "TAMPILKAN IKON TRACKBALL"
+
+msgid "SHOW SPINNER ICON"
+msgstr "TAMPILKAN IKON SPINNER"
+
+msgid "SHOW FILENAMES INSTEAD"
+msgstr "TAMPILKAN NAMA FILE SEHARUSNYA"
+
+msgid "FILE EXTENSIONS"
+msgstr "EKSTENSI FILE"
+
+msgid "DOWNLOADS"
+msgstr "UNDUHAN"
+
+msgid "THEMES"
+msgstr "TEMA"
+
+msgid "No items"
+msgstr "Tidak ada item"
+
+msgid "THEMES DOWNLOADER"
+msgstr "PENGUNDUH TEMA"
+
+msgid "SELECT THEMES TO INSTALL/REMOVE"
+msgstr "PILIH TEMA YANG AKAN DIPASANG/HAPUS"
+
+#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+msgid "'{}' ADDED TO DOWNLOAD QUEUE"
+msgstr "'{}' DITAMBAHKAN KE ANTRIAN UNDUH"
+
+msgid "INSTALL"
+msgstr "PASANG"
+
+msgid "CURRENTLY IN DOWNLOAD QUEUE"
+msgstr "SEDANG ANTRI MENGUNDUH"
+
+msgid "CURRENT THEME"
+msgstr "TEMA SAAT INI"
+
+#. Batocera: VIDEO DURATION (SECS)
+msgid "SWAP VIDEO AFTER (SECS)"
+msgstr "DURASI VIDEO (DETIK)"
+
+#. Batocera: STRETCH VIDEOS
+msgid "STRETCH VIDEO ON SCREENSAVER"
+msgstr "RENTANG-KAN VIDEOS"
+
+msgid "USE OMX PLAYER FOR SCREENSAVER"
+msgstr "GUNAKAN OMX PLAYER UNTUK SCREENSAVER"
+
+#. Batocera: SHOW GAME INFO
+msgid "SHOW GAME INFO ON SCREENSAVER"
+msgstr "TAMPILKAN INFORMASI GAME"
+
+#. Batocera: MUTE VIDEO AUDIO
+msgid "MUTE SCREENSAVER AUDIO"
+msgstr "BISUKAN SUARA VIDIO"
+
+msgid "USE CUSTOM VIDEOS"
+msgstr "GUNAKAN VIDIO KOSTOM"
+
+msgid "CUSTOM VIDEO DIRECTORY"
+msgstr "DIREKTORI VIDIO KUSTOM"
+
+msgid "USE VIDEOS IN SUBFOLDERS OF CUSTOM DIRECTORY"
+msgstr "GUNAKAN VIDEO DALAM SUBFOLDER DIREKTORI KUSTOM"
+
+msgid "CUSTOM VIDEO FILE EXTENSIONS"
+msgstr "EKSTENSI FILE VIDEO KUSTOM"
+
+msgid "ACCOUNTS"
+msgstr "AKUN"
+
+msgid "SHOW CLOCK"
+msgstr "TAMPILKAN JAM"
+
+msgid "SHOW CLOCK IN 12-HOUR FORMAT"
+msgstr "TAMPILKAN JAM DALAM FORMAT 12 JAM"
+
+msgid "SHOW BATTERY STATUS"
+msgstr "TAMPILKAN STATUS BATERAI"
+
+msgid "ICON"
+msgstr "IKON"
+
+msgid "ICON AND TEXT"
+msgstr "IKON DAN TEKS"
+
+msgid "SHOW NETWORK INDICATOR"
+msgstr "TAMPILKAN INDIKATOR JARINGAN"
+
+msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
+msgstr "TAMPILKAN OVERLAY SAAT VOLUME BERUBAH"
+
+msgid "FPS LIMIT"
+msgstr "BATAS FPS"
+
+msgid "NETWORK SETTINGS"
+msgstr "PENGATURAN JARINGAN"
+
+msgid "SERVICES"
+msgstr "LAYANAN"
+
+msgid "SECURITY"
+msgstr "KEAMANAN"
+
+msgid "STORAGE"
+msgstr "PENYIMPANAN"
+
+#. Batocera: PLEASE WAIT
+msgid "PLEASE WAIT..."
+msgstr "MOHON TUNGGU..."
+
+msgid "ENABLE BLUETOOTH"
+msgstr "NYALAKAN BLUETOOTH"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "PASANGKAN PAD BLUETOOTH SECARA OTOMATIS"
+
+#. Batocera: Searching
+msgid "SEARCHING..."
+msgstr "Mencari..."
+
+msgid "DEVICE OPTIONS"
+msgstr "OPSI PERANGKAT"
+
+#. Batocera: Battery
+msgid "BATTERY"
+msgstr "Baterai"
+
+msgid "DISCONNECT"
+msgstr "PUTUSKAN"
+
+msgid "CONNECT"
+msgstr "SAMBUNGKAN"
+
+msgid "TIME ZONE"
+msgstr "ZONA WAKTU"
+
+msgid "IP ADDRESS"
+msgstr "ALAMAT IP"
+
+msgid "HOSTNAME"
+msgstr "NAMA HOST"
+
+msgid "ENABLE WI-FI"
+msgstr "AKTIFKAN WI-FI"
+
+msgid "WI-FI COUNTRY"
+msgstr "NEGARA WI-FI"
+
+#. Batocera: SEARCHING WI-FI NETWORKS
+msgid "SEARCHING WI-FI NETWORKS..."
+msgstr "MENCARI JARINGAN WI-FI..."
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "TIDAK DITEMUKAN JARINGAN WI-FI"
+
+msgid "ROOT PASSWORD"
+msgstr "SANDI ROOT"
+
+msgid "EJECT"
+msgstr "KELUARKAN (EJECT)"
+
+msgid "CHECK FOR UPDATES"
+msgstr "PERIKSA PEMBARUAN"
+
+msgid "START UPDATE"
+msgstr "MULAI PEMBARUAN"
+
+#. Batocera: Installed
+msgid "INSTALLED"
+msgstr "Terpasang"
+
+msgid "ENABLE PUBLIC WEB API ACCESS"
+msgstr "AKTIFKAN PUBLIK AKSES WEB API"
+
+msgid "GO TO LETTER"
+msgstr "KE SURAT"
+
+msgid "GO TO MANUFACTURER"
+msgstr "KE PRODUSEN"
+
+msgid "GO TO HARDWARE"
+msgstr "KE HARDWARE"
+
+msgid "GO TO DECADE"
+msgstr "KE DEKADE"
+
+msgid "SYSTEM INFO"
+msgstr "INFORMASI SISTEM"
+
+msgid "QUICK SEARCH"
+msgstr "PENCARIAN CEPAT"
+
+msgid "CONFIGURATION"
+msgstr "KONFIGURASI"
+
+#. Batocera: %i GAME
+msgid "{} GAME AVAILABLE"
+msgid_plural "{} GAMES AVAILABLE"
+msgstr[0] "GAME {}"
+
+msgid "random"
+msgstr "acak"
+
+#. Batocera: QUICK ACCESS
+msgid "quick access"
+msgstr "AKSES CEPAT"
+
+#. Batocera: MENU
+msgid "menu"
+msgstr "MENU"
+
+#. Batocera: Game time
+msgid "Game time: "
+msgstr "Lama Bermain: "
+
+#. Batocera: Favorite
+msgid "Favorite: "
+msgstr "Favorit: "
+
+#. Batocera: Rating
+msgid "Rating: "
+msgstr "Peringkat: "
+
+#. Batocera: Released
+msgid "Released: "
+msgstr "Diterbitkan: "
+
+#. Batocera: Developer
+msgid "Developer: "
+msgstr "Pengembang: "
+
+#. Batocera: Publisher
+msgid "Publisher: "
+msgstr "Penerbit: "
+
+#. Batocera: Genre
+msgid "Genre: "
+msgstr "Genre: "
+
+#. Batocera: Players
+msgid "Players: "
+msgstr "Pemain: "
+
+#. Batocera: Last played
+msgid "Last played: "
+msgstr "Terakhir Dimainkan: "
+
+#. Batocera: Times played
+msgid "Times played: "
+msgstr "Waktu bermain: "
+
+#. Batocera: SYSTEM
+msgid "system"
+msgstr "SISTEM"
+
+#. Batocera: SAVESTATES (HOLD)
+msgid "savestates (hold)"
+msgstr "SIMPAN STATUS (HOLD)"
+
+#. Batocera: GAME OPTIONS (HOLD)
+msgid "game options (hold)"
+msgstr "PILIHAN GAME (HOLD)"
+
+#. Batocera: OPTIONS
+msgid "options"
+msgstr "PILIHAN"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Favorit"
+
+msgid ""
+"CALIBRATING GUN\n"
+"Fire on targets to calibrate"
+msgstr ""
+"KALIBRASI GUN\n"
+"Sesuaikan Target untuk Melakukan Kalibrasi"
+
+#. Batocera: Unknown
+msgid "unknown"
+msgstr "Tidak dikenal"
+
+msgid "SELECT ALL"
+msgstr "PILIH SEMUA"
+
+msgid "SELECT NONE"
+msgstr "TIDAK SATUPUN"
+
+#. Batocera: %i SELECTED
+msgid "{} SELECTED"
+msgid_plural "{} SELECTED"
+msgstr[0] "{} DIPILIH"
+
+#. Batocera: CHANGE
+msgid "change"
+msgstr "UBAH"
+
+#. Batocera: MOVE CURSOR
+msgid "move cursor"
+msgstr "GERAK KURSOR"
+
+#. Batocera: EDIT
+msgid "edit"
+msgstr "UBAH"
+
+msgid "WELCOME"
+msgstr "SELAMAT DATANG"
+
+msgid "NO GAMEPADS DETECTED"
+msgstr "TIDAK, GAMEPAD TIDAK TERDETEKSI"
+
+msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
+msgstr "TAHAN TOMBOL DI PERANGKATMU UNTUK KONFIGURASI."
+
+msgid "PRESS ESC OR A HOTKEY TO CANCEL."
+msgstr "TEKAN ESC ATAU HOTKEY UNTUK BATAL."
+
+#. Batocera: %i GAMEPAD DETECTED
+msgid "{} GAMEPAD DETECTED"
+msgid_plural "{} GAMEPADS DETECTED"
+msgstr[0] "{} GAMEPAD TERDETEKSI"
+
+msgid "D-PAD UP"
+msgstr "D-PAD ATAS"
+
+msgid "D-PAD DOWN"
+msgstr "D-PAD BAWAH"
+
+msgid "D-PAD LEFT"
+msgstr "D-PAD KIRI"
+
+msgid "D-PAD RIGHT"
+msgstr "D-PAD KANAN"
+
+msgid "SELECT"
+msgstr "PILIH"
+
+msgid "LEFT SHOULDER"
+msgstr "BAHU KIRI (L1/LB)"
+
+msgid "RIGHT SHOULDER"
+msgstr "BAHU KANAN (R1/RB)"
+
+msgid "LEFT TRIGGER"
+msgstr "PEMICU KIRI (L2/LT)"
+
+msgid "RIGHT TRIGGER"
+msgstr "PEMICU KANAN (R2/RT)"
+
+#. Batocera: LEFT STICK PRESS
+msgid "LEFT THUMB"
+msgstr "TEKAN STIK KIRI (L3)"
+
+#. Batocera: RIGHT STICK PRESS
+msgid "RIGHT THUMB"
+msgstr "TEKAN STIK KANAN (R3)"
+
+msgid "CONFIGURING"
+msgstr "MENGKONFIGURASI"
+
+msgid "KEYBOARD"
+msgstr "KEYBOARD"
+
+msgid "CEC"
+msgstr "CEC"
+
+#. Batocera: GAMEPAD %i
+msgid "GAMEPAD {}"
+msgstr "GAMEPAD {}"
+
+msgid "HOLD ANY BUTTON TO SKIP"
+msgstr "TAHAN TOMBOL APAPUN UNTUK LEWATI"
+
+msgid "-NOT DEFINED-"
+msgstr "-TIDAK TERDEFINISI-"
+
+msgid "PRESS ANYTHING"
+msgstr "TEKAN APA SAJA"
+
+msgid "ALREADY TAKEN"
+msgstr "SUDAH DIGUNAKAN"
+
+#. Batocera: HOLD FOR %iS TO SKIP
+msgid "HOLD FOR {}S TO SKIP"
+msgid_plural "HOLD FOR {}S TO SKIP"
+msgstr[0] "TAHAN {} UNTUK LEWATI"

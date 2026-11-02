@@ -1,0 +1,1555 @@
+# ca translation of MiSTerStation, from Batocera EmulationStation's
+# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
+# EmulationStation's English by scripts/gen-locale.py.
+# Batocera translators: pedrobarbosa
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ca\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "QUIT"
+msgstr "SORTIR"
+
+msgid "AN ERROR OCCURRED"
+msgstr "S'HA PRODUÏT UN ERROR"
+
+#. Batocera: UKNOWN ERROR
+msgid "UNKNOWN ERROR"
+msgstr "ERROR DESCONEGUT"
+
+msgid "SEARCH"
+msgstr "CERCAR"
+
+msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "LA VALIDACIÓ DE JOCS S'ESTÀ REALITZANT. VOL ATURAR-LA?"
+
+msgid "YES"
+msgstr "SÍ"
+
+msgid "NO"
+msgstr "NO"
+
+msgid "PLEASE WAIT"
+msgstr "ESPERI SI US PLAU"
+
+msgid "WRITE AN NFC TAG FOR THIS GAME"
+msgstr "ESCRIURE UNA TARGETA NFC PER AQUEST JOC"
+
+msgid "WRITE"
+msgstr "GRAVAR"
+
+msgid "CANCEL"
+msgstr "CANCEL·LAR"
+
+msgid "PLACE A TAG ON THE WRITER..."
+msgstr "APROPA UNA TARGETA AL GRAVADOR…"
+
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "CANCEL·LAR"
+
+#. Batocera: RATING
+msgid "RATING:"
+msgstr "VALORACIÓ:"
+
+#. Batocera: Released
+msgid "RELEASED:"
+msgstr "Publicat:"
+
+#. Batocera: Developer
+msgid "DEVELOPER:"
+msgstr "Desenvolupador:"
+
+#. Batocera: Publisher
+msgid "PUBLISHER:"
+msgstr "Distribuïdor:"
+
+#. Batocera: GENRE
+msgid "GENRE:"
+msgstr "GÈNERE:"
+
+#. Batocera: PLAYERS
+msgid "PLAYERS:"
+msgstr "JUGADORS:"
+
+msgid "WORKING..."
+msgstr "S'ESTÀ TREBALLANT…"
+
+msgid "NO GAMES FOUND - SKIP"
+msgstr "NO S'HA TROBAT CAP JOC - OMET"
+
+msgid "RETRY"
+msgstr "TORNA-HO A INTENTAR"
+
+msgid "SKIP"
+msgstr "OMETRE"
+
+msgid "DOWNLOADING"
+msgstr "DESCARREGANT"
+
+msgid "SEARCH FOR"
+msgstr "CERCA PER"
+
+#. Batocera: ACCEPT RESULT
+msgid "accept result"
+msgstr "ACCEPTA EL RESULTAT"
+
+msgid "GAME COLLECTION SETTINGS"
+msgstr "CONFIGURACIÓ DE COL·LECCIONS DE JOCS"
+
+msgid "COLLECTIONS TO DISPLAY"
+msgstr "COL·LECCIONS A MOSTRAR"
+
+msgid "SYSTEMS DISPLAYED"
+msgstr "SISTEMES MOSTRATS"
+
+msgid "GROUPED SYSTEMS"
+msgstr "SISTEMES AGRUPATS"
+
+msgid "CREATE CUSTOM COLLECTION"
+msgstr "CREAR COL·LECCIÓ PERSONALITZADA"
+
+msgid "CREATE NEW EDITABLE COLLECTION"
+msgstr "CREAR NOVA COL·LECCIÓ EDITABLE"
+
+msgid "CREATE NEW DYNAMIC COLLECTION"
+msgstr "CREAR NOVA COL·LECCIÓ DINÀMICA"
+
+msgid "OPTIONS"
+msgstr "OPCIONS"
+
+msgid "ALPHABETICALLY"
+msgstr "ALFABÈTICAMENT"
+
+msgid "BY MANUFACTURER"
+msgstr "PER MARCA"
+
+msgid "BY HARDWARE TYPE THEN ALPHABETICALLY"
+msgstr "PER TIPUS DE MAQUINARI. LLAVORS, ALFABÈTICAMENT"
+
+msgid "BY HARDWARE TYPE THEN YEAR"
+msgstr "PER TIPUS DE MAQUINARI. LLAVORS, PER ANY"
+
+msgid "BY MANUFACTURER AND TYPE"
+msgstr "PER FABRICANT I TIPUS"
+
+msgid "BY RELEASE YEAR"
+msgstr "PER ANY DE LLANÇAMENT"
+
+msgid "SORT COLLECTIONS AND SYSTEMS"
+msgstr "ORGANITZAR COL·LECCIONS I SISTEMES"
+
+msgid "SORT SYSTEMS"
+msgstr "ORDENAR SISTEMES"
+
+msgid "GROUP CUSTOM COLLECTIONS"
+msgstr "COL·LECCIONS PERSONALITZADES GRUP"
+
+msgid "UNTHEMED"
+msgstr "SENS TEMÀTICA"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "mai"
+
+msgid "ALWAYS"
+msgstr "SEMPRE"
+
+msgid "SHOW SYSTEM NAME IN COLLECTIONS"
+msgstr "MOSTRAR EL NOM DEL SISTEMA A LES COL·LECCIONS"
+
+msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
+msgstr "MOSTRAR JOCS OCULTS A COL·LECCIONS"
+
+msgid "SHOW EMPTY SYSTEMS"
+msgstr "MOSTRAR SISTEMES BUITS"
+
+msgid "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM"
+msgstr "NO MOSTRAR GRUPS AMB UN SOL SISTEMA"
+
+msgid "UPDATE GAMELISTS"
+msgstr "ACTUALITZAR LLISTES DE JOCS"
+
+msgid "BACK"
+msgstr "ENRERE"
+
+msgid "New Collection Name"
+msgstr "Nom de la nova col·lecció"
+
+msgid "ENTER NAME"
+msgstr "INTRODUEIXI EL NOM"
+
+msgid "CREATE FROM THEME"
+msgstr "CREAR A PARTIR DEL TEMA"
+
+msgid "SELECT COLLECTIONS"
+msgstr "SELECCIONAR COL·LECCIONS"
+
+msgid "AUTOMATIC GAME COLLECTIONS"
+msgstr "COL·LECCIONS DE JOCS AUTOMÀTIQUES"
+
+msgid "CUSTOM GAME COLLECTIONS"
+msgstr "COL·LECCIONS DE JOCS PERSONALITZADES"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "ENRERE"
+
+msgid "CONTROLLER SETTINGS"
+msgstr "AJUSTOS DE COMADAMENT"
+
+msgid "SETTINGS"
+msgstr "CONFIGURACIÓ"
+
+msgid "CONTROLLER MAPPING"
+msgstr "MAPATGE DE COMANDAMENTS"
+
+msgid "OK"
+msgstr "ACCEPTA"
+
+msgid "SINDEN GUN SETTINGS"
+msgstr "AJUSTOS DE SINDEN GUN"
+
+msgid "BLUETOOTH"
+msgstr "BLUETOOTH"
+
+msgid "DISPLAY OPTIONS"
+msgstr "OPCIONS DE VISUALITZACIÓ"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "MOSTRAR NOTIFICACIONS DE COMANDAMENT"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "MOSTRAR L'ACTIVITAT DEL COMANDAMENT"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "MOSTRAR EL NIVELL DE BATERIA DEL COMANDAMENT"
+
+msgid "SHOW GUN NOTIFICATIONS"
+msgstr "MOSTRAR LES NOTIFICACIONS DE PISTOLA"
+
+msgid "DRAW GUN CROSSHAIR"
+msgstr "MOSTRAR PUNT DE MIRA DE PISTOLA"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "ASSIGNACIONS DE JUGADOR"
+
+#. Batocera: P%i'S CONTROLLER
+msgid "P{}'S CONTROLLER"
+msgstr "COMANDAMENT DEL J{}"
+
+msgid "BORDER SIZE"
+msgstr "MIDA DE LA VORA"
+
+msgid "AUTO"
+msgstr "AUTOMÀTIC"
+
+msgid "THIN"
+msgstr "FI"
+
+msgid "MEDIUM"
+msgstr "MITJÀ"
+
+msgid "BIG"
+msgstr "GRAN"
+
+msgid "BORDER MODE"
+msgstr "MODE DE VORES"
+
+msgid "NORMAL"
+msgstr "NORMAL"
+
+msgid "IN GAME ONLY"
+msgstr "NOMÉS EN EL JOC"
+
+msgid "HIDDEN"
+msgstr "OCULT"
+
+msgid "BORDER COLOR"
+msgstr "COLOR DE LES VORES"
+
+msgid "WHITE"
+msgstr "BLANC"
+
+msgid "RED"
+msgstr "VERMELL"
+
+msgid "GREEN"
+msgstr "VERD"
+
+msgid "BLUE"
+msgstr "BLAU"
+
+msgid "BORDER RATIO"
+msgstr "RELACIÓ DE LA VORA"
+
+#. Batocera: Unknown
+msgid "UNKNOWN"
+msgstr "Desconegut"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "INTERCANVIAR ELS BOTONS SUD I EST A EMULATIONSTATION"
+
+msgid "Switches the South and East buttons' functionality"
+msgstr "Intercanvia la funcionalitat dels botons Sud i Est"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "CONTROLAR EMULATIONSTATION NOMÉS AMB EL PRIMER COMANDAMENT"
+
+msgid "RIGHT ANALOG STICK CHANGES VOLUME"
+msgstr "LA PALANCA ANALÒGICA DRETA AJUSTA EL VOLUM"
+
+msgid "Move the right stick up/down to raise or lower the audio volume."
+msgstr "Mou la palanca dreta amunt/avall per apujar o abaixar el volum."
+
+msgid "EMULATOR SETTINGS"
+msgstr "CONFIGURACIÓ DE L’EMULADOR"
+
+#. Batocera: Core
+msgid "CORE"
+msgstr "Nucli"
+
+#. Batocera: Emulator
+msgid "EMULATOR"
+msgstr "Emulador"
+
+msgid "FAVORITE SONGS"
+msgstr "CANÇONS FAVORITES"
+
+msgid "MUSIC VOLUME"
+msgstr "VOLUM DE LA MÚSICA"
+
+msgid "MUSIC"
+msgstr "MÚSICA"
+
+msgid "FRONTEND MUSIC"
+msgstr "MÚSICA DEL FRONTAL"
+
+msgid "DISPLAY SONG TITLES"
+msgstr "MOSTRAR EL TÍTOL DE LES CANÇONS"
+
+msgid "SONG TITLE DISPLAY DURATION"
+msgstr "MOSTRAR DURADA AL NOM DE CANÇÓ"
+
+msgid "ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER"
+msgstr "REPRODUÏR NOMÉS LA CARPETA ESPECÍFICA DEL SISTEMA"
+
+msgid "PLAY SYSTEM-SPECIFIC MUSIC"
+msgstr "REPRODUÏR MÚSICA ESPECÍFICA DEL SISTEMA"
+
+msgid "LOWER MUSIC WHEN PLAYING VIDEO"
+msgstr "ABAIXAR EL VOLUM AL REPRODUÏR VÍDEO"
+
+msgid "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"
+msgstr "REPRODUEIX NOMÉS CANÇONS DE LA TEVA LLISTA DE FAVORITS"
+
+msgid "SELECTION OF FAVORITE SONGS"
+msgstr "SELECCIÓ DE CANÇONS FAVORITES"
+
+msgid "SKIP TO THE NEXT SONG"
+msgstr "SALTAR A LA SEGÜENT CANÇÓ"
+
+msgid "NOW PLAYING"
+msgstr "REPRODUÏNT ARA"
+
+msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
+msgstr "ESBORRAR LA CANÇÓ ACTUAL DE LA LLISTA DE FAVORITS"
+
+msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
+msgstr "DESAR LA CANÇÓ ACTUAL A LA LLISTA DE FAVORITS"
+
+msgid "FILE BROWSER"
+msgstr "EXAMINAR"
+
+msgid "RESET"
+msgstr "RESTABLIR"
+
+#. Batocera: RESET
+msgid "reset"
+msgstr "RESTABLIR"
+
+#. Batocera: CLOSE
+msgid "close"
+msgstr "TANCAR"
+
+#. Batocera: PARENT FOLDER
+msgid "parent folder"
+msgstr "CARPETA PRINCIPAL"
+
+#. Batocera: SCREENSHOTS FOLDER
+msgid "screenshots folder"
+msgstr "CARPETA DE CAPTURES DE PANTALLA"
+
+msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
+msgstr "AQUEST JOC ENCARA NO TÉ TROFEUS"
+
+msgid "LAUNCH"
+msgstr "INICIAR"
+
+#. Batocera: LAUNCH
+msgid "launch"
+msgstr "INICIAR"
+
+msgid "NO GAMES FOUND"
+msgstr "NO S'HA TROBAT JOCS"
+
+msgid "FIND SIMILAR GAMES..."
+msgstr "CERCAR JOCS SIMILARS…"
+
+msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
+msgstr "ESTÀS SEGUR QUE VOLS ESBORRAR AQUEST ELEMENT?"
+
+msgid "GAME MEDIA"
+msgstr "CONTINGUTS DE JOC"
+
+msgid "VIEW THIS GAME'S ACHIEVEMENTS"
+msgstr "VEURE ELS TROFEUS DEL JOC"
+
+msgid "GAME"
+msgstr "JOC"
+
+msgid "SAVESTATES"
+msgstr "ESTATS DESATS"
+
+msgid "OPEN"
+msgstr "OBRIR"
+
+msgid "DELETE ITEM"
+msgstr "ESBORRAR ELEMENT"
+
+msgid "DELETE GAME"
+msgstr "ESBORRAR JOC"
+
+msgid ""
+"THIS WILL DELETE THE ACTUAL GAME FILE(S)!\n"
+"ARE YOU SURE?"
+msgstr ""
+"AIXÒ ELIMINARÀ L’ARXIU(S) DEL JOC ACTUAL!\n"
+"ESTÀS SEGUR?"
+
+msgid "COLLECTIONS"
+msgstr "COL·LECCIONS"
+
+msgid "FAVORITES"
+msgstr "FAVORITS"
+
+msgid "ADD TO CUSTOM COLLECTION..."
+msgstr "AFEGIR A COL·LECCIÓ PERSONALITZADA…"
+
+msgid "DELETE COLLECTION"
+msgstr "ELIMINAR COL·LECCIÓ"
+
+msgid "SCRAPE"
+msgstr "OBTENIR INFORMACIÓ"
+
+msgid "ADVANCED GAME OPTIONS"
+msgstr "OPCIONS AVANÇADES DEL JOC"
+
+msgid "EDIT FOLDER METADATA"
+msgstr "EDITAR LA CARPETA DE METADADES"
+
+msgid "EDIT THIS GAME'S METADATA"
+msgstr "EDITAR LES METADADES DEL JOC"
+
+#. Batocera: ADVANCED GAME OPTIONS
+msgid "advanced game options"
+msgstr "OPCIONS AVANÇADES DEL JOC"
+
+msgid "INPUT"
+msgstr "ENTRADA"
+
+msgid "Unknown"
+msgstr "Desconegut"
+
+msgid "FILTER GAMELIST BY"
+msgstr "FILTRAR GAMELIST PER"
+
+msgid "EDIT DYNAMIC COLLECTION FILTERS"
+msgstr "EDITAR FILTRES DE COL·LECCIÓ DINÀMICA"
+
+msgid "RESET ALL FILTERS"
+msgstr "RESTABLIR FILTRES"
+
+msgid "FIND GAMES"
+msgstr "CERCAR JOCS"
+
+msgid "SYSTEMS"
+msgstr "SISTEMES"
+
+msgid "NAVIGATION"
+msgstr "NAVEGACIÓ"
+
+msgid "RESET FILTERS"
+msgstr "RESTABLIR FILTRES"
+
+msgid "SELECT RANDOM GAME"
+msgstr "SELECCIONAR JOC ALEATORI"
+
+#. Batocera: LAUNCH SCREENSAVER
+msgid "LAUNCH SYSTEM SCREENSAVER"
+msgstr "INICIAR ESTALVI DE PANTALLA"
+
+msgid "SORT GAMES BY"
+msgstr "ORDENA ELS JOCS PER"
+
+msgid "COLLECTION"
+msgstr "COL·LECCIÓ"
+
+msgid "VIEW OPTIONS"
+msgstr "VEURE OPCIONS"
+
+msgid "GAMELIST VIEW STYLE"
+msgstr "ESTIL DE LA GAMELIST"
+
+msgid "VIEW CUSTOMIZATION"
+msgstr "MOSTRAR PERSONALITZACIÓ"
+
+msgid "ADVANCED SYSTEM OPTIONS"
+msgstr "OPCIONS AVANÇADES DE SISTEMA"
+
+msgid "FILTER GAMES BY TEXT"
+msgstr "FILTRAR JOCS PER TEXT"
+
+#. Batocera: START SCREENSAVER AFTER
+msgid "SCREENSAVER AFTER"
+msgstr "ESTALVI DE PANTALLA DESPRÉS DE"
+
+msgid "SCREENSAVER CONTROLS"
+msgstr "CONTROLS DE L’ESTALVI DE PANTALLA"
+
+#. Batocera: SCREENSAVER TYPE
+msgid "SCREENSAVER BEHAVIOR"
+msgstr "COMPORTAMENT DE L'ESTALVI DE PANTALLA"
+
+msgid "STOP MUSIC ON SCREENSAVER"
+msgstr "ATURAR MÚSICA A L’ESTALVI DE PANTALLA"
+
+#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+msgid "VIDEO SCREENSAVER SETTINGS"
+msgstr "CONFIGURAR ESTALVI DE PANTALLA DE VÍDEO ALEATORI"
+
+msgid "SLIDESHOW SCREENSAVER SETTINGS"
+msgstr "CONFIGURAR L’ESTALVI DE PANTALLA DE PRESENTACIÓ D’IMATGES"
+
+#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+msgid "SLIDESHOW SCREENSAVER"
+msgstr "CONFIGURAR L’ESTALVI DE PANTALLA DE PRESENTACIÓ D’IMATGES"
+
+msgid "MAIN MENU"
+msgstr "MENÚ PRINCIPAL"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "TROFEUS"
+
+msgid "SCRAPER"
+msgstr "OBTENIR INFORMACIÓ DE JOCS"
+
+msgid "SOUND SETTINGS"
+msgstr "PARÀMETRES DE SO"
+
+#. Batocera: USER INTERFACE SETTINGS
+msgid "UI SETTINGS"
+msgstr "AJUSTOS D'INTERFÍCIE D'USUARI"
+
+msgid "GAME SETTINGS"
+msgstr "AJUSTOS DE JOC"
+
+msgid "CONFIGURE INPUT"
+msgstr "CONFIGUREU L'ENTRADA"
+
+msgid "UPDATES & DOWNLOADS"
+msgstr "ACTUALITZACIONS I DESCÀRREGUES"
+
+msgid "SYSTEM SETTINGS"
+msgstr "PARÀMETRES DEL SISTEMA"
+
+msgid "INFORMATION"
+msgstr "INFORMACIÓ"
+
+msgid "UNLOCK USER INTERFACE MODE"
+msgstr "DESBLOQUEJAR MODE D'INTERFÍCIE D'USUARI"
+
+msgid "SCRAPE FROM"
+msgstr "OBTENIR INFORMACIÓ DE"
+
+msgid "SCRAPE NOW"
+msgstr "INICIAR L’OBTENCIÓ D’INFORMACIÓ"
+
+msgid "SYSTEM VOLUME"
+msgstr "VOLUM DEL SISTEMA"
+
+msgid "ENABLE NAVIGATION SOUNDS"
+msgstr "HABILITAR ELS SONS DE NAVEGACIÓ"
+
+msgid "Do you want to proceed?"
+msgstr "Vol procedir?"
+
+msgid "SCREENSAVER SETTINGS"
+msgstr "CONFIGURACIÓ DE L’ESTALVI DE PANTALLA"
+
+msgid "QUICK SYSTEM SELECT"
+msgstr "SELECCIÓ RÀPIDA DEL SISTEMA"
+
+msgid "CAROUSEL TRANSITIONS"
+msgstr "CARRUSEL DE TRANSICIONS"
+
+msgid "THEME SET"
+msgstr "TEMA ESTABLERT"
+
+msgid "THEME CONFIGURATION"
+msgstr "CONFIGURACIÓ DEL TEMA"
+
+#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+msgid "IGNORE ARTICLES (NAME SORT ONLY)"
+msgstr "IGNORAR ARTICLES DETERMINATS A L'ORDENAR"
+
+msgid "START ON SYSTEM"
+msgstr "INICIAR BATOCERA DIRECTAMENT EN UN SISTEMA"
+
+msgid "NONE"
+msgstr "NORMAL"
+
+msgid "RESTORE LAST SELECTED"
+msgstr "ON HO VAS DEIXAR"
+
+msgid "START ON GAMELIST"
+msgstr "INICIAR A LA GAMELIST"
+
+msgid "ON-SCREEN HELP"
+msgstr "AJUDA EN PANTALLA"
+
+#. Batocera: ENABLE GAME FILTERING
+msgid "ENABLE FILTERS"
+msgstr "HABILITAR FILTRAT DE JOCS"
+
+msgid "VRAM LIMIT"
+msgstr "LÍMIT VRAM"
+
+#. Batocera: POWER SAVING MODE
+msgid "POWER SAVER MODES"
+msgstr "MODE D'ESTALVI ENERGÈTIC"
+
+#. Batocera: PARSE GAMELISTS ONLY
+msgid "PARSE GAMESLISTS ONLY"
+msgstr "INTERPRETAR NOMÉS LLISTES DE JOCS"
+
+msgid "SEARCH FOR LOCAL ART"
+msgstr "CERCAR ART LOCAL"
+
+msgid "SHOW HIDDEN FILES"
+msgstr "MOSTRAR ARXIUS OCULTS"
+
+#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+msgid "USE OMX PLAYER (HW ACCELERATED)"
+msgstr "USAR REPRODUCTOR OMX (ACCELERAT PER MAQUINARI)"
+
+msgid "SHOW FRAMERATE"
+msgstr "MOSTRA ELS FOTOGRAMES PER SEGON"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
+msgstr "ESTEU SEGURS DE VOLER CONFIGURAR EL DISPOSITIU D'ENTRADA?"
+
+msgid "REALLY RESTART?"
+msgstr "ESTEU SEGUR QUE VOLEU REINICIAR?"
+
+msgid "REALLY QUIT?"
+msgstr "ESTÀS SEGUR DE VOLER SORTIR?"
+
+msgid "QUIT EMULATIONSTATION"
+msgstr "SORTIR D’EMULATIONSTATION"
+
+msgid "RESTART SYSTEM"
+msgstr "REINICIAR EL SISTEMA"
+
+msgid "REALLY SHUTDOWN?"
+msgstr "ESTEU SEGUR DE VOLER APAGAR?"
+
+msgid "SHUTDOWN SYSTEM"
+msgstr "APAGAR EL SISTEMA"
+
+msgid "ENTER THE CODE NOW TO UNLOCK"
+msgstr "INTRODUÏU EL CODI DE DESBLOQUEIG"
+
+msgid "LANGUAGE"
+msgstr "IDIOMA"
+
+msgid "LANGUAGE (REGION)"
+msgstr "IDIOMA (REGIÓ)"
+
+msgid "GAME LAUNCH TRANSITION"
+msgstr "TRANSICIÓ AL INICIAR UN JOC"
+
+msgid "GAME MEDIAS DURING FAST SCROLLING"
+msgstr "CONTINGUTS DE JOC DURANT EL DESPLAÇAMENT RÀPID"
+
+msgid "QUICK JUMP LETTER"
+msgstr "LLETRA DE SALT RÀPID"
+
+msgid "ACCESS GAME OPTIONS WITH NORTH BUTTON"
+msgstr "ACCEDIR A LES OPCIONS DE JOC AMB EL BOTÓ NORD"
+
+msgid ""
+"Switches to short-press North for Savestates & long-press South button for Game Options"
+msgstr ""
+"Alternarnar entre pulsació curta del botó Nort per a Estats Desats i pulsació llarga del botó Sud per a Opcions del Joc"
+
+msgid "PRELOAD UI ELEMENTS ON BOOT"
+msgstr "PRECÀRREGA D'ELEMENTS D'IU EN INICIAR EL SISTEMA"
+
+msgid ""
+"Reduces lag when entering gamelists from the system menu, increases boot time"
+msgstr ""
+"Redueix la latència quan s'introdueixen llistes de jocs des del menú de sistema; incrementa el temps d'arrencada"
+
+msgid "VIDEO OPTIONS"
+msgstr "OPCIONS DE VIDEO"
+
+msgid "VSYNC"
+msgstr "SINCRONITZACIÓ VERTICAL"
+
+msgid "ANTI-ALIASING (MSAA)"
+msgstr "ANTI-ALIASING (MSAA)"
+
+msgid "DISABLED"
+msgstr "DESACTIVAT"
+
+msgid "TOOLS"
+msgstr "EINES"
+
+msgid "STOP LAUNCHING THIS GAME AT STARTUP"
+msgstr "NO INICIAR AQUEST JOC EN INICIAR EL SISTEMA"
+
+msgid "LOG LEVEL"
+msgstr "NIVELL DE REGISTRE"
+
+msgid "CLEAN GAMELISTS & REMOVE UNUSED MEDIA"
+msgstr "NETEJAR LLISTES DE JOCS I ELIMINAR CONTINGUTS NO USATS"
+
+msgid "Remove unused entries, and clean references to missing medias."
+msgstr ""
+"Elimineu les entrades no utilitzades i netegeu les referències als mitjans que falten."
+
+msgid "ARE YOU SURE?"
+msgstr "ESTÀS SEGUR?"
+
+msgid "RESET GAMELISTS USAGE DATA"
+msgstr "RESTABLEIX LES DADES D'ÚS DE LES LLISTES DE JOCS"
+
+msgid "Reset values of GameTime, PlayCount and LastPlayed metadata."
+msgstr ""
+"Restablir valors de Temps jugat, Nombre de vegades que s’ha jugat i Jugat per últim cop."
+
+msgid "RESET FILE EXTENSIONS"
+msgstr "REINICIAR EXTENSIONS D'ARXIU"
+
+msgid "Reset customized file extensions filters to default."
+msgstr "Restablir filtres d’extensió d’arxiu per defecte."
+
+msgid "REDETECT ALL GAMES' LANG/REGION"
+msgstr "RE-DETECTAR TOTS ELS IDIOMES/REGIONS DELS JOCS"
+
+msgid "FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS"
+msgstr "TROBAR TOTS ELS JOCS AMB NETPLAY/TROFEUS"
+
+msgid "CLEAR CACHES"
+msgstr "NETEJAR MEMÒRIA CAU"
+
+msgid "USER INTERFACE"
+msgstr "INTERFÍCIE D'USUARI"
+
+msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
+msgstr "AMAGAR EMULATIONSTATION MENTRE S’EXECUTA UN JOC"
+
+msgid "OPTIMIZATIONS"
+msgstr "OPTIMITZACIONS"
+
+msgid "PRELOAD METADATA MEDIA ON BOOT"
+msgstr "PRE-CARREGAR METADADES DE CONTINGUTS EN INICIAR EL SISTEMA"
+
+msgid ""
+"Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
+msgstr ""
+"Redueix la latència de desplaçament a una gamelist amb tots els continguts; incrementa el temps d'arrencada"
+
+msgid "DIRECTORY DEPTH TO INDEX"
+msgstr "PROFUNDITAT DE CARPETES A INDEXAR"
+
+msgid "UNLIMITED"
+msgstr "IL·LIMITAT"
+
+msgid ""
+"Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
+msgstr ""
+"Profunditat màxima a escanejar dins de cada carpeta de ROM, per ignorar les subcarpetes amb molts arxius."
+
+msgid "THREADED LOADING"
+msgstr "CÀRREGA PER FILS"
+
+msgid "ASYNC IMAGE LOADING"
+msgstr "CÀRREGA D'IMATGES ASÍNCRONA"
+
+msgid "OPTIMIZE IMAGES VRAM USE"
+msgstr "OPTIMITZAR L'ÚS DE LA VRAM PER IMATGES"
+
+msgid "OPTIMIZE VIDEO VRAM USAGE"
+msgstr "OPTIMIZAR L'ÚS DE LA VRAM PER A VIDEO"
+
+msgid "USE FILESYSTEM CACHE"
+msgstr "USAR LA MEMÒRIA CAU DEL SISTEMA D’ARXIUS"
+
+msgid "SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "S’ESTÀ OBTENINT INFORMACIÓ DELS JOCS. VOLS PARAR EL PROCÉS?"
+
+msgid "REALLY UPDATE GAMELISTS?"
+msgstr "REALMENT VOLS ACTUALITZAR LES LLISTES DE JOCS?"
+
+msgid "LAUNCH THIS GAME AT STARTUP"
+msgstr "INICIAR AQUEST JOC EN INICIAR EL SISTEMA"
+
+msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
+msgstr "ESTEU SEGUR QUE VOLEU APAGAR SENSE DESAR LES METADADES?"
+
+msgid "FAST SHUTDOWN SYSTEM"
+msgstr "APAGAR EL SISTEMA RÀPIDAMENT"
+
+msgid "Shutdown without saving metadata."
+msgstr "Apaga el sistema sense desar metadades."
+
+msgid "QUICK ACCESS"
+msgstr "ACCÈS RÀPID"
+
+msgid "LAUNCH SCREENSAVER"
+msgstr "INICIAR ESTALVI DE PANTALLA"
+
+msgid "VIEW USER MANUAL"
+msgstr "VEURE MANUAL D'USUARI"
+
+#. Batocera: CHOOSE
+msgid "choose"
+msgstr "TRIAR"
+
+msgid "SAVE CHANGES?"
+msgstr "VOLEU DESAR ELS CANVIS?"
+
+msgid "EDIT METADATA"
+msgstr "EDICIÓ DE METADADES"
+
+msgid "TAGS"
+msgstr "ETIQUETES"
+
+msgid "GENRES"
+msgstr "GÈNERES"
+
+msgid "SAVE"
+msgstr "DESAR"
+
+msgid "DELETE"
+msgstr "ESBORRAR"
+
+msgid "ALL"
+msgstr "TOTS"
+
+#. Batocera: VIEW DETAILS
+msgid "view details"
+msgstr "VEURE DETALLS"
+
+msgid "RETROACHIEVEMENTS SETTINGS"
+msgstr "AJUSTOS DE TROFEUS"
+
+msgid "USERNAME"
+msgstr "USUARI"
+
+msgid "PASSWORD"
+msgstr "CONTRASENYA"
+
+msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgstr "SO DE DESBLOQUEIG D’UN TROFEU"
+
+msgid "UNLOCK SOUND"
+msgstr "SO D’ASSOLIMENTS"
+
+msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
+msgstr "MOSTRAR TROFEUS AL MENÚ PRINCIPAL"
+
+msgid "View your RetroAchievements stats right from the main menu!"
+msgstr ""
+"Mostra les teves estadístiques de trofeus a la dreta del menú principal!"
+
+msgid "GAME INDEXES"
+msgstr "ÍNDEXS DE JOC"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEXAR JOCS NOUS EN INICIAR EL SISTEMA"
+
+msgid "INDEX GAMES"
+msgstr "INDEXAR JOCS"
+
+msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
+msgstr "NO ES PODEN ACTIVAR ELS TROFEUS:"
+
+msgid "GAMES TO INDEX"
+msgstr "JOCS A INDEXAR"
+
+msgid "ONLY MISSING"
+msgstr "NOMÉS NO TROBATS"
+
+msgid "SYSTEMS INCLUDED"
+msgstr "SISTEMES INCLOSOS"
+
+msgid "START"
+msgstr "COMENÇA"
+
+msgid "START NEW GAME"
+msgstr "COMENÇAR NOVA PARTIDA"
+
+msgid "START NEW AUTO SAVE"
+msgstr "COMENÇAR NOU AUTO-DESAT"
+
+msgid "AUTO SAVE"
+msgstr "AUTOGUARDAT"
+
+msgid "SAVESTATE MANAGER"
+msgstr "ADMINISTRADOR D'ESTATS DE JOC"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "ESBORRAR"
+
+#. Batocera: COPY TO FREE SLOT
+msgid "copy to free slot"
+msgstr "COPIAR A UNA RANURA LLIURE"
+
+msgid "SYSTEM"
+msgstr "SISTEMA"
+
+msgid "LAST DAY"
+msgstr "DARRER DIA"
+
+msgid "LAST WEEK"
+msgstr "DARRERA SETMANA"
+
+msgid "LAST 15 DAYS"
+msgstr "DARRERS 15 DÍES"
+
+msgid "LAST MONTH"
+msgstr "DARRER MES"
+
+msgid "LAST 3 MONTHS"
+msgstr "DARRERS 3 MESOS"
+
+msgid "LAST YEAR"
+msgstr "DARRER ANY"
+
+msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "OBTENCIÓ D’INFORMACIÓ EXECUTANT-SE. VOLS PARAR-LO?"
+
+msgid "GAMES TO SCRAPE FOR"
+msgstr "JOCS DELS QUE OBTENIR INFORMACIÓ"
+
+msgid "GAMES MISSING ANY MEDIA"
+msgstr "JOCS QUE MANQUEN D’ALGUN CONTINGUT"
+
+msgid "GAMES MISSING ALL MEDIA"
+msgstr "JOCS SENSE CAP CONTINGUT"
+
+msgid "IGNORE RECENTLY SCRAPED GAMES"
+msgstr "IGNORAR JOCS AMB CONTINGUTS OBTINGUTS RECENTMENT"
+
+msgid "SCREENSHOT"
+msgstr "CAPTURA"
+
+msgid "TITLE SCREENSHOT"
+msgstr "CAPTURA DEL TÍTOL"
+
+msgid "MIX V1"
+msgstr "MIX V1"
+
+msgid "MIX V2"
+msgstr "MIX V2"
+
+msgid "BOX 2D"
+msgstr "CAPSA 2D"
+
+msgid "BOX 3D"
+msgstr "CAPSA 3D"
+
+msgid "FAN ART"
+msgstr "FAN ART"
+
+msgid "IMAGE SOURCE"
+msgstr "ORIGEN DE LA IMATGE"
+
+msgid "BOX SOURCE"
+msgstr "ORIGEN DE LA CAPSA"
+
+msgid "HD WHEEL"
+msgstr "RODA ALTA DEFINICIÓ"
+
+msgid "WHEEL"
+msgstr "RODA"
+
+msgid "MARQUEE"
+msgstr "MARQUESINA"
+
+msgid "LOGO SOURCE"
+msgstr "ORIGEN DEL LOGO"
+
+msgid "PREFERED REGION"
+msgstr "REGIÓ PREFERENT"
+
+msgid "OVERWRITE NAMES"
+msgstr "SOBRESCRIURE NOMS"
+
+msgid "OVERWRITE DESCRIPTIONS"
+msgstr "SOBREESCRIURE DESCRIPCIONS"
+
+msgid "OVERWRITE MEDIAS"
+msgstr "SOBREESCRIURE ARXIUS MULTIMÈDIA"
+
+msgid "SCRAPE FOR"
+msgstr "OBTENIR CONTINGUTS DE"
+
+msgid "SHORT NAME"
+msgstr "NOM CURT"
+
+msgid "VIDEO"
+msgstr "VÍDEO"
+
+msgid "BEZEL (16:9)"
+msgstr "MOTLLURA (16:9)"
+
+msgid "BOX BACKSIDE"
+msgstr "CONTRACOBERTA DE LA CAPSA"
+
+msgid "MAP"
+msgstr "MAPA"
+
+msgid "MANUAL"
+msgstr "MANUAL"
+
+msgid "MANUAL SCRAPE"
+msgstr "OBTENCIÓ MANUAL D’INFORMACIÓ DE JOCS"
+
+msgid "INCLUDED SCRAPERS"
+msgstr "SERVIDORS D’INFORMACIÓ DE JOCS"
+
+msgid "SCREENSCRAPER"
+msgstr "SCREENSCRAPER"
+
+msgid "SHOW DATE TIME"
+msgstr "MOSTRAR DATA I HORA"
+
+msgid "DATE FORMAT"
+msgstr "FORMAT DE DATA"
+
+msgid "TIME FORMAT"
+msgstr "FORMAT D’HORA"
+
+msgid "USE MARQUEE AS GAME INFO"
+msgstr "UTILITZAR MARQUESINA COM A INFORMACIÓ DEL JOC"
+
+msgid "DECORATION SET USED"
+msgstr "CONJUNT DE DECORACIONS USAT"
+
+#. Batocera: USE CUSTOM IMAGES
+msgid "USE CUSTOM MEDIA"
+msgstr "UTILITZAR IMATGES PERSONALITZADES"
+
+#. Batocera: CUSTOM IMAGE DIRECTORY
+msgid "CUSTOM MEDIA DIR"
+msgstr "CARPETA D’IMATGES PERSONALITZADES"
+
+#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+msgid "CUSTOM IMAGE FILTER"
+msgstr "PERSONALITZAR EXTENSIONS D'ARXIUS D'IMATGE"
+
+#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+msgid "CUSTOM VIDEO FILTER"
+msgstr "PERSONALITZAR EXTENSIONES D'ARXIUS DE VIDEO"
+
+msgid "SHOW GAME INFO"
+msgstr "MOSTRAR INFORMACIÓ DEL JOC"
+
+msgid "PER SYSTEM ADVANCED CONFIGURATION"
+msgstr "ADMINISTRACIÓ AVANÇADA PER SISTEMA"
+
+msgid "DEFAULT GLOBAL SETTINGS"
+msgstr "AJUSTOS GLOBALS PER DEFECTE"
+
+msgid "AUTOCONFIGURE CONTROLLERS"
+msgstr "AUTOCONFIGURAR COMANDAMENTS"
+
+msgid "ON"
+msgstr "ACTIU"
+
+msgid "OFF"
+msgstr "INACTIU"
+
+msgid "GAMELIST STYLE"
+msgstr "ESTIL DE LA GAMELIST"
+
+msgid "DEFAULT GRID SIZE"
+msgstr "MIDA DE LA GRAELLA PER DEFECTE"
+
+msgid "THEME OPTIONS"
+msgstr "OPCIONS DEL TEMA"
+
+msgid "GAMELIST THEME OPTIONS"
+msgstr "OPCIONS DEL TEMA DE LA GAMELIST"
+
+msgid "DEFAULT VALUE"
+msgstr "VALOR PER DEFECTE"
+
+msgid "RESET CUSTOMIZATIONS"
+msgstr "REINICIAR PERSONALITZACIONS"
+
+msgid "GAMELIST OPTIONS"
+msgstr "OPCIONS DE LA GAMELIST"
+
+msgid "SHOW FAVORITES ON TOP"
+msgstr "MOSTRAR FAVORITS PRIMER"
+
+msgid "SHOW FOLDERS"
+msgstr "MOSTRAR CARPETES"
+
+msgid "always"
+msgstr "sempre"
+
+msgid "never"
+msgstr "mai"
+
+msgid "having multiple games"
+msgstr "que tingui múltiples jocs"
+
+msgid "SHOW '..' PARENT FOLDER"
+msgstr "MOSTRAR CARPETA SUPERIOR '..'"
+
+msgid "ICONS"
+msgstr "ICONES"
+
+msgid "AFTER NAME"
+msgstr "NOM DESPRÉS"
+
+msgid "BEFORE NAME"
+msgstr "NOM ABANS"
+
+msgid "SHOW TAGS ICONS"
+msgstr "MOSTRAR ETIQUETES D’ICONA"
+
+msgid "SHOW REGION FLAG"
+msgstr "MOSTRAR BANDERA DE REGIÓ"
+
+msgid "SHOW SAVESTATE ICON"
+msgstr "MOSTRAR ICONA D'ESTAT DESAT"
+
+msgid "SHOW MANUAL ICON"
+msgstr "MOSTRAR ICONA MANUAL"
+
+msgid "SHOW RETROACHIEVEMENTS ICON"
+msgstr "MOSTRAR ICONA DE TROFEUS"
+
+msgid "SHOW GUN ICON"
+msgstr "MOSTRAR ICONA DE PISTOLA"
+
+msgid "SHOW WHEEL ICON"
+msgstr "MOSTRAR ICONA DE VOLANT"
+
+msgid "SHOW TRACKBALL ICON"
+msgstr "MOSTRAR ICONA DE TRACKBALL"
+
+msgid "SHOW SPINNER ICON"
+msgstr "MOSTRAR ICONA DE SPINNER"
+
+msgid "SHOW FILENAMES INSTEAD"
+msgstr "MOSTRAR NOM D’ARXIU ENLLOC DEL NOM DEL JOC"
+
+msgid "FILE EXTENSIONS"
+msgstr "EXTENSIONS D'ARXIU"
+
+msgid "DOWNLOADS"
+msgstr "DESCÀRREGUES"
+
+msgid "THEMES"
+msgstr "TEMES"
+
+msgid "No items"
+msgstr "No hi ha cap element en aquesta vista"
+
+msgid "THEMES DOWNLOADER"
+msgstr "GESTOR DE TEMES"
+
+msgid "SELECT THEMES TO INSTALL/REMOVE"
+msgstr "SELECCIONAR TEMES A INSTAL·LAR/ELIMINAR"
+
+#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+msgid "'{}' ADDED TO DOWNLOAD QUEUE"
+msgstr "‘{}’ S’HA AFEGIT A LA CUA DE DESCÀRREGUES"
+
+msgid "INSTALL"
+msgstr "INSTAL·LAR"
+
+msgid "CURRENTLY IN DOWNLOAD QUEUE"
+msgstr "ACTUALMENT A LA CUA DE DESCÀRREGUES"
+
+msgid "CURRENT THEME"
+msgstr "TEMA ACTUAL"
+
+#. Batocera: VIDEO DURATION (SECS)
+msgid "SWAP VIDEO AFTER (SECS)"
+msgstr "DURACIÓ DE VIDEO (SEGONS)"
+
+#. Batocera: STRETCH VIDEOS
+msgid "STRETCH VIDEO ON SCREENSAVER"
+msgstr "ESTIRAR VIDEOS"
+
+msgid "USE OMX PLAYER FOR SCREENSAVER"
+msgstr "UTILITZAR REPRODUCTOR OMX A L’ESTALVI DE PANTALLA"
+
+#. Batocera: SHOW GAME INFO
+msgid "SHOW GAME INFO ON SCREENSAVER"
+msgstr "MOSTRAR INFORMACIÓ DEL JOC"
+
+#. Batocera: MUTE VIDEO AUDIO
+msgid "MUTE SCREENSAVER AUDIO"
+msgstr "INHABILITA EL SO DELS VÍDEOS"
+
+msgid "USE CUSTOM VIDEOS"
+msgstr "UTILITZAR VÍDEOS PERSONALITZATS"
+
+msgid "CUSTOM VIDEO DIRECTORY"
+msgstr "CARPETA DE VÍDEOS PERSONALITZATS"
+
+msgid "USE VIDEOS IN SUBFOLDERS OF CUSTOM DIRECTORY"
+msgstr "USAR VIDEOS A SUBCARPETES DEL DIRECTORI PERSONALITZAT"
+
+msgid "CUSTOM VIDEO FILE EXTENSIONS"
+msgstr "PERSONALITZAR EXTENSIONES D'ARXIUS DE VIDEO"
+
+msgid "ACCOUNTS"
+msgstr "COMPTE"
+
+msgid "SHOW CLOCK"
+msgstr "MOSTRA EL RELLOTGE"
+
+msgid "SHOW CLOCK IN 12-HOUR FORMAT"
+msgstr "MOSTRAR RELLOTGE EN FORMAT 12H"
+
+msgid "SHOW BATTERY STATUS"
+msgstr "MOSTRAR ESTAT DE LA BATERIA"
+
+msgid "ICON"
+msgstr "ICONA"
+
+msgid "ICON AND TEXT"
+msgstr "ICONA I TEXT"
+
+msgid "SHOW NETWORK INDICATOR"
+msgstr "MOSTRAR INDICADOR DE XARXA"
+
+msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
+msgstr "MOSTRAR SUPERPOSICIÓ AL CANVIAR EL VOLUM"
+
+msgid "FPS LIMIT"
+msgstr "LÍMIT D’FPS"
+
+msgid "NETWORK SETTINGS"
+msgstr "PARÀMETRES DE XARXA"
+
+msgid "SERVICES"
+msgstr "SERVEIS"
+
+msgid "SECURITY"
+msgstr "SEGURETAT"
+
+msgid "STORAGE"
+msgstr "EMMAGATZEMATGE"
+
+#. Batocera: PLEASE WAIT
+msgid "PLEASE WAIT..."
+msgstr "ESPERI SI US PLAU..."
+
+msgid "ENABLE BLUETOOTH"
+msgstr "ENCENDRE BLUETOOTH"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "ENLLAÇAR COMANDAMENTS BLUETOOTH AUTOMÀTICAMENT"
+
+#. Batocera: Searching
+msgid "SEARCHING..."
+msgstr "Cercant..."
+
+msgid "DEVICE OPTIONS"
+msgstr "OPCIONS DE DISPOSITIU"
+
+#. Batocera: Battery
+msgid "BATTERY"
+msgstr "Bateria"
+
+msgid "DISCONNECT"
+msgstr "DESCONNECTAR"
+
+msgid "CONNECT"
+msgstr "CONNECTAR"
+
+msgid "TIME ZONE"
+msgstr "ZONA HORÀRIA"
+
+msgid "IP ADDRESS"
+msgstr "ADREÇA IP"
+
+msgid "HOSTNAME"
+msgstr "NOM DE LA MÀQUINA"
+
+msgid "ENABLE WI-FI"
+msgstr "ACTIVAR WI-FI"
+
+msgid "WI-FI NETWORKS"
+msgstr "XARXES WI-FI"
+
+msgid "WI-FI COUNTRY"
+msgstr "PAÍS DE LA WI-FI"
+
+#. Batocera: SEARCHING WI-FI NETWORKS
+msgid "SEARCHING WI-FI NETWORKS..."
+msgstr "BUSCANT XARXES WI-FI..."
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "NO S’HA TROBAR CAP XARXA WI-FI"
+
+msgid "ROOT PASSWORD"
+msgstr "CONTRASENYA DE ROOT"
+
+msgid "EJECT"
+msgstr "EXTREURE"
+
+msgid "CHECK FOR UPDATES"
+msgstr "COMPROVAR ACTUALITZACIONS"
+
+msgid "START UPDATE"
+msgstr "INICIA L'ACTUALITZACIÓ"
+
+#. Batocera: Installed
+msgid "INSTALLED"
+msgstr "Instal·lat"
+
+msgid "ENABLE PUBLIC WEB API ACCESS"
+msgstr "HABILITAR L'ACCÉS WEB A L'API PÚBLICA"
+
+msgid "GO TO LETTER"
+msgstr "ANAR A LLETRA"
+
+msgid "GO TO MANUFACTURER"
+msgstr "ANAR A FABRICANT"
+
+msgid "GO TO HARDWARE"
+msgstr "ANAR A HARDWARE"
+
+msgid "GO TO DECADE"
+msgstr "ANAR A DÈCADA"
+
+msgid "SYSTEM INFO"
+msgstr "INFORMACIÓ DEL SISTEMA"
+
+msgid "QUICK SEARCH"
+msgstr "CERCA RÀPIDA"
+
+msgid "CONFIGURATION"
+msgstr "CONFIGURACIÓ"
+
+#. Batocera: %i GAME
+msgid "{} GAME AVAILABLE"
+msgid_plural "{} GAMES AVAILABLE"
+msgstr[0] "{} JOC"
+msgstr[1] "{} JOCS"
+
+msgid "random"
+msgstr "aleatori"
+
+#. Batocera: QUICK ACCESS
+msgid "quick access"
+msgstr "ACCÈS RÀPID"
+
+#. Batocera: MENU
+msgid "menu"
+msgstr "MENÚ"
+
+#. Batocera: Game time
+msgid "Game time: "
+msgstr "Temps jugat: "
+
+#. Batocera: Favorite
+msgid "Favorite: "
+msgstr "Preferit: "
+
+#. Batocera: Rating
+msgid "Rating: "
+msgstr "Valoració: "
+
+#. Batocera: Released
+msgid "Released: "
+msgstr "Publicat: "
+
+#. Batocera: Developer
+msgid "Developer: "
+msgstr "Desenvolupador: "
+
+#. Batocera: Publisher
+msgid "Publisher: "
+msgstr "Distribuïdor: "
+
+#. Batocera: Genre
+msgid "Genre: "
+msgstr "Gènere: "
+
+#. Batocera: Players
+msgid "Players: "
+msgstr "Jugadors: "
+
+#. Batocera: Last played
+msgid "Last played: "
+msgstr "Jugat per últim cop: "
+
+#. Batocera: Times played
+msgid "Times played: "
+msgstr "Nombre de vegades que s'ha jugat: "
+
+#. Batocera: SYSTEM
+msgid "system"
+msgstr "SISTEMA"
+
+#. Batocera: SAVESTATES (HOLD)
+msgid "savestates (hold)"
+msgstr "ESTATS DESATS (MANTENIR)"
+
+#. Batocera: GAME OPTIONS (HOLD)
+msgid "game options (hold)"
+msgstr "OPCIONS DEL JOC (MANTENIR)"
+
+#. Batocera: OPTIONS
+msgid "options"
+msgstr "OPCIONS"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Preferit"
+
+msgid ""
+"CALIBRATING GUN\n"
+"Fire on targets to calibrate"
+msgstr ""
+"CALIBRANT PISTOLA\n"
+"Dispara als objectius per a calibrar"
+
+#. Batocera: Unknown
+msgid "unknown"
+msgstr "Desconegut"
+
+msgid "SELECT ALL"
+msgstr "SELECCIONA-HO TOT"
+
+msgid "SELECT NONE"
+msgstr "NO SELECCIONIS RES"
+
+#. Batocera: %i SELECTED
+msgid "{} SELECTED"
+msgid_plural "{} SELECTED"
+msgstr[0] "{} SELECCIONAT"
+msgstr[1] "{} SELECCIONATS"
+
+#. Batocera: CHANGE
+msgid "change"
+msgstr "CANVIA"
+
+#. Batocera: MOVE CURSOR
+msgid "move cursor"
+msgstr "MOVEU EL CURSOR"
+
+#. Batocera: EDIT
+msgid "edit"
+msgstr "EDITA"
+
+msgid "WELCOME"
+msgstr "BENVINGUT"
+
+msgid "NO GAMEPADS DETECTED"
+msgstr "NO S'HA DETECTAT CAP CONTROLADOR"
+
+msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
+msgstr "PRESSIONA I MANTINGUES UN BOTÓ DEL TEU DISPOSITIU PER A CONFIGURAR-LO."
+
+msgid "PRESS ESC OR A HOTKEY TO CANCEL."
+msgstr "PITJA ESC O UNA DREÇERA PER A CANCEL·LAR."
+
+#. Batocera: %i GAMEPAD DETECTED
+msgid "{} GAMEPAD DETECTED"
+msgid_plural "{} GAMEPADS DETECTED"
+msgstr[0] "S'HA DETECTAT {} COMANDAMENT"
+msgstr[1] "S'HA DETECTAT {} CONTROLADORS"
+
+msgid "D-PAD UP"
+msgstr "D-PAD AMUNT"
+
+msgid "D-PAD DOWN"
+msgstr "D-PAD AVALL"
+
+msgid "D-PAD LEFT"
+msgstr "D-PAD ESQUERRA"
+
+msgid "D-PAD RIGHT"
+msgstr "D-PAD DRETA"
+
+msgid "SELECT"
+msgstr "SELECCIONAR"
+
+msgid "LEFT SHOULDER"
+msgstr "BOTÓ ESQUERRE (LB/R1)"
+
+msgid "RIGHT SHOULDER"
+msgstr "BOTÓ DRET (RB/R1)"
+
+msgid "LEFT TRIGGER"
+msgstr "GALLET ESQUERRE"
+
+msgid "RIGHT TRIGGER"
+msgstr "GALLET DRET"
+
+#. Batocera: LEFT STICK PRESS
+msgid "LEFT THUMB"
+msgstr "PRESSIÓ ANALÒGIC ESQUERRE"
+
+#. Batocera: RIGHT STICK PRESS
+msgid "RIGHT THUMB"
+msgstr "PRESSIÓ ANALÒGIC DRET"
+
+msgid "CONFIGURING"
+msgstr "S'ESTÀ CONFIGURANT"
+
+msgid "KEYBOARD"
+msgstr "TECLAT"
+
+msgid "CEC"
+msgstr "CEC"
+
+#. Batocera: GAMEPAD %i
+msgid "GAMEPAD {}"
+msgstr "COMANDAMENT {}"
+
+msgid "HOLD ANY BUTTON TO SKIP"
+msgstr "MANTINGUES PRESSIONAT QUALSEVOL BOTÓ PER OMETRE"
+
+msgid "-NOT DEFINED-"
+msgstr "NO S'HA DEFINIT"
+
+msgid "PRESS ANYTHING"
+msgstr "PREMEU QUALSEVOL BOTÓ"
+
+msgid "ALREADY TAKEN"
+msgstr "JA ESTÀ ASSIGNAT"
+
+#. Batocera: HOLD FOR %iS TO SKIP
+msgid "HOLD FOR {}S TO SKIP"
+msgid_plural "HOLD FOR {}S TO SKIP"
+msgstr[0] "MANTINGUES PRESSIONAT {} SEGONS PER OMETRE"
+msgstr[1] "MANTENIU PREMUT DURANT {} SEGONS PER OMETRE"

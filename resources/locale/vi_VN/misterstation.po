@@ -1,0 +1,1433 @@
+# vi_VN translation of MiSTerStation, from Batocera EmulationStation's
+# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
+# EmulationStation's English by scripts/gen-locale.py.
+# Batocera translators: CongMT
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: vi_VN\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "QUIT"
+msgstr "THOÁT"
+
+msgid "AN ERROR OCCURRED"
+msgstr "ĐÃ XẢY RA LỖI"
+
+#. Batocera: UKNOWN ERROR
+msgid "UNKNOWN ERROR"
+msgstr "LỖI KHÔNG XÁC ĐỊNH"
+
+msgid "SEARCH"
+msgstr "TÌM KIẾM"
+
+msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "HASHING TRÒ CHƠI ĐANG CHẠY. BẠN CÓ MUỐN DỪNG LẠI KHÔNG?"
+
+msgid "YES"
+msgstr "CÓ"
+
+msgid "NO"
+msgstr "KHÔNG"
+
+msgid "PLEASE WAIT"
+msgstr "VUI LÒNG ĐỢI"
+
+msgid "CANCEL"
+msgstr "HUỶ"
+
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "HUỶ"
+
+#. Batocera: RATING
+msgid "RATING:"
+msgstr "XẾP HẠNG:"
+
+#. Batocera: Released
+msgid "RELEASED:"
+msgstr "Phát hành:"
+
+#. Batocera: Developer
+msgid "DEVELOPER:"
+msgstr "Nhà phát triển:"
+
+#. Batocera: Publisher
+msgid "PUBLISHER:"
+msgstr "Nhà xuất bản:"
+
+#. Batocera: GENRE
+msgid "GENRE:"
+msgstr "THỂ LOẠI:"
+
+#. Batocera: PLAYERS
+msgid "PLAYERS:"
+msgstr "NGƯỜI CHƠI:"
+
+msgid "WORKING..."
+msgstr "ĐANG LÀM VIỆC…"
+
+msgid "NO GAMES FOUND - SKIP"
+msgstr "KHÔNG TÌM THẤY TRÒ CHƠI NÀO - BỎ QUA"
+
+msgid "RETRY"
+msgstr "THỬ LẠI"
+
+msgid "SKIP"
+msgstr "BỎ QUA"
+
+msgid "DOWNLOADING"
+msgstr "ĐANG TẢI"
+
+msgid "SEARCH FOR"
+msgstr "TÌM KIẾM"
+
+#. Batocera: ACCEPT RESULT
+msgid "accept result"
+msgstr "CHẤP NHẬN KẾT QUẢ"
+
+msgid "GAME COLLECTION SETTINGS"
+msgstr "CÀI ĐẶT BỘ SƯU TẬP TRÒ CHƠI"
+
+msgid "COLLECTIONS TO DISPLAY"
+msgstr "BỘ SƯU TẬP ĐỂ TRƯNG BÀY"
+
+msgid "SYSTEMS DISPLAYED"
+msgstr "HIỆN THỊ HỆ THỐNG"
+
+msgid "GROUPED SYSTEMS"
+msgstr "NHÓM HỆ THỐNG"
+
+msgid "CREATE CUSTOM COLLECTION"
+msgstr "TẠO BỘ SƯU TẬP TÙY CHỈNH"
+
+msgid "CREATE NEW EDITABLE COLLECTION"
+msgstr "TẠO BỘ SƯU TẬP CÓ THỂ CHỈNH SỬA MỚI"
+
+msgid "CREATE NEW DYNAMIC COLLECTION"
+msgstr "TẠO BỘ SƯU TẬP ĐỘNG MỚI"
+
+msgid "OPTIONS"
+msgstr "TÙY CHỌN"
+
+msgid "ALPHABETICALLY"
+msgstr "THEO THỨ TỰ BẢNG CHỮ CÁI"
+
+msgid "BY MANUFACTURER"
+msgstr "THEO NHÀ XUẤT BẢN"
+
+msgid "BY MANUFACTURER AND TYPE"
+msgstr "THEO NHÀ SẢN XUẤT VÀ LOẠI"
+
+msgid "BY RELEASE YEAR"
+msgstr "THEO NĂM PHÁT HÀNH"
+
+msgid "SORT COLLECTIONS AND SYSTEMS"
+msgstr "SẮP XẾP CÁC BỘ SƯU TẬP VÀ HỆ THỐNG"
+
+msgid "SORT SYSTEMS"
+msgstr "SẮP XẾP THEO HỆ THỐNG"
+
+msgid "GROUP CUSTOM COLLECTIONS"
+msgstr "NHÓM BỘ SƯU TẬP TÙY CHỈNH"
+
+msgid "UNTHEMED"
+msgstr "KHÔNG THEO CHỦ ĐỀ"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "không bao giờ"
+
+msgid "ALWAYS"
+msgstr "LUÔN LUÔN"
+
+msgid "SHOW SYSTEM NAME IN COLLECTIONS"
+msgstr "HIỂN THỊ TÊN HỆ THỐNG TRONG BỘ SƯU TẬP"
+
+msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
+msgstr "HIỂN THỊ TRÒ CHƠI CỦA CÁC HỆ THỐNG ẨN TRONG BỘ SƯU TẬP"
+
+msgid "SHOW EMPTY SYSTEMS"
+msgstr "HIỂN THỊ HỆ THỐNG TRỐNG"
+
+msgid "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM"
+msgstr "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM"
+
+msgid "UPDATE GAMELISTS"
+msgstr "CẬP NHẬT DANH SÁCH TRÒ CHƠI"
+
+msgid "BACK"
+msgstr "TRỞ VỀ"
+
+msgid "New Collection Name"
+msgstr "Tên Bộ sưu tập Mới"
+
+msgid "ENTER NAME"
+msgstr "NHẬP TÊN"
+
+msgid "CREATE FROM THEME"
+msgstr "TẠO TỪ GIAO DIỆN"
+
+msgid "SELECT COLLECTIONS"
+msgstr "CHỌN BỘ SƯU TẬP"
+
+msgid "AUTOMATIC GAME COLLECTIONS"
+msgstr "BỘ SƯU TẬP TRÒ CHƠI TỰ ĐỘNG"
+
+msgid "CUSTOM GAME COLLECTIONS"
+msgstr "BỘ SƯU TẬP TRÒ CHƠI TÙY CHỈNH"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "TRỞ VỀ"
+
+msgid "CONTROLLER SETTINGS"
+msgstr "CÀI ĐẶT BỘ ĐIỀU KHIỂN"
+
+msgid "SETTINGS"
+msgstr "CÀI ĐẶT"
+
+msgid "CONTROLLER MAPPING"
+msgstr "BẢN ĐỒ PHÍM"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "SINDEN GUN SETTINGS"
+msgstr "CÀI ĐẶT SÚNG SINDEN"
+
+msgid "BLUETOOTH"
+msgstr "BLUETOOTH"
+
+msgid "DISPLAY OPTIONS"
+msgstr "TÙY CHỌN HIỂN THỊ"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "HIỂN THỊ THÔNG BÁO BỘ ĐIỀU KHIỂN"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "HIỂN THỊ HOẠT ĐỘNG CỦA BỘ ĐIỀU KHIỂN"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "HIỂN THỊ MỨC PIN BỘ ĐIỀU KHIỂN"
+
+msgid "DRAW GUN CROSSHAIR"
+msgstr "Hiện tâm súng"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "NHIỆM VỤ CỦA NGƯỜI CHƠI"
+
+#. Batocera: P%i'S CONTROLLER
+msgid "P{}'S CONTROLLER"
+msgstr "BỘ ĐIỀU KHIỂN CỦA P{}"
+
+msgid "BORDER SIZE"
+msgstr "KÍCH CỠ VIỀN"
+
+msgid "AUTO"
+msgstr "TỰ ĐỘNG"
+
+msgid "THIN"
+msgstr "MỎNG"
+
+msgid "MEDIUM"
+msgstr "VỪA"
+
+msgid "BIG"
+msgstr "LỚN"
+
+msgid "BORDER MODE"
+msgstr "CHẾ ĐỘ VIỀN"
+
+msgid "NORMAL"
+msgstr "BÌNH THƯỜNG"
+
+msgid "IN GAME ONLY"
+msgstr "CHỈ TRONG TRÒ CHƠI"
+
+msgid "HIDDEN"
+msgstr "ẨN"
+
+msgid "BORDER COLOR"
+msgstr "MÀU VIỀN"
+
+msgid "WHITE"
+msgstr "TRẮNG"
+
+msgid "RED"
+msgstr "ĐỎ"
+
+msgid "GREEN"
+msgstr "XANH LÁ"
+
+msgid "BLUE"
+msgstr "XANH DƯƠNG"
+
+msgid "BORDER RATIO"
+msgstr "TỶ LỆ VIỀN"
+
+#. Batocera: Unknown
+msgid "UNKNOWN"
+msgstr "Không rõ"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "CHUYỂN ĐỔI NÚT XÁC NHẬN VÀ HỦY TRONG TRÌNH GIẢ LẬP"
+
+msgid "Switches the South and East buttons' functionality"
+msgstr "Chuyển đổi chức năng phím hướng Nam và Đông cho nhau"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "CHỈ TAY CẦM 1 CÓ THỂ ĐIỀU KHIỂN HỆ THỐNG"
+
+msgid "EMULATOR SETTINGS"
+msgstr "CÀI ĐẶT TRÌNH GIẢ LẬP"
+
+#. Batocera: Core
+msgid "CORE"
+msgstr "Nhân"
+
+#. Batocera: Emulator
+msgid "EMULATOR"
+msgstr "Giả lập"
+
+msgid "FAVORITE SONGS"
+msgstr "CÁC BÀI HÁT YÊU THÍCH"
+
+msgid "MUSIC VOLUME"
+msgstr "ÂM LƯỢNG NHẠC"
+
+msgid "MUSIC"
+msgstr "NHẠC"
+
+msgid "FRONTEND MUSIC"
+msgstr "GIAO DIỆN ÂM NHẠC"
+
+msgid "DISPLAY SONG TITLES"
+msgstr "HIỂN THỊ TÊN BÀI HÁT"
+
+msgid "SONG TITLE DISPLAY DURATION"
+msgstr "HIỂN THỊ THỜI LƯỢNG TRÊN TÊN BÀI HÁT"
+
+msgid "ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER"
+msgstr "CHỈ PHÁT THƯ MỤC NHẠC HỆ THỐNG CỤ THỂ"
+
+msgid "PLAY SYSTEM-SPECIFIC MUSIC"
+msgstr "PHÁT NHẠC HỆ THỐNG CỤ THỂ"
+
+msgid "LOWER MUSIC WHEN PLAYING VIDEO"
+msgstr "NHẠC NHỎ HƠN KHI PHÁT VIDEO"
+
+msgid "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"
+msgstr "CHỈ PHÁT CÁC BÀI HÁT TỪ DANH SÁCH PHÁT YÊU THÍCH CỦA BẠN"
+
+msgid "SELECTION OF FAVORITE SONGS"
+msgstr "CHỌN CÁC BÀI HÁT YÊU THÍCH"
+
+msgid "SKIP TO THE NEXT SONG"
+msgstr "CHUYỂN ĐẾN BÀI TIẾP THEO"
+
+msgid "NOW PLAYING"
+msgstr "ĐANG PHÁT"
+
+msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
+msgstr "XÓA BÀI HÁT HIỆN TẠI KHỎI DANH SÁCH PHÁT YÊU THÍCH"
+
+msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
+msgstr "LƯU BÀI HÁT HIỆN TẠI VÀO DANH SÁCH PHÁT YÊU THÍCH"
+
+msgid "FILE BROWSER"
+msgstr "DUYỆT TỆP"
+
+msgid "RESET"
+msgstr "ĐẶT LẠI"
+
+#. Batocera: RESET
+msgid "reset"
+msgstr "ĐẶT LẠI"
+
+#. Batocera: CLOSE
+msgid "close"
+msgstr "ĐÓNG"
+
+#. Batocera: PARENT FOLDER
+msgid "parent folder"
+msgstr "THƯ MỤC CHÍNH"
+
+#. Batocera: SCREENSHOTS FOLDER
+msgid "screenshots folder"
+msgstr "THƯ MỤC ẢNH CHỤP MÀN HÌNH"
+
+msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
+msgstr "TRÒ CHƠI NÀY CHƯA CÓ THÀNH TÍCH"
+
+msgid "LAUNCH"
+msgstr "CHẠY"
+
+#. Batocera: LAUNCH
+msgid "launch"
+msgstr "CHẠY"
+
+msgid "NO GAMES FOUND"
+msgstr "KHÔNG TÌM THẤY TRÒ CHƠI"
+
+msgid "FIND SIMILAR GAMES..."
+msgstr "TÌM TRÒ CHƠI TƯƠNG TỰ…"
+
+msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
+msgstr "BẠN CÓ MUỐN XOÁ MỤC NÀY KHÔNG?"
+
+msgid "GAME MEDIA"
+msgstr "GAME MEDIA"
+
+msgid "VIEW THIS GAME'S ACHIEVEMENTS"
+msgstr "XEM THÀNH TÍCH CỦA TRÒ CHƠI NÀY"
+
+msgid "GAME"
+msgstr "TRÒ CHƠI"
+
+msgid "SAVESTATES"
+msgstr "ĐIỂM LƯU"
+
+msgid "OPEN"
+msgstr "MỞ"
+
+msgid "DELETE ITEM"
+msgstr "XÓA MỤC"
+
+msgid "DELETE GAME"
+msgstr "XÓA TRÒ CHƠI"
+
+msgid ""
+"THIS WILL DELETE THE ACTUAL GAME FILE(S)!\n"
+"ARE YOU SURE?"
+msgstr ""
+"XÓA HẾT CÁC TỆP TRÒ CHƠI!\n"
+"BẠN CÓ CHẮC CHẮN KHÔNG?"
+
+msgid "COLLECTIONS"
+msgstr "BỘ SƯU TẬP"
+
+msgid "FAVORITES"
+msgstr "ƯA THÍCH"
+
+msgid "ADD TO CUSTOM COLLECTION..."
+msgstr "THÊM VÀO BỘ SƯU TẬP TÙY CHỈNH…"
+
+msgid "DELETE COLLECTION"
+msgstr "XÓA BỘ SƯU TẬP"
+
+msgid "SCRAPE"
+msgstr "LẤY DỮ LIỆU TRÒ CHƠI"
+
+msgid "ADVANCED GAME OPTIONS"
+msgstr "LỰA CHỌN TRÒ CHƠI NÂNG CAO"
+
+msgid "EDIT FOLDER METADATA"
+msgstr "CHỈNH SỬA THƯ MỤC METADATA"
+
+msgid "EDIT THIS GAME'S METADATA"
+msgstr "CHỈNH METADATA CỦA TRÒ CHƠI NÀY"
+
+#. Batocera: ADVANCED GAME OPTIONS
+msgid "advanced game options"
+msgstr "LỰA CHỌN TRÒ CHƠI NÂNG CAO"
+
+msgid "INPUT"
+msgstr "NHẬP"
+
+msgid "Unknown"
+msgstr "Không rõ"
+
+msgid "FILTER GAMELIST BY"
+msgstr "LỌC DANH SÁCH TRÒ CHƠI THEO"
+
+msgid "EDIT DYNAMIC COLLECTION FILTERS"
+msgstr "CHỈNH SỬA BỘ LỌC BỘ SƯU TẬP ĐỘNG"
+
+msgid "RESET ALL FILTERS"
+msgstr "ĐẶT LẠI TẤT CẢ CÁC BỘ LỌC"
+
+msgid "FIND GAMES"
+msgstr "TÌM TRÒ CHƠI"
+
+msgid "SYSTEMS"
+msgstr "HỆ THỐNG"
+
+msgid "NAVIGATION"
+msgstr "ĐIỀU HƯỚNG"
+
+msgid "RESET FILTERS"
+msgstr "ĐẶT LẠI BỘ LỌC"
+
+msgid "SELECT RANDOM GAME"
+msgstr "CHỌN TRÒ CHƠI NGẪU NHIÊN"
+
+#. Batocera: LAUNCH SCREENSAVER
+msgid "LAUNCH SYSTEM SCREENSAVER"
+msgstr "KHỞI ĐỘNG BẢO VỆ MÀN HÌNH"
+
+msgid "SORT GAMES BY"
+msgstr "SẮP XẾP TRÒ CHƠI THEO"
+
+msgid "COLLECTION"
+msgstr "BỘ SƯU TẬP"
+
+msgid "VIEW OPTIONS"
+msgstr "XEM LỰA CHỌN"
+
+msgid "GAMELIST VIEW STYLE"
+msgstr "KIỂU XEM DANH SÁCH TRÒ CHƠI"
+
+msgid "VIEW CUSTOMIZATION"
+msgstr "XEM TÙY CHỈNH"
+
+msgid "ADVANCED SYSTEM OPTIONS"
+msgstr "TÙY CHỌN HỆ THỐNG NÂNG CAO"
+
+msgid "FILTER GAMES BY TEXT"
+msgstr "LỌC TRÒ CHƠI THEO VĂN BẢN"
+
+#. Batocera: START SCREENSAVER AFTER
+msgid "SCREENSAVER AFTER"
+msgstr "BẮT ĐẦU BẢO VỆ MÀN HÌNH SAU"
+
+msgid "SCREENSAVER CONTROLS"
+msgstr "ĐIỀU KHIỂN BẢO VỆ MÀN HÌNH"
+
+#. Batocera: SCREENSAVER TYPE
+msgid "SCREENSAVER BEHAVIOR"
+msgstr "LOẠI BẢO VỆ MÀN HÌNH"
+
+msgid "STOP MUSIC ON SCREENSAVER"
+msgstr "DỪNG NHẠC TRÊN BẢO VỆ MÀN HÌNH"
+
+#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+msgid "VIDEO SCREENSAVER SETTINGS"
+msgstr "CÀI ĐẶT VIDEO BẢO VỆ MÀN HÌNH NGẪU NHIÊN"
+
+msgid "SLIDESHOW SCREENSAVER SETTINGS"
+msgstr "CÀI ĐẶT BẢO VỆ MÀN HÌNH TRÌNH CHIẾU"
+
+#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+msgid "SLIDESHOW SCREENSAVER"
+msgstr "CÀI ĐẶT BẢO VỆ MÀN HÌNH TRÌNH CHIẾU"
+
+msgid "MAIN MENU"
+msgstr "MENU CHÍNH"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS"
+
+msgid "SCRAPER"
+msgstr "TRÌNH LẤY DỮ LIỆU TRÒ CHƠI"
+
+msgid "SOUND SETTINGS"
+msgstr "CÀI ĐẶT ÂM THANH"
+
+#. Batocera: USER INTERFACE SETTINGS
+msgid "UI SETTINGS"
+msgstr "CÀI ĐẶT GIAO DIỆN NGƯỜI DÙNG"
+
+msgid "GAME SETTINGS"
+msgstr "CÀI ĐẶT TRÒ CHƠI"
+
+msgid "CONFIGURE INPUT"
+msgstr "CẤU HÌNH ĐẦU VÀO"
+
+msgid "UPDATES & DOWNLOADS"
+msgstr "CẬP NHẬT & TẢI XUỐNG"
+
+msgid "SYSTEM SETTINGS"
+msgstr "CÀI ĐẶT HỆ THỐNG"
+
+msgid "INFORMATION"
+msgstr "THÔNG TIN"
+
+msgid "UNLOCK USER INTERFACE MODE"
+msgstr "MỞ KHÓA GIAO DIỆN NGƯỜI DÙNG"
+
+msgid "SCRAPE FROM"
+msgstr "LẤY TỪ"
+
+msgid "SCRAPE NOW"
+msgstr "LẤY DỮ LIỆU NGAY BÂY GIỜ"
+
+msgid "SYSTEM VOLUME"
+msgstr "ÂM LƯỢNG HỆ THỐNG"
+
+msgid "ENABLE NAVIGATION SOUNDS"
+msgstr "BẬT ĐIỀU HƯỚNG ÂM THANH"
+
+msgid "Do you want to proceed?"
+msgstr "Bạn có muốn tiếp tục?"
+
+msgid "SCREENSAVER SETTINGS"
+msgstr "CÀI ĐẶT BẢO VỆ MÀN HÌNH"
+
+msgid "QUICK SYSTEM SELECT"
+msgstr "HỆ THỐNG LỰA CHỌN NHANH"
+
+msgid "CAROUSEL TRANSITIONS"
+msgstr "CHUYỂN ĐỔI CAROUSEL"
+
+msgid "THEME SET"
+msgstr "THIẾT ĐẶT GIAO DIỆN"
+
+msgid "THEME CONFIGURATION"
+msgstr "CẤU HÌNH GIAO DIỆN"
+
+#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+msgid "IGNORE ARTICLES (NAME SORT ONLY)"
+msgstr "BỎ QUA BÀI VIẾT HÀNG ĐẦU KHI SẮP XẾP"
+
+msgid "START ON SYSTEM"
+msgstr "BẮT ĐẦU TRÊN HỆ THỐNG"
+
+msgid "NONE"
+msgstr "KHÔNG CÓ"
+
+msgid "RESTORE LAST SELECTED"
+msgstr "KHÔI PHỤC LỰA CHỌN GẦN NHẤT"
+
+msgid "START ON GAMELIST"
+msgstr "BẮT ĐẦU TRÊN DANH SÁCH TRÒ CHƠI"
+
+msgid "ON-SCREEN HELP"
+msgstr "TRỢ GIÚP TRÊN MÀN HÌNH"
+
+#. Batocera: ENABLE GAME FILTERING
+msgid "ENABLE FILTERS"
+msgstr "BẬT LỌC TRÒ CHƠI"
+
+msgid "VRAM LIMIT"
+msgstr "GIỚI HẠN VRAM"
+
+#. Batocera: POWER SAVING MODE
+msgid "POWER SAVER MODES"
+msgstr "CHẾ ĐỘ TIẾT KIỆM PIN"
+
+#. Batocera: PARSE GAMELISTS ONLY
+msgid "PARSE GAMESLISTS ONLY"
+msgstr "CHỈ DÁN DANH SÁCH GAME"
+
+msgid "SEARCH FOR LOCAL ART"
+msgstr "TÌM KIẾM ART TRÊN THIẾT BỊ"
+
+msgid "SHOW HIDDEN FILES"
+msgstr "HIỆN THỊ CÁC TỆP ẨN"
+
+#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+msgid "USE OMX PLAYER (HW ACCELERATED)"
+msgstr "SỬ DỤNG OMX PLAYER (TĂNG TỐC ĐỘ PHẦN CỨNG)"
+
+msgid "SHOW FRAMERATE"
+msgstr "HIỂN THỊ FRAMERATE"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
+msgstr "BẠN CÓ CHẮC CHẮN MUỐN CẤU HÌNH ĐẦU VÀO KHÔNG?"
+
+msgid "REALLY RESTART?"
+msgstr "KHỞI ĐỘNG LẠI?"
+
+msgid "REALLY QUIT?"
+msgstr "XÁC NHẬN THOÁT?"
+
+msgid "QUIT EMULATIONSTATION"
+msgstr "THOÁT TRÌNH GIẢ LẬP"
+
+msgid "RESTART SYSTEM"
+msgstr "KHỞI ĐỘNG LẠI"
+
+msgid "REALLY SHUTDOWN?"
+msgstr "CHẮC CHẮN TẮT NGUỒN?"
+
+msgid "SHUTDOWN SYSTEM"
+msgstr "TẮT NGUỒN"
+
+msgid "ENTER THE CODE NOW TO UNLOCK"
+msgstr "NHẬP MÃ ĐỂ MỞ KHÓA"
+
+msgid "LANGUAGE"
+msgstr "NGÔN NGỮ"
+
+msgid "LANGUAGE (REGION)"
+msgstr "NGÔN NGỮ (VÙNG)"
+
+msgid "GAME LAUNCH TRANSITION"
+msgstr "CHUYỂN CẢNH CHẠY TRÒ CHƠI"
+
+msgid "GAME MEDIAS DURING FAST SCROLLING"
+msgstr "MEDIA TRÒ CHƠI KHI CUỘN NHANH"
+
+msgid "QUICK JUMP LETTER"
+msgstr "QUICK JUMP LETTER"
+
+msgid "ACCESS GAME OPTIONS WITH NORTH BUTTON"
+msgstr "TRUY CẬP TÙY CHỌN TRÒ CHƠI BẰNG PHÍM HƯỚNG BẮC"
+
+msgid ""
+"Switches to short-press North for Savestates & long-press South button for Game Options"
+msgstr ""
+"Chuyển đổi thành giữ ngắn phím Bắc để truy cập Lưu game và giữ dài phím Nam để truy cập Tùy chọn game"
+
+msgid "PRELOAD UI ELEMENTS ON BOOT"
+msgstr "TẢI TRƯỚC GIAO DIỆN KHI KHỞI ĐỘNG"
+
+msgid ""
+"Reduces lag when entering gamelists from the system menu, increases boot time"
+msgstr ""
+"Giảm lag khi truy cập danh sách game từ menu hệ thống, có thể làm tăng thời gian khởi động hệ thống"
+
+msgid "VIDEO OPTIONS"
+msgstr "TÙY CHỌN VIDEO"
+
+msgid "VSYNC"
+msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "VÔ HIỆU"
+
+msgid "TOOLS"
+msgstr "CÔNG CỤ"
+
+msgid "STOP LAUNCHING THIS GAME AT STARTUP"
+msgstr "DỪNG CHẠY TRÒ CHƠI NÀY KHI KHỞI ĐỘNG"
+
+msgid "LOG LEVEL"
+msgstr "LOG LEVEL"
+
+msgid "CLEAN GAMELISTS & REMOVE UNUSED MEDIA"
+msgstr "DỌN DẸP DANH SÁCH TRÒ CHƠI VÀ XÓA MEDIA KHÔNG SỬ DỤNG"
+
+msgid "Remove unused entries, and clean references to missing medias."
+msgstr "Remove unused entries, and clean references to missing medias."
+
+msgid "ARE YOU SURE?"
+msgstr "BẠN CHẮC CHỨ?"
+
+msgid "RESET GAMELISTS USAGE DATA"
+msgstr "ĐẶT LẠI DỮ LIỆU SỬ DỤNG DANH SÁCH TRÒ CHƠI"
+
+msgid "Reset values of GameTime, PlayCount and LastPlayed metadata."
+msgstr "Đặt lại dữ liệu Thời gian chơi, Số lần chơi và Lần chơi gần nhất."
+
+msgid "RESET FILE EXTENSIONS"
+msgstr "RESET FILE EXTENSIONS"
+
+msgid "Reset customized file extensions filters to default."
+msgstr "Reset customized file extensions filters to default."
+
+msgid "REDETECT ALL GAMES' LANG/REGION"
+msgstr "REDETECT ALL GAMES' LANG/REGION"
+
+msgid "FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS"
+msgstr "TÌM TẤT CẢ NHỮNG TRÒ CHƠI CÓ NETPLAY/THÀNH TỰU"
+
+msgid "CLEAR CACHES"
+msgstr "DỌN DẸP BỘ NHỚ ĐỆM"
+
+msgid "USER INTERFACE"
+msgstr "GIAO DIỆN NGƯỜI DÙNG"
+
+msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
+msgstr "ẨN TRÌNH GIẢ LẬP KHI CHẠY TRÒ CHƠI"
+
+msgid "OPTIMIZATIONS"
+msgstr "TỐI ƯU HÓA"
+
+msgid "PRELOAD METADATA MEDIA ON BOOT"
+msgstr "TẢI TRƯỚC METADATA KHI KHỞI ĐỘNG"
+
+msgid ""
+"Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
+msgstr ""
+"Giảm lag khi cuộn danh sách game, có thể làm tăng thời gian khởi động hệ thống"
+
+msgid "THREADED LOADING"
+msgstr "NẠP DỮ LIỆU THEO LUỒNG"
+
+msgid "ASYNC IMAGE LOADING"
+msgstr "NẠP HÌNH ẢNH BẤT ĐỒNG BỘ"
+
+msgid "OPTIMIZE IMAGES VRAM USE"
+msgstr "TỐI ƯU HÓA SỬ DỤNG VRAM CHO HÌNH ẢNH"
+
+msgid "OPTIMIZE VIDEO VRAM USAGE"
+msgstr "TỐI ƯU HÓA SỬ DỤNG VRAM CHO VIDEO"
+
+msgid "SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "TRÌNH LẤY DỮ LIỆU ĐANG CHẠY. BẠN CÓ MUỐN DỪNG LẠI KHÔNG?"
+
+msgid "REALLY UPDATE GAMELISTS?"
+msgstr "CẬP NHẬT DANH SÁCH TRÒ CHƠI?"
+
+msgid "LAUNCH THIS GAME AT STARTUP"
+msgstr "KHỞI CHẠY TRÒ CHƠI NÀY KHI KHỞI ĐỘNG"
+
+msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
+msgstr "TẮT MÁY, KHÔNG LƯU METADATA?"
+
+msgid "FAST SHUTDOWN SYSTEM"
+msgstr "TẮT NGUỒN NHANH"
+
+msgid "Shutdown without saving metadata."
+msgstr "Tắt máy không lưu metadata."
+
+msgid "QUICK ACCESS"
+msgstr "TRUY CẬP NHANH"
+
+msgid "LAUNCH SCREENSAVER"
+msgstr "KHỞI ĐỘNG BẢO VỆ MÀN HÌNH"
+
+msgid "VIEW USER MANUAL"
+msgstr "XEM HƯỚNG DẪN SỬ DỤNG"
+
+#. Batocera: CHOOSE
+msgid "choose"
+msgstr "CHỌN"
+
+msgid "SAVE CHANGES?"
+msgstr "LƯU THAY ĐỔI?"
+
+msgid "EDIT METADATA"
+msgstr "CHỈNH SỬA SIÊU DỮ LIỆU"
+
+msgid "GENRES"
+msgstr "THỂ LOẠI"
+
+msgid "SAVE"
+msgstr "LƯU"
+
+msgid "DELETE"
+msgstr "XOÁ"
+
+msgid "ALL"
+msgstr "TẤT CẢ"
+
+#. Batocera: VIEW DETAILS
+msgid "view details"
+msgstr "XEM CHI TIẾT"
+
+msgid "RETROACHIEVEMENTS SETTINGS"
+msgstr "CÀI ĐẶT RETROACHIEVEMENTS"
+
+msgid "USERNAME"
+msgstr "TÊN NGƯỜI DÙNG"
+
+msgid "PASSWORD"
+msgstr "MẬT KHẨU"
+
+msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgstr "MỞ KHÓA ÂM THANH RETROACHIEVEMENTS"
+
+msgid "UNLOCK SOUND"
+msgstr "MỞ KHÓA ÂM THANH"
+
+msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
+msgstr "HIỂN THỊ RETROACHIEVEMENTS Ở MENU CHÍNH"
+
+msgid "View your RetroAchievements stats right from the main menu!"
+msgstr "Xem chỉ số RetroAchievements ngay tại menu chính!"
+
+msgid "GAME INDEXES"
+msgstr "GAME INDEXES"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEX NEW GAMES AT STARTUP"
+
+msgid "INDEX GAMES"
+msgstr "INDEX GAMES"
+
+msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
+msgstr "KHÔNG THỂ KÍCH HOẠT RETROACHIEVEMENTS:"
+
+msgid "GAMES TO INDEX"
+msgstr "MỤC LỤC TRÒ CHƠI"
+
+msgid "ONLY MISSING"
+msgstr "CHỈ THIẾU"
+
+msgid "SYSTEMS INCLUDED"
+msgstr "BAO GỒM HỆ THỐNG"
+
+msgid "START"
+msgstr "BẮT ĐẦU"
+
+msgid "START NEW GAME"
+msgstr "BẮT ĐẦU TRÒ CHƠI MỚI"
+
+msgid "START NEW AUTO SAVE"
+msgstr "BẮT ĐẦU MỚI TỰ ĐỘNG LƯU"
+
+msgid "AUTO SAVE"
+msgstr "TỰ ĐỘNG LƯU"
+
+msgid "SAVESTATE MANAGER"
+msgstr "QUẢN LÝ ĐIỂM LƯU"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "XOÁ"
+
+#. Batocera: COPY TO FREE SLOT
+msgid "copy to free slot"
+msgstr "SAO CHÉP VÀO CHỖ TRỐNG"
+
+msgid "SYSTEM"
+msgstr "HỆ THỐNG"
+
+msgid "LAST DAY"
+msgstr "HÔM QUA"
+
+msgid "LAST WEEK"
+msgstr "TUẦN TRƯỚC"
+
+msgid "LAST 15 DAYS"
+msgstr "15 NGÀY TRƯỚC"
+
+msgid "LAST MONTH"
+msgstr "THÁNG TRƯỚC"
+
+msgid "LAST 3 MONTHS"
+msgstr "3 THÁNG TRƯỚC"
+
+msgid "LAST YEAR"
+msgstr "NĂM TRƯỚC"
+
+msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "ĐANG LẤY DỮ LIỆU TRÒ CHƠI. BẠN CÓ MUỐN DỪNG LẠI KHÔNG?"
+
+msgid "GAMES TO SCRAPE FOR"
+msgstr "LẤY DỮ LIỆU CHO"
+
+msgid "GAMES MISSING ANY MEDIA"
+msgstr "NHỮNG TRÒ CHƠI THIẾU MỘT VÀI MEDIA"
+
+msgid "GAMES MISSING ALL MEDIA"
+msgstr "NHỮNG TRÒ CHƠI THIẾU TẤT CẢ MEDIA"
+
+msgid "IGNORE RECENTLY SCRAPED GAMES"
+msgstr "BỎ QUA CÁC TRÒ CHƠI ĐƯỢC LẤY DỮ LIỆU GẦN ĐÂY"
+
+msgid "SCREENSHOT"
+msgstr "ẢNH MÀN HÌNH"
+
+msgid "TITLE SCREENSHOT"
+msgstr "TIÊU ĐỀ ẢNH MÀN HÌNH"
+
+msgid "MIX V1"
+msgstr "MIX V1"
+
+msgid "MIX V2"
+msgstr "MIX V2"
+
+msgid "BOX 2D"
+msgstr "BOX 2D"
+
+msgid "BOX 3D"
+msgstr "BOX 3D"
+
+msgid "FAN ART"
+msgstr "FAN ART"
+
+msgid "IMAGE SOURCE"
+msgstr "NGUỒN HÌNH ẢNH"
+
+msgid "BOX SOURCE"
+msgstr "NGUỒN BOX"
+
+msgid "WHEEL"
+msgstr "WHEEL"
+
+msgid "MARQUEE"
+msgstr "MARQUEE"
+
+msgid "LOGO SOURCE"
+msgstr "NGUỒN LOGO"
+
+msgid "PREFERED REGION"
+msgstr "KHU VỰC ƯU TIÊN"
+
+msgid "OVERWRITE NAMES"
+msgstr "GHI ĐÈ TÊN"
+
+msgid "OVERWRITE DESCRIPTIONS"
+msgstr "GHI ĐÈ MÔ TẢ"
+
+msgid "OVERWRITE MEDIAS"
+msgstr "GHI ĐÈ MEDIA"
+
+msgid "SCRAPE FOR"
+msgstr "LẤY DỮ LIỆU CHO"
+
+msgid "SHORT NAME"
+msgstr "TÊN NGẮN"
+
+msgid "VIDEO"
+msgstr "VIDEO"
+
+msgid "BEZEL (16:9)"
+msgstr "BEZEL (16:9)"
+
+msgid "BOX BACKSIDE"
+msgstr "MẶT SAU BOX"
+
+msgid "MAP"
+msgstr "BẢN ĐỒ"
+
+msgid "MANUAL"
+msgstr "THỦ CÔNG"
+
+msgid "USE MARQUEE AS GAME INFO"
+msgstr "SỬ DỤNG MARQUEE LÀM THÔNG TIN TRÒ CHƠI"
+
+msgid "DECORATION SET USED"
+msgstr "BỘ TRANG TRÍ ĐƯỢC SỬ DỤNG"
+
+#. Batocera: USE CUSTOM IMAGES
+msgid "USE CUSTOM MEDIA"
+msgstr "SỬ DỤNG HÌNH ẢNH TÙY CHỈNH"
+
+#. Batocera: CUSTOM IMAGE DIRECTORY
+msgid "CUSTOM MEDIA DIR"
+msgstr "THƯ MỤC HÌNH ẢNH TÙY CHỈNH"
+
+#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+msgid "CUSTOM IMAGE FILTER"
+msgstr "MỞ RỘNG TẬP TIN HÌNH ẢNH TÙY CHỈNH"
+
+#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+msgid "CUSTOM VIDEO FILTER"
+msgstr "MỞ RỘNG TỆP TIN VIDEO TÙY CHỈNH"
+
+msgid "SHOW GAME INFO"
+msgstr "HIỂN THỊ THÔNG TIN TRÒ CHƠI"
+
+msgid "PER SYSTEM ADVANCED CONFIGURATION"
+msgstr "MỖI CẤU HÌNH NÂNG CAO CỦA HỆ THỐNG"
+
+msgid "DEFAULT GLOBAL SETTINGS"
+msgstr "CÀI ĐẶT MẶC ĐỊNH TOÀN HỆ THỐNG"
+
+msgid "AUTOCONFIGURE CONTROLLERS"
+msgstr "TỰ ĐỘNG CẤU HÌNH TAY CẦM"
+
+msgid "ON"
+msgstr "BẬT"
+
+msgid "OFF"
+msgstr "TẮT"
+
+msgid "GAMELIST STYLE"
+msgstr "PHONG CÁCH DANH SÁCH TRÒ CHƠI"
+
+msgid "DEFAULT GRID SIZE"
+msgstr "KÍCH THƯỚC LƯỚI MẶC ĐỊNH"
+
+msgid "THEME OPTIONS"
+msgstr "TÙY CHỌN GIAO DIỆN"
+
+msgid "GAMELIST THEME OPTIONS"
+msgstr "LỰA CHỌN GIAO DIỆN DANH SÁCH TRÒ CHƠI"
+
+msgid "DEFAULT VALUE"
+msgstr "GIÁ TRỊ MẶC ĐỊNH"
+
+msgid "RESET CUSTOMIZATIONS"
+msgstr "THIẾT LẬP LẠI TÙY CHỈNH"
+
+msgid "GAMELIST OPTIONS"
+msgstr "TÙY CHỌN DANH SÁCH TRÒ CHƠI"
+
+msgid "SHOW FAVORITES ON TOP"
+msgstr "HIỂN THỊ YÊU THÍCH LÊN ĐẦU"
+
+msgid "SHOW FOLDERS"
+msgstr "HIỂN THỊ THƯ MỤC"
+
+msgid "always"
+msgstr "luôn luôn"
+
+msgid "never"
+msgstr "không bao giờ"
+
+msgid "having multiple games"
+msgstr "có nhiều trò chơi"
+
+msgid "SHOW '..' PARENT FOLDER"
+msgstr "HIỆN '..' THƯ MỤC CHÍNH"
+
+msgid "AFTER NAME"
+msgstr "SAU TÊN"
+
+msgid "BEFORE NAME"
+msgstr "TRƯỚC TÊN"
+
+msgid "SHOW REGION FLAG"
+msgstr "HIỂN THỊ CỜ KHU VỰC"
+
+msgid "SHOW SAVESTATE ICON"
+msgstr "HIỂN THỊ BIỂU TƯỢNG ĐIỂM LƯU"
+
+msgid "SHOW MANUAL ICON"
+msgstr "HIỂN THỊ BIỂU TƯỢNG THỦ CÔNG"
+
+msgid "SHOW RETROACHIEVEMENTS ICON"
+msgstr "HIỂN THỊ BIỂU TƯỢNG RETROACHIEVEMENTS"
+
+msgid "SHOW GUN ICON"
+msgstr "HIỂN THỊ BIỂU TƯỢNG SÚNG"
+
+msgid "SHOW WHEEL ICON"
+msgstr "HIỂN THỊ BIỂU TƯỢNG BÁNH XE"
+
+msgid "SHOW TRACKBALL ICON"
+msgstr "HIỂN THỊ BIỂU TƯỢNG BI LĂN"
+
+msgid "SHOW SPINNER ICON"
+msgstr "HIỂN THỊ BIỂU TƯỢNG XOAY"
+
+msgid "SHOW FILENAMES INSTEAD"
+msgstr "HIỂN THỊ TÊN TỆP THAY THẾ"
+
+msgid "FILE EXTENSIONS"
+msgstr "PHẦN MỞ RỘNG TỆP"
+
+msgid "DOWNLOADS"
+msgstr "TẢI XUỐNG"
+
+msgid "THEMES"
+msgstr "GIAO DIỆN"
+
+msgid "No items"
+msgstr "Không có mục nào"
+
+msgid "THEMES DOWNLOADER"
+msgstr "TẢI GIAO DIỆN"
+
+msgid "SELECT THEMES TO INSTALL/REMOVE"
+msgstr "CÀI ĐẶT/GỠ BỎ GIAO DIỆN"
+
+#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+msgid "'{}' ADDED TO DOWNLOAD QUEUE"
+msgstr "'{}' ĐÃ THÊM VÀO HÀNG CHỜ TẢI XUỐNG"
+
+msgid "INSTALL"
+msgstr "CÀI ĐẶT"
+
+msgid "CURRENTLY IN DOWNLOAD QUEUE"
+msgstr "ĐANG TRONG HÀNG CHỜ TẢI XUỐNG"
+
+msgid "CURRENT THEME"
+msgstr "GIAO DIỆN HIỆN TẠI"
+
+#. Batocera: VIDEO DURATION (SECS)
+msgid "SWAP VIDEO AFTER (SECS)"
+msgstr "THỜI LƯỢNG VIDEO (GIÂY)"
+
+#. Batocera: STRETCH VIDEOS
+msgid "STRETCH VIDEO ON SCREENSAVER"
+msgstr "KÉO DÃN VIDEO"
+
+msgid "USE OMX PLAYER FOR SCREENSAVER"
+msgstr "SỬ DỤNG OMX PLAYER CHO BẢO VỆ MÀN HÌNH"
+
+#. Batocera: SHOW GAME INFO
+msgid "SHOW GAME INFO ON SCREENSAVER"
+msgstr "HIỂN THỊ THÔNG TIN TRÒ CHƠI"
+
+#. Batocera: MUTE VIDEO AUDIO
+msgid "MUTE SCREENSAVER AUDIO"
+msgstr "TẮT ÂM THANH VIDEO"
+
+msgid "USE CUSTOM VIDEOS"
+msgstr "SỬ DỤNG VIDEO TÙY CHỈNH"
+
+msgid "CUSTOM VIDEO DIRECTORY"
+msgstr "THƯ MỤC VIDEO TÙY CHỈNH"
+
+msgid "USE VIDEOS IN SUBFOLDERS OF CUSTOM DIRECTORY"
+msgstr "SỬ DỤNG VIDEO TRONG THƯ MỤC CON CỦA THƯ MỤC TÙY CHỈNH"
+
+msgid "CUSTOM VIDEO FILE EXTENSIONS"
+msgstr "MỞ RỘNG TỆP TIN VIDEO TÙY CHỈNH"
+
+msgid "ACCOUNTS"
+msgstr "TÀI KHOẢN"
+
+msgid "SHOW CLOCK"
+msgstr "HIỆN ĐỒNG HỒ"
+
+msgid "SHOW CLOCK IN 12-HOUR FORMAT"
+msgstr "HIỂN THỊ ĐỒNG HỒ 12 GIỜ"
+
+msgid "SHOW BATTERY STATUS"
+msgstr "HIỂN THỊ TRẠNG THÁI PIN"
+
+msgid "ICON"
+msgstr "BIỂU TƯỢNG"
+
+msgid "ICON AND TEXT"
+msgstr "BIỂU TƯỢNG VÀ CHỮ"
+
+msgid "SHOW NETWORK INDICATOR"
+msgstr "HIỂN THỊ LƯU LƯỢNG MẠNG"
+
+msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
+msgstr "HIỂN THỊ LỚP PHỦ KHI ÂM LƯỢNG THAY ĐỔI"
+
+msgid "NETWORK SETTINGS"
+msgstr "CÀI ĐẶT MẠNG"
+
+msgid "SERVICES"
+msgstr "DỊCH VỤ"
+
+msgid "SECURITY"
+msgstr "BẢO MẬT"
+
+msgid "STORAGE"
+msgstr "LƯU TRỮ"
+
+#. Batocera: PLEASE WAIT
+msgid "PLEASE WAIT..."
+msgstr "VUI LÒNG ĐỢI..."
+
+msgid "ENABLE BLUETOOTH"
+msgstr "BẬT BLUETOOTH"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "KẾT NỐI BLUETOOTH PADS TỰ ĐỘNG"
+
+#. Batocera: Searching
+msgid "SEARCHING..."
+msgstr "Đang tìm kiếm..."
+
+msgid "DEVICE OPTIONS"
+msgstr "TÙY CHỌN THIẾT BỊ"
+
+#. Batocera: Battery
+msgid "BATTERY"
+msgstr "Pin"
+
+msgid "DISCONNECT"
+msgstr "NGẮT KẾT NỐI"
+
+msgid "CONNECT"
+msgstr "KẾT NỐI"
+
+msgid "TIME ZONE"
+msgstr "MÚI GIỜ"
+
+msgid "IP ADDRESS"
+msgstr "ĐỊA CHỈ IP"
+
+msgid "HOSTNAME"
+msgstr "TÊN MÁY CHỦ"
+
+msgid "ENABLE WI-FI"
+msgstr "BẬT WI-FI"
+
+#. Batocera: SEARCHING WI-FI NETWORKS
+msgid "SEARCHING WI-FI NETWORKS..."
+msgstr "TÌM KIẾM MẠNG WI-FI..."
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "KHÔNG TÌM THẤY MẠNG WI-FI"
+
+msgid "ROOT PASSWORD"
+msgstr "MẬT KHẨU ROOT"
+
+msgid "CHECK FOR UPDATES"
+msgstr "KIỂM TRA CẬP NHẬT"
+
+msgid "START UPDATE"
+msgstr "BẮT ĐẦU CẬP NHẬT"
+
+#. Batocera: Installed
+msgid "INSTALLED"
+msgstr "Đã cài đặt"
+
+msgid "ENABLE PUBLIC WEB API ACCESS"
+msgstr "BẬT TRUY CẬP API WEB PUBLIC"
+
+msgid "GO TO LETTER"
+msgstr "ĐẾN CHỮ CÁI"
+
+msgid "GO TO MANUFACTURER"
+msgstr "ĐẾN NHÀ SẢN XUẤT"
+
+msgid "GO TO HARDWARE"
+msgstr "ĐẾN PHẦN CỨNG"
+
+msgid "GO TO DECADE"
+msgstr "ĐẾN THẬP KỶ"
+
+msgid "SYSTEM INFO"
+msgstr "THÔNG TIN HỆ THỐNG"
+
+msgid "QUICK SEARCH"
+msgstr "TÌM KIẾM NHANH"
+
+msgid "CONFIGURATION"
+msgstr "CẤU HÌNH"
+
+#. Batocera: %i GAME
+msgid "{} GAME AVAILABLE"
+msgid_plural "{} GAMES AVAILABLE"
+msgstr[0] "{} TRÒ CHƠI"
+
+msgid "random"
+msgstr "ngẫu nhiên"
+
+#. Batocera: QUICK ACCESS
+msgid "quick access"
+msgstr "TRUY CẬP NHANH"
+
+#. Batocera: MENU
+msgid "menu"
+msgstr "MENU"
+
+#. Batocera: Game time
+msgid "Game time: "
+msgstr "Thời gian chơi: "
+
+#. Batocera: Favorite
+msgid "Favorite: "
+msgstr "Ưa thích: "
+
+#. Batocera: Rating
+msgid "Rating: "
+msgstr "Đánh giá: "
+
+#. Batocera: Released
+msgid "Released: "
+msgstr "Phát hành: "
+
+#. Batocera: Developer
+msgid "Developer: "
+msgstr "Nhà phát triển: "
+
+#. Batocera: Publisher
+msgid "Publisher: "
+msgstr "Nhà xuất bản: "
+
+#. Batocera: Genre
+msgid "Genre: "
+msgstr "Thể loại: "
+
+#. Batocera: Players
+msgid "Players: "
+msgstr "Người chơi: "
+
+#. Batocera: Last played
+msgid "Last played: "
+msgstr "Lần chơi gần nhất: "
+
+#. Batocera: Times played
+msgid "Times played: "
+msgstr "Số lần chơi: "
+
+#. Batocera: SYSTEM
+msgid "system"
+msgstr "HỆ THỐNG"
+
+#. Batocera: SAVESTATES (HOLD)
+msgid "savestates (hold)"
+msgstr "LƯU TRẠNG THÁI (GIỮ)"
+
+#. Batocera: GAME OPTIONS (HOLD)
+msgid "game options (hold)"
+msgstr "TÙY CHỌN TRÒ CHƠI (GIỮ)"
+
+#. Batocera: OPTIONS
+msgid "options"
+msgstr "TÙY CHỌN"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Ưa thích"
+
+msgid ""
+"CALIBRATING GUN\n"
+"Fire on targets to calibrate"
+msgstr ""
+"HIỆU CHỈNH SÚNG\n"
+"Bắn vào mục tiêu để hiệu chỉnh"
+
+#. Batocera: Unknown
+msgid "unknown"
+msgstr "Không rõ"
+
+msgid "SELECT ALL"
+msgstr "CHỌN TẤT CẢ"
+
+msgid "SELECT NONE"
+msgstr "KHÔNG CHỌN"
+
+#. Batocera: %i SELECTED
+msgid "{} SELECTED"
+msgid_plural "{} SELECTED"
+msgstr[0] "ĐÃ CHỌN {}"
+
+#. Batocera: CHANGE
+msgid "change"
+msgstr "THAY ĐỔI"
+
+#. Batocera: MOVE CURSOR
+msgid "move cursor"
+msgstr "DI CHUYỂN CON TRỎ"
+
+#. Batocera: EDIT
+msgid "edit"
+msgstr "CHỈNH SỬA"
+
+msgid "WELCOME"
+msgstr "CHÀO MỪNG"
+
+msgid "NO GAMEPADS DETECTED"
+msgstr "KHÔNG PHÁT HIỆN GAMEPAD NÀO"
+
+msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
+msgstr "GIỮ NÚT A TRÊN THIẾT BỊ CỦA BẠN ĐỂ CẤU HÌNH NÓ."
+
+msgid "PRESS ESC OR A HOTKEY TO CANCEL."
+msgstr "NHẤN ESC HOẶC PHÍM NÓNG A ĐỂ HỦY."
+
+#. Batocera: %i GAMEPAD DETECTED
+msgid "{} GAMEPAD DETECTED"
+msgid_plural "{} GAMEPADS DETECTED"
+msgstr[0] "ĐÃ PHÁT HIỆN {} GAMEPAD"
+
+msgid "SELECT"
+msgstr "CHỌN"
+
+msgid "CONFIGURING"
+msgstr "CẤU HÌNH"
+
+msgid "KEYBOARD"
+msgstr "BÀN PHÍM"
+
+msgid "CEC"
+msgstr "CEC"
+
+#. Batocera: GAMEPAD %i
+msgid "GAMEPAD {}"
+msgstr "GAMEPAD {}"
+
+msgid "HOLD ANY BUTTON TO SKIP"
+msgstr "GIỮ BẤT KỲ NÚT NÀO ĐỂ BỎ QUA"
+
+msgid "-NOT DEFINED-"
+msgstr "-KHÔNG XÁC ĐỊNH-"
+
+msgid "PRESS ANYTHING"
+msgstr "NHẤN PHÍM BẤT KỲ"
+
+msgid "ALREADY TAKEN"
+msgstr "ĐÃ ĐƯỢC CHỌN"
+
+#. Batocera: HOLD FOR %iS TO SKIP
+msgid "HOLD FOR {}S TO SKIP"
+msgid_plural "HOLD FOR {}S TO SKIP"
+msgstr[0] "GIỮ {} ĐỂ BỎ QUA"

@@ -1,0 +1,983 @@
+# cy_GB translation of MiSTerStation, from Batocera EmulationStation's
+# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
+# EmulationStation's English by scripts/gen-locale.py.
+# Batocera translators: unnamed
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: cy_GB\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n==3 ? 3 : n==6 ? 4 : 5);\n"
+
+msgid "QUIT"
+msgstr "GADAEL"
+
+msgid "AN ERROR OCCURRED"
+msgstr "DIGWYDDODD GWALL"
+
+msgid "SEARCH"
+msgstr "CHWILIO"
+
+msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "HASHIO GÊM YN RHEDEG. A YDYCH AM EI STOPIO?"
+
+msgid "YES"
+msgstr "IE"
+
+msgid "NO"
+msgstr "NA"
+
+msgid "PLEASE WAIT"
+msgstr "ARHOSWCH OS GWELWCH YN DDA"
+
+msgid "CANCEL"
+msgstr "CANSLO"
+
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "CANSLO"
+
+#. Batocera: RATING
+msgid "RATING:"
+msgstr "MARCIAU SÊR:"
+
+#. Batocera: Released
+msgid "RELEASED:"
+msgstr "Rhyddhawyd:"
+
+#. Batocera: Developer
+msgid "DEVELOPER:"
+msgstr "Datblygwr:"
+
+#. Batocera: Publisher
+msgid "PUBLISHER:"
+msgstr "Cyhoeddwr:"
+
+#. Batocera: GENRE
+msgid "GENRE:"
+msgstr "GENRE:"
+
+#. Batocera: PLAYERS
+msgid "PLAYERS:"
+msgstr "CHWARAEWYR:"
+
+msgid "WORKING..."
+msgstr "YN GWEITHIO…"
+
+msgid "NO GAMES FOUND - SKIP"
+msgstr "DIM GEMAU WEDI FFEINDIO - SGIPIO"
+
+msgid "RETRY"
+msgstr "CEISIO ETO"
+
+msgid "SKIP"
+msgstr "SGIPIO"
+
+msgid "DOWNLOADING"
+msgstr "LAWRLWYTHO"
+
+#. Batocera: ACCEPT RESULT
+msgid "accept result"
+msgstr "DERBYN CANLYNIAD"
+
+msgid "GAME COLLECTION SETTINGS"
+msgstr "GOSODIADAU CASGLIADAU GEMAU"
+
+msgid "COLLECTIONS TO DISPLAY"
+msgstr "CASGLIADAU I ARDDANGOS"
+
+msgid "SYSTEMS DISPLAYED"
+msgstr "SYSTEMAU ARDDANGOSIWYD"
+
+msgid "GROUPED SYSTEMS"
+msgstr "SYSTEMAU GRWPEDIG"
+
+msgid "CREATE CUSTOM COLLECTION"
+msgstr "CREU CASGLIAD WEDI'I ADDASU"
+
+msgid "CREATE NEW EDITABLE COLLECTION"
+msgstr "CREU CASGLIAD NEWYDD SYDD GALLU CAEL EI GOLYGU"
+
+msgid "CREATE NEW DYNAMIC COLLECTION"
+msgstr "CREU CASGLIAD DYNAMIG NEWYDD"
+
+msgid "OPTIONS"
+msgstr "OPSIYNAU"
+
+msgid "ALPHABETICALLY"
+msgstr "YN NHREFN YR WYDDOR"
+
+msgid "BY MANUFACTURER"
+msgstr "GAN GYNHYRCHWR"
+
+msgid "BY RELEASE YEAR"
+msgstr "GAN DDYDDIAD RHYDDHAU"
+
+msgid "SORT COLLECTIONS AND SYSTEMS"
+msgstr "TREFNU CASGLIADAU A SYSTEMAU"
+
+msgid "SORT SYSTEMS"
+msgstr "TREFNU SYSTEMAU"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "byth"
+
+#. Batocera: always
+msgid "ALWAYS"
+msgstr "bob tro"
+
+msgid "SHOW SYSTEM NAME IN COLLECTIONS"
+msgstr "DANGOS ENW'R SYSTEM MEWN CASGLIADAU"
+
+msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
+msgstr "DANGOS ENW'R SYSTEMAU CUDD MEWN CASGLIADAU"
+
+msgid "BACK"
+msgstr "NÔL"
+
+msgid "New Collection Name"
+msgstr "Enw Casgliad Newydd"
+
+msgid "SELECT COLLECTIONS"
+msgstr "DEWIS CASGLIADAU"
+
+msgid "AUTOMATIC GAME COLLECTIONS"
+msgstr "CASGLIADAU GEMAU AWTOMATIG"
+
+msgid "CUSTOM GAME COLLECTIONS"
+msgstr "CASGLIADAU GEMAU WEDI'I ADDASU"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "NÔL"
+
+msgid "SETTINGS"
+msgstr "GOSODIADAU"
+
+msgid "OK"
+msgstr "IAWN"
+
+msgid "DISPLAY OPTIONS"
+msgstr "ARDDANGOS OPSIYNAU"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "DANGOS GWEITHGARWCH RHEOLYDD"
+
+msgid "AUTO"
+msgstr "AWTO"
+
+#. Batocera: Hidden
+msgid "HIDDEN"
+msgstr "Cudd"
+
+#. Batocera: Unknown
+msgid "UNKNOWN"
+msgstr "Anhysbys"
+
+msgid "EMULATOR SETTINGS"
+msgstr "GOSODIADAU EFELYCHWR"
+
+#. Batocera: Core
+msgid "CORE"
+msgstr "Craidd"
+
+#. Batocera: Emulator
+msgid "EMULATOR"
+msgstr "Efelychwr"
+
+msgid "FAVORITE SONGS"
+msgstr "HOFF GANIADAU"
+
+msgid "MUSIC VOLUME"
+msgstr "LEFEL SAIN CERDDORIAETH"
+
+msgid "MUSIC"
+msgstr "CERDDORIAETH"
+
+msgid "FRONTEND MUSIC"
+msgstr "CERDDORIAETH BLAEN"
+
+msgid "DISPLAY SONG TITLES"
+msgstr "ARDDANGOS TEITLAU SONG"
+
+msgid "SONG TITLE DISPLAY DURATION"
+msgstr "FAINT O EILIADAU AR GYFER TEITLAU CANEUON"
+
+msgid "ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER"
+msgstr "DIM OND CHWARAE FFOLDER CERDDORIAETH SBESIFFIG I'R SYSTEM"
+
+msgid "PLAY SYSTEM-SPECIFIC MUSIC"
+msgstr "CHWARAE CERDDORIAETH THEMA"
+
+msgid "LOWER MUSIC WHEN PLAYING VIDEO"
+msgstr "LLEIHAU LEFEL SAIN CERDDORIAETH PAN YN CHWARAE FIDEO"
+
+msgid "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"
+msgstr "CHWARAE DIM OND CANIADAU O'R RESTR HOFF GANIADAU"
+
+msgid "SELECTION OF FAVORITE SONGS"
+msgstr "DEWIS O HOFF GANIADAU"
+
+msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
+msgstr "TYNNU'R GANIAD PRESENNOL O'R RESTR HOFF GANIADAU"
+
+msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
+msgstr "CADW'R GANIAD PRESENNOL YN Y RESTR HOFF GANIADAU"
+
+msgid "RESET"
+msgstr "AIL GYCHWYN"
+
+#. Batocera: RESET
+msgid "reset"
+msgstr "AIL GYCHWYN"
+
+#. Batocera: CLOSE
+msgid "close"
+msgstr "CAU"
+
+msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
+msgstr "NID OES CYFLAWNIAD AR Y GÊM YMA ETO"
+
+msgid "LAUNCH"
+msgstr "Lansio"
+
+#. Batocera: LAUNCH
+msgid "launch"
+msgstr "Lansio"
+
+msgid "FIND SIMILAR GAMES..."
+msgstr "DOD O HYD I GEMAU TEBYG…"
+
+msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
+msgstr "A YDYCH CHI'N SIWR CHI EISIAU DILEU'R EITEM HON ?"
+
+msgid "GAME"
+msgstr "GÊM"
+
+msgid ""
+"THIS WILL DELETE THE ACTUAL GAME FILE(S)!\n"
+"ARE YOU SURE?"
+msgstr ""
+"BYDD HYN YN DILEU'R FFEIL(IAU) GÊM GWIRIONEDDOL!\n"
+"WYT TI'N SIWR?"
+
+msgid "COLLECTIONS"
+msgstr "CASGLIADAU"
+
+msgid "FAVORITES"
+msgstr "FFEFRYNNAU"
+
+msgid "DELETE COLLECTION"
+msgstr "DILEU CASGLIAD"
+
+msgid "SCRAPE"
+msgstr "CRAFU"
+
+msgid "ADVANCED GAME OPTIONS"
+msgstr "OPSIYNAU GÊM UWCH"
+
+msgid "EDIT FOLDER METADATA"
+msgstr "GOLYGU FFOLDER METADATA"
+
+msgid "EDIT THIS GAME'S METADATA"
+msgstr "GOLYGU METADATA Y GÊM HWN"
+
+#. Batocera: ADVANCED GAME OPTIONS
+msgid "advanced game options"
+msgstr "OPSIYNAU GÊM UWCH"
+
+msgid "INPUT"
+msgstr "MEWNBWN"
+
+msgid "Unknown"
+msgstr "Anhysbys"
+
+msgid "FILTER GAMELIST BY"
+msgstr "FFILTRO RHESTR GEMAU GAN"
+
+msgid "EDIT DYNAMIC COLLECTION FILTERS"
+msgstr "GOLYGU FFILTERI CASGLIADAU DYNAMIG"
+
+msgid "RESET ALL FILTERS"
+msgstr "AILOSOD HOLL FFILTERI"
+
+msgid "FIND GAMES"
+msgstr "FFEINDIO GEMAU"
+
+msgid "SYSTEMS"
+msgstr "SYSTEMAU"
+
+msgid "NAVIGATION"
+msgstr "MORDWYO"
+
+msgid "RESET FILTERS"
+msgstr "AILOSOD FFILTRAU"
+
+msgid "SELECT RANDOM GAME"
+msgstr "DEWIS GÊM AR HAP"
+
+#. Batocera: LAUNCH SCREENSAVER
+msgid "LAUNCH SYSTEM SCREENSAVER"
+msgstr "LANSIO ARBEDYDD SGRIN"
+
+msgid "SORT GAMES BY"
+msgstr "TREFNU GEMAU GAN"
+
+msgid "COLLECTION"
+msgstr "CASGLIAD"
+
+msgid "VIEW OPTIONS"
+msgstr "GWELD OPSIYNAU"
+
+msgid "GAMELIST VIEW STYLE"
+msgstr "GOLWG STEIL RHESTR GEMAU"
+
+msgid "ADVANCED SYSTEM OPTIONS"
+msgstr "OPSIYNAU SYSTEM UWCH"
+
+msgid "FILTER GAMES BY TEXT"
+msgstr "FFILTRO GEMAU GAN DESTUN"
+
+#. Batocera: START SCREENSAVER AFTER
+msgid "SCREENSAVER AFTER"
+msgstr "ARBEDYDD SGRIN AR ÔL"
+
+msgid "SCREENSAVER CONTROLS"
+msgstr "RHEOLYDDION ARBEDYDD SGRIN"
+
+#. Batocera: SCREENSAVER TYPE
+msgid "SCREENSAVER BEHAVIOR"
+msgstr "YMDDYGIAD ARBEDYDD SGRIN"
+
+msgid "STOP MUSIC ON SCREENSAVER"
+msgstr "STOPIO CERDDORIAETH AR ARBEDYDD SGRIN"
+
+#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+msgid "VIDEO SCREENSAVER SETTINGS"
+msgstr "GOSODIADAU ARBEDYDD SGRIN FIDEO AR HAP"
+
+msgid "SLIDESHOW SCREENSAVER SETTINGS"
+msgstr "GOSODIADAU SIOE SLEID ARBEDYDD SGRIN"
+
+#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+msgid "SLIDESHOW SCREENSAVER"
+msgstr "GOSODIADAU SIOE SLEID ARBEDYDD SGRIN"
+
+msgid "MAIN MENU"
+msgstr "PRIF DDEWISLEN"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "CYFLAWNIADAU-RETRO"
+
+msgid "SCRAPER"
+msgstr "CRAFWR"
+
+msgid "SOUND SETTINGS"
+msgstr "GOSODIADAU SAIN"
+
+msgid "CONFIGURE INPUT"
+msgstr "FFURFWEDDU MEWNBWN"
+
+msgid "UPDATES & DOWNLOADS"
+msgstr "DIWEDDARIADAU A LAWRLWYTHO"
+
+msgid "SYSTEM SETTINGS"
+msgstr "GOSODIADAU SYSTEM"
+
+msgid "INFORMATION"
+msgstr "GWYBODAETH"
+
+msgid "SCRAPE FROM"
+msgstr "CRAFU O"
+
+msgid "SCRAPE NOW"
+msgstr "CRAFU NAWR"
+
+msgid "SYSTEM VOLUME"
+msgstr "LEFEL SAIN SYSTEM"
+
+msgid "ENABLE NAVIGATION SOUNDS"
+msgstr "GALLUOGI SEINIAU MORDWYO"
+
+msgid "Do you want to proceed?"
+msgstr "Ydych chi am barhau?"
+
+msgid "SCREENSAVER SETTINGS"
+msgstr "GOSODIADAU ARBEDYDD SGRIN"
+
+msgid "QUICK SYSTEM SELECT"
+msgstr "DETHOL SYSTEM CYFLYM"
+
+msgid "CAROUSEL TRANSITIONS"
+msgstr "CARWSEL TRAWSNEWIDIADAU"
+
+msgid "THEME SET"
+msgstr "SET THEMA"
+
+msgid "THEME CONFIGURATION"
+msgstr "TRAWSWEDDIAD THEMA"
+
+msgid "START ON SYSTEM"
+msgstr "DECHRAU AR SYSTEM"
+
+msgid "NONE"
+msgstr "DIM"
+
+msgid "RESTORE LAST SELECTED"
+msgstr "ADFER DEWIS DIWETHAF"
+
+msgid "START ON GAMELIST"
+msgstr "DECHRAU AR RHESTR GEMAU"
+
+msgid "ON-SCREEN HELP"
+msgstr "HELP AR-SGRIN"
+
+msgid "VRAM LIMIT"
+msgstr "TERFYN VRAM"
+
+msgid "SEARCH FOR LOCAL ART"
+msgstr "CHWILIO AM GELF LEOL"
+
+msgid "SHOW HIDDEN FILES"
+msgstr "DANGOS FFEILIAU CUDD"
+
+msgid "SHOW FRAMERATE"
+msgstr "DANGOS CYFRADD-FFRAM"
+
+msgid "REALLY RESTART?"
+msgstr "AILGYCHWYN GO IAWN?"
+
+msgid "REALLY QUIT?"
+msgstr "GADAEL GO IAWN?"
+
+msgid "QUIT EMULATIONSTATION"
+msgstr "GADAEL EMULATIONSTATION"
+
+msgid "RESTART SYSTEM"
+msgstr "AILGYCHWYN SYSTEM"
+
+msgid "REALLY SHUTDOWN?"
+msgstr "CAU LAWR SYSTEM GO IAWN?"
+
+msgid "SHUTDOWN SYSTEM"
+msgstr "CAU LAWR SYSTEM"
+
+msgid "LANGUAGE"
+msgstr "IAITH"
+
+msgid "GAME LAUNCH TRANSITION"
+msgstr "TRAWSNEWIDIAD LANSIO GÊM"
+
+msgid "VIDEO OPTIONS"
+msgstr "OPSIYNAU FIDEO"
+
+msgid "VSYNC"
+msgstr "VSYNC"
+
+msgid "TOOLS"
+msgstr "OFFER"
+
+msgid "LOG LEVEL"
+msgstr "LEFEL LOG"
+
+msgid "CLEAN GAMELISTS & REMOVE UNUSED MEDIA"
+msgstr "GLANHAU RHESTR GEMAU & DIDDYMU CYFRYNGAU HEB EI DDEFNYDDIO"
+
+msgid "ARE YOU SURE?"
+msgstr "WYT TI'N SIWR ?"
+
+msgid "RESET FILE EXTENSIONS"
+msgstr "AILOSOD ESTYNIADAU FFEIL"
+
+msgid "REDETECT ALL GAMES' LANG/REGION"
+msgstr "AIL-GANFOD RHANBARTH/IEITHOEDD GEMAU"
+
+msgid "FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS"
+msgstr "DOD O HYD I BOB GEM GYDA RHWYDWAITH / CYFLAWNIADAU"
+
+msgid "CLEAR CACHES"
+msgstr "CLIRIO COF DROS DRO"
+
+msgid "OPTIMIZATIONS"
+msgstr "OPTIMEIDDIAETHAU"
+
+msgid "THREADED LOADING"
+msgstr "LLWYTHO EDEFYNNAU"
+
+msgid "ASYNC IMAGE LOADING"
+msgstr "LLWYTHO DELWEDDAU ASYNC"
+
+msgid "OPTIMIZE IMAGES VRAM USE"
+msgstr "OPTIMEIDDIO DELWEDDAU MAE VRAM YN DEFNYDDIO"
+
+msgid "OPTIMIZE VIDEO VRAM USAGE"
+msgstr "OPTIMEIDDIO FIDEOS MAE VRAM YN DEFNYDDIO"
+
+msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
+msgstr "YN WIR CAU LAWR SYSTEM HEB ARBED METADATA?"
+
+msgid "FAST SHUTDOWN SYSTEM"
+msgstr "CAU LAWR SYSTEM GYFLYM"
+
+msgid "QUICK ACCESS"
+msgstr "MYNEDIAD CYFLYM"
+
+msgid "LAUNCH SCREENSAVER"
+msgstr "LANSIO ARBEDYDD SGRIN"
+
+#. Batocera: CHOOSE
+msgid "choose"
+msgstr "DEWIS"
+
+msgid "SAVE CHANGES?"
+msgstr "ARBED NEWIDIADAU?"
+
+msgid "EDIT METADATA"
+msgstr "GOLYGU METADATA"
+
+msgid "SAVE"
+msgstr "ARBED"
+
+msgid "DELETE"
+msgstr "DILEU"
+
+#. Batocera: VIEW DETAILS
+msgid "view details"
+msgstr "GWELD MANYLION"
+
+msgid "USERNAME"
+msgstr "ENW DEFNYDDIWR"
+
+msgid "PASSWORD"
+msgstr "CYFINAIR"
+
+msgid "GAME INDEXES"
+msgstr "MYNEGAI GÊM"
+
+msgid "START"
+msgstr "DECHRAU"
+
+msgid "START NEW GAME"
+msgstr "DECHRAU GÊM NEWYDD"
+
+msgid "AUTO SAVE"
+msgstr "ARBED AWTO"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "DILEU"
+
+#. Batocera: COPY TO FREE SLOT
+msgid "copy to free slot"
+msgstr "COPI I SLOT RHYDD"
+
+msgid "SYSTEM"
+msgstr "SYSTEM"
+
+msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr "MAE CRAFU YN RHEDEG. A YDYCH AM STOPIO?"
+
+msgid "SCREENSHOT"
+msgstr "SGRINLUN"
+
+msgid "TITLE SCREENSHOT"
+msgstr "SGRINLUN TEITL"
+
+msgid "MIX V1"
+msgstr "MIX V1"
+
+msgid "MIX V2"
+msgstr "MIX V2"
+
+msgid "BOX 2D"
+msgstr "BOCS 2D"
+
+msgid "BOX 3D"
+msgstr "BOCS 3D"
+
+msgid "FAN ART"
+msgstr "CELF FFAN"
+
+msgid "IMAGE SOURCE"
+msgstr "FFYNHONNELL DELWEDD"
+
+msgid "BOX SOURCE"
+msgstr "FFYNHONNELL BOCS"
+
+msgid "WHEEL"
+msgstr "OLWYN"
+
+msgid "MARQUEE"
+msgstr "MARQUEE"
+
+msgid "LOGO SOURCE"
+msgstr "FFYNHONNELL LOGO"
+
+#. Batocera: video
+msgid "VIDEO"
+msgstr "fideo"
+
+#. Batocera: Map
+msgid "MAP"
+msgstr "Map"
+
+#. Batocera: Manual
+msgid "MANUAL"
+msgstr "Llawlyfr"
+
+msgid "USE MARQUEE AS GAME INFO"
+msgstr "DEFNYDDIWCH MARQUEE FEL GWYBODAETH GÊM"
+
+#. Batocera: USE CUSTOM IMAGES
+msgid "USE CUSTOM MEDIA"
+msgstr "DEFNYDDIO DELWEDDAU WEDI'I ADDASU"
+
+#. Batocera: CUSTOM IMAGE DIRECTORY
+msgid "CUSTOM MEDIA DIR"
+msgstr "CYFEIRIADUR DELWEDD WEDI'I ADDASU"
+
+msgid "SHOW GAME INFO"
+msgstr "DANGOS GWYBODAETH GÊM"
+
+msgid "PER SYSTEM ADVANCED CONFIGURATION"
+msgstr "FFURFWEDDU UWCH I BOB SYSTEM"
+
+msgid "AUTOCONFIGURE CONTROLLERS"
+msgstr "AWTO-TRAWSWEDDU RHEOLYDDION"
+
+msgid "ON"
+msgstr "YMLAEN"
+
+msgid "OFF"
+msgstr "BANT"
+
+msgid "GAMELIST STYLE"
+msgstr "STEIL RHESTR GEMAU"
+
+msgid "DEFAULT GRID SIZE"
+msgstr "MAINT GRID RHAGOSODEDIG"
+
+msgid "THEME OPTIONS"
+msgstr "OPSIYNAU THEMA"
+
+msgid "GAMELIST THEME OPTIONS"
+msgstr "OPSIYNAU THEMA RHESTR GEMAU"
+
+msgid "DEFAULT VALUE"
+msgstr "GWERTH RHAGOSODEDIG"
+
+msgid "GAMELIST OPTIONS"
+msgstr "OPSIYNAU RHESTR GEMAU"
+
+msgid "SHOW FAVORITES ON TOP"
+msgstr "DANGOS FFEFRYNNAU AR Y TOP"
+
+msgid "SHOW FOLDERS"
+msgstr "DANGOS FFOLDERI"
+
+msgid "always"
+msgstr "bob tro"
+
+msgid "never"
+msgstr "byth"
+
+msgid "having multiple games"
+msgstr "cael gemau lluosog"
+
+msgid "SHOW '..' PARENT FOLDER"
+msgstr "DANGOS '..' FFOLDER RHIENI"
+
+msgid "SHOW FILENAMES INSTEAD"
+msgstr "DANGOS ENWAU FFEILIAU MEWN RHESTR"
+
+msgid "FILE EXTENSIONS"
+msgstr "ESTYNIADAU FFEIL"
+
+msgid "DOWNLOADS"
+msgstr "LAWRLWYTHIADAU"
+
+msgid "THEMES"
+msgstr "THEMAU"
+
+msgid "No items"
+msgstr "Nid oes unrhyw eitemau yn y golwg yma"
+
+msgid "THEMES DOWNLOADER"
+msgstr "LAWRLWYTHWR THEMAU"
+
+#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+msgid "'{}' ADDED TO DOWNLOAD QUEUE"
+msgstr "'{}' YCHWANEGWYD I GIW LAWRLWYTHO"
+
+msgid "INSTALL"
+msgstr "GOSOD"
+
+msgid "CURRENTLY IN DOWNLOAD QUEUE"
+msgstr "YN BRESENNOL YN Y CIW LAWRLWYTHO"
+
+msgid "CURRENT THEME"
+msgstr "THEMA PRESENNOL"
+
+msgid "USE OMX PLAYER FOR SCREENSAVER"
+msgstr "DEFNYDDIWCH CHWARAEWR OMX AM ARBEDYDD SGRIN"
+
+#. Batocera: SHOW GAME INFO
+msgid "SHOW GAME INFO ON SCREENSAVER"
+msgstr "DANGOS GWYBODAETH GÊM"
+
+#. Batocera: MUTE VIDEO AUDIO
+msgid "MUTE SCREENSAVER AUDIO"
+msgstr "MUDO SAIN FIDEO"
+
+msgid "USE CUSTOM VIDEOS"
+msgstr "DEFNYDDIO FIDEOS WEDI'I ADDASU"
+
+msgid "CUSTOM VIDEO DIRECTORY"
+msgstr "CYFEIRIADUR FIDEO WEDI'I ADDASU"
+
+msgid "SHOW CLOCK"
+msgstr "DANGOS CLOC"
+
+msgid "SHOW BATTERY STATUS"
+msgstr "DANGOS STATWS BATRI"
+
+msgid "ICON"
+msgstr "EICON"
+
+msgid "ICON AND TEXT"
+msgstr "EICON A THESTUN"
+
+msgid "SHOW NETWORK INDICATOR"
+msgstr "DANGOS DANGOSYDD RHWYDWAITH"
+
+msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
+msgstr "DANGOS TROSHAEN PAN MAE LEFEL SAIN YN NEWID"
+
+msgid "NETWORK SETTINGS"
+msgstr "GOSODIADAU RHWYDWAITH"
+
+msgid "SECURITY"
+msgstr "DIOGELWCH"
+
+msgid "STORAGE"
+msgstr "STORFA"
+
+#. Batocera: PLEASE WAIT
+msgid "PLEASE WAIT..."
+msgstr "ARHOSWCH OS GWELWCH YN DDA..."
+
+#. Batocera: Searching
+msgid "SEARCHING..."
+msgstr "Yn chwilio..."
+
+#. Batocera: Battery
+msgid "BATTERY"
+msgstr "Batri"
+
+msgid "IP ADDRESS"
+msgstr "CYFEIRIAD IP"
+
+msgid "HOSTNAME"
+msgstr "ENW HOST"
+
+msgid "ENABLE WI-FI"
+msgstr "GALLUOGI WI-FI"
+
+#. Batocera: SEARCHING WI-FI NETWORKS
+msgid "SEARCHING WI-FI NETWORKS..."
+msgstr "CHWILIO RHWYDWEITHIAU WI-FI..."
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "HEB FFEINDIO RHWYDWEITHIAU WI-FI"
+
+msgid "ROOT PASSWORD"
+msgstr "CYFINAIR GWREIDDIO"
+
+msgid "CHECK FOR UPDATES"
+msgstr "GWIRIO AM DDIWEDDARIADAU"
+
+msgid "START UPDATE"
+msgstr "DECHRAU DIWEDDARIAD"
+
+msgid "GO TO LETTER"
+msgstr "EWCH I LLYTHYR"
+
+msgid "GO TO MANUFACTURER"
+msgstr "EWCH I GYNHYRCHWR"
+
+msgid "GO TO HARDWARE"
+msgstr "EWCH I CALEDWEDD"
+
+msgid "GO TO DECADE"
+msgstr "EWCH I DDEGAWD"
+
+msgid "SYSTEM INFO"
+msgstr "GWYBODAETH SYSTEM"
+
+msgid "QUICK SEARCH"
+msgstr "CHWILIO CYFLYM"
+
+msgid "CONFIGURATION"
+msgstr "FFURFWEDDIAD"
+
+#. Batocera: %i GAME
+msgid "{} GAME AVAILABLE"
+msgid_plural "{} GAMES AVAILABLE"
+msgstr[0] "{} GÊM"
+msgstr[1] "{} GÊM"
+msgstr[2] "{} GEMAU"
+msgstr[3] "{} GEMAU"
+msgstr[4] "{} GEMAU"
+msgstr[5] "{} GEMAU"
+
+msgid "random"
+msgstr "ar hap"
+
+#. Batocera: QUICK ACCESS
+msgid "quick access"
+msgstr "MYNEDIAD CYFLYM"
+
+#. Batocera: MENU
+msgid "menu"
+msgstr "DEWISLEN"
+
+#. Batocera: Game time
+msgid "Game time: "
+msgstr "Amser chwarae: "
+
+#. Batocera: Favorite
+msgid "Favorite: "
+msgstr "Ffefryn: "
+
+#. Batocera: Rating
+msgid "Rating: "
+msgstr "Marciau sêr: "
+
+#. Batocera: Released
+msgid "Released: "
+msgstr "Rhyddhawyd: "
+
+#. Batocera: Developer
+msgid "Developer: "
+msgstr "Datblygwr: "
+
+#. Batocera: Publisher
+msgid "Publisher: "
+msgstr "Cyhoeddwr: "
+
+#. Batocera: Genre
+msgid "Genre: "
+msgstr "Genre: "
+
+#. Batocera: Players
+msgid "Players: "
+msgstr "Chwaraewyr: "
+
+#. Batocera: Last played
+msgid "Last played: "
+msgstr "Chwaraewyd olaf: "
+
+#. Batocera: Times played
+msgid "Times played: "
+msgstr "Nifer o weithiau chwaraewyd: "
+
+#. Batocera: SYSTEM
+msgid "system"
+msgstr "SYSTEM"
+
+#. Batocera: OPTIONS
+msgid "options"
+msgstr "OPSIYNAU"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Ffefryn"
+
+#. Batocera: Unknown
+msgid "unknown"
+msgstr "Anhysbys"
+
+msgid "SELECT ALL"
+msgstr "DEWIS Y CYFAN"
+
+msgid "SELECT NONE"
+msgstr "DEWISWCH DIM"
+
+#. Batocera: %i SELECTED
+msgid "{} SELECTED"
+msgid_plural "{} SELECTED"
+msgstr[0] "{} WEDI DEWIS"
+msgstr[1] "{} WEDI DEWIS"
+msgstr[2] "{} WEDI DEWIS"
+msgstr[3] "{} WEDI DEWIS"
+msgstr[4] "{} WEDI DEWIS"
+msgstr[5] "{} WEDI DEWIS"
+
+#. Batocera: CHANGE
+msgid "change"
+msgstr "NEWID"
+
+#. Batocera: MOVE CURSOR
+msgid "move cursor"
+msgstr "SYMUD CYRCHWR"
+
+#. Batocera: EDIT
+msgid "edit"
+msgstr "GOLYGU"
+
+msgid "WELCOME"
+msgstr "CROESO"
+
+msgid "NO GAMEPADS DETECTED"
+msgstr "DIM PADIAU-GÊM WEDI CANFOD"
+
+msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
+msgstr "DALWCH BOTWM AR EICH DYFAIS I'W GADARNHAU."
+
+#. Batocera: %i GAMEPAD DETECTED
+msgid "{} GAMEPAD DETECTED"
+msgid_plural "{} GAMEPADS DETECTED"
+msgstr[0] "{} PAD-GÊM WEDI CANFOD"
+msgstr[1] "{} PAD-GÊM WEDI CANFOD"
+msgstr[2] "{} PADIAU-GÊM WEDI CANFOD"
+msgstr[3] "{} PADIAU-GÊM WEDI CANFOD"
+msgstr[4] "{} PADIAU-GÊM WEDI CANFOD"
+msgstr[5] "{} PADIAU-GÊM WEDI CANFOD"
+
+msgid "SELECT"
+msgstr "DETHOL"
+
+msgid "CONFIGURING"
+msgstr "YN FFURFWEDDU"
+
+msgid "KEYBOARD"
+msgstr "ALWEDDFWRDD"
+
+msgid "CEC"
+msgstr "CEC"
+
+#. Batocera: GAMEPAD %i
+msgid "GAMEPAD {}"
+msgstr "PAD-GÊM {}"
+
+msgid "HOLD ANY BUTTON TO SKIP"
+msgstr "DALU UNRHYW BOTWM I SGIPIO"
+
+msgid "-NOT DEFINED-"
+msgstr "-HEB EI DDIFFINIO-"
+
+msgid "PRESS ANYTHING"
+msgstr "PWYSO UNRHYWBETH"
+
+msgid "ALREADY TAKEN"
+msgstr "WEDI CYMRYD YN BAROD"
+
+#. Batocera: HOLD FOR %iS TO SKIP
+msgid "HOLD FOR {}S TO SKIP"
+msgid_plural "HOLD FOR {}S TO SKIP"
+msgstr[0] "DAL AM {} EILIAD I SGIPIO"
+msgstr[1] "DAL AM {} EILIAD I SGIPIO"
+msgstr[2] "DAL AM {} EILIADAU I SGIPIO"
+msgstr[3] "DAL AM {} EILIADAU I SGIPIO"
+msgstr[4] "DAL AM {} EILIADAU I SGIPIO"
+msgstr[5] "DAL AM {} EILIADAU I SGIPIO"

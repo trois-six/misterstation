@@ -1,0 +1,1000 @@
+# he translation of MiSTerStation, from Batocera EmulationStation's
+# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
+# EmulationStation's English by scripts/gen-locale.py.
+# Batocera translators: unnamed
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: he\n"
+"Plural-Forms: nplurals=4; plural=(n==1 ? 0 : n==2 ? 1 : n>10 && n%10==0 ? 2 : 3);\n"
+
+msgid "QUIT"
+msgstr "יציאה"
+
+msgid "AN ERROR OCCURRED"
+msgstr "אירעה שגיאה"
+
+msgid "SEARCH"
+msgstr "חיפוש"
+
+msgid "YES"
+msgstr "כן"
+
+msgid "NO"
+msgstr "לא"
+
+msgid "PLEASE WAIT"
+msgstr "נא להמתין"
+
+msgid "CANCEL"
+msgstr "ביטול"
+
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ביטול"
+
+#. Batocera: RATING
+msgid "RATING:"
+msgstr "דירוג:"
+
+#. Batocera: Developer
+msgid "DEVELOPER:"
+msgstr "מפתח:"
+
+#. Batocera: Publisher
+msgid "PUBLISHER:"
+msgstr "מפרסם:"
+
+#. Batocera: GENRE
+msgid "GENRE:"
+msgstr "ז'אנר:"
+
+#. Batocera: PLAYERS
+msgid "PLAYERS:"
+msgstr "שחקנים:"
+
+msgid "DOWNLOADING"
+msgstr "מוריד"
+
+msgid "GAME COLLECTION SETTINGS"
+msgstr "הגדרות אוספי משחקים"
+
+msgid "COLLECTIONS TO DISPLAY"
+msgstr "אוספים להצגה"
+
+msgid "SYSTEMS DISPLAYED"
+msgstr "מערכות מוצגות"
+
+msgid "GROUPED SYSTEMS"
+msgstr "קבוצות מערכות"
+
+msgid "CREATE CUSTOM COLLECTION"
+msgstr "יצירת אוסף מותאם אישית"
+
+msgid "CREATE NEW EDITABLE COLLECTION"
+msgstr "יצירת אוסף חדש הניתן לעריכה"
+
+msgid "CREATE NEW DYNAMIC COLLECTION"
+msgstr "יצירת אוסף דינמי חדש"
+
+msgid "OPTIONS"
+msgstr "אפשרויות"
+
+msgid "ALPHABETICALLY"
+msgstr "בסדר אָלֶפְבֵּיתִי"
+
+msgid "BY MANUFACTURER"
+msgstr "לפי  יצרן"
+
+msgid "BY MANUFACTURER AND TYPE"
+msgstr "לפי יצרן וסוג חומרה"
+
+msgid "BY RELEASE YEAR"
+msgstr "לפי שנה הוצאה לאור"
+
+msgid "SORT COLLECTIONS AND SYSTEMS"
+msgstr "מיון אוספים ומערכת"
+
+msgid "SORT SYSTEMS"
+msgstr "מיון מערכות"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "אף פעם"
+
+msgid "ALWAYS"
+msgstr "תמיד"
+
+msgid "SHOW SYSTEM NAME IN COLLECTIONS"
+msgstr "הצג שם מערכת באוסף"
+
+msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
+msgstr "הצג משחקים של מערכות נסתרות באוספי משחקים"
+
+msgid "SHOW EMPTY SYSTEMS"
+msgstr "הצג מערכות ללא משחקים"
+
+msgid "UPDATE GAMELISTS"
+msgstr "עדכן רשימת משחקים"
+
+msgid "BACK"
+msgstr "הקודם"
+
+msgid "New Collection Name"
+msgstr "שם לאוסף חדש"
+
+msgid "ENTER NAME"
+msgstr "הזן שם"
+
+msgid "SELECT COLLECTIONS"
+msgstr "בחירת אוספים"
+
+msgid "AUTOMATIC GAME COLLECTIONS"
+msgstr "אוספי משחקים אוטומטיים"
+
+msgid "CUSTOM GAME COLLECTIONS"
+msgstr "אוספי משחקים בהתאמה אישית"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "הקודם"
+
+msgid "CONTROLLER SETTINGS"
+msgstr "הגדרות שלט"
+
+msgid "SETTINGS"
+msgstr "הגדרות"
+
+msgid "CONTROLLER MAPPING"
+msgstr "מיפוי תצורת שלט"
+
+msgid "OK"
+msgstr "אישור"
+
+msgid "DISPLAY OPTIONS"
+msgstr "הצגת אפשרויות"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "הצגת פעילות בקר"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "הצגת רמת סוללה לבקר"
+
+#. Batocera: P%i'S CONTROLLER
+msgid "P{}'S CONTROLLER"
+msgstr "שלטי P{}' "
+
+msgid "AUTO"
+msgstr "אוטומטי"
+
+msgid "MEDIUM"
+msgstr "בינוני"
+
+msgid "BIG"
+msgstr "גדול"
+
+msgid "NORMAL"
+msgstr "רגיל"
+
+msgid "IN GAME ONLY"
+msgstr "במשחק בלבד"
+
+msgid "HIDDEN"
+msgstr "מוסתר"
+
+#. Batocera: white
+msgid "WHITE"
+msgstr "לבן"
+
+#. Batocera: red
+msgid "RED"
+msgstr "אדום"
+
+#. Batocera: green
+msgid "GREEN"
+msgstr "ירוק"
+
+#. Batocera: blue
+msgid "BLUE"
+msgstr "כחול"
+
+#. Batocera: Unknown
+msgid "UNKNOWN"
+msgstr "לא ידוע"
+
+msgid "EMULATOR SETTINGS"
+msgstr "הגדרות אמולטור (חַקַּאי)"
+
+#. Batocera: Core
+msgid "CORE"
+msgstr "ליבה"
+
+#. Batocera: Emulator
+msgid "EMULATOR"
+msgstr "אמולטור (חַקַּאי)"
+
+msgid "FAVORITE SONGS"
+msgstr "שירים מועדפים"
+
+msgid "MUSIC VOLUME"
+msgstr "עוצמת שמע של מוזיקה"
+
+msgid "MUSIC"
+msgstr "מוזיקה"
+
+msgid "FRONTEND MUSIC"
+msgstr "מוזיקה צד משתמש"
+
+msgid "DISPLAY SONG TITLES"
+msgstr "הצגת כותרות שירים"
+
+msgid "ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER"
+msgstr "השמעת מוזיקה לפי תיקיית מערכת מסוימת בלבד"
+
+msgid "LOWER MUSIC WHEN PLAYING VIDEO"
+msgstr "הנמכת מוזיקה בעת ניגון וידאו"
+
+msgid "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"
+msgstr "נגן רק שירים מרשימת המועדפים שלך"
+
+msgid "SELECTION OF FAVORITE SONGS"
+msgstr "בחירת שירים מועדפים"
+
+msgid "SKIP TO THE NEXT SONG"
+msgstr "דילוג על השיר הבא"
+
+msgid "NOW PLAYING"
+msgstr "מנגן"
+
+msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
+msgstr "הסר את השיר הנוכחי מרשימת המועדפים"
+
+msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
+msgstr "שמור את השיר הנוכחי לרשימת המועדפים"
+
+msgid "FILE BROWSER"
+msgstr "סייר קבצים"
+
+msgid "RESET"
+msgstr "איפוס"
+
+#. Batocera: RESET
+msgid "reset"
+msgstr "איפוס"
+
+#. Batocera: CLOSE
+msgid "close"
+msgstr "סגור"
+
+#. Batocera: PARENT FOLDER
+msgid "parent folder"
+msgstr "תיקיית אם"
+
+#. Batocera: SCREENSHOTS FOLDER
+msgid "screenshots folder"
+msgstr "תיקיית צילומי מסך"
+
+msgid "LAUNCH"
+msgstr "הפעל"
+
+#. Batocera: LAUNCH
+msgid "launch"
+msgstr "הפעל"
+
+msgid "NO GAMES FOUND"
+msgstr "לא נמצאו משחקים"
+
+msgid "FIND SIMILAR GAMES..."
+msgstr "מציאת משחקים דומים…"
+
+msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
+msgstr "?האם אתה בטוח שאתה רוצה למחוק פריט זה"
+
+msgid "GAME"
+msgstr "משחק"
+
+msgid "SAVESTATES"
+msgstr "שמור סטטיסטיקות"
+
+msgid "OPEN"
+msgstr "פתיחה"
+
+msgid "DELETE ITEM"
+msgstr "מחיקת פריט"
+
+msgid "DELETE GAME"
+msgstr "מחיקת משחק"
+
+msgid ""
+"THIS WILL DELETE THE ACTUAL GAME FILE(S)!\n"
+"ARE YOU SURE?"
+msgstr "פעולה זו תמחק את קובצי המשחק סופית, האם להמשיך בפעולה ?"
+
+msgid "COLLECTIONS"
+msgstr "אוספים"
+
+msgid "FAVORITES"
+msgstr "מועדפים"
+
+msgid "ADD TO CUSTOM COLLECTION..."
+msgstr "הוסף לאוסף מותאם אישית…"
+
+msgid "DELETE COLLECTION"
+msgstr "מחיקת אוסף"
+
+msgid "SCRAPE"
+msgstr "SCRAPE"
+
+msgid "ADVANCED GAME OPTIONS"
+msgstr "אפשרויות משחק מתקדמות"
+
+msgid "EDIT FOLDER METADATA"
+msgstr "עריכת METADATA  של תיקיה"
+
+msgid "EDIT THIS GAME'S METADATA"
+msgstr "ערוך METADATA של משחק זה"
+
+#. Batocera: ADVANCED GAME OPTIONS
+msgid "advanced game options"
+msgstr "אפשרויות משחק מתקדמות"
+
+msgid "INPUT"
+msgstr "קלט"
+
+msgid "Unknown"
+msgstr "לא ידוע"
+
+msgid "FILTER GAMELIST BY"
+msgstr "סנן רשימת משחקים לפי"
+
+msgid "EDIT DYNAMIC COLLECTION FILTERS"
+msgstr "ערוך מסננים דינמיים לאוספים"
+
+msgid "RESET ALL FILTERS"
+msgstr "איפוס מסננים"
+
+msgid "FIND GAMES"
+msgstr "חיפוש משחקים"
+
+msgid "SYSTEMS"
+msgstr "מערכות"
+
+msgid "NAVIGATION"
+msgstr "ניווט"
+
+msgid "RESET FILTERS"
+msgstr "איפוס מסננים"
+
+msgid "SELECT RANDOM GAME"
+msgstr "בחירת משחק אקראית"
+
+#. Batocera: LAUNCH SCREENSAVER
+msgid "LAUNCH SYSTEM SCREENSAVER"
+msgstr "הפעלת שומר מסך"
+
+msgid "SORT GAMES BY"
+msgstr "מיון משחקים לפי"
+
+msgid "COLLECTION"
+msgstr "אוסף"
+
+msgid "VIEW OPTIONS"
+msgstr "צפייה באפשרויות"
+
+msgid "GAMELIST VIEW STYLE"
+msgstr "סגנון צפייה ברשימת משחקים"
+
+msgid "ADVANCED SYSTEM OPTIONS"
+msgstr "הגדרות מערכות מתקדמות"
+
+msgid "FILTER GAMES BY TEXT"
+msgstr "סינון משחקים לפי טקסט"
+
+#. Batocera: START SCREENSAVER AFTER
+msgid "SCREENSAVER AFTER"
+msgstr "התחל שומר מסך לאחר…"
+
+msgid "SCREENSAVER CONTROLS"
+msgstr "בקרה על שומר מסך"
+
+#. Batocera: SCREENSAVER TYPE
+msgid "SCREENSAVER BEHAVIOR"
+msgstr "סוג שומר המסך"
+
+msgid "STOP MUSIC ON SCREENSAVER"
+msgstr "הפסקת מוזיקה בשומר מסך"
+
+#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+msgid "VIDEO SCREENSAVER SETTINGS"
+msgstr "הגדרות סרטון אקראי בשומר מסך"
+
+msgid "SLIDESHOW SCREENSAVER SETTINGS"
+msgstr "הגדרות מצגת שומר מסך"
+
+#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+msgid "SLIDESHOW SCREENSAVER"
+msgstr "הגדרות מצגת שומר מסך"
+
+msgid "MAIN MENU"
+msgstr "תפריט ראשי"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS הישגי"
+
+msgid "SCRAPER"
+msgstr "SCRAPER"
+
+msgid "SOUND SETTINGS"
+msgstr "הגדרות צליל ושמע"
+
+#. Batocera: USER INTERFACE SETTINGS
+msgid "UI SETTINGS"
+msgstr "הגדרות ממשק משתמש"
+
+msgid "GAME SETTINGS"
+msgstr "הגדרות משחק"
+
+msgid "CONFIGURE INPUT"
+msgstr "הגדר קלט"
+
+msgid "UPDATES & DOWNLOADS"
+msgstr "עדכונים והורדות"
+
+msgid "SYSTEM SETTINGS"
+msgstr "הגדרות מערכת"
+
+msgid "INFORMATION"
+msgstr "מידע"
+
+msgid "UNLOCK USER INTERFACE MODE"
+msgstr "בטל נעיחלת"
+
+msgid "SCRAPE FROM"
+msgstr "SCARPE מתוך יעד"
+
+msgid "SCRAPE NOW"
+msgstr "הפעל SCRAPE"
+
+msgid "SYSTEM VOLUME"
+msgstr "עוצמת שמע של מערכת"
+
+msgid "ENABLE NAVIGATION SOUNDS"
+msgstr "הוך צלילי ניווט לפעילים"
+
+msgid "Do you want to proceed?"
+msgstr "האם אתה רוצה להתקדם?"
+
+msgid "SCREENSAVER SETTINGS"
+msgstr "הגדרות שומר מסך"
+
+msgid "QUICK SYSTEM SELECT"
+msgstr "בחירת מערכת מהירה"
+
+msgid "CAROUSEL TRANSITIONS"
+msgstr "מעברי קרוסלה"
+
+msgid "THEME CONFIGURATION"
+msgstr "תצורת ערכת נושא"
+
+msgid "START ON SYSTEM"
+msgstr "הפעל במערכת"
+
+msgid "NONE"
+msgstr "ללא"
+
+msgid "RESTORE LAST SELECTED"
+msgstr "שחזר בחירה אחרונה"
+
+msgid "START ON GAMELIST"
+msgstr "התחלת ברשימת משחקים"
+
+msgid "ON-SCREEN HELP"
+msgstr "עזרה במסך משחק (ON-SCREEN HELP)"
+
+msgid "VRAM LIMIT"
+msgstr "מגבלת VRAM"
+
+#. Batocera: POWER SAVING MODE
+msgid "POWER SAVER MODES"
+msgstr "מצב חיסכון בסוללה"
+
+msgid "SEARCH FOR LOCAL ART"
+msgstr "סרוק לאמנות במערכת מקומית"
+
+msgid "SHOW HIDDEN FILES"
+msgstr "הצגת קבצים נסתרים"
+
+msgid "SHOW FRAMERATE"
+msgstr "הצג קצב רענון פריימים"
+
+msgid "REALLY RESTART?"
+msgstr "תתבצע הפעלה מחדש?"
+
+msgid "REALLY QUIT?"
+msgstr "לצאת, בטוח?"
+
+msgid "QUIT EMULATIONSTATION"
+msgstr "יציאה מהאימולטור"
+
+msgid "RESTART SYSTEM"
+msgstr "הפעלה מחדש"
+
+msgid "REALLY SHUTDOWN?"
+msgstr "בטוח?"
+
+msgid "SHUTDOWN SYSTEM"
+msgstr "כיבוי "
+
+msgid "ENTER THE CODE NOW TO UNLOCK"
+msgstr "הזן את הקוד בכדי לשחרר את הנעילה"
+
+msgid "LANGUAGE"
+msgstr "שפה"
+
+msgid "LANGUAGE (REGION)"
+msgstr "שפה(איזור)"
+
+msgid "GAME LAUNCH TRANSITION"
+msgstr "מעבר הפעלת משחק"
+
+msgid "ACCESS GAME OPTIONS WITH NORTH BUTTON"
+msgstr "פתיחת הגדרות משחק באמצעות מקש 'למעלה'"
+
+msgid "VIDEO OPTIONS"
+msgstr "אפשרויות וידאו"
+
+msgid "VSYNC"
+msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "מבוטל"
+
+msgid "TOOLS"
+msgstr "כלים"
+
+msgid "LOG LEVEL"
+msgstr "רמת חיבור"
+
+msgid "ARE YOU SURE?"
+msgstr "האם אתה בטוח?"
+
+msgid "RESET FILE EXTENSIONS"
+msgstr "איפוס סיומות קבצים"
+
+msgid "FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS"
+msgstr "מציאת כל המשחקים בעלי NETPLAY או ACHIEVMENTS"
+
+msgid "CLEAR CACHES"
+msgstr "מנקה CACHES"
+
+msgid "USER INTERFACE"
+msgstr "ממשק משתמש"
+
+msgid "OPTIMIZATIONS"
+msgstr "התאמות לייעול מלא"
+
+msgid "THREADED LOADING"
+msgstr "טעינה בשיטת THREADED"
+
+msgid "OPTIMIZE IMAGES VRAM USE"
+msgstr "התאם ליעילות מלאה שימוש תמונה ב VRAM"
+
+msgid "FAST SHUTDOWN SYSTEM"
+msgstr "כיבוי מהיר"
+
+msgid "QUICK ACCESS"
+msgstr "גישה מהירה "
+
+msgid "LAUNCH SCREENSAVER"
+msgstr "הפעלת שומר מסך"
+
+#. Batocera: CHOOSE
+msgid "choose"
+msgstr "בחירה"
+
+msgid "SAVE CHANGES?"
+msgstr "שמירת שינויים ?"
+
+#. Batocera: Genres
+msgid "GENRES"
+msgstr "ז'אנרים"
+
+msgid "SAVE"
+msgstr "שמירה"
+
+msgid "DELETE"
+msgstr "מחיקה"
+
+msgid "ALL"
+msgstr "הכל"
+
+#. Batocera: VIEW DETAILS
+msgid "view details"
+msgstr "צפייה בפרטים"
+
+msgid "USERNAME"
+msgstr "שם משתמש"
+
+msgid "PASSWORD"
+msgstr "סיסמה"
+
+msgid "UNLOCK SOUND"
+msgstr "ביטול נעילת שמע"
+
+msgid "GAME INDEXES"
+msgstr "אינדקס משחקים"
+
+msgid "START"
+msgstr "התחלה"
+
+msgid "START NEW GAME"
+msgstr "התחלת משחק חדש"
+
+msgid "START NEW AUTO SAVE"
+msgstr "התחל שמירה אוטומטית חדשה"
+
+msgid "AUTO SAVE"
+msgstr "שמירה אוטומטית"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "מחיקה"
+
+#. Batocera: COPY TO FREE SLOT
+msgid "copy to free slot"
+msgstr "העתק לחריץ פנוי"
+
+msgid "SYSTEM"
+msgstr "מערכת"
+
+msgid "LAST DAY"
+msgstr "היום"
+
+msgid "LAST WEEK"
+msgstr "שבוע אחרון"
+
+msgid "LAST 15 DAYS"
+msgstr "15 הימים האחרונים"
+
+msgid "LAST MONTH"
+msgstr "החודש האחרון"
+
+msgid "LAST 3 MONTHS"
+msgstr "3 חודשים אחורה"
+
+msgid "LAST YEAR"
+msgstr "השנה"
+
+msgid "SCREENSHOT"
+msgstr "צילום מסך"
+
+msgid "TITLE SCREENSHOT"
+msgstr "צילום מסך מנצח"
+
+msgid "MIX V1"
+msgstr "עירבול 1"
+
+msgid "MIX V2"
+msgstr "עירבול 2"
+
+msgid "BOX 2D"
+msgstr "קופסה דו מימדית"
+
+msgid "BOX 3D"
+msgstr "קופסה תלת מימדית"
+
+msgid "FAN ART"
+msgstr "אומנות מעריצים"
+
+msgid "IMAGE SOURCE"
+msgstr "מקור תמונה"
+
+msgid "BOX SOURCE"
+msgstr "מקור קופסה"
+
+msgid "WHEEL"
+msgstr "גלגל"
+
+msgid "MARQUEE"
+msgstr "דגל"
+
+msgid "LOGO SOURCE"
+msgstr "מקור סמל"
+
+msgid "PREFERED REGION"
+msgstr "איזור מועדף"
+
+msgid "SHORT NAME"
+msgstr "שם מקוצר"
+
+#. Batocera: video
+msgid "VIDEO"
+msgstr "וידאו"
+
+#. Batocera: Box backside
+msgid "BOX BACKSIDE"
+msgstr "אריזה אחורית"
+
+#. Batocera: Map
+msgid "MAP"
+msgstr "מפה"
+
+msgid "MANUAL"
+msgstr "ידני"
+
+msgid "USE MARQUEE AS GAME INFO"
+msgstr "השתמש בדגל במידע על משחק"
+
+#. Batocera: USE CUSTOM IMAGES
+msgid "USE CUSTOM MEDIA"
+msgstr "שימוש בתמונות מותאמות אישית"
+
+msgid "SHOW GAME INFO"
+msgstr "הצגת מידע על משחק"
+
+msgid "PER SYSTEM ADVANCED CONFIGURATION"
+msgstr "הגדרות מתקדמות לפי מערכת"
+
+msgid "AUTOCONFIGURE CONTROLLERS"
+msgstr "תצורת בקרים אוטומטית"
+
+msgid "ON"
+msgstr "פעיל"
+
+msgid "OFF"
+msgstr "לא פעיל"
+
+msgid "GAMELIST STYLE"
+msgstr "סגנון רשימת משחקים"
+
+msgid "DEFAULT GRID SIZE"
+msgstr "הגדרת גודל רשת (GRID SIZE)"
+
+msgid "THEME OPTIONS"
+msgstr "אפשרויות ערכת נושא"
+
+msgid "GAMELIST THEME OPTIONS"
+msgstr "אפשרויות רשימת משחקים לערכת נושא"
+
+msgid "DEFAULT VALUE"
+msgstr "ערך ברירת מחדל"
+
+msgid "GAMELIST OPTIONS"
+msgstr "אפשרויות רשימת משחקים"
+
+msgid "SHOW FAVORITES ON TOP"
+msgstr "הצגת מועדפים בראש"
+
+msgid "SHOW FOLDERS"
+msgstr "הצגת תיקיות"
+
+msgid "always"
+msgstr "תמיד"
+
+msgid "never"
+msgstr "אף פעם"
+
+msgid "SHOW '..' PARENT FOLDER"
+msgstr "הצגת '..' תיקיית אם"
+
+msgid "AFTER NAME"
+msgstr "שם נוסף"
+
+msgid "BEFORE NAME"
+msgstr "שם קודם"
+
+msgid "SHOW REGION FLAG"
+msgstr "הצג דגל איזור"
+
+msgid "FILE EXTENSIONS"
+msgstr "קבצי הרחבה"
+
+msgid "DOWNLOADS"
+msgstr "הורדות"
+
+msgid "THEMES"
+msgstr "ערכות נושא"
+
+msgid "No items"
+msgstr "אין פריטים"
+
+msgid "THEMES DOWNLOADER"
+msgstr "מוריד ערכות הנושא"
+
+#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+msgid "'{}' ADDED TO DOWNLOAD QUEUE"
+msgstr "'{}' נוסף לתור הורדות"
+
+msgid "INSTALL"
+msgstr "התקנה"
+
+msgid "CURRENTLY IN DOWNLOAD QUEUE"
+msgstr "נמצא כעת בתור הורדות"
+
+msgid "CURRENT THEME"
+msgstr "ערכת נושא נוכחית"
+
+#. Batocera: VIDEO DURATION (SECS)
+msgid "SWAP VIDEO AFTER (SECS)"
+msgstr "זמן הוידיאו(שניות)"
+
+msgid "USE OMX PLAYER FOR SCREENSAVER"
+msgstr "שימוש בנגן OMX לשומר מסך"
+
+#. Batocera: SHOW GAME INFO
+msgid "SHOW GAME INFO ON SCREENSAVER"
+msgstr "הצגת מידע על משחק"
+
+#. Batocera: MUTE VIDEO AUDIO
+msgid "MUTE SCREENSAVER AUDIO"
+msgstr "השתקת צלילים בסרטון"
+
+msgid "USE CUSTOM VIDEOS"
+msgstr "שימוש בסרטון בבחירה אישית"
+
+msgid "ACCOUNTS"
+msgstr "חשבונות"
+
+msgid "SHOW CLOCK"
+msgstr "הצגת שעון"
+
+msgid "SHOW CLOCK IN 12-HOUR FORMAT"
+msgstr "הצג שעות בתצורת 12 שעות"
+
+msgid "SHOW BATTERY STATUS"
+msgstr "הצגת מצב סוללה"
+
+msgid "ICON"
+msgstr "סמל"
+
+msgid "ICON AND TEXT"
+msgstr "סמל וטקסט"
+
+msgid "SHOW NETWORK INDICATOR"
+msgstr "הצג מחוון רשת"
+
+msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
+msgstr "הצגת OVERLAY בשינוי עוצמת שמע"
+
+msgid "NETWORK SETTINGS"
+msgstr "הגדרות רשת"
+
+msgid "SERVICES"
+msgstr "שירותים"
+
+msgid "SECURITY"
+msgstr "אבטחה"
+
+msgid "STORAGE"
+msgstr "איחסון"
+
+#. Batocera: PLEASE WAIT
+msgid "PLEASE WAIT..."
+msgstr "נא להמתין..."
+
+#. Batocera: Searching
+msgid "SEARCHING..."
+msgstr "מחפש..."
+
+#. Batocera: Battery
+msgid "BATTERY"
+msgstr "סוללה"
+
+msgid "TIME ZONE"
+msgstr "איזור זמן"
+
+msgid "IP ADDRESS"
+msgstr "כתובת IP"
+
+msgid "HOSTNAME"
+msgstr "שם מארח"
+
+msgid "ENABLE WI-FI"
+msgstr "הפוך WI-FI לזמין"
+
+#. Batocera: SEARCHING WI-FI NETWORKS
+msgid "SEARCHING WI-FI NETWORKS..."
+msgstr "סורק רשתות אלחוטיות..."
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "לא נמצאו רשתות אלחוטיות"
+
+msgid "ROOT PASSWORD"
+msgstr "סיסמת שורש ROOT PASSWORD"
+
+msgid "CHECK FOR UPDATES"
+msgstr "חיפוש עידכוני תוכנה חדשים"
+
+msgid "START UPDATE"
+msgstr "התחל עידכון"
+
+#. Batocera: Installed
+msgid "INSTALLED"
+msgstr "מותקן"
+
+msgid "SYSTEM INFO"
+msgstr "מידע מערכת"
+
+msgid "QUICK SEARCH"
+msgstr "חיפוש מהיר"
+
+msgid "CONFIGURATION"
+msgstr "תצורה"
+
+msgid "random"
+msgstr "אקראי"
+
+#. Batocera: QUICK ACCESS
+msgid "quick access"
+msgstr "גישה מהירה "
+
+#. Batocera: MENU
+msgid "menu"
+msgstr "תפריט"
+
+#. Batocera: Game time
+msgid "Game time: "
+msgstr "זמן משחק: "
+
+#. Batocera: Favorite
+msgid "Favorite: "
+msgstr "מועדף: "
+
+#. Batocera: Rating
+msgid "Rating: "
+msgstr "דירוג: "
+
+#. Batocera: Developer
+msgid "Developer: "
+msgstr "מפתח: "
+
+#. Batocera: Publisher
+msgid "Publisher: "
+msgstr "מפרסם: "
+
+#. Batocera: Genre
+msgid "Genre: "
+msgstr "ז'אנר: "
+
+#. Batocera: Players
+msgid "Players: "
+msgstr "שחקנים: "
+
+#. Batocera: Last played
+msgid "Last played: "
+msgstr "משחק אחרון: "
+
+#. Batocera: SYSTEM
+msgid "system"
+msgstr "מערכת"
+
+#. Batocera: OPTIONS
+msgid "options"
+msgstr "אפשרויות"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "מועדף"
+
+#. Batocera: Unknown
+msgid "unknown"
+msgstr "לא ידוע"
+
+msgid "SELECT ALL"
+msgstr "בחר הכל"
+
+#. Batocera: EDIT
+msgid "edit"
+msgstr "עריכה"
+
+msgid "WELCOME"
+msgstr "ברוכים הבאים"
+
+msgid "SELECT"
+msgstr "בחירה"
+
+msgid "CONFIGURING"
+msgstr "הגדרות"
+
+msgid "KEYBOARD"
+msgstr "מקלדת"

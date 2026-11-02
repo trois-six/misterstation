@@ -1,0 +1,692 @@
+# oc_FR translation of MiSTerStation, from Batocera EmulationStation's
+# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
+# EmulationStation's English by scripts/gen-locale.py.
+# Batocera translators: Weblate Admin, Occitan
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: oc_FR\n"
+"Plural-Forms: nplurals=2; plural=n > 1;\n"
+
+msgid "QUIT"
+msgstr "QUITAR"
+
+msgid "AN ERROR OCCURRED"
+msgstr "UNA ERROR S’ES PRODUCHA"
+
+msgid "SEARCH"
+msgstr "RECERCAR"
+
+msgid "YES"
+msgstr "ÒC"
+
+msgid "NO"
+msgstr "NON"
+
+msgid "PLEASE WAIT"
+msgstr "ESPERATZ"
+
+msgid "CANCEL"
+msgstr "ANULLAR"
+
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ANULLAR"
+
+#. Batocera: RATING
+msgid "RATING:"
+msgstr "VALORACION:"
+
+#. Batocera: Released
+msgid "RELEASED:"
+msgstr "Sortida:"
+
+#. Batocera: Developer
+msgid "DEVELOPER:"
+msgstr "Desvolopaire:"
+
+#. Batocera: Publisher
+msgid "PUBLISHER:"
+msgstr "Editor:"
+
+#. Batocera: GENRE
+msgid "GENRE:"
+msgstr "GENRE:"
+
+#. Batocera: PLAYERS
+msgid "PLAYERS:"
+msgstr "JOGAIRES:"
+
+msgid "WORKING..."
+msgstr "TRACTAMENT…"
+
+msgid "NO GAMES FOUND - SKIP"
+msgstr "CAP DE JÒC PAS TROBAT - PASSAR"
+
+msgid "RETRY"
+msgstr "TORNAR ENSAJAR"
+
+msgid "SKIP"
+msgstr "IGNORAR"
+
+msgid "DOWNLOADING"
+msgstr "TELECARGAMENT"
+
+#. Batocera: ACCEPT RESULT
+msgid "accept result"
+msgstr "ACCEPTAR RESULTAT"
+
+msgid "GAME COLLECTION SETTINGS"
+msgstr "PARAMÈTRES DE LAS COLLECCIONS DE JÒCS"
+
+msgid "COLLECTIONS TO DISPLAY"
+msgstr "COLLECCIONS A MOSTRAR"
+
+msgid "SYSTEMS DISPLAYED"
+msgstr "SISTÈMA MOSTRATS"
+
+msgid "GROUPED SYSTEMS"
+msgstr "SISTÈMAS GROPATS"
+
+msgid "CREATE CUSTOM COLLECTION"
+msgstr "CREAR UNA COLLECCION PERSONALIZADA"
+
+msgid "CREATE NEW EDITABLE COLLECTION"
+msgstr "COLLECCION NOVÈLA MODIFICABLA"
+
+msgid "CREATE NEW DYNAMIC COLLECTION"
+msgstr "COLLECCION DINAMICA NOVÈLA"
+
+msgid "OPTIONS"
+msgstr "OPCIONS"
+
+msgid "ALPHABETICALLY"
+msgstr "ALFABETICAMENT"
+
+msgid "BY MANUFACTURER"
+msgstr "PER FABRICANT"
+
+msgid "BY RELEASE YEAR"
+msgstr "PER ANNADA DE SORTIDA"
+
+msgid "SORT COLLECTIONS AND SYSTEMS"
+msgstr "TRIAR LAS COLLECCIONS E LOS SISTÈMAS"
+
+msgid "SORT SYSTEMS"
+msgstr "TRIAR LOS SISTÈMAS"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "jamai"
+
+#. Batocera: always
+msgid "ALWAYS"
+msgstr "totjorn"
+
+msgid "SHOW SYSTEM NAME IN COLLECTIONS"
+msgstr "MOSTRAR LO NOM DEL SISTÈMA DINS LAS COLLECCIONS"
+
+msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
+msgstr "MOSTRAR LOS JÒCS DELS SISTÈMAS RESCONDUTS A LAS COLLECCIONS"
+
+msgid "BACK"
+msgstr "TORNAR"
+
+msgid "New Collection Name"
+msgstr "Nom de la colleccion novèla"
+
+msgid "SELECT COLLECTIONS"
+msgstr "CAUSIR LAS COLLECCIONS"
+
+msgid "AUTOMATIC GAME COLLECTIONS"
+msgstr "COLLECCIONS AUTOMATICAS"
+
+msgid "CUSTOM GAME COLLECTIONS"
+msgstr "COLLECCIONS PERSONALIZADAS"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "TORNAR"
+
+msgid "SETTINGS"
+msgstr "PARAMÈTRES"
+
+msgid "OK"
+msgstr "D'ACÒRDI"
+
+msgid "DISPLAY OPTIONS"
+msgstr "OPCIONS D'AFICHATGE"
+
+msgid "AUTO"
+msgstr "AUTO"
+
+#. Batocera: Hidden
+msgid "HIDDEN"
+msgstr "Amagat"
+
+#. Batocera: Unknown
+msgid "UNKNOWN"
+msgstr "Desconegudas"
+
+msgid "EMULATOR SETTINGS"
+msgstr "PARAMÈTRES EMULATOR"
+
+#. Batocera: Core
+msgid "CORE"
+msgstr "Còs"
+
+#. Batocera: Emulator
+msgid "EMULATOR"
+msgstr "Emulator"
+
+msgid "FAVORITE SONGS"
+msgstr "CANÇONS FAVORITAS"
+
+msgid "MUSIC VOLUME"
+msgstr "VOLUM MUSICA"
+
+msgid "MUSIC"
+msgstr "MUSICA"
+
+msgid "FRONTEND MUSIC"
+msgstr "MUSICA D'AMBIENT"
+
+msgid "PLAY SYSTEM-SPECIFIC MUSIC"
+msgstr "JOGAR LAS MUSICAS DE TÈMA"
+
+msgid "PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST"
+msgstr "LEGIR UNICAMENT LAS CANÇONS DE TA LISTA DE FAVORITS"
+
+msgid "SELECTION OF FAVORITE SONGS"
+msgstr "SELECCION DE CANÇONS FAVORITAS"
+
+msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
+msgstr "SUPRIMIR LA CANÇON ACTUALA DE LA LISTA DE FAVORITS"
+
+msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
+msgstr "ENREGISTRAR LA CANÇON ACTUALA DINS LA LISTA DE FAVORITS"
+
+msgid "FILE BROWSER"
+msgstr "NAVEGADOR DE FICHIÈRS"
+
+msgid "RESET"
+msgstr "REÏNICIALIZAR"
+
+#. Batocera: RESET
+msgid "reset"
+msgstr "REÏNICIALIZAR"
+
+#. Batocera: CLOSE
+msgid "close"
+msgstr "TAMPAR"
+
+#. Batocera: PARENT FOLDER
+msgid "parent folder"
+msgstr "DOSSIÈR PARENT"
+
+#. Batocera: SCREENSHOTS FOLDER
+msgid "screenshots folder"
+msgstr "DOSSIÈR DE LAS CAPTURAS D’ECRAN"
+
+msgid "LAUNCH"
+msgstr "LANÇAR"
+
+#. Batocera: LAUNCH
+msgid "launch"
+msgstr "LANÇAR"
+
+msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
+msgstr "VOLÈTZ VERTADIÈRAMENT SUPRIMIR AQUESTE ELEMENT ?"
+
+#. Batocera: collections
+msgid "COLLECTIONS"
+msgstr "colleccions"
+
+msgid "FAVORITES"
+msgstr "FAVORITS"
+
+msgid "DELETE COLLECTION"
+msgstr "SUPRIMIR COLLECCION"
+
+msgid "SCRAPE"
+msgstr "RECUPERAR INFO"
+
+msgid "EDIT THIS GAME'S METADATA"
+msgstr "MODIFICAR LAS DONADAS D’AQUESTE JÒC"
+
+msgid "INPUT"
+msgstr "ENTRADA"
+
+msgid "Unknown"
+msgstr "Desconegudas"
+
+msgid "FILTER GAMELIST BY"
+msgstr "FILTRAR LAS LISTAS DE JÒCS PER"
+
+msgid "EDIT DYNAMIC COLLECTION FILTERS"
+msgstr "MODIFICAR LOS FILTRES DE LA COLLECCION"
+
+msgid "RESET ALL FILTERS"
+msgstr "RESTABLIR LOS FILTRES"
+
+msgid "FIND GAMES"
+msgstr "RECERCAR DE JÒCS"
+
+msgid "SYSTEMS"
+msgstr "SISTÈMAS"
+
+msgid "NAVIGATION"
+msgstr "NAVEGACION"
+
+msgid "RESET FILTERS"
+msgstr "RESTABLIR FILTRES"
+
+msgid "SELECT RANDOM GAME"
+msgstr "CAUSIR UN JÒC ALEATÒRIAMENT"
+
+#. Batocera: LAUNCH SCREENSAVER
+msgid "LAUNCH SYSTEM SCREENSAVER"
+msgstr "AVIAR L'ESTALVIADOR D'ECRAN"
+
+msgid "SORT GAMES BY"
+msgstr "TRIAR PER JÒC"
+
+msgid "COLLECTION"
+msgstr "COLLECCION"
+
+msgid "VIEW OPTIONS"
+msgstr "VEIRE OPCIONS"
+
+msgid "GAMELIST VIEW STYLE"
+msgstr "ESTIL DE LISTA DE JÒCS"
+
+msgid "ADVANCED SYSTEM OPTIONS"
+msgstr "CONFIGURACION AVANÇADA DEL SISTÈMA"
+
+msgid "FILTER GAMES BY TEXT"
+msgstr "FILTRAR LOS JÒCS PER NOM"
+
+#. Batocera: START SCREENSAVER AFTER
+msgid "SCREENSAVER AFTER"
+msgstr "ESTALVIADOR D’ECRAN APRÈP"
+
+#. Batocera: SCREENSAVER TYPE
+msgid "SCREENSAVER BEHAVIOR"
+msgstr "COMPÒRTAMENT ESTALVIADOR"
+
+msgid "MAIN MENU"
+msgstr "MENÚ PRINCIPAL"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS"
+
+msgid "SCRAPER"
+msgstr "SEGADOIRA d’INFO"
+
+msgid "SOUND SETTINGS"
+msgstr "PARAMÈTRES DE SON"
+
+msgid "CONFIGURE INPUT"
+msgstr "CONFIGURAR ENTRADA"
+
+msgid "UPDATES & DOWNLOADS"
+msgstr "MESAS A JORN E TELECARGAMENTS"
+
+msgid "SYSTEM SETTINGS"
+msgstr "PARAMÈTRE SISTÈMA"
+
+msgid "INFORMATION"
+msgstr "INFORMATION"
+
+msgid "SCRAPE FROM"
+msgstr "RECUPERAR DE"
+
+msgid "SCRAPE NOW"
+msgstr "RECUPERAR ARA"
+
+msgid "SYSTEM VOLUME"
+msgstr "VOLUM SISTÈMA"
+
+msgid "THEME SET"
+msgstr "JÒC DE TÈMAS"
+
+msgid "THEME CONFIGURATION"
+msgstr "CONFIGURACION TÈMA"
+
+msgid "START ON SYSTEM"
+msgstr "AVIAR SUL SISTÈMA"
+
+msgid "NONE"
+msgstr "PAS RES"
+
+msgid "RESTORE LAST SELECTED"
+msgstr "LO DARRIÈR SELECCIONAT"
+
+msgid "START ON GAMELIST"
+msgstr "AVIAR LA LISTA DE JÒCS"
+
+msgid "ON-SCREEN HELP"
+msgstr "AJUDA SUS L’ECRAN"
+
+msgid "SHOW FRAMERATE"
+msgstr "MOSTRAR LA FREQUÉNCIA D’IMATGE"
+
+msgid "REALLY RESTART?"
+msgstr "REAVIAR PER DE BON ?"
+
+msgid "REALLY QUIT?"
+msgstr "QUITAR PER DE BON ?"
+
+msgid "QUIT EMULATIONSTATION"
+msgstr "QUITAR EMULATIONSTATION"
+
+msgid "RESTART SYSTEM"
+msgstr "REAVIAR LO SISTÈMA"
+
+msgid "REALLY SHUTDOWN?"
+msgstr "ATUDAR PER DE BON ?"
+
+msgid "SHUTDOWN SYSTEM"
+msgstr "ATUDAR LO SISTÈMA"
+
+msgid "LANGUAGE"
+msgstr "LENGA"
+
+msgid "TOOLS"
+msgstr "AISINAS"
+
+msgid "ARE YOU SURE?"
+msgstr "PER DE BON ?"
+
+msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
+msgstr "VOLÈTZ ATUDAR PER DE BON SENS ENREGISTRAR LAS METADONADAS ?"
+
+msgid "FAST SHUTDOWN SYSTEM"
+msgstr "ATUDA RAPIDA DEL SISTÈMA"
+
+msgid "LAUNCH SCREENSAVER"
+msgstr "AVIAR L'ESTALVIADOR D'ECRAN"
+
+#. Batocera: CHOOSE
+msgid "choose"
+msgstr "CAUSIR"
+
+msgid "SAVE CHANGES?"
+msgstr "SALVAR LAS MODIFICACIONS ?"
+
+msgid "EDIT METADATA"
+msgstr "MODIFICAR METADONADAS"
+
+#. Batocera: Genres
+msgid "GENRES"
+msgstr "Genres"
+
+msgid "SAVE"
+msgstr "SAVE"
+
+msgid "DELETE"
+msgstr "SUPRIMIR"
+
+#. Batocera: VIEW DETAILS
+msgid "view details"
+msgstr "VEIRE LOS DETALHS"
+
+msgid "USERNAME"
+msgstr "NOM UTILIZAIRE"
+
+msgid "PASSWORD"
+msgstr "SENHAL"
+
+msgid "START"
+msgstr "COMENÇAR"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "SUPRIMIR"
+
+msgid "SYSTEM"
+msgstr "SISTÈMA"
+
+msgid "SCREENSHOT"
+msgstr "CAPTURA D'ECRAN"
+
+#. Batocera: Fan art
+msgid "FAN ART"
+msgstr "Creacion d'afogat"
+
+msgid "IMAGE SOURCE"
+msgstr "FONT IMATGE"
+
+#. Batocera: Wheel
+msgid "WHEEL"
+msgstr "Logotipe"
+
+#. Batocera: video
+msgid "VIDEO"
+msgstr "vidèo"
+
+#. Batocera: Box backside
+msgid "BOX BACKSIDE"
+msgstr "Darrièr de la bóstia"
+
+#. Batocera: Map
+msgid "MAP"
+msgstr "Mapa"
+
+#. Batocera: Manual
+msgid "MANUAL"
+msgstr "Manual"
+
+msgid "SHOW GAME INFO"
+msgstr "MOSTRAR LAS INFO DEL JÒC"
+
+msgid "ON"
+msgstr "ACTIVAT"
+
+msgid "OFF"
+msgstr "DESACTIVAT"
+
+msgid "THEME OPTIONS"
+msgstr "OPCIONS TÈMA"
+
+msgid "DEFAULT VALUE"
+msgstr "VALOR PER DEFAUT"
+
+msgid "always"
+msgstr "totjorn"
+
+msgid "never"
+msgstr "jamai"
+
+msgid "THEMES"
+msgstr "TÈMAS"
+
+msgid "THEMES DOWNLOADER"
+msgstr "TELECARGAMENT DE TÈMAS"
+
+#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+msgid "'{}' ADDED TO DOWNLOAD QUEUE"
+msgstr "« {} » AJUSTAT A LA FILA DE TELECARGAMENT"
+
+msgid "INSTALL"
+msgstr "INSTALLAR"
+
+msgid "CURRENTLY IN DOWNLOAD QUEUE"
+msgstr "ACTUALAMENT DINS LA FILA DE TELECARGAMENT"
+
+msgid "CURRENT THEME"
+msgstr "TÈMA ACTUALA"
+
+#. Batocera: SHOW GAME INFO
+msgid "SHOW GAME INFO ON SCREENSAVER"
+msgstr "MOSTRAR LAS INFO DEL JÒC"
+
+msgid "SHOW CLOCK"
+msgstr "MOSTRAR LO RELÒTGE"
+
+msgid "ICON"
+msgstr "ICÒNA"
+
+msgid "ICON AND TEXT"
+msgstr "ICÒNA E TÈXTE"
+
+msgid "NETWORK SETTINGS"
+msgstr "PARAMÈTRES RET"
+
+msgid "SECURITY"
+msgstr "SEGURETAT"
+
+msgid "STORAGE"
+msgstr "EMMAGAZINATGE"
+
+#. Batocera: PLEASE WAIT
+msgid "PLEASE WAIT..."
+msgstr "ESPERATZ..."
+
+#. Batocera: Searching
+msgid "SEARCHING..."
+msgstr "Recèrca..."
+
+#. Batocera: Battery
+msgid "BATTERY"
+msgstr "Batariá"
+
+msgid "IP ADDRESS"
+msgstr "ADREÇA IP"
+
+msgid "HOSTNAME"
+msgstr "NOM D’ÒSTE"
+
+msgid "ENABLE WI-FI"
+msgstr "ACTIVAR LO WI-FI"
+
+#. Batocera: SEARCHING WI-FI NETWORKS
+msgid "SEARCHING WI-FI NETWORKS..."
+msgstr "RECÈRCA DE RET WI-FI..."
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "CAP DE RET WI-FI PAS TROBAT"
+
+msgid "ROOT PASSWORD"
+msgstr "SENHAL ROOT"
+
+msgid "CHECK FOR UPDATES"
+msgstr "VERIFICAR MESAS A JORN"
+
+msgid "START UPDATE"
+msgstr "LANÇAR MESA A JORN"
+
+#. Batocera: %i GAME
+msgid "{} GAME AVAILABLE"
+msgid_plural "{} GAMES AVAILABLE"
+msgstr[0] "{} JÒC"
+msgstr[1] "{} JÒcs"
+
+#. Batocera: RANDOM
+msgid "random"
+msgstr "ALEATÒRI"
+
+#. Batocera: MENU
+msgid "menu"
+msgstr "MENÚ"
+
+#. Batocera: Game time
+msgid "Game time: "
+msgstr "Durada de jòc: "
+
+#. Batocera: Favorite
+msgid "Favorite: "
+msgstr "Favorit: "
+
+#. Batocera: Rating
+msgid "Rating: "
+msgstr "Valoracion: "
+
+#. Batocera: Released
+msgid "Released: "
+msgstr "Sortida: "
+
+#. Batocera: Developer
+msgid "Developer: "
+msgstr "Desvolopaire: "
+
+#. Batocera: Publisher
+msgid "Publisher: "
+msgstr "Editor: "
+
+#. Batocera: Genre
+msgid "Genre: "
+msgstr "Genre: "
+
+#. Batocera: Players
+msgid "Players: "
+msgstr "Jogaires: "
+
+#. Batocera: Last played
+msgid "Last played: "
+msgstr "Darrièra partida: "
+
+#. Batocera: Times played
+msgid "Times played: "
+msgstr "Temps jogat: "
+
+#. Batocera: SYSTEM
+msgid "system"
+msgstr "SISTÈMA"
+
+#. Batocera: OPTIONS
+msgid "options"
+msgstr "OPCIONS"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Favorit"
+
+#. Batocera: Unknown
+msgid "unknown"
+msgstr "Desconegudas"
+
+msgid "SELECT ALL"
+msgstr "TOT SELECCIONAR"
+
+msgid "SELECT NONE"
+msgstr "SELECCIONAR PAS RES"
+
+#. Batocera: %i SELECTED
+msgid "{} SELECTED"
+msgid_plural "{} SELECTED"
+msgstr[0] "{} SELECCIONAT"
+msgstr[1] "{} SELECCIONATS"
+
+#. Batocera: CHANGE
+msgid "change"
+msgstr "MODIFICAR"
+
+#. Batocera: MOVE CURSOR
+msgid "move cursor"
+msgstr "BOLEGAR POINTAIRE"
+
+#. Batocera: EDIT
+msgid "edit"
+msgstr "MODIFICAR"
+
+msgid "WELCOME"
+msgstr "BENVENGUTS"
+
+msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
+msgstr "QUICHATZ UN BOTON DE LA MANETA PER LA CONFIGURAR."
+
+msgid "SELECT"
+msgstr "SELECCIONAR"
+
+msgid "CONFIGURING"
+msgstr "CONFIGURACION"
+
+msgid "KEYBOARD"
+msgstr "CLAVIÈR"
+
+msgid "PRESS ANYTHING"
+msgstr "QUICHATZ QUICÒM"
+
+msgid "ALREADY TAKEN"
+msgstr "JA PRES"
