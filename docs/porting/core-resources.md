@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T16:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -23,6 +23,13 @@ sources:
   - { id: freetype-sys-nopng, resource: https://crates.io/crates/freetype-sys-nopng/0.24.0, title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2) }
   - { id: es-reference, resource: /es-reference.md, title: Reference comparison against the real EmulationStation }
   - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
+  - { id: batocera-font, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6a/es-core/src/resources/Font.cpp, title: "Batocera's Font.cpp (fallback font list)" }
+  - { id: batocera-features, resource: /research/batocera/features.md, title: Batocera feature inventory (T4) }
+  - { id: fontawesome, resource: https://github.com/FortAwesome/Font-Awesome/tree/v4.7.0/fonts, title: Font Awesome 4.7.0 (SIL OFL 1.1) }
+  - { id: opensans, resource: https://github.com/googlefonts/opensans, title: Open Sans Condensed (SIL OFL 1.1) }
+  - { id: droid, resource: https://android.googlesource.com/platform/frameworks/base/, title: Droid Sans Fallback (Apache 2.0) }
+  - { id: nanum, resource: https://github.com/google/fonts/tree/main/ofl/nanumgothic, title: Nanum Gothic (SIL OFL 1.1) }
+  - { id: vazirmatn, resource: https://github.com/rastikerdar/vazirmatn, title: Vazirmatn v33.003 (SIL OFL 1.1) }
 ---
 
 # Core resources: porting notes
@@ -111,6 +118,56 @@ quirks are kept and marked `// ES quirk:` in the code.
 * **SVG**: `resvg`/`usvg` without default features (no text, no raster
   images, like nanosvg, which renders neither).
 
+## Bundled fallback fonts (Batocera T4)
+
+ES's fallback fonts are system files (`/usr/share/fonts/...`) that MiSTer
+Linux lacks, so the UI icons, the on-screen keyboard's kana and Hangul and
+translated menus would show missing glyphs there. Like Batocera, which
+ships `fontawesome-webfont.ttf`, `DroidSansFallbackFull.ttf`, a Korean, an
+Arabic and a Hebrew font in `resources/`[^batocera-font], MiSTerStation
+bundles fallback fonts, but as subsets sized for the DE10-Nano
+(`scripts/gen-fonts.py` documents the sources and regenerates them
+deterministically; licenses in `LICENSES/`)[^batocera-features]:
+
+| File (`:/fonts/`) | Source | Code points served | Code points | Size |
+|---|---|---|---|---|
+| `icons.ttf` | Font Awesome 4.7.0[^fontawesome] | U+F000-F2FF (the icons the code and Batocera use) | 65 | 16 KB |
+| `latin-greek-cyrillic.ttf` | Open Sans Condensed[^opensans] | Latin Extended-A/B, combining marks, Greek, Cyrillic, Latin Extended Additional (Vietnamese), punctuation, currency (what ES's menu font lacks) | 611 | 68 KB |
+| (`opensans_hebrew_condensed_regular.ttf`) | ES's own menu font | Hebrew, for theme fonts without it | 47 | 0 (already shipped) |
+| `arabic.ttf` | Vazirmatn[^vazirmatn] | Arabic, Arabic Supplement, presentation forms A and B | 357 | 26 KB |
+| `cjk.ttf` | Droid Sans Fallback[^droid] | kana, CJK symbols, halfwidth/fullwidth forms, GB2312 level 1 + JIS X 0208 level 1 + Big5 level 1 ideographs and those of Batocera's zh_CN/zh_TW/ja_JP catalogs | 7,557 | 1.16 MB |
+| `hangul.ttf` | Nanum Gothic[^nanum] | Hangul jamo, compatibility jamo, all 11,172 syllables | 11,265 | 1.27 MB |
+
+* **Chain order**: the font itself; the icon font, for U+F000-F2FF only;
+  ES's system fonts (DejaVuSans, FreeMono, DroidSansFallbackFull, when
+  present), for every code point as in ES; then the bundled fonts in the
+  table's order, each for its code points only. Text the font itself or
+  ES's system fonts cover renders exactly as before: on a desktop with
+  those fonts, only private-use icons, Hangul syllables and other scripts
+  the system fonts lack reach a bundled font.
+* **Opened lazily**: the chain is looked up only when the font itself
+  lacks a glyph; a bundled font's file is checked once (first lookup), and
+  mapped and opened as a FreeType face only when a requested code point is
+  in its ranges and no earlier face has it. ASCII text opens nothing.
+* **Costs**: 2.5 MB on the SD card. RAM: each file is mapped once
+  (`mmap`, private, read-only) for the process lifetime when first needed;
+  only the pages FreeType reads become resident, as reclaimable page
+  cache, so a few CJK or Hangul glyphs cost a few hundred KB at most, and
+  the whole of `cjk.ttf` (1.16 MB) or `hangul.ttf` (1.27 MB) only after
+  most of its glyphs were rendered. A FreeType face (a few KB) exists per
+  font size while a text build uses it, as in ES.
+* **Subsets**: outlines, metrics and TrueType hinting are kept (glyph
+  bitmaps are those of the original fonts), except `hangul.ttf`, whose
+  hinting would take it to 1.9 MB: it is rendered through FreeType's
+  auto-hinter, like the unhinted Droid Sans Fallback. Layout tables and
+  glyph names are dropped (`FT_Load_Char` uses neither). The 2,350 KS X
+  1001 syllables alone would still take 1.2 MB hinted, and the on-screen
+  keyboard composes any syllable, hence full coverage. Every subset is
+  renamed "MiSTerStation ..." (an OFL Modified Version may not keep a
+  Reserved Font Name). Arabic needs the presentation forms because
+  FreeType alone does no shaping: the right-to-left text layer (T3) maps
+  Arabic letters to their contextual forms before rendering.
+
 ## Deliberate differences
 
 * **Texture data split.** ES shares one mutex-guarded `TextureData` with the
@@ -146,6 +203,22 @@ quirks are kept and marked `// ES quirk:` in the code.
   sizes right after the first load; Batocera study, A11[^batocera]). A
   failed load is final (the loader never queues a failed texture again),
   so the getters skip `load()` after a failure: same sizes, one load.
+* **Icon font before the system fallback fonts.** For U+F000-F2FF, the
+  bundled icon font is tried right after the font itself, before ES's
+  system fallback fonts (as Batocera lists `fontawesome-webfont.ttf`
+  first[^batocera-font]): a system font mapping private-use code points to
+  other glyphs must not replace the UI's icons. A theme font with its own
+  icons there still wins. ES itself writes no private-use code points.
+* **Fallback font bytes shared and kept (Batocera report B8).** ES reads
+  the whole file of every fallback face it opens, and since it clears the
+  face cache after each `buildTextCache`, it reads it again (up to the 4
+  MB of DroidSansFallbackFull) for every later text build that meets a
+  new glyph, once per font size[^batocera]. Fallback files (system and
+  bundled) are now mapped once per path on first use and shared by every
+  face and font size for the process lifetime (`SHARED_FONT_FILES`); the
+  face cache itself keeps ES's semantics (opened lazily, cleared at the
+  same points). The font's own file is still read per face as in ES.
+  `getMemUsage` keeps counting each cached face's file size, as ES does.
 * `renderTextCache` doesn't copy each vertex list per frame (ES's unused
   `auto vertexList = *it;`); no allocation happens while rendering text.
 * `MameNames` parses with the pugixml port (`core::utils::pugixml`): same
@@ -203,8 +276,8 @@ Marked `// ES bug fixed:` in the code.
   construction and after each `buildTextCache`, not after
   `rebuildTextures`.
 * Fallback fonts: DejaVuSans, FreeMono, DroidSansFallbackFull, in that
-  order, when present; a missing glyph falls back to the font's own
-  missing glyph.
+  order, when present (then the bundled fonts, see above); a missing glyph
+  falls back to the font's own missing glyph.
 * `MameNames` uses binary search over the files' order (they must be sorted
   by `strcmp`), and stops reading at the first missing or invalid
   file[^es-mame-names].
@@ -228,7 +301,13 @@ Marked `// ES bug fixed:` in the code.
   exact fit, newlines, multi-byte, over-wide character),
   `getWrappedTextCursorOffset`, TextCache vertex positions / texture
   coordinates / colors / metrics, left / center / right alignment per line,
-  atlas unload and rebuild followed by existing TextCaches; MameNames
+  atlas unload and rebuild followed by existing TextCaches; the fallback
+  chain order, each script (icons, kana, ideographs, Hangul, Arabic and
+  its presentation forms, Cyrillic, Greek, Latin Extended, Vietnamese,
+  Hebrew) resolved to its bundled face on a machine without system
+  fonts, no fallback face opened for ASCII and only the serving faces for
+  other code points, fallback bytes shared between font sizes and kept
+  after the face cache is cleared, icons and kana measured; MameNames
   lookups on the bundled files and the sorted-search quirk.
 * `cargo build`, `cargo build --no-default-features`, `cargo test`,
   `cargo clippy --all-targets -- -D warnings` pass.
@@ -248,3 +327,10 @@ Marked `// ES bug fixed:` in the code.
 [^freetype-sys-nopng]: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
 [^es-reference]: Reference comparison against the real EmulationStation
 [^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
+[^batocera-font]: Batocera's Font.cpp (fallback font list)
+[^batocera-features]: Batocera feature inventory (T4)
+[^fontawesome]: Font Awesome 4.7.0 (SIL OFL 1.1)
+[^opensans]: Open Sans Condensed (SIL OFL 1.1)
+[^droid]: Droid Sans Fallback (Apache 2.0)
+[^nanum]: Nanum Gothic (SIL OFL 1.1)
+[^vazirmatn]: Vazirmatn v33.003 (SIL OFL 1.1)
