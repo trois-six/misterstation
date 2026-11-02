@@ -378,7 +378,7 @@ fn add_main_mappings(s: &mut GuiSettings) {
             theme.text_color,
             Alignment::Right,
         ));
-        let name = pad_label(&pad.name);
+        let name = pad.name.to_uppercase();
         let func: Option<Rc<dyn Fn()>> = (!files.is_empty()).then(|| {
             Rc::new(move || {
                 let count = files.len();
@@ -419,11 +419,6 @@ fn add_main_mappings(s: &mut GuiSettings) {
 
 #[cfg(not(any(feature = "mister-system", test)))]
 fn add_main_mappings(_s: &mut GuiSettings) {}
-
-/// A pad's name in a message.
-fn pad_label(name: &str) -> String {
-    name.to_uppercase()
-}
 
 /// OTHER SETTINGS, user interface: Batocera's control rows (I1, M24, the
 /// right stick volume). Batocera's GUN MOVE TOLERENCE only moves its mouse

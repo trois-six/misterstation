@@ -165,7 +165,7 @@ pub fn find_in_db<'a>(text: &'a str, guid: &str) -> Option<&'a str> {
             entry_guid.eq_ignore_ascii_case(guid)
                 || guid_eq_ignoring_crc(&entry_guid.to_ascii_lowercase(), guid)
         })
-        .last()
+        .next_back()
 }
 
 /// The `gamecontrollerdb.txt` files read, in priority order.
