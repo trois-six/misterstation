@@ -10,7 +10,7 @@ repository = "https://github.com/trois-six/misterstation"
 readme = "README.md"
 
 [features]
-default = ["desktop"]
+default = ["desktop", "music"]
 # Windowed backend for development on a PC. The DE10-Nano build disables it
 # and renders straight into the MiSTer Linux framebuffer.
 desktop = ["dep:minifb"]
@@ -59,6 +59,11 @@ mister-system = []
 # (src/app/mister/system/update/linux.rs): reads MiSTer's
 # linux_release_*.7z (LZMA2 + BCJ2) in pure Rust, no 7za.
 mister-linux-update = ["mister-system", "dep:sevenz-rust2"]
+# Background music decoders (Batocera's frontend music, see
+# src/core/audio/music.rs): MP3 (nanomp3), Ogg Vorbis (lewton) and FLAC
+# (claxon), pure Rust, about 230 KB on armv7. Without it only WAV music
+# plays; the DE10-Nano build adds it.
+music = ["dep:nanomp3", "dep:lewton", "dep:claxon"]
 # ES's USE_PROFILING: enables the profile_* macros of core::utils::profiling_util.
 profiling = []
 
@@ -92,6 +97,9 @@ sdl2 = { version = "0.38", optional = true, default-features = false }
 glow = { version = "0.18", optional = true }
 ash = { version = "0.38", optional = true }
 sevenz-rust2 = { version = "0.20", default-features = false, optional = true }
+nanomp3 = { version = "0.2", default-features = false, features = ["std"], optional = true }
+lewton = { version = "0.10", optional = true }
+claxon = { version = "0.4", optional = true }
 
 [build-dependencies]
 pkg-config = { version = "0.3", optional = true }

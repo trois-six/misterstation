@@ -19,8 +19,14 @@
 //!   mixed into one hardware stream (see `threaded.rs`).
 //! * [`alsa_ctl`] (Linux): ALSA simple-mixer volume through the control
 //!   ioctls, for `VolumeControl`.
+//! * Batocera's background music (not in ES): [`music`] (streamed
+//!   decoders), [`song_title`] (the name shown when a song starts),
+//!   [`favorite_music`] (the favorite songs playlist).
 
 pub mod cvt;
+pub mod favorite_music;
+pub mod music;
+pub mod song_title;
 pub mod wave;
 
 #[cfg(target_os = "linux")]
@@ -174,6 +180,21 @@ pub fn mix_audio_format_s16lsb(dst: &mut [u8], src: &[u8], volume: i32) {
         } else if dst_sample < min_audioval {
             dst_sample = min_audioval;
         }
+        d.copy_from_slice(&(dst_sample as i16).to_le_bytes());
+    }
+}
+
+/// [`mix_audio_format_s16lsb`] with `src` as samples (the music, decoded
+/// to samples).
+pub fn mix_samples_s16(dst: &mut [u8], src: &[i16], volume: i32) {
+    if volume == 0 {
+        return;
+    }
+    for (d, &s) in dst.chunks_exact_mut(2).zip(src) {
+        // ADJUST_VOLUME: (s * v) / SDL_MIX_MAXVOLUME, stored back in a Sint16
+        let src1 = ((s as i32 * volume) / MIX_MAXVOLUME) as i16;
+        let src2 = i16::from_le_bytes([d[0], d[1]]);
+        let dst_sample = (src1 as i32 + src2 as i32).clamp(i16::MIN as i32, i16::MAX as i32);
         d.copy_from_slice(&(dst_sample as i16).to_le_bytes());
     }
 }

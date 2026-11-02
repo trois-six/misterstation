@@ -988,7 +988,7 @@ fn law_init(file: &mut WaveFile, datalength: usize) -> WaveResult<()> {
     Ok(())
 }
 
-fn alaw_to_s16(nibble: u8) -> i16 {
+pub(super) fn alaw_to_s16(nibble: u8) -> i16 {
     let mut exponent = (nibble & 0x7f) ^ 0x55;
     let mut mantissa = (exponent & 0xf) as i16;
 
@@ -1008,7 +1008,7 @@ fn alaw_to_s16(nibble: u8) -> i16 {
     }
 }
 
-fn mulaw_to_s16(byte: u8) -> i16 {
+pub(super) fn mulaw_to_s16(byte: u8) -> i16 {
     let nibble = !byte;
     let mut mantissa = (nibble & 0xf) as i16;
     let exponent = (nibble >> 4) & 0x7;
