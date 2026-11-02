@@ -64,6 +64,12 @@ mister-linux-update = ["mister-system", "dep:sevenz-rust2"]
 # (claxon), pure Rust, about 230 KB on armv7. Without it only WAV music
 # plays; the DE10-Nano build adds it.
 music = ["dep:nanomp3", "dep:lewton", "dep:claxon"]
+# PDF manuals and magazines in the image viewer (Batocera's showPdf, J1),
+# rendered in memory by hayro, a pure-Rust PDF rasterizer: for PC and
+# Raspberry Pi builds, never the DE10-Nano's (see
+# docs/porting/batocera-save-states-viewers.md for its size). Without it
+# only CBZ and picture manuals are shown.
+pdf = ["dep:hayro"]
 # ES's USE_PROFILING: enables the profile_* macros of core::utils::profiling_util.
 profiling = []
 
@@ -100,6 +106,7 @@ sevenz-rust2 = { version = "0.20", default-features = false, optional = true }
 nanomp3 = { version = "0.2", default-features = false, features = ["std"], optional = true }
 lewton = { version = "0.10", optional = true }
 claxon = { version = "0.4", optional = true }
+hayro = { version = "0.8", optional = true }
 
 [build-dependencies]
 pkg-config = { version = "0.3", optional = true }
