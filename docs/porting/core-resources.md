@@ -174,6 +174,11 @@ deterministically; licenses in `LICENSES/`)[^batocera-features]:
   Reserved Font Name). Arabic needs the presentation forms because
   FreeType alone does no shaping: the right-to-left text layer (T3) maps
   Arabic letters to their contextual forms before rendering.
+* **Reference tests**: ES, with only the system fallback fonts, draws a
+  Hangul syllable as the missing glyph (Droid Sans Fallback has 3 of
+  them); MiSTerStation draws it from `hangul.ttf`. The font comparisons
+  classify texts with a Hangul syllable as this documented deviation
+  (`tests/es_reference_font.rs`, "Bundled fallback fonts (Batocera T4)").
 
 ## Right-to-left text (Batocera T3)
 

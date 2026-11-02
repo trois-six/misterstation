@@ -49,6 +49,9 @@ const PIECES: &[&str] = &[
     "\t",
 ];
 
+/// The porting-notes entry of the bundled fallback fonts (T4).
+const BUNDLED_FONTS: &str = "core-resources Bundled fallback fonts (Batocera T4)";
+
 fn random_text(rng: &mut StdRng) -> String {
     (0..rng.random_range(0..10))
         .map(|_| *PIECES.choose(rng).unwrap())
@@ -167,6 +170,9 @@ fn font_metrics() {
         // a fresh font per request on both sides: the atlas holds the same
         // glyphs in the same order
         let f = || Font::get(size, font);
+        // documented deviation (T4): a Hangul syllable, missing from ES's
+        // system fallback fonts here, is drawn from the bundled Hangul font
+        let bundled = text.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c));
 
         if es_wrap_hangs(&f(), &text, x_len) {
             let ours = f().wrap_text(&text, x_len);
@@ -179,24 +185,30 @@ fn font_metrics() {
             continue;
         }
         let v = f().size_text(&text, ls);
-        diff.eq(
+        diff.eq_or_deviation(
             format!("sizeText({font}, {size}, {text:?}, {ls})"),
             es.ok1("font.size", &[font, &s, &text, &fmt_f(ls)]),
             fmt_v2(v.x, v.y),
+            bundled,
+            BUNDLED_FONTS,
         );
-        diff.eq(
+        diff.eq_or_deviation(
             format!("wrapText({font}, {size}, {text:?}, {x_len})"),
             es.ok1("font.wrap", &[font, &s, &text, &fmt_f(x_len)]),
             f().wrap_text(&text, x_len),
+            bundled,
+            BUNDLED_FONTS,
         );
         let v = f().size_wrapped_text(&text, x_len, ls);
-        diff.eq(
+        diff.eq_or_deviation(
             format!("sizeWrappedText({font}, {size}, {text:?}, {x_len}, {ls})"),
             es.ok1(
                 "font.sizewrapped",
                 &[font, &s, &text, &fmt_f(x_len), &fmt_f(ls)],
             ),
             fmt_v2(v.x, v.y),
+            bundled,
+            BUNDLED_FONTS,
         );
         let cursor = rng.random_range(0..=text.len());
         // With x_len <= 0, wrapText returns "" and ES walks its cursor past
@@ -204,7 +216,7 @@ fn font_metrics() {
         // widths are comparable (ES's TextEditComponent never passes 0).
         if x_len > 0.0 && text.is_char_boundary(cursor) {
             let v = f().get_wrapped_text_cursor_offset(&text, x_len, cursor, ls);
-            diff.eq(
+            diff.eq_or_deviation(
                 format!("getWrappedTextCursorOffset({font}, {size}, {text:?}, {x_len}, {cursor})"),
                 es.ok1(
                     "font.cursoroffset",
@@ -218,6 +230,8 @@ fn font_metrics() {
                     ],
                 ),
                 fmt_v2(v.x, v.y),
+                bundled,
+                BUNDLED_FONTS,
             );
         }
 
@@ -275,12 +289,14 @@ fn font_metrics() {
             }
             ours.push(line);
         }
-        diff.eq(
+        diff.eq_or_deviation(
             format!(
                 "buildTextCache({font}, {size}, {text:?}, {ox} {oy}, {x_len}, {align_name}, {ls})"
             ),
             theirs,
             ours,
+            bundled,
+            BUNDLED_FONTS,
         );
     }
 
