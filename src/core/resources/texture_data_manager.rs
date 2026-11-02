@@ -14,16 +14,17 @@
 //!
 //! ES keys the textures by `TextureResource*` and keeps them in a
 //! most-recently-used-first `std::list` with an iterator map. Here the key is
-//! the resource's id, and the list order is kept as a recency stamp per entry
-//! plus an ordered stamp index: moving an entry to the front is `O(log n)`
-//! and the eviction walks the index from the least recently used entry, the
-//! same order as ES's reverse list walk.
+//! the resource's id, and the list is an intrusive doubly linked list over a
+//! slab of nodes: moving an entry to the front (every bind) is `O(1)` and
+//! allocation-free, and the eviction walks it from the back, ES's reverse
+//! list walk.
 //!
 //! The [`TextureLoader`] thread only sees the `Send` half of each texture
 //! ([`TextureDataShared`]).
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{HashMap, VecDeque};
+use std::hash::{BuildHasherDefault, Hasher};
 use std::rc::Rc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
@@ -201,35 +202,159 @@ impl Drop for TextureLoader {
     }
 }
 
-struct Entry {
-    data: Rc<TextureData>,
-    stamp: u64,
+/// No node (`std::list::end()`).
+const NIL: u32 = u32::MAX;
+
+/// A node of ES's `mTextures` list.
+struct Node {
+    key: TextureKey,
+    data: Option<Rc<TextureData>>,
+    /// Towards the front (more recently used).
+    prev: u32,
+    /// Towards the back (less recently used).
+    next: u32,
 }
 
-/// `mTextures` + `mTextureLookup`.
+/// Hasher for [`TextureKey`]s: sequential ids, so a multiplication spreads
+/// them over the table (SipHash's DoS resistance buys nothing here and costs
+/// a hundred instructions per bind).
 #[derive(Default)]
+struct KeyHasher(u64);
+
+impl Hasher for KeyHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(8) ^ u64::from(b)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        }
+    }
+
+    fn write_u64(&mut self, n: u64) {
+        self.0 = n.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+}
+
+/// `mTextures` + `mTextureLookup`: ES's most-recently-used-first
+/// `std::list` with its iterator map. The list is intrusive, in a slab of
+/// nodes recycled through a free list, so moving a texture to the front
+/// (every `bind`) touches four links and allocates nothing; the slab and
+/// the lookup only grow when more textures are alive than ever before.
 struct Textures {
-    by_key: HashMap<TextureKey, Entry>,
-    /// Recency stamp -> key; the last entry is ES's list front.
-    order: BTreeMap<u64, TextureKey>,
-    next_stamp: u64,
+    lookup: HashMap<TextureKey, u32, BuildHasherDefault<KeyHasher>>,
+    nodes: Vec<Node>,
+    free: Vec<u32>,
+    /// ES's `mTextures.front()`: the most recently used.
+    head: u32,
+    /// ES's `mTextures.back()`: the least recently used.
+    tail: u32,
+}
+
+impl Default for Textures {
+    fn default() -> Self {
+        Textures {
+            lookup: HashMap::default(),
+            nodes: Vec::new(),
+            free: Vec::new(),
+            head: NIL,
+            tail: NIL,
+        }
+    }
 }
 
 impl Textures {
-    /// `push_front` + lookup update.
-    fn push_front(&mut self, key: TextureKey, data: Rc<TextureData>) {
-        let stamp = self.next_stamp;
-        self.next_stamp += 1;
-        if let Some(old) = self.by_key.insert(key, Entry { data, stamp }) {
-            self.order.remove(&old.stamp);
+    fn unlink(&mut self, slot: u32) {
+        let (prev, next) = {
+            let n = &self.nodes[slot as usize];
+            (n.prev, n.next)
+        };
+        match prev {
+            NIL => self.head = next,
+            p => self.nodes[p as usize].next = next,
         }
-        self.order.insert(stamp, key);
+        match next {
+            NIL => self.tail = prev,
+            n => self.nodes[n as usize].prev = prev,
+        }
+    }
+
+    fn link_front(&mut self, slot: u32) {
+        let old = self.head;
+        {
+            let n = &mut self.nodes[slot as usize];
+            n.prev = NIL;
+            n.next = old;
+        }
+        match old {
+            NIL => self.tail = slot,
+            o => self.nodes[o as usize].prev = slot,
+        }
+        self.head = slot;
+    }
+
+    /// `push_front` + lookup update (an existing entry is replaced and
+    /// moved).
+    fn push_front(&mut self, key: TextureKey, data: Rc<TextureData>) {
+        if let Some(&slot) = self.lookup.get(&key) {
+            self.nodes[slot as usize].data = Some(data);
+            self.move_to_front(slot);
+            return;
+        }
+        let node = Node {
+            key,
+            data: Some(data),
+            prev: NIL,
+            next: NIL,
+        };
+        let slot = match self.free.pop() {
+            Some(slot) => {
+                self.nodes[slot as usize] = node;
+                slot
+            }
+            None => {
+                self.nodes.push(node);
+                (self.nodes.len() - 1) as u32
+            }
+        };
+        self.lookup.insert(key, slot);
+        self.link_front(slot);
+    }
+
+    fn move_to_front(&mut self, slot: u32) {
+        if self.head != slot {
+            self.unlink(slot);
+            self.link_front(slot);
+        }
+    }
+
+    /// The texture of `key`, moved to the front.
+    fn touch(&mut self, key: TextureKey) -> Option<Rc<TextureData>> {
+        let slot = *self.lookup.get(&key)?;
+        self.move_to_front(slot);
+        self.nodes[slot as usize].data.clone()
     }
 
     fn remove(&mut self, key: TextureKey) -> Option<Rc<TextureData>> {
-        let entry = self.by_key.remove(&key)?;
-        self.order.remove(&entry.stamp);
-        Some(entry.data)
+        let slot = self.lookup.remove(&key)?;
+        self.unlink(slot);
+        self.free.push(slot);
+        self.nodes[slot as usize].data.take()
+    }
+
+    /// The textures from the back (least recently used) to the front: ES's
+    /// reverse list walk.
+    fn iter_from_back(&self) -> impl Iterator<Item = &Node> {
+        std::iter::successors(
+            (self.tail != NIL).then(|| &self.nodes[self.tail as usize]),
+            |n| (n.prev != NIL).then(|| &self.nodes[n.prev as usize]),
+        )
+    }
+
+    /// The live textures, in no particular order.
+    fn values(&self) -> impl Iterator<Item = &Rc<TextureData>> {
+        self.nodes.iter().filter_map(|n| n.data.as_ref())
     }
 }
 
@@ -290,11 +415,8 @@ impl TextureDataManager {
         // If it's in the cache then we want to remove it from it's current
         // location and move it to the top
         let tex = {
-            let mut textures = self.textures.borrow_mut();
-            let tex = textures.by_key.get(&key)?.data.clone();
             // Put it at the top
-            textures.push_front(key, tex.clone());
-            tex
+            self.textures.borrow_mut().touch(key)?
         };
 
         // Make sure it's loaded or queued for loading.
@@ -325,12 +447,12 @@ impl TextureDataManager {
     /// object, loaded and unloaded, in bytes.
     pub fn get_total_size(&self) -> usize {
         let mut total = 0;
-        for entry in self.textures.borrow().by_key.values() {
+        for data in self.textures.borrow().values() {
             // Only count textures whose dimensions are known — calling
             // width()/height() on an unloaded texture triggers a synchronous
             // load().
-            if entry.data.load_status() == LoadStatus::Loaded {
-                total += entry.data.width() * entry.data.height() * 4;
+            if data.load_status() == LoadStatus::Loaded {
+                total += data.width() * data.height() * 4;
             }
         }
         total
@@ -341,9 +463,8 @@ impl TextureDataManager {
     pub fn get_committed_size(&self) -> usize {
         self.textures
             .borrow()
-            .by_key
             .values()
-            .map(|e| e.data.get_vram_usage())
+            .map(|data| data.get_vram_usage())
             .sum()
     }
 
@@ -404,11 +525,11 @@ impl TextureDataManager {
         // Releasing data never touches the list, so it stays borrowed (shared)
         // for the walk; get_total_mem_usage() only borrows it shared too.
         let textures = self.textures.borrow();
-        for key in textures.order.values() {
+        for node in textures.iter_from_back() {
             if size < max_texture {
                 break;
             }
-            let data = &textures.by_key[key].data;
+            let Some(data) = &node.data else { continue };
             // Only evict textures that actually have data in RAM or VRAM.
             // Evicting a LOADING texture frees no memory and cancels its
             // pending background load — which then gets immediately
@@ -441,13 +562,10 @@ impl TextureDataManager {
 
     /// Keys from the most to the least recently used (ES's list order).
     pub fn keys_by_recency(&self) -> Vec<TextureKey> {
-        self.textures
-            .borrow()
-            .order
-            .values()
-            .rev()
-            .copied()
-            .collect()
+        let textures = self.textures.borrow();
+        let mut keys: Vec<_> = textures.iter_from_back().map(|n| n.key).collect();
+        keys.reverse();
+        keys
     }
 }
 
@@ -545,6 +663,85 @@ mod tests {
         let new = m.add(2, true);
         assert!(!Rc::ptr_eq(&old, &new));
         assert_eq!(m.keys_by_recency(), vec![2, 1]);
+    }
+
+    /// ES's `std::list` + lookup, as a plain most-recently-used-first list.
+    #[derive(Default)]
+    struct ModelList(Vec<TextureKey>);
+
+    impl ModelList {
+        fn push_front(&mut self, key: TextureKey) {
+            self.0.retain(|&k| k != key);
+            self.0.insert(0, key);
+        }
+        fn touch(&mut self, key: TextureKey) -> bool {
+            let found = self.0.contains(&key);
+            if found {
+                self.push_front(key);
+            }
+            found
+        }
+        fn remove(&mut self, key: TextureKey) -> bool {
+            let found = self.0.contains(&key);
+            self.0.retain(|&k| k != key);
+            found
+        }
+    }
+
+    #[test]
+    fn intrusive_list_keeps_es_list_order() {
+        let mut list = Textures::default();
+        let mut model = ModelList::default();
+        let data = Rc::new(TextureData::new(false));
+        // a deterministic pseudo-random walk of adds, touches and removes
+        let mut seed = 0x1234_5678_u32;
+        for _ in 0..5000 {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let key = u64::from(seed >> 28);
+            match (seed >> 8) % 4 {
+                0 => {
+                    list.push_front(key, data.clone());
+                    model.push_front(key);
+                }
+                1 => assert_eq!(list.remove(key).is_some(), model.remove(key)),
+                _ => assert_eq!(list.touch(key).is_some(), model.touch(key)),
+            }
+            let mut back: Vec<_> = list.iter_from_back().map(|n| n.key).collect();
+            back.reverse();
+            assert_eq!(back, model.0);
+            assert_eq!(list.values().count(), model.0.len());
+        }
+    }
+
+    #[test]
+    fn moving_to_the_front_allocates_nothing() {
+        let mut list = Textures::default();
+        let data = Rc::new(TextureData::new(false));
+        for key in 0..64 {
+            list.push_front(key, data.clone());
+        }
+        list.remove(10);
+        list.push_front(10, data.clone());
+        let capacity = (
+            list.nodes.capacity(),
+            list.free.capacity(),
+            list.lookup.capacity(),
+        );
+        for i in 0..10_000u64 {
+            assert!(list.touch((i * 7) % 64).is_some());
+        }
+        // replacing and recycling reuse the same storage
+        list.remove(3);
+        list.push_front(3, data.clone());
+        assert_eq!(
+            (
+                list.nodes.capacity(),
+                list.free.capacity(),
+                list.lookup.capacity()
+            ),
+            capacity
+        );
+        assert_eq!(list.nodes.len(), 64);
     }
 
     #[test]
