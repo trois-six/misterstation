@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Update**: [Core resources notes](/porting/core-resources.md): wave 6 performance (resource SVG raster cache, allocation-free texture recency list, bundled fonts mapped once, reloadable list pruning), `OptimizeVRAM` and font atlas analysis; [performance baseline](/research/performance-baseline.md): phase B results section.
 * **Creation**: Added the [performance baseline](/research/performance-baseline.md) (wave 6, phase A): the per-screen measurement harness (`scripts/profile-screens.sh`, feature `perf-stats`), the baseline against the reference ES, ranked hot spots and the split for the optimization agents.
 * **Update**: [Development](/development.md): the `perf-stats` feature and the measurement harness. [Roadmap](/roadmap.md): wave 6 in progress.
 * **Creation**: Added the [Batocera screen reader notes](/porting/batocera-accessibility.md) (T1): espeak-ng process per utterance played through MiSTerStation's output, F3 and OTHER SETTINGS switch, install instructions for MiSTer and Raspberry Pi OS.

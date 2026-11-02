@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T21:51:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -527,6 +527,19 @@ adapts its diff to it, so C's interface lands first. The launch crash
 (section 3.8) is a bug for the integrator, not for these groups, but it
 blocks the `launch` scenario (game launch and return, MiSTer core
 returns) until it is fixed.
+
+# 6. Phase B results
+
+Measured with the harness (`--label <group>-before/after`, `diff`);
+instruction, allocation and syscall counts, PC; DE10-Nano gains estimated
+at 600 M instructions per second.
+
+| Group | Hot spot | Scenario | Metric before -> after | Estimated DE10-Nano gain |
+|---|---|---|---|---|
+| E | #6 | `menu` | resource opens 542 -> 96, stats 661 -> 215, texture-load instructions 27.6 M -> 2.7 M | 3-10 ms and 10-60 SD card reads per menu opening |
+| E | #6 | `mister-menus` | opens 317 -> 78 (`option_arrow.svg` 114 -> 2, `busy_*.svg` 13-16 -> at most 7) | same per screen |
+| E | #4 (texture cache) | `menu` idle / `gamelist-grid` idle | cache instructions per iteration 813 -> 182 / 2,123 -> 462; allocations per iteration 98.9 -> 97.0 / 114 -> 109 | 1-3 µs and 2-5 allocations per frame |
+| E | #8 | `gamelist-grid` | 21 MB of texels unchanged: Batocera's B6 is only bit-identical for images drawn at half size or less | needs groups C and D (size hint, mip choice from the original size) |
 
 [^es]: EmulationStation (RetroPie fork)
 [^roadmap]: Roadmap — wave 6
