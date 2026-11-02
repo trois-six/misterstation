@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Update**: [Decisions](/research/decisions.md): event scripts that ES waits for stay waited for.
 * **Creation**: Added the [Batocera event scripts notes](/porting/batocera-scripting.md); the [core utilities notes](/porting/core-utils.md) gain a Scripting section; the start, game-selected, system-selected and screensaver-start events are fired by the startup code, the views and the screensaver.
 * **Update**: Batocera's background music is wired into the application (startup, game and MiSTer core returns, screensaver, video lowering, system playlists, L3/R3 next song, song title toasts) and the window draws the light gun border and crosshairs ([Audio](/porting/core-audio.md), Integration section).
 * **Update**: [Scrapers notes](/porting/app-scrapers.md): Batocera's scraper core, background scraper, scraper screens and the wiring of the [scraper engines](/porting/batocera-scraper-engines.md).
