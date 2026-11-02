@@ -437,7 +437,8 @@ impl GuiGameOptions {
 
         // Batocera's GAME MEDIA (J1-J5): each viewer, then the menu closes
         let media = gui_image_viewer::game_media_entries(game);
-        if !media.is_empty() {
+        let cheevos = game.get_type() == FileType::Game && game.has_cheevos();
+        if !media.is_empty() || cheevos {
             menu.borrow_mut().add_group("GAME MEDIA", false, true);
             for (label, open) in media {
                 let s = state.clone();
@@ -445,6 +446,17 @@ impl GuiGameOptions {
                     label,
                     Rc::new(move || {
                         open();
+                        s.close();
+                    }),
+                );
+            }
+            // Batocera (H4): the game's achievements
+            if cheevos {
+                let (s, g) = (state.clone(), game.clone());
+                entry(
+                    "VIEW THIS GAME'S ACHIEVEMENTS",
+                    Rc::new(move || {
+                        super::gui_game_achievements::show_for_game(&g);
                         s.close();
                     }),
                 );
