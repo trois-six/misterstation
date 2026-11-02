@@ -45,7 +45,7 @@ use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBa
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale::{self, tr};
+use crate::core::locale::{self, n_, tr};
 use crate::core::renderer;
 use crate::core::utils::{file_system_util, time_util};
 use crate::core::{settings, window};
@@ -76,13 +76,13 @@ pub const FILTER_MISSING_ALL_MEDIA: i32 = 2;
 /// IGNORE RECENTLY SCRAPED GAMES (`RecentlyScrappedFilter`): the label and
 /// the number of days of each choice (0: no).
 pub const RECENTLY_SCRAPED: [(&str, i64); 7] = [
-    ("NO", 0),
-    ("LAST DAY", 1),
-    ("LAST WEEK", 7),
-    ("LAST 15 DAYS", 15),
-    ("LAST MONTH", 31),
-    ("LAST 3 MONTHS", 90),
-    ("LAST YEAR", 365),
+    (n_("NO"), 0),
+    (n_("LAST DAY"), 1),
+    (n_("LAST WEEK"), 7),
+    (n_("LAST 15 DAYS"), 15),
+    (n_("LAST MONTH"), 31),
+    (n_("LAST 3 MONTHS"), 90),
+    (n_("LAST YEAR"), 365),
 ];
 
 /// The system being browsed (`ViewController` state: a game list, and in

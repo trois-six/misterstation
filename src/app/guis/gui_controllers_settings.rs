@@ -28,12 +28,12 @@ use crate::core::gui_component::{self, GuiComponent};
 use crate::core::guis::gui_detect_device::GuiDetectDevice;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::input_manager::{self, JoystickDescription};
-use crate::core::locale::{self, tr};
+use crate::core::locale::{self, n_, tr};
 use crate::core::settings;
 use crate::core::{gun_manager, window};
 
 /// The menu's title.
-pub const TITLE: &str = "CONTROLLER SETTINGS";
+pub const TITLE: &str = n_("CONTROLLER SETTINGS");
 
 /// `MAX_PLAYERS`.
 const MAX_PLAYERS: usize = crate::app::file_data::controllers::MAX_PLAYERS;

@@ -47,7 +47,7 @@ use crate::core::gui_component::{
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::input_config::{DEVICE_CEC, DEVICE_KEYBOARD, Input, InputConfig, InputType};
 use crate::core::input_manager;
-use crate::core::locale::{self, tr};
+use crate::core::locale::{self, n_, tr};
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{
@@ -68,31 +68,31 @@ struct InputConfigStructure {
 const INPUT_COUNT: usize = 25;
 #[rustfmt::skip]
 static GUI_INPUT_CONFIG_LIST: [InputConfigStructure; INPUT_COUNT] = [
-    InputConfigStructure { name: "Up",               skippable: false, disp_name: "D-PAD UP",           icon: ":/help/dpad_up.svg" },
-    InputConfigStructure { name: "Down",             skippable: false, disp_name: "D-PAD DOWN",         icon: ":/help/dpad_down.svg" },
-    InputConfigStructure { name: "Left",             skippable: false, disp_name: "D-PAD LEFT",         icon: ":/help/dpad_left.svg" },
-    InputConfigStructure { name: "Right",            skippable: false, disp_name: "D-PAD RIGHT",        icon: ":/help/dpad_right.svg" },
-    InputConfigStructure { name: "Start",            skippable: true,  disp_name: "START",              icon: ":/help/button_start.svg" },
-    InputConfigStructure { name: "Select",           skippable: true,  disp_name: "SELECT",             icon: ":/help/button_select.svg" },
-    InputConfigStructure { name: "A",                skippable: false, disp_name: "BUTTON A / EAST",    icon: ":/help/buttons_east.svg" },
-    InputConfigStructure { name: "B",                skippable: true,  disp_name: "BUTTON B / SOUTH",   icon: ":/help/buttons_south.svg" },
-    InputConfigStructure { name: "X",                skippable: true,  disp_name: "BUTTON X / NORTH",   icon: ":/help/buttons_north.svg" },
-    InputConfigStructure { name: "Y",                skippable: true,  disp_name: "BUTTON Y / WEST",    icon: ":/help/buttons_west.svg" },
-    InputConfigStructure { name: "LeftShoulder",     skippable: true,  disp_name: "LEFT SHOULDER",      icon: ":/help/button_l.svg" },
-    InputConfigStructure { name: "RightShoulder",    skippable: true,  disp_name: "RIGHT SHOULDER",     icon: ":/help/button_r.svg" },
-    InputConfigStructure { name: "LeftTrigger",      skippable: true,  disp_name: "LEFT TRIGGER",       icon: ":/help/button_lt.svg" },
-    InputConfigStructure { name: "RightTrigger",     skippable: true,  disp_name: "RIGHT TRIGGER",      icon: ":/help/button_rt.svg" },
-    InputConfigStructure { name: "LeftThumb",        skippable: true,  disp_name: "LEFT THUMB",         icon: ":/help/analog_thumb.svg" },
-    InputConfigStructure { name: "RightThumb",       skippable: true,  disp_name: "RIGHT THUMB",        icon: ":/help/analog_thumb.svg" },
-    InputConfigStructure { name: "LeftAnalogUp",     skippable: true,  disp_name: "LEFT ANALOG UP",     icon: ":/help/analog_up.svg" },
-    InputConfigStructure { name: "LeftAnalogDown",   skippable: true,  disp_name: "LEFT ANALOG DOWN",   icon: ":/help/analog_down.svg" },
-    InputConfigStructure { name: "LeftAnalogLeft",   skippable: true,  disp_name: "LEFT ANALOG LEFT",   icon: ":/help/analog_left.svg" },
-    InputConfigStructure { name: "LeftAnalogRight",  skippable: true,  disp_name: "LEFT ANALOG RIGHT",  icon: ":/help/analog_right.svg" },
-    InputConfigStructure { name: "RightAnalogUp",    skippable: true,  disp_name: "RIGHT ANALOG UP",    icon: ":/help/analog_up.svg" },
-    InputConfigStructure { name: "RightAnalogDown",  skippable: true,  disp_name: "RIGHT ANALOG DOWN",  icon: ":/help/analog_down.svg" },
-    InputConfigStructure { name: "RightAnalogLeft",  skippable: true,  disp_name: "RIGHT ANALOG LEFT",  icon: ":/help/analog_left.svg" },
-    InputConfigStructure { name: "RightAnalogRight", skippable: true,  disp_name: "RIGHT ANALOG RIGHT", icon: ":/help/analog_right.svg" },
-    InputConfigStructure { name: "HotKeyEnable",     skippable: true,  disp_name: "HOTKEY ENABLE",      icon: ":/help/button_hotkey.svg" },
+    InputConfigStructure { name: "Up",               skippable: false, disp_name: n_("D-PAD UP"),           icon: ":/help/dpad_up.svg" },
+    InputConfigStructure { name: "Down",             skippable: false, disp_name: n_("D-PAD DOWN"),         icon: ":/help/dpad_down.svg" },
+    InputConfigStructure { name: "Left",             skippable: false, disp_name: n_("D-PAD LEFT"),         icon: ":/help/dpad_left.svg" },
+    InputConfigStructure { name: "Right",            skippable: false, disp_name: n_("D-PAD RIGHT"),        icon: ":/help/dpad_right.svg" },
+    InputConfigStructure { name: "Start",            skippable: true,  disp_name: n_("START"),              icon: ":/help/button_start.svg" },
+    InputConfigStructure { name: "Select",           skippable: true,  disp_name: n_("SELECT"),             icon: ":/help/button_select.svg" },
+    InputConfigStructure { name: "A",                skippable: false, disp_name: n_("BUTTON A / EAST"),    icon: ":/help/buttons_east.svg" },
+    InputConfigStructure { name: "B",                skippable: true,  disp_name: n_("BUTTON B / SOUTH"),   icon: ":/help/buttons_south.svg" },
+    InputConfigStructure { name: "X",                skippable: true,  disp_name: n_("BUTTON X / NORTH"),   icon: ":/help/buttons_north.svg" },
+    InputConfigStructure { name: "Y",                skippable: true,  disp_name: n_("BUTTON Y / WEST"),    icon: ":/help/buttons_west.svg" },
+    InputConfigStructure { name: "LeftShoulder",     skippable: true,  disp_name: n_("LEFT SHOULDER"),      icon: ":/help/button_l.svg" },
+    InputConfigStructure { name: "RightShoulder",    skippable: true,  disp_name: n_("RIGHT SHOULDER"),     icon: ":/help/button_r.svg" },
+    InputConfigStructure { name: "LeftTrigger",      skippable: true,  disp_name: n_("LEFT TRIGGER"),       icon: ":/help/button_lt.svg" },
+    InputConfigStructure { name: "RightTrigger",     skippable: true,  disp_name: n_("RIGHT TRIGGER"),      icon: ":/help/button_rt.svg" },
+    InputConfigStructure { name: "LeftThumb",        skippable: true,  disp_name: n_("LEFT THUMB"),         icon: ":/help/analog_thumb.svg" },
+    InputConfigStructure { name: "RightThumb",       skippable: true,  disp_name: n_("RIGHT THUMB"),        icon: ":/help/analog_thumb.svg" },
+    InputConfigStructure { name: "LeftAnalogUp",     skippable: true,  disp_name: n_("LEFT ANALOG UP"),     icon: ":/help/analog_up.svg" },
+    InputConfigStructure { name: "LeftAnalogDown",   skippable: true,  disp_name: n_("LEFT ANALOG DOWN"),   icon: ":/help/analog_down.svg" },
+    InputConfigStructure { name: "LeftAnalogLeft",   skippable: true,  disp_name: n_("LEFT ANALOG LEFT"),   icon: ":/help/analog_left.svg" },
+    InputConfigStructure { name: "LeftAnalogRight",  skippable: true,  disp_name: n_("LEFT ANALOG RIGHT"),  icon: ":/help/analog_right.svg" },
+    InputConfigStructure { name: "RightAnalogUp",    skippable: true,  disp_name: n_("RIGHT ANALOG UP"),    icon: ":/help/analog_up.svg" },
+    InputConfigStructure { name: "RightAnalogDown",  skippable: true,  disp_name: n_("RIGHT ANALOG DOWN"),  icon: ":/help/analog_down.svg" },
+    InputConfigStructure { name: "RightAnalogLeft",  skippable: true,  disp_name: n_("RIGHT ANALOG LEFT"),  icon: ":/help/analog_left.svg" },
+    InputConfigStructure { name: "RightAnalogRight", skippable: true,  disp_name: n_("RIGHT ANALOG RIGHT"), icon: ":/help/analog_right.svg" },
+    InputConfigStructure { name: "HotKeyEnable",     skippable: true,  disp_name: n_("HOTKEY ENABLE"),      icon: ":/help/button_hotkey.svg" },
 ];
 
 //MasterVolUp and MasterVolDown are also hooked up, but do not appear on this screen.
@@ -548,9 +548,10 @@ impl GuiComponent for GuiInputConfig {
                 // crossed when the hold is over, so this never shows
                 // crossed the second boundary, update text
                 let mut text = this.mappings[this.held_input_id.get()].borrow_mut();
+                let secs = HOLD_TO_SKIP_MS / 1000 - cur_sec;
                 text.set_text(&locale::fmt(
-                    tr("HOLD FOR {}S TO SKIP"),
-                    &[&(HOLD_TO_SKIP_MS / 1000 - cur_sec)],
+                    locale::ngettext("HOLD FOR {}S TO SKIP", "HOLD FOR {}S TO SKIP", secs as u64),
+                    &[&secs],
                 ));
                 text.set_color(0x777777FF);
             }

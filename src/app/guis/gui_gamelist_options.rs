@@ -752,7 +752,7 @@ impl GuiGamelistOptions {
                 let current_sort = system.get_root_folder().get_sort_description();
                 let sorts = SortList::new(tr("SORT GAMES BY"), false);
                 for sort in file_sorts::get_sort_types() {
-                    let name = sort.icon.to_owned() + sort.description;
+                    let name = sort.icon.to_owned() + tr(sort.description);
                     sorts
                         .borrow_mut()
                         .add(&name, sort.id, sort.description == current_sort);
@@ -763,7 +763,7 @@ impl GuiGamelistOptions {
                     let id = file_sorts::get_system_sort_id(system.get_name());
                     let rebuilt = SortList::new(tr("SORT GAMES BY"), false);
                     for sort in file_sorts::get_sort_types() {
-                        let name = sort.icon.to_owned() + sort.description;
+                        let name = sort.icon.to_owned() + tr(sort.description);
                         rebuilt.borrow_mut().add(&name, sort.id, sort.id == id);
                     }
                     *state.list_sort.borrow_mut() = Some(rebuilt);
@@ -1371,7 +1371,7 @@ pub(crate) mod tests {
         let first = file_sorts::get_sort_type(0);
         assert_eq!(
             sort.borrow().names().next().unwrap(),
-            first.icon.to_owned() + first.description
+            first.icon.to_owned() + tr(first.description)
         );
         // centered
         let menu_size = gui.borrow().menu().borrow().get_size();

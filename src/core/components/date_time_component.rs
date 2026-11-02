@@ -19,6 +19,7 @@ use super::theme_ext::{self, PropValue, ThemeExt, Themed};
 use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
 };
+use crate::core::locale::{self, tr};
 use crate::core::math::{Transform, Vec2, Vec3};
 use crate::core::resources::font::{Alignment, Font};
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
@@ -42,14 +43,14 @@ impl DateTimeState {
         if self.display_relative {
             //relative time
             if self.time.get_time() == time_util::NOT_A_DATE_TIME {
-                return "never".to_owned();
+                return tr("never").to_owned();
             }
 
             return relative_string(&self.time);
         }
 
         if self.time.get_time() == time_util::NOT_A_DATE_TIME {
-            return "unknown".to_owned();
+            return tr("unknown").to_owned();
         }
 
         time_util::time_to_string(self.time.get_time(), &self.format)
@@ -62,32 +63,22 @@ pub(crate) fn relative_string(time: &DateTime) -> String {
     let now = DateTime::from_time(time_util::now());
     let dur = Duration::new(now.get_time() - time.get_time());
 
-    let plural = |n: u32| if n > 1 { "s" } else { "" };
-    // ES prints the unsigned fields with "%d"
+    // ES quirk: the plural is used above 1 ("0 second ago")
+    let text = |singular, plural, n: u32| {
+        // ES prints the unsigned fields with "%d"
+        locale::fmt(
+            locale::ngettext_above_one(singular, plural, u64::from(n)),
+            &[&(n as i32)],
+        )
+    };
     if dur.get_days() > 0 {
-        format!(
-            "{} day{} ago",
-            dur.get_days() as i32,
-            plural(dur.get_days())
-        )
+        text("{} day ago", "{} days ago", dur.get_days())
     } else if dur.get_hours() > 0 {
-        format!(
-            "{} hour{} ago",
-            dur.get_hours() as i32,
-            plural(dur.get_hours())
-        )
+        text("{} hour ago", "{} hours ago", dur.get_hours())
     } else if dur.get_minutes() > 0 {
-        format!(
-            "{} minute{} ago",
-            dur.get_minutes() as i32,
-            plural(dur.get_minutes())
-        )
+        text("{} minute ago", "{} minutes ago", dur.get_minutes())
     } else {
-        format!(
-            "{} second{} ago",
-            dur.get_seconds() as i32,
-            plural(dur.get_seconds())
-        )
+        text("{} second ago", "{} seconds ago", dur.get_seconds())
     }
 }
 
@@ -150,7 +141,8 @@ impl DateTimeComponent {
         let s = state.clone();
         text.set_text_provider(Some(Box::new(move || s.borrow().get_display_string())));
         let mut c = Self { text, state };
-        c.set_format(&Self::get_dateformat());
+        // Batocera (T2): the language's date format (ES's in English)
+        c.set_format(locale::date_format());
         c
     }
 

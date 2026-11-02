@@ -28,7 +28,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use super::gui_settings::GuiSettings;
-use crate::core::locale::tr;
+use crate::core::locale::{n_, tr};
 
 /// What an entry runs when selected.
 pub type MenuAction = fn();
@@ -401,13 +401,13 @@ pub fn mister_updates() -> Option<MenuAction> {
 /// The SYSTEM SETTINGS entries, in menu order: label and hook. The system
 /// information entry ([`system_information`]) comes first.
 pub const MISTER_SYSTEM_ENTRIES: &[(&str, EntryHook)] = &[
-    ("NETWORK SETTINGS", mister_network),
-    ("BLUETOOTH", mister_bluetooth),
-    ("CONTROLLERS", mister_controllers),
-    ("SERVICES", mister_services),
-    ("SECURITY", mister_security),
-    ("STORAGE", mister_storage),
-    ("VIDEO & AUDIO", mister_video_audio),
-    ("DATE & TIME", mister_date_time),
-    ("UPDATES", mister_updates),
+    (n_("NETWORK SETTINGS"), mister_network),
+    (n_("BLUETOOTH"), mister_bluetooth),
+    (n_("CONTROLLERS"), mister_controllers),
+    (n_("SERVICES"), mister_services),
+    (n_("SECURITY"), mister_security),
+    (n_("STORAGE"), mister_storage),
+    (n_("VIDEO & AUDIO"), mister_video_audio),
+    (n_("DATE & TIME"), mister_date_time),
+    (n_("UPDATES"), mister_updates),
 ];

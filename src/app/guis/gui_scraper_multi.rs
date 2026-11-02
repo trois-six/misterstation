@@ -149,22 +149,22 @@ impl State {
         } else {
             // ES quirk: "GAME" for 0 too (only more than one is plural)
             ss += &locale::fmt(
-                if successful > 1 {
-                    tr("{} GAMES SUCCESSFULLY SCRAPED!")
-                } else {
-                    tr("{} GAME SUCCESSFULLY SCRAPED!")
-                },
+                locale::ngettext_above_one(
+                    "{} GAME SUCCESSFULLY SCRAPED!",
+                    "{} GAMES SUCCESSFULLY SCRAPED!",
+                    successful as u64,
+                ),
                 &[&successful],
             );
 
             if skipped > 0 {
                 ss += "\n";
                 ss += &locale::fmt(
-                    if skipped > 1 {
-                        tr("{} GAMES SKIPPED.")
-                    } else {
-                        tr("{} GAME SKIPPED.")
-                    },
+                    locale::ngettext_above_one(
+                        "{} GAME SKIPPED.",
+                        "{} GAMES SKIPPED.",
+                        skipped as u64,
+                    ),
                     &[&skipped],
                 );
             }

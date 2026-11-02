@@ -21,6 +21,7 @@ use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::math::{Vec2, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::Alignment;
@@ -167,7 +168,7 @@ impl GuiFastSelect {
     /// `updateSortText`.
     fn update_sort_text(&mut self) {
         let sort = file_sorts::get_sort_type(self.sort_id as u32);
-        let ss = format!("<- {}{} ->", sort.icon, sort.description);
+        let ss = format!("<- {}{} ->", sort.icon, tr(sort.description));
         self.sort_text.borrow_mut().set_text(&ss);
     }
 
@@ -311,7 +312,7 @@ mod tests {
     /// The sort text of a sort id (with Batocera's icon).
     fn sort_text(id: u32) -> String {
         let sort = file_sorts::get_sort_type(id);
-        format!("<- {}{} ->", sort.icon, sort.description)
+        format!("<- {}{} ->", sort.icon, tr(sort.description))
     }
 
     fn open(view: &Rc<RefCell<FakeView>>) -> Rc<RefCell<GuiFastSelect>> {

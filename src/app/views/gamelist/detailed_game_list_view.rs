@@ -28,7 +28,7 @@ use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentB
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale::tr;
+use crate::core::locale::{n_, tr};
 use crate::core::math::{self, Transform, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{
@@ -63,14 +63,14 @@ pub const VAL_ELEMENTS: [&str; 8] = [
 
 /// The label texts, in `getMDLabels()` order.
 pub const LBL_TEXTS: [&str; 8] = [
-    "Rating: ",
-    "Released: ",
-    "Developer: ",
-    "Publisher: ",
-    "Genre: ",
-    "Players: ",
-    "Last played: ",
-    "Times played: ",
+    n_("Rating: "),
+    n_("Released: "),
+    n_("Developer: "),
+    n_("Publisher: "),
+    n_("Genre: "),
+    n_("Players: "),
+    n_("Last played: "),
+    n_("Times played: "),
 ];
 
 /// `Font::get(FONT_SIZE_SMALL)`.

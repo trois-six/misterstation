@@ -384,7 +384,10 @@ impl<T: Clone + 'static> OptionListComponent<T> {
             // display # selected
             let count = self.entries.iter().filter(|e| e.selected).count();
             let mut text = self.text.borrow_mut();
-            text.set_text(&locale::fmt(tr("{} SELECTED"), &[&count]));
+            text.set_text(&locale::fmt(
+                locale::ngettext("{} SELECTED", "{} SELECTED", count as u64),
+                &[&count],
+            ));
             let h = text.get_size().y;
             text.set_size(0.0, h);
             let text_size = text.get_size();

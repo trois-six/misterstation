@@ -31,7 +31,7 @@ use crate::app::lang_parser;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
-use crate::core::locale::tr;
+use crate::core::locale::{n_, tr};
 use crate::core::theme_data::{ThemeData, theme_flags};
 use crate::core::utils::file_system_util;
 use crate::core::{settings, system_conf};
@@ -108,8 +108,8 @@ const TOGGLES: [(&str, Toggle); 23] = [
 
 /// The extra metadata texts: value element, label element, label text.
 const TEXTS: [(&str, &str, &str); 2] = [
-    ("md_gametime", "md_lbl_gametime", "Game time: "),
-    ("md_favorite", "md_lbl_favorite", "Favorite: "),
+    ("md_gametime", "md_lbl_gametime", n_("Game time: ")),
+    ("md_favorite", "md_lbl_favorite", n_("Favorite: ")),
 ];
 
 /// `loadIfThemed`: an image component for `element` when the theme

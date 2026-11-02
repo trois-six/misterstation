@@ -659,6 +659,12 @@ pub fn is_rtl() -> bool {
     current::rtl()
 }
 
+/// gettext's `N_()`: marks a message stored in a table (translated later
+/// with [`tr`] where it is shown), so `scripts/gen-locale.py` finds it.
+pub const fn n_(msgid: &str) -> &str {
+    msgid
+}
+
 /// `_()`: the translation of `msgid`, `msgid` itself when it has none.
 #[inline]
 pub fn tr(msgid: &str) -> &str {
@@ -686,6 +692,22 @@ pub fn ngettext<'a>(singular: &'a str, plural: &'a str, n: u64) -> &'a str {
     match current::get() {
         None => english,
         Some(catalog) => catalog.get_plural(singular, n).unwrap_or(english),
+    }
+}
+
+/// [`ngettext`] for ES's messages that are plural only above one ("0
+/// GAME"): ES's rule in English, the language's rule otherwise.
+#[inline]
+pub fn ngettext_above_one<'a>(singular: &'a str, plural: &'a str, n: u64) -> &'a str {
+    match current::get() {
+        None => {
+            if n > 1 {
+                plural
+            } else {
+                singular
+            }
+        }
+        Some(_) => ngettext(singular, plural, n),
     }
 }
 

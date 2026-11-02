@@ -27,7 +27,7 @@ use crate::app::system_data::{self, SystemDataRef};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::gui_component::{self, GuiComponent};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
-use crate::core::locale::{self, tr};
+use crate::core::locale::{self, n_, tr};
 use crate::core::settings;
 use crate::core::system_conf;
 use crate::core::theme_data::ThemeData;
@@ -674,13 +674,13 @@ fn add_override(
 /// "YES" / "NO" for a bool setting.
 fn yes_no(name: &str) -> &'static str {
     if settings::get_bool(name) {
-        "YES"
+        n_("YES")
     } else {
-        "NO"
+        n_("NO")
     }
 }
 
-const YES_NO: &[(&str, &str)] = &[("YES", "1"), ("NO", "0")];
+const YES_NO: &[(&str, &str)] = &[(n_("YES"), "1"), (n_("NO"), "0")];
 
 /// VIEW CUSTOMIZATION's per-system overrides: gamelist options, icons,
 /// file names, file extensions.
@@ -710,12 +710,12 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
     );
     let depth = settings::get_int("IndexDirectoryDepth");
     let depth_text = if depth <= 0 {
-        "UNLIMITED".to_owned()
+        n_("UNLIMITED").to_owned()
     } else {
         depth.to_string()
     };
     let depths: Vec<String> = (1..=10).map(|i| i.to_string()).collect();
-    let mut depth_values: Vec<(&str, &str)> = vec![("UNLIMITED", "0")];
+    let mut depth_values: Vec<(&str, &str)> = vec![(n_("UNLIMITED"), "0")];
     depth_values.extend(depths.iter().map(|d| (d.as_str(), d.as_str())));
     add_override(
         s,
@@ -735,9 +735,9 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
         tr("SHOW FOLDERS"),
         "FolderViewMode",
         &[
-            ("always", "always"),
-            ("never", "never"),
-            ("having multiple games", "having multiple games"),
+            (n_("always"), "always"),
+            (n_("never"), "never"),
+            (n_("having multiple games"), "having multiple games"),
         ],
         &folder_view,
         false,
@@ -755,9 +755,9 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
 
     s.add_group(tr("ICONS"));
     let tags = match settings::get_string("ShowTags").as_str() {
-        "1" => "AFTER NAME",
-        "2" => "NO",
-        _ => "BEFORE NAME",
+        "1" => n_("AFTER NAME"),
+        "2" => n_("NO"),
+        _ => n_("BEFORE NAME"),
     };
     add_override(
         s,
@@ -765,14 +765,18 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
         name,
         tr("SHOW TAGS ICONS"),
         "ShowTags",
-        &[("BEFORE NAME", "0"), ("AFTER NAME", "1"), ("NO", "2")],
+        &[
+            (n_("BEFORE NAME"), "0"),
+            (n_("AFTER NAME"), "1"),
+            (n_("NO"), "2"),
+        ],
         tags,
         false,
     );
     let flags_text = match settings::get_string("ShowFlags").as_str() {
-        "1" => "BEFORE NAME",
-        "2" => "AFTER NAME",
-        _ => "NO",
+        "1" => n_("BEFORE NAME"),
+        "2" => n_("AFTER NAME"),
+        _ => n_("NO"),
     };
     add_override(
         s,
@@ -780,7 +784,11 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
         name,
         tr("SHOW REGION FLAG"),
         "ShowFlags",
-        &[("NO", "0"), ("BEFORE NAME", "1"), ("AFTER NAME", "2")],
+        &[
+            (n_("NO"), "0"),
+            (n_("BEFORE NAME"), "1"),
+            (n_("AFTER NAME"), "2"),
+        ],
         flags_text,
         false,
     );
