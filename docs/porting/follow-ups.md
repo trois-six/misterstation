@@ -111,6 +111,7 @@ intent is unclear.
 
 | Item | Fix |
 |---|---|
+| SIGTERM outside MiSTer mode kills the program without ES's clean shutdown (no SDL_QUIT equivalent) | turn SIGTERM into a quit event in every build |
 | ScreenScraper non-404 HTTP errors still show "Error parsing XML" | report "HTTP <code>" and the first line of the body |
 | Joysticks are opened twice at startup: with evdev, one fd per startup pad stays open after unplugging until the next launch | coordinated fix in `input_manager` and both backends |
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept: unwinding tables cost binary size and a panic is a bug to fix |
