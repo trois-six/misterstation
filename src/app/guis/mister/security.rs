@@ -20,9 +20,7 @@ use super::services as services_screen;
 use super::system_screen::{self, Loaded};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::Roots;
-use crate::app::mister::system::security::{
-    self, AnonymousFtp, PasswordCheck, SecurityStatus,
-};
+use crate::app::mister::system::security::{self, AnonymousFtp, PasswordCheck, SecurityStatus};
 use crate::app::mister::system::services::Host;
 
 /// What the screen needs from the system (a fake in tests).
@@ -225,7 +223,12 @@ enum Password {
 }
 
 /// Checks and sets a password typed in the editor.
-fn set_password(backend: &Arc<dyn SecurityBackend>, screen: &Screen, which: Password, password: &str) {
+fn set_password(
+    backend: &Arc<dyn SecurityBackend>,
+    screen: &Screen,
+    which: Password,
+    password: &str,
+) {
     if password.is_empty() {
         return;
     }
@@ -357,7 +360,10 @@ mod tests {
                 MASK
             ]
         );
-        assert_eq!(row(&gui, "SSH HOST KEYS")[1], "SHARED BY EVERY MISTER INSTALL");
+        assert_eq!(
+            row(&gui, "SSH HOST KEYS")[1],
+            "SHARED BY EVERY MISTER INSTALL"
+        );
         assert_eq!(row(&gui, "ANONYMOUS FTP")[1], "DOWNLOADS AND UPLOADS");
     }
 
@@ -371,7 +377,10 @@ mod tests {
         type_next("s3cret!");
         select(&env, &gui, "ROOT PASSWORD");
         // the editor starts empty: the password is never shown
-        assert_eq!(editors().last().unwrap(), &("ROOT PASSWORD".into(), String::new()));
+        assert_eq!(
+            editors().last().unwrap(),
+            &("ROOT PASSWORD".into(), String::new())
+        );
         pump_until(|| row(&gui, "ROOT PASSWORD")[1].starts_with("CHANGED"));
         assert_eq!(*f.calls.lock().unwrap(), ["root s3cret!"]);
 

@@ -78,7 +78,14 @@ pub fn value_text(text: &str) -> ComponentRef {
 /// A read-only row: `label`, with `description` under it when not empty,
 /// and `value` at the right.
 pub fn add_info(s: &mut GuiSettings, label: &str, description: &str, value: &str) {
-    s.add_with_description(label, description, Some(value_text(value)), None, false, false);
+    s.add_with_description(
+        label,
+        description,
+        Some(value_text(value)),
+        None,
+        false,
+        false,
+    );
 }
 
 /// A row running `func` on A: `label`, `description` under it, `value` at
@@ -136,6 +143,21 @@ pub fn pick(
         );
     }
     window::push_gui(gui_component::make(s));
+}
+
+/// Whether the GUI `id` on the window stack is a settings menu titled
+/// `title`.
+pub fn is_titled(id: crate::core::gui_component::ComponentId, title: &str) -> bool {
+    let Some(top) = window::peek_gui() else {
+        return false;
+    };
+    let Ok(b) = top.try_borrow() else {
+        return false;
+    };
+    b.id() == id
+        && b.as_any()
+            .downcast_ref::<GuiSettings>()
+            .is_some_and(|s| s.menu().borrow().title().borrow().text() == title)
 }
 
 /// A waker for the system workers: posts `f` (a plain function, which
@@ -215,8 +237,8 @@ impl<St: Send + 'static> Loaded<St> {
     }
 
     /// Runs `action` in the background under the busy popup `title`, loads
-    /// the state again in the same background call, rebuilds the menu,
-    /// then gives the action's result to `done`.
+    /// the state again in the same background call, gives the action's
+    /// result to `done` (on the GUI thread), then rebuilds the menu.
     pub fn act<R: Send + 'static>(
         &self,
         title: &str,
@@ -232,8 +254,8 @@ impl<St: Send + 'static> Loaded<St> {
                 (r, load())
             },
             move |(r, st)| {
-                me.show(st);
                 done(r);
+                me.show(st);
             },
         );
     }
@@ -399,6 +421,12 @@ pub(crate) mod test_util {
             out.push(m.get_description().to_owned());
         } else if let Some(g) = b.as_any().downcast_ref::<GroupHeaderComponent>() {
             out.push(g.text().to_owned());
+        } else if let Some(l) = b
+            .as_any()
+            .downcast_ref::<crate::core::components::option_list_component::OptionListComponent<
+            String,
+        >>() {
+            out.push(l.text().borrow().text().to_owned());
         } else {
             let value = b.get_value();
             if !value.is_empty() {
@@ -421,6 +449,11 @@ pub(crate) mod test_util {
             .into_iter()
             .find(|t| t.first().is_some_and(|l| l == label))
             .unwrap_or_else(|| panic!("no row {label} in {:?}", labels(gui)))
+    }
+
+    /// The value (last text) of the row labelled `label`.
+    pub fn value(gui: &ComponentRef, label: &str) -> String {
+        row(gui, label).pop().unwrap_or_default()
     }
 
     /// The last element of the row labelled `label`.

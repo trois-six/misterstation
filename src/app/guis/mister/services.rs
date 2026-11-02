@@ -181,7 +181,12 @@ pub(crate) mod tests {
         pub fail: Mutex<Option<String>>,
     }
 
-    pub(crate) fn state(service: Service, installed: bool, boot: bool, running: bool) -> ServiceState {
+    pub(crate) fn state(
+        service: Service,
+        installed: bool,
+        boot: bool,
+        running: bool,
+    ) -> ServiceState {
         ServiceState {
             service,
             installed,
@@ -241,10 +246,7 @@ pub(crate) mod tests {
         let gui = wait_for_menu("SERVICES");
         // group headers show only when the theme styles them
         assert_eq!(labels(&gui), ["SSH", "FTP", "SAMBA (FILE SHARING)"]);
-        assert_eq!(
-            row(&gui, "SSH")[..2],
-            ["SSH", "RUNNING, STARTED AT BOOT"]
-        );
+        assert_eq!(row(&gui, "SSH")[..2], ["SSH", "RUNNING, STARTED AT BOOT"]);
         assert_eq!(
             row(&gui, "FTP")[..2],
             ["FTP", "STOPPED, NOT STARTED AT BOOT"]
