@@ -27,7 +27,7 @@ use crate::app::system_data::{self, SystemDataRef};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::gui_component::{self, GuiComponent};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
-use crate::core::locale::{self, n_, tr};
+use crate::core::locale::{n_, tr};
 use crate::core::settings;
 use crate::core::system_conf;
 use crate::core::theme_data::ThemeData;
@@ -465,7 +465,7 @@ fn open(system: &SystemDataRef, view_name: Option<&str>) {
             } else if !default_name.is_empty() {
                 s.add_with_description(
                     &display_name,
-                    &locale::fmt(tr("DEFAULT VALUE : {}"), &[&default_name]),
+                    &format!("{} : {default_name}", tr("DEFAULT VALUE")),
                     Some(list.clone()),
                     None,
                     false,
@@ -649,7 +649,7 @@ fn add_override(
     }
     s.add_with_description(
         title,
-        &locale::fmt(tr("DEFAULT VALUE : {}"), &[&tr(default_text)]),
+        &format!("{} : {}", tr("DEFAULT VALUE"), tr(default_text)),
         Some(list.clone()),
         None,
         false,

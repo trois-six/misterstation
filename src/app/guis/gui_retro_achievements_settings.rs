@@ -34,7 +34,7 @@ use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::{GuiMsgBox, GuiMsgBoxIcon};
-use crate::core::locale::{self, tr};
+use crate::core::locale::tr;
 use crate::core::{settings, system_conf, window};
 
 /// Whether this is a MiSTer (the cores, not RetroArch, run the games).
@@ -177,7 +177,7 @@ fn on_saved(was_enabled: bool, new_state: bool, username: &str, password: &str) 
                     Err(e) => {
                         system_conf::set(ra::TOKEN, "");
                         window::push_gui(gui_component::make(GuiMsgBox::new_with_icon(
-                            &locale::fmt(tr("UNABLE TO ACTIVATE RETROACHIEVEMENTS:\n{}"), &[&e]),
+                            &format!("{}\n{e}", tr("UNABLE TO ACTIVATE RETROACHIEVEMENTS:")),
                             tr("OK"),
                             None,
                             "",

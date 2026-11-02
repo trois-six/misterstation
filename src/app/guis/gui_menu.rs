@@ -1357,6 +1357,10 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         if selected != system_conf::get(LANGUAGE_KEY) && system_conf::set(LANGUAGE_KEY, &selected) {
             // sorts, filters and theme `lang` filters follow the language
             f.reload_all.set(true);
+            // Batocera (T2): the new language's catalog, then the main menu
+            // rebuilt in it (`reloadGuiMenu`)
+            locale::set_language(&selected);
+            window::defer(reopen_main_menu);
         }
     });
 
@@ -1402,12 +1406,24 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     menu_stubs::ui_display_rows(s, flags);
 }
 
+/// Batocera's `reloadGuiMenu`: the main menu under the closing submenu is
+/// replaced by a new one, built in the new language.
+fn reopen_main_menu() {
+    let menu = window::gui_stack()
+        .into_iter()
+        .find(|g| g.borrow().as_any().is::<GuiMenu>());
+    if let Some(menu) = menu {
+        let id = menu.borrow().id();
+        window::remove_gui(id);
+        window::push_gui(gui_component::make(GuiMenu::new()));
+    }
+}
+
 /// The system configuration key of the language (`Language` setting).
 const LANGUAGE_KEY: &str = "system.language";
 
-/// Batocera's LANGUAGE (REGION) list: native name, code, and the short
-/// code also selecting it. Right-to-left names are shown as stored (the
-/// port has no bidirectional text layout).
+/// Batocera's LANGUAGE (REGION) list: native name (never translated), code,
+/// and the short code also selecting it.
 const LANGUAGES: &[(&str, &str, &str)] = &[
     ("العربية", "ar_YE", ""),
     ("CATALÀ", "ca_ES", ""),

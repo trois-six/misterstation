@@ -69,7 +69,7 @@ use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::http_req::{HttpReq, Status as HttpStatus};
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale::{self, tr};
+use crate::core::locale::tr;
 use crate::core::math::{Transform, Vec2i};
 use crate::core::renderer;
 use crate::core::resources::font::{
@@ -879,9 +879,10 @@ impl ScraperSearchComponent {
                 .as_ref()
                 .expect("returnResult without a search");
             let handle = resolve_meta_data_assets(&result, last_search);
-            self.set_busy_text(&locale::fmt(
-                tr("DOWNLOADING {}"),
-                &[&string_util::to_upper(handle.get_current_item())],
+            self.set_busy_text(&format!(
+                "{} {}",
+                tr("DOWNLOADING"),
+                string_util::to_upper(handle.get_current_item())
             ));
             self.md_resolve_handle = Some(handle);
             return;
@@ -1214,9 +1215,10 @@ impl GuiComponent for ScraperSearchComponent {
                 self.set_busy_text(tr("WORKING..."));
             }
         } else if let Some(handle) = &self.md_resolve_handle {
-            let item = locale::fmt(
-                tr("DOWNLOADING {}"),
-                &[&string_util::to_upper(handle.get_current_item())],
+            let item = format!(
+                "{} {}",
+                tr("DOWNLOADING"),
+                string_util::to_upper(handle.get_current_item())
             );
             self.set_busy_text(&item);
         }

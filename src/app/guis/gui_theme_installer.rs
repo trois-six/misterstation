@@ -336,9 +336,10 @@ pub fn open() {
                     // Batocera shows an empty list without a word
                     Err(e) => {
                         log::error!("GuiThemeInstaller: cannot get the theme list: {e}");
-                        window::push_gui(gui_component::make(GuiMsgBox::new(&locale::fmt(
-                            tr("AN ERROR OCCURRED: {}"),
-                            &[&e.to_uppercase()],
+                        window::push_gui(gui_component::make(GuiMsgBox::new(&format!(
+                            "{}: {}",
+                            tr("AN ERROR OCCURRED"),
+                            e.to_uppercase()
                         ))));
                     }
                 }

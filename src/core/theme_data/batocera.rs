@@ -106,6 +106,10 @@ impl Scope for ThemeScope<'_> {
         self.0.bext().env.tr(text)
     }
 
+    fn translate_plural(&self, singular: &str, plural: &str, n: u64) -> String {
+        self.0.bext().env.tr_plural(singular, plural, n)
+    }
+
     fn clock_mode_12(&self) -> bool {
         self.0.bext().env.clock_mode_12
     }

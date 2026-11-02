@@ -45,7 +45,7 @@ use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBa
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale::{self, n_, tr};
+use crate::core::locale::{n_, tr};
 use crate::core::renderer;
 use crate::core::utils::{file_system_util, time_util};
 use crate::core::{settings, window};
@@ -320,9 +320,10 @@ fn select_by_media(
     let mut selected = Vec::new();
     for (i, media) in checks.iter().enumerate() {
         if i % 256 == 0 && !checks.is_empty() {
-            handler.set_text(&locale::fmt(
-                tr("PLEASE WAIT {}%"),
-                &[&(i * 100 / checks.len())],
+            handler.set_text(&format!(
+                "{} {}%",
+                tr("PLEASE WAIT"),
+                i * 100 / checks.len()
             ));
         }
         let get = |key: &str| {

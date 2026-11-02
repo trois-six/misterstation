@@ -29,7 +29,7 @@ use crate::core::audio_manager;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component::{self, GuiComponent};
-use crate::core::locale::{self, tr};
+use crate::core::locale::tr;
 use crate::core::paths;
 use crate::core::renderer;
 use crate::core::settings;
@@ -290,7 +290,7 @@ pub fn add_quick_access_rows(s: &mut GuiSettings, close: Rc<dyn Fn()>) {
     let skip_close = close.clone();
     s.add_with_description(
         tr("SKIP TO THE NEXT SONG"),
-        &locale::fmt(tr("NOW PLAYING: {}"), &[&song_name]),
+        &format!("{}: {song_name}", tr("NOW PLAYING")),
         None,
         Some(Rc::new(move || {
             audio_manager::play_random_music(false);

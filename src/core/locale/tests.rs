@@ -233,3 +233,69 @@ fn set_language_loads_the_bundled_catalog_once() {
     assert_eq!(current_language(), None);
     set_language("en_US");
 }
+
+#[test]
+fn the_bundled_catalogs_load_through_the_language_setting() {
+    let _lock = crate::core::test_lock::lock();
+    assert!(set_language("de_DE"));
+    assert_eq!(current_language(), Some("de_DE"));
+    assert_eq!(tr("back"), "ZURÜCK");
+    assert_eq!(tr("UI SETTINGS"), "BENUTZEROBERFLÄCHE EINSTELLUNGEN");
+    assert_eq!(
+        fmt(
+            ngettext("{} GAME AVAILABLE", "{} GAMES AVAILABLE", 3),
+            &[&3]
+        ),
+        "3 SPIELE"
+    );
+    assert_eq!(date_format(), "%d.%m.%Y");
+    assert!(!is_rtl());
+    // the short form of a language finds its catalog too
+    assert!(set_language("he_IL"));
+    assert!(is_rtl());
+    assert!(!set_language("en_US"));
+    assert_eq!(tr("back"), "back");
+    assert!(!is_rtl());
+}
+
+/// The `{}` placeholders of a template.
+fn placeholders(s: &str) -> usize {
+    s.replace("{{", "").replace("}}", "").matches('{').count()
+}
+
+#[test]
+fn every_bundled_catalog_is_complete_and_consistent() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/locale");
+    let mut languages = 0;
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path().join(CATALOG_FILE);
+        if !path.exists() {
+            continue;
+        }
+        languages += 1;
+        let text = std::fs::read_to_string(&path).unwrap();
+        let c = Catalog::parse("xx", &text);
+        assert!(c.len() > 50, "{}: {} messages", path.display(), c.len());
+        assert!(c.rule.is_some(), "{}: no plural rule", path.display());
+        for (id, s) in &c.singular {
+            if id.contains("{}") {
+                assert_eq!(
+                    placeholders(id),
+                    placeholders(s),
+                    "{}: {id:?}",
+                    path.display()
+                );
+            }
+        }
+        for (id, &(start, count)) in &c.plural {
+            for form in &c.forms[start as usize..(start + count) as usize] {
+                assert!(
+                    placeholders(form) <= placeholders(id),
+                    "{}: {id:?}",
+                    path.display()
+                );
+            }
+        }
+    }
+    assert_eq!(languages, 35);
+}

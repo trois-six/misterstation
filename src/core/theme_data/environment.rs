@@ -200,11 +200,19 @@ impl ThemeEnvironment {
         }
     }
 
-    /// `_()`.
+    /// `_()`: the UI catalog (feature T2) unless a translator is set.
     pub fn tr(&self, text: &str) -> String {
         match &self.translate {
             Some(t) => t(text),
-            None => text.to_owned(),
+            None => crate::core::locale::tr(text).to_owned(),
+        }
+    }
+
+    /// `ngettext`.
+    pub fn tr_plural(&self, singular: &str, plural: &str, n: u64) -> String {
+        match &self.translate {
+            Some(t) => t(if n == 1 { singular } else { plural }),
+            None => crate::core::locale::ngettext(singular, plural, n).to_owned(),
         }
     }
 }

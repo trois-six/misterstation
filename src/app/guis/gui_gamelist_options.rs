@@ -61,7 +61,7 @@ use crate::core::guis::gui_text_edit_popup::{GuiTextEditPopup, OkCallback};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale::tr;
+use crate::core::locale::{self, tr};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_medium};
 use crate::core::settings;
@@ -799,9 +799,10 @@ impl GuiGamelistOptions {
         if full && ext::is_editing() {
             let s = state.clone();
             entry(
-                &(tr("FINISH EDITING '").to_owned()
-                    + &string_util::to_upper(&ext::get_editing_collection())
-                    + tr("' COLLECTION")),
+                &locale::fmt(
+                    tr("FINISH EDITING '{}' COLLECTION"),
+                    &[&string_util::to_upper(&ext::get_editing_collection())],
+                ),
                 false,
                 Rc::new(move || s.exit_edit_mode()),
             );

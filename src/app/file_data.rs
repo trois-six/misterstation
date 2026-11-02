@@ -1264,8 +1264,8 @@ impl FileData {
             let message = get_message_from_exit_code(exit_code, LAUNCH_TEMP_DIR);
             window::push_gui(gui_component::make(
                 crate::core::guis::gui_msg_box::GuiMsgBox::new(&locale::fmt(
-                    tr("AN ERROR OCCURRED:\n{}"),
-                    &[&message],
+                    "{}:\n{}",
+                    &[&tr("AN ERROR OCCURRED"), &message],
                 )),
             ));
         }
@@ -1650,7 +1650,7 @@ fn get_message_from_exit_code(exit_code: i32, temp_dir: &str) -> String {
         _ => {}
     }
     // Batocera bug fixed: "UKNOWN"
-    locale::fmt(tr("UNKNOWN ERROR : {}"), &[&exit_code])
+    format!("{} : {exit_code}", tr("UNKNOWN ERROR"))
 }
 
 /// The MiSTer replacement of `runSystemCommand(command)` (docs/MISTER.md):
