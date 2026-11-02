@@ -1024,6 +1024,8 @@ mod tests {
     #[cfg(target_env = "gnu")]
     #[test]
     fn strftime_matches_the_c_library() {
+        // a concurrent tzset (time zone tests) would change %Z/%z
+        let _lock = crate::core::test_lock::lock();
         fn theirs(format: &str, tm: &libc::tm) -> String {
             let c = std::ffi::CString::new(format).unwrap();
             let mut buf = [0u8; 256];

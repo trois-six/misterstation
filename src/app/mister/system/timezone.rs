@@ -349,6 +349,8 @@ mod tests {
     #[cfg(not(target_env = "musl"))]
     #[test]
     fn reload_is_harmless_on_the_host() {
+        // tzset changes the C library's zone under the strftime tests
+        let _lock = crate::core::test_lock::lock();
         let before = std::env::var_os("TZ");
         reload_local_time();
         assert_eq!(std::env::var_os("TZ"), before);
