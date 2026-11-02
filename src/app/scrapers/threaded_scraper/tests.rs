@@ -1,0 +1,223 @@
+use std::time::{Duration, Instant};
+
+use super::*;
+use crate::app::guis::test_util::{self, Fixture};
+use crate::app::platform_id::PlatformId;
+use crate::app::scrapers::scraper::test_util::{TestRoute, TestServer};
+use crate::app::scrapers::screen_scraper::test_api_url;
+use crate::core::settings;
+
+/// Runs the UI thread's posted functions until the run ends.
+fn wait_for_run_end() {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        if let Some(mut posted) = window::take_posted() {
+            window::process_posted_functions(&mut posted);
+        }
+        let ui_done = UI_RUNS.with(|r| r.borrow().is_empty());
+        if !is_running() && ui_done {
+            return;
+        }
+        assert!(Instant::now() < deadline, "the run did not end");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+fn game_xml(base: &str) -> String {
+    format!(
+        r#"<Data><jeu id="7">
+          <noms><nom region="us">Super Zelda</nom></noms>
+          <synopsis><synopsis langue="en">A quest.</synopsis></synopsis>
+          <medias><media type="box-2D" region="us" format="png">{base}/box.png</media></medias>
+        </jeu></Data>"#
+    )
+}
+
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let img = image::DynamicImage::ImageRgba8(image::RgbaImage::new(width, height));
+    let mut out = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut out, image::ImageFormat::Png).unwrap();
+    out.into_inner()
+}
+
+fn searches(games: &[FileDataRef]) -> Vec<ScrapeSearch> {
+    games
+        .iter()
+        .map(|g| ScrapeSearch {
+            params: ScraperSearchParams {
+                system: g.get_system(),
+                game: g.clone(),
+                name_override: String::new(),
+            },
+            overwrite_medias: true,
+        })
+        .collect()
+}
+
+/// The text of the message box on top, if any.
+fn top_msg() -> Option<String> {
+    let top = window::peek_gui()?;
+    let top = top.borrow();
+    let msg = top.as_any().downcast_ref::<GuiMsgBox>()?;
+    Some(msg.msg().borrow().text().to_owned())
+}
+
+#[test]
+fn background_scraping_imports_the_first_results() {
+    let fx = Fixture::new();
+    settings::set_string("ScrapperImageSrc", "box-2D");
+    settings::set_string("ScrapperThumbSrc", "");
+    settings::set_string("ScrapperLogoSrc", "");
+    let system = fx.system(
+        "nes",
+        &[PlatformId::NintendoEntertainmentSystem],
+        &["Zelda.nes", "Unknown.nes"],
+    );
+    let zelda = test_util::child(system.get_root_folder(), "Zelda");
+    let unknown = test_util::child(system.get_root_folder(), "Unknown");
+    unknown.metadata.borrow_mut().set("name", "Mine");
+
+    let server = TestServer::start_with(vec![
+        TestRoute::ok("/box.png", png(8, 4)),
+        TestRoute::ok("/api2/jeuInfos.php?", game_xml("{base}")).times(1),
+    ]);
+    test_api_url::set(Some(format!("{}/api2", server.base)));
+
+    assert!(!is_running());
+    start(searches(&[zelda.clone(), unknown.clone()]));
+    assert!(is_running());
+    // a second start is ignored
+    start(searches(&[zelda.clone()]));
+    wait_for_run_end();
+    test_api_url::set(None);
+
+    let md = zelda.metadata.borrow();
+    assert_eq!(md.get("name"), "Super Zelda");
+    assert_eq!(md.get("desc"), "A quest.");
+    let image = format!("{}/nes/images/Zelda-image.png", fx.roms);
+    assert_eq!(md.get("image"), image);
+    assert!(std::path::Path::new(&image).exists());
+    assert!(md.get_scrape_date("ScreenScraper").is_some());
+    drop(md);
+
+    // not found: only the scrape date
+    let md = unknown.metadata.borrow();
+    assert_eq!(md.get("name"), "Mine");
+    assert!(md.get_scrape_date("ScreenScraper").is_some());
+    drop(md);
+
+    // the searches went one at a time (one thread without an account)
+    let requests = server.requests();
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|r| r.starts_with("/api2/jeuInfos.php"))
+            .count(),
+        2
+    );
+    assert!(!requests.iter().any(|r| r.contains("ssuserInfos")));
+}
+
+#[test]
+fn fatal_errors_stop_the_run() {
+    let fx = Fixture::new();
+    let system = fx.system(
+        "nes",
+        &[PlatformId::NintendoEntertainmentSystem],
+        &["A.nes", "B.nes", "C.nes"],
+    );
+    let games = system.get_root_folder().get_children().clone();
+    let server = TestServer::start_with(vec![
+        TestRoute::ok("/api2/jeuInfos.php", "Erreur de login").status(403),
+    ]);
+    test_api_url::set(Some(format!("{}/api2", server.base)));
+    start(searches(&games));
+    wait_for_run_end();
+    test_api_url::set(None);
+    assert_eq!(top_msg().unwrap(), "SCRAPE FAILED : Erreur de login");
+    // the run stopped at the first game
+    assert_eq!(server.requests().len(), 1);
+    for game in &games {
+        assert!(
+            game.metadata
+                .borrow()
+                .get_scrape_date("ScreenScraper")
+                .is_none()
+        );
+    }
+}
+
+#[test]
+fn other_errors_skip_the_game_and_stop_ends_the_run() {
+    let fx = Fixture::new();
+    let system = fx.system(
+        "nes",
+        &[PlatformId::NintendoEntertainmentSystem],
+        &["A.nes", "B.nes"],
+    );
+    let games = system.get_root_folder().get_children().clone();
+    let server = TestServer::start_with(vec![
+        TestRoute::ok("/api2/jeuInfos.php", "busy").status(500),
+    ]);
+    test_api_url::set(Some(format!("{}/api2", server.base)));
+    start(searches(&games));
+    wait_for_run_end();
+    assert!(top_msg().is_none());
+    assert_eq!(server.requests().len(), 2);
+
+    // stop: the workers end before their next game
+    start(searches(&games));
+    stop();
+    wait_for_run_end();
+    assert!(server.requests().len() <= 3);
+    test_api_url::set(None);
+    // nothing to stop
+    stop();
+}
+
+#[test]
+fn applying_a_result() {
+    let fx = Fixture::new();
+    let system = fx.system(
+        "nes",
+        &[PlatformId::NintendoEntertainmentSystem],
+        &["Metroid.nes"],
+    );
+    let game = test_util::child(system.get_root_folder(), "Metroid");
+    game.metadata.borrow_mut().set("favorite", "true");
+
+    let mut result = ScraperSearchResult::with_scraper("TheGamesDB");
+    result.mdl.set("name", "Metroid (Scraped)");
+    result.mdl.set("rating", "-1");
+    apply_scraped_result(
+        &game,
+        "ScreenScraper",
+        Some(&result),
+        Some("abc".to_owned()),
+    );
+    let md = game.metadata.borrow();
+    assert_eq!(md.get("name"), "Metroid (Scraped)");
+    assert_eq!(md.get("favorite"), "true");
+    assert_eq!(md.get("md5"), "abc");
+    // the date of the engine that gave the result
+    assert!(md.get_scrape_date("TheGamesDB").is_some());
+    assert!(md.get_scrape_date("ScreenScraper").is_none());
+    drop(md);
+
+    // a result without name: the date only
+    let empty = ScraperSearchResult::new();
+    apply_scraped_result(&game, "ScreenScraper", Some(&empty), None);
+    assert_eq!(game.metadata.borrow().get("name"), "Metroid (Scraped)");
+    assert!(
+        game.metadata
+            .borrow()
+            .get_scrape_date("ScreenScraper")
+            .is_some()
+    );
+
+    assert!(is_fatal_error(Some(403)));
+    assert!(is_fatal_error(Some(430)));
+    assert!(is_fatal_error(Some(DISK_ERROR)));
+    assert!(!is_fatal_error(Some(500)));
+    assert!(!is_fatal_error(None));
+}
