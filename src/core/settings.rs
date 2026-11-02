@@ -881,7 +881,7 @@ fn with<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
 fn with_mut<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
     with(|s| {
         let r = f(s);
-        GENERATION.fetch_add(1, Ordering::Relaxed);
+        bump_generation();
         r
     })
 }
@@ -907,6 +907,15 @@ fn with_mut<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
 /// at least the bumped value (coherence of the atomic), so `Relaxed`
 /// suffices.
 static GENERATION: AtomicU32 = AtomicU32::new(1);
+
+/// Invalidates every thread's cache (called under the instance lock).
+/// Skips 0 when the counter wraps (after 2^32 changes), which would make
+/// the empty entries current.
+fn bump_generation() {
+    if GENERATION.fetch_add(1, Ordering::Relaxed) == u32::MAX {
+        GENERATION.fetch_add(1, Ordering::Relaxed);
+    }
+}
 
 /// Cache entries per thread (a power of two), probed `CACHE_WAYS` at a
 /// time from the key's slot: 32 x 48 bytes of thread-local storage.
@@ -1125,7 +1134,7 @@ pub fn reset() {
     test_lock::assert_held("settings::reset");
     let mut instance = INSTANCE.lock().unwrap_or_else(PoisonError::into_inner);
     *instance = None;
-    GENERATION.fetch_add(1, Ordering::Relaxed);
+    bump_generation();
 }
 
 /// `loadFile`: merges `es_settings.cfg` into the current values.
@@ -1252,7 +1261,7 @@ pub(crate) fn test_state() -> TestState {
 pub(crate) fn restore_test_state(state: TestState) {
     let mut instance = INSTANCE.lock().unwrap_or_else(PoisonError::into_inner);
     *instance = state;
-    GENERATION.fetch_add(1, Ordering::Relaxed);
+    bump_generation();
 }
 
 #[cfg(test)]
@@ -1799,6 +1808,23 @@ mod tests {
         assert_eq!(get_string(long), "v");
         reset();
         assert_eq!(get_string("ScreenSaverBehavior"), "dim");
+    }
+
+    /// The generation skips 0 when it wraps: an empty entry never reads as
+    /// a cached value.
+    #[test]
+    fn generation_skips_zero_when_it_wraps() {
+        let _home = file_system_util::test_home_lock();
+        let _dir = fresh_instance();
+        GENERATION.store(u32::MAX, Ordering::Relaxed);
+        set_bool("MiSTerStationTest.wrap", true);
+        assert_eq!(GENERATION.load(Ordering::Relaxed), 1);
+        assert!(get_bool("MiSTerStationTest.wrap"));
+        // "" against the empty entries (generation 0, empty key)
+        assert!(!get_bool(""));
+        assert_eq!(with(|s| s.bool_map.get("").copied()), Some(false));
+        set_bool("", true);
+        assert!(get_bool(""));
     }
 
     /// The home slot spreads ES's per-frame keys.
