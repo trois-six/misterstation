@@ -1032,6 +1032,12 @@ impl ViewController {
             return;
         }
 
+        // Batocera's image viewer system: its items open in the viewers
+        if game.get_source_file_data().get_system().is_image_viewer() {
+            crate::app::guis::gui_image_viewer::open_item(game);
+            return;
+        }
+
         // MiSTer: a system update replaced Main_MiSTer; no core may load
         // until the system restarts
         if mister::launcher::reboot_pending() && game.get_source_file_data().is_mister_launch() {
@@ -2790,6 +2796,51 @@ mod tests {
         assert!(vc.is_input_locked());
         deinit();
         window::close_splash_screen();
+        unload_systems();
+    }
+
+    #[test]
+    fn image_viewer_items_open_instead_of_launching() {
+        use crate::app::guis::gui_image_viewer::GuiImageViewer;
+
+        let env = setup();
+        let pics = format!("{}/pics", env.roms);
+        std::fs::create_dir_all(&pics).unwrap();
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([0, 0, 0, 255]))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        std::fs::write(format!("{pics}/a.png"), png.into_inner()).unwrap();
+        env.write("imageviewer/a.nes", "");
+        env.write(
+            "imageviewer/gamelist.xml",
+            &format!(
+                "<gameList><game><path>./a.nes</path><image>{pics}/a.png</image></game></gameList>"
+            ),
+        );
+        let systems = load_systems(&env, &[("imageviewer", "")]);
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        let log = Log::default();
+        fake_views(&vc, &systems, &log);
+        vc.go_to_system_view(&systems[0]);
+        vc.go_to_game_list(&systems[0]);
+        vc.update(1);
+        log.borrow_mut().clear();
+
+        // the picture opens in the viewer: no launch, the view stays
+        let game = systems[0].get_root_folder().get_children()[0].clone();
+        let stack = window::get_gui_stack_size();
+        vc.launch(&game, Vec3::new(640.0, 360.0, 0.0));
+        assert!(!vc.is_input_locked());
+        assert!(log.borrow().is_empty());
+        assert_eq!(window::get_gui_stack_size(), stack + 1);
+        let top = window::peek_gui().unwrap();
+        assert!(top.borrow().as_any().is::<GuiImageViewer>());
+        window::remove_gui(top.borrow().id());
+        window::flush_deferred();
+        deinit();
         unload_systems();
     }
 
