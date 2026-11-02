@@ -1638,6 +1638,7 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     menu_stubs::input_options_rows(s, flags);
     menu_stubs::screensaver_video_rows(s, flags);
     menu_stubs::save_states_rows(s, flags);
+    menu_stubs::accessibility_rows(s, flags);
 
     s.add_group(tr("OPTIMIZATIONS"));
 

@@ -57,6 +57,7 @@ use crate::core::power_saver;
 use crate::core::renderer;
 use crate::core::settings;
 use crate::core::system_conf;
+use crate::core::text_to_speech;
 use crate::core::theme_data::{self, ThemeEnvironment, environment};
 use crate::core::utils::file_system_util;
 use crate::core::video;
@@ -1773,6 +1774,12 @@ pub fn run(argv: &[String]) -> i32 {
         input_manager::init(events);
     }
 
+    // Batocera (T1): the screen reader, when `TTS` is on (one settings
+    // read otherwise)
+    if settings::get_bool("TTS") && !text_to_speech::enable(true, false) {
+        log::warn!("TTS: the screen reader is on but cannot start");
+    }
+
     //choose which GUI to open depending on if an input configuration already exists
     if error_msg.is_none() {
         if file_system_util::exists(&input_manager::get_config_path())
@@ -1803,6 +1810,7 @@ pub fn run(argv: &[String]) -> i32 {
     main_loop(&mut EsLoop::new(platform_state.clone()));
 
     crate::app::services::stop();
+    text_to_speech::shutdown();
 
     while let Some(top) = window::peek_gui_id() {
         if Some(top) == view_controller_id {

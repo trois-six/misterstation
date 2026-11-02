@@ -179,6 +179,50 @@ fn live_volume_slider_is_persisted() {
 }
 
 #[test]
+fn screen_reader_switch_in_other_settings() {
+    use crate::core::text_to_speech::{self as tts, test_support};
+    let env = Env::new();
+    set_defaults();
+    test_support::finish();
+    open_other_settings();
+    go_to(&env, "SCREEN READER (TEXT TO SPEECH)");
+    env.press(KEY_A);
+    env.press(KEY_B);
+    assert!(tts::is_enabled());
+    assert!(settings::get_bool("TTS"));
+    assert!(env.settings_file().contains("name=\"TTS\""));
+    assert_eq!(test_support::take_texts(), ["SCREEN READER ENABLED"]);
+
+    // the switch shows the reader's state; off again
+    open_other_settings();
+    go_to(&env, "SCREEN READER (TEXT TO SPEECH)");
+    test_support::take_texts();
+    env.press(KEY_A);
+    env.press(KEY_B);
+    assert!(!tts::is_enabled());
+    assert!(!settings::get_bool("TTS"));
+
+    // without espeak: a message says what to install, TTS stays off
+    test_support::uninstall();
+    open_other_settings();
+    go_to(&env, "SCREEN READER (TEXT TO SPEECH)");
+    env.press(KEY_A);
+    env.press(KEY_B);
+    assert!(!tts::is_enabled());
+    assert!(!settings::get_bool("TTS"));
+    let top = window::peek_gui().expect("message box");
+    assert!(
+        top.borrow()
+            .as_any()
+            .is::<crate::core::guis::gui_msg_box::GuiMsgBox>()
+    );
+    window::remove_gui(top.borrow().id());
+    window::flush_deferred();
+    test_support::finish();
+    cleanup();
+}
+
+#[test]
 fn reboot_and_reload_flags_act_when_the_menu_closes() {
     let env = Env::new();
     set_defaults();

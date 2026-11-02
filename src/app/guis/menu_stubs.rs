@@ -268,6 +268,25 @@ pub fn save_states_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     crate::app::save_states::add_menu_rows(s);
 }
 
+/// OTHER SETTINGS, user interface: SCREEN READER (TEXT TO SPEECH)
+/// (accessibility, wave 4e; Batocera's SYSTEM SETTINGS row). Shown even
+/// without espeak, which is only looked for when the reader is turned on
+/// (a message then says what to install); Batocera hides the row when its
+/// build has no speech library.
+pub fn accessibility_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
+    use crate::core::components::switch_component::SwitchComponent;
+    use crate::core::{gui_component, text_to_speech};
+    let tts = gui_component::make(SwitchComponent::new(false));
+    tts.borrow_mut().set_state(text_to_speech::is_enabled());
+    s.add_with_label(tr("SCREEN READER (TEXT TO SPEECH)"), tts.clone());
+    s.add_save_func(move || {
+        let state = tts.borrow().get_state();
+        if text_to_speech::is_enabled() != state {
+            text_to_speech::set_from_user(state);
+        }
+    });
+}
+
 // ---------------------------------------------------------------------------
 // QUICK ACCESS menu (SELECT on the system view)
 // ---------------------------------------------------------------------------
