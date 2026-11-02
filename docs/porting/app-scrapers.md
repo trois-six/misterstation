@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
-title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine)
-description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with the ES bugs fixed, the preserved quirks and deliberate differences.
-tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml]
+title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background scraper)
+description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
+tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -17,6 +17,15 @@ sources:
   - { id: rapidjson, resource: https://github.com/Tencent/rapidjson/blob/v1.1.0/include/rapidjson/reader.h, title: RapidJSON 1.1.0 reader.h }
   - { id: pugixml, resource: https://github.com/zeux/pugixml/blob/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38/src/pugixml.cpp, title: pugixml.cpp (v1.15, ES's submodule) }
   - { id: core-utils, resource: /porting/core-utils.md, title: Core utilities porting notes }
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: bat-scraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/Scraper.cpp, title: "Batocera Scraper.cpp" }
+  - { id: bat-screenscraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera ScreenScraper.cpp" }
+  - { id: bat-gamesdb, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/GamesDBJSONScraper.cpp, title: "Batocera GamesDBJSONScraper.cpp" }
+  - { id: bat-threaded, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ThreadedScraper.cpp, title: "Batocera ThreadedScraper.cpp" }
+  - { id: bat-start, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiScraperStart.cpp, title: "Batocera GuiScraperStart.cpp" }
+  - { id: bat-search, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/components/ScraperSearchComponent.cpp, title: "Batocera ScraperSearchComponent.cpp" }
+  - { id: bat-metadata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/MetaData.cpp, title: "Batocera MetaData.cpp" }
   - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
 ---
 
@@ -39,6 +48,8 @@ through `core::http_req::HttpReq` and the handles implement
 | `scrapers/ScreenScraper.{h,cpp}`[^es-screenscraper][^es-screenscraper-h] | `src/app/scrapers/screen_scraper.rs` |
 | `ScraperCmdLine.{h,cpp}`[^es-cmdline] | `src/app/scraper_cmd_line.rs` |
 | RapidJSON (library) | `src/app/scrapers/rapid_json.rs` (new) |
+| Batocera `scrapers/ThreadedScraper.{h,cpp}`[^bat-threaded] | `src/app/scrapers/threaded_scraper.rs` (new) |
+| Batocera `MetaDataList::importScrappedMetadata`[^bat-metadata] | `MetaDataList::import_scraped_metadata` (`src/app/meta_data.rs`) |
 
 ## API for the GUIs
 
@@ -48,7 +59,7 @@ What `ScraperSearchComponent`, `GuiGameScraper`, `GuiScraperMulti`,
 | ES | Rust |
 |---|---|
 | `ScraperSearchParams { system, game, nameOverride }` | `ScraperSearchParams { system: SystemDataRef, game: FileDataRef, name_override: String }` (`Clone`) |
-| `ScraperSearchResult { mdl, imageUrl, thumbnailUrl, imageType }` | same fields in snake_case, `ScraperSearchResult::new()` (game metadata) |
+| `ScraperSearchResult { mdl, imageUrl, thumbnailUrl, imageType }` | same fields in snake_case, `ScraperSearchResult::new()` (game metadata); Batocera's `scraper` and `urls` (the other media by metadata key: `set_url`, `media_url`, `has_media`) |
 | `MAX_SCRAPER_RESULTS` | `MAX_SCRAPER_RESULTS` |
 | `startScraperSearch(params)` | `start_scraper_search(&params) -> Box<ScraperSearchHandle>` |
 | `handle->status()`, `getStatusString()` | `AsyncHandle::status()` / `get_status_string()` |
@@ -57,8 +68,10 @@ What `ScraperSearchComponent`, `GuiGameScraper`, `GuiScraperMulti`,
 | `isValidConfiguredScraper()` | `is_valid_configured_scraper()` |
 | `resolveMetaDataAssets(result, search)` | `resolve_meta_data_assets(&result, &search) -> Box<MDResolveHandle>`, then `status()` and `get_result()` |
 | `downloadImageAsync(url, saveAs)` | `download_image_async(url, save_as) -> Box<ImageDownloadHandle>` |
-| `getSaveAsPath(params, suffix, ext)` | `get_save_as_path(&params, suffix, ext)` |
-| `resizeImage(path, w, h)` | `resize_image(path, w, h)`; the size computation alone is `resize_dimensions` |
+| `getSaveAsPath(params, suffix, ext)` | Batocera's `get_save_as_path(&query, &MediaKind, ext)` |
+| `resizeImage(path, w, h)` | `resize_image(path, w, h)`, `resize_image_data(bytes, name, w, h)` (from memory); the size computation alone is `resize_dimensions` |
+| Batocera `Scraper::getScraper(name)`, `isSupportedPlatform`, `isMediaSupported`, `hasMissingMedia`, `hasAnyMedia`, `search`, `getThreadCount` | `Scraper::get(name)` (`""`: the configured one), methods of the same names (`wanted_media` lists the media the settings ask for) |
+| Batocera `ThreadedScraper::start/stop/isRunning` | `threaded_scraper::{start, stop, is_running}` |
 | `run_scraper_cmdline()` | `scraper_cmd_line::run_scraper_cmdline()` (and `run_scraper_cmdline_io(input, output, install_signal_handler)`) |
 
 The thumbnail shown while browsing results is not part of this layer: ES's
@@ -87,10 +100,9 @@ progress.
 
 ## Behavior kept from ES
 
-* Requests start when they are created (`HttpReq` constructor); a search
-  runs its requests one after the other through `update()`; the first
-  error empties the queue and becomes the search's error (shown by
-  `ScraperSearchComponent`, see "ES bugs fixed").
+* A search runs its requests one after the other through `update()`;
+  the first error empties the queue and becomes the search's error
+  (shown by `ScraperSearchComponent`, see "ES bugs fixed").
 * TheGamesDB: URL `https://api.thegamesdb.net/v1/Games/ByGameName` (or
   `ByGameID` for a name override `id:<n>`), ES's API key and field list,
   `&filter%5Bplatform%5D=` with the mapped platforms (table copied
@@ -110,13 +122,10 @@ progress.
   `&nbsp;` replaced by spaces; rating `note / 20` printed like
   `std::stringstream << float` when `ScrapeRatings` is on; image type from
   the media's `format`; thumbnail `imageUrl + "&maxheight=250"`.
-* Media: `~/.emulationstation/downloaded_images/<system>/<rom stem>-image<ext>`,
-  the extension from `imageType`, else from the URL's last dot; resized to
-  `ScraperResizeWidth` x `ScraperResizeHeight` with ES's `float`
-  arithmetic and `(int)` truncation (0 keeps the aspect ratio, images are
-  always rescaled, upscaling included), saved in the format it was read
-  in. The download goes through `<stem>.tmp<ext>` next to the image (see
-  "ES bugs fixed").
+* Media sizes: `ScraperResizeWidth` x `ScraperResizeHeight` with ES's
+  `float` arithmetic and `(int)` truncation (0 keeps the aspect ratio),
+  saved in the format the picture was read in. Where they are saved and
+  which ones: see "Batocera's scraper core".
 * ScraperCmdLine: the same prompts, answers and output, then
   `ACTUALLY THIS IS STILL TODO` (ES's scraping block is commented out; the
   comment is kept). `std::cin` rules are reproduced by `Cin`.
@@ -131,7 +140,7 @@ documented deviations. Items A1 and A9 of the Batocera study[^batocera].
 | `ImageDownloadHandle::update` (`Scraper.cpp:220-242`[^es-scraper]) | the image is truncated before the response is checked: an error page, a `NOMEDIA` text, an empty body or a short write destroys an image `gamelist.xml` still references, or leaves a corrupt orphan | written and resized in `<stem>.tmp<ext>` (extension last, the type detection falls back on it), synced, renamed over the image on success, removed on failure; a successful download gives ES's file |
 | same, `stream.bad()` after opening | a failed open only sets failbit, so "Failed to open image path to write. Permission error? Disk full?" is never reported (the resize fails with another message, or a 0 x 0 target "succeeds" without a file) | the open failure is reported with that message |
 | `ScraperSearchHandle::update` (`Scraper.cpp:60`[^es-scraper]) | only `ASYNC_DONE` returns early; `ScraperSearchComponent::update` calls `status()` twice, so a failed search turns done: network, quota and credential errors show as "NO GAMES FOUND" | `ASYNC_ERROR` returns early too: `onSearchError` shows the error (RETRY / SKIP / CANCEL) |
-| `ScreenScraperRequest::process` (`ScreenScraper.cpp:183-200`[^es-screenscraper]) | ScreenScraper answers an unknown game with a 404 and plain text, parsed as XML: "Error parsing XML", and the error empties the queue, so the other platforms are never tried | a 404 (`HttpReq::get_response_code`) is a request done without result |
+| `ScreenScraperRequest::process` (`ScreenScraper.cpp:183-200`[^es-screenscraper]) | ScreenScraper answers an unknown game with a 404 and plain text, parsed as XML: "Error parsing XML", and the error empties the queue, so the other platforms are never tried | a 404 is a request done without result (Batocera) |
 | `processGame` boxart (`GamesDBJSONScraper.cpp:341-347`[^es-gamesdb]) | an empty boxart list gives `base_url + "/"` image URLs, whose download fails and blocks accepting the result | no image URL |
 | `writeResource` (`GamesDBJSONScraperResources.cpp:147`[^es-gamesdb-res]) | written in place: an interrupted write leaves a resource that fails to load | `write_file_atomic` |
 | ScraperCmdLine filter and platform loops (`ScraperCmdLine.cpp:50-52, 94-113`[^es-cmdline]) | a closed terminal after an invalid filter number or a platform name loops forever (the failed stream keeps the old value) | a failed stream ends the question |
@@ -142,16 +151,115 @@ documented deviations. Items A1 and A9 of the Batocera study[^batocera].
 |---|---|
 | ScreenScraper: `path` is not reset between platforms, the second request carries `&systemeid=A&systemeid=B` (the server takes the last one) | `screenscraper_generate_scraper_requests` |
 | ScreenScraper: every platform without id adds one request without `systemeid`; no platform at all gives no request (search done, no result) | same |
-| ScreenScraper answers other errors (quota, credentials, closed API) with plain text too: the search fails with `ScreenScraperRequest - Error parsing XML.\nNo document element found`, now shown to the user | `ScreenScraperRequest::process` |
 | ScreenScraper: a missing `joueurs` sets players to `""` | `process_game` |
 | TheGamesDB: `&filter%5Bplatform%5D=` is added even when no platform maps | `thegamesdb_generate_json_scraper_requests` |
 | TheGamesDB: a non-int id in `developers` / `publishers` / `genres` (or a boxart entry without `side`) drops the whole game | `process_game` |
 | TheGamesDB: the warnings / errors keep their trailing `"\n"` | `process`, `load_resource`, `ensure_resources` |
-| The image extension falls back to the URL's last dot, query included (`.php?gameid=...`) | `MDResolveHandle::new` |
-| A finished `ImageDownloadHandle` writes and resizes again on every further `status()` (unreachable: `MDResolveHandle` drops its handles once done) | `ImageDownloadHandle::update` |
-| An HTTP error page is a successful download; with `ScraperResizeWidth` = `ScraperResizeHeight` = 0 nothing validates it | same |
 | FreeImage cannot save a rescaled GIF (palettized images become 24/32 bits, the GIF plugin refuses them): GIF downloads fail | `save_image` |
 | `handle_interrupt_signal` sleeps 50 **seconds** before saving and exiting | `scraper_cmd_line` |
+
+## Batocera's scraper core
+
+Features S1-S4, S10, S11, S15-S23, S27, S28 of the Batocera
+inventory[^features], re-implemented from Batocera's behavior, with
+Batocera's behavior by default and no switch back to ES's[^decisions].
+
+| Item | Behavior |
+|---|---|
+| S1 engine registry | `scraper::SCRAPERS`[^bat-scraper]: ScreenScraper and TheGamesDB (Batocera's order), each a `Scraper` with its media, platforms and thread count. Batocera's other engines (ArcadeDB, HfsDB, IGDB) are separate items; adding one is one entry of the array |
+| S2 media capabilities | `Scraper::is_media_supported` drives the SCRAPER menu rows and the "missing media" filters (`wanted_media`) |
+| S3 first platform with results | `ScraperSearchHandle::update` drops the requests left once one gave results. MiSTerStation: a request starts when it reaches the front of the queue (ES and Batocera start them all at once), so the dropped ones are never sent: fewer requests against the ScreenScraper quota |
+| S4 rate limiting | HTTP 429: retried after 15 s, 5 tries; with `Retry-After`, once after that delay (an HTTP date counts too); 404 is no result. The wait is a deadline checked when the request is updated: never a sleep on the UI thread (a background worker sleeps until the deadline). Other HTTP errors fail the search with the server's text and its status (`error_code`) |
+| S5 (part) account | `ScreenScraperUser` / `ScreenScraperPass` (typed in the SCRAPER menu) sent as `ssid` / `sspassword`; ES's developer credentials kept; `<maxthreads>` of `ssuserInfos.php` gives the background scraper's thread count |
+| S10 media fallbacks | Batocera's rip lists[^bat-screenscraper] (screenshot then title screen, mix v1/v2, 2D then 3D box, wheel then HD wheel, steel, carbon, marquee, normalized video then video...), region order language, region, world, US, Europe, Japan, ScreenScraper, custom, none; PREFERED REGION (`ScraperRegion`) first for media; `#screenscraperserveur#` replaced |
+| S11 TheGamesDB media | screenshot, title screen, clear logo, fan art (large), back box from `/v1/Games/Images`, only when a setting asks for one of them[^bat-gamesdb]. Lean: one request for all the games of the answer (`games_id=1,2,3`; Batocera one per game). Rating `-1` (kept); a result without description nor media is dropped |
+| S15 location | `<system folder>/images/<rom>-<suffix>.<ext>` (`image`, `thumb`, `marquee`, `fanart`, `titleshot`, `map`, `bezel`, `cartridge`, `box`, `boxback`, `wheel`), `videos/`, `manuals/`, `magazines/`; the scanner skips these folders (D30); `gamelist.xml` stores them as `./images/...` as ES does for local art |
+| S16 videos | `ScrapeVideos`; streamed to `<file>.tmp` through the HTTP client's 64 KiB buffer, renamed when complete: never in memory |
+| S17 extra media | fan art, bezel, box back, map, manual, title shot, cartridge switches. Lean: fan art, bezel and box back are shrunk to fit the screen (Batocera keeps them full size: a 1080p fan art is 8 MB of texture); maps are kept (the viewer zooms) |
+| S18-S20 sources | IMAGE SOURCE (`ScrapperImageSrc`), BOX SOURCE (`ScrapperThumbSrc`), LOGO SOURCE (`ScrapperLogoSrc`) |
+| S21 sequential media | `MDResolveHandle` downloads the media one after the other; `get_current_item` / `get_percent`; the manual search's busy text says "DOWNLOADING VIDEO" |
+| S22 Content-Type | the extension of `image/*` / `video/*` answers replaces the expected one (`.jpeg` -> `.jpg`, `svg+xml` -> `.svg`, `quicktime` -> `.mov`) |
+| S23 OVERWRITE MEDIAS | `ScrapeOverWrite` off (or the "missing any media" filter): an existing file (the game's, or the target) is kept, 1-2 cached `stat`s per media |
+| S27, S28 merge | `MetaDataList::import_scraped_metadata`: names and descriptions kept when OVERWRITE NAMES / DESCRIPTIONS are off, the user's flags (favorite, hidden, kid game), tags, region, languages and statistics kept (the scraper's `id` taken), media the result lacks or the ScreenScraper settings exclude kept, a negative rating ignored, `ZZZ(notgame)` hidden; per-engine `<scrap name date>`. The game menu's SCRAPE uses it |
+| S30 (hook) ROM hash | a ScreenScraper search by file name sends `romtype=rom`, the MD5 and the size (`hasher::screen_scraper_rom_query`, on a thread of its own: `ScreenScraperRomRequest`), the MD5 kept in the game's `md5` |
+| B12 | pictures are resized in memory (never read back from the SD card), not enlarged (Batocera), decoded with a 64 MiB limit; ScreenScraper scales them first (`&maxwidth=W` or `&maxheight=H`, both for full-screen media; not maps) |
+
+### Batocera bugs fixed and differences
+
+| Batocera | Here |
+|---|---|
+| Network (I/O) errors are ignored: "no games found" | reported, as ES (manual search: RETRY / SKIP / CANCEL; background: the game is skipped) |
+| A media whose answer is not a picture is saved as is | dropped (no file, no metadata), the other media go on |
+| `importScrappedMetadata` copies `bezel` and `magazine` even when the result has none, clearing the user's | every path key is kept when the result has none |
+| A media URL's extension is taken from the whole URL (query included) | from its path |
+| TheGamesDB box from the `thumb` size | the `large` size (ES's) |
+| The ScreenScraper name, date, genre and language rules (S7, S9) | ES's (US, English): other items |
+| Cookie jar, FastScrap (S33), pad-to-key (S34) | not taken |
+
+## Background scraping (S26)
+
+`threaded_scraper` (Batocera's `ThreadedScraper`[^bat-threaded]): SCRAPE
+NOW scrapes in the background with the configured scraper, first result
+accepted, a progress card ("SCRAPING n/total", the game), then the toast
+"SCRAPING FINISHED. UPDATE GAMELISTS TO APPLY CHANGES.". A 401, 403, 423,
+426, 430, 431 answer or a full disk stops the run ("SCRAPE FAILED : ...");
+other errors skip the game. A game without result gets its scrape date
+only. `menu_stubs::scraper_is_running` / `stop_scraper` answer the menus
+that are disabled while it runs (UPDATE GAMELISTS, collections).
+
+* Threads: none until a run; then as many workers as the account's
+  `<maxthreads>` (one anonymous or with TheGamesDB), at most 8. Each worker
+  blocks on its requests (`ScraperSearchHandle::wait`,
+  `MDResolveHandle::wait`); Batocera's coordinator polls them in a busy
+  loop (a core at 100 %). Results reach the UI thread through
+  `window::UiThread::post` (eventfd wake-up): the games' metadata is only
+  touched there (index updated, metadata merged, languages and regions
+  detected again, recovery journal written).
+* Memory: per worker, its stack, the current answer and media (a picture
+  decoded in memory, at most 64 MiB; videos and manuals stream to disk);
+  on the UI thread, a `ScraperQuery` copy per queued game (a few hundred
+  bytes).
+* ES's modal GuiScraperMulti stays in the code (ES's API) but SCRAPE NOW no
+  longer opens it.
+
+## Scraper screens (S24, S25, S29, S31)
+
+* SCRAPER menu (`menu_stubs::scraper_settings_rows`,
+  `gui_scraper_start::add_scraper_settings_rows`): after ES's SCRAPE FROM
+  and SCRAPE RATINGS (Batocera's COMMUNITY RATING), Batocera's OPTIONS
+  (IMAGE / BOX / LOGO SOURCE, PREFERED REGION, OVERWRITE NAMES /
+  DESCRIPTIONS / MEDIAS, SCRAPE FOR: video, fan art, bezel, box back, map,
+  manual), MANUAL SCRAPE > INCLUDED SCRAPERS (`DisabledManualScrapers`)
+  and the SCREENSCRAPER account (USERNAME, PASSWORD), in ES's look (one
+  list; Batocera's SCRAPE / OPTIONS / ACCOUNTS tabs). The rows follow the
+  scraper configured when the menu opens.
+* SCRAPE NOW (`GuiScraperStart`[^bat-start]): GAMES TO SCRAPE FOR (all, missing any
+  media, missing all media; `ScraperMediaFilter`), IGNORE RECENTLY SCRAPED
+  GAMES (no, a day ... a year; `RecentlyScrappedFilter`), SYSTEMS INCLUDED
+  (the systems the scraper knows; the one being browsed only, from a game
+  list). The list of games is built behind the busy popup: the date
+  filter in memory, the media filter on its worker after one `readdir`
+  per media folder. "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?" while a
+  run goes.
+* Manual search (`ScraperSearchComponent`[^bat-search]): every included engine knowing
+  the system searches at once; results listed as each answers, grouped
+  under the engine's name when the menu theme shows groups, A refused
+  until all answered; BACK while several search keeps what was found; a
+  failing engine among several is left out. Batocera's media icons on the
+  rows wait for the icon font (T4).
+
+## Costs
+
+| Feature | Unused | In use |
+|---|---|---|
+| Engine registry, media kinds | static tables | — |
+| 429 handling | nothing | one `Instant` per waiting request |
+| ROM hash | nothing | one short thread per search by file name; reads the ROM (up to 128 MiB, ~6 s from SD) unless its MD5 is cached |
+| Media downloads | nothing | one request at a time; pictures in memory (decoded, resized, written once), videos and documents streamed |
+| TheGamesDB images | nothing (only the box asked) | one extra request per search |
+| Background scraper | nothing (no thread, no timer) | 1-8 workers blocked on I/O, a progress card |
+| Multi-engine search | one engine | one search per included engine while the screen is open |
+| SCRAPE NOW filters | nothing | one `readdir` per media folder of the chosen systems, off the UI thread |
 
 ## Deliberate differences
 
@@ -185,8 +293,9 @@ documented deviations. Items A1 and A9 of the Batocera study[^batocera].
 * ES leaves ScraperCmdLine's `filter_choice` uninitialized (read when the
   terminal is closed before any number); it starts at 0 here.
 * Tests: the API base URLs can be redirected to a local server in test
-  builds only (`test_api_url::set`); no test reaches the internet. Fixtures
-  are crafted from the APIs' documented response formats.
+  builds only (`test_api_url::set`, copied to the background workers); no
+  test reaches the internet. Fixtures are crafted from the APIs'
+  documented response formats.
 
 ## Credentials
 
@@ -204,7 +313,13 @@ credentials, accumulation quirk), response parsing for crafted fixtures
 (multiple games, missing fields, region and language fallbacks, rating),
 resource caching, media path naming, resize dimensions and formats, the
 async state transitions, the registry and its setting, and the command
-line flow with scripted input.
+line flow with scripted input. Batocera's additions: rip lists and
+regions, account parameters and thread count, ROM hash in the URL, 429
+retries, first-platform stop, TheGamesDB images, media paths, folders,
+Content-Type extensions, overwrite rules, in-memory and fitted resizes,
+streamed videos, merge rules, the background scraper (results applied on
+the UI thread, fatal and skipped errors, stop), the SCRAPE NOW filters and
+the SCRAPER menu rows, and the multi-engine search.
 
 # Credentials decision
 
@@ -222,3 +337,12 @@ ES's TheGamesDB API key and ScreenScraper developer credentials (identifying as 
 [^rapidjson]: RapidJSON 1.1.0 reader.h
 [^pugixml]: pugixml.cpp (v1.15, ES's submodule)
 [^core-utils]: Core utilities porting notes
+[^features]: Inventory of Batocera EmulationStation features
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^bat-scraper]: Batocera Scraper.cpp
+[^bat-screenscraper]: Batocera ScreenScraper.cpp
+[^bat-gamesdb]: Batocera GamesDBJSONScraper.cpp
+[^bat-threaded]: Batocera ThreadedScraper.cpp
+[^bat-start]: Batocera GuiScraperStart.cpp
+[^bat-search]: Batocera ScraperSearchComponent.cpp
+[^bat-metadata]: Batocera MetaData.cpp
