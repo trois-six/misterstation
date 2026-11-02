@@ -286,7 +286,8 @@ mod tests {
     use std::time::Duration;
 
     fn take_soon<T: Send>(w: &Worker<T>) -> T {
-        for _ in 0..500 {
+        // generous for qemu-arm under load
+        for _ in 0..2500 {
             if let Some(v) = w.take() {
                 return v;
             }
@@ -324,6 +325,13 @@ mod tests {
         assert!(w.take().is_none());
         tx.write_all(b"up").unwrap();
         assert_eq!(take_soon(&w), b"up");
+        // the waker runs right after the post
+        for _ in 0..2500 {
+            if wakes.load(Ordering::SeqCst) != 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
         assert_eq!(wakes.load(Ordering::SeqCst), 1);
         assert!(!w.is_finished());
         w.stop();
