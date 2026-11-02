@@ -43,19 +43,93 @@ use crate::core::test_lock;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 
-/// `MameNames::NamePair`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct NamePair {
-    mame_name: String,
-    real_name: String,
+/// A list of names of one of ES's files, in file order (ES's
+/// `std::vector<std::string>`, and either half of its `NamePair`s): the
+/// names follow each other in one string, `ends[i]` is where the `i`-th
+/// one ends. Two allocations for the whole list instead of one per name,
+/// and a lookup borrows the name.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct NameList {
+    text: String,
+    ends: Vec<u32>,
+}
+
+impl NameList {
+    /// A list with room for `count` names of `bytes` bytes in all.
+    fn with_capacity(count: usize, bytes: usize) -> Self {
+        Self {
+            text: String::with_capacity(bytes),
+            ends: Vec::with_capacity(count),
+        }
+    }
+
+    fn len(&self) -> usize {
+        self.ends.len()
+    }
+
+    /// Appends a name (`push_back`). The text of a list stays below 4 GB:
+    /// a name past that is dropped (ES's resource files are a few MB).
+    fn push(&mut self, name: &str) {
+        let Ok(end) = u32::try_from(self.text.len() + name.len()) else {
+            return;
+        };
+        self.text.push_str(name);
+        self.ends.push(end);
+    }
+
+    /// The `i`-th name.
+    fn get(&self, i: usize) -> &str {
+        let start = if i == 0 { 0 } else { self.ends[i - 1] as usize };
+        &self.text[start..self.ends[i] as usize]
+    }
+
+    /// ES's binary search (`getRealName`'s loop, `find`): the position of
+    /// `name`, assuming the list is sorted by `strcmp`.
+    fn find(&self, name: &str) -> Option<usize> {
+        let mut start = 0;
+        let mut end = self.len();
+
+        while start < end {
+            let index = (start + end) / 2;
+            match self.get(index).as_bytes().cmp(name.as_bytes()) {
+                std::cmp::Ordering::Less => start = index + 1,
+                std::cmp::Ordering::Greater => end = index,
+                std::cmp::Ordering::Equal => return Some(index),
+            }
+        }
+
+        None
+    }
+
+    /// The list of the names `names()` yields, sized exactly (two passes
+    /// over the parsed document, no reallocation).
+    fn collect<'a, I>(names: impl Fn() -> I) -> Self
+    where
+        I: Iterator<Item = &'a str>,
+    {
+        let (count, bytes) = names().fold((0, 0), |(c, b), s| (c + 1, b + s.len()));
+        let mut list = Self::with_capacity(count, bytes);
+        for name in names() {
+            list.push(name);
+        }
+        list
+    }
 }
 
 /// `class MameNames`.
+///
+/// ES keeps one `std::string` per name: with the bundled files, 81k
+/// strings, as many allocations at start-up and about 1.8 MB of heap. The
+/// names are kept here in [`NameList`]s (8 allocations in all, 1 MB), with
+/// the same lookups: the same binary searches over the same file order.
 #[derive(Debug, Default)]
 pub struct MameNames {
-    name_pairs: Vec<NamePair>,
-    mame_bioses: Vec<String>,
-    mame_devices: Vec<String>,
+    /// `mNamePairs`' `mameName`s.
+    mame_names: NameList,
+    /// `mNamePairs`' `realName`s (same indices).
+    real_names: NameList,
+    mame_bioses: NameList,
+    mame_devices: NameList,
     /// Every name of the three lists, sorted (positions: list in the two
     /// high bits, index in the list), built on the first lookup ES's
     /// binary search misses: ES's files are not entirely sorted, so the
@@ -131,10 +205,10 @@ pub fn is_bios_or_device(name: &str) -> bool {
     is_bios(name) || is_device(name)
 }
 
-/// Parses `xmlpath` (`doc.load_file`) and collects its top-level nodes
-/// with `f`; `None` (after logging like ES) when the file is unreadable or
+/// Parses `xmlpath` (`doc.load_file`) and reads its top-level nodes with
+/// `f`; `None` (after logging like ES) when the file is unreadable or
 /// invalid.
-fn parse_file<T>(xmlpath: &str, f: impl FnOnce(XmlNode<'_>) -> Vec<T>) -> Option<Vec<T>> {
+fn parse_file<T>(xmlpath: &str, f: impl FnOnce(XmlNode<'_>) -> T) -> Option<T> {
     log::info!("Parsing XML file \"{xmlpath}\"...");
 
     let mut doc = XmlDocument::new();
@@ -168,17 +242,17 @@ impl MameNames {
             return names;
         }
 
-        let Some(pairs) = parse_file(&xmlpath, |root| {
-            root.children_named("game")
-                .map(|game_node| NamePair {
-                    mame_name: child_text(game_node, "mamename").to_owned(),
-                    real_name: child_text(game_node, "realname").to_owned(),
-                })
-                .collect()
+        let Some((mame_names, real_names)) = parse_file(&xmlpath, |root| {
+            let games = || root.children_named("game");
+            (
+                NameList::collect(|| games().map(|game_node| child_text(game_node, "mamename"))),
+                NameList::collect(|| games().map(|game_node| child_text(game_node, "realname"))),
+            )
         }) else {
             return names;
         };
-        names.name_pairs = pairs;
+        names.mame_names = mame_names;
+        names.real_names = real_names;
 
         // Read bios
         let xmlpath = resource_manager::get_resource_path(":/mamebioses.xml");
@@ -188,9 +262,10 @@ impl MameNames {
         }
 
         let Some(bioses) = parse_file(&xmlpath, |root| {
-            root.children_named("bios")
-                .map(|bios_node| bios_node.text().get().to_owned())
-                .collect()
+            NameList::collect(|| {
+                root.children_named("bios")
+                    .map(|bios_node| bios_node.text().get())
+            })
         }) else {
             return names;
         };
@@ -204,9 +279,10 @@ impl MameNames {
         }
 
         let Some(devices) = parse_file(&xmlpath, |root| {
-            root.children_named("device")
-                .map(|device_node| device_node.text().get().to_owned())
-                .collect()
+            NameList::collect(|| {
+                root.children_named("device")
+                    .map(|device_node| device_node.text().get())
+            })
         }) else {
             return names;
         };
@@ -220,48 +296,31 @@ impl MameNames {
     /// ES quirk: the search assumes `mamenames.xml` is sorted by `strcmp`;
     /// an entry out of order may not be found.
     pub fn get_real_name(&self, mame_name: &str) -> String {
-        match self.find_pair(mame_name) {
-            Some(pair) => pair.real_name.clone(),
+        match self.mame_names.find(mame_name) {
+            Some(index) => self.real_names.get(index).to_owned(),
             None => mame_name.to_owned(),
         }
     } // getRealName
 
-    /// The binary search of `getRealName`.
-    fn find_pair(&self, mame_name: &str) -> Option<&NamePair> {
-        let mut start = 0;
-        let mut end = self.name_pairs.len();
-
-        while start < end {
-            let index = (start + end) / 2;
-            match self.name_pairs[index]
-                .mame_name
-                .as_bytes()
-                .cmp(mame_name.as_bytes())
-            {
-                std::cmp::Ordering::Less => start = index + 1,
-                std::cmp::Ordering::Greater => end = index,
-                std::cmp::Ordering::Equal => return Some(&self.name_pairs[index]),
-            }
-        }
-
-        None
-    }
-
     /// Whether ES's files know `name` (a game, BIOS or device set): ES's
     /// answers are kept for these sets.
     fn knows(&mut self, name: &str) -> bool {
-        if self.find_pair(name).is_some()
-            || Self::find(&self.mame_bioses, name)
-            || Self::find(&self.mame_devices, name)
+        if self.mame_names.find(name).is_some()
+            || self.mame_bioses.find(name).is_some()
+            || self.mame_devices.find(name).is_some()
         {
             return true;
         }
         if self.known.is_none() {
-            let mut known: Vec<u32> = (0..self.name_pairs.len() as u32)
+            let mut known: Vec<u32> = (0..self.mame_names.len() as u32)
                 .chain((0..self.mame_bioses.len() as u32).map(|i| 1 << 30 | i))
                 .chain((0..self.mame_devices.len() as u32).map(|i| 2 << 30 | i))
                 .collect();
-            known.sort_unstable_by(|&a, &b| self.known_name(a).cmp(self.known_name(b)));
+            // the files are sorted but for a few names: the stable sort
+            // merges their runs (126k string comparisons for the bundled
+            // files, 722k for the unstable sort; only membership is read,
+            // so the order of equal names does not matter)
+            known.sort_by(|&a, &b| self.known_name(a).cmp(self.known_name(b)));
             self.known = Some(known);
         }
         self.known
@@ -275,39 +334,21 @@ impl MameNames {
     fn known_name(&self, position: u32) -> &str {
         let index = (position & ((1 << 30) - 1)) as usize;
         match position >> 30 {
-            0 => &self.name_pairs[index].mame_name,
-            1 => &self.mame_bioses[index],
-            _ => &self.mame_devices[index],
+            0 => self.mame_names.get(index),
+            1 => self.mame_bioses.get(index),
+            _ => self.mame_devices.get(index),
         }
     }
 
     /// `isBios`.
     pub fn is_bios(&self, bios_name: &str) -> bool {
-        Self::find(&self.mame_bioses, bios_name)
+        self.mame_bioses.find(bios_name).is_some()
     } // isBios
 
     /// `isDevice`.
     pub fn is_device(&self, device_name: &str) -> bool {
-        Self::find(&self.mame_devices, device_name)
+        self.mame_devices.find(device_name).is_some()
     } // isDevice
-
-    /// `find`: binary search (same sortedness assumption as
-    /// [`MameNames::get_real_name`]).
-    fn find(devices: &[String], name: &str) -> bool {
-        let mut start = 0;
-        let mut end = devices.len();
-
-        while start < end {
-            let index = (start + end) / 2;
-            match devices[index].as_bytes().cmp(name.as_bytes()) {
-                std::cmp::Ordering::Less => start = index + 1,
-                std::cmp::Ordering::Greater => end = index,
-                std::cmp::Ordering::Equal => return true,
-            }
-        }
-
-        false
-    }
 }
 
 // Batocera's arcade ROM and games databases ------------------------------------
@@ -791,11 +832,78 @@ pub fn is_spinner(name: &str, system_name: &str, is_arcade: bool) -> bool {
 mod tests {
     use super::*;
 
-    fn pair(m: &str, r: &str) -> NamePair {
-        NamePair {
-            mame_name: m.to_owned(),
-            real_name: r.to_owned(),
+    fn list(names: &[&str]) -> NameList {
+        NameList::collect(|| names.iter().copied())
+    }
+
+    #[test]
+    fn name_lists() {
+        let l = list(&["a", "", "bc", "d"]);
+        assert_eq!(l.len(), 4);
+        assert_eq!(l.text, "abcd");
+        assert_eq!(l.text.capacity(), 4);
+        assert_eq!(l.ends.capacity(), 4);
+        let names: Vec<&str> = (0..l.len()).map(|i| l.get(i)).collect();
+        assert_eq!(names, ["a", "", "bc", "d"]);
+        assert!(list(&[]).find("").is_none());
+        // ES's binary search, `strcmp` order (bytes)
+        let l = list(&["Z", "a", "b", "é"]);
+        for (i, name) in ["Z", "a", "b", "é"].iter().enumerate() {
+            assert_eq!(l.find(name), Some(i));
         }
+        assert_eq!(l.find("c"), None);
+        assert_eq!(list(&["", "a"]).find(""), Some(0));
+    }
+
+    /// The compact lists hold what ES's vectors of strings hold, in the
+    /// same order: every pair, BIOS and device of the bundled files,
+    /// compared with a plain reading of the parsed documents.
+    #[test]
+    fn name_lists_match_the_files() {
+        let read = |file: &str, f: &dyn Fn(XmlNode<'_>) -> Vec<String>| {
+            let mut doc = XmlDocument::new();
+            let path = format!("{}/resources/{file}", env!("CARGO_MANIFEST_DIR"));
+            assert!(doc.load_file(&path).ok());
+            f(doc.root())
+        };
+        let names = |l: &NameList| {
+            (0..l.len())
+                .map(|i| l.get(i).to_owned())
+                .collect::<Vec<_>>()
+        };
+
+        let _lock = crate::core::test_lock::lock();
+        let m = MameNames::new();
+        let games = |field: &'static str| {
+            move |root: XmlNode<'_>| {
+                root.children_named("game")
+                    .map(|g| child_text(g, field).to_owned())
+                    .collect()
+            }
+        };
+        assert_eq!(
+            names(&m.mame_names),
+            read("mamenames.xml", &games("mamename"))
+        );
+        assert_eq!(
+            names(&m.real_names),
+            read("mamenames.xml", &games("realname"))
+        );
+        let texts = |tag: &'static str| {
+            move |root: XmlNode<'_>| {
+                root.children_named(tag)
+                    .map(|n| n.text().get().to_owned())
+                    .collect()
+            }
+        };
+        assert_eq!(
+            names(&m.mame_bioses),
+            read("mamebioses.xml", &texts("bios"))
+        );
+        assert_eq!(
+            names(&m.mame_devices),
+            read("mamedevices.xml", &texts("device"))
+        );
     }
 
     #[test]
@@ -803,7 +911,8 @@ mod tests {
         let _lock = crate::core::test_lock::lock();
         // `cargo test` runs in the repository root, which has resources/.
         let names = MameNames::new();
-        assert!(names.name_pairs.len() > 1000);
+        assert!(names.mame_names.len() > 1000);
+        assert_eq!(names.real_names.len(), names.mame_names.len());
         assert_eq!(names.get_real_name("005a"), "005 (earlier version?)");
         assert_eq!(names.get_real_name("not_a_mame_game"), "not_a_mame_game");
         assert!(names.is_bios("neogeo"));
@@ -826,7 +935,8 @@ mod tests {
     #[test]
     fn binary_search_requires_sorted_entries() {
         let names = MameNames {
-            name_pairs: vec![pair("a", "A"), pair("c", "C"), pair("b", "B")],
+            mame_names: list(&["a", "c", "b"]),
+            real_names: list(&["A", "C", "B"]),
             ..MameNames::default()
         };
         assert_eq!(names.get_real_name("a"), "A");
@@ -838,8 +948,8 @@ mod tests {
         assert!(names.knows("b"));
         assert!(names.knows("c"));
         assert!(!names.knows("d"));
-        assert!(MameNames::find(&["a".into(), "b".into()], "b"));
-        assert!(!MameNames::find(&[], "b"));
+        assert!(list(&["a", "b"]).find("b").is_some());
+        assert!(list(&[]).find("b").is_none());
     }
 
     // Batocera databases ---------------------------------------------------
