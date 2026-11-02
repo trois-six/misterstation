@@ -545,3 +545,37 @@ fn start_on_the_last_system_or_its_game_list() {
     settings::set_string("StartupSystem", "lastsystem");
     cleanup();
 }
+
+#[test]
+fn language_switch_loads_the_catalog_and_rebuilds_the_main_menu() {
+    use crate::core::locale;
+
+    let env = Env::new();
+    set_defaults();
+    system_conf::set(LANGUAGE_KEY, "en_US");
+    locale::set_language("en_US");
+    ext::take_log();
+    let stack = window::get_gui_stack_size();
+    push_menu();
+    open_ui_settings();
+    go_to(&env, "LANGUAGE (REGION)");
+    // the entry before ENGLISH (US): Greek
+    env.press(KEY_LEFT);
+    env.press(KEY_B);
+    window::flush_deferred();
+
+    assert_eq!(system_conf::get(LANGUAGE_KEY), "el_GR");
+    assert_eq!(locale::current_language(), Some("el_GR"));
+    assert_eq!(ext::take_log(), ["reload all false"]);
+    // the main menu was rebuilt in Greek
+    let title = with_top(|m: &GuiMenu| m.menu.borrow().title().borrow().text().to_owned());
+    assert_eq!(title, locale::tr("MAIN MENU"));
+    assert_ne!(title, "MAIN MENU");
+    // UI SETTINGS closed, the old main menu replaced
+    assert_eq!(window::get_gui_stack_size(), stack + 1);
+
+    take_without_saving();
+    system_conf::set(LANGUAGE_KEY, "en_US");
+    locale::set_language("en_US");
+    cleanup();
+}
