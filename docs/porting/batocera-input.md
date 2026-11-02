@@ -50,10 +50,14 @@ Main_MiSTer mappings) are in [the core input notes](/porting/core-input.md)[^cor
 
 `InputConfig::load_from_xml` also maps an input Batocera names
 differently under ES's name when the entry has no input of that
-name[^b-gic]: `pageup` / `pagedown` (shoulders), `l2` / `r2`, `l3` / `r3`,
+name[^b-gic]: `l2` / `r2`, `l3` / `r3`,
 `hotkey` (`hotkeyenable`), and `joystick1up` / `joystick1left` /
 `joystick2up` / `joystick2left`, each of which gives both of ES's
 directions (`leftanalogup` and, with the axis reversed, `leftanalogdown`).
+Batocera's shoulders, `pageup` / `pagedown`, are ES's own older names,
+which ES's `isMappedLike` already accepts: they are read exactly as ES
+reads them, so ES's `loadFromXML` results are unchanged for every name
+ES knows (checked by the reference test `es_reference_data::input_config`).
 Batocera's names are kept, so writing the file back loses nothing; ES's
 names are always written. Batocera's `a` / `b` are ES's (east / south).
 

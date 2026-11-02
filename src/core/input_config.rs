@@ -164,10 +164,10 @@ pub fn button_back() -> &'static str {
 
 /// Batocera's input names (`GuiInputConfig`'s list) that differ from
 /// ES's: Batocera's name, ES's name, and ES's name of the reversed axis
-/// for the sticks Batocera names by one direction.
+/// for the sticks Batocera names by one direction. Batocera's shoulders,
+/// `pageup` / `pagedown`, are ES's older names, which ES's
+/// `isMappedLike` already accepts: they are left as ES reads them.
 pub const BATOCERA_INPUT_NAMES: &[(&str, &str, Option<&str>)] = &[
-    ("pageup", "leftshoulder", None),
-    ("pagedown", "rightshoulder", None),
     ("l2", "lefttrigger", None),
     ("r2", "righttrigger", None),
     ("l3", "leftthumb", None),
@@ -389,7 +389,7 @@ impl InputConfig {
     }
 
     /// Batocera (I2): an `es_input.cfg` written by Batocera names some
-    /// inputs differently (`pageup`, `l2`, `joystick1up`, `hotkey`...).
+    /// inputs differently (`l2`, `l3`, `joystick1up`, `hotkey`...).
     /// Each such input is also mapped under ES's name when the entry has
     /// no input of that name, so the pad works in ES's screens; Batocera's
     /// names are kept (written back unchanged). A stick axis Batocera
@@ -727,8 +727,7 @@ mod tests {
              <input name=\"hotkey\" type=\"button\" id=\"8\" value=\"1\" />\
              <input name=\"joystick1up\" type=\"axis\" id=\"1\" value=\"-1\" />\
              <input name=\"joystick2left\" type=\"axis\" id=\"3\" value=\"-1\" />\
-             <input name=\"pagedown\" type=\"button\" id=\"5\" value=\"1\" />\
-             <input name=\"rightshoulder\" type=\"button\" id=\"7\" value=\"1\" />\
+             <input name=\"rightthumb\" type=\"button\" id=\"7\" value=\"1\" />\
              </inputConfig>",
         )
         .unwrap();
@@ -739,9 +738,11 @@ mod tests {
                 .map(|i| (i.r#type, i.id, i.value))
         };
 
-        assert_eq!(get("leftshoulder"), Some((InputType::Button, 4, 1)));
+        // pageup is ES's own older name: read as ES does
+        assert_eq!(get("leftshoulder"), None);
+        assert!(cfg.is_mapped_like("leftshoulder", joy(InputType::Button, 4, 1)));
         assert_eq!(get("lefttrigger"), Some((InputType::Axis, 2, 1)));
-        assert_eq!(get("rightthumb"), Some((InputType::Button, 10, 1)));
+        assert_eq!(get("leftthumb"), None);
         assert_eq!(get("hotkeyenable"), Some((InputType::Button, 8, 1)));
         // a stick named by one direction gives both of ES's names
         assert_eq!(get("leftanalogup"), Some((InputType::Axis, 1, -1)));
@@ -749,7 +750,7 @@ mod tests {
         assert_eq!(get("rightanalogleft"), Some((InputType::Axis, 3, -1)));
         assert_eq!(get("rightanalogright"), Some((InputType::Axis, 3, 1)));
         // ES's own name wins
-        assert_eq!(get("rightshoulder"), Some((InputType::Button, 7, 1)));
+        assert_eq!(get("rightthumb"), Some((InputType::Button, 7, 1)));
         // Batocera's names are kept
         assert_eq!(get("pageup"), Some((InputType::Button, 4, 1)));
         assert_eq!(get("joystick1up"), Some((InputType::Axis, 1, -1)));
