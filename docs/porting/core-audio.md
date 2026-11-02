@@ -1,11 +1,26 @@
 ---
 type: Porting Notes
-title: Audio (AudioManager, Sound, output backends, VolumeControl)
-description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends.
-tags: [porting, es-core, es-app, audio, sdl, alsa, mister]
+title: Audio (AudioManager, Sound, output backends, VolumeControl, background music)
+description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
+tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
 sources:
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
+  - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
+  - { id: b-sound, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Sound.cpp, title: Batocera Sound.cpp }
+  - { id: b-favorites, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/FavoriteMusicManager.cpp, title: Batocera FavoriteMusicManager.cpp }
+  - { id: b-selector, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiFavoriteMusicSelector.cpp, title: Batocera GuiFavoriteMusicSelector.cpp }
+  - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: Batocera GuiMenu.cpp }
+  - { id: b-volume, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/VolumeControl.cpp, title: Batocera VolumeControl.cpp }
+  - { id: b-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp, title: Batocera Window.cpp }
+  - { id: b-screensaver, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemScreenSaver.cpp, title: Batocera SystemScreenSaver.cpp }
+  - { id: b-vc, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/ViewController.cpp, title: Batocera ViewController.cpp }
+  - { id: b-sv, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: Batocera SystemView.cpp }
+  - { id: b-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: Batocera FileData.cpp }
+  - { id: b-main, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/main.cpp, title: Batocera main.cpp }
+  - { id: sdl-mixer-music, resource: https://github.com/libsdl-org/SDL_mixer/blob/release-2.6.3/src/music.c, title: SDL_mixer 2.6 music.c }
+  - { id: alsa-lib-mixer, resource: https://github.com/alsa-project/alsa-lib/blob/master/src/mixer/mixer.c, title: alsa-lib mixer.c }
   - { id: es-audio-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/AudioManager.cpp, title: AudioManager.cpp }
   - { id: es-audio-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/AudioManager.h, title: AudioManager.h }
   - { id: es-sound, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Sound.cpp, title: Sound.cpp }
@@ -49,6 +64,11 @@ and ALSA is reached through the kernel ioctls.
 | `SDL_MixAudio` (`AUDIO_S16LSB`) | `core::audio::mix_audio_format` | `SDL_mixer.c`[^sdl-mixer] |
 | `SDL_InitSubSystem` / `SDL_OpenAudio` / `SDL_PauseAudio` / `SDL_GetAudioStatus` / `SDL_CloseAudio` / `SDL_QuitSubSystem` | `core::audio::{init_subsystem, open_audio, AudioDevice::pause, AudioDevice::status, drop, quit_subsystem}` | backend selected at open |
 | `snd_mixer_*` / `snd_mixer_selem_*` | `core::audio::alsa_ctl::{Mixer, SimpleElement}` | kernel control ioctls |
+| Batocera `AudioManager` (music) | `core::audio_manager` | music functions beside ES's |
+| `Mix_LoadMUS` and SDL_mixer's decoders | `core::audio::music::MusicStream` | streamed, packet by packet |
+| `AudioManager::playSong` (names) | `core::audio::song_title::song_name` | ID3v2, ID3v1, tracker titles |
+| `FavoriteMusicManager` | `core::audio::favorite_music` | module functions |
+| `GuiFavoriteMusicSelector` and the music rows of `GuiMenu` | `app::guis::gui_favorite_music_selector` | through the `menu_stubs` hooks |
 
 ## API mapping details
 
@@ -67,6 +87,20 @@ and ALSA is reached through the kernel ioctls.
 Additions: `volume_control::{get_instance, original_volume, raw_to_percent,
 percent_to_raw, MisterVolume}`, `Sound::path`, `audio::set_device_factory`
 (tests, or a front end bringing its own output).
+
+Batocera's music API:
+
+| Batocera | Rust |
+|---|---|
+| `AudioManager::isInitialized()` | `audio_manager::is_initialized()` |
+| `getInstance()->init()` | `init()` (opens the device), or the lean `resume_music()` (the device opens with the first song) |
+| `getInstance()->deinit()` | `deinit()` (also stops and forbids the music) |
+| `playRandomMusic(continueIfPlaying)` / `stopMusic(fadeOut)` | `play_random_music(bool)` / `stop_music(bool)` |
+| `changePlaylist(theme, force)` | `change_playlist(&ThemeData, system_theme_folder, force)` |
+| `isSongPlaying()` / `getSongName()` / `getCurrentSongPath()` | same names, snake case |
+| `setVideoPlaying(bool)` / `getMaxMusicVolume()` | `set_video_playing(bool)` / `get_max_music_volume()` |
+| `Settings::setInt("MusicVolume")` from the slider | `set_music_volume(linear)` (setting and live volume) |
+| `update(deltaTime)`, `songNameChanged()`... | none: the ramp runs on the audio thread, the toast is posted when the name changes |
 
 ## AudioManager and Sound
 
@@ -148,6 +182,17 @@ allocated at open; the loop does not allocate. Non-blocking sinks
 ahead. Closing does not block the UI: the thread drains (ALSA `DRAIN`) and
 exits, and the next open joins it first.
 
+The output is **shared**: a device opened while the writer thread runs
+(the FFmpeg video player's, beside `AudioManager`'s) becomes another
+client of it instead of opening the hardware a second time. Each chunk
+(the first device's period converted to the hardware rate) sums every
+playing client with saturation; each client keeps its own rate adapter
+and a small FIFO, and its callback is called as often as needed to fill a
+chunk. This is what PulseAudio or PipeWire do for SDL's devices; without
+it, two writers to `/dev/MrAudio` interleave garbage and an ALSA `hw`
+device refuses the second one (`EBUSY`), so music and a video's sound
+could not play together. The thread exists only while a device is open.
+
 ## MiSTer audio
 
 MiSTer Linux exposes **no ALSA PCM device for the HPS audio path**: the
@@ -196,6 +241,182 @@ ALSA's default device to it.
   (12, 25, 37, 50, 62, 75, 87, 100), which maps back to the same level.
   The state is read from `Volume.dat` at `init` and then tracked, and only
   changes are sent (each command shows Main's volume OSD).
+* Batocera's mixer fallback (AU10[^features]): when the `AudioDevice`
+  element is missing, `init` logs `Unable to find mixer <name> -> Search
+  for alternative mixer` and takes the first active simple element with a
+  playback volume, in alsa-lib's element order (the well-known names
+  first: Master, Headphone, Speaker, ..., PCM...; then by name and
+  index)[^b-volume][^alsa-lib-mixer]; `Failed to find mixer elements!`
+  only when there is none. The controls are listed with
+  `SNDRV_CTL_IOCTL_ELEM_LIST` (one `ELEM_INFO` per volume control), once,
+  only when the configured element is missing. ES's behavior kept
+  otherwise; not used on a MiSTer.
+
+## Background music (Batocera)
+
+Batocera replaced ES's mixer with SDL_mixer (music, `Mix_LoadWAV`
+sounds); the port keeps ES's mixer and mixes the music into its device
+callback, before the sounds (SDL_mixer's order), with
+`SDL_MixAudioFormat`'s volume scaling[^b-audio-manager][^sdl-mixer-music].
+Batocera's behavior is the default (`audio.bgmusic` on); with no music
+file nothing plays and nothing stays open.
+
+### Songs and playlists (AU1, AU2)
+
+* Songs are files with Batocera's audio extensions (`.mp3 .wav .ogg
+  .flac .mod .xm .stm .s3m .far .it .669 .mtm .opus`), searched
+  recursively in the first folder having any of: the theme's music folder
+  (`<sound name="directory">` of the `system` view, with
+  `audio.thememusics` and without `audio.persystem`), the user's music
+  (`music` path), the bundled music (`system.music`),
+  `~/.emulationstation/music`. With `audio.persystem` (ONLY PLAY
+  SYSTEM-SPECIFIC MUSIC FOLDER) only the sub-folders named after the
+  system's theme folder are entered.
+* A random song plays once with a 1 s fade-in (SDL_mixer's steps: one per
+  device chunk, 11 for 4096 frames); at its end the UI thread starts
+  another (`musicEnd_callback`, posted from the audio thread). The 40 %
+  last played (floor of 40 % of the candidates) are avoided (up to `n - 1`
+  draws); a song that fails to open is dropped and another drawn.
+* `changePlaylist` (system view cursor, game list, after a game or the
+  screensaver): a theme's `<sound name="bgsound">` in the `system` view
+  loops for its system (`audio.thememusics`); leaving it, or with
+  `audio.persystem`, or forced, a new random song starts; otherwise the
+  current song continues across systems.
+* Favorites (AU4): with `audio.useFavoriteMusic`, songs are drawn from
+  `favorites.m3u` (user music folder, else bundled; `path;name` lines)
+  only; an empty playlist turns the setting off (and saves it)[^b-favorites].
+* `deinit` (game launch, screensaver with `StopMusicOnScreenSaver`, SV1)
+  stops the music and forbids it until `init` or `resume_music`.
+
+### Song titles (AU3)
+
+On a new song, `audio.display_titles` shows a toast `U+F028` + two spaces
++ name for `audio.display_titles_time` seconds (the window's notification
+duration). The name: a tracker module's header title; for MP3 the ID3v2
+`TIT2` + `" - "` + `TPE1` (v2.2 `TT2`/`TP1` too), else the ID3v1 tag as
+`" - title - artist"` (Batocera's leading separator); else the file name
+without extension. Only the tag bytes are read (frames other than the
+two texts are skipped with a seek, cover art included).
+
+### Volume and video (AU5, AU6)
+
+* MUSIC VOLUME is `MusicVolume` 0-100 (default 128, shown as 100), applied
+  as `10^((v - 100) / 40) * 128` (0 mutes, 50 % gives 7/128), live while
+  the slider moves.
+* While a video with sound plays (`set_video_playing`, with
+  `VideoLowersMusic` and `VideoAudio`), the music volume falls to 5 % of
+  the maximum (at least 1) by one unit per 8 ms and comes back the same
+  way; a lower maximum applies at once. Batocera does it in
+  `Window::update`; here it is computed per device chunk on the audio
+  thread, so it needs no frame.
+
+### Decoding (cost)
+
+* `MusicStream` decodes on the audio thread, one packet at a time (an MP3
+  frame, a Vorbis packet, a FLAC block, 4096 WAV frames): about 20-30 KB
+  of buffers per song (decoder state and one packet), never the track;
+  the head is read at open (MP3 files are not scanned for their length).
+  Other rates are converted to 44.1 kHz by linear interpolation (SDL_mixer
+  uses SDL's sinc stream, too heavy for the Cortex-A9).
+* Decoders: WAV (PCM 8-32, float, A-law, mu-law) always; MP3 (`nanomp3`,
+  a minimp3 port), Ogg Vorbis (`lewton`) and FLAC (`claxon`) with the
+  feature `music` (default; the DE10-Nano build must enable it). Sizes on
+  armv7 (release, LTO): MP3 +62 KB, Vorbis +128 KB, FLAC +47 KB, about
+  +230 KB together. Opus and tracker modules are not decoded (they fail
+  to open, and another song is drawn).
+* CPU while a song plays: MP3 / Vorbis at 44.1 kHz stereo about 5-8 % of
+  one Cortex-A9 core (inventory estimate), plus the device thread's rate
+  conversion on a MiSTer. One `readdir` per music folder per playlist
+  change (the walk is kept until the theme folder, the system with
+  `audio.persystem` or a forced change invalidates it), one tag read per
+  song.
+* Off or no music: no decoder, no device, no thread; the search is a
+  failed `opendir` per folder, done once per playlist.
+
+### MiSTer
+
+The music plays through `/dev/MrAudio` like ES's sounds (the menu core
+has ALSA support), at Main_MiSTer's master volume; a launched core
+releases the device (`deinit` at launch) and the music starts again when
+the menu comes back. A video's sound shares the same writer (see output
+backends).
+
+### Menus (AU7)
+
+* SOUND SETTINGS, after ES's rows: MUSIC VOLUME, then a MUSIC group:
+  FRONTEND MUSIC (on: `playRandomMusic()`, off: `stopMusic()`), DISPLAY
+  SONG TITLES, SONG TITLE DISPLAY DURATION (2-120 s), ONLY PLAY
+  SYSTEM-SPECIFIC MUSIC FOLDER and PLAY SYSTEM-SPECIFIC MUSIC (both
+  `changePlaylist(current system, true)`), LOWER MUSIC WHEN PLAYING VIDEO,
+  PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST (off without favorites),
+  SELECTION OF FAVORITE SONGS[^b-menu].
+* FAVORITE SONGS: one switch per song of the user's and bundled music
+  folders (by name), saved to the playlist on close; SELECT closes[^b-selector].
+* QUICK ACCESS, while a song plays: SKIP TO THE NEXT SONG ("NOW PLAYING:
+  name"), SAVE CURRENT SONG TO / REMOVE CURRENT SONG FROM THE FAVORITES
+  PLAYLIST; each reopens the menu.
+
+### Navigation sounds (AU9)
+
+`Sound` loads a `.wav` path with ES's `SDL_LoadWAV` port, unchanged; other
+paths are recognized from their first bytes (RIFF goes to the same
+loader; Ogg Vorbis, MP3 and FLAC are decoded whole by the music decoders
+once, then converted by SDL's converter like a WAV), as `Mix_LoadWAV`
+accepts them[^b-sound].
+
+### Batocera quirks kept
+
+* `stopMusic(true)`'s fade-out is cut at once by `Mix_HaltMusic`: the
+  music always stops at once.
+* `playSong` compares the new path with the current *name*; the ID3v1
+  name starts with `" - "` and ends with `" - "` without artist.
+* The history keeps one song more than its size (truncated before the
+  push); a playlist with no music leaves `mPlayingSystemThemeSong` at
+  `"none"`, so each system change looks for music again (here from the
+  kept walk, no I/O).
+* PLAY ONLY SONGS FROM YOUR FAVORITES PLAYLIST passes its new value as
+  `continueIfPlaying`: turning it off starts another song.
+
+### Batocera bugs fixed
+
+| Batocera | Symptom | Fix |
+|---|---|---|
+| `decode_text_frame` | ID3v2.4 UTF-8 titles decoded as UTF-16 (garbage) | UTF-8 decoded |
+| `playSong` | ISO-8859-1 tags passed as raw bytes (invalid UTF-8, broken accents) | converted to UTF-8; C strings cut at their NUL |
+| `openSoundSettings` | the favorites switch's save function runs at every close: closing SOUND SETTINGS skipped the song | only when the switch changed |
+| `setVideoPlaying` | no longer called by any video component: LOWER MUSIC WHEN PLAYING VIDEO does nothing | the port's video components call it (see below) |
+| QUICK ACCESS / music switches | `getState().getSystem()` asserts when no system is shown | nothing done then |
+
+### Deviations
+
+* The music folder walk is kept until the playlist changes (Batocera walks
+  at every song): files added while the song plays are seen at the next
+  forced change (after a game, the screensaver, a menu switch).
+* Songs are resampled linearly; tracker modules and Opus do not play.
+* The volume ramp is per device chunk (93 ms) instead of per frame.
+* MUSIC VOLUME sits after ES's rows (the hook's place), not after SYSTEM
+  VOLUME; SHOW OVERLAY WHEN VOLUME CHANGES belongs to the volume overlay
+  (P5).
+* `Sound` registers and loads as in ES (Batocera loads only while its
+  mixer is initialized and `EnableSounds` is on).
+
+### Integration (changes in other files)
+
+The calls Batocera makes from files other agents own:
+
+| Where | Call |
+|---|---|
+| `es_main.rs`, once the views are shown | `gui_favorite_music_selector::play_music_for_current_view(false)` (Batocera's `main`[^b-main]) |
+| `file_data.rs`, after `window::init()` / `volume_control::init()` at the end of a launch | `audio_manager::resume_music();` then, with the launched game's system, `audio_manager::change_playlist(&system.get_theme(), system.get_theme_folder(), true)` (Batocera: that, or `playRandomMusic()` without a system theme[^b-filedata]) |
+| `es_main.rs`, `suspend_for_core` return (MiSTer core loaded from Main's menu) | `audio_manager::resume_music(); gui_favorite_music_selector::play_music_for_current_view(true)` |
+| `system_screen_saver.rs` start (not when loading the next video) | `if settings::get_bool("StopMusicOnScreenSaver") { audio_manager::deinit(); }` (SV1[^b-screensaver]) |
+| `system_screen_saver.rs` stop (leaving the screensaver) | `if settings::get_bool("StopMusicOnScreenSaver") { audio_manager::resume_music(); if settings::get_bool("audio.bgmusic") { gui_favorite_music_selector::play_music_for_current_view(true); } }` |
+| `view_controller.rs`, `go_to_game_list` | `if audio_manager::is_initialized() { audio_manager::change_playlist(&system.get_theme(), system.get_theme_folder(), false); }`[^b-vc] |
+| `system_view.rs`, `on_cursor_changed` | the same with the selected system[^b-sv] |
+| `view_controller.rs`, `input` (after START) | `if ((viewing != GameList && is_mapped_to("leftthumb")) \|\| is_mapped_to("rightthumb")) && input.value != 0 { audio_manager::play_random_music(false); return true; }` (L3 / R3 next song, N9) |
+| `window_impl.rs`, `process_notification_messages` | when the new message starts with `audio_manager::SONG_TITLE_ICON`, first remove the toasts whose message contains it (Batocera's `processSongTitleNotifications`[^b-window]) |
+| video components (`video_vlc_component.rs`, `video_ffmpeg` player) | `audio_manager::set_video_playing(true)` when a video with sound starts playing, `false` when it stops (AU5) |
+| build docs (`quickstart.md`, `development.md`, `ARCHITECTURE.md`, `MISTER.md`) | the DE10-Nano command gains `--features music` (e.g. `--no-default-features --features mister-linux-update,music`) |
 
 ## Preserved quirks
 
@@ -256,8 +477,23 @@ Marked `// ES bug fixed:` in the code.
   ALSA ioctl numbers and structure layouts.
 * `cargo test --features sdl-bundled`: byte-exact comparison with SDL
   2.26.4 (see [SDL ports](#sdl-ports)).
+* Music (`cargo test`): the shared output mixing two devices; WAV
+  streaming (PCM 8/16/24, float, unsupported codecs), mono / multichannel
+  to stereo, resampling, decoding errors ending a song; with `music`, the
+  MP3 / Vorbis / FLAC fixtures (`tests/fixtures/audio`, 0.5 s tones)
+  played to their end and loaded as sounds; ID3v2 (v2.2-2.4, every text
+  encoding, skipped picture), ID3v1, tracker and file-name titles; the
+  favorites file; the music volume curve and the video ramp; the
+  AudioManager lifecycle with the fake device (fade-in, title toast, end
+  of song and next song, stale ends, `deinit` / `resume_music`, PowerSaver
+  keeping a playing song, skipped unplayable songs, history, per-system
+  folders, theme folder and looping system song, favorites only, sounds
+  mixed over the music, nothing opened without music); the menus (rows,
+  live MUSIC VOLUME, favorites switch, FAVORITE SONGS saving, QUICK ACCESS
+  rows); alsa-lib's element order and the `ELEM_LIST` layout.
 * Not exercised by tests: real ALSA hardware, `/dev/MrAudio` on a
-  DE10-Nano, Main_MiSTer's response to the volume commands.
+  DE10-Nano, Main_MiSTer's response to the volume commands, the decoders'
+  CPU use on a Cortex-A9.
 
 [^es-audio-manager]: AudioManager.cpp
 [^es-power-saver]: PowerSaver.cpp
@@ -276,3 +512,18 @@ Marked `// ES bug fixed:` in the code.
 [^template-alsa]: Template_MiSTer sys/alsa.sv
 [^template-audio-out]: Template_MiSTer sys/audio_out.sv
 [^alsa-lib-simple]: alsa-lib simple_none.c
+[^features]: Inventory of Batocera EmulationStation features
+[^b-audio-manager]: Batocera AudioManager.cpp
+[^b-sound]: Batocera Sound.cpp
+[^b-favorites]: Batocera FavoriteMusicManager.cpp
+[^b-selector]: Batocera GuiFavoriteMusicSelector.cpp
+[^b-menu]: Batocera GuiMenu.cpp
+[^b-volume]: Batocera VolumeControl.cpp
+[^b-window]: Batocera Window.cpp
+[^b-screensaver]: Batocera SystemScreenSaver.cpp
+[^b-vc]: Batocera ViewController.cpp
+[^b-sv]: Batocera SystemView.cpp
+[^b-filedata]: Batocera FileData.cpp
+[^b-main]: Batocera main.cpp
+[^sdl-mixer-music]: SDL_mixer 2.6 music.c
+[^alsa-lib-mixer]: alsa-lib mixer.c
