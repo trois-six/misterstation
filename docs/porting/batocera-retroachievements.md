@@ -1,0 +1,293 @@
+---
+type: Porting Notes
+title: "Batocera RetroAchievements"
+description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files."
+tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T22:00:00Z }
+sources:
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
+  - { id: viewers, resource: /porting/batocera-save-states-viewers.md, title: "Batocera save states and media viewers" }
+  - { id: menus, resource: /porting/app-guis-menu.md, title: "Menus and their hooks" }
+  - { id: b-ra, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/RetroAchievements.cpp, title: "Batocera RetroAchievements.cpp" }
+  - { id: b-gui, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiRetroAchievements.cpp, title: "Batocera GuiRetroAchievements.cpp" }
+  - { id: b-game, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiGameAchievements.cpp, title: "Batocera GuiGameAchievements.cpp" }
+  - { id: b-settings, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiRetroAchievementsSettings.cpp, title: "Batocera GuiRetroAchievementsSettings.cpp" }
+  - { id: b-hasher, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ThreadedHasher.cpp, title: "Batocera ThreadedHasher.cpp and GuiHashStart.cpp" }
+  - { id: b-net, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/NetworkThread.cpp, title: "Batocera NetworkThread.cpp (token renewal)" }
+  - { id: rcheevos, resource: https://github.com/RetroAchievements/rcheevos/tree/0aea57b03b822cd7982fc31e92df6913cc909c01/src/hash, title: "rcheevos rhash (RetroAchievements' game identification), MIT" }
+  - { id: ra-api, resource: https://github.com/RetroAchievements/api-docs/tree/main/docs/v1, title: "RetroAchievements web API documentation" }
+  - { id: odelot, resource: https://github.com/odelot/Main_MiSTer, title: "odelot's experimental Main_MiSTer with RetroAchievements" }
+---
+
+# Batocera RetroAchievements
+
+Wave 3j of the Batocera features[^features]: H1-H7, re-implemented from
+Batocera's behavior[^b-ra][^b-gui][^b-game][^b-settings][^b-hasher], with
+the owner's decisions[^decisions]: profile and achievement lists
+everywhere, with the user's own account and web API key (no project
+credentials); unlocking during play as Batocera in emulator mode, display
+only on MiSTer unless a Main_MiSTer with RetroAchievements support is
+found.
+
+| Item | Rust |
+|---|---|
+| H1 RETROACHIEVEMENTS SETTINGS, login | `app::guis::gui_retro_achievements_settings`, `app::retro_achievements::login` |
+| H2 token renewal | `retro_achievements::{token_renewal, apply_token}` |
+| H3 profile | `app::guis::gui_retro_achievements` (`show`, `GuiRetroAchievements`) |
+| H4 a game's achievements | `app::guis::gui_game_achievements` (`show`, `show_for_game`) |
+| H5 hash and indexing | `app::hasher::cheevos` (`get_cheevos_hash`, hasher spec `CHEEVOS`), `retro_achievements::{start_indexing, get_game_list}` |
+| H6 support per system, filter, collection, icon | already ported (`SystemData::is_cheevos_supported`, `FileData::has_cheevos`, `file_filter_index`) |
+| H7 main menu entry | hook `menu_stubs::retro_achievements` |
+| FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS | hook `menu_stubs::find_achievement_games` (`retro_achievements::find_all_games`) |
+| `cheevos` media action of the game lists | `es_main::register_save_states_and_viewers` |
+
+# Account and settings (H1)
+
+System-level keys (kept in `es_settings.cfg`, see `core::system_conf`):
+
+| Key | Row |
+|---|---|
+| `global.retroachievements` | RETROACHIEVEMENTS |
+| `global.retroachievements.username`, `.password` | USERNAME, PASSWORD |
+| `global.retroachievements.apikey` | WEB API KEY (MiSTerStation: retroachievements.org, settings, "Keys") |
+| `global.retroachievements.token` | the login token (not shown) |
+| `global.retroachievements.hardcore`, `.leaderboards`, `.verbose`, `.richpresence`, `.encore`, `.screenshot`, `.challenge_indicators`, `.unofficial` | the OPTIONS switches |
+| `global.retroachievements.sound` | UNLOCK SOUND (the `.ogg` files of the `retroachievementsounds` folders) |
+
+Settings: `RetroachievementsMenuitem` (SHOW RETROACHIEVEMENTS ENTRY IN
+MAIN MENU, default on) and `CheevosCheckIndexesAtStart` (INDEX NEW GAMES
+AT STARTUP, default off).
+
+When the menu closes with RetroAchievements turned on, or the user name
+or password changed, or no token: a login (`dorequest.php`, `r=login2`,
+POST) gives the token; a failure turns RetroAchievements off with
+"UNABLE TO ACTIVATE RETROACHIEVEMENTS:" and the error. Turned on, the new
+games are indexed silently. Turned off, the token is dropped.
+
+In MiSTer mode the OPTIONS switches and UNLOCK SOUND are hidden (they
+are RetroArch's), as the options engine hides RetroArch options there.
+
+# Web API (H3, H4)
+
+`https://retroachievements.org/API/<method>.php?...&y=<key>`[^ra-api],
+with a `User-Agent` of `MiSTerStation/<version>` (RetroAchievements asks
+clients to identify themselves):
+
+| Screen | Request |
+|---|---|
+| profile | `API_GetUserSummary` (`u`, `g=100`, `a=100`) |
+| a game | `API_GetGameInfoAndUserProgress` (`u`, `g`) |
+| indexing | `API_GetGameList` (`i=<console>`, `f=1`, `h=1`) |
+
+* Requests run on `GuiLoading`'s shared background worker under the busy
+  popup ("PLEASE WAIT"); errors show "AN ERROR OCCURRED" and the message.
+  Without a web API key no request is made: "A WEB API KEY IS
+  REQUIRED...".
+* Session cache (`retro_achievements::cache`): the profile and the last
+  16 games, reused for 5 minutes, cleared when a game is launched from
+  these screens or the account changes. Nothing on disk; badges are
+  downloaded to memory by `WebImageComponent` when drawn.
+* The JSON is read with the scrapers' RapidJSON reader and Batocera's
+  `jsonInt` / `jsonString` rules (ints and strings either way).
+* Profile: title "RETROACHIEVEMENTS - <user>", the avatar left of the
+  title, subtitle lines softcore points, points (hardcore), rank
+  ("rank / total"); one row per played game with at least one
+  achievement won: badge, name and system (the local game's when matched
+  by `cheevosId`), points, and a progress bar (softcore blue, hardcore
+  gold, "N% (won of total)"). Rows of games not found locally are
+  dimmed. A: the game's achievements; X: launch the local game (help
+  prompt only then).
+* A game: title, icon, subtitle (achievements won softcore / hardcore,
+  points, completion); one row per achievement, earned first (hardcore
+  first), then by display order: badge (locked badge dimmed),
+  description, points, unlock date. LAUNCH button and X when the game is
+  local.
+* Launching closes every menu (`delete_guis_above_view_controller`) and
+  calls `ViewController::launch`.
+
+# Token renewal (H2)
+
+Batocera renews the token every 120 minutes on its network thread[^b-net].
+Lean: no timer; opening the profile renews it (login with the stored
+password, in the same background job) when it was not checked in the
+last 120 minutes of the session. A changed token is stored and given to
+RetroArch.
+
+# Hash and indexing (H5)
+
+## The hash
+
+`hasher::cheevos::get_cheevos_hash(console, path, from_zip_contents)`,
+Batocera's `getCheevosHash`[^b-ra] with rcheevos' rules re-implemented
+from their behavior[^rcheevos]:
+
+* Batocera's plain-MD5 consoles (`consolesWithmd5hashes`) and systems
+  without a RetroAchievements console: `hasher::get_md5` (whole file,
+  the zip's or 7z's single ROM included).
+* Arcade: the set's file name without extension (`nes_smb` for FBNeo's
+  console folders); `.neo` cartridges: their ROM data after the 4 KB
+  header.
+* Other consoles: a zip or 7z holding a single ROM (`.txt` aside) is
+  hashed as that ROM when the system's archives are not ROM sets
+  (`should_extract_hashes_from_archives`), decompressed on the fly
+  (Batocera extracts it to a temporary folder: RAM on MiSTer); otherwise
+  the file.
+* Rules: whole file up to 64 MiB; copier headers skipped (iNES / FDS 16
+  bytes, SNES and PC Engine 512, Lynx 64, Atari 7800 128, Super
+  Cassette Vision 32); N64 in `.z64` byte order; DS header, ARM9, ARM7
+  and icon; Arduboy `.hex` with normalized line endings; `.m3u`: the
+  first disc.
+* CD images: cue sheets (multi-file, pregaps, sessions), GDI files, raw
+  `.bin` (2352 / 2336 / 2048 sectors, detected from the sync pattern and
+  `CD001`) and `.iso`; ISO 9660 paths; Sega CD and Saturn, PlayStation,
+  PlayStation 2, PSP (and `.pbp` whole), PC Engine CD (cue only), PC-FX,
+  3DO, Neo Geo CD and Dreamcast rules.
+* A ROM the rules cannot hash gets `00000000000000000000000000000000`
+  (Batocera's), so it is not hashed again by "new games" runs.
+* Checked against rcheevos itself: the unit tests' images were hashed
+  by rcheevos' `rc_hash_generate_from_file` (commit 0aea57b, built with
+  its default CD reader) and give the same 19 hashes (NES, SNES, PCE,
+  Lynx, 7800, z64, v64, hex, arcade name, neo, PSX iso and bin, PS2,
+  PSP, Sega CD bin, Neo Geo CD, PCE CD cue, Dreamcast GDI, 3DO).
+
+Not supported (no hash, logged): CHD images (they need the CHD codecs),
+Atari Jaguar CD, FM Towns, GameCube, Wii, PlayStation 3, MS-DOS
+(`.dosz`), Nintendo 3DS (encrypted), `.arduboy` packages, `.cso`.
+
+## The hasher
+
+`HashSpec` gains a per-game parameter (`param: fn(&FileData) ->
+Option<u32>`, run on the UI thread when a run starts) passed to
+`compute`: for `CHEEVOS`, the RetroAchievements console of the game's
+system (the first of its platforms with one; Batocera's table plus the
+platforms it names differently, FDS, PC Engine CD, 3DS, Playstation 3),
+`None` for `.cso` images.
+
+## Indexing
+
+`retro_achievements::start_indexing(kind, force, silent, systems)`,
+Batocera's `ThreadedHasher::start`:
+
+1. A run going: asks to stop it (nothing when silent).
+2. The games: visible game systems with achievements (and netplay for
+   FIND ALL GAMES), without a hash unless forced, of the chosen systems
+   (INDEX GAMES); none: "NO GAMES FIT THAT CRITERIA." (not silent).
+3. The library: `API_GetGameList` of the consoles of these games only
+   (Batocera downloads RetroAchievements' whole hash library and the
+   list of official games, several MB), games with achievements, their
+   hashes; under the busy popup, or silently on the background worker.
+4. The hasher hashes the games (its worker threads); each game hashed
+   gets `cheevosId` (the library's game id, or empty), saved to the
+   gamelist recovery journal. "INDEXING COMPLETED. UPDATE GAMELISTS TO
+   APPLY CHANGES." at the end.
+
+Entry points: RETROACHIEVEMENTS SETTINGS > INDEX GAMES (games to index:
+all or only missing, systems included; the system of the viewed game
+list preselected), turning RetroAchievements on (silent), FIND ALL GAMES
+WITH NETPLAY/ACHIEVEMENTS (all games, CRC32 too), and
+`index_at_startup()` with INDEX NEW GAMES AT STARTUP (for the
+integrator to call, see below).
+
+# Unlocking during play
+
+* Emulator mode, as Batocera: RetroArch earns the achievements. Its
+  settings are written as options of the options engine[^options]
+  (`global.retroarch.cheevos_enable`, `cheevos_username`,
+  `cheevos_token`, `cheevos_hardcore_mode_enable`,
+  `cheevos_leaderboards_enable`, `cheevos_verbose_enable`,
+  `cheevos_richpresence_enable`, `cheevos_start_active` (encore),
+  `cheevos_auto_screenshot`, `cheevos_challenge_indicators`,
+  `cheevos_test_unofficial`, `cheevos_unlock_sound_enable`) when the
+  settings menu closes or the token changes, so `%RETROARCHCONFIG%` gives
+  them to RetroArch. The token is given, not the password. Turned off:
+  `cheevos_enable = false`, the others removed; never turned on: nothing
+  written.
+* The unlock sound's name stays in `global.retroachievements.sound`
+  (`%OPTION:retroachievements.sound%` for a wrapper): RetroArch plays its
+  own `unlock.ogg`.
+* MiSTer: display only (`mister_unlock_support()` is `None`). The only
+  known Main_MiSTer with RetroAchievements[^odelot] reads
+  `/media/fat/retroachievements.cfg` (`username`, `password`,
+  `hardcore`) and needs modified cores. Detection, when it is wanted:
+  when RETROACHIEVEMENTS SETTINGS opens in MiSTer mode (once per
+  session), that file exists and the running Main_MiSTer
+  (`/proc/<pid>/exe`, else `/media/fat/MiSTer`) contains rcheevos'
+  `rcheevos/` user agent marker, read in 64 KB chunks on the background
+  worker; the menu would then write the account and hardcore switch to
+  that file on save and show the OPTIONS it supports.
+
+# Costs
+
+* Off or unused: nothing. No request, thread, file or timer at startup;
+  menus read a few keys when built; the hooks are one function call.
+* A screen: one HTTPS request (a few KB of JSON) on the shared worker,
+  one walk over the games with achievements to match local games (once
+  per screen; Batocera walks all games for each row), badges as drawn
+  (one request each, memory only, bounded by the texture cache).
+* Indexing: one request per console (tens to hundreds of KB, the
+  library held as a hash map of about 50 B per hash during the run),
+  then the hasher: ROM reads streamed through one 64 KB buffer (rcheevos
+  buffers header-stripped ROMs whole: up to 64 MiB), a few sectors per
+  disc. One hasher thread on the DE10-Nano. Estimated on the DE10-Nano
+  (not measured yet): SD read speed bound, about 6 s per 128 MB.
+
+# Batocera bugs fixed
+
+* A playlist (`.m3u`) of a plain-MD5 console (Mega Drive, MSX, Apple
+  II, PC-88) was hashed as its text; RetroAchievements hashes its first
+  disc.
+* Only the games hashed in a run got their `cheevosId`: a game indexed
+  before its achievements were published never got one without
+  re-hashing everything. Games of the same consoles already hashed now
+  get their id from the new library (no file read).
+* The settings menu's login blocked the UI thread (Batocera calls
+  `testAccount` in a save function); it runs under the busy popup.
+* `ThreadedHasher`'s constructor downloaded the hash library on the UI
+  thread; it is downloaded on the background worker.
+
+# Deviations
+
+* Web API key typed by the user (owner's decision); Batocera compiles a
+  developer login in.
+* `API_GetGameList` per console instead of `dorequest.php?r=hashlibrary`
+  and `r=officialgameslist` (several MB).
+* `.pbp` files are hashed (PSP, whole file): Batocera skipped them for
+  its older rcheevos.
+* The game screen's statistics are the subtitle's lines; Batocera draws
+  labels, values and a progress bar in the header.
+* No network check before the screens (Batocera's `checkNetwork`): a
+  request without network fails with its message.
+* Results are cached for 5 minutes in the session (Batocera asks every
+  time).
+
+# Integration (other agents' files)
+
+* RETROACHIEVEMENTS SETTINGS needs an entry: Batocera puts it in GAME
+  SETTINGS, group ACCOUNTS ("RETROACHIEVEMENTS SETTINGS", and
+  "RETROACHIEVEMENTS" when the main menu entry is hidden). In
+  `menu_stubs::open_game_settings` (or a new row hook), before
+  `add_game_settings_options`:
+  `s.add_group("ACCOUNTS"); s.add_entry("RETROACHIEVEMENTS SETTINGS",
+  true, Some(Rc::new(super::gui_retro_achievements_settings::open)),
+  false, false);` and, when `retro_achievements::is_active() &&
+  !settings::get_bool("RetroachievementsMenuitem")`, an entry
+  "RETROACHIEVEMENTS" opening `gui_retro_achievements::show`. GAME
+  SETTINGS is only shown with `es_features.cfg`: in MiSTer mode (and
+  without the catalog) the account must be reachable too, for instance
+  by showing GAME SETTINGS with only its ACCOUNTS group.
+* Game menu (`gui_game_options.rs`, GAME MEDIA): Batocera's "VIEW THIS
+  GAME'S ACHIEVEMENTS" when `game.has_cheevos()`, opening
+  `gui_game_achievements::show_for_game(&game)` and closing the menu;
+  with a catalog and a core without the `cheevos` feature, the
+  description "CURRENT CORE IS NOT COMPATIBLE: <core>" and the
+  compatible cores.
+* System view (`system_view.rs`): the `cheevos` theme action opens
+  `gui_retro_achievements::show` when `retro_achievements::is_active()`
+  and `RetroachievementsMenuitem` is off.
+* Startup: after the systems are loaded (Batocera's
+  `SystemData::loadConfig`), call
+  `retro_achievements::index_at_startup()` (does nothing unless INDEX
+  NEW GAMES AT STARTUP is on).
