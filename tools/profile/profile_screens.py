@@ -602,7 +602,8 @@ def run_one(app, tool, scenario_name, label, ms_bin, scale, cold, ms_name="ms", 
         cmd = ["heaptrack", "-o", str(out / "heaptrack")] + cmd
     elif tool == "callgrind":
         cmd = ["valgrind", "--tool=callgrind", f"--callgrind-out-file={out}/callgrind.out",
-               "--separate-threads=no", "--vgdb=yes"] + cmd
+               "--separate-threads=no", "--vgdb=yes", "--compress-strings=no",
+               "--compress-pos=no"] + cmd
     marks = []
     shots = []
     with Xvfb() as x:
@@ -693,9 +694,7 @@ def run_one(app, tool, scenario_name, label, ms_bin, scale, cold, ms_name="ms", 
                                 "-p", "1", "-n", "15", "-s", "3"], stdout=f, stderr=subprocess.STDOUT)
     if tool == "callgrind":
         for dump in sorted(out.glob("callgrind.out*")):
-            with open(str(dump) + ".txt", "w") as f:
-                subprocess.run(["callgrind_annotate", "--inclusive=no", "--threshold=0", "--auto=no",
-                                str(dump)], stdout=f, stderr=subprocess.DEVNULL)
+            annotate(dump)
     print(f"{label}/{name}-{tool}/{scenario_name}: status {proc.returncode}, "
           f"{frames_in(frames_log)} frame-log lines", flush=True)
 
@@ -1021,6 +1020,22 @@ def heaptrack_sites(section):
     return [[n, site] for site, n in sites.most_common(20)]
 
 
+# main's and the threads' callers, listed by callgrind_annotate with their
+# inclusive costs
+CALLER_ROWS = re.compile(r"^(__libc_start_main.*|\(below main\)|main|start_thread|clone|clone3"
+                         r"|0x[0-9a-f]+|misterstation::main|misterstation::app::es_main::main"
+                         r"|std::sys::backtrace::__rust_begin_short_backtrace.*"
+                         r"|<std::thread::lifecycle::spawn_unchecked.*|<std::sys::thread::.*thread_start)$")
+
+
+def annotate(dump):
+    """Writes the per-function costs of a callgrind dump next to it
+    (`--threshold=100`: every function, `--inclusive=no`: own costs)."""
+    with open(str(dump) + ".txt", "w") as f:
+        subprocess.run(["callgrind_annotate", "--inclusive=no", "--threshold=100", "--auto=no",
+                        str(dump)], stdout=f, stderr=subprocess.DEVNULL)
+
+
 def summarize_callgrind(d):
     meta = json.loads((d / "run.json").read_text())
     rows, _ = read_frames(d / "frames.tsv")
@@ -1044,17 +1059,31 @@ def summarize_callgrind(d):
             if n:
                 ent["ir_per_frame"] = ir // n
         txt = Path(str(dump) + ".txt")
+        if not txt.exists():
+            annotate(dump)
         if txt.exists():
-            top = []
+            # "file:function [object]" rows; the same function appears once
+            # per source file inlined into it: summed per function. Rows at
+            # the phase total are main's callers (callgrind_annotate lists
+            # them even without --inclusive).
+            funcs, objs = Counter(), Counter()
             for line in txt.read_text(errors="replace").splitlines():
-                m = re.match(r"^\s*([\d,]+) \(\s*([\d.]+)%\)\s+(.*)$", line)
-                if m and "PROGRAM TOTALS" not in line:
-                    top.append([int(m.group(1).replace(",", "")), m.group(3)])
-            ent["top"] = [[i, f[:200]] for i, f in top[:15]]
-            objs = Counter()
-            for ir_fn, fn in top:
-                m = re.search(r"\[([^\]]+)\]\s*$", fn)
-                objs[Path(m.group(1)).name if m else "?"] += ir_fn
+                m = re.match(r"^\s*([\d,]+) \(\s*[\d.]+%\)\s+(\S*?):(.*?)(?: \[(.*)\])?$", line)
+                if not m or "PROGRAM TOTALS" in line:
+                    continue
+                n = int(m.group(1).replace(",", ""))
+                if (ir and n >= 0.99 * ir) or CALLER_ROWS.search(m.group(3)):
+                    continue
+                # rows without an object are code inlined from library
+                # sources (rustlib, crates) into the program
+                obj = Path(m.group(4)).name if m.group(4) else "program (inlined)"
+                if obj in ("misterstation", "emulationstation"):
+                    obj = "program"
+                elif obj == "program (inlined)":
+                    obj = "program"
+                funcs[m.group(3)] += n
+                objs[obj] += n
+            ent["top"] = [[n, f[:200]] for f, n in funcs.most_common(15)]
             ent["by_object"] = objs.most_common(8)
         res[phase] = ent
     return res

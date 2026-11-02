@@ -188,8 +188,9 @@ void SDL_GL_SwapWindow(void *window)
 				(unsigned long long)(a - last_a), (unsigned long long)(b - last_b),
 				(unsigned long long)(f - last_f), (unsigned long long)live,
 				(unsigned long long)peak);
-	/* the first frame flushes so the harness sees ES is up */
-	if (++frames == 1)
+	/* the first frames are written at once: the harness waits for the
+	 * second one (the first comes from window creation) */
+	if (++frames <= 2)
 		flush_buf();
 #ifndef NO_MALLOC
 	last_a = __atomic_load_n(&n_allocs, __ATOMIC_RELAXED);
