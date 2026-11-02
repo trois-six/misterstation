@@ -385,6 +385,14 @@ impl SimpleGameListView for BasicGameListView {
         if self.cursor_changed.replace(false) {
             let file = self.basic_selected_file();
             self.update_theme_extras_bindings(file.as_ref());
+            // Batocera (X2): `FileData::setSelectedGame`
+            if let Some(file) = &file {
+                crate::core::scripting::fire_game_selected(
+                    file.get_source_file_data().get_system().get_name(),
+                    file.get_path(),
+                    &file.get_name(),
+                );
+            }
         }
     }
 }
@@ -456,6 +464,19 @@ impl GuiComponent for BasicGameListView {
     }
     fn on_focus_lost(&mut self) {
         self.basic_on_focus_lost();
+    }
+    fn on_show(&mut self) {
+        // GuiComponent::onShow
+        for c in &self.simple.base.children {
+            c.borrow_mut().on_show();
+        }
+        // Batocera (X2): `BasicGameListView::onShow`, the shown list's game
+        let file = self.basic_get_cursor();
+        crate::core::scripting::fire_game_selected(
+            file.get_source_file_data().get_system().get_name(),
+            file.get_path(),
+            &file.get_name(),
+        );
     }
 }
 

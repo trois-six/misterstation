@@ -103,6 +103,34 @@ fn remove_title_path() {
     let _ = std::fs::remove_file(get_title_path());
 }
 
+/// Batocera's end of `stopScreenSaver`: the game list's cursor
+/// (`game-selected`) or the system view's system (`system-selected`) is
+/// announced again.
+fn announce_selection() {
+    if !view_controller::is_initialized() {
+        return;
+    }
+    let vc = view_controller::get();
+    let state = vc.get_state();
+    match state.viewing {
+        view_controller::ViewMode::GameList => {
+            let cursor = vc
+                .get_game_list_view(&state.get_system())
+                .borrow_mut()
+                .get_cursor();
+            scripting::fire_game_selected(
+                cursor.get_source_file_data().get_system().get_name(),
+                cursor.get_path(),
+                &cursor.get_name(),
+            );
+        }
+        view_controller::ViewMode::SystemSelect => {
+            scripting::fire_system_selected(state.get_system().get_name());
+        }
+        _ => {}
+    }
+}
+
 /// `class SystemScreenSaver : public Window::ScreenSaver`.
 pub struct SystemScreenSaver {
     video_screensaver: Option<Rc<RefCell<VideoComponent>>>,
@@ -618,6 +646,8 @@ impl ScreenSaver for SystemScreenSaver {
                             "randomvideo",
                         ],
                     );
+                    // Batocera (X2)
+                    scripting::fire_game_selected(&system_name, game.get_path(), &game.get_name());
                 }
                 return;
             }
@@ -671,6 +701,8 @@ impl ScreenSaver for SystemScreenSaver {
                         "slideshow",
                     ],
                 );
+                // Batocera (X2): the path, where ES gives the file name
+                scripting::fire_game_selected(&system_name, game.get_path(), &game.get_name());
             }
             return;
         }
@@ -716,6 +748,10 @@ impl ScreenSaver for SystemScreenSaver {
             if self.state != State::Inactive {
                 // Batocera's StopMusicOnScreenSaver: the music comes back
                 music_hook(|h| h.restore);
+                // Batocera (X2): the screensaver announced its own games,
+                // the selection is announced again (deferred: the views may
+                // be borrowed up the stack)
+                crate::core::window::defer(announce_selection);
             }
         }
 

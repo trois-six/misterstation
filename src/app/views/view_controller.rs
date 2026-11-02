@@ -786,6 +786,9 @@ impl ViewController {
             state.system = Some(system.clone());
         }
 
+        // Batocera (X2)
+        crate::core::scripting::fire_system_selected(system.get_name());
+
         let system_list = self.get_system_list_view();
         {
             let mut sl = system_list.borrow_mut();

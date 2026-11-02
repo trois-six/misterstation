@@ -943,7 +943,11 @@ pub fn start_screen_saver(system: Option<SystemDataRef>) {
         return;
     };
     if !with(|w| w.render_screen_saver) {
-        scripting::fire_event("screensaver-start", &[]);
+        // Batocera (X1): the behavior as argument
+        scripting::fire_event(
+            "screensaver-start",
+            &[&settings::get_string("ScreenSaverBehavior")],
+        );
         // Batocera: the screen extras too
         for extra in with(|w| w.screen_extras.clone()) {
             extra.borrow_mut().on_screen_saver_activate();

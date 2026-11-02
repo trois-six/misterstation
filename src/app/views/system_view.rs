@@ -1140,7 +1140,7 @@ impl IListComponent for SystemView {
         }
     }
 
-    fn on_cursor_changed(&mut self, _state: CursorState) {
+    fn on_cursor_changed(&mut self, state: CursorState) {
         // Batocera (V14): the focused system's media folders are listed in
         // the background
         if let Some(entry) = self.list.entries.get(self.list.cursor as usize) {
@@ -1237,6 +1237,11 @@ impl IListComponent for SystemView {
             && !self.base.is_animation_playing(0)
         {
             return;
+        }
+
+        // Batocera (X2): the carousel stopped on a system
+        if state == CursorState::Stopped {
+            crate::core::scripting::fire_system_selected(self.get_selected().get_name());
         }
 
         // Batocera: the instant power saver does not move the carousel

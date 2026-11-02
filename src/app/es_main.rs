@@ -1687,6 +1687,9 @@ pub fn run(argv: &[String]) -> i32 {
         boot_tasks::start();
     }
 
+    // Batocera's `start` event (X1), before the systems load
+    crate::core::scripting::fire_event("start", &[]);
+
     // Batocera's theme dialect reads the board, the screen and the settings
     // (before any system theme loads)
     install_theme_environment();

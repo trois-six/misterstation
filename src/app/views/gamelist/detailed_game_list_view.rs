@@ -526,6 +526,17 @@ impl DetailedGameListView {
                 Some(list.get_selected().clone())
             }
         };
+        // Batocera (X2): `FileData::setSelectedGame` (not while scrolling)
+        if let Some(file) = file
+            .as_ref()
+            .filter(|_| !self.basic.list.borrow().is_scrolling())
+        {
+            crate::core::scripting::fire_game_selected(
+                file.get_source_file_data().get_system().get_name(),
+                file.get_path(),
+                &file.get_name(),
+            );
+        }
 
         let fading_out = match file {
             None => {
