@@ -1,23 +1,32 @@
-//! Callback-driven output device for backends without their own audio
+//! Callback-driven output devices for backends without their own audio
 //! thread (raw ALSA, MiSTer's `/dev/MrAudio`, the null device): what SDL's
-//! audio thread does (`SDL_RunAudio`) for SDL's backends.
+//! audio thread does (`SDL_RunAudio`) for SDL's backends, plus the mixing
+//! of several devices that a sound server does for SDL.
 //!
-//! A writer thread waits while the device is paused, otherwise calls the
-//! [`MixCallback`] for `spec.samples` frames, pauses the device itself when
-//! the callback says so (atomically with the callback, under the state
-//! lock, like `SDL_PauseAudio(1)` from inside an SDL callback), converts
-//! the chunk to the sink's rate and hands it to the [`PcmSink`]. All
-//! buffers are allocated when the device opens; the loop allocates nothing.
+//! One writer thread drives the hardware output; every device opened while
+//! it runs is a *client* of it (ES's `AudioManager` device and the FFmpeg
+//! video player's device play together, as they do through PulseAudio or
+//! PipeWire with SDL; the MrAudio ring and an ALSA `hw` device take one
+//! writer only). For each output chunk, the thread calls the
+//! [`MixCallback`] of every playing client for `spec.samples` frames as
+//! often as needed, pauses a client itself when its callback says so
+//! (atomically with the callback, under the state lock, like
+//! `SDL_PauseAudio(1)` from inside an SDL callback), converts its samples
+//! to the sink's rate, sums the clients with saturation and hands the
+//! chunk to the [`PcmSink`]. Buffers are allocated when a client opens; the
+//! loop allocates nothing once they reached their working size.
 //!
 //! Sinks whose writes do not block until the hardware has room (MrAudio's
 //! ring buffer, the null device) are paced on the monotonic clock, keeping
 //! at most one chunk queued ahead of playback.
 //!
-//! Closing (dropping the device) does not wait for the thread: it finishes
-//! the chunk it is writing, lets the queued audio play (`drain`) and exits;
-//! the next [`open`] joins it first, so a device is never opened twice.
+//! Closing the last client (dropping its device) does not wait for the
+//! thread: it finishes the chunk it is writing, lets the queued audio play
+//! (`drain`) and exits; the next [`open`] joins it first, so the hardware
+//! is never opened twice. No thread exists while no device is open.
 
 use std::io;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -61,8 +70,8 @@ impl PcmSink for NullSink {
 }
 
 /// Stateful linear-interpolation resampler for interleaved stereo S16
-/// (device-side rate adaptation only; sounds themselves are converted with
-/// SDL's resampler, see `cvt`).
+/// (device-side rate adaptation and music streams; sounds themselves are
+/// converted with SDL's resampler, see `cvt`).
 pub(crate) struct LinearResampler {
     /// Input frames per output frame, 32.32 fixed point.
     step: u64,
@@ -115,48 +124,129 @@ impl LinearResampler {
     }
 }
 
-struct State {
+/// One opened device of the shared output.
+struct Client {
+    id: u64,
+    callback: MixCallback,
+    /// `SDL_PauseAudio` state of this device.
     paused: bool,
+    /// The callback's buffer (`spec.samples` frames of S16LE stereo).
+    mix: Vec<u8>,
+    /// The same as samples.
+    pcm: Vec<i16>,
+    /// To the sink's rate, when the device's rate differs.
+    resampler: Option<LinearResampler>,
+    /// Converted samples not written yet (interleaved stereo, sink rate).
+    fifo: Vec<i16>,
+}
+
+impl Client {
+    fn new(id: u64, callback: MixCallback, spec: &AudioSpec, sink_rate: u32, chunk: usize) -> Self {
+        let frames = spec.samples as usize;
+        let freq = spec.freq as u32;
+        let converted = frames * sink_rate as usize / freq as usize + 4;
+        Self {
+            id,
+            callback,
+            paused: true,
+            mix: vec![0u8; frames * 4],
+            pcm: vec![0i16; frames * 2],
+            resampler: (sink_rate != freq).then(|| LinearResampler::new(freq, sink_rate, frames)),
+            fifo: Vec::with_capacity((chunk + converted) * 2),
+        }
+    }
+
+    /// Calls the callback until `want` samples are queued or the device
+    /// pauses itself.
+    fn pull(&mut self, want: usize) {
+        while self.fifo.len() < want && !self.paused {
+            if !(self.callback)(&mut self.mix) {
+                // no. pause audio till a Sound::play() wakes us up
+                self.paused = true;
+            }
+            for (s, b) in self.pcm.iter_mut().zip(self.mix.chunks_exact(2)) {
+                *s = i16::from_le_bytes([b[0], b[1]]);
+            }
+            match self.resampler.as_mut() {
+                Some(r) => self.fifo.extend_from_slice(r.process(&self.pcm)),
+                None => self.fifo.extend_from_slice(&self.pcm),
+            }
+        }
+    }
+
+    /// Whether the client has something to play.
+    fn active(&self) -> bool {
+        !self.paused || !self.fifo.is_empty()
+    }
+}
+
+struct State {
+    clients: Vec<Client>,
     quit: bool,
 }
 
-struct Shared {
+/// The output the writer thread drives.
+struct Output {
     state: Mutex<State>,
     cond: Condvar,
 }
 
-impl Shared {
+impl Output {
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
-/// The writer thread of the previously closed device, joined by [`open`].
+/// The running output: shared state, sink rate, chunk size, thread.
+struct Running {
+    output: Arc<Output>,
+    rate: u32,
+    chunk: usize,
+    thread: JoinHandle<()>,
+}
+
+/// The running output, if any device is open.
+static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
+/// The writer thread of the previously closed output, joined by [`open`].
 static PENDING: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
+/// Client ids.
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 fn join_pending() {
-    let handle = PENDING
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .take();
+    let handle = lock(&PENDING).take();
     if let Some(h) = handle {
         let _ = h.join();
     }
 }
 
-/// A device driven by a writer thread.
+/// A device: a client of the shared output.
 pub(crate) struct ThreadedDevice {
-    shared: Arc<Shared>,
-    thread: Option<JoinHandle<()>>,
+    output: Arc<Output>,
+    id: u64,
 }
 
-/// Opens a device on `sink` for `desired` (which must be S16LSB stereo,
-/// the only format ES opens), paused like `SDL_OpenAudio`.
+/// Opens a device for `desired` (which must be S16LSB stereo, the only
+/// format opened here), paused like `SDL_OpenAudio`. When no output runs,
+/// `make_sink` opens the hardware and the writer thread starts, with
+/// output chunks of `desired.samples` frames at `desired.freq` converted to
+/// the sink's rate; otherwise the device joins the running output.
 pub(crate) fn open(
     desired: &AudioSpec,
     callback: MixCallback,
-    sink: Box<dyn PcmSink>,
+    make_sink: impl FnOnce() -> Result<Box<dyn PcmSink>, String>,
 ) -> Result<Box<dyn AudioDevice>, String> {
+    Ok(Box::new(open_client(desired, callback, make_sink)?))
+}
+
+fn open_client(
+    desired: &AudioSpec,
+    callback: MixCallback,
+    make_sink: impl FnOnce() -> Result<Box<dyn PcmSink>, String>,
+) -> Result<ThreadedDevice, String> {
     if desired.format != AUDIO_S16LSB
         || desired.channels != 2
         || desired.freq <= 0
@@ -164,39 +254,47 @@ pub(crate) fn open(
     {
         return Err("Unsupported audio format".into());
     }
-    join_pending();
 
-    let shared = Arc::new(Shared {
-        state: Mutex::new(State {
-            paused: true,
-            quit: false,
-        }),
-        cond: Condvar::new(),
-    });
-    let frames = desired.samples as usize;
-    let freq = desired.freq as u32;
-    let thread_shared = shared.clone();
-    let thread = thread::Builder::new()
-        .name("audio".into())
-        .spawn(move || run(&thread_shared, callback, sink, frames, freq))
-        .map_err(|e| e.to_string())?;
-    Ok(Box::new(ThreadedDevice {
-        shared,
-        thread: Some(thread),
-    }))
+    let mut running = lock(&RUNNING);
+    if running.is_none() {
+        join_pending();
+        let sink = make_sink()?;
+        let rate = sink.rate();
+        let chunk = (desired.samples as usize * rate as usize).div_ceil(desired.freq as usize);
+        let output = Arc::new(Output {
+            state: Mutex::new(State {
+                clients: Vec::new(),
+                quit: false,
+            }),
+            cond: Condvar::new(),
+        });
+        let thread_output = output.clone();
+        let thread = thread::Builder::new()
+            .name("audio".into())
+            .spawn(move || run(&thread_output, sink, chunk))
+            .map_err(|e| e.to_string())?;
+        *running = Some(Running {
+            output,
+            rate,
+            chunk,
+            thread,
+        });
+    }
+    let Some(r) = running.as_ref() else {
+        unreachable!("output started above")
+    };
+    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+    let client = Client::new(id, callback, desired, r.rate, r.chunk);
+    r.output.lock().clients.push(client);
+    Ok(ThreadedDevice {
+        output: r.output.clone(),
+        id,
+    })
 }
 
-fn run(
-    shared: &Shared,
-    callback: MixCallback,
-    mut sink: Box<dyn PcmSink>,
-    frames: usize,
-    freq: u32,
-) {
-    let mut mix = vec![0u8; frames * 4];
-    let mut pcm = vec![0i16; frames * 2];
+fn run(output: &Output, mut sink: Box<dyn PcmSink>, chunk: usize) {
+    let mut out = vec![0i16; chunk * 2];
     let rate = sink.rate();
-    let mut resampler = (rate != freq).then(|| LinearResampler::new(freq, rate, frames));
     let paced = sink.paced();
     // (start of the stream, frames written since)
     let mut clock: Option<(Instant, u64)> = None;
@@ -204,26 +302,23 @@ fn run(
 
     loop {
         {
-            let mut st = shared.lock();
-            while st.paused && !st.quit {
-                st = shared.cond.wait(st).unwrap_or_else(PoisonError::into_inner);
+            let mut st = output.lock();
+            while !st.quit && !st.clients.iter().any(Client::active) {
+                st = output.cond.wait(st).unwrap_or_else(PoisonError::into_inner);
             }
             if st.quit {
                 break;
             }
-            if !callback(&mut mix) {
-                // no. pause audio till a Sound::play() wakes us up
-                st.paused = true;
+            out.fill(0);
+            for client in st.clients.iter_mut() {
+                client.pull(out.len());
+                let n = client.fifo.len().min(out.len());
+                for (o, &s) in out.iter_mut().zip(&client.fifo[..n]) {
+                    *o = o.saturating_add(s);
+                }
+                client.fifo.drain(..n);
             }
         }
-
-        for (s, b) in pcm.iter_mut().zip(mix.chunks_exact(2)) {
-            *s = i16::from_le_bytes([b[0], b[1]]);
-        }
-        let out: &[i16] = match resampler.as_mut() {
-            Some(r) => r.process(&pcm),
-            None => &pcm,
-        };
         let out_frames = (out.len() / 2) as u64;
 
         if paced || failed {
@@ -248,7 +343,7 @@ fn run(
             }
         }
         if !failed {
-            if let Err(e) = sink.write(out) {
+            if let Err(e) = sink.write(&out) {
                 log::error!("Audio output error: {e}");
                 // keep the device clocked so sounds still advance and end
                 failed = true;
@@ -266,27 +361,38 @@ fn run(
 
 impl AudioDevice for ThreadedDevice {
     fn pause(&mut self, pause_on: bool) {
-        let mut st = self.shared.lock();
-        st.paused = pause_on;
+        let mut st = self.output.lock();
+        if let Some(c) = st.clients.iter_mut().find(|c| c.id == self.id) {
+            c.paused = pause_on;
+        }
         drop(st);
-        self.shared.cond.notify_all();
+        self.output.cond.notify_all();
     }
 
     fn status(&self) -> AudioStatus {
-        if self.shared.lock().paused {
-            AudioStatus::Paused
-        } else {
-            AudioStatus::Playing
+        let st = self.output.lock();
+        match st.clients.iter().find(|c| c.id == self.id) {
+            Some(c) if !c.paused => AudioStatus::Playing,
+            _ => AudioStatus::Paused,
         }
     }
 }
 
 impl Drop for ThreadedDevice {
     fn drop(&mut self) {
-        self.shared.lock().quit = true;
-        self.shared.cond.notify_all();
-        if let Some(t) = self.thread.take() {
-            *PENDING.lock().unwrap_or_else(PoisonError::into_inner) = Some(t);
+        let mut running = lock(&RUNNING);
+        let mut st = self.output.lock();
+        st.clients.retain(|c| c.id != self.id);
+        let last = st.clients.is_empty();
+        if last {
+            st.quit = true;
+        }
+        drop(st);
+        if last {
+            self.output.cond.notify_all();
+            if let Some(r) = running.take() {
+                *lock(&PENDING) = Some(r.thread);
+            }
         }
     }
 }
@@ -294,7 +400,7 @@ impl Drop for ThreadedDevice {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicUsize;
 
     #[test]
     fn linear_resampler_is_continuous_across_chunks() {
@@ -325,8 +431,16 @@ mod tests {
         CALLS.fetch_add(1, Ordering::SeqCst) == 0
     }
 
+    fn wait_paused(dev: &dyn AudioDevice) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while dev.status() != AudioStatus::Paused && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+
     #[test]
     fn device_pauses_itself_when_the_callback_says_so() {
+        let _guard = crate::core::test_lock::lock();
         let spec = AudioSpec {
             freq: 44100,
             format: AUDIO_S16LSB,
@@ -334,14 +448,11 @@ mod tests {
             samples: 64,
             ..AudioSpec::default()
         };
-        let mut dev = open(&spec, two_chunks, Box::new(NullSink::new(48000))).unwrap();
+        let mut dev = open(&spec, two_chunks, || Ok(Box::new(NullSink::new(48000)))).unwrap();
         assert_eq!(dev.status(), AudioStatus::Paused);
         assert_eq!(CALLS.load(Ordering::SeqCst), 0);
         dev.pause(false);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while dev.status() != AudioStatus::Paused && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(1));
-        }
+        wait_paused(dev.as_ref());
         assert_eq!(dev.status(), AudioStatus::Paused);
         assert_eq!(CALLS.load(Ordering::SeqCst), 2);
         drop(dev);
@@ -351,6 +462,90 @@ mod tests {
             channels: 1,
             ..spec
         };
-        assert!(open(&bad, two_chunks, Box::new(NullSink::new(1))).is_err());
+        assert!(open(&bad, two_chunks, || Ok(Box::new(NullSink::new(1)))).is_err());
+    }
+
+    /// A paced sink recording what it is given.
+    struct Capture(Arc<Mutex<Vec<i16>>>);
+
+    impl PcmSink for Capture {
+        fn rate(&self) -> u32 {
+            44100
+        }
+        fn write(&mut self, frames: &[i16]) -> io::Result<()> {
+            lock(&self.0).extend_from_slice(frames);
+            Ok(())
+        }
+        fn paced(&self) -> bool {
+            true
+        }
+    }
+
+    static A_CALLS: AtomicUsize = AtomicUsize::new(0);
+    static B_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    fn fill(stream: &mut [u8], v: i16) {
+        for c in stream.chunks_exact_mut(2) {
+            c.copy_from_slice(&v.to_le_bytes());
+        }
+    }
+
+    /// Three chunks of 30000, then pauses.
+    fn loud(stream: &mut [u8]) -> bool {
+        fill(stream, 30000);
+        A_CALLS.fetch_add(1, Ordering::SeqCst) < 2
+    }
+
+    /// Five chunks of 5000 (half the size of `loud`'s), then pauses.
+    fn quiet(stream: &mut [u8]) -> bool {
+        fill(stream, 5000);
+        B_CALLS.fetch_add(1, Ordering::SeqCst) < 4
+    }
+
+    #[test]
+    fn devices_share_one_output_and_are_mixed() {
+        let _guard = crate::core::test_lock::lock();
+        let written = Arc::new(Mutex::new(Vec::new()));
+        let sink_written = written.clone();
+        let spec = |samples| AudioSpec {
+            freq: 44100,
+            format: AUDIO_S16LSB,
+            channels: 2,
+            samples,
+            ..AudioSpec::default()
+        };
+        let a = open_client(&spec(64), loud, move || Ok(Box::new(Capture(sink_written)))).unwrap();
+        let b = open_client(&spec(32), quiet, || panic!("the output is shared")).unwrap();
+        assert!(lock(&RUNNING).is_some());
+
+        // both start within the same chunk
+        {
+            let mut st = a.output.lock();
+            for c in st.clients.iter_mut() {
+                c.paused = false;
+            }
+        }
+        a.output.cond.notify_all();
+        wait_paused(&a);
+        wait_paused(&b);
+        // the last chunks queued are written after the pauses
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while lock(&written).len() < 3 * 128 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(1));
+        }
+        drop(a);
+        assert!(lock(&RUNNING).is_some(), "b still uses the output");
+        drop(b);
+        assert!(lock(&RUNNING).is_none());
+        join_pending();
+
+        let out = lock(&written).clone();
+        // 3 chunks of 64 frames: loud + quiet saturated, the quiet device
+        // (5 chunks of 32 frames) ends in the middle of the third
+        assert_eq!(out.len(), 3 * 128);
+        assert!(out[..320].iter().all(|&s| s == i16::MAX), "saturated sum");
+        assert!(out[320..].iter().all(|&s| s == 30000));
+        assert_eq!(A_CALLS.load(Ordering::SeqCst), 3);
+        assert_eq!(B_CALLS.load(Ordering::SeqCst), 5);
     }
 }

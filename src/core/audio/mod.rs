@@ -14,6 +14,9 @@
 //!     when present (MiSTer), else the first ALSA PCM playback device
 //!     through the kernel ioctls (no libasound);
 //!   * a null device (clocked, discards samples) when no output exists.
+//!
+//!   The native outputs (all but SDL) are shared: every device opened is
+//!   mixed into one hardware stream (see `threaded.rs`).
 //! * [`alsa_ctl`] (Linux): ALSA simple-mixer volume through the control
 //!   ioctls, for `VolumeControl`.
 
@@ -273,26 +276,32 @@ pub fn open_audio(
     }
 }
 
+/// A native device: a client of the shared output (see [`threaded`]),
+/// which opens the hardware when it is not running yet.
 #[cfg(not(feature = "sdl"))]
 fn open_native(desired: &AudioSpec, callback: MixCallback) -> Result<Box<dyn AudioDevice>, String> {
+    threaded::open(desired, callback, || native_sink(desired))
+}
+
+/// The hardware output: MrAudio, else the first ALSA PCM device, else the
+/// null device.
+#[cfg(not(feature = "sdl"))]
+fn native_sink(desired: &AudioSpec) -> Result<Box<dyn threaded::PcmSink>, String> {
     #[cfg(target_os = "linux")]
     {
         if mraudio::available() {
-            let sink = mraudio::MrAudioSink::open()?;
-            return threaded::open(desired, callback, Box::new(sink));
+            return Ok(Box::new(mraudio::MrAudioSink::open()?));
         }
         if let Some(path) = alsa_pcm::find_playback_device() {
-            let sink =
-                alsa_pcm::AlsaSink::open(&path, desired.freq as u32, desired.samples as u32)?;
-            return threaded::open(desired, callback, Box::new(sink));
+            return Ok(Box::new(alsa_pcm::AlsaSink::open(
+                &path,
+                desired.freq as u32,
+                desired.samples as u32,
+            )?));
         }
     }
     log::warn!("No audio output device found, sounds are discarded");
-    threaded::open(
-        desired,
-        callback,
-        Box::new(threaded::NullSink::new(desired.freq as u32)),
-    )
+    Ok(Box::new(threaded::NullSink::new(desired.freq as u32)))
 }
 
 #[cfg(test)]
