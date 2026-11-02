@@ -426,6 +426,8 @@ fn background_run() {
 
     let hashed = Rc::new(RefCell::new(Vec::new()));
     let seen = hashed.clone();
+    // paused, so the run cannot end before the checks below
+    pause();
     start(
         HasherRun {
             title: "SEARCHING NETPLAY GAMES".into(),
@@ -453,6 +455,7 @@ fn background_run() {
         },
         true,
     );
+    resume();
     wait_for_run_end();
 
     let md = |name: &str, key: &str| by_name(name).metadata.borrow().get(key).to_owned();
