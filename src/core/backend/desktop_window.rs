@@ -141,6 +141,9 @@ impl Surface for WindowSurface {
     }
 }
 
+/// How often [`WindowEvents::wait_event_timeout`] looks at the window.
+const POLL_SLICE: Duration = Duration::from_millis(5);
+
 struct WindowEvents {
     shared: Rc<RefCell<Shared>>,
     #[cfg(target_os = "linux")]
@@ -183,11 +186,20 @@ impl EventSource for WindowEvents {
             if let Some(ev) = self.pump() {
                 return Some(ev);
             }
-            if deadline.is_some_and(|d| Instant::now() >= d) {
-                return None;
-            }
-            // The window has no waitable descriptor: poll at ~200 Hz.
-            std::thread::sleep(Duration::from_millis(5));
+            let slice = match deadline {
+                Some(d) => {
+                    let left = d.saturating_duration_since(Instant::now());
+                    if left.is_zero() {
+                        return None;
+                    }
+                    left.min(POLL_SLICE)
+                }
+                None => POLL_SLICE,
+            };
+            // The window has no waitable descriptor: poll at ~200 Hz,
+            // without sleeping past the deadline (the main loop's frame
+            // pacing waits here).
+            std::thread::sleep(slice);
         }
     }
 
@@ -324,6 +336,8 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
             Box::new(surface),
         )),
         events: Box::new(events),
+        // minifb does not tell: the main loop assumes 60 Hz
+        refresh_rate: 0,
     })
 }
 

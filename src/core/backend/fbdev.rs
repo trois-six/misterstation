@@ -398,6 +398,59 @@ impl Blitter {
     }
 }
 
+/// The timings of a framebuffer video mode (`struct fb_var_screeninfo`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ModeTimings {
+    /// Pixel clock period in picoseconds; 0 when the driver gives none.
+    pub pixclock: u32,
+    pub xres: u32,
+    pub left_margin: u32,
+    pub right_margin: u32,
+    pub hsync_len: u32,
+    pub yres: u32,
+    pub upper_margin: u32,
+    pub lower_margin: u32,
+    pub vsync_len: u32,
+    /// `FB_VMODE_*`.
+    pub vmode: u32,
+}
+
+/// `FB_VMODE_INTERLACED`.
+const FB_VMODE_INTERLACED: u32 = 1;
+/// `FB_VMODE_DOUBLE`.
+const FB_VMODE_DOUBLE: u32 = 2;
+/// `FB_VMODE_MASK`.
+const FB_VMODE_MASK: u32 = 255;
+
+/// The refresh rate of a framebuffer mode in Hz, rounded, computed from its
+/// timings like the kernel's `fb_var_to_videomode`; 0 when the driver gives
+/// no pixel clock (MiSTer_fb, whose mode is the FPGA's).
+pub fn refresh_rate(t: &ModeTimings) -> i32 {
+    if t.pixclock == 0 {
+        return 0;
+    }
+    let htotal = u64::from(t.xres)
+        + u64::from(t.left_margin)
+        + u64::from(t.right_margin)
+        + u64::from(t.hsync_len);
+    let mut vtotal = u64::from(t.yres)
+        + u64::from(t.upper_margin)
+        + u64::from(t.lower_margin)
+        + u64::from(t.vsync_len);
+    match t.vmode & FB_VMODE_MASK {
+        FB_VMODE_INTERLACED => vtotal /= 2,
+        FB_VMODE_DOUBLE => vtotal *= 2,
+        _ => {}
+    }
+    if htotal == 0 || vtotal == 0 {
+        return 0;
+    }
+    // PICOS2KHZ, in Hz
+    let pixel_hz = 1_000_000_000 / u64::from(t.pixclock) * 1000;
+    let hfreq = pixel_hz / htotal;
+    i32::try_from((hfreq + vtotal / 2) / vtotal).unwrap_or(0)
+}
+
 /// Window / screen geometry from the settings, as `Renderer::createWindow`
 /// computes it (0 means "use the display mode" / "same as the window").
 pub fn geometry_for(
@@ -440,7 +493,10 @@ mod device {
     use std::ffi::CString;
     use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 
-    use super::{Blitter, PixelFormat, Placement, Platform, VideoConfig, geometry_for};
+    use super::{
+        Blitter, ModeTimings, PixelFormat, Placement, Platform, VideoConfig, geometry_for,
+        refresh_rate,
+    };
     use crate::core::backend::evdev::{EvdevEventSource, EvdevOptions};
     use crate::core::renderer::Rect;
     use crate::core::renderer::software::{SoftwareBackend, Surface};
@@ -598,6 +654,8 @@ mod device {
         /// Byte offset of the visible area (`yoffset` / `xoffset`).
         origin: usize,
         vsync: bool,
+        /// The last present waited for the vertical blank.
+        synced: bool,
         _console: Option<ConsoleGuard>,
     }
 
@@ -620,17 +678,27 @@ mod device {
         }
 
         fn present(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect) {
+            self.synced = false;
             if self.vsync {
                 let mut crtc: u32 = 0;
-                if !ioctl(self.fd.as_raw_fd(), FBIO_WAITFORVSYNC, &mut crtc) {
+                if ioctl(self.fd.as_raw_fd(), FBIO_WAITFORVSYNC, &mut crtc) {
+                    self.synced = true;
+                } else if std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted
+                {
                     log::warn!("FBIO_WAITFORVSYNC is not supported, VSync disabled");
                     self.vsync = false;
                 }
+                // A signal (the MiSTer's SIGUSR1 / SIGTERM handlers have no
+                // SA_RESTART) only cuts this wait short: VSync stays on.
             }
             // SAFETY: `create` checked that the visible area is inside the
             // mapping, which lives as long as self.
             let dst = unsafe { visible(self.map, self.origin, self.blitter.memory_size()) };
             self.blitter.blit(frame, width, height, dirty, dst);
+        }
+
+        fn synced(&self) -> bool {
+            self.synced
         }
     }
 
@@ -740,6 +808,7 @@ mod device {
             map_len,
             origin,
             vsync: config.vsync,
+            synced: false,
             _console: console,
         };
         log::info!("Created window successfully.");
@@ -752,6 +821,18 @@ mod device {
                 Box::new(surface),
             )),
             events: Box::new(EvdevEventSource::new(EvdevOptions::default())),
+            refresh_rate: refresh_rate(&ModeTimings {
+                pixclock: var.pixclock,
+                xres: var.xres,
+                left_margin: var.left_margin,
+                right_margin: var.right_margin,
+                hsync_len: var.hsync_len,
+                yres: var.yres,
+                upper_margin: var.upper_margin,
+                lower_margin: var.lower_margin,
+                vsync_len: var.vsync_len,
+                vmode: var.vmode,
+            }),
         })
     }
 }
@@ -1007,6 +1088,49 @@ mod tests {
         b.set_screen_effects(&[]);
         b.blit(&frame(3, 2), 3, 2, Rect::new(0, 0, 3, 2), &mut mem);
         assert_eq!(px32(&mem, 8, 1, 0), 0xFF00_0000);
+    }
+
+    #[test]
+    fn refresh_rate_from_mode_timings() {
+        let mode = |pixclock, h: [u32; 4], v: [u32; 4], vmode| ModeTimings {
+            pixclock,
+            xres: h[0],
+            left_margin: h[1],
+            right_margin: h[2],
+            hsync_len: h[3],
+            yres: v[0],
+            upper_margin: v[1],
+            lower_margin: v[2],
+            vsync_len: v[3],
+            vmode,
+        };
+        // CEA 1080p60 (148.5 MHz)
+        let p1080 = mode(6734, [1920, 148, 88, 44], [1080, 36, 4, 5], 0);
+        assert_eq!(refresh_rate(&p1080), 60);
+        // VGA 640x480 at 59.94 Hz (25.175 MHz)
+        assert_eq!(
+            refresh_rate(&mode(39722, [640, 48, 16, 96], [480, 33, 10, 2], 0)),
+            60
+        );
+        // PAL 720x576 at 50 Hz (27 MHz)
+        assert_eq!(
+            refresh_rate(&mode(37037, [720, 68, 12, 64], [576, 39, 5, 5], 0)),
+            50
+        );
+        // interlaced: the field rate; double scan: half
+        let i1080 = mode(13468, [1920, 148, 88, 44], [1080, 30, 4, 10], 1);
+        assert_eq!(refresh_rate(&i1080), 60);
+        let double = ModeTimings { vmode: 2, ..p1080 };
+        assert_eq!(refresh_rate(&double), 30);
+        // MiSTer_fb sets no pixel clock: unknown
+        assert_eq!(
+            refresh_rate(&ModeTimings {
+                pixclock: 0,
+                ..p1080
+            }),
+            0
+        );
+        assert_eq!(refresh_rate(&ModeTimings::default()), 0);
     }
 
     #[test]

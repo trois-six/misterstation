@@ -211,6 +211,8 @@ pub struct SdlDisplay {
     #[cfg_attr(not(any(feature = "gl", feature = "vulkan")), allow(dead_code))]
     pub(super) video: VideoSubsystem,
     pub(super) geometry: Geometry,
+    /// The display mode's refresh rate in Hz, 0 when SDL does not know it.
+    pub(super) refresh_rate: i32,
     sdl: Sdl,
     initial_cursor_state: bool,
 }
@@ -261,11 +263,11 @@ impl SdlDisplay {
         let num_displays = video.num_video_displays().unwrap_or(0);
         let display = display_index(config.monitor_id, num_displays);
 
-        let (desktop_w, desktop_h) = match video.desktop_display_mode(display) {
-            Ok(mode) => (mode.w, mode.h),
+        let (desktop_w, desktop_h, refresh_rate) = match video.desktop_display_mode(display) {
+            Ok(mode) => (mode.w, mode.h, mode.refresh_rate),
             Err(e) => {
                 error!("SDL_GetDesktopDisplayMode failed: {e}");
-                (0, 0)
+                (0, 0, 0)
             }
         };
         let geometry = compute_geometry(config, desktop_w, desktop_h);
@@ -297,6 +299,7 @@ impl SdlDisplay {
             window,
             video,
             geometry,
+            refresh_rate,
             sdl,
             initial_cursor_state,
         })
@@ -325,7 +328,7 @@ impl SdlDisplay {
 /// Opens the SDL window, the renderer selected by `config.renderer` and the
 /// SDL input (`Window::init` + `InputManager::init`).
 pub fn create(config: &VideoConfig) -> Result<Platform, String> {
-    let (geometry, backend, sdl): (Geometry, Box<dyn renderer::Backend>, Sdl) =
+    let (geometry, refresh_rate, backend, sdl): (Geometry, i32, Box<dyn renderer::Backend>, Sdl) =
         match config.renderer {
             RendererKind::OpenGl => {
                 #[cfg(feature = "gl")]
@@ -335,8 +338,9 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
                     let display = SdlDisplay::open(config, true, super::gl::setup_window)?;
                     let sdl = display.sdl.clone();
                     let geometry = display.geometry;
+                    let refresh_rate = display.refresh_rate;
                     let backend = super::gl::GlBackend::new(display, config.vsync)?;
-                    (geometry, Box::new(backend), sdl)
+                    (geometry, refresh_rate, Box::new(backend), sdl)
                 }
                 #[cfg(not(feature = "gl"))]
                 {
@@ -351,8 +355,9 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
                     let display = SdlDisplay::open(config, true, super::gl_legacy::setup_window)?;
                     let sdl = display.sdl.clone();
                     let geometry = display.geometry;
+                    let refresh_rate = display.refresh_rate;
                     let backend = super::gl_legacy::GlLegacyBackend::new(display, config.vsync)?;
-                    (geometry, Box::new(backend), sdl)
+                    (geometry, refresh_rate, Box::new(backend), sdl)
                 }
                 #[cfg(not(any(feature = "gl14", feature = "gles1")))]
                 {
@@ -368,8 +373,9 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
                         SdlDisplay::open_with_flags(config, vulkan_window_flags(config), |_| {})?;
                     let sdl = display.sdl.clone();
                     let geometry = display.geometry;
+                    let refresh_rate = display.refresh_rate;
                     let backend = super::vulkan::VulkanBackend::new(display, config.vsync)?;
-                    (geometry, Box::new(backend), sdl)
+                    (geometry, refresh_rate, Box::new(backend), sdl)
                 }
                 #[cfg(not(feature = "vulkan"))]
                 {
@@ -381,13 +387,14 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
                 display.set_icon();
                 let sdl = display.sdl.clone();
                 let geometry = display.geometry;
+                let refresh_rate = display.refresh_rate;
                 let surface = WindowSurface::new(display);
                 let backend = SoftwareBackend::new(
                     geometry.screen_width,
                     geometry.screen_height,
                     Box::new(surface),
                 );
-                (geometry, Box::new(backend), sdl)
+                (geometry, refresh_rate, Box::new(backend), sdl)
             }
         };
     let events = SdlEvents::new(sdl, config.background_joystick_input)?;
@@ -395,6 +402,7 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
         geometry,
         backend,
         events: Box::new(events),
+        refresh_rate,
     })
 }
 

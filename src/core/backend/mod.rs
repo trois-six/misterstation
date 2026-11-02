@@ -218,6 +218,10 @@ pub struct Platform {
     pub geometry: Geometry,
     pub backend: Box<dyn Backend>,
     pub events: Box<dyn EventSource>,
+    /// The display's refresh rate in Hz, 0 when unknown (like
+    /// `SDL_DisplayMode::refresh_rate`): the main loop runs at most one
+    /// frame per refresh.
+    pub refresh_rate: i32,
 }
 
 /// Opens the display and input devices (`Renderer::init` +

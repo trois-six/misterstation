@@ -724,6 +724,7 @@ fn fake_platform(
             },
             backend: Box::new(FakeBackend(dropped.clone())),
             events: Box::new(FakeEvents(Rc::new(Cell::new(false)))),
+            refresh_rate: 50,
         })
     });
     let screen = screen.map(|log| Box::new(FakeScreen(log)) as Box<dyn ScreenOwner>);
