@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl, background mu
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T09:22:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
@@ -400,23 +400,29 @@ accepts them[^b-sound].
 * `Sound` registers and loads as in ES (Batocera loads only while its
   mixer is initialized and `EnableSounds` is on).
 
-### Integration (changes in other files)
+### Integration
 
-The calls Batocera makes from files other agents own:
+Wired (done). The calls Batocera makes from other files, where the port
+makes them, and the test that checks each:
 
-| Where | Call |
-|---|---|
-| `es_main.rs`, once the views are shown | `gui_favorite_music_selector::play_music_for_current_view(false)` (Batocera's `main`[^b-main]) |
-| `file_data.rs`, after `window::init()` / `volume_control::init()` at the end of a launch | `audio_manager::resume_music();` then, with the launched game's system, `audio_manager::change_playlist(&system.get_theme(), system.get_theme_folder(), true)` (Batocera: that, or `playRandomMusic()` without a system theme[^b-filedata]) |
-| `es_main.rs`, `suspend_for_core` return (MiSTer core loaded from Main's menu) | `audio_manager::resume_music(); gui_favorite_music_selector::play_music_for_current_view(true)` |
-| `system_screen_saver.rs` start (not when loading the next video) | `if settings::get_bool("StopMusicOnScreenSaver") { audio_manager::deinit(); }` (SV1[^b-screensaver]) |
-| `system_screen_saver.rs` stop (leaving the screensaver) | `if settings::get_bool("StopMusicOnScreenSaver") { audio_manager::resume_music(); if settings::get_bool("audio.bgmusic") { gui_favorite_music_selector::play_music_for_current_view(true); } }` |
-| `view_controller.rs`, `go_to_game_list` | `if audio_manager::is_initialized() { audio_manager::change_playlist(&system.get_theme(), system.get_theme_folder(), false); }`[^b-vc] |
-| `system_view.rs`, `on_cursor_changed` | the same with the selected system[^b-sv] |
-| `view_controller.rs`, `input` (after START) | `if ((viewing != GameList && is_mapped_to("leftthumb")) \|\| is_mapped_to("rightthumb")) && input.value != 0 { audio_manager::play_random_music(false); return true; }` (L3 / R3 next song, N9) |
-| `window_impl.rs`, `process_notification_messages` | when the new message starts with `audio_manager::SONG_TITLE_ICON`, first remove the toasts whose message contains it (Batocera's `processSongTitleNotifications`[^b-window]) |
-| video components (`video_vlc_component.rs`, `video_ffmpeg` player) | `audio_manager::set_video_playing(true)` when a video with sound starts playing, `false` when it stops (AU5) |
-| build docs (`quickstart.md`, `development.md`, `ARCHITECTURE.md`, `MISTER.md`) | the DE10-Nano command gains `--features music` (e.g. `--no-default-features --features mister-linux-update,music`) |
+| Where | Call | Test |
+|---|---|---|
+| `es_main.rs`, `run`, once the views are shown (after `go_to_start` / the input configuration) | `gui_favorite_music_selector::play_music_for_current_view(false)` (Batocera's `main`[^b-main]) | `es_main::tests::the_music_starts_with_the_view_and_after_a_core` |
+| `es_main.rs`, `run`, with the screensaver (`install_music_hooks`, once) | `system_screen_saver::set_music_hooks(Some(MusicHooks { stop: audio_manager::deinit, restore }))`; the screensaver tests `StopMusicOnScreenSaver` itself, at its start (not when loading the next video) and when leaving it; `restore` is `audio_manager::resume_music()` then, with `audio.bgmusic`, `play_music_for_current_view(true)` (SV1[^b-screensaver]) | `es_main::tests::the_screensaver_stops_and_restores_the_music` |
+| `es_main.rs`, `install_music_hooks` | `video::set_playing_listener(Some(audio_manager::set_video_playing))`: the players report a video with sound starting and stopping, which lowers the music with `VideoLowersMusic` (AU5) | `es_main::tests::videos_with_sound_lower_the_music` |
+| `es_main.rs`, `suspend_for_core` return (MiSTer core loaded from Main's menu) | `audio_manager::resume_music(); gui_favorite_music_selector::play_music_for_current_view(true)` | `es_main::tests::the_music_starts_with_the_view_and_after_a_core` |
+| `file_data.rs`, `launch_game`, after `window::init()` / `volume_control::init()` | `audio_manager::resume_music()` then, with the launched game's (source) system, `audio_manager::change_playlist(&system.get_theme(), system.get_theme_folder(), true)`[^b-filedata] | `file_data::batocera_tests::the_music_of_the_game_system_comes_back_after_a_launch` |
+| `view_controller.rs`, `go_to_game_list` | `if audio_manager::is_initialized() { audio_manager::change_playlist(&system.get_theme(), system.get_theme_folder(), false); }`[^b-vc] | `view_controller::tests::game_lists_change_the_music_playlist` |
+| `system_view.rs`, `on_cursor_changed` | the same with the selected system[^b-sv] | `system_view::tests::the_selected_system_changes_the_music_playlist` |
+| `view_controller.rs`, `input` (after START) | L3 outside the game lists, or R3, pressed: `audio_manager::play_random_music(false)`, input consumed (N9) | `view_controller::tests::l3_and_r3_skip_to_the_next_song` |
+| `window_impl.rs`, `process_notification_messages` | a new message starting with `audio_manager::SONG_TITLE_ICON` first removes the toasts whose message contains it (Batocera's `processSongTitleNotifications`[^b-window]) | `window_impl::tests::a_song_title_replaces_the_previous_ones` |
+| build docs (`quickstart.md`, `development.md`, `ARCHITECTURE.md`, `CLAUDE.md`) | the DE10-Nano command has `--features mister-linux-update,music` | - |
+
+Without a song or with `audio.bgmusic` off, none of these opens the
+audio device or plays anything (`es_main::tests::
+no_song_or_no_background_music_opens_no_device`): `change_playlist`
+returns after recording the system, `play_random_music` returns at once,
+and the device opens only once a song file opened.
 
 ## Preserved quirks
 
