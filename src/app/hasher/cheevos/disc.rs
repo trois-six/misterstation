@@ -364,10 +364,9 @@ fn open_cue_track<'t>(path: &str, mut track: u32) -> Option<Track<'t>> {
 
                 if current.id == track {
                     done = true;
-                } else if track == FIRST_DATA && current.is_data {
-                    track = current.id;
-                    done = true;
-                } else if track == FIRST_OF_SECOND_SESSION && session == 2 {
+                } else if (track == FIRST_DATA && current.is_data)
+                    || (track == FIRST_OF_SECOND_SESSION && session == 2)
+                {
                     track = current.id;
                     done = true;
                 }
