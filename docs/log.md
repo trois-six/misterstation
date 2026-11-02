@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Update**: Batocera's background music is wired into the application (startup, game and MiSTer core returns, screensaver, video lowering, system playlists, L3/R3 next song, song title toasts) and the window draws the light gun border and crosshairs ([Audio](/porting/core-audio.md), Integration section).
 * **Update**: [Scrapers notes](/porting/app-scrapers.md): Batocera's scraper core, background scraper, scraper screens and the wiring of the [scraper engines](/porting/batocera-scraper-engines.md).
 * **Update**: [MiSTer system menus notes](/porting/mister-system-menus.md): services, security, storage and network shares, MiSTer.ini video and audio, date and time, updates and Linux update, system information screens.
 * **Creation**: Added the [Batocera input notes](/porting/batocera-input.md) (configuration lookup, automatic pads, players, light guns, controller settings); [input notes](/porting/core-input.md) link them.
