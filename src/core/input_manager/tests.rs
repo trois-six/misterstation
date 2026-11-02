@@ -981,8 +981,11 @@ fn configured_joysticks_feed_the_players_controllers() {
     let players = crate::app::file_data::controllers::assign_players(devices, |_| String::new());
     assert_eq!(players.iter().flatten().count(), 2);
 
+    assert_eq!(joystick_ids(), [0, 1, 2]);
+
     // removed joysticks are forgotten
     parse_event(&Event::JoyDeviceRemoved { which: 0 });
+    assert_eq!(joystick_ids(), [1, 2]);
     let left: Vec<_> = configured_joysticks().iter().map(|d| d.index).collect();
     assert_eq!(left, vec![2]);
     drop(deinit());

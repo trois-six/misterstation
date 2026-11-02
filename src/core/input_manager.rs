@@ -482,6 +482,12 @@ pub fn deinit() -> Option<Box<dyn EventSource>> {
     events
 }
 
+/// The instance ids (ES's device ids) of the open joysticks, in
+/// increasing order.
+pub fn joystick_ids() -> Vec<JoystickId> {
+    with(|s| s.joysticks.keys().copied().collect())
+}
+
 /// `getNumJoysticks`.
 pub fn get_num_joysticks() -> i32 {
     with(|s| s.joysticks.len() as i32)

@@ -194,27 +194,16 @@ impl MainFiles {
 }
 
 /// The connected joysticks (the input manager's open devices).
-///
-/// The input manager has no list of its joysticks' ids: they are SDL
-/// instance ids, given in increasing order from 0, so the ids are tried in
-/// order until every joystick is found (a few map lookups; bounded).
 pub(crate) fn connected_pads() -> Vec<Pad> {
-    const MAX_ID: i32 = 4096;
-    let count = input_manager::get_num_joysticks();
-    let mut pads = Vec::new();
-    let mut id = 0;
-    while (pads.len() as i32) < count && id < MAX_ID {
-        if input_manager::get_axis_count_by_device(id) >= 0 {
-            if let Some(config) = input_manager::get_input_config_by_device(id) {
-                pads.push(Pad {
-                    event: input_manager::joystick_device(id),
-                    config,
-                });
-            }
-        }
-        id += 1;
-    }
-    pads
+    input_manager::joystick_ids()
+        .into_iter()
+        .filter_map(|id| {
+            Some(Pad {
+                event: input_manager::joystick_device(id),
+                config: input_manager::get_input_config_by_device(id)?,
+            })
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
