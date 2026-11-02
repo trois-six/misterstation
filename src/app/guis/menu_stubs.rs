@@ -68,7 +68,9 @@ pub fn retro_achievements() -> Option<MenuAction> {
 /// (`es_features.cfg`) exists: without it there are no options
 /// (decision E4) and the emulator choice is in EMULATOR SETTINGS.
 pub fn game_settings() -> Option<MenuAction> {
-    crate::app::custom_features::get().map(|_| open_game_settings as MenuAction)
+    // always shown: it also holds the RetroAchievements account (Batocera
+    // shows GAME SETTINGS everywhere)
+    Some(open_game_settings as MenuAction)
 }
 
 /// Batocera's `openGamesSettings`: TOOLS (UPDATE GAMELISTS), the catalog's
@@ -83,7 +85,30 @@ fn open_game_settings() {
         false,
         false,
     );
-    super::gui_system_options::add_game_settings_options(&mut s);
+    if crate::app::custom_features::get().is_some() {
+        super::gui_system_options::add_game_settings_options(&mut s);
+    }
+    // RetroAchievements (H1-H3): the profile when it is not a main menu
+    // entry, and the account settings
+    if crate::app::retro_achievements::is_active()
+        && !crate::core::settings::get_bool("RetroachievementsMenuitem")
+    {
+        s.add_entry(
+            "RETROACHIEVEMENTS",
+            true,
+            Some(Rc::new(super::gui_retro_achievements::show)),
+            false,
+            false,
+        );
+    }
+    s.add_group("ACCOUNTS");
+    s.add_entry(
+        "RETROACHIEVEMENTS SETTINGS",
+        true,
+        Some(Rc::new(super::gui_retro_achievements_settings::open)),
+        false,
+        false,
+    );
     crate::core::window::push_gui(crate::core::gui_component::make(s));
 }
 

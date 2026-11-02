@@ -560,9 +560,10 @@ fn initialize_menu(
         true,
     );
 
-    // Batocera: UPDATE GAMELISTS is in GAME SETTINGS, or here when there
-    // is no GAME SETTINGS menu
-    if super::menu_stubs::game_settings().is_none() {
+    // Batocera: UPDATE GAMELISTS is in GAME SETTINGS, and here too when
+    // there is no options catalog (GAME SETTINGS then only holds tools
+    // and accounts)
+    if crate::app::custom_features::get().is_none() {
         add_entry(menu, "UPDATE GAMELISTS", 0x777777FF, false, || {
             super::gui_menu::update_game_lists(true)
         });

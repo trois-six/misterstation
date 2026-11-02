@@ -471,18 +471,19 @@ fn game_and_emulator_settings_follow_the_catalog_and_the_choices() {
     use super::super::gui_emulator_settings::GuiSystemEmulatorSettings;
     use super::super::gui_system_options::tests::{load, unload};
 
-    // no catalog, no choice: neither entry
+    // no catalog, no choice: GAME SETTINGS (tools and accounts), no
+    // EMULATOR SETTINGS
     let env = Env::new();
     set_defaults();
     let labels_now = || labels(GuiMenu::new().menu());
-    assert!(!labels_now().iter().any(|l| l == "GAME SETTINGS"));
+    assert!(labels_now().iter().any(|l| l == "GAME SETTINGS"));
     assert!(!labels_now().iter().any(|l| l == "EMULATOR SETTINGS"));
 
     // a system with several emulators: EMULATOR SETTINGS, no catalog yet
     load(&env, false);
     let entries = labels_now();
     assert_eq!(entries, main_entries_full());
-    assert!(!entries.iter().any(|l| l == "GAME SETTINGS"));
+    assert!(entries.iter().any(|l| l == "GAME SETTINGS"));
     let emulators = row_of("EMULATOR SETTINGS");
     assert_eq!(emulators, row_of("GAME COLLECTION SETTINGS") + 1);
     push_menu();
