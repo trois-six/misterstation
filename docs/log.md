@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Creation**: Added the [Batocera RetroAchievements notes](/porting/batocera-retroachievements.md) (hashes checked against rcheevos); GAME SETTINGS is always shown and holds the account settings.
 * **Creation**: Added the [Batocera web API and Zaparoo notes](/porting/batocera-web-api.md); the API runs with the main loop, follows game launches, and the game menu offers Zaparoo tag writing.
 * **Creation**: Added the [Batocera content installer and theme downloader notes](/porting/batocera-content.md).
 * **Update**: [Save states and viewers notes](/porting/batocera-save-states-viewers.md): wiring recorded (registration, launch placeholders and end of game, image viewer items, GAME MEDIA and SAVESTATES in the game menu, CBZ on the hasher's zip reader).

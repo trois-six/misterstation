@@ -116,6 +116,7 @@ intent is unclear.
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept: unwinding tables cost binary size and a panic is a bug to fix |
 | `sTextureMap` keeps expired entries | bounded by the number of files |
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
+| RetroAchievements: no hash for CHD images and a few consoles (Jaguar CD, FM Towns, GameCube, Wii, PS3, `.dosz`, 3DS, `.arduboy`, `.cso`); the `cheevos` theme action of the system view; unlocking on MiSTer once a Main_MiSTer release supports it | CHD codecs; system view actions; MiSTer detection hook |
 | Three zip readers (hasher/CBZ, content installer, MiSTer updater) | one shared `core::utils::zip` |
 | A finished theme preview download does not wake the main loop | post a wake-up from the web image component |
 | Web API: `/addgames` for a system that is not loaded answers 404; `/quit?confirm=menu` shows its own box instead of the QUIT menu | load the system from es_systems.cfg; make `gui_menu::open_quit_menu` reachable |
