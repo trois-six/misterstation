@@ -1793,6 +1793,9 @@ pub fn run(argv: &[String]) -> i32 {
 
     // Batocera's web API: one listener thread, only while it is enabled
     crate::app::services::start();
+    // RetroAchievements: hashes new games only when INDEX NEW GAMES AT
+    // STARTUP is on
+    crate::app::retro_achievements::index_at_startup();
 
     main_loop(&mut EsLoop::new(platform_state.clone()));
 
