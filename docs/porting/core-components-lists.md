@@ -4,7 +4,7 @@ title: Lists, grids, menus and editors
 description: How ES's IList, ComponentList, ComponentGrid, MenuComponent, ScrollableContainer, OptionListComponent, TextEditComponent, DateTimeComponent and DateTimeEditComponent map to MiSTerStation's Rust modules, with the API, the quirks kept and the deviations.
 tags: [porting, es-core, components, lists, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T21:00:00Z }
 sources:
   - { id: es-ilist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/IList.h, title: IList.h }
   - { id: es-list, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ComponentList.cpp, title: ComponentList.cpp }
@@ -167,6 +167,7 @@ comparisons use the allocation address so they work on borrowed cells.
 | `ComponentGrid::setCursorTo` unknown component | `assert(false)` | `debug_assert!` | same as ES release builds |
 | `ComponentList::render` | draws every row and separator, clipped | skips those entirely outside the visible area (1 px margin past the clip) | same pixels; long lists (file browser) stay cheap |
 | `ComponentList::onSizeChanged` | sums the rows above each row (quadratic) | running offset | same layout, linear |
+| `ComponentList::render` row walks | three passes over every row per frame (rows, separators, `getTotalRowHeight` for the scrollbar) | one: the render pass also records the first and last row whose separator is drawn (with the first one's top) and the total height; the separator pass walks only those rows, the scrollbar takes the total | same additions in the same order, so the same positions (a test compares the commands with ES's pass at every camera position); a third of the per-row work in long lists: estimated 30,000 instructions (50 µs on the DE10-Nano) per frame for a 1,000-row file browser; the menus of the profiling scenarios are short, where it does not show (about 2,900 instructions of the list's own per frame, before and after) |
 
 ## ES bugs fixed
 

@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T21:00:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -245,6 +245,7 @@ Marked `// ES bug fixed:` in the code.
 |---|---|---|
 | indexing thread reads `FileData` | strings copied on the main thread | `Rc` is not `Send` |
 | unused `getEditingCollection()` call in `handleScreenSaverEditingCollection` | dropped | no effect |
+| `renderScreenSaver` copies `ScreenSaverBehavior` (and, over a video, `ScreenSaverGameInfo`) with `getString` on every frame | compared in place through `settings::get_string_with` | same comparisons, no allocation per frame (see the [core utilities notes](/porting/core-utils.md), "Performance: the lookup cache") |
 | `window.pushGui(ViewController::get())` in `main` | the view controller's forwarding GUI is pushed by `view_controller::init()` (contract); `main` records its id for the shutdown loop | the forwarding GUI belongs to the view controller port |
 
 # Verification

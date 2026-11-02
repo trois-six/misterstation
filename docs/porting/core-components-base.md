@@ -4,7 +4,7 @@ title: Base components, HelpStyle and Window
 description: How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
 tags: [porting, es-core, components, window, help, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T21:00:00Z }
 sources:
   - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
   - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
@@ -169,6 +169,7 @@ Theme additions, detailed in [the theme rendering notes](/porting/batocera-theme
 | `ButtonComponent::render` | `mTextCache->setColor` every frame | only when the color changed | same output, no per-frame vertex loop |
 | `NinePatchComponent` vertices | `new Vertex[54]` per rebuild | inline array | no allocation |
 | `TextComponent` derived classes | virtual `onTextChanged` | `set_text_provider` hook run first by `on_text_changed` | lets `DateTimeComponent` keep its override |
+| Per-frame settings reads (`DebugImage` in `ImageComponent::render`, `DebugText` in `TextComponent::render`, `DebugGrid` in `ComponentGrid::render`, `DrawFramerate`, `ScreenSaverTime` and `SystemSleepTime` in `Window::render`) | a `std::map` lookup each | the same calls, answered by the settings' per-thread lookup cache (see the [core utilities notes](/porting/core-utils.md), "Performance: the lookup cache") | same values; 85 instructions per read instead of 540: the settings went from 12 % to 2 % of an idle iteration of the system view (10,971 to 1,670 instructions) |
 
 ## ES bugs fixed
 

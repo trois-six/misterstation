@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T21:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -220,6 +220,66 @@ combinations) and against ES's `timeToString`[^es-reference].
   atomically (temporary file, `fsync`, rename); so does
   `InputManager::writeDeviceConfig` for `es_input.cfg`.
 
+### Performance: the lookup cache
+
+ES reads several settings on every frame: `DebugImage` in every
+`ImageComponent::render`, `DebugText` in every `TextComponent::render`,
+`DebugGrid` in `ComponentGrid::render`, `DrawFramerate` and
+`ScreenSaverTime` in `Window::render`, `ScreenSaverBehavior` in
+`SystemScreenSaver::renderScreenSaver`[^es-settings]. Each was a mutex, a
+B-tree walk of string keys (about ten `memcmp`), then for Batocera's keys
+left at their default a binary search of `ADDED_DEFAULTS`: about 540
+instructions per call, 12 % of an idle iteration of the system view
+(19 calls per frame).
+
+* `get_bool`, `get_int`, `get_float` answer from a per-thread cache:
+  32 entries of 64 bytes (the key inline, up to 38 bytes, its length and
+  its first and last eight bytes as two words, and the value's bits),
+  probed four at a time from a hash of the words. A key of up to 16
+  bytes (every per-frame key) compares as two words and a length, with
+  fixed-offset loads: no allocation, no lock, no `memcpy` or `memcmp` on
+  a hit: 85 instructions per call on average in the idle system view
+  (x86-64 callgrind), against 540.
+* An entry is current while `GENERATION` (an atomic counter) still holds
+  the value it was read at. Every change bumps it under the instance lock:
+  the setters, `set_*_unless_default`, `loadFile`, `reset`, and the test
+  lock's restore. A miss reads the value and the generation together
+  under the lock, so a cached value is always the instance's: the
+  semantics stay ES's, including the unset-key path, which still logs
+  and inserts on the first read (the next reads hit the inserted value,
+  as in ES). A reader on another thread that synchronized with a setter
+  sees the bump (coherence of the atomic). When the counter wraps (2^32
+  changes) it skips 0, which marks empty entries.
+* `get_string_with(name, f)` lends the string value to `f` instead of
+  copying it (same semantics as `get_string`), from a second per-thread
+  cache of 8 entries whose `String` buffers are reused; the value is
+  taken out of its entry while `f` runs, so `f` may read settings too.
+  `get_string` copies from it (one allocation, as ES).
+  `SystemScreenSaver::renderScreenSaver` uses it for
+  `ScreenSaverBehavior` and `ScreenSaverGameInfo`: no allocation per
+  frame.
+* Memory: 2 KB plus 0.5-0.6 KB of thread-local storage per thread
+  (the values' buffers come on top, bounded by 8 values per thread that
+  reads strings). Keys longer than 38 bytes (none of ES's or Batocera's
+  fixed keys) bypass the cache.
+* `get_bool_or`, `with_string` and the other non-inserting getters of
+  the keys built at run time are not cached: none is read per frame.
+
+Measured (`scripts/profile-screens.sh`, callgrind, x86-64; instructions
+spent in the settings getters per main loop iteration, then the DE10-Nano
+estimate at 600 M instructions per second):
+
+| Scenario / phase | Before | After | DE10-Nano per frame |
+|---|---|---|---|
+| `idle` / `idle` (system view) | 10,971 | 1,670 | 16 µs saved |
+| `menu` / `menu-idle` | 19,203 | 3,008 | 27 µs saved |
+| `gamelist-detailed` / `list-idle` | 21,500 | 3,142 | 31 µs saved |
+| `metadata-editor` / `editor-idle` | 32,583 | 5,106 | 46 µs saved |
+
+A whole idle iteration of the system view went from 86,000 to 76,400
+instructions (-11 %), and every iteration allocates once less
+(`ScreenSaverBehavior` is no longer copied).
+
 ## Scripting
 
 `fire_event` keeps ES's events, folders, order, arguments and quoting
@@ -256,6 +316,7 @@ see [Batocera event scripts](/porting/batocera-scripting.md)):
 | Area | ES | MiSTerStation | Why |
 |---|---|---|---|
 | `ThreadPool` | idle workers poll every 1 ms, `wait()` spins on `yield` | condition variables; `wait_with` returns as soon as the work is done | same results, no busy CPU on a 2-core board |
+| `Settings` getters | `std::map` lookup on every call | per-thread cache validated by a generation counter; `get_string_with` lends the value without a copy | same values; per-frame reads cost 85 instructions instead of 540 (see "Performance: the lookup cache") |
 | `string_util::replace` | rescans from offset 0 after each replacement | resumes `len(replace) - 1` bytes before the last replacement | identical result, O(n) instead of O(n²) |
 | `get_escaped_path` | one pass per special character | single pass | provably identical: generic paths contain no `\` |
 | `get_generic_path` | repeated `find`/`erase` | single pass with a no-op fast path | identical result |
