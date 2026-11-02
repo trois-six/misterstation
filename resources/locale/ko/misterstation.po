@@ -375,6 +375,10 @@ msgstr "상위 폴더"
 msgid "screenshots folder"
 msgstr "스크린샷 폴더"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "선택"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "현재 게임은 도전과제가 아직 없음"
 
@@ -1520,3 +1524,87 @@ msgstr "이미 사용 중"
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "건너뛰려면 {} 초 동안 누름"
+
+#. Batocera: START
+msgid "start"
+msgstr "시작"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "선택"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "시작"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "십자패드 위"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "십자패드 아래"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "십자패드 왼쪽"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "십자패드 오른쪽"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "선택"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "왼쪽 숄더 (LS)"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "오른쪽 솔더 (RS)"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "왼쪽 트리거 (LT)"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "오른쪽 트리거 (RT)"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "왼쪽 아날로그 위"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "왼쪽 아날로그 아래"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "왼쪽 아날로그 왼쪽"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "왼쪽 아날로그 오른쪽"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "오른쪽 아날로그 위"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "오른쪽 아날로그 아래"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "오른쪽 아날로그 왼쪽"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "오른쪽 아날로그 오른쪽"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "시작"

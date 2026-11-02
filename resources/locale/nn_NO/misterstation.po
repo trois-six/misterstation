@@ -127,6 +127,10 @@ msgstr "LAGRE NOVERANDE SONG I SPELELISTA MED FAVORITTAR"
 msgid "close"
 msgstr "LUKK"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "VELG"
+
 msgid "LAUNCH"
 msgstr "START"
 
@@ -379,3 +383,7 @@ msgstr "TRYKK HVA SOM HELST"
 
 msgid "ALREADY TAKEN"
 msgstr "ALLEREDE OPPTATT"
+
+#. Batocera: START
+msgid "start"
+msgstr "START"

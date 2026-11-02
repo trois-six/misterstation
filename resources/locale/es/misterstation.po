@@ -382,6 +382,10 @@ msgstr "CARPETA PRINCIPAL"
 msgid "screenshots folder"
 msgstr "CARPETA DE CAPTURAS DE PANTALLA"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "SELECCIONAR"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "ESTE JUEGO NO TIENE LOGROS AÚN"
 
@@ -1534,3 +1538,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "MANTÉN PULSADO {}S PARA SALTAR"
 msgstr[1] "MANTÉN PULSADOS {}S PARA SALTAR"
+
+#. Batocera: START
+msgid "start"
+msgstr "INICIAR"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD ARRIBA"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD ABAJO"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD IZQUIERDA"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD DERECHA"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "L1 (SHOULDER IZQUIERDO)"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "R1 (SHOULDER DERECHO)"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "L2 (TRIGGER IZQUIERDO)"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "R2 (TRIGGER DERECHO)"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "ARRIBA ANALÓGICO IZQUIERDO"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "ABAJO ANALÓGICO IZQUIERDO"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "IZQUIERDA ANALÓGICO IZQUIERDO"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "DERECHA ANALÓGICO IZQUIERDO"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "ARRIBA ANALÓGICO DERECHO"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "ABAJO ANALÓGICO DERECHO"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "IZQUIERDA ANALÓGICO DERECHO"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "DERECHA ANALÓGICO DERECHO"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

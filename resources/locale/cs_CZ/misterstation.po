@@ -357,6 +357,10 @@ msgstr "NADŘAZENÁ SLOŽKA"
 msgid "screenshots folder"
 msgstr "SLOŽKA SNÍMKŮ OBRAZOVKY"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "VÝBĚR"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "TATO HRA ZATÍM NEMÁ ŽÁDNÉ ÚSPĚCHY"
 
@@ -1447,3 +1451,87 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "PODRŽET PRO {}S K PŘESKOČENÍ"
 msgstr[1] "PODRŽET PRO {}S K PŘESKOČENÍ"
 msgstr[2] "PODRŽET PRO {}S K PŘESKOČENÍ"
+
+#. Batocera: START
+msgid "start"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD NAHORU"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD DOLŮ"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD VLEVO"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD VPRAVO"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "LEVÁ PÁČKA VLEVO"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "LEVÁ PÁČKA VPRAVO"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "PRAVÁ PÁČKA VLEVO"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "PRAVÁ PÁČKA VPRAVO"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "LEVÝ ANALOG NAHORU"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "LEVÝ ANALOG DOLŮ"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "LEVÝ ANALOG VLEVO"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "LEVÝ ANALOG VPRAVO"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "PRAVÝ ANALOG NAHORU"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "PRAVÝ ANALOG DOLŮ"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "PRAVÝ ANALOG VLEVO"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "PRAVÝ ANALOG VPRAVO"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

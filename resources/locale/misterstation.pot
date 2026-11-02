@@ -432,6 +432,9 @@ msgstr ""
 msgid "screenshots folder"
 msgstr ""
 
+msgid "select"
+msgstr ""
+
 msgid "Unlocked on: {} - HARDCORE MODE"
 msgstr ""
 
@@ -2285,4 +2288,7 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "start"
+msgstr ""
 

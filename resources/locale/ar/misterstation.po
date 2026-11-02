@@ -381,6 +381,10 @@ msgstr "المجلد الأصل"
 msgid "screenshots folder"
 msgstr "مجلد لقطات الشاشة"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "اختار"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "هذه اللعبة ليست لديها أي إنجازات بعد"
 
@@ -1566,3 +1570,87 @@ msgstr[2] "اضغط مطولا لـ {} للتجاهل"
 msgstr[3] "اضغط مطولا لـ {} للتجاهل"
 msgstr[4] "اضغط مطولا لـ {} للتجاهل"
 msgstr[5] "اضغط مطولا لـ {} للتجاهل"
+
+#. Batocera: START
+msgid "start"
+msgstr "ابدأ"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "اختار (SELECT)"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "ابدأ (START)"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "أعلى"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "أسفل"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "يسار"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "يمين"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "اختار (SELECT)"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "الكتف اليسرى"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "الكتف اليمنى"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "الزناد الأيسر"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "الزناد الأيمن"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "الأنالوج اليسرى أعلى"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "الأنالوج اليسرى أسفل"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "الأنالوج اليسرى يسار"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "الأنالوج اليسرى يمين"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "الأنالوج اليمنى أعلى"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "الأنالوج اليمنى أسفل"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "الأنالوج اليمنى يسار"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "الأنالوج اليمنى يمين"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "ابدأ (START)"

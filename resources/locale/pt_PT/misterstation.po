@@ -382,6 +382,10 @@ msgstr "PASTA PRINCIPAL"
 msgid "screenshots folder"
 msgstr "PASTA DE CAPTURAS DE ECRÃ"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "SELECIONAR"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "ESTE JOGO AINDA NÃO TEM CONQUISTAS"
 
@@ -1553,3 +1557,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "PRESSIONE POR {} SEG PARA SALTAR"
 msgstr[1] "PRESSIONE POR {} SEGS PARA SALTAR"
+
+#. Batocera: START
+msgid "start"
+msgstr "INICIAR PROCURA"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "DIRECIONAL CIMA"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "DIRECIONAL BAIXO"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "DIRECIONAL ESQUERDA"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "DIRECIONAL DIREITA"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "SUPERIOR ESQUERDO"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "SUPERIOR DIREITO"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "GATILHO ESQUERDO"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "GATILHO DIREITO"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "ANALÓGICO ESQUERDO - CIMA"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "ANALÓGICO ESQUERDO - BAIXO"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "ANALÓGICO ESQUERDO - ESQUERDA"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "ANALÓGICO ESQUERDO - DIREITA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "ANALÓGICO DIREITO - CIMA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "ANALÓGICO DIREITO - BAIXO"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "ANALÓGICO DIREITO - ESQUERDA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ANALÓGICO DIREITO - DIREITA"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

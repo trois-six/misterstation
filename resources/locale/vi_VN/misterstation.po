@@ -357,6 +357,10 @@ msgstr "THƯ MỤC CHÍNH"
 msgid "screenshots folder"
 msgstr "THƯ MỤC ẢNH CHỤP MÀN HÌNH"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "CHỌN"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "TRÒ CHƠI NÀY CHƯA CÓ THÀNH TÍCH"
 
@@ -1431,3 +1435,87 @@ msgstr "ĐÃ ĐƯỢC CHỌN"
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "GIỮ {} ĐỂ BỎ QUA"
+
+#. Batocera: START
+msgid "start"
+msgstr "BẮT ĐẦU"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "CHỌN"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "BẮT ĐẦU"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD TRÊN"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD DƯỚI"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD TRÁI"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD PHẢI"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "CHỌN"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "VAI TRÁI"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "VAI PHẢI"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "NÚT BẤM TRÁI"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "NÚT BẤM PHẢI"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "ANALOG TRÁI TRÊN"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "ANALOG TRÁI DƯỚI"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "ANALOG TRÁI TRÁI"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "ANALOG TRÁI PHẢI"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "ANALOG PHẢI TRÊN"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "ANALOG PHẢI DƯỚI"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "ANALOG PHẢI TRÁI"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ANALOG PHẢI PHẢI"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "BẮT ĐẦU"

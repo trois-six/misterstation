@@ -381,6 +381,10 @@ msgstr "KARPETA GURASOA"
 msgid "screenshots folder"
 msgstr "PANTAILA-ARGAZKIEN KARPETA"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "HAUTATU"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "JOKO HONEK EZ DU LORPENIK ORAINDIK"
 
@@ -1553,3 +1557,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "EUTSI {} S SALTATZEKO"
 msgstr[1] "EUTSI {} S SALTATZEKO"
+
+#. Batocera: START
+msgid "start"
+msgstr "HASI"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "GURUTZEA GORA"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "GURUTZEA BEHERA"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "GURUTZEA EZKERRERA"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "GURUTZEA ESKUINERA"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "EZKERREKO SORBALDA-BOTOIA"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "ESKUINEKO SORBALDA-BOTOIA"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "EZKERREKO KATUA"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "ESKUINEKO KATUA"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "EZKERREKO ANALOGIKOA GORA"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "EZKERREKO ANALOGIKOA BEHERA"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "EZKERREKO ANALOGIKOA EZKERRERA"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "EZKERREKO ANALOGIKOA ESKUINERA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "ESKUINEKO ANALOGIKOA GORA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "ESKUINEKO ANALOGIKOA BEHERA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "ESKUINEKO ANALOGIKOA EZKERRERA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ESKUINEKO ANALOGIKOA ESKUINERA"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

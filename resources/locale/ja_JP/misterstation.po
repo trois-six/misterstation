@@ -381,6 +381,10 @@ msgstr "親フォルダ"
 msgid "screenshots folder"
 msgstr "スクリーンショットフォルダ"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "セレクト(選択)"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "このゲームにはまだアチーブメントがありません"
 
@@ -1544,3 +1548,87 @@ msgstr "既に割り当て済み"
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "{}S 長押しでスキップ"
+
+#. Batocera: START
+msgid "start"
+msgstr "スタート"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "セレクト"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "スタート"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "十字キー上"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "十字キー下"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "十字キー左"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "十字キー右"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "セレクト"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "左 ショルダー(L1)"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "右 ショルダー(R1)"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "左 トリガー(L2)"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "右 トリガー(R2)"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "左アナログST 上"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "左アナログST 下"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "左アナログST 左"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "左アナログST 右"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "右アナログST 上"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "右アナログST 下"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "右アナログST 左"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "右アナログST 右"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "スタート"

@@ -383,6 +383,10 @@ msgstr "DOSSIER PARENT"
 msgid "screenshots folder"
 msgstr "DOSSIER DES CAPTURES D’ÉCRAN"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "SÉLECTIONNER"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "CE JEU N’A PAS ENCORE DE SUCCÈS"
 
@@ -1554,3 +1558,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "MAINTENEZ PENDANT {}S POUR PASSER"
 msgstr[1] "MAINTENEZ PENDANT {}S POUR PASSER"
+
+#. Batocera: START
+msgid "start"
+msgstr "DÉMARRER"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD HAUT"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD BAS"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD GAUCHE"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD DROITE"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "TRANCHE GAUCHE (L1)"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "TRANCHE DROITE (R1)"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "GÂCHETTE GAUCHE (L2)"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "GÂCHETTE DROITE (R2)"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "STICK GAUCHE : HAUT"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "STICK GAUCHE : BAS"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "STICK GAUCHE : GAUCHE"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "STICK GAUCHE : DROITE"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "STICK DROIT : HAUT"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "STICK DROIT : BAS"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "STICK DROIT : GAUCHE"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "STICK DROIT : DROITE"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

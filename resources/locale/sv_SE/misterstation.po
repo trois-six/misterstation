@@ -382,6 +382,10 @@ msgstr "FÖRÄLDRAMAPP"
 msgid "screenshots folder"
 msgstr "MAPP FÖR SKÄRMDUMPAR"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "VÄLJ"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "DETTA SPEL HAR INGA PRESTATIONER ÄNNU"
 
@@ -1553,3 +1557,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "HÅLL INTRYCKT I {} S FÖR ATT HOPPA ÖVER"
 msgstr[1] "HÅLL INTRYCKT I {} S FÖR ATT HOPPA ÖVER"
+
+#. Batocera: START
+msgid "start"
+msgstr "STARTA"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "VÄLJ"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "STYRKORS UPP"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "STYRKORS NED"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "STYRKORS VÄNSTER"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "STYRKORS HÖGER"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "VÄLJ"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "VÄNSTER AXELKNAPP"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "HÖGER AXELKNAPP"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "VÄNSTER AVTRYCKARE"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "HÖGER AVTRYCKARE"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "VÄNSTER ANALOGSPAK UPP"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "VÄNSTER ANALOGSPAK NED"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "VÄNSTER ANALOGSPAK VÄNSTER"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "VÄNSTER ANALOGSPAK HÖGER"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "HÖGER ANALOGSPAK UPP"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "HÖGER ANALOGSPAK NED"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "HÖGER ANALOGSPAK VÄNSTER"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "HÖGER ANALOGSPAK HÖGER"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

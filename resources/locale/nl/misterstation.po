@@ -382,6 +382,10 @@ msgstr "BOVENLIGGENDE MAP"
 msgid "screenshots folder"
 msgstr "SCREENSHOTS MAP"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "SELECTEER"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "DIT SPEL HEEFT NOG GEEN PRESTATIES"
 
@@ -1538,3 +1542,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "HOUD {}S INGEDRUKT OM OVER TE SLAAN"
 msgstr[1] "HOUD {}S INGEDRUKT OM OVER TE SLAAN"
+
+#. Batocera: START
+msgid "start"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD OMHOOG"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD OMLAAG"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD LINKS"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD RECHTS"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "LINKER SCHOUDER"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "RECHTER SCHOUDER"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "LINKER TREKKER"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "RECHTER TREKKER"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "LINKER ANALOGE STICK OMHOOG"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "LINKER ANALOGE STICK OMLAAG"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "LINKER ANALOGE STICK LINKS"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "LINKER ANALOGE STICK RECHTS"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "RECHTER ANALOGE STICK OMHOOG"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "RECHTER ANALOGE STICK OMLAAG"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "RECHTER ANALOGE STICK LINKS"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "RECHTER ANALOGE STICK RECHTS"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

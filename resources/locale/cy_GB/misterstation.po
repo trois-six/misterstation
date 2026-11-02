@@ -235,6 +235,10 @@ msgstr "AIL GYCHWYN"
 msgid "close"
 msgstr "CAU"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "DETHOL"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "NID OES CYFLAWNIAD AR Y GÊM YMA ETO"
 
@@ -981,3 +985,7 @@ msgstr[2] "DAL AM {} EILIADAU I SGIPIO"
 msgstr[3] "DAL AM {} EILIADAU I SGIPIO"
 msgstr[4] "DAL AM {} EILIADAU I SGIPIO"
 msgstr[5] "DAL AM {} EILIADAU I SGIPIO"
+
+#. Batocera: START
+msgid "start"
+msgstr "DECHRAU"

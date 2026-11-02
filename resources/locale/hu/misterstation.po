@@ -373,6 +373,10 @@ msgstr "SZÜLŐ KÖNYVTÁR"
 msgid "screenshots folder"
 msgstr "KÉPERNYŐKÉP KÖNYVTÁR"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "KIVÁLASZT"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "EBBEN A JÁTÉKBAN MÉG NINCS ACHIEVEMENT"
 
@@ -1522,3 +1526,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "NYOMD {} MÁSODPERCIG A KIHAGYÁSHOZ"
 msgstr[1] "NYOMD {} MÁSODPERCIG A KIHAGYÁSHOZ"
+
+#. Batocera: START
+msgid "start"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "KIVÁLASZT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "IRÁNYVÁLASZTÓ FEL"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "IRÁNYVÁLASZTÓ LE"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "IRÁNYVÁLASZTÓ BAL"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "IRÁNYVÁLASZTÓ JOBB"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "KIVÁLASZT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "BAL ÜTKÖZŐ"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "JOBB ÜTKÖZŐ"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "BAL RAVASZ"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "JOBB RAVASZ"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "BAL ANALÓG FEL"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "BAL ANALÓG LE"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "BAL ANALÓG BAL"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "BAL ANALÓG JOBB"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "JOBB ANALÓG FEL"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "JOBB ANALÓG LE"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "JOBB ANALÓG BAL"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "JOBB ANALÓG JOBB"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

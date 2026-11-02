@@ -47,7 +47,7 @@ use crate::core::gui_component::{
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::input_config::{DEVICE_CEC, DEVICE_KEYBOARD, Input, InputConfig, InputType};
 use crate::core::input_manager;
-use crate::core::locale::{self, n_, tr};
+use crate::core::locale::{self, n_, tr, tr_ctx};
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{
@@ -278,7 +278,7 @@ impl GuiInputConfig {
                 row.add_element(spacer, false, true);
 
                 let text = gui_component::make(TextComponent::with_text(
-                    tr(entry.disp_name),
+                    tr_ctx("joystick", entry.disp_name),
                     Font::get(font_size_medium() as i32, Font::get_default_path()),
                     0x777777FF,
                     Alignment::Left,
@@ -744,7 +744,7 @@ fn main_mapping_saved_text(saved: &input_manager::mister_map::Saved) -> String {
                 GUI_INPUT_CONFIG_LIST
                     .iter()
                     .find(|e| e.name.eq_ignore_ascii_case(s.name))
-                    .map_or(s.name, |e| tr(e.disp_name))
+                    .map_or(s.name, |e| tr_ctx("joystick", e.disp_name))
             })
             .collect();
         if !names.is_empty() {

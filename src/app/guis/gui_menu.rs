@@ -259,7 +259,12 @@ impl GuiMenu {
         let mut row = ComponentListRow::new();
         add_menu_icon(&mut row, icon_name, color, &font);
         row.add_element(
-            gui_component::make(TextComponent::with_text(name, font, color, Alignment::Left)),
+            gui_component::make(TextComponent::with_text(
+                name,
+                font,
+                color,
+                Alignment::start(),
+            )),
             true,
             true,
         );

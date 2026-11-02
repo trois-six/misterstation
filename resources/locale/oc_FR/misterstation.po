@@ -228,6 +228,10 @@ msgstr "DOSSIÈR PARENT"
 msgid "screenshots folder"
 msgstr "DOSSIÈR DE LAS CAPTURAS D’ECRAN"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "SELECCIONAR"
+
 msgid "LAUNCH"
 msgstr "LANÇAR"
 
@@ -690,3 +694,7 @@ msgstr "QUICHATZ QUICÒM"
 
 msgid "ALREADY TAKEN"
 msgstr "JA PRES"
+
+#. Batocera: START
+msgid "start"
+msgstr "COMENÇAR"

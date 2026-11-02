@@ -375,6 +375,10 @@ msgstr "Priečinok vyššie"
 msgid "screenshots folder"
 msgstr "Priečinok snímok"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "Vybrať"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "Táto hra ešte nemá žiadne úspechy"
 
@@ -1528,3 +1532,87 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "Podržte {}S na preskočenie"
 msgstr[1] "Podržte {}S na preskočenie"
 msgstr[2] "Podržte {}S na preskočenie"
+
+#. Batocera: START
+msgid "start"
+msgstr "Spustiť"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "Vybrať"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "Spustiť"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-pad hore"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-pad dolu"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-pad vľavo"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-pad vpravo"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "Vybrať"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "Ľavé rameno"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "Pravé rameno"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "Ľavý spúšťač"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "Pravý spúšťač"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "Ľavý analóg hore"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "Ľavý analóg dolu"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "Ľavý analóg vľavo"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "Ľavý analóg vpravo"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "Pravý analóg hore"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "Pravý analóg dolu"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "Pravý analóg vľavo"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "Pravý analóg vpravo"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "Spustiť"

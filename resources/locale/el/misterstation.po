@@ -332,6 +332,10 @@ msgstr "ΓΟΝΙΚΟΣ ΦΑΚΕΛΟΣ"
 msgid "screenshots folder"
 msgstr "ΦΑΚΕΛΟΣ ΣΤΙΓΜΙΟΤΥΠΩΝ"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "ΕΠΙΛΟΓΗ"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "ΑΥΤΟ ΤΟ ΠΑΙΧΝΙΔΙ ΔΕΝ ΕΧΕΙ «ΚΑΤΟΡΘΩΜΑ» ΑΚΟΜΗ"
 
@@ -1288,3 +1292,7 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "ΠΕΡΙΜΕΝΕΤΕ ΝΑ ΠΑΡΑΛΕΙΦΘΕΙ ΤΟ {}S"
 msgstr[1] "ΠΕΡΙΜΕΝΕΤΕ ΝΑ ΠΑΡΑΛΕΙΦΘΟΥΝ ΤΑ {}S"
+
+#. Batocera: START
+msgid "start"
+msgstr "ΕΚΚΙΝΗΣΗ"

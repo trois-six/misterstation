@@ -382,6 +382,10 @@ msgstr "DOSAR PĂRINTE"
 msgid "screenshots folder"
 msgstr "DOSAR CAPTURI DE ECRAN"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "SELECTEAZĂ"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "ACEST JOC ÎNCĂ NU ARE REALIZĂRI"
 
@@ -1556,3 +1560,87 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "ȚINE APĂSAT {}S PENTRU A OMITE"
 msgstr[1] "ȚINE APĂSAT {}S PENTRU A OMITE"
 msgstr[2] "ȚINE APĂSAT {}S PENTRU A OMITE"
+
+#. Batocera: START
+msgid "start"
+msgstr "ÎNCEPE"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD SUS"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD JOS"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD STÂNGA"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD DREAPTA"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "UMĂR STÂNG"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "UMĂR DREPT"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "TRĂGACI STÂNG"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "TRĂGACI DREPT"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "MANETA STÂNGĂ SUS"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "MANETA STÂNGĂ JOS"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "MANETA STÂNGĂ STÂNGA"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "MANETA STÂNGĂ DREAPTA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "MANETA DREAPTĂ SUS"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "MANETA DREAPTĂ JOS"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "MANETA DREAPTĂ STÂNGA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "MANETA DREAPTĂ DREAPTA"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

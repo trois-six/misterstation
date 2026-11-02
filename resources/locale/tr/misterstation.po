@@ -382,6 +382,10 @@ msgstr "ÜST KLASÖR"
 msgid "screenshots folder"
 msgstr "EKRAN GÖRÜNTÜSÜ KLASÖRÜ"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "SEÇ"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "BU OYUNDA HENÜZ BAŞARIM YOK"
 
@@ -1552,3 +1556,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "GEÇMEK İÇİN {}S BASILI TUT"
 msgstr[1] "GEÇMEK İÇİN {}S BASILI TUT"
+
+#. Batocera: START
+msgid "start"
+msgstr "BAŞLAT"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SEÇ"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "BAŞLAT"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD YUKARI"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD AŞAĞI"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD SOL"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD SAĞ"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SEÇ"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "SOL OMUZ"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "SAĞ OMUZ"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "SOL TETİK"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "SAĞ TETİK"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "SOL ANALOG YUKARI"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "SOL ANALOG AŞAĞI"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "SOL ANALOG SOLA"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "SOL ANALOG SAĞA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "SAĞ ANALOG YUKARI"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "SAĞ ANALOG AŞAĞI"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "SAĞ ANALOG SOLA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "SAĞ ANALOG SAĞA"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "BAŞLAT"

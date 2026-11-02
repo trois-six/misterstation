@@ -357,6 +357,10 @@ msgstr "FORELDREMAPPE"
 msgid "screenshots folder"
 msgstr "SKJERMBILDEMAPPE"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "VELG"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "DETTE SPILLET HAR INGEN PRESTASJONER ENDA"
 
@@ -1435,3 +1439,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "HOLD I {}S FOR Å HOPPE OVER"
 msgstr[1] "HOLD I {}S FOR Å HOPPE OVER"
+
+#. Batocera: START
+msgid "start"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD OPP"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD NED"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD VENSTRE"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD HØYRE"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "VENSTRE SKULDER"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "HØYRE SKULDER"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "VENSTRE TRIGGER"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "HØYRE TRIGGER"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "VENSTRE ANALOG OPP"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "VENSTRE ANALOG NED"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "VENSTRE ANALOG VENSTRE"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "VENSTRE ANALOG HØYRE"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "HØYRE ANALOG OPP"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "HØYRE ANALOG NED"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "HØYRE ANALOG VENSTRE"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "HØYRE ANALOG HØYRE"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

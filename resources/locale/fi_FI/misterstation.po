@@ -284,6 +284,10 @@ msgstr "YLÄTASON KANSION"
 msgid "screenshots folder"
 msgstr "KUVAKAAPPAUSTEN KANSION"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "VALITSE"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "TÄLLÄ PELILLÄ EI OLE SAAVUTUKSIA VIELÄ"
 
@@ -1086,3 +1090,55 @@ msgstr "TYHJENNÄ"
 
 msgid "SELECT"
 msgstr "VALITSE"
+
+#. Batocera: START
+msgid "start"
+msgstr "KÄYNNISTÄ"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "RISTIOHJAIN YLÖS"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "RISTIOHJAIN ALAS"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "RISTIOHJAIN VASEMALLE"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "RISTIOHJAIN OIKEALLE"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "VASEN ANALOGINEN YLÖS"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "VASEN ANALOGINEN ALAS"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "VASEN ANALOGINEN VASEMALLE"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "VASEN ANALOGINEN OIKEALLE"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "OIKEA ANALOGINEN YLÖS"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "VASEN ANALOGINEN ALAS"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "VASEN ANALOGINEN VASEMALLE"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "VASEN ANALOGINEN OIKEALLE"

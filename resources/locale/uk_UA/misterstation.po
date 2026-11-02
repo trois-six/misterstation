@@ -317,6 +317,10 @@ msgstr "ПОТОЧНА ПАПКА"
 msgid "screenshots folder"
 msgstr "ПАПКА СКРІНШОТІВ"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "ВИБІР"
+
 msgid "LAUNCH"
 msgstr "ЗАПУСК"
 
@@ -1132,3 +1136,7 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "ЗАТИСНІТЬ {}S ДЛЯ ПРОПУСКУ"
 msgstr[1] "ЗАТИСНІТЬ {}S ДЛЯ ПРОПУСКУ"
 msgstr[2] "ЗАТИСНІТЬ {}S ДЛЯ ПРОПУСКУ"
+
+#. Batocera: START
+msgid "start"
+msgstr "ПОЧАТИ"

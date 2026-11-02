@@ -105,7 +105,7 @@ def extract():
                                  + STR, text):
                 action = unescape_rust(m.group(1))
                 if re.search(r'[a-z]{2}', action) and not action.startswith(':/') \
-                        and action not in BUTTONS:
+                        and (action not in BUTTONS or action in ('select', 'start')):
                     msgs.setdefault((None, action), None)
     return msgs
 
@@ -306,10 +306,15 @@ def main():
         path = os.path.join(bat, 'locale', 'lang', lang, 'LC_MESSAGES', 'emulationstation2.po')
         entries, header = parse_po(path)
         exact, normed, upper = {}, {}, {}
+        # Batocera's "joystick" context: the button names of the input
+        # configuration (tr_ctx("joystick", ...))
+        joystick = {}
         for ctx, mid, plural, strs, fuzzy in entries:
             if fuzzy or not strs or not all(strs):
                 continue
             e = (mid, plural, strs)
+            if ctx == 'joystick' and plural is None:
+                joystick[mid.upper()] = strs[0]
             if ctx is None:
                 exact.setdefault(mid, e)
                 normed.setdefault(norm(mid), e)
@@ -401,6 +406,13 @@ def main():
                 lines.append('msgstr %s' % po_quote(t))
             lines.append('')
             done += 1
+        for (ctx, mid), plural in msgs.items():
+            if ctx is None and plural is None and mid.upper() in joystick \
+                    and not PH.search(joystick[mid.upper()]):
+                lines.append('msgctxt "joystick"')
+                lines.append('msgid %s' % po_quote(mid))
+                lines.append('msgstr %s' % po_quote(joystick[mid.upper()]))
+                lines.append('')
         lang_dir = os.path.join(out_dir, lang)
         os.makedirs(lang_dir, exist_ok=True)
         with open(os.path.join(lang_dir, 'misterstation.po'), 'w', encoding='utf-8') as f:

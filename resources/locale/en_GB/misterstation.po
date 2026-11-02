@@ -357,6 +357,10 @@ msgstr "PARENT FOLDER"
 msgid "screenshots folder"
 msgstr "SCREENSHOTS FOLDER"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "SELECT"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "THIS GAME HAS NO ACHIEVEMENTS YET"
 
@@ -1414,3 +1418,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "HOLD FOR {}S TO SKIP"
 msgstr[1] "HOLD FOR {}S TO SKIP"
+
+#. Batocera: START
+msgid "start"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD UP"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD DOWN"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD LEFT"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD RIGHT"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "LEFT SHOULDER"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "RIGHT SHOULDER"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "LEFT TRIGGER"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "RIGHT TRIGGER"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "LEFT ANALOGUE UP"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "LEFT ANALOGUE DOWN"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "LEFT ANALOGUE LEFT"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "LEFT ANALOGUE RIGHT"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "RIGHT ANALOGUE UP"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "RIGHT ANALOGUE DOWN"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "RIGHT ANALOGUE LEFT"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "RIGHT ANALOGUE RIGHT"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

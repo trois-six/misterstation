@@ -357,6 +357,10 @@ msgstr "上層資料夾"
 msgid "screenshots folder"
 msgstr "螢幕截圖資料夾"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "選擇"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "這個遊戲還沒有成就"
 
@@ -1440,3 +1444,87 @@ msgstr "已經被指派了"
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "長按 {} 秒跳過"
+
+#. Batocera: START
+msgid "start"
+msgstr "開始"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "選擇"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "開始"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD 上"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD 下"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD 左"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD 右"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "選擇"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "左肩鍵"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "右肩鍵"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "左板機"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "右板機"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "左類比 上"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "左類比 下"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "左類比 左"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "左類比 右"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "右類比 上"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "右類比 下"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "右類比 左"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "右類比 右"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "開始"

@@ -381,6 +381,10 @@ msgstr "CARPETA PRINCIPAL"
 msgid "screenshots folder"
 msgstr "CARPETA DE CAPTURES DE PANTALLA"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "SELECCIONAR"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "AQUEST JOC ENCARA NO TÉ TROFEUS"
 
@@ -1553,3 +1557,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "MANTINGUES PRESSIONAT {} SEGONS PER OMETRE"
 msgstr[1] "MANTENIU PREMUT DURANT {} SEGONS PER OMETRE"
+
+#. Batocera: START
+msgid "start"
+msgstr "COMENÇA"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "CREU DIGITAL, AMUNT"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "CREU DIGITAL, AVALL"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "CREU DIGITAL, ESQUERRA"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "CREU DIGITAL, DRETA"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "L (BOTÓ SUPERIOR ESQUERRE)"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "R (BOTÓ SUPERIOR DRET)"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "GALLET ESQUERRE"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "GALLET DRET"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "ANALÒGICA ESQUERRA, AMUNT"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "ANALÒGICA ESQUERRA, AVALL"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "ANALÒGICA ESQUERRA, ESQUERRA"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "ANALÒGICA ESQUERRA, DRETA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "ANALÒGICA DRETA, AMUNT"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "ANALÒGICA DRETA, AVALL"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "ANALÒGICA DRETA, ESQUERRA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ANALÒGICA DRETA, DRETA"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

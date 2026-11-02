@@ -274,6 +274,10 @@ msgstr "תיקיית אם"
 msgid "screenshots folder"
 msgstr "תיקיית צילומי מסך"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "בחירה"
+
 msgid "LAUNCH"
 msgstr "הפעל"
 
@@ -998,3 +1002,7 @@ msgstr "הגדרות"
 
 msgid "KEYBOARD"
 msgstr "מקלדת"
+
+#. Batocera: START
+msgid "start"
+msgstr "התחלה"

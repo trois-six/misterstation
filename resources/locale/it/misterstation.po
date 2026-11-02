@@ -375,6 +375,10 @@ msgstr "CARTELLA SUPERIORE"
 msgid "screenshots folder"
 msgstr "CARTELLA SCREENSHOT"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "SELEZIONA"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "QUESTO GIOCO NON HA TROFEI AL MOMENTO"
 
@@ -1527,3 +1531,87 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "PREMI PER {}S PER SALTARE"
 msgstr[1] "PREMI PER {}S PER SALTARE"
+
+#. Batocera: START
+msgid "start"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD SÙ"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD GIÙ"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD SINISTRA"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD DESTRA"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "SPALLA SINISTRA"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "SPALLA DESTRA"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "GRILLETTO SX"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "GRILLETTO DX"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "ANALOGICO SX - SU"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "ANALOGICO SX - GIÙ"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "ANALOGICO SX - SINISTRA"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "ANALOGICO SX - DESTRA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "ANALOGICO DX - SÙ"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "ANALOGICO DX - GIÙ"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "ANALOGICO DX - SINISTRA"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ANALOGICO DX - DESTRA"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

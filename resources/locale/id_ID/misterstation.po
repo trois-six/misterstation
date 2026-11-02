@@ -382,6 +382,10 @@ msgstr "FOLDER ROOT"
 msgid "screenshots folder"
 msgstr "FOLDER TANGKAPAN LAYAR"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "PILIH"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "GAME INI BELUM MEMILIKI PRESTASI"
 
@@ -1534,3 +1538,87 @@ msgstr "SUDAH DIGUNAKAN"
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "TAHAN {} UNTUK LEWATI"
+
+#. Batocera: START
+msgid "start"
+msgstr "MULAI"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "D-PAD ATAS"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "D-PAD BAWAH"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "D-PAD KIRI"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "D-PAD KANAN"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "BAHU TANGAN KANAN-(R1)"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "BAHU TANGAN KANAN-(R1)"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "PEMICU KIRI-(L2)"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "PEMICU KANAN-(R2)"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "ANALOG KIRI- ATAS"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "ANALOG KIRI- BAWAH"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "ANALOG KIRI- KIRI"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "ANALOG KIRI- KANAN"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "ANALOG KANAN- ATAS"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "ANALOG KANAN- BAWAH"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "ANALOG KANAN, KIRI"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ANALOG KANAN, KANAN"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"

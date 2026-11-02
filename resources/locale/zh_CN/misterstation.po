@@ -381,6 +381,10 @@ msgstr "父文件夹"
 msgid "screenshots folder"
 msgstr "截图文件夹"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "选择"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "这个游戏还没有取得任何成就"
 
@@ -1529,3 +1533,87 @@ msgstr "按键已被占用"
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "长按 {}S 跳过"
+
+#. Batocera: START
+msgid "start"
+msgstr "开始"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "选择"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "开始"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "十字方向键上"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "十字方向键下"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "十字方向键左"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "十字方向键右"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "选择"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "肩键L1"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "肩键R1"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "扳机键L2"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "扳机键R2"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "左摇杆上"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "左摇杆下"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "左摇杆左"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "左摇杆右"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "右摇杆上"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "右摇杆下"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "右摇杆左"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "右摇杆右"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "开始"

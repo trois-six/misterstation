@@ -375,6 +375,10 @@ msgstr "РОДИТЕЛЬСКАЯ ПАПКА"
 msgid "screenshots folder"
 msgstr "ПАПКА СКРИНШОТОВ"
 
+#. Batocera: SELECT
+msgid "select"
+msgstr "ВЫБОР"
+
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "ИГРА НЕ ИМЕЕТ ДОСТИЖЕНИЙ"
 
@@ -1531,3 +1535,87 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "УДЕРЖИВАЙТЕ {}S ДЛЯ ПРОПУСКА"
 msgstr[1] "УДЕРЖИВАЙТЕ {}S ДЛЯ ПРОПУСКА"
 msgstr[2] "УДЕРЖИВАЙТЕ {}S ДЛЯ ПРОПУСКА"
+
+#. Batocera: START
+msgid "start"
+msgstr "НАЧАТЬ"
+
+msgctxt "joystick"
+msgid "select"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "START"
+msgstr "START"
+
+msgctxt "joystick"
+msgid "D-PAD UP"
+msgstr "КРЕСТОВИНА - ВВЕРХ"
+
+msgctxt "joystick"
+msgid "D-PAD DOWN"
+msgstr "КРЕСТОВИНА - ВНИЗ"
+
+msgctxt "joystick"
+msgid "D-PAD LEFT"
+msgstr "КРЕСТОВИНА - ВЛЕВО"
+
+msgctxt "joystick"
+msgid "D-PAD RIGHT"
+msgstr "КРЕСТОВИНА - ВПРАВО"
+
+msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "ЛЕВЫЙ БАМПЕР"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "ПРАВЫЙ БАМПЕР"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "ЛЕВЫЙ ТРИГГЕР"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "ПРАВЫЙ ТРИГГЕР"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG UP"
+msgstr "ЛЕВЫЙ АНАЛОГ ВВЕРХ"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG DOWN"
+msgstr "ЛЕВЫЙ АНАЛОГ ВНИЗ"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG LEFT"
+msgstr "ЛЕВЫЙ АНАЛОГ ВЛЕВО"
+
+msgctxt "joystick"
+msgid "LEFT ANALOG RIGHT"
+msgstr "ЛЕВЫЙ АНАЛОГ ВПРАВО"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG UP"
+msgstr "ПРАВЫЙ АНАЛОГ ВВЕРХ"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG DOWN"
+msgstr "ПРАВЫЙ АНАЛОГ ВНИЗ"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG LEFT"
+msgstr "ПРАВЫЙ АНАЛОГ ВЛЕВО"
+
+msgctxt "joystick"
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ПРАВЫЙ АНАЛОГ ВПРАВО"
+
+msgctxt "joystick"
+msgid "start"
+msgstr "START"
