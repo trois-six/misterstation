@@ -36,6 +36,7 @@
 //! its system's ids (a few microseconds); callers cache them per game.
 
 use std::collections::{BTreeMap, HashMap};
+use std::ops::Range;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use crate::core::resources::resource_manager;
@@ -205,14 +206,34 @@ pub fn is_bios_or_device(name: &str) -> bool {
     is_bios(name) || is_device(name)
 }
 
-/// Parses `xmlpath` (`doc.load_file`) and reads its top-level nodes with
-/// `f`; `None` (after logging like ES) when the file is unreadable or
-/// invalid.
-fn parse_file<T>(xmlpath: &str, f: impl FnOnce(XmlNode<'_>) -> T) -> Option<T> {
+/// Parses `xmlpath` (`doc.load_file`) and reads ES's names from it (see
+/// [`dom_names`]); `None` (after logging like ES) when the file is
+/// unreadable or invalid.
+///
+/// The file is first read by [`read_flat_list`], which takes the names of
+/// a well-formed file of the shape ES's files have without building a
+/// document (a tenth of the instructions, no tree in memory: 4 MB instead
+/// of 13 MB at the peak for `mamenames.xml`); any other content is parsed
+/// by the pugixml port, as before. The two give the same names: see the
+/// tests.
+fn read_names(xmlpath: &str, tag: &str, fields: &[&str]) -> Option<Vec<NameList>> {
     log::info!("Parsing XML file \"{xmlpath}\"...");
 
+    let bytes = std::fs::read(xmlpath).ok();
+    if let Some(lists) = bytes
+        .as_deref()
+        .and_then(|bytes| read_flat_list(bytes, tag, fields))
+    {
+        return Some(lists);
+    }
+
     let mut doc = XmlDocument::new();
-    let result = doc.load_file(xmlpath);
+    // the bytes read: the same parse as `load_file`'s, without reading
+    // the file again
+    let result = match &bytes {
+        Some(bytes) => doc.load_buffer(bytes),
+        None => doc.load_file(xmlpath),
+    };
 
     if !result.ok() {
         log::error!(
@@ -222,12 +243,192 @@ fn parse_file<T>(xmlpath: &str, f: impl FnOnce(XmlNode<'_>) -> T) -> Option<T> {
         return None;
     }
 
-    Some(f(doc.root()))
+    Some(dom_names(doc.root(), tag, fields))
+}
+
+/// ES's loops over a parsed MAME file: the top-level `tag` elements, and
+/// of each, `text().get()` (no `fields`), or `child(field).text().get()`
+/// for each field (one list per field).
+fn dom_names(root: XmlNode<'_>, tag: &str, fields: &[&str]) -> Vec<NameList> {
+    if fields.is_empty() {
+        return vec![NameList::collect(|| {
+            root.children_named(tag).map(|node| node.text().get())
+        })];
+    }
+    fields
+        .iter()
+        .map(|field| {
+            NameList::collect(|| root.children_named(tag).map(|node| child_text(node, field)))
+        })
+        .collect()
 }
 
 /// `node.child(name).text().get()`.
 fn child_text<'a>(node: XmlNode<'a>, name: &str) -> &'a str {
     node.child(name).map_or("", |n| n.text().get())
+}
+
+/// [`dom_names`] read straight from the bytes of a file, for the files
+/// that are, like ES's: valid UTF-8 without BOM, comments and elements at
+/// the top level, elements without attributes holding text and, one
+/// level down, elements holding only text; text with the five named
+/// references only, no carriage return. `None` for anything else (the
+/// caller parses the file with pugixml).
+///
+/// What pugixml (`parse_default`) gives for such a file: comments and
+/// whitespace-only text dropped, other text kept as it is (not trimmed),
+/// references decoded; `text().get()` is an element's first text.
+fn read_flat_list(bytes: &[u8], tag: &str, fields: &[&str]) -> Option<Vec<NameList>> {
+    // a NUL ends pugixml's buffer early (an error, or less content)
+    if bytes.starts_with(b"\xef\xbb\xbf") || bytes.contains(&0) {
+        return None;
+    }
+    let text = std::str::from_utf8(bytes).ok()?;
+    let b = text.as_bytes();
+    let mut lists = vec![NameList::default(); fields.len().max(1)];
+    // the values of the element being read: its own text, then each field
+    let mut values: Vec<Option<Range<usize>>> = vec![None; fields.len() + 1];
+    // decoded text (with references): kept here, `values` index it past
+    // `b.len()`
+    let mut decoded = String::new();
+    let mut elements = 0;
+    let mut i = 0;
+
+    // A tag name at `i` (ASCII name characters, pugixml's start rules),
+    // followed by `>`: the name and the position after `>`.
+    let name_at = |i: usize| -> Option<(&str, usize)> {
+        let start_ok = b
+            .get(i)
+            .is_some_and(|&c| c.is_ascii_alphabetic() || c == b'_' || c == b':');
+        if !start_ok {
+            return None;
+        }
+        let len = b[i..].iter().position(|&c| {
+            !(c.is_ascii_alphanumeric() || matches!(c, b'_' | b':' | b'-' | b'.'))
+        })?;
+        (b[i + len] == b'>').then(|| (&text[i..i + len], i + len + 1))
+    };
+    // The text from `i` to the next `<`: `None` for a reference other than
+    // the five named ones, a carriage return or a NUL (and at the end of
+    // the file); otherwise its range (in `decoded` past `b.len()` when it
+    // has references), `None` inside when it is whitespace only, and the
+    // position of the `<`.
+    let text_at = |i: usize, decoded: &mut String| -> Option<(Option<Range<usize>>, usize)> {
+        let end = i + b[i..].iter().position(|&c| c == b'<')?;
+        let run = &b[i..end];
+        if run.contains(&b'\r') {
+            return None;
+        }
+        if run.iter().all(|c| matches!(c, b' ' | b'\t' | b'\n')) {
+            return Some((None, end));
+        }
+        if !run.contains(&b'&') {
+            return Some((Some(i..end), end));
+        }
+        let start = decoded.len();
+        let mut rest = &text[i..end];
+        while let Some(amp) = rest.find('&') {
+            decoded.push_str(&rest[..amp]);
+            rest = &rest[amp..];
+            let (c, len) = [
+                ("&amp;", '&'),
+                ("&lt;", '<'),
+                ("&gt;", '>'),
+                ("&quot;", '"'),
+                ("&apos;", '\''),
+            ]
+            .iter()
+            .find(|(entity, _)| rest.starts_with(entity))
+            .map(|(entity, c)| (*c, entity.len()))?;
+            decoded.push(c);
+            rest = &rest[len..];
+        }
+        decoded.push_str(rest);
+        Some((Some(b.len() + start..b.len() + decoded.len()), end))
+    };
+
+    loop {
+        // top level: whitespace, comments, elements
+        while i < b.len() && matches!(b[i], b' ' | b'\t' | b'\n') {
+            i += 1;
+        }
+        if i == b.len() {
+            break;
+        }
+        if b[i..].starts_with(b"<!--") {
+            i += 4 + text[i + 4..].find("-->")? + 3;
+            continue;
+        }
+        if b[i] != b'<' {
+            return None;
+        }
+        let (name, after) = name_at(i + 1)?;
+        i = after;
+        elements += 1;
+        let wanted = name == tag;
+        values.iter_mut().for_each(|v| *v = None);
+
+        // the element's content: text and child elements holding text
+        loop {
+            let (run, end) = text_at(i, &mut decoded)?;
+            if values[0].is_none() {
+                values[0] = run;
+            }
+            i = end;
+            if b[i..].starts_with(b"</") {
+                let (close, after) = name_at(i + 2)?;
+                if close != name {
+                    return None;
+                }
+                i = after;
+                break;
+            }
+            let (child, after) = name_at(i + 1)?;
+            let (run, end) = text_at(after, &mut decoded)?;
+            if !b[end..].starts_with(b"</") {
+                return None;
+            }
+            let (close, after) = name_at(end + 2)?;
+            if close != child {
+                return None;
+            }
+            i = after;
+            // `child(field)`: the first child of that name
+            if let Some(f) = fields.iter().position(|f| *f == child) {
+                let seen = &mut values[f + 1];
+                if seen.is_none() {
+                    // an empty first child gives "", not a later one's text
+                    *seen = Some(run.unwrap_or(0..0));
+                }
+            }
+        }
+
+        if wanted {
+            let get = |v: &Option<Range<usize>>| match v {
+                Some(r) if r.start >= b.len() => &decoded[r.start - b.len()..r.end - b.len()],
+                Some(r) => &text[r.clone()],
+                None => "",
+            };
+            if fields.is_empty() {
+                lists[0].push(get(&values[0]));
+            } else {
+                for (list, value) in lists.iter_mut().zip(&values[1..]) {
+                    list.push(get(value));
+                }
+            }
+        }
+        decoded.clear();
+    }
+
+    // pugixml: "No document element found"
+    if elements == 0 {
+        return None;
+    }
+    for list in &mut lists {
+        list.text.shrink_to_fit();
+        list.ends.shrink_to_fit();
+    }
+    Some(lists)
 }
 
 impl MameNames {
@@ -242,15 +443,11 @@ impl MameNames {
             return names;
         }
 
-        let Some((mame_names, real_names)) = parse_file(&xmlpath, |root| {
-            let games = || root.children_named("game");
-            (
-                NameList::collect(|| games().map(|game_node| child_text(game_node, "mamename"))),
-                NameList::collect(|| games().map(|game_node| child_text(game_node, "realname"))),
-            )
-        }) else {
+        // `<game>`: `NamePair { mamename, realname }`
+        let Some(pairs) = read_names(&xmlpath, "game", &["mamename", "realname"]) else {
             return names;
         };
+        let [mame_names, real_names] = <[NameList; 2]>::try_from(pairs).ok().unwrap_or_default();
         names.mame_names = mame_names;
         names.real_names = real_names;
 
@@ -261,15 +458,10 @@ impl MameNames {
             return names;
         }
 
-        let Some(bioses) = parse_file(&xmlpath, |root| {
-            NameList::collect(|| {
-                root.children_named("bios")
-                    .map(|bios_node| bios_node.text().get())
-            })
-        }) else {
+        let Some(bioses) = read_names(&xmlpath, "bios", &[]) else {
             return names;
         };
-        names.mame_bioses = bioses;
+        names.mame_bioses = bioses.into_iter().next().unwrap_or_default();
 
         // Read devices
         let xmlpath = resource_manager::get_resource_path(":/mamedevices.xml");
@@ -278,15 +470,10 @@ impl MameNames {
             return names;
         }
 
-        let Some(devices) = parse_file(&xmlpath, |root| {
-            NameList::collect(|| {
-                root.children_named("device")
-                    .map(|device_node| device_node.text().get())
-            })
-        }) else {
+        let Some(devices) = read_names(&xmlpath, "device", &[]) else {
             return names;
         };
-        names.mame_devices = devices;
+        names.mame_devices = devices.into_iter().next().unwrap_or_default();
 
         names
     } // MameNames
@@ -904,6 +1091,88 @@ mod tests {
             names(&m.mame_devices),
             read("mamedevices.xml", &texts("device"))
         );
+    }
+
+    /// What ES reads from `text` (the pugixml port, ES's loops), `None`
+    /// when it does not parse.
+    fn dom(text: &[u8], tag: &str, fields: &[&str]) -> Option<Vec<NameList>> {
+        let mut doc = XmlDocument::new();
+        doc.load_buffer(text)
+            .ok()
+            .then(|| dom_names(doc.root(), tag, fields))
+    }
+
+    /// The reader without document gives ES's names whenever it accepts a
+    /// file; files outside its shape go to pugixml.
+    #[test]
+    fn flat_lists_match_the_document() {
+        let accepted: &[&str] = &[
+            "<!-- c -->\n<game>\n\t<mamename>a</mamename>\n\t<realname>A &amp; B &lt;&gt;&quot;&apos;</realname>\n</game>\n",
+            "<game><mamename>a</mamename><realname>A</realname></game><game><realname>R</realname><mamename>m</mamename></game>",
+            "<game><mamename> a b </mamename><realname>  </realname></game>",
+            "<game><mamename></mamename></game><other><mamename>x</mamename></other><game></game>",
+            "<game><mamename>a</mamename><mamename>b</mamename><realname></realname><realname>c</realname></game>",
+            "<game>own<mamename>a</mamename>more</game><game>\n</game>",
+            "<bios>3do</bios>\n<bios> x </bios><bios></bios><bios>\t</bios><bios><x>y</x>z</bios><bios>é&gt;</bios><b>q</b>",
+            "<!---->  <bios>a</bios> <!-- <bios>no</bios> --> <bios>b</bios>",
+            "<bios>a>b</bios>",
+        ];
+        let rejected: &[&[u8]] = &[
+            b"",
+            b"<!-- only -->",
+            b"<?xml version=\"1.0\"?><bios>a</bios>",
+            b"\xef\xbb\xbf<bios>a</bios>",
+            b"<bios id='1'>a</bios>",
+            b"<bios >a</bios>",
+            b"<bios>a</bios >",
+            b"<bios/>",
+            b"<bios>a&#65;</bios>",
+            b"<bios>a&nbsp;</bios>",
+            b"<bios>a\r\n</bios>",
+            b"<bios>a</bios>\r\n",
+            b"<bios>a\0</bios>",
+            b"<bios><!-- c -->a</bios>",
+            b"<bios><![CDATA[a]]></bios>",
+            b"<bios>a</bio>",
+            b"<bios>a",
+            b"<game><mamename><x/></mamename></game>",
+            b"<game><mamename>a</mamename></game>top text",
+            b"<bios>caf\xe9</bios>",
+            b"<\xc3\xa9>a</\xc3\xa9>",
+            b"<!-- unterminated",
+        ];
+        let shapes: [(&str, &[&str]); 3] = [
+            ("game", &["mamename", "realname"]),
+            ("bios", &[]),
+            ("device", &[]),
+        ];
+        for text in accepted {
+            for (tag, fields) in shapes {
+                let fast = read_flat_list(text.as_bytes(), tag, fields);
+                assert!(fast.is_some(), "{text:?} rejected");
+                assert_eq!(fast, dom(text.as_bytes(), tag, fields), "{text:?} {tag}");
+            }
+        }
+        for text in rejected {
+            for (tag, fields) in shapes {
+                assert_eq!(read_flat_list(text, tag, fields), None, "{text:?} accepted");
+            }
+        }
+    }
+
+    /// The bundled files take the reader without document.
+    #[test]
+    fn bundled_files_are_flat_lists() {
+        for (file, tag, fields) in [
+            ("mamenames.xml", "game", &["mamename", "realname"][..]),
+            ("mamebioses.xml", "bios", &[]),
+            ("mamedevices.xml", "device", &[]),
+        ] {
+            let path = format!("{}/resources/{file}", env!("CARGO_MANIFEST_DIR"));
+            let bytes = std::fs::read(path).unwrap();
+            let fast = read_flat_list(&bytes, tag, fields).expect(file);
+            assert_eq!(Some(fast), dom(&bytes, tag, fields), "{file}");
+        }
     }
 
     #[test]
