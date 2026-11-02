@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Creation**: Added the [Batocera input notes](/porting/batocera-input.md) (configuration lookup, automatic pads, players, light guns, controller settings); [input notes](/porting/core-input.md) link them.
 * **Update**: [Audio notes](/porting/core-audio.md): Batocera background music, favorite songs, music menus, shared native audio output, ALSA mixer fallback; the DE10-Nano build adds the `music` feature.
 * **Creation**: Added the [Batocera screensaver and video notes](/porting/batocera-screensaver-video.md); [video](/porting/core-video.md) and [main program](/porting/app-main.md) notes updated.
 * **Creation**: Added the [MiSTer system menus notes](/porting/mister-system-menus.md) (network and Wi-Fi, Bluetooth, controllers).
