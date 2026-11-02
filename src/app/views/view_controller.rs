@@ -68,6 +68,7 @@ use crate::app::views::system_view::SystemView;
 use crate::app::views::ui_mode_controller;
 use crate::app::{collection_system_manager, mister, volume_control};
 use crate::core::animations::{Animation, AnimationController, FinishedCallback, LambdaAnimation};
+use crate::core::audio_manager;
 use crate::core::backend::keycodes::SDLK_F5;
 use crate::core::gui_component::{
     self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase, MAX_ANIMATIONS,
@@ -842,6 +843,11 @@ impl ViewController {
         // Batocera (V14): its media folders are listed in the background
         system.preload_media_listings();
 
+        // Batocera: the music of the system
+        if audio_manager::is_initialized() {
+            audio_manager::change_playlist(&system.get_theme(), system.get_theme_folder(), false);
+        }
+
         if let Some(current) = self.current() {
             current.borrow_mut().on_hide();
         }
@@ -1435,6 +1441,16 @@ impl ViewController {
         {
             // open menu
             window::push_gui(gui_component::make(GuiMenu::new()));
+            return true;
+        }
+
+        // Batocera (N9): L3 (outside the game lists) or R3, the next song
+        if ((self.state.borrow().viewing != ViewMode::GameList
+            && config.is_mapped_to("leftthumb", input))
+            || config.is_mapped_to("rightthumb", input))
+            && input.value != 0
+        {
+            audio_manager::play_random_music(false);
             return true;
         }
 
@@ -2100,6 +2116,60 @@ pub(crate) mod test_util {
     pub(crate) fn key(button: &str, value: i32) -> Input {
         let id = KEYS.iter().find(|(n, _)| *n == button).unwrap().1;
         Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, true)
+    }
+
+    /// Batocera's background music in the [`Env`]'s home (take the `Env`
+    /// first, it holds the lock): the fake audio device, `audio.bgmusic` on,
+    /// one song per folder of `songs` (relative to
+    /// `~/.emulationstation/music`, `""` for the folder itself). The music
+    /// stops on drop.
+    pub(crate) struct Music;
+
+    impl Music {
+        pub(crate) fn install(songs: &[&str]) -> Self {
+            use crate::core::audio::wave::test_util::{s16, wav};
+            crate::core::audio::set_device_factory(Some(
+                crate::core::audio_manager::tests::open_fake,
+            ));
+            let home = crate::core::utils::file_system_util::get_home_path();
+            for folder in songs {
+                let dir = format!("{home}/.emulationstation/music/{folder}");
+                fs::create_dir_all(&dir).unwrap();
+                let data = wav(1, 2, 44100, 16, 4, &s16(&[0; 2000]));
+                fs::write(format!("{dir}/song.wav"), data).unwrap();
+            }
+            settings::set_bool("audio.bgmusic", true);
+            settings::set_bool("audio.persystem", false);
+            settings::set_bool("audio.thememusics", true);
+            settings::set_bool("audio.useFavoriteMusic", false);
+            settings::set_bool("audio.display_titles", false);
+            crate::core::audio_manager::stop_music(false);
+            crate::core::audio_manager::resume_music();
+            Self
+        }
+
+        /// The folder of the song playing, relative to the music folder.
+        pub(crate) fn playing() -> Option<String> {
+            let path = crate::core::audio_manager::get_current_song_path();
+            let music = format!(
+                "{}/.emulationstation/music/",
+                crate::core::utils::file_system_util::get_home_path()
+            );
+            let rel = path.strip_prefix(&music)?;
+            Some(
+                rel.strip_suffix("song.wav")?
+                    .trim_end_matches('/')
+                    .to_owned(),
+            )
+        }
+    }
+
+    impl Drop for Music {
+        fn drop(&mut self) {
+            crate::core::audio_manager::deinit();
+            crate::core::audio_manager::resume_music();
+            while crate::core::window::take_posted().is_some() {}
+        }
     }
 
     pub(crate) type Log = Rc<RefCell<Vec<String>>>;
@@ -3001,6 +3071,69 @@ mod tests {
         vc.input(&config, stick(20));
         assert_eq!(log.borrow().as_slice(), ["a input 20"]);
         settings::set_bool("RightStickVolume", true);
+        deinit();
+    }
+
+    #[test]
+    fn game_lists_change_the_music_playlist() {
+        let env = setup();
+        let systems = three_systems(&env);
+        let log = Log::default();
+        let _music = Music::install(&["b"]);
+        settings::set_bool("audio.persystem", true);
+        init();
+        let vc = get();
+        fake_views(&vc, &systems, &log);
+        // no music folder for "a": nothing plays
+        vc.go_to_game_list(&systems[0]);
+        assert_eq!(Music::playing(), None);
+        vc.go_to_game_list(&systems[1]);
+        assert_eq!(Music::playing().as_deref(), Some("b"));
+
+        // no music between deinit and resume_music (a game runs)
+        audio_manager::deinit();
+        vc.go_to_game_list(&systems[0]);
+        vc.go_to_game_list(&systems[1]);
+        assert_eq!(Music::playing(), None);
+        deinit();
+    }
+
+    #[test]
+    fn l3_and_r3_skip_to_the_next_song() {
+        let env = setup();
+        let systems = three_systems(&env);
+        let log = Log::default();
+        let _music = Music::install(&[""]);
+        init();
+        let vc = get();
+        fake_views(&vc, &systems, &log);
+        let config = keyboard();
+        let thumb = |id, value| Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, true);
+        config.map_input("leftthumb", thumb(30, 1));
+        config.map_input("rightthumb", thumb(31, 1));
+
+        vc.go_to_system_view(&systems[0]);
+        audio_manager::stop_music(false);
+        vc.input(&config, thumb(30, 0));
+        assert_eq!(Music::playing(), None, "released");
+        assert!(vc.input(&config, thumb(30, 1)));
+        assert_eq!(Music::playing().as_deref(), Some(""));
+
+        // L3 belongs to the game lists
+        vc.go_to_game_list(&systems[0]);
+        audio_manager::stop_music(false);
+        log.borrow_mut().clear();
+        vc.input(&config, thumb(30, 1));
+        assert_eq!(log.borrow().as_slice(), ["a input 30"]);
+        assert_eq!(Music::playing(), None);
+        assert!(vc.input(&config, thumb(31, 1)));
+        assert_eq!(Music::playing().as_deref(), Some(""));
+
+        // without background music: consumed, nothing plays
+        audio_manager::stop_music(false);
+        settings::set_bool("audio.bgmusic", false);
+        assert!(vc.input(&config, thumb(31, 1)));
+        assert_eq!(Music::playing(), None);
         deinit();
     }
 

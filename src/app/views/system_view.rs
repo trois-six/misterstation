@@ -38,6 +38,7 @@ use crate::app::views::gamelist::i_game_list_view::input_children;
 use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
 use crate::core::animations::{Animation, LambdaAnimation};
+use crate::core::audio_manager;
 use crate::core::backend::keycodes::SDLK_r;
 use crate::core::backend::keymod;
 use crate::core::components::i_list::{
@@ -1144,6 +1145,16 @@ impl IListComponent for SystemView {
         // the background
         if let Some(entry) = self.list.entries.get(self.list.cursor as usize) {
             entry.object.preload_media_listings();
+
+            // Batocera: the music of the selected system
+            if audio_manager::is_initialized() {
+                let system = &entry.object;
+                audio_manager::change_playlist(
+                    &system.get_theme(),
+                    system.get_theme_folder(),
+                    false,
+                );
+            }
         }
 
         // Batocera (V12): the selected system's extras are bound to it and
@@ -1719,6 +1730,30 @@ mod tests {
         v.update(2000);
         v.update(300);
         assert_eq!(v.system_info().borrow().get_opacity(), 255);
+    }
+
+    #[test]
+    fn the_selected_system_changes_the_music_playlist() {
+        let env = setup();
+        add_system(&env, "nes", &["a.nes"]);
+        add_system(&env, "snes", &["c.nes"]);
+        let _music = Music::install(&["snes"]);
+        settings::set_bool("audio.persystem", true);
+        let mut v = SystemView::new();
+        let config = keyboard();
+        v.select_index(0);
+        assert_eq!(Music::playing(), None);
+        v.input(&config, key("right", 1));
+        v.input(&config, key("right", 0));
+        assert_eq!(Music::playing().as_deref(), Some("snes"));
+
+        // no music between deinit and resume_music (a game runs)
+        audio_manager::deinit();
+        v.input(&config, key("left", 1));
+        v.input(&config, key("left", 0));
+        v.input(&config, key("right", 1));
+        v.input(&config, key("right", 0));
+        assert_eq!(Music::playing(), None);
     }
 
     #[test]
