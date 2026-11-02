@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T23:30:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -32,6 +32,7 @@ sources:
   - { id: vazirmatn, resource: https://github.com/rastikerdar/vazirmatn, title: Vazirmatn v33.003 (SIL OFL 1.1) }
   - { id: unicode-bidi, resource: https://crates.io/crates/unicode-bidi/0.3.18, title: unicode-bidi 0.3.18 }
   - { id: locale, resource: /porting/batocera-locale.md, title: "Batocera UI translation, right-to-left layout and language switching" }
+  - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
 ---
 
 # Core resources: porting notes
@@ -219,10 +220,35 @@ labels: `Left`, `Right` in a right-to-left UI. The menu side is in the
   first wait; harmless with ES's manager built at program start, but this
   manager is created lazily right before its first load, so the wait loops
   only while the queue is empty[^es-texture-data-manager].
-* **Recency list.** ES's `std::list` + iterator map becomes a recency stamp
-  per texture with an ordered index: `get()` is `O(log n)`, and eviction
-  walks from the least recently used texture exactly like ES's reverse list
-  walk. The loader queue is a `VecDeque` with linear removal (short queue).
+* **Recency list.** ES's `std::list` + iterator map becomes an intrusive
+  doubly linked list over a slab of recycled nodes, looked up by texture id
+  with a multiplicative hasher: moving a texture to the front (every
+  `bind`) is `O(1)` and allocates nothing (the former stamp index
+  allocated on every bind: 0.56 M allocations in the idle baseline run),
+  and eviction walks the list from the back exactly like ES's reverse list
+  walk. The slab and the lookup only grow when more textures are alive
+  than ever before. The loader queue is a `VecDeque` with linear removal
+  (short queue).
+* **Resource SVG rasters shared (wave 6).** ES never shares SVG textures
+  ("2 svgs might be rasterized at different sizes"), so every menu row,
+  switch, slider, busy animation frame, help icon and grid placeholder
+  reads, parses and rasterizes its SVG again, twice (at its native size
+  when the texture is created, then at its display size after
+  `rasterizeAt`)[^es-texture-resource]. A raster depends only on the file
+  and the requested height, so the rasters of the built-in resource SVGs
+  (`:/...`, which don't change while the program runs) are kept in a
+  resident cache (`texture_data::svg_cache`) keyed by (path, height) and
+  handed, shared, to every texture asking for the same raster: same
+  pixels and sizes, no file read, no parse, no rasterization. Textures are
+  still not deduplicated (ES's `sTextureMap` rule is kept), each one still
+  uploads its own copy. Bounds: 512 KiB of pixels, rasters of at most 64
+  KiB (a 128x128 icon), least recently used dropped first (the menu walk
+  and the MiSTer screens keep about 236 KiB: each raster is made once). The
+  cache counts in `MaxVRAM` (`getTotalMemUsage`); when the manager must
+  make room it is dropped first, then ES's two eviction passes run on
+  ES's total; it is dropped too by `unloadAll` (game launch). Theme and game SVGs are not cached (a
+  theme may be edited and reloaded). It is shared with the loader thread
+  (a mutex taken only around loads).
 * **Failed loads are not retried by the size getters.** ES's
   `width()`/`height()`/`sourceWidth()`/`sourceHeight()` call `load()`
   whenever the size is 0, so a missing or corrupt image is read and
@@ -244,7 +270,12 @@ labels: `Left`, `Right` in a right-to-left UI. The menu side is in the
   bundled) are now mapped once per path on first use and shared by every
   face and font size for the process lifetime (`SHARED_FONT_FILES`); the
   face cache itself keeps ES's semantics (opened lazily, cleared at the
-  same points). The font's own file is still read per face as in ES.
+  same points). The font's own file is still read per face as in ES,
+  except for the bundled fonts (`:/...`, wave 6): they don't change while
+  the program runs, so they are mapped once and shared the same way
+  (the menu walk read the light font 8 times). Theme fonts are read per
+  face as in ES: a theme may sit on removable storage, where a mapping
+  would fault once the device is gone.
   `getMemUsage` keeps counting each cached face's file size, as ES does.
 * `renderTextCache` doesn't copy each vertex list per frame (ES's unused
   `auto vertexList = *it;`); no allocation happens while rendering text.
@@ -257,6 +288,61 @@ labels: `Left`, `Right` in a right-to-left UI. The menu side is in the
   `width`/`height` and without `viewBox` default to 100x100 instead of
   nanosvg's shape bounds.
 
+## Performance (wave 6)
+
+Hot spots #4 (texture cache part), #6 and #8 of the performance
+baseline[^perf-baseline], measured with `scripts/profile-screens.sh`
+(labels `E-before` / `E-after`, x86-64 PC under load: counts are exact,
+times are not; DE10-Nano estimates at 600 M instructions per second).
+
+| Change | Scenario | Before | After | DE10-Nano estimate |
+|---|---|---|---|---|
+| Resource SVG rasters shared | `menu` (main menu walk) | 542 file opens, 661 stats, 5.07 MB read; `option_arrow.svg` opened 213 times, `off.svg` 113, `arrow.svg` 71, `on.svg` 42 | 96 opens, 215 stats, 4.42 MB read; each SVG opened once or twice (native size, then display size, the first time) | texture loads 0.15-6.0 M instructions per menu opening -> about 10 k (first-time rasters aside): 27.6 M -> 2.7 M over the walk, 3-10 ms and 10-60 SD card reads saved per menu opening |
+| Resource SVG rasters shared | `mister-menus` | 317 opens, 413 stats; `option_arrow.svg` 114 opens, `arrow.svg` 81, `busy_*.svg` 13-16 each | 78 opens, 174 stats; `option_arrow.svg` 2, `busy_*.svg` 7 at most (one raster per busy indicator size met) | same per screen |
+| Resource SVG rasters shared | `gamelist-grid` | `star_filled.svg` and `star_unfilled.svg` opened 10 times each | 2 each | the rating stars of every view built from one raster |
+| Resource SVG rasters shared | all | - | `MaxVRAM` accounting +236 KiB in these walks (the resident rasters, 512 KiB at most); real texels and RSS unchanged | bounded RAM cost: 512 KiB at most |
+| Allocation-free recency list | `menu` / `menu-idle` | LRU + bind 813 instructions per loop, 98.9 allocations per loop | 182 instructions, 97.0 allocations | about 1 us and 2 allocations per frame |
+| Allocation-free recency list | `gamelist-grid` / `list-idle` | 2,123 instructions per loop, 114 allocations | 462 instructions, 109 allocations | about 3 us and 5 allocations per frame |
+| Bundled font files mapped | `menu` | light font read 8 times (32 KB each) | mapped once | a few file reads per menu |
+
+Rendered frames are unchanged: every harness screenshot of the five
+scenarios matches the same step of a run before the change, except for
+live data (Wi-Fi signal, uptime, free space, clock) and for transient
+fades caught mid-way (screenshots of two runs of the same build differ
+the same way).
+
+Looked at and left as is:
+
+* **`OptimizeVRAM` (Batocera report B6, #8).** Downscaling a bitmap at
+  load by `k` whole 2x box steps gives the software renderer's mip level
+  `k` as the new base, so a draw is pixel-identical only when the
+  renderer would have sampled level `k` or a smaller level anyway, that
+  is when its texel-per-pixel footprint is at least `2^k`
+  (`Texture::mip_for`). The harness grid view draws its 320x240 images
+  at about 168x126 (selected: 211x158): a footprint below 2, so no level
+  is skipped and nothing can be reduced without changing pixels; the 21
+  MB of textures there are the 14 tiles of each of the 5 grid views kept
+  alive by the view controller (4 quick system selections), as in ES.
+  Real scraped media (640-1000 px shown at 150-250 px) would gain 4-16x.
+  Doing it needs, outside this area: a "largest drawn size" hint from the
+  callers (`ImageComponent` and `GridTileComponent`, which must pass the
+  selected tile size since the zoom animation resizes the image every
+  frame), and in the renderer the mip level chosen from the original size
+  (an integer exponent rather than `floor(log2(footprint))` on the
+  reduced texture: float rounding near powers of two otherwise picks a
+  different level for a few footprints) plus the mip levels counted in
+  `Texture::mem_usage`. Not done: it would change pixels until both are
+  in place.
+* **Font atlases.** One 2048x512 alpha atlas (1 MiB) per font size, filled
+  top-down: its zeroed pages are only committed when glyph rows reach them
+  (musl's and glibc's `calloc` of a fresh mapping), so the resident cost
+  is the used rows; ES's 4-bytes-per-texel accounting (`getMemUsage`,
+  12-24 MB in the baseline) is accounting only. A smaller atlas would
+  change the texture coordinates and their rounding, so it is kept.
+* **Texture decoding off the main thread (Batocera report B13).** The
+  RGBA -> `0xAARRGGBB` conversion at upload costs under 0.4 M
+  instructions in the grid's busiest phase: not worth the change.
+
 ## ES bugs fixed
 
 Marked `// ES bug fixed:` in the code.
@@ -268,6 +354,7 @@ Marked `// ES bug fixed:` in the code.
 | `TextureLoader::threadProc` (`TextureDataManager.cpp:197-216`[^es-texture-data-manager]) | an exception while loading ends the loader thread, and every later asynchronous load with it | a panic marks that texture as failed and the thread goes on (when panics unwind: release builds abort on panic, so this guards debug and test builds; the limits above are the release protection) |
 | `TextureData::load` (`TextureData.cpp`[^es-texture-data]) | `substr(size - 4)` throws (crash) on paths shorter than 4 bytes | such paths are not SVGs |
 | `wrapText` (`Font.cpp`[^es-font]) | when the first character of a line is wider than the box and is not whitespace, the cut is 0 and the loop never ends | the line is cut after that character |
+| `ResourceManager::addReloadable` (`ResourceManager.cpp`[^es-resource-manager]) | the reloadable list only drops the entries of destroyed resources in `unloadAll` / `reloadAll` (game launches): it grows by one entry per texture or font ever created (every menu opening, every grid scroll) for as long as no game is launched | the expired entries are dropped when the list is full, before it grows (not while `unloadAll` / `reloadAll` walk it): at most twice the live resources, same order, amortized constant cost |
 | null pointers (`Font.cpp`, `TextureResource.cpp`[^es-texture-resource]) | `getGlyph('S')` failing in `buildTextCache`/`getLetterHeight`, `forceLoad` on a non-dynamic texture, `initFromPixels` on a file texture, a null face in `rebuildTextures` are dereferenced | 0 / skipped / logged |
 
 ## Preserved quirks
@@ -280,7 +367,8 @@ Marked `// ES bug fixed:` in the code.
   `round(sourceWidth) x round(sourceHeight)` (half up), drawn at origin with
   `scale = min(h / svgH, w / svgW)`; straight alpha with nanosvg's
   defringe, including its `x-1 > 0` / `y-1 > 0` neighbour tests[^nanosvg-rast].
-* SVGs are never deduplicated (`sTextureMap`), other paths are keyed by
+* SVG textures are never deduplicated (`sTextureMap`; only the rasters of
+  the resource SVGs are shared, see above), other paths are keyed by
   generic path and tile flag; the map keeps expired weak entries; an empty
   path gives a private texture registered as reloadable[^es-texture-resource].
 * Eviction: budget `MaxVRAM` MiB (0 = unlimited), compared with
@@ -313,13 +401,19 @@ Marked `// ES bug fixed:` in the code.
 ## Verification
 
 * Unit tests: resource lookup order with temporary home / exe / cwd
-  folders, empty files, reloadable unload/reload/pruning; bottom-up rows for
+  folders, empty files, reloadable unload/reload/pruning, expired
+  reloadables dropped before the list grows (not while it is walked); bottom-up rows for
   PNG, grey PNG, TGA, corrupt and unknown data, `flipPixelsVert`; SVG size
   math (96 DPI units, requested height, half-up rounding, viewBox scaling),
   row order, straight alpha and defringe; load status transitions, upload /
   release cycle, `setSourceSize`; loader queue front priority, loader thread
   loading and failing; manager recency order, blank fallback, bind
-  generation; texture deduplication (path normalization, tile flag, SVGs
+  generation, the intrusive recency list against a plain list model over a
+  random walk, no reallocation when moving to the front; resource SVG
+  rasters shared by (path, height) with the pixels and sizes of an
+  uncached load, other SVGs and missing resources not cached, the cache
+  bound and LRU order, counted in `getTotalMemUsage` and dropped before
+  any texture is evicted; texture deduplication (path normalization, tile flag, SVGs
   not shared), private textures, `rasterizeAt` with `forceLoad`, async size
   updates, two-pass eviction order with a small budget; FreeType metrics of
   the bundled font at 32px ('S' 11x25, bearing 1/24, advance 13, max height
@@ -333,7 +427,8 @@ Marked `// ES bug fixed:` in the code.
   its presentation forms, Cyrillic, Greek, Latin Extended, Vietnamese,
   Hebrew) resolved to its bundled face on a machine without system
   fonts, no fallback face opened for ASCII and only the serving faces for
-  other code points, fallback bytes shared between font sizes and kept
+  other code points, bundled font bytes shared between sizes (the bytes ES
+  reads), fallback bytes shared between font sizes and kept
   after the face cache is cleared, icons and kana measured; MameNames
   lookups on the bundled files and the sorted-search quirk.
 * `cargo build`, `cargo build --no-default-features`, `cargo test`,
@@ -363,3 +458,4 @@ Marked `// ES bug fixed:` in the code.
 [^vazirmatn]: Vazirmatn v33.003 (SIL OFL 1.1)
 [^unicode-bidi]: unicode-bidi 0.3.18
 [^locale]: Batocera UI translation, right-to-left layout and language switching
+[^perf-baseline]: Performance baseline (wave 6, phase A)
