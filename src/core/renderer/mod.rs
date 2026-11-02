@@ -858,6 +858,8 @@ pub fn swap_buffers() {
         &[]
     };
     backend.render(visible, force);
+    #[cfg(feature = "perf-stats")]
+    crate::core::perf_stats::frame_end(visible.len(), visible.iter().map(|c| c.verts.len()).sum());
     with(|s| {
         s.backend = Some(backend);
         s.clip_stack.clear();

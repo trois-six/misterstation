@@ -7,3 +7,9 @@
 
 pub mod app;
 pub mod core;
+
+/// The measurement harness counts every allocation (feature `perf-stats`,
+/// see `core::perf_stats`).
+#[cfg(feature = "perf-stats")]
+#[global_allocator]
+static GLOBAL: core::perf_stats::CountingAlloc = core::perf_stats::CountingAlloc;

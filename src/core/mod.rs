@@ -22,6 +22,8 @@ pub mod mame_names;
 pub mod math;
 pub mod multi_state_input;
 pub mod paths;
+#[cfg(feature = "perf-stats")]
+pub mod perf_stats;
 pub mod platform;
 pub mod power_saver;
 pub mod renderer;

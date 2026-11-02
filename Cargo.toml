@@ -72,6 +72,10 @@ music = ["dep:nanomp3", "dep:lewton", "dep:claxon"]
 pdf = ["dep:hayro"]
 # ES's USE_PROFILING: enables the profile_* macros of core::utils::profiling_util.
 profiling = []
+# Measurement harness (scripts/profile-screens.sh): counting allocator and
+# per-frame log of CPU time, allocations, pixels drawn and texture memory
+# (src/core/perf_stats.rs). Never part of a shipped build.
+perf-stats = []
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
@@ -125,6 +129,13 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Release code with its symbols, for the measurement harness
+# (scripts/profile-screens.sh): callgrind and heaptrack need function names.
+[profile.profiling]
+inherits = "release"
+strip = false
+debug = "line-tables-only"
 
 # Rendering is done on the CPU: even debug builds need optimised pixel loops
 # to stay usable.

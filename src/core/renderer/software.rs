@@ -85,11 +85,23 @@ impl Backend for SoftwareBackend {
         }
         if !dirty.is_empty() {
             fill(&mut self.frame, self.width, dirty, 0xFF00_0000);
+            #[cfg(feature = "perf-stats")]
+            let mut drawn = 0u64;
             for cmd in cmds {
                 let clip = cmd.clip.intersect(&dirty);
                 if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
+                    #[cfg(feature = "perf-stats")]
+                    {
+                        let r = cmd.bounds.intersect(&clip);
+                        drawn += (r.w as u64) * (r.h as u64);
+                    }
                     draw(&mut self.frame, self.width, clip, cmd);
                 }
+            }
+            #[cfg(feature = "perf-stats")]
+            {
+                let area = (dirty.w as u64) * (dirty.h as u64);
+                crate::core::perf_stats::software_frame(area, drawn, area);
             }
             if self.effects.is_empty() || self.surface_fuses {
                 self.surface

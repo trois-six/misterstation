@@ -1561,6 +1561,14 @@ fn play_video(cmd: &CmdLine) {
 
 /// `main(argc, argv)`.
 pub fn main() -> i32 {
+    // measurement harness only (scripts/profile-screens.sh)
+    #[cfg(feature = "perf-stats")]
+    {
+        crate::core::perf_stats::init();
+        // the harness stops the program with SIGTERM and needs the clean
+        // shutdown ES gets from SDL (SDL_QUIT) whatever the platform
+        install_term_signal_handler();
+    }
     let argv: Vec<String> = std::env::args_os()
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
