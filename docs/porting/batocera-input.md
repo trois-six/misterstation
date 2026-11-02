@@ -1,0 +1,323 @@
+---
+type: Porting Notes
+title: "Batocera input: configuration lookup, automatic pads, players, light guns, controller menu"
+description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
+tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T06:00:00Z }
+sources:
+  - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: core-input, resource: /porting/core-input.md, title: "Core input (InputConfig, InputManager, CECInput)" }
+  - { id: mister-input, resource: /porting/mister-system-input.md, title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)" }
+  - { id: menus, resource: /porting/app-guis-menu.md, title: "Main menu porting notes" }
+  - { id: b-im, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputManager.cpp, title: "Batocera InputManager.cpp" }
+  - { id: b-ic, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputConfig.cpp, title: "Batocera InputConfig.cpp" }
+  - { id: b-gic, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiInputConfig.cpp, title: "Batocera GuiInputConfig.cpp" }
+  - { id: b-gdd, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiDetectDevice.cpp, title: "Batocera GuiDetectDevice.cpp" }
+  - { id: b-gun, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/GunManager.cpp, title: "Batocera GunManager.cpp" }
+  - { id: b-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp, title: "Batocera Window.cpp" }
+  - { id: b-gcs, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera GuiControllersSettings.cpp" }
+  - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
+  - { id: es-im, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp, title: "EmulationStation InputManager.cpp" }
+  - { id: udev-db, resource: "https://github.com/systemd/systemd/blob/main/src/libsystemd/sd-device/device-private.c", title: "systemd sd-device (udev database files under /run/udev/data)" }
+---
+
+# Batocera input
+
+Batocera's input features[^features], re-implemented from their behavior
+with Batocera's behavior by default[^decisions]. The base port and the
+earlier additions (confirm / cancel helpers, players' controllers,
+Main_MiSTer mappings) are in [the core input notes](/porting/core-input.md)[^core-input].
+
+## Files
+
+| File | Content |
+|---|---|
+| `src/core/input_config.rs` | Batocera input names (I2), `DEVICE_MOUSE`, `DEVICE_GUN` |
+| `src/core/input_manager.rs` | lookup (I3), automatic pads (I4), toasts (I6), players and `FirstJoystickOnly` (I7, M24), resting values (I11), wheels (I14), gun and mouse configurations |
+| `src/core/input_manager/sdl_mapping.rs` | SDL GameController mapping to ES names, `gamecontrollerdb.txt` lookup |
+| `src/core/input_manager/sysfs.rs` | udev properties, USB / Bluetooth parent, battery level, from sysfs and udev's database |
+| `src/core/input_manager/mister_map.rs` | Main_MiSTer's `gamecontrollerdb` entry for unknown pads, Main mapping status and reset |
+| `src/core/gun_manager.rs` | light guns (I12) and the Sinden border (I13) |
+| `src/core/guis/gui_input_config.rs` | per-device skippable rows, trigger axis (I9) |
+| `src/core/guis/gui_detect_device.rs` | hotkey cancel, mouse ignored (I10) |
+| `src/app/guis/gui_controllers_settings.rs` | CONTROLLER SETTINGS, the OTHER SETTINGS control rows |
+| `src/app/guis/menu_stubs.rs` | `controllers_settings`, `input_options_rows` |
+| `resources/gun.png` | the crosshair, Batocera's (MIT) |
+
+## Batocera input names (I2)
+
+`InputConfig::load_from_xml` also maps an input Batocera names
+differently under ES's name when the entry has no input of that
+name[^b-gic]: `pageup` / `pagedown` (shoulders), `l2` / `r2`, `l3` / `r3`,
+`hotkey` (`hotkeyenable`), and `joystick1up` / `joystick1left` /
+`joystick2up` / `joystick2left`, each of which gives both of ES's
+directions (`leftanalogup` and, with the axis reversed, `leftanalogdown`).
+Batocera's names are kept, so writing the file back loses nothing; ES's
+names are always written. Batocera's `a` / `b` are ES's (east / south).
+
+## Configuration lookup (I3)
+
+`loadInputConfig` follows Batocera[^b-im]: the user's `es_input.cfg`, then
+a system-wide `es_input.cfg` next to the binary (never written), each
+first **exactly** (GUID and name, then the GUID without SDL 2.26's name
+CRC and the name), then **approximately** (the GUID, then the name, then
+the GUID without the CRC on both sides, the earlier ES bug fix). ES looked
+the GUID up, then the name[^es-im]: two pads sharing a GUID (common with
+cheap pads) now get their own entries. The system file costs one `stat`
+for a device the user's file has no exact entry for.
+
+## Automatic configuration (I4)
+
+A joystick without configuration is configured, then saved with
+`writeDeviceConfig` like one made in ES's screen, from:
+
+1. Main_MiSTer's mapping file (MiSTer mode, existing behavior);
+2. MiSTer mode: Main's own `gamecontrollerdb` entry of the pad (its user
+   file, then its database), through Main's conversion
+   (`mister_map::read_gamecontrollerdb`): ES and the cores then use the
+   same mapping[^mister-input];
+3. a `gamecontrollerdb.txt` in `~/.emulationstation`, then next to the
+   binary: the last line for the pad's GUID (or the GUID without the
+   name CRC) for `platform:Linux` or no platform.
+
+`load_from_sdl_mapping` turns SDL's names into ES's (Batocera wrote its
+own names): SDL's `a` (south) is ES's `b`, `b` (east) ES's `a`, `x` /
+`y` are ES's `y` / `x`, `back` is `select`, `dpup`... the d-pad, a stick
+axis gives both directions (`leftx:a0`: `leftanalogleft` axis 0 -1 and
+`leftanalogright` +1), triggers and thumbs ES's names. `select` becomes
+the hotkey when the mapping has none. The fields of a mapping ES does not
+use (`guide`, `misc1`, `platform`...) are skipped quietly, others logged.
+Batocera bug fixed: the GUID and the name fields are skipped by position
+(a name with a `:` was read as an input).
+
+SDL's own database (`SDL_GameControllerMappingForDeviceIndex`) needs the
+SDL event source to expose it, see "Left to other files".
+
+Cost: per pad without configuration, at hotplug: two `stat`s, a file
+read only when present (a full `gamecontrollerdb.txt` is about 600 KB,
+read and scanned once, under 50 ms on the DE10-Nano, estimate); in
+MiSTer mode Main's two text files the same way.
+
+## Controller toasts (I6)
+
+A joystick that was not open (not the second "added" event of a pad
+present at startup) shows `<pad icon> <name> connected`, a removed one
+`... disconnected`, a wheel icon for wheels, when
+`ShowControllerNotifications` is on (Batocera's default, on). One toast
+per hotplug.
+
+## Players (I7) and FirstJoystickOnly (M24)
+
+* `compute_last_known_players_device_indexes` (Batocera's
+  `computeLastKnownPlayersDeviceIndexes`) gives each player its joystick
+  with `file_data::controllers::assign_players` (path, GUID + name, name,
+  free pads, holes filled), on every hotplug and when the menu saves the
+  assignment: a few settings lookups.
+* The players are sorted, and `INPUT P<n>PATH` matched, by Batocera's
+  `getSortDevicePath`: the sysfs path of the pad's Bluetooth parent, else
+  its USB parent (stable across reboots for a pad in the same port), else
+  the device node or `<index>@<GUID>`. `%CONTROLLERSCONFIG%` uses the
+  same path.
+* `FirstJoystickOnly`: `window_input` drops a joystick input when the
+  joystick is not player 1's (or, without players, not device index 0),
+  as Batocera's `Window::input`; the keyboard, CEC and the guns are never
+  filtered. One settings lookup per joystick input.
+* `player_input_configs` (`getInputConfigs`), `joysticks()`,
+  `joystick_battery_level` and `last_known_players_device_indexes` serve
+  the menu and the controller activity of the overlays.
+
+## Resting values (I11)
+
+Batocera subtracts each axis' resting value (`SDL_JoystickGetAxisInitialState`)
+before the dead zone test, so a trigger resting at -32768 is not a
+pressed "minus" direction[^b-im]. Here the resting value is the axis'
+value when a pad of that GUID is first opened (`EventSource::joystick_axis`
+at open time), kept per `<axis>@<GUID>` for the session like Batocera's
+cache. One map lookup per axis event.
+
+## Wheels and the parent device (I14)
+
+`sysfs.rs` reads, for a `/dev/input/eventN` node only:
+`/sys/class/input/eventN/dev` and udev's database entry
+`/run/udev/data/c<major>:<minor>`[^udev-db] (`ID_INPUT_WHEEL`,
+`ID_INPUT_GUN`, `ID_INPUT_GUN_NEED_BORDERS`, set by Batocera's udev
+rules); the device's sysfs ancestors and their `subsystem` links (the
+parent); a `power_supply` below the USB / Bluetooth device (`capacity`,
+else `capacity_level`) for the battery. No libudev, no enumeration of
+every input device: a few small reads in RAM file systems per hotplug
+(battery: when the menu opens). Without udev or Batocera's rules,
+nothing is a wheel or a gun.
+
+## Light guns (I12)
+
+`gun_manager` re-implements Batocera's Linux `GunManager`[^b-gun]:
+
+* a gun is an event node with `ID_INPUT_GUN=1` and absolute X and Y
+  axes; `ID_INPUT_GUN_NEED_BORDERS=1` marks a Sinden;
+* its d-pad (`BTN_5`..`BTN_8`), start (`BTN_MIDDLE`) and select (`BTN_1`)
+  are inputs of the fixed gun configuration (`DEVICE_GUN`); the trigger
+  and the second button are mouse buttons 1 and 3, the mouse
+  configuration's confirm and back (on Linux, SDL reports the gun as a
+  mouse to Batocera; without its pointer hit-testing, a click is always
+  the button);
+* a crosshair (`:/gun.png`, tinted per gun when there are several, mixed
+  with another color while a button is down) where it aims, hidden 5 s
+  after its last event (`DrawGunCrosshair`);
+* `KEY_CONFIG` shows "CALIBRATING GUN" over a dark screen until released;
+* toasts on plug and unplug (`ShowGunsNotifications`), none for the guns
+  present at startup.
+
+Lean design: Batocera keeps a udev monitor polled every frame and two
+`ioctl`s per gun per frame. Here the scan (`rescan`) lists
+`/sys/class/input` and reads the udev entry of each event node, at
+`input_manager::init` (start, return from a game), on each joystick
+hotplug and when the event source requests it (`request_rescan`). With
+guns, one thread (64 KiB stack) waits in `poll` on their nodes, collects
+their events and wakes the UI thread once per burst (coalesced), plus
+once 5 s after the last event to hide the crosshairs; positions come
+from the `ABS_X` / `ABS_Y` events. Without a gun: no thread, no
+descriptor. Each event is applied in order, so a press and its release
+read together are two inputs (Batocera compared states once per frame
+and lost such clicks).
+
+## Sinden border (I13)
+
+`render_borders` draws Batocera's border when a gun needs it, unless
+`controllers.guns.bordersmode` is `hidden` or `gameonly` (or always with
+`force`): an outer black and an inner white (or red, green, blue) frame,
+thin (1 %), medium (2 %) or big (1 % + 2 % of the screen width), over a
+4:3 area or the full width. It returns the margin Batocera shrinks the UI
+by (`Renderer::setScreenMargin`). The mode is cached (read at the scan
+and when the menu changes it); the other keys are read only while the
+border is drawn.
+
+## Input configuration and device detection (I9, I10)
+
+* `GuiInputConfig`: a pad without hats may skip the d-pad rows (its
+  directions are on the stick), a device with one button (or five
+  buttons and nothing else) may skip `A`[^b-gic]; keyboards and CEC keep
+  ES's list. A button held while one axis moved two or more times (a
+  trigger reporting both) is mapped to the axis. ES's list, names and
+  hotkey question are kept.
+* `GuiDetectDevice`: outside the first run, a joystick's hotkey cancels
+  too ("PRESS ESC OR A HOTKEY TO CANCEL."); mouse inputs are ignored.
+  Batocera bug not kept: its operator precedence let the hotkey cancel
+  the first run[^b-gdd].
+
+## CONTROLLER SETTINGS
+
+The main menu's CONTROLLER SETTINGS (after CONFIGURE INPUT) opens
+`gui_controllers_settings::open`[^b-gcs], in ES's menu look[^menus]:
+
+| Group | Rows |
+|---|---|
+| SETTINGS | CONTROLLER MAPPING (message, device detection, then back to a rebuilt menu); SINDEN GUN SETTINGS when a Sinden is plugged: BORDER SIZE, MODE, COLOR, RATIO |
+| BLUETOOTH | BLUETOOTH DEVICES, when the MiSTer system menus provide Bluetooth (`menu_stubs::mister_bluetooth`) |
+| DISPLAY OPTIONS | SHOW CONTROLLER NOTIFICATIONS, SHOW CONTROLLER ACTIVITY, SHOW CONTROLLER BATTERY LEVEL, SHOW GUN NOTIFICATIONS, DRAW GUN CROSSHAIR |
+| PLAYER ASSIGNMENTS | P1'S CONTROLLER ... P8'S CONTROLLER: "default" or a configured pad, `#<device index> <name>`, with its battery level when known |
+| MAIN_MISTER MAPPINGS | MiSTer mode with the system menus on: each pad and where Main's mapping comes from (DEFINED, GAMECONTROLLERDB, MAIN'S DEFAULT); A on a defined pad deletes its mapping files (system and per-core) after a confirmation |
+
+The players' lists follow Batocera's non-Windows menu: the pad the
+settings name (path, else name and GUID) and no earlier player took is
+selected; saving writes `INPUT P<n>NAME` / `GUID` / `PATH` (`DEFAULT`
+and empty for "default", unchanged rows untouched), saves the settings
+file and recomputes the players.
+
+OTHER SETTINGS gains SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
+(`InvertButtons`, views reloaded), CONTROL EMULATIONSTATION WITH FIRST
+JOYSTICK ONLY and RIGHT ANALOG STICK CHANGES VOLUME[^b-menu].
+
+Cost: built when opened (the joystick list, one battery read per pad, in
+MiSTer mode Main's files of each pad: two directory listings and up to
+three small reads), dropped when closed.
+
+## Deviations
+
+| Batocera | Here | Why |
+|---|---|---|
+| Writes its own input names | ES's names written, Batocera's read | `es_input.cfg` stays ES's file |
+| libudev enumeration and monitor | sysfs and udev database reads, on hotplug | no libudev, no per-frame polling |
+| Gun position by `ioctl` each frame | `ABS` events, reader thread only with a gun | free when no gun |
+| SHOW CONTROLLER ACTIVITY rebuilds the menu to show or hide the battery row | the battery row is always shown | switches have no change callback; the row has no effect while the activity is off |
+| GUN MOVE TOLERENCE row | not shown | it only drives the mouse pointer, not ported |
+| Sinden camera, recoil, Wiimote and Steam Deck guns, joystick / global hotkeys, keyboard-to-pads, LEDs | not added | class B (Batocera's daemons) |
+| `es_last_input.cfg` copy of each saved configuration | not written | ES's `es_temporaryinput.cfg` role kept |
+
+## Not done (deferred)
+
+* **Mouse and touch (I8) and the Ctrl-M view (I15)**: the event sources
+  have no mouse events (`backend::Event`), and hit-testing GUI elements
+  needs mouse methods on `GuiComponent` and `Window`
+  (`processMouseButton` / `Move` / `Wheel`, `hitTest`). The mouse
+  configuration (`DEVICE_MOUSE`: button 1 confirm, 3 back) exists, so
+  the backends can feed `window::input` once they report buttons.
+* **UI shrunk inside the Sinden border**: needs a screen margin in the
+  renderer (`Renderer::setScreenMargin`); `render_borders` returns it.
+
+## Left to other files
+
+* `src/core/window_impl.rs`, `render()`: before the help prompts,
+  `let _margin = crate::core::gun_manager::render_borders(with(|w| w.render_screen_saver));`
+  and at the end, after the info popup,
+  `crate::core::gun_manager::render_overlays(&transform, with(|w| w.render_screen_saver));`
+  (both return at once without a gun).
+* `src/core/backend/evdev.rs`, `inotify_detect`: on a created or deleted
+  `event*` node, `crate::core::gun_manager::request_rescan();` (the next
+  parsed event runs the scan: guns plugged without a joystick node).
+* `src/core/backend/mod.rs`: `fn game_controller_mapping(&mut self,
+  _device_index: i32) -> Option<String> { None }` on `EventSource`,
+  implemented by `sdl.rs` with `SDL_GameControllerMappingForDeviceIndex`;
+  then `input_manager::add_joystick_by_device_index` tries it before
+  `sdl_mapping::mapping_from_files`.
+* `LICENSES/batocera-data.txt`: add `* resources/gun.png: the light gun
+  crosshair.` to the list of reused files.
+
+## Tests
+
+* `input_config`: Batocera names read, ES's names winning, both stick
+  directions.
+* `input_manager`: lookup order (GUID and name first, GUID, CRC-less,
+  name), the system file, resting trigger values, hotplug toasts and
+  their setting, `FirstJoystickOnly` with and without an assignment,
+  `gamecontrollerdb.txt` and Main's `gamecontrollerdb` configuring
+  unknown pads, players sorted by USB parent, wheels and battery (fake
+  sysfs tree), gun and mouse configurations; `sdl_mapping` names and
+  database lines; `sysfs` properties, parents and battery.
+* `gun_manager`: event decoding, crosshair timeout and calibration,
+  border geometry and modes, colors, and the scan of a fake udev tree
+  with fake devices (startup without toast, plug with toast, inputs,
+  unplug, rescan requested by the source, no thread without a gun).
+* `GuiInputConfig`: skippable rows per device, d-pad skipped on a pad
+  without hat, trigger mapped to its axis; `GuiDetectDevice`: hotkey and
+  mouse.
+* `gui_controllers_settings`: the player lists, saving an assignment,
+  CONTROLLER MAPPING, Main_MiSTer's mapping status and reset, the OTHER
+  SETTINGS rows.
+
+## To check on hardware
+
+* A gun on MiSTer Linux: whether its udev rules set `ID_INPUT_GUN`
+  (Batocera's rules may need to be installed), crosshair latency with
+  the reader thread, the Sinden border with the software renderer.
+* Battery levels of a DS4 / Xbox pad over Bluetooth (`power_supply`
+  under the HID device).
+* `getSortDevicePath` stability across reboots for USB and Bluetooth
+  pads.
+
+[^features]: Inventory of Batocera EmulationStation features
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^core-input]: Core input (InputConfig, InputManager, CECInput)
+[^mister-input]: Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)
+[^menus]: Main menu porting notes
+[^b-im]: Batocera InputManager.cpp
+[^b-ic]: Batocera InputConfig.cpp
+[^b-gic]: Batocera GuiInputConfig.cpp
+[^b-gdd]: Batocera GuiDetectDevice.cpp
+[^b-gun]: Batocera GunManager.cpp
+[^b-window]: Batocera Window.cpp
+[^b-gcs]: Batocera GuiControllersSettings.cpp
+[^b-menu]: Batocera GuiMenu.cpp
+[^es-im]: EmulationStation InputManager.cpp
+[^udev-db]: systemd sd-device (udev database files under /run/udev/data)

@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T08:00:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -26,6 +26,7 @@ sources:
   - { id: batocera-inputconfig, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputConfig.cpp, title: Batocera InputConfig.cpp }
   - { id: mister-system-input, resource: /porting/mister-system-input.md, title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)" }
   - { id: batocera-launch, resource: /porting/batocera-launch.md, title: "Batocera file data and launch: languages, game lists, local art, emulators and cores, launch placeholders, startup game" }
+  - { id: batocera-input, resource: /porting/batocera-input.md, title: "Batocera input: configuration lookup, automatic pads, players, light guns, controller menu" }
 ---
 
 # Core input: porting notes
@@ -245,6 +246,13 @@ Marked `// ES bug fixed:` in the code.
 The long-press helper (`src/core/multi_state_input.rs`) and the
 on-screen keyboard that replaces the text entry popup are described in
 [their own notes](/porting/batocera-input-http.md)[^batocera-input-http].
+Batocera's input names, the configuration lookup and system file, pads
+configured from GameController mappings, controller toasts, players and
+`FirstJoystickOnly`, trigger resting values, wheels, light guns and the
+CONTROLLER SETTINGS menu are in
+[the Batocera input notes](/porting/batocera-input.md)[^batocera-input];
+they change `loadInputConfig` (lookup order), `parseEvent` (axis offsets,
+toasts, gun rescans) and the player path (the USB / Bluetooth parent).
 
 * **Confirm and cancel buttons** (I1): `input_config::button_ok()` /
   `button_back()` are Batocera's `BUTTON_OK` / `BUTTON_BACK`: `"a"` /
@@ -322,3 +330,4 @@ on-screen keyboard that replaces the text entry popup are described in
 [^batocera-inputconfig]: Batocera InputConfig.cpp
 [^mister-system-input]: Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)
 [^batocera-launch]: Batocera file data and launch: languages, game lists, local art, emulators and cores, launch placeholders, startup game
+[^batocera-input]: Batocera input: configuration lookup, automatic pads, players, light guns, controller menu
