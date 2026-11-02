@@ -18,7 +18,6 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::{Rc, Weak};
-use std::sync::OnceLock;
 
 use freetype_sys_nopng as ft;
 
@@ -167,20 +166,135 @@ impl Drop for FontTexture {
     }
 }
 
+/// The bytes of a font file a face reads from.
+enum FaceData {
+    /// ES's `ResourceData`, read for the face (the font itself).
+    Owned(ResourceData),
+    /// A fallback font file, mapped once per path and shared by every font
+    /// size (item B8 of the Batocera report).
+    Shared(Rc<SharedFontFile>),
+}
+
+impl FaceData {
+    fn as_slice(&self) -> &[u8] {
+        match self {
+            FaceData::Owned(data) => data.as_slice(),
+            FaceData::Shared(file) => file.as_slice(),
+        }
+    }
+
+    /// `ResourceData::length`.
+    fn len(&self) -> usize {
+        self.as_slice().len()
+    }
+}
+
+/// A fallback font file: a private read-only mapping of the file (its pages
+/// are read from the storage when FreeType touches them, and stay
+/// reclaimable page cache), or its bytes when it cannot be mapped.
+enum SharedFontFile {
+    #[cfg(unix)]
+    Mapped {
+        ptr: *mut libc::c_void,
+        len: usize,
+    },
+    Read(Box<[u8]>),
+}
+
+impl SharedFontFile {
+    /// Maps (or reads) `path`; `None` when it cannot be opened or is empty.
+    fn open(path: &str) -> Option<Self> {
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsRawFd;
+            let file = std::fs::File::open(path).ok()?;
+            let len = usize::try_from(file.metadata().ok()?.len()).ok()?;
+            if len == 0 {
+                return None;
+            }
+            // SAFETY: a fresh private read-only mapping of an open file; the
+            // result is checked. (A font file truncated while mapped would
+            // make reads past its new end fault: the bundled and system
+            // fonts are not rewritten while the program runs.)
+            let ptr = unsafe {
+                libc::mmap(
+                    std::ptr::null_mut(),
+                    len,
+                    libc::PROT_READ,
+                    libc::MAP_PRIVATE,
+                    file.as_raw_fd(),
+                    0,
+                )
+            };
+            if ptr != libc::MAP_FAILED {
+                return Some(SharedFontFile::Mapped { ptr, len });
+            }
+        }
+        let bytes = std::fs::read(path).ok()?;
+        (!bytes.is_empty()).then(|| SharedFontFile::Read(bytes.into_boxed_slice()))
+    }
+
+    fn as_slice(&self) -> &[u8] {
+        match self {
+            #[cfg(unix)]
+            // SAFETY: `ptr` maps `len` readable bytes until `drop`.
+            SharedFontFile::Mapped { ptr, len } => unsafe {
+                std::slice::from_raw_parts(ptr.cast::<u8>(), *len)
+            },
+            SharedFontFile::Read(bytes) => bytes,
+        }
+    }
+}
+
+impl Drop for SharedFontFile {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        if let SharedFontFile::Mapped { ptr, len } = *self {
+            // SAFETY: unmaps what `open` mapped, once.
+            unsafe {
+                libc::munmap(ptr, len);
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// The fallback font files opened so far, by path: mapped on the first
+    /// glyph that needs them and kept for the process lifetime, so a face
+    /// opened again (ES clears the face cache after every text build) or by
+    /// another font size reads no file again. Nothing is opened for text
+    /// the font itself covers.
+    static SHARED_FONT_FILES: RefCell<HashMap<String, Option<Rc<SharedFontFile>>>> =
+        RefCell::new(HashMap::new());
+}
+
+/// The shared bytes of the fallback font file `path` (see
+/// [`SHARED_FONT_FILES`]); a file that cannot be opened is not retried.
+fn shared_font_file(path: &str) -> Option<Rc<SharedFontFile>> {
+    SHARED_FONT_FILES.with(|files| {
+        files
+            .borrow_mut()
+            .entry(path.to_owned())
+            .or_insert_with(|| SharedFontFile::open(path).map(Rc::new))
+            .clone()
+    })
+}
+
 /// `Font::FontFace`: a FreeType face over the file bytes it keeps alive.
 struct FontFace {
-    data: ResourceData,
+    data: FaceData,
     face: ft::FT_Face,
 }
 
 impl FontFace {
-    fn new(data: ResourceData, size: i32) -> Self {
+    fn new(data: FaceData, size: i32) -> Self {
         let mut face: ft::FT_Face = std::ptr::null_mut();
         let library = LIBRARY.with(Cell::get);
         let bytes = data.as_slice();
         // SAFETY: `bytes` stays alive and unmoved as long as the face (it is
-        // owned by `self.data`, whose heap buffer never moves); `face` is a
-        // valid out pointer. FreeType rejects a null library or empty data.
+        // owned by `self.data`, whose heap buffer or mapping never moves);
+        // `face` is a valid out pointer. FreeType rejects a null library or
+        // empty data.
         let err = unsafe {
             ft::FT_New_Memory_Face(
                 library,
@@ -315,6 +429,132 @@ fn get_fallback_font_paths() -> Vec<String> {
         .collect()
 }
 
+/// A font of the fallback chain and the code points it is tried for
+/// (`None`: every code point, as ES's fallback fonts).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct FallbackFont {
+    path: String,
+    ranges: Option<&'static [(u32, u32)]>,
+}
+
+impl FallbackFont {
+    fn serves(&self, id: u32) -> bool {
+        self.ranges
+            .is_none_or(|ranges| ranges.iter().any(|&(a, b)| (a..=b).contains(&id)))
+    }
+}
+
+/// The icon font (a Font Awesome 4.7 subset): tried before the system
+/// fallback fonts for the private-use code points the UI writes as icons.
+const ICON_FONT: (&str, &[(u32, u32)]) = (":/fonts/icons.ttf", &[(0xF000, 0xF2FF)]);
+
+/// The fonts bundled for what MiSTer Linux lacks (`scripts/gen-fonts.py`),
+/// tried after ES's system fallback fonts, each only for its code points.
+const BUNDLED_FALLBACK_FONTS: &[(&str, &[(u32, u32)])] = &[
+    // Latin Extended, Greek, Cyrillic, Vietnamese (Open Sans Condensed)
+    (
+        ":/fonts/latin-greek-cyrillic.ttf",
+        &[
+            (0x0100, 0x024F),
+            (0x0300, 0x036F),
+            (0x0370, 0x03FF),
+            (0x0400, 0x04FF),
+            (0x1E00, 0x1EFF),
+            (0x2000, 0x206F),
+            (0x20A0, 0x20CF),
+        ],
+    ),
+    // Hebrew: ES's own menu font
+    (FONT_PATH_REGULAR, &[(0x0590, 0x05FF), (0xFB1D, 0xFB4F)]),
+    // Arabic and its presentation forms (Vazirmatn)
+    (
+        ":/fonts/arabic.ttf",
+        &[
+            (0x0600, 0x06FF),
+            (0x0750, 0x077F),
+            (0xFB50, 0xFDFF),
+            (0xFE70, 0xFEFF),
+        ],
+    ),
+    // kana, CJK symbols, common ideographs, full-width forms (Droid Sans
+    // Fallback)
+    (
+        ":/fonts/cjk.ttf",
+        &[
+            (0x3000, 0x30FF),
+            (0x31F0, 0x31FF),
+            (0x3400, 0x4DBF),
+            (0x4E00, 0x9FFF),
+            (0xFF00, 0xFFEF),
+        ],
+    ),
+    // Hangul jamo and syllables (Nanum Gothic)
+    (
+        ":/fonts/hangul.ttf",
+        &[(0x1100, 0x11FF), (0x3130, 0x318F), (0xAC00, 0xD7A3)],
+    ),
+];
+
+/// The fallback chain after the font itself: the icon font for its code
+/// points, ES's system fonts (`getFallbackFontPaths`) for every code point,
+/// then the bundled fonts for theirs. `system` are the system fonts found;
+/// a bundled font is kept when `resolve` finds its file.
+fn build_fallback_chain(
+    system: Vec<String>,
+    resolve: impl Fn(&str) -> Option<String>,
+) -> Vec<FallbackFont> {
+    let mut chain = Vec::new();
+    if let Some(path) = resolve(ICON_FONT.0) {
+        chain.push(FallbackFont {
+            path,
+            ranges: Some(ICON_FONT.1),
+        });
+    }
+    chain.extend(
+        system
+            .into_iter()
+            .map(|path| FallbackFont { path, ranges: None }),
+    );
+    for (resource, ranges) in BUNDLED_FALLBACK_FONTS {
+        if let Some(path) = resolve(resource) {
+            chain.push(FallbackFont {
+                path,
+                ranges: Some(ranges),
+            });
+        }
+    }
+    chain
+}
+
+/// A bundled `:/` font's file path, when it exists.
+fn resolve_bundled_font(resource: &str) -> Option<String> {
+    let path = resource_manager::get_resource_path(resource);
+    (path != resource && file_system_util::exists(&path)).then_some(path)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A fallback chain replacing the real one in tests, so they don't
+    /// depend on the fonts installed on the machine.
+    static TEST_FALLBACK_CHAIN: RefCell<Option<Rc<Vec<FallbackFont>>>> =
+        const { RefCell::new(None) };
+}
+
+/// The fallback chain, computed once (ES's `static const` list).
+fn fallback_chain() -> Rc<Vec<FallbackFont>> {
+    #[cfg(test)]
+    if let Some(chain) = TEST_FALLBACK_CHAIN.with(|c| c.borrow().clone()) {
+        return chain;
+    }
+    thread_local! {
+        static CHAIN: Rc<Vec<FallbackFont>> = Rc::new(build_fallback_chain(
+            get_fallback_font_paths(),
+            resolve_bundled_font,
+        ));
+    }
+    CHAIN.with(Rc::clone)
+}
+
 /// The mutable part of a `Font`.
 struct FontInner {
     size: i32,
@@ -380,38 +620,59 @@ impl FontInner {
 
     /// `getFaceForChar`: the font itself, then the fallback fonts, in order.
     fn get_face_for_char(&mut self, id: u32) -> ft::FT_Face {
-        static FALLBACK_FONTS: OnceLock<Vec<String>> = OnceLock::new();
-        let fallback_fonts = FALLBACK_FONTS.get_or_init(get_fallback_font_paths);
+        let face = match self.get_face_index_for_char(id) {
+            Some(i) => self.face_cache.get(&i),
+            // nothing has a valid glyph - return the "real" face so we get a
+            // "missing" character
+            None => self.face_cache.values().next(),
+        };
+        face.map_or(std::ptr::null_mut(), |f| f.face)
+    }
+
+    /// The face cache index of the first face of the chain (0: the font
+    /// itself) holding a glyph for `id`, opening faces as needed. A
+    /// fallback font restricted to some code points is skipped, unopened,
+    /// for the others.
+    fn get_face_index_for_char(&mut self, id: u32) -> Option<usize> {
+        // the chain is looked up (and, the first time, its files checked)
+        // only when the font itself lacks the glyph
+        let mut fallback_fonts: Option<Rc<Vec<FallbackFont>>> = None;
 
         // look through our current font + fallback fonts to see if any have
         // the glyph we're looking for
-        for i in 0..fallback_fonts.len() + 1 {
+        let mut i = 0;
+        loop {
+            if i > 0 {
+                let chain = fallback_fonts.get_or_insert_with(fallback_chain);
+                if i > chain.len() {
+                    return None;
+                }
+                if !chain[i - 1].serves(id) {
+                    i += 1;
+                    continue;
+                }
+            }
             let size = self.size;
             let face = self.face_cache.entry(i).or_insert_with(|| {
                 // doesn't exist yet
                 // i == 0 -> mPath
-                // otherwise, take from fallbackFonts
-                let path = if i == 0 {
-                    self.path.as_str()
-                } else {
-                    fallback_fonts[i - 1].as_str()
+                // otherwise, take from fallbackFonts (shared bytes)
+                let data = match &fallback_fonts {
+                    Some(chain) if i > 0 => shared_font_file(&chain[i - 1].path).map_or_else(
+                        || FaceData::Owned(ResourceData::default()),
+                        FaceData::Shared,
+                    ),
+                    _ => FaceData::Owned(resource_manager::get_file_data(&self.path)),
                 };
-                let data = resource_manager::get_file_data(path);
                 FontFace::new(data, size)
             });
 
             // SAFETY: FT_Get_Char_Index accepts a null face (returns 0).
             if unsafe { ft::FT_Get_Char_Index(face.face, ft::FT_ULong::from(id)) } != 0 {
-                return face.face;
+                return Some(i);
             }
+            i += 1;
         }
-
-        // nothing has a valid glyph - return the "real" face so we get a
-        // "missing" character
-        self.face_cache
-            .values()
-            .next()
-            .map_or(std::ptr::null_mut(), |f| f.face)
     }
 
     /// `clearFaceCache`.
@@ -1045,7 +1306,7 @@ impl Font {
         }
 
         for face in inner.face_cache.values() {
-            mem_usage += face.data.length;
+            mem_usage += face.data.len();
         }
 
         mem_usage
@@ -1412,9 +1673,11 @@ mod tests {
 
     #[test]
     fn missing_font_file_has_no_glyphs() {
+        let _lock = crate::core::test_lock::lock();
         let f = Font::get(16, "/nonexistent/font.ttf");
         // Glyphs come from the fallback fonts installed on the system, if
-        // any; without them nothing is measured.
+        // any; without them nothing is measured (the bundled fallback fonts
+        // have no ASCII).
         assert_eq!(f.get_size(), 16);
         if get_fallback_font_paths().is_empty() {
             assert_eq!(f.get_height(1.0), 0.0);
@@ -1428,5 +1691,160 @@ mod tests {
             assert!(is_white_space(u32::from(c)));
         }
         assert!(!is_white_space(0xA0));
+    }
+
+    /// The chain of a machine without system fonts (MiSTer Linux): the
+    /// bundled fonts of `resources/fonts/`, found through the cwd.
+    fn with_bundled_chain_only<R>(f: impl FnOnce(&Vec<FallbackFont>) -> R) -> R {
+        let chain = Rc::new(build_fallback_chain(Vec::new(), resolve_bundled_font));
+        TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = Some(chain.clone()));
+        let result = f(&chain);
+        TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = None);
+        result
+    }
+
+    /// The path of the face holding `id`, and the faces opened to find it.
+    fn face_for(font: &Font, chain: &[FallbackFont], id: u32) -> (Option<String>, Vec<usize>) {
+        let mut inner = font.inner.borrow_mut();
+        inner.clear_face_cache();
+        let index = inner.get_face_index_for_char(id);
+        let opened = inner.face_cache.keys().copied().collect();
+        let path = index.map(|i| {
+            if i == 0 {
+                inner.path.clone()
+            } else {
+                chain[i - 1].path.clone()
+            }
+        });
+        inner.clear_face_cache();
+        (path, opened)
+    }
+
+    #[test]
+    fn bundled_chain_order() {
+        let _lock = crate::core::test_lock::lock();
+        let resolve = |r: &str| Some(format!("/x/{}", r.trim_start_matches(":/")));
+        let chain = build_fallback_chain(vec!["/sys/DejaVuSans.ttf".into()], resolve);
+        let paths: Vec<&str> = chain.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                "/x/fonts/icons.ttf",
+                "/sys/DejaVuSans.ttf",
+                "/x/fonts/latin-greek-cyrillic.ttf",
+                "/x/opensans_hebrew_condensed_regular.ttf",
+                "/x/fonts/arabic.ttf",
+                "/x/fonts/cjk.ttf",
+                "/x/fonts/hangul.ttf",
+            ]
+        );
+        // the system fonts serve everything, the bundled ones their ranges
+        assert!(chain[1].serves(0x41) && chain[1].serves(0x3042));
+        assert!(chain[0].serves(0xF011) && !chain[0].serves(0x41));
+        assert!(chain[5].serves(0x3042) && !chain[5].serves(0xAC00));
+        // a missing bundled file is left out
+        assert!(build_fallback_chain(Vec::new(), |_| None).is_empty());
+    }
+
+    #[test]
+    fn bundled_fonts_serve_their_scripts() {
+        let _lock = crate::core::test_lock::lock();
+        with_bundled_chain_only(|chain| {
+            assert_eq!(chain.len(), 6, "{chain:?}");
+            let font = Font::get(23, FONT_PATH_REGULAR);
+            let expect = |id: u32, file: &str| {
+                let (path, _) = face_for(&font, chain, id);
+                let path = path.unwrap_or_else(|| panic!("no face for U+{id:04X}"));
+                assert!(path.ends_with(file), "U+{id:04X}: {path}");
+            };
+            expect(u32::from('A'), "opensans_hebrew_condensed_regular.ttf");
+            expect(0xF011, "fonts/icons.ttf"); // power icon
+            expect(0xF1B9, "fonts/icons.ttf"); // car icon
+            expect(0x3042, "fonts/cjk.ttf"); // あ
+            expect(0x30AB, "fonts/cjk.ttf"); // カ
+            expect(0x4E2D, "fonts/cjk.ttf"); // 中
+            expect(0xAC00, "fonts/hangul.ttf"); // 가
+            expect(0xD7A3, "fonts/hangul.ttf"); // 힣
+            expect(0x3131, "fonts/hangul.ttf"); // ㄱ
+            expect(0x0628, "fonts/arabic.ttf"); // ب
+            expect(0xFE91, "fonts/arabic.ttf"); // initial beh
+            expect(0x0416, "fonts/latin-greek-cyrillic.ttf"); // Ж
+            expect(0x03A9, "fonts/latin-greek-cyrillic.ttf"); // Ω
+            expect(0x0142, "fonts/latin-greek-cyrillic.ttf"); // ł
+            expect(0x1EA1, "fonts/latin-greek-cyrillic.ttf"); // ạ
+            // Hebrew comes from the font itself
+            expect(0x05D0, "opensans_hebrew_condensed_regular.ttf");
+            // nothing has it: no face
+            assert_eq!(face_for(&font, chain, 0x10FFFD).0, None);
+        });
+    }
+
+    #[test]
+    fn fallback_fonts_are_opened_only_when_needed() {
+        let _lock = crate::core::test_lock::lock();
+        with_bundled_chain_only(|chain| {
+            let font = Font::get(25, FONT_PATH_REGULAR);
+            // ASCII: only the font itself
+            assert_eq!(face_for(&font, chain, u32::from('e')).1, [0]);
+            // a kana opens the CJK font and nothing else
+            let cjk = chain
+                .iter()
+                .position(|f| f.path.ends_with("fonts/cjk.ttf"))
+                .unwrap()
+                + 1;
+            assert_eq!(face_for(&font, chain, 0x3042).1, [0, cjk]);
+            // an icon: the icon font, after the font itself
+            assert_eq!(face_for(&font, chain, 0xF011).1, [0, 1]);
+            // a code point no font has opens only the faces serving it
+            let (path, opened) = face_for(&font, chain, 0xE000);
+            assert_eq!((path, opened), (None, vec![0]));
+        });
+    }
+
+    #[test]
+    fn fallback_bytes_are_shared_between_sizes() {
+        let _lock = crate::core::test_lock::lock();
+        with_bundled_chain_only(|chain| {
+            let cjk = chain
+                .iter()
+                .position(|f| f.path.ends_with("fonts/cjk.ttf"))
+                .unwrap()
+                + 1;
+            let small = Font::get(19, FONT_PATH_REGULAR);
+            let large = Font::get(41, FONT_PATH_REGULAR);
+            let bytes_of = |font: &Font| {
+                let mut inner = font.inner.borrow_mut();
+                assert_eq!(inner.get_face_index_for_char(0x3042), Some(cjk));
+                match &inner.face_cache[&cjk].data {
+                    FaceData::Shared(file) => file.clone(),
+                    FaceData::Owned(_) => panic!("fallback bytes not shared"),
+                }
+            };
+            let a = bytes_of(&small);
+            let b = bytes_of(&large);
+            assert!(Rc::ptr_eq(&a, &b));
+            assert!(!a.as_slice().is_empty());
+            // still counted per face, as ES counts the file of each face
+            assert!(small.get_mem_usage() >= a.as_slice().len());
+            small.inner.borrow_mut().clear_face_cache();
+            large.inner.borrow_mut().clear_face_cache();
+            // kept once opened: the next face reads no file
+            let c = bytes_of(&small);
+            assert!(Rc::ptr_eq(&a, &c));
+            small.inner.borrow_mut().clear_face_cache();
+        });
+    }
+
+    #[test]
+    fn icons_render_from_the_icon_font() {
+        let _lock = crate::core::test_lock::lock();
+        with_bundled_chain_only(|_| {
+            let font = Font::get(29, FONT_PATH_REGULAR);
+            // the power icon has a real (non-empty) bitmap and advance
+            let size = font.size_code_point(0xF011, 1.0);
+            assert!(size.x > 10.0, "{size:?}");
+            let kana = font.size_code_point(0x3042, 1.0);
+            assert!(kana.x > 10.0, "{kana:?}");
+        });
     }
 }
