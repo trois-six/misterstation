@@ -181,8 +181,9 @@ pub fn is_cross_origin(req: &Request) -> bool {
     !host_of(origin).eq_ignore_ascii_case(host)
 }
 
-/// Whether a `Host` header names this machine (a page served by another
-/// name resolving to 127.0.0.1 must not reach the local API).
+/// Whether a `Host` header names this machine: `localhost`, a loopback
+/// address or its host name (a page served by another name resolving to
+/// 127.0.0.1 must not reach the local API).
 pub fn is_local_host(host: Option<&str>) -> bool {
     let Some(host) = host else {
         return true;
@@ -196,6 +197,8 @@ pub fn is_local_host(host: Option<&str>) -> bool {
         || name
             .parse::<std::net::IpAddr>()
             .is_ok_and(|ip| ip.is_loopback())
+        // this machine's own name (it may resolve to 127.0.1.1)
+        || name.eq_ignore_ascii_case(&super::menu::host_name())
 }
 
 // The UI thread -------------------------------------------------------------------
@@ -204,6 +207,9 @@ pub fn is_local_host(host: Option<&str>) -> bool {
 const PENDING: u8 = 0;
 const TAKEN: u8 = 1;
 const CANCELLED: u8 = 2;
+
+/// What a function posted by [`on_ui`] returns, type-erased.
+type Answer = Box<dyn std::any::Any + Send>;
 
 /// Runs `f` on the UI thread and returns its result; `None` when a game
 /// runs, the UI thread did not take it in time, or the server stops. A
@@ -214,10 +220,21 @@ pub fn on_ui<R: Send + 'static>(
     stopping: &AtomicBool,
     f: impl FnOnce() -> R + Send + 'static,
 ) -> Option<R> {
+    let answer = on_ui_erased(ui, stopping, Box::new(move || Box::new(f()) as Answer))?;
+    answer.downcast::<R>().ok().map(|r| *r)
+}
+
+/// [`on_ui`] without its type parameter: one copy of the channel and wait
+/// code for every route.
+fn on_ui_erased(
+    ui: &UiThread,
+    stopping: &AtomicBool,
+    f: Box<dyn FnOnce() -> Answer + Send>,
+) -> Option<Answer> {
     if super::game_running() {
         return None;
     }
-    let (tx, rx) = mpsc::sync_channel(1);
+    let (tx, rx) = mpsc::sync_channel::<Answer>(1);
     let state = Arc::new(AtomicU8::new(PENDING));
     {
         let state = state.clone();
