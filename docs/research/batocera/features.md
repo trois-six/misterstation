@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep and an implementation order in parallel waves."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T20:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -701,7 +701,7 @@ pure-Rust decoders behind a feature flag.
 
 | # | Feature | Batocera | Data / deps | Cl | ES default | Cost (on) · off | Port |
 |---|---|---|---|---|---|---|---|
-| T1 | Screen reader: speaks the selected game (then its description), system, menu rows and values, buttons, message boxes, toasts; F3 toggles | `TextToSpeech.cpp`; `ST:TTS=false` | espeak (C, feature flag) or an external process | G | false | espeak thread + 2-10 MB voice data while on. · Off: library not loaded (feature flag + gate-setting) | `src/core/text_to_speech.rs` (new) |
+| T1 | Screen reader: speaks the selected game (then its description), system, menu rows and values, buttons, message boxes, toasts; F3 toggles | `TextToSpeech.cpp`; `ST:TTS=false` | espeak (C, feature flag) or an external process | G | false | espeak thread + 2-10 MB voice data while on. · Off: library not loaded (feature flag + gate-setting) | `src/core/text_to_speech.rs`, see [screen reader notes](/porting/batocera-accessibility.md) |
 | T2 | UI translation: every string through a catalog, plural rules, context; 35 bundled languages; localized dates | `LocaleES.cpp`, `locale/` (1,288 msgids) | `.po` files (an internal parser, as Batocera's Windows build) | G | `Language=en_US` with ES's exact English strings (Batocera rewords many) | Non-English: parse one catalog at startup (a few hundred KB, ~20-50 ms), one hash lookup per string build. · Off (en_US): no catalog loaded, lookups bypassed | `src/core/locale.rs` (new), every UI file (mechanical) |
 | T3 | Right-to-left layout (Arabic, Hebrew): bidi reordering, right-aligned menus and dialogs | `Font.cpp:630-678`, components | FriBidi (C) or a Rust bidi crate | G | only for RTL languages | One bidi pass per text cache build. · Off: none | `src/core/resources/font.rs`, components |
 | T4 | Bundled fallback fonts (icons, CJK, Korean, Arabic, Hebrew) | `resources/*.ttf` | 122 KB icons; 4 MB CJK each | G | ES chain stays default; bundled fonts used only when the system lacks them | Lean: one shared mmap per file (report B8). · Off: not opened until a glyph needs them | `src/core/resources/font.rs` |

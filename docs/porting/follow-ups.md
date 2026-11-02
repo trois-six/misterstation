@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T20:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -124,7 +124,8 @@ intent is unclear.
 | The controller activity bar reads players and guns through allocating accessors | non-allocating accessors in `input_manager` and `gun_manager` |
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates | measure on the DE10-Nano |
 | MiSTerStation's own messages (MiSTer system screens, web API, Zaparoo), the on-screen keyboard's key labels and country names have no translations; Batocera's `es_features` catalogs are not loaded | translators from `resources/locale/misterstation.pot`; load the feature catalogs |
-| Scripting: Batocera fires game-selected only while the game list is shown; the port's views have no showing flag, so a list rebuilt while hidden announces its cursor too | a showing flag on the views |
+| Scripting and screen reader: Batocera fires game-selected only while the game list is shown; the port's views have no showing flag, so a list rebuilt while hidden announces its cursor (event and speech) | a showing flag on the views |
+| Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
 | Text-entry tests of five callers still drive ES's popup, so test builds default to it instead of the on-screen keyboard | move them to the keyboard, then drop the test-build default in `gui_text_edit_popup.rs` |
 | Batocera's `webimage` theme element | theme components (Batocera waves) |
 | Batocera theme dialect: sharing identical elements across systems; rendering of Batocera elements, binding evaluation, storyboard playback; theme environment (`set_environment`) and `FileCacheScope` wiring at load | Batocera waves 1 (systems) and 2 (components, views) |

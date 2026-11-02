@@ -43,6 +43,7 @@
 * [Batocera RetroAchievements](batocera-retroachievements.md) - How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files.
 * [Batocera input helpers and HTTP: long press, on-screen keyboard, HTTP options, web images](batocera-input-http.md) - How MiSTerStation re-implements Batocera's long-press helper, on-screen keyboard (with added German, Spanish, Italian, Portuguese and Japanese layouts), HTTP request options and web image component, with their costs, the Batocera bugs fixed and the deliberate differences.
 * [Batocera UI translation, right-to-left layout and language switching](batocera-locale.md) - How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
+* [Batocera screen reader (text to speech)](batocera-accessibility.md) - How MiSTerStation adds Batocera's screen reader (feature T1) by driving an external espeak-ng process whose sound goes through its own audio output, what is said and when, what it costs on and off, the differences from Batocera, and how to install espeak-ng on MiSTer and Raspberry Pi OS.
 
 # Platform backends
 
