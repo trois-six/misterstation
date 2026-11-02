@@ -131,7 +131,7 @@ impl Sound {
         }
 
         //load wav file via SDL
-        let wave = match audio::wave::load_wav(&path) {
+        let wave = match load_sound_file(&path) {
             Ok(w) => w,
             Err(e) => {
                 error!("Error loading sound \"{path}\"!\n\t{e}");
@@ -256,6 +256,49 @@ impl Sound {
     }
 }
 
+/// Batocera's `Mix_LoadWAV` (AU9): ES's `SDL_LoadWAV` for WAV files, and
+/// the music decoders for Ogg Vorbis, MP3 and FLAC sounds, decoded once
+/// and whole (their samples then go through SDL's converter like a WAV's).
+/// A `.wav` path is read by ES's loader directly; other paths are
+/// recognized from their first bytes.
+fn load_sound_file(path: &str) -> Result<audio::wave::Wav, String> {
+    use super::audio::music::{self, Format};
+    use super::utils::file_system_util as fs;
+
+    if fs::get_extension(path).eq_ignore_ascii_case(".wav") {
+        return audio::wave::load_wav(path);
+    }
+    let mut head = [0u8; 12];
+    let n = std::fs::File::open(path)
+        .and_then(|mut f| {
+            use std::io::Read;
+            let mut n = 0;
+            while n < head.len() {
+                match f.read(&mut head[n..])? {
+                    0 => break,
+                    k => n += k,
+                }
+            }
+            Ok(n)
+        })
+        .unwrap_or(0);
+    match music::detect(&head[..n], path) {
+        Some(Format::Wav) | None => audio::wave::load_wav(path),
+        Some(_) => {
+            let decoded = music::decode_all(path)?;
+            Ok(audio::wave::Wav {
+                spec: AudioSpec {
+                    freq: decoded.freq,
+                    format: AUDIO_S16,
+                    channels: decoded.channels,
+                    ..AudioSpec::default()
+                },
+                data: decoded.data,
+            })
+        }
+    }
+}
+
 /// `getLengthMS`'s formula.
 fn length_ms(sample_length: u32) -> u32 {
     //44100 samples per second, 2 channels (stereo)
@@ -296,6 +339,31 @@ mod tests {
         assert!(Sound::new(path).lock_state().sample_data.is_none());
         std::fs::write(path, wav(1, 1, 44100, 16, 2, &s16(&[1000; 40]))).unwrap();
         assert!(Sound::new(path).lock_state().sample_data.is_some());
+    }
+
+    #[test]
+    fn sounds_are_recognized_by_content() {
+        use crate::core::audio::wave::test_util::{s16, wav};
+        let dir = tempfile::tempdir().unwrap();
+        // a WAV whatever its name
+        let path = dir.path().join("click.snd");
+        std::fs::write(&path, wav(1, 2, 44100, 16, 4, &s16(&[9; 8]))).unwrap();
+        let sound = Sound::new(path.to_str().unwrap());
+        assert_eq!(sound.get_length(), 16);
+        // neither a WAV nor a known format
+        let path = dir.path().join("click.bin");
+        std::fs::write(&path, b"nothing to hear").unwrap();
+        assert!(Sound::new(path.to_str().unwrap()).get_data().is_none());
+
+        // Batocera (AU9): Ogg Vorbis, MP3 and FLAC sounds
+        #[cfg(feature = "music")]
+        for name in ["tone.ogg", "tone.mp3", "tone.flac", "mono22.mp3"] {
+            let path = format!("{}/tests/fixtures/audio/{name}", env!("CARGO_MANIFEST_DIR"));
+            let sound = Sound::new(&path);
+            // about 0.5 s of 16-bit stereo 44.1 kHz
+            let len = sound.get_length();
+            assert!((86_000..=105_000).contains(&len), "{name}: {len}");
+        }
     }
 
     #[test]
