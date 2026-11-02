@@ -13,7 +13,7 @@ use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::resource_manager::{self, IReloadable};
-use super::texture_data::{LoadStatus, TextureData};
+use super::texture_data::{LoadStatus, TextureData, svg_cache};
 use super::texture_data_manager::{TextureDataManager, TextureKey};
 use crate::core::math::{Vec2, Vec2i};
 use crate::core::renderer::effects::{self, ImageEffects};
@@ -449,7 +449,9 @@ pub fn get_total_mem_usage() -> usize {
         total += m.get_queue_size();
     });
     // Baked effect variants (batocera themes; 0 otherwise)
-    total + get_baked_mem_usage()
+    total += get_baked_mem_usage();
+    // The resident resource SVG rasters (not in ES)
+    total + svg_cache::mem_usage()
 }
 
 impl IReloadable for TextureResource {
@@ -584,6 +586,7 @@ mod tests {
 
     #[test]
     fn empty_path_gives_an_owned_texture() {
+        let _lock = crate::core::test_lock::lock();
         let t = TextureResource::get("", false, false, true, true);
         assert_eq!(t.get_size(), Vec2i::new(0, 0));
         t.init_from_pixels(&[9u8; 3 * 2 * 4], 3, 2);
@@ -641,8 +644,41 @@ mod tests {
     }
 
     #[test]
+    fn resident_svg_rasters_are_counted_and_evicted_first() {
+        let _lock = crate::core::test_lock::lock();
+        svg_cache::clear();
+        let a = TextureResource::get(":/option_arrow.svg", false, false, true, true);
+        let raster = 36 * 64 * 4;
+        assert_eq!(a.get_size(), Vec2i::new(36, 64));
+        assert_eq!(svg_cache::mem_usage(), raster);
+        // ES quirk: SVG textures are not deduplicated, but the second one
+        // reads and rasterizes nothing
+        let b = TextureResource::get(":/option_arrow.svg", false, false, true, true);
+        assert!(!Rc::ptr_eq(&a, &b));
+        assert_eq!(svg_cache::len(), 1);
+        let total = get_total_mem_usage();
+        assert_eq!(svg_cache::mem_usage(), raster);
+
+        // a budget just below the total: dropping the resident rasters is
+        // enough, no texture is evicted
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("new.png");
+        write_png(&p, 1, 1);
+        let new = Rc::new(TextureData::new(false));
+        new.init_from_path(p.to_str().unwrap());
+        with_manager(|m| m.load_within(&new, true, total));
+        assert_eq!(svg_cache::mem_usage(), 0);
+        for t in [&a, &b] {
+            assert_eq!(t.texture_data().unwrap().load_status(), LoadStatus::Loaded);
+        }
+        assert_eq!(get_total_mem_usage(), total - raster);
+        assert_eq!(new.load_status(), LoadStatus::Loaded);
+    }
+
+    #[test]
     fn eviction_order_protects_recently_bound_textures() {
         let _lock = crate::core::test_lock::lock();
+        svg_cache::clear();
         let dir = tempfile::tempdir().unwrap();
         // Four 16x16 textures of 1 KiB each, loaded and uploaded.
         let textures: Vec<_> = (0..4)

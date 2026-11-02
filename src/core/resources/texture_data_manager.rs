@@ -29,7 +29,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
-use super::texture_data::{LoadStatus, TextureData, TextureDataShared};
+use super::texture_data::{LoadStatus, TextureData, TextureDataShared, svg_cache};
 use super::texture_resource;
 use crate::core::settings;
 
@@ -504,6 +504,11 @@ impl TextureDataManager {
             let generation = self.bind_generation.get();
             let protect_gen = if generation > 0 { generation - 1 } else { 0 };
             let mut size = texture_resource::get_total_mem_usage();
+            // The resident resource SVG rasters (not in ES) go first: ES's
+            // eviction then runs on the same total as ES's.
+            if size >= max_texture {
+                size = size.saturating_sub(svg_cache::clear());
+            }
             size = self.evict_pass(size, max_texture, Some(protect_gen));
             // Pass 2: if still over budget, evict on-screen textures too.
             // Rare (only when the working set itself is bigger than MaxVRAM),

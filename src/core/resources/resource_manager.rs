@@ -169,6 +169,9 @@ pub fn unload_all() {
         RELOADABLES.with(|r| r.borrow_mut()[i].reload = reload);
         i += 1;
     }
+    // The resident resource SVG rasters are released with the textures
+    // (not in ES, see `svg_cache`).
+    super::texture_data::svg_cache::clear();
 }
 
 /// `reloadAll`: reloads what [`unload_all`] unloaded; drops the expired

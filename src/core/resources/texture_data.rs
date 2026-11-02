@@ -40,12 +40,29 @@ pub enum LoadStatus {
     Failed,
 }
 
+/// `mDataRGBA`: the pixels in RAM, owned or shared with the resident SVG
+/// raster cache ([`svg_cache`]).
+#[derive(Debug)]
+enum RamPixels {
+    Owned(Vec<u8>),
+    Shared(Arc<SvgRaster>),
+}
+
+impl RamPixels {
+    fn as_slice(&self) -> &[u8] {
+        match self {
+            RamPixels::Owned(pixels) => pixels,
+            RamPixels::Shared(raster) => &raster.pixels,
+        }
+    }
+}
+
 /// The members of ES's `TextureData` guarded by `mMutex`.
 #[derive(Debug, Default)]
 struct Inner {
     path: String,
     /// `mDataRGBA`.
-    data_rgba: Option<Vec<u8>>,
+    data_rgba: Option<RamPixels>,
     /// `mTextureID != 0`.
     uploaded: bool,
     width: usize,
@@ -90,20 +107,63 @@ impl TextureDataShared {
             return false;
         };
 
+        let sizes = SvgSizes::of(&svg);
+        self.set_svg_raster(RamPixels::Owned(svg.pixels), sizes, generation);
+        true
+    }
+
+    /// The end of `initSVGFromMemory`: keeps `pixels` (rasterized at
+    /// `sizes`) unless the texture was initialised or released meanwhile.
+    fn set_svg_raster(&self, pixels: RamPixels, sizes: SvgSizes, generation: u64) {
         let mut inner = self.lock();
         if inner.data_rgba.is_some() || inner.uploaded || inner.ram_generation != generation {
-            return true;
+            return;
         }
 
         // We want to rasterise this texture at a specific resolution. If the
         // source size variables are set then use them otherwise set them from
         // the parsed file
-        inner.source_height = svg.source_height;
-        inner.source_width = svg.source_width;
-        inner.width = svg.width;
-        inner.height = svg.height;
-        inner.data_rgba = Some(svg.pixels);
+        inner.source_height = sizes.source_height;
+        inner.source_width = sizes.source_width;
+        inner.width = sizes.width;
+        inner.height = sizes.height;
+        inner.data_rgba = Some(pixels);
+    }
 
+    /// `load()`'s SVG branch, with the resident raster cache: a built-in
+    /// resource SVG (`:/...`) already rasterized at this height is taken
+    /// from [`svg_cache`] without reading or parsing the file again; any
+    /// other SVG is read and rasterized as ES does (`initSVGFromMemory`).
+    fn load_svg(&self, path: &str) -> bool {
+        if !svg_cache::is_cacheable_path(path) {
+            let data = resource_manager::get_file_data(path);
+            return self.init_svg_from_memory(data.as_slice());
+        }
+
+        // If already initialised then don't read again
+        let (source_height, generation) = {
+            let inner = self.lock();
+            if inner.data_rgba.is_some() || inner.uploaded {
+                return true;
+            }
+            (inner.source_height, inner.ram_generation)
+        };
+
+        let raster = match svg_cache::get(path, source_height) {
+            Some(raster) => raster,
+            None => {
+                let data = resource_manager::get_file_data(path);
+                let Some(svg) = rasterize_svg(data.as_slice(), source_height) else {
+                    log::error!("Error parsing SVG image.");
+                    return false;
+                };
+                let raster = Arc::new(svg);
+                svg_cache::insert(path, source_height, &raster);
+                raster
+            }
+        };
+        let sizes = SvgSizes::of(&raster);
+        self.set_svg_raster(RamPixels::Shared(raster), sizes, generation);
         true
     }
 
@@ -150,7 +210,7 @@ impl TextureDataShared {
             return true;
         }
 
-        inner.data_rgba = Some(data_rgba);
+        inner.data_rgba = Some(RamPixels::Owned(data_rgba));
         inner.width = width;
         inner.height = height;
         true
@@ -163,15 +223,15 @@ impl TextureDataShared {
         // Need to load. See if there is a file
         let path = self.lock().path.clone();
         if !path.is_empty() {
-            let data = resource_manager::get_file_data(&path);
             // is it an SVG?
             // ES bug fixed: ES compares `substr(size - 4)`, which throws
             // (crash) on paths shorter than 4 bytes; those are simply not
             // SVGs here.
             if path.ends_with(".svg") {
                 self.lock().scalable = true;
-                retval = self.init_svg_from_memory(data.as_slice());
+                retval = self.load_svg(&path);
             } else {
+                let data = resource_manager::get_file_data(&path);
                 retval = self.init_image_from_memory(data.as_slice());
             }
         }
@@ -345,7 +405,7 @@ impl TextureData {
         }
 
         // Load it if necessary
-        let Some(data) = inner.data_rgba.as_deref() else {
+        let Some(data) = inner.data_rgba.as_ref().map(RamPixels::as_slice) else {
             return false;
         };
         // Make sure we're ready to upload
@@ -460,6 +520,145 @@ pub(crate) struct SvgRaster {
     pub height: usize,
     pub source_width: f32,
     pub source_height: f32,
+}
+
+/// The sizes `initSVGFromMemory` takes from a raster.
+#[derive(Debug, Clone, Copy)]
+struct SvgSizes {
+    width: usize,
+    height: usize,
+    source_width: f32,
+    source_height: f32,
+}
+
+impl SvgSizes {
+    fn of(svg: &SvgRaster) -> Self {
+        SvgSizes {
+            width: svg.width,
+            height: svg.height,
+            source_width: svg.source_width,
+            source_height: svg.source_height,
+        }
+    }
+}
+
+/// Resident rasters of the built-in resource SVGs (`:/...`).
+///
+/// Deliberate difference (performance): ES never shares SVG textures ("2
+/// svgs might be rasterized at different sizes", `TextureResource::get`),
+/// so every menu row, switch, busy animation, help icon and grid
+/// placeholder reads, parses and rasterizes its SVG again, twice (at its
+/// native size when created, then at its display size). A raster only
+/// depends on the file and the requested height, so the small ones of the
+/// resource files, which don't change while the program runs, are kept
+/// here by (path, height) and handed to every texture asking for the same
+/// raster: same pixels and sizes, no file read. Theme and game SVGs are
+/// not cached (a theme can be edited and reloaded).
+///
+/// Bounded: at most [`MAX_BYTES`] of pixels, rasters of at most
+/// [`MAX_ENTRY_BYTES`] each, least recently used dropped first. Counted in
+/// `MaxVRAM` (`TextureResource::getTotalMemUsage`) and dropped first when
+/// the texture manager has to make room, and when the textures are
+/// unloaded for a game launch.
+pub(crate) mod svg_cache {
+    use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+    use super::SvgRaster;
+
+    /// Bytes of pixels kept resident at most.
+    pub(crate) const MAX_BYTES: usize = 256 * 1024;
+    /// The largest raster kept (a 128x128 icon).
+    pub(crate) const MAX_ENTRY_BYTES: usize = 64 * 1024;
+
+    struct Entry {
+        path: String,
+        /// `source_height.to_bits()`: 0 is the SVG's own size.
+        source_height: u32,
+        raster: Arc<SvgRaster>,
+    }
+
+    struct Cache {
+        /// Least recently used first.
+        entries: Vec<Entry>,
+        bytes: usize,
+    }
+
+    /// Shared with the texture loader thread.
+    static CACHE: Mutex<Cache> = Mutex::new(Cache {
+        entries: Vec::new(),
+        bytes: 0,
+    });
+
+    fn lock() -> MutexGuard<'static, Cache> {
+        CACHE.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether the rasters of `path` are kept: built-in resources only.
+    pub(crate) fn is_cacheable_path(path: &str) -> bool {
+        path.starts_with(":/")
+    }
+
+    /// The raster of `path` at `source_height`, made the most recently used.
+    pub(crate) fn get(path: &str, source_height: f32) -> Option<Arc<SvgRaster>> {
+        let key = source_height.to_bits();
+        let mut cache = lock();
+        let i = cache
+            .entries
+            .iter()
+            .position(|e| e.source_height == key && e.path == path)?;
+        let entry = cache.entries.remove(i);
+        let raster = entry.raster.clone();
+        cache.entries.push(entry);
+        Some(raster)
+    }
+
+    /// Keeps `raster`, the raster of `path` at `source_height`, if it is
+    /// small enough, dropping the least recently used ones over the budget.
+    pub(crate) fn insert(path: &str, source_height: f32, raster: &Arc<SvgRaster>) {
+        let bytes = raster.pixels.len();
+        if bytes > MAX_ENTRY_BYTES {
+            return;
+        }
+        let key = source_height.to_bits();
+        let mut cache = lock();
+        // the loader thread may have rasterized it meanwhile
+        if cache
+            .entries
+            .iter()
+            .any(|e| e.source_height == key && e.path == path)
+        {
+            return;
+        }
+        while cache.bytes + bytes > MAX_BYTES && !cache.entries.is_empty() {
+            let old = cache.entries.remove(0);
+            cache.bytes -= old.raster.pixels.len();
+        }
+        cache.bytes += bytes;
+        cache.entries.push(Entry {
+            path: path.to_owned(),
+            source_height: key,
+            raster: raster.clone(),
+        });
+    }
+
+    /// Bytes of pixels held.
+    pub(crate) fn mem_usage() -> usize {
+        lock().bytes
+    }
+
+    /// Drops every raster (textures using one keep it); returns the bytes
+    /// no longer counted.
+    pub(crate) fn clear() -> usize {
+        let mut cache = lock();
+        cache.entries.clear();
+        std::mem::take(&mut cache.bytes)
+    }
+
+    /// Number of rasters held, for tests.
+    #[cfg(test)]
+    pub(crate) fn len() -> usize {
+        lock().entries.len()
+    }
 }
 
 /// Parses `file_data` at 96 DPI and rasterizes it at `source_height` (the
@@ -729,6 +928,122 @@ mod tests {
         assert_eq!(t.load_status(), LoadStatus::Loading);
         assert_eq!(t.get_vram_usage(), 0);
         assert!(!t.upload_and_bind());
+    }
+
+    fn shared_raster(t: &TextureData) -> Option<Arc<SvgRaster>> {
+        match &t.shared.lock().data_rgba {
+            Some(RamPixels::Shared(raster)) => Some(raster.clone()),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn resource_svg_rasters_are_shared() {
+        let _lock = crate::core::test_lock::lock();
+        svg_cache::clear();
+        let file = resource_manager::get_file_data(":/option_arrow.svg");
+        let expected = rasterize_svg(file.as_slice(), 0.0).unwrap();
+
+        let a = TextureData::new(false);
+        a.init_from_path(":/option_arrow.svg");
+        assert!(a.load());
+        let b = TextureData::new(true);
+        b.init_from_path(":/option_arrow.svg");
+        assert!(b.load());
+        let (ra, rb) = (shared_raster(&a).unwrap(), shared_raster(&b).unwrap());
+        assert!(Arc::ptr_eq(&ra, &rb));
+        // same pixels and sizes as an uncached load
+        assert_eq!(ra.pixels, expected.pixels);
+        assert_eq!((b.width(), b.height()), (expected.width, expected.height));
+        assert_eq!(
+            (b.source_width(), b.source_height()),
+            (expected.source_width, expected.source_height)
+        );
+        assert_eq!(svg_cache::len(), 1);
+        assert_eq!(svg_cache::mem_usage(), expected.pixels.len());
+
+        // another height is another raster
+        b.set_source_size(15.0, 26.0);
+        assert!(b.load());
+        let at_26 = rasterize_svg(file.as_slice(), 26.0).unwrap();
+        assert_eq!(shared_raster(&b).unwrap().pixels, at_26.pixels);
+        assert_eq!((b.width(), b.height()), (at_26.width, at_26.height));
+        assert_eq!(svg_cache::len(), 2);
+
+        // uploading copies the shared pixels into the texture
+        assert!(b.upload_and_bind());
+        assert!(shared_raster(&b).is_none());
+        assert_eq!(b.get_vram_usage(), at_26.pixels.len());
+        let c = TextureData::new(false);
+        c.init_from_path(":/option_arrow.svg");
+        assert!(c.load());
+        c.set_source_size(15.0, 26.0);
+        assert!(c.load());
+        assert!(Arc::ptr_eq(
+            &shared_raster(&c).unwrap(),
+            &svg_cache::get(":/option_arrow.svg", 26.0).unwrap()
+        ));
+        assert_eq!(svg_cache::len(), 2);
+
+        // released with the textures
+        assert_eq!(
+            svg_cache::clear(),
+            expected.pixels.len() + at_26.pixels.len()
+        );
+        assert_eq!(svg_cache::mem_usage(), 0);
+        assert!(shared_raster(&a).is_some());
+    }
+
+    #[test]
+    fn other_svgs_are_not_cached() {
+        let _lock = crate::core::test_lock::lock();
+        svg_cache::clear();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.svg");
+        std::fs::write(&path, svg("64", "32", None, "")).unwrap();
+        let t = TextureData::new(false);
+        t.init_from_path(path.to_str().unwrap());
+        assert!(t.load());
+        assert!(shared_raster(&t).is_none());
+        assert_eq!(svg_cache::len(), 0);
+        // a missing resource fails as before and is not cached
+        let t = TextureData::new(false);
+        t.init_from_path(":/does_not_exist.svg");
+        assert!(!t.load());
+        assert_eq!(t.load_status(), LoadStatus::Failed);
+        assert_eq!(svg_cache::len(), 0);
+    }
+
+    #[test]
+    fn svg_cache_is_bounded() {
+        let _lock = crate::core::test_lock::lock();
+        svg_cache::clear();
+        let raster = |side: usize| {
+            Arc::new(SvgRaster {
+                pixels: vec![0; side * side * 4],
+                width: side,
+                height: side,
+                source_width: side as f32,
+                source_height: side as f32,
+            })
+        };
+        // too large to be kept
+        let big = raster(129);
+        assert!(big.pixels.len() > svg_cache::MAX_ENTRY_BYTES);
+        svg_cache::insert(":/big.svg", 0.0, &big);
+        assert_eq!(svg_cache::len(), 0);
+        // 64x64 rasters (16 KiB): 16 fit in 256 KiB
+        for i in 0..40 {
+            svg_cache::insert(&format!(":/{i}.svg"), 0.0, &raster(64));
+            assert!(svg_cache::mem_usage() <= svg_cache::MAX_BYTES);
+            // the first one stays: it is used again every time
+            assert!(svg_cache::get(":/0.svg", 0.0).is_some());
+        }
+        assert_eq!(svg_cache::len(), svg_cache::MAX_BYTES / (64 * 64 * 4));
+        assert!(svg_cache::get(":/1.svg", 0.0).is_none());
+        assert!(svg_cache::get(":/39.svg", 0.0).is_some());
+        assert!(svg_cache::get(":/39.svg", 1.0).is_none());
+        svg_cache::clear();
     }
 
     #[test]
