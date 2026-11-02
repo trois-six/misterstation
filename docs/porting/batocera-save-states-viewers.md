@@ -4,7 +4,7 @@ title: "Batocera save states and media viewers"
 description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg layouts, the per-system repository, the SAVESTATE MANAGER, launches from a state through command placeholders, MiSTer's own states with a load-state shortcut at launch) and its media viewers (pictures, game media, CBZ and optional PDF manuals, full-screen video, user manual), with their costs and what is left to other files."
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -255,36 +255,33 @@ never enables it (decision).
 * CBZ pages were the `.jpg` entries only: every picture type is a page.
 * A zooms on every picture but the ZOOM prompt showed for documents only.
 
+# Wiring
+
+Where the save states and viewers reach the application:
+
+| Where | What |
+|---|---|
+| `es_main::register_save_states_and_viewers`, next to `register_game_options` | `save_states::register` and `gui_image_viewer::register`: two pointers at startup |
+| `FileData::launch_command_in` | `LaunchPlaceholders`: a picked state of another emulator or core launches with that one's command (`emulator_core`, a test of the picked state only); `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` expanded when the command holds them (listed in `expand_command`'s table) |
+| `FileData::launch_game` | `on_game_ended` after the game, before `game-end`, for commands and MiSTer cores alike (Batocera's order) |
+| `ViewController::launch_ex`, after the "isn't a game" check | an image viewer system's item opens (`open_item`) instead of launching |
+| `GuiGameOptions` | a GAME MEDIA group first (`game_media_entries`: each entry opens its viewer, then the menu closes); in GAME, SAVESTATES instead of LAUNCH when the game keeps save states (the SAVESTATE MANAGER, then the menu closes)[^b-options] |
+| `gui_image_viewer::cbz` | reads the archive with the hasher's zip reader (`hasher::zip`, now `pub(crate)`): pages are checked against their CRC and size, at most one byte past the declared size is inflated |
+
+Without `es_savestates.cfg` and no viewer open, the wiring costs a
+pointer test per launch (`emulator_core`), one cached `stat` of
+`es_savestates.cfg` per run at the end of the first game, and, when the
+game menu opens, Batocera's media checks (one `stat` per media path the
+game has).
+
 # Left to other files
 
-* `src/app/es_main.rs`, next to `register_game_options()`:
-  `crate::app::save_states::register();` and
-  `crate::app::guis::gui_image_viewer::register();`. The media hook takes
-  one viewer for every action: RetroAchievements (wave 3j) handles
-  `MediaAction::Cheevos` (`show_media` ignores it), so the two must be
-  combined in one closure.
-* `src/app/file_data.rs`, `launch_command_in`: build
-  `let states = crate::app::save_states::LaunchPlaceholders::new(source);`,
-  take `states.emulator_core()` (when `Some`) as the emulator and core
-  before `get_launch_command`, and expand `STATE_SLOT`, `STATE_FILE`,
-  `AUTOSAVE`, `STATE_ARGS` with `states.expand(key)`; in `launch_game`,
-  after the game (both branches), `crate::app::save_states::on_game_ended(self)`.
-  Document the four placeholders in `expand_command`'s table.
-* `src/app/guis/gui_game_options.rs` GAME MEDIA entries follow Batocera's
-  game menu[^b-options].
-* `src/app/views/view_controller.rs`, `launch_ex`, after the "isn't a game"
-  check: an image viewer system's item opens
-  (`if game.get_source_file_data().get_system().is_image_viewer() {
-  gui_image_viewer::open_item(game); return; }`).
-* `src/app/guis/gui_game_options.rs`: a GAME MEDIA group first, with
-  `gui_image_viewer::game_media_entries(game)` (each entry runs its
-  function, then closes the menu); in GAME, SAVESTATES instead of LAUNCH
-  when `hooks::save_states_enabled(game)` (`hooks::save_states()` →
-  `show(game)`, then close).
+* The media hook takes one viewer for every action: RetroAchievements
+  (wave 3j) handles `MediaAction::Cheevos` (`show_media` ignores it), so
+  the two must be combined in one closure (in
+  `es_main::register_save_states_and_viewers`).
 * The list's save-state icon (K5, `ShowSaveStates`) needs Batocera's
   `GameNameFormatter` glyphs, not ported for any icon yet.
-* `src/app/hasher/zip.rs` and `gui_image_viewer::cbz` read zip central
-  directories alike; the hasher's reader could be shared.
 
 # Verification
 
@@ -304,6 +301,11 @@ never enables it (decision).
   with `pdf`, a page rendered in memory.
 * `gui_video_viewer`, `mister::launcher` (shortcut table, pending state)
   tests.
+* Wiring tests: the registration (`es_main`), the placeholders, the other
+  emulator's command and the end of a game (`file_data`), an image viewer
+  item opening instead of launching (`view_controller`), the GAME MEDIA
+  rows and SAVESTATES replacing LAUNCH (`gui_game_options`); the CBZ
+  tests run on the shared zip reader.
 
 [^features]: Inventory of Batocera EmulationStation features (K1-K6, J1-J6)
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
