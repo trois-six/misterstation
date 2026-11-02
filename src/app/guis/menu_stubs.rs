@@ -230,7 +230,9 @@ pub fn scripting_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
 
 /// GAME SETTINGS > SAVE STATES rows and the save state manager (save
 /// states, wave 3i), shown in OTHER SETTINGS until GAME SETTINGS exists.
-pub fn save_states_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+pub fn save_states_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
+    crate::app::save_states::add_menu_rows(s);
+}
 
 // ---------------------------------------------------------------------------
 // QUICK ACCESS menu (SELECT on the system view)
@@ -246,7 +248,7 @@ pub fn quick_access_music_rows(s: &mut GuiSettings, close: Rc<dyn Fn()>) {
 /// QUICK ACCESS: VIEW USER MANUAL (media viewers, wave 3i), shown when the
 /// manual exists.
 pub fn user_manual() -> Option<MenuAction> {
-    None
+    super::gui_image_viewer::user_manual()
 }
 
 // ---------------------------------------------------------------------------
