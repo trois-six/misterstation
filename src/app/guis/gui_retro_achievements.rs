@@ -217,14 +217,18 @@ impl AchievementRow {
         let mut base = GuiComponentBase::new();
 
         let image = gui_component::make(WebImageComponent::new());
-        let mut title =
-            TextComponent::with_text(title, theme.text_font(), theme.text_color, Alignment::Left);
+        let mut title = TextComponent::with_text(
+            title,
+            theme.text_font(),
+            theme.text_color,
+            Alignment::start(),
+        );
         title.set_vertical_alignment(Alignment::Center);
         let mut desc = TextComponent::with_text(
             description,
             theme.text_small_font(),
             theme.text_color,
-            Alignment::Left,
+            Alignment::start(),
         );
         desc.set_vertical_alignment(Alignment::Center);
         desc.set_opacity(192);

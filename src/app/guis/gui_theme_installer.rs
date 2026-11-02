@@ -512,7 +512,7 @@ impl ThemeEntry {
             &entry.name.replace('_', " "),
             theme.text_font(),
             apply_color_opacity(theme.text_color, text_opacity),
-            Alignment::Left,
+            Alignment::start(),
         );
         text.set_line_spacing(1.5);
         text.set_vertical_alignment(Alignment::Top);
@@ -521,7 +521,7 @@ impl ThemeEntry {
             &details_text(entry, is_current_theme, is_pending),
             theme.text_small_font(),
             apply_color_opacity(theme.text_color, details_opacity),
-            Alignment::Left,
+            Alignment::start(),
         );
         substring.set_vertical_alignment(Alignment::Top);
 

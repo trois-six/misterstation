@@ -277,7 +277,7 @@ fn label(text: &str) -> Rc<RefCell<TextComponent>> {
         text,
         font_medium(),
         0x777777FF,
-        Alignment::Left,
+        Alignment::start(),
     ))
 }
 
@@ -990,7 +990,7 @@ impl GuiGamelistOptions {
             tr("FILTER GAMES BY TEXT"),
             font.clone(),
             color,
-            Alignment::Left,
+            Alignment::start(),
         ));
         row.add_element(lbl, true, true); // label
 

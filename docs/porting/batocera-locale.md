@@ -173,11 +173,15 @@ Only with an Arabic or Hebrew UI language (`locale::is_rtl`, Batocera's
   without right-to-left characters is untouched, so Latin game names keep
   their order. As in Batocera, sizes and wrapping are measured on the
   logical text.
-* **Menus**[^bato-menu-component]: row labels (MenuComponent,
-  GuiSettings, multi-line entries) are right aligned, left-aligned group
-  headers too, submenu arrows and switches are mirrored, the message box
-  text is right aligned next to its icon, and the help bar lists its
+* **Menus**[^bato-menu-component]: each menu row is mirrored
+  (`ComponentListRow::add_element` puts every new element first, as
+  Batocera's `addElement`; the row's input and focus go to its leftmost
+  element, the value), row labels are right aligned (`Alignment::start()`
+  in the menus), left-aligned group headers too, submenu arrows point
+  left, the message box text is right aligned, and the help bar lists its
   prompts from right to left, each label before its icon[^bato-help].
+  ES's switch images are not mirrored (they contain the words ON and OFF;
+  Batocera mirrors its own icon-only images).
 * **LANGUAGE list**: in a left-to-right UI the Arabic and Hebrew names are
   put in display order when the list is built (Batocera's forced
   `processRTLText`).
@@ -233,9 +237,14 @@ None in this area.
 * `core::resources::rtl` tests: Latin text untouched, Hebrew reversal with
   mirrored brackets and numbers, per-line reordering, Arabic contextual
   forms and lam-alef, label alignment.
+* `gui_menu` test: choosing a language in UI SETTINGS saves it, loads its
+  catalog, reloads the views and rebuilds the main menu in it.
 * The English reference tests and the screen comparisons are unchanged
-  (no catalog in English); German and Japanese menus were captured to
-  check that translated labels fit.
+  (no catalog in English: system 2988, game list 3379, menu 6038 differing
+  pixels, the same as before). Headless captures of the main menu and UI
+  SETTINGS in German, Japanese, Arabic and Hebrew show every translated
+  label fitting its row; menu titles longer than the menu are cut with
+  "..." as ES cuts long titles (German and Japanese UI SETTINGS).
 
 [^features]: Inventory of Batocera EmulationStation features
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration

@@ -7,7 +7,6 @@ use super::image_component::ImageComponent;
 use crate::core::gui_component::{GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale;
 use crate::core::math::Transform;
 use crate::core::resources::font::{FONT_PATH_REGULAR, Font, font_size_medium};
 
@@ -30,10 +29,6 @@ impl SwitchComponent {
             state,
         };
         c.image.set_image(":/off.svg", false);
-        // Batocera (T3): the switch is mirrored in RTL
-        if locale::is_rtl() {
-            c.image.set_flip_x(true);
-        }
         c.image.set_resize(
             0.0,
             Font::get(font_size_medium() as i32, FONT_PATH_REGULAR).get_letter_height(),

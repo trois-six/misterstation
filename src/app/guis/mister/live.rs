@@ -215,7 +215,7 @@ impl Builder<'_> {
                 name,
                 theme.text_font(),
                 theme.text_color,
-                Alignment::Left,
+                Alignment::start(),
             )),
             true,
             true,

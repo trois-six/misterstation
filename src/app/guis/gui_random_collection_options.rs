@@ -233,7 +233,12 @@ fn add_entry(
     // populate the list
     let mut row = ComponentListRow::new();
     row.add_element(
-        gui_component::make(TextComponent::with_text(name, font, color, Alignment::Left)),
+        gui_component::make(TextComponent::with_text(
+            name,
+            font,
+            color,
+            Alignment::start(),
+        )),
         true,
         true,
     );
@@ -366,7 +371,7 @@ fn select_entries(
                     &string_util::to_upper(&label),
                     font_medium(),
                     0x777777FF,
-                    Alignment::Left,
+                    Alignment::start(),
                 )),
                 true,
                 true,

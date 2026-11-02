@@ -196,7 +196,7 @@ fn medium_text(text: &str) -> Rc<std::cell::RefCell<TextComponent>> {
         text,
         Font::get(font_size_medium() as i32, Font::get_default_path()),
         0x777777FF,
-        Alignment::Left,
+        Alignment::start(),
     ))
 }
 

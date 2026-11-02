@@ -455,7 +455,7 @@ fn initialize_menu(
                 ),
                 font_medium(),
                 0x777777FF,
-                Alignment::Left,
+                Alignment::start(),
             )),
             true,
             true,
@@ -679,7 +679,12 @@ fn add_entry(
     // populate the list
     let mut row = ComponentListRow::new();
     row.add_element(
-        gui_component::make(TextComponent::with_text(name, font, color, Alignment::Left)),
+        gui_component::make(TextComponent::with_text(
+            name,
+            font,
+            color,
+            Alignment::start(),
+        )),
         true,
         true,
     );
@@ -766,7 +771,7 @@ fn create_custom_collection(
             &string_util::to_upper(name),
             Font::get(font_size_small() as i32, Font::get_default_path()),
             0x777777FF,
-            Alignment::Left,
+            Alignment::start(),
         ));
         row.add_element(theme_folder, true, true);
         s.add_row(&row);

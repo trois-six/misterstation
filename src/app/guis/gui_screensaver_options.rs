@@ -118,7 +118,7 @@ impl GuiScreensaverOptions {
             &string_util::to_upper(label),
             Font::get(font_size_medium() as i32, Font::get_default_path()),
             0x777777FF,
-            Alignment::Left,
+            Alignment::start(),
         ));
         let letter_height = lbl
             .borrow()
@@ -181,7 +181,7 @@ impl GuiScreensaverOptions {
             &string_util::to_upper(label),
             Font::get(font_size_medium() as i32, Font::get_default_path()),
             0x777777FF,
-            Alignment::Left,
+            Alignment::start(),
         ));
         let letter_height = lbl
             .borrow()

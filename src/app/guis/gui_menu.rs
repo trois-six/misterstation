@@ -86,7 +86,7 @@ fn medium_text(text: &str) -> Rc<RefCell<TextComponent>> {
         text,
         font_medium(),
         0x777777FF,
-        Alignment::Left,
+        Alignment::start(),
     ))
 }
 

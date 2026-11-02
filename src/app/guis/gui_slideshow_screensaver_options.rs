@@ -177,7 +177,7 @@ impl GuiSlideshowScreensaverOptions {
             &string_util::to_upper(label),
             Font::get(font_size_medium() as i32, Font::get_default_path()),
             0x777777FF,
-            Alignment::Left,
+            Alignment::start(),
         ));
         row.add_element(lbl, true, true); // label
 
@@ -193,7 +193,7 @@ fn small_text() -> Rc<RefCell<TextComponent>> {
         "",
         Font::get(font_size_small() as i32, Font::get_default_path()),
         0x777777FF,
-        Alignment::Left,
+        Alignment::start(),
     ))
 }
 

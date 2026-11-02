@@ -296,7 +296,7 @@ impl GuiGamelistFilter {
                     tr("RESET ALL FILTERS"),
                     Font::get(font_size_medium() as i32, Font::get_default_path()),
                     0x777777FF,
-                    Alignment::Left,
+                    Alignment::start(),
                 )),
                 true,
                 true,
@@ -336,7 +336,7 @@ impl GuiGamelistFilter {
             tr("FIND GAMES"),
             font.clone(),
             color,
-            Alignment::Left,
+            Alignment::start(),
         ));
         row.add_element(lbl, true, true); // label
 

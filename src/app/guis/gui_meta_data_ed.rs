@@ -510,7 +510,7 @@ fn row_label(text: &str) -> Rc<RefCell<TextComponent>> {
         text,
         Font::get(font_size_small() as i32, Font::get_default_path()),
         0x777777FF,
-        Alignment::Left,
+        Alignment::start(),
     ))
 }
 

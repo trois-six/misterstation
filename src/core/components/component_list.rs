@@ -40,6 +40,7 @@ use super::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale;
 use crate::core::math::{self, Transform, Vec2i, Vec3};
 use crate::core::renderer::{self, Blend};
 use crate::core::resources::font::Alignment;
@@ -140,11 +141,24 @@ impl ComponentListRow {
         resize_width: bool,
         invert_when_selected: bool,
     ) {
-        self.elements.push(ComponentListElement::new(
-            component,
-            resize_width,
-            invert_when_selected,
-        ));
+        let element = ComponentListElement::new(component, resize_width, invert_when_selected);
+        // Batocera (T3): a right-to-left row is mirrored, its first element
+        // (the label) on the right
+        if locale::is_rtl() {
+            self.elements.insert(0, element);
+        } else {
+            self.elements.push(element);
+        }
+    }
+
+    /// The element taking the row's input and focus: ES's rightmost one,
+    /// the leftmost in a right-to-left row (Batocera, T3).
+    fn value_element(&self) -> Option<&ComponentListElement> {
+        if locale::is_rtl() {
+            self.elements.first()
+        } else {
+            self.elements.last()
+        }
     }
 
     /// `makeAcceptInputHandler`: utility method for making an input handler
@@ -711,7 +725,7 @@ impl IListComponent for ComponentList {
                     for el in &e.data.elements {
                         el.component.borrow_mut().on_focus_lost();
                     }
-                } else if let Some(last) = e.data.elements.last() {
+                } else if let Some(last) = e.data.value_element() {
                     last.component.borrow_mut().on_focus_lost();
                 }
             }
@@ -721,7 +735,7 @@ impl IListComponent for ComponentList {
                 for el in &row.elements {
                     el.component.borrow_mut().on_focus_gained();
                 }
-            } else if let Some(last) = row.elements.last() {
+            } else if let Some(last) = row.value_element() {
                 last.component.borrow_mut().on_focus_gained();
             }
         }
@@ -828,7 +842,7 @@ impl GuiComponent for ComponentList {
             }
         } else {
             // no input handler assigned, do the default, which is to give it to the rightmost element in the row
-            if let Some(last) = row.elements.last() {
+            if let Some(last) = row.value_element() {
                 if last.component.borrow_mut().input(config, input) {
                     return true;
                 }
