@@ -4,11 +4,14 @@
 //!
 //! Storage: ES keeps a `std::map<std::string, std::string>` per file. Every
 //! list holds exactly the keys of its declaration list (the constructor and
-//! `createFromXML` set all of them), so the values are stored here in
-//! declaration order, and a value equal to its default borrows the
-//! declaration's string instead of allocating: same behavior, a fraction
-//! of the memory for thousands of games. A key outside the declarations
-//! (ES's `set` accepts any key) is kept in a small side list.
+//! `createFromXML` set all of them), so the values are stored here by
+//! position in the declaration list: a value equal to its default is not
+//! stored (the declaration's string is read), the others follow each other
+//! in a single string (one allocation per game, instead of a map node and
+//! a string per key in ES), and a key is looked up with a `match`: same
+//! behavior, a fraction of the memory and allocations for thousands of
+//! games. A key outside the declarations (ES's `set` accepts any key) is
+//! kept in a small side list.
 //!
 //! MiSTerStation addition, Batocera's metadata (see "Extended metadata"
 //! in `docs/porting/app-data.md`): the keys Batocera adds (`fanart`,
@@ -161,6 +164,44 @@ pub fn get_mdd_by_type(r#type: MetaDataListType) -> &'static [MetaDataDecl] {
     match r#type {
         GameMetadata => &GAME_MDD,
         FolderMetadata => &FOLDER_MDD,
+    }
+}
+
+/// The position of `key` in [`get_mdd_by_type`]`(type)`: one `match` on
+/// the key (compiled to a few length and byte comparisons) instead of
+/// comparing it with every key in turn; a test checks it against the
+/// declarations.
+fn decl_index(r#type: MetaDataListType, key: &str) -> Option<usize> {
+    let game = match key {
+        "name" => 0,
+        "sortname" => 1,
+        "desc" => 2,
+        "image" => 3,
+        "video" => 4,
+        "marquee" => 5,
+        "thumbnail" => 6,
+        "rating" => 7,
+        "releasedate" => 8,
+        "developer" => 9,
+        "publisher" => 10,
+        "genre" => 11,
+        "players" => 12,
+        "favorite" => 13,
+        "hidden" => 14,
+        "kidgame" => 15,
+        "playcount" => 16,
+        "lastplayed" => 17,
+        _ => return None,
+    };
+    match r#type {
+        GameMetadata => Some(game),
+        // ES quirk: thumbnail comes before video and marquee in folders
+        FolderMetadata => match game {
+            4 | 5 => Some(game + 1),
+            6 => Some(4),
+            0..=12 => Some(game),
+            _ => None,
+        },
     }
 }
 
@@ -339,12 +380,89 @@ struct Extra {
     value: Box<str>,
 }
 
+/// The most keys a declaration list has (games: 18, folders: 13).
+const MAX_KEYS: usize = 18;
+
+/// The values of ES's keys of a list (`mMap`), by position in the
+/// declaration list: a value equal to its key's default is not stored
+/// (the declaration's string is read instead), the others follow each
+/// other in one string. One allocation per list, none for a list holding
+/// only defaults, and a copy (collection entries) is one allocation.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+struct Values {
+    /// Bit `i`: the `i`-th key has a value of its own (not its default).
+    own: u32,
+    /// Where the `i`-th key's value of its own ends in `text` (where the
+    /// previous one ends when the key has none).
+    ends: [u32; MAX_KEYS],
+    /// The values of their own, in declaration order.
+    text: Box<str>,
+}
+
+impl Values {
+    /// The values `values` gives in declaration order, `None` for a
+    /// default.
+    fn from_values<'a>(values: impl Iterator<Item = Option<&'a str>> + Clone) -> Self {
+        let len = values.clone().flatten().map(str::len).sum();
+        let mut text = String::with_capacity(len);
+        let mut out = Self::default();
+        let mut values = values.take(MAX_KEYS);
+        for (i, end) in out.ends.iter_mut().enumerate() {
+            // past the type's keys, the ends stay at the end of the text
+            // (one representation per content, see `set`)
+            if let Some(Some(value)) = values.next() {
+                text.push_str(value);
+                out.own |= 1 << i;
+            }
+            *end = text.len() as u32;
+        }
+        out.text = text.into_boxed_str();
+        out
+    }
+
+    /// The value of the `i`-th key, `None` when it is its default.
+    fn get(&self, i: usize) -> Option<&str> {
+        if self.own & (1 << i) == 0 {
+            return None;
+        }
+        let start = if i == 0 { 0 } else { self.ends[i - 1] as usize };
+        Some(&self.text[start..self.ends[i] as usize])
+    }
+
+    /// Sets (or, `None`, clears) the value of the `i`-th key. The other
+    /// values are moved into a string of the new size.
+    fn set(&mut self, i: usize, value: Option<&str>) {
+        let start = if i == 0 { 0 } else { self.ends[i - 1] as usize };
+        let end = self.ends[i] as usize;
+        let value_len = value.map_or(0, str::len);
+        let len = self.text.len() - (end - start) + value_len;
+        // the values of a list stay below 4 GB
+        if u32::try_from(len).is_err() {
+            return;
+        }
+        let mut text = String::with_capacity(len);
+        text.push_str(&self.text[..start]);
+        text.push_str(value.unwrap_or_default());
+        text.push_str(&self.text[end..]);
+        let new_end = (start + value_len) as u32;
+        let shift = new_end.wrapping_sub(end as u32);
+        for e in &mut self.ends[i..] {
+            *e = e.wrapping_add(shift);
+        }
+        match value {
+            Some(_) => self.own |= 1 << i,
+            None => self.own &= !(1 << i),
+        }
+        self.text = text.into_boxed_str();
+    }
+}
+
 /// `class MetaDataList`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetaDataList {
     r#type: MetaDataListType,
     /// `mMap`, in the order of [`get_mdd`](Self::get_mdd).
-    values: Box<[Cow<'static, str>]>,
+    values: Values,
     /// The sparse keys that are set (Batocera's keys, the game keys of a
     /// folder), the scrape dates and the undeclared keys, in the order
     /// they were set. Empty, and unallocated, for an ES-only entry.
@@ -367,23 +485,28 @@ impl MetaDataList {
 
         let mdd = mdl.get_mdd();
         let sparse = mdl.get_sparse_mdd();
-        let mut seen: u32 = 0;
         let mut hash = None;
+        // ES's keys found, borrowed from the document (resolved paths
+        // excepted), stored at once below
+        let mut values: [Option<Cow<'_, str>>; MAX_KEYS] = Default::default();
 
         for child in node.children() {
             let name = child.name();
-            if let Some(i) = mdd.iter().position(|d| d.key == name) {
-                if seen & (1 << i) != 0 {
+            if let Some(i) = decl_index(r#type, name) {
+                if values[i].is_some() {
                     continue;
                 }
-                seen |= 1 << i;
                 // if it's a path, resolve relative paths
-                let mut value = child.text().get().to_owned();
+                let mut value = Cow::Borrowed(child.text().get());
                 if mdd[i].r#type == MdPath {
-                    value =
-                        file_system_util::resolve_relative_path(&value, relative_to, true, true);
+                    value = Cow::Owned(file_system_util::resolve_relative_path(
+                        &value,
+                        relative_to,
+                        true,
+                        true,
+                    ));
                 }
-                mdl.set_index(i, Cow::Owned(value));
+                values[i] = Some(value);
             } else if let Some(i) = sparse
                 .iter()
                 .position(|d| d.key == name && d.xml == XmlForm::Element)
@@ -426,6 +549,14 @@ impl MetaDataList {
             }
         }
 
+        // `mdl.set(key, value)` of every key found: a value equal to the
+        // default is stored as the default
+        mdl.values = Values::from_values(mdd.iter().zip(&values).map(|(decl, value)| {
+            value
+                .as_deref()
+                .filter(|value| *value != decl.default_value)
+        }));
+
         // Add migration for alternative formats & old tags
         if let Some(hash) = hash
             && mdl.get("crc32").is_empty()
@@ -460,12 +591,14 @@ impl MetaDataList {
     pub fn append_to_xml(&self, parent: &mut Element, ignore_defaults: bool, relative_to: &str) {
         let mdd = self.get_mdd();
 
-        for (mdd_iter, map_iter) in mdd.iter().zip(self.values.iter()) {
+        for (i, mdd_iter) in mdd.iter().enumerate() {
             // we have this value!
             // if it's just the default (and we ignore defaults), don't write it
-            if ignore_defaults && *map_iter == mdd_iter.default_value {
-                continue;
-            }
+            let map_iter = match self.values.get(i) {
+                Some(value) => value,
+                None if ignore_defaults => continue,
+                None => mdd_iter.default_value.as_str(),
+            };
 
             // try and make paths relative if we can
             let value = if mdd_iter.r#type == MdPath {
@@ -476,7 +609,7 @@ impl MetaDataList {
                     true,
                 ))
             } else {
-                Cow::Borrowed(map_iter.as_ref())
+                Cow::Borrowed(map_iter)
             };
 
             // `text().set(value.c_str())`: the value ends at its first NUL
@@ -527,13 +660,9 @@ impl MetaDataList {
 
     /// `MetaDataList(type)`: every declared key with its default.
     pub fn new(r#type: MetaDataListType) -> Self {
-        let mdd = get_mdd_by_type(r#type);
         Self {
             r#type,
-            values: mdd
-                .iter()
-                .map(|d| Cow::Borrowed(d.default_value.as_str()))
-                .collect(),
+            values: Values::default(),
             extra: Vec::new(),
             // ES sets every default through set(), which raises the flag;
             // FileData's constructor resets it
@@ -542,21 +671,26 @@ impl MetaDataList {
     }
 
     fn index_of(&self, key: &str) -> Option<usize> {
-        self.get_mdd().iter().position(|d| d.key == key)
+        decl_index(self.r#type, key)
     }
 
     fn sparse_index_of(&self, key: &str) -> Option<usize> {
         self.get_sparse_mdd().iter().position(|d| d.key == key)
     }
 
-    fn set_index(&mut self, i: usize, value: Cow<'static, str>) {
-        // keep defaults borrowed from the declaration
-        let decl = &self.get_mdd()[i];
-        self.values[i] = if value == decl.default_value {
-            Cow::Borrowed(decl.default_value.as_str())
-        } else {
-            value
-        };
+    /// The value of the `i`-th key of [`get_mdd`](Self::get_mdd).
+    fn get_index(&self, i: usize) -> &str {
+        self.values
+            .get(i)
+            .unwrap_or(&self.get_mdd()[i].default_value)
+    }
+
+    fn set_index(&mut self, i: usize, value: &str) {
+        // a default is not stored (read from the declaration)
+        let value = Some(value).filter(|v| *v != self.get_mdd()[i].default_value);
+        if value != self.values.get(i) {
+            self.values.set(i, value);
+        }
         self.was_changed = true;
     }
 
@@ -610,12 +744,12 @@ impl MetaDataList {
     /// A sparse key (see [`get_sparse_mdd`](Self::get_sparse_mdd)) is
     /// trimmed like Batocera does, and removed when empty or set to its
     /// default.
-    pub fn set(&mut self, key: &str, value: impl Into<String>) {
-        let value = value.into();
+    pub fn set(&mut self, key: &str, value: impl AsRef<str>) {
+        let value = value.as_ref();
         if let Some(i) = self.index_of(key) {
-            self.set_index(i, Cow::Owned(value));
+            self.set_index(i, value);
         } else if let Some(i) = self.sparse_index_of(key) {
-            self.set_sparse(i, &value);
+            self.set_sparse(i, value);
         } else {
             match self
                 .extra
@@ -652,7 +786,7 @@ impl MetaDataList {
     /// key that is not set).
     pub fn get_opt(&self, key: &str) -> Option<&str> {
         if let Some(i) = self.index_of(key) {
-            return Some(&self.values[i]);
+            return Some(self.get_index(i));
         }
         if self.extra.is_empty() {
             return None;
@@ -1139,9 +1273,11 @@ mod tests {
 
     #[test]
     fn no_memory_for_unused_keys() {
-        // the side list is the only addition: same size as before (two
-        // boxed slices / vectors and two bytes), nothing allocated
-        assert!(std::mem::size_of::<MetaDataList>() <= 6 * std::mem::size_of::<usize>());
+        // the values (a boxed string, the offsets and a bit mask), the side
+        // list and two bytes; nothing allocated
+        let word = std::mem::size_of::<usize>();
+        assert!(std::mem::size_of::<MetaDataList>() <= 6 * word + 4 * (MAX_KEYS + 2));
+        assert_eq!(MetaDataList::new(GameMetadata).values.text.len(), 0);
         let md = MetaDataList::new(GameMetadata);
         assert_eq!(md.extra.capacity(), 0);
 
@@ -1487,5 +1623,77 @@ mod tests {
                 .excluded_media
                 .is_empty()
         );
+    }
+
+    /// The `match` of `decl_index` agrees with the declaration lists.
+    #[test]
+    fn declaration_index() {
+        for r#type in [GameMetadata, FolderMetadata] {
+            let mdd = get_mdd_by_type(r#type);
+            assert!(mdd.len() <= MAX_KEYS);
+            for (i, decl) in mdd.iter().enumerate() {
+                assert_eq!(decl_index(r#type, decl.key), Some(i), "{}", decl.key);
+            }
+            let others = GAME_MDD
+                .iter()
+                .chain(EXTENDED_MDD.iter())
+                .map(|d| d.key)
+                .filter(|k| !mdd.iter().any(|d| d.key == *k));
+            for key in others.chain(["", "path", "Name", "names", "nam"]) {
+                assert_eq!(decl_index(r#type, key), None, "{key}");
+            }
+        }
+    }
+
+    /// The compact values behave like ES's map: every `set` and `get` of
+    /// a scripted sequence (values of every length, defaults, empty
+    /// strings, keys set twice) gives what a map of strings gives, and the
+    /// storage is the same as one built at once.
+    #[test]
+    fn compact_values_match_a_map() {
+        for r#type in [GameMetadata, FolderMetadata] {
+            let mdd = get_mdd_by_type(r#type);
+            let mut md = MetaDataList::new(r#type);
+            let mut map: std::collections::BTreeMap<&str, String> = mdd
+                .iter()
+                .map(|d| (d.key, d.default_value.clone()))
+                .collect();
+            let values = ["", "x", "unknown", "0", "a longer value é", "1", "false"];
+            let mut step = 0usize;
+            for round in 0..5 {
+                for (i, decl) in mdd.iter().enumerate() {
+                    // a fixed but irregular pattern of keys and values
+                    step = (step * 7 + i + round + 3) % 1009;
+                    if step % 3 == 0 {
+                        continue;
+                    }
+                    let value = values[step % values.len()].repeat(1 + step % 3);
+                    md.set(decl.key, &value);
+                    map.insert(decl.key, value);
+                    for d in mdd {
+                        assert_eq!(md.get(d.key), map[d.key], "{} after {}", d.key, decl.key);
+                    }
+                }
+            }
+            // the same storage as a list built at once
+            let rebuilt = Values::from_values(
+                mdd.iter()
+                    .map(|d| Some(map[d.key].as_str()).filter(|v| *v != d.default_value)),
+            );
+            assert_eq!(md.values, rebuilt);
+            assert_eq!(
+                md.values.text.len(),
+                mdd.iter()
+                    .filter(|d| map[d.key] != d.default_value)
+                    .map(|d| map[d.key].len())
+                    .sum::<usize>()
+            );
+            // back to the defaults: nothing stored
+            for d in mdd {
+                md.set(d.key, d.default_value.as_str());
+            }
+            assert_eq!(md.values, Values::default());
+            assert_eq!(md, MetaDataList::new(r#type));
+        }
     }
 }
