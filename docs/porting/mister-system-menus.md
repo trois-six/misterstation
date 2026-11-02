@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
-description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers), their Batocera-like structure with ES's menu look, how they follow their backend workers live, what they cost and what to validate on a DE10-Nano.
-tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, batocera]
+description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
+tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -12,6 +12,10 @@ sources:
   - { id: network, resource: /porting/mister-system-network.md, title: "Porting notes: MiSTer Wi-Fi and network configuration" }
   - { id: bluetooth, resource: /porting/mister-system-bluetooth.md, title: "Porting notes: MiSTer Bluetooth" }
   - { id: input, resource: /porting/mister-system-input.md, title: "Porting notes: controller mappings shared with Main_MiSTer" }
+  - { id: services, resource: /porting/mister-system-services.md, title: "Porting notes: MiSTer services, security, network shares and persistence" }
+  - { id: settings, resource: /porting/mister-system-settings.md, title: "Porting notes: MiSTer system settings writers" }
+  - { id: update, resource: /porting/mister-system-update.md, title: "Porting notes: native MiSTer updater" }
+  - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/menu.cpp", title: "Main_MiSTer menu.cpp (System Settings storage entries)" }
   - { id: menus, resource: /porting/batocera-menus.md, title: "Settings-menu framework and file browser" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue" }
   - { id: b-menu, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (openNetworkSettings, openWifiNetworks, getCountryCodes)" }
@@ -38,6 +42,14 @@ included[^decisions], as the study proposed[^study].
 | `src/app/guis/mister/network.rs` | NETWORK SETTINGS, WI-FI NETWORKS, a saved network's menu, ETHERNET / WI-FI IP SETTINGS |
 | `src/app/guis/mister/countries.rs` | the WI-FI COUNTRY list (ISO 3166 codes and names from tzdata's `iso3166.tab`[^tzdata]) |
 | `src/app/guis/mister/bluetooth.rs` | BLUETOOTH, DEVICE OPTIONS, the pairing agent's dialogs |
+| `src/app/guis/mister/system_screen.rs` | `Loaded` (menus built from a state loaded in the background), `busy`, `confirm`, `pick`, `add_info`, `add_action` |
+| `src/app/guis/mister/services.rs` | SERVICES |
+| `src/app/guis/mister/security.rs` | SECURITY |
+| `src/app/guis/mister/storage.rs` | STORAGE, NETWORK SHARES |
+| `src/app/guis/mister/ini_settings.rs` | VIDEO & AUDIO (`MiSTer.ini`) and its option groups |
+| `src/app/guis/mister/date_time.rs` | DATE & TIME, MAC ADDRESS |
+| `src/app/guis/mister/updates.rs` | UPDATES, UPDATES & DOWNLOADS, LINUX UPDATE |
+| `src/app/guis/mister/info.rs` | INFORMATION |
 | `src/app/guis/mister/controllers.rs` | CONTROLLERS and a pad's menu |
 
 The SYSTEM SETTINGS entries are the hooks `mister_network`,
@@ -234,6 +246,288 @@ and `controller_unique_mapping` of the INI Main reads (`MiSTer.ini`, or
 the alternative its OSD selected, `read_altcfg`); no mapping file is
 read, the directory listings say what exists.
 
+# Services, security, storage, video and audio, date and time, updates, information
+
+## Gating and entries
+
+* Compiled with the cargo feature `mister-system` (and in test builds):
+  `src/app/guis/mod.rs` declares `mister` under
+  `cfg(any(feature = "mister-system", test))`.
+* The hooks of `menu_stubs.rs` return an entry only when
+  `mister::system::enabled()` (MiSTer mode and the `MiSTerSystemMenus`
+  setting): one setting read when the main menu is built.
+
+| Hook | Entry | Screen |
+|---|---|---|
+| `system_information` | SYSTEM SETTINGS > INFORMATION, main menu INFORMATION (Kid and Kiosk modes) | `info::open` |
+| `mister_services` | SYSTEM SETTINGS > SERVICES | `services::open` |
+| `mister_security` | SYSTEM SETTINGS > SECURITY | `security::open` |
+| `mister_storage` | SYSTEM SETTINGS > STORAGE (NETWORK SHARES inside) | `storage::open` |
+| `mister_video_audio` | SYSTEM SETTINGS > VIDEO & AUDIO | `ini_settings::open` |
+| `mister_date_time` | SYSTEM SETTINGS > DATE & TIME (MAC ADDRESS inside) | `date_time::open` |
+| `mister_updates` | SYSTEM SETTINGS > UPDATES | `updates::open` |
+| `updates_and_downloads` | main menu UPDATES & DOWNLOADS (Batocera's place for updates) | `updates::open_downloads` |
+
+`date_time::open_mac_address` and `storage::open_shares` are public so the
+network menus can link the MAC address and the shares too.
+
+## Shared helpers (`system_screen.rs`)
+
+* `Loaded<St>`: a settings menu built from a state loaded in the
+  background. `open` shows Batocera's busy popup (`GuiLoading`) while the
+  load runs on the shared background worker, then pushes the menu;
+  `act(title, action, done)` runs an action and the reload in one
+  background call, gives the result to `done`, then rebuilds the rows in
+  place (cursor kept). `show(state)` rebuilds from a state at hand (a
+  worker's post). Nothing happens once the menu is closed.
+* `busy`, `message`, `confirm`, `toast`, `pick` (a list of choices, the
+  cursor on the current one), `edit_text` (the text popup, the on-screen
+  keyboard when it is on), `value_text`, `add_info`, `add_action`,
+  `post_waker` (a worker's waker posting a plain function to the GUI
+  thread, which finds its state in a thread-local).
+* The message, toast, value and text entry helpers are `live.rs`'s.
+* Every backend call blocks (process starts, `/proc` scans, SD writes,
+  remounts): no screen makes one on the GUI thread. Each screen reaches the
+  system through a small trait (`ServicesBackend`, `SecurityBackend`,
+  `StorageBackend`, `TimeBackend`, `UpdatesBackend`; INFORMATION takes a
+  collect function, VIDEO & AUDIO a root directory) with a `System*`
+  implementation over the backends, so the tests drive the screens with
+  fakes.
+
+## SERVICES (`services.rs`)
+
+* One row per service (SSH, FTP, SAMBA (FILE SHARING)): its state
+  ("RUNNING, STARTED AT BOOT"...) and a switch showing whether it starts
+  at boot; "NOT INSTALLED" without its binary.
+* A on a row turns it on or off at once and at boot (`services::set`,
+  what `ssh_on.sh`/`ssh_off.sh` and the FTP and Samba scripts do), under
+  the busy popup, then reloads the states. Turning SSH off asks first
+  (it also ends the open sessions), as decided.
+* Batocera's services list saves on close; here each change applies at
+  once (the task's "immediate start/stop"), so a failure is reported on
+  the row's action.
+
+## SECURITY (`security.rs`)
+
+Neutral, as decided: for each item its state and the fix, never a
+warning by itself.
+
+* ROOT PASSWORD ("THE DEFAULT PASSWORD, KEPT AFTER LINUX UPDATES") and
+  SAMBA PASSWORD: the row shows the mask; A opens the text editor (the
+  on-screen keyboard) starting empty, so no password is ever shown. The
+  Samba password is checked (`check_samba_password`) before anything
+  runs.
+* SSH HOST KEYS: shared by every MiSTer install, or unique; GENERATE NEW
+  HOST KEYS after a confirmation (clients will report a changed key).
+* ANONYMOUS FTP: off, downloads only, or downloads and uploads; DENY
+  ANONYMOUS UPLOADS when uploads are allowed ("NOT KEPT AFTER LINUX
+  UPDATES").
+* The services' states, and MANAGE SERVICES (the SERVICES screen).
+
+## STORAGE and NETWORK SHARES (`storage.rs`)
+
+* STORAGE: Main's label (`Storage: SD card`, `Storage: USB`, `No USB
+  found, using SD card`)[^main-menu], then SWITCH TO USB / SWITCH TO SD
+  CARD when Main offers it (greyed as "NO USB DRIVE FOUND" otherwise).
+  The switch warns that the drive must be there at startup (Main waits
+  30 s, then falls back to the SD card), writes `device.bin`, then
+  offers to restart.
+* DRIVES: the SD card, USB drives and shares with their file system and
+  free space (Main's "mb"/"gb" format), Main's storage marked; EJECT
+  (confirmed) for USB drives and shares.
+* While the screen is open, `DriveMonitor` (a worker sleeping in `poll`
+  on `/proc/self/mounts`) posts a new list after each mount or unmount;
+  the screen rebuilds with it and recomputes which USB drive Main would
+  use, without any I/O on the GUI thread. Closing the screen (B, BACK or
+  START) stops the worker (its save function).
+* NETWORK SHARES: the status (mounted or not, the CIFS mounts, kernel
+  support), MOUNT NOW / UNMOUNT, and every key of `cifs_mount.ini` that
+  matters (server, share, folder, user, password masked, domain, local
+  folders, base folder, mount options, mount at boot, wait for the
+  server, single connection). Edits show at once and are written when
+  the screen closes (only when changed, keeping the file's other lines),
+  or before a mount.
+* A mount or unmount runs on its own `Job` with a progress card: a CIFS
+  `mount(2)` on an unreachable server cannot be interrupted, so the menus
+  stay usable and can be closed; the result is a toast or a message, and
+  the screen reloads if it is still open.
+
+## VIDEO & AUDIO (`ini_settings.rs`)
+
+* INI FILE: `MiSTer.ini` or an alternative INI Main lists
+  (`AltInis`); switching saves the changes first.
+* SETTINGS FOR: ALL CORES (`[MiSTer]`), a section of the file, or
+  ANOTHER CORE... (a name checked with `validate_section`); the groups
+  then edit that section, with the section in their subtitle.
+* The study's groups (VIDEO OUTPUT, ANALOG OUTPUT, PICTURE, AUDIO, then
+  MENU AND OSD, BOOT, INPUT, HDMI-CEC) and EXPERT (every other option of
+  Main's table). Each option row tells where else it is set ("ALSO SET FOR
+  SNES") or, in a core's section, what every core uses ("ALL CORES: 1"),
+  and when it applies when that is not the next core start ("USED AT THE
+  NEXT RESTART" for `bootcore`, `bootcore_timeout`, `bootscreen`,
+  `waitmount`, `main`; "MISTERSTATION'S SCREEN FOLLOWS AT THE NEXT
+  RESTART" for `video_mode`, `fb_size`).
+* Editors: named choices for `vsync_adjust`, `vscale_mode`, `vrr_mode`,
+  `hdr`, `hdmi_limited`, `ntsc_mode`, `direct_video`, `dvi_mode` (DEFAULT
+  is Main's auto), `vga_mode` (keywords); OFF/ON for 0-1 numbers; the
+  values of numbers with fewer than 32 of them; the files of `Filters/`,
+  `Shadow_Masks/`, `Presets/`, `Filters_Audio/` (listed on the worker when
+  the group opens); the text editor for the rest, lists separated with
+  `|`. Every list starts with DEFAULT (AS FOR ALL CORES in a core's
+  section): the line is commented out (`IniDocument::unset`). A value the
+  menu does not know stays selectable. `fb_terminal` is shown, not
+  editable.
+* Choice changes are applied to the document when the group closes, text
+  edits at once (a value Main would not read back, e.g. with `;`, is
+  refused with Main's reason). Changes are kept as operations.
+* When VIDEO & AUDIO closes, a changed file is saved with the editor's
+  conflict check (`IniFile::save`: `MiSTer.ini.bak`, atomic write). When
+  another program changed the file meanwhile, the user chooses APPLY (the
+  operations are applied to its new content and saved) or DISCARD. The
+  toast says the changes apply when the next core starts; boot and
+  screen options also show Batocera's "REBOOT REQUIRED" toast.
+
+## DATE & TIME and MAC ADDRESS (`date_time.rs`)
+
+* TIME ZONE: the region list, then the region's zones (cities shown with
+  spaces), as `timezone.sh`; applying copies the zone file, then
+  `reload_local_time` runs on the GUI thread before the screen is rebuilt,
+  so the dates shown use the new zone. "NOT USED" when `/etc/localtime`
+  does not point to the setting.
+* DATE AND TIME with the synchronization state ("SYNCHRONIZED, NTP
+  RUNNING"), SYNC CLOCK NOW (one SNTP exchange with `0.pool.ntp.org`, 5 s
+  at most; the correction is shown), REAL-TIME CLOCK ("NOT FITTED" without
+  an RTC board), SAVE TIME TO THE RTC once the clock is synchronized.
+* MAC ADDRESS: the current address and the next restart's (marked when it
+  is the address every MiSTer shares, or when it changes at the next
+  restart), USE A RANDOM ADDRESS (locally administered) and ENTER AN
+  ADDRESS (multicast and zero addresses refused); a change shows the
+  "REBOOT REQUIRED" toast.
+
+## UPDATES and UPDATES & DOWNLOADS (`updates.rs`)
+
+* LINUX VERSION, CHECK FOR UPDATES (its last result under it), START
+  UPDATE, and the databases of `downloader.ini` with their last check
+  ("3 FILES TO UPDATE", "UP TO DATE", "FAILED: ...").
+* A check or an update is an `UpdateTask` (its own thread for the job's
+  duration) with Batocera's progress card; it keeps running when the
+  menus close, and reopening the screen shows it (CHECKING... or
+  UPDATING..., and CANCEL). The result is handed to the GUI thread.
+* After an update: a toast with the counts, or a message listing what
+  failed; when Main_MiSTer or its menu core was replaced, "MISTER MUST
+  RESTART BEFORE A GAME CAN START. RESTART NOW?", and RESTART MISTER stays
+  in the menu until then (`update::reboot_pending`).
+* LINUX UPDATE (feature `mister-linux-update`, and test builds): offered
+  after an update brings another release (the release of the database
+  whose version the updater picked). The screen shows every safeguard
+  with its state: MEMORY and FREE SPACE (available against needed, OK or
+  NOT MET), BOOT DISK (`check_boot_disk`), DOWNLOAD (MD5, size, every
+  member verified before anything is replaced), PREVIOUS SYSTEM (kept as
+  `.prev`), BOOTLOADER (read back), SETTINGS (carried over and re-applied),
+  RESTART (through init). INSTALL LINUX is shown only when every check
+  passes, and asks a last explicit question ("INSTALL" / "NO"; B is NO).
+  The update runs on its own thread with a progress card; success asks to
+  restart; a refusal or failure says nothing installed was changed; a
+  critical error shows the updater's instructions.
+* Without the Linux update feature, a release found by a check is shown
+  as "AVAILABLE, NOT IN THIS BUILD".
+
+## INFORMATION (`info.rs`)
+
+VERSIONS (MiSTerStation with its build date, Main_MiSTer, Linux, kernel),
+SYSTEM (CPU, load, temperature "N/A", memory, uptime, display), STORAGE
+(each drive's free space, Main's storage marked), NETWORK (hostname,
+Main's IP address and link, each interface's state and MAC, gateway,
+DNS), BLUETOOTH (adapters), all read once by `info::collect` on the
+background worker.
+
+## Cost of these screens
+
+| State | Threads | Reads | Writes |
+|---|---|---|---|
+| Feature off | not compiled | | |
+| Setting off, or no screen open | 0 | one setting read per main menu build | 0 |
+| A screen opening, or an action | the shared background worker while it runs (`GuiLoading`) | the backend's (see its notes): a `/proc` scan, `/etc/shadow`..., `downloader.ini`, the INI (20 KB) | only the action's |
+| STORAGE open | the drive monitor (64 KiB stack) | `/proc/self/mounts` (1 to 2 KB, RAM) and one `statvfs` per drive per mount change | 0 |
+| A share mount or unmount | one `Job` (128 KiB stack) until it returns | the backend's | `cifs_mount.ini` when edited |
+| A check or update | one `UpdateTask` thread (512 KiB stack) for its duration, whether menus are open or not | the updater's | the updater's |
+| VIDEO & AUDIO open | 0 | the INI once; the pickers' directories once per open | 2 atomic writes on close, only when changed |
+
+Memory: a screen holds its rows (a few text caches each) while open;
+VIDEO & AUDIO also holds the INI's lines and the file lists; nothing is
+kept after a screen closes, except the updates' last check result and
+offered Linux release (a few hundred bytes) and a running job's state.
+
+## Deviations of these screens
+
+* Storage switch: Main's System Settings writes `device.bin` and reloads
+  its menu core (`load_core menu.rbf`)[^main-menu]. Here `device.bin` is
+  written and the menu offers to restart the system: MiSTerStation must
+  release the screen while Main restarts and take it back afterwards, and
+  the launch code that does this (`file_data::launch_platform`) is not
+  public; a restart also renews MiSTerStation's own view of Main's root
+  (cores scan, `MiSTer.ini` path). The FIFO is still checked first, so the
+  setting is not changed behind a Main that is not running.
+* Services apply at once instead of when the menu closes (Batocera).
+* The text editor does not mask what is typed (the on-screen keyboard has
+  no password mode); the rows always show the mask and the editor starts
+  empty.
+* Group headers follow the framework: shown only when the theme styles
+  them.
+
+## Tests of these screens
+
+30 unit tests (`cargo test --lib guis::mister::{services,security,storage,ini_settings,date_time,updates,info}`), on the host and under
+`qemu-arm`, drive the screens through the window like a user (cursor, A,
+B, message box buttons, typed text) on fake backends:
+
+* services: rows and states, a toggle applied and reloaded, the SSH
+  confirmation (NO changes nothing, YES passes the confirmation), a
+  failure message;
+* security: rows, passwords typed into an editor that starts empty, the
+  Samba password refused before any call, host keys and FTP fixes and the
+  page following them;
+* storage: free space text, the drive list following mount events and
+  closing stopping the watch, eject, the switch warning and the restart,
+  Main's USB choice from a drive list;
+* network shares: invalid values refused, edits shown and masked, MOUNT
+  NOW saving first and mounting on its job, closing saving changes only;
+* VIDEO & AUDIO (on temporary INI files): named choices checked against
+  Main's values and the INI validator, editors per option type, values
+  and "also set for" notes, edits saved on close byte-exact elsewhere with
+  the backup, a new core section, a conflict applied again, file pickers;
+* date and time: region then city, the zone written then the clock
+  reloaded, sync then save to the RTC, no RTC rows without an RTC, MAC
+  addresses typed, refused and random;
+* updates: a check per database, an update running across a closed menu,
+  CANCEL, the restart prompt and RESTART MISTER, the Linux safeguards
+  (NOT MET hides the install), the final confirmation, the restart after
+  the Linux update, the release picked from the update's report;
+* information: every row and its format.
+
+## To check on a DE10-Nano (these screens)
+
+* The busy popup and progress cards over the menus with the software
+  renderer; the drive list updating when a USB drive is plugged in and
+  pulled out with STORAGE open.
+* The storage switch, then the restart, with Main finding the USB root.
+* A share mount on an unreachable server: the menus stay usable, the card
+  stays until `mount(2)` returns.
+* The on-screen keyboard for the passwords; the time zone change shown at
+  once in MiSTerStation's clock (musl's `TZ` reload).
+* An update replacing `MiSTer`, the restart prompt, and no game launch
+  before the restart; the Linux update screen's checks on the real disk.
+
+## Follow-ups of these screens
+
+* A public way to reload Main's menu core with the screen released and
+  taken back (in `file_data::launch_platform`), which would let the
+  storage switch (and an "apply now" of `MiSTer.ini`) reload the menu core
+  as Main does instead of restarting.
+* A password mode for `GuiTextEditPopup` / the on-screen keyboard.
+* NETWORK SETTINGS may link `date_time::open_mac_address` and
+  `storage::open_shares`.
+
 # Cost
 
 | State | Threads | fds | Reads | Writes |
@@ -318,7 +612,7 @@ dropped when a menu closes; and the waker posting one pump per burst.
   the public `input_map` APIs.
 * Bluetooth options and controller options of `MiSTer.ini`
   (`bt_auto_disconnect`, `bt_reset_before_pair`, `player_N_controller`)
-  belong with the MiSTer.ini menus; NETWORK SHARES with STORAGE.
+  are in VIDEO & AUDIO > INPUT; NETWORK SHARES is in STORAGE.
 
 [^study]: Native MiSTer Linux system integration
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
@@ -333,3 +627,7 @@ dropped when a menu closes; and the waker posting one pump per burst.
 [^b-bt]: Batocera GuiBluetoothDevices.cpp, GuiBluetoothDeviceOptions.cpp, GuiBluetoothPair.cpp
 [^b-pads]: Batocera GuiControllersSettings.cpp
 [^tzdata]: IANA time zone database iso3166.tab (public domain)
+[^services]: Porting notes: MiSTer services, security, network shares and persistence
+[^settings]: Porting notes: MiSTer system settings writers
+[^update]: Porting notes: native MiSTer updater
+[^main-menu]: Main_MiSTer menu.cpp (System Settings storage entries)
