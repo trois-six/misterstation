@@ -268,6 +268,50 @@ fn child_text<'a>(node: XmlNode<'a>, name: &str) -> &'a str {
     node.child(name).map_or("", |n| n.text().get())
 }
 
+/// The classes of [`BYTE_CLASS`].
+const TEXT: u8 = 0;
+const SPACE: u8 = 1;
+const LT: u8 = 2;
+const AMP: u8 = 3;
+const REJECT: u8 = 4;
+
+/// What a byte is in the text [`read_flat_list`] reads: `<`, `&`, a
+/// whitespace pugixml drops (space, tab, LF), a byte it does not read
+/// (CR: pugixml converts line ends), or text.
+static BYTE_CLASS: [u8; 256] = {
+    let mut t = [TEXT; 256];
+    t[b' ' as usize] = SPACE;
+    t[b'\t' as usize] = SPACE;
+    t[b'\n' as usize] = SPACE;
+    t[b'<' as usize] = LT;
+    t[b'&' as usize] = AMP;
+    t[b'\r' as usize] = REJECT;
+    t
+};
+
+/// [`NAME_CHARS`]: a character a tag name can start with.
+const NAME_START: u8 = 2;
+
+/// The ASCII characters of a tag name [`read_flat_list`] reads:
+/// [`NAME_START`] for those a name can start with (letters, `_`, `:`), 1
+/// for the others (digits, `-`, `.`), 0 for the rest.
+static NAME_CHARS: [u8; 256] = {
+    let mut t = [0; 256];
+    let mut c = 0;
+    while c < 128 {
+        let b = c as u8;
+        t[c] = if b.is_ascii_alphabetic() || b == b'_' || b == b':' {
+            NAME_START
+        } else if b.is_ascii_digit() || b == b'-' || b == b'.' {
+            1
+        } else {
+            0
+        };
+        c += 1;
+    }
+    t
+};
+
 /// [`dom_names`] read straight from the bytes of a file, for the files
 /// that are, like ES's: valid UTF-8 without BOM, comments and elements at
 /// the top level, elements without attributes holding text and, one
@@ -297,16 +341,21 @@ fn read_flat_list(bytes: &[u8], tag: &str, fields: &[&str]) -> Option<Vec<NameLi
     // A tag name at `i` (ASCII name characters, pugixml's start rules),
     // followed by `>`: the name and the position after `>`.
     let name_at = |i: usize| -> Option<(&str, usize)> {
-        let start_ok = b
-            .get(i)
-            .is_some_and(|&c| c.is_ascii_alphabetic() || c == b'_' || c == b':');
-        if !start_ok {
+        if b.get(i)
+            .is_none_or(|&c| NAME_CHARS[usize::from(c)] != NAME_START)
+        {
             return None;
         }
-        let len = b[i..].iter().position(|&c| {
-            !(c.is_ascii_alphanumeric() || matches!(c, b'_' | b':' | b'-' | b'.'))
-        })?;
+        let len = b[i..]
+            .iter()
+            .position(|&c| NAME_CHARS[usize::from(c)] == 0)?;
         (b[i + len] == b'>').then(|| (&text[i..i + len], i + len + 1))
+    };
+    // `</name>` at `i`: the position after it.
+    let close_at = |i: usize, name: &str| -> Option<usize> {
+        let end = i + 2 + name.len();
+        (b.get(i..=end)?.starts_with(b"</") && &b[i + 2..end] == name.as_bytes() && b[end] == b'>')
+            .then_some(end + 1)
     };
     // The text from `i` to the next `<`: `None` for a reference other than
     // the five named ones, a carriage return or a NUL (and at the end of
@@ -314,15 +363,23 @@ fn read_flat_list(bytes: &[u8], tag: &str, fields: &[&str]) -> Option<Vec<NameLi
     // has references), `None` inside when it is whitespace only, and the
     // position of the `<`.
     let text_at = |i: usize, decoded: &mut String| -> Option<(Option<Range<usize>>, usize)> {
-        let end = i + b[i..].iter().position(|&c| c == b'<')?;
-        let run = &b[i..end];
-        if run.contains(&b'\r') {
-            return None;
+        // one pass: where the run ends, and what it holds
+        let (mut ws_only, mut references) = (true, false);
+        let mut end = i;
+        loop {
+            match BYTE_CLASS[usize::from(*b.get(end)?)] {
+                TEXT => ws_only = false,
+                SPACE => {}
+                LT => break,
+                AMP => (ws_only, references) = (false, true),
+                _ => return None,
+            }
+            end += 1;
         }
-        if run.iter().all(|c| matches!(c, b' ' | b'\t' | b'\n')) {
+        if ws_only {
             return Some((None, end));
         }
-        if !run.contains(&b'&') {
+        if !references {
             return Some((Some(i..end), end));
         }
         let start = decoded.len();
@@ -375,24 +432,13 @@ fn read_flat_list(bytes: &[u8], tag: &str, fields: &[&str]) -> Option<Vec<NameLi
                 values[0] = run;
             }
             i = end;
-            if b[i..].starts_with(b"</") {
-                let (close, after) = name_at(i + 2)?;
-                if close != name {
-                    return None;
-                }
-                i = after;
+            if b.get(i + 1) == Some(&b'/') {
+                i = close_at(i, name)?;
                 break;
             }
             let (child, after) = name_at(i + 1)?;
             let (run, end) = text_at(after, &mut decoded)?;
-            if !b[end..].starts_with(b"</") {
-                return None;
-            }
-            let (close, after) = name_at(end + 2)?;
-            if close != child {
-                return None;
-            }
-            i = after;
+            i = close_at(end, child)?;
             // `child(field)`: the first child of that name
             if let Some(f) = fields.iter().position(|f| *f == child) {
                 let seen = &mut values[f + 1];
