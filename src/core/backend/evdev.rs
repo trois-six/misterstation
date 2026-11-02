@@ -1581,6 +1581,17 @@ impl EvdevEventSource {
                     } else if ev.mask & (libc::IN_DELETE | libc::IN_MOVED_FROM) != 0 {
                         self.maybe_remove_device(&path);
                     }
+                    // Batocera: a light gun may have no joystick node, so
+                    // every event node change looks for guns again
+                    if ev.mask
+                        & (libc::IN_CREATE
+                            | libc::IN_MOVED_TO
+                            | libc::IN_DELETE
+                            | libc::IN_MOVED_FROM)
+                        != 0
+                    {
+                        crate::core::gun_manager::request_rescan();
+                    }
                 }
                 off += header + name_len;
             }
