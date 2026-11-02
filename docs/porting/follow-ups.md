@@ -118,6 +118,7 @@ intent is unclear.
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
 | Three zip readers (hasher/CBZ, content installer, MiSTer updater) | one shared `core::utils::zip` |
 | A finished theme preview download does not wake the main loop | post a wake-up from the web image component |
+| Web API: `/addgames` for a system that is not loaded answers 404; `/quit?confirm=menu` shows its own box instead of the QUIT menu | load the system from es_systems.cfg; make `gui_menu::open_quit_menu` reachable |
 | Volume changes made outside MiSTerStation (other programs, Main_MiSTer's keys) are not shown; battery and network changes appear within a minute | ALSA control events and a `Volume.dat` watch, netlink, in the main loop's wait |
 | The controller activity bar reads players and guns through allocating accessors | non-allocating accessors in `input_manager` and `gun_manager` |
 | Scripting: Batocera fires game-selected only while the game list is shown; the port's views have no showing flag, so a list rebuilt while hidden announces its cursor too | a showing flag on the views |
