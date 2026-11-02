@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -55,7 +55,7 @@ quirks are kept and marked `// ES quirk:` in the code.
 | `Log` | `core::log` | sink of the `log` crate facade |
 | `Settings` | `core::settings` | free functions over a process-wide instance |
 | `platform.h` | `core::platform` | |
-| `Scripting` | `core::scripting` | |
+| `Scripting` | `core::scripting` | with Batocera's event scripts, see [Scripting](#scripting) |
 | `PowerSaver` | `core::power_saver` | free functions over atomics |
 | `HttpReq` | `core::http_req::HttpReq` | `ureq` on a thread per request |
 | `AsyncHandle` | `core::async_handle::{AsyncHandle, AsyncHandleBase}` | trait + embedded base |
@@ -220,6 +220,28 @@ combinations) and against ES's `timeToString`[^es-reference].
   atomically (temporary file, `fsync`, rename); so does
   `InputManager::writeDeviceConfig` for `es_input.cfg`.
 
+## Scripting
+
+`fire_event` keeps ES's events, folders, order, arguments and quoting
+fix[^es-scripting], with Batocera's event scripts on top (features X1-X4,
+see [Batocera event scripts](/porting/batocera-scripting.md)):
+
+* Batocera's run-time folder `/var/run/emulationstation/scripts` after
+  ES's two, each folder used once; then Batocera's single scripts (`.sh`,
+  `.py`... directly in a script folder) with the event name first.
+* Scripts run in the background (Batocera), their output appended to
+  `es_script_stdout.log` / `es_script_stderr.log` in the log folder
+  (emptied once per event). Only `sleep`, `game-start`, `game-end`,
+  `quit`, `reboot` and `shutdown` (`scripting::waits_for`) wait as in
+  ES, stop at the first failure and return its status; the other events
+  return 0.
+* The folders are listed once and again after inotify reported a change
+  (one non-blocking `read` per event): ES's two `stat`s per event are
+  gone, and an event without scripts allocates and runs nothing.
+* Consecutive identical `-selected` events run once.
+* Batocera's `game-selected` / `system-selected` are fired through
+  `fire_game_selected` / `fire_system_selected`.
+
 ## Deliberate differences
 
 * **Defaults of ES's own keys follow Batocera** (the owner's decision):
@@ -269,6 +291,7 @@ fixed: ...")[^es-reference].
 | `ThreadPool()` (`ThreadPool.cpp:11`[^es-thread-pool]) | `hardware_concurrency() - 1` workers: none on one core, and `wait()` never returns once work is queued (ES's only caller needs more than 2 cores) | at least one worker |
 | `Profiling::_end` (`ProfilingUtil.cpp`[^es-profiling]) | dereferences a null stack without a matching `_begin` | returns 0 |
 | `Scripting::fireEvent` (`Scripting.cpp:39-47`[^es-scripting]) | arguments wrapped in double quotes without escaping, script path bare: the shell expands `$`, `` ` `` and `\` in game names and paths (`Ca$h` arrives as `Ca`, a name can run commands); a space or `"` in the path breaks the command | path and arguments double-quoted with `\`, `"`, `$` and `` ` `` escaped: scripts receive them verbatim |
+| `Scripting::fireEvent` (`Scripting.cpp:19-27`[^es-scripting]) | with the binary in `~/.emulationstation`, the exe and home script folders are the same folder: its scripts run twice | each folder used once |
 | `HttpReq` (`HttpReq.cpp:43-95`[^es-http-req]) | no read timeout: a transfer the server stops answering stays `REQ_IN_PROGRESS` forever; in the port, a dropped `HttpReq` leaked its thread, socket and buffer for good (Batocera study, A7[^batocera]) | 60 s per-read timeout (`READ_TIMEOUT`, ureq `timeout_per_read`, like curl's `LOW_SPEED_TIME`), curl's "Timeout was reached"; the 300 s connect timeout is kept |
 
 ## Preserved quirks
@@ -304,7 +327,8 @@ fixed: ...")[^es-reference].
 * `Log` echoes errors (and everything at debug level) to stderr, and writes
   to stderr with an error banner before `Log::open`[^es-log].
 * `Scripting::fireEvent` stops at the first empty argument; the first
-  failing script ends the event[^es-scripting].
+  failing script ends the event (for the events still waited for, see
+  [Scripting](#scripting))[^es-scripting].
 * `PowerSaver::runningScreenSaver` disables the power saver while the
   screensaver runs if the wake-up time is below the mode[^es-power-saver].
 * `HttpReq`: any HTTP status is `REQ_SUCCESS` (no `CURLOPT_FAILONERROR`;
