@@ -116,7 +116,8 @@ intent is unclear.
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept: unwinding tables cost binary size and a panic is a bug to fix |
 | `sTextureMap` keeps expired entries | bounded by the number of files |
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
-| The CBZ viewer duplicates the hasher's zip reader | share `hasher/zip.rs` |
+| Three zip readers (hasher/CBZ, content installer, MiSTer updater) | one shared `core::utils::zip` |
+| A finished theme preview download does not wake the main loop | post a wake-up from the web image component |
 | Volume changes made outside MiSTerStation (other programs, Main_MiSTer's keys) are not shown; battery and network changes appear within a minute | ALSA control events and a `Volume.dat` watch, netlink, in the main loop's wait |
 | The controller activity bar reads players and guns through allocating accessors | non-allocating accessors in `input_manager` and `gun_manager` |
 | Scripting: Batocera fires game-selected only while the game list is shown; the port's views have no showing flag, so a list rebuilt while hidden announces its cursor too | a showing flag on the views |
