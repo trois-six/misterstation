@@ -1,1 +1,1070 @@
-//! placeholder
+//! UPDATES (SYSTEM SETTINGS) and UPDATES & DOWNLOADS (main menu): Batocera's
+//! update menu on MiSTer, over the native updater (Downloader's databases
+//! of `downloader.ini`, Downloader's store kept in its own format).
+//!
+//! * CHECK FOR UPDATES: per database, up to date or how many files would
+//!   change, and whether another Linux release is offered.
+//! * START UPDATE: installs everything, with Batocera's progress card
+//!   (the database or archive, the file, a bar). The update keeps running
+//!   when the menus are closed; the card follows it.
+//! * After an update that replaced Main_MiSTer or its menu core, MiSTer
+//!   must restart before a game starts (Main could only cold-reset the
+//!   board): the menu asks to restart now, and keeps a RESTART MISTER
+//!   entry until then.
+//! * LINUX UPDATE (cargo feature `mister-linux-update`): every safeguard
+//!   of the updater is shown with its state (memory, free space, boot
+//!   disk layout, checksums, previous system kept, bootloader read back,
+//!   settings re-applied, clean restart), and the install starts only
+//!   after a final explicit confirmation.
+//!
+//! Cost: nothing until opened; opening reads `downloader.ini` (and its
+//! drop-ins) on the background worker. A check or an update is one thread
+//! for its duration (`UpdateTask`); no thread, timer or descriptor
+//! otherwise.
+
+use std::cell::RefCell;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use super::system_screen::{self, Loaded};
+use crate::app::guis::gui_settings::GuiSettings;
+use crate::app::mister::system::update::check::{self, CheckReport, DbState};
+use crate::app::mister::system::update::{
+    self, Job, RebootAdvice, Setup, TaskResult, UpdateOutcome, UpdateTask, config,
+};
+use crate::core::utils::string_util::to_upper;
+use crate::core::window;
+
+#[cfg(any(feature = "mister-linux-update", test))]
+use crate::app::mister::system::update::linux::{LinuxError, LinuxUpdated, Release};
+
+/// What the screen shows besides the results of the jobs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Overview {
+    /// `/MiSTer.version`.
+    pub linux_version: String,
+    /// The databases of `downloader.ini`: `(id, description)`; the error
+    /// when the file cannot be read.
+    pub databases: Result<Vec<(String, String)>, String>,
+    /// Main_MiSTer or its menu core was replaced: restart before anything.
+    pub reboot_pending: bool,
+}
+
+/// A finished check or update.
+#[derive(Debug, Clone)]
+pub enum Outcome {
+    Check(Result<CheckReport, String>),
+    Update(Result<Box<UpdateOutcome>, String>),
+}
+
+impl Outcome {
+    /// From the updater's result.
+    pub fn from_task(result: &TaskResult) -> Self {
+        match result {
+            TaskResult::Check(r) => {
+                Self::Check(r.as_ref().map(Clone::clone).map_err(ToString::to_string))
+            }
+            TaskResult::Update(r) => Self::Update(match r {
+                Ok(o) => Ok(o.clone()),
+                Err(e) => Err(e.to_string()),
+            }),
+        }
+    }
+}
+
+/// What a finished job hands back (on the GUI thread).
+pub type JobDone = Box<dyn FnOnce(Outcome) + Send>;
+
+/// What the Linux update checks before anything is written.
+#[cfg(any(feature = "mister-linux-update", test))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinuxChecks {
+    /// `/MiSTer.version`.
+    pub current: String,
+    /// `MemAvailable`, bytes.
+    pub memory: Option<u64>,
+    /// Free space on the SD card, bytes.
+    pub free: Option<u64>,
+    /// Space the update needs.
+    pub needed: u64,
+    /// The boot disk's layout and bootloader partition.
+    pub boot_disk: Result<(), String>,
+}
+
+#[cfg(any(feature = "mister-linux-update", test))]
+impl LinuxChecks {
+    pub fn memory_ok(&self) -> bool {
+        self.memory
+            .is_some_and(|m| m >= update::linux::MEMORY_NEEDED)
+    }
+
+    pub fn space_ok(&self) -> bool {
+        self.free.is_some_and(|f| f >= self.needed)
+    }
+
+    /// Every check passed: the install is offered.
+    pub fn ok(&self) -> bool {
+        self.memory_ok() && self.space_ok() && self.boot_disk.is_ok()
+    }
+}
+
+/// What a finished Linux update hands back (on the GUI thread).
+#[cfg(any(feature = "mister-linux-update", test))]
+pub type LinuxDone = Box<dyn FnOnce(Result<LinuxUpdated, LinuxError>) + Send>;
+
+/// What the screens need from the system (a fake in tests).
+pub trait UpdatesBackend: Send + Sync {
+    fn overview(&self) -> Overview;
+    /// Starts a check or an update; `done` runs on the GUI thread.
+    fn start(&self, job: Job, done: JobDone) -> Result<(), String>;
+    /// Asks the running job (or Linux update) to stop.
+    fn cancel(&self);
+    /// Restarts the system through init.
+    fn restart(&self) -> Result<(), String>;
+    /// Checks the Linux update's preconditions (background).
+    #[cfg(any(feature = "mister-linux-update", test))]
+    fn linux_checks(&self, release: &Release) -> LinuxChecks;
+    /// Starts the Linux update; `done` runs on the GUI thread.
+    #[cfg(any(feature = "mister-linux-update", test))]
+    fn linux_start(&self, release: Release, done: LinuxDone) -> Result<(), String>;
+}
+
+/// The real system.
+#[derive(Default)]
+pub struct SystemUpdates {
+    task: Mutex<Option<UpdateTask>>,
+    #[cfg(any(feature = "mister-linux-update", test))]
+    linux_cancel: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl UpdatesBackend for SystemUpdates {
+    fn overview(&self) -> Overview {
+        let setup = Setup::system();
+        let base = setup.roots.media_fat.to_string_lossy().into_owned();
+        Overview {
+            linux_version: check::current_linux_version(&setup.roots.root)
+                .trim()
+                .to_owned(),
+            databases: config::read(&setup.ini, &base)
+                .map(|c| {
+                    c.databases
+                        .into_iter()
+                        .map(|d| {
+                            let description = d.description.unwrap_or_default();
+                            (d.id, description)
+                        })
+                        .collect()
+                })
+                .map_err(|e| e.to_string()),
+            reboot_pending: update::reboot_pending(),
+        }
+    }
+
+    fn start(&self, job: Job, done: JobDone) -> Result<(), String> {
+        let mut task = self.task.lock().unwrap_or_else(PoisonError::into_inner);
+        // the previous task has ended: join it
+        drop(task.take());
+        let on_done: update::DoneCallback =
+            Box::new(move |r: &TaskResult| done(Outcome::from_task(r)));
+        *task = Some(
+            UpdateTask::spawn(
+                job,
+                Setup::system(),
+                Some(window::ui_thread()),
+                Some(on_done),
+            )
+            .map_err(|e| e.to_string())?,
+        );
+        Ok(())
+    }
+
+    fn cancel(&self) {
+        if let Some(task) = self
+            .task
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            task.cancel();
+        }
+        #[cfg(any(feature = "mister-linux-update", test))]
+        self.linux_cancel
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    fn restart(&self) -> Result<(), String> {
+        update::reboot_via_init().map_err(|e| e.to_string())
+    }
+
+    #[cfg(any(feature = "mister-linux-update", test))]
+    fn linux_checks(&self, release: &Release) -> LinuxChecks {
+        use update::linux::{self, LinuxSetup, RealSystem, System};
+        let setup = LinuxSetup::system();
+        let meminfo = std::fs::read_to_string(&setup.meminfo).unwrap_or_default();
+        LinuxChecks {
+            current: check::current_linux_version(&setup.root).trim().to_owned(),
+            memory: linux::mem_available(&meminfo),
+            free: RealSystem.available_space(&setup.media_fat),
+            needed: release.size + release.size * linux::UNPACKED_ESTIMATE + linux::SPACE_MARGIN,
+            boot_disk: linux::check_boot_disk(&setup, &RealSystem, 0).map(drop),
+        }
+    }
+
+    #[cfg(any(feature = "mister-linux-update", test))]
+    fn linux_start(&self, release: Release, done: LinuxDone) -> Result<(), String> {
+        #[cfg(feature = "mister-linux-update")]
+        {
+            use std::sync::atomic::Ordering;
+            use update::linux::{self, LinuxSetup, RealSystem, SevenZip};
+            let cancel = self.linux_cancel.clone();
+            cancel.store(false, Ordering::Relaxed);
+            let ui = window::ui_thread();
+            let card = update::CardProgress(ui.create_async_notification(true));
+            std::thread::Builder::new()
+                .name("misterstation-linux".into())
+                .stack_size(update::STACK_SIZE)
+                .spawn(move || {
+                    let setup = Setup::system();
+                    let base = setup.roots.media_fat.to_string_lossy().into_owned();
+                    let result = config::read(&setup.ini, &base)
+                        .map_err(|e| LinuxError::Failed(e.to_string()))
+                        .and_then(|c| {
+                            update::fetch::NetFetcher::new(c.downloader_timeout, &c.http_proxy)
+                                .map_err(|e| LinuxError::Failed(e.to_string()))
+                        })
+                        .and_then(|fetcher| {
+                            linux::update(
+                                &LinuxSetup::system(),
+                                &release,
+                                &fetcher,
+                                &SevenZip,
+                                &RealSystem,
+                                &card,
+                                &cancel,
+                            )
+                        });
+                    drop(card);
+                    ui.post(move || done(result));
+                })
+                .map(drop)
+                .map_err(|e| e.to_string())
+        }
+        #[cfg(not(feature = "mister-linux-update"))]
+        {
+            let _ = (release, done);
+            Err("this build has no Linux update".to_owned())
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// State kept across openings while a job runs
+// ---------------------------------------------------------------------
+
+/// What runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Running {
+    Check,
+    Update,
+    Linux,
+}
+
+struct State {
+    backend: Arc<dyn UpdatesBackend>,
+    running: Option<Running>,
+    check: Option<Result<CheckReport, String>>,
+    /// The Linux release the last update offered.
+    #[cfg(any(feature = "mister-linux-update", test))]
+    release: Option<Release>,
+    screen: Option<Loaded<Overview>>,
+}
+
+thread_local! {
+    static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+}
+
+fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
+    STATE.with(|s| s.borrow_mut().as_mut().map(f))
+}
+
+/// What runs now.
+pub fn running() -> Option<Running> {
+    with_state(|s| s.running).flatten()
+}
+
+/// Opens UPDATES (SYSTEM SETTINGS).
+pub fn open() {
+    open_with("UPDATES", Arc::new(SystemUpdates::default()));
+}
+
+/// Opens UPDATES & DOWNLOADS (main menu).
+pub fn open_downloads() {
+    open_with("UPDATES & DOWNLOADS", Arc::new(SystemUpdates::default()));
+}
+
+/// Opens the update screen titled `title` on `backend` (the running job's
+/// backend when a job runs).
+pub fn open_with(title: &str, backend: Arc<dyn UpdatesBackend>) {
+    let backend = STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        match s.as_mut() {
+            Some(state) if state.running.is_some() => state.backend.clone(),
+            Some(state) => {
+                state.backend = backend.clone();
+                backend
+            }
+            None => {
+                *s = Some(State {
+                    backend: backend.clone(),
+                    running: None,
+                    check: None,
+                    #[cfg(any(feature = "mister-linux-update", test))]
+                    release: None,
+                    screen: None,
+                });
+                backend
+            }
+        }
+    });
+    let load = backend.clone();
+    let screen = Loaded::open(
+        title,
+        move || load.overview(),
+        move |s, overview, screen| build(s, &backend, overview, screen),
+    );
+    with_state(|s| s.screen = Some(screen));
+}
+
+/// What a database's last check says.
+pub fn db_state_text(state: &DbState) -> String {
+    match state {
+        DbState::UpToDate => "UP TO DATE".to_owned(),
+        DbState::UpdateAvailable { changed_files } => format!("{changed_files} FILES TO UPDATE"),
+        DbState::Failed(e) => format!("FAILED: {}", to_upper(e)),
+    }
+}
+
+fn build(
+    s: &mut GuiSettings,
+    backend: &Arc<dyn UpdatesBackend>,
+    overview: Overview,
+    screen: &Loaded<Overview>,
+) {
+    let running = running();
+    let check = with_state(|s| s.check.clone()).flatten();
+
+    s.add_group("MISTER UPDATES");
+    system_screen::add_info(s, "LINUX VERSION", "", &overview.linux_version);
+    if overview.reboot_pending {
+        let backend = backend.clone();
+        system_screen::add_action(
+            s,
+            "RESTART MISTER",
+            "TO FINISH THE UPDATE OF MAIN_MISTER",
+            "",
+            move || offer_restart(&backend, false),
+        );
+    }
+    match running {
+        Some(job) => {
+            let what = match job {
+                Running::Check => "CHECKING FOR UPDATES...",
+                Running::Update => "UPDATING...",
+                Running::Linux => "UPDATING LINUX...",
+            };
+            system_screen::add_info(s, what, "", "");
+            let backend = backend.clone();
+            system_screen::add_action(s, "CANCEL", "", "", move || backend.cancel());
+        }
+        None => {
+            let summary = match &check {
+                None => String::new(),
+                Some(Ok(r)) => match r.status() {
+                    "UPDATE_AVAILABLE" => "UPDATES AVAILABLE".to_owned(),
+                    "FAILED" => "SOME DATABASES COULD NOT BE CHECKED".to_owned(),
+                    _ => "UP TO DATE".to_owned(),
+                },
+                Some(Err(e)) => format!("FAILED: {}", to_upper(e)),
+            };
+            {
+                let backend = backend.clone();
+                let screen = screen.clone();
+                system_screen::add_action(s, "CHECK FOR UPDATES", &summary, "", move || {
+                    start(&backend, &screen, Job::Check);
+                });
+            }
+            let backend2 = backend.clone();
+            let screen = screen.clone();
+            system_screen::add_action(
+                s,
+                "START UPDATE",
+                "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI",
+                "",
+                move || start(&backend2, &screen, Job::Update),
+            );
+        }
+    }
+    if let Some(Ok(report)) = &check {
+        if let Some((current, available)) = &report.linux {
+            linux_rows(s, backend, current, available, running.is_none());
+        }
+    } else {
+        linux_rows(s, backend, &overview.linux_version, "", running.is_none());
+    }
+
+    s.add_group("DATABASES");
+    match &overview.databases {
+        Ok(dbs) => {
+            for (id, description) in dbs {
+                let state = check
+                    .as_ref()
+                    .and_then(|c| c.as_ref().ok())
+                    .and_then(|r| r.dbs.iter().find(|(d, _)| d == id))
+                    .map(|(_, st)| db_state_text(st))
+                    .unwrap_or_default();
+                system_screen::add_info(s, &to_upper(id), &to_upper(description), &state);
+            }
+        }
+        Err(e) => system_screen::add_info(s, "DOWNLOADER.INI", &to_upper(e), ""),
+    }
+}
+
+/// The LINUX UPDATE entry: the release the last update offered, or what
+/// the last check found (an update must run first: it brings the
+/// release's description).
+#[cfg(any(feature = "mister-linux-update", test))]
+fn linux_rows(
+    s: &mut GuiSettings,
+    backend: &Arc<dyn UpdatesBackend>,
+    current: &str,
+    available: &str,
+    idle: bool,
+) {
+    let release = with_state(|s| s.release.clone()).flatten();
+    match release {
+        Some(release) if idle => {
+            let description = format!("{current} TO {}", release.version);
+            let backend = backend.clone();
+            s.add_with_description(
+                "LINUX UPDATE",
+                &description,
+                Some(crate::core::components::menu_component::make_arrow()),
+                Some(std::rc::Rc::new(move || {
+                    open_linux(&backend, release.clone());
+                })),
+                false,
+                false,
+            );
+        }
+        Some(_) => {}
+        None if !available.is_empty() => system_screen::add_info(
+            s,
+            "LINUX UPDATE",
+            &format!("{available} AVAILABLE, OFFERED AFTER START UPDATE"),
+            "",
+        ),
+        None => {}
+    }
+}
+
+#[cfg(not(any(feature = "mister-linux-update", test)))]
+fn linux_rows(
+    s: &mut GuiSettings,
+    _backend: &Arc<dyn UpdatesBackend>,
+    _current: &str,
+    available: &str,
+    _idle: bool,
+) {
+    if !available.is_empty() {
+        system_screen::add_info(
+            s,
+            "LINUX UPDATE",
+            &format!("{available} AVAILABLE, NOT IN THIS BUILD"),
+            "",
+        );
+    }
+}
+
+/// Starts a check or an update.
+fn start(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Overview>, job: Job) {
+    if running().is_some() {
+        return;
+    }
+    let done: JobDone = Box::new(finished);
+    match backend.start(job, done) {
+        Ok(()) => {
+            with_state(|s| {
+                s.running = Some(match job {
+                    Job::Check => Running::Check,
+                    Job::Update => Running::Update,
+                })
+            });
+            if job == Job::Update {
+                system_screen::toast("UPDATE STARTED");
+            }
+            screen.refresh();
+        }
+        Err(e) => system_screen::message(&format!("COULD NOT START:\n{e}")),
+    }
+}
+
+/// A check or an update ended (GUI thread).
+fn finished(outcome: Outcome) {
+    let Some(backend) = with_state(|s| {
+        s.running = None;
+        s.backend.clone()
+    }) else {
+        return;
+    };
+    // the reload (under the busy popup) first, so that the messages below
+    // stay on top; it builds once the state below is set
+    refresh_screen();
+    match outcome {
+        Outcome::Check(result) => {
+            match &result {
+                Ok(r) if r.status() == "UPDATE_AVAILABLE" => {
+                    system_screen::toast("UPDATES AVAILABLE");
+                }
+                Ok(r) if r.status() == "UP_TO_DATE" && r.linux.is_none() => {
+                    system_screen::toast("MISTER IS UP TO DATE");
+                }
+                Ok(_) => {}
+                Err(e) => system_screen::message(&format!(
+                    "COULD NOT CHECK FOR UPDATES:\n{}",
+                    to_upper(e)
+                )),
+            }
+            with_state(|s| s.check = Some(result));
+        }
+        Outcome::Update(Err(e)) => {
+            system_screen::message(&format!("THE UPDATE FAILED:\n{}", to_upper(&e)));
+        }
+        Outcome::Update(Ok(outcome)) => update_done(&backend, &outcome),
+    }
+}
+
+/// Reloads the screen if it is open.
+fn refresh_screen() {
+    let screen = with_state(|s| s.screen.clone()).flatten();
+    if let Some(screen) = screen {
+        if screen.gui().is_some() {
+            screen.refresh();
+        }
+    }
+}
+
+/// What an update did, and what follows.
+fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
+    let report = &outcome.report;
+    // a new check is needed to know what is left
+    with_state(|s| s.check = None);
+    if report.cancelled {
+        system_screen::toast("UPDATE CANCELLED");
+    } else if report.failed_dbs.is_empty() && report.failed_files.is_empty() {
+        system_screen::toast(&format!(
+            "UPDATE DONE: {} FILES INSTALLED, {} REMOVED",
+            report.installed_files.len(),
+            report.removed_files.len()
+        ));
+    } else {
+        let mut lines: Vec<String> = report
+            .failed_dbs
+            .iter()
+            .map(|d| format!("DATABASE {}", to_upper(d)))
+            .collect();
+        lines.extend(report.failed_files.iter().take(5).cloned());
+        if report.failed_files.len() > 5 {
+            lines.push(format!("AND {} MORE FILES", report.failed_files.len() - 5));
+        }
+        system_screen::message(&format!(
+            "THE UPDATE COULD NOT INSTALL EVERYTHING:\n{}",
+            lines.join("\n")
+        ));
+    }
+
+    #[cfg(any(feature = "mister-linux-update", test))]
+    {
+        let release = linux_release(outcome);
+        with_state(|s| s.release.clone_from(&release));
+        if let Some(release) = release {
+            let backend = backend.clone();
+            let current = outcome
+                .linux
+                .as_ref()
+                .map_or("", |(c, _)| c.as_str())
+                .trim()
+                .to_owned();
+            system_screen::confirm(
+                &format!(
+                    "LINUX {} IS AVAILABLE (INSTALLED: {current}).\nSEE THE LINUX UPDATE?",
+                    release.version
+                ),
+                "YES",
+                "NO",
+                move || open_linux(&backend, release.clone()),
+            );
+            return;
+        }
+    }
+    if outcome.reboot != RebootAdvice::None || report.needs_reboot {
+        offer_restart(backend, true);
+    }
+}
+
+/// The release offered by an update: the `linux` entry of the database
+/// whose version the updater picked (`UpdateOutcome::linux`).
+#[cfg(any(feature = "mister-linux-update", test))]
+pub fn linux_release(outcome: &UpdateOutcome) -> Option<Release> {
+    let (_, version) = outcome.linux.as_ref()?;
+    outcome
+        .report
+        .installed_dbs
+        .iter()
+        .filter_map(|d| d.linux.as_ref())
+        .filter_map(Release::from_json)
+        .find(|r| &r.version == version)
+}
+
+/// Asks to restart now (`after_update`: right after the update that needs
+/// it).
+fn offer_restart(backend: &Arc<dyn UpdatesBackend>, after_update: bool) {
+    let text = if after_update {
+        "MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\nRESTART NOW?"
+    } else {
+        "RESTART MISTER NOW?"
+    };
+    let backend = backend.clone();
+    system_screen::confirm(text, "RESTART", "LATER", move || {
+        let backend = backend.clone();
+        system_screen::busy(
+            "RESTARTING...",
+            move || backend.restart(),
+            |r| {
+                if let Err(e) = r {
+                    system_screen::message(&format!("COULD NOT RESTART:\n{e}"));
+                }
+            },
+        );
+    });
+}
+
+// ---------------------------------------------------------------------
+// LINUX UPDATE
+// ---------------------------------------------------------------------
+
+#[cfg(any(feature = "mister-linux-update", test))]
+fn mib(bytes: u64) -> u64 {
+    bytes >> 20
+}
+
+/// Opens LINUX UPDATE for `release`.
+#[cfg(any(feature = "mister-linux-update", test))]
+fn open_linux(backend: &Arc<dyn UpdatesBackend>, release: Release) {
+    let load = backend.clone();
+    let backend = backend.clone();
+    let r = release.clone();
+    Loaded::open(
+        "LINUX UPDATE",
+        move || load.linux_checks(&r),
+        move |s, checks, _| build_linux(s, &backend, &release, &checks),
+    );
+}
+
+#[cfg(any(feature = "mister-linux-update", test))]
+fn build_linux(
+    s: &mut GuiSettings,
+    backend: &Arc<dyn UpdatesBackend>,
+    release: &Release,
+    checks: &LinuxChecks,
+) {
+    use update::linux::MEMORY_NEEDED;
+    let ok = |b: bool| if b { "OK" } else { "NOT MET" };
+
+    system_screen::add_info(s, "INSTALLED", "", &checks.current);
+    system_screen::add_info(s, "NEW VERSION", "", &release.version);
+
+    s.add_group("SAFEGUARDS");
+    let memory = checks.memory.map_or_else(
+        || "AVAILABLE MEMORY UNKNOWN".to_owned(),
+        |m| format!("{} MB AVAILABLE", mib(m)),
+    );
+    system_screen::add_info(
+        s,
+        "MEMORY",
+        &format!("{memory}, {} MB NEEDED", mib(MEMORY_NEEDED)),
+        ok(checks.memory_ok()),
+    );
+    let free = checks.free.map_or_else(
+        || "FREE SPACE UNKNOWN".to_owned(),
+        |f| format!("{} MB FREE", mib(f)),
+    );
+    system_screen::add_info(
+        s,
+        "FREE SPACE",
+        &format!("{free}, {} MB NEEDED", mib(checks.needed)),
+        ok(checks.space_ok()),
+    );
+    let disk = match &checks.boot_disk {
+        Ok(()) => "SD CARD LAYOUT AND BOOTLOADER PARTITION CHECKED".to_owned(),
+        Err(e) => to_upper(e),
+    };
+    system_screen::add_info(s, "BOOT DISK", &disk, ok(checks.boot_disk.is_ok()));
+    for (label, description) in [
+        (
+            "DOWNLOAD",
+            "MD5 AND SIZE CHECKED, EVERY FILE VERIFIED BEFORE ANYTHING IS REPLACED",
+        ),
+        (
+            "PREVIOUS SYSTEM",
+            "KEPT AS LINUX.IMG.PREV AND ZIMAGE_DTB.PREV",
+        ),
+        ("BOOTLOADER", "WRITTEN, THEN READ BACK AND COMPARED"),
+        (
+            "SETTINGS",
+            "NETWORK FILES CARRIED OVER; ROOT PASSWORD, SSH, FTP AND NTP RE-APPLIED",
+        ),
+        ("RESTART", "A CLEAN RESTART THROUGH INIT"),
+    ] {
+        system_screen::add_info(s, label, description, "");
+    }
+
+    s.add_group("INSTALL");
+    if checks.ok() {
+        let backend = backend.clone();
+        let release = release.clone();
+        system_screen::add_action(
+            s,
+            &format!("INSTALL LINUX {}", release.version),
+            "",
+            "",
+            move || confirm_linux(&backend, &release),
+        );
+    } else {
+        system_screen::add_info(s, "CANNOT INSTALL", "A SAFEGUARD ABOVE IS NOT MET", "");
+    }
+}
+
+/// The final, explicit confirmation.
+#[cfg(any(feature = "mister-linux-update", test))]
+fn confirm_linux(backend: &Arc<dyn UpdatesBackend>, release: &Release) {
+    let backend = backend.clone();
+    let release = release.clone();
+    system_screen::confirm(
+        &format!(
+            "THE LINUX SYSTEM WILL BE REPLACED AND THE BOOTLOADER REWRITTEN. KEEP MISTER \
+             POWERED UNTIL IT RESTARTS. A BACKUP OF THE SD CARD IS RECOMMENDED.\n\
+             INSTALL LINUX {} NOW?",
+            release.version
+        ),
+        "INSTALL",
+        "NO",
+        move || start_linux(&backend, release.clone()),
+    );
+}
+
+#[cfg(any(feature = "mister-linux-update", test))]
+fn start_linux(backend: &Arc<dyn UpdatesBackend>, release: Release) {
+    if running().is_some() {
+        system_screen::message("AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED.");
+        return;
+    }
+    match backend.linux_start(release, Box::new(linux_finished)) {
+        Ok(()) => {
+            with_state(|s| s.running = Some(Running::Linux));
+            // back to the update screen, which shows the update running
+            if let Some(top) = window::peek_gui_id() {
+                if crate::app::guis::mister::system_screen::is_titled(top, "LINUX UPDATE") {
+                    crate::app::guis::gui_settings::delete_gui(top);
+                }
+            }
+            refresh_screen();
+        }
+        Err(e) => system_screen::message(&format!("COULD NOT START:\n{e}")),
+    }
+}
+
+/// The Linux update ended (GUI thread).
+#[cfg(any(feature = "mister-linux-update", test))]
+fn linux_finished(result: Result<LinuxUpdated, LinuxError>) {
+    let Some(backend) = with_state(|s| {
+        s.running = None;
+        s.backend.clone()
+    }) else {
+        return;
+    };
+    // the reload (under the busy popup) first, so that the messages below
+    // stay on top; it builds once the state below is set
+    refresh_screen();
+    match result {
+        Ok(updated) => {
+            with_state(|s| s.release = None);
+            let backend = backend.clone();
+            system_screen::confirm(
+                &format!(
+                    "LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\nRESTART NOW?",
+                    updated.version
+                ),
+                "RESTART",
+                "LATER",
+                move || {
+                    let backend = backend.clone();
+                    system_screen::busy(
+                        "RESTARTING...",
+                        move || backend.restart(),
+                        |r| {
+                            if let Err(e) = r {
+                                system_screen::message(&format!("COULD NOT RESTART:\n{e}"));
+                            }
+                        },
+                    );
+                },
+            );
+        }
+        Err(LinuxError::UpToDate) => system_screen::toast("LINUX IS UP TO DATE"),
+        Err(LinuxError::Cancelled) => system_screen::toast("LINUX UPDATE CANCELLED"),
+        Err(e @ (LinuxError::Refused(_) | LinuxError::Failed(_))) => {
+            system_screen::message(&format!(
+                "LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n{}",
+                to_upper(&e.to_string())
+            ))
+        }
+        Err(e) => system_screen::message(&to_upper(&e.to_string())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::guis::gui_settings::test_util::Env;
+    use crate::app::guis::mister::system_screen::test_util::*;
+    use crate::app::mister::system::update::importer::{InstalledDb, Report};
+
+    #[derive(Default)]
+    struct FakeUpdates {
+        jobs: Mutex<Vec<Job>>,
+        done: Mutex<Option<JobDone>>,
+        linux_done: Mutex<Option<LinuxDone>>,
+        calls: Mutex<Vec<String>>,
+        checks_ok: Mutex<bool>,
+        reboot_pending: Mutex<bool>,
+    }
+
+    impl FakeUpdates {
+        fn finish(&self, outcome: Outcome) {
+            let done = self.done.lock().unwrap().take().unwrap();
+            done(outcome);
+            window::flush_deferred();
+        }
+    }
+
+    impl UpdatesBackend for FakeUpdates {
+        fn overview(&self) -> Overview {
+            Overview {
+                linux_version: "260912".into(),
+                databases: Ok(vec![
+                    ("distribution_mister".into(), "MiSTer Distribution".into()),
+                    ("jtcores".into(), String::new()),
+                ]),
+                reboot_pending: *self.reboot_pending.lock().unwrap(),
+            }
+        }
+        fn start(&self, job: Job, done: JobDone) -> Result<(), String> {
+            self.jobs.lock().unwrap().push(job);
+            *self.done.lock().unwrap() = Some(done);
+            Ok(())
+        }
+        fn cancel(&self) {
+            self.calls.lock().unwrap().push("cancel".into());
+        }
+        fn restart(&self) -> Result<(), String> {
+            self.calls.lock().unwrap().push("restart".into());
+            Ok(())
+        }
+        fn linux_checks(&self, release: &Release) -> LinuxChecks {
+            let ok = *self.checks_ok.lock().unwrap();
+            LinuxChecks {
+                current: "260912".into(),
+                memory: Some(if ok { 300 << 20 } else { 40 << 20 }),
+                free: Some(4 << 30),
+                needed: release.size * 5 + (64 << 20),
+                boot_disk: Ok(()),
+            }
+        }
+        fn linux_start(&self, release: Release, done: LinuxDone) -> Result<(), String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("linux {}", release.version));
+            *self.linux_done.lock().unwrap() = Some(done);
+            Ok(())
+        }
+    }
+
+    fn reset() {
+        STATE.with(|s| *s.borrow_mut() = None);
+    }
+
+    fn report(linux: bool) -> UpdateOutcome {
+        let db = InstalledDb {
+            db_id: "distribution_mister".into(),
+            linux: linux.then(|| {
+                crate::app::mister::system::update::json::parse(
+                    br#"{"url":"https://x/linux.7z","hash":"abc","size":126000000,"version":"MiSTer_linux_261001"}"#,
+                )
+                .unwrap()
+            }),
+        };
+        UpdateOutcome {
+            report: Report {
+                installed_files: vec!["MiSTer".into(), "_Console/NES.rbf".into()],
+                needs_reboot: true,
+                installed_dbs: vec![db],
+                ..Report::default()
+            },
+            reboot: RebootAdvice::Reboot { linux: false },
+            linux: linux.then(|| ("260912".to_owned(), "261001".to_owned())),
+        }
+    }
+
+    #[test]
+    fn check_shows_each_database() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        open_with("UPDATES", f.clone());
+        let gui = wait_for_menu("UPDATES");
+        assert_eq!(
+            labels(&gui),
+            [
+                "LINUX VERSION",
+                "CHECK FOR UPDATES",
+                "START UPDATE",
+                "DISTRIBUTION_MISTER",
+                "JTCORES"
+            ]
+        );
+        select(&env, &gui, "CHECK FOR UPDATES");
+        pump_until(|| labels(&gui).contains(&"CHECKING FOR UPDATES...".to_owned()));
+        assert_eq!(*f.jobs.lock().unwrap(), [Job::Check]);
+        f.finish(Outcome::Check(Ok(CheckReport {
+            dbs: vec![
+                (
+                    "distribution_mister".into(),
+                    DbState::UpdateAvailable { changed_files: 3 },
+                ),
+                ("jtcores".into(), DbState::UpToDate),
+            ],
+            linux: Some(("260912".into(), "261001".into())),
+        })));
+        pump_until(|| labels(&gui).contains(&"CHECK FOR UPDATES".to_owned()));
+        assert_eq!(row(&gui, "CHECK FOR UPDATES")[1], "UPDATES AVAILABLE");
+        assert_eq!(value(&gui, "DISTRIBUTION_MISTER"), "3 FILES TO UPDATE");
+        assert_eq!(value(&gui, "JTCORES"), "UP TO DATE");
+        assert_eq!(
+            row(&gui, "LINUX UPDATE")[1],
+            "261001 AVAILABLE, OFFERED AFTER START UPDATE"
+        );
+        reset();
+    }
+
+    #[test]
+    fn an_update_of_main_asks_to_restart() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        open_with("UPDATES & DOWNLOADS", f.clone());
+        let gui = wait_for_menu("UPDATES & DOWNLOADS");
+        select(&env, &gui, "START UPDATE");
+        pump_until(|| labels(&gui).contains(&"UPDATING...".to_owned()));
+        // closing the menu leaves the update running; reopening shows it
+        back(&env);
+        open_with("UPDATES & DOWNLOADS", f.clone());
+        let gui = wait_for_menu("UPDATES & DOWNLOADS");
+        assert!(labels(&gui).contains(&"UPDATING...".to_owned()));
+        select(&env, &gui, "CANCEL");
+        assert_eq!(*f.calls.lock().unwrap(), ["cancel"]);
+
+        *f.reboot_pending.lock().unwrap() = true;
+        f.finish(Outcome::Update(Ok(Box::new(report(false)))));
+        assert!(top_message().unwrap().contains("MUST RESTART"));
+        press_button("LATER");
+        pump_until(|| labels(&gui).contains(&"RESTART MISTER".to_owned()));
+        select(&env, &gui, "RESTART MISTER");
+        press_button("RESTART");
+        pump_until(|| f.calls.lock().unwrap().len() == 2);
+        assert_eq!(f.calls.lock().unwrap()[1], "restart");
+        reset();
+    }
+
+    #[test]
+    fn the_linux_update_shows_its_safeguards_and_asks_last() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        open_with("UPDATES", f.clone());
+        let gui = wait_for_menu("UPDATES");
+        select(&env, &gui, "START UPDATE");
+        f.finish(Outcome::Update(Ok(Box::new(report(true)))));
+        assert!(top_message().unwrap().contains("LINUX 261001 IS AVAILABLE"));
+
+        // a safeguard not met: no install
+        press_button("YES");
+        let linux = wait_for_menu("LINUX UPDATE");
+        assert_eq!(value(&linux, "MEMORY"), "NOT MET");
+        assert_eq!(row(&linux, "MEMORY")[1], "40 MB AVAILABLE, 80 MB NEEDED");
+        assert!(labels(&linux).contains(&"CANNOT INSTALL".to_owned()));
+        back(&env);
+
+        // every safeguard met: the install, after the final confirmation
+        *f.checks_ok.lock().unwrap() = true;
+        // the reload the update's end started finishes first
+        wait_for_menu("UPDATES");
+        select(&env, &gui, "LINUX UPDATE");
+        let linux = wait_for_menu("LINUX UPDATE");
+        assert_eq!(
+            labels(&linux),
+            [
+                "INSTALLED",
+                "NEW VERSION",
+                "MEMORY",
+                "FREE SPACE",
+                "BOOT DISK",
+                "DOWNLOAD",
+                "PREVIOUS SYSTEM",
+                "BOOTLOADER",
+                "SETTINGS",
+                "RESTART",
+                "INSTALL LINUX 261001",
+            ]
+        );
+        select(&env, &linux, "INSTALL LINUX 261001");
+        assert!(top_message().unwrap().contains("INSTALL LINUX 261001 NOW?"));
+        press_button("NO");
+        assert!(f.calls.lock().unwrap().is_empty());
+        select(&env, &linux, "INSTALL LINUX 261001");
+        press_button("INSTALL");
+        assert_eq!(*f.calls.lock().unwrap(), ["linux 261001"]);
+        assert_eq!(running(), Some(Running::Linux));
+        pump_until(|| labels(&gui).contains(&"UPDATING LINUX...".to_owned()));
+
+        let done = f.linux_done.lock().unwrap().take().unwrap();
+        done(Ok(LinuxUpdated {
+            previous: "260912".into(),
+            version: "261001".into(),
+            uboot_written: true,
+        }));
+        window::flush_deferred();
+        assert!(top_message().unwrap().contains("MUST RESTART"));
+        press_button("RESTART");
+        pump_until(|| f.calls.lock().unwrap().len() == 2);
+        reset();
+    }
+
+    #[test]
+    fn the_release_is_the_offered_version() {
+        let outcome = report(true);
+        let release = linux_release(&outcome).unwrap();
+        assert_eq!(release.version, "261001");
+        assert_eq!(release.size, 126_000_000);
+        assert!(linux_release(&report(false)).is_none());
+    }
+}
