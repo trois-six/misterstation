@@ -774,10 +774,12 @@ impl ScreenSaver for SystemScreenSaver {
 
     /// `renderScreenSaver()`.
     fn render_screen_saver(&mut self) {
-        let screensaver_behavior = settings::get_string("ScreenSaverBehavior");
-        if self.video_screensaver.is_some()
-            && (screensaver_behavior == "random video" || screensaver_behavior == "slideshow")
-        {
+        // MiSTerStation: read without the copy ES makes on every frame
+        let (random_video, slideshow, dim) =
+            settings::get_string_with("ScreenSaverBehavior", |b| {
+                (b == "random video", b == "slideshow", b == "dim")
+            });
+        if self.video_screensaver.is_some() && (random_video || slideshow) {
             Self::set_background();
 
             // Only render the video if the state requires it
@@ -793,23 +795,24 @@ impl ScreenSaver for SystemScreenSaver {
                 // Batocera's game info, decoration and clock
                 let opacity = 255 - (self.opacity * 255.0) as u8;
                 if let Some(overlay) = &mut self.overlay {
-                    let show_info = settings::get_string("ScreenSaverGameInfo") != "never"
-                        && !uses_omx_player()
-                        && overlay.fade() != 0.0;
+                    let show_info =
+                        settings::get_string_with("ScreenSaverGameInfo", |v| v != "never")
+                            && !uses_omx_player()
+                            && overlay.fade() != 0.0;
                     let info = show_info.then(|| (f32::from(opacity) * overlay.fade()) as u8);
                     overlay.render(opacity, info);
                 }
             }
 
             // Check if slideshow then loop background music
-            if screensaver_behavior == "slideshow" {
+            if slideshow {
                 if let Some(audio) = &self.background_audio {
                     if !audio.is_playing() {
                         audio.play();
                     }
                 }
             }
-        } else if self.image_screensaver.is_some() && screensaver_behavior == "slideshow" {
+        } else if self.image_screensaver.is_some() && slideshow {
             Self::set_background();
 
             // Only render the image if the state requires it
@@ -841,11 +844,7 @@ impl ScreenSaver for SystemScreenSaver {
         } else if self.state != State::Inactive {
             renderer::set_matrix(&Transform::IDENTITY);
             // `unsigned char color`: 0xA0 or 0xFF, black with that alpha
-            let color: u32 = if screensaver_behavior == "dim" {
-                0x000000A0
-            } else {
-                0x000000FF
-            };
+            let color: u32 = if dim { 0x000000A0 } else { 0x000000FF };
             renderer::draw_rect(
                 0.0,
                 0.0,
