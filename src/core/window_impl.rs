@@ -541,6 +541,9 @@ pub(super) fn render() {
         reset_menu_background_shader();
     }
 
+    // Batocera: the Sinden border of a light gun (nothing without one)
+    let _margin = crate::core::gun_manager::render_borders(with(|w| w.render_screen_saver));
+
     if !with(|w| w.rendered_help_prompts) {
         help().borrow_mut().render(&transform);
     }
@@ -578,6 +581,10 @@ pub(super) fn render() {
     if let Some(info_popup) = with(|w| w.info_popup.clone()) {
         info_popup.borrow_mut().render(&transform);
     }
+
+    // Batocera: the gun calibration screen and crosshairs (nothing without
+    // a gun)
+    crate::core::gun_manager::render_overlays(&transform, with(|w| w.render_screen_saver));
 
     let time_since_last_input = with(|w| w.time_since_last_input);
     if time_since_last_input >= screensaver_time && screensaver_time != 0 {
