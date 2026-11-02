@@ -166,9 +166,22 @@ pub fn get_volume() -> i32 {
 }
 
 /// `setVolume`: 0-100 (clamped).
+///
+/// Batocera (P5): a change of the volume read back is reported to the
+/// window's volume box, which Batocera notices by reading the mixer every
+/// 40 ms; here the two reads (alsa-lib's cached values, or the MiSTer
+/// state kept in memory) happen only when the volume is set.
 pub fn set_volume(volume: i32) {
     test_lock::assert_held("volume_control::set_volume");
-    with(|vc| vc.set_volume(volume));
+    let changed = with(|vc| {
+        let before = vc.get_volume();
+        vc.set_volume(volume);
+        let after = vc.get_volume();
+        (before != after).then_some(after)
+    });
+    if let Some(after) = changed {
+        crate::core::components::volume_info_component::notify_volume_changed(after);
+    }
 }
 
 /// The system volume at startup (`originalVolume`; ES never restores it).
