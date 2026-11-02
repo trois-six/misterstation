@@ -256,7 +256,7 @@ impl Element {
     }
 
     /// Copies an element of a parsed document.
-    fn from_dom(node: XmlNode<'_>) -> Self {
+    pub fn from_dom(node: XmlNode<'_>) -> Self {
         let mut element = Element::new(node.name());
         element.attributes = node.attributes().map(Attribute::from_dom).collect();
         element.children = node.children().map(Node::from_dom).collect();
@@ -608,6 +608,184 @@ fn node_output(out: &mut String, node: &Node, depth: usize, indent_flags: &mut u
     *indent_flags = INDENT_NEWLINE | INDENT_INDENT;
 }
 
+/// Writes a document as it is built, element by element, giving the bytes
+/// [`Document::save`] gives for the same document, without building it:
+/// no tree, no string per name and value (`es_settings.cfg`), and parsed
+/// nodes are written from the parsed document ([`Writer::dom_node`])
+/// instead of being copied into a [`Document`] first (`gamelist.xml`).
+/// The state machine is [`node_output`]'s, run as the nodes come; tests
+/// check the two agree.
+///
+/// ```
+/// use misterstation::core::utils::xml_writer::{Document, Writer};
+///
+/// let mut w = Writer::new();
+/// w.start_element("gameList");
+/// w.start_element("game").attribute("id", "1");
+/// w.start_element("name").text("A & B");
+/// w.end_element();
+/// w.end_element();
+/// w.end_element();
+///
+/// let mut doc = Document::new();
+/// let game = doc.append_child("gameList").append_child("game");
+/// game.append_attribute("id", "1").append_child("name").set_text("A & B");
+/// assert_eq!(w.finish(), doc.save());
+/// ```
+#[derive(Debug)]
+pub struct Writer {
+    out: String,
+    /// `node_output`'s indentation state.
+    indent_flags: u8,
+    /// The names of the open elements, one after the other in `names`:
+    /// where each starts.
+    open: Vec<usize>,
+    names: String,
+    /// The start tag of the innermost open element is not closed yet
+    /// (`>` once it gets a child, ` />` if it gets none).
+    start_open: bool,
+}
+
+impl Default for Writer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Writer {
+    /// A document without declaration node: `save` writes
+    /// `<?xml version="1.0"?>` first.
+    pub fn new() -> Self {
+        Self::with_capacity(4096)
+    }
+
+    /// [`new`](Self::new), with room for `capacity` bytes.
+    pub fn with_capacity(capacity: usize) -> Self {
+        let mut out = String::with_capacity(capacity);
+        out.push_str("<?xml version=\"1.0\"?>\n");
+        Self {
+            out,
+            indent_flags: INDENT_INDENT,
+            open: Vec::new(),
+            names: String::new(),
+            start_open: false,
+        }
+    }
+
+    /// Closes the start tag of the innermost element, which gets a child.
+    fn child(&mut self) {
+        if self.start_open {
+            self.out.push('>');
+            self.start_open = false;
+        }
+    }
+
+    /// `append_child(name)`: opens an element in the innermost one (or at
+    /// the top level); [`attribute`](Self::attribute) and children follow,
+    /// [`end_element`](Self::end_element) closes it.
+    pub fn start_element(&mut self, name: &str) -> &mut Self {
+        self.child();
+        if self.indent_flags & INDENT_NEWLINE != 0 {
+            self.out.push('\n');
+        }
+        if self.indent_flags & INDENT_INDENT != 0 {
+            push_indent(&mut self.out, self.open.len());
+        }
+        self.indent_flags = INDENT_NEWLINE | INDENT_INDENT;
+
+        let name = c_str(name);
+        self.out.push('<');
+        self.out.push_str(name);
+        self.open.push(self.names.len());
+        self.names.push_str(name);
+        self.start_open = true;
+        self
+    }
+
+    /// `append_attribute(name).set_value(value)` on the element just
+    /// opened (before its children).
+    pub fn attribute(&mut self, name: &str, value: &str) -> &mut Self {
+        debug_assert!(self.start_open, "attribute after a child");
+        self.out.push(' ');
+        self.out.push_str(c_str(name));
+        self.out.push_str("=\"");
+        text_output_escaped(&mut self.out, value, true);
+        self.out.push('"');
+        self
+    }
+
+    /// A text (pcdata) child of the innermost element: `text().set(value)`
+    /// on an element without text.
+    pub fn text(&mut self, value: &str) -> &mut Self {
+        self.child();
+        text_output_escaped(&mut self.out, value, false);
+        self.indent_flags = 0;
+        self
+    }
+
+    /// Closes the innermost element.
+    pub fn end_element(&mut self) {
+        let Some(start) = self.open.pop() else {
+            return;
+        };
+        if self.start_open {
+            self.out.push_str(" />");
+            self.start_open = false;
+            self.names.truncate(start);
+            return;
+        }
+        if self.indent_flags & INDENT_NEWLINE != 0 {
+            self.out.push('\n');
+        }
+        if self.indent_flags & INDENT_INDENT != 0 {
+            push_indent(&mut self.out, self.open.len());
+        }
+        self.out.push_str("</");
+        self.out.push_str(&self.names[start..]);
+        self.out.push('>');
+        self.names.truncate(start);
+        self.indent_flags = INDENT_NEWLINE | INDENT_INDENT;
+    }
+
+    /// Appends a node built separately (and its children).
+    pub fn node(&mut self, node: &Node) {
+        self.child();
+        node_output(&mut self.out, node, self.open.len(), &mut self.indent_flags);
+    }
+
+    /// Appends a node of a parsed document (and its children), as
+    /// [`Document::from_dom`] would copy it.
+    pub fn dom_node(&mut self, node: XmlNode<'_>) {
+        match node.node_type() {
+            XmlNodeType::Pcdata => {
+                self.text(node.value());
+            }
+            XmlNodeType::Element => {
+                self.start_element(node.name());
+                for a in node.attributes() {
+                    self.attribute(a.name(), a.value());
+                }
+                for child in node.children() {
+                    self.dom_node(child);
+                }
+                self.end_element();
+            }
+            _ => self.node(&Node::from_dom(node)),
+        }
+    }
+
+    /// The document (`save`): closes the elements still open.
+    pub fn finish(mut self) -> String {
+        while !self.open.is_empty() {
+            self.end_element();
+        }
+        if self.indent_flags & INDENT_NEWLINE != 0 {
+            self.out.push('\n');
+        }
+        self.out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -787,5 +965,122 @@ mod tests {
         e.set_text("a").set_text("b");
         assert_eq!(e.children.len(), 1);
         assert_eq!(e.text(), "b");
+    }
+
+    /// Writes `element` (built as a tree) through the streaming writer.
+    fn write_element(w: &mut Writer, element: &Element) {
+        w.start_element(&element.name);
+        for a in &element.attributes {
+            w.attribute(&a.name, &a.value);
+        }
+        for child in &element.children {
+            match child {
+                Node::Element(e) => write_element(w, e),
+                Node::Pcdata(s) => {
+                    w.text(s);
+                }
+                other => w.node(other),
+            }
+        }
+        w.end_element();
+    }
+
+    /// The documents of the writer tests: settings-like, gamelist-like,
+    /// empty texts, mixed content, escapes, NULs, other node types.
+    fn sample_documents() -> Vec<Document> {
+        let mut docs = vec![Document::new()];
+        let mut doc = Document::new();
+        for (kind, name, value) in [
+            ("bool", "A", "true"),
+            ("int", "B", "-5"),
+            ("string", "C", "a\"<&>\t\n'"),
+        ] {
+            doc.append_child(kind)
+                .append_attribute("name", name)
+                .append_attribute("value", value);
+        }
+        let map = doc.append_child("map");
+        map.append_attribute("name", "M")
+            .append_attribute("type", "int");
+        map.append_child("int")
+            .append_attribute("name", "x")
+            .append_attribute("value", "1");
+        doc.append_child("map").append_attribute("name", "E");
+        docs.push(doc);
+
+        let mut doc = Document::new();
+        let list = doc.append_child("gameList");
+        for i in 0..3 {
+            let game = list.append_child("game");
+            game.append_attribute("id", i.to_string());
+            game.append_child("path").set_text(format!("./g{i}.nes"));
+            game.append_child("name").set_text("Mario & Luigi <3>\r\n");
+            game.append_child("desc").set_text("");
+            game.append_child("empty");
+            game.append_child("nul\0name").set_text("a\0b");
+        }
+        list.append_node(Node::Cdata("x]]>y".into()));
+        list.append_node(Node::Pcdata("mixed".into()));
+        list.append_child("after")
+            .append_node(Node::Comment("a--b-".into()));
+        let deep = list
+            .append_child("deep")
+            .append_child("er")
+            .append_child("est");
+        deep.append_node(Node::Pi {
+            target: "pi".into(),
+            value: Some("v?>".into()),
+        });
+        deep.append_node(Node::Pcdata("t".into()));
+        deep.append_child("x");
+        doc.append_child("second").set_text("2");
+        docs.push(doc);
+        docs
+    }
+
+    #[test]
+    fn writer_matches_document_save() {
+        for doc in sample_documents() {
+            let mut w = Writer::new();
+            for node in &doc.children {
+                match node {
+                    Node::Element(e) => write_element(&mut w, e),
+                    other => w.node(other),
+                }
+            }
+            assert_eq!(w.finish(), doc.save());
+
+            // whole elements appended as nodes
+            let mut w = Writer::with_capacity(0);
+            for node in &doc.children {
+                w.node(node);
+            }
+            assert_eq!(w.finish(), doc.save());
+        }
+        // elements left open are closed
+        let mut w = Writer::new();
+        w.start_element("a").start_element("b").text("t");
+        let mut doc = Document::new();
+        doc.append_child("a").append_child("b").set_text("t");
+        assert_eq!(w.finish(), doc.save());
+    }
+
+    #[test]
+    fn writer_copies_parsed_documents() {
+        let mut texts: Vec<String> = sample_documents().iter().map(Document::save).collect();
+        texts.push(
+            "<gameList a='1'>\n<game><path>./a</path><name>A &amp; B</name><x/>\
+             <![CDATA[c]]>t<y></y></game>\n<!-- c --><folder/></gameList><other>o</other>"
+                .to_owned(),
+        );
+        for text in texts {
+            let mut dom = XmlDocument::new();
+            dom.load_string(&text);
+            let mut w = Writer::new();
+            for node in dom.children() {
+                w.dom_node(node);
+            }
+            assert_eq!(w.finish(), Document::from_dom(&dom).save(), "{text}");
+        }
     }
 }
