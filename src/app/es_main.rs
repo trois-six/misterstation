@@ -1777,7 +1777,12 @@ pub fn run(argv: &[String]) -> i32 {
     // READY state (boot scripts; a boot video stops on it)
     platform::set_ready_flag(true);
 
+    // Batocera's web API: one listener thread, only while it is enabled
+    crate::app::services::start();
+
     main_loop(&mut EsLoop::new(platform_state.clone()));
+
+    crate::app::services::stop();
 
     while let Some(top) = window::peek_gui_id() {
         if Some(top) == view_controller_id {
