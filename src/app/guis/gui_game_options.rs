@@ -3,8 +3,12 @@
 //! grouped as Batocera groups it (GAME, COLLECTIONS, OPTIONS), in ES's
 //! menu look.
 //!
-//! * GAME: LAUNCH (OPEN for an image viewer system), FIND SIMILAR GAMES...
-//!   (F8), DELETE GAME (full UI mode).
+//! * GAME MEDIA (J1-J5): VIEW GAME MANUAL, VIEW GAME MAGAZINE, VIEW GAME
+//!   MAP, VIEW FULLSCREEN VIDEO, VIEW GAME MEDIA, those the game has
+//!   (`gui_image_viewer::game_media_entries`).
+//! * GAME: SAVESTATES when the game keeps save states (K3: the SAVESTATE
+//!   MANAGER), else LAUNCH (OPEN for an image viewer system), FIND
+//!   SIMILAR GAMES... (F8), DELETE GAME (full UI mode).
 //! * COLLECTIONS (full UI mode, C7): add to / remove from the favorites
 //!   and any enabled custom collection; DELETE COLLECTION on a custom
 //!   collection's folder.
@@ -12,14 +16,17 @@
 //!   options engine, E4/E5: `gui_system_options::open_game_options`),
 //!   EDIT THIS GAME'S METADATA / EDIT FOLDER METADATA.
 //!
-//! Entries appear only when their feature is available: the GAME MEDIA
-//! viewers, save states, netplay and NFC / Zaparoo entries come with the
-//! features providing them.
+//! Entries appear only when their feature is available: the netplay and
+//! NFC / Zaparoo entries come with the features providing them.
 //!
 //! Free when unused: nothing exists until a view opens the menu; opening
 //! it lists the custom collections (each populated on its first
-//! membership check, like Batocera) and reads `es_features.cfg` once per
-//! run (the options engine's cache) when the system has emulators.
+//! membership check, like Batocera), reads `es_features.cfg` once per
+//! run (the options engine's cache) when the system has emulators,
+//! checks the game's media files (one `stat` each, like Batocera) and
+//! asks the save-state service whether the game keeps states (layouts
+//! cached per system; one `stat` of `es_savestates.cfg` per run without
+//! it).
 //!
 //! What the entries use (`this` in Batocera: the game, its system) is
 //! shared with their callbacks through `State`; `delete this` is
@@ -34,10 +41,12 @@ use crate::app::file_filter_index::FileFilterIndex;
 use crate::app::file_sorts;
 use crate::app::guis::gui_game_scraper::GuiGameScraper;
 use crate::app::guis::gui_gamelist_options::is_dynamic_collection;
+use crate::app::guis::gui_image_viewer;
 use crate::app::guis::gui_meta_data_ed::{Callback, GuiMetaDataEd};
 use crate::app::guis::gui_settings::{self, GuiSettings};
 use crate::app::scrapers::scraper::{ScraperSearchParams, ScraperSearchResult};
 use crate::app::system_data::{self, SystemDataRef};
+use crate::app::views::gamelist::hooks;
 use crate::app::views::ui_mode_controller;
 use crate::core::components::menu_component::MenuComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
@@ -426,18 +435,49 @@ impl GuiGameOptions {
                 .add_entry(label, false, Some(func), false, false, "", true);
         };
 
+        // Batocera's GAME MEDIA (J1-J5): each viewer, then the menu closes
+        let media = gui_image_viewer::game_media_entries(game);
+        if !media.is_empty() {
+            menu.borrow_mut().add_group("GAME MEDIA", false, true);
+            for (label, open) in media {
+                let s = state.clone();
+                entry(
+                    label,
+                    Rc::new(move || {
+                        open();
+                        s.close();
+                    }),
+                );
+            }
+        }
+
         if game.get_type() == FileType::Game {
             menu.borrow_mut().add_group("GAME", false, true);
 
-            let (s, g) = (state.clone(), game.clone());
-            entry(
-                if is_image_viewer { "OPEN" } else { "LAUNCH" },
-                Rc::new(move || {
-                    let g = g.clone();
-                    s.close();
-                    window::defer(move || ext::launch(&g));
-                }),
-            );
+            if hooks::save_states_enabled(game) {
+                // Batocera's SAVESTATE MANAGER (K3): it launches the game
+                // from the state picked
+                let (s, g) = (state.clone(), game.clone());
+                entry(
+                    "SAVESTATES",
+                    Rc::new(move || {
+                        if let Some(states) = hooks::save_states() {
+                            states.show(&g);
+                        }
+                        s.close();
+                    }),
+                );
+            } else {
+                let (s, g) = (state.clone(), game.clone());
+                entry(
+                    if is_image_viewer { "OPEN" } else { "LAUNCH" },
+                    Rc::new(move || {
+                        let g = g.clone();
+                        s.close();
+                        window::defer(move || ext::launch(&g));
+                    }),
+                );
+            }
 
             if !is_image_viewer {
                 let (s, g) = (state.clone(), game.clone());
@@ -856,6 +896,89 @@ pub(crate) mod tests {
         let gui = open(&zelda);
         assert_eq!(labels(&gui), ["LAUNCH", "FIND SIMILAR GAMES..."]);
         settings::set_bool("ForceKiosk", false);
+    }
+
+    #[test]
+    fn game_media_rows_open_their_viewer() {
+        use crate::app::guis::gui_image_viewer::GuiImageViewer;
+
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        let zelda = test_util::child(system.get_root_folder(), "Zelda");
+        let dir = tempfile::tempdir().unwrap();
+        let picture = format!("{}/zelda.png", dir.path().to_str().unwrap());
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_pixel(2, 2, image::Rgba([0, 0, 0, 255]))
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        std::fs::write(&picture, png.into_inner()).unwrap();
+        let video = format!("{}/zelda.mp4", dir.path().to_str().unwrap());
+        std::fs::write(&video, b"").unwrap();
+        {
+            let mut md = zelda.metadata.borrow_mut();
+            md.set("image", &picture);
+            md.set("video", &video);
+            // a missing media has no row
+            md.set("manual", "/nonexistent/zelda.cbz");
+        }
+
+        let cfg = test_util::keyboard();
+        let gui = open(&zelda);
+        assert_eq!(
+            labels(&gui)[..3],
+            ["VIEW FULLSCREEN VIDEO", "VIEW GAME MEDIA", "LAUNCH"]
+        );
+        // the viewer opens, the menu closes
+        select(&cfg, &gui, "VIEW GAME MEDIA");
+        assert_eq!(window::get_gui_stack_size(), 2);
+        let top = window::peek_gui().unwrap();
+        assert!(top.borrow().as_any().is::<GuiImageViewer>());
+        window::remove_gui(top.borrow().id());
+        window::flush_deferred();
+        assert!(fake::take_log().is_empty());
+
+        // without media: no GAME MEDIA group
+        let contra = test_util::child(system.get_root_folder(), "Contra");
+        assert_eq!(labels(&open(&contra))[0], "LAUNCH");
+    }
+
+    /// A save-state service keeping states for every game.
+    struct FakeStates;
+
+    impl hooks::SaveStates for FakeStates {
+        fn is_enabled(&self, _game: &FileDataRef) -> bool {
+            true
+        }
+        fn show(&self, game: &FileDataRef) {
+            fake::log(format!("save states {}", game.get_name()));
+        }
+        fn launch(&self, _game: &FileDataRef) -> bool {
+            false
+        }
+        fn has_save_states(&self, _game: &FileDataRef) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn savestates_replace_launch() {
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        let zelda = test_util::child(system.get_root_folder(), "Zelda");
+        let cfg = test_util::keyboard();
+
+        hooks::set_save_states(Some(Rc::new(FakeStates)));
+        let gui = open(&zelda);
+        let l = labels(&gui);
+        assert_eq!(l[0], "SAVESTATES");
+        assert!(!l.contains(&"LAUNCH".to_owned()));
+        // the manager opens (it launches the game), the menu closes
+        select(&cfg, &gui, "SAVESTATES");
+        assert_eq!(window::get_gui_stack_size(), 1);
+        assert_eq!(fake::take_log(), ["save states Zelda"]);
+        hooks::set_save_states(None);
+
+        assert_eq!(labels(&open(&zelda))[0], "LAUNCH");
     }
 
     #[test]
