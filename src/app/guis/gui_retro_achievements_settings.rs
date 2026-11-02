@@ -1,0 +1,292 @@
+//! RETROACHIEVEMENTS SETTINGS (Batocera's `GuiRetroAchievementsSettings`)
+//! and INDEX GAMES (its `GuiHashStart` for RetroAchievements),
+//! re-implemented from their behavior; not part of RetroPie ES.
+//!
+//! * SETTINGS: RETROACHIEVEMENTS (on / off), USERNAME, PASSWORD, and
+//!   MiSTerStation's WEB API KEY (the user's own key for the profile and
+//!   achievement lists).
+//! * OPTIONS (emulator mode; RetroArch earns the achievements): HARDCORE
+//!   MODE, LEADERBOARDS, VERBOSE MODE, RICH PRESENCE, ENCORE MODE,
+//!   AUTOMATIC SCREENSHOT, CHALLENGE INDICATORS, UNOFFICIAL ACHIEVEMENTS,
+//!   UNLOCK SOUND (when sounds are installed); then SHOW RETROACHIEVEMENTS
+//!   ENTRY IN MAIN MENU. In MiSTer mode only the last one: the cores do
+//!   not earn achievements (see `retro_achievements::mister_unlock_support`).
+//! * GAME INDEXES: INDEX NEW GAMES AT STARTUP, INDEX GAMES.
+//!
+//! When the menu closes with RetroAchievements turned on, or the account
+//! changed, or no token: the account is checked by a login (on the
+//! background worker, under the busy popup; Batocera blocks the UI
+//! thread), the token stored, and the new games indexed silently; a
+//! failed login turns RetroAchievements off with the error. The RetroArch
+//! options are then written for the options engine.
+//!
+//! Cost: nothing until opened; one login when the account changes.
+
+use std::collections::HashSet;
+use std::rc::Rc;
+
+use crate::app::guis::gui_loading::GuiLoading;
+use crate::app::guis::gui_settings::GuiSettings;
+use crate::app::hasher;
+use crate::app::retro_achievements::{self as ra, IndexType};
+use crate::app::system_data::{self, SystemData, SystemDataRef};
+use crate::core::components::option_list_component::OptionListComponent;
+use crate::core::components::switch_component::SwitchComponent;
+use crate::core::gui_component;
+use crate::core::guis::gui_msg_box::{GuiMsgBox, GuiMsgBoxIcon};
+use crate::core::{settings, system_conf, window};
+
+/// Whether this is a MiSTer (the cores, not RetroArch, run the games).
+fn is_mister() -> bool {
+    #[cfg(test)]
+    if let Some(m) = test_mister::get() {
+        return m;
+    }
+    crate::app::mister::framebuffer::is_mister()
+}
+
+#[cfg(test)]
+pub(crate) mod test_mister {
+    use std::cell::Cell;
+    thread_local! {
+        static MISTER: Cell<Option<bool>> = const { Cell::new(None) };
+    }
+    pub fn set(value: Option<bool>) {
+        MISTER.with(|m| m.set(value));
+    }
+    pub fn get() -> Option<bool> {
+        MISTER.with(Cell::get)
+    }
+}
+
+/// RETROACHIEVEMENTS SETTINGS (GAME SETTINGS > ACCOUNTS).
+pub fn open() {
+    window::push_gui(gui_component::make(build()));
+}
+
+/// The menu.
+pub fn build() -> GuiSettings {
+    let mut s = GuiSettings::new("RETROACHIEVEMENTS SETTINGS");
+    s.add_group("SETTINGS");
+
+    let was_enabled = ra::is_enabled();
+    let username = ra::user_name();
+    let password = system_conf::get(ra::PASSWORD);
+
+    // retroachievements_enable
+    let enabled = gui_component::make(SwitchComponent::new(false));
+    enabled.borrow_mut().set_state(was_enabled);
+    s.add_with_label("RETROACHIEVEMENTS", enabled.clone());
+
+    // retroachievements, username, password
+    s.add_input_text_config_row("USERNAME", ra::USERNAME, false, false, None);
+    s.add_input_text_config_row("PASSWORD", ra::PASSWORD, true, false, None);
+    // MiSTerStation: the user's web API key (no key is built in)
+    s.add_input_text_config_row("WEB API KEY", ra::API_KEY, true, false, None);
+
+    s.add_group("OPTIONS");
+    if !is_mister() {
+        for (key, _, label, description) in ra::UNLOCK_OPTIONS {
+            s.add_switch(label, description, key, false, None);
+        }
+
+        // Unlock sound
+        let sounds = ra::unlock_sounds();
+        if !sounds.is_empty() {
+            let current = system_conf::get(ra::SOUND);
+            let list = OptionListComponent::<String>::new("RETROACHIEVEMENTS UNLOCK SOUND", false);
+            {
+                let mut l = list.borrow_mut();
+                let known = sounds.contains(&current);
+                // the first item when the current sound is not installed
+                l.add(
+                    "none",
+                    "none".to_owned(),
+                    current.is_empty() || current == "none" || !known,
+                );
+                for sound in &sounds {
+                    l.add(&sound.to_uppercase(), sound.clone(), current == *sound);
+                }
+            }
+            s.add_with_label("UNLOCK SOUND", list.clone());
+            s.add_save_func(move || {
+                system_conf::set(ra::SOUND, &list.borrow().get_selected());
+            });
+        }
+    }
+
+    s.add_switch(
+        "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU",
+        "View your RetroAchievements stats right from the main menu!",
+        "RetroachievementsMenuitem",
+        true,
+        None,
+    );
+
+    s.add_group("GAME INDEXES");
+    s.add_switch(
+        "INDEX NEW GAMES AT STARTUP",
+        "",
+        "CheevosCheckIndexesAtStart",
+        true,
+        None,
+    );
+    s.add_entry(
+        "INDEX GAMES",
+        true,
+        Some(Rc::new(|| {
+            if hasher::check_close_if_running() {
+                open_index_games();
+            }
+        })),
+        false,
+        false,
+    );
+
+    // the last save function: the account
+    s.add_save_func(move || {
+        let new_state = enabled.borrow().get_state();
+        on_saved(was_enabled, new_state, &username, &password);
+    });
+    s
+}
+
+/// What happens when the menu closes (Batocera's last save function).
+fn on_saved(was_enabled: bool, new_state: bool, username: &str, password: &str) {
+    let new_username = ra::user_name();
+    let new_password = system_conf::get(ra::PASSWORD);
+    let token = system_conf::get(ra::TOKEN);
+    let account_changed = username != new_username || password != new_password;
+    if account_changed {
+        ra::cache::clear();
+    }
+
+    if new_state && (!was_enabled || account_changed || token.is_empty()) {
+        let transport = ra::transport();
+        window::push_gui(gui_component::make(GuiLoading::new(
+            "PLEASE WAIT",
+            move |_| ra::login(transport.as_ref(), &new_username, &new_password),
+            Some(Box::new(move |result: Result<String, String>| {
+                match result {
+                    Ok(token) => {
+                        system_conf::set(ra::TOKEN, &token);
+                        finish(was_enabled, true);
+                    }
+                    Err(e) => {
+                        system_conf::set(ra::TOKEN, "");
+                        window::push_gui(gui_component::make(GuiMsgBox::new_with_icon(
+                            &format!("UNABLE TO ACTIVATE RETROACHIEVEMENTS:\n{e}"),
+                            "OK",
+                            None,
+                            "",
+                            None,
+                            "",
+                            None,
+                            GuiMsgBoxIcon::Error,
+                        )));
+                        finish(was_enabled, false);
+                    }
+                }
+                settings::save_file();
+            })),
+        )));
+        return;
+    }
+    if !new_state {
+        system_conf::set(ra::TOKEN, "");
+    }
+    finish(was_enabled, new_state);
+}
+
+/// Stores the state; turned on, indexes the new games silently.
+fn finish(was_enabled: bool, new_state: bool) {
+    let changed = system_conf::set_bool(ra::ENABLED, new_state);
+    ra::sync_retroarch_options();
+    if changed && new_state && !was_enabled && !hasher::is_running() {
+        ra::start_indexing(IndexType::Cheevos, false, true, None);
+    }
+}
+
+/// The game list being viewed, if any (its systems are the ones INDEX
+/// GAMES preselects).
+fn viewed_system() -> Option<SystemDataRef> {
+    #[cfg(test)]
+    {
+        None
+    }
+    #[cfg(not(test))]
+    {
+        use crate::app::views::view_controller::{self, ViewMode};
+        let state = view_controller::get().get_state();
+        (state.viewing == ViewMode::GameList).then(|| state.get_system())
+    }
+}
+
+/// INDEX GAMES (Batocera's `GuiHashStart` for RetroAchievements): which
+/// games (all, or only those without a hash) of which systems; START
+/// indexes them.
+pub fn open_index_games() {
+    window::push_gui(gui_component::make(build_index_games()));
+}
+
+/// The INDEX GAMES menu.
+pub fn build_index_games() -> GuiSettings {
+    // add filters (with first one selected)
+    let filters = OptionListComponent::<bool>::new("GAMES TO INDEX", false);
+    {
+        let mut f = filters.borrow_mut();
+        f.add("ALL", true, false);
+        f.add("ONLY MISSING", false, true);
+    }
+
+    let mut checked: HashSet<String> = HashSet::new();
+    if let Some(system) = viewed_system() {
+        if system.is_group_system() {
+            checked.extend(SystemData::get_group_child_system_names(system.get_name()));
+        } else {
+            checked.insert(system.get_name().to_owned());
+        }
+    }
+
+    let systems = OptionListComponent::<String>::new("SYSTEMS INCLUDED", true);
+    {
+        let mut l = systems.borrow_mut();
+        for sys in system_data::system_vector() {
+            if !sys.is_game_system() || !sys.is_cheevos_supported() {
+                continue;
+            }
+            let has_platforms = !sys.get_platform_ids().is_empty();
+            let selected = if checked.is_empty() {
+                has_platforms
+            } else {
+                checked.contains(sys.get_name()) && has_platforms
+            };
+            l.add(sys.get_full_name(), sys.get_name().to_owned(), selected);
+        }
+    }
+
+    let start_filters = filters.clone();
+    let start_systems = systems.clone();
+    let mut s = GuiSettings::new_with_button(
+        "INDEX GAMES",
+        "START",
+        Some(Rc::new(move || {
+            if !hasher::check_close_if_running() {
+                return;
+            }
+            let selected: HashSet<String> = start_systems
+                .borrow()
+                .get_selected_objects()
+                .into_iter()
+                .collect();
+            let all_games = start_filters.borrow().get_selected();
+            ra::start_indexing(IndexType::Cheevos, all_games, false, Some(&selected));
+        })),
+    );
+    s.add_with_label("GAMES TO INDEX", filters);
+    s.add_with_label("SYSTEMS INCLUDED", systems);
+    s
+}
+
+#[cfg(test)]
+mod tests;

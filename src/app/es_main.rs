@@ -422,12 +422,26 @@ pub fn register_game_options() {
 }
 
 /// Registers Batocera's save-state service (the picker, the X / L3
-/// action, `md_savestate`) and its media viewers (the `video`, `manual`,
-/// `map` and `medias` actions) with the game lists. Nothing is read until
-/// a game list asks.
+/// action, `md_savestate`) and its media viewers with the game lists: the
+/// `cheevos` action opens the game's RetroAchievements
+/// (`gui_game_achievements`), the `video`, `manual`, `map` and `medias`
+/// actions the image and video viewers. Nothing is read until a game list
+/// asks.
 pub fn register_save_states_and_viewers() {
+    use crate::app::views::gamelist::hooks::{self, MediaAction};
     crate::app::save_states::register();
     crate::app::guis::gui_image_viewer::register();
+    let viewers = hooks::media_viewer();
+    hooks::set_media_viewer(Some(Rc::new(
+        move |game: &file_data::FileDataRef, action: MediaAction| match action {
+            MediaAction::Cheevos => crate::app::guis::gui_game_achievements::show_for_game(game),
+            _ => {
+                if let Some(viewers) = &viewers {
+                    viewers(game, action);
+                }
+            }
+        },
+    )));
 }
 
 /// The system volume to restore at startup: the `audio.volume` system

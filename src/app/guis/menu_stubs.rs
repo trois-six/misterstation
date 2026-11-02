@@ -59,7 +59,8 @@ pub type MenuFlagsRef = Rc<MenuFlags>;
 /// RETROACHIEVEMENTS (main menu, first entry; RetroAchievements, wave 3j).
 /// Batocera shows it when RetroAchievements is on with a user name.
 pub fn retro_achievements() -> Option<MenuAction> {
-    None
+    crate::app::retro_achievements::main_menu_entry()
+        .then_some(super::gui_retro_achievements::show as MenuAction)
 }
 
 /// GAME SETTINGS (main menu, after UI SETTINGS: emulators, cores and their
@@ -220,7 +221,7 @@ pub fn web_api_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
 /// OTHER SETTINGS, tools: FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS
 /// (hasher run, RetroAchievements, wave 3j).
 pub fn find_achievement_games() -> Option<MenuAction> {
-    None
+    Some(crate::app::retro_achievements::find_all_games)
 }
 
 /// OTHER SETTINGS, user interface: screensaver and video options not in
