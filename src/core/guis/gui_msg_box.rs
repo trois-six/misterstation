@@ -4,6 +4,17 @@
 //! box (`delete this`, here [`window::remove_gui`]) and then calls its
 //! callback; `B` presses the "accelerator" button (the only button, or the
 //! first one labelled OK or NO).
+//!
+//! Batocera additions (P7), its behavior by default:
+//!
+//! * an icon left of the text (information, question, warning, error),
+//!   chosen by the caller or from the text and the buttons
+//!   ([`GuiMsgBoxIcon::Automatic`]); the text is then left-aligned and the
+//!   box made wide enough for both. Not on small screens;
+//! * `B` presses the last button when none is named OK or NO;
+//! * the box takes the menu theme's frame, font and colors (ES's look for
+//!   every RetroPie theme);
+//! * a text too tall for the screen makes the box fill the screen.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -12,7 +23,9 @@ use crate::core::backend::keycodes::{SDLK_ESCAPE, SDLK_RETURN, SDLK_SPACE};
 use crate::core::components::button_component::{ButtonComponent, PressedFunc};
 use crate::core::components::component_grid::ComponentGrid;
 use crate::core::components::component_grid::grid_flags::{BORDER_TOP, UpdateType};
+use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::make_button_grid;
+use crate::core::components::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
@@ -20,13 +33,52 @@ use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::renderer;
-use crate::core::resources::font::{
-    Alignment, DEFAULT_LINE_SPACING, Font, font_size_large, font_size_medium,
-};
+use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font, font_size_large};
+use crate::core::resources::resource_manager;
+use crate::core::theme_data;
 use crate::core::utils::string_util;
 use crate::core::window;
 
 const HORIZONTAL_PADDING_PX: i32 = 20;
+
+/// Batocera's `GuiMsgBoxIcon`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum GuiMsgBoxIcon {
+    /// `ICON_AUTOMATIC`: a question when the text has a `?` or the first
+    /// button is YES; with OK first, information when it is the only
+    /// button, else a question; otherwise none.
+    #[default]
+    Automatic,
+    Information,
+    Question,
+    Warning,
+    Error,
+}
+
+impl GuiMsgBoxIcon {
+    /// The icon file of a box (`""`: no icon).
+    pub fn image_file(self, text: &str, name1: &str, name2: &str) -> &'static str {
+        match self {
+            Self::Information => ":/info.svg",
+            Self::Question => ":/question.svg",
+            Self::Warning => ":/warning.svg",
+            Self::Error => ":/alert.svg",
+            Self::Automatic => {
+                if text.contains('?') || name1 == "YES" {
+                    ":/question.svg"
+                } else if name1 == "OK" {
+                    if name2.is_empty() {
+                        ":/info.svg"
+                    } else {
+                        ":/question.svg"
+                    }
+                } else {
+                    ""
+                }
+            }
+        }
+    }
+}
 
 /// A button callback (`std::function<void()>`, `nullptr` is `None`).
 pub type MsgBoxFunc = Rc<dyn Fn()>;
@@ -39,6 +91,8 @@ pub struct GuiMsgBox {
     grid: Rc<RefCell<ComponentGrid>>,
 
     msg: Rc<RefCell<TextComponent>>,
+    /// Batocera's icon (`mImage`).
+    image: Option<Rc<RefCell<ImageComponent>>>,
     buttons: Vec<Rc<RefCell<ButtonComponent>>>,
     button_grid: Rc<RefCell<ComponentGrid>>,
     accelerator_func: Option<PressedFunc>,
@@ -52,7 +106,8 @@ impl GuiMsgBox {
     }
 
     /// `GuiMsgBox(window, text, name1, func1, name2, func2, name3, func3)`:
-    /// an empty `name2` / `name3` means no second / third button.
+    /// an empty `name2` / `name3` means no second / third button. The icon
+    /// is chosen automatically (Batocera's default argument).
     pub fn new_ex(
         text: &str,
         name1: &str,
@@ -62,22 +117,87 @@ impl GuiMsgBox {
         name3: &str,
         func3: Option<MsgBoxFunc>,
     ) -> Self {
+        Self::new_with_icon(
+            text,
+            name1,
+            func1,
+            name2,
+            func2,
+            name3,
+            func3,
+            GuiMsgBoxIcon::Automatic,
+        )
+    }
+
+    /// Batocera's `GuiMsgBox(window, text, name1, func1, name2, func2,
+    /// name3, func3, icon)`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_icon(
+        text: &str,
+        name1: &str,
+        func1: Option<MsgBoxFunc>,
+        name2: &str,
+        func2: Option<MsgBoxFunc>,
+        name3: &str,
+        func3: Option<MsgBoxFunc>,
+        icon: GuiMsgBoxIcon,
+    ) -> Self {
         let base = GuiComponentBase::new();
         let id = base.id();
-        let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
-        let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 2)));
+        let theme = menu_theme::menu_theme();
+        let frame = theme_data::menu::get_menu_theme().background.clone();
+        let background = {
+            let mut bg = NinePatchComponent::new(&frame.path);
+            bg.set_edge_color(frame.color);
+            bg.set_center_color(frame.center_color);
+            bg.set_corner_size_v(frame.corner_size);
+            gui_component::make(bg)
+        };
 
         let mut width = renderer::get_screen_width() as f32 * 0.6; // max width
         let min_width = renderer::get_screen_width() as f32 * 0.3; // minimum width
 
+        // Batocera: the icon
+        let image_file = icon.image_file(text, name1, name2);
+        let image = (!image_file.is_empty()
+            && resource_manager::file_exists(image_file)
+            && !theme_data::environment().small_screen)
+            .then(|| {
+                let letter = theme.text_font().get_letter_height() * 2.0;
+                let mut image = ImageComponent::new();
+                image.set_image(image_file, false);
+                image.set_color_shift(theme.text_color);
+                image.set_origin(0.5, 0.5);
+                image.set_max_size(letter, letter);
+                gui_component::make(image)
+            });
+
+        // ES's single column without an icon; Batocera's two with one
+        let grid = gui_component::make(ComponentGrid::new(Vec2i::new(
+            if image.is_some() { 2 } else { 1 },
+            2,
+        )));
+        if let Some(image) = &image {
+            grid.borrow_mut()
+                .set_entry(image.clone(), Vec2i::new(0, 0), false, false);
+        }
+
         let msg = gui_component::make(TextComponent::with_text(
             text,
-            Font::get(font_size_medium() as i32, Font::get_default_path()),
-            0x777777FF,
-            Alignment::Center,
+            theme.text_font(),
+            theme.text_color,
+            if image.is_some() {
+                Alignment::Left
+            } else {
+                Alignment::Center
+            },
         ));
-        grid.borrow_mut()
-            .set_entry(msg.clone(), Vec2i::new(0, 0), false, false);
+        grid.borrow_mut().set_entry(
+            msg.clone(),
+            Vec2i::new(if image.is_some() { 1 } else { 0 }, 0),
+            false,
+            false,
+        );
 
         // create the buttons
         let mut buttons = vec![gui_component::make(ButtonComponent::new(
@@ -118,6 +238,10 @@ impl GuiMsgBox {
                     break;
                 }
             }
+            // Batocera: else the last button
+            if accelerator_func.is_none() {
+                accelerator_func = buttons.last().and_then(|b| b.borrow().get_pressed_func());
+            }
         }
 
         // put the buttons into a ComponentGrid
@@ -127,22 +251,35 @@ impl GuiMsgBox {
             Vec2i::new(0, 1),
             true,
             false,
-            Vec2i::new(1, 1),
+            Vec2i::new(if image.is_some() { 2 } else { 1 }, 1),
             BORDER_TOP,
             UpdateType::Always,
         );
 
         // decide final width
+        let pad = HORIZONTAL_PADDING_PX as f32;
+        let image_width = image.as_ref().map(|i| i.borrow().get_size().x);
         let msg_width = msg.borrow().get_size().x;
         let button_grid_size = button_grid.borrow().get_size();
         if msg_width < width && button_grid_size.x < width {
             // mMsg and buttons are narrower than width
-            width = button_grid_size.x.max(msg_width);
+            match image_width {
+                // Batocera: room for the icon and the text's padding
+                Some(image_width) => {
+                    width = button_grid_size.x.max(msg_width + 3.0 * pad);
+                    width += image_width + 2.0 * pad;
+                }
+                None => width = button_grid_size.x.max(msg_width),
+            }
             width = width.max(min_width);
         }
 
         // now that we know width, we can find height
-        msg.borrow_mut().set_size(width, 0.0); // mMsg->getSize.y() now returns the proper length
+        let text_width = match image_width {
+            Some(image_width) => width - image_width - pad,
+            None => width,
+        };
+        msg.borrow_mut().set_size(text_width, 0.0); // mMsg->getSize.y() now returns the proper length
         let msg_height = Font::get(font_size_large() as i32, Font::get_default_path())
             .get_height(DEFAULT_LINE_SPACING)
             .max(msg.borrow().get_size().y * 1.225);
@@ -152,14 +289,21 @@ impl GuiMsgBox {
             background,
             grid,
             msg,
+            image,
             buttons,
             button_grid,
             accelerator_func,
         };
-        gui.set_size(
-            width + (HORIZONTAL_PADDING_PX * 2) as f32,
-            msg_height + button_grid_size.y,
+        let (sw, sh) = (
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
         );
+        if msg_height + button_grid_size.y > sh {
+            // Batocera: a text taller than the screen fills it
+            gui.set_size(sw, sh);
+        } else {
+            gui.set_size(width + pad * 2.0, msg_height + button_grid_size.y);
+        }
 
         // center for good measure
         let size = gui.get_size();
@@ -182,6 +326,11 @@ impl GuiMsgBox {
     /// `mMsg`.
     pub fn msg(&self) -> &Rc<RefCell<TextComponent>> {
         &self.msg
+    }
+
+    /// `mImage`: the icon, if any.
+    pub fn image(&self) -> Option<&Rc<RefCell<ImageComponent>>> {
+        self.image.as_ref()
     }
 }
 
@@ -243,13 +392,23 @@ impl GuiComponent for GuiMsgBox {
         let button_grid_height = self.button_grid.borrow().get_size().y;
         let mut grid = self.grid.borrow_mut();
         grid.set_size_v(size);
+        let pad = HORIZONTAL_PADDING_PX as f32;
+        // Batocera: the icon's column
+        let image_column = self.image.as_ref().map(|image| {
+            let width = image.borrow().get_size().x + 2.0 * pad;
+            grid.set_col_width_perc(0, width / size.x, true);
+            width
+        });
         grid.set_row_height_perc(1, button_grid_height / size.y, true);
 
         // update messagebox size
         let row0 = grid.get_row_height(0);
-        self.msg
-            .borrow_mut()
-            .set_size(size.x - (HORIZONTAL_PADDING_PX * 2) as f32, row0);
+        let text_width = match image_column {
+            // the text column, less a margin on the right
+            Some(column) => size.x - column - pad,
+            None => size.x - pad * 2.0,
+        };
+        self.msg.borrow_mut().set_size(text_width, row0);
         grid.on_size_changed();
         drop(grid);
 
@@ -272,6 +431,7 @@ mod tests {
     use crate::core::backend::keycodes::{SDLK_RIGHT, SDLK_a};
     use crate::core::components::test_util;
     use crate::core::input_config::InputType;
+    use crate::core::resources::font::font_size_medium;
 
     type Log = Rc<RefCell<Vec<String>>>;
 
@@ -388,8 +548,8 @@ mod tests {
         press(&cfg, SDLK_ESCAPE);
         assert_eq!(take(&log), ["no stack=0"]);
 
-        // none: B does nothing, the box stays
-        let id = push(GuiMsgBox::new_ex(
+        // none: Batocera presses the last button (ES: nothing)
+        push(GuiMsgBox::new_ex(
             "A",
             "YES",
             func(&log, "yes"),
@@ -399,8 +559,7 @@ mod tests {
             None,
         ));
         press(&cfg, SDLK_ESCAPE);
-        assert!(log.borrow().is_empty());
-        assert_eq!(window::peek_gui_id(), Some(id));
+        assert_eq!(take(&log), ["later stack=0"]);
         clear_stack();
     }
 
@@ -440,7 +599,9 @@ mod tests {
     fn sizes_and_help_prompts() {
         let _lock = crate::core::test_lock::lock();
         test_util::screen();
-        let mut gui = GuiMsgBox::new_ex("SHORT", "YES", None, "NO", None, "MAYBE", None);
+        // no icon (no question, no YES / OK button): ES's layout
+        let mut gui = GuiMsgBox::new_ex("SHORT", "GO", None, "NO", None, "MAYBE", None);
+        assert!(gui.image().is_none());
         let medium = Font::get(font_size_medium() as i32, Font::get_default_path());
         let large = Font::get(font_size_large() as i32, Font::get_default_path())
             .get_height(DEFAULT_LINE_SPACING);
@@ -467,7 +628,7 @@ mod tests {
         let p = |a: &str, b: &str| (a.to_owned(), b.to_owned());
         assert_eq!(
             gui.get_help_prompts(),
-            [p("a", "YES"), p("up/down/left/right", "choose")]
+            [p("a", "GO"), p("up/down/left/right", "choose")]
         );
         // ES bug fixed: the second button's help text is its own name (ES:
         // the third one, "MAYBE")
@@ -482,24 +643,78 @@ mod tests {
             [p("a", "MAYBE"), p("up/down/left/right", "choose")]
         );
         // with two buttons, the same as ES's fallback to the button text
-        let two = GuiMsgBox::new_ex("SHORT", "YES", None, "NO", None, "", None);
+        let two = GuiMsgBox::new_ex("SHORT", "GO", None, "NO", None, "", None);
         two.button_grid.borrow_mut().move_cursor(Vec2i::new(1, 0));
         let mut two = two;
         assert_eq!(
             two.get_help_prompts(),
             [p("a", "NO"), p("up/down/left/right", "choose")]
         );
-        // a single button
+        // a single button (with its icon, Batocera's two-column grid also
+        // offers left/right)
         assert_eq!(
             GuiMsgBox::new("X").get_help_prompts(),
-            [p("a", "OK"), p("up/down", "choose")]
+            [
+                p("a", "OK"),
+                p("up/down", "choose"),
+                p("left/right", "choose")
+            ]
         );
 
         // a long text is capped at 60% of the screen and wraps
-        let long = "WORD ".repeat(100);
+        // (with or without an icon)
+        let long = "WORD ".repeat(40);
         let gui = GuiMsgBox::new(&long);
+        assert!(gui.image().is_some());
         assert_eq!(gui.get_size().x, 1280.0 * 0.6 + 40.0);
+        let gui = GuiMsgBox::new_ex(&long, "GO", None, "", None, "", None);
+        assert_eq!(gui.get_size().x, 1280.0 * 0.6 + 40.0);
+
         let bg = gui.button_grid.borrow().get_size();
         assert!(gui.get_size().y - bg.y > large * 2.0);
+    }
+
+    #[test]
+    fn icons_are_chosen_from_the_text_and_the_buttons() {
+        use GuiMsgBoxIcon::*;
+        let _lock = crate::core::test_lock::lock();
+        assert_eq!(Automatic.image_file("REALLY?", "GO", ""), ":/question.svg");
+        assert_eq!(Automatic.image_file("A", "YES", "NO"), ":/question.svg");
+        assert_eq!(Automatic.image_file("A", "OK", ""), ":/info.svg");
+        assert_eq!(Automatic.image_file("A", "OK", "CANCEL"), ":/question.svg");
+        assert_eq!(Automatic.image_file("A", "GO", "NO"), "");
+        assert_eq!(Information.image_file("A?", "YES", ""), ":/info.svg");
+        assert_eq!(Question.image_file("A", "GO", ""), ":/question.svg");
+        assert_eq!(Warning.image_file("A", "GO", ""), ":/warning.svg");
+        assert_eq!(Error.image_file("A", "GO", ""), ":/alert.svg");
+        for icon in [Information, Question, Warning, Error] {
+            let file = icon.image_file("", "", "");
+            assert!(resource_manager::file_exists(file), "{file} is bundled");
+        }
+    }
+
+    #[test]
+    fn an_icon_sits_left_of_the_left_aligned_text() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let gui = GuiMsgBox::new("SAVED.");
+        let image = gui.image().expect("information icon").clone();
+        let msg = gui.msg().clone();
+        let image_box = image.borrow().get_size();
+        assert!(image_box.x > 0.0 && image_box.x == image_box.y);
+        // the box is wider than ES's by the icon's column
+        let size = gui.get_size();
+        let medium = Font::get(font_size_medium() as i32, Font::get_default_path());
+        let text_w = medium.size_text("SAVED.", DEFAULT_LINE_SPACING).x;
+        assert!(size.x >= text_w + image_box.x + 40.0, "{size:?}");
+        // the text starts right of the icon
+        let image_right = image.borrow().get_position().x + image_box.x / 2.0;
+        assert!(msg.borrow().get_position().x >= image_right);
+        assert!(msg.borrow().get_position().x + msg.borrow().get_size().x <= size.x);
+
+        // a text taller than the screen fills it
+        let tall = "LINE\n".repeat(80);
+        let gui = GuiMsgBox::new(&tall);
+        assert_eq!(gui.get_size(), Vec2::new(1280.0, 720.0));
     }
 }
