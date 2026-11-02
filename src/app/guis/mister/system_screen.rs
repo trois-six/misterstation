@@ -8,6 +8,11 @@
 //! thread. A load or an action runs on the shared background worker of
 //! `GuiLoading` (`run_in_background`: one thread, started on demand and
 //! ended when idle), so an idle screen has no thread at all.
+//!
+//! The network, Bluetooth and controller screens, whose backends post
+//! states from long-lived workers, use `live.rs` (`LiveMenu`); these
+//! screens load once and act through one-shot background calls, and share
+//! its message, toast, value and text entry helpers.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -15,13 +20,10 @@ use std::sync::Arc;
 
 use crate::app::guis::gui_loading::GuiLoading;
 use crate::app::guis::gui_settings::{self, GuiSettings};
+use crate::app::guis::mister::live;
 use crate::app::mister::system::worker::Waker;
-use crate::core::components::menu_theme::menu_theme;
-use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
-use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
-use crate::core::resources::font::Alignment;
 use crate::core::window;
 
 /// A settings menu on the window stack.
@@ -41,9 +43,9 @@ pub fn busy<T: Send + 'static>(
     window::push_gui(gui_component::make(loading));
 }
 
-/// A message box with an OK button.
+/// A message box with an OK button (`live::message`).
 pub fn message(text: &str) {
-    window::push_gui(gui_component::make(GuiMsgBox::new(text)));
+    live::message(text);
 }
 
 /// A question: `yes` runs `on_yes`, `no` (also B) closes the box.
@@ -59,20 +61,15 @@ pub fn confirm(text: &str, yes: &str, no: &str, on_yes: impl Fn() + 'static) {
     )));
 }
 
-/// A toast (Batocera's notification), shown for the default duration.
+/// A toast (Batocera's notification), shown for the default duration
+/// (`live::toast`).
 pub fn toast(text: &str) {
-    window::display_notification_message(text, 0);
+    live::toast(text);
 }
 
 /// A value shown at the right of a row, in the menu's text font and color.
 pub fn value_text(text: &str) -> ComponentRef {
-    let theme = menu_theme();
-    gui_component::make(TextComponent::with_text(
-        text,
-        theme.text_font(),
-        theme.text_color,
-        Alignment::Right,
-    ))
+    live::value_text(text)
 }
 
 /// A read-only row: `label`, with `description` under it when not empty,
@@ -109,12 +106,7 @@ pub fn edit_text(title: &str, initial: &str, on_ok: impl Fn(&str) + 'static) {
         on_ok(&text);
         return;
     }
-    window::push_gui(gui_component::make(GuiTextEditPopup::new(
-        title,
-        initial,
-        Rc::new(move |v: &str| on_ok(v)),
-        false,
-    )));
+    live::edit_text(title, initial, Rc::new(move |v: &str| on_ok(v)));
 }
 
 /// A list of choices (`(label, value)`), the cursor on `selected`; A
