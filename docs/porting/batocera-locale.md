@@ -193,9 +193,9 @@ Only with an Arabic or Hebrew UI language (`locale::is_rtl`, Batocera's
 | Item | Off (English, LTR languages) | On |
 |---|---|---|
 | `tr`, `tr_ctx`, `ngettext` | one atomic load and a branch, returns its argument | one SipHash of the English string per string built (menu construction, not per frame) |
-| Catalog | not read | read and parsed once when selected: ~30 KB file, ~5 ms on a desktop (estimated 20-40 ms on the DE10-Nano), ~60 KB RAM (strings + maps) per language loaded |
+| Catalog | not read | read and parsed once when selected: a ~30 KB file; estimated (not yet measured on the DE10-Nano) at a few ms on a desktop and 20-40 ms on the DE10-Nano, and about 60 KB of RAM (strings and maps) per language loaded |
 | `is_rtl` in `build_text_cache` | one relaxed atomic load | one scan for right-to-left characters per text build; shaping and the bidi pass (a few small vectors) only for lines that have them |
-| `unicode-bidi` | linked, never called | see above; adds 33 KB to the ARMv7 binary |
+| `unicode-bidi` | linked, never called | see above; adds 44 KB to the ARMv7 binary (measured) |
 | Language switch | | one catalog parse (first time), the main menu rebuilt, the views reloaded (as any reload) |
 
 No thread, timer or file is opened for translation outside the language

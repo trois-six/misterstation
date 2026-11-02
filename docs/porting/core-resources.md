@@ -116,7 +116,7 @@ quirks are kept and marked `// ES quirk:` in the code.
   ES built with FreeType 2.13.2 exactly; an ES installation renders like
   whatever FreeType its distribution ships.
 * **Right-to-left text**: `unicode-bidi` 0.3 (pure Rust, `hardcoded-data`
-  tables, 33 KB in the ARMv7 binary) for the Unicode bidirectional
+  tables, 44 KB in the ARMv7 binary) for the Unicode bidirectional
   algorithm Batocera gets from FriBidi; called only with an Arabic or
   Hebrew UI language[^unicode-bidi].
 * **Images**: `image` with `png`, `jpeg`, `gif`, `bmp` plus `webp`, `tga`
