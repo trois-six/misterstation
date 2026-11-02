@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: Main program and screensaver (main.cpp, SystemScreenSaver)
-description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
-tags: [porting, es-app, main, command-line, main-loop, power-saver, screensaver, platform, mister]
+description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
+tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T23:30:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -14,6 +14,8 @@ sources:
   - { id: es-input, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp, title: InputManager.cpp }
   - { id: mister, resource: /MISTER.md, title: MiSTerStation on MiSTer FPGA }
   - { id: batocera-ss, resource: /porting/batocera-screensaver-video.md, title: "Batocera screensaver and video" }
+  - { id: baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
+  - { id: mister-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb.c, the MiSTer framebuffer driver" }
 ---
 
 # Scope
@@ -117,9 +119,11 @@ program, a scripted fake in the tests):
 * Every queued event is parsed (`InputManager::parseEvent`); `Quit` ends
   the loop after the current frame. A standby wait ended by an event sets
   `lastTime` (no frame-time jump); a timeout only resets `ps_time`.
-* Sleeping: `lastTime = now`, 1 ms delay, no frame.
+* Sleeping: `lastTime = now`, no frame, then a wait for the event that
+  wakes the window, at most one frame period (ES: a 1 ms delay, see
+  [frame pacing](#frame-pacing)).
 * `deltaTime < 0` becomes 1000. Then `window::update`, `window::render`,
-  `renderer::swap_buffers`, `Log::flush`.
+  `renderer::swap_buffers`, `Log::flush`, then the frame pacing wait.
 * `SDL_GetTicks` is `video_component::get_ticks` (milliseconds since the
   first call), cast to `int` like ES.
 * `quitES`'s `SDL_QUIT` is `platform::take_pushed_quit_event()`, polled
@@ -127,6 +131,64 @@ program, a scripted fake in the tests):
   push `Event::Quit` into the input manager's queue.
 * `Event::Other` (mouse, window, any SDL event ES ignores) ends waits and
   resets the counters like in ES.
+
+## Frame pacing
+
+ES's loop is paced by its swap: `SDL_GL_SwapWindow` blocks until the
+vertical blank with `VSync` (on by default), so a static screen costs one
+redraw per refresh. The software renderer presents nothing when nothing
+changed, so before this pass nothing blocked and the loop spun at
+13,000-43,000 iterations per second on every static screen, 77-89 % of a
+core[^baseline]. The loop now runs at most one frame per display refresh:
+
+* `renderer::swap_buffers` returns a `Swap`: `Unchanged` (nothing shown,
+  nothing waited), `Presented` (shown without waiting), `Synced` (shown
+  after a wait for the vertical blank). The software backend reports what
+  its surface did (`Surface::synced`): the framebuffer waits on
+  `FBIO_WAITFORVSYNC` before each copy (MiSTer_fb supports it with its
+  vsync interrupt[^mister-fb]), the SDL window surface and the desktop
+  window never wait. The GPU backends keep the trait's default, `Synced`:
+  they swap every frame and their swap waits with `VSync`, as in ES.
+* After a frame that is not `Synced`, `pace` waits until one frame period
+  after the frame's start (nothing when the frame took longer). The
+  period is `1000 / refresh rate` milliseconds rounded down
+  (`frame_period_ms`): 16 ms at 60 Hz, 20 at 50 Hz, a little shorter than
+  the display's so a paced loop never falls behind it. The refresh rate
+  comes from the platform (`Platform::refresh_rate`, kept by
+  `PlatformState` and updated when a launch reopens the display): the
+  framebuffer mode's timings (`pixclock` and margins, the kernel's
+  `fb_var_to_videomode` arithmetic), SDL's desktop display mode, or 60 Hz
+  when unknown (MiSTer_fb sets no pixel clock; the desktop window).
+* The wait is a wait for input (`MainLoopHooks::wait_input`): an event
+  ends it at once and is kept (`EsLoop::held`) for the next poll, so a key
+  press is handled immediately instead of at the next frame. Only one wait
+  in a row ends early: after a frame started by an event the wait is a
+  plain delay of the rest of the period, so a stream of events (a noisy
+  analog stick, an `eventfd` refresh) runs at most two frames per period.
+* A `Synced` frame does not wait more: the vertical blank paced it, and
+  waiting after it would risk missing the next one (ES starts the next
+  frame right after its swap too).
+* The loop does not wait after the frame that handled `SDL_QUIT`.
+* `deltaTime` stays the time between frame starts, so animations, timers
+  and the screensaver run at the same speed; paced frames get 16-17 ms
+  deltas like ES's vsynced frames, where the spinning loop gave 0-1 ms.
+* The power-saver wait (`SDL_WaitEventTimeout` while in standby), its
+  timeouts, `ps_time` and `lastTime` handling are unchanged; the pacing
+  wait comes after the frame, where ES's swap blocks.
+* `EsLoop::frame` takes the pending refresh event
+  (`power_saver::take_refresh_event`) before `window::update`: the update
+  takes everything posted until then, a later push wakes the next wait.
+  Before, only an update with posted work drained the `eventfd`, so a
+  volume change from another thread (which posts nothing) left it
+  readable and every power-saver wait returned at once.
+
+Not done: a static screen still runs a frame per refresh (0.2-0.85 ms on
+the DE10-Nano[^baseline], 1-5 % of a core). Blocking longer when nothing
+can change would need every component to tell when it next changes
+(text marquees, video, carousel and list animations, help prompt and
+clock overlays, the screensaver timers, posted work...); there is no such
+signal, and ES's `PowerSaverMode` is the opt-in mechanism for it (with
+its known stalls), so a static screen keeps ES's one frame per refresh.
 
 # Shutdown
 
@@ -180,7 +242,7 @@ iteration):
   the screen back.
 * Power-saver waits are cut in 250 ms slices so the signals and the
   once-a-second check still run; a slice ended by them counts as a
-  timeout.
+  timeout. Pacing waits (shorter than a slice) go through the same path.
 
 # SystemScreenSaver
 
@@ -247,16 +309,61 @@ Marked `// ES bug fixed:` in the code.
 | unused `getEditingCollection()` call in `handleScreenSaverEditingCollection` | dropped | no effect |
 | `renderScreenSaver` copies `ScreenSaverBehavior` (and, over a video, `ScreenSaverGameInfo`) with `getString` on every frame | compared in place through `settings::get_string_with` | same comparisons, no allocation per frame (see the [core utilities notes](/porting/core-utils.md), "Performance: the lookup cache") |
 | `window.pushGui(ViewController::get())` in `main` | the view controller's forwarding GUI is pushed by `view_controller::init()` (contract); `main` records its id for the shutdown loop | the forwarding GUI belongs to the view controller port |
+| the loop is paced by `SDL_GL_SwapWindow` (vertical blank) | `pace`: after a frame whose swap did not wait for the vertical blank, a wait for input until one frame period after the frame's start ([frame pacing](#frame-pacing)) | the software renderer presents nothing on a static screen; without it the loop spins a core |
+| `SDL_Delay(1)` while the window sleeps | a wait for input of at most one frame period | same responsiveness (input ends it) without 1,000 wake-ups per second |
+
+# Performance
+
+Frame pacing, measured with the wave 6 harness[^baseline] (labels
+`groupA-before` / `groupA-after`, `--tool stats,callgrind`, development
+PC under heavy parallel load, desktop window under Xvfb: timings are
+noisy, loop counts, syscalls and `Ir` are not):
+
+| Scenario / phase | loops/s | CPU % | read syscalls | callgrind `Ir` of the phase |
+|---|---|---|---|---|
+| idle / idle (10 s) | 8,190 -> 59.9 | 19.0 -> 2.5 | 163,649 -> 1,198 | 2,753 M -> 268 M |
+| screensaver-dim / screensaver | 11,843 -> 58.6 | 37.8 -> 2.4 | 243,960 -> 1,216 | 1,095 M -> 269 M |
+| screensaver-black / screensaver | 8,205 -> 59.2 | 31.6 -> 3.3 | 166,940 -> 1,206 | 3,060 M -> 280 M |
+| screensaver-slideshow / screensaver | 24,733 -> 58.9 | 66.5 -> 4.4 | 597,632 -> 1,508 | 6,321 M -> 3,556 M |
+| dialogs / msgbox-idle | 13,845 -> 61.3 | 55.7 -> 2.3 | 82,902 -> 368 | 586 M -> 106 M |
+| gamelist-basic / list-idle | 17,388 -> 61.0 | 81.0 -> 2.3 | 104,646 -> 366 | 2,172 M -> 190 M |
+| gamelist-detailed / list-idle | 12,259 -> 58.3 | 86.3 -> 6.0 | 73,468 -> 350 | 1,808 M -> 604 M |
+| system-scroll / hold | 3,618 -> 70.3 | 89.3 -> 28.2 | | |
+| launch / after (back from the game) | 16,659 -> 61.3 | 85.0 -> 6.3 | 99,938 -> 368 | |
+
+* Static screens: the loop runs at the refresh rate instead of spinning.
+  An idle frame costs 86-120 k instructions on the system view (the
+  desktop window's event pumping during the wait adds about 30 k; the
+  framebuffer's wait is one `poll`), so at 60 Hz on the DE10-Nano (600 M
+  instructions per second) about 1.2 % of a core on the system view and
+  5 % in a detailed game list (509 k per frame), against a whole core
+  before: about 95 % of one A9 core freed whenever the screen is static.
+* Animations keep their durations: system carousel 297 -> 294 ms, message
+  box close fade 250 -> 250 ms, game launch animations 697 / 611 -> 713 /
+  602 ms (presenting frames, first to last). Drawn frames per second are
+  capped at the refresh rate (the unpaced loop drew up to 450 per second
+  during the carousel animation on the PC); a drawn frame costs the same.
+  Grid list holds draw more frames than before (154 -> 179-262 in 4 s):
+  frames now get ES's 16-17 ms deltas instead of 0-1 ms ones.
+* Screenshots are identical except where the scenario races an animation
+  (the system view's info bar band, also different between two runs of
+  the same build) and the slideshow's random image.
+* RAM: one `Option<Event>` and an `i32`; no thread, timer or descriptor.
 
 # Verification
 
-* `cargo test --lib es_main`: 22 tests (every option, Batocera's options
+* `cargo test --lib es_main`: every option, Batocera's options
   and boot video loop, missing and
   invalid values, `--help`, unknown options, `atoi`, `VideoConfig` for
   each driver and renderer, MiSTer default driver and resolution, config
   directory creation, missing `es_systems.cfg`, launch platform with a
-  fake factory and screen owner, main loop timing: polling, quit, sleep,
-  negative delta, power-saver standby, platform steps).
+  fake factory and screen owner (and its refresh rate), main loop timing:
+  polling, quit, sleep, negative delta, power-saver standby, platform
+  steps, frame pacing (unchanged and presented frames wait the rest of
+  the period, an event ends the wait once, synced and long frames do not
+  wait, the period of each refresh rate, the held event of `EsLoop`).
+* Measured with the wave 6 harness[^baseline], see
+  [Performance](#performance).
 * `cargo test --lib system_screen_saver`: 19 tests with fixture systems
   and the null video player (dim/black rendering, swap timer reset, random
   video fades and swaps with game info, fallback, instant mode,
@@ -275,3 +382,5 @@ Marked `// ES bug fixed:` in the code.
 [^es-input]: EmulationStation InputManager.cpp
 [^mister]: MiSTerStation on MiSTer FPGA
 [^batocera-ss]: Batocera screensaver and video
+[^baseline]: Performance baseline (wave 6, phase A)
+[^mister-fb]: MiSTer_fb.c, the MiSTer framebuffer driver

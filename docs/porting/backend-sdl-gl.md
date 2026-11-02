@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T23:30:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -197,6 +197,11 @@ in the main loop like in ES.
   only repaints the screen area.
 * `SDL_WINDOWEVENT` exposed/restored/resized calls `renderer::invalidate()`
   so the next software frame repaints everything.
+* The window surface does not wait for the vertical blank
+  (`Surface::synced` is false): the main loop paces these frames itself,
+  at the refresh rate of SDL's desktop display mode
+  (`SdlDisplay::refresh_rate`, `Platform::refresh_rate`; 60 Hz when SDL
+  reports 0), see [the main loop's frame pacing](/porting/app-main.md).
 
 ## Lifecycle
 
@@ -235,7 +240,9 @@ Behaviors kept on purpose:
   video subsystem initializes[^sdl-video], which ES relies on for its
   `SDL_IsTextInputActive()` backspace handling[^es-input].
 * `force` is ignored by the GL backend, which repaints every frame and
-  always swaps like ES (with VSync, the swap is what paces the main loop).
+  always swaps like ES (with VSync, the swap is what paces the main loop:
+  the backend keeps `Backend::last_swap`'s default, `Swap::Synced`, so the
+  main loop adds no wait; with `VSync` off it runs unpaced, as ES does).
 * The fixed-function renderers (`Renderer_GL14` and `Renderer_GLES10`[^es-gles10])
   are a separate backend, see [the legacy OpenGL notes](/porting/backend-gl-legacy.md).
 

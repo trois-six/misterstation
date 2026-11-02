@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T23:30:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -72,6 +72,12 @@ sources:
   - id: debian-sdl
     resource: https://packages.debian.org/bookworm/libsdl2-2.0-0
     title: Debian Bookworm libsdl2-2.0-0 package (2.26.5)
+  - id: mister-fb
+    resource: https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c
+    title: MiSTer_fb.c, the MiSTer framebuffer driver
+  - id: linux-modedb
+    resource: https://github.com/torvalds/linux/blob/master/drivers/video/fbdev/core/modedb.c
+    title: Linux fbdev modedb.c (fb_var_to_videomode)
 ---
 
 # Native platform backend
@@ -361,7 +367,19 @@ reports are honored.
   start-up.
 - **VSync.** `config.vsync` waits on `FBIO_WAITFORVSYNC` before copying.
   If the driver rejects the call, a warning is logged once and vsync is
-  turned off. There is no double buffering.
+  turned off; a wait cut short by a signal (`EINTR`: the MiSTer's
+  `SIGUSR1` and `SIGTERM` handlers have no `SA_RESTART`) leaves it on.
+  MiSTer_fb implements the call with its vsync interrupt (50 ms timeout,
+  `ETIMEDOUT` without the interrupt, which turns vsync off)[^mister-fb].
+  There is no double buffering.
+- **Frame pacing.** A present that waited for the vertical blank is
+  reported (`Surface::synced`, `Swap::Synced`): the main loop starts the
+  next frame at once, like ES after its swap. Frames that present nothing
+  (a static screen) or present without waiting are paced by the main loop
+  (see [the main loop's frame pacing](/porting/app-main.md)), at the
+  mode's refresh rate (`refresh_rate`: `pixclock` and the margins, as the
+  kernel's `fb_var_to_videomode`[^linux-modedb]), or 60 Hz when the driver
+  gives no pixel clock (MiSTer_fb[^mister-fb]).
 - **Console.** The tty (`/dev/tty`, `/dev/tty0` or `/dev/console`, the
   first that accepts `KDGETMODE`) is switched to `KD_GRAPHICS` and the
   cursor is hidden with `ESC[?25l`. Both are restored on drop. A killed
@@ -388,7 +406,9 @@ same `Blitter`.
 - On Linux, joysticks come from an `EvdevEventSource` without keyboards.
 - Input is gathered after every window update, both on present and on
   poll. `wait_event_timeout` polls every 5 ms, because the window has no
-  descriptor to wait on.
+  descriptor to wait on, and never sleeps past its timeout (the main
+  loop's frame pacing waits there). minifb does not report a refresh
+  rate: the main loop assumes 60 Hz.
 
 ## Deliberate differences
 
@@ -420,6 +440,8 @@ same `Blitter`.
   - Every pixel format, dirty rectangles with padded lines, unaligned
     memory, and all four rotations against ES's clip mapping, including
     clipping.
+  - The refresh rate of framebuffer modes (1080p60, VGA 59.94 Hz, PAL
+    50 Hz, interlaced, double scan, no pixel clock).
 - Builds for `armv7-unknown-linux-musleabihf` with the struct-size
   assertions.
 
@@ -442,3 +464,5 @@ same `Blitter`.
 [^sdl-scancodes-linux]: SDL 2.26.5 scancodes_linux.h
 [^main-video]: Main_MiSTer video.cpp
 [^main-input]: Main_MiSTer input.cpp
+[^mister-fb]: MiSTer_fb.c, the MiSTer framebuffer driver
+[^linux-modedb]: Linux fbdev modedb.c (fb_var_to_videomode)
