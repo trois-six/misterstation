@@ -99,7 +99,8 @@ pub fn updates_and_downloads() -> Option<MenuAction> {
     if crate::app::mister::system::enabled() {
         return Some(super::mister::updates::open_downloads);
     }
-    None
+    // Batocera always offers the theme downloader
+    Some(super::gui_theme_installer::open_updates_and_downloads)
 }
 
 /// INFORMATION (main menu of the Kid and Kiosk modes, and SYSTEM SETTINGS

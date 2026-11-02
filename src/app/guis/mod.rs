@@ -25,6 +25,7 @@ pub mod gui_settings;
 pub mod gui_slideshow_screensaver_options;
 pub mod gui_system_options;
 pub mod gui_theme_configuration;
+pub mod gui_theme_installer;
 pub mod gui_video_screensaver_options;
 pub mod gui_video_viewer;
 pub mod menu_stubs;
