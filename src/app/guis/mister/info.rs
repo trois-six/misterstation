@@ -8,7 +8,6 @@
 //! `statvfs` per drive and, the first time only, a scan of Main's
 //! executable for its version (cached by size and modification time).
 
-use crate::core::locale::tr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,6 +16,7 @@ use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::Roots;
 use crate::app::mister::system::info::{self, StorageKind, SystemInfo, available_space_text};
 use crate::app::mister::system::net::{LinkKind, MainNet};
+use crate::core::locale::tr;
 use crate::core::utils::string_util::to_upper;
 
 /// Collects what the screen shows (the real system, or a fake in tests).

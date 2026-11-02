@@ -30,7 +30,6 @@
 //! the badges fetched by the images as they are drawn); indexing makes one
 //! request per console (tens to hundreds of KB) and reads the ROMs.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -47,6 +46,7 @@ use crate::app::system_data;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::http_req::{HttpReq, HttpReqOptions, Status};
+use crate::core::locale::tr;
 use crate::core::system_conf;
 use crate::core::utils::string_util;
 use crate::core::{settings, window};

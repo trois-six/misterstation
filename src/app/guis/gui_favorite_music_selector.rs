@@ -16,7 +16,6 @@
 //! Gate-open: the folders are walked, and the playlist read, only when a
 //! menu showing them opens; nothing is kept once it closes.
 
-use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -30,6 +29,7 @@ use crate::core::audio_manager;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component::{self, GuiComponent};
+use crate::core::locale::{self, tr};
 use crate::core::paths;
 use crate::core::renderer;
 use crate::core::settings;

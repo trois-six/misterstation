@@ -5,7 +5,6 @@
 //! behind an `Rc`, reached through a `Weak`. ES's `mSystem` member is
 //! never set nor used and is not ported.
 
-use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
@@ -23,6 +22,7 @@ use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_medium};
 use crate::core::settings;

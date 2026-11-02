@@ -2,7 +2,6 @@
 //! "SCREENSAVER SETTINGS" menu, with Batocera's STOP MUSIC ON SCREENSAVER
 //! after the screensaver type (when the background music is on).
 
-use crate::core::locale::{self, tr};
 use std::rc::Rc;
 
 use super::gui_screensaver_options::{
@@ -18,6 +17,7 @@ use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::locale::{self, tr};
 use crate::core::math;
 use crate::core::power_saver;
 use crate::core::resources::font::{Alignment, Font, font_size_medium};

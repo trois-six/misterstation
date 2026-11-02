@@ -22,7 +22,6 @@
 //! screen, whose rows follow when it is on top again. Nothing runs while
 //! no screen is open: sessions exist only while their screen does.
 
-use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
@@ -43,6 +42,7 @@ use crate::core::guis::gui_text_edit_popup::{GuiTextEditPopup, OkCallback};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::resources::font::Alignment;
 use crate::core::window;
 

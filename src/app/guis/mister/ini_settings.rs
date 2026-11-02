@@ -28,7 +28,6 @@
 //! their directory when their group opens; saving is two atomic writes,
 //! only when something changed.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -44,6 +43,7 @@ use crate::app::mister::system::output::{self, FileKind};
 use crate::app::mister::system::{Roots, main_root_dir};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
+use crate::core::locale::tr;
 
 use crate::core::utils::string_util::to_upper;
 use crate::core::window;

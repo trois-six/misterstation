@@ -41,7 +41,6 @@
 //! Cost: one search per included engine (one HTTP request each, a hash
 //! thread for ScreenScraper), only while the screen is open.
 
-use crate::core::locale::{self, tr};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -70,6 +69,7 @@ use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::http_req::{HttpReq, Status as HttpStatus};
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::{self, tr};
 use crate::core::math::{Transform, Vec2i};
 use crate::core::renderer;
 use crate::core::resources::font::{

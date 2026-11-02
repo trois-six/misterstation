@@ -24,11 +24,11 @@
 //! Each hook is its own function, in its own block, so features filling
 //! in different hooks in parallel edit disjoint parts of this file.
 
-use crate::core::locale::tr;
 use std::cell::Cell;
 use std::rc::Rc;
 
 use super::gui_settings::GuiSettings;
+use crate::core::locale::tr;
 
 /// What an entry runs when selected.
 pub type MenuAction = fn();

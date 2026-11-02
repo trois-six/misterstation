@@ -18,7 +18,6 @@
 //! per pad, on the busy popup's background thread; no mapping file is
 //! read.
 
-use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -35,6 +34,7 @@ use crate::core::gui_component::{self, GuiComponent};
 use crate::core::guis::gui_input_config::GuiInputConfig;
 use crate::core::input_config::InputConfig;
 use crate::core::input_manager;
+use crate::core::locale::tr;
 use crate::core::window;
 
 // ---------------------------------------------------------------------------

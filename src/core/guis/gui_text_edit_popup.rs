@@ -13,7 +13,6 @@
 //! ES's popup (see `set_use_keyboard`) so that the ES characterization
 //! tests of the callers keep driving ES's layout.
 
-use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -27,6 +26,7 @@ use crate::core::components::text_edit_component::TextEditComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::math::Transform;
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::renderer;

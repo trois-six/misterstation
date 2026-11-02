@@ -24,7 +24,6 @@
 //!
 //! [`WebImageComponent`]: crate::core::components::web_image_component::WebImageComponent
 
-use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
@@ -40,6 +39,7 @@ use crate::core::components::text_component::TextComponent;
 use crate::core::components::web_image_component::WebImageComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::locale::{self, tr};
 use crate::core::math::{Transform, Vec2};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};

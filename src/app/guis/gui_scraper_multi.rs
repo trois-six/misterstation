@@ -9,7 +9,6 @@
 //! the next search on that same component, so they run once the current
 //! event has been handled ([`window::defer`]), before anything else.
 
-use crate::core::locale::{self, tr};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -27,6 +26,7 @@ use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
+use crate::core::locale::{self, tr};
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::power_saver;
 use crate::core::renderer;

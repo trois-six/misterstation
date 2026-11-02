@@ -24,7 +24,6 @@
 //! Cost: nothing until the menu opens; then one row per system with a
 //! choice (one pass over the systems), and for a system two small lists.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -36,6 +35,7 @@ use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::system_conf;
 use crate::core::window;
 

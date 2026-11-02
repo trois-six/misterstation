@@ -16,7 +16,6 @@
 //!   every RetroPie theme);
 //! * a text too tall for the screen makes the box fill the screen.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -32,6 +31,7 @@ use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font, font_size_large};

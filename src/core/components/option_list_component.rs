@@ -21,7 +21,6 @@
 //! hack) goes through
 //! [`component_list::notify_parent_size_changed`].
 
-use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
@@ -32,6 +31,7 @@ use super::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::{self, tr};
 use crate::core::renderer;
 use crate::core::resources::font::{
     Alignment, DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, Font, font_size_medium,

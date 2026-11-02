@@ -4,7 +4,6 @@
 //! of a device for a second opens [`GuiInputConfig`] for it. On first run,
 //! a device that is already configured skips the configuration instead.
 
-use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -17,6 +16,7 @@ use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_input_config::GuiInputConfig;
 use crate::core::input_config::{DEVICE_KEYBOARD, DEVICE_MOUSE, Input, InputConfig, InputType};
 use crate::core::input_manager;
+use crate::core::locale::{self, tr};
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::power_saver;
 use crate::core::renderer;

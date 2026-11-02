@@ -11,7 +11,6 @@
 //! Cost: nothing until opened; opening scans `/proc` once (about 100
 //! small reads, RAM) on the background worker, as does each toggle.
 
-use crate::core::locale::tr;
 use std::sync::Arc;
 
 use super::system_screen::{self, Loaded};
@@ -20,6 +19,7 @@ use crate::app::mister::system::Roots;
 use crate::app::mister::system::services::{self, Host, Service, ServiceState};
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component;
+use crate::core::locale::tr;
 
 /// What the screen needs from the system (a fake in tests).
 pub trait ServicesBackend: Send + Sync {

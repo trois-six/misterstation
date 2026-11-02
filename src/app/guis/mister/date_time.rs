@@ -18,7 +18,6 @@
 //! RAM) on the background worker. The pickers list directories of the
 //! root file system when opened.
 
-use crate::core::locale::tr;
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -28,6 +27,7 @@ use crate::app::mister::system::Roots;
 use crate::app::mister::system::time::{self, ClockStatus};
 use crate::app::mister::system::timezone;
 use crate::app::mister::system::uboot::{self, Mac, MacStatus};
+use crate::core::locale::tr;
 use crate::core::utils::string_util::to_upper;
 use crate::core::utils::time_util;
 use crate::core::window;

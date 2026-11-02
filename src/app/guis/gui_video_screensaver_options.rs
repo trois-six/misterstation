@@ -6,7 +6,6 @@
 //! the clock, the marquee and decoration, and the custom video folder
 //! (picked with the file browser).
 
-use crate::core::locale::tr;
 use std::rc::Rc;
 
 use super::gui_file_browser::FileTypes;
@@ -23,6 +22,7 @@ use crate::core::gui_component;
 use crate::core::gui_component::GuiComponent;
 #[cfg(feature = "omxplayer")]
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::locale::tr;
 use crate::core::math;
 use crate::core::power_saver;
 use crate::core::resources::font::{Alignment, Font, font_size_small};

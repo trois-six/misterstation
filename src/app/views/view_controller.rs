@@ -50,7 +50,6 @@
 //!   configuration, the right stick changes the volume;
 //! * UPDATE GAMELISTS ([`reload_all_games`]).
 
-use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -79,6 +78,7 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, InputType};
+use crate::core::locale::tr;
 use crate::core::math::{self, Transform, Vec2, Vec3};
 use crate::core::resources::resource_manager;
 use crate::core::theme_data::{self, ThemeData};

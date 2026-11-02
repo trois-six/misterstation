@@ -12,7 +12,6 @@
 //! no reboot. The keys are written only when not at their default, so
 //! `es_settings.cfg` stays as ES writes it while the API is unused.
 
-use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -22,6 +21,7 @@ use crate::app::guis::menu_stubs::MenuFlagsRef;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::locale::{self, tr};
 use crate::core::{settings, window};
 
 /// `ApiSystem::getHostsName()`: this machine's name.

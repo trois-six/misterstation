@@ -1,6 +1,5 @@
 //! Port of `es-core/src/components/BusyComponent.{h,cpp}`.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -9,6 +8,7 @@ use super::component_grid::ComponentGrid;
 use super::nine_patch_component::NinePatchComponent;
 use super::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
+use crate::core::locale::tr;
 use crate::core::math::{Vec2, Vec2i};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, FONT_PATH_REGULAR, Font, font_size_medium};

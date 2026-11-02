@@ -26,7 +26,6 @@
 //! on the UI thread; the date filter is in memory. Nothing runs before
 //! SCRAPE NOW.
 
-use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -46,6 +45,7 @@ use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBa
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::{self, tr};
 use crate::core::renderer;
 use crate::core::utils::{file_system_util, time_util};
 use crate::core::{settings, window};

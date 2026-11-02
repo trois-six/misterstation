@@ -19,7 +19,6 @@
 //! are tied to its daemons (class B, not added). Everything is built when
 //! the menu opens and dropped when it closes.
 
-use crate::core::locale::{self, tr};
 use std::rc::Rc;
 
 use super::gui_settings::GuiSettings;
@@ -29,6 +28,7 @@ use crate::core::gui_component::{self, GuiComponent};
 use crate::core::guis::gui_detect_device::GuiDetectDevice;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::input_manager::{self, JoystickDescription};
+use crate::core::locale::{self, tr};
 use crate::core::settings;
 use crate::core::{gun_manager, window};
 

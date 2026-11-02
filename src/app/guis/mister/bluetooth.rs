@@ -20,7 +20,6 @@
 //! search stops, waiting agent questions are answered "canceled"). Results
 //! (paired, connected, failures) are toasts.
 
-use crate::core::locale::tr;
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -33,6 +32,7 @@ use crate::app::mister::system::bluetooth::{
 };
 use crate::app::mister::system::worker::Waker;
 use crate::core::gui_component::{self, ComponentId, GuiComponent};
+use crate::core::locale::tr;
 use crate::core::window;
 
 // ---------------------------------------------------------------------------

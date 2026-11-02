@@ -40,7 +40,6 @@
 //! (`SystemConf`); the port's system-level keys live in `es_settings.cfg`
 //! too (feature A1, [`system_conf`]).
 
-use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
@@ -64,6 +63,7 @@ use crate::core::guis::gui_text_edit_popup::{GuiTextEditPopup, OkCallback};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};
 use crate::core::settings;

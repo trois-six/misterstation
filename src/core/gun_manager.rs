@@ -37,7 +37,6 @@
 //! [`render_overlays`] (last); the mouse pointer of Batocera (hit-testing
 //! GUI elements with the gun) is not ported, see the porting notes.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
 use std::rc::Rc;
@@ -57,6 +56,7 @@ use super::resources::texture_resource::TextureResource;
 use super::settings;
 use super::system_conf;
 use super::window;
+use crate::core::locale::tr;
 
 /// Linux input codes (`linux/input-event-codes.h`).
 pub mod codes {

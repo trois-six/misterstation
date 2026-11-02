@@ -19,7 +19,6 @@
 //! load (in the background with `AsyncFileIO`) when their tile shows:
 //! about six small textures. Nothing exists until the picker opens.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -33,6 +32,7 @@ use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{self, Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::Alignment;

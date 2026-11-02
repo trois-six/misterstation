@@ -21,7 +21,6 @@
 //!   opened, given back for cores, and watched from the main loop
 //!   ([`ScreenOwner`], `docs/MISTER.md`).
 
-use crate::core::locale::tr;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::io::Write;
 use std::path::PathBuf;
@@ -50,6 +49,7 @@ use crate::core::gui_component::{self, ComponentId};
 use crate::core::guis::gui_detect_device::GuiDetectDevice;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::input_manager;
+use crate::core::locale::tr;
 use crate::core::log::{self as es_log, LogLevel};
 use crate::core::mame_names;
 use crate::core::platform;

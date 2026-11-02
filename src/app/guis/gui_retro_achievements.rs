@@ -12,7 +12,6 @@
 //! (the profile is reused for [`cache::LIFETIME`]), and the badges, each
 //! downloaded to memory the first time it is drawn.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -33,6 +32,7 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::math::Transform;
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};

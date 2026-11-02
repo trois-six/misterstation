@@ -22,7 +22,6 @@
 //! for its duration (`UpdateTask`); no thread, timer or descriptor
 //! otherwise.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -32,6 +31,7 @@ use crate::app::mister::system::update::check::{self, CheckReport, DbState};
 use crate::app::mister::system::update::{
     self, Job, RebootAdvice, Setup, TaskResult, UpdateOutcome, UpdateTask, config,
 };
+use crate::core::locale::tr;
 use crate::core::utils::string_util::to_upper;
 use crate::core::window;
 

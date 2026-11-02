@@ -197,7 +197,7 @@ def process(path, dry, report):
     new = ''.join(out)
     if not re.search(r'^use crate::core::locale::(tr|\{[^}]*\btr\b)', new, re.M) \
             and not re.search(r'^use (super|crate)::.*\blocale::\{?[^;]*\btr\b', new, re.M):
-        m = re.search(r'^use ', new, re.M)
+        m = re.search(r'^use (crate|super)::', new, re.M) or re.search(r'^use ', new, re.M)
         imp = 'use crate::core::locale::tr;\n'
         new = new[:m.start()] + imp + new[m.start():] if m else imp + new
     open(path, 'w', encoding='utf-8').write(new)

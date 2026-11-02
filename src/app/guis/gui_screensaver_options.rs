@@ -7,7 +7,6 @@
 //! The subclasses (`GuiGeneralScreensaverOptions`, ...) wrap this struct
 //! and dereference to it, like the inherited members.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -29,6 +28,7 @@ use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_medium};
 use crate::core::settings;

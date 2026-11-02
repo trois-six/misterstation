@@ -13,7 +13,6 @@
 //! keep their look and their entries; the entries of later features are
 //! hooks in [`menu_stubs`](super::menu_stubs), hidden until filled in.
 
-use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::mpsc;
@@ -50,6 +49,7 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::{self, tr};
 use crate::core::log::{self as es_log, LogLevel};
 use crate::core::math;
 use crate::core::platform::QuitMode;

@@ -22,7 +22,6 @@
 //! keys offered are those of every game system, and leaving the menu
 //! saves the collection's `.xcc` file.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -43,6 +42,7 @@ use crate::core::gui_component::{
 use crate::core::guis::gui_text_edit_popup::{GuiTextEditPopup, OkCallback};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_medium};
 use crate::core::utils::string_util;

@@ -14,7 +14,6 @@
 //! four host public keys and `proftpd.conf`, hashes `1` once (tens of
 //! milliseconds) and scans `/proc` once, on the background worker.
 
-use crate::core::locale::tr;
 use std::sync::Arc;
 
 use super::services as services_screen;
@@ -23,6 +22,7 @@ use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::Roots;
 use crate::app::mister::system::security::{self, AnonymousFtp, PasswordCheck, SecurityStatus};
 use crate::app::mister::system::services::Host;
+use crate::core::locale::tr;
 
 /// What the screen needs from the system (a fake in tests).
 pub trait SecurityBackend: Send + Sync {

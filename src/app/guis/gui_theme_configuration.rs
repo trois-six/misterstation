@@ -18,7 +18,6 @@
 //! Cost: nothing until a menu opens or the theme set changes; then one
 //! small file written and one read.
 
-use crate::core::locale::{self, tr};
 use std::rc::Rc;
 
 use super::gui_menu::ext;
@@ -28,6 +27,7 @@ use crate::app::system_data::{self, SystemDataRef};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::gui_component::{self, GuiComponent};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::locale::{self, tr};
 use crate::core::settings;
 use crate::core::system_conf;
 use crate::core::theme_data::ThemeData;

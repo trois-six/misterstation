@@ -33,7 +33,6 @@
 //! [`window::remove_gui`]. The constructor reads nothing from the views, so
 //! a view may push it from its own input.
 
-use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -55,6 +54,7 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::{self, tr};
 use crate::core::renderer;
 use crate::core::utils::{file_system_util, string_util, time_util};
 use crate::core::{settings, window};

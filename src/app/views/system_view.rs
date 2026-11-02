@@ -27,7 +27,6 @@
 //!   a random system when that collection is off or on a long press;
 //! * the focused system's media folders are listed in the background.
 
-use crate::core::locale::{self, tr};
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -54,6 +53,7 @@ use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
+use crate::core::locale::{self, tr};
 use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3};
 use crate::core::multi_state_input::{HOLD_TIME, MultiStateInput};
 use crate::core::renderer;

@@ -29,7 +29,6 @@
 //! is closed, a message box says which button opens Main's OSD and which
 //! inputs Main's mapping cannot hold. Elsewhere OK is ES's.
 
-use crate::core::locale::{self, tr};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -48,6 +47,7 @@ use crate::core::gui_component::{
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::input_config::{DEVICE_CEC, DEVICE_KEYBOARD, Input, InputConfig, InputType};
 use crate::core::input_manager;
+use crate::core::locale::{self, tr};
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{

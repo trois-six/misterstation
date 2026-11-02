@@ -20,7 +20,6 @@
 //! background thread. Connection results (connected, wrong key, not in
 //! range...) are toasts.
 
-use crate::core::locale::tr;
 use std::cell::{Cell, Ref, RefCell};
 use std::net::Ipv4Addr;
 use std::rc::Rc;
@@ -41,6 +40,7 @@ use crate::app::mister::system::wpa::{
     WifiState, WpaState,
 };
 use crate::core::gui_component::{self, GuiComponent};
+use crate::core::locale::tr;
 use crate::core::window;
 
 // ---------------------------------------------------------------------------

@@ -17,7 +17,6 @@
 //! one menu row per entry. Rows are laid out once per folder, and only the
 //! visible ones are drawn.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
@@ -27,6 +26,7 @@ use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBa
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::paths;
 use crate::core::renderer;
 use crate::core::settings;

@@ -22,7 +22,6 @@
 //!
 //! Cost: nothing until opened; one login when the account changes.
 
-use crate::core::locale::{self, tr};
 use std::collections::HashSet;
 use std::rc::Rc;
 
@@ -35,6 +34,7 @@ use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::{GuiMsgBox, GuiMsgBoxIcon};
+use crate::core::locale::{self, tr};
 use crate::core::{settings, system_conf, window};
 
 /// Whether this is a MiSTer (the cores, not RetroArch, run the games).

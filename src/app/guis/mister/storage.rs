@@ -22,7 +22,6 @@
 //! thread (64 KiB stack) and one descriptor on `/proc/self/mounts`, a
 //! re-read (1 to 2 KB, RAM) and one `statvfs` per drive per mount change.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -40,6 +39,7 @@ use crate::app::mister::system::{Roots, update};
 use crate::core::components::async_notification_component::AsyncNotificationHandle;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component;
+use crate::core::locale::tr;
 use crate::core::utils::string_util::to_upper;
 use crate::core::window;
 

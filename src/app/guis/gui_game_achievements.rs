@@ -11,7 +11,6 @@
 //! Cost: nothing until opened; then one request on the background worker
 //! (reused for [`cache::LIFETIME`]) and the badges as they are drawn.
 
-use crate::core::locale::{self, tr};
 use std::rc::Rc;
 
 use crate::app::file_data::FileDataRef;
@@ -27,6 +26,7 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::{self, tr};
 use crate::core::math::Transform;
 use crate::core::utils::string_util;
 use crate::core::window;

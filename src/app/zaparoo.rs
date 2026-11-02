@@ -38,7 +38,6 @@
 //! `OK` (current Zaparoo answers `{"status":"ok",...}`); the entry was
 //! also shown for folders, which no tag can launch.
 
-use crate::core::locale::{self, tr};
 use std::cell::RefCell;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::rc::Rc;
@@ -52,6 +51,7 @@ use crate::app::services::{http_server, json};
 use crate::core::components::menu_component::MenuComponent;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::locale::{self, tr};
 use crate::core::window;
 
 /// Zaparoo Core's API port.

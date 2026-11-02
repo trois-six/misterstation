@@ -42,7 +42,6 @@
 //!   (stored and deflated entries, ZIP64); like miniz, an entry whose CRC
 //!   or size does not match its header gives no hash.
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fs::File;
@@ -58,6 +57,7 @@ use crate::app::system_data::SystemData;
 use crate::core::components::async_notification_component::AsyncNotificationHandle;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::{GuiMsgBox, MsgBoxFunc};
+use crate::core::locale::tr;
 use crate::core::utils::file_system_util;
 use crate::core::window::{self, UiThread};
 

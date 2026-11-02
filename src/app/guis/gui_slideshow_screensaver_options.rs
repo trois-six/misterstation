@@ -5,7 +5,6 @@
 //! picked with the file browser (`addBrowsablePath`), and its slideshow
 //! rows follow ES's (game info, clock, marquee and decoration).
 
-use crate::core::locale::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -19,6 +18,7 @@ use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent};
+use crate::core::locale::tr;
 use crate::core::math::{self, Vec2};
 use crate::core::power_saver;
 use crate::core::resources::font::{Alignment, Font, font_size_medium, font_size_small};

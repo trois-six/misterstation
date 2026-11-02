@@ -58,7 +58,6 @@
 //! page (HTML injection). `/storage/event` (Batocera's USB storage
 //! scripts) is not served.
 
-use crate::core::locale::tr;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, atomic::AtomicBool};
@@ -71,6 +70,7 @@ use crate::app::emulation_station::PROGRAM_VERSION_STRING;
 use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
 use crate::app::meta_data::{GameMetadata, MetaDataList, MetaDataType};
 use crate::app::system_data::{self, SystemDataRef};
+use crate::core::locale::tr;
 use crate::core::resources::resource_manager;
 use crate::core::utils::file_system_util;
 use crate::core::window::UiThread;

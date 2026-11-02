@@ -7,7 +7,6 @@
 //! after "INPUT" runs once the button press is handled, because the grid
 //! is dispatching that press.
 
-use crate::core::locale::tr;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -23,6 +22,7 @@ use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::power_saver;
 use crate::core::renderer;

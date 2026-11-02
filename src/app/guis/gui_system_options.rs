@@ -40,7 +40,6 @@
 //! (`custom_features::get`, cached), and one row per option is built;
 //! submenus are built when opened.
 
-use crate::core::locale::tr;
 use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeSet;
 use std::rc::{Rc, Weak};
@@ -66,6 +65,7 @@ use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentB
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::system_conf;
 use crate::core::utils::string_util;
 use crate::core::window;
