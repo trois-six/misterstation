@@ -474,11 +474,34 @@ impl PartialEq for DrawCmd {
     }
 }
 
+/// What a frame's [`swap_buffers`] did, for the main loop's pacing (not in
+/// ES, whose `SDL_GL_SwapWindow` always shows a frame and, with `VSync`,
+/// blocks until the vertical blank).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Swap {
+    /// Nothing reached the display (the frame did not change it), and
+    /// nothing waited.
+    Unchanged,
+    /// The frame was shown without waiting for the vertical blank.
+    Presented,
+    /// The frame was shown after a wait for the vertical blank: the swap
+    /// paced the loop, like ES's with `VSync`.
+    Synced,
+}
+
 /// Turns a frame's display list into pixels on a display.
 pub trait Backend {
     /// Draws `cmds` (in order, over a black clear). `force` means the
     /// previous contents of the display can't be trusted.
     fn render(&mut self, cmds: &[DrawCmd], force: bool);
+
+    /// What the last [`render`](Self::render) did. The default is the GPU
+    /// backends': they redraw and swap every frame, and the swap waits for
+    /// the vertical blank when `VSync` is on (with `VSync` off ES's swap
+    /// does not wait either).
+    fn last_swap(&self) -> Swap {
+        Swap::Synced
+    }
 
     /// The screen effects of the next frame ([`push_screen_effect`]),
     /// called before [`render`](Self::render) when there are some or when
@@ -822,8 +845,10 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
     });
 }
 
-/// `Renderer::swapBuffers`: hands the frame to the backend.
-pub fn swap_buffers() {
+/// `Renderer::swapBuffers`: hands the frame to the backend. Returns what
+/// the backend did with it ([`Swap`]), so the main loop can wait when the
+/// swap did not; [`Swap::Unchanged`] without a backend.
+pub fn swap_buffers() -> Swap {
     // Take the backend out while it renders so it may call back into this
     // module (e.g. to read the geometry) without a re-entrant borrow.
     let (cmds, force, backend, screen_effects) = with(|s| {
@@ -841,7 +866,9 @@ pub fn swap_buffers() {
             screen_effects,
         )
     });
-    let Some(mut backend) = backend else { return };
+    let Some(mut backend) = backend else {
+        return Swap::Unchanged;
+    };
     if let Some(mut screen_effects) = screen_effects {
         backend.set_screen_effects(&screen_effects);
         // keep the allocation for the next frame
@@ -858,6 +885,7 @@ pub fn swap_buffers() {
         &[]
     };
     backend.render(visible, force);
+    let swap = backend.last_swap();
     #[cfg(feature = "perf-stats")]
     crate::core::perf_stats::frame_end(visible.len(), visible.iter().map(|c| c.verts.len()).sum());
     with(|s| {
@@ -867,6 +895,7 @@ pub fn swap_buffers() {
         s.matrix = Transform::IDENTITY;
         s.texture = None;
     });
+    swap
 }
 
 /// Adds a pointwise effect over `rect` (screen pixels, clipped to the
@@ -961,7 +990,8 @@ mod tests {
             Box::new(Counting(seen.clone())),
         );
         draw_rect(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
-        swap_buffers();
+        // a backend without `last_swap` swaps like a GPU backend
+        assert_eq!(swap_buffers(), Swap::Synced);
         drop(deinit());
         seen.get()
     }

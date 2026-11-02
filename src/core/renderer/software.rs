@@ -11,7 +11,9 @@
 //! generic affine triangle rasterizer.
 
 use super::effects::{self, ScreenEffectRegion};
-use super::{Backend, Blend, DrawCmd, MipLevel, Pixels, Primitive, Rect, TextureType, Vertex};
+use super::{
+    Backend, Blend, DrawCmd, MipLevel, Pixels, Primitive, Rect, Swap, TextureType, Vertex,
+};
 use crate::core::math::Vec2;
 
 /// Where finished frames go: a framebuffer device, a window, a test buffer.
@@ -26,6 +28,12 @@ pub trait Surface {
     /// per-row copy); false lets the backend apply them to a copy of the
     /// dirty area.
     fn set_screen_effects(&mut self, _effects: &[ScreenEffectRegion]) -> bool {
+        false
+    }
+
+    /// Whether the last [`present`](Self::present) waited for the vertical
+    /// blank (a framebuffer with `FBIO_WAITFORVSYNC`); windows don't.
+    fn synced(&self) -> bool {
         false
     }
 }
@@ -45,6 +53,8 @@ pub struct SoftwareBackend {
     /// The frame with the effects applied, for surfaces that don't fuse
     /// them (allocated only while effects are active).
     scratch: Vec<u32>,
+    /// What the last [`Backend::render`] did.
+    last_swap: Swap,
 }
 
 impl SoftwareBackend {
@@ -59,6 +69,7 @@ impl SoftwareBackend {
             effects_dirty: Rect::default(),
             surface_fuses: false,
             scratch: Vec::new(),
+            last_swap: Swap::Unchanged,
         }
     }
 
@@ -83,6 +94,7 @@ impl Backend for SoftwareBackend {
             dirty = dirty.union(&self.effects_dirty.intersect(&screen));
             self.effects_dirty = Rect::default();
         }
+        self.last_swap = Swap::Unchanged;
         if !dirty.is_empty() {
             fill(&mut self.frame, self.width, dirty, 0xFF00_0000);
             #[cfg(feature = "perf-stats")]
@@ -109,6 +121,11 @@ impl Backend for SoftwareBackend {
             } else {
                 self.present_with_effects(dirty);
             }
+            self.last_swap = if self.surface.synced() {
+                Swap::Synced
+            } else {
+                Swap::Presented
+            };
         }
         self.prev.clear();
         self.prev.extend_from_slice(cmds);
@@ -134,6 +151,10 @@ impl Backend for SoftwareBackend {
     fn capture_frame(&mut self, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
         f(&self.frame, self.width, self.height);
         true
+    }
+
+    fn last_swap(&self) -> Swap {
+        self.last_swap
     }
 }
 
@@ -565,12 +586,18 @@ mod tests {
         frame: Rc<RefCell<Vec<u32>>>,
         dirty: Rc<RefCell<Vec<Rect>>>,
         width: i32,
+        /// Presents as if after a wait for the vertical blank.
+        synced: bool,
     }
 
     impl Surface for Probe {
         fn present(&mut self, frame: &[u32], _: i32, _: i32, dirty: Rect) {
             *self.frame.borrow_mut() = frame.to_vec();
             self.dirty.borrow_mut().push(dirty);
+        }
+
+        fn synced(&self) -> bool {
+            self.synced
         }
     }
 
@@ -637,16 +664,46 @@ mod tests {
     fn unchanged_frame_is_not_presented() {
         let p = setup(8, 8);
         fill(0.0, 0.0, 2.0, 2.0, 0xFFFFFFFF);
-        renderer::swap_buffers();
+        assert_eq!(renderer::swap_buffers(), Swap::Presented);
         fill(0.0, 0.0, 2.0, 2.0, 0xFFFFFFFF);
-        renderer::swap_buffers();
+        // nothing presented, nothing waited: the main loop paces itself
+        assert_eq!(renderer::swap_buffers(), Swap::Unchanged);
         assert_eq!(p.dirty.borrow().len(), 1);
         fill(1.0, 0.0, 2.0, 2.0, 0xFFFFFFFF);
-        renderer::swap_buffers();
+        assert_eq!(renderer::swap_buffers(), Swap::Presented);
         let dirty = *p.dirty.borrow().last().unwrap();
         assert!(dirty.x <= 0 && dirty.x + dirty.w >= 3 && dirty.w < 8);
         assert_eq!(p.px(0, 0), 0);
         assert_eq!(p.px(2, 0), 0xFFFFFF);
+    }
+
+    #[test]
+    fn swap_reports_a_present_after_the_vertical_blank() {
+        let probe = Probe {
+            width: 4,
+            synced: true,
+            ..Probe::default()
+        };
+        renderer::init(
+            Geometry {
+                window_width: 4,
+                window_height: 4,
+                screen_width: 4,
+                screen_height: 4,
+                ..Geometry::default()
+            },
+            Box::new(SoftwareBackend::new(4, 4, Box::new(probe.clone()))),
+        );
+        fill(0.0, 0.0, 2.0, 2.0, 0xFFFFFFFF);
+        assert_eq!(renderer::swap_buffers(), Swap::Synced);
+        // an unchanged frame does not reach the surface, so it waits for
+        // nothing
+        fill(0.0, 0.0, 2.0, 2.0, 0xFFFFFFFF);
+        assert_eq!(renderer::swap_buffers(), Swap::Unchanged);
+        assert_eq!(probe.dirty.borrow().len(), 1);
+        drop(renderer::deinit());
+        // no backend: nothing shown
+        assert_eq!(renderer::swap_buffers(), Swap::Unchanged);
     }
 
     #[test]
