@@ -160,12 +160,11 @@ pub fn find_in_db<'a>(text: &'a str, guid: &str) -> Option<&'a str> {
             let platform = line.split(',').find_map(|f| f.strip_prefix("platform:"));
             platform.is_none_or(|p| p == "Linux")
         })
-        .filter(|line| {
+        .rfind(|line| {
             let entry_guid = line.split(',').next().unwrap_or("");
             entry_guid.eq_ignore_ascii_case(guid)
                 || guid_eq_ignoring_crc(&entry_guid.to_ascii_lowercase(), guid)
         })
-        .next_back()
 }
 
 /// The `gamecontrollerdb.txt` files read, in priority order.
