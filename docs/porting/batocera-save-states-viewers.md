@@ -206,9 +206,12 @@ library, no external tool, `forbid(unsafe_code)`), renders the pages in
 memory. The file is memory-mapped, so a large magazine costs page cache,
 not RAM. Reasons over the alternatives: poppler (`pdftoppm`, Batocera's)
 writes files and needs the tools installed; PDFium needs a C++ library per
-target; MuPDF is AGPL. Size of the feature on the armv7 musl release build
-(measured): see the cost table. The DE10-Nano build never enables it
-(decision).
+target; MuPDF is AGPL. Measured on the armv7 musl release build
+(`--no-default-features --features mister-linux-update`): 10 273 960
+bytes, 14 167 864 with `pdf`, so **+3.7 MiB** (hayro's default features:
+the 14 standard PDF fonts and the CJK CMaps are embedded, so manuals
+without embedded fonts and Japanese manuals render). The DE10-Nano build
+never enables it (decision).
 
 # Cost
 
@@ -223,7 +226,7 @@ target; MuPDF is AGPL. Size of the feature on the armv7 musl release build
 | MiSTer state load | one uinput device for a few seconds, one key | nothing |
 | Image viewer | one texture per picture shown (texture cache) | nothing |
 | Document viewer | one thread while open; three page textures; one page decode or render per turn (CBZ JPEG ~150 ms at 1080p on the A9, estimate) | nothing |
-| PDF feature | +BINARY_SIZE on armv7 (PC / Pi builds only) | not built (DE10-Nano) |
+| PDF feature | +3.7 MiB of binary on armv7 (PC / Pi builds only); a page render takes the page's pixels plus hayro's caches, freed with the page | not built (DE10-Nano) |
 | Video viewer | the game lists' video player while it plays | nothing |
 
 # Deviations
@@ -267,6 +270,8 @@ target; MuPDF is AGPL. Size of the feature on the armv7 musl release build
   `AUTOSAVE`, `STATE_ARGS` with `states.expand(key)`; in `launch_game`,
   after the game (both branches), `crate::app::save_states::on_game_ended(self)`.
   Document the four placeholders in `expand_command`'s table.
+* `src/app/guis/gui_game_options.rs` GAME MEDIA entries follow Batocera's
+  game menu[^b-options].
 * `src/app/views/view_controller.rs`, `launch_ex`, after the "isn't a game"
   check: an image viewer system's item opens
   (`if game.get_source_file_data().get_system().is_image_viewer() {
@@ -313,3 +318,4 @@ target; MuPDF is AGPL. Size of the feature on the armv7 musl release build
 [^main-fileio]: Main_MiSTer file_io.cpp (FileGenerateSavestatePath)
 [^main-userio]: Main_MiSTer user_io.cpp (process_ss)
 [^hayro]: hayro, a pure-Rust PDF rasterizer
+[^b-options]: Batocera GuiGameOptions.cpp (GAME MEDIA, SAVESTATES)
