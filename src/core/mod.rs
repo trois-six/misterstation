@@ -32,6 +32,7 @@ pub mod sound;
 pub mod splash;
 pub mod system_conf;
 pub(crate) mod test_lock;
+pub mod text_to_speech;
 pub mod theme_data;
 pub mod utils;
 pub mod video;
