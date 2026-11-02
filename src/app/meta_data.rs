@@ -1482,6 +1482,10 @@ mod tests {
 
         // other scrapers: no media exclusion
         settings::set_string("Scraper", "TheGamesDB");
-        assert!(ScrapedImportRules::from_settings().excluded_media.is_empty());
+        assert!(
+            ScrapedImportRules::from_settings()
+                .excluded_media
+                .is_empty()
+        );
     }
 }
