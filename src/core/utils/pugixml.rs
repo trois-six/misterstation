@@ -32,11 +32,13 @@
 //! Nodes and attributes live in two arrays indexed by `u32` (no allocation
 //! per node). pugixml's strings are C strings inside the parse buffer; here
 //! the buffer is parsed in place exactly like pugixml (same writes, same
-//! terminators), then every name and value is copied, up to its first NUL,
-//! into one string table and the buffer is freed. A string that is not
+//! terminators), and a name or value is the range of the buffer up to its
+//! first NUL. The parsed buffer is validated as UTF-8 once, as a whole, and
+//! kept as the document's string table: no string is copied. When it is not
 //! valid UTF-8 (raw Latin-1 bytes in a file without declaration, a
-//! surrogate written by `&#xD800;`) is stored lossily converted, as every
-//! MiSTerStation string is UTF-8.
+//! surrogate written by `&#xD800;`), every string is copied into a new
+//! table instead, lossily converted when it is not valid UTF-8 itself, as
+//! every MiSTerStation string is UTF-8.
 //!
 //! # Example
 //!
@@ -771,12 +773,19 @@ impl Gap {
     }
 
     /// Collapse all gaps, return past-the-end pointer
+    ///
+    /// MiSTerStation: the `size` bytes the move leaves behind (stale
+    /// copies of the string's end, which the parser has passed and nothing
+    /// reads) are cleared, where pugixml leaves them: they could hold part
+    /// of a multi-byte character and make the buffer invalid UTF-8, which
+    /// would deny [`collect_strings`] its copy-free path.
     fn flush(&self, b: &mut [u8], s: usize) -> usize {
         match self.end {
             Some(end) => {
                 // Move [old_gap_end, current_pos) to [old_gap_start, ...)
                 debug_assert!(s >= end);
                 b.copy_within(end..s, end - self.size);
+                b[s - self.size..s].fill(0);
                 s - self.size
             }
             None => s,
@@ -1894,7 +1903,7 @@ fn parse(mut buffer: Vec<u8>, doc: &mut XmlDocument, optmsk: u32) -> XmlParseRes
     // Every element and almost every text node follows a '<': reserving
     // that many nodes up front avoids growing (copying) the arrays while
     // parsing large gamelists.
-    let tags = parser.b.iter().filter(|&&c| c == b'<').count();
+    let tags = count_byte(&parser.b, b'<');
     parser.nodes.reserve(tags);
     parser.last_child.reserve(parser.nodes.capacity());
     parser.last_child.resize(parser.nodes.len(), NONE);
@@ -1909,7 +1918,7 @@ fn parse(mut buffer: Vec<u8>, doc: &mut XmlDocument, optmsk: u32) -> XmlParseRes
     debug_assert!(result.offset >= 0 && result.offset as usize <= length);
 
     // the strings of the (possibly partial) tree
-    doc.strings = collect_strings(&parser.b, &mut parser.nodes, &mut parser.attrs);
+    doc.strings = collect_strings(parser.b, &mut parser.nodes, &mut parser.attrs);
     doc.nodes = parser.nodes;
     doc.attrs = parser.attrs;
 
@@ -1933,9 +1942,30 @@ fn parse(mut buffer: Vec<u8>, doc: &mut XmlDocument, optmsk: u32) -> XmlParseRes
     result
 }
 
-/// Copies every string (a C string in the parse buffer) into one table and
-/// turns the offsets into ranges of it.
-fn collect_strings(b: &[u8], nodes: &mut [NodeData], attrs: &mut [AttrData]) -> String {
+/// The number of `needle` bytes in `b`. Counted per block of 255 bytes in
+/// byte-wide counters, which the compiler vectorizes (16 bytes per NEON or
+/// SSE2 instruction); `filter().count()` widens each byte to a `usize`.
+fn count_byte(b: &[u8], needle: u8) -> usize {
+    b.chunks(255)
+        .map(|block| {
+            block
+                .iter()
+                .fold(0u8, |n, &c| n.wrapping_add(u8::from(c == needle)))
+        })
+        .map(usize::from)
+        .sum()
+}
+
+/// Turns the offsets of every string (a C string in the parse buffer)
+/// into ranges of the document's string table, and returns that table.
+///
+/// When the parsed buffer is valid UTF-8 and every string starts and ends
+/// on a character boundary (always, unless the file has invalid bytes, or
+/// a character reference gives a surrogate), the buffer itself is the
+/// table: its strings are used where they are, without copying them or
+/// validating each one. Otherwise each string is copied into a new table,
+/// lossily converted when it is not valid UTF-8.
+fn collect_strings(b: Vec<u8>, nodes: &mut [NodeData], attrs: &mut [AttrData]) -> String {
     fn measure(b: &[u8], s: &mut Str) -> usize {
         if s.is_null() {
             return 0;
@@ -1947,6 +1977,11 @@ fn collect_strings(b: &[u8], nodes: &mut [NodeData], attrs: &mut [AttrData]) -> 
             0
         };
         s.len as usize
+    }
+    fn on_boundaries(text: &str, s: Str) -> bool {
+        s.is_null()
+            || (text.is_char_boundary(s.start as usize)
+                && text.is_char_boundary((s.start + s.len) as usize))
     }
     fn copy(b: &[u8], s: &mut Str, out: &mut String) {
         if s.is_null() {
@@ -1966,11 +2001,32 @@ fn collect_strings(b: &[u8], nodes: &mut [NodeData], attrs: &mut [AttrData]) -> 
 
     let mut total = 0;
     for n in nodes.iter_mut() {
-        total += measure(b, &mut n.name) + measure(b, &mut n.value);
+        total += measure(&b, &mut n.name) + measure(&b, &mut n.value);
     }
     for a in attrs.iter_mut() {
-        total += measure(b, &mut a.name) + measure(b, &mut a.value);
+        total += measure(&b, &mut a.name) + measure(&b, &mut a.value);
     }
+
+    // the buffer as the table: a range of a `str` between two character
+    // boundaries is valid UTF-8
+    let b = match String::from_utf8(b) {
+        #[cfg(test)]
+        Ok(text) if tests::copy_strings() => text.into_bytes(),
+        Ok(text) => {
+            if nodes
+                .iter()
+                .all(|n| on_boundaries(&text, n.name) && on_boundaries(&text, n.value))
+                && attrs
+                    .iter()
+                    .all(|a| on_boundaries(&text, a.name) && on_boundaries(&text, a.value))
+            {
+                return text;
+            }
+            text.into_bytes()
+        }
+        Err(e) => e.into_bytes(),
+    };
+    let b = &b[..];
 
     let mut out = String::with_capacity(total);
     for n in nodes.iter_mut() {

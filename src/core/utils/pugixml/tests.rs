@@ -369,3 +369,138 @@ fn value_conversions() {
     assert_eq!(as_float(" 1.5e2x"), 150.0);
     assert_eq!(as_float(""), 0.0);
 }
+
+thread_local! {
+    /// Forces [`collect_strings`]'s copying path.
+    static COPY_STRINGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether [`collect_strings`] must copy the strings (see [`COPY_STRINGS`]).
+pub(super) fn copy_strings() -> bool {
+    COPY_STRINGS.with(std::cell::Cell::get)
+}
+
+type Dump = Vec<(XmlNodeType, String, String)>;
+
+/// Every node and attribute of a document, depth first: type, name, value.
+fn dump(doc: &XmlDocument) -> Dump {
+    fn walk(node: XmlNode<'_>, out: &mut Dump) {
+        out.push((node.node_type(), node.name().into(), node.value().into()));
+        for a in node.attributes() {
+            out.push((XmlNodeType::Null, a.name().into(), a.value().into()));
+        }
+        for c in node.children() {
+            walk(c, out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(doc.root(), &mut out);
+    out
+}
+
+/// Parses `bytes` with `options`, the strings used in place in the parse
+/// buffer when possible (`in_place`) or always copied.
+fn parse_bytes(bytes: &[u8], options: u32, in_place: bool) -> (XmlDocument, XmlParseResult) {
+    COPY_STRINGS.with(|c| c.set(!in_place));
+    let mut doc = XmlDocument::new();
+    let result = doc.load_buffer_with(bytes, options, XmlEncoding::Auto);
+    COPY_STRINGS.with(|c| c.set(false));
+    (doc, result)
+}
+
+/// The string table used in place gives the documents the copying path
+/// gives: same tree, same strings, same results, for every parse option,
+/// escapes next to multi-byte characters (which leave stale bytes behind
+/// the compacted string), invalid input and bundled files.
+#[test]
+fn strings_in_place_match_copied_strings() {
+    let mut inputs: Vec<Vec<u8>> = [
+        "<a b='&amp;éé' c=\"x&#xE9;y&lt;z\">t&amp;éèê&amp;ü<c>&#233;&#x1F600;</c>\r\n x\r\n</a>",
+        "<a>&amp;é&amp;</a>",
+        "<a>Pokémon &amp; Café\r\n\r\nmore &quot;text&quot; à la fin</a>",
+        "<?xml version=\"1.0\"?><!DOCTYPE x [<!ENTITY e 'é'>]><!-- é&amp;\r\né --><r><![CDATA[é\r\né]]>é<?pi é?>é</r>",
+        "<a b='  é \t\r\n é  '>  é \r\n é  </a>",
+        "<a>&#xD800;é</a>",
+        "<a>&#x110000;é</a>",
+        "<a>x&#0;é</a>",
+        "<a>é",
+        "<a>é</a>é",
+        "<a>é</b>",
+        "<a b='é",
+        "",
+    ]
+    .iter()
+    .map(|s| s.as_bytes().to_vec())
+    .collect();
+    inputs.push(b"<a b='\xe9'>caf\xe9 &amp; \xe9</a>".to_vec());
+    inputs.push(b"<a>\xc3</a>".to_vec());
+    inputs.push(b"<a>abc\xc3\xa9".to_vec());
+    inputs.push(b"\xef\xbb\xbf<a>\xc3\xa9</a>".to_vec());
+    inputs.push(b"<?xml version='1.0' encoding='latin1'?><a>caf\xe9</a>".to_vec());
+    inputs.push(b"\xff\xfe<\0a\0>\0\xe9\0<\0/\0a\0>\0".to_vec());
+    for file in [
+        "resources/mamebioses.xml",
+        "resources/gamesdb.xml",
+        "resources/genres.xml",
+        "tools/es-reference/fixtures/themes/entities.xml",
+        "tests/fixtures/scrapers/screenscraper_jeuinfos.xml",
+    ] {
+        let path = format!("{}/{file}", env!("CARGO_MANIFEST_DIR"));
+        inputs.push(std::fs::read(&path).unwrap());
+    }
+
+    for input in &inputs {
+        for options in [
+            PARSE_DEFAULT,
+            PARSE_FULL,
+            PARSE_MINIMAL,
+            PARSE_DEFAULT | PARSE_WNORM_ATTRIBUTE | PARSE_TRIM_PCDATA,
+            PARSE_FULL | PARSE_EMBED_PCDATA | PARSE_MERGE_PCDATA | PARSE_WS_PCDATA,
+            PARSE_DEFAULT | PARSE_FRAGMENT,
+        ] {
+            let (doc, result) = parse_bytes(input, options, true);
+            let (copied, copied_result) = parse_bytes(input, options, false);
+            let what = String::from_utf8_lossy(&input[..input.len().min(80)]);
+            assert_eq!(dump(&doc), dump(&copied), "{what:?} {options:#x}");
+            assert_eq!(
+                (result.status, result.offset, result.encoding),
+                (
+                    copied_result.status,
+                    copied_result.offset,
+                    copied_result.encoding
+                ),
+                "{what:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn strings_in_place() {
+    // an escape before multi-byte characters: the stale bytes the
+    // compaction leaves are cleared, the buffer is the table
+    let input = "<a b='&amp;éé'>&amp;éé</a>";
+    let (doc, result) = parse_bytes(input.as_bytes(), PARSE_DEFAULT, true);
+    assert!(result.ok());
+    assert_eq!(doc.strings.len(), input.len() + 1);
+    let a = doc.child("a").unwrap();
+    assert_eq!(a.text().get(), "&éé");
+    assert_eq!(a.attribute("b").unwrap().value(), "&éé");
+
+    // invalid UTF-8 and surrogates: copied, lossily converted
+    let (doc, _) = parse_bytes(b"<a>caf\xe9</a>", PARSE_DEFAULT, true);
+    assert_eq!(doc.child("a").unwrap().text().get(), "caf\u{FFFD}");
+    assert_eq!(doc.strings, "acaf\u{FFFD}");
+    assert_eq!(text_of("<a>&#xD800;x</a>"), "\u{FFFD}\u{FFFD}\u{FFFD}x");
+}
+
+#[test]
+fn byte_count() {
+    assert_eq!(count_byte(b"", b'<'), 0);
+    let big: Vec<u8> = (0..10_000u32)
+        .map(|i| if i % 3 == 0 { b'<' } else { b'a' })
+        .collect();
+    let expected = big.iter().filter(|&&c| c == b'<').count();
+    assert_eq!(count_byte(&big, b'<'), expected);
+    assert_eq!(count_byte(&[b'<'; 1000], b'<'), 1000);
+}
