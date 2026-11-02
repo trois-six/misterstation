@@ -275,6 +275,20 @@ fn process_notification_messages() {
 
     log::debug!("Notification message :{message}");
 
+    // Batocera's `processSongTitleNotifications`: a new song title replaces
+    // the previous ones
+    let song_icon = crate::core::audio_manager::SONG_TITLE_ICON;
+    if message.starts_with(song_icon) {
+        let removed: Vec<_> = with(|w| {
+            let (titles, others) = std::mem::take(&mut w.notification_popups)
+                .into_iter()
+                .partition(|p| p.borrow().message().contains(song_icon));
+            w.notification_popups = others;
+            titles
+        });
+        drop(removed);
+    }
+
     let info_popup = Rc::new(RefCell::new(GuiInfoPopup::new_notification(
         &message, duration,
     )));
@@ -1587,6 +1601,47 @@ mod tests {
         assert!(with(|w| w.notification_popups.is_empty()));
         assert!(power_saver::get_state());
         set_test_ticks(None);
+    }
+
+    #[test]
+    fn a_song_title_replaces_the_previous_ones() {
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(1280, 720);
+        assert!(init());
+        let icon = crate::core::audio_manager::SONG_TITLE_ICON;
+        let messages = || {
+            with(|w| {
+                w.notification_popups
+                    .iter()
+                    .map(|p| p.borrow().message().to_owned())
+                    .collect::<Vec<_>>()
+            })
+        };
+        window::display_notification_message(&format!("{icon}  First"), -1);
+        window::display_notification_message("hello", 4000);
+        window::display_notification_message(&format!("{icon}  Second"), -1);
+        // an icon inside a message is not a song title
+        window::display_notification_message(&format!("x {icon}"), 4000);
+        // one message per update
+        for _ in 0..3 {
+            window::update(16);
+        }
+        assert_eq!(messages(), ["hello".to_owned(), format!("{icon}  Second")]);
+        window::update(16);
+        assert_eq!(
+            messages(),
+            [
+                "hello".to_owned(),
+                format!("{icon}  Second"),
+                format!("x {icon}")
+            ]
+        );
+
+        // the next title also removes the toasts that contain the icon
+        window::display_notification_message(&format!("{icon}  Third"), -1);
+        window::update(16);
+        assert_eq!(messages(), ["hello".to_owned(), format!("{icon}  Third")]);
+        stop_notification_popups();
     }
 
     #[test]
