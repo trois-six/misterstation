@@ -1,0 +1,867 @@
+//! The overlays Batocera's `Window` draws above the GUIs (P1-P5, M11):
+//! the clock (`mClock`), the controller activity bar
+//! (`mControllerActivity`), the network and battery indicator
+//! (`mBatteryIndicator`), the volume box (`mVolumeInfo`), and the frame
+//! limit of Batocera's main loop.
+//!
+//! Not an ES file; re-implemented from Batocera's behavior. The window
+//! calls the hooks below ([`init`], [`on_theme_changed`], [`input`],
+//! [`update`], [`render`], [`render_top`]); each starts with one
+//! thread-local flag test, false when every overlay is off, so the window
+//! then pays nothing else and draws exactly ES's screens.
+//!
+//! The settings (`DrawClock`, `ClockMode12`, `ShowControllerActivity`,
+//! `ShowControllerBattery`, `ShowNetworkIndicator`, `ShowBattery`,
+//! `VolumePopup`, `FpsLimit`) are read by [`refresh`], never per frame:
+//! when the window initializes, when the theme changes, whenever the help
+//! prompts are set (each GUI pushed or closed, so after every menu) and
+//! by the menu rows that change them.
+//!
+//! Lean redesigns (same behavior, no thread, no timer of their own):
+//!
+//! * the clock text changes once a minute and the main loop is woken at
+//!   the next minute (`power_saver::wake_in`), where Batocera rebuilds it
+//!   every second;
+//! * the network state (a default route) and the device battery are read
+//!   on that same minute tick (the battery only while one was found),
+//!   where Batocera's watcher thread polls them every 5 seconds;
+//! * the players' controllers are looked up at most once a second while
+//!   frames run (and at once when an unknown controller sends an input),
+//!   their battery levels on the minute tick, where Batocera reads them
+//!   every frame;
+//! * the volume box is shown when the volume control reports a change
+//!   ([`volume_info_component::notify_volume_changed`]), where Batocera
+//!   reads the mixer every 40 ms.
+//!
+//! [`volume_info_component::notify_volume_changed`]: super::volume_info_component::notify_volume_changed
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use super::clock_component::clock_text;
+use super::controller_activity_component::{
+    ControllerActivityComponent, IndicatorSettings, MAX_PLAYERS, PLAYER_PAD_TIME_MS, PadInfo,
+    ShowBattery,
+};
+use super::fps_overlay;
+use super::system_status::{self, BatteryInfo};
+use super::text_component::TextComponent;
+use super::video_component::get_ticks;
+use super::volume_info_component::{self, VolumeInfoComponent};
+use crate::core::gui_component::GuiComponent;
+use crate::core::input_config::{Input, InputConfig};
+use crate::core::math::Transform;
+use crate::core::power_saver;
+use crate::core::renderer;
+use crate::core::resources::font::{
+    Alignment, DEFAULT_LINE_SPACING, FONT_PATH_REGULAR, Font, font_size_medium, font_size_small,
+};
+use crate::core::settings;
+use crate::core::theme_data::{self, ThemeData, theme_flags};
+use crate::core::utils::time_util;
+
+/// The clock's default color.
+const CLOCK_COLOR: u32 = 0x777777FF;
+
+/// How often the players' controllers are looked up while frames run.
+const PADS_REFRESH_MS: i32 = 1000;
+
+/// The settings the overlays follow, read by [`refresh`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct OverlaySettings {
+    /// `DrawClock`.
+    pub clock: bool,
+    /// `ClockMode12`.
+    pub clock_12: bool,
+    /// `ShowControllerActivity`, `ShowControllerBattery`,
+    /// `ShowNetworkIndicator`, `ShowBattery`.
+    pub indicators: IndicatorSettings,
+    /// `VolumePopup`.
+    pub volume_popup: bool,
+    /// `FpsLimit` (0: none).
+    pub fps_limit: i32,
+    /// Batocera's `fullScreenMenus()`: the clock and the battery indicator
+    /// are hidden under a menu.
+    pub full_screen_menus: bool,
+    /// `isSmallScreen()`: the controller bar is hidden under a menu.
+    pub small_screen: bool,
+}
+
+impl OverlaySettings {
+    /// The current settings.
+    pub fn read() -> Self {
+        let small_screen = theme_data::environment().small_screen;
+        let full_screen_menus = settings::with_string("FullScreenMenu", |v| match v {
+            Some(v) if !v.is_empty() => v == "true",
+            _ => small_screen,
+        });
+        Self {
+            clock: settings::get_bool("DrawClock"),
+            clock_12: settings::get_bool("ClockMode12"),
+            indicators: IndicatorSettings {
+                controller_activity: settings::get_bool("ShowControllerActivity"),
+                controller_battery: settings::get_bool("ShowControllerBattery"),
+                network: settings::get_bool("ShowNetworkIndicator"),
+                battery: ShowBattery::from_setting(&settings::get_string("ShowBattery")),
+            },
+            volume_popup: settings::get_bool("VolumePopup"),
+            fps_limit: settings::get_int("FpsLimit").max(0),
+            full_screen_menus,
+            small_screen,
+        }
+    }
+
+    /// Whether the battery indicator has something to show.
+    fn battery_indicator(&self) -> bool {
+        self.indicators.network || self.indicators.battery != ShowBattery::No
+    }
+
+    /// Whether any overlay is on.
+    pub fn any(&self) -> bool {
+        self.clock
+            || self.indicators.controller_activity
+            || self.battery_indicator()
+            || self.volume_popup
+            || self.fps_limit > 0
+    }
+}
+
+/// The overlays' state, created when one is turned on.
+#[derive(Default)]
+struct Overlays {
+    settings: OverlaySettings,
+    clock: Option<TextComponent>,
+    /// The minute the clock shows (`now / 60`), `None` to set it now.
+    clock_minute: Option<i64>,
+    activity: Option<ControllerActivityComponent>,
+    battery: Option<ControllerActivityComponent>,
+    volume: Option<VolumeInfoComponent>,
+    /// Volume changes are shown once a frame has run after `init` (the
+    /// volume restored at startup is not shown, like Batocera's first
+    /// reading).
+    volume_armed: bool,
+    /// The minute the network and battery were last read, `None` to read
+    /// them (the battery too) now.
+    status_minute: Option<i64>,
+    /// A battery was found at the last reading.
+    has_battery: bool,
+    pads: [Option<PadInfo>; MAX_PLAYERS],
+    pads_elapsed: i32,
+    /// `SDL_GetTicks()` when the frame started, for the frame limit.
+    frame_start: u32,
+}
+
+thread_local! {
+    /// Any overlay on (or the volume box showing): the one test the window
+    /// pays per hook.
+    static ACTIVE: Cell<bool> = const { Cell::new(false) };
+    static STATE: RefCell<Option<Box<Overlays>>> = const { RefCell::new(None) };
+    /// The theme the overlays are styled with (kept while they are off).
+    static THEME: RefCell<Option<Rc<ThemeData>>> = const { RefCell::new(None) };
+}
+
+fn with<R>(f: impl FnOnce(&mut Overlays) -> R) -> Option<R> {
+    STATE.with(|s| s.borrow_mut().as_deref_mut().map(f))
+}
+
+/// Whether any overlay is on.
+pub fn is_active() -> bool {
+    ACTIVE.with(Cell::get)
+}
+
+/// `Window::init`: the settings again, the volume box hidden and
+/// disarmed (Batocera's `mVolumeInfo->reset()`), the controllers looked
+/// up again.
+pub fn init() {
+    refresh();
+    with(|o| {
+        if let Some(volume) = &mut o.volume {
+            volume.hide();
+        }
+        o.volume_armed = false;
+        o.pads_elapsed = PADS_REFRESH_MS;
+        o.status_minute = None;
+    });
+}
+
+/// `Window::onThemeChanged`: the overlays are rebuilt with the new theme
+/// (Batocera re-applies the `screen` view's `clock`, `controllerActivity`
+/// and `batteryIndicator` elements and makes a new volume box for the new
+/// menu theme).
+pub fn on_theme_changed(theme: Option<&Rc<ThemeData>>) {
+    THEME.with(|t| *t.borrow_mut() = theme.cloned());
+    with(|o| {
+        o.clock = None;
+        o.activity = None;
+        o.battery = None;
+        o.volume = None;
+    });
+    refresh();
+}
+
+/// Reads the overlay settings again and builds or drops the overlays to
+/// match. Cheap (a few settings lookups); see the module docs for when it
+/// runs.
+pub fn refresh() {
+    let new = OverlaySettings::read();
+    if !new.any() {
+        // everything off: no state at all (a volume box showing is dropped,
+        // as Batocera stops drawing it with `VolumePopup` off)
+        drop(STATE.with(|s| s.borrow_mut().take()));
+        ACTIVE.with(|a| a.set(false));
+        return;
+    }
+
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let o = s.get_or_insert_with(|| {
+            Box::new(Overlays {
+                pads_elapsed: PADS_REFRESH_MS,
+                ..Overlays::default()
+            })
+        });
+        let old = o.settings;
+        o.settings = new;
+
+        if !new.clock {
+            o.clock = None;
+        } else if old.clock_12 != new.clock_12 {
+            o.clock_minute = None;
+        }
+
+        if !new.indicators.controller_activity {
+            o.activity = None;
+        }
+        if !new.battery_indicator() {
+            o.battery = None;
+        }
+        // an indicator turned on: read its state at once
+        if (new.indicators.network && !old.indicators.network)
+            || (new.indicators.battery != ShowBattery::No
+                && old.indicators.battery == ShowBattery::No)
+        {
+            o.status_minute = None;
+        }
+        if new.indicators.controller_battery != old.indicators.controller_battery {
+            o.pads_elapsed = PADS_REFRESH_MS;
+        }
+        for indicator in [&mut o.activity, &mut o.battery].into_iter().flatten() {
+            indicator.set_settings(new.indicators);
+        }
+
+        if !new.volume_popup {
+            o.volume = None;
+        }
+    });
+    ACTIVE.with(|a| a.set(true));
+}
+
+/// Builds the overlays turned on and not built yet (on the first frame
+/// after a change, so the screen size and fonts are final).
+fn build(o: &mut Overlays) {
+    let theme = THEME.with(|t| t.borrow().clone());
+    if o.settings.clock && o.clock.is_none() {
+        o.clock = Some(make_clock(theme.as_ref()));
+        o.clock_minute = None;
+    }
+    if o.settings.indicators.controller_activity && o.activity.is_none() {
+        let mut activity = ControllerActivityComponent::new();
+        if let Some(theme) = &theme {
+            activity.apply_theme(
+                theme,
+                "screen",
+                "controllerActivity",
+                theme_flags::ALL ^ theme_flags::TEXT,
+            );
+        }
+        activity.set_settings(o.settings.indicators);
+        activity.set_pads(&o.pads);
+        o.activity = Some(activity);
+        o.pads_elapsed = PADS_REFRESH_MS;
+    }
+    if o.settings.battery_indicator() && o.battery.is_none() {
+        let mut battery = ControllerActivityComponent::battery_indicator();
+        if let Some(theme) = &theme {
+            battery.apply_theme(theme, "screen", "batteryIndicator", theme_flags::ALL);
+        }
+        battery.set_settings(o.settings.indicators);
+        o.battery = Some(battery);
+        o.status_minute = None;
+    }
+}
+
+/// `mClock` as Batocera's `Window::init` and `onThemeChanged` set it up:
+/// the small font in grey at the bottom right, or the help bar's color
+/// and font of the theme's system view, then the theme's `screen` view
+/// `clock` text element.
+fn make_clock(theme: Option<&Rc<ThemeData>>) -> TextComponent {
+    let mut font = Font::get(font_size_small() as i32, FONT_PATH_REGULAR);
+    let mut color = CLOCK_COLOR;
+    if let Some(theme) = theme
+        && theme.get_element("screen", "clock", "text").is_none()
+        && let Some(elem) = theme.get_element("system", "help", "helpsystem")
+    {
+        // if clock element does not exist in screen view -> <view name="screen"><text name="clock">
+        // skin it from system.helpsystem -> <view name="system"><helpsystem name="help"> )
+        if elem.has("textColor") {
+            color = elem.get_uint("textColor");
+        }
+        if elem.has("fontPath") || elem.has("fontSize") {
+            let medium = Font::get(font_size_medium() as i32, FONT_PATH_REGULAR);
+            if let Some(f) = Font::get_from_theme(elem, theme_flags::ALL, Some(&medium)) {
+                font = f;
+            }
+        }
+    }
+
+    let (sw, sh) = (
+        renderer::get_screen_width() as f32,
+        renderer::get_screen_height() as f32,
+    );
+    let height = font.get_height(DEFAULT_LINE_SPACING);
+    let mut clock = TextComponent::with_text("", font, color, Alignment::Right);
+    clock.set_vertical_alignment(Alignment::Top);
+    clock.set_origin(0.0, 0.0);
+    clock.set_position(sw * 0.94, sh * 0.9965 - height, 0.0);
+    clock.set_size(sw * 0.05, 0.0);
+    if let Some(theme) = theme {
+        clock.apply_theme(
+            theme,
+            "screen",
+            "clock",
+            theme_flags::ALL ^ theme_flags::TEXT,
+        );
+    }
+    clock
+}
+
+/// Looks up the players' controllers (and their battery levels when
+/// `levels`, else the levels already known are kept).
+fn refresh_pads(o: &mut Overlays, levels: bool) {
+    let players = crate::core::input_manager::last_known_players_device_indexes();
+    let show_levels = o.settings.indicators.controller_battery;
+    let mut pads = [None; MAX_PLAYERS];
+    for (slot, player) in pads.iter_mut().zip(players.iter()) {
+        let Some(player) = player else { continue };
+        if player.index < 0 || player.index >= MAX_PLAYERS as i32 {
+            continue;
+        }
+        let known = o
+            .pads
+            .iter()
+            .flatten()
+            .find(|p| p.device_id == player.device_id)
+            .map(|p| p.battery_level);
+        let battery_level = match known {
+            Some(level) if !levels => level,
+            _ if show_levels => {
+                crate::core::input_manager::joystick_battery_level(player.device_id).unwrap_or(-1)
+            }
+            _ => -1,
+        };
+        *slot = Some(PadInfo {
+            device_id: player.device_id,
+            is_wheel: player.is_wheel,
+            battery_level,
+        });
+    }
+    o.pads = pads;
+    let guns = crate::core::gun_manager::guns().len();
+    if let Some(activity) = &mut o.activity {
+        activity.set_pads(&o.pads);
+        activity.set_guns(guns);
+    }
+}
+
+/// Reads the network and battery states (the minute tick). Without a
+/// battery at the `first` reading, the battery is not read again until the
+/// next first reading (`init`, a theme change, the option turned on).
+fn refresh_status(o: &mut Overlays, first: bool) {
+    let indicators = o.settings.indicators;
+    let Some(battery) = &mut o.battery else {
+        return;
+    };
+    if indicators.network {
+        battery.set_network_connected(network_connected());
+    }
+    if indicators.battery != ShowBattery::No && (first || o.has_battery) {
+        let info = device_battery();
+        o.has_battery = info.has_battery;
+        battery.set_battery_info(info);
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The network and battery states the tests see (none by default, so
+    /// that frames do not depend on the machine running them).
+    static TEST_STATUS: Cell<(bool, BatteryInfo)> = Cell::new((false, BatteryInfo::default()));
+}
+
+/// Sets the network and battery states the tests see.
+#[cfg(test)]
+pub fn set_test_status(connected: bool, battery: BatteryInfo) {
+    TEST_STATUS.with(|s| s.set((connected, battery)));
+}
+
+fn network_connected() -> bool {
+    #[cfg(test)]
+    return TEST_STATUS.with(Cell::get).0;
+    #[cfg(not(test))]
+    system_status::network_connected()
+}
+
+fn device_battery() -> BatteryInfo {
+    #[cfg(test)]
+    return TEST_STATUS.with(Cell::get).1;
+    #[cfg(not(test))]
+    system_status::battery()
+}
+
+/// `Window::input`: the controller bar sees every input (it never
+/// consumes one).
+pub fn input(config: &InputConfig, input: Input) {
+    if !is_active() {
+        return;
+    }
+    with(|o| {
+        let Some(activity) = &mut o.activity else {
+            return;
+        };
+        let device = config.get_device_id();
+        if device >= 0 && !activity.has_pad(device) {
+            // a controller the bar has not seen yet
+            refresh_pads(o, false);
+        }
+        let Some(activity) = &mut o.activity else {
+            return;
+        };
+        activity.input(config, input);
+        if activity.is_animating() {
+            // turn it off again without a timer
+            power_saver::wake_in(PLAYER_PAD_TIME_MS);
+        }
+    });
+}
+
+/// `Window::update`'s overlay part, at the start of the frame.
+pub fn update(delta_time: i32) {
+    if !is_active() {
+        return;
+    }
+    with(|o| {
+        if o.settings.fps_limit > 0 {
+            o.frame_start = get_ticks();
+        }
+        build(o);
+
+        // the volume box
+        if let Some(volume) = volume_info_component::take_pending_volume()
+            && o.volume_armed
+            && o.settings.volume_popup
+        {
+            o.volume
+                .get_or_insert_with(VolumeInfoComponent::new)
+                .show(volume);
+        }
+        o.volume_armed = true;
+        if let Some(v) = &mut o.volume {
+            v.update(delta_time);
+        }
+
+        // the minute tick: clock text, network and batteries
+        let wants_minute = o.clock.is_some() || o.battery.is_some();
+        if wants_minute || o.activity.is_some() {
+            let now = time_util::now();
+            let minute = now.div_euclid(60);
+            if let Some(clock) = &mut o.clock
+                && o.clock_minute != Some(minute)
+            {
+                o.clock_minute = Some(minute);
+                let text = clock_text(now, o.settings.clock_12);
+                if !text.is_empty() {
+                    clock.set_text(&text);
+                }
+            }
+            if o.status_minute != Some(minute) {
+                let first = o.status_minute.is_none();
+                refresh_status(o, first);
+                if o.activity.is_some() && !first {
+                    // the controllers' battery levels
+                    refresh_pads(o, true);
+                    o.pads_elapsed = 0;
+                }
+                o.status_minute = Some(minute);
+            }
+            if wants_minute {
+                power_saver::wake_in(((60 - now.rem_euclid(60)) * 1000) as i32);
+            }
+        }
+
+        // the controllers, at most once a second while frames run
+        if o.activity.is_some() {
+            o.pads_elapsed += delta_time;
+            if o.pads_elapsed >= PADS_REFRESH_MS {
+                o.pads_elapsed = 0;
+                refresh_pads(o, false);
+            }
+            if let Some(activity) = &mut o.activity {
+                activity.update(delta_time);
+            }
+        }
+    });
+}
+
+/// `Window::render`'s clock, controller bar and battery indicator, drawn
+/// after the help prompts. `gui_count` is the size of the GUI stack.
+pub fn render(transform: &Transform, gui_count: usize) {
+    if !is_active() {
+        return;
+    }
+    with(|o| {
+        let menu_open = gui_count >= 2;
+        if !menu_open || !o.settings.full_screen_menus {
+            if let Some(clock) = &mut o.clock {
+                clock.render(transform);
+            }
+        }
+        if !menu_open || !o.settings.small_screen {
+            if let Some(activity) = &mut o.activity {
+                activity.render(transform);
+            }
+        }
+        if !menu_open || !o.settings.full_screen_menus {
+            if let Some(battery) = &mut o.battery {
+                battery.render(transform);
+            }
+        }
+        renderer::set_matrix(transform);
+    });
+}
+
+/// `Window::render`'s volume box (above the screensaver and the `screen`
+/// extras).
+pub fn render_top(transform: &Transform) {
+    if !is_active() {
+        return;
+    }
+    with(|o| {
+        if let Some(volume) = &mut o.volume {
+            volume.render(transform);
+        }
+    });
+}
+
+/// Batocera's frame limit (`FpsLimit`), at the end of the frame: the wait
+/// before the buffers are swapped.
+pub fn end_frame() {
+    if !is_active() {
+        return;
+    }
+    let wait = with(|o| {
+        let process = get_ticks().wrapping_sub(o.frame_start) as i32;
+        fps_overlay::frame_wait(o.settings.fps_limit, process)
+    })
+    .flatten();
+    if let Some(ms) = wait {
+        std::thread::sleep(std::time::Duration::from_millis(u64::from(ms)));
+    }
+}
+
+/// The clock's text (tests and diagnostics).
+pub fn clock_shown() -> Option<String> {
+    with(|o| o.clock.as_ref().map(|c| c.text().to_owned())).flatten()
+}
+
+/// Whether the volume box is showing.
+pub fn volume_showing() -> bool {
+    with(|o| o.volume.as_ref().is_some_and(|v| v.is_showing())).unwrap_or(false)
+}
+
+/// Drops every overlay and the theme (tests).
+#[cfg(test)]
+pub fn reset() {
+    drop(STATE.with(|s| s.borrow_mut().take()));
+    THEME.with(|t| t.borrow_mut().take());
+    ACTIVE.with(|a| a.set(false));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::components::test_util;
+
+    const KEYS: &[&str] = &[
+        "DrawClock",
+        "ClockMode12",
+        "ShowControllerActivity",
+        "ShowControllerBattery",
+        "ShowNetworkIndicator",
+        "ShowBattery",
+        "VolumePopup",
+        "FpsLimit",
+    ];
+
+    fn all_off() {
+        settings::set_bool("DrawClock", false);
+        settings::set_bool("ShowControllerActivity", false);
+        settings::set_bool("ShowNetworkIndicator", false);
+        settings::set_string("ShowBattery", "");
+        settings::set_bool("VolumePopup", false);
+        settings::set_int("FpsLimit", 0);
+    }
+
+    fn restore() {
+        settings::set_bool("DrawClock", true);
+        settings::set_bool("ClockMode12", false);
+        settings::set_bool("ShowControllerActivity", true);
+        settings::set_bool("ShowControllerBattery", true);
+        settings::set_bool("ShowNetworkIndicator", true);
+        settings::set_string("ShowBattery", "text");
+        settings::set_bool("VolumePopup", true);
+        settings::set_int("FpsLimit", 0);
+        reset();
+    }
+
+    #[test]
+    fn batocera_defaults_turn_the_overlays_on() {
+        let _lock = test_util::settings_lock();
+        let _ = KEYS;
+        restore();
+        let s = OverlaySettings::read();
+        assert!(s.clock && !s.clock_12);
+        assert!(s.indicators.controller_activity && s.indicators.controller_battery);
+        assert!(s.indicators.network);
+        assert_eq!(s.indicators.battery, ShowBattery::Text);
+        assert!(s.volume_popup);
+        assert_eq!(s.fps_limit, 0);
+        assert!(s.any());
+    }
+
+    #[test]
+    fn all_off_costs_one_flag_and_draws_nothing() {
+        let _lock = test_util::settings_lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        all_off();
+        on_theme_changed(None);
+        assert!(!is_active());
+        assert!(STATE.with(|s| s.borrow().is_none()));
+        update(16);
+        render(&Transform::IDENTITY, 1);
+        render_top(&Transform::IDENTITY);
+        assert!(rec.frame().is_empty());
+        // a volume change is not shown either
+        volume_info_component::notify_volume_changed(20);
+        update(16);
+        assert!(!volume_showing());
+        let _ = volume_info_component::take_pending_volume();
+        restore();
+    }
+
+    #[test]
+    fn clock_shows_the_time_at_the_bottom_right() {
+        let _lock = test_util::settings_lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        all_off();
+        settings::set_bool("DrawClock", true);
+        on_theme_changed(None);
+        assert!(is_active());
+        update(16);
+        let text = clock_shown().expect("clock built");
+        assert_eq!(text.len(), 5, "{text}");
+        assert_eq!(&text[2..3], ":");
+        render(&Transform::IDENTITY, 1);
+        let frame = rec.frame();
+        assert!(!frame.is_empty());
+        let x = frame[0].verts[0].pos.x;
+        assert!(x > 1280.0 * 0.9, "{x}");
+
+        // hidden under a menu only with full-screen menus
+        render(&Transform::IDENTITY, 2);
+        assert!(!rec.frame().is_empty());
+        settings::set_string("FullScreenMenu", "true");
+        refresh();
+        render(&Transform::IDENTITY, 2);
+        assert!(rec.frame().is_empty());
+        settings::set_string("FullScreenMenu", "");
+
+        settings::set_bool("ClockMode12", true);
+        refresh();
+        update(16);
+        assert!(clock_shown().unwrap().ends_with('M'));
+        restore();
+    }
+
+    #[test]
+    fn a_retropie_theme_lends_its_help_color_to_the_clock() {
+        let _lock = test_util::settings_lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        let theme = test_util::theme(
+            r#"<view name="system"><helpsystem name="help"><textColor>123456FF</textColor></helpsystem></view>"#,
+        );
+        let color_of = |mut clock: TextComponent| {
+            clock.set_text("12:34");
+            clock.render(&Transform::IDENTITY);
+            let frame = rec.frame();
+            frame.iter().find(|c| c.texture.is_some()).unwrap().verts[0].col
+        };
+        assert_eq!(color_of(make_clock(Some(&theme))), 0x123456FF);
+        assert_eq!(color_of(make_clock(None)), CLOCK_COLOR);
+    }
+
+    #[test]
+    fn volume_changes_show_the_box_except_the_first_frame() {
+        let _lock = test_util::settings_lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        all_off();
+        settings::set_bool("VolumePopup", true);
+        on_theme_changed(None);
+        init();
+        // a change before the first frame (the volume restored at startup)
+        volume_info_component::notify_volume_changed(40);
+        update(16);
+        assert!(!volume_showing());
+
+        volume_info_component::notify_volume_changed(45);
+        update(16);
+        assert!(volume_showing());
+        render_top(&Transform::IDENTITY);
+        assert!(!rec.frame().is_empty());
+        assert!(!power_saver::get_state());
+
+        update(volume_info_component::VISIBLE_TIME + volume_info_component::FADE_TIME + 1);
+        assert!(!volume_showing());
+
+        // turned off while showing: hidden at once
+        volume_info_component::notify_volume_changed(50);
+        update(16);
+        assert!(volume_showing());
+        settings::set_bool("VolumePopup", false);
+        refresh();
+        assert!(!volume_showing());
+        assert!(!is_active());
+        restore();
+    }
+
+    #[test]
+    fn frame_limit_waits_after_the_frame() {
+        let _lock = test_util::settings_lock();
+        let _rec = test_util::Recorder::install(1280, 720);
+        all_off();
+        settings::set_int("FpsLimit", 25);
+        on_theme_changed(None);
+        assert!(is_active());
+        let start = std::time::Instant::now();
+        update(16);
+        end_frame();
+        assert!(start.elapsed() >= std::time::Duration::from_millis(30));
+        restore();
+    }
+
+    #[test]
+    fn indicators_follow_their_settings() {
+        let _lock = test_util::settings_lock();
+        let _rec = test_util::Recorder::install(1280, 720);
+        all_off();
+        settings::set_bool("ShowControllerActivity", true);
+        on_theme_changed(None);
+        update(16);
+        assert!(with(|o| o.activity.is_some()).unwrap());
+        assert!(with(|o| o.battery.is_none()).unwrap());
+
+        settings::set_bool("ShowNetworkIndicator", true);
+        refresh();
+        update(16);
+        assert!(with(|o| o.battery.is_some()).unwrap());
+        // disconnected (the tests' default): nothing drawn
+        render(&Transform::IDENTITY, 1);
+        assert!(_rec.frame().is_empty());
+
+        // connected, with a battery: the icons at the top right, read at
+        // the first frame after the option was turned on
+        set_test_status(
+            true,
+            BatteryInfo {
+                has_battery: true,
+                level: 80,
+                is_charging: false,
+            },
+        );
+        settings::set_string("ShowBattery", "icon");
+        refresh();
+        update(16);
+        // the icons load in the background: a few frames at most
+        let mut frame = Vec::new();
+        for _ in 0..200 {
+            render(&Transform::IDENTITY, 1);
+            frame = _rec.frame();
+            if frame.len() == 2 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+
+        assert_eq!(frame.len(), 2, "network and battery icons");
+        assert!(frame.iter().all(|c| c.texture.is_some()));
+        assert!(frame[0].verts[0].pos.y < 720.0 * 0.1);
+        set_test_status(false, BatteryInfo::default());
+
+        settings::set_bool("ShowControllerActivity", false);
+        settings::set_bool("ShowNetworkIndicator", false);
+        settings::set_string("ShowBattery", "");
+        refresh();
+        assert!(!is_active());
+        restore();
+    }
+
+    /// The UI SETTINGS and OTHER SETTINGS rows (`menu_stubs`).
+    #[test]
+    fn menu_rows_set_the_overlays() {
+        use crate::app::guis::gui_settings::GuiSettings;
+        use crate::app::guis::gui_settings::test_util::{Env, labels, options};
+        use crate::app::guis::menu_stubs::{self, MenuFlags};
+        use crate::core::components::switch_component::SwitchComponent;
+
+        let _env = Env::new();
+        restore();
+        let flags = Rc::new(MenuFlags::default());
+
+        let mut s = GuiSettings::new("UI SETTINGS");
+        menu_stubs::ui_display_rows(&mut s, &flags);
+        let mut expected = vec!["SHOW CLOCK", "SHOW CLOCK IN 12-HOUR FORMAT"];
+        if system_status::battery().has_battery {
+            expected.push("SHOW BATTERY STATUS");
+        }
+        expected.extend(["SHOW NETWORK INDICATOR", "SHOW OVERLAY WHEN VOLUME CHANGES"]);
+        assert_eq!(labels(s.menu()), expected);
+
+        // SHOW CLOCK off: saved and applied when the menu closes
+        on_theme_changed(None);
+        update(16);
+        assert!(clock_shown().is_some());
+        let switch = crate::app::guis::gui_settings::test_util::row_component(s.menu(), 0);
+        switch
+            .borrow_mut()
+            .as_any_mut()
+            .downcast_mut::<SwitchComponent>()
+            .unwrap()
+            .set_state(false);
+        s.save();
+        assert!(!settings::get_bool("DrawClock"));
+        assert!(clock_shown().is_none());
+
+        let mut s = GuiSettings::new("OTHER SETTINGS");
+        settings::set_int("FpsLimit", 45);
+        menu_stubs::video_options_rows(&mut s, &flags);
+        assert_eq!(labels(s.menu()), ["FPS LIMIT"]);
+        let (names, selected) = options::<i32>(s.menu(), 0);
+        assert_eq!(
+            names,
+            [
+                "NO", "25", "30", "50", "60", "75", "90", "100", "120", "144", "45"
+            ]
+        );
+        assert_eq!(selected, [45]);
+        restore();
+    }
+}

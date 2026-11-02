@@ -11,8 +11,10 @@ pub mod component_grid;
 pub mod component_list;
 pub mod component_tab;
 pub mod container_component;
+pub mod controller_activity_component;
 pub mod date_time_component;
 pub mod date_time_edit_component;
+pub mod fps_overlay;
 pub mod grid_tile_component;
 pub mod help_component;
 pub mod i_list;
@@ -41,7 +43,9 @@ pub mod video_component;
 #[cfg(feature = "omxplayer")]
 pub mod video_player_component;
 pub mod video_vlc_component;
+pub mod volume_info_component;
 pub mod web_image_component;
+pub mod window_overlays;
 
 /// Registers the components `ThemeData::makeExtras` instantiates (`image`
 /// and `text`), see [`crate::core::theme_data::register_extra_factory`].

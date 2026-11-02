@@ -24,9 +24,11 @@ use crate::core::backend::keycodes::{SDLK_g, SDLK_i, SDLK_t};
 use crate::core::backend::keymod;
 use crate::core::components;
 use crate::core::components::async_notification_component::AsyncNotificationComponent;
+use crate::core::components::fps_overlay;
 use crate::core::components::help_component::HelpComponent;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::video_component::get_ticks;
+use crate::core::components::window_overlays;
 use crate::core::gui_component::GuiComponent;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
@@ -103,6 +105,9 @@ pub fn init() -> bool {
         );
     }
 
+    // Batocera: the clock, the indicators, the volume box (P1-P5)
+    window_overlays::init();
+
     // update our help because font sizes probably changed
     if let Some(top) = peek_gui() {
         top.borrow_mut().update_help_prompts();
@@ -175,14 +180,22 @@ pub(super) fn input(config: &InputConfig, input: Input) {
     {
         // toggle TextComponent debug view with Ctrl-I
         settings::set_bool("DebugImage", !settings::get_bool("DebugImage"));
-    } else if let Some(top) = peek_gui() {
-        // this is where the majority of inputs will be consumed: the GuiComponent Stack
-        top.borrow_mut().input(config, input);
+    } else {
+        // Batocera: the controller activity bar sees every input
+        window_overlays::input(config, input);
+
+        if let Some(top) = peek_gui() {
+            // this is where the majority of inputs will be consumed: the GuiComponent Stack
+            top.borrow_mut().input(config, input);
+        }
     }
 }
 
 /// `Window::update`.
 pub(super) fn update(delta_time: i32) {
+    // Batocera: the overlays (clock, indicators, volume box, frame limit)
+    window_overlays::update(delta_time);
+
     // Batocera: the work other threads posted, then one toast
     if let Some(mut posted) = super::take_posted() {
         super::process_posted_functions(&mut posted);
@@ -201,7 +214,8 @@ pub(super) fn update(delta_time: i32) {
 
         w.frame_time_elapsed += delta_time;
         w.frame_count_elapsed += 1;
-        if w.frame_time_elapsed > 500 {
+        // Batocera: every 250 ms (ES: 500)
+        if w.frame_time_elapsed > fps_overlay::UPDATE_INTERVAL_MS {
             w.average_delta_time = w.frame_time_elapsed / w.frame_count_elapsed;
             Some((w.frame_time_elapsed, w.frame_count_elapsed))
         } else {
@@ -211,11 +225,14 @@ pub(super) fn update(delta_time: i32) {
 
     if let Some((frame_time_elapsed, frame_count_elapsed)) = frame_stats {
         if settings::get_bool("DrawFramerate") {
-            let text = framerate_text(frame_time_elapsed, frame_count_elapsed);
-            if let Some(font) = with(|w| w.default_fonts.get(1).cloned()) {
-                let cache = font.build_text_cache_at(&text, 50.0, 50.0, 0xFF00FFFF);
-                with(|w| w.frame_data_text = Some(cache));
-            }
+            // Batocera (M12): the memory figures, in a framed box
+            let stats = fps_overlay::MemoryStats::current();
+            let text = fps_overlay::framerate_text(frame_time_elapsed, frame_count_elapsed, &stats);
+            let cache = fps_overlay::build(&text);
+            with(|w| w.frame_data_text = Some(cache));
+        } else if fps_overlay::is_built() {
+            with(|w| w.frame_data_text = None);
+            fps_overlay::release();
         }
 
         with(|w| {
@@ -483,24 +500,6 @@ fn render_notifications(transform: &Transform) {
     render_async_notifications(transform);
 }
 
-/// The `DrawFramerate` text of `Window::update`.
-fn framerate_text(frame_time_elapsed: i32, frame_count_elapsed: i32) -> String {
-    // vram
-    let texture_vram_usage_mb = TextureResource::get_total_mem_usage() as f32 / 1000.0 / 1000.0;
-    let texture_total_usage_mb = TextureResource::get_total_texture_size() as f32 / 1000.0 / 1000.0;
-    let font_vram_usage_mb = Font::get_total_mem_usage() as f32 / 1000.0 / 1000.0;
-
-    // fps (std::fixed stays on, so the VRAM figures keep 2 decimals)
-    format!(
-        "{:.1}fps, {:.2}ms\nFont VRAM: {:.2} Tex VRAM: {:.2} Tex Max: {:.2}",
-        1000.0f32 * frame_count_elapsed as f32 / frame_time_elapsed as f32,
-        frame_time_elapsed as f32 / frame_count_elapsed as f32,
-        font_vram_usage_mb,
-        texture_vram_usage_mb,
-        texture_total_usage_mb
-    )
-}
-
 /// `Window::render`.
 pub(super) fn render() {
     let transform = Transform::IDENTITY;
@@ -550,11 +549,18 @@ pub(super) fn render() {
 
     if settings::get_bool("DrawFramerate") {
         with(|w| {
-            if let (Some(cache), Some(font)) = (&w.frame_data_text, w.default_fonts.get(1)) {
-                renderer::set_matrix(&Transform::IDENTITY);
-                font.render_text_cache(Some(cache));
+            if let Some(cache) = &w.frame_data_text {
+                fps_overlay::render(cache);
             }
         });
+    }
+
+    // Batocera: the clock, the controller activity bar, the network and
+    // battery indicator (with every overlay off, this flag is the only
+    // cost of the overlays in a frame)
+    let overlays = window_overlays::is_active();
+    if overlays {
+        window_overlays::render(&transform, with(|w| w.gui_stack.len()));
     }
 
     let screensaver_time = settings::get_int("ScreenSaverTime") as u32;
@@ -576,6 +582,11 @@ pub(super) fn render() {
         for extra in with(|w| w.screen_extras.clone()) {
             extra.borrow_mut().render(&transform);
         }
+    }
+
+    // Batocera: the volume box
+    if overlays {
+        window_overlays::render_top(&transform);
     }
 
     if let Some(info_popup) = with(|w| w.info_popup.clone()) {
@@ -602,6 +613,11 @@ pub(super) fn render() {
     // Mark the end of a frame for the texture cache so its eviction logic can
     // distinguish textures that were just rendered from older entries.
     TextureResource::next_bind_generation();
+
+    // Batocera: FPS LIMIT, the wait before the buffers are swapped
+    if overlays {
+        window_overlays::end_frame();
+    }
 }
 
 /// Batocera's `Window::renderMenuBackgroundShader`: draws the frozen screen
@@ -694,6 +710,9 @@ pub fn on_theme_changed(theme: Option<&Rc<crate::core::theme_data::ThemeData>>) 
     }
 
     reset_menu_background_shader();
+
+    // Batocera: the overlays styled by the new theme
+    window_overlays::on_theme_changed(theme);
 }
 
 /// `Window::renderLoadingScreen(text, percent = -1, opacity = 255)`, which is
@@ -862,6 +881,11 @@ pub(super) fn set_help_prompts(prompts: &[HelpPrompt], style: &HelpStyle) {
     help.clear_prompts();
     help.set_style(style);
     help.set_prompts(&add_prompts);
+    drop(help);
+
+    // Batocera resets the clock here; the overlays also follow their
+    // settings, which change in menus (this runs whenever one closes)
+    window_overlays::refresh();
 }
 
 /// The dedup / dpad merge / sort part of `Window::setHelpPrompts`.
@@ -1293,11 +1317,12 @@ mod tests {
         assert_eq!(take(&log), ["gui update 10", "saver update 10"]);
         window::update(100);
         assert_eq!(with(|w| w.time_since_last_input), 110);
-        // > 500ms: average over the frames, counters reset
-        for _ in 0..4 {
+        // > 250ms (Batocera; ES: 500): average over the frames, counters
+        // reset
+        for _ in 0..2 {
             window::update(100);
         }
-        assert_eq!(with(|w| w.average_delta_time), (10 + 5 * 100) / 6);
+        assert_eq!(with(|w| w.average_delta_time), (10 + 3 * 100) / 4);
         assert_eq!(
             with(|w| (w.frame_time_elapsed, w.frame_count_elapsed)),
             (0, 0)
@@ -1306,14 +1331,55 @@ mod tests {
         window::normalize_next_update();
         take(&log);
         window::update(1000);
-        assert_eq!(take(&log), ["gui update 85", "saver update 85"]);
+        assert_eq!(take(&log), ["gui update 77", "saver update 77"]);
+    }
+
+    /// Batocera's clock and indicators off (they are on by default), for
+    /// the tests counting draw calls.
+    fn overlays_off() {
+        settings::set_bool("DrawClock", false);
+        settings::set_bool("ShowControllerActivity", false);
+        settings::set_bool("ShowNetworkIndicator", false);
+        settings::set_string("ShowBattery", "");
+        settings::set_bool("VolumePopup", false);
+        window_overlays::refresh();
     }
 
     #[test]
-    fn framerate_text_format() {
-        let text = framerate_text(600, 36);
-        assert!(text.starts_with("60.0fps, 16.67ms\nFont VRAM: "), "{text}");
-        assert!(text.contains(" Tex VRAM: ") && text.contains(" Tex Max: "));
+    fn overlays_draw_above_the_help_and_cost_nothing_when_off() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(1280, 720);
+        overlays_off();
+        assert!(init());
+        assert!(!window_overlays::is_active());
+        window::update(16);
+        window::render();
+        let without = rec.frame().len();
+
+        // Batocera's default: the clock at the bottom right
+        settings::set_bool("DrawClock", true);
+        window_overlays::refresh();
+        window::update(16);
+        window::render();
+        let frame = rec.frame();
+        assert_eq!(frame.len(), without + 1);
+        assert!(frame.last().unwrap().verts[0].pos.x > 1280.0 * 0.9);
+        overlays_off();
+    }
+
+    #[test]
+    fn framerate_box_follows_the_setting() {
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(1280, 720);
+        assert!(init());
+        settings::set_bool("DrawFramerate", true);
+        update(300);
+        assert!(with(|w| w.frame_data_text.is_some()));
+        assert!(fps_overlay::is_built());
+        settings::set_bool("DrawFramerate", false);
+        update(300);
+        assert!(with(|w| w.frame_data_text.is_none()));
+        assert!(!fps_overlay::is_built());
     }
 
     #[test]
@@ -1659,6 +1725,7 @@ mod tests {
     fn toasts_and_cards_render_above_the_guis_but_not_the_screensaver() {
         let _lock = test_util::settings_lock();
         let rec = Recorder::install(1280, 720);
+        overlays_off();
         assert!(init());
         window::display_notification_message("hello", 4000);
         let card = window::create_async_notification_component(true);
@@ -1838,6 +1905,7 @@ mod tests {
     fn screen_view_extras_render_above_the_guis() {
         let _lock = test_util::settings_lock();
         let backend = Capturing::install();
+        overlays_off();
         assert!(init());
         let log = Log::default();
         let _bottom = push("bottom", &log, &[]);
