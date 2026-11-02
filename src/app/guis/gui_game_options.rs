@@ -523,6 +523,9 @@ impl GuiGameOptions {
         let is_appendable_to_collection = game.get_type() == FileType::Game
             && (system.is_game_system() || system.is_group_system());
 
+        // Batocera: ZAPAROO, when Zaparoo Core answers on this machine
+        crate::app::zaparoo::add_game_menu_entries(&menu, game);
+
         if full {
             if is_custom_collection || is_appendable_to_collection {
                 menu.borrow_mut().add_group("COLLECTIONS", false, true);
