@@ -1104,24 +1104,29 @@ impl ViewController {
                 Box::new(LambdaAnimation::new(fade_func, out_duration)),
                 0,
                 Some(Box::new(move || {
+                    // The controller is borrowed up the stack (its own update),
+                    // and `window::deinit` hides it: run the launch right after
+                    // this update, before anything is drawn.
                     let Some(this) = weak.upgrade() else {
                         return;
                     };
-                    game.launch_game();
-                    let weak2 = Rc::downgrade(&this);
-                    this.animations.set(
-                        0,
-                        Box::new(LambdaAnimation::new(fade_func2, in_duration)),
-                        0,
-                        Some(Box::new(move || {
-                            if let Some(this) = weak2.upgrade() {
-                                this.launch_returned();
-                            }
-                        })),
-                        true,
-                    );
-                    this.on_file_changed(&game, FileChangeType::FileMetadataChanged);
-                    this.show_launched_game(&game);
+                    window::defer(move || {
+                        game.launch_game();
+                        let weak2 = Rc::downgrade(&this);
+                        this.animations.set(
+                            0,
+                            Box::new(LambdaAnimation::new(fade_func2, in_duration)),
+                            0,
+                            Some(Box::new(move || {
+                                if let Some(this) = weak2.upgrade() {
+                                    this.launch_returned();
+                                }
+                            })),
+                            true,
+                        );
+                        this.on_file_changed(&game, FileChangeType::FileMetadataChanged);
+                        this.show_launched_game(&game);
+                    });
                 })),
                 false,
             );
@@ -1138,30 +1143,35 @@ impl ViewController {
                 )),
                 0,
                 Some(Box::new(move || {
+                    // The controller is borrowed up the stack (its own update),
+                    // and `window::deinit` hides it: run the launch right after
+                    // this update, before anything is drawn.
                     let Some(this) = weak.upgrade() else {
                         return;
                     };
-                    game.launch_game();
-                    this.camera.set(orig_camera);
-                    let weak2 = Rc::downgrade(&this);
-                    this.animations.set(
-                        0,
-                        Box::new(LaunchAnimation::new(
-                            &this.camera,
-                            &this.fade_opacity,
-                            center,
-                            in_duration,
-                        )),
-                        0,
-                        Some(Box::new(move || {
-                            if let Some(this) = weak2.upgrade() {
-                                this.launch_returned();
-                            }
-                        })),
-                        true,
-                    );
-                    this.on_file_changed(&game, FileChangeType::FileMetadataChanged);
-                    this.show_launched_game(&game);
+                    window::defer(move || {
+                        game.launch_game();
+                        this.camera.set(orig_camera);
+                        let weak2 = Rc::downgrade(&this);
+                        this.animations.set(
+                            0,
+                            Box::new(LaunchAnimation::new(
+                                &this.camera,
+                                &this.fade_opacity,
+                                center,
+                                in_duration,
+                            )),
+                            0,
+                            Some(Box::new(move || {
+                                if let Some(this) = weak2.upgrade() {
+                                    this.launch_returned();
+                                }
+                            })),
+                            true,
+                        );
+                        this.on_file_changed(&game, FileChangeType::FileMetadataChanged);
+                        this.show_launched_game(&game);
+                    });
                 })),
                 false,
             );
@@ -2543,6 +2553,34 @@ mod tests {
         vc.update(400);
         assert_eq!(vc.get_fade_opacity(), 0.5);
         assert_eq!(cam(&vc), Vec3::new(0.0, 1440.0, 0.0));
+        deinit();
+    }
+
+    #[test]
+    fn launch_runs_from_the_window_update() {
+        // the controller's update is up the stack when the launch hides
+        // every GUI: the launch must not borrow it again
+        let env = setup();
+        let systems = three_systems(&env);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        vc.go_to_system_view(&systems[0]);
+        vc.go_to_game_list(&systems[0]);
+        window::update(1);
+
+        for style in ["fade", "slide"] {
+            settings::set_string("TransitionStyle", style);
+            let game = systems[0].get_root_folder().get_children()[1].clone();
+            vc.launch(&game, Vec3::new(640.0, 360.0, 0.0));
+            assert!(vc.is_input_locked());
+            // out, launch (`true`), back in
+            for _ in 0..4 {
+                window::update(1000);
+            }
+            assert!(!vc.is_input_locked(), "{style}");
+        }
         deinit();
     }
 
