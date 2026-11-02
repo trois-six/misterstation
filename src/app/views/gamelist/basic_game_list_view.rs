@@ -387,6 +387,9 @@ impl SimpleGameListView for BasicGameListView {
             self.update_theme_extras_bindings(file.as_ref());
             // Batocera (X2): `FileData::setSelectedGame`
             if let Some(file) = &file {
+                if crate::core::text_to_speech::is_enabled() {
+                    super::say_selected_game(file);
+                }
                 crate::core::scripting::fire_game_selected(
                     file.get_source_file_data().get_system().get_name(),
                     file.get_path(),
@@ -472,6 +475,9 @@ impl GuiComponent for BasicGameListView {
         }
         // Batocera (X2): `BasicGameListView::onShow`, the shown list's game
         let file = self.basic_get_cursor();
+        if crate::core::text_to_speech::is_enabled() {
+            super::say_selected_game(&file);
+        }
         crate::core::scripting::fire_game_selected(
             file.get_source_file_data().get_system().get_name(),
             file.get_path(),

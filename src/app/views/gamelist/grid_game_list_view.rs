@@ -200,6 +200,9 @@ impl GridGameListView {
         };
         // Batocera (X2): `FileData::setSelectedGame` (not while scrolling)
         if let Some(file) = file.as_ref().filter(|_| !self.grid.borrow().is_scrolling()) {
+            if crate::core::text_to_speech::is_enabled() {
+                super::say_selected_game(file);
+            }
             crate::core::scripting::fire_game_selected(
                 file.get_source_file_data().get_system().get_name(),
                 file.get_path(),

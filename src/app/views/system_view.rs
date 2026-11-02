@@ -63,7 +63,7 @@ use crate::core::resources::font::{
 use crate::core::resources::resource_manager;
 use crate::core::sound::Sound;
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
-use crate::core::{input_manager, power_saver, scripting, settings, window};
+use crate::core::{input_manager, power_saver, scripting, settings, text_to_speech, window};
 
 /// Batocera's system view transition: `TransitionStyle`, where `auto` (or
 /// an empty value) is `theme_transition` (the theme's system view
@@ -1250,6 +1250,10 @@ impl IListComponent for SystemView {
 
         // Batocera (X2): the carousel stopped on a system
         if state == CursorState::Stopped {
+            // Batocera (T1): the screen reader says it
+            if text_to_speech::is_enabled() {
+                text_to_speech::say(self.get_selected().get_full_name(), false);
+            }
             crate::core::scripting::fire_system_selected(self.get_selected().get_name());
         }
 
@@ -1343,6 +1347,10 @@ impl GuiComponent for SystemView {
         self.showing = true;
         // Batocera: the selected system's extras start their storyboards
         self.activate_extras();
+        // Batocera (T1): the screen reader says the selected system
+        if text_to_speech::is_enabled() && !self.list.entries.is_empty() {
+            text_to_speech::say(self.get_selected().get_full_name(), false);
+        }
     }
 
     fn on_hide(&mut self) {
@@ -1744,6 +1752,30 @@ mod tests {
         v.update(2000);
         v.update(300);
         assert_eq!(v.system_info().borrow().get_opacity(), 255);
+    }
+
+    #[test]
+    fn screen_reader_says_the_system_shown_and_stopped_on() {
+        use crate::core::text_to_speech::test_support as tts;
+        let env = setup();
+        add_system(&env, "nes", &["a.nes"]);
+        add_system(&env, "snes", &["c.nes"]);
+        let mut v = SystemView::new();
+        let config = keyboard();
+        let full_names: Vec<String> = v
+            .entries()
+            .iter()
+            .map(|e| e.object.get_full_name().to_owned())
+            .collect();
+        tts::start(None);
+        v.on_show();
+        assert_eq!(tts::take_spoken(), [(full_names[0].clone(), false)]);
+        v.input(&config, key("right", 1));
+        v.input(&config, key("right", 0));
+        assert_eq!(tts::take_spoken(), [(full_names[1].clone(), false)]);
+        tts::finish();
+        v.on_show();
+        assert!(tts::take_spoken().is_empty());
     }
 
     #[test]

@@ -532,6 +532,9 @@ impl DetailedGameListView {
             .as_ref()
             .filter(|_| !self.basic.list.borrow().is_scrolling())
         {
+            if crate::core::text_to_speech::is_enabled() {
+                super::say_selected_game(file);
+            }
             crate::core::scripting::fire_game_selected(
                 file.get_source_file_data().get_system().get_name(),
                 file.get_path(),
@@ -830,6 +833,31 @@ mod tests {
         // the fields of the new game are all set, defaults included
         assert_eq!(text(&v.md.publisher), "unknown");
         v.input(&keyboard(), key("down", 0));
+    }
+
+    #[test]
+    fn screen_reader_says_the_game_then_its_description() {
+        use crate::core::text_to_speech::test_support as tts;
+        let env = setup();
+        env.write("nes/gamelist.xml", GAMELIST);
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        tts::start(None);
+        v.input(&keyboard(), key("down", 1));
+        v.input(&keyboard(), key("down", 0));
+        // no description: the name only
+        assert_eq!(tts::take_spoken(), [("Beta".to_owned(), false)]);
+        v.input(&keyboard(), key("up", 1));
+        v.input(&keyboard(), key("up", 0));
+        assert_eq!(
+            tts::take_spoken(),
+            [
+                ("Alpha".to_owned(), false),
+                ("The first game".to_owned(), true)
+            ]
+        );
+        tts::finish();
     }
 
     #[test]

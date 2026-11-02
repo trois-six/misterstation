@@ -83,6 +83,10 @@ impl GuiInfoPopup {
         color: u32,
         notification: bool,
     ) -> Self {
+        // Batocera (T1): the screen reader says the toast, appended
+        if crate::core::text_to_speech::is_enabled() {
+            crate::core::text_to_speech::say(message, true);
+        }
         let frame = gui_component::make(NinePatchComponent::new(""));
         let max_width = renderer::get_screen_width() as f32 * 0.9;
         let max_height = renderer::get_screen_height() as f32 * 0.2;
@@ -338,6 +342,25 @@ mod tests {
         let running = p.update_state();
         set_test_ticks(None);
         running.then_some(p.alpha)
+    }
+
+    #[test]
+    fn screen_reader_appends_toasts() {
+        use crate::core::text_to_speech::test_support as tts;
+        let _lock = test_util::settings_lock();
+        test_util::screen();
+        let _ = GuiInfoPopup::new_notification("SILENT", 1000);
+        tts::start(None);
+        let _ = GuiInfoPopup::new_notification("\u{F028} SONG TITLE", 1000);
+        let _ = popup(4000, 500, 500);
+        assert_eq!(
+            tts::take_spoken(),
+            [
+                ("SONG TITLE".to_owned(), true),
+                ("Hello popup".to_owned(), true)
+            ]
+        );
+        tts::finish();
     }
 
     #[test]

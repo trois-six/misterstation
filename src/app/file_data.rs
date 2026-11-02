@@ -1198,6 +1198,8 @@ impl FileData {
             return false;
         }
 
+        // Batocera (T1): the screen reader is silenced (`say(" ")`)
+        crate::core::text_to_speech::stop();
         crate::core::audio_manager::deinit();
         crate::app::volume_control::deinit();
         let events = input_manager::deinit();

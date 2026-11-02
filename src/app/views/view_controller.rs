@@ -69,7 +69,7 @@ use crate::app::views::ui_mode_controller;
 use crate::app::{collection_system_manager, mister, volume_control};
 use crate::core::animations::{Animation, AnimationController, FinishedCallback, LambdaAnimation};
 use crate::core::audio_manager;
-use crate::core::backend::keycodes::SDLK_F5;
+use crate::core::backend::keycodes::{SDLK_F3, SDLK_F5};
 use crate::core::gui_component::{
     self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase, MAX_ANIMATIONS,
 };
@@ -81,6 +81,7 @@ use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, InputType};
 use crate::core::locale::tr;
 use crate::core::math::{self, Transform, Vec2, Vec3};
 use crate::core::resources::resource_manager;
+use crate::core::text_to_speech;
 use crate::core::theme_data::{self, ThemeData};
 use crate::core::utils::file_system_util;
 use crate::core::{power_saver, renderer, scripting, settings, system_conf, window};
@@ -1444,6 +1445,19 @@ impl ViewController {
             // the window is dispatching this input to the controller
             window::defer(|| get().reload_resources());
             return true;
+        }
+
+        // Batocera (T1): F3 toggles the screen reader and saves `TTS`.
+        // Batocera bug fixed: also when the keyboard configuration maps F3
+        // to an ES input, which then toggled the reader at each press; it
+        // is left to that input, like F5
+        if config.get_device_id() == DEVICE_KEYBOARD
+            && input.value != 0
+            && input.id == SDLK_F3
+            && config.get_mapped_to(input).is_empty()
+        {
+            text_to_speech::set_from_user(!text_to_speech::is_enabled());
+            settings::save_file();
         }
 
         // open menu
@@ -3238,6 +3252,34 @@ mod tests {
         assert!(Rc::ptr_eq(&vc.get_state().get_system(), &systems[1]));
         vc.update(1);
         assert_eq!(cam(&vc), Vec3::new(1280.0, 720.0, 0.0));
+        deinit();
+    }
+
+    #[test]
+    fn f3_toggles_the_screen_reader() {
+        use crate::core::text_to_speech::{self as tts, test_support};
+        let env = setup();
+        let systems = three_systems(&env);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        vc.go_to_system_view(&systems[0]);
+        test_support::finish();
+        let f3 = Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_F3, 1, true);
+        let config = keyboard();
+        vc.input(&config, f3);
+        assert!(tts::is_enabled() && settings::get_bool("TTS"));
+        assert_eq!(test_support::take_texts(), ["SCREEN READER ENABLED"]);
+        vc.input(&config, f3);
+        assert!(!tts::is_enabled() && !settings::get_bool("TTS"));
+        assert_eq!(test_support::take_texts(), ["SCREEN READER DISABLED"]);
+        // F3 mapped to an ES input is left to it
+        let mapped = keyboard();
+        mapped.map_input("y", f3);
+        vc.input(&mapped, f3);
+        assert!(!tts::is_enabled());
+        test_support::finish();
         deinit();
     }
 
