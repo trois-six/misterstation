@@ -165,10 +165,9 @@ thread_local! {
 }
 
 fn clock_us(clock: libc::clockid_t) -> u64 {
-    let mut ts = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
+    // (32-bit musl's timespec has private padding: no struct literal)
+    // SAFETY: all-zero bytes are a valid timespec.
+    let mut ts: libc::timespec = unsafe { std::mem::zeroed() };
     // SAFETY: valid pointer to a timespec.
     unsafe { libc::clock_gettime(clock, &mut ts) };
     ts.tv_sec as u64 * 1_000_000 + ts.tv_nsec as u64 / 1000
