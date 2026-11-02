@@ -160,6 +160,9 @@ pub fn post_waker(f: fn()) -> Waker {
     Arc::new(move || ui.post(f))
 }
 
+/// What builds a [`Loaded`] menu's rows from its state.
+pub type BuildFn<St> = Rc<dyn Fn(&mut GuiSettings, St, &Loaded<St>)>;
+
 /// A settings menu built from a state `St` that is loaded in the
 /// background: [`open`](Self::open) shows the busy popup while `load` runs,
 /// then pushes the menu built by `build`. [`refresh`](Self::refresh) and
@@ -170,7 +173,7 @@ pub struct Loaded<St: 'static> {
     gui: Rc<RefCell<Weak<RefCell<GuiSettings>>>>,
     opened: Rc<Cell<bool>>,
     load: Arc<dyn Fn() -> St + Send + Sync>,
-    build: Rc<dyn Fn(&mut GuiSettings, St, &Loaded<St>)>,
+    build: BuildFn<St>,
 }
 
 impl<St> Clone for Loaded<St> {
@@ -317,10 +320,13 @@ pub(crate) mod test_util {
     use crate::core::guis::gui_msg_box::GuiMsgBox;
     use crate::core::window;
 
+    /// The text the next editor returns, and the editors opened.
+    type Typed = (Option<String>, Vec<(String, String)>);
+
     thread_local! {
         /// The text the next editor returns, and the editors opened
         /// (title, initial value).
-        static TYPED: RefCell<(Option<String>, Vec<(String, String)>)> =
+        static TYPED: RefCell<Typed> =
             const { RefCell::new((None, Vec::new())) };
     }
 

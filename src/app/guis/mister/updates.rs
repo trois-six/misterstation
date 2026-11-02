@@ -60,9 +60,7 @@ impl Outcome {
     /// From the updater's result.
     pub fn from_task(result: &TaskResult) -> Self {
         match result {
-            TaskResult::Check(r) => {
-                Self::Check(r.as_ref().map(Clone::clone).map_err(ToString::to_string))
-            }
+            TaskResult::Check(r) => Self::Check(r.as_ref().cloned().map_err(ToString::to_string)),
             TaskResult::Update(r) => Self::Update(match r {
                 Ok(o) => Ok(o.clone()),
                 Err(e) => Err(e.to_string()),
