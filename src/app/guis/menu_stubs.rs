@@ -128,12 +128,80 @@ pub fn sound_settings_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     super::gui_favorite_music_selector::add_sound_settings_rows(s, flags);
 }
 
-/// UI SETTINGS: clock, battery, overlays (overlays, wave 3e).
-pub fn ui_display_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+/// UI SETTINGS: clock, battery, overlays (overlays, wave 3e). Batocera's
+/// SHOW CLOCK and SHOW BATTERY STATUS (UI SETTINGS, the latter only with a
+/// battery), with the rows Batocera keeps elsewhere and the port has no
+/// menu for: SHOW CLOCK IN 12-HOUR FORMAT (Batocera's SYSTEM SETTINGS),
+/// SHOW NETWORK INDICATOR (its NETWORK SETTINGS) and SHOW OVERLAY WHEN
+/// VOLUME CHANGES (its SOUND SETTINGS). The window follows them as soon
+/// as the menu closes.
+pub fn ui_display_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
+    use crate::core::components::{system_status, window_overlays};
+    let apply: Option<Rc<dyn Fn()>> = Some(Rc::new(window_overlays::refresh));
+    s.add_switch("SHOW CLOCK", "", "DrawClock", true, apply.clone());
+    s.add_switch(
+        "SHOW CLOCK IN 12-HOUR FORMAT",
+        "",
+        "ClockMode12",
+        true,
+        apply.clone(),
+    );
+    if system_status::battery().has_battery {
+        s.add_option_list(
+            "SHOW BATTERY STATUS",
+            "",
+            &[("NO", ""), ("ICON", "icon"), ("ICON AND TEXT", "text")],
+            "ShowBattery",
+            true,
+            apply.clone(),
+        );
+    }
+    s.add_switch(
+        "SHOW NETWORK INDICATOR",
+        "",
+        "ShowNetworkIndicator",
+        true,
+        apply.clone(),
+    );
+    s.add_switch(
+        "SHOW OVERLAY WHEN VOLUME CHANGES",
+        "",
+        "VolumePopup",
+        true,
+        apply,
+    );
+}
 
 /// OTHER SETTINGS, video options: FPS LIMIT, framerate details
-/// (overlays, wave 3e).
-pub fn video_options_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+/// (overlays, wave 3e). SHOW FRAMERATE is ES's own row (OTHER SETTINGS);
+/// Batocera's details are in its text.
+pub fn video_options_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
+    use crate::core::components::option_list_component::OptionListComponent;
+    use crate::core::settings;
+
+    let current = settings::get_int("FpsLimit");
+    let fps_limit = OptionListComponent::<i32>::new("FPS LIMIT", false);
+    {
+        let mut list = fps_limit.borrow_mut();
+        const LIMITS: [i32; 9] = [25, 30, 50, 60, 75, 90, 100, 120, 144];
+        list.add("NO", 0, current <= 0);
+        for limit in LIMITS {
+            list.add(&limit.to_string(), limit, current == limit);
+        }
+        if current > 0 && !LIMITS.contains(&current) {
+            // a value set by hand stays selectable
+            list.add(&current.to_string(), current, true);
+        }
+    }
+    s.add_with_label("FPS LIMIT", fps_limit.clone());
+    s.add_save_func(move || {
+        let selected = fps_limit.borrow().get_selected();
+        if settings::get_int("FpsLimit") != selected {
+            settings::set_int("FpsLimit", selected);
+            crate::core::components::window_overlays::refresh();
+        }
+    });
+}
 
 /// OTHER SETTINGS, user interface: controls (first joystick only, right
 /// stick volume, gun tolerance; input, wave 3f).
