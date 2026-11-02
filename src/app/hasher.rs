@@ -737,7 +737,7 @@ fn end_run(generation: u64) {
     }
 }
 
-mod zip;
+pub(crate) mod zip;
 
 #[cfg(test)]
 mod tests;

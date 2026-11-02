@@ -2,6 +2,9 @@
 //! `Utils::Zip::ZipFile` on miniz): the central directory, and the
 //! streamed content of one entry (stored or deflated), checked against
 //! its CRC and size like miniz does.
+//!
+//! Shared with the image viewer's CBZ archives
+//! (`guis::gui_image_viewer::cbz`).
 
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
@@ -23,7 +26,7 @@ const MAX_CENTRAL_DIRECTORY: u64 = 16 * 1024 * 1024;
 
 /// One entry of the central directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Entry {
+pub(crate) struct Entry {
     /// The name, as stored (CP437 or UTF-8).
     pub name: Vec<u8>,
     pub flags: u16,
@@ -54,7 +57,7 @@ impl Entry {
 }
 
 /// An open zip archive.
-pub(super) struct Zip {
+pub(crate) struct Zip {
     file: File,
 }
 
@@ -80,9 +83,7 @@ fn invalid() -> io::Error {
 /// entry that is neither a folder nor a `.txt` file; `None` when the file
 /// is not a readable zip or has no or several such entries.
 pub(super) fn single_rom(path: &str) -> Option<(Zip, Entry)> {
-    let mut zip = Zip {
-        file: File::open(path).ok()?,
-    };
+    let mut zip = Zip::open(path).ok()?;
     let entries = zip.entries().ok()?;
     let mut roms = entries
         .into_iter()
@@ -95,16 +96,15 @@ pub(super) fn single_rom(path: &str) -> Option<(Zip, Entry)> {
 }
 
 impl Zip {
-    /// Opens an archive (for the tests).
-    #[cfg(test)]
-    pub(super) fn open(path: &str) -> io::Result<Self> {
+    /// Opens an archive.
+    pub(crate) fn open(path: &str) -> io::Result<Self> {
         Ok(Self {
             file: File::open(path)?,
         })
     }
 
     /// The entries of the central directory, in order.
-    pub(super) fn entries(&mut self) -> io::Result<Vec<Entry>> {
+    pub(crate) fn entries(&mut self) -> io::Result<Vec<Entry>> {
         let len = self.file.seek(SeekFrom::End(0))?;
         // the end record (22 bytes) is followed by a comment of at most
         // 65535 bytes
@@ -191,8 +191,9 @@ impl Zip {
     }
 
     /// Streams an entry's content through `f`, then checks its CRC and
-    /// size.
-    pub(super) fn read_entry(&mut self, entry: &Entry, mut f: impl FnMut(&[u8])) -> io::Result<()> {
+    /// size. At most one byte more than the entry's size is read (an
+    /// entry larger than it says is an error).
+    pub(crate) fn read_entry(&mut self, entry: &Entry, mut f: impl FnMut(&[u8])) -> io::Result<()> {
         if entry.flags & 1 != 0 {
             // encrypted
             return Err(invalid());
@@ -209,14 +210,15 @@ impl Zip {
 
         let compressed = BufReader::new((&self.file).take(entry.compressed_size));
         let mut crc = crc32fast::Hasher::new();
+        let limit = entry.size.saturating_add(1);
         let size = match entry.method {
-            0 => stream(compressed, u64::MAX, |chunk| {
+            0 => stream(compressed, limit, |chunk| {
                 crc.update(chunk);
                 f(chunk);
             })?,
             8 => stream(
                 flate2::bufread::DeflateDecoder::new(compressed),
-                u64::MAX,
+                limit,
                 |chunk| {
                     crc.update(chunk);
                     f(chunk);
