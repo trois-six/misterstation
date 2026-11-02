@@ -13,8 +13,10 @@
 //!   an `.m3u` playlist) up to 128 MiB.
 //! * [`start`]: a background run hashing a list of games (Batocera's
 //!   `ThreadedHasher`), with a progress card, caching each hash in the
-//!   game's metadata (`crc32`, `md5`, or a caller's key such as
-//!   `cheevosHash`) and in the gamelist recovery journal.
+//!   game's metadata (`crc32`, `md5`, `cheevosHash`) and in the gamelist
+//!   recovery journal.
+//! * [`cheevos`]: the RetroAchievements hash of a ROM, by console
+//!   ([`CHEEVOS`]).
 //!
 //! # Threads and cost
 //!
@@ -48,7 +50,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
-use crate::app::file_data::FileDataRef;
+use crate::app::file_data::{FileData, FileDataRef};
 use crate::app::gamelist;
 use crate::app::platform_id::PlatformId;
 use crate::app::system_data::SystemData;
@@ -390,22 +392,45 @@ pub fn screen_scraper_rom_query_async(
 pub struct HashSpec {
     /// The metadata key holding the hash (`crc32`, `md5`...).
     pub key: &'static str,
-    /// The hash of a ROM file (on a worker thread): its path and
-    /// [`should_extract_hashes_from_archives`]; empty when it cannot be
-    /// computed (the metadata is then left alone).
-    pub compute: fn(&str, bool) -> String,
+    /// Whether a game gets this hash, and the parameter of its computation
+    /// (on the UI thread, when the run starts): `None` skips the game (the
+    /// RetroAchievements hash: the console of the game's system).
+    pub param: fn(&FileData) -> Option<u32>,
+    /// The hash of a ROM file (on a worker thread): its path,
+    /// [`should_extract_hashes_from_archives`] and the game's parameter;
+    /// empty when it cannot be computed (the metadata is then left alone).
+    pub compute: fn(&str, bool, u32) -> String,
+}
+
+/// Every game gets the hash.
+fn every_game(_: &FileData) -> Option<u32> {
+    Some(0)
 }
 
 /// The netplay CRC32 (`FileData::checkCrc32`), stored upper-case.
 pub const CRC32: HashSpec = HashSpec {
     key: "crc32",
-    compute: |path, from_zip| get_crc32(path, from_zip).to_uppercase(),
+    param: every_game,
+    compute: |path, from_zip, _| get_crc32(path, from_zip).to_uppercase(),
 };
 
 /// The MD5 (`FileData::checkMd5`), stored upper-case.
 pub const MD5: HashSpec = HashSpec {
     key: "md5",
-    compute: |path, from_zip| get_md5(path, from_zip).to_uppercase(),
+    param: every_game,
+    compute: |path, from_zip, _| get_md5(path, from_zip).to_uppercase(),
+};
+
+/// The RetroAchievements hash (`FileData::checkCheevosHash`), stored
+/// upper-case: [`cheevos::get_cheevos_hash`] for the console of the game's
+/// system ([`cheevos::game_console`]).
+pub const CHEEVOS: HashSpec = HashSpec {
+    key: "cheevosHash",
+    param: cheevos::game_console,
+    compute: |path, from_zip, console| {
+        cheevos::get_cheevos_hash(u16::try_from(console).unwrap_or(0), path, from_zip)
+            .to_uppercase()
+    },
 };
 
 /// [`HasherRun::on_game_hashed`].
@@ -438,8 +463,8 @@ struct Job {
     path: String,
     from_zip_contents: bool,
     label: String,
-    /// Indexes of the specs to compute.
-    specs: Vec<usize>,
+    /// Indexes of the specs to compute, with the game's parameter.
+    specs: Vec<(usize, u32)>,
 }
 
 /// What a run's worker threads share.
@@ -540,10 +565,11 @@ pub fn start(run: HasherRun, silent: bool) {
     let mut games = Vec::new();
     for game in run.games {
         let game = game.get_source_file_data();
-        let specs: Vec<usize> = {
+        let specs: Vec<(usize, u32)> = {
             let metadata = game.metadata.borrow();
             (0..run.specs.len())
                 .filter(|&i| run.force || metadata.get(run.specs[i].key).is_empty())
+                .filter_map(|i| (run.specs[i].param)(&game).map(|param| (i, param)))
                 .collect()
         };
         if specs.is_empty() {
@@ -649,10 +675,13 @@ fn run_worker(shared: &Arc<Shared>) {
         let results: Vec<(&'static str, String)> = job
             .specs
             .iter()
-            .map(|&i| {
+            .map(|&(i, param)| {
                 let spec = shared.specs[i];
                 log::debug!("Check {} : {}", spec.key, job.label);
-                (spec.key, (spec.compute)(&job.path, job.from_zip_contents))
+                (
+                    spec.key,
+                    (spec.compute)(&job.path, job.from_zip_contents, param),
+                )
             })
             .collect();
 
@@ -737,6 +766,7 @@ fn end_run(generation: u64) {
     }
 }
 
+pub mod cheevos;
 pub(crate) mod zip;
 
 #[cfg(test)]

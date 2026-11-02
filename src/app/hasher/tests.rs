@@ -9,7 +9,7 @@ use crate::app::system_data::{SystemData, SystemEnvironmentData};
 const ABC_MD5: &str = "900150983cd24fb0d6963f7d28e17f72";
 const ABC_CRC: &str = "352441C2";
 
-fn write(dir: &Path, name: &str, data: &[u8]) -> String {
+pub(super) fn write(dir: &Path, name: &str, data: &[u8]) -> String {
     let path = dir.join(name);
     std::fs::write(&path, data).unwrap();
     path.to_str().unwrap().to_owned()
@@ -17,7 +17,7 @@ fn write(dir: &Path, name: &str, data: &[u8]) -> String {
 
 /// A zip archive of `entries` (name, content, deflated?), with the CRC of
 /// the first entry replaced by `bad_crc` if given.
-fn zip_bytes(entries: &[(&str, &[u8], bool)], bad_crc: Option<u32>) -> Vec<u8> {
+pub(super) fn zip_bytes(entries: &[(&str, &[u8], bool)], bad_crc: Option<u32>) -> Vec<u8> {
     let mut out = Vec::new();
     let mut central = Vec::new();
     for (i, (name, data, deflate)) in entries.iter().enumerate() {

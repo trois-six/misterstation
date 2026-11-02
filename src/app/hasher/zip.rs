@@ -39,12 +39,12 @@ pub(crate) struct Entry {
 
 impl Entry {
     /// `endsWith(name, "/")`: a folder.
-    fn is_folder(&self) -> bool {
+    pub(crate) fn is_folder(&self) -> bool {
         self.name.ends_with(b"/")
     }
 
     /// `getExtension(name) == ".txt"` (case-sensitive).
-    fn is_txt(&self) -> bool {
+    pub(crate) fn is_txt(&self) -> bool {
         let file_name = match self.name.iter().rposition(|&b| b == b'/') {
             Some(slash) => &self.name[slash + 1..],
             None => &self.name[..],
@@ -82,7 +82,7 @@ fn invalid() -> io::Error {
 /// The archive's single ROM (Batocera's `getMD5` / `getCRC32`): the only
 /// entry that is neither a folder nor a `.txt` file; `None` when the file
 /// is not a readable zip or has no or several such entries.
-pub(super) fn single_rom(path: &str) -> Option<(Zip, Entry)> {
+pub(crate) fn single_rom(path: &str) -> Option<(Zip, Entry)> {
     let mut zip = Zip::open(path).ok()?;
     let entries = zip.entries().ok()?;
     let mut roms = entries
@@ -188,6 +188,33 @@ impl Zip {
         let mut md5 = md5::Context::new();
         self.read_entry(entry, |chunk| md5.consume(chunk)).ok()?;
         Some(format!("{:x}", md5.finalize()))
+    }
+
+    /// The content of an entry as a reader (no CRC or size check: the
+    /// RetroAchievements hash reads only parts of some entries). Reopens
+    /// the archive, so the reader owns its file.
+    pub(crate) fn entry_reader(path: &str, entry: &Entry) -> io::Result<Box<dyn Read + Send>> {
+        if entry.flags & 1 != 0 {
+            // encrypted
+            return Err(invalid());
+        }
+
+        let mut file = File::open(path)?;
+        let mut local = [0u8; 30];
+        file.seek(SeekFrom::Start(entry.local_offset))?;
+        file.read_exact(&mut local)?;
+        if u32_at(&local, 0) != LOCAL_SIGNATURE {
+            return Err(invalid());
+        }
+        let skip = i64::from(u16_at(&local, 26)) + i64::from(u16_at(&local, 28));
+        file.seek(SeekFrom::Current(skip))?;
+
+        let compressed = BufReader::new(file.take(entry.compressed_size));
+        match entry.method {
+            0 => Ok(Box::new(compressed)),
+            8 => Ok(Box::new(flate2::bufread::DeflateDecoder::new(compressed))),
+            _ => Err(invalid()),
+        }
     }
 
     /// Streams an entry's content through `f`, then checks its CRC and
