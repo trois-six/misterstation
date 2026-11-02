@@ -744,8 +744,9 @@ impl MetaDataList {
     /// A sparse key (see [`get_sparse_mdd`](Self::get_sparse_mdd)) is
     /// trimmed like Batocera does, and removed when empty or set to its
     /// default.
-    pub fn set(&mut self, key: &str, value: impl AsRef<str>) {
-        let value = value.as_ref();
+    pub fn set(&mut self, key: &str, value: impl Into<String>) {
+        let value = value.into();
+        let value = value.as_str();
         if let Some(i) = self.index_of(key) {
             self.set_index(i, value);
         } else if let Some(i) = self.sparse_index_of(key) {
