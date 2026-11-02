@@ -16,6 +16,7 @@ pub mod gui_loading;
 pub mod gui_menu;
 pub mod gui_meta_data_ed;
 pub mod gui_random_collection_options;
+pub mod gui_save_state;
 pub mod gui_scraper_multi;
 pub mod gui_scraper_start;
 pub mod gui_screensaver_options;

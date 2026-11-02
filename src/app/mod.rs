@@ -18,6 +18,7 @@ pub mod lang_parser;
 pub mod meta_data;
 pub mod mister;
 pub mod platform_id;
+pub mod save_states;
 pub mod scraper_cmd_line;
 pub mod scrapers;
 pub mod system_data;

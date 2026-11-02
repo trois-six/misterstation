@@ -1,0 +1,228 @@
+//! Tests of the SAVESTATE MANAGER.
+
+use std::fs;
+
+use super::*;
+use crate::app::save_states::config::SaveStateConfig;
+use crate::app::save_states::state::SLOT_NEW_GAME;
+use crate::app::views::view_controller::test_util::{
+    keyboard, load_systems, setup, unload_systems,
+};
+use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
+
+/// A state of `config` in `slot`, dated `date`.
+fn state(config: &Rc<SaveStateConfig>, slot: i32, date: i64, file: &str) -> Rc<SaveState> {
+    let mut s = SaveState::pseudo(slot);
+    s.config = Some(config.clone());
+    s.file_name = file.to_owned();
+    s.creation_date = date;
+    Rc::new(s)
+}
+
+/// A libretro layout, for `core`.
+fn libretro(core: &str, incremental: bool) -> Rc<SaveStateConfig> {
+    let mut c = SaveStateConfig::mister("/s", core);
+    c.emulator = "libretro".to_owned();
+    c.last_slot = 0;
+    c.incremental = incremental;
+    Rc::new(c)
+}
+
+#[test]
+fn items_are_sorted_and_labelled_like_batocera() {
+    let _env = setup();
+    let active = libretro("snes9x", false);
+    let other = libretro("bsnes", false);
+    let states = GameStates {
+        states: vec![
+            state(&active, 2, 200, "/s/a2"),
+            state(&other, 1, 300, "/s/b1"),
+            state(&active, 1, 100, "/s/a1"),
+            state(&active, SLOT_AUTO, 50, "/s/auto"),
+        ],
+        supports_auto_save: true,
+        supports_incremental: false,
+        emulator: "libretro".to_owned(),
+        core: "snes9x".to_owned(),
+    };
+    let items = build_items(&states, true, true);
+    let labels: Vec<String> = items
+        .iter()
+        .map(|i| i.label.lines().next().unwrap().to_owned())
+        .collect();
+    // the auto save exists: no START NEW AUTO SAVE; the active
+    // emulator's states first, by slot
+    assert_eq!(
+        labels,
+        ["START NEW GAME", "AUTO SAVE", "SLOT 1", "SLOT 2", "SLOT 1"]
+    );
+    assert_eq!(items[0].state.slot, SLOT_NEW_GAME);
+    // another core's state says which
+    assert!(
+        items[4].label.ends_with("\nlibretro: bsnes"),
+        "{}",
+        items[4].label
+    );
+    assert_eq!(items[2].label.lines().count(), 2);
+
+    // no auto save yet
+    let states = GameStates {
+        states: vec![],
+        ..states
+    };
+    let labels: Vec<String> = build_items(&states, true, true)
+        .iter()
+        .map(|i| i.label.clone())
+        .collect();
+    assert_eq!(labels, ["START NEW GAME", "START NEW AUTO SAVE"]);
+    assert_eq!(build_items(&states, false, true).len(), 1);
+
+    // incremental states: dates only, newest first
+    let inc = libretro("snes9x", true);
+    let states = GameStates {
+        states: vec![state(&inc, 1, 100, "/s/1"), state(&inc, 2, 900, "/s/2")],
+        supports_auto_save: false,
+        supports_incremental: true,
+        emulator: "libretro".to_owned(),
+        core: "snes9x".to_owned(),
+    };
+    let items = build_items(&states, false, true);
+    assert_eq!(items[1].state.slot, 2);
+    assert!(!items[1].label.starts_with("SLOT"));
+    // INCREMENTAL SAVESTATES off: slots
+    let items = build_items(&states, false, false);
+    assert_eq!(items[1].state.slot, 1);
+    assert!(items[1].label.starts_with("SLOT 1\n"));
+}
+
+/// A key press through the window.
+fn press(id: i32) {
+    let cfg = keyboard();
+    for value in [1, 0] {
+        window::input(
+            &cfg,
+            Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, false),
+        );
+    }
+}
+
+const LEFT: i32 = 3;
+const RIGHT: i32 = 4;
+const A: i32 = 5;
+const B: i32 = 6;
+const X: i32 = 7;
+const Y: i32 = 8;
+
+#[test]
+fn picker_moves_copies_deletes_and_launches() {
+    let env = setup();
+    save_states::reset();
+    env.write("snes/Mario.nes", "");
+    let home = crate::core::utils::file_system_util::get_home_path();
+    fs::write(
+        format!("{home}/.emulationstation/es_savestates.cfg"),
+        r#"<savestates><emulator name="libretro" directory="{{system}}" file="{{romfilename}}.state{{slot}}"/></savestates>"#,
+    )
+    .unwrap();
+    let saves = format!(
+        "{}/saves/snes",
+        crate::core::utils::file_system_util::get_parent(&home)
+    );
+    fs::create_dir_all(&saves).unwrap();
+    fs::write(format!("{saves}/Mario.state1"), "1").unwrap();
+    let systems = load_systems(
+        &env,
+        &[(
+            "snes",
+            "<emulators><emulator name=\"libretro\"/></emulators>",
+        )],
+    );
+    let mario = systems[0].get_root_folder().get_children()[0].clone();
+    crate::core::system_conf::set("global.incrementalsavestates", "0");
+
+    let gui = gui_component::make(GuiSaveState::new(&mario));
+    window::push_gui(gui.clone());
+    window::update(16);
+    let labels = |g: &GuiSaveState| -> Vec<String> {
+        g.items()
+            .iter()
+            .map(|i| i.label.lines().next().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(labels(&gui.borrow()), ["START NEW GAME", "SLOT 1"]);
+    assert_eq!(gui.borrow().cursor(), 0);
+    // no delete or copy on START NEW GAME
+    assert_eq!(gui.borrow_mut().get_help_prompts().len(), 2);
+    press(Y);
+    press(X);
+    assert_eq!(labels(&gui.borrow()), ["START NEW GAME", "SLOT 1"]);
+
+    press(LEFT);
+    assert_eq!(gui.borrow().cursor(), 0, "no wrapping");
+    press(RIGHT);
+    assert_eq!(gui.borrow().cursor(), 1);
+    assert_eq!(gui.borrow_mut().get_help_prompts().len(), 4);
+
+    // X: copy to the next free slot
+    press(X);
+    assert_eq!(
+        labels(&gui.borrow()),
+        ["START NEW GAME", "SLOT 1", "SLOT 2"]
+    );
+    assert!(std::path::Path::new(&format!("{saves}/Mario.state2")).exists());
+
+    // Y: delete after YES; the slots are renumbered from the first one
+    // (0): slot 2 moves to slot 0
+    press(Y);
+    press(A); // the message box's YES
+    window::update(16);
+    assert_eq!(labels(&gui.borrow()), ["START NEW GAME", "SLOT 0"]);
+    assert!(!std::path::Path::new(&format!("{saves}/Mario.state2")).exists());
+    assert!(std::path::Path::new(&format!("{saves}/Mario.state")).exists());
+
+    // A: launches from the slot and closes
+    gui.borrow().model.borrow_mut().cursor = 1;
+    press(A);
+    assert_eq!(
+        save_states::take_launched_for_tests(),
+        [mario.get_path().to_owned()]
+    );
+    assert_eq!(save_states::pending_for_tests().unwrap().1.slot, 0);
+    window::flush_deferred();
+    assert!(window::peek_gui_id() != Some(gui.borrow().id()));
+
+    // B closes
+    let gui = gui_component::make(GuiSaveState::new(&mario));
+    let id = gui.borrow().id();
+    window::push_gui(gui);
+    press(B);
+    window::flush_deferred();
+    assert!(window::peek_gui_id() != Some(id));
+
+    crate::core::system_conf::set("global.incrementalsavestates", "");
+    save_states::reset();
+    unload_systems();
+}
+
+#[test]
+fn picker_renders_in_the_lower_part_of_the_screen() {
+    let env = setup();
+    save_states::reset();
+    env.write("snes/Mario.nes", "");
+    let systems = load_systems(&env, &[("snes", "")]);
+    let mario = systems[0].get_root_folder().get_children()[0].clone();
+    let mut gui = GuiSaveState::new(&mario);
+    let size = gui.get_size();
+    assert_eq!(size.x, renderer::get_screen_width() as f32);
+    assert_eq!(size.y, (renderer::get_screen_height() as f32 * 0.4).round());
+    assert_eq!(
+        gui.get_position().y,
+        renderer::get_screen_height() as f32 - size.y
+    );
+    // START NEW GAME only
+    assert_eq!(gui.items().len(), 1);
+    gui.update(16);
+    gui.render(&Transform::IDENTITY);
+    save_states::reset();
+    unload_systems();
+}

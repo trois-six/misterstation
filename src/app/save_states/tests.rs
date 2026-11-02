@@ -1,0 +1,760 @@
+//! Tests of Batocera's save states: layouts, repository, launch arguments,
+//! the game list service and the menu rows.
+
+use std::fs;
+
+use super::config::{Pattern, SaveStateConfig, SaveStateConfigFile};
+use super::repository::SaveStateRepository;
+use super::state::{LaunchArgs, SLOT_AUTO, SLOT_NEW_GAME, SLOT_NONE, SaveState, SetupContext};
+use super::*;
+use crate::app::system_data::{CoreData, EmulatorData, SystemDataRef};
+use crate::app::views::view_controller::test_util::{Env, load_systems, setup, unload_systems};
+use crate::core::utils::pugixml::XmlDocument;
+
+/// A layout from an `<emulator>` element.
+fn layout(xml: &str) -> SaveStateConfig {
+    let mut doc = XmlDocument::new();
+    assert!(
+        doc.load_string(&format!("<savestates>{xml}</savestates>"))
+            .ok()
+    );
+    let file = SaveStateConfigFile::parse(&doc);
+    let emulators = [EmulatorData {
+        name: "libretro".to_owned(),
+        ..EmulatorData::default()
+    }];
+    let configs = file.configs_for("snes", &emulators, "libretro", "");
+    (*configs[0]).clone()
+}
+
+#[test]
+fn patterns_match_like_batocera_regexes() {
+    let p = Pattern::default();
+    assert_eq!(p.captures(""), Some(vec![]));
+
+    let c = layout(r#"<emulator name="libretro" file="{{romfilename}}.state{{slot}}"/>"#);
+    assert_eq!(
+        c.match_slot_file("Game.state"),
+        Some(("Game".to_owned(), 0))
+    );
+    assert_eq!(
+        c.match_slot_file("Game.state12"),
+        Some(("Game".to_owned(), 12))
+    );
+    assert_eq!(
+        c.match_slot_file("My.Game.state3"),
+        Some(("My.Game".to_owned(), 3))
+    );
+    assert_eq!(c.match_slot_file("Game.state.auto"), None);
+    assert_eq!(c.match_slot_file("Game.state1.png"), None);
+    assert_eq!(c.match_slot_file(".state1"), None);
+
+    // two-digit slots; other characters are literal (Batocera bug fixed)
+    let c = layout(r#"<emulator name="libretro" file="{{romfilename}} (1).s{{slot2d}}"/>"#);
+    assert_eq!(
+        c.match_slot_file("Game (1).s05"),
+        Some(("Game".to_owned(), 5))
+    );
+    assert_eq!(c.match_slot_file("Game 1.s05"), None);
+
+    // groups in another order
+    let c = layout(
+        r#"<emulator name="libretro" file="{{slot0}}-{{romfilename}}.sav" romGroup="2" slotGroup="1"/>"#,
+    );
+    assert_eq!(
+        c.match_slot_file("3-Game.sav"),
+        Some(("Game".to_owned(), 3))
+    );
+
+    // the auto save
+    let c = layout(
+        r#"<emulator name="libretro" file="{{romfilename}}.state{{slot}}" autosave="true" autosave_file="{{romfilename}}.state.auto"/>"#,
+    );
+    assert_eq!(
+        c.match_auto_file("Game.state.auto"),
+        Some("Game".to_owned())
+    );
+    assert_eq!(c.match_auto_file("Game.state"), None);
+    let c = layout(r#"<emulator name="libretro" autosave_file="{{romfilename}}.state.auto"/>"#);
+    assert_eq!(c.match_auto_file("Game.state.auto"), None, "autosave off");
+}
+
+#[test]
+fn config_file_layouts_per_emulator_and_core() {
+    let mut doc = XmlDocument::new();
+    assert!(
+        doc.load_string(
+            r#"<savestates>
+                <emulator name="libretro" directory="{{system}}/{{core}}" file="{{romfilename}}.state{{slot}}"
+                          incremental="true" defaultCoreDirectory="{{system}}">
+                    <core name="snes9x" system="snes" directory="/abs/snes9x"/>
+                    <core name="snes9x" directory="/abs/other"/>
+                    <core name="bsnes" enabled="false"/>
+                    <core name="nodir"/>
+                </emulator>
+                <emulator name="dolphin"><directory>/saves/dolphin</directory><file>{{romfilename}}.s{{slot2d}}</file>
+                    <firstslot>1</firstslot></emulator>
+                <emulator name="off" enabled="false" file="x"/>
+                <emulator file="nameless"/>
+            </savestates>"#
+        )
+        .ok()
+    );
+    let file = SaveStateConfigFile::parse(&doc);
+    assert!(file.is_enabled());
+
+    let core = |name: &str| CoreData {
+        name: name.to_owned(),
+        ..CoreData::default()
+    };
+    let emulators = [
+        EmulatorData {
+            name: "libretro".to_owned(),
+            cores: vec![core("snes9x"), core("bsnes"), core("mesen"), core("nodir")],
+            ..EmulatorData::default()
+        },
+        EmulatorData {
+            name: "dolphin".to_owned(),
+            ..EmulatorData::default()
+        },
+        EmulatorData {
+            name: "off".to_owned(),
+            ..EmulatorData::default()
+        },
+        EmulatorData {
+            name: "unknown".to_owned(),
+            ..EmulatorData::default()
+        },
+    ];
+
+    let configs = file.configs_for("snes", &emulators, "libretro", "mesen");
+    let summary: Vec<(String, String, String)> = configs
+        .iter()
+        .map(|c| (c.emulator.clone(), c.core.clone(), c.directory.clone()))
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            // the system's own core entry wins
+            ("libretro".into(), "snes9x".into(), "/abs/snes9x".into()),
+            // bsnes disabled; the default core gets defaultCoreDirectory
+            ("libretro".into(), "mesen".into(), "{{system}}".into()),
+            // a core entry without directory is ignored
+            (
+                "libretro".into(),
+                "nodir".into(),
+                "{{system}}/{{core}}".into()
+            ),
+            ("dolphin".into(), "".into(), "/saves/dolphin".into()),
+        ]
+    );
+    assert!(configs[0].incremental);
+    assert_eq!(configs[3].firstslot, 1);
+    assert_eq!(configs[3].file, "{{romfilename}}.s{{slot2d}}");
+
+    // another system: the first entry of the core, whatever its system
+    // (Batocera's lookup)
+    let configs = file.configs_for("sfc", &emulators[..1], "libretro", "snes9x");
+    assert_eq!(configs[0].directory, "/abs/snes9x");
+    assert_eq!(configs[1].directory, "{{system}}/{{core}}");
+
+    // no file, no layout (never Batocera's built-in RetroArch layout)
+    let none = SaveStateConfigFile::default();
+    assert!(!none.is_enabled());
+    assert!(
+        none.configs_for("snes", &emulators, "libretro", "")
+            .is_empty()
+    );
+
+    // no <savestates>
+    let mut doc = XmlDocument::new();
+    assert!(doc.load_string("<other/>").ok());
+    assert!(!SaveStateConfigFile::parse(&doc).is_enabled());
+}
+
+#[test]
+fn directories_resolve_under_the_saves_folder() {
+    let _env = setup();
+    let home = crate::core::utils::file_system_util::get_home_path();
+    let root = crate::core::utils::file_system_util::get_parent(&home);
+
+    let mut c =
+        layout(r#"<emulator name="libretro" directory="{{system}}/{{emulator}}-{{core}}"/>"#);
+    assert_eq!(
+        c.get_directory("snes"),
+        format!("{root}/saves/snes/libretro-libretro")
+    );
+    c.core = "snes9x".to_owned();
+    assert_eq!(
+        c.get_directory("snes"),
+        format!("{root}/saves/snes/libretro-snes9x")
+    );
+    let c = layout(r#"<emulator name="libretro" directory="/abs/{{system}}"/>"#);
+    assert_eq!(c.get_directory("nes"), "/abs/nes");
+
+    let m = SaveStateConfig::mister("/media/fat/savestates", "SNES");
+    assert_eq!(m.get_directory("snes"), "/media/fat/savestates/SNES");
+}
+
+#[test]
+fn state_file_names_copy_and_remove() {
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path().to_str().unwrap();
+    fs::write(format!("{d}/Game.state1"), "one").unwrap();
+    fs::write(format!("{d}/Game.state1.png"), "png").unwrap();
+
+    let mut s = SaveState::pseudo(1);
+    s.file_name = format!("{d}/Game.state1");
+    s.screenshot = format!("{d}/Game.state1.png");
+    s.file_generator = "Game.state{{slot}}".to_owned();
+    s.image_generator = "Game.state{{slot}}.png".to_owned();
+
+    assert_eq!(s.make_state_filename(0, false, false), "Game.state");
+    assert_eq!(
+        s.make_state_filename(7, true, false),
+        format!("{d}/Game.state7")
+    );
+    assert_eq!(
+        s.make_state_filename(-1, false, true),
+        "Game.state.auto.png"
+    );
+    assert_eq!(
+        state::expand_slot("x{{slot0}}-{{slot00}}-{{slot2d}}", 3),
+        "x3-03-03"
+    );
+
+    assert!(s.copy_to_slot(4, false));
+    assert_eq!(
+        fs::read_to_string(format!("{d}/Game.state4")).unwrap(),
+        "one"
+    );
+    assert_eq!(
+        fs::read_to_string(format!("{d}/Game.state4.png")).unwrap(),
+        "png"
+    );
+    assert!(!s.copy_to_slot(-1, false));
+
+    s.remove();
+    assert!(!std::path::Path::new(&format!("{d}/Game.state1")).exists());
+    assert!(!std::path::Path::new(&format!("{d}/Game.state1.png")).exists());
+    assert!(!s.copy_to_slot(5, false), "the source is gone");
+
+    // pseudo states remove nothing
+    SaveState::pseudo(SLOT_NONE).remove();
+}
+
+#[test]
+fn launch_arguments_follow_batocera() {
+    let config = Rc::new(layout(
+        r#"<emulator name="libretro" file="{{romfilename}}.state{{slot}}"/>"#,
+    ));
+    let ctx = SetupContext {
+        other_emulator: false,
+        supports_incremental: true,
+        next_slot: 3,
+        incremental_setting: true,
+        use_current_slot: false,
+    };
+    let state = |slot: i32, file: &str| {
+        let mut s = SaveState::pseudo(slot);
+        s.file_name = file.to_owned();
+        s.config = Some(config.clone());
+        s
+    };
+
+    // a plain launch with saved games starts on the next free slot
+    let args = SaveState::pseudo(SLOT_NONE).setup_save_state(&ctx);
+    assert_eq!(args.to_command_line(), "-state_slot 3");
+    let args = SaveState::pseudo(SLOT_NONE).setup_save_state(&SetupContext {
+        use_current_slot: true,
+        ..ctx
+    });
+    assert_eq!(args, LaunchArgs::default());
+    let args = SaveState::pseudo(SLOT_NONE).setup_save_state(&SetupContext {
+        next_slot: 0,
+        ..ctx
+    });
+    assert_eq!(args.to_command_line(), "");
+
+    // the auto save
+    assert_eq!(
+        SaveState::pseudo(SLOT_AUTO)
+            .setup_save_state(&ctx)
+            .to_command_line(),
+        "-autosave 1 -state_slot 3"
+    );
+    assert_eq!(
+        state(SLOT_AUTO, "/s/G.state.auto")
+            .setup_save_state(&ctx)
+            .to_command_line(),
+        "-state_slot 3 -state_file \"/s/G.state.auto\""
+    );
+    // a new game without the auto save
+    assert_eq!(
+        SaveState::pseudo(SLOT_NEW_GAME)
+            .setup_save_state(&ctx)
+            .to_command_line(),
+        "-autosave 0 -state_slot 3"
+    );
+    // incremental: the next slot, the state loaded
+    let args = state(1, "/s/G.state1").setup_save_state(&ctx);
+    assert_eq!(args.state_slot, Some(3));
+    assert_eq!(args.state_file.as_deref(), Some("/s/G.state1"));
+    // not incremental: its own slot
+    let args = state(1, "/s/G.state1").setup_save_state(&SetupContext {
+        incremental_setting: false,
+        ..ctx
+    });
+    assert_eq!(
+        args.to_command_line(),
+        "-state_slot 1 -state_file \"/s/G.state1\""
+    );
+    assert_eq!(args.emulator_core, None);
+    // another emulator's state
+    let args = state(1, "/s/G.state1").setup_save_state(&SetupContext {
+        other_emulator: true,
+        ..ctx
+    });
+    assert_eq!(
+        args.emulator_core,
+        Some(("libretro".to_owned(), String::new()))
+    );
+}
+
+/// Writes empty files in `dir`.
+fn touch(dir: &str, names: &[&str]) {
+    fs::create_dir_all(dir).unwrap();
+    for n in names {
+        fs::write(format!("{dir}/{n}"), n).unwrap();
+    }
+}
+
+#[test]
+fn repository_lists_renumbers_and_finds_free_slots() {
+    let _env = setup();
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path().to_str().unwrap();
+    touch(
+        d,
+        &[
+            "Game.state",
+            "Game.state2",
+            "Game.state2.png",
+            "Game.state.auto",
+            "Game.state.auto.png",
+            "Other.state5",
+            "Game.txt",
+            ".Game.state3",
+        ],
+    );
+    let config = Rc::new(layout(&format!(
+        r#"<emulator name="libretro" directory="{d}" file="{{{{romfilename}}}}.state{{{{slot}}}}"
+             image="{{{{romfilename}}}}.state{{{{slot}}}}.png" autosave="true"
+             autosave_file="{{{{romfilename}}}}.state.auto" autosave_image="{{{{romfilename}}}}.state.auto.png"
+             incremental="true"/>"#
+    )));
+    let mut repo = SaveStateRepository::new("snes", vec![config.clone()]);
+    assert!(repo.supports_auto_save());
+    assert!(repo.supports_incremental_save_states());
+
+    let game = "/roms/snes/Game.sfc";
+    assert!(repo.has_save_states(game));
+    assert!(repo.has_save_states("/roms/snes/Other.zip"));
+    assert!(!repo.has_save_states("/roms/snes/None.sfc"));
+
+    let mut states = repo.get_save_states(game, None);
+    states.sort_by_key(|s| s.slot);
+    let summary: Vec<(i32, String)> = states
+        .iter()
+        .map(|s| (s.slot, s.screenshot.rsplit('/').next().unwrap().to_owned()))
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            (SLOT_AUTO, "Game.state.auto.png".to_owned()),
+            (0, String::new()),
+            (2, "Game.state2.png".to_owned()),
+        ]
+    );
+    assert!(states.iter().all(|s| s.creation_date > 0));
+    assert_eq!(states[2].file_generator, "Game.state{{slot}}");
+
+    assert_eq!(repo.get_next_free_slot(game, Some(&config)), 3);
+    assert_eq!(repo.get_next_free_slot("/roms/None.sfc", Some(&config)), 0);
+
+    let auto = repo.get_game_auto_save(game, "libretro", "");
+    assert_eq!(auto.slot, SLOT_AUTO);
+    assert!(auto.file_name.ends_with("Game.state.auto"));
+    assert!(
+        repo.get_game_auto_save("/r/None.sfc", "x", "")
+            .file_name
+            .is_empty()
+    );
+
+    // a deleted slot: the others move down
+    states[1].remove();
+    repo.renumber_slots(game, Some(&config));
+    repo.refresh();
+    let slots: Vec<i32> = repo
+        .get_save_states(game, None)
+        .iter()
+        .map(|s| s.slot)
+        .collect();
+    assert!(slots.contains(&0) && !slots.contains(&2), "{slots:?}");
+    assert!(std::path::Path::new(&format!("{d}/Game.state.png")).exists());
+
+    // only an auto save: the first slot is free (Batocera bug fixed)
+    let dir2 = tempfile::tempdir().unwrap();
+    let d2 = dir2.path().to_str().unwrap();
+    touch(d2, &["Game.state.auto"]);
+    let mut c2 = (*config).clone();
+    c2.directory = d2.to_owned();
+    c2.firstslot = 1;
+    let c2 = Rc::new(c2);
+    let repo2 = SaveStateRepository::new("snes", vec![c2.clone()]);
+    assert_eq!(repo2.get_next_free_slot(game, Some(&c2)), 1);
+}
+
+#[test]
+fn mister_layout_has_four_fixed_slots() {
+    let _env = setup();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_str().unwrap();
+    let d = format!("{root}/SNES");
+    touch(
+        &d,
+        &[
+            "Game_1.ss",
+            "Game_3.ss",
+            "Game.ss",
+            "Game_5.ss",
+            "Other.ss",
+            "Full_1.ss",
+            "Full_2.ss",
+            "Full_3.ss",
+            "Full_4.ss",
+        ],
+    );
+    let config = Rc::new(SaveStateConfig::mister(root, "SNES"));
+    let repo = SaveStateRepository::new("snes", vec![config.clone()]);
+
+    let slots = |rom: &str| {
+        let mut s: Vec<i32> = repo
+            .get_save_states(rom, None)
+            .iter()
+            .map(|s| s.slot)
+            .collect();
+        s.sort_unstable();
+        s
+    };
+    // `Game.ss` is not slot 1 when `Game_1.ss` exists; slot 5 is not Main's
+    assert_eq!(slots("/g/Game.sfc"), [1, 3]);
+    // `Other.ss` is its slot 1
+    assert_eq!(slots("/g/Other.sfc"), [1]);
+    assert_eq!(repo.get_next_free_slot("/g/Game.sfc", Some(&config)), 4);
+    assert_eq!(
+        repo.get_next_free_slot("/g/Full.sfc", Some(&config)),
+        SLOT_NONE
+    );
+    assert_eq!(repo.get_next_free_slot("/g/None.sfc", Some(&config)), 1);
+
+    // the legacy slot 1 copies to a numbered file
+    let other = &repo.get_save_states("/g/Other.sfc", None)[0];
+    assert_eq!(other.make_state_filename(2, false, false), "Other_2.ss");
+    assert!(other.copy_to_slot(2, false));
+    assert!(std::path::Path::new(&format!("{d}/Other_2.ss")).exists());
+
+    // a gap below the last slot
+    touch(&d, &["Gap_1.ss", "Gap_2.ss", "Gap_4.ss"]);
+    let mut repo = SaveStateRepository::new("snes", vec![config.clone()]);
+    assert_eq!(repo.get_next_free_slot("/g/Gap.sfc", Some(&config)), 3);
+    // fixed slots are not renumbered
+    fs::remove_file(format!("{d}/Gap_1.ss")).unwrap();
+    repo.renumber_slots("/g/Gap.sfc", Some(&config));
+    assert!(std::path::Path::new(&format!("{d}/Gap_4.ss")).exists());
+}
+
+#[test]
+fn incremental_settings() {
+    let _env = setup();
+    for (value, incremental, current) in [
+        ("", true, false),
+        ("1", true, false),
+        ("0", false, false),
+        ("2", false, true),
+    ] {
+        crate::core::system_conf::set("global.incrementalsavestates", value);
+        assert_eq!(incremental_setting(), incremental, "{value:?}");
+        assert_eq!(use_current_slot_setting(), current, "{value:?}");
+    }
+    crate::core::system_conf::set("global.incrementalsavestates", "");
+}
+
+/// Loads a `snes` system with a libretro emulator and its states folder
+/// `<home>/../saves/snes`, writes `es_savestates.cfg`.
+fn emulator_system(env: &Env, files: &[&str]) -> (SystemDataRef, String) {
+    reset();
+    for f in files {
+        env.write(&format!("snes/{f}"), "");
+    }
+    let home = crate::core::utils::file_system_util::get_home_path();
+    fs::write(
+        format!("{home}/.emulationstation/es_savestates.cfg"),
+        r#"<savestates><emulator name="libretro" directory="{{system}}" file="{{romfilename}}.state{{slot}}"
+           image="{{romfilename}}.state{{slot}}.png" autosave="true" autosave_file="{{romfilename}}.state.auto"
+           incremental="true"/></savestates>"#,
+    )
+    .unwrap();
+    let systems = load_systems(
+        env,
+        &[(
+            "snes",
+            "<emulators><emulator name=\"libretro\"><cores><core default=\"true\">snes9x</core></cores></emulator></emulators>",
+        )],
+    );
+    let saves = format!(
+        "{}/saves/snes",
+        crate::core::utils::file_system_util::get_parent(&home)
+    );
+    (systems[0].clone(), saves)
+}
+
+/// The game called `name` of `system`.
+fn game(system: &SystemDataRef, name: &str) -> FileDataRef {
+    system
+        .get_root_folder()
+        .get_children()
+        .iter()
+        .find(|g| g.get_name() == name)
+        .unwrap_or_else(|| panic!("no game {name}"))
+        .clone()
+}
+
+#[test]
+fn emulator_games_get_states_and_placeholders() {
+    let env = setup();
+    let (system, saves) = emulator_system(&env, &["Mario.nes", "Zelda.nes"]);
+    touch(
+        &saves,
+        &["Mario.state1", "Mario.state1.png", "Mario.state.auto"],
+    );
+
+    let mario = game(&system, "Mario");
+    let zelda = game(&system, "Zelda");
+    assert!(is_enabled(&mario));
+    assert!(has_save_states(&mario));
+    assert!(!has_save_states(&zelda));
+    assert_eq!(get_save_states(&mario).len(), 2);
+
+    let states = game_states(&mario);
+    assert!(states.supports_auto_save && states.supports_incremental);
+    assert_eq!(states.emulator, "libretro");
+    assert_eq!(states.core, "snes9x");
+
+    // a plain launch: the next free slot
+    let source = mario.get_source_file_data();
+    let p = LaunchPlaceholders::new(&source);
+    assert_eq!(p.expand("STATE_SLOT").as_deref(), Some("2"));
+    assert_eq!(p.expand("STATE_FILE").as_deref(), Some(""));
+    assert_eq!(p.expand("AUTOSAVE").as_deref(), Some(""));
+    assert_eq!(p.expand("STATE_ARGS").as_deref(), Some("-state_slot 2"));
+    assert_eq!(p.expand("ROM"), None);
+    assert_eq!(p.emulator_core(), None);
+
+    // AUTO SAVE/LOAD on: the auto save
+    crate::core::system_conf::set("global.autosave", "1");
+    let p = LaunchPlaceholders::new(&source);
+    assert_eq!(
+        p.expand("STATE_ARGS").unwrap(),
+        format!("-state_slot 2 -state_file \"{saves}/Mario.state.auto\"")
+    );
+    crate::core::system_conf::set("global.autosave", "");
+
+    // a state chosen in the picker
+    let slot1 = get_save_states(&mario)
+        .into_iter()
+        .find(|s| s.slot == 1)
+        .unwrap();
+    launch_from(&mario, (*slot1).clone());
+    assert_eq!(take_launched_for_tests(), [mario.get_path().to_owned()]);
+    assert_eq!(pending_for_tests().unwrap().1.slot, 1);
+    let p = LaunchPlaceholders::new(&source);
+    assert_eq!(
+        p.expand("STATE_FILE").unwrap(),
+        crate::core::utils::file_system_util::get_escaped_path(&format!("{saves}/Mario.state1"))
+    );
+    assert_eq!(p.emulator_core(), None, "the game's own emulator");
+    // another game's launch does not use it
+    let z = zelda.get_source_file_data();
+    assert_eq!(
+        LaunchPlaceholders::new(&z).expand("STATE_SLOT").as_deref(),
+        Some("")
+    );
+
+    // the end of the game: the incremental slots are renumbered, the
+    // chosen state forgotten
+    on_game_ended(&mario);
+    assert!(pending_for_tests().is_none());
+    let mut slots: Vec<i32> = get_save_states(&mario).iter().map(|s| s.slot).collect();
+    slots.sort_unstable();
+    assert_eq!(slots, [SLOT_AUTO, 0]);
+
+    // the picker's copy and delete
+    let s0 = get_save_states(&mario)
+        .into_iter()
+        .find(|s| s.slot == 0)
+        .unwrap();
+    assert!(copy_state_to_free_slot(&mario, &s0));
+    assert_eq!(get_save_states(&mario).len(), 3);
+    delete_state(&mario, &s0);
+    let mut slots: Vec<i32> = get_save_states(&mario).iter().map(|s| s.slot).collect();
+    slots.sort_unstable();
+    assert_eq!(slots, [SLOT_AUTO, 0], "slot 1 moved down");
+
+    reset();
+    unload_systems();
+}
+
+#[test]
+fn no_config_file_means_no_save_states() {
+    let env = setup();
+    reset();
+    env.write("snes/Mario.nes", "");
+    let systems = load_systems(
+        &env,
+        &[(
+            "snes",
+            "<emulators><emulator name=\"libretro\"/></emulators>",
+        )],
+    );
+    let mario = game(&systems[0], "Mario");
+    assert!(!is_enabled(&mario));
+    assert!(!has_save_states(&mario));
+    let source = mario.get_source_file_data();
+    assert_eq!(
+        LaunchPlaceholders::new(&source)
+            .expand("STATE_ARGS")
+            .as_deref(),
+        Some("")
+    );
+    on_game_ended(&mario);
+    reset();
+    unload_systems();
+}
+
+#[test]
+fn mister_games_list_main_states() {
+    let env = setup();
+    reset();
+    let root = tempfile::tempdir().unwrap();
+    let root_s = root.path().to_str().unwrap();
+    set_mister_for_tests(Some(root_s));
+    touch(&format!("{root_s}/SNES"), &["Mario_2.ss"]);
+    env.write("snes/Mario.nes", "");
+    env.write("direct/pacman.nes", "");
+    let systems = load_systems(
+        &env,
+        &[
+            (
+                "snes",
+                r#"<mister rbf="_Console/SNES" type="f" index="0"/>"#,
+            ),
+            ("direct", r#"<mister mode="direct"/>"#),
+        ],
+    );
+    let snes = systems.iter().find(|s| s.get_name() == "snes").unwrap();
+    let mario = game(snes, "Mario");
+    assert!(is_enabled(&mario));
+    assert!(has_save_states(&mario));
+    let states = game_states(&mario);
+    assert_eq!(states.emulator, "mister");
+    assert_eq!(states.core, "SNES");
+    assert_eq!(states.states.len(), 1);
+    assert_eq!(states.states[0].slot, 2);
+    assert!(!states.supports_auto_save && !states.supports_incremental);
+
+    // launching from slot 2 asks the launcher to load it
+    launch_from(&mario, (*states.states[0]).clone());
+    assert_eq!(take_launched_for_tests().len(), 1);
+    // no `<command>` placeholders on a MiSTer
+    let source = mario.get_source_file_data();
+    assert_eq!(
+        LaunchPlaceholders::new(&source)
+            .expand("STATE_SLOT")
+            .as_deref(),
+        Some("")
+    );
+    on_game_ended(&mario);
+    mister::launcher::set_pending_state_load(None);
+
+    // a game loaded directly: no core known before it runs
+    let arcade = systems.iter().find(|s| s.get_name() == "direct").unwrap();
+    let pacman = game(arcade, "pacman");
+    assert!(!is_enabled(&pacman));
+    assert!(!has_save_states(&pacman));
+
+    set_mister_for_tests(None);
+    reset();
+    unload_systems();
+}
+
+#[test]
+fn service_shows_the_picker_before_a_launch() {
+    let env = setup();
+    let (system, saves) = emulator_system(&env, &["Mario.nes", "Zelda.nes"]);
+    touch(&saves, &["Mario.state1"]);
+    let mario = game(&system, "Mario");
+    let zelda = game(&system, "Zelda");
+    let service = Service;
+    use crate::app::views::gamelist::hooks::SaveStates as _;
+
+    assert!(service.is_enabled(&mario));
+    assert!(!service.is_enabled(&system.get_root_folder().clone()));
+    assert!(!service.launch(&mario), "SHOW SAVESTATE MANAGER off");
+
+    crate::core::system_conf::set("global.savestates", "2");
+    assert!(!service.launch(&zelda), "no states");
+    let before = crate::core::window::get_gui_stack_size();
+    assert!(service.launch(&mario));
+    assert_eq!(crate::core::window::get_gui_stack_size(), before + 1);
+
+    crate::core::system_conf::set("global.savestates", "1");
+    assert!(service.launch(&zelda));
+    crate::core::system_conf::set("global.savestates", "");
+
+    while crate::core::window::get_gui_stack_size() > before {
+        let id = crate::core::window::peek_gui_id().unwrap();
+        crate::core::window::remove_gui(id);
+    }
+    reset();
+    unload_systems();
+}
+
+#[test]
+fn menu_rows_need_save_states() {
+    use crate::app::guis::gui_settings::test_util as gs;
+
+    let env = setup();
+    reset();
+    let mut s = GuiSettings::new("OTHER SETTINGS");
+    add_menu_rows(&mut s);
+    assert!(gs::labels(s.menu()).is_empty(), "no es_savestates.cfg");
+
+    let _ = emulator_system(&env, &["Mario.nes"]);
+    let mut s = GuiSettings::new("OTHER SETTINGS");
+    add_menu_rows(&mut s);
+    // AUTO SAVE/LOAD and SHOW SAVESTATE MANAGER have descriptions
+    let labels = gs::labels(s.menu());
+    assert_eq!(labels.len(), 3, "{labels:?}");
+    assert_eq!(labels[1], "INCREMENTAL SAVESTATES");
+    s.save();
+    // the defaults store nothing
+    assert_eq!(crate::core::system_conf::get("global.autosave"), "");
+    assert_eq!(
+        crate::core::system_conf::get("global.incrementalsavestates"),
+        ""
+    );
+    assert_eq!(crate::core::system_conf::get("global.savestates"), "");
+    reset();
+    unload_systems();
+}
