@@ -21,7 +21,9 @@
 //! "remove when default" setters for the keys built at run time
 //! (`core::system_conf`).
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::scripting;
@@ -874,6 +876,246 @@ fn with<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
     f(instance.get_or_insert_with(Settings::new))
 }
 
+/// [`with`] for a change of the values: also invalidates every thread's
+/// lookup cache (see [`GENERATION`]).
+fn with_mut<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
+    with(|s| {
+        let r = f(s);
+        GENERATION.fetch_add(1, Ordering::Relaxed);
+        r
+    })
+}
+
+// ---- Lookup cache (MiSTerStation, not in ES) -------------------------------
+//
+// ES reads several settings on every frame (`DebugImage` in every
+// `ImageComponent::render`, `DebugText` in every `TextComponent::render`,
+// `ShowHelpPrompts`, `DrawFramerate`, `ScreenSaverTime`...): each is a
+// `std::map` lookup by string, here a mutex and a B-tree walk (about ten
+// string comparisons), then a binary search of Batocera's added defaults
+// for the keys left at their default. The getters answer from a small
+// per-thread cache instead, validated by a generation number that every
+// change of a value bumps: the value read is always the one the instance
+// holds, so the semantics are ES's (an unset key is still logged and
+// inserted, once, by the first read that misses).
+
+/// The number of changes of the values so far, bumped under the instance
+/// lock by every setter, `loadFile` and [`reset`]: a cached value read
+/// under the lock at generation `g` is current while the generation is
+/// still `g`. Starts at 1 (0 marks an empty cache entry). A reader on
+/// another thread that synchronized with a setter (channel, join...) sees
+/// at least the bumped value (coherence of the atomic), so `Relaxed`
+/// suffices.
+static GENERATION: AtomicU32 = AtomicU32::new(1);
+
+/// Cache entries per thread (a power of two), probed `CACHE_WAYS` at a
+/// time from the key's slot: 32 x 48 bytes of thread-local storage.
+const CACHE_SLOTS: usize = 32;
+const CACHE_WAYS: usize = 4;
+/// Longer keys (none of ES's or Batocera's fixed keys) are not cached.
+const CACHE_KEY_MAX: usize = 38;
+
+/// The map a cached value comes from (one key can be in several).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+enum CacheKind {
+    Bool,
+    Int,
+    Float,
+}
+
+/// One cached value: the key's bytes inline (no allocation), the value's
+/// bits.
+#[derive(Clone, Copy)]
+struct CacheEntry {
+    generation: u32,
+    value: u32,
+    kind: CacheKind,
+    len: u8,
+    key: [u8; CACHE_KEY_MAX],
+}
+
+const EMPTY_ENTRY: CacheEntry = CacheEntry {
+    generation: 0,
+    value: 0,
+    kind: CacheKind::Bool,
+    len: 0,
+    key: [0; CACHE_KEY_MAX],
+};
+
+/// A thread's cache, with the way the next miss evicts when every way of
+/// the slot is current.
+struct LookupCache {
+    entries: [CacheEntry; CACHE_SLOTS],
+    victim: usize,
+}
+
+thread_local! {
+    static CACHE: RefCell<LookupCache> = const {
+        RefCell::new(LookupCache {
+            entries: [EMPTY_ENTRY; CACHE_SLOTS],
+            victim: 0,
+        })
+    };
+}
+
+/// The home slot of a key: a hash of its length and first and last eight
+/// bytes (enough to tell ES's keys apart; collisions share the ways).
+fn cache_slot(key: &[u8]) -> usize {
+    fn word(bytes: &[u8]) -> u64 {
+        let mut w = [0u8; 8];
+        w[..bytes.len()].copy_from_slice(bytes);
+        u64::from_le_bytes(w)
+    }
+    let n = key.len();
+    let head = word(&key[..n.min(8)]);
+    let tail = word(&key[n.saturating_sub(8)..]);
+    let h = (head ^ tail.rotate_left(29) ^ n as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    (h >> (64 - CACHE_SLOTS.trailing_zeros())) as usize
+}
+
+/// The value of `name` in the map `kind`, from this thread's cache, else
+/// `read` (under the instance lock) and cached.
+fn cached(kind: CacheKind, name: &str, read: impl FnOnce(&mut Settings) -> u32) -> u32 {
+    let key = name.as_bytes();
+    if key.len() > CACHE_KEY_MAX {
+        return with(read);
+    }
+    let home = cache_slot(key);
+    let generation = GENERATION.load(Ordering::Relaxed);
+    let hit = CACHE.with_borrow(|cache| {
+        (0..CACHE_WAYS)
+            .map(|way| &cache.entries[(home + way) % CACHE_SLOTS])
+            .find(|e| {
+                e.generation == generation
+                    && e.kind == kind
+                    && usize::from(e.len) == key.len()
+                    && e.key[..key.len()] == *key
+            })
+            .map(|e| e.value)
+    });
+    if let Some(value) = hit {
+        return value;
+    }
+
+    // the generation is read under the lock: no change can come between
+    // it and the value
+    let (generation, value) = with(|s| (GENERATION.load(Ordering::Relaxed), read(s)));
+    CACHE.with_borrow_mut(|cache| {
+        let way = (0..CACHE_WAYS)
+            .find(|&way| cache.entries[(home + way) % CACHE_SLOTS].generation != generation)
+            .unwrap_or_else(|| {
+                cache.victim = (cache.victim + 1) % CACHE_WAYS;
+                cache.victim
+            });
+        let entry = &mut cache.entries[(home + way) % CACHE_SLOTS];
+        *entry = CacheEntry {
+            generation,
+            value,
+            kind,
+            len: key.len() as u8,
+            key: entry.key,
+        };
+        entry.key[..key.len()].copy_from_slice(key);
+    });
+    value
+}
+
+/// String values cached per thread (fully associative): 8 x 72 bytes, plus
+/// the values' buffers.
+const STRING_CACHE_SLOTS: usize = 8;
+
+/// One cached string value; `generation` 0 marks an empty entry, or one
+/// whose value is lent to a caller (see [`get_string_with`]).
+struct StringEntry {
+    generation: u32,
+    len: u8,
+    key: [u8; CACHE_KEY_MAX],
+    value: String,
+}
+
+/// A thread's string cache, with the entry the next miss evicts when every
+/// entry is current.
+struct StringCache {
+    entries: [StringEntry; STRING_CACHE_SLOTS],
+    victim: usize,
+}
+
+thread_local! {
+    static STRING_CACHE: RefCell<StringCache> = const {
+        RefCell::new(StringCache {
+            entries: [const {
+                StringEntry {
+                    generation: 0,
+                    len: 0,
+                    key: [0; CACHE_KEY_MAX],
+                    value: String::new(),
+                }
+            }; STRING_CACHE_SLOTS],
+            victim: 0,
+        })
+    };
+}
+
+/// `getString(name)` lent to `f` instead of copied (ES returns a copy):
+/// for the callers that only look at the value, every frame for some
+/// (`ScreenSaverBehavior`). Same semantics as [`get_string`]: an unset key
+/// is logged and inserted. Not in ES.
+///
+/// The value comes from this thread's string cache (validated by
+/// [`GENERATION`] like the other getters); it is taken out of its entry
+/// while `f` runs, so `f` may read settings too.
+pub fn get_string_with<R>(name: &str, f: impl FnOnce(&str) -> R) -> R {
+    test_lock::assert_read("settings::get_string");
+    let key = name.as_bytes();
+    if key.len() > CACHE_KEY_MAX {
+        return f(&with(|s| s.get_string(name)));
+    }
+    let generation = GENERATION.load(Ordering::Relaxed);
+    let lent = STRING_CACHE.with_borrow_mut(|cache| {
+        let i = cache.entries.iter().position(|e| {
+            e.generation == generation
+                && usize::from(e.len) == key.len()
+                && e.key[..key.len()] == *key
+        })?;
+        let entry = &mut cache.entries[i];
+        entry.generation = 0;
+        Some((i, std::mem::take(&mut entry.value)))
+    });
+    let (slot, generation, value) = match lent {
+        Some((i, value)) => (Some(i), generation, value),
+        // the generation is read under the lock, with the value
+        None => {
+            let (generation, value) =
+                with(|s| (GENERATION.load(Ordering::Relaxed), s.get_string(name)));
+            (None, generation, value)
+        }
+    };
+    let r = f(&value);
+    STRING_CACHE.with_borrow_mut(|cache| {
+        // back to its entry, unless a read made in `f` took it; else the
+        // first entry not current, else the next victim
+        let i = slot
+            .filter(|&i| cache.entries[i].generation == 0)
+            .or_else(|| {
+                cache
+                    .entries
+                    .iter()
+                    .position(|e| e.generation != GENERATION.load(Ordering::Relaxed))
+            })
+            .unwrap_or_else(|| {
+                cache.victim = (cache.victim + 1) % STRING_CACHE_SLOTS;
+                cache.victim
+            });
+        let entry = &mut cache.entries[i];
+        entry.generation = generation;
+        entry.len = key.len() as u8;
+        entry.key[..key.len()].copy_from_slice(key);
+        entry.value = value;
+    });
+    r
+}
+
 /// Drops the instance: the next use creates a new one (defaults, then the
 /// settings file of the current home path), as at the start of a new
 /// process. Not in ES; for the reference tests, which compare the loading
@@ -881,14 +1123,16 @@ fn with<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
 #[doc(hidden)]
 pub fn reset() {
     test_lock::assert_held("settings::reset");
-    *INSTANCE.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    let mut instance = INSTANCE.lock().unwrap_or_else(PoisonError::into_inner);
+    *instance = None;
+    GENERATION.fetch_add(1, Ordering::Relaxed);
 }
 
 /// `loadFile`: merges `es_settings.cfg` into the current values.
 pub fn load_file() {
     test_lock::assert_held("settings::load_file");
     let path = settings_path();
-    with(|s| s.load_file_from(&path));
+    with_mut(|s| s.load_file_from(&path));
 }
 
 /// `saveFile`: writes `es_settings.cfg`, then fires the `config-changed`
@@ -903,19 +1147,20 @@ pub fn save_file() {
 
 pub fn get_bool(name: &str) -> bool {
     test_lock::assert_read("settings::get_bool");
-    with(|s| s.get_bool(name))
+    cached(CacheKind::Bool, name, |s| u32::from(s.get_bool(name))) != 0
 }
 pub fn get_int(name: &str) -> i32 {
     test_lock::assert_read("settings::get_int");
-    with(|s| s.get_int(name))
+    cached(CacheKind::Int, name, |s| s.get_int(name) as u32) as i32
 }
 pub fn get_float(name: &str) -> f32 {
     test_lock::assert_read("settings::get_float");
-    with(|s| s.get_float(name))
+    f32::from_bits(cached(CacheKind::Float, name, |s| {
+        s.get_float(name).to_bits()
+    }))
 }
 pub fn get_string(name: &str) -> String {
-    test_lock::assert_read("settings::get_string");
-    with(|s| s.get_string(name))
+    get_string_with(name, str::to_owned)
 }
 pub fn get_map(name: &str) -> BTreeMap<String, i32> {
     test_lock::assert_read("settings::get_map");
@@ -923,23 +1168,23 @@ pub fn get_map(name: &str) -> BTreeMap<String, i32> {
 }
 pub fn set_bool(name: &str, value: bool) {
     test_lock::assert_held("settings::set_bool");
-    with(|s| s.set_bool(name, value));
+    with_mut(|s| s.set_bool(name, value));
 }
 pub fn set_int(name: &str, value: i32) {
     test_lock::assert_held("settings::set_int");
-    with(|s| s.set_int(name, value));
+    with_mut(|s| s.set_int(name, value));
 }
 pub fn set_float(name: &str, value: f32) {
     test_lock::assert_held("settings::set_float");
-    with(|s| s.set_float(name, value));
+    with_mut(|s| s.set_float(name, value));
 }
 pub fn set_string(name: &str, value: &str) {
     test_lock::assert_held("settings::set_string");
-    with(|s| s.set_string(name, value));
+    with_mut(|s| s.set_string(name, value));
 }
 pub fn set_map(name: &str, map: &BTreeMap<String, i32>) {
     test_lock::assert_held("settings::set_map");
-    with(|s| s.set_map(name, map));
+    with_mut(|s| s.set_map(name, map));
 }
 
 // ---- MiSTerStation additions (not in ES) ---------------------------------
@@ -974,15 +1219,15 @@ pub fn with_string<R>(name: &str, f: impl FnOnce(Option<&str>) -> R) -> R {
 /// [`Settings::set_bool_unless_default`]).
 pub fn set_bool_unless_default(name: &str, value: bool, default: bool) {
     test_lock::assert_held("settings::set_bool_unless_default");
-    with(|s| s.set_bool_unless_default(name, value, default));
+    with_mut(|s| s.set_bool_unless_default(name, value, default));
 }
 pub fn set_int_unless_default(name: &str, value: i32, default: i32) {
     test_lock::assert_held("settings::set_int_unless_default");
-    with(|s| s.set_int_unless_default(name, value, default));
+    with_mut(|s| s.set_int_unless_default(name, value, default));
 }
 pub fn set_string_unless_default(name: &str, value: &str, default: &str) {
     test_lock::assert_held("settings::set_string_unless_default");
-    with(|s| s.set_string_unless_default(name, value, default));
+    with_mut(|s| s.set_string_unless_default(name, value, default));
 }
 
 /// The string keys starting with `prefix`, in order.
@@ -1005,7 +1250,9 @@ pub(crate) fn test_state() -> TestState {
 
 #[cfg(test)]
 pub(crate) fn restore_test_state(state: TestState) {
-    *INSTANCE.lock().unwrap_or_else(PoisonError::into_inner) = state;
+    let mut instance = INSTANCE.lock().unwrap_or_else(PoisonError::into_inner);
+    *instance = state;
+    GENERATION.fetch_add(1, Ordering::Relaxed);
 }
 
 #[cfg(test)]
@@ -1366,5 +1613,212 @@ mod tests {
         reset();
         assert_eq!(get_int("MaxVRAM"), 42);
         assert!(with(|s| !s.int_map.contains_key("MiSTerStationTestKey")));
+    }
+
+    /// A fresh instance from an empty home: ES's and Batocera's defaults.
+    fn fresh_instance() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        file_system_util::set_home_path(dir.path().to_str().unwrap());
+        reset();
+        dir
+    }
+
+    /// The cached getters return what the instance holds, through every
+    /// kind of change, and agree with the uncached lookups.
+    #[test]
+    fn cached_getters_follow_every_change() {
+        let _home = file_system_util::test_home_lock();
+        let _dir = fresh_instance();
+        // read first, so the values below are cached before each change
+        assert!(get_bool("ShowHelpPrompts"));
+        assert!(get_bool("DrawClock")); // an added key, at its default
+        assert_eq!(get_int("ScreenSaverTime"), 5 * 60 * 1000);
+        assert_eq!(get_float("GunMoveTolerence"), 2.5);
+
+        set_bool("ShowHelpPrompts", false);
+        assert!(!get_bool("ShowHelpPrompts"));
+        set_bool("DrawClock", false);
+        assert!(!get_bool("DrawClock"));
+        set_int("ScreenSaverTime", 7);
+        assert_eq!(get_int("ScreenSaverTime"), 7);
+        set_float("GunMoveTolerence", 1.5);
+        assert_eq!(get_float("GunMoveTolerence"), 1.5);
+        set_bool_unless_default("DrawClock", true, true);
+        assert!(get_bool("DrawClock"));
+        set_int_unless_default("ScreenSaverTime", 0, 0);
+        // removed from the map: an unset key again, inserted at 0
+        assert_eq!(get_int("ScreenSaverTime"), 0);
+
+        // the same key in two maps is two entries
+        set_bool("MiSTerStationTest.both", true);
+        set_int("MiSTerStationTest.both", 3);
+        assert!(get_bool("MiSTerStationTest.both"));
+        assert_eq!(get_int("MiSTerStationTest.both"), 3);
+
+        // a key that is set nowhere is logged and inserted by the first
+        // read, as in ES, and reads false from the cache after that
+        assert!(!get_bool("MiSTerStationTest.unset"));
+        assert_eq!(
+            with(|s| s.bool_map.get("MiSTerStationTest.unset").copied()),
+            Some(false)
+        );
+        assert!(!get_bool("MiSTerStationTest.unset"));
+
+        // `loadFile` and `reset` invalidate too
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join(".emulationstation")).unwrap();
+        std::fs::write(
+            dir.path().join(".emulationstation/es_settings.cfg"),
+            "<int name=\"MaxVRAM\" value=\"42\" />",
+        )
+        .unwrap();
+        file_system_util::set_home_path(dir.path().to_str().unwrap());
+        set_int("MaxVRAM", 9);
+        assert_eq!(get_int("MaxVRAM"), 9);
+        load_file();
+        assert_eq!(get_int("MaxVRAM"), 42);
+        set_int("MaxVRAM", 9);
+        assert_eq!(get_int("MaxVRAM"), 9);
+        reset();
+        assert_eq!(get_int("MaxVRAM"), 42);
+        assert!(get_bool("ShowHelpPrompts"));
+
+        // every cached read agrees with the instance
+        for (key, _) in ADDED_DEFAULTS {
+            let (b, i, f) = with(|s| (s.lookup_bool(key), s.lookup_int(key), s.lookup_float(key)));
+            if let Some(b) = b {
+                assert_eq!(get_bool(key), b, "{key}");
+            }
+            if let Some(i) = i {
+                assert_eq!(get_int(key), i, "{key}");
+            }
+            if let Some(f) = f {
+                assert_eq!(get_float(key), f, "{key}");
+            }
+        }
+    }
+
+    /// More keys than the cache holds, keys too long for it and keys built
+    /// at run time all read right; the cache is a fixed size.
+    #[test]
+    fn cache_is_bounded_and_evicts() {
+        let _home = file_system_util::test_home_lock();
+        let keys: Vec<String> = (0..CACHE_SLOTS * 3)
+            .map(|i| format!("MiSTerStationTest.k{i}"))
+            .collect();
+        for (i, key) in keys.iter().enumerate() {
+            set_int(key, i as i32);
+        }
+        for _ in 0..2 {
+            for (i, key) in keys.iter().enumerate() {
+                assert_eq!(get_int(key), i as i32);
+            }
+        }
+        let long = "MiSTerStationTest.a-key-longer-than-the-cache-holds";
+        assert!(long.len() > CACHE_KEY_MAX);
+        set_bool(long, true);
+        assert!(get_bool(long));
+        set_bool(long, false);
+        assert!(!get_bool(long));
+        assert_eq!(
+            std::mem::size_of::<LookupCache>(),
+            CACHE_SLOTS * std::mem::size_of::<CacheEntry>() + std::mem::size_of::<usize>()
+        );
+        assert_eq!(std::mem::size_of::<CacheEntry>(), 48);
+    }
+
+    /// Another thread's cache is invalidated by a change made here.
+    #[test]
+    fn cache_is_invalidated_across_threads() {
+        let _home = file_system_util::test_home_lock();
+        set_bool("MiSTerStationTest.shared", false);
+        let (ask, asked) = std::sync::mpsc::channel::<()>();
+        let (answer, answered) = std::sync::mpsc::channel();
+        let reader = std::thread::spawn(move || {
+            while asked.recv().is_ok() {
+                answer.send(get_bool("MiSTerStationTest.shared")).unwrap();
+            }
+        });
+        ask.send(()).unwrap();
+        assert!(!answered.recv().unwrap());
+        set_bool("MiSTerStationTest.shared", true);
+        ask.send(()).unwrap();
+        assert!(answered.recv().unwrap());
+        drop(ask);
+        reader.join().unwrap();
+    }
+
+    /// `get_string_with` lends what `get_string` returns, through changes,
+    /// nested reads, evictions and keys too long for the cache.
+    #[test]
+    fn string_cache_lends_the_current_value() {
+        let _home = file_system_util::test_home_lock();
+        let _dir = fresh_instance();
+        assert_eq!(get_string_with("ScreenSaverBehavior", str::len), 3);
+        assert!(get_string_with("ScreenSaverBehavior", |v| v == "dim"));
+        set_string("ScreenSaverBehavior", "slideshow");
+        assert!(get_string_with("ScreenSaverBehavior", |v| v == "slideshow"));
+        assert_eq!(get_string("ScreenSaverBehavior"), "slideshow");
+        // an added key at its default, then changed
+        assert_eq!(get_string("GameTransitionStyle"), "auto");
+        set_string("GameTransitionStyle", "fade");
+        assert_eq!(get_string("GameTransitionStyle"), "fade");
+        // an unset key is logged and inserted once, as by `getString`
+        assert_eq!(get_string("MiSTerStationTest.str"), "");
+        assert_eq!(
+            with(|s| s.string_map.get("MiSTerStationTest.str").cloned()),
+            Some(String::new())
+        );
+
+        // reads (and writes) of settings inside `f`
+        let nested = get_string_with("ScreenSaverBehavior", |outer| {
+            let inner = get_string("ScreenSaverBehavior");
+            let other = get_string_with("TransitionStyle", str::to_owned);
+            set_string("MiSTerStationTest.str", "changed");
+            (outer.to_owned(), inner, other)
+        });
+        assert_eq!(nested.0, "slideshow");
+        assert_eq!(nested.1, "slideshow");
+        assert_eq!(nested.2, with(|s| s.get_string("TransitionStyle")));
+        assert_eq!(get_string("MiSTerStationTest.str"), "changed");
+        assert_eq!(get_string("ScreenSaverBehavior"), "slideshow");
+
+        let keys: Vec<String> = (0..STRING_CACHE_SLOTS * 3)
+            .map(|i| format!("MiSTerStationTest.s{i}"))
+            .collect();
+        for (i, key) in keys.iter().enumerate() {
+            set_string(key, &i.to_string());
+        }
+        for _ in 0..2 {
+            for (i, key) in keys.iter().enumerate() {
+                assert_eq!(get_string(key), i.to_string());
+            }
+        }
+        let long = "MiSTerStationTest.a-key-longer-than-the-cache-holds";
+        set_string(long, "v");
+        assert_eq!(get_string(long), "v");
+        reset();
+        assert_eq!(get_string("ScreenSaverBehavior"), "dim");
+    }
+
+    /// The home slot spreads ES's per-frame keys.
+    #[test]
+    fn cache_slots_of_per_frame_keys() {
+        let keys = [
+            "DebugImage",
+            "DebugText",
+            "DebugGrid",
+            "ShowHelpPrompts",
+            "DrawFramerate",
+            "ScreenSaverTime",
+            "SystemSleepTime",
+        ];
+        let mut slots: Vec<usize> = keys.iter().map(|k| cache_slot(k.as_bytes())).collect();
+        assert!(slots.iter().all(|&s| s < CACHE_SLOTS));
+        slots.sort_unstable();
+        slots.dedup();
+        // at most two keys share a home slot (four ways each)
+        assert!(slots.len() >= keys.len() - 2, "{slots:?}");
+        assert_eq!(cache_slot(b""), cache_slot(b""));
     }
 }
