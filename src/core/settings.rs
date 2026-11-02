@@ -1761,11 +1761,12 @@ mod tests {
         assert!(get_bool(long));
         set_bool(long, false);
         assert!(!get_bool(long));
+        // the entries and the victim index, padded to the entries' alignment
+        assert_eq!(std::mem::size_of::<CacheEntry>(), 64);
         assert_eq!(
             std::mem::size_of::<LookupCache>(),
-            CACHE_SLOTS * std::mem::size_of::<CacheEntry>() + std::mem::size_of::<usize>()
+            CACHE_SLOTS * std::mem::size_of::<CacheEntry>() + 8
         );
-        assert_eq!(std::mem::size_of::<CacheEntry>(), 64);
     }
 
     /// Another thread's cache is invalidated by a change made here.
