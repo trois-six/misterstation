@@ -10,7 +10,7 @@
 //! reads files through [`get_file_data`]); the list of reloadables is
 //! main-thread state, like every `IReloadable` (fonts, textures).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Weak;
 
 use crate::core::utils::file_system_util;
@@ -46,6 +46,24 @@ struct ReloadableInfo {
 thread_local! {
     /// `mReloadables`.
     static RELOADABLES: RefCell<Vec<ReloadableInfo>> = const { RefCell::new(Vec::new()) };
+    /// Set while [`unload_all`] or [`reload_all`] walk the list by index:
+    /// [`add_reloadable`] must not prune it then.
+    static WALKING: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Sets [`WALKING`] for a walk of the list (restored on unwind too).
+struct Walk(bool);
+
+impl Walk {
+    fn start() -> Self {
+        Walk(WALKING.with(|w| w.replace(true)))
+    }
+}
+
+impl Drop for Walk {
+    fn drop(&mut self) {
+        WALKING.with(|w| w.set(self.0));
+    }
 }
 
 /// `getResourcePath`: maps `:/foo` to the first existing of
@@ -132,6 +150,7 @@ pub fn file_exists(path: &str) -> bool {
 /// `unloadAll`: unloads every live reloadable and remembers which ones
 /// actually released something; drops the expired entries.
 pub fn unload_all() {
+    let _walk = Walk::start();
     let mut i = 0;
     loop {
         // Never hold the list borrowed while calling into a reloadable.
@@ -155,6 +174,7 @@ pub fn unload_all() {
 /// `reloadAll`: reloads what [`unload_all`] unloaded; drops the expired
 /// entries.
 pub fn reload_all() {
+    let _walk = Walk::start();
     let mut i = 0;
     loop {
         let data = RELOADABLES.with(|r| {
@@ -177,9 +197,22 @@ pub fn reload_all() {
 }
 
 /// `addReloadable`.
+///
+/// ES bug fixed: ES only drops the entries of destroyed resources in
+/// `unloadAll` / `reloadAll` (game launches), so the list grew by one entry
+/// per texture or font ever created (every menu opening, every grid
+/// scroll) for as long as no game was launched. The expired entries are
+/// dropped here when the list is full, before it grows: the list stays
+/// within twice the live resources, in the same order, at an amortized
+/// constant cost.
 pub fn add_reloadable(reloadable: Weak<dyn IReloadable>) {
+    let walking = WALKING.with(Cell::get);
     RELOADABLES.with(|r| {
-        r.borrow_mut().push(ReloadableInfo {
+        let mut r = r.borrow_mut();
+        if !walking && r.len() == r.capacity() {
+            r.retain(|info| info.data.strong_count() > 0);
+        }
+        r.push(ReloadableInfo {
             data: reloadable,
             reload: false,
         });
@@ -309,5 +342,37 @@ mod tests {
         // The reload flag is cleared: a second reload does nothing.
         reload_all();
         assert_eq!(a.reloads.get(), 1);
+    }
+
+    #[test]
+    fn expired_entries_are_dropped_before_the_list_grows() {
+        // ES bug fixed: the list grew with every resource ever created
+        RELOADABLES.with(|r| r.borrow_mut().clear());
+        let live = counter(true);
+        let live_dyn: Rc<dyn IReloadable> = live.clone();
+        add_reloadable(Rc::downgrade(&live_dyn));
+        for _ in 0..10_000 {
+            let gone: Rc<dyn IReloadable> = counter(true);
+            add_reloadable(Rc::downgrade(&gone));
+        }
+        let capacity = RELOADABLES.with(|r| r.borrow().capacity());
+        assert!(capacity <= 8, "{capacity}");
+        assert!(reloadable_count() <= capacity);
+        // the live entry is still first, and still unloaded / reloaded
+        unload_all();
+        assert_eq!(reloadable_count(), 1);
+        reload_all();
+        assert_eq!((live.unloads.get(), live.reloads.get()), (1, 1));
+    }
+
+    #[test]
+    fn nothing_is_pruned_while_walking_the_list() {
+        RELOADABLES.with(|r| r.borrow_mut().clear());
+        let _walk = Walk::start();
+        for _ in 0..100 {
+            let gone: Rc<dyn IReloadable> = counter(true);
+            add_reloadable(Rc::downgrade(&gone));
+        }
+        assert_eq!(reloadable_count(), 100);
     }
 }
