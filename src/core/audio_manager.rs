@@ -1,5 +1,7 @@
 //! Port of `es-core/src/AudioManager.{h,cpp}`: the singleton that owns the
-//! audio device and mixes the registered [`Sound`]s into it.
+//! audio device and mixes the registered [`Sound`]s into it, plus
+//! Batocera's background music (not in ES, re-implemented from Batocera's
+//! `AudioManager` behavior).
 //!
 //! ES's class only has static members besides the instance pointer, and
 //! callers reach them through `AudioManager::getInstance()->...` even when
@@ -13,20 +15,63 @@
 //! `if (SDL_GetAudioStatus() == SDL_AUDIO_PAUSED) deinit();` is registered
 //! with [`power_saver::set_audio_check`] by [`init`].
 //!
-//! Locks: the sound list, then a sound (the mixer's order); the device is
-//! never driven while either is held, because closing or pausing a device
-//! waits for its callback.
+//! # Background music (Batocera)
+//!
+//! Batocera replaced ES's mixer with SDL_mixer; here the music is mixed
+//! into ES's device callback, before the sounds (SDL_mixer's order), at
+//! the music volume:
+//!
+//! * a song is a [`MusicStream`] decoded while it plays, on the audio
+//!   thread (as SDL_mixer does), 1 s fade-in, played once; its end is
+//!   posted to the UI thread, which picks the next song (Batocera's
+//!   `musicEnd_callback`): the theme's system song again, else a random
+//!   one;
+//! * songs come from the theme's music folder, the user's, the bundled
+//!   one and `~/.emulationstation/music` (the first that has any),
+//!   recursively, sub-folders named after the system only with
+//!   `audio.persystem`; the 40 % last played are avoided; a theme's
+//!   `bgsound` loops for its system (`audio.thememusics`); with
+//!   `audio.useFavoriteMusic`, only the favorite songs
+//!   ([`super::audio::favorite_music`]);
+//! * the song's name ([`super::audio::song_title`]) is shown as a toast
+//!   when it starts (`audio.display_titles`, for
+//!   `audio.display_titles_time` seconds);
+//! * MUSIC VOLUME (`MusicVolume`, 0-100, logarithmic); while a video with
+//!   sound plays (`VideoLowersMusic`), the music falls to 5 % and comes
+//!   back afterwards, at Batocera's speed (one volume unit per 8 ms),
+//!   computed per device chunk on the audio thread: no frame is needed;
+//! * [`deinit`] (game launch, screensaver with `StopMusicOnScreenSaver`)
+//!   stops the music and forbids it until [`resume_music`] (or [`init`]).
+//!
+//! Free when unused: with no music file found, nothing is opened (the
+//! search is a failed `opendir` per folder, done again only when the
+//! playlist changes); with `audio.bgmusic` off nothing is read at all. The
+//! device and its thread exist only while a sound or a song plays, as in
+//! ES; no timer, no polling.
+//!
+//! Locks: the music, then the sound list, then a sound (the mixer's
+//! order); the device is never driven while any is held, because closing
+//! or pausing a device waits for its callback.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use log::error;
+use log::{debug, error, info};
 
-use super::audio::{self, AUDIO_S16, AudioDevice, AudioSpec, AudioStatus, MIX_MAXVOLUME};
+use super::audio::music::{self, MusicStream};
+use super::audio::{
+    self, AUDIO_S16, AudioDevice, AudioSpec, AudioStatus, MIX_MAXVOLUME, favorite_music, song_title,
+};
+use super::paths;
 use super::power_saver;
 use super::settings;
 use super::sound::Sound;
 use super::test_lock;
+use super::theme_data::ThemeData;
+use super::utils::file_system_util as fs;
+use super::window::{self, UiThread};
 
 /// `AudioManager::sAudioFormat`.
 static AUDIO_FORMAT: Mutex<AudioSpec> = Mutex::new(AudioSpec {
@@ -44,8 +89,170 @@ static INSTANCE: AtomicBool = AtomicBool::new(false);
 /// The device opened by `SDL_OpenAudio` (SDL's device 1).
 static DEVICE: Mutex<Option<Box<dyn AudioDevice>>> = Mutex::new(None);
 
+// Batocera's music --------------------------------------------------------
+
+/// Size of last played music history as a percentage of file total.
+const LAST_PLAYED_SIZE: f64 = 0.4;
+/// `Mix_FadeInMusic(music, 1, 1000)`.
+const FADE_IN_MS: i32 = 1000;
+/// The song toast's icon (Font Awesome's volume-up, U+F028).
+pub const SONG_TITLE_ICON: &str = "\u{F028}";
+
+/// The song the audio thread plays (`mCurrentMusic` once started).
+struct Playback {
+    /// Tells the posted end of a song from a later song's.
+    id: u64,
+    stream: MusicStream,
+    /// SDL_mixer's fade-in: `fade_step` of `fade_steps` device chunks.
+    fade_step: i32,
+    fade_steps: i32,
+    /// The end was reached (and posted to the UI thread).
+    finished: bool,
+    /// Where the end is posted (`Mix_HookMusicFinished`).
+    ui: UiThread,
+    /// Decoded samples of one chunk.
+    scratch: Vec<i16>,
+}
+
+/// What the device callback reads.
+struct MusicMixer {
+    playback: Option<Box<Playback>>,
+    /// `mMusicVolume`: the volume applied (it ramps around videos).
+    volume: f32,
+}
+
+static MUSIC: Mutex<MusicMixer> = Mutex::new(MusicMixer {
+    playback: None,
+    volume: MIX_MAXVOLUME as f32,
+});
+/// `getMaxMusicVolume()`, for the audio thread.
+static MAX_MUSIC_VOLUME: AtomicI32 = AtomicI32::new(MIX_MAXVOLUME);
+/// `mVideoPlaying`.
+static VIDEO_PLAYING: AtomicBool = AtomicBool::new(false);
+static NEXT_PLAYBACK_ID: AtomicU64 = AtomicU64::new(1);
+
+/// Batocera's `AudioManager` members only the UI thread uses.
+struct MusicState {
+    /// `mInitialized` (as far as the music goes).
+    initialized: bool,
+    /// `mMusicVolume = getMaxMusicVolume()` is due (Batocera's `init`).
+    reset_volume: bool,
+    /// `mSystemName`: per system music folder.
+    system_name: String,
+    /// `mCurrentSong`: song name displayed in pop-ups.
+    current_song: String,
+    /// `mCurrentThemeMusicDirectory`.
+    current_theme_music_directory: String,
+    /// `mCurrentMusicPath`: the full path of the currently playing song.
+    current_music_path: String,
+    /// `mLastPlayed`: recently played songs.
+    last_played: VecDeque<String>,
+    /// `mPlayingSystemThemeSong` (`"none"` after `init`).
+    playing_system_theme_song: String,
+    /// The last folder walk: its key and its songs (not in Batocera, which
+    /// walks the folders at every song).
+    playlist: Option<(String, Vec<String>)>,
+}
+
+impl MusicState {
+    fn new() -> Self {
+        Self {
+            initialized: true,
+            reset_volume: true,
+            system_name: String::new(),
+            current_song: String::new(),
+            current_theme_music_directory: String::new(),
+            current_music_path: String::new(),
+            last_played: VecDeque::new(),
+            playing_system_theme_song: "none".to_owned(),
+            playlist: None,
+        }
+    }
+}
+
+thread_local! {
+    static STATE: RefCell<MusicState> = RefCell::new(MusicState::new());
+}
+
+fn with_state<R>(f: impl FnOnce(&mut MusicState) -> R) -> R {
+    STATE.with_borrow_mut(f)
+}
+
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `Settings::BackgroundMusic()`.
+fn background_music() -> bool {
+    settings::get_bool("audio.bgmusic")
+}
+
+/// `AudioManager::update(deltaTime)`'s volume ramp: towards 5 % of the
+/// maximum while a video plays, back to the maximum afterwards.
+fn update_music_volume(volume: &mut f32, delta_time: f32) {
+    let delta_vol = delta_time / 8.0;
+
+    let max_vol = MAX_MUSIC_VOLUME.load(Ordering::Relaxed);
+    let mut min_vol = max_vol / 20;
+    if max_vol > 0 && min_vol == 0 {
+        min_vol = 1;
+    }
+
+    let video_playing = VIDEO_PLAYING.load(Ordering::Relaxed);
+    if video_playing && *volume != min_vol as f32 {
+        if *volume > min_vol as f32 {
+            *volume -= delta_vol;
+            if *volume < min_vol as f32 {
+                *volume = min_vol as f32;
+            }
+        }
+    } else if !video_playing && *volume != max_vol as f32 {
+        if *volume < max_vol as f32 {
+            *volume += delta_vol;
+            if *volume > max_vol as f32 {
+                *volume = max_vol as f32;
+            }
+        } else {
+            *volume = max_vol as f32;
+        }
+    }
+}
+
+/// SDL_mixer's `music_mixer`: mixes one chunk of the song into `stream`.
+/// Returns whether a song is loaded (the device keeps running until the UI
+/// thread replaced or stopped it).
+fn mix_music(stream: &mut [u8]) -> bool {
+    let mut m = lock(&MUSIC);
+    let MusicMixer { playback, volume } = &mut *m;
+    let Some(pb) = playback.as_mut() else {
+        return false;
+    };
+
+    // AudioManager::update, once per chunk
+    let frames = stream.len() / 4;
+    update_music_volume(volume, frames as f32 * 1000.0 / music::MUSIC_RATE as f32);
+    let mut music_volume = *volume as i32;
+    // Handle fading
+    if pb.fade_step < pb.fade_steps {
+        pb.fade_step += 1;
+        music_volume = (music_volume * pb.fade_step) / pb.fade_steps;
+    }
+
+    if pb.finished {
+        return true;
+    }
+    let samples = stream.len() / 2;
+    if pb.scratch.len() < samples {
+        pb.scratch.resize(samples, 0);
+    }
+    let n = pb.stream.fill(&mut pb.scratch[..samples]);
+    audio::mix_samples_s16(&mut stream[..n * 2], &pb.scratch[..n], music_volume);
+    if n < samples || pb.stream.is_ended() {
+        pb.finished = true;
+        let id = pb.id;
+        pb.ui.post(move || music_end(id));
+    }
+    true
 }
 
 /// `mixAudio`: the device callback. Returns `false` when no sound is left
@@ -56,6 +263,11 @@ fn mix_audio(stream: &mut [u8]) -> bool {
 
     //initialize the buffer to "silence"
     stream.fill(0);
+
+    // Batocera: the music first (SDL_mixer mixes it before the channels)
+    if mix_music(stream) {
+        still_playing = true;
+    }
 
     //iterate through all our samples
     let sounds = lock(&SOUND_VECTOR);
@@ -104,22 +316,28 @@ pub fn get_instance() -> bool {
     if !INSTANCE.load(Ordering::SeqCst) && settings::get_bool("EnableSounds") {
         // AudioManager::AudioManager() { init(); }
         INSTANCE.store(true, Ordering::SeqCst);
-        init();
+        // the music may have opened the device already
+        if lock(&DEVICE).is_none() {
+            init();
+        }
     }
     INSTANCE.load(Ordering::SeqCst)
 }
 
-/// What `PowerSaver::getTimeout` does first.
+/// What `PowerSaver::getTimeout` does first. A loaded song keeps the
+/// device playing, so this never stops the music.
 fn power_saver_audio_check() {
     if get_audio_status() == AudioStatus::Paused {
         get_instance();
-        deinit();
+        close_device();
     }
 }
 
 /// `init`: initializes the audio subsystem and opens the device, paused.
+/// Also Batocera's `init` for the music: allowed again after [`deinit`].
 pub fn init() {
     test_lock::assert_held("audio_manager::init");
+    resume_music();
     if let Err(e) = audio::init_subsystem() {
         error!("Error initializing SDL audio!\n{e}");
         return;
@@ -157,12 +375,27 @@ pub fn init() {
 }
 
 /// `deinit`: stops everything and closes the device and the subsystem.
+/// Batocera: the music stops too, and is not played again until
+/// [`resume_music`] or [`init`] (game launches, screensaver).
 ///
 /// ES's `sInstance = NULL` then runs `~AudioManager`, which calls `deinit`
 /// a second time; that second pass has no effect (nothing playing, device
 /// already closed) and is not reproduced.
 pub fn deinit() {
     test_lock::assert_held("audio_manager::deinit");
+    with_state(|s| {
+        if s.initialized {
+            debug!("AudioManager::deinit");
+        }
+        s.initialized = false;
+        s.playlist = None;
+    });
+    stop_music(true);
+    close_device();
+}
+
+/// ES's `deinit` itself: the sounds stop, the device closes.
+fn close_device() {
     //stop all playback
     stop();
     //completely tear down SDL audio. else SDL hogs audio resources and emulators might fail to start...
@@ -200,7 +433,8 @@ pub fn play() {
     }
 }
 
-/// `stop`: stops every sound and pauses the device.
+/// `stop`: stops every sound and pauses the device (unless a song plays:
+/// Batocera's `stop` leaves the music alone).
 pub fn stop() {
     //stop playing all Sounds
     for sound in lock(&SOUND_VECTOR).iter() {
@@ -209,6 +443,9 @@ pub fn stop() {
         }
     }
     //pause audio
+    if lock(&MUSIC).playback.is_some() {
+        return;
+    }
     if let Some(device) = lock(&DEVICE).as_mut() {
         device.pause(true);
     }
@@ -219,6 +456,467 @@ pub fn get_audio_status() -> AudioStatus {
     lock(&DEVICE)
         .as_ref()
         .map_or(AudioStatus::Stopped, |d| d.status())
+}
+
+// Batocera's music ----------------------------------------------------------
+
+/// `isInitialized()`: whether the music may play (not between [`deinit`]
+/// and [`resume_music`], and the device did not fail to open).
+pub fn is_initialized() -> bool {
+    with_state(|s| s.initialized)
+}
+
+/// Batocera's `init` for the music, without opening the device (it opens
+/// when a song starts): after a game or the screensaver, before
+/// [`change_playlist`] / [`play_random_music`].
+pub fn resume_music() {
+    with_state(|s| {
+        if s.initialized {
+            return;
+        }
+        s.initialized = true;
+        s.reset_volume = true;
+        s.playing_system_theme_song = "none".to_owned();
+    });
+}
+
+/// `getMaxMusicVolume`: `MusicVolume` (0-100) on a logarithmic scale, 0 to
+/// `MIX_MAX_VOLUME`.
+pub fn get_max_music_volume() -> i32 {
+    let linear_volume = settings::get_int("MusicVolume");
+    let logarithmic_volume = if linear_volume == 0 {
+        0.0
+    } else {
+        10f64.powf((linear_volume - 100) as f64 / 40.0) * MIX_MAXVOLUME as f64
+    };
+    let ret = logarithmic_volume as i32;
+    if ret > MIX_MAXVOLUME {
+        return MIX_MAXVOLUME;
+    }
+
+    if ret < 0 {
+        return 0;
+    }
+
+    ret
+}
+
+/// MUSIC VOLUME: sets `MusicVolume` and applies it to the song playing
+/// (Batocera's `update` reads the setting at every frame).
+pub fn set_music_volume(linear_volume: i32) {
+    settings::set_int("MusicVolume", linear_volume);
+    MAX_MUSIC_VOLUME.store(get_max_music_volume(), Ordering::Relaxed);
+}
+
+/// `setVideoPlaying`: a video with sound starts (`true`) or stops
+/// (`false`); the music is lowered meanwhile with `VideoLowersMusic` (and
+/// `VideoAudio`). Batocera keeps this function but no longer calls it;
+/// the port's video components do (features inventory AU5).
+pub fn set_video_playing(state: bool) {
+    if !is_initialized() || !background_music() {
+        return;
+    }
+
+    if state && (!settings::get_bool("VideoLowersMusic") || !settings::get_bool("VideoAudio")) {
+        VIDEO_PLAYING.store(false, Ordering::Relaxed);
+        return;
+    }
+
+    VIDEO_PLAYING.store(state, Ordering::Relaxed);
+}
+
+/// `isSongPlaying`: a song is loaded.
+pub fn is_song_playing() -> bool {
+    lock(&MUSIC).playback.is_some()
+}
+
+/// `getSongName`.
+pub fn get_song_name() -> String {
+    with_state(|s| s.current_song.clone())
+}
+
+/// `getCurrentSongPath`.
+pub fn get_current_song_path() -> String {
+    with_state(|s| s.current_music_path.clone())
+}
+
+/// `getMusicIn`: the songs of `path`, recursively; with `audio.persystem`
+/// only the sub-folders named after the system are entered. One
+/// `readdir` per folder (entry types from `d_type`, no `stat`).
+fn get_music_in(path: &str, any_system: bool, system_name: &str, out: &mut Vec<String>) {
+    for entry in fs::get_directory_files(path) {
+        if entry.directory {
+            if any_system || system_name == fs::get_file_name(&entry.path) {
+                get_music_in(&entry.path, any_system, system_name, out);
+            }
+        } else if music::is_audio(&entry.path) {
+            out.push(entry.path);
+        }
+    }
+}
+
+/// The songs `playRandomMusic` picks from: the first folder having any of
+/// the theme's, the user's, the bundled and `~/.emulationstation/music`.
+/// Kept until the playlist changes (Batocera walks them at every song).
+fn music_files() -> Vec<String> {
+    let any_system = !settings::get_bool("audio.persystem");
+    let (theme_dir, system_name, cached) = with_state(|s| {
+        (
+            s.current_theme_music_directory.clone(),
+            s.system_name.clone(),
+            s.playlist.clone(),
+        )
+    });
+    let p = paths::get();
+    let user_es_music = format!("{}/music", p.user_emulation_station);
+    let dirs = [
+        theme_dir.as_str(),
+        p.user_music.as_str(),
+        p.music.as_str(),
+        user_es_music.as_str(),
+    ];
+    let key = format!(
+        "{}\n{}",
+        dirs.join("\n"),
+        if any_system { "" } else { system_name.as_str() }
+    );
+    if let Some((k, files)) = cached {
+        if k == key {
+            return files;
+        }
+    }
+
+    let mut musics = Vec::new();
+    for dir in dirs {
+        if !dir.is_empty() {
+            get_music_in(dir, any_system, &system_name, &mut musics);
+        }
+        if !musics.is_empty() {
+            break;
+        }
+    }
+    with_state(|s| s.playlist = Some((key, musics.clone())));
+    musics
+}
+
+/// `addLastPlayed`: adds the current song to the last played history,
+/// truncating as needed.
+fn add_last_played(new_song: &str, total_music: usize) {
+    let history_size = (total_music as f64 * LAST_PLAYED_SIZE).floor() as usize;
+    if history_size < 1 {
+        // Number of songs is too small to bother with
+        return;
+    }
+
+    with_state(|s| {
+        // Batocera quirk: truncated before the push, so the history holds
+        // one song more than its size
+        while s.last_played.len() > history_size {
+            s.last_played.pop_back();
+        }
+        s.last_played.push_front(new_song.to_owned());
+        debug!(
+            "Adding {new_song} to last played, {} in history",
+            s.last_played.len()
+        );
+    });
+}
+
+/// `songWasPlayedRecently`.
+fn song_was_played_recently(song: &str) -> bool {
+    with_state(|s| s.last_played.iter().any(|i| i == song))
+}
+
+/// `Randomizer::random(n)`: 0 to `n - 1`.
+fn random(n: usize) -> usize {
+    rand::random_range(0..n.max(1))
+}
+
+/// `playRandomMusic(continueIfPlaying = true)`: starts a random song
+/// (keeping the current one with `continue_if_playing`).
+pub fn play_random_music(continue_if_playing: bool) {
+    if !background_music() {
+        return;
+    }
+
+    if settings::get_bool("audio.useFavoriteMusic") {
+        let favorites_file = favorite_music::get_favorite_music_file_path();
+        let favorites = favorite_music::load_favorite_songs(&favorites_file);
+
+        if favorites.is_empty() {
+            info!("No favorite music found in {favorites_file}");
+            settings::set_bool("audio.useFavoriteMusic", false);
+            settings::save_file();
+        } else {
+            // Normal favorite playback logic
+            let random_index = random(favorites.len());
+            let chosen_song_path = favorites[random_index].0.clone();
+
+            if is_song_playing() && continue_if_playing {
+                return;
+            }
+
+            info!(
+                "Playing favorite music: {} ({chosen_song_path})",
+                favorites[random_index].1
+            );
+            play_music(&chosen_song_path);
+            play_song(&chosen_song_path);
+            add_last_played(&chosen_song_path, favorites.len());
+            with_state(|s| s.playing_system_theme_song.clear());
+            return;
+        }
+    }
+
+    if is_song_playing() && continue_if_playing {
+        return;
+    }
+
+    let mut musics = music_files();
+    if musics.is_empty() {
+        return;
+    }
+
+    let path = loop {
+        let mut random_index = random(musics.len());
+
+        // Security for retry goto
+        let mut max_recent = musics.len() - 1;
+        while max_recent > 0 && song_was_played_recently(&musics[random_index]) {
+            debug!(
+                "Music \"{}\" was played recently, trying again",
+                musics[random_index]
+            );
+            random_index = random(musics.len());
+
+            max_recent -= 1;
+        }
+
+        let path = musics[random_index].clone();
+        play_music(&path);
+
+        if is_initialized() && !is_song_playing() && background_music() && musics.len() > 1 {
+            musics.retain(|m| *m != path);
+            continue;
+        }
+        break path;
+    };
+
+    play_song(&path);
+    add_last_played(&path, musics.len());
+    with_state(|s| s.playing_system_theme_song.clear());
+}
+
+/// Opens the device for a song if needed (`Mix_OpenAudio` of Batocera's
+/// `init`). A failure is Batocera's failed `init`: no music until the
+/// next [`resume_music`].
+fn open_music_device() -> bool {
+    if lock(&DEVICE).is_some() {
+        return true;
+    }
+    init();
+    if lock(&DEVICE).is_some() {
+        return true;
+    }
+    with_state(|s| s.initialized = false);
+    false
+}
+
+/// `playMusic`: plays `path` once, with a 1 s fade-in.
+fn play_music(path: &str) {
+    if !is_initialized() {
+        return;
+    }
+
+    // free the previous music
+    stop_music(false);
+
+    if !background_music() {
+        return;
+    }
+
+    // load a new music
+    let stream = match MusicStream::open(path) {
+        Ok(s) => s,
+        Err(e) => {
+            error!("{e} for {path}");
+            return;
+        }
+    };
+
+    if !open_music_device() {
+        return;
+    }
+
+    let max_volume = get_max_music_volume();
+    MAX_MUSIC_VOLUME.store(max_volume, Ordering::Relaxed);
+    let reset_volume = with_state(|s| std::mem::take(&mut s.reset_volume));
+
+    // Mix_FadeInMusic(mCurrentMusic, 1, 1000): one step per device chunk
+    let spec = *lock(&AUDIO_FORMAT);
+    let ms_per_step = ((spec.samples as f32 * 1000.0) / spec.freq.max(1) as f32) as i32;
+    let fade_steps = (FADE_IN_MS + ms_per_step - 1) / ms_per_step.max(1);
+    let playback = Box::new(Playback {
+        id: NEXT_PLAYBACK_ID.fetch_add(1, Ordering::Relaxed),
+        stream,
+        fade_step: 0,
+        fade_steps,
+        finished: false,
+        ui: window::ui_thread(),
+        scratch: Vec::with_capacity(spec.samples as usize * 2),
+    });
+    {
+        let mut m = lock(&MUSIC);
+        if reset_volume {
+            m.volume = max_volume as f32;
+        }
+        m.playback = Some(playback);
+    }
+
+    with_state(|s| s.current_music_path = path.to_owned());
+    // Mix_HookMusicFinished(AudioManager::musicEnd_callback): see mix_music
+    if let Some(device) = lock(&DEVICE).as_mut() {
+        device.pause(false);
+    }
+}
+
+/// `musicEnd_callback`, on the UI thread: the system's theme song again,
+/// else another random song. `id` is the song that ended (a later song
+/// started meanwhile ignores it).
+fn music_end(id: u64) {
+    let current = lock(&MUSIC)
+        .playback
+        .as_ref()
+        .is_some_and(|p| p.id == id && p.finished);
+    if !current {
+        return;
+    }
+
+    let theme_song = with_state(|s| s.playing_system_theme_song.clone());
+    if !theme_song.is_empty() {
+        play_music(&theme_song);
+        return;
+    }
+
+    play_random_music(false);
+}
+
+/// `stopMusic(fadeOut = true)`: frees the song.
+///
+/// Batocera quirk: its fade-out (`Mix_FadeOutMusic(500)` succeeds at once)
+/// is followed by `Mix_HaltMusic` right away, so the music always stops
+/// at once; `fade_out` changes nothing.
+pub fn stop_music(_fade_out: bool) {
+    let playback = lock(&MUSIC).playback.take();
+    if playback.is_none() {
+        return;
+    }
+    drop(playback);
+    with_state(|s| s.current_music_path.clear());
+}
+
+/// `setSongName`: a new name is shown as a toast (`Window::
+/// processSongTitleNotifications`) with `audio.display_titles`.
+fn set_song_name(song: &str) {
+    let changed = with_state(|s| {
+        if s.current_song == song {
+            return false;
+        }
+        s.current_song = song.to_owned();
+        true
+    });
+    if changed {
+        show_song_title();
+    }
+}
+
+/// `Window::processSongTitleNotifications` (when the name changed).
+fn show_song_title() {
+    if settings::get_bool("audio.display_titles") {
+        let song_name = get_song_name();
+        if !song_name.is_empty() {
+            // _("Now playing: ") +
+            window::display_notification_message(&format!("{SONG_TITLE_ICON}  {song_name}"), -1);
+        }
+    }
+}
+
+/// `playSong`: the name of `song` (see `song_title`) becomes the song
+/// name.
+fn play_song(song: &str) {
+    // Batocera quirk: compares the path with the current name
+    if with_state(|s| s.current_song == song) {
+        return;
+    }
+
+    if song.is_empty() {
+        with_state(|s| s.current_song.clear());
+        return;
+    }
+
+    set_song_name(&song_title::song_name(song));
+}
+
+/// `changePlaylist(theme, force = false)`: the music of the system whose
+/// theme is `theme`. `system_theme_folder` is the system's theme folder
+/// (`getSystemThemeFolder` of a Batocera theme wins).
+pub fn change_playlist(theme: &ThemeData, system_theme_folder: &str, force: bool) {
+    let folder = match theme.system_theme_folder() {
+        "" => system_theme_folder,
+        f => f,
+    };
+    let unchanged = with_state(|s| {
+        if !force && s.system_name == folder {
+            return true;
+        }
+        s.system_name = folder.to_owned();
+        s.current_theme_music_directory.clear();
+        if force {
+            s.playlist = None;
+        }
+        false
+    });
+    if unchanged {
+        return;
+    }
+
+    if !background_music() {
+        return;
+    }
+
+    let elem = theme.get_element("system", "directory", "sound");
+
+    if settings::get_bool("audio.thememusics") {
+        if let Some(elem) = elem {
+            if elem.has("path") && !settings::get_bool("audio.persystem") {
+                let dir = elem.get_string("path").to_owned();
+                with_state(|s| s.current_theme_music_directory = dir);
+            }
+        }
+
+        let mut bg_sound = String::new();
+
+        if let Some(elem) = theme.get_element("system", "bgsound", "sound") {
+            if elem.has("path") && fs::exists(elem.get_string("path")) {
+                bg_sound = fs::get_canonical_path(elem.get_string("path"));
+                if bg_sound == get_current_song_path() {
+                    return;
+                }
+            }
+        }
+
+        // Found a music for the system
+        if !bg_sound.is_empty() {
+            with_state(|s| s.playing_system_theme_song = bg_sound.clone());
+            play_music(&bg_sound);
+            return;
+        }
+    }
+
+    let playing_theme_song = with_state(|s| !s.playing_system_theme_song.is_empty());
+    if force || playing_theme_song || settings::get_bool("audio.persystem") {
+        play_random_music(false);
+    }
 }
 
 #[cfg(test)]
@@ -247,7 +945,10 @@ pub(crate) mod tests {
         }
     }
 
-    fn open_fake(spec: &AudioSpec, cb: MixCallback) -> Result<Box<dyn AudioDevice>, String> {
+    pub(crate) fn open_fake(
+        spec: &AudioSpec,
+        cb: MixCallback,
+    ) -> Result<Box<dyn AudioDevice>, String> {
         assert_eq!(
             (spec.freq, spec.format, spec.channels, spec.samples),
             (44100, AUDIO_S16, 2, 4096)
@@ -404,5 +1105,413 @@ pub(crate) mod tests {
         assert_eq!(sound.get_length(), 800);
         deinit();
         audio::set_device_factory(None);
+    }
+
+    // Batocera's music --------------------------------------------------------
+
+    use crate::core::window;
+
+    /// A music home: `~/.emulationstation/music` and the settings.
+    struct MusicHome {
+        _guard: crate::core::test_lock::TestLock,
+        home: tempfile::TempDir,
+    }
+
+    impl MusicHome {
+        fn new() -> Self {
+            let guard = setup();
+            let home = tempfile::tempdir().unwrap();
+            file_system_util::set_home_path(home.path().to_str().unwrap());
+            std::fs::create_dir_all(home.path().join(".emulationstation/music")).unwrap();
+            settings::set_bool("audio.bgmusic", true);
+            settings::set_bool("audio.persystem", false);
+            settings::set_bool("audio.thememusics", true);
+            settings::set_bool("audio.display_titles", true);
+            settings::set_bool("audio.useFavoriteMusic", false);
+            settings::set_int("MusicVolume", 100);
+            VIDEO_PLAYING.store(false, Ordering::SeqCst);
+            resume_music();
+            Self {
+                _guard: guard,
+                home,
+            }
+        }
+
+        fn music_dir(&self) -> String {
+            format!(
+                "{}/.emulationstation/music",
+                self.home.path().to_str().unwrap()
+            )
+        }
+
+        /// A WAV song of `frames` stereo frames of `value`.
+        fn song(&self, rel: &str, frames: usize, value: i16) -> String {
+            let path = format!("{}/{rel}", self.music_dir());
+            std::fs::create_dir_all(file_system_util::get_parent(&path)).unwrap();
+            std::fs::write(
+                &path,
+                wav(1, 2, 44100, 16, 4, &s16(&vec![value; frames * 2])),
+            )
+            .unwrap();
+            path
+        }
+    }
+
+    impl Drop for MusicHome {
+        fn drop(&mut self) {
+            deinit();
+            resume_music();
+            with_state(|s| *s = MusicState::new());
+            audio::set_device_factory(None);
+        }
+    }
+
+    fn playback_id() -> Option<u64> {
+        lock(&MUSIC).playback.as_ref().map(|p| p.id)
+    }
+
+    /// Runs what the audio thread posted to the UI thread; returns the
+    /// toasts.
+    fn run_posted() -> Vec<String> {
+        let Some(mut posted) = window::take_posted() else {
+            return Vec::new();
+        };
+        window::process_posted_functions(&mut posted);
+        let mut messages: Vec<String> = posted.messages.into_iter().map(|(m, _)| m).collect();
+        // what the posted functions queued themselves
+        if let Some(more) = window::take_posted() {
+            messages.extend(more.messages.into_iter().map(|(m, _)| m));
+        }
+        messages
+    }
+
+    #[test]
+    fn music_volume_is_logarithmic() {
+        let _guard = setup();
+        for (linear, volume) in [(0, 0), (1, 0), (50, 7), (80, 40), (100, 128), (128, 128)] {
+            settings::set_int("MusicVolume", linear);
+            assert_eq!(get_max_music_volume(), volume, "{linear}");
+        }
+    }
+
+    #[test]
+    fn video_lowers_the_music_and_restores_it() {
+        let _guard = setup();
+        MAX_MUSIC_VOLUME.store(100, Ordering::SeqCst);
+        VIDEO_PLAYING.store(true, Ordering::SeqCst);
+        let mut v = 100.0f32;
+        update_music_volume(&mut v, 80.0);
+        assert_eq!(v, 90.0);
+        for _ in 0..20 {
+            update_music_volume(&mut v, 80.0);
+        }
+        assert_eq!(v, 5.0, "5 % of the maximum");
+        VIDEO_PLAYING.store(false, Ordering::SeqCst);
+        update_music_volume(&mut v, 16.0);
+        assert_eq!(v, 7.0);
+        for _ in 0..100 {
+            update_music_volume(&mut v, 16.0);
+        }
+        assert_eq!(v, 100.0);
+        // a lower maximum applies at once
+        MAX_MUSIC_VOLUME.store(40, Ordering::SeqCst);
+        update_music_volume(&mut v, 16.0);
+        assert_eq!(v, 40.0);
+        // tiny maximum: the minimum is 1
+        MAX_MUSIC_VOLUME.store(10, Ordering::SeqCst);
+        VIDEO_PLAYING.store(true, Ordering::SeqCst);
+        for _ in 0..10 {
+            update_music_volume(&mut v, 80.0);
+        }
+        assert_eq!(v, 1.0);
+        VIDEO_PLAYING.store(false, Ordering::SeqCst);
+        MAX_MUSIC_VOLUME.store(MIX_MAXVOLUME, Ordering::SeqCst);
+    }
+
+    #[test]
+    fn set_video_playing_follows_the_settings() {
+        let home = MusicHome::new();
+        settings::set_bool("VideoAudio", true);
+        settings::set_bool("VideoLowersMusic", true);
+        set_video_playing(true);
+        assert!(VIDEO_PLAYING.load(Ordering::SeqCst));
+        set_video_playing(false);
+        assert!(!VIDEO_PLAYING.load(Ordering::SeqCst));
+        settings::set_bool("VideoLowersMusic", false);
+        set_video_playing(true);
+        assert!(!VIDEO_PLAYING.load(Ordering::SeqCst));
+        drop(home);
+    }
+
+    #[test]
+    fn no_music_opens_nothing() {
+        let home = MusicHome::new();
+        let opens = *lock(&FAKE_OPENS);
+        play_random_music(true);
+        assert!(!is_song_playing());
+        assert_eq!(*lock(&FAKE_OPENS), opens, "no device without a song");
+        assert_eq!(get_audio_status(), AudioStatus::Stopped);
+
+        // off: the folders are not even listed
+        home.song("a.wav", 10, 1);
+        settings::set_bool("audio.bgmusic", false);
+        with_state(|s| s.playlist = None);
+        play_random_music(true);
+        assert!(!is_song_playing());
+        assert!(with_state(|s| s.playlist.is_none()));
+        drop(home);
+    }
+
+    #[test]
+    fn a_song_plays_with_a_fade_in_and_its_title() {
+        let home = MusicHome::new();
+        let path = home.song("Green Hill.wav", 10000, 1100);
+        let opens = *lock(&FAKE_OPENS);
+        play_random_music(true);
+        assert!(is_song_playing());
+        assert_eq!(*lock(&FAKE_OPENS), opens + 1);
+        assert_eq!(get_current_song_path(), path);
+        assert_eq!(get_song_name(), "Green Hill");
+        assert_eq!(get_audio_status(), AudioStatus::Playing);
+        assert!(!INSTANCE.load(Ordering::SeqCst), "sounds untouched");
+        let toasts = run_posted();
+        assert_eq!(toasts, [format!("{SONG_TITLE_ICON}  Green Hill")]);
+
+        // 4096-frame chunks: 11 fade-in steps of the volume (128)
+        let out = run_callback(16384);
+        assert!(out.iter().all(|&s| s == (1100 * 11) / 128));
+        let out = run_callback(16384);
+        assert!(out.iter().all(|&s| s == (1100 * 23) / 128));
+        for _ in 0..9 {
+            run_callback(16384);
+        }
+        // the song keeps the device playing; PowerSaver leaves it alone
+        power_saver::get_timeout();
+        assert_eq!(get_audio_status(), AudioStatus::Playing);
+
+        // continue_if_playing keeps the song
+        let id = playback_id();
+        play_random_music(true);
+        assert_eq!(playback_id(), id);
+        drop(home);
+    }
+
+    #[test]
+    fn sounds_mix_over_the_music() {
+        let home = MusicHome::new();
+        home.song("a.wav", 10000, 10000);
+        settings::set_int("MusicVolume", 100);
+        play_random_music(true);
+        with_state(|s| s.reset_volume = false);
+        lock(&MUSIC).playback.as_mut().unwrap().fade_step = 100;
+        let dir = tempfile::tempdir().unwrap();
+        let sound = Sound::get(&write_wav(&dir, "s.wav", &[30000, -30000]));
+        sound.play();
+        let out = run_callback(16);
+        assert_eq!(
+            out,
+            [32767, -20000, 10000, 10000, 10000, 10000, 10000, 10000]
+        );
+        drop(home);
+    }
+
+    #[test]
+    fn the_end_of_a_song_starts_another() {
+        let home = MusicHome::new();
+        home.song("a.wav", 5000, 1);
+        play_random_music(true);
+        let first = playback_id().unwrap();
+        run_posted();
+        // 5000 frames: the second chunk ends the song
+        run_callback(16384);
+        assert!(run_posted().is_empty());
+        run_callback(16384);
+        assert!(lock(&MUSIC).playback.as_ref().unwrap().finished);
+        // silence until the UI thread acts; the device keeps running
+        assert!(run_callback(16384).iter().all(|&s| s == 0));
+        assert_eq!(get_audio_status(), AudioStatus::Playing);
+        // musicEnd_callback: the same title does not toast again
+        assert!(run_posted().is_empty());
+        let second = playback_id().unwrap();
+        assert_ne!(first, second);
+        assert!(!lock(&MUSIC).playback.as_ref().unwrap().finished);
+        // a stale end is ignored
+        music_end(first);
+        assert_eq!(playback_id(), Some(second));
+        drop(home);
+    }
+
+    #[test]
+    fn deinit_stops_the_music_until_resumed() {
+        let home = MusicHome::new();
+        home.song("a.wav", 5000, 1);
+        play_random_music(true);
+        assert!(is_song_playing());
+        deinit();
+        assert!(!is_song_playing());
+        assert!(!is_initialized());
+        assert_eq!(get_audio_status(), AudioStatus::Stopped);
+        assert_eq!(get_current_song_path(), "");
+        play_random_music(true);
+        assert!(!is_song_playing());
+        resume_music();
+        play_random_music(true);
+        assert!(is_song_playing());
+        // FRONTEND MUSIC off
+        stop_music(true);
+        assert!(!is_song_playing());
+        assert!(!run_callback(16384).iter().any(|&s| s != 0));
+        assert_eq!(get_audio_status(), AudioStatus::Paused);
+        power_saver::get_timeout();
+        assert_eq!(get_audio_status(), AudioStatus::Stopped);
+        assert!(is_initialized(), "closing the idle device is not a deinit");
+        drop(home);
+    }
+
+    #[test]
+    fn unplayable_songs_are_skipped() {
+        let home = MusicHome::new();
+        let good = home.song("b.wav", 100, 1);
+        std::fs::write(format!("{}/a.xm", home.music_dir()), b"Extended Module: x").unwrap();
+        std::fs::write(format!("{}/c.mp3", home.music_dir()), b"not an mp3").unwrap();
+        for _ in 0..10 {
+            stop_music(false);
+            with_state(|s| s.current_song.clear());
+            play_random_music(false);
+            assert_eq!(get_current_song_path(), good);
+        }
+        drop(home);
+    }
+
+    #[test]
+    fn last_played_history() {
+        let home = MusicHome::new();
+        // history of floor(5 * 0.4) = 2, plus one (Batocera's order)
+        for song in ["a", "b", "c", "d"] {
+            add_last_played(song, 5);
+        }
+        assert_eq!(with_state(|s| s.last_played.clone()), ["d", "c", "b"]);
+        assert!(song_was_played_recently("b"));
+        assert!(!song_was_played_recently("a"));
+        // too few songs to bother
+        add_last_played("x", 2);
+        assert!(!song_was_played_recently("x"));
+
+        // a played song enters the history (5 songs: size 2)
+        for name in ["a", "b", "c", "d", "e"] {
+            home.song(&format!("{name}.wav"), 10, 1);
+        }
+        with_state(|s| s.last_played.clear());
+        play_random_music(false);
+        let picked = get_current_song_path();
+        assert!(song_was_played_recently(&picked));
+        drop(home);
+    }
+
+    #[test]
+    fn per_system_folders() {
+        let home = MusicHome::new();
+        let root = home.song("root.wav", 10, 1);
+        let snes = home.song("snes/x.wav", 10, 1);
+        let nes = home.song("nes/deep/y.wav", 10, 1);
+        with_state(|s| s.system_name = "snes".into());
+        assert_eq!(music_files(), [nes.clone(), root.clone(), snes.clone()]);
+        settings::set_bool("audio.persystem", true);
+        assert_eq!(music_files(), [root.clone(), snes.clone()]);
+        with_state(|s| s.system_name = "nes".into());
+        // "deep" is not named after the system
+        assert_eq!(music_files(), std::slice::from_ref(&root));
+        // the walk is kept while the playlist is the same
+        std::fs::remove_file(&root).unwrap();
+        assert_eq!(music_files(), [root]);
+        drop(home);
+    }
+
+    #[test]
+    fn theme_music_folder_and_system_song() {
+        let home = MusicHome::new();
+        crate::core::components::test_util::screen();
+        home.song("user.wav", 10, 1);
+        let theme_dir = tempfile::tempdir().unwrap();
+        let theme_song = format!("{}/theme.wav", theme_dir.path().to_str().unwrap());
+        std::fs::write(&theme_song, wav(1, 2, 44100, 16, 4, &s16(&[5; 20]))).unwrap();
+        let folder = format!("{}/songs", theme_dir.path().to_str().unwrap());
+        std::fs::create_dir_all(&folder).unwrap();
+        let in_folder = format!("{folder}/t.wav");
+        std::fs::copy(&theme_song, &in_folder).unwrap();
+
+        let with_folder = crate::core::components::test_util::theme(&format!(
+            r#"<view name="system"><sound name="directory"><path>{folder}</path></sound></view>"#
+        ));
+        // first system: the theme folder wins over the user's music
+        change_playlist(&with_folder, "snes", false);
+        assert_eq!(get_current_song_path(), in_folder);
+        // same system again: nothing
+        let id = playback_id();
+        change_playlist(&with_folder, "snes", false);
+        assert_eq!(playback_id(), id);
+
+        // a system song loops for its system
+        let with_song = crate::core::components::test_util::theme(&format!(
+            r#"<view name="system"><sound name="bgsound"><path>{theme_song}</path></sound></view>"#
+        ));
+        change_playlist(&with_song, "nes", false);
+        let canonical = file_system_util::get_canonical_path(&theme_song);
+        assert_eq!(get_current_song_path(), canonical);
+        let id = playback_id();
+        lock(&MUSIC).playback.as_mut().unwrap().finished = true;
+        music_end(id.unwrap());
+        assert_eq!(get_current_song_path(), canonical);
+        assert_ne!(playback_id(), id);
+        // forced on the same song: kept
+        let id = playback_id();
+        change_playlist(&with_song, "nes", true);
+        assert_eq!(playback_id(), id);
+
+        // leaving a system song: random music again
+        let plain = crate::core::components::test_util::theme("");
+        change_playlist(&plain, "megadrive", false);
+        assert!(get_current_song_path().ends_with("/user.wav"));
+        // then other systems keep the song
+        let id = playback_id();
+        change_playlist(&plain, "gb", false);
+        assert_eq!(playback_id(), id);
+
+        // without PLAY SYSTEM-SPECIFIC MUSIC the theme is ignored
+        settings::set_bool("audio.thememusics", false);
+        change_playlist(&with_song, "nes", true);
+        assert!(get_current_song_path().ends_with("/user.wav"));
+        drop(home);
+    }
+
+    #[test]
+    fn favorites_only() {
+        let home = MusicHome::new();
+        home.song("a.wav", 10, 1);
+        let fav = home.song("fav.wav", 10, 1);
+        assert!(favorite_music::save_song_to_favorites(&fav, "fav"));
+        settings::set_bool("audio.useFavoriteMusic", true);
+        for _ in 0..5 {
+            play_random_music(false);
+            assert_eq!(get_current_song_path(), fav);
+        }
+        // an empty playlist turns the setting off
+        assert!(favorite_music::remove_song_from_favorites(&fav, "fav"));
+        assert!(!settings::get_bool("audio.useFavoriteMusic"));
+        settings::set_bool("audio.useFavoriteMusic", true);
+        play_random_music(false);
+        assert!(!settings::get_bool("audio.useFavoriteMusic"));
+        drop(home);
+    }
+
+    #[test]
+    fn titles_can_be_hidden() {
+        let home = MusicHome::new();
+        home.song("a.wav", 10, 1);
+        settings::set_bool("audio.display_titles", false);
+        play_random_music(true);
+        assert_eq!(get_song_name(), "a");
+        assert!(run_posted().is_empty());
+        drop(home);
     }
 }
