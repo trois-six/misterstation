@@ -81,7 +81,7 @@ impl MultiLineMenuEntry {
             first_line(text),
             text_font.clone(),
             theme.text_color,
-            Alignment::Left,
+            Alignment::start(),
         );
         text_cmp.set_vertical_alignment(Alignment::Top);
 
@@ -93,7 +93,7 @@ impl MultiLineMenuEntry {
             },
             substring_font.clone(),
             substring_color,
-            Alignment::Left,
+            Alignment::start(),
         );
         substring_cmp.set_vertical_alignment(Alignment::Top);
 
@@ -242,7 +242,7 @@ impl MultiLineMenuEntry {
                     line,
                     self.substring_font.clone(),
                     self.substring_color,
-                    Alignment::Left,
+                    Alignment::start(),
                 );
                 text.set_vertical_alignment(Alignment::Top);
                 self.marquee.insert(Marquee {

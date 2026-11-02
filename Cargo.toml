@@ -97,6 +97,10 @@ crc32fast = "1.5"
 # sha-crypt (`/etc/shadow`) and SSH host key fingerprints: ring is already
 # linked by ureq's rustls, so this adds no code of its own.
 ring = { version = "0.17", default-features = false }
+# Right-to-left text (Batocera's T3, FriBidi there): the Unicode
+# bidirectional algorithm, pure Rust, used only when an Arabic or Hebrew UI
+# language is selected.
+unicode-bidi = { version = "0.3", default-features = false, features = ["hardcoded-data", "std"] }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 minifb = { version = "0.28", optional = true }
 sdl2 = { version = "0.38", optional = true, default-features = false }

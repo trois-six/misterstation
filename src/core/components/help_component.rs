@@ -10,7 +10,7 @@ use super::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
-use crate::core::locale::tr;
+use crate::core::locale::{self, tr};
 use crate::core::math::{self, Transform, Vec2i, Vec3};
 use crate::core::resources::font::Alignment;
 use crate::core::resources::resource_manager;
@@ -151,10 +151,26 @@ impl HelpComponent {
         self.prompts = prompts;
 
         grid.set_size(width, height);
-        for (i, (icon, label)) in icons.into_iter().zip(labels).enumerate() {
+        let rtl = locale::is_rtl();
+        let mut items: Vec<_> = icons.into_iter().zip(labels).collect();
+        if rtl {
+            // Batocera (T3): the prompts from right to left, each label
+            // before its icon
+            items.reverse();
+        }
+        for (i, (icon, label)) in items.into_iter().enumerate() {
             let col = i as i32 * 4;
             let icon_width = icon.borrow().get_size().x;
             let label_width = label.borrow().get_size().x;
+            if rtl {
+                grid.set_col_width_perc(col, label_width / width, true);
+                grid.set_col_width_perc(col + 1, ENTRY_SPACING / width, true);
+                grid.set_col_width_perc(col + 2, icon_width / width, true);
+                grid.set_col_width_perc(col + 3, ICON_TEXT_SPACING / width, true);
+                grid.set_entry(label, Vec2i::new(col, 0), false, false);
+                grid.set_entry(icon, Vec2i::new(col + 2, 0), false, false);
+                continue;
+            }
             grid.set_col_width_perc(col, icon_width / width, true);
             grid.set_col_width_perc(col + 1, ICON_TEXT_SPACING / width, true);
             grid.set_col_width_perc(col + 2, label_width / width, true);

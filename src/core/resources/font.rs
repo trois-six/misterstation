@@ -22,6 +22,8 @@ use std::rc::{Rc, Weak};
 use freetype_sys_nopng as ft;
 
 use super::resource_manager::{self, IReloadable, ResourceData};
+use super::rtl;
+use crate::core::locale;
 use crate::core::math::{Vec2, Vec2i};
 use crate::core::renderer::{self, TextureRef, TextureType, Vertex};
 use crate::core::theme_data::{ThemeElement, theme_flags};
@@ -69,6 +71,19 @@ pub enum Alignment {
     Right,
     Top,
     Bottom,
+}
+
+impl Alignment {
+    /// The alignment of a menu label (Batocera, T3): `Left`, `Right` with
+    /// a right-to-left UI language.
+    #[inline]
+    pub fn start() -> Alignment {
+        if locale::is_rtl() {
+            Alignment::Right
+        } else {
+            Alignment::Left
+        }
+    }
 }
 
 /// `Font::FontTexture::textureSize`.
@@ -1054,6 +1069,14 @@ impl Font {
         alignment: Alignment,
         line_spacing: f32,
     ) -> TextCache {
+        // Batocera (T3): with a right-to-left UI language, each line is
+        // shaped and put in display order (nothing in other languages)
+        let text: &str = &if locale::is_rtl() {
+            rtl::visual(text)
+        } else {
+            std::borrow::Cow::Borrowed(text)
+        };
+
         let mut inner = self.inner.borrow_mut();
         let inner = &mut *inner;
 

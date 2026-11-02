@@ -39,6 +39,7 @@ use super::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig, InputType};
+use crate::core::locale;
 use crate::core::math::{self, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{
@@ -500,7 +501,7 @@ impl MenuComponent {
                 &string_util::to_upper(label),
                 font_medium(),
                 0x777777FF,
-                Alignment::Left,
+                Alignment::start(),
             )),
             true,
             true,
@@ -564,7 +565,7 @@ impl MenuComponent {
                     &string_util::to_upper(label),
                     theme.text_font(),
                     theme.text_color,
-                    Alignment::Left,
+                    Alignment::start(),
                 )),
                 true,
                 true,
@@ -607,7 +608,7 @@ impl MenuComponent {
                 name,
                 theme.text_font(),
                 theme.text_color,
-                Alignment::Left,
+                Alignment::start(),
             )),
             true,
             true,
@@ -900,6 +901,10 @@ pub fn make_arrow() -> Rc<RefCell<ImageComponent>> {
         let mut b = bracket.borrow_mut();
         b.set_image(":/arrow.svg", false);
         b.set_resize(0.0, math::round(font_medium().get_letter_height()));
+        // Batocera (T3): the arrow points left in RTL
+        if locale::is_rtl() {
+            b.set_flip_x(true);
+        }
     }
     bracket
 }

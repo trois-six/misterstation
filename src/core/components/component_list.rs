@@ -42,6 +42,7 @@ use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::math::{self, Transform, Vec2i, Vec3};
 use crate::core::renderer::{self, Blend};
+use crate::core::resources::font::Alignment;
 use crate::core::window;
 
 const TOTAL_HORIZONTAL_PADDING_PX: i32 = 20;
@@ -193,7 +194,12 @@ impl GroupHeaderComponent {
             label,
             theme.group_font(),
             theme.group.color,
-            theme.group.alignment,
+            // Batocera (T3): a left-aligned group goes right in RTL
+            if theme.group.alignment == Alignment::Left {
+                Alignment::start()
+            } else {
+                theme.group.alignment
+            },
         );
         text.set_line_spacing(theme.group.line_spacing);
 

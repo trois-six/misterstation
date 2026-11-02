@@ -516,7 +516,7 @@ impl GuiSettings {
             label,
             theme.text_font(),
             theme.text_color,
-            Alignment::Left,
+            Alignment::start(),
         ));
         row.add_element(entry_menu, true, true);
 
@@ -639,7 +639,7 @@ impl GuiSettings {
         let text = Self::displayed_text(&value, password).to_owned();
 
         // LABEL
-        let label = TextComponent::with_text(title, font.clone(), color, Alignment::Left);
+        let label = TextComponent::with_text(title, font.clone(), color, Alignment::start());
         let mut ed = TextComponent::with_text(&text, font.clone(), color, Alignment::Right);
         ed.set_size(
             font.size_text(&format!("{text}  "), DEFAULT_LINE_SPACING).x,
@@ -702,7 +702,7 @@ impl GuiSettings {
         let value = get_string_value(settings_id, store_in_settings);
 
         let upper = string_util::to_upper(title);
-        let mut label = TextComponent::with_text(&upper, font.clone(), color, Alignment::Left);
+        let mut label = TextComponent::with_text(&upper, font.clone(), color, Alignment::start());
         label.set_size(
             font.size_text(&format!("{upper}  "), DEFAULT_LINE_SPACING)
                 .x,

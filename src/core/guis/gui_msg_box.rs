@@ -195,7 +195,7 @@ impl GuiMsgBox {
             theme.text_font(),
             theme.text_color,
             if image.is_some() {
-                Alignment::Left
+                Alignment::start()
             } else {
                 Alignment::Center
             },

@@ -56,6 +56,7 @@ use crate::core::platform::QuitMode;
 use crate::core::power_saver::{self, Mode};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_medium, font_size_small};
+use crate::core::resources::rtl;
 use crate::core::scripting;
 use crate::core::settings;
 use crate::core::system_conf;
@@ -1343,7 +1344,14 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         for (name, code, alias) in LANGUAGES {
             let selected = language == *code || (!alias.is_empty() && language == *alias);
             found |= selected;
-            list.add(name, (*code).to_owned(), selected);
+            // Batocera: the Arabic and Hebrew names are put in display order
+            // here when the UI is left to right (T3 does it otherwise)
+            let shown = if locale::is_rtl() {
+                std::borrow::Cow::Borrowed(*name)
+            } else {
+                rtl::visual(name)
+            };
+            list.add(&shown, (*code).to_owned(), selected);
         }
         if !found {
             // a language set by hand stays selectable
