@@ -972,6 +972,14 @@ impl GuiComponent for ComponentList {
             && cursor < self.list.entries.len()
             && self.list.entries[cursor].data.selectable;
         let mut draw_after_cursor = false;
+        // MiSTerStation: this pass also finds the rows whose separator is
+        // drawn (the first one, its top, the last one) and the total
+        // height, so that the separator pass and the scrollbar don't walk
+        // every row again (ES walks them three times per frame, a file
+        // browser has thousands); same additions in the same order, so
+        // the same positions
+        let separator_is_visible = |y: f32| is_visible(y, 1.0) || is_visible(y - 2.0, 1.0);
+        let mut separator_rows: Option<(usize, f32, usize)> = None;
         let mut y = 0.0;
         for (i, entry) in self.list.entries.iter().enumerate() {
             let height = row_height(&entry.data);
@@ -985,8 +993,15 @@ impl GuiComponent for ComponentList {
                     }
                 }
             }
+            if separator_is_visible(y) {
+                match &mut separator_rows {
+                    Some((_, _, last)) => *last = i,
+                    None => separator_rows = Some((i, y, i)),
+                }
+            }
             y += height;
         }
+        let total_height = y;
 
         // custom rendering
         renderer::set_matrix(&trans);
@@ -1051,33 +1066,42 @@ impl GuiComponent for ComponentList {
         // separator color, 2 px higher, when it differs from the text
         // one; with the default menu theme, ES's line.)
         let group_separator = self.group_separator_color;
-        let mut prev_is_group = false;
-        let mut y = 0.0;
-        for e in &self.list.entries {
-            if is_visible(y, 1.0) || is_visible(y - 2.0, 1.0) {
-                if prev_is_group && group_separator != SEPARATOR_COLOR {
-                    renderer::draw_rect(
-                        0.0,
-                        y - 2.0,
-                        size.x,
-                        1.0,
-                        group_separator,
-                        group_separator,
-                    );
-                } else {
-                    renderer::draw_rect(0.0, y, size.x, 1.0, SEPARATOR_COLOR, SEPARATOR_COLOR);
+        if let Some((first, first_y, last)) = separator_rows {
+            let mut prev_is_group = first > 0 && self.list.entries[first - 1].data.group;
+            let mut y = first_y;
+            for e in &self.list.entries[first..=last] {
+                if separator_is_visible(y) {
+                    if prev_is_group && group_separator != SEPARATOR_COLOR {
+                        renderer::draw_rect(
+                            0.0,
+                            y - 2.0,
+                            size.x,
+                            1.0,
+                            group_separator,
+                            group_separator,
+                        );
+                    } else {
+                        renderer::draw_rect(0.0, y, size.x, 1.0, SEPARATOR_COLOR, SEPARATOR_COLOR);
+                    }
                 }
+                y += row_height(&e.data);
+                prev_is_group = e.data.group;
             }
-            y += row_height(&e.data);
-            prev_is_group = e.data.group;
         }
-        renderer::draw_rect(0.0, y, size.x, 1.0, SEPARATOR_COLOR, SEPARATOR_COLOR);
+        renderer::draw_rect(
+            0.0,
+            total_height,
+            size.x,
+            1.0,
+            SEPARATOR_COLOR,
+            SEPARATOR_COLOR,
+        );
 
         renderer::pop_clip_rect();
 
         if let Some(mut scrollbar) = self.scrollbar.take() {
             scrollbar.set_container_bounds(self.base.position, size, true);
-            scrollbar.set_range(0.0, self.get_total_row_height(), size.y);
+            scrollbar.set_range(0.0, total_height, size.y);
             scrollbar.set_scroll_position(self.camera_offset);
             scrollbar.render(parent_trans);
             self.scrollbar = Some(scrollbar);
@@ -1449,6 +1473,81 @@ mod tests {
         list.borrow_mut().render(&Transform::IDENTITY);
         let cmds = rec.frame();
         assert_eq!(cmds[0].verts[0].pos, Vec2::new(100.0, 50.0 + 80.0 - 20.0));
+    }
+
+    /// The separators drawn from the rows found by the render pass are
+    /// ES's: the same commands as ES's separate pass over every row, at
+    /// every camera position of a long list with group headers and rows
+    /// of every height (zero, fractional).
+    #[test]
+    fn separators_match_the_pass_over_every_row() {
+        let _lock = crate::core::test_lock::lock();
+        let rec = Recorder::install(1280, 720);
+        test_util::screen();
+        let list = ComponentList::new();
+        let heights = [40.0, 33.3, 0.0, 57.25, 1.5];
+        {
+            let mut l = list.borrow_mut();
+            l.set_position(100.0, 50.5, 0.0);
+            l.set_size(400.0, 300.0);
+            l.group_separator_color = 0x123456FF;
+            for i in 0..300 {
+                let mut row = ComponentListRow::new();
+                row.add_element(probe(30.0, heights[i % heights.len()]), false, true);
+                row.group = i % 7 == 3;
+                l.add_row(&row, false);
+            }
+        }
+
+        // ES's separator pass (before MiSTerStation's single pass)
+        let reference = |l: &mut ComponentList| {
+            let mut trans = Transform::IDENTITY * l.get_transform();
+            let size = l.base.size();
+            let dim = trans * Vec3::new(size.x, size.y, 0.0) - trans.translation();
+            renderer::push_clip_rect(
+                Vec2i::new(trans.translation().x as i32, trans.translation().y as i32),
+                Vec2i::new(math::round(dim.x) as i32, math::round(dim.y + 1.0) as i32),
+            );
+            let camera = math::round(l.camera_offset);
+            trans.translate(Vec3::new(0.0, -camera, 0.0));
+            let scale_y = trans.m[5].abs().max(0.01);
+            let margin = 1.0 / scale_y + 1.0;
+            let is_visible = |top: f32, height: f32| -> bool {
+                top + height - camera >= -margin && top - camera <= size.y + margin
+            };
+            renderer::set_matrix(&trans);
+            let mut prev_is_group = false;
+            let mut y = 0.0;
+            for e in &l.list.entries {
+                if is_visible(y, 1.0) || is_visible(y - 2.0, 1.0) {
+                    if prev_is_group && l.group_separator_color != SEPARATOR_COLOR {
+                        let c = l.group_separator_color;
+                        renderer::draw_rect(0.0, y - 2.0, size.x, 1.0, c, c);
+                    } else {
+                        renderer::draw_rect(0.0, y, size.x, 1.0, SEPARATOR_COLOR, SEPARATOR_COLOR);
+                    }
+                }
+                y += row_height(&e.data);
+                prev_is_group = e.data.group;
+            }
+            renderer::draw_rect(0.0, y, size.x, 1.0, SEPARATOR_COLOR, SEPARATOR_COLOR);
+            renderer::pop_clip_rect();
+        };
+
+        let total = list.borrow().get_total_row_height();
+        let mut camera = -20.0;
+        let mut checked = 0;
+        while camera < total + 20.0 {
+            list.borrow_mut().camera_offset = camera;
+            list.borrow_mut().render(&Transform::IDENTITY);
+            let rendered = rec.frame();
+            reference(&mut list.borrow_mut());
+            let expected = rec.frame();
+            assert!(rendered == expected, "camera {camera}");
+            checked += usize::from(!expected.is_empty());
+            camera += 13.7;
+        }
+        assert!(checked > 500);
     }
 
     #[test]
