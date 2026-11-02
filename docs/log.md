@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Creation**: Added the [MiSTer system menus notes](/porting/mister-system-menus.md) (network and Wi-Fi, Bluetooth, controllers).
 * **Creation**: Added the [Batocera scraper engines notes](/porting/batocera-scraper-engines.md).
 * **Creation**: Added the [Batocera application-layer integration notes](/porting/batocera-integration.md); the app porting notes record what it wired.
 * **Update**: [Input notes](/porting/core-input.md), [controller mappings notes](/porting/mister-system-input.md), [native backend notes](/porting/backend-native.md), [base components and window notes](/porting/core-components-base.md) and [theme rendering notes](/porting/batocera-theme-rendering.md): InvertButtons helpers, players' controllers provider, Main_MiSTer mapping save and read-back, joystick device paths, menu background blur and screen view extras.
