@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Update**: [Save states and viewers notes](/porting/batocera-save-states-viewers.md): wiring recorded (registration, launch placeholders and end of game, image viewer items, GAME MEDIA and SAVESTATES in the game menu, CBZ on the hasher's zip reader).
 * **Creation**: Added the [Batocera save states and media viewers notes](/porting/batocera-save-states-viewers.md) (feature `pdf`).
 * **Creation**: Added the [Batocera overlays notes](/porting/batocera-overlays.md): clock, controller activity, network and battery indicator, volume box, frame-rate box, FPS limit, message box icons.
 * **Update**: [Decisions](/research/decisions.md): event scripts that ES waits for stay waited for.
