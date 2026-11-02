@@ -724,3 +724,83 @@ fn arcade_and_controller_flags_are_looked_up_once() {
     assert!(FileData::game_trait(&wheel, GameTrait::Wheel));
     assert!(!FileData::game_trait(&gotcha, GameTrait::Achievements));
 }
+
+#[test]
+fn save_state_placeholders_and_the_end_of_a_game() {
+    use crate::app::save_states;
+    use crate::app::views::view_controller::test_util::{load_systems, unload_systems};
+
+    let env = setup();
+    save_states::reset();
+    let tmp = tempfile::tempdir().unwrap();
+    let tmp = tmp.path().to_str().unwrap();
+
+    // free when unused: without es_savestates.cfg the placeholders are
+    // empty
+    let env_data = SystemEnvironmentData {
+        start_path: format!("{}/nes", env.roms),
+        search_extensions: vec![".nes".to_owned()],
+        launch_command: "emu [%STATE_ARGS%|%STATE_SLOT%|%STATE_FILE%|%AUTOSAVE%] %ROM%".to_owned(),
+        ..SystemEnvironmentData::default()
+    };
+    env.write("nes/g.nes", "");
+    let nes = SystemData::new("nes", "nes", Rc::new(env_data), "nes", false);
+    let lc = child(&nes, "g").launch_command_in(true, tmp);
+    assert!(lc.command.starts_with("emu [|||] "), "{}", lc.command);
+
+    // two emulators keeping states, each with its own command
+    let home = file_system_util::get_home_path();
+    fs::write(
+        format!("{home}/.emulationstation/es_savestates.cfg"),
+        r#"<savestates>
+           <emulator name="libretro" directory="{{system}}" file="{{romfilename}}.state{{slot}}" incremental="true"/>
+           <emulator name="mednafen" directory="{{system}}/mdfn" file="{{romfilename}}.mc{{slot}}"/>
+           </savestates>"#,
+    )
+    .unwrap();
+    save_states::reset();
+    env.write("snes/Mario.nes", "");
+    let systems = load_systems(
+        &env,
+        &[(
+            "snes",
+            "<emulators>\
+             <emulator name=\"libretro\" command=\"true ra %STATE_ARGS% [%STATE_SLOT%|%STATE_FILE%|%AUTOSAVE%] %EMULATOR%/%CORE%\">\
+             <cores><core default=\"true\">snes9x</core></cores></emulator>\
+             <emulator name=\"mednafen\" command=\"true mdfn %STATE_FILE% %EMULATOR%\"/>\
+             </emulators>",
+        )],
+    );
+    let saves = format!("{}/saves/snes", file_system_util::get_parent(&home));
+    fs::create_dir_all(format!("{saves}/mdfn")).unwrap();
+    fs::write(format!("{saves}/Mario.state1"), "").unwrap();
+    fs::write(format!("{saves}/mdfn/Mario.mc1"), "").unwrap();
+    let mario = child(&systems[0], "Mario");
+
+    // a plain launch: the game's emulator, the next free slot
+    let plain = "true ra -state_slot 2 [2||] libretro/snes9x";
+    assert_eq!(mario.launch_command_in(true, tmp).command, plain);
+
+    // a state of the other emulator, picked in the manager: that
+    // emulator's command, the state's file
+    let state = save_states::get_save_states(&mario)
+        .into_iter()
+        .find(|s| s.config.as_ref().is_some_and(|c| c.emulator == "mednafen"))
+        .unwrap();
+    save_states::launch_from(&mario, (*state).clone());
+    assert_eq!(save_states::take_launched_for_tests().len(), 1);
+    let file = file_system_util::get_escaped_path(&format!("{saves}/mdfn/Mario.mc1"));
+    assert_eq!(
+        mario.launch_command_in(true, tmp).command,
+        format!("true mdfn {file} mednafen")
+    );
+
+    // the end of the game forgets the picked state
+    assert!(mario.launch_game());
+    assert!(save_states::pending_for_tests().is_none());
+    assert_eq!(mario.launch_command_in(true, tmp).command, plain);
+
+    fs::remove_file(format!("{home}/.emulationstation/es_savestates.cfg")).unwrap();
+    save_states::reset();
+    unload_systems();
+}

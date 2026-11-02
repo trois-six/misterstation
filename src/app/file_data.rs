@@ -1100,8 +1100,15 @@ impl FileData {
 
         let source = self.source();
         let system = source.get_system();
-        let emulator = self.emulator_in(&*system, true);
-        let core = self.core_in(&*system, true);
+        // Batocera's save states (K3): a state of another emulator or core
+        // launches with that one's command
+        let states = crate::app::save_states::LaunchPlaceholders::new(source);
+        let (emulator, core) = states.emulator_core().unwrap_or_else(|| {
+            (
+                self.emulator_in(&*system, true),
+                self.core_in(&*system, true),
+            )
+        });
         let template = system.get_launch_command(&emulator, &core);
 
         let rom_raw = file_system_util::get_preferred_path(self.get_path());
@@ -1122,6 +1129,11 @@ impl FileData {
                 }
                 // netplay is not supported: Batocera's empty value
                 "NETPLAY" => String::new(),
+                // Batocera's save states (K3, E7): its `emulatorlauncher`
+                // arguments as placeholders
+                "STATE_SLOT" | "STATE_FILE" | "AUTOSAVE" | "STATE_ARGS" => {
+                    return states.expand(key);
+                }
                 // the options engine's (E6): `%OPTION:<key>%`,
                 // `%RETROARCHCONFIG%`
                 _ if key == "RETROARCHCONFIG" || key.starts_with("OPTION:") => {
@@ -1201,6 +1213,10 @@ impl FileData {
             }
         };
         let elapsed = time_util::now() - start;
+
+        // Batocera's save states: an incremental layout renumbered, the
+        // folders listed again (nothing for a game without save states)
+        crate::app::save_states::on_game_ended(self);
 
         scripting::fire_event("game-end", &[]);
 
@@ -1484,6 +1500,10 @@ pub fn clear_startup_game() {
 /// | `%GAMEINFOXML%` | `/tmp/game.xml`, the game written as a one-entry gamelist |
 /// | `%CONTROLLERSCONFIG%` | the players' controllers (E12), see [`controllers`] |
 /// | `%NETPLAY%` | nothing (netplay is not supported) |
+/// | `%STATE_SLOT%` | the save-state slot the emulator loads from or saves into (Batocera's `-state_slot`), `""` when none (K3) |
+/// | `%STATE_FILE%` | the save state to load, escaped for the shell (`-state_file`), `""` when none |
+/// | `%AUTOSAVE%` | `1` (load the auto save), `0` (a new game without it), `""` |
+/// | `%STATE_ARGS%` | Batocera's arguments as one string: `-state_slot 2 -state_file "..."` (`save_states::LaunchPlaceholders`) |
 /// | `%OPTION:<key>%` | the game's value of an option (game, system, then `global.`), quoted for the shell (`custom_features::expand_command`) |
 /// | `%RETROARCHCONFIG%` | a RetroArch config file with the game's `retroarch.` options, for `--appendconfig` (`custom_features::expand_command`) |
 ///
