@@ -540,6 +540,16 @@ at 600 M instructions per second.
 | E | #6 | `mister-menus` | opens 317 -> 78 (`option_arrow.svg` 114 -> 2, `busy_*.svg` 13-16 -> at most 7) | same per screen |
 | E | #4 (texture cache) | `menu` idle / `gamelist-grid` idle | cache instructions per iteration 813 -> 182 / 2,123 -> 462; allocations per iteration 98.9 -> 97.0 / 114 -> 109 | 1-3 µs and 2-5 allocations per frame |
 | E | #8 | `gamelist-grid` | 21 MB of texels unchanged: Batocera's B6 is only bit-identical for images drawn at half size or less | needs groups C and D (size hint, mip choice from the original size) |
+| D | #4 (settings) | `idle` idle | settings instructions per iteration 10,971 -> 1,670; total 86,006 -> 76,398 (-11 %); allocations per iteration 40 -> 39 | 16 µs per frame |
+| D | #4 (settings) | `menu` idle | settings instructions per iteration 19,203 -> 3,008; allocations 98.9 -> 97.9 | 27 µs per frame |
+| D | #4 (settings) | `gamelist-detailed` idle | settings instructions per iteration 21,500 -> 3,142; allocations 107 -> 106 | 31 µs per frame |
+| D | #4 (settings) | `metadata-editor` idle | settings instructions per iteration 32,583 -> 5,106; total 652 k -> 620 k; allocations 203.7 -> 202.7 | 46 µs per frame |
+| D | #4 (component list) | long lists | rows walked once per frame instead of three times | about 50 µs per frame at 1,000 rows (estimate) |
+
+Correction to #4 (group D): the SipHash of `ComponentId` seen in the
+profiles is the texture cache's `u64` key hash (`TextureDataManager::get`,
+identical functions merged by the compiler), not `ROW_PARENTS`; no
+component resizes itself every frame in the profiled scenarios.
 
 [^es]: EmulationStation (RetroPie fork)
 [^roadmap]: Roadmap — wave 6
