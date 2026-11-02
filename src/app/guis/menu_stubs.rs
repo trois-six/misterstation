@@ -95,12 +95,20 @@ pub fn controllers_settings() -> Option<MenuAction> {
 /// UPDATES & DOWNLOADS (main menu, before QUIT: theme and content
 /// downloads, wave 3l).
 pub fn updates_and_downloads() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::updates::open_downloads);
+    }
     None
 }
 
 /// INFORMATION (main menu of the Kid and Kiosk modes, and SYSTEM SETTINGS
 /// > INFORMATION): the system information screen (wave 4).
 pub fn system_information() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::info::open);
+    }
     None
 }
 
@@ -230,31 +238,55 @@ pub fn mister_controllers() -> Option<MenuAction> {
 
 /// SYSTEM SETTINGS > SERVICES (SSH, FTP, Samba...).
 pub fn mister_services() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::services::open);
+    }
     None
 }
 
 /// SYSTEM SETTINGS > SECURITY (password, SSH host keys, anonymous FTP).
 pub fn mister_security() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::security::open);
+    }
     None
 }
 
 /// SYSTEM SETTINGS > STORAGE (SD card, USB drives, network shares).
 pub fn mister_storage() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::storage::open);
+    }
     None
 }
 
 /// SYSTEM SETTINGS > VIDEO & AUDIO (MiSTer.ini video and audio options).
 pub fn mister_video_audio() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::ini_settings::open);
+    }
     None
 }
 
 /// SYSTEM SETTINGS > DATE & TIME (time zone, clock, NTP).
 pub fn mister_date_time() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::date_time::open);
+    }
     None
 }
 
 /// SYSTEM SETTINGS > UPDATES (cores, MRAs, Main_MiSTer, Linux image).
 pub fn mister_updates() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::updates::open);
+    }
     None
 }
 
