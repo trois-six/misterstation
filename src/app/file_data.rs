@@ -214,25 +214,30 @@ impl FileData {
     /// source, if `file` is itself a collection entry) in another system.
     pub fn new_collection(file: &FileDataRef, system: &SystemDataRef) -> FileDataRef {
         let source = file.get_source_file_data();
-        let base = FileData::new(
-            source.get_type(),
-            source.get_path(),
-            &source.env_data,
-            system,
-        );
-        let base = Rc::into_inner(base).expect("not shared yet");
+        let r#type = source.get_type();
 
         // we use this constructor to create a clone of the filedata, and change its system
         // (refreshMetadata(), then mParent = NULL; metadata = source metadata)
+        //
+        // The base constructor's metadata (a default list named after the
+        // file, `getDisplayName()`: a file name split and, for arcade
+        // systems, a MAME names lookup) is replaced by the source's before
+        // anything reads it: it is not built.
         let metadata = source.metadata.borrow().clone();
         Rc::new(Self {
+            r#type,
+            path: source.path.clone(),
+            env_data: source.env_data.clone(),
+            system: Rc::downgrade(system),
+            parent: RefCell::new(Weak::new()),
+            folder: (r#type == FileType::Folder).then(Box::default),
             collection: Some(Box::new(CollectionData {
                 source_file_data: source,
                 collection_file_name: RefCell::new(String::new()),
                 dirty: Cell::new(true),
             })),
             metadata: RefCell::new(metadata),
-            ..base
+            arcade_flags: Cell::new(0),
         })
     }
 
