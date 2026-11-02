@@ -1,0 +1,226 @@
+use super::*;
+
+const FR: &str = r#"# French translation
+msgid ""
+msgstr ""
+"Project-Id-Version: test\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "UI SETTINGS"
+msgstr "PARAMÈTRES DE L'INTERFACE"
+
+#. a comment
+#: es-app/src/guis/GuiMenu.cpp
+msgid ""
+"ARE YOU SURE "
+"YOU WANT\n"
+"TO QUIT?"
+msgstr ""
+"VOULEZ-VOUS "
+"VRAIMENT\n"
+"QUITTER ?"
+
+#, fuzzy
+msgid "SCRAPE"
+msgstr "SCRAPER"
+
+msgid "UNTRANSLATED"
+msgstr ""
+
+msgctxt "game"
+msgid "OPTIONS"
+msgstr "OPTIONS DU JEU"
+
+msgid "BACK"
+msgstr "RETOUR"
+
+msgctxt "menu"
+msgid "BACK"
+msgstr "PRÉCÉDENT"
+
+msgid "{} GAME"
+msgid_plural "{} GAMES"
+msgstr[0] "{} JEU"
+msgstr[1] "{} JEUX"
+
+msgid "QUOTE \"{}\"\tTAB \\"
+msgstr "CITATION « {} »\tTAB \\"
+
+#~ msgid "OLD"
+#~ msgstr "VIEUX"
+"#;
+
+const RU_HEADER: &str = r#"msgid ""
+msgstr ""
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "{} FILE"
+msgid_plural "{} FILES"
+msgstr[0] "{} ФАЙЛ"
+msgstr[1] "{} ФАЙЛА"
+msgstr[2] "{} ФАЙЛОВ"
+"#;
+
+fn fr() -> &'static Catalog {
+    Box::leak(Box::new(Catalog::parse("fr_FR", FR)))
+}
+
+#[test]
+fn english_returns_the_msgid_without_a_catalog() {
+    set_catalog(None);
+    assert_eq!(tr("UI SETTINGS"), "UI SETTINGS");
+    assert_eq!(tr_ctx("menu", "BACK"), "BACK");
+    assert_eq!(ngettext("{} GAME", "{} GAMES", 1), "{} GAME");
+    assert_eq!(ngettext("{} GAME", "{} GAMES", 0), "{} GAMES");
+    assert_eq!(ngettext("{} GAME", "{} GAMES", 2), "{} GAMES");
+    assert!(!is_rtl());
+    assert_eq!(current_language(), None);
+    assert_eq!(date_format(), "%m/%d/%Y");
+}
+
+#[test]
+fn parses_entries_continuations_and_escapes() {
+    let c = fr();
+    assert_eq!(c.get("UI SETTINGS"), Some("PARAMÈTRES DE L'INTERFACE"));
+    assert_eq!(
+        c.get("ARE YOU SURE YOU WANT\nTO QUIT?"),
+        Some("VOULEZ-VOUS VRAIMENT\nQUITTER ?")
+    );
+    assert_eq!(c.get("QUOTE \"{}\"\tTAB \\"), Some("CITATION « {} »\tTAB \\"));
+    // fuzzy, untranslated and obsolete entries are left out
+    assert_eq!(c.get("SCRAPE"), None);
+    assert_eq!(c.get("UNTRANSLATED"), None);
+    assert_eq!(c.get("OLD"), None);
+    assert_eq!(c.get(""), None);
+}
+
+#[test]
+fn translates_through_the_current_catalog() {
+    set_catalog(Some(fr()));
+    assert_eq!(tr("UI SETTINGS"), "PARAMÈTRES DE L'INTERFACE");
+    assert_eq!(tr("NOT IN THE CATALOG"), "NOT IN THE CATALOG");
+    assert_eq!(current_language(), Some("fr_FR"));
+    assert_eq!(date_format(), "%d/%m/%Y");
+    assert!(!is_rtl());
+    set_catalog(None);
+    assert_eq!(tr("UI SETTINGS"), "UI SETTINGS");
+}
+
+#[test]
+fn contexts_fall_back_to_the_plain_msgid() {
+    set_catalog(Some(fr()));
+    assert_eq!(tr_ctx("menu", "BACK"), "PRÉCÉDENT");
+    assert_eq!(tr_ctx("other", "BACK"), "RETOUR");
+    assert_eq!(tr("BACK"), "RETOUR");
+    assert_eq!(tr_ctx("game", "OPTIONS"), "OPTIONS DU JEU");
+    // Batocera: a translation with a context also answers its msgid
+    // when no entry without a context does
+    assert_eq!(tr("OPTIONS"), "OPTIONS DU JEU");
+    set_catalog(None);
+}
+
+#[test]
+fn plurals_follow_the_language_rule() {
+    set_catalog(Some(fr()));
+    // French: n > 1
+    assert_eq!(ngettext("{} GAME", "{} GAMES", 0), "{} JEU");
+    assert_eq!(ngettext("{} GAME", "{} GAMES", 1), "{} JEU");
+    assert_eq!(ngettext("{} GAME", "{} GAMES", 2), "{} JEUX");
+    assert_eq!(ngettext("{} SAVE", "{} SAVES", 2), "{} SAVES");
+
+    let ru: &'static Catalog = Box::leak(Box::new(Catalog::parse("ru_RU", RU_HEADER)));
+    set_catalog(Some(ru));
+    let form = |n| ngettext("{} FILE", "{} FILES", n);
+    assert_eq!(form(1), "{} ФАЙЛ");
+    assert_eq!(form(21), "{} ФАЙЛ");
+    assert_eq!(form(3), "{} ФАЙЛА");
+    assert_eq!(form(5), "{} ФАЙЛОВ");
+    assert_eq!(form(11), "{} ФАЙЛОВ");
+    assert_eq!(form(12), "{} ФАЙЛОВ");
+    assert_eq!(form(22), "{} ФАЙЛА");
+    set_catalog(None);
+}
+
+#[test]
+fn plural_expressions() {
+    let e = |s: &str, n| PluralExpr::parse(s).unwrap().eval(n);
+    assert_eq!(e("n != 1", 1), 0);
+    assert_eq!(e("(n != 1)", 2), 1);
+    assert_eq!(e("0", 7), 0);
+    assert_eq!(e("n>1", 1), 0);
+    // Arabic
+    let ar = "n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5";
+    let forms: Vec<u64> = [0, 1, 2, 3, 10, 11, 99, 100, 102, 103]
+        .iter()
+        .map(|&n| e(ar, n))
+        .collect();
+    assert_eq!(forms, [0, 1, 2, 3, 3, 4, 4, 5, 5, 3]);
+    // Czech, Slovenian, precedence and unary not
+    assert_eq!(e("(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2", 3), 1);
+    assert_eq!(e("n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3", 104), 2);
+    assert_eq!(e("!(n == 1)", 1), 0);
+    assert_eq!(e("1 + 2 * 3 - 4 / 2", 0), 5);
+    assert_eq!(e("n % 0", 5), 0);
+    assert_eq!(PluralExpr::parse("n +"), None);
+    assert_eq!(PluralExpr::parse("(n"), None);
+    assert_eq!(PluralExpr::parse("x"), None);
+}
+
+#[test]
+fn a_missing_plural_form_falls_back_to_english() {
+    let c: &'static Catalog = Box::leak(Box::new(Catalog::parse(
+        "xx",
+        "msgid \"\"\nmsgstr \"\"\n\"Plural-Forms: nplurals=3; plural=n%3;\\n\"\n\n\
+         msgid \"{} A\"\nmsgid_plural \"{} AS\"\nmsgstr[0] \"{} X\"\nmsgstr[1] \"{} Y\"\n",
+    )));
+    // an entry with an empty form is incomplete and left out
+    set_catalog(Some(c));
+    assert_eq!(ngettext("{} A", "{} AS", 2), "{} AS");
+    set_catalog(None);
+}
+
+#[test]
+fn rtl_languages() {
+    assert!(is_rtl_language("ar_YE"));
+    assert!(is_rtl_language("he_IL"));
+    assert!(!is_rtl_language("fr_FR"));
+    let ar: &'static Catalog = Box::leak(Box::new(Catalog::parse("ar_YE", "")));
+    set_catalog(Some(ar));
+    assert!(is_rtl());
+    set_catalog(None);
+    assert!(!is_rtl());
+}
+
+#[test]
+fn templates() {
+    assert_eq!(fmt("{} GAMES", &[&3]), "3 GAMES");
+    assert_eq!(fmt("{} OF {}", &[&1, &"TWO"]), "1 OF TWO");
+    assert_eq!(fmt("{1} / {0}", &[&"a", &"b"]), "b / a");
+    assert_eq!(fmt("{{}} {}", &[&5]), "{} 5");
+    assert_eq!(fmt("{} {}", &[&5]), "5 {}");
+    assert_eq!(fmt("{x} {", &[&5]), "{x} {");
+    assert_eq!(fmt("NO ARGS", &[]), "NO ARGS");
+    assert_eq!(fmt("é{}è", &[&"à"]), "éàè");
+}
+
+#[test]
+fn date_formats() {
+    assert_eq!(date_format_for("en_US"), "%m/%d/%Y");
+    assert_eq!(date_format_for("en_GB"), "%d/%m/%Y");
+    assert_eq!(date_format_for("de_DE"), "%d.%m.%Y");
+    assert_eq!(date_format_for("ja_JP"), "%Y年%m月%d日");
+    assert_eq!(date_format_for("fr"), "%d/%m/%Y");
+    assert_eq!(date_format_for("xx_XX"), "%m/%d/%Y");
+}
+
+#[test]
+fn set_language_loads_the_bundled_catalog_once() {
+    let _lock = crate::core::test_lock::lock();
+    assert!(!set_language("en_US"));
+    assert_eq!(tr("UI SETTINGS"), "UI SETTINGS");
+    // no catalog for an unknown language: English
+    assert!(!set_language("xx_XX"));
+    assert_eq!(current_language(), None);
+    set_language("en_US");
+}

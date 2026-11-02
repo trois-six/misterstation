@@ -16,6 +16,7 @@ pub mod http_req;
 pub mod image_io;
 pub mod input_config;
 pub mod input_manager;
+pub mod locale;
 pub mod log;
 pub mod mame_names;
 pub mod math;
