@@ -106,7 +106,23 @@ struct CardInfo {
     components: [u8; 128],
 }
 
+/// `struct snd_ctl_elem_list`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct ElemList {
+    offset: u32,
+    space: u32,
+    used: u32,
+    count: u32,
+    pids: *mut ElemId,
+    reserved: [u8; 50],
+}
+
+/// `SNDRV_CTL_ELEM_ACCESS_INACTIVE`.
+const SNDRV_CTL_ELEM_ACCESS_INACTIVE: u32 = 1 << 8;
+
 const SNDRV_CTL_IOCTL_CARD_INFO: u32 = ior::<CardInfo>(b'U', 0x01);
+const SNDRV_CTL_IOCTL_ELEM_LIST: u32 = iowr::<ElemList>(b'U', 0x10);
 const SNDRV_CTL_IOCTL_ELEM_INFO: u32 = iowr::<ElemInfo>(b'U', 0x11);
 const SNDRV_CTL_IOCTL_ELEM_READ: u32 = iowr::<ElemValue>(b'U', 0x12);
 const SNDRV_CTL_IOCTL_ELEM_WRITE: u32 = iowr::<ElemValue>(b'U', 0x13);
@@ -214,6 +230,50 @@ impl Mixer {
         None
     }
 
+    /// The names of the active simple elements that have a playback
+    /// volume, in alsa-lib's element order: what Batocera's
+    /// `VolumeControl` walks with `snd_mixer_first_elem` /
+    /// `snd_mixer_elem_next`, keeping the elements for which
+    /// `snd_mixer_selem_has_playback_volume` and `snd_mixer_selem_is_active`
+    /// hold. One `ELEM_LIST` and one `ELEM_INFO` per volume control.
+    pub fn playback_volume_elements(&self) -> Vec<String> {
+        let mut list: ElemList = zeroed();
+        if linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_LIST, &mut list).is_err() {
+            return Vec::new();
+        }
+        let mut ids: Vec<ElemId> = vec![zeroed(); list.count as usize];
+        list.space = list.count;
+        list.pids = ids.as_mut_ptr();
+        if linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_LIST, &mut list).is_err() {
+            return Vec::new();
+        }
+        ids.truncate(list.used as usize);
+
+        let mut elements: Vec<(String, u32)> = Vec::new();
+        for id in &ids {
+            if id.iface != SNDRV_CTL_ELEM_IFACE_MIXER {
+                continue;
+            }
+            let Some(base) = playback_volume_base(c_str(&id.name)) else {
+                continue;
+            };
+            let mut info: ElemInfo = zeroed();
+            info.id = *id;
+            if linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_INFO, &mut info).is_err()
+                || info.type_ != SNDRV_CTL_ELEM_TYPE_INTEGER
+                || info.access & SNDRV_CTL_ELEM_ACCESS_INACTIVE != 0
+            {
+                continue;
+            }
+            let element = (base.to_owned(), id.index);
+            if !elements.contains(&element) {
+                elements.push(element);
+            }
+        }
+        sort_simple_elements(&mut elements);
+        elements.into_iter().map(|(name, _)| name).collect()
+    }
+
     /// `snd_mixer_selem_set_playback_volume(elem, channel, value)`.
     #[allow(clippy::unnecessary_cast)]
     pub fn set_playback_volume(
@@ -239,6 +299,124 @@ impl Mixer {
         }
         linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_WRITE, &mut v).map(|_| ())
     }
+}
+
+/// The simple element of a playback volume control (`"<Name> Playback
+/// Volume"`, or the global `"<Name> Volume"`), as alsa-lib's "none"
+/// abstraction names it.
+fn playback_volume_base(control: &str) -> Option<&str> {
+    if let Some(base) = control.strip_suffix(" Playback Volume") {
+        return Some(base);
+    }
+    if control.ends_with(" Capture Volume") {
+        return None;
+    }
+    control.strip_suffix(" Volume")
+}
+
+/// alsa-lib's `MIXER_COMPARE_WEIGHT_NOT_FOUND`.
+const WEIGHT_NOT_FOUND: i64 = 1_000_000_000;
+
+/// `compare_mixer_priority_lookup`: the 1-based weight of the first
+/// `names` entry `name` starts with (consumed, with one following space).
+fn priority_lookup(name: &mut &str, names: &[&str], coef: i64) -> i64 {
+    for (i, n) in names.iter().enumerate() {
+        if let Some(rest) = name.strip_prefix(n) {
+            *name = rest.strip_prefix(' ').unwrap_or(rest);
+            return i as i64 * coef + 1;
+        }
+    }
+    WEIGHT_NOT_FOUND
+}
+
+/// alsa-lib's `get_compare_weight` (`simple_none.c`): well-known names
+/// first (Master, Headphone, Speaker, ..., PCM...), then the others.
+fn compare_weight(name: &str, idx: u32) -> i64 {
+    const NAMES: &[&str] = &[
+        "Master",
+        "Headphone",
+        "Speaker",
+        "Tone",
+        "Bass",
+        "Treble",
+        "3D Control",
+        "PCM",
+        "Front",
+        "Surround",
+        "Center",
+        "LFE",
+        "Side",
+        "Synth",
+        "FM",
+        "Wave",
+        "Music",
+        "DSP",
+        "Line",
+        "CD",
+        "Mic",
+        "Video",
+        "Zoom Video",
+        "Phone",
+        "I2S",
+        "IEC958",
+        "PC Speaker",
+        "Beep",
+        "Aux",
+        "Mono",
+        "Playback",
+        "Capture",
+        "Mix",
+    ];
+    const NAMES1: &[&str] = &["-"];
+    const NAMES2: &[&str] = &[
+        "Mono", "Digital", "Switch", "Depth", "Wide", "Space", "Level", "Center",
+    ];
+
+    let mut name = name;
+    let mut res = priority_lookup(&mut name, NAMES, 1_000_000);
+    if res == WEIGHT_NOT_FOUND {
+        return WEIGHT_NOT_FOUND;
+    }
+    if !name.is_empty() {
+        // the last word, and the one before it
+        let bytes = name.as_bytes();
+        let mut i = bytes.len() - 1;
+        while i != 0 && bytes[i] != b' ' {
+            i -= 1;
+        }
+        while i != 0 && bytes[i] == b' ' {
+            i -= 1;
+        }
+        if i != 0 {
+            while i != 0 && bytes[i] != b' ' {
+                i -= 1;
+            }
+            let mut rest = &name[i..];
+            let res1 = priority_lookup(&mut rest, NAMES1, 200);
+            if res1 == WEIGHT_NOT_FOUND {
+                return res;
+            }
+            res += res1;
+            name = rest;
+        } else {
+            name = &name[i..];
+        }
+        let res1 = priority_lookup(&mut name, NAMES2, 20);
+        if res1 == WEIGHT_NOT_FOUND {
+            return res;
+        }
+    }
+    res + i64::from(idx)
+}
+
+/// alsa-lib's simple element order: weight, then name, then index.
+fn sort_simple_elements(elements: &mut [(String, u32)]) {
+    elements.sort_by(|(a, ai), (b, bi)| {
+        compare_weight(a, *ai)
+            .cmp(&compare_weight(b, *bi))
+            .then_with(|| a.cmp(b))
+            .then_with(|| ai.cmp(bi))
+    });
 }
 
 /// A simple mixer element (`snd_mixer_elem_t`) with alsa-lib's value
@@ -296,6 +474,16 @@ mod tests {
         assert_eq!(size_of::<ElemValue>(), if wide { 1224 } else { 712 });
         assert_eq!(SNDRV_CTL_IOCTL_ELEM_INFO, 0xC110_5511);
         assert_eq!(SNDRV_CTL_IOCTL_CARD_INFO, 0x8178_5501);
+        let pointer_wide = size_of::<*const u8>() == 8;
+        assert_eq!(size_of::<ElemList>(), if pointer_wide { 80 } else { 72 });
+        assert_eq!(
+            SNDRV_CTL_IOCTL_ELEM_LIST,
+            if pointer_wide {
+                0xC050_5510
+            } else {
+                0xC048_5510
+            }
+        );
         if wide {
             assert_eq!(SNDRV_CTL_IOCTL_ELEM_READ, 0xC4C8_5512);
             assert_eq!(SNDRV_CTL_IOCTL_ELEM_WRITE, 0xC4C8_5513);
@@ -318,6 +506,54 @@ mod tests {
             Some(CardRef::Id("vc4hdmi".into()))
         );
         assert_eq!(parse_card("hw:"), None);
+    }
+
+    #[test]
+    fn playback_volume_controls() {
+        assert_eq!(
+            playback_volume_base("Master Playback Volume"),
+            Some("Master")
+        );
+        assert_eq!(playback_volume_base("Digital Volume"), Some("Digital"));
+        assert_eq!(playback_volume_base("Mic Capture Volume"), None);
+        assert_eq!(playback_volume_base("Master Playback Switch"), None);
+    }
+
+    #[test]
+    fn simple_elements_in_alsa_lib_order() {
+        let mut e: Vec<(String, u32)> = [
+            ("Zeta", 0),
+            ("PCM", 1),
+            ("Speaker", 0),
+            ("Alpha", 0),
+            ("PCM", 0),
+            ("Master Mono", 0),
+            ("Master", 0),
+            ("Headphone", 0),
+        ]
+        .iter()
+        .map(|(n, i)| ((*n).to_owned(), *i))
+        .collect();
+        sort_simple_elements(&mut e);
+        let names: Vec<String> = e.iter().map(|(n, i)| format!("{n},{i}")).collect();
+        assert_eq!(
+            names,
+            [
+                "Master,0",
+                "Master Mono,0",
+                "Headphone,0",
+                "Speaker,0",
+                "PCM,0",
+                "PCM,1",
+                "Alpha,0",
+                "Zeta,0"
+            ]
+        );
+        assert_eq!(compare_weight("Master", 0), 1);
+        assert_eq!(compare_weight("PCM", 2), 7_000_003);
+        // a second word not in the table: the index is not added
+        assert_eq!(compare_weight("Master Front", 3), 1);
+        assert_eq!(compare_weight("Unknown", 0), WEIGHT_NOT_FOUND);
     }
 
     #[test]

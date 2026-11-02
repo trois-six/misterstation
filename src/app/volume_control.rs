@@ -8,7 +8,9 @@
 //! Linux (ES's `__linux__` branch): the ALSA simple mixer element named by
 //! the `AudioDevice` setting, index 0, of the card named by `AudioCard`,
 //! through [`crate::core::audio::alsa_ctl`] (kernel control ioctls,
-//! alsa-lib's simple-mixer semantics, including its value cache). The
+//! alsa-lib's simple-mixer semantics, including its value cache). When
+//! that element is missing, Batocera's fallback (AU10) takes the first
+//! active element with a playback volume, in alsa-lib's order. The
 //! Windows branch is not ported; elsewhere there is no mixer and the volume
 //! reads 0, like ES on a mixer that failed to open.
 //!
@@ -33,7 +35,7 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use log::{debug, error};
+use log::{debug, error, info};
 
 use crate::app::mister::command::{Command, CommandWriter, Volume};
 use crate::app::mister::framebuffer;
@@ -277,7 +279,34 @@ impl VolumeControl {
                                 self.mixer_handle = Some(mixer);
                             }
                             None => {
-                                error!("VolumeControl::init() - Failed to find mixer elements!");
+                                // Batocera (AU10): the first active element
+                                // with a playback volume
+                                info!(
+                                    "VolumeControl::init() - Unable to find mixer {} -> Search for alternative mixer",
+                                    self.mixer_name
+                                );
+                                for name in mixer.playback_volume_elements() {
+                                    self.mixer_name = name;
+                                    info!("mixername : {}", self.mixer_name);
+                                    match mixer.find_selem(&self.mixer_name, self.mixer_index) {
+                                        Some(elem) => {
+                                            //wohoo. good to go...
+                                            debug!("VolumeControl::init() - Mixer initialized");
+                                            self.mixer_elem = Some(elem);
+                                            break;
+                                        }
+                                        None => {
+                                            debug!("VolumeControl::init() - Mixer not initialized");
+                                        }
+                                    }
+                                }
+                                if self.mixer_elem.is_some() {
+                                    self.mixer_handle = Some(mixer);
+                                } else {
+                                    error!(
+                                        "VolumeControl::init() - Failed to find mixer elements!"
+                                    );
+                                }
                             }
                         }
                     }
