@@ -652,6 +652,23 @@ impl EventSource for SdlEvents {
         self.joysticks.remove(&id);
     }
 
+    fn game_controller_mapping(&mut self, device_index: i32) -> Option<String> {
+        self.joystick.as_ref()?;
+        // SAFETY: the joystick subsystem is initialized; SDL returns NULL
+        // when it has no mapping, else a string the caller frees.
+        unsafe {
+            let mapping = sys::SDL_GameControllerMappingForDeviceIndex(device_index);
+            if mapping.is_null() {
+                return None;
+            }
+            let text = std::ffi::CStr::from_ptr(mapping)
+                .to_string_lossy()
+                .into_owned();
+            sys::SDL_free(mapping.cast());
+            Some(text)
+        }
+    }
+
     fn joystick_path(&mut self, device_index: i32) -> Option<String> {
         self.joystick.as_ref()?;
         // SAFETY: the joystick subsystem is initialized; SDL returns NULL

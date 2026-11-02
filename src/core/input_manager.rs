@@ -335,7 +335,12 @@ fn add_joystick_by_device_index(id: i32) -> Option<(String, bool)> {
     if !load_input_config(&config) {
         let from = if read_main_mapping(&config) {
             Some("Main_MiSTer's mapping")
-        } else if let Some(mapping) = sdl_mapping::mapping_from_files(&guid)
+        } else if let Some(mapping) = with(|s| {
+            s.events
+                .as_mut()
+                .and_then(|e| e.game_controller_mapping(id))
+        })
+        .or_else(|| sdl_mapping::mapping_from_files(&guid))
             && sdl_mapping::load_from_sdl_mapping(&config, &mapping)
         {
             Some("SDL Game Controller mapping")

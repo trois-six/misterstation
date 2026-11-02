@@ -146,6 +146,13 @@ pub trait EventSource {
     fn joystick_device(&mut self, _id: JoystickId) -> Option<(PathBuf, evdev::DeviceCaps)> {
         None
     }
+    /// `SDL_GameControllerMappingForDeviceIndex`: the GameController
+    /// mapping the platform knows for a joystick (SDL's built-in pad
+    /// database), used to configure an unknown pad automatically
+    /// (Batocera). `None` when the source has none.
+    fn game_controller_mapping(&mut self, _device_index: i32) -> Option<String> {
+        None
+    }
     /// Releases the input devices (ES calls `SDL_Quit` before launching a
     /// game); [`create`] reopens them.
     fn shutdown(&mut self) {}
