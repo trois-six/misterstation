@@ -566,7 +566,7 @@ pub(crate) mod svg_cache {
     use super::SvgRaster;
 
     /// Bytes of pixels kept resident at most.
-    pub(crate) const MAX_BYTES: usize = 256 * 1024;
+    pub(crate) const MAX_BYTES: usize = 512 * 1024;
     /// The largest raster kept (a 128x128 icon).
     pub(crate) const MAX_ENTRY_BYTES: usize = 64 * 1024;
 
@@ -1032,8 +1032,8 @@ mod tests {
         assert!(big.pixels.len() > svg_cache::MAX_ENTRY_BYTES);
         svg_cache::insert(":/big.svg", 0.0, &big);
         assert_eq!(svg_cache::len(), 0);
-        // 64x64 rasters (16 KiB): 16 fit in 256 KiB
-        for i in 0..40 {
+        // 64x64 rasters (16 KiB): 32 fit in 512 KiB
+        for i in 0..48 {
             svg_cache::insert(&format!(":/{i}.svg"), 0.0, &raster(64));
             assert!(svg_cache::mem_usage() <= svg_cache::MAX_BYTES);
             // the first one stays: it is used again every time
@@ -1041,8 +1041,8 @@ mod tests {
         }
         assert_eq!(svg_cache::len(), svg_cache::MAX_BYTES / (64 * 64 * 4));
         assert!(svg_cache::get(":/1.svg", 0.0).is_none());
-        assert!(svg_cache::get(":/39.svg", 0.0).is_some());
-        assert!(svg_cache::get(":/39.svg", 1.0).is_none());
+        assert!(svg_cache::get(":/47.svg", 0.0).is_some());
+        assert!(svg_cache::get(":/47.svg", 1.0).is_none());
         svg_cache::clear();
     }
 
