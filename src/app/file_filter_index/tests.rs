@@ -620,3 +620,136 @@ fn dynamic_collections() {
     assert!(reloaded.load(&CollectionFilter::path_for("zeldas")));
     assert_eq!(all(&reloaded), all(&from));
 }
+
+/// ES's `getIndexableKey` for its types, step by step (`toUpper`, `trim`,
+/// the secondary keys, the final `trim`): the reference the copy-free
+/// version is checked against.
+fn es_indexable_key(game: &FileData, t: FilterIndexType, secondary: bool) -> String {
+    let md = game.metadata.borrow();
+    let mut key = String::new();
+    match t {
+        GenreFilter => {
+            key = string_util::trim(&string_util::to_upper(md.get("genre")));
+            if secondary && !key.is_empty() {
+                let new_key = key.split('/').next().unwrap_or("");
+                key = if !new_key.is_empty() && new_key != key {
+                    new_key.to_owned()
+                } else {
+                    String::new()
+                };
+            }
+        }
+        PlayerFilter if !secondary => key = md.get("players").to_owned(),
+        PubdevFilter => {
+            key = string_util::trim(&string_util::to_upper(md.get("publisher")));
+            key = if (secondary && !key.is_empty()) || (!secondary && key.is_empty()) {
+                string_util::to_upper(md.get("developer"))
+            } else {
+                string_util::to_upper(md.get("publisher"))
+            };
+        }
+        RatingsFilter if !secondary => {
+            let rating = md.get("rating");
+            if !rating.is_empty() {
+                if let (value, 1..) = crate::app::meta_data::strtod(rating) {
+                    key = ((value * 5.0 + 0.5) as i32).max(0).to_string() + " STARS";
+                }
+            }
+        }
+        FavoritesFilter | HiddenFilter | KidgameFilter => {
+            if game.get_type() != FileType::Game {
+                return "FALSE".to_owned();
+            }
+            let k = match t {
+                FavoritesFilter => "favorite",
+                HiddenFilter => "hidden",
+                _ => "kidgame",
+            };
+            key = string_util::to_upper(md.get(k));
+        }
+        _ => {}
+    }
+    key = string_util::trim(&key);
+    if key.is_empty() || (t == RatingsFilter && key == "0 STARS") {
+        key = UNKNOWN_LABEL.to_owned();
+    }
+    key
+}
+
+#[test]
+fn indexable_keys_match_es_steps() {
+    let fx = Fixture::new();
+    let system = games(&fx);
+    let game = child(system.get_root_folder(), "Mario Kart");
+    let idx = FileFilterIndex::new();
+    let values = [
+        "",
+        " ",
+        "\t",
+        "Action",
+        " action ",
+        "Action/Platform",
+        "action / platform ",
+        "/x",
+        "x/",
+        " / ",
+        "true",
+        "TRUE",
+        " False ",
+        "yes",
+        "Ünïcode é",
+        "1-4",
+        "2+",
+        "0",
+        "0.05",
+        "0.1",
+        "0.5",
+        "0.95",
+        "1",
+        "1.4",
+        "-1",
+        "abc",
+        " 0.7x",
+        "1e1",
+    ];
+    for key in [
+        "genre",
+        "players",
+        "publisher",
+        "developer",
+        "rating",
+        "favorite",
+        "hidden",
+        "kidgame",
+    ] {
+        for value in values {
+            for other in ["", "Nintendo", " sega "] {
+                {
+                    let mut md = game.metadata.borrow_mut();
+                    for k in [
+                        "genre",
+                        "players",
+                        "publisher",
+                        "developer",
+                        "rating",
+                        "favorite",
+                        "hidden",
+                        "kidgame",
+                    ] {
+                        md.set(k, other);
+                    }
+                    md.set(key, value);
+                }
+                for t in ES_TYPES {
+                    for secondary in [false, true] {
+                        assert_eq!(
+                            idx.get_indexable_key(&game, t, secondary),
+                            es_indexable_key(&game, t, secondary),
+                            "{key}={value:?} others={other:?} {t:?} {secondary}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

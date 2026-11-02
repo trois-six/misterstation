@@ -19,6 +19,7 @@
 //! lists of each filter type; here those live in one [`FilterState`] per
 //! type, reached by type, and the declarations are static.
 
+use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -573,105 +574,131 @@ impl FileFilterIndex {
     }
 
     /// `getIndexableKey(game, type, getSecondary)`.
+    ///
+    /// ES upper-cases and trims the value in two string copies, then trims
+    /// the result again; trimming (spaces and tabs) and ASCII upper-casing
+    /// commute, so here the value is trimmed in place and copied once,
+    /// upper-cased. The keys that are constants (`UNKNOWN`, `TRUE`,
+    /// `FALSE`, the star counts) are not copied at all. The same keys as
+    /// ES's, checked by a test against ES's steps.
     fn get_indexable_key(
         &self,
         game: &FileData,
         r#type: FilterIndexType,
         get_secondary: bool,
-    ) -> String {
+    ) -> Cow<'static, str> {
         if BATOCERA_TYPES.contains(&r#type) {
             return Self::get_batocera_key(game, r#type, get_secondary);
         }
         let md = game.metadata.borrow();
-        let mut key = String::new();
-        match r#type {
+        // `trim(toUpper(value))`
+        let upper_trim = |value: &str| -> Cow<'static, str> {
+            let value = value.trim_matches([' ', '\t']);
+            if value.is_empty() {
+                Cow::Borrowed(UNKNOWN_LABEL)
+            } else if value.eq_ignore_ascii_case("true") {
+                Cow::Borrowed("TRUE")
+            } else if value.eq_ignore_ascii_case("false") {
+                Cow::Borrowed("FALSE")
+            } else {
+                Cow::Owned(value.to_ascii_uppercase())
+            }
+        };
+        let key: Cow<'static, str> = match r#type {
             GenreFilter => {
-                key = string_util::to_upper(md.get("genre"));
-                key = string_util::trim(&key);
-                if get_secondary && !key.is_empty() {
+                let genre = md.get("genre").trim_matches([' ', '\t']);
+                if get_secondary && !genre.is_empty() {
                     // getline(f, newKey, '/')
-                    let new_key = key.split('/').next().unwrap_or("");
-                    if !new_key.is_empty() && new_key != key {
-                        key = new_key.to_owned();
+                    let new_key = genre.split('/').next().unwrap_or("");
+                    if !new_key.is_empty() && new_key != genre {
+                        upper_trim(new_key)
                     } else {
-                        key = String::new();
+                        Cow::Borrowed(UNKNOWN_LABEL)
                     }
+                } else {
+                    upper_trim(genre)
                 }
             }
-            PlayerFilter => {
-                if !get_secondary {
-                    key = md.get("players").to_owned();
+            PlayerFilter if !get_secondary => {
+                let players = md.get("players").trim_matches([' ', '\t']);
+                if players.is_empty() {
+                    Cow::Borrowed(UNKNOWN_LABEL)
+                } else {
+                    Cow::Owned(players.to_owned())
                 }
             }
             PubdevFilter => {
-                key = string_util::to_upper(md.get("publisher"));
-                key = string_util::trim(&key);
+                let publisher = md.get("publisher").trim_matches([' ', '\t']);
 
-                if (get_secondary && !key.is_empty()) || (!get_secondary && key.is_empty()) {
-                    key = string_util::to_upper(md.get("developer"));
+                if (get_secondary && !publisher.is_empty())
+                    || (!get_secondary && publisher.is_empty())
+                {
+                    upper_trim(md.get("developer"))
                 } else {
-                    key = string_util::to_upper(md.get("publisher"));
+                    upper_trim(publisher)
                 }
             }
-            RatingsFilter => {
-                if !get_secondary {
-                    let rating_string = md.get("rating");
-                    if !rating_string.is_empty() {
-                        // std::stod: leading spaces, longest number prefix
-                        match crate::app::meta_data::strtod(rating_string) {
-                            (_, 0) => {
-                                // ES bug fixed: std::stod throws
-                                // std::invalid_argument, which the
-                                // `catch (int)` does not catch, and ES
-                                // aborts. The rating is ignored instead.
-                                log::error!(
-                                    "Error parsing Rating (invalid value, exception nr.): {rating_string}, 0"
-                                );
+            RatingsFilter if !get_secondary => {
+                let rating_string = md.get("rating");
+                if rating_string.is_empty() {
+                    Cow::Borrowed(UNKNOWN_LABEL)
+                } else {
+                    // std::stod: leading spaces, longest number prefix
+                    match crate::app::meta_data::strtod(rating_string) {
+                        (_, 0) => {
+                            // ES bug fixed: std::stod throws
+                            // std::invalid_argument, which the
+                            // `catch (int)` does not catch, and ES
+                            // aborts. The rating is ignored instead.
+                            log::error!(
+                                "Error parsing Rating (invalid value, exception nr.): {rating_string}, 0"
+                            );
+                            Cow::Borrowed(UNKNOWN_LABEL)
+                        }
+                        (value, _) => {
+                            let mut rating_number = (value * 5.0 + 0.5) as i32;
+                            if rating_number < 0 {
+                                rating_number = 0;
                             }
-                            (value, _) => {
-                                let mut rating_number = (value * 5.0 + 0.5) as i32;
-                                if rating_number < 0 {
-                                    rating_number = 0;
-                                }
 
-                                key = rating_number.to_string() + " STARS";
+                            const STARS: [&str; 6] =
+                                ["", "1 STARS", "2 STARS", "3 STARS", "4 STARS", "5 STARS"];
+                            match rating_number {
+                                // "0 STARS" is unknown
+                                0 => Cow::Borrowed(UNKNOWN_LABEL),
+                                1..=5 => Cow::Borrowed(STARS[rating_number as usize]),
+                                _ => Cow::Owned(rating_number.to_string() + " STARS"),
                             }
                         }
                     }
                 }
             }
-            FavoritesFilter => {
+            PlayerFilter | RatingsFilter => Cow::Borrowed(UNKNOWN_LABEL),
+            FavoritesFilter | HiddenFilter | KidgameFilter => {
                 if game.get_type() != FileType::Game {
-                    return "FALSE".to_owned();
+                    return Cow::Borrowed("FALSE");
                 }
-                key = string_util::to_upper(md.get("favorite"));
-            }
-            HiddenFilter => {
-                if game.get_type() != FileType::Game {
-                    return "FALSE".to_owned();
-                }
-                key = string_util::to_upper(md.get("hidden"));
-            }
-            KidgameFilter => {
-                if game.get_type() != FileType::Game {
-                    return "FALSE".to_owned();
-                }
-                key = string_util::to_upper(md.get("kidgame"));
+                upper_trim(md.get(match r#type {
+                    FavoritesFilter => "favorite",
+                    HiddenFilter => "hidden",
+                    _ => "kidgame",
+                }))
             }
             _ => {
                 log::warn!("Unknown Filter type:{}", r#type as i32);
+                Cow::Borrowed(UNKNOWN_LABEL)
             }
-        }
-        key = string_util::trim(&key);
-        if key.is_empty() || (r#type == RatingsFilter && key == "0 STARS") {
-            key = UNKNOWN_LABEL.to_owned();
-        }
+        };
         key
     }
 
     /// Batocera's `getIndexableKey` for its types: the metadata value,
     /// upper-cased with Batocera's Unicode table, `UNKNOWN` when empty.
-    fn get_batocera_key(game: &FileData, r#type: FilterIndexType, get_secondary: bool) -> String {
+    fn get_batocera_key(
+        game: &FileData,
+        r#type: FilterIndexType,
+        get_secondary: bool,
+    ) -> Cow<'static, str> {
         let is_game = game.get_type() == FileType::Game;
         let flag = |game_trait| {
             if is_game && game_has_trait(game, game_trait) {
@@ -682,43 +709,42 @@ impl FileFilterIndex {
         };
         let md = game.metadata.borrow();
         let value = |k: &str| md.get_opt(k).unwrap_or("");
-        let key: String = match r#type {
+        let key: Cow<'_, str> = match r#type {
             // no secondary key for these
-            _ if get_secondary && r#type != PlayedFilter => String::new(),
-            LangFilter => value("lang").to_owned(),
-            RegionFilter => value("region").to_owned(),
-            FamilyFilter => value("family").to_owned(),
-            TagFilter => value("tags").to_owned(),
+            _ if get_secondary && r#type != PlayedFilter => Cow::Borrowed(""),
+            LangFilter => Cow::Borrowed(value("lang")),
+            RegionFilter => Cow::Borrowed(value("region")),
+            FamilyFilter => Cow::Borrowed(value("family")),
+            TagFilter => Cow::Borrowed(value("tags")),
             YearFilter => {
                 let date = value("releasedate").as_bytes();
                 if date.len() >= 4 && (b'1'..=b'2').contains(&date[0]) {
-                    String::from_utf8_lossy(&date[..4]).into_owned()
+                    String::from_utf8_lossy(&date[..4])
                 } else {
-                    String::new()
+                    Cow::Borrowed("")
                 }
             }
             PlayedFilter => {
-                return if string_util::to_integer(value("playcount")) == 0 {
+                return Cow::Borrowed(if string_util::to_integer(value("playcount")) == 0 {
                     "FALSE"
                 } else {
                     "TRUE"
-                }
-                .to_owned();
+                });
             }
-            CheevosFilter => return flag(GameTrait::Achievements).to_owned(),
-            VerticalFilter => return flag(GameTrait::Vertical).to_owned(),
-            LightgunFilter => return flag(GameTrait::Lightgun).to_owned(),
-            WheelFilter => return flag(GameTrait::Wheel).to_owned(),
-            TrackballFilter => return flag(GameTrait::Trackball).to_owned(),
-            SpinnerFilter => return flag(GameTrait::Spinner).to_owned(),
-            _ => String::new(),
+            CheevosFilter => return Cow::Borrowed(flag(GameTrait::Achievements)),
+            VerticalFilter => return Cow::Borrowed(flag(GameTrait::Vertical)),
+            LightgunFilter => return Cow::Borrowed(flag(GameTrait::Lightgun)),
+            WheelFilter => return Cow::Borrowed(flag(GameTrait::Wheel)),
+            TrackballFilter => return Cow::Borrowed(flag(GameTrait::Trackball)),
+            SpinnerFilter => return Cow::Borrowed(flag(GameTrait::Spinner)),
+            _ => Cow::Borrowed(""),
         };
 
         if key.is_empty() {
-            return UNKNOWN_LABEL.to_owned();
+            return Cow::Borrowed(UNKNOWN_LABEL);
         }
 
-        string_util::to_upper_unicode(&key)
+        Cow::Owned(string_util::to_upper_unicode(&key))
     }
 
     /// `addToIndex(game)`.
