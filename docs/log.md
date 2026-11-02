@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-02
+* **Creation**: Added the [Batocera screensaver and video notes](/porting/batocera-screensaver-video.md); [video](/porting/core-video.md) and [main program](/porting/app-main.md) notes updated.
 * **Creation**: Added the [MiSTer system menus notes](/porting/mister-system-menus.md) (network and Wi-Fi, Bluetooth, controllers).
 * **Creation**: Added the [Batocera scraper engines notes](/porting/batocera-scraper-engines.md).
 * **Creation**: Added the [Batocera application-layer integration notes](/porting/batocera-integration.md); the app porting notes record what it wired.

@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -116,7 +116,6 @@ intent is unclear.
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept: unwinding tables cost binary size and a panic is a bug to fix |
 | `sTextureMap` keeps expired entries | bounded by the number of files |
 | Kana and Hangul on the on-screen keyboard need a CJK fallback font on MiSTer (`DroidSansFallbackFull.ttf` is absent there) | add a fallback path or bundle a subset font (`core::resources::font`) |
-| A boot video (`--video FILE`) cannot stop at its end: the players loop and do not report it | video players (Batocera wave 3) |
 | Text-entry tests of five callers still drive ES's popup, so test builds default to it instead of the on-screen keyboard | move them to the keyboard, then drop the test-build default in `gui_text_edit_popup.rs` |
 | Batocera's `webimage` theme element, the icon and Hangul fonts | theme components and fonts (Batocera waves) |
 | Batocera theme dialect: sharing identical elements across systems; rendering of Batocera elements, binding evaluation, storyboard playback; theme environment (`set_environment`) and `FileCacheScope` wiring at load | Batocera waves 1 (systems) and 2 (components, views) |

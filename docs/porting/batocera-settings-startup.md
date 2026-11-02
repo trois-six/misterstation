@@ -4,7 +4,7 @@ title: "Batocera settings and startup: system configuration, added keys, paths, 
 description: "How MiSTerStation adds Batocera's system-level key/value store, per-system overrides, the setting keys of Batocera's features, the configurable directory layout, the new command-line options and the ready flag file, with what each costs and how it stays free when unused."
 tags: [batocera, settings, system-conf, paths, command-line, startup, boot-video]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (A1, A2, A3, A14, A15)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -166,12 +166,7 @@ that Batocera removed[^es-main]. Added[^batocera-main]:
   far too early; frame deltas are measured here.
 * Lean: the loop sleeps to stay near 60 frames per second (Batocera relies
   on the vsync of `swapBuffers`, which the software renderer has not).
-* Missing: stopping at the end of the video. ES's players loop their
-  video (`handleLooping`) and do not report the end;
-  `BootVideoHooks::video_ended` is wired to `false` until the players
-  report it. Without `--videoduration` the video loops until the frontend
-  writes its ready flag (the usual boot sequence) or the process is
-  stopped.
+* The players report the end of the file (`set_on_video_ended`): the boot video stops there.
 * Cost: none unless an option is given; the boot video is a second,
   short-lived process (display, decoder, one `stat` of the flag per frame
   on `/tmp`).
