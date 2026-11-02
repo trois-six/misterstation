@@ -313,6 +313,11 @@ mod tests {
             screenscraper_game(&images.base, "Sonic The Hedgehog"),
         )]);
         test_api_url::set(Some(format!("{}/api2", api.base)));
+        // ScreenScraper only, ES's single picture
+        crate::core::settings::set_string("DisabledManualScrapers", "TheGamesDB");
+        crate::core::settings::set_string("ScrapperImageSrc", "box-2D");
+        crate::core::settings::set_string("ScrapperThumbSrc", "");
+        crate::core::settings::set_string("ScrapperLogoSrc", "");
         let system = fx.system("megadrive", &[PlatformId::SegaMegaDrive], &["Sonic.zip"]);
         let game = test_util::child(system.get_root_folder(), "Sonic");
         let done = log.clone();

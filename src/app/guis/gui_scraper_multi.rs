@@ -509,6 +509,10 @@ mod tests {
             Vec::new()
         });
         test_api_url::set(Some(format!("{}/api2", api.base)));
+        // ES's single picture
+        crate::core::settings::set_string("ScrapperImageSrc", "box-2D");
+        crate::core::settings::set_string("ScrapperThumbSrc", "");
+        crate::core::settings::set_string("ScrapperLogoSrc", "");
         let system = fx.system(
             "megadrive",
             &[PlatformId::SegaMegaDrive],

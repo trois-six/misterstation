@@ -118,7 +118,9 @@ pub fn system_information() -> Option<MenuAction> {
 
 /// SCRAPER: Batocera's scraper rows (sources, media, regions, accounts),
 /// after ES's rows and before SCRAPE NOW (scrapers, waves 3a and 3c).
-pub fn scraper_settings_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+pub fn scraper_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
+    super::gui_scraper_start::add_scraper_settings_rows(s);
+}
 
 /// SOUND SETTINGS: music volume, frontend music, song titles... after
 /// ES's rows (music, wave 3d).
@@ -186,11 +188,13 @@ pub fn user_manual() -> Option<MenuAction> {
 /// Whether the background scraper runs (`ThreadedScraper::isRunning`,
 /// wave 3c).
 pub fn scraper_is_running() -> bool {
-    false
+    crate::app::scrapers::threaded_scraper::is_running()
 }
 
 /// Stops the background scraper (`ThreadedScraper::stop`, wave 3c).
-pub fn stop_scraper() {}
+pub fn stop_scraper() {
+    crate::app::scrapers::threaded_scraper::stop();
+}
 
 // ---------------------------------------------------------------------------
 // MiSTer system menus (SYSTEM SETTINGS, wave 4; feature `mister-system`)

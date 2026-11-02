@@ -1573,6 +1573,11 @@ mod tests {
             screenscraper_game(&images.base, "Sonic The Hedgehog"),
         )]);
         test_api_url::set(Some(format!("{}/api2", api.base)));
+        // ScreenScraper only (no TheGamesDB request), ES's single picture
+        crate::core::settings::set_string("DisabledManualScrapers", "TheGamesDB");
+        crate::core::settings::set_string("ScrapperImageSrc", "box-2D");
+        crate::core::settings::set_string("ScrapperThumbSrc", "");
+        crate::core::settings::set_string("ScrapperLogoSrc", "");
         let system = fx.system("megadrive", &[PlatformId::SegaMegaDrive], &["Sonic.zip"]);
         let sonic = test_util::child(system.get_root_folder(), "Sonic");
         sonic.metadata.borrow_mut().set("favorite", "true");
@@ -1604,7 +1609,8 @@ mod tests {
         }
         let v = values(&gui);
         assert_eq!(v[0], "Sonic The Hedgehog");
-        assert!(v[3].ends_with("/downloaded_images/megadrive/Sonic-image.png"));
+        // Batocera: the media are saved next to the ROMs
+        assert_eq!(v[3], "./images/Sonic-image.png");
         // Batocera: media the result has none of are kept, and the flags
         assert_eq!(v[5], "/m.png");
         assert_eq!(v[9], "Sonic Team");

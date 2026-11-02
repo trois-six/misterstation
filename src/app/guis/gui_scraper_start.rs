@@ -1,37 +1,53 @@
-//! Port of `es-app/src/guis/GuiScraperStart.{h,cpp}`.
+//! Port of `es-app/src/guis/GuiScraperStart.{h,cpp}`, with Batocera's
+//! scraper screen re-implemented from its behavior (features S24, S25,
+//! S29 of the Batocera inventory) in ES's look.
 //!
-//! The starting point for a multi-game scrape.
-//! Allows the user to set various parameters (to set filters, to set which
-//! systems to scrape, to enable manual mode).
-//! Generates a list of "searches" that will be carried out by
-//! GuiScraperLog.
+//! The starting point for a multi-game scrape: which games (all, those
+//! missing any or all of the media the settings ask for, those not scraped
+//! recently) of which systems (those the scraper knows, the system being
+//! browsed first). SCRAPE NOW scrapes them in the background
+//! (`threaded_scraper`); Batocera replaced ES's modal GuiScraperLog /
+//! GuiScraperMulti with it.
+//!
+//! The scraper settings Batocera shows in the OPTIONS and ACCOUNTS tabs of
+//! this screen are rows of the SCRAPER menu here
+//! ([`add_scraper_settings_rows`]), next to ES's: the menu keeps ES's look
+//! (one list), and the settings are where ES users look for them.
 //!
 //! The members the button and message box callbacks use (`this` in ES)
 //! are shared with them through `State`; `delete this` is
 //! [`window::remove_gui`].
+//!
+//! # Cost
+//!
+//! Building the list of games reads the media folders of the chosen
+//! systems once each (one `readdir` per folder, then the answers come
+//! from that listing) on the background worker of the busy popup, never
+//! on the UI thread; the date filter is in memory. Nothing runs before
+//! SCRAPE NOW.
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
 use std::rc::Rc;
 
 use crate::app::file_data::{FileDataRef, FileType};
-use crate::app::guis::gui_scraper_multi::GuiScraperMulti;
+use crate::app::guis::gui_loading::{GuiLoading, GuiLoadingHandler};
+use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::platform_id::PlatformId;
-use crate::app::scrapers::scraper::ScraperSearchParams;
+use crate::app::scrapers::scraper::{
+    Scraper, ScraperMediaSource, ScraperSearchParams, get_scraper_list, has_any_media,
+    has_missing_media,
+};
+use crate::app::scrapers::threaded_scraper::{self, ScrapeSearch};
 use crate::app::system_data::{self, SystemDataRef};
 use crate::core::components::menu_component::MenuComponent;
 use crate::core::components::option_list_component::OptionListComponent;
-use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::renderer;
-use crate::core::utils::string_util;
-use crate::core::window;
-
-/// `typedef std::function<bool(SystemData*, FileData*)> GameFilterFunc`.
-pub type GameFilterFunc = Rc<dyn Fn(&SystemDataRef, &FileDataRef) -> bool>;
+use crate::core::utils::{file_system_util, time_util};
+use crate::core::{settings, window};
 
 /// `while(window->peekGui() && window->peekGui() != ViewController::get())
 /// delete window->peekGui();`: the `ViewController` is the bottom of the
@@ -49,15 +65,91 @@ fn close_all_above_view_controller() {
     }
 }
 
+/// GAMES TO SCRAPE FOR (`ScraperMediaFilter`): all games.
+pub const FILTER_ALL: i32 = 0;
+/// The games missing any of the media the settings ask for.
+pub const FILTER_MISSING_ANY_MEDIA: i32 = 1;
+/// The games missing all of them.
+pub const FILTER_MISSING_ALL_MEDIA: i32 = 2;
+
+/// IGNORE RECENTLY SCRAPED GAMES (`RecentlyScrappedFilter`): the label and
+/// the number of days of each choice (0: no).
+pub const RECENTLY_SCRAPED: [(&str, i64); 7] = [
+    ("NO", 0),
+    ("LAST DAY", 1),
+    ("LAST WEEK", 7),
+    ("LAST 15 DAYS", 15),
+    ("LAST MONTH", 31),
+    ("LAST 3 MONTHS", 90),
+    ("LAST YEAR", 365),
+];
+
+/// The system being browsed (`ViewController` state: a game list, and in
+/// a group, the system of the selected game), if any.
+#[cfg(not(test))]
+fn current_system_name() -> Option<String> {
+    use crate::app::views::view_controller::{self, ViewMode};
+
+    let state = view_controller::get().get_state();
+    if state.viewing != ViewMode::GameList {
+        return None;
+    }
+    let mut system = state.get_system();
+    if system.is_group_system() {
+        let view = view_controller::get().get_game_list_view(&system);
+        let cursor = view.borrow_mut().get_cursor();
+        system = cursor.get_source_file_data().get_system();
+    }
+    Some(system.get_name().to_owned())
+}
+
+#[cfg(test)]
+thread_local! {
+    static CURRENT_SYSTEM: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn current_system_name() -> Option<String> {
+    CURRENT_SYSTEM.with(|c| c.borrow().clone())
+}
+
 /// The members the callbacks reach through `this`.
 struct State {
     id: ComponentId,
-    filters: Rc<RefCell<OptionListComponent<GameFilterFunc>>>,
+    filters: Rc<RefCell<OptionListComponent<i32>>>,
+    date_filters: Rc<RefCell<OptionListComponent<i64>>>,
     systems: Rc<RefCell<OptionListComponent<SystemDataRef>>>,
-    approve_results: Rc<RefCell<SwitchComponent>>,
+}
+
+/// A game the filters keep, and the media paths its media filter checks.
+struct Candidate {
+    system: SystemDataRef,
+    game: FileDataRef,
 }
 
 impl State {
+    /// Saves the filters (Batocera's save function).
+    fn save(&self) {
+        let media = self.filters.borrow().get_selected();
+        let days = self.date_filters.borrow().get_selected();
+        let index = RECENTLY_SCRAPED
+            .iter()
+            .position(|(_, d)| *d == days)
+            .unwrap_or(0) as i32;
+        let mut changed = false;
+        if settings::get_int("ScraperMediaFilter") != media {
+            settings::set_int("ScraperMediaFilter", media);
+            changed = true;
+        }
+        if settings::get_int("RecentlyScrappedFilter") != index {
+            settings::set_int("RecentlyScrappedFilter", index);
+            changed = true;
+        }
+        if changed {
+            settings::save_file();
+        }
+    }
+
     /// `pressedStart`.
     fn pressed_start(self: &Rc<Self>) {
         let sys = self.systems.borrow().get_selected_objects();
@@ -65,9 +157,7 @@ impl State {
             if it.get_platform_ids().is_empty() {
                 let this = self.clone();
                 window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                    &string_util::to_upper(
-                        "Warning: some of your selected systems do not have a platform set. Results may be even more inaccurate than usual!\nContinue anyway?",
-                    ),
+                    "WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\nCONTINUE ANYWAY?",
                     "YES",
                     Some(Rc::new(move || this.start())),
                     "NO",
@@ -84,46 +174,164 @@ impl State {
 
     /// `start`.
     fn start(&self) {
-        let systems = self.systems.borrow().get_selected_objects();
-        let selector = self.filters.borrow().get_selected();
-        let searches = get_searches(&systems, &selector);
+        self.save();
 
-        if searches.is_empty() {
-            window::push_gui(gui_component::make(GuiMsgBox::new(
-                "NO GAMES FIT THAT CRITERIA.",
+        if threaded_scraper::is_running() {
+            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+                "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?",
+                "YES",
+                Some(Rc::new(threaded_scraper::stop)),
+                "NO",
+                None,
+                "",
+                None,
             )));
-        } else {
-            let approve = self.approve_results.borrow().get_state();
-            let gsm = GuiScraperMulti::new(&searches, approve);
-            window::push_gui(gui_component::make(gsm));
-            // delete this
-            window::remove_gui(self.id);
+            return;
         }
+
+        let Some(scraper) = Scraper::get("") else {
+            window::push_gui(gui_component::make(GuiMsgBox::new(
+                "CONFIGURED SCRAPER IS NO LONGER AVAILABLE.\nPLEASE CHANGE THE SCRAPING SOURCE IN THE SETTINGS.",
+            )));
+            return;
+        };
+
+        let systems = self.systems.borrow().get_selected_objects();
+        let media_filter = self.filters.borrow().get_selected();
+        let days = self.date_filters.borrow().get_selected();
+        let (candidates, checks) = get_candidates(&systems, scraper.name, days, media_filter);
+
+        // mOverwriteMedias: the "missing any media" games keep theirs
+        let overwrite_medias = media_filter != FILTER_MISSING_ANY_MEDIA;
+        let keys = scraper.wanted_media();
+        let folders: Vec<String> = systems
+            .iter()
+            .flat_map(|s| {
+                ["images", "videos", "manuals", "magazines"]
+                    .map(|f| format!("{}/{f}", s.get_start_path()))
+            })
+            .collect();
+
+        let id = self.id;
+        let callback = Box::new(move |selected: Vec<usize>| {
+            if selected.is_empty() {
+                window::push_gui(gui_component::make(GuiMsgBox::new(
+                    "NO GAMES FIT THAT CRITERIA.",
+                )));
+                return;
+            }
+            let searches = selected
+                .into_iter()
+                .map(|i| ScrapeSearch {
+                    params: ScraperSearchParams {
+                        system: candidates[i].system.clone(),
+                        game: candidates[i].game.clone(),
+                        name_override: String::new(),
+                    },
+                    overwrite_medias,
+                })
+                .collect();
+            threaded_scraper::start(searches);
+            // delete this
+            window::remove_gui(id);
+        });
+
+        window::push_gui(gui_component::make(GuiLoading::new(
+            "PLEASE WAIT",
+            move |handler: &dyn GuiLoadingHandler| {
+                select_by_media(&keys, &folders, media_filter, &checks, handler)
+            },
+            Some(callback),
+        )));
     }
 }
 
-/// `getSearches(systems, selector)`.
-fn get_searches(
+/// The games of `systems` the date filter keeps (`days` 0: all), with
+/// the paths of their media for the media filter (copied: the media
+/// checks run on another thread).
+fn get_candidates(
     systems: &[SystemDataRef],
-    selector: &GameFilterFunc,
-) -> VecDeque<ScraperSearchParams> {
-    let mut queue = VecDeque::new();
-    for sys in systems {
-        let games = sys
+    scraper: &str,
+    days: i64,
+    media_filter: i32,
+) -> (Vec<Candidate>, Vec<Vec<(&'static str, String)>>) {
+    let now = time_util::now();
+    let mut candidates = Vec::new();
+    let mut checks = Vec::new();
+    for system in systems {
+        let games = system
             .get_root_folder()
             .get_files_recursive(FileType::Game.mask(), false);
-        for game in &games {
-            if selector(sys, game) {
-                queue.push_back(ScraperSearchParams {
-                    game: game.clone(),
-                    system: sys.clone(),
-                    name_override: String::new(),
-                });
+        for game in games {
+            let md = game.metadata.borrow();
+            // isOlderThan
+            if days > 0 {
+                let recent = md
+                    .get_scrape_date(scraper)
+                    .is_some_and(|date| date > now - days * 86400);
+                if recent {
+                    continue;
+                }
             }
+            let media = if media_filter == FILTER_ALL {
+                Vec::new()
+            } else {
+                crate::app::scrapers::scraper::MEDIA_KINDS
+                    .iter()
+                    .filter_map(|k| {
+                        let value = md.get_opt(k.key).unwrap_or("");
+                        (!value.is_empty()).then(|| (k.key, value.to_owned()))
+                    })
+                    .collect()
+            };
+            drop(md);
+            checks.push(media);
+            candidates.push(Candidate {
+                system: system.clone(),
+                game,
+            });
         }
     }
+    (candidates, checks)
+}
 
-    queue
+/// The candidates the media filter keeps (on the busy popup's worker):
+/// the media folders are listed once, then each game's media are checked.
+fn select_by_media(
+    keys: &[&'static str],
+    folders: &[String],
+    media_filter: i32,
+    checks: &[Vec<(&'static str, String)>],
+    handler: &dyn GuiLoadingHandler,
+) -> Vec<usize> {
+    if media_filter == FILTER_ALL {
+        return (0..checks.len()).collect();
+    }
+    for folder in folders {
+        file_system_util::warm_directory_cache(folder);
+    }
+
+    let mut selected = Vec::new();
+    for (i, media) in checks.iter().enumerate() {
+        if i % 256 == 0 && !checks.is_empty() {
+            handler.set_text(&format!("PLEASE WAIT {}%", i * 100 / checks.len()));
+        }
+        let get = |key: &str| {
+            media
+                .iter()
+                .find(|(k, _)| *k == key)
+                .map_or_else(String::new, |(_, v)| v.clone())
+        };
+        let keep = if media_filter == FILTER_MISSING_ALL_MEDIA {
+            !has_any_media(keys, &get)
+        } else {
+            has_missing_media(keys, &get)
+        };
+        if keep {
+            selected.push(i);
+        }
+    }
+    selected
 }
 
 /// `class GuiScraperStart`.
@@ -136,7 +344,7 @@ pub struct GuiScraperStart {
 }
 
 impl GuiScraperStart {
-    /// `GuiScraperStart(Window*)`.
+    /// `GuiScraperStart(Window*)`: Batocera's SCRAPE page.
     #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
         let mut base = GuiComponentBase::new();
@@ -144,60 +352,86 @@ impl GuiScraperStart {
         let menu = gui_component::make(MenuComponent::new("SCRAPE NOW"));
         base.add_child(menu.clone());
 
-        // add filters (with first one selected)
-        let filters = OptionListComponent::<GameFilterFunc>::new("SCRAPE THESE GAMES", false);
+        let scraper = Scraper::get("");
+
+        // Media Filter
+        let mut media_idx = settings::get_int("ScraperMediaFilter");
+        if !(0..=2).contains(&media_idx) {
+            media_idx = FILTER_MISSING_ANY_MEDIA;
+        }
+        let filters = OptionListComponent::<i32>::new("GAMES TO SCRAPE FOR", false);
         {
             let mut f = filters.borrow_mut();
+            f.add("ALL", FILTER_ALL, media_idx == FILTER_ALL);
             f.add(
-                "All Games",
-                Rc::new(|_: &SystemDataRef, _: &FileDataRef| -> bool { true }),
-                false,
+                "GAMES MISSING ANY MEDIA",
+                FILTER_MISSING_ANY_MEDIA,
+                media_idx == FILTER_MISSING_ANY_MEDIA,
             );
             f.add(
-                "Only missing image",
-                Rc::new(|_: &SystemDataRef, g: &FileDataRef| -> bool {
-                    g.metadata.borrow().get("image").is_empty()
-                }),
-                true,
+                "GAMES MISSING ALL MEDIA",
+                FILTER_MISSING_ALL_MEDIA,
+                media_idx == FILTER_MISSING_ALL_MEDIA,
             );
         }
         menu.borrow_mut()
-            .add_with_label("Filter", filters.clone(), false, true);
+            .add_with_label("GAMES TO SCRAPE FOR", filters.clone(), false, true);
 
-        //add systems (all with a platformid specified selected)
-        let systems = OptionListComponent::<SystemDataRef>::new("SCRAPE THESE SYSTEMS", true);
+        // Date Filter
+        let mut idx = settings::get_int("RecentlyScrappedFilter");
+        if !(0..=6).contains(&idx) {
+            idx = 3;
+        }
+        let date_filters = OptionListComponent::<i64>::new("IGNORE RECENTLY SCRAPED GAMES", false);
+        for (i, (label, days)) in RECENTLY_SCRAPED.iter().enumerate() {
+            date_filters.borrow_mut().add(label, *days, i as i32 == idx);
+        }
+        menu.borrow_mut().add_with_label(
+            "IGNORE RECENTLY SCRAPED GAMES",
+            date_filters.clone(),
+            false,
+            true,
+        );
+
+        // System Filter: the systems the scraper knows; the one being
+        // browsed, else all those with a platform
+        let current = current_system_name();
+        let systems = OptionListComponent::<SystemDataRef>::new("SYSTEMS INCLUDED", true);
         for it in system_data::system_vector() {
-            if !it.has_platform_id(PlatformId::PlatformIgnore) {
-                let selected = !it.get_platform_ids().is_empty();
+            let known = scraper.is_none_or(|s| s.is_supported_platform(it.get_platform_ids()));
+            if it.is_game_system()
+                && !it.is_collection()
+                && !it.has_platform_id(PlatformId::PlatformIgnore)
+                && known
+            {
+                let has_platforms = !it.get_platform_ids().is_empty();
+                let selected = match &current {
+                    None => has_platforms,
+                    Some(name) => it.get_name() == name && has_platforms,
+                };
                 systems
                     .borrow_mut()
                     .add(it.get_full_name(), it.clone(), selected);
             }
         }
         menu.borrow_mut()
-            .add_with_label("Systems", systems.clone(), false, true);
-
-        let approve_results = gui_component::make(SwitchComponent::new(false));
-        approve_results.borrow_mut().set_state(true);
-        menu.borrow_mut().add_with_label(
-            "User decides on conflicts",
-            approve_results.clone(),
-            false,
-            true,
-        );
+            .add_with_label("SYSTEMS INCLUDED", systems.clone(), false, true);
 
         let state = Rc::new(State {
             id,
             filters,
+            date_filters,
             systems,
-            approve_results,
         });
 
         let start_state = state.clone();
         menu.borrow_mut()
             .add_button("START", "start", move || start_state.pressed_start());
-        menu.borrow_mut()
-            .add_button("BACK", "back", move || window::remove_gui(id));
+        let back_state = state.clone();
+        menu.borrow_mut().add_button("BACK", "back", move || {
+            back_state.save();
+            window::remove_gui(id);
+        });
 
         let menu_size = menu.borrow().get_size();
         menu.borrow_mut().set_position(
@@ -228,11 +462,6 @@ impl GuiScraperStart {
             })
             .collect()
     }
-
-    /// `mApproveResults->getState()`.
-    pub fn approve_results(&self) -> bool {
-        self.state.approve_results.borrow().get_state()
-    }
 }
 
 impl GuiComponent for GuiScraperStart {
@@ -252,12 +481,14 @@ impl GuiComponent for GuiScraperStart {
         }
 
         if input.value != 0 && config.is_mapped_to("b", input) {
+            self.state.save();
             // delete this
             window::remove_gui(self.id());
             return true;
         }
 
         if config.is_mapped_to("start", input) && input.value != 0 {
+            self.state.save();
             // close everything
             close_all_above_view_controller();
         }
@@ -273,180 +504,155 @@ impl GuiComponent for GuiScraperStart {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::app::guis::test_util::{self, A, B, DOWN, Fixture, LEFT, RIGHT, START, UP};
-    use crate::app::scrapers::scraper::test_util::TestServer;
-    use crate::app::scrapers::screen_scraper::test_api_url;
-    use crate::app::system_data::with_system_vector;
-    use crate::core::components::i_list::IListComponent;
-    use crate::core::gui_component::BasicComponent;
+/// The SCRAPER menu's Batocera rows (`menu_stubs::scraper_settings_rows`):
+/// Batocera's OPTIONS tab (which picture goes to the image, the box and
+/// the logo, the preferred region, overwriting, the extra media, the
+/// engines of the manual search) and ACCOUNTS tab (the user's
+/// ScreenScraper account), for the configured scraper. ES's SCRAPE
+/// RATINGS row stands for Batocera's COMMUNITY RATING.
+///
+/// Batocera rebuilds its tabs when the scraper changes; here the rows
+/// follow the scraper configured when the menu opens. Batocera also
+/// removes the box source equal to the image source from BOX SOURCE as
+/// the image source changes: not done (the scraper ignores a box source
+/// equal to the image source).
+pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
+    let Some(scrap) = Scraper::get("") else {
+        return;
+    };
+    let supports = |m: ScraperMediaSource| scrap.is_media_supported(m);
+    use ScraperMediaSource as M;
 
-    fn top_msg() -> Option<String> {
-        let top = window::peek_gui()?;
-        let top = top.borrow();
-        let msg = top.as_any().downcast_ref::<GuiMsgBox>()?;
-        Some(msg.msg().borrow().text().to_owned())
-    }
-
-    fn top_is<T: 'static>() -> bool {
-        window::peek_gui().is_some_and(|g| g.borrow().as_any().is::<T>())
-    }
-
-    /// Three systems: with a platform, without, and "ignore".
-    fn systems(fx: &Fixture) -> Vec<SystemDataRef> {
-        let systems = vec![
-            fx.system(
-                "nes",
-                &[PlatformId::NintendoEntertainmentSystem],
-                &["Zelda.nes", "Metroid.nes"],
-            ),
-            fx.system("homebrew", &[], &["Demo.nes"]),
-            fx.system("tools", &[PlatformId::PlatformIgnore], &["Tool.nes"]),
-        ];
-        with_system_vector(|v| v.extend(systems.iter().cloned()));
-        systems
-    }
-
-    fn open() -> Rc<RefCell<GuiScraperStart>> {
-        // the ViewController's place
-        window::push_gui(gui_component::make(BasicComponent::default()));
-        let gui = gui_component::make(GuiScraperStart::new());
-        window::push_gui(gui.clone());
-        window::flush_deferred();
-        gui
-    }
-
-    #[test]
-    fn rows_and_defaults() {
-        let fx = Fixture::new();
-        systems(&fx);
-        let gui = open();
-        {
-            let g = gui.borrow();
-            // no "ignore" system; systems without platform unselected
-            assert_eq!(
-                g.systems(),
-                [("NES".to_owned(), true), ("HOMEBREW".to_owned(), false)]
-            );
-            assert!(g.approve_results());
-            let menu = g.menu().borrow();
-            assert_eq!(menu.title().borrow().text(), "SCRAPE NOW");
-            assert_eq!(menu.list().borrow().size(), 3);
-            let buttons: Vec<String> = menu
-                .buttons()
-                .iter()
-                .map(|b| b.borrow().get_text().to_owned())
-                .collect();
-            assert_eq!(buttons, ["START", "BACK"]);
-            assert_eq!(
-                g.state.filters.borrow().text().borrow().text(),
-                "ONLY MISSING IMAGE"
-            );
-            let size = menu.get_size();
-            assert_eq!(
-                menu.get_position(),
-                crate::core::math::Vec3::new((1280.0 - size.x) / 2.0, 720.0 * 0.15, 0.0)
-            );
+    // Image source : <image> tag
+    if [
+        M::Screenshot,
+        M::Box2d,
+        M::Box3d,
+        M::Mix,
+        M::FanArt,
+        M::TitleShot,
+    ]
+    .into_iter()
+    .any(supports)
+    {
+        let mut values: Vec<(&str, &str)> = Vec::new();
+        if supports(M::Screenshot) {
+            values.push(("SCREENSHOT", "ss"));
         }
-        let p = |a: &str, b: &str| (a.to_owned(), b.to_owned());
-        let prompts = gui.borrow_mut().get_help_prompts();
-        assert_eq!(
-            prompts[prompts.len() - 2..],
-            [p("b", "back"), p("start", "close")]
-        );
-
-        // B closes
-        let cfg = test_util::keyboard();
-        test_util::press(&cfg, B);
-        assert_eq!(window::get_gui_stack_size(), 1);
-        drop(gui);
-
-        // START closes everything above the bottom GUI (the ViewController)
-        window::push_gui(gui_component::make(BasicComponent::default()));
-        window::push_gui(gui_component::make(GuiScraperStart::new()));
-        window::flush_deferred();
-        assert_eq!(window::get_gui_stack_size(), 3);
-        test_util::press(&cfg, START);
-        assert_eq!(window::get_gui_stack_size(), 1);
+        if supports(M::TitleShot) {
+            values.push(("TITLE SCREENSHOT", "sstitle"));
+        }
+        if supports(M::Mix) {
+            values.push(("MIX V1", "mixrbv1"));
+            values.push(("MIX V2", "mixrbv2"));
+        }
+        if supports(M::Box2d) {
+            values.push(("BOX 2D", "box-2D"));
+        }
+        if supports(M::Box3d) {
+            values.push(("BOX 3D", "box-3D"));
+        }
+        if supports(M::FanArt) {
+            values.push(("FAN ART", "fanart"));
+        }
+        values.push(("NONE", ""));
+        s.add_option_list("IMAGE SOURCE", "", &values, "ScrapperImageSrc", true, None);
     }
 
-    #[test]
-    fn start_builds_the_searches_from_the_filter_and_systems() {
-        let fx = Fixture::new();
-        let server = TestServer::start(vec![]);
-        test_api_url::set(Some(format!("{}/api2", server.base)));
-        let systems = systems(&fx);
-        let nes = systems[0].get_root_folder();
-        test_util::child(nes, "Metroid")
-            .metadata
+    // Box source : <thumbnail> tag
+    if supports(M::Box2d) || supports(M::Box3d) {
+        let mut values = vec![("NONE", "")];
+        if supports(M::Box2d) {
+            values.push(("BOX 2D", "box-2D"));
+        }
+        if supports(M::Box3d) {
+            values.push(("BOX 3D", "box-3D"));
+        }
+        s.add_option_list("BOX SOURCE", "", &values, "ScrapperThumbSrc", true, None);
+    }
+
+    // Logo source : <marquee> tag
+    if supports(M::Marquee) || supports(M::Wheel) || supports(M::WheelHd) {
+        let mut values = vec![("NONE", "")];
+        if supports(M::Wheel) {
+            values.push(("HD WHEEL", "wheel-hd"));
+            values.push(("WHEEL", "wheel"));
+        }
+        if supports(M::Marquee) {
+            values.push(("MARQUEE", "marquee"));
+        }
+        s.add_option_list("LOGO SOURCE", "", &values, "ScrapperLogoSrc", true, None);
+    }
+
+    if supports(M::Region) {
+        s.add_option_list(
+            "PREFERED REGION",
+            "",
+            &[
+                ("AUTO", ""),
+                ("EUROPE", "eu"),
+                ("USA", "us"),
+                ("JAPAN", "jp"),
+                ("WORLD", "wor"),
+            ],
+            "ScraperRegion",
+            true,
+            None,
+        );
+    }
+
+    s.add_switch("OVERWRITE NAMES", "", "ScrapeNames", true, None);
+    s.add_switch(
+        "OVERWRITE DESCRIPTIONS",
+        "",
+        "ScrapeDescription",
+        true,
+        None,
+    );
+    s.add_switch("OVERWRITE MEDIAS", "", "ScrapeOverWrite", true, None);
+
+    s.add_group("SCRAPE FOR");
+    let switches = [
+        (M::ShortTitle, "SHORT NAME", "ScrapeShortTitle"),
+        (M::Video, "VIDEO", "ScrapeVideos"),
+        (M::FanArt, "FAN ART", "ScrapeFanart"),
+        (M::Bezel16x9, "BEZEL (16:9)", "ScrapeBezel"),
+        (M::BoxBack, "BOX BACKSIDE", "ScrapeBoxBack"),
+        (M::Map, "MAP", "ScrapeMap"),
+        (M::Manual, "MANUAL", "ScrapeManual"),
+    ];
+    for (media, title, setting) in switches {
+        if supports(media) {
+            s.add_switch(title, "", setting, true, None);
+        }
+    }
+    s.remove_last_row_if_group();
+
+    s.add_group("MANUAL SCRAPE");
+    let excluded = settings::get_string("DisabledManualScrapers");
+    let excluded: Vec<&str> = excluded.split(';').collect();
+    let scraper_list = OptionListComponent::<String>::new("INCLUDED SCRAPERS", true);
+    for engine in get_scraper_list() {
+        let included = !excluded.contains(&engine.as_str());
+        scraper_list
             .borrow_mut()
-            .set("image", "./images/metroid.png");
-        test_util::child(nes, "Zelda")
-            .metadata
-            .borrow_mut()
-            .set("image", "./images/zelda.png");
-        let cfg = test_util::keyboard();
-
-        // only missing image: nothing left in NES
-        let _gui = open();
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, A); // START
-        assert_eq!(top_msg().unwrap(), "NO GAMES FIT THAT CRITERIA.");
-        test_util::press(&cfg, A);
-        assert!(top_is::<GuiScraperStart>());
-
-        // all games: the scraper starts and this GUI closes
-        test_util::press(&cfg, UP); // back to the list, on its last row
-        test_util::press(&cfg, UP);
-        test_util::press(&cfg, UP);
-        test_util::press(&cfg, LEFT); // "All Games"
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, A);
-        assert_eq!(window::get_gui_stack_size(), 2);
-        let multi = window::peek_gui().unwrap();
-        let multi = multi.borrow();
-        let multi = multi.as_any().downcast_ref::<GuiScraperMulti>().unwrap();
-        assert_eq!(
-            multi.progress_texts(),
-            ("NES".to_owned(), "GAME 1 OF 2 - METROID.NES".to_owned())
-        );
-        test_api_url::set(None);
+            .add(&engine, engine.clone(), included);
     }
+    s.add_with_label("INCLUDED SCRAPERS", scraper_list.clone());
+    s.add_save_func(move || {
+        let names = scraper_list.borrow().get_selected_objects();
+        let exclusion = get_scraper_list()
+            .into_iter()
+            .filter(|engine| !names.contains(engine))
+            .collect::<Vec<_>>()
+            .join(";");
+        settings::set_string("DisabledManualScrapers", &exclusion);
+    });
 
-    #[test]
-    fn systems_without_platform_ask_first() {
-        let fx = Fixture::new();
-        let server = TestServer::start(vec![]);
-        test_api_url::set(Some(format!("{}/api2", server.base)));
-        systems(&fx);
-        let cfg = test_util::keyboard();
-        let gui = open();
-        gui.borrow().state.systems.borrow_mut().select_all();
-
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, A); // START
-        assert_eq!(
-            top_msg().unwrap(),
-            "WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE EVEN MORE INACCURATE THAN USUAL!\nCONTINUE ANYWAY?"
-        );
-        // NO
-        test_util::press(&cfg, RIGHT);
-        test_util::press(&cfg, A);
-        assert!(top_is::<GuiScraperStart>());
-
-        // YES
-        test_util::press(&cfg, A);
-        test_util::press(&cfg, A);
-        assert!(top_is::<GuiScraperMulti>());
-        assert_eq!(window::get_gui_stack_size(), 2);
-        test_api_url::set(None);
-    }
+    s.add_group("SCREENSCRAPER");
+    s.add_input_text_config_row("USERNAME", "ScreenScraperUser", false, true, None);
+    s.add_input_text_config_row("PASSWORD", "ScreenScraperPass", true, true, None);
 }
+
+#[cfg(test)]
+mod tests;
