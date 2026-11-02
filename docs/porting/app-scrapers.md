@@ -19,6 +19,7 @@ sources:
   - { id: core-utils, resource: /porting/core-utils.md, title: Core utilities porting notes }
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: engines, resource: /porting/batocera-scraper-engines.md, title: "Batocera scraper engines" }
   - { id: bat-scraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/Scraper.cpp, title: "Batocera Scraper.cpp" }
   - { id: bat-screenscraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera ScreenScraper.cpp" }
   - { id: bat-gamesdb, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/GamesDBJSONScraper.cpp, title: "Batocera GamesDBJSONScraper.cpp" }
@@ -166,11 +167,12 @@ Batocera's behavior by default and no switch back to ES's[^decisions].
 
 | Item | Behavior |
 |---|---|
-| S1 engine registry | `scraper::SCRAPERS`[^bat-scraper]: ScreenScraper and TheGamesDB (Batocera's order), each a `Scraper` with its media, platforms and thread count. Batocera's other engines (ArcadeDB, HfsDB, IGDB) are separate items; adding one is one entry of the array |
+| S1 engine registry | `scraper::scrapers()`[^bat-scraper]: ScreenScraper and TheGamesDB, then the [engines](/porting/batocera-scraper-engines.md)[^engines] of `scraper_engine::engines()` (HfsDB, IGDB, ArcadeDB) whose `is_available()` holds, each a `Scraper` with its media, platform check and thread count (`max_threads`). ScreenScraper and TheGamesDB search from a `ScraperQuery` (any thread); the other engines from the game itself (`ScraperGenerate::Params`, UI thread) |
 | S2 media capabilities | `Scraper::is_media_supported` drives the SCRAPER menu rows and the "missing media" filters (`wanted_media`) |
 | S3 first platform with results | `ScraperSearchHandle::update` drops the requests left once one gave results. MiSTerStation: a request starts when it reaches the front of the queue (ES and Batocera start them all at once), so the dropped ones are never sent: fewer requests against the ScreenScraper quota |
 | S4 rate limiting | HTTP 429: retried after 15 s, 5 tries; with `Retry-After`, once after that delay (an HTTP date counts too); 404 is no result. The wait is a deadline checked when the request is updated: never a sleep on the UI thread (a background worker sleeps until the deadline). Other HTTP errors fail the search with the server's text and its status (`error_code`) |
-| S5 (part) account | `ScreenScraperUser` / `ScreenScraperPass` (typed in the SCRAPER menu) sent as `ssid` / `sspassword`; ES's developer credentials kept; `<maxthreads>` of `ssuserInfos.php` gives the background scraper's thread count |
+| S5 (part) account | `ScreenScraperUser` / `ScreenScraperPass` (typed in the SCRAPER menu) sent as `ssid` / `sspassword` (`screen_scraper_extensions`); ES's developer credentials kept; `<maxthreads>` of `ssuserInfos.php` (`ThreadCountRequest`, non-blocking, waited for by the first worker) gives the background scraper's thread count; anonymous: one, without asking |
+| S6-S9 (wiring) | ScreenScraper uses `screen_scraper_extensions`: `api.screenscraper.fr`, `jeuRecherche.php` for typed names, `RegionLanguage` (ROM tags, UI language), `apply_game_metadata`, `media_languages` + `find_media` + `ensure_url`. Its `generate_requests` reads the game's `FileData` (UI thread): the scraper core builds the same URLs from a `ScraperQuery` so that workers can search |
 | S10 media fallbacks | Batocera's rip lists[^bat-screenscraper] (screenshot then title screen, mix v1/v2, 2D then 3D box, wheel then HD wheel, steel, carbon, marquee, normalized video then video...), region order language, region, world, US, Europe, Japan, ScreenScraper, custom, none; PREFERED REGION (`ScraperRegion`) first for media; `#screenscraperserveur#` replaced |
 | S11 TheGamesDB media | screenshot, title screen, clear logo, fan art (large), back box from `/v1/Games/Images`, only when a setting asks for one of them[^bat-gamesdb]. Lean: one request for all the games of the answer (`games_id=1,2,3`; Batocera one per game). Rating `-1` (kept); a result without description nor media is dropped |
 | S15 location | `<system folder>/images/<rom>-<suffix>.<ext>` (`image`, `thumb`, `marquee`, `fanart`, `titleshot`, `map`, `bezel`, `cartridge`, `box`, `boxback`, `wheel`), `videos/`, `manuals/`, `magazines/`; the scanner skips these folders (D30); `gamelist.xml` stores them as `./images/...` as ES does for local art |
@@ -193,7 +195,6 @@ Batocera's behavior by default and no switch back to ES's[^decisions].
 | `importScrappedMetadata` copies `bezel` and `magazine` even when the result has none, clearing the user's | every path key is kept when the result has none |
 | A media URL's extension is taken from the whole URL (query included) | from its path |
 | TheGamesDB box from the `thumb` size | the `large` size (ES's) |
-| The ScreenScraper name, date, genre and language rules (S7, S9) | ES's (US, English): other items |
 | Cookie jar, FastScrap (S33), pad-to-key (S34) | not taken |
 
 ## Background scraping (S26)
@@ -207,6 +208,11 @@ other errors skip the game. A game without result gets its scrape date
 only. `menu_stubs::scraper_is_running` / `stop_scraper` answer the menus
 that are disabled while it runs (UPDATE GAMELISTS, collections).
 
+* Engines searching from the game itself (HfsDB, IGDB, ArcadeDB, one
+  game at a time as their `max_threads` say) run on the UI thread: each
+  step polls the game's search or media and posts itself again, so the
+  main loop runs while such a run lasts (no thread; Batocera's
+  coordinator thread polls).
 * Threads: none until a run; then as many workers as the account's
   `<maxthreads>` (one anonymous or with TheGamesDB), at most 8. Each worker
   blocks on its requests (`ScraperSearchHandle::wait`,
@@ -241,7 +247,7 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
   filter in memory, the media filter on its worker after one `readdir`
   per media folder. "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?" while a
   run goes.
-* Manual search (`ScraperSearchComponent`[^bat-search]): every included engine knowing
+* Manual search (`ScraperSearchComponent`[^bat-search]): every included (listed) engine knowing
   the system searches at once; results listed as each answers, grouped
   under the engine's name when the menu theme shows groups, A refused
   until all answered; BACK while several search keeps what was found; a
@@ -339,6 +345,7 @@ ES's TheGamesDB API key and ScreenScraper developer credentials (identifying as 
 [^core-utils]: Core utilities porting notes
 [^features]: Inventory of Batocera EmulationStation features
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^engines]: Batocera scraper engines
 [^bat-scraper]: Batocera Scraper.cpp
 [^bat-screenscraper]: Batocera ScreenScraper.cpp
 [^bat-gamesdb]: Batocera GamesDBJSONScraper.cpp
