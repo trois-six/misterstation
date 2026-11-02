@@ -114,7 +114,9 @@ pub fn scraper_settings_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
 
 /// SOUND SETTINGS: music volume, frontend music, song titles... after
 /// ES's rows (music, wave 3d).
-pub fn sound_settings_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+pub fn sound_settings_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
+    super::gui_favorite_music_selector::add_sound_settings_rows(s, flags);
+}
 
 /// UI SETTINGS: clock, battery, overlays (overlays, wave 3e).
 pub fn ui_display_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
@@ -157,7 +159,9 @@ pub fn save_states_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
 /// QUICK ACCESS: SKIP TO THE NEXT SONG and the favorite playlist entries
 /// while a song plays (music, wave 3d). `close` closes the quick access
 /// menu; Batocera reopens it after a song change.
-pub fn quick_access_music_rows(_s: &mut GuiSettings, _close: Rc<dyn Fn()>) {}
+pub fn quick_access_music_rows(s: &mut GuiSettings, close: Rc<dyn Fn()>) {
+    super::gui_favorite_music_selector::add_quick_access_rows(s, close);
+}
 
 /// QUICK ACCESS: VIEW USER MANUAL (media viewers, wave 3i), shown when the
 /// manual exists.

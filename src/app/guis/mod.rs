@@ -3,6 +3,7 @@
 pub mod gui_collection_systems_options;
 pub mod gui_emulator_settings;
 pub mod gui_fast_select;
+pub mod gui_favorite_music_selector;
 pub mod gui_file_browser;
 pub mod gui_game_options;
 pub mod gui_game_scraper;
