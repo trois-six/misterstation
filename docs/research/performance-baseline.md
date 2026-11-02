@@ -173,7 +173,12 @@ An optimization proves itself with `diff`: per scenario the start-up
 time, RSS and heap peaks, and per phase CPU %, CPU per frame,
 allocations and bytes per frame, pixels drawn and presented, read calls,
 callgrind `Ir` and `Ir` per frame, strace counts and heaptrack totals,
-before and after. Screenshots of every step sit next to the numbers;
+before and after, for the scenarios both labels ran. Wall-clock figures
+are noisy (the first frame of a cold start varies by 30 % or more from
+run to run, CPU percentages by a few points): prove a gain with the
+counts (callgrind `Ir`, allocations, pixels, syscalls, which move by a
+few percent at most) and repeat the timing runs. Screenshots of every
+step sit next to the numbers;
 `scripts/compare-screens.sh` and the reference tests stay the
 correctness net.
 

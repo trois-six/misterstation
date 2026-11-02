@@ -1246,10 +1246,11 @@ def table(heads, rows):
     return out
 
 
-DIFF_KEYS = ["first_frame_ms", "rss_hwm_kb", "peak_heap_kb", "tex_vram_kb"]
-DIFF_PHASE_KEYS = ["cpu_pct", "thread_cpu_us_per_frame", "allocs_per_frame",
-                   "alloc_bytes_per_frame", "drawn_px_per_frame", "presented_px_per_frame",
-                   "rchar", "syscr"]
+DIFF_KEYS = ["first_frame_ms", "cpu_ms_to_first_frame", "allocs_to_first_frame", "rss_hwm_kb",
+             "peak_heap_kb", "tex_vram_kb", "texel_kb"]
+DIFF_PHASE_KEYS = ["cpu_pct", "fps", "thread_cpu_us_per_frame", "render_us_per_presented_frame",
+                   "allocs_per_frame", "alloc_bytes_per_frame", "drawn_px_per_frame",
+                   "presented_px_per_frame", "frames_presenting", "rchar", "syscr"]
 
 
 def diff(before, after, app):
@@ -1266,8 +1267,9 @@ def diff(before, after, app):
             ch = f"{100 * (y - x) / x:+.1f}%"
         out.append(f"| {sc} | {name} | {fmt(x)} | {fmt(y)} | {ch} |")
 
-    for sc in sorted(set(a) | set(b)):
-        sa, sb = a.get(sc, {}).get(app, {}), b.get(sc, {}).get(app, {})
+    # the scenarios both labels ran for this program
+    for sc in sorted(x for x in set(a) & set(b) if app in a[x] and app in b[x]):
+        sa, sb = a[sc][app], b[sc][app]
         for k in DIFF_KEYS:
             row(sc, k, sa.get("stats", {}).get(k), sb.get("stats", {}).get(k))
         pa, pb = sa.get("stats", {}).get("phases", {}), sb.get("stats", {}).get("phases", {})
