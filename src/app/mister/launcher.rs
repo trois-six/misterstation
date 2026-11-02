@@ -350,8 +350,17 @@ impl Launcher {
         rom: &Path,
         choice: &GameChoice,
     ) -> Result<LaunchOutcome> {
+        // a save state chosen for this game (Batocera's save-state picker)
+        let state_load = take_state_load(rom);
         let target = self.prepare_with(spec, rom, choice)?;
-        self.launch_target(&target)
+        let outcome = self.launch_target(&target)?;
+        if let Some(load) = state_load {
+            let LaunchOutcome::Started { core, .. } = &outcome;
+            if let Err(e) = send_state_load(core, load.slot) {
+                log::error!("MiSTer: loading save state {} failed: {e}", load.slot);
+            }
+        }
+        Ok(outcome)
     }
 
     /// `load_core` of a prepared target (an MGL, `.mra` or `.rbf`), then
@@ -533,6 +542,186 @@ pub fn launch_startup_game(target: &Path) -> Result<()> {
 /// [`Launcher::wait_until_menu`] with the default settings, no timeout.
 pub fn wait_until_menu() -> Result<WaitResult> {
     Launcher::default().wait_until_menu(None)
+}
+
+// ---------------------------------------------------------------------------
+// Save states: loading a slot at launch (Batocera's save-state picker, K3)
+//
+// MGL cannot ask a core to load a save state. Main_MiSTer maps the game's
+// `savestates/<core>/<rom>_<n>.ss` files into the core's memory when the
+// game loads (`process_ss`); the cores that support save states then load
+// slot n on a keyboard shortcut (F1 to F4 on the console cores, Alt+F1 to
+// F4 saving). So once the core runs, MiSTerStation types the shortcut on
+// a virtual keyboard of its own.
+//
+// TO VERIFY ON THE DEVICE, core by core: the shortcut, the delay after the
+// core start (the MGL's own delay, then the game's loading), and that Main
+// forwards the key to the core while its OSD is closed. Cores missing from
+// [`STATE_LOAD_KEYS`] start the game without loading the state.
+
+/// Linux key codes (`linux/input-event-codes.h`) of the shortcuts.
+pub mod state_keys {
+    pub const F1: u16 = 59;
+    pub const F2: u16 = 60;
+    pub const F3: u16 = 61;
+    pub const F4: u16 = 62;
+}
+
+/// How a core loads its save-state slots from the keyboard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StateLoadKeys {
+    /// The core name, as Main writes it to `/tmp/CORENAME` (compared
+    /// without case).
+    pub core: &'static str,
+    /// The key loading slot 1 to 4.
+    pub keys: [u16; 4],
+    /// How long after the core start the key is sent: the MGL delay, the
+    /// game's loading and the core's reset.
+    pub after_start: Duration,
+}
+
+/// The load-state shortcut of the console cores (F1 to F4, the
+/// convention of the MiSTer cores with save states). To verify on the
+/// device, core by core.
+const F_KEYS: [u16; 4] = [
+    state_keys::F1,
+    state_keys::F2,
+    state_keys::F3,
+    state_keys::F4,
+];
+
+/// The cores whose save states can be loaded at launch (to verify on the
+/// device).
+pub const STATE_LOAD_KEYS: &[StateLoadKeys] = &[
+    StateLoadKeys {
+        core: "NES",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(4),
+    },
+    StateLoadKeys {
+        core: "SNES",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(4),
+    },
+    StateLoadKeys {
+        core: "SMS",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(4),
+    },
+    StateLoadKeys {
+        core: "MegaDrive",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(4),
+    },
+    StateLoadKeys {
+        core: "Genesis",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(4),
+    },
+    StateLoadKeys {
+        core: "TGFX16",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(4),
+    },
+    StateLoadKeys {
+        core: "GAMEBOY",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(4),
+    },
+    StateLoadKeys {
+        core: "GBA",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(4),
+    },
+    StateLoadKeys {
+        core: "MegaCD",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(10),
+    },
+    StateLoadKeys {
+        core: "S32X",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(4),
+    },
+    StateLoadKeys {
+        core: "PSX",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(10),
+    },
+    StateLoadKeys {
+        core: "N64",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(6),
+    },
+    StateLoadKeys {
+        core: "Saturn",
+        keys: F_KEYS,
+        after_start: Duration::from_secs(10),
+    },
+];
+
+/// The load-state shortcut of `core`, when known.
+pub fn state_load_keys(core: &str) -> Option<&'static StateLoadKeys> {
+    STATE_LOAD_KEYS
+        .iter()
+        .find(|k| k.core.eq_ignore_ascii_case(core.trim()))
+}
+
+/// A save state to load once the game's core runs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StateLoad {
+    /// The game it was chosen for.
+    pub rom: PathBuf,
+    /// Main's slot (1 to 4).
+    pub slot: u32,
+}
+
+thread_local! {
+    /// The state chosen for the next launch.
+    static PENDING_STATE_LOAD: std::cell::RefCell<Option<StateLoad>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Sets (or clears) the save state the next launch of `load.rom` loads.
+pub fn set_pending_state_load(load: Option<StateLoad>) {
+    PENDING_STATE_LOAD.with(|p| *p.borrow_mut() = load);
+}
+
+/// The save state chosen for `rom`; any other pending one is dropped (its
+/// launch did not happen).
+fn take_state_load(rom: &Path) -> Option<StateLoad> {
+    PENDING_STATE_LOAD
+        .with(|p| p.borrow_mut().take())
+        .filter(|l| l.rom == rom)
+}
+
+/// Types the load-state shortcut of `slot` on a virtual keyboard once
+/// `core` had the time to load its game. Main opens the new device when
+/// it appears (it watches `/dev/input`); the keyboard is destroyed after
+/// the key. Nothing is done for a core without a known shortcut.
+fn send_state_load(core: &str, slot: u32) -> Result<()> {
+    let Some(keys) = state_load_keys(core) else {
+        log::warn!("MiSTer: no load-state shortcut known for core \"{core}\"");
+        return Ok(());
+    };
+    let Some(&key) = usize::try_from(slot)
+        .ok()
+        .and_then(|s| s.checked_sub(1))
+        .and_then(|i| keys.keys.get(i))
+    else {
+        return Ok(());
+    };
+    let start = Instant::now();
+    let kbd = super::framebuffer::VirtualKeyboard::create("MiSTerStation save states")?;
+    // Main opens the new keyboard after its device scan
+    while !kbd.opened_by_main() && start.elapsed() < keys.after_start {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    if let Some(rest) = keys.after_start.checked_sub(start.elapsed()) {
+        std::thread::sleep(rest);
+    }
+    log::info!("MiSTer: loading save state {slot} of core \"{core}\"");
+    kbd.tap(key, Duration::from_millis(150))
 }
 
 #[cfg(test)]
@@ -874,5 +1063,34 @@ mod tests {
                 .read(&mut buf)
                 .is_err_and(|e| e.kind() == std::io::ErrorKind::WouldBlock)
         );
+    }
+
+    #[test]
+    fn state_load_keys_by_core_name() {
+        let snes = state_load_keys("snes\n").expect("SNES");
+        assert_eq!(snes.core, "SNES");
+        assert_eq!(snes.keys[0], state_keys::F1);
+        assert_eq!(snes.keys[3], state_keys::F4);
+        assert!(state_load_keys("ao486").is_none());
+        // nothing is sent for an unknown core or slot
+        assert!(send_state_load("ao486", 1).is_ok());
+        assert!(send_state_load("SNES", 0).is_ok());
+        assert!(send_state_load("SNES", 5).is_ok());
+    }
+
+    #[test]
+    fn pending_state_load_is_for_its_game_only() {
+        let load = StateLoad {
+            rom: PathBuf::from("/g/a.sfc"),
+            slot: 2,
+        };
+        set_pending_state_load(Some(load.clone()));
+        assert_eq!(take_state_load(Path::new("/g/a.sfc")), Some(load.clone()));
+        // taken once
+        assert_eq!(take_state_load(Path::new("/g/a.sfc")), None);
+        // another game's launch drops it
+        set_pending_state_load(Some(load));
+        assert_eq!(take_state_load(Path::new("/g/b.sfc")), None);
+        assert_eq!(take_state_load(Path::new("/g/a.sfc")), None);
     }
 }
