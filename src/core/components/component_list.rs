@@ -531,7 +531,7 @@ impl ComponentList {
             .data
             .elements
             .iter()
-            .filter_map(|e| e.component.borrow().speech_text())
+            .filter_map(|e| e.component.try_borrow().ok()?.speech_text())
             .collect();
         // Batocera bug fixed: a mirrored (right-to-left) row was said value
         // first
