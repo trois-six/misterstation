@@ -1853,10 +1853,9 @@ impl Parser {
 
 /// `strlength` of the C string at `start`.
 fn c_strlen(b: &[u8], start: usize) -> usize {
-    b[start..]
-        .iter()
-        .position(|&c| c == 0)
-        .unwrap_or(b.len() - start)
+    // `from_bytes_until_nul` searches a word at a time (`memchr`)
+    std::ffi::CStr::from_bytes_until_nul(&b[start..])
+        .map_or(b.len() - start, |s| s.to_bytes().len())
 }
 
 /// `xml_parser::parse`: parses `buffer` (its whole length is pugixml's
