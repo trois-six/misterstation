@@ -324,10 +324,12 @@ pub fn open_with(title: &str, backend: Arc<dyn UpdatesBackend>) {
         }
     });
     let load = backend.clone();
+    // the main menu's UPDATES & DOWNLOADS also offers the downloads
+    let downloads = title == "UPDATES & DOWNLOADS";
     let screen = Loaded::open(
         title,
         move || load.overview(),
-        move |s, overview, screen| build(s, &backend, overview, screen),
+        move |s, overview, screen| build(s, &backend, overview, screen, downloads),
     );
     with_state(|s| s.screen = Some(screen));
 }
@@ -346,10 +348,15 @@ fn build(
     backend: &Arc<dyn UpdatesBackend>,
     overview: Overview,
     screen: &Loaded<Overview>,
+    downloads: bool,
 ) {
     let running = running();
     let check = with_state(|s| s.check.clone()).flatten();
 
+    // Batocera: DOWNLOADS (THEMES) first
+    if downloads {
+        crate::app::guis::gui_theme_installer::add_downloads_rows(s);
+    }
     s.add_group("MISTER UPDATES");
     system_screen::add_info(s, "LINUX VERSION", "", &overview.linux_version);
     if overview.reboot_pending {
