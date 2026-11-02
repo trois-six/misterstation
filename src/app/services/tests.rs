@@ -1,0 +1,147 @@
+use super::*;
+
+use crate::app::guis::gui_settings::{self, GuiSettings};
+use crate::app::guis::menu_stubs::{self, MenuFlags};
+use crate::app::guis::test_util::{self, Fixture};
+
+fn clear_keys() {
+    for key in [WEB_API, PUBLIC_WEB_ACCESS, WEB_API_DESTRUCTIVE] {
+        settings::set_bool_unless_default(key, false, false);
+    }
+    settings::set_string_unless_default(WEB_API_TOKEN, "", "");
+}
+
+#[test]
+fn configuration_from_the_settings() {
+    let _fx = Fixture::new();
+    clear_keys();
+    assert_eq!(ApiConfig::from_settings(), None);
+
+    settings::set_bool(WEB_API, true);
+    let local = ApiConfig::from_settings().unwrap();
+    assert_eq!(local, ApiConfig::default());
+    assert_eq!(
+        local.bind_address(PORT),
+        (std::net::Ipv4Addr::LOCALHOST, PORT)
+    );
+
+    // public access needs a token
+    settings::set_bool(PUBLIC_WEB_ACCESS, true);
+    assert!(!ApiConfig::from_settings().unwrap().public);
+    settings::set_string(WEB_API_TOKEN, " secret ");
+    settings::set_bool(WEB_API_DESTRUCTIVE, true);
+    let public = ApiConfig::from_settings().unwrap();
+    assert_eq!(
+        public,
+        ApiConfig {
+            public: true,
+            token: "secret".to_owned(),
+            destructive: true,
+        }
+    );
+    assert_eq!(public.bind_address(9), (std::net::Ipv4Addr::UNSPECIFIED, 9));
+    clear_keys();
+}
+
+#[test]
+fn off_by_default_and_free() {
+    let _fx = Fixture::new();
+    clear_keys();
+    start();
+    assert!(!is_running());
+    apply_settings();
+    assert!(!is_running());
+    // the running-game hooks record nothing while the API is off
+    let fx = Fixture::new();
+    let nes = fx.system("nes", &[], &["Zelda.nes"]);
+    let zelda = test_util::child(nes.get_root_folder(), "Zelda");
+    on_game_start(&zelda);
+    assert!(!game_running());
+    assert_eq!(running_game_json(), None);
+    on_game_end();
+}
+
+#[test]
+fn settings_start_and_stop_the_server() {
+    let _fx = Fixture::new();
+    clear_keys();
+    settings::set_bool(WEB_API, true);
+    apply_settings();
+    assert!(is_running());
+    let addr = SERVER.with_borrow(|s| s.as_ref().unwrap().0.local_addr());
+    assert!(addr.ip().is_loopback());
+
+    // unchanged: the same server
+    apply_settings();
+    assert_eq!(
+        SERVER.with_borrow(|s| s.as_ref().unwrap().0.local_addr()),
+        addr
+    );
+
+    settings::set_bool(WEB_API_DESTRUCTIVE, true);
+    apply_settings();
+    assert!(SERVER.with_borrow(|s| s.as_ref().unwrap().1.destructive));
+
+    settings::set_bool(WEB_API, false);
+    apply_settings();
+    assert!(!is_running());
+    assert!(
+        std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(200)).is_err()
+    );
+    clear_keys();
+}
+
+#[test]
+fn menu_rows() {
+    let _fx = Fixture::new();
+    clear_keys();
+    let mut s = GuiSettings::new("OTHER SETTINGS");
+    let flags = std::rc::Rc::new(MenuFlags::default());
+    menu_stubs::web_api_rows(&mut s, &flags);
+    assert_eq!(gui_settings::test_util::labels(s.menu()).len(), 4);
+    let mut s = GuiSettings::new("OTHER SETTINGS");
+    let sw = menu::add_rows(&mut s);
+    // the switch rows have a description: the helper shows them empty
+    assert_eq!(
+        gui_settings::test_util::labels(s.menu()),
+        ["", "", "WEB API TOKEN", ""]
+    );
+    assert!(sw.iter().all(|c| !c.borrow().get_state()));
+
+    // closing unchanged writes nothing and starts nothing
+    s.save();
+    assert!(!is_running());
+    // not written: the key is still unset
+    assert!(settings::get_bool_or(WEB_API, true));
+
+    // public access turned on without a token: one is made up, and shown
+    sw[0].borrow_mut().set_state(true);
+    sw[1].borrow_mut().set_state(true);
+    s.save();
+    let token = settings::get_string_or(WEB_API_TOKEN, "");
+    assert_eq!(token.len(), 19, "{token}");
+    assert!(is_running());
+    let config = SERVER.with_borrow(|s| s.as_ref().unwrap().1.clone());
+    assert!(config.public && config.token == token);
+    crate::core::window::flush_deferred();
+    assert!(crate::core::window::peek_gui().is_some());
+    test_util::clear_stack();
+
+    sw[0].borrow_mut().set_state(false);
+    s.save();
+    assert!(!is_running());
+    clear_keys();
+}
+
+#[test]
+fn tokens() {
+    let a = menu::new_token();
+    let b = menu::new_token();
+    assert_ne!(a, b);
+    assert_eq!(a.split('-').count(), 4);
+    assert!(
+        a.chars()
+            .all(|c| c == '-' || (c.is_ascii_alphanumeric() && !"lo01".contains(c)))
+    );
+    assert!(!menu::host_name().is_empty());
+}

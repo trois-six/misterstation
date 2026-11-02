@@ -213,7 +213,9 @@ pub fn input_options_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
 /// OTHER SETTINGS, tools: ENABLE PUBLIC WEB API ACCESS (web API, wave
 /// 3k). Batocera's change needs a reboot (`flags.reboot` and
 /// `flags.exit_reboot`).
-pub fn web_api_rows(_s: &mut GuiSettings, _flags: &MenuFlagsRef) {}
+pub fn web_api_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
+    crate::app::services::menu::add_settings_rows(s, flags);
+}
 
 /// OTHER SETTINGS, tools: FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS
 /// (hasher run, RetroAchievements, wave 3j).

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiSTerStation web services</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="main.css">
+</head>
+<body>
+<!-- The routes this page calls are listed in src/app/services/http_api.rs. -->
+<header><img src="favicon.png" alt=""><span>MiSTerStation web services</span></header>
+<nav>
+  <button type="button" data-get="/reloadgames">Reload games</button>
+  <button type="button" data-get="/quit">Exit</button>
+  <button type="button" data-get="/emukill">Stop the running game</button>
+  <span id="status"></span>
+</nav>
+<main>
+  <div id="systems"></div>
+  <div id="games"></div>
+</main>
+<script>
+"use strict";
+
+// Every text comes from the library: it is put in the page as text,
+// never as HTML.
+function el(tag, cls, text) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function status(text) {
+  document.getElementById("status").textContent = text;
+}
+
+function call(method, url, body, done) {
+  var xhr = new XMLHttpRequest();
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4) return;
+    if (xhr.status >= 400 || xhr.status === 0) {
+      status(xhr.status ? xhr.responseText.replace(/<[^>]*>/g, "") : "MiSTerStation does not answer");
+    } else {
+      status("");
+      if (done) done(xhr);
+    }
+  };
+  xhr.open(method, url);
+  if (body !== undefined) xhr.setRequestHeader("Content-Type", "text/plain");
+  xhr.send(body);
+}
+
+function showGames(games) {
+  var list = document.getElementById("games");
+  list.textContent = "";
+  games.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  games.forEach(function (game) {
+    var row = el("div", "game");
+    var thumb = el("div", "thumb");
+    if (game.image) {
+      var img = el("img");
+      img.loading = "lazy";
+      img.alt = "";
+      img.src = game.image;
+      thumb.appendChild(img);
+    }
+    row.appendChild(thumb);
+    var info = el("div", "info");
+    info.appendChild(el("div", "", game.name));
+    if (game.desc) info.appendChild(el("div", "desc", game.desc));
+    row.appendChild(info);
+    var play = el("button", "play", "Play");
+    play.type = "button";
+    play.onclick = function () { call("POST", "/launch", game.path); };
+    row.appendChild(play);
+    list.appendChild(row);
+  });
+}
+
+function loadGames(name) {
+  status("Loading...");
+  call("GET", "/systems/" + encodeURIComponent(name) + "/games", undefined, function (xhr) {
+    showGames(JSON.parse(xhr.responseText));
+  });
+}
+
+function showSystems(systems) {
+  var list = document.getElementById("systems");
+  list.textContent = "";
+  systems.forEach(function (system) {
+    if (system.visible !== "true") return;
+    var button = el("button", "system");
+    button.type = "button";
+    if (system.logo) {
+      var img = el("img");
+      img.alt = system.fullname;
+      img.src = system.logo;
+      button.appendChild(img);
+    } else {
+      button.textContent = system.fullname;
+    }
+    button.onclick = function () { loadGames(system.name); };
+    list.appendChild(button);
+  });
+}
+
+Array.prototype.forEach.call(document.querySelectorAll("nav button"), function (b) {
+  b.onclick = function () { call("GET", b.getAttribute("data-get")); };
+});
+
+call("GET", "/systems", undefined, function (xhr) {
+  showSystems(JSON.parse(xhr.responseText));
+});
+</script>
+</body>
+</html>

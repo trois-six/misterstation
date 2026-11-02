@@ -1,0 +1,690 @@
+use super::*;
+
+use std::net::SocketAddr;
+
+use crate::app::guis::test_util::{self, Fixture};
+use crate::app::scrapers::rapid_json::Document;
+use crate::app::services::http_server::{self, ClientResponse};
+use crate::app::system_data::SystemDataRef;
+use crate::core::{platform, window};
+
+/// The fakes of `ext`: calls logged in the shared GUI test log.
+pub(super) mod ext {
+    use crate::app::file_data::{FileChangeType, FileDataRef};
+    use crate::app::guis::test_util::ext::log;
+
+    pub fn launch(game: &FileDataRef) {
+        log(format!("launch {}", game.get_name()));
+    }
+    pub fn on_file_changed(file: &FileDataRef, change: FileChangeType) {
+        log(format!("changed {} {change:?}", file.get_name()));
+    }
+    pub fn refresh_collection_systems(file: &FileDataRef) {
+        log(format!("refresh {}", file.get_name()));
+    }
+    pub fn update_game_lists() {
+        log("update game lists".to_owned());
+    }
+    pub fn delete_game(file: &FileDataRef) {
+        log(format!("delete {}", file.get_name()));
+    }
+}
+
+fn request_with(remote: &str, headers: &[(&str, &str)], query: &str) -> Request {
+    let mut req = http_server::parse_head(
+        format!(
+            "GET /systems?{query} HTTP/1.1\r\n{}\r\n",
+            headers
+                .iter()
+                .map(|(n, v)| format!("{n}: {v}\r\n"))
+                .collect::<String>()
+        )
+        .as_bytes(),
+    )
+    .unwrap();
+    req.remote = Some(remote.parse().unwrap());
+    req
+}
+
+#[test]
+fn access_rules() {
+    let local = ApiConfig::default();
+    let public = ApiConfig {
+        public: true,
+        token: "abcd-efgh".to_owned(),
+        destructive: false,
+    };
+    let lan = "192.168.1.20:4000";
+
+    assert_eq!(
+        authorize(&request_with("127.0.0.1:1", &[], ""), &local),
+        Access::Local
+    );
+    assert_eq!(
+        authorize(&request_with("127.0.0.1:1", &[], ""), &public),
+        Access::Local
+    );
+    assert_eq!(
+        authorize(&request_with(lan, &[], ""), &local),
+        Access::Denied(403, "403 - Forbidden")
+    );
+    // public access without a token stays closed
+    let no_token = ApiConfig {
+        token: String::new(),
+        ..public.clone()
+    };
+    assert!(matches!(
+        authorize(&request_with(lan, &[], ""), &no_token),
+        Access::Denied(403, _)
+    ));
+    assert!(matches!(
+        authorize(&request_with(lan, &[], ""), &public),
+        Access::Denied(401, _)
+    ));
+    assert_eq!(
+        authorize(
+            &request_with(lan, &[("Authorization", "Bearer abcd-efgh")], ""),
+            &public
+        ),
+        Access::Token
+    );
+    assert!(matches!(
+        authorize(
+            &request_with(lan, &[("Authorization", "Bearer abcd-efgX")], ""),
+            &public
+        ),
+        Access::Denied(401, _)
+    ));
+    assert_eq!(
+        authorize(
+            &request_with(lan, &[("Cookie", "a=b; esapitoken=abcd-efgh")], ""),
+            &public
+        ),
+        Access::Token
+    );
+    assert_eq!(
+        authorize(&request_with(lan, &[], "token=abcd-efgh"), &public),
+        Access::QueryToken
+    );
+    assert!(matches!(
+        authorize(&request_with(lan, &[], "token=abcd"), &public),
+        Access::Denied(401, _)
+    ));
+}
+
+#[test]
+fn origins_and_hosts() {
+    let req = |h: &[(&str, &str)]| request_with("127.0.0.1:1", h, "");
+    assert!(!is_cross_origin(&req(&[("Host", "localhost:1234")])));
+    assert!(!is_cross_origin(&req(&[
+        ("Host", "mister:1234"),
+        ("Origin", "http://mister:1234")
+    ])));
+    assert!(is_cross_origin(&req(&[
+        ("Host", "localhost:1234"),
+        ("Origin", "http://evil.example")
+    ])));
+    assert!(is_cross_origin(&req(&[
+        ("Host", "localhost:1234"),
+        ("Origin", "null")
+    ])));
+
+    for (host, local) in [
+        (None, true),
+        (Some("localhost:1234"), true),
+        (Some("LOCALHOST"), true),
+        (Some("127.0.0.1:1234"), true),
+        (Some("[::1]:1234"), true),
+        (Some("evil.example:1234"), false),
+        (Some("192.168.1.2:1234"), false),
+    ] {
+        assert_eq!(is_local_host(host), local, "{host:?}");
+    }
+}
+
+#[test]
+fn small_helpers() {
+    assert_eq!(mime_type("a/b.PNG"), "image/png");
+    assert_eq!(mime_type("x.jpg"), "image/jpeg");
+    assert_eq!(mime_type("x.mp4"), "video/mp4");
+    assert_eq!(mime_type("x"), "text/plain");
+
+    assert!(is_safe_relative("services/index.html"));
+    for bad in ["", "../x", "a/../b", "a//b", "./a", "a\\b", "a/"] {
+        assert!(!is_safe_relative(bad), "{bad}");
+    }
+
+    let id = file_id("/roms/nes/Zelda.nes");
+    assert_eq!(id.len(), 32);
+    assert_eq!(
+        parse_id(&id).unwrap(),
+        md5::compute("/roms/nes/Zelda.nes").0
+    );
+    assert_eq!(parse_id("zz"), None);
+    assert_eq!(parse_id(&"g".repeat(32)), None);
+
+    use ui_side::{media_accepts, media_extension};
+    assert_eq!(media_extension("image/jpeg").as_deref(), Some(".jpg"));
+    assert_eq!(
+        media_extension("image/png; charset=x").as_deref(),
+        Some(".png")
+    );
+    assert_eq!(media_extension("image/svg+xml").as_deref(), Some(".svg"));
+    assert_eq!(media_extension("video/quicktime").as_deref(), Some(".mov"));
+    assert_eq!(media_extension("application/pdf").as_deref(), Some(".pdf"));
+    assert_eq!(media_extension("text/plain"), None);
+    assert!(media_accepts("image", ".png"));
+    assert!(!media_accepts("image", ".pdf"));
+    assert!(media_accepts("video", ".mkv"));
+    assert!(!media_accepts("video", ".mov"));
+    assert!(media_accepts("manual", ".cbz"));
+    assert!(media_accepts("map", ".pdf"));
+}
+
+// Through the server ----------------------------------------------------------------
+
+struct Api {
+    fx: Fixture,
+    nes: SystemDataRef,
+    addr: SocketAddr,
+}
+
+impl Api {
+    fn start(config: ApiConfig) -> Self {
+        let fx = Fixture::new();
+        let nes = fx.system("nes", &[], &["Zelda.nes", "Contra.nes", "sub/Metroid.nes"]);
+        crate::app::system_data::with_system_vector(|v| v.push(nes.clone()));
+        let addr = crate::app::services::start_with(config, 0).unwrap();
+        Self { fx, nes, addr }
+    }
+
+    fn path(&self, name: &str) -> String {
+        format!("{}/nes/{name}", self.fx.roms)
+    }
+
+    fn id(&self, name: &str) -> String {
+        file_id(&self.path(name))
+    }
+
+    /// Runs `client` on another thread while this one plays the UI thread.
+    fn run<T: Send + 'static>(&self, client: impl FnOnce(SocketAddr) -> T + Send + 'static) -> T {
+        let addr = self.addr;
+        let handle = std::thread::spawn(move || client(addr));
+        while !handle.is_finished() {
+            pump();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        pump();
+        handle.join().unwrap()
+    }
+
+    fn send(&self, method: &str, target: &str, headers: &[&str], body: &[u8]) -> ClientResponse {
+        let (method, target) = (method.to_owned(), target.to_owned());
+        let headers: Vec<String> = headers.iter().map(|h| (*h).to_owned()).collect();
+        let body = body.to_vec();
+        self.run(move |addr| {
+            let headers: Vec<&str> = headers.iter().map(String::as_str).collect();
+            http_server::request(
+                addr,
+                &method,
+                &target,
+                &headers,
+                &body,
+                http_server::Limits {
+                    connect: Duration::from_secs(2),
+                    io: Duration::from_secs(20),
+                    max_body: 16 << 20,
+                },
+            )
+            .unwrap()
+        })
+    }
+
+    fn get(&self, target: &str) -> ClientResponse {
+        self.send("GET", target, &[], b"")
+    }
+}
+
+impl Drop for Api {
+    fn drop(&mut self) {
+        crate::app::services::stop();
+    }
+}
+
+/// What the main loop does with posted work.
+fn pump() {
+    if let Some(mut posted) = window::take_posted() {
+        window::process_posted_functions(&mut posted);
+        for (message, _) in posted.messages.drain(..) {
+            test_util::ext::log(format!("toast {message}"));
+        }
+    }
+    window::flush_deferred();
+}
+
+fn parse(r: &ClientResponse) -> Document {
+    let doc = Document::parse(&r.body);
+    assert!(!doc.has_parse_error(), "{}", r.text());
+    doc
+}
+
+#[test]
+fn reading_the_library() {
+    let api = Api::start(ApiConfig::default());
+
+    let r = api.get("/caps");
+    assert_eq!(r.status, 200);
+    assert_eq!(r.header("content-type"), Some("application/json"));
+    let caps = parse(&r);
+    assert_eq!(
+        caps.root().get("Version").get_string(),
+        PROGRAM_VERSION_STRING
+    );
+
+    let r = api.get("/systems");
+    let systems = parse(&r);
+    assert_eq!(systems.root().size(), 1);
+    let nes = systems.root().at(0);
+    assert_eq!(nes.get("name").get_string(), "nes");
+    assert_eq!(nes.get("fullname").get_string(), "NES");
+    assert_eq!(nes.get("visible").get_string(), "true");
+    assert_eq!(nes.get("collection").get_string(), "false");
+    assert_eq!(nes.get("totalGames").get_int(), 3);
+    assert_eq!(nes.get("extensions").size(), 2);
+
+    assert_eq!(
+        parse(&api.get("/systems/nes"))
+            .root()
+            .get("name")
+            .get_string(),
+        "nes"
+    );
+    assert_eq!(api.get("/systems/snes").status, 404);
+    assert_eq!(api.get("/systems/snes/games").status, 404);
+    assert_eq!(api.get("/systems/nes/logo").status, 404);
+
+    let r = api.get("/systems/nes/games");
+    assert_eq!(r.header("transfer-encoding"), Some("chunked"));
+    let games = parse(&r);
+    let mut names: Vec<String> = (0..games.root().size())
+        .map(|i| games.root().at(i).get("name").get_string().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Contra", "Metroid", "Zelda"]);
+    let zelda = (0..3)
+        .map(|i| games.root().at(i))
+        .find(|g| g.get("name").get_string() == "Zelda")
+        .unwrap();
+    assert_eq!(zelda.get("id").get_string(), api.id("Zelda.nes"));
+    assert_eq!(zelda.get("path").get_string(), api.path("Zelda.nes"));
+    assert_eq!(zelda.get("systemName").get_string(), "nes");
+    assert_eq!(zelda.get("favorite").get_string(), "false");
+    assert!(!zelda.has_member("image"));
+    assert_eq!(ui_side::open_streams(), 0);
+
+    let r = api.get(&format!("/systems/nes/games/{}", api.id("Zelda.nes")));
+    assert_eq!(parse(&r).root().get("name").get_string(), "Zelda");
+    assert_eq!(api.get("/systems/nes/games/0123").status, 404);
+    assert_eq!(
+        api.get(&format!("/systems/nes/games/{}", file_id("/x")))
+            .status,
+        404
+    );
+
+    let r = api.get("/runningGame");
+    assert_eq!(
+        (r.status, r.text().as_str()),
+        (201, "{\"msg\":\"NO GAME RUNNING\"}")
+    );
+    let r = api.get("/isIdle");
+    assert_eq!((r.status, r.text().as_str()), (200, "[ true ]"));
+}
+
+#[test]
+fn a_large_list_comes_in_parts() {
+    let fx = Fixture::new();
+    let files: Vec<String> = (0..400)
+        .map(|i| format!("Game number {i:03}.nes"))
+        .collect();
+    let refs: Vec<&str> = files.iter().map(String::as_str).collect();
+    let nes = fx.system("nes", &[], &refs);
+    crate::app::system_data::with_system_vector(|v| v.push(nes.clone()));
+
+    let id = ui_side::open_games("nes").unwrap();
+    let mut parts = Vec::new();
+    loop {
+        let (part, last) = ui_side::next_games(id).unwrap();
+        parts.push(part);
+        if last {
+            break;
+        }
+    }
+    assert!(parts.len() > 2, "{} parts", parts.len());
+    assert!(parts.iter().all(|p| p.len() < GAMES_PART_SIZE + 4096));
+    let doc = Document::parse(&parts.concat());
+    assert_eq!(doc.root().size(), 400);
+    assert_eq!(ui_side::open_streams(), 0);
+
+    // a list given up is dropped
+    let id = ui_side::open_games("nes").unwrap();
+    ui_side::next_games(id).unwrap();
+    assert_eq!(ui_side::open_streams(), 1);
+    ui_side::close_games(id);
+    assert_eq!(ui_side::open_streams(), 0);
+    assert!(ui_side::next_games(id).is_none());
+}
+
+#[test]
+fn a_running_game() {
+    let api = Api::start(ApiConfig::default());
+    let zelda = test_util::child(api.nes.get_root_folder(), "Zelda");
+
+    crate::app::services::on_game_start(&zelda);
+    let r = api.get("/runningGame");
+    assert_eq!(r.status, 200);
+    let game = parse(&r);
+    assert_eq!(game.root().get("name").get_string(), "Zelda");
+    assert_eq!(game.root().get("path").get_string(), api.path("Zelda.nes"));
+
+    // the UI thread waits for the game: no wait here
+    let start = Instant::now();
+    let r = api.get("/systems");
+    assert_eq!((r.status, r.header("retry-after")), (503, Some("5")));
+    assert!(start.elapsed() < Duration::from_secs(2));
+    assert_eq!(api.get("/isIdle").status, 201);
+    // emukill outside MiSTer ends the processes the game started: none
+    // here
+    assert_eq!(api.get("/emukill").status, 200);
+
+    crate::app::services::on_game_end();
+    assert_eq!(api.get("/runningGame").status, 201);
+    assert_eq!(api.get("/systems").status, 200);
+}
+
+#[test]
+fn remote_control() {
+    let api = Api::start(ApiConfig::default());
+    test_util::ext::take_log();
+
+    let r = api.send("POST", "/launch", &[], api.path("Zelda.nes").as_bytes());
+    assert_eq!(r.status, 200);
+    assert_eq!(test_util::ext::take_log(), ["launch Zelda"]);
+    let r = api.send(
+        "POST",
+        "/launch",
+        &[],
+        format!("{}\n", api.path("sub/Metroid.nes")).as_bytes(),
+    );
+    assert_eq!(r.status, 200);
+    assert_eq!(test_util::ext::take_log(), ["launch Metroid"]);
+    assert_eq!(api.send("POST", "/launch", &[], b"/nope.nes").status, 404);
+    assert_eq!(api.send("POST", "/launch", &[], b"").status, 400);
+
+    assert_eq!(api.send("POST", "/notify", &[], b"Hello").status, 200);
+    assert_eq!(test_util::ext::take_log(), ["toast Hello"]);
+
+    assert_eq!(api.send("POST", "/messagebox", &[], b"Boo").status, 200);
+    assert!(window::peek_gui().is_some());
+    test_util::clear_stack();
+
+    assert_eq!(api.send("POST", "/input", &[], b"nothing").status, 400);
+
+    assert_eq!(api.get("/reloadgames").status, 200);
+    assert_eq!(test_util::ext::take_log(), ["update game lists"]);
+
+    // destructive requests are refused by default
+    assert_eq!(api.get("/quit").status, 403);
+    assert_eq!(api.get("/restart").status, 403);
+    assert!(!platform::take_pushed_quit_event());
+    // asking on screen is not destructive
+    assert_eq!(api.get("/quit?confirm=menu").status, 200);
+    assert_eq!(window::get_gui_stack_size(), 1);
+    test_util::clear_stack();
+    assert!(!platform::take_pushed_quit_event());
+
+    // a page of another site, or reaching 127.0.0.1 by another name
+    let r = api.send(
+        "POST",
+        "/launch",
+        &["Origin: http://evil.example"],
+        api.path("Zelda.nes").as_bytes(),
+    );
+    assert_eq!(r.status, 403);
+    let r = api.send("GET", "/systems", &["Host: evil.example:1234"], b"");
+    assert_eq!(r.status, 403);
+    assert!(test_util::ext::take_log().is_empty());
+}
+
+#[test]
+fn destructive_requests_when_allowed() {
+    let api = Api::start(ApiConfig {
+        destructive: true,
+        ..ApiConfig::default()
+    });
+    assert_eq!(api.get("/quit").status, 200);
+    assert!(platform::take_pushed_quit_event());
+    assert_eq!(platform::get_quit_mode(), platform::QuitMode::Quit);
+    assert_eq!(api.get("/restart").status, 200);
+    assert!(platform::take_pushed_quit_event());
+    assert_eq!(platform::get_quit_mode(), platform::QuitMode::Reboot);
+
+    test_util::ext::take_log();
+    let xml = "<gameList><game><path>./Contra.nes</path></game><game><path>./Nope.nes</path></game></gameList>";
+    let r = api.send("POST", "/removegames/nes", &[], xml.as_bytes());
+    assert_eq!(r.status, 200);
+    assert_eq!(test_util::ext::take_log(), ["delete Contra"]);
+    let r = api.send("POST", "/removegames/nes", &[], b"<gameList/>");
+    assert_eq!(r.status, 204);
+    assert_eq!(
+        api.send("POST", "/removegames/snes", &[], xml.as_bytes())
+            .status,
+        404
+    );
+}
+
+#[test]
+fn removing_games_needs_the_opt_in() {
+    let api = Api::start(ApiConfig::default());
+    let xml = "<gameList><game><path>./Contra.nes</path></game></gameList>";
+    assert_eq!(
+        api.send("POST", "/removegames/nes", &[], xml.as_bytes())
+            .status,
+        403
+    );
+    assert!(std::path::Path::new(&api.path("Contra.nes")).exists());
+}
+
+#[test]
+fn writing_metadata_and_media() {
+    let api = Api::start(ApiConfig::default());
+    let zelda = test_util::child(api.nes.get_root_folder(), "Zelda");
+    let target = format!("/systems/nes/games/{}", api.id("Zelda.nes"));
+    test_util::ext::take_log();
+
+    let json = r#"{"desc":"A \"quest\"","scraperId":"42","image":"/etc/passwd","rating":0.5}"#;
+    let r = api.send(
+        "POST",
+        &target,
+        &["Content-Type: application/json"],
+        json.as_bytes(),
+    );
+    assert_eq!(r.status, 200);
+    {
+        let md = zelda.metadata.borrow();
+        assert_eq!(md.get("desc"), "A \"quest\"");
+        assert_eq!(md.get("id"), "42");
+        // media paths and non-strings are not taken
+        assert_eq!(md.get("image"), "");
+        assert_eq!(md.get("rating"), "0");
+    }
+    assert_eq!(
+        test_util::ext::take_log(),
+        ["refresh Zelda", "changed Zelda FileMetadataChanged"]
+    );
+    // the same again: nothing changes, still a success
+    assert_eq!(api.send("POST", &target, &[], json.as_bytes()).status, 200);
+    assert!(test_util::ext::take_log().is_empty());
+    assert_eq!(api.send("POST", &target, &[], b"{nope").status, 400);
+    assert_eq!(api.send("POST", &target, &[], b"").status, 400);
+    assert_eq!(
+        api.send(
+            "POST",
+            "/systems/nes/games/00000000000000000000000000000000",
+            &[],
+            json.as_bytes()
+        )
+        .status,
+        404
+    );
+
+    let r = api.get(&target);
+    let game = parse(&r);
+    assert_eq!(game.root().get("scraperId").get_string(), "42");
+
+    // a media
+    let png = b"\x89PNG\r\n\x1a\nfake image";
+    let media = format!("{target}/media/image");
+    let r = api.send("POST", &media, &["Content-Type: image/png"], png);
+    assert_eq!(r.status, 200, "{}", r.text());
+    let saved = format!("{}/nes/images/Zelda-image.png", api.fx.roms);
+    assert_eq!(std::fs::read(&saved).unwrap(), png);
+    assert!(!std::path::Path::new(&format!("{saved}.tmp")).exists());
+    assert_eq!(zelda.metadata.borrow().get("image"), saved);
+    let r = api.get(&media);
+    assert_eq!(
+        (r.status, r.header("content-type")),
+        (200, Some("image/png"))
+    );
+    assert_eq!(r.body, png);
+    let r = api.get(&target);
+    assert_eq!(parse(&r).root().get("image").get_string(), media.clone());
+    let r = api.get(&format!("{target}?localpaths=true"));
+    assert_eq!(parse(&r).root().get("image").get_string(), saved);
+
+    // refused: wrong type for the media, not a media, no type, no body
+    assert_eq!(
+        api.send("POST", &media, &["Content-Type: text/plain"], png)
+            .status,
+        404
+    );
+    assert_eq!(
+        api.send("POST", &media, &["Content-Type: application/pdf"], png)
+            .status,
+        404
+    );
+    let desc = format!("{target}/media/desc");
+    assert_eq!(
+        api.send("POST", &desc, &["Content-Type: image/png"], png)
+            .status,
+        404
+    );
+    assert_eq!(api.send("POST", &media, &[], png).status, 400);
+    assert_eq!(
+        api.send("POST", &media, &["Content-Type: image/png"], b"")
+            .status,
+        400
+    );
+    assert_eq!(api.get(&format!("{target}/media/video")).status, 404);
+    assert_eq!(api.get(&desc).status, 404);
+}
+
+#[test]
+fn adding_games() {
+    let api = Api::start(ApiConfig::default());
+    std::fs::write(api.path("New.nes"), "").unwrap();
+    std::fs::create_dir_all(api.path("more")).unwrap();
+    std::fs::write(api.path("more/Deep.nes"), "").unwrap();
+    test_util::ext::take_log();
+
+    let xml = "<gameList>\
+        <game><path>./Contra.nes</path><name>Contra Force</name><genre>Shooter</genre></game>\
+        <game><path>./New.nes</path><desc>new</desc></game>\
+        <game><path>./more/Deep.nes</path></game>\
+        <game><path>./Missing.nes</path></game>\
+        <game><path>./New.txt</path></game>\
+        </gameList>";
+    let r = api.send("POST", "/addgames/nes", &[], xml.as_bytes());
+    assert_eq!(r.status, 200);
+    let root = api.nes.get_root_folder();
+    let contra = test_util::child(root, "Contra Force");
+    assert_eq!(contra.metadata.borrow().get("genre"), "Shooter");
+    let new = test_util::child(root, "New");
+    assert_eq!(new.metadata.borrow().get("desc"), "new");
+    let more = test_util::child(root, "more");
+    test_util::child(&more, "Deep");
+    assert!(!test_util::names(root).contains(&"Missing".to_owned()));
+    assert_eq!(
+        test_util::ext::take_log(),
+        ["changed NES FileMetadataChanged"]
+    );
+
+    assert_eq!(
+        api.send("POST", "/addgames/nes", &[], b"<gameList/>")
+            .status,
+        204
+    );
+    assert_eq!(
+        api.send("POST", "/addgames/nes", &[], b"not xml").status,
+        204
+    );
+    assert_eq!(
+        api.send("POST", "/addgames/snes", &[], xml.as_bytes())
+            .status,
+        404
+    );
+}
+
+#[test]
+fn files_and_pages() {
+    let api = Api::start(ApiConfig::default());
+    let r = api.get("/");
+    assert_eq!((r.status, r.header("location")), (302, Some("/index.html")));
+    // the repository's resources (the tests run from its root)
+    let r = api.get("/index.html");
+    assert_eq!(r.status, 200);
+    assert!(r.text().contains("MiSTerStation web services"));
+    let r = api.get("/main.css");
+    assert_eq!(
+        (r.status, r.header("content-type")),
+        (200, Some("text/css"))
+    );
+    let r = api.get("/resources/arrow.svg");
+    assert_eq!(
+        (r.status, r.header("content-type")),
+        (200, Some("image/svg+xml"))
+    );
+    assert_eq!(
+        api.get("/favicon.png").header("content-type"),
+        Some("image/png")
+    );
+    assert_eq!(api.get("/resources/../Cargo.toml").status, 404);
+    assert_eq!(api.get("/resources/%2e%2e/Cargo.toml").status, 404);
+    assert_eq!(api.get("/../Cargo.toml").status, 404);
+    assert_eq!(api.get("/nothing.html").status, 404);
+    assert_eq!(api.send("DELETE", "/systems", &[], b"").status, 404);
+}
+
+#[test]
+fn a_busy_ui_thread_gives_503() {
+    let _fx = Fixture::new();
+    let ui = window::ui_thread();
+    let stopping = AtomicBool::new(false);
+    let ran = Arc::new(AtomicBool::new(false));
+    // nobody runs the UI queue: given up on, the function never runs
+    let r = {
+        let ran = ran.clone();
+        let start = Instant::now();
+        let r = std::thread::scope(|s| {
+            s.spawn(|| {
+                std::thread::sleep(Duration::from_millis(300));
+                stopping.store(true, Ordering::Release);
+            });
+            on_ui(&ui, &stopping, move || ran.store(true, Ordering::Release))
+        });
+        assert!(start.elapsed() < Duration::from_secs(5));
+        r
+    };
+    assert!(r.is_none());
+    pump();
+    assert!(!ran.load(Ordering::Acquire));
+}

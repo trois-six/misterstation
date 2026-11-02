@@ -1,0 +1,96 @@
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  font-family: "Open Sans", sans-serif;
+  font-size: 12pt;
+  background: #202020;
+  color: #fff;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: #f0f0f0;
+  color: #000;
+  font-size: 16pt;
+}
+
+header img { height: 24px; }
+
+nav { background: #304070; }
+
+nav button {
+  color: #fff;
+  background: transparent;
+  border: none;
+  font-size: 12pt;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+
+nav button:hover { background: #405080; }
+
+#status { padding: 0 8px; color: #ffd080; font-size: 10pt; }
+
+main { display: flex; height: calc(100% - 72px); }
+
+#systems {
+  width: 160px;
+  flex: none;
+  overflow-y: auto;
+  border-right: 1px solid #303030;
+}
+
+#games { flex: 1; overflow-y: auto; }
+
+.system {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+}
+
+.system img { max-height: 32pt; max-width: 130px; }
+
+.system:hover, .game:hover { background: #303030; }
+
+.game {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.game .thumb { width: 72px; flex: none; text-align: center; }
+
+.game .thumb img { max-height: 48px; max-width: 72px; }
+
+.game .info { flex: 1; min-width: 0; }
+
+.game .desc {
+  color: #a0a0a0;
+  font-size: 8pt;
+  height: 22pt;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.play {
+  background: #808080;
+  border: 1px solid #303030;
+  border-radius: 4px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.play:hover { background: #909090; }
+
+.play:active { background: #606060; }
