@@ -945,13 +945,9 @@ pub fn sinden_border_rects(
 /// when no border is drawn. Nothing is read when no gun needs it and the
 /// mode is not `force`.
 pub fn render_borders(screensaver_shown: bool) -> (i32, i32) {
-    let (need, mode) = with(|s| {
-        (
-            s.guns.iter().any(|g| g.need_borders),
-            s.borders_mode.clone(),
-        )
-    });
-    if !borders_shown(need, &mode) || screensaver_shown {
+    // (no allocation per frame: the mode is read in place)
+    let shown = with(|s| borders_shown(s.guns.iter().any(|g| g.need_borders), &s.borders_mode));
+    if !shown || screensaver_shown {
         return (0, 0);
     }
     let settings = BorderSettings {
