@@ -1715,6 +1715,11 @@ fn theme_sets_in(paths: &[String]) -> BTreeMap<String, ThemeSet> {
         let dir_content = fs::get_dir_content(path, false);
 
         for it in dir_content {
+            // Batocera: hidden folders (the theme installer's `.tmp`) are
+            // not theme sets
+            if fs::get_file_name(&it).starts_with('.') {
+                continue;
+            }
             if fs::is_directory(&it) {
                 let set = ThemeSet { path: it };
                 sets.insert(set.get_name(), set);
@@ -2404,6 +2409,7 @@ mod tests {
             (&system, "shared/x"),
             (&home, "shared/x"),
             (&home, "b.v2/x"),
+            (&home, ".tmp/x"),
         ] {
             dir.write(name, "");
         }
