@@ -1462,3 +1462,150 @@ fn an_unknown_pad_takes_main_s_gamecontrollerdb_entry_in_mister_mode() {
     drop(deinit());
     mister_map::set_test_env(None);
 }
+
+// Wave 6 (H): es_input.cfg parsed once ----------------------------------------
+
+#[test]
+fn es_input_cfg_is_parsed_once_for_every_device() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    // the pad present at start-up also sends "device added" (ES quirk:
+    // added twice), and an unknown pad is looked up four times
+    let unknown = pad(1, "Unknown pad", "ffff0000000000000000000000000000");
+    let (source, _log) = FakeSource::new(
+        vec![xbox(0), unknown],
+        vec![Event::JoyDeviceAdded { device_index: 0 }],
+    );
+    let before = input_files::parses();
+    init(source);
+    while let Some(ev) = poll_event() {
+        parse_event(&ev);
+    }
+    // keyboard, CEC (exact, then approximate), the pad twice, the unknown
+    // pad (exact and approximate): one parse of the user's file (the
+    // system-wide one does not exist)
+    assert_eq!(input_files::parses() - before, 1);
+    assert_eq!(input_files::kept(), 1);
+    assert_eq!(a_button(0), Some(0));
+    assert_eq!(a_button(1), None);
+    assert!(
+        get_input_config_by_device(DEVICE_KEYBOARD)
+            .unwrap()
+            .is_configured()
+    );
+    drop(deinit());
+}
+
+#[test]
+fn a_changed_es_input_cfg_is_read_again() {
+    let _home = test_home_lock();
+    let first = format!("<inputList>{}</inputList>", entry("Pad", "g1", 1));
+    let _dir = home(Some(&first));
+    let (source, _log) = FakeSource::new(vec![pad(0, "Pad", "g1"), pad(1, "Pad", "g1")], vec![]);
+    init(source);
+    assert_eq!(a_button(0), Some(1));
+    // another program rewrites the file: the next lookup sees it
+    std::fs::write(
+        get_config_path(),
+        format!("<inputList>{}</inputList>", entry("Pad", "g1", 12)),
+    )
+    .unwrap();
+    let before = input_files::parses();
+    parse_event(&Event::JoyDeviceAdded { device_index: 1 });
+    assert_eq!(input_files::parses() - before, 1);
+    assert_eq!(a_button(1), Some(12));
+    // unchanged: no parse
+    parse_event(&Event::JoyDeviceAdded { device_index: 1 });
+    assert_eq!(input_files::parses() - before, 1);
+    // writing a configuration forgets the kept file
+    let config = get_input_config_by_device(1).unwrap();
+    config.map_input("b", Input::new(1, InputType::Button, 4, 1, true));
+    write_device_config(&config);
+    assert_eq!(input_files::kept(), 1);
+    assert_eq!(input_files::parses() - before, 2);
+    assert_eq!(config.get_input_by_name("b").map(|i| i.id), Some(4));
+    drop(deinit());
+}
+
+#[test]
+fn a_large_es_input_cfg_is_not_kept() {
+    let _home = test_home_lock();
+    let padding = " ".repeat(input_files::MAX_KEPT_BYTES as usize);
+    let cfg = format!("<inputList>{padding}{}</inputList>", entry("Pad", "g1", 7));
+    let _dir = home(Some(&cfg));
+    let (source, _log) = FakeSource::new(vec![pad(0, "Pad", "g1")], vec![]);
+    let before = input_files::parses();
+    init(source);
+    assert_eq!(a_button(0), Some(7));
+    // parsed for each lookup, as before: the pad, then the keyboard and
+    // CEC (not in the file) exactly and approximately
+    assert_eq!(input_files::parses() - before, 5);
+    assert_eq!(input_files::kept(), 0);
+    drop(deinit());
+}
+
+/// The original lookup: the document parsed and searched in place.
+fn entries_in_document(text: &str) -> Result<Vec<Element>, &'static str> {
+    let mut doc = Document::new();
+    let res = doc.load_string(text);
+    if !res.ok() {
+        return Err(res.description());
+    }
+    Ok(doc.child("inputList").map_or_else(Vec::new, |root| {
+        root.elements_named("inputConfig").cloned().collect()
+    }))
+}
+
+#[test]
+fn kept_entries_are_the_ones_the_document_gives() {
+    let texts = [
+        es_input_cfg(),
+        format!(
+            "<?xml version=\"1.0\"?>\n<other/>\n<inputList>\n<inputAction type=\"onfinish\"><command>x</command></inputAction>\n{}\n<!-- c -->\n<keep/>{}\n</inputList>\n<inputList>{}</inputList>",
+            entry("A", "g1", 1),
+            entry("B", "g2", 2),
+            entry("C", "g3", 3)
+        ),
+        "<somethingElse />".to_owned(),
+        "<inputList></inputList>".to_owned(),
+        "<inputList><broken".to_owned(),
+        String::new(),
+    ];
+    for text in &texts {
+        let mut doc = Document::new();
+        let res = doc.load_string(text);
+        assert_eq!(
+            input_config_entries(doc, &res),
+            entries_in_document(text),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn axis_resting_values_are_kept_per_guid() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let guid = "axes0000000000000000000000000000";
+    let mut two = pad(0, "Two axes", guid);
+    two.num_axes = 2;
+    let mut six = pad(1, "Six axes", guid);
+    six.num_axes = 6;
+    let (mut source, _log) = FakeSource::new(vec![two], vec![]);
+    source.axes = vec![1, 2, 3, 4, 5, 6];
+    init(source);
+    assert_eq!(
+        with(|s| s.axis_initial_values.get(guid).cloned()),
+        Some(vec![1, 2])
+    );
+    drop(deinit());
+    // a pad of the same GUID with more axes adds the missing ones only
+    let (mut source, _log) = FakeSource::new(vec![six], vec![]);
+    source.axes = vec![-1, -2, -3, -4, -5, -6];
+    init(source);
+    assert_eq!(
+        with(|s| s.axis_initial_values.get(guid).cloned()),
+        Some(vec![1, 2, -3, -4, -5, -6])
+    );
+    drop(deinit());
+}

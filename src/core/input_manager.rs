@@ -72,7 +72,8 @@ use super::scripting;
 use super::settings;
 use super::test_lock;
 use super::utils::file_system_util;
-use super::utils::xml_writer::{Document, Element};
+use super::utils::pugixml::XmlParseResult;
+use super::utils::xml_writer::{Document, Element, Node};
 use super::window;
 
 const KEYBOARD_GUID_STRING: &str = "-1";
@@ -120,9 +121,11 @@ struct InputManagerState {
     /// needs an initialized manager).
     pending_writes: Vec<Rc<InputConfig>>,
     /// Batocera's `mJoysticksInitialValues`: the resting value of each axis
-    /// (`<axis>@<GUID>`), taken when a pad of that GUID is first opened and
-    /// kept for the session (I11).
-    axis_initial_values: BTreeMap<String, i32>,
+    /// (Batocera's key `<axis>@<GUID>`), taken when a pad of that GUID is
+    /// first opened and kept for the session (I11). Kept per GUID, indexed
+    /// by axis, so an axis event looks it up without building the key
+    /// (wave 6, H: one allocation per axis event less).
+    axis_initial_values: BTreeMap<String, Vec<i32>>,
     /// Batocera's `mGunInputConfig` and `mMouseButtonsInputConfig`: fixed
     /// configurations, not read from `es_input.cfg`.
     gun_input_config: Option<Rc<InputConfig>>,
@@ -314,14 +317,18 @@ fn add_joystick_by_device_index(id: i32) -> Option<(String, bool)> {
         );
         // Batocera (I11): the resting value of each axis, the first time a
         // pad of this GUID is seen
-        for axis in 0..num_axes.max(0) {
-            let key = format!("{axis}@{guid}");
-            if !s.axis_initial_values.contains_key(&key) {
+        // (the axes of a GUID are always added from 0, so the ones not seen
+        // yet are those past the end of its list)
+        if !s.axis_initial_values.contains_key(&guid) {
+            s.axis_initial_values.insert(guid.clone(), Vec::new());
+        }
+        if let Some(values) = s.axis_initial_values.get_mut(&guid) {
+            for axis in values.len() as i32..num_axes.max(0) {
                 let value = s
                     .events
                     .as_mut()
                     .map_or(0, |e| i32::from(e.joystick_axis(joy_id, axis)));
-                s.axis_initial_values.insert(key, value);
+                values.push(value);
             }
         }
         s.joysticks.insert(joy_id, joy);
@@ -586,7 +593,8 @@ pub fn parse_event(ev: &Event) -> bool {
                 let guid = s.input_configs.get(&which)?.get_device_guid_string();
                 let initial = s
                     .axis_initial_values
-                    .get(&format!("{axis}@{guid}"))
+                    .get(guid)
+                    .and_then(|values| values.get(axis))
                     .copied()
                     .unwrap_or(0);
                 let value = i32::from(value) - initial;
@@ -755,26 +763,63 @@ fn load_input_config(config: &InputConfig) -> bool {
 }
 
 /// `tryLoadInputConfig(path, config, allowApproximate)`.
+///
+/// Performance (wave 6, H): the file is parsed once and its entries kept
+/// ([`input_files::with_entries`]) instead of being parsed again by each
+/// of the four lookups of every device.
 fn try_load_input_config(path: &str, config: &InputConfig, allow_approximate: bool) -> bool {
     if !file_system_util::exists(path) {
         return false;
     }
 
-    let mut doc = Document::new();
-    let res = doc.load_file(path);
+    input_files::with_entries(path, |entries| {
+        let entries = match entries {
+            Ok(entries) => entries,
+            Err(description) => {
+                log::error!("Error parsing input config: {description}");
+                return false;
+            }
+        };
+        let Some(config_node) = find_input_config(entries, config, allow_approximate) else {
+            return false;
+        };
+        config.load_from_xml(config_node);
+        true
+    })
+}
 
+/// The `<inputConfig>` children of `<inputList>` of a parsed
+/// `es_input.cfg`, or pugixml's error description: what
+/// [`try_load_input_config`] looks devices up in. An empty list when the
+/// document has no `<inputList>` (no device found, like ES).
+fn input_config_entries(doc: Document, res: &XmlParseResult) -> Result<Vec<Element>, &'static str> {
     if !res.ok() {
-        log::error!("Error parsing input config: {}", res.description());
-        return false;
+        return Err(res.description());
     }
+    let root = doc.children.into_iter().find_map(|n| match n {
+        Node::Element(e) if e.name == "inputList" => Some(e),
+        _ => None,
+    });
+    Ok(root.map_or_else(Vec::new, |root| {
+        root.children
+            .into_iter()
+            .filter_map(|n| match n {
+                Node::Element(e) if e.name == "inputConfig" => Some(e),
+                _ => None,
+            })
+            .collect()
+    }))
+}
 
-    let Some(root) = doc.child("inputList") else {
-        return false;
-    };
-
+/// The search of `tryLoadInputConfig` in the file's `<inputConfig>`
+/// entries (in file order).
+fn find_input_config<'a>(
+    entries: &'a [Element],
+    config: &InputConfig,
+    allow_approximate: bool,
+) -> Option<&'a Element> {
     let guid = config.get_device_guid_string();
     let name = config.get_device_name();
-    let entries: Vec<&Element> = root.elements_named("inputConfig").collect();
     let attr = |e: &Element, key: &str| e.attribute(key).unwrap_or("").to_owned();
 
     // Search for exact match guid + name
@@ -818,12 +863,139 @@ fn try_load_input_config(path: &str, config: &InputConfig, allow_approximate: bo
         }
     }
 
-    let Some(config_node) = found else {
-        return false;
-    };
+    found
+}
 
-    config.load_from_xml(config_node);
-    true
+/// The parsed `es_input.cfg` files (wave 6, H): Batocera's lookup tries
+/// the user's file and the system-wide one, exactly then approximately,
+/// for the keyboard, CEC and every joystick (twice for the joysticks
+/// present at start-up: they also send "device added"), and ES parsed the
+/// file again for each try (three to eight parses at start-up). Each file
+/// is now parsed once and its `<inputConfig>` entries kept.
+///
+/// A kept file is checked with one `stat` per lookup (device, inode,
+/// size, modification time: an edit by another program is seen, as when
+/// ES re-read it), and forgotten when MiSTerStation writes the input
+/// configuration ([`forget`], from `write_device_config` and after the
+/// `onfinish` commands). Bounded: two files at most (the user's and the
+/// system-wide one), each kept only up to [`MAX_KEPT_BYTES`]; a larger
+/// file is parsed per lookup, as before. A typical file (keyboard and two
+/// or three pads, 3-6 KB) keeps 10-25 KB of heap.
+mod input_files {
+    use std::cell::RefCell;
+    use std::os::unix::fs::MetadataExt;
+
+    use super::super::utils::xml_writer::{Document, Element};
+    use super::input_config_entries;
+
+    /// The largest file kept parsed (a file of a few hundred pads).
+    pub(super) const MAX_KEPT_BYTES: u64 = 256 * 1024;
+    /// The user's file and the system-wide one.
+    const MAX_FILES: usize = 2;
+
+    /// What identifies the version of a file that was parsed.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    struct Stamp {
+        dev: u64,
+        ino: u64,
+        len: u64,
+        mtime: i64,
+        mtime_nsec: i64,
+        ctime: i64,
+        ctime_nsec: i64,
+    }
+
+    impl Stamp {
+        fn of(m: &std::fs::Metadata) -> Self {
+            Self {
+                dev: m.dev(),
+                ino: m.ino(),
+                len: m.len(),
+                mtime: m.mtime(),
+                mtime_nsec: m.mtime_nsec(),
+                ctime: m.ctime(),
+                ctime_nsec: m.ctime_nsec(),
+            }
+        }
+    }
+
+    type Entries = Result<Vec<Element>, &'static str>;
+
+    struct Kept {
+        path: String,
+        stamp: Stamp,
+        entries: Entries,
+    }
+
+    thread_local! {
+        static FILES: RefCell<Vec<Kept>> = const { RefCell::new(Vec::new()) };
+        /// Parses made, for the tests.
+        #[cfg(test)]
+        static PARSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    fn parse(path: &str) -> Entries {
+        #[cfg(test)]
+        PARSES.with(|p| p.set(p.get() + 1));
+        let mut doc = Document::new();
+        let res = doc.load_file(path);
+        input_config_entries(doc, &res)
+    }
+
+    /// Runs `f` on the entries of `path` (or its parse error), parsing
+    /// the file only when it is not kept or changed since.
+    pub(super) fn with_entries<R>(path: &str, f: impl FnOnce(&Entries) -> R) -> R {
+        let stamp = match std::fs::metadata(path) {
+            Ok(m) if m.len() <= MAX_KEPT_BYTES => Stamp::of(&m),
+            // gone since `exists` or too large: parsed for this lookup only
+            // (the same error as before when it is gone)
+            _ => return f(&parse(path)),
+        };
+        FILES.with(|files| {
+            let mut files = files.borrow_mut();
+            let at = match files.iter().position(|k| k.path == path) {
+                Some(i) if files[i].stamp == stamp => i,
+                found => {
+                    let kept = Kept {
+                        path: path.to_owned(),
+                        stamp,
+                        entries: parse(path),
+                    };
+                    match found {
+                        Some(i) => {
+                            files[i] = kept;
+                            i
+                        }
+                        None => {
+                            if files.len() == MAX_FILES {
+                                files.remove(0);
+                            }
+                            files.push(kept);
+                            files.len() - 1
+                        }
+                    }
+                }
+            };
+            f(&files[at].entries)
+        })
+    }
+
+    /// Forgets the kept files (the input configuration was written).
+    pub(super) fn forget() {
+        FILES.with(|files| files.borrow_mut().clear());
+    }
+
+    /// The number of kept files, for the tests.
+    #[cfg(test)]
+    pub(super) fn kept() -> usize {
+        FILES.with(|files| files.borrow().len())
+    }
+
+    /// The number of parses so far on this thread, for the tests.
+    #[cfg(test)]
+    pub(super) fn parses() -> usize {
+        PARSES.with(std::cell::Cell::get)
+    }
 }
 
 /// A GUID with SDL 2.26's name CRC (hex characters 4 to 7) zeroed.
@@ -928,6 +1100,7 @@ pub fn write_device_config(config: &InputConfig) {
         config.write_to_xml(root);
     }
     doc.save_file(&path);
+    input_files::forget();
 
     scripting::fire_event("config-changed", &[]);
     scripting::fire_event("controls-changed", &[]);
@@ -975,6 +1148,8 @@ pub fn do_on_finish() {
         if exit_code != 0 {
             log::warn!("...launch terminated with nonzero exit code {exit_code}!");
         }
+        // the commands may have rewritten es_input.cfg
+        input_files::forget();
     }
 }
 
