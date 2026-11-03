@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -18,6 +18,7 @@ sources:
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/menu.cpp", title: "Main_MiSTer menu.cpp (System Settings storage entries)" }
   - { id: menus, resource: /porting/batocera-menus.md, title: "Settings-menu framework and file browser" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue" }
+  - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
   - { id: b-menu, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (openNetworkSettings, openWifiNetworks, getCountryCodes)" }
   - { id: b-wifi, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiWifi.cpp", title: "Batocera GuiWifi.cpp" }
   - { id: b-bt, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiBluetoothDevices.cpp", title: "Batocera GuiBluetoothDevices.cpp, GuiBluetoothDeviceOptions.cpp, GuiBluetoothPair.cpp" }
@@ -182,7 +183,7 @@ capability `DisplayYesNo`).
 | STATUS | until BlueZ answers, or without it | `PLEASE WAIT...`, `SERVICE NOT RUNNING`, `UNAVAILABLE` |
 | BLUETOOTH ADAPTER `NONE`, RESET THE USB BLUETOOTH ADAPTER | no adapter | MiSTer's `hcireset` (`reset_usb_adapter`) in the background |
 | ENABLE BLUETOOTH | an adapter | `SetPowered` |
-| PAIR BLUETOOTH PADS AUTOMATICALLY | powered | `AutoPair` (Main's `btpair`), after `ResetController` when the INI Main reads has `bt_reset_before_pair=1`; a toast asks to put the pad in pairing mode |
+| PAIR BLUETOOTH PADS AUTOMATICALLY | powered | `AutoPair` (Main's `btpair`), after `ResetBeforePair` (the worker reads the INI Main reads and resets the controller when it has `bt_reset_before_pair=1`); a toast asks to put the pad in pairing mode |
 | SEARCH FOR DEVICES | powered | `StartDiscovery` / `StopDiscovery` |
 | PAIRED DEVICES | always | each paired device (`CONNECTED  80 %`, `NOT CONNECTED`, or the operation in progress); A opens DEVICE OPTIONS |
 | DEVICES IN RANGE | while searching | named, unpaired devices, strongest first, with their kind (`GAMEPAD`, `KEYBOARD`...); A pairs (pair, trust, connect) |
@@ -458,6 +459,68 @@ VIDEO & AUDIO also holds the INI's lines and the file lists; nothing is
 kept after a screen closes, except the updates' last check result and
 offered Linux release (a few hundred bytes) and a running job's state.
 
+## Performance and the free-when-unused review (wave 6)
+
+Group I of the [performance baseline](/research/performance-baseline.md)[^perf-baseline]
+(scenario `mister-menus`); nothing visible changes.
+
+Changed:
+
+* SERVICES, SECURITY, DATE & TIME: the `/proc` scans read `comm` and
+  `ntpd`'s pid file; SECURITY's SHA-crypt of the default password runs
+  once per root hash (see [the services notes](/porting/mister-system-services.md)[^services]).
+* DATE & TIME: `timezone::current_zone` remembers its answer while
+  `linux/timezone` is unchanged (one `stat` instead of about 1,800
+  `stat`s, 30 directory listings and 600 allocations per opening and
+  after each action; see [the settings notes](/porting/mister-system-settings.md)[^settings]).
+* STORAGE: `storage::main_storage` reads `device.bin` and checks the USB
+  drives once instead of twice.
+* BLUETOOTH: turning PAIR BLUETOOTH PADS AUTOMATICALLY on read Main's INI
+  (`device.bin`, `/dev/mem`, the 20 KB `MiSTer.ini` from the SD card,
+  parsed) on the GUI thread; the screen now sends
+  `Command::ResetBeforePair` and the Bluetooth worker reads the INI
+  before resetting (same order: reset, then automatic pairing).
+* VIDEO & AUDIO: an option group listed the INI's sections
+  (`IniDocument::sections`: the whole document copied and scanned) once
+  per option for the "ALSO SET FOR" note; now once per group (about 100
+  copies of 20 KB fewer for the biggest group on the GUI thread).
+
+Reviewed and kept (cheap, or bounded and outside a hot path):
+
+* STORAGE opens `/proc/self/mounts` and the network screens open their
+  netlink sockets on the GUI thread when they open: non-blocking system
+  calls on RAM file systems; the reads run on the workers.
+* Closing NETWORK SETTINGS joins the Wi-Fi worker, which detaches from
+  `wpa_supplicant` (and saves its configuration when changed) with
+  bounded timeouts (2 s per request at worst, when the daemon hangs).
+  Making it asynchronous would change the worker's lifetime rules; left
+  as is.
+* `timezone::reload_local_time` (`tzset`) must run on the GUI thread
+  (environment change); one call per time zone change.
+* VIDEO & AUDIO's notes still look each option up in each section
+  (`IniDocument::get` walks the lines): a few sections in practice.
+* The live menus rebuild their rows on each worker post (event-driven,
+  not per frame); `check_watchers` clones the selected option values on
+  each input event.
+* Start-up and main menu: nothing of `src/app/mister/system/` runs before
+  a screen opens, except the boot tasks (setting on, first start since
+  boot, on a `Job`); `system::enabled()` reads the setting first and only
+  then stats the `MiSTer_fb` node.
+
+Found outside these files (for their owners): CONTROLLER SETTINGS
+(`gui_controllers_settings.rs`) shows BLUETOOTH DEVICES without
+`system::enabled()` (`menu_stubs::mister_bluetooth`, like
+`mister_network` and `mister_controllers`, does not check it), and reads
+Main's mapping state per pad on the GUI thread
+(`mister_map::main_status`: the pad's event node, `/proc/bus/input/devices`,
+`device.bin`, `/dev/mem` and `MiSTer.ini` twice per pad); saving a
+controller configuration in MiSTer mode (`gui_input_config.rs`,
+`mister_map::save_main_mapping`) and the mapping reset delete or write on
+the SD card on the GUI thread; closing SOUND SETTINGS re-initializes the
+volume control twice (`gui_menu.rs`), re-reading `device.bin` and
+`Volume.dat`; `system::enabled()` stats the `MiSTer_fb` node at every
+call (about ten per SYSTEM SETTINGS build; it cannot change while running).
+
 ## Deviations of these screens
 
 * Storage switch: Main's System Settings writes `device.bin` and reloads
@@ -631,3 +694,4 @@ dropped when a menu closes; and the waker posting one pump per burst.
 [^settings]: Porting notes: MiSTer system settings writers
 [^update]: Porting notes: native MiSTer updater
 [^main-menu]: Main_MiSTer menu.cpp (System Settings storage entries)
+[^perf-baseline]: Performance baseline (wave 6, phase A)

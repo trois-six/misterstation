@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -27,6 +27,7 @@ sources:
   - { id: mister-system-input, resource: /porting/mister-system-input.md, title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)" }
   - { id: batocera-launch, resource: /porting/batocera-launch.md, title: "Batocera file data and launch: languages, game lists, local art, emulators and cores, launch placeholders, startup game" }
   - { id: batocera-input, resource: /porting/batocera-input.md, title: "Batocera input: configuration lookup, automatic pads, players, light guns, controller menu" }
+  - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
 ---
 
 # Core input: porting notes
@@ -288,6 +289,57 @@ toasts, gun rescans) and the player path (the USB / Bluetooth parent).
   screen is closed, a message box gives the OSD button and the ignored
   inputs grouped by reason. Keyboards and CEC are not converted.
 
+## Performance (wave 6)
+
+Measured with the wave 6 harness ([performance baseline](/research/performance-baseline.md)[^perf-baseline],
+group H); the lookups give the same configurations in the same order.
+
+* **`es_input.cfg` parsed once** (`input_manager::input_files`).
+  Batocera's lookup (`loadInputConfig`: user file exactly, system file
+  exactly, user file approximately, system file approximately) parsed the
+  file again for each try: three parses at start-up on the fixture home
+  (keyboard, then CEC exactly and approximately), up to four more per pad
+  (twice for the pads present at start-up, which also send "device
+  added"), and again at every hotplug. Each file is now parsed once and
+  its `<inputConfig>` entries (the children of the first `<inputList>`,
+  in file order, what `doc.child("inputList").children("inputConfig")`
+  gave) kept in a thread-local list. `tryLoadInputConfig` searches them
+  with the unchanged matching code (`find_input_config`); a parse error
+  is kept as its description and logged at each lookup, as before.
+  * Freshness: one `stat` per lookup (device, inode, size, modification
+    and change times) replaces the open, `statx`, read and close of each
+    parse, so a file edited by another program is read again at the next
+    lookup, as ES did; the kept files are also forgotten when
+    MiSTerStation writes the configuration (`writeDeviceConfig`) and
+    after the `onfinish` commands. Only an edit by another program within
+    the file system's timestamp granularity that keeps the exact size
+    would go unseen (exFAT: 10 ms).
+  * Bounds: two files at most (the user's and the system-wide one), and
+    only files up to 256 KB are kept (a larger one is parsed for each
+    lookup, as before). A typical file (keyboard and a few pads, 3-6 KB)
+    keeps 10-25 KB of heap (elements and attribute strings; whitespace
+    text is not kept by the parser) for the session: RAM for the 4-8
+    parses saved per start-up and per game return, and every hotplug.
+  * Measured (`startup`, fixture home): `es_input.cfg` opens 3 -> 1,
+    reads 3 -> 1 (2,373 -> 791 bytes); `input_manager::init` 668 k -> see
+    the phase B results instructions. DE10-Nano: 1-3 ms saved at
+    start-up and after each game with one pad, 1-2 ms per hotplug, more
+    with several pads or a large file (estimate at 600 M instructions/s).
+* **No allocation per axis event**: Batocera's resting values of the
+  axes (`mJoysticksInitialValues`, keyed `<axis>@<GUID>`) are kept per
+  GUID as a list indexed by axis, so `parseEvent` looks an axis up
+  without formatting the key (one `String` allocation per axis motion
+  before: hundreds per second while a stick or trigger moves). The values
+  are the same: a GUID's axes are always added from 0, so the axes not
+  seen yet are those past the end of its list.
+* Left as they are (other files, for their owners): the evdev source
+  allocates a `String` per typed character (`Event::TextInput`, only
+  while text input is on); `gun_manager::rescan` lists `/sys/class/input`
+  for every "device added" event, including the duplicate event of each
+  pad present at start-up (`gun_manager::init` has just scanned);
+  `window_input` reads the `FirstJoystickOnly` setting per joystick
+  input (group D's settings lookup).
+
 ## Verification
 
 * `cargo test`: `input_config` (string forms, type strings, name case,
@@ -331,3 +383,4 @@ toasts, gun rescans) and the player path (the USB / Bluetooth parent).
 [^mister-system-input]: Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)
 [^batocera-launch]: Batocera file data and launch: languages, game lists, local art, emulators and cores, launch placeholders, startup game
 [^batocera-input]: Batocera input: configuration lookup, automatic pads, players, light guns, controller menu
+[^perf-baseline]: Performance baseline (wave 6, phase A)

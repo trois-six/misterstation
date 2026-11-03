@@ -4,7 +4,7 @@ title: "Porting notes: Bluetooth on MiSTer Linux (src/app/mister/system/{dbus,bl
 description: The in-tree D-Bus client and the BlueZ backend of the MiSTer Bluetooth menus (adapters, power, discovery, pairing agent, pair/trust/connect/remove, batteries), their cost, robustness and coexistence with Main_MiSTer's own Bluetooth handling, wave 4 of the system integration.
 tags: [porting, mister, system, bluetooth, dbus, bluez, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -144,7 +144,10 @@ The client runs as root and parses what another process wrote. The rules
 
 `Options`: bus address (tests), `Roots` (`/sys`), `Capability` (default
 `DisplayYesNo`), `auto_accept` (default `true`, `btctl`'s agent),
-`pin_code` (default `0000`).
+`pin_code` (default `0000`), `reset_before_pair` (a `fn() -> bool`,
+default never: the menus give one reading Main's `bt_reset_before_pair`
+from the INI, which `Command::ResetBeforePair` calls on the worker so the
+SD card is never read on the GUI thread; wave 6).
 
 `BtState` (posted after each change): `service` (`Connecting`, `Running`,
 `NotRunning` when `org.bluez` has no owner, `Failed` when the bus is
@@ -157,7 +160,9 @@ blocked, connected, RSSI, battery and `busy`: the operation in progress),
 `Command`s: `SetPowered`, `StartDiscovery`/`StopDiscovery`,
 `AutoPair { on, any_device }` (`btctl pair`), `Pair` (pair, trust,
 connect), `CancelPairing`, `Connect`, `Disconnect`, `SetTrusted`, `Remove`,
-`RemoveAll`, `Answer { id, AgentAnswer }`, `ResetController`, `Refresh`.
+`RemoveAll`, `Answer { id, AgentAnswer }`, `ResetController`,
+`ResetBeforePair` (`ResetController` when `Options::reset_before_pair`
+says so), `Refresh`.
 
 ## Worker
 

@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system settings writers (MiSTer.ini, output settin
 description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and typed output settings, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -55,7 +55,7 @@ an API. Menus are expected to run the blocking calls on their
 | `output::get/set/reset` | GUI | no | none (parsed INI / document in memory) | none (the document) |
 | `output::list_files` | worker | SD reads | one directory tree (filters: a few hundred entries) | none |
 | `timezone::regions/zones` | worker | no (rootfs in RAM) | directory listings | none |
-| `timezone::current_zone` | worker | no | about 600 `stat`s (RAM) and the few files of the same size | none |
+| `timezone::current_zone` | worker | no | one `stat` of `linux/timezone`; when it changed: about 1,800 `stat`s and 30 listings (RAM) and the few files of the same size | none |
 | `timezone::apply` | worker | SD write | the zone file (1 to 3 KB) and the current one | 1 atomic write, only when different |
 | `timezone::reload_local_time` | GUI only | no | none | none (environment on musl) |
 | `uboot::mac_status` | GUI | no | `u-boot.txt` (under 100 bytes), `eth0`'s sysfs address | none |
@@ -63,7 +63,7 @@ an API. Menus are expected to run the blocking calls on their
 | `storage::DriveMonitor` | its own worker | sleeps in `poll` | `/proc/self/mounts` (1 to 2 KB, RAM) per change, one `statvfs` per drive per change | none |
 | `storage::eject` | worker | `sync()`, `umount2` | `/proc/self/mounts` | the kernel flushes the drive |
 | `storage::switch_main_storage` | worker | FIFO drain wait (1 s at most) | `stat`/`statfs` of `/media/usb0..3` | `config/device.bin` (4 bytes) |
-| `time::clock_status` | GUI | no | `adjtimex`, a stat and an `ioctl` of `/dev/rtc0`, one scan of `/proc` (about 100 `comm` reads, RAM) | none |
+| `time::clock_status` | worker | no | `adjtimex`, a stat and an `ioctl` of `/dev/rtc0`, `ntpd`'s pid file and its `comm`, else one scan of `/proc` (about 100 `comm` reads, RAM) | none |
 | `time::sync_now` | worker | DNS + one UDP exchange, bounded by the timeout | none | none (the clock) |
 | `time::save_to_rtc` | worker | one `ioctl` | none | the RTC chip |
 | `time::wait_for_plausible_clock` | worker | sleeps on a `timerfd` | none | none |
@@ -205,6 +205,15 @@ case-insensitively.
 * `current_zone`: the script stores no name, so the zone is found by
   content: the first zone, in list order, whose file equals
   `linux/timezone` (`America/New_York` rather than `US/Eastern`).
+* `current_zone` remembers its answer (wave 6): the search (the zone
+  list built from about 600 files, two `stat`s each, then one `stat` per
+  zone until the match) runs again only when `linux/timezone` changed
+  (device, inode, size or modification time; one `stat` per call) or
+  `apply` wrote it. The zone files are on the read-only root, which only a
+  reboot replaces. One entry (about 100 bytes) once DATE & TIME was
+  opened. `find_current_zone` is the search itself; a test checks both
+  agree. An edit by another program keeping the exact size within
+  exFAT's 10 ms timestamp would go unseen.
 * `localtime_linked`: whether `/etc/localtime` points to the file (a menu
   can warn when it does not).
 * `reload_local_time`: MiSTerStation's own dates (`time_util`'s
@@ -266,7 +275,9 @@ case-insensitively.
   * `main_storage`: `configured` (`device.bin`, `getStorage(1)`),
     `active` and `root` (`getRootDir()`, see `main_root_dir`), `usb`
     (`isUSBMounted`: the first of `/media/usb0..3` that is a mount point
-    and not ext2/3/4);
+    and not ext2/3/4); `device.bin` is read and the drives checked once,
+    `root` derived from them as `main_root_dir` does (wave 6: one read
+    and up to eight `stat`s fewer per STORAGE opening);
   * `label()`: `Storage: USB`, `No USB found, using SD card`, `Storage:
     SD card`;
   * `switch_target()`: Main toggles the setting
