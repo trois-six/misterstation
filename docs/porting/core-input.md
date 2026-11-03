@@ -321,10 +321,12 @@ group H); the lookups give the same configurations in the same order.
     text is not kept by the parser) for the session: RAM for the 4-8
     parses saved per start-up and per game return, and every hotplug.
   * Measured (`startup`, fixture home): `es_input.cfg` opens 3 -> 1,
-    reads 3 -> 1 (2,373 -> 791 bytes); `input_manager::init` 668 k -> see
-    the phase B results instructions. DE10-Nano: 1-3 ms saved at
-    start-up and after each game with one pad, 1-2 ms per hotplug, more
-    with several pads or a large file (estimate at 600 M instructions/s).
+    reads 3 -> 1 (2,373 -> 791 bytes), `statx` 5 -> 6 (the freshness
+    checks); `input_manager::init` 668 k -> 476 k instructions (callgrind).
+    DE10-Nano: about 0.3 ms at start-up and after each game on the
+    fixture (one 0.8 KB file); with a real file of a few pads (5 KB) and
+    two pads present, 6-8 parses fewer, 2-5 ms; 1-2 ms per hotplug
+    (estimates at 600 M instructions/s).
 * **No allocation per axis event**: Batocera's resting values of the
   axes (`mJoysticksInitialValues`, keyed `<axis>@<GUID>`) are kept per
   GUID as a list indexed by axis, so `parseEvent` looks an axis up

@@ -77,10 +77,12 @@ the results are the same as before (tests compare both ways).
   only for the processes whose name matches, for their parent pid. Both
   files print the same name (`proc_task_name` without escaping)[^proc-array], and the
   name is checked again in `stat`. `any_process_named` (whether one
-  runs) stops at the first match. In the `mister-menus` scenario (858
-  processes on the PC, about 100 on a MiSTer): `/proc` reads 10,053 ->
-  see the phase B results instructions, bytes 386 KB -> about 20 KB.
-  DE10-Nano: about 400 system calls fewer per SERVICES or SECURITY
+  runs) stops at the first match. In the `mister-menus` scenario (three
+  scans, SERVICES, SECURITY and DATE & TIME, of about 900 processes on
+  the PC): system calls on `/proc/<pid>/*` 17,469 -> 8,113 (`statx`
+  2,491 -> 0, reads 9,958 -> 2,703), bytes read 202 KB -> 30 KB, and no
+  allocation per process. DE10-Nano (about 100 processes): about 400
+  system calls and 200 allocations fewer per SERVICES or SECURITY
   opening and per service toggle (1-3 ms, estimate).
 * **`ntpd_running` uses `ntpd`'s pid file** (`time.rs`): `S49ntp` starts
   `ntpd -p /var/run/ntpd.pid`; when the pid in it is an `ntpd` (its
