@@ -22,8 +22,9 @@
 //!
 //! Cost: nothing until the picker opens; then one directory listing per
 //! level, and for [`current_zone`] one `stat` per zone file (about 600,
-//! RAM-cached) plus a read of the few files of the same size. Run them on
-//! the menu's worker.
+//! RAM-cached) plus a read of the few files of the same size, then one
+//! `stat` while `linux/timezone` is unchanged. Run them on the menu's
+//! worker.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -182,7 +183,9 @@ pub fn apply(roots: &Roots, zone: &str) -> io::Result<bool> {
     if std::fs::read(&target).is_ok_and(|current| current == data) {
         return Ok(false);
     }
+    last_zone::forget();
     write_atomic(&target, &data, None)?;
+    last_zone::forget();
     log::info!("MiSTer: time zone set to {zone}");
     Ok(true)
 }
@@ -190,7 +193,28 @@ pub fn apply(roots: &Roots, zone: &str) -> io::Result<bool> {
 /// The zone `linux/timezone` holds, `Region/City`: the first zone (in
 /// [`all_zones`] order) whose file has the same content. `None` without
 /// the file (Linux then uses UTC) or when it matches no zone file.
+///
+/// Performance (wave 6, I): the search (about 600 zone files, two `stat`s
+/// each to list them and one to compare sizes, 30 directory listings and
+/// as many allocations) runs again only when `linux/timezone` changed:
+/// the answer is remembered with the file's identity (device, inode,
+/// size, modification time; one `stat` per call) and forgotten by
+/// [`apply`]. The zone files are on the read-only root, which only a
+/// reboot replaces. One entry (a path and a zone name, about 100 bytes),
+/// only once DATE & TIME was opened.
 pub fn current_zone(roots: &Roots) -> Option<String> {
+    let file = timezone_file(roots);
+    let stamp = FileStamp::of(&file)?;
+    if let Some(zone) = last_zone::get(&file, stamp) {
+        return zone;
+    }
+    let zone = find_current_zone(roots);
+    last_zone::set(file, stamp, zone.clone());
+    zone
+}
+
+/// [`current_zone`]'s search, every time.
+pub fn find_current_zone(roots: &Roots) -> Option<String> {
     let current = std::fs::read(timezone_file(roots)).ok()?;
     let len = current.len() as u64;
     let base = zoneinfo(roots);
@@ -199,6 +223,55 @@ pub fn current_zone(roots: &Roots) -> Option<String> {
         std::fs::metadata(&path).is_ok_and(|m| m.len() == len)
             && std::fs::read(&path).is_ok_and(|d| d == current)
     })
+}
+
+/// What identifies a version of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct FileStamp {
+    dev: u64,
+    ino: u64,
+    len: u64,
+    mtime: i64,
+    mtime_nsec: i64,
+}
+
+impl FileStamp {
+    fn of(path: &Path) -> Option<Self> {
+        use std::os::unix::fs::MetadataExt;
+        let m = std::fs::metadata(path).ok()?;
+        Some(Self {
+            dev: m.dev(),
+            ino: m.ino(),
+            len: m.len(),
+            mtime: m.mtime(),
+            mtime_nsec: m.mtime_nsec(),
+        })
+    }
+}
+
+/// The last answer of [`current_zone`].
+mod last_zone {
+    use std::path::{Path, PathBuf};
+    use std::sync::{Mutex, PoisonError};
+
+    use super::FileStamp;
+
+    type Entry = (PathBuf, FileStamp, Option<String>);
+    static LAST: Mutex<Option<Entry>> = Mutex::new(None);
+
+    pub(super) fn get(file: &Path, stamp: FileStamp) -> Option<Option<String>> {
+        let last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+        let (f, s, zone) = last.as_ref()?;
+        (f == file && *s == stamp).then(|| zone.clone())
+    }
+
+    pub(super) fn set(file: PathBuf, stamp: FileStamp, zone: Option<String>) {
+        *LAST.lock().unwrap_or_else(PoisonError::into_inner) = Some((file, stamp, zone));
+    }
+
+    pub(super) fn forget() {
+        *LAST.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
 }
 
 /// Whether `/etc/localtime` points to `linux/timezone` (as on MiSTer
@@ -332,6 +405,30 @@ mod tests {
         // a file matching no zone
         std::fs::write(timezone_file(&r), tzif("custom")).unwrap();
         assert_eq!(current_zone(&r), None);
+    }
+
+    #[test]
+    fn the_current_zone_is_searched_again_only_when_the_file_changes() {
+        let t = tempfile::tempdir().unwrap();
+        let r = fake(t.path());
+        apply(&r, "Europe/Paris").unwrap();
+        assert_eq!(current_zone(&r), find_current_zone(&r));
+        assert_eq!(current_zone(&r).as_deref(), Some("Europe/Paris"));
+        // unchanged file: remembered (the zone files are not looked at)
+        let zones = t.path().join(ZONEINFO_DIR);
+        let moved = t.path().join("moved");
+        std::fs::rename(&zones, &moved).unwrap();
+        assert_eq!(find_current_zone(&r), None);
+        assert_eq!(current_zone(&r).as_deref(), Some("Europe/Paris"));
+        std::fs::rename(&moved, &zones).unwrap();
+        // applied, or written by another program: searched again
+        apply(&r, "US/Eastern").unwrap();
+        assert_eq!(current_zone(&r).as_deref(), Some("America/New_York"));
+        std::fs::write(timezone_file(&r), tzif("custom")).unwrap();
+        assert_eq!(current_zone(&r), None);
+        std::fs::remove_file(timezone_file(&r)).unwrap();
+        assert_eq!(current_zone(&r), None);
+        assert_eq!(current_zone(&r), find_current_zone(&r));
     }
 
     #[test]
