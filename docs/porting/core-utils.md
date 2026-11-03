@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -118,9 +118,11 @@ different language and ES's files rely on it[^pugixml]:
 * the node API ES uses, with pugixml's null nodes as `Option`.
 
 Nodes and attributes are two arrays indexed by `u32` (no allocation per
-node); the parse buffer is decoded in place exactly like pugixml, then the
-names and values (C strings in the buffer) are copied into one string
-table and the buffer is freed. pugixml's value conversions (`as_int`,
+node); the parse buffer is decoded in place exactly like pugixml, and the
+names and values are the C strings in it: the buffer, validated as UTF-8
+once, is kept as the document's string table (see "Performance" below;
+a buffer that is not valid UTF-8 has its strings copied into a new table,
+lossily converted). pugixml's value conversions (`as_int`,
 `as_uint` with its saturating `0x` parser, `as_float` / `as_double` through
 `strtod`, `as_bool`) and `set_value` formats (`%.9g`, `%.17g`) live there
 too and are re-exported by `xml_writer`.
@@ -146,6 +148,13 @@ pugixml port and copy the tree (elements, attributes, PCDATA and CDATA:
 what `parse_default` keeps; no comments, PIs, declaration, DOCTYPE or
 whitespace-only text), so `load` + edits + `save` gives ES's bytes; on a
 parse error the document holds the partial tree, like pugixml's.
+
+`Writer` writes the same bytes as `Document::save` while the document is
+produced, element by element (`start_element`, `attribute`, `text`,
+`end_element`), or node by node from a parsed document (`dom_node`),
+without building the tree: `node_output`'s state machine run as the nodes
+come. Tests check it against `Document::save` on settings-like,
+gamelist-like and mixed documents, and on parsed documents.
 
 ### pugixml behavior preserved
 
@@ -396,6 +405,66 @@ fixed: ...")[^es-reference].
   the scrapers rely on it, see the scraper notes);
   `REQ_BAD_STATUS_CODE` and `REQ_INVALID_RESPONSE` are never produced; at
   most 2 redirects; no `User-Agent`[^es-http-req].
+
+## Performance
+
+Wave 6 (hot spots #5 and #13 of the
+[performance baseline](/research/performance-baseline.md)): XML parsing
+was 10-20 % of start-up, and the MAME names 62 % of the start-up
+allocations of the fixture home.
+
+* **Parser string table** (`pugixml`): the strings were copied out of the
+  parse buffer one by one, each validated as UTF-8, into a new table. The
+  parsed buffer is now validated once, as a whole, and kept as the table
+  (a range of a `str` between two character boundaries is valid UTF-8,
+  so a string whose ends are boundaries needs no check of its own). The
+  in-place compaction of escapes leaves stale bytes behind a string
+  (pugixml leaves them, nothing reads them); they are cleared, so that an
+  escape next to a multi-byte character does not make the buffer invalid
+  UTF-8. A buffer that is still not valid UTF-8 (raw Latin-1, a surrogate
+  reference) takes the copying path, unchanged. RAM: the document keeps
+  the parse buffer (its file's size) instead of a copy of its strings, and
+  the peak during a parse no longer holds both. A test parses edge cases,
+  invalid input and bundled files both ways with every option set and
+  compares the trees and results. The `<` count sizing the node array is
+  counted in byte-wide lanes (vectorized), and string lengths are measured
+  with `memchr`.
+* **Writer** (`xml_writer::Writer`): writes while the document is produced
+  (see above), instead of building a `Document` (one `String` per name,
+  value and text) then saving it. `gamelist.xml` saves use it (see
+  [app data](/porting/app-data.md)); `es_settings.cfg` can (the settings
+  module still builds a `Document`).
+* **MAME names** (`mame_names`): ES keeps one `std::string` per name (81 k
+  strings with the bundled files: 81 k allocations, 1.8 MB of heap). Each
+  list is now one string with end offsets (`NameList`): 8 allocations,
+  the same binary searches over the same file order. The three files are
+  flat lists; a file of that shape (valid UTF-8 without BOM, comments and
+  elements without attributes, text with the five named references, no
+  carriage return or NUL) is read in one pass straight into the lists
+  (`read_flat_list`), without a document; any other file is parsed by the
+  pugixml port from the bytes already read, as before. Tests compare the
+  two on the bundled files and edge cases, and check that files outside
+  the shape go to pugixml. The merged lookup's sorted index (built on the
+  first name ES's files do not have) uses the stable sort, which merges
+  the files' sorted runs: 126 k string comparisons instead of 722 k.
+
+Measured (callgrind `Ir`, allocation counters of `perf-stats`), before ->
+after, with the data model changes of [app data](/porting/app-data.md):
+
+| Scenario | Metric | Before | After |
+|---|---|---|---|
+| `startup` (fixture home) | `Ir` to the first frame | 266 M | 145 M |
+| `startup` | `MameNames()` | 189 M | 73 M |
+| `startup` | allocations before the first frame | 88,325 | 7,346 |
+| `startup` | heap peak | 21.0 MB | 18.1 MB |
+| `large-startup` (8,050 games) | XML parsing, MAME files included | 453 M | 272 M |
+| `large-startup` | allocations before the first frame | 1,074,665 | 469,186 |
+
+On the DE10-Nano (600 M instructions per second, estimated): 0.2 s less
+CPU to the first frame of the fixture home, 0.65 s with 8,050 games. Cost:
+no cache, nothing resident added; a parsed document holds its file's
+bytes instead of a copy of its strings while it lives (every document is
+dropped after loading, the theme file cache at the end of a theme load).
 
 ## Verification
 

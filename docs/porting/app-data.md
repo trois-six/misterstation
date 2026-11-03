@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -375,11 +375,13 @@ the menu and view controller.
 | `appendToXML(parent, ignoreDefaults, relativeTo)` | `append_to_xml(&mut Element, ...)` |
 | `set`, `get`, `getInt` (`atoi`), `getFloat` (`atof`), `wasChanged`, `resetChangedFlag`, `getType`, `getMDD` | same names; `get_opt` added (`None` where `get` panics like `std::map::at`) |
 
-Values are stored in declaration order rather than in a `std::map`, and a
-value equal to its default borrows the declaration's string: same
-behavior, a fraction of the memory per game. Keys outside the
-declarations are kept in a side list. ES at this commit has no
-`isDefault` / `getTime`.
+Values are stored by position in the declaration list rather than in a
+`std::map`: a value equal to its default is not stored (the declaration's
+string is read), the others follow each other in one string with their
+end offsets and a bit mask of the keys that have one, and a key is found
+with a `match` on its name (see "Performance"). Same behavior, one
+allocation per file. Keys outside the declarations are kept in a side
+list. ES at this commit has no `isDefault` / `getTime`.
 
 ## Extended metadata (Batocera)
 
@@ -492,7 +494,11 @@ Marked `// ES bug fixed:` in the code; the reference tests
 | Comparators re-read the metadata, upper-case and re-read `IgnoreLeadingArticles` / `LeadingArticles` on every comparison | keys computed once per file and per sort | same order, no allocation in the comparison loop |
 | `updateGamelist` compares every XML entry with every changed file | a set of changed paths | same result, O(n) |
 | `loadCollectionSystems(true)` runs on a pool worker | on the main thread during threaded loading | collection systems are `Rc`-based |
-| `MetaDataList` is a `std::map` | values in declaration order | memory |
+| `MetaDataList` is a `std::map` | the non-default values in one string, by declaration position | memory, allocations |
+| `updateGamelist` reads and parses the gamelist of every system at exit, then writes nothing when no file changed | returns before reading it when no file of the system changed | Batocera's order[^bat-gamelist]; only the error logs of an unreadable gamelist with nothing to save differ (Batocera's) |
+| `updateGamelist` loads the file into a modifiable document, edits and saves it | written straight from the parsed file, replaced entries skipped, new ones appended | same bytes (tested), no copy of every entry |
+| `CollectionFileData`'s base constructor names the entry after its file (and MAME name), then copies the source's metadata over it | the source's metadata is copied directly | the overwritten name is never read |
+| `getIndexableKey` upper-cases and trims in two or three string copies | trimmed in place, one copy, none for constant keys | same keys (tested against ES's steps) |
 | `createFromXML` looks each declared key up with `node.child(key)` | one pass over the children | same values; also reads Batocera's keys |
 | `get` of a key the list does not declare throws (`mMap.at`), e.g. a folder's `playcount` | Batocera's keys and a folder's game keys give their default | Batocera accepts the full key set everywhere (D3) |
 
@@ -523,6 +529,68 @@ Marked `// ES bug fixed:` in the code; the reference tests
   negative check is not seen until restart (ES does the same).
 * ES's `getDisplayName` tests `mSystem && A || B`; the system is never
   null here.
+
+## Performance
+
+Wave 6 (hot spots #5, #9 and #13 of the
+[performance baseline](/research/performance-baseline.md)) measured
+start-up with 30 systems and 8,050 games (`large-startup`): 1.07 M
+allocations before the first frame, about 150 per game. What the data
+model changed, same behavior:
+
+* `MetaDataList`: the values that differ from their key's default
+  follow each other in one string (`Values`: end offsets, a bit mask of
+  the keys holding a value, a boxed string), instead of an array of
+  copy-on-write strings (432 bytes and one allocation per value). One
+  allocation per file, none for a file with only defaults; a copy (every
+  collection entry) is one allocation instead of ten. Keys are found with
+  a `match` (`decl_index`, checked against the declarations by a test)
+  instead of comparing every declared key. `create_from_xml` borrows the
+  values from the parsed document and stores them at once. Cost: 72 more
+  bytes inline per file (the offsets), against 400 to 700 bytes of heap
+  saved.
+* `FileFilterIndex::getIndexableKey`: ES upper-cases and trims each value
+  in two or three copies, ten keys per game, for every system and auto
+  collection (370 k allocations); trimmed in place and copied once now,
+  the constant keys (`UNKNOWN`, `TRUE`, `FALSE`, star counts) not at all.
+  A test compares every key with ES's steps.
+* `CollectionFileData`: the base constructor's name (file stem, MAME name
+  for arcade systems) is not computed, the source's metadata replaces it.
+* `parseGamelist` reads the replaced entry's name in place instead of
+  copying it first.
+* `updateGamelist` (every system at exit, and after a game launch): a
+  system without changed files returns before reading its gamelist
+  (Batocera's order; ES parses every gamelist at exit); a changed one is
+  written straight from the parsed file (`xml_writer::Writer`) instead of
+  being copied into a modifiable document, edited and saved. A test
+  compares the bytes with the document path on gamelists with comments,
+  CDATA, several roots, entries without path, duplicates, attributes and
+  no file at all.
+
+Measured (callgrind `Ir`, allocation counters), before -> after, with the
+XML and MAME names changes of [core utilities](/porting/core-utils.md):
+
+| Scenario | Metric | Before | After |
+|---|---|---|---|
+| `large-startup` | allocations before the first frame | 1,074,665 | 469,186 |
+| `large-startup` | heap peak | 52.2 MB | 43.0 MB |
+| `large-startup` | RSS peak | 89.2 MB | 71.7 MB |
+| `large-startup` | `Ir` to the first frame | 1.48 G | 1.08 G |
+| `large-startup` | `Ir` at exit (30 gamelists, none changed) | 386 M | 24 M |
+| `launch` | `updateGamelist` at exit (3 systems, one changed) | 28.7 M | 3.8 M |
+| `startup` | allocations before the first frame | 88,325 | 7,346 |
+
+On the DE10-Nano (600 M instructions per second, estimated): about 0.65 s
+less start-up CPU with 8,050 games, 0.6 s less at exit, 40 ms less per
+gamelist save after a game; 9 MB less heap. Cost: none at rest (no
+cache, no thread); a document being parsed now keeps its parse buffer
+(the file's size) instead of a copy of its strings, which lowers the
+peak of a parse.
+
+The one `stat` per ROM at load is ES's (`ParseGamelistOnly` skips it) and
+is kept. What remains of the data model's start-up cost is mostly
+`file_system_util` (`get_generic_path`, see
+[core utilities](/porting/core-utils.md)).
 
 ## Stub contracts used
 
@@ -558,8 +626,9 @@ MAME names and BIOS sets, `%ROM%` expansion and escaping, launch
 statistics, random games and systems, `getNext` / `getPrev`, threaded
 loading order, local themes with system variables, metadata defaults and
 XML, platform ids and the UI mode passkey. Batocera's metadata: the
-extended table, sparse storage (no allocation and the same
-`MetaDataList` size without Batocera keys), get / set semantics,
+extended table, sparse storage (no allocation without Batocera keys),
+the compact values against a map of strings and the `match` against the
+declarations, get / set semantics,
 `<hash>` migration, `<scrap>` dates, the `id` attribute, folder game
 keys, structured elements kept, player ranges, and in `gamelist.rs` the
 byte-exact rewrite of an ES-only gamelist, a rewrite keeping Batocera
