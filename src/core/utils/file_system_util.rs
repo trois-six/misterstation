@@ -26,7 +26,15 @@
 //!
 //! File names that are not valid UTF-8 are converted lossily (ES handles
 //! raw bytes); such entries cannot be opened again through these paths.
+//!
+//! Performance (same results as ES): [`generic_path`] borrows a path that
+//! is already generic instead of copying it (every function here
+//! normalizes its arguments first, like ES), strings built here from
+//! valid strings are not validated as UTF-8 again, and [`exists_as`] lets
+//! a caller answer [`exists`] for another spelling of a file already
+//! `stat`ed.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
@@ -53,30 +61,48 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// ES builds paths as `std::string` bytes; every edit done here keeps UTF-8
-/// valid except the byte offsets ES computes itself (see
-/// [`remove_common_path`]), which are decoded lossily.
+/// ES builds paths as `std::string` bytes; paths read from the system
+/// (`getcwd`, `readlink`, `$HOME`) are decoded lossily. Every edit done here
+/// is on ASCII bytes, so the strings it builds stay valid UTF-8 without a
+/// re-validation.
 fn from_bytes(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
+}
+
+/// `s` as a generic path, reusing `s` when it already is one.
+fn into_generic(s: String) -> String {
+    let generic = generic_path(&s);
+    if matches!(generic, Cow::Borrowed(b) if b.len() == s.len()) {
+        return s;
+    }
+    generic.into_owned()
+}
+
+/// The generic path of the entry `name` of the folder `path` (a generic
+/// path): `getGenericPath(path + "/" + name)`, one allocation, and the name
+/// only validated as UTF-8 (lossily, see the module documentation).
+fn entry_path(path: &str, name: &std::ffi::OsStr) -> String {
+    let name = String::from_utf8_lossy(name.as_bytes());
+    let mut full_name = String::with_capacity(path.len() + 1 + name.len());
+    full_name.push_str(path);
+    full_name.push('/');
+    full_name.push_str(&name);
+    into_generic(full_name)
 }
 
 /// `getDirContent(path, recursive = false)`: every entry (except `.` and
 /// `..`) as a generic path, sorted byte-wise.
 pub fn get_dir_content(path: &str, recursive: bool) -> Vec<String> {
-    let path = get_generic_path(path);
+    let path = generic_path(path);
     let mut content_list = Vec::new();
 
     // only parse the directory, if it's a directory
     if is_directory(&path) {
-        if let Ok(dir) = std::fs::read_dir(&path) {
+        if let Ok(dir) = std::fs::read_dir(&*path) {
             // loop over all files in the directory
             // (read_dir already ignores "." and "..")
             for entry in dir.flatten() {
-                let name = entry.file_name();
-                let full_name = get_generic_path(&format!(
-                    "{path}/{}",
-                    String::from_utf8_lossy(name.as_bytes())
-                ));
+                let full_name = entry_path(&path, &entry.file_name());
 
                 // ES merges the sub-list here; the final sort makes the
                 // order of insertion irrelevant
@@ -118,16 +144,13 @@ pub struct FileInfo {
 /// links (followed) and on file systems that do not report the type.
 /// A missing folder gives an empty list.
 pub fn get_directory_files(path: &str) -> Vec<FileInfo> {
-    let path = get_generic_path(path);
+    let path = generic_path(path);
     let mut content_list = Vec::new();
 
-    if let Ok(dir) = std::fs::read_dir(&path) {
+    if let Ok(dir) = std::fs::read_dir(&*path) {
         for entry in dir.flatten() {
             let name = entry.file_name();
-            let full_name = get_generic_path(&format!(
-                "{path}/{}",
-                String::from_utf8_lossy(name.as_bytes())
-            ));
+            let full_name = entry_path(&path, &name);
             let (directory, symlink) = match entry.file_type() {
                 Ok(t) if t.is_symlink() => (
                     std::fs::metadata(&full_name).is_ok_and(|m| m.is_dir()),
@@ -173,7 +196,7 @@ pub fn warm_directory_cache(path: &str) -> bool {
 
 /// Whether `path`'s folder is listed (see [`warm_directory_cache`]).
 pub fn is_directory_cached(path: &str) -> bool {
-    LISTINGS_USED.load(Ordering::Acquire) && lock(&LISTINGS).contains_key(&get_generic_path(path))
+    LISTINGS_USED.load(Ordering::Acquire) && lock(&LISTINGS).contains_key(&*generic_path(path))
 }
 
 /// The answer of the listing of `path`'s folder, if it is listed.
@@ -181,7 +204,7 @@ fn listed_exists(path: &str) -> Option<bool> {
     if !LISTINGS_USED.load(Ordering::Acquire) {
         return None;
     }
-    let generic = get_generic_path(path);
+    let generic = generic_path(path);
     let (parent, name) = generic.rsplit_once('/')?;
     let parent = if parent.is_empty() { "/" } else { parent };
     lock(&LISTINGS)
@@ -194,7 +217,7 @@ fn update_listing(path: &str, present: bool) {
     if !LISTINGS_USED.load(Ordering::Acquire) {
         return;
     }
-    let generic = get_generic_path(path);
+    let generic = generic_path(path);
     let Some((parent, name)) = generic.rsplit_once('/') else {
         return;
     };
@@ -256,7 +279,7 @@ pub fn preload_file_system_cache(path: &str) {
 
 /// `getPathList`: the non-empty components of the generic path.
 pub fn get_path_list(path: &str) -> Vec<String> {
-    let path = get_generic_path(path);
+    let path = generic_path(path);
     let mut path_list = Vec::new();
 
     // split at '/'
@@ -298,7 +321,7 @@ pub fn get_home_path() -> String {
     // check for HOME environment variable
     if home_path.is_empty() {
         if let Some(env_home) = std::env::var_os("HOME") {
-            home_path = get_generic_path(&String::from_utf8_lossy(env_home.as_bytes()));
+            home_path = generic_path(&String::from_utf8_lossy(env_home.as_bytes())).into_owned();
         }
     }
 
@@ -328,7 +351,7 @@ pub fn get_cwd_path() -> String {
     // return current working directory path
     if ok {
         let len = temp.iter().position(|&c| c == 0).unwrap_or(temp.len());
-        get_generic_path(&from_bytes(&temp[..len]))
+        into_generic(from_bytes(&temp[..len]))
     } else {
         String::new()
     }
@@ -375,45 +398,65 @@ pub fn get_preferred_path(path: &str) -> String {
 /// ES quirk: backslashes are converted on Unix too, so a file name
 /// containing `\` cannot be addressed.
 pub fn get_generic_path(path: &str) -> String {
-    let mut p = path.as_bytes();
+    generic_path(path).into_owned()
+}
 
+/// [`get_generic_path`] without a copy when `path` is already generic (the
+/// common case: paths built by ES's code are), so a caller that only reads
+/// the result allocates nothing.
+pub fn generic_path(path: &str) -> Cow<'_, str> {
     // remove "\\\\?\\"
-    if p.starts_with(b"\\\\?\\") {
-        p = &p[4..];
-    }
+    let p = path.strip_prefix("\\\\?\\").unwrap_or(path);
 
     // fast path: nothing to convert
-    let clean = !p.contains(&b'\\')
-        && !p.windows(2).any(|w| w == b"//")
-        && !(p.len() > 1 && p.last() == Some(&b'/'));
-    if clean {
-        return from_bytes(p);
+    if is_generic(p) {
+        return Cow::Borrowed(p);
     }
 
-    let mut out = Vec::with_capacity(p.len());
-    for &c in p {
+    // Every edit is on an ASCII byte ('\\' and '/'), so the pieces between
+    // them are copied as `str`: no UTF-8 re-validation of the result.
+    let mut out = String::with_capacity(p.len());
+    let mut start = 0;
+    for (i, c) in p.bytes().enumerate() {
         // convert '\\' to '/'
-        let c = if c == b'\\' { b'/' } else { c };
-        // remove double '/'
-        if c == b'/' && out.last() == Some(&b'/') {
-            continue;
+        if c == b'/' || c == b'\\' {
+            out.push_str(&p[start..i]);
+            start = i + 1;
+            // remove double '/'
+            if !out.ends_with('/') {
+                out.push('/');
+            }
         }
-        out.push(c);
     }
+    out.push_str(&p[start..]);
 
     // remove trailing '/' when the path is more than a simple '/'
-    while out.len() > 1 && out.last() == Some(&b'/') {
+    while out.len() > 1 && out.ends_with('/') {
         out.pop();
     }
 
     // return generic path
-    from_bytes(&out)
+    Cow::Owned(out)
+}
+
+/// Whether [`generic_path`] leaves `p` (without a `\\?\` prefix) unchanged:
+/// no `\`, no `//`, no trailing `/` except for `/` itself.
+fn is_generic(p: &str) -> bool {
+    let b = p.as_bytes();
+    let mut prev = 0u8;
+    for &c in b {
+        if c == b'\\' || (c == b'/' && prev == b'/') {
+            return false;
+        }
+        prev = c;
+    }
+    !(b.len() > 1 && prev == b'/')
 }
 
 /// `getEscapedPath`: inserts a backslash before most characters that would
 /// mess up a bash path.
 pub fn get_escaped_path(path: &str) -> String {
-    let path = get_generic_path(path);
+    let path = generic_path(path);
 
     // insert a backslash before most characters that would mess up a bash path
     const INVALID_CHARS: &[u8] = b"\\ '\"!$^&*(){}[]?;<>";
@@ -423,16 +466,21 @@ pub fn get_escaped_path(path: &str) -> String {
     // every backslash ES sees was inserted by an earlier pass right before
     // a character of an earlier class: the skip never triggers, and the
     // result is "escape every invalid character", done here in one pass.
-    let mut out = Vec::with_capacity(path.len() + 8);
-    for &c in path.as_bytes() {
+    // (the invalid characters are ASCII: the text between them is copied
+    // as `str`, without a UTF-8 re-validation)
+    let mut out = String::with_capacity(path.len() + 8);
+    let mut start = 0;
+    for (i, c) in path.bytes().enumerate() {
         if INVALID_CHARS.contains(&c) {
-            out.push(b'\\');
+            out.push_str(&path[start..i]);
+            out.push('\\');
+            start = i;
         }
-        out.push(c);
     }
+    out.push_str(&path[start..]);
 
     // return escaped path
-    from_bytes(&out)
+    out
 }
 
 /// `getCanonicalPath`: absolute path with `.`/`..` and symlinks resolved.
@@ -462,18 +510,15 @@ pub fn get_canonical_path(path: &str) -> String {
     // cleanup path
     let mut scan = true;
     while scan {
-        let path_list = get_path_list(&path);
+        // (`getPathList(path)`, borrowed from the previous value instead of
+        // copied into a list)
+        let source = into_generic(std::mem::take(&mut path));
+        // ignore empty
+        let mut it = source.split('/').filter(|item| !item.is_empty());
 
-        path.clear();
         scan = false;
 
-        let mut it = path_list.iter();
         while let Some(item) = it.next() {
-            // ignore empty
-            if item.is_empty() {
-                continue;
-            }
-
             // remove "/./"
             if item == "." {
                 continue;
@@ -481,7 +526,10 @@ pub fn get_canonical_path(path: &str) -> String {
 
             // resolve "/../"
             if item == ".." {
-                path = get_parent(&path);
+                // (`getParent(path)` in place: `path` is a generic path here)
+                if let Some(offset) = path.rfind('/') {
+                    path.truncate(offset);
+                }
                 continue;
             }
 
@@ -550,27 +598,27 @@ fn absolute_path_with_cwd(path: &str, base: &str, cwd: fn() -> String) -> String
     if is_absolute(&path) {
         path
     } else {
-        get_generic_path(&(base + "/" + &path))
+        into_generic(base + "/" + &path)
     }
 }
 
 /// `getParent`: everything before the last `/` (`"/a"` gives `""`), or the
 /// path itself when it has no `/`.
 pub fn get_parent(path: &str) -> String {
-    let mut path = get_generic_path(path);
+    let path = generic_path(path);
 
     // find last '/' and erase it
     if let Some(offset) = path.rfind('/') {
-        path.truncate(offset);
+        return path[..offset].to_owned();
     }
 
     // no parent found
-    path
+    path.into_owned()
 }
 
 /// `getFileName`: everything after the last `/`; `"."` for `/`.
 pub fn get_file_name(path: &str) -> String {
-    let path = get_generic_path(path);
+    let path = generic_path(path);
 
     // find last '/' and return the filename
     if let Some(offset) = path.rfind('/') {
@@ -582,7 +630,7 @@ pub fn get_file_name(path: &str) -> String {
     }
 
     // no '/' found, entire path is a filename
-    path
+    path.into_owned()
 }
 
 /// `getStem`: file name without its last extension (`".bashrc"` gives
@@ -632,22 +680,22 @@ pub fn resolve_relative_path(
     allow_home: bool,
     skip_directory_check: bool,
 ) -> String {
-    let path = get_generic_path(path);
+    let path = generic_path(path);
     let relative_to = if skip_directory_check || is_directory(relative_to) {
-        get_generic_path(relative_to)
+        generic_path(relative_to)
     } else {
-        get_parent(relative_to)
+        Cow::Owned(get_parent(relative_to))
     };
     let p = path.as_bytes();
 
     // nothing to resolve
     if p.is_empty() {
-        return path;
+        return path.into_owned();
     }
 
     // replace '.' with relativeTo
     if p[0] == b'.' && p.get(1) == Some(&b'/') {
-        return relative_to + &path[1..];
+        return concat(&relative_to, "", &path[1..]);
     }
 
     // replace '~' with homePath
@@ -657,11 +705,20 @@ pub fn resolve_relative_path(
 
     // absolute path
     if p[0] == b'/' {
-        return path;
+        return path.into_owned();
     }
 
     // concatenate paths
-    relative_to + "/" + &path
+    concat(&relative_to, "/", &path)
+}
+
+/// `a + b + c` in one allocation.
+fn concat(a: &str, b: &str, c: &str) -> String {
+    let mut out = String::with_capacity(a.len() + b.len() + c.len());
+    out.push_str(a);
+    out.push_str(b);
+    out.push_str(c);
+    out
 }
 
 /// `createRelativePath`: the reverse of [`resolve_relative_path`].
@@ -702,28 +759,31 @@ pub fn create_relative_path(
 /// * When `path == common`, ES calls `substr(length() + 1)`, which throws
 ///   `std::out_of_range` (crash); here the result is `""`.
 pub fn remove_common_path(path: &str, common: &str, skip_directory_check: bool) -> (String, bool) {
-    let path = get_generic_path(path);
+    let path = generic_path(path);
     let common = if skip_directory_check || is_directory(common) {
-        get_generic_path(common)
+        generic_path(common)
     } else {
-        get_parent(common)
+        Cow::Owned(get_parent(common))
     };
 
     // check if path contains common
-    if path.starts_with(common.as_str()) {
+    // (`common` is a prefix of `path`, so the rest is sliced on a character
+    // boundary, not decoded again)
+    if let Some(rest) = path.strip_prefix(&*common) {
         // `common` is a generic path: only `/` itself ends with a slash
-        let rest = &path.as_bytes()[common.len()..];
         if common.ends_with('/') {
-            return (from_bytes(rest), true);
+            return (rest.to_owned(), true);
         }
-        if rest.is_empty() || rest[0] == b'/' {
-            let start = (common.len() + 1).min(path.len());
-            return (from_bytes(&path.as_bytes()[start..]), true);
+        if rest.is_empty() {
+            return (String::new(), true);
+        }
+        if let Some(rest) = rest.strip_prefix('/') {
+            return (rest.to_owned(), true);
         }
     }
 
     // it didn't
-    (path, false)
+    (path.into_owned(), false)
 }
 
 /// `resolveSymlink`: the target of the symlink `path`, as a generic path,
@@ -734,11 +794,11 @@ pub fn remove_common_path(path: &str, common: &str, skip_directory_check: bool) 
 /// not a symlink gave `st_size` NUL characters, and a `/proc` link (size 0)
 /// gave `""`. Here `readlink`'s own result is used.
 pub fn resolve_symlink(path: &str) -> String {
-    let path = get_generic_path(path);
+    let path = generic_path(path);
 
-    match std::fs::read_link(&path) {
+    match std::fs::read_link(&*path) {
         Ok(target) if !target.as_os_str().is_empty() => {
-            get_generic_path(&from_bytes(target.as_os_str().as_bytes()))
+            into_generic(from_bytes(target.as_os_str().as_bytes()))
         }
         _ => String::new(),
     }
@@ -746,7 +806,7 @@ pub fn resolve_symlink(path: &str) -> String {
 
 /// `removeFile`: `true` if the file was removed or did not exist.
 pub fn remove_file(path: &str) -> bool {
-    let generic = get_generic_path(path);
+    let generic = generic_path(path);
 
     // don't remove if it doesn't exists
     if !exists(&generic) {
@@ -754,7 +814,7 @@ pub fn remove_file(path: &str) -> bool {
     }
 
     // try to remove file
-    let removed = std::fs::remove_file(&generic).is_ok();
+    let removed = std::fs::remove_file(&*generic).is_ok();
     if removed {
         lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), false);
         update_listing(&generic, false);
@@ -815,7 +875,26 @@ pub fn exists(path: &str) -> bool {
     // Slow path: stat outside the lock so a blocking NAS call on the
     // background texture-loader thread doesn't stall the main thread
     // when it tries to acquire the same mutex (e.g. Scripting::fireEvent).
-    let result = std::fs::metadata(get_generic_path(path)).is_ok();
+    let result = std::fs::metadata(&*generic_path(path)).is_ok();
+
+    lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), result);
+
+    result
+}
+
+/// [`exists`] of `path`, answered by [`exists`] of `same_file`, another
+/// spelling of the same file (the caller knows it, e.g. `path` without a
+/// `folder/..` pair): the file is `stat`ed once for all its spellings, and
+/// `path` is cached like [`exists`] does.
+pub fn exists_as(path: &str, same_file: &str) -> bool {
+    if let Some(&cached) = lock(&PATH_EXISTS_INDEX).get(path) {
+        return cached;
+    }
+    if let Some(listed) = listed_exists(path) {
+        return listed;
+    }
+
+    let result = exists(same_file);
 
     lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), result);
 
@@ -824,31 +903,30 @@ pub fn exists(path: &str) -> bool {
 
 /// `isAbsolute`: starts with `/`.
 pub fn is_absolute(path: &str) -> bool {
-    get_generic_path(path).starts_with('/')
+    generic_path(path).starts_with('/')
 }
 
 /// `isRegularFile` (follows symlinks).
 pub fn is_regular_file(path: &str) -> bool {
     // check if stat64 succeeded, then check for S_IFREG attribute
-    std::fs::metadata(get_generic_path(path)).is_ok_and(|info| info.file_type().is_file())
+    std::fs::metadata(&*generic_path(path)).is_ok_and(|info| info.file_type().is_file())
 }
 
 /// `isDirectory` (follows symlinks).
 pub fn is_directory(path: &str) -> bool {
     // check if stat64 succeeded, then check for S_IFDIR attribute
-    std::fs::metadata(get_generic_path(path)).is_ok_and(|info| info.file_type().is_dir())
+    std::fs::metadata(&*generic_path(path)).is_ok_and(|info| info.file_type().is_dir())
 }
 
 /// `isSymlink` (`lstat`).
 pub fn is_symlink(path: &str) -> bool {
     // check if lstat64 succeeded, then check for S_IFLNK attribute
-    std::fs::symlink_metadata(get_generic_path(path))
-        .is_ok_and(|info| info.file_type().is_symlink())
+    std::fs::symlink_metadata(&*generic_path(path)).is_ok_and(|info| info.file_type().is_symlink())
 }
 
 /// `isHidden`: the file name starts with `.`.
 pub fn is_hidden(path: &str) -> bool {
-    let path = get_generic_path(path);
+    let path = generic_path(path);
 
     // filenames starting with . are hidden in linux, we do this check for windows as well
     get_file_name(&path).starts_with('.')
@@ -865,7 +943,7 @@ pub fn is_executable(path: &str) -> bool {
     const MASK_EXEC: u32 = libc::S_IXUSR | libc::S_IXGRP | libc::S_IXOTH;
 
     // check if stat64 succeeded
-    match std::fs::metadata(get_generic_path(path)) {
+    match std::fs::metadata(&*generic_path(path)) {
         // check for mask attributes
         Ok(info) => (info.mode() & libc::S_IFMT) == MASK && (info.mode() & MASK_EXEC) != 0,
         Err(_) => false,
@@ -1025,7 +1103,7 @@ mod tests {
     }
 
     #[test]
-    fn generic_path() {
+    fn generic_path_conversions() {
         assert_eq!(get_generic_path(""), "");
         assert_eq!(get_generic_path("/"), "/");
         assert_eq!(get_generic_path("//"), "/");
@@ -1034,6 +1112,73 @@ mod tests {
         assert_eq!(get_generic_path("\\\\?\\C:\\x"), "C:/x");
         assert_eq!(get_generic_path("./a/"), "./a");
         assert_eq!(get_generic_path("été//x"), "été/x");
+    }
+
+    /// ES's `getGenericPath` loop on bytes (the code before the borrowed
+    /// fast path).
+    fn es_generic_path(path: &str) -> String {
+        let mut p = path.as_bytes();
+        if p.starts_with(b"\\\\?\\") {
+            p = &p[4..];
+        }
+        let mut out: Vec<u8> = Vec::with_capacity(p.len());
+        for &c in p {
+            let c = if c == b'\\' { b'/' } else { c };
+            if c == b'/' && out.last() == Some(&b'/') {
+                continue;
+            }
+            out.push(c);
+        }
+        while out.len() > 1 && out.last() == Some(&b'/') {
+            out.pop();
+        }
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn generic_path_borrows_generic_paths_and_agrees_with_es() {
+        let pieces = ["", "/", "\\", "a", "é", ".", "..", "\\\\?\\", "//", "bc"];
+        let mut inputs = Vec::new();
+        for a in pieces {
+            for b in pieces {
+                for c in pieces {
+                    for d in pieces {
+                        inputs.push(format!("{a}{b}{c}{d}"));
+                    }
+                }
+            }
+        }
+        for path in &inputs {
+            let expected = es_generic_path(path);
+            let generic = generic_path(path);
+            assert_eq!(generic, expected, "{path:?}");
+            assert_eq!(get_generic_path(path), expected, "{path:?}");
+            // already generic: borrowed, no copy
+            let borrowed = matches!(generic, Cow::Borrowed(_));
+            let unchanged = path.strip_prefix("\\\\?\\").unwrap_or(path) == expected;
+            assert_eq!(borrowed, unchanged, "{path:?}");
+            assert_eq!(into_generic(path.clone()), expected, "{path:?}");
+        }
+    }
+
+    #[test]
+    fn entry_paths_are_generic() {
+        let name = std::ffi::OsStr::new;
+        assert_eq!(entry_path("/a", name("b")), "/a/b");
+        assert_eq!(entry_path("/", name("b")), "/b");
+        assert_eq!(entry_path("", name("b")), "/b");
+        assert_eq!(entry_path("/a", name("b\\c")), "/a/b/c");
+        assert_eq!(entry_path("/a", name("é")), "/a/é");
+        // invalid UTF-8 is decoded lossily (module documentation)
+        assert_eq!(
+            entry_path("/a", std::os::unix::ffi::OsStrExt::from_bytes(b"x\xff")),
+            "/a/x\u{fffd}"
+        );
+        assert!(
+            get_dir_content("/", false)
+                .iter()
+                .all(|p| p.starts_with('/') && !p[1..].contains('/'))
+        );
     }
 
     #[test]
@@ -1075,6 +1220,9 @@ mod tests {
             "it\\'s\\ \\\"\\$x\\\"\\;\\&\\<\\>\\*\\?\\^\\{\\}"
         );
         assert_eq!(get_escaped_path("a\\b"), "a/b");
+        assert_eq!(get_escaped_path("é (à)"), "é\\ \\(à\\)");
+        assert_eq!(get_escaped_path("(x"), "\\(x");
+        assert_eq!(get_escaped_path(""), "");
     }
 
     #[test]
@@ -1149,6 +1297,20 @@ mod tests {
         assert_eq!(
             remove_common_path("/a/b", "", true),
             ("a/b".to_owned(), true)
+        );
+        assert_eq!(
+            remove_common_path("/jeux/é/à.sfc", "/jeux/é", true),
+            ("à.sfc".to_owned(), true)
+        );
+        assert_eq!(
+            remove_common_path("/jeux/éa", "/jeux/é", true),
+            ("/jeux/éa".to_owned(), false)
+        );
+        assert_eq!(remove_common_path("", "", true), (String::new(), true));
+        // the directory check: a file's folder is the common path
+        assert_eq!(
+            resolve_relative_path("./b", "/nonexistent-misterstation/a.xml", true, false),
+            "/nonexistent-misterstation/b"
         );
     }
 
@@ -1269,6 +1431,27 @@ mod tests {
         assert!(!exists(&other));
         assert!(!std::path::Path::new(&other).exists());
         assert!(remove_file(&other));
+    }
+
+    #[test]
+    fn exists_as_answers_for_another_spelling() {
+        let (_dir, root) = tmp();
+        std::fs::create_dir(format!("{root}/sub")).unwrap();
+        std::fs::write(format!("{root}/f"), b"").unwrap();
+        let spelled = format!("{root}/sub/../f");
+        assert!(exists_as(&spelled, &format!("{root}/f")));
+        // cached under both spellings, like `exists`
+        std::fs::remove_file(format!("{root}/f")).unwrap();
+        assert!(exists(&spelled));
+        assert!(exists(&format!("{root}/f")));
+        let missing = format!("{root}/sub/../g");
+        assert!(!exists_as(&missing, &format!("{root}/g")));
+        assert!(!exists(&missing));
+        // an earlier answer for the spelling wins, like `exists`
+        let cached = format!("{root}/sub/../h");
+        assert!(!exists(&cached));
+        std::fs::write(format!("{root}/h"), b"").unwrap();
+        assert!(!exists_as(&cached, &format!("{root}/h")));
     }
 
     #[test]
