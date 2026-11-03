@@ -536,6 +536,8 @@ at 600 M instructions per second.
 
 | Group | Hot spot | Scenario | Metric before -> after | Estimated DE10-Nano gain |
 |---|---|---|---|---|
+| A | #1 | `idle`, screensavers, `dialogs`, `*-idle` phases | 8,000-25,000 -> about 60 loops/s; CPU 19-86 % -> 2-6 %; read syscalls -99 %; phase `Ir` -67 to -91 % | about 95 % of one A9 core freed on static screens (60 frames of 0.2-0.85 ms: 1-5 % of a core instead of 100 %) |
+| A | #1 | `system-scroll`, `gamelist-*` | drawn frames capped at the refresh rate, animation durations unchanged | no change to the cost of a drawn frame |
 | E | #6 | `menu` | resource opens 542 -> 96, stats 661 -> 215, texture-load instructions 27.6 M -> 2.7 M | 3-10 ms and 10-60 SD card reads per menu opening |
 | E | #6 | `mister-menus` | opens 317 -> 78 (`option_arrow.svg` 114 -> 2, `busy_*.svg` 13-16 -> at most 7) | same per screen |
 | E | #4 (texture cache) | `menu` idle / `gamelist-grid` idle | cache instructions per iteration 813 -> 182 / 2,123 -> 462; allocations per iteration 98.9 -> 97.0 / 114 -> 109 | 1-3 µs and 2-5 allocations per frame |

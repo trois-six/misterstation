@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-03
+* **Update**: Main loop frame pacing (wave 6 group A) documented in the [main program](/porting/app-main.md), [native backend](/porting/backend-native.md) and [SDL2 and OpenGL backend](/porting/backend-sdl-gl.md) notes; results in the [performance baseline](/research/performance-baseline.md).
+
 ## 2026-11-02
 * **Update**: Porting notes ([core utilities](/porting/core-utils.md), [base components](/porting/core-components-base.md), [list components](/porting/core-components-lists.md), [main](/porting/app-main.md)): settings lookup cache, screensaver reads without copies, single row walk in ComponentList (wave 6 group D); results in the [performance baseline](/research/performance-baseline.md).
 * **Update**: [Core resources notes](/porting/core-resources.md): wave 6 performance (resource SVG raster cache, allocation-free texture recency list, bundled fonts mapped once, reloadable list pruning), `OptimizeVRAM` and font atlas analysis; [performance baseline](/research/performance-baseline.md): phase B results section.
