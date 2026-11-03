@@ -72,8 +72,8 @@ use super::scripting;
 use super::settings;
 use super::test_lock;
 use super::utils::file_system_util;
-use super::utils::pugixml::XmlParseResult;
-use super::utils::xml_writer::{Document, Element, Node};
+use super::utils::pugixml::{XmlDocument, XmlNode, XmlNodeType, XmlParseResult};
+use super::utils::xml_writer::{Attribute, Document, Element, Node};
 use super::window;
 
 const KEYBOARD_GUID_STRING: &str = "-1";
@@ -792,23 +792,55 @@ fn try_load_input_config(path: &str, config: &InputConfig, allow_approximate: bo
 /// `es_input.cfg`, or pugixml's error description: what
 /// [`try_load_input_config`] looks devices up in. An empty list when the
 /// document has no `<inputList>` (no device found, like ES).
-fn input_config_entries(doc: Document, res: &XmlParseResult) -> Result<Vec<Element>, &'static str> {
+///
+/// Only these entries are copied out of the parsed document (wave 6, H):
+/// the rest of the file (`<inputAction>`, other elements) is read in
+/// place, not copied into an owned `Document` first.
+fn input_config_entries(
+    dom: &XmlDocument,
+    res: &XmlParseResult,
+) -> Result<Vec<Element>, &'static str> {
     if !res.ok() {
         return Err(res.description());
     }
-    let root = doc.children.into_iter().find_map(|n| match n {
-        Node::Element(e) if e.name == "inputList" => Some(e),
-        _ => None,
-    });
+    let is_element =
+        |n: &XmlNode<'_>, name: &str| n.node_type() == XmlNodeType::Element && n.name() == name;
+    let root = dom.children().find(|n| is_element(n, "inputList"));
     Ok(root.map_or_else(Vec::new, |root| {
-        root.children
-            .into_iter()
-            .filter_map(|n| match n {
-                Node::Element(e) if e.name == "inputConfig" => Some(e),
-                _ => None,
-            })
+        root.children()
+            .filter(|n| is_element(n, "inputConfig"))
+            .map(element_from_dom)
             .collect()
     }))
+}
+
+/// An element of the parsed document, copied as `xml_writer`'s
+/// `Element::from_dom` copies it (elements, attributes, text: what
+/// `InputConfig::load_from_xml` reads).
+fn element_from_dom(node: XmlNode<'_>) -> Element {
+    let mut element = Element::new(node.name());
+    element.attributes = node
+        .attributes()
+        .map(|a| Attribute {
+            name: a.name().to_owned(),
+            value: a.value().to_owned(),
+        })
+        .collect();
+    element.children = node
+        .children()
+        .map(|n| match n.node_type() {
+            XmlNodeType::Pcdata => Node::Pcdata(n.value().to_owned()),
+            XmlNodeType::Cdata => Node::Cdata(n.value().to_owned()),
+            XmlNodeType::Comment => Node::Comment(n.value().to_owned()),
+            XmlNodeType::Pi => Node::Pi {
+                target: n.name().to_owned(),
+                value: (!n.value().is_empty()).then(|| n.value().to_owned()),
+            },
+            XmlNodeType::Doctype => Node::Doctype(n.value().to_owned()),
+            _ => Node::Element(element_from_dom(n)),
+        })
+        .collect();
+    element
 }
 
 /// The search of `tryLoadInputConfig` in the file's `<inputConfig>`
@@ -888,7 +920,8 @@ mod input_files {
     use std::cell::RefCell;
     use std::os::unix::fs::MetadataExt;
 
-    use super::super::utils::xml_writer::{Document, Element};
+    use super::super::utils::pugixml::XmlDocument;
+    use super::super::utils::xml_writer::Element;
     use super::input_config_entries;
 
     /// The largest file kept parsed (a file of a few hundred pads).
@@ -940,9 +973,9 @@ mod input_files {
     fn parse(path: &str) -> Entries {
         #[cfg(test)]
         PARSES.with(|p| p.set(p.get() + 1));
-        let mut doc = Document::new();
-        let res = doc.load_file(path);
-        input_config_entries(doc, &res)
+        let mut dom = XmlDocument::new();
+        let res = dom.load_file(path);
+        input_config_entries(&dom, &res)
     }
 
     /// Runs `f` on the entries of `path` (or its parse error), parsing

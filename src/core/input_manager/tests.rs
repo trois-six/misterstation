@@ -1566,16 +1566,21 @@ fn kept_entries_are_the_ones_the_document_gives() {
             entry("B", "g2", 2),
             entry("C", "g3", 3)
         ),
+        // text, CDATA and nested elements inside an entry are copied too
+        "<inputList><inputConfig deviceGUID=\"g\" deviceName=\"n\">t<![CDATA[c]]>\
+         <input name=\"a\" type=\"button\" id=\"1\" value=\"1\"><x y=\"z\"/></input>\
+         </inputConfig></inputList>"
+            .to_owned(),
         "<somethingElse />".to_owned(),
         "<inputList></inputList>".to_owned(),
         "<inputList><broken".to_owned(),
         String::new(),
     ];
     for text in &texts {
-        let mut doc = Document::new();
-        let res = doc.load_string(text);
+        let mut dom = XmlDocument::new();
+        let res = dom.load_string(text);
         assert_eq!(
-            input_config_entries(doc, &res),
+            input_config_entries(&dom, &res),
             entries_in_document(text),
             "{text}"
         );
