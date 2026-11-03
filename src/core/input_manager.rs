@@ -820,7 +820,10 @@ fn find_input_config<'a>(
 ) -> Option<&'a Element> {
     let guid = config.get_device_guid_string();
     let name = config.get_device_name();
-    let attr = |e: &Element, key: &str| e.attribute(key).unwrap_or("").to_owned();
+    // (borrowed: no copy of each attribute per comparison)
+    fn attr<'e>(e: &'e Element, key: &str) -> &'e str {
+        e.attribute(key).unwrap_or("")
+    }
 
     // Search for exact match guid + name
     let mut found = entries
@@ -852,7 +855,7 @@ fn find_input_config<'a>(
                 // the CRC bytes.
                 entries
                     .iter()
-                    .find(|e| guid_eq_ignoring_crc(&attr(e, "deviceGUID"), guid))
+                    .find(|e| guid_eq_ignoring_crc(attr(e, "deviceGUID"), guid))
             });
         if let Some(e) = found {
             log::info!(
