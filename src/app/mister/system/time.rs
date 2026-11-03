@@ -25,8 +25,9 @@
 //!   timeout; no polling, `ntp.conf` is never rewritten.
 //!
 //! Cost: nothing until a menu calls these; the status is one `adjtimex`,
-//! a stat of `/dev/rtc0`, one `ioctl` and one scan of `/proc` (about 100
-//! entries, RAM). Sync: one DNS lookup and one 48-byte UDP exchange.
+//! a stat of `/dev/rtc0`, one `ioctl` and `ntpd`'s pid file (one scan of
+//! `/proc`, about 100 `comm` reads in RAM, when it does not name an
+//! `ntpd`). Sync: one DNS lookup and one 48-byte UDP exchange.
 
 use std::io;
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
@@ -202,16 +203,22 @@ pub fn save_to_rtc(device: &Path) -> io::Result<()> {
 }
 
 /// Whether an `ntpd` process runs (`/proc/<pid>/comm`).
+///
+/// Performance (wave 6, I): the `ntpd` of `S49ntp` writes its pid to
+/// `/var/run/ntpd.pid`; when that process is an `ntpd`, two small reads
+/// answer. Otherwise (no pid file, a stale one, an `ntpd` started
+/// without `-p`), `/proc` is scanned as before, reading only `comm` and
+/// stopping at the first `ntpd`: the same answer either way.
 pub fn ntpd_running(roots: &Roots) -> bool {
-    let Ok(entries) = std::fs::read_dir(&roots.proc_dir) else {
-        return false;
-    };
-    entries.flatten().any(|e| {
-        e.file_name()
-            .to_str()
-            .is_some_and(|n| n.bytes().all(|c| c.is_ascii_digit()))
-            && std::fs::read(e.path().join("comm")).is_ok_and(|c| c == b"ntpd\n")
-    })
+    let mut buf = [0u8; 80];
+    let from_pid_file = std::fs::read_to_string(roots.map(super::services::NTPD_PID))
+        .ok()
+        .and_then(|s| s.trim().parse::<u32>().ok())
+        .is_some_and(|pid| {
+            let comm = roots.proc_dir.join(pid.to_string()).join("comm");
+            super::services::read_comm(&comm, &mut buf) == Some("ntpd")
+        });
+    from_pid_file || super::services::any_process_named(roots, &["ntpd"])
 }
 
 /// What the time menu shows.
@@ -671,6 +678,33 @@ mod tests {
             ..s
         };
         assert!(ok.can_save_to_rtc());
+    }
+
+    #[test]
+    fn ntpd_is_found_from_its_pid_file_or_by_a_scan() {
+        let t = tempfile::tempdir().unwrap();
+        let r = Roots::under(t.path());
+        let add = |pid: u32, comm: &str| {
+            std::fs::create_dir_all(r.proc_dir.join(pid.to_string())).unwrap();
+            std::fs::write(r.proc_dir.join(format!("{pid}/comm")), format!("{comm}\n")).unwrap();
+        };
+        let pid_file = r.map(super::super::services::NTPD_PID);
+        std::fs::create_dir_all(pid_file.parent().unwrap()).unwrap();
+        add(1, "init");
+        add(30, "sshd");
+        // a stale pid file (another process now): the scan answers
+        std::fs::write(&pid_file, "30\n").unwrap();
+        assert!(!ntpd_running(&r));
+        add(412, "ntpd");
+        assert!(ntpd_running(&r));
+        // the pid file names it
+        std::fs::write(&pid_file, "412\n").unwrap();
+        assert!(ntpd_running(&r));
+        // the pid file names a process gone: the scan finds none
+        std::fs::remove_dir_all(r.proc_dir.join("412")).unwrap();
+        assert!(!ntpd_running(&r));
+        std::fs::write(&pid_file, "garbage").unwrap();
+        assert!(!ntpd_running(&r));
     }
 
     #[test]

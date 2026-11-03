@@ -423,13 +423,55 @@ pub fn parse_stat(stat: &str) -> Option<Process> {
     Some(Process { pid, ppid, comm })
 }
 
-/// The processes whose `comm` is one of `names` (one small procfs read per
-/// process: about 100 on MiSTer, well under 5 ms, estimate).
+/// The processes whose `comm` is one of `names`, by pid.
+///
+/// Performance (wave 6, I): each process's `comm` (`/proc/<pid>/comm`, at
+/// most 64 bytes, read once into a stack buffer: open, read, close) is
+/// read first, and `stat` (about 250 bytes, which the kernel builds from
+/// many fields, read through `read_to_string`: open, `statx`, four reads,
+/// close) only for the processes whose name matches, for their parent. Both
+/// files show the same name (`proc_task_name` without escaping), so the
+/// result is the one of reading every `stat`: 3 system calls per process
+/// instead of 7 (about 100 processes on MiSTer: 300 instead of 700, and
+/// no allocation per process).
 pub fn processes_named(roots: &Roots, names: &[&str]) -> Vec<Process> {
-    let Ok(dir) = std::fs::read_dir(&roots.proc_dir) else {
-        return Vec::new();
-    };
     let mut found = Vec::new();
+    for_each_process(roots, |pid_dir, comm| {
+        if !names.contains(&comm) {
+            return false;
+        }
+        if let Ok(stat) = std::fs::read_to_string(pid_dir.join("stat"))
+            && let Some(p) = parse_stat(&stat)
+            && names.contains(&p.comm.as_str())
+        {
+            found.push(p);
+        }
+        false
+    });
+    found.sort_by_key(|p| p.pid);
+    found
+}
+
+/// Whether a process whose `comm` is one of `names` runs (reads only
+/// `comm`, and stops at the first one found).
+pub fn any_process_named(roots: &Roots, names: &[&str]) -> bool {
+    let mut any = false;
+    for_each_process(roots, |_, comm| {
+        any = names.contains(&comm);
+        any
+    });
+    any
+}
+
+/// Calls `f(/proc/<pid>, comm)` for each process (in `/proc` order) until
+/// it returns true. `comm` is `/proc/<pid>/comm` without its newline;
+/// processes gone meanwhile are skipped.
+fn for_each_process(roots: &Roots, mut f: impl FnMut(&Path, &str) -> bool) {
+    let Ok(dir) = std::fs::read_dir(&roots.proc_dir) else {
+        return;
+    };
+    let mut path = roots.proc_dir.clone();
+    let mut buf = [0u8; 80];
     for entry in dir.flatten() {
         let name = entry.file_name();
         let Some(pid) = name
@@ -438,17 +480,28 @@ pub fn processes_named(roots: &Roots, names: &[&str]) -> Vec<Process> {
         else {
             continue;
         };
-        let Ok(stat) = std::fs::read_to_string(roots.proc_dir.join(pid).join("stat")) else {
-            continue;
-        };
-        if let Some(p) = parse_stat(&stat)
-            && names.contains(&p.comm.as_str())
-        {
-            found.push(p);
+        path.push(pid);
+        path.push("comm");
+        let comm = read_comm(&path, &mut buf);
+        path.pop();
+        let stop = comm.is_some_and(|comm| f(&path, comm));
+        path.pop();
+        if stop {
+            return;
         }
     }
-    found.sort_by_key(|p| p.pid);
-    found
+}
+
+/// `/proc/<pid>/comm` without its newline, read in one `read(2)` into
+/// `buf` (the kernel writes at most 64 bytes).
+pub fn read_comm<'a>(path: &Path, buf: &'a mut [u8]) -> Option<&'a str> {
+    use std::io::Read;
+    let n = std::fs::File::open(path).ok()?.read(buf).ok()?;
+    if n == 0 || n == buf.len() {
+        return None;
+    }
+    let line = &buf[..n];
+    std::str::from_utf8(line.strip_suffix(b"\n").unwrap_or(line)).ok()
 }
 
 /// How long a stop waits for the daemons to exit.
@@ -919,7 +972,7 @@ pub(crate) fn reload_sshd(host: &Host<'_>) -> Result<()> {
 
 pub(crate) const NTP_CONF: &str = "/etc/ntp.conf";
 const NTPD: &str = "/usr/sbin/ntpd";
-const NTPD_PID: &str = "/var/run/ntpd.pid";
+pub(crate) const NTPD_PID: &str = "/var/run/ntpd.pid";
 
 /// The servers of an `ntp.conf` (`server` and `pool` lines), in order.
 pub fn parse_ntp_servers(text: &str) -> Vec<String> {
@@ -1078,6 +1131,8 @@ pub(crate) mod tests {
                 format!("{pid} ({comm}) S {ppid} {pid} {pid} 0 -1 4194560 0 0"),
             )
             .unwrap();
+            // the kernel shows the same name in `comm`
+            std::fs::write(dir.join("comm"), format!("{comm}\n")).unwrap();
             pid
         }
 
@@ -1308,6 +1363,92 @@ pub(crate) mod tests {
         assert_eq!(parse_stat("x (sshd) S 1"), None);
         assert_eq!(parse_stat("1 (init"), None);
         assert_eq!(parse_stat("1 (init) S"), None);
+    }
+
+    /// The scan before wave 6: every `/proc/<pid>/stat` read and parsed.
+    fn processes_named_by_stat(roots: &Roots, names: &[&str]) -> Vec<Process> {
+        let mut found: Vec<Process> = std::fs::read_dir(&roots.proc_dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_str()
+                    .unwrap()
+                    .bytes()
+                    .all(|b| b.is_ascii_digit())
+            })
+            .filter_map(|e| std::fs::read_to_string(e.path().join("stat")).ok())
+            .filter_map(|stat| parse_stat(&stat))
+            .filter(|p| names.contains(&p.comm.as_str()))
+            .collect();
+        found.sort_by_key(|p| p.pid);
+        found
+    }
+
+    #[test]
+    fn the_comm_scan_finds_what_the_stat_scan_found() {
+        let t = tempfile::tempdir().unwrap();
+        let roots = Roots::under(t.path());
+        // what the kernel shows: the same name in `stat` and `comm`
+        let add = |pid: u32, comm: &str, ppid: u32| {
+            let dir = roots.proc_dir.join(pid.to_string());
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("stat"), format!("{pid} ({comm}) S {ppid} 0 0")).unwrap();
+            std::fs::write(dir.join("comm"), format!("{comm}\n")).unwrap();
+        };
+        add(1, "init", 0);
+        add(2, "kthreadd", 0);
+        add(40, "kworker/u4:1-events_unbound", 2);
+        add(612, "sshd", 1);
+        add(700, "sshd", 612);
+        add(650, "smbd", 1);
+        add(651, "nmbd", 1);
+        add(90, "a (sshd) b", 1);
+        add(91, "sshd-session", 612);
+        add(412, "ntpd", 1);
+        // not processes, or gone meanwhile
+        std::fs::create_dir_all(roots.proc_dir.join("self")).unwrap();
+        std::fs::create_dir_all(roots.proc_dir.join("sys/kernel")).unwrap();
+        std::fs::create_dir_all(roots.proc_dir.join("999")).unwrap();
+        for names in [
+            &["sshd"][..],
+            &["smbd", "nmbd"],
+            &["proftpd"],
+            &["ntpd"],
+            &["a (sshd) b"],
+            &["sshd", "proftpd", "smbd", "nmbd"],
+            &[],
+        ] {
+            let found = processes_named(&roots, names);
+            assert_eq!(found, processes_named_by_stat(&roots, names), "{names:?}");
+            assert_eq!(any_process_named(&roots, names), !found.is_empty());
+        }
+        assert_eq!(
+            processes_named(&roots, &["sshd"])
+                .iter()
+                .map(|p| (p.pid, p.ppid))
+                .collect::<Vec<_>>(),
+            [(612, 1), (700, 612)]
+        );
+        // no /proc
+        let none = Roots::under(&t.path().join("none"));
+        assert!(processes_named(&none, &["sshd"]).is_empty());
+        assert!(!any_process_named(&none, &["sshd"]));
+    }
+
+    #[test]
+    fn comm_is_read_without_its_newline() {
+        let t = tempfile::tempdir().unwrap();
+        let path = t.path().join("comm");
+        let mut buf = [0u8; 80];
+        std::fs::write(&path, "sshd\n").unwrap();
+        assert_eq!(read_comm(&path, &mut buf), Some("sshd"));
+        std::fs::write(&path, "").unwrap();
+        assert_eq!(read_comm(&path, &mut buf), None);
+        // longer than any comm: not a process name
+        std::fs::write(&path, "x".repeat(80)).unwrap();
+        assert_eq!(read_comm(&path, &mut buf), None);
+        assert_eq!(read_comm(&t.path().join("gone"), &mut buf), None);
     }
 
     #[test]
