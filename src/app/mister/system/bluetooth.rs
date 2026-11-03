@@ -156,6 +156,10 @@ pub struct Options {
     /// [`Command::Answer`].
     pub auto_accept: bool,
     pub pin_code: String,
+    /// Whether [`Command::ResetBeforePair`] resets the controller: Main's
+    /// `bt_reset_before_pair` (reads `MiSTer.ini`; called on the worker,
+    /// never on the GUI thread). Never by default.
+    pub reset_before_pair: fn() -> bool,
 }
 
 impl Default for Options {
@@ -166,6 +170,7 @@ impl Default for Options {
             capability: Capability::default(),
             auto_accept: true,
             pin_code: DEFAULT_PIN.to_owned(),
+            reset_before_pair: || false,
         }
     }
 }
@@ -412,6 +417,10 @@ pub enum Command {
     },
     /// `hciconfig hciN reset` (MiSTer.ini `bt_reset_before_pair`).
     ResetController,
+    /// [`ResetController`](Self::ResetController) when
+    /// [`Options::reset_before_pair`] says so (what Main does before
+    /// pairing); the INI is read here, on the worker.
+    ResetBeforePair,
     /// Post the state again (re-reads the HID batteries).
     Refresh,
 }
@@ -1318,6 +1327,11 @@ impl Client {
                     .unwrap_or(0);
                 let r = reset_controller(index);
                 self.notice(Action::Reset, None, r.err().map(|e| e.to_string()));
+            }
+            Command::ResetBeforePair => {
+                if (self.opts.reset_before_pair)() {
+                    self.handle_command(Command::ResetController);
+                }
             }
             Command::Refresh => {}
         }
@@ -2598,6 +2612,30 @@ mod tests {
             any_device: false,
         });
         assert!(h.sent_call(ADAPTER, "StopDiscovery"));
+    }
+
+    #[test]
+    fn the_reset_before_pairing_is_decided_on_the_worker() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static ASKED: AtomicUsize = AtomicUsize::new(0);
+        // (a real reset is not tried here: it would act on the host)
+        fn no() -> bool {
+            ASKED.fetch_add(1, Ordering::SeqCst);
+            false
+        }
+        let mut h = Harness::running(Options {
+            reset_before_pair: no,
+            ..opts()
+        });
+        h.command(Command::AutoPair {
+            on: true,
+            any_device: false,
+        });
+        assert_eq!(ASKED.load(Ordering::SeqCst), 0);
+        h.command(Command::ResetBeforePair);
+        assert_eq!(ASKED.load(Ordering::SeqCst), 1);
+        // not asked: no reset, no notice
+        assert!(h.state().notices.is_empty());
     }
 
     #[test]

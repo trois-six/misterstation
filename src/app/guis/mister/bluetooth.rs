@@ -63,8 +63,14 @@ pub(crate) struct Backend {
     /// Where `/sys` is (USB adapter reset).
     pub roots: Roots,
     pub start: StartBt,
-    /// `bt_reset_before_pair` of the INI Main reads.
-    pub reset_before_pair: Box<dyn Fn() -> bool>,
+}
+
+/// `bt_reset_before_pair` of the INI Main reads ([`Options::reset_before_pair`]:
+/// called on the Bluetooth worker, as it reads the SD card).
+fn system_reset_before_pair() -> bool {
+    super::controllers::main_ini(&Roots::system())
+        .and_then(|c| c.uint("bt_reset_before_pair"))
+        .is_some_and(|v| v != 0)
 }
 
 impl Backend {
@@ -75,6 +81,7 @@ impl Backend {
             start: Box::new(|waker| {
                 let options = Options {
                     auto_accept: false,
+                    reset_before_pair: system_reset_before_pair,
                     ..Options::default()
                 };
                 match Bluetooth::start(options, Some(waker)) {
@@ -84,11 +91,6 @@ impl Backend {
                         None
                     }
                 }
-            }),
-            reset_before_pair: Box::new(|| {
-                super::controllers::main_ini(&Roots::system())
-                    .and_then(|c| c.uint("bt_reset_before_pair"))
-                    .is_some_and(|v| v != 0)
             }),
         }
     }
@@ -465,16 +467,16 @@ impl Screen for BluetoothScreen {
             },
         );
         if adapter.powered {
-            let (s, backend) = (session.clone(), self.backend.clone());
+            let s = session.clone();
             b.switch(
                 "auto-pair",
                 tr("PAIR BLUETOOTH PADS AUTOMATICALLY"),
                 state.auto_pair,
                 move |on| {
                     if on {
-                        if (backend.reset_before_pair)() {
-                            s.send(Command::ResetController);
-                        }
+                        // the worker reads the INI (wave 6, I: not on the
+                        // GUI thread)
+                        s.send(Command::ResetBeforePair);
                         live::toast(tr("PUT YOUR PAD IN PAIRING MODE"));
                     }
                     s.send(Command::AutoPair {

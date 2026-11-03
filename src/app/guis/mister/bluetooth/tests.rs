@@ -45,12 +45,11 @@ impl FakeBt {
     }
 }
 
-fn backend(bt: &Rc<FakeBt>, roots: Roots, reset_before_pair: bool) -> Backend {
+fn backend(bt: &Rc<FakeBt>, roots: Roots) -> Backend {
     let bt = bt.clone();
     Backend {
         roots,
         start: Box::new(move |_| Some(Box::new(BtHandle(bt.clone())) as Box<dyn BtLink>)),
-        reset_before_pair: Box::new(move || reset_before_pair),
     }
 }
 
@@ -162,7 +161,7 @@ fn scanning() -> BtState {
 fn the_rows_follow_the_worker() {
     let env = Env::new();
     let bt = Rc::new(FakeBt::default());
-    open_with(backend(&bt, Roots::system(), false));
+    open_with(backend(&bt, Roots::system()));
     assert!(top_is::<LiveMenu<BluetoothScreen>>());
     let menu = top_menu::<BluetoothScreen>();
     assert_eq!(labels(&menu), ["STATUS"]);
@@ -274,14 +273,18 @@ fn the_rows_follow_the_worker() {
     );
 
     // automatic pairing, after a controller reset when the INI asks it
+    // (the worker reads it)
     select(&menu, "PAIR BLUETOOTH PADS AUTOMATICALLY");
     env.press(KEY_A);
     assert_eq!(
         bt.sent(),
-        [Command::AutoPair {
-            on: true,
-            any_device: false
-        }]
+        [
+            Command::ResetBeforePair,
+            Command::AutoPair {
+                on: true,
+                any_device: false
+            }
+        ]
     );
 
     // forget all
@@ -301,16 +304,17 @@ fn the_rows_follow_the_worker() {
 fn automatic_pairing_resets_the_controller_when_the_ini_asks() {
     let env = Env::new();
     let bt = Rc::new(FakeBt::default());
-    open_with(backend(&bt, Roots::system(), true));
+    open_with(backend(&bt, Roots::system()));
     bt.post(running(true));
     update();
     let menu = top_menu::<BluetoothScreen>();
     select(&menu, "PAIR BLUETOOTH PADS AUTOMATICALLY");
     env.press(KEY_A);
+    // the INI is read on the worker, which resets when it asks
     assert_eq!(
         bt.sent(),
         [
-            Command::ResetController,
+            Command::ResetBeforePair,
             Command::AutoPair {
                 on: true,
                 any_device: false
@@ -324,7 +328,7 @@ fn automatic_pairing_resets_the_controller_when_the_ini_asks() {
 fn agent_questions_are_dialogs() {
     let env = Env::new();
     let bt = Rc::new(FakeBt::default());
-    open_with(backend(&bt, Roots::system(), false));
+    open_with(backend(&bt, Roots::system()));
     let ask = |id, kind| {
         let mut state = scanning();
         state.agent = Some(AgentRequest {
@@ -455,7 +459,7 @@ fn session_below() -> Rc<BtSession> {
 fn device_options() {
     let env = Env::new();
     let bt = Rc::new(FakeBt::default());
-    open_with(backend(&bt, Roots::system(), false));
+    open_with(backend(&bt, Roots::system()));
     bt.post(running(true));
     update();
     select(&top_menu::<BluetoothScreen>(), "8BitDo Pro 2");
@@ -527,7 +531,7 @@ fn a_missing_adapter_offers_the_usb_reset() {
     fs::create_dir_all(dongle.join("1-1:1.0/bluetooth/hci0")).unwrap();
     fs::write(dongle.join("authorized"), "1").unwrap();
     let bt = Rc::new(FakeBt::default());
-    open_with(backend(&bt, roots, false));
+    open_with(backend(&bt, roots));
     bt.post(BtState {
         service: Service::Running,
         ..BtState::default()
@@ -551,7 +555,6 @@ fn a_failed_start_shows_unavailable() {
     open_with(Backend {
         roots: Roots::system(),
         start: Box::new(|_| None),
-        reset_before_pair: Box::new(|| false),
     });
     let menu = top_menu::<BluetoothScreen>();
     assert_eq!(value(&menu, "STATUS"), "UNAVAILABLE");
