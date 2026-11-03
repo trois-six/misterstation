@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-03
+* **Update**: [Data model notes](/porting/app-data.md) and [core utilities notes](/porting/core-utils.md): wave 6 performance sections (compact metadata values, filter index keys, gamelist writes from the parsed document, XML parse buffer as string table, streaming XML writer, compact MAME name lists and flat-list reader); results in the [performance baseline](/research/performance-baseline.md).
 * **Update**: [Architecture](/ARCHITECTURE.md): the reference checkouts live in `target/ref/` (no machine-specific paths).
 * **Update**: Main loop frame pacing (wave 6 group A) documented in the [main program](/porting/app-main.md), [native backend](/porting/backend-native.md) and [SDL2 and OpenGL backend](/porting/backend-sdl-gl.md) notes; results in the [performance baseline](/research/performance-baseline.md).
 

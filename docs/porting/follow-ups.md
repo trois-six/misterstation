@@ -111,6 +111,9 @@ intent is unclear.
 
 | Item | Fix |
 |---|---|
+| Settings are saved through a DOM copy (about 7 allocations per setting) | write them with `xml_writer::Writer` in `settings::save_file_to` (same bytes) |
+| The XML parser's inner scan loop is a straight port of pugixml's (about 138 M instructions at the large start-up) | a faster byte scan, with the parser's equivalence tests |
+| MAME names are loaded at start-up even with no arcade or Neo Geo system (73 M instructions) | load them on first use; the "Parsing XML file mamenames.xml" log moves |
 | SIGTERM outside MiSTer mode kills the program without ES's clean shutdown (no SDL_QUIT equivalent) | turn SIGTERM into a quit event in every build |
 | ScreenScraper non-404 HTTP errors still show "Error parsing XML" | report "HTTP <code>" and the first line of the body |
 | Joysticks are opened twice at startup: with evdev, one fd per startup pad stays open after unplugging until the next launch | coordinated fix in `input_manager` and both backends |

@@ -465,8 +465,9 @@ spin does not happen there, but every frame is a full redraw, as in ES.
   MiSTerStation on `nes`: explained, Batocera's default `SortSystems`
   (`manufacturer`) puts Nintendo before Sega, which is the intended
   Batocera behavior; the metadata editor shows the image path relative
-  (`./images/00000.png`) where ES shows it absolute. The image path is
-  checked by group G; the game list scenarios are equivalent either way
+  (`./images/00000.png`) where ES shows it absolute. The relative image path
+  is Batocera's editor behavior (`GuiMetaDataEd.cpp` reads `get(key, false)`),
+  checked by group G: the data model resolves paths as ES does; the game list scenarios are equivalent either way
   (same sizes).
 * MiSTerStation logs "Help icon ... misisng!" and draws no help icons
   when started outside the repository root without installed resources
@@ -538,6 +539,11 @@ at 600 M instructions per second.
 |---|---|---|---|---|
 | A | #1 | `idle`, screensavers, `dialogs`, `*-idle` phases | 8,000-25,000 -> about 60 loops/s; CPU 19-86 % -> 2-6 %; read syscalls -99 %; phase `Ir` -67 to -91 % | about 95 % of one A9 core freed on static screens (60 frames of 0.2-0.85 ms: 1-5 % of a core instead of 100 %) |
 | A | #1 | `system-scroll`, `gamelist-*` | drawn frames capped at the refresh rate, animation durations unchanged | no change to the cost of a drawn frame |
+| G | #5 (MAME names) | `startup` | `MameNames()` 189 M -> 73 M `Ir`; 81 k -> 8 allocations | 0.2 s per start-up |
+| G | #5 (XML parsing) | `large-startup` | 453 M -> 272 M `Ir` (MAME files included) | 0.3 s |
+| G | #5, #9 (start-up) | `large-startup` | `Ir` to the first frame 1.48 G -> 1.08 G; allocations 1.07 M -> 469 k; heap peak 52 -> 43 MB, RSS peak 89 -> 72 MB | 0.65 s and 9 MB |
+| G | #5, #9 (start-up) | `startup` | `Ir` to the first frame 266 M -> 145 M; allocations 88 k -> 7.3 k; heap peak 21.0 -> 18.1 MB | 0.2 s |
+| G | #13 (gamelist save) | `large-startup` exit / `launch` | 386 M -> 24 M `Ir` / 28.7 M -> 3.8 M | 0.6 s at exit, 40 ms per save after a game |
 | E | #6 | `menu` | resource opens 542 -> 96, stats 661 -> 215, texture-load instructions 27.6 M -> 2.7 M | 3-10 ms and 10-60 SD card reads per menu opening |
 | E | #6 | `mister-menus` | opens 317 -> 78 (`option_arrow.svg` 114 -> 2, `busy_*.svg` 13-16 -> at most 7) | same per screen |
 | E | #4 (texture cache) | `menu` idle / `gamelist-grid` idle | cache instructions per iteration 813 -> 182 / 2,123 -> 462; allocations per iteration 98.9 -> 97.0 / 114 -> 109 | 1-3 µs and 2-5 allocations per frame |
