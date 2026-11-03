@@ -23,6 +23,7 @@
 //! come from `ring`, already linked for TLS.
 
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use super::Roots;
 use super::atomic::write_atomic;
@@ -380,12 +381,29 @@ pub enum PasswordCheck {
     Unknown,
 }
 
+/// [`verify`] of the image's root password against `hash`, remembered
+/// for the last hash (wave 6, I): SHA-crypt's 5,000 rounds cost tens of
+/// milliseconds on the DE10-Nano (estimate) and SECURITY checks the same
+/// hash at every opening. One entry (the hash, about 60 bytes), only once
+/// SECURITY was opened.
+fn verify_default_root_password(hash: &str) -> Option<bool> {
+    static LAST: Mutex<Option<(String, Option<bool>)>> = Mutex::new(None);
+    if let Some((h, result)) = LAST.lock().unwrap_or_else(PoisonError::into_inner).as_ref()
+        && h == hash
+    {
+        return *result;
+    }
+    let result = verify(DEFAULT_ROOT_PASSWORD, hash);
+    *LAST.lock().unwrap_or_else(PoisonError::into_inner) = Some((hash.to_owned(), result));
+    result
+}
+
 /// Checks root's password as `security_fixes.sh` does.
 pub fn root_password_check(roots: &Roots) -> PasswordCheck {
     match root_hash(roots) {
         None => PasswordCheck::Unknown,
         Some(h) if h.is_empty() => PasswordCheck::Empty,
-        Some(h) => match verify(DEFAULT_ROOT_PASSWORD, &h) {
+        Some(h) => match verify_default_root_password(&h) {
             Some(true) => PasswordCheck::Default,
             Some(false) => PasswordCheck::Changed,
             None => PasswordCheck::Unknown,
@@ -866,6 +884,24 @@ mod tests {
     use super::*;
     use crate::app::mister::system::services::tests::{FIXTURES, Fixture};
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn the_remembered_default_password_check_agrees_with_verify() {
+        let default = "$5$vA/C74d1Vvtc0$xi.F5/06r8/go4HQFf/2GcjcRGQ9feD9UDTo51xuJi8";
+        let changed = sha_crypt(b"other", "$5$saltstring").unwrap();
+        for hash in [
+            default, &changed, default, default, "$1$md5", &changed, "$1$md5",
+        ] {
+            assert_eq!(
+                verify_default_root_password(hash),
+                verify(DEFAULT_ROOT_PASSWORD, hash),
+                "{hash}"
+            );
+        }
+        assert_eq!(verify_default_root_password(default), Some(true));
+        assert_eq!(verify_default_root_password(&changed), Some(false));
+        assert_eq!(verify_default_root_password("$1$md5"), None);
+    }
 
     #[test]
     fn sha_crypt_matches_glibc() {
