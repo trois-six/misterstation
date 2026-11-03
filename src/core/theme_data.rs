@@ -49,6 +49,8 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::{self, Display, Write as _};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 pub use self::binding::{Binding, BindingSource, BoundValue};
 pub use self::environment::{DialectSetting, ThemeEnvironment, environment, set_environment};
@@ -838,62 +840,176 @@ fn get_hex_color(str: &str) -> Result<u32, ThemeException> {
     Ok(val)
 }
 
+/// `resolveRelativePath(path, mPaths.back(), true)` for the theme file being
+/// parsed (`theme_file`).
+///
+/// ES's `resolveRelativePath` first asks whether `theme_file` is a
+/// directory (a `stat` for every path property and include: 58 per
+/// RetroPie carbon system theme) to use its parent. `theme_file` was just
+/// read by [`load_xml_file`], which only reads regular files, so the answer
+/// is always no: its parent is used directly, without the `stat`. Same
+/// result (`resolve_theme_relative_path_agrees_with_es` checks it).
+fn resolve_theme_relative_path(path: &str, theme_file: &str) -> String {
+    fs::resolve_relative_path(path, &fs::get_parent(theme_file), true, true)
+}
+
 /// `xml_document::load_file`: the document, or pugixml's description of
-/// what failed. While a [`FileCacheScope`] is alive each file is read and
-/// parsed once.
-fn load_xml_file(path: &str) -> Result<Rc<XmlDocument>, &'static str> {
-    if let Some(cached) = FILE_CACHE.with(|c| {
-        let c = c.borrow();
-        if c.depth == 0 {
-            return None;
-        }
-        c.files.get(path).cloned()
-    }) {
+/// what failed. During a theme loading pass (a [`FileCacheScope`] alive on
+/// any thread) each file is read and parsed once.
+fn load_xml_file(path: &str) -> Result<Arc<XmlDocument>, &'static str> {
+    let shared = LIVE_SCOPES.load(Ordering::SeqCst) > 0;
+    let key = if shared {
+        file_cache_key(path)
+    } else {
+        Cow::Borrowed(path)
+    };
+    if shared && let Some(Some(cached)) = with_pass(|p| p.files.get(&*key).cloned()) {
         return cached;
     }
 
+    // (parsed outside the lock: the threaded loading parses other files
+    // meanwhile)
     let mut doc = XmlDocument::new();
     let res = doc.load_file(path);
     let result = if res.ok() {
-        Ok(Rc::new(doc))
+        Ok(Arc::new(doc))
     } else {
         Err(res.description())
     };
 
-    FILE_CACHE.with(|c| {
-        let mut c = c.borrow_mut();
-        if c.depth > 0 {
-            c.files.insert(path.to_owned(), result.clone());
+    if shared {
+        // another thread may have parsed it meanwhile: keep one
+        if let Some(kept) = with_pass(|p| {
+            p.files
+                .entry(key.into_owned())
+                .or_insert(result.clone())
+                .clone()
+        }) {
+            return kept;
         }
-    });
+    }
     result
 }
 
-/// The parsed theme files of a [`FileCacheScope`].
+/// The key of the theme file `path` in the pass's cache: `path` without its
+/// `folder/..` pairs when `folder` is a real folder (not a symbolic link),
+/// which names the same file. Each RetroPie carbon system theme includes
+/// `./../carbon.xml`, resolved to `.../carbon/<system>/../carbon.xml`: the
+/// systems share one parse of `carbon.xml` (one `lstat` of the system's
+/// folder instead of an open, a read and a parse). Any other path (relative,
+/// with `.` or empty components, a link before `..`) is its own key.
+fn file_cache_key(path: &str) -> Cow<'_, str> {
+    if !path.starts_with('/') || !path.contains("/../") {
+        return Cow::Borrowed(path);
+    }
+
+    let mut key = String::with_capacity(path.len());
+    for part in path[1..].split('/') {
+        match part {
+            "" | "." => return Cow::Borrowed(path),
+            ".." => {
+                // `key/..` is the folder holding `key` when `key` is a real
+                // folder
+                if key.is_empty() || !is_real_folder(&key) {
+                    return Cow::Borrowed(path);
+                }
+                let parent = key.rfind('/').unwrap_or(0);
+                key.truncate(parent);
+            }
+            _ => {
+                key.push('/');
+                key.push_str(part);
+            }
+        }
+    }
+    if key.is_empty() {
+        return Cow::Borrowed(path);
+    }
+    Cow::Owned(key)
+}
+
+/// `path` is a folder and not a symbolic link (`lstat`: the components
+/// before it may be links). Asked once per folder during a loading pass.
+fn is_real_folder(path: &str) -> bool {
+    if let Some(Some(known)) = with_pass(|p| p.real_folders.get(path).copied()) {
+        return known;
+    }
+    let real = std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir());
+    with_pass(|p| p.real_folders.insert(path.to_owned(), real));
+    real
+}
+
+/// `ResourceManager::fileExists(path)` for a path read from the theme file
+/// being parsed. During a loading pass, a path with `folder/..` pairs is
+/// answered through its [`file_cache_key`] spelling
+/// ([`fs::exists_as`]): the files RetroPie carbon's `carbon.xml` names
+/// (`.../carbon/<system>/../art/...`) are `stat`ed once for every system
+/// instead of once per system. Same answer, and `path` is cached like ES's
+/// `exists` does.
+fn theme_file_exists(path: &str) -> bool {
+    if LIVE_SCOPES.load(Ordering::SeqCst) > 0 && !path.starts_with(":/") {
+        let key = file_cache_key(path);
+        if *key != *path {
+            return fs::exists_as(path, &key);
+        }
+    }
+    crate::core::resources::resource_manager::file_exists(path)
+}
+
+/// What a theme loading pass shares between its threads (see
+/// [`FileCacheScope`]).
 #[derive(Default)]
-struct FileCache {
-    depth: usize,
-    files: HashMap<String, Result<Rc<XmlDocument>, &'static str>>,
+struct LoadingPass {
+    /// The parsed theme files, by [`file_cache_key`].
+    files: HashMap<String, Result<Arc<XmlDocument>, &'static str>>,
+    /// The folders [`is_real_folder`] checked.
+    real_folders: HashMap<String, bool>,
+    /// The theme sets, with the folders they were listed from.
+    theme_sets: Option<(Vec<String>, BTreeMap<String, ThemeSet>)>,
 }
 
-thread_local! {
-    static FILE_CACHE: RefCell<FileCache> = RefCell::new(FileCache::default());
+/// The live [`FileCacheScope`]s of every thread (the threaded system
+/// loading creates one per system on its workers, inside the main thread's
+/// one).
+static LIVE_SCOPES: AtomicUsize = AtomicUsize::new(0);
+
+/// The current theme loading pass; dropped with the last scope.
+static LOADING_PASS: Mutex<Option<LoadingPass>> = Mutex::new(None);
+
+/// Runs `f` on the current loading pass; `None` (and `f` not run) when no
+/// scope is alive anymore (checked under the lock, so nothing is kept after
+/// the last scope is dropped).
+fn with_pass<R>(f: impl FnOnce(&mut LoadingPass) -> R) -> Option<R> {
+    let mut pass = LOADING_PASS.lock().unwrap_or_else(PoisonError::into_inner);
+    if LIVE_SCOPES.load(Ordering::SeqCst) == 0 {
+        return None;
+    }
+    Some(f(pass.get_or_insert_with(LoadingPass::default)))
 }
 
-/// While alive, theme files are read and parsed once (Batocera's
-/// `ThemeFileCache`): the systems of a theme set share their files (RetroPie
-/// carbon's `carbon.xml` is included by 93 system themes, Batocera themes
-/// have one root file for every system). Create one around the loading of
-/// every system's theme (`SystemData::loadConfig`, theme reloads); the
-/// cache is freed when the last scope is dropped. Without a scope, each
-/// file is read and parsed at each use, like ES.
+/// A theme loading pass: while one is alive on any thread, theme files are
+/// read and parsed once (Batocera's `ThemeFileCache`): the systems of a
+/// theme set share their files (RetroPie carbon's `carbon.xml` is included
+/// by 93 system themes, see [`file_cache_key`]; Batocera themes have one
+/// root file for every system). Create one around the loading of every
+/// system's theme (`SystemData::loadConfig`, the threaded loading's
+/// workers, theme reloads); the cache is freed when the last scope is
+/// dropped. Without a scope, each file is read and parsed at each use, like
+/// ES.
+///
+/// The theme sets ([`ThemeData::get_theme_sets`]) are also listed once per
+/// pass instead of once per system (ES lists the theme folders for each
+/// system's theme path: 35 directory listings with 30 systems). Theme files
+/// and sets changed during a pass are seen by the next pass.
 pub struct FileCacheScope {
     _not_send: std::marker::PhantomData<*const ()>,
 }
 
 impl FileCacheScope {
     pub fn new() -> Self {
-        FILE_CACHE.with(|c| c.borrow_mut().depth += 1);
+        // the pass is shared by every thread
+        crate::core::test_lock::assert_held("theme_data::FileCacheScope");
+        LIVE_SCOPES.fetch_add(1, Ordering::SeqCst);
         Self {
             _not_send: std::marker::PhantomData,
         }
@@ -908,13 +1024,9 @@ impl Default for FileCacheScope {
 
 impl Drop for FileCacheScope {
     fn drop(&mut self) {
-        FILE_CACHE.with(|c| {
-            let mut c = c.borrow_mut();
-            c.depth -= 1;
-            if c.depth == 0 {
-                c.files = HashMap::new();
-            }
-        });
+        if LIVE_SCOPES.fetch_sub(1, Ordering::SeqCst) == 1 {
+            *LOADING_PASS.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        }
     }
 }
 
@@ -1270,8 +1382,8 @@ impl ThemeData {
             self.detect(|| Self::has_batocera_attribute(node))?;
             let rel_path = self.resolve_placeholders(node.text().get());
             let back = self.paths.last().map_or("", String::as_str);
-            let path = fs::resolve_relative_path(&rel_path, back, true, false);
-            if !crate::core::resources::resource_manager::file_exists(&path) {
+            let path = resolve_theme_relative_path(&rel_path, back);
+            if !theme_file_exists(&path) {
                 // auto dialect: Batocera skips a missing include
                 let error = error
                     .with("Included file \"")
@@ -1520,9 +1632,9 @@ impl ThemeData {
                         str
                     } else {
                         let back = self.paths.last().map_or("", String::as_str);
-                        fs::resolve_relative_path(&str, back, true, false)
+                        resolve_theme_relative_path(&str, back)
                     };
-                    if !crate::core::resources::resource_manager::file_exists(&path) {
+                    if !theme_file_exists(&path) {
                         log::warn!("{}", missing_file_warning(&error, text, &path));
                     }
                     element.set(name, PropertyValue::String(path));
@@ -1675,7 +1787,21 @@ impl ThemeData {
             "/etc/emulationstation/themes".to_owned(),
             fs::get_home_path() + "/.emulationstation/themes",
         ];
-        theme_sets_in(&paths)
+        if LIVE_SCOPES.load(Ordering::SeqCst) == 0 {
+            return theme_sets_in(&paths);
+        }
+
+        // a theme loading pass (see FileCacheScope): listed once
+        let cached = with_pass(|p| match &p.theme_sets {
+            Some((listed, sets)) if listed[..] == paths[..] => Some(sets.clone()),
+            _ => None,
+        });
+        if let Some(Some(sets)) = cached {
+            return sets;
+        }
+        let sets = theme_sets_in(&paths);
+        with_pass(|p| p.theme_sets = Some((paths.to_vec(), sets.clone())));
+        sets
     }
 
     /// `getThemeFromCurrentSet`: the theme path of `system` in the selected
@@ -2427,6 +2553,210 @@ mod tests {
             sets["b"].get_theme_path("snes"),
             format!("{}/b.v2/snes/theme.xml", home.path)
         );
+    }
+
+    #[test]
+    fn resolve_theme_relative_path_agrees_with_es() {
+        let _home = fs::test_home_lock();
+        let dir = Dir::new();
+        let file = dir.write("sub/theme.xml", "<theme/>");
+        let link = format!("{}/link.xml", dir.path);
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        for theme_file in [&file, &link] {
+            for path in [
+                "./art/logo.png",
+                "art/logo.png",
+                "./../carbon.xml",
+                "~/x.png",
+                "/abs/x.png",
+                "",
+                ".",
+                "./",
+                "a//b/",
+                "été/x.png",
+            ] {
+                assert_eq!(
+                    resolve_theme_relative_path(path, theme_file),
+                    fs::resolve_relative_path(path, theme_file, true, false),
+                    "{path} from {theme_file}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn file_cache_keys_name_the_same_file() {
+        let dir = Dir::new();
+        dir.write("carbon/snes/theme.xml", "");
+        dir.write("carbon/carbon.xml", "");
+        dir.write("other/x/y", "");
+        dir.write("other/y", "");
+        let root = &dir.path;
+        // a link before `..`: `link/..` is the link target's parent
+        std::os::unix::fs::symlink(format!("{root}/other/x"), format!("{root}/carbon/link"))
+            .unwrap();
+        let key = |p: &str| file_cache_key(p).into_owned();
+
+        let carbon = format!("{root}/carbon/carbon.xml");
+        assert_eq!(key(&format!("{root}/carbon/snes/../carbon.xml")), carbon);
+        assert_eq!(
+            key(&format!("{root}/carbon/snes/../../carbon/carbon.xml")),
+            carbon
+        );
+        // kept as is: no `..`, a link or a missing folder before `..`,
+        // `.` or empty components, relative paths
+        for kept in [
+            carbon.clone(),
+            format!("{root}/carbon/link/../carbon.xml"),
+            format!("{root}/carbon/missing/../carbon.xml"),
+            format!("{root}/carbon/snes/theme.xml/../carbon.xml"),
+            format!("{root}/carbon/./snes/../carbon.xml"),
+            format!("{root}/carbon//snes/../carbon.xml"),
+            "carbon/snes/../carbon.xml".to_owned(),
+            "/..".to_owned(),
+            "/../x".to_owned(),
+        ] {
+            assert_eq!(key(&kept), kept);
+        }
+        // every key names the file its path names
+        let same = |a: &str, b: &str| {
+            use std::os::unix::fs::MetadataExt;
+            let (a, b) = (std::fs::metadata(a).unwrap(), std::fs::metadata(b).unwrap());
+            (a.dev(), a.ino()) == (b.dev(), b.ino())
+        };
+        for path in [
+            format!("{root}/carbon/snes/../carbon.xml"),
+            format!("{root}/carbon/link/../y"),
+        ] {
+            assert!(same(&path, &key(&path)), "{path}");
+        }
+    }
+
+    #[test]
+    fn theme_file_exists_agrees_with_stat_in_a_pass() {
+        let _lock = fs::test_home_lock();
+        let dir = Dir::new();
+        dir.write("art/x.png", "");
+        dir.write("sys/theme.xml", "");
+        let root = &dir.path;
+        std::os::unix::fs::symlink(format!("{root}/art"), format!("{root}/link")).unwrap();
+        let _pass = FileCacheScope::new();
+        for rel in [
+            "sys/../art/x.png",
+            "sys/../art/missing.png",
+            "missing/../art/x.png",
+            "sys/theme.xml/../../art/x.png",
+            "link/../art/x.png",
+            "sys/../sys/../art/x.png",
+            "art/x.png",
+        ] {
+            let path = format!("{root}/{rel}");
+            let expected = std::fs::metadata(&path).is_ok();
+            assert_eq!(theme_file_exists(&path), expected, "{path}");
+            // cached under the theme's spelling, like ES's `exists`
+            assert_eq!(fs::exists(&path), expected, "{path}");
+        }
+        assert!(theme_file_exists(":/frame.png"));
+    }
+
+    #[test]
+    fn a_loading_pass_shares_parsed_files_between_threads() {
+        let _lock = fs::test_home_lock();
+        let dir = Dir::new();
+        dir.write(
+            "carbon.xml",
+            &theme(r#"<view name="basic"><text name="t"><text>one</text></text></view>"#),
+        );
+        for system in ["a", "b"] {
+            dir.write(
+                &format!("{system}/theme.xml"),
+                &theme("<include>./../carbon.xml</include>"),
+            );
+        }
+        let load_text = |system: &str| {
+            let mut t = ThemeData::new();
+            t.load_file_with(
+                &BTreeMap::new(),
+                &format!("{}/{system}/theme.xml", dir.path),
+                DialectSetting::RetroPie,
+            )
+            .unwrap();
+            t.get_element("basic", "t", "text")
+                .unwrap()
+                .get_string("text")
+                .to_owned()
+        };
+        {
+            let _pass = FileCacheScope::new();
+            assert_eq!(load_text("a"), "one");
+            dir.write(
+                "carbon.xml",
+                &theme(r#"<view name="basic"><text name="t"><text>two</text></text></view>"#),
+            );
+            // another system, on another thread: the pass's parse
+            let other = std::thread::scope(|s| {
+                s.spawn(|| {
+                    let _worker = FileCacheScope::new();
+                    load_text("b")
+                })
+                .join()
+                .unwrap()
+            });
+            assert_eq!(other, "one");
+        }
+        // the next pass reads it again
+        assert_eq!(load_text("b"), "two");
+        assert!(LOADING_PASS.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn theme_sets_are_listed_once_per_loading_pass() {
+        let _home = fs::test_home_lock();
+        let home = Dir::new();
+        fs::set_home_path(&home.path);
+        home.write(".emulationstation/themes/a/x", "");
+        let names = || {
+            ThemeData::get_theme_sets()
+                .into_keys()
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+
+        // no pass: listed at each call, like ES
+        assert_eq!(names(), "a");
+        home.write(".emulationstation/themes/b/x", "");
+        assert_eq!(names(), "a,b");
+
+        {
+            let _pass = FileCacheScope::new();
+            assert_eq!(names(), "a,b");
+            home.write(".emulationstation/themes/c/x", "");
+            // the pass keeps its listing, on every thread
+            assert_eq!(names(), "a,b");
+            let other_thread = std::thread::scope(|s| {
+                s.spawn(|| {
+                    let _worker = FileCacheScope::new();
+                    names()
+                })
+                .join()
+                .unwrap()
+            });
+            assert_eq!(other_thread, "a,b");
+            // still alive after the worker's scope
+            assert_eq!(names(), "a,b");
+
+            // another home is listed again
+            let other = Dir::new();
+            other.write(".emulationstation/themes/z/x", "");
+            fs::set_home_path(&other.path);
+            assert_eq!(names(), "z");
+            fs::set_home_path(&home.path);
+        }
+
+        // the next pass lists again
+        assert_eq!(names(), "a,b,c");
+        let _pass = FileCacheScope::new();
+        assert_eq!(names(), "a,b,c");
     }
 
     #[test]

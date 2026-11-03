@@ -1234,6 +1234,8 @@ fn batocera_carbon_smoke() {
 
 #[test]
 fn file_cache_scope_shares_parsed_files() {
+    // a scope shares the theme set listing with every thread
+    let _lock = crate::core::test_lock::lock();
     let dir = Dir::new();
     let inc = dir.theme(
         "inc.xml",
@@ -1260,7 +1262,7 @@ fn file_cache_scope_shares_parsed_files() {
     }
     // no scope: read again
     assert_eq!(load_text(), "two");
-    assert!(super::super::FILE_CACHE.with(|c| c.borrow().files.is_empty()));
+    assert!(super::super::LOADING_PASS.lock().unwrap().is_none());
 }
 
 #[test]
