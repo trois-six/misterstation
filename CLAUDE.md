@@ -95,11 +95,10 @@ The full rules, layout and ownership model are in
 * Each ported module has unit tests characterizing ES's behavior, and
   porting notes in `docs/porting/<area>.md`.
 
-ES reference checkout (read-only) for porting work:
-`target/ref/es`
-(if gone, clone `https://github.com/RetroPie/EmulationStation` at
-`d9efd746a983a382d9fe031b5336317455dd0d4d`). Main_MiSTer:
-`https://github.com/MiSTer-devel/Main_MiSTer`.
+ES reference checkout (read-only) for porting work: `target/ref/es`
+(if missing, clone `https://github.com/RetroPie/EmulationStation` there
+and check out `d9efd746a983a382d9fe031b5336317455dd0d4d`). Main_MiSTer:
+`target/ref/main` (clone of `https://github.com/MiSTer-devel/Main_MiSTer`).
 
 # Language
 

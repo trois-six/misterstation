@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T00:30:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -178,7 +178,10 @@ order), magnification is nearest. Vertex colors are ES colors
 
 Read-only checkouts for porting (do not modify):
 
-* ES: `target/ref/es`
-* Main_MiSTer: `target/ref/main`
+* ES: `target/ref/es`, a clone of
+  `https://github.com/RetroPie/EmulationStation` at
+  `d9efd746a983a382d9fe031b5336317455dd0d4d`
+* Main_MiSTer: `target/ref/main`, a clone of
+  `https://github.com/MiSTer-devel/Main_MiSTer`
 
 [^okf]: Open Knowledge Format v0.2
