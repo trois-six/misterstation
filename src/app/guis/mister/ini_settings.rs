@@ -518,14 +518,14 @@ fn open_group(session: &SessionRef, title: &'static str, group: OptionGroup) {
 }
 
 /// The line under an option: where else it is set, and when it applies.
-fn option_notes(ses: &Session, name: &str) -> String {
+/// `sections`: the file's sections (`doc.sections()`, listed once per
+/// group rather than once per option: wave 6, I).
+fn option_notes(ses: &Session, sections: &[String], name: &str) -> String {
     let mut notes = Vec::new();
     if ses.section.eq_ignore_ascii_case(MAIN_SECTION) {
-        let others: Vec<String> = ses
-            .file
-            .doc
-            .sections()
-            .into_iter()
+        let others: Vec<&str> = sections
+            .iter()
+            .map(String::as_str)
             .filter(|s| !s.eq_ignore_ascii_case(MAIN_SECTION))
             .filter(|s| {
                 ses.file.doc.get(s, name).is_some() || !ses.file.doc.get_list(s, name).is_empty()
@@ -566,19 +566,26 @@ fn build_group(session: &SessionRef, title: &str, group: OptionGroup) {
     if !section.eq_ignore_ascii_case(MAIN_SECTION) {
         s.set_subtitle(&format!("SETTINGS FOR {}", to_upper(&section)));
     }
+    let sections = session.borrow().file.doc.sections();
     for option in ini::menu_options(group) {
-        add_option(&mut s, session, &section, &option);
+        add_option(&mut s, session, &section, &sections, &option);
     }
     window::push_gui(crate::core::gui_component::make(s));
 }
 
-fn add_option(s: &mut GuiSettings, session: &SessionRef, section: &str, option: &MenuOption) {
+fn add_option(
+    s: &mut GuiSettings,
+    session: &SessionRef,
+    section: &str,
+    sections: &[String],
+    option: &MenuOption,
+) {
     let name = option.name;
     let label = option_label(name);
     let (notes, current) = {
         let ses = session.borrow();
         (
-            option_notes(&ses, name),
+            option_notes(&ses, sections, name),
             current_value(&ses.file.doc, section, name),
         )
     };
