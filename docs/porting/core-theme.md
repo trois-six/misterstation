@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -138,6 +138,54 @@ first character, the version in messages is printed like
 * `get<T>` on a missing property throws `std::out_of_range` in ES; here it
   panics with the property name. Callers check `has` first, like ES.
 
+## Performance
+
+Theme loading gives ES's results (same resolved paths, errors, warnings
+and theme data) with fewer system calls:
+
+| Change | ES | Here |
+|---|---|---|
+| Path properties and includes (`resolve_theme_relative_path`) | `resolveRelativePath(path, mPaths.back(), true)` asks `isDirectory` of the theme file being parsed: a `stat` per path property and include (58 per carbon system theme, 1,740 `stat`s of `carbon.xml` with 30 systems) | the theme file was just read by `load_xml_file`, which only reads regular files: its parent is used without the `stat` |
+| Theme sets (`get_theme_sets`) | listed for each system's theme path (`getThemeFromCurrentSet`): 2 `stat`s, a directory listing and a `stat` per set, per system | listed once per theme loading pass (`FileCacheScope`, below), on every thread |
+| Shared theme files (`load_xml_file`, `file_cache_key`) | each system parses `carbon.xml` again (its include path is `.../carbon/<system>/../carbon.xml`, a different string per system) | during a pass, parsed files are shared by every thread (the threaded loading's workers included) and keyed by the path without its `folder/..` pairs when `folder` is a real folder (one `lstat` per system folder and pass): `carbon.xml` is read and parsed once |
+| Existence checks of `.../<system>/../art/...` paths (`theme_file_exists`) | one `stat` per path and system (`exists` caches by string) | during a pass, answered through the `folder/..`-free spelling (`file_system_util::exists_as`): one `stat` per file; the theme's spelling is cached as ES caches it |
+
+Measured with the harness (`scripts/profile-screens.sh`, strace up to the
+end of the scenario; DE10-Nano estimates at 600 M instructions per
+second):
+
+| Scenario | Theme `stat`s | Theme opens / reads | Themes folder listings | Home `stat`s |
+|---|---|---|---|---|
+| `large-startup` (30 systems, carbon, threaded loading) | 2,805 -> 156 | 265 / 460 -> 229 / 423 | 35 -> 1 (home folder opens 40 -> 6) | 103 -> 35 |
+| `startup` (2 systems) | 565 -> 51 | 43 / 72 -> 38 / 67 | 7 -> 1 (home folder opens 12 -> 6) | 43 -> 31 |
+
+Theme loading itself (`ThemeData::load_file`, callgrind, `large-startup`)
+went from 71 M to 58 M instructions; together with the path
+normalization of [the utilities](/porting/core-utils.md), the
+instructions to the first frame went from 3.06 G to 2.80 G
+(`large-startup`, -0.44 s estimated on the DE10-Nano) and from 593 M to
+581 M (`startup`). The `stat`s and listings saved are about 2,700
+system calls on the large home: tens of ms when the SD card is cold.
+Rendered frames are identical (the harness's final screenshots).
+
+The pass (`FileCacheScope`) is ES's unit of theme loading:
+`SystemData::loadConfig` (and each threaded-loading job inside it), theme
+reloads. A theme file or theme set changed during a pass is seen by the
+next pass, like Batocera's `ThemeFileCache`; outside a pass every call
+reads the disk, like ES. The `exists` cache keeps ES's rules: the theme's
+spelling of a path is cached as ES caches it, and `reset_exists_cache`
+(UPDATE GAMELISTS, reloads) forgets both spellings. Memory: the parsed
+theme files of the pass (for carbon, `carbon.xml` and each system's small
+`theme.xml`, a few KB each), the theme set map and the checked folders,
+all freed with the last scope; one extra `exists` cache entry per
+`folder/..`-free spelling (10 for carbon). A scope takes the test lock in
+tests (the pass is process-wide).
+
+Not done, needs other files: textures and fonts of `carbon.xml` are still
+opened once per system (`.../<system>/../art/...` is a different texture
+key per system, `core/resources`), and `Font::get` canonicalizes its path
+on each call (`lstat` per component, `core/resources/font.rs`).
+
 ## ES bugs fixed
 
 Marked `// ES bug fixed:` in the code.
@@ -198,7 +246,13 @@ resolution (`./`, relative, `~/`, `:/`, absolute, empty), the PATH warning
 text, `getElement` type checks, element redefinition, view and element
 errors, feature gating, version and XML errors with ES's exact texts,
 pugixml tolerance, extras order / filtering / z-index, theme set
-precedence and `ThemeException::setFiles`.
+precedence and `ThemeException::setFiles`; the performance paths agree
+with ES's (`resolve_theme_relative_path_agrees_with_es`,
+`file_cache_keys_name_the_same_file`,
+`theme_file_exists_agrees_with_stat_in_a_pass`) and the loading pass is
+shared between threads and dropped with its last scope
+(`a_loading_pass_shares_parsed_files_between_threads`,
+`theme_sets_are_listed_once_per_loading_pass`).
 
 [^es-theme-data]: ThemeData.cpp
 [^es-theme-data-h]: ThemeData.h

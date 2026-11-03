@@ -328,7 +328,7 @@ see [Batocera event scripts](/porting/batocera-scripting.md)):
 | `Settings` getters | `std::map` lookup on every call | per-thread cache validated by a generation counter; `get_string_with` lends the value without a copy | same values; per-frame reads cost 85 instructions instead of 540 (see "Performance: the lookup cache") |
 | `string_util::replace` | rescans from offset 0 after each replacement | resumes `len(replace) - 1` bytes before the last replacement | identical result, O(n) instead of O(n²) |
 | `get_escaped_path` | one pass per special character | single pass | provably identical: generic paths contain no `\` |
-| `get_generic_path` | repeated `find`/`erase` | single pass with a no-op fast path | identical result |
+| `get_generic_path` | repeated `find`/`erase` | single pass; a generic path is borrowed (`generic_path`), see [Performance](#performance) | identical result |
 | strings that are not UTF-8 | raw bytes | lossy UTF-8 (`unicode2_chars` of surrogates / U+FFFF, `scramble`, non-UTF-8 file names, XML names and values: raw Latin-1 without declaration, `&#xD800;`) | Rust strings are UTF-8; byte-exact `*_bytes` variants exist |
 | `Log` | every `LOG` line | only this crate's records; `trace!` ignored | dependencies log through the same facade |
 | `HttpReq` | curl multi handle advanced by `status()` | one thread per request, `status()` polls it | same non-blocking API |
@@ -338,6 +338,50 @@ see [Batocera event scripts](/porting/batocera-scripting.md)):
 | `quitES` | `SDL_PushEvent(SDL_QUIT)` | flag polled with `take_pushed_quit_event` | event sources are pluggable |
 | `BLANK_DATE` | computed at static init | computed on first use | same value |
 | `timeToString` | the C library's `strftime` | glibc's `strftime` reimplemented | identical to ES on glibc on every target (musl's differs) |
+
+## Performance
+
+`file_system_util` normalizes every path argument with `getGenericPath`
+and builds new path strings, like ES; on a large collection that work
+(`FileData`, gamelists, the theme) dominated start-up after XML
+parsing. Same results, measured with the harness on `large-startup`
+(30 systems, 8,050 games):
+
+* `generic_path` returns a `Cow`: a path that is already generic (paths
+  built by the program are) is borrowed, not copied; `get_generic_path`
+  keeps ES's `String` API. The check is `memchr` for `\` and a
+  branch-free scan for `//` the compiler vectorizes.
+* Strings built from valid strings (the slow path of `generic_path`,
+  `get_escaped_path`, `remove_common_path`, folder entries) are not
+  decoded again with `from_utf8_lossy`: every edit is on an ASCII byte,
+  so the pieces between them are copied as `str`. Only bytes read from
+  the system (`readdir` names, `getcwd`, `readlink`, `$HOME`) are
+  validated, once.
+* Folder entries are joined in one allocation (`entry_path`), `getParent`
+  in `getCanonicalPath` truncates in place, `resolveRelativePath`
+  concatenates in one allocation.
+* `exists_as(path, same_file)`: `exists` of `path` answered by `exists` of
+  another spelling of the same file, so the theme loader `stat`s a file
+  once for all its `<system>/../` spellings (see
+  [ThemeData](/porting/core-theme.md)); `path` is cached like `exists`
+  does, and an earlier answer for `path` wins.
+
+| Function (`large-startup`, callgrind, inclusive, to the first frame) | Instructions before | After |
+|---|---|---|
+| `get_generic_path` / `generic_path` | 339 M | 65 M |
+| `get_file_name` (64,000 calls) | 196 M | 51 M |
+| `String::from_utf8_lossy` | 159 M | below 1 M |
+| `exists` | 51 M | 31 M |
+| whole start-up (with the theme changes) | 3.06 G | 2.80 G |
+
+About 0.44 s less on the DE10-Nano (600 M instructions per second) with
+8,050 games; no extra memory. `FileData::new` (`app/file_data.rs`) still
+calls `get_file_name` / `get_stem` / `get_extension` per game, each
+returning an owned `String`.
+
+The equivalence of the fast and general paths is tested
+(`generic_path_borrows_generic_paths_and_agrees_with_es` compares with
+ES's byte loop on every combination of ten path pieces).
 
 ## ES bugs fixed
 
