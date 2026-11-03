@@ -389,10 +389,21 @@ fn usb_root(roots: &Roots) -> Option<PathBuf> {
 }
 
 /// Main's storage state.
+///
+/// Performance (wave 6, I): `device.bin` is read and the USB drives
+/// checked once; Main's root is derived from them as
+/// [`main_root_dir`](super::main_root_dir) does (the first mounted USB
+/// drive when `device.bin` is not 0, else the SD card), instead of
+/// reading and checking them again.
 pub fn main_storage(roots: &Roots) -> MainStorage {
-    let root = main_root_dir(roots);
+    let device = read_device_bin(roots);
+    let usb = usb_root(roots);
+    let root = match &usb {
+        Some(usb) if device != 0 => usb.clone(),
+        _ => roots.media_fat.clone(),
+    };
     MainStorage {
-        configured: if read_device_bin(roots) != 0 {
+        configured: if device != 0 {
             StorageDevice::Usb
         } else {
             StorageDevice::Sd
@@ -403,7 +414,7 @@ pub fn main_storage(roots: &Roots) -> MainStorage {
             StorageDevice::Usb
         },
         root,
-        usb: usb_root(roots),
+        usb,
     }
 }
 
@@ -529,6 +540,27 @@ mod tests {
         assert!(matches!(eject(&r, "/"), Err(StorageError::NotADrive(_))));
         // not root, or not a mount point here: the kernel refuses
         assert!(matches!(eject(&r, "/media/usb1"), Err(StorageError::Io(_))));
+    }
+
+    #[test]
+    fn main_storage_root_is_main_root_dir() {
+        let t = tempfile::tempdir().unwrap();
+        let r = fake(t.path());
+        let check = |usb: Option<&str>| {
+            let s = main_storage(&r);
+            assert_eq!(s.root, main_root_dir(&r));
+            assert_eq!(s.usb, usb.map(|u| r.media.join(u)));
+            s
+        };
+        assert_eq!(check(None).root, r.media_fat);
+        write_device_bin(&r, StorageDevice::Usb).unwrap();
+        assert_eq!(check(None).root, r.media_fat);
+        // a USB drive mounted (another file system than /media: procfs)
+        std::fs::remove_dir_all(r.media.join("usb1")).unwrap();
+        std::os::unix::fs::symlink("/proc", r.media.join("usb1")).unwrap();
+        assert_eq!(check(Some("usb1")).root, r.media.join("usb1"));
+        write_device_bin(&r, StorageDevice::Sd).unwrap();
+        assert_eq!(check(Some("usb1")).root, r.media_fat);
     }
 
     #[test]
