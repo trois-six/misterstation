@@ -1769,7 +1769,9 @@ impl EventSource for EvdevEventSource {
                     if left.is_zero() {
                         return None;
                     }
-                    left.as_millis().min(i32::MAX as u128) as i32
+                    // rounded up: a wait shorter than the time left would
+                    // poll without sleeping until the deadline
+                    left.as_micros().div_ceil(1000).min(i32::MAX as u128) as i32
                 }
                 None => -1,
             };
