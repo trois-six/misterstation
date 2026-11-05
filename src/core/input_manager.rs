@@ -73,7 +73,7 @@ use super::settings;
 use super::test_lock;
 use super::utils::file_system_util;
 use super::utils::pugixml::{XmlDocument, XmlNode, XmlNodeType, XmlParseResult};
-use super::utils::xml_writer::{Attribute, Document, Element, Node};
+use super::utils::xml_writer::{Document, Element};
 use super::window;
 
 const KEYBOARD_GUID_STRING: &str = "-1";
@@ -809,38 +809,9 @@ fn input_config_entries(
     Ok(root.map_or_else(Vec::new, |root| {
         root.children()
             .filter(|n| is_element(n, "inputConfig"))
-            .map(element_from_dom)
+            .map(Element::from_dom)
             .collect()
     }))
-}
-
-/// An element of the parsed document, copied as `xml_writer`'s
-/// `Element::from_dom` copies it (elements, attributes, text: what
-/// `InputConfig::load_from_xml` reads).
-fn element_from_dom(node: XmlNode<'_>) -> Element {
-    let mut element = Element::new(node.name());
-    element.attributes = node
-        .attributes()
-        .map(|a| Attribute {
-            name: a.name().to_owned(),
-            value: a.value().to_owned(),
-        })
-        .collect();
-    element.children = node
-        .children()
-        .map(|n| match n.node_type() {
-            XmlNodeType::Pcdata => Node::Pcdata(n.value().to_owned()),
-            XmlNodeType::Cdata => Node::Cdata(n.value().to_owned()),
-            XmlNodeType::Comment => Node::Comment(n.value().to_owned()),
-            XmlNodeType::Pi => Node::Pi {
-                target: n.name().to_owned(),
-                value: (!n.value().is_empty()).then(|| n.value().to_owned()),
-            },
-            XmlNodeType::Doctype => Node::Doctype(n.value().to_owned()),
-            _ => Node::Element(element_from_dom(n)),
-        })
-        .collect();
-    element
 }
 
 /// The search of `tryLoadInputConfig` in the file's `<inputConfig>`
