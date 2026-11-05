@@ -4,7 +4,7 @@ title: "Platform backend: Vulkan renderer"
 description: Design of the Vulkan 1.0 renderer backend (an addition, not part of EmulationStation) and how its output is kept equal to the OpenGL and software backends.
 tags: [backend, vulkan, renderer, sdl2, shaders]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T08:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:37:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -33,7 +33,8 @@ sources:
 
 | Rust file | Role |
 |---|---|
-| `src/core/backend/vulkan.rs` | `VulkanBackend` (SDL window, swapchain, presentation) and the pure helpers: projection, viewport, scissor, batching, pipeline keys, texture formats |
+| `src/core/backend/vulkan.rs` | `VulkanBackend` (SDL window, swapchain, presentation) and the pure helpers: projection, viewport, scissor, pipeline keys, texture formats |
+| `src/core/backend/gpu.rs` | shared with the GL backends: ES's vertex layout (`GpuVertex`), batching (`build_batches`), texel conversions, partial-upload gathering |
 | `src/core/backend/vulkan/context.rs` | instance (+ validation layer), physical device and queue family selection, logical device |
 | `src/core/backend/vulkan/painter.rs` | render pass, pipelines, samplers, textures, per-frame command and vertex buffers: everything that draws a display list, independent of the target |
 | `src/core/backend/vulkan/swapchain.rs` | surface format, present mode, extent and image count choice; swapchain, framebuffers, recreation |
@@ -78,9 +79,25 @@ semantics, so a theme looks the same on every backend.
 | `setScissor` / scissor test off for a full-screen clip | `vulkan::scissor_rect`: the whole framebuffer for a full-screen clip, otherwise `screen_rect_to_window(clip)` clamped to the framebuffer (Vulkan requires a scissor and non-negative offsets) |
 | `setupShaders` | three fragment shaders + one vertex shader, GLSL 4.50 compiled to SPIR-V 1.0 |
 | `glBlendFunc` | pipeline blend state; one pipeline per (shader, primitive, src, dst) |
-| `createTexture` / `updateTexture` / `destroyTexture` | lazy image creation and whole-image refresh on version change through a staging buffer; deferred destruction |
+| `createTexture` / `updateTexture` / `destroyTexture` | lazy image creation through a staging buffer, refresh of the changed rectangle (`Texture::dirty_rect`) on version change; deferred destruction |
 | `drawTriangleStrips` / `drawLines` | `TRIANGLE_STRIP` / `LINE_LIST` pipelines, batched |
 | `swapBuffers` (`glClear` + `SDL_GL_SwapWindow`) | acquire, render pass clearing to black, submit, present |
+
+## Swapchain format
+
+`choose_surface_format` picks a UNORM format in the `SRGB_NONLINEAR` color
+space, so the values the shaders write reach the display unchanged, as on
+a GL default framebuffer (no `GL_FRAMEBUFFER_SRGB`): 8-bit first
+(`B8G8R8A8`, `R8G8B8A8`, `A8B8G8R8`), then 10-bit, 16-bit and 5-6-5 UNORM
+formats (a GL context on such a display quantizes the same way). An
+`_SRGB` format would encode the output (lighter colors) and blend in
+linear space; an HDR color space would reinterpret the values. Without a
+UNORM sRGB format, a format that is not sRGB-encoded in that color space
+is taken, then the first offered, with a warning. When the swapchain is
+recreated the surface's formats are queried again: if the choice changed
+(the window moved to another display), a new painter (render pass and
+pipelines for the new format) replaces the old one, and textures are
+uploaded again as after a restart (`changed_surface_format`).
 
 ## Frames
 
@@ -101,11 +118,11 @@ semantics, so a theme looks the same on every backend.
 
 ## Batching and vertices
 
-`build_batches` is the GL backend's algorithm (consecutive commands with
-the same primitive, texture, blend pair and clip become one draw; strips
-are joined with degenerate triangles; odd line vertices and too short
-commands are dropped), with ES's 20-byte vertex layout. It is a copy of the
-GL helper because `gl.rs` is only compiled with the `gl` feature. The
+`build_batches` (`backend::gpu`, shared with the GL backends and compiled
+with any GPU feature) turns the display list into draws: consecutive
+commands with the same primitive, texture, blend pair and clip become one
+draw; strips are joined with degenerate triangles; odd line vertices and
+too short commands are dropped; vertices use ES's 20-byte layout. The
 frame's vertices are written into the slot's persistently mapped,
 host-coherent vertex buffer, which grows to the next power of two when a
 frame needs more and is otherwise reused: no allocation per frame after
@@ -148,10 +165,13 @@ generator word, which records the compiler version);
   table plus the painter's id.
 * Uploads are copied into the slot's staging buffer and recorded before
   the render pass, with one barrier batch before and one after the copies.
-  A refreshed image (glyphs added to a font atlas) is transitioned from
-  `UNDEFINED` (its whole content is rewritten) after the fragment shader
-  stage of earlier submissions, so a frame still in flight finishes
-  sampling the old content first.
+  A new image is transitioned from `UNDEFINED` (its whole content is
+  written). A refreshed image (glyphs added to a font atlas) only gets the
+  rectangle changed since its last upload (`Texture::dirty_rect`, the
+  bounding box of the `Texture::update` calls), copied tightly packed to
+  that offset; it is transitioned from `SHADER_READ_ONLY_OPTIMAL` (its
+  other texels are kept) after the fragment shader stage of earlier
+  submissions, so a frame still in flight finishes sampling first.
 * Formats: alpha textures stay one byte per texel (`R8_UNORM`). RGBA
   `0xAARRGGBB` words are `b, g, r, a` bytes on little-endian hosts and are
   copied as they are into `B8G8R8A8_UNORM` images; otherwise they are
@@ -289,6 +309,16 @@ message, also with synchronization validation
 The SDL test ran through SDL 3.4's offscreen driver (libSDL2 2.32 is
 sdl2-compat) on the best ranked device (the NVIDIA GPU).
 
+Wave 6 (2026-11-05): with the shared `backend::gpu` helpers, partial
+atlas uploads and the format choice, the 27 Vulkan tests pass on
+llvmpipe, Intel (anv) and the NVIDIA GPU with the validation layer
+enabled and no message (largest channel difference 2, unchanged), plus
+`swapchain::tests::surface_format_avoids_srgb_encoding_and_other_color_spaces`,
+`a_new_format_is_chosen_only_when_the_choice_changes` and
+`regions_are_written_tightly_packed`. The painter replacement on a
+format change is not exercised (it needs a surface whose formats
+change).
+
 Not verified here: on-screen X11 / Wayland / KMS windows (window resize
 and `SUBOPTIMAL` paths), a separate present queue family, big-endian hosts
 (the `R8G8B8A8` conversion path is unit tested only), Raspberry Pi v3dv,
@@ -303,8 +333,8 @@ and frame timing.
   frame's size.
 * Texture uploads cost a staging copy plus a GPU copy, only for new
   textures and when an atlas changed; a frame with several glyph additions
-  uploads the atlas once. Uploading a whole atlas instead of the changed
-  rectangle is the GL backend's choice too.
+  uploads the bounding rectangle of the new glyphs once (a few KB, where
+  the whole 2048x512 atlas is 1 MB).
 * Every texture has its own memory allocation (no sub-allocator), which
   keeps the code small; ES's `MaxVRAM` bounds the texture count,
   normally well under the 4096 allocations Vulkan guarantees.
@@ -329,11 +359,10 @@ and frame timing.
 
 # Open issues
 
-* `build_batches` / `GpuVertex` duplicate the GL backend's helpers (they
-  can't be shared without making `gl.rs` compile without the `gl`
-  feature); moving them to a shared module would remove the copy.
-* The swapchain format is chosen once: a surface that changes its formats
-  on recreation would need a new render pass and pipelines.
+* Batocera's screen effects and the frame read-back for the menu
+  background (`Backend::set_screen_effects`, `capture_shown`) are not
+  implemented: the frames are shown without them (the GL backend has
+  them).
 * Vulkan portability (MoltenVK) would need `VK_KHR_portability_enumeration`
   and is not attempted.
 

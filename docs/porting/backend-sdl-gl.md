@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:12:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -42,6 +42,9 @@ sources:
   - id: rust-sdl2
     resource: https://github.com/Rust-SDL2/rust-sdl2/blob/v0.38.0/src/sdl2/sdl.rs
     title: rust-sdl2 0.38 sdl.rs (Sdl / EventPump lifetime)
+  - id: theme-rendering
+    resource: /porting/batocera-theme-rendering.md
+    title: "Batocera theme dialect: rendering in the core components"
   - id: glx-create-context
     resource: https://registry.khronos.org/OpenGL/extensions/ARB/GLX_ARB_create_context.txt
     title: GLX_ARB_create_context(_profile) specification
@@ -52,7 +55,9 @@ sources:
 | Rust file | Feature | Ports |
 |---|---|---|
 | `src/core/backend/sdl.rs` | `sdl` | SDL calls of `Renderer::createWindow` / `destroyWindow` / `init`[^es-renderer], `setIcon`, the SDL side of `InputManager`[^es-input] and the `main.cpp` event loop[^es-main]; software presentation through the SDL window surface |
-| `src/core/backend/gl.rs` | `gl` (implies `sdl`) | `Renderer_GL21`[^es-gl21] / `Renderer_GLES20`[^es-gles20] and the projection/viewport of `Renderer::init`[^es-renderer] |
+| `src/core/backend/gl.rs` | `gl` (implies `sdl`) | `Renderer_GL21`[^es-gl21] / `Renderer_GLES20`[^es-gles20] |
+| `src/core/backend/gl/screen_effects.rs` | `gl` | Batocera's screen shaders and the frame read-back for the menu background (not in ES, see "Theme shaders") |
+| `src/core/backend/gpu.rs` | any GPU feature | shared with the legacy GL and Vulkan backends: ES's vertex layout (`GpuVertex`), batching (`build_batches`), texel conversions, the gathering of a partial upload, and the projection / viewport of `Renderer::init`[^es-renderer] and `setScissor` |
 
 Cargo features:
 
@@ -86,8 +91,8 @@ into the display-list renderer.
 | `createContext()` + GL vendor/renderer/version/extension logs | `GlBackend::new`: `gl_create_context`, `gl_make_current`, `glow::Context::from_loader_function`, same log lines |
 | `setIcon()` (`:/window_icon_256.png`) | `SdlDisplay::set_icon`: `resource_manager::get_file_data`, `image_io::load_from_memory_rgba32` and `flip_pixels_vert`, as ES (no icon when the file cannot be read) |
 | `setSwapInterval()`: 1, then -1, else warn | `gl::set_swap_interval`, same fallback and message |
-| `Renderer::init` viewport switch | `gl::viewport`, applied once with `to_gl_rect` (`setViewport`) |
-| `Renderer::init` projection (`orthoProjection` + `rotate` + `translate`)[^es-transform] | `gl::projection` (column-major MVP) |
+| `Renderer::init` viewport switch | `gpu::viewport`, applied once with `to_gl_rect` (`setViewport`) |
+| `Renderer::init` projection (`orthoProjection` + `rotate` + `translate`)[^es-transform] | `gpu::projection` (column-major MVP) |
 | first `swapBuffers()` in `init` | `GlBackend::new` renders an empty frame |
 | `destroyContext` / `SDL_DestroyWindow` / `SDL_ShowCursor(initial)` / `SDL_Quit` | drop order of `GlBackend` (`_context` before `display`), `SdlDisplay::drop`; `SDL_Quit` when the last `sdl2` handle is dropped |
 
@@ -101,11 +106,11 @@ into the display-list renderer.
 | `setupVertexBuffer` + per-draw `glVertexAttribPointer` | one buffer, attribute pointers set once (locations bound to 0/1/2 before link) |
 | per-draw `glBufferData` + `glDrawArrays` | one `glBufferData` per frame + one `glDrawArrays` per batch (`build_batches`) |
 | `createTexture` (WRAP repeat/clamp, MIN linear/nearest, MAG nearest) | `GlBackend::bind_texture`, lazily on first use, same parameters |
-| `updateTexture` (`glTexSubImage2D`) | whole-texture `glTexSubImage2D` when `Texture::version()` changed |
+| `updateTexture` (`glTexSubImage2D`) | `glTexSubImage2D` of `Texture::dirty_rect()` (the texels updated since the last upload) when `Texture::version()` changed |
 | `destroyTexture` | `GlName::drop` queues the name; `collect_garbage` deletes it at the next frame |
 | `bindTexture(0)` (white texture) | color-only shader, no texture bound |
 | `setMatrix` (modelview) | applied on the CPU by `renderer::record`; vertices arrive in screen space |
-| `pushClipRect` rotation + `setScissor` | `sdl::screen_rect_to_window` + `gl::to_gl_rect` in `gl::scissor`; disabled when the clip is the full screen |
+| `pushClipRect` rotation + `setScissor` | `sdl::screen_rect_to_window` + `gpu::to_gl_rect` in `gpu::scissor`; disabled when the clip is the full screen |
 | `drawLines` / `drawTriangleStrips` | `GL_LINES` / `GL_TRIANGLE_STRIP` batches |
 | `swapBuffers`: `SDL_GL_SwapWindow` + `glClear(COLOR \| DEPTH)` | `render`: clear (scissor off), draw, `gl_swap_window` |
 
@@ -154,6 +159,10 @@ in the main loop like in ES.
   with fewer than 2 draw nothing and are skipped.
 * Program, bound texture, blend function and scissor are cached
   (`StateCache`) and only set when they change.
+* The vertex layout and the batching live in `backend::gpu`, shared with
+  the [legacy GL](/porting/backend-gl-legacy.md) and
+  [Vulkan](/porting/backend-vulkan.md) backends (one implementation, one
+  set of tests).
 
 ## Textures
 
@@ -164,6 +173,27 @@ in the main loop like in ES.
   * plain GLES 2.0: converted to RGBA bytes in a reused scratch buffer
     (released when larger than 4 MiB).
 * Alpha textures stay one byte per texel (`GL_ALPHA`), see deviations.
+* Refreshes are partial, as ES's `updateTexture`: `Texture::update`
+  records the bounding rectangle of the texels it changed
+  (`Texture::dirty_rect`, reset when a backend stores its handle), and
+  the backend uploads only that rectangle with one `glTexSubImage2D`.
+  GLES 2.0 has no `GL_UNPACK_ROW_LENGTH`, so a rectangle narrower than the
+  texture is first gathered into a reused scratch buffer
+  (`gpu::gather_region`); whole rows are uploaded straight from the
+  texels. A font atlas growing by a word of new glyphs uploads a strip
+  of a few KB instead of the whole 2048x512 atlas (1 MB). The software
+  renderer ignores the rectangle (its `Texture` behavior is unchanged).
+  Measured with the wave 6 harness (`MS_FEATURES=sdl,gl`, `perf-stats`
+  builds log their upload counters when the backend is dropped): the
+  `metadata-editor` scenario (typing a name on the on-screen keyboard)
+  refreshes an atlas once, 3,193 bytes uploaded instead of 1,048,576; the
+  `idle`, `menu`, `system-scroll`, `gamelist-*` and `large-gamelist`
+  scenarios add no glyph after an atlas is first drawn (their names use
+  glyphs already there), so they upload the same bytes as before. On a
+  Raspberry Pi, where the driver copies (and on VideoCore IV tiles) every
+  uploaded texel on the CPU, a whole atlas costs a few milliseconds per
+  refresh; the rectangle costs microseconds. Cost: 16 bytes per
+  `Texture`, one rectangle union per `Texture::update`.
 * The `GpuHandle` stored in a `Texture` is `GlTexture(Rc<GlName>)`. When
   the version changes, the handle is replaced by a clone sharing the same
   `GlName`, so the GL texture is not deleted. `GlName::drop` only pushes
@@ -184,6 +214,48 @@ in the main loop like in ES.
   `texture2D * v_col` (ES's, RGBA textures), `vec4(v_col.rgb, v_col.a *
   texture2D.a)` (alpha textures) and `v_col` (no texture). The MVP and
   `u_tex = 0` are set once at startup since the projection never changes.
+
+## Theme shaders (Batocera)
+
+Batocera themes' pointwise `screenshader` effects and the menu background
+`fadeShader`, rendered on the software renderer by
+`renderer::effects`[^theme-rendering], give the same pixels here
+(`gl/screen_effects.rs`):
+
+* `set_screen_effects` keeps the frame's effect regions. After the
+  display list is drawn, each region in order is copied from the back
+  buffer into a texture (`glCopyTexSubImage2D`, one RGB texture grown to
+  the largest region) and drawn back over itself through the effect's
+  fragment shader (`grayscale`, `negative`, `scanlines`), blending off.
+  The shaders compute in the software renderer's fixed point on 8-bit
+  integers held in floats, with weights written as exact binary fractions
+  and factors passed as exact uniforms, so with 32-bit fragment arithmetic
+  the output is bit-identical to the software renderer's present
+  (measured: Mesa llvmpipe with GL 2.1 and GLES 2.0, NVIDIA with GL);
+  NVIDIA's GLES driver computes some products at 16 bits despite `highp`
+  and is off by one unit at most there; the scanline parity
+  (screen rows from the bottom) comes from `gl_FragCoord` through a
+  per-rotation affine map (`scanline_row`).
+* The programs and the copy texture are created when a theme first shows
+  an effect and deleted when the effects are gone: nothing for RetroPie
+  themes (the renderer never calls `set_screen_effects` for them). Cost
+  while active: one copy and one quad per region in each drawn frame;
+  unchanged frames are still skipped (a change of effects forces one
+  redraw).
+* `capture_shown` (the renderer's `capture_frame`) draws the display list
+  on display again into the back buffer, without effects (the software
+  renderer's frame is clean of them too), reads the screen area back
+  (`glReadPixels`) and turns it into the screen's top-down `0xFFRRGGBB`
+  pixels, undoing `ScreenRotate` (`readback_to_screen`). It runs once
+  when a menu opens over a Batocera theme with a menu `fadeShader`
+  (`MenuBackgroundShader`); it needs no framebuffer object (GL 2.1 has
+  none in core) and costs two transient screen-sized buffers (3.7 MB each
+  at 720p). The back buffer it leaves is never shown: the next frame is
+  either skipped (no swap) or drawn whole.
+* Not rendered, as on the software renderer: `crt`, `pixelate`, region
+  blurs and theme GLSL files (`ScreenEffect::from_shader` returns `None`).
+  The legacy GL and Vulkan backends don't render screen effects or read
+  their frame back (frames are shown without them).
 
 ## Software renderer over SDL
 
@@ -271,7 +343,7 @@ costs a GPU frame and a swap every refresh period.
 | Draw calls | one `glBufferData` + `glDrawArrays` per draw | one upload per frame, one draw per batch | performance on Raspberry-Pi-class GPUs |
 | Unchanged frames | redrawn and swapped every frame | neither drawn nor swapped when the display list equals the one on display and the window was not invalidated | GPU and CPU time on static screens; same pixels on screen |
 | Loop pacing without `VSync` | none: the loop spins | the main loop waits one refresh period per frame (`Swap::Presented`) | a core and the GPU freed; frame rate capped at the refresh rate |
-| `updateTexture` | sub-upload of the changed rectangle, immediately | whole texture re-uploaded once at the next frame that uses it | the display-list `Texture` only records a version, not the dirty rectangle; several glyph additions in a frame cost one upload |
+| `updateTexture` | sub-upload of each glyph's rectangle, immediately | one sub-upload of the bounding rectangle of the updates, at the next frame that uses the texture | the display list records the texture's version; several glyph additions in a frame cost one upload |
 | Texture deletion | `glDeleteTextures` immediately | deferred to the next frame | `Texture` may be dropped without a current context |
 | Projection | `sinf`/`cosf` of 90°/180°/270° (residues around 1e-8) | exact quarter-turn coefficients | same pixels |
 | CEC user events | `SDL_RegisterEvents(2)` for CEC buttons | not mapped | CEC input is outside this backend's event model |
@@ -344,6 +416,29 @@ hints[^sdl-core], so the video driver hint is set before every init):
   `gles`. It skips itself, with a message, when no EGL display is
   available.
 
+Wave 6 (2026-11-05), with the system `libSDL2` (sdl2-compat over SDL 3)
+and its `offscreen` driver, on the NVIDIA GPU and on Mesa llvmpipe
+(`__EGL_VENDOR_LIBRARY_FILENAMES=.../50_mesa.json`), with `gl` and
+`gles`:
+
+* `gl::screen_effects::tests::effects_and_capture_match_the_software_renderer`:
+  for each `ScreenRotate`, five overlapping effect regions (grayscale with
+  and without `colorize`, negative and scanlines with saturations) over
+  flat colors and a nearest-sampled image: every window pixel equals the
+  software renderer's presented frame (difference 0 on llvmpipe with
+  `gl` and `gles` and on NVIDIA with `gl`, 1 on NVIDIA with `gles`, the
+  test's bound); the frame read back
+  equals the software renderer's clean frame; unchanged frames are still
+  skipped, changed effects are not, and the GL objects are deleted with
+  the last effect.
+* Pure helpers: scanline parity and read-back orientation against
+  `screen_rect_to_window` for every pixel and rotation, region placement,
+  quad texture coordinates, effect parameters.
+* `renders_through_an_offscreen_context` (`sdl-bundled`): partial atlas
+  uploads keep the other texels.
+* `renderer::tests::updates_are_tracked_until_a_gpu_handle_is_set`,
+  `gpu::tests::regions_gather_like_a_row_by_row_copy`.
+
 Not verified here: the system-`libSDL2` link on a RetroPie image, the
 KMS/DRM video driver (not compiled into the bundled SDL on this machine),
 on-screen X11/Wayland windows (the tests use `dummy` and `offscreen`),
@@ -359,6 +454,7 @@ Raspberry Pi.
 [^es-main]: ES `main.cpp`
 [^es-filedata]: ES `FileData.cpp`
 [^sdl-mouse]: SDL `SDL_mouse.c`
+[^theme-rendering]: Batocera theme dialect: rendering in the core components
 [^sdl-core]: SDL `SDL.c`
 [^sdl-video]: SDL `SDL_video.c`
 [^rust-sdl2]: rust-sdl2 `sdl.rs`

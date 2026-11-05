@@ -4,7 +4,7 @@ title: "Platform backend: fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderer"
 description: How the legacy fixed-function renderer backend maps onto EmulationStation's Renderer_GL14 and Renderer_GLES10, how it is selected, its deviations and its verification on real GL contexts.
 tags: [porting, backend, opengl, gles, fixed-function, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T08:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:37:00Z }
 sources:
   - id: es-gl14
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL14.cpp
@@ -33,7 +33,8 @@ sources:
 
 | Rust file | Feature | Ports |
 |---|---|---|
-| `src/core/backend/gl_legacy.rs` | `gl14` or `gles1` (both imply `sdl`) | `Renderer_GL14`[^es-gl14] / `Renderer_GLES10`[^es-gles10] and the projection/viewport of `Renderer::init`[^es-renderer] |
+| `src/core/backend/gl_legacy.rs` | `gl14` or `gles1` (both imply `sdl`) | `Renderer_GL14`[^es-gl14] / `Renderer_GLES10`[^es-gles10] |
+| `src/core/backend/gpu.rs` | any GPU feature | shared with the GL 2.1 and Vulkan backends: ES's vertex layout, batching, texel conversions, partial-upload gathering, and the projection/viewport of `Renderer::init`[^es-renderer] and `setScissor` |
 | `src/core/backend/gl_legacy/ffi.rs` | same | the GL 1.x / GLES 1 entry points those files call, loaded through `SDL_GL_GetProcAddress` |
 | `src/core/backend/sdl.rs` (`create`, `RendererKind::OpenGlLegacy` arm) | same | `Renderer::createWindow` with this renderer's `setupWindow` / `getWindowFlags` |
 
@@ -120,8 +121,12 @@ current. A missing one fails backend creation with
 * Handle management mirrors the GL 2.1 backend: `GlLegacyTexture(Rc<GlName>)`
   in the `Texture`, a per-backend id so a handle from an earlier backend
   (after a game launch) is re-created, a per-backend deletion queue drained
-  at the start of each frame. The helpers are duplicated, not shared, so
-  `gl.rs` is unchanged; both backends can be compiled together.
+  at the start of each frame. Both backends can be compiled together; the
+  pure helpers they have in common are in `backend::gpu`.
+* Refreshes upload only the rectangle changed since the last upload
+  (`Texture::dirty_rect`) with one `glTexSubImage2D`, gathered into a
+  scratch buffer when narrower than the texture (GLES 1 has no
+  `GL_UNPACK_ROW_LENGTH`), see the GL 2.1 notes.
 
 ## Batching
 
@@ -160,7 +165,7 @@ earlier. The table is `!Send` (GL contexts are per thread).
 | Unchanged frames | redrawn and swapped every frame | neither drawn nor swapped when the display list equals the one on display and the window was not invalidated (`force`), reported as `Swap::Unchanged` | GPU and CPU time on static screens; every drawn frame is a whole repaint, so the stale back buffer never shows |
 | Loop pacing without `VSync` | none: the loop spins | swaps report `Swap::Presented` and the main loop waits one refresh period per frame | a core freed; same rules as the GL 2.1 backend |
 | `setMatrix` per draw | rounded model-view loaded per draw | identity once; rounding and transform on the CPU | display-list design shared by every backend |
-| `updateTexture` | sub-upload of the changed rectangle, then white texture rebound | whole texture re-uploaded once at the next frame using it, left bound | `Texture` records a version, not a dirty rectangle; the rebind is undone by the following `bindTexture` in ES anyway |
+| `updateTexture` | sub-upload of each changed rectangle, then white texture rebound | one sub-upload of the bounding rectangle of the updates at the next frame using the texture, left bound | the display list records the texture's version; the rebind is undone by the following `bindTexture` in ES anyway |
 | RGBA upload format | `GL_RGBA` bytes | `GL_BGRA` words where available (see above) | no per-upload conversion; same texels |
 | Texture deletion | immediate `glDeleteTextures` | deferred to the next frame | `Texture` may be dropped without a current context |
 | Projection | `sinf`/`cosf` of 90°/180°/270° (residues ~1e-8) | exact quarter-turn coefficients | same pixels |
@@ -215,7 +220,9 @@ SDL tests; skipped with a message when no context can be created):
   for the same display list (outside the screen area: black). Maximum
   channel difference observed: 1. No GL error is raised.
 * `uploads_updates_and_deletes_textures_on_a_real_context`: atlas growth
-  re-upload, the forced plain-RGBA (GLES 1.0) upload path, a `GL_LINES`
+  re-upload, two updates of an alpha atlas and one inside a row of an RGBA
+  texture uploaded as their bounding rectangles (compared with the
+  software backend), the forced plain-RGBA (GLES 1.0) upload path, a `GL_LINES`
   draw, deferred deletion of dropped textures, no GL error.
 
 Contexts obtained on this machine:

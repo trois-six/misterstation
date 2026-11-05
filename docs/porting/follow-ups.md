@@ -4,17 +4,14 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:12:00Z }
 sources:
-  - id: backend-sdl-gl
-    resource: /porting/backend-sdl-gl.md
-    title: SDL2 and OpenGL backend porting notes
+  - id: core-theme
+    resource: /porting/core-theme.md
+    title: ThemeData porting notes
   - id: core-cec
     resource: /porting/core-cec.md
     title: HDMI-CEC input porting notes
-  - id: backend-vulkan
-    resource: /porting/backend-vulkan.md
-    title: Vulkan backend notes
   - id: es-reference
     resource: /es-reference.md
     title: Reference comparison against the real EmulationStation
@@ -25,13 +22,6 @@ sources:
     resource: /porting/batocera-retroachievements.md
     title: Batocera RetroAchievements
 ---
-
-# Rendering
-
-| Gap | ES behavior | Fix |
-|---|---|---|
-| Batching and vertex layout duplicated in `gl.rs`, `gl_legacy.rs` and `vulkan.rs`[^backend-vulkan] | n/a | Move them to a shared module compiled with any GPU feature |
-| GL font atlas re-uploaded whole once per frame on change[^backend-sdl-gl] | `glTexSubImage2D` per glyph | Track dirty rectangles in `Texture` if profiling shows a cost |
 
 # Screen comparisons with the reference ES
 
@@ -65,11 +55,10 @@ sources:
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates | measure on the DE10-Nano |
 | MiSTerStation's own messages (MiSTer system screens, web API, Zaparoo), the on-screen keyboard's key labels and country names have no translations; Batocera's `es_features` catalogs are not loaded | translators from `resources/locale/misterstation.pot`; load the feature catalogs |
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
-| Batocera theme properties not rendered yet: text `reflexion`, `extraTextColor` and marquee scrolling; image `.gif` / `.apng` / `.m3u` playlists and `shared`; video `roundCorners` / `saturation` / `<shader>`; nine-patch `animateColor`; `menuShader`; the 30 Hz cap of infinite storyboards; theme shaders on the GL / GLES backends[^theme-rendering] | see the rendering notes' "Deferred" list |
+| Batocera theme properties not rendered yet: text `reflexion`, `extraTextColor` and marquee scrolling; image `.gif` / `.apng` / `.m3u` playlists and `shared`; video `roundCorners` / `saturation` / `<shader>`; nine-patch `animateColor`; `menuShader`; the 30 Hz cap of infinite storyboards; screen effects and frame read-back on the legacy GL and Vulkan backends (the GL 2.1 / GLES 2.0 backend renders them)[^theme-rendering] | see the rendering notes' "Deferred" list |
 
-[^backend-sdl-gl]: SDL2 and OpenGL backend porting notes
+[^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes
-[^backend-vulkan]: Vulkan backend notes
 [^es-reference]: Reference comparison against the real EmulationStation
 [^theme-rendering]: Batocera theme dialect: rendering in the core components
 [^retroachievements]: Batocera RetroAchievements

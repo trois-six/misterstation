@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards, item templates and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, a menu blur computed once), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:37:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -195,8 +195,13 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 * The 30 Hz cap for infinite storyboards proposed by the specification.
 * `menuShader` on menu frames (a blurred area behind each menu frame and
   popup): `MenuComponent` draws its frame without it.
-* GL / GLES backends running the shader files with bounded passes (the
-  backends ignore `set_screen_effects` and `capture_frame` for now).
+* Screen effects and the frame read-back on the legacy GL (1.4 / GLES 1)
+  and Vulkan backends (they ignore `set_screen_effects` and
+  `capture_frame`). The GL 2.1 / GLES 2.0 backend renders both with the
+  software renderer's results (see the
+  [SDL / OpenGL notes](/porting/backend-sdl-gl.md), "Theme shaders"); like
+  the software renderer, it does not run `crt`, `pixelate`, region blurs
+  or theme GLSL files.
 
 ## Integration (other modules)
 
