@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T16:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -458,6 +458,112 @@ A NaN coordinate makes identical words unequal under `==`, so keeping the
 dirty rectangles exactly as before needs a NaN check per vertex at
 record time; measured, that check costs about what the faster comparison
 saves on the PC (no net `Ir` gain), so the simpler `==` stays.
+
+### Pixel loops
+
+Every pixel ES draws goes through `software::rect` (axis-aligned quads)
+or `software::triangle` (rotated ones). The general loop of `rect`
+(`rect_general`) decides everything per pixel: the color (a float
+interpolation between the corners unless they are equal), the texel
+(16.16 stepping, then a clamp or, for tiled textures, a `rem_euclid`:
+an integer division, a library call on the Cortex-A9, which has no
+divide instruction), the texture kind, the modulation (four `mul255`)
+and the blend (a match on both blend factors). It stays as written, and
+is the reference the specialized loops are tested against.
+
+`rect_spans` takes the quads that make up nearly every frame and hoists
+all of that out of the pixel loop:
+
+| Quad | Pixel loop |
+|---|---|
+| Solid rectangle, `SRC_ALPHA, ONE_MINUS_SRC_ALPHA` | alpha 0: nothing; 255: row `fill`; else one branch-free `mix` per pixel (the carousel band, the menu dim) |
+| Solid rectangle of 1,024 pixels or more, other blend factors (the menus' selected row: `ONE_MINUS_DST_COLOR, ZERO` then `ONE, ONE`) | three 256-entry tables filled with the general `blend` (each output channel depends only on the same destination channel) |
+| RGBA texture, flat color, source-over | texels as they are (white), alpha scaled (white with an opacity), per-channel `mul255` tables filled once per quad (any other color on 2,048 pixels or more: carbon's tinted `CenterFade` and `BottomBar`), or `modulate` (small tinted quads); then `over` |
+| Alpha texture (glyphs), flat color, source-over | the color with the texel's alpha (scaled when the color has an opacity); then `over` |
+| Anything else (corner gradients, textured quads with other blend factors) | `rect_general` |
+
+Shared by all of them:
+
+- **Texel columns once per quad.** The texel column of each pixel is
+  the same on every row; `Columns` computes them once per quad (clamp or
+  `rem_euclid` included) into a buffer kept by the backend (a screen
+  row of `u32`: 5 KB at 1280 pixels), and a row only computes its texel
+  row. When the columns are consecutive (a texture drawn at its size),
+  the row reads a slice of texels directly.
+- **Two channels per multiplication.** `over` skips alpha 0, stores
+  alpha 255 and otherwise blends `0x00RR00BB` and `0x00AA00GG` pairs
+  with `mul255x2` (two multiplications per pixel and side instead of
+  six): each 16-bit lane holds at most `255 * 255 + 128`, so no lane
+  carries into the other, and the source-over sum of a channel is at
+  most 255.
+- **No per-pixel dispatch.** The texture kind, the tint and the blend
+  are matched once per quad (or row); the loops are monomorphized per
+  case.
+
+Pixels are **bit-identical** to the general loop, which the tests prove:
+`mul255x2` against `mul255` for every channel and factor,
+`over`/`mix` against `blend` for every alpha, the tint and blend tables
+against `modulate`/`blend`, and
+`specialized_spans_draw_what_the_general_loop_draws` draws 4,000 random
+quads (fractional and inverted edges, clipping, flat and gradient
+colors, opaque, binary and partial alpha, RGBA and alpha textures,
+clamped and tiled, nearest and mip-mapped, drawn at their size or
+scaled, every blend factor pair) both ways over random frames and
+compares every pixel (a deliberately wrong table entry fails it).
+On whole screens, a build forced onto the general loop and the normal
+build render the fixture home's system view, game list and main menu
+(`tools/es-reference/run-misterstation-headless.sh`, twice each)
+identical to the pixel; the screen comparisons and the strict reference
+tests are unchanged.
+
+Memory: the column buffer (5 KB) and, per quad, at most 1 KB of tables
+on the stack. No other state.
+
+Measured with the wave 6 harness (callgrind on the PC, labels before and
+after): rasterizer instructions (`software::rect`, `draw` and what they
+inline) per pixel drawn (the commands' bounds clipped to the dirty area,
+summed over the layers), which does not depend on how many frames of an
+animation a run catches:
+
+| Scenario / phase | Instructions per drawn pixel |
+|---|---|
+| `system-scroll` / steps, hold | 78.8 -> 12.4, 75.5 -> 11.8 |
+| `gamelist-basic` / list-steps, list-hold | 58.5 -> 13.6, 78.7 -> 28.2 |
+| `gamelist-detailed` / list-steps, list-hold | 76.5 -> 17.4, 68.5 -> 35.1 |
+| `gamelist-grid` / list-steps, list-hold, list-pages | 112.0 -> 42.5, 109.0 -> 40.8, 109.5 -> 39.0 |
+| `menu` / open-* (eight menus), close | 115-123 -> 29-35, 76.9 -> 9.6 |
+
+The grid stays the most expensive: its tiles are tinted textures with
+partial alpha, which take the table tint and a full blend on every
+pixel. x86 counts understate the gain on the A9, where each tiled texel
+was a call to the integer division routine: the `bench_spans` test
+(`cargo test --release bench_spans -- --ignored --nocapture`), built
+for `armv7-unknown-linux-musleabihf` and run under qemu-arm, draws a
+synthetic 1280x720 carbon system view (tiled background, tinted center
+fade, carousel band, logos, text, bottom bar) in 331 ms with the general
+loop and 30 ms with the spans (11x), and a game list over the tiled
+background in 127 ms and 14 ms (9x); on the PC the same frames run
+4.6x and 9.4x faster.
+
+DE10-Nano estimate (600 M instructions per second): a full-screen
+carousel frame, 215 M instructions before (360 ms, 3 frames per second),
+drops to about 25-35 M (40-60 ms: 15-25 frames per second, the copy to
+the framebuffer excluded); game list scrolling frames, 67-87 M before
+(7-9 frames per second), drop to 20-35 M (20-30 frames per second); a
+full-screen menu opening frame, 180-350 M before, drops to 50-100 M.
+
+Not done:
+
+- **The black clear under an opaque layer.** The dirty area is still
+  cleared before the commands are replayed; it is a `memset` (about
+  0.1 % of a full-screen frame's instructions here), and skipping it
+  needs to know that a texture is fully opaque (a flag on `Texture`).
+- **`triangle`** (rotated images, carousel logos with `logoRotation`):
+  unchanged; none of the profiled screens draws one.
+- **NEON intrinsics.** The solid-rectangle loops are branch-free and
+  left to LLVM's vectorizer; the textured loops gather texels through
+  the column table, which NEON cannot vectorize, and branch on the
+  texel alpha, which skips most work on binary-alpha images.
 
 ## Desktop window
 
