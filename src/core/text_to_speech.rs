@@ -1197,11 +1197,13 @@ mod tests {
             .replace('\0', "")
     }
 
-    fn wait_for_log(dir: &Path, n: usize) -> Vec<String> {
-        let deadline = Instant::now() + Duration::from_secs(10);
+    /// The fake espeak's log once `done` holds (a generous deadline: the
+    /// processes are slow to start under qemu on a loaded machine).
+    fn wait_for_log(dir: &Path, done: impl Fn(&[String]) -> bool) -> Vec<String> {
+        let deadline = Instant::now() + Duration::from_secs(60);
         loop {
             let lines = log_lines(dir);
-            if lines.len() >= n || Instant::now() > deadline {
+            if done(&lines) || Instant::now() > deadline {
                 return lines;
             }
             std::thread::sleep(Duration::from_millis(5));
@@ -1249,8 +1251,19 @@ mod tests {
         window::flush_deferred();
         assert_eq!(samples_text(&play_to_end()), "NEXT");
 
-        let lines = wait_for_log(dir.path(), 9);
-        assert!(lines.iter().filter(|l| *l == "start fr").count() >= 5);
+        let lines = wait_for_log(dir.path(), |lines| {
+            let said = lines.join("|");
+            said.contains("say MARIO|A plumber.")
+                && said.contains("say SYSTEM")
+                && said.contains("say TOAST")
+        });
+        // every process got the voice (a process killed by an interruption
+        // may end before it logs its start)
+        let starts: Vec<_> = lines.iter().filter(|l| l.starts_with("start")).collect();
+        assert!(
+            starts.len() >= 3 && starts.iter().all(|l| *l == "start fr"),
+            "{lines:?}"
+        );
         let said = lines.join("|");
         assert!(said.contains("say MARIO|A plumber."), "{said}");
         assert!(
