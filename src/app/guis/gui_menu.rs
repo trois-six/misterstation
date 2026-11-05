@@ -13,7 +13,7 @@
 //! keep their look and their entries; the entries of later features are
 //! hooks in [`menu_stubs`](super::menu_stubs), hidden until filled in.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::mpsc;
 
@@ -412,10 +412,16 @@ fn open_sound_settings() {
                 "AudioCard",
             );
             s.add_with_label(tr("AUDIO CARD"), audio_card.clone());
+            // Lean: ES re-opens the mixer in both save functions, even when
+            // neither row changed (on a MiSTer, `device.bin` and
+            // `Volume.dat` read twice at each close); it is re-opened once,
+            // after AUDIO DEVICE's save, when one of them changed
+            let mixer_changed = Rc::new(Cell::new(false));
+            let changed = mixer_changed.clone();
             s.add_save_func(move || {
-                settings::set_string("AudioCard", &audio_card.borrow().get_selected());
-                volume_control::deinit();
-                volume_control::init();
+                let selected = audio_card.borrow().get_selected();
+                changed.set(settings::get_string("AudioCard") != selected);
+                settings::set_string("AudioCard", &selected);
             });
 
             // volume control device
@@ -435,9 +441,14 @@ fn open_sound_settings() {
             );
             s.add_with_label(tr("AUDIO DEVICE"), vol_dev.clone());
             s.add_save_func(move || {
-                settings::set_string("AudioDevice", &vol_dev.borrow().get_selected());
-                volume_control::deinit();
-                volume_control::init();
+                let selected = vol_dev.borrow().get_selected();
+                let changed =
+                    mixer_changed.get() || settings::get_string("AudioDevice") != selected;
+                settings::set_string("AudioDevice", &selected);
+                if changed {
+                    volume_control::deinit();
+                    volume_control::init();
+                }
             });
         }
 
@@ -2584,6 +2595,49 @@ pub(crate) mod tests {
         assert_rows(&top_settings_labels(), &["SYSTEM VOLUME"], &[]);
         take_without_saving();
         set_defaults();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn closing_sound_settings_reopens_the_mixer_only_when_changed() {
+        use crate::app::mister::framebuffer;
+        use crate::app::volume_control;
+
+        let env = Env::new();
+        set_defaults();
+        // a MiSTer: (re)opening the control reads Main's volume, 100 %
+        // without its file
+        framebuffer::set_test_is_mister(Some(true));
+        volume_control::get_instance();
+        volume_control::deinit();
+        assert_eq!(volume_control::get_volume(), 0);
+
+        // nothing changed: not re-opened
+        open_sound_settings();
+        clear_stack();
+        assert_eq!(volume_control::get_volume(), 0);
+
+        // AUDIO DEVICE changed: re-opened
+        open_sound_settings();
+        go_to_row(&env, 2);
+        env.press(KEY_RIGHT);
+        clear_stack();
+        assert_ne!(settings::get_string("AudioDevice"), "Master");
+        assert_eq!(volume_control::get_volume(), 100);
+
+        // AUDIO CARD changed: re-opened once
+        volume_control::deinit();
+        open_sound_settings();
+        go_to_row(&env, 1);
+        env.press(KEY_RIGHT);
+        clear_stack();
+        assert_ne!(settings::get_string("AudioCard"), "default");
+        assert_eq!(volume_control::get_volume(), 100);
+
+        framebuffer::set_test_is_mister(None);
+        set_defaults();
+        volume_control::deinit();
+        volume_control::init();
     }
 
     #[test]
