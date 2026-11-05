@@ -404,6 +404,12 @@ msgstr "INICIAR JOGO"
 msgid "launch"
 msgstr "INICIAR JOGO"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "O CORE ATUAL NÃO É COMPATIVEL"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "CORE(S) COMPATIVEIS"
+
 msgid "NO GAMES FOUND"
 msgstr "NENHUM JOGO ENCONTRADO"
 
@@ -1049,6 +1055,15 @@ msgstr "INFORMAÇÃO INCLUÍDA"
 
 msgid "SCREENSCRAPER"
 msgstr "INFORMAÇÃO DOS JOGOS"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "ID DO CLIENTE"
+
+msgid "CLIENT SECRET"
+msgstr "SEGREDO DO CLIENTE"
 
 msgid "SHOW DATE TIME"
 msgstr "MOSTRAR DATA HORA"

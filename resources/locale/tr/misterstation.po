@@ -404,6 +404,12 @@ msgstr "BAŞLAT"
 msgid "launch"
 msgstr "BAŞLAT"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "MEVCUT ÇEKİRDEK UYUMSUZ"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "UYUMLU ÇEKİRDEKLER"
+
 msgid "NO GAMES FOUND"
 msgstr "OYUN BULUNAMADI"
 
@@ -1048,6 +1054,15 @@ msgstr "DAHİLİ OYUN BİLGİLERİ"
 
 msgid "SCREENSCRAPER"
 msgstr "OYUN BİLGİLERİ"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "İSTEMCİ KİMLİĞİ"
+
+msgid "CLIENT SECRET"
+msgstr "GİZLİ İSTEMCİ"
 
 msgid "SHOW DATE TIME"
 msgstr "TARİH SAAT GÖSTER"

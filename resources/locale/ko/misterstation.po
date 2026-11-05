@@ -397,6 +397,12 @@ msgstr "실행"
 msgid "launch"
 msgstr "실행"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "현재 코어가 호환 안됨"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "코어 호환"
+
 msgid "NO GAMES FOUND"
 msgstr "발견된 게임 없음"
 
@@ -1023,6 +1029,15 @@ msgstr "스크레이퍼 포함"
 
 msgid "SCREENSCRAPER"
 msgstr "스크린스크래퍼"
+
+msgid "IGDB"
+msgstr "IGDB (인터넷 게임 데이터베이스)"
+
+msgid "CLIENT ID"
+msgstr "클라이언트 ID"
+
+msgid "CLIENT SECRET"
+msgstr "클라이언트 비밀ㅋ"
 
 msgid "SHOW DATE TIME"
 msgstr "날짜 시간 표시"

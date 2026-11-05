@@ -293,6 +293,9 @@ msgstr "הפעל"
 msgid "launch"
 msgstr "הפעל"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "ליבה נוכחית אינה מתאימה"
+
 msgid "NO GAMES FOUND"
 msgstr "לא נמצאו משחקים"
 

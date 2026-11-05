@@ -404,6 +404,12 @@ msgstr "LANSERING"
 msgid "launch"
 msgstr "LANSERING"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "NUVARANDE KÄRNA ÄR INTE KOMPATIBEL"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "KOMPATIBEL(A) KÄRNA(R)"
+
 msgid "NO GAMES FOUND"
 msgstr "INGA SPEL FUNNA"
 
@@ -1049,6 +1055,15 @@ msgstr "INKLUDERADE SKRAPOR"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENscraper"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "KUND-ID"
+
+msgid "CLIENT SECRET"
+msgstr "KUNDENS HEMLIGHET"
 
 msgid "SHOW DATE TIME"
 msgstr "VISA DATUM TID"

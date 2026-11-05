@@ -354,6 +354,9 @@ msgstr "ΕΝΑΡΞΗ"
 msgid "launch"
 msgstr "ΕΝΑΡΞΗ"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "Ο ΤΡΕΧΩΝ ΠΥΡΗΝΑΣ ΔΕΝ ΕΙΝΑΙ ΣΥΜΒΑΤΟΣ"
+
 msgid "NO GAMES FOUND"
 msgstr "ΔΕΝ ΒΡΕΘΗΚΑΝ ΠΑΙΧΝΙΔΙΑ"
 

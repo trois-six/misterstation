@@ -404,6 +404,12 @@ msgstr "START"
 msgid "launch"
 msgstr "START"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "HUIDIGE CORE IS NIET COMPATIBEL"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "COMPATIBELE CORE(S)"
+
 msgid "NO GAMES FOUND"
 msgstr "GEEN SPELLEN GEVONDEN"
 
@@ -1037,6 +1043,15 @@ msgstr "INBEGREPEN SCRAPERS"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "CLIENT ID"
+
+msgid "CLIENT SECRET"
+msgstr "CLIENT SECRET"
 
 msgid "SHOW DATE TIME"
 msgstr "DATUM EN TIJD WEERGEVEN"

@@ -379,6 +379,12 @@ msgstr "啟動"
 msgid "launch"
 msgstr "啟動"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "目前的核心並不相容"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "相容的核心"
+
 msgid "NO GAMES FOUND"
 msgstr "沒有找到遊戲"
 

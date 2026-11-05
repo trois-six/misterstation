@@ -379,6 +379,12 @@ msgstr "START"
 msgid "launch"
 msgstr "START"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "NÅVÆRENDE KJERNE ER IKKE KOMPATIBEL"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "KOMPATIBLE KJERNE(R)"
+
 msgid "NO GAMES FOUND"
 msgstr "INGEN SPILL FUNNET"
 

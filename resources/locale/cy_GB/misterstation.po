@@ -257,6 +257,9 @@ msgstr "Lansio"
 msgid "launch"
 msgstr "Lansio"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "NID YW CRAIDD PRESENNOL YN GYMWYS"
+
 msgid "FIND SIMILAR GAMES..."
 msgstr "DOD O HYD I GEMAU TEBYG…"
 

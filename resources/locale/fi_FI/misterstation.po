@@ -298,6 +298,12 @@ msgstr "KÄYNNISTÄ"
 msgid "launch"
 msgstr "KÄYNNISTÄ"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "NYKYINEN YDIN EI OLE YHTEENSOPIVA"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "YHTEENSOPIVAT YTIMET"
+
 msgid "NO GAMES FOUND"
 msgstr "PELEJÄ EI LÖYTYNYT"
 

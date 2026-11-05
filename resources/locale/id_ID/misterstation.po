@@ -404,6 +404,12 @@ msgstr "LUNCURKAN"
 msgid "launch"
 msgstr "LUNCURKAN"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "CORE SAAT INI TIDAK KOMPATIBEL"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "KOMPATIBEL CORE(S)"
+
 msgid "NO GAMES FOUND"
 msgstr "GAME TIDAK DITEMUKAN"
 
@@ -1037,6 +1043,15 @@ msgstr "SCRAPER YANG TERSEDIA"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "ID KLIEN"
+
+msgid "CLIENT SECRET"
+msgstr "RAHASIA KLIEN"
 
 msgid "SHOW DATE TIME"
 msgstr "TAMPILKAN WAKTU TANGGAL"

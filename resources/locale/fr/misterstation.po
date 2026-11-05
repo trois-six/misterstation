@@ -405,6 +405,12 @@ msgstr "LANCER"
 msgid "launch"
 msgstr "LANCER"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "CŒUR ACTUEL NON COMPATIBLE"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "CŒUR(S) COMPATIBLE(S)"
+
 msgid "NO GAMES FOUND"
 msgstr "AUCUN JEU TROUVÉ"
 
@@ -1050,6 +1056,15 @@ msgstr "SCRAPERS INCLUS"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "ID CLIENT"
+
+msgid "CLIENT SECRET"
+msgstr "SECRET CLIENT"
 
 msgid "SHOW DATE TIME"
 msgstr "AFFICHER DATE HEURE"

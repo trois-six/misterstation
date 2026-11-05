@@ -379,6 +379,12 @@ msgstr "CHẠY"
 msgid "launch"
 msgstr "CHẠY"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "LÕI HIỆN TẠI KHÔNG TƯƠNG THÍCH"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "CÁC LÕI TƯƠNG THÍCH"
+
 msgid "NO GAMES FOUND"
 msgstr "KHÔNG TÌM THẤY TRÒ CHƠI"
 

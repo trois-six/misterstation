@@ -404,6 +404,12 @@ msgstr "URUCHOM"
 msgid "launch"
 msgstr "URUCHOM"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "AKTUALNE JĄDRO EMULATORA NIE JEST KOMPATYBILNE"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "KOMPATYBILNE JĄDRA EMULATORA"
+
 msgid "NO GAMES FOUND"
 msgstr "NIE ZNALEZIONO GIER"
 
@@ -1049,6 +1055,15 @@ msgstr "DOŁĄCZONE SKRAPERY"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "ID KLIENTA"
+
+msgid "CLIENT SECRET"
+msgstr "SEKRET KLIENTA"
 
 msgid "SHOW DATE TIME"
 msgstr "POKAŻ CZAS I DATĘ"

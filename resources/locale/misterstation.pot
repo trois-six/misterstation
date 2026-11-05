@@ -356,10 +356,6 @@ msgid ""
 "RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
 msgstr ""
 
-msgid ""
-"{} MAPPING FILE(S) OF {} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."
-msgstr ""
-
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr ""
 
@@ -463,6 +459,12 @@ msgid "LAUNCH"
 msgstr ""
 
 msgid "launch"
+msgstr ""
+
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr ""
+
+msgid "COMPATIBLE CORE(S)"
 msgstr ""
 
 msgid "NO GAMES FOUND"
@@ -1243,6 +1245,18 @@ msgid "INCLUDED SCRAPERS"
 msgstr ""
 
 msgid "SCREENSCRAPER"
+msgstr ""
+
+msgid "IGDB"
+msgstr ""
+
+msgid "CLIENT ID"
+msgstr ""
+
+msgid "CLIENT SECRET"
+msgstr ""
+
+msgid "HFSDB"
 msgstr ""
 
 msgid "SHOW DATE TIME"

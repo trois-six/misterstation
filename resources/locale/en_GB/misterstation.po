@@ -379,6 +379,12 @@ msgstr "LAUNCH"
 msgid "launch"
 msgstr "LAUNCH"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "CURRENT CORE IS NOT COMPATIBLE"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "COMPATIBLE CORE(S)"
+
 msgid "NO GAMES FOUND"
 msgstr "NO GAMES FOUND"
 

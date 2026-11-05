@@ -397,6 +397,12 @@ msgstr "AVVIA"
 msgid "launch"
 msgstr "AVVIA"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "QUESTO CORE NON È COMPATIBILE"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "CORE COMPATIBILE/I"
+
 msgid "NO GAMES FOUND"
 msgstr "NESSUN GIOCO TROVATO"
 
@@ -1026,6 +1032,15 @@ msgstr "SCRAPERS INCLUSI"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "ID CLIENT"
+
+msgid "CLIENT SECRET"
+msgstr "CLIENT SEGRETO"
 
 msgid "SHOW DATE TIME"
 msgstr "MOSTRA L'ORA"

@@ -403,6 +403,12 @@ msgstr "INICIAR"
 msgid "launch"
 msgstr "INICIAR"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "EL NUCLI ACTUAL NO ÉS COMPATIBLE"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "NUCLI(S) COMPATIBLE(S)"
+
 msgid "NO GAMES FOUND"
 msgstr "NO S'HA TROBAT JOCS"
 
@@ -1049,6 +1055,15 @@ msgstr "SERVIDORS D’INFORMACIÓ DE JOCS"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "ID DE CLIENT"
+
+msgid "CLIENT SECRET"
+msgstr "CONTRASENYA DE CLIENT"
 
 msgid "SHOW DATE TIME"
 msgstr "MOSTRAR DATA I HORA"

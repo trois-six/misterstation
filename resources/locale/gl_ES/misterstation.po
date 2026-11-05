@@ -403,6 +403,12 @@ msgstr "INICIAR"
 msgid "launch"
 msgstr "INICIAR"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "O NÚCLEO ACTUAL NON É COMPATÍBEL"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "NÚCLEO(S) COMPATÍBEI(S)"
+
 msgid "NO GAMES FOUND"
 msgstr "NON SE ATOPARON XOGOS"
 
@@ -1038,6 +1044,15 @@ msgstr "AUDITADORES INCLUÍDOS"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
+
+msgid "IGDB"
+msgstr "BDXR"
+
+msgid "CLIENT ID"
+msgstr "ID do cliente"
+
+msgid "CLIENT SECRET"
+msgstr "CLAVE SECRETA DO CLIENTE"
 
 msgid "SHOW DATE TIME"
 msgstr "AMOSAR DATA E HORA"

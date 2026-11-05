@@ -379,6 +379,12 @@ msgstr "SPUSTIT"
 msgid "launch"
 msgstr "SPUSTIT"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "AKTUALNÍ JÁDRO NENÍ KOMPATIBILNÍ"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "KOMPATIBILNÍ JÁDRO(A)"
+
 msgid "NO GAMES FOUND"
 msgstr "NENALEZENY ŽÁDNÉ HRY"
 

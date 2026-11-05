@@ -397,6 +397,12 @@ msgstr "ЗАПУСК"
 msgid "launch"
 msgstr "ЗАПУСК"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "ТЕКУЩЕЕ ЯДРО НЕ СОВМЕСТИМО"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "СОВМЕСТИМЫЕ ЯДРА"
+
 msgid "NO GAMES FOUND"
 msgstr "ИГР НЕ НАЙДЕНО"
 
@@ -1026,6 +1032,15 @@ msgstr "ВКЛЮЧЁННЫЕ СКРАПЕРЫ"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "CLIENT ID"
+
+msgid "CLIENT SECRET"
+msgstr "CLIENT SECRET"
 
 msgid "SHOW DATE TIME"
 msgstr "ПОКАЗАТЬ ДАТУ И ВРЕМЯ"

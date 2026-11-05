@@ -395,6 +395,12 @@ msgstr "ELINDÍT"
 msgid "launch"
 msgstr "ELINDÍT"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "A KIVÁLASZTOTT CORE NEM KOMPATIBILIS"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "KOMPATIBILIS MAG(OK)"
+
 msgid "NO GAMES FOUND"
 msgstr "NEM TALÁLHATÓ JÁTÉK"
 
@@ -1024,6 +1030,15 @@ msgstr "MELLÉKELT KAPIRGÁLÓK"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "KLIENS ID"
+
+msgid "CLIENT SECRET"
+msgstr "KLIENS JELSZÓ"
 
 msgid "SHOW DATE TIME"
 msgstr "DÁTUM IDŐ MEGJELENÍTÉS"

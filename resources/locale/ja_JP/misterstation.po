@@ -403,6 +403,12 @@ msgstr "ゲームを始める"
 msgid "launch"
 msgstr "ゲームを始める"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "現在のコアと互換性がありません"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "互換性のあるコア"
+
 msgid "NO GAMES FOUND"
 msgstr "ゲームが見つかりません"
 
@@ -1044,6 +1050,15 @@ msgstr "付属スクレーパー"
 
 msgid "SCREENSCRAPER"
 msgstr "スクリーンスクレーパー"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "クライアントID"
+
+msgid "CLIENT SECRET"
+msgstr "隠しクライアント"
 
 msgid "SHOW DATE TIME"
 msgstr "日時を表示"

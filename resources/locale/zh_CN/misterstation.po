@@ -403,6 +403,12 @@ msgstr "启动"
 msgid "launch"
 msgstr "启动"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "当前核心不兼容"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "兼容内核"
+
 msgid "NO GAMES FOUND"
 msgstr "找不到游戏"
 
@@ -1032,6 +1038,15 @@ msgstr "包含爬虫"
 
 msgid "SCREENSCRAPER"
 msgstr "ScreenScraper"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "客户端ID"
+
+msgid "CLIENT SECRET"
+msgstr "客户端密钥"
 
 msgid "SHOW DATE TIME"
 msgstr "显示日期时间"

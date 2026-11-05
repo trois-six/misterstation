@@ -403,6 +403,12 @@ msgstr "تشغيل"
 msgid "launch"
 msgstr "تشغيل"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "النواة الحالية غير متوافقة"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "النواة/الأنوية المتوافقة"
+
 msgid "NO GAMES FOUND"
 msgstr "لا توجد العاب"
 
@@ -1046,6 +1052,15 @@ msgstr "الجالبات المضمنة"
 
 msgid "SCREENSCRAPER"
 msgstr "جالِب الشاشة"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "معرف العميل"
+
+msgid "CLIENT SECRET"
+msgstr "كلمة سر العميل"
 
 msgid "SHOW DATE TIME"
 msgstr "عرض الوقت و التاريخ"

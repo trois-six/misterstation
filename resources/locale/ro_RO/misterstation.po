@@ -404,6 +404,12 @@ msgstr "LANSEAZĂ"
 msgid "launch"
 msgstr "LANSEAZĂ"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "NUCLEUL CURENT NU ESTE COMPATIBIL"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "NUCLEE COMPATIBILE"
+
 msgid "NO GAMES FOUND"
 msgstr "NU S-AU GĂSIT JOCURI"
 
@@ -1048,6 +1054,15 @@ msgstr "SURSE INCLUSE"
 
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "ID CLIENT"
+
+msgid "CLIENT SECRET"
+msgstr "SECRET CLIENT"
 
 msgid "SHOW DATE TIME"
 msgstr "ARATĂ DATA ȘI ORA"

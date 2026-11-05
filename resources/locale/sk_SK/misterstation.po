@@ -397,6 +397,12 @@ msgstr "Spustiť"
 msgid "launch"
 msgstr "Spustiť"
 
+msgid "CURRENT CORE IS NOT COMPATIBLE"
+msgstr "Aktuálne jadro nie je kompatibilné"
+
+msgid "COMPATIBLE CORE(S)"
+msgstr "Kompatibilné jadro(á)"
+
 msgid "NO GAMES FOUND"
 msgstr "Nenašli sa hry"
 
@@ -1026,6 +1032,15 @@ msgstr "zahrnuté vyhľadávače"
 
 msgid "SCREENSCRAPER"
 msgstr "Screenscraper"
+
+msgid "IGDB"
+msgstr "IGDB"
+
+msgid "CLIENT ID"
+msgstr "ID klienta"
+
+msgid "CLIENT SECRET"
+msgstr "Heslo klienta"
 
 msgid "SHOW DATE TIME"
 msgstr "Zobraziť dátum a čas"
