@@ -22,9 +22,17 @@
 //! * the clock text changes once a minute and the main loop is woken at
 //!   the next minute (`power_saver::wake_in`), where Batocera rebuilds it
 //!   every second;
-//! * the network state (a default route) and the device battery are read
-//!   on that same minute tick (the battery only while one was found),
-//!   where Batocera's watcher thread polls them every 5 seconds;
+//! * the network state (a default route) and the device battery (only
+//!   while one was found) are read when the kernel reports a change, a
+//!   netlink socket watched by the main loop's wait (`wait_fds`; see
+//!   [`system_status::events`]), where Batocera's watcher thread polls them
+//!   every 5 seconds. The battery is also read on the minute tick when a
+//!   frame runs then anyway (drivers that do not report each level
+//!   change). Without netlink (a socket that cannot be opened), both are
+//!   read on the minute tick, which then wakes the main loop;
+//! * the volume changes made outside MiSTerStation are watched the same
+//!   way while the volume box is on
+//!   (`volume_control::watch_changes`);
 //! * the players' controllers are looked up at most once a second while
 //!   frames run (and at once when an unknown controller sends an input),
 //!   their battery levels on the minute tick, where Batocera reads them
@@ -145,10 +153,124 @@ struct Overlays {
     status_minute: Option<i64>,
     /// A battery was found at the last reading.
     has_battery: bool,
+    /// What reports the network changes, while the indicator shows it.
+    network_source: StatusSource,
+    /// What reports the battery changes, while a battery is shown.
+    battery_source: StatusSource,
     pads: [Option<PadInfo>; MAX_PLAYERS],
     pads_elapsed: i32,
     /// `SDL_GetTicks()` when the frame started, for the frame limit.
     frame_start: u32,
+}
+
+/// How a state of the battery indicator follows its changes.
+#[derive(Debug, Default)]
+enum StatusSource {
+    /// Not followed (not shown, or not read yet).
+    #[default]
+    Off,
+    /// The kernel's reports, watched by the main loop's wait (held: dropping
+    /// it closes them).
+    #[cfg(target_os = "linux")]
+    Watched(#[cfg_attr(not(test), allow(dead_code))] crate::core::wait_fds::Watch),
+    /// No report available: read on the minute tick.
+    Polled,
+}
+
+impl StatusSource {
+    fn is_polled(&self) -> bool {
+        matches!(self, Self::Polled)
+    }
+
+    fn is_watched(&self) -> bool {
+        !matches!(self, Self::Off | Self::Polled)
+    }
+}
+
+/// The change reports a battery indicator state can follow.
+#[derive(Debug, Clone, Copy)]
+enum StatusKind {
+    Network,
+    Battery,
+}
+
+/// Opens the kernel's change reports for `kind` (`Polled` when they
+/// cannot be opened).
+#[cfg(target_os = "linux")]
+fn watch_status(kind: StatusKind) -> StatusSource {
+    use crate::core::wait_fds::{self, Filter, OnReady};
+    use system_status::events;
+    let (open, filter, on_ready, what): (fn() -> std::io::Result<_>, Filter, OnReady, &str) =
+        match kind {
+            StatusKind::Network => (
+                events::route_socket,
+                events::route_filter,
+                on_network_change,
+                "network",
+            ),
+            StatusKind::Battery => (
+                events::uevent_socket,
+                events::uevent_filter,
+                on_battery_change,
+                "battery",
+            ),
+        };
+    // (the tests' fake reports)
+    #[cfg(test)]
+    let (open, filter): (fn() -> std::io::Result<_>, Filter) = {
+        let _ = (open, filter);
+        (test_source::open, test_source::filter)
+    };
+    match open() {
+        Ok(fd) => StatusSource::Watched(wait_fds::watch(fd, filter, on_ready)),
+        Err(e) => {
+            log::warn!("No {what} change reports ({e}): read once a minute");
+            StatusSource::Polled
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn watch_status(_kind: StatusKind) -> StatusSource {
+    StatusSource::Polled
+}
+
+/// The network changed (the callback of its watch, at the start of a
+/// frame).
+#[cfg(target_os = "linux")]
+fn on_network_change(failed: bool) {
+    with(|o| {
+        if failed {
+            o.network_source = StatusSource::Polled;
+        }
+        if o.settings.indicators.network
+            && let Some(battery) = &mut o.battery
+        {
+            battery.set_network_connected(network_connected(true));
+        }
+    });
+}
+
+/// A `power_supply` device changed (the callback of its watch, at the
+/// start of a frame).
+#[cfg(target_os = "linux")]
+fn on_battery_change(failed: bool) {
+    with(|o| {
+        if failed {
+            o.battery_source = StatusSource::Polled;
+        }
+        if o.settings.indicators.battery != ShowBattery::No
+            && let Some(battery) = &mut o.battery
+        {
+            let info = device_battery(true);
+            o.has_battery = info.has_battery;
+            battery.set_battery_info(info);
+            if !info.has_battery {
+                // gone: not followed until the next first reading
+                o.battery_source = StatusSource::Off;
+            }
+        }
+    });
 }
 
 thread_local! {
@@ -158,6 +280,21 @@ thread_local! {
     static STATE: RefCell<Option<Box<Overlays>>> = const { RefCell::new(None) };
     /// The theme the overlays are styled with (kept while they are off).
     static THEME: RefCell<Option<Rc<ThemeData>>> = const { RefCell::new(None) };
+    /// The volume changes made outside are watched (the volume box is on).
+    static VOLUME_WATCHED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Watches the volume changes made outside MiSTerStation while the volume
+/// box is on (`volume_control::watch_changes`, on changes only).
+fn watch_volume(on: bool) {
+    let changed = VOLUME_WATCHED.with(|w| w.replace(on)) != on;
+    // (the tests do not open the system's mixer)
+    #[cfg(not(test))]
+    if changed {
+        crate::app::volume_control::watch_changes(on);
+    }
+    #[cfg(test)]
+    let _ = changed;
 }
 
 fn with<R>(f: impl FnOnce(&mut Overlays) -> R) -> Option<R> {
@@ -181,6 +318,12 @@ pub fn init() {
         o.volume_armed = false;
         o.pads_elapsed = PADS_REFRESH_MS;
         o.status_minute = None;
+        // change reports that could not be opened: tried again
+        for source in [&mut o.network_source, &mut o.battery_source] {
+            if source.is_polled() {
+                *source = StatusSource::Off;
+            }
+        }
     });
 }
 
@@ -209,6 +352,7 @@ pub fn refresh() {
         // as Batocera stops drawing it with `VolumePopup` off)
         drop(STATE.with(|s| s.borrow_mut().take()));
         ACTIVE.with(|a| a.set(false));
+        watch_volume(false);
         return;
     }
 
@@ -235,6 +379,13 @@ pub fn refresh() {
         if !new.battery_indicator() {
             o.battery = None;
         }
+        // the change reports follow what is shown
+        if !new.indicators.network || !new.battery_indicator() {
+            o.network_source = StatusSource::Off;
+        }
+        if new.indicators.battery == ShowBattery::No || !new.battery_indicator() {
+            o.battery_source = StatusSource::Off;
+        }
         // an indicator turned on: read its state at once
         if (new.indicators.network && !old.indicators.network)
             || (new.indicators.battery != ShowBattery::No
@@ -254,6 +405,7 @@ pub fn refresh() {
         }
     });
     ACTIVE.with(|a| a.set(true));
+    watch_volume(new.volume_popup);
 }
 
 /// Builds the overlays turned on and not built yet (on the first frame
@@ -373,21 +525,33 @@ fn refresh_pads(o: &mut Overlays, levels: bool) {
     }
 }
 
-/// Reads the network and battery states (the minute tick). Without a
-/// battery at the `first` reading, the battery is not read again until the
-/// next first reading (`init`, a theme change, the option turned on).
+/// Reads the network and battery states (the first reading, then the
+/// minute tick): the network only while its changes are not watched, the
+/// battery while one was found. Without a battery at the `first` reading,
+/// the battery is not read again until the next first reading (`init`, a
+/// theme change, the option turned on). Then opens the change reports of
+/// what is shown.
 fn refresh_status(o: &mut Overlays, first: bool) {
     let indicators = o.settings.indicators;
     let Some(battery) = &mut o.battery else {
         return;
     };
-    if indicators.network {
-        battery.set_network_connected(network_connected());
+    if indicators.network && (first || !o.network_source.is_watched()) {
+        battery.set_network_connected(network_connected(false));
     }
     if indicators.battery != ShowBattery::No && (first || o.has_battery) {
-        let info = device_battery();
+        let info = device_battery(false);
         o.has_battery = info.has_battery;
         battery.set_battery_info(info);
+    }
+
+    if indicators.network && matches!(o.network_source, StatusSource::Off) {
+        o.network_source = watch_status(StatusKind::Network);
+    }
+    if indicators.battery == ShowBattery::No || !o.has_battery {
+        o.battery_source = StatusSource::Off;
+    } else if matches!(o.battery_source, StatusSource::Off) {
+        o.battery_source = watch_status(StatusKind::Battery);
     }
 }
 
@@ -396,6 +560,8 @@ thread_local! {
     /// The network and battery states the tests see (none by default, so
     /// that frames do not depend on the machine running them).
     static TEST_STATUS: Cell<(bool, BatteryInfo)> = Cell::new((false, BatteryInfo::default()));
+    /// How many times the tests' network and battery states were read.
+    static TEST_READS: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
 }
 
 /// Sets the network and battery states the tests see.
@@ -404,18 +570,65 @@ pub fn set_test_status(connected: bool, battery: BatteryInfo) {
     TEST_STATUS.with(|s| s.set((connected, battery)));
 }
 
-fn network_connected() -> bool {
+/// The network state; `now`: a change was reported (not the cached one).
+fn network_connected(now: bool) -> bool {
     #[cfg(test)]
-    return TEST_STATUS.with(Cell::get).0;
+    {
+        let _ = now;
+        TEST_READS.with(|r| r.set((r.get().0 + 1, r.get().1)));
+        TEST_STATUS.with(Cell::get).0
+    }
     #[cfg(not(test))]
-    system_status::network_connected()
+    if now {
+        system_status::network_connected_now()
+    } else {
+        system_status::network_connected()
+    }
 }
 
-fn device_battery() -> BatteryInfo {
+/// The battery state; `now`: a change was reported (not the cached one).
+fn device_battery(now: bool) -> BatteryInfo {
     #[cfg(test)]
-    return TEST_STATUS.with(Cell::get).1;
+    {
+        let _ = now;
+        TEST_READS.with(|r| r.set((r.get().0, r.get().1 + 1)));
+        TEST_STATUS.with(Cell::get).1
+    }
     #[cfg(not(test))]
-    system_status::battery()
+    if now {
+        system_status::battery_now()
+    } else {
+        system_status::battery()
+    }
+}
+
+/// The tests' change reports: an `eventfd` the test writes 1 (a change) or
+/// 3 (a failure) to.
+#[cfg(all(test, target_os = "linux"))]
+mod test_source {
+    use crate::core::wait_fds::Seen;
+    use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
+
+    pub fn open() -> std::io::Result<OwnedFd> {
+        // SAFETY: plain syscall, checked.
+        let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        // SAFETY: a fresh descriptor.
+        Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+    }
+
+    pub fn filter(fd: BorrowedFd<'_>) -> Seen {
+        let mut value: u64 = 0;
+        // SAFETY: reads a u64 from a non-blocking eventfd.
+        let n = unsafe { libc::read(fd.as_raw_fd(), (&raw mut value).cast(), 8) };
+        match (n, value) {
+            (8, 3) => Seen::Failed,
+            (8, _) => Seen::Changed,
+            _ => Seen::Nothing,
+        }
+    }
 }
 
 /// `Window::input`: the controller bar sees every input (it never
@@ -449,6 +662,10 @@ pub fn update(delta_time: i32) {
     if !is_active() {
         return;
     }
+    // the change reports the main loop's wait got (network, battery,
+    // volume): every watched descriptor belongs to an overlay
+    #[cfg(target_os = "linux")]
+    crate::core::wait_fds::dispatch();
     with(|o| {
         if o.settings.fps_limit > 0 {
             o.frame_start = get_ticks();
@@ -469,9 +686,10 @@ pub fn update(delta_time: i32) {
             v.update(delta_time);
         }
 
-        // the minute tick: clock text, network and batteries
-        let wants_minute = o.clock.is_some() || o.battery.is_some();
-        if wants_minute || o.activity.is_some() {
+        // the minute tick: clock text, network and batteries (seen by the
+        // frames that run anyway; the main loop is woken for it only for
+        // the clock, or states without change reports)
+        if o.clock.is_some() || o.battery.is_some() || o.activity.is_some() {
             let now = time_util::now();
             let minute = now.div_euclid(60);
             if let Some(clock) = &mut o.clock
@@ -493,6 +711,9 @@ pub fn update(delta_time: i32) {
                 }
                 o.status_minute = Some(minute);
             }
+            let wants_minute = o.clock.is_some()
+                || (o.battery.is_some()
+                    && (o.network_source.is_polled() || o.battery_source.is_polled()));
             if wants_minute {
                 power_saver::wake_in(((60 - now.rem_euclid(60)) * 1000) as i32);
             }
@@ -584,6 +805,7 @@ pub fn reset() {
     drop(STATE.with(|s| s.borrow_mut().take()));
     THEME.with(|t| t.borrow_mut().take());
     ACTIVE.with(|a| a.set(false));
+    VOLUME_WATCHED.with(|w| w.set(false));
 }
 
 #[cfg(test)]
@@ -811,6 +1033,91 @@ mod tests {
         settings::set_string("ShowBattery", "");
         refresh();
         assert!(!is_active());
+        restore();
+    }
+
+    /// The network and battery follow the kernel's change reports, watched
+    /// by the main loop's wait, opened only while shown.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn indicators_follow_the_change_reports() {
+        use crate::core::wait_fds;
+        use std::os::fd::AsRawFd;
+
+        let _lock = test_util::settings_lock();
+        let _rec = test_util::Recorder::install(1280, 720);
+        crate::core::power_saver::set_refresh_hook(None);
+        let reads = || TEST_READS.with(Cell::get);
+        let post = |source: fn(&Overlays) -> &StatusSource, value: u64| {
+            let fd = with(|o| match source(o) {
+                StatusSource::Watched(w) => w.fd().as_raw_fd(),
+                other => panic!("not watched: {other:?}"),
+            })
+            .unwrap();
+            // SAFETY: writes a valid u64 to an eventfd.
+            assert_eq!(unsafe { libc::write(fd, (&raw const value).cast(), 8) }, 8);
+        };
+        // one wait of the evdev backend
+        let wait = || {
+            let mut pollfds = Vec::new();
+            let added = wait_fds::add_to_poll_set(&mut pollfds);
+            // SAFETY: a valid array of its length.
+            unsafe { libc::poll(pollfds.as_mut_ptr(), pollfds.len() as libc::nfds_t, 1000) };
+            (added, wait_fds::take_poll_results(&pollfds))
+        };
+
+        all_off();
+        set_test_status(
+            false,
+            BatteryInfo {
+                has_battery: true,
+                level: 50,
+                is_charging: false,
+            },
+        );
+        settings::set_bool("ShowNetworkIndicator", true);
+        settings::set_string("ShowBattery", "text");
+        on_theme_changed(None);
+        update(16);
+        assert!(with(|o| o.network_source.is_watched() && o.battery_source.is_watched()).unwrap());
+        let start = reads();
+
+        // the network changed: read at the next frame, the battery not
+        post(|o| &o.network_source, 1);
+        assert_eq!(wait(), (2, true));
+        update(16);
+        let after = reads();
+        assert_eq!(after.0, start.0 + 1);
+        assert!(after.1 <= start.1 + 1, "the battery only on a minute tick");
+        post(|o| &o.battery_source, 1);
+        assert_eq!(wait(), (2, true));
+        update(16);
+        assert!(reads().1 > after.1);
+
+        // a report that fails: read once a minute instead, nothing polled
+        post(|o| &o.network_source, 3);
+        assert_eq!(wait(), (2, true));
+        update(16);
+        assert!(with(|o| o.network_source.is_polled()).unwrap());
+        assert_eq!(wait_fds::add_to_poll_set(&mut Vec::new()), 1);
+
+        // no battery: its reports are closed
+        set_test_status(false, BatteryInfo::default());
+        post(|o| &o.battery_source, 1);
+        assert_eq!(wait(), (1, true));
+        update(16);
+        assert!(with(|o| matches!(o.battery_source, StatusSource::Off)).unwrap());
+        assert_eq!(wait_fds::add_to_poll_set(&mut Vec::new()), 0);
+        // init tries the network's reports again
+        init();
+        update(16);
+        assert!(with(|o| o.network_source.is_watched()).unwrap());
+
+        // turned off: closed
+        settings::set_bool("ShowNetworkIndicator", false);
+        settings::set_string("ShowBattery", "");
+        refresh();
+        assert_eq!(wait_fds::add_to_poll_set(&mut Vec::new()), 0);
         restore();
     }
 
