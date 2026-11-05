@@ -17,6 +17,14 @@
 //! ended (its count of finished animations never reached the total), which
 //! kept the power saver paused forever; disabled animations count as
 //! finished here.
+//!
+//! An infinite storyboard (`repeat="forever"`, or an enabled animation
+//! repeating forever) never lets the screen go idle; it advances at most
+//! 30 times per second ([`INFINITE_PERIOD_MS`]; Batocera at every frame):
+//! the time of the frames in between is accumulated, and those frames
+//! leave the display list unchanged, so the software renderer draws
+//! nothing for them. Its first update (the initial values) is not
+//! delayed.
 
 use std::rc::Rc;
 
@@ -26,6 +34,9 @@ use crate::core::theme_data::{Animation, AnimationKind, Storyboard};
 
 /// Frames longer than this are skipped (`elapsed > 500`).
 const MAX_FRAME_MS: i32 = 500;
+
+/// The shortest step of an infinite storyboard (30 Hz).
+pub const INFINITE_PERIOD_MS: i32 = 33;
 
 /// `StoryAnimation`: one running animation.
 #[derive(Debug, Clone)]
@@ -153,6 +164,10 @@ pub struct StoryboardAnimator {
     has_initial_properties: bool,
     initial_properties: Vec<(String, PropValue)>,
     disabled_properties: Vec<String>,
+    /// The storyboard never ends (see [`INFINITE_PERIOD_MS`]).
+    infinite: bool,
+    /// Time not played yet by an infinite storyboard.
+    pending: i32,
 }
 
 impl StoryboardAnimator {
@@ -165,7 +180,7 @@ impl StoryboardAnimator {
             .map(|a| a.from.clone())
             .collect();
         let to = storyboard.animations.iter().map(|a| a.to.clone()).collect();
-        Self {
+        let mut animator = Self {
             storyboard,
             enabled,
             from,
@@ -178,7 +193,28 @@ impl StoryboardAnimator {
             has_initial_properties: false,
             initial_properties: Vec::new(),
             disabled_properties: Vec::new(),
-        }
+            infinite: false,
+            pending: 0,
+        };
+        animator.update_infinite();
+        animator
+    }
+
+    /// Whether the storyboard, with its enabled animations, never ends.
+    fn update_infinite(&mut self) {
+        self.infinite = self.storyboard.repeat == 0
+            || self
+                .storyboard
+                .animations
+                .iter()
+                .zip(&self.enabled)
+                .any(|(a, enabled)| *enabled && a.repeat == 0);
+    }
+
+    /// Whether the storyboard never ends (its updates are capped at 30 per
+    /// second).
+    pub fn is_infinite(&self) -> bool {
+        self.infinite
     }
 
     /// `getName`: the storyboard's event.
@@ -201,6 +237,7 @@ impl StoryboardAnimator {
         if let Some(e) = self.enabled.get_mut(index) {
             *e = enabled;
         }
+        self.update_infinite();
     }
 
     fn clear_stories(&mut self) {
@@ -225,6 +262,7 @@ impl StoryboardAnimator {
         }
 
         self.current_time = at_time;
+        self.pending = 0;
         self.clear_stories();
 
         if at_time > 0 {
@@ -327,6 +365,18 @@ impl StoryboardAnimator {
         if self.paused || elapsed > MAX_FRAME_MS {
             return true;
         }
+
+        // MiSTerStation: an infinite storyboard advances at most 30 times
+        // per second (not before its initial values are set)
+        let elapsed = if self.infinite && self.has_initial_properties {
+            self.pending += elapsed;
+            if self.pending < INFINITE_PERIOD_MS {
+                return true;
+            }
+            std::mem::take(&mut self.pending)
+        } else {
+            elapsed
+        };
 
         if !self.has_initial_properties {
             self.has_initial_properties = true;
@@ -511,6 +561,40 @@ mod tests {
         }
         assert!(a.is_running());
         drop(a);
+    }
+
+    #[test]
+    fn infinite_storyboards_advance_at_most_30_times_per_second() {
+        let _lock = crate::core::test_lock::lock();
+        let mut c = Probe::default();
+        let mut a = StoryboardAnimator::new(storyboard(vec![fade(Some(0.0), 1.0, 1000)], 0));
+        assert!(a.is_infinite());
+        a.reset(&mut c, 0, true);
+        // the first update is not delayed
+        a.update(&mut c, 16);
+        assert!((c.opacity - 0.016).abs() < 1e-5, "{}", c.opacity);
+        // 16 + 16 ms: still under 33
+        a.update(&mut c, 16);
+        a.update(&mut c, 16);
+        assert!((c.opacity - 0.016).abs() < 1e-5, "{}", c.opacity);
+        // the accumulated 48 ms are played at once
+        a.update(&mut c, 16);
+        assert!((c.opacity - 0.064).abs() < 1e-5, "{}", c.opacity);
+        // a storyboard that ends is not capped
+        let mut once = StoryboardAnimator::new(storyboard(vec![fade(Some(0.0), 1.0, 1000)], 1));
+        assert!(!once.is_infinite());
+        once.reset(&mut c, 0, true);
+        once.update(&mut c, 16);
+        once.update(&mut c, 16);
+        assert!((c.opacity - 0.032).abs() < 1e-5, "{}", c.opacity);
+        // an animation repeating forever makes the storyboard infinite,
+        // unless it is disabled
+        let mut forever = fade(Some(0.0), 1.0, 100);
+        forever.repeat = 0;
+        let mut b = StoryboardAnimator::new(storyboard(vec![forever], 1));
+        assert!(b.is_infinite());
+        b.set_enabled(0, false);
+        assert!(!b.is_infinite());
     }
 
     #[test]
