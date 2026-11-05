@@ -2238,17 +2238,37 @@ fn run_session(
 }
 
 /// The Wi-Fi menu's handle: commands in, [`WifiState`]s out. Dropping it
-/// stops the worker (an attempt still pending is kept and saved first).
+/// stops the worker (an attempt still pending is kept and saved first)
+/// without waiting: see [`wait_closed`].
 pub struct WifiMonitor {
     worker: Worker<WifiState>,
     queue: Arc<CommandQueue>,
 }
 
+/// The workers of closed Wi-Fi menus still saving and detaching.
+static CLOSING: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
+
+/// Waits until the workers of closed Wi-Fi menus have saved the daemon's
+/// configuration and detached from it (at most the cleanup timeout per
+/// request when the daemon hangs; at once otherwise). Called before a new
+/// Wi-Fi worker starts, so two sessions never talk to the daemon at the
+/// same time, and before a reboot or power-off.
+pub fn wait_closed() {
+    let closing = std::mem::take(&mut *CLOSING.lock().unwrap_or_else(PoisonError::into_inner));
+    for thread in closing {
+        if thread.join().is_err() {
+            log::error!("MiSTer system worker panicked");
+        }
+    }
+}
+
 impl WifiMonitor {
-    /// Starts the worker. It connects to a running daemon (it never starts
-    /// one by itself: [`WifiCommand::Enable`] does) and posts a first
-    /// state. `waker` is called after each post.
+    /// Starts the worker, once the worker of a menu closed just before has
+    /// finished ([`wait_closed`]). It connects to a running daemon (it
+    /// never starts one by itself: [`WifiCommand::Enable`] does) and posts
+    /// a first state. `waker` is called after each post.
     pub fn start(roots: Roots, ops: Arc<dyn SystemOps>, waker: Option<Waker>) -> io::Result<Self> {
+        wait_closed();
         let queue = Arc::new(CommandQueue::new()?);
         let netlink = NetlinkSocket::open()
             .map_err(|e| log::warn!("MiSTer: no netlink events for the Wi-Fi menu: {e}"))
@@ -2269,6 +2289,21 @@ impl WifiMonitor {
     /// The latest state posted since the last call.
     pub fn take(&self) -> Option<WifiState> {
         self.worker.take()
+    }
+}
+
+impl Drop for WifiMonitor {
+    /// Closing NETWORK SETTINGS: the worker saves and detaches on its own
+    /// thread (bounded requests, up to the cleanup timeout each when the
+    /// daemon hangs) instead of blocking the UI thread; [`wait_closed`]
+    /// waits for it. Everything it uses is its own (the session, its
+    /// sockets, the queue's `Arc`); its last posts reach no menu.
+    fn drop(&mut self) {
+        if let Some(thread) = self.worker.stop_detached() {
+            let mut closing = CLOSING.lock().unwrap_or_else(PoisonError::into_inner);
+            closing.retain(|t| !t.is_finished());
+            closing.push(thread);
+        }
     }
 }
 
@@ -3195,6 +3230,7 @@ mod tests {
         let s = wait_state(&m, "country", |s| s.country.as_deref() == Some("FR"));
         assert!(s.notices.is_empty());
         drop(m);
+        wait_closed();
         let log = fake.log();
         assert!(log.contains(&"ATTACH".to_owned()));
         assert!(log.contains(&"SET country FR".to_owned()));
@@ -3242,6 +3278,7 @@ mod tests {
         assert!(log[select..].contains(&"ENABLE_NETWORK 1 no-connect".to_owned()));
         assert!(log[select..].contains(&"REMOVE_NETWORK 0".to_owned()));
         drop(m);
+        wait_closed();
     }
 
     #[test]
@@ -3276,6 +3313,7 @@ mod tests {
         m.send(WifiCommand::Forget(1));
         wait_state(&m, "forgotten", |s| s.networks.len() == 1);
         drop(m);
+        wait_closed();
         assert_eq!(fake.with(|m| m.saved.len()), 1);
         assert!(fake.log().contains(&"REMOVE_NETWORK 2".to_owned()));
     }
@@ -3297,6 +3335,7 @@ mod tests {
         }));
         wait_state(&m, "added", |s| s.networks.len() == 3);
         drop(m);
+        wait_closed();
         let saved = fake.with(|m| m.saved.clone());
         assert_eq!(saved.len(), 1);
         assert_eq!(saved[0].iter().map(|n| n.id).collect::<Vec<_>>(), [0, 1, 2]);
@@ -3337,6 +3376,7 @@ mod tests {
         assert!(s.networks.is_empty());
         assert!(disabled_config_path(&r).is_file());
         drop(m);
+        wait_closed();
         let fake = daemon.lock().unwrap().take().unwrap();
         assert!(fake.log().contains(&"TERMINATE".to_owned()));
     }

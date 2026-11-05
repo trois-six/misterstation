@@ -260,6 +260,15 @@ impl<T: Send + 'static> Worker<T> {
         self.shutdown();
     }
 
+    /// Stops the worker without waiting: the body's next `wait` returns
+    /// [`Ready::Stop`] and it finishes on its own thread. The thread's
+    /// handle, for whoever must know when it is done (`None` if already
+    /// stopped); dropping the worker afterwards waits for nothing.
+    pub fn stop_detached(&mut self) -> Option<JoinHandle<()>> {
+        self.stop.signal();
+        self.thread.take()
+    }
+
     fn shutdown(&mut self) {
         self.stop.signal();
         if let Some(thread) = self.thread.take()
@@ -354,6 +363,33 @@ mod tests {
             .unwrap()
         };
         drop(w);
+        assert!(returned.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn a_detached_stop_does_not_wait_for_the_body() {
+        let (_tx, rx) = UnixStream::pair().unwrap();
+        let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+        let returned = Arc::new(AtomicBool::new(false));
+        let mut w = {
+            let returned = Arc::clone(&returned);
+            Worker::spawn("test", None, move |ctx: &WorkerContext<()>| {
+                assert_eq!(
+                    ctx.wait(&[Source::readable(rx.as_fd())]).unwrap(),
+                    Ready::Stop
+                );
+                // a slow cleanup (a daemon that does not answer)
+                release_rx.recv().unwrap();
+                returned.store(true, Ordering::SeqCst);
+            })
+            .unwrap()
+        };
+        let thread = w.stop_detached().expect("the thread");
+        // dropping the worker waits for nothing
+        drop(w);
+        assert!(!returned.load(Ordering::SeqCst));
+        release_tx.send(()).unwrap();
+        thread.join().unwrap();
         assert!(returned.load(Ordering::SeqCst));
     }
 

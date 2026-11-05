@@ -11,6 +11,10 @@ fn init_signal(reboot: bool) -> libc::c_int {
 }
 
 fn signal_init(reboot: bool) -> i32 {
+    // a Wi-Fi menu closed just before saves the daemon's configuration on
+    // its own thread: let it finish
+    #[cfg(any(feature = "mister-system", test))]
+    crate::app::mister::system::wpa::wait_closed();
     // SAFETY: plain system calls without pointers.
     unsafe {
         libc::sync();
