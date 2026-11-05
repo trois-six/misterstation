@@ -1098,6 +1098,25 @@ impl Font {
         alignment: Alignment,
         line_spacing: f32,
     ) -> TextCache {
+        self.build_text_cache_ex(text, offset, color, x_len, alignment, line_spacing, false)
+    }
+
+    /// [`build_text_cache`](Self::build_text_cache) that also marks, when
+    /// `mark_extra` is set, the glyphs of the `(...)` and `[...]` segments
+    /// (brackets included) for [`TextCache::set_colors`] (Batocera's
+    /// `extraTextColor`, which tags them through the vertex `saturation`).
+    /// Unmarked caches carry no per-glyph data.
+    #[allow(clippy::too_many_arguments)]
+    pub fn build_text_cache_ex(
+        &self,
+        text: &str,
+        offset: Vec2,
+        color: u32,
+        x_len: f32,
+        alignment: Alignment,
+        line_spacing: f32,
+        mark_extra: bool,
+    ) -> TextCache {
         // Batocera (T3): with a right-to-left UI language, each line is
         // shaped and put in display order (nothing in other languages)
         let text: &str = &if locale::is_rtl() {
@@ -1122,6 +1141,10 @@ impl Font {
 
         // vertices by texture
         let mut vert_map: Vec<Vec<Vertex>> = Vec::new();
+        // the extra-color flags of the glyphs, by texture (`mark_extra`)
+        let mut extra_map: Vec<Vec<bool>> = Vec::new();
+        let mut in_parenthesis = false;
+        let mut in_block = false;
 
         let mut cursor = 0;
         while cursor < text.len() {
@@ -1146,12 +1169,36 @@ impl Font {
                 continue;
             }
 
+            if mark_extra {
+                if character == u32::from('(') {
+                    in_parenthesis = true;
+                } else if character == u32::from(')') {
+                    in_parenthesis = false;
+                }
+                if character == u32::from('[') {
+                    in_block = true;
+                } else if character == u32::from(']') {
+                    in_block = false;
+                }
+            }
+
             let Some(glyph) = inner.get_glyph(character) else {
                 continue;
             };
 
             if vert_map.len() <= glyph.texture {
                 vert_map.resize_with(glyph.texture + 1, Vec::new);
+            }
+            if mark_extra {
+                if extra_map.len() <= glyph.texture {
+                    extra_map.resize_with(glyph.texture + 1, Vec::new);
+                }
+                extra_map[glyph.texture].push(
+                    in_parenthesis
+                        || in_block
+                        || character == u32::from(']')
+                        || character == u32::from(')'),
+                );
             }
             let verts = &mut vert_map[glyph.texture];
 
@@ -1204,6 +1251,11 @@ impl Font {
             .map(|(i, verts)| VertexList {
                 verts,
                 texture: inner.textures[i].texture.clone(),
+                extra: extra_map
+                    .get_mut(i)
+                    .filter(|e| e.contains(&true))
+                    .map(std::mem::take)
+                    .unwrap_or_default(),
             })
             .collect();
 
@@ -1415,6 +1467,9 @@ struct VertexList {
     verts: Vec<Vertex>,
     /// this follows the texture across unload/reload (when launching a game)
     texture: TextureSlot,
+    /// Per glyph: drawn in the extra color (see
+    /// [`Font::build_text_cache_ex`]); empty when no glyph is.
+    extra: Vec<bool>,
 }
 
 /// `TextCache::CacheMetrics`.
@@ -1446,6 +1501,30 @@ impl TextCache {
                 vert.col = converted_color;
             }
         }
+    }
+
+    /// `setColors` (Batocera): `extra_color` for the glyphs marked by
+    /// [`Font::build_text_cache_ex`], `color` for the others.
+    pub fn set_colors(&mut self, color: u32, extra_color: u32) {
+        for list in &mut self.vertex_lists {
+            if list.extra.is_empty() {
+                for vert in &mut list.verts {
+                    vert.col = color;
+                }
+                continue;
+            }
+            for (glyph, &extra) in list.verts.chunks_exact_mut(6).zip(&list.extra) {
+                let col = if extra { extra_color } else { color };
+                for vert in glyph {
+                    vert.col = col;
+                }
+            }
+        }
+    }
+
+    /// Whether some glyph is marked for the extra color.
+    pub fn has_extra(&self) -> bool {
+        self.vertex_lists.iter().any(|l| !l.extra.is_empty())
     }
 
     /// The vertices of each texture list, in ES's order.
@@ -1928,5 +2007,39 @@ mod tests {
             let kana = font.size_code_point(0x3042, 1.0);
             assert!(kana.x > 10.0, "{kana:?}");
         });
+    }
+
+    #[test]
+    fn bracketed_glyphs_take_the_extra_color() {
+        let _lock = crate::core::test_lock::lock();
+        let f = font();
+        let colors = |c: &TextCache| -> Vec<u32> {
+            c.vertex_lists()
+                .flat_map(|l| l.chunks_exact(6).map(|g| g[0].col))
+                .collect()
+        };
+        // "ab (c) [d] e": the spaces have glyphs too
+        let text = "ab (c) [d] e";
+        let mut c = f.build_text_cache_ex(text, Vec2::ZERO, 1, 0.0, Alignment::Left, 1.5, true);
+        assert!(c.has_extra());
+        c.set_colors(1, 2);
+        let n = colors(&c).len();
+        assert_eq!(n, text.chars().count());
+        // one texture: glyphs in text order
+        let expected: Vec<u32> = "111222122211"
+            .bytes()
+            .map(|b| u32::from(b - b'0'))
+            .collect();
+        assert_eq!(colors(&c), expected);
+        c.set_color(3);
+        assert!(colors(&c).iter().all(|&col| col == 3));
+
+        // unmarked: no per-glyph data, set_colors is set_color
+        let mut plain = f.build_text_cache(text, Vec2::ZERO, 1, 0.0, Alignment::Left, 1.5);
+        assert!(!plain.has_extra());
+        plain.set_colors(1, 2);
+        assert!(colors(&plain).iter().all(|&col| col == 1));
+        let none = f.build_text_cache_ex("abc", Vec2::ZERO, 1, 0.0, Alignment::Left, 1.5, true);
+        assert!(!none.has_extra());
     }
 }
