@@ -504,3 +504,191 @@ fn byte_count() {
     assert_eq!(count_byte(&big, b'<'), expected);
     assert_eq!(count_byte(&[b'<'; 1000], b'<'), 1000);
 }
+
+thread_local! {
+    /// Forces [`scan_until`]'s byte-by-byte table loop (pugixml's).
+    static TABLE_SCAN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether [`scan_until`] must use the table loop (see [`TABLE_SCAN`]).
+pub(super) fn table_scan() -> bool {
+    TABLE_SCAN.with(std::cell::Cell::get)
+}
+
+/// The stop types the word scans handle.
+const STOP_TYPES: [u8; 6] = [
+    CT_PARSE_PCDATA,
+    CT_PARSE_ATTR,
+    CT_PARSE_ATTR_WS,
+    CT_PARSE_ATTR_WNORM,
+    CT_PARSE_CDATA,
+    CT_PARSE_COMMENT,
+];
+
+#[test]
+fn stop_sets_are_the_table_types() {
+    for ct in STOP_TYPES {
+        let set = stops(ct).unwrap();
+        for c in 0..=255u8 {
+            assert_eq!(set.contains(&c), is_chartype(c, ct), "type {ct} byte {c}");
+        }
+        // the bit trick needs ASCII stops
+        assert!(set.iter().all(|&c| c < 0x80));
+    }
+    for ct in [CT_SPACE, CT_SYMBOL, CT_START_SYMBOL] {
+        assert!(stops(ct).is_none());
+    }
+}
+
+/// Random bytes, mostly the characters the scans and the parser look at
+/// (stops, their neighbors, bytes with the high bit set).
+fn random_bytes(rng: &mut rand::rngs::StdRng, len: usize) -> Vec<u8> {
+    use rand::Rng;
+    const ALPHABET: &[u8] = b"\0&\r<>'\"\n\t ]-!?/=;#xa1\x01\x7f\x80\xff\xc3\xa9%'(/\\_.:";
+    (0..len)
+        .map(|_| {
+            if rng.random_bool(0.4) {
+                ALPHABET[rng.random_range(0..ALPHABET.len())]
+            } else {
+                rng.random()
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn word_scans_match_the_table_scans() {
+    use rand::SeedableRng;
+    let mut rng = rand::rngs::StdRng::seed_from_u64(0x9e37_79b9);
+    for len in 0..300 {
+        let b = random_bytes(&mut rng, len);
+        for s in 0..=len {
+            for ct in STOP_TYPES {
+                assert_eq!(
+                    scan_until(&b, s, ct),
+                    scan_until_table(&b, s, ct),
+                    "{b:?} from {s}, type {ct}"
+                );
+            }
+            let naive = b[s..].iter().position(|&c| c == 0).unwrap_or(len - s);
+            assert_eq!(c_strlen(&b, s), naive, "{b:?} from {s}");
+        }
+    }
+
+    // one stop in a word of non-stops, at every position, next to bytes
+    // that borrow (0x00 is a stop, 0x01 and 0x80 / 0xff are not)
+    for ct in STOP_TYPES {
+        for &stop in stops(ct).unwrap() {
+            for filler in [b'a', 0x01, 0x80, 0xff, stop ^ 1, stop.wrapping_add(1)] {
+                if is_chartype(filler, ct) {
+                    continue;
+                }
+                for at in 0..2 * WORD + 3 {
+                    let mut b = vec![filler; 2 * WORD + 3];
+                    b[at] = stop;
+                    for s in 0..=at {
+                        assert_eq!(scan_until(&b, s, ct), at, "{b:?} from {s}");
+                    }
+                    assert_eq!(scan_until(&b, at + 1, ct), b.len());
+                }
+            }
+        }
+    }
+}
+
+/// The parser gives the same documents and results with the word scans as
+/// with pugixml's table loop, on edge cases, random input and bundled
+/// files, with every parse option set.
+#[test]
+fn word_scans_parse_like_the_table_scans() {
+    use rand::{Rng, SeedableRng};
+
+    fn parse(input: &[u8], options: u32, table: bool) -> (Dump, XmlParseStatus, isize) {
+        TABLE_SCAN.with(|c| c.set(table));
+        let mut doc = XmlDocument::new();
+        let result = doc.load_buffer_with(input, options, XmlEncoding::Auto);
+        TABLE_SCAN.with(|c| c.set(false));
+        (dump(&doc), result.status, result.offset)
+    }
+
+    let mut inputs: Vec<Vec<u8>> = [
+        "<a b='x&amp;y' c=\"1\r\n2\t3  4\" d='\"' e=\"'\">t&lt;\r\nu&#x41;v<b/>w\r</a>",
+        "<a><!-- c - - -> \r\n --><![CDATA[x]] ]>\r\n]]><?pi a?b?></a>",
+        "<a>  lead  \t trail \r\n </a>",
+        "<a b='  1 \t\r\n 2  '/>",
+        "<a b='unterminated",
+        "<a>text without end",
+        "<a><!-- unterminated",
+        "<a><![CDATA[unterminated",
+        "<?xml version=\"1.0\"?>\n<gameList>\n\t<game>\n\t\t<path>./A Game (USA).nes</path>\n\t\t\
+         <name>A Game &amp; more</name>\n\t\t<desc>Long text, \"quoted\" &apos;s.\r\n</desc>\n\t</game>\n</gameList>\n",
+    ]
+    .iter()
+    .map(|s| s.as_bytes().to_vec())
+    .collect();
+    for file in [
+        "resources/mamebioses.xml",
+        "resources/gamesdb.xml",
+        "resources/genres.xml",
+        "tools/es-reference/fixtures/themes/entities.xml",
+        "tests/fixtures/scrapers/screenscraper_jeuinfos.xml",
+    ] {
+        let path = format!("{}/{file}", env!("CARGO_MANIFEST_DIR"));
+        inputs.push(std::fs::read(&path).unwrap());
+    }
+    // random documents: random markup around random text
+    let mut rng = rand::rngs::StdRng::seed_from_u64(0x5eed);
+    const PIECES: &[&str] = &[
+        "<a>",
+        "</a>",
+        "<b x='",
+        "'>",
+        "\" y=\"",
+        "<c/>",
+        "<!--",
+        "-->",
+        "<![CDATA[",
+        "]]>",
+        "<?p ",
+        "?>",
+        "&amp;",
+        "&#x41;",
+        "&#65;",
+        "&bad;",
+        "\r\n",
+        "\n\t\t",
+        "  ",
+        "<!DOCTYPE d>",
+    ];
+    for _ in 0..2000 {
+        let mut doc = Vec::new();
+        for _ in 0..rng.random_range(1..30) {
+            if rng.random_bool(0.5) {
+                doc.extend_from_slice(PIECES[rng.random_range(0..PIECES.len())].as_bytes());
+            } else {
+                let len = rng.random_range(0..24);
+                doc.extend(random_bytes(&mut rng, len));
+            }
+        }
+        inputs.push(doc);
+    }
+
+    for input in &inputs {
+        for options in [
+            PARSE_DEFAULT,
+            PARSE_FULL,
+            PARSE_MINIMAL,
+            PARSE_DEFAULT | PARSE_WNORM_ATTRIBUTE | PARSE_TRIM_PCDATA,
+            PARSE_DEFAULT | PARSE_WCONV_ATTRIBUTE | PARSE_WNORM_ATTRIBUTE,
+            PARSE_FULL | PARSE_EMBED_PCDATA | PARSE_MERGE_PCDATA | PARSE_WS_PCDATA,
+            PARSE_CDATA | PARSE_COMMENTS | PARSE_FRAGMENT,
+        ] {
+            let what = String::from_utf8_lossy(&input[..input.len().min(80)]);
+            assert_eq!(
+                parse(input, options, false),
+                parse(input, options, true),
+                "{what:?} {options:#x}"
+            );
+        }
+    }
+}

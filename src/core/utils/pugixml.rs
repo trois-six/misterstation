@@ -355,6 +355,8 @@ const CT_PARSE_CDATA: u8 = 16; // \0, ], >, \r
 const CT_PARSE_COMMENT: u8 = 32; // \0, -, >, \r
 const CT_SYMBOL: u8 = 64; // Any symbol > 127, a-z, A-Z, 0-9, _, :, -, .
 const CT_START_SYMBOL: u8 = 128; // Any symbol > 127, a-z, A-Z, _, :
+/// The stop type of `strconv_attribute_impl::parse_wnorm`.
+const CT_PARSE_ATTR_WNORM: u8 = CT_PARSE_ATTR_WS | CT_SPACE;
 
 #[rustfmt::skip]
 static CHARTYPE_TABLE: [u8; 256] = [
@@ -386,11 +388,94 @@ fn is_chartype(c: u8, ct: u8) -> bool {
 /// `PUGI_IMPL_SCANWHILE(!IS_CHARTYPE(*s, ct))`: the first offset from `s`
 /// whose character has type `ct`. The buffer always ends with a NUL, which
 /// has every "stop" type.
+///
+/// MiSTerStation: the stop types of the `strconv_*` functions (a handful
+/// of ASCII characters each, [`stops`]) are searched a word at a time
+/// ([`scan_until_any`]); any other type byte by byte with the table, as
+/// pugixml does. Tests check that both give the same offsets.
 #[inline]
 fn scan_until(b: &[u8], s: usize, ct: u8) -> usize {
+    #[cfg(test)]
+    if tests::table_scan() {
+        return scan_until_table(b, s, ct);
+    }
+    match stops(ct) {
+        Some(set) => scan_until_any(b, s, set),
+        None => scan_until_table(b, s, ct),
+    }
+}
+
+/// [`scan_until`] byte by byte with [`CHARTYPE_TABLE`] (pugixml's loop).
+#[inline]
+fn scan_until_table(b: &[u8], s: usize, ct: u8) -> usize {
     b[s..]
         .iter()
         .position(|&c| is_chartype(c, ct))
+        .map_or(b.len(), |p| s + p)
+}
+
+// Word-at-a-time scanning ----------------------------------------------------------
+//
+// MiSTerStation: most of a document's bytes are text and attribute values,
+// which pugixml scans one byte (one table lookup) at a time for the few
+// characters that end them (`scan_until`), and string lengths are measured
+// with `memchr` (`c_strlen`). These look at a machine word at a time
+// instead (4 bytes on the DE10-Nano, 8 on 64-bit), with the classic
+// "has a zero byte" bit trick: plain integer operations, no SIMD, no
+// `unsafe`, the same offsets.
+
+/// Bytes per word of the word-at-a-time scans.
+const WORD: usize = std::mem::size_of::<usize>();
+/// `0x0101...`: 1 in every byte.
+const LOW_BITS: usize = usize::MAX / 255;
+/// `0x8080...`: the high bit of every byte.
+const HIGH_BITS: usize = LOW_BITS << 7;
+
+/// The characters of each `scan_until` stop type ([`CHARTYPE_TABLE`]'s
+/// characters of that type); `None` for the other types.
+const fn stops(ct: u8) -> Option<&'static [u8]> {
+    match ct {
+        CT_PARSE_PCDATA => Some(b"\0&\r<"),
+        CT_PARSE_ATTR => Some(b"\0&\r'\""),
+        CT_PARSE_ATTR_WS => Some(b"\0&\r'\"\n\t"),
+        CT_PARSE_ATTR_WNORM => Some(b"\0&\r'\"\n\t "),
+        CT_PARSE_CDATA => Some(b"\0]>\r"),
+        CT_PARSE_COMMENT => Some(b"\0->\r"),
+        _ => None,
+    }
+}
+
+/// The bytes of `word` equal to one of `set` (all below 0x80): their high
+/// bit is set in the result. Exact for the lowest such byte (a byte above
+/// it may be flagged by the borrow), which is all the scans read: the
+/// result is non-zero if and only if a byte of `word` is in `set`.
+#[inline(always)]
+fn word_matches(word: usize, set: &[u8]) -> usize {
+    let mut found = 0;
+    for &c in set {
+        debug_assert!(c < 0x80);
+        // a byte of `x` is zero where `word` has `c`
+        let x = word ^ (LOW_BITS * usize::from(c));
+        found |= x.wrapping_sub(LOW_BITS) & !x;
+    }
+    found & HIGH_BITS
+}
+
+/// The first offset from `s` whose byte is in `set` (`b.len()` if none):
+/// `b[s..].iter().position(|c| set.contains(c))`, a word at a time.
+#[inline(always)]
+fn scan_until_any(b: &[u8], mut s: usize, set: &[u8]) -> usize {
+    while let Some(word) = b.get(s..).and_then(<[u8]>::first_chunk::<WORD>) {
+        let found = word_matches(usize::from_le_bytes(*word), set);
+        if found != 0 {
+            // the lowest byte in memory order is the least significant
+            return s + (found.trailing_zeros() / 8) as usize;
+        }
+        s += WORD;
+    }
+    b[s..]
+        .iter()
+        .position(|c| set.contains(c))
         .map_or(b.len(), |p| s + p)
 }
 
@@ -1035,10 +1120,11 @@ fn strconv_attribute(
 ) -> Option<usize> {
     let mut g = Gap::default();
 
-    let stop = match conv {
-        AttrConv::Wnorm => CT_PARSE_ATTR_WS | CT_SPACE,
-        AttrConv::Wconv => CT_PARSE_ATTR_WS,
-        AttrConv::Eol | AttrConv::Simple => CT_PARSE_ATTR,
+    // (each arm scans for a constant type, see `scan_until`)
+    let scan = |b: &[u8], s: usize| match conv {
+        AttrConv::Wnorm => scan_until(b, s, CT_PARSE_ATTR_WNORM),
+        AttrConv::Wconv => scan_until(b, s, CT_PARSE_ATTR_WS),
+        AttrConv::Eol | AttrConv::Simple => scan_until(b, s, CT_PARSE_ATTR),
     };
 
     // trim leading whitespaces
@@ -1049,7 +1135,7 @@ fn strconv_attribute(
     }
 
     loop {
-        s = scan_until(b, s, stop);
+        s = scan(b, s);
 
         if b[s] == end_quote {
             let str = g.flush(b, s);
@@ -1853,9 +1939,9 @@ impl Parser {
 
 /// `strlength` of the C string at `start`.
 fn c_strlen(b: &[u8], start: usize) -> usize {
-    // `from_bytes_until_nul` searches a word at a time (`memchr`)
-    std::ffi::CStr::from_bytes_until_nul(&b[start..])
-        .map_or(b.len() - start, |s| s.to_bytes().len())
+    // a word at a time; `memchr` costs more to set up than the few words of
+    // most strings
+    scan_until_any(b, start, b"\0") - start
 }
 
 /// `xml_parser::parse`: parses `buffer` (its whole length is pugixml's
