@@ -3342,6 +3342,64 @@ mod tests {
     }
 
     #[test]
+    fn start_opens_the_main_menu_from_each_view() {
+        use crate::app::guis::gui_menu::GuiMenu;
+        let env = setup();
+        let systems = three_systems(&env);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        vc.go_to_system_view(&systems[0]);
+        let config = keyboard();
+        for in_game_list in [false, true] {
+            if in_game_list {
+                vc.go_to_game_list(&systems[0]);
+            }
+            let stack = window::get_gui_stack_size();
+            assert!(vc.input(&config, key("start", 1)));
+            window::flush_deferred();
+            assert_eq!(window::get_gui_stack_size(), stack + 1);
+            let top = window::peek_gui().unwrap();
+            assert!(top.borrow().as_any().is::<GuiMenu>());
+            window::remove_gui(top.borrow().id());
+            window::flush_deferred();
+        }
+        deinit();
+    }
+
+    #[test]
+    fn select_opens_the_game_list_options() {
+        use crate::app::guis::gui_gamelist_options::GuiGamelistOptions;
+        let env = setup();
+        let systems = three_systems(&env);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        vc.go_to_system_view(&systems[0]);
+        vc.go_to_game_list(&systems[0]);
+        // the options' own view of the controller (a stand-in in the tests)
+        let cursor = systems[0].get_root_folder().get_children()[0].clone();
+        crate::app::guis::test_util::ext::set_view(&systems[0], &cursor);
+        let config = keyboard();
+        let stack = window::get_gui_stack_size();
+        // Batocera: on the release (a long press filters the favorites)
+        assert!(vc.input(&config, key("select", 1)));
+        assert_eq!(window::get_gui_stack_size(), stack);
+        assert!(vc.input(&config, key("select", 0)));
+        // pushed after the view's input (its constructor reads the view)
+        assert_eq!(window::get_gui_stack_size(), stack);
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), stack + 1);
+        let top = window::peek_gui().unwrap();
+        assert!(top.borrow().as_any().is::<GuiGamelistOptions>());
+        window::remove_gui(top.borrow().id());
+        window::flush_deferred();
+        deinit();
+    }
+
+    #[test]
     fn lazy_views_and_reload_all() {
         let env = setup();
         let systems = three_systems(&env);
