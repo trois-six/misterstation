@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T22:30:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -33,6 +33,8 @@ sources:
   - { id: glibc-strftime, resource: https://sourceware.org/glibc/manual/latest/html_node/Formatting-Calendar-Time.html, title: GNU C Library manual, Formatting Calendar Time }
   - { id: es-reference, resource: /es-reference.md, title: Reference comparison against the real EmulationStation }
   - { id: batocera, resource: /research/batocera/report.md, title: "What MiSTerStation could take from Batocera's EmulationStation fork" }
+  - { id: appnote, resource: https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT, title: "ZIP File Format Specification (APPNOTE.TXT)" }
+  - { id: python-zipfile, resource: https://docs.python.org/3/library/zipfile.html, title: "Python zipfile module" }
 ---
 
 # Core utilities: porting notes
@@ -59,6 +61,7 @@ quirks are kept and marked `// ES quirk:` in the code.
 | `PowerSaver` | `core::power_saver` | free functions over atomics |
 | `HttpReq` | `core::http_req::HttpReq` | `ureq` on a thread per request |
 | `AsyncHandle` | `core::async_handle::{AsyncHandle, AsyncHandleBase}` | trait + embedded base |
+| (none: Batocera's `Utils::Zip` on miniz, Downloader's `zipfile`) | `core::utils::zip` (new) | see [Zip archives](#zip-archives) |
 
 ## API mapping details
 
@@ -312,6 +315,74 @@ see [Batocera event scripts](/porting/batocera-scripting.md)):
 * Consecutive identical `-selected` events run once.
 * Batocera's `game-selected` / `system-selected` are fired through
   `fire_game_selected` / `fire_system_selected`.
+
+## Zip archives
+
+`core::utils::zip` is the one zip reader of the program (not part of
+ES). It replaced three private readers with the same parsing: the ROM
+hasher's (also used by the image viewer's CBZ archives), the content
+installer's and the MiSTer updater's.
+
+| Caller | Opens with | Uses |
+|---|---|---|
+| `app::hasher` (`get_md5`, `get_crc32`, the RetroAchievements hash) | `Options::MINIZ` | the single ROM's MD5 through `open_entry`, its header CRC, an unchecked owned reader (`Entry::raw_reader`) |
+| `guis::gui_image_viewer::cbz` | `Options::MINIZ` | `read_to_vec` with the 64 MiB page limit |
+| `app::content_installer` | `Options::INSTALLER` | `total_size` (free space), `extract_all` |
+| `mister::system::update` (`store`, `importer`, `linux` tests) | `Options::PYTHON` | `read_to_vec` (zipped JSON), `extract_to` (cancel, sync), `sanitize_member_path` (also for 7z) |
+
+What it reads: the end record (searched backwards through a comment of
+up to 65535 bytes), ZIP64 end records and extra fields, the central
+directory (at most 32 MiB), stored (0) and deflated (8) members[^appnote].
+Each caller keeps its original behavior where they differed:
+
+* **Names**: UTF-8 (invalid sequences replaced) for the Batocera callers,
+  the bytes miniz returns; CP437 unless the UTF-8 flag is set for the
+  updater, as Python's `zipfile` decodes them[^python-zipfile] (Downloader's
+  file lists are matched against those names).
+* **Encrypted members**: listed by the hasher (miniz lists them, and
+  `getCRC32` returns their header CRC), reading one fails; an archive
+  holding one is refused by the installer and the updater.
+
+Where the three differed in strictness, the strictest is kept for all:
+
+* A member never yields more than its recorded size; at its end the data
+  must stop (a longer member is an error, as in the hasher's reader) and
+  the CRC-32 must match, also for an empty member (the other two readers
+  skipped the check when the size was 0). A truncated member is an error.
+* Path sanitizing for extraction (`sanitize_member_path`): `/` and `\`
+  both separate components (the installer's rule; the updater split on
+  `/` only), `.`, `..` and empty components are dropped, so nothing lands
+  outside the destination. `extract_all` skips symbolic links.
+* `extract_to` removes the partial file of a member that fails or is
+  cancelled (the updater removed it on cancel only, the installer never).
+* The central directory is bounded (32 MiB; the updater had no bound),
+  and a file shorter than 4 bytes is refused instead of panicking (the
+  updater's end record search indexed past it).
+* ZIP64 archives and members are read by every caller (only the hasher
+  read them; the others refused them).
+
+Memory stays bounded: only the central directory is held (about 80 bytes
+plus the name per member); a member streams through the caller's buffer
+(64 KiB in the installer and the updater, the hasher's 64 KiB hashing
+buffer) and the inflater's 32 KiB window; the only whole-member reads are
+the ones the callers ask for (a CBZ page, up to 64 MiB; a zipped JSON).
+The end record search reads up to 64 KiB once per open, as before. The
+parsing is compiled once (`&mut dyn Read + Seek`), only the member
+readers are generic. Nothing runs or is allocated until a caller opens
+an archive.
+
+Binary size of the DE10-Nano build (`armv7-unknown-linux-musleabihf`,
+release, `mister-linux-update,music`, stripped): 11,462,808 bytes
+with the three readers, 11,452,328 bytes with the shared one (-10,480
+bytes). No crate was added: `flate2` and `crc32fast` were already linked.
+
+Tests: `src/core/utils/zip/tests.rs` (stored and deflated members, CRC,
+size and truncation errors, empty members, the size limit of
+`read_to_vec`, ZIP64 end records and extra fields, encrypted members per
+option, UTF-8 and CP437 names, extraction below the destination with
+progress, symbolic links skipped, partial files removed, cancel, path
+sanitizing, a long comment); the archives of the callers' tests come from
+its `test_zip` builder.
 
 ## Deliberate differences
 
@@ -613,3 +684,5 @@ keeps one output buffer of about 64 bytes per entry while it runs.
 [^es-power-saver]: PowerSaver.cpp
 [^es-http-req]: HttpReq.cpp
 [^batocera]: What MiSTerStation could take from Batocera's EmulationStation fork
+[^appnote]: ZIP File Format Specification (APPNOTE.TXT)
+[^python-zipfile]: Python zipfile module

@@ -4,7 +4,7 @@ title: Batocera content installer and theme downloader (features A13, W7)
 description: How MiSTerStation adds Batocera's background download and install queue with its progress card and toasts, and its theme downloader (Batocera's public theme list, previews, install, update and remove into ES's theme folder), with atomic replacement, free-space checks, costs and the differences from Batocera.
 tags: [batocera, porting, content, themes, downloads, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T22:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -28,7 +28,7 @@ default[^decisions]. Not part of RetroPie ES.
 |---|---|
 | `ContentInstaller` (`Enqueue`, `IsInQueue`, `isRunning`, `threadUpdate`, `RegisterNotify`) | `app::content_installer` (`enqueue`, `is_in_queue`, `is_running`, `register_notify`) |
 | `IContentInstalledNotify` | `ContentInstalledListener` (an `Rc` closure; dropping it unregisters) |
-| `BatoceraTheme`, `ApiSystem::getThemesUrl`, `getUpdateUrl`, `getBatoceraThemesList`, `isThemeInstalled`, `installBatoceraTheme`, `uninstallBatoceraTheme`, `getGitRepositoryDefaultBranch`, `downloadGitRepository`, `unzipFile` | `app::content_installer` (`BatoceraTheme`, `get_themes_url`, `get_update_url`, `get_themes_list`, `InstalledThemes`, `install_theme`, `uninstall_theme`), `content_installer::zip` |
+| `BatoceraTheme`, `ApiSystem::getThemesUrl`, `getUpdateUrl`, `getBatoceraThemesList`, `isThemeInstalled`, `installBatoceraTheme`, `uninstallBatoceraTheme`, `getGitRepositoryDefaultBranch`, `downloadGitRepository`, `unzipFile` | `app::content_installer` (`BatoceraTheme`, `get_themes_url`, `get_update_url`, `get_themes_list`, `InstalledThemes`, `install_theme`, `uninstall_theme`), `core::utils::zip` (`Options::INSTALLER`, `Archive::extract_all`) |
 | `GuiThemeInstaller`, `GuiBatoceraThemeEntry` | `app::guis::gui_theme_installer` (`open`, `ThemeEntry`, `PreviewBox`) |
 | `GuiMenu::openUpdatesSettings` (DOWNLOADS group) | `gui_theme_installer::open_updates_and_downloads`, `add_downloads_rows` |
 | `GuiMenu::checkNetwork` | `gui_theme_installer::is_connected` (`getifaddrs`) |
@@ -189,9 +189,11 @@ tabs)[^menus].
 
 ## Verification
 
-Unit tests, with local HTTP servers (no network): the zip reader
-(stored and deflated members, sizes, progress, paths kept inside,
-symbolic links skipped, corrupt archives and CRC errors refused); the
+Unit tests, with local HTTP servers (no network): the zip reader's
+tests moved with it to `core::utils::zip` (stored and deflated members,
+sizes, progress, paths kept inside, symbolic links skipped, corrupt
+archives and CRC errors refused, see
+[core utilities](/porting/core-utils.md)); the
 list URL defaults and system keys; the theme folders and install folder;
 the list's parsing (fields, sizes as strings, screenshot URL, installed
 states by repository, `-master` and name, hidden folders and files

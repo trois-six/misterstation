@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T22:30:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -48,7 +48,7 @@ below.
 | `importer.rs` | the update (processing, transfers, extraction, removals, store application) |
 | `check.rs` | check for updates (read-only) |
 | `fetch.rs` | transfers (HTTP(S) and local files), MD5 and size verification |
-| `zip.rs`, `json.rs` | zip reader; JSON with insertion order and Python's `json.dumps` output |
+| `json.rs` | JSON with insertion order and Python's `json.dumps` output (zip archives: the shared `core::utils::zip`, see below) |
 | `space.rs` | free space reservation and the `balanced` snapshot |
 | `clock.rs` | the wait for a usable clock before HTTPS |
 | `linux.rs` | the Linux image and bootloader update (feature `mister-linux-update`) |
@@ -313,6 +313,17 @@ menu).
   Downloader), certificate fixing and the run signal file are not
   reproduced. The `downloader_threads_limit` option is accepted and
   ignored (one thread).
+* Zip archives (databases, summaries, archives) are read by the shared
+  `core::utils::zip` (`Options::PYTHON`: names decoded like Python's
+  `zipfile`, CP437 unless flagged UTF-8; encrypted members refuse the
+  archive), which keeps the strictest rules of the program's three former
+  readers: a member must end at its recorded size with the right CRC-32
+  (also when empty), `\` separates path components like `/` when
+  extracting (Python on Linux keeps it in the name; Downloader's archives
+  have none), the central directory is bounded (32 MiB), ZIP64 archives
+  are read, and a member whose extraction fails leaves no partial file
+  (before: only a cancelled one). See
+  [core utilities](/porting/core-utils.md).
 * Linux update: the previous image and kernel are kept (`.prev`), the
   bootloader write is verified, and the update refuses to start without
   memory, space or the expected disk layout; Downloader's
@@ -323,7 +334,7 @@ menu).
 
 `cargo test` runs about 60 tests of the module:
 
-* units: JSON (Python output, order, escapes), zip, INI (configparser
+* units: JSON (Python output, order, escapes), INI (configparser
   rules, drop-ins), databases and paths rules, filters, target paths,
   store migrations from version 0, write operations, save and reload with
   an external drive, free space, clock, check;
@@ -344,6 +355,9 @@ menu).
 * `linux.rs` runs the whole Linux update on a fake disk (an MBR'd file
   and partition files declared block devices), checks each refusal leaves
   everything untouched, the old layout, and the bootloader read-back.
+* the zip reader's tests (stored and deflated members, corruption,
+  single-member JSON, Python-like path sanitizing) moved with it to
+  `core::utils::zip`.
 
 ## Differential tests against Downloader
 

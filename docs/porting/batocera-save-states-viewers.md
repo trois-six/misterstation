@@ -4,7 +4,7 @@ title: "Batocera save states and media viewers"
 description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg layouts, the per-system repository, the SAVESTATE MANAGER, launches from a state through command placeholders, MiSTer's own states with a load-state shortcut at launch) and its media viewers (pictures, game media, CBZ and optional PDF manuals, full-screen video, user manual), with their costs and what is left to other files."
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T22:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -266,7 +266,7 @@ Where the save states and viewers reach the application:
 | `FileData::launch_game` | `on_game_ended` after the game, before `game-end`, for commands and MiSTer cores alike (Batocera's order) |
 | `ViewController::launch_ex`, after the "isn't a game" check | an image viewer system's item opens (`open_item`) instead of launching |
 | `GuiGameOptions` | a GAME MEDIA group first (`game_media_entries`: each entry opens its viewer, then the menu closes); in GAME, SAVESTATES instead of LAUNCH when the game keeps save states (the SAVESTATE MANAGER, then the menu closes)[^b-options] |
-| `gui_image_viewer::cbz` | reads the archive with the hasher's zip reader (`hasher::zip`, now `pub(crate)`): pages are checked against their CRC and size, at most one byte past the declared size is inflated |
+| `gui_image_viewer::cbz` | reads the archive with the shared zip reader (`core::utils::zip`, [core utilities](/porting/core-utils.md)): only the central directory is kept, pages (entry indexes) are read one at a time, checked against their CRC and size, at most one byte past the declared size is inflated, a page over 64 MiB is refused unread |
 
 Without `es_savestates.cfg` and no viewer open, the wiring costs a
 pointer test per launch (`emulator_core`), one cached `stat` of

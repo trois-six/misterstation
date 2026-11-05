@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T22:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -33,7 +33,7 @@ ES's MAME name files keep answering for every set they know.
 | `Genres` (`init`, `getGameGenres`, `genreExists`, `fromGenreName`, `getGameGenre`, `genreStringFromIds`, `getGenreFiltersNames`, `convertGenreToGenreIds`), `GameGenre::getLocalizedName`, `GENRE_*` | `app::genres` (module functions on the lazily loaded `Genres`; `GameGenre`, `GenreLocale`, `GENRE_*`) |
 | `FileTag::Values`, `FileTag::getDisplayIcons` | `app::file_tag::{values, get_display_icons}`, plus the editor helpers `editor_label`, `selected_names`, `join_names` |
 | `MameNames` (`getRealName`, `isBiosOrDevice`, `isVertical`, `isLightgun`, `isWheel`, `isTrackball`, `isSpinner`), `ArcadeRomType` | `core::mame_names::{get_real_name, is_bios, is_device, is_bios_or_device, is_vertical, input_flags, is_lightgun, is_wheel, is_trackball, is_spinner, ArcadeRomType}` |
-| `ApiSystem::getMD5`, `getCRC32`, `Utils::FileSystem::getFileMd5`, `getFileCrc32`, `Utils::Zip::ZipFile` (hashing part), `SystemData::shouldExtractHashesFromArchives` | `app::hasher::{get_md5, get_crc32, get_file_md5, get_file_crc32, should_extract_hashes_from_archives}`, `app::hasher::zip` (private) |
+| `ApiSystem::getMD5`, `getCRC32`, `Utils::FileSystem::getFileMd5`, `getFileCrc32`, `Utils::Zip::ZipFile` (hashing part), `SystemData::shouldExtractHashesFromArchives` | `app::hasher::{get_md5, get_crc32, get_file_md5, get_file_crc32, should_extract_hashes_from_archives}`, `core::utils::zip` (shared, see [core utilities](/porting/core-utils.md)) |
 | `ScreenScraperRequest` ROM part (`&md5`, `&crc`, `&romtaille`) | `app::hasher::{screen_scraper_rom_query, screen_scraper_rom_query_async, RomQueryParams, RomQuery}` |
 | `FileData::checkCrc32`, `checkMd5`, `ThreadedHasher` (`start`, `stop`, `isRunning`, `checkCloseIfRunning`, `pause`, `resume`) | `app::hasher::{start, stop, is_running, check_close_if_running, pause, resume, HasherRun, HashSpec, CRC32, MD5}` |
 
@@ -169,6 +169,10 @@ DE10-Nano, bound by the SD card (~6 s per 128 MB read). Dependencies:
 change until the hasher is called (the ARMv7 release binary is
 6,203,008 bytes, the unreferenced code being dropped by LTO); once
 wired, an estimated 20 to 30 KB (MD5, the zip reader, the run logic).
+The zip reader is now the shared `core::utils::zip` (one copy for the
+hasher, the CBZ viewer, the content installer and the MiSTer updater);
+the hasher opens archives with `Options::MINIZ`: UTF-8 names, encrypted
+entries listed (their header CRC is the CRC32, their MD5 is empty).
 
 ## Batocera bugs fixed
 

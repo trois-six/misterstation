@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T22:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -136,7 +136,10 @@ from their behavior[^rcheevos]:
   hashed as that ROM when the system's archives are not ROM sets
   (`should_extract_hashes_from_archives`), decompressed on the fly
   (Batocera extracts it to a temporary folder: RAM on MiSTer); otherwise
-  the file.
+  the file. The zip entry is read by the shared reader
+  (`core::utils::zip`, `Entry::raw_reader`: an owned, buffered reader
+  reopened for each restart, without CRC check since some rules read
+  only part of the ROM).
 * Rules: whole file up to 64 MiB; copier headers skipped (iNES / FDS 16
   bytes, SNES and PC Engine 512, Lynx 64, Atari 7800 128, Super
   Cassette Vision 32); N64 in `.z64` byte order; DS header, ARM9, ARM7

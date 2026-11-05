@@ -96,7 +96,6 @@ their porting notes, except this one, still to be made.
 | `sTextureMap` keeps the entries of dropped textures, as in ES | remove the entry when the texture drops (as the baked variants do); bounded by the number of files meanwhile |
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
 | RetroAchievements: no hash for CHD images and a few consoles (Jaguar CD, FM Towns, GameCube, Wii, PS3, `.dosz`, 3DS, `.arduboy`, `.cso`); unlocking on MiSTer once a Main_MiSTer release supports it[^retroachievements] | CHD codecs; MiSTer detection hook |
-| Three zip readers (`app/hasher/zip.rs` and the CBZ viewer, `app/content_installer/zip.rs`, `app/mister/system/update/zip.rs`) | one shared `core::utils::zip` |
 | The controller activity bar reads players and guns through allocating accessors (`last_known_players_device_indexes`, `gun_manager::guns`) | non-allocating accessors in `input_manager` and `gun_manager` |
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates | measure on the DE10-Nano |
 | MiSTerStation's own messages (MiSTer system screens, web API, Zaparoo), the on-screen keyboard's key labels and country names have no translations; Batocera's `es_features` catalogs are not loaded | translators from `resources/locale/misterstation.pot`; load the feature catalogs |
