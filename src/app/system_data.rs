@@ -55,7 +55,7 @@ pub use system_info::SystemMetadata;
 
 use crate::app::collection_system_manager;
 use crate::app::custom_features;
-use crate::app::file_data::{FileData, FileDataRef, FileType};
+use crate::app::file_data::{self, FileData, FileDataRef, FileType};
 use crate::app::file_filter_index::FileFilterIndex;
 use crate::app::file_sorts;
 use crate::app::gamelist::{parse_gamelist, update_gamelist};
@@ -1147,7 +1147,7 @@ impl SystemData {
 
             //this is a little complicated because we allow a list of extensions to be defined (delimited with a space)
             //we first get the extension of the file itself:
-            let extension = file_system_util::get_extension(file_path);
+            let extension = file_data::path_extension(file_path);
 
             //fyi, folders *can* also match the extension and be added as games - this is mostly just to support higan
             //see issue #75: https://github.com/Aloshi/EmulationStation/issues/75

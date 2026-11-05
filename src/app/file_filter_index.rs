@@ -1399,11 +1399,11 @@ fn has_any_media(game: &FileData) -> bool {
 
 /// `Utils::FileSystem::isImage` (Batocera).
 fn is_image(path: &str) -> bool {
-    let extension = file_system_util::get_extension(path).to_ascii_lowercase();
-    matches!(
-        extension.as_str(),
-        ".jpg" | ".png" | ".jpeg" | ".gif" | ".webp"
-    )
+    // compared without case instead of on a lower-cased copy
+    let extension = crate::app::file_data::path_extension(path);
+    [".jpg", ".png", ".jpeg", ".gif", ".webp"]
+        .iter()
+        .any(|e| e.eq_ignore_ascii_case(&extension))
 }
 
 /// `class CollectionFilter` (Batocera): a dynamic collection, the filter

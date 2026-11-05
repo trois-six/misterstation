@@ -39,6 +39,7 @@
 //! use (child lists, the by-file-name map, the filtered list and the sort
 //! description) lives in a boxed [`FolderData`] that games don't allocate.
 
+use std::borrow::Cow;
 use std::cell::{Cell, Ref, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
@@ -92,10 +93,89 @@ pub enum FileChangeType {
 /// `FileData*` as held throughout ES.
 pub type FileDataRef = Rc<FileData>;
 
+/// A key of [`ChildrenByFilename`] (`getKey()`: the file name, or the
+/// full path of a collection entry): a slice of the file's own path,
+/// which it shares, instead of a copy of the name per file.
+#[derive(Clone)]
+struct ChildKey {
+    text: Rc<str>,
+    start: u32,
+}
+
+impl ChildKey {
+    fn as_str(&self) -> &str {
+        &self.text[self.start as usize..]
+    }
+}
+
+impl std::borrow::Borrow<str> for ChildKey {
+    fn borrow(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl PartialEq for ChildKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_str() == other.as_str()
+    }
+}
+
+impl Eq for ChildKey {}
+
+impl std::hash::Hash for ChildKey {
+    // as the `str` it borrows as (`Borrow` requires it)
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.as_str().hash(state);
+    }
+}
+
+/// `std::map<std::string, FileData*> mChildrenByFilename`: a folder's
+/// children by [`get_key`](FileData::get_key). Looked up with any string.
+#[derive(Default)]
+pub struct ChildrenByFilename(HashMap<ChildKey, FileDataRef>);
+
+impl ChildrenByFilename {
+    /// The child whose key is `key`.
+    pub fn get<K: AsRef<str> + ?Sized>(&self, key: &K) -> Option<&FileDataRef> {
+        self.0.get(key.as_ref())
+    }
+
+    /// Whether a child has the key `key`.
+    pub fn contains_key<K: AsRef<str> + ?Sized>(&self, key: &K) -> bool {
+        self.0.contains_key(key.as_ref())
+    }
+
+    /// The children, in no particular order.
+    pub fn values(&self) -> impl Iterator<Item = &FileDataRef> {
+        self.0.values()
+    }
+
+    /// The keys and children, in no particular order.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &FileDataRef)> {
+        self.0.iter().map(|(k, v)| (k.as_str(), v))
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+impl std::ops::Index<&str> for ChildrenByFilename {
+    type Output = FileDataRef;
+
+    fn index(&self, key: &str) -> &FileDataRef {
+        &self.0[key]
+    }
+}
+
 /// What only folders use.
 #[derive(Default)]
 struct FolderData {
-    children_by_filename: RefCell<HashMap<String, FileDataRef>>,
+    children_by_filename: RefCell<ChildrenByFilename>,
     children: RefCell<Vec<FileDataRef>>,
     filtered_children: RefCell<Vec<FileDataRef>>,
     sort_desc: RefCell<String>,
@@ -113,7 +193,9 @@ pub struct CollectionData {
 /// documentation): a tree node that holds information for a file.
 pub struct FileData {
     r#type: FileType,
-    path: String,
+    /// Shared by a game and its collection entries (`CollectionFileData`
+    /// copies its source's path).
+    path: Rc<str>,
     env_data: Rc<SystemEnvironmentData>,
     system: Weak<SystemData>,
     parent: RefCell<Weak<FileData>>,
@@ -145,7 +227,7 @@ thread_local! {
     /// What `getChildren()` / `getChildrenByFilename()` return for
     /// non-folders (always empty, never borrowed mutably).
     static NO_CHILDREN: &'static RefCell<Vec<FileDataRef>> = Box::leak(Box::default());
-    static NO_CHILDREN_BY_FILENAME: &'static RefCell<HashMap<String, FileDataRef>> =
+    static NO_CHILDREN_BY_FILENAME: &'static RefCell<ChildrenByFilename> =
         Box::leak(Box::default());
 }
 
@@ -164,14 +246,68 @@ fn is_png_file(path: &str) -> bool {
         && header == SIGNATURE
 }
 
+/// `getFileName` of a generic path, borrowed.
+fn file_name_of(generic: &str) -> &str {
+    // find last '/' and return the filename
+    match generic.rfind('/') {
+        Some(offset) if offset + 1 == generic.len() => ".",
+        Some(offset) => &generic[offset + 1..],
+        // no '/' found, entire path is a filename
+        None => generic,
+    }
+}
+
+/// `getStem` of a generic path, borrowed.
+fn stem_of(generic: &str) -> &str {
+    let file_name = file_name_of(generic);
+    // empty fileName
+    if file_name == "." {
+        return file_name;
+    }
+    // find last '.' and erase the extension
+    file_name.rfind('.').map_or(file_name, |o| &file_name[..o])
+}
+
+/// `getExtension` of a generic path, borrowed (ES quirk: `"."` without
+/// extension).
+fn extension_of(generic: &str) -> &str {
+    let file_name = file_name_of(generic);
+    // empty fileName
+    if file_name == "." {
+        return file_name;
+    }
+    // find last '.' and return the extension
+    file_name.rfind('.').map_or(".", |o| &file_name[o..])
+}
+
+/// [`file_system_util::get_stem`] without a copy when `path` is generic
+/// (every path of the data model is): a slice of `path`. A test checks
+/// both agree.
+pub(crate) fn path_stem(path: &str) -> Cow<'_, str> {
+    match file_system_util::generic_path(path) {
+        Cow::Borrowed(p) => Cow::Borrowed(stem_of(p)),
+        Cow::Owned(p) => Cow::Owned(stem_of(&p).to_owned()),
+    }
+}
+
+/// [`file_system_util::get_extension`] without a copy when `path` is
+/// generic: a slice of `path`. A test checks both agree.
+pub(crate) fn path_extension(path: &str) -> Cow<'_, str> {
+    match file_system_util::generic_path(path) {
+        Cow::Borrowed(p) => Cow::Borrowed(extension_of(p)),
+        Cow::Owned(p) => Cow::Owned(extension_of(&p).to_owned()),
+    }
+}
+
 /// `getDisplayName()` of a file of `system`: the file stem, translated
-/// through MAME names for arcade and Neo Geo systems.
-fn display_name(path: &str, system: &SystemData) -> String {
-    let mut stem = file_system_util::get_stem(path);
+/// through MAME names for arcade and Neo Geo systems (borrowed from
+/// `path` otherwise).
+fn display_name<'a>(path: &'a str, system: &SystemData) -> Cow<'a, str> {
+    let stem = path_stem(path);
     // ES's `mSystem && A || B` would dereference a null mSystem for B; the
     // system is never null here.
     if system.has_platform_id(PlatformId::Arcade) || system.has_platform_id(PlatformId::Neogeo) {
-        stem = mame_names::get_real_name(&stem);
+        return Cow::Owned(mame_names::get_real_name(&stem));
     }
 
     stem
@@ -193,13 +329,13 @@ impl FileData {
         });
         // metadata needs at least a name field (since that's what getName() will return)
         if metadata.get("name").is_empty() {
-            metadata.set("name", display_name(path, system));
+            metadata.set_str("name", &display_name(path, system));
         }
         metadata.reset_changed_flag();
 
         Rc::new(Self {
             r#type,
-            path: path.to_owned(),
+            path: Rc::from(path),
             env_data: env_data.clone(),
             system: Rc::downgrade(system),
             parent: RefCell::new(Weak::new()),
@@ -222,7 +358,8 @@ impl FileData {
         // The base constructor's metadata (a default list named after the
         // file, `getDisplayName()`: a file name split and, for arcade
         // systems, a MAME names lookup) is replaced by the source's before
-        // anything reads it: it is not built.
+        // anything reads it: it is not built. The copy (like the path)
+        // shares the source's storage until either changes.
         let metadata = source.metadata.borrow().clone();
         Rc::new(Self {
             r#type,
@@ -269,7 +406,7 @@ impl FileData {
     /// `getDisplayName()`: our best guess at the "real" name for this file
     /// (will attempt to perform MAME name translation).
     pub fn get_display_name(&self) -> String {
-        display_name(&self.path, &self.get_system())
+        display_name(&self.path, &self.get_system()).into_owned()
     }
 
     /// `getCleanName()`: as above, but also remove parenthesis.
@@ -358,7 +495,7 @@ impl FileData {
     /// next lookup does not `stat` again (and the gamelist records it).
     fn cache_local_art(&self, key: &str, path: &str) {
         if !path.is_empty() {
-            self.metadata.borrow_mut().set(key, path.to_owned());
+            self.metadata.borrow_mut().set_str(key, path);
         }
     }
 
@@ -440,7 +577,7 @@ impl FileData {
     }
 
     /// `getChildrenByFilename()` (empty for games).
-    pub fn get_children_by_filename(&self) -> Ref<'_, HashMap<String, FileDataRef>> {
+    pub fn get_children_by_filename(&self) -> Ref<'_, ChildrenByFilename> {
         match &self.folder {
             Some(f) => f.children_by_filename.borrow(),
             None => NO_CHILDREN_BY_FILENAME.with(|c| *c).borrow(),
@@ -521,7 +658,7 @@ impl FileData {
         // no image, try to use local image
         if image.is_empty() {
             if self.r#type == FileType::Game {
-                let ext = string_util::to_lower(&file_system_util::get_extension(&self.path));
+                let ext = string_util::to_lower(&path_extension(&self.path));
                 // .p8 carts can be PNG carts with a .p8 name, or plain text
                 // carts that can't be shown as an image
                 if ext == ".png"
@@ -529,7 +666,7 @@ impl FileData {
                         && self.get_system_name() == "pico8"
                         && is_png_file(&self.path))
                 {
-                    return self.path.clone();
+                    return self.path.to_string();
                 }
             }
 
@@ -730,9 +867,9 @@ impl FileData {
         let folder = self.folder.as_ref().expect("addChild on a non-folder");
         debug_assert!(file.get_parent().is_none());
 
-        let key = file.get_key();
+        let key = file.child_key();
         let mut by_filename = folder.children_by_filename.borrow_mut();
-        if let std::collections::hash_map::Entry::Vacant(e) = by_filename.entry(key) {
+        if let std::collections::hash_map::Entry::Vacant(e) = by_filename.0.entry(key) {
             e.insert(file.clone());
             folder.children.borrow_mut().push(file.clone());
             *file.parent.borrow_mut() = Rc::downgrade(self);
@@ -749,7 +886,8 @@ impl FileData {
         folder
             .children_by_filename
             .borrow_mut()
-            .remove(&file.get_key());
+            .0
+            .remove(file.child_key().as_str());
         let mut children = folder.children.borrow_mut();
         if let Some(i) = children.iter().position(|c| Rc::ptr_eq(c, file)) {
             *file.parent.borrow_mut() = Weak::new();
@@ -767,7 +905,8 @@ impl FileData {
     }
 
     /// `refreshMetadata()`: a collection entry copies its source's metadata
-    /// again; nothing for a plain file.
+    /// again (sharing its storage, see `MetaDataList`); nothing for a plain
+    /// file.
     pub fn refresh_metadata(&self) {
         if let Some(c) = &self.collection {
             *self.metadata.borrow_mut() = c.source_file_data.metadata.borrow().clone();
@@ -783,10 +922,37 @@ impl FileData {
         self.get_file_name()
     }
 
+    /// [`get_key`](Self::get_key) as a key of a folder's map: the end of
+    /// the file's path, shared (a copy only in the rare case the key is
+    /// not the end of the path: a path that is not generic).
+    fn child_key(&self) -> ChildKey {
+        if self.collection.is_some() {
+            return ChildKey {
+                text: self.path.clone(),
+                start: 0,
+            };
+        }
+        let name = match file_system_util::generic_path(&self.path) {
+            Cow::Borrowed(p) => Cow::Borrowed(file_name_of(p)),
+            Cow::Owned(_) => Cow::Owned(self.get_file_name()),
+        };
+        let start = self.path.len().checked_sub(name.len());
+        match start.and_then(|s| u32::try_from(s).ok()) {
+            Some(start) if self.path.ends_with(&*name) => ChildKey {
+                text: self.path.clone(),
+                start,
+            },
+            _ => ChildKey {
+                text: Rc::from(&*name),
+                start: 0,
+            },
+        }
+    }
+
     /// `isArcadeAsset()`: a BIOS or device set of an arcade / Neo Geo
     /// system.
     pub fn is_arcade_asset(&self) -> bool {
-        let stem = file_system_util::get_stem(&self.path);
+        let stem = path_stem(&self.path);
         let system = self.get_system();
         (system.has_platform_id(PlatformId::Arcade) || system.has_platform_id(PlatformId::Neogeo))
             && (mame_names::is_bios(&stem) || mame_names::is_device(&stem))
@@ -794,7 +960,7 @@ impl FileData {
 
     /// `getFullPath()`.
     pub fn get_full_path(&self) -> String {
-        self.path.clone()
+        self.path.to_string()
     }
 
     /// `getFileName()`.
@@ -1049,7 +1215,7 @@ impl FileData {
         if system.get_emulators().is_empty() {
             return true;
         }
-        let extension = string_util::to_lower(&file_system_util::get_extension(&self.path));
+        let extension = string_util::to_lower(&path_extension(&self.path));
         let emulator = self.emulator_in(&*system, true);
         let core = self.core_in(&*system, true);
         is_extension_compatible_in(system.get_emulators(), &emulator, &core, &extension)
@@ -1316,7 +1482,7 @@ impl FileData {
 
     /// Whether this game is launched at startup.
     pub fn is_startup_game(&self) -> bool {
-        system_conf::get(STARTUP_GAME_PATH_KEY) == self.path
+        system_conf::get(STARTUP_GAME_PATH_KEY) == *self.path
     }
 
     /// LAUNCH THIS GAME AT STARTUP: on, stores the game and the command
@@ -1352,7 +1518,7 @@ impl FileData {
         let choice = self.mister_choice();
         match mister::launcher::prepare_startup(
             spec,
-            Path::new(&self.path),
+            Path::new(&*self.path),
             &choice,
             Path::new(&file),
         ) {
@@ -1451,7 +1617,7 @@ impl FileData {
             return;
         }
 
-        let path = &self.path;
+        let path: &str = &self.path;
         if path.is_empty() || self.env_data.start_path == *path {
             return;
         }
@@ -2081,6 +2247,94 @@ mod identity_tests {
         let b = FileData::new(FileType::Game, "/roms/nes/a.nes", &env, &system);
         assert!(a == a.clone());
         assert!(a != b);
+    }
+}
+
+#[cfg(test)]
+mod memory_tests {
+    use std::borrow::Cow;
+    use std::rc::Rc;
+
+    use super::{FileData, FileType, path_extension, path_stem};
+    use crate::app::system_data::{SystemData, SystemEnvironmentData};
+    use crate::core::utils::file_system_util;
+
+    /// The borrowed stem and extension agree with `getStem` and
+    /// `getExtension`, and borrow generic paths.
+    #[test]
+    fn borrowed_stem_and_extension_match_es() {
+        let pieces = ["", "/", "\\", "a", "é", ".", "..", "b.c", "//", ".x", "d."];
+        let mut inputs = Vec::new();
+        for a in pieces {
+            for b in pieces {
+                for c in pieces {
+                    inputs.push(format!("{a}{b}{c}"));
+                }
+            }
+        }
+        inputs.push("/roms/nes/Game (USA).v1.nes".to_owned());
+        inputs.push("\\\\?\\C:\\roms\\a.zip".to_owned());
+        for path in &inputs {
+            let stem = path_stem(path);
+            let extension = path_extension(path);
+            assert_eq!(stem, file_system_util::get_stem(path), "{path:?}");
+            assert_eq!(extension, file_system_util::get_extension(path), "{path:?}");
+            if matches!(file_system_util::generic_path(path), Cow::Borrowed(_)) {
+                assert!(matches!(stem, Cow::Borrowed(_)), "{path:?}");
+                assert!(matches!(extension, Cow::Borrowed(_)), "{path:?}");
+            }
+        }
+    }
+
+    /// A collection entry shares its source's path and metadata storage;
+    /// each keeps ES's copy semantics (`metadata = mSourceFileData->metadata`
+    /// is a copy, refreshed by `refreshMetadata()`).
+    #[test]
+    fn collection_entries_share_their_source_storage() {
+        let _lock = crate::core::test_lock::lock();
+        let env = Rc::new(SystemEnvironmentData::default());
+        let system = SystemData::new("nes", "nes", env.clone(), "nes", true);
+        let coll = SystemData::new("all", "all", env.clone(), "all", true);
+        let game = FileData::new(FileType::Game, "/roms/nes/a.nes", &env, &system);
+        game.metadata.borrow_mut().set("desc", "a description");
+        game.metadata.borrow_mut().set("md5", "abc");
+
+        let entry = FileData::new_collection(&game, &coll);
+        assert!(Rc::ptr_eq(&entry.path, &game.path));
+        assert!(
+            entry
+                .metadata
+                .borrow()
+                .shares_storage_with(&game.metadata.borrow())
+        );
+        assert_eq!(*entry.metadata.borrow(), *game.metadata.borrow());
+
+        // the source changed: the entry keeps its copy until refreshed
+        game.metadata.borrow_mut().set("desc", "changed");
+        game.metadata.borrow_mut().set("md5", "def");
+        assert_eq!(entry.metadata.borrow().get("desc"), "a description");
+        assert_eq!(entry.metadata.borrow().get("md5"), "abc");
+        entry.refresh_metadata();
+        assert_eq!(entry.metadata.borrow().get("desc"), "changed");
+        assert_eq!(entry.metadata.borrow().get("md5"), "def");
+        assert!(
+            entry
+                .metadata
+                .borrow()
+                .shares_storage_with(&game.metadata.borrow())
+        );
+
+        // the entry changed: the source keeps its values
+        entry.metadata.borrow_mut().set("desc", "entry");
+        entry.metadata.borrow_mut().set("region", "eu");
+        assert_eq!(game.metadata.borrow().get("desc"), "changed");
+        assert_eq!(game.metadata.borrow().get_opt("region"), None);
+        assert!(
+            !entry
+                .metadata
+                .borrow()
+                .shares_storage_with(&game.metadata.borrow())
+        );
     }
 }
 

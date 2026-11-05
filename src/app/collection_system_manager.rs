@@ -2220,7 +2220,7 @@ pub fn is_in_custom_collection(file: &FileDataRef, collection_name: &str) -> boo
     data.system
         .get_root_folder()
         .get_children_by_filename()
-        .contains_key(&file.get_full_path())
+        .contains_key(file.get_path())
 }
 
 /// `createNewCollectionEntry(name, sysDecl, flags)`: creates a new, empty
@@ -2326,7 +2326,7 @@ fn add_random_games(
 
         let excluded = exclusion_root.as_ref().is_some_and(|root| {
             root.get_children_by_filename()
-                .contains_key(&random_game.get_full_path())
+                .contains_key(random_game.get_path())
         });
         if !excluded {
             // Not in the exclusion collection
