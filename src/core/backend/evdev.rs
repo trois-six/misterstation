@@ -1839,6 +1839,11 @@ impl EventSource for EvdevEventSource {
         Some(info)
     }
 
+    fn joystick_instance_id(&mut self, device_index: i32) -> Option<JoystickId> {
+        let item = self.joylist.get(usize::try_from(device_index).ok()?)?;
+        Some(item.instance_id)
+    }
+
     fn close_joystick(&mut self, id: JoystickId) {
         if let Some(i) = self.joysticks.iter().position(|j| j.instance_id == id) {
             self.joysticks[i].ref_count -= 1;

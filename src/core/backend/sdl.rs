@@ -657,6 +657,14 @@ impl EventSource for SdlEvents {
         Some(info)
     }
 
+    fn joystick_instance_id(&mut self, device_index: i32) -> Option<JoystickId> {
+        self.joystick.as_ref()?;
+        // SAFETY: the joystick subsystem is initialized; SDL returns -1 for
+        // an invalid index.
+        let id = unsafe { sys::SDL_JoystickGetDeviceInstanceID(device_index) };
+        (id >= 0).then_some(id as JoystickId)
+    }
+
     fn close_joystick(&mut self, id: JoystickId) {
         self.joysticks.remove(&id);
     }

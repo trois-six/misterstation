@@ -332,9 +332,6 @@ fn add_joystick_by_device_index(id: i32) -> Option<(String, bool)> {
             }
         }
         s.joysticks.insert(joy_id, joy);
-        // ES quirk: a joystick added twice (every joystick present at
-        // startup also sends a "device added" event) gets a fresh config
-        // and fresh axis values
         s.input_configs.insert(joy_id, config.clone());
         is_new
     });
@@ -423,6 +420,18 @@ pub fn configured_joysticks() -> Vec<crate::app::file_data::controllers::PlayerD
                 })
             })
             .collect()
+    })
+}
+
+/// Whether joystick `device_index` is open already (the source knows its
+/// instance id without opening it).
+fn is_open_device_index(device_index: i32) -> bool {
+    with(|s| {
+        let id = s
+            .events
+            .as_mut()
+            .and_then(|e| e.joystick_instance_id(device_index));
+        id.is_some_and(|id| s.joysticks.contains_key(&id))
     })
 }
 
@@ -704,6 +713,18 @@ pub fn parse_event(ev: &Event) -> bool {
         }
 
         Event::JoyDeviceAdded { device_index } => {
+            // ES bug fixed: every joystick present at startup also sends
+            // a "device added" event (SDL queues one per joystick it finds
+            // when the subsystem starts), and ES opened it a second time:
+            // the second `SDL_JoystickOpen` took a second reference that
+            // removal never released, so an unplugged startup pad stayed
+            // open until the next game launch (one file descriptor or
+            // joystick record each), and every such event read the input
+            // configuration and scanned for guns again. A joystick already
+            // open is left as it is.
+            if is_open_device_index(device_index) {
+                return true;
+            }
             let added = add_joystick_by_device_index(device_index); // ev.jdevice.which is a device index
             compute_last_known_players_device_indexes();
             if let Some((name, is_wheel)) = added {

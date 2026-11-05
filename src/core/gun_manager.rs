@@ -383,7 +383,21 @@ fn candidates() -> Vec<(String, bool)> {
     found
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many scans ran (tests).
+    static SCANS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// How many scans ran on this thread (tests).
+#[cfg(test)]
+pub(crate) fn scan_count() -> u32 {
+    SCANS.with(std::cell::Cell::get)
+}
+
 fn scan(notify: bool) {
+    #[cfg(test)]
+    SCANS.with(|c| c.set(c.get() + 1));
     let found = candidates();
     let mut changed = false;
 

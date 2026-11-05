@@ -69,6 +69,10 @@ impl EventSource for FakeSource {
         self.log.borrow_mut().opened.push(device_index);
         self.devices.get(device_index as usize).cloned()
     }
+    fn joystick_instance_id(&mut self, device_index: i32) -> Option<JoystickId> {
+        let device = self.devices.get(usize::try_from(device_index).ok()?)?;
+        Some(device.instance_id)
+    }
     fn close_joystick(&mut self, id: JoystickId) {
         self.log.borrow_mut().closed.push(id);
     }
@@ -658,19 +662,19 @@ fn device_added_and_removed() {
         value: -32768,
     };
     assert!(parse_event(&push));
-    // ES quirk: opened a second time, with a fresh config and axis values,
-    // so the held axis is reported again
+    // ES bug fixed: not opened a second time (ES took a second reference
+    // that removal never released); the config and the axis values stay,
+    // so the held axis is not reported again; no gun scan either
+    let scans = crate::core::gun_manager::scan_count();
     assert!(parse_event(&Event::JoyDeviceAdded { device_index: 0 }));
-    assert_eq!(log.borrow().opened, [0, 0]);
+    assert_eq!(crate::core::gun_manager::scan_count(), scans);
+    assert_eq!(log.borrow().opened, [0]);
     assert_eq!(get_num_joysticks(), 1);
-    assert!(!Rc::ptr_eq(&first, &get_input_config_by_device(0).unwrap()));
-    assert!(parse_event(&push));
+    assert!(Rc::ptr_eq(&first, &get_input_config_by_device(0).unwrap()));
+    assert!(!parse_event(&push));
     assert_eq!(
         take(&rec),
-        [
-            "Xbox 360 Controller 0 Axis 1- -1=leftanalogup",
-            "Xbox 360 Controller 0 Axis 1- -1=leftanalogup",
-        ]
+        ["Xbox 360 Controller 0 Axis 1- -1=leftanalogup"]
     );
 
     // removal closes the joystick once
@@ -1502,8 +1506,8 @@ fn an_unknown_pad_takes_main_s_gamecontrollerdb_entry_in_mister_mode() {
 fn es_input_cfg_is_parsed_once_for_every_device() {
     let _home = test_home_lock();
     let _dir = home(Some(&es_input_cfg()));
-    // the pad present at start-up also sends "device added" (ES quirk:
-    // added twice), and an unknown pad is looked up four times
+    // the pad present at start-up also sends "device added" (not opened
+    // again), and an unknown pad is looked up four times
     let unknown = pad(1, "Unknown pad", "ffff0000000000000000000000000000");
     let (source, _log) = FakeSource::new(
         vec![xbox(0), unknown],
@@ -1514,7 +1518,7 @@ fn es_input_cfg_is_parsed_once_for_every_device() {
     while let Some(ev) = poll_event() {
         parse_event(&ev);
     }
-    // keyboard, CEC (exact, then approximate), the pad twice, the unknown
+    // keyboard, CEC (exact, then approximate), the pad, the unknown
     // pad (exact and approximate): one parse of the user's file (the
     // system-wide one does not exist)
     assert_eq!(input_files::parses() - before, 1);
@@ -1544,11 +1548,16 @@ fn a_changed_es_input_cfg_is_read_again() {
     )
     .unwrap();
     let before = input_files::parses();
-    parse_event(&Event::JoyDeviceAdded { device_index: 1 });
+    // (plugged again: an open pad's "device added" is not read again)
+    let replug = || {
+        parse_event(&Event::JoyDeviceRemoved { which: 1 });
+        parse_event(&Event::JoyDeviceAdded { device_index: 1 });
+    };
+    replug();
     assert_eq!(input_files::parses() - before, 1);
     assert_eq!(a_button(1), Some(12));
     // unchanged: no parse
-    parse_event(&Event::JoyDeviceAdded { device_index: 1 });
+    replug();
     assert_eq!(input_files::parses() - before, 1);
     // writing a configuration forgets the kept file
     let config = get_input_config_by_device(1).unwrap();

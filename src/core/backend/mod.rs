@@ -124,6 +124,12 @@ pub trait EventSource {
     fn num_joysticks(&mut self) -> i32;
     /// `SDL_JoystickOpen(device_index)`.
     fn open_joystick(&mut self, device_index: i32) -> Option<JoystickInfo>;
+    /// `SDL_JoystickGetDeviceInstanceID`: the instance id joystick
+    /// `device_index` has (or gets when opened), `None` for an invalid
+    /// index or when the source cannot tell without opening it.
+    fn joystick_instance_id(&mut self, _device_index: i32) -> Option<JoystickId> {
+        None
+    }
     /// `SDL_JoystickClose`.
     fn close_joystick(&mut self, id: JoystickId);
     /// `SDL_JoystickGetAxis` (current value, used for initial axis state).

@@ -222,6 +222,15 @@ impl EventSource for WindowEvents {
         None
     }
 
+    fn joystick_instance_id(&mut self, _device_index: i32) -> Option<JoystickId> {
+        #[cfg(target_os = "linux")]
+        {
+            self.joysticks.joystick_instance_id(_device_index)
+        }
+        #[cfg(not(target_os = "linux"))]
+        None
+    }
+
     fn close_joystick(&mut self, _id: JoystickId) {
         #[cfg(target_os = "linux")]
         self.joysticks.close_joystick(_id);
