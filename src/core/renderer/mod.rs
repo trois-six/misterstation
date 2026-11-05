@@ -535,7 +535,8 @@ pub type ListCmd = DrawCmd<VertexSpan>;
 /// get (20 bytes each: 320 KiB); above it, the capacity follows the
 /// frames down (see [`DisplayList::clear`]).
 const LIST_KEEP_VERTS: usize = 16 * 1024;
-/// Same for the commands (64 bytes each on 64-bit targets: 64 KiB).
+/// Same for the commands (56 bytes each on 64-bit targets, 52 on 32-bit
+/// ones: 56 KiB).
 const LIST_KEEP_CMDS: usize = 1024;
 
 /// A frame's display list: its commands, in order, and one arena holding
@@ -1426,6 +1427,17 @@ mod tests {
         assert!(list(&swapped) != list(&finite));
         // round trip
         assert!(list(&finite).to_draw_cmds() == finite);
+    }
+
+    #[test]
+    fn list_entries_have_the_documented_sizes() {
+        assert_eq!(std::mem::size_of::<Vertex>(), 20);
+        let cmd = if cfg!(target_pointer_width = "64") {
+            56
+        } else {
+            52
+        };
+        assert_eq!(std::mem::size_of::<ListCmd>(), cmd);
     }
 
     #[test]
