@@ -30,9 +30,6 @@ sources:
   - id: theme-rendering
     resource: /porting/batocera-theme-rendering.md
     title: "Batocera theme dialect: rendering in the core components"
-  - id: batocera-theme
-    resource: /porting/batocera-theme.md
-    title: "Batocera theme dialect: parsing and parsed-data API"
   - id: retroachievements
     resource: /porting/batocera-retroachievements.md
     title: Batocera RetroAchievements
@@ -108,7 +105,6 @@ their porting notes, except this one, still to be made.
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
 | The text-entry tests of the callers (metadata editor, scraper search, game scraper, screensaver options...) still drive ES's popup, so test builds default to it instead of the on-screen keyboard | move them to the keyboard, then drop the test-build default in `gui_text_edit_popup.rs` |
 | Batocera theme properties not rendered yet: text `reflexion`, `extraTextColor` and marquee scrolling; image `.gif` / `.apng` / `.m3u` playlists and `shared`; video `roundCorners` / `saturation` / `<shader>`; nine-patch `animateColor`; `menuShader`; the 30 Hz cap of infinite storyboards; theme shaders on the GL / GLES backends[^theme-rendering] | see the rendering notes' "Deferred" list |
-| Batocera themes: identical elements are not shared across systems (about 0.4 MB per system with Batocera's carbon)[^batocera-theme] | the specification's hash-consing |
 
 [^backend-sdl-gl]: SDL2 and OpenGL backend porting notes
 [^backend-native]: Native backend porting notes
@@ -118,5 +114,4 @@ their porting notes, except this one, still to be made.
 [^backend-vulkan]: Vulkan backend notes
 [^es-reference]: Reference comparison against the real EmulationStation
 [^theme-rendering]: Batocera theme dialect: rendering in the core components
-[^batocera-theme]: Batocera theme dialect: parsing and parsed-data API
 [^retroachievements]: Batocera RetroAchievements

@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T15:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -106,6 +106,10 @@ adds the components as children, as in ES.
   `orderedKeys` order, which is also the order ES inserts into `elements`.
 * `Property` keeps all six slots of ES's struct, so a property re-parsed
   with another type keeps its other slots exactly like ES.
+* An element's property vector is built in place while the theme is
+  parsed, then frozen at the end of `loadFile` into an exact-size `Arc`
+  slice shared with identical elements (see "Shared element data" below);
+  a frozen list modified later is copied first.
 * Getters return `&str` or `Copy` values; nothing is cloned on lookup.
 * XML is walked directly on the pugixml port's DOM
   (`core::utils::pugixml`), without copying it. Each file (main theme,
@@ -187,6 +191,52 @@ system, `core/resources/texture_resource.rs`; fonts are shared through
 their canonical path), and `Font::get` canonicalizes its path on each call
 (`lstat` per component, `core/resources/font.rs`). Both are listed in the
 [follow-ups](/porting/follow-ups.md).
+
+### Shared element data
+
+ES keeps a full copy of the theme per system, although most elements come
+out identical from one system to the next (RetroPie carbon's `carbon.xml`
+defines the same views for every system; a Batocera theme has one root
+file for every system and only differs where `${system.*}` variables,
+subsets or system files are substituted). At the end of `loadFile`
+(`ThemeData::share_elements`, `theme_data/shared.rs`, both dialects):
+
+* each element's property vector is frozen into an exact-size `Arc`
+  slice; during a loading pass (`FileCacheScope`), a list equal **bit for
+  bit** to one an earlier theme of the pass froze (same names, same
+  values in all six slots, floats compared by their bits) is replaced by
+  that one; outside a pass, the identical lists of the theme itself are
+  shared. The table (a hash of each list, the lists) lives in the pass and
+  is freed with it; only the lists themes use stay. A frozen list modified
+  later (a per-game theme file appended to a copy of the theme) is copied
+  first;
+* the storyboards and bindings of the theme (`Rc`s the components keep)
+  are compared by content and identical ones share one `Rc`; they never
+  leave the theme's thread (the threaded loading's workers each load
+  their own systems), so they are not shared across systems;
+* the spare capacity of the element lists and of the `batocera`
+  extension's lists is dropped.
+
+Every element answers exactly what its own copy answered (`getElement`,
+properties, variables and substitutions are per system: only what is
+identical after substitution is shared). Heap kept by the themes of 32
+systems (the large home's 30 systems and 2 automatic collections, a
+counting allocator around `ThemeData::load_file`):
+
+| Theme | Before | After | Per system |
+|---|---|---|---|
+| Batocera's carbon (`batocera` dialect, 427 elements, 764 storyboards per system) | 23.8 MB | 5.7 MB | 744 KB -> 177 KB |
+| RetroPie carbon (`retropie` dialect) | 1.77 MB | 0.61 MB | 55 KB -> 19 KB |
+
+With Batocera's carbon, 416 of a system's 427 elements share their
+properties with the other systems' (the others name system files: logo,
+background...), and the 764 storyboards of a system are 42 different
+ones. What a Batocera system still adds (about 170 KB): the elements
+themselves and their extension structs (83 KB), the theme's subsets and
+settings (29 KB), storyboards (20 KB), variables (15 KB), bindings (14 KB).
+Sharing storyboards and bindings across systems needs them in `Arc`s
+(the components hold them as `Rc`s); it would save about 30 KB per system
+more.
 
 ## ES bugs fixed
 

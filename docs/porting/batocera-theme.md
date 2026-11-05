@@ -4,7 +4,7 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -41,6 +41,7 @@ changes, storyboard playback).
 | `src/core/theme_data/menu.rs` | `MenuTheme` (Batocera's `ThemeMenu`) and the default-theme cache |
 | `src/core/theme_data/html_color.rs` | HTML color names and `#RRGGBB[AA]` |
 | `src/core/theme_data/model.rs` | `ExtraMode`, `ViewInfo`, `Subset`, `ShaderSpec` and the extension structs |
+| `src/core/theme_data/shared.rs` | hash-consing: element property lists shared across the systems of a loading pass, identical storyboards and bindings shared within a theme (both dialects) |
 
 ## Dialect selection
 
@@ -201,17 +202,21 @@ value, `if` false, `${}` substitution for variables).
 | Variables, filters, subsets | map insertions, one comparison per filter, `if` compiled and evaluated once per node (about 1 to 5 us on the A9) | 0 | 0 |
 | Custom views | a copy of the ancestors' elements per custom view and system | 0 | 0 |
 | Bindings | one expression compile per bound property | evaluated by the components | 0 |
-| Storyboards | parsed into `Rc` data shared by copies | started by the components | only while running |
+| Storyboards | parsed into `Rc` data shared by copies; identical ones of a theme share one `Rc` | started by the components | only while running |
+| Shared element data | at the end of each load: identical property lists shared with the other systems of the pass, identical storyboards and bindings within the theme (see [ThemeData's performance notes](/porting/core-theme.md)) | 0 | 0 |
 | Menu theme | once per theme change | 0 | 0 |
 | File cache (`FileCacheScope`) | each file parsed once per theme loading pass (shared by every thread while a scope is alive, see [ThemeData's performance notes](/porting/core-theme.md)) instead of once per system; freed with the last scope | 0 | 0 |
 
 Measured on a PC (release build, busy machine): Batocera's carbon (one
 root file, 135 files, about 430 elements in 12 views, 81 subset entries)
 loads in 3 to 13 ms per system, 15 to 20 % less with the file cache;
-expect about ten times more on the DE10-Nano's A9. Memory: about 1 KB per
-element (ES's six-slot `Property`), so about 0.4 MB per system for that
-theme; sharing identical elements across systems (the specification's
-hash-consing) is a follow-up.
+expect about ten times more on the DE10-Nano's A9. Memory: each system's
+copy of that theme took 744 KB of heap (properties: about 1 KB per
+element, ES's six-slot `Property`; storyboards: 764 per system, 370 KB);
+with the specification's hash-consing (identical property lists shared
+across the systems of a loading pass, identical storyboards and bindings
+shared within a theme) a system adds 177 KB: 23.8 MB -> 5.7 MB for 32
+systems (see [ThemeData's performance notes](/porting/core-theme.md)).
 
 ## Batocera bugs fixed
 
