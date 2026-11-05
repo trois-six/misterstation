@@ -60,6 +60,7 @@ use crate::app::gamelist::UpdateGamelists;
 use crate::app::guis::gui_menu::GuiMenu;
 use crate::app::system_data::{self, SystemData, SystemDataRef};
 use crate::app::views::gamelist::basic_game_list_view::BasicGameListView;
+use crate::app::views::gamelist::carousel_game_list_view::CarouselGameListView;
 use crate::app::views::gamelist::detailed_game_list_view::DetailedGameListView;
 use crate::app::views::gamelist::grid_game_list_view::GridGameListView;
 use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
@@ -103,6 +104,8 @@ pub enum GameListViewType {
     Detailed,
     Grid,
     Video,
+    /// Batocera's `GAMECAROUSEL` (V1).
+    GameCarousel,
 }
 
 /// `ViewController::State`.
@@ -1255,6 +1258,7 @@ impl ViewController {
         let batocera = theme.is_batocera();
         let theme_has_video_view = theme.has_view("video");
         let theme_has_grid_view = theme.has_view("grid");
+        let theme_has_gamecarousel_view = theme.has_view("gamecarousel");
 
         let mut view_preference = settings::get_string("GamelistViewStyle");
         if batocera && !theme.has_view(&view_preference) {
@@ -1312,7 +1316,10 @@ impl ViewController {
             "video" if theme_has_video_view || !batocera => {
                 selected_view_type = GameListViewType::Video;
             }
-            // "gamecarousel": no such view yet, the media heuristic decides
+            // V1: only a `batocera` theme has this view
+            "gamecarousel" if theme_has_gamecarousel_view => {
+                selected_view_type = GameListViewType::GameCarousel;
+            }
             _ => {}
         }
 
@@ -1379,6 +1386,10 @@ impl ViewController {
                 let mut grid = GridGameListView::new(&root);
                 grid.set_grid_size_override(choice.grid_size);
                 let v = gui_component::make(grid);
+                (v.clone(), v)
+            }
+            GameListViewType::GameCarousel => {
+                let v = gui_component::make(CarouselGameListView::new(&root));
                 (v.clone(), v)
             }
             GameListViewType::Basic | GameListViewType::Automatic => {
@@ -3137,6 +3148,43 @@ mod tests {
         // the custom view draws the view made from its base (V3)
         vc.remove_game_list_view(&bato);
         assert_eq!(view_name(&vc, &bato), "Boxes");
+        deinit();
+    }
+
+    #[test]
+    fn game_carousel_view_needs_a_theme_with_it() {
+        let env = setup();
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        write_batocera_theme(
+            &env,
+            "bato",
+            "defaultView=\"gamecarousel\"",
+            "<view name=\"basic\"><text name=\"t\"/></view>\
+             <view name=\"gamecarousel\"><gamecarousel name=\"gamecarousel\"/></view>",
+        );
+        let bato = add_system(&env, "bato", &["t.nes"]);
+        let plain = add_system(&env, "plain", &["p.nes"]);
+        init();
+        let vc = get();
+
+        // automatic: the theme's default view
+        let c = vc.choose_game_list_view(&bato);
+        assert_eq!(c.view_type, GameListViewType::GameCarousel);
+        assert_eq!(view_name(&vc, &bato), "gamecarousel");
+
+        // asked for: only a theme having it gets it
+        settings::set_string("GamelistViewStyle", "gamecarousel");
+        assert_eq!(
+            vc.choose_game_list_view(&plain).view_type,
+            GameListViewType::Automatic
+        );
+        set_system_view_mode(&bato, "basic", Vec2::ZERO);
+        assert_eq!(
+            vc.choose_game_list_view(&bato).view_type,
+            GameListViewType::Basic
+        );
+        set_system_view_mode(&bato, "", Vec2::ZERO);
+        settings::set_string("GamelistViewStyle", "automatic");
         deinit();
     }
 

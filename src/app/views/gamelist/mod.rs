@@ -2,6 +2,7 @@
 
 pub mod basic_game_list_view;
 pub mod batocera_details;
+pub mod carousel_game_list_view;
 pub mod detailed_game_list_view;
 pub mod game_binding;
 pub mod game_name_formatter;

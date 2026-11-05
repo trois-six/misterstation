@@ -122,10 +122,15 @@ pub fn gamelist_view_styles(theme: Option<&ThemeData>) -> Vec<(String, String)> 
             return styles;
         }
     }
-    ES_VIEW_STYLES
+    let mut styles: Vec<(String, String)> = ES_VIEW_STYLES
         .iter()
         .map(|v| ((*v).to_owned(), (*v).to_owned()))
-        .collect()
+        .collect();
+    // Batocera (V1): the game carousel of a theme having it
+    if theme.is_some_and(|t| t.has_view("gamecarousel")) {
+        styles.push(("gamecarousel".to_owned(), "gamecarousel".to_owned()));
+    }
+    styles
 }
 
 /// `<user>/themesettings`.
