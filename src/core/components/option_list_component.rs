@@ -323,14 +323,22 @@ impl<T: Clone + 'static> OptionListComponent<T> {
     }
 
     /// `getSelected`.
+    ///
+    /// ES bug fixed: with nothing selected (e.g. a setting whose value is
+    /// not one of the options) ES aborts; the first entry is taken, as
+    /// `getSelectedId` and the display do (Batocera selects it).
+    ///
+    /// # Panics
+    ///
+    /// When the list is empty.
     pub fn get_selected(&self) -> T {
         debug_assert!(!self.multi_select);
-        let selected = self.get_selected_objects();
-        debug_assert!(selected.len() == 1);
-        selected
-            .into_iter()
-            .next()
-            .expect("OptionListComponent::getSelected: nothing selected")
+        self.entries
+            .iter()
+            .find(|e| e.selected)
+            .or_else(|| self.entries.first())
+            .map(|e| e.object.clone())
+            .expect("OptionListComponent::getSelected: empty list")
     }
 
     /// `add`.
@@ -398,7 +406,15 @@ impl<T: Clone + 'static> OptionListComponent<T> {
             component_list::notify_parent_size_changed(self.id());
         } else {
             // display currently selected + l/r cursors
-            if let Some(e) = self.entries.iter().find(|e| e.selected) {
+            // ES bug fixed: with nothing selected, the first entry (the
+            // one `getSelected` and `getSelectedId` take) instead of an
+            // empty text
+            if let Some(e) = self
+                .entries
+                .iter()
+                .find(|e| e.selected)
+                .or_else(|| self.entries.first())
+            {
                 let mut text = self.text.borrow_mut();
                 text.set_text(&string_util::to_upper(&e.name));
                 let h = text.get_size().y;
@@ -627,6 +643,30 @@ mod tests {
         o.select_none();
         assert_eq!(o.get_selected_id(), 0);
         assert!(o.get_selected_objects().is_empty());
+        // ES bug fixed: shown and returned (ES aborts in getSelected)
+        assert_eq!(o.get_selected(), 1);
+        assert_eq!(o.text().borrow().text(), "SLOW");
+        // right goes to the second entry, as in ES
+        assert!(o.input(&cfg, key(SDLK_RIGHT, 1)));
+        assert_eq!(o.get_selected_objects(), vec![2]);
+    }
+
+    #[test]
+    fn single_select_without_a_selected_entry() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        // e.g. a setting whose value is not one of the options
+        let ol = OptionListComponent::<String>::new("mode", false);
+        let mut o = ol.borrow_mut();
+        o.add("first", "a".to_owned(), false);
+        assert_eq!(o.text().borrow().text(), "FIRST");
+        o.add("second", "b".to_owned(), false);
+        assert_eq!(o.text().borrow().text(), "FIRST");
+        assert_eq!(o.get_selected(), "a");
+        // a selected entry added later is shown
+        o.add("third", "c".to_owned(), true);
+        assert_eq!(o.text().borrow().text(), "THIRD");
+        assert_eq!(o.get_selected(), "c");
     }
 
     #[test]
