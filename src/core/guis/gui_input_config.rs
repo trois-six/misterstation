@@ -25,9 +25,10 @@
 //!
 //! With the `mister-system` feature, on a MiSTer with the system menus on,
 //! OK also writes Main_MiSTer's mapping of the same joystick
-//! (`input_manager::mister_map::save_main_mapping`) and, once the screen
-//! is closed, a message box says which button opens Main's OSD and which
-//! inputs Main's mapping cannot hold. Elsewhere OK is ES's.
+//! (`input_manager::mister_map::save_job`, on the busy popup's background
+//! thread, before the callback runs and the screen closes) and, once the
+//! screen is closed, a message box says which button opens Main's OSD and
+//! which inputs Main's mapping cannot hold. Elsewhere OK is ES's.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -357,19 +358,20 @@ impl GuiInputConfig {
                     return;
                 };
                 input_manager::write_device_config(&this.target_config); // save
-                // MiSTer mode: Main_MiSTer's mapping of the same pad
-                let main_mapping = main_mapping_message(&this.target_config);
+                // MiSTer mode: Main_MiSTer's mapping of the same pad, written
+                // behind the busy popup; the rest of OK follows
+                #[cfg(any(feature = "mister-system", test))]
+                if let Some(job) = input_manager::mister_map::save_job(&this.target_config) {
+                    let (id, ok_callback) = (this.id, ok_callback.clone());
+                    // this GUI (or the hotkey question) is being dispatched to
+                    window::defer(move || save_main_mapping(job, id, ok_callback));
+                    return;
+                }
                 if let Some(ok_callback) = &ok_callback {
                     ok_callback();
                 }
                 // delete this
                 window::remove_gui(this.id);
-                if let Some(text) = main_mapping {
-                    // this GUI (or the hotkey question) is being dispatched to
-                    window::defer(move || {
-                        window::push_gui(gui_component::make(GuiMsgBox::new(&text)));
-                    });
-                }
             })
         };
         let weak = Rc::downgrade(&state);
@@ -688,29 +690,43 @@ impl State {
 }
 
 /// MiSTer mode (not ES): writes Main_MiSTer's mapping of the saved
-/// joystick (`input_manager::mister_map`) and returns what the message box
-/// shown after the screen closes says: the OSD button and the inputs
-/// Main's mapping cannot hold. `None` outside MiSTer mode, for keyboards
-/// and CEC, or when the device cannot be described.
+/// joystick (`input_manager::mister_map`) behind the busy popup (SD card
+/// writes off the UI thread), then finishes OK: the callback, the screen
+/// closed, and a message box saying which button opens Main's OSD and
+/// which inputs Main's mapping cannot hold.
 #[cfg(any(feature = "mister-system", test))]
-fn main_mapping_message(config: &InputConfig) -> Option<String> {
-    Some(
-        match input_manager::mister_map::save_main_mapping(config)? {
-            Ok(saved) => main_mapping_saved_text(&saved),
-            Err(e) => {
-                log::error!("Could not save Main_MiSTer's mapping: {e}");
-                string_util::to_upper(&locale::fmt(
-                    tr("Could not save the mapping for MiSTer cores: {}"),
-                    &[&e],
-                ))
-            }
-        },
-    )
-}
+fn save_main_mapping(
+    job: input_manager::mister_map::SaveJob,
+    id: ComponentId,
+    ok_callback: Option<OkCallback>,
+) {
+    use crate::app::guis::gui_loading::GuiLoading;
 
-#[cfg(not(any(feature = "mister-system", test)))]
-fn main_mapping_message(_config: &InputConfig) -> Option<String> {
-    None
+    window::push_gui(gui_component::make(GuiLoading::new(
+        tr("PLEASE WAIT"),
+        move |_| job.run(),
+        Some(Box::new(move |result: std::io::Result<_>| {
+            let text = match result {
+                Ok(saved) => main_mapping_saved_text(&saved),
+                Err(e) => {
+                    log::error!("Could not save Main_MiSTer's mapping: {e}");
+                    string_util::to_upper(&locale::fmt(
+                        tr("Could not save the mapping for MiSTer cores: {}"),
+                        &[&e],
+                    ))
+                }
+            };
+            if let Some(ok_callback) = &ok_callback {
+                ok_callback();
+            }
+            // delete this
+            window::remove_gui(id);
+            // after what the callback queued
+            window::defer(move || {
+                window::push_gui(gui_component::make(GuiMsgBox::new(&text)));
+            });
+        })),
+    )));
 }
 
 /// The text of the message box after Main's mapping was written.

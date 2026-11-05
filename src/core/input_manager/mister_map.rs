@@ -23,9 +23,11 @@ use std::path::{Path, PathBuf};
 
 use crate::app::mister::system::input_map::convert::{self, Conversion, OsdChoice, ReadBack};
 use crate::app::mister::system::input_map::gcdb::{LookupDevice, MapSource, effective_system_map};
-use crate::app::mister::system::input_map::identity::{DeviceIdentity, unique_mapping_values};
-use crate::app::mister::system::input_map::{DeviceFileKind, MainMap, MapFiles, slot};
-use crate::app::mister::system::{self, Roots, ini};
+use crate::app::mister::system::input_map::identity::DeviceIdentity;
+use crate::app::mister::system::input_map::{
+    DeviceFileKind, MainLookup, MainMap, delete_files, slot,
+};
+use crate::app::mister::system::{self, Roots};
 use crate::core::backend::evdev::DeviceCaps;
 use crate::core::input_config::InputConfig;
 
@@ -122,47 +124,25 @@ impl MainEnv {
         })
     }
 
-    /// Main's root directory and its mapping files.
-    fn files(&self) -> (PathBuf, MapFiles) {
-        let root = system::main_root_dir(&self.roots);
-        let files = MapFiles::new(&root);
-        (root, files)
-    }
-
-    /// `controller_unique_mapping` of the INI Main reads (`MiSTer.ini`,
-    /// or the alternative selected in its OSD), in the menu core's
-    /// context.
-    fn unique_mapping(&self, root: &Path) -> Vec<u32> {
-        let alt = ini::read_altcfg(&self.roots.map("/dev/mem")).unwrap_or(0);
-        let path = if alt == 0 {
-            Some(root.join(ini::INI_NAME))
-        } else {
-            ini::AltInis::scan(root)
-                .ok()
-                .and_then(|alts| alts.path(root, alt))
-        };
-        let Some(path) = path else {
-            return Vec::new();
-        };
-        let parsed = ini::parse_file(&path, &ini::ParseContext::menu(None));
-        unique_mapping_values(&parsed.config)
-    }
-
-    /// The name of the device's system mapping file.
-    fn map_name(&self, root: &Path, device: &MainDevice) -> String {
-        let id = device.identity.mapping_id(&self.unique_mapping(root));
-        MapFiles::system_map_name(&id, false)
+    /// What names the devices' files ([`MainLookup::read`]: `device.bin`,
+    /// `/dev/mem`, the INI), read once per operation.
+    pub fn lookup(&self) -> MainLookup {
+        MainLookup::read(&self.roots)
     }
 
     /// Converts `config` (an ES joystick configuration of `device`) into
     /// Main's system mapping and writes it, keeping what ES cannot express
     /// from the existing file.
-    pub fn save(&self, config: &InputConfig, device: &MainDevice) -> io::Result<Saved> {
-        let (root, files) = self.files();
-        let name = self.map_name(&root, device);
-        let existing: Option<MainMap> = files.load_map(&name)?.map(|(map, _)| map);
+    pub fn save(
+        &self,
+        lookup: &MainLookup,
+        config: &InputConfig,
+        device: &MainDevice,
+    ) -> io::Result<Saved> {
+        let name = lookup.system_map_name(&device.identity);
+        let existing: Option<MainMap> = lookup.files.load_map(&name)?.map(|(map, _)| map);
         let conversion = convert::system_map_from_es(config, &device.caps, existing.as_ref());
-        let path = files.save_map(&name, &conversion.map)?;
+        let path = lookup.files.save_map(&name, &conversion.map)?;
         log::info!("Saved Main_MiSTer's mapping {}", path.display());
         Ok(Saved { path, conversion })
     }
@@ -171,10 +151,14 @@ impl MainEnv {
     /// `device_id`), when there is a file and it gives every input ES
     /// requires. `gamecontrollerdb` entries and Main's built-in default
     /// are not used (they are not a definition the user made).
-    pub fn read_back(&self, device: &MainDevice, device_id: i32) -> io::Result<Option<ReadBack>> {
-        let (root, files) = self.files();
-        let name = self.map_name(&root, device);
-        let Some((map, path)) = files.load_map(&name)? else {
+    pub fn read_back(
+        &self,
+        lookup: &MainLookup,
+        device: &MainDevice,
+        device_id: i32,
+    ) -> io::Result<Option<ReadBack>> {
+        let name = lookup.system_map_name(&device.identity);
+        let Some((map, path)) = lookup.files.load_map(&name)? else {
             return Ok(None);
         };
         let read_back = convert::es_inputs_from_system_map(&map, &device.caps, device_id);
@@ -189,19 +173,14 @@ impl MainEnv {
         Ok(Some(read_back))
     }
 
-    /// Batocera's automatic configuration (I4) in MiSTer mode: the ES
-    /// configuration of the `gamecontrollerdb` entry Main_MiSTer uses for
-    /// `device` when it has no mapping file, when that entry gives every
-    /// input ES requires. Reads the two `gamecontrollerdb` text files (only
-    /// for a pad without ES configuration nor Main file).
-    pub fn read_gamecontrollerdb(
+    /// Main's effective system mapping of `device` and where it comes from.
+    fn effective_map(
         &self,
+        lookup: &MainLookup,
         device: &MainDevice,
-        device_id: i32,
-    ) -> io::Result<Option<ReadBack>> {
-        let (root, files) = self.files();
-        let id = device.identity.mapping_id(&self.unique_mapping(&root));
-        let lookup = LookupDevice {
+    ) -> io::Result<(MainMap, MapSource)> {
+        let id = lookup.mapping_id(&device.identity);
+        let lookup_device = LookupDevice {
             id: &id,
             bustype: device.identity.bustype,
             vendor: device.identity.vendor,
@@ -209,7 +188,21 @@ impl MainEnv {
             version: device.identity.version,
             caps: &device.caps,
         };
-        let (map, source) = effective_system_map(&files, &self.roots.media_fat, &lookup)?;
+        effective_system_map(&lookup.files, &self.roots.media_fat, &lookup_device)
+    }
+
+    /// Batocera's automatic configuration (I4) in MiSTer mode: the ES
+    /// configuration of the `gamecontrollerdb` entry Main_MiSTer uses for
+    /// `device` when it has no mapping file, when that entry gives every
+    /// input ES requires. Reads the two `gamecontrollerdb` text files (only
+    /// for a pad without ES configuration nor Main file).
+    pub fn read_gamecontrollerdb(
+        &self,
+        lookup: &MainLookup,
+        device: &MainDevice,
+        device_id: i32,
+    ) -> io::Result<Option<ReadBack>> {
+        let (map, source) = self.effective_map(lookup, device)?;
         if source != MapSource::GameControllerDb {
             return Ok(None);
         }
@@ -220,26 +213,24 @@ impl MainEnv {
     /// Where the system mapping Main uses for `device` comes from (its
     /// file, its `gamecontrollerdb`, its built-in default), for the
     /// controller menu.
-    pub fn mapping_source(&self, device: &MainDevice) -> io::Result<MapSource> {
-        let (root, files) = self.files();
-        let id = device.identity.mapping_id(&self.unique_mapping(&root));
-        let lookup = LookupDevice {
-            id: &id,
-            bustype: device.identity.bustype,
-            vendor: device.identity.vendor,
-            product: device.identity.product,
-            version: device.identity.version,
-            caps: &device.caps,
-        };
-        effective_system_map(&files, &self.roots.media_fat, &lookup).map(|(_, source)| source)
+    pub fn mapping_source(
+        &self,
+        lookup: &MainLookup,
+        device: &MainDevice,
+    ) -> io::Result<MapSource> {
+        self.effective_map(lookup, device).map(|(_, source)| source)
     }
 
     /// Main's mapping files of `device` (system and per-core mappings,
     /// advanced mappings), for "reset Main's mappings".
-    pub fn device_files(&self, device: &MainDevice) -> io::Result<Vec<PathBuf>> {
-        let (root, files) = self.files();
-        let id = device.identity.mapping_id(&self.unique_mapping(&root));
-        Ok(files
+    pub fn device_files(
+        &self,
+        lookup: &MainLookup,
+        device: &MainDevice,
+    ) -> io::Result<Vec<PathBuf>> {
+        let id = lookup.mapping_id(&device.identity);
+        Ok(lookup
+            .files
             .device_files(&id)?
             .into_iter()
             .filter(|f| f.kind != DeviceFileKind::Keyboard)
@@ -261,59 +252,119 @@ pub enum MainStatus {
     Unknown,
 }
 
-/// The status of Main's mapping of joystick `device_id`, and the files to
-/// delete to reset it. `None` outside MiSTer mode.
-pub fn main_status(device_id: i32) -> Option<(MainStatus, Vec<PathBuf>)> {
+/// The look-up of Main's mapping state of joysticks for the controller
+/// menu: prepared on the UI thread from the input manager's devices (no
+/// I/O, [`status_query`]), run on a background thread ([`Self::run`]).
+#[derive(Debug, Clone)]
+pub struct StatusQuery {
+    env: MainEnv,
+    /// Each joystick's event node and capabilities, when the event source
+    /// describes it.
+    pads: Vec<Option<(PathBuf, DeviceCaps)>>,
+}
+
+impl StatusQuery {
+    /// The status of each joystick's mapping in Main, and the files to
+    /// delete to reset it (blocking: the pads' event nodes,
+    /// `/proc/bus/input/devices`, Main's root and INI once, two directory
+    /// listings and the `gamecontrollerdb` files per pad).
+    pub fn run(self) -> Vec<(MainStatus, Vec<PathBuf>)> {
+        let lookup = self
+            .pads
+            .iter()
+            .any(Option::is_some)
+            .then(|| self.env.lookup());
+        self.pads
+            .into_iter()
+            .map(|pad| {
+                let (Some((path, caps)), Some(lookup)) = (pad, lookup.as_ref()) else {
+                    return (MainStatus::Unknown, Vec::new());
+                };
+                let Ok(device) = self.env.device(&path, caps) else {
+                    return (MainStatus::Unknown, Vec::new());
+                };
+                let status = match self.env.mapping_source(lookup, &device) {
+                    Ok(MapSource::File(_)) => MainStatus::Defined,
+                    Ok(MapSource::GameControllerDb) => MainStatus::GameControllerDb,
+                    Ok(MapSource::BuiltIn) => MainStatus::Default,
+                    Err(_) => MainStatus::Unknown,
+                };
+                let files = self.env.device_files(lookup, &device).unwrap_or_default();
+                (status, files)
+            })
+            .collect()
+    }
+}
+
+/// Prepares the look-up of Main's mapping state of joysticks `device_ids`
+/// (UI thread, no I/O). `None` outside MiSTer mode.
+pub fn status_query(device_ids: &[i32]) -> Option<StatusQuery> {
     let env = MainEnv::active()?;
-    let Some((path, caps)) = super::joystick_device(device_id) else {
-        return Some((MainStatus::Unknown, Vec::new()));
-    };
-    let Ok(device) = env.device(&path, caps) else {
-        return Some((MainStatus::Unknown, Vec::new()));
-    };
-    let status = match env.mapping_source(&device) {
-        Ok(MapSource::File(_)) => MainStatus::Defined,
-        Ok(MapSource::GameControllerDb) => MainStatus::GameControllerDb,
-        Ok(MapSource::BuiltIn) => MainStatus::Default,
-        Err(_) => MainStatus::Unknown,
-    };
-    let files = env.device_files(&device).unwrap_or_default();
-    Some((status, files))
+    Some(StatusQuery {
+        env,
+        pads: device_ids
+            .iter()
+            .map(|&id| super::joystick_device(id))
+            .collect(),
+    })
 }
 
 /// Deletes Main's mapping files `files` (after the user confirmed): Main
 /// falls back to its `gamecontrollerdb` or default mapping at its next
-/// start. The number of files removed.
+/// start. The number of files removed. Blocking (SD card): called on a
+/// background thread.
 pub fn reset_main_mappings(files: &[PathBuf]) -> io::Result<usize> {
-    let mut removed = 0;
-    for file in files {
-        match std::fs::remove_file(file) {
-            Ok(()) => removed += 1,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e),
-        }
-    }
-    Ok(removed)
+    delete_files(files)
 }
 
-/// `GuiInputConfig`'s OK in MiSTer mode: writes Main's mapping of the
-/// configured joystick. `None` when there is nothing to do (not MiSTer
-/// mode, not a joystick, or a device the event source cannot describe).
-pub fn save_main_mapping(config: &InputConfig) -> Option<io::Result<Saved>> {
+/// The write of Main's mapping of a configured joystick: prepared on the
+/// UI thread ([`save_job`]: a copy of the configuration, no I/O), run on
+/// a background thread ([`Self::run`]).
+#[derive(Debug)]
+pub struct SaveJob {
+    env: MainEnv,
+    path: PathBuf,
+    caps: DeviceCaps,
+    config: InputConfig,
+}
+
+impl SaveJob {
+    /// Writes the mapping (blocking: the event node,
+    /// `/proc/bus/input/devices`, Main's root and INI, the existing
+    /// mapping, one atomic write).
+    pub fn run(self) -> io::Result<Saved> {
+        let device = self.env.device(&self.path, self.caps)?;
+        self.env.save(&self.env.lookup(), &self.config, &device)
+    }
+}
+
+/// `GuiInputConfig`'s OK in MiSTer mode: prepares the write of Main's
+/// mapping of the configured joystick. `None` when there is nothing to do
+/// (not MiSTer mode, not a joystick, or a device the event source cannot
+/// describe).
+pub fn save_job(config: &InputConfig) -> Option<SaveJob> {
     if !convert::is_joystick_config(config) {
         return None;
     }
     let env = MainEnv::active()?;
     let (path, caps) = super::joystick_device(config.get_device_id())?;
-    Some(
-        env.device(&path, caps)
-            .and_then(|device| env.save(config, &device)),
-    )
+    Some(SaveJob {
+        env,
+        path,
+        caps,
+        config: convert::conversion_snapshot(config),
+    })
+}
+
+/// [`save_job`] run at once (blocking).
+pub fn save_main_mapping(config: &InputConfig) -> Option<io::Result<Saved>> {
+    Some(save_job(config)?.run())
 }
 
 /// `InputManager` adding a joystick without ES configuration in MiSTer
 /// mode: fills `config` from Main's mapping file of the device when it is
-/// complete. Whether it did.
+/// complete. Whether it did. Runs on the UI thread (the configuration is
+/// needed at once); Main's root and INI are read once per pad.
 pub fn read_main_mapping(config: &InputConfig) -> bool {
     let Some(env) = MainEnv::active() else {
         return false;
@@ -323,10 +374,11 @@ pub fn read_main_mapping(config: &InputConfig) -> bool {
         return false;
     };
     match env.device(&path, caps).and_then(|device| {
-        match env.read_back(&device, id)? {
+        let lookup = env.lookup();
+        match env.read_back(&lookup, &device, id)? {
             Some(read_back) => Ok(Some(read_back)),
             // Batocera: the pad's GameController database entry (I4)
-            None => env.read_gamecontrollerdb(&device, id),
+            None => env.read_gamecontrollerdb(&lookup, &device, id),
         }
     }) {
         Ok(Some(read_back)) => {

@@ -635,9 +635,12 @@ fn layout_and_titles() {
 
 #[test]
 fn ok_in_mister_mode_also_writes_main_s_mapping() {
+    use crate::app::guis::gui_loading::GuiLoading;
     use crate::app::mister::system::input_map::MainMap;
     use crate::app::mister::system::input_map::convert::system_map_from_es;
     use crate::core::input_manager::mister_map;
+    use std::time::{Duration, Instant};
+    type Loading = GuiLoading<std::io::Result<mister_map::Saved>>;
     let _lock = test_util::settings_lock();
     let _dir = setup(Some(&file_with(XBOX_360)), vec![xbox(0)]);
     let tree = mister_map::test_tree(None);
@@ -646,10 +649,23 @@ fn ok_in_mister_mode_also_writes_main_s_mapping() {
 
     let gui = push(&target, false, &log);
     press_ok(&target, &gui);
-    // saved, the callback ran, then the message box replaced the screen
+    window::flush_deferred();
+    // ES's file is saved at once; Main's mapping behind the busy popup
+    assert_eq!(config_file(), file_with(XBOX_360));
+    let top_is_loading =
+        || window::peek_gui().is_some_and(|top| top.borrow().as_any().is::<Loading>());
+    assert!(top_is_loading());
+    assert!(log.borrow().is_empty());
+    let start = Instant::now();
+    while top_is_loading() {
+        assert!(start.elapsed() < Duration::from_secs(10), "saving hangs");
+        window::update(16);
+        window::flush_deferred();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    // written, the callback ran, then the message box replaced the screen
     assert_eq!(*log.borrow(), ["ok stack=1"]);
     assert_eq!(window::get_gui_stack_size(), 1);
-    assert_eq!(config_file(), file_with(XBOX_360));
     let file = tree
         .path()
         .join("media/fat/config/inputs/input_045e_028e_v3.map");

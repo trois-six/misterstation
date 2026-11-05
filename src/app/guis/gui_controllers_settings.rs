@@ -13,7 +13,9 @@
 //! * MiSTer mode with the system menus on: MAIN_MISTER MAPPINGS, where
 //!   each pad's mapping in Main_MiSTer comes from (defined, its
 //!   `gamecontrollerdb`, its default), and A on a defined pad resets
-//!   Main's mapping files after a confirmation.
+//!   Main's mapping files after a confirmation. Main's files are read
+//!   (before the menu opens) and deleted behind the busy popup, off the UI
+//!   thread.
 //!
 //! Batocera's joystick and global hotkeys, keyboard-to-pads and LED rows
 //! are tied to its daemons (class B, not added). Everything is built when
@@ -47,11 +49,23 @@ pub struct InputConfigInfo {
     pub path: String,
 }
 
-/// `openControllersSettings`.
+/// `openControllersSettings`. In MiSTer mode with the system menus on
+/// and pads connected, Main_MiSTer's mapping state of each pad is read
+/// first, behind the busy popup (SD card reads off the UI thread).
 pub fn open() {
+    #[cfg(any(feature = "mister-system", test))]
+    if load_main_mappings() {
+        return;
+    }
+    open_with(None);
+}
+
+/// Builds and pushes the menu; `main`: the MAIN_MISTER MAPPINGS section's
+/// state, when loaded.
+fn open_with(main: Option<MainMappings>) {
     let mut s = build();
     let id = s.id();
-    add_mapping_entry(&mut s, id);
+    add_mapping_entry(&mut s, id, main);
     window::push_gui(gui_component::make(s));
 }
 
@@ -64,7 +78,11 @@ fn build() -> GuiSettings {
 }
 
 /// CONTROLLER MAPPING, SINDEN GUN SETTINGS, then the rest of the menu.
-fn add_mapping_entry(s: &mut GuiSettings, id: crate::core::gui_component::ComponentId) {
+fn add_mapping_entry(
+    s: &mut GuiSettings,
+    id: crate::core::gui_component::ComponentId,
+    main: Option<MainMappings>,
+) {
     // CONTROLLER CONFIGURATION
     s.add_entry(
         tr("CONTROLLER MAPPING"),
@@ -123,7 +141,9 @@ fn add_mapping_entry(s: &mut GuiSettings, id: crate::core::gui_component::Compon
 
     add_display_options(s);
     add_player_assignments(s);
-    add_main_mappings(s);
+    if let Some(main) = main {
+        add_main_mappings(s, main);
+    }
 }
 
 /// DISPLAY OPTIONS.
@@ -347,28 +367,65 @@ fn open_sinden_gun_settings() {
     window::push_gui(gui_component::make(s));
 }
 
+/// The pads and Main_MiSTer's mapping state of each (its status and the
+/// files a reset deletes).
+#[cfg(any(feature = "mister-system", test))]
+type MainMappings = Vec<(
+    JoystickDescription,
+    crate::core::input_manager::mister_map::MainStatus,
+    Vec<std::path::PathBuf>,
+)>;
+#[cfg(not(any(feature = "mister-system", test)))]
+type MainMappings = ();
+
+/// MiSTer mode with the system menus on and pads connected: reads Main's
+/// mapping state of the pads behind the busy popup, then opens the menu.
+/// Whether it did (`false`: nothing to read, open at once).
+#[cfg(any(feature = "mister-system", test))]
+fn load_main_mappings() -> bool {
+    use crate::app::guis::gui_loading::GuiLoading;
+    use crate::core::input_manager::mister_map;
+
+    let pads = input_manager::joysticks();
+    if pads.is_empty() {
+        return false;
+    }
+    let ids: Vec<i32> = pads.iter().map(|p| p.device_id).collect();
+    let Some(query) = mister_map::status_query(&ids) else {
+        return false;
+    };
+    window::push_gui(gui_component::make(GuiLoading::new(
+        tr("PLEASE WAIT"),
+        move |_| query.run(),
+        Some(Box::new(move |statuses: Vec<_>| {
+            let main = pads
+                .into_iter()
+                .zip(statuses)
+                .map(|(pad, (status, files))| (pad, status, files))
+                .collect();
+            open_with(Some(main));
+        })),
+    )));
+    true
+}
+
 /// MAIN_MISTER MAPPINGS (MiSTer mode with the system menus on): where the
 /// mapping Main uses for each pad comes from; A on a pad with mapping files
-/// offers to delete them. Reads Main's files of each pad when the menu
-/// opens.
+/// offers to delete them (on the busy popup's background thread).
 #[cfg(any(feature = "mister-system", test))]
-fn add_main_mappings(s: &mut GuiSettings) {
+fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
+    use crate::app::guis::gui_loading::GuiLoading;
     use crate::core::components::menu_theme::menu_theme;
     use crate::core::components::text_component::TextComponent;
     use crate::core::input_manager::mister_map::{self, MainStatus};
     use crate::core::resources::font::Alignment;
 
-    let pads = input_manager::joysticks();
-    let statuses: Vec<_> = pads
-        .iter()
-        .filter_map(|p| Some((p.clone(), mister_map::main_status(p.device_id)?)))
-        .collect();
-    if statuses.is_empty() {
+    if main.is_empty() {
         return;
     }
     s.add_group(tr("MAIN_MISTER MAPPINGS"));
     let theme = menu_theme();
-    for (pad, (status, files)) in statuses {
+    for (pad, status, files) in main {
         let text = match status {
             MainStatus::Defined => tr("DEFINED"),
             MainStatus::GameControllerDb => tr("GAMECONTROLLERDB"),
@@ -391,16 +448,9 @@ fn add_main_mappings(s: &mut GuiSettings) {
                     &[&name, &count],
                 );
                 let reset: Rc<dyn Fn()> = Rc::new(move || {
-                    let message = match mister_map::reset_main_mappings(&files) {
-                        Ok(n) => locale::fmt(
-                            tr("{} MAPPING FILE(S) OF {} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."),
-                            &[&n, &name],
-                        ),
-                        Err(e) => locale::fmt(tr("COULD NOT DELETE THE MAPPING FILES: {}"), &[&e]).to_uppercase(),
-                    };
-                    window::defer(move || {
-                        window::push_gui(gui_component::make(GuiMsgBox::new(&message)));
-                    });
+                    let (files, name) = (files.clone(), name.clone());
+                    // the message box is being dispatched to
+                    window::defer(move || reset_main_mappings(files, name));
                 });
                 window::push_gui(gui_component::make(GuiMsgBox::new_ex(
                     &question,
@@ -420,10 +470,31 @@ fn add_main_mappings(s: &mut GuiSettings) {
             func,
         );
     }
+
+    /// Deletes `files` behind the busy popup, then says what was done.
+    fn reset_main_mappings(files: Vec<std::path::PathBuf>, name: String) {
+        window::push_gui(gui_component::make(GuiLoading::new(
+            tr("PLEASE WAIT"),
+            move |_| mister_map::reset_main_mappings(&files),
+            Some(Box::new(move |result: std::io::Result<usize>| {
+                let message = match result {
+                    Ok(n) => locale::fmt(
+                        tr(
+                            "{} MAPPING FILE(S) OF {} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START.",
+                        ),
+                        &[&n, &name],
+                    ),
+                    Err(e) => locale::fmt(tr("COULD NOT DELETE THE MAPPING FILES: {}"), &[&e])
+                        .to_uppercase(),
+                };
+                window::push_gui(gui_component::make(GuiMsgBox::new(&message)));
+            })),
+        )));
+    }
 }
 
 #[cfg(not(any(feature = "mister-system", test)))]
-fn add_main_mappings(_s: &mut GuiSettings) {}
+fn add_main_mappings(_s: &mut GuiSettings, _main: MainMappings) {}
 
 /// OTHER SETTINGS, user interface: Batocera's control rows (I1, M24, the
 /// right stick volume). Batocera's GUN MOVE TOLERENCE only moves its mouse

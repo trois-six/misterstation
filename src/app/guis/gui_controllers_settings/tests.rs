@@ -188,8 +188,24 @@ fn controller_mapping_detects_a_device_then_comes_back() {
     drop(input_manager::deinit());
 }
 
+/// Updates the window until the busy popup of a `T` call is gone (its
+/// callback run).
+fn finish_loading<T: Send + 'static>() {
+    use crate::app::guis::gui_loading::GuiLoading;
+    use std::time::{Duration, Instant};
+    let start = Instant::now();
+    while top_is::<GuiLoading<T>>() {
+        assert!(start.elapsed() < Duration::from_secs(10), "loading hangs");
+        window::update(16);
+        window::flush_deferred();
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
 #[test]
 fn main_mister_mappings_show_their_source_and_can_be_reset() {
+    use crate::core::input_manager::mister_map::MainStatus;
+
     let env = Env::new();
     configured(&env);
     let map = crate::app::mister::system::input_map::MainMap::main_default();
@@ -200,7 +216,12 @@ fn main_mister_mappings_show_their_source_and_can_be_reset() {
     std::fs::write(&core_map, map.to_bytes()).unwrap();
     input_manager::init(Box::new(Pads(vec![pad(0, "Pad")])));
 
+    // Main's files are read behind the busy popup, then the menu opens
     open();
+    assert!(top_is::<
+        crate::app::guis::gui_loading::GuiLoading<Vec<(MainStatus, Vec<PathBuf>)>>,
+    >());
+    finish_loading::<Vec<(MainStatus, Vec<PathBuf>)>>();
     let menu = with_top(|s: &GuiSettings| s.menu().clone());
     let labels = labels(&menu);
     let row = labels
@@ -215,12 +236,14 @@ fn main_mister_mappings_show_their_source_and_can_be_reset() {
         .map(|t| t.text().to_owned());
     assert_eq!(status.as_deref(), Some("DEFINED"));
 
-    // A: confirmation, then both files are gone
+    // A: confirmation, then both files are deleted behind the busy popup
     go_to_row(&env, row);
     env.press(KEY_A);
     assert!(top_is::<GuiMsgBox>());
     env.press(KEY_A);
     window::flush_deferred();
+    finish_loading::<std::io::Result<usize>>();
+    assert!(top_is::<GuiMsgBox>());
     assert!(!core_map.exists());
     assert!(
         !tree
@@ -228,6 +251,13 @@ fn main_mister_mappings_show_their_source_and_can_be_reset() {
             .join("media/fat/config/inputs/input_045e_028e_v3.map")
             .exists()
     );
+    clear_stack();
+
+    // without pads, nothing to read: the menu opens at once
+    drop(input_manager::deinit());
+    input_manager::init(Box::new(Pads(vec![])));
+    open();
+    assert!(top_is::<GuiSettings>());
     clear_stack();
     mister_map::set_test_env(None);
     drop(input_manager::deinit());
