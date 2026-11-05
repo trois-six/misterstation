@@ -30,7 +30,7 @@ use super::scripting;
 use super::test_lock;
 use super::utils::file_system_util;
 use super::utils::pugixml::{self, XmlDocument, XmlNode};
-use super::utils::xml_writer::{self, Document};
+use super::utils::xml_writer::{self, Writer};
 
 pub const ONE_MINUTE_IN_MS: i32 = 1000 * 60;
 
@@ -334,6 +334,13 @@ fn s(v: &str) -> String {
     v.to_owned()
 }
 
+/// Appends `value` as `xml_writer::format_int` formats it (`to_string`),
+/// without a `String` of its own.
+fn push_int(out: &mut String, value: i32) {
+    use std::fmt::Write;
+    let _ = write!(out, "{value}");
+}
+
 /// `~/.emulationstation/es_settings.cfg`.
 fn settings_path() -> String {
     file_system_util::get_home_path() + "/.emulationstation/es_settings.cfg"
@@ -545,52 +552,77 @@ impl Settings {
 
     /// `saveMap`: one `<type name="" value="" />` per entry not on the
     /// "don't save" list. MiSTerStation: nor an added key left at its
-    /// default (`is_default`).
+    /// default (`is_default`). `format` writes the value into `value`, a
+    /// buffer reused for every entry.
     fn save_map<V>(
-        doc: &mut Document,
+        w: &mut Writer,
+        value: &mut String,
         map: &BTreeMap<String, V>,
         type_: &str,
-        format: impl Fn(&V) -> String,
+        format: impl Fn(&V, &mut String),
         is_default: impl Fn(AddedDefault, &V) -> bool,
     ) {
-        for (name, value) in map {
+        for (name, v) in map {
             // key is on the "don't save" list, so don't save it
             if SETTINGS_DONT_SAVE.contains(&name.as_str()) {
                 continue;
             }
-            if added_unsaved(name, |d| is_default(d, value)) {
+            if added_unsaved(name, |d| is_default(d, v)) {
                 continue;
             }
 
-            doc.append_child(type_)
-                .append_attribute("name", name.as_str())
-                .append_attribute("value", format(value));
+            value.clear();
+            format(v, value);
+            w.start_element(type_)
+                .attribute("name", name)
+                .attribute("value", value);
+            w.end_element();
         }
     }
 
-    /// The document `saveFile` writes.
-    pub fn to_document(&self) -> Document {
-        let mut doc = Document::new();
+    /// The file `saveFile` writes (`doc.save_file`).
+    ///
+    /// MiSTerStation: written element by element with [`Writer`], which
+    /// gives the bytes of the document ES builds without building it (ES
+    /// makes a node and two attributes per setting: about 7 allocations
+    /// each, 1,400 for a full file; here one buffer, plus one `String` per
+    /// float). A test compares the two.
+    pub fn to_xml(&self) -> String {
+        let entries = self.bool_map.len()
+            + self.int_map.len()
+            + self.float_map.len()
+            + self.string_map.len()
+            + self
+                .map_int_map
+                .values()
+                .map(|m| m.len() + 1)
+                .sum::<usize>();
+        // a line is about 45 bytes
+        let mut w = Writer::with_capacity(64 * (entries + 1));
+        let mut value = String::new();
 
         Self::save_map(
-            &mut doc,
+            &mut w,
+            &mut value,
             &self.bool_map,
             "bool",
-            |v| xml_writer::format_bool(*v),
+            |v, out| out.push_str(if *v { "true" } else { "false" }),
             |d, v| d == AddedDefault::Bool(*v),
         );
         Self::save_map(
-            &mut doc,
+            &mut w,
+            &mut value,
             &self.int_map,
             "int",
-            |v| xml_writer::format_int(*v),
+            |v, out| push_int(out, *v),
             |d, v| d == AddedDefault::Int(*v),
         );
         Self::save_map(
-            &mut doc,
+            &mut w,
+            &mut value,
             &self.float_map,
             "float",
-            |v| xml_writer::format_float(*v),
+            |v, out| out.push_str(&xml_writer::format_float(*v)),
             |d, v| d == AddedDefault::Float(*v),
         );
 
@@ -601,31 +633,38 @@ impl Settings {
             if added_unsaved(name, |d| matches!(d, AddedDefault::String(s) if s == value)) {
                 continue;
             }
-            doc.append_child("string")
-                .append_attribute("name", name.as_str())
-                .append_attribute("value", value.as_str());
+            w.start_element("string")
+                .attribute("name", name)
+                .attribute("value", value);
+            w.end_element();
         }
 
         for (name, map) in &self.map_int_map {
-            let node = doc.append_child("map");
-            node.append_attribute("name", name.as_str());
+            w.start_element("map").attribute("name", name);
             let datatype = "int";
-            node.append_attribute("type", datatype);
-            for (key, value) in map {
+            w.attribute("type", datatype);
+            for (key, v) in map {
                 // intMap is a <string, int> map
-                node.append_child(datatype)
-                    .append_attribute("name", key.as_str())
-                    .append_attribute("value", xml_writer::format_int(*value));
+                value.clear();
+                push_int(&mut value, *v);
+                w.start_element(datatype)
+                    .attribute("name", key)
+                    .attribute("value", &value);
+                w.end_element();
             }
+            w.end_element();
         }
 
-        doc
+        w.finish()
     }
 
     /// `saveFile` without the event scripts.
     fn save_file_to(&self, path: &str) {
         log::debug!("Settings::saveFile() : Saving Settings to file.");
-        self.to_document().save_file(path);
+        // ES bug fixed: pugixml truncates the file in place; written
+        // atomically so a power cut keeps the previous file (as
+        // `Document::save_file`).
+        let _ = file_system_util::write_file_atomic(path, self.to_xml().as_bytes());
     }
 
     /// `loadFile` from `path`.
@@ -1299,11 +1338,128 @@ pub(crate) fn restore_test_state(state: TestState) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::utils::xml_writer::Document;
 
     fn defaults() -> Settings {
         let mut s = Settings::default();
         s.set_defaults();
         s
+    }
+
+    /// The document ES's `saveFile` builds (`saveMap` and the string and
+    /// map loops appending nodes), as `save_file_to` saved it before it
+    /// used [`Writer`].
+    fn dom_document(st: &Settings) -> Document {
+        fn save_map<V>(
+            doc: &mut Document,
+            map: &BTreeMap<String, V>,
+            type_: &str,
+            format: impl Fn(&V) -> String,
+            is_default: impl Fn(AddedDefault, &V) -> bool,
+        ) {
+            for (name, value) in map {
+                if SETTINGS_DONT_SAVE.contains(&name.as_str()) {
+                    continue;
+                }
+                if added_unsaved(name, |d| is_default(d, value)) {
+                    continue;
+                }
+                doc.append_child(type_)
+                    .append_attribute("name", name.as_str())
+                    .append_attribute("value", format(value));
+            }
+        }
+
+        let mut doc = Document::new();
+        save_map(
+            &mut doc,
+            &st.bool_map,
+            "bool",
+            |v| xml_writer::format_bool(*v),
+            |d, v| d == AddedDefault::Bool(*v),
+        );
+        save_map(
+            &mut doc,
+            &st.int_map,
+            "int",
+            |v| xml_writer::format_int(*v),
+            |d, v| d == AddedDefault::Int(*v),
+        );
+        save_map(
+            &mut doc,
+            &st.float_map,
+            "float",
+            |v| xml_writer::format_float(*v),
+            |d, v| d == AddedDefault::Float(*v),
+        );
+        for (name, value) in &st.string_map {
+            if added_unsaved(name, |d| matches!(d, AddedDefault::String(s) if s == value)) {
+                continue;
+            }
+            doc.append_child("string")
+                .append_attribute("name", name.as_str())
+                .append_attribute("value", value.as_str());
+        }
+        for (name, map) in &st.map_int_map {
+            let node = doc.append_child("map");
+            node.append_attribute("name", name.as_str());
+            node.append_attribute("type", "int");
+            for (key, value) in map {
+                node.append_child("int")
+                    .append_attribute("name", key.as_str())
+                    .append_attribute("value", xml_writer::format_int(*value));
+            }
+        }
+        doc
+    }
+
+    #[test]
+    fn writer_output_matches_the_document() {
+        let _home = file_system_util::test_home_lock();
+
+        // empty
+        let empty = Settings::default();
+        assert_eq!(empty.to_xml(), dom_document(&empty).save());
+        assert_eq!(empty.to_xml(), "<?xml version=\"1.0\"?>\n");
+
+        // the defaults
+        let mut st = defaults();
+        assert_eq!(st.to_xml(), dom_document(&st).save());
+
+        // every kind of value, escapes, extremes, empty and full maps
+        st.set_bool("Debug", true); // on the "don't save" list
+        st.set_bool("ZBool", false);
+        st.set_int("Min", i32::MIN);
+        st.set_int("Max", i32::MAX);
+        st.set_int("Zero", 0);
+        st.set_int("Neg", -42);
+        for (i, f) in [0.1f32, -0.0, 1e30, -1e-30, f32::NAN, f32::INFINITY, 3.0]
+            .into_iter()
+            .enumerate()
+        {
+            st.set_float(&format!("F{i}"), f);
+        }
+        st.set_string("Escapes", "a & b < c > d \"e\" 'f'\t\n\r\u{1}é");
+        st.set_string("Empty", "");
+        st.set_string("Nul", "before\0after");
+        st.set_string("", "no name");
+        let mut m = BTreeMap::new();
+        m.insert(s("snes"), 3);
+        m.insert(s("n&s"), -1);
+        m.insert(s(""), i32::MIN);
+        st.set_map("RandomCollectionSystems", &m);
+        st.set_map("Empty", &BTreeMap::new());
+        let text = st.to_xml();
+        assert_eq!(text, dom_document(&st).save());
+        assert!(text.contains("<int name=\"Min\" value=\"-2147483648\" />\n"));
+        assert!(text.contains("<map name=\"Empty\" type=\"int\" />\n"));
+
+        // the file written is these bytes
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("es_settings.cfg");
+        let path = path.to_str().unwrap();
+        st.save_file_to(path);
+        assert_eq!(std::fs::read_to_string(path).unwrap(), text);
     }
 
     #[test]
