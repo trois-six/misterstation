@@ -176,7 +176,7 @@ const EXT4_SUPER_MAGIC: i64 = 0xEF53;
 /// back to the SD card and writes 0 to `device.bin`; by the time
 /// MiSTerStation runs, the file therefore says what Main uses.
 pub fn main_root_dir(roots: &Roots) -> PathBuf {
-    if read_device_bin(roots) != 0 {
+    if storage::read_device_bin(roots) != 0 {
         for n in 0..ROOT_USB_COUNT {
             let usb = roots.media.join(format!("usb{n}"));
             if is_path_mounted(&usb, &roots.media) {
@@ -185,17 +185,6 @@ pub fn main_root_dir(roots: &Roots) -> PathBuf {
         }
     }
     roots.media_fat.clone()
-}
-
-/// `FileLoad(CONFIG_DIR"/device.bin", &device, sizeof(int))`: up to 4
-/// bytes, little-endian, missing bytes 0.
-fn read_device_bin(roots: &Roots) -> i32 {
-    let mut bytes = [0u8; 4];
-    if let Ok(data) = std::fs::read(roots.media_fat.join("config/device.bin")) {
-        let n = data.len().min(4);
-        bytes[..n].copy_from_slice(&data[..n]);
-    }
-    i32::from_le_bytes(bytes)
 }
 
 /// `isPathMounted(n)`: a directory on another device than `/media` that is
@@ -283,13 +272,13 @@ mod tests {
         assert_eq!(main_root_dir(&r), r.media_fat);
         // device.bin = 1 but usb0 is a plain directory on the same device
         std::fs::write(r.media_fat.join("config/device.bin"), 1i32.to_le_bytes()).unwrap();
-        assert_eq!(read_device_bin(&r), 1);
+        assert_eq!(storage::read_device_bin(&r), 1);
         assert_eq!(main_root_dir(&r), r.media_fat);
         // short file: missing bytes are 0
         std::fs::write(r.media_fat.join("config/device.bin"), [2u8]).unwrap();
-        assert_eq!(read_device_bin(&r), 2);
+        assert_eq!(storage::read_device_bin(&r), 2);
         std::fs::write(r.media_fat.join("config/device.bin"), [0u8; 4]).unwrap();
-        assert_eq!(read_device_bin(&r), 0);
+        assert_eq!(storage::read_device_bin(&r), 0);
     }
 
     #[test]

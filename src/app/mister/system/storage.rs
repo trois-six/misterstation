@@ -115,7 +115,7 @@ pub fn mounted_drives(mounts: &str) -> Vec<(StorageKind, MountEntry)> {
 }
 
 /// `statvfs`: total and available bytes.
-fn space(path: &Path) -> io::Result<(u64, u64)> {
+pub(super) fn space(path: &Path) -> io::Result<(u64, u64)> {
     let c = super::cstring(path)?;
     // SAFETY: `c` is a valid path, `buf` a writable statvfs.
     unsafe {

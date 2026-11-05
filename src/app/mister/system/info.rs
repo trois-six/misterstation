@@ -381,25 +381,6 @@ fn storage_kind(mount_point: &str) -> Option<StorageKind> {
     }
 }
 
-/// `statvfs`: total and available bytes.
-fn space(path: &Path) -> io::Result<(u64, u64)> {
-    let c = super::cstring(path)?;
-    // SAFETY: `c` is a valid path, `buf` a writable statvfs.
-    unsafe {
-        let mut buf: libc::statvfs = std::mem::zeroed();
-        if libc::statvfs(c.as_ptr(), &mut buf) != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        #[allow(clippy::unnecessary_cast)]
-        let (frsize, bsize) = (buf.f_frsize as u64, buf.f_bsize as u64);
-        #[allow(clippy::unnecessary_cast)]
-        Ok((
-            (buf.f_blocks as u64).saturating_mul(if frsize != 0 { frsize } else { bsize }),
-            (buf.f_bavail as u64).saturating_mul(bsize),
-        ))
-    }
-}
-
 /// The SD card (always, as Main's `statvfs(getRootDir())`), then the USB
 /// and network drives mounted where Main looks for games.
 pub fn storages(roots: &Roots) -> Vec<StorageInfo> {
@@ -418,7 +399,7 @@ pub fn storages(roots: &Roots) -> Vec<StorageInfo> {
         if out.iter().any(|s: &StorageInfo| s.mount_point == mp) {
             return;
         }
-        match space(&roots.map(mp)) {
+        match super::storage::space(&roots.map(mp)) {
             Ok((total_bytes, available_bytes)) => out.push(StorageInfo {
                 kind,
                 mount_point: mp.to_owned(),
