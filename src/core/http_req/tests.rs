@@ -242,6 +242,7 @@ fn options_send_headers_user_agent_and_post_bodies() {
             connect_timeout: Duration::from_secs(10),
             max_content_size: 32 * 1024 * 1024,
             create_parent_directories: false,
+            wake_ui_when_done: false,
         }
     );
 

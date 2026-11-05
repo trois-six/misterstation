@@ -324,7 +324,7 @@ impl WebImageComponent {
 
     /// Starts the download of `url_to_load`.
     fn start_request(&mut self) {
-        let options = if self.local_file.is_empty() {
+        let mut options = if self.local_file.is_empty() {
             HttpReqOptions::default()
         } else {
             HttpReqOptions {
@@ -332,6 +332,9 @@ impl WebImageComponent {
                 ..HttpReqOptions::with_output_file(&self.local_file)
             }
         };
+        // the end of the download wakes the main loop: `update` shows the
+        // image at once, not at the next input
+        options.wake_ui_when_done = true;
         self.request = Some(HttpReq::with_options(&self.url_to_load, options));
         self.url_to_load.clear();
 
@@ -701,6 +704,39 @@ mod tests {
         c.render(&Transform::IDENTITY);
         pump(&mut c);
         assert_eq!(c.image().get_texture_size().x, 2);
+    }
+
+    /// The end of a download ends the main loop's wait for events.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_finished_download_wakes_the_main_loop() {
+        use crate::core::{power_saver, settings};
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        settings::set_string("PowerSaverMode", "default");
+        power_saver::init();
+        power_saver::enable_refresh_events();
+        while power_saver::take_refresh_event() {}
+        let (base, _requests) = server();
+
+        let mut c = WebImageComponent::new();
+        c.set_size(10.0, 10.0);
+        c.set_image(&format!("{base}/img.png"), false);
+        c.render(&Transform::IDENTITY);
+        assert!(c.request.is_some());
+        // the main loop's wait, as the evdev backend does it
+        let mut p = libc::pollfd {
+            fd: power_saver::refresh_fd().unwrap(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // SAFETY: one valid pollfd.
+        assert_eq!(unsafe { libc::poll(&raw mut p, 1, 20_000) }, 1, "woken");
+        assert!(power_saver::take_refresh_event());
+        // the woken frame shows the image
+        c.update(16);
+        assert!(c.request.is_none());
+        assert!(c.image().has_image());
     }
 
     #[test]

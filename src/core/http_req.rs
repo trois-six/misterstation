@@ -170,6 +170,11 @@ pub struct HttpReqOptions {
     /// MiSTerStation addition: create the folders of `output_filename`
     /// first (on the request's thread, so the UI thread does no I/O).
     pub create_parent_directories: bool,
+    /// MiSTerStation addition: once the request ended, its thread ends
+    /// the main loop's wait for events (`power_saver::push_refresh_event`),
+    /// so that a UI polling [`HttpReq::status`] in its update sees the
+    /// result without waiting for an input.
+    pub wake_ui_when_done: bool,
 }
 
 impl Default for HttpReqOptions {
@@ -182,6 +187,7 @@ impl Default for HttpReqOptions {
             connect_timeout: Duration::from_millis(10000),
             max_content_size: DEFAULT_MAX_CONTENT_SIZE,
             create_parent_directories: false,
+            wake_ui_when_done: false,
         }
     }
 }
@@ -689,6 +695,10 @@ impl HttpReq {
             .spawn(move || {
                 let outcome = perform(&AGENT, &url, options.as_ref(), &cancel, progress.as_deref());
                 let _ = tx.send(outcome);
+                if options.as_ref().is_some_and(|o| o.wake_ui_when_done) {
+                    // after the result, so that the woken frame sees it
+                    crate::core::power_saver::push_refresh_event();
+                }
             });
 
         match spawned {
