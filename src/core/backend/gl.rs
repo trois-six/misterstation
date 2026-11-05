@@ -27,8 +27,9 @@
 //! a [`Texture`] doesn't touch GL: its name is queued and deleted at the
 //! start of the next frame.
 //!
-//! The vertex layout, batching and GL geometry shared with the other GPU
-//! backends are in [`super::gpu`].
+//! Batocera themes' screen effects and the frame read-back for the menu
+//! background are in [`screen_effects`]; the vertex layout, batching and
+//! GL geometry shared with the other GPU backends in [`super::gpu`].
 
 use std::any::Any;
 use std::cell::RefCell;
@@ -46,10 +47,13 @@ use super::gpu::{
     words_as_bytes,
 };
 use super::sdl::SdlDisplay;
+use crate::core::renderer::effects::ScreenEffectRegion;
 use crate::core::renderer::{
     Backend, Blend, DisplayList, DrawCmd, GpuHandle, Pixels, Primitive, Rect, Swap, Texture,
     TextureType,
 };
+
+mod screen_effects;
 
 // ---------------------------------------------------------------------------
 // Shaders (Renderer_GLES20::setupShaders)
@@ -335,6 +339,16 @@ pub struct GlBackend {
     /// The window shows the last frame handed to the backend (false until
     /// the first one is swapped in).
     shown: bool,
+    /// The screen effects of the frames (batocera themes' `screenshader`
+    /// elements; empty otherwise), applied after the display list.
+    effects: Vec<ScreenEffectRegion>,
+    /// The effects changed since the frame on display was drawn.
+    effects_changed: bool,
+    /// Their programs and copy texture, while there are effects.
+    effect_pass: Option<screen_effects::EffectPass>,
+    /// Setting the effects up failed: not retried (the frames are shown
+    /// without them).
+    effects_failed: bool,
     // Drop order: the context goes before the window (`destroyContext`, then
     // `SDL_DestroyWindow`).
     _context: GLContext,
@@ -466,6 +480,10 @@ impl GlBackend {
             },
             last_swap: Swap::Unchanged,
             shown: false,
+            effects: Vec::new(),
+            effects_changed: false,
+            effect_pass: None,
+            effects_failed: false,
             _context: context,
             display,
         };
@@ -736,8 +754,45 @@ impl GlBackend {
         }
     }
 
+    /// Applies the screen effects to the frame in the back buffer
+    /// (`screen_effects`), setting their programs up on first use.
+    fn apply_screen_effects(&mut self) {
+        if self.effects.is_empty() || self.effects_failed {
+            return;
+        }
+        let g = self.display.geometry;
+        if self.effect_pass.is_none() {
+            // SAFETY: the context is current.
+            match unsafe { screen_effects::EffectPass::new(&self.gl, &g) } {
+                Ok(pass) => self.effect_pass = Some(pass),
+                Err(e) => {
+                    error!("GL: screen effects unavailable: {e}");
+                    self.effects_failed = true;
+                    self.cache = StateCache::default();
+                    return;
+                }
+            }
+        }
+        let Some(pass) = self.effect_pass.as_mut() else {
+            return;
+        };
+        // SAFETY: the context is current; the vertex buffer and the
+        // attribute pointers set up in `new` are bound.
+        unsafe {
+            pass.apply(&self.gl, &self.effects, &g);
+            let vp = to_gl_rect(viewport(&g), g.window_height);
+            self.gl.viewport(vp.x, vp.y, vp.w, vp.h);
+        }
+        // program, texture and scissor were changed behind the cache
+        self.cache = StateCache {
+            blend: self.cache.blend,
+            scissor: Some(None),
+            ..StateCache::default()
+        };
+    }
+
     /// Reads back the window's back buffer as bottom-up RGBA rows (tests).
-    #[cfg(all(test, feature = "sdl-bundled"))]
+    #[cfg(test)]
     fn read_pixels(&self) -> Vec<u8> {
         let g = self.display.geometry;
         let mut out = vec![0u8; (g.window_width * g.window_height * 4) as usize];
@@ -766,13 +821,15 @@ impl Backend for GlBackend {
     /// swapped. Every frame is a whole repaint, so the back buffer's stale
     /// contents (the frame before last, after a swap) never show.
     fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
-        if !force && self.shown && list == prev {
+        if !force && self.shown && !self.effects_changed && list == prev {
             // textures dropped meanwhile are still deleted
             self.collect_garbage();
             self.last_swap = Swap::Unchanged;
             return;
         }
         self.draw(list);
+        self.apply_screen_effects();
+        self.effects_changed = false;
         self.display.window.gl_swap_window();
         self.shown = true;
         self.last_swap = self.swap;
@@ -786,6 +843,56 @@ impl Backend for GlBackend {
 
     fn last_swap(&self) -> Swap {
         self.last_swap
+    }
+
+    fn set_screen_effects(&mut self, effects: &[ScreenEffectRegion]) {
+        if effects == self.effects.as_slice() {
+            return;
+        }
+        self.effects.clear();
+        self.effects.extend_from_slice(effects);
+        self.effects_changed = true;
+        if effects.is_empty() {
+            self.effects = Vec::new();
+            if let Some(pass) = self.effect_pass.take() {
+                // SAFETY: the context is current; the objects are ours.
+                unsafe { pass.delete(&self.gl) };
+                self.cache = StateCache::default();
+            }
+        }
+    }
+
+    /// Draws the frame on display (`shown`) again into the back buffer,
+    /// without its screen effects (the software renderer's frame is clean
+    /// of them too), and reads the screen area back. The back buffer is
+    /// never shown as is: the next frame is either skipped (nothing
+    /// swapped) or drawn whole.
+    fn capture_shown(&mut self, shown: &DisplayList, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
+        let g = self.display.geometry;
+        if !(0..=3).contains(&g.screen_rotate) {
+            return false;
+        }
+        self.draw(shown);
+        let vp = viewport(&g);
+        let gl_vp = to_gl_rect(vp, g.window_height);
+        let mut rgba = vec![0u8; (vp.w.max(0) * vp.h.max(0) * 4) as usize];
+        // SAFETY: the context is current; `rgba` fits the requested area
+        // (PACK_ALIGNMENT is 1).
+        unsafe {
+            self.gl.read_pixels(
+                gl_vp.x,
+                gl_vp.y,
+                gl_vp.w,
+                gl_vp.h,
+                glow::RGBA,
+                glow::UNSIGNED_BYTE,
+                glow::PixelPackData::Slice(Some(&mut rgba)),
+            );
+        }
+        let frame = screen_effects::readback_to_screen(&rgba, vp, &g);
+        drop(rgba);
+        f(&frame, g.screen_width, g.screen_height);
+        true
     }
 }
 
@@ -808,6 +915,9 @@ impl Drop for GlBackend {
         // SAFETY: this backend's context was made current above (it is
         // dropped after this).
         unsafe {
+            if let Some(pass) = self.effect_pass.take() {
+                pass.delete(&self.gl);
+            }
             for p in self.programs {
                 self.gl.delete_program(p);
             }

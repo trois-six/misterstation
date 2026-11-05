@@ -847,6 +847,15 @@ pub trait Backend {
     fn capture_frame(&mut self, _f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
         false
     }
+
+    /// [`capture_frame`](Self::capture_frame), given `shown`: the display
+    /// list on display (the last one handed to
+    /// [`render_list`](Self::render_list)), for backends that draw it again
+    /// to read it back (the GPU backends). The default reads the display.
+    fn capture_shown(&mut self, shown: &DisplayList, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
+        let _ = shown;
+        self.capture_frame(f)
+    }
 }
 
 /// The state ES keeps in `namespace Renderer` statics.
@@ -1280,8 +1289,12 @@ pub fn capture_frame(f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
     let Some(mut backend) = backend else {
         return false;
     };
-    let done = backend.capture_frame(f);
-    with(|s| s.backend = Some(backend));
+    let shown = with(|s| std::mem::take(&mut s.prev));
+    let done = backend.capture_shown(&shown, f);
+    with(|s| {
+        s.backend = Some(backend);
+        s.prev = shown;
+    });
     done
 }
 
