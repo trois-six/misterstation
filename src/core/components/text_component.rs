@@ -19,7 +19,8 @@ use super::theme_ext::{self, PropValue, ThemeExt, Themed};
 use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
 };
-use crate::core::math::{Transform, Vec2, Vec3};
+use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3, Vec4};
+use crate::core::power_saver;
 use crate::core::renderer::{self, TextureRef, Vertex, effects, software};
 use crate::core::resources::font::{
     Alignment, DEFAULT_LINE_SPACING, FONT_PATH_REGULAR, Font, TextCache, font_size_medium,
@@ -74,6 +75,52 @@ pub enum MultiLine {
     Single,
 }
 
+/// `AutoScrollType`: the marquee of a text too large for its box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AutoScroll {
+    #[default]
+    None,
+    /// One line scrolling to the left, then wrapping around.
+    Horizontal,
+    /// Wrapped lines scrolling up, then starting over.
+    Vertical,
+}
+
+impl AutoScroll {
+    /// The theme value (`horizontal`, `vertical`, anything else: none).
+    pub fn parse(value: &str) -> Self {
+        match value {
+            "horizontal" => Self::Horizontal,
+            "vertical" => Self::Vertical,
+            _ => Self::None,
+        }
+    }
+}
+
+/// `AUTO_SCROLL_DELAY`: ms to wait before we start to scroll.
+const AUTO_SCROLL_DELAY: i32 = 6000;
+/// `AUTO_SCROLL_SPEED`: ms between scrolls (vertical: per pixel).
+const AUTO_SCROLL_SPEED: i32 = 150;
+/// `AUTO_SCROLL_RESET_DELAY`: how long a vertical marquee stays at its
+/// end before starting over.
+const AUTO_SCROLL_RESET_DELAY: i32 = 6000;
+
+/// The marquee state (`mMarqueeOffset`, `mMarqueeOffset2`,
+/// `mMarqueeTime`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Marquee {
+    offset: i32,
+    /// Horizontal: the offset of the copy drawn after the text when it
+    /// wraps around; vertical: the time spent at the end.
+    offset2: i32,
+    time: i32,
+    /// `!mShowing` (set by `onHide`).
+    hidden: bool,
+    /// The horizontal speed in pixels per second (`sizeText("A..Z") *
+    /// 0.247`), computed once per font.
+    speed: f32,
+}
+
 /// The text properties of the `batocera` dialect.
 struct TextBatocera {
     glow_color: u32,
@@ -84,6 +131,22 @@ struct TextBatocera {
     binding_defaults: bool,
     /// The baked glow layer (alpha texture) and its origin offset.
     glow: Option<(TextureRef, Vec2)>,
+    /// `extraTextColor` (`mBonusColor` once `mHasBonusColor`): the color
+    /// of the `(...)` and `[...]` segments.
+    extra_color: Option<u32>,
+    /// `reflexion`: the mirror's alpha next to the text (x) and at its far
+    /// end (y).
+    reflection: Vec2,
+    /// `reflexionOnFrame`: the mirror starts under the box, not the text.
+    reflect_on_frame: bool,
+    /// The text's coverage (alpha texture), its position in the cache's
+    /// coordinates and the bottom of its glyphs (`maxY`), drawn mirrored
+    /// with a vertical alpha gradient.
+    reflection_layer: Option<(TextureRef, Vec2, f32)>,
+    auto_scroll: AutoScroll,
+    auto_scroll_delay: i32,
+    auto_scroll_speed: i32,
+    marquee: Marquee,
 }
 
 impl Default for TextBatocera {
@@ -95,7 +158,40 @@ impl Default for TextBatocera {
             multi_line: MultiLine::Auto,
             binding_defaults: false,
             glow: None,
+            extra_color: None,
+            reflection: Vec2::ZERO,
+            reflect_on_frame: false,
+            reflection_layer: None,
+            auto_scroll: AutoScroll::None,
+            auto_scroll_delay: AUTO_SCROLL_DELAY,
+            auto_scroll_speed: AUTO_SCROLL_SPEED,
+            marquee: Marquee::default(),
         }
+    }
+}
+
+impl TextBatocera {
+    /// The marquee time a (re)started marquee waits from
+    /// (`-mAutoScrollDelay + mAutoScrollSpeed`, 0 without a marquee).
+    fn marquee_start_time(&self, has_text: bool) -> i32 {
+        if self.auto_scroll != AutoScroll::None && has_text {
+            -self.auto_scroll_delay + self.auto_scroll_speed
+        } else {
+            0
+        }
+    }
+
+    /// Restarts the marquee (`setText`, `onShow`, `setAutoScroll`).
+    fn restart_marquee(&mut self, has_text: bool) {
+        self.marquee.offset = 0;
+        self.marquee.offset2 = 0;
+        self.marquee.time = self.marquee_start_time(has_text);
+    }
+
+    /// The baked layers depend on the text cache.
+    fn drop_layers(&mut self) {
+        self.glow = None;
+        self.reflection_layer = None;
     }
 }
 
@@ -211,6 +307,12 @@ impl TextComponent {
 
     /// `setText`.
     pub fn set_text(&mut self, text: &str) {
+        if let Some(b) = &mut self.bato {
+            // Batocera: a new text restarts the marquee
+            if self.text != text {
+                b.restart_marquee(!text.is_empty());
+            }
+        }
         self.text = text.to_owned();
         self.on_text_changed();
     }
@@ -265,10 +367,20 @@ impl TextComponent {
 
         let mut allow_wrapping = self.base.size().y > f.get_height(self.line_spacing);
         let multi_line = self.bato.as_ref().map_or(MultiLine::Auto, |b| b.multi_line);
+        // Batocera: a horizontal marquee keeps one line (unless multiLine
+        // is forced), whole, aligned to its start when it overflows
+        let horizontal = multi_line != MultiLine::Multi
+            && self
+                .bato
+                .as_ref()
+                .is_some_and(|b| b.auto_scroll == AutoScroll::Horizontal);
         match multi_line {
             MultiLine::Auto => {}
             MultiLine::Multi => allow_wrapping = true,
             MultiLine::Single => allow_wrapping = false,
+        }
+        if horizontal {
+            allow_wrapping = false;
         }
         let mut text = self.calculate_extent(&f, allow_wrapping);
         let mut size = self.base.size();
@@ -276,11 +388,13 @@ impl TextComponent {
             // the padding shrinks the text box
             size.x -= ext.padding.x + ext.padding.z;
         }
-        let one_liner = match multi_line {
-            MultiLine::Auto => size.y > 0.0 && size.y <= f.get_height(self.line_spacing),
-            MultiLine::Multi => false,
-            MultiLine::Single => size.y > 0.0,
-        };
+        let one_liner = horizontal
+            || match multi_line {
+                MultiLine::Auto => size.y > 0.0 && size.y <= f.get_height(self.line_spacing),
+                MultiLine::Multi => false,
+                MultiLine::Single => size.y > 0.0,
+            };
+        let mut alignment = self.horizontal_alignment;
 
         if one_liner {
             let newline = text.find('\n');
@@ -289,7 +403,10 @@ impl TextComponent {
                 text.truncate(newline);
             }
             let mut text_size = f.size_text(&text, DEFAULT_LINE_SPACING);
-            let add_abbrev = newline.is_some() || text_size.x > size.x;
+            let add_abbrev = !horizontal && (newline.is_some() || text_size.x > size.x);
+            if horizontal && size.x > 0.0 && text_size.x > size.x + 1.0 {
+                alignment = Alignment::start();
+            }
 
             if add_abbrev {
                 // abbreviate text
@@ -304,25 +421,52 @@ impl TextComponent {
                 text.push_str(abbrev);
             }
         }
-        self.text_cache = Some(f.build_text_cache(
+        // ES quirk: the cache is built with the component opacity as
+        // alpha, not the alpha of mColor (setColor/setOpacity fix it).
+        let color = ((self.color >> 8) << 8) | u32::from(self.base.opacity);
+        let extra_color = self.bato.as_ref().and_then(|b| b.extra_color);
+        let mut cache = f.build_text_cache_ex(
             &text,
             Vec2::new(0.0, 0.0),
-            // ES quirk: the cache is built with the component opacity as
-            // alpha, not the alpha of mColor (setColor/setOpacity fix it).
-            ((self.color >> 8) << 8) | u32::from(self.base.opacity),
+            color,
             size.x,
-            self.horizontal_alignment,
+            alignment,
             self.line_spacing,
-        ));
-        if let Some(b) = &mut self.bato {
-            b.glow = None;
+            extra_color.is_some(),
+        );
+        if let Some(extra) = extra_color {
+            cache.set_colors(color, self.extra_color_now(extra));
         }
+        self.text_cache = Some(cache);
+        if let Some(b) = &mut self.bato {
+            b.drop_layers();
+            b.marquee.speed = 0.0;
+        }
+    }
+
+    /// `extraTextColor` faded with the component.
+    ///
+    /// Batocera bug fixed: Batocera draws the `(...)` and `[...]` segments
+    /// in `extraTextColor` without the component opacity, so they stayed
+    /// opaque while the rest of the text faded; they fade with it here.
+    fn extra_color_now(&self, extra: u32) -> u32 {
+        let alpha = (f32::from(self.base.opacity) / 255.0 * (extra & 0xFF) as f32) as u32;
+        (extra & 0xFFFFFF00) | alpha
     }
 
     /// `onColorChanged`.
     fn on_color_changed(&mut self) {
+        let extra = self
+            .bato
+            .as_ref()
+            .and_then(|b| b.extra_color)
+            .map(|e| self.extra_color_now(e));
         if let Some(cache) = &mut self.text_cache {
-            cache.set_color(self.color);
+            match extra {
+                // Batocera's `setColors`
+                Some(extra) => cache.set_colors(self.color, extra),
+                None => cache.set_color(self.color),
+            }
         }
     }
 
@@ -396,13 +540,12 @@ impl GuiComponent for TextComponent {
         let bgo = (f32::from(opacity) / 255.0 * f32::from(self.bg_color_opacity)) as u8;
         self.bg_color = (self.bg_color & 0xFFFFFF00) | u32::from(bgo);
 
+        // GuiComponent::setOpacity (first: the extra color follows it)
+        self.base.opacity = opacity;
         self.on_color_changed();
         if let Some(b) = &mut self.bato {
             b.glow = None;
         }
-
-        // GuiComponent::setOpacity
-        self.base.opacity = opacity;
         for c in &self.base.children {
             c.borrow_mut().set_opacity(opacity);
         }
@@ -525,11 +668,19 @@ impl GuiComponent for TextComponent {
                 theme_ext::update_children(ext, delta_time);
             }
         }
+        if self.bato.is_some() {
+            self.update_marquee(delta_time);
+        }
     }
 
     fn on_show(&mut self) {
         for c in &self.base.children {
             c.borrow_mut().on_show();
+        }
+        let has_text = !self.text.is_empty();
+        if let Some(b) = &mut self.bato {
+            b.marquee.hidden = false;
+            b.restart_marquee(has_text);
         }
         if self.ext.is_some() {
             theme_ext::on_show(self);
@@ -539,6 +690,9 @@ impl GuiComponent for TextComponent {
     fn on_hide(&mut self) {
         for c in &self.base.children {
             c.borrow_mut().on_hide();
+        }
+        if let Some(b) = &mut self.bato {
+            b.marquee.hidden = true;
         }
         if self.ext.is_some() {
             theme_ext::on_hide(self);
@@ -591,7 +745,12 @@ impl TextComponent {
     pub fn apply_batocera_element(&mut self, elem: &ThemeElement, properties: u32) {
         use theme_flags::*;
         let b = self.bato.get_or_insert_with(Default::default);
+        let mut auto_scroll = None;
         if properties & COLOR != 0 {
+            // `setBonusTextColor`: kept when the element has none
+            if elem.has("extraTextColor") {
+                b.extra_color = Some(elem.get_uint("extraTextColor"));
+            }
             b.glow_color = if elem.has("glowColor") {
                 elem.get_uint("glowColor")
             } else {
@@ -603,6 +762,31 @@ impl TextComponent {
             if elem.has("glowOffset") {
                 b.glow_offset = elem.get_vec2("glowOffset");
             }
+            b.reflection = if elem.has("reflexion") {
+                elem.get_vec2("reflexion")
+            } else {
+                Vec2::ZERO
+            };
+            b.reflect_on_frame = elem.has("reflexionOnFrame") && elem.get_bool("reflexionOnFrame");
+            // Batocera's `Math::clamp(value, min, max)` keeps only the
+            // lower bound
+            if elem.has("autoScrollDelay") {
+                b.auto_scroll_delay = (elem.get_float("autoScrollDelay") as i32).max(0);
+            }
+            if elem.has("autoScrollSpeed") {
+                b.auto_scroll_speed = (elem.get_float("autoScrollSpeed") as i32).max(10);
+            }
+            auto_scroll = Some(if elem.has("singleLineScroll") {
+                if elem.get_bool("singleLineScroll") {
+                    AutoScroll::Horizontal
+                } else {
+                    AutoScroll::None
+                }
+            } else if elem.has("autoScroll") {
+                AutoScroll::parse(elem.get_string("autoScroll"))
+            } else {
+                AutoScroll::None
+            });
         }
         if elem.has("emptyTextDefaults") {
             b.binding_defaults = elem.get_bool("emptyTextDefaults");
@@ -614,13 +798,16 @@ impl TextComponent {
                 _ => MultiLine::Auto,
             };
         }
-        b.glow = None;
+        b.drop_layers();
         if properties & ALIGNMENT != 0 && elem.has("verticalAlignment") {
             self.vertical_alignment = match elem.get_string("verticalAlignment") {
                 "top" => Alignment::Top,
                 "bottom" => Alignment::Bottom,
                 _ => Alignment::Center,
             };
+        }
+        if let Some(auto_scroll) = auto_scroll {
+            self.set_auto_scroll(auto_scroll);
         }
         self.on_text_changed();
     }
@@ -655,6 +842,101 @@ impl TextComponent {
         self.on_text_changed();
     }
 
+    /// `setBonusTextColor`: the color of the `(...)` and `[...]` segments.
+    pub fn set_extra_text_color(&mut self, color: u32) {
+        let b = self.bato.get_or_insert_with(Default::default);
+        if b.extra_color == Some(color) {
+            return;
+        }
+        let rebuild = b.extra_color.is_none();
+        b.extra_color = Some(color);
+        if rebuild {
+            // the glyphs of the segments are marked when the cache is built
+            self.on_text_changed();
+        } else {
+            self.on_color_changed();
+        }
+    }
+
+    /// `reflexion` and `reflexionOnFrame`.
+    pub fn set_reflection(&mut self, reflection: Vec2, on_frame: bool) {
+        let b = self.bato.get_or_insert_with(Default::default);
+        b.reflection = reflection;
+        b.reflect_on_frame = on_frame;
+    }
+
+    /// `getAutoScroll`.
+    pub fn auto_scroll(&self) -> AutoScroll {
+        self.bato
+            .as_ref()
+            .map_or(AutoScroll::None, |b| b.auto_scroll)
+    }
+
+    /// `setAutoScroll`: restarts the marquee and lays the text out again.
+    pub fn set_auto_scroll(&mut self, value: AutoScroll) {
+        let has_text = !self.text.is_empty();
+        let b = self.bato.get_or_insert_with(Default::default);
+        if b.auto_scroll == value {
+            return;
+        }
+        b.auto_scroll = value;
+        b.marquee.time = b.marquee_start_time(has_text);
+        // Batocera quirk: `onSizeChanged`, which freezes an automatic size
+        // at the current one
+        self.on_size_changed();
+    }
+
+    /// `autoScrollDelay` and `autoScrollSpeed` (ms; at least 0 and 10).
+    pub fn set_auto_scroll_timing(&mut self, delay: i32, speed: i32) {
+        let b = self.bato.get_or_insert_with(Default::default);
+        b.auto_scroll_delay = delay.max(0);
+        b.auto_scroll_speed = speed.max(10);
+    }
+
+    /// The marquee offsets (`mMarqueeOffset`, `mMarqueeOffset2`).
+    pub fn marquee_offsets(&self) -> (i32, i32) {
+        self.bato
+            .as_ref()
+            .map_or((0, 0), |b| (b.marquee.offset, b.marquee.offset2))
+    }
+
+    /// The text's coverage, drawn once in white offscreen with `pad`
+    /// pixels around its glyphs: the alpha bytes, their size and the
+    /// position of the first byte in the cache's coordinates. `None`
+    /// without glyphs or for a layer larger than 4096 pixels.
+    fn coverage(&mut self, pad: i32) -> Option<(Vec<u8>, i32, i32, Vec2)> {
+        let font = self.font.clone()?;
+        let cache = self.text_cache.as_mut()?;
+        // the glyphs' bounds: aligned texts start inside their box
+        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+        for v in cache.vertex_lists().flatten() {
+            x0 = x0.min(v.pos.x);
+            y0 = y0.min(v.pos.y);
+            x1 = x1.max(v.pos.x);
+            y1 = y1.max(v.pos.y);
+        }
+        if x0 >= x1 || y0 >= y1 {
+            return None;
+        }
+        let (x0, y0) = (x0.floor(), y0.floor());
+        let w = (x1.ceil() - x0) as i32 + 2 * pad;
+        let h = (y1.ceil() - y0) as i32 + 2 * pad;
+        if w <= 0 || h <= 0 || w > 4096 || h > 4096 {
+            return None;
+        }
+        cache.set_color(0xFFFFFFFF);
+        let cmds = renderer::record_offscreen(|| {
+            let mut t = Transform::IDENTITY;
+            t.translate(Vec3::new(pad as f32 - x0, pad as f32 - y0, 0.0));
+            renderer::set_matrix(&t);
+            font.render_text_cache(Some(cache));
+        });
+        self.on_color_changed();
+        let frame = software::rasterize(&cmds, w, h);
+        let coverage = frame.iter().map(|p| ((p >> 16) & 0xFF) as u8).collect();
+        Some((coverage, w, h, Vec2::new(x0 - pad as f32, y0 - pad as f32)))
+    }
+
     /// The baked glow layer of the current text cache (computed once:
     /// Batocera redraws the text 8 x glowSize times per frame).
     fn glow_layer(&mut self) -> Option<(TextureRef, Vec2)> {
@@ -666,8 +948,6 @@ impl TextComponent {
             return Some(glow.clone());
         }
         let (glow_color, glow_size, glow_offset) = (b.glow_color, b.glow_size, b.glow_offset);
-        let font = self.font.clone()?;
-        let cache = self.text_cache.as_mut()?;
         let opacity = f32::from(self.base.opacity) / 255.0;
         let cross = glow_size == 1 && glow_offset == Vec2::ZERO;
         let alpha = if cross {
@@ -677,35 +957,98 @@ impl TextComponent {
         };
         let alpha = (alpha as f32 * opacity) as u8;
         let g = if cross { 1 } else { glow_size };
-        let size = cache.metrics.size;
-        let (w, h) = (size.x.ceil() as i32 + 4 * g, size.y.ceil() as i32 + 4 * g);
-        if w <= 0 || h <= 0 || w > 4096 || h > 4096 {
-            return None;
-        }
-        // the text's coverage, drawn once in white offscreen
-        cache.set_color(0xFFFFFFFF);
-        let cmds = renderer::record_offscreen(|| {
-            let mut t = Transform::IDENTITY;
-            t.translate(Vec3::new((2 * g) as f32, (2 * g) as f32, 0.0));
-            renderer::set_matrix(&t);
-            font.render_text_cache(Some(cache));
-        });
-        cache.set_color(self.color);
-        let frame = software::rasterize(&cmds, w, h);
-        let coverage: Vec<u8> = frame.iter().map(|p| ((p >> 16) & 0xFF) as u8).collect();
+        let (coverage, w, h, origin) = self.coverage(2 * g)?;
         let layer = effects::glow_alpha(&coverage, w as usize, h as usize, g, alpha, cross);
         let texture = effects::alpha_texture_of(w as usize, h as usize, layer);
-        let origin = Vec2::new((-2 * g) as f32, (-2 * g) as f32) + glow_offset;
-        let glow = (texture, origin);
+        let glow = (texture, origin + glow_offset);
         if let Some(b) = &mut self.bato {
             b.glow = Some(glow.clone());
         }
         Some(glow)
     }
 
+    /// The text's coverage for the reflection and the bottom of its glyphs
+    /// (`maxY` of Batocera's `renderGradientTextCache`), baked once per
+    /// text: Batocera redraws the glyphs with gradient colors every frame.
+    fn reflection_layer(&mut self) -> Option<(TextureRef, Vec2, f32)> {
+        let b = self.bato.as_ref()?;
+        if b.reflection == Vec2::ZERO {
+            return None;
+        }
+        if let Some(layer) = &b.reflection_layer {
+            return Some(layer.clone());
+        }
+        let (coverage, w, h, origin) = self.coverage(0)?;
+        let max_y = origin.y + h as f32;
+        let texture = effects::alpha_texture_of(w as usize, h as usize, coverage);
+        if let Some(b) = &mut self.bato {
+            b.reflection_layer = Some((texture.clone(), origin, max_y));
+        }
+        Some((texture, origin, max_y))
+    }
+
+    /// `TextComponent::update`'s marquee: advances it and asks the main
+    /// loop for the frame of its next change (`power_saver::wake_in`), so
+    /// a scrolling text keeps moving on an idle screen.
+    fn update_marquee(&mut self, delta_time: i32) {
+        let Some(b) = self.bato.as_deref_mut() else {
+            return;
+        };
+        let size = self.base.size();
+        let padding = self.ext.as_ref().map_or(Vec4::ZERO, |e| e.padding);
+        let next = match (b.auto_scroll, &self.text_cache, &self.font) {
+            _ if b.marquee.hidden => None,
+            (AutoScroll::Horizontal, Some(cache), Some(font))
+                if b.multi_line != MultiLine::Multi && size.x > 0.0 =>
+            {
+                if b.marquee.speed == 0.0 {
+                    // pixels per second ( based on nes-mini font at 1920x1080 to produce a speed of 200 )
+                    b.marquee.speed = font
+                        .size_text("ABCDEFGHIJKLMNOPQRSTUVWXYZ", DEFAULT_LINE_SPACING)
+                        .x
+                        * 0.247;
+                }
+                let limit = size.x - padding.x - padding.z;
+                Some(marquee_horizontal(
+                    &mut b.marquee,
+                    delta_time,
+                    cache.metrics.size.x,
+                    limit,
+                ))
+            }
+            (AutoScroll::Vertical, Some(cache), Some(_)) if size.y > 0.0 => {
+                // Batocera bug fixed: Batocera subtracts the top padding
+                // twice (`mPadding.y() - mPadding.y()`)
+                let limit = (size.y - padding.y - padding.w) as i32;
+                Some(marquee_vertical(
+                    &mut b.marquee,
+                    delta_time,
+                    cache.metrics.size.y as i32,
+                    limit,
+                    b.auto_scroll_speed,
+                    b.auto_scroll_delay,
+                ))
+            }
+            _ => None,
+        };
+        match next {
+            Some(Some(ms)) => power_saver::wake_in(ms),
+            Some(None) => {}
+            None => {
+                let hidden = b.marquee.hidden;
+                let speed = b.marquee.speed;
+                b.marquee = Marquee {
+                    hidden,
+                    speed,
+                    ..Marquee::default()
+                };
+            }
+        }
+    }
+
     /// `TextComponent::render` of the `batocera` dialect: Batocera's
-    /// transform additions, `clipRect`, padding, the baked glow and themed
-    /// children.
+    /// transform additions, `clipRect`, padding, the baked glow, the
+    /// marquee, the reflection and themed children.
     fn render_batocera(&mut self, parent_trans: &Transform) {
         let size = self.base.size();
         let ext = self.ext.as_ref().expect("batocera");
@@ -713,15 +1056,37 @@ impl TextComponent {
         let pre = ext.pre_transform(parent_trans, size, self.base.scale);
         let mut trans = pre * self.get_transform();
         let clipped = self.ext.as_ref().is_some_and(|e| e.begin_clip());
+        let (auto_scroll, marquee) = self
+            .bato
+            .as_ref()
+            .map_or((AutoScroll::None, Marquee::default()), |b| {
+                (b.auto_scroll, b.marquee)
+            });
 
         if self.render_background {
             renderer::set_matrix(&trans);
             renderer::draw_rect(0.0, 0.0, size.x, size.y, self.bg_color, self.bg_color);
         }
 
+        // a scrolling text is clipped to its box (unless rotated)
+        let marquee_clip =
+            auto_scroll != AutoScroll::None && self.base.rotation == 0.0 && trans.m[1] == 0.0;
+        if marquee_clip {
+            let top_left = trans * Vec3::new(0.0, 0.0, 0.0);
+            let dim = trans * Vec3::new(size.x, size.y, 0.0) - top_left;
+            renderer::push_clip_rect(
+                Vec2i::new(top_left.x as i32, top_left.y as i32),
+                Vec2i::new(
+                    (math::round(dim.x) as i32).max(1),
+                    (math::round(dim.y) as i32).max(1),
+                ),
+            );
+        }
+
         let children_trans = trans;
         if self.text_cache.is_some() {
             let glow = self.glow_layer();
+            let reflection = self.reflection_layer();
             let cache = self.text_cache.as_ref().expect("checked");
             let text_size = cache.metrics.size;
             let box_h = self.get_size().y - padding.y - padding.w;
@@ -730,37 +1095,225 @@ impl TextComponent {
                 Alignment::Bottom => box_h - text_size.y,
                 _ => (box_h - text_size.y) / 2.0,
             };
-            trans.translate(Vec3::new(padding.x, padding.y + y_off, 0.0));
+            let off = Vec3::new(padding.x, padding.y + y_off, 0.0);
+            let draw_trans = trans;
+            let shift = match auto_scroll {
+                AutoScroll::Vertical => Vec3::new(0.0, marquee.offset as f32, 0.0),
+                _ => Vec3::new(marquee.offset as f32, 0.0, 0.0),
+            };
+            trans.translate(off - shift);
+            self.draw_text_at(&trans, glow.as_ref());
 
-            if let (Some((texture, origin)), Some(b)) = (glow, &self.bato) {
-                let mut glow_trans = trans;
-                glow_trans.translate(Vec3::new(origin.x, origin.y, 0.0));
-                renderer::set_matrix(&glow_trans);
-                renderer::bind_texture(Some(&texture));
-                let (w, h) = (texture.width() as f32, texture.height() as f32);
-                let col = (b.glow_color & 0xFFFFFF00) | 0xFF;
-                let v = [
-                    Vertex::new(Vec2::new(0.0, 0.0), Vec2::new(0.0, 0.0), col),
-                    Vertex::new(Vec2::new(0.0, h), Vec2::new(0.0, 1.0), col),
-                    Vertex::new(Vec2::new(w, 0.0), Vec2::new(1.0, 0.0), col),
-                    Vertex::new(Vec2::new(w, h), Vec2::new(1.0, 1.0), col),
-                ];
-                renderer::draw_triangle_strips(&v);
+            // render currently selected item text again if
+            // marquee is scrolled far enough for it to repeat
+            if marquee.offset2 != 0 && auto_scroll == AutoScroll::Horizontal {
+                let mut again = draw_trans;
+                again.translate(off - Vec3::new(marquee.offset2 as f32, 0.0, 0.0));
+                self.draw_text_at(&again, glow.as_ref());
             }
 
-            renderer::set_matrix(&trans);
-            if let Some(font) = &self.font {
-                font.render_text_cache(self.text_cache.as_ref());
+            if let (Some((texture, origin, max_y)), Some(b)) = (reflection, &self.bato) {
+                let mut mirror = trans;
+                mirror.translate(Vec3::new(-off.x, -off.y, 0.0));
+                mirror.m[5] = -mirror.m[5];
+                mirror.m[13] += off.y
+                    + text_size.y
+                    + if b.reflect_on_frame {
+                        size.y
+                    } else {
+                        text_size.y
+                    };
+                draw_reflection(
+                    &mirror,
+                    &texture,
+                    origin,
+                    max_y,
+                    self.color,
+                    self.base.opacity,
+                    b.reflection,
+                );
             }
         }
 
         if let Some(ext) = &self.ext {
             theme_ext::render_children(ext, &children_trans, size);
         }
+        if marquee_clip {
+            renderer::pop_clip_rect();
+        }
         if clipped {
             renderer::pop_clip_rect();
         }
     }
+
+    /// Draws the glow layer and the text with `trans` as the text's origin.
+    fn draw_text_at(&self, trans: &Transform, glow: Option<&(TextureRef, Vec2)>) {
+        if let (Some((texture, origin)), Some(b)) = (glow, &self.bato) {
+            let mut glow_trans = *trans;
+            glow_trans.translate(Vec3::new(origin.x, origin.y, 0.0));
+            renderer::set_matrix(&glow_trans);
+            renderer::bind_texture(Some(texture));
+            let (w, h) = (texture.width() as f32, texture.height() as f32);
+            let col = (b.glow_color & 0xFFFFFF00) | 0xFF;
+            let v = [
+                Vertex::new(Vec2::new(0.0, 0.0), Vec2::new(0.0, 0.0), col),
+                Vertex::new(Vec2::new(0.0, h), Vec2::new(0.0, 1.0), col),
+                Vertex::new(Vec2::new(w, 0.0), Vec2::new(1.0, 0.0), col),
+                Vertex::new(Vec2::new(w, h), Vec2::new(1.0, 1.0), col),
+            ];
+            renderer::draw_triangle_strips(&v);
+        }
+
+        renderer::set_matrix(trans);
+        if let Some(font) = &self.font {
+            font.render_text_cache(self.text_cache.as_ref());
+        }
+    }
+}
+
+/// Batocera's horizontal marquee step (`TextComponent::update` with
+/// `HORIZONTAL`): after a 1 s wait, the line scrolls by its length plus a
+/// gap of 1.5 s of scrolling, its copy following it, then starts over.
+/// Returns the ms until the offsets change again, `None` while the text
+/// fits.
+fn marquee_horizontal(
+    m: &mut Marquee,
+    delta_time: i32,
+    text_length: f32,
+    limit: f32,
+) -> Option<i32> {
+    // always reset the marquee offsets
+    m.offset = 0;
+    m.offset2 = 0;
+
+    // if we're not scrolling and this object's text goes outside our size, marquee it!
+    if text_length <= limit || m.speed <= 0.0 {
+        return None;
+    }
+    // loop
+    let speed = m.speed;
+    let delay = 1000.0;
+    let scroll_length = text_length;
+    let return_length = speed * 1.5;
+    let scroll_time = (scroll_length * 1000.0) / speed;
+    let return_time = (return_length * 1000.0) / speed;
+    let max_time = ((delay + scroll_time + return_time) as i32).max(1);
+
+    m.time += delta_time;
+    while m.time > max_time {
+        m.time -= max_time;
+    }
+
+    m.offset = math::scroll::r#loop(
+        delay,
+        scroll_time + return_time,
+        m.time as f32,
+        scroll_length + return_length,
+    ) as i32;
+
+    if m.offset as f32 > scroll_length - (limit - return_length) {
+        m.offset2 = (m.offset as f32 - (scroll_length + return_length)) as i32;
+        if m.offset2 == 0 {
+            m.offset = 0;
+        }
+    }
+
+    let wait = if (m.time as f32) < delay {
+        delay as i32 - m.time
+    } else {
+        (1000.0 / speed) as i32
+    };
+    Some(wait.max(1))
+}
+
+/// Batocera's vertical marquee step (`TextComponent::update` with
+/// `VERTICAL`): after `delay` ms, the lines scroll up one pixel every
+/// `speed` ms; the end stays `AUTO_SCROLL_RESET_DELAY` ms, then the text
+/// starts over. Returns the ms until the offset changes again, `None`
+/// while the text fits.
+fn marquee_vertical(
+    m: &mut Marquee,
+    delta_time: i32,
+    text_length: i32,
+    limit: i32,
+    speed: i32,
+    delay: i32,
+) -> Option<i32> {
+    if text_length <= limit {
+        return None;
+    }
+    let speed = speed.max(1);
+    m.time += delta_time;
+
+    while m.time >= speed {
+        m.offset += 1;
+        m.time -= speed;
+    }
+
+    let mut wait = speed - m.time;
+    if m.offset + limit >= text_length {
+        m.offset = text_length - limit;
+        m.offset2 += delta_time;
+        if m.offset2 >= AUTO_SCROLL_RESET_DELAY {
+            m.offset = 0;
+            m.offset2 = 0;
+            m.time = -delay + speed;
+            wait = speed - m.time;
+        } else {
+            wait = AUTO_SCROLL_RESET_DELAY - m.offset2;
+        }
+    }
+    Some(wait.max(1))
+}
+
+/// Batocera's reflection of a text: the glyphs mirrored under it, their
+/// alpha going from `reflection.x` next to the text to `reflection.y` at
+/// the far end (the alpha of the text color, and the component opacity
+/// once more at the far end, as Batocera computes them). `texture` is the
+/// text's coverage at `origin`, `max_y` the bottom of its glyphs.
+fn draw_reflection(
+    mirror: &Transform,
+    texture: &TextureRef,
+    origin: Vec2,
+    max_y: f32,
+    color: u32,
+    opacity: u8,
+    reflection: Vec2,
+) {
+    let base_opacity = f32::from(opacity) / 255.0;
+    let mut alpha = (color & 0xFF) as f32 / 255.0;
+    let alpha2 = base_opacity * alpha * reflection.y;
+    alpha *= reflection.x;
+    // `renderGradientTextCache(colorB, colorT)`: the top of the glyphs
+    // (y = 0) in the far color, their bottom (`maxY`) in the near one
+    let at = |y: f32| {
+        let t = if max_y == 0.0 {
+            1.0
+        } else {
+            (y / max_y).clamp(0.0, 1.0)
+        };
+        let a = alpha2 * (1.0 - t) + alpha * t;
+        (color & 0xFFFFFF00) | (255.0 * a.clamp(0.0, 1.0)) as u32
+    };
+    let (w, h) = (texture.width() as f32, texture.height() as f32);
+    let (top, bottom) = (at(origin.y), at(origin.y + h));
+    let v = [
+        Vertex::new(Vec2::new(origin.x, origin.y), Vec2::new(0.0, 0.0), top),
+        Vertex::new(
+            Vec2::new(origin.x, origin.y + h),
+            Vec2::new(0.0, 1.0),
+            bottom,
+        ),
+        Vertex::new(Vec2::new(origin.x + w, origin.y), Vec2::new(1.0, 0.0), top),
+        Vertex::new(
+            Vec2::new(origin.x + w, origin.y + h),
+            Vec2::new(1.0, 1.0),
+            bottom,
+        ),
+    ];
+    renderer::set_matrix(mirror);
+    renderer::bind_texture(Some(texture));
+    renderer::draw_triangle_strips(&v);
 }
 
 impl Themed for TextComponent {
@@ -812,6 +1365,7 @@ pub fn text_get_property(t: &TextComponent, name: &str) -> Option<PropValue> {
         "glowColor" => PropValue::Color(b.map_or(0, |b| b.glow_color)),
         "glowSize" => PropValue::Float(b.map_or(2.0, |b| b.glow_size as f32)),
         "glowOffset" => PropValue::Pair(b.map_or(Vec2::ZERO, |b| b.glow_offset)),
+        "reflexion" => PropValue::Pair(b.map_or(Vec2::ZERO, |b| b.reflection)),
         "lineSpacing" => PropValue::Float(t.line_spacing),
         "text" | "value" => PropValue::Str(t.text.clone()),
         "fontPath" => PropValue::Str(
@@ -827,6 +1381,21 @@ pub fn text_get_property(t: &TextComponent, name: &str) -> Option<PropValue> {
             }
             .to_owned(),
         ),
+        "autoScroll" => PropValue::Str(
+            match t.auto_scroll() {
+                AutoScroll::Horizontal => "horizontal",
+                AutoScroll::Vertical => "vertical",
+                AutoScroll::None => "",
+            }
+            .to_owned(),
+        ),
+        "autoScrollDelay" => {
+            PropValue::Float(b.map_or(AUTO_SCROLL_DELAY, |b| b.auto_scroll_delay) as f32)
+        }
+        "autoScrollSpeed" => {
+            PropValue::Float(b.map_or(AUTO_SCROLL_SPEED, |b| b.auto_scroll_speed) as f32)
+        }
+        "singleLineScroll" => PropValue::Bool(t.auto_scroll() == AutoScroll::Horizontal),
         _ => return theme_ext::get_shared_property(t, name),
     })
 }
@@ -867,6 +1436,27 @@ pub fn text_set_property(t: &mut TextComponent, name: &str, value: &PropValue) -
             b.glow_offset = *v;
             b.glow = None;
         }
+        ("reflexion", PropValue::Pair(v)) => {
+            let on_frame = t.bato.as_ref().is_some_and(|b| b.reflect_on_frame);
+            t.set_reflection(*v, on_frame);
+        }
+        ("autoScroll", PropValue::Str(s)) => t.set_auto_scroll(AutoScroll::parse(s)),
+        ("singleLineScroll", PropValue::Bool(on)) => t.set_auto_scroll(if *on {
+            AutoScroll::Horizontal
+        } else {
+            AutoScroll::None
+        }),
+        // Batocera takes them as given (no lower bound)
+        ("autoScrollDelay", PropValue::Float(f)) => {
+            t.bato
+                .get_or_insert_with(Default::default)
+                .auto_scroll_delay = *f as i32;
+        }
+        ("autoScrollSpeed", PropValue::Float(f)) => {
+            t.bato
+                .get_or_insert_with(Default::default)
+                .auto_scroll_speed = *f as i32;
+        }
         ("lineSpacing", PropValue::Float(f)) => t.set_line_spacing(*f),
         ("text", PropValue::Str(s)) => {
             if t.text != *s {
@@ -897,7 +1487,7 @@ pub fn register_theme_extra() {
 mod tests {
     use super::*;
     use crate::core::components::test_util::{self, Recorder};
-    use crate::core::renderer::Vertex;
+    use crate::core::renderer::{TextureType, Vertex};
 
     fn font() -> Rc<Font> {
         Font::get(32, FONT_PATH_REGULAR)
@@ -1100,5 +1690,208 @@ mod tests {
         assert_eq!(t.get_value(), "from provider");
         t.set_text("again ignored");
         assert_eq!(t.get_value(), "from provider");
+    }
+
+    /// A text extra of a `batocera` theme (`body`: its properties).
+    fn bato_text(body: &str) -> ComponentRef {
+        test_util::screen();
+        crate::core::components::register_theme_extras();
+        let theme = test_util::theme_batocera(&format!(
+            r#"<view name="detailed"><text name="t" extra="true">{body}</text></view>"#
+        ));
+        ThemeData::make_extras(&theme, "detailed").remove(0)
+    }
+
+    fn with_text<R>(c: &ComponentRef, f: impl FnOnce(&mut TextComponent) -> R) -> R {
+        let mut c = c.borrow_mut();
+        f(c.as_any_mut()
+            .downcast_mut::<TextComponent>()
+            .expect("text"))
+    }
+
+    #[test]
+    fn horizontal_marquee_waits_scrolls_and_wraps_around() {
+        let mut m = Marquee {
+            speed: 100.0,
+            ..Marquee::default()
+        };
+        // text 300 px in a 200 px box: 1 s wait, then 100 px/s
+        assert_eq!(marquee_horizontal(&mut m, 500, 300.0, 200.0), Some(500));
+        assert_eq!((m.offset, m.offset2), (0, 0));
+        assert_eq!(marquee_horizontal(&mut m, 1000, 300.0, 200.0), Some(10));
+        assert_eq!(m.offset, 50);
+        // past `scrollLength - (limit - returnLength)` = 250, the copy
+        // follows `scrollLength + returnLength` = 450 px behind
+        marquee_horizontal(&mut m, 2100, 300.0, 200.0);
+        assert_eq!(m.offset, 260);
+        assert_eq!(m.offset2, 260 - 450);
+        // the loop lasts 1 s + 4.5 s, then starts over
+        marquee_horizontal(&mut m, 2000, 300.0, 200.0);
+        assert_eq!(m.time, 100);
+        assert_eq!(m.offset, 0);
+        // a text that fits does not move
+        let mut fits = Marquee {
+            speed: 100.0,
+            ..Marquee::default()
+        };
+        assert_eq!(marquee_horizontal(&mut fits, 5000, 150.0, 200.0), None);
+        assert_eq!(fits.offset, 0);
+    }
+
+    #[test]
+    fn vertical_marquee_scrolls_pauses_and_restarts() {
+        let mut m = Marquee {
+            time: -1000 + 100,
+            ..Marquee::default()
+        };
+        // 1 px every 100 ms after the 1 s delay; 50 px to scroll
+        assert_eq!(
+            marquee_vertical(&mut m, 500, 150, 100, 100, 1000),
+            Some(500)
+        );
+        assert_eq!(m.offset, 0);
+        marquee_vertical(&mut m, 650, 150, 100, 100, 1000);
+        assert_eq!(m.offset, 2);
+        // the end is held 6 s
+        assert_eq!(
+            marquee_vertical(&mut m, 4800, 150, 100, 100, 1000),
+            Some(1200)
+        );
+        assert_eq!((m.offset, m.offset2), (50, 4800));
+        let mut m = Marquee {
+            offset: 50,
+            offset2: 5_000,
+            ..Marquee::default()
+        };
+        assert_eq!(
+            marquee_vertical(&mut m, 500, 150, 100, 100, 1000),
+            Some(500)
+        );
+        marquee_vertical(&mut m, 600, 150, 100, 100, 1000);
+        // then starts over after the delay
+        assert_eq!((m.offset, m.offset2, m.time), (0, 0, -900));
+        assert_eq!(marquee_vertical(&mut m, 0, 100, 100, 100, 1000), None);
+    }
+
+    #[test]
+    fn single_line_scroll_keeps_the_whole_line_and_scrolls_it_clipped() {
+        let _lock = crate::core::test_lock::lock();
+        let rec = Recorder::install(1280, 720);
+        let long = "A title much longer than its box, scrolling as a marquee";
+        let c = bato_text(&format!(
+            "<pos>0.1 0.1</pos><size>0.1 0.05</size><text>{long}</text>\
+             <singleLineScroll>true</singleLineScroll><autoScrollDelay>0</autoScrollDelay>"
+        ));
+        c.borrow_mut().on_show();
+        let (width, box_w) = with_text(&c, |t| {
+            assert_eq!(t.auto_scroll(), AutoScroll::Horizontal);
+            let f = t.get_font().unwrap();
+            // not abbreviated
+            assert_eq!(t.text_cache().unwrap().metrics.size, f.size_text(long, 1.5));
+            (t.text_cache().unwrap().metrics.size.x, t.get_size().x)
+        });
+        assert!(width > box_w);
+        // the wait: 1 s from -autoScrollDelay + autoScrollSpeed
+        c.borrow_mut().update(800);
+        assert_eq!(with_text(&c, |t| t.marquee_offsets()), (0, 0));
+        c.borrow_mut().update(1000);
+        let (offset, _) = with_text(&c, |t| t.marquee_offsets());
+        assert!(offset > 0);
+        c.borrow_mut().render(&Transform::IDENTITY);
+        let frame = rec.frame();
+        let text = frame.iter().find(|cmd| cmd.texture.is_some()).unwrap();
+        // clipped to the box, the text moved left by the offset
+        assert_eq!(
+            text.clip,
+            crate::core::renderer::Rect::new(128, 72, 128, 36)
+        );
+        let x0 = text.verts.iter().map(|v| v.pos.x).fold(f32::MAX, f32::min);
+        assert!(x0 < 128.0 - offset as f32 + 8.0, "{x0}");
+        // hidden: the marquee rests
+        c.borrow_mut().on_hide();
+        c.borrow_mut().update(16);
+        assert_eq!(with_text(&c, |t| t.marquee_offsets()), (0, 0));
+        // a storyboard turns it off: abbreviated again
+        with_text(&c, |t| {
+            t.set_property("singleLineScroll", &PropValue::Bool(false));
+            assert_eq!(t.auto_scroll(), AutoScroll::None);
+            assert!(t.text_cache().unwrap().metrics.size.x <= box_w + 1.0);
+            t.set_property("autoScroll", &PropValue::Str("vertical".to_owned()));
+            assert_eq!(
+                t.get_property("autoScroll"),
+                Some(PropValue::Str("vertical".to_owned()))
+            );
+        });
+    }
+
+    #[test]
+    fn extra_text_color_colors_the_bracketed_segments() {
+        let _lock = crate::core::test_lock::lock();
+        let c = bato_text(
+            "<text>Game (USA)</text><color>112233FF</color><extraTextColor>AABBCC80</extraTextColor>",
+        );
+        let cols = |c: &ComponentRef| {
+            with_text(c, |t| {
+                let mut cols: Vec<u32> = t
+                    .text_cache()
+                    .unwrap()
+                    .vertex_lists()
+                    .flat_map(|l| l.chunks_exact(6).map(|g| g[0].col))
+                    .collect();
+                cols.dedup();
+                cols
+            })
+        };
+        assert_eq!(cols(&c), vec![0x112233FF, 0xAABBCC80]);
+        // it fades with the text
+        c.borrow_mut().set_opacity(128);
+        assert_eq!(cols(&c), vec![0x11223380, 0xAABBCC40]);
+        // a RetroPie theme never marks glyphs
+        let mut plain = text("Game (USA)");
+        plain.set_color(0x112233FF);
+        assert!(!plain.text_cache().unwrap().has_extra());
+    }
+
+    #[test]
+    fn reflexion_is_one_mirrored_gradient_quad() {
+        let _lock = crate::core::test_lock::lock();
+        let rec = Recorder::install(1280, 720);
+        let c = bato_text(
+            "<pos>0 0</pos><size>0.5 0.1</size><text>Mirror</text><color>FFFFFFFF</color>\
+             <verticalAlignment>top</verticalAlignment><reflexion>0.5 0</reflexion>",
+        );
+        c.borrow_mut().render(&Transform::IDENTITY);
+        let frame = rec.frame();
+        let mirror = frame.last().unwrap();
+        let tex = mirror.texture.as_ref().unwrap();
+        assert_eq!(tex.kind(), TextureType::Alpha);
+        // below the text, flipped: alpha 0.5 next to the text, 0 far away
+        let text = &frame[frame.len() - 2];
+        let text_bottom = text.verts.iter().map(|v| v.pos.y).fold(f32::MIN, f32::max);
+        let near = mirror.verts.iter().find(|v| v.tex.y == 1.0).unwrap();
+        let far = mirror.verts.iter().find(|v| v.tex.y == 0.0).unwrap();
+        assert!(near.pos.y <= far.pos.y);
+        // mirrored around the bottom of the text's line box
+        let line_h = with_text(&c, |t| t.text_cache().unwrap().metrics.size.y);
+        assert!(
+            (near.pos.y + text_bottom - 2.0 * line_h).abs() <= 1.0,
+            "{} {text_bottom} {line_h}",
+            near.pos.y
+        );
+        assert_eq!(near.col & 0xFF, 127);
+        // the gradient runs from the top of the line (0) to the glyphs'
+        // bottom: the glyphs' top is already partly opaque
+        assert!(far.col & 0xFF < 127 / 2, "{:x}", far.col);
+        // baked once
+        c.borrow_mut().render(&Transform::IDENTITY);
+        let again = rec.frame();
+        assert!(Rc::ptr_eq(
+            tex,
+            again.last().unwrap().texture.as_ref().unwrap()
+        ));
+        assert_eq!(
+            with_text(&c, |t| t.get_property("reflexion")),
+            Some(PropValue::Pair(Vec2::new(0.5, 0.0)))
+        );
     }
 }
