@@ -115,7 +115,7 @@ fn build(
         system_screen::add_action(s, tr("ROOT PASSWORD"), &description, MASK, move || {
             let backend = backend.clone();
             let screen = screen.clone();
-            system_screen::edit_text(tr("ROOT PASSWORD"), "", move |password| {
+            system_screen::edit_text_password(tr("ROOT PASSWORD"), "", true, move |password| {
                 set_password(&backend, &screen, Password::Root, password);
             });
         });
@@ -130,7 +130,7 @@ fn build(
         system_screen::add_action(s, tr("SAMBA PASSWORD"), description, value, move || {
             let backend = backend.clone();
             let screen = screen.clone();
-            system_screen::edit_text(tr("SAMBA PASSWORD"), "", move |password| {
+            system_screen::edit_text_password(tr("SAMBA PASSWORD"), "", true, move |password| {
                 set_password(&backend, &screen, Password::Samba, password);
             });
         });

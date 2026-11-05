@@ -563,7 +563,7 @@ fn build_shares(
             };
             let pending = pending.clone();
             let screen = screen.clone();
-            system_screen::edit_text(label, &initial, move |v| {
+            system_screen::edit_text_password(label, &initial, key == "PASSWORD", move |v| {
                 edit_value(&pending, &screen, key, v);
             });
         });

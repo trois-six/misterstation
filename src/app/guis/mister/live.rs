@@ -489,6 +489,16 @@ pub(crate) fn set_test_editor(editor: Option<TestEditor>) {
 /// while `UseOSK` is on) with `title` and `value`; `ok` gets the text.
 /// Returns the popup's id.
 pub(crate) fn edit_text(title: &str, value: &str, ok: OkCallback) -> Option<ComponentId> {
+    edit_text_password(title, value, false, ok)
+}
+
+/// [`edit_text`], a password entry (dots) when `password` is true.
+pub(crate) fn edit_text_password(
+    title: &str,
+    value: &str,
+    password: bool,
+    ok: OkCallback,
+) -> Option<ComponentId> {
     #[cfg(test)]
     {
         let editor = TEST_EDITOR.with(|e| e.borrow().clone());
@@ -499,7 +509,8 @@ pub(crate) fn edit_text(title: &str, value: &str, ok: OkCallback) -> Option<Comp
             return None;
         }
     }
-    let popup = gui_component::make(GuiTextEditPopup::new(title, value, ok, false));
+    let popup =
+        gui_component::make(GuiTextEditPopup::new(title, value, ok, false).with_password(password));
     let id = popup.borrow().id();
     window::push_gui(popup);
     Some(id)

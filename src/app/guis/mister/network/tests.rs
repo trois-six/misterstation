@@ -576,6 +576,12 @@ fn the_key_is_typed_with_the_text_entry() {
     assert!(top_is::<
         crate::core::guis::gui_text_edit_popup::GuiTextEditPopup,
     >());
+    // a password entry: the key shows as dots
+    with_top(
+        |p: &crate::core::guis::gui_text_edit_popup::GuiTextEditPopup| {
+            assert!(p.text().borrow().is_password());
+        },
+    );
 }
 
 // ---- IP SETTINGS ----

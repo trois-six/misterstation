@@ -749,9 +749,10 @@ fn join_network(session: &Rc<WifiSession>, result: &ScanResult) {
     }
     let s = session.clone();
     let result = result.clone();
-    live::edit_text(
+    live::edit_text_password(
         &format!("WI-FI KEY FOR {ssid}"),
         "",
+        true,
         Rc::new(move |key: &str| match NetworkKey::parse(key) {
             Ok(key) => {
                 s.send(WifiCommand::Add(NewNetwork::for_scan_result(&result, key)));
@@ -779,9 +780,10 @@ fn add_hidden_network(session: &Rc<WifiSession>) {
             }
             let s = s.clone();
             let ssid = ssid.to_owned();
-            live::edit_text(
+            live::edit_text_password(
                 tr("WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"),
                 "",
+                true,
                 Rc::new(move |key: &str| {
                     let key = if key.is_empty() {
                         NetworkKey::Open

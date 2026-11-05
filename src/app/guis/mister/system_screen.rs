@@ -101,12 +101,22 @@ pub fn add_action(
 /// Opens the text editor (the on-screen keyboard when it is enabled)
 /// starting from `initial`; `on_ok` gets the new text.
 pub fn edit_text(title: &str, initial: &str, on_ok: impl Fn(&str) + 'static) {
+    edit_text_password(title, initial, false, on_ok);
+}
+
+/// [`edit_text`], a password entry (dots) when `password` is true.
+pub fn edit_text_password(
+    title: &str,
+    initial: &str,
+    password: bool,
+    on_ok: impl Fn(&str) + 'static,
+) {
     #[cfg(test)]
     if let Some(text) = test_util::typed(title, initial) {
         on_ok(&text);
         return;
     }
-    live::edit_text(title, initial, Rc::new(move |v: &str| on_ok(v)));
+    live::edit_text_password(title, initial, password, Rc::new(move |v: &str| on_ok(v)));
 }
 
 /// A list of choices (`(label, value)`), the cursor on `selected`; A
