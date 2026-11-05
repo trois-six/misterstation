@@ -385,16 +385,11 @@ impl SimpleGameListView for BasicGameListView {
         if self.cursor_changed.replace(false) {
             let file = self.basic_selected_file();
             self.update_theme_extras_bindings(file.as_ref());
-            // Batocera (X2): `FileData::setSelectedGame`
-            if let Some(file) = &file {
-                if crate::core::text_to_speech::is_enabled() {
-                    super::say_selected_game(file);
-                }
-                crate::core::scripting::fire_game_selected(
-                    file.get_source_file_data().get_system().get_name(),
-                    file.get_path(),
-                    &file.get_name(),
-                );
+            // Batocera (X2): `FileData::setSelectedGame`, only while the
+            // list is shown (its other views gate it through
+            // `updateInfoPanel`; a hidden list announces on `onShow`)
+            if let Some(file) = file.as_ref().filter(|_| self.simple.showing) {
+                super::set_selected_game(file);
             }
         }
     }
@@ -470,19 +465,20 @@ impl GuiComponent for BasicGameListView {
     }
     fn on_show(&mut self) {
         // GuiComponent::onShow
+        self.simple.showing = true;
         for c in &self.simple.base.children {
             c.borrow_mut().on_show();
         }
         // Batocera (X2): `BasicGameListView::onShow`, the shown list's game
         let file = self.basic_get_cursor();
-        if crate::core::text_to_speech::is_enabled() {
-            super::say_selected_game(&file);
+        super::set_selected_game(&file);
+    }
+    fn on_hide(&mut self) {
+        // GuiComponent::onHide
+        self.simple.showing = false;
+        for c in &self.simple.base.children {
+            c.borrow_mut().on_hide();
         }
-        crate::core::scripting::fire_game_selected(
-            file.get_source_file_data().get_system().get_name(),
-            file.get_path(),
-            &file.get_name(),
-        );
     }
 }
 
@@ -543,6 +539,32 @@ mod tests {
             .iter()
             .map(|p| (p.0.as_str(), p.1.as_str()))
             .collect()
+    }
+
+    #[test]
+    fn the_selected_game_is_announced_only_while_shown() {
+        use crate::core::text_to_speech::test_support as tts;
+        let env = setup();
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        tts::start(None);
+        let games = s.get_root_folder().get_children();
+        // hidden (never shown): moving the cursor is silent
+        v.set_cursor(&games[1], false);
+        assert!(tts::take_spoken().is_empty());
+        // `onShow`: the cursor's game
+        v.on_show();
+        assert_eq!(tts::take_spoken(), [("b".to_owned(), false)]);
+        // shown: each cursor change
+        v.input(&keyboard(), key("up", 1));
+        v.input(&keyboard(), key("up", 0));
+        assert_eq!(tts::take_spoken(), [("a".to_owned(), false)]);
+        // hidden again: silent
+        v.on_hide();
+        v.set_cursor(&games[1], false);
+        assert!(tts::take_spoken().is_empty());
+        tts::finish();
     }
 
     #[test]

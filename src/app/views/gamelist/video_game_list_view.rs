@@ -180,19 +180,14 @@ impl VideoGameListView {
                 Some(list.get_selected().clone())
             }
         };
-        // Batocera (X2): `FileData::setSelectedGame` (not while scrolling)
+        // Batocera (X2): `FileData::setSelectedGame` (not while scrolling),
+        // only while the view is shown (Batocera's `updateInfoPanel` returns
+        // early when hidden; ES's panel is still updated here)
         if let Some(file) = file
             .as_ref()
-            .filter(|_| !self.basic.list.borrow().is_scrolling())
+            .filter(|_| self.basic.simple.showing && !self.basic.list.borrow().is_scrolling())
         {
-            if crate::core::text_to_speech::is_enabled() {
-                super::say_selected_game(file);
-            }
-            crate::core::scripting::fire_game_selected(
-                file.get_source_file_data().get_system().get_name(),
-                file.get_path(),
-                &file.get_name(),
-            );
+            super::set_selected_game(file);
         }
 
         let fading_out = match file {
@@ -460,6 +455,7 @@ impl GuiComponent for VideoGameListView {
     }
     fn on_show(&mut self) {
         // GuiComponent::onShow
+        self.basic.simple.showing = true;
         for c in &self.basic.simple.base.children {
             c.borrow_mut().on_show();
         }
@@ -492,6 +488,7 @@ impl GuiComponent for VideoGameListView {
     /// STOPPED event when hiding stopped its scrolling (see
     /// `TextListComponent::on_hide`).
     fn on_hide(&mut self) {
+        self.basic.simple.showing = false;
         for c in &self.basic.simple.base.children {
             c.borrow_mut().on_hide();
         }

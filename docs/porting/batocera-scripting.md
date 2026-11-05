@@ -4,7 +4,7 @@ title: Batocera event scripts
 description: How MiSTerStation adds Batocera's event scripts on top of ES's (Batocera's event names and arguments, single scripts, the run-time script folder, background execution with logs), with a script listing kept by inotify so that events without scripts cost one lookup, and the call sites the views and the startup code fire.
 tags: [batocera, scripting, events, inotify, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -171,11 +171,21 @@ Done: `start` (`es_main.rs`), `screensaver-start` with the behavior
 screensaver (`system_screen_saver.rs`, with `announce_selection` when it
 ends).
 
-Still open: Batocera fires `setSelectedGame` only while the view is
-shown (`mShowing`); the port's game list views have no such flag, so a
-list rebuilt while hidden (reload of all game lists) announces its cursor
-too. Rare, and harmless for scripts that track the selection; a
-`showing` test can be added when the views get one.
+Only while shown: Batocera fires `setSelectedGame` only while the view
+is shown (`mShowing`, through `updateInfoPanel`). The game list views
+carry the same flag (`ISimpleGameListView::showing`, set by `on_show`,
+cleared by `on_hide`), and all the call sites above go through
+`views::gamelist::set_selected_game` behind it: a list rebuilt or moved
+while hidden (reload of all game lists, the cursor put back on a launched
+game) stays silent, and `on_show` announces the cursor's game (the
+detailed view's `on_show`, Batocera's `DetailedGameListView::onShow`,
+announces without updating ES's panel again). Batocera's basic view
+fires from its list callback without the check; the port gates it like
+the other views, so no view announces while hidden. Tests:
+`the_selected_game_is_announced_only_while_shown` (basic),
+`a_hidden_view_does_not_announce_its_cursor` (detailed),
+`the_grid_announces_its_game_only_while_shown`. Cost: one `bool` per
+view, one test per cursor change.
 
 ## Cost
 

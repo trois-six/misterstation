@@ -198,16 +198,14 @@ impl GridGameListView {
                 Some(grid.get_selected().clone())
             }
         };
-        // Batocera (X2): `FileData::setSelectedGame` (not while scrolling)
-        if let Some(file) = file.as_ref().filter(|_| !self.grid.borrow().is_scrolling()) {
-            if crate::core::text_to_speech::is_enabled() {
-                super::say_selected_game(file);
-            }
-            crate::core::scripting::fire_game_selected(
-                file.get_source_file_data().get_system().get_name(),
-                file.get_path(),
-                &file.get_name(),
-            );
+        // Batocera (X2): `FileData::setSelectedGame` (not while scrolling),
+        // only while the view is shown (Batocera's `updateInfoPanel` returns
+        // early when hidden; ES's panel is still updated here)
+        if let Some(file) = file
+            .as_ref()
+            .filter(|_| self.simple.showing && !self.grid.borrow().is_scrolling())
+        {
+            super::set_selected_game(file);
         }
 
         let fading_out = match file {
@@ -492,6 +490,7 @@ impl GuiComponent for GridGameListView {
     }
     fn on_show(&mut self) {
         // GuiComponent::onShow
+        self.simple.showing = true;
         for c in &self.simple.base.children {
             c.borrow_mut().on_show();
         }
@@ -501,6 +500,7 @@ impl GuiComponent for GridGameListView {
     /// STOPPED event when hiding stopped its scrolling (see
     /// `ImageGridComponent::on_hide`).
     fn on_hide(&mut self) {
+        self.simple.showing = false;
         for c in &self.simple.base.children {
             c.borrow_mut().on_hide();
         }
@@ -580,5 +580,30 @@ mod tests {
         v.input(&keyboard(), key("right", 0));
         assert!(v.get_cursor() == s.get_root_folder().get_children()[2]);
         assert_eq!(v.md.name.borrow().text(), "c");
+    }
+
+    #[test]
+    fn the_grid_announces_its_game_only_while_shown() {
+        use crate::core::text_to_speech::test_support as tts;
+        let env = setup();
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = GridGameListView::new(s.get_root_folder());
+        v.set_theme(&s.get_theme());
+        tts::start(None);
+        let b = s.get_root_folder().get_children()[1].clone();
+        // hidden: the panel follows, the reader is silent
+        v.set_cursor(&b, false);
+        assert_eq!(v.md.name.borrow().text(), "b");
+        assert!(tts::take_spoken().is_empty());
+        v.on_show();
+        assert_eq!(tts::take_spoken(), [("b".to_owned(), false)]);
+        v.input(&keyboard(), key("left", 1));
+        v.input(&keyboard(), key("left", 0));
+        assert_eq!(tts::take_spoken(), [("a".to_owned(), false)]);
+        v.on_hide();
+        v.set_cursor(&b, false);
+        assert!(tts::take_spoken().is_empty());
+        tts::finish();
     }
 }

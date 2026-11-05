@@ -107,6 +107,12 @@ pub struct ISimpleGameListView {
     pub x_button: MultiStateInput,
     pub y_button: MultiStateInput,
     pub select_button: MultiStateInput,
+
+    /// Batocera's `GuiComponent::mShowing` of the view: set by `onShow`,
+    /// cleared by `onHide`. The selected game is announced (the
+    /// `game-selected` event and the screen reader) only while it is set,
+    /// so a list rebuilt or moved while hidden stays silent until shown.
+    pub showing: bool,
 }
 
 impl ISimpleGameListView {
@@ -129,6 +135,7 @@ impl ISimpleGameListView {
             x_button: MultiStateInput::new("x"),
             y_button: MultiStateInput::new("y"),
             select_button: MultiStateInput::new("select"),
+            showing: false,
         };
         // IGameListView: setSize(screen); no onSizeChanged override
         s.base.set_size_raw(crate::core::math::Vec2::new(

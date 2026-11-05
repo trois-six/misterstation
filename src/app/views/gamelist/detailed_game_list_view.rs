@@ -533,19 +533,14 @@ impl DetailedGameListView {
                 Some(list.get_selected().clone())
             }
         };
-        // Batocera (X2): `FileData::setSelectedGame` (not while scrolling)
+        // Batocera (X2): `FileData::setSelectedGame` (not while scrolling),
+        // only while the view is shown (Batocera's `updateInfoPanel` returns
+        // early when hidden; ES's panel is still updated here)
         if let Some(file) = file
             .as_ref()
-            .filter(|_| !self.basic.list.borrow().is_scrolling())
+            .filter(|_| self.basic.simple.showing && !self.basic.list.borrow().is_scrolling())
         {
-            if crate::core::text_to_speech::is_enabled() {
-                super::say_selected_game(file);
-            }
-            crate::core::scripting::fire_game_selected(
-                file.get_source_file_data().get_system().get_name(),
-                file.get_path(),
-                &file.get_name(),
-            );
+            super::set_selected_game(file);
         }
 
         let fading_out = match file {
@@ -772,10 +767,28 @@ impl GuiComponent for DetailedGameListView {
     fn get_help_style(&mut self) -> HelpStyle {
         i_game_list_view::get_help_style(&self.basic.simple.theme, self.get_name())
     }
+    /// `GuiComponent::onShow`, then Batocera's `DetailedGameListView::onShow`
+    /// announcement of the selected game (X2, T1) from its
+    /// `updateInfoPanel`. ES's detailed view has no `onShow`: the panel
+    /// itself is not updated again, only the game announced.
+    fn on_show(&mut self) {
+        self.basic.simple.showing = true;
+        for c in &self.basic.simple.base.children {
+            c.borrow_mut().on_show();
+        }
+        let file = {
+            let list = self.basic.list.borrow();
+            (list.size() != 0 && !list.is_scrolling()).then(|| list.get_selected().clone())
+        };
+        if let Some(file) = file {
+            super::set_selected_game(&file);
+        }
+    }
     /// `GuiComponent::onHide`, then the info panel update of the list's
     /// STOPPED event when hiding stopped its scrolling (see
     /// `TextListComponent::on_hide`).
     fn on_hide(&mut self) {
+        self.basic.simple.showing = false;
         for c in &self.basic.simple.base.children {
             c.borrow_mut().on_hide();
         }
@@ -850,19 +863,45 @@ mod tests {
         crate::app::collection_system_manager::ensure_init_for_tests();
         let mut v = view(&s);
         tts::start(None);
+        v.on_show();
+        let alpha = [
+            ("Alpha".to_owned(), false),
+            ("The first game".to_owned(), true),
+        ];
+        // Batocera's `onShow`: the selected game
+        assert_eq!(tts::take_spoken(), alpha);
         v.input(&keyboard(), key("down", 1));
         v.input(&keyboard(), key("down", 0));
         // no description: the name only
         assert_eq!(tts::take_spoken(), [("Beta".to_owned(), false)]);
         v.input(&keyboard(), key("up", 1));
         v.input(&keyboard(), key("up", 0));
-        assert_eq!(
-            tts::take_spoken(),
-            [
-                ("Alpha".to_owned(), false),
-                ("The first game".to_owned(), true)
-            ]
-        );
+        assert_eq!(tts::take_spoken(), alpha);
+        tts::finish();
+    }
+
+    #[test]
+    fn a_hidden_view_does_not_announce_its_cursor() {
+        use crate::core::text_to_speech::test_support as tts;
+        let env = setup();
+        env.write("nes/gamelist.xml", GAMELIST);
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        tts::start(None);
+        let b = s.get_root_folder().get_children()[1].clone();
+        // never shown: the panel follows the cursor, the reader is silent
+        v.set_cursor(&b, false);
+        assert_eq!(text(&v.md.name), "Beta");
+        assert!(tts::take_spoken().is_empty());
+        v.on_show();
+        assert_eq!(tts::take_spoken(), [("Beta".to_owned(), false)]);
+        // hidden again (a game launched, another view shown)
+        v.on_hide();
+        let a = s.get_root_folder().get_children()[0].clone();
+        v.set_cursor(&a, false);
+        assert_eq!(text(&v.md.name), "Alpha");
+        assert!(tts::take_spoken().is_empty());
         tts::finish();
     }
 

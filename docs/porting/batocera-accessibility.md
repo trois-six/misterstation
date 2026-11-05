@@ -4,7 +4,7 @@ title: Batocera screen reader (text to speech)
 description: How MiSTerStation adds Batocera's screen reader (feature T1) by driving an external espeak-ng process whose sound goes through its own audio output, what is said and when, what it costs on and off, the differences from Batocera, and how to install espeak-ng on MiSTer and Raspberry Pi OS.
 tags: [batocera, accessibility, tts, screen-reader, espeak, audio]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -36,7 +36,7 @@ with Batocera's default (`TTS` off)[^decisions]. Module:
 | `say(" ")` before a launch | `text_to_speech::stop()` (`FileData::launch_game`) |
 | `ComponentList::saySelectedLine` | `ComponentList::say_selected_line`, with `GuiComponent::speech_text` per element |
 | `MenuComponent::onShow` (called by `Window::pushGui`) | `menu_component::say_shown_menus`, called by `window::push_gui` while the reader is on |
-| `FileData::setSelectedGame` (speech part) | `views::gamelist::say_selected_game`, next to each `game-selected` event |
+| `FileData::setSelectedGame` (speech part) | `views::gamelist::say_selected_game`, called with the `game-selected` event by `set_selected_game`, only while the game list is shown (`ISimpleGameListView::showing`, Batocera's `mShowing`) |
 | libespeak (`espeak_Synth`, `espeak_Cancel`), SAPI on Windows | an `espeak-ng` / `espeak` process per utterance, played through MiSTerStation's output |
 
 ## What is said, and when
