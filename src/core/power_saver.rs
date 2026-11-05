@@ -329,6 +329,8 @@ pub fn push_refresh_event() {
         // SAFETY: writes the 8 bytes of a valid u64 to an eventfd.
         let _ = unsafe { libc::write(fd, (&raw const one).cast(), 8) };
     }
+    #[cfg(not(target_os = "linux"))]
+    REFRESH_WAKE.store(true, Ordering::Release);
     let hook = *REFRESH_HOOK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -337,10 +339,31 @@ pub fn push_refresh_event() {
     }
 }
 
-/// A refresh event is pending: for a backend that waits by polling (the
-/// desktop window), which ends its wait with `Event::Other` when true.
-pub fn refresh_pending() -> bool {
-    REFRESH_PENDING.load(Ordering::Acquire)
+/// A wake-up of the refresh descriptor not reported by a backend yet (the
+/// desktop window outside Linux, which has no descriptor to poll).
+#[cfg(not(target_os = "linux"))]
+static REFRESH_WAKE: AtomicBool = AtomicBool::new(false);
+
+/// For a backend's poll: true once per wake-up of the main loop's wait
+/// (a [`push_refresh_event`], or a write to [`refresh_fd`] such as the
+/// `SIGTERM` handler's), which the backend reports as one `Event::Other`.
+/// On Linux it drains the descriptor, so a poll loop does not see the
+/// same wake-up again before the frame takes the pushed work with
+/// [`take_refresh_event`] (which the pending flag drives).
+pub fn take_refresh_wake() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let Some(fd) = refresh_fd() else {
+            return false;
+        };
+        let mut value: u64 = 0;
+        // SAFETY: reads 8 bytes into a valid u64 from a non-blocking eventfd.
+        unsafe { libc::read(fd, (&raw mut value).cast(), 8) == 8 }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        REFRESH_WAKE.swap(false, Ordering::AcqRel)
+    }
 }
 
 /// `resetRefreshEvent`: true once per burst of [`push_refresh_event`],
@@ -549,10 +572,15 @@ mod tests {
             // SAFETY: one valid pollfd.
             assert_eq!(unsafe { libc::poll(&raw mut p, 1, 0) }, 1);
         }
-        assert!(refresh_pending());
+        // a backend's poll reports the wake-up once, the frame still takes
+        // the pushed work
+        assert!(take_refresh_wake());
+        assert!(!take_refresh_wake());
+        assert!(REFRESH_PENDING.load(Ordering::SeqCst));
         assert!(take_refresh_event());
-        assert!(!refresh_pending());
+        assert!(!REFRESH_PENDING.load(Ordering::SeqCst));
         assert!(!take_refresh_event());
+        assert!(!take_refresh_wake());
         #[cfg(target_os = "linux")]
         {
             let mut p = libc::pollfd {

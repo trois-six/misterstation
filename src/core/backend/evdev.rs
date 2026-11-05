@@ -1737,7 +1737,12 @@ impl EvdevEventSource {
         }
         let inotify_ready = self.inotify.is_some() && ready(&self.pollfds[inotify_index]);
         self.detect(inotify_ready);
-        if refresh_fd.is_some() && ready(&self.pollfds[refresh_index]) {
+        // one event per wake-up: reported while the descriptor stayed
+        // readable, a poll loop never ended (the frame drains it)
+        if refresh_fd.is_some()
+            && ready(&self.pollfds[refresh_index])
+            && crate::core::power_saver::take_refresh_wake()
+        {
             self.queue.push_back(Event::Other);
         }
     }

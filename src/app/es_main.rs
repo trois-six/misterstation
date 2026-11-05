@@ -838,9 +838,9 @@ impl LaunchPlatform for SharedPlatform {
 ///
 /// The handler also ends the main loop's wait for events, whichever thread
 /// it runs on, through the power saver's refresh descriptor (the one the
-/// native backends wait on with their devices). The backends report an
-/// event while the descriptor is readable, so [`EsLoop::poll_event`] takes
-/// the request (which drains it) before the input.
+/// native backends wait on with their devices). The backends report one
+/// event per wake-up (and drain the descriptor), then
+/// [`EsLoop::poll_event`] takes the request.
 static TERM_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn on_term_signal(_: libc::c_int) {
@@ -856,8 +856,9 @@ extern "C" fn on_term_signal(_: libc::c_int) {
 }
 
 /// Takes the `SIGTERM` request, if one came, and drains the wake-up the
-/// handler wrote (a refresh event pushed meanwhile is still taken by
-/// `power_saver::take_refresh_event`, which its flag drives).
+/// handler wrote if no backend did (a refresh event pushed meanwhile is
+/// still taken by `power_saver::take_refresh_event`, which its flag
+/// drives).
 fn take_term_request() -> bool {
     if !TERM_REQUESTED.swap(false, Ordering::SeqCst) {
         return false;
