@@ -4,7 +4,7 @@ title: Core GUIs (message box, text edit popup, device detection, input configur
 description: How ES's GuiMsgBox, GuiTextEditPopup, GuiDetectDevice and GuiInputConfig map to MiSTerStation's Rust modules, with the ownership design, preserved quirks and deliberate differences.
 tags: [porting, es-core, guis, input, es_input.cfg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp, title: GuiMsgBox.cpp }
   - { id: es-textedit-popup, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiTextEditPopup.cpp, title: GuiTextEditPopup.cpp }
@@ -92,6 +92,7 @@ Accessors used by tests and callers: `GuiMsgBox::{buttons, msg}`,
 |---|---|---|
 | `GuiMsgBox` constructor (`GuiMsgBox.cpp:23`) | the second button gets `name3` as help text: with three buttons its help prompt names the third button's action[^es-msgbox] | `name2`; with two buttons the prompt is unchanged (ES's empty help text fell back to the button text, the help bar upper-cases both) |
 | `GuiMsgBox::input`, unconfigured-keyboard case | calls `mAcceleratorFunc` unchecked, throwing `std::bad_function_call` (crash) when no button is OK / NO | nothing happens (the input is still consumed) |
+| `GuiInputConfig::update` | doesn't call `GuiComponent::update`: the list never auto-scrolls while a direction is held, unlike every other list (ES even stops that scrolling when a row starts configuring) | `GuiComponent::update` is called first |
 
 ## ES quirks kept
 
@@ -99,8 +100,8 @@ Accessors used by tests and callers: `GuiMsgBox::{buttons, msg}`,
   ESCAPE and SPACE presses without checking the input type.
 * `GuiInputConfig::error` ignores its message and always shows
   "ALREADY TAKEN"[^es-inputconfig-gui].
-* `GuiInputConfig::update` and `GuiDetectDevice::update` don't call
-  `GuiComponent::update`: children (the list's scrolling) never update.
+* `GuiDetectDevice::update` doesn't call `GuiComponent::update`: its
+  children (texts, no list) never update.
 * `GuiInputConfig`'s "HOLD FOR nS TO SKIP" countdown never shows: with a
   1000 ms hold the only second boundary is reached when the row is
   skipped.

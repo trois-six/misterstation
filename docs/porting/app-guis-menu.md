@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -116,6 +116,7 @@ Marked `// ES bug fixed:` in the code.
 | ES | Symptom in ES | Fix |
 |---|---|---|
 | "SCRAPE FROM" (`GuiMenu.cpp:56-62`[^es-menu]) | a `Scraper` setting no longer offered (left by an older ES: `TheArchive`, `Mamedb`) selects nothing, and closing the menu aborts on `getSelected()` (`std::out_of_range`), although ES's comment promises the first entry | the first scraper is selected |
+| Any other option list whose setting value is not one of its options | nothing selected; closing the menu aborts on `getSelected()` | the first entry is shown and saved (fixed in `OptionListComponent`, see [lists and editors](/porting/core-components-lists.md)) |
 | IGNORE ARTICLES (`GuiMenu.cpp:344`[^es-menu]) | each root folder is re-sorted with `getSortTypeFromString(root->getSortName())`, the system's name: every list becomes "name, ascending" whatever sort the user chose | `getSortDescription()`, the current sort, is applied again |
 
 ## ES quirks kept
@@ -126,11 +127,6 @@ Marked `// ES bug fixed:` in the code.
 * `GuiVideoScreensaverOptions::save()` is never called: the destructor
   that calls `save()` is the base class's, where the virtual call resolves
   to `GuiScreensaverOptions::save`[^es-ss-video].
-* An option list whose setting value is not one of its options (other
-  than SCRAPE FROM, see above) has nothing selected; saving then fails
-  like ES's `getSelected()` (`std::out_of_range`, a panic here). This is
-  the same bug class; the general fix belongs to `OptionListComponent`
-  (core), see the [follow-ups](/porting/follow-ups.md).
 * `GuiCollectionSystemsOptions::input` and
   `GuiRandomCollectionOptions::input` return `false` after B applied the
   settings and deleted the menu.

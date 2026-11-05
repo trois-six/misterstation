@@ -4,7 +4,7 @@ title: Lists, grids, menus and editors
 description: How ES's IList, ComponentList, ComponentGrid, MenuComponent, ScrollableContainer, OptionListComponent, TextEditComponent, DateTimeComponent and DateTimeEditComponent map to MiSTerStation's Rust modules, with the API, the quirks kept and the deviations.
 tags: [porting, es-core, components, lists, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: es-ilist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/IList.h, title: IList.h }
   - { id: es-list, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ComponentList.cpp, title: ComponentList.cpp }
@@ -176,6 +176,8 @@ comparisons use the allocation address so they work on borrowed cells.
 | `IList::listRenderTitleOverlay` (`IList.h`) | `substr(0, 2)` cuts bytes: a name starting with a 3- or 4-byte UTF-8 character (CJK, symbols), or an ASCII letter followed by one, shows the garbage decoded from a cut character[^es-ilist] | the cut is moved to the end of the cut character; ASCII and 2-byte starts show the same two bytes as ES |
 | `ComponentList` rows without elements | `elements.back()` on an empty vector (undefined behavior) | skipped |
 | `OptionListComponent` left/right with no entries | `std::out_of_range` (crash) | input ignored |
+| `OptionListComponent::getSelected` with no entry selected (e.g. a setting whose value is not one of the options) | assertion, then `std::out_of_range` (crash) | the first entry is returned and shown, as `getSelectedId` already defaults to it (Batocera selects it); left / right then move from it as in ES |
+| `DateTimeEditComponent::getDisplayString`, `DISP_DATE` | an unset date (`not-a-date-time`, time 0) shows time 0's local date (01/01/1970) | shown empty, the component keeps the size of that date (layout unchanged); a date read back as time 0 also shows empty, which includes 1970-01-01 in time zones east of UTC (negative times are clamped to 0) |
 | `TextEditComponent::setCursor` past the end / inside a character | stored as is: a later insert throws (crash) or breaks UTF-8 | clamped to the end / the character start |
 | `ScrollableContainer::mAtEnd`, `TextEditComponent::mCursorRepeatTimer` | uninitialized (undefined behavior) | `false` / `0` |
 
@@ -198,9 +200,8 @@ comparisons use the allocation address so they work on borrowed cells.
   kept)[^es-scroll].
 * `TextEditComponent::render` uses `getTransform() * parentTrans`;
   `textInput` rebuilds the text and cursor even when not editing.
-* `DateTimeEditComponent`: `DISP_DATE` shows time 0's date for an unset
-  value; `render` ignores visibility and children; only the date fields
-  can be edited.
+* `DateTimeEditComponent`: `render` ignores visibility and children;
+  only the date fields can be edited.
 * `DateTimeComponent::setText` is overwritten by the date string on the
   next text change.
 

@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -283,7 +283,10 @@ delimiter, `wrapText` hang, theme self-include). Fixtures named
 gamelist entries keep their unknown elements and attributes: the outputs
 are equal once the unknown tags, the `id` / `source` attributes, game-only
 keys in folders and path-and-name-only entries are stripped (29 such
-deviations in the default run; app-data)[^app-data].
+deviations in the default run; app-data)[^app-data]. Saves reset the
+changed flag of the files written, so a second save leaves the entries
+saved by the first in place where ES moves them to the end again: the
+outputs are equal once the entries are sorted (app-data)[^app-data].
 
 The settings comparison loads each `es_settings.cfg` when the instance is
 created: a fresh harness per file and `settings::reset()` on our side,

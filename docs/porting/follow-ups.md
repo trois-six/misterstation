@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -90,24 +90,16 @@ sources:
 Candidates found while sorting the `// ES quirk` markers, left unchanged
 because the fix would change visible behavior or theme semantics, or its
 intent is unclear. Decided by the owner on 2026-11-04, see the
-[decisions](/research/decisions.md) ("ES bugs and quirks"); the fixes are
-still to be made.
+[decisions](/research/decisions.md) ("ES bugs and quirks"): the help bar
+order and ImageGrid's theme semantics stay ES's quirks, the other
+candidates are bugs, fixed and listed in their porting notes, except
+these three, still to be made.
 
 | Candidate | Why undecided |
 |---|---|
-| ImageGrid's SIZE-only theme pass resets `zIndex` and `visible`; the "no imagegrid" fallback tests the gridtile element; `centerSelection`'s start offset is counted in entries | theme semantics, changes how existing themes render |
-| `rasterizeAt` overwrites the source size of a shared texture | an element without a size inherits another's |
-| DateTimeEdit shows 01/01/1970 for an unset date; the metadata editor then always asks "SAVE CHANGES?" and saves a 1970 date | visible text; fix depends on timezone-dependent parsing |
-| Detailed and video views keep the previous game's play count and last played on folders | what to show instead is unclear |
-| `ViewController::launch` dereferences the current view unchecked | unreachable in practice |
-| `Window::setHelpPrompts` sorts against its own comment | visible order of the help bar |
+| `rasterizeAt` overwrites the source size of a shared texture | an element without a size inherits another's; fixed only if the screen comparisons with ES stay identical |
 | `parseIncludes` error text accumulates earlier includes' lines | log text compared with ES |
-| GuiInputConfig never calls `GuiComponent::update` (no auto-scroll while holding) | visible UI behavior |
 | An axis jumping from + to − without passing the dead zone produces no input | event semantics |
-| `OptionListComponent::get_selected` panics when no entry is selected (ES aborts), e.g. a setting whose value is not one of the options | probably a bug: select the first entry |
-| `--scrape` SIGINT handler sleeps 50 s | dead code path |
-| Gamelist saves never reset the changed flag, so entries are rewritten at every later save | same output, extra writes |
-| Batch scraping still replaces sortname, video, marquee and thumbnail | only the user-state fields are restored |
 
 # Other follow-ups
 

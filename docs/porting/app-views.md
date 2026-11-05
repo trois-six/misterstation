@@ -4,7 +4,7 @@ title: Views (ViewController, SystemView, gamelist views, camera animations)
 description: How ES's ViewController, SystemView, IGameListView, ISimpleGameListView, Basic/Detailed/Video/GridGameListView, LaunchAnimation and MoveCameraAnimation map to MiSTerStation's Rust modules, with the re-entrancy design, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, views, viewcontroller, systemview, gamelist, animations, carousel]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: es-vc, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp, title: ViewController.cpp }
   - { id: es-sv, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/SystemView.cpp, title: SystemView.cpp }
@@ -161,6 +161,8 @@ the type-dependent part of `renderCarousel`.
 | `SystemView::onCursorChanged` (`SystemView.cpp:277-279`) | "we're not going anywhere" returns when the camera is already on the target even while the carousel animation of a previous move, not started yet, heads elsewhere: two moves in the same frame (likely at a low frame rate), or a non-animated `goToSystem` right after a move, leave the carousel on another system than the selected one[^es-sv] | return only when animation 0 is not playing; otherwise the move's animation replaces it as for any other move |
 | `mShowing` | uninitialized until `onShow` / `onHide` (undefined behavior) | `false` |
 | `SystemViewCarousel` | uninitialized until `getDefaultElements` (undefined behavior) | zeroed |
+| `ViewController::launch` | dereferences `mCurrentView` unchecked (crash without a current view) | the launch is centered as for a view at the origin |
+| `DetailedGameListView::updateInfoPanel` (and the video and grid views) | on a folder, last played and play count keep the previous game's values | cleared as Batocera does (`setValue("")`: last played "never", play count empty) |
 
 ## ES quirks kept
 
@@ -170,8 +172,7 @@ the type-dependent part of `renderCarousel`.
   target view next to the camera and locks input until the animation ends;
   a pre-existing `mLockInput` makes any slide restore the view position;
   render culling bounds are inclusive, so neighbouring gamelists whose
-  edge touches the screen are rendered; `launch` dereferences
-  `mCurrentView` (a missing current view panics here).
+  edge touches the screen are rendered.
 * System view: `render` applies `getTransform() * parentTrans` (component
   first); the wheels never set `logoSpacing`; the carousel comes from the
   first system theme having a `system` view (systems before it apply the
@@ -182,8 +183,7 @@ the type-dependent part of `renderCarousel`.
   view hides the image twice and leaves the marquee visible; the video and
   grid views update their video twice per frame (child, then again), so
   its fade runs twice as fast; `GridGameListView::setCursor` ignores
-  `refreshListCursorPos`; the detailed and video views keep the previous
-  game's last played / play count when the selection is a folder.
+  `refreshListCursorPos`.
 
 ## Follow-ups
 

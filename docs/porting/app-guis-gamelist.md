@@ -4,7 +4,7 @@ title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, f
 description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiFastSelect, GuiGameScraper, GuiScraperMulti, GuiScraperStart, ScraperSearchComponent and AsyncReqComponent map to MiSTerStation's Rust modules, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -134,10 +134,10 @@ Marked `// ES bug fixed:` in the code.
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
-| `GuiScraperMulti::acceptResult` (`GuiScraperMulti.cpp:116`[^es-multi]) | `game->metadata = result.mdl` resets favorite, hidden, kidgame, playcount and lastplayed, and saves the gamelist at once (Batocera study, A5) | the user's flags and the statistics are restored from the previous metadata (the single game scraper keeps the statistics too) |
+| `GuiScraperMulti::acceptResult` (`GuiScraperMulti.cpp:116`[^es-multi]) | `game->metadata = result.mdl` resets favorite, hidden, kidgame, sortname, playcount and lastplayed, and saves the gamelist at once (Batocera study, A5) | the user's flags, the sort name and the statistics are restored from the previous metadata (the single game scraper keeps the statistics too); the media paths are the result's, as in ES |
 | `ScraperSearchComponent::update` with `ScraperSearchHandle::update` (`ScraperSearchComponent.cpp:396-412`[^es-search]) | the second `status()` turns a failed search done: every network, quota or credential error shows "NO GAMES FOUND" | a failed search stays failed: `onSearchError` shows it with RETRY / SKIP / CANCEL (see [scrapers](/porting/app-scrapers.md), with the ScreenScraper 404 handled as no result) |
 | `GuiGamelistOptions::jumpToLetter` on a game with an empty name | `continue` without changing the bounds: endless loop | skipped (Batocera's search, which replaces the binary search) |
-| `GuiMetaDataEd::hasChanges` / `save` with an unset release date | `not-a-date-time` reads back from the date editor as a date: closing always asks "SAVE CHANGES?", and saving writes that date (1970) into the gamelist | a date editor holding the stored date read back is no change, and is not written |
+| `GuiMetaDataEd::hasChanges` / `save` with an unset release date | `not-a-date-time` reads back from the date editor as a date: closing always asks "SAVE CHANGES?", and saving writes that date (1970) into the gamelist | a date editor holding the stored date read back is no change, and is not written; the editor shows an unset date empty (see [lists and editors](/porting/core-components-lists.md)) |
 | `GuiFastSelect` scrolling up from "A" | `size_t` wraps, `substr` throws, ES terminates | goes to "Z" |
 | Accept / skip callback unset | `std::bad_function_call` | nothing happens (the GUIs always set them) |
 
@@ -158,8 +158,8 @@ Marked `// ES bug fixed:` in the code.
 * `GuiGameScraper` pauses the power saver; only B resumes it (CANCEL and
   accepting don't).
 * `GuiScraperMulti::acceptResult` still replaces the rest of the metadata
-  (sortname, video, marquee, thumbnail, an edited name...) with the
-  result's.
+  (video, marquee, thumbnail, an edited name...) with the result's (the
+  owner's decision of 2026-11-04 for the media paths).
 * `GuiGamelistFilter`: the last one (not full) or two (kid) filter
   declarations are skipped by position; every type gets an option list
   (and a `setFilter` on BACK) even when it has no key and no row; B applies

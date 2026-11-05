@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -145,6 +145,7 @@ documented deviations. Items A1 and A9 of the Batocera study[^batocera].
 | `processGame` boxart (`GamesDBJSONScraper.cpp:341-347`[^es-gamesdb]) | an empty boxart list gives `base_url + "/"` image URLs, whose download fails and blocks accepting the result | no image URL |
 | `writeResource` (`GamesDBJSONScraperResources.cpp:147`[^es-gamesdb-res]) | written in place: an interrupted write leaves a resource that fails to load | `write_file_atomic` |
 | ScraperCmdLine filter and platform loops (`ScraperCmdLine.cpp:50-52, 94-113`[^es-cmdline]) | a closed terminal after an invalid filter number or a platform name loops forever (the failed stream keeps the old value) | a failed stream ends the question |
+| ScraperCmdLine `handle_interrupt_signal` (`ScraperCmdLine.cpp:18`[^es-cmdline]) | `sleep(50)` takes seconds: Ctrl+C hangs 50 s before saving and exiting | no sleep: it saves and exits at once |
 
 ## ES quirks preserved
 
@@ -157,7 +158,6 @@ documented deviations. Items A1 and A9 of the Batocera study[^batocera].
 | TheGamesDB: a non-int id in `developers` / `publishers` / `genres` (or a boxart entry without `side`) drops the whole game | `process_game` |
 | TheGamesDB: the warnings / errors keep their trailing `"\n"` | `process`, `load_resource`, `ensure_resources` |
 | FreeImage cannot save a rescaled GIF (palettized images become 24/32 bits, the GIF plugin refuses them): GIF downloads fail | `save_image` |
-| `handle_interrupt_signal` sleeps 50 **seconds** before saving and exiting | `scraper_cmd_line` |
 
 ## Batocera's scraper core
 
