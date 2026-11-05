@@ -303,7 +303,9 @@ group H); the lookups give the same configurations in the same order.
   added"), and again at every hotplug. Each file is now parsed once and
   its `<inputConfig>` entries (the children of the first `<inputList>`,
   in file order, what `doc.child("inputList").children("inputConfig")`
-  gave) kept in a thread-local list. `tryLoadInputConfig` searches them
+  gave) kept in a thread-local list; they are copied straight out of the
+  parsed pugixml document (`Element::from_dom`), without first copying
+  the whole file into an owned `Document`. `tryLoadInputConfig` searches them
   with the unchanged matching code (`find_input_config`); a parse error
   is kept as its description and logged at each lookup, as before.
   * Freshness: one `stat` per lookup (device, inode, size, modification
