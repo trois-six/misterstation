@@ -84,8 +84,9 @@ pub struct ImageComponent {
     /// `OptimizeVRAM`: the draw bound told to the texture (infinite: none,
     /// kept whole), checked against the drawn size at render.
     vram_bound: Vec2,
-    /// `OptimizeVRAM`: the draw bound of a hidden image, told to its
-    /// texture at its first draw.
+    /// `OptimizeVRAM`: the draw bound to tell the texture at the next draw
+    /// (an image that is never drawn, hidden or inside a hidden video,
+    /// doesn't make a texture it shares reload).
     pending_bound: Option<Option<Vec2>>,
 
     /// Batocera's shared state (`None` for RetroPie themes).
@@ -327,13 +328,8 @@ impl ImageComponent {
         // mSize.y() should already be rounded
         texture.rasterize_at(size.x as usize, size.y as usize);
 
-        let bound = self.draw_bound(tiled, Some(size));
-        if self.base.visible {
-            self.pending_bound = None;
-            self.request_vram_bound(&texture, bound);
-        } else {
-            self.pending_bound = Some(bound);
-        }
+        // OptimizeVRAM: told to the texture at the next draw
+        self.pending_bound = Some(self.draw_bound(tiled, Some(size)));
 
         self.on_size_changed();
     }
@@ -343,10 +339,11 @@ impl ImageComponent {
     /// (`size`: the size once known, which can exceed the target by
     /// rounding); `None` when unknown (natural size, or `setMinSize`, which
     /// crops) or when the image must stay whole (tiled; Batocera effects,
-    /// baked from the texels). A hidden image (such as the grid view's
-    /// `md_image` and the detailed view's thumbnail, sharing the selected
-    /// game's texture) uses it for a texture it creates, but tells it to an
-    /// existing one only at its first draw ([`Self::check_vram_bound`]).
+    /// baked from the texels). It sizes a texture the image creates; an
+    /// existing one is told at the image's next draw
+    /// ([`Self::check_vram_bound`]): images that are not drawn (the grid
+    /// view's hidden `md_image` and `md_video` snapshot, sharing the
+    /// selected tile's texture) don't make it reload.
     fn draw_bound(&self, tiled: bool, size: Option<Vec2>) -> Option<Vec2> {
         if tiled || self.target_is_min || self.bakes() {
             return None;
@@ -445,9 +442,7 @@ impl ImageComponent {
     /// whole image.
     fn keep_whole_if_baked(&mut self) {
         if self.bakes() {
-            if let Some(texture) = self.texture.clone() {
-                self.request_vram_bound(&texture, None);
-            }
+            self.pending_bound = Some(None);
         }
     }
 
@@ -462,7 +457,6 @@ impl ImageComponent {
     pub fn set_image(&mut self, path: &str, tile: bool) {
         self.async_pending = false;
         let bound = self.draw_bound(tile, None);
-        let visible = self.base.visible;
 
         // Skip fileExists() — it calls stat64 which blocks on NAS paths.
         // TextureData::load() handles missing files gracefully (returns empty texture).
@@ -477,7 +471,7 @@ impl ImageComponent {
                     self.dynamic,
                     true,
                     bound,
-                    visible,
+                    false,
                 ));
             }
         } else {
@@ -488,16 +482,13 @@ impl ImageComponent {
                 self.dynamic,
                 true,
                 bound,
-                visible,
+                false,
             ));
         }
-        // a hidden image tells its bound at its first draw (0: not told)
-        self.vram_bound = if visible {
-            bound.unwrap_or(Vec2::new(f32::INFINITY, f32::INFINITY))
-        } else {
-            Vec2::ZERO
-        };
-        self.pending_bound = (!visible).then_some(bound);
+        // OptimizeVRAM: the bound creates the texture; an existing one is
+        // told at the first draw (0: not told yet)
+        self.vram_bound = Vec2::ZERO;
+        self.pending_bound = Some(bound);
 
         self.resize();
     }
@@ -537,7 +528,6 @@ impl ImageComponent {
         self.async_pending = false;
         self.texture_path = path.to_owned();
         let bound = self.draw_bound(tile, None);
-        let visible = self.base.visible;
 
         // Skip the fileExists() check used by setImage() — it calls stat64 which blocks
         // on NAS. Instead, just hand the path to TextureResource and let the background
@@ -553,7 +543,7 @@ impl ImageComponent {
                     self.dynamic,
                     false,
                     bound,
-                    visible,
+                    false,
                 ));
             }
         } else {
@@ -564,16 +554,13 @@ impl ImageComponent {
                 self.dynamic,
                 false,
                 bound,
-                visible,
+                false,
             ));
         }
-        // a hidden image tells its bound at its first draw (0: not told)
-        self.vram_bound = if visible {
-            bound.unwrap_or(Vec2::new(f32::INFINITY, f32::INFINITY))
-        } else {
-            Vec2::ZERO
-        };
-        self.pending_bound = (!visible).then_some(bound);
+        // OptimizeVRAM: the bound creates the texture; an existing one is
+        // told at the first draw (0: not told yet)
+        self.vram_bound = Vec2::ZERO;
+        self.pending_bound = Some(bound);
 
         if let Some(texture) = &self.texture {
             // Check if the texture is already loaded (e.g. cache hit)
@@ -2046,14 +2033,16 @@ mod tests {
         assert_eq!(tex.reduction(), 1);
 
         // another requester drawing it larger shares the texture: reloaded
+        // before its first draw
         let mut big = sized(&on, Vec2::new(400.0, 400.0), false);
         assert!(Rc::ptr_eq(&big.get_texture().unwrap(), &tex));
-        assert_eq!(tex.reduction(), 0);
+        assert_eq!(tex.reduction(), 1);
         settings::set_bool("OptimizeVRAM", false);
         let mut big_whole = sized(&off, Vec2::new(400.0, 400.0), false);
         settings::set_bool("OptimizeVRAM", true);
         let id = Transform::IDENTITY;
         assert!(rasterize(&rec, &mut big, &id) == rasterize(&rec, &mut big_whole, &id));
+        assert_eq!(tex.reduction(), 0);
 
         // a rotated draw (triangles, base level) asks for the whole image
         let rotated_path = detailed_png(dir.path(), "rot.png", 640, 480);
@@ -2068,6 +2057,7 @@ mod tests {
         let mut fx = sized(&fx_path, Vec2::new(100.0, 100.0), false);
         assert_eq!(fx.get_texture().unwrap().reduction(), 2);
         fx.set_saturation(0.5);
+        rasterize(&rec, &mut fx, &id);
         assert_eq!(fx.get_texture().unwrap().reduction(), 0);
     }
 
