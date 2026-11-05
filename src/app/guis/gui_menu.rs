@@ -1694,13 +1694,18 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
 
     s.add_switch(tr("THREADED LOADING"), "", "ThreadedLoading", true, None);
     s.add_switch(tr("ASYNC IMAGE LOADING"), "", "AsyncImages", true, None);
-    s.add_switch(
-        tr("OPTIMIZE IMAGES VRAM USE"),
-        "",
-        "OptimizeVRAM",
-        true,
-        None,
-    );
+    // Deliberate difference: only the software renderer reduces images
+    // (the GPU renderers sample them whole, see `texture_resource::
+    // optimize_vram`): the switch is hidden where it would do nothing.
+    if !has_gpu_renderer() {
+        s.add_switch(
+            tr("OPTIMIZE IMAGES VRAM USE"),
+            "",
+            "OptimizeVRAM",
+            true,
+            None,
+        );
+    }
     s.add_switch(
         tr("OPTIMIZE VIDEO VRAM USAGE"),
         "",
@@ -2376,10 +2381,11 @@ pub(crate) mod tests {
             "DIRECTORY DEPTH TO INDEX",
             "THREADED LOADING",
             "ASYNC IMAGE LOADING",
-            "OPTIMIZE IMAGES VRAM USE",
-            "OPTIMIZE VIDEO VRAM USAGE",
-            "USE FILESYSTEM CACHE",
         ]);
+        if !has_gpu_renderer() {
+            v.push("OPTIMIZE IMAGES VRAM USE");
+        }
+        v.extend(["OPTIMIZE VIDEO VRAM USAGE", "USE FILESYSTEM CACHE"]);
         v
     }
 
