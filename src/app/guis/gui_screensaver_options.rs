@@ -423,11 +423,14 @@ mod tests {
         env.press(KEY_A);
         assert!(top_is::<GuiTextEditPopup>());
         with_top(|p: &GuiTextEditPopup| assert_eq!(p.text().borrow().get_value(), "first"));
-        // A starts editing, RETURN stops
+        // the on-screen keyboard: A starts editing, RETURN stops
         env.press(KEY_A);
         window::text_input("X");
         env.press(KEY_A);
-        // the popup's OK button (down to the buttons, A)
+        // its OK key (down to the keys, then the right column's second
+        // row)
+        env.press(KEY_DOWN);
+        env.press(KEY_LEFT);
         env.press(KEY_DOWN);
         env.press(KEY_A);
         assert!(top_is::<GuiScreensaverOptions>());

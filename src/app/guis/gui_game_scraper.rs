@@ -289,7 +289,7 @@ mod tests {
 
     use super::*;
     use crate::app::components::scraper_search_component::tests::{png, screenscraper_game};
-    use crate::app::guis::test_util::{self, A, B, DOWN, Fixture, RIGHT};
+    use crate::app::guis::test_util::{self, A, B, DOWN, Fixture, RIGHT, START};
     use crate::app::platform_id::PlatformId;
     use crate::app::scrapers::scraper::test_util::TestServer;
     use crate::app::scrapers::screen_scraper::test_api_url;
@@ -396,11 +396,12 @@ mod tests {
                 .is::<GuiTextEditPopup>()
         );
         assert_eq!(gui.borrow().grid().borrow().cursor(), Vec2i::new(0, 5));
+        // the on-screen keyboard: A edits the text field, RETURN stops,
+        // START accepts
         test_util::press(&cfg, A);
         window::text_input("!");
         test_util::press(&cfg, A);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, A);
+        test_util::press(&cfg, START);
         assert_eq!(
             gui.borrow().search_params().borrow().name_override,
             "Sonic!"

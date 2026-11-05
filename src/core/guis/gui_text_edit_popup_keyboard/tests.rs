@@ -613,8 +613,7 @@ fn shifted_korean_releases_shift() {
 #[test]
 fn the_factory_builds_the_keyboard() {
     let (_lock, cfg, log) = setup();
-    assert!(!gui_text_edit_popup::uses_keyboard());
-    gui_text_edit_popup::set_use_keyboard(true);
+    // the default, in test builds too
     assert!(gui_text_edit_popup::uses_keyboard());
 
     let popup = GuiTextEditPopup::new("name", "abc", callback(&log), false);
@@ -654,6 +653,7 @@ fn the_factory_builds_the_keyboard() {
     gui_text_edit_popup::set_use_keyboard(false);
     let popup = GuiTextEditPopup::new("name", "abc", callback(&log), false);
     assert!(popup.es().is_some());
+    gui_text_edit_popup::set_use_keyboard(true);
 }
 
 /// Every layout, with its name.

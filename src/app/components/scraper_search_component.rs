@@ -1264,7 +1264,7 @@ pub(crate) mod tests {
     use std::time::{Duration, Instant};
 
     use super::*;
-    use crate::app::guis::test_util::{self, A, B, DOWN, Fixture, RIGHT, UP};
+    use crate::app::guis::test_util::{self, A, B, DOWN, Fixture, RIGHT, START, UP};
     use crate::app::platform_id::PlatformId;
     use crate::app::scrapers::games_db_json_scraper_resources::test_api_url as gamesdb_api_url;
     use crate::app::scrapers::games_db_json_scraper_resources::tests::resource_routes;
@@ -1665,11 +1665,11 @@ pub(crate) mod tests {
         // the clean name
         assert_eq!(popup_value(), "Sonic");
         let cfg = test_util::keyboard();
+        // the on-screen keyboard: A edits the text field, RETURN stops
         test_util::press(&cfg, A);
         window::text_input(" 2");
         test_util::press(&cfg, A);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, A); // SEARCH
+        test_util::press(&cfg, START); // SEARCH
         assert_eq!(window::get_gui_stack_size(), 0);
         assert_eq!(params.borrow().name_override, "Sonic 2");
         assert!(comp.borrow().is_accept_blocked());

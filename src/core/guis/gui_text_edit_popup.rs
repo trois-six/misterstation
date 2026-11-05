@@ -9,9 +9,7 @@
 //! Callers build a [`GuiTextEditPopup`]: a factory that builds Batocera's
 //! on-screen keyboard ([`GuiTextEditPopupKeyboard`], feature P6) in its
 //! place while Batocera's `UseOSK` setting is on (its default), so every
-//! text entry gets it without changing its callers. Test builds start with
-//! ES's popup (see `set_use_keyboard`) so that the ES characterization
-//! tests of the callers keep driving ES's layout.
+//! text entry gets it without changing its callers; test builds too.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -42,8 +40,8 @@ pub type OkCallback = Rc<dyn Fn(&str)>;
 
 thread_local! {
     /// Whether [`GuiTextEditPopup`] may build the on-screen keyboard:
-    /// always in the application; test builds start with ES's popup.
-    static USE_KEYBOARD: Cell<bool> = const { Cell::new(!cfg!(test)) };
+    /// always in the application; tests may turn it off.
+    static USE_KEYBOARD: Cell<bool> = const { Cell::new(true) };
 }
 
 /// True when [`GuiTextEditPopup`] builds the on-screen keyboard:
@@ -52,16 +50,15 @@ pub fn uses_keyboard() -> bool {
     USE_KEYBOARD.with(Cell::get) && settings::get_bool("UseOSK")
 }
 
-/// Lets [`GuiTextEditPopup`] build the on-screen keyboard (`true`, when
-/// `UseOSK` is on) or always ES's popup, on this thread. Test builds start
-/// with ES's popup.
+/// Lets [`GuiTextEditPopup`] build the on-screen keyboard (`true`, the
+/// default, when `UseOSK` is on) or always ES's popup, on this thread.
 #[cfg(test)]
 pub(crate) fn set_use_keyboard(keyboard: bool) {
     USE_KEYBOARD.with(|c| c.set(keyboard));
 }
 
 /// The text entry popup: Batocera's on-screen keyboard, or ES's popup
-/// (`UseOSK` off, or test builds: see the module docs).
+/// (`UseOSK` off).
 pub struct GuiTextEditPopup {
     popup: Popup,
 }
@@ -452,6 +449,8 @@ mod tests {
         clear_stack();
         let log = Log::default();
         let cfg = keyboard();
+        // ES's popup (Batocera's UseOSK off)
+        set_use_keyboard(false);
 
         let (id, text) = push(GuiTextEditPopup::new("name", "abc", callback(&log), false));
         assert_eq!(window::peek_gui_id(), Some(id));
@@ -476,6 +475,7 @@ mod tests {
         press(&cfg, SDLK_RETURN);
         assert_eq!(*log.borrow(), ["ok \"abcde\" stack=1"]);
         assert_eq!(window::get_gui_stack_size(), 0);
+        set_use_keyboard(true);
     }
 
     #[test]
@@ -485,6 +485,8 @@ mod tests {
         clear_stack();
         let log = Log::default();
         let cfg = keyboard();
+        // ES's popup (Batocera's UseOSK off)
+        set_use_keyboard(false);
 
         push(GuiTextEditPopup::new("name", "abc", callback(&log), false));
         press(&cfg, SDLK_DOWN);
@@ -502,6 +504,7 @@ mod tests {
         press(&cfg, SDLK_ESCAPE);
         assert_eq!(window::get_gui_stack_size(), 0);
         assert!(log.borrow().is_empty());
+        set_use_keyboard(true);
     }
 
     #[test]

@@ -1297,14 +1297,14 @@ mod tests {
             (popup.text().borrow().get_value(), popup.is_multi_line())
         };
 
-        // the name: a text popup
+        // the name: a text popup (the on-screen keyboard: A edits the text
+        // field, RETURN stops, START accepts)
         test_util::press(&cfg, A);
         assert_eq!(popup_multi_line(), ("Zelda".to_owned(), false));
         test_util::press(&cfg, A);
         window::text_input(" II");
         test_util::press(&cfg, A);
-        test_util::press(&cfg, DOWN);
-        test_util::press(&cfg, A);
+        test_util::press(&cfg, START);
         assert_eq!(values(&gui)[0], "Zelda II");
         // nothing saved yet
         assert_eq!(zelda.metadata.borrow().get("name"), "Zelda");
