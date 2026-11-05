@@ -101,12 +101,41 @@ impl Backend for SoftwareBackend {
         }
         self.last_swap = Swap::Unchanged;
         if !dirty.is_empty() {
-            fill(&mut self.frame, self.width, dirty, 0xFF00_0000);
+            // The dirty area is cleared to black before the commands are
+            // replayed over it, except where the first command drawing
+            // there writes opaque pixels (a background): each pixel it
+            // writes ignores the black under it. (`settled`: done.)
+            let mut settled = false;
             #[cfg(feature = "perf-stats")]
-            let mut drawn = 0u64;
+            let (mut drawn, mut cleared_px) = (0u64, 0u64);
             for (cmd, verts) in list.iter() {
                 let clip = cmd.clip.intersect(&dirty);
                 if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
+                    if !settled {
+                        match layer(cmd, verts, dirty) {
+                            // draws nothing there (an adjacent system's
+                            // background during a carousel scroll): the
+                            // next command decides
+                            Layer::Empty => {}
+                            Layer::Opaque(covered) => {
+                                settled = true;
+                                fill_around(&mut self.frame, self.width, dirty, covered);
+                                #[cfg(feature = "perf-stats")]
+                                {
+                                    cleared_px = (dirty.w as u64) * (dirty.h as u64)
+                                        - (covered.w as u64) * (covered.h as u64);
+                                }
+                            }
+                            Layer::Other => {
+                                settled = true;
+                                fill(&mut self.frame, self.width, dirty, 0xFF00_0000);
+                                #[cfg(feature = "perf-stats")]
+                                {
+                                    cleared_px = (dirty.w as u64) * (dirty.h as u64);
+                                }
+                            }
+                        }
+                    }
                     #[cfg(feature = "perf-stats")]
                     {
                         let r = cmd.bounds.intersect(&clip);
@@ -122,10 +151,18 @@ impl Backend for SoftwareBackend {
                     );
                 }
             }
+            if !settled {
+                // nothing drawn there: black
+                fill(&mut self.frame, self.width, dirty, 0xFF00_0000);
+                #[cfg(feature = "perf-stats")]
+                {
+                    cleared_px = (dirty.w as u64) * (dirty.h as u64);
+                }
+            }
             #[cfg(feature = "perf-stats")]
             {
                 let area = (dirty.w as u64) * (dirty.h as u64);
-                crate::core::perf_stats::software_frame(area, drawn, area);
+                crate::core::perf_stats::software_frame(cleared_px, drawn, area);
             }
             if self.effects.is_empty() || self.surface_fuses {
                 self.surface
@@ -236,6 +273,38 @@ fn fill(frame: &mut [u32], stride: i32, r: Rect, color: u32) {
     }
 }
 
+/// Clears `area` to black except `covered` (a rectangle inside it): the
+/// bands above and below it, and on its left and right.
+fn fill_around(frame: &mut [u32], stride: i32, area: Rect, covered: Rect) {
+    let black = 0xFF00_0000;
+    let (right, bottom) = (covered.x + covered.w, covered.y + covered.h);
+    let (area_right, area_bottom) = (area.x + area.w, area.y + area.h);
+    fill(
+        frame,
+        stride,
+        Rect::new(area.x, area.y, area.w, covered.y - area.y),
+        black,
+    );
+    fill(
+        frame,
+        stride,
+        Rect::new(area.x, bottom, area.w, area_bottom - bottom),
+        black,
+    );
+    fill(
+        frame,
+        stride,
+        Rect::new(area.x, covered.y, covered.x - area.x, covered.h),
+        black,
+    );
+    fill(
+        frame,
+        stride,
+        Rect::new(right, covered.y, area_right - right, covered.h),
+        black,
+    );
+}
+
 fn draw(
     frame: &mut [u32],
     stride: i32,
@@ -275,6 +344,48 @@ fn draw_quads(
                 }
             }
         }
+    }
+}
+
+/// What a command drawn first over `area` does to it (see
+/// [`layer`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Layer {
+    /// Writes no pixel of `area`.
+    Empty,
+    /// Writes every pixel of this rectangle of `area`, and no other, with
+    /// a value that doesn't depend on the pixel under it: clearing it
+    /// first is useless.
+    Opaque(Rect),
+    /// Anything else (or not known).
+    Other,
+}
+
+/// What `cmd` (with vertices `v`) does to `area` when it is the first
+/// command drawn there. It is [`Layer::Empty`] or [`Layer::Opaque`] only
+/// for a single axis-aligned quad: empty when [`rect`] draws no pixel of
+/// it (the same spans), opaque over the pixels [`rect`] draws there when
+/// it is blended with `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`, with opaque
+/// vertex colors and no texture or an opaque one (its mip levels are
+/// opaque too): [`blend`] and [`over`] then store the source as is, and
+/// [`modulate`] of two alphas of 255 is 255.
+fn layer(cmd: &ListCmd, v: &[Vertex], area: Rect) -> Layer {
+    if cmd.kind != Primitive::TriangleStrip || v.len() != 4 || !is_rect(v) {
+        return Layer::Other;
+    }
+    let clip = cmd.clip.intersect(&area);
+    let (px0, px1) = span(v[0].pos.x, v[2].pos.x, clip.x, clip.x + clip.w);
+    let (py0, py1) = span(v[0].pos.y, v[1].pos.y, clip.y, clip.y + clip.h);
+    if px0 >= px1 || py0 >= py1 {
+        return Layer::Empty;
+    }
+    let opaque = (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
+        && v.iter().all(|v| v.col & 0xFF == 0xFF)
+        && cmd.texture.as_ref().is_none_or(|t| t.is_opaque());
+    if opaque {
+        Layer::Opaque(Rect::new(px0, py0, px1 - px0, py1 - py0))
+    } else {
+        Layer::Other
     }
 }
 
@@ -921,7 +1032,7 @@ fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vert
     let (tw, th) = cmd.texture.as_ref().map_or((1.0, 1.0), |t| {
         (t.full_width() as f32, t.full_height() as f32)
     });
-    // Texel footprint: texture-space length of a screen pixel along an edge.
+    // Texel footprint (in texels of the image's own size, see `rect`): texture-space length of a screen pixel along an edge.
     let edge = |p: Vec2, q: Vec2| (q - p).x.abs().max((q - p).y.abs()).max(1.0);
     let du = ((t[1].tex.x - t[0].tex.x) * tw).abs() / edge(a, b);
     let dv = ((t[2].tex.y - t[0].tex.y) * th).abs() / edge(a, c);
@@ -1529,6 +1640,210 @@ mod tests {
             draw_quads(&mut b, w, cmd.clip, cmd, verts, None);
             assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
         }
+    }
+
+    /// A random layer under the others: often a quad covering the
+    /// screen (or the clip) with an opaque color or texture, the case
+    /// where the clear is skipped.
+    fn random_background(rng: &mut Rng, w: i32, h: i32) -> DrawCmd {
+        let mut cmd = random_quad(rng, w, h);
+        if rng.below(4) != 0 {
+            let (x0, y0) = (-rng.coord(0.0, 0.6), -rng.coord(0.0, 0.6));
+            let (x1, y1) = (
+                w as f32 + rng.coord(-0.6, 3.0),
+                h as f32 + rng.coord(-0.6, 3.0),
+            );
+            for (v, (x, y)) in cmd
+                .verts
+                .iter_mut()
+                .zip([(x0, y0), (x0, y1), (x1, y0), (x1, y1)])
+            {
+                v.pos = Vec2::new(x, y);
+            }
+            if rng.below(3) != 0 {
+                for v in &mut cmd.verts {
+                    v.col |= 0xFF;
+                }
+            }
+            if rng.below(4) != 0 {
+                cmd.src = Blend::SrcAlpha;
+                cmd.dst = Blend::OneMinusSrcAlpha;
+                cmd.clip = Rect::new(0, 0, w, h);
+            }
+        }
+        cmd
+    }
+
+    /// Rendering a frame over whatever the previous one left, the clear
+    /// skipped or not, gives the pixels of the same list drawn over black.
+    #[test]
+    fn skipping_the_clear_under_an_opaque_layer_changes_no_pixel() {
+        let (w, h) = (53, 41);
+        let mut rng = Rng(0x5EED_C1EA);
+        let probe = Probe {
+            width: w,
+            ..Probe::default()
+        };
+        let mut backend = SoftwareBackend::new(w, h, Box::new(probe.clone()));
+        let mut prev = DisplayList::new();
+        let mut skipped = 0;
+        for i in 0..3000 {
+            let mut cmds = Vec::new();
+            // layers drawing nothing first (off screen, outside their
+            // clip), sometimes
+            if rng.below(3) == 0 {
+                let mut off = random_quad(&mut rng, w, h);
+                for v in &mut off.verts {
+                    v.pos.x -= 3.0 * w as f32;
+                }
+                cmds.push(off);
+            }
+            cmds.push(random_background(&mut rng, w, h));
+            for _ in 0..rng.below(3) {
+                cmds.push(random_quad(&mut rng, w, h));
+            }
+            let list = DisplayList::from_cmds(&cmds);
+            let screen = Rect::new(0, 0, w, h);
+            let dirty = if i % 2 == 0 {
+                screen
+            } else {
+                diff_area(&prev, &list).intersect(&screen)
+            };
+            let first = list
+                .iter()
+                .map(|(c, v)| layer(c, v, dirty))
+                .find(|l| *l != Layer::Empty);
+            if first == Some(Layer::Opaque(dirty)) {
+                skipped += 1;
+            }
+            // what the previous frame left is not black
+            backend.render_list(&list, &prev, i % 2 == 0);
+            let expected = rasterize(&list, w, h);
+            assert!(backend.frame() == expected.as_slice(), "frame {i}");
+            prev = list;
+        }
+        // (the case under test is common)
+        assert!(skipped > 300, "{skipped}");
+    }
+
+    #[test]
+    fn opaque_layers_cover_their_area() {
+        let (w, h) = (16, 8);
+        let screen = Rect::new(0, 0, w, h);
+        let covers = |cmd: &DrawCmd, area: Rect| {
+            let list = DisplayList::from_cmds(std::slice::from_ref(cmd));
+            let (c, v) = list.iter().next().unwrap();
+            layer(c, v, area) == Layer::Opaque(area)
+        };
+        let full = [0.0, 0.0, w as f32, h as f32];
+        let uv = [0.0, 0.0, 1.0, 1.0];
+        assert!(covers(&quad(None, full, uv, 0x123456FF, w, h), screen));
+        // pixel centers: 0.4 to 15.6 still covers every pixel
+        assert!(covers(
+            &quad(None, [0.4, 0.4, 15.6, 7.6], uv, 0xFF, w, h),
+            screen
+        ));
+        assert!(!covers(
+            &quad(None, [0.6, 0.0, 16.0, 8.0], uv, 0xFF, w, h),
+            screen
+        ));
+        assert!(covers(
+            &quad(None, [0.6, 0.0, 16.0, 8.0], uv, 0xFF, w, h),
+            Rect::new(1, 0, 15, 8)
+        ));
+        // translucent color
+        assert!(!covers(&quad(None, full, uv, 0x123456FE, w, h), screen));
+        // clipped
+        let mut clipped = quad(None, full, uv, 0xFF, w, h);
+        clipped.clip = Rect::new(0, 0, 8, 8);
+        assert!(!covers(&clipped, screen));
+        assert!(covers(&clipped, Rect::new(2, 2, 6, 6)));
+        // other blend factors
+        let mut add = quad(None, full, uv, 0xFF, w, h);
+        add.dst = Blend::One;
+        assert!(!covers(&add, screen));
+        // textures: opaque or not
+        let opaque = Texture::new(
+            TextureType::Rgba,
+            true,
+            true,
+            1,
+            2,
+            Some(&[9, 9, 9, 255, 1, 2, 3, 255]),
+        );
+        let holed = Texture::new(
+            TextureType::Rgba,
+            true,
+            true,
+            1,
+            2,
+            Some(&[9, 9, 9, 255, 1, 2, 3, 254]),
+        );
+        let short = Texture::new(TextureType::Rgba, true, true, 1, 2, Some(&[9, 9, 9, 255]));
+        let glyphs = Texture::from_alpha(1, 1, vec![255], true);
+        assert!(opaque.is_opaque());
+        assert!(!holed.is_opaque() && !short.is_opaque() && !glyphs.is_opaque());
+        assert!(covers(
+            &quad(Some(&opaque), full, uv, 0xFFFFFFFF, w, h),
+            screen
+        ));
+        for t in [&holed, &short, &glyphs] {
+            assert!(!covers(&quad(Some(t), full, uv, 0xFFFFFFFF, w, h), screen));
+        }
+        // an update keeps the flag only while the texels stay opaque
+        opaque.update(0, 0, 1, 1, &[0, 0, 0, 255]);
+        assert!(opaque.is_opaque());
+        opaque.update(0, 1, 1, 1, &[0, 0, 0, 0]);
+        assert!(!opaque.is_opaque());
+        // several quads in one command, a rotated quad
+        let mut two = quad(None, full, uv, 0xFF, w, h);
+        let extra = two.verts.clone();
+        two.verts.extend(extra);
+        assert!(!covers(&two, screen));
+        let mut rotated = quad(None, full, uv, 0xFF, w, h);
+        rotated.verts[1].pos.x += 1.0;
+        assert!(!covers(&rotated, screen));
+
+        // quads drawing no pixel of the area, whatever they are
+        let layer_of = |cmd: &DrawCmd, area: Rect| {
+            let list = DisplayList::from_cmds(std::slice::from_ref(cmd));
+            let (c, v) = list.iter().next().unwrap();
+            layer(c, v, area)
+        };
+        let left = [-16.0, 0.0, 0.0, 8.0];
+        assert_eq!(
+            layer_of(&quad(None, left, uv, 0xFF, w, h), screen),
+            Layer::Empty
+        );
+        assert_eq!(
+            layer_of(&quad(Some(&holed), left, uv, 0x80, w, h), screen),
+            Layer::Empty
+        );
+        // pixel centers: up to 0.5 covers no pixel
+        let sliver = [-16.0, 0.0, 0.5, 8.0];
+        assert_eq!(
+            layer_of(&quad(None, sliver, uv, 0xFF, w, h), screen),
+            Layer::Empty
+        );
+        let column = [-16.0, 0.0, 0.6, 8.0];
+        assert_eq!(
+            layer_of(&quad(None, column, uv, 0xFF, w, h), screen),
+            Layer::Opaque(Rect::new(0, 0, 1, 8))
+        );
+        assert_eq!(
+            layer_of(&quad(None, column, uv, 0xFE, w, h), screen),
+            Layer::Other
+        );
+        assert_eq!(layer_of(&clipped, Rect::new(8, 0, 8, 8)), Layer::Empty);
+        assert_eq!(
+            layer_of(&clipped, screen),
+            Layer::Opaque(Rect::new(0, 0, 8, 8))
+        );
+        assert_eq!(
+            layer_of(&quad(None, full, uv, 0xFF, w, h), screen),
+            Layer::Opaque(screen)
+        );
+        assert_eq!(layer_of(&two, screen), Layer::Other);
     }
 
     /// A quad command of ES's layout (`tex` = left, top, right, bottom).

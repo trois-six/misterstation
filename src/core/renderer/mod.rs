@@ -130,6 +130,10 @@ pub struct Texture {
     /// minify without aliasing.
     mips: RefCell<Vec<Rc<MipLevel>>>,
     gpu: RefCell<Option<(u32, Box<dyn GpuHandle>)>>,
+    /// Every texel is opaque (RGBA, alpha 255): drawn with an opaque color
+    /// and `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`, it hides what is under it.
+    /// Computed when the texels are set (false when unknown).
+    opaque: Cell<bool>,
     /// `OptimizeVRAM`: the image's own size and the 2x box steps these
     /// texels were reduced by (see [`Texture::set_reduction`]); the
     /// texture's size and no step otherwise.
@@ -172,11 +176,13 @@ impl Texture {
         data: Option<&[u8]>,
     ) -> TextureRef {
         let n = width as usize * height as usize;
+        let mut opaque = false;
         let pixels = match kind {
             TextureType::Rgba => {
                 let mut p = vec![0u32; n];
                 if let Some(d) = data {
-                    rgba_into(d, &mut p);
+                    // texels the data leaves out stay transparent
+                    opaque = rgba_into(d, &mut p) && n > 0 && d.len() / 4 >= n;
                 }
                 Pixels::Rgba(p)
             }
@@ -199,6 +205,7 @@ impl Texture {
             version: Cell::new(0),
             mips: RefCell::new(Vec::new()),
             gpu: RefCell::new(None),
+            opaque: Cell::new(opaque),
             full: Cell::new((width, height, 0)),
         };
         TEXTURE_BYTES.fetch_add(tex.mem_usage(), Ordering::Relaxed);
@@ -231,6 +238,12 @@ impl Texture {
 
     pub fn pixels(&self) -> Ref<'_, Pixels> {
         self.pixels.borrow()
+    }
+
+    /// Every texel is opaque (an RGBA texture whose texels all have alpha
+    /// 255, and their mip levels too); false when unknown.
+    pub fn is_opaque(&self) -> bool {
+        self.opaque.get()
     }
 
     /// `OptimizeVRAM`: these texels are the image of `full_width` x
@@ -283,11 +296,15 @@ impl Texture {
         let (x, y, w) = (x as usize, y as usize, w as usize);
         match &mut *self.pixels.borrow_mut() {
             Pixels::Rgba(p) => {
+                let mut opaque = self.opaque.get();
                 for row in 0..rows {
                     let src = &data[row * w * 4..row * w * 4 + len * 4];
                     let start = (y + row) * tw + x;
-                    rgba_into(src, &mut p[start..start + len]);
+                    opaque &= rgba_into(src, &mut p[start..start + len]);
                 }
+                // (a texture that was not opaque is not scanned again:
+                // it stays "unknown")
+                self.opaque.set(opaque);
             }
             Pixels::Alpha(p) => {
                 for row in 0..rows {
@@ -340,6 +357,10 @@ impl Texture {
         linear: bool,
         repeat: bool,
     ) -> TextureRef {
+        let opaque = match &pixels {
+            Pixels::Rgba(p) => all_opaque(p),
+            Pixels::Alpha(_) => false,
+        };
         let tex = Texture {
             kind,
             linear,
@@ -350,6 +371,7 @@ impl Texture {
             version: Cell::new(0),
             mips: RefCell::new(Vec::new()),
             gpu: RefCell::new(None),
+            opaque: Cell::new(opaque),
             full: Cell::new((width, height, 0)),
         };
         TEXTURE_BYTES.fetch_add(tex.mem_usage(), Ordering::Relaxed);
@@ -437,11 +459,21 @@ fn mip_exponent(x: f32) -> u32 {
     ((x.to_bits() >> 23) & 0xFF).saturating_sub(127)
 }
 
-fn rgba_into(data: &[u8], out: &mut [u32]) {
+/// Converts RGBA bytes to `0xAARRGGBB` texels; returns whether every
+/// texel written is opaque (folded into the copy: one AND per texel).
+fn rgba_into(data: &[u8], out: &mut [u32]) -> bool {
+    let mut alpha = 0xFF;
     for (dst, s) in out.iter_mut().zip(data.chunks_exact(4)) {
+        alpha &= s[3];
         *dst =
             u32::from(s[3]) << 24 | u32::from(s[0]) << 16 | u32::from(s[1]) << 8 | u32::from(s[2]);
     }
+    alpha == 0xFF
+}
+
+/// Every `0xAARRGGBB` texel is opaque.
+fn all_opaque(texels: &[u32]) -> bool {
+    texels.iter().fold(0xFF00_0000, |acc, t| acc & t) == 0xFF00_0000
 }
 
 fn downsample(src: &[u32], sw: u32, sh: u32, w: u32, h: u32) -> Vec<u32> {
