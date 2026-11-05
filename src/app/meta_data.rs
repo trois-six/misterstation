@@ -7,7 +7,7 @@
 //! `createFromXML` set all of them), so the values are stored here by
 //! position in the declaration list: a value equal to its default is not
 //! stored (the declaration's string is read), the others follow each other
-//! in a single string (one allocation per game, instead of a map node and
+//! in a single buffer (one allocation per game, instead of a map node and
 //! a string per key in ES), and a key is looked up with a `match`: same
 //! behavior, a fraction of the memory and allocations for thousands of
 //! games. A key outside the declarations (ES's `set` accepts any key) is
@@ -430,50 +430,30 @@ fn load_sparse(
 /// The most keys a declaration list has (games: 18, folders: 13).
 const MAX_KEYS: usize = 18;
 
-/// One `Arc<str>` holding `parts` end to end: a single allocation, with no
-/// intermediate `String` (`Arc::<str>::from(String)` allocates again and
-/// copies).
-fn concat_arc(parts: &[&str]) -> Arc<str> {
-    let len = parts.iter().map(|p| p.len()).sum();
-    let mut bytes = Arc::<[u8]>::new_uninit_slice(len);
-    let out = Arc::get_mut(&mut bytes).expect("a new Arc is unique");
-    let mut at = 0;
-    for part in parts {
-        for (o, b) in out[at..at + part.len()].iter_mut().zip(part.as_bytes()) {
-            o.write(*b);
-        }
-        at += part.len();
-    }
-    // SAFETY: the `len` bytes were all written above.
-    let bytes = unsafe { bytes.assume_init() };
-    // SAFETY: the bytes are `str`s end to end, so valid UTF-8, and `str`
-    // has the layout of `[u8]`: the pointer is a valid `Arc<str>`.
-    unsafe { Arc::from_raw(Arc::into_raw(bytes) as *const str) }
-}
-
-/// The bytes of an end offset in [`Values`]'s header: 7 bits each, so the
-/// header is ASCII and the storage stays a `str`; 35 bits hold the 32 of
-/// an offset.
-const END_BYTES: usize = 5;
+/// The bytes of an end offset in [`Values`]'s storage.
+const END_BYTES: usize = 4;
 
 /// The values of ES's keys of a list (`mMap`), by position in the
 /// declaration list: a value equal to its key's default is not stored
 /// (the declaration's string is read instead), the others follow each
-/// other in one string, after a header holding where each of them ends.
-/// One allocation per list, none for a list holding only defaults.
+/// other in one buffer, followed by where each of them ends. One
+/// allocation per list, none for a list holding only defaults.
 ///
-/// The string is shared by the copies of a list (copy on write): a copy
+/// The buffer is shared by the copies of a list (copy on write): a copy
 /// (the metadata of a collection entry, `CollectionFileData`, and its
-/// `refreshMetadata`) allocates nothing, and a change builds a new string
+/// `refreshMetadata`) allocates nothing, and a change builds a new buffer
 /// for the list changed only, so each copy keeps ES's value semantics.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 struct Values {
     /// Bit `i`: the `i`-th key has a value of its own (not its default).
     own: u32,
-    /// For each value of its own, in declaration order, where it ends in
-    /// the text ([`END_BYTES`] bytes each), then the text: the values of
-    /// their own end to end. `None` when no key has a value of its own.
-    data: Option<Arc<str>>,
+    /// The values of their own end to end, in declaration order, then
+    /// where each of them ends in that text ([`END_BYTES`] bytes each,
+    /// little endian), last value first: the `k`-th value of its own ends
+    /// at the `k`-th offset from the end of the buffer, so it is found
+    /// without counting the values. `None` when no key has a value of its
+    /// own.
+    data: Option<Arc<[u8]>>,
 }
 
 impl Values {
@@ -491,47 +471,54 @@ impl Values {
         Self::build(own, &parts).expect("the values of a list stay below 4 GB")
     }
 
-    /// The values `parts` of the keys of `own` (the others are ignored);
-    /// `None` when they reach 4 GB.
+    /// The values `parts` of the keys of `own` (the others are ignored),
+    /// in one allocation; `None` when they reach 4 GB.
     fn build(own: u32, parts: &[&str; MAX_KEYS]) -> Option<Self> {
         if own == 0 {
             return Some(Self::default());
         }
-        let mut header = [0u8; END_BYTES * MAX_KEYS];
-        let mut count = 0;
-        let mut own_parts = [""; MAX_KEYS + 1];
-        let mut end = 0u32;
-        for (i, part) in parts.iter().enumerate() {
-            if own & (1 << i) == 0 {
-                continue;
-            }
-            end = end.checked_add(u32::try_from(part.len()).ok()?)?;
-            let bytes = &mut header[count * END_BYTES..(count + 1) * END_BYTES];
-            for (b, byte) in bytes.iter_mut().enumerate() {
-                *byte = ((end >> (7 * (END_BYTES - 1 - b))) & 0x7f) as u8;
-            }
-            count += 1;
-            own_parts[count] = part;
+        let own_parts = || {
+            parts
+                .iter()
+                .enumerate()
+                .filter(move |(i, _)| own & (1 << i) != 0)
+                .map(|(_, part)| part.as_bytes())
+        };
+        let count = own.count_ones() as usize;
+        let text: usize = own_parts().map(<[u8]>::len).sum();
+        u32::try_from(text).ok()?;
+        let len = text + count * END_BYTES;
+        let mut data = Arc::<[u8]>::new_uninit_slice(len);
+        let out = Arc::get_mut(&mut data).expect("a new Arc is unique");
+        let mut end = 0;
+        for (k, part) in own_parts().enumerate() {
+            write_bytes(&mut out[end..end + part.len()], part);
+            end += part.len();
+            let at = len - (k + 1) * END_BYTES;
+            write_bytes(&mut out[at..at + END_BYTES], &(end as u32).to_le_bytes());
         }
-        own_parts[0] = std::str::from_utf8(&header[..count * END_BYTES]).expect("ASCII");
+        // SAFETY: the text and the offsets cover the `len` bytes, all
+        // written above.
+        let data = unsafe { data.assume_init() };
         Some(Self {
             own,
-            data: Some(concat_arc(&own_parts[..=count])),
+            data: Some(data),
         })
     }
 
     /// Where the `k`-th value of its own ends in the text of `data`.
-    fn end(data: &str, k: usize) -> usize {
-        data.as_bytes()[k * END_BYTES..(k + 1) * END_BYTES]
-            .iter()
-            .fold(0, |end, b| end << 7 | usize::from(*b))
+    fn end(data: &[u8], k: usize) -> usize {
+        let at = data.len() - (k + 1) * END_BYTES;
+        let bytes = data[at..at + END_BYTES].try_into().expect("END_BYTES");
+        u32::from_le_bytes(bytes) as usize
     }
 
     /// The values of their own, end to end.
     #[cfg(test)]
     fn text(&self) -> &str {
         let data = self.data.as_deref().unwrap_or_default();
-        &data[self.own.count_ones() as usize * END_BYTES..]
+        let text = data.len() - self.own.count_ones() as usize * END_BYTES;
+        std::str::from_utf8(&data[..text]).expect("UTF-8")
     }
 
     /// The value of the `i`-th key, `None` when it is its default.
@@ -540,16 +527,19 @@ impl Values {
             return None;
         }
         let data = self.data.as_deref()?;
-        let text = self.own.count_ones() as usize * END_BYTES;
         // the values of their own before this one
         let k = (self.own & ((1 << i) - 1)).count_ones() as usize;
         let start = if k == 0 { 0 } else { Self::end(data, k - 1) };
-        Some(&data[text + start..text + Self::end(data, k)])
+        let value = &data[start..Self::end(data, k)];
+        // SAFETY: `build` wrote whole `str`s end to end from the start of
+        // the buffer and the offsets where each ends: `value` is one of
+        // them.
+        Some(unsafe { std::str::from_utf8_unchecked(value) })
     }
 
     /// Sets (or, `None`, clears) the value of the `i`-th key. The values
-    /// are moved into a string of the new size (the copies sharing the old
-    /// string keep it).
+    /// are moved into a buffer of the new size (the copies sharing the old
+    /// buffer keep it).
     fn set(&mut self, i: usize, value: Option<&str>) {
         let mut parts = [""; MAX_KEYS];
         for (j, part) in parts.iter_mut().enumerate() {
@@ -568,6 +558,17 @@ impl Values {
         if let Some(values) = Self::build(own, &parts) {
             *self = values;
         }
+    }
+}
+
+/// Copies `bytes` into `out` (of the same length), a `memcpy`.
+fn write_bytes(out: &mut [std::mem::MaybeUninit<u8>], bytes: &[u8]) {
+    assert_eq!(out.len(), bytes.len());
+    // SAFETY: `out` and `bytes` have the same length and do not overlap
+    // (`out` is borrowed mutably); `MaybeUninit<u8>` has the layout of
+    // `u8`.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out.as_mut_ptr().cast::<u8>(), bytes.len());
     }
 }
 
@@ -938,7 +939,7 @@ impl MetaDataList {
     /// changed since; tests only).
     #[cfg(test)]
     pub(crate) fn shares_storage_with(&self, other: &MetaDataList) -> bool {
-        let same = |a: Option<&Arc<str>>, b: Option<&Arc<str>>| match (a, b) {
+        let same = |a: Option<&Arc<[u8]>>, b: Option<&Arc<[u8]>>| match (a, b) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             (a, b) => a.is_none() && b.is_none(),
         };
