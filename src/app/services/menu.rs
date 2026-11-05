@@ -6,7 +6,8 @@
 //! and asks for a reboot when it changes. Here, after the owner's
 //! decisions: ENABLE WEB API (`WebApi`, off), ENABLE PUBLIC WEB API ACCESS
 //! (Batocera's `PublicWebAccess`), WEB API TOKEN (`WebApiToken`, made up
-//! when public access is turned on without one, and shown), and ALLOW
+//! when public access is turned on without one, and shown once; a secret:
+//! masked in its row and typed in a password entry), and ALLOW
 //! DESTRUCTIVE WEB API REQUESTS (`WebApiDestructive`). A change applies
 //! when the menu closes (the server is started, stopped or restarted):
 //! no reboot. The keys are written only when not at their default, so
@@ -107,7 +108,7 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
         s.add_input_text_row(
             tr("WEB API TOKEN"),
             &value,
-            false,
+            true,
             None,
             Some(Rc::new(move |v: &str| {
                 *token.borrow_mut() = v.trim().to_owned()

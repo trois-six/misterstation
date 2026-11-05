@@ -56,6 +56,7 @@ use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
+use crate::core::components::text_edit_component::PASSWORD_MASK;
 use crate::core::gui_component::{
     self, BasicComponent, ComponentId, ComponentRef, GuiComponent, GuiComponentBase,
 };
@@ -218,9 +219,6 @@ fn set_string_value(id: &str, value: &str, store_in_settings: bool) -> bool {
         system_conf::set(id, value)
     }
 }
-
-/// The value a password row shows (Batocera's mask).
-const PASSWORD_MASK: &str = "*********";
 
 /// `std::function<void()>` of `onFinalize`, shared with the BACK button.
 type FinalizeFunc = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
@@ -649,7 +647,9 @@ impl GuiSettings {
 
         let menu = Rc::downgrade(&self.menu);
         let update_val: OkCallback = Rc::new(move |new_val: &str| {
-            let shown = if password { PASSWORD_MASK } else { new_val };
+            // Batocera bug fixed: a password cleared in the editor showed
+            // the mask, as if one was still set
+            let shown = Self::displayed_text(new_val, password);
             {
                 let mut ed = ed.borrow_mut();
                 ed.set_value(shown);
@@ -669,12 +669,10 @@ impl GuiSettings {
             let data = current();
             match &custom_editor {
                 Some(editor) => editor(&title, &data, update_val.clone()),
-                None => window::push_gui(gui_component::make(GuiTextEditPopup::new(
-                    &title,
-                    &data,
-                    update_val.clone(),
-                    false,
-                ))),
+                None => window::push_gui(gui_component::make(
+                    GuiTextEditPopup::new(&title, &data, update_val.clone(), false)
+                        .with_password(password),
+                )),
             }
         });
 
@@ -979,7 +977,7 @@ pub(crate) mod test_util {
     use std::rc::Rc;
 
     use crate::core::backend::keycodes::{
-        SDLK_BACKSPACE, SDLK_DOWN, SDLK_ESCAPE, SDLK_LEFT, SDLK_RETURN, SDLK_RIGHT, SDLK_UP,
+        SDLK_BACKSPACE, SDLK_DOWN, SDLK_ESCAPE, SDLK_LEFT, SDLK_RETURN, SDLK_RIGHT, SDLK_UP, SDLK_x,
     };
     use crate::core::components::component_list::ComponentList;
     use crate::core::components::i_list::IListComponent;
@@ -996,6 +994,7 @@ pub(crate) mod test_util {
     pub use crate::core::backend::keycodes::SDLK_RETURN as KEY_A;
     pub const KEY_B: i32 = SDLK_BACKSPACE;
     pub const KEY_START: i32 = SDLK_ESCAPE;
+    pub const KEY_X: i32 = SDLK_x;
     pub use crate::core::backend::keycodes::{
         SDLK_DOWN as KEY_DOWN, SDLK_LEFT as KEY_LEFT, SDLK_RIGHT as KEY_RIGHT,
     };
@@ -1062,6 +1061,7 @@ pub(crate) mod test_util {
         cfg.map_input("a", key(SDLK_RETURN));
         cfg.map_input("b", key(SDLK_BACKSPACE));
         cfg.map_input("start", key(SDLK_ESCAPE));
+        cfg.map_input("x", key(SDLK_x));
         cfg
     }
 
@@ -1498,6 +1498,60 @@ mod tests {
                 .contains("<string name=\"ScreenScraperPass\" value=\"secret\" />")
         );
         settings::set_string("ScreenScraperPass", "");
+    }
+
+    #[test]
+    fn password_rows_open_a_password_entry() {
+        let env = Env::new();
+        settings::set_string("ScreenScraperPass", "old");
+        let mut s = GuiSettings::new("accounts");
+        s.add_input_text_config_row("PASSWORD", "ScreenScraperPass", true, true, None);
+        s.add_input_text_config_row("USERNAME", "ScreenScraperUser", false, true, None);
+        let menu = s.menu().clone();
+        let value_of = |i: usize| -> String {
+            let menu = menu.borrow();
+            let list = menu.list().borrow();
+            list.ilist().entries[i].data.elements[1]
+                .component
+                .borrow()
+                .get_value()
+        };
+        assert_eq!(value_of(0), PASSWORD_MASK);
+        window::push_gui(gui_component::make(s));
+        window::flush_deferred();
+
+        // the on-screen keyboard, in password mode, from the stored value
+        env.press(KEY_A);
+        let text = with_top::<GuiTextEditPopup, _>(|p| {
+            assert!(p.keyboard().is_some());
+            p.text().clone()
+        });
+        assert!(text.borrow().is_password());
+        assert_eq!(text.borrow().get_value(), "old");
+        assert_eq!(text.borrow().shown_text(), "\u{2022}".repeat(3));
+        // A edits the field, RETURN stops, START (ESCAPE here) accepts
+        env.press(KEY_A);
+        window::text_input("!");
+        env.press(KEY_A);
+        env.press(KEY_START);
+        assert!(top_is::<GuiSettings>());
+        assert_eq!(settings::get_string("ScreenScraperPass"), "old!");
+        assert_eq!(value_of(0), PASSWORD_MASK);
+
+        // cleared: the row shows nothing (X accepts an empty text)
+        env.press(KEY_A);
+        env.press(KEY_X);
+        assert_eq!(settings::get_string("ScreenScraperPass"), "");
+        assert_eq!(value_of(0), "");
+
+        // not a password: a plain entry
+        env.press(KEY_DOWN);
+        env.press(KEY_A);
+        with_top::<GuiTextEditPopup, _>(|p| assert!(!p.text().borrow().is_password()));
+        window::remove_gui(window::peek_gui_id().unwrap());
+        window::flush_deferred();
+        settings::set_string("ScreenScraperPass", "");
+        settings::set_string("ScreenScraperUser", "");
     }
 
     #[test]
