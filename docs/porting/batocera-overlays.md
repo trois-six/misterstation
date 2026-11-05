@@ -4,7 +4,7 @@ title: Batocera window overlays, frame-rate box, frame limit and message box ico
 description: How MiSTerStation adds Batocera's on-screen clock, controller activity bar, network and battery indicator, volume box, frame-rate details, FPS limit and message box icons, event-driven and free when unused, with their costs on the DE10-Nano and the differences from Batocera.
 tags: [batocera, window, overlays, clock, battery, network, volume, framerate, msgbox]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -38,7 +38,9 @@ defaults[^bato-settings] and no switch back to ES's[^decisions].
 | `main.cpp` frame limit (`FpsLimit`)[^bato-main] | `fps_overlay::frame_wait`, `window_overlays::end_frame` |
 | `GuiMsgBox` icons and accelerator[^bato-msgbox] | `core::guis::gui_msg_box::{GuiMsgBoxIcon, GuiMsgBox::new_with_icon}` |
 | UI SETTINGS rows, FRONTEND DEVELOPER OPTIONS FPS LIMIT[^bato-menu] | `app::guis::menu_stubs::{ui_display_rows, video_options_rows}` |
-| `VolumeControl` change seen by `VolumeInfoComponent` | `app::volume_control::set_volume` reports the volume read back when it changed |
+| `VolumeControl` change seen by `VolumeInfoComponent` | `app::volume_control::set_volume` reports the volume read back when it changed; `volume_control::watch_changes` the changes made outside |
+| `BatteryIndicatorComponent`'s watcher thread (network, battery) | netlink sockets of `system_status::events`, watched through `core::wait_fds` |
+| (none: Batocera polls) | `core::wait_fds`: descriptors the main loop's wait watches |
 
 The window calls the overlay hooks at Batocera's places: `init` at the end
 of `Window::init`, `input` before the top GUI's (the bar never consumes an
@@ -119,13 +121,38 @@ screens.
 * Hidden under a menu when menus are full screen.
 * The icons are drawn for MiSTerStation (white, tinted by the color
   shift), like the message box icons below.
-* Lean: the states are read on the minute tick (the same wake-up as the
-  clock), through `system_status` (one small `/proc` and `/sys` read each,
-  no SD card access). Without a battery at the first reading, the battery
-  is not read again until the next theme change, window init or the
-  option turned on (a device's battery does not appear while it runs).
-  Batocera's watcher thread polls both every 5 seconds and forks
-  `batocera-planemode`.
+* Lean, event-driven: the states are read when the kernel reports a
+  change, through `system_status` (one small `/proc` and `/sys` read each,
+  no SD card access). Batocera's watcher thread polls both every 5 seconds
+  and forks `batocera-planemode`.
+  * Network (`ShowNetworkIndicator`): a `NETLINK_ROUTE` socket in the link,
+    IPv4 address and IPv4 route groups, opened at the first reading.
+    `/proc/net/route` is read again when a default route is added or
+    removed, an address changes, or a link changes (up, down, carrier);
+    the wireless extension events Wi-Fi drivers send around scans
+    (`RTM_NEWLINK` carrying `IFLA_WIRELESS`) and routes with a destination
+    are read and dropped without waking the loop.
+  * Battery (`ShowBattery`, only when one was found at the first reading):
+    a `NETLINK_KOBJECT_UEVENT` socket in the kernel's group; a uevent of a
+    `power_supply` device (level, status, charger plugged in or out) reads
+    the battery again. Other devices' uevents (hotplug) are dropped. As
+    some drivers do not report every level change (UPower polls for the
+    same reason), the level is also read on the minute tick seen by frames
+    that run anyway (the clock's, an input's); the loop is not woken for
+    it.
+  * The sockets are watched by the main loop's wait (see
+    [watched descriptors](#watched-descriptors)); the indicator is updated
+    at the start of the next frame.
+  * Fallback: when a socket cannot be opened (netlink unavailable, as in
+    some containers) or fails, that state is read on the minute tick,
+    which then wakes the loop (the previous behavior); `init` (after a
+    game) tries the socket again.
+  * Without a battery at the first reading, the battery is not read again
+    (and no socket is opened) until the next theme change, window init or
+    the option turned on (a device's battery does not appear while it
+    runs); a uevent finding the battery gone closes the battery socket.
+  * Turning an indicator off, or the battery indicator dropped, closes its
+    socket.
 * No plane mode on the targets: `planemodeIcon` is read, never shown.
 
 ## Volume box (P5)
@@ -142,8 +169,57 @@ screens.
   on the UI thread. Changes made before the first frame after
   `Window::init` are not shown (the volume restored at startup, a change
   during a game), as Batocera's first reading.
+* Changes made outside MiSTerStation (another program on ALSA, Main_MiSTer's
+  volume keys on a MiSTer) are shown too, as Batocera does: while
+  `VolumePopup` is on, `window_overlays::refresh` calls
+  `volume_control::watch_changes(true)` (`false` when it is turned off),
+  which watches the ALSA mixer's control events, or on a MiSTer
+  `Volume.dat` with inotify, in the main loop's wait (`core::wait_fds`).
+  The change is reported at the start of the next frame. On a MiSTer it
+  shows when Main saves the file, about one second after the key press
+  (see [the audio notes](/porting/core-audio.md)). Turning the option on
+  creates the volume control (the mixer opened, or `Volume.dat` read).
 * The box is built on the first change shown and rebuilt after a theme
   change (Batocera makes a new one there).
+
+## Watched descriptors
+
+`core::wait_fds` (not an ES file) lets an overlay's event source end the
+main loop's wait for events, with no timer:
+
+* `wait_fds::watch(fd, filter, on_ready)` registers a descriptor (owned
+  by the returned `Watch`; dropping it unregisters and closes it), on the
+  UI thread (thread-local registry, like the window).
+* Native backends (evdev: the framebuffer, and the desktop window on
+  Linux, whose 5 ms polling slices poll evdev): the evdev pump adds the
+  watched descriptors to its `poll(2)` set after the refresh descriptor
+  (`add_to_poll_set`) and hands the results to `take_poll_results`, which
+  runs the readable descriptors' filters and makes the backend report
+  `Event::Other` when one accepted something. No thread.
+* SDL: `SDL_WaitEventTimeout` cannot wait on a descriptor and SDL2 has no
+  way to add one, so a helper thread is the only way there. It is started
+  with the first watch when a backend registered a refresh hook (SDL's
+  `SDL_PushEvent`), blocks in `poll(2)` on the descriptors and an
+  `eventfd`, runs the filters and wakes the loop with
+  `power_saver::push_refresh_event`; it ends with the last watch.
+* A filter (`fn(BorrowedFd) -> Seen`) drains its descriptor where the
+  poll ran and returns `Nothing`, `Changed` or `Failed`. An accepted
+  descriptor is left out of the polls until `wait_fds::dispatch` (at the
+  start of `window_overlays::update`: every watch belongs to an overlay)
+  has run its owner's callback, so a readable descriptor never makes a wait
+  spin; a failed one (also `POLLHUP` / `POLLNVAL`) is never polled again
+  and its owner is told once.
+* Cost: with nothing watched, one empty-list test per evdev poll and per
+  frame; per descriptor, a `pollfd` per wait and the filter's reads when
+  it is readable. Nothing is allocated per wait.
+
+## Web images
+
+A finished download of a `WebImageComponent` (theme previews,
+RetroAchievements badges) ends the main loop's wait: the request is made
+with `HttpReqOptions::wake_ui_when_done`, whose thread pushes a refresh
+event once the result is sent, so the image replaces the busy animation
+at once instead of at the next input or power-saver timeout.
 
 ## Frame-rate box (M12) and frame limit (M11)
 
@@ -198,23 +274,25 @@ SETTINGS (input feature). Every row applies at once when the menu closes.
 | Any | the flag tested twice per frame (`update`, `render`) | the same two tests, nothing else |
 | Clock | one text rebuild and one wake-up per minute; one text quad per frame | nothing |
 | Controller bar | up to 16 quads per frame; one players lookup per second while frames run (a small `Vec`), battery levels once a minute (one sysfs read per pad) | nothing |
-| Network and battery | two icons and a text per frame; `/proc/net/route` and a `power_supply` read once a minute | nothing |
-| Volume box | one atomic store per volume change; while shown (2.9 s): frames held, ~6 draw calls | an atomic store per change |
+| Network and battery | two icons and a text per frame; one netlink socket each (the battery's only with a battery), a `pollfd` each per wait; per change report: one wake-up, one `/proc/net/route` or `power_supply` read; the battery level also read once a minute while frames run; without netlink, both read once a minute (one wake-up) | nothing (no socket) |
+| Volume box | one atomic store per volume change; one descriptor watched (the mixer's events, or inotify on `Volume.dat`'s folder on a MiSTer), per outside change: one wake-up, one `ELEM_READ` or a one-byte `Volume.dat` read; while shown (2.9 s): frames held, ~6 draw calls | an atomic store per change; nothing watched |
 | Frame-rate box | a texture walk and two text caches every 250 ms | nothing (as ES) |
 | FPS limit | a tick read per frame, one sleep | nothing |
 | Message box icon | one 64 px SVG rasterized per box | n/a |
 
-With Batocera's defaults, a static screen wakes once a minute (the clock
-and the indicators share the wake-up); Batocera wakes every 40 ms for the
-volume alone and every second for the clock.
+With Batocera's defaults, a static screen wakes once a minute for the
+clock, and otherwise only when the network, the battery or the volume
+changes; Batocera wakes every 40 ms for the volume alone and every second
+for the clock. On the DE10-Nano (no battery), the defaults cost two
+descriptors (the route socket, the inotify watch) and nothing per frame.
 
 ## Deviations from Batocera
 
 | Batocera | MiSTerStation | Why |
 |---|---|---|
-| Volume polled every 40 ms | reported by `set_volume` | budget; changes made outside MiSTerStation are not seen (see below) |
+| Volume polled every 40 ms | reported by `set_volume`, outside changes by the mixer's events or `Volume.dat`'s inotify watch | budget, event-driven |
 | Clock rebuilt every second | once a minute, woken at the minute | budget |
-| Watcher thread: battery and network every 5 s | read once a minute on the clock's wake-up | budget, no thread |
+| Watcher thread: battery and network every 5 s | read when netlink reports a change (once a minute without netlink) | budget, no thread |
 | Players and texts read per frame | layout cached, players once a second | no per-frame allocation |
 | Icon quad bottom at `sz.y` | at `top + sz.y` | Batocera bug fixed (an icon shorter than the bar was squashed) |
 | Gun items lit per gun | all gun items lit by any gun button | the guns' buttons reach the window as mouse inputs |
@@ -224,14 +302,10 @@ volume alone and every second for the clock.
 
 ## Deferred
 
-* Volume changes made outside MiSTerStation (another program, Main_MiSTer's
-  own volume keys) are not shown: that needs the ALSA control's event
-  descriptor (`SNDRV_CTL_IOCTL_SUBSCRIBE_EVENTS`) in the main loop's wait
-  (`input_manager`, not this feature's files) and, on MiSTer, a watch on
-  `Volume.dat`.
-* Battery and network changes are seen within a minute; netlink
-  (`NETLINK_ROUTE`, `power_supply` uevents) in the main loop's wait would
-  show them at once, with the same integration.
+* The controllers' battery levels (`ShowControllerBattery`) are still
+  read on the minute tick seen by running frames; the gamepads' batteries
+  are `power_supply` devices too, so the battery uevent socket could
+  report them (it is opened only with a device battery today).
 * `input_manager::last_known_players_device_indexes` and
   `gun_manager::guns` return clones; non-allocating accessors would let the
   bar follow the players every frame like Batocera.
@@ -243,7 +317,19 @@ volume alone and every second for the clock.
   full-screen-menu rule, the RetroPie help color lent to the clock, the
   volume box (not on the first frame, shown, faded, dropped with the
   setting), the frame limit wait, the indicators following their
-  settings, the UI SETTINGS and OTHER SETTINGS rows.
+  settings, the indicators following their change reports (fake `eventfd`
+  sources: a report read at the next frame, a failed one falling back to
+  the minute tick, the battery's closed when it is gone, everything
+  closed with the options), the UI SETTINGS and OTHER SETTINGS rows.
+* `system_status`: the netlink messages that change the indicators
+  (default routes, addresses, links but not wireless extension events,
+  `power_supply` uevents), the sockets opening without events.
+* `wait_fds`: a polling backend's wait ended by an accepted descriptor
+  only, the descriptor left out until its callback ran, a failure told
+  once, unregistering; the helper thread when the backend cannot poll
+  (wake-ups through the refresh hook, polled again after the callback,
+  ended with the last watch).
+* `web_image_component`: the end of a download ends the main loop's wait.
 * `controller_activity_component`: default place and size, inputs lighting
   a controller (hotkey color, timeout), the layout with levels and guns,
   the battery indicator (network then battery, icon by level and charge,

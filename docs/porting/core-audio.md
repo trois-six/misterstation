@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl, background mu
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T09:22:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
@@ -37,6 +37,7 @@ sources:
   - { id: sdl-audio, resource: https://github.com/libsdl-org/SDL/blob/release-2.26.0/src/audio/SDL_audio.c, title: SDL 2.26 SDL_audio.c }
   - { id: main-audio, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/audio.cpp, title: Main_MiSTer audio.cpp }
   - { id: main-input, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp, title: Main_MiSTer input.cpp (MiSTer_cmd volume command) }
+  - { id: main-file-io, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp, title: Main_MiSTer file_io.cpp }
   - { id: kernel-defconfig, resource: https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/master/arch/arm/configs/MiSTer_defconfig, title: MiSTer kernel defconfig }
   - { id: kernel-mraudio, resource: https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/master/sound/drivers/MiSTer-audio-spi.c, title: MiSTer-audio-spi.c kernel driver }
   - { id: template-alsa, resource: https://github.com/MiSTer-devel/Template_MiSTer/blob/master/sys/alsa.sv, title: Template_MiSTer sys/alsa.sv }
@@ -84,7 +85,7 @@ and ALSA is reached through the kernel ioctls.
 | `getPosition` / `setPosition` / `getLength` / `getLengthMS` | same names, bytes / ms |
 | `VolumeControl::getInstance()->getVolume()` / `setVolume(v)` / `init()` / `deinit()` | `volume_control::get_volume()` / `set_volume(v)` / `init()` / `deinit()` |
 
-Additions: `volume_control::{get_instance, original_volume, raw_to_percent,
+Additions: `volume_control::{get_instance, original_volume, watch_changes, raw_to_percent,
 percent_to_raw, MisterVolume}`, `Sound::path`, `audio::set_device_factory`
 (tests, or a front end bringing its own output).
 
@@ -251,6 +252,37 @@ ALSA's default device to it.
   `SNDRV_CTL_IOCTL_ELEM_LIST` (one `ELEM_INFO` per volume control), once,
   only when the configured element is missing. ES's behavior kept
   otherwise; not used on a MiSTer.
+* Batocera's fresh reading (P5[^features]): `getVolume` handles the
+  mixer's pending control events first, as Batocera's
+  (`snd_mixer_handle_events`)[^b-volume], so a change made by another
+  program is read (ES keeps the value read at load or last set). The mixer
+  subscribes to its card's control events when it is loaded
+  (`SNDRV_CTL_IOCTL_SUBSCRIBE_EVENTS`, as alsa-lib's load does) and its
+  descriptor is non-blocking; an event changing the element's value
+  (matched by control number) reloads its cached values (`ELEM_READ`). Cost:
+  one `read` returning `EAGAIN` per `getVolume` without events; the kernel
+  merges the pending events of a control, so the queue stays bounded.
+* Changes made outside, shown by the volume box (P5): while the window's
+  volume box is on (`VolumePopup`), `volume_control::watch_changes(true)`
+  (called by `window_overlays`) has the main loop's wait watch them
+  through `core::wait_fds` (no thread or timer with the native backends):
+  * ALSA: a `dup` of the mixer's descriptor (it shares the event queue);
+    when an event changed a value, the element is reloaded at the next
+    frame and a different percentage is reported to the box;
+  * MiSTer: an inotify watch on `Volume.dat`'s folder (`IN_CLOSE_WRITE`,
+    `IN_MOVED_TO`). Main_MiSTer saves the file one second after the last
+    volume change it got (`save_volume`), as a temporary file renamed over
+    it (`FileSave`)[^main-audio][^main-file-io], so a change made with
+    Main's keys shows about a second later. The file read is tracked from
+    then on and a different percentage is reported. A save seen less than
+    one second after a command of ours cannot include it yet (Main restarts
+    its delay with each change) and is not read: Main saves again after
+    it. Other files of the folder (Main's `<core>_volume.cfg`, the
+    temporary file) are read from the inotify buffer and dropped.
+  The watch follows `init` / `deinit` (closed around a game). A descriptor
+  that fails (a USB sound card removed: the poll reports an error) stops
+  the watch, logged. Cost: one descriptor (two on ALSA counting the
+  mixer's); on a MiSTer, `Volume.dat` read once per save of Main.
 
 ## Background music (Batocera)
 
@@ -433,9 +465,10 @@ and the device opens only once a song file opened.
   the audio device; PowerSaver closes it again on the next loop iteration.
 * `getLengthMS` divides a byte count by 44100 and 2 and multiplies by 0.75
   ("I have no idea why the *0.75 is necessary").
-* alsa-lib's cache: `getVolume` returns the value read when the mixer was
-  loaded or last set by ES (ES never calls `snd_mixer_handle_events`), so
-  changes made by other programs appear only after `deinit`/`init`.
+* alsa-lib's cache: values are served from the cache, refreshed only by
+  the control events (`getVolume` handles them, as Batocera's; ES never
+  does, so there changes made by other programs appear only after
+  `deinit`/`init`).
 * Setting a channel the control lacks (mono controls) or an out-of-range
   value is a successful no-op; writing an unchanged value does nothing.
 * The SDL resampler computes frames 0 and 1 for the same time, and uses the
@@ -480,7 +513,11 @@ Marked `// ES bug fixed:` in the code.
   and volume math, Sound/AudioManager lifecycle with a fake device
   (mixing, end of sound, pause, PowerSaver close, replay, EnableSounds),
   volume percent/raw rounding, MiSTer level mapping and command diffing,
-  ALSA ioctl numbers and structure layouts.
+  ALSA ioctl numbers and structure layouts; the control events (layout,
+  value events matched by number or name, draining a descriptor), the
+  `Volume.dat` saves seen through a real inotify watch (renamed and
+  written in place, other files dropped, overflow and removed watch), the
+  MiSTer state tracked from the saves and the second after a command.
 * `cargo test --features sdl-bundled`: byte-exact comparison with SDL
   2.26.4 (see [SDL ports](#sdl-ports)).
 * Music (`cargo test`): the shared output mixing two devices; WAV
@@ -513,6 +550,7 @@ Marked `// ES bug fixed:` in the code.
 [^sdl-mixer]: SDL 2.26 SDL_mixer.c
 [^main-audio]: Main_MiSTer audio.cpp
 [^main-input]: Main_MiSTer input.cpp (MiSTer_cmd volume command)
+[^main-file-io]: Main_MiSTer file_io.cpp
 [^kernel-defconfig]: MiSTer kernel defconfig
 [^kernel-mraudio]: MiSTer-audio-spi.c kernel driver
 [^template-alsa]: Template_MiSTer sys/alsa.sv
