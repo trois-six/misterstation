@@ -695,7 +695,9 @@ pub(crate) mod reduce {
                 .zip(r0.chunks_exact(8))
                 .zip(r1.chunks_exact(8))
             {
-                let t = [texel(a), texel(&a[4..]), texel(b), texel(&b[4..])];
+                let pair = |p: &[u8]| u64::from_le_bytes(p.try_into().unwrap_or([0; 8]));
+                let (a, b) = (pair(a), pair(b));
+                let t = [a as u32, (a >> 32) as u32, b as u32, (b >> 32) as u32];
                 d.copy_from_slice(&box4(t));
             }
         }
@@ -717,7 +719,8 @@ pub(crate) mod reduce {
             // opaque: sum(c * 255) / 1020 is exactly sum(c) / 4, computed
             // two channels at a time (sums of 4 bytes fit in 16 bits)
             let lanes = |shift: u32| {
-                let sum: u32 = t.iter().map(|c| (c >> shift) & 0x00FF_00FF).sum();
+                let lane = |c: u32| (c >> shift) & 0x00FF_00FF;
+                let sum = lane(t[0]) + lane(t[1]) + lane(t[2]) + lane(t[3]);
                 (sum >> 2) & 0x00FF_00FF
             };
             return (lanes(0) | lanes(8) << 8).to_le_bytes();
