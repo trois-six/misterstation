@@ -526,9 +526,14 @@ impl GuiComponent for GuiInputConfig {
         self.busy_anim.set_size_v(size);
     }
 
-    /// ES quirk: does not call `GuiComponent::update`, so the children
-    /// (the list's scrolling) are never updated.
     fn update(&mut self, delta_time: i32) {
+        // ES bug fixed: ES doesn't call `GuiComponent::update`, so the
+        // children are never updated and holding a direction doesn't
+        // scroll the list as everywhere else (ES even stops that
+        // scrolling when a row starts configuring)
+        self.base.update_self(delta_time);
+        self.base.update_children(delta_time);
+
         let this = &self.state;
         if this.configuring_row.get()
             && this.holding_input.get()

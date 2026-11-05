@@ -454,6 +454,38 @@ fn single_row_reconfiguration() {
     drop(input_manager::deinit());
 }
 
+#[test]
+fn holding_a_direction_scrolls_the_list() {
+    let _lock = test_util::settings_lock();
+    let _dir = setup(Some(&file_with(XBOX_NO_HOTKEY)), vec![xbox(0)]);
+    let target = input_manager::get_input_config_by_device(0).unwrap();
+    let log = Log::default();
+    let gui = push(&target, false, &log);
+
+    // ES bug fixed: the list scrolls while a direction is held
+    window::input(&target, hat_input(hat::DOWN));
+    assert_eq!(cursor(&gui), 1);
+    for _ in 0..10 {
+        window::update(100);
+    }
+    let held = cursor(&gui);
+    assert!(held > 2, "cursor {held}");
+    window::input(&target, hat_input(hat::CENTERED));
+    window::update(1000);
+    assert_eq!(cursor(&gui), held);
+
+    // a row starting to configure stops the scrolling
+    window::input(&target, hat_input(hat::DOWN));
+    let start = cursor(&gui);
+    tap(&target, button(0, 1));
+    window::update(1000);
+    assert_eq!(cursor(&gui), start);
+    assert_eq!(text(&gui, start as usize), "PRESS ANYTHING");
+
+    clear_stack();
+    drop(input_manager::deinit());
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn trigger_filters() {
