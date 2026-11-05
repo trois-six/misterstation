@@ -4,7 +4,7 @@ title: "Batocera screensaver and video: game info overlay, decorations, clock, c
 description: "How MiSTerStation adds Batocera's screensaver options (clock, marquee, decorations, custom video folder, game info, stop music) and video behaviors (pause under menus, end-of-video reporting for the boot video and the screensaver, OptimizeVideo, libVLC options, video theme properties), with their costs on the DE10-Nano and what is not rendered without a GPU."
 tags: [batocera, screensaver, video, ffmpeg, vlc, boot-video, theme, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:14:23Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (SV1-SV9, VI1-VI6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -174,7 +174,8 @@ the screensaver when `VideoAudio` was off).
 | `enabled` | yes (disabled: paused, or never started) |
 | `color` | yes: multiplies the vertex color (no per-pixel cost) |
 | `snapshotSource`, `defaultSnapshot` | stored (`Configuration::snapshot_source`) / default image of the snapshot; the views choose the snapshot media |
-| `roundCorners`, `saturation`, `<shader>` | not rendered by the software renderer: they would need a per-picture bake of every video frame |
+| `roundCorners`, `saturation` | yes: applied to each picture where the player converts it (FFmpeg: on the decoder thread after `sws_scale`; libVLC: before the upload), see [the rendering notes](/porting/batocera-theme-rendering.md); `roundCorners` rounds the snapshot image too; `saturation` keeps values above 1 (as for images) |
+| `<shader>` | not rendered by the software renderer |
 | `minSize` | not rendered (needs cropping in the players) |
 | `linearSmooth` | not rendered (nearest sampling, as every ES texture) |
 | `path` (video extras) | not rendered: no `video` extra kind is registered (ES has no video extras) |

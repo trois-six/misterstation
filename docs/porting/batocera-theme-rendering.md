@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera theme dialect: rendering in the core components"
-description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards, item templates and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, a menu blur computed once), with their costs."
+description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees, reflections and extra colors, nine-patch color pulses, video picture effects and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, a menu blur computed once), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:37:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:14:23Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -14,6 +14,10 @@ sources:
   - { id: batocera-storyboard, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/anim, title: "Batocera es-core/src/anim (StoryboardAnimator)" }
   - { id: batocera-components, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components, title: "Batocera es-core/src/components" }
   - { id: batocera-shaders, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/resources/shaders, title: Batocera resources/shaders }
+  - { id: batocera-text, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/TextComponent.cpp, title: Batocera TextComponent.cpp }
+  - { id: batocera-ninepatch, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/NinePatchComponent.cpp, title: Batocera NinePatchComponent.cpp }
+  - { id: batocera-video, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/VideoVlcComponent.cpp, title: Batocera VideoVlcComponent.cpp }
+  - { id: carbon, resource: https://github.com/fabricecaruso/es-theme-carbon/tree/b921e1734d88d6bc7b9e8cb97dd8f8b91ba2058a, title: "Batocera's carbon theme" }
 ---
 
 # Batocera theme dialect: rendering in the core components
@@ -54,7 +58,9 @@ re-implemented from Batocera's behavior; no Batocera code is copied.
 | `container_component.rs`, `stack_panel_component.rs`, `rectangle_component.rs`, `clock_component.rs`, `battery_text_component.rs`, `battery_icon_component.rs`, `network_icon_component.rs`, `screen_shader_component.rs` | the new element types |
 | `image_component.rs`, `text_component.rs`, `nine_patch_component.rs`, `date_time_component.rs`, `web_image_component.rs` | Batocera's properties of the existing types |
 | `image_grid_component.rs` | `<itemTemplate>` instances replacing the tiles |
-| `src/core/renderer/effects.rs` | screen effects, image bake kernels, text glow, blur, `MenuBackgroundShader` |
+| `src/core/renderer/effects.rs` | screen effects, image bake kernels, text glow, blur, `MenuBackgroundShader`, `PictureEffects` (video pictures) |
+| `src/core/resources/font.rs` | `build_text_cache_ex` / `TextCache::set_colors`: the glyphs of `extraTextColor` |
+| `video_component.rs`, `video_vlc_component.rs`, `src/core/video/decoder.rs`, `ffmpeg.rs` | video `roundCorners` / `saturation` applied to the pictures |
 | `src/core/renderer/mod.rs`, `software.rs` | `push_screen_effect`, `capture_frame`, `record_offscreen`, `software::rasterize`, the effect-aware present |
 | `src/core/backend/fbdev.rs` | `Blitter::set_screen_effects`: effects folded into the framebuffer copy |
 | `src/core/resources/texture_resource.rs` | `TextureResource::baked`: cached baked variants counted in `MaxVRAM` |
@@ -82,8 +88,9 @@ itself (pre-transform, `clipRect`, children in the client rectangle).
 |---|---|---|
 | all | `x y w h padding scale scaleOrigin opacity offset offsetX offsetY clipRect clipChildren onclick visible` | `offsetY` relative to the parent's height (Batocera quirk kept); opacity replaces the children's (ES's rule, C27) |
 | `image` | `minSize reflexion reflexionOnFrame horizontalAlignment verticalAlignment roundCorners saturation flipX flipY autoFade linearSmooth <shader>` | effects baked (below); `saturation` keeps values above 1; bound `path` set by bindings |
-| `text`, `datetime`, `clock`, `batteryText` | `glowColor glowSize glowOffset verticalAlignment multiLine padding emptyTextDefaults` | glow baked (below) |
-| `ninepatch` | `color centerColor edgeColor cornerSize` | |
+| `text`, `datetime`, `clock`, `batteryText` | `glowColor glowSize glowOffset verticalAlignment multiLine padding emptyTextDefaults extraTextColor reflexion reflexionOnFrame autoScroll singleLineScroll autoScrollDelay autoScrollSpeed` | glow and reflection baked, marquee (below) |
+| `ninepatch` | `color centerColor edgeColor cornerSize animateColor animateColorTime` | color pulse at 30 Hz (below) |
+| `video` | `roundCorners saturation` (and the properties of the [video notes](/porting/batocera-screensaver-video.md)) | applied to each picture by the player (below) |
 | `container` | children, `clipChildren` | |
 | `stackpanel` | `orientation reverse separator` | layout on theme, size and binding changes only |
 | `rectangle` | `color borderColor borderSize roundCorners` | spans built once per size/style; opacity does not modulate the fill (Batocera quirk) |
@@ -131,6 +138,16 @@ Batocera bug fixed: a storyboard containing a disabled animation never
 ended (and kept the power saver paused); disabled animations count as
 finished.
 
+Infinite storyboards (`repeat="forever"`, or an enabled animation
+repeating forever: carbon's rotating backgrounds, animated covers and
+`activate` pulses[^carbon]) never let the screen go idle. They advance at
+most 30 times per second (`INFINITE_PERIOD_MS`, 33 ms; Batocera at every
+frame): the time of the frames in between is accumulated and played at
+once, and those frames leave the display list unchanged, so the software
+renderer draws nothing for them. The first update (the initial values) is
+not delayed, so nothing flashes at its theme value. Storyboards that end
+are not capped.
+
 ## Item templates
 
 `theme_ext::instantiate_template(theme, template, size)` builds a
@@ -142,6 +159,77 @@ entry (`set_item_template_binder`: the view binds the entry), plays
 instead of the tiles (selected last). Text lists and carousels live in the
 application layer (other modules).
 
+## Text: marquee, reflection, extra color
+
+Batocera's `TextComponent`[^batocera-text], for `batocera` themes (a
+RetroPie text holds `bato: None` and never reaches this code).
+
+* **Marquee** (`autoScroll` `horizontal` / `vertical` / anything else
+  none, `singleLineScroll` taking precedence, `autoScrollDelay` default
+  6000 ms and at least 0, `autoScrollSpeed` default 150 ms and at least
+  10): a new text, `on_show` and `setAutoScroll` restart it at
+  `-autoScrollDelay + autoScrollSpeed`.
+  * horizontal: the line is kept whole (no "...", no wrapping unless
+    `multiLine` is `true`) and aligned to its start when it overflows;
+    after Batocera's own 1 s, it scrolls at `0.247 x` the width of the
+    alphabet per second by its length plus 1.5 s of gap, a copy following
+    it, then starts over;
+  * vertical: the wrapped lines scroll up one pixel every
+    `autoScrollSpeed` ms after the delay, stay 6 s at the end, then start
+    over.
+  * The text is clipped to its box while a marquee is set (unrotated).
+    The text width and the speed are taken from the cache and computed once
+    per text / font (Batocera measures both every frame); an update with
+    nothing to scroll allocates nothing. Each step asks the main loop for
+    the frame of the next one (`power_saver::wake_in`), so a marquee keeps
+    moving on an idle screen without a timer.
+  * Storyboards drive it: `singleLineScroll` (bool), `autoScroll`
+    (string, `false` = none), `autoScrollDelay`, `autoScrollSpeed`.
+* **Reflection** (`reflexion` near / far alpha, `reflexionOnFrame`): the
+  glyphs mirrored around the bottom of the text's line box (of the box with
+  `reflexionOnFrame`), their alpha going from `reflexion.x` at the glyphs'
+  bottom to `reflexion.y` at the line's top, times the text alpha (and the
+  component opacity once more at the far end, as Batocera and the image
+  reflection compute it). The glyphs' coverage is rasterized once per text
+  into an alpha texture; each frame draws one quad with the gradient in
+  its vertex colors (Batocera recolors and redraws every glyph each frame,
+  allocating its vertex array).
+* **Extra color** (`extraTextColor`): the glyphs of the `(...)` and
+  `[...]` segments (brackets included) drawn in it. The font marks them
+  when the cache is built (`Font::build_text_cache_ex`, one byte per glyph,
+  only for texts with an extra color) and `TextCache::set_colors` recolors
+  them on color or opacity changes. Like Batocera, an element without
+  `extraTextColor` keeps the previous one.
+
+## Nine-patch color pulse
+
+`animateColor` (default white) and `animateColorTime` (ms)[^batocera-ninepatch]:
+the edge and center colors are mixed with `animateColor` by
+`|time - t| / time`, `t` going from 0 to `2 x time` and around: the pulse
+starts at `animateColor`, reaches the theme colors at `time` and comes
+back. `update` recolors the 54 vertices at most every 33 ms (30 Hz;
+Batocera recolors them in every `render`) and asks the main loop for the
+next step. Carbon pulses the selected grid tile's background this way
+(`gridtile.background:selected`, owned by the grid tile's port);
+`NinePatchComponent::set_animate_color` / `set_animate_timing` are what it
+calls. An `animateColorTime` of 0 stops the pulse.
+
+## Video pictures
+
+`roundCorners` and `saturation` of a `video` element[^batocera-video]
+(Batocera: fragment shader uniforms or a stencil on every draw) are
+applied to each picture where the player converts it, as
+`effects::PictureEffects`: the saturation mix (Batocera's weights, values
+above 1 kept as for images) and the alpha of the four corners multiplied by
+the rounded rectangle's coverage (radius: below 1 a fraction of the larger
+drawn side, else pixels; scaled to the picture's size). FFmpeg applies them
+on the decoder thread after `sws_scale` (the session gets them through
+`Session::set_effects` when they change); libVLC before the upload, with
+the buffer's mutex held. `roundCorners` also rounds the snapshot image
+(Batocera's `mStaticImage.setRoundCorners`). Nothing changes in the
+renderer; a RetroPie video's `picture_effects()` is `None` and the decoder
+tests one `Option` per picture.
+
 ## Effects without a GPU
 
 Batocera's effects are GLSL files[^batocera-shaders] run on every draw or
@@ -151,6 +239,9 @@ frame; here:
 |---|---|---|
 | image `saturation`, `<shader>` `grayscale` / `negative` / `shadow`, `roundCorners` | baked once into a texture variant (`TextureResource::baked`): keyed by texture, size and effects, shared, counted in `MaxVRAM`; reduced to about the display size when the source is twice as large or more | bake: one pass over the (reduced) image, about 3 to 8 ms once for a 600x800 source on the A9; draw: a plain image draw |
 | image `reflexion` | one more quad with a vertex alpha gradient, like Batocera | one image draw when dirty |
+| text `reflexion` (every glyph redrawn with gradient colors) | the text's coverage baked once into an alpha texture, one mirrored quad with the gradient in its vertex colors | `w x h` bytes per text; one quad per draw |
+| video `saturation`, `roundCorners` (shader uniforms, stencil) | applied to each picture where the player converts it | FFmpeg: on the decoder thread, about 1 ms per 320x240 picture for the saturation, a few thousand pixels for the corners; nothing on the UI thread |
+| `vscrolleffect` (top and bottom 4 px of a vertical marquee fading) | not drawn: the marquee is clipped to its box | 0 |
 | text glow (1 + 8 x size redraws per frame) | the text rasterized once offscreen (`record_offscreen` + `software::rasterize`), the ring of copies composited into one alpha layer (`1 - prod(1 - a c)`, exact up to rounding) | `(w + 4g)(h + 4g)` bytes; one draw instead of 8g + 1; rebuilt on text, style or opacity change |
 | `screenshader` `grayscale` / `negative` / `scanlines` (copy + pass + texture per frame) | recorded per frame (`push_screen_effect`), applied while the dirty rows are copied to the framebuffer (`Blitter`), or to a copy of the dirty area for other surfaces | a few operations per changed pixel; 0 on a static screen; the shadow frame stays clean |
 | `fadeShader` blur behind menus (kawase 5/9 passes at full size) | `MenuBackgroundShader`: the frozen frame read back once (`capture_frame`), reduced 2x (360 lines) or 4x (720 lines), three box passes each way, bilinear upsample, cached until the stack is back to one GUI | 360p: about 5 to 15 ms once, 0.9 MB while a menu is open; 0 per frame |
@@ -169,6 +260,12 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | Baked effects | 0 | bake on first draw of a new image | 0 |
 | Screen effects | 0 | 0 | 0 static; a few ops per dirty pixel |
 | Clock, battery, network | 0 | 0 | text once a minute; `/sys`, `/proc` reads at most every 10 s while frames run |
+| Text marquee | 0 | the marquee restarts | horizontal: a few float operations, a second text draw while the copy shows, the box's rows redrawn at each pixel step (a 300x30 box: about 0.1 ms); vertical: one pixel step every `autoScrollSpeed` ms (default 150), the box redrawn (a 600x200 box: 1 to 2 ms per step, about 1 % of a core); no allocation |
+| Text reflection | 0 | bake on a new text: one offscreen rasterization of the glyphs (a 400x40 title: about 0.3 ms, 16 KB) | one quad, blended over `w x maxY` pixels when dirty |
+| `extraTextColor` | 0 | one byte per glyph when the cache is built | 0 (recolored on color or opacity changes only) |
+| Nine-patch pulse | 0 | 0 | 54 vertex colors 30 times per second, the nine-patch's area redrawn (a 300x200 tile: 0.5 to 1 ms per step, 2 to 3 % of a core) |
+| Infinite storyboards | 0 | 0 | at most 30 updates per second: half the rasterization of a 60 Hz loop (a full-screen rotating background at 360p: 4 to 9 ms per drawn frame) |
+| Video pictures | 0 | 0 | see above; 0 for videos without them |
 
 ## Deviations
 
@@ -183,18 +280,53 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 * `linearSmooth` is stored; the software renderer magnifies with nearest
   sampling as for every ES texture.
 * Battery icons have no bundled defaults; plane mode is never reported.
+* A vertical marquee is clipped to its box without the 4 px fades of
+  Batocera's `vscrolleffect` shader (a per-row alpha would need a renderer
+  change; 4 px).
+* Batocera clips every text extra to its box; here only texts with a
+  marquee are clipped.
+* Infinite storyboards and nine-patch pulses advance at 30 Hz.
+* A video's saturation applies to the picture before the vertex color
+  (as for images).
+
+## Batocera bugs fixed and quirks kept
+
+* Bug fixed: Batocera draws the `extraTextColor` segments without the
+  component opacity (they stayed opaque while the text faded); they fade
+  with the text.
+* Bug fixed: Batocera's vertical marquee limit subtracts the top padding
+  twice (`mPadding.y() - mPadding.y()`); top and bottom here.
+* Bug fixed: Batocera's nine-patch `updateColors` mixes the center color
+  from the already mixed edge color; both are mixed with `animateColor`
+  (what Batocera's `render` shows).
+* Quirk kept: `setAutoScroll` calls `onSizeChanged`, which freezes an
+  automatic text size at the current one.
+* Quirk kept: the far end of a reflection gets the component opacity twice
+  (as Batocera, and as the image reflection here).
+* Quirk kept: `autoScrollDelay` / `autoScrollSpeed` set by storyboards or
+  bindings have no lower bound (the theme values do).
 
 ## Deferred
 
-* Text `reflexion`, `extraTextColor`, `autoScroll` / `singleLineScroll`
-  marquee; image `.gif` / `.apng` / `.m3u` playlists and `shared`; video
-  `roundCorners`, `saturation` and `<shader>` (they would need a
-  per-frame bake of video frames on the software renderer), `minSize`
-  and `linearSmooth` (the start `effect` is done, see the video notes);
-  nine-patch `animateColor`.
-* The 30 Hz cap for infinite storyboards proposed by the specification.
+* Image `.gif` / `.apng` / `.m3u` playlists and `shared`; video
+  `<shader>` (a per-frame bake of video frames on the software renderer),
+  `minSize` and `linearSmooth` (the start `effect`, `roundCorners` and
+  `saturation` are done, see the video notes).
 * `menuShader` on menu frames (a blurred area behind each menu frame and
-  popup): `MenuComponent` draws its frame without it.
+  popup): `MenuComponent` draws its frame without it. Batocera blurs what
+  is drawn under the frame at that moment (only the bottom GUI or the
+  `fadeShader` background, and the fade overlay: Batocera draws only the
+  bottom and top GUIs). The software renderer cannot read the frame being
+  drawn, and the frame on display differs from it (it shows the parent
+  menu under a submenu, and the fade overlay is missing under the first
+  menu), so neither the present-pass effects nor `capture_frame` give the
+  right pixels. It needs a renderer function rasterizing the current
+  display list into a rectangle (one full-screen rasterization at the
+  first draw of each menu frame, then a cached blurred crop, as
+  `MenuBackgroundShader` does) or, with a `fadeShader`, a blur of the
+  cached `MenuBackgroundShader` frame under the overlay color. Carbon's
+  default `menuShader` is its own GLSL file (`gaussianblur.glsl`), not
+  rendered by the software renderer anyway[^carbon].
 * Screen effects and the frame read-back on the legacy GL (1.4 / GLES 1)
   and Vulkan backends (they ignore `set_screen_effects` and
   `capture_frame`). The GL 2.1 / GLES 2.0 backend renders both with the
@@ -239,7 +371,18 @@ Unit tests: effect kernels (`renderer::effects`), present-pass effects
 (`texture_resource`), animator timing (`storyboard_animator`), the new
 element types, bindings, storyboards, baked image effects and text glow
 through themes (`theme_ext` tests), grid item templates
-(`image_grid_component`).
+(`image_grid_component`), marquee steps, the clipped horizontal marquee,
+the reflection quad and the extra color through themes (`text_component`),
+bracketed glyphs (`font`), the nine-patch pulse (`nine_patch_component`),
+the 30 Hz cap (`storyboard_animator`), video picture effects
+(`renderer::effects`, `video_component`).
+
+Checked with Batocera's carbon[^carbon] (the harness's
+`large-startup-batocera` checkout): it uses `extraTextColor` (game names),
+`singleLineScroll` and `autoScroll` set by `activate` / `deactivate`
+storyboards, `autoScrollDelay`, the nine-patch pulse of the selected grid
+tile, infinite storyboards and a `menuShader`. RetroPie screens are
+unchanged (`scripts/compare-screens.sh`).
 
 [^theme-format]: Batocera theme format extensions: specification against RetroPie ES
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
@@ -249,3 +392,7 @@ through themes (`theme_ext` tests), grid item templates
 [^batocera-storyboard]: Batocera es-core/src/anim (StoryboardAnimator)
 [^batocera-components]: Batocera es-core/src/components
 [^batocera-shaders]: Batocera resources/shaders
+[^batocera-text]: Batocera TextComponent.cpp
+[^batocera-ninepatch]: Batocera NinePatchComponent.cpp
+[^batocera-video]: Batocera VideoVlcComponent.cpp
+[^carbon]: Batocera's carbon theme
