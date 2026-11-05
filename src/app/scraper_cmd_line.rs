@@ -16,11 +16,8 @@ use crate::app::system_data::{self, SystemData, SystemDataRef};
 
 /// `void handle_interrupt_signal(int)`, installed for `SIGINT`.
 extern "C" fn handle_interrupt_signal(_p: libc::c_int) {
-    // ES quirk: unistd's sleep() takes seconds: 50 s before quitting.
-    // SAFETY: sleep() is async-signal-safe.
-    unsafe {
-        libc::sleep(50);
-    }
+    // ES bug fixed: ES calls `sleep(50)` here, and unistd's sleep() takes
+    // seconds: Ctrl+C hung for 50 s before quitting. It quits at once.
 
     log::info!("Interrupt received during scrape...");
 
@@ -601,6 +598,35 @@ mod tests {
             run("1y\n\nY\n"),
             format!("{HEADER}{FILTER}{PLATFORMS}{ENTER}{MANUAL}Scraping in manual mode!\n{TAIL}")
         );
+    }
+
+    /// Set in the child process of `interrupt_quits_at_once`.
+    const INTERRUPT_CHILD: &str = "MISTERSTATION_TEST_SCRAPE_INTERRUPT";
+
+    #[test]
+    fn interrupt_quits_at_once() {
+        if std::env::var_os(INTERRUPT_CHILD).is_some() {
+            // the child: the handler deletes the (empty) systems and exits
+            let _lock = test_home_lock();
+            with_system_vector(Vec::clear);
+            handle_interrupt_signal(libc::SIGINT);
+        }
+
+        // ES bug fixed: the handler slept 50 s before quitting
+        let start = std::time::Instant::now();
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "app::scraper_cmd_line::tests::interrupt_quits_at_once",
+                "--exact",
+                "--test-threads=1",
+            ])
+            .env(INTERRUPT_CHILD, "1")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert_eq!(status.code(), Some(1));
+        assert!(start.elapsed() < std::time::Duration::from_secs(20));
     }
 
     #[test]
