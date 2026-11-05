@@ -4,7 +4,7 @@ title: "Batocera options engine: es_features.cfg catalog and option delivery (E4
 description: "How MiSTerStation re-implements Batocera's es_features.cfg catalog of emulator, core and system options, loads it lazily, and delivers the chosen values itself through command placeholders, a generated RetroArch config file and MGL options and core choice on MiSTer, with the costs and the Batocera bugs fixed."
 tags: [batocera, options, es-features, retroarch, mister, mgl, launch]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (E4, E6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -287,23 +287,13 @@ Example (OSD labels are the core's own; check them in the core's menu):
 
 # Integration (other agents' files)
 
-* Launch (`app::file_data`, wave 1b): in `launch_command`, after the
-  `%ROM%` family and E7's tags:
-  `command = custom_features::expand_command(&command, &source_system_name, path).into_owned();`
-  (`source_system_name`: the game's own system, for collection entries
-  too).
-* MiSTer launch (`app::mister::launcher` / `spec`): after
-  `MisterSpec::plan` gives `LaunchPlan::Mgl(mut mgl)`: with a core chosen
-  for the game or system (E1/E2, not `auto`), `mgl.set_core(core)?` then
-  `if let Some(r) = mgl::pinned_rbf_reference(&storage.fat, &mgl.rbf) {
-  mgl.rbf = r }`; then
-  `mgl.merge_options(custom_features::mister_options(system, rom))`.
-* Menus (E5, wave 2f): `custom_features::get()`, `features_for`,
-  `global_features`, `Feature::is_available` / `is_offered`, the preset,
-  slider, storage-name, inherited-value and display helpers above.
-* Systems reload (`app::system_data`, wave 1a): call
-  `custom_features::invalidate()` where Batocera calls
-  `loadEsFeaturesFile`.
+All done: `FileData::launch_command` calls
+`custom_features::expand_command` (with the game's own system for
+collection entries); MiSTer launches take the game's core and `mister.`
+options (`FileData::mister_choice`, then `mister::launcher` with
+`mgl::pinned_rbf_reference` and `merge_options`); the option menus use
+the catalog (`gui_system_options.rs`); `SystemData::load_config` calls
+`custom_features::invalidate()` where Batocera reloads `es_features.cfg`.
 
 [^features]: Inventory of Batocera EmulationStation features (E4, E6)
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration

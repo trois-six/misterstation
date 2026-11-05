@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -160,7 +160,7 @@ tty.[^sdl-evdev-kbd] This port uses the kernel's default US map instead:
 Text input starts **enabled**, because `SDL_VideoInit` calls
 `SDL_StartTextInput` when there is no screen keyboard. This matters for
 ES's `SDLK_BACKSPACE && SDL_IsTextInputActive()` test.[^es-inputmanager]
-The port of `InputManager` has to track the same initial state, since
+The port of `InputManager` tracks the same initial state, since
 `EventSource` has no getter for it.
 
 ## Joysticks

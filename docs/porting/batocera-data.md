@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -213,22 +213,16 @@ wired, an estimated 20 to 30 KB (MD5, the zip reader, the run logic).
 ## Integration left to other modules
 
 Done in the [integration pass](/porting/batocera-integration.md): the MAME input flags and the vertical flag
-cached per game in `FileData` (one byte). The list below is kept as
-written.
+cached per game in `FileData` (one byte). Done since: the metadata
+editor's TAGS and GENRES rows (`gui_meta_data_ed.rs`), the ScreenScraper
+hash hook storing the computed `md5` (`screen_scraper_extensions.rs`),
+`hasher::start` from FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS and the
+RetroAchievements indexing (`retro_achievements.rs`), and
+`genres::convert_genre_to_genre_ids` on first use by the collections and
+the metadata editor.
 
-* `app::gamelist` (or the views): `genres::convert_genre_to_genre_ids`
-  on loaded games, lazily (when a genre filter, collection or the
-  editor's GENRES row is first used) to stay free when unused.
-* `app::file_data`: cache `mame_names::input_flags` and `is_vertical`
-  per game; hide `is_bios_or_device` sets (already through `is_bios` /
-  `is_device`).
-* Metadata editor: TAGS and GENRES rows (`file_tag::editor_label`,
-  `selected_names`, `join_names`; `genres::get_game_genres`, and
-  `genre_string_from_ids(ids, false)` for the `genre` text).
-* ScreenScraper (S30 hook): `screen_scraper_rom_query` off the UI
-  thread, storing `computed_md5` in `md5`.
-* Menus: the developer tool `FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS`
-  and the RetroAchievements / netplay indexing call `hasher::start`.
+Left: the genre filter does not use the genre ids (see the
+[sort and filter notes](/porting/batocera-sort-filter.md)).
 
 ## Verification
 

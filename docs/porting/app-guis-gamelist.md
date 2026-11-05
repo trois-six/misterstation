@@ -4,7 +4,7 @@ title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, f
 description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiFastSelect, GuiGameScraper, GuiScraperMulti, GuiScraperStart, ScraperSearchComponent and AsyncReqComponent map to MiSTerStation's Rust modules, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -190,10 +190,10 @@ Marked `// ES bug fixed:` in the code.
 
 ## Follow-ups
 
-| Gap | Fix |
-|---|---|
-| The gamelist views must open `GuiGamelistOptions` with a deferred push (they are borrowed during their input) | port of `IGameListView::input` |
-| The `ext` modules call the `ViewController` / `CollectionSystemManager` contracts | none once those ports land; the fakes stay for the unit tests |
+None open: the game lists open `GuiGamelistOptions` through
+`window::defer` (`i_simple_game_list_view.rs`, `show_gamelist_options`),
+and the `ext` modules call the ported `ViewController` and
+`CollectionSystemManager` (the fakes stay for the unit tests).
 
 ## Batocera features (game menu, editor, list options, filters)
 
@@ -404,33 +404,16 @@ release is remembered for the system (settings written when it changed).
 
 ### Integration (other modules)
 
-Done in the [integration pass](/porting/batocera-integration.md): the game menu opened from the game list (long
-A), the named collection toggle, dynamic collections edited through the
-manager's filter, the view style per system, VIEW CUSTOMIZATION, the
-options menus of `gui_system_options` in place of `open_configuration`.
-The list below is kept as written.
-
-* Views (wave 2a): open `GuiGameOptions::new(&cursor)` from the game list
-  (long A, Batocera's layout), with a deferred push like the options
-  menu.
-* Collection manager: a `toggle_game_in_collection(file, name)` for a
-  named collection (no edit mode, no double press, a toast) can replace
-  `toggle_in_custom_collection`; dynamic collections must be loaded
-  (`<name>.xcc` listed with the custom collections, populated with
-  `CollectionFilter::load` and `show_file` over the selected systems, not
-  saved as `custom-<name>.cfg`), with a `reload_collection(name)` for
-  EDIT DYNAMIC COLLECTION FILTERS; until then a new dynamic collection is
-  created empty.
-* View controller (wave 2b): a temporary game list ordered by relevance
-  (Batocera's `getGameListView(all, true, exitFunc)`) for FIND SIMILAR
-  GAMES; the per-system view mode (V2) for GAMELIST VIEW STYLE.
-* Main and system menus (waves 2e, 2f): VIEW CUSTOMIZATION (theme
-  configuration); `open_configuration` can serve, or be replaced by, the
-  system options menu.
-* Scrapers (wave 3a): `MetaDataList::importScrappedMetadata` with the
-  scrape settings can replace `import_scraped_metadata`.
-* Waves 3 and 4: GAME MEDIA (viewers, video), SAVESTATES, achievements,
-  netplay, NFC / Zaparoo entries in `GuiGameOptions::new`.
+Done. The [integration pass](/porting/batocera-integration.md) wired the
+game menu opened from the game list (long A), the named collection
+toggle, dynamic collections edited through the manager's filter, the view
+style per system, VIEW CUSTOMIZATION and the options menus of
+`gui_system_options` in place of `open_configuration`. FIND SIMILAR GAMES
+lists its results in a menu (`gui_game_options::find_similar_games`),
+scraping imports through `MetaDataList::import_scraped_metadata`
+(`meta_data.rs`), and the game menu has GAME MEDIA, SAVESTATES, the
+achievements and ZAPAROO entries. Netplay is not ported (Batocera
+inventory, section 15), so its entry never appears.
 
 ## Verification
 

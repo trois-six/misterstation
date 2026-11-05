@@ -4,7 +4,7 @@ title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mist
 description: Main_MiSTer's controller mapping files (binary layout, names, device ids, how Main loads them and decides a pad is configured), and how MiSTerStation converts ES input configurations to and from them so a pad configured in either place works in both.
 tags: [porting, mister, system, input, controllers, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T00:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -376,9 +376,9 @@ to Main's OSD.
 * **Tests**: `mister_map::set_test_env` replaces the live system with a
   fake tree (`Roots::under`) and a fixed identity; the input manager and
   `GuiInputConfig` tests run the whole flow on it.
-* Not done yet (MiSTer system menus, application layer): the controller
-  menu listing a pad's files (`device_files`), "Reset Main's mappings"
-  (`delete_map` after confirmation), the source (`MapSource`).
+* Done in the controller menu (`gui_controllers_settings.rs`, MAIN_MISTER
+  MAPPINGS): each pad's mapping source and files, and their reset after
+  confirmation.
 
 # Cost
 

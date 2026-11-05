@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -229,15 +229,11 @@ the worst case; a 32 KB part of the game list about 1 to 2 ms.
 
 ## Integration (files owned by others)
 
-* `es_main.rs`: `crate::app::services::start()` once the systems and
-  the view controller exist, before `main_loop` (Batocera creates
-  `HttpServerThread` there); `crate::app::services::stop()` right after
-  the main loop, before the GUIs and systems are deleted.
-* `file_data.rs`, `FileData::launch_game`: `services::on_game_start(self)`
-  before the UI is released, `services::on_game_end()` once the game has
-  returned (for `/runningGame`, `/emukill` and the `503`s).
-* `gui_game_options.rs`, after the GAME group:
-  `crate::app::zaparoo::add_game_menu_entries(&menu, game);`.
+All done: `es_main.rs` calls `services::start()` before the main loop and
+`services::stop()` right after it; `FileData::launch_game` calls
+`services::on_game_start` and `services::on_game_end`;
+`gui_game_options.rs` adds `zaparoo::add_game_menu_entries` after the
+GAME group.
 
 ## Verification
 

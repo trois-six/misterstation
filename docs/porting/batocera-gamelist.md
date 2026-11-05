@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -219,18 +219,17 @@ Done in the [integration pass](/porting/batocera-integration.md): the named coll
 public `game_has_trait` with the arcade and controller traits, the game
 menu registered with `set_game_options`, the bindings through
 `theme_ext::BoundComponents` (the `set_bindings_updater` hook is gone).
-The other rows are left to their owners.
+Done since: the save states and media viewers registered
+(`save_states::register`, `es_main::register_save_states_and_viewers`),
+JUMP TO and SELECT RANDOM GAME in the list options
+(`gui_gamelist_options.rs`). Still open:
 
 | File (owner) | Change |
 |---|---|
-| `src/app/collection_system_manager.rs` | `toggle_game_in_collection_named(file, "Favorites")` (Batocera's `toggleGameInCollection(file, name)`), so long X always toggles favorites, even during the edit mode |
-| `src/app/file_filter_index.rs` | make `game_has_trait` public, for `{game:gunGame}`... and `md_gungame`... |
-| `src/core/gui_component.rs` / components (theme rendering) | `GuiComponent::update_bindings(&dyn BindingSource)` applying `ThemeElement::binding` values (text, path, color, visible, storyboards' `enabled`), recursively; register it with `gamelist::hooks::set_bindings_updater(Some(Rc::new(\|c, s\| c.borrow_mut().update_bindings(s))))`; theme elements with an `action` property (and mouse clicks) call `SimpleGameListView::on_action` |
-| `src/core/components/i_list.rs` | M8: with `ScrollLoadMedias`, no letter overlay and `on_cursor_changed(Stopped)` while scrolling (Batocera's `IList`) |
-| `src/core/components/image_component.rs` | V9 mosaic: image children (a 3x2 `ComponentGrid` of thumbnails) inside the image; flag images under `:/flags/` (V4 resources) |
-| G-1 game menu, save states (wave 3), media viewers | register with `gamelist::hooks::{set_game_options, set_save_states, set_media_viewer}` |
-| `src/app/guis/gui_gamelist_options.rs` | N3/N4: jump to letter with `i_simple_game_list_view::name_letter`, a RANDOM GAME entry calling the view's `move_to_random_game` |
-| `src/core/multi_state_input.rs` | none needed; `is_held` is used by `SimpleGameListView::is_button_held` |
+| `src/core/components/i_list.rs` | M8: with `ScrollLoadMedias`, no letter overlay while scrolling (Batocera's `IList`); the views already load the media while scrolling (`is_scrolling_without_medias`) |
+| `src/core/components/image_component.rs` | V9 mosaic: image children (a 3x2 `ComponentGrid` of thumbnails) inside the image (`show_folder_preview` shows the first game's image only) |
+| `resources/flags/` | the flag images `md_flag` asks for (`:/flags/<flag>.png`, V4 resources) are not bundled |
+| Theme elements, mouse | an `action` theme property (not in `element_map.rs`) and mouse clicks calling `SimpleGameListView::on_action`; needs the mouse input of I8 (see the [input notes](/porting/batocera-input.md)) |
 | Main loop / view controller | optional: keep frames coming with `is_button_held()` if `wake_in` is not enough on a platform |
 
 ## Verification

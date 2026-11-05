@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -291,8 +291,8 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
   their format. Pixel values differ slightly from FreeImage's resampler;
   formats outside the crate's enabled features (TIFF, ...) fail with
   "file format reading not supported" where FreeImage would read them.
-* **`PROGRAM_VERSION_STRING`** (`EmulationStation.h`, not ported yet) is a
-  constant of `screen_scraper.rs`.
+* **`PROGRAM_VERSION_STRING`** (`EmulationStation.h`) comes from
+  `src/app/emulation_station.rs`.
 * `ScreenScraperRequest::configuration`, a static member ES declares but
   never defines nor uses, is not ported; `processList` (unused in ES) is
   ported as `process_list`.

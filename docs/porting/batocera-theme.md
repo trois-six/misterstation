@@ -4,7 +4,7 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -253,20 +253,14 @@ hash-consing) is a follow-up.
 
 ## Integration (other modules)
 
-* Application startup and theme reloads: install
-  `ThemeEnvironment::from_settings(...)` with `set_environment` before
-  loading the system themes, and keep a `FileCacheScope` alive while every
-  system's theme loads (`SystemData::loadConfig`, theme reloads) so shared
-  files are parsed once.
-* Settings: an added default `ThemeDialect` = `auto` (values `auto`,
-  `retropie`, `batocera`); it is read with `get_string_or` until then.
-* `SystemData::loadTheme`: Batocera's system map (`system.manufacturer`,
-  `releaseYear`, `hardwareType`, `cheevos`, `netplay`, `savestates`,
-  `sortedBy`...) once the data exists; `global.*` and `screen.*` come from
-  the environment.
-* View controller: `menu::set_default_theme` with the first system's theme
-  on theme changes; custom views and `default_view` in view selection
-  (`batocera` themes only).
+All done: `es_main` installs `ThemeEnvironment::from_settings(...)` with
+`set_environment` before the systems load, and a `FileCacheScope` is held
+while the themes load (`SystemData::load_config`, theme reloads in
+`view_controller`); `ThemeDialect` (`auto`) is a settings default;
+`SystemData`'s theme map has Batocera's `system.*` values
+(`manufacturer`, `releaseYear`, `hardwareType`...); the view controller
+calls `menu::set_default_theme` on theme changes and picks custom views
+and `default_view` (see the [integration pass](/porting/batocera-integration.md)).
 
 ## Verification
 

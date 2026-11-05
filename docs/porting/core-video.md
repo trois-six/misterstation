@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC and on MiSTer, its static armv7 build and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -259,15 +259,12 @@ renderer does not draw.
 
 ## Follow-ups
 
-* `settings.rs` should take ES's `_OMX_` defaults when built with
-  `omxplayer` (`ScreenSaverOmxPlayer` true, `SubtitleFont`,
-  `SubtitleItalicFont`, `SubtitleSize`, `SubtitleAlignment`)[^es-settings].
-* `es_main` calls `video::deinit()` after `window.deinit()`.
-* `VideoGameListView`, `GridGameListView` and `SystemScreenSaver` create
-  their video with `create_video_component`.
-* The size added to the DE10-Nano binary by the static FFmpeg is measured
-  once `es_main` reaches the factory (the binary does not reference the
-  video code yet, so it is stripped out).
+* Done: `settings.rs` takes ES's `_OMX_` defaults with `omxplayer`[^es-settings],
+  `es_main` calls `video::deinit()` after `window::deinit()`, and the
+  views, `SystemScreenSaver` and the video viewer create their video with
+  `create_video_component`.
+* The size the static FFmpeg (`scripts/build-ffmpeg-armv7.sh`,
+  `FFMPEG_DIR`) adds to the DE10-Nano binary is still to be measured.
 
 ## Verification
 

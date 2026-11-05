@@ -4,7 +4,7 @@ title: "Batocera application-layer integration pass"
 description: "How the Batocera features built in parallel are wired together in the application layer (startup and exit, main and collection menus, game and list menus, views and theme bindings, collections and reference data, MiSTer launches, the VSYNC row), with the costs, the deviations and what is left to other files."
 tags: [porting, batocera, integration, main, menus, views, collections, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -156,14 +156,11 @@ atomic load per launch; always false without the system menus.
 
 # Left to other files
 
-* `src/core/components/image_grid_component.rs`: Batocera's
-  `setGridSizeOverride(Vector2f)`: a `grid_size_override: Vec2` used in
-  `build_tiles` (`if override.x != 0 && override.y != 0 { auto_layout =
-  override }` before `calc_grid_dimension`). The view controller already
-  computes it (`GameListViewChoice::grid_size`); `GridGameListView::new`
-  then takes it and calls the setter before applying the theme.
-* `%CONTROLLERSCONFIG%`: the input agent registers
-  `file_data::controllers::set_provider`.
+All done: `ImageGridComponent::set_grid_size_override` is used by
+`build_tiles` and set by the view controller from
+`GameListViewChoice::grid_size` before the theme is applied; the input
+manager registers `file_data::controllers::set_provider` for
+`%CONTROLLERSCONFIG%`.
 
 # Verification
 

@@ -4,7 +4,7 @@ title: "Batocera system view and view controller (N5-N9, F7, C12, D19, E3, I5, M
 description: "How Batocera's system view navigation, quick search, transitions, startup system, lazy gamelist views, view choice, launch effects, UPDATE GAMELISTS reload, F5 reload, unconfigured pad and right-stick volume are re-implemented in the system view, the view controller and the UI mode controller, with their costs on the DE10-Nano and the differences from ES and Batocera."
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -261,30 +261,14 @@ from `go_to_game_list` needs a "move to folder" on the gamelist views
 Done in the [integration pass](/porting/batocera-integration.md): `save_state` at exit, `on_boot_report`,
 UPDATE GAMELISTS and START ON SYSTEM in the main menu, the per-system
 view style, `custom_view` (`set_theme_name`), the collection manager
-notifying only the views made, SELECT's QUICK ACCESS. Left:
-`grid_size` needs `ImageGridComponent::set_grid_size_override`
-(core); the `gamecarousel` view. The list below is kept as written.
+notifying only the views made, SELECT's QUICK ACCESS. Done since: the
+grid size (`GridGameListView::set_grid_size_override`), N8's
+`move_to_folder`, and the TRANSITION STYLE, GAME LAUNCH TRANSITION and
+PRELOAD UI ELEMENTS ON BOOT rows (`gui_menu.rs`).
 
-* `es_main` (exit): call `view_controller::save_state()` before the
-  systems are deleted (Batocera saves `LastSystem` at exit).
-* `es_main` (MiSTer boot job): when the boot tasks' `BootReport` arrives,
-  call `view_controller::on_boot_report(&report)`.
-* Main menu (UPDATE GAMELISTS): `view_controller::reload_all_games(true)`;
-  START ON SYSTEM gains `lastsystem` ("LAST SYSTEM") and START ON
-  GAMELIST (`StartupOnGameList`); TRANSITION STYLE gains `auto` and
-  `fade & slide`; GAME LAUNCH TRANSITION (`GameTransitionStyle`: `auto`,
-  `fade`, `fast fade`, `slide`, `fast slide`, `instant`); PRELOAD UI
-  ELEMENTS ON BOOT (`PreloadUI`).
-* Gamelist options (V2): `set_system_view_mode(system, style, grid)`,
-  then save the settings and `reload_game_list_view_for(system, false)`.
-* Gamelist views: `choose_game_list_view(...).custom_view` (theme view
-  name) and `.grid_size` need a way to reach the views
-  (`set_theme_name`, a grid size override); N8's bundle needs a
-  `move_to_folder` on the view.
-* Collection manager: notify views only if made
-  (`find_game_list_view`), not create them.
-* Game carousel view (V1): the `gamecarousel` choice falls back to the
-  media heuristic until the view type exists.
+Left: the game carousel view (V1). The `gamecarousel` choice still falls
+back to the media heuristic (`view_controller.rs`) until the view type
+exists.
 
 ## Tests
 

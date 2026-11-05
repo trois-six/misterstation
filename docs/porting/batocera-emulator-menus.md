@@ -4,7 +4,7 @@ title: "Batocera emulator and option menus (E2, E5)"
 description: "How MiSTerStation re-implements Batocera's EMULATOR SETTINGS, ADVANCED SYSTEM OPTIONS, ADVANCED GAME OPTIONS and the global defaults of GAME SETTINGS from the options engine, in ES's menu look, with MiSTer mode offering the core choice and the MGL options only, their costs and the Batocera bugs fixed."
 tags: [batocera, porting, menus, options, emulators, mister, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (E2, E5)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -181,21 +181,12 @@ Batocera showed its built-in RetroArch options there.
 
 # Integration (other agents' files)
 
-Done in the [integration pass](/porting/batocera-integration.md) (GAME SETTINGS shown with a catalog; the game
-menu's own options menus replaced by these). The list below is kept as
-written.
-
-* Main menu (`gui_menu.rs`, wave 2e): GAME SETTINGS calls
-  `gui_system_options::add_game_settings_options(&mut s)` where Batocera
-  adds its global features; an EMULATOR SETTINGS entry (shown when
-  `!gui_emulator_settings::systems_with_choice().is_empty()`) calls
-  `gui_emulator_settings::open_emulator_settings()`.
-* System menu / gamelist options (wave 2b/2d): ADVANCED SYSTEM OPTIONS
-  (when `gui_system_options::has_options(&system)`) calls
-  `open_system_options(&system)`.
-* Game menu (`gui_game_options.rs`, wave 2d): ADVANCED GAME OPTIONS
-  (when `has_options(&source_system)`) calls
-  `gui_system_options::open_game_options(&game)`.
+All done in the [integration pass](/porting/batocera-integration.md):
+GAME SETTINGS (with a catalog) calls
+`gui_system_options::add_game_settings_options`, EMULATOR SETTINGS is
+shown when `gui_emulator_settings::systems_with_choice()` is not empty,
+ADVANCED SYSTEM OPTIONS in the list options and ADVANCED GAME OPTIONS in
+the game menu (the game menu's own copy of the options menus is gone).
 
 # Verification
 

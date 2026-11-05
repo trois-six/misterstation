@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T15:30:00Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -181,10 +181,12 @@ all freed with the last scope; one extra `exists` cache entry per
 `folder/..`-free spelling (10 for carbon). A scope takes the test lock in
 tests (the pass is process-wide).
 
-Not done, needs other files: textures and fonts of `carbon.xml` are still
-opened once per system (`.../<system>/../art/...` is a different texture
-key per system, `core/resources`), and `Font::get` canonicalizes its path
-on each call (`lstat` per component, `core/resources/font.rs`).
+Not done, needs other files: textures of `carbon.xml` are still loaded
+once per system (`.../<system>/../art/...` is a different texture key per
+system, `core/resources/texture_resource.rs`; fonts are shared through
+their canonical path), and `Font::get` canonicalizes its path on each call
+(`lstat` per component, `core/resources/font.rs`). Both are listed in the
+[follow-ups](/porting/follow-ups.md).
 
 ## ES bugs fixed
 

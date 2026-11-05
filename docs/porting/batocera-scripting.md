@@ -4,7 +4,7 @@ title: Batocera event scripts
 description: How MiSTerStation adds Batocera's event scripts on top of ES's (Batocera's event names and arguments, single scripts, the run-time script folder, background execution with logs), with a script listing kept by inotify so that events without scripts cost one lookup, and the call sites the views and the startup code fire.
 tags: [batocera, scripting, events, inotify, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -161,53 +161,21 @@ one executable script) and the single scripts:
 Batocera has no menu entry for scripts; the `scripting_rows` hook of
 `menu_stubs.rs` stays empty.
 
-## Call sites to add (files of other areas)
+## Call sites (files of other areas)
 
-All calls are `crate::core::scripting::*`. A tested patch of these call
-sites is handed to the integrator with this wave.
+Done: `start` (`es_main.rs`), `screensaver-start` with the behavior
+(`window_impl.rs`), `system-selected` (`system_view.rs`,
+`view_controller.rs`), `game-selected` in the game list views
+(`basic_game_list_view.rs` with its `on_show`, `detailed_game_list_view.rs`,
+`video_game_list_view.rs`, `grid_game_list_view.rs`) and in the
+screensaver (`system_screen_saver.rs`, with `announce_selection` when it
+ends).
 
-* `src/app/es_main.rs`, startup: `scripting::fire_event("start", &[]);`
-  right before `install_theme_environment();` (after the "Loading system
-  config..." splash, before `load_system_config_file`).
-* `src/core/window_impl.rs`, `start_screen_saver`: the
-  `screensaver-start` event gets the behavior,
-  `scripting::fire_event("screensaver-start", &[&settings::get_string("ScreenSaverBehavior")]);`.
-* `src/app/views/system_view.rs`, `on_cursor_changed(state)`: after the
-  "no need to animate transition" early return, `if state ==
-  CursorState::Stopped { scripting::fire_system_selected(self.get_selected().get_name()); }`.
-* `src/app/views/view_controller.rs`, `go_to_system_view`: after the
-  state is set to `SystemSelect`,
-  `scripting::fire_system_selected(system.get_name());`.
-* Game list views (Batocera's `setSelectedGame`), with
-  `fire_game_selected(f.get_source_file_data().get_system().get_name(), f.get_path(), &f.get_name())`
-  for the selected file `f`:
-  * `basic_game_list_view.rs`, `cursor_changed_hook`: when the flag was
-    raised and `basic_selected_file()` is `Some` (not scrolling); and a
-    new `on_show` of `BasicGameListView` (children's `on_show`, then the
-    cursor's event: Batocera's `BasicGameListView::onShow`, for the basic
-    view only);
-  * `detailed_game_list_view.rs`, `video_game_list_view.rs`,
-    `grid_game_list_view.rs`, `update_info_panel`: when the file is
-    `Some` and the list or grid is not scrolling (Batocera's
-    `DetailedContainer::updateControls` with a file; Batocera's file is
-    null while scrolling, the port's panel file is not with some
-    settings).
-* `src/app/system_screen_saver.rs`: after each
-  `screensaver-game-select` event, `fire_game_selected(&system_name,
-  game.get_path(), &game.get_name())` (the path, where ES's slideshow
-  event gives the file name); in `stop_screen_saver`, when the screensaver
-  really ends (`!to_resume` and the state was not `Inactive`),
-  `window::defer(announce_selection)`: a new free function announcing the
-  cursor of the current game list (`fire_game_selected`) or the current
-  system on the system view (`fire_system_selected`), from
-  `view_controller::get().get_state()` (deferred: the views may be
-  borrowed up the stack; it runs after ES's `screensaver-stop`, in
-  Batocera's order).
-* Batocera fires `setSelectedGame` only while the view is shown
-  (`mShowing`); the port's views have no such flag, so a list rebuilt
-  while hidden (reload of all game lists) announces its cursor too. Rare,
-  and harmless for scripts that track the selection; a `showing` test can
-  be added when the views get one.
+Still open: Batocera fires `setSelectedGame` only while the view is
+shown (`mShowing`); the port's game list views have no such flag, so a
+list rebuilt while hidden (reload of all game lists) announces its cursor
+too. Rare, and harmless for scripts that track the selection; a
+`showing` test can be added when the views get one.
 
 ## Cost
 

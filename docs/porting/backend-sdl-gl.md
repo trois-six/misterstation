@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -226,7 +226,7 @@ in the main loop like in ES.
 | `updateTexture` | sub-upload of the changed rectangle, immediately | whole texture re-uploaded once at the next frame that uses it | the display-list `Texture` only records a version, not the dirty rectangle; several glyph additions in a frame cost one upload |
 | Texture deletion | `glDeleteTextures` immediately | deferred to the next frame | `Texture` may be dropped without a current context |
 | Projection | `sinf`/`cosf` of 90°/180°/270° (residues around 1e-8) | exact quarter-turn coefficients | same pixels |
-| Window icon | `ResourceManager` path lookup (user/system resource dirs) | embedded `resources/window_icon_256.png` | `ResourceManager` is not ported yet; ES's `flipPixelsVert` is not needed because the `image` decoder returns top-down rows |
+| Window icon | `ResourceManager` path lookup (user/system resource dirs) | embedded `resources/window_icon_256.png` | the `ResourceManager` lookup is not wired yet (see the [follow-ups](/porting/follow-ups.md)); ES's `flipPixelsVert` is not needed because the `image` decoder returns top-down rows |
 | CEC user events | `SDL_RegisterEvents(2)` for CEC buttons | not mapped | CEC input is outside this backend's event model |
 | Cursor restore order | context, window, `SDL_ShowCursor`, `SDL_Quit` | `SDL_ShowCursor` runs just before the window is destroyed | Rust drop order; no visible effect |
 

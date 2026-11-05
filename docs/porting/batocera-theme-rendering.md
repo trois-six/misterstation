@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards, item templates and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, a menu blur computed once), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -188,11 +188,10 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 
 * Text `reflexion`, `extraTextColor`, `autoScroll` / `singleLineScroll`
   marquee; image `.gif` / `.apng` / `.m3u` playlists and `shared`; video
-  properties (`roundCorners`, `saturation` and `effect` would need a
-  per-frame bake of video frames on the software renderer); nine-patch
-  `animateColor`.
-* `controllerActivity` / `batteryIndicator` (`screen` view, application
-  layer).
+  `roundCorners`, `saturation` and `<shader>` (they would need a
+  per-frame bake of video frames on the software renderer), `minSize`
+  and `linearSmooth` (the start `effect` is done, see the video notes);
+  nine-patch `animateColor`.
 * The 30 Hz cap for infinite storyboards proposed by the specification.
 * `menuShader` on menu frames (a blurred area behind each menu frame and
   popup): `MenuComponent` draws its frame without it.

@@ -4,7 +4,7 @@ title: "Batocera sorting, filters, search and dynamic collections (F1, F2, F3, F
 description: "How Batocera's sorts, per-system sort, Unicode case-insensitive compare, text filter, relevance search, extra filter dimensions and dynamic-collection filters are re-implemented in file_sorts, file_filter_index and string_util, what Batocera does by default, the lean designs, the costs on the DE10-Nano, the Batocera bugs fixed and the differences from ES."
 tags: [porting, batocera, sorting, filters, search, collections, unicode]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T16:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -186,9 +186,10 @@ Lean: Batocera evaluates the filter over the "all games" collection
 (building it if needed); `selected_systems()` lets the caller go over the
 selected systems' games directly, or every system's.
 
-Genres: Batocera stores genre names and maps them to its genre ids; until
-the genre table (D6) is wired, genre keys are ES's upper-cased genre
-strings, written as they are (Batocera writes upper-cased names too).
+Genres: Batocera stores genre names and maps them to its genre ids; the
+filter does not use the genre table (D6) yet: genre keys are ES's
+upper-cased genre strings, written as they are (Batocera writes
+upper-cased names too).
 
 ## Batocera bugs fixed
 
@@ -247,20 +248,16 @@ design:
 
 ## Integration (other modules)
 
-* `src/app/file_data.rs`: sort children with `file_sorts::get_system_sort_type(system)`
-  when building a list, and order relevance results with
-  `sort_by_relevance` when `index.has_relevancy()`.
-* `src/app/guis/gui_gamelist_options.rs`, `gui_fast_select.rs`: offer
-  `file_sorts::get_sort_types()` (with `icon`), save the choice with
-  `set_system_sort_id`.
-* `src/app/guis/gui_gamelist_filter.rs` (wave 2): Batocera's menu from
-  `get_all_filter_data_decls()`, calling `ensure_extended_index(root)`
-  before reading `all_index_keys`.
-* `src/app/collection_system_manager.rs`: `.xcc` collections through
-  `CollectionFilter` (`load`, then `show_file` over the selected systems).
-* The genre table (D6), the arcade and controller tables (D34) and
-  RetroAchievements: `set_game_trait_provider`, and Batocera's genre ids
-  for the genre filter.
+Done: the per-system sort and the relevance order (`file_data.rs`),
+Batocera's sorts in the list options (`gui_gamelist_options.rs`),
+Batocera's filter menu (`gui_gamelist_filter.rs`), `.xcc` collections
+(`collection_system_manager.rs`), and the game trait provider
+(`es_main.rs`).
+
+Left: the genre filter still indexes ES's upper-cased genre strings (see
+"Genres" above); Batocera's genre ids (`genres::convert_genre_to_genre_ids`,
+already used by the collections and the metadata editor) are not used by
+the filter.
 
 ## Tests
 

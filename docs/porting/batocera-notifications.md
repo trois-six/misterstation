@@ -4,7 +4,7 @@ title: Batocera notifications, busy popup, UI-thread queue and splash screens
 description: How MiSTerStation adds Batocera's stacked toasts, async progress cards, GuiLoading busy popup, post-to-UI-thread queue with its main-loop wake-up, and themable loading and launch splash screens, with their costs and the differences from Batocera.
 tags: [batocera, window, notifications, power-saver, splash, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -154,9 +154,8 @@ result[^bato-loading].
   `backgroundColor`, `progressbar` / `progressbar:active` images (pos,
   size, color, colorEnd, path), and extras drawn below the picture
   (z-index under 5), between picture and bar (5 to 10) or on top (10 and
-  more). These elements need the Batocera theme dialect to accept the
-  `splash` view and the `splash` element type; until then a `splash.xml`
-  yields the built-in layout.
+  more). The Batocera theme dialect accepts the `splash` view and the
+  `splash` element type.
 * Launch splash: `set_custom_splash_screen(image, text)` (the game's
   picture or the default one, the game's name at 83.5 %, the picture boxed
   in 71 % x 55 % around 50 % / 42 %, `gamesplash.xml` theming),

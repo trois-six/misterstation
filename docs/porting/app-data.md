@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -105,7 +105,7 @@ for a collection entry.
 | `fileTypeToString` / `stringToFileType` | not ported: declared in `FileData.h`, defined nowhere in ES |
 | `getDisplayName`, `getCleanName`, `isArcadeAsset` | same names (MAME names for `arcade` / `neogeo` platforms) |
 | `getThumbnailPath`, `getVideoPath`, `getMarqueePath`, `getImagePath` | same names, `String` |
-| `getChildrenListToDisplay` | calls `collection_system_manager::get_system_to_view` (stub contract) |
+| `getChildrenListToDisplay` | calls `collection_system_manager::get_system_to_view` |
 | `getFilesRecursive(mask, displayedOnly)` | `get_files_recursive(mask, displayed_only)` (one output vector instead of per-level copies) |
 | `sort(SortType)`, `getSortDescription` | same names |
 | `launchGame(Window*)` | `launch_game()`; `launch_command()` exposes the `%ROM%` expansion |
@@ -597,11 +597,10 @@ is kept. What remains of the data model's start-up cost is mostly
 When this module was ported, `collection_system_manager::{load_collection_systems,
 update_systems_list, refresh_collection_systems, get_system_to_view}`,
 `view_controller::reload_and_go_to_start`, and `window::{init, deinit,
-render_loading_screen}` were not ported yet (the collection manager and the
-window are ported now, see [collections](/porting/app-collections.md)). Tests therefore stop
-before them: `load_config` is tested on its error paths, the threaded and
-sequential loaders directly, and `launch_game` through `launch_command`
-and the statistics update.
+render_loading_screen}` were stubs. They are all ported now (see
+[collections](/porting/app-collections.md)), and `load_config` is also
+tested end to end (`system_data/tests.rs`); `launch_game` is still tested
+through `launch_command` and the statistics update.
 
 ## Verification
 

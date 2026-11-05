@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -663,13 +663,10 @@ dropped when a menu closes; and the waker posting one pump per burst.
   legacy PIN device.
 * DEFINE BUTTONS then a core launch using the new mapping; RESET then
   Main's OSD falling back to its default.
-* `connected_pads` (see Follow-ups) with pads hot-plugged many times.
+* `connected_pads` (`input_manager::joystick_ids`) with pads hot-plugged many times.
 
 # Follow-ups
 
-* `input_manager` could expose its joystick ids (`joystick_ids()`):
-  `connected_pads` tries ids from 0 upwards until it has found
-  `get_num_joysticks()` of them (bounded at 4096 lookups).
 * `mister_map::MainEnv` could expose the mapping file name of a device;
   `controllers::MainFiles` reproduces its `main_ini` and id logic with
   the public `input_map` APIs.

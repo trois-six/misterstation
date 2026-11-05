@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T01:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -313,15 +313,14 @@ system. Cost: two settings lookups per call.
 
 # Changes needed elsewhere
 
-| File (owner) | Change |
-|---|---|
-| `src/app/system_data.rs` | Sort the root at load with `file_sorts::get_system_sort_type(name)` instead of `SORT_TYPES[0]` (the per-system sort); the game list options then call both `set_system_sort_id` and `root.sort` |
-| `src/core/input_manager.rs` | Register `file_data::controllers::set_provider` with the configured joysticks (device index, GUID, name, path, buttons, hats, axes, config); hats and the device path are not exposed today |
-| `src/core/utils/file_system_util.rs` | A `reset_exists_cache()` for Batocera's file cache reset after a launch (E11), if wanted |
-| `src/app/views/view_controller.rs` (wave 2) | `ViewController::launch`: `game.show_launch_splash()` before the effect; `reloadAll` and theme / language changes: `es_main::install_theme_environment()` before the themes reload; E3 warning with `is_extension_compatible()` |
-| `src/app/views/gamelist/basic_game_list_view.rs` (wave 2) | `remove(game, delete_file)`: `game.delete_game_files()` in place of `remove_file(game.get_path())` |
-| `src/app/file_sorts.rs` (D10) | GAME TIME sort on `gametime` |
-| Game menu (wave 2) | LAUNCH THIS GAME AT STARTUP: `set_startup_game`; STOP LAUNCHING...: `clear_startup_game`; then save the settings |
+All done: the root sorted with `file_sorts::get_system_sort_type` at load
+(`system_data.rs`); `file_data::controllers::set_provider` registered by
+`input_manager.rs`; `file_system_util::reset_exists_cache` after a launch,
+`show_launch_splash`, the E3 warning (`is_extension_compatible`) and
+`es_main::install_theme_environment` on reloads (`view_controller.rs`);
+`delete_game_files` in the game lists; the GAME TIME sort
+(`file_sorts.rs`); LAUNCH THIS GAME AT STARTUP
+(`gui_menu::add_startup_game_switch`).
 
 The three game list view tests of ES's folder navigation call
 `file_data::use_es_folder_display_for_tests()` (`FolderViewMode`

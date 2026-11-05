@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -265,29 +265,17 @@ integrator to call, see below).
 
 # Integration (other agents' files)
 
-* RETROACHIEVEMENTS SETTINGS needs an entry: Batocera puts it in GAME
-  SETTINGS, group ACCOUNTS ("RETROACHIEVEMENTS SETTINGS", and
-  "RETROACHIEVEMENTS" when the main menu entry is hidden). In
-  `menu_stubs::open_game_settings` (or a new row hook), before
-  `add_game_settings_options`:
-  `s.add_group("ACCOUNTS"); s.add_entry("RETROACHIEVEMENTS SETTINGS",
-  true, Some(Rc::new(super::gui_retro_achievements_settings::open)),
-  false, false);` and, when `retro_achievements::is_active() &&
-  !settings::get_bool("RetroachievementsMenuitem")`, an entry
-  "RETROACHIEVEMENTS" opening `gui_retro_achievements::show`. GAME
-  SETTINGS is only shown with `es_features.cfg`: in MiSTer mode (and
-  without the catalog) the account must be reachable too, for instance
-  by showing GAME SETTINGS with only its ACCOUNTS group.
-* Game menu (`gui_game_options.rs`, GAME MEDIA): Batocera's "VIEW THIS
-  GAME'S ACHIEVEMENTS" when `game.has_cheevos()`, opening
-  `gui_game_achievements::show_for_game(&game)` and closing the menu;
-  with a catalog and a core without the `cheevos` feature, the
-  description "CURRENT CORE IS NOT COMPATIBLE: <core>" and the
-  compatible cores.
+Done: GAME SETTINGS (always shown, also without `es_features.cfg`) holds
+the ACCOUNTS group with RETROACHIEVEMENTS SETTINGS, and RETROACHIEVEMENTS
+when the main menu entry is hidden (`menu_stubs::open_game_settings`);
+the game menu's GAME MEDIA has VIEW THIS GAME'S ACHIEVEMENTS
+(`gui_game_options.rs`); `es_main` calls
+`retro_achievements::index_at_startup()` after the systems load. Still
+open (see the [follow-ups](/porting/follow-ups.md)):
+
+* Game menu (`gui_game_options.rs`): with a catalog and a core without
+  the `cheevos` feature, the description "CURRENT CORE IS NOT
+  COMPATIBLE: <core>" and the compatible cores.
 * System view (`system_view.rs`): the `cheevos` theme action opens
   `gui_retro_achievements::show` when `retro_achievements::is_active()`
   and `RetroachievementsMenuitem` is off.
-* Startup: after the systems are loaded (Batocera's
-  `SystemData::loadConfig`), call
-  `retro_achievements::index_at_startup()` (does nothing unless INDEX
-  NEW GAMES AT STARTUP is on).

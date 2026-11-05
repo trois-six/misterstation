@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system settings writers (MiSTer.ini, output settin
 description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and typed output settings, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -399,11 +399,8 @@ case-insensitively.
 
 # Follow-ups (outside this wave's files)
 
-* `src/app/mister/system/mod.rs` module documentation: list `output`,
-  `storage`, `time`, `timezone`, `uboot` and the writer side of `ini`
-  (this wave only added the declarations).
-* `info.rs` could expose its `statvfs` helper (`space`) as `pub(super)`
-  so `storage.rs` reuses it.
+* `info.rs` and `storage.rs` each have a private `statvfs` helper
+  (`space`); `storage.rs` could reuse `info.rs`'s, made `pub(super)`.
 * `mod.rs`'s private `read_device_bin` duplicates
   `storage::read_device_bin`; `main_root_dir` could call the latter.
 

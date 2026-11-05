@@ -4,7 +4,7 @@ title: "Batocera systems: es_systems.cfg extensions, groups, emulators, scan, st
 description: "How MiSTerStation adds Batocera's system model to SystemData (system metadata, groups, emulators and cores, configuration overlays, gamelists next to the ROMs, the scan rules, hidden and empty systems, multi-disc content, statistics, per-system overrides, theme variables), Batocera's platform list and the directory listing cache, with their costs and the Batocera bugs fixed."
 tags: [porting, batocera, systems, es-systems, scan, groups, emulators, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D14, D23-D32, D35, E1, G-5, V14)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -302,7 +302,7 @@ into the dialect.
   loading pass is shared by the threads holding a scope, and each threaded
   loading worker holds one, so the workers share the parsed files too (see the
   [theme notes](/porting/core-theme.md), "Performance"). Theme reloads
-  outside `load_config` (view controller) should hold one too.
+  outside `load_config` (view controller) hold one too.
 
 # Directory listing cache (V14)
 
@@ -312,18 +312,19 @@ into the dialect.
 * `warm_directory_cache(folder)` lists a folder once and keeps its entry
   names; `exists` then answers for any file of that folder without a
   `stat` (missing from the listing: does not exist).
-* `SystemData::preload_media_listings` (to be called by the system view
-  when a system gets the focus; checks `UseFileCache`) lists the
+* `SystemData::preload_media_listings` (called by the system view and the
+  view controller when a system gets the focus; checks `UseFileCache`) lists the
   `images`, `videos` and `manuals` folders of the ROM folder on a
   short-lived thread, once per folder per session.
 * The listings stay current for MiSTerStation's own changes:
   `remove_file`, `create_directory`, `write_file_atomic`, and
-  `note_file_created` for files written otherwise (scraper downloads must
+  `note_file_created` for files written otherwise (the scraper downloads
   call it).
 * `reset_directory_cache` forgets the listings (ES's `exists` answers are
   kept, as in ES).
-* Not done: Batocera also lists the system's save folder (save states not
-  ported yet).
+* Not done: Batocera also lists the system's save folder;
+  `file_system_util::preload_file_system_cache` lists only `images`,
+  `videos` and `manuals`.
 * Cost: nothing until a folder is warmed; then one `readdir` per media
   folder per system focus (first time only), about 50 to 100 bytes of RAM
   per entry; every later media lookup in those folders is a hash lookup

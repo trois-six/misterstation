@@ -4,7 +4,7 @@ title: Views (ViewController, SystemView, gamelist views, camera animations)
 description: How ES's ViewController, SystemView, IGameListView, ISimpleGameListView, Basic/Detailed/Video/GridGameListView, LaunchAnimation and MoveCameraAnimation map to MiSTerStation's Rust modules, with the re-entrancy design, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, views, viewcontroller, systemview, gamelist, animations, carousel]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: es-vc, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp, title: ViewController.cpp }
   - { id: es-sv, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/SystemView.cpp, title: SystemView.cpp }
@@ -189,8 +189,7 @@ the type-dependent part of `renderCarousel`.
 
 | Gap | Fix |
 |---|---|
-| The tests populating real gamelists skip themselves while `CollectionSystemManager::getSystemToView` is a stub (`test_util::csm_stubbed`); they were run against a stub returning the system | run once the collection manager lands; if it needs `init`/`loadCollectionSystems` first, add that to `test_util::setup` |
-| The start menu (`GuiMenu`) and `GuiGamelistOptions` are not opened in tests (stub constructors) | add tests once they are ported |
+| The view tests never press START or SELECT in full UI mode, so opening `GuiMenu` (`view_controller.rs`) and `GuiGamelistOptions` (`i_simple_game_list_view.rs`, deferred push) from a view is untested; both GUIs have their own tests | a view test for each press |
 
 ## Verification
 

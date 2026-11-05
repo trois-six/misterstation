@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T06:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -262,21 +262,14 @@ three small reads), dropped when closed.
 
 ## Left to other files
 
-* `src/core/window_impl.rs`, `render()`: before the help prompts,
-  `let _margin = crate::core::gun_manager::render_borders(with(|w| w.render_screen_saver));`
-  and at the end, after the info popup,
-  `crate::core::gun_manager::render_overlays(&transform, with(|w| w.render_screen_saver));`
-  (both return at once without a gun).
-* `src/core/backend/evdev.rs`, `inotify_detect`: on a created or deleted
-  `event*` node, `crate::core::gun_manager::request_rescan();` (the next
-  parsed event runs the scan: guns plugged without a joystick node).
-* `src/core/backend/mod.rs`: `fn game_controller_mapping(&mut self,
-  _device_index: i32) -> Option<String> { None }` on `EventSource`,
-  implemented by `sdl.rs` with `SDL_GameControllerMappingForDeviceIndex`;
-  then `input_manager::add_joystick_by_device_index` tries it before
-  `sdl_mapping::mapping_from_files`.
-* `LICENSES/batocera-data.txt`: add `* resources/gun.png: the light gun
-  crosshair.` to the list of reused files.
+All done: `window_impl::render` draws the gun borders
+(`gun_manager::render_borders`) and overlays
+(`gun_manager::render_overlays`); the evdev source's `inotify_detect`
+calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
+(SDL: `SDL_GameControllerMappingForDeviceIndex`) is tried by
+`input_manager::add_joystick_by_device_index` before
+`sdl_mapping::mapping_from_files`; `LICENSES/batocera-data.txt` lists
+`resources/gun.png`.
 
 ## Tests
 

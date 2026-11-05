@@ -1,7 +1,7 @@
 # Porting notes
 
 * [Architecture and porting rules](/ARCHITECTURE.md) - The conventions all porting notes refer to.
-* [Open porting follow-ups](follow-ups.md) - Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
+* [Open porting follow-ups](follow-ups.md) - Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 
 # Engine core
 

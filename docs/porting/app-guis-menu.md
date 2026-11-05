@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -399,36 +399,14 @@ the rows added to the submenus.
 
 ### Changes needed outside these files
 
-Done in the [integration pass](/porting/batocera-integration.md): `VSync` kept under `SavedVSync`, the volume
-restored at startup, LOG LEVEL applied at startup, UPDATE GAMELISTS
-through `view_controller::reload_all_games`, the view style per system,
-SELECT's QUICK ACCESS, VIEW CUSTOMIZATION, the startup game switch in
-the game options, UPDATE GAMELISTS in the collection settings (without
-GAME SETTINGS, Batocera's rule), START ON SYSTEM's RESTORE LAST
-SELECTED and START ON GAMELIST, GAME SETTINGS and EMULATOR SETTINGS.
-The list below is kept as written.
-
-* `core::settings`: `VSync` is on ES's "don't save" list (it is ES's
-  `--vsync` option), so the VSYNC row does not persist across restarts;
-  Batocera saves it. Remove `VSync` from `SETTINGS_DONT_SAVE` or keep the
-  menu's value under another key (owner's decision).
-* Startup (`es_main` or `volume_control`): set the system volume from the
-  `audio.volume` system configuration key when it is set (AU8).
-* `core::log` / `es_main`: apply `LogLevel` at startup (Batocera's
-  `Log::init`; `apply_log_level` in `gui_menu.rs` gives the mapping).
-* View controller (2b): `reload_all_games(delete_current_gui,
-  update_gamelists)` (Batocera's `reloadAllGames`, with a
-  `gamelist::UpdateGamelists` guard when `update_gamelists`); then
-  `gui_menu::ext::reload_all_games` calls it. The view selection reads
-  `GamelistViewStyle` with custom views, `<system>.defaultView` and
-  `<system>.gridSize`, `DefaultGridSize`.
-* System view (2b): SELECT opens `gui_menu::open_quick_access_menu()`
-  (Batocera's `SystemView::input`).
-* Game list options (2d): VIEW CUSTOMIZATION entry calling
-  `gui_theme_configuration::open_view_customization(system, view_name)`;
-  game options: `gui_menu::add_startup_game_switch(s, game)`.
-* Collection menu (2f): UPDATE GAMELISTS calling
-  `gui_menu::update_game_lists(true)`.
+All done in the [integration pass](/porting/batocera-integration.md):
+`VSync` kept under `SavedVSync`, the volume restored at startup, LOG
+LEVEL applied at startup, UPDATE GAMELISTS through
+`view_controller::reload_all_games`, the view style per system, SELECT's
+QUICK ACCESS, VIEW CUSTOMIZATION, the startup game switch in the game
+options, UPDATE GAMELISTS in the collection settings (without GAME
+SETTINGS, Batocera's rule), START ON SYSTEM's RESTORE LAST SELECTED and
+START ON GAMELIST, GAME SETTINGS and EMULATOR SETTINGS.
 
 ### Verification
 
