@@ -37,8 +37,8 @@ use sdl2::video::{GLContext, GLProfile, SwapInterval};
 
 use super::sdl::{SdlDisplay, screen_rect_to_window};
 use crate::core::renderer::{
-    Backend, Blend, DrawCmd, Geometry, GpuHandle, Pixels, Primitive, Rect, Texture, TextureType,
-    Vertex,
+    Backend, Blend, DisplayList, DrawCmd, Geometry, GpuHandle, ListCmd, Pixels, Primitive, Rect,
+    Texture, TextureType, Vertex, same_texture,
 };
 
 // ---------------------------------------------------------------------------
@@ -228,29 +228,26 @@ pub struct Batch {
 }
 
 /// Whether two commands can be drawn by the same `glDrawArrays`.
-fn same_state(a: &DrawCmd, b: &DrawCmd) -> bool {
+fn same_state(a: &ListCmd, b: &ListCmd) -> bool {
     a.kind == b.kind
         && a.src == b.src
         && a.dst == b.dst
         && a.clip == b.clip
-        && match (&a.texture, &b.texture) {
-            (None, None) => true,
-            (Some(x), Some(y)) => Rc::ptr_eq(x, y),
-            _ => false,
-        }
+        && same_texture(a.texture.as_ref(), b.texture.as_ref())
 }
 
 /// Converts a frame's display list into one vertex array and the batches
 /// drawing it. Commands that draw nothing (strips of fewer than 3 vertices,
 /// lines of fewer than 2) are skipped; an odd trailing line vertex is
 /// dropped, as `GL_LINES` ignores it.
-pub fn build_batches(cmds: &[DrawCmd], verts: &mut Vec<GpuVertex>, batches: &mut Vec<Batch>) {
+pub fn build_batches(list: &DisplayList, verts: &mut Vec<GpuVertex>, batches: &mut Vec<Batch>) {
     verts.clear();
     batches.clear();
-    for (i, cmd) in cmds.iter().enumerate() {
+    let cmds = list.cmds();
+    for (i, (cmd, cmd_verts)) in list.iter().enumerate() {
         let (src, min) = match cmd.kind {
-            Primitive::Lines => (&cmd.verts[..cmd.verts.len() & !1], 2),
-            Primitive::TriangleStrip => (&cmd.verts[..], 3),
+            Primitive::Lines => (&cmd_verts[..cmd_verts.len() & !1], 2),
+            Primitive::TriangleStrip => (cmd_verts, 3),
         };
         if src.len() < min {
             continue;
@@ -769,9 +766,10 @@ impl GlBackend {
 
     /// Draws a display list into the back buffer (everything `render` does
     /// but the swap).
-    fn draw(&mut self, cmds: &[DrawCmd]) {
+    fn draw(&mut self, list: &DisplayList) {
         self.collect_garbage();
-        build_batches(cmds, &mut self.verts, &mut self.batches);
+        build_batches(list, &mut self.verts, &mut self.batches);
+        let cmds = list.cmds();
 
         // swapBuffers' glClear, with the scissor test off (ES's clip stack
         // is empty at that point).
@@ -844,9 +842,13 @@ impl GlBackend {
 impl Backend for GlBackend {
     /// Draws the frame and swaps (`swapBuffers`). GL repaints everything
     /// every frame, like ES, so `force` changes nothing.
-    fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
-        self.draw(cmds);
+    fn render_list(&mut self, list: &DisplayList, _prev: &DisplayList, _force: bool) {
+        self.draw(list);
         self.display.window.gl_swap_window();
+    }
+
+    fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
+        self.render_list(&DisplayList::from_cmds(cmds), &DisplayList::new(), true);
     }
 }
 
@@ -1036,7 +1038,7 @@ mod tests {
             cmd(Primitive::TriangleStrip, 4, Some(tex.clone()), clip),
         ];
         let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&cmds, &mut verts, &mut batches);
+        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
         assert_eq!(batches.len(), 1);
         // 4 + (2 + 4) + (2 + 4)
         assert_eq!(batches[0].count, 16);
@@ -1063,7 +1065,7 @@ mod tests {
             cmd(Primitive::Lines, 4, None, Rect::new(0, 0, 10, 10)),
         ];
         let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&cmds, &mut verts, &mut batches);
+        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
         assert_eq!(batches.len(), 7);
         assert_eq!(
             batches.iter().map(|b| b.cmd).collect::<Vec<_>>(),
@@ -1083,7 +1085,7 @@ mod tests {
             cmd(Primitive::Lines, 1, None, clip),
         ];
         let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&cmds, &mut verts, &mut batches);
+        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
         assert_eq!(
             batches,
             [Batch {
@@ -1164,7 +1166,7 @@ mod tests {
             Rect::new(0, 0, 44, 48),
         );
         green.verts = quad(40.0, 10.0, 48.0, 18.0, 0x00FF_00FF);
-        backend.draw(&[red.clone(), green.clone()]);
+        backend.draw(&DisplayList::from_cmds(&[red.clone(), green.clone()]));
 
         let px = backend.read_pixels();
         let at = |x: usize, y: usize| {
@@ -1179,7 +1181,7 @@ mod tests {
 
         // Growing the atlas re-uploads it: the right texel becomes opaque.
         glyph.update(1, 0, 1, 1, &[255]);
-        backend.draw(&[red, green]);
+        backend.draw(&DisplayList::from_cmds(&[red, green]));
         let px = backend.read_pixels();
         let i = ((47 - 12) * 64 + 43) * 4;
         assert_eq!(px[i..i + 3], [0, 255, 0]);
@@ -1194,18 +1196,18 @@ mod tests {
             let tex = Texture::new(TextureType::Rgba, false, false, 1, 1, Some(&rgba));
             let mut c = cmd(Primitive::TriangleStrip, 0, Some(tex), full);
             c.verts = quad(50.0, 30.0, 60.0, 40.0, 0xFFFF_FFFF);
-            backend.draw(&[c]);
+            backend.draw(&DisplayList::from_cmds(&[c]));
             let px = backend.read_pixels();
             let i = ((47 - 35) * 64 + 55) * 4;
             assert_eq!(px[i..i + 3], expected, "{upload:?}");
         }
 
         // Dropping the texture queues its name; the next frame deletes it.
-        backend.draw(&[]);
+        backend.draw(&DisplayList::from_cmds(&[]));
         backend.graveyard.borrow_mut().clear();
         drop(glyph);
         assert_eq!(backend.graveyard.borrow().len(), 1);
-        backend.draw(&[]);
+        backend.draw(&DisplayList::from_cmds(&[]));
         assert!(backend.graveyard.borrow().is_empty());
     }
 }

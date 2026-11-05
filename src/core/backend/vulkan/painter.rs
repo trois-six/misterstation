@@ -22,7 +22,7 @@ use super::{
     projection, sampler_index, scissor_rect, shader_for, texel_bytes, texture_format, viewport,
 };
 use crate::core::renderer::{
-    Blend, DrawCmd, Geometry, GpuHandle, Pixels, Primitive, Rect, Texture,
+    Blend, DisplayList, Geometry, GpuHandle, ListCmd, Pixels, Primitive, Rect, Texture,
 };
 
 /// Frames recorded while the GPU may still be drawing the previous one.
@@ -778,7 +778,7 @@ impl Painter {
     /// when needed. `None`: the texture can't be drawn.
     fn prepare_texture(
         &mut self,
-        cmds: &[DrawCmd],
+        cmds: &[ListCmd],
         cmd: usize,
         staging: &mut u64,
     ) -> Option<vk::DescriptorSet> {
@@ -850,7 +850,7 @@ impl Painter {
         &mut self,
         slot: usize,
         cb: vk::CommandBuffer,
-        cmds: &[DrawCmd],
+        cmds: &[ListCmd],
         staging_size: u64,
     ) {
         if self.uploads.is_empty() {
@@ -966,12 +966,12 @@ impl Painter {
     }
 
     /// Records the frame: texture uploads, then the render pass clearing
-    /// `framebuffer` (of size `extent`) and drawing `cmds` placed by
+    /// `framebuffer` (of size `extent`) and drawing `list` placed by
     /// `geometry`. The command buffer is left open for the caller.
     pub fn record(
         &mut self,
         slot: usize,
-        cmds: &[DrawCmd],
+        list: &DisplayList,
         framebuffer: vk::Framebuffer,
         extent: vk::Extent2D,
         geometry: &Geometry,
@@ -993,7 +993,8 @@ impl Painter {
                 .map_err(|e| format!("vkBeginCommandBuffer failed: {e}"))?;
         }
 
-        build_batches(cmds, &mut self.verts, &mut self.batches);
+        build_batches(list, &mut self.verts, &mut self.batches);
+        let cmds = list.cmds();
         let bytes = super::vertex_bytes(&self.verts);
         if !bytes.is_empty() {
             let frame = &mut self.frames[slot];
@@ -1057,7 +1058,7 @@ impl Painter {
         &mut self,
         slot: usize,
         cb: vk::CommandBuffer,
-        cmds: &[DrawCmd],
+        cmds: &[ListCmd],
         extent: vk::Extent2D,
         geometry: &Geometry,
     ) {

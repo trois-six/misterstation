@@ -34,8 +34,6 @@ mod swapchain;
 #[cfg(test)]
 mod tests;
 
-use std::rc::Rc;
-
 use ash::vk;
 use ash::vk::Handle;
 use log::{error, info};
@@ -48,7 +46,8 @@ use swapchain::{
 };
 
 use crate::core::renderer::{
-    Backend, Blend, DrawCmd, Geometry, Primitive, Rect, TextureType, Vertex,
+    Backend, Blend, DisplayList, DrawCmd, Geometry, ListCmd, Primitive, Rect, TextureType, Vertex,
+    same_texture,
 };
 
 // ---------------------------------------------------------------------------
@@ -176,29 +175,26 @@ pub struct Batch {
 }
 
 /// Whether two commands can be drawn by the same `vkCmdDraw`.
-fn same_state(a: &DrawCmd, b: &DrawCmd) -> bool {
+fn same_state(a: &ListCmd, b: &ListCmd) -> bool {
     a.kind == b.kind
         && a.src == b.src
         && a.dst == b.dst
         && a.clip == b.clip
-        && match (&a.texture, &b.texture) {
-            (None, None) => true,
-            (Some(x), Some(y)) => Rc::ptr_eq(x, y),
-            _ => false,
-        }
+        && same_texture(a.texture.as_ref(), b.texture.as_ref())
 }
 
 /// Converts a frame's display list into one vertex array and the batches
 /// drawing it, exactly like the GL backend. Commands that draw nothing
 /// (strips of fewer than 3 vertices, lines of fewer than 2) are skipped;
 /// an odd trailing line vertex is dropped, as a line list ignores it.
-pub fn build_batches(cmds: &[DrawCmd], verts: &mut Vec<GpuVertex>, batches: &mut Vec<Batch>) {
+pub fn build_batches(list: &DisplayList, verts: &mut Vec<GpuVertex>, batches: &mut Vec<Batch>) {
     verts.clear();
     batches.clear();
-    for (i, cmd) in cmds.iter().enumerate() {
+    let cmds = list.cmds();
+    for (i, (cmd, cmd_verts)) in list.iter().enumerate() {
         let (src, min) = match cmd.kind {
-            Primitive::Lines => (&cmd.verts[..cmd.verts.len() & !1], 2),
-            Primitive::TriangleStrip => (&cmd.verts[..], 3),
+            Primitive::Lines => (&cmd_verts[..cmd_verts.len() & !1], 2),
+            Primitive::TriangleStrip => (cmd_verts, 3),
         };
         if src.len() < min {
             continue;
@@ -240,7 +236,7 @@ pub enum Shader {
 }
 
 /// The fragment shader drawing a command.
-pub fn shader_for(cmd: &DrawCmd) -> Shader {
+pub fn shader_for<V>(cmd: &DrawCmd<V>) -> Shader {
     match cmd.texture.as_ref().map(|t| t.kind()) {
         None => Shader::Color,
         Some(TextureType::Rgba) => Shader::Rgba,
@@ -466,7 +462,7 @@ impl VulkanBackend {
     }
 
     /// Acquires an image, draws the display list into it and presents it.
-    fn draw(&mut self, cmds: &[DrawCmd]) -> Result<(), String> {
+    fn draw(&mut self, list: &DisplayList) -> Result<(), String> {
         if self.recreate || self.swapchain.is_none() || self.window_resized() {
             self.recreate_swapchain()?;
         }
@@ -499,7 +495,7 @@ impl VulkanBackend {
         };
         let geometry = self.display.geometry;
         self.painter
-            .record(slot, cmds, sc.framebuffers[index], sc.extent, &geometry)?;
+            .record(slot, list, sc.framebuffers[index], sc.extent, &geometry)?;
         let done = sc.render_finished[index];
         self.painter.submit(slot, Some(acquired), Some(done))?;
 
@@ -526,10 +522,14 @@ impl VulkanBackend {
 impl Backend for VulkanBackend {
     /// Draws the frame and presents it (`swapBuffers`). Like GL, Vulkan
     /// repaints everything every frame, so `force` changes nothing.
-    fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
-        if let Err(e) = self.draw(cmds) {
+    fn render_list(&mut self, list: &DisplayList, _prev: &DisplayList, _force: bool) {
+        if let Err(e) = self.draw(list) {
             error!("Vulkan: {e}");
         }
+    }
+
+    fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
+        self.render_list(&DisplayList::from_cmds(cmds), &DisplayList::new(), true);
     }
 }
 
@@ -734,7 +734,7 @@ mod unit_tests {
             cmd(Primitive::TriangleStrip, 4, Some(tex), clip),
         ];
         let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&cmds, &mut verts, &mut batches);
+        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
         assert_eq!(batches.len(), 1);
         assert_eq!(batches[0].count, 16);
         assert_eq!(verts[4], verts[3]);
@@ -759,7 +759,7 @@ mod unit_tests {
             cmd(Primitive::Lines, 4, None, Rect::new(0, 0, 10, 10)),
         ];
         let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&cmds, &mut verts, &mut batches);
+        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
         assert_eq!(
             batches.iter().map(|b| b.cmd).collect::<Vec<_>>(),
             [0, 1, 2, 3, 4, 5, 6]
@@ -790,7 +790,7 @@ mod unit_tests {
             cmd(Primitive::Lines, 1, None, clip),
         ];
         let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&cmds, &mut verts, &mut batches);
+        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
         assert_eq!(
             batches,
             [Batch {

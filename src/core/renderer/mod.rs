@@ -444,10 +444,15 @@ pub enum Primitive {
 }
 
 /// One recorded draw call, with vertices already in screen space.
+///
+/// `V` holds the vertices: their own `Vec` (the default: commands handed
+/// around on their own, by [`DisplayList::to_draw_cmds`] and test
+/// backends), or a [`VertexSpan`] of a [`DisplayList`]'s vertex arena
+/// ([`ListCmd`], what the renderer records and the backends draw).
 #[derive(Clone)]
-pub struct DrawCmd {
+pub struct DrawCmd<V = Vec<Vertex>> {
     pub kind: Primitive,
-    pub verts: Vec<Vertex>,
+    pub verts: V,
     pub texture: Option<TextureRef>,
     pub tex_version: u32,
     pub src: Blend,
@@ -458,18 +463,201 @@ pub struct DrawCmd {
     pub bounds: Rect,
 }
 
-impl PartialEq for DrawCmd {
-    fn eq(&self, o: &Self) -> bool {
+impl<V> DrawCmd<V> {
+    /// Same primitive, blend factors, clip rectangle and texture (the same
+    /// texture object at the same version): everything but the vertices
+    /// and the bounds (which follow from the vertices and the clip).
+    pub fn same_setup(&self, o: &DrawCmd<impl Sized>) -> bool {
         self.kind == o.kind
             && self.src == o.src
             && self.dst == o.dst
             && self.clip == o.clip
             && self.tex_version == o.tex_version
-            && match (&self.texture, &o.texture) {
-                (None, None) => true,
-                (Some(a), Some(b)) => Rc::ptr_eq(a, b),
-                _ => false,
+            && same_texture(self.texture.as_ref(), o.texture.as_ref())
+    }
+
+    /// The command with its vertices replaced by `verts`.
+    fn with_verts<W>(&self, verts: W) -> DrawCmd<W> {
+        DrawCmd {
+            kind: self.kind,
+            verts,
+            texture: self.texture.clone(),
+            tex_version: self.tex_version,
+            src: self.src,
+            dst: self.dst,
+            clip: self.clip,
+            bounds: self.bounds,
+        }
+    }
+}
+
+/// The same texture object, or both untextured.
+pub fn same_texture(a: Option<&TextureRef>, b: Option<&TextureRef>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+        _ => false,
+    }
+}
+
+impl PartialEq for DrawCmd {
+    fn eq(&self, o: &Self) -> bool {
+        self.same_setup(o) && self.verts == o.verts
+    }
+}
+
+/// The vertices of a [`ListCmd`]: `start..end` in its [`DisplayList`]'s
+/// vertex arena.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct VertexSpan {
+    pub start: u32,
+    pub end: u32,
+}
+
+impl VertexSpan {
+    pub fn range(self) -> std::ops::Range<usize> {
+        self.start as usize..self.end as usize
+    }
+
+    pub fn len(self) -> usize {
+        (self.end - self.start) as usize
+    }
+
+    pub fn is_empty(self) -> bool {
+        self.end == self.start
+    }
+}
+
+/// A command of a [`DisplayList`].
+pub type ListCmd = DrawCmd<VertexSpan>;
+
+/// Vertex arena capacity a display list keeps however small its frames
+/// get (20 bytes each: 320 KiB); above it, the capacity follows the
+/// frames down (see [`DisplayList::clear`]).
+const LIST_KEEP_VERTS: usize = 16 * 1024;
+/// Same for the commands (64 bytes each on 64-bit targets: 64 KiB).
+const LIST_KEEP_CMDS: usize = 1024;
+
+/// A frame's display list: its commands, in order, and one arena holding
+/// the vertices of all of them (each command keeps a [`VertexSpan`]).
+///
+/// The renderer keeps two, the one being recorded and the previous frame's
+/// (handed to [`Backend::render_list`] along with the new one), and swaps
+/// them at every [`swap_buffers`]: once their capacity covers a screen,
+/// recording, comparing and drawing a frame allocates nothing.
+#[derive(Default)]
+pub struct DisplayList {
+    cmds: Vec<ListCmd>,
+    verts: Vec<Vertex>,
+}
+
+impl DisplayList {
+    pub const fn new() -> Self {
+        Self {
+            cmds: Vec::new(),
+            verts: Vec::new(),
+        }
+    }
+
+    /// The commands, in drawing order.
+    pub fn cmds(&self) -> &[ListCmd] {
+        &self.cmds
+    }
+
+    /// The vertex arena: every command's vertices, in command order.
+    pub fn vertices(&self) -> &[Vertex] {
+        &self.verts
+    }
+
+    /// The vertices of `cmd`, one of this list's commands.
+    pub fn verts(&self, cmd: &ListCmd) -> &[Vertex] {
+        &self.verts[cmd.verts.range()]
+    }
+
+    pub fn len(&self) -> usize {
+        self.cmds.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.cmds.is_empty()
+    }
+
+    /// The commands with their vertices.
+    pub fn iter(&self) -> impl Iterator<Item = (&ListCmd, &[Vertex])> {
+        self.cmds.iter().map(|c| (c, &self.verts[c.verts.range()]))
+    }
+
+    /// Whether `a` (a command of this list) draws exactly what `b` (a
+    /// command of `other`) draws: [`DrawCmd`]'s `==`.
+    pub fn same_cmd(&self, a: &ListCmd, other: &DisplayList, b: &ListCmd) -> bool {
+        a.same_setup(b) && a.verts.len() == b.verts.len() && self.verts(a) == other.verts(b)
+    }
+
+    /// Empties the list. The capacity stays for the next frame unless it is
+    /// more than four times what this frame used and above
+    /// [`LIST_KEEP_VERTS`] / [`LIST_KEEP_CMDS`]: a frame of a very long
+    /// text does not pin its memory for good.
+    pub fn clear(&mut self) {
+        fn trim<T>(v: &mut Vec<T>, keep: usize) {
+            let used = v.len();
+            v.clear();
+            if v.capacity() > keep && v.capacity() / 4 > used {
+                v.shrink_to(keep.max(used * 2));
             }
+        }
+        trim(&mut self.cmds, LIST_KEEP_CMDS);
+        trim(&mut self.verts, LIST_KEEP_VERTS);
+    }
+
+    /// Appends a command with its own vertices.
+    pub fn push(&mut self, cmd: &DrawCmd) {
+        let start = self.verts.len() as u32;
+        self.verts.extend_from_slice(&cmd.verts);
+        let span = VertexSpan {
+            start,
+            end: self.verts.len() as u32,
+        };
+        self.cmds.push(cmd.with_verts(span));
+    }
+
+    /// A list of `cmds`.
+    pub fn from_cmds(cmds: &[DrawCmd]) -> Self {
+        let mut list = Self::new();
+        for cmd in cmds {
+            list.push(cmd);
+        }
+        list
+    }
+
+    /// The commands with their own vertices.
+    pub fn to_draw_cmds(&self) -> Vec<DrawCmd> {
+        self.iter().map(|(c, v)| c.with_verts(v.to_vec())).collect()
+    }
+
+    /// The measurement harness's raster counters for this list drawn by a
+    /// GPU backend: the whole window cleared and presented, the commands'
+    /// bounds drawn.
+    #[cfg(feature = "perf-stats")]
+    pub fn gpu_frame_stats(&self, geometry: &Geometry) {
+        let area = geometry.window_width.max(0) as u64 * geometry.window_height.max(0) as u64;
+        let drawn = self
+            .cmds
+            .iter()
+            .map(|c| c.bounds.w.max(0) as u64 * c.bounds.h.max(0) as u64)
+            .sum();
+        crate::core::perf_stats::software_frame(area, drawn, area);
+    }
+}
+
+impl PartialEq for DisplayList {
+    /// The same commands drawing the same vertices: the same frame.
+    fn eq(&self, o: &Self) -> bool {
+        self.cmds.len() == o.cmds.len()
+            && self
+                .cmds
+                .iter()
+                .zip(&o.cmds)
+                .all(|(a, b)| a.same_setup(b) && a.verts == b.verts)
             && self.verts == o.verts
     }
 }
@@ -491,11 +679,28 @@ pub enum Swap {
 
 /// Turns a frame's display list into pixels on a display.
 pub trait Backend {
+    /// Draws `list` (in order, over a black clear) and shows it. `prev` is
+    /// the list handed to the previous call (empty after [`init`]), so a
+    /// backend can tell what changed without keeping a copy; `force` means
+    /// the previous contents of the display can't be trusted (`prev` then
+    /// says nothing about them).
+    ///
+    /// The display backends implement this. The default hands owned
+    /// copies of the commands to [`render`](Self::render), for backends
+    /// that only look at them (test recorders).
+    fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
+        let _ = prev;
+        self.render(&list.to_draw_cmds(), force);
+    }
+
     /// Draws `cmds` (in order, over a black clear). `force` means the
-    /// previous contents of the display can't be trusted.
+    /// previous contents of the display can't be trusted. The display
+    /// backends draw them as a whole frame through
+    /// [`render_list`](Self::render_list), with nothing to compare them
+    /// with.
     fn render(&mut self, cmds: &[DrawCmd], force: bool);
 
-    /// What the last [`render`](Self::render) did. The default is the GPU
+    /// What the last [`render_list`](Self::render_list) did. The default is the GPU
     /// backends': they redraw and swap every frame, and the swap waits for
     /// the vertical blank when `VSync` is on (with `VSync` off ES's swap
     /// does not wait either).
@@ -504,7 +709,7 @@ pub trait Backend {
     }
 
     /// The screen effects of the next frame ([`push_screen_effect`]),
-    /// called before [`render`](Self::render) when there are some or when
+    /// called before [`render_list`](Self::render_list) when there are some or when
     /// the previous frame had some. Backends that can't apply them ignore
     /// them (the frame is drawn without the effects).
     fn set_screen_effects(&mut self, _effects: &[effects::ScreenEffectRegion]) {}
@@ -528,7 +733,10 @@ struct State {
     texture: Option<TextureRef>,
     clip_stack: Vec<Rect>,
     scissor: Rect,
-    cmds: Vec<DrawCmd>,
+    /// The frame being recorded.
+    list: DisplayList,
+    /// The previous frame's list, as handed to the backend.
+    prev: DisplayList,
     force: bool,
     backend: Option<Box<dyn Backend>>,
     /// Screen effects of the frame being recorded (batocera themes).
@@ -550,7 +758,8 @@ thread_local! {
         texture: None,
         clip_stack: Vec::new(),
         scissor: Rect::default(),
-        cmds: Vec::new(),
+        list: DisplayList::new(),
+        prev: DisplayList::new(),
         force: true,
         backend: None,
         screen_effects: Vec::new(),
@@ -588,7 +797,8 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
         s.screen_rotate = geometry.screen_rotate;
         s.scissor = Rect::new(0, 0, geometry.screen_width, geometry.screen_height);
         s.clip_stack.clear();
-        s.cmds.clear();
+        s.list.clear();
+        s.prev.clear();
         s.force = true;
         s.backend = Some(backend);
         s.screen_effects.clear();
@@ -599,7 +809,8 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
 /// `Renderer::deinit`: drops the backend (and with it the window/display).
 pub fn deinit() -> Option<Box<dyn Backend>> {
     with(|s| {
-        s.cmds.clear();
+        s.list.clear();
+        s.prev.clear();
         s.texture = None;
         s.backend.take()
     })
@@ -809,15 +1020,15 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
             return;
         }
         let m = s.matrix;
-        let verts: Vec<Vertex> = verts
-            .iter()
-            .map(|v| Vertex {
-                pos: m.apply2(v.pos),
-                ..*v
-            })
-            .collect();
+        // the vertices go straight to the frame's arena, in screen space
+        let arena = &mut s.list.verts;
+        let start = arena.len();
+        arena.extend(verts.iter().map(|v| Vertex {
+            pos: m.apply2(v.pos),
+            ..*v
+        }));
         let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-        for v in &verts {
+        for v in &arena[start..] {
             x0 = x0.min(v.pos.x);
             y0 = y0.min(v.pos.y);
             x1 = x1.max(v.pos.x);
@@ -828,13 +1039,18 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
         let bounds = Rect::new(bx, by, x1.ceil() as i32 + 1 - bx, y1.ceil() as i32 + 1 - by)
             .intersect(&s.scissor);
         if bounds.is_empty() {
+            arena.truncate(start);
             return;
         }
+        let span = VertexSpan {
+            start: start as u32,
+            end: arena.len() as u32,
+        };
         let texture = s.texture.clone();
         let tex_version = texture.as_ref().map_or(0, |t| t.version());
-        s.cmds.push(DrawCmd {
+        s.list.cmds.push(DrawCmd {
             kind,
-            verts,
+            verts: span,
             texture,
             tex_version,
             src,
@@ -849,9 +1065,10 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
 /// the backend did with it ([`Swap`]), so the main loop can wait when the
 /// swap did not; [`Swap::Unchanged`] without a backend.
 pub fn swap_buffers() -> Swap {
-    // Take the backend out while it renders so it may call back into this
-    // module (e.g. to read the geometry) without a re-entrant borrow.
-    let (cmds, force, backend, screen_effects) = with(|s| {
+    // Take the backend (and the lists, without their allocations moving)
+    // out while it renders so it may call back into this module (e.g. to
+    // read the geometry) without a re-entrant borrow.
+    let (mut list, prev, force, backend, screen_effects) = with(|s| {
         // one test per frame for themes without screen effects
         let screen_effects = if s.screen_effects.is_empty() && !s.had_screen_effects {
             None
@@ -860,13 +1077,19 @@ pub fn swap_buffers() -> Swap {
             Some(std::mem::take(&mut s.screen_effects))
         };
         (
-            std::mem::take(&mut s.cmds),
+            std::mem::take(&mut s.list),
+            std::mem::take(&mut s.prev),
             std::mem::take(&mut s.force),
             s.backend.take(),
             screen_effects,
         )
     });
     let Some(mut backend) = backend else {
+        list.clear();
+        with(|s| {
+            s.list = list;
+            s.prev = prev;
+        });
         return Swap::Unchanged;
     };
     if let Some(mut screen_effects) = screen_effects {
@@ -879,16 +1102,20 @@ pub fn swap_buffers() -> Swap {
     // a `ScreenRotate` of 0 to 3; any other value leaves a 0x0 viewport, so
     // every frame is just the cleared (black) window.
     let rotate = with(|s| s.screen_rotate);
-    let visible = if (0..=3).contains(&rotate) {
-        &cmds[..]
-    } else {
-        &[]
-    };
-    backend.render(visible, force);
+    if !(0..=3).contains(&rotate) {
+        list.clear();
+    }
+    backend.render_list(&list, &prev, force);
     let swap = backend.last_swap();
     #[cfg(feature = "perf-stats")]
-    crate::core::perf_stats::frame_end(visible.len(), visible.iter().map(|c| c.verts.len()).sum());
+    crate::core::perf_stats::frame_end(list.len(), list.vertices().len());
+    // this frame's list becomes the previous one; the previous one, emptied,
+    // records the next frame
+    let mut next = prev;
+    next.clear();
     with(|s| {
+        s.list = next;
+        s.prev = list;
         s.backend = Some(backend);
         s.clip_stack.clear();
         s.scissor = Rect::new(0, 0, screen_width(), screen_height());
@@ -935,10 +1162,10 @@ pub fn capture_frame(f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
 /// frame (to rasterize them offscreen, e.g. to bake a text glow). The
 /// matrix starts as the identity and nothing is clipped; the frame's state
 /// is restored afterwards.
-pub fn record_offscreen(f: impl FnOnce()) -> Vec<DrawCmd> {
+pub fn record_offscreen(f: impl FnOnce()) -> DisplayList {
     let saved = with(|s| {
         let saved = (
-            std::mem::take(&mut s.cmds),
+            std::mem::take(&mut s.list),
             s.matrix,
             s.texture.take(),
             std::mem::take(&mut s.clip_stack),
@@ -952,7 +1179,7 @@ pub fn record_offscreen(f: impl FnOnce()) -> Vec<DrawCmd> {
     });
     f();
     with(|s| {
-        let cmds = std::mem::replace(&mut s.cmds, saved.0);
+        let cmds = std::mem::replace(&mut s.list, saved.0);
         s.matrix = saved.1;
         s.texture = saved.2;
         s.clip_stack = saved.3;
@@ -1003,5 +1230,233 @@ mod tests {
         }
         assert_eq!(frame_with_rotation(4), Some(0));
         assert_eq!(frame_with_rotation(-1), Some(0));
+    }
+
+    fn geometry(w: i32, h: i32) -> Geometry {
+        Geometry {
+            window_width: w,
+            window_height: h,
+            screen_width: w,
+            screen_height: h,
+            ..Geometry::default()
+        }
+    }
+
+    /// What a display backend sees of each frame: the commands, the
+    /// previous list's commands, `force`, and where the vertex arena is.
+    #[derive(Default)]
+    struct Frame {
+        cmds: Vec<DrawCmd>,
+        prev: Vec<DrawCmd>,
+        force: bool,
+        arena: usize,
+        same_as_prev: bool,
+    }
+
+    struct Lists(Rc<RefCell<Vec<Frame>>>);
+
+    impl Backend for Lists {
+        fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
+            self.0.borrow_mut().push(Frame {
+                cmds: list.to_draw_cmds(),
+                prev: prev.to_draw_cmds(),
+                force,
+                arena: list.vertices().as_ptr() as usize,
+                same_as_prev: list == prev,
+            });
+        }
+
+        fn render(&mut self, _cmds: &[DrawCmd], _force: bool) {
+            unreachable!("the renderer hands display lists");
+        }
+    }
+
+    #[test]
+    fn backends_get_the_previous_list_and_the_lists_alternate() {
+        let frames = Rc::new(RefCell::new(Vec::new()));
+        init(geometry(64, 48), Box::new(Lists(frames.clone())));
+        let scene = |x: f32| {
+            draw_rect(x, 0.0, 10.0, 10.0, 0xFF00_00FF, 0xFF00_00FF);
+            let mut m = Transform::IDENTITY;
+            m.translate(crate::core::math::Vec3::new(5.0, 6.0, 0.0));
+            set_matrix(&m);
+            draw_rect(0.0, 0.0, 4.0, 4.0, 0x00FF_00FF, 0x0000_FFFF);
+            set_matrix(&Transform::IDENTITY);
+        };
+        for x in [0.0, 0.0, 3.0, 3.0] {
+            scene(x);
+            swap_buffers();
+        }
+        invalidate();
+        scene(3.0);
+        swap_buffers();
+        drop(deinit());
+        let frames = frames.borrow();
+        assert_eq!(frames.len(), 5);
+        // the first frame after init is forced and has no previous list
+        assert!(frames[0].force && frames[0].prev.is_empty());
+        for i in 1..5 {
+            assert!(frames[i].prev == frames[i - 1].cmds, "frame {i}");
+            assert_eq!(frames[i].force, i == 4);
+        }
+        assert_eq!(
+            frames.iter().map(|f| f.same_as_prev).collect::<Vec<_>>(),
+            [false, true, false, true, true]
+        );
+        // vertices in screen space, in the command's span
+        assert_eq!(frames[0].cmds.len(), 2);
+        assert_eq!(frames[0].cmds[1].verts[0].pos, Vec2::new(5.0, 6.0));
+        assert_eq!(frames[0].cmds[1].verts[3].col, 0x0000_FFFF);
+        // two arenas, swapped every frame and reused
+        assert_ne!(frames[0].arena, frames[1].arena);
+        assert_eq!(frames[0].arena, frames[2].arena);
+        assert_eq!(frames[1].arena, frames[3].arena);
+    }
+
+    #[test]
+    fn commands_outside_the_scissor_leave_nothing_in_the_arena() {
+        let frames = Rc::new(RefCell::new(Vec::new()));
+        init(geometry(64, 48), Box::new(Lists(frames.clone())));
+        push_clip_rect(Vec2i::new(0, 0), Vec2i::new(10, 10));
+        draw_rect(30.0, 30.0, 4.0, 4.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        pop_clip_rect();
+        draw_rect(1.0, 1.0, 4.0, 4.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        let list = with(|s| (s.list.len(), s.list.vertices().len()));
+        assert_eq!(list, (1, 4));
+        swap_buffers();
+        drop(deinit());
+        assert_eq!(frames.borrow()[0].cmds[0].verts[0].pos, Vec2::new(1.0, 1.0));
+    }
+
+    fn quad_cmd(x: f32, col: u32, texture: Option<&TextureRef>) -> DrawCmd {
+        let v = |px: f32, py: f32, u: f32| Vertex::new(Vec2::new(px, py), Vec2::new(u, u), col);
+        DrawCmd {
+            kind: Primitive::TriangleStrip,
+            verts: vec![
+                v(x, 0.0, 0.0),
+                v(x, 4.0, 0.0),
+                v(x + 4.0, 0.0, 1.0),
+                v(x + 4.0, 4.0, 1.0),
+            ],
+            texture: texture.cloned(),
+            tex_version: texture.map_or(0, |t| t.version()),
+            src: Blend::SrcAlpha,
+            dst: Blend::OneMinusSrcAlpha,
+            clip: Rect::new(0, 0, 64, 48),
+            bounds: Rect::new(0, 0, 8, 8),
+        }
+    }
+
+    /// Commands differing from `quad_cmd(0.0, ..)` in every way the
+    /// comparison looks at, and in ways it treats as equal.
+    fn variants(tex: &TextureRef, other: &TextureRef) -> Vec<DrawCmd> {
+        let base = quad_cmd(0.0, 0xFFFF_FFFF, Some(tex));
+        let mut out = vec![base.clone()];
+        let mut c = base.clone();
+        c.kind = Primitive::Lines;
+        out.push(c);
+        let mut c = base.clone();
+        c.src = Blend::One;
+        out.push(c);
+        let mut c = base.clone();
+        c.dst = Blend::Zero;
+        out.push(c);
+        let mut c = base.clone();
+        c.clip = Rect::new(0, 0, 10, 10);
+        out.push(c);
+        let mut c = base.clone();
+        c.tex_version += 1;
+        out.push(c);
+        out.push(quad_cmd(0.0, 0xFFFF_FFFF, Some(other)));
+        out.push(quad_cmd(0.0, 0xFFFF_FFFF, None));
+        out.push(quad_cmd(0.0, 0xFFFF_FFFE, Some(tex)));
+        out.push(quad_cmd(0.5, 0xFFFF_FFFF, Some(tex)));
+        // -0.0 == 0.0 and NaN != NaN, as `f32`'s `==`
+        out.push(quad_cmd(-0.0, 0xFFFF_FFFF, Some(tex)));
+        out.push(quad_cmd(f32::NAN, 0xFFFF_FFFF, Some(tex)));
+        let mut c = base.clone();
+        c.verts.pop();
+        out.push(c);
+        // the bounds follow from the vertices: not compared
+        let mut c = base;
+        c.bounds = Rect::new(1, 1, 1, 1);
+        out.push(c);
+        out
+    }
+
+    #[test]
+    fn list_commands_compare_like_draw_commands() {
+        let tex = Texture::new(TextureType::Rgba, false, false, 1, 1, None);
+        let other = Texture::new(TextureType::Rgba, false, false, 1, 1, None);
+        let cmds = variants(&tex, &other);
+        // shifted by a first command so the spans differ between lists
+        let mut a = DisplayList::from_cmds(&[quad_cmd(9.0, 1, None)]);
+        for c in &cmds {
+            a.push(c);
+        }
+        let b = DisplayList::from_cmds(&cmds);
+        for (i, x) in cmds.iter().enumerate() {
+            for (j, y) in cmds.iter().enumerate() {
+                assert_eq!(
+                    a.same_cmd(&a.cmds()[i + 1], &b, &b.cmds()[j]),
+                    x == y,
+                    "{i} vs {j}"
+                );
+            }
+        }
+        assert!(!b.same_cmd(&b.cmds()[11], &b, &b.cmds()[11]), "NaN");
+        assert!(b.same_cmd(&b.cmds()[0], &b, &b.cmds()[10]), "-0.0");
+    }
+
+    #[test]
+    fn whole_lists_compare_like_their_commands() {
+        let tex = Texture::new(TextureType::Rgba, false, false, 1, 1, None);
+        let other = Texture::new(TextureType::Rgba, false, false, 1, 1, None);
+        let cmds = variants(&tex, &other);
+        let list = |cmds: &[DrawCmd]| DisplayList::from_cmds(cmds);
+        // a NaN vertex makes its list unequal to itself, as its command
+        assert!(list(&cmds) != list(&cmds));
+        let finite: Vec<DrawCmd> = cmds.iter().filter(|c| c == c).cloned().collect();
+        assert!(list(&finite) == list(&finite));
+        assert!(list(&finite[1..]) != list(&finite));
+        assert!(list(&finite[..1]) != list(&finite[1..2]));
+        assert!(DisplayList::new() == DisplayList::new());
+        let mut swapped = finite.clone();
+        swapped.swap(0, 1);
+        assert!(list(&swapped) != list(&finite));
+        // round trip
+        assert!(list(&finite).to_draw_cmds() == finite);
+    }
+
+    #[test]
+    fn cleared_lists_keep_a_bounded_capacity() {
+        let mut list = DisplayList::new();
+        let one = quad_cmd(0.0, 0xFFFF_FFFF, None);
+        for _ in 0..10 {
+            list.push(&one);
+        }
+        list.clear();
+        assert!(list.is_empty() && list.vertices().is_empty());
+        // small frames keep their capacity
+        assert!(list.verts.capacity() >= 40 && list.cmds.capacity() >= 10);
+        // a huge frame followed by a small one gives most of it back
+        let big = DrawCmd {
+            verts: vec![Vertex::default(); LIST_KEEP_VERTS * 8],
+            ..one.clone()
+        };
+        list.push(&big);
+        list.clear();
+        list.push(&one);
+        list.clear();
+        assert!(list.verts.capacity() <= LIST_KEEP_VERTS * 2);
+        // a frame above the floor keeps what it used
+        let large = DrawCmd {
+            verts: vec![Vertex::default(); LIST_KEEP_VERTS * 2],
+            ..one
+        };
+        list.push(&large);
+        let cap = list.verts.capacity();
+        list.clear();
+        assert_eq!(list.verts.capacity(), cap);
     }
 }

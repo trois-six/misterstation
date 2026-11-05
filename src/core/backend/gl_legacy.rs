@@ -39,8 +39,8 @@ use sdl2::video::{GLContext, GLProfile, SwapInterval};
 use self::ffi::{GLenum, GLuint, Gl};
 use super::sdl::{SdlDisplay, screen_rect_to_window};
 use crate::core::renderer::{
-    Backend, Blend, DrawCmd, Geometry, GpuHandle, Pixels, Primitive, Rect, Texture, TextureType,
-    Vertex,
+    Backend, Blend, DisplayList, DrawCmd, Geometry, GpuHandle, ListCmd, Pixels, Primitive, Rect,
+    Texture, TextureType, Vertex, same_texture,
 };
 
 /// Whether this build drives an OpenGL ES 1.0 context (`USE_OPENGLES_10`)
@@ -193,16 +193,12 @@ pub struct Batch {
 }
 
 /// Whether two commands can be drawn by the same `glDrawArrays`.
-fn same_state(a: &DrawCmd, b: &DrawCmd) -> bool {
+fn same_state(a: &ListCmd, b: &ListCmd) -> bool {
     a.kind == b.kind
         && a.src == b.src
         && a.dst == b.dst
         && a.clip == b.clip
-        && match (&a.texture, &b.texture) {
-            (None, None) => true,
-            (Some(x), Some(y)) => Rc::ptr_eq(x, y),
-            _ => false,
-        }
+        && same_texture(a.texture.as_ref(), b.texture.as_ref())
 }
 
 /// Converts a frame's display list into one vertex array and the batches
@@ -210,13 +206,14 @@ fn same_state(a: &DrawCmd, b: &DrawCmd) -> bool {
 /// lines of fewer than 2) are skipped; an odd trailing line vertex is
 /// dropped, as `GL_LINES` ignores it. Consecutive strips are joined with
 /// degenerate triangles (face culling is never enabled).
-pub fn build_batches(cmds: &[DrawCmd], verts: &mut Vec<GpuVertex>, batches: &mut Vec<Batch>) {
+pub fn build_batches(list: &DisplayList, verts: &mut Vec<GpuVertex>, batches: &mut Vec<Batch>) {
     verts.clear();
     batches.clear();
-    for (i, cmd) in cmds.iter().enumerate() {
+    let cmds = list.cmds();
+    for (i, (cmd, cmd_verts)) in list.iter().enumerate() {
         let (src, min) = match cmd.kind {
-            Primitive::Lines => (&cmd.verts[..cmd.verts.len() & !1], 2),
-            Primitive::TriangleStrip => (&cmd.verts[..], 3),
+            Primitive::Lines => (&cmd_verts[..cmd_verts.len() & !1], 2),
+            Primitive::TriangleStrip => (cmd_verts, 3),
         };
         if src.len() < min {
             continue;
@@ -692,9 +689,10 @@ impl GlLegacyBackend {
     /// Draws a display list into the back buffer: the `glClear` of the
     /// previous `swapBuffers`, then every `drawTriangleStrips` /
     /// `drawLines` of the frame.
-    fn draw(&mut self, cmds: &[DrawCmd]) {
+    fn draw_list(&mut self, list: &DisplayList) {
         self.collect_garbage();
-        build_batches(cmds, &mut self.verts, &mut self.batches);
+        build_batches(list, &mut self.verts, &mut self.batches);
+        let cmds = list.cmds();
 
         // swapBuffers' glClear, with the scissor test off (ES's clip stack
         // is empty at that point).
@@ -734,6 +732,12 @@ impl GlLegacyBackend {
         }
     }
 
+    /// [`draw_list`](Self::draw_list) of owned commands (tests).
+    #[cfg(test)]
+    fn draw(&mut self, cmds: &[DrawCmd]) {
+        self.draw_list(&DisplayList::from_cmds(cmds));
+    }
+
     /// Reads back the window's back buffer as bottom-up RGBA rows (tests).
     #[cfg(test)]
     fn read_pixels(&self) -> Vec<u8> {
@@ -745,11 +749,15 @@ impl GlLegacyBackend {
 impl Backend for GlLegacyBackend {
     /// Draws the frame and swaps (`swapBuffers`: `SDL_GL_SwapWindow`, whose
     /// trailing `glClear` is done at the start of the next frame by
-    /// [`GlLegacyBackend::draw`]). GL repaints everything every frame, like
-    /// ES, so `force` changes nothing.
-    fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
-        self.draw(cmds);
+    /// [`GlLegacyBackend::draw_list`]). GL repaints everything every frame,
+    /// like ES, so `force` changes nothing.
+    fn render_list(&mut self, list: &DisplayList, _prev: &DisplayList, _force: bool) {
+        self.draw_list(list);
         self.display.window.gl_swap_window();
+    }
+
+    fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
+        self.render_list(&DisplayList::from_cmds(cmds), &DisplayList::new(), true);
     }
 }
 
@@ -953,7 +961,7 @@ mod tests {
             cmd(Primitive::TriangleStrip, 4, Some(tex), clip),
         ];
         let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&cmds, &mut verts, &mut batches);
+        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
         assert_eq!(batches.len(), 1);
         // 4 + (2 + 4) + (2 + 4)
         assert_eq!(batches[0].count, 16);
@@ -980,7 +988,7 @@ mod tests {
             cmd(Primitive::Lines, 4, None, Rect::new(0, 0, 10, 10)),
         ];
         let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&cmds, &mut verts, &mut batches);
+        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
         assert_eq!(
             batches.iter().map(|b| b.cmd).collect::<Vec<_>>(),
             [0, 1, 2, 3, 4, 5, 6]
@@ -999,7 +1007,7 @@ mod tests {
             cmd(Primitive::Lines, 1, None, clip),
         ];
         let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&cmds, &mut verts, &mut batches);
+        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
         assert_eq!(
             batches,
             [Batch {

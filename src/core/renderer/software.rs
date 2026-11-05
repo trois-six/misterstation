@@ -4,7 +4,9 @@
 //! Each frame's display list is compared with the previous one: the common
 //! prefix and suffix are unchanged, and only the screen area covered by the
 //! commands in between is cleared and replayed. A static menu costs nothing; a
-//! moving cursor costs the rows it touches.
+//! moving cursor costs the rows it touches. The previous frame's list is the
+//! renderer's (handed to [`Backend::render_list`] with the new one): nothing
+//! is copied, and the comparison reads both vertex arenas in place.
 //!
 //! Axis-aligned textured quads (every image, glyph and rectangle ES draws
 //! unless rotated) take a fixed-point fast path; anything else goes through a
@@ -12,7 +14,8 @@
 
 use super::effects::{self, ScreenEffectRegion};
 use super::{
-    Backend, Blend, DrawCmd, MipLevel, Pixels, Primitive, Rect, Swap, TextureType, Vertex,
+    Backend, Blend, DisplayList, DrawCmd, ListCmd, MipLevel, Pixels, Primitive, Rect, Swap,
+    TextureType, Vertex,
 };
 use crate::core::math::Vec2;
 
@@ -42,7 +45,6 @@ pub struct SoftwareBackend {
     width: i32,
     height: i32,
     frame: Vec<u32>,
-    prev: Vec<DrawCmd>,
     surface: Box<dyn Surface>,
     /// Screen effects of the current frame (empty for RetroPie themes).
     effects: Vec<ScreenEffectRegion>,
@@ -53,7 +55,7 @@ pub struct SoftwareBackend {
     /// The frame with the effects applied, for surfaces that don't fuse
     /// them (allocated only while effects are active).
     scratch: Vec<u32>,
-    /// What the last [`Backend::render`] did.
+    /// What the last [`Backend::render_list`] did.
     last_swap: Swap,
 }
 
@@ -63,7 +65,6 @@ impl SoftwareBackend {
             width,
             height,
             frame: vec![0xFF00_0000; (width * height) as usize],
-            prev: Vec::new(),
             surface,
             effects: Vec::new(),
             effects_dirty: Rect::default(),
@@ -83,12 +84,12 @@ impl SoftwareBackend {
 }
 
 impl Backend for SoftwareBackend {
-    fn render(&mut self, cmds: &[DrawCmd], force: bool) {
+    fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
         let screen = Rect::new(0, 0, self.width, self.height);
         let mut dirty = if force {
             screen
         } else {
-            diff_area(&self.prev, cmds).intersect(&screen)
+            diff_area(prev, list).intersect(&screen)
         };
         if !self.effects_dirty.is_empty() {
             dirty = dirty.union(&self.effects_dirty.intersect(&screen));
@@ -99,7 +100,7 @@ impl Backend for SoftwareBackend {
             fill(&mut self.frame, self.width, dirty, 0xFF00_0000);
             #[cfg(feature = "perf-stats")]
             let mut drawn = 0u64;
-            for cmd in cmds {
+            for (cmd, verts) in list.iter() {
                 let clip = cmd.clip.intersect(&dirty);
                 if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
                     #[cfg(feature = "perf-stats")]
@@ -107,7 +108,7 @@ impl Backend for SoftwareBackend {
                         let r = cmd.bounds.intersect(&clip);
                         drawn += (r.w as u64) * (r.h as u64);
                     }
-                    draw(&mut self.frame, self.width, clip, cmd);
+                    draw(&mut self.frame, self.width, clip, cmd, verts);
                 }
             }
             #[cfg(feature = "perf-stats")]
@@ -127,8 +128,10 @@ impl Backend for SoftwareBackend {
                 Swap::Presented
             };
         }
-        self.prev.clear();
-        self.prev.extend_from_slice(cmds);
+    }
+
+    fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
+        self.render_list(&DisplayList::from_cmds(cmds), &DisplayList::new(), true);
     }
 
     fn set_screen_effects(&mut self, effects: &[ScreenEffectRegion]) {
@@ -181,32 +184,36 @@ impl SoftwareBackend {
     }
 }
 
-/// Rasterizes `cmds` over a black `width` x `height` buffer (offscreen
+/// Rasterizes `list` over a black `width` x `height` buffer (offscreen
 /// rendering: text glow baking), returning `0xFFRRGGBB` pixels.
-pub fn rasterize(cmds: &[DrawCmd], width: i32, height: i32) -> Vec<u32> {
+pub fn rasterize(list: &DisplayList, width: i32, height: i32) -> Vec<u32> {
     let mut buf = vec![0xFF00_0000; (width.max(0) * height.max(0)) as usize];
     let screen = Rect::new(0, 0, width, height);
-    for cmd in cmds {
+    for (cmd, verts) in list.iter() {
         let clip = cmd.clip.intersect(&screen);
         if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
-            draw(&mut buf, width, clip, cmd);
+            draw(&mut buf, width, clip, cmd, verts);
         }
     }
     buf
 }
 
-/// Union of the bounds of every command that differs between two frames.
-fn diff_area(prev: &[DrawCmd], cur: &[DrawCmd]) -> Rect {
-    let prefix = prev.iter().zip(cur).take_while(|(a, b)| a == b).count();
-    let suffix = prev[prefix..]
+/// Union of the bounds of every command that differs between two frames:
+/// the common prefix and suffix (commands equal as [`DrawCmd`]s: same
+/// state, same vertices) are unchanged.
+fn diff_area(prev: &DisplayList, cur: &DisplayList) -> Rect {
+    let (p, c) = (prev.cmds(), cur.cmds());
+    let same = |a: &ListCmd, b: &ListCmd| prev.same_cmd(a, cur, b);
+    let prefix = p.iter().zip(c).take_while(|(a, b)| same(a, b)).count();
+    let suffix = p[prefix..]
         .iter()
         .rev()
-        .zip(cur[prefix..].iter().rev())
-        .take_while(|(a, b)| a == b)
+        .zip(c[prefix..].iter().rev())
+        .take_while(|(a, b)| same(a, b))
         .count();
-    prev[prefix..prev.len() - suffix]
+    p[prefix..p.len() - suffix]
         .iter()
-        .chain(&cur[prefix..cur.len() - suffix])
+        .chain(&c[prefix..c.len() - suffix])
         .fold(Rect::default(), |acc, c| acc.union(&c.bounds))
 }
 
@@ -217,15 +224,14 @@ fn fill(frame: &mut [u32], stride: i32, r: Rect, color: u32) {
     }
 }
 
-fn draw(frame: &mut [u32], stride: i32, clip: Rect, cmd: &DrawCmd) {
+fn draw(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, v: &[Vertex]) {
     match cmd.kind {
         Primitive::Lines => {
-            for pair in cmd.verts.chunks_exact(2) {
+            for pair in v.chunks_exact(2) {
                 line(frame, stride, clip, cmd, &pair[0], &pair[1]);
             }
         }
         Primitive::TriangleStrip => {
-            let v = &cmd.verts;
             let mut i = 0;
             while i + 2 < v.len() {
                 if i + 3 < v.len() && is_rect(&v[i..i + 4]) {
@@ -376,7 +382,7 @@ fn span(a: f32, b: f32, lo: i32, hi: i32) -> (i32, i32) {
 /// Runs `f` with a sampler for the command's texture, picking a mip level
 /// matching `texels_per_pixel`. `None` means untextured (white).
 fn with_sampler<R>(
-    cmd: &DrawCmd,
+    cmd: &ListCmd,
     texels_per_pixel: f32,
     f: impl FnOnce(Option<&Sampler<'_>>) -> R,
 ) -> R {
@@ -411,7 +417,7 @@ fn with_sampler<R>(
     f(Some(&s))
 }
 
-fn rect(frame: &mut [u32], stride: i32, clip: Rect, cmd: &DrawCmd, q: &[Vertex]) {
+fn rect(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, q: &[Vertex]) {
     let (x0, x1) = (q[0].pos.x, q[2].pos.x);
     let (y0, y1) = (q[0].pos.y, q[1].pos.y);
     let (px0, px1) = span(x0, x1, clip.x, clip.x + clip.w);
@@ -465,7 +471,7 @@ fn rect(frame: &mut [u32], stride: i32, clip: Rect, cmd: &DrawCmd, q: &[Vertex])
     });
 }
 
-fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &DrawCmd, t: [&Vertex; 3]) {
+fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vertex; 3]) {
     let (a, b, c) = (t[0].pos, t[1].pos, t[2].pos);
     let area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     if area.abs() < 1e-6 {
@@ -544,7 +550,7 @@ fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &DrawCmd, t: [&Vert
     });
 }
 
-fn line(frame: &mut [u32], stride: i32, clip: Rect, cmd: &DrawCmd, a: &Vertex, b: &Vertex) {
+fn line(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, a: &Vertex, b: &Vertex) {
     let (mut x, mut y) = (a.pos.x as i32, a.pos.y as i32);
     let (x1, y1) = (b.pos.x as i32, b.pos.y as i32);
     let dx = (x1 - x).abs();
@@ -746,6 +752,73 @@ mod tests {
         assert_eq!(p.px(4, 4), 0xFFFFFF);
         assert_eq!(p.px(0, 0), 0);
         assert_eq!(p.px(7, 7), 0);
+    }
+
+    /// The diff before the display list had a vertex arena: over owned
+    /// commands, compared with `DrawCmd`'s `==`.
+    fn diff_area_owned(prev: &[DrawCmd], cur: &[DrawCmd]) -> Rect {
+        let prefix = prev.iter().zip(cur).take_while(|(a, b)| a == b).count();
+        let suffix = prev[prefix..]
+            .iter()
+            .rev()
+            .zip(cur[prefix..].iter().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+        prev[prefix..prev.len() - suffix]
+            .iter()
+            .chain(&cur[prefix..cur.len() - suffix])
+            .fold(Rect::default(), |acc, c| acc.union(&c.bounds))
+    }
+
+    #[test]
+    fn diff_area_matches_the_owned_command_diff() {
+        let tex = Texture::new(TextureType::Alpha, false, false, 2, 2, None);
+        let cmd = |i: usize, x: f32, textured: bool| {
+            let y = i as f32 * 3.0;
+            let v = |px: f32, py: f32| Vertex::new(Vec2::new(px, py), Vec2::ZERO, 0xFFFF_FFFF);
+            DrawCmd {
+                kind: Primitive::TriangleStrip,
+                verts: vec![
+                    v(x, y),
+                    v(x, y + 2.0),
+                    v(x + 2.0 + i as f32, y),
+                    v(x + 2.0 + i as f32, y + 2.0),
+                ],
+                texture: textured.then(|| tex.clone()),
+                tex_version: 0,
+                src: Blend::SrcAlpha,
+                dst: Blend::OneMinusSrcAlpha,
+                clip: Rect::new(0, 0, 64, 64),
+                bounds: Rect::new(x as i32 - 1, y as i32 - 1, 5 + i as i32, 4),
+            }
+        };
+        let base: Vec<DrawCmd> = (0..8).map(|i| cmd(i, 1.0, i % 3 == 0)).collect();
+        let mut frames = vec![base.clone(), Vec::new(), base[..1].to_vec()];
+        for i in 0..base.len() {
+            let mut moved = base.clone();
+            moved[i] = cmd(i, 2.0, i % 3 == 0);
+            frames.push(moved);
+            let mut retextured = base.clone();
+            retextured[i].texture = None;
+            frames.push(retextured);
+            let mut removed = base.clone();
+            removed.remove(i);
+            frames.push(removed);
+            let mut inserted = base.clone();
+            inserted.insert(i, cmd(9, 0.0, false));
+            frames.push(inserted);
+            let mut swapped = base.clone();
+            swapped.swap(i, (i + 3) % base.len());
+            frames.push(swapped);
+        }
+        for p in &frames {
+            for c in &frames {
+                assert_eq!(
+                    diff_area(&DisplayList::from_cmds(p), &DisplayList::from_cmds(c)),
+                    diff_area_owned(p, c)
+                );
+            }
+        }
     }
 
     #[test]

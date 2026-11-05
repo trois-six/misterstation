@@ -201,7 +201,13 @@ impl Offscreen {
         let slot = self.painter.begin_frame().unwrap();
         let cb = self
             .painter
-            .record(slot, cmds, self.framebuffer, self.extent, g)
+            .record(
+                slot,
+                &renderer::DisplayList::from_cmds(cmds),
+                self.framebuffer,
+                self.extent,
+                g,
+            )
             .unwrap();
         let d = &self.device.device;
         let (w, h) = (self.extent.width, self.extent.height);
