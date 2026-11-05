@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep and an implementation order in parallel waves."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:21:06Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -425,10 +425,10 @@ offered in the ES layout too, each behind its own switch.
 
 | # | Feature | Batocera | Data / deps | Cl | ES default | Cost (on) · off | Port |
 |---|---|---|---|---|---|---|---|
-| V1 | "gamecarousel" game list view (carousel of game images + detail panel) [theme] | `CarouselGameListView.cpp`, `CarouselComponent.cpp` | theme view | G | add (only if the theme defines it) | Like the system carousel: textures for visible items only. · Off: not built | `src/app/views/gamelist/carousel_game_list_view.rs` (new), `src/core/components/carousel_component.rs` (new) |
+| V1 | "gamecarousel" game list view (carousel of game images + detail panel) [theme] | `CarouselGameListView.cpp`, `CarouselComponent.cpp` | theme view | G | add (only if the theme defines it); done | Like the system carousel: items made lazily around the cursor (dropped beyond 16), images loaded in the background. · Off: not built | `src/app/views/gamelist/carousel_game_list_view.rs`, `src/core/components/carousel_component.rs`, see [views notes](/porting/batocera-views.md) |
 | V2 | View style and grid size per system (`<sys>.defaultView`, `<sys>.gridSize`, `DefaultGridSize` 1x1-7x7) | `GuiGamelistOptions.cpp:27-36, 202-235` | | G | add | None. | `src/app/views/view_controller.rs`, `src/app/guis/gui_gamelist_options.rs` |
 | V3 | Automatic view selection honors the theme's default and custom views [theme] | `ViewController.cpp:718-830` | | G | add (ES heuristic when the theme says nothing) | Same scan as ES. | `src/app/views/view_controller.rs` |
-| V4 | Name decorations: favorite star glyph, folder glyph, region flag, tag icons, gun/wheel/trackball/spinner/cheevos/savestate/manual icons, sort annotations (`[genre]`, `[year]`, rating stars, `[hh:mm:ss]`...) | `GameNameFormatter.cpp:1-269`; `ST:ShowFlags`, `ShowTags`, `Show*IconOnGames`, `ShowCheevosIcon`, `ShowSaveStates`, `ShowManualIcon` (+ per system) | icon and flag glyph fonts | G | all off (ES heart image and plain names); master switch `GamelistDecorations=false` | Per list populate: string building, ~10-50 ms for 5k entries on the A9; nothing per frame. Lean: save-state icon from a cached directory listing. · Off: ES text path, icon fonts not loaded | `src/app/game_name_formatter.rs` (new), `src/app/components/text_list_component.rs` |
+| V4 | Name decorations: favorite star glyph, folder glyph, region flag, tag icons, gun/wheel/trackball/spinner/cheevos/savestate/manual icons, sort annotations (`[genre]`, `[year]`, rating stars, `[hh:mm:ss]`...) | `GameNameFormatter.cpp:1-269`; `ST:ShowFlags`, `ShowTags`, `Show*IconOnGames`, `ShowCheevosIcon`, `ShowSaveStates`, `ShowManualIcon` (+ per system) | icon font; flag-icons SVGs (MIT) | G | done with Batocera's defaults for `batocera` themes; a RetroPie theme keeps ES's names (Batocera's defaults would change its list: owner decision pending) | Per list populate: string building, ~10-50 ms for 5k entries on the A9; nothing per frame; one flag image per flag shown. · Off: ES text path, icon fonts not loaded | `src/app/views/gamelist/game_name_formatter.rs`, `src/app/components/text_list_component.rs`, see [views notes](/porting/batocera-views.md) |
 | V5 | SHOW FILENAMES INSTEAD (global and per system) | `SystemData.cpp:2085-2099`; `ST:ShowFilenames` | | G | add | None. | `src/app/file_data.rs` |
 | V6 | Folder modes: always / never (flatten) / only folders with several games | `FileData.cpp:1071-1132, 1212-1250`; `ST:FolderViewMode` | | G | default `always` (ES) | "never": recursive listing per build; lean: cache the flattened list per system. · Off: ES | `src/app/file_data.rs` |
 | V7 | ".." parent-folder entry ("Back to X") | `ISimpleGameListView.cpp:856-895`; `ST:ShowParentFolder` | | G | default false | None. | `src/app/views/gamelist/basic_game_list_view.rs` |
@@ -841,7 +841,7 @@ Batocera file names are given only as references).
 |---|---|---|
 | 2a game list views | N1-N4, N10, F6/F10 bindings, M8, M21, M23, U2, V7-V10, V12 hooks | `src/app/views/gamelist/*` |
 | 2b system view and controller | N5-N9, F7, C12, D19 reload, E3, I5, M6, M7, M16, V2, V3 | `src/app/views/system_view.rs`, `src/app/views/view_controller.rs`, `src/app/views/ui_mode_controller.rs` |
-| 2c name formatter | V4, V11, V13 | new `src/app/game_name_formatter.rs`, `src/app/components/text_list_component.rs` |
+| 2c name formatter | V4, V11, V13 | new `src/app/views/gamelist/game_name_formatter.rs`, `src/app/components/text_list_component.rs` |
 | 2d game menu and editor | G-1, G-2, G-4, G-7, C5 editor, C7, F8 entry, F11, N3, N4 | new `src/app/guis/gui_game_options.rs`, `gui_meta_data_ed.rs`, `gui_gamelist_options.rs`, `gui_gamelist_filter.rs` |
 | 2e main menu | M1-M5, M9, M10, M13-M15, M17-M20, M22, M26, M27, D20-D22, F12, U1, U3, AU8, T5; hidden stub entries for every wave-3 and wave-4 feature | `src/app/guis/gui_menu.rs`, new `gui_theme_configuration.rs` |
 | 2f collection and emulator menus | C10, C13, D28-D29 UI, E2, E5 | `src/app/guis/gui_collection_systems_options.rs`, new `gui_emulator_settings.rs`, `gui_system_options.rs` |
