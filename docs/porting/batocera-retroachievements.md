@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -18,6 +18,8 @@ sources:
   - { id: b-hasher, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ThreadedHasher.cpp, title: "Batocera ThreadedHasher.cpp and GuiHashStart.cpp" }
   - { id: b-net, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/NetworkThread.cpp, title: "Batocera NetworkThread.cpp (token renewal)" }
   - { id: rcheevos, resource: https://github.com/RetroAchievements/rcheevos/tree/0aea57b03b822cd7982fc31e92df6913cc909c01/src/hash, title: "rcheevos rhash (RetroAchievements' game identification), MIT" }
+  - { id: ra-chd, resource: https://github.com/libretro/RetroArch/blob/master/cheevos/cheevos.c, title: "RetroArch cheevos.c (rc_hash_handle_chd_*: the CHD reader RetroArch gives rcheevos) and libretro-common streams/chd_stream.c" }
+  - { id: chd-rs, resource: https://github.com/SnowflakePowered/chd-rs, title: "chd-rs 0.4, pure Rust CHD reader, BSD-3-Clause" }
   - { id: ra-api, resource: https://github.com/RetroAchievements/api-docs/tree/main/docs/v1, title: "RetroAchievements web API documentation" }
   - { id: odelot, resource: https://github.com/odelot/Main_MiSTer, title: "odelot's experimental Main_MiSTer with RetroAchievements" }
 ---
@@ -140,22 +142,113 @@ from their behavior[^rcheevos]:
   Cassette Vision 32); N64 in `.z64` byte order; DS header, ARM9, ARM7
   and icon; Arduboy `.hex` with normalized line endings; `.m3u`: the
   first disc.
-* CD images: cue sheets (multi-file, pregaps, sessions), GDI files, raw
-  `.bin` (2352 / 2336 / 2048 sectors, detected from the sync pattern and
-  `CD001`) and `.iso`; ISO 9660 paths; Sega CD and Saturn, PlayStation,
-  PlayStation 2, PSP (and `.pbp` whole), PC Engine CD (cue only), PC-FX,
-  3DO, Neo Geo CD and Dreamcast rules.
+* CD images: cue sheets (multi-file, pregaps, sessions), GDI files, CHD
+  images (below), raw `.bin` (2352 / 2336 / 2048 sectors, detected from
+  the sync pattern and `CD001`), `.iso` and `.cso` (below); ISO 9660
+  paths; Sega CD and Saturn, PlayStation, PlayStation 2, PlayStation 3
+  (`PS3_GAME\PARAM.SFO` and `PS3_GAME\USRDIR\EBOOT.BIN`), PSP (and
+  `.pbp` whole), PC Engine CD (cue and CHD only), PC-FX, 3DO, Neo Geo CD,
+  Dreamcast, Atari Jaguar CD (the boot executable of the second
+  session's first track, byteswapped or not, and the homebrew loader's
+  track 2) and FM Towns (the `.EXP`/`.EXE` executables and
+  `AUTOEXEC.BAT` sorted by path, or the first MiB of an `IPL4` boot
+  disc; `.hdm`, `.d88` and `.bin` floppies under 2 MB whole) rules.
+* GameCube (`hasher::cheevos::nintendo`): the boot partition's headers
+  and apploader (at most 1 MiB) and the 18 `main.dol` segments. Wii: the
+  disc header, region code, and per partition but the update one its
+  title metadata and the first 1024 clusters (encrypted discs) or its
+  headers and `main.dol` (decrypted); WiiWare `.wad`: the title metadata
+  and contents. Plain files only (`.iso`, `.gcm`, `.wad`).
+* Nintendo 3DS: NCSD (`.3ds`, `.cci`) header and first partition, NCCH
+  (`.cxi`, `.app`) header (crypto flags cleared) and ExeFS, CIA main
+  content, `.3dsx` code segment, `.elf`/`.axf` whole; only programs that
+  are not encrypted.
+* PlayStation 3 folders (`ps3_file`): `PARAM.SFO` and `EBOOT.BIN` of an
+  extracted disc or installed package, whole; a game folder (Batocera's
+  `.ps3` folders) is hashed through its `PS3_GAME/USRDIR/EBOOT.BIN` or
+  `USRDIR/EBOOT.BIN`.
+* MS-DOS (`hasher::cheevos::zip_index`): the file index of a DOSBox Pure
+  `.dosz` (or `.zip`) package (each file's lower-case path, CRC32 and
+  size, sorted; nothing decompressed), after its parent's (`<parent>
+  .parent` marker) and before its `.dosc` companion's. Arduboy
+  `.arduboy` packages: the index of their `.hex` and `.bin` files.
 * A ROM the rules cannot hash gets `00000000000000000000000000000000`
   (Batocera's), so it is not hashed again by "new games" runs.
 * Checked against rcheevos itself: the unit tests' images were hashed
   by rcheevos' `rc_hash_generate_from_file` (commit 0aea57b, built with
   its default CD reader) and give the same 19 hashes (NES, SNES, PCE,
   Lynx, 7800, z64, v64, hex, arcade name, neo, PSX iso and bin, PS2,
-  PSP, Sega CD bin, Neo Geo CD, PCE CD cue, Dreamcast GDI, 3DO).
+  PSP, Sega CD bin, Neo Geo CD, PCE CD cue, Dreamcast GDI, 3DO), and 18
+  more for the later consoles (`print_fixture_hashes` writes them with
+  `CHEEVOS_FIXTURES=<dir> cargo test --lib print_fixture_hashes --
+  --ignored --nocapture`; a ten-line C program linking rcheevos'
+  `src/hash` and `src/util/md5.c`, `rc_compat.c` hashes them): Jaguar
+  CD cue (byteswapped and not), FM Towns iso, cue and `IPL4` disc,
+  GameCube, Wii encrypted and decrypted discs and WiiWare, 3DS NCCH,
+  NCSD, CIA and 3DSX, PS3 iso and `EBOOT.BIN`, `.dosz` with and without
+  parent and `.dosc`, `.arduboy`.
 
-Not supported (no hash, logged): CHD images (they need the CHD codecs),
-Atari Jaguar CD, FM Towns, GameCube, Wii, PlayStation 3, MS-DOS
-(`.dosz`), Nintendo 3DS (encrypted), `.arduboy` packages, `.cso`.
+### CHD images
+
+Owner's decision[^decisions]: a pure Rust CHD reader, no C dependency,
+used only while hashing. `hasher::cheevos::chd` on the `chd` crate
+(chd-rs 0.4[^chd-rs], BSD-3-Clause, `LICENSES/chd-rs.txt`), the CD
+reader rcheevos leaves to its client (RetroArch's
+`rc_hash_handle_chd_*`[^ra-chd]):
+
+* Codecs: `cdlz` (LZMA), `cdzl` (Deflate), `cdfl` (FLAC), `cdzs`
+  (Zstandard) for CDs, `lzma`, `zlib`, `zstd`, `huff`, `flac` for DVDs,
+  uncompressed hunks, V1 to V5 images. Not read: images with a parent,
+  the legacy binary track tables of V3 images (`CHCD`, `CHGT`).
+* Tracks from the metadata: `CHT2`, `CHTR`, GD-ROM `CHGD`, and `DVD `
+  (one 2048-byte track: PS2, PSP and PS3 DVD images). Each track's
+  frames follow the previous track's in the CHD, padded to a multiple of
+  4; a frame is a hunk unit (2352 bytes of sector, 96 of subcode). A
+  virtual pregap (`PGTYPE:V...`) and a postgap take disc sectors but no
+  frames; a GD-ROM's track 3 starts at sector 45000.
+* A track is read as the raw track file a cue sheet names (`open_bin`:
+  sector size, header and first sector from the sync pattern, `CD001`
+  and the sector header, the track type otherwise), so every CD console
+  hashes a CHD as its cue/bin: `Disc::Chd` keeps the image open for the
+  tracks a hash reads. The decoder restores the sync pattern and ECC the
+  CD codecs strip (`want_raw_data_sector`); subcode is not decoded; audio
+  samples, big-endian in a CHD, are swapped back.
+* Checked by the unit tests: CHD images written by the crate's encoder
+  (as `chdman createcd` / `createdvd`, every codec alone and chdman's
+  default set, sectors with valid ECC so the codecs strip and the reader
+  restores them) hash as the cue/bin/GDI/ISO they hold, which rcheevos
+  hashes as above (PSX, Sega CD, Saturn, PS2 on a 2048-byte track and a
+  DVD image, PSP DVD, PC Engine CD after an audio track, Dreamcast
+  GD-ROM, PC-FX, Neo Geo CD, 3DO); FLAC audio reads back exactly.
+  `chdman` (Debian `mame-tools`) was not needed.
+* Deviation: RetroArch's reader (`chdstream` through `cdfs`) numbers a
+  track's sectors from the sum of the previous tracks' frames and offsets
+  them by the track's pregap; MiSTerStation numbers them as the cue sheet
+  the CHD was made from, so a CHD hashes as its cue/bin (both agree on a
+  first data track, the case of PlayStation, Saturn, Sega CD, PS2, PSP,
+  3DO and Neo Geo CD discs).
+
+### Compressed ISO images
+
+`.cso` (CISO v0/v1: 2048-byte blocks, raw Deflate or stored) of the CD
+consoles (PSP, PS2, PlayStation...): read as the ISO they compress
+(`hasher::cheevos::cso`), so they hash as the `.iso`, as PPSSPP's and
+PCSX2's own readers give rcheevos. rcheevos' default reader only reads
+plain files. CISO v2 and `.zso` (LZ4) are not read.
+
+### Not supported
+
+No hash (logged), with the reason:
+
+* Atari Jaguar CD as a CHD image: CHD metadata has no sessions, the
+  boot track is the first of the second session (RetroArch has no hash
+  for them either).
+* Encrypted 3DS programs (most `.3ds`/`.cia` dumps): their keys belong
+  to the console (rcheevos asks its client for them; fixed-key programs
+  need AES too).
+* GameCube and Wii compressed containers (RVZ, WIA, GCZ, WBFS, CISO):
+  rcheevos reads plain disc images only.
+* `.chd`, `.cso` and `.arduboy` files inside a zip or 7z archive.
 
 ## The hasher
 
@@ -163,8 +256,7 @@ Atari Jaguar CD, FM Towns, GameCube, Wii, PlayStation 3, MS-DOS
 Option<u32>`, run on the UI thread when a run starts) passed to
 `compute`: for `CHEEVOS`, the RetroAchievements console of the game's
 system (the first of its platforms with one; Batocera's table plus the
-platforms it names differently, FDS, PC Engine CD, 3DS, Playstation 3),
-`None` for `.cso` images.
+platforms it names differently, FDS, PC Engine CD, 3DS, Playstation 3).
 
 ## Indexing
 
@@ -233,6 +325,26 @@ integrator to call, see below).
   buffers header-stripped ROMs whole: up to 64 MiB), a few sectors per
   disc. One hasher thread on the DE10-Nano. Estimated on the DE10-Nano
   (not measured yet): SD read speed bound, about 6 s per 128 MB.
+* A CHD image, only while it is hashed: its header, hunk map (decoded
+  whole by the crate, 12 bytes per hunk: about 450 KB for a 700 MB CD,
+  up to about 14 MB for a 4.7 GB DVD image with 4 KB hunks) and track
+  metadata; one decoded hunk (19 584 bytes for a CD) and its compressed
+  bytes; the codecs' state (LZMA dictionary sized for one hunk). A hash
+  decodes the few hunks of the sectors it reads (the volume descriptor,
+  directories, the boot file), with the ECC of their sectors
+  regenerated. Estimated on the DE10-Nano: a few ms per hunk, so well
+  under a second per disc, plus the map (tens of ms for a CD).
+* A `.cso` image: two index entries and one 2 KB block per block read,
+  no index table in memory. Zip packages (`.dosz`, `.arduboy`): their
+  central directory only.
+* Binary size, measured on the DE10-Nano build (`--no-default-features
+  --features mister-linux-update,music`, stripped): 11 462 808 bytes
+  before, 11 888 952 after (+416 KiB, +3.7 %): the `chd` crate and its
+  codecs (LZMA on lzma-rust2 0.22, a second copy next to the updater's
+  0.16; Deflate on zlib-rs; FLAC on claxon, already linked by `music`;
+  Zstandard on zrip) and the new rules. Code pages are mapped on demand:
+  nothing of it is read from the SD card or held in RAM until a hash
+  runs.
 
 # Batocera bugs fixed
 
@@ -243,6 +355,9 @@ integrator to call, see below).
   before its achievements were published never got one without
   re-hashing everything. Games of the same consoles already hashed now
   get their id from the new library (no file read).
+* A DOSBox Pure zip holding a single file was hashed as that file
+  (extracted as other consoles' archives), which has no MS-DOS hash;
+  RetroAchievements hashes the zip's file index, whatever it holds.
 * The settings menu's login blocked the UI thread (Batocera calls
   `testAccount` in a save function); it runs under the busy popup.
 * `ThreadedHasher`'s constructor downloaded the hash library on the UI
@@ -256,6 +371,14 @@ integrator to call, see below).
   and `r=officialgameslist` (several MB).
 * `.pbp` files are hashed (PSP, whole file): Batocera skipped them for
   its older rcheevos.
+* `.cso` images are hashed as the ISO they compress (Batocera skipped
+  them; rcheevos' default reader cannot read them).
+* PlayStation 3 game folders are hashed through their `EBOOT.BIN`
+  (rcheevos expects the `EBOOT.BIN` path; Batocera passed the folder,
+  which never hashed).
+* GameCube and Wii images whose `main.dol` segments or WiiWare contents
+  lie past the end of the file get no hash (rcheevos hashes its buffer's
+  earlier content there: only malformed images).
 * The game screen's statistics are the subtitle's lines; Batocera draws
   labels, values and a progress bar in the header.
 * No network check before the screens (Batocera's `checkNetwork`): a
