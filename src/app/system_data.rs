@@ -2297,8 +2297,8 @@ impl ThreadedLoader {
             let slots = slots.clone();
             let processed_system = processed_system.clone();
             pool.queue_work_item(Box::new(move || {
-                // the theme file cache is per thread: one per system here,
-                // freed before the system leaves this thread
+                // the theme loading pass is shared by every thread while a
+                // scope is alive; this one keeps it open for this system
                 let loaded = {
                     let _theme_files = FileCacheScope::new();
                     LoadedSystem(SystemData::load_system(&system))
