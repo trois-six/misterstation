@@ -11,7 +11,8 @@ allocations and CPU, pixels drawn, RSS, I/O counters, file system syscalls
 Usage (see docs/research/performance-baseline.md):
 
   profile_screens.py run [--app ms|es|both] [--tool stats|strace|heaptrack|callgrind|all]
-                 [--label NAME] [--ms-bin PATH] [--scale K] [SCENARIO|all ...]
+                 [--label NAME] [--ms-bin PATH] [--scale K] [--media-size WxH]
+                 [--set KEY=VALUE ...] [SCENARIO|all ...]
   profile_screens.py summary LABEL            # writes target/profile/LABEL/summary.{md,json}
   profile_screens.py diff LABEL_BEFORE LABEL_AFTER [--app ms]
   profile_screens.py list                      # scenarios
@@ -47,6 +48,11 @@ THEMES = ES_REF / "themes"
 MS_BIN_DEFAULT = ROOT / "target" / "profiling" / "misterstation"
 RESOLUTION = (1280, 720)
 HOMES_VERSION = "3"
+# Size of the generated game images (`--media-size`): 320x240 by default;
+# real scraped media is 640-1000 px wide.
+MEDIA_SIZE = (320, 240)
+# Extra settings of every run (`--set KEY=VALUE`).
+EXTRA_SETTINGS = {}
 
 # ---------------------------------------------------------------------------
 # Scenarios
@@ -333,7 +339,7 @@ def write_system(home, name, fullname, count, images, ext=".rom"):
             img = d / "images" / f"{i:05d}.png"
             h = (i * 37) % 360
             rgb = (60 + (h * 7) % 190, 60 + (h * 13) % 190, 60 + (h * 3) % 190)
-            png(img, 320, 240, rgb)
+            png(img, MEDIA_SIZE[0], MEDIA_SIZE[1], rgb)
             out.append(f"\t\t<image>./images/{i:05d}.png</image>")
         out.append(f"\t\t<rating>{(i % 10) / 10:.1f}</rating>")
         out.append(f"\t\t<releasedate>{1985 + i % 30}0{1 + i % 9}15T000000</releasedate>")
@@ -370,9 +376,16 @@ LARGE_SYSTEMS = [
 ]
 
 
+def home_name(kind):
+    """The folder of a generated home: KIND, or KIND-WxH with `--media-size`."""
+    if MEDIA_SIZE == (320, 240):
+        return kind
+    return f"{kind}-{MEDIA_SIZE[0]}x{MEDIA_SIZE[1]}"
+
+
 def gen_home(kind):
     """Generates target/profile/homes/KIND (cached, versioned)."""
-    home = OUT / "homes" / kind
+    home = OUT / "homes" / home_name(kind)
     stamp = home / ".homes-version"
     if stamp.exists() and stamp.read_text() == HOMES_VERSION:
         return home
@@ -428,6 +441,7 @@ def make_home(kind, settings):
     themes = home / ".emulationstation" / "themes"
     themes.mkdir(parents=True, exist_ok=True)
     (themes / "carbon").symlink_to(THEMES / "carbon")
+    settings = {**settings, **EXTRA_SETTINGS}
     if settings:
         set_settings(home / ".emulationstation" / "es_settings.cfg", settings)
     return home
@@ -1309,6 +1323,11 @@ def main():
                    help="name of the MiSTerStation variant in the results (e.g. msgl)")
     r.add_argument("--ms-args", default="",
                    help="extra MiSTerStation arguments, e.g. '--video sdl --renderer gl'")
+    r.add_argument("--media-size", default=None, metavar="WxH",
+                   help="size of the generated game images (default 320x240), e.g. 640x480")
+    r.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                   help="extra setting of every run (true/false, integer or string), "
+                        "e.g. MaxVRAM=32 or OptimizeVRAM=false")
     r.add_argument("scenarios", nargs="*", default=["all"])
     s = sub.add_parser("summary")
     s.add_argument("label")
@@ -1330,6 +1349,14 @@ def main():
     elif a.cmd == "diff":
         diff(a.before, a.after, a.app)
     else:
+        global MEDIA_SIZE
+        if a.media_size:
+            w, h = a.media_size.lower().split("x")
+            MEDIA_SIZE = (int(w), int(h))
+        for kv in a.set:
+            key, _, value = kv.partition("=")
+            EXTRA_SETTINGS[key] = (value == "true" if value in ("true", "false")
+                                   else int(value) if value.lstrip("-").isdigit() else value)
         build_shims()
         names = list(SCENARIOS) if "all" in a.scenarios else a.scenarios
         for n in names:
