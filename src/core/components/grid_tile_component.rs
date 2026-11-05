@@ -915,7 +915,11 @@ mod tests {
         assert_eq!(texture.reduction(), 1);
         let frame = |t: &mut GridTileComponent| {
             t.render(&Transform::IDENTITY);
-            crate::core::renderer::software::rasterize(&rec.frame(), 1280, 720)
+            crate::core::renderer::software::rasterize(
+                &crate::core::renderer::DisplayList::from_cmds(&rec.frame()),
+                1280,
+                720,
+            )
         };
         assert!(frame(&mut reduced) == frame(&mut whole));
         let from = Some(Vec3::new(10.0, 20.0, 0.0));

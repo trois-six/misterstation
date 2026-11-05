@@ -1867,7 +1867,11 @@ mod tests {
     fn rasterize(rec: &Recorder, img: &mut ImageComponent, trans: &Transform) -> Vec<u32> {
         img.render(trans);
         let cmds = rec.frame();
-        crate::core::renderer::software::rasterize(&cmds, W, H)
+        crate::core::renderer::software::rasterize(
+            &crate::core::renderer::DisplayList::from_cmds(&cmds),
+            W,
+            H,
+        )
     }
 
     /// An image of `path`, max-sized (or stretched) to `size`, centered
