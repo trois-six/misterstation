@@ -677,36 +677,82 @@ pub(crate) mod reduce {
     /// `0xAARRGGBB` texels), averaged with premultiplied alpha.
     pub(crate) fn halve_rgba(src: &[u8], sw: usize, sh: usize) -> (Vec<u8>, usize, usize) {
         let (w, h) = ((sw / 2).max(1), (sh / 2).max(1));
-        let mut out = Vec::with_capacity(w * h * 4);
-        let texel = |x: usize, y: usize| {
-            let i = (y * sw + x) * 4;
-            [src[i], src[i + 1], src[i + 2], src[i + 3]]
-        };
-        for y in 0..h {
-            let y0 = (y * 2).min(sh - 1);
-            let y1 = (y * 2 + 1).min(sh - 1);
-            for x in 0..w {
-                let x0 = (x * 2).min(sw - 1);
-                let x1 = (x * 2 + 1).min(sw - 1);
-                let mut acc = [0u32; 4];
-                for c in [texel(x0, y0), texel(x1, y0), texel(x0, y1), texel(x1, y1)] {
-                    let a = u32::from(c[3]);
-                    acc[0] += a;
-                    acc[1] += u32::from(c[0]) * a;
-                    acc[2] += u32::from(c[1]) * a;
-                    acc[3] += u32::from(c[2]) * a;
-                }
-                // fully transparent: 0, like the renderer's `downsample`
-                let mean = |sum: u32| sum.checked_div(acc[0]).unwrap_or(0) as u8;
-                out.extend_from_slice(&[
-                    mean(acc[1]),
-                    mean(acc[2]),
-                    mean(acc[3]),
-                    (acc[0] / 4) as u8,
-                ]);
+        let mut out = vec![0u8; w * h * 4];
+        let row = |y: usize| &src[y * sw * 4..(y + 1) * sw * 4];
+        for (y, dst) in out.chunks_exact_mut(w * 4).enumerate() {
+            // the last row (column) stands for the missing one of a side
+            // of 1, as the renderer's clamp does
+            let (r0, r1) = (row((y * 2).min(sh - 1)), row((y * 2 + 1).min(sh - 1)));
+            if sw == 1 {
+                let (a, b) = (texel(r0), texel(r1));
+                dst.copy_from_slice(&box4([a, a, b, b]));
+                continue;
+            }
+            // sw >= 2: texels 2x and 2x + 1 always exist (an odd last
+            // column is dropped)
+            for ((d, a), b) in dst
+                .chunks_exact_mut(4)
+                .zip(r0.chunks_exact(8))
+                .zip(r1.chunks_exact(8))
+            {
+                let t = [texel(a), texel(&a[4..]), texel(b), texel(&b[4..])];
+                d.copy_from_slice(&box4(t));
             }
         }
         (out, w, h)
+    }
+
+    /// The RGBA texel at the start of `p`, as `0xAABBGGRR`.
+    #[inline(always)]
+    fn texel(p: &[u8]) -> u32 {
+        u32::from_le_bytes([p[0], p[1], p[2], p[3]])
+    }
+
+    /// The premultiplied average of four RGBA texels (`0xAABBGGRR`):
+    /// `sum(c * a) / sum(a)` per color, `sum(a) / 4` alpha, 0 when all are
+    /// transparent (the renderer's `downsample`).
+    #[inline(always)]
+    fn box4(t: [u32; 4]) -> [u8; 4] {
+        if t[0] & t[1] & t[2] & t[3] >= 0xFF00_0000 {
+            // opaque: sum(c * 255) / 1020 is exactly sum(c) / 4, computed
+            // two channels at a time (sums of 4 bytes fit in 16 bits)
+            let lanes = |shift: u32| {
+                let sum: u32 = t.iter().map(|c| (c >> shift) & 0x00FF_00FF).sum();
+                (sum >> 2) & 0x00FF_00FF
+            };
+            return (lanes(0) | lanes(8) << 8).to_le_bytes();
+        }
+        let alpha = |i: usize| t[i] >> 24;
+        let a = alpha(0) + alpha(1) + alpha(2) + alpha(3);
+        if a == 0 {
+            return [0; 4];
+        }
+        let recip = u64::from(RECIPROCALS[a as usize]);
+        let mean = |shift: u32| {
+            let sum: u32 = (0..4).map(|i| ((t[i] >> shift) & 0xFF) * alpha(i)).sum();
+            ((u64::from(sum) * recip) >> RECIPROCAL_SHIFT) as u8
+        };
+        [mean(0), mean(8), mean(16), (a >> 2) as u8]
+    }
+
+    /// `(x * RECIPROCALS[d]) >> RECIPROCAL_SHIFT` is `x / d` for every `x`
+    /// below 2^18 (`255 * 1020` at most) and `d` up to 1020 (Granlund and
+    /// Montgomery: shift 18 + 10 bits, multiplier rounded up): the ARMv7 of
+    /// the DE10-Nano has no divide instruction.
+    const RECIPROCAL_SHIFT: u32 = 28;
+    static RECIPROCALS: [u32; 1021] = {
+        let mut table = [0u32; 1021];
+        let mut d = 1;
+        while d < 1021 {
+            table[d] = (1u32 << RECIPROCAL_SHIFT).div_ceil(d as u32);
+            d += 1;
+        }
+        table
+    };
+
+    #[cfg(test)]
+    pub(crate) fn reciprocal_divides(x: u32, d: u32) -> u32 {
+        ((u64::from(x) * u64::from(RECIPROCALS[d as usize])) >> RECIPROCAL_SHIFT) as u32
     }
 
     /// `src` reduced by `k` steps.
@@ -1322,6 +1368,29 @@ mod tests {
                 let reduced = reduce::reduce_rgba(&src, w, h, k);
                 assert_eq!(argb(&reduced), level.pixels, "{w}x{h}, {k} steps");
             }
+        }
+    }
+
+    #[test]
+    fn reciprocals_divide_exactly() {
+        for d in 1..=1020u32 {
+            for x in 0..=255 * 1020 {
+                assert_eq!(reduce::reciprocal_divides(x, d), x / d, "{x} / {d}");
+            }
+        }
+    }
+
+    #[test]
+    fn opaque_and_translucent_reductions_match_the_renderer() {
+        // all opaque (the shortcut), all translucent, mixed
+        for alpha in [Some(255u8), Some(77), None] {
+            let mut src = noise(16, 6, 7);
+            if let Some(a) = alpha {
+                src.chunks_exact_mut(4).for_each(|t| t[3] = a);
+            }
+            let whole = renderer::Texture::new(TextureType::Rgba, true, false, 16, 6, Some(&src));
+            let level = whole.mip_for(2.0).unwrap();
+            assert_eq!(argb(&reduce::reduce_rgba(&src, 16, 6, 1)), level.pixels);
         }
     }
 
