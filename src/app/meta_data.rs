@@ -11,7 +11,10 @@
 //! a string per key in ES), and a key is looked up with a `match`: same
 //! behavior, a fraction of the memory and allocations for thousands of
 //! games. A key outside the declarations (ES's `set` accepts any key) is
-//! kept in a small side list.
+//! kept in a small side list. Both are shared by the copies of a list
+//! (copy on write): the metadata of a collection entry, ES's copy of its
+//! source's (`CollectionFileData`), costs no allocation and no memory
+//! until one of them changes.
 //!
 //! MiSTerStation addition, Batocera's metadata (see "Extended metadata"
 //! in `docs/porting/app-data.md`): the keys Batocera adds (`fanart`,
@@ -24,7 +27,7 @@
 
 use std::borrow::Cow;
 use std::ffi::CString;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use crate::core::utils::pugixml::XmlNode;
 use crate::core::utils::xml_writer::Element;
@@ -380,44 +383,155 @@ struct Extra {
     value: Box<str>,
 }
 
+/// The value of `key` in a side list.
+fn find_extra<'a>(list: &'a [Extra], key: &ExtraKey) -> Option<&'a str> {
+    list.iter().find(|e| e.key == *key).map(|e| &*e.value)
+}
+
+/// Sets the value of `key` in a side list, appending it if new.
+fn put_extra(list: &mut Vec<Extra>, key: ExtraKey, value: &str) {
+    match list.iter_mut().find(|e| e.key == key) {
+        Some(e) => e.value = value.into(),
+        None => list.push(Extra {
+            key,
+            value: value.into(),
+        }),
+    }
+}
+
+/// A side list as stored: `None` when empty (nothing allocated), else one
+/// slice shared by the copies of the list (copy on write, like
+/// [`Values`]'s string).
+fn freeze_extra(list: Vec<Extra>) -> Option<Arc<[Extra]>> {
+    (!list.is_empty()).then(|| Arc::from(list))
+}
+
+/// A sparse value of declaration `decl` read from a gamelist into a side
+/// list (`relative_to`: the folder relative paths start from).
+fn load_sparse(
+    list: &mut Vec<Extra>,
+    decl: &MetaDataDecl,
+    key: ExtraKey,
+    value: &str,
+    relative_to: &str,
+) {
+    let value = trim_sparse_value(value);
+    if value.is_empty() || value == decl.default_value {
+        return;
+    }
+    if decl.r#type == MdPath {
+        let value = file_system_util::resolve_relative_path(value, relative_to, true, true);
+        put_extra(list, key, &value);
+    } else {
+        put_extra(list, key, value);
+    }
+}
+
 /// The most keys a declaration list has (games: 18, folders: 13).
 const MAX_KEYS: usize = 18;
+
+/// One `Arc<str>` holding `parts` end to end: a single allocation, with no
+/// intermediate `String` (`Arc::<str>::from(String)` allocates again and
+/// copies).
+fn concat_arc(parts: &[&str]) -> Arc<str> {
+    let len = parts.iter().map(|p| p.len()).sum();
+    let mut bytes = Arc::<[u8]>::new_uninit_slice(len);
+    let out = Arc::get_mut(&mut bytes).expect("a new Arc is unique");
+    let mut at = 0;
+    for part in parts {
+        for (o, b) in out[at..at + part.len()].iter_mut().zip(part.as_bytes()) {
+            o.write(*b);
+        }
+        at += part.len();
+    }
+    // SAFETY: the `len` bytes were all written above.
+    let bytes = unsafe { bytes.assume_init() };
+    // SAFETY: the bytes are `str`s end to end, so valid UTF-8, and `str`
+    // has the layout of `[u8]`: the pointer is a valid `Arc<str>`.
+    unsafe { Arc::from_raw(Arc::into_raw(bytes) as *const str) }
+}
+
+/// The bytes of an end offset in [`Values`]'s header: 7 bits each, so the
+/// header is ASCII and the storage stays a `str`; 35 bits hold the 32 of
+/// an offset.
+const END_BYTES: usize = 5;
 
 /// The values of ES's keys of a list (`mMap`), by position in the
 /// declaration list: a value equal to its key's default is not stored
 /// (the declaration's string is read instead), the others follow each
-/// other in one string. One allocation per list, none for a list holding
-/// only defaults, and a copy (collection entries) is one allocation.
+/// other in one string, after a header holding where each of them ends.
+/// One allocation per list, none for a list holding only defaults.
+///
+/// The string is shared by the copies of a list (copy on write): a copy
+/// (the metadata of a collection entry, `CollectionFileData`, and its
+/// `refreshMetadata`) allocates nothing, and a change builds a new string
+/// for the list changed only, so each copy keeps ES's value semantics.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 struct Values {
     /// Bit `i`: the `i`-th key has a value of its own (not its default).
     own: u32,
-    /// Where the `i`-th key's value of its own ends in `text` (where the
-    /// previous one ends when the key has none).
-    ends: [u32; MAX_KEYS],
-    /// The values of their own, in declaration order.
-    text: Box<str>,
+    /// For each value of its own, in declaration order, where it ends in
+    /// the text ([`END_BYTES`] bytes each), then the text: the values of
+    /// their own end to end. `None` when no key has a value of its own.
+    data: Option<Arc<str>>,
 }
 
 impl Values {
     /// The values `values` gives in declaration order, `None` for a
     /// default.
-    fn from_values<'a>(values: impl Iterator<Item = Option<&'a str>> + Clone) -> Self {
-        let len = values.clone().flatten().map(str::len).sum();
-        let mut text = String::with_capacity(len);
-        let mut out = Self::default();
-        let mut values = values.take(MAX_KEYS);
-        for (i, end) in out.ends.iter_mut().enumerate() {
-            // past the type's keys, the ends stay at the end of the text
-            // (one representation per content, see `set`)
-            if let Some(Some(value)) = values.next() {
-                text.push_str(value);
-                out.own |= 1 << i;
+    fn from_values<'a>(values: impl Iterator<Item = Option<&'a str>>) -> Self {
+        let mut parts = [""; MAX_KEYS];
+        let mut own = 0;
+        for (i, value) in values.take(MAX_KEYS).enumerate() {
+            if let Some(value) = value {
+                parts[i] = value;
+                own |= 1 << i;
             }
-            *end = text.len() as u32;
         }
-        out.text = text.into_boxed_str();
-        out
+        Self::build(own, &parts).expect("the values of a list stay below 4 GB")
+    }
+
+    /// The values `parts` of the keys of `own` (the others are ignored);
+    /// `None` when they reach 4 GB.
+    fn build(own: u32, parts: &[&str; MAX_KEYS]) -> Option<Self> {
+        if own == 0 {
+            return Some(Self::default());
+        }
+        let mut header = [0u8; END_BYTES * MAX_KEYS];
+        let mut count = 0;
+        let mut own_parts = [""; MAX_KEYS + 1];
+        let mut end = 0u32;
+        for (i, part) in parts.iter().enumerate() {
+            if own & (1 << i) == 0 {
+                continue;
+            }
+            end = end.checked_add(u32::try_from(part.len()).ok()?)?;
+            let bytes = &mut header[count * END_BYTES..(count + 1) * END_BYTES];
+            for (b, byte) in bytes.iter_mut().enumerate() {
+                *byte = ((end >> (7 * (END_BYTES - 1 - b))) & 0x7f) as u8;
+            }
+            count += 1;
+            own_parts[count] = part;
+        }
+        own_parts[0] = std::str::from_utf8(&header[..count * END_BYTES]).expect("ASCII");
+        Some(Self {
+            own,
+            data: Some(concat_arc(&own_parts[..=count])),
+        })
+    }
+
+    /// Where the `k`-th value of its own ends in the text of `data`.
+    fn end(data: &str, k: usize) -> usize {
+        data.as_bytes()[k * END_BYTES..(k + 1) * END_BYTES]
+            .iter()
+            .fold(0, |end, b| end << 7 | usize::from(*b))
+    }
+
+    /// The values of their own, end to end.
+    #[cfg(test)]
+    fn text(&self) -> &str {
+        let data = self.data.as_deref().unwrap_or_default();
+        &data[self.own.count_ones() as usize * END_BYTES..]
     }
 
     /// The value of the `i`-th key, `None` when it is its default.
@@ -425,35 +539,35 @@ impl Values {
         if self.own & (1 << i) == 0 {
             return None;
         }
-        let start = if i == 0 { 0 } else { self.ends[i - 1] as usize };
-        Some(&self.text[start..self.ends[i] as usize])
+        let data = self.data.as_deref()?;
+        let text = self.own.count_ones() as usize * END_BYTES;
+        // the values of their own before this one
+        let k = (self.own & ((1 << i) - 1)).count_ones() as usize;
+        let start = if k == 0 { 0 } else { Self::end(data, k - 1) };
+        Some(&data[text + start..text + Self::end(data, k)])
     }
 
-    /// Sets (or, `None`, clears) the value of the `i`-th key. The other
-    /// values are moved into a string of the new size.
+    /// Sets (or, `None`, clears) the value of the `i`-th key. The values
+    /// are moved into a string of the new size (the copies sharing the old
+    /// string keep it).
     fn set(&mut self, i: usize, value: Option<&str>) {
-        let start = if i == 0 { 0 } else { self.ends[i - 1] as usize };
-        let end = self.ends[i] as usize;
-        let value_len = value.map_or(0, str::len);
-        let len = self.text.len() - (end - start) + value_len;
+        let mut parts = [""; MAX_KEYS];
+        for (j, part) in parts.iter_mut().enumerate() {
+            if let Some(v) = self.get(j) {
+                *part = v;
+            }
+        }
+        let own = match value {
+            Some(value) => {
+                parts[i] = value;
+                self.own | 1 << i
+            }
+            None => self.own & !(1 << i),
+        };
         // the values of a list stay below 4 GB
-        if u32::try_from(len).is_err() {
-            return;
+        if let Some(values) = Self::build(own, &parts) {
+            *self = values;
         }
-        let mut text = String::with_capacity(len);
-        text.push_str(&self.text[..start]);
-        text.push_str(value.unwrap_or_default());
-        text.push_str(&self.text[end..]);
-        let new_end = (start + value_len) as u32;
-        let shift = new_end.wrapping_sub(end as u32);
-        for e in &mut self.ends[i..] {
-            *e = e.wrapping_add(shift);
-        }
-        match value {
-            Some(_) => self.own |= 1 << i,
-            None => self.own &= !(1 << i),
-        }
-        self.text = text.into_boxed_str();
     }
 }
 
@@ -465,8 +579,9 @@ pub struct MetaDataList {
     values: Values,
     /// The sparse keys that are set (Batocera's keys, the game keys of a
     /// folder), the scrape dates and the undeclared keys, in the order
-    /// they were set. Empty, and unallocated, for an ES-only entry.
-    extra: Vec<Extra>,
+    /// they were set. `None` (unallocated) for an ES-only entry; shared
+    /// by the copies of the list (copy on write).
+    extra: Option<Arc<[Extra]>>,
     was_changed: bool,
 }
 
@@ -486,6 +601,8 @@ impl MetaDataList {
         let mdd = mdl.get_mdd();
         let sparse = mdl.get_sparse_mdd();
         let mut hash = None;
+        // the side list, stored at once below
+        let mut extra = Vec::new();
         // ES's keys found, borrowed from the document (resolved paths
         // excepted), stored at once below
         let mut values: [Option<Cow<'_, str>>; MAX_KEYS] = Default::default();
@@ -513,8 +630,9 @@ impl MetaDataList {
             {
                 // the first element of a name, like ES's keys; one with
                 // child elements is not metadata (kept as unknown data)
-                if mdl.sparse_value(i).is_none() && !child.children().any(|c| c.is_element()) {
-                    mdl.load_sparse(i, child.text().get(), relative_to);
+                let key = ExtraKey::Sparse(i as u8);
+                if find_extra(&extra, &key).is_none() && !child.children().any(|c| c.is_element()) {
+                    load_sparse(&mut extra, sparse[i], key, child.text().get(), relative_to);
                 }
             } else if name == SCRAP_TAG {
                 let (Some(scraper), Some(date)) =
@@ -532,7 +650,7 @@ impl MetaDataList {
                 if date.get_time() == 0 {
                     continue;
                 }
-                mdl.put(ExtraKey::Scrap(id as u8), date.get_iso_string());
+                put_extra(&mut extra, ExtraKey::Scrap(id as u8), date.get_iso_string());
             } else if name == HASH_TAG && hash.is_none() {
                 hash = Some(child.text().get());
             }
@@ -543,9 +661,10 @@ impl MetaDataList {
             if let Some(i) = sparse
                 .iter()
                 .position(|d| d.key == name && d.xml == XmlForm::Attribute)
-                && mdl.sparse_value(i).is_none()
+                && find_extra(&extra, &ExtraKey::Sparse(i as u8)).is_none()
             {
-                mdl.load_sparse(i, attribute.value(), relative_to);
+                let key = ExtraKey::Sparse(i as u8);
+                load_sparse(&mut extra, sparse[i], key, attribute.value(), relative_to);
             }
         }
 
@@ -556,6 +675,7 @@ impl MetaDataList {
                 .as_deref()
                 .filter(|value| *value != decl.default_value)
         }));
+        mdl.extra = freeze_extra(extra);
 
         // Add migration for alternative formats & old tags
         if let Some(hash) = hash
@@ -565,22 +685,6 @@ impl MetaDataList {
         }
 
         mdl
-    }
-
-    /// A sparse value read from a gamelist (`relative_to`: the folder
-    /// relative paths start from).
-    fn load_sparse(&mut self, i: usize, value: &str, relative_to: &str) {
-        let decl = self.get_sparse_mdd()[i];
-        let value = trim_sparse_value(value);
-        if value.is_empty() || value == decl.default_value {
-            return;
-        }
-        if decl.r#type == MdPath {
-            let value = file_system_util::resolve_relative_path(value, relative_to, true, true);
-            self.put(ExtraKey::Sparse(i as u8), &value);
-        } else {
-            self.put(ExtraKey::Sparse(i as u8), value);
-        }
     }
 
     /// `appendToXML(parent, ignoreDefaults, relativeTo)`.
@@ -617,7 +721,7 @@ impl MetaDataList {
             parent.append_child(mdd_iter.key).set_text(value);
         }
 
-        if self.extra.is_empty() {
+        if self.extra.is_none() {
             return;
         }
 
@@ -663,7 +767,7 @@ impl MetaDataList {
         Self {
             r#type,
             values: Values::default(),
-            extra: Vec::new(),
+            extra: None,
             // ES sets every default through set(), which raises the flag;
             // FileData's constructor resets it
             was_changed: true,
@@ -694,20 +798,32 @@ impl MetaDataList {
         self.was_changed = true;
     }
 
-    /// The side-list value of `key`.
-    fn find(&self, key: &ExtraKey) -> Option<&str> {
-        self.extra.iter().find(|e| e.key == *key).map(|e| &*e.value)
+    /// The side list.
+    fn extras(&self) -> &[Extra] {
+        self.extra.as_deref().unwrap_or_default()
     }
 
-    /// Sets the side-list value of `key` (no change flag).
+    /// The side-list value of `key`.
+    fn find(&self, key: &ExtraKey) -> Option<&str> {
+        find_extra(self.extras(), key)
+    }
+
+    /// Sets the side-list value of `key` (no change flag). A value of a
+    /// list not shared is replaced in place; otherwise the list gets its
+    /// own copy of the side list (copy on write).
     fn put(&mut self, key: ExtraKey, value: &str) {
-        match self.extra.iter_mut().find(|e| e.key == key) {
-            Some(e) => e.value = value.into(),
-            None => self.extra.push(Extra {
-                key,
-                value: value.into(),
-            }),
+        if let Some(e) = self
+            .extra
+            .as_mut()
+            .and_then(Arc::get_mut)
+            .and_then(|list| list.iter_mut().find(|e| e.key == key))
+        {
+            e.value = value.into();
+            return;
         }
+        let mut list = self.extras().to_vec();
+        put_extra(&mut list, key, value);
+        self.extra = freeze_extra(list);
     }
 
     /// The value of the `i`-th sparse key, `None` when not set.
@@ -725,11 +841,10 @@ impl MetaDataList {
         let value = trim_sparse_value(value);
         let key = ExtraKey::Sparse(i as u8);
         if value.is_empty() || value == decl.default_value {
-            if let Some(p) = self.extra.iter().position(|e| e.key == key) {
-                self.extra.remove(p);
-                if self.extra.is_empty() {
-                    self.extra = Vec::new();
-                }
+            if let Some(p) = self.extras().iter().position(|e| e.key == key) {
+                let mut list = self.extras().to_vec();
+                list.remove(p);
+                self.extra = freeze_extra(list);
             }
         } else {
             self.put(key, value);
@@ -745,24 +860,17 @@ impl MetaDataList {
     /// trimmed like Batocera does, and removed when empty or set to its
     /// default.
     pub fn set(&mut self, key: &str, value: impl Into<String>) {
-        let value = value.into();
-        let value = value.as_str();
+        self.set_str(key, &value.into());
+    }
+
+    /// [`set`](Self::set) of a borrowed value (no `String` built for it).
+    pub fn set_str(&mut self, key: &str, value: &str) {
         if let Some(i) = self.index_of(key) {
             self.set_index(i, value);
         } else if let Some(i) = self.sparse_index_of(key) {
             self.set_sparse(i, value);
         } else {
-            match self
-                .extra
-                .iter_mut()
-                .find(|e| matches!(&e.key, ExtraKey::Other(k) if **k == *key))
-            {
-                Some(e) => e.value = value.into(),
-                None => self.extra.push(Extra {
-                    key: ExtraKey::Other(key.into()),
-                    value: value.into(),
-                }),
-            }
+            self.put(ExtraKey::Other(key.into()), value);
             self.was_changed = true;
         }
     }
@@ -789,13 +897,11 @@ impl MetaDataList {
         if let Some(i) = self.index_of(key) {
             return Some(self.get_index(i));
         }
-        if self.extra.is_empty() {
-            return None;
-        }
+        self.extra.as_ref()?;
         match self.sparse_index_of(key) {
             Some(i) => self.sparse_value(i),
             None => self
-                .extra
+                .extras()
                 .iter()
                 .find(|e| matches!(&e.key, ExtraKey::Other(k) if **k == *key))
                 .map(|e| &*e.value),
@@ -828,6 +934,21 @@ impl MetaDataList {
         self.was_changed = true;
     }
 
+    /// Whether this list and `other` share their storage (copies not
+    /// changed since; tests only).
+    #[cfg(test)]
+    pub(crate) fn shares_storage_with(&self, other: &MetaDataList) -> bool {
+        let same = |a: Option<&Arc<str>>, b: Option<&Arc<str>>| match (a, b) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        let same_extra = match (&self.extra, &other.extra) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        same(self.values.data.as_ref(), other.values.data.as_ref()) && same_extra
+    }
+
     /// `getType()`.
     pub fn get_type(&self) -> MetaDataListType {
         self.r#type
@@ -848,7 +969,7 @@ impl MetaDataList {
     /// were set.
     pub fn sparse_values(&self) -> impl Iterator<Item = (&'static MetaDataDecl, &str)> {
         let sparse = self.get_sparse_mdd();
-        self.extra.iter().filter_map(move |e| match e.key {
+        self.extras().iter().filter_map(move |e| match e.key {
             ExtraKey::Sparse(i) => Some((sparse[usize::from(i)], &*e.value)),
             _ => None,
         })
@@ -1274,18 +1395,101 @@ mod tests {
 
     #[test]
     fn no_memory_for_unused_keys() {
-        // the values (a boxed string, the offsets and a bit mask), the side
-        // list and two bytes; nothing allocated
+        // the values (a bit mask and a shared string), the side list and two
+        // bytes: six words; nothing allocated
         let word = std::mem::size_of::<usize>();
-        assert!(std::mem::size_of::<MetaDataList>() <= 6 * word + 4 * (MAX_KEYS + 2));
-        assert_eq!(MetaDataList::new(GameMetadata).values.text.len(), 0);
+        assert!(std::mem::size_of::<MetaDataList>() <= 6 * word);
+        assert_eq!(MetaDataList::new(GameMetadata).values.data, None);
         let md = MetaDataList::new(GameMetadata);
-        assert_eq!(md.extra.capacity(), 0);
+        assert_eq!(md.extra, None);
 
         let mut md = MetaDataList::new(GameMetadata);
         md.set("region", "eu");
         md.set("region", "");
-        assert_eq!(md.extra.capacity(), 0);
+        assert_eq!(md.extra, None);
+    }
+
+    /// The end offsets of the header hold any length (several 7-bit
+    /// bytes), with values of their own that are empty or not ASCII.
+    #[test]
+    fn values_of_any_length() {
+        let lengths = [0usize, 1, 127, 128, 129, 16_383, 16_384, 70_000];
+        let mut md = MetaDataList::new(GameMetadata);
+        let mdd = get_mdd_by_type(GameMetadata);
+        let mut expected = Vec::new();
+        for (i, decl) in mdd.iter().enumerate() {
+            let len = lengths[i % lengths.len()];
+            // `developer`'s default is "unknown": "" is a value of its own
+            let value: String = "é".repeat(len / 2) + &"x".repeat(len % 2);
+            md.set(decl.key, &value);
+            expected.push(if value == decl.default_value {
+                decl.default_value.clone()
+            } else {
+                value
+            });
+        }
+        for (decl, value) in mdd.iter().zip(&expected) {
+            assert_eq!(md.get(decl.key), value, "{}", decl.key);
+        }
+        md.set("developer", "");
+        assert_eq!(md.get("developer"), "");
+        assert_eq!(md.get_opt("developer"), Some(""));
+        assert_eq!(md.get("desc").len(), expected[2].len());
+    }
+
+    /// A copy shares the values and the side list (no allocation) and
+    /// behaves as an independent copy: a change to either builds that
+    /// list's own storage, the other keeps its values.
+    #[test]
+    fn copies_share_storage_until_changed() {
+        let mut md = MetaDataList::new(GameMetadata);
+        md.set("name", "A");
+        md.set("desc", "text");
+        md.set("md5", "abc");
+        md.set("custom", "x");
+        md.set_scrape_date("ScreenScraper", 1_000_000);
+
+        let mut copy = md.clone();
+        assert!(copy.shares_storage_with(&md));
+        assert_eq!(copy, md);
+
+        // a side-list change of a shared list: copied, the original kept
+        copy.set("md5", "def");
+        assert_eq!(md.get("md5"), "abc");
+        assert_eq!(copy.get("md5"), "def");
+        assert!(!Arc::ptr_eq(
+            md.extra.as_ref().unwrap(),
+            copy.extra.as_ref().unwrap()
+        ));
+        // ... then replaced in place, the list no longer shared
+        let before = Arc::as_ptr(copy.extra.as_ref().unwrap());
+        copy.set("md5", "ghi");
+        assert_eq!(Arc::as_ptr(copy.extra.as_ref().unwrap()), before);
+        copy.set("custom", "y");
+        assert_eq!(md.get("custom"), "x");
+        copy.set("region", "eu");
+        assert_eq!(md.get_opt("region"), None);
+        copy.set("region", "");
+        copy.set("md5", "");
+        assert_eq!(md.get("md5"), "abc");
+
+        // a value change: the original keeps its string
+        let mut copy = md.clone();
+        copy.set("desc", "other");
+        assert_eq!(md.get("desc"), "text");
+        assert_eq!(copy.get("desc"), "other");
+        assert_eq!(copy.get("name"), "A");
+        copy.set("name", "");
+        copy.set("desc", "");
+        assert_eq!(copy.values.data, None);
+        assert_eq!(md.get("name"), "A");
+
+        // the changed flag is the list's own
+        let mut copy = md.clone();
+        md.reset_changed_flag();
+        copy.set("rating", "0.5");
+        assert!(!md.was_changed());
+        assert!(copy.was_changed());
     }
 
     #[test]
@@ -1303,7 +1507,7 @@ mod tests {
         // changed, like ES's set
         md.set("gametime", "0");
         assert!(md.was_changed());
-        assert_eq!(md.extra.capacity(), 0);
+        assert_eq!(md.extra, None);
 
         md.set("gametime", "125");
         assert_eq!(md.get_int("gametime"), 125);
@@ -1441,7 +1645,7 @@ mod tests {
         let mut doc = XmlDocument::new();
         assert!(doc.load_string(xml).ok());
         let md = MetaDataList::create_from_xml(GameMetadata, doc.first_child().unwrap(), "/r");
-        assert_eq!(md.extra.capacity(), 0);
+        assert_eq!(md.extra, None);
         // <hash> is kept when there is no crc32 to replace it
         let mut doc = XmlDocument::new();
         assert!(doc.load_string("<game><hash></hash></game>").ok());
@@ -1683,7 +1887,7 @@ mod tests {
             );
             assert_eq!(md.values, rebuilt);
             assert_eq!(
-                md.values.text.len(),
+                md.values.text().len(),
                 mdd.iter()
                     .filter(|d| map[d.key] != d.default_value)
                     .map(|d| map[d.key].len())
