@@ -586,6 +586,7 @@ impl SdlEvents {
 
 /// Pushes an `SDL_USEREVENT` from any thread (`SDL_PushEvent` is thread
 /// safe); it maps to `Event::Other`.
+#[cfg(not(test))]
 fn push_refresh_event() {
     // SAFETY: a zeroed `SDL_Event` with its type set is a valid user event.
     unsafe {
