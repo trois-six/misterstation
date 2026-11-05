@@ -7,3 +7,4 @@ pub mod string_util;
 pub mod thread_pool;
 pub mod time_util;
 pub mod xml_writer;
+pub mod zip;
