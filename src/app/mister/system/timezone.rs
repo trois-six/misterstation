@@ -386,6 +386,8 @@ mod tests {
 
     #[test]
     fn apply_and_identify() {
+        // the remembered zone is process-wide
+        let _lock = crate::core::test_lock::lock();
         let t = tempfile::tempdir().unwrap();
         let r = fake(t.path());
         assert_eq!(current_zone(&r), None);
@@ -409,6 +411,8 @@ mod tests {
 
     #[test]
     fn the_current_zone_is_searched_again_only_when_the_file_changes() {
+        // the remembered zone is process-wide
+        let _lock = crate::core::test_lock::lock();
         let t = tempfile::tempdir().unwrap();
         let r = fake(t.path());
         apply(&r, "Europe/Paris").unwrap();
