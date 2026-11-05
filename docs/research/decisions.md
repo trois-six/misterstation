@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T08:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T13:00:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -63,6 +63,20 @@ the porting follow-ups ("ES bug or quirk: to decide").
 | Detailed and video views keep the previous game's play count and last played on folders | Bug: cleared on folders |
 | GuiInputConfig has no auto-scroll while holding | Bug: auto-scroll as everywhere else |
 | `ViewController::launch` unchecked dereference, `OptionListComponent::get_selected` panic (select the first entry), `--scrape` SIGINT 50 s sleep, gamelist changed flag never reset, axis jumping from + to - without input, `parseIncludes` accumulated error text | Bugs by the project's rule (crash, hang, extra writes, lost input, wrong message): fixed |
+
+# Remaining Batocera features
+
+Decided by the project owner on 2026-11-05, for the open items of the
+porting follow-ups.
+
+| Topic | Decision |
+|---|---|
+| Mouse and touch input (I8) | Added like the other Batocera features, free while no mouse or touch screen is present, after the performance pass and the hardware tests |
+| Password entry on the on-screen keyboard | Each character shown as a dot, the last typed one visible for a moment |
+| Region flags (V4) | An MIT-licensed flag set (such as flag-icons), credited under `LICENSES/`, only the flags used embedded |
+| RetroAchievements hashes of CHD images | A pure Rust CHD reader (BSD), no C dependency, used only while hashing |
+| Genre filter | Batocera's normalized genres by default; gamelists unchanged |
+| Collection edit popups (edit mode, added, removed) | Batocera's notifications (toasts) instead of ES's popup |
 
 # Theme extensions
 
