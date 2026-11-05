@@ -326,7 +326,7 @@ impl KbdState {
     }
 
     fn k_dead(&mut self, value: u8, up_flag: bool) {
-        const RET_DIACR: [u8; NR_DEAD] = [b'`', b'\'', b'^', b'~', b'"', b','];
+        const RET_DIACR: [u8; NR_DEAD] = *b"`'^~\",";
 
         // (SDL reads past the table for a value it does not know)
         if let Some(&d) = RET_DIACR.get(usize::from(value)) {
