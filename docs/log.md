@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-05
+* **Update**: [Core resources notes](/porting/core-resources.md): `OptimizeVRAM` (Batocera B6) implemented for the software renderer, mip levels counted in `MaxVRAM`; [Batocera report](/research/batocera/report.md) and [resources and rendering study](/research/batocera/resources-render.md): B6 marked done; results in the [performance baseline](/research/performance-baseline.md); two [follow-ups](/porting/follow-ups.md) added.
 * **Update**: Backend notes ([native](/porting/backend-native.md), [SDL2 and OpenGL](/porting/backend-sdl-gl.md), [legacy OpenGL](/porting/backend-gl-legacy.md), [Vulkan](/porting/backend-vulkan.md)): display list vertex arenas, unchanged GPU frames skipped, swaps without VSync paced (wave 6 group C); results in the [performance baseline](/research/performance-baseline.md).
 * **Update**: [Decisions](/research/decisions.md): mouse and touch, password entry, region flags, CHD hashes, genre filter, collection notifications.
 * **Update**: [Porting follow-ups](/porting/follow-ups.md) triaged against the code (closed rows removed, open rows reworded, collection metadata sharing B10 added) and the deferred and integration lists of the porting notes brought up to date.

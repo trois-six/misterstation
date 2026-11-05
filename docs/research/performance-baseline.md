@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T16:00:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -558,6 +558,9 @@ at 600 M instructions per second.
 | E | #6 | `mister-menus` | opens 317 -> 78 (`option_arrow.svg` 114 -> 2, `busy_*.svg` 13-16 -> at most 7) | same per screen |
 | E | #4 (texture cache) | `menu` idle / `gamelist-grid` idle | cache instructions per iteration 813 -> 182 / 2,123 -> 462; allocations per iteration 98.9 -> 97.0 / 114 -> 109 | 1-3 µs and 2-5 allocations per frame |
 | E | #8 | `gamelist-grid` | 21 MB of texels unchanged: Batocera's B6 is only bit-identical for images drawn at half size or less | needs groups C and D (size hint, mip choice from the original size) |
+| E2 | #8 | `gamelist-grid` (640x480 media) | textures 75.5 -> 23.3 MB; RSS peak 121 -> 60 MB; texture instructions per image 19.7 M -> 15.8 M | about 52 MB of RAM, about 7 ms per image |
+| E2 | #8 | `gamelist-grid`, `MaxVRAM` 24 | reloads after eviction 77 -> 0; RSS peak 83 -> 60 MB | 10-20 ms per avoided reload |
+| E2 | #8 | `gamelist-detailed`, `system-scroll` | unchanged (carbon draws its images above half size; SVG logos are rasterized at their size) | - |
 | D | #4 (settings) | `idle` idle | settings instructions per iteration 10,971 -> 1,670; total 86,006 -> 76,398 (-11 %); allocations per iteration 40 -> 39 | 16 µs per frame |
 | D | #4 (settings) | `menu` idle | settings instructions per iteration 19,203 -> 3,008; allocations 98.9 -> 97.9 | 27 µs per frame |
 | D | #4 (settings) | `gamelist-detailed` idle | settings instructions per iteration 21,500 -> 3,142; allocations 107 -> 106 | 31 µs per frame |
