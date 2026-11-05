@@ -10,9 +10,11 @@
 //!   mixer interface with index `i`, of integer type;
 //! * the volume range is the control's integer min/max;
 //! * values are read once when the mixer is loaded and then served from
-//!   that cache: alsa-lib only refreshes it in `snd_mixer_handle_events`,
-//!   which ES never calls, so changes made by other programs are not seen
-//!   until `VolumeControl` is re-initialized;
+//!   that cache: alsa-lib only refreshes it in `snd_mixer_handle_events`
+//!   ([`Mixer::handle_events`]), from the control events the mixer
+//!   subscribes to when it is loaded (ES never calls it, so changes made by
+//!   other programs are not seen there until `VolumeControl` is
+//!   re-initialized; Batocera calls it before each reading);
 //! * setting a channel the control does not have, or a value outside the
 //!   range, does nothing and succeeds; setting the cached value again does
 //!   not write; otherwise every channel is written from the cache.
@@ -24,7 +26,7 @@
 //! interpreted.
 
 use std::io;
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 
 use super::linux::{self, c_str, copy_name, ior, iowr};
 
@@ -118,6 +120,23 @@ struct ElemList {
     reserved: [u8; 50],
 }
 
+/// `struct snd_ctl_event` of an element event (`type` 0: the union's
+/// `elem` member, its largest).
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct CtlEvent {
+    type_: i32,
+    mask: u32,
+    id: ElemId,
+}
+
+/// `SNDRV_CTL_EVENT_ELEM`.
+const SNDRV_CTL_EVENT_ELEM: i32 = 0;
+/// `SNDRV_CTL_EVENT_MASK_VALUE`.
+const SNDRV_CTL_EVENT_MASK_VALUE: u32 = 1 << 0;
+/// `SNDRV_CTL_EVENT_MASK_REMOVE`.
+const SNDRV_CTL_EVENT_MASK_REMOVE: u32 = !0;
+
 /// `SNDRV_CTL_ELEM_ACCESS_INACTIVE`.
 const SNDRV_CTL_ELEM_ACCESS_INACTIVE: u32 = 1 << 8;
 
@@ -126,6 +145,64 @@ const SNDRV_CTL_IOCTL_ELEM_LIST: u32 = iowr::<ElemList>(b'U', 0x10);
 const SNDRV_CTL_IOCTL_ELEM_INFO: u32 = iowr::<ElemInfo>(b'U', 0x11);
 const SNDRV_CTL_IOCTL_ELEM_READ: u32 = iowr::<ElemValue>(b'U', 0x12);
 const SNDRV_CTL_IOCTL_ELEM_WRITE: u32 = iowr::<ElemValue>(b'U', 0x13);
+const SNDRV_CTL_IOCTL_SUBSCRIBE_EVENTS: u32 = iowr::<libc::c_int>(b'U', 0x16);
+
+/// Whether an element event concerns the element `id`: a value change or
+/// its removal.
+fn event_changes(ev: &CtlEvent, id: Option<&ElemId>) -> bool {
+    if ev.type_ != SNDRV_CTL_EVENT_ELEM
+        || (ev.mask != SNDRV_CTL_EVENT_MASK_REMOVE && ev.mask & SNDRV_CTL_EVENT_MASK_VALUE == 0)
+    {
+        return false;
+    }
+    match id {
+        None => true,
+        Some(id) if id.numid != 0 && ev.id.numid != 0 => id.numid == ev.id.numid,
+        Some(id) => {
+            id.iface == ev.id.iface
+                && id.index == ev.id.index
+                && c_str(&id.name) == c_str(&ev.id.name)
+        }
+    }
+}
+
+/// Reads the pending control events of a non-blocking descriptor (none
+/// left afterwards), calling `f` for each.
+fn read_events(fd: BorrowedFd<'_>, mut f: impl FnMut(&CtlEvent)) -> io::Result<()> {
+    let mut events = [zeroed::<CtlEvent>(); 16];
+    loop {
+        // SAFETY: reads into a valid buffer of its byte size.
+        let n = unsafe {
+            libc::read(
+                fd.as_raw_fd(),
+                events.as_mut_ptr().cast(),
+                size_of_val(&events),
+            )
+        };
+        if n < 0 {
+            let e = io::Error::last_os_error();
+            return match e.kind() {
+                io::ErrorKind::WouldBlock => Ok(()),
+                io::ErrorKind::Interrupted => continue,
+                _ => Err(e),
+            };
+        }
+        let count = n as usize / size_of::<CtlEvent>();
+        if count == 0 {
+            return Ok(());
+        }
+        events[..count].iter().for_each(&mut f);
+    }
+}
+
+/// Drains the control events of a mixer's descriptor (see
+/// [`Mixer::try_clone_fd`]): true when one changed or removed an element's
+/// value, whichever element.
+pub fn drain_events(fd: BorrowedFd<'_>) -> io::Result<bool> {
+    let mut changed = false;
+    read_events(fd, |ev| changed |= event_changes(ev, None))?;
+    Ok(changed)
+}
 
 /// Zeroed kernel structure.
 fn zeroed<T: Copy>() -> T {
@@ -175,24 +252,72 @@ impl Mixer {
     pub fn attach(card: &str) -> io::Result<Self> {
         let invalid = || io::Error::new(io::ErrorKind::NotFound, format!("no such card: {card}"));
         match parse_card(card).ok_or_else(invalid)? {
-            CardRef::Index(n) => Ok(Self {
-                fd: linux::open(&format!("/dev/snd/controlC{n}"), libc::O_RDWR)?,
-            }),
+            CardRef::Index(n) => Ok(Self::loaded(linux::open(
+                &format!("/dev/snd/controlC{n}"),
+                libc::O_RDWR | libc::O_NONBLOCK,
+            )?)),
             CardRef::Id(id) => {
                 for n in 0..32 {
-                    let Ok(fd) = linux::open(&format!("/dev/snd/controlC{n}"), libc::O_RDWR) else {
+                    let Ok(fd) = linux::open(
+                        &format!("/dev/snd/controlC{n}"),
+                        libc::O_RDWR | libc::O_NONBLOCK,
+                    ) else {
                         continue;
                     };
                     let mut info: CardInfo = zeroed();
                     if linux::ioctl_ptr(&fd, SNDRV_CTL_IOCTL_CARD_INFO, &mut info).is_ok()
                         && c_str(&info.id) == id
                     {
-                        return Ok(Self { fd });
+                        return Ok(Self::loaded(fd));
                     }
                 }
                 Err(invalid())
             }
         }
+    }
+
+    /// `snd_mixer_load`'s `snd_ctl_subscribe_events(ctl, 1)`: the control
+    /// events [`handle_events`](Self::handle_events) reads (the descriptor
+    /// is non-blocking, so reading never waits; the ioctls do not care).
+    fn loaded(fd: OwnedFd) -> Self {
+        let mut on: libc::c_int = 1;
+        if let Err(e) = linux::ioctl_ptr(&fd, SNDRV_CTL_IOCTL_SUBSCRIBE_EVENTS, &mut on) {
+            log::debug!("ALSA control: cannot subscribe to events: {e}");
+        }
+        Self { fd }
+    }
+
+    /// `snd_mixer_handle_events` for `elem`: reads the pending control
+    /// events and, when one changed the element's value, reloads its
+    /// cached values.
+    pub fn handle_events(&self, elem: &mut SimpleElement) -> io::Result<()> {
+        let mut changed = false;
+        read_events(self.fd.as_fd(), |ev| {
+            changed |= event_changes(ev, Some(&elem.id));
+        })?;
+        if changed {
+            self.reload(elem)?;
+        }
+        Ok(())
+    }
+
+    /// Reads `elem`'s current values into its cache (alsa-lib's
+    /// `selem_read` after a value event).
+    #[allow(clippy::unnecessary_cast)]
+    pub fn reload(&self, elem: &mut SimpleElement) -> io::Result<()> {
+        let mut v: ElemValue = zeroed();
+        v.id = elem.id;
+        linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_READ, &mut v)?;
+        for (c, slot) in elem.vol.iter_mut().enumerate() {
+            *slot = v.value.integer[c] as i64;
+        }
+        Ok(())
+    }
+
+    /// A second descriptor of the mixer (`dup`): it shares the event queue,
+    /// for a wait on the mixer's events ([`drain_events`]).
+    pub fn try_clone_fd(&self) -> io::Result<OwnedFd> {
+        self.fd.try_clone()
     }
 
     /// `snd_mixer_find_selem` for `name`, `index`.
@@ -490,6 +615,61 @@ mod tests {
         } else {
             assert_eq!(SNDRV_CTL_IOCTL_ELEM_READ, 0xC2C8_5512);
         }
+    }
+
+    #[test]
+    fn control_events() {
+        assert_eq!(size_of::<CtlEvent>(), 72);
+        assert_eq!(SNDRV_CTL_IOCTL_SUBSCRIBE_EVENTS, 0xC004_5516);
+        let elem = SimpleElement::detached(0, 100, &[50, 50]);
+        let mut ev: CtlEvent = zeroed();
+        ev.mask = SNDRV_CTL_EVENT_MASK_VALUE;
+        ev.id = elem.id;
+        assert!(event_changes(&ev, Some(&elem.id)));
+        assert!(event_changes(&ev, None));
+        // another element, by name or by number
+        copy_name(&mut ev.id.name, "PCM Playback Volume");
+        assert!(!event_changes(&ev, Some(&elem.id)));
+        assert!(event_changes(&ev, None));
+        let mut numbered = elem.id;
+        numbered.numid = 4;
+        ev.id.numid = 4;
+        assert!(event_changes(&ev, Some(&numbered)));
+        ev.id.numid = 5;
+        assert!(!event_changes(&ev, Some(&numbered)));
+        // info or TLV changes are not value changes; a removal is
+        ev.id = elem.id;
+        ev.mask = 1 << 1;
+        assert!(!event_changes(&ev, Some(&elem.id)));
+        ev.mask = SNDRV_CTL_EVENT_MASK_REMOVE;
+        assert!(event_changes(&ev, Some(&elem.id)));
+        ev.type_ = 1;
+        assert!(!event_changes(&ev, None));
+    }
+
+    #[test]
+    fn events_are_drained_from_a_descriptor() {
+        // a pipe stands for the control device: two events, the second one
+        // a value change, then nothing (non-blocking)
+        let mut fds = [0; 2];
+        // SAFETY: valid array of two descriptors.
+        assert_eq!(
+            unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_NONBLOCK | libc::O_CLOEXEC) },
+            0
+        );
+        // SAFETY: fresh descriptors we own.
+        let (rx, tx) = unsafe {
+            use std::os::fd::FromRawFd;
+            (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1]))
+        };
+        let mut evs = [zeroed::<CtlEvent>(); 2];
+        evs[0].mask = 1 << 1;
+        evs[1].mask = SNDRV_CTL_EVENT_MASK_VALUE;
+        // SAFETY: writes the events' bytes.
+        let n = unsafe { libc::write(tx.as_raw_fd(), evs.as_ptr().cast(), size_of_val(&evs)) };
+        assert_eq!(n as usize, size_of_val(&evs));
+        assert!(drain_events(rx.as_fd()).unwrap());
+        assert!(!drain_events(rx.as_fd()).unwrap());
     }
 
     #[test]
