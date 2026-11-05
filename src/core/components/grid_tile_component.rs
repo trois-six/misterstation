@@ -165,9 +165,22 @@ impl GridTileComponent {
             },
         };
 
+        c.update_image_draw_hint();
         c.set_selected(false, false, None, false);
         c.set_visible(true);
         c
+    }
+
+    /// `OptimizeVRAM`: the image is sized between the default and the
+    /// selected tile's sizes minus their paddings (the zoom animation
+    /// resizes it every frame): its texture is reduced for the largest of
+    /// them from the start, so the animation never reloads it.
+    fn update_image_draw_hint(&mut self) {
+        let d = &self.default_properties;
+        let s = &self.selected_properties;
+        let (a, b) = (d.size - d.padding * 2.0, s.size - s.padding * 2.0);
+        let hint = Vec2::new(a.x.max(b.x), a.y.max(b.y));
+        self.image.borrow_mut().set_draw_size_hint(hint);
     }
 
     /// `getDefaultTileSize`: made this a static function because the
@@ -418,6 +431,7 @@ impl GridTileComponent {
     pub fn force_size(&mut self, size: Vec2, selected_zoom: f32) {
         self.default_properties.size = size;
         self.selected_properties.size = size * selected_zoom;
+        self.update_image_draw_hint();
     }
 
     /// `mDefaultProperties`.
@@ -614,6 +628,7 @@ impl GuiComponent for GridTileComponent {
         if let Some(elem) = elem {
             apply_theme_to_properties(elem, &mut self.selected_properties);
         }
+        self.update_image_draw_hint();
     }
 }
 
@@ -621,6 +636,7 @@ impl GuiComponent for GridTileComponent {
 mod tests {
     use super::*;
     use crate::core::components::test_util::{self, Recorder};
+    use crate::core::settings;
     use crate::core::theme_data::theme_flags;
 
     fn tile() -> GridTileComponent {
@@ -861,5 +877,69 @@ mod tests {
         assert!(t.get_texture().is_none());
         t.set_image_texture(Some(tex.clone()));
         assert!(Rc::ptr_eq(&t.get_texture().unwrap(), &tex));
+    }
+
+    #[test]
+    fn optimize_vram_keeps_the_zoom_animation_s_pixels() {
+        let _lock = crate::core::test_lock::lock();
+        let saved = (
+            settings::get_bool("OptimizeVRAM"),
+            settings::get_string("Renderer"),
+        );
+        settings::set_string("Renderer", "software");
+        let rec = Recorder::install(1280, 720);
+        let dir = tempfile::tempdir().unwrap();
+        // real scraped media: 640x480 shown in a 250x126 tile
+        let png = |name: &str| {
+            let img = image::RgbaImage::from_fn(640, 480, |x, y| {
+                let n = x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(40_503);
+                image::Rgba([n as u8, (n >> 11) as u8, (x ^ y) as u8, 255])
+            });
+            let path = dir.path().join(name);
+            img.save(&path).unwrap();
+            path.to_str().unwrap().to_owned()
+        };
+        let (on, off) = (png("on.png"), png("off.png"));
+        let tile_at = |path: &str| {
+            let mut t = tile();
+            t.set_position(640.0, 360.0, 0.0);
+            t.set_image(path);
+            t
+        };
+        settings::set_bool("OptimizeVRAM", false);
+        let mut whole = tile_at(&off);
+        settings::set_bool("OptimizeVRAM", true);
+        let mut reduced = tile_at(&on);
+        let texture = reduced.get_texture().unwrap();
+        // the selected image is 306x158 at most: 480 / 159 = 3.0, one step
+        assert_eq!(texture.reduction(), 1);
+        let frame = |t: &mut GridTileComponent| {
+            t.render(&Transform::IDENTITY);
+            crate::core::renderer::software::rasterize(&rec.frame(), 1280, 720)
+        };
+        assert!(frame(&mut reduced) == frame(&mut whole));
+        let from = Some(Vec3::new(10.0, 20.0, 0.0));
+        for t in [&mut whole, &mut reduced] {
+            t.set_selected(true, true, from, false);
+        }
+        for step in 0..20 {
+            for t in [&mut whole, &mut reduced] {
+                t.update(16);
+            }
+            assert!(frame(&mut reduced) == frame(&mut whole), "step {step}");
+        }
+        for t in [&mut whole, &mut reduced] {
+            t.set_selected(false, true, None, false);
+        }
+        for step in 0..20 {
+            for t in [&mut whole, &mut reduced] {
+                t.update(16);
+            }
+            assert!(frame(&mut reduced) == frame(&mut whole), "step {step}");
+        }
+        // never reloaded
+        assert_eq!(texture.reduction(), 1);
+        settings::set_bool("OptimizeVRAM", saved.0);
+        settings::set_string("Renderer", &saved.1);
     }
 }

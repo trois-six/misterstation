@@ -78,6 +78,13 @@ pub struct ImageComponent {
     top_left_crop: Vec2,
     bottom_right_crop: Vec2,
 
+    /// `OptimizeVRAM`: the largest box the owner will size the image to
+    /// (a grid tile's selected size), on top of the target size.
+    draw_hint: Vec2,
+    /// `OptimizeVRAM`: the draw bound told to the texture (infinite: none,
+    /// kept whole), checked against the drawn size at render.
+    vram_bound: Vec2,
+
     /// Batocera's shared state (`None` for RetroPie themes).
     ext: Option<Box<ThemeExt>>,
     /// Batocera's image properties (`None` for RetroPie themes).
@@ -198,6 +205,8 @@ impl ImageComponent {
             async_start_time: 0,
             top_left_crop: Vec2::new(0.0, 0.0),
             bottom_right_crop: Vec2::new(1.0, 1.0),
+            draw_hint: Vec2::ZERO,
+            vram_bound: Vec2::new(f32::INFINITY, f32::INFINITY),
             ext: None,
             bato: None,
         };
@@ -229,7 +238,8 @@ impl ImageComponent {
         }
 
         let mut size;
-        if texture.is_tiled() {
+        let tiled = texture.is_tiled();
+        if tiled {
             size = self.target_size;
         } else {
             // SVG rasterization is determined by height (see SVGResource.cpp), and rasterization is done in terms of pixels
@@ -313,7 +323,111 @@ impl ImageComponent {
         // mSize.y() should already be rounded
         texture.rasterize_at(size.x as usize, size.y as usize);
 
+        // OptimizeVRAM: the size can exceed the target by rounding (an
+        // axis without target is bounded by the owner's hint only)
+        let fit = |b: f32, t: f32, s: f32| if t > 0.0 { max(b, s + 1.0) } else { b };
+        let target = self.target_size;
+        let bound = self
+            .draw_bound(tiled)
+            .map(|b| Vec2::new(fit(b.x, target.x, size.x), fit(b.y, target.y, size.y)));
+        self.request_vram_bound(&texture, bound);
+
         self.on_size_changed();
+    }
+
+    /// `OptimizeVRAM`: the largest box (screen pixels, vertex rounding
+    /// included) this image is drawn in, known before its texture loads;
+    /// `None` when unknown (natural size, or `setMinSize`, which crops) or
+    /// when the image must stay whole (tiled; Batocera effects, baked from
+    /// the texels).
+    fn draw_bound(&self, tiled: bool) -> Option<Vec2> {
+        if tiled || self.target_is_min || self.bakes() {
+            return None;
+        }
+        // the owner's hint covers an image not sized yet (a grid tile sets
+        // the image before its size); an axis left at 0 follows the aspect
+        // ratio: unbounded
+        let side = |t: f32, hint: f32| {
+            let side = max(t, hint);
+            if side > 0.0 {
+                side + 1.0
+            } else {
+                f32::INFINITY
+            }
+        };
+        let (t, hint) = (self.target_size, self.draw_hint);
+        let bound = Vec2::new(side(t.x, hint.x), side(t.y, hint.y));
+        // natural size (drawn at the texture's size)
+        (bound.x < f32::INFINITY || bound.y < f32::INFINITY).then_some(bound)
+    }
+
+    /// Tells `texture` the draw bound if it changed (`None`: whole).
+    fn request_vram_bound(&mut self, texture: &TextureResource, bound: Option<Vec2>) {
+        let b = bound.unwrap_or(Vec2::new(f32::INFINITY, f32::INFINITY));
+        if b != self.vram_bound {
+            texture.request_draw_bound(bound);
+            self.vram_bound = b;
+        }
+    }
+
+    /// `OptimizeVRAM`: checks the size the image is drawn at with `trans`
+    /// against its draw bound before drawing it. A transform scaling it
+    /// beyond (Batocera's `scale` and storyboards) widens the bound, and a
+    /// rotated one asks for the whole image: the texture is reloaded at
+    /// once if its pixels are reduced too much, so frames are drawn as
+    /// with the whole image. Free when the bound is infinite.
+    fn check_vram_bound(&mut self, trans: &Transform) {
+        if self.vram_bound.x == f32::INFINITY && self.vram_bound.y == f32::INFINITY {
+            return;
+        }
+        let Some(texture) = self.texture.clone() else {
+            return;
+        };
+        let m = &trans.m;
+        if m[1] != 0.0 || m[4] != 0.0 {
+            self.request_vram_bound(&texture, None);
+            return;
+        }
+        let size = self.base.size();
+        let drawn = Vec2::new(size.x * m[0].abs() + 1.0, size.y * m[5].abs() + 1.0);
+        if drawn.x > self.vram_bound.x || drawn.y > self.vram_bound.y {
+            let bound = Vec2::new(
+                max(self.vram_bound.x, drawn.x),
+                max(self.vram_bound.y, drawn.y),
+            );
+            self.request_vram_bound(&texture, Some(bound));
+        }
+    }
+
+    /// `OptimizeVRAM`: the owner will size the image up to `size` (a grid
+    /// tile's selected size minus its padding): kept in its draw bound so
+    /// the texture is reduced for the largest size from the start.
+    pub fn set_draw_size_hint(&mut self, size: Vec2) {
+        if self.draw_hint != size {
+            self.draw_hint = size;
+            if self.texture.is_some() {
+                self.resize();
+            }
+        }
+    }
+
+    /// Whether Batocera effects are baked from the texels.
+    fn bakes(&self) -> bool {
+        self.bato.as_ref().is_some_and(|b| {
+            b.saturation != 1.0
+                || b.round_corners != 0.0
+                || (b.shader_enabled && b.shader.is_some())
+        })
+    }
+
+    /// `OptimizeVRAM`: effects set after the image are baked from the
+    /// whole image.
+    fn keep_whole_if_baked(&mut self) {
+        if self.bakes() {
+            if let Some(texture) = self.texture.clone() {
+                self.request_vram_bound(&texture, None);
+            }
+        }
     }
 
     /// `setDefaultImage`.
@@ -326,6 +440,7 @@ impl ImageComponent {
     /// accordingly).
     pub fn set_image(&mut self, path: &str, tile: bool) {
         self.async_pending = false;
+        let bound = self.draw_bound(tile);
 
         // Skip fileExists() — it calls stat64 which blocks on NAS paths.
         // TextureData::load() handles missing files gracefully (returns empty texture).
@@ -333,23 +448,26 @@ impl ImageComponent {
             if self.default_path.is_empty() {
                 self.texture = None;
             } else {
-                self.texture = Some(TextureResource::get(
+                self.texture = Some(TextureResource::get_bounded(
                     &self.default_path,
                     tile,
                     self.force_load,
                     self.dynamic,
                     true,
+                    bound,
                 ));
             }
         } else {
-            self.texture = Some(TextureResource::get(
+            self.texture = Some(TextureResource::get_bounded(
                 path,
                 tile,
                 self.force_load,
                 self.dynamic,
                 true,
+                bound,
             ));
         }
+        self.vram_bound = bound.unwrap_or(Vec2::new(f32::INFINITY, f32::INFINITY));
 
         self.resize();
     }
@@ -358,6 +476,7 @@ impl ImageComponent {
     /// image from memory.
     pub fn set_image_data(&mut self, image: &[u8], tile: bool) {
         self.texture = None;
+        self.vram_bound = Vec2::new(f32::INFINITY, f32::INFINITY);
 
         let texture = TextureResource::get("", tile, false, true, true);
         texture.init_from_memory(image);
@@ -370,6 +489,9 @@ impl ImageComponent {
     /// existing texture.
     pub fn set_image_texture(&mut self, texture: Option<Rc<TextureResource>>) {
         self.texture = texture;
+        // OptimizeVRAM: not told yet (resize() tells it once the texture
+        // has a size, else the first render tells the drawn size)
+        self.vram_bound = Vec2::ZERO;
         self.async_pending = false;
         self.resize();
     }
@@ -384,6 +506,7 @@ impl ImageComponent {
 
         self.async_pending = false;
         self.texture_path = path.to_owned();
+        let bound = self.draw_bound(tile);
 
         // Skip the fileExists() check used by setImage() — it calls stat64 which blocks
         // on NAS. Instead, just hand the path to TextureResource and let the background
@@ -392,23 +515,26 @@ impl ImageComponent {
             if self.default_path.is_empty() {
                 self.texture = None;
             } else {
-                self.texture = Some(TextureResource::get(
+                self.texture = Some(TextureResource::get_bounded(
                     &self.default_path,
                     tile,
                     self.force_load,
                     self.dynamic,
                     false,
+                    bound,
                 ));
             }
         } else {
-            self.texture = Some(TextureResource::get(
+            self.texture = Some(TextureResource::get_bounded(
                 path,
                 tile,
                 self.force_load,
                 self.dynamic,
                 false,
+                bound,
             ));
         }
+        self.vram_bound = bound.unwrap_or(Vec2::new(f32::INFINITY, f32::INFINITY));
 
         if let Some(texture) = &self.texture {
             // Check if the texture is already loaded (e.g. cache hit)
@@ -794,6 +920,7 @@ impl GuiComponent for ImageComponent {
 
         if let Some(texture) = self.texture.clone() {
             if self.base.opacity > 0 && !self.async_pending {
+                self.check_vram_bound(&trans);
                 if settings::get_bool("DebugImage") {
                     let size = self.base.size();
                     let target_size_pos = (self.target_size - size) * self.base.origin * -1.0;
@@ -1029,6 +1156,8 @@ impl ImageComponent {
                 self.set_flip_y(elem.get_bool("flipY"));
             }
         }
+        // OptimizeVRAM: baked effects need the whole image
+        self.keep_whole_if_baked();
     }
 
     /// `ImageComponent::render` of the `batocera` dialect: Batocera's
@@ -1042,6 +1171,7 @@ impl ImageComponent {
 
         if let Some(texture) = self.texture.clone() {
             if self.base.opacity > 0 && !self.async_pending && texture.is_initialized() {
+                self.check_vram_bound(&trans);
                 let loaded = texture.bind();
                 if !loaded {
                     self.fade_in(false);
@@ -1176,6 +1306,8 @@ impl ImageComponent {
         let b = self.bato.get_or_insert_with(Default::default);
         b.saturation = saturation.max(0.0);
         b.baked = None;
+        // OptimizeVRAM: baked effects need the whole image
+        self.keep_whole_if_baked();
     }
 
     /// `setRoundCorners`.
@@ -1183,6 +1315,8 @@ impl ImageComponent {
         let b = self.bato.get_or_insert_with(Default::default);
         b.round_corners = round_corners;
         b.baked = None;
+        // OptimizeVRAM: baked effects need the whole image
+        self.keep_whole_if_baked();
     }
 
     /// `setReflection`.
@@ -1659,5 +1793,242 @@ mod tests {
         assert_eq!(first.get_z_index(), 10.0);
         let second = extras[1].borrow();
         assert_eq!(second.get_value(), "Hi");
+    }
+
+    /// `OptimizeVRAM` tests: an RGBA image `w`x`h` with detail at every
+    /// scale and transparent, translucent and opaque texels, written to
+    /// `name` in `dir`.
+    fn detailed_png(dir: &std::path::Path, name: &str, w: u32, h: u32) -> String {
+        let img = image::RgbaImage::from_fn(w, h, |x, y| {
+            let n = x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(40_503) ^ (x * y);
+            let a = match (x / 7 + y / 5) % 4 {
+                0 => 0,
+                1 => 255,
+                _ => (n >> 8) as u8,
+            };
+            image::Rgba([n as u8, (n >> 16) as u8, (x ^ y) as u8, a])
+        });
+        let path = dir.join(name);
+        img.save(&path).unwrap();
+        path.to_str().unwrap().to_owned()
+    }
+
+    /// Settings restored when dropped.
+    struct VramSettings(bool, String);
+
+    impl VramSettings {
+        fn software() -> Self {
+            let saved = VramSettings(
+                settings::get_bool("OptimizeVRAM"),
+                settings::get_string("Renderer"),
+            );
+            settings::set_string("Renderer", "software");
+            saved
+        }
+    }
+
+    impl Drop for VramSettings {
+        fn drop(&mut self) {
+            settings::set_bool("OptimizeVRAM", self.0);
+            settings::set_string("Renderer", &self.1);
+        }
+    }
+
+    const W: i32 = 1280;
+    const H: i32 = 720;
+
+    /// Renders `img` under `trans` with the software rasterizer.
+    fn rasterize(rec: &Recorder, img: &mut ImageComponent, trans: &Transform) -> Vec<u32> {
+        img.render(trans);
+        let cmds = rec.frame();
+        crate::core::renderer::software::rasterize(&cmds, W, H)
+    }
+
+    /// An image of `path`, max-sized (or stretched) to `size`, centered
+    /// at a fractional position.
+    fn sized(path: &str, size: Vec2, stretch: bool) -> ImageComponent {
+        let mut img = ImageComponent::new();
+        img.set_origin(0.5, 0.5);
+        img.set_position(640.3, 360.6, 0.0);
+        if stretch {
+            img.set_resize_v(size);
+        } else {
+            img.set_max_size_v(size);
+        }
+        img.set_image(path, false);
+        img
+    }
+
+    #[test]
+    fn optimize_vram_draws_the_same_pixels() {
+        let _lock = test_util::settings_lock();
+        let _settings = VramSettings::software();
+        let rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        let on = detailed_png(dir.path(), "on.png", 640, 480);
+        let off = detailed_png(dir.path(), "off.png", 640, 480);
+        let mut max_reduction = 0;
+        // sizes around the 2x, 4x, 8x and 16x thresholds of the 640 px
+        // width and of the 480 px height, and odd ones
+        let sizes = [
+            (640.0, 480.0, false),
+            (330.0, 330.0, false),
+            (321.0, 400.0, false),
+            (320.0, 400.0, false),
+            (319.0, 400.0, false),
+            (319.5, 239.5, false),
+            (213.3, 213.3, false),
+            (161.0, 161.0, false),
+            (160.0, 120.0, false),
+            (159.0, 119.0, false),
+            (100.5, 75.25, false),
+            (81.0, 81.0, false),
+            (80.0, 60.0, false),
+            (79.0, 59.0, false),
+            (41.0, 31.0, false),
+            (40.0, 30.0, false),
+            (39.0, 29.0, false),
+            (17.0, 13.0, false),
+            (3.0, 3.0, false),
+            (160.0, 400.0, true),
+            (400.0, 120.0, true),
+            (159.0, 239.0, true),
+            (100.0, 0.0, true),
+            (0.0, 61.0, true),
+        ];
+        for (w, h, stretch) in sizes {
+            let size = Vec2::new(w, h);
+            settings::set_bool("OptimizeVRAM", false);
+            let mut whole = sized(&off, size, stretch);
+            let expected = rasterize(&rec, &mut whole, &Transform::IDENTITY);
+            assert_eq!(whole.get_texture().unwrap().reduction(), 0);
+            settings::set_bool("OptimizeVRAM", true);
+            let mut reduced = sized(&on, size, stretch);
+            let got = rasterize(&rec, &mut reduced, &Transform::IDENTITY);
+            assert_eq!(whole.get_size(), reduced.get_size());
+            let reduction = reduced.get_texture().unwrap().reduction();
+            max_reduction = max_reduction.max(reduction);
+            assert!(
+                got == expected,
+                "{w}x{h} (stretch {stretch}, reduced {reduction})"
+            );
+        }
+        // 3 px: 640 / 4 = 160, but 480 is a multiple of 32 only
+        assert_eq!(max_reduction, 5);
+    }
+
+    #[test]
+    fn optimize_vram_sizes_and_memory() {
+        let _lock = test_util::settings_lock();
+        let _settings = VramSettings::software();
+        let rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        let path = detailed_png(dir.path(), "a.png", 640, 480);
+        settings::set_bool("OptimizeVRAM", true);
+        let mut img = sized(&path, Vec2::new(100.0, 100.0), false);
+        rasterize(&rec, &mut img, &Transform::IDENTITY);
+        let tex = img.get_texture().unwrap();
+        // 640 / 101 = 6.3: two steps, 160x120 texels
+        assert_eq!(tex.reduction(), 2);
+        assert_eq!(tex.get_size(), Vec2i::new(640, 480));
+        assert_eq!(img.get_size(), Vec2::new(100.0, 75.0));
+        let data = tex.texture_data().unwrap();
+        let texture = data.texture().unwrap();
+        assert_eq!((texture.width(), texture.height()), (160, 120));
+        // 6.4 texels per pixel samples level 2: the reduced base itself
+        assert_eq!(data.get_vram_usage(), 160 * 120 * 4);
+
+        // odd sides: the renderer's footprint of a reduced texture would
+        // not be the whole one's divided by 2^k
+        let odd = detailed_png(dir.path(), "odd.png", 641, 480);
+        let mut img = sized(&odd, Vec2::new(100.0, 100.0), false);
+        rasterize(&rec, &mut img, &Transform::IDENTITY);
+        assert_eq!(img.get_texture().unwrap().reduction(), 0);
+        // the whole one counts the level it samples
+        let data = img.get_texture().unwrap().texture_data().unwrap();
+        assert_eq!(
+            data.get_vram_usage(),
+            (641 * 480 + 320 * 240 + 160 * 120) * 4
+        );
+
+        // GPU renderers and the setting off keep images whole
+        settings::set_string("Renderer", "gl");
+        let gl = detailed_png(dir.path(), "gl.png", 640, 480);
+        let img = sized(&gl, Vec2::new(100.0, 100.0), false);
+        assert_eq!(img.get_texture().unwrap().reduction(), 0);
+        settings::set_string("Renderer", "software");
+        settings::set_bool("OptimizeVRAM", false);
+        let unset = detailed_png(dir.path(), "unset.png", 640, 480);
+        let img = sized(&unset, Vec2::new(100.0, 100.0), false);
+        assert_eq!(img.get_texture().unwrap().reduction(), 0);
+
+        // tiled and natural-size images stay whole
+        settings::set_bool("OptimizeVRAM", true);
+        let mut tiled = ImageComponent::new();
+        tiled.set_resize(100.0, 100.0);
+        tiled.set_image(&detailed_png(dir.path(), "tile.png", 640, 480), true);
+        assert_eq!(tiled.get_texture().unwrap().reduction(), 0);
+        let mut natural = ImageComponent::new();
+        natural.set_image(&detailed_png(dir.path(), "natural.png", 640, 480), false);
+        assert_eq!(natural.get_texture().unwrap().reduction(), 0);
+    }
+
+    #[test]
+    fn optimize_vram_reloads_when_drawn_larger() {
+        let _lock = test_util::settings_lock();
+        let _settings = VramSettings::software();
+        let rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        let on = detailed_png(dir.path(), "on.png", 640, 480);
+        let off = detailed_png(dir.path(), "off.png", 640, 480);
+        let scaled = |k: f32| {
+            let mut t = Transform::IDENTITY;
+            t.m[0] = k;
+            t.m[5] = k;
+            t
+        };
+        settings::set_bool("OptimizeVRAM", false);
+        let mut whole = sized(&off, Vec2::new(100.0, 100.0), false);
+        settings::set_bool("OptimizeVRAM", true);
+        let mut img = sized(&on, Vec2::new(100.0, 100.0), false);
+        let tex = img.get_texture().unwrap();
+        assert_eq!(tex.reduction(), 2);
+        // a parent scaling it 1.5x: 640 / 151 = 4.2, still two steps
+        let t = scaled(1.5);
+        assert!(rasterize(&rec, &mut img, &t) == rasterize(&rec, &mut whole, &t));
+        assert_eq!(tex.reduction(), 2);
+        // 3x: 640 / 301 = 2.1, reloaded with one step before the draw
+        let t = scaled(3.0);
+        assert!(rasterize(&rec, &mut img, &t) == rasterize(&rec, &mut whole, &t));
+        assert_eq!(tex.reduction(), 1);
+        // smaller again: kept (at most one reload per step)
+        let t = scaled(0.5);
+        assert!(rasterize(&rec, &mut img, &t) == rasterize(&rec, &mut whole, &t));
+        assert_eq!(tex.reduction(), 1);
+
+        // another requester drawing it larger shares the texture: reloaded
+        let mut big = sized(&on, Vec2::new(400.0, 400.0), false);
+        assert!(Rc::ptr_eq(&big.get_texture().unwrap(), &tex));
+        assert_eq!(tex.reduction(), 0);
+        settings::set_bool("OptimizeVRAM", false);
+        let mut big_whole = sized(&off, Vec2::new(400.0, 400.0), false);
+        settings::set_bool("OptimizeVRAM", true);
+        let id = Transform::IDENTITY;
+        assert!(rasterize(&rec, &mut big, &id) == rasterize(&rec, &mut big_whole, &id));
+
+        // a rotated draw (triangles, base level) asks for the whole image
+        let rotated_path = detailed_png(dir.path(), "rot.png", 640, 480);
+        let mut rotated = sized(&rotated_path, Vec2::new(100.0, 100.0), false);
+        assert_eq!(rotated.get_texture().unwrap().reduction(), 2);
+        rotated.set_rotation_degrees(30.0);
+        rasterize(&rec, &mut rotated, &id);
+        assert_eq!(rotated.get_texture().unwrap().reduction(), 0);
+
+        // Batocera effects are baked from the whole image
+        let fx_path = detailed_png(dir.path(), "fx.png", 640, 480);
+        let mut fx = sized(&fx_path, Vec2::new(100.0, 100.0), false);
+        assert_eq!(fx.get_texture().unwrap().reduction(), 2);
+        fx.set_saturation(0.5);
+        assert_eq!(fx.get_texture().unwrap().reduction(), 0);
     }
 }
