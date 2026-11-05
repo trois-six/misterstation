@@ -392,6 +392,73 @@ reports are honored.
   target. musl armv7's 64-bit `time_t` would make `libc::input_event` the
   wrong size for the kernel.
 
+### Display list and dirty area
+
+The software renderer (`src/core/renderer/software.rs`) only repaints
+what changed between two frames; how it finds that out costs nothing in
+memory traffic on a static screen:
+
+- **One vertex arena per frame.** `renderer::record` transforms a draw
+  call's vertices straight into the frame's `DisplayList` arena; the
+  command (`ListCmd`) keeps a `VertexSpan` of it. The renderer owns two
+  lists, the one being recorded and the previous frame's, hands both to
+  `Backend::render_list` and swaps them at every `swap_buffers`: the
+  emptied old list records the next frame with its capacity. Once the
+  arenas cover a screen, recording, comparing and drawing a frame
+  allocates nothing (before: one `Vec<Vertex>` per draw call, the command
+  vector regrown every frame, and every command cloned into the
+  backend's copy of the previous frame).
+- **Comparison in place.** The dirty area is still the union of the
+  bounds of the commands outside the common prefix and suffix of the two
+  lists; two commands are equal exactly as `DrawCmd`'s `==` says (same
+  primitive, blend, clip, texture object and version, and vertex slices
+  equal as `f32`s), read from both arenas without copying: the dirty
+  rectangles are the same as before (test
+  `diff_area_matches_the_owned_command_diff`).
+- **Memory.** Two arenas of 20 bytes per vertex and two command vectors
+  of 56 bytes per command (52 on ARMv7), sized by the largest recent
+  frame (vector growth doubles: up to twice that). The busiest profiled
+  screen (metadata editor with the on-screen keyboard) records 8,300
+  vertices and up to 164 commands: at most about 700 KB for both lists,
+  where the copy of the previous frame they replace held about 200 KB
+  and each frame allocated and freed the rest. Measured peak heap: +0.1 %
+  to +1.9 % (+16 to +424 KB), RSS unchanged within noise. A list's
+  capacity follows the frames down once it is above 16 Ki vertices
+  (320 KB) or 1 Ki commands and more than four times what a frame used,
+  so one very long text does not pin its memory. The previous frame's
+  textures stay referenced until the next frame, as with the copy before.
+
+Measured with the wave 6 harness (`scripts/profile-screens.sh`, labels
+before and after, callgrind on the PC): allocations per main loop
+iteration, and instructions per iteration spent recording, comparing and
+allocating/copying the display list (`renderer::record`, the backend's
+diff, `malloc`/`free`/`memcpy`):
+
+| Scenario / phase | Allocations (KB) per iteration | Display-list instructions per iteration |
+|---|---|---|
+| `idle` / idle (system view) | 39 (22.0) -> 0 | 44.5 k -> 35.7 k |
+| `menu` / menu-idle | 96 (63.2) -> 0 | 118.6 k -> 89.8 k |
+| `gamelist-detailed` / list-idle | 106 (228.2) -> 0 | 375.6 k -> 304.5 k |
+| `gamelist-detailed` / list-hold | 106 (327.7) -> 3.2 (10.8) | 762.5 k -> 525.2 k |
+| `metadata-editor` / editor-idle | 199 (311.3) -> 0 | 515.3 k -> 414.8 k |
+| `metadata-editor` / text-entry | 344 (291.5) -> 8.4 (2.5) | 534.3 k -> 385.6 k |
+
+The allocator and copy work (10-136 k instructions per iteration on the
+PC's glibc) is gone; recording and comparing cost what they did. On the
+DE10-Nano (600 M instructions per second, musl's slower allocator) that is
+about 0.02-0.25 ms per frame, 0.1-1.5 % of a core at 60 frames per
+second, and 2,300-20,000 fewer allocations per second, which no longer
+fragment the heap. Screen comparisons, reference tests and screenshots
+are unchanged (screenshots of two runs differ only where an animation is
+caught at another moment, as between two runs of the same build).
+
+Not done: comparing the vertices as memory words instead of `f32`s
+(a vectorizable loop without float comparisons, which stall on the A9).
+A NaN coordinate makes identical words unequal under `==`, so keeping the
+dirty rectangles exactly as before needs a NaN check per vertex at
+record time; measured, that check costs about what the faster comparison
+saves on the PC (no net `Ir` gain), so the simpler `==` stays.
+
 ## Desktop window
 
 `desktop_window::create` opens a `minifb` window. The size comes from the

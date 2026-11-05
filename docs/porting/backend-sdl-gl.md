@@ -214,6 +214,51 @@ in the main loop like in ES.
   programs, buffer and queued textures, so it never touches another
   backend's context.
 
+## Unchanged frames
+
+ES redraws and swaps every frame, even when nothing moves. The GL
+backend gets the frame's display list and the previous one
+(`Backend::render_list`) and skips a frame entirely, no draw and no
+swap, when:
+
+* the two lists are equal (same commands, texture objects at the same
+  versions, blend factors, clip rectangles and vertices: the frame would
+  draw the same pixels);
+* the previous frame was swapped in by this backend (`shown`);
+* nothing invalidated the window since (`force`: `renderer::invalidate()`
+  on `SDL_WINDOWEVENT` exposed, restored, size changed and resized, a new
+  backend after a game, `Renderer::init`).
+
+Every frame that is drawn is a whole repaint (clear, then every command),
+so the stale back buffer (with double buffering it holds the frame before
+last) never shows: skipping a swap only keeps the identical front buffer
+on display. Textures dropped meanwhile are still deleted on skipped
+frames. A skipped frame reports `Swap::Unchanged`, so the main loop paces
+it (one wait per refresh period, ended early by input).
+
+`Backend::last_swap` follows the swap interval set by `setSwapInterval`:
+`Swap::Synced` when `VSync` was asked for and accepted (the swap waits
+for the vertical blank and paces the loop, as in ES), `Swap::Presented`
+when `VSync` is off or the driver refused it, so the main loop paces
+those frames too instead of spinning at the GPU's speed (ES spins
+there).
+
+Cost and gain, measured with the wave 6 harness (`MS_FEATURES=sdl,gl`,
+llvmpipe in Xvfb, which has no vertical blank: the "before" swaps
+reported `Swap::Synced` without waiting, so the loop spun):
+
+| Scenario / phase | Before: frames drawn per second, CPU | After |
+|---|---|---|
+| `idle` / idle (system view) | 172 full redraws, 57 % | 62 loop iterations, 0 redraws, 0.8 % |
+| `gamelist-detailed` / list-idle | 44 full redraws, 78 % | 62 iterations, 4 redraws (the list's own animation), 2.7 % |
+| `menu` / menu-idle | 50 full redraws, 92 % | 62 iterations, 0 redraws, 1.0 % |
+
+The comparison itself is the software renderer's (see
+[the native backend notes](/porting/backend-native.md), "Display list
+and dirty area"): a few microseconds per frame, against a full repaint
+and swap. On a Raspberry Pi, paced by `VSync`, a static screen no longer
+costs a GPU frame and a swap every refresh period.
+
 # Deviations from ES
 
 | Area | ES | Here | Why |
@@ -223,6 +268,8 @@ in the main loop like in ES.
 | Fragment precision | `precision highp float;` unconditionally | `highp` if `GL_FRAGMENT_PRECISION_HIGH`, else `mediump`; nothing on desktop GL | GLSL 1.10 rejects precision qualifiers; GLES only guarantees `highp` in fragment shaders with that macro |
 | GL 2.1 renderer | fixed-function pipeline (`glVertexPointer`, matrix stack) | the GLES20 shaders on a 2.1 context | one code path; identical output |
 | Draw calls | one `glBufferData` + `glDrawArrays` per draw | one upload per frame, one draw per batch | performance on Raspberry-Pi-class GPUs |
+| Unchanged frames | redrawn and swapped every frame | neither drawn nor swapped when the display list equals the one on display and the window was not invalidated | GPU and CPU time on static screens; same pixels on screen |
+| Loop pacing without `VSync` | none: the loop spins | the main loop waits one refresh period per frame (`Swap::Presented`) | a core and the GPU freed; frame rate capped at the refresh rate |
 | `updateTexture` | sub-upload of the changed rectangle, immediately | whole texture re-uploaded once at the next frame that uses it | the display-list `Texture` only records a version, not the dirty rectangle; several glyph additions in a frame cost one upload |
 | Texture deletion | `glDeleteTextures` immediately | deferred to the next frame | `Texture` may be dropped without a current context |
 | Projection | `sinf`/`cosf` of 90°/180°/270° (residues around 1e-8) | exact quarter-turn coefficients | same pixels |
@@ -239,10 +286,9 @@ Behaviors kept on purpose:
 * Text input is not stopped at startup: SDL starts it by default when the
   video subsystem initializes[^sdl-video], which ES relies on for its
   `SDL_IsTextInputActive()` backspace handling[^es-input].
-* `force` is ignored by the GL backend, which repaints every frame and
-  always swaps like ES (with VSync, the swap is what paces the main loop:
-  the backend keeps `Backend::last_swap`'s default, `Swap::Synced`, so the
-  main loop adds no wait; with `VSync` off it runs unpaced, as ES does).
+* Every frame the GL backend draws is a whole repaint, like ES's; frames
+  that would draw what the window already shows are skipped (see
+  "Unchanged frames" under the design decisions).
 * The fixed-function renderers (`Renderer_GL14` and `Renderer_GLES10`[^es-gles10])
   are a separate backend, see [the legacy OpenGL notes](/porting/backend-gl-legacy.md).
 

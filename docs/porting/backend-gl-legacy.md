@@ -4,7 +4,7 @@ title: "Platform backend: fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderer"
 description: How the legacy fixed-function renderer backend maps onto EmulationStation's Renderer_GL14 and Renderer_GLES10, how it is selected, its deviations and its verification on real GL contexts.
 tags: [porting, backend, opengl, gles, fixed-function, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T23:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T08:30:00Z }
 sources:
   - id: es-gl14
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL14.cpp
@@ -133,6 +133,17 @@ skipped, and the bound texture, blend function and scissor cached. With
 client-side arrays the vertex data is not even copied to a buffer object:
 the three pointers are set once per frame on the frame's array.
 
+## Unchanged frames
+
+As in the GL 2.1 backend (see its notes, "Unchanged frames"): a frame
+whose display list equals the previous one, when that one was swapped in
+and nothing invalidated the window, is neither drawn nor swapped and
+reports `Swap::Unchanged`; queued texture deletions still run.
+`setSwapInterval` reports whether `VSync` is on, and swaps report
+`Swap::Synced` with it, `Swap::Presented` without. Test
+`frames_equal_to_the_one_on_display_are_not_drawn_again` (real offscreen
+context).
+
 ## Function table
 
 `ffi::Gl` holds `unsafe extern "system" fn` pointers (`APIENTRY`) and
@@ -146,6 +157,8 @@ earlier. The table is `!Send` (GL contexts are per thread).
 | Area | ES | Here | Why |
 |---|---|---|---|
 | Draw calls | per draw: three `gl*Pointer`, `glBlendFunc`, `glDrawArrays` | pointers once per frame, blend when it changes, one `glDrawArrays` per batch | fewer driver calls on the GPU boards this targets; identical pixels |
+| Unchanged frames | redrawn and swapped every frame | neither drawn nor swapped when the display list equals the one on display and the window was not invalidated (`force`), reported as `Swap::Unchanged` | GPU and CPU time on static screens; every drawn frame is a whole repaint, so the stale back buffer never shows |
+| Loop pacing without `VSync` | none: the loop spins | swaps report `Swap::Presented` and the main loop waits one refresh period per frame | a core freed; same rules as the GL 2.1 backend |
 | `setMatrix` per draw | rounded model-view loaded per draw | identity once; rounding and transform on the CPU | display-list design shared by every backend |
 | `updateTexture` | sub-upload of the changed rectangle, then white texture rebound | whole texture re-uploaded once at the next frame using it, left bound | `Texture` records a version, not a dirty rectangle; the rebind is undone by the following `bindTexture` in ES anyway |
 | RGBA upload format | `GL_RGBA` bytes | `GL_BGRA` words where available (see above) | no per-upload conversion; same texels |
@@ -167,7 +180,7 @@ Behaviors and quirks kept on purpose:
   extension; ES only logs `ARB_texture_non_power_of_two` and uploads NPOT
   textures anyway. Kept: on strict GLES 1 drivers NPOT images sample as
   incomplete textures, exactly as in ES.
-* `force` is ignored: the backend repaints and swaps every frame like ES.
+* Every frame that is drawn is a whole repaint, like ES's.
 
 # Verification
 

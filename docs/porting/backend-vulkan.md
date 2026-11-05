@@ -4,7 +4,7 @@ title: "Platform backend: Vulkan renderer"
 description: Design of the Vulkan 1.0 renderer backend (an addition, not part of EmulationStation) and how its output is kept equal to the OpenGL and software backends.
 tags: [backend, vulkan, renderer, sdl2, shaders]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T22:10:31Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T08:30:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -310,6 +310,22 @@ and frame timing.
   normally well under the 4096 allocations Vulkan guarantees.
 * Pipelines are created up front for ES's blend pairs, so the first frames
   don't stall on pipeline compilation; there is no `VkPipelineCache`.
+* Unchanged frames are skipped, as in the GL backends: when the frame's
+  display list equals the previous one (`Backend::render_list`), that one
+  was presented, nothing invalidated the window (`force`) and the
+  swapchain needs no recreation (no pending `SUBOPTIMAL` /
+  `OUT_OF_DATE`, no drawable size change), nothing is acquired, recorded
+  or presented: the presentation engine keeps showing the last image.
+  Every drawn frame is a whole repaint, so which swapchain image comes
+  next never matters. A frame that could not be presented (minimized,
+  out of date, error) is never followed by a skip. Not exercised by the
+  offscreen tests (it needs a window and a swapchain); the GL backends'
+  same logic is tested on real contexts.
+* `Backend::last_swap`: `Swap::Unchanged` for a skipped or unpresented
+  frame, `Swap::Synced` after a FIFO present (`VSync`: the acquire and
+  the frame fences pace the loop, as ES's swap does), `Swap::Presented`
+  after a mailbox or immediate one (`VSync` off), which the main loop
+  paces at the refresh rate (`present_swap`, unit tested).
 
 # Open issues
 
