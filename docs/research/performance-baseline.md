@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T17:00:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -456,7 +456,7 @@ spin does not happen there, but every frame is a full redraw, as in ES.
   `launch_ex`, through `FileData::launch_game`,
   `src/app/file_data.rs:1207`). The `launch` scenario reproduces it;
   ES launches and returns. Not a performance item: for the integrator.
-* **SIGTERM** kills MiSTerStation outside MiSTer mode without the clean
+* **SIGTERM** (fixed after this baseline: a quit event with every native backend) killed MiSTerStation outside MiSTer mode without the clean
   shutdown ES gets from SDL (`SDL_QUIT`): no gamelist or settings save.
   The `perf-stats` build installs the handler (`install_term_signal_handler`)
   so the harness can measure the shutdown; production builds only do it
@@ -554,6 +554,10 @@ at 600 M instructions per second.
 | C | #3 | `idle`, `menu`, `gamelist-detailed`, `metadata-editor` static phases | allocations per iteration 39 / 96 / 106 / 199 -> 0; display-list instructions per iteration 44.5 k -> 35.7 k, 118.6 k -> 89.8 k, 375.6 k -> 304.5 k, 515.3 k -> 414.8 k | 0.02-0.17 ms per frame, 2,300-12,000 fewer allocations per second at 60 Hz |
 | C | #3 | `gamelist-detailed` list-hold, `metadata-editor` text-entry | allocations per iteration 106 -> 3.2, 344 -> 8.4; display-list instructions 762.5 k -> 525.2 k, 534.3 k -> 385.6 k | up to 0.4 ms per frame |
 | C | #12 | GL variant `idle`, `menu`, `gamelist-detailed` idle phases | full redraws 172 / 50 / 44 per s -> 0 / 0 / 4 (list animation); CPU 57 / 92 / 78 % -> 0.8 / 1.0 / 2.7 % | Raspberry Pi: no GPU frame or swap on static screens; VSync-off swaps paced |
+| WP4 | #5 (MAME names on first use) | `startup` | `Ir` to the first frame 148 M -> 85 M; bytes read 4.68 -> 0.43 MB; heap peak 18.1 -> 16.0 MB | 0.1 s per start without an arcade or Neo Geo system |
+| WP4 | #5 (XML scans) | `large-startup` | `parse_tree` 138 M -> 115 M, XML loading 199 M -> 161 M, first frame 828 M -> 785 M | about 0.07 s |
+| WP4 | settings save | `menu` | 183 k -> 116 k `Ir` per save, about 500 -> 5 allocations | under 1 ms per save |
+| WP4 | SIGTERM | all | clean shutdown with the native backends (status 0 in the harness) | - |
 | E | #6 | `menu` | resource opens 542 -> 96, stats 661 -> 215, texture-load instructions 27.6 M -> 2.7 M | 3-10 ms and 10-60 SD card reads per menu opening |
 | E | #6 | `mister-menus` | opens 317 -> 78 (`option_arrow.svg` 114 -> 2, `busy_*.svg` 13-16 -> at most 7) | same per screen |
 | E | #4 (texture cache) | `menu` idle / `gamelist-grid` idle | cache instructions per iteration 813 -> 182 / 2,123 -> 462; allocations per iteration 98.9 -> 97.0 / 114 -> 109 | 1-3 µs and 2-5 allocations per frame |
