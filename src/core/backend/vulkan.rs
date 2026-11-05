@@ -43,7 +43,8 @@ use super::sdl::{SdlDisplay, screen_rect_to_window};
 use context::{DeviceBox, InstanceBox, SurfaceQuery};
 use painter::{FRAMES_IN_FLIGHT, Painter};
 use swapchain::{
-    SurfaceBox, Swapchain, SwapchainParams, choose_present_mode, choose_surface_format,
+    SurfaceBox, Swapchain, SwapchainParams, changed_surface_format, choose_present_mode,
+    choose_surface_format,
 };
 
 use crate::core::renderer::{
@@ -337,6 +338,30 @@ impl VulkanBackend {
             let _ = self.device.device.device_wait_idle();
         }
         let old = self.swapchain.take();
+        // The surface may offer other formats now (moved to another
+        // display): the render pass and the pipelines are made for one, so
+        // a new choice gets a new painter (textures are uploaded again, as
+        // after a restart).
+        // SAFETY: the surface and the physical device belong to the
+        // instance.
+        let formats = unsafe {
+            self.surface
+                .loader
+                .get_physical_device_surface_formats(self.device.physical, self.surface.surface)
+        }
+        .unwrap_or_default();
+        if let Some(format) = changed_surface_format(self.format, &formats) {
+            info!(
+                "Vulkan swapchain: {:?} ({:?}) instead of {:?}",
+                format.format, format.color_space, self.format.format
+            );
+            self.painter = Painter::new(
+                &self.device,
+                format.format,
+                vk::ImageLayout::PRESENT_SRC_KHR,
+            )?;
+            self.format = format;
+        }
         let (w, h) = self.display.window.vulkan_drawable_size();
         let params = SwapchainParams {
             instance: &self.instance.instance,

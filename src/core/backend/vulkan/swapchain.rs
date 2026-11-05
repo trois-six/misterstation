@@ -9,8 +9,43 @@ use super::context::DeviceBox;
 // ---------------------------------------------------------------------------
 // Pure helpers (unit tested)
 
-/// The swapchain format: 8-bit UNORM (no sRGB encoding, like a GL default
-/// framebuffer, so blending and output match the other backends).
+/// Swapchain formats that store the shaders' values as they are (UNORM,
+/// no sRGB encoding, like a GL default framebuffer), in order of
+/// preference: 8-bit first (the GL backends' visual), then the deeper or
+/// shallower ones a display may offer instead (a GL context on such a
+/// visual quantizes the same way).
+const UNORM_FORMATS: [vk::Format; 8] = [
+    vk::Format::B8G8R8A8_UNORM,
+    vk::Format::R8G8B8A8_UNORM,
+    vk::Format::A8B8G8R8_UNORM_PACK32,
+    vk::Format::A2B10G10R10_UNORM_PACK32,
+    vk::Format::A2R10G10B10_UNORM_PACK32,
+    vk::Format::R16G16B16A16_UNORM,
+    vk::Format::R5G6B5_UNORM_PACK16,
+    vk::Format::B5G6R5_UNORM_PACK16,
+];
+
+/// Whether writes to `format` are sRGB-encoded (and blending decodes
+/// first): colors would come out lighter than on GL.
+pub fn is_srgb_encoded(format: vk::Format) -> bool {
+    matches!(
+        format,
+        vk::Format::R8_SRGB
+            | vk::Format::R8G8_SRGB
+            | vk::Format::R8G8B8_SRGB
+            | vk::Format::B8G8R8_SRGB
+            | vk::Format::R8G8B8A8_SRGB
+            | vk::Format::B8G8R8A8_SRGB
+            | vk::Format::A8B8G8R8_SRGB_PACK32
+    )
+}
+
+/// The swapchain format and color space: UNORM in the sRGB (non-linear)
+/// color space, so the values the shaders write reach the display as they
+/// are, like on a GL default framebuffer, and blending and output match
+/// the other backends. Without one, a format that is not sRGB-encoded in
+/// that color space, then the first offered (with a warning: colors may
+/// differ).
 pub fn choose_surface_format(formats: &[vk::SurfaceFormatKHR]) -> Option<vk::SurfaceFormatKHR> {
     let srgb = vk::ColorSpaceKHR::SRGB_NONLINEAR;
     // A single UNDEFINED entry means "anything goes".
@@ -20,12 +55,7 @@ pub fn choose_surface_format(formats: &[vk::SurfaceFormatKHR]) -> Option<vk::Sur
             color_space: srgb,
         });
     }
-    let preferred = [
-        vk::Format::B8G8R8A8_UNORM,
-        vk::Format::R8G8B8A8_UNORM,
-        vk::Format::A8B8G8R8_UNORM_PACK32,
-    ];
-    for want in preferred {
+    for want in UNORM_FORMATS {
         if let Some(f) = formats
             .iter()
             .find(|f| f.format == want && f.color_space == srgb)
@@ -33,14 +63,28 @@ pub fn choose_surface_format(formats: &[vk::SurfaceFormatKHR]) -> Option<vk::Sur
             return Some(*f);
         }
     }
-    let first = formats.first().copied();
-    if let Some(f) = first {
+    let other = formats
+        .iter()
+        .find(|f| f.color_space == srgb && !is_srgb_encoded(f.format))
+        .or(formats.first())
+        .copied();
+    if let Some(f) = other {
         warn!(
-            "Vulkan: no 8-bit UNORM swapchain format, using {:?}: colors may differ",
-            f.format
+            "Vulkan: no UNORM sRGB swapchain format, using {:?} ({:?}): colors may differ",
+            f.format, f.color_space
         );
     }
-    first
+    other
+}
+
+/// The format to switch to when the surface's formats changed (checked
+/// when the swapchain is recreated): `None` while `current` is still the
+/// choice.
+pub fn changed_surface_format(
+    current: vk::SurfaceFormatKHR,
+    formats: &[vk::SurfaceFormatKHR],
+) -> Option<vk::SurfaceFormatKHR> {
+    choose_surface_format(formats).filter(|f| *f != current)
 }
 
 /// `setSwapInterval`: FIFO (vertical retrace) when `vsync`, otherwise the
@@ -306,6 +350,74 @@ mod tests {
             Some(fmt(vk::Format::A2B10G10R10_UNORM_PACK32))
         );
         assert_eq!(choose_surface_format(&[]), None);
+    }
+
+    #[test]
+    fn surface_format_avoids_srgb_encoding_and_other_color_spaces() {
+        let in_space = |format, color_space| vk::SurfaceFormatKHR {
+            format,
+            color_space,
+        };
+        // a 10-bit UNORM format rather than an sRGB-encoded 8-bit one
+        assert_eq!(
+            choose_surface_format(&[
+                fmt(vk::Format::B8G8R8A8_SRGB),
+                fmt(vk::Format::A2B10G10R10_UNORM_PACK32),
+            ]),
+            Some(fmt(vk::Format::A2B10G10R10_UNORM_PACK32))
+        );
+        // 16-bit visuals, as GL gets on such displays
+        assert_eq!(
+            choose_surface_format(&[
+                fmt(vk::Format::R8G8B8A8_SRGB),
+                fmt(vk::Format::R5G6B5_UNORM_PACK16),
+            ]),
+            Some(fmt(vk::Format::R5G6B5_UNORM_PACK16))
+        );
+        // UNORM in an HDR color space would reinterpret the values
+        let hdr = in_space(
+            vk::Format::B8G8R8A8_UNORM,
+            vk::ColorSpaceKHR::HDR10_ST2084_EXT,
+        );
+        assert_eq!(
+            choose_surface_format(&[hdr, fmt(vk::Format::R8G8B8A8_UNORM)]),
+            Some(fmt(vk::Format::R8G8B8A8_UNORM))
+        );
+        // an unlisted format that is not sRGB-encoded before sRGB ones
+        assert_eq!(
+            choose_surface_format(&[
+                fmt(vk::Format::B8G8R8A8_SRGB),
+                fmt(vk::Format::R16G16B16A16_SFLOAT),
+            ]),
+            Some(fmt(vk::Format::R16G16B16A16_SFLOAT))
+        );
+        // last resort: the first one
+        assert_eq!(
+            choose_surface_format(&[fmt(vk::Format::B8G8R8A8_SRGB), hdr]),
+            Some(fmt(vk::Format::B8G8R8A8_SRGB))
+        );
+        assert!(is_srgb_encoded(vk::Format::A8B8G8R8_SRGB_PACK32));
+        assert!(!is_srgb_encoded(vk::Format::B8G8R8A8_UNORM));
+    }
+
+    #[test]
+    fn a_new_format_is_chosen_only_when_the_choice_changes() {
+        let unorm = fmt(vk::Format::B8G8R8A8_UNORM);
+        let both = [fmt(vk::Format::B8G8R8A8_SRGB), unorm];
+        assert_eq!(changed_surface_format(unorm, &both), None);
+        assert_eq!(changed_surface_format(unorm, &[both[1], both[0]]), None);
+        // the surface dropped the format in use
+        assert_eq!(
+            changed_surface_format(unorm, &[fmt(vk::Format::R8G8B8A8_UNORM)]),
+            Some(fmt(vk::Format::R8G8B8A8_UNORM))
+        );
+        // a better one appeared
+        assert_eq!(
+            changed_surface_format(fmt(vk::Format::R5G6B5_UNORM_PACK16), &both),
+            Some(unorm)
+        );
+        // no format at all: keep the current one
+        assert_eq!(changed_surface_format(unorm, &[]), None);
     }
 
     #[test]
