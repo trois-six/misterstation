@@ -370,13 +370,28 @@ const CHANGED_FLAG_RESET: &str =
 
 /// A written gamelist with its `<game>` / `<folder>` entries sorted: ES
 /// never resets the changed flag, so a later save moves the entries saved
-/// earlier to the end again; MiSTerStation leaves them in place.
+/// earlier to the end again; MiSTerStation leaves them in place. An empty
+/// value written from the metadata (`<k></k>`) is read back without its
+/// empty text, so the entry ES rewrites shows it as written while the one
+/// MiSTerStation keeps shows it as read (`<k />`), as any entry ES keeps.
 fn gamelist_entries_sorted(xml: &str) -> String {
     let mut head = String::new();
     let mut entries: Vec<String> = Vec::new();
     let mut tail = String::new();
     let mut current: Option<String> = None;
     for line in xml.lines() {
+        let empty;
+        let line = match line
+            .strip_prefix("\t\t<")
+            .and_then(|r| r.split_once("></"))
+            .filter(|(name, close)| close.strip_suffix('>') == Some(*name))
+        {
+            Some((name, _)) => {
+                empty = format!("\t\t<{name} />");
+                empty.as_str()
+            }
+            None => line,
+        };
         if let Some(entry) = &mut current {
             *entry += line;
             entry.push('\n');
