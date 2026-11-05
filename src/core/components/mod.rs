@@ -6,6 +6,7 @@ pub mod battery_icon_component;
 pub mod battery_text_component;
 pub mod busy_component;
 pub mod button_component;
+pub mod carousel_component;
 pub mod clock_component;
 pub mod component_grid;
 pub mod component_list;
