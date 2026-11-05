@@ -337,7 +337,18 @@ impl TextureResource {
             // Probably not. Add it to our map. We don't add SVGs because 2
             // svgs might be rasterized at different sizes
             let weak = Rc::downgrade(&tex);
-            TEXTURE_MAP.with(|map| map.borrow_mut().insert(key, weak));
+            TEXTURE_MAP.with(|map| {
+                let mut map = map.borrow_mut();
+                // ES bug fixed: the entries of dropped textures stayed in
+                // the map, one per file ever shown (every game image met
+                // while scrolling). They are dropped when the map is full,
+                // before it grows: at most about twice the textures alive
+                // at once, amortized constant cost.
+                if map.len() == map.capacity() {
+                    map.retain(|_, w| w.strong_count() > 0);
+                }
+                map.insert(key, weak);
+            });
         }
 
         // Add it to the reloadable list
@@ -788,6 +799,41 @@ mod tests {
             map_key_path(&format!("{root}/theme/snes/../../theme/art/x.png")),
             format!("{root}/theme/art/x.png")
         );
+    }
+
+    #[test]
+    fn texture_map_drops_the_entries_of_dropped_textures() {
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let map_len = || TEXTURE_MAP.with(|m| m.borrow().len());
+        let start = map_len();
+        let kept = {
+            let p = dir.path().join("kept.png");
+            write_png(&p, 1, 1);
+            TextureResource::get(p.to_str().unwrap(), false, false, true, true)
+        };
+        for i in 0..200 {
+            let p = dir.path().join(format!("{i}.png"));
+            write_png(&p, 1, 1);
+            drop(TextureResource::get(
+                p.to_str().unwrap(),
+                false,
+                false,
+                true,
+                true,
+            ));
+        }
+        // bounded by the live textures, not by the files met
+        assert!(map_len() < start + 16, "{}", map_len());
+        // the live texture is still found
+        let again = TextureResource::get(
+            dir.path().join("kept.png").to_str().unwrap(),
+            false,
+            false,
+            true,
+            true,
+        );
+        assert!(Rc::ptr_eq(&kept, &again));
     }
 
     #[test]
