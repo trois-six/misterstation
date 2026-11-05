@@ -4,7 +4,7 @@ title: Batocera content installer and theme downloader (features A13, W7)
 description: How MiSTerStation adds Batocera's background download and install queue with its progress card and toasts, and its theme downloader (Batocera's public theme list, previews, install, update and remove into ES's theme folder), with atomic replacement, free-space checks, costs and the differences from Batocera.
 tags: [batocera, porting, content, themes, downloads, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T22:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
