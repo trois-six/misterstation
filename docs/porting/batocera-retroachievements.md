@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -259,7 +259,8 @@ integrator to call, see below).
 * The game screen's statistics are the subtitle's lines; Batocera draws
   labels, values and a progress bar in the header.
 * No network check before the screens (Batocera's `checkNetwork`): a
-  request without network fails with its message.
+  request without network fails with its message. The system view's
+  `cheevos` action checks, as Batocera's does.
 * Results are cached for 5 minutes in the session (Batocera asks every
   time).
 
@@ -270,12 +271,38 @@ the ACCOUNTS group with RETROACHIEVEMENTS SETTINGS, and RETROACHIEVEMENTS
 when the main menu entry is hidden (`menu_stubs::open_game_settings`);
 the game menu's GAME MEDIA has VIEW THIS GAME'S ACHIEVEMENTS
 (`gui_game_options.rs`); `es_main` calls
-`retro_achievements::index_at_startup()` after the systems load. Still
-open (see the [follow-ups](/porting/follow-ups.md)):
+`retro_achievements::index_at_startup()` after the systems load.
 
-* Game menu (`gui_game_options.rs`): with a catalog and a core without
-  the `cheevos` feature, the description "CURRENT CORE IS NOT
-  COMPATIBLE: <core>" and the compatible cores.
-* System view (`system_view.rs`): the `cheevos` theme action opens
-  `gui_retro_achievements::show` when `retro_achievements::is_active()`
-  and `RetroachievementsMenuitem` is off.
+* Game menu (`gui_game_options::cheevos_incompatibility`, Batocera's
+  `GuiGameOptions`): with `es_features.cfg`, when the game's emulator and
+  core (its own choice, else the system's, else the defaults) lack the
+  `cheevos` feature, VIEW THIS GAME'S ACHIEVEMENTS carries the
+  description "\u{F06A}  CURRENT CORE IS NOT COMPATIBLE: <CORE>" (the
+  emulator when the core is empty), then, when some exist, "\u{F05A}
+  COMPATIBLE CORE(S): <...>": the system's emulators having the feature
+  (by name) and, for the others, their cores having it (`emulator/core`,
+  or `core` when both names are equal), upper-cased. The entry still opens
+  the achievements. Without `es_features.cfg` no description (every
+  feature is supported, as Batocera without its features loaded; the
+  entry itself depends on `is_cheevos_supported`'s system list then).
+  Cost: on opening the game menu of a game with a `cheevosId`, the
+  catalog lookups of the game's emulator and core (already loaded by the
+  menu), and of each emulator and core of the system when the core is not
+  compatible.
+* System view (`SystemView::on_action`, Batocera's `onAction`): the
+  `cheevos` action (theme elements' `action` property, mouse clicks)
+  opens the profile (`gui_retro_achievements::open_from_system_view`)
+  when `retro_achievements::is_active()` and `RetroachievementsMenuitem`
+  is off; without a network (no default route, the status overlay's
+  cached check), "YOU ARE NOT CONNECTED TO A NETWORK" instead. The other
+  actions are Batocera's too (`navigationbar` / `back`, `search`,
+  `launch` / `open`, `random`, `prev`, `next`); `netplay` (Batocera's
+  netplay lobby) is unknown here. Nothing calls `on_action` until the
+  theme `action` property and mouse input exist (the game list's
+  `on_action` waits for the same, see the
+  [game list notes](/porting/batocera-gamelist.md)). Cost: none until an
+  action runs.
+
+Tests: `gui_game_options::tests::achievements_of_a_game_whose_core_is_not_compatible`,
+`gui_retro_achievements::tests::system_view_cheevos_action_opens_the_profile`,
+`system_view::tests::batocera_theme_actions`.
