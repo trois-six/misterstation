@@ -124,8 +124,9 @@ fn the_menu_lists_the_players_and_saves_the_assignment() {
     assert!(labels.contains(&"DRAW GUN CROSSHAIR".to_owned()));
     assert!(!labels.contains(&"SINDEN GUN SETTINGS".to_owned()));
     assert_eq!(labels[p1 + 7], "P8'S CONTROLLER");
-    // outside MiSTer mode, no Main_MiSTer section
+    // outside MiSTer mode, no Main_MiSTer section and no Bluetooth entry
     assert!(!labels.contains(&"#0 PAD".to_owned()));
+    assert!(!labels.contains(&"BLUETOOTH DEVICES".to_owned()));
 
     // nothing assigned: player 1 has the first pad, by path
     let (names, selected) = options::<Option<InputConfigInfo>>(&menu, p1);

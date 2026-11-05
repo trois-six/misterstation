@@ -330,37 +330,28 @@ pub fn stop_scraper() {
 /// SYSTEM SETTINGS > NETWORK SETTINGS (Ethernet, Wi-Fi, shares).
 pub fn mister_network() -> Option<MenuAction> {
     #[cfg(any(feature = "mister-system", test))]
-    {
-        Some(super::mister::network::open as MenuAction)
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::network::open);
     }
-    #[cfg(not(any(feature = "mister-system", test)))]
-    {
-        None
-    }
+    None
 }
 
 /// SYSTEM SETTINGS > BLUETOOTH (pairing, devices).
 pub fn mister_bluetooth() -> Option<MenuAction> {
     #[cfg(any(feature = "mister-system", test))]
-    {
-        Some(super::mister::bluetooth::open as MenuAction)
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::bluetooth::open);
     }
-    #[cfg(not(any(feature = "mister-system", test)))]
-    {
-        None
-    }
+    None
 }
 
 /// SYSTEM SETTINGS > CONTROLLERS (Main_MiSTer's mappings, player order).
 pub fn mister_controllers() -> Option<MenuAction> {
     #[cfg(any(feature = "mister-system", test))]
-    {
-        Some(super::mister::controllers::open as MenuAction)
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::controllers::open);
     }
-    #[cfg(not(any(feature = "mister-system", test)))]
-    {
-        None
-    }
+    None
 }
 
 /// SYSTEM SETTINGS > SERVICES (SSH, FTP, Samba...).
