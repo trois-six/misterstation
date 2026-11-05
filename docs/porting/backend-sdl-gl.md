@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T23:00:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -84,7 +84,7 @@ into the display-list renderer.
 | window flags `Windowed` / `FullscreenBorderless` / `SDL_WINDOW_FULLSCREEN` \| `getWindowFlags()` | `window_flags` (`SDL_WINDOW_OPENGL` only for the GL renderer) |
 | `SDL_CreateWindow("EmulationStation", SDL_WINDOWPOS_UNDEFINED_DISPLAY(i), ...)` | same title and position mask (`0x1FFF0000 \| display`) |
 | `createContext()` + GL vendor/renderer/version/extension logs | `GlBackend::new`: `gl_create_context`, `gl_make_current`, `glow::Context::from_loader_function`, same log lines |
-| `setIcon()` (`:/window_icon_256.png`) | `SdlDisplay::set_icon` (embedded PNG decoded with `image`) |
+| `setIcon()` (`:/window_icon_256.png`) | `SdlDisplay::set_icon`: `resource_manager::get_file_data`, `image_io::load_from_memory_rgba32` and `flip_pixels_vert`, as ES (no icon when the file cannot be read) |
 | `setSwapInterval()`: 1, then -1, else warn | `gl::set_swap_interval`, same fallback and message |
 | `Renderer::init` viewport switch | `gl::viewport`, applied once with `to_gl_rect` (`setViewport`) |
 | `Renderer::init` projection (`orthoProjection` + `rotate` + `translate`)[^es-transform] | `gl::projection` (column-major MVP) |
@@ -118,6 +118,7 @@ into the display-list renderer.
 | `SDL_NumJoysticks` | `num_joysticks` |
 | `SDL_JoystickOpen`, `InstanceID`, `GetGUIDString`, `Name`, `NumAxes`, `GetVendor`, `GetProduct` | `open_joystick` → `JoystickInfo` (vendor/product through `SDL_JoystickFromInstanceID`) |
 | `SDL_JoystickClose` | `close_joystick` |
+| `SDL_JoystickGetDeviceInstanceID` (not called by ES: the input manager uses it to leave an open pad alone, an ES bug fixed) | `joystick_instance_id` |
 | `SDL_JoystickGetAxis` | `joystick_axis` |
 | `SDL_GetModState` | `mod_state` (`SDL_Keymod` bits) |
 | `SDL_StartTextInput` / `SDL_StopTextInput` | `set_text_input` |
@@ -273,7 +274,6 @@ costs a GPU frame and a swap every refresh period.
 | `updateTexture` | sub-upload of the changed rectangle, immediately | whole texture re-uploaded once at the next frame that uses it | the display-list `Texture` only records a version, not the dirty rectangle; several glyph additions in a frame cost one upload |
 | Texture deletion | `glDeleteTextures` immediately | deferred to the next frame | `Texture` may be dropped without a current context |
 | Projection | `sinf`/`cosf` of 90°/180°/270° (residues around 1e-8) | exact quarter-turn coefficients | same pixels |
-| Window icon | `ResourceManager` path lookup (user/system resource dirs) | embedded `resources/window_icon_256.png` | the `ResourceManager` lookup is not wired yet (see the [follow-ups](/porting/follow-ups.md)); ES's `flipPixelsVert` is not needed because the `image` decoder returns top-down rows |
 | CEC user events | `SDL_RegisterEvents(2)` for CEC buttons | not mapped | CEC input is outside this backend's event model |
 | Cursor restore order | context, window, `SDL_ShowCursor`, `SDL_Quit` | `SDL_ShowCursor` runs just before the window is destroyed | Rust drop order; no visible effect |
 
@@ -314,7 +314,8 @@ Unit tests (no GPU needed):
   clip-rectangle transform against ES's `pushClipRect` formulas for each
   `ScreenRotate`, `window_to_screen` as its inverse, clockwise rotation,
   keyboard / text / quit / joystick / hat / device event mapping, ignored
-  events and repaint detection, `SDL_Keymod` bit values.
+  events and repaint detection, `SDL_Keymod` bit values, the window icon
+  read through `ResourceManager` (`--features sdl`).
 * `gl.rs`: `convertColor` equivalence, blend factors, viewport against
   `Renderer::init` for each rotation, projection + viewport placing every
   pixel where the clip transform puts it (all rotations), the rotation-0

@@ -4,7 +4,7 @@ title: Batocera window overlays, frame-rate box, frame limit and message box ico
 description: How MiSTerStation adds Batocera's on-screen clock, controller activity bar, network and battery indicator, volume box, frame-rate details, FPS limit and message box icons, event-driven and free when unused, with their costs on the DE10-Nano and the differences from Batocera.
 tags: [batocera, window, overlays, clock, battery, network, volume, framerate, msgbox]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T23:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -100,13 +100,27 @@ screens.
   Colors and alignment come from the theme's `screen` view
   `controllerActivity` element.
 * Hidden under a menu on small screens.
-* Lean: the players are looked up at most once a second while frames run
-  (and at once when an unknown controller sends an input), their battery
-  levels on the minute tick and when the players change; the layout and
-  text caches are rebuilt only when something changed, a frame only picks
-  colors. Batocera reads the players and rebuilds the level texts every
-  frame. Turning a lit item off asks for one frame 150 ms later
-  (`wake_in`), no timer.
+* Lean: the players are looked up when they change: each frame compares
+  `input_manager::players_generation` (changed whenever the players'
+  joysticks are recomputed differently: hotplug, a new assignment) and
+  `gun_manager::gun_count` with what the bar shows, two thread-local
+  reads, and copies the players into an array
+  (`copy_last_known_players`) only then, without allocating. An input of
+  a controller the bar does not show looks them up at once when they
+  changed since the last frame.
+* Battery levels (`ShowControllerBattery`): read when a controller
+  appears, then when the kernel reports a `power_supply` change: the
+  uevent socket of the device battery (see below; one socket shared by
+  both), opened only while a shown controller reports a level (a
+  Bluetooth pad; wired pads have none, so no socket), closed when none
+  does or the option is turned off. As some drivers do not report each
+  level change, the levels are also read on the minute tick seen by
+  frames that run anyway. Without netlink, on the minute tick, which then
+  wakes the loop.
+* The layout and text caches are rebuilt only when something changed, a
+  frame only picks colors. Batocera reads the players and rebuilds the
+  level texts every frame. Turning a lit item off asks for one frame
+  150 ms later (`wake_in`), no timer.
 
 ## Network and battery indicator (P3, P4)
 
@@ -273,7 +287,7 @@ SETTINGS (input feature). Every row applies at once when the menu closes.
 |---|---|---|
 | Any | the flag tested twice per frame (`update`, `render`) | the same two tests, nothing else |
 | Clock | one text rebuild and one wake-up per minute; one text quad per frame | nothing |
-| Controller bar | up to 16 quads per frame; one players lookup per second while frames run (a small `Vec`), battery levels once a minute (one sysfs read per pad) | nothing |
+| Controller bar | up to 16 quads per frame; two thread-local reads per frame (players generation, gun count), a players copy (no allocation) when they change; with a pad reporting a level: the uevent socket (shared with the device battery), per `power_supply` report one wake-up and one sysfs read per pad, the levels also read on the minute tick of running frames | nothing (no socket) |
 | Network and battery | two icons and a text per frame; one netlink socket each (the battery's only with a battery), a `pollfd` each per wait; per change report: one wake-up, one `/proc/net/route` or `power_supply` read; the battery level also read once a minute while frames run; without netlink, both read once a minute (one wake-up) | nothing (no socket) |
 | Volume box | one atomic store per volume change; one descriptor watched (the mixer's events, or inotify on `Volume.dat`'s folder on a MiSTer), per outside change: one wake-up, one `ELEM_READ` or a one-byte `Volume.dat` read; while shown (2.9 s): frames held, ~6 draw calls | an atomic store per change; nothing watched |
 | Frame-rate box | a texture walk and two text caches every 250 ms | nothing (as ES) |
@@ -293,7 +307,8 @@ descriptors (the route socket, the inotify watch) and nothing per frame.
 | Volume polled every 40 ms | reported by `set_volume`, outside changes by the mixer's events or `Volume.dat`'s inotify watch | budget, event-driven |
 | Clock rebuilt every second | once a minute, woken at the minute | budget |
 | Watcher thread: battery and network every 5 s | read when netlink reports a change (once a minute without netlink) | budget, no thread |
-| Players and texts read per frame | layout cached, players once a second | no per-frame allocation |
+| Players and texts read per frame | layout cached, players looked up when their generation changes | no per-frame allocation |
+| Pad battery levels read per frame | read on `power_supply` uevents (and the minute tick of running frames) | budget, event-driven |
 | Icon quad bottom at `sz.y` | at `top + sz.y` | Batocera bug fixed (an icon shorter than the bar was squashed) |
 | Gun items lit per gun | all gun items lit by any gun button | the guns' buttons reach the window as mouse inputs |
 | Translated YES / OK in the automatic icon | English strings | the port has no translations yet |
@@ -302,13 +317,7 @@ descriptors (the route socket, the inotify watch) and nothing per frame.
 
 ## Deferred
 
-* The controllers' battery levels (`ShowControllerBattery`) are still
-  read on the minute tick seen by running frames; the gamepads' batteries
-  are `power_supply` devices too, so the battery uevent socket could
-  report them (it is opened only with a device battery today).
-* `input_manager::last_known_players_device_indexes` and
-  `gun_manager::guns` return clones; non-allocating accessors would let the
-  bar follow the players every frame like Batocera.
+* Nothing for the overlays of this page.
 
 ## Verification
 
@@ -320,7 +329,10 @@ descriptors (the route socket, the inotify watch) and nothing per frame.
   settings, the indicators following their change reports (fake `eventfd`
   sources: a report read at the next frame, a failed one falling back to
   the minute tick, the battery's closed when it is gone, everything
-  closed with the options), the UI SETTINGS and OTHER SETTINGS rows.
+  closed with the options), the controller bar following the players'
+  generation and its battery levels following the `power_supply` reports
+  (opened only with a level shown, closed without one or with the
+  option off), the UI SETTINGS and OTHER SETTINGS rows.
 * `system_status`: the netlink messages that change the indicators
   (default routes, addresses, links but not wireless extension events,
   `power_supply` uevents), the sockets opening without events.

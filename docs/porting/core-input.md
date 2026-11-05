@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T23:00:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -156,7 +156,7 @@ job (see the open follow-ups).
 | `KeyDown` | backspace types `"\b"` when text input is active (also on repeats); repeats stop there; F4 pushes `Quit`; otherwise key input, value 1 | `true` for an input, `false` for repeat / F4 |
 | `KeyUp` | key input, value 0 | `true` |
 | `TextInput` | `window::text_input` | `false` |
-| `JoyDeviceAdded` | open by device index, new config, load it, zeroed axis values | `true` |
+| `JoyDeviceAdded` | open by device index, new config, load it, zeroed axis values; nothing when that device is open already (see ES bugs fixed) | `true` |
 | `JoyDeviceRemoved` | drop axis values and config, close by instance id | `false` |
 | `Quit` | nothing | `false` |
 
@@ -212,6 +212,7 @@ Marked `// ES bug fixed:` in the code.
 | `GuiInputConfig::mSkipAxis` | left uninitialized (undefined behavior) | starts `false` |
 | unknown device ids | `std::map::operator[]` inserts null entries; null configs reach GUIs; unknown joysticks crash | `-1` counts (`SDL_JoystickNumAxes(NULL)`), `None` config, events of unknown joysticks or axes are ignored |
 | `SDL_JoystickOpen` failure | `assert(joy)`: a release build dereferences null | the add is skipped |
+| `parseEvent`, `SDL_JOYDEVICEADDED` (`InputManager.cpp`[^es-inputmanager]) | every joystick present at startup also sends a "device added" event (SDL queues one per joystick it finds when the subsystem starts, see [the native backend notes](/porting/backend-native.md)[^backend-native]), and ES opens it a second time: `SDL_JoystickOpen` takes a second reference that removal never releases (`removeJoystickByJoystickID` closes once), so an unplugged startup pad stays open until the next game launch (with the native backend, its joystick record and a `poll` slot), and the second open replaces the configuration with a fresh one and zeroes the previous axis values (a held axis is reported again) | `EventSource::joystick_instance_id` (`SDL_JoystickGetDeviceInstanceID`) tells whether that device is open already; then the event changes nothing (no reopen, no configuration lookup, no players recomputation, no gun scan) and still returns `true` like ES |
 | `parseEvent`, `SDL_JOYAXISMOTION` (`InputManager.cpp:219-237`[^es-inputmanager]) | an axis going from beyond +23000 straight to beyond -23000 (or the reverse) between two events never crosses the dead zone boundary, so no input is reported: the new direction is lost and the old one stays pressed for the GUIs (Batocera has the same test, on the value minus the resting value[^batocera-inputmanager]) | the release of the old direction (value 0) then the press of the new one are reported, in that order, as if the axis had gone through the dead zone; the test is on the value minus the resting value, as before, with no allocation |
 
 ## Quirks preserved
@@ -219,13 +220,6 @@ Marked `// ES bug fixed:` in the code.
 * `isMappedTo` ignores the device; only `getMappedTo` compares it.
 * Releasing F4 is a keyboard input (only the press is turned into quit).
 * A backspace repeat types `"\b"` even though repeats are no input.
-* Joysticks present at startup are opened twice (once by `init`, once by
-  their `JoyDeviceAdded` event, see [the native backend notes](/porting/backend-native.md)[^backend-native]):
-  the second open replaces the config with a fresh one and resets the
-  previous axis values, so a held axis is reported again. Removal closes
-  the joystick once (with the native backend the extra reference keeps
-  the closed pad's device open until the next game launch: one file
-  descriptor per pad present at startup, left as in ES).
 * `getButtonCountByDevice(DEVICE_CEC)` is always 0, even with libCEC:
   ES tests `HAVE_CECLIB`, which is never defined (nothing calls it).
 * `loadFromXML` does not read `vendorId` / `productId`.
@@ -335,13 +329,26 @@ group H); the lookups give the same configurations in the same order.
   before: hundreds per second while a stick or trigger moves). The values
   are the same: a GUID's axes are always added from 0, so the axes not
   seen yet are those past the end of its list.
-* Left as they are (other files, for their owners): the evdev source
-  allocates a `String` per typed character (`Event::TextInput`, only
-  while text input is on); `gun_manager::rescan` lists `/sys/class/input`
-  for every "device added" event, including the duplicate event of each
-  pad present at start-up (`gun_manager::init` has just scanned);
-  `window_input` reads the `FirstJoystickOnly` setting per joystick
-  input (group D's settings lookup).
+* **The duplicate "device added" event of a startup pad** does nothing
+  (see ES bugs fixed): before, it opened the pad again, looked its
+  configuration up again, recomputed the players and ran
+  `gun_manager::rescan` (a listing of `/sys/class/input` and one udev
+  database read per event node) right after `gun_manager::init` had
+  scanned. Saved per pad present at start-up and after each game: one
+  open, one configuration lookup, one players computation, one gun scan
+  (about 0.2-1 ms on the DE10-Nano, estimated).
+* **Typed text without allocation**: `Event::TextInput` carries an
+  `InputText` (31 bytes of UTF-8 inline, SDL's
+  `SDL_TEXTINPUTEVENT_TEXT_SIZE`); the evdev and desktop sources
+  allocated a `String` per typed character (SDL's own source still gets
+  one from the `sdl2` crate).
+* **Players for the controller activity bar**: `copy_last_known_players`
+  copies the players' joysticks into the caller's array (no `Vec`
+  clone), and `players_generation` changes whenever they change, so the
+  bar follows them with one thread-local read per frame instead of a
+  copied list once a second ([overlay notes](/porting/batocera-overlays.md)).
+* Left as it is: `window_input` reads the `FirstJoystickOnly` setting
+  per joystick input (group D's settings lookup).
 
 ## Verification
 
@@ -352,7 +359,8 @@ group H); the lookups give the same configurations in the same order.
   fake `EventSource` and a recording GUI on the window stack: init and
   device queries, GUID-then-name lookup, axis dead-zone transitions, hats,
   buttons, keys and repeats, backspace and text input state, F4 quit,
-  device add / remove including the startup double open, the default
+  device add / remove including the startup pad's duplicate "device
+  added" event (opened once, no gun scan), the default
   keyboard config written byte for byte, merging into an ES-written
   `es_input.cfg` (keyboard + Xbox 360 pad) byte for byte, and `onfinish`
   commands run through the shell, and CEC events pushed from another

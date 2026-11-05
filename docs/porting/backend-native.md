@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T23:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -95,6 +95,8 @@ meaning.
 |---|---|
 | `src/core/backend/keycodes.rs` | `SDLK_*` and `SDL_SCANCODE_*` values, the default (US) keymap, `SDL_GetKeyName`, the evdev `KEY_*` to scancode table, the keyboard and modifier state of `SDL_SendKeyboardKey`, US-layout text for `SDL_TEXTINPUT` |
 | `src/core/backend/evdev.rs` | `EvdevEventSource`: keyboards and joysticks read from `/dev/input/event*`, hotplug, SDL event queue |
+| `src/core/backend/evdev_kbd.rs` | The text of `SDL_TEXTINPUT` from the console's keymap: SDL's `SDL_EVDEV_kbd_keycode` (`SDL_evdev_kbd.c`) |
+| `src/core/backend/evdev_kbd/tests.rs` | Characterization tests on a fake French console keymap |
 | `src/core/backend/evdev/sdl_tables.rs` | SDL's `arrControllers` table (`GuessControllerName` / `GuessControllerType`) and the `SDL_ShouldIgnoreJoystick` block lists, generated from SDL 2.26.5 |
 | `src/core/backend/evdev/tests.rs` | Characterization tests for the evdev source |
 | `src/core/backend/fbdev.rs` | `/dev/fb0` display: `Blitter` (pixel conversion, dirty rectangle, ES placement and rotation), console graphics mode, platform creation |
@@ -109,10 +111,12 @@ sources and must not be edited by hand. Each value is SDL's own.
 |---|---|
 | `SDL_PollEvent` / `SDL_WaitEventTimeout` | `EventSource::poll_event` / `wait_event_timeout` (`poll(2)` on all device descriptors and the inotify descriptor) |
 | `SDL_NumJoysticks`, `SDL_JoystickOpen`, `SDL_JoystickClose` | `num_joysticks`, `open_joystick(device_index)`, `close_joystick(instance_id)` |
+| `SDL_JoystickGetDeviceInstanceID` | `joystick_instance_id(device_index)` |
 | `SDL_JoystickName`, `SDL_JoystickGetGUIDString`, `SDL_JoystickNum*`, `SDL_JoystickGetVendor/Product` | fields of `JoystickInfo` |
 | `SDL_JoystickGetAxis` | `joystick_axis` |
 | `SDL_GetModState` | `mod_state` (full `KMOD_*` set in `keycodes::kmod`) |
 | `SDL_StartTextInput` / `SDL_StopTextInput` | `set_text_input` |
+| `SDL_TextInputEvent::text` (32 bytes with the NUL) | `InputText` (31 bytes of UTF-8 inline: no allocation per typed character) |
 | `SDL_GetKeyName` | `keycodes::get_key_name` |
 | `SDL_CreateJoystickName`, `SDL_CreateJoystickGUID`, `SDL_crc16`, `SDL_GUIDToString` | `evdev::create_joystick_name`, `create_joystick_guid`, `crc16`, `guid_to_string` |
 | `SDL_EVDEV_GuessDeviceClass` | `evdev::guess_device_class` |
@@ -147,7 +151,40 @@ What SDL 2.26.5 does on the console (KMSDRM), where RetroPie's ES runs:
 ### Text input
 
 SDL's evdev text comes from the kernel console keymap, read through the
-tty.[^sdl-evdev-kbd] This port uses the kernel's default US map instead:
+tty (`/dev/tty`), and so does this port's (`evdev_kbd`, a port of
+`SDL_EVDEV_kbd_keycode`)[^sdl-evdev-kbd]: a German or French console
+layout types German or French text, with AltGr, dead keys (composed
+through the console's accent table), Caps Lock on letters only, Num Lock
+for the keypad and the Alt / AltGr numeric entry. Every key event goes
+through it, text input on or off (the modifiers are keys of the keymap);
+`SDL_SendKeyboardText`'s filter then drops text starting with a control
+character, and nothing is sent while text input is off. Key codes stay
+the default keymap's (see the keyboard section above).
+
+- **Lazy.** The console is opened at the first key event (one `open`,
+  three `ioctl`s: the kernel's modifier state, LED state and keyboard
+  mode). A table is read the first time a modifier combination needs it:
+  one `KDGKBENT` probe, then 256 for a table that exists (512 bytes kept;
+  about half a millisecond on the DE10-Nano, estimated). Typing with and
+  without Shift reads two tables. SDL reads all of them (up to 256) when
+  the keyboard starts. The accent table (`KDGKBDIACR`) is read at the
+  first dead key.
+- **Not a console** (`KDGKBMODE` fails: no controlling terminal, a
+  pseudo-terminal, `/dev/tty` missing): SDL falls back to its built-in
+  copy of the kernel's default US tables; this port to the equivalent
+  US map described below. Under a desktop session SDL uses the window
+  system's text instead (the SDL backend, and the desktop window's own
+  text input).
+- **Differences from SDL**: the console's keyboard mode is left as it
+  is (SDL switches it to `K_UNICODE` to read the tables, then mutes it
+  with `K_OFF` until it quits; outside the Unicode mode, the kernel's
+  default, the kernel reports the Unicode keys of a keymap as holes,
+  which type nothing), and the keyboard LEDs are not set (`KDSETLED`):
+  the console, not muted, follows Caps Lock and Num Lock itself. Out of
+  range table values (an index past SDL's arrays) are ignored where SDL
+  reads past them.
+
+Without a console, the kernel's default US map:
 
 - Letters follow Shift XOR Caps Lock, like `KT_LETTER`.
 - Digits and punctuation use the shifted symbol when Shift is held.
@@ -177,10 +214,16 @@ driver.[^es-inputmanager] This port reproduces that driver.
   when the source is recreated, like SDL's static counter across ES's
   `SDL_QuitSubSystem` before a game launch.[^sdl-joystick]
 - **Added events.** A `JoyDeviceAdded { device_index }` is queued for
-  every joystick found, including those present at startup. ES therefore
-  opens each pad twice: once in `init`, once on the event. Opening is
-  reference counted like `SDL_JoystickOpen`, so the second open returns
-  the same instance.[^es-inputmanager]
+  every joystick found, including those present at startup, so ES opened
+  each startup pad twice: once in `init`, once on the event, and closed
+  it once on removal. Opening is reference counted like
+  `SDL_JoystickOpen`, so the second open returns the same instance, and
+  the extra reference kept the unplugged pad's record until the next
+  game launch.[^es-inputmanager] The input manager now asks
+  `joystick_instance_id` (`SDL_JoystickGetDeviceInstanceID`) first and
+  leaves an open pad alone (an ES bug fixed, see
+  [the input notes](/porting/core-input.md)); the SDL backend answers
+  with SDL's call, the desktop window through its evdev source.
 - **Classification.** SDL's `JSIOCGNAME` probe fails on event nodes, so
   SDL takes the `EVIOCGID` path. That path filters devices with
   `SDL_EVDEV_GuessDeviceClass(...) & JOYSTICK`.[^sdl-sysjoystick][^sdl-evdev-caps]
@@ -602,7 +645,12 @@ same `Blitter`.
 
 - `cargo test`: 42 backend unit tests (41 without the `desktop` feature).
   - Keycode samples against SDL's tables and `SDL_GetKeyName` strings.
-  - Modifier and repeat logic, US text.
+  - Modifier and repeat logic, US text; console keymap text (letters,
+    Unicode keys, Shift, AltGr, Caps Lock, dead keys and the accent
+    table, Num Lock, Ctrl, a missing table, lazy table reads) on a fake
+    French console, and its use by the evdev source.
+  - `InputText`: inline, cut at a character boundary.
+  - `joystick_instance_id` of the device indexes.
   - Device classes, names and GUIDs. The Xbox 360 GUID
     `030003f05e0400008e02000014010000` matches the CRC form SDL 2.26
     produces.
