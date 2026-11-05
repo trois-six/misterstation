@@ -228,10 +228,13 @@ impl Texture {
         self.pixels.borrow()
     }
 
-    /// Bytes of texel storage held by this texture.
+    /// Bytes of texel storage held by this texture, the mip levels built
+    /// by the software renderer included (they live as long as the
+    /// texture, until its next update).
     pub fn mem_usage(&self) -> usize {
         let bpp = if self.kind == TextureType::Rgba { 4 } else { 1 };
-        self.width as usize * self.height as usize * bpp
+        let mips: usize = self.mips.borrow().iter().map(|m| m.pixels.len() * 4).sum();
+        self.width as usize * self.height as usize * bpp + mips
     }
 
     /// Total texel storage of all live textures.
@@ -261,7 +264,7 @@ impl Texture {
             }
         }
         self.version.set(self.version.get().wrapping_add(1));
-        self.mips.borrow_mut().clear();
+        self.clear_mips();
     }
 
     /// A texture of `0xAARRGGBB` texels (baked effects, captured frames).
@@ -330,11 +333,21 @@ impl Texture {
 
     /// Smallest mip level still at least as large as the on-screen footprint
     /// (`texels_per_pixel` > 2), or `None` to sample the base level.
+    ///
+    /// The level is `floor(log2(texels_per_pixel))`, taken exactly from the
+    /// float's exponent: `log2().floor()` rounds up to the next level for
+    /// footprints a few ulps below a power of two from 8 up, and differently
+    /// for `x` and `x * 2^k`, which `OptimizeVRAM` relies on (a texture
+    /// reduced by `k` box steps, its footprint divided by `2^k` exactly,
+    /// must pick level `l - k` of its own chain, the same texels as level
+    /// `l` of the full chain; see `texture_data::reduce`).
     pub fn mip_for(&self, texels_per_pixel: f32) -> Option<Rc<MipLevel>> {
-        if !self.linear || self.kind != TextureType::Rgba || texels_per_pixel < 2.0 {
+        // also NaN (a degenerate quad): the base level
+        let minified = texels_per_pixel >= 2.0;
+        if !self.linear || self.kind != TextureType::Rgba || !minified {
             return None;
         }
-        let wanted = (texels_per_pixel.log2().floor() as usize).min(12);
+        let wanted = (mip_exponent(texels_per_pixel) as usize).min(12);
         let mut mips = self.mips.borrow_mut();
         while mips.len() < wanted {
             let next = {
@@ -356,10 +369,29 @@ impl Texture {
                     pixels: downsample(src, sw, sh, w, h),
                 }
             };
+            TEXTURE_BYTES.fetch_add(next.pixels.len() * 4, Ordering::Relaxed);
             mips.push(Rc::new(next));
         }
-        mips.last().cloned()
+        // Bug fixed (MiSTerStation's own renderer): the deepest level built
+        // so far was returned, so an image drawn small once was then drawn
+        // blurred at larger sizes. The wanted level is returned, the
+        // smallest one when the chain ends before it.
+        mips.get(wanted - 1).or(mips.last()).cloned()
     }
+
+    /// Drops the mip levels (the texels changed), uncounting them.
+    fn clear_mips(&self) {
+        let mut mips = self.mips.borrow_mut();
+        let bytes: usize = mips.iter().map(|m| m.pixels.len() * 4).sum();
+        TEXTURE_BYTES.fetch_sub(bytes, Ordering::Relaxed);
+        mips.clear();
+    }
+}
+
+/// `floor(log2(x))` of a finite `x >= 1`, from its exponent bits (128 for
+/// infinity).
+fn mip_exponent(x: f32) -> u32 {
+    ((x.to_bits() >> 23) & 0xFF).saturating_sub(127)
 }
 
 fn rgba_into(data: &[u8], out: &mut [u32]) {
@@ -1222,6 +1254,74 @@ mod tests {
         assert_eq!(swap_buffers(), Swap::Synced);
         drop(deinit());
         seen.get()
+    }
+
+    fn gradient(w: u32, h: u32) -> TextureRef {
+        let data: Vec<u8> = (0..w * h)
+            .flat_map(|i| {
+                let (x, y) = (i % w, i / w);
+                [
+                    (x * 7) as u8,
+                    (y * 5) as u8,
+                    (x ^ y) as u8,
+                    (128 + x % 128) as u8,
+                ]
+            })
+            .collect();
+        Texture::new(TextureType::Rgba, true, false, w, h, Some(&data))
+    }
+
+    #[test]
+    fn mip_level_is_the_exact_floor_of_log2() {
+        let tex = gradient(512, 512);
+        let width = |f: f32| tex.mip_for(f).map(|m| m.width);
+        assert_eq!(width(1.999_999_9), None);
+        assert_eq!(width(2.0), Some(256));
+        assert_eq!(width(f32::from_bits(4.0f32.to_bits() - 1)), Some(256));
+        assert_eq!(width(4.0), Some(128));
+        // log2() rounds these up to 3.0 and 4.0
+        let below_8 = f32::from_bits(8.0f32.to_bits() - 1);
+        assert_eq!(below_8.log2().floor(), 3.0);
+        assert_eq!(width(below_8), Some(128));
+        let below_16 = f32::from_bits(16.0f32.to_bits() - 1);
+        assert_eq!(width(below_16), Some(64));
+        assert_eq!(width(16.0), Some(32));
+        // the chain ends at 1x1; NaN and infinity
+        assert_eq!(width(1.0e9), Some(1));
+        assert_eq!(width(f32::INFINITY), Some(1));
+        assert_eq!(width(f32::NAN), None);
+        assert_eq!(mip_exponent(2.0), 1);
+        assert_eq!(mip_exponent(3.999), 1);
+        assert_eq!(mip_exponent(4096.0), 12);
+    }
+
+    #[test]
+    fn mip_level_does_not_depend_on_the_levels_built_before() {
+        let tex = gradient(64, 32);
+        assert_eq!(tex.mip_for(16.0).map(|m| m.width), Some(4));
+        // a larger draw afterwards samples its own level, not the deepest
+        assert_eq!(tex.mip_for(2.5).map(|m| m.width), Some(32));
+        assert_eq!(tex.mip_for(4.0).map(|m| m.width), Some(16));
+        assert!(tex.mip_for(1.5).is_none());
+    }
+
+    #[test]
+    fn mip_levels_are_counted_until_the_texture_changes() {
+        let tex = gradient(64, 32);
+        assert_eq!(tex.mem_usage(), 64 * 32 * 4);
+        tex.mip_for(4.0);
+        assert_eq!(tex.mem_usage(), (64 * 32 + 32 * 16 + 16 * 8) * 4);
+        tex.mip_for(2.0);
+        assert_eq!(tex.mem_usage(), (64 * 32 + 32 * 16 + 16 * 8) * 4);
+        tex.update(0, 0, 1, 1, &[1, 2, 3, 4]);
+        assert_eq!(tex.mem_usage(), 64 * 32 * 4);
+        // alpha textures and nearest sampling never build levels
+        let alpha = Texture::from_alpha(16, 16, vec![0; 256], true);
+        assert!(alpha.mip_for(4.0).is_none());
+        assert_eq!(alpha.mem_usage(), 256);
+        let nearest = Texture::new(TextureType::Rgba, false, false, 16, 16, None);
+        assert!(nearest.mip_for(4.0).is_none());
+        assert_eq!(nearest.mem_usage(), 16 * 16 * 4);
     }
 
     #[test]
