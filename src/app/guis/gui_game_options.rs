@@ -231,6 +231,60 @@ pub fn find_similar_games(name: &str) -> Vec<FileDataRef> {
     files
 }
 
+/// Batocera's description of VIEW THIS GAME'S ACHIEVEMENTS when the
+/// game's emulator and core lack the `cheevos` feature of `es_features.cfg`
+/// (`FileData::isFeatureSupported`): the core (else the emulator) named,
+/// then the system's emulators and cores that have it
+/// (`getCompatibleCoreNames`). `None` when supported, and without
+/// `es_features.cfg` (every feature then, as Batocera without its features
+/// loaded).
+pub fn cheevos_incompatibility(game: &FileDataRef) -> Option<String> {
+    use crate::app::custom_features::{self, Flags};
+    let catalog = custom_features::get()?;
+    let system = game.get_source_file_data().get_system();
+    let (emulator, core) = (game.get_emulator(true), game.get_core(true));
+    if catalog.is_feature_supported(system.get_name(), &emulator, &core, Flags::CHEEVOS) {
+        return None;
+    }
+    let mut compatible: Vec<String> = Vec::new();
+    for emul in system.get_emulators() {
+        let has = |core: &str| {
+            let (emul_flags, core_flags) = catalog.flags_for(system.get_name(), &emul.name, core);
+            if core.is_empty() {
+                emul_flags
+            } else {
+                core_flags
+            }
+            .contains(Flags::CHEEVOS)
+        };
+        if has("") {
+            compatible.push(emul.name.clone());
+            continue;
+        }
+        for c in emul.cores.iter().filter(|c| has(&c.name)) {
+            compatible.push(if emul.name == c.name {
+                c.name.clone()
+            } else {
+                format!("{}/{}", emul.name, c.name)
+            });
+        }
+    }
+    let current = if core.is_empty() { emulator } else { core };
+    let mut msg = format!(
+        "\u{F06A}  {}: {}",
+        tr("CURRENT CORE IS NOT COMPATIBLE"),
+        string_util::to_upper(&current)
+    );
+    if !compatible.is_empty() {
+        msg.push_str(&format!(
+            "\r\n\u{F05A}  {}: {}",
+            tr("COMPATIBLE CORE(S)"),
+            string_util::to_upper(&compatible.join(", "))
+        ));
+    }
+    Some(msg)
+}
+
 /// Opens the list of the games similar to `game`; picking one shows it
 /// in its system's game list.
 fn open_similar_games(game: &FileDataRef) {
@@ -454,16 +508,27 @@ impl GuiGameOptions {
                     }),
                 );
             }
-            // Batocera (H4): the game's achievements
+            // Batocera (H4): the game's achievements, with why they will
+            // not unlock when the game's core lacks the `cheevos` feature
             if cheevos {
                 let (s, g) = (state.clone(), game.clone());
-                entry(
-                    tr("VIEW THIS GAME'S ACHIEVEMENTS"),
-                    Rc::new(move || {
-                        super::gui_game_achievements::show_for_game(&g);
-                        s.close();
-                    }),
-                );
+                let func: Rc<dyn Fn()> = Rc::new(move || {
+                    super::gui_game_achievements::show_for_game(&g);
+                    s.close();
+                });
+                match cheevos_incompatibility(game) {
+                    None => entry(tr("VIEW THIS GAME'S ACHIEVEMENTS"), func),
+                    Some(msg) => menu.borrow_mut().add_with_description(
+                        tr("VIEW THIS GAME'S ACHIEVEMENTS"),
+                        &msg,
+                        None,
+                        Some(func),
+                        false,
+                        true,
+                        "",
+                        true,
+                    ),
+                }
             }
         }
 
@@ -1104,6 +1169,70 @@ pub(crate) mod tests {
                 "view remove Contra true true"
             ]
         );
+    }
+
+    #[test]
+    fn achievements_of_a_game_whose_core_is_not_compatible() {
+        use crate::app::custom_features;
+        use crate::app::guis::gui_settings::test_util::Env;
+        use crate::app::guis::gui_system_options::tests::{load, unload};
+        use crate::core::system_conf;
+
+        let env = Env::new();
+        let (snes, nes) = load(&env, false);
+        let game = snes.get_root_folder().get_children()[0].clone();
+        game.metadata.borrow_mut().set("cheevosId", "1");
+        // without es_features.cfg: every core is compatible
+        assert_eq!(cheevos_incompatibility(&game), None);
+
+        let es = format!("{}/.emulationstation", env.home.path().to_str().unwrap());
+        std::fs::write(
+            format!("{es}/es_features.cfg"),
+            "<features><emulator name=\"libretro\"><cores>\
+             <core name=\"snes9x\" features=\"cheevos\"/></cores></emulator>\
+             <emulator name=\"mister\" features=\"cheevos\"/></features>",
+        )
+        .unwrap();
+        custom_features::invalidate();
+        // the default core (snes9x) has the feature
+        assert_eq!(cheevos_incompatibility(&game), None);
+        let row = |gui: &Rc<RefCell<GuiGameOptions>>| {
+            let menu = gui.borrow().menu().clone();
+            let i = labels(gui)
+                .iter()
+                .position(|l| l == "VIEW THIS GAME'S ACHIEVEMENTS")
+                .unwrap();
+            entry_description(&first_element(&menu, i))
+        };
+        assert_eq!(row(&open(&game)), "");
+
+        // another core: why, and the cores that unlock them
+        system_conf::set("snes.core", "bsnes_hd");
+        let msg = "\u{F06A}  CURRENT CORE IS NOT COMPATIBLE: BSNES_HD\r\n\
+                   \u{F05A}  COMPATIBLE CORE(S): LIBRETRO/SNES9X, MISTER";
+        assert_eq!(cheevos_incompatibility(&game).as_deref(), Some(msg));
+        assert_eq!(row(&open(&game)), msg);
+        // the game's own core
+        system_conf::set("snes.core", "");
+        system_conf::set(
+            &format!("{}.core", game.get_configuration_name()),
+            "bsnes_hd",
+        );
+        assert_eq!(cheevos_incompatibility(&game).as_deref(), Some(msg));
+
+        // no compatible core at all: the current one only
+        std::fs::write(
+            format!("{es}/es_features.cfg"),
+            "<features><emulator name=\"libretro\"/></features>",
+        )
+        .unwrap();
+        custom_features::invalidate();
+        assert_eq!(
+            cheevos_incompatibility(&game).as_deref(),
+            Some("\u{F06A}  CURRENT CORE IS NOT COMPATIBLE: BSNES_HD")
+        );
+        drop(nes);
+        unload();
     }
 
     #[test]
