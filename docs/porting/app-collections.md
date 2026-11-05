@@ -423,7 +423,7 @@ in fakes) to:
 | Function | Needs |
 |---|---|
 | `top_level_genres()` | `app::genres` (D6): the top-level genres (id, English name, localized name) |
-| `game_has_genre(game, id)` | `app::genres`: Batocera's `genreExists(&metadata, id)` (a genre id of the game, or the parent of one) |
+| `game_has_genre(game, id)` | `app::genres`: Batocera's `genreExists(&metadata, id)` (a genre id of the game, or the parent of one), on `genre_filter_ids` (the ids derived from the genre text without writing them, as the genre filter does) |
 | `is_vertical_arcade_game`, `is_lightgun_game`, `is_wheel_game`, `is_trackball_game`, `is_spinner_game` | `core::mame_names` (D33, D34) or `FileData::is_*_game` |
 | `is_cheevos_supported(system)` | `SystemData::isCheevosSupported` (H6) |
 | `arcade_systems()` | `app::platform_id` (D32): `(board id, short name, long name)` |

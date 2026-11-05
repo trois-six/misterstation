@@ -254,6 +254,16 @@ pub fn convert_genre_to_genre_ids(metadata: &mut MetaDataList) {
     get().convert_genre_to_genre_ids(metadata);
 }
 
+/// The genre filter keys of a game, as ids (see
+/// [`Genres::genre_filter_ids`]). A game without any genre answers at
+/// once, without loading the genres.
+pub fn genre_filter_ids(metadata: &MetaDataList) -> Vec<i32> {
+    if metadata.get(GENRE_IDS_KEY).is_empty() && metadata.get(GENRE_KEY).is_empty() {
+        return Vec::new();
+    }
+    get().genre_filter_ids(metadata)
+}
+
 /// The parent genre of `genre` (a genre of [`get`]).
 pub fn parent_of(genre: &GameGenre) -> Option<&'static GameGenre> {
     get().parent_of(genre)
@@ -431,6 +441,45 @@ impl Genres {
         ret
     }
 
+    /// The ids of the game's genres: its `genres` ids, else the ids of its
+    /// free-text `genre` (what Batocera's gamelist loading stores with
+    /// `convertGenreToGenreIds`, computed here without writing the
+    /// metadata, so gamelists and the game's changed flag are untouched).
+    pub fn game_genre_ids(&self, metadata: &MetaDataList) -> Vec<i32> {
+        let ids = metadata.get(GENRE_IDS_KEY);
+        if !ids.is_empty() {
+            return ids
+                .split(',')
+                .filter(|s| !s.is_empty())
+                .map(to_integer)
+                .collect();
+        }
+        let genre = metadata.get(GENRE_KEY);
+        if genre.is_empty() {
+            return Vec::new();
+        }
+        self.genre_ids_of_text(&to_upper(genre))
+            .into_iter()
+            .collect()
+    }
+
+    /// Batocera's `getGenreFiltersNames(game)` on [`Self::game_genre_ids`]:
+    /// the known genres of the game, each sub-genre preceded by its parent
+    /// (the keys of the genre filter). Empty for a game whose genre names
+    /// no genre of the table.
+    pub fn genre_filter_ids(&self, metadata: &MetaDataList) -> Vec<i32> {
+        let mut ret = Vec::new();
+        for id in self.game_genre_ids(metadata) {
+            if let Some(g) = self.by_id(id) {
+                if let Some(parent) = self.parent_of(g) {
+                    ret.push(parent.id);
+                }
+                ret.push(g.id);
+            }
+        }
+        ret
+    }
+
     /// `genreStringFromIds(ids, localized)`: the genres of `ids`, a
     /// sub-genre as `Parent / Child`, joined with `", "`; unknown ids are
     /// skipped.
@@ -505,12 +554,25 @@ impl Genres {
             return;
         }
 
+        let ids = self.genre_ids_of_text(&genre);
+        if ids.is_empty() {
+            log::debug!("UNKNOWN GENRE : {genre}");
+            return;
+        }
+
+        let list: Vec<String> = ids.iter().map(i32::to_string).collect();
+        metadata.set(GENRE_IDS_KEY, list.join(","));
+    }
+
+    /// The ids `convertGenreToGenreIds` finds in an upper-cased genre text
+    /// (see [`Self::convert_genre_to_genre_ids`]), ascending.
+    fn genre_ids_of_text(&self, genre: &str) -> BTreeSet<i32> {
         let mut ids: BTreeSet<i32> = BTreeSet::new();
 
-        if let Some(&id) = self.all_names.get(&genre) {
+        if let Some(&id) = self.all_names.get(genre) {
             ids.insert(id);
         } else if genre.contains([',', '/']) {
-            for subgenre in split_any(&genre, ',') {
+            for subgenre in split_any(genre, ',') {
                 if let Some(&id) = self.all_names.get(trim(subgenre)) {
                     ids.insert(id);
                     continue;
@@ -526,13 +588,7 @@ impl Genres {
             }
         }
 
-        if ids.is_empty() {
-            log::debug!("UNKNOWN GENRE : {genre}");
-            return;
-        }
-
-        let list: Vec<String> = ids.iter().map(i32::to_string).collect();
-        metadata.set(GENRE_IDS_KEY, list.join(","));
+        ids
     }
 }
 

@@ -4,7 +4,7 @@ title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, f
 description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiFastSelect, GuiGameScraper, GuiScraperMulti, GuiScraperStart, ScraperSearchComponent and AsyncReqComponent map to MiSTerStation's Rust modules, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -320,10 +320,13 @@ Batocera's grouping with ES's entries kept, ES's title (OPTIONS):
   Batocera's order ([sorting and filters](/porting/batocera-sort-filter.md)[^sort-filter]); Batocera's dimensions are indexed when the menu opens
   (`ensure_extended_index(root)`: one pass over the system's games, once),
   so their yes / no and media keys show.
-* Labels: YES / NO for `TRUE` / `FALSE`, `Unknown`, a tag after its icon,
-  a sub-genre key (`PARENT / CHILD` with `PARENT` a key too) indented
-  under its parent. Genre keys are ES's genre texts, as the index keeps
-  them.
+* Labels: YES / NO for `TRUE` / `FALSE`, `Unknown`, a tag after its icon.
+* GENRE: Batocera's normalized genres (owner's decision): the keys are
+  genre ids, indexed with Batocera's dimensions; each row is the
+  localized genre name (`Parent / Child` for a sub-genre), the rows
+  ordered by label, a sub-genre indented under its parent's name when
+  the parent is listed (always: a sub-genre's game counts for its parent
+  too). Games whose genre names no known genre are not listed.
 * `new_collection(filter)`: FIND GAMES (text) and SYSTEMS (the game
   systems; none or all selected means every system) first, the keys of
   every game system offered (their extended index built once), leaving

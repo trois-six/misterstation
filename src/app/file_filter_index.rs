@@ -2,13 +2,18 @@
 //! metadata values games can be filtered on, and the active filters, with
 //! Batocera's additions (`docs/porting/batocera-sort-filter.md`):
 //!
-//! * ES's dimensions (genre, players, publisher / developer, rating,
-//!   favorite, hidden, kidgame) indexed as in ES, at load; players also
-//!   match by range (a `1-4` game shows under `2`);
+//! * ES's dimensions (players, publisher / developer, rating, favorite,
+//!   hidden, kidgame) indexed as in ES, at load; players also match by
+//!   range (a `1-4` game shows under `2`);
+//! * the genre dimension on Batocera's normalized genres (owner's
+//!   decision): its keys are genre ids (`crate::app::genres`), a game
+//!   under each of its recognized genres and their parent genres; a game
+//!   whose genre names no known genre has no key;
 //! * Batocera's dimensions (family, tag, year, language, region, already
 //!   played, achievements, vertical, light gun, wheel, trackball, spinner,
-//!   having / missing media), indexed lazily: nothing is computed for them
-//!   until a menu asks ([`FileFilterIndex::ensure_extended_index`]);
+//!   having / missing media) and the genres, indexed lazily: nothing is
+//!   computed for them until a menu asks
+//!   ([`FileFilterIndex::ensure_extended_index`]);
 //! * the text filter (case-insensitive substring, `a,b` = OR, pinyin
 //!   initials for Chinese) and the relevance search of FIND SIMILAR GAMES
 //!   ([`FileFilterIndex::set_text_filter`], [`FileFilterIndex::show_file_score`]);
@@ -24,6 +29,7 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::app::file_data::{FileData, FileType};
+use crate::app::genres;
 use crate::app::meta_data::parse_players_range;
 use crate::app::system_data::SystemData;
 use crate::app::views::ui_mode_controller;
@@ -539,9 +545,11 @@ impl FileFilterIndex {
         self.extended = false;
     }
 
-    /// Indexes Batocera's types for the games under `root`, once (Batocera
-    /// indexes them with ES's at load; lean: only when a menu or editor
-    /// needs their keys). Afterwards [`add_to_index`](Self::add_to_index)
+    /// Indexes Batocera's types and the genres for the games under `root`,
+    /// once (Batocera indexes them with ES's at load, its genre ids
+    /// computed for every game as the gamelists load; lean: only when a
+    /// menu or editor needs their keys, so the genre table is not loaded
+    /// at start). Afterwards [`add_to_index`](Self::add_to_index)
     /// and [`remove_from_index`](Self::remove_from_index) keep them up to
     /// date, until [`reset_index`](Self::reset_index).
     pub fn ensure_extended_index(&mut self, root: &FileData) {
@@ -605,6 +613,8 @@ impl FileFilterIndex {
             }
         };
         let key: Cow<'static, str> = match r#type {
+            // ES's genre key (the index and the genre filter use Batocera's
+            // genre ids instead, see `manage_genre_entry_in_index`)
             GenreFilter => {
                 let genre = md.get("genre").trim_matches([' ', '\t']);
                 if get_secondary && !genre.is_empty() {
@@ -749,7 +759,7 @@ impl FileFilterIndex {
 
     /// `addToIndex(game)`.
     pub fn add_to_index(&mut self, game: &FileData) {
-        self.manage_genre_entry_in_index(game, false);
+        // (the genres are indexed with Batocera's types, below)
         self.manage_player_entry_in_index(game, false);
         self.manage_pub_dev_entry_in_index(game, false);
         self.manage_ratings_entry_in_index(game, false);
@@ -763,7 +773,6 @@ impl FileFilterIndex {
 
     /// `removeFromIndex(game)`.
     pub fn remove_from_index(&mut self, game: &FileData) {
-        self.manage_genre_entry_in_index(game, true);
         self.manage_player_entry_in_index(game, true);
         self.manage_pub_dev_entry_in_index(game, true);
         self.manage_ratings_entry_in_index(game, true);
@@ -775,13 +784,16 @@ impl FileFilterIndex {
         }
     }
 
-    /// Batocera's `manageFamilyEntryInIndex`, `manageYearEntryInIndex`,
-    /// `manageLangEntryInIndex`, `manageRegionEntryInIndex`, and the tags.
+    /// Batocera's `manageGenreEntryInIndex`, `manageFamilyEntryInIndex`,
+    /// `manageYearEntryInIndex`, `manageLangEntryInIndex`,
+    /// `manageRegionEntryInIndex`, and the tags.
     ///
     /// Lean: Batocera's `addToIndex` first detects the language and region
     /// from the file name and writes them to the metadata (gamelists
     /// rewritten on exit); the stored metadata is indexed as it is.
     fn manage_extended_entries(&mut self, game: &FileData, remove: bool) {
+        self.manage_genre_entry_in_index(game, remove);
+
         // manageFamilyEntryInIndex
         let key = self.get_indexable_key(game, FamilyFilter, false);
         if !key.is_empty() && key != UNKNOWN_LABEL {
@@ -1002,6 +1014,17 @@ impl FileFilterIndex {
                     path.is_empty() || !file_system_util::exists(path)
                 })
             }
+            GenreFilter => {
+                // Batocera: one of the game's genre ids (or their parents')
+                // is filtered; no secondary key
+                let ids = genres::genre_filter_ids(&game.metadata.borrow());
+                !ids.is_empty()
+                    && self
+                        .state(r#type)
+                        .filtered_keys
+                        .iter()
+                        .any(|key| key.parse::<i32>().is_ok_and(|id| ids.contains(&id)))
+            }
             LangFilter | RegionFilter | TagFilter => {
                 let key = self.get_indexable_key(game, r#type, false);
                 string_util::split_entries(&key, ',', false).any(|val| {
@@ -1192,7 +1215,14 @@ impl FileFilterIndex {
                 if !items_string.is_empty() {
                     items_string += ", ";
                 }
-                items_string += item;
+                // a genre by its localized name
+                let genre = (decl.r#type == GenreFilter)
+                    .then(|| genres::get_game_genre(item))
+                    .flatten();
+                match genre {
+                    Some(genre) => items_string += genre.get_localized_name(),
+                    Option::None => items_string += item,
+                }
             }
 
             if !items_string.is_empty() {
@@ -1209,28 +1239,13 @@ impl FileFilterIndex {
         filter_info
     }
 
-    /// `manageGenreEntryInIndex`.
+    /// Batocera's `manageGenreEntryInIndex`: the game's genre ids, each
+    /// sub-genre after its parent (`Genres::getGenreFiltersNames`). A game
+    /// without a recognized genre adds no key (ES indexed its upper-cased
+    /// genre text instead, and its first `/` part, see the porting notes).
     fn manage_genre_entry_in_index(&mut self, game: &FileData, remove: bool) {
-        let key = self.get_indexable_key(game, GenreFilter, false);
-
-        // flag for including unknowns
-        let include_unknown = INCLUDE_UNKNOWN;
-
-        // only add unknown in pubdev IF both dev and pub are empty
-        if !include_unknown && (key == UNKNOWN_LABEL || key == "BIOS") {
-            // no valid genre info found
-            return;
-        }
-
-        self.manage_index_entry(GenreFilter, &key, remove, false);
-
-        let key = self.get_indexable_key(game, GenreFilter, true);
-        // ES bug fixed: the condition is inverted, so the secondary genre
-        // was only "managed" when it is UNKNOWN, which manageIndexEntry
-        // ignores: the first genre of "A/B", which showFile() matches as
-        // the secondary key, was never offered in the genre filter.
-        if include_unknown || key != UNKNOWN_LABEL {
-            self.manage_index_entry(GenreFilter, &key, remove, false);
+        for id in genres::genre_filter_ids(&game.metadata.borrow()) {
+            self.manage_index_entry(GenreFilter, &id.to_string(), remove, false);
         }
     }
 
@@ -1564,12 +1579,19 @@ impl CollectionFilter {
             } else if name == "text" {
                 text = value.to_owned();
             } else if let Some(&(_, t)) = XCC_ELEMENTS.iter().find(|(n, _)| *n == name) {
-                // Batocera stores genres by name and maps them to its
-                // genre ids; the genre keys here are the upper-cased
-                // genre names, as written
+                // Batocera stores genres by name (in any language) and maps
+                // them to its genre ids; an unknown genre is dropped
+                let value: Cow<'_, str> = if t == GenreFilter {
+                    match genres::from_genre_name(value) {
+                        Some(genre) => Cow::Owned(genre.id.to_string()),
+                        Option::None => continue,
+                    }
+                } else {
+                    Cow::Borrowed(value)
+                };
                 let keys = &mut self.index.state_mut(t).filtered_keys;
-                if !keys.iter().any(|k| k == value) {
-                    keys.push(value.to_owned());
+                if !keys.iter().any(|k| *k == value) {
+                    keys.push(value.into_owned());
                 }
             }
         }
@@ -1600,6 +1622,15 @@ impl CollectionFilter {
 
         for (element, t) in XCC_ELEMENTS {
             for key in &self.index.state(t).filtered_keys {
+                if t == GenreFilter {
+                    // Batocera: the genre's (localized) name, upper-cased
+                    let genre_name = genres::genre_string_from_ids(&[key], true);
+                    if !genre_name.is_empty() {
+                        root.append_child(element)
+                            .set_text(string_util::to_upper_unicode(&genre_name).as_str());
+                    }
+                    continue;
+                }
                 root.append_child(element).set_text(key.as_str());
             }
         }

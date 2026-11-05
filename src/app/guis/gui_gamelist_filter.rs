@@ -11,10 +11,12 @@
 //! Batocera's menu, re-implemented from its behavior (Batocera's behavior
 //! by default): every filter dimension of
 //! [`FileFilterIndex::get_all_filter_data_decls`] (ES's seven keep ES's
-//! keys and labels), yes / no labels for the boolean keys, sub-genres
-//! indented under their parent genre, user tags after their icon. Batocera's dimensions are indexed
-//! when the menu opens ([`FileFilterIndex::ensure_extended_index`], one
-//! pass over the system's games the first time), never at load.
+//! keys and labels, except GENRE), yes / no labels for the boolean keys,
+//! user tags after their icon. GENRE offers Batocera's normalized genres
+//! (owner's decision): the localized genre names, sub-genres indented
+//! under their parent genre. Batocera's dimensions and the genres are
+//! indexed when the menu opens ([`FileFilterIndex::ensure_extended_index`],
+//! one pass over the system's games the first time), never at load.
 //!
 //! The same menu edits a dynamic collection's filter
 //! ([`GuiGamelistFilter::new_collection`], "EDIT DYNAMIC COLLECTION
@@ -28,6 +30,7 @@ use std::rc::Rc;
 
 use crate::app::file_filter_index::{CollectionFilter, FileFilterIndex, FilterIndexType};
 use crate::app::file_tag;
+use crate::app::genres;
 use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::ui_mode_controller;
 use crate::core::components::component_list::ComponentListRow;
@@ -170,25 +173,14 @@ fn game_systems() -> Vec<SystemDataRef> {
         .collect()
 }
 
-/// The label of a filter key: Batocera's yes / no for the boolean keys,
-/// sub-genres (`PARENT / CHILD` when `PARENT` is a key too) indented, a
+/// The label of a filter key: Batocera's yes / no for the boolean keys, a
 /// user tag after its icon.
-fn key_label(r#type: FilterIndexType, key: &str, all_keys: &BTreeMap<String, i32>) -> String {
+fn key_label(r#type: FilterIndexType, key: &str) -> String {
     match key {
         "UNKNOWN" => return tr("Unknown").to_owned(),
         "TRUE" => return tr("YES").to_owned(),
         "FALSE" => return tr("NO").to_owned(),
         _ => {}
-    }
-
-    // Special display for GENRE
-    if r#type == FilterIndexType::GenreFilter {
-        if let Some(split) = key.find('/') {
-            let parent = string_util::trim(&key[..split]);
-            if all_keys.contains_key(&parent) {
-                return "      ".to_owned() + &string_util::trim(&key[split + 1..]);
-            }
-        }
     }
 
     // a tag with its icon
@@ -199,6 +191,34 @@ fn key_label(r#type: FilterIndexType, key: &str, all_keys: &BTreeMap<String, i32
     }
 
     key.to_owned()
+}
+
+/// Batocera's genre rows: the genre ids of the index as (label, id),
+/// ordered by label, the label the localized genre name (`Parent / Child`
+/// for a sub-genre), a sub-genre indented under its parent's name when
+/// the parent is offered too.
+///
+/// Batocera quirk: the rows are keyed by label, so two ids with the same
+/// name would show once (no two genres of `genres.xml` share one).
+fn genre_rows(all_keys: &BTreeMap<String, i32>) -> Vec<(String, String)> {
+    let key_values: BTreeMap<String, &String> = all_keys
+        .keys()
+        .map(|id| (genres::genre_string_from_ids(&[id], true), id))
+        .filter(|(label, _)| !label.is_empty())
+        .collect();
+
+    key_values
+        .iter()
+        .map(|(label, &id)| {
+            let label = match label.find('/') {
+                Some(split) if key_values.contains_key(&string_util::trim(&label[..split])) => {
+                    "      ".to_owned() + &string_util::trim(&label[split + 1..])
+                }
+                _ => label.clone(),
+            };
+            (label, id.clone())
+        })
+        .collect()
 }
 
 /// Whether a filter type is offered in the current UI mode.
@@ -424,12 +444,19 @@ impl GuiGamelistFilter {
             let has_keys = self.state.with_keys(|keys, index| {
                 let all_keys = keys.all_index_keys(r#type); // all possible filters for this type
                 let mut list = option_list.borrow_mut();
-                for key in all_keys.keys() {
-                    list.add(
-                        &key_label(r#type, key, all_keys),
-                        key.clone(),
-                        index.is_key_being_filtered_by(key, r#type),
-                    );
+                if r#type == FilterIndexType::GenreFilter {
+                    for (label, key) in genre_rows(all_keys) {
+                        let selected = index.is_key_being_filtered_by(&key, r#type);
+                        list.add(&label, key, selected);
+                    }
+                } else {
+                    for key in all_keys.keys() {
+                        list.add(
+                            &key_label(r#type, key),
+                            key.clone(),
+                            index.is_key_being_filtered_by(key, r#type),
+                        );
+                    }
                 }
                 !all_keys.is_empty()
             });
@@ -533,7 +560,7 @@ mod tests {
         set(
             &test_util::child(root, "Metroid"),
             "genre",
-            "Shooter / Platform",
+            "Shooter / Vertical",
         );
         set(&test_util::child(root, "Contra"), "players", "2");
         set(&test_util::child(root, "Contra"), "developer", "Konami");
@@ -601,7 +628,7 @@ mod tests {
         // sub-genres indented under their parent, yes / no
         assert_eq!(
             options(&gui, FilterIndexType::GenreFilter),
-            ["ADVENTURE", "SHOOTER", "      PLATFORM"]
+            ["Adventure", "Shooter", "      Vertical"]
         );
         assert_eq!(
             options(&gui, FilterIndexType::FavoritesFilter),
@@ -645,7 +672,7 @@ mod tests {
         let gui = gui_component::make(GuiGamelistFilter::new(&system));
         window::push_gui(gui.clone());
 
-        // GENRE: select "ADVENTURE" in the popup
+        // GENRE: select "Adventure" (genre 13) in the popup
         test_util::press(&cfg, DOWN);
         test_util::press(&cfg, A);
         assert_eq!(window::get_gui_stack_size(), 2);
@@ -662,24 +689,29 @@ mod tests {
         assert_eq!(window::get_gui_stack_size(), 0);
         let index = system.get_index().borrow();
         assert!(index.is_filtered());
-        assert!(index.is_key_being_filtered_by("ADVENTURE", FilterIndexType::GenreFilter));
+        assert!(index.is_key_being_filtered_by("13", FilterIndexType::GenreFilter));
         assert!(!index.is_filtered_by(FilterIndexType::PlayerFilter));
-        assert_eq!(index.get_display_label(false), "GENRE : ADVENTURE");
+        assert_eq!(index.get_display_label(false), "GENRE : Adventure");
     }
 
     #[test]
     fn reset_then_back() {
         let fx = Fixture::new();
         let system = fixture(&fx);
+        // (the genres are indexed by the menu, or here)
         system
             .get_index()
             .borrow_mut()
-            .set_filter(FilterIndexType::GenreFilter, &["SHOOTER".to_owned()]);
+            .ensure_extended_index(system.get_root_folder());
+        system
+            .get_index()
+            .borrow_mut()
+            .set_filter(FilterIndexType::GenreFilter, &["2646".to_owned()]);
         let cfg = test_util::keyboard();
         let gui = gui_component::make(GuiGamelistFilter::new(&system));
         window::push_gui(gui.clone());
         let genres = gui.borrow().filter_options()[0].1.clone();
-        assert_eq!(genres.borrow().get_selected_objects(), ["SHOOTER"]);
+        assert_eq!(genres.borrow().get_selected_objects(), ["2646"]);
 
         // RESET ALL FILTERS: the index and the lists
         test_util::press(&cfg, A);
@@ -691,7 +723,7 @@ mod tests {
         system
             .get_index()
             .borrow_mut()
-            .set_filter(FilterIndexType::GenreFilter, &["SHOOTER".to_owned()]);
+            .set_filter(FilterIndexType::GenreFilter, &["2646".to_owned()]);
         let rows = labels(&gui.borrow()).len();
         for _ in 0..rows {
             test_util::press(&cfg, DOWN);
@@ -742,7 +774,7 @@ mod tests {
         // every game system's keys
         assert_eq!(
             options(&gui, FilterIndexType::GenreFilter),
-            ["ADVENTURE", "PLATFORM", "SHOOTER", "      PLATFORM"]
+            ["Adventure", "Platform", "Shooter", "      Vertical"]
         );
         let gui = gui_component::make(gui);
         window::push_gui(gui.clone());
@@ -771,9 +803,15 @@ mod tests {
         assert_eq!(f.selected_systems().collect::<Vec<_>>(), ["nes"]);
         assert!(
             f.index()
-                .is_key_being_filtered_by("SHOOTER", FilterIndexType::GenreFilter)
+                .is_key_being_filtered_by("2646", FilterIndexType::GenreFilter)
         );
         assert_eq!(f.index().get_text_filter(), "CONTRA");
+        // the genre saved by name, as Batocera does
+        assert!(
+            std::fs::read_to_string(CollectionFilter::path_for("shooters"))
+                .unwrap()
+                .contains("<genre>SHOOTER</genre>")
+        );
         let mut loaded = CollectionFilter::new();
         assert!(loaded.load(&CollectionFilter::path_for("shooters")));
         assert_eq!(loaded.selected_systems().collect::<Vec<_>>(), ["nes"]);

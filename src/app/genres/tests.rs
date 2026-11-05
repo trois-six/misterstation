@@ -159,6 +159,27 @@ fn filters() {
 }
 
 #[test]
+fn filter_ids_derived_from_the_text() {
+    let g = genres();
+    // the ids Batocera's gamelist loading would store, computed without
+    // writing them
+    let md = game("Platform, Action / Breakout games");
+    assert_eq!(g.game_genre_ids(&md), [7, 2917]);
+    assert_eq!(g.genre_filter_ids(&md), [7, 10, 2917]);
+    assert_eq!(md.get(GENRE_IDS_KEY), "");
+    // the same ids as convertGenreToGenreIds
+    let mut converted = md.clone();
+    g.convert_genre_to_genre_ids(&mut converted);
+    assert_eq!(converted.get(GENRE_IDS_KEY), "7,2917");
+    // stored ids win; unknown ids and genres give no key
+    let mut md = game("Platform");
+    md.set(GENRE_IDS_KEY, "20688,555");
+    assert_eq!(g.genre_filter_ids(&md), [8, 20688]);
+    assert!(g.genre_filter_ids(&game("Nope")).is_empty());
+    assert!(g.genre_filter_ids(&game("")).is_empty());
+}
+
+#[test]
 fn invalid_files() {
     assert!(Genres::load_string("<nope/>").get_game_genres().is_empty());
     assert!(Genres::load_string("<genres").get_game_genres().is_empty());

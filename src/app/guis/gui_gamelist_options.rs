@@ -1602,10 +1602,15 @@ pub(crate) mod tests {
         system.get_index().borrow_mut().remove_from_index(&zelda);
         zelda.metadata.borrow_mut().set("genre", "Adventure");
         system.get_index().borrow_mut().add_to_index(&zelda);
+        // (Batocera's genre 13; the genres are indexed when a menu asks)
         system
             .get_index()
             .borrow_mut()
-            .set_filter(FilterIndexType::GenreFilter, &["ADVENTURE".to_owned()]);
+            .ensure_extended_index(system.get_root_folder());
+        system
+            .get_index()
+            .borrow_mut()
+            .set_filter(FilterIndexType::GenreFilter, &["13".to_owned()]);
         let gui = open(&system);
         let l = labels(&gui);
         assert_eq!(l[0], "RESET FILTERS");
@@ -1615,7 +1620,7 @@ pub(crate) mod tests {
         assert_eq!(entry_text(&first_element(&menu, 2)), "FILTER GAMELIST");
         assert_eq!(
             entry_description(&first_element(&menu, 2)),
-            "GENRE : ADVENTURE"
+            "GENRE : Adventure"
         );
         assert!(l.contains(&"CREATE NEW DYNAMIC COLLECTION".to_owned()));
 

@@ -782,16 +782,8 @@ fn filter_index_and_ui_modes() {
     let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
     {
         let idx = sys.get_index().borrow();
-        // ES bug fixed: the first genre of "Platform/Action" is indexed too
-        assert_eq!(idx.all_index_keys(FilterIndexType::GenreFilter).len(), 2);
-        assert_eq!(
-            idx.all_index_keys(FilterIndexType::GenreFilter)["PLATFORM/ACTION"],
-            1
-        );
-        assert_eq!(
-            idx.all_index_keys(FilterIndexType::GenreFilter)["PLATFORM"],
-            1
-        );
+        // Batocera's genres: indexed when a menu asks, not at load
+        assert!(idx.all_index_keys(FilterIndexType::GenreFilter).is_empty());
         assert_eq!(idx.all_index_keys(FilterIndexType::PlayerFilter)["1"], 3);
         assert_eq!(idx.all_index_keys(FilterIndexType::PlayerFilter)["2"], 1);
         assert_eq!(
@@ -821,18 +813,22 @@ fn filter_index_and_ui_modes() {
     let root = sys.get_root_folder();
     let sub = root.get_children_by_filename()["sub"].clone();
 
-    // genre filter
-    sys.get_index().borrow_mut().set_filter(
-        FilterIndexType::GenreFilter,
-        &["PLATFORM/ACTION".to_owned()],
+    // genre filter: "Platform/Action" is Batocera's genre 10 (Action, the
+    // last part naming a genre)
+    sys.get_index().borrow_mut().ensure_extended_index(root);
+    assert_eq!(
+        sys.get_index()
+            .borrow()
+            .all_index_keys(FilterIndexType::GenreFilter)
+            .iter()
+            .collect::<Vec<_>>(),
+        [(&"10".to_owned(), &1)]
     );
-    assert_eq!(sys.get_displayed_game_count(), 1);
-    assert!(!sys.get_index().borrow().show_file(&sub));
-    // the first genre, offered now, shows it as well (secondary key)
     sys.get_index()
         .borrow_mut()
-        .set_filter(FilterIndexType::GenreFilter, &["PLATFORM".to_owned()]);
+        .set_filter(FilterIndexType::GenreFilter, &["10".to_owned()]);
     assert_eq!(sys.get_displayed_game_count(), 1);
+    assert!(!sys.get_index().borrow().show_file(&sub));
     // removing the game takes both keys out
     let b = root.get_children_by_filename()["b.nes"].clone();
     sys.get_index().borrow_mut().remove_from_index(&b);

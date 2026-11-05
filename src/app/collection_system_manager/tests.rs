@@ -784,26 +784,29 @@ fn removing_a_custom_collection_entry_unindexes_it_once() {
     let env = setup();
     let nes = env.system("nes", &["A.nes", "B.nes"]);
     for g in ["A.nes", "B.nes"] {
-        game(&nes, g).metadata.borrow_mut().set("genre", "Shooter");
+        game(&nes, g)
+            .metadata
+            .borrow_mut()
+            .set("developer", "Konami");
     }
     let dir = format!("{}/nes", env.roms);
     env.collection_file("custom-mine.cfg", &format!("{dir}/A.nes\n{dir}/B.nes\n"));
     settings::set_string("CollectionSystemsCustom", "mine");
     load_collection_systems(false);
-    let genres = || {
+    let developers = || {
         custom("mine")
             .system
             .get_index()
             .borrow()
-            .all_index_keys(FilterIndexType::GenreFilter)
+            .all_index_keys(FilterIndexType::PubdevFilter)
             .clone()
     };
-    assert_eq!(genres()["SHOOTER"], 2);
+    assert_eq!(developers()["KONAMI"], 2);
     set_edit_mode("mine", true);
     assert!(toggle_at(&game(&nes, "A.nes"), 10_000));
     assert_eq!(names(&custom("mine").system), ["B"]);
-    // ES bug fixed: ES removes A twice, and B's genre disappears
-    assert_eq!(genres()["SHOOTER"], 1);
+    // ES bug fixed: ES removes A twice, and B's developer disappears
+    assert_eq!(developers()["KONAMI"], 1);
 }
 
 #[test]
@@ -813,28 +816,28 @@ fn bundle_index_is_rebuilt_when_the_collections_change() {
     game(&nes, "A.nes")
         .metadata
         .borrow_mut()
-        .set("genre", "Shooter");
+        .set("developer", "Konami");
     let dir = format!("{}/nes", env.roms);
     env.collection_file("custom-mine.cfg", &format!("{dir}/A.nes\n"));
     settings::set_string("CollectionSystemsCustom", "mine");
     load_collection_systems(false);
-    let genres = || {
+    let developers = || {
         get_custom_collections_bundle()
             .unwrap()
             .get_index()
             .borrow()
-            .all_index_keys(FilterIndexType::GenreFilter)
+            .all_index_keys(FilterIndexType::PubdevFilter)
             .clone()
     };
-    assert_eq!(genres()["SHOOTER"], 1);
+    assert_eq!(developers()["KONAMI"], 1);
     update_systems_list();
     // ES bug fixed: resetIndex() cleared nothing, the bundle counted the
     // collection again at each update
-    assert_eq!(genres()["SHOOTER"], 1);
+    assert_eq!(developers()["KONAMI"], 1);
     settings::set_string("CollectionSystemsCustom", "");
     load_enabled_list_from_settings();
     update_systems_list();
-    assert!(genres().is_empty());
+    assert!(developers().is_empty());
 }
 
 #[test]

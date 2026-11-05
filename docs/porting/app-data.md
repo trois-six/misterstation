@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -484,7 +484,7 @@ Marked `// ES bug fixed:` in the code; the reference tests
 | `updateGamelist` writes (`Gamelist.cpp:348, 373-377`[^es-gamelist]) | `save_file` / `std::ofstream` truncate the file in place: a power cut during the save leaves a truncated file ES then refuses to update; two `AsyncFileIO` writes of the same path run at once, the older content may land last | `Document::save_file` / `write_file_atomic` (temporary file, sync, rename); each write of a path first joins the pending write of that path |
 | `writeExampleConfig` (`SystemData.cpp:395`[^es-systemdata]) | written in place | `write_file_atomic` |
 | `populateFolder` (`SystemData.cpp:83-90`[^es-systemdata]) | the recursive-symlink test is a string prefix test: `<root>/sublink -> <root>/sub` is skipped | the target must be the path itself or one of its folders |
-| `FileFilterIndex::manageGenreEntryInIndex` (`FileFilterIndex.cpp:389-393`[^es-filterindex]) | inverted condition: the secondary key (the first genre of `A/B`, which `showFile` matches) is never indexed, so it is never offered in the genre filter | indexed unless it is `UNKNOWN` |
+| `FileFilterIndex::manageGenreEntryInIndex` (`FileFilterIndex.cpp:389-393`[^es-filterindex]) | inverted condition: the secondary key (the first genre of `A/B`, which `showFile` matches) is never indexed, so it is never offered in the genre filter | indexed unless it is `UNKNOWN`; superseded since: the genre filter uses Batocera's genre ids (owner's decision, see [sorting and filters](/porting/batocera-sort-filter.md)), where a sub-genre's parent is a key too |
 | `FileFilterIndex::resetIndex` / `clearIndex` (`FileFilterIndex.cpp:76-86, 537-540`[^es-filterindex]) | `clearIndex` takes the map by value: nothing is cleared, the collections bundle keeps the keys of the collections taken out of it and counts the others again | the maps are cleared (see [collections](/porting/app-collections.md) for the caller) |
 | Sorting by "last played" with folders in the list: `mMap.at("lastplayed")` throws `std::out_of_range` | ES aborts | folders compare as `""` |
 | `FileFilterIndex` rating key: `std::stod` throws on a non-numeric rating; `catch (int)` does not catch it | ES aborts | the rating is logged and ignored (`UNKNOWN`) |
@@ -682,7 +682,7 @@ elements and attributes, new ones appended, default-only entries
 skipped, `~/` paths, `AsyncFileIO` writes landing in order without
 temporary files left, `IgnoreGamelist`, "always" and "on exit" saves), every sort type against the ES
 comparators with and without leading articles, the libstdc++ merge order,
-filter indexes (the first genre of a genre list included) and kid /
+filter indexes (the genres as Batocera's genre ids, indexed on first use) and kid /
 kiosk modes, collection entries, media paths,
 MAME names and BIOS sets, `%ROM%` expansion and escaping, launch
 statistics, random games and systems, `getNext` / `getPrev`, threaded

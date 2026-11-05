@@ -466,17 +466,9 @@ pub(crate) mod deps {
     /// `crate::app::genres` (D6).
     #[cfg(not(test))]
     pub fn game_has_genre(game: &FileData, id: i32) -> bool {
-        use crate::app::genres;
-        let metadata = game.metadata.borrow();
-        if !metadata.get("genres").is_empty() || metadata.get("genre").is_empty() {
-            return genres::genre_exists_in(&metadata, id);
-        }
-        // the ids are derived from the free-text genre on a copy, so the
-        // game is not marked changed
-        let mut copy = metadata.clone();
-        drop(metadata);
-        genres::convert_genre_to_genre_ids(&mut copy);
-        genres::genre_exists_in(&copy, id)
+        // the ids are derived from the free-text genre without writing
+        // them, so the game is not marked changed
+        crate::app::genres::genre_filter_ids(&game.metadata.borrow()).contains(&id)
     }
     #[cfg(test)]
     pub fn game_has_genre(game: &FileData, id: i32) -> bool {

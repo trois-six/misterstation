@@ -4,7 +4,7 @@ title: "Batocera sorting, filters, search and dynamic collections (F1, F2, F3, F
 description: "How Batocera's sorts, per-system sort, Unicode case-insensitive compare, text filter, relevance search, extra filter dimensions and dynamic-collection filters are re-implemented in file_sorts, file_filter_index and string_util, what Batocera does by default, the lean designs, the costs on the DE10-Nano, the Batocera bugs fixed and the differences from ES."
 tags: [porting, batocera, sorting, filters, search, collections, unicode]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -113,10 +113,11 @@ what the sort keys rely on.
 
 ## Filters (F9)
 
-ES's seven dimensions (genre, players, publisher / developer, rating,
-favorites, hidden, kid game) keep ES's keys, counts and menu
+ES's dimensions (players, publisher / developer, rating, favorites,
+hidden, kid game) keep ES's keys, counts and menu
 (`get_filter_data_decls()`), indexed at load as in ES; the features
-decision keeps them, hidden included[^features]. Players also match
+decision keeps them, hidden included[^features]. The genre dimension
+uses Batocera's normalized genres (see "Genres" below). Players also match
 Batocera's ranges: a game for `1-4` players shows under 1, 2, 3 and 4, a
 single number `n` counts as `1-n`, `n+` as `n` or more (after ES's exact
 match).
@@ -137,6 +138,42 @@ types):
 menu or editor needs their keys, then `add_to_index` /
 `remove_from_index` keep them up to date until `reset_index`. Their fixed
 keys (TRUE/FALSE, media names) are accepted by `set_filter` before that.
+
+**Genres.** Owner's decision: Batocera's normalized genres by default,
+gamelists unchanged[^decisions]. Batocera computes each game's genre ids
+(`MetaDataId::GenreIds`, never saved) from its free-text genre while the
+gamelists load, and its genre filter works on those ids[^b-filter]:
+
+* keys: `Genres::getGenreFiltersNames`, the game's ids with each
+  sub-genre preceded by its parent (`genres::genre_filter_ids`). A game
+  is listed under its genres and their parent genres; a filter on a
+  parent genre shows the games of its sub-genres;
+* a game whose genre text names no genre of `genres.xml` (or that has no
+  genre) has no key: it is never offered and never matches a genre
+  filter (Batocera has no UNKNOWN genre; ES offered any upper-cased genre
+  text, and the first part of `A/B`);
+* the ids come from the in-memory `genres` metadata when the metadata
+  editor or a scraper set them, else from the genre text, converted on
+  the fly (`Genres::game_genre_ids`: the same ids as
+  `convertGenreToGenreIds`) without writing anything: gamelists and the
+  games' changed flags are untouched, so no `<genres>` element is ever
+  written (Batocera does not save them either);
+* menu: one row per id, labeled with the localized genre name
+  (`Parent / Child` for a sub-genre), ordered by label, a sub-genre
+  indented under its parent; the summary (`get_display_label`) names a
+  genre by its localized name;
+* dynamic collections (`.xcc`): `<genre>` holds the genre's localized
+  name upper-cased, as Batocera writes it; on load any language's name
+  (or `Parent / Child` path, or alternative name) maps back to the id,
+  an unknown name is dropped. `.xcc` files written before (ES's
+  upper-cased genre texts) load through the same name lookup.
+
+Lean: the genres are indexed with Batocera's other dimensions, when a
+menu or editor first needs their keys (Batocera: at load for every game,
+which also loads the genre table at start); a genre filter evaluates a
+game's ids on the fly (one upper-cased copy and a hash probe or two per
+game, about ES's own cost for its genre key), and a game without genre
+answers without loading the genre table.
 
 **Game traits.** Achievements, vertical, light gun, wheel, trackball and
 spinner come from other modules (RetroAchievements, the arcade and
@@ -186,10 +223,8 @@ Lean: Batocera evaluates the filter over the "all games" collection
 (building it if needed); `selected_systems()` lets the caller go over the
 selected systems' games directly, or every system's.
 
-Genres: Batocera stores genre names and maps them to its genre ids; the
-filter does not use the genre table (D6) yet: genre keys are ES's
-upper-cased genre strings, written as they are (Batocera writes
-upper-cased names too).
+Genres: stored by name and mapped to Batocera's genre ids (see "Genres"
+under Filters).
 
 ## Batocera bugs fixed
 
@@ -229,7 +264,10 @@ design:
 * ES's comparators keep ES's number parsing (`atoi` / `atof`) where
   Batocera's `toInteger` / `toFloat` read `1-4` players as 0 and `1e-1`
   as 0: Batocera's parsing would only sort malformed values differently,
-  and the metadata accessors are ES's.
+  and the metadata accessors are ES's;
+* the genre filter offers Batocera's genres (localized names, sub-genres
+  under their parents), not ES's upper-cased genre texts: a genre text
+  naming no known genre cannot be filtered on (owner's decision).
 
 ## Cost on the DE10-Nano (estimates)
 
@@ -243,6 +281,7 @@ design:
 | Text filter | parsed once per change; per game a substring search (+ pinyin with a Chinese UI) | no state |
 | Relevance search | per game: one lower-cased copy and word split, a Jaro-Winkler on two short buffers when needed; ~50-100 ms for 20 000 games, once | no state |
 | Batocera's dimensions | one pass over the system's games when first needed, then ~10 map updates per edited game | nothing at load (Batocera indexes them for every game at boot) |
+| Genre filter (Batocera's genres) | the genre table (38 KB parsed once, ~60 KB resident) when a game with a genre is first indexed or filtered; per game an upper-cased copy of its genre and one or two hash probes per indexing or evaluation | nothing at load: ES's per-game genre key at load is gone, the genre table is not loaded |
 | Media filters | a cached `exists` per path and game | nothing |
 | Dynamic collections | one parse of a small XML file, one pass over the selected systems' games | no `.xcc`, nothing |
 
@@ -254,10 +293,8 @@ Batocera's filter menu (`gui_gamelist_filter.rs`), `.xcc` collections
 (`collection_system_manager.rs`), and the game trait provider
 (`es_main.rs`).
 
-Left: the genre filter still indexes ES's upper-cased genre strings (see
-"Genres" above); Batocera's genre ids (`genres::convert_genre_to_genre_ids`,
-already used by the collections and the metadata editor) are not used by
-the filter.
+The genre filter uses Batocera's genre ids (`genres::genre_filter_ids`,
+shared with the per-genre collections; see "Genres" under Filters).
 
 ## Tests
 
@@ -269,7 +306,11 @@ folded strings), search and pinyin, `toInteger` and `split`; the filter
 declarations, known keys, import / reset, Jaro-Winkler reference values,
 text, comma and pinyin filters, relevance scores, player ranges, the lazy
 Batocera index, media filters, `copyFrom`, and `.xcc` save / load /
-evaluation with the Batocera bugs fixed.
+evaluation with the Batocera bugs fixed; the genre filter on Batocera's
+genres (lazy keys, parents of sub-genres, unknown genres without key,
+stored ids first, gamelists unchanged, localized summary, `.xcc` genres
+by name). `genres` tests the ids derived from the genre text, and
+`gui_gamelist_filter` the genre rows (labels, order, indentation).
 
 [^features]: Inventory of Batocera EmulationStation features
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration

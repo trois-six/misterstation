@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -66,6 +66,11 @@ origin is not recorded in Batocera's repository.
   the last `/` piece of a part naming a genre; ids ascending, joined by
   `,`; unknown genres leave `genres` untouched (debug log
   `UNKNOWN GENRE : ...`).
+* Batocera converts every game's genre when the gamelists load; here
+  `game_genre_ids` / `genre_filter_ids` derive the ids on demand (the
+  in-memory `genres` ids when set, else the conversion of the genre
+  text, nothing written), for the genre filter and the per-genre
+  collections; a game without genre answers without loading the table.
 * The localized names follow `system.language` (`fr`, `pt`/`br`, `de`,
   `es`, `ja`, else English), read once per run like Batocera.
 * The tree uses indexes into the genre list instead of Batocera's

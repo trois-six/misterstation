@@ -229,14 +229,16 @@ fn text_filter() {
     // with another filter: both must match
     let kart = child(system.get_root_folder(), "Mario Kart");
     set(&kart, "genre", "Racing");
+    idx().ensure_extended_index(system.get_root_folder());
     idx().set_text_filter("mario", false);
-    idx().set_filter(GenreFilter, &["RACING".to_owned()]);
+    // genre 28, "Race, Driving" ("Racing" is one of its names)
+    idx().set_filter(GenreFilter, &["28".to_owned()]);
     assert_eq!(shown(&system), [("Mario Kart".to_owned(), 1)]);
     assert_eq!(
         idx().get_display_label(true),
-        "SEARCH : mario, GENRE : RACING"
+        "SEARCH : mario, GENRE : Race, Driving"
     );
-    assert_eq!(idx().get_display_label(false), "GENRE : RACING");
+    assert_eq!(idx().get_display_label(false), "GENRE : Race, Driving");
 
     // folders show when a child does; clearing removes the text
     idx().clear_all_filters();
@@ -341,6 +343,97 @@ fn players_by_range() {
             "中国象棋"
         ]
     );
+}
+
+#[test]
+fn genre_filter_uses_batocera_genres() {
+    let fx = Fixture::new();
+    let system = games(&fx);
+    let root = system.get_root_folder();
+    let game = |name| child(root, name);
+    // 7: Platform; "Shooter / Vertical": 2889 under 2646 (Shooter);
+    // "Action/Adventure": 3566 under 10 (Action); "Arcade / Platform":
+    // the last known part (7)
+    set(&game("Super Mario Bros"), "genre", "Platform");
+    set(&game("Super Mario Bros 3"), "genre", "plateforme");
+    set(&game("Zelda II"), "genre", "Shooter / Vertical");
+    set(&game("The Legend of Zelda"), "genre", "Action / Adventure");
+    set(&game("Mario Kart"), "genre", "Arcade / Platform");
+    set(&game("Pokémon"), "genre", "Monster Collecting");
+    for f in root.get_children().iter() {
+        f.metadata.borrow_mut().reset_changed_flag();
+    }
+
+    // indexed when a menu asks, not at load
+    assert!(
+        system
+            .get_index()
+            .borrow()
+            .all_index_keys(GenreFilter)
+            .is_empty()
+    );
+    system.get_index().borrow_mut().ensure_extended_index(root);
+    let keys = || -> Vec<(String, i32)> {
+        let idx = system.get_index().borrow();
+        let mut keys: Vec<_> = idx
+            .all_index_keys(GenreFilter)
+            .iter()
+            .map(|(k, v)| (k.clone(), *v))
+            .collect();
+        keys.sort_by_key(|(k, _)| k.parse::<i32>().unwrap());
+        keys
+    };
+    // a sub-genre under its parent too; no key for an unknown genre or a
+    // game without genre (Batocera has no UNKNOWN genre)
+    assert_eq!(
+        keys(),
+        [
+            ("7".to_owned(), 3),
+            ("10".to_owned(), 1),
+            ("2646".to_owned(), 1),
+            ("2889".to_owned(), 1),
+            ("3566".to_owned(), 1),
+        ]
+    );
+    // the gamelists are unchanged: the ids are not stored
+    for f in root.get_children().iter() {
+        let md = f.metadata.borrow();
+        assert!(!md.was_changed(), "{}", f.get_name());
+        assert_eq!(md.get_opt("genres"), Option::None);
+    }
+
+    let filter = |keys: &[&str]| {
+        let keys: Vec<String> = keys.iter().map(|k| (*k).to_owned()).collect();
+        system
+            .get_index()
+            .borrow_mut()
+            .set_filter(GenreFilter, &keys);
+        names(&system)
+    };
+    assert_eq!(
+        filter(&["7"]),
+        ["Mario Kart", "Super Mario Bros", "Super Mario Bros 3"]
+    );
+    // a parent genre shows its sub-genres' games
+    assert_eq!(filter(&["2646"]), ["Zelda II"]);
+    assert_eq!(filter(&["2889", "10"]), ["The Legend of Zelda", "Zelda II"]);
+    assert_eq!(
+        system.get_index().borrow().get_display_label(false),
+        "GENRE : Vertical, Action"
+    );
+
+    // the in-memory ids (metadata editor, scrapers) win over the text
+    let pokemon = game("Pokémon");
+    set(&pokemon, "genres", "2889");
+    assert_eq!(filter(&["2646"]), ["Pokémon", "Zelda II"]);
+    assert_eq!(keys()[2], ("2646".to_owned(), 2));
+    // removing a game takes its keys out
+    system.get_index().borrow_mut().remove_from_index(&pokemon);
+    system
+        .get_index()
+        .borrow_mut()
+        .remove_from_index(&game("Zelda II"));
+    assert!(!keys().iter().any(|(k, _)| k == "2646" || k == "2889"));
 }
 
 #[test]
@@ -543,7 +636,9 @@ fn dynamic_collections() {
     filter.index_mut().set_text_filter("mario", false);
     filter.index_mut().state_mut(PlayedFilter).filtered_by = true;
     filter.index_mut().state_mut(PlayedFilter).filtered_keys = vec!["FALSE".to_owned()];
-    filter.index_mut().state_mut(GenreFilter).filtered_keys = vec!["PLATFORM".to_owned()];
+    // genres by id (7: Platform; an unknown id is not written)
+    filter.index_mut().state_mut(GenreFilter).filtered_keys =
+        vec!["7".to_owned(), "999999".to_owned()];
     assert!(filter.save());
     let path = CollectionFilter::path_for("everything");
     assert_eq!(
@@ -565,6 +660,7 @@ fn dynamic_collections() {
     );
     assert_eq!(loaded.index().get_text_filter(), "mario");
     assert!(loaded.index().is_filtered_by(GenreFilter));
+    assert_eq!(loaded.index().current_filtered_keys(GenreFilter), ["7"]);
     assert!(loaded.index().is_filtered_by(PlayedFilter));
     assert!(!loaded.index().is_filtered_by(PlayerFilter));
 
