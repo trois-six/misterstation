@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -80,6 +80,8 @@ their porting notes, except this one, still to be made.
 
 | Item | Fix |
 |---|---|
+| `file_system_util::exists` keeps a copy of every path it caches (1.37 MB with 8,050 games) | share or intern the cached paths |
+| The start-up heap peak now comes from the gamelist parse buffers of the systems loading in parallel | bound the buffers held at once (parse, then drop each buffer before the next system) |
 | `OptimizeVRAM` only reduces images whose sides are multiples of the reduction factor (much real box art has an odd height) | keep the original size on `Texture` for `mip_for`, and compute the footprint from it in `software.rs` (`rect`, `triangle`) |
 | The "OPTIMIZE IMAGES VRAM USE" switch is shown with the GPU renderers, where it does nothing | hide it in `gui_menu.rs` outside the software renderer |
 | Theme textures of a shared theme file are loaded once per system: each system spells `.../<system>/../art/...` differently and `TextureResource::get` keys textures by generic path (fonts are shared through their canonical path)[^core-theme] | key them with `theme_data::file_cache_key` in `core/resources/texture_resource.rs` (about 30 loads with carbon) |

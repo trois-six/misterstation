@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -558,6 +558,7 @@ at 600 M instructions per second.
 | WP4 | #5 (XML scans) | `large-startup` | `parse_tree` 138 M -> 115 M, XML loading 199 M -> 161 M, first frame 828 M -> 785 M | about 0.07 s |
 | WP4 | settings save | `menu` | 183 k -> 116 k `Ir` per save, about 500 -> 5 allocations | under 1 ms per save |
 | WP4 | SIGTERM | all | clean shutdown with the native backends (status 0 in the harness) | - |
+| WP5 | #9 (data model memory, B10) | `large-startup` | heap in use after loading 44.1 -> 34.6 MB; allocations to the first frame 331 k -> 258 k; RSS peak 71.9 -> 60.5 MB | about 9.5 MB of RAM at 8,050 games (about 24 MB at 20k); CPU neutral |
 | E | #6 | `menu` | resource opens 542 -> 96, stats 661 -> 215, texture-load instructions 27.6 M -> 2.7 M | 3-10 ms and 10-60 SD card reads per menu opening |
 | E | #6 | `mister-menus` | opens 317 -> 78 (`option_arrow.svg` 114 -> 2, `busy_*.svg` 13-16 -> at most 7) | same per screen |
 | E | #4 (texture cache) | `menu` idle / `gamelist-grid` idle | cache instructions per iteration 813 -> 182 / 2,123 -> 462; allocations per iteration 98.9 -> 97.0 / 114 -> 109 | 1-3 µs and 2-5 allocations per frame |
