@@ -219,7 +219,7 @@ fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bo
 
             // Check whether the file's extension is allowed in the system
             // (Batocera: matched without case, like the scan)
-            if i == 0 /*game*/ && !env_data.is_valid_extension(&file_system_util::get_extension(&path))
+            if i == 0 /*game*/ && !env_data.is_valid_extension(&crate::app::file_data::path_extension(&path))
             {
                 log::debug!("file {path} found in gamelist, but has unregistered extension");
                 continue;
@@ -245,7 +245,7 @@ fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bo
 
                     //make sure name gets set if one didn't exist
                     if metadata.get("name").is_empty() {
-                        metadata.set("name", file.metadata.borrow().get("name"));
+                        metadata.set_str("name", file.metadata.borrow().get("name"));
                     }
 
                     // Batocera: a dot-file is a hidden file; listed in a
