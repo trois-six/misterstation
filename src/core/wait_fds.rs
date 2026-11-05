@@ -490,7 +490,8 @@ mod tests {
     fn wait_for_wakes(n: usize) {
         let start = Instant::now();
         while WAKES.load(Ordering::SeqCst) < n {
-            assert!(start.elapsed() < Duration::from_secs(5), "no wake-up");
+            // generous: under qemu on a loaded machine a thread may wait seconds
+            assert!(start.elapsed() < Duration::from_secs(30), "no wake-up");
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -530,7 +531,7 @@ mod tests {
         let start = Instant::now();
         while weak.upgrade().is_some() {
             assert!(
-                start.elapsed() < Duration::from_secs(5),
+                start.elapsed() < Duration::from_secs(30),
                 "helper still running"
             );
             std::thread::sleep(Duration::from_millis(1));
