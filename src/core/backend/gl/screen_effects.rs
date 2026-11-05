@@ -569,6 +569,8 @@ mod tests {
 
     #[test]
     fn effects_and_capture_match_the_software_renderer() {
+        // the window icon is read through ResourceManager (global state)
+        let _lock = crate::core::test_lock::lock();
         let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let image = Texture::new(
             TextureType::Rgba,

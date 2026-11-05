@@ -934,6 +934,8 @@ mod tests {
 
     #[test]
     fn renders_like_the_software_backend_on_a_real_context() {
+        // the window icon is read through ResourceManager (global state)
+        let _lock = crate::core::test_lock::lock();
         let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let (glyph, image) = textures();
         let reference = software_frame(&scene(&glyph, &image));
@@ -960,6 +962,8 @@ mod tests {
 
     #[test]
     fn frames_equal_to_the_one_on_display_are_not_drawn_again() {
+        // the window icon is read through ResourceManager (global state)
+        let _lock = crate::core::test_lock::lock();
         let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let Some(mut backend) = open(0) else {
             return;
@@ -985,6 +989,8 @@ mod tests {
 
     #[test]
     fn uploads_updates_and_deletes_textures_on_a_real_context() {
+        // the window icon is read through ResourceManager (global state)
+        let _lock = crate::core::test_lock::lock();
         let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let Some(mut backend) = open(0) else {
             return;

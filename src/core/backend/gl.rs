@@ -969,6 +969,8 @@ mod tests {
     #[test]
     fn renders_through_an_offscreen_context() {
         use crate::core::backend::sdl::tests::{SDL_LOCK, test_config};
+        // the window icon is read through ResourceManager (global state)
+        let _lock = crate::core::test_lock::lock();
         let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         sdl2::hint::set_with_priority("SDL_VIDEODRIVER", "offscreen", &sdl2::hint::Hint::Override);
         let mut config = test_config(crate::core::backend::RendererKind::OpenGl);

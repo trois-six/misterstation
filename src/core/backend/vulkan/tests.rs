@@ -770,6 +770,8 @@ fn textures_survive_a_backend_restart() {
 fn sdl_backend_presents_and_can_be_recreated() {
     use crate::core::backend::RendererKind;
     use crate::core::backend::sdl::tests::{SDL_LOCK, test_config};
+    // the window icon is read through ResourceManager (global state)
+    let _lock = crate::core::test_lock::lock();
     let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let _vk_guard = lock();
     let errors_before = VALIDATION_ERRORS.load(Ordering::Relaxed);
