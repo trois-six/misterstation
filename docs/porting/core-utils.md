@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -225,9 +225,11 @@ combinations) and against ES's `timeToString`[^es-reference].
   instance so the next use creates it again from the file, as a new
   process would; the reference tests use it to compare the loading of
   `es_settings.cfg` with ES's.
-* `saveFile` goes through `xml_writer::Document::save_file`, which writes
-  atomically (temporary file, `fsync`, rename); so does
-  `InputManager::writeDeviceConfig` for `es_input.cfg`.
+* `saveFile` writes the bytes of `xml_writer::Document::save_file` with
+  `xml_writer::Writer` (`Settings::to_xml`, see "Performance" below),
+  atomically like `Document::save_file` (temporary file, `fsync`,
+  rename); `InputManager::writeDeviceConfig` writes `es_input.cfg` the
+  same atomic way.
 
 ### Performance: the lookup cache
 
@@ -476,8 +478,8 @@ allocations of the fixture home.
 * **Writer** (`xml_writer::Writer`): writes while the document is produced
   (see above), instead of building a `Document` (one `String` per name,
   value and text) then saving it. `gamelist.xml` saves use it (see
-  [app data](/porting/app-data.md)); `es_settings.cfg` can (the settings
-  module still builds a `Document`).
+  [app data](/porting/app-data.md)), and so do `es_settings.cfg` saves
+  (see "Settings writer" below).
 * **MAME names** (`mame_names`): ES keeps one `std::string` per name (81 k
   strings with the bundled files: 81 k allocations, 1.8 MB of heap). Each
   list is now one string with end offsets (`NameList`): 8 allocations,
@@ -509,6 +511,57 @@ CPU to the first frame of the fixture home, 0.65 s with 8,050 games. Cost:
 no cache, nothing resident added; a parsed document holds its file's
 bytes instead of a copy of its strings while it lives (every document is
 dropped after loading, the theme file cache at the end of a theme load).
+
+### Start-up CPU (wave 6, phase B)
+
+* **Word-at-a-time scans** (`pugixml`): `scan_until` for the stop types
+  of the `strconv_*` functions (text, attribute values in every
+  conversion, CDATA, comments: four to eight ASCII characters each) looks
+  at a machine word at a time (4 bytes on the DE10-Nano, 8 on 64-bit)
+  with the "has a zero byte" bit trick, instead of one table lookup per
+  byte; `c_strlen` (the string table's lengths) uses the same scan
+  instead of `memchr`, whose set-up cost more than the few words of most
+  strings. Plain integer code: no SIMD intrinsics (ARMv7 NEON intrinsics
+  are not stable Rust, and LLVM does not vectorize these early-exit loops
+  usefully for the Cortex-A9), no `unsafe`. The other scans (white space,
+  names) stay byte by byte with the table: their runs are a few bytes.
+  Tests check that each stop set is the table's type, compare the word
+  and table scans on random buffers at every offset (and a stop at every
+  position of a word next to bytes that borrow), and parse edge cases,
+  bundled files and 2,000 random documents both ways with every option
+  set (same trees, statuses and offsets).
+* **Settings writer** (`Settings::to_xml`): `saveFile` writes with
+  `xml_writer::Writer` instead of building a `Document` (a node, a name
+  and two attributes with their strings per setting, about 7 allocations
+  each, plus a `String` per formatted value); numbers are formatted into
+  one reused buffer. A test compares the bytes with the document's for the
+  defaults and for extreme values, escapes, NUL bytes, empty names and
+  empty maps.
+* **MAME names on first use**: ES's `MameNames::init` at start-up is gone;
+  the lookups create the instance (see the
+  [main program notes](/porting/app-main.md), "Deliberate differences").
+
+Measured (callgrind `Ir` on the development PC, `perf-stats` counters;
+labels `wp4-before` / `wp4-after`, and `wp4-menu-before` /
+`wp4-menu-after` for the settings), before -> after:
+
+| Scenario | Metric | Before | After |
+|---|---|---|---|
+| `startup` (fixture home, no arcade system) | `Ir` to the first frame | 148 M | 85 M |
+| `startup` | bytes read to the first frame | 4.68 MB | 0.43 MB |
+| `startup` | heap peak / RSS peak | 18.1 / 30.5 MB | 16.0 / 27.4 MB |
+| `large-startup` (8,050 games, an arcade system) | `Ir` to the first frame | 828 M | 785 M |
+| `large-startup` | XML parsing (`load_buffer_impl`, MAME and Batocera files included) | 199 M | 161 M |
+| `large-startup` | `parse_tree` | 138 M | 115 M |
+| `menu` | one `es_settings.cfg` save (74 entries, without the event scripts) | 183 k | 116 k |
+| `menu` | allocations per save (counted from the code) | about 500 | about 5 |
+
+On the DE10-Nano (600 M instructions per second, estimated): 0.1 s less
+CPU to the first frame without arcade or Neo Geo systems; about 0.07 s
+with 8,050 games (on ARMv7 the table loop costs about 7 instructions per
+byte and the word scan about 4 for text, so the gain there is at least
+the PC's). Cost: none in RAM (no table, no cache); the settings save
+keeps one output buffer of about 64 bytes per entry while it runs.
 
 ## Verification
 

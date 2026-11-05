@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -74,8 +74,9 @@ Every ES option, same texts, same order of processing:
 2. `Log::init`, `Log::open`, the version line; an `OnExit` guard closes
    the log on every return (`atexit(&onExit)`).
 3. `SystemScreenSaver::new()` (registers itself with the window),
-   `PowerSaver::init`, `ViewController::init`, `CollectionSystemManager::init`,
-   `MameNames::init`.
+   `PowerSaver::init`, `ViewController::init`, `CollectionSystemManager::init`.
+   ES's `MameNames::init` is not called: the MAME names are read on their
+   first lookup (see [Deliberate differences](#deliberate-differences)).
 4. Unless `--scrape`: the platform state is built from the settings
    (`video_config_from_settings`, see below), the display opened and the
    renderer installed (`Renderer::init`'s `createWindow`), then
@@ -94,7 +95,7 @@ Batocera's additions (see the
 [integration pass](/porting/batocera-integration.md)): `VSync` takes the
 VSYNC row's `SavedVSync` unless `--vsync` is given; LOG LEVEL is applied
 once the log is open; the game trait provider and the game menu are
-registered after `MameNames::init`; after the splash, the system volume
+registered where ES calls `MameNames::init`; after the splash, the system volume
 is restored from `audio.volume` when set and, with the MiSTer system
 menus on, the boot tasks start on a thread; once the systems are loaded,
 the first system's theme becomes the UI theme. At exit,
@@ -129,6 +130,14 @@ program, a scripted fake in the tests):
 * `quitES`'s `SDL_QUIT` is `platform::take_pushed_quit_event()`, polled
   after the input queue (and before a wait); F4 and the error box's `QUIT`
   push `Event::Quit` into the input manager's queue.
+* `SIGTERM`: SDL turns it into `SDL_QUIT` for ES (and still does with the
+  SDL backend). With the native backends (framebuffer, desktop window),
+  `create_platform_state` installs a handler where ES initializes SDL; it
+  sets a flag polled with the pushed quit, and writes the power saver's
+  refresh descriptor so that a wait for events ends whichever thread got
+  the signal: the program shuts down like on `SDL_QUIT` (gamelists and
+  settings saved, log closed). Before that point, as in ES before
+  `SDL_Init`, the signal's default action applies.
 * `Event::Other` (mouse, window, any SDL event ES ignores) ends waits and
   resets the counters like in ES.
 
@@ -222,8 +231,9 @@ When `framebuffer::is_mister()` and no `--video` was given, the driver
 is `fbdev`. `FbOwner` is created with `FbDevice` and a resolution
 (`mister_resolution`: `WindowWidth` x `WindowHeight` when both are set,
 `fb_cmd1` fixed size; otherwise `Resolution::Auto` 640x480), the screen
-acquired before the display is opened, `SIGUSR1`
-(`install_reclaim_signal_handler`) and `SIGTERM` handlers installed[^mister].
+acquired before the display is opened, the `SIGUSR1` handler
+(`install_reclaim_signal_handler`) installed (and, as with every native
+backend, the `SIGTERM` one)[^mister].
 If the owner cannot be created (no uinput), the framebuffer is used
 without ownership.
 
@@ -311,6 +321,8 @@ Marked `// ES bug fixed:` in the code.
 | `window.pushGui(ViewController::get())` in `main` | the view controller's forwarding GUI is pushed by `view_controller::init()` (contract); `main` records its id for the shutdown loop | the forwarding GUI belongs to the view controller port |
 | the loop is paced by `SDL_GL_SwapWindow` (vertical blank) | `pace`: after a frame whose swap did not wait for the vertical blank, a wait for input until one frame period after the frame's start ([frame pacing](#frame-pacing)) | the software renderer presents nothing on a static screen; without it the loop spins a core |
 | `SDL_Delay(1)` while the window sleeps | a wait for input of at most one frame period | same responsiveness (input ends it) without 1,000 wake-ups per second |
+| `MameNames::init()` in `main`, before the systems load: `mamenames.xml`, `mamebioses.xml` and `mamedevices.xml` read and their "Parsing XML file" lines logged at every start | read on the first lookup (Batocera-style laziness): the first arcade or Neo Geo game, while its system loads, so the lines move there; never without such a system | 73 M instructions (about 0.12 s on the DE10-Nano) and 1 MB saved at the start of a setup without arcade or Neo Geo; the read stays inside the system loading (no visible delay later) |
+| `SIGTERM` becomes `SDL_QUIT` (SDL's handler) | the same with the SDL backend; the native backends install their own handler, which ends the wait for events ([main loop](#main-loop)) | without SDL, the signal killed the program without the clean shutdown |
 
 # Performance
 

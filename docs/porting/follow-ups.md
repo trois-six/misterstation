@@ -95,10 +95,6 @@ their porting notes, except this one, still to be made.
 | `gun_manager::rescan()` runs for the duplicate "device added" event of each pad present at start-up | skip devices already open |
 | evdev `Event::TextInput` allocates one `String` per typed character (only while text input is on) | a small inline buffer |
 | Closing NETWORK SETTINGS waits for the Wi-Fi worker, up to 2 s per request if `wpa_supplicant` hangs | asynchronous close (changes the worker's lifetime rules) |
-| Settings are saved through a DOM copy (about 7 allocations per setting) | write them with `xml_writer::Writer` in `settings::save_file_to` (same bytes) |
-| The XML parser's inner scan loop is a straight port of pugixml's (about 138 M instructions at the large start-up) | a faster byte scan, with the parser's equivalence tests |
-| MAME names are loaded at start-up even with no arcade or Neo Geo system (73 M instructions) | load them on first use; the "Parsing XML file mamenames.xml" log moves |
-| SIGTERM kills the program without ES's clean shutdown with the native backends outside MiSTer mode (the handler is installed only on a MiSTer and in `perf-stats` builds) | turn SIGTERM into a quit event in every build |
 | Joysticks present at start-up are opened twice (ES quirk); with evdev, one fd per such pad stays open after unplugging until the next launch[^core-input] | coordinated fix in `input_manager` and both backends |
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept deliberately: unwinding tables cost binary size and a panic is a bug to fix |
 | `sTextureMap` keeps the entries of dropped textures, as in ES | remove the entry when the texture drops (as the baked variants do); bounded by the number of files meanwhile |
