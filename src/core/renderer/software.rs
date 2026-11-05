@@ -681,8 +681,10 @@ impl Columns {
 }
 
 /// The specialized pixel loops of [`rect`]: flat-colored quads blended
-/// with `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`. Returns false (nothing drawn)
-/// for any other quad, which takes [`rect_general`].
+/// with `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`, and solid rectangles of at least
+/// [`SolidBlend::TABLE_PIXELS`] pixels with any blend factors. Returns
+/// false (nothing drawn) for any other quad, which takes
+/// [`rect_general`].
 fn rect_spans(
     frame: &mut [u32],
     stride: i32,
@@ -691,7 +693,7 @@ fn rect_spans(
     sampler: Option<&Sampler<'_>>,
     cols: &mut Columns,
 ) -> bool {
-    if !quad.flat || (cmd.src, cmd.dst) != (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) {
+    if !quad.flat {
         return false;
     }
     let c = quad.colors[0];
@@ -700,25 +702,45 @@ fn rect_spans(
         let start = (py * stride) as usize;
         start + x0..start + x1
     };
-    let Some(sm) = sampler else {
+    let over_blend = (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+    let pixels = (x1 - x0) * (quad.py1 - quad.py0) as usize;
+    match (sampler, over_blend) {
+        (Some(_), true) => {}
         // a solid rectangle
-        let s = argb(c);
-        match c[3] {
-            0 => {}
-            255 => {
-                for py in quad.py0..quad.py1 {
-                    frame[row(py)].fill(s);
+        (None, true) => {
+            let s = argb(c);
+            match c[3] {
+                0 => {}
+                255 => {
+                    for py in quad.py0..quad.py1 {
+                        frame[row(py)].fill(s);
+                    }
                 }
-            }
-            a => {
-                for py in quad.py0..quad.py1 {
-                    for d in &mut frame[row(py)] {
-                        *d = mix(*d, s, a);
+                a => {
+                    for py in quad.py0..quad.py1 {
+                        for d in &mut frame[row(py)] {
+                            *d = mix(*d, s, a);
+                        }
                     }
                 }
             }
+            return true;
         }
-        return true;
+        // a solid rectangle with other blend factors (the selected row
+        // of a menu: `ONE_MINUS_DST_COLOR, ZERO` then `ONE, ONE`)
+        (None, false) if pixels >= SolidBlend::TABLE_PIXELS => {
+            let table = SolidBlend::new(c, cmd.src, cmd.dst);
+            for py in quad.py0..quad.py1 {
+                for d in &mut frame[row(py)] {
+                    *d = table.apply(*d);
+                }
+            }
+            return true;
+        }
+        _ => return false,
+    }
+    let Some(sm) = sampler else {
+        return false;
     };
     let first = cols.fill(sm, quad);
     let (tw, n) = (sm.w as usize, x1 - x0);
@@ -749,6 +771,38 @@ fn rect_spans(
         }
     }
     true
+}
+
+/// [`blend`] of a flat color by any blend factors, as a table per
+/// channel: with a constant source, each output channel only depends on
+/// the same channel of the destination (the destination alpha reads as
+/// 1). Filled with 256 [`blend`]s, for rectangles of at least
+/// [`SolidBlend::TABLE_PIXELS`] pixels.
+struct SolidBlend([[u8; 256]; 3]);
+
+impl SolidBlend {
+    const TABLE_PIXELS: usize = 1024;
+
+    fn new(c: [u32; 4], src: Blend, dst: Blend) -> Self {
+        let mut table = [[0u8; 256]; 3];
+        for v in 0..256u32 {
+            let mut d = 0xFF00_0000 | v << 16 | v << 8 | v;
+            blend(&mut d, c, src, dst);
+            table[0][v as usize] = (d >> 16) as u8;
+            table[1][v as usize] = (d >> 8) as u8;
+            table[2][v as usize] = d as u8;
+        }
+        SolidBlend(table)
+    }
+
+    #[inline(always)]
+    fn apply(&self, d: u32) -> u32 {
+        let [r, g, b] = &self.0;
+        0xFF00_0000
+            | u32::from(r[((d >> 16) & 0xFF) as usize]) << 16
+            | u32::from(g[((d >> 8) & 0xFF) as usize]) << 8
+            | u32::from(b[(d & 0xFF) as usize])
+    }
 }
 
 /// What [`modulate`] by a quad's flat color does to its RGBA texels,
@@ -1264,6 +1318,37 @@ mod tests {
                 let mut got = base.clone();
                 rgba_span(&mut got, texels.iter().copied(), &Tint::new(c, pixels));
                 assert!(got == expected, "{c:?} {pixels}");
+            }
+        }
+    }
+
+    #[test]
+    fn solid_blend_tables_are_the_blend() {
+        let blends = [
+            Blend::Zero,
+            Blend::One,
+            Blend::SrcColor,
+            Blend::OneMinusSrcColor,
+            Blend::SrcAlpha,
+            Blend::OneMinusSrcAlpha,
+            Blend::DstColor,
+            Blend::OneMinusDstColor,
+            Blend::DstAlpha,
+            Blend::OneMinusDstAlpha,
+        ];
+        let mut rng = Rng(11);
+        for &src in &blends {
+            for &dst in &blends {
+                for _ in 0..8 {
+                    let c = rgba(rng.next());
+                    let table = SolidBlend::new(c, src, dst);
+                    for _ in 0..256 {
+                        let d = 0xFF00_0000 | rng.next() & 0x00FF_FFFF;
+                        let mut expected = d;
+                        blend(&mut expected, c, src, dst);
+                        assert_eq!(table.apply(d), expected, "{src:?} {dst:?} {c:?} {d:08x}");
+                    }
+                }
             }
         }
     }
