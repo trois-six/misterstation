@@ -292,7 +292,7 @@ fn seven_zip_listing() {
 }
 
 #[test]
-fn unsupported_consoles_have_no_hash() {
+fn unrecognized_images_have_no_hash() {
     let dir = tempfile::tempdir().unwrap();
     let path = write(dir.path(), "game.iso", &[0u8; 4096]);
     for console in [
@@ -302,13 +302,22 @@ fn unsupported_consoles_have_no_hash() {
         ATARI_JAGUAR_CD,
         PLAYSTATION_3,
         NINTENDO_3DS,
+        MS_DOS,
     ] {
         assert_eq!(hash(console, &path), None, "{console}");
         assert_eq!(get_cheevos_hash(console, &path, true), NO_HASH);
     }
-    let chd = write(dir.path(), "game.chd", &[0u8; 4096]);
-    assert_eq!(hash(PLAYSTATION, &chd), None);
+    for name in ["game.chd", "game.cso"] {
+        let image = write(dir.path(), name, &[0u8; 4096]);
+        assert_eq!(hash(PLAYSTATION, &image), None, "{name}");
+        assert_eq!(hash(PSP, &image), None, "{name}");
+    }
+    let arduboy = write(dir.path(), "game.arduboy", &[0u8; 4096]);
+    assert_eq!(hash(ARDUBOY, &arduboy), None);
 }
+
+mod chd_images;
+mod more_consoles;
 
 #[test]
 fn consoles_of_platforms() {

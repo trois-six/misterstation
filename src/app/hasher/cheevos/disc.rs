@@ -1,8 +1,10 @@
 //! CD images for the RetroAchievements hash: tracks of cue sheets, GDI
-//! files and raw images (`.bin`, `.iso`), their sectors and their ISO 9660
-//! files, and the identification rules of the CD consoles (rcheevos'
-//! `rc_cdreader` and `rc_hash_disc`, re-implemented from their behavior).
+//! files, CHD images and raw images (`.bin`, `.iso`), their sectors and
+//! their ISO 9660 files, and the identification rules of the CD consoles
+//! (rcheevos' `rc_cdreader` and `rc_hash_disc`, re-implemented from their
+//! behavior).
 
+use super::chd::{ChdImage, ChdTrackSource};
 use super::{FileSource, MAX_BUFFER_SIZE, Source, file_name, finalize, read_full};
 
 /// `RC_HASH_CDTRACK_FIRST_DATA`: the first data track (skip audio tracks).
@@ -23,11 +25,18 @@ pub(super) enum Disc<'a> {
     File(String),
     /// A raw track already open (the single ROM of an archive).
     Single(&'a mut dyn Source),
+    /// A CHD image (`None` when it cannot be read), open for all the
+    /// tracks a hash reads.
+    Chd(Option<Box<ChdImage>>),
 }
 
 impl<'a> Disc<'a> {
     pub(super) fn file(path: &str) -> Self {
-        Self::File(path.to_owned())
+        if super::extension(path) == "chd" {
+            Self::Chd(ChdImage::open(path).map(Box::new))
+        } else {
+            Self::File(path.to_owned())
+        }
     }
 
     pub(super) fn single(src: &'a mut dyn Source) -> Self {
@@ -56,6 +65,7 @@ impl<'a> Disc<'a> {
                 }
             }
             Self::Single(src) => open_bin_track(TrackSource::Borrowed(&mut **src), track),
+            Self::Chd(image) => open_chd_track(image.as_mut()?, track),
         }
     }
 }
@@ -64,6 +74,7 @@ impl<'a> Disc<'a> {
 enum TrackSource<'a> {
     Owned(FileSource),
     Borrowed(&'a mut dyn Source),
+    Chd(ChdTrackSource<'a>),
 }
 
 impl TrackSource<'_> {
@@ -71,6 +82,7 @@ impl TrackSource<'_> {
         match self {
             Self::Owned(f) => f,
             Self::Borrowed(s) => &mut **s,
+            Self::Chd(t) => t,
         }
     }
 }
@@ -245,6 +257,20 @@ fn open_bin_track(src: TrackSource<'_>, track: u32) -> Option<Track<'_>> {
             log::debug!("Could not determine sector size");
             return None;
         }
+    }
+    Some(cdrom)
+}
+
+/// A track of a CHD image, read as a raw track (RetroArch's
+/// `rc_hash_handle_chd_open_track`, with the cue sheet reader's rules).
+fn open_chd_track(image: &mut ChdImage, track: u32) -> Option<Track<'_>> {
+    let (src, lba, pregap, mode) = image.open_track(track)?;
+    let mut cdrom = Track::new(TrackSource::Chd(src));
+    cdrom.track_pregap_sectors = i32::try_from(pregap).ok()?;
+    cdrom.track_first_sector = i32::try_from(lba).ok()?;
+    if !cdrom.open_bin(mode) {
+        log::debug!("Could not determine sector size for {mode} track");
+        return None;
     }
     Some(cdrom)
 }
@@ -1162,4 +1188,295 @@ pub(super) fn dreamcast(disc: &mut Disc<'_>) -> Option<String> {
     // rcheevos finalizes the hash even when the boot file is unreadable,
     // but reports the failure
     ok.then(|| finalize(md5))
+}
+
+/// `rc_hash_file_t` of `rc_cd_get_files`: a file of the disc (path,
+/// sector, size).
+struct ListedFile {
+    path: Vec<u8>,
+    sector: u32,
+    size: u32,
+}
+
+/// The most files `rc_cd_get_files` lists (`rc_hash_filelist_t`).
+const MAX_LISTED_FILES: usize = 64;
+/// The size of `rc_hash_filelist_t`'s path buffer.
+const LISTED_PATHS_BUFFER: usize = 2048;
+
+/// `rc_cd_get_files`: the files of the disc that `filter(name)` keeps
+/// (names without their `;version`, paths `\`-separated), at most 64.
+fn get_files(track: &mut Track<'_>, filter: fn(&[u8]) -> bool) -> Vec<ListedFile> {
+    let mut files = Vec::new();
+    let Some(mut info) = FileInfo::init(track) else {
+        return files;
+    };
+    let mut paths_used = 0;
+    get_files_recursive(&mut files, &mut paths_used, filter, track, &[], &mut info);
+    files
+}
+
+/// `rc_cd_get_files_recursive`: the files of the directory `info` walks,
+/// then of its subdirectories (at most 64, names under 32 bytes).
+fn get_files_recursive(
+    files: &mut Vec<ListedFile>,
+    paths_used: &mut usize,
+    filter: fn(&[u8]) -> bool,
+    track: &mut Track<'_>,
+    path: &[u8],
+    info: &mut FileInfo,
+) {
+    if files.len() == MAX_LISTED_FILES {
+        return;
+    }
+    let mut directories: Vec<(Vec<u8>, u32, u32)> = Vec::new();
+    while info.find_next_file(track) {
+        let name = info.name();
+        if info.entry(25) & 2 != 0 {
+            // a directory
+            if directories.len() < 64 && name.len() < 32 && name.first().is_some_and(|&c| c >= b' ')
+            {
+                let (sector, size) = info.sector_and_size();
+                directories.push((name.to_vec(), sector, size));
+            }
+            continue;
+        }
+        // the name without its version
+        let mut end = name.len();
+        let mut ptr = name.len().saturating_sub(1);
+        while ptr > 0 && name[ptr].is_ascii_digit() {
+            ptr -= 1;
+        }
+        if name.get(ptr) == Some(&b';') {
+            end = ptr;
+        }
+        let name = &name[..end];
+        if filter(name) && *paths_used + path.len() + name.len() + 2 < LISTED_PATHS_BUFFER {
+            let (sector, size) = info.sector_and_size();
+            let mut full = path.to_vec();
+            if !path.is_empty() {
+                full.push(b'\\');
+            }
+            full.extend_from_slice(name);
+            *paths_used += full.len() + 1;
+            files.push(ListedFile {
+                path: full,
+                sector,
+                size,
+            });
+            if files.len() == MAX_LISTED_FILES {
+                break;
+            }
+        }
+    }
+    if files.len() == MAX_LISTED_FILES {
+        return;
+    }
+
+    for (name, sector, size) in directories {
+        let mut sub = path.to_vec();
+        if !sub.is_empty() {
+            sub.push(b'\\');
+        }
+        sub.extend_from_slice(&name);
+        sub.truncate(255);
+        info.sector_index = sector;
+        info.remaining_size = size;
+        info.read_ptr = None;
+        get_files_recursive(files, paths_used, filter, track, &sub, info);
+    }
+}
+
+/// `rc_cd_generate_hash_from_file_list`: the files' contents, sorted by
+/// path.
+fn hash_file_list(track: &mut Track<'_>, mut files: Vec<ListedFile>) -> String {
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    let mut md5 = md5::Context::new();
+    for file in &files {
+        // a file that cannot be read is skipped (rcheevos reports it)
+        if !hash_cd_file(&mut md5, track, file.sector, file.size) {
+            log::debug!("Could not read {}", String::from_utf8_lossy(&file.path));
+        }
+    }
+    finalize(md5)
+}
+
+/// `rc_hash_fmtowns_cd_file_filter`: `AUTOEXEC.BAT` and the `.EXP`
+/// (32-bit) and `.EXE` (16-bit) executables.
+fn fmtowns_file_filter(name: &[u8]) -> bool {
+    let len = name.len();
+    if len > 5 && name[len - 4] == b'.' {
+        if name.eq_ignore_ascii_case(b"AUTOEXEC.BAT") {
+            return true;
+        }
+        let ext = &name[len - 3..];
+        if ext.eq_ignore_ascii_case(b"exp") || ext.eq_ignore_ascii_case(b"exe") {
+            return true;
+        }
+    }
+    false
+}
+
+/// `rc_hash_fmtowns` (CD images): the executables of track 1 sorted by
+/// path, or the first MiB of a disc booting from its `IPL4` boot sector.
+pub(super) fn fmtowns(disc: &mut Disc<'_>) -> Option<String> {
+    // FM Towns uses a generic DOS boot sequence (executing the
+    // autoexec.bat, etc). As best as I can tell, all games use RUN386.EXE
+    // to launch a .EXP file. As such, the hashing algorithm for FM Towns
+    // CDs is to find all .EXP files, sort them alphabetically, then build
+    // a hash from their contents.
+    let mut track = disc.open_track(1)?;
+    let files = get_files(&mut track, fmtowns_file_filter);
+    if files.is_empty() {
+        // If no EXP files were found, assume the disc is using a boot
+        // sector. Look for it.
+        let mut buffer = [0u8; 16];
+        if track.read_sector(0, &mut buffer) == buffer.len() && &buffer[..4] == b"IPL4" {
+            // The first four sectors are the boot code, but only 8KB. Read
+            // 1MB to get a reasonable hash.
+            let mut md5 = md5::Context::new();
+            hash_cd_file(&mut md5, &mut track, 0, 1024 * 1024);
+            return Some(finalize(md5));
+        }
+        log::debug!("No EXP files found");
+        return None;
+    }
+    Some(hash_file_list(&mut track, files))
+}
+
+/// A big-endian `u32` whose 16-bit halves are byteswapped (Jaguar CD).
+fn swapped_be32(b: &[u8], at: usize) -> u32 {
+    u32::from(b[at]) << 16
+        | u32::from(b[at + 1]) << 24
+        | u32::from(b[at + 2])
+        | u32::from(b[at + 3]) << 8
+}
+
+/// `rc_hash_jaguar_cd`: the boot executable named by the Atari header of
+/// the first track of the second session (or, for the homebrew loader,
+/// the executable of track 2).
+pub(super) fn jaguar_cd(disc: &mut Disc<'_>) -> Option<String> {
+    /// The hash of the homebrew loader's boot executable.
+    const HOMEBREW_LOADER: &str = "254487b59ab21bc005338e85cbf9fd2f";
+    let mut buffer = [0u8; 2352];
+    let mut byteswapped = false;
+    let mut size = 0u32;
+    let mut offset = 0usize;
+
+    // Jaguar CD header is in the first sector of the first data track OF
+    // THE SECOND SESSION. The first track must be an audio track, but may
+    // be a warning message or actual game audio
+    let mut track = disc.open_track(FIRST_OF_SECOND_SESSION)?;
+
+    // The header is an unspecified distance into the first sector, but
+    // usually two bytes in. It consists of 64 bytes of "TAIR" or "ATRI"
+    // repeating, depending on whether or not the data is byteswapped. Then
+    // another 32 byte that reads "ATARI APPROVED DATA HEADER ATRI "
+    // (possibly byteswapped). Then a big-endian 32-bit value for the
+    // address where the boot code should be loaded, and a second
+    // big-endian 32-bit value for the size of the boot code.
+    let mut sector = track.first_track_sector();
+    track.read_sector(sector, &mut buffer);
+    for i in 64..buffer.len() - 32 - 4 * 3 {
+        if &buffer[i..i + 32] == b"TARA IPARPVODED TA AEHDAREA RT I" {
+            byteswapped = true;
+            offset = i + 32 + 4;
+            size = swapped_be32(&buffer, offset);
+            break;
+        } else if &buffer[i..i + 32] == b"ATARI APPROVED DATA HEADER ATRI " {
+            byteswapped = false;
+            offset = i + 32 + 4;
+            size = u32::from_be_bytes([
+                buffer[offset],
+                buffer[offset + 1],
+                buffer[offset + 2],
+                buffer[offset + 3],
+            ]);
+            break;
+        }
+    }
+    if size == 0 {
+        // did not see ATARI APPROVED DATA HEADER
+        log::debug!("Not a Jaguar CD");
+        return None;
+    }
+
+    let mut second_pass = false;
+    loop {
+        let mut md5 = md5::Context::new();
+        offset += 4;
+        log::debug!(
+            "Hashing boot executable ({size} bytes starting at {offset} bytes into sector {sector})"
+        );
+        let mut size_left = u64::from(size).min(MAX_BUFFER_SIZE) as usize;
+        loop {
+            if byteswapped {
+                super::byteswap16(&mut buffer);
+            }
+            let remaining = buffer.len() - offset;
+            if remaining >= size_left {
+                md5.consume(&buffer[offset..offset + size_left]);
+                size_left = 0;
+                break;
+            }
+            md5.consume(&buffer[offset..]);
+            size_left -= remaining;
+            offset = 0;
+            sector += 1;
+            if track.read_sector(sector, &mut buffer) != buffer.len() {
+                break;
+            }
+        }
+        drop(track);
+        if size_left > 0 {
+            log::debug!("Not enough data");
+            return None;
+        }
+        let hash = finalize(md5);
+
+        // homebrew games all seem to have the same boot executable and
+        // store the actual game code in track 2. if we generated something
+        // other than the homebrew hash, return it. assume all homebrews
+        // are byteswapped. if we've already been through the loop a second
+        // time, just return the hash
+        if hash != HOMEBREW_LOADER || !byteswapped || second_pass {
+            return Some(hash);
+        }
+        second_pass = true;
+        log::debug!("Potential homebrew at sector {sector}, checking for KART data in track 2");
+
+        track = disc.open_track(2)?;
+        // track 2 of the homebrew code has the 64 bytes or ATRI followed by
+        // 32 bytes of "ATARI APPROVED DATA HEADER ATRI!", then 64 bytes of
+        // KART repeating.
+        sector = track.first_track_sector();
+        track.read_sector(sector, &mut buffer);
+        if &buffer[0x5E..0x66] != b"RT!IRTKA" {
+            log::debug!("Homebrew executable not found in track 2");
+            return None;
+        }
+        // found KART data
+        offset = 0xA6;
+        size = swapped_be32(&buffer, offset);
+    }
+}
+
+/// `rc_hash_ps3_disc` (ISO and CHD images): `PS3_GAME\PARAM.SFO` and
+/// `PS3_GAME\USRDIR\EBOOT.BIN`.
+pub(super) fn ps3(disc: &mut Disc<'_>) -> Option<String> {
+    let mut track = disc.open_track(1)?;
+    let mut md5 = md5::Context::new();
+    // PS3_GAME/PARAM.SFO contains key/value pairs identifying the game for
+    // the system (i.e. serial number, name, version).
+    // PS3_GAME/USRDIR/EBOOT.BIN is the encrypted primary executable.
+    for file in ["PS3_GAME\\PARAM.SFO", "PS3_GAME\\USRDIR\\EBOOT.BIN"] {
+        let Some((sector, size)) = find_file_sector(&mut track, file).filter(|&(s, _)| s != 0)
+        else {
+            log::debug!("Not a PS3 game disc ({file} not found)");
+            return None;
+        };
+        if !hash_cd_file(&mut md5, &mut track, sector, size) {
+            return None;
+        }
+    }
+    Some(finalize(md5))
 }

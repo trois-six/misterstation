@@ -53,9 +53,12 @@ use super::zip;
 use crate::app::file_data::FileData;
 use crate::app::platform_id::PlatformId;
 use crate::app::system_data::SystemData;
-use crate::core::utils::file_system_util;
 
+mod chd;
+mod cso;
 mod disc;
+mod nintendo;
+mod zip_index;
 
 /// rcheevos' `RC_CONSOLE_*` ids (RetroAchievements' console ids).
 #[allow(missing_docs)]
@@ -524,7 +527,8 @@ pub fn generate_from_file(console: u16, path: &str) -> Option<String> {
         MEGA_DRIVE | AMSTRAD_PC | APPLE_II | COMMODORE_64 | MSX | PC8800 if ext == "m3u" => {
             from_playlist(console, path)
         }
-        THREEDO | DREAMCAST | PCFX | PLAYSTATION | PLAYSTATION_2 | SEGA_CD | SATURN
+        THREEDO | DREAMCAST | FM_TOWNS | PCFX | PLAYSTATION | PLAYSTATION_2 | PLAYSTATION_3
+        | SEGA_CD | SATURN
             if ext == "m3u" =>
         {
             from_playlist(console, path)
@@ -536,29 +540,39 @@ pub fn generate_from_file(console: u16, path: &str) -> Option<String> {
                 Some(arcade(path))
             }
         }
-        THREEDO | DREAMCAST | PCFX | PLAYSTATION | PLAYSTATION_2 | SEGA_CD | SATURN | PSP
-        | NEO_GEO_CD | PC_ENGINE_CD
-            if ext == "chd" =>
-        {
-            log::warn!("cheevos -> CHD images are not supported ({path})");
-            None
-        }
+        ARDUBOY if ext == "arduboy" => zip_index::arduboy(path),
         PC_ENGINE_CD => {
-            if ext == "cue" {
+            if ext == "cue" || ext == "chd" {
                 disc::pce_cd(&mut disc::Disc::file(path))
             } else if ext == "m3u" {
                 from_playlist(console, path)
             } else {
-                // only cue sheets (and CHD images) are PC Engine CDs
+                // only cue sheets and CHD images are PC Engine CDs
                 None
             }
         }
         PSP if ext == "pbp" => hash_content(console, path, &mut FileSource::open(path)?),
+        // compressed ISO images, read as the ISO
         THREEDO | DREAMCAST | PCFX | PLAYSTATION | PLAYSTATION_2 | SEGA_CD | SATURN | PSP
-        | NEO_GEO_CD => disc_hash(console, &mut disc::Disc::file(path)),
-        ATARI_JAGUAR_CD | FM_TOWNS | GAMECUBE | WII | PLAYSTATION_3 | MS_DOS | NINTENDO_3DS => {
-            log::warn!("cheevos -> no hash rules for console {console} ({path})");
-            None
+        | NEO_GEO_CD
+            if ext == "cso" =>
+        {
+            let mut cso = cso::CsoSource::open(path)?;
+            disc_hash(console, &mut disc::Disc::single(&mut cso))
+        }
+        THREEDO | DREAMCAST | PCFX | PLAYSTATION | PLAYSTATION_2 | SEGA_CD | SATURN | PSP
+        | NEO_GEO_CD | ATARI_JAGUAR_CD => disc_hash(console, &mut disc::Disc::file(path)),
+        FM_TOWNS => fmtowns(path),
+        GAMECUBE => nintendo::gamecube(path),
+        WII => nintendo::wii(path),
+        NINTENDO_3DS => nintendo::nintendo_3ds(path),
+        MS_DOS => zip_index::ms_dos(path),
+        PLAYSTATION_3 => {
+            if ext == "iso" || ext == "chd" {
+                disc::ps3(&mut disc::Disc::file(path))
+            } else {
+                ps3_file(path)
+            }
         }
         _ => hash_content(console, path, &mut FileSource::open(path)?),
     }
@@ -576,8 +590,81 @@ fn disc_hash(console: u16, disc: &mut disc::Disc) -> Option<String> {
         SEGA_CD | SATURN => disc::sega_cd(disc),
         NEO_GEO_CD => disc::neogeo_cd(disc),
         PC_ENGINE_CD => disc::pce_cd(disc),
+        ATARI_JAGUAR_CD => disc::jaguar_cd(disc),
         _ => None,
     }
+}
+
+/// `rc_hash_fmtowns`: floppy images (`.hdm`, `.d88`, `.bin` under 2 MB)
+/// are hashed whole, CD images by their executables.
+fn fmtowns(path: &str) -> Option<String> {
+    let ext = extension(path);
+    let mut src = FileSource::open(path)?;
+    // hdm and d88 are floppy images. just hash the whole file. A bin less
+    // than 2MB (normally 1.2MB) is a floppy image. Assume anything larger
+    // is a CD, though those should be loaded indirectly through a cue.
+    if ext == "hdm" || ext == "d88" || (ext == "bin" && src.len() < 2 * 1024 * 1024) {
+        let size = src.len().min(MAX_BUFFER_SIZE);
+        return Some(md5_range(&mut src, 0, size, |_| {}));
+    }
+    drop(src);
+    disc::fmtowns(&mut disc::Disc::file(path))
+}
+
+/// `rc_hash_ps3_file`: an extracted game's `PARAM.SFO` and executable
+/// (`EBOOT.BIN`, the path), whole.
+///
+/// MiSTerStation addition: a game folder (Batocera's `.ps3` folders) is
+/// hashed through its `PS3_GAME/USRDIR/EBOOT.BIN` (disc layout) or
+/// `USRDIR/EBOOT.BIN` (installed package), which rcheevos expects as the
+/// path.
+fn ps3_file(path: &str) -> Option<String> {
+    let path = if std::path::Path::new(path).is_dir() {
+        let dir = path.trim_end_matches('/');
+        ["PS3_GAME/USRDIR/EBOOT.BIN", "USRDIR/EBOOT.BIN"]
+            .iter()
+            .map(|eboot| format!("{dir}/{eboot}"))
+            .find(|eboot| std::path::Path::new(eboot).is_file())?
+    } else {
+        path.to_owned()
+    };
+
+    // Determine PARAM.SFO location based on directory layout:
+    //   Retail extracted: .../PS3_GAME/USRDIR/EBOOT.BIN -> .../PS3_GAME/PARAM.SFO
+    //   PKG installed:    .../TITLE_ID/USRDIR/EBOOT.BIN -> .../TITLE_ID/PARAM.SFO
+    //   ELF flat:         .../EBOOT.BIN                 -> .../PARAM.SFO
+    let dir_len = if let Some(at) = path
+        .find("PS3_GAME/USRDIR/")
+        .or_else(|| path.find("PS3_GAME\\USRDIR\\"))
+    {
+        // strlen("PS3_GAME/")
+        at + 9
+    } else if let Some(at) = path.find("USRDIR/").or_else(|| path.find("USRDIR\\")) {
+        at
+    } else {
+        path.len() - file_name(&path).len()
+    };
+    let sfo = format!("{}PARAM.SFO", &path[..dir_len]);
+
+    let mut md5 = md5::Context::new();
+    let mut buffer = vec![0u8; CHUNK];
+    for (file, what) in [
+        (&sfo, "Not a PS3 game folder"),
+        (&path, "Could not open primary executable"),
+    ] {
+        let Ok(mut file) = File::open(file) else {
+            log::debug!("{what}");
+            return None;
+        };
+        loop {
+            let n = read_full(&mut file, &mut buffer);
+            md5.consume(&buffer[..n]);
+            if n < buffer.len() {
+                break;
+            }
+        }
+    }
+    Some(finalize(md5))
 }
 
 /// The hash of a ROM's content (a file, or the single ROM of an archive):
@@ -600,8 +687,8 @@ fn hash_content(console: u16, name: &str, src: &mut dyn Source) -> Option<String
         ARCADE => neogeo_cart(src),
         ARDUBOY => {
             if ext == "arduboy" {
-                // a zip package of the program and its flash data
-                log::warn!("cheevos -> .arduboy packages are not supported ({name})");
+                // a zip package inside an archive
+                log::warn!("cheevos -> .arduboy packages in archives are not supported ({name})");
                 None
             } else {
                 Some(text(src, capped))
@@ -611,13 +698,17 @@ fn hash_content(console: u16, name: &str, src: &mut dyn Source) -> Option<String
         THREEDO | DREAMCAST | PCFX | PLAYSTATION | PLAYSTATION_2 | SEGA_CD | SATURN | PSP
         | NEO_GEO_CD => {
             if ext == "cso" || ext == "chd" {
-                log::warn!("cheevos -> compressed images are not supported ({name})");
+                log::warn!("cheevos -> compressed images in archives are not supported ({name})");
                 return None;
             }
             disc_hash(console, &mut disc::Disc::single(src))
         }
-        PC_ENGINE_CD | ATARI_JAGUAR_CD | FM_TOWNS | GAMECUBE | WII | PLAYSTATION_3 | MS_DOS
-        | NINTENDO_3DS => None,
+        // rcheevos hashes an FM Towns buffer whole
+        FM_TOWNS => Some(md5_range(src, 0, capped, |_| {})),
+        // they are read from their own files only
+        PC_ENGINE_CD | ATARI_JAGUAR_CD | GAMECUBE | WII | PLAYSTATION_3 | MS_DOS | NINTENDO_3DS => {
+            None
+        }
         // generic whole-file hash
         _ => Some(md5_range(src, 0, capped, |_| {})),
     }
@@ -992,17 +1083,14 @@ pub fn system_console(system: &SystemData) -> u16 {
 }
 
 /// [`super::HashSpec::param`] of the RetroAchievements hash: the console
-/// of the game's system; `None` for the formats that cannot be hashed
-/// (`ThreadedHasher::start` skips them).
+/// of the game's system (`ThreadedHasher::start` skips the games without
+/// one).
 ///
 /// Batocera skips `.pbp` and `.cso` files ("currently unsupported
 /// formats" of its rcheevos); RetroAchievements hashes PSP `.pbp` files
-/// whole, so only compressed ISO images are skipped.
+/// whole, and `.cso` images are read as the ISO they compress, so none is
+/// skipped.
 pub fn game_console(game: &FileData) -> Option<u32> {
-    let ext = file_system_util::get_extension(game.get_path()).to_ascii_lowercase();
-    if ext == ".cso" {
-        return None;
-    }
     Some(u32::from(system_console(&game.get_system())))
 }
 
