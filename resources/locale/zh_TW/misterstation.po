@@ -8,6 +8,14 @@ msgstr ""
 "Language: zh_TW\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "已新增「{}」至「{}」"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "已將「{}」從「{}」移除"
+
 msgid "QUIT"
 msgstr "離開"
 
@@ -1190,6 +1198,9 @@ msgstr "顯示網路指示器圖示"
 msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
 msgstr "調整音量時在螢幕顯示"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "螢幕閱讀器（文字轉語音）"
+
 msgid "NETWORK SETTINGS"
 msgstr "網路設定"
 
@@ -1367,6 +1378,12 @@ msgid ""
 msgstr ""
 "校準光線槍\n"
 "對準目標開火來校準"
+
+msgid "SCREEN READER ENABLED"
+msgstr "螢幕閱讀器已啟用"
+
+msgid "SCREEN READER DISABLED"
+msgstr "螢幕閱讀器已停用"
 
 #. Batocera: Unknown
 msgid "unknown"

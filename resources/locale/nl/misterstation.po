@@ -8,6 +8,14 @@ msgstr ""
 "Language: nl\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "'{}' tot '{}' Toegevoegd"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "'{}' van '{}' Verwijderd"
+
 msgid "QUIT"
 msgstr "STOPPEN"
 
@@ -1246,6 +1254,9 @@ msgstr "TOON OVERLAY ALS VOLUME VERANDERT"
 msgid "FPS LIMIT"
 msgstr "FPS LIMIET"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "SCHERMLEZER (TEKST NAAR SPRAAK)"
+
 msgid "NETWORK SETTINGS"
 msgstr "INSTELLINGEN NETWERK"
 
@@ -1430,6 +1441,12 @@ msgid ""
 msgstr ""
 "KALIBREREN GUN\n"
 "Vuur op doelen om te kalibreren"
+
+msgid "SCREEN READER ENABLED"
+msgstr "SCHERMLEZER INGESCHAKELD"
+
+msgid "SCREEN READER DISABLED"
+msgstr "SCHERMLEZER UITGESCHAKELD"
 
 #. Batocera: Unknown
 msgid "unknown"

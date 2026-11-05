@@ -4,6 +4,21 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "Editing the '{}' Collection. Add/remove games with Y."
+msgstr ""
+
+msgid "Finished editing the '{}' Collection."
+msgstr ""
+
+msgid "Added '{}' to '{}'"
+msgstr ""
+
+msgid "Removed '{}' from '{}'"
+msgstr ""
+
+msgid "Press again to remove from '{}'"
+msgstr ""
+
 msgid "QUIT"
 msgstr ""
 
@@ -206,6 +221,9 @@ msgid "ENTER NAME"
 msgstr ""
 
 msgid "CREATE FROM THEME"
+msgstr ""
+
+msgid "Failed creating '{}' Collection. See log for details."
 msgstr ""
 
 msgid "SELECT COLLECTIONS"
@@ -1470,6 +1488,9 @@ msgstr ""
 msgid "FPS LIMIT"
 msgstr ""
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr ""
+
 msgid "NETWORK SETTINGS"
 msgstr ""
 
@@ -2108,6 +2129,12 @@ msgstr ""
 msgid ""
 "CALIBRATING GUN\n"
 "Fire on targets to calibrate"
+msgstr ""
+
+msgid "SCREEN READER ENABLED"
+msgstr ""
+
+msgid "SCREEN READER DISABLED"
 msgstr ""
 
 msgid "unknown"

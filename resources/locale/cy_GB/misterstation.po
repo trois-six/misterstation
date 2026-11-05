@@ -8,6 +8,14 @@ msgstr ""
 "Language: cy_GB\n"
 "Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n==3 ? 3 : n==6 ? 4 : 5);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Wedi adio '{}' i '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Wedi tynnu '{}' o '{}'"
+
 msgid "QUIT"
 msgstr "GADAEL"
 

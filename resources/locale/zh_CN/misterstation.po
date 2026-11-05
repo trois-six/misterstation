@@ -8,6 +8,14 @@ msgstr ""
 "Language: zh_CN\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "添加 '{}' 到 '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "移除 '{}' 从 '{}'"
+
 msgid "QUIT"
 msgstr "退出"
 
@@ -1241,6 +1249,9 @@ msgstr "音量变化时屏幕提示"
 msgid "FPS LIMIT"
 msgstr "FPS限制"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "屏幕阅读器（文本到语音）"
+
 msgid "NETWORK SETTINGS"
 msgstr "网络设置"
 
@@ -1424,6 +1435,12 @@ msgid ""
 msgstr ""
 "校准枪\n"
 "对准目标射击以进行校准"
+
+msgid "SCREEN READER ENABLED"
+msgstr "屏幕阅读器已启用"
+
+msgid "SCREEN READER DISABLED"
+msgstr "屏幕阅读器已关闭"
 
 #. Batocera: Unknown
 msgid "unknown"

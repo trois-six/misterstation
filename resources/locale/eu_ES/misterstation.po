@@ -8,6 +8,14 @@ msgstr ""
 "Language: eu_ES\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "'{}' hona gehitu da: '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "'{}' hemendik kendu da: '{}'"
+
 msgid "QUIT"
 msgstr "IRTEN"
 
@@ -1258,6 +1266,9 @@ msgstr "ERAKUTSI ADIERAZLEA BOLUMENA ALDATZEAN"
 msgid "FPS LIMIT"
 msgstr "FPS MUGA"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "PANTAILA-IRAKURGAILUA (TESTUA AHOTSERA)"
+
 msgid "NETWORK SETTINGS"
 msgstr "SAREAREN EZARPENAK"
 
@@ -1445,6 +1456,12 @@ msgid ""
 msgstr ""
 "PISTOLA KALIBRATZEN\n"
 "Egin tiro jomugei kalibratzeko"
+
+msgid "SCREEN READER ENABLED"
+msgstr "PANTAILA-IRAKURGAILUA GAITUTA"
+
+msgid "SCREEN READER DISABLED"
+msgstr "PANTAILA-IRAKURGAILUA DESGAITUTA"
 
 #. Batocera: Unknown
 msgid "unknown"

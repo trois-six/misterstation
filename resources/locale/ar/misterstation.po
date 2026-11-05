@@ -8,6 +8,14 @@ msgstr ""
 "Language: ar\n"
 "Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100 >= 3 && n%100<=10 ? 3 : n%100 >= 11 && n%100<=99 ? 4 : 5;\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "تم إضافة '{}' إلى '{}' ."
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "تم إزالة '{}' من '{}' ."
+
 msgid "QUIT"
 msgstr "خروج"
 
@@ -1255,6 +1263,9 @@ msgstr "عرض المستوى عند تغيير مستوى الصوت"
 msgid "FPS LIMIT"
 msgstr "حد الإطارات في الثانية"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "قارئ الشاشة"
+
 msgid "NETWORK SETTINGS"
 msgstr "إعدادات الشبكة"
 
@@ -1446,6 +1457,12 @@ msgid ""
 msgstr ""
 "معايرة المسدس\n"
 "أطلق النار على الأهداف للمعايرة"
+
+msgid "SCREEN READER ENABLED"
+msgstr "قارئ الشاشة مفعل"
+
+msgid "SCREEN READER DISABLED"
+msgstr "قارئ الشاشة معطل"
 
 #. Batocera: Unknown
 msgid "unknown"

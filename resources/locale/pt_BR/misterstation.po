@@ -8,6 +8,14 @@ msgstr ""
 "Language: pt_BR\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "'{}' adicionado ao '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "'{}' removido do '{}'"
+
 msgid "QUIT"
 msgstr "SAIR"
 
@@ -1261,6 +1269,9 @@ msgstr "EXIBIR INDICADOR VISUAL AO AJUSTAR O VOLUME"
 msgid "FPS LIMIT"
 msgstr "LIMITE DE FPS"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "LEITOR DE TELA (TEXTO PARA VOZ)"
+
 msgid "NETWORK SETTINGS"
 msgstr "AJUSTES DE REDE"
 
@@ -1448,6 +1459,12 @@ msgid ""
 msgstr ""
 "CALIBRANDO ARMA\n"
 "Atire nos alvos para calibrar"
+
+msgid "SCREEN READER ENABLED"
+msgstr "LEITOR DE TELA ATIVADO"
+
+msgid "SCREEN READER DISABLED"
+msgstr "LEITOR DE TELA DESATIVADO"
 
 #. Batocera: Unknown
 msgid "unknown"

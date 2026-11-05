@@ -8,6 +8,14 @@ msgstr ""
 "Language: el\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Προστεθηκε '{}' σε '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Αφαιρεθηκε '{}' απο '{}'"
+
 msgid "QUIT"
 msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΣΗ"
 
@@ -1053,6 +1061,9 @@ msgstr "ΕΜΦΑΝΙΣΗ ΔΕΙΚΤΗ ΔΙΚΤΥΟΥ"
 
 msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
 msgstr "ΕΜΦΑΝΙΣΗ ΕΝΔΕΙΞΗΣ ΟΤΑΝ ΑΛΛΑΖΕΙ Η ΕΝΤΑΣΗ"
+
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "ΑΝΑΓΝΩΣΤΗΣ ΟΘΟΝΗΣ (ΚΕΙΜΕΝΟ ΣΕ ΟΜΙΛΙΑ)"
 
 msgid "NETWORK SETTINGS"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΔΙΚΤΥΟΥ"

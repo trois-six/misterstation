@@ -8,6 +8,14 @@ msgstr ""
 "Language: ko\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "'{}'을(를) '{}'에 추가함"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "'{}'에서 '{}'을(를) 제거함"
+
 msgid "QUIT"
 msgstr "종료"
 
@@ -1232,6 +1240,9 @@ msgstr "볼륨 변경 시 오버레이 표시"
 msgid "FPS LIMIT"
 msgstr "FPS 제한"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "스크린 리더 (텍스트 음성 변환)"
+
 msgid "NETWORK SETTINGS"
 msgstr "네트워크 설정"
 
@@ -1415,6 +1426,12 @@ msgid ""
 msgstr ""
 "건 보정\n"
 "목표물을 쏘아 보정"
+
+msgid "SCREEN READER ENABLED"
+msgstr "스크린 리더 활성화"
+
+msgid "SCREEN READER DISABLED"
+msgstr "스크린 리더 비활성화"
 
 #. Batocera: Unknown
 msgid "unknown"

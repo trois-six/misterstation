@@ -8,6 +8,14 @@ msgstr ""
 "Language: sk_SK\n"
 "Plural-Forms: nplurals=3; plural=( n == 1 ) ? 0 : ( n >= 2 && n <= 4 ) ? 1 : 2;\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Pridané '{}' do '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Odobrané '{}' z '{}'"
+
 msgid "QUIT"
 msgstr "Ukončiť"
 
@@ -1232,6 +1240,9 @@ msgstr "Zobraziť indikátor siete"
 msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
 msgstr "Zobraziť prekrytie pri zmene hlasitosti"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "Čítačka obrazovky (text na reč)"
+
 msgid "NETWORK SETTINGS"
 msgstr "Nastavenia siete"
 
@@ -1417,6 +1428,12 @@ msgid ""
 msgstr ""
 "Kalibrácia zbrane\n"
 "Vystreľte na cieľ na kalibráciu"
+
+msgid "SCREEN READER ENABLED"
+msgstr "Čítačka obrazovky povolená"
+
+msgid "SCREEN READER DISABLED"
+msgstr "Čítačka obrazovky zakázaná"
 
 #. Batocera: Unknown
 msgid "unknown"

@@ -8,6 +8,14 @@ msgstr ""
 "Language: ru_RU\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "'{}' добавлено в '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "'{}' удалено из '{}'"
+
 msgid "QUIT"
 msgstr "ВЫХОД"
 
@@ -1235,6 +1243,9 @@ msgstr "ПОКАЗАТЬ ОВЕРЛЕЙ ПРИ ИЗМ. ГРОМКОСТИ"
 msgid "FPS LIMIT"
 msgstr "ЛИМИТ FPS"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "ЭКРАННЫЙ ДИКТОР (ТЕКСТ В РЕЧЬ)"
+
 msgid "NETWORK SETTINGS"
 msgstr "НАСТРОЙКИ СЕТИ"
 
@@ -1420,6 +1431,12 @@ msgid ""
 msgstr ""
 "КАЛИБРОВКА ПИСТОЛЕТА\n"
 "Стреляйте по мишеням для калибровки"
+
+msgid "SCREEN READER ENABLED"
+msgstr "ЭКРАННЫЙ ДИКТОР ВКЛЮЧЕН"
+
+msgid "SCREEN READER DISABLED"
+msgstr "ЭКРАННЫЙ ДИКТОР ВЫКЛЮЧЕН"
 
 #. Batocera: Unknown
 msgid "unknown"

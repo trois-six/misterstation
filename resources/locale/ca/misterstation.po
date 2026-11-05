@@ -8,6 +8,14 @@ msgstr ""
 "Language: ca\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Agregat ‘{}’ a ‘{}’"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Eliminat ‘{}’ de ‘{}’"
+
 msgid "QUIT"
 msgstr "SORTIR"
 
@@ -1258,6 +1266,9 @@ msgstr "MOSTRAR SUPERPOSICIÓ AL CANVIAR EL VOLUM"
 msgid "FPS LIMIT"
 msgstr "LÍMIT D’FPS"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "LECTOR DE PANTALLA (DICTAT DE TEXT)"
+
 msgid "NETWORK SETTINGS"
 msgstr "PARÀMETRES DE XARXA"
 
@@ -1445,6 +1456,12 @@ msgid ""
 msgstr ""
 "CALIBRANT PISTOLA\n"
 "Dispara als objectius per a calibrar"
+
+msgid "SCREEN READER ENABLED"
+msgstr "LECTOR DE PANTALLA HABILITAT"
+
+msgid "SCREEN READER DISABLED"
+msgstr "LECTOR DE PANTALLA DESHABILITAT"
 
 #. Batocera: Unknown
 msgid "unknown"

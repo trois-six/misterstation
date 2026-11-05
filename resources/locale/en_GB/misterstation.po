@@ -8,6 +8,14 @@ msgstr ""
 "Language: en_GB\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Added '{}' to '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Removed '{}' from '{}'"
+
 msgid "QUIT"
 msgstr "QUIT"
 
@@ -1169,6 +1177,9 @@ msgstr "SHOW NETWORK INDICATOR"
 msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
 msgstr "SHOW OVERLAY WHEN VOLUME CHANGES"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "SCREEN READER (TEXT TO SPEECH)"
+
 msgid "NETWORK SETTINGS"
 msgstr "NETWORK SETTINGS"
 
@@ -1338,6 +1349,12 @@ msgid ""
 msgstr ""
 "CALIBRATING GUN\n"
 "Fire on targets to calibrate"
+
+msgid "SCREEN READER ENABLED"
+msgstr "SCREEN READER ENABLED"
+
+msgid "SCREEN READER DISABLED"
+msgstr "SCREEN READER DISABLED"
 
 #. Batocera: Unknown
 msgid "unknown"

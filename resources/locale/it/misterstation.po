@@ -8,6 +8,14 @@ msgstr ""
 "Language: it\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Aggiunto' {}' a '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Rimosso '{}' da '{}'"
+
 msgid "QUIT"
 msgstr "ESCI"
 
@@ -1235,6 +1243,9 @@ msgstr "INTERFACCIA DURANTE IL CAMBIO VOLUME"
 msgid "FPS LIMIT"
 msgstr "LIMITE FPS"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "SINTESI VOCALE (TEXT TO SPEECH)"
+
 msgid "NETWORK SETTINGS"
 msgstr "OPZIONI RETE"
 
@@ -1419,6 +1430,12 @@ msgid ""
 msgstr ""
 "CALIBRAZIONE PISTOLA\n"
 "Spara sui bersagli per calibrare"
+
+msgid "SCREEN READER ENABLED"
+msgstr "SINTESI VOCALE ATTIVATA"
+
+msgid "SCREEN READER DISABLED"
+msgstr "SINTESI VOCALE DISATTIVATA"
 
 #. Batocera: Unknown
 msgid "unknown"

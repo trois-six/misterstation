@@ -8,6 +8,14 @@ msgstr ""
 "Language: sv_SE\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Lade till '{}' till '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Tog bort '{}' från '{}'"
+
 msgid "QUIT"
 msgstr "AVSLUTA"
 
@@ -1258,6 +1266,9 @@ msgstr "VISA ÖVERLÄGG NÄR VOLYMEN ÄNDRAS"
 msgid "FPS LIMIT"
 msgstr "FPS-GRÄNS"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "SKÄRMLÄSARE (TEXT TILL TAL)"
+
 msgid "NETWORK SETTINGS"
 msgstr "NÄTVERKSINSTÄLLNINGAR"
 
@@ -1445,6 +1456,12 @@ msgid ""
 msgstr ""
 "KALIBRERING AV VAPNET\n"
 "Skjut på mål för att kalibrera"
+
+msgid "SCREEN READER ENABLED"
+msgstr "SKÄRMLÄSARE AKTIVERAD"
+
+msgid "SCREEN READER DISABLED"
+msgstr "SKÄRMLÄSARE FUNKTIONSHINDRAD"
 
 #. Batocera: Unknown
 msgid "unknown"

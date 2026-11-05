@@ -8,6 +8,14 @@ msgstr ""
 "Language: id_ID\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Ditambahkan '{}' sampai '{}"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Dihapus '{}' dari '{}'"
+
 msgid "QUIT"
 msgstr "KELUAR"
 
@@ -1246,6 +1254,9 @@ msgstr "TAMPILKAN OVERLAY SAAT VOLUME BERUBAH"
 msgid "FPS LIMIT"
 msgstr "BATAS FPS"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "PEMBACA LAYAR (TEKS UCAPAN)"
+
 msgid "NETWORK SETTINGS"
 msgstr "PENGATURAN JARINGAN"
 
@@ -1429,6 +1440,12 @@ msgid ""
 msgstr ""
 "KALIBRASI GUN\n"
 "Sesuaikan Target untuk Melakukan Kalibrasi"
+
+msgid "SCREEN READER ENABLED"
+msgstr "PEMBACA LAYAR DIAKTIFKAN"
+
+msgid "SCREEN READER DISABLED"
+msgstr "PEMBACA LAYAR DIMATIKAN"
 
 #. Batocera: Unknown
 msgid "unknown"

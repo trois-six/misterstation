@@ -8,6 +8,14 @@ msgstr ""
 "Language: fr\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "'{}' ajouté à '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "'{}' supprimé de '{}'"
+
 msgid "QUIT"
 msgstr "QUITTER"
 
@@ -1259,6 +1267,9 @@ msgstr "NOTIFIER LE CHANGEMENT DU VOLUME"
 msgid "FPS LIMIT"
 msgstr "LIMITE D’IPS"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "LECTEUR D'ÉCRAN (SYNTHÈSE VOCALE)"
+
 msgid "NETWORK SETTINGS"
 msgstr "PARAMÈTRES RÉSEAU"
 
@@ -1446,6 +1457,12 @@ msgid ""
 msgstr ""
 "CALIBRATION DU PISTOLET\n"
 "Calibrez en tirant sur les cibles"
+
+msgid "SCREEN READER ENABLED"
+msgstr "LECTEUR D’ÉCRAN ACTIVÉ"
+
+msgid "SCREEN READER DISABLED"
+msgstr "LECTEUR D’ÉCRAN DÉSACTIVÉ"
 
 #. Batocera: Unknown
 msgid "unknown"

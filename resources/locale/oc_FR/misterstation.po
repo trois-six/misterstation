@@ -8,6 +8,14 @@ msgstr ""
 "Language: oc_FR\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "'{}' apondut a {}"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "'{}' tirat de '{}'"
+
 msgid "QUIT"
 msgstr "QUITAR"
 

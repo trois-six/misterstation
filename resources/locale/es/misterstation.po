@@ -8,6 +8,14 @@ msgstr ""
 "Language: es\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Añadido '{}' a '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Borrado '{}' de '{}'"
+
 msgid "QUIT"
 msgstr "SALIR"
 
@@ -1249,6 +1257,9 @@ msgstr "MOSTRAR BARRA DE VOLUMEN AL CAMBIAR EL VOLUMEN"
 msgid "FPS LIMIT"
 msgstr "LÍMITE DE FPS"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "LECTOR DE PANTALLA (TEXTO A VOZ)"
+
 msgid "NETWORK SETTINGS"
 msgstr "AJUSTES DE RED"
 
@@ -1426,6 +1437,12 @@ msgstr "OPCIONES"
 #. Batocera: Favorite
 msgid "favorite"
 msgstr "Favorito"
+
+msgid "SCREEN READER ENABLED"
+msgstr "LECTOR DE PANTALLA ACTIVADO"
+
+msgid "SCREEN READER DISABLED"
+msgstr "LECTOR DE PANTALLA DESACTIVADO"
 
 #. Batocera: Unknown
 msgid "unknown"

@@ -8,6 +8,14 @@ msgstr ""
 "Language: vi_VN\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Đã thêm '{}' vào '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Đã xóa '{}' từ '{}'"
+
 msgid "QUIT"
 msgstr "THOÁT"
 
@@ -1181,6 +1189,9 @@ msgstr "HIỂN THỊ LƯU LƯỢNG MẠNG"
 msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
 msgstr "HIỂN THỊ LỚP PHỦ KHI ÂM LƯỢNG THAY ĐỔI"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "TRÌNH ĐỌC MÀN HÌNH (VĂN BẢN SANG GIỌNG NÓI)"
+
 msgid "NETWORK SETTINGS"
 msgstr "CÀI ĐẶT MẠNG"
 
@@ -1358,6 +1369,12 @@ msgid ""
 msgstr ""
 "HIỆU CHỈNH SÚNG\n"
 "Bắn vào mục tiêu để hiệu chỉnh"
+
+msgid "SCREEN READER ENABLED"
+msgstr "BẬT TRÌNH ĐỌC MÀN HÌNH"
+
+msgid "SCREEN READER DISABLED"
+msgstr "TẮT TRÌNH ĐỌC MÀN HÌNH"
 
 #. Batocera: Unknown
 msgid "unknown"

@@ -8,6 +8,14 @@ msgstr ""
 "Language: nb_NO\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "La '{}' til '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Fjernet '{}' fra '{}'"
+
 msgid "QUIT"
 msgstr "SLUTT"
 
@@ -1181,6 +1189,9 @@ msgstr "VIS NETTVERKSINDIKATOR"
 msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
 msgstr "VIS OVERLEGG NÅR VOLUMET ENDRES"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "SKJERMLESER (TEKST TIL TALE)"
+
 msgid "NETWORK SETTINGS"
 msgstr "NETTVERKSINSTILLINGER"
 
@@ -1359,6 +1370,12 @@ msgid ""
 msgstr ""
 "KALIBRERER PISTOL\n"
 "Skyt på mål for å kalibrere"
+
+msgid "SCREEN READER ENABLED"
+msgstr "SKJERMLESER AKTIVERT"
+
+msgid "SCREEN READER DISABLED"
+msgstr "SKJERMLESER DEAKTIVERT"
 
 #. Batocera: Unknown
 msgid "unknown"

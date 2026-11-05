@@ -8,6 +8,14 @@ msgstr ""
 "Language: ja_JP\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "'{}' を '{}' に追加しました"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "'{}' を '{}' から削除しました"
+
 msgid "QUIT"
 msgstr "終了"
 
@@ -1253,6 +1261,9 @@ msgstr "音量変更を画面に表示"
 msgid "FPS LIMIT"
 msgstr "FPS 制限"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "スクリーンリーダー（音声合成）"
+
 msgid "NETWORK SETTINGS"
 msgstr "ネットワーク設定"
 
@@ -1439,6 +1450,12 @@ msgid ""
 msgstr ""
 "銃キャリブレーション\n"
 "ターゲットに発射して較正"
+
+msgid "SCREEN READER ENABLED"
+msgstr "スクリーンリーダー有効"
+
+msgid "SCREEN READER DISABLED"
+msgstr "スクリーンリーダー無効"
 
 #. Batocera: Unknown
 msgid "unknown"

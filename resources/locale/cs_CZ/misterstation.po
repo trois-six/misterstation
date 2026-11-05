@@ -8,6 +8,14 @@ msgstr ""
 "Language: cs_CZ\n"
 "Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Přidáno '{}' do '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Odstraněno '{}' z '{}'"
+
 msgid "QUIT"
 msgstr "UKONČIT"
 
@@ -1189,6 +1197,9 @@ msgstr "ZOBRAZIT INDIKÁTOR SÍTĚ"
 msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
 msgstr "ZOBRAZIT PŘEKRYTÍ PŘI ZMĚNĚ HLASITOSTI"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "ČTEČKA OBRAZOVKY (PŘEVOD TEXTU NA ŘEČ)"
+
 msgid "NETWORK SETTINGS"
 msgstr "NASTAVENÍ INTERNETU"
 
@@ -1368,6 +1379,12 @@ msgid ""
 msgstr ""
 "KALIBRACE ZBRANĚ\n"
 "Střelba na cíle pro kalibraci"
+
+msgid "SCREEN READER ENABLED"
+msgstr "POVOLENÁ ČTEČKA OBRAZOVKY"
+
+msgid "SCREEN READER DISABLED"
+msgstr "VYPNUTÁ ČTEČKA OBRAZOVKY"
 
 #. Batocera: Unknown
 msgid "unknown"

@@ -8,6 +8,14 @@ msgstr ""
 "Language: hu\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "'{}' hozzáadva '{}' -hez"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "'{}' eltávolítva '{}' -ból"
+
 msgid "QUIT"
 msgstr "KILÉPÉS"
 
@@ -1230,6 +1238,9 @@ msgstr "HÁLÓZATI JELZŐ MEGJELENÍTÉSE"
 msgid "SHOW OVERLAY WHEN VOLUME CHANGES"
 msgstr "HANGERŐ VÁLTOZTATÁSAKOR A CSÚSZKA MUTATÁSA"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "KÉPERNYŐOLVASÓ (SZÖVEGFELOLVASÁS)"
+
 msgid "NETWORK SETTINGS"
 msgstr "HÁLÓZATI BEÁLLÍTÁSOK"
 
@@ -1414,6 +1425,12 @@ msgid ""
 msgstr ""
 "FEGYVER KALIBRÁCIÓ\n"
 "Tűz a kalibrálandó célpontokra"
+
+msgid "SCREEN READER ENABLED"
+msgstr "KÉPERNYŐOLVASÓ ENGEDÉLYEZVE"
+
+msgid "SCREEN READER DISABLED"
+msgstr "A KÉPERNYŐOLVASÓ LE VAN TILTVA"
 
 #. Batocera: Unknown
 msgid "unknown"

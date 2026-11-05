@@ -944,6 +944,9 @@ msgstr "KUVAKE JA TEKSTI"
 msgid "SHOW NETWORK INDICATOR"
 msgstr "NÄYTÄ VERKKOYHTEYDEN KUVAKE"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "NÄYTÖNLUKIJA (TEKSTI PUHEEKSI)"
+
 msgid "NETWORK SETTINGS"
 msgstr "VERKKOASETUKSET"
 
@@ -1077,6 +1080,12 @@ msgstr "ASETUKSET"
 #. Batocera: Favorite
 msgid "favorite"
 msgstr "Suosikki"
+
+msgid "SCREEN READER ENABLED"
+msgstr "NÄYTÖNSÄÄSTÄJÄ OTETTU KÄYTTÖÖN"
+
+msgid "SCREEN READER DISABLED"
+msgstr "NÄYTÖNSÄÄSTÄJÄ POISTETTU KÄYTÖSTÄ"
 
 #. Batocera: Unknown
 msgid "unknown"

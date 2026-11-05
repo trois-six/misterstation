@@ -8,6 +8,14 @@ msgstr ""
 "Language: ro_RO\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n==0 || (n!=1 && n%100>=1 && n%100<=19) ? 1 : 2);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "S-a adăugat „{}” la „{}”"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "S-a eliminat „{}” din „{}”"
+
 msgid "QUIT"
 msgstr "IEȘIRE"
 
@@ -1257,6 +1265,9 @@ msgstr "ARATĂ PE ECRAN CÂND VOLUMUL SE MODIFICĂ"
 msgid "FPS LIMIT"
 msgstr "LIMITĂ FPS"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "CITITOR ECRAN (TEXT VORBIT)"
+
 msgid "NETWORK SETTINGS"
 msgstr "SETĂRI REȚEA"
 
@@ -1445,6 +1456,12 @@ msgid ""
 msgstr ""
 "SE CALIBREAZĂ PISTOLUL\n"
 "Trage în ținte pentru a-l calibra"
+
+msgid "SCREEN READER ENABLED"
+msgstr "CITITOR DE ECRAN ACTIVAT"
+
+msgid "SCREEN READER DISABLED"
+msgstr "CITITOR DE ECRAN DEZACTIVAT"
 
 #. Batocera: Unknown
 msgid "unknown"

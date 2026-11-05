@@ -8,6 +8,14 @@ msgstr ""
 "Language: tr\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Added '%s' to '%s'
+msgid "Added '{}' to '{}'"
+msgstr "Eklendi '{}' -ye '{}'"
+
+#. Batocera: Removed '%s' from '%s'
+msgid "Removed '{}' from '{}'"
+msgstr "Kaldırıldı '{}' -den '{}'"
+
 msgid "QUIT"
 msgstr "ÇIKIŞ"
 
@@ -1257,6 +1265,9 @@ msgstr "SES DEĞİŞTİĞİNDE EKRANDA GÖRÜNTÜLE"
 msgid "FPS LIMIT"
 msgstr "FPS SINIRI"
 
+msgid "SCREEN READER (TEXT TO SPEECH)"
+msgstr "EKRAN OKUYUCU (METİNDEN SESE)"
+
 msgid "NETWORK SETTINGS"
 msgstr "AĞ AYARLARI"
 
@@ -1444,6 +1455,12 @@ msgid ""
 msgstr ""
 "SİLAH KALİBRE EDİLİYOR\n"
 "Kalibrasyon için hedeflere ateş et"
+
+msgid "SCREEN READER ENABLED"
+msgstr "EKRAN OKUYUCUSU AKTİF EDİLDİ"
+
+msgid "SCREEN READER DISABLED"
+msgstr "EKRAN OKUYUCUSU PASİF EDİLDİ"
 
 #. Batocera: Unknown
 msgid "unknown"
