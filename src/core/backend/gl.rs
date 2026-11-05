@@ -38,7 +38,7 @@ use sdl2::video::{GLContext, GLProfile, SwapInterval};
 use super::sdl::{SdlDisplay, screen_rect_to_window};
 use crate::core::renderer::{
     Backend, Blend, DisplayList, DrawCmd, Geometry, GpuHandle, ListCmd, Pixels, Primitive, Rect,
-    Texture, TextureType, Vertex, same_texture,
+    Swap, Texture, TextureType, Vertex, same_texture,
 };
 
 // ---------------------------------------------------------------------------
@@ -321,8 +321,9 @@ pub fn setup_window(video: &VideoSubsystem) {
     attr.set_accelerated_visual(true);
 }
 
-/// `setSwapInterval`.
-fn set_swap_interval(video: &VideoSubsystem, vsync: bool) {
+/// `setSwapInterval`. Returns whether the swaps wait for the vertical
+/// blank (`VSync` asked for and accepted by the driver).
+fn set_swap_interval(video: &VideoSubsystem, vsync: bool) -> bool {
     if vsync {
         // SDL_GL_SetSwapInterval(0) for immediate updates (no vsync, default),
         // 1 for updates synchronized with the vertical retrace,
@@ -335,9 +336,12 @@ fn set_swap_interval(video: &VideoSubsystem, vsync: bool) {
                 .is_err()
         {
             warn!("Tried to enable vsync, but failed! ({})", sdl2::get_error());
+            return false;
         }
+        true
     } else {
         let _ = video.gl_set_swap_interval(SwapInterval::Immediate);
+        false
     }
 }
 
@@ -479,6 +483,14 @@ pub struct GlBackend {
     batches: Vec<Batch>,
     scratch: Vec<u8>,
     cache: StateCache,
+    /// What a swap does: [`Swap::Synced`] with a `VSync` swap interval,
+    /// [`Swap::Presented`] without.
+    swap: Swap,
+    /// What the last frame did ([`Backend::last_swap`]).
+    last_swap: Swap,
+    /// The window shows the last frame handed to the backend (false until
+    /// the first one is swapped in).
+    shown: bool,
     // Drop order: the context goes before the window (`destroyContext`, then
     // `SDL_DestroyWindow`).
     _context: GLContext,
@@ -566,7 +578,7 @@ impl GlBackend {
         };
 
         display.set_icon();
-        set_swap_interval(&display.video, vsync);
+        let synced = set_swap_interval(&display.video, vsync);
 
         let mut backend = Self {
             gl,
@@ -579,6 +591,13 @@ impl GlBackend {
             batches: Vec::new(),
             scratch: Vec::new(),
             cache: StateCache::default(),
+            swap: if synced {
+                Swap::Synced
+            } else {
+                Swap::Presented
+            },
+            last_swap: Swap::Unchanged,
+            shown: false,
             _context: context,
             display,
         };
@@ -840,15 +859,33 @@ impl GlBackend {
 }
 
 impl Backend for GlBackend {
-    /// Draws the frame and swaps (`swapBuffers`). GL repaints everything
-    /// every frame, like ES, so `force` changes nothing.
-    fn render_list(&mut self, list: &DisplayList, _prev: &DisplayList, _force: bool) {
+    /// Draws the frame and swaps (`swapBuffers`), repainting everything
+    /// like ES; but a frame drawing exactly what the window shows (the same
+    /// display list as the previous frame, which was swapped in, and
+    /// nothing invalidated the window since: `force`) is neither drawn nor
+    /// swapped. Every frame is a whole repaint, so the back buffer's stale
+    /// contents (the frame before last, after a swap) never show.
+    fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
+        if !force && self.shown && list == prev {
+            // textures dropped meanwhile are still deleted
+            self.collect_garbage();
+            self.last_swap = Swap::Unchanged;
+            return;
+        }
         self.draw(list);
         self.display.window.gl_swap_window();
+        self.shown = true;
+        self.last_swap = self.swap;
+        #[cfg(feature = "perf-stats")]
+        list.gpu_frame_stats(&self.display.geometry);
     }
 
     fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
         self.render_list(&DisplayList::from_cmds(cmds), &DisplayList::new(), true);
+    }
+
+    fn last_swap(&self) -> Swap {
+        self.last_swap
     }
 }
 
@@ -1209,5 +1246,22 @@ mod tests {
         assert_eq!(backend.graveyard.borrow().len(), 1);
         backend.draw(&DisplayList::from_cmds(&[]));
         assert!(backend.graveyard.borrow().is_empty());
+
+        // Without VSync a swap presents without waiting; a frame equal to
+        // the one on display is neither drawn nor swapped, unless forced.
+        let mut c = cmd(Primitive::TriangleStrip, 0, None, full);
+        c.verts = quad(1.0, 1.0, 9.0, 9.0, 0xFFFF_FFFF);
+        let first = DisplayList::from_cmds(std::slice::from_ref(&c));
+        backend.render_list(&first, &DisplayList::new(), true);
+        assert_eq!(backend.last_swap(), Swap::Presented);
+        let same = DisplayList::from_cmds(std::slice::from_ref(&c));
+        backend.render_list(&same, &first, false);
+        assert_eq!(backend.last_swap(), Swap::Unchanged);
+        backend.render_list(&same, &first, true);
+        assert_eq!(backend.last_swap(), Swap::Presented);
+        c.verts = quad(2.0, 1.0, 9.0, 9.0, 0xFFFF_FFFF);
+        let moved = DisplayList::from_cmds(std::slice::from_ref(&c));
+        backend.render_list(&moved, &same, false);
+        assert_eq!(backend.last_swap(), Swap::Presented);
     }
 }

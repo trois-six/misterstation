@@ -40,7 +40,7 @@ use self::ffi::{GLenum, GLuint, Gl};
 use super::sdl::{SdlDisplay, screen_rect_to_window};
 use crate::core::renderer::{
     Backend, Blend, DisplayList, DrawCmd, Geometry, GpuHandle, ListCmd, Pixels, Primitive, Rect,
-    Texture, TextureType, Vertex, same_texture,
+    Swap, Texture, TextureType, Vertex, same_texture,
 };
 
 /// Whether this build drives an OpenGL ES 1.0 context (`USE_OPENGLES_10`)
@@ -286,8 +286,9 @@ pub fn setup_window(video: &VideoSubsystem) {
     attr.set_accelerated_visual(true);
 }
 
-/// `setSwapInterval`.
-fn set_swap_interval(video: &VideoSubsystem, vsync: bool) {
+/// `setSwapInterval`. Returns whether the swaps wait for the vertical
+/// blank (`VSync` asked for and accepted by the driver).
+fn set_swap_interval(video: &VideoSubsystem, vsync: bool) -> bool {
     // vsync
     if vsync {
         // SDL_GL_SetSwapInterval(0) for immediate updates (no vsync, default),
@@ -302,9 +303,12 @@ fn set_swap_interval(video: &VideoSubsystem, vsync: bool) {
                 .is_err()
         {
             warn!("Tried to enable vsync, but failed! ({})", sdl2::get_error());
+            return false;
         }
+        true
     } else {
         let _ = video.gl_set_swap_interval(SwapInterval::Immediate);
+        false
     }
 }
 
@@ -408,6 +412,14 @@ pub struct GlLegacyBackend {
     batches: Vec<Batch>,
     scratch: Vec<u8>,
     cache: StateCache,
+    /// What a swap does: [`Swap::Synced`] with a `VSync` swap interval,
+    /// [`Swap::Presented`] without.
+    swap: Swap,
+    /// What the last frame did ([`Backend::last_swap`]).
+    last_swap: Swap,
+    /// The window shows the last frame handed to the backend (false until
+    /// the first one is swapped in).
+    shown: bool,
     // Drop order: the context goes before the window (`destroyContext`, then
     // `SDL_DestroyWindow`).
     context: GLContext,
@@ -466,6 +478,9 @@ impl GlLegacyBackend {
             batches: Vec::new(),
             scratch: Vec::new(),
             cache: StateCache::default(),
+            swap: Swap::Synced,
+            last_swap: Swap::Unchanged,
+            shown: false,
             context,
             display,
         };
@@ -492,7 +507,11 @@ impl GlLegacyBackend {
 
         // Renderer::createWindow, after createContext.
         backend.display.set_icon();
-        set_swap_interval(&backend.display.video, vsync);
+        backend.swap = if set_swap_interval(&backend.display.video, vsync) {
+            Swap::Synced
+        } else {
+            Swap::Presented
+        };
 
         // Renderer::init
         let geometry = backend.display.geometry;
@@ -749,15 +768,33 @@ impl GlLegacyBackend {
 impl Backend for GlLegacyBackend {
     /// Draws the frame and swaps (`swapBuffers`: `SDL_GL_SwapWindow`, whose
     /// trailing `glClear` is done at the start of the next frame by
-    /// [`GlLegacyBackend::draw_list`]). GL repaints everything every frame,
-    /// like ES, so `force` changes nothing.
-    fn render_list(&mut self, list: &DisplayList, _prev: &DisplayList, _force: bool) {
+    /// [`GlLegacyBackend::draw_list`]), repainting everything like ES; but
+    /// a frame drawing exactly what the window shows (the same display list
+    /// as the previous frame, which was swapped in, and nothing invalidated
+    /// the window since: `force`) is neither drawn nor swapped. Every frame
+    /// is a whole repaint, so the back buffer's stale contents (the frame
+    /// before last, after a swap) never show.
+    fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
+        if !force && self.shown && list == prev {
+            // textures dropped meanwhile are still deleted
+            self.collect_garbage();
+            self.last_swap = Swap::Unchanged;
+            return;
+        }
         self.draw_list(list);
         self.display.window.gl_swap_window();
+        self.shown = true;
+        self.last_swap = self.swap;
+        #[cfg(feature = "perf-stats")]
+        list.gpu_frame_stats(&self.display.geometry);
     }
 
     fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
         self.render_list(&DisplayList::from_cmds(cmds), &DisplayList::new(), true);
+    }
+
+    fn last_swap(&self) -> Swap {
+        self.last_swap
     }
 }
 
@@ -1255,6 +1292,31 @@ mod tests {
             assert_matches_software(&backend, &reference, "second frame");
             assert_eq!(backend.gl.errors.get(), 0, "GL errors");
         }
+    }
+
+    #[test]
+    fn frames_equal_to_the_one_on_display_are_not_drawn_again() {
+        let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(mut backend) = open(0) else {
+            return;
+        };
+        let (glyph, image) = textures();
+        let first = DisplayList::from_cmds(&scene(&glyph, &image));
+        backend.render_list(&first, &DisplayList::new(), true);
+        // VSync off: shown without waiting, so the main loop paces itself
+        assert_eq!(backend.last_swap(), Swap::Presented);
+        let same = DisplayList::from_cmds(&scene(&glyph, &image));
+        backend.render_list(&same, &first, false);
+        assert_eq!(backend.last_swap(), Swap::Unchanged);
+        // the window was invalidated
+        backend.render_list(&same, &first, true);
+        assert_eq!(backend.last_swap(), Swap::Presented);
+        // new glyphs in an atlas: a new texture version, a new frame
+        glyph.update(0, 0, 1, 1, &[7]);
+        let updated = DisplayList::from_cmds(&scene(&glyph, &image));
+        backend.render_list(&updated, &same, false);
+        assert_eq!(backend.last_swap(), Swap::Presented);
+        assert_eq!(backend.gl.errors.get(), 0, "GL errors");
     }
 
     #[test]

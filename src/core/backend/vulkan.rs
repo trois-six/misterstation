@@ -46,8 +46,8 @@ use swapchain::{
 };
 
 use crate::core::renderer::{
-    Backend, Blend, DisplayList, DrawCmd, Geometry, ListCmd, Primitive, Rect, TextureType, Vertex,
-    same_texture,
+    Backend, Blend, DisplayList, DrawCmd, Geometry, ListCmd, Primitive, Rect, Swap, TextureType,
+    Vertex, same_texture,
 };
 
 // ---------------------------------------------------------------------------
@@ -343,6 +343,11 @@ pub struct VulkanBackend {
     present_mode: vk::PresentModeKHR,
     /// The swapchain must be recreated before the next frame.
     recreate: bool,
+    /// What the last frame did ([`Backend::last_swap`]).
+    last_swap: Swap,
+    /// The window shows the last frame handed to the backend (false until
+    /// one is presented, and after a frame that could not be).
+    shown: bool,
 }
 
 impl VulkanBackend {
@@ -416,6 +421,8 @@ impl VulkanBackend {
             format,
             present_mode,
             recreate: true,
+            last_swap: Swap::Unchanged,
+            shown: false,
         };
         backend.recreate_swapchain()?;
         // Renderer::init ends with swapBuffers(): present a black frame.
@@ -462,7 +469,8 @@ impl VulkanBackend {
     }
 
     /// Acquires an image, draws the display list into it and presents it.
-    fn draw(&mut self, list: &DisplayList) -> Result<(), String> {
+    /// Returns whether the image was queued for presentation.
+    fn draw(&mut self, list: &DisplayList) -> Result<bool, String> {
         if self.recreate || self.swapchain.is_none() || self.window_resized() {
             self.recreate_swapchain()?;
         }
@@ -472,7 +480,7 @@ impl VulkanBackend {
         for _ in 0..2 {
             let Some(sc) = &self.swapchain else {
                 // Minimized: nothing to draw into.
-                return Ok(());
+                return Ok(false);
             };
             // SAFETY: the swapchain and the semaphore are live; the
             // semaphore is unsignaled (its last wait completed with the
@@ -491,7 +499,7 @@ impl VulkanBackend {
             }
         }
         let (Some(index), Some(sc)) = (index, &self.swapchain) else {
-            return Ok(());
+            return Ok(false);
         };
         let geometry = self.display.geometry;
         self.painter
@@ -512,20 +520,61 @@ impl VulkanBackend {
                 .queue_present(self.device.present_queue, &present)
         } {
             Ok(suboptimal) => self.recreate |= suboptimal,
-            Err(vk::Result::ERROR_OUT_OF_DATE_KHR) => self.recreate = true,
+            Err(vk::Result::ERROR_OUT_OF_DATE_KHR) => {
+                self.recreate = true;
+                return Ok(false);
+            }
             Err(e) => return Err(format!("vkQueuePresentKHR failed: {e}")),
         }
-        Ok(())
+        Ok(true)
+    }
+}
+
+/// What presenting a frame in `mode` does: [`Swap::Synced`] when the
+/// present mode waits for the vertical blank (FIFO), [`Swap::Presented`]
+/// otherwise (`VSync` off: mailbox or immediate).
+pub fn present_swap(mode: vk::PresentModeKHR) -> Swap {
+    match mode {
+        vk::PresentModeKHR::FIFO | vk::PresentModeKHR::FIFO_RELAXED => Swap::Synced,
+        _ => Swap::Presented,
     }
 }
 
 impl Backend for VulkanBackend {
-    /// Draws the frame and presents it (`swapBuffers`). Like GL, Vulkan
-    /// repaints everything every frame, so `force` changes nothing.
-    fn render_list(&mut self, list: &DisplayList, _prev: &DisplayList, _force: bool) {
-        if let Err(e) = self.draw(list) {
-            error!("Vulkan: {e}");
+    /// Draws the frame and presents it (`swapBuffers`), repainting
+    /// everything like the GL backends; but a frame drawing exactly what
+    /// the window shows (the same display list as the previous frame,
+    /// which was presented, nothing invalidated the window since: `force`,
+    /// and the swapchain needs no recreation) is neither drawn nor
+    /// presented: the presentation engine keeps showing the last image.
+    fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
+        if !force && self.shown && !self.recreate && list == prev && !self.window_resized() {
+            self.last_swap = Swap::Unchanged;
+            return;
         }
+        match self.draw(list) {
+            Ok(presented) => {
+                self.shown = presented;
+                self.last_swap = if presented {
+                    present_swap(self.present_mode)
+                } else {
+                    Swap::Unchanged
+                };
+            }
+            Err(e) => {
+                error!("Vulkan: {e}");
+                self.shown = false;
+                self.last_swap = Swap::Unchanged;
+            }
+        }
+        #[cfg(feature = "perf-stats")]
+        if self.shown {
+            list.gpu_frame_stats(&self.display.geometry);
+        }
+    }
+
+    fn last_swap(&self) -> Swap {
+        self.last_swap
     }
 
     fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
@@ -594,6 +643,15 @@ mod unit_tests {
             (a << 24) | (b << 16) | (g << 8) | r
         };
         assert_eq!(convert_color(c), es.to_le_bytes());
+    }
+
+    #[test]
+    fn only_fifo_presents_pace_the_main_loop() {
+        assert_eq!(present_swap(vk::PresentModeKHR::FIFO), Swap::Synced);
+        assert_eq!(present_swap(vk::PresentModeKHR::FIFO_RELAXED), Swap::Synced);
+        // VSync off (choose_present_mode): the main loop paces itself
+        assert_eq!(present_swap(vk::PresentModeKHR::MAILBOX), Swap::Presented);
+        assert_eq!(present_swap(vk::PresentModeKHR::IMMEDIATE), Swap::Presented);
     }
 
     #[test]
