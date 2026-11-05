@@ -248,7 +248,7 @@ impl TextureResource {
         dynamic: bool,
         block: bool,
     ) -> Rc<TextureResource> {
-        Self::get_bounded(path, tile, force_load, dynamic, block, None)
+        Self::get_bounded(path, tile, force_load, dynamic, block, None, true)
     }
 
     /// [`TextureResource::get`] for a requester drawing the image in
@@ -260,7 +260,9 @@ impl TextureResource {
     /// minify it by anyway at any size within the bound, so it is drawn
     /// pixel for pixel as the whole image while taking 4, 16... times less
     /// memory. The bound of a shared texture covers all its requesters: a
-    /// larger request reloads it.
+    /// larger request reloads it. A requester not drawing yet (a hidden
+    /// image) passes `grow = false`: its bound is used for a texture it
+    /// creates, an existing one is left as it is.
     pub fn get_bounded(
         path: &str,
         tile: bool,
@@ -268,6 +270,7 @@ impl TextureResource {
         dynamic: bool,
         block: bool,
         bound: Option<Vec2>,
+        grow: bool,
     ) -> Rc<TextureResource> {
         let bound = draw_bound(bound, tile);
         // Avoid getCanonicalPath here — it calls stat on every path component
@@ -290,7 +293,7 @@ impl TextureResource {
         let key: TextureKeyType = (canonical_path, tile);
         let found = TEXTURE_MAP.with(|map| map.borrow().get(&key).and_then(Weak::upgrade));
         if let Some(tex) = found {
-            if let Some(data) = tex.peek_data() {
+            if let Some(data) = tex.peek_data().filter(|_| grow) {
                 tex.apply_draw_bound(&data, bound);
             }
             return tex;
