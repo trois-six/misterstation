@@ -33,6 +33,7 @@ use crate::app::file_data::{FileDataRef, FileType};
 use crate::app::guis::gui_loading::{GuiLoading, GuiLoadingHandler};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::platform_id::PlatformId;
+use crate::app::scrapers::hfs_db_scraper;
 use crate::app::scrapers::scraper::{
     Scraper, ScraperMediaSource, ScraperSearchParams, get_scraper_list, has_any_media,
     has_missing_media,
@@ -521,7 +522,9 @@ impl GuiComponent for GuiScraperStart {
 /// Batocera's OPTIONS tab (which picture goes to the image, the box and
 /// the logo, the preferred region, overwriting, the extra media, the
 /// engines of the manual search) and ACCOUNTS tab (the user's
-/// ScreenScraper account), for the configured scraper. ES's SCRAPE
+/// ScreenScraper account and IGDB application, plus the HfsDB account the
+/// HfsDB engine needs here), for the configured scraper. Passwords and
+/// secrets are typed in password entries (dots). ES's SCRAPE
 /// RATINGS row stands for Batocera's COMMUNITY RATING.
 ///
 /// Batocera rebuilds its tabs when the scraper changes; here the rows
@@ -686,6 +689,28 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
     s.add_group(tr("SCREENSCRAPER"));
     s.add_input_text_config_row(tr("USERNAME"), "ScreenScraperUser", false, true, None);
     s.add_input_text_config_row(tr("PASSWORD"), "ScreenScraperPass", true, true, None);
+
+    s.add_group(tr("IGDB"));
+    s.add_input_text_config_row(tr("CLIENT ID"), "IGDBClientID", false, true, None);
+    s.add_input_text_config_row(tr("CLIENT SECRET"), "IGDBSecret", true, true, None);
+
+    // MiSTerStation: the user's own HfsDB account (Batocera builds a
+    // developer login in)
+    s.add_group(tr("HFSDB"));
+    s.add_input_text_config_row(
+        tr("USERNAME"),
+        hfs_db_scraper::USER_SETTING,
+        false,
+        true,
+        None,
+    );
+    s.add_input_text_config_row(
+        tr("PASSWORD"),
+        hfs_db_scraper::PASSWORD_SETTING,
+        true,
+        true,
+        None,
+    );
 }
 
 #[cfg(test)]

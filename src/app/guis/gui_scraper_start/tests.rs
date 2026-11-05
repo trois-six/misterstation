@@ -267,9 +267,24 @@ fn the_scraper_settings_rows() {
         "INCLUDED SCRAPERS",
         "USERNAME",
         "PASSWORD",
+        "CLIENT ID",
+        "CLIENT SECRET",
     ] {
         assert!(rows.iter().any(|r| r == label), "{label} in {rows:?}");
     }
+    // the accounts: ScreenScraper, IGDB (Batocera's), then HfsDB
+    let accounts = rows.iter().position(|r| r == "INCLUDED SCRAPERS").unwrap() + 1;
+    assert_eq!(
+        rows[accounts..],
+        [
+            "USERNAME",
+            "PASSWORD",
+            "CLIENT ID",
+            "CLIENT SECRET",
+            "USERNAME",
+            "PASSWORD"
+        ]
+    );
     let image = rows.iter().position(|r| r == "IMAGE SOURCE").unwrap();
     let (names, selected) = options::<String>(&menu, image);
     assert_eq!(
