@@ -317,7 +317,15 @@ impl SystemView {
 
                 // make logo
                 if let Some(logo_elem) = theme.get_element("system", "logo", "image") {
-                    let path = logo_elem.get_string("path");
+                    // ES bug fixed: ES reads `path` unchecked (an exception,
+                    // so a crash, when the element has none: Batocera's
+                    // dialect leaves it out when the file is missing); no
+                    // path is no logo, so the default or the name's text
+                    let path = if logo_elem.has("path") {
+                        logo_elem.get_string("path")
+                    } else {
+                        ""
+                    };
                     let default_path = if logo_elem.has("default") {
                         logo_elem.get_string("default")
                     } else {
@@ -1975,6 +1983,26 @@ mod tests {
         assert_eq!(label(&v, 1), "snes");
         v.update(16);
         v.on_hide();
+    }
+
+    #[test]
+    fn a_logo_without_path_falls_back_to_the_text() {
+        let env = setup();
+        // a Batocera theme naming a missing logo file: no `path` property
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <image name=\"logo\"><path>./missing.svg</path></image>\
+             </view></theme>",
+        );
+        add_system(&env, "nes", &["a.nes"]);
+        let v = SystemView::new();
+        let theme = v.get_selected().get_theme();
+        let elem = theme.get_element("system", "logo", "image").unwrap();
+        assert!(!elem.has("path"));
+        let logo = v.entries()[0].data.logo.borrow();
+        let text = logo.as_any().downcast_ref::<TextComponent>().unwrap();
+        assert_eq!(text.text(), "nes");
     }
 
     #[test]
