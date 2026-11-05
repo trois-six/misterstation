@@ -9,9 +9,12 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use super::game_name_formatter;
 use super::i_game_list_view::{self, IGameListView, add_child};
 use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
-use crate::app::components::text_list_component::{REFRESH_LIST_CURSOR_POS, TextListComponent};
+use crate::app::components::text_list_component::{
+    EntryIcon, REFRESH_LIST_CURSOR_POS, TextListComponent,
+};
 use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
 use crate::app::system_data;
 use crate::app::views::view_controller;
@@ -36,6 +39,9 @@ pub struct BasicGameListView {
     /// Raised by the list's cursor-changed callback (the basic view's
     /// own: the views deriving from it install theirs).
     cursor_changed: Rc<Cell<bool>>,
+    /// Batocera (V4): the names are decorated (a `batocera` theme), the
+    /// favorite mark is in the name instead of ES's heart.
+    decorated: Rc<Cell<bool>>,
 }
 
 impl BasicGameListView {
@@ -45,17 +51,21 @@ impl BasicGameListView {
             simple: ISimpleGameListView::new(root),
             list: gui_component::make(FileList::new()),
             cursor_changed: Rc::new(Cell::new(false)),
+            decorated: Rc::new(Cell::new(false)),
         };
         let size = v.simple.base.size();
         {
             let mut list = v.list.borrow_mut();
             let flag = v.cursor_changed.clone();
+            let decorated = v.decorated.clone();
+            list.set_icon_paths(&game_name_formatter::REGION_FLAG_PATHS);
             list.set_cursor_changed_callback(Some(Rc::new(move |_state| flag.set(true))));
             list.set_size(size.x, size.y * 0.8);
             list.set_position(0.0, size.y * 0.2, 0.0);
             list.set_default_z_index(20.0);
-            list.set_favorite_indicator_callback(Some(Box::new(|file: &FileDataRef| {
-                file.get_type() == FileType::Game
+            list.set_favorite_indicator_callback(Some(Box::new(move |file: &FileDataRef| {
+                !decorated.get()
+                    && file.get_type() == FileType::Game
                     && file.metadata.borrow().get("favorite") == "true"
             })));
         }
@@ -117,16 +127,28 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
                 .simple
                 .shows_parent_folder()
                 .then(|| self.basic().simple.create_parent_folder_data());
+            // Batocera (V4): `GameNameFormatter`, with a `batocera` theme
+            let system = self.basic().simple.root.get_system();
+            let formatter = game_name_formatter::decorates(&system)
+                .then(|| game_name_formatter::GameNameFormatter::new(&system));
+            self.basic().decorated.set(formatter.is_some());
             let mut list = self.basic().list.borrow_mut();
             if let Some(folder) = &parent_folder {
                 list.add(". .", folder.clone(), 1);
             }
             for it in files {
-                list.add(
-                    &it.get_name(),
-                    it.clone(),
-                    u32::from(it.get_type() == FileType::Folder),
-                );
+                let color = u32::from(it.get_type() == FileType::Folder);
+                match &formatter {
+                    Some(formatter) => {
+                        let name = formatter.get_display_name(it);
+                        let icon = name.flag.map(|flag| EntryIcon {
+                            index: flag.index,
+                            before: flag.place == game_name_formatter::FlagPlace::Before,
+                        });
+                        list.add_with_icon(&name.text, it.clone(), color, icon);
+                    }
+                    None => list.add(&it.get_name(), it.clone(), color),
+                }
             }
 
             // if we have the ".." PLACEHOLDER, then select the first game instead of the placeholder
@@ -600,6 +622,60 @@ mod tests {
         assert_eq!(v.get_name(), "Boxes");
         v.set_theme_name("");
         assert_eq!(v.get_name(), "basic");
+    }
+
+    #[test]
+    fn batocera_themes_decorate_the_names() {
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        let gamelist = "<gameList><game><path>./a.nes</path><name>Alpha</name>\
+             <favorite>true</favorite><lang>fr</lang></game></gameList>";
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"basic\">\
+             <textlist name=\"gamelist\"/></view></theme>",
+        );
+        env.write("nes/gamelist.xml", gamelist);
+        env.write("snes/gamelist.xml", gamelist);
+        let bato = add_system(&env, "nes", &["a.nes", "sub/c.nes"]);
+        let plain = add_system(&env, "snes", &["a.nes", "sub/c.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("ShowFlags", "2");
+
+        // V4: Batocera's names, the flag drawn after them, no ES heart
+        let v = view(&bato);
+        assert_eq!(names(&v), ["\u{F006} Alpha  ", "\u{F07C} sub"]);
+        let icons: Vec<Option<EntryIcon>> = v
+            .list
+            .borrow()
+            .entries()
+            .iter()
+            .map(|e| e.data.icon)
+            .collect();
+        assert_eq!(
+            icons,
+            [
+                Some(EntryIcon {
+                    index: game_name_formatter::region_flag_index("fr").unwrap(),
+                    before: false
+                }),
+                None
+            ]
+        );
+        assert!(v.decorated.get());
+
+        // a RetroPie theme keeps ES's names (and its heart)
+        let v = view(&plain);
+        assert_eq!(names(&v), ["Alpha", "sub"]);
+        assert!(
+            v.list
+                .borrow()
+                .entries()
+                .iter()
+                .all(|e| e.data.icon.is_none())
+        );
+        assert!(!v.decorated.get());
+        settings::set_string("ShowFlags", "");
     }
 
     #[test]

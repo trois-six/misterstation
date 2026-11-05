@@ -11,6 +11,7 @@ use super::detailed_game_list_view::{
     MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade, show_folder_preview,
 };
 use super::game_binding::GameBindingSource;
+use super::game_name_formatter;
 use super::i_game_list_view::{
     self, ComponentAnimations, IGameListView, add_child, input_children,
 };
@@ -314,11 +315,18 @@ impl SimpleGameListView for GridGameListView {
         let full_name = self.simple.root.get_system().get_full_name().to_owned();
         self.simple.header_text.borrow_mut().set_text(&full_name);
         if !files.is_empty() {
+            // Batocera (V4): `GameNameFormatter`, with a `batocera` theme
+            // (a tile's text has no image: no region flag)
+            let system = self.simple.root.get_system();
+            let formatter = game_name_formatter::decorates(&system)
+                .then(|| game_name_formatter::GameNameFormatter::new(&system));
             for it in files {
                 let image_path = self.get_image_path(it);
-                self.grid
-                    .borrow_mut()
-                    .add(&it.get_name(), &image_path, it.clone());
+                let name = match &formatter {
+                    Some(f) => f.get_display_name(it).text,
+                    None => it.get_name(),
+                };
+                self.grid.borrow_mut().add(&name, &image_path, it.clone());
             }
         } else {
             self.add_placeholder();

@@ -17,6 +17,7 @@ use crate::app::file_data::{FileData, FileDataRef, FileType};
 use crate::app::file_filter_index::{GameTrait, game_has_trait};
 use crate::app::meta_data::{self, MetaDataType};
 use crate::app::system_data::SystemDataRef;
+use crate::app::views::gamelist::game_name_formatter::GameNameFormatter;
 use crate::app::views::gamelist::hooks;
 use crate::core::theme_data::{BindingSource, BoundValue, environment};
 use crate::core::utils::{file_system_util, string_util, time_util};
@@ -50,6 +51,48 @@ impl BindingSource for GameBindingSource {
             }
             "global" => global_property(path),
             "settings" => settings_property(path),
+            _ => None,
+        }
+    }
+}
+
+/// A [`BindingSource`] for an item template instance of a game (the game
+/// carousel's items, V1): Batocera's `GridTemplateBinding`, the `grid`
+/// namespace (`label`: the item's decorated name; `h` / `y`: the height
+/// to width and width to height ratios of the item), then the game's.
+pub struct TemplateBindingSource<'a> {
+    game: GameBindingSource,
+    label: &'a str,
+    size: crate::core::math::Vec2,
+}
+
+impl<'a> TemplateBindingSource<'a> {
+    pub fn new(game: FileDataRef, label: &'a str, size: crate::core::math::Vec2) -> Self {
+        Self {
+            game: GameBindingSource::new(Some(game)),
+            label,
+            size,
+        }
+    }
+}
+
+impl BindingSource for TemplateBindingSource<'_> {
+    fn get(&self, namespace: &str, path: &str) -> Option<BoundValue> {
+        if namespace != "grid" {
+            return self.game.get(namespace, path);
+        }
+        match path {
+            "label" => s(self.label),
+            "h" => Some(BoundValue::Float(if self.size.x != 0.0 {
+                f64::from(self.size.y / self.size.x)
+            } else {
+                1.0
+            })),
+            "y" => Some(BoundValue::Float(if self.size.y != 0.0 {
+                f64::from(self.size.x / self.size.y)
+            } else {
+                1.0
+            })),
             _ => None,
         }
     }
@@ -143,8 +186,17 @@ pub fn game_property(file: &FileDataRef, path: &str) -> Option<BoundValue> {
         }
         "genre" => return s(file.metadata.borrow().get("genre")),
         "systemName" => return s(bindable_system(file).get_full_name()),
-        // GameNameFormatter (V4) is not ported: the plain name
-        "fullName" | "fullNameNoFavorite" | "fullNameNoTags" => return s(file.get_name()),
+        // GameNameFormatter (V4): the decorated name (bindings are only in
+        // `batocera` themes); a text has no image, so no region flag
+        "fullName" | "fullNameNoFavorite" | "fullNameNoTags" => {
+            let formatter = GameNameFormatter::new(&file.get_system());
+            let (folder_icon, favorite, tags) = match path {
+                "fullName" => (true, true, true),
+                "fullNameNoFavorite" => (false, false, true),
+                _ => (false, false, false),
+            };
+            return s(formatter.get_display_text(file, folder_icon, favorite, tags));
+        }
         "nameShort" => {
             let name = file.get_name();
             let end = name.find(['(', '[']).unwrap_or(name.len());
@@ -413,6 +465,24 @@ mod tests {
         // no game: nothing is bound
         assert!(!GameBindingSource::new(None).has_item());
         assert_eq!(GameBindingSource::new(None).get("game", "name"), None);
+
+        // V4: the decorated names
+        let sonic = "Sonic (Europe) [b]";
+        assert_eq!(get("fullName"), str_(&format!("\u{F006} {sonic}  ")));
+        assert_eq!(get("fullNameNoFavorite"), str_(&format!("{sonic}  ")));
+        assert_eq!(get("fullNameNoTags"), str_(&format!("{sonic}  ")));
+
+        // an item template: the `grid` namespace, then the game's
+        let t = TemplateBindingSource::new(
+            game.clone(),
+            "label!",
+            crate::core::math::Vec2::new(200.0, 100.0),
+        );
+        assert_eq!(t.get("grid", "label"), str_("label!"));
+        assert_eq!(t.get("grid", "h"), Some(BoundValue::Float(0.5)));
+        assert_eq!(t.get("grid", "y"), Some(BoundValue::Float(2.0)));
+        assert_eq!(t.get("grid", "x"), None);
+        assert_eq!(t.get("game", "name"), str_(sonic));
     }
 
     #[test]

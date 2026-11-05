@@ -27,7 +27,6 @@ use super::hooks;
 use super::i_game_list_view::add_child;
 use crate::app::file_data::{FileDataRef, FileType};
 use crate::app::file_filter_index::{GameTrait, game_has_trait};
-use crate::app::lang_parser;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
@@ -306,17 +305,16 @@ impl BatoceraDetails {
         }
 
         if let Some(flag) = &self.flag {
+            // the flags are flag-icons' SVGs (Batocera: PNGs); a code
+            // without a flag shows nothing, like Batocera's missing file
             let path = if file.get_type() == FileType::Game {
-                file.detect_language_and_region(false);
-                let md = file.metadata.borrow();
-                format!(
-                    ":/flags/{}.png",
-                    lang_parser::get_flag(md.get("lang"), md.get("region"))
-                )
+                super::game_name_formatter::file_region_flag(file).map_or("", |i| {
+                    super::game_name_formatter::REGION_FLAG_PATHS[usize::from(i)]
+                })
             } else {
-                ":/folder.svg".to_owned()
+                ":/folder.svg"
             };
-            flag.borrow_mut().set_image(&path, false);
+            flag.borrow_mut().set_image(path, false);
         }
 
         self.update_rest(file);

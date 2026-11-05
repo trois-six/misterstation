@@ -1,0 +1,661 @@
+//! Batocera's `GameNameFormatter` (feature V4): the decorations of a
+//! game's name in the game lists (favorite and folder marks, tag icons,
+//! region flag, gun / wheel / trackball / spinner, achievements, save
+//! state and manual icons, and the value of the sort: `[genre]`,
+//! `[year]`, rating stars, `[mm:ss]`...). Re-implemented from Batocera's
+//! behavior, never copied.
+//!
+//! Batocera draws every decoration as a glyph of its fonts. Here the icons
+//! are glyphs of the bundled icon font (`:/fonts/icons.ttf`, Font Awesome
+//! 4.7), and the region flag is an image (`:/flags/<code>.svg`, from the
+//! MIT flag-icons set) the text list draws next to the text at the text's
+//! height: [`DisplayName`] carries the text without the flag, and the flag
+//! with its place.
+//!
+//! Applied to the lists of `batocera` themes only: Batocera's defaults
+//! (the favorite star, the folder icon, the gun icons...) would change the
+//! game list of a RetroPie theme, which keeps ES's names (see
+//! `docs/porting/batocera-views.md`).
+//!
+//! Cost: one formatter (a few setting reads) per list populate, then per
+//! entry a few string concatenations; the icons and flags that are off
+//! cost nothing, the gun / wheel lookups are cached per game (D34), the
+//! region of a game is detected once (D8) and only with flags on.
+
+use crate::app::file_data::{FileData, FileDataRef, FileType};
+use crate::app::file_sorts::sort_id;
+use crate::app::file_tag;
+use crate::app::lang_parser;
+use crate::app::meta_data;
+use crate::app::system_data::SystemData;
+use crate::core::locale::tr;
+use crate::core::settings;
+use crate::core::utils::string_util;
+
+use super::hooks;
+
+/// `FOLDERICON`.
+pub const FOLDER_ICON: &str = "\u{F07C} ";
+/// `FAVORITEICON`.
+pub const FAVORITE_ICON: &str = "\u{F006} ";
+
+const CHEEVOS_ICON: &str = "\u{F091}";
+const SAVESTATE_ICON: &str = "\u{F0C7}";
+const MANUAL_ICON: &str = "\u{F02D}";
+
+const GUN_ICON: &str = "\u{F05B}";
+const WHEEL_ICON: &str = "\u{F1B9}";
+const TRACKBALL_ICON: &str = "\u{F111}";
+const SPINNER_ICON: &str = "\u{F10C}";
+
+const RATING_STAR: &str = "\u{F005}";
+const SEPARATOR_BEFORE: &str = "[";
+const SEPARATOR_AFTER: &str = "] ";
+
+/// The flags Batocera's fonts have (`langFlag`), by `LangInfo::getFlag`
+/// code. The files keep Batocera's codes: `uk` is the United Kingdom's
+/// flag (`gb` in flag-icons), `sw` Sweden's (`se`), `wr` (world) the
+/// United Nations' (`un`).
+const REGION_FLAG_CODES: [&str; 22] = [
+    "au", "br", "ca", "ch", "de", "es", "eu", "fr", "gr", "in", "it", "jp", "kr", "nl", "no", "pt",
+    "ru", "sw", "uk", "us", "wr", "pl",
+];
+
+/// The images of the flags, in `REGION_FLAG_CODES` order: what a text
+/// list draws for a flag index (`EntryIcon`).
+pub const REGION_FLAG_PATHS: [&str; 22] = [
+    ":/flags/au.svg",
+    ":/flags/br.svg",
+    ":/flags/ca.svg",
+    ":/flags/ch.svg",
+    ":/flags/de.svg",
+    ":/flags/es.svg",
+    ":/flags/eu.svg",
+    ":/flags/fr.svg",
+    ":/flags/gr.svg",
+    ":/flags/in.svg",
+    ":/flags/it.svg",
+    ":/flags/jp.svg",
+    ":/flags/kr.svg",
+    ":/flags/nl.svg",
+    ":/flags/no.svg",
+    ":/flags/pt.svg",
+    ":/flags/ru.svg",
+    ":/flags/sw.svg",
+    ":/flags/uk.svg",
+    ":/flags/us.svg",
+    ":/flags/wr.svg",
+    ":/flags/pl.svg",
+];
+
+/// The index of a flag code in [`REGION_FLAG_PATHS`], `None` for a code
+/// Batocera has no flag for.
+pub fn region_flag_index(code: &str) -> Option<u8> {
+    REGION_FLAG_CODES
+        .iter()
+        .position(|c| *c == code)
+        .map(|i| i as u8)
+}
+
+/// `getLangFlag(lang)`: the image of a flag code, `None` for a code
+/// Batocera has no flag for.
+pub fn region_flag_path(code: &str) -> Option<&'static str> {
+    region_flag_index(code).map(|i| REGION_FLAG_PATHS[usize::from(i)])
+}
+
+/// The flag of `file`'s languages and region (detected from its file name
+/// when its metadata has none, D8), as an index of [`REGION_FLAG_PATHS`].
+pub fn file_region_flag(file: &FileData) -> Option<u8> {
+    file.detect_language_and_region(false);
+    let md = file.metadata.borrow();
+    region_flag_index(&lang_parser::get_flag(md.get("lang"), md.get("region")))
+}
+
+/// Where a name's region flag goes (`ShowFlags`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FlagPlace {
+    /// `1`: before everything.
+    Before,
+    /// `2`: after the name and its icons.
+    After,
+}
+
+/// A region flag of a name: its image (an index of
+/// [`REGION_FLAG_PATHS`]) and its place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegionFlag {
+    pub index: u8,
+    pub place: FlagPlace,
+}
+
+impl RegionFlag {
+    /// The flag's image.
+    pub fn path(&self) -> &'static str {
+        REGION_FLAG_PATHS[usize::from(self.index)]
+    }
+}
+
+/// A decorated name: Batocera's text without the flag glyph, and the flag
+/// image drawn at the glyph's place (the text keeps the spaces around it).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DisplayName {
+    pub text: String,
+    pub flag: Option<RegionFlag>,
+}
+
+/// `valueOrDefault(value, defaultValue = _("Unknown"))`.
+fn value_or_default(value: &str, default_value: &str) -> String {
+    if value.is_empty() {
+        return default_value.to_owned();
+    }
+    value.to_owned()
+}
+
+/// The first `n` bytes of `s` (`substr(0, n)`), moved to a character
+/// boundary.
+fn prefix(s: &str, n: usize) -> &str {
+    if s.len() <= n {
+        return s;
+    }
+    let mut end = n;
+    while !s.is_char_boundary(end) {
+        end += 1;
+    }
+    &s[..end]
+}
+
+/// The plain name of an entry: a collection entry's name without ES's
+/// ` [SYSTEM]` suffix (the formatter places the system itself).
+fn plain_name(fd: &FileDataRef) -> String {
+    if !fd.is_collection_file_data() {
+        return fd.get_name();
+    }
+    let source_name = fd.get_source_file_data().get_name();
+    if settings::get_bool("CollectionsShowParenthesisData") {
+        source_name
+    } else {
+        string_util::remove_parenthesis(&source_name)
+    }
+}
+
+/// `class GameNameFormatter`.
+#[derive(Debug, Clone)]
+pub struct GameNameFormatter {
+    sort_id: u32,
+    show_cheevos_icon: bool,
+    show_favorite_icon: bool,
+
+    show_system_name: bool,
+    show_year: bool,
+    show_system_first: bool,
+    show_system_after_year: bool,
+    show_game_time: bool,
+
+    show_manual_icon: bool,
+    show_save_states: bool,
+
+    show_gun_icon: bool,
+    show_wheel_icon: bool,
+    show_trackball_icon: bool,
+    show_spinner_icon: bool,
+
+    show_flags: i32,
+    show_tags: i32,
+}
+
+impl GameNameFormatter {
+    /// `GameNameFormatter(system)`.
+    pub fn new(system: &SystemData) -> Self {
+        use sort_id::*;
+        let sort = crate::app::file_sorts::get_system_sort_id(system.get_name());
+        let name = system.get_name();
+
+        // Batocera bug fixed: Batocera lists RELEASEDATE_ASCENDING twice and
+        // never RELEASEDATE_DESCENDING, so the descending release date sort
+        // was the only date sort without the year
+        let show_year = matches!(
+            sort,
+            RELEASEDATE_ASCENDING
+                | RELEASEDATE_DESCENDING
+                | SYSTEM_RELEASEDATE_ASCENDING
+                | SYSTEM_RELEASEDATE_DESCENDING
+                | RELEASEDATE_SYSTEM_ASCENDING
+                | RELEASEDATE_SYSTEM_DESCENDING
+        );
+
+        let show_system_first = matches!(
+            sort,
+            SYSTEM_ASCENDING
+                | SYSTEM_DESCENDING
+                | SYSTEM_RELEASEDATE_ASCENDING
+                | SYSTEM_RELEASEDATE_DESCENDING
+                | RELEASEDATE_SYSTEM_ASCENDING
+                | RELEASEDATE_SYSTEM_DESCENDING
+        );
+
+        let show_system_after_year = matches!(
+            sort,
+            RELEASEDATE_SYSTEM_ASCENDING | RELEASEDATE_SYSTEM_DESCENDING
+        );
+
+        let show_game_time = matches!(sort, GAMETIME_ASCENDING | GAMETIME_DESCENDING);
+
+        let mut show_system_name = (!system.is_game_system() || system.is_collection())
+            && settings::get_bool("CollectionShowSystemInfo");
+
+        if show_system_name && !system.is_game_system() && system.get_folder_view_mode() != "never"
+        {
+            show_system_name = false;
+        }
+
+        Self {
+            sort_id: sort,
+            show_cheevos_icon: system.get_show_cheevos_icon()
+                && system.get_bool_setting("ShowCheevosIcon"),
+            show_favorite_icon: system.get_show_favorites_icon(),
+
+            show_system_name,
+            show_year,
+            show_system_first,
+            show_system_after_year,
+            show_game_time,
+
+            show_manual_icon: system.get_bool_setting("ShowManualIcon"),
+            show_save_states: system.get_bool_setting("ShowSaveStates"),
+
+            show_gun_icon: name != "lightgun" && system.get_bool_setting("ShowGunIconOnGames"),
+            show_wheel_icon: name != "wheel" && system.get_bool_setting("ShowWheelIconOnGames"),
+            show_trackball_icon: name != "trackball"
+                && system.get_bool_setting("ShowTrackballIconOnGames"),
+            show_spinner_icon: name != "spinner"
+                && system.get_bool_setting("ShowSpinnerIconOnGames"),
+
+            show_flags: system.get_show_flags(),
+            show_tags: system.get_show_tags(),
+        }
+    }
+
+    /// `getDisplayName(fd)` with every decoration.
+    pub fn get_display_name(&self, fd: &FileDataRef) -> DisplayName {
+        self.get_display_name_ex(fd, true, true, true)
+    }
+
+    /// The text of [`get_display_name_ex`](Self::get_display_name_ex),
+    /// without the flag (the theme bindings: a text has no image).
+    pub fn get_display_text(
+        &self,
+        fd: &FileDataRef,
+        show_folder_icon: bool,
+        favorite_icon: bool,
+        tag_icons: bool,
+    ) -> String {
+        self.get_display_name_ex(fd, show_folder_icon, favorite_icon, tag_icons)
+            .text
+    }
+
+    /// `getDisplayName(fd, showFolderIcon, favoriteIcon, tagIcons)`.
+    pub fn get_display_name_ex(
+        &self,
+        fd: &FileDataRef,
+        show_folder_icon: bool,
+        favorite_icon: bool,
+        tag_icons: bool,
+    ) -> DisplayName {
+        use sort_id::*;
+        let mut name = plain_name(fd);
+        let source = fd.get_source_file_data();
+        let source_md = || source.metadata.borrow();
+
+        let mut show_system_name_by_file = fd.get_type() == FileType::Game
+            || fd
+                .get_parent()
+                .is_none_or(|p| p.get_name() != "collections");
+        if show_system_name_by_file && !fd.get_system().is_game_system() {
+            show_system_name_by_file = false;
+        }
+
+        if self.sort_id != FILENAME_ASCENDING && self.sort_id != FILENAME_DESCENDING {
+            let before = |value: String| format!("{SEPARATOR_BEFORE}{value}{SEPARATOR_AFTER}");
+            match self.sort_id {
+                GENRE_ASCENDING | GENRE_DESCENDING => {
+                    let genre = value_or_default(source_md().get("genre"), tr("Unknown"));
+                    name = before(genre) + &name;
+                }
+                TIMESPLAYED_ASCENDING | TIMESPLAYED_DESCENDING => {
+                    let count = value_or_default(source_md().get("playcount"), "0");
+                    name = before(count) + &name;
+                }
+                DEVELOPER_ASCENDING | DEVELOPER_DESCENDING => {
+                    let developer = value_or_default(source_md().get("developer"), tr("Unknown"));
+                    name = before(developer) + &name;
+                }
+                PUBLISHER_ASCENDING | PUBLISHER_DESCENDING => {
+                    let publisher = value_or_default(source_md().get("publisher"), tr("Unknown"));
+                    name = before(publisher) + &name;
+                }
+                NUMBERPLAYERS_ASCENDING | NUMBERPLAYERS_DESCENDING => {
+                    let players = value_or_default(source_md().get("players"), "1");
+                    name = before(players) + &name;
+                }
+                RATING_ASCENDING | RATING_DESCENDING => {
+                    let rating = meta_data::atof(source_md().get("rating")) as f32;
+                    let stars = (rating.clamp(0.0, 1.0) * 5.0).round() as usize;
+                    name = name + " " + &RATING_STAR.repeat(stars);
+                }
+                _ => {}
+            }
+        }
+
+        if self.show_year {
+            if show_system_name_by_file && self.show_system_name && self.show_system_after_year {
+                name = format!(
+                    "{SEPARATOR_BEFORE}{}{SEPARATOR_AFTER}{name}",
+                    source.get_system_name()
+                );
+            }
+
+            let year = {
+                let md = fd.metadata.borrow();
+                string_util::to_integer(prefix(md.get("releasedate"), 4))
+            };
+            name = if (1000..9999).contains(&year) {
+                format!("{SEPARATOR_BEFORE}{year}{SEPARATOR_AFTER}{name}")
+            } else {
+                format!("{SEPARATOR_BEFORE}????{SEPARATOR_AFTER}{name}")
+            };
+        }
+
+        if self.show_game_time {
+            let seconds = i64::from(meta_data::atoi(fd.metadata.borrow().get("gametime")));
+            if seconds > 0 {
+                // Batocera bug fixed: Batocera takes the hours modulo 24, so
+                // 25 hours of play showed as one hour
+                let h = seconds / 3600;
+                let m = (seconds / 60) % 60;
+                let s = seconds % 60;
+
+                let time_text = if h > 0 {
+                    format!("{h:02}:{m:02}:{s:02}")
+                } else {
+                    format!("{m:02}:{s:02}")
+                };
+
+                name = name + " [" + &time_text + "]";
+            }
+        }
+
+        if show_system_name_by_file && self.show_system_name && !self.show_system_after_year {
+            if self.show_system_first {
+                name = format!(
+                    "{SEPARATOR_BEFORE}{}{SEPARATOR_AFTER}{name}",
+                    source.get_system_name()
+                );
+            } else {
+                name = name + " [" + &source.get_system_name() + "]";
+            }
+        }
+
+        // the flag glyph is drawn as an image: the text keeps its spaces
+        let flag_of = |place| file_region_flag(fd).map(|index| RegionFlag { index, place });
+        let mut flag = None;
+        let mut lang = "";
+        if self.show_flags == 1 {
+            flag = flag_of(FlagPlace::Before);
+            lang = " ";
+        }
+
+        let mut before: Vec<&str> = Vec::new();
+        let mut after: Vec<&str> = Vec::new();
+
+        if tag_icons && (self.show_tags == 0 || self.show_tags == 1) {
+            let tags = source_md().get("tags").to_owned();
+            for tag in file_tag::get_display_icons(&tags) {
+                if self.show_tags == 0 {
+                    before.push(tag);
+                } else {
+                    after.push(tag);
+                }
+            }
+        }
+
+        if self.show_gun_icon && source.is_lightgun_game() {
+            after.push(GUN_ICON);
+        }
+
+        if self.show_wheel_icon && source.is_wheel_game() {
+            after.push(WHEEL_ICON);
+        }
+
+        if self.show_trackball_icon && source.is_trackball_game() {
+            after.push(TRACKBALL_ICON);
+        }
+
+        if self.show_spinner_icon && source.is_spinner_game() {
+            after.push(SPINNER_ICON);
+        }
+
+        if self.show_cheevos_icon && fd.has_cheevos() {
+            after.push(CHEEVOS_ICON);
+        }
+
+        if self.show_save_states && hooks::has_save_states(fd) {
+            after.push(SAVESTATE_ICON);
+        }
+
+        let manual = self.show_manual_icon && {
+            let md = fd.metadata.borrow();
+            !md.get("manual").is_empty() || !md.get("magazine").is_empty()
+        };
+        if manual {
+            after.push(MANUAL_ICON);
+        }
+
+        if self.show_flags == 2 {
+            flag = flag_of(FlagPlace::After);
+            after.push("");
+        }
+
+        let lang_after = String::from("  ") + &after.join(" ");
+
+        if !before.is_empty() {
+            name = before.join(" ") + " " + &name;
+        }
+
+        let text = if favorite_icon && self.show_favorite_icon && fd.is_favorite() {
+            format!("{lang}{FAVORITE_ICON}{name}{lang_after}")
+        } else if fd.get_type() == FileType::Folder {
+            // a folder has no flag
+            flag = None;
+            if show_folder_icon {
+                format!("{FOLDER_ICON}{name}")
+            } else {
+                name
+            }
+        } else {
+            format!("{lang}{name}{lang_after}")
+        };
+
+        DisplayName { text, flag }
+    }
+}
+
+/// Whether the game lists of a system decorate their names: only with a
+/// `batocera` theme (see the module documentation).
+pub fn decorates(system: &SystemData) -> bool {
+    system.get_theme().is_batocera()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::views::view_controller::test_util::*;
+    use crate::core::system_conf;
+
+    const BATOCERA_THEME: &str = "<theme><formatVersion>7</formatVersion>\
+        <view name=\"basic\"><textlist name=\"gamelist\"/></view></theme>";
+
+    fn names(system: &crate::app::system_data::SystemDataRef) -> Vec<DisplayName> {
+        let f = GameNameFormatter::new(system);
+        system
+            .get_root_folder()
+            .get_children_list_to_display()
+            .iter()
+            .map(|g| f.get_display_name(g))
+            .collect()
+    }
+
+    fn texts(system: &crate::app::system_data::SystemDataRef) -> Vec<String> {
+        names(system).into_iter().map(|n| n.text).collect()
+    }
+
+    #[test]
+    fn region_flag_paths() {
+        assert_eq!(region_flag_path("us"), Some(":/flags/us.svg"));
+        assert_eq!(region_flag_path("uk"), Some(":/flags/uk.svg"));
+        assert_eq!(region_flag_path("zh"), None);
+        assert_eq!(region_flag_path(""), None);
+        // every flag has its file
+        let root = env!("CARGO_MANIFEST_DIR");
+        for path in REGION_FLAG_PATHS {
+            let file = format!("{root}/resources/{}", &path[2..]);
+            assert!(std::path::Path::new(&file).is_file(), "{file}");
+        }
+    }
+
+    #[test]
+    fn favorites_folders_and_trailing_spaces() {
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>Alpha</name>\
+             <favorite>true</favorite></game></gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "b.nes", "sub/c.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        assert_eq!(
+            texts(&s),
+            [
+                "\u{F006} Alpha  ".to_owned(),
+                "b  ".to_owned(),
+                "\u{F07C} sub".to_owned()
+            ]
+        );
+        let f = GameNameFormatter::new(&s);
+        let a = s.get_root_folder().get_children()[0].clone();
+        let sub = s.get_root_folder().get_children()[2].clone();
+        assert_eq!(f.get_display_text(&a, false, false, false), "Alpha  ");
+        assert_eq!(f.get_display_text(&sub, false, false, false), "sub");
+        // no favorite mark in the favorites collection
+        let favorites = add_system(&env, "favorites", &[]);
+        assert!(!GameNameFormatter::new(&favorites).show_favorite_icon);
+    }
+
+    #[test]
+    fn sort_annotations() {
+        let env = setup();
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>Alpha</name><genre>Shooter</genre>\
+             <rating>0.6</rating><releasedate>19900102T000000</releasedate>\
+             <players>2</players><gametime>90061</gametime></game>\
+             <game><path>./b.nes</path><name>Beta</name></game></gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let sorted = |id: u32| {
+            crate::app::file_sorts::set_system_sort_id("nes", id);
+            texts(&s)
+        };
+        // ES's metadata default ("unknown") is a value: no "Unknown"
+        assert_eq!(
+            sorted(sort_id::GENRE_ASCENDING),
+            ["[Shooter] Alpha  ", "[unknown] Beta  "]
+        );
+        assert_eq!(
+            sorted(sort_id::NUMBERPLAYERS_DESCENDING),
+            ["[2] Alpha  ", "[1] Beta  "]
+        );
+        assert_eq!(
+            sorted(sort_id::TIMESPLAYED_ASCENDING),
+            ["[0] Alpha  ", "[0] Beta  "]
+        );
+        assert_eq!(
+            sorted(sort_id::RATING_ASCENDING),
+            ["Alpha \u{F005}\u{F005}\u{F005}  ", "Beta   "]
+        );
+        // both release date orders show the year (Batocera bug fixed)
+        let years = ["[1990] Alpha  ", "[????] Beta  "];
+        assert_eq!(sorted(sort_id::RELEASEDATE_ASCENDING), years);
+        assert_eq!(sorted(sort_id::RELEASEDATE_DESCENDING), years);
+        // 25 h 1 min 1 s (Batocera bug fixed: not 01:01:01)
+        assert_eq!(
+            sorted(sort_id::GAMETIME_DESCENDING),
+            ["Alpha [25:01:01]  ", "Beta  "]
+        );
+        assert_eq!(sorted(sort_id::FILENAME_ASCENDING), ["Alpha  ", "Beta  "]);
+        crate::app::file_sorts::set_system_sort_id("nes", 0);
+    }
+
+    #[test]
+    fn flags_tags_and_icons() {
+        let env = setup();
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>Alpha</name><lang>jp</lang>\
+             <region>jp</region><tags>FINISHED</tags><manual>./m.pdf</manual></game>\
+             <game><path>./b.nes</path><name>Beta</name><lang>zh</lang></game></gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let finished = file_tag::get_display_icons("FINISHED")[0];
+
+        // defaults: tags before the name, no flag, no manual icon
+        let n = names(&s);
+        assert_eq!(n[0].text, format!("{finished} Alpha  "));
+        assert_eq!(n[0].flag, None);
+
+        // flags before: a leading space where the flag goes
+        settings::set_string("ShowFlags", "1");
+        settings::set_string("ShowTags", "1");
+        settings::set_bool("ShowManualIcon", true);
+        let n = names(&s);
+        assert_eq!(n[0].text, format!(" Alpha  {finished} {MANUAL_ICON}"));
+        assert_eq!(
+            n[0].flag,
+            Some(RegionFlag {
+                index: region_flag_index("jp").unwrap(),
+                place: FlagPlace::Before
+            })
+        );
+        // a language without a flag: the space, no image
+        assert_eq!(n[1].text, " Beta  ");
+        assert_eq!(n[1].flag, None);
+
+        // flags after, per system; tags off
+        system_conf::set("nes.ShowFlags", "2");
+        settings::set_string("ShowTags", "2");
+        let n = names(&s);
+        assert_eq!(n[0].text, format!("Alpha  {MANUAL_ICON} "));
+        assert_eq!(n[0].flag.unwrap().place, FlagPlace::After);
+        assert_eq!(n[0].flag.unwrap().path(), ":/flags/jp.svg");
+        // Batocera's empty flag glyph: no extra space
+        assert_eq!(n[1].text, "Beta  ");
+
+        system_conf::set("nes.ShowFlags", "");
+        settings::set_string("ShowFlags", "");
+        settings::set_string("ShowTags", "");
+        settings::set_bool("ShowManualIcon", false);
+    }
+
+    #[test]
+    fn only_batocera_themes_decorate() {
+        let env = setup();
+        env.write("nes/theme.xml", BATOCERA_THEME);
+        let bato = add_system(&env, "nes", &["a.nes"]);
+        let plain = add_system(&env, "snes", &["a.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        assert!(decorates(&bato));
+        assert!(!decorates(&plain));
+    }
+}
