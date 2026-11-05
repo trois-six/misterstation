@@ -122,12 +122,17 @@ impl DateTimeEditComponent {
     }
 
     /// `getDisplayString`.
-    ///
-    /// ES quirk: `Date` doesn't check `NOT_A_DATE_TIME` and shows the
-    /// local date of time 0.
     fn get_display_string(&self, mode: DisplayMode) -> String {
         let fmt = match mode {
-            DisplayMode::Date => DateTimeComponent::get_dateformat(),
+            DisplayMode::Date => {
+                // ES bug fixed: `Date` didn't check `NOT_A_DATE_TIME` and
+                // showed the local date of time 0 (01/01/1970) for an unset
+                // date; it shows nothing.
+                if self.time.get_time() == time_util::NOT_A_DATE_TIME {
+                    return String::new();
+                }
+                DateTimeComponent::get_dateformat()
+            }
             DisplayMode::DateTime => {
                 if self.time.get_time() == time_util::NOT_A_DATE_TIME {
                     return "unknown".to_owned();
@@ -166,11 +171,24 @@ impl DateTimeEditComponent {
         };
         let font = self.get_font();
         let cache = font.build_text_cache_at(&disp_string, 0.0, 0.0, self.color);
-        let cache_size = cache.metrics.size;
+        let mut cache_size = cache.metrics.size;
         self.text_cache = Some(cache);
         self.text_cache_color = self.color;
 
         if self.auto_size {
+            // ES bug fixed (see `get_display_string`): an unset date shows
+            // nothing but the component keeps the size ES gives it, the one
+            // of time 0's date, so the layout around it doesn't change.
+            if disp_string.is_empty() && mode == DisplayMode::Date {
+                let placeholder =
+                    time_util::time_to_string(0, &DateTimeComponent::get_dateformat());
+                let placeholder = if self.uppercase {
+                    string_util::to_upper(&placeholder)
+                } else {
+                    placeholder
+                };
+                cache_size = font.size_text(&placeholder, DEFAULT_LINE_SPACING);
+            }
             self.base.set_size_raw(cache_size);
 
             self.auto_size = false;
@@ -505,17 +523,26 @@ mod tests {
         let _lock = crate::core::test_lock::lock();
         test_util::screen();
         let mut d = DateTimeEditComponent::new(DisplayMode::Date);
-        // ES quirk: an unset date shows time 0's local date
+        // ES bug fixed: an unset date shows nothing (ES: time 0's local
+        // date), and the component keeps ES's size, the one of that date
+        assert_eq!(d.get_display_string(DisplayMode::Date), "");
+        assert_eq!(d.text_cache().unwrap().metrics.size.x, 0.0);
+        assert!(d.cursor_boxes().is_empty());
         assert_eq!(
-            d.get_display_string(DisplayMode::Date),
-            time_util::time_to_string(0, "%m/%d/%Y")
+            d.get_size(),
+            d.get_font()
+                .size_text(&time_util::time_to_string(0, "%m/%d/%Y"), 1.5)
         );
+        // a date read back as unset (any time zone) shows nothing either
+        d.set_value("not-a-date-time");
+        assert_eq!(d.get_display_string(DisplayMode::Date), "");
+        d.set_value("");
+        assert_eq!(d.get_display_string(DisplayMode::Date), "");
         assert_eq!(d.get_display_string(DisplayMode::DateTime), "unknown");
         assert_eq!(d.get_display_string(DisplayMode::RelativeToNow), "never");
 
-        // the first cache sizes the component, later ones don't
+        // the first cache sizes the component (above), later ones don't
         let first = d.get_size();
-        assert_eq!(first, d.text_cache().unwrap().metrics.size);
         d.set_value("20200229T101112");
         assert_eq!(d.get_value(), "20200229T101112");
         assert_eq!(d.get_size(), first);
