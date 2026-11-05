@@ -26,8 +26,8 @@ use std::rc::Rc;
 use super::live::{self, Builder, LiveMenu, Poll, Screen};
 use crate::app::guis::gui_loading::GuiLoading;
 use crate::app::guis::gui_settings::GuiSettings;
-use crate::app::mister::system::input_map::identity::{DeviceIdentity, unique_mapping_values};
-use crate::app::mister::system::input_map::{DeviceFile, DeviceFileKind, MapFiles};
+use crate::app::mister::system::input_map::identity::DeviceIdentity;
+use crate::app::mister::system::input_map::{DeviceFile, DeviceFileKind, MainLookup, delete_files};
 use crate::app::mister::system::{self, Roots, ini};
 use crate::core::backend::evdev::DeviceCaps;
 use crate::core::gui_component::{self, GuiComponent};
@@ -45,17 +45,7 @@ use crate::core::window;
 /// OSD), parsed in the menu core's context; `None` when it cannot be
 /// found.
 pub(crate) fn main_ini(roots: &Roots) -> Option<ini::Config> {
-    let root = system::main_root_dir(roots);
-    let alt = ini::read_altcfg(&roots.map("/dev/mem")).unwrap_or(0);
-    let path = if alt == 0 {
-        root.join(ini::INI_NAME)
-    } else {
-        ini::AltInis::scan(&root).ok()?.path(&root, alt)?
-    };
-    if !path.is_file() {
-        return None;
-    }
-    Some(ini::parse_file(&path, &ini::ParseContext::menu(None)).config)
+    ini::main_config(roots, &system::main_root_dir(roots))
 }
 
 /// A connected controller.
@@ -134,17 +124,13 @@ impl MainFiles {
         DeviceIdentity::read(event, &self.roots.proc_dir.join("bus/input/devices"))
     }
 
-    /// The status of each device (blocking: the background thread).
+    /// The status of each device (blocking: the background thread). Main's
+    /// root and INI are read once, only when a device can be described.
     pub(crate) fn statuses(&self, events: &[Option<PathBuf>]) -> Vec<PadStatus> {
-        let root = system::main_root_dir(&self.roots);
-        let files = MapFiles::new(&root);
-        let unique = if events.iter().any(Option::is_some) {
-            main_ini(&self.roots)
-                .map(|c| unique_mapping_values(&c))
-                .unwrap_or_default()
-        } else {
-            Vec::new()
-        };
+        if events.iter().all(Option::is_none) {
+            return vec![PadStatus::default(); events.len()];
+        }
+        let lookup = MainLookup::read(&self.roots);
         events
             .iter()
             .map(|event| {
@@ -152,7 +138,7 @@ impl MainFiles {
                     return PadStatus::default();
                 };
                 let id = match self.identity(event) {
-                    Ok(identity) => identity.mapping_id(&unique),
+                    Ok(identity) => lookup.mapping_id(&identity),
                     Err(e) => {
                         return PadStatus {
                             error: Some(e.to_string()),
@@ -160,7 +146,7 @@ impl MainFiles {
                         };
                     }
                 };
-                match files.device_files(&id) {
+                match lookup.files.device_files(&id) {
                     Ok(list) => PadStatus {
                         id: Some(id),
                         files: list,
@@ -174,23 +160,6 @@ impl MainFiles {
                 }
             })
             .collect()
-    }
-
-    /// Deletes `files`; the number deleted (blocking: the background
-    /// thread).
-    pub(crate) fn delete(files: &[PathBuf]) -> io::Result<usize> {
-        let mut n = 0;
-        for f in files {
-            match std::fs::remove_file(f) {
-                Ok(()) => {
-                    log::info!("Deleted Main_MiSTer's mapping {}", f.display());
-                    n += 1;
-                }
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(e) => return Err(e),
-            }
-        }
-        Ok(n)
     }
 }
 
@@ -418,7 +387,7 @@ fn reset_pad(ctx: &Rc<Ctx>, gui: gui_component::ComponentId, files: Vec<PathBuf>
     window::remove_gui(gui);
     push(GuiLoading::new(
         tr("PLEASE WAIT"),
-        move |_| MainFiles::delete(&files).map_err(|e| e.to_string()),
+        move |_| delete_files(&files).map_err(|e| e.to_string()),
         Some(Box::new(move |result: Result<usize, String>| {
             match result {
                 Ok(_) => live::toast(tr("MISTER MAPPINGS RESET")),

@@ -266,6 +266,10 @@ const READ_NAMES: [&str; 21] = [
     "rightanalogup",
 ];
 
+/// The ES inputs Main's system mapping has no entry for (reported as
+/// skipped by [`system_map_from_es`]).
+const NO_SLOT_NAMES: [&str; 4] = ["lefttrigger", "righttrigger", "leftthumb", "rightthumb"];
+
 /// The ES inputs of a configuration, converted once.
 struct EsCodes {
     codes: [Option<MainCode>; READ_NAMES.len()],
@@ -479,7 +483,7 @@ pub fn system_map_from_es(
             es.skip(name, SkipReason::NoSlot);
         }
     }
-    for name in ["lefttrigger", "righttrigger", "leftthumb", "rightthumb"] {
+    for name in NO_SLOT_NAMES {
         if config.get_input_by_name(name).is_some_and(|i| i.configured) {
             es.skip(name, SkipReason::NoSlot);
         }
@@ -649,4 +653,21 @@ pub fn es_inputs_from_system_map(map: &MainMap, caps: &DeviceCaps, device_id: i3
 /// not the keyboard nor CEC).
 pub fn is_joystick_config(config: &InputConfig) -> bool {
     config.get_device_id() > DEVICE_KEYBOARD
+}
+
+/// A copy of what [`system_map_from_es`] reads of `config` (the inputs it
+/// converts or reports), for a conversion on a background thread (the
+/// input manager's configurations are shared on the UI thread).
+pub fn conversion_snapshot(config: &InputConfig) -> InputConfig {
+    let copy = InputConfig::new(
+        config.get_device_id(),
+        config.get_device_name(),
+        config.get_device_guid_string(),
+    );
+    for name in READ_NAMES.iter().chain(&NO_SLOT_NAMES) {
+        if let Some(input) = config.get_input_by_name(name) {
+            copy.map_input(name, input);
+        }
+    }
+    copy
 }

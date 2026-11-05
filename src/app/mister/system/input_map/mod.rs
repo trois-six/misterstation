@@ -416,6 +416,60 @@ impl MapFiles {
     }
 }
 
+/// Deletes mapping files (a device's reset, after the user confirmed);
+/// files already gone are skipped. The number deleted. Blocking (SD
+/// card): called on a background thread.
+pub fn delete_files(files: &[PathBuf]) -> io::Result<usize> {
+    let mut n = 0;
+    for f in files {
+        if remove_optional(f)? {
+            log::info!("Deleted Main_MiSTer's mapping {}", f.display());
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+/// What names a device's mapping files, read once for a set of look-ups
+/// (a menu opening, a save, a pad added): Main's root directory
+/// (`device.bin`, [`super::main_root_dir`]), its mapping files, and
+/// `controller_unique_mapping` of the INI Main reads
+/// ([`super::ini::main_config`]: `/dev/mem`, `MiSTer.ini`). Blocking
+/// (SD card): built on a background thread, except for a pad added to the
+/// input manager.
+#[derive(Debug, Clone)]
+pub struct MainLookup {
+    pub root: PathBuf,
+    pub files: MapFiles,
+    /// `controller_unique_mapping`.
+    pub unique: Vec<u32>,
+}
+
+impl MainLookup {
+    /// Reads Main's root and its INI.
+    pub fn read(roots: &super::Roots) -> Self {
+        let root = super::main_root_dir(roots);
+        let unique = super::ini::main_config(roots, &root)
+            .map(|c| identity::unique_mapping_values(&c))
+            .unwrap_or_default();
+        Self {
+            files: MapFiles::new(&root),
+            root,
+            unique,
+        }
+    }
+
+    /// The id of `identity` in Main's file names.
+    pub fn mapping_id(&self, identity: &identity::DeviceIdentity) -> String {
+        identity.mapping_id(&self.unique)
+    }
+
+    /// The name of the system mapping file of `identity` (`modded` off).
+    pub fn system_map_name(&self, identity: &identity::DeviceIdentity) -> String {
+        MapFiles::system_map_name(&self.mapping_id(identity), false)
+    }
+}
+
 /// The kind of file `name` is for device `id`. `in_config`: the file is in
 /// `config/` (keyboard remaps and legacy mappings) rather than
 /// `config/inputs/`.

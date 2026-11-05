@@ -1238,6 +1238,23 @@ pub fn read_altcfg(dev_mem: &Path) -> io::Result<u8> {
     }
 }
 
+/// The INI Main reads in its root directory `root` (`getRootDir()`):
+/// `MiSTer.ini`, or the alternative selected in its OSD ([`read_altcfg`]
+/// on `/dev/mem` of `roots`), parsed in the menu core's context. `None`
+/// when the selected alternative is gone or the file cannot be read.
+/// Reads `/dev/mem` (one page), the file (about 20 KB) and, with an
+/// alternative selected, lists `root`.
+pub fn main_config(roots: &super::Roots, root: &Path) -> Option<Config> {
+    let alt = read_altcfg(&roots.map("/dev/mem")).unwrap_or(0);
+    let path = if alt == 0 {
+        root.join(INI_NAME)
+    } else {
+        AltInis::scan(root).ok()?.path(root, alt)?
+    };
+    let data = std::fs::read(path).ok()?;
+    Some(parse(Some(&data), &ParseContext::menu(None)).config)
+}
+
 // ---------------------------------------------------------------------
 // Writer side (wave 2): validation, the format-preserving editor, the
 // options the menus show.

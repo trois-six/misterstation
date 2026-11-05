@@ -1018,3 +1018,53 @@ fn gcdb_platform_and_core_filters() {
     // comments are skipped
     assert_eq!(a_of(&format!("#{guid},n,b:b0,platform:Linux,")), None);
 }
+
+#[test]
+fn a_conversion_snapshot_converts_like_the_configuration() {
+    let config = fixture_xbox_config();
+    config.map_input("lefttrigger", Input::new(3, Axis, 2, 1, true));
+    let copy = convert::conversion_snapshot(&config);
+    assert_eq!(copy.get_device_id(), config.get_device_id());
+    assert_eq!(copy.get_device_name(), config.get_device_name());
+    assert_eq!(
+        convert::system_map_from_es(&copy, &xbox360(), None),
+        convert::system_map_from_es(&config, &xbox360(), None)
+    );
+}
+
+#[test]
+fn a_lookup_reads_main_s_root_and_ini_once() {
+    let t = tempfile::tempdir().unwrap();
+    let roots = super::super::Roots::under(t.path());
+    std::fs::create_dir_all(&roots.media_fat).unwrap();
+    let pad = identity(0x045e, 0x028e);
+    // no INI: plain ids
+    let lookup = MainLookup::read(&roots);
+    assert_eq!(lookup.root, roots.media_fat);
+    assert!(lookup.unique.is_empty());
+    assert_eq!(lookup.system_map_name(&pad), "input_045e_028e_v3.map");
+    // controller_unique_mapping=1: the device's hash
+    std::fs::write(
+        roots.media_fat.join("MiSTer.ini"),
+        "[MiSTer]\ncontroller_unique_mapping=1\n",
+    )
+    .unwrap();
+    let lookup = MainLookup::read(&roots);
+    assert_eq!(lookup.unique, [1]);
+    assert_eq!(lookup.mapping_id(&pad), pad.mapping_id(&[1]));
+    assert!(super::super::ini::main_config(&roots, &roots.media_fat).is_some());
+    // the INI cannot be read
+    std::fs::remove_file(roots.media_fat.join("MiSTer.ini")).unwrap();
+    assert!(super::super::ini::main_config(&roots, &roots.media_fat).is_none());
+}
+
+#[test]
+fn deleting_files_counts_the_ones_removed() {
+    let t = tempfile::tempdir().unwrap();
+    let (a, b) = (t.path().join("a.map"), t.path().join("b.map"));
+    std::fs::write(&a, [0u8; 4]).unwrap();
+    assert_eq!(delete_files(&[a.clone(), b]).unwrap(), 1);
+    assert!(!a.exists());
+    // a directory cannot be removed as a file: the error is reported
+    assert!(delete_files(&[t.path().to_path_buf()]).is_err());
+}
