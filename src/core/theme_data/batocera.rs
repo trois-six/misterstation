@@ -1635,9 +1635,10 @@ impl ThemeElement {
     /// `element.properties[name] = prop` (a whole property, for
     /// `importProperties`).
     fn set_property(&mut self, name: &'static str, prop: super::Property) {
-        match self.properties.iter_mut().find(|(n, _)| *n == name) {
+        let properties = self.properties.to_mut();
+        match properties.iter_mut().find(|(n, _)| *n == name) {
             Some(entry) => entry.1 = prop,
-            None => self.properties.push((name, prop)),
+            None => properties.push((name, prop)),
         }
     }
 }

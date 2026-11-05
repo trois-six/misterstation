@@ -395,6 +395,8 @@ impl Storyboard {
             sb.animations.push(sound);
         }
 
+        // (kept for the theme's life: no spare capacity)
+        sb.animations.shrink_to_fit();
         (!sb.animations.is_empty()).then_some(sb)
     }
 

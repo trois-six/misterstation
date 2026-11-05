@@ -42,6 +42,7 @@ pub mod expr;
 pub mod html_color;
 pub mod menu;
 mod model;
+mod shared;
 pub mod storyboard;
 
 use std::borrow::Cow;
@@ -56,6 +57,7 @@ pub use self::binding::{Binding, BindingSource, BoundValue};
 pub use self::environment::{DialectSetting, ThemeEnvironment, environment, set_environment};
 use self::model::{ElementExt, ThemeExt};
 pub use self::model::{ExtraMode, ShaderSpec, Subset, ViewInfo};
+use self::shared::{Interner, PropertyList, RcDedup};
 pub use self::storyboard::{Animation, AnimationKind, AnimationValue, Easing, Storyboard};
 use super::gui_component::ComponentRef;
 use super::math::{Vec2, Vec4};
@@ -216,8 +218,10 @@ pub struct ThemeElement {
     /// The element type (`"image"`, `"text"`, ...): a key of
     /// [`ELEMENT_MAP`].
     pub r#type: &'static str,
-    /// `properties`, in insertion order (ES: a `std::map`; only looked up).
-    properties: Vec<(&'static str, Property)>,
+    /// `properties`, in insertion order (ES: a `std::map`; only looked up),
+    /// shared with identical elements once the theme is loaded (see
+    /// `theme_data/shared.rs`).
+    properties: PropertyList,
     /// The `batocera` dialect's data (bindings, storyboards, children...);
     /// always `None` in the `retropie` dialect.
     ext: Option<Box<ElementExt>>,
@@ -233,6 +237,7 @@ impl ThemeElement {
     /// `batocera` dialect: shader uniforms, menu icons).
     pub fn get_property(&self, prop: &str) -> Option<&Property> {
         self.properties
+            .as_slice()
             .iter()
             .find(|(name, _)| *name == prop)
             .map(|(_, p)| p)
@@ -248,7 +253,10 @@ impl ThemeElement {
     /// `properties`: every parsed property of the element map with its
     /// name (see [`dyn_properties`](Self::dyn_properties) for the others).
     pub fn properties(&self) -> impl Iterator<Item = (&'static str, &Property)> {
-        self.properties.iter().map(|(name, p)| (*name, p))
+        self.properties
+            .as_slice()
+            .iter()
+            .map(|(name, p)| (*name, p))
     }
 
     // Batocera dialect ------------------------------------------------------
@@ -396,7 +404,9 @@ impl ThemeElement {
 
     /// `element.properties.erase(name)`.
     fn remove_any(&mut self, name: &str) {
-        self.properties.retain(|(n, _)| *n != name);
+        if self.properties.as_slice().iter().any(|(n, _)| *n == name) {
+            self.properties.to_mut().retain(|(n, _)| *n != name);
+        }
         if let Some(ext) = self.ext.as_deref_mut() {
             ext.dyn_properties.retain(|(n, _)| &**n != name);
         }
@@ -462,14 +472,15 @@ impl ThemeElement {
 
     /// `element.properties[name] = value`.
     fn set(&mut self, name: &'static str, value: PropertyValue) {
-        let index = match self.properties.iter().position(|(n, _)| *n == name) {
+        let properties = self.properties.to_mut();
+        let index = match properties.iter().position(|(n, _)| *n == name) {
             Some(index) => index,
             None => {
-                self.properties.push((name, Property::default()));
-                self.properties.len() - 1
+                properties.push((name, Property::default()));
+                properties.len() - 1
             }
         };
-        self.properties[index].1.assign(value);
+        properties[index].1.assign(value);
     }
 }
 
@@ -966,6 +977,9 @@ struct LoadingPass {
     real_folders: HashMap<String, bool>,
     /// The theme sets, with the folders they were listed from.
     theme_sets: Option<(Vec<String>, BTreeMap<String, ThemeSet>)>,
+    /// The element properties of the themes loaded so far, shared with the
+    /// next ones ([`ThemeData::share_elements`]).
+    properties: Interner,
 }
 
 /// The live [`FileCacheScope`]s of every thread (the threaded system
@@ -1270,6 +1284,55 @@ impl ThemeData {
 
     /// `loadFile` in a given dialect (`Auto`: detected).
     pub fn load_file_with(
+        &mut self,
+        sys_data_map: &BTreeMap<String, String>,
+        path: &str,
+        dialect: DialectSetting,
+    ) -> Result<(), ThemeException> {
+        let result = self.load_file_in(sys_data_map, path, dialect);
+        self.share_elements();
+        result
+    }
+
+    /// Calls `f` on every element of every view, children included.
+    fn for_each_element_mut(&mut self, f: &mut dyn FnMut(&mut ThemeElement)) {
+        for (_, view) in &mut self.views {
+            for (_, element) in &mut view.elements {
+                element.for_each_mut(f);
+            }
+        }
+    }
+
+    /// Shares the identical data of the loaded elements (see
+    /// `theme_data/shared.rs`): their storyboards and bindings with the
+    /// identical ones of this theme, their properties with the identical
+    /// elements of the themes loaded before in the same loading pass (or of
+    /// this theme outside a pass). Same elements, same answers; with
+    /// Batocera's carbon, 426 of a system's 427 elements share their
+    /// properties with the other systems'.
+    fn share_elements(&mut self) {
+        let mut dedup = RcDedup::default();
+        self.for_each_element_mut(&mut |e| dedup.share(e));
+        for (_, view) in &mut self.views {
+            view.elements.shrink_to_fit();
+        }
+
+        if in_pass()
+            && with_pass(|p| {
+                let interner = &mut p.properties;
+                self.for_each_element_mut(&mut |e| e.properties.freeze(interner));
+            })
+            .is_some()
+        {
+            return;
+        }
+        let mut interner = Interner::default();
+        self.for_each_element_mut(&mut |e| e.properties.freeze(&mut interner));
+    }
+
+    /// [`load_file_with`](Self::load_file_with) before the properties are
+    /// shared.
+    fn load_file_in(
         &mut self,
         sys_data_map: &BTreeMap<String, String>,
         path: &str,

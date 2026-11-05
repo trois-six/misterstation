@@ -1294,3 +1294,222 @@ fn extras_of_any_type_use_registered_factories() {
     assert_eq!(extras.len(), 1);
     assert_eq!(extras[0].borrow().get_z_index(), 4.0);
 }
+
+// Sharing across systems ----------------------------------------------------------
+
+/// Whether `a` and `b` hold the same views and elements (each element equal,
+/// shared or not).
+fn same_views(a: &ThemeData, b: &ThemeData) -> bool {
+    a.views.len() == b.views.len()
+        && a.views.iter().zip(&b.views).all(|((ka, va), (kb, vb))| {
+            ka == kb
+                && va.info == vb.info
+                && va.elements.len() == vb.elements.len()
+                && va
+                    .elements
+                    .iter()
+                    .zip(&vb.elements)
+                    .all(|((na, ea), (nb, eb))| na == nb && ea == eb)
+        })
+}
+
+#[test]
+fn identical_elements_are_shared_across_systems() {
+    let _lock = crate::core::test_lock::lock();
+    let _env = EnvGuard::new(env_with(&[("subset.nes.colorset", "light")]));
+    let dir = Dir::new();
+    let root = subset_theme(&dir);
+    dir.theme(
+        "views.xml",
+        7,
+        r#"<view name="detailed">
+            <text name="name"><text>${system.name}</text><pos>0.1 0.2</pos></text>
+            <image name="logo"><path>./${system.theme}.png</path></image>
+            <text name="same"><text>{game:name}</text><pos>0.1 0.2</pos>
+                <storyboard><animation property="opacity" from="0" to="1" duration="200"/></storyboard>
+                <text name="child"><text>child</text></text>
+            </text>
+            <image name="other"><path>{game:image}</path>
+                <storyboard><animation property="opacity" from="0" to="1" duration="200"/></storyboard>
+            </image>
+        </view>
+        <customView name="mine" inherits="detailed">
+            <text name="extra2" extra="true"><text>${system.fullName}</text></text>
+        </customView>"#,
+    );
+    let text = std::fs::read_to_string(&root).unwrap();
+    std::fs::write(
+        &root,
+        text.replace("</theme>", "<include>./views.xml</include>\n</theme>"),
+    )
+    .unwrap();
+
+    let systems = ["snes", "nes", "megadrive"];
+    for s in systems {
+        dir.write(&format!("{s}.png"), "");
+    }
+    let load_all = || -> Vec<ThemeData> {
+        systems
+            .iter()
+            .map(|s| {
+                let mut t = ThemeData::new();
+                t.load_file_with(&sys(s), &root, DialectSetting::Batocera)
+                    .unwrap_or_else(|e| panic!("{}", e.what()));
+                t
+            })
+            .collect()
+    };
+    let alone = load_all();
+    let shared = {
+        let _scope = super::super::FileCacheScope::new();
+        load_all()
+    };
+
+    // the same answers as themes loaded without sharing
+    for (a, b) in alone.iter().zip(&shared) {
+        assert!(same_views(a, b));
+    }
+    fn el<'a>(t: &'a ThemeData, view: &str, name: &str) -> &'a ThemeElement {
+        t.get_element(view, name, "").unwrap()
+    }
+    let (snes, nes, md) = (&shared[0], &shared[1], &shared[2]);
+    assert_eq!(el(snes, "detailed", "name").get_string("text"), "snes");
+    assert_eq!(el(nes, "detailed", "name").get_string("text"), "nes");
+    assert_eq!(
+        el(nes, "basic", "t").get_string("text"),
+        "FFFFFF light horizontal"
+    );
+    assert_eq!(
+        el(md, "basic", "t").get_string("text"),
+        "000000 dark horizontal"
+    );
+
+    // identical elements share their properties (children included), in a
+    // custom view too; elements that differ after substitution don't
+    for view in ["detailed", "mine"] {
+        let same = el(snes, view, "same");
+        assert!(same.shares_properties(el(md, view, "same")));
+        assert!(same.shares_properties(el(nes, view, "same")));
+        assert!(
+            same.children()[0]
+                .1
+                .shares_properties(&el(nes, view, "same").children()[0].1)
+        );
+        assert!(!el(snes, view, "name").shares_properties(el(nes, view, "name")));
+        assert!(!el(snes, view, "logo").shares_properties(el(md, view, "logo")));
+    }
+    assert!(el(snes, "detailed", "same").shares_properties(el(snes, "mine", "same")));
+    assert!(el(snes, "basic", "t").shares_properties(el(md, "basic", "t")));
+    assert!(!el(snes, "basic", "t").shares_properties(el(nes, "basic", "t")));
+    assert!(!el(snes, "mine", "extra2").shares_properties(el(nes, "mine", "extra2")));
+    // the bindings and storyboards stay per element, equal
+    assert_eq!(el(snes, "detailed", "same"), el(nes, "detailed", "same"));
+    assert!(el(snes, "detailed", "same").has_bindings());
+    assert!(el(snes, "detailed", "same").storyboard("").is_some());
+    // identical storyboards and bindings share one Rc within a theme, not
+    // across themes (they stay on the thread that parsed them)
+    let sb = |t: &ThemeData, name: &str| el(t, "detailed", name).storyboard("").unwrap().clone();
+    assert!(Rc::ptr_eq(&sb(snes, "same"), &sb(snes, "other")));
+    assert!(!Rc::ptr_eq(&sb(snes, "same"), &sb(nes, "same")));
+    assert_eq!(sb(snes, "same"), sb(nes, "same"));
+
+    // without a pass nothing is shared between themes
+    assert!(
+        !el(&alone[0], "detailed", "same").shares_properties(el(&alone[2], "detailed", "same"))
+    );
+    assert!(super::super::LOADING_PASS.lock().unwrap().is_none());
+}
+
+/// With `BATOCERA_CARBON_DIR` (see `batocera_carbon_smoke`): the systems
+/// of a loading pass answer exactly as when loaded alone, and how many
+/// elements they share.
+#[test]
+fn batocera_carbon_sharing() {
+    let Ok(dir) = std::env::var("BATOCERA_CARBON_DIR") else {
+        return;
+    };
+    let _lock = crate::core::test_lock::lock();
+    let _env = EnvGuard::new(ThemeEnvironment {
+        screen_width: 1280,
+        screen_height: 720,
+        ..env_with(&[])
+    });
+    let root = format!("{dir}/theme.xml");
+    let systems = [
+        "snes",
+        "nes",
+        "megadrive",
+        "psx",
+        "mame",
+        "favorites",
+        "zzz",
+    ];
+    let load_all = || -> Vec<ThemeData> {
+        systems
+            .iter()
+            .map(|s| {
+                let mut t = ThemeData::new();
+                t.load_file(&sys(s), &root)
+                    .unwrap_or_else(|e| panic!("{s}: {}", e.what()));
+                t
+            })
+            .collect()
+    };
+    let alone = load_all();
+    let shared = {
+        let _scope = super::super::FileCacheScope::new();
+        load_all()
+    };
+    for ((a, b), s) in alone.iter().zip(&shared).zip(systems) {
+        assert!(same_views(a, b), "{s}");
+    }
+    let first = &shared[0];
+    for (t, s) in shared.iter().zip(systems).skip(1) {
+        let (mut total, mut same) = (0, 0);
+        for (view, v) in &t.views {
+            for (name, e) in &v.elements {
+                total += 1;
+                if first
+                    .get_element(view, name, "")
+                    .is_some_and(|f| f.shares_properties(e))
+                {
+                    same += 1;
+                }
+            }
+        }
+        eprintln!("{s}: {same} of {total} elements share their properties with snes");
+        assert!(same * 2 > total, "{s}: {same} of {total}");
+    }
+}
+
+#[test]
+fn shared_elements_are_copied_before_a_change() {
+    let _lock = crate::core::test_lock::lock();
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    let root = dir.theme(
+        "t.xml",
+        7,
+        r#"<view name="detailed"><text name="t"><text>base</text><pos>0.5 0.5</pos></text></view>"#,
+    );
+    let game = dir.theme(
+        "game.xml",
+        7,
+        r#"<view name="detailed"><text name="t"><text>game</text></text></view>"#,
+    );
+    let (a, b) = {
+        let _scope = super::super::FileCacheScope::new();
+        (bato(&root), bato(&root))
+    };
+    let t = |t: &ThemeData| t.get_element("detailed", "t", "").unwrap().clone();
+    assert!(t(&a).shares_properties(&t(&b)));
+
+    // a per-game theme file appended to a copy changes the copy only
+    let mut per_game = a.clone_view("detailed");
+    assert!(per_game.append_file(&game, true));
+    assert_eq!(t(&per_game).get_string("text"), "game");
+    assert_eq!(t(&per_game).get_vec2("pos"), t(&a).get_vec2("pos"));
+    assert_eq!(t(&a).get_string("text"), "base");
+    assert_eq!(t(&b).get_string("text"), "base");
+    assert!(t(&a).shares_properties(&t(&b)));
+}
