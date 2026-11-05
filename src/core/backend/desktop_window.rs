@@ -61,9 +61,7 @@ fn translate(
                 continue;
             }
             if let Some(c) = char::from_u32(c) {
-                queue.push_back(Event::TextInput {
-                    text: c.to_string(),
-                });
+                queue.push_back(Event::TextInput { text: c.into() });
             }
         }
     };

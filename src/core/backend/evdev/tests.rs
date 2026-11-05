@@ -506,6 +506,7 @@ fn empty_source() -> (tempfile::TempDir, EvdevEventSource) {
         sys_class_input: dir.path().join("sys"),
         keyboards: true,
         ignored_names: Vec::new(),
+        console: None,
     };
     let src = EvdevEventSource::new(opts);
     (dir, src)
@@ -590,6 +591,83 @@ fn fake_item(src: &mut EvdevEventSource, instance_id: i32, path: &str) {
         devnum: instance_id as u64,
         caps: xbox360(),
     });
+}
+
+/// With a console, the text follows its keymap (every key event goes
+/// through it, text input on or off); the key codes stay SDL's default
+/// keymap's.
+#[test]
+fn text_follows_the_console_keymap() {
+    let (_dir, mut src) = empty_source();
+    let (kbd, _) = crate::core::backend::evdev_kbd::tests::french();
+    src.text_keymap = TextKeymap::Console(Box::new(kbd));
+    const KEY_Q: u32 = 16;
+    const KEY_E: u32 = 18;
+    const KEY_LEFTCTRL: u32 = 29;
+    const KEY_LEFTSHIFT: u32 = 42;
+    let text = |t: &str| Event::TextInput { text: t.into() };
+    src.handle_key(KEY_Q, 1);
+    src.handle_key(KEY_Q, 0);
+    // a control character is not text
+    src.handle_key(KEY_LEFTCTRL, 1);
+    src.handle_key(KEY_E, 1);
+    src.handle_key(KEY_E, 0);
+    src.handle_key(KEY_LEFTCTRL, 0);
+    assert_eq!(
+        Vec::from(src.queue.split_off(0)),
+        vec![
+            Event::KeyDown {
+                keycode: SDLK_q,
+                repeat: false
+            },
+            text("a"),
+            Event::KeyUp { keycode: SDLK_q },
+            Event::KeyDown {
+                keycode: SDLK_LCTRL,
+                repeat: false
+            },
+            Event::KeyDown {
+                keycode: SDLK_e,
+                repeat: false
+            },
+            Event::KeyUp { keycode: SDLK_e },
+            Event::KeyUp {
+                keycode: SDLK_LCTRL
+            },
+        ]
+    );
+    // Shift pressed while text input is off still counts
+    src.set_text_input(false);
+    src.handle_key(KEY_LEFTSHIFT, 1);
+    src.set_text_input(true);
+    src.queue.clear();
+    src.handle_key(KEY_Q, 1);
+    assert_eq!(src.queue.back(), Some(&text("A")));
+}
+
+/// Without a console (the tests' options), the kernel's US keymap.
+#[test]
+fn text_without_a_console_is_us() {
+    let (_dir, mut src) = empty_source();
+    src.handle_key(16, 1);
+    assert!(matches!(src.text_keymap, TextKeymap::Us));
+    assert_eq!(
+        src.queue.back(),
+        Some(&Event::TextInput { text: "q".into() })
+    );
+}
+
+/// `SDL_JoystickGetDeviceInstanceID`: the input manager knows a
+/// joystick is open without opening it again.
+#[test]
+fn device_indexes_report_their_instance_ids() {
+    let (_dir, mut src) = empty_source();
+    fake_item(&mut src, 100, "/x/event1");
+    fake_item(&mut src, 101, "/x/event2");
+    assert_eq!(src.joystick_instance_id(0), Some(100));
+    assert_eq!(src.joystick_instance_id(1), Some(101));
+    assert_eq!(src.joystick_instance_id(2), None);
+    assert_eq!(src.joystick_instance_id(-1), None);
 }
 
 #[test]

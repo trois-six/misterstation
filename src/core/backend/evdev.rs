@@ -5,7 +5,8 @@
 //!
 //! * keyboards behave like SDL's evdev keyboard (`SDL_evdev.c`,
 //!   `SDL_keyboard.c`): `KEY_*` -> scancode -> keycode with the default
-//!   (US) keymap, repeat flag, modifier state, `SDL_TEXTINPUT`;
+//!   (US) keymap, repeat flag, modifier state, `SDL_TEXTINPUT` (typed
+//!   with the console's keymap, [`super::evdev_kbd`]);
 //! * joysticks behave like SDL's Linux joystick driver
 //!   (`src/joystick/linux/SDL_sysjoystick.c`, `SDL_joystick.c`):
 //!   classification, device order, instance ids, names, GUIDs, button / axis
@@ -25,8 +26,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
+use super::evdev_kbd::KbdState;
 use super::keycodes::{self, KeyboardState};
-use super::{Event, EventSource, JoystickId, JoystickInfo, hat};
+use super::{Event, EventSource, InputText, JoystickId, JoystickInfo, hat};
 
 // ---------------------------------------------------------------------------
 // Linux input ABI (`linux/input.h`, `linux/input-event-codes.h`).
@@ -1296,6 +1298,10 @@ pub struct EvdevOptions {
     /// every press twice, and our own uinput keyboard only sends F9/F12 to
     /// Main.
     pub ignored_names: Vec<String>,
+    /// The console whose keymap the keyboards' text follows (SDL's
+    /// `/dev/tty`), opened at the first key event; `None`: the kernel's
+    /// default US keymap.
+    pub console: Option<PathBuf>,
 }
 
 impl Default for EvdevOptions {
@@ -1308,6 +1314,9 @@ impl Default for EvdevOptions {
                 MISTER_UINPUT_NAME.to_owned(),
                 MISTERSTATION_UINPUT_NAME.to_owned(),
             ],
+            // (the tests never read the console of the terminal running
+            // them)
+            console: (!cfg!(test)).then(|| PathBuf::from("/dev/tty")),
         }
     }
 }
@@ -1331,7 +1340,20 @@ pub struct EvdevEventSource {
     queue: VecDeque<Event>,
     keyboard: KeyboardState,
     text_input: bool,
+    /// The keymap of the typed text (`SDL_EVDEV_kbd_init`), chosen at the
+    /// first key event.
+    text_keymap: TextKeymap,
     pollfds: Vec<libc::pollfd>,
+}
+
+/// Where the keyboards' text comes from.
+enum TextKeymap {
+    /// No key event yet: the console is not opened.
+    NotOpened,
+    /// The console's keymap (SDL's).
+    Console(Box<KbdState>),
+    /// No console: the kernel's default US keymap.
+    Us,
 }
 
 impl EvdevEventSource {
@@ -1352,6 +1374,7 @@ impl EvdevEventSource {
             // SDL_VideoInit starts text input when there's no screen
             // keyboard, so it is on until SDL_StopTextInput.
             text_input: true,
+            text_keymap: TextKeymap::NotOpened,
             pollfds: Vec::new(),
         };
         // Manually scan first, since we sort by device number
@@ -1670,12 +1693,31 @@ impl EvdevEventSource {
                 });
             }
         }
-        if value != 0 && self.text_input {
-            if let Some(c) = keycodes::us_text(scancode, self.keyboard.mod_state()) {
-                self.queue.push_back(Event::TextInput {
-                    text: c.to_string(),
-                });
+        // SDL_EVDEV_kbd_keycode
+        if matches!(self.text_keymap, TextKeymap::NotOpened) {
+            self.text_keymap = match self.opts.console.as_deref().and_then(KbdState::open) {
+                Some(kbd) => TextKeymap::Console(Box::new(kbd)),
+                None => TextKeymap::Us,
+            };
+        }
+        let text = match &mut self.text_keymap {
+            // (every key event: the console's modifiers are its own keys)
+            TextKeymap::Console(kbd) => kbd.keycode(code, value),
+            _ if value != 0 && self.text_input => {
+                keycodes::us_text(scancode, self.keyboard.mod_state()).map(InputText::from)
             }
+            _ => None,
+        };
+        // SDL_SendKeyboardText: don't post text events for unprintable
+        // characters
+        if let Some(text) = text
+            && self.text_input
+            && text
+                .as_bytes()
+                .first()
+                .is_some_and(|&c| c >= b' ' && c != 127)
+        {
+            self.queue.push_back(Event::TextInput { text });
         }
     }
 
@@ -1882,6 +1924,8 @@ impl EventSource for EvdevEventSource {
         self.joysticks.clear();
         self.joylist.clear();
         self.keyboards.clear();
+        // SDL_EVDEV_kbd_quit: the console is closed
+        self.text_keymap = TextKeymap::NotOpened;
         self.inotify = None;
         self.queue.clear();
     }

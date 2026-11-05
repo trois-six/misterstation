@@ -144,7 +144,9 @@ pub fn map_event(event: SdlEvent) -> Option<Event> {
         SdlEvent::KeyUp { keycode, .. } => Event::KeyUp {
             keycode: keycode.map_or(0, |k| k.into_i32()),
         },
-        SdlEvent::TextInput { text, .. } => Event::TextInput { text },
+        SdlEvent::TextInput { text, .. } => Event::TextInput {
+            text: text.as_str().into(),
+        },
         SdlEvent::JoyAxisMotion {
             which,
             axis_idx,

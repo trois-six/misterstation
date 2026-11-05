@@ -13,6 +13,7 @@
 #[cfg(feature = "desktop")]
 pub mod desktop_window;
 pub mod evdev;
+pub mod evdev_kbd;
 pub mod fbdev;
 #[cfg(feature = "gl")]
 pub mod gl;
@@ -64,7 +65,7 @@ pub enum Event {
     /// `SDL_KEYUP`.
     KeyUp { keycode: i32 },
     /// `SDL_TEXTINPUT`, UTF-8.
-    TextInput { text: String },
+    TextInput { text: InputText },
     /// `SDL_JOYAXISMOTION`.
     JoyAxisMotion {
         which: JoystickId,
@@ -96,6 +97,68 @@ pub enum Event {
     /// it in `InputManager::parseEvent`, but receiving it still resets the
     /// power-saver timer in `main.cpp` and ends `SDL_WaitEventTimeout`.
     Other,
+}
+
+/// The text of an [`Event::TextInput`] (`SDL_TextInputEvent::text`), kept
+/// inline: SDL's events hold at most `SDL_TEXTINPUTEVENT_TEXT_SIZE` (32)
+/// bytes with the terminating NUL, so 31 bytes of UTF-8, and a typed
+/// character allocates nothing.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub struct InputText {
+    len: u8,
+    bytes: [u8; InputText::CAPACITY],
+}
+
+impl InputText {
+    /// The most bytes a text holds (SDL's 32 minus the NUL).
+    pub const CAPACITY: usize = 31;
+
+    /// `text`, cut at the last character that fits (SDL splits longer
+    /// texts into several events, so none is cut in practice).
+    pub fn new(text: &str) -> Self {
+        let mut len = text.len().min(Self::CAPACITY);
+        while !text.is_char_boundary(len) {
+            len -= 1;
+        }
+        let mut bytes = [0; Self::CAPACITY];
+        bytes[..len].copy_from_slice(&text.as_bytes()[..len]);
+        Self {
+            len: len as u8,
+            bytes,
+        }
+    }
+
+    /// The text.
+    pub fn as_str(&self) -> &str {
+        // Only whole UTF-8 characters are ever copied in.
+        std::str::from_utf8(&self.bytes[..usize::from(self.len)]).unwrap_or_default()
+    }
+}
+
+impl From<&str> for InputText {
+    fn from(text: &str) -> Self {
+        Self::new(text)
+    }
+}
+
+impl From<char> for InputText {
+    fn from(c: char) -> Self {
+        Self::new(c.encode_utf8(&mut [0; 4]))
+    }
+}
+
+impl std::ops::Deref for InputText {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl std::fmt::Debug for InputText {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(self.as_str(), f)
+    }
 }
 
 /// What `SDL_JoystickOpen` + the `SDL_Joystick*` getters tell ES.
@@ -241,5 +304,25 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
         VideoDriver::Desktop => desktop_window::create(config),
         #[allow(unreachable_patterns)]
         other => Err(format!("video driver {other:?} not compiled in")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn input_text_is_kept_inline_and_cut_at_a_character() {
+        assert_eq!(InputText::from('é').as_str(), "é");
+        assert_eq!(&*InputText::from("abc"), "abc");
+        assert_eq!(InputText::default().as_str(), "");
+        assert_eq!(format!("{:?}", InputText::from("a")), "\"a\"");
+        // 31 bytes fit; a character crossing the end is left out
+        let long = "x".repeat(30) + "é";
+        assert_eq!(InputText::new(&long).as_str(), "x".repeat(30));
+        let fits = "x".repeat(29) + "é";
+        assert_eq!(InputText::new(&fits).as_str(), fits);
+        // a plain value: no heap behind the event
+        assert!(std::mem::size_of::<Event>() <= 40);
     }
 }

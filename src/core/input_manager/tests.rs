@@ -502,9 +502,7 @@ fn parse_event_sequences() {
     );
 
     // text
-    assert!(!parse_event(&Event::TextInput {
-        text: "é".to_owned()
-    }));
+    assert!(!parse_event(&Event::TextInput { text: "é".into() }));
     assert_eq!(take(&rec), ["text \"é\""]);
 
     // quit is not an input
