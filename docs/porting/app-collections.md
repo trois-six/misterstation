@@ -4,7 +4,7 @@ title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T16:00:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -361,7 +361,7 @@ when the theme styles groups:
 |---|---|---|
 | Fixed declarations (10 rows) | ~1 KB of strings at start | none more |
 | A Batocera automatic collection's system | none: created when enabled, or when the collection menu lists them (`get_auto_collection_systems`, the 10 fixed ones) | one `SystemData`: root folder, filter index, theme lookup (2-3 `stat`s, a parse if the theme has its folder) |
-| Population | none (never populated while disabled; arcade collections skip non-arcade systems without listing them) | one pass over the games of the game systems per enabled collection (`get_files_recursive`), plus per member one collection entry (~200 B, plus a copy of the source metadata until B10, below) |
+| Population | none (never populated while disabled; arcade collections skip non-arcade systems without listing them) | one pass over the games of the game systems per enabled collection (`get_files_recursive`), plus per member one collection entry (~200 B; its metadata and path are shared with the source game, B10 below) |
 | Genre and arcade board declarations | none: the genre table is not loaded | added once, on the first enabled name that is not declared, or when the menus ask for every declaration (`get_auto_collection_decls`, `get_valid_new_collection_name`, `get_unused_systems_from_theme`): one genre table load (D6, lazy-once), ~100 rows (~10 KB) |
 | Random collection | Batocera's collections are skipped unless a random map (`RandomCollectionSystemsAuto`...) gives them a count above 0: ES would populate each, to add none of its games | as ES |
 | SORT SYSTEMS | `""`: ES's path | one sort per `updateSystemsList` (~50 systems) |
@@ -371,12 +371,17 @@ when the theme styles groups:
 | C10 `collections.info` | no file: nothing (seen in the theme listing) | one small read per theme scan |
 | Collection settings menu | nothing | see above |
 
-B10[^batocera] (collection entries sharing their source's metadata values
-instead of a deep copy, ~10-50 MB saved for 20k scraped games in "all
-games") needs `MetaDataList` values to become shared (`Rc<str>`, copy on
-write) in `meta_data.rs`, used by `FileData::new_collection` and
-`refresh_metadata` in `file_data.rs`: not done here (files of other
-areas), listed in the follow-ups.
+B10[^batocera]: a collection entry shares its source game's metadata
+storage (copy on write, `MetaDataList`), its path (`Rc<str>`) and, as its
+key in the collection's root folder, a slice of that path, instead of
+copies. ES's semantics are kept exactly: `CollectionFileData`'s
+`metadata = mSourceFileData->metadata` is a copy, refreshed by
+`refreshMetadata()`; here each list still behaves as its own copy (a
+change to the source is seen by the entry only after `refreshMetadata`,
+a change to the entry never reaches the source), only the bytes are
+shared until one of them changes. Measured with "all games" and 8,050
+games (`large-startup`), see the [data model](/porting/app-data.md)'s
+"Performance".
 
 ### Reference data
 

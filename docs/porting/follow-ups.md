@@ -27,9 +27,6 @@ sources:
   - id: es-reference
     resource: /es-reference.md
     title: Reference comparison against the real EmulationStation
-  - id: app-collections
-    resource: /porting/app-collections.md
-    title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
   - id: theme-rendering
     resource: /porting/batocera-theme-rendering.md
     title: "Batocera theme dialect: rendering in the core components"
@@ -87,8 +84,6 @@ their porting notes, except this one, still to be made.
 | The "OPTIMIZE IMAGES VRAM USE" switch is shown with the GPU renderers, where it does nothing | hide it in `gui_menu.rs` outside the software renderer |
 | Theme textures of a shared theme file are loaded once per system: each system spells `.../<system>/../art/...` differently and `TextureResource::get` keys textures by generic path (fonts are shared through their canonical path)[^core-theme] | key them with `theme_data::file_cache_key` in `core/resources/texture_resource.rs` (about 30 loads with carbon) |
 | `Font::get` canonicalizes its path on every call (one `lstat` per component) | cache the canonical path per font path |
-| Populating a system builds three throwaway `String`s per game: `get_extension` in `SystemData::populate_folder`, `get_stem` in `FileData::new` (kept as the name) and again in `FileData::is_arcade_asset` | borrow slices of the path |
-| Collection entries deep-copy their source's metadata (Batocera B10: about 10 to 50 MB for 20k scraped games in "all games")[^app-collections] | shared `MetaDataList` values (`Rc<str>`, copy on write) in `meta_data.rs`, used by `FileData::new_collection` and `refresh_metadata` |
 | MiSTer controller screens: `add_main_mappings` reads the event node, `/proc/bus/input/devices`, `device.bin`, `/dev/mem` and `MiSTer.ini` twice per pad on the GUI thread; `save_main_mapping` / `reset_main_mappings` write on the GUI thread | load through `GuiLoading`, parse `MiSTer.ini` once per pad or per `init` |
 | Closing SOUND SETTINGS re-initializes the volume control twice (re-reads `device.bin` and `Volume.dat`), as ES does in its two save functions | re-initialize only when AUDIO CARD or AUDIO DEVICE changed |
 | `mister::system::enabled()` stats the `MiSTer_fb` node on every call while the system menus are on (about ten per SYSTEM SETTINGS build) | cache the framebuffer detection once per process |
@@ -120,7 +115,6 @@ their porting notes, except this one, still to be made.
 [^core-cec]: HDMI-CEC input porting notes
 [^backend-vulkan]: Vulkan backend notes
 [^es-reference]: Reference comparison against the real EmulationStation
-[^app-collections]: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 [^theme-rendering]: Batocera theme dialect: rendering in the core components
 [^batocera-theme]: Batocera theme dialect: parsing and parsed-data API
 [^retroachievements]: Batocera RetroAchievements

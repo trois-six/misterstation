@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T16:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -89,7 +89,7 @@ overrides check it the way a virtual call would dispatch:
 | ES virtual | `FileData` | `CollectionFileData` |
 |---|---|---|
 | `getName()` | metadata `name` | source name, without parentheses unless `CollectionsShowParenthesisData`, plus ` [SYSTEM]` when `CollectionShowSystemInfo`; cached until `refreshMetadata()` |
-| `refreshMetadata()` | no-op | copy the source metadata, mark the name dirty |
+| `refreshMetadata()` | no-op | copy the source metadata (a copy sharing its storage until either changes, see "Performance"), mark the name dirty |
 | `getSourceFileData()` | itself | the source |
 | `getKey()` | file name | full path |
 
@@ -377,11 +377,14 @@ the menu and view controller.
 
 Values are stored by position in the declaration list rather than in a
 `std::map`: a value equal to its default is not stored (the declaration's
-string is read), the others follow each other in one string with their
-end offsets and a bit mask of the keys that have one, and a key is found
-with a `match` on its name (see "Performance"). Same behavior, one
-allocation per file. Keys outside the declarations are kept in a side
-list. ES at this commit has no `isDefault` / `getTime`.
+string is read), the others follow each other in one buffer followed by
+their end offsets, with a bit mask of the keys that have one, and a key
+is found with a `match` on its name (see "Performance"). Same behavior,
+one allocation per file. Keys outside the declarations are kept in a
+side list. The string and the side list are shared by the copies of a
+list (copy on write), so a collection entry's copy of its source's
+metadata costs nothing until one of them changes. `set_str` is `set`
+for a borrowed value. ES at this commit has no `isDefault` / `getTime`.
 
 ## Extended metadata (Batocera)
 
@@ -592,6 +595,66 @@ is kept. What remains of the data model's start-up cost is mostly
 `file_system_util` (`get_generic_path`, see
 [core utilities](/porting/core-utils.md)).
 
+### Memory per game (wave 6, phase B)
+
+Batocera enables the "all games" collection by default, so every game
+also has a collection entry (`CollectionFileData`). What changed, same
+behavior:
+
+* Copy-on-write metadata (Batocera's B10): `MetaDataList`'s values and
+  side list live in shared buffers (`Arc`; scraper results cross
+  threads). A copy (`new_collection`, `refresh_metadata`, the genre
+  filter's scratch copy) allocates nothing; a change builds the changed
+  list's own buffer, the other copies keep theirs, so ES's copy
+  semantics (`metadata = mSourceFileData->metadata`, refreshed by
+  `refreshMetadata()`) are unchanged. Tests check the sharing and the
+  independence of both copies.
+* The end offsets of the values (an inline `[u32; 18]`) move into the
+  value buffer, after the text (4 bytes per value of its own, last value
+  first, so a value is found with one popcount): a `MetaDataList` is 48
+  bytes instead of 120 (24 instead of 96 on ARMv7), a `FileData` 144
+  bytes instead of 232 (allocation included). The buffer is written in
+  one allocation with `memcpy` (no intermediate `String`); `get` reads a
+  value as `str` without validating it again (`unsafe`, the buffer only
+  holds whole `str`s).
+* A file's path is an `Rc<str>` shared with its collection entries, and
+  a folder's by-file-name map (`ChildrenByFilename`, looked up with any
+  string like the `std::map`) keys a child by a slice of its path: no
+  copy of the file name per game, nor of the full path per collection
+  entry (`getKey()`), and no `String` built by `add_child` /
+  `remove_child`.
+* `populate_folder`, `FileData::new` (the default name), `is_arcade_asset`
+  and the filter index's `isImage` borrow the stem or extension from the
+  path (`path_stem`, `path_extension`, compared with
+  `file_system_util::get_stem` / `get_extension` by a test) instead of
+  building two or three `String`s per game; `set_str` sets a value
+  without building a `String`.
+
+Measured (`large-startup`, 30 systems, 8,050 games, "all games" on;
+`perf-stats` counters and callgrind), before -> after:
+
+| Metric | Before | After |
+|---|---|---|
+| live heap at the first frame (and at rest) | 44.13 MB | 34.59 MB |
+| allocations before the first frame | 331,478 | 257,859 |
+| RSS peak | 71.9 MB | 60.5 MB |
+| heaptrack peak heap | 44.4 MB | 41.0 MB |
+| `Ir`, collections (`load_config` -> `update_systems_list`) | 118.9 M | 113.9 M |
+| `Ir`, system loading (30 `SystemData::create`, worker threads) | 553.2 M | 555.4 M |
+| `Ir`, `FileFilterIndex::add_to_index` | 96.1 M | 99.0 M |
+
+About 1.2 KB less per game with its "all games" entry (9.5 MB for 8,050
+games, about 24 MB for 20k), 9 allocations less per game. The heap peak
+now comes from the gamelist parse buffers while the systems load (other
+threads, timing dependent), not from the data model. CPU: about neutral
+(-5 M `Ir` for the collections, +2 M for loading, +3 M for the filter
+index, whose metadata reads cost a popcount more on x86-64 without
+`POPCNT`; ARMv7 NEON counts bits in a few instructions): within a few ms
+on the DE10-Nano either way. Cost when collections are off: none (a
+source game's buffers and keys cost what they cost before, plus the 16
+bytes of `Arc` / `Rc` counters per path and per value buffer, against
+the 72 bytes of offsets and 8 bytes of path capacity saved).
+
 ## Stub contracts used
 
 When this module was ported, `collection_system_manager::{load_collection_systems,
@@ -626,7 +689,8 @@ statistics, random games and systems, `getNext` / `getPrev`, threaded
 loading order, local themes with system variables, metadata defaults and
 XML, platform ids and the UI mode passkey. Batocera's metadata: the
 extended table, sparse storage (no allocation without Batocera keys),
-the compact values against a map of strings and the `match` against the
+the compact values against a map of strings, values of any length, copies
+sharing their storage until changed, and the `match` against the
 declarations, get / set semantics,
 `<hash>` migration, `<scrap>` dates, the `id` attribute, folder game
 keys, structured elements kept, player ranges, and in `gamelist.rs` the
