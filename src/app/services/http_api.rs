@@ -6,7 +6,7 @@
 //! GET  /caps                         capabilities (version)
 //! GET  /restart                      reboots the system        (destructive)
 //! GET  /quit                         quits                     (destructive)
-//! GET  /quit?confirm=menu            asks on screen first
+//! GET  /quit?confirm=menu            opens the QUIT menu
 //! GET  /emukill                      ends the running game
 //! GET  /reloadgames                  reloads the game lists
 //! POST /messagebox                   text/plain body: a message box
@@ -69,8 +69,7 @@ use super::json::Object;
 use crate::app::emulation_station::PROGRAM_VERSION_STRING;
 use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
 use crate::app::meta_data::{GameMetadata, MetaDataList, MetaDataType};
-use crate::app::system_data::{self, SystemDataRef};
-use crate::core::locale::tr;
+use crate::app::system_data::{self, SystemData, SystemDataRef};
 use crate::core::resources::resource_manager;
 use crate::core::utils::file_system_util;
 use crate::core::window::UiThread;
@@ -426,7 +425,7 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
         ("GET", ["quit"]) => {
             // http://127.0.0.1/quit?confirm=menu
             if ex.req.has_param_value("confirm", "menu") {
-                ui.post(ui_side::confirm_quit);
+                ui.post(ext::open_quit_menu);
             } else if cfg.destructive {
                 ui.post(|| {
                     crate::core::platform::quit_es(crate::core::platform::QuitMode::Quit);
@@ -566,10 +565,18 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
                 return;
             };
             let system = (*system).to_owned();
+            use ui_side::AddGames;
             match on_ui(ui, stopping, move || ui_side::add_games(&system, &xml)) {
-                Some(None) => html(ex, 404, "404 System not found"),
-                Some(Some(0)) => html(ex, 204, ""),
-                Some(Some(_)) => html(ex, 200, "OK"),
+                Some(AddGames::NotFound) => html(ex, 404, "404 System not found"),
+                Some(AddGames::Loaded(0) | AddGames::Unloaded(0)) => html(ex, 204, ""),
+                Some(AddGames::Loaded(_)) => html(ex, 200, "OK"),
+                Some(AddGames::Unloaded(_)) => {
+                    // Batocera bug fixed: its answer text was replaced by
+                    // "OK" (the status stayed 201)
+                    html(ex, 201, "201 Game added. System not updated");
+                    // the system appears once the game lists are reloaded
+                    ui.post(ext::update_game_lists);
+                }
                 None => busy(ex),
             }
         }
@@ -914,7 +921,7 @@ mod ui_side {
     use crate::app::scrapers::rapid_json::Document;
     use crate::core::gui_component;
     use crate::core::guis::gui_msg_box::GuiMsgBox;
-    use crate::core::utils::pugixml::XmlDocument;
+    use crate::core::utils::pugixml::{XmlDocument, XmlNode};
     use crate::core::{input_manager, window};
 
     /// `SystemData::getSystem(name)`.
@@ -1256,21 +1263,6 @@ mod ui_side {
         window::push_gui(gui_component::make(GuiMsgBox::new(msg)));
     }
 
-    /// `/quit?confirm=menu`: asks on screen (Batocera opens the QUIT menu).
-    pub fn confirm_quit() {
-        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-            tr("REALLY QUIT?"),
-            tr("YES"),
-            Some(std::rc::Rc::new(|| {
-                crate::core::platform::quit_es(crate::core::platform::QuitMode::Quit);
-            })),
-            tr("NO"),
-            None,
-            "",
-            None,
-        )));
-    }
-
     /// The `<game>` entries of a partial gamelist: their absolute paths and
     /// metadata, as `parseGamelist` reads them.
     fn read_entries(system: &SystemDataRef, xml: &str) -> Vec<(String, MetaDataList)> {
@@ -1349,15 +1341,162 @@ mod ui_side {
         (node.get_type() == FileType::Game).then_some(node)
     }
 
+    /// What `POST /addgames/{s}` did.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum AddGames {
+        /// No such system, loaded or in `es_systems.cfg`.
+        NotFound,
+        /// The games of a loaded system added or updated.
+        Loaded(usize),
+        /// The games of a system that is not loaded (no games yet, say)
+        /// written to its gamelist; the game lists are to be reloaded.
+        Unloaded(usize),
+    }
+
+    /// The elements of an `es_systems.cfg` `<system>` the web API needs to
+    /// write a gamelist.
+    #[derive(Debug, Default)]
+    struct SystemEntry {
+        name: String,
+        fullname: String,
+        path: String,
+        extension: String,
+        command: String,
+        theme: String,
+    }
+
+    impl SystemEntry {
+        /// Each element of `node` replaces the entry's (Batocera's
+        /// `loadAdditionnalConfig` for an overlay; the whole system for
+        /// the first file).
+        fn apply(&mut self, node: XmlNode<'_>) {
+            for child in node.children().filter(|c| c.is_element()) {
+                let text = child.text().get().to_owned();
+                match child.name() {
+                    "name" => self.name = text,
+                    "fullname" => self.fullname = text,
+                    "path" => self.path = text,
+                    "extension" => self.extension = text,
+                    "command" => self.command = text,
+                    "theme" => self.theme = text,
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// Batocera's `SystemData::loadSystem(name, false)`: the system named
+    /// (without case) in `es_systems.cfg`, with the `es_systems_*.cfg`
+    /// overlays of `~/.emulationstation` applied as at start-up, created
+    /// outside the system list (folder scanned, gamelist read). `None`
+    /// when no file names it or it has no path or extension (nothing to
+    /// scan: Batocera would scan the working folder).
+    fn load_system(name: &str) -> Option<SystemDataRef> {
+        let main_path = SystemData::get_config_path(false);
+        let mut files = vec![main_path.clone()];
+        let folder = file_system_util::get_home_path() + "/.emulationstation";
+        files.extend(
+            file_system_util::get_dir_content(&folder, false)
+                .into_iter()
+                .filter(|p| {
+                    *p != main_path
+                        && file_system_util::get_extension(p) == ".cfg"
+                        && file_system_util::get_file_name(p).starts_with("es_systems_")
+                }),
+        );
+
+        let mut entry: Option<SystemEntry> = None;
+        for file in &files {
+            let mut doc = XmlDocument::new();
+            if !doc.load_file(file).ok() {
+                continue;
+            }
+            let Some(list) = doc.child("systemList") else {
+                continue;
+            };
+            for node in list.children_named("system") {
+                let node_name = node.child("name").map_or("", |n| n.text().get());
+                // the overlays name the system exactly, as at start-up
+                let matches = match &entry {
+                    Some(e) => node_name == e.name,
+                    None => node_name.eq_ignore_ascii_case(name),
+                };
+                if matches {
+                    entry.get_or_insert_with(SystemEntry::default).apply(node);
+                }
+            }
+        }
+
+        let entry = entry?;
+        let extensions: Vec<String> = entry
+            .extension
+            .split([' ', '\t', '\r', '\n', ','])
+            .filter(|e| !e.is_empty())
+            .fold(Vec::new(), |mut v, e| {
+                if !v.iter().any(|x| x == e) {
+                    v.push(e.to_owned());
+                }
+                v
+            });
+        if entry.path.is_empty() || extensions.is_empty() {
+            log::error!(
+                "HttpServer : addgames: system \"{}\" has no path or extension",
+                entry.name
+            );
+            return None;
+        }
+        let mut path = file_system_util::get_generic_path(&entry.path);
+        if path.starts_with('~') {
+            path.replace_range(..1, &file_system_util::get_home_path());
+        }
+        let env = std::rc::Rc::new(system_data::SystemEnvironmentData {
+            start_path: path,
+            search_extensions: extensions,
+            launch_command: entry.command,
+            platform_ids: Vec::new(),
+            mister: None,
+        });
+        let theme = if entry.theme.is_empty() {
+            &entry.name
+        } else {
+            &entry.theme
+        };
+        Some(SystemData::new(
+            &entry.name,
+            &entry.fullname,
+            env,
+            theme,
+            false,
+        ))
+    }
+
     /// `POST /addgames/{s}`: the entries' games added (when their file
-    /// exists) or updated, then the gamelist written. `None` when the
-    /// system is not loaded (Batocera loads it from `es_systems.cfg`),
-    /// else the number of games.
-    pub fn add_games(system: &str, xml: &str) -> Option<usize> {
-        let system = find_system(system)?;
+    /// exists) or updated, then the gamelist written. A system that is not
+    /// loaded is loaded from `es_systems.cfg` for the time of the request,
+    /// as Batocera.
+    pub fn add_games(name: &str, xml: &str) -> AddGames {
+        let (system, loaded) = match find_system(name) {
+            Some(system) => (system, true),
+            None => match load_system(name) {
+                Some(system) => (system, false),
+                None => return AddGames::NotFound,
+            },
+        };
+        let count = add_games_to(&system, xml, loaded);
+        if loaded {
+            AddGames::Loaded(count)
+        } else {
+            system.destroy();
+            AddGames::Unloaded(count)
+        }
+    }
+
+    /// The games of `xml` added to or updated in `system`, then its
+    /// gamelist written and, when `loaded`, its views told.
+    fn add_games_to(system: &SystemDataRef, xml: &str, loaded: bool) -> usize {
         let mut count = 0;
-        for (path, mut md) in read_entries(&system, xml) {
-            let Some(file) = find_or_create_game(&system, &path) else {
+        for (path, mut md) in read_entries(system, xml) {
+            let Some(file) = find_or_create_game(system, &path) else {
                 log::warn!("HttpServer : addgames: \"{path}\" not found");
                 continue;
             };
@@ -1370,13 +1509,15 @@ mod ui_side {
             count += 1;
         }
         if count > 0 {
-            crate::app::gamelist::update_gamelist(&system);
-            ext::on_file_changed(
-                system.get_root_folder(),
-                FileChangeType::FileMetadataChanged,
-            );
+            crate::app::gamelist::update_gamelist(system);
+            if loaded {
+                ext::on_file_changed(
+                    system.get_root_folder(),
+                    FileChangeType::FileMetadataChanged,
+                );
+            }
         }
-        Some(count)
+        count
     }
 
     /// `POST /removegames/{s}`: the entries' games deleted as the game
@@ -1444,6 +1585,11 @@ mod ext {
     /// The game menu's DELETE GAME.
     pub fn delete_game(file: &FileDataRef) {
         crate::app::guis::gui_game_options::delete_game(file);
+    }
+
+    /// `GuiMenu::openQuitMenu_static(window)`: the main menu's QUIT menu.
+    pub fn open_quit_menu() {
+        crate::app::guis::gui_menu::open_quit_menu();
     }
 }
 

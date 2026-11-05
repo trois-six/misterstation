@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -78,7 +78,8 @@ restarted).
   machine's host name (DNS rebinding). Other clients (Zaparoo, scripts)
   send no `Origin` and name `localhost` or `127.0.0.1`.
 * Destructive routes answer `403` unless `WebApiDestructive` is on.
-  `/quit?confirm=menu` asks on screen, so it is not destructive.
+  `/quit?confirm=menu` opens the QUIT menu on screen, so it is not
+  destructive.
   `/emukill` ends a game like the user's own exit key and is allowed
   (Zaparoo needs it).
 
@@ -107,8 +108,8 @@ unless stated.
 | `POST /input` | UI thread | a press and release of the keyboard configuration's input |
 | `GET /emukill` | server thread | MiSTer: `load_core menu.rbf` unless `/tmp/CORENAME` is `MENU`; elsewhere `SIGTERM` to the processes descending from MiSTerStation while a game runs (Batocera runs `batocera-es-swissknife --emukill`) |
 | `GET /quit`, `/restart` | posted | `quitES(QUIT)`, `quitES(REBOOT)`; destructive |
-| `GET /quit?confirm=menu` | posted | "REALLY QUIT?" box (Batocera opens its QUIT menu, private to `gui_menu.rs` here) |
-| `POST /addgames/{s}` | UI thread | `<game>` entries of a partial gamelist: existing games updated, new files (existing on disk, valid extension) added with their folders, the gamelist written, the list told; `204` when none; `404` when the system is not loaded (Batocera loads it from `es_systems.cfg`) |
+| `GET /quit?confirm=menu` | posted | the main menu's QUIT menu (`gui_menu::open_quit_menu`, Batocera's `openQuitMenu_static`, which it ran on the HTTP thread) |
+| `POST /addgames/{s}` | UI thread | `<game>` entries of a partial gamelist: existing games updated, new files (existing on disk, valid extension) added with their folders, the gamelist written, the list told; `204` when none. A system that is not loaded (an empty one, say) is loaded from `es_systems.cfg` for the request, as Batocera's `loadSystem(name, false)`: named without case, the `es_systems_*.cfg` overlays applied, its folder scanned and gamelist read; the games written, it answers `201` "201 Game added. System not updated" and the game lists are reloaded (`GuiMenu::updateGameLists(false)`, posted). `404` when no file names the system, or it has no path or extension |
 | `POST /removegames/{s}` | UI thread | the game menu's DELETE GAME for each entry, recovery entry removed; destructive |
 | `POST /storage/event` | | not served: Batocera's USB storage scripts |
 
@@ -209,6 +210,11 @@ folders. The NFC scripts of Batocera (`batocera-nfc`) are not taken.
   injection).
 * The library was read from the HTTP threads while the UI thread
   changed it.
+* `/addgames` on a system that was not loaded answered "OK" with its
+  `201` (the answer text was replaced after being set); it answers
+  "201 Game added. System not updated".
+* `/quit?confirm=menu` opened the QUIT menu from the HTTP thread; it is
+  posted to the UI thread.
 * Zaparoo: see above.
 
 ## Cost
@@ -233,7 +239,7 @@ All done: `es_main.rs` calls `services::start()` before the main loop and
 `services::stop()` right after it; `FileData::launch_game` calls
 `services::on_game_start` and `services::on_game_end`;
 `gui_game_options.rs` adds `zaparoo::add_game_menu_entries` after the
-GAME group.
+GAME group. `gui_menu::open_quit_menu` is public for `/quit?confirm=menu`.
 
 ## Verification
 
@@ -247,8 +253,10 @@ Unit tests, all on 127.0.0.1 with ephemeral ports (no external network):
   query), origins and hosts, every route through the server with the
   test thread as UI thread (library JSON, parts of a 400-game list,
   running game and `503`s, launch, notify, message box, input, reload,
-  destructive opt-in, quit and reboot, metadata and media writes, add
-  and remove games, files and path traversal), and a UI function given
+  destructive opt-in, quit, the QUIT menu and reboot, metadata and media
+  writes, add games (also to a system loaded from `es_systems.cfg` and
+  its overlay for the request) and remove games, files and path
+  traversal), and a UI function given
   up on never running.
 * `services::tests`: settings, start and stop by the settings, free when
   off, the menu rows and the token made up.

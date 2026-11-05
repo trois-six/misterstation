@@ -28,6 +28,9 @@ pub(super) mod ext {
     pub fn delete_game(file: &FileDataRef) {
         log(format!("delete {}", file.get_name()));
     }
+    pub fn open_quit_menu() {
+        log("quit menu".to_owned());
+    }
 }
 
 fn request_with(remote: &str, headers: &[(&str, &str)], query: &str) -> Request {
@@ -437,9 +440,9 @@ fn remote_control() {
     assert_eq!(api.get("/restart").status, 403);
     assert!(!platform::take_pushed_quit_event());
     // asking on screen is not destructive
+    // (Batocera's QUIT menu)
     assert_eq!(api.get("/quit?confirm=menu").status, 200);
-    assert_eq!(window::get_gui_stack_size(), 1);
-    test_util::clear_stack();
+    assert_eq!(test_util::ext::take_log(), ["quit menu"]);
     assert!(!platform::take_pushed_quit_event());
 
     // a page of another site, or reaching 127.0.0.1 by another name
@@ -629,6 +632,66 @@ fn adding_games() {
     );
     assert_eq!(
         api.send("POST", "/addgames/snes", &[], xml.as_bytes())
+            .status,
+        404
+    );
+}
+
+#[test]
+fn adding_games_to_a_system_not_loaded() {
+    let api = Api::start(ApiConfig::default());
+    let snes = format!("{}/snes", api.fx.roms);
+    std::fs::create_dir_all(&snes).unwrap();
+    std::fs::write(format!("{snes}/Mario.sfc"), "").unwrap();
+    let es = format!("{}/.emulationstation", api.fx.home);
+    // es_systems.cfg names the system, an overlay adds its extension
+    std::fs::write(
+        format!("{es}/es_systems.cfg"),
+        format!(
+            "<systemList><system><name>snes</name><fullname>Super Nintendo</fullname>\
+             <path>{snes}</path><extension>.smc</extension><command>emu %ROM%</command>\
+             </system></systemList>"
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        format!("{es}/es_systems_more.cfg"),
+        "<systemList><system><name>snes</name><extension>.smc, .sfc</extension>\
+         </system></systemList>",
+    )
+    .unwrap();
+    test_util::ext::take_log();
+
+    let xml = "<gameList><game><path>./Mario.sfc</path><name>Super Mario World</name>\
+               </game></gameList>";
+    // the name is matched without case, as Batocera
+    let r = api.send("POST", "/addgames/SNES", &[], xml.as_bytes());
+    assert_eq!(
+        (r.status, r.text().as_str()),
+        (201, "201 Game added. System not updated")
+    );
+    // written to the system's gamelist; the game lists are reloaded
+    let gamelist = std::fs::read_to_string(format!("{snes}/gamelist.xml")).unwrap();
+    assert!(gamelist.contains("<name>Super Mario World</name>"));
+    assert_eq!(test_util::ext::take_log(), ["update game lists"]);
+    // the system was loaded for the request only
+    assert!(
+        crate::app::system_data::system_vector()
+            .iter()
+            .all(|s| s.get_name() != "snes")
+    );
+
+    // nothing added
+    let missing = "<gameList><game><path>./Zelda.sfc</path></game></gameList>";
+    assert_eq!(
+        api.send("POST", "/addgames/snes", &[], missing.as_bytes())
+            .status,
+        204
+    );
+    assert!(test_util::ext::take_log().is_empty());
+    // a system no file names
+    assert_eq!(
+        api.send("POST", "/addgames/gba", &[], xml.as_bytes())
             .status,
         404
     );

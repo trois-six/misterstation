@@ -1135,8 +1135,9 @@ fn make_quit_handler(
     }
 }
 
-/// `openQuitMenu`.
-fn open_quit_menu() {
+/// `openQuitMenu` (also Batocera's `openQuitMenu_static`, the web API's
+/// `/quit?confirm=menu`).
+pub fn open_quit_menu() {
     let mut s = GuiSettings::new(tr("QUIT"));
     add_quit_rows(&mut s);
     window::push_gui(gui_component::make(s));
