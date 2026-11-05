@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T08:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T10:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -113,6 +113,15 @@ still to be made.
 
 | Item | Fix |
 |---|---|
+| Theme textures and fonts of a shared theme file are opened once per system (each system spells `.../<system>/../art/...` differently) | key them with `theme_data::file_cache_key` in `core/resources` (about 30 opens) |
+| `Font::get` canonicalizes its path on every call (one `lstat` per component) | cache the canonical path per font path |
+| `FileData::new` calls `get_file_name`, `get_stem` and `get_extension` per game, each returning a new `String` | borrow slices of `generic_path` |
+| MiSTer controller screens: `add_main_mappings` reads the event node, `/proc/bus/input/devices`, `device.bin`, `/dev/mem` and `MiSTer.ini` twice per pad on the GUI thread; `save_main_mapping` / `reset_main_mappings` write on the GUI thread | load through `GuiLoading`, parse `MiSTer.ini` once per pad or per `init` |
+| Closing SOUND SETTINGS re-initializes the volume control twice (re-reads `device.bin` and `Volume.dat`) | re-initialize only when something changed |
+| `mister::system::enabled()` stats the `MiSTer_fb` node on every call (about ten per SYSTEM SETTINGS build) | cache the framebuffer detection once per process |
+| `gun_manager::rescan()` runs for the duplicate "device added" event of each pad present at start-up | skip devices already open |
+| evdev `Event::TextInput` allocates one `String` per typed character (only while text input is on) | a small inline buffer |
+| Closing NETWORK SETTINGS waits for the Wi-Fi worker, up to 2 s per request if `wpa_supplicant` hangs | asynchronous close (changes the worker's lifetime rules) |
 | Settings are saved through a DOM copy (about 7 allocations per setting) | write them with `xml_writer::Writer` in `settings::save_file_to` (same bytes) |
 | The XML parser's inner scan loop is a straight port of pugixml's (about 138 M instructions at the large start-up) | a faster byte scan, with the parser's equivalence tests |
 | MAME names are loaded at start-up even with no arcade or Neo Geo system (73 M instructions) | load them on first use; the "Parsing XML file mamenames.xml" log moves |

@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T21:51:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T10:00:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -492,7 +492,7 @@ the same way: optimizing it keeps the behavior 1:1 but goes beyond ES.
 | 8 | **Texture memory.** Game images decoded at full size whatever the displayed size; font atlases one per size | grid view: 21 MB of textures for the visible tiles (ES: same); fonts 1 MB per size | `src/core/resources/texture_data.rs`, `src/core/resources/texture_data_manager.rs`, `src/core/components/image_component.rs`, `src/core/components/image_grid_component.rs`, `src/core/resources/font.rs` | 10-15 MB of RAM in grid views (shared with Main_MiSTer), fewer cache evictions under `MaxVRAM` | yes |
 | 9 | **Data model per ROM.** One stat per ROM at load (8,020) and 150 allocations per game | strace and counters of `large-startup` | `src/app/system_data.rs` (`populate_folder`), `src/app/gamelist.rs`, `src/app/file_data.rs`, `src/app/meta_data.rs`, `src/app/file_filter_index.rs`, `src/app/collection_system_manager.rs` | Part of #5's 1-2 s; the stats are ES's behavior (`ParseGamelistOnly` skips them) | yes |
 | 10 | **Input configuration parsed three times** at start-up (Batocera's lookup: exact, then approximate, per device) | strace | `src/core/input_manager.rs` (`load_input_config`, `try_load_input_config`) | A few ms | no |
-| 11 | **MiSTer system screens** scan every `/proc/N/stat` and `comm` to find daemons (814 processes here, about 100 on a MiSTer) when SERVICES and NETWORK open; otherwise their screens cost what other menus cost | strace of `mister-menus` | `src/app/mister/system/netconfig.rs`, `src/app/mister/system/services.rs`, `src/app/guis/mister/` | Small on a MiSTer | n/a |
+| 11 | **MiSTer system screens** scan every `/proc/N/stat` and `comm` to find daemons (814 processes here, about 100 on a MiSTer) when SERVICES, SECURITY and DATE & TIME open (corrected by group I: NETWORK uses pid files); otherwise their screens cost what other menus cost | strace of `mister-menus` | `src/app/mister/system/netconfig.rs`, `src/app/mister/system/services.rs`, `src/app/guis/mister/` | Small on a MiSTer | n/a |
 | 12 | **OpenGL renderer redraws unchanged frames** (Raspberry Pi) | every frame is a full draw, 10-16 ms on llvmpipe | `src/core/backend/gl.rs`, `src/core/backend/gl_legacy.rs`, `src/core/backend/vulkan.rs` | GPU and CPU time on static screens of a Pi (vsync-paced there) | yes |
 | 13 | **Settings written through a DOM copy** at exit when the selected system changed (Batocera's `LastSystem`) | 13-21 k allocations per save, one SD card write | `src/core/settings.rs` (`save_file`), `src/core/utils/xml_writer.rs` | Small | n/a |
 
@@ -544,6 +544,13 @@ at 600 M instructions per second.
 | G | #5, #9 (start-up) | `large-startup` | `Ir` to the first frame 1.48 G -> 1.08 G; allocations 1.07 M -> 469 k; heap peak 52 -> 43 MB, RSS peak 89 -> 72 MB | 0.65 s and 9 MB |
 | G | #5, #9 (start-up) | `startup` | `Ir` to the first frame 266 M -> 145 M; allocations 88 k -> 7.3 k; heap peak 21.0 -> 18.1 MB | 0.2 s |
 | G | #13 (gamelist save) | `large-startup` exit / `launch` | 386 M -> 24 M `Ir` / 28.7 M -> 3.8 M | 0.6 s at exit, 40 ms per save after a game |
+| F | #7 | `large-startup` | theme stats 2,805 -> 156, theme folder listings 35 -> 1, theme opens 265 -> 229, home stats 103 -> 35 | about 2,700 system calls: tens of ms on a cold SD card |
+| F | #7 | `startup` | theme stats 565 -> 51, home folder opens 12 -> 6 | a few ms |
+| F | #5 (paths) | `large-startup` | `get_generic_path` 339 M -> 65 M, `get_file_name` 196 M -> 51 M, `from_utf8_lossy` 159 M -> under 1 M instructions (callgrind with its overhead: first frame 3.06 G -> 2.80 G) | about 0.44 s of CPU with 8,050 games |
+| F | #5 (paths) | `startup` | first frame 593 M -> 581 M instructions | about 20 ms |
+| H | #10 | `startup` | `es_input.cfg` opens 3 -> 1, reads 3 -> 1 (2,373 -> 791 bytes); `input_manager::init` 668 k -> 476 k instructions; 1 allocation per axis event -> 0 | 0.3 ms per start-up and game return on the fixture, 2-5 ms with a real file and two pads, 1-2 ms per hotplug |
+| I | #11 | `mister-menus` | `/proc/<pid>/*` system calls 17,469 -> 8,113 (`statx` 2,491 -> 0, reads 9,958 -> 2,703), bytes 202 KB -> 30 KB; DATE & TIME 2 reads instead of a scan while ntpd runs | 1-3 ms and about 400 system calls per SERVICES or SECURITY opening |
+| I | review | `mister-menus` | SHA-crypt of the default password once per root hash; time zone search only when `linux/timezone` changes; `device.bin` read once per STORAGE opening; Bluetooth INI read moved off the GUI thread | tens of ms per SECURITY reopening, about 5 ms per DATE & TIME opening |
 | E | #6 | `menu` | resource opens 542 -> 96, stats 661 -> 215, texture-load instructions 27.6 M -> 2.7 M | 3-10 ms and 10-60 SD card reads per menu opening |
 | E | #6 | `mister-menus` | opens 317 -> 78 (`option_arrow.svg` 114 -> 2, `busy_*.svg` 13-16 -> at most 7) | same per screen |
 | E | #4 (texture cache) | `menu` idle / `gamelist-grid` idle | cache instructions per iteration 813 -> 182 / 2,123 -> 462; allocations per iteration 98.9 -> 97.0 / 114 -> 109 | 1-3 µs and 2-5 allocations per frame |

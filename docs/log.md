@@ -1,6 +1,9 @@
 # Directory Update Log
 
 ## 2026-11-05
+* **Update**: [Theme notes](/porting/core-theme.md), [core utilities notes](/porting/core-utils.md), [Batocera theme notes](/porting/batocera-theme.md) and [Batocera systems notes](/porting/batocera-systems.md): theme loading pass shared by every thread, theme file `stat`s and listings, borrowed generic paths (wave 6 group F).
+* **Update**: [Input notes](/porting/core-input.md) and the MiSTer system notes ([services](/porting/mister-system-services.md), [settings](/porting/mister-system-settings.md), [menus](/porting/mister-system-menus.md), [Bluetooth](/porting/mister-system-bluetooth.md)): `es_input.cfg` parsed once, no allocation per axis event, process scans from `comm` and pid files, remembered password and time zone checks, Bluetooth reset setting read on the worker (wave 6 groups H and I).
+* **Update**: [Performance baseline](/research/performance-baseline.md): groups F, H and I results; [follow-ups](/porting/follow-ups.md): their remaining items.
 * **Update**: [Decisions](/research/decisions.md): the owner's decisions on the ES bug-or-quirk candidates; [follow-ups](/porting/follow-ups.md) point to them.
 
 ## 2026-11-03
