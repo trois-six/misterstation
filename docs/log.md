@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-05
+* **Update**: [Native backend notes](/porting/backend-native.md): software rasterizer pixel loops (specialized spans, bit-identical to the general loop, measurements and DE10-Nano estimate); results in the [performance baseline](/research/performance-baseline.md); two [follow-ups](/porting/follow-ups.md) added.
 * **Update**: [Theme notes](/porting/core-theme.md) and [Batocera theme notes](/porting/batocera-theme.md): theme element data shared across the systems of a loading pass (WP12); results in the [performance baseline](/research/performance-baseline.md).
 * **Update**: [Input helpers notes](/porting/batocera-input-http.md): password entry (dots, the last typed character for 1 s) on every password field, the keyboard in test builds; [accessibility notes](/porting/batocera-accessibility.md): masked passwords said as "password"; [scraper engines notes](/porting/batocera-scraper-engines.md): IGDB and HfsDB account rows; [web API notes](/porting/batocera-web-api.md): masked token.
 * **Update**: [Collections notes](/porting/app-collections.md): collection messages as Batocera's notifications; [sort and filter notes](/porting/batocera-sort-filter.md), [game list GUIs](/porting/app-guis-gamelist.md), [data notes](/porting/batocera-data.md), [data model notes](/porting/app-data.md): the genre filter on Batocera's normalized genres; [features inventory](/research/batocera/features.md): A5 and F9 point to the decisions.

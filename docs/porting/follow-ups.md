@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T22:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -77,6 +77,8 @@ their porting notes, except this one, still to be made.
 
 | Item | Fix |
 |---|---|
+| The software renderer clears the frame to black even under an opaque full-screen layer | a "fully opaque" flag on `Texture` (`renderer/mod.rs`) to skip the clear |
+| Rotated quads (`software::triangle`) still use the general per-pixel loop | specialized spans if a screen draws them (none of the profiled ones does) |
 | Theme storyboards and bindings are shared within a theme only (about 30 KB per Batocera system) | `Arc` instead of `Rc` in `theme_data`, `storyboard_animator.rs`, `theme_ext.rs` |
 | Two network checks: the theme installer's interface-address check and the overlay's default-route check (used by the `cheevos` action) | one shared check |
 | The web API's `/addgames` reads the elements of `es_systems.cfg` it needs itself | a public `SystemData::load_system_named` on the existing parsing |

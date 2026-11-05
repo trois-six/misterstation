@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T22:00:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -538,6 +538,10 @@ at 600 M instructions per second.
 
 | Group | Hot spot | Scenario | Metric before -> after | Estimated DE10-Nano gain |
 |---|---|---|---|---|
+| B | #2 | `system-scroll` (steps, hold) | rasterizer instructions per drawn pixel 78.8 -> 12.4, 75.5 -> 11.8; armv7 benchmark (qemu) full system view 331 -> 30 ms | carousel frame 360 ms -> 40-60 ms (3 -> 15-25 fps) |
+| B | #2 | `gamelist-basic`, `-detailed` (list-steps, list-hold) | 58.5-78.7 -> 13.6-35.1 instructions per drawn pixel; armv7 benchmark game list 127 -> 14 ms | list scrolling 7-9 -> 20-30 fps |
+| B | #2 | `gamelist-grid` (steps, hold, pages) | 109-112 -> 39-42.5 instructions per drawn pixel | about 2.7x per grid frame |
+| B | #2 | `menu` (open-*, close) | 115-123 -> 29-35, 76.9 -> 9.6 instructions per drawn pixel | menu opening frames 180-350 M -> 50-100 M instructions |
 | A | #1 | `idle`, screensavers, `dialogs`, `*-idle` phases | 8,000-25,000 -> about 60 loops/s; CPU 19-86 % -> 2-6 %; read syscalls -99 %; phase `Ir` -67 to -91 % | about 95 % of one A9 core freed on static screens (60 frames of 0.2-0.85 ms: 1-5 % of a core instead of 100 %) |
 | A | #1 | `system-scroll`, `gamelist-*` | drawn frames capped at the refresh rate, animation durations unchanged | no change to the cost of a drawn frame |
 | G | #5 (MAME names) | `startup` | `MameNames()` 189 M -> 73 M `Ir`; 81 k -> 8 allocations | 0.2 s per start-up |
