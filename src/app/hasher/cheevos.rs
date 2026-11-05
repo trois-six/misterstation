@@ -14,13 +14,19 @@
 //! * Nintendo DS: the header, the ARM9 and ARM7 code and the icon;
 //! * arcade: the ROM set's file name (with FBNeo's console folder), or
 //!   the ROM data of a `.neo` cartridge;
-//! * Arduboy `.hex`: the text with normalized line endings;
-//! * CD consoles (cue/bin, gdi, iso, raw bin): Sega CD and Saturn (the
-//!   volume and ROM headers), PlayStation and PlayStation 2 (the boot
-//!   executable named in `SYSTEM.CNF`), PSP (`PARAM.SFO` and `EBOOT.BIN`),
-//!   PC Engine CD and PC-FX (the boot program), 3DO (`LaunchMe`), Neo Geo
-//!   CD (the `.PRG` files of `IPL.TXT`), Dreamcast (`IP.BIN` and the boot
-//!   file); `.m3u` playlists use their first disc.
+//! * Arduboy `.hex`: the text with normalized line endings; `.arduboy`
+//!   packages and MS-DOS `.dosz` packages: their zip file index
+//!   (`zip_index`);
+//! * CD consoles (cue/bin, gdi, CHD (`chd`), iso, `.cso` (`cso`), raw
+//!   bin): Sega CD and Saturn (the volume and ROM headers), PlayStation
+//!   and PlayStation 2 (the boot executable named in `SYSTEM.CNF`), PSP
+//!   and PlayStation 3 (`PARAM.SFO` and `EBOOT.BIN`), PC Engine CD and
+//!   PC-FX (the boot program), 3DO (`LaunchMe`), Neo Geo CD (the `.PRG`
+//!   files of `IPL.TXT`), Dreamcast (`IP.BIN` and the boot file), Atari
+//!   Jaguar CD (the boot executable of the second session), FM Towns (its
+//!   executables); `.m3u` playlists use their first disc;
+//! * GameCube, Wii and 3DS programs: their headers and executable code
+//!   (`nintendo`).
 //!
 //! As Batocera: the consoles of `CONSOLES_WITH_MD5` and systems without a
 //! RetroAchievements console use the plain MD5 of the ROM
@@ -36,14 +42,16 @@
 //! memory: up to 64 MiB here on a 500 MB board); a disc hash reads a few
 //! sectors and the boot file. A zip entry or a 7z archive is decompressed
 //! on the fly (`7zr x -so` for 7z); reading backwards in it restarts the
-//! decompression, which only the disc rules do.
+//! decompression, which only the disc rules do. A CHD image decodes one
+//! hunk at a time (its map stays in memory while it is hashed).
 //!
 //! # Not supported (no hash)
 //!
-//! CHD images (they need the CHD codecs), Atari Jaguar CD, FM Towns,
-//! GameCube, Wii, PlayStation 3, MS-DOS (`.dosz`), Nintendo 3DS
-//! (encrypted), `.arduboy` packages and `.cso` images. These get
-//! [`NO_HASH`] (logged).
+//! Atari Jaguar CD as CHD images (no sessions in their metadata),
+//! encrypted 3DS programs (the console's keys), GameCube and Wii
+//! compressed containers (RVZ, WIA, GCZ, WBFS), CHD images with a parent,
+//! CISO v2 and `.chd`, `.cso` and `.arduboy` files inside archives. These
+//! get [`NO_HASH`] (logged).
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -489,7 +497,10 @@ pub fn get_cheevos_hash(console: u16, file_name: &str, from_zip_contents: bool) 
         return get_cheevos_hash_from_file(console, file_name);
     }
 
-    if from_zip_contents {
+    // Batocera bug fixed: a DOSBox Pure zip holding a single file was
+    // hashed as that file, which has no MS-DOS hash; RetroAchievements
+    // hashes the zip's file index, whatever it holds
+    if from_zip_contents && console != MS_DOS {
         let source = if ext == "zip" {
             StreamSource::zip(file_name)
         } else {

@@ -270,6 +270,11 @@ impl ChdImage {
             log::warn!("cheevos -> not a CD or DVD CHD image ({path})");
             return None;
         };
+        // each sector fits in its frame (a whole number of 16-bit samples)
+        if unit_bytes % 2 != 0 || tracks.iter().any(|t| t.kind.sector_size() > unit_bytes) {
+            log::warn!("cheevos -> unsupported CHD layout ({path})");
+            return None;
+        }
 
         Some(Self {
             chd,

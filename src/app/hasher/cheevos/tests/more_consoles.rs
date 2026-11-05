@@ -441,6 +441,14 @@ fn dosz_packages_and_their_parents() {
     // a zip package (DOSBox Pure) is hashed the same way
     let path = write(dir.path(), "game.zip", &zip);
     assert_eq!(get_cheevos_hash(MS_DOS, &path, false), md5_hex(&expected));
+    // even when it holds a single file (not extracted, as other consoles'
+    // archives)
+    let single = zip_bytes(&[("GAME.EXE", &main, true)], None);
+    let path = write(dir.path(), "single.zip", &single);
+    assert_eq!(
+        get_cheevos_hash(MS_DOS, &path, true),
+        md5_hex(&record("GAME.EXE", &main))
+    );
 
     // a child package: its parent's index first, then its own, then its
     // .dosc companion's
