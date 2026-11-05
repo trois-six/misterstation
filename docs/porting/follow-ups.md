@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T08:10:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -89,7 +89,9 @@ sources:
 
 Candidates found while sorting the `// ES quirk` markers, left unchanged
 because the fix would change visible behavior or theme semantics, or its
-intent is unclear.
+intent is unclear. Decided by the owner on 2026-11-04, see the
+[decisions](/research/decisions.md) ("ES bugs and quirks"); the fixes are
+still to be made.
 
 | Candidate | Why undecided |
 |---|---|

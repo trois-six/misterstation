@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T08:10:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -46,6 +46,23 @@ reports[^features][^theme-format][^mister-system].
 | RetroAchievements | Profile and achievement lists everywhere; unlocking on MiSTer only with a Main_MiSTer that supports it |
 | Basic UI mode | Not added |
 | Scripting | Batocera's event names are fired too; scripts of `sleep`, `game-start`, `game-end`, `quit`, `reboot` and `shutdown` are waited for as in ES (Batocera only waits for `quit`), the others run in the background |
+
+# ES bugs and quirks
+
+Decided by the project owner on 2026-11-04, for the candidates listed in
+the porting follow-ups ("ES bug or quirk: to decide").
+
+| Candidate | Decision |
+|---|---|
+| SELECT on the system view (opens Batocera's QUICK ACCESS) | Help bar label "quick access" |
+| `Window::setHelpPrompts` sorts against its own comment | Quirk: ES's order kept |
+| DateTimeEdit shows 01/01/1970 for an unset date | Bug: an unset date shows empty, the editor does not ask to save it and never writes 1970 |
+| Batch scraping replaces sortname, video, marquee and thumbnail | The user's sortname is kept; media paths are replaced as in ES |
+| ImageGrid's SIZE-only theme pass, "no imagegrid" fallback, `centerSelection` offset | Quirk: ES kept |
+| `rasterizeAt` overwrites the source size of a shared texture | Fixed only if the screen comparisons with ES stay identical, else kept |
+| Detailed and video views keep the previous game's play count and last played on folders | Bug: cleared on folders |
+| GuiInputConfig has no auto-scroll while holding | Bug: auto-scroll as everywhere else |
+| `ViewController::launch` unchecked dereference, `OptionListComponent::get_selected` panic (select the first entry), `--scrape` SIGINT 50 s sleep, gamelist changed flag never reset, axis jumping from + to - without input, `parseIncludes` accumulated error text | Bugs by the project's rule (crash, hang, extra writes, lost input, wrong message): fixed |
 
 # Theme extensions
 
