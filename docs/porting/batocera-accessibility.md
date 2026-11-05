@@ -4,7 +4,7 @@ title: Batocera screen reader (text to speech)
 description: How MiSTerStation adds Batocera's screen reader (feature T1) by driving an external espeak-ng process whose sound goes through its own audio output, what is said and when, what it costs on and off, the differences from Batocera, and how to install espeak-ng on MiSTer and Raspberry Pi OS.
 tags: [batocera, accessibility, tts, screen-reader, espeak, audio]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -149,6 +149,7 @@ Measured on the development PC (Intel Core Ultra 7 265H) with espeak-ng
 | Pushing a GUI calls `onShow` on it | `window::push_gui` only says its menus (ES's push calls no `onShow`) | ES's components keep ES's behavior |
 | A multi-select list says its values (internal objects) | its selected names (what the row shows) | the values are not meant for the user |
 | F3 not consumed (input goes on to the view) | the same | |
+| A password row's value (`*********`) read out as it is shown | a masked text (`*********`, or only the dots of a password field) is said as "password" (translated) | the owner's password entry decision; see the [on-screen keyboard notes](/porting/batocera-input-http.md) |
 
 ## Batocera bugs fixed
 
@@ -213,7 +214,8 @@ languages used (`en_dict`, `fr_dict`...), about 1.5 MB.
 ## Verification
 
 * `core::text_to_speech` tests: off by default and silent; interruptions,
-  appends and icon glyphs; repeated texts; toggling and its announcements;
+  appends and icon glyphs; masked passwords said as "password"; repeated
+  texts; toggling and its announcements;
   no espeak (message box, `TTS` kept off); voices of the UI languages;
   program lookup (`espeak-ng` first, data folder next to it); the audio
   callback (header skipped, mono samples doubled, end of stream posted);

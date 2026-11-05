@@ -4,7 +4,7 @@ title: "Batocera scraper engines: ArcadeDB, HfsDB, IGDB and the ScreenScraper ad
 description: "How MiSTerStation adds Batocera's ArcadeDB, HfsDB and IGDB scrapers and its ScreenScraper account, query, region, language and metadata additions, with the shared request layer, the user accounts, their costs, the hooks left to the scraper core and the differences from Batocera."
 tags: [batocera, scrapers, arcadedb, hfsdb, igdb, screenscraper, http, json, xml, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -78,6 +78,11 @@ They plug into the request / search-handle layer of the
 Decision: users enter their own accounts[^decisions]. Batocera builds an
 HfsDB developer login in; here the user's own HfsDB account is used the same
 way (Basic authentication and the login posted to `auth/token`).
+
+The accounts are rows of the SCRAPER menu, after ScreenScraper's: IGDB's
+CLIENT ID and CLIENT SECRET (Batocera's ACCOUNTS page), then HFSDB
+USERNAME and PASSWORD (MiSTerStation's). Passwords and the client secret
+are masked in their rows and typed in password entries.
 
 ### MiSTer arcade games (ArcadeDB)
 

@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera input helpers and HTTP: long press, on-screen keyboard, HTTP options, web images"
-description: "How MiSTerStation re-implements Batocera's long-press helper (A10), on-screen keyboard (P6, with added German, Spanish, Italian, Portuguese and Japanese layouts), HTTP request options (A11) and web image component (A12), with their costs, the Batocera bugs fixed and the deliberate differences."
-tags: [porting, batocera, input, keyboard, osk, keyboard-layouts, japanese, http, scrapers, images]
+description: "How MiSTerStation re-implements Batocera's long-press helper (A10), on-screen keyboard (P6, with added German, Spanish, Italian, Portuguese and Japanese layouts and a password entry), HTTP request options (A11) and web image component (A12), with their costs, the Batocera bugs fixed and the deliberate differences."
+tags: [porting, batocera, input, keyboard, osk, keyboard-layouts, japanese, password, screen-reader, http, scrapers, images]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -16,6 +16,9 @@ sources:
   - { id: bat-scraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/Scraper.cpp, title: "Batocera Scraper.cpp (Retry-After)" }
   - { id: bat-webimage, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/WebImageComponent.cpp, title: "Batocera WebImageComponent.cpp" }
   - { id: es-popup, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiTextEditPopup.cpp, title: "ES GuiTextEditPopup.cpp" }
+  - { id: bat-settings, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiSettings.cpp, title: "Batocera GuiSettings.cpp (password rows)" }
+  - { id: bat-scraper-start, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiScraperStart.cpp, title: "Batocera GuiScraperStart.cpp (accounts page)" }
+  - { id: bat-tts, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: "Batocera ComponentList.cpp (screen reader of menu rows)" }
   - { id: es-http, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/HttpReq.cpp, title: "ES HttpReq.cpp" }
   - { id: font, resource: /porting/core-resources.md, title: "Porting notes: core resources (fonts and fallback fonts)" }
 ---
@@ -71,11 +74,13 @@ either popup removes the wrapper, and callers downcasting to
   With it off, ES's popup is built, as Batocera's callers do. ES's
   `acceptBtnText` is ignored by the keyboard: its OK key is an icon, as in
   Batocera.
-* Test builds start with ES's popup (`set_use_keyboard`, thread-local):
-  the ES characterization tests of the callers (metadata editor,
-  collection options, screensaver options, scraper search) drive ES's
-  layout. Migrating them to the keyboard and dropping the test default is
-  a follow-up.
+* Test builds build the keyboard too, as the application does. The
+  callers' text-entry tests (metadata editor, scraper search, game
+  scraper, screensaver options, menu text rows) drive the keyboard: A
+  edits the text field, RETURN stops, then START or the OK key accepts.
+  ES's popup keeps its own characterization tests, which turn the
+  keyboard off on their thread (`set_use_keyboard(false)`, as `UseOSK`
+  off does).
 
 ### Layout and behavior
 
@@ -175,6 +180,57 @@ only the tables differ (static data in `layouts.rs`).
   shared between equal strings); the kana cycle is a 29-entry table
   scanned on a mark key press. Nothing runs while no keyboard is open.
 
+### Password entry
+
+The owner's decision[^decisions] (neither ES nor Batocera has one:
+Batocera's password rows show `*********`[^bat-settings] and its editors
+show the password in clear):
+
+* A caller asks for it with `GuiTextEditPopup::with_password(true)`; it
+  works in both popups, since both edit through ES's
+  `TextEditComponent`, which gets `set_password`. The value given to the
+  callback and stored is unchanged: only what the text field draws is
+  masked.
+* Each character is drawn as `U+2022` (a bullet, in the bundled Open
+  Sans). The character just typed (a key, a physical keyboard's text, a
+  composed Korean syllable, a kana changed by the mark key, a space)
+  shows in clear for 1000 ms (`PASSWORD_REVEAL_MS`), then becomes a dot;
+  typing the next one moves the reveal to it. Deleting, a value set by
+  the caller and RESET mask everything at once. The cursor is placed in
+  the masked text.
+* The reveal counts down in the component's `update` with the frame
+  delta; revealing asks the main loop to wake up once after 1000 ms
+  (`power_saver::wake_in`), so the dot comes back on an idle screen. No
+  timer, no thread.
+* Password entries: the menu text rows marked as passwords (Batocera's
+  `addInputTextRow` / `addInputTextConfigRow` `password` flag:
+  ScreenScraper and HfsDB passwords, IGDB client secret, RetroAchievements
+  password and web API key, `password` presets of the custom features,
+  the web API token), the Wi-Fi keys (MiSTer network screen: a scanned
+  network, a hidden network), the root and Samba passwords (MiSTer
+  security page) and the network share password (MiSTer storage page,
+  `cifs_mount.ini`). Not masked: Bluetooth PIN codes and passkeys
+  (matched against what the other device shows), user names, SSIDs.
+* The web API token is a secret (it opens the API to the network): its
+  row shows the mask; it is still shown once, in clear, when it is made
+  up.
+* Batocera's ACCOUNTS page[^bat-scraper-start] also has IGDB's CLIENT ID /
+  CLIENT SECRET rows: added to the SCRAPER menu after the ScreenScraper
+  rows, followed by MiSTerStation's HFSDB USERNAME / PASSWORD rows (the
+  user's own HfsDB account; Batocera builds a developer login in).
+* Screen reader: Batocera says a menu row's value as shown[^bat-tts], so
+  a password row's mask was read out character by character. A masked
+  text (`*********` or only dots) is said as "password" (translated);
+  the password itself is never spoken, since rows and fields hold only
+  the mask. The keyboard's keys are still said as the cursor reaches
+  them (the reader is how a blind user types).
+* Batocera bug fixed: a password cleared in the editor showed the mask,
+  as if one was still set; the row is now empty, as when the menu opens.
+* Cost: one `bool` test per text or cursor change of a text field that
+  is not a password; for a password field, the masked copy of the text
+  (3 bytes per character) rebuilt with the text cache on each change and
+  once when the reveal ends.
+
 ### Cost
 
 Built when opened: about 55 keys (a nine-patch and one text cache each),
@@ -244,6 +300,7 @@ rendered).
 | The Escape key closed the keyboard on its release too, so the Escape that stops editing the text closed the popup | Only the press closes it |
 | The keyboard grid spans two columns of a one-column grid | One column |
 | A multi-line newline typed `\r\n` | `\n`, as ES's own multi-line editing |
+| A password cleared in a menu text row's editor showed the mask | The row is empty |
 | A file download removed the existing file before starting, so a failed download lost it | The file is replaced only by a complete download |
 | Response header names were compared case-sensitively (HTTP/2 sends lowercase) | Compared without case |
 | `Retry-After` as an HTTP date was read as 0 s (immediate retry) | The time left until that date |
@@ -282,7 +339,13 @@ streamed downloads replacing the target only on success, cancellation; the
 web image's lazy download, memory mode, cache reuse and expiry; the
 keyboard's layouts, spans, sizes on 720p and small screens, typing on
 every layer, wrapping, closing, RESET / CANCEL, multi-line newlines, help
-prompts, key looks, Korean composition, and the factory. For every
+prompts, key looks, Korean composition, and the factory; password
+entries: dots, the reveal of a typed, composed or changed character and
+its 1000 ms countdown on the frame delta, the main loop's wake-up,
+deletion and new values masking at once, the cursor in the masked text,
+multi-line wrapping, both popups, the menu rows (mask, cleared value,
+keyboard in password mode), the Wi-Fi key entry, and the screen reader
+saying "password" for a mask. For every
 layout: the special keys identical on the four layers, 12 / 12 / 12 / 11
 typing keys (Japanese 12 / 12 / 12 / 12), every cell covered by exactly
 one key, no character twice in a layer, every key reachable with the pad
@@ -299,4 +362,7 @@ Japanese mark key's cycles and kana typing.
 [^bat-hangul]: Batocera StringUtil.cpp (Korean input)
 [^bat-http]: Batocera HttpReq.cpp
 [^bat-webimage]: Batocera WebImageComponent.cpp
+[^bat-settings]: Batocera GuiSettings.cpp (password rows)
+[^bat-scraper-start]: Batocera GuiScraperStart.cpp (accounts page)
+[^bat-tts]: Batocera ComponentList.cpp (screen reader of menu rows)
 [^font]: Porting notes: core resources (fonts and fallback fonts)
