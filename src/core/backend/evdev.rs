@@ -1710,6 +1710,10 @@ impl EvdevEventSource {
         if let Some(fd) = refresh_fd {
             push(&mut self.pollfds, fd);
         }
+        // the descriptors registered with `wait_fds` (Batocera's overlays:
+        // volume, network, battery); none while nothing is watched
+        let watched_index = self.pollfds.len();
+        let watched = crate::core::wait_fds::add_to_poll_set(&mut self.pollfds);
         // SAFETY: `pollfds` is a valid array of its length.
         let n = unsafe {
             libc::poll(
@@ -1742,6 +1746,15 @@ impl EvdevEventSource {
         if refresh_fd.is_some()
             && ready(&self.pollfds[refresh_index])
             && crate::core::power_saver::take_refresh_wake()
+        {
+            self.queue.push_back(Event::Other);
+        }
+        // a watched descriptor its filter accepted: the frame runs its
+        // owner (`wait_fds::dispatch`)
+        if n > 0
+            && crate::core::wait_fds::take_poll_results(
+                &self.pollfds[watched_index..watched_index + watched],
+            )
         {
             self.queue.push_back(Event::Other);
         }

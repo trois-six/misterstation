@@ -166,7 +166,8 @@ impl WindowEvents {
         {
             self.joysticks.poll_event()
         }
-        // (on Linux the joysticks' poll also watches the refresh descriptor)
+        // (on Linux the joysticks' poll also watches the refresh descriptor
+        // and the `wait_fds` descriptors)
         #[cfg(not(target_os = "linux"))]
         {
             crate::core::power_saver::take_refresh_wake().then_some(Event::Other)

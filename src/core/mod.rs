@@ -38,4 +38,6 @@ pub mod text_to_speech;
 pub mod theme_data;
 pub mod utils;
 pub mod video;
+#[cfg(target_os = "linux")]
+pub mod wait_fds;
 pub mod window;

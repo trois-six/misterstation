@@ -312,6 +312,15 @@ pub fn set_refresh_hook(hook: Option<fn()>) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = hook;
 }
 
+/// Whether a backend registered a wake hook: it cannot poll descriptors
+/// (`wait_fds` then waits on its descriptors with a helper thread).
+pub fn has_refresh_hook() -> bool {
+    REFRESH_HOOK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .is_some()
+}
+
 /// `pushRefreshEvent`: ends the main loop's wait for events, from any
 /// thread. Nothing to do while the power saver is off or held, as in
 /// Batocera: the loop does not wait for events then, only for its frame
