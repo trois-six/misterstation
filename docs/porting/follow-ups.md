@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T00:30:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -95,7 +95,8 @@ their porting notes, except this one, still to be made.
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept deliberately: unwinding tables cost binary size and a panic is a bug to fix |
 | `sTextureMap` keeps the entries of dropped textures, as in ES | remove the entry when the texture drops (as the baked variants do); bounded by the number of files meanwhile |
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
-| RetroAchievements: no hash for CHD images and a few consoles (Jaguar CD, FM Towns, GameCube, Wii, PS3, `.dosz`, 3DS, `.arduboy`, `.cso`); unlocking on MiSTer once a Main_MiSTer release supports it[^retroachievements] | CHD codecs; MiSTer detection hook |
+| RetroAchievements: no hash for Atari Jaguar CD CHD images (CHD metadata has no sessions), encrypted 3DS programs (they need the console's keys) and GameCube/Wii compressed containers (RVZ, WIA, GCZ, WBFS); unlocking on MiSTer once a Main_MiSTer release supports it[^retroachievements] | readers for those formats if wanted; MiSTer detection hook |
+| `sevenz-rust2` (Linux updater) and `chd` (RetroAchievements CHD hashes) link lzma-rust2 0.16 and 0.22 | align the versions so one LZMA decoder is linked |
 | The controller activity bar reads players and guns through allocating accessors (`last_known_players_device_indexes`, `gun_manager::guns`) | non-allocating accessors in `input_manager` and `gun_manager` |
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates | measure on the DE10-Nano |
 | MiSTerStation's own messages (MiSTer system screens, web API, Zaparoo), the on-screen keyboard's key labels and country names have no translations; Batocera's `es_features` catalogs are not loaded | translators from `resources/locale/misterstation.pot`; load the feature catalogs |

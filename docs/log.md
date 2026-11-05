@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-11-06
+* **Update**: [Core utilities notes](/porting/core-utils.md): the shared zip reader `core::utils::zip` (one reader for the ROM hasher, the CBZ viewer, the content installer and the MiSTer updater; strictest checks kept; -10 KB on the DE10-Nano build); the [content installer](/porting/batocera-content.md), [MiSTer updater](/porting/mister-system-update.md), [save states and viewers](/porting/batocera-save-states-viewers.md), [RetroAchievements](/porting/batocera-retroachievements.md) and [Batocera data](/porting/batocera-data.md) notes point to it.
+* **Update**: [Batocera RetroAchievements notes](/porting/batocera-retroachievements.md): CHD images hashed through a pure Rust reader (chd-rs, `LICENSES/chd-rs.txt`), `.cso` images as their ISO, and the Atari Jaguar CD, FM Towns, GameCube, Wii, Nintendo 3DS, PlayStation 3, MS-DOS `.dosz` and `.arduboy` rules (checked against rcheevos); [follow-ups](/porting/follow-ups.md): the RetroAchievements row narrowed, the zip readers row closed.
+
 ## 2026-11-05
 * **Update**: [Batocera overlays notes](/porting/batocera-overlays.md): network and battery indicator and volume box driven by netlink, ALSA control events and a `Volume.dat` inotify watch in the main loop's wait (`core::wait_fds`, minute fallback without netlink), web image downloads waking the loop; [audio notes](/porting/core-audio.md): mixer events handled by `getVolume` as Batocera's, the outside volume watch; [main program notes](/porting/app-main.md): the watched descriptors in the main loop's wait; [follow-ups](/porting/follow-ups.md): two rows closed.
 * **Update**: [Native backend notes](/porting/backend-native.md): software rasterizer pixel loops (specialized spans, bit-identical to the general loop, measurements and DE10-Nano estimate); results in the [performance baseline](/research/performance-baseline.md); two [follow-ups](/porting/follow-ups.md) added.
