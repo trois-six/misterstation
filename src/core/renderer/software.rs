@@ -807,6 +807,9 @@ impl SolidBlend {
 
 /// What [`modulate`] by a quad's flat color does to its RGBA texels,
 /// decided once per quad.
+// The table lives on the stack for the duration of one quad: boxing it
+// would allocate per quad.
+#[allow(clippy::large_enum_variant)]
 enum Tint {
     /// White: the texels as they are.
     White,
