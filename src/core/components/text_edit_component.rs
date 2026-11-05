@@ -2,6 +2,15 @@
 //!
 //! Used to enter text. The cursor is a byte offset into the UTF-8 text,
 //! moved a character at a time with `Utils::String` cursors like ES.
+//!
+//! MiSTerStation addition (the owner's decision for password entry, not in
+//! ES or Batocera): a password field ([`TextEditComponent::set_password`])
+//! shows each character as a dot ([`PASSWORD_DOT`]), the last typed one in
+//! clear for [`PASSWORD_REVEAL_MS`] milliseconds. The value is unchanged;
+//! only what is drawn is masked. The reveal counts down in `update` with
+//! the frame delta and asks the main loop for one wake-up when it ends
+//! (`power_saver::wake_in`): no timer of its own. A field that is not a
+//! password costs one `bool` test per text or cursor change.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -15,6 +24,7 @@ use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
 use crate::core::input_manager;
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
+use crate::core::power_saver;
 use crate::core::renderer;
 use crate::core::resources::font::{
     DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, Font, TextCache, font_size_medium,
@@ -29,6 +39,17 @@ const CURSOR_REPEAT_SPEED: i32 = 28; // lower is faster
 
 /// `std::string::npos` for [`TextEditComponent::set_cursor`].
 pub const NPOS: usize = usize::MAX;
+
+/// What a password field shows for each character.
+pub const PASSWORD_DOT: char = '\u{2022}';
+
+/// How long a password field shows the last typed character, in
+/// milliseconds.
+pub const PASSWORD_REVEAL_MS: i32 = 1000;
+
+/// What a menu row shows for a password that is set (Batocera's mask, the
+/// same whatever the password's length).
+pub const PASSWORD_MASK: &str = "*********";
 
 /// `mText.substr(0, n)`: the first `n` bytes (all of them past the end).
 /// A cut multi-byte character is left out (a Rust string can't hold half
@@ -64,6 +85,14 @@ pub struct TextEditComponent {
     /// The cursor position `render` draws at, computed on first use after
     /// a text or cursor change (ES measures it every frame).
     cursor_pos: Option<Vec2>,
+
+    /// A password field (MiSTerStation): the text is drawn masked.
+    password: bool,
+    /// The character a password field shows in clear: its byte offset in
+    /// `text` and the milliseconds left.
+    reveal: Option<(usize, i32)>,
+    /// What a password field draws (empty otherwise).
+    masked: String,
 }
 
 impl Default for TextEditComponent {
@@ -90,6 +119,9 @@ impl TextEditComponent {
             font: Font::get(font_size_medium() as i32, FONT_PATH_LIGHT),
             text_cache: None,
             cursor_pos: None,
+            password: false,
+            reveal: None,
+            masked: String::new(),
         };
         c.base.add_child(r#box);
 
@@ -108,6 +140,96 @@ impl TextEditComponent {
     /// `getFont`.
     pub fn get_font(&self) -> &Rc<Font> {
         &self.font
+    }
+
+    /// Makes this a password field (MiSTerStation): every character is
+    /// drawn as a dot, the last typed one in clear for a moment. The value
+    /// is not changed.
+    pub fn set_password(&mut self, password: bool) {
+        if self.password == password {
+            return;
+        }
+        self.password = password;
+        self.reveal = None;
+        if !password {
+            self.masked = String::new();
+        }
+        self.on_text_changed();
+        self.on_cursor_changed();
+    }
+
+    /// Whether this is a password field.
+    pub fn is_password(&self) -> bool {
+        self.password
+    }
+
+    /// What is drawn: the text, or a password field's masked text.
+    pub fn shown_text(&self) -> &str {
+        if self.password {
+            &self.masked
+        } else {
+            &self.text
+        }
+    }
+
+    /// Shows the character before the cursor (the one just typed) in clear
+    /// for [`PASSWORD_REVEAL_MS`], in a password field; nothing otherwise.
+    pub fn reveal_typed(&mut self) {
+        if !self.password {
+            return;
+        }
+        self.reveal = self.text[..self.cursor]
+            .chars()
+            .next_back()
+            .map(|c| (self.cursor - c.len_utf8(), PASSWORD_REVEAL_MS));
+        if self.reveal.is_some() {
+            // the main loop wakes up to mask it, even when idle
+            power_saver::wake_in(PASSWORD_REVEAL_MS);
+        }
+        self.on_text_changed();
+        self.on_cursor_changed();
+    }
+
+    /// Rebuilds `masked`: a dot per character, the revealed one in clear.
+    fn update_masked(&mut self) {
+        let reveal = self.reveal.map(|(at, _)| at);
+        self.masked.clear();
+        for (i, c) in self.text.char_indices() {
+            self.masked
+                .push(if Some(i) == reveal { c } else { PASSWORD_DOT });
+        }
+    }
+
+    /// The cursor's byte offset in [`shown_text`](Self::shown_text).
+    fn shown_cursor(&self) -> usize {
+        if !self.password {
+            return self.cursor;
+        }
+        let reveal = self.reveal.map(|(at, _)| at);
+        self.text[..self.cursor]
+            .char_indices()
+            .map(|(i, c)| {
+                if Some(i) == reveal {
+                    c.len_utf8()
+                } else {
+                    PASSWORD_DOT.len_utf8()
+                }
+            })
+            .sum()
+    }
+
+    /// Counts a password field's reveal down; masks the character once it
+    /// is over.
+    fn update_reveal(&mut self, delta_time: i32) {
+        let Some((_, left)) = &mut self.reveal else {
+            return;
+        };
+        *left -= delta_time;
+        if *left <= 0 {
+            self.reveal = None;
+            self.on_text_changed();
+            self.on_cursor_changed();
+        }
     }
 
     /// `startEditing`.
@@ -170,13 +292,25 @@ impl TextEditComponent {
 
     /// `onTextChanged`.
     fn on_text_changed(&mut self) {
+        if self.password {
+            // a revealed character the text no longer has
+            if self
+                .reveal
+                .is_some_and(|(at, _)| at >= self.text.len() || !self.text.is_char_boundary(at))
+            {
+                self.reveal = None;
+            }
+            self.update_masked();
+        }
+
         let color = 0x77777700 | u32::from(self.get_opacity());
+        let text = self.shown_text();
         let cache = if self.is_multiline() {
-            let wrapped_text = self.font.wrap_text(&self.text, self.get_text_area_size().x);
+            let wrapped_text = self.font.wrap_text(text, self.get_text_area_size().x);
             self.font
                 .build_text_cache_at(&wrapped_text, 0.0, 0.0, color)
         } else {
-            self.font.build_text_cache_at(&self.text, 0.0, 0.0, color)
+            self.font.build_text_cache_at(text, 0.0, 0.0, color)
         };
         self.text_cache = Some(cache);
 
@@ -189,11 +323,13 @@ impl TextEditComponent {
     /// `onCursorChanged`.
     fn on_cursor_changed(&mut self) {
         self.cursor_pos = None;
+        let text = self.shown_text();
+        let cursor = self.shown_cursor();
         if self.is_multiline() {
             let text_size = self.font.get_wrapped_text_cursor_offset(
-                &self.text,
+                text,
                 self.get_text_area_size().x,
-                self.cursor,
+                cursor,
                 DEFAULT_LINE_SPACING,
             );
 
@@ -209,7 +345,7 @@ impl TextEditComponent {
         } else {
             let cursor_pos = self
                 .font
-                .size_text(substr(&self.text, self.cursor), DEFAULT_LINE_SPACING);
+                .size_text(substr(text, cursor), DEFAULT_LINE_SPACING);
 
             let area = self.get_text_area_size();
             if self.scroll_offset.x + area.x < cursor_pos.x {
@@ -247,17 +383,19 @@ impl TextEditComponent {
         if let Some(p) = self.cursor_pos {
             return p;
         }
+        let text = self.shown_text();
+        let cursor = self.shown_cursor();
         let p = if self.is_multiline() {
             self.font.get_wrapped_text_cursor_offset(
-                &self.text,
+                text,
                 self.get_text_area_size().x,
-                self.cursor,
+                cursor,
                 DEFAULT_LINE_SPACING,
             )
         } else {
             let mut p = self
                 .font
-                .size_text(substr(&self.text, self.cursor), DEFAULT_LINE_SPACING);
+                .size_text(substr(text, cursor), DEFAULT_LINE_SPACING);
             p.y = 0.0;
             p
         };
@@ -300,6 +438,7 @@ impl GuiComponent for TextEditComponent {
 
     fn set_value(&mut self, val: &str) {
         self.text = val.to_owned();
+        self.reveal = None;
         self.on_text_changed();
     }
 
@@ -317,9 +456,15 @@ impl GuiComponent for TextEditComponent {
                     self.text.replace_range(new_cursor..self.cursor, "");
                     self.cursor = new_cursor;
                 }
+                self.reveal = None;
             } else {
                 self.text.insert_str(self.cursor, text);
                 self.cursor += text.len();
+                // a password field shows what was typed for a moment
+                if self.password {
+                    self.reveal_typed();
+                    return;
+                }
             }
         }
 
@@ -398,6 +543,7 @@ impl GuiComponent for TextEditComponent {
 
     fn update(&mut self, delta_time: i32) {
         self.update_cursor_repeat(delta_time);
+        self.update_reveal(delta_time);
 
         // GuiComponent::update
         self.base.update_self(delta_time);
@@ -632,6 +778,148 @@ mod tests {
         // scrolled so the cursor line is visible
         let y = 3.0 * h; // three newlines before the cursor
         assert_eq!(m.scroll_offset().y, y - (h * 3.0 - 2.0) + h);
+        input_manager::start_text_input();
+    }
+
+    #[test]
+    fn a_password_shows_dots_and_the_last_typed_character_for_a_second() {
+        let _lock = test_util::settings_lock();
+        let cfg = keyboard();
+        let dot = PASSWORD_DOT.to_string();
+        let dots = |n| dot.repeat(n);
+        let mut t = editing(400.0);
+        t.set_value("pw");
+        t.set_cursor(NPOS);
+        assert_eq!(t.shown_text(), "pw");
+        t.set_password(true);
+        assert!(t.is_password());
+        // a value set from outside is masked at once
+        assert_eq!(t.shown_text(), dots(2));
+        assert_eq!(t.get_value(), "pw");
+
+        // the character typed shows, the cursor after it
+        t.text_input("é");
+        assert_eq!(t.get_value(), "pwé");
+        assert_eq!(t.shown_text(), format!("{}é", dots(2)));
+        assert_eq!(t.shown_cursor(), t.shown_text().len());
+        let typed_x = t.render_cursor_pos().x;
+        let shown = t
+            .font
+            .size_text(&format!("{}é", dots(2)), DEFAULT_LINE_SPACING);
+        assert_eq!(typed_x, shown.x);
+        // the text cache draws what is shown
+        assert_eq!(
+            t.text_cache
+                .as_ref()
+                .unwrap()
+                .vertex_lists()
+                .map(|v| v.len())
+                .sum::<usize>(),
+            t.font
+                .build_text_cache_at(t.shown_text(), 0.0, 0.0, 0x777777FF)
+                .vertex_lists()
+                .map(|v| v.len())
+                .sum::<usize>()
+        );
+
+        // masked after 1000 ms of frames, not before
+        t.update(999);
+        assert_eq!(t.shown_text(), format!("{}é", dots(2)));
+        t.update(1);
+        assert_eq!(t.shown_text(), dots(3));
+        // the cursor moved with the narrower dot
+        assert_eq!(
+            t.render_cursor_pos().x,
+            t.font.size_text(&dots(3), DEFAULT_LINE_SPACING).x
+        );
+        assert!(t.reveal.is_none());
+
+        // typing in the middle shows that character; moving keeps it
+        t.input(&cfg, key(SDLK_LEFT, 1));
+        t.input(&cfg, key(SDLK_LEFT, 0));
+        t.text_input("x");
+        assert_eq!(t.get_value(), "pwxé");
+        assert_eq!(t.shown_text(), format!("{}x{}", dots(2), dot));
+        assert_eq!(t.shown_cursor(), 2 * dot.len() + 1);
+        t.input(&cfg, key(SDLK_HOME, 1));
+        assert_eq!(t.shown_text(), format!("{}x{}", dots(2), dot));
+        assert_eq!(t.shown_cursor(), 0);
+        // the next character replaces the reveal and restarts it
+        t.update(600);
+        t.text_input("y");
+        assert_eq!(t.shown_text(), format!("y{}{}", dots(2), dots(2)));
+        t.update(600);
+        assert_eq!(t.shown_text(), format!("y{}", dots(4)));
+        t.update(400);
+        assert_eq!(t.shown_text(), dots(5));
+
+        // deleting masks at once
+        t.input(&cfg, key(SDLK_END, 1));
+        t.text_input("z");
+        t.text_input("\x08");
+        assert_eq!(t.get_value(), "ypwxé");
+        assert_eq!(t.shown_text(), dots(5));
+        // a new value masks at once
+        t.text_input("z");
+        t.set_value("ab");
+        assert_eq!(t.shown_text(), dots(2));
+        t.update(5000);
+        assert_eq!(t.shown_text(), dots(2));
+
+        // off again: the text in clear, nothing kept
+        t.text_input("c");
+        t.set_password(false);
+        assert_eq!(t.shown_text(), "abc");
+        assert!(t.masked.is_empty() && t.reveal.is_none());
+        t.text_input("d");
+        assert_eq!(t.shown_text(), "abcd");
+        input_manager::start_text_input();
+    }
+
+    #[test]
+    fn a_reveal_wakes_the_idle_main_loop_once() {
+        let _lock = test_util::settings_lock();
+        let mut t = editing(400.0);
+        t.set_password(true);
+        // nothing to count down before a character is typed
+        t.update(16);
+        assert!(t.reveal.is_none());
+        t.text_input("a");
+        // the next wait for events ends by the time the reveal is over
+        assert!((0..=PASSWORD_REVEAL_MS).contains(&power_saver::get_timeout()));
+        t.update(PASSWORD_REVEAL_MS);
+        assert_eq!(t.shown_text(), PASSWORD_DOT.to_string());
+        // a field that is not a password reveals nothing
+        let mut plain = editing(400.0);
+        plain.text_input("a");
+        plain.reveal_typed();
+        assert!(plain.reveal.is_none());
+        assert_eq!(plain.shown_text(), "a");
+        input_manager::start_text_input();
+    }
+
+    #[test]
+    fn a_multi_line_password_wraps_its_dots() {
+        let _lock = test_util::settings_lock();
+        let cfg = keyboard();
+        test_util::screen();
+        let mut m = TextEditComponent::new();
+        let h = m.font.get_height(DEFAULT_LINE_SPACING);
+        m.set_size(60.0, h * 3.0);
+        m.set_password(true);
+        m.on_focus_gained();
+        m.input(&cfg, key(SDLK_RETURN, 1));
+        m.text_input("abcdefghijklmnop");
+        m.update(PASSWORD_REVEAL_MS);
+        let shown = m.shown_text().to_owned();
+        assert_eq!(shown, PASSWORD_DOT.to_string().repeat(16));
+        // the cursor is placed in the wrapped dots
+        let area = m.get_text_area_size().x;
+        assert_eq!(
+            m.render_cursor_pos(),
+            m.font
+                .get_wrapped_text_cursor_offset(&shown, area, shown.len(), DEFAULT_LINE_SPACING)
+        );
         input_manager::start_text_input();
     }
 
