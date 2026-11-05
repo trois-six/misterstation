@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T11:00:00Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -146,8 +146,8 @@ and theme data) with fewer system calls:
 | Change | ES | Here |
 |---|---|---|
 | Path properties and includes (`resolve_theme_relative_path`) | `resolveRelativePath(path, mPaths.back(), true)` asks `isDirectory` of the theme file being parsed: a `stat` per path property and include (58 per carbon system theme, 1,740 `stat`s of `carbon.xml` with 30 systems) | the theme file was just read by `load_xml_file`, which only reads regular files: its parent is used without the `stat` |
-| Theme sets (`get_theme_sets`) | listed for each system's theme path (`getThemeFromCurrentSet`): 2 `stat`s, a directory listing and a `stat` per set, per system | listed once per theme loading pass (`FileCacheScope`, below), on every thread |
-| Shared theme files (`load_xml_file`, `file_cache_key`) | each system parses `carbon.xml` again (its include path is `.../carbon/<system>/../carbon.xml`, a different string per system) | during a pass, parsed files are shared by every thread (the threaded loading's workers included) and keyed by the path without its `folder/..` pairs when `folder` is a real folder (one `lstat` per system folder and pass): `carbon.xml` is read and parsed once |
+| Theme sets (`get_theme_sets`) | listed for each system's theme path (`getThemeFromCurrentSet`): 2 `stat`s, a directory listing and a `stat` per set, per system | listed once per theme loading pass (`FileCacheScope`, below), for every thread holding a scope |
+| Shared theme files (`load_xml_file`, `file_cache_key`) | each system parses `carbon.xml` again (its include path is `.../carbon/<system>/../carbon.xml`, a different string per system) | during a pass, parsed files are shared by the threads holding a scope (the main thread and each threaded-loading worker; other threads read the disk as ES does) and keyed by the path without its `folder/..` pairs when `folder` is a real folder (one `lstat` per system folder and pass): `carbon.xml` is read and parsed once |
 | Existence checks of `.../<system>/../art/...` paths (`theme_file_exists`) | one `stat` per path and system (`exists` caches by string) | during a pass, answered through the `folder/..`-free spelling (`file_system_util::exists_as`): one `stat` per file; the theme's spelling is cached as ES caches it |
 
 Measured with the harness (`scripts/profile-screens.sh`, strace up to the

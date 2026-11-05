@@ -1259,6 +1259,15 @@ fn file_cache_scope_shares_parsed_files() {
         assert_eq!(load_text(), "one");
         let _nested = super::super::FileCacheScope::new();
         assert_eq!(load_text(), "one");
+        // a worker with its own scope takes part in the pass; a thread
+        // without one reads the disk
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                let _scope = super::super::FileCacheScope::new();
+                assert_eq!(load_text(), "one");
+            });
+            s.spawn(|| assert_eq!(load_text(), "two"));
+        });
     }
     // no scope: read again
     assert_eq!(load_text(), "two");

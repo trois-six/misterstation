@@ -855,9 +855,9 @@ fn resolve_theme_relative_path(path: &str, theme_file: &str) -> String {
 
 /// `xml_document::load_file`: the document, or pugixml's description of
 /// what failed. During a theme loading pass (a [`FileCacheScope`] alive on
-/// any thread) each file is read and parsed once.
+/// this thread, see [`in_pass`]) each file is read and parsed once.
 fn load_xml_file(path: &str) -> Result<Arc<XmlDocument>, &'static str> {
-    let shared = LIVE_SCOPES.load(Ordering::SeqCst) > 0;
+    let shared = in_pass();
     let key = if shared {
         file_cache_key(path)
     } else {
@@ -947,7 +947,7 @@ fn is_real_folder(path: &str) -> bool {
 /// instead of once per system. Same answer, and `path` is cached like ES's
 /// `exists` does.
 fn theme_file_exists(path: &str) -> bool {
-    if LIVE_SCOPES.load(Ordering::SeqCst) > 0 && !path.starts_with(":/") {
+    if in_pass() && !path.starts_with(":/") {
         let key = file_cache_key(path);
         if *key != *path {
             return fs::exists_as(path, &key);
@@ -973,6 +973,19 @@ struct LoadingPass {
 /// one).
 static LIVE_SCOPES: AtomicUsize = AtomicUsize::new(0);
 
+thread_local! {
+    /// The live [`FileCacheScope`]s of this thread.
+    static THREAD_SCOPES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Whether this thread takes part in the loading pass: it holds a
+/// [`FileCacheScope`] (the threaded loading's workers hold one per
+/// system). Other threads read the disk as ES does, so an unrelated load
+/// on another thread never sees the pass's files.
+fn in_pass() -> bool {
+    THREAD_SCOPES.with(|n| n.get() > 0)
+}
+
 /// The current theme loading pass; dropped with the last scope.
 static LOADING_PASS: Mutex<Option<LoadingPass>> = Mutex::new(None);
 
@@ -987,8 +1000,8 @@ fn with_pass<R>(f: impl FnOnce(&mut LoadingPass) -> R) -> Option<R> {
     Some(f(pass.get_or_insert_with(LoadingPass::default)))
 }
 
-/// A theme loading pass: while one is alive on any thread, theme files are
-/// read and parsed once (Batocera's `ThemeFileCache`): the systems of a
+/// A theme loading pass: while scopes are alive, the threads holding one
+/// read and parse theme files once (Batocera's `ThemeFileCache`): the systems of a
 /// theme set share their files (RetroPie carbon's `carbon.xml` is included
 /// by 93 system themes, see [`file_cache_key`]; Batocera themes have one
 /// root file for every system). Create one around the loading of every
@@ -1009,6 +1022,7 @@ impl FileCacheScope {
     pub fn new() -> Self {
         // the pass is shared by every thread
         crate::core::test_lock::assert_held("theme_data::FileCacheScope");
+        THREAD_SCOPES.with(|n| n.set(n.get() + 1));
         LIVE_SCOPES.fetch_add(1, Ordering::SeqCst);
         Self {
             _not_send: std::marker::PhantomData,
@@ -1024,6 +1038,7 @@ impl Default for FileCacheScope {
 
 impl Drop for FileCacheScope {
     fn drop(&mut self) {
+        THREAD_SCOPES.with(|n| n.set(n.get() - 1));
         if LIVE_SCOPES.fetch_sub(1, Ordering::SeqCst) == 1 {
             *LOADING_PASS.lock().unwrap_or_else(PoisonError::into_inner) = None;
         }
@@ -1787,7 +1802,7 @@ impl ThemeData {
             "/etc/emulationstation/themes".to_owned(),
             fs::get_home_path() + "/.emulationstation/themes",
         ];
-        if LIVE_SCOPES.load(Ordering::SeqCst) == 0 {
+        if !in_pass() {
             return theme_sets_in(&paths);
         }
 

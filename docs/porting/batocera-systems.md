@@ -299,8 +299,8 @@ into the dialect.
   load.
 * `load_config` keeps a `theme_data::FileCacheScope` alive while every
   system loads its theme, so shared theme files are parsed once. The
-  loading pass is shared by every thread while any scope is alive, so
-  the threaded loading's workers share the parsed files too (see the
+  loading pass is shared by the threads holding a scope, and each threaded
+  loading worker holds one, so the workers share the parsed files too (see the
   [theme notes](/porting/core-theme.md), "Performance"). Theme reloads
   outside `load_config` (view controller) should hold one too.
 
