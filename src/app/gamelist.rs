@@ -364,6 +364,10 @@ pub fn update_gamelist(system: &SystemData) {
         return;
     }
 
+    // the files an earlier asynchronous write of this gamelist has not
+    // saved (yet) are written again
+    restore_unsaved_async_writes(system.get_name());
+
     // Batocera: the changed files are listed first, and a system without
     // any is done before its gamelist is read (ES reads and parses every
     // gamelist at exit, to write none of them back). Only the logs of an
@@ -445,6 +449,8 @@ pub fn update_gamelist(system: &SystemData) {
                 );
             } else {
                 gamelist_saved(system.get_name(), Some(xml_content.len()));
+                // ES bug fixed: the saved files are not changed any more
+                reset_changed_flags([&changed_games, &changed_folders]);
             }
             log::info!(
                 "Saved gamelist.xml for system \"{}\" in {} ms",
@@ -459,6 +465,7 @@ pub fn update_gamelist(system: &SystemData) {
             // the recovery entries written from now on are for this content
             let recovery = recovery_dir_if_any(&sys_name);
             set_recovery_gamelist_size(&sys_name, xml_content.len());
+            let write_state = remember_async_write(&sys_name, [&changed_games, &changed_folders]);
 
             // Clean up finished futures
             let mut pending = lock_pending_writes();
@@ -489,12 +496,16 @@ pub fn update_gamelist(system: &SystemData) {
                     log::error!(
                         "Error saving gamelist.xml to \"{xml_write_path}\" (for system {sys_name})!"
                     );
-                } else if let Some(recovery) = recovery {
-                    // saved: the recovery entries are in the gamelist now
-                    // (an entry journaled while this write was in flight
-                    // goes too; its file is still changed in memory and is
-                    // saved again on exit)
-                    remove_recovery_dir(&sys_name, &recovery);
+                    write_state.store(ASYNC_WRITE_FAILED, Ordering::Release);
+                } else {
+                    write_state.store(ASYNC_WRITE_SAVED, Ordering::Release);
+                    if let Some(recovery) = recovery {
+                        // saved: the recovery entries are in the gamelist
+                        // now (an entry journaled while this write was in
+                        // flight goes too; its file is still changed in
+                        // memory and is saved again on exit)
+                        remove_recovery_dir(&sys_name, &recovery);
+                    }
                 }
 
                 log::info!(
@@ -508,7 +519,89 @@ pub fn update_gamelist(system: &SystemData) {
         // nothing changed in memory: the recovery entries, if any, are
         // stale (Batocera)
         gamelist_saved(system.get_name(), None);
+        // ES bug fixed: nothing to write for them, the gamelist holds what
+        // they hold
+        reset_changed_flags([&changed_games, &changed_folders]);
     }
+}
+
+/// ES bug fixed: ES never resets the changed flag of a saved file, so its
+/// entry is rewritten (with the same content) at every later save, and a
+/// system with one game launched since start-up re-reads and rewrites
+/// its gamelist at every save. The flags of the files a save wrote are
+/// reset once the file is written. Each entry is written as before; a
+/// later save no longer moves the entries saved earlier to the end.
+fn reset_changed_flags(changed_lists: [&[FileDataRef]; 2]) {
+    for file in changed_lists.into_iter().flatten() {
+        file.metadata.borrow_mut().reset_changed_flag();
+    }
+}
+
+/// [`AsyncSave::state`] while the write runs.
+const ASYNC_WRITE_RUNNING: u8 = 0;
+/// [`AsyncSave::state`] once the file is written.
+const ASYNC_WRITE_SAVED: u8 = 1;
+/// [`AsyncSave::state`] when the write failed.
+const ASYNC_WRITE_FAILED: u8 = 2;
+
+/// An `AsyncFileIO` write of a system's gamelist: its files' changed
+/// flags are reset when it starts, and raised again by the next save of
+/// that gamelist unless the write landed (see
+/// [`restore_unsaved_async_writes`]).
+struct AsyncSave {
+    system: String,
+    state: std::sync::Arc<std::sync::atomic::AtomicU8>,
+    files: Vec<std::rc::Weak<FileData>>,
+}
+
+thread_local! {
+    /// The asynchronous writes not followed by another save of the same
+    /// gamelist yet (at most one per system).
+    static ASYNC_SAVES: std::cell::RefCell<Vec<AsyncSave>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Records the asynchronous write of `system`'s changed files, whose
+/// flags are reset (see [`reset_changed_flags`]); the writer thread sets
+/// the returned state.
+fn remember_async_write(
+    system: &str,
+    changed_lists: [&[FileDataRef]; 2],
+) -> std::sync::Arc<std::sync::atomic::AtomicU8> {
+    let state = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(ASYNC_WRITE_RUNNING));
+    let files = changed_lists
+        .into_iter()
+        .flatten()
+        .map(Rc::downgrade)
+        .collect();
+    reset_changed_flags(changed_lists);
+    ASYNC_SAVES.with_borrow_mut(|saves| {
+        saves.push(AsyncSave {
+            system: system.to_owned(),
+            state: state.clone(),
+            files,
+        });
+    });
+    state
+}
+
+/// Marks changed again the files of `system`'s earlier asynchronous
+/// writes that failed or are still running (the gamelist read next may
+/// not hold them), and forgets those writes.
+fn restore_unsaved_async_writes(system: &str) {
+    ASYNC_SAVES.with_borrow_mut(|saves| {
+        saves.retain(|save| {
+            if save.system != system {
+                return true;
+            }
+            if save.state.load(Ordering::Acquire) != ASYNC_WRITE_SAVED {
+                for file in save.files.iter().filter_map(std::rc::Weak::upgrade) {
+                    file.metadata.borrow_mut().set_dirty();
+                }
+            }
+            false
+        });
+    });
 }
 
 /// The tags of `updateGamelist`'s two passes.
@@ -1912,6 +2005,89 @@ mod tests {
             env.gamelist(),
             ES_ONLY.replace("<playcount>2", "<playcount>3")
         );
+    }
+
+    /// Replaces the gamelist on disk: a later save that rewrites it brings
+    /// the entries in memory back.
+    fn overwrite_gamelist(env: &Env) {
+        fs::write(format!("{}/gamelist.xml", env.roms), ES_ONLY).unwrap();
+    }
+
+    #[test]
+    fn saves_reset_the_changed_flags() {
+        let env = setup(Some(ES_ONLY));
+        let system = env.system();
+        let b = file(&system, "b.nes");
+        b.metadata.borrow_mut().set("playcount", "3");
+        update_gamelist(&system);
+        let saved = ES_ONLY.replace("<playcount>2", "<playcount>3");
+        assert_eq!(env.gamelist(), saved);
+        // ES bug fixed: the saved file is not changed any more, the next
+        // save writes nothing (ES rewrites the entry at every save)
+        assert!(!b.metadata.borrow().was_changed());
+        overwrite_gamelist(&env);
+        update_gamelist(&system);
+        assert_eq!(env.gamelist(), ES_ONLY);
+        // a later change is saved
+        b.metadata.borrow_mut().set("playcount", "4");
+        update_gamelist(&system);
+        assert_eq!(
+            env.gamelist(),
+            ES_ONLY.replace("<playcount>2", "<playcount>4")
+        );
+
+        // a failed save keeps the flag: the entry is written next time
+        b.metadata.borrow_mut().set("playcount", "5");
+        fs::write(format!("{}/gamelist.xml", env.roms), "<broken").unwrap();
+        update_gamelist(&system);
+        assert!(b.metadata.borrow().was_changed());
+        overwrite_gamelist(&env);
+        update_gamelist(&system);
+        assert_eq!(
+            env.gamelist(),
+            ES_ONLY.replace("<playcount>2", "<playcount>5")
+        );
+        assert!(!b.metadata.borrow().was_changed());
+    }
+
+    #[test]
+    fn asynchronous_saves_reset_the_changed_flags() {
+        let env = setup(Some(ES_ONLY));
+        settings::set_bool("AsyncFileIO", true);
+        let system = env.system();
+        let b = file(&system, "b.nes");
+        b.metadata.borrow_mut().set("playcount", "3");
+        update_gamelist(&system);
+        assert!(!b.metadata.borrow().was_changed());
+        wait_for_gamelist_writes();
+        assert_eq!(
+            env.gamelist(),
+            ES_ONLY.replace("<playcount>2", "<playcount>3")
+        );
+        // landed: the next save writes nothing
+        overwrite_gamelist(&env);
+        update_gamelist(&system);
+        wait_for_gamelist_writes();
+        assert_eq!(env.gamelist(), ES_ONLY);
+        ASYNC_SAVES.with_borrow(|saves| assert!(saves.is_empty()));
+
+        // a write that failed (or has not landed) is made again by the
+        // next save
+        b.metadata.borrow_mut().set("playcount", "4");
+        update_gamelist(&system);
+        wait_for_gamelist_writes();
+        ASYNC_SAVES.with_borrow(|saves| {
+            saves[0].state.store(ASYNC_WRITE_FAILED, Ordering::Release);
+        });
+        overwrite_gamelist(&env);
+        update_gamelist(&system);
+        wait_for_gamelist_writes();
+        assert_eq!(
+            env.gamelist(),
+            ES_ONLY.replace("<playcount>2", "<playcount>4")
+        );
+        settings::set_bool("AsyncFileIO", false);
+        ASYNC_SAVES.with_borrow_mut(Vec::clear);
     }
 
     #[test]

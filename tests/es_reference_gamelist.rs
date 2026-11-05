@@ -364,6 +364,44 @@ fn without_unknown_data(xml: &str) -> String {
     out.replace("<gameList>\n</gameList>\n", "<gameList />\n")
 }
 
+/// The porting-notes entry of the changed-flag deviation.
+const CHANGED_FLAG_RESET: &str =
+    "app-data: ES bug fixed: gamelist saves reset the changed flag of the files written";
+
+/// A written gamelist with its `<game>` / `<folder>` entries sorted: ES
+/// never resets the changed flag, so a later save moves the entries saved
+/// earlier to the end again; MiSTerStation leaves them in place.
+fn gamelist_entries_sorted(xml: &str) -> String {
+    let mut head = String::new();
+    let mut entries: Vec<String> = Vec::new();
+    let mut tail = String::new();
+    let mut current: Option<String> = None;
+    for line in xml.lines() {
+        if let Some(entry) = &mut current {
+            *entry += line;
+            entry.push('\n');
+            if line == "\t</game>" || line == "\t</folder>" {
+                entries.extend(current.take());
+            }
+        } else if line.starts_with("\t<game") || line.starts_with("\t<folder") {
+            if line.ends_with("/>") {
+                entries.push(format!("{line}\n"));
+            } else {
+                current = Some(format!("{line}\n"));
+            }
+        } else if entries.is_empty() {
+            head += line;
+            head.push('\n');
+        } else {
+            tail += line;
+            tail.push('\n');
+        }
+    }
+    entries.extend(current);
+    entries.sort();
+    head + &entries.concat() + &tail
+}
+
 /// The porting-notes entry of the dot-file deviation.
 const DOT_FILES_HIDDEN: &str =
     "app-data: Batocera: a dot-file listed in a gamelist is loaded hidden";
@@ -713,10 +751,17 @@ fn gamelists() {
             };
             let (deviation, doc) = if same_without(&without_unknown_data) {
                 (true, KEEP_UNKNOWN_DATA)
+            } else if same_without(&|x| without_unknown_data(&gamelist_without_dot_files_hidden(x)))
+            {
+                (true, DOT_FILES_HIDDEN)
             } else {
                 (
-                    same_without(&|x| without_unknown_data(&gamelist_without_dot_files_hidden(x))),
-                    DOT_FILES_HIDDEN,
+                    same_without(&|x| {
+                        gamelist_entries_sorted(&without_unknown_data(
+                            &gamelist_without_dot_files_hidden(x),
+                        ))
+                    }),
+                    CHANGED_FLAG_RESET,
                 )
             };
             diff.eq_or_deviation(
