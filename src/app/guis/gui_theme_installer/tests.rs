@@ -2,7 +2,6 @@ use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::app::content_installer::test_zip::{Member, build};
 use crate::app::content_installer::wait_idle;
 use crate::app::guis::gui_settings::test_util::{
     Env, KEY_A, KEY_B, KEY_DOWN, KEY_RIGHT, labels, top_is, with_top,
@@ -10,6 +9,7 @@ use crate::app::guis::gui_settings::test_util::{
 use crate::app::scrapers::scraper_engine::test_server::{Reply, Server};
 use crate::core::components::i_list::IListComponent;
 use crate::core::system_conf;
+use crate::core::utils::zip::test_zip::{Member, build};
 
 thread_local! {
     /// `is_connected`'s answer in the tests of this thread.

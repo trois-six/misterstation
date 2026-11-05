@@ -4,10 +4,10 @@ use std::net::TcpListener;
 use std::rc::Rc;
 use std::sync::mpsc;
 
-use super::zip::test_zip::{Member, build};
 use super::*;
 use crate::app::scrapers::scraper_engine::test_server::{Reply, Server};
 use crate::core::test_lock;
+use crate::core::utils::zip::test_zip::{Member, build};
 
 /// The test lock and a home folder with `~/.emulationstation`.
 struct Env {
@@ -53,15 +53,7 @@ fn theme(server: &str, repo: &str, name: &str) -> BatoceraTheme {
 fn archive(repo: &str, branch: &str, file: &str, data: &[u8]) -> Vec<u8> {
     let top = format!("{repo}-{branch}/");
     let path = format!("{top}{file}");
-    build(&[
-        Member {
-            name: &top,
-            data: b"",
-            deflate: false,
-            mode: 0,
-        },
-        Member::file(&path, data),
-    ])
+    build(&[Member::stored(&top, b""), Member::file(&path, data)])
 }
 
 /// What a listener was told.

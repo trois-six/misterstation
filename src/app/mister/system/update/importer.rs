@@ -31,7 +31,7 @@
 //! Everything runs on the caller's thread (the update worker), blocking.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::io::{self, Read, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -43,7 +43,7 @@ use super::json::{self, Json, Map};
 use super::paths::{PathPkg, PextKind, TargetPaths};
 use super::space::{Reservation, SpaceProbe};
 use super::store::{self, Fragment, LocalStore, Sel, StorePaths, View};
-use super::zip;
+use crate::core::utils::zip;
 
 /// Progress of a run, for the progress card.
 pub trait Progress: Send + Sync {
@@ -155,7 +155,7 @@ fn suffix(source: &str) -> String {
 pub fn load_transfer(source: &str, data: Vec<u8>) -> Result<Json, String> {
     let bytes = match suffix(source).as_str() {
         ".json" => data,
-        ".zip" => zip::read_single_member(io::Cursor::new(data)).map_err(|e| e.to_string())?,
+        ".zip" => store::read_single_member(io::Cursor::new(data)).map_err(|e| e.to_string())?,
         s => return Err(format!("File type \"{s}\" not supported: {source}")),
     };
     json::parse(&bytes).map_err(|e| e.to_string())
@@ -1220,7 +1220,8 @@ impl<'e, 'a> Run<'e, 'a> {
         let mut members: HashMap<String, usize> = HashMap::new();
         let mut install: Vec<(usize, String, Option<String>)> = Vec::new();
         let result = (|| -> io::Result<Vec<bool>> {
-            let mut archive = zip::Archive::open(std::fs::File::open(&archive_path)?)?;
+            let mut archive =
+                zip::Archive::open(std::fs::File::open(&archive_path)?, zip::Options::PYTHON)?;
             for (i, e) in archive.entries.iter().enumerate() {
                 members.entry(e.name.clone()).or_insert(i);
             }
@@ -1377,32 +1378,18 @@ fn sanitize_name(s: &str) -> String {
         .collect()
 }
 
-/// Extracts member `i` to `dest` (parents created).
+/// Extracts member `i` to `dest` (parents created; a cancelled or failed
+/// member's file removed).
 fn write_member(
     archive: &mut zip::Archive<std::fs::File>,
     i: usize,
     dest: &Path,
     cancel: &AtomicBool,
 ) -> io::Result<()> {
-    if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let mut reader = archive.open_entry(i)?;
-    let mut out = std::fs::File::create(dest)?;
     let mut buf = vec![0u8; fetch::CHUNK];
-    loop {
-        if cancel.load(Ordering::Relaxed) {
-            drop(out);
-            let _ = std::fs::remove_file(dest);
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
-        }
-        let n = reader.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        out.write_all(&buf[..n])?;
-    }
-    out.sync_all()
+    archive
+        .extract_to(i, dest, &mut buf, Some(cancel))?
+        .sync_all()
 }
 
 /// Moves a verified download into place, copying the replaced file to

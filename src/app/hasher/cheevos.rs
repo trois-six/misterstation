@@ -57,7 +57,6 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::process::{Child, Command, Stdio};
 
-use super::zip;
 use crate::app::file_data::FileData;
 use crate::app::platform_id::PlatformId;
 use crate::app::system_data::SystemData;
@@ -289,12 +288,17 @@ impl StreamSource {
 
     /// The single ROM of a zip archive (`.txt` files and folders aside).
     fn zip(path: &str) -> Option<Self> {
-        let (_, entry) = zip::single_rom(path)?;
+        let (mut zip, rom) = super::single_rom(path)?;
+        let entry = zip.entries.swap_remove(rom);
         let path = path.to_owned();
         let len = entry.size;
         Some(Self::new(
             len,
-            Box::new(move || zip::Zip::entry_reader(&path, &entry)),
+            Box::new(move || {
+                // reopens the archive, so the reader owns its file
+                let file = io::BufReader::new(File::open(&path)?);
+                Ok(Box::new(entry.raw_reader(file)?) as Box<dyn Read + Send>)
+            }),
         ))
     }
 

@@ -1,10 +1,10 @@
-use std::io::Write;
 use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use super::*;
 use crate::app::system_data::{SystemData, SystemEnvironmentData};
+use crate::core::utils::zip::test_zip::{Member, build};
 
 const ABC_MD5: &str = "900150983cd24fb0d6963f7d28e17f72";
 const ABC_CRC: &str = "352441C2";
@@ -18,63 +18,22 @@ pub(super) fn write(dir: &Path, name: &str, data: &[u8]) -> String {
 /// A zip archive of `entries` (name, content, deflated?), with the CRC of
 /// the first entry replaced by `bad_crc` if given.
 pub(super) fn zip_bytes(entries: &[(&str, &[u8], bool)], bad_crc: Option<u32>) -> Vec<u8> {
-    let mut out = Vec::new();
-    let mut central = Vec::new();
-    for (i, (name, data, deflate)) in entries.iter().enumerate() {
-        let crc = match (i, bad_crc) {
-            (0, Some(bad)) => bad,
-            _ => crc32fast::hash(data),
-        };
-        let stored: Vec<u8> = if *deflate {
-            let mut e =
-                flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
-            e.write_all(data).unwrap();
-            e.finish().unwrap()
-        } else {
-            data.to_vec()
-        };
-        let method: u16 = if *deflate { 8 } else { 0 };
-        let offset = out.len() as u32;
-        // local header
-        out.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
-        out.extend_from_slice(&20u16.to_le_bytes());
-        out.extend_from_slice(&0u16.to_le_bytes());
-        out.extend_from_slice(&method.to_le_bytes());
-        out.extend_from_slice(&[0; 4]);
-        out.extend_from_slice(&crc.to_le_bytes());
-        out.extend_from_slice(&(stored.len() as u32).to_le_bytes());
-        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
-        out.extend_from_slice(&(name.len() as u16).to_le_bytes());
-        out.extend_from_slice(&0u16.to_le_bytes());
-        out.extend_from_slice(name.as_bytes());
-        out.extend_from_slice(&stored);
-        // central directory header
-        central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
-        central.extend_from_slice(&20u16.to_le_bytes());
-        central.extend_from_slice(&20u16.to_le_bytes());
-        central.extend_from_slice(&0u16.to_le_bytes());
-        central.extend_from_slice(&method.to_le_bytes());
-        central.extend_from_slice(&[0; 4]);
-        central.extend_from_slice(&crc.to_le_bytes());
-        central.extend_from_slice(&(stored.len() as u32).to_le_bytes());
-        central.extend_from_slice(&(data.len() as u32).to_le_bytes());
-        central.extend_from_slice(&(name.len() as u16).to_le_bytes());
-        central.extend_from_slice(&[0; 12]);
-        central.extend_from_slice(&offset.to_le_bytes());
-        central.extend_from_slice(name.as_bytes());
-    }
-    let cd_offset = out.len() as u32;
-    out.extend_from_slice(&central);
-    out.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
-    out.extend_from_slice(&[0; 4]);
-    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
-    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
-    out.extend_from_slice(&(central.len() as u32).to_le_bytes());
-    out.extend_from_slice(&cd_offset.to_le_bytes());
-    // a comment, which the end record search skips
-    out.extend_from_slice(&5u16.to_le_bytes());
-    out.extend_from_slice(b"hello");
-    out
+    let members: Vec<Member<'_>> = entries
+        .iter()
+        .enumerate()
+        .map(|(i, &(name, data, deflate))| {
+            let member = if deflate {
+                Member::file(name, data)
+            } else {
+                Member::stored(name, data)
+            };
+            match (i, bad_crc) {
+                (0, Some(bad)) => member.crc(bad),
+                _ => member,
+            }
+        })
+        .collect();
+    build(&members)
 }
 
 #[test]
@@ -187,35 +146,10 @@ fn zip_archives() {
     assert_eq!(get_md5(&fake, true), ABC_MD5);
     assert_eq!(get_crc32(&fake, true), ABC_CRC);
 
-    let mut zip = zip::Zip::open(&single).unwrap();
-    let names: Vec<_> = zip.entries().unwrap().into_iter().map(|e| e.name).collect();
-    assert_eq!(names, [&b"readme.txt"[..], b"dir/", b"dir/game.nes"]);
-}
-
-#[test]
-fn zip64_extra_field() {
-    let mut entry = zip::Entry {
-        name: b"a".to_vec(),
-        flags: 0,
-        method: 0,
-        crc: 0,
-        compressed_size: 0xFFFF_FFFF,
-        size: 0xFFFF_FFFF,
-        local_offset: 12,
-    };
-    let mut extra = Vec::new();
-    // an unrelated field first
-    extra.extend_from_slice(&0x5455u16.to_le_bytes());
-    extra.extend_from_slice(&1u16.to_le_bytes());
-    extra.push(0);
-    extra.extend_from_slice(&1u16.to_le_bytes());
-    extra.extend_from_slice(&16u16.to_le_bytes());
-    extra.extend_from_slice(&5_000_000_000u64.to_le_bytes());
-    extra.extend_from_slice(&4_000_000_000u64.to_le_bytes());
-    zip::read_zip64_extra(&mut entry, &extra);
-    assert_eq!(entry.size, 5_000_000_000);
-    assert_eq!(entry.compressed_size, 4_000_000_000);
-    assert_eq!(entry.local_offset, 12);
+    let (zip, rom) = single_rom(&single).unwrap();
+    let names: Vec<&str> = zip.entries.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["readme.txt", "dir/", "dir/game.nes"]);
+    assert_eq!(rom, 2);
 }
 
 #[test]

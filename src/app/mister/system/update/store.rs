@@ -40,6 +40,7 @@ use std::path::{Path, PathBuf};
 
 use super::json::{self, Json, Map};
 use super::paths::PathPkg;
+use crate::core::utils::zip;
 
 /// The store migrations Downloader 2.4 knows.
 pub const LATEST_MIGRATION: i64 = 13;
@@ -89,13 +90,29 @@ impl std::fmt::Display for StoreError {
 
 impl std::error::Error for StoreError {}
 
+/// Reads the single JSON member of a `*.json.zip` (Downloader refuses a
+/// zipped JSON with more than one member).
+pub fn read_single_member<R: io::Read + io::Seek>(reader: R) -> io::Result<Vec<u8>> {
+    let mut archive = zip::Archive::open(reader, zip::Options::PYTHON)?;
+    if archive.entries.len() != 1 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "zip: Could not load zipped json, because it has {} elements!",
+                archive.entries.len()
+            ),
+        ));
+    }
+    archive.read_to_vec(0, u64::MAX)
+}
+
 /// Reads a JSON file, or the single JSON member of a `.zip`.
 pub fn load_json_file(path: &Path) -> io::Result<Json> {
     let bytes = if path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
     {
-        super::zip::read_single_member(std::fs::File::open(path)?)?
+        read_single_member(std::fs::File::open(path)?)?
     } else if path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
@@ -1840,6 +1857,22 @@ mod tests {
 
     fn obj(text: &str) -> Map {
         parse(text.as_bytes()).unwrap().as_obj().unwrap().clone()
+    }
+
+    #[test]
+    fn single_member_json() {
+        use crate::core::utils::zip::test_zip::entries;
+        let z = entries(&[("db.json", br#"{"a": 1}"#, true)]);
+        assert_eq!(
+            read_single_member(io::Cursor::new(z)).unwrap(),
+            br#"{"a": 1}"#
+        );
+        let z = entries(&[("a", b"", false), ("b", b"", false)]);
+        let e = read_single_member(io::Cursor::new(z)).unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "zip: Could not load zipped json, because it has 2 elements!"
+        );
     }
 
     #[test]

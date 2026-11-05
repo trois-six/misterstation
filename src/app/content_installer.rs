@@ -64,12 +64,8 @@ use crate::core::paths;
 use crate::core::system_conf;
 use crate::core::utils::file_system_util as fs;
 use crate::core::utils::string_util;
+use crate::core::utils::zip;
 use crate::core::window::{self, UiThread};
-
-mod zip;
-
-#[cfg(test)]
-pub(crate) use zip::test_zip;
 
 #[cfg(test)]
 mod tests;
@@ -558,7 +554,9 @@ fn install_theme_in(
 
     progress(&format!("Extracting {}", theme.name), -1);
     {
-        let mut archive = zip::Archive::open(&zip_file).map_err(|e| e.to_string())?;
+        let mut archive = std::fs::File::open(&zip_file)
+            .and_then(|file| zip::Archive::open(file, zip::Options::INSTALLER))
+            .map_err(|e| e.to_string())?;
         check_free_space(install_folder, archive.total_size())?;
         let mut last = -1;
         let text = format!("Extracting {}", theme.name);

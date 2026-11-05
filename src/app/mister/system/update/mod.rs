@@ -11,8 +11,8 @@
 //!   and the external drives' stores.
 //! * [`importer`]: the update itself; [`check`]: "check for updates".
 //! * [`fetch`]: HTTP(S) and local transfers, MD5 and size verified;
-//!   [`zip`], [`json`]: the formats; [`space`]: free space; [`clock`]: the
-//!   wait for a usable clock before HTTPS.
+//!   [`json`]: the format (zip archives: `core::utils::zip`); [`space`]:
+//!   free space; [`clock`]: the wait for a usable clock before HTTPS.
 //! * `linux` (cargo feature `mister-linux-update`): the Linux image and
 //!   bootloader update.
 //!
@@ -34,7 +34,6 @@ pub mod linux;
 pub mod paths;
 pub mod space;
 pub mod store;
-pub mod zip;
 
 #[cfg(test)]
 mod tests;

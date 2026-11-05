@@ -703,7 +703,7 @@ impl Extractor for SevenZip {
                 let target = entry
                     .name
                     .strip_prefix(prefix)
-                    .and_then(super::zip::sanitize_member_path)
+                    .and_then(crate::core::utils::zip::sanitize_member_path)
                     .map(|rel| dest.join(rel));
                 let mut out = match (&target, entry.is_directory) {
                     (Some(t), true) => {
@@ -744,8 +744,8 @@ impl Extractor for SevenZip {
 mod tests {
     use super::super::fetch::tests::MemFetcher;
     use super::super::importer::NoProgress;
-    use super::super::zip;
     use super::*;
+    use crate::core::utils::zip;
     use std::collections::HashSet;
     use std::sync::Mutex;
 
@@ -788,7 +788,7 @@ mod tests {
 
     impl Extractor for ZipExtractor {
         fn unpacked_size(&self, archive: &Path, prefix: &str) -> io::Result<u64> {
-            let a = zip::Archive::open(File::open(archive)?)?;
+            let a = zip::Archive::open(File::open(archive)?, zip::Options::PYTHON)?;
             Ok(a.entries
                 .iter()
                 .filter(|e| e.name.starts_with(prefix))
@@ -802,7 +802,7 @@ mod tests {
             dest: &Path,
             _: &AtomicBool,
         ) -> io::Result<()> {
-            let mut a = zip::Archive::open(File::open(archive)?)?;
+            let mut a = zip::Archive::open(File::open(archive)?, zip::Options::PYTHON)?;
             for i in 0..a.entries.len() {
                 let name = a.entries[i].name.clone();
                 let mut data = Vec::new();
@@ -880,7 +880,7 @@ mod tests {
         )
         .unwrap();
         std::fs::write(linux.join("hostname"), b"MiSTer-livingroom").unwrap();
-        let archive = zip::tests::build_zip(&[
+        let archive = zip::test_zip::entries(&[
             ("files/linux/linux.img", b"new image", true),
             ("files/linux/zImage_dtb", b"new kernel", true),
             ("files/linux/uboot.img", b"UBOOT-NEW-BYTES", false),

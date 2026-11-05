@@ -38,8 +38,8 @@
 //! * Batocera then extracted the `.7z` to a temporary directory with the
 //!   same `7zr` to hash its only file; that only runs when the first
 //!   command failed, so it would fail again: it is not done.
-//! * Zip archives are read by a small reader of their central directory
-//!   (stored and deflated entries, ZIP64); like miniz, an entry whose CRC
+//! * Zip archives are read by the shared reader (`core::utils::zip`:
+//!   stored and deflated entries, ZIP64); like miniz, an entry whose CRC
 //!   or size does not match its header gives no hash.
 
 use std::cell::RefCell;
@@ -59,6 +59,7 @@ use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::{GuiMsgBox, MsgBoxFunc};
 use crate::core::locale::tr;
 use crate::core::utils::file_system_util;
+use crate::core::utils::zip::{Archive, Options};
 use crate::core::window::{self, UiThread};
 
 /// The read buffer of the hashing functions (Batocera's MD5 buffer).
@@ -106,6 +107,33 @@ fn md5_of(reader: impl Read) -> io::Result<String> {
     let mut md5 = md5::Context::new();
     stream(reader, u64::MAX, |chunk| md5.consume(chunk))?;
     Ok(format!("{:x}", md5.finalize()))
+}
+
+/// The archive's single ROM (Batocera's `getMD5` / `getCRC32`): the only
+/// entry that is neither a folder nor a `.txt` file (case-sensitive), as
+/// an index into the archive's entries; `None` when the file is not a
+/// readable zip or has no or several such entries.
+pub(crate) fn single_rom(path: &str) -> Option<(Archive<File>, usize)> {
+    let zip = Archive::open(File::open(path).ok()?, Options::MINIZ).ok()?;
+    let mut roms = zip
+        .entries
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| !is_txt(&e.name) && !e.is_dir())
+        .map(|(i, _)| i);
+    let rom = roms.next()?;
+    if roms.next().is_some() {
+        return None;
+    }
+    Some((zip, rom))
+}
+
+/// `getExtension(name) == ".txt"` (case-sensitive).
+fn is_txt(name: &str) -> bool {
+    let file_name = name.rsplit('/').next().unwrap_or(name);
+    file_name
+        .rfind('.')
+        .is_some_and(|dot| &file_name[dot..] == ".txt")
 }
 
 /// `Utils::String::toHexString`: `%08X`.
@@ -175,9 +203,10 @@ pub fn get_md5(file_name: &str, from_zip_contents: bool) -> String {
 
     let ext = lower_extension(file_name);
     if ext == ".zip" && from_zip_contents {
-        if let Some(md5) = zip::single_rom(file_name).map(|(mut zip, entry)| zip.entry_md5(&entry))
-        {
-            return md5.unwrap_or_default();
+        // `ZipFile::getFileMd5`: empty when the ROM cannot be extracted
+        // (encrypted, unknown method, bad CRC or size)
+        if let Some((mut zip, rom)) = single_rom(file_name) {
+            return zip.open_entry(rom).and_then(md5_of).unwrap_or_default();
         }
     }
 
@@ -211,8 +240,8 @@ pub fn get_crc32(file_name: &str, from_zip_contents: bool) -> String {
         }
     } else if ext == ".zip" && from_zip_contents {
         log::debug!("getCRC32 is using ZipFile");
-        if let Some((_, entry)) = zip::single_rom(file_name) {
-            return crc_hex(entry.crc);
+        if let Some((zip, rom)) = single_rom(file_name) {
+            return crc_hex(zip.entries[rom].crc);
         }
     }
 
@@ -768,7 +797,6 @@ fn end_run(generation: u64) {
 }
 
 pub mod cheevos;
-pub(crate) mod zip;
 
 #[cfg(test)]
 mod tests;
