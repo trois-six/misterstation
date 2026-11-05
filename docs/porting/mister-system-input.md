@@ -4,7 +4,7 @@ title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mist
 description: Main_MiSTer's controller mapping files (binary layout, names, device ids, how Main loads them and decides a pad is configured), and how MiSTerStation converts ES input configurations to and from them so a pad configured in either place works in both.
 tags: [porting, mister, system, input, controllers, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -352,19 +352,28 @@ to Main's OSD.
 * **Glue**: `src/core/input_manager/mister_map.rs` (`MainEnv`):
   `MainEnv::active()` is `Some` only when `mister::system::enabled()`
   (MiSTer mode and the `MiSTerSystemMenus` setting); the identity is
-  `DeviceIdentity::read(node, /proc/bus/input/devices)`; Main's root is
-  `main_root_dir`; `controller_unique_mapping` comes from the INI Main
-  reads (`MiSTer.ini`, or the alternative `read_altcfg` reports, parsed
-  in the menu context).
+  `DeviceIdentity::read(node, /proc/bus/input/devices)`. What names a
+  device's files is read once per operation into an
+  `input_map::MainLookup` (`MainEnv::lookup`): Main's root
+  (`main_root_dir`, `device.bin`), its `MapFiles`, and
+  `controller_unique_mapping` of the INI Main reads
+  (`ini::main_config`: `MiSTer.ini`, or the alternative `read_altcfg`
+  reports, parsed in the menu context). SYSTEM SETTINGS > CONTROLLERS
+  (`controllers::MainFiles`) uses the same `MainLookup` and
+  `ini::main_config`, and both resets the same `input_map::delete_files`.
 * **Saving** (`GuiInputConfig`'s OK): after ES writes `es_input.cfg`,
-  `save_main_mapping` loads the existing system mapping, converts with
-  `system_map_from_es`, writes it with `MapFiles::save_map`; after the
-  screen closes, a message box shows the OSD button (`Saved::osd_label`)
-  and the skipped inputs grouped by `SkipReason` (ES's "no hotkey" marker,
-  a keyboard key 0, is not listed). An I/O error is shown instead.
-  Blocking, on the GUI thread: one `open` + three `ioctl`s, three small
-  reads (proc file, INI, existing map), one 128-byte atomic write on the
-  SD card.
+  `mister_map::save_job` prepares the write on the GUI thread without
+  I/O (MiSTer mode, the device's node and capabilities, a copy of the
+  inputs the conversion reads: `convert::conversion_snapshot`), and the
+  busy popup (`GuiLoading`, "PLEASE WAIT") runs `SaveJob::run` on its
+  shared background thread: it loads the existing system mapping,
+  converts with `system_map_from_es`, writes it with `MapFiles::save_map`.
+  Then the screen's callback runs, the screen closes (ES's order), and a
+  message box shows the OSD button (`Saved::osd_label`) and the skipped
+  inputs grouped by `SkipReason` (ES's "no hotkey" marker, a keyboard key
+  0, is not listed). An I/O error is shown instead. The callback running
+  after the write, the controller menus reopened by it read the new
+  file.
 * **Unconfigured pad** (`InputManager` when a joystick without ES
   configuration is added, before `GuiDetectDevice` asks for one):
   `read_main_mapping` loads the system mapping **file** only (the
@@ -372,13 +381,20 @@ to Main's OSD.
   user made, and are not read: no `gamecontrollerdb` I/O), and when
   `ReadBack::is_complete()` applies it and saves it in `es_input.cfg`
   (`writeDeviceConfig`, deferred to the end of `InputManager::init` for
-  the pads present at startup); otherwise ES's screen as usual.
+  the pads present at startup); otherwise ES's screen as usual. It stays
+  on the GUI thread (the configuration is needed at once); Main's root
+  and INI are read once per pad (they were read twice when the
+  `gamecontrollerdb` was tried after the file).
 * **Tests**: `mister_map::set_test_env` replaces the live system with a
   fake tree (`Roots::under`) and a fixed identity; the input manager and
-  `GuiInputConfig` tests run the whole flow on it.
+  `GuiInputConfig` tests run the whole flow on it. The jobs carry the
+  environment they were prepared with, so they run on the background
+  thread with the test's fake tree.
 * Done in the controller menu (`gui_controllers_settings.rs`, MAIN_MISTER
-  MAPPINGS): each pad's mapping source and files, and their reset after
-  confirmation.
+  MAPPINGS): each pad's mapping source and files, read behind the busy
+  popup before the menu opens (`mister_map::status_query`, then
+  `StatusQuery::run`: Main's root and INI once for all the pads), and
+  their reset after confirmation, behind the busy popup too.
 
 # Cost
 
@@ -386,8 +402,9 @@ to Main's OSD.
 |---|---|---|---|---|
 | Feature off | not compiled | | | |
 | No save, no controller menu | 0 | 0 | 0 | 0 |
-| Saving a pad configuration | 0 (GUI thread) | 1 transient | the device's `ioctl`s, `/proc/bus/input/devices` (about 2 KB), `MiSTer.ini` (about 20 KB), one map (128 B) | one 128-byte file + temporary, directory `fsync` |
-| Unconfigured pad added | 0 | 1 transient | the device's `ioctl`s, `/proc/bus/input/devices`, `MiSTer.ini`, up to two map files (128 B); only for a pad without ES configuration | `es_input.cfg` when the mapping is used |
+| Saving a pad configuration | the busy popup's shared thread while it writes (none on the GUI thread) | 1 transient | the device's `ioctl`s, `/proc/bus/input/devices` (about 2 KB), `device.bin`, `/dev/mem` (one page), `MiSTer.ini` (about 20 KB), one map (128 B) | one 128-byte file + temporary, directory `fsync` |
+| CONTROLLER SETTINGS opening (MiSTer mode, pads connected) | the busy popup's shared thread while it reads | 1 transient per pad | per pad: the `ioctl`s, `/proc/bus/input/devices`, two directory listings, the `gamecontrollerdb` files when no mapping file; `device.bin`, `/dev/mem` and `MiSTer.ini` once | only a confirmed reset deletes files (same thread) |
+| Unconfigured pad added | 0 (GUI thread) | 1 transient | the device's `ioctl`s, `/proc/bus/input/devices`, `device.bin`, `/dev/mem` and `MiSTer.ini` once, up to two map files (128 B); only for a pad without ES configuration | `es_input.cfg` when the mapping is used |
 | Outside MiSTer mode (feature on) | 0 | 0 | one setting lookup per save or unconfigured pad | 0 |
 
 Conversions allocate a few hundred bytes (SDL numbering of one device,

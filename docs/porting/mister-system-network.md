@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer Wi-Fi and network configuration (wpa.rs, netconfig
 description: Native wpa_supplicant control client, first-time Wi-Fi configuration and daemon start, and the static IP, DNS and hostname writers of MiSTer Linux, with their APIs, threads, costs, deviations and what to validate on a DE10-Nano.
 tags: [porting, mister, system, network, wifi, wpa_supplicant, dhcpcd, hostname]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -74,9 +74,18 @@ daemon about 100 ms (estimate). No new crate; estimated code size +25 to
   (`Connected`, `WrongKey`, `NotFound`, `AssocRejected`, `ScanFailed`,
   `NoInterface`, `Failed { action, error }`) numbered by `seq`, so the menu
   shows each once with `state.notices_after(last_seen)`.
-* Dropping the monitor stops the worker: a pending connection attempt is
-  settled (see below), unsaved changes are saved, the connection is
-  detached, each request bounded by 2 s.
+* Dropping the monitor stops the worker without waiting for it
+  (`Worker::stop_detached`): on its own thread, a pending connection
+  attempt is settled (see below), unsaved changes are saved and the
+  connection is detached, each request bounded by 2 s. Closing NETWORK
+  SETTINGS therefore never blocks the UI thread, even when
+  `wpa_supplicant` hangs. The closing thread is kept in `wpa::CLOSING`;
+  `wpa::wait_closed()` joins it, and runs before a new `WifiMonitor`
+  starts (two sessions never talk to the daemon at once, and the new one
+  sees what the old one saved) and before a reboot or power-off
+  (`mister::power`). Everything the closing worker uses is its own (the
+  session, its sockets, the queue's `Arc`, the shared root write lock);
+  its last posts reach no menu (the menu's pump key is gone).
 * The worker sleeps in `poll` on the attached control socket (events),
   the command `eventfd` and the netlink socket (a dongle plugged in: `ifup`
   starts the daemon and the worker connects to it; an address from DHCP:

@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -19,6 +19,7 @@ sources:
   - { id: menus, resource: /porting/batocera-menus.md, title: "Settings-menu framework and file browser" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue" }
   - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
+  - { id: app-guis-menu, resource: /porting/app-guis-menu.md, title: "Main menu and settings menus porting notes" }
   - { id: b-menu, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (openNetworkSettings, openWifiNetworks, getCountryCodes)" }
   - { id: b-wifi, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiWifi.cpp", title: "Batocera GuiWifi.cpp" }
   - { id: b-bt, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiBluetoothDevices.cpp", title: "Batocera GuiBluetoothDevices.cpp, GuiBluetoothDeviceOptions.cpp, GuiBluetoothPair.cpp" }
@@ -490,11 +491,6 @@ Reviewed and kept (cheap, or bounded and outside a hot path):
 * STORAGE opens `/proc/self/mounts` and the network screens open their
   netlink sockets on the GUI thread when they open: non-blocking system
   calls on RAM file systems; the reads run on the workers.
-* Closing NETWORK SETTINGS joins the Wi-Fi worker, which detaches from
-  `wpa_supplicant` (and saves its configuration when changed) with
-  bounded timeouts (2 s per request at worst, when the daemon hangs).
-  Making it asynchronous would change the worker's lifetime rules; left
-  as is.
 * `timezone::reload_local_time` (`tzset`) must run on the GUI thread
   (environment change); one call per time zone change.
 * VIDEO & AUDIO's notes still look each option up in each section
@@ -505,21 +501,69 @@ Reviewed and kept (cheap, or bounded and outside a hot path):
 * Start-up and main menu: nothing of `src/app/mister/system/` runs before
   a screen opens, except the boot tasks (setting on, first start since
   boot, on a `Job`); `system::enabled()` reads the setting first and only
-  then stats the `MiSTer_fb` node.
+  then asks for the `MiSTer_fb` node.
 
-Found outside these files (for their owners): CONTROLLER SETTINGS
-(`gui_controllers_settings.rs`) shows BLUETOOTH DEVICES without
-`system::enabled()` (`menu_stubs::mister_bluetooth`, like
-`mister_network` and `mister_controllers`, does not check it), and reads
-Main's mapping state per pad on the GUI thread
-(`mister_map::main_status`: the pad's event node, `/proc/bus/input/devices`,
-`device.bin`, `/dev/mem` and `MiSTer.ini` twice per pad); saving a
-controller configuration in MiSTer mode (`gui_input_config.rs`,
-`mister_map::save_main_mapping`) and the mapping reset delete or write on
-the SD card on the GUI thread; closing SOUND SETTINGS re-initializes the
-volume control twice (`gui_menu.rs`), re-reading `device.bin` and
-`Volume.dat`; `system::enabled()` stats the `MiSTer_fb` node at every
-call (about ten per SYSTEM SETTINGS build; it cannot change while running).
+Found outside these files at the time, and since done (MiSTer screens
+I/O work package): CONTROLLER SETTINGS shows BLUETOOTH DEVICES only with
+`system::enabled()`; the rest is below.
+
+## MiSTer screens I/O
+
+Nothing visible changes, except the busy popup ("PLEASE WAIT") over the
+screens that now read or write the SD card off the GUI thread.
+
+* **`MiSTer_fb` detected once per process**
+  (`framebuffer::is_mister`, behind `system::enabled()` and every MiSTer
+  mode check): the driver is built into MiSTer's kernel and cannot
+  appear or go while MiSTerStation runs; one `stat` at the first call
+  instead of one per call (about ten per SYSTEM SETTINGS build). Tests
+  fake it per thread (`framebuffer::set_test_is_mister`).
+* **CONTROLLER SETTINGS, MAIN_MISTER MAPPINGS**
+  (`gui_controllers_settings.rs`): the state of each pad was read on the
+  GUI thread while the menu was built (`mister_map::main_status`: the
+  pad's event node, `/proc/bus/input/devices`, and `device.bin`,
+  `/dev/mem` and the 20 KB `MiSTer.ini` twice per pad). Now
+  `mister_map::status_query` collects the pads' nodes and capabilities
+  from the input manager (memory only), the busy popup runs
+  `StatusQuery::run` on its shared background thread (Main's root and INI
+  read once for all the pads, through `input_map::MainLookup`), then the
+  menu is built with the result. Without MiSTer mode or without pads,
+  the menu opens at once as before. DE10-Nano: with two pads, about 4 SD
+  card reads (one 20 KB) and two `mmap`s of `/dev/mem` fewer, and none
+  on the GUI thread (estimate: 5 to 20 ms of menu opening moved off the
+  UI thread; the popup's fade-in shows only if it takes longer).
+* **The reset of a pad's mappings** deletes the files behind the busy
+  popup, then shows the same message.
+* **Saving a controller configuration in MiSTer mode**
+  (`gui_input_config.rs`): `mister_map::save_job` copies what the
+  conversion reads and the busy popup writes Main's mapping on its
+  thread (the event node, `/proc/bus/input/devices`, `device.bin`,
+  `/dev/mem`, `MiSTer.ini`, the existing map, one atomic write with two
+  `fsync`s: 10 to 50 ms on the SD card, estimate); the screen's callback
+  and its closing follow, then the message box, as before. The callback
+  running after the write, a controller menu reopened by it reads the new
+  file.
+* **Closing SOUND SETTINGS** (`gui_menu.rs`) re-opened the volume control
+  twice (ES's two save functions), re-reading `device.bin` and
+  `Volume.dat` on a MiSTer; it is re-opened once, only when AUDIO CARD or
+  AUDIO DEVICE changed (see [the menu notes](/porting/app-guis-menu.md)[^app-guis-menu]).
+* **Closing NETWORK SETTINGS** no longer waits for the Wi-Fi worker: the
+  worker saves and detaches on its own thread (`Worker::stop_detached`),
+  and `wpa::wait_closed()` joins it before the next Wi-Fi menu starts and
+  before a reboot or power-off. The worker's lifetime rules hold: it only
+  blocks in bounded requests, owns everything it uses, and its last posts
+  reach no menu. Up to 2 s per request (6 s at worst) no longer freeze the
+  UI when `wpa_supplicant` hangs (see [the network notes](/porting/mister-system-network.md)[^network]).
+* **Duplicates merged**: `controllers::main_ini` and `MainEnv`'s INI
+  reading are `ini::main_config`; the device ids and file names of both
+  controller menus come from `input_map::MainLookup`; their resets share
+  `input_map::delete_files`; `main_root_dir` uses
+  `storage::read_device_bin`; `info.rs` uses `storage::space`
+  (`statvfs`).
+* `InputManager`'s unconfigured pads (`mister_map::read_main_mapping`)
+  stay on the GUI thread (their configuration is needed at once), with
+  Main's root and INI read once per pad instead of twice when the
+  `gamecontrollerdb` is tried.
 
 ## Deviations of these screens
 
@@ -600,7 +644,9 @@ B, message box buttons, typed text) on fake backends:
 | NETWORK SETTINGS open | 2 workers (Wi-Fi, network status), 64 KiB stacks, asleep in `poll` | Wi-Fi: control socket, `eventfd`, netlink; status: netlink, `eventfd` | the backends' (see their notes); the rows are rebuilt per posted state (about 15 rows; the WI-FI COUNTRY list holds 250 short strings, about 6 KB, rebuilt with them) | 0 |
 | A hostname or IP change | the busy popup's shared thread, while it runs | | `dhcpcd.conf` (1.4 KB) or `hostname` + `hosts` | the backends' atomic writes |
 | BLUETOOTH open | 1 worker | bus socket, `eventfd` | the backend's | 0 (bluetoothd writes its pairing files) |
-| CONTROLLERS open | the busy popup's thread while reading | 1 transient per pad | per pad: three `ioctl`s, `/proc/bus/input/devices` (about 2 KB); the INI (about 20 KB) once; two directory listings | only RESET deletes files |
+| CONTROLLERS open | the busy popup's thread while reading | 1 transient per pad | per pad: three `ioctl`s, `/proc/bus/input/devices` (about 2 KB), two directory listings; `device.bin`, `/dev/mem` and the INI (about 20 KB) once, only when a pad can be described | only RESET deletes files (same thread) |
+| CONTROLLER SETTINGS open, MiSTer mode with pads | the busy popup's thread while reading | 1 transient per pad | the same, plus the `gamecontrollerdb` files of a pad without mapping file | only a confirmed reset deletes files (same thread) |
+| NETWORK SETTINGS closed | the Wi-Fi worker until it has saved and detached (bounded requests), not waited for | its sockets until then | 0 | the daemon's `SAVE_CONFIG` when changed |
 
 Per state posted while a menu is open: one function posted to the UI
 thread per burst (coalesced), one clone of the backend state (a few
@@ -667,9 +713,6 @@ dropped when a menu closes; and the waker posting one pump per burst.
 
 # Follow-ups
 
-* `mister_map::MainEnv` could expose the mapping file name of a device;
-  `controllers::MainFiles` reproduces its `main_ini` and id logic with
-  the public `input_map` APIs.
 * Bluetooth options and controller options of `MiSTer.ini`
   (`bt_auto_disconnect`, `bt_reset_before_pair`, `player_N_controller`)
   are in VIDEO & AUDIO > INPUT; NETWORK SHARES is in STORAGE.
@@ -692,3 +735,4 @@ dropped when a menu closes; and the waker posting one pump per burst.
 [^update]: Porting notes: native MiSTer updater
 [^main-menu]: Main_MiSTer menu.cpp (System Settings storage entries)
 [^perf-baseline]: Performance baseline (wave 6, phase A)
+[^app-guis-menu]: Main menu and settings menus porting notes

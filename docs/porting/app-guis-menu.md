@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -156,6 +156,7 @@ Marked `// ES bug fixed:` in the code.
 | `recreateCollection(getRandomCollection())` | null pointer crashes | skipped when there is no random collection | safety |
 | Help style (`ViewController::get()->getState()...`) in unit tests | n/a | default `HelpStyle` (`cfg!(test)`) | tests run without a view controller |
 | `quitES` in unit tests | n/a | recorded, not performed | tests must not quit, reboot or shut down |
+| SOUND SETTINGS' AUDIO CARD and AUDIO DEVICE save functions | each re-opens the volume control (`deinit`, `init`) at every close | once, after AUDIO DEVICE's save, only when one of the two changed (marked `// Lean:`) | the re-opens re-read the mixer (on a MiSTer, `device.bin` and `Volume.dat`) twice for nothing; the only effect lost is a volume changed by another program meanwhile being read again on close |
 
 ## Verification
 

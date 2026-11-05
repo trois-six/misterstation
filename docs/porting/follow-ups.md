@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -83,12 +83,8 @@ their porting notes, except this one, still to be made.
 | The "OPTIMIZE IMAGES VRAM USE" switch is shown with the GPU renderers, where it does nothing | hide it in `gui_menu.rs` outside the software renderer |
 | Theme textures of a shared theme file are loaded once per system: each system spells `.../<system>/../art/...` differently and `TextureResource::get` keys textures by generic path (fonts are shared through their canonical path)[^core-theme] | key them with `theme_data::file_cache_key` in `core/resources/texture_resource.rs` (about 30 loads with carbon) |
 | `Font::get` canonicalizes its path on every call (one `lstat` per component) | cache the canonical path per font path |
-| MiSTer controller screens: `add_main_mappings` reads the event node, `/proc/bus/input/devices`, `device.bin`, `/dev/mem` and `MiSTer.ini` twice per pad on the GUI thread; `save_main_mapping` / `reset_main_mappings` write on the GUI thread | load through `GuiLoading`, parse `MiSTer.ini` once per pad or per `init` |
-| Closing SOUND SETTINGS re-initializes the volume control twice (re-reads `device.bin` and `Volume.dat`), as ES does in its two save functions | re-initialize only when AUDIO CARD or AUDIO DEVICE changed |
-| `mister::system::enabled()` stats the `MiSTer_fb` node on every call while the system menus are on (about ten per SYSTEM SETTINGS build) | cache the framebuffer detection once per process |
 | `gun_manager::rescan()` runs for the duplicate "device added" event of each pad present at start-up | skip devices already open |
 | evdev `Event::TextInput` allocates one `String` per typed character (only while text input is on) | a small inline buffer |
-| Closing NETWORK SETTINGS waits for the Wi-Fi worker, up to 2 s per request if `wpa_supplicant` hangs | asynchronous close (changes the worker's lifetime rules) |
 | Joysticks present at start-up are opened twice (ES quirk); with evdev, one fd per such pad stays open after unplugging until the next launch[^core-input] | coordinated fix in `input_manager` and both backends |
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept deliberately: unwinding tables cost binary size and a panic is a bug to fix |
 | `sTextureMap` keeps the entries of dropped textures, as in ES | remove the entry when the texture drops (as the baked variants do); bounded by the number of files meanwhile |
