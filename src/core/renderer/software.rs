@@ -517,10 +517,11 @@ fn rect(
         rgba(q[3].col),
     ];
     let flat = q.iter().all(|v| v.col == q[0].col);
-    let (tw, th) = cmd
-        .texture
-        .as_ref()
-        .map_or((1.0, 1.0), |t| (t.width() as f32, t.height() as f32));
+    // the footprint in texels of the image's own size (`OptimizeVRAM`
+    // reduced textures: see `Texture::mip_for`)
+    let (tw, th) = cmd.texture.as_ref().map_or((1.0, 1.0), |t| {
+        (t.full_width() as f32, t.full_height() as f32)
+    });
     let du_dx = (q[2].tex.x - q[0].tex.x) / (x1 - x0);
     let dv_dy = (q[1].tex.y - q[0].tex.y) / (y1 - y0);
     let footprint = (du_dx * tw).abs().max((dv_dy * th).abs());
@@ -917,10 +918,9 @@ fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vert
         return;
     }
     let cols = [rgba(t[0].col), rgba(t[1].col), rgba(t[2].col)];
-    let (tw, th) = cmd
-        .texture
-        .as_ref()
-        .map_or((1.0, 1.0), |t| (t.width() as f32, t.height() as f32));
+    let (tw, th) = cmd.texture.as_ref().map_or((1.0, 1.0), |t| {
+        (t.full_width() as f32, t.full_height() as f32)
+    });
     // Texel footprint: texture-space length of a screen pixel along an edge.
     let edge = |p: Vec2, q: Vec2| (q - p).x.abs().max((q - p).y.abs()).max(1.0);
     let du = ((t[1].tex.x - t[0].tex.x) * tw).abs() / edge(a, b);

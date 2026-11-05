@@ -1896,8 +1896,20 @@ mod tests {
         let _settings = VramSettings::software();
         let rec = Recorder::install(W, H);
         let dir = tempfile::tempdir().unwrap();
-        let on = detailed_png(dir.path(), "on.png", 640, 480);
-        let off = detailed_png(dir.path(), "off.png", 640, 480);
+        // even sides, then odd ones (most real box art), one side or both
+        for (iw, ih) in [(640, 480), (640, 479), (641, 480), (639, 481)] {
+            let on = detailed_png(dir.path(), &format!("on{iw}x{ih}.png"), iw, ih);
+            let off = detailed_png(dir.path(), &format!("off{iw}x{ih}.png"), iw, ih);
+            let max_reduction = draws_the_same_pixels(&rec, &on, &off);
+            // 3 px (a 4 px bound): 640 / 4 = 160, 7 steps (128 texels)
+            assert_eq!(max_reduction, 7, "{iw}x{ih}");
+        }
+    }
+
+    /// Draws the image `off` whole and `on` with `OptimizeVRAM` (the same
+    /// file) at sizes around the reduction thresholds, comparing the
+    /// pixels; returns the largest reduction met.
+    fn draws_the_same_pixels(rec: &Recorder, on: &str, off: &str) -> u32 {
         let mut max_reduction = 0;
         // sizes around the 2x, 4x, 8x and 16x thresholds of the 640 px
         // width and of the 480 px height, and odd ones
@@ -1930,22 +1942,21 @@ mod tests {
         for (w, h, stretch) in sizes {
             let size = Vec2::new(w, h);
             settings::set_bool("OptimizeVRAM", false);
-            let mut whole = sized(&off, size, stretch);
-            let expected = rasterize(&rec, &mut whole, &Transform::IDENTITY);
+            let mut whole = sized(off, size, stretch);
+            let expected = rasterize(rec, &mut whole, &Transform::IDENTITY);
             assert_eq!(whole.get_texture().unwrap().reduction(), 0);
             settings::set_bool("OptimizeVRAM", true);
-            let mut reduced = sized(&on, size, stretch);
-            let got = rasterize(&rec, &mut reduced, &Transform::IDENTITY);
+            let mut reduced = sized(on, size, stretch);
+            let got = rasterize(rec, &mut reduced, &Transform::IDENTITY);
             assert_eq!(whole.get_size(), reduced.get_size());
             let reduction = reduced.get_texture().unwrap().reduction();
             max_reduction = max_reduction.max(reduction);
             assert!(
                 got == expected,
-                "{w}x{h} (stretch {stretch}, reduced {reduction})"
+                "{off}: {w}x{h} (stretch {stretch}, reduced {reduction})"
             );
         }
-        // 3 px: 640 / 4 = 160, but 480 is a multiple of 32 only
-        assert_eq!(max_reduction, 5);
+        max_reduction
     }
 
     #[test]
@@ -1969,18 +1980,25 @@ mod tests {
         // 6.4 texels per pixel samples level 2: the reduced base itself
         assert_eq!(data.get_vram_usage(), 160 * 120 * 4);
 
-        // odd sides: the renderer's footprint of a reduced texture would
-        // not be the whole one's divided by 2^k
-        let odd = detailed_png(dir.path(), "odd.png", 641, 480);
+        // odd sides: reduced too, each step dropping the last row or
+        // column as the renderer's mip chain does
+        let odd = detailed_png(dir.path(), "odd.png", 641, 479);
         let mut img = sized(&odd, Vec2::new(100.0, 100.0), false);
         rasterize(&rec, &mut img, &Transform::IDENTITY);
-        assert_eq!(img.get_texture().unwrap().reduction(), 0);
-        // the whole one counts the level it samples
+        assert_eq!(img.get_texture().unwrap().reduction(), 2);
+        assert_eq!(img.get_texture().unwrap().get_size(), Vec2i::new(641, 479));
         let data = img.get_texture().unwrap().texture_data().unwrap();
+        let texture = data.texture().unwrap();
+        assert_eq!((texture.width(), texture.height()), (160, 119));
         assert_eq!(
-            data.get_vram_usage(),
-            (641 * 480 + 320 * 240 + 160 * 120) * 4
+            (
+                texture.full_width(),
+                texture.full_height(),
+                texture.reduction()
+            ),
+            (641, 479, 2)
         );
+        assert_eq!(data.get_vram_usage(), 160 * 119 * 4);
 
         // GPU renderers and the setting off keep images whole
         settings::set_string("Renderer", "gl");

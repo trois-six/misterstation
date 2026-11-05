@@ -87,7 +87,10 @@ struct Inner {
 impl Inner {
     /// The size of the pixels held (the image's, reduced).
     fn stored_size(&self) -> (usize, usize) {
-        (self.width >> self.reduction, self.height >> self.reduction)
+        (
+            reduce::reduced_side(self.width, self.reduction),
+            reduce::reduced_side(self.height, self.reduction),
+        )
     }
 }
 
@@ -486,6 +489,9 @@ impl TextureData {
             height as u32,
             Some(data),
         );
+        // the footprint of a reduced texture is computed from the image's
+        // size (see `reduce`)
+        texture.set_reduction(inner.width as u32, inner.height as u32, inner.reduction);
         // GL's createTexture leaves the new texture bound.
         renderer::bind_texture(Some(&texture));
         *self.texture.borrow_mut() = Some(texture);
@@ -628,7 +634,12 @@ impl TextureData {
 /// reduced `k` times by [`halve_rgba`], and every later level is computed
 /// from it the same way, so an image kept at level `k` draws pixel for pixel
 /// as the full image whenever the renderer picks level `k` or a smaller
-/// one: whenever it is drawn `2^k` times smaller or more. The requesters
+/// one: whenever it is drawn `2^k` times smaller or more. The renderer
+/// texture is told the image's size and `k` (`Texture::set_reduction`):
+/// it computes a draw's footprint from the image's size and picks level
+/// `l - k` of its own chain where the whole image takes level `l`, so
+/// sides of any parity can be reduced (an odd side loses its last row or
+/// column at the first step, in both chains). The requesters
 /// tell the largest box they draw the image in ([`TextureData::request_draw_bound`]);
 /// a request for a larger box reloads it.
 pub(crate) mod reduce {
@@ -647,11 +658,9 @@ pub(crate) mod reduce {
     /// `None`: no known bound, keep it whole).
     ///
     /// The image is drawn at most `bound` large, so its footprint (the
-    /// renderer's `max(du * width, dv * height)`) is at least
-    /// `max(width / bound.x, height / bound.y)`. Both sides must be
-    /// multiples of `2^k`: the renderer then computes the reduced
-    /// texture's footprint as exactly the full one divided by `2^k`, and
-    /// picks the same level.
+    /// renderer's `max(du * width, dv * height)`, from the image's size
+    /// even once reduced) is at least `max(width / bound.x, height /
+    /// bound.y)`.
     pub(crate) fn steps(width: usize, height: usize, bound: Option<(f32, f32)>) -> u32 {
         let Some((bw, bh)) = bound else {
             return 0;
@@ -668,14 +677,24 @@ pub(crate) mod reduce {
         };
         let footprint = ratio(width, bw).max(ratio(height, bh));
         let mut k = 0;
+        // (the chain ends at 1x1)
         while k < MAX_STEPS
-            && width % (2 << k) == 0
-            && height % (2 << k) == 0
+            && (reduced_side(width, k) > 1 || reduced_side(height, k) > 1)
             && footprint >= f64::from(2u32 << k) * (1.0 + MARGIN)
         {
             k += 1;
         }
         k
+    }
+
+    /// A side of `side` texels after `k` steps: each step halves it,
+    /// rounding down, and a side of 1 stays 1 (the renderer's chain); 0
+    /// (not loaded) stays 0.
+    pub(crate) fn reduced_side(side: usize, k: u32) -> usize {
+        if side == 0 {
+            return 0;
+        }
+        side.checked_shr(k).unwrap_or(0).max(1)
     }
 
     /// One 2x2 box step of `src` (`sw` x `sh` RGBA texels): bit for bit the
@@ -1419,11 +1438,80 @@ mod tests {
         assert_eq!(steps(640, 480, Some((f32::INFINITY, 100.0))), 2);
         assert_eq!(steps(640, 480, Some((0.0, 100.0))), 2);
         assert_eq!(steps(640, 480, Some((f32::INFINITY, f32::INFINITY))), 0);
-        // both sides must be multiples of 2^k
-        assert_eq!(steps(640, 480, Some((1.0, 1.0))), 5);
-        assert_eq!(steps(641, 480, Some((1.0, 1.0))), 0);
-        assert_eq!(steps(642, 480, Some((1.0, 1.0))), 1);
+        // sides of any parity (640 / 1.001 is below 2^10)
+        assert_eq!(steps(640, 480, Some((1.0, 1.0))), 9);
+        assert_eq!(steps(641, 480, Some((1.0, 1.0))), 9);
+        assert_eq!(steps(641, 479, Some((319.0, 239.0))), 1);
         assert_eq!(steps(4096, 4096, Some((0.5, 0.5))), reduce::MAX_STEPS);
+        // no step past the chain's 1x1 end
+        assert_eq!(steps(7, 1, Some((0.01, 0.01))), 2);
+        assert_eq!(steps(1, 1, Some((0.01, 0.01))), 0);
+    }
+
+    #[test]
+    fn reduced_sides_follow_the_renderer_s_chain() {
+        use reduce::reduced_side;
+        assert_eq!(reduced_side(0, 3), 0);
+        assert_eq!(reduced_side(479, 1), 239);
+        assert_eq!(reduced_side(479, 2), 119);
+        assert_eq!(reduced_side(5, 2), 1);
+        assert_eq!(reduced_side(5, 3), 1);
+        assert_eq!(reduced_side(1, 12), 1);
+        assert_eq!(reduced_side(usize::MAX, 64), 1);
+    }
+
+    /// A texture reduced by `k` steps, told the image's size, samples the
+    /// texels the whole image's texture samples at every footprint from
+    /// `2^k` up, for sides of any parity.
+    #[test]
+    fn reduced_textures_sample_the_whole_image_s_levels() {
+        let sizes = [
+            (64, 48),
+            (33, 17),
+            (641, 479),
+            (7, 1),
+            (1, 9),
+            (5, 3),
+            (40, 41),
+        ];
+        for (i, (w, h)) in sizes.into_iter().enumerate() {
+            let src = noise(w, h, 20 + i as u32);
+            let texture = |rgba: &[u8], tw: usize, th: usize| {
+                renderer::Texture::new(
+                    TextureType::Rgba,
+                    true,
+                    false,
+                    tw as u32,
+                    th as u32,
+                    Some(rgba),
+                )
+            };
+            let whole = texture(&src, w, h);
+            // (no step past the chain's 1x1 end)
+            for k in (1..=4u32).filter(|&k| w >> (k - 1) > 1 || h >> (k - 1) > 1) {
+                let reduced = texture(
+                    &reduce::reduce_rgba(&src, w, h, k),
+                    reduce::reduced_side(w, k),
+                    reduce::reduced_side(h, k),
+                );
+                reduced.set_reduction(w as u32, h as u32, k);
+                let base = || match &*reduced.pixels() {
+                    renderer::Pixels::Rgba(p) => p.clone(),
+                    renderer::Pixels::Alpha(_) => unreachable!(),
+                };
+                let mut f = (1u32 << k) as f32;
+                while f < 4096.0 {
+                    for footprint in [f, f * 1.37, f32::from_bits(f.to_bits() + 1)] {
+                        let expected = whole.mip_for(footprint).map(|l| l.pixels.clone());
+                        let got = reduced
+                            .mip_for(footprint)
+                            .map_or_else(base, |l| l.pixels.clone());
+                        assert_eq!(expected.as_ref(), Some(&got), "{w}x{h}, k {k}, {footprint}");
+                    }
+                    f *= 2.0;
+                }
+            }
+        }
     }
 
     #[test]

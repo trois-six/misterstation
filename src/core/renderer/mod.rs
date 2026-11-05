@@ -130,6 +130,10 @@ pub struct Texture {
     /// minify without aliasing.
     mips: RefCell<Vec<Rc<MipLevel>>>,
     gpu: RefCell<Option<(u32, Box<dyn GpuHandle>)>>,
+    /// `OptimizeVRAM`: the image's own size and the 2x box steps these
+    /// texels were reduced by (see [`Texture::set_reduction`]); the
+    /// texture's size and no step otherwise.
+    full: Cell<(u32, u32, u32)>,
 }
 
 pub struct MipLevel {
@@ -195,6 +199,7 @@ impl Texture {
             version: Cell::new(0),
             mips: RefCell::new(Vec::new()),
             gpu: RefCell::new(None),
+            full: Cell::new((width, height, 0)),
         };
         TEXTURE_BYTES.fetch_add(tex.mem_usage(), Ordering::Relaxed);
         Rc::new(tex)
@@ -226,6 +231,34 @@ impl Texture {
 
     pub fn pixels(&self) -> Ref<'_, Pixels> {
         self.pixels.borrow()
+    }
+
+    /// `OptimizeVRAM`: these texels are the image of `full_width` x
+    /// `full_height` texels reduced by `steps` 2x box steps (level `steps`
+    /// of its mip chain). The software renderer computes a draw's
+    /// footprint from the image's size and [`Texture::mip_for`] picks the
+    /// level of the whole image's chain, so the reduced texture draws the
+    /// texels the whole one would, whatever the parity of its sides.
+    pub fn set_reduction(&self, full_width: u32, full_height: u32, steps: u32) {
+        debug_assert!(steps == 0 || (full_width >> steps).max(1) == self.width);
+        debug_assert!(steps == 0 || (full_height >> steps).max(1) == self.height);
+        self.full.set((full_width, full_height, steps));
+    }
+
+    /// The width a draw's footprint is computed from: the image's, before
+    /// `OptimizeVRAM` reduced it.
+    pub fn full_width(&self) -> u32 {
+        self.full.get().0
+    }
+
+    /// The height a draw's footprint is computed from.
+    pub fn full_height(&self) -> u32 {
+        self.full.get().1
+    }
+
+    /// The 2x box steps these texels were reduced by (`OptimizeVRAM`).
+    pub fn reduction(&self) -> u32 {
+        self.full.get().2
     }
 
     /// Bytes of texel storage held by this texture, the mip levels built
@@ -317,6 +350,7 @@ impl Texture {
             version: Cell::new(0),
             mips: RefCell::new(Vec::new()),
             gpu: RefCell::new(None),
+            full: Cell::new((width, height, 0)),
         };
         TEXTURE_BYTES.fetch_add(tex.mem_usage(), Ordering::Relaxed);
         Rc::new(tex)
@@ -333,21 +367,30 @@ impl Texture {
 
     /// Smallest mip level still at least as large as the on-screen footprint
     /// (`texels_per_pixel` > 2), or `None` to sample the base level.
+    /// `texels_per_pixel` counts texels of the image's own size
+    /// ([`Texture::full_width`]): a texture reduced by `k` steps
+    /// (`OptimizeVRAM`) is level `k` of that image's chain, and returns
+    /// level `l - k` of its own chain where the whole image takes level
+    /// `l`: the same texels, whatever the parity of the image's sides.
     ///
     /// The level is `floor(log2(texels_per_pixel))`, taken exactly from the
     /// float's exponent: `log2().floor()` rounds up to the next level for
-    /// footprints a few ulps below a power of two from 8 up, and differently
-    /// for `x` and `x * 2^k`, which `OptimizeVRAM` relies on (a texture
-    /// reduced by `k` box steps, its footprint divided by `2^k` exactly,
-    /// must pick level `l - k` of its own chain, the same texels as level
-    /// `l` of the full chain; see `texture_data::reduce`).
+    /// footprints a few ulps below a power of two from 8 up (see
+    /// `texture_data::reduce`).
     pub fn mip_for(&self, texels_per_pixel: f32) -> Option<Rc<MipLevel>> {
         // also NaN (a degenerate quad): the base level
         let minified = texels_per_pixel >= 2.0;
         if !self.linear || self.kind != TextureType::Rgba || !minified {
             return None;
         }
-        let wanted = (mip_exponent(texels_per_pixel) as usize).min(12);
+        let reduction = self.full.get().2 as usize;
+        let wanted = (mip_exponent(texels_per_pixel) as usize)
+            .min(12)
+            .saturating_sub(reduction);
+        if wanted == 0 {
+            // the texels held are the level wanted
+            return None;
+        }
         let mut mips = self.mips.borrow_mut();
         while mips.len() < wanted {
             let next = {
