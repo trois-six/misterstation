@@ -279,7 +279,7 @@ fn setup() -> Env {
         settings::set_map(k, &BTreeMap::new());
     }
     with_system_vector(Vec::clear);
-    POPUPS.with(|p| p.borrow_mut().clear());
+    while window::take_posted().is_some() {}
     deps::TEST.with(|t| *t.borrow_mut() = deps::TestDeps::default());
 
     let log = Log::default();
@@ -334,10 +334,6 @@ fn md(file: &FileDataRef, key: &str) -> String {
     file.metadata.borrow().get(key).to_owned()
 }
 
-fn popups() -> Vec<String> {
-    POPUPS.with(|p| std::mem::take(&mut *p.borrow_mut()))
-}
-
 /// `toggleGameInCollection` and the deferred toggle, at `ticks`.
 fn toggle_at(file: &FileDataRef, ticks: u32) -> bool {
     set_test_ticks(Some(ticks));
@@ -348,9 +344,14 @@ fn toggle_at(file: &FileDataRef, ticks: u32) -> bool {
 
 /// The toasts queued since the last call.
 fn toasts() -> Vec<String> {
+    timed_toasts().into_iter().map(|(m, _)| m).collect()
+}
+
+/// The toasts queued since the last call, with their durations.
+fn timed_toasts() -> Vec<(String, i32)> {
     let mut out = Vec::new();
     while let Some(posted) = window::take_posted() {
-        out.extend(posted.messages.into_iter().map(|(m, _)| m));
+        out.extend(posted.messages);
     }
     out
 }
@@ -383,7 +384,7 @@ fn named_toggle_of_the_favorites_needs_one_press() {
     assert_eq!(toasts(), ["Removed 'A' from 'FAVORITES'"]);
     assert_eq!(get_editing_collection(), "mine");
     assert!(names(&custom("mine").system).is_empty());
-    assert!(popups().is_empty());
+    assert!(toasts().is_empty());
 
     // not a game, or an unknown collection: nothing
     assert!(!toggle_game_in_collection_named(
@@ -704,28 +705,37 @@ fn custom_collections_round_trip() {
     set_edit_mode("mine", false);
     assert!(is_editing());
     assert_eq!(get_editing_collection(), "mine");
+    // Batocera's notifications (toasts), with ES's texts and durations
     assert_eq!(
-        popups(),
-        ["Editing the 'MINE' Collection. Add/remove games with Y."]
+        timed_toasts(),
+        [(
+            "Editing the 'MINE' Collection. Add/remove games with Y.".to_owned(),
+            8000
+        )]
     );
+    assert!(window::with(|w| w.info_popup.is_none()));
 
     assert!(toggle_at(&game(&nes, "A.nes"), 10_000));
     assert_eq!(names(&mine.system), ["A", "B", "C"]);
-    assert_eq!(popups(), ["Added 'A' to 'MINE'"]);
+    assert_eq!(timed_toasts(), [("Added 'A' to 'MINE'".to_owned(), 4000)]);
     assert!(custom("mine").needs_save);
     let log = env.take_log();
     assert!(log.contains(&"vc: FileSorted collections".to_owned()));
 
     assert!(toggle_at(&game(&nes, "B.nes"), 20_000));
     assert_eq!(names(&mine.system), ["A", "C"]);
-    assert_eq!(popups(), ["Removed 'B' from 'MINE'"]);
+    assert_eq!(toasts(), ["Removed 'B' from 'MINE'"]);
     let log = env.take_log();
     assert!(log.contains(&"view collections: remove B".to_owned()));
 
     exit_edit_mode(false);
     assert!(!is_editing());
     assert_eq!(get_editing_collection(), "Favorites");
-    assert_eq!(popups(), ["Finished editing the 'MINE' Collection."]);
+    assert_eq!(
+        timed_toasts(),
+        [("Finished editing the 'MINE' Collection.".to_owned(), 4000)]
+    );
+    assert!(window::with(|w| w.info_popup.is_none()));
     assert_eq!(
         fs::read_to_string(get_custom_collection_config_path("mine")).unwrap(),
         format!("{nes_dir}/A.nes\n{snes_dir}/C.nes\n")
@@ -745,12 +755,12 @@ fn custom_collections_round_trip() {
     // not a custom collection
     assert!(!save_custom_collection(&snes));
 
-    // quiet edit mode: no popup; a non-existing collection is refused
+    // quiet edit mode: no toast; a non-existing collection is refused
     set_edit_mode("nope", false);
     assert!(!is_editing());
     set_edit_mode("mine", true);
     exit_edit_mode(true);
-    assert!(popups().is_empty());
+    assert!(toasts().is_empty());
 }
 
 #[test]
@@ -858,7 +868,7 @@ fn custom_collection_with_a_theme_folder_or_unbundled_gets_its_own_system() {
     load_enabled_list_from_settings();
     update_systems_list();
     assert!(!is_editing());
-    assert_eq!(popups(), ["Finished editing the 'MINE' Collection."]);
+    assert_eq!(toasts(), ["Finished editing the 'MINE' Collection."]);
 }
 
 #[test]
@@ -875,7 +885,7 @@ fn favorites_double_press_timing() {
     set_md(&a, "favorite", "true");
     nes.get_index().borrow_mut().add_to_index(&a);
     refresh_collection_systems(&a);
-    popups();
+    toasts();
 
     // first press: only a warning
     let favorite_keys = || {
@@ -886,19 +896,22 @@ fn favorites_double_press_timing() {
     };
     assert!(toggle_at(&a, 100_000));
     assert_eq!(md(&a, "favorite"), "true");
-    assert_eq!(popups(), ["Press again to remove from 'FAVORITES'"]);
+    assert_eq!(
+        timed_toasts(),
+        [("Press again to remove from 'FAVORITES'".to_owned(), 1500)]
+    );
     // ES bug fixed: the game stays in its system's filter index
     assert_eq!(favorite_keys().values().sum::<i32>(), 2);
     // second press within 1.5 s: removed
     assert!(toggle_at(&a, 100_500));
     assert_eq!(md(&a, "favorite"), "false");
     assert!(names(&favorites).is_empty());
-    assert_eq!(popups(), ["Removed 'A' from 'FAVORITES'"]);
+    assert_eq!(toasts(), ["Removed 'A' from 'FAVORITES'"]);
     // adding needs one press
     assert!(toggle_at(&a, 101_000));
     assert_eq!(md(&a, "favorite"), "true");
     assert_eq!(names(&favorites), ["A"]);
-    assert_eq!(popups(), ["Added 'A' to 'FAVORITES'"]);
+    assert_eq!(toasts(), ["Added 'A' to 'FAVORITES'"]);
     // the window counts from the first press, not the last one
     assert!(toggle_at(&a, 101_400));
     assert_eq!(md(&a, "favorite"), "false");
@@ -907,7 +920,7 @@ fn favorites_double_press_timing() {
     assert!(toggle_at(&b, 110_000));
     assert_eq!(md(&b, "favorite"), "true");
     assert_eq!(
-        popups(),
+        toasts(),
         [
             "Removed 'A' from 'FAVORITES'",
             "Press again to remove from 'FAVORITES'"
@@ -924,7 +937,7 @@ fn favorites_double_press_timing() {
 
     // only games are toggled
     assert!(!toggle_at(nes.get_root_folder(), 300_000));
-    assert!(popups().iter().all(|p| !p.contains("nes")));
+    assert!(toasts().iter().all(|p| !p.contains("nes")));
 }
 
 #[test]
@@ -939,7 +952,7 @@ fn toggling_from_a_collection_entry_edits_the_source() {
     assert_eq!(md(&game(&nes, "Mario (USA).nes"), "favorite"), "true");
     assert_eq!(names(&auto("favorites").system), ["Mario [NES]"]);
     // the popup removes the parenthesis and brackets of the name
-    assert_eq!(popups(), ["Added 'Mario' to 'FAVORITES'"]);
+    assert_eq!(toasts(), ["Added 'Mario' to 'FAVORITES'"]);
 }
 
 #[test]

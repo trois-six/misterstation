@@ -44,7 +44,6 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::{Rc, Weak};
 
-use super::gui_info_popup::GuiInfoPopup;
 use super::gui_random_collection_options::GuiRandomCollectionOptions;
 use super::gui_settings::{GuiSettings, delete_gui, delete_guis_above_view_controller};
 use crate::app::collection_system_manager::{
@@ -845,18 +844,17 @@ fn create_filter_collection(state: &State, in_name: &str, edit_filters: bool) {
     }
 }
 
-/// The popup of a collection that could not be written.
+/// The message of a collection that could not be written: ES's popup,
+/// shown as Batocera's notification (a toast) for ES's 8 seconds, like the
+/// collection edit messages (owner's decision).
 fn failed_popup(name: &str) {
-    let s = GuiInfoPopup::new(
-        &format!(
-            "Failed creating '{}' Collection. See log for details.",
-            string_util::to_upper(name)
+    window::display_notification_message(
+        &locale::fmt(
+            tr("Failed creating '{}' Collection. See log for details."),
+            &[&string_util::to_upper(name)],
         ),
         8000,
-        500,
-        500,
     );
-    window::set_info_popup(Some(Rc::new(RefCell::new(s))));
 }
 
 /// `openRandomCollectionSettings`.

@@ -40,7 +40,6 @@ use super::file_data::{
     FileChangeType, FileData, FileDataRef, FileType, get_sort_type_from_string,
 };
 use super::file_filter_index::CollectionFilter;
-use super::guis::gui_info_popup::GuiInfoPopup;
 use super::meta_data::atoi;
 use super::platform_id::PlatformId;
 use super::system_data::{
@@ -48,6 +47,7 @@ use super::system_data::{
 };
 use crate::app::components::text_list_component::REFRESH_LIST_CURSOR_POS;
 use crate::core::components::video_component::get_ticks;
+use crate::core::locale::{self, tr};
 use crate::core::settings;
 use crate::core::theme_data::ThemeData;
 use crate::core::utils::pugixml::XmlDocument;
@@ -602,19 +602,13 @@ pub(crate) mod deps {
     }
 }
 
-#[cfg(test)]
-thread_local! {
-    /// The messages of the info popups shown, for the tests.
-    static POPUPS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
-}
-
-/// `mWindow->setInfoPopup(new GuiInfoPopup(mWindow, message, duration,
-/// fadein, fadeout))`.
-fn set_info_popup(message: &str, duration: i32, fadein: i32, fadeout: i32) {
-    #[cfg(test)]
-    POPUPS.with(|p| p.borrow_mut().push(message.to_owned()));
-    let s = GuiInfoPopup::new(message, duration, fadein, fadeout);
-    window::set_info_popup(Some(Rc::new(RefCell::new(s))));
+/// ES's `mWindow->setInfoPopup(new GuiInfoPopup(mWindow, message,
+/// duration, fadein, fadeout))`, shown as Batocera's notification
+/// (`displayNotificationMessage(message, duration)`: a toast, stacked
+/// with the others) for the same `duration` (owner's decision: Batocera's
+/// notifications instead of ES's popup for the collection edit messages).
+fn notify(message: &str, duration: i32) {
+    window::display_notification_message(message, duration);
 }
 
 /* Handling the getting, initialization, deinitialization, saving and deletion of
@@ -1427,14 +1421,13 @@ pub fn set_edit_mode(collection_name: &str, quiet: bool) {
     with(|s| s.editing_collection_system_data = Some(collection_name.to_owned()));
 
     if !quiet {
-        set_info_popup(
-            &format!(
-                "Editing the '{}' Collection. Add/remove games with Y.",
-                string_util::to_upper(collection_name)
+        // (Batocera has no edit mode: ES's message and duration)
+        notify(
+            &locale::fmt(
+                tr("Editing the '{}' Collection. Add/remove games with Y."),
+                &[&string_util::to_upper(collection_name)],
             ),
             8000,
-            500,
-            500,
         );
     }
 }
@@ -1443,14 +1436,12 @@ pub fn set_edit_mode(collection_name: &str, quiet: bool) {
 pub fn exit_edit_mode(quiet: bool) {
     if !quiet {
         let editing = with(|s| s.editing_collection.clone());
-        set_info_popup(
-            &format!(
-                "Finished editing the '{}' Collection.",
-                string_util::to_upper(&editing)
+        notify(
+            &locale::fmt(
+                tr("Finished editing the '{}' Collection."),
+                &[&string_util::to_upper(&editing)],
             ),
             4000,
-            500,
-            500,
         );
     }
     let system = with(|s| {
@@ -1610,21 +1601,7 @@ fn toggle_game_in_collection_now(file: &FileDataRef) {
 
         refresh_collection_systems(&source);
     }
-    let message = if adding {
-        format!(
-            "Added '{}' to '{}'",
-            string_util::remove_parenthesis(&name),
-            string_util::to_upper(&sys_name)
-        )
-    } else {
-        format!(
-            "Removed '{}' from '{}'",
-            string_util::remove_parenthesis(&name),
-            string_util::to_upper(&sys_name)
-        )
-    };
-
-    set_info_popup(&message, 4000, 500, 500);
+    notify(&added_or_removed_message(adding, &name, &sys_name), 4000);
 }
 
 /// Batocera's `toggleGameInCollection(file, collectionName)`: adds `file`
@@ -1729,16 +1706,27 @@ fn toggle_game_in_collection_named_now(file: &FileDataRef, name: &str, favorites
         save_custom_collection(&sys_data);
     }
 
-    let game = string_util::remove_parenthesis(&file.get_name());
-    let collection = string_util::to_upper(name);
-    window::display_notification_message(
-        &if adding {
-            format!("Added '{game}' to '{collection}'")
-        } else {
-            format!("Removed '{game}' from '{collection}'")
-        },
+    notify(
+        &added_or_removed_message(adding, &file.get_name(), name),
         4000,
     );
+}
+
+/// Batocera's `_("Added '%s' to '%s'")` / `_("Removed '%s' from '%s'")`
+/// (ES's English): the game's name without its parentheses, the
+/// collection's name upper-cased.
+fn added_or_removed_message(adding: bool, game: &str, collection: &str) -> String {
+    locale::fmt(
+        if adding {
+            tr("Added '{}' to '{}'")
+        } else {
+            tr("Removed '{}' from '{}'")
+        },
+        &[
+            &string_util::remove_parenthesis(game),
+            &string_util::to_upper(collection),
+        ],
+    )
 }
 
 /// `getSystemToView(SystemData* sys)`: the bundle system for a custom
@@ -3162,14 +3150,12 @@ fn has_cheevos(game: &FileDataRef) -> bool {
 fn need_double_press(presscount: i32) -> bool {
     if settings::get_bool("DoublePressRemovesFromFavs") && presscount < 2 {
         let editing = with(|s| s.editing_collection.clone());
-        set_info_popup(
-            &format!(
-                "Press again to remove from '{}'",
-                string_util::to_upper(&editing)
+        notify(
+            &locale::fmt(
+                tr("Press again to remove from '{}'"),
+                &[&string_util::to_upper(&editing)],
             ),
             DOUBLE_PRESS_DETECTION_DURATION as i32,
-            100,
-            200,
         );
         return true;
     }

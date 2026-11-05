@@ -4,7 +4,7 @@ title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -140,6 +140,32 @@ alpha rises linearly over `fadein`, stays at 255, then falls over
 `GuiComponent` and `window::InfoPopup`; one C++ override serves both
 `render`s, so both trait methods share the same code. `message()` exposes
 `mMessage`.
+
+### Collection messages as Batocera's notifications
+
+Owner's decision[^decisions]: the collection edit messages use
+Batocera's notifications (stacked toasts,
+`window::display_notification_message`) instead of ES's single info
+popup. Batocera shows no `GuiInfoPopup` at all: its add / remove message
+is a toast of 4 s[^batocera-csm], and it has no edit mode. Every ES popup
+of the collections is a toast now, with ES's English text as the
+translation key (`tr`, placeholders `{}`) and ES's duration:
+
+| Message | When | Duration | Batocera |
+|---|---|---|---|
+| `Editing the '<NAME>' Collection. Add/remove games with Y.` | entering edit mode (`set_edit_mode`, not quiet) | 8 s | no edit mode; untranslated in its catalogs |
+| `Finished editing the '<NAME>' Collection.` | leaving it (`exit_edit_mode`, not quiet; also when the edited collection is disabled) | 4 s | same |
+| `Added '<game>' to '<NAME>'` / `Removed '<game>' from '<NAME>'` | ES's Y toggle and Batocera's named toggle (game menu, long X) | 4 s | same text and duration, translated |
+| `Press again to remove from '<NAME>'` | first Y on a favorite with `DoublePressRemovesFromFavs` | 1.5 s (`DOUBLE_PRESS_DETECTION_DURATION`) | no double press |
+| `Failed creating '<NAME>' Collection. See log for details.` | a new collection file could not be written (collection settings) | 8 s | no message |
+
+ES's fade-in / fade-out times (500 ms, 100 / 200 ms for the double
+press) give way to the toasts' own animation. A new message no longer
+replaces the previous one: toasts stack, like Batocera's add / remove
+messages. Cost: one queued message per action, one small toast texture
+while it shows; nothing when no collection is edited. `GuiInfoPopup`'s
+single-popup path (`window::set_info_popup`) stays for any other caller;
+the collections no longer use it.
 
 ## ES bugs fixed
 
@@ -456,6 +482,7 @@ in fakes) to:
 | `populateCustomCollection` copies the all-games map; `addRandomGames` copies the exclusion map | short borrows of the maps | same lookups, no copy |
 | `CollectionFileData` deleted on a random clash: `delete newGame` | `FileData::destroy()` (removes it from the index again) | same bookkeeping |
 | `toggleGameInCollection` runs inline | deferred to the end of the current event | re-entrancy (see above) |
+| `setInfoPopup(new GuiInfoPopup(...))` for the edit mode, add / remove, double press and creation failure messages | Batocera's notifications (toasts), same texts and durations, translated | owner's decision (see "Collection messages as Batocera's notifications") |
 
 ## Verification
 
@@ -466,7 +493,7 @@ systems excluded, favorites keeping kodi, last played descending),
 async loading, last played trimming to 50 on load and after a launch,
 favorites following metadata changes and removals through the view,
 custom collection files (loading with missing games, CRLF line endings,
-non-collection files ignored, bundling, edit mode popups, toggles,
+non-collection files ignored, bundling, edit mode toasts (texts and durations), toggles,
 saving), the filter indexes of a custom collection and of the bundle
 across removals and collection changes, theme
 folders and `UseCustomCollectionsSystem` deciding between the bundle and
