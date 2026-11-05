@@ -214,8 +214,23 @@ subsets or system files are substituted). At the end of `loadFile`
   are compared by content and identical ones share one `Rc`; they never
   leave the theme's thread (the threaded loading's workers each load
   their own systems), so they are not shared across systems;
-* the spare capacity of the element lists and of the `batocera`
-  extension's lists is dropped.
+* the views' element lists drop their spare capacity; the `batocera`
+  extension's lists (storyboards, bindings, children, free-form
+  properties, a storyboard's animations) are built without spare capacity
+  (`model::push_exact`: they hold a few entries each).
+
+The tables hash with FxHash (rustc's multiply-and-rotate hash), not
+SipHash: a first version with SipHash cost 6.5 M instructions per
+Batocera system, mostly hashing.
+
+Cost (callgrind, start-up of the harness's large home, 30 systems and 5
+collection loads): Batocera's carbon, theme loading 1,731 M -> 1,837 M
+instructions (about 3 M per system, a third of it freeing the duplicate
+storyboards: about 5 ms per system, 0.18 s in all on the DE10-Nano);
+RetroPie carbon, 56.8 M -> 61.3 M (0.15 M per system, 8 ms in all). The
+harness's peak heap with Batocera's carbon (`large-startup-batocera`) went from 101.7 MB to 75.7 MB
+and the peak RSS from 128.9 MB to 113.0 MB; with RetroPie carbon (`large-startup`) from
+52.2 MB to 50.8 MB (RSS 82.2 MB to 81.0 MB).
 
 Every element answers exactly what its own copy answered (`getElement`,
 properties, variables and substitutions are per system: only what is
@@ -225,7 +240,7 @@ counting allocator around `ThemeData::load_file`):
 
 | Theme | Before | After | Per system |
 |---|---|---|---|
-| Batocera's carbon (`batocera` dialect, 427 elements, 764 storyboards per system) | 23.8 MB | 5.7 MB | 744 KB -> 177 KB |
+| Batocera's carbon (`batocera` dialect, 427 elements, 764 storyboards per system) | 23.8 MB | 5.7 MB | 744 KB -> 178 KB |
 | RetroPie carbon (`retropie` dialect) | 1.77 MB | 0.61 MB | 55 KB -> 19 KB |
 
 With Batocera's carbon, 416 of a system's 427 elements share their

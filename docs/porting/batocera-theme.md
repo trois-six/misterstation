@@ -215,7 +215,7 @@ copy of that theme took 744 KB of heap (properties: about 1 KB per
 element, ES's six-slot `Property`; storyboards: 764 per system, 370 KB);
 with the specification's hash-consing (identical property lists shared
 across the systems of a loading pass, identical storyboards and bindings
-shared within a theme) a system adds 177 KB: 23.8 MB -> 5.7 MB for 32
+shared within a theme) a system adds 178 KB: 23.8 MB -> 5.7 MB for 32
 systems (see [ThemeData's performance notes](/porting/core-theme.md)).
 
 ## Batocera bugs fixed
