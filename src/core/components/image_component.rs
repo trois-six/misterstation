@@ -46,6 +46,10 @@ fn convert_color(color: u32) -> u32 {
     color
 }
 
+/// `OptimizeVRAM`: the draw bound of a hidden image (drawn in 1 pixel at
+/// most: it doesn't constrain the texture's reduction).
+const NOT_DRAWN: Vec2 = Vec2::new(1.0, 1.0);
+
 /// `class ImageComponent`.
 pub struct ImageComponent {
     base: GuiComponentBase,
@@ -323,26 +327,27 @@ impl ImageComponent {
         // mSize.y() should already be rounded
         texture.rasterize_at(size.x as usize, size.y as usize);
 
-        // OptimizeVRAM: the size can exceed the target by rounding (an
-        // axis without target is bounded by the owner's hint only)
-        let fit = |b: f32, t: f32, s: f32| if t > 0.0 { max(b, s + 1.0) } else { b };
-        let target = self.target_size;
-        let bound = self
-            .draw_bound(tiled)
-            .map(|b| Vec2::new(fit(b.x, target.x, size.x), fit(b.y, target.y, size.y)));
+        let bound = self.draw_bound(tiled, Some(size));
         self.request_vram_bound(&texture, bound);
 
         self.on_size_changed();
     }
 
     /// `OptimizeVRAM`: the largest box (screen pixels, vertex rounding
-    /// included) this image is drawn in, known before its texture loads;
-    /// `None` when unknown (natural size, or `setMinSize`, which crops) or
-    /// when the image must stay whole (tiled; Batocera effects, baked from
-    /// the texels).
-    fn draw_bound(&self, tiled: bool) -> Option<Vec2> {
+    /// included) this image is drawn in, known before its texture loads
+    /// (`size`: the size once known, which can exceed the target by
+    /// rounding); `None` when unknown (natural size, or `setMinSize`, which
+    /// crops) or when the image must stay whole (tiled; Batocera effects,
+    /// baked from the texels). A hidden image (such as the grid view's
+    /// `md_image`, sharing the selected tile's texture) asks for nothing
+    /// until it is drawn: [`Self::check_vram_bound`] tells its drawn size
+    /// then.
+    fn draw_bound(&self, tiled: bool, size: Option<Vec2>) -> Option<Vec2> {
         if tiled || self.target_is_min || self.bakes() {
             return None;
+        }
+        if !self.base.visible {
+            return Some(NOT_DRAWN);
         }
         // the owner's hint covers an image not sized yet (a grid tile sets
         // the image before its size); an axis left at 0 follows the aspect
@@ -356,7 +361,16 @@ impl ImageComponent {
             }
         };
         let (t, hint) = (self.target_size, self.draw_hint);
-        let bound = Vec2::new(side(t.x, hint.x), side(t.y, hint.y));
+        let mut bound = Vec2::new(side(t.x, hint.x), side(t.y, hint.y));
+        if let Some(size) = size {
+            // an axis without target is bounded by the owner's hint only
+            if t.x > 0.0 {
+                bound.x = max(bound.x, size.x + 1.0);
+            }
+            if t.y > 0.0 {
+                bound.y = max(bound.y, size.y + 1.0);
+            }
+        }
         // natural size (drawn at the texture's size)
         (bound.x < f32::INFINITY || bound.y < f32::INFINITY).then_some(bound)
     }
@@ -440,7 +454,7 @@ impl ImageComponent {
     /// accordingly).
     pub fn set_image(&mut self, path: &str, tile: bool) {
         self.async_pending = false;
-        let bound = self.draw_bound(tile);
+        let bound = self.draw_bound(tile, None);
 
         // Skip fileExists() — it calls stat64 which blocks on NAS paths.
         // TextureData::load() handles missing files gracefully (returns empty texture).
@@ -506,7 +520,7 @@ impl ImageComponent {
 
         self.async_pending = false;
         self.texture_path = path.to_owned();
-        let bound = self.draw_bound(tile);
+        let bound = self.draw_bound(tile, None);
 
         // Skip the fileExists() check used by setImage() — it calls stat64 which blocks
         // on NAS. Instead, just hand the path to TextureResource and let the background
@@ -2030,5 +2044,37 @@ mod tests {
         assert_eq!(fx.get_texture().unwrap().reduction(), 2);
         fx.set_saturation(0.5);
         assert_eq!(fx.get_texture().unwrap().reduction(), 0);
+    }
+
+    #[test]
+    fn optimize_vram_hidden_images_wait_for_their_first_draw() {
+        let _lock = test_util::settings_lock();
+        let _settings = VramSettings::software();
+        let rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        let on = detailed_png(dir.path(), "on.png", 640, 480);
+        let off = detailed_png(dir.path(), "off.png", 640, 480);
+        settings::set_bool("OptimizeVRAM", true);
+        let tile = sized(&on, Vec2::new(100.0, 100.0), false);
+        let tex = tile.get_texture().unwrap();
+        assert_eq!(tex.reduction(), 2);
+        // a hidden, larger image of the same file (the grid view's
+        // md_image): no reload while it is not drawn
+        let mut hidden = ImageComponent::new();
+        hidden.set_visible(false);
+        hidden.set_origin(0.5, 0.5);
+        hidden.set_position(640.3, 360.6, 0.0);
+        hidden.set_max_size(400.0, 400.0);
+        hidden.set_image(&on, false);
+        assert!(Rc::ptr_eq(&hidden.get_texture().unwrap(), &tex));
+        assert_eq!(tex.reduction(), 2);
+        // shown: reloaded whole before its first draw
+        hidden.set_visible(true);
+        settings::set_bool("OptimizeVRAM", false);
+        let mut whole = sized(&off, Vec2::new(400.0, 400.0), false);
+        settings::set_bool("OptimizeVRAM", true);
+        let id = Transform::IDENTITY;
+        assert!(rasterize(&rec, &mut hidden, &id) == rasterize(&rec, &mut whole, &id));
+        assert_eq!(tex.reduction(), 0);
     }
 }
