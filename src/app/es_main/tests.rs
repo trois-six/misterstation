@@ -1498,3 +1498,32 @@ fn no_song_or_no_background_music_opens_no_device() {
     assert!(!audio_manager::is_song_playing());
     assert_eq!(MusicHome::opens(), opens);
 }
+
+/// A `SIGTERM` (the handler, called directly) is taken once, and its
+/// wake-up, which ends the backends' wait for events, is drained with it.
+#[cfg(target_os = "linux")]
+#[test]
+fn term_signal_is_a_quit_request_that_wakes_the_wait() {
+    let _lock = crate::core::test_lock::lock();
+    power_saver::enable_refresh_events();
+    let fd = power_saver::refresh_fd().unwrap();
+    let readable = || {
+        let mut p = libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        // SAFETY: one valid pollfd, no wait.
+        unsafe { libc::poll(&mut p, 1, 0) == 1 }
+    };
+    // a refresh event left by another test
+    while power_saver::take_refresh_event() {}
+    assert!(!take_term_request());
+    assert!(!readable());
+
+    on_term_signal(libc::SIGTERM);
+    assert!(readable(), "the wait for events ends");
+    assert!(EsLoop::quit_requested());
+    assert!(!readable(), "the wake-up is drained");
+    assert!(!take_term_request());
+}

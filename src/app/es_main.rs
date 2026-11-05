@@ -825,16 +825,56 @@ impl LaunchPlatform for SharedPlatform {
     }
 }
 
-/// `SIGTERM` on a MiSTer (`misterstation.sh --stop`): quit cleanly so the
-/// screen goes back to Main's menu.
+/// A `SIGTERM` came: the main loop quits like on `SDL_QUIT`.
+///
+/// ES gets `SIGTERM` as an `SDL_QUIT` event from SDL (its signal handlers,
+/// installed with the event subsystem), and shuts down cleanly (gamelists
+/// and settings saved, `es_log.txt` closed). The SDL backend still gets it
+/// that way; the native backends (framebuffer, desktop window) have no SDL
+/// to do it, so [`create_platform_state`] installs this handler for them,
+/// at the point ES initializes SDL: on a MiSTer, `misterstation.sh --stop`
+/// then also gives the screen back to Main's menu, and the measurement
+/// harness stops the program the same way.
+///
+/// The handler also ends the main loop's wait for events, whichever thread
+/// it runs on, through the power saver's refresh descriptor (the one the
+/// native backends wait on with their devices). The backends report an
+/// event while the descriptor is readable, so [`EsLoop::poll_event`] takes
+/// the request (which drains it) before the input.
 static TERM_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn on_term_signal(_: libc::c_int) {
+    // async-signal-safe: an atomic load, write(2), an atomic store; the
+    // wake-up first, so that whoever sees the flag drains it
+    #[cfg(target_os = "linux")]
+    if let Some(fd) = power_saver::refresh_fd() {
+        let one: u64 = 1;
+        // SAFETY: writes the 8 bytes of a valid u64 to an eventfd.
+        let _ = unsafe { libc::write(fd, (&raw const one).cast(), 8) };
+    }
     TERM_REQUESTED.store(true, Ordering::SeqCst);
 }
 
-/// Installs the `SIGTERM` handler (without `SA_RESTART`).
+/// Takes the `SIGTERM` request, if one came, and drains the wake-up the
+/// handler wrote (a refresh event pushed meanwhile is still taken by
+/// `power_saver::take_refresh_event`, which its flag drives).
+fn take_term_request() -> bool {
+    if !TERM_REQUESTED.swap(false, Ordering::SeqCst) {
+        return false;
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(fd) = power_saver::refresh_fd() {
+        let mut value: u64 = 0;
+        // SAFETY: reads 8 bytes into a valid u64 from a non-blocking eventfd.
+        let _ = unsafe { libc::read(fd, (&raw mut value).cast(), 8) };
+    }
+    true
+}
+
+/// Installs the `SIGTERM` handler (without `SA_RESTART`), with the wake-up
+/// descriptor it writes to (one file descriptor, no thread).
 fn install_term_signal_handler() {
+    power_saver::enable_refresh_events();
     // SAFETY: zeroed sigaction is valid; the handler only stores an atomic.
     unsafe {
         let mut sa: libc::sigaction = std::mem::zeroed();
@@ -858,6 +898,10 @@ fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
         });
     }
     let config = video_config_from_settings(on_mister, cmd.video_driver_given)?;
+    // SIGTERM is a quit event, as with SDL (which handles it itself)
+    if config.driver != VideoDriver::Sdl {
+        install_term_signal_handler();
+    }
     let mut screen: Option<Box<dyn ScreenOwner>> = None;
     if on_mister && config.driver == VideoDriver::Fbdev {
         let fb_config = mister::framebuffer::FbConfig {
@@ -870,7 +914,6 @@ fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
                 if let Err(e) = mister::framebuffer::install_reclaim_signal_handler() {
                     log::error!("MiSTer: {e}");
                 }
-                install_term_signal_handler();
                 screen = Some(Box::new(owner));
             }
             Err(e) => log::warn!("MiSTer: drawing without owning the screen: {e}"),
@@ -1235,9 +1278,9 @@ impl EsLoop {
             .filter(|p| p.borrow().has_screen_owner())
     }
 
-    /// The pushed `SDL_QUIT` of `quitES`, or a MiSTer `SIGTERM`.
+    /// The pushed `SDL_QUIT` of `quitES`, or a `SIGTERM`.
     fn quit_requested() -> bool {
-        platform::take_pushed_quit_event() || TERM_REQUESTED.swap(false, Ordering::SeqCst)
+        platform::take_pushed_quit_event() || take_term_request()
     }
 
     /// Polls the screen owner when due; a change is kept for
@@ -1323,7 +1366,7 @@ impl EsLoop {
                 log::info!("MiSTer: screen hidden");
                 loop {
                     std::thread::sleep(Duration::from_millis(SCREEN_WAIT_SLICE_MS as u64));
-                    if TERM_REQUESTED.swap(false, Ordering::SeqCst) {
+                    if take_term_request() {
                         return PlatformStep::Quit;
                     }
                     if mister::framebuffer::take_reclaim_request() {
@@ -1362,6 +1405,11 @@ impl MainLoopHooks for EsLoop {
     fn poll_event(&mut self) -> Option<Event> {
         if let Some(event) = self.held.take() {
             return Some(event);
+        }
+        // a SIGTERM first: until it is taken, its wake-up makes the
+        // backends report an event on every poll
+        if take_term_request() {
+            return Some(Event::Quit);
         }
         input_manager::poll_event().or_else(|| Self::quit_requested().then_some(Event::Quit))
     }
@@ -1453,7 +1501,7 @@ impl MainLoopHooks for EsLoop {
         let Some(platform) = self.screen_platform() else {
             return PlatformStep::Continue;
         };
-        if TERM_REQUESTED.swap(false, Ordering::SeqCst) {
+        if take_term_request() {
             return PlatformStep::Quit;
         }
         if std::mem::take(&mut self.reclaim) || mister::framebuffer::take_reclaim_request() {
@@ -1560,7 +1608,7 @@ impl BootVideoHooks for BootVideo {
     }
 
     fn quit_requested(&mut self) -> bool {
-        let mut quit = TERM_REQUESTED.swap(false, Ordering::SeqCst);
+        let mut quit = take_term_request();
         if let Some(events) = &mut self.events {
             while let Some(event) = events.poll_event() {
                 quit |= event == Event::Quit;
@@ -1669,13 +1717,9 @@ fn play_video(cmd: &CmdLine) {
 /// `main(argc, argv)`.
 pub fn main() -> i32 {
     // measurement harness only (scripts/profile-screens.sh)
+    // (it stops the program with SIGTERM: see `TERM_REQUESTED`)
     #[cfg(feature = "perf-stats")]
-    {
-        crate::core::perf_stats::init();
-        // the harness stops the program with SIGTERM and needs the clean
-        // shutdown ES gets from SDL (SDL_QUIT) whatever the platform
-        install_term_signal_handler();
-    }
+    crate::core::perf_stats::init();
     let argv: Vec<String> = std::env::args_os()
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
