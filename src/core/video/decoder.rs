@@ -28,6 +28,7 @@ use std::time::{Duration, Instant};
 use super::audio_out::{self, AudioRing};
 use super::ffmpeg_sys::{self, Decoded, Media, VideoInfo};
 use super::pacing::{FramePacer, PtsTracker};
+use crate::core::renderer::effects::PictureEffects;
 
 /// Converted pictures queued ahead of the display.
 pub const QUEUE_FRAMES: usize = 3;
@@ -84,6 +85,9 @@ struct State {
     /// Pending loop restart; `false` drops the audio.
     restart: Option<bool>,
     out_size: (u32, u32),
+    /// Batocera's `saturation` / `roundCorners`, applied to each picture
+    /// after its conversion (on this thread).
+    effects: Option<PictureEffects>,
     ready: VecDeque<Frame>,
     free: Vec<Vec<u8>>,
     pacer: FramePacer,
@@ -111,6 +115,7 @@ impl Session {
                 play: None,
                 restart: None,
                 out_size: (0, 0),
+                effects: None,
                 ready: VecDeque::with_capacity(QUEUE_FRAMES + 1),
                 free: Vec::with_capacity(QUEUE_FRAMES + 2),
                 pacer: FramePacer::new(),
@@ -167,6 +172,16 @@ impl Session {
     /// The size pictures are converted to.
     pub fn output_size(&self) -> (u32, u32) {
         lock(&self.state).out_size
+    }
+
+    /// Sets the effects applied to the pictures converted from now on.
+    pub fn set_effects(&self, effects: Option<PictureEffects>) {
+        lock(&self.state).effects = effects;
+    }
+
+    /// The effects applied to the pictures.
+    pub fn effects(&self) -> Option<PictureEffects> {
+        lock(&self.state).effects
     }
 
     /// Plays the file again from the start (loop); `keep_audio == false`
@@ -306,7 +321,7 @@ fn run(s: &Session, path: &str) {
 
     while !s.quit.load(Ordering::Relaxed) {
         // Commands, and room in the queue
-        let out_size = {
+        let (out_size, effects) = {
             let mut st = lock(&s.state);
             loop {
                 if s.quit.load(Ordering::Relaxed) {
@@ -330,7 +345,7 @@ fn run(s: &Session, path: &str) {
                 let waiting = matches!(st.phase, Phase::Ended | Phase::Error)
                     || st.ready.len() >= QUEUE_FRAMES;
                 if !waiting {
-                    break st.out_size;
+                    break (st.out_size, st.effects);
                 }
                 st = s
                     .cond
@@ -361,6 +376,11 @@ fn run(s: &Session, path: &str) {
                 // only grows: no allocation once the buffers exist
                 buf.resize(w as usize * h as usize * 4, 0);
                 let ok = media.convert(&mut buf, w, h);
+                if ok {
+                    if let Some(fx) = effects {
+                        fx.apply(&mut buf, w as usize, h as usize);
+                    }
+                }
                 let mut st = lock(&s.state);
                 if ok {
                     st.ready.push_back(Frame {

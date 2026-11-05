@@ -32,6 +32,7 @@ use crate::core::components::video_component::{
 use crate::core::gui_component::GuiComponent;
 use crate::core::math::{self, Transform, Vec2, Vec3};
 use crate::core::power_saver;
+use crate::core::renderer::effects::PictureEffects;
 use crate::core::renderer::{self, TextureRef, TextureType};
 use crate::core::resources::font::{Alignment, Font, TextCache};
 use crate::core::settings;
@@ -68,6 +69,9 @@ pub struct VideoFfmpegComponent {
     /// `OptimizeVideo` when the media was parsed: pictures converted at
     /// the drawn size (else at the video's own size).
     optimize: bool,
+    /// The picture effects given to the session (Batocera's `saturation`
+    /// and `roundCorners`), applied on the decoder thread.
+    effects: Option<PictureEffects>,
 }
 
 impl VideoFfmpegComponent {
@@ -85,6 +89,7 @@ impl VideoFfmpegComponent {
             overlay: SubtitleOverlay::default(),
             paused: false,
             optimize: true,
+            effects: None,
         }))
     }
 
@@ -276,9 +281,14 @@ impl VideoPlayer for VideoFfmpegComponent {
             if !self.paused {
                 // Follow the drawn size
                 let wanted = self.output_size(v);
+                let effects = v.picture_effects();
                 if let Some(media) = &self.media {
                     if media.output_size() != wanted {
                         media.set_output_size(wanted.0, wanted.1);
+                    }
+                    if effects != self.effects {
+                        media.set_effects(effects);
+                        self.effects = effects;
                     }
                 }
 
@@ -338,6 +348,7 @@ impl VideoPlayer for VideoFfmpegComponent {
                 // Open the media: start async parse — we will poll for
                 // completion in handleParsing()
                 self.media = Some(Session::open(&path));
+                self.effects = None;
                 self.media_parsing = true;
             }
         }

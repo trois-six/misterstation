@@ -43,6 +43,8 @@ use crate::core::math::{self, Vec2};
 use crate::core::power_saver;
 use crate::core::renderer::Vertex;
 #[cfg(feature = "vlc")]
+use crate::core::renderer::effects::PictureEffects;
+#[cfg(feature = "vlc")]
 use crate::core::renderer::{self, TextureRef, TextureType};
 use crate::core::settings;
 #[cfg(feature = "vlc")]
@@ -545,16 +547,21 @@ impl VideoVlcComponent {
         }
     }
 
-    /// Uploads the frame libVLC rendered last, if it changed.
-    fn upload_frame(&mut self) {
+    /// Uploads the frame libVLC rendered last, if it changed, with
+    /// Batocera's `saturation` / `roundCorners` applied to it.
+    fn upload_frame(&mut self, effects: Option<PictureEffects>) {
         let (Some(c), Some(texture)) = (self.context.as_deref(), &self.texture) else {
             return;
         };
         c.lock();
         let frames = c.frames.load(Ordering::Acquire);
         if frames != self.uploaded_frames {
-            // SAFETY: the mutex is held.
-            let surface = unsafe { &*c.surface.get() };
+            // SAFETY: the mutex is held; libVLC renders the next frame
+            // over the whole buffer.
+            let surface = unsafe { &mut *c.surface.get() };
+            if let Some(fx) = effects {
+                fx.apply(surface, c.width as usize, c.height as usize);
+            }
             renderer::update_texture(texture, 0, 0, c.width, c.height, surface);
             self.uploaded_frames = frames;
         }
@@ -740,7 +747,7 @@ impl VideoPlayer for VideoVlcComponent {
 
             // Build a texture for the video frame
             if !self.paused {
-                self.upload_frame();
+                self.upload_frame(v.picture_effects());
             }
             renderer::bind_texture(self.texture.as_ref());
 

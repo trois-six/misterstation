@@ -557,6 +557,66 @@ fn round_corners(img: &mut ArgbImage, display: Vec2, radius: f32) {
     }
 }
 
+// Video pictures ---------------------------------------------------------
+
+/// A video's `saturation` and `roundCorners` (`batocera` themes), applied
+/// to each picture where the player converts it: Batocera runs them in its
+/// fragment shader on every draw. No allocation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PictureEffects {
+    /// `saturation` (1: unchanged; above 1 over-saturates).
+    pub saturation: f32,
+    /// The corner radius over the drawn width and height (0: square).
+    pub corner: Vec2,
+}
+
+impl PictureEffects {
+    /// Applies the effects to a `w` x `h` RGBA picture: the saturation mix
+    /// of every pixel, then the alpha of the four corners multiplied by
+    /// the coverage of the rounded rectangle (as [`bake_image`]).
+    pub fn apply(&self, rgba: &mut [u8], w: usize, h: usize) {
+        let pixels = &mut rgba[..w * h * 4];
+        if self.saturation != 1.0 {
+            let s = (self.saturation.max(0.0) * 256.0) as i32;
+            for p in pixels.chunks_exact_mut(4) {
+                let c = saturate([i32::from(p[0]), i32::from(p[1]), i32::from(p[2])], s);
+                p[0] = c[0] as u8;
+                p[1] = c[1] as u8;
+                p[2] = c[2] as u8;
+            }
+        }
+        let rx = (self.corner.x * w as f32).min(w as f32 / 2.0);
+        let ry = (self.corner.y * h as f32).min(h as f32 / 2.0);
+        if rx <= 0.0 || ry <= 0.0 {
+            return;
+        }
+        let soft = rx.min(ry).max(1.0);
+        for y in 0..(ry.ceil() as usize).min(h) {
+            for x in 0..(rx.ceil() as usize).min(w) {
+                let dx = (rx - (x as f32 + 0.5)) / rx;
+                let dy = (ry - (y as f32 + 0.5)) / ry;
+                if dx <= 0.0 || dy <= 0.0 {
+                    continue;
+                }
+                let d = (dx * dx + dy * dy).sqrt();
+                let c = (((1.0 - d) * soft + 0.5).clamp(0.0, 1.0) * 256.0) as u32;
+                if c >= 256 {
+                    continue;
+                }
+                for (px, py) in [
+                    (x, y),
+                    (w - 1 - x, y),
+                    (x, h - 1 - y),
+                    (w - 1 - x, h - 1 - y),
+                ] {
+                    let a = &mut pixels[(py * w + px) * 4 + 3];
+                    *a = ((u32::from(*a) * c) >> 8) as u8;
+                }
+            }
+        }
+    }
+}
+
 /// Makes a renderer texture of a baked image (linear, like ES's textures).
 pub fn texture_of(img: ArgbImage) -> TextureRef {
     super::Texture::from_argb(img.width as u32, img.height as u32, img.pixels, true, false)
@@ -1096,5 +1156,35 @@ mod tests {
             FrozenScreenEffect::from_shader(":/shaders/crt.glsl", &[]),
             None
         );
+    }
+
+    #[test]
+    fn picture_effects_saturate_and_round_the_corners_in_place() {
+        // 8x8 opaque red-ish picture
+        let mut rgba: Vec<u8> = (0..64).flat_map(|_| [200u8, 100, 50, 255]).collect();
+        let fx = PictureEffects {
+            saturation: 0.0,
+            corner: Vec2::ZERO,
+        };
+        fx.apply(&mut rgba, 8, 8);
+        // gray: Batocera's weights
+        let gray = sat_luma(200, 100, 50) as u8;
+        assert!(rgba.chunks_exact(4).all(|p| p == [gray, gray, gray, 255]));
+
+        let fx = PictureEffects {
+            saturation: 1.0,
+            corner: Vec2::new(0.25, 0.25),
+        };
+        fx.apply(&mut rgba, 8, 8);
+        let alpha = |x: usize, y: usize| rgba[(y * 8 + x) * 4 + 3];
+        // the four corner pixels are cut, the middle and the edges' centers kept
+        for (x, y) in [(0, 0), (7, 0), (0, 7), (7, 7)] {
+            assert!(alpha(x, y) < 128, "{x} {y}: {}", alpha(x, y));
+        }
+        assert_eq!(alpha(4, 4), 255);
+        assert_eq!(alpha(4, 0), 255);
+        assert_eq!(alpha(0, 4), 255);
+        // the color is untouched
+        assert_eq!(&rgba[..3], &[gray, gray, gray]);
     }
 }

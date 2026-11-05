@@ -29,6 +29,7 @@ use crate::core::help_prompt::HelpPrompt;
 use crate::core::math::{Transform, Vec2};
 use crate::core::power_saver;
 use crate::core::renderer;
+use crate::core::renderer::effects::PictureEffects;
 use crate::core::settings;
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 use crate::core::utils::file_system_util;
@@ -270,6 +271,11 @@ pub struct VideoBase {
     pub(crate) effect: VideoEffect,
     /// `mColorShift` (`color` theme property).
     pub(crate) color_shift: u32,
+    /// `mSaturation` (`saturation`; 1: unchanged).
+    pub(crate) saturation: f32,
+    /// `mRoundCorners` (`roundCorners`: below 1, a fraction of the larger
+    /// side; else pixels).
+    pub(crate) round_corners: f32,
     /// `mVideoEnded`.
     on_video_ended: Option<VideoEndedCallback>,
 }
@@ -303,8 +309,46 @@ impl VideoBase {
             current_loop: 0,
             effect: VideoEffect::None,
             color_shift: 0xFFFFFFFF,
+            saturation: 1.0,
+            round_corners: 0.0,
             on_video_ended: None,
         }
+    }
+
+    /// The `saturation` and `roundCorners` the player applies to each
+    /// picture (`None` without them: every RetroPie theme).
+    pub fn picture_effects(&self) -> Option<PictureEffects> {
+        if self.saturation == 1.0 && self.round_corners <= 0.0 {
+            return None;
+        }
+        let size = self.base.size();
+        let radius = if self.round_corners < 1.0 {
+            size.x.max(size.y) * self.round_corners
+        } else {
+            self.round_corners
+        };
+        let corner = if radius > 0.0 && size.x > 0.0 && size.y > 0.0 {
+            Vec2::new(radius / size.x, radius / size.y)
+        } else {
+            Vec2::ZERO
+        };
+        Some(PictureEffects {
+            saturation: self.saturation,
+            corner,
+        })
+    }
+
+    /// `setRoundCorners`: the static image gets them too.
+    pub fn set_round_corners(&mut self, value: f32) {
+        self.round_corners = value;
+        if value > 0.0 || self.static_image.has_batocera_properties() {
+            self.static_image.set_round_corners(value);
+        }
+    }
+
+    /// `setSaturation` (the static image keeps its own).
+    pub fn set_saturation(&mut self, saturation: f32) {
+        self.saturation = saturation;
     }
 
     /// Batocera's `setOnVideoEnded`: `callback` runs each time the video
@@ -400,10 +444,21 @@ impl VideoBase {
 
     /// The Batocera properties of a `video` element (`VideoComponent` and
     /// `VideoVlcComponent::applyTheme`), for themes of the `batocera`
-    /// dialect only. `roundCorners`, `saturation`, `<shader>`, `minSize`
-    /// and `linearSmooth` are not rendered (see the porting notes).
+    /// dialect only. `roundCorners` and `saturation` are applied to the
+    /// pictures by the player (see [`VideoBase::picture_effects`]);
+    /// `<shader>`, `minSize` and `linearSmooth` are not rendered (see the
+    /// porting notes).
     fn apply_batocera_theme(&mut self, elem: &ThemeElement, properties: u32) {
         use theme_flags::*;
+
+        if elem.has("roundCorners") {
+            self.set_round_corners(elem.get_float("roundCorners"));
+        }
+        // Batocera's `Math::clamp(value, 0, 1)` keeps only the lower bound
+        // (over-saturation kept, as for images)
+        if properties & COLOR != 0 && elem.has("saturation") {
+            self.set_saturation(elem.get_float("saturation").max(0.0));
+        }
 
         // Batocera's default effect (`BUMP`, set by its constructor)
         self.effect = if elem.has("effect") {
@@ -1538,6 +1593,43 @@ pub(crate) mod tests {
         c.v.fade_in = 1.0;
         assert_eq!(at(&mut c), 140.0);
         assert_eq!(c.v.base.scale, 1.0, "the scale is restored");
+    }
+
+    #[test]
+    fn saturation_and_round_corners_go_to_the_pictures() {
+        let _env = TestEnv::new();
+        test_util::screen();
+        // RetroPie: nothing to apply
+        let (mut c, _) = fake();
+        let retropie = test_util::theme(
+            r#"<view name="video"><video name="v"><size>0.5 0.25</size></video></view>"#,
+        );
+        c.apply_theme(&retropie, "video", "v", theme_flags::ALL);
+        assert_eq!(c.video().picture_effects(), None);
+
+        let theme = test_util::theme_batocera(
+            r#"<view name="video">
+                 <video name="v"><size>0.25 0.25</size><roundCorners>0.1</roundCorners>
+                   <saturation>1.5</saturation></video>
+                 <video name="px"><roundCorners>16</roundCorners></video>
+               </view>"#,
+        );
+        let (mut c, _) = fake();
+        c.apply_theme(&theme, "video", "v", theme_flags::ALL);
+        c.v.base.set_size_raw(Vec2::new(320.0, 180.0));
+        let fx = c.video().picture_effects().unwrap();
+        // over-saturation kept; the radius: 10 % of the larger side
+        assert_eq!(fx.saturation, 1.5);
+        assert!((fx.corner.x - 0.1).abs() < 1e-6);
+        assert!((fx.corner.y - 32.0 / 180.0).abs() < 1e-6);
+        // the snapshot is rounded too
+        assert!(c.video().static_image().has_batocera_properties());
+
+        c.apply_theme(&theme, "video", "px", theme_flags::ALL);
+        c.v.saturation = 1.0;
+        c.v.base.set_size_raw(Vec2::new(320.0, 160.0));
+        let fx = c.video().picture_effects().unwrap();
+        assert_eq!(fx.corner, Vec2::new(16.0 / 320.0, 16.0 / 160.0));
     }
 
     #[test]
