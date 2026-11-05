@@ -81,7 +81,9 @@ pub const SETTING: &str = "MiSTerSystemMenus";
 
 /// Whether the system menus are shown: MiSTer mode and the
 /// [`SETTING`] on. The main menu calls this once when it is built (the
-/// only cost when the setting is off).
+/// only cost when the setting is off). The framebuffer driver is detected
+/// once per process ([`framebuffer::is_mister`]): one setting lookup per
+/// call after that.
 pub fn enabled() -> bool {
     settings::get_bool(SETTING) && framebuffer::is_mister()
 }
@@ -303,5 +305,14 @@ mod tests {
         let _lock = crate::core::test_lock::lock();
         settings::set_bool(SETTING, false);
         assert!(!enabled());
+        // MiSTer mode faked: the setting decides
+        framebuffer::set_test_is_mister(Some(true));
+        assert!(!enabled());
+        settings::set_bool(SETTING, true);
+        assert!(enabled());
+        framebuffer::set_test_is_mister(Some(false));
+        assert!(!enabled());
+        framebuffer::set_test_is_mister(None);
+        settings::set_bool(SETTING, false);
     }
 }

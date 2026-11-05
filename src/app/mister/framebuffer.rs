@@ -71,9 +71,30 @@ impl Environment {
     }
 }
 
-/// Shorthand for `Environment::detect().is_mister()`.
+/// Shorthand for `Environment::detect().is_mister()`, detected once per
+/// process: the driver is built into MiSTer's kernel, it cannot appear or
+/// go while MiSTerStation runs (one `stat` at the first call instead of
+/// one per call; the system menus ask about ten times per SYSTEM SETTINGS
+/// build).
 pub fn is_mister() -> bool {
-    Path::new(paths::FB_MODE).exists()
+    #[cfg(test)]
+    if let Some(fake) = TEST_IS_MISTER.with(std::cell::Cell::get) {
+        return fake;
+    }
+    static IS_MISTER: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *IS_MISTER.get_or_init(|| Path::new(paths::FB_MODE).exists())
+}
+
+#[cfg(test)]
+thread_local! {
+    static TEST_IS_MISTER: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tests: makes [`is_mister`] answer `fake` on this thread (`None`: the
+/// real detection again).
+#[cfg(test)]
+pub(crate) fn set_test_is_mister(fake: Option<bool>) {
+    TEST_IS_MISTER.with(|f| f.set(fake));
 }
 
 /// Mode of the `MiSTer_fb` driver
@@ -811,6 +832,16 @@ impl FbOwner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn is_mister_is_detected_once_and_can_be_faked() {
+        let real = is_mister();
+        assert_eq!(real, Path::new(paths::FB_MODE).exists());
+        set_test_is_mister(Some(!real));
+        assert_eq!(is_mister(), !real);
+        set_test_is_mister(None);
+        assert_eq!(is_mister(), real);
+    }
 
     #[test]
     fn mode_parsing() {
