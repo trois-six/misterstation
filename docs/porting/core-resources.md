@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -313,26 +313,12 @@ the same way).
 
 Looked at and left as is:
 
-* **`OptimizeVRAM` (Batocera report B6, #8).** Downscaling a bitmap at
-  load by `k` whole 2x box steps gives the software renderer's mip level
-  `k` as the new base, so a draw is pixel-identical only when the
-  renderer would have sampled level `k` or a smaller level anyway, that
-  is when its texel-per-pixel footprint is at least `2^k`
-  (`Texture::mip_for`). The harness grid view draws its 320x240 images
-  at about 168x126 (selected: 211x158): a footprint below 2, so no level
-  is skipped and nothing can be reduced without changing pixels; the 21
-  MB of textures there are the 14 tiles of each of the 5 grid views kept
-  alive by the view controller (4 quick system selections), as in ES.
-  Real scraped media (640-1000 px shown at 150-250 px) would gain 4-16x.
-  Doing it needs, outside this area: a "largest drawn size" hint from the
-  callers (`ImageComponent` and `GridTileComponent`, which must pass the
-  selected tile size since the zoom animation resizes the image every
-  frame), and in the renderer the mip level chosen from the original size
-  (an integer exponent rather than `floor(log2(footprint))` on the
-  reduced texture: float rounding near powers of two otherwise picks a
-  different level for a few footprints) plus the mip levels counted in
-  `Texture::mem_usage`. Not done: it would change pixels until both are
-  in place.
+* **`OptimizeVRAM` with the harness's 320x240 images.** They are drawn at
+  about 168x126 in the grid (selected: 211x158): a footprint below 2, so
+  nothing can be reduced without changing pixels; the 21 MB of textures
+  there are the 14 tiles of each of the 5 grid views kept alive by the
+  view controller, as in ES. With real-sized media it applies (next
+  section).
 * **Font atlases.** One 2048x512 alpha atlas (1 MiB) per font size, filled
   top-down: its zeroed pages are only committed when glyph rows reach them
   (musl's and glibc's `calloc` of a fresh mapping), so the resident cost
@@ -342,6 +328,108 @@ Looked at and left as is:
 * **Texture decoding off the main thread (Batocera report B13).** The
   RGBA -> `0xAARRGGBB` conversion at upload costs under 0.4 M
   instructions in the grid's busiest phase: not worth the change.
+
+## `OptimizeVRAM` (Batocera B6)
+
+Batocera's "OPTIMIZE IMAGES VRAM USE" (`OptimizeVRAM`, on by default)
+decodes a bitmap at the size it is drawn at, not at its own
+size[^batocera]. ES keeps every image whole: scraped media of 640-1000
+px shown at 150-250 px in a grid takes 4-16 times the memory it needs.
+Here it is done so that the software renderer draws the same pixels.
+
+* **Why it is exact.** The software renderer minifies from box-filtered
+  half-size mip levels (`renderer::Texture::mip_for`): a draw `f`
+  texels per screen pixel wide samples level `floor(log2(f))`, built by
+  repeated 2x2 averages (premultiplied alpha). A bitmap kept as level `k`
+  of that chain (`texture_data::reduce`, the same arithmetic on the RGBA
+  bytes, proven equal by a test) has the same later levels, so every draw
+  at least `2^k` times smaller samples the same texels. When both sides
+  are multiples of `2^k`, the renderer's footprint of the reduced texture
+  (computed from its own size) is exactly the whole one's divided by
+  `2^k` (a power of two scales a float exactly), and the level is taken
+  from the float's exponent rather than `log2().floor()`, so it picks
+  level `l - k` of its chain, the texels of level `l`. Other sizes are
+  kept whole: with a truncated side, the footprint differs near the level
+  thresholds (making them exact needs the renderer to compute the
+  footprint from the whole size: a `Texture` field and two lines of
+  `software.rs`, outside this change).
+* **Draw bounds.** `TextureResource::get_bounded` takes the largest box
+  the requester draws the image in; the texture data keeps the union of
+  all its requesters' boxes and reduces by the steps that box allows
+  (footprint at least `2^k` with a 1/1024 margin; 12 steps and sides
+  under 8192 at most, the renderer's chain). `ImageComponent` passes its
+  target box plus one pixel of vertex rounding (`setMaxSize`, `setResize`,
+  one axis set: that axis only); a natural-size image, `setMinSize`
+  (cropped) and tiled images, and Batocera images with baked effects
+  (saturation, round corners, shaders, baked from the texels) ask for the
+  whole image. `GridTileComponent` passes the larger of the default and
+  selected tile sizes minus their paddings, so the selection zoom, which
+  resizes the image every frame, never reloads it. A requester's bound
+  sizes a texture it creates; an existing texture is told at the
+  requester's next draw, so images that are never drawn (the grid view's
+  hidden `md_image` and `md_video` snapshot, the detailed view's hidden
+  thumbnail, all sharing the selected game's texture) don't make it
+  reload.
+* **Drawn larger later.** Before each draw, `ImageComponent` compares its
+  size under the current transform with its bound (a few float operations
+  per image; nothing when the image is whole). A transform scaling it
+  beyond (Batocera's `scale` and storyboards) widens the bound and a
+  rotated one (drawn as triangles, which sample the base level) asks for
+  the whole image: the pixels are reloaded at once, blocking, before the
+  draw. A larger request from another requester does the same. Bounds
+  only grow, so a texture is reloaded at most once per step it loses (two
+  for 640x480 media in a grid). Sizes, source sizes and layout never
+  change: only the stored texels shrink.
+* **Where.** The software renderer only, with the screen unrotated (a
+  90/270 degree `ScreenRotate` draws everything as triangles).
+  GL, GLES and Vulkan sample the base level (ES's `GL_LINEAR`, no
+  mipmaps), so a reduced texture would be drawn differently: images stay
+  whole there, whatever the setting (the menu switch only matters with
+  the software renderer). Carbon's own images are SVGs rasterized at their
+  drawn size or small tiled PNGs: nothing to reduce; PNG logos and 4K
+  backgrounds of other themes are reduced when drawn at half size or less.
+  Video snapshots and marquees are `ImageComponent`s sized by the theme:
+  reduced like game images.
+* **`MaxVRAM`.** A texture's memory is the bytes really held: the reduced
+  texels plus the mip levels the software renderer built (ES counts
+  `width * height * 4`; the levels, up to a third more, were not counted).
+  `Texture::mem_usage` counts them too, and `getQueueSize` and
+  `getTotalTextureSize` count the reduced size.
+* **Renderer fix on the way.** `mip_for` returned the deepest level built
+  so far instead of the wanted one, so an image drawn small once was then
+  drawn blurred at larger sizes (and a reduced texture, which never built
+  the finer levels, would have differed). It returns the wanted level
+  now; frames where no image was drawn smaller first are unchanged.
+* **Cost.** The reduction runs where the image is decoded (the loader
+  thread for asynchronous loads), from the decoded pixels: the levels it
+  computes are the ones the renderer built at draw time before, so the
+  work moves from drawing to loading, without divisions (the Cortex-A9
+  has no divide instruction; the renderer's `downsample` does three per
+  texel): opaque texels are averaged two channels at a time with a shift
+  (exact: `sum(c * 255) / 1020 = sum(c) / 4`), the others divide through
+  a table of reciprocals (4 KiB, exact for every sum, tested
+  exhaustively). A grown request costs one more decode. RAM: none (the
+  decoded image is freed right after).
+
+Measured with `scripts/profile-screens.sh --media-size 640x480` (labels
+`E8-before` on main, `E8-after`; x86-64 PC under load: counts are exact,
+times are not; DE10-Nano estimates at 600 M instructions per second):
+
+| Scenario | Metric | Before | After | DE10-Nano estimate |
+|---|---|---|---|---|
+| `gamelist-grid` | textures (`getTotalMemUsage`) | 75.5 MB | 23.3 MB (mip levels now counted) | 52 MB less of the 500 MB shared with Main_MiSTer |
+| `gamelist-grid` | RSS peak / heap peak | 121 MB / 106 MB | 60 MB / 45 MB | same |
+| `gamelist-grid` | per decoded game image: decode, mip levels (load or draw time), upload | 10.0 M + 7.2 M (draw time, with divisions) + 2.5 M = 19.7 M instructions | 10.0 M + 4.6 M (load time) + 0.2 M + 1.0 M = 15.8 M | about 7 ms less per image on x86 counts; more on the A9, where each of the renderer's divisions is a library call |
+| `gamelist-grid`, `MaxVRAM` 24 | game image reloads after an eviction | 77 (254 opens for 156 images, plus 21 tile re-requests) | none (210 opens for 188 images: the 22 re-requests only) | one decode (10-20 ms) saved per avoided reload while scrolling |
+| `gamelist-grid`, `MaxVRAM` 24 | RSS peak | 83 MB | 60 MB | |
+| `gamelist-detailed` | everything | carbon draws `md_image` at 384x288: a footprint below 2, nothing reduced | unchanged (no reload, 17 opens for 17 images) | |
+| `system-scroll` | everything | carbon's logos are SVGs rasterized at their size, its backgrounds small tiled PNGs | unchanged | |
+
+Rendered frames: the harness screenshots of the game lists (`list.png`)
+are identical before and after, and with the option on and off (same
+build); the `final.png` differences (a few hundred pixels of the system
+view's info bar) are a fade caught mid-way, as between two runs of the
+same build.
 
 ## ES bugs fixed
 
@@ -431,6 +519,21 @@ Marked `// ES bug fixed:` in the code.
   reads), fallback bytes shared between font sizes and kept
   after the face cache is cleared, icons and kana measured; MameNames
   lookups on the bundled files and the sorted-search quirk.
+* `OptimizeVRAM`: the RGBA reduction equals the renderer's mip levels
+  (odd sizes, transparent and translucent texels); reduction steps from
+  the bound (thresholds and margin, unbounded axes, sides multiples of
+  `2^k`, the 8192 limit); decoded images kept reduced with their sizes
+  unchanged, larger and unbounded requests asking for a reload; the
+  rasterized frames of a 640x480 image with and without the option for
+  24 draw sizes around the 2x, 4x, 8x and 16x thresholds (max size and
+  stretched, one axis set), under parent scales of 0.5, 1.5 and 3 (one
+  reload), shared with a larger requester, hidden then shown, and the
+  grid tile's selection and deselection zoom frame by frame: all
+  identical; GL renderer, setting off, odd sizes, tiled and natural-size
+  images kept whole; rotation and baked effects reloading whole; the mip
+  level from the exponent (`log2().floor()` rounding up below 8 and 16),
+  independent of the levels built before, and counted until the next
+  update.
 * `cargo build`, `cargo build --no-default-features`, `cargo test`,
   `cargo clippy --all-targets -- -D warnings` pass.
 * `CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release --target

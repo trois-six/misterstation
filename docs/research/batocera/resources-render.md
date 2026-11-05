@@ -4,7 +4,7 @@ title: "Batocera findings: resources and rendering"
 description: "Working notes behind the Batocera fork report for the resources and rendering area, with quotes, commits and the checked-but-not-applicable lists."
 tags: [research, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T09:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6a
@@ -47,7 +47,7 @@ Legend:
 | 2 | Every SVG is rasterized first at its intrinsic size and thrown away; SVGs are never shared | b | [206e63867](https://github.com/batocera-linux/batocera-emulationstation/commit/206e63867), [52c9827b6](https://github.com/batocera-linux/batocera-emulationstation/commit/52c9827b6) | none to low | same as ES | verified |
 | 3 | A failed texture is reloaded 4 more times, synchronously, by the size getters | a | [52c9827b6](https://github.com/batocera-linux/batocera-emulationstation/commit/52c9827b6) | none | same as ES (`texture_data.rs:192-221`) | verified |
 | 4 | Pathological image or SVG sizes crash the app; a panic in the loader thread silently stops all async loading | a | [9c48a461b](https://github.com/batocera-linux/batocera-emulationstation/commit/9c48a461b), [e645b776e](https://github.com/batocera-linux/batocera-emulationstation/commit/e645b776e) | none for valid input | same as ES (abort or dead thread) | verified |
-| 5 | Downscale bitmaps at load to the drawn size or the screen size (`OptimizeVRAM`) | b | [206e63867](https://github.com/batocera-linux/batocera-emulationstation/commit/206e63867), [0f9242aee](https://github.com/batocera-linux/batocera-emulationstation/commit/0f9242aee) | low (identical on the software backend if done as below) | not done | verified |
+| 5 | Downscale bitmaps at load to the drawn size or the screen size (`OptimizeVRAM`) | b | [206e63867](https://github.com/batocera-linux/batocera-emulationstation/commit/206e63867), [0f9242aee](https://github.com/batocera-linux/batocera-emulationstation/commit/0f9242aee) | low (identical on the software backend if done as below) | done (wave 6, software renderer) | verified |
 | 6 | Font file bytes are re-read from disk at every `buildTextCache` that meets a new glyph; faces stay resident after reload | b (+a) | [2812991f4](https://github.com/batocera-linux/batocera-emulationstation/commit/2812991f4), [14f07124a](https://github.com/batocera-linux/batocera-emulationstation/commit/14f07124a) | none | same as ES, kept as a quirk | verified |
 | 7 | Eviction recomputes the total memory after every evicted texture (O(n²)) | b | [211530a33](https://github.com/batocera-linux/batocera-emulationstation/commit/211530a33), [84f1e6cf6](https://github.com/batocera-linux/batocera-emulationstation/commit/84f1e6cf6) | none | same as ES (`texture_data_manager.rs:371,411`) | verified |
 | 8 | Pixel conversion and a second full-size buffer on the main thread at upload | b | [9aaac46be](https://github.com/batocera-linux/batocera-emulationstation/commit/9aaac46be) (analog) | none | port-specific cost | verified |
@@ -336,8 +336,13 @@ The "already avoided" table and buckets c and d follow the detailed items.
     (`isMaxSizeValid`), reload at full size.
   * GL/GLES/Vulkan backends: low; output is slightly smoother than
     unmipmapped `GL_LINEAR`.
-* **Port**: not done. `image_io.rs:13-52` decodes at full size; there is
-  no max-size plumbing.
+* **Port**: done in wave 6 for the software renderer, as proposed below
+  with these choices: bitmaps whose sides are multiples of `2^k` only
+  (the renderer computes the footprint of a reduced texture from its own
+  size, which is the whole one's divided by `2^k` exactly only then), the
+  mip level taken from the float's exponent, a reload before drawing
+  larger, GL/GLES/Vulkan kept whole (no mipmaps there). See
+  [core resources](/porting/core-resources.md).
 * **Proposal**:
   * Add an optional `max_draw_size: Option<Vec2>` hint to
     `TextureResource::get` (default `None`, as in ES).
