@@ -1650,14 +1650,15 @@ mod tests {
 
     #[test]
     fn tiled_texture_repeats() {
-        // tiled: the size is the target, (0, 0) without one. ES quirk: that
-        // rasterizes the shared texture at 0x0, which zeroes its source size
-        // and stops any later resize of it.
+        // tiled: the size is the target, (0, 0) without one. ES bug fixed:
+        // ES then rasterizes the texture at 0x0, which zeroed its source
+        // size and stopped any later resize of it (a bitmap keeps its
+        // source size now).
         let mut img = ImageComponent::new();
         img.set_image_texture(Some(texture(true)));
         assert_eq!(img.get_size(), Vec2::new(0.0, 0.0));
         img.set_resize(100.0, 50.0);
-        assert_eq!(img.get_size(), Vec2::new(0.0, 0.0));
+        assert_eq!(img.get_size(), Vec2::new(100.0, 50.0));
 
         let mut img = ImageComponent::new();
         img.set_resize(100.0, 50.0);
@@ -1792,12 +1793,12 @@ mod tests {
         assert_eq!(cols, [0xFF0000FF, 0xFF0000FF, 0x0000FFFF, 0x0000FFFF]);
 
         // Without SIZE in `properties`, <maxSize> is ignored and the image
-        // keeps its texture size. ES quirk: `rasterizeAt` overwrote the
-        // source size of the shared (cached) frame.png texture, so that size
-        // is now 180x180 instead of the file's 48x48.
+        // keeps its texture size. ES bug fixed: ES's `rasterizeAt` overwrote
+        // the source size of the shared (cached) frame.png texture, so this
+        // image took the other one's 180x180 instead of the file's 48x48.
         let mut img2 = ImageComponent::new();
         img2.apply_theme(&theme, "detailed", "md_image", theme_flags::PATH);
-        assert_eq!(img2.get_size(), Vec2::new(180.0, 180.0));
+        assert_eq!(img2.get_size(), Vec2::new(48.0, 48.0));
         assert_eq!(img2.get_texture_size(), Vec2i::new(48, 48));
     }
 

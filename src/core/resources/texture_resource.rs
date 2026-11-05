@@ -116,6 +116,8 @@ pub struct TextureResource {
     size: Cell<Vec2i>,
     source_size: Cell<Vec2>,
     force_load: Cell<bool>,
+    /// An SVG: `rasterizeAt` sets its source size.
+    scalable: bool,
 }
 
 impl TextureResource {
@@ -178,6 +180,7 @@ impl TextureResource {
             size: Cell::new(size),
             source_size: Cell::new(source_size),
             force_load: Cell::new(false),
+            scalable: path.ends_with(".svg"),
         });
         if own {
             ALL_TEXTURES.with(|all| all.borrow_mut().insert(key, Rc::downgrade(&tex)));
@@ -412,7 +415,15 @@ impl TextureResource {
             Some(data) => Some(data.clone()),
             None => with_manager(|m| m.get(self.key, true)),
         };
-        self.source_size.set(Vec2::new(width as f32, height as f32));
+        // ES bug fixed: ES sets the source size of any texture, but a
+        // bitmap is shared by every image showing the file (`sTextureMap`)
+        // and is not rasterized again: an image sized after another one
+        // took that image's size as the file's (an image without a size
+        // was drawn at the other's size). Only scalable textures, never
+        // shared, take the size they are rasterized at.
+        if self.scalable {
+            self.source_size.set(Vec2::new(width as f32, height as f32));
+        }
         let Some(data) = data else { return };
         data.set_source_size(width as f32, height as f32);
         if self.force_load.get() || self.texture_data.is_some() {
@@ -834,6 +845,22 @@ mod tests {
             true,
         );
         assert!(Rc::ptr_eq(&kept, &again));
+    }
+
+    #[test]
+    fn rasterize_at_keeps_the_source_size_of_a_bitmap() {
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("shared.png");
+        write_png(&png, 4, 2);
+        let a = TextureResource::get(png.to_str().unwrap(), false, false, true, true);
+        let b = TextureResource::get(png.to_str().unwrap(), false, false, true, true);
+        assert!(Rc::ptr_eq(&a, &b));
+        // one image sized 30x15 does not change the file's size for the
+        // other images showing it
+        a.rasterize_at(30, 15);
+        assert_eq!(b.get_source_image_size(), Vec2::new(4.0, 2.0));
+        assert_eq!(b.get_size(), Vec2i::new(4, 2));
     }
 
     #[test]

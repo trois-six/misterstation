@@ -4,7 +4,7 @@ title: Base components, HelpStyle and Window
 description: How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
 tags: [porting, es-core, components, window, help, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:40:00Z }
 sources:
   - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
   - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
@@ -182,16 +182,13 @@ Theme additions, detailed in [the theme rendering notes](/porting/batocera-theme
 | `Window::renderLoadingScreen` before `init` | `std::out_of_range` from `mDefaultFonts.at(1)` (crash) | logs and skips the text |
 | `TextComponent(window)` | `mColorOpacity` / `mBgColorOpacity` uninitialized (undefined behavior) | `0xFF` / `0x00`, the alphas of the initial colors, so `setOpacity` before any `setColor` keeps the text visible[^es-text] |
 | `AnimationFrame::path` | a `const char*` that may be `NULL` (undefined behavior) | `&'static str` |
+| `ImageComponent::resize` through `TextureResource::rasterizeAt` | `rasterizeAt` overwrites the source size of shared (cached) textures, so a second component using the same PNG sized itself from the first one's rendered size; a tiled image with no target rasterized at 0x0, which zeroed the source size and stopped later resizes | bitmaps keep their source size (only SVGs, never shared, take the rasterized size); fixed in `texture_resource.rs` (see the [core resources notes](/porting/core-resources.md)), screen comparisons with ES unchanged |
 
 ## ES quirks kept
 
 * `ImageComponent::applyTheme` passes `properties ^ SIZE` to the base:
   without `SIZE` in `properties`, `SIZE` is turned *on* for the base
   `<size>`[^es-image].
-* `rasterizeAt` overwrites the source size of shared (cached) textures, so
-  a second component using the same PNG sizes itself from the first one's
-  rendered size; a tiled image with no target rasterizes at 0x0, which
-  zeroes the source size and stops later resizes.
 * Textures created with `initFromPixels` have no source size
   (`TextureData::initFromRGBA` doesn't set it), so an `ImageComponent`
   never sizes itself from them[^es-texture-data].
