@@ -16,6 +16,14 @@
 //!
 //! The 54 vertices live inline in the component (ES reallocates them on
 //! every rebuild); they are rebuilt only when ES rebuilds them.
+//!
+//! Batocera's `animateColor` / `animateColorTime` (`batocera` themes):
+//! the colors pulse to `animateColor` and back every `2 x time` ms. The
+//! vertices are recolored by `update` at most 30 times per second
+//! ([`ANIMATE_COLOR_PERIOD_MS`]; Batocera recolors them on every frame),
+//! and the main loop is asked for the next step (`power_saver::wake_in`),
+//! so a pulsing nine-patch costs its own area redrawn 30 times per second
+//! and nothing when not animated.
 
 use std::rc::Rc;
 
@@ -24,8 +32,10 @@ use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
 };
 use crate::core::math::{self, Transform, Vec2, Vec3};
+use crate::core::power_saver;
 use crate::core::renderer::{self, Vertex};
 use crate::core::resources::texture_resource::TextureResource;
+use crate::core::theme_data::storyboard::mix_colors;
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 
 /// `Renderer::convertColor`: the renderer takes ES colors, so the identity.
@@ -35,6 +45,39 @@ fn convert_color(color: u32) -> u32 {
 
 /// `6 * 9`: a degenerate-joined strip of 6 vertices per slice.
 pub const VERTEX_COUNT: usize = 6 * 9;
+
+/// The shortest time between two recolorings of a pulsing nine-patch
+/// (30 Hz).
+pub const ANIMATE_COLOR_PERIOD_MS: i32 = 33;
+
+/// Batocera's color pulse (`mAnimateColor`, `mAnimateTiming`, `mTimer`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct AnimateColor {
+    color: u32,
+    /// `animateColorTime` in ms (0: no pulse).
+    timing: f32,
+    timer: f32,
+    /// Time since the vertices were last recolored.
+    pending: i32,
+}
+
+impl Default for AnimateColor {
+    fn default() -> Self {
+        Self {
+            color: 0xFFFFFFFF,
+            timing: 0.0,
+            timer: 0.0,
+            pending: 0,
+        }
+    }
+}
+
+impl AnimateColor {
+    /// The share of `color` in the pulse now (1 at its start and end).
+    fn percent(&self) -> f32 {
+        (self.timing - self.timer).abs() / self.timing
+    }
+}
 
 /// `class NinePatchComponent`.
 pub struct NinePatchComponent {
@@ -48,6 +91,9 @@ pub struct NinePatchComponent {
     edge_color: u32,
     center_color: u32,
     texture: Option<Rc<TextureResource>>,
+
+    /// Batocera's color pulse (`None` unless a `batocera` theme sets it).
+    animate: Option<AnimateColor>,
 
     /// Batocera's shared state (`None` for RetroPie themes).
     ext: Option<Box<ThemeExt>>,
@@ -70,6 +116,7 @@ impl NinePatchComponent {
             edge_color,
             center_color,
             texture: None,
+            animate: None,
             ext: None,
         };
         if !c.path.is_empty() {
@@ -80,8 +127,17 @@ impl NinePatchComponent {
 
     /// `updateColors`.
     fn update_colors(&mut self) {
-        let edge_color = convert_color(self.edge_color);
-        let center_color = convert_color(self.center_color);
+        let (mut edge, mut center) = (self.edge_color, self.center_color);
+        if let Some(a) = self.animate.filter(|a| a.timing > 0.0) {
+            // Batocera bug fixed: Batocera's `updateColors` mixes the
+            // center from the already mixed edge color; its `render` (what
+            // shows) mixes each color with `animateColor`
+            let percent = a.percent();
+            edge = mix_colors(edge, a.color, percent);
+            center = mix_colors(center, a.color, percent);
+        }
+        let edge_color = convert_color(edge);
+        let center_color = convert_color(center);
 
         // ES dereferences a NULL mVertices here when the texture is
         // missing; nothing to color then.
@@ -245,6 +301,44 @@ impl NinePatchComponent {
     pub fn vertices(&self) -> Option<&[Vertex; VERTEX_COUNT]> {
         self.vertices.as_ref()
     }
+
+    /// `setAnimateColor`: the color the nine-patch pulses to.
+    pub fn set_animate_color(&mut self, color: u32) {
+        self.animate.get_or_insert_with(Default::default).color = color;
+        self.update_colors();
+    }
+
+    /// `setAnimateTiming`: half the period of the pulse, in ms (0 stops
+    /// it).
+    pub fn set_animate_timing(&mut self, timing: f32) {
+        let a = self.animate.get_or_insert_with(Default::default);
+        a.timing = timing;
+        a.timer = 0.0;
+        a.pending = 0;
+        self.update_colors();
+    }
+
+    /// `update`'s pulse: advances the timer and recolors the vertices at
+    /// most every [`ANIMATE_COLOR_PERIOD_MS`].
+    fn update_pulse(&mut self, delta_time: i32) {
+        let Some(a) = &mut self.animate else {
+            return;
+        };
+        if a.timing <= 0.0 {
+            return;
+        }
+        a.timer += delta_time as f32;
+        if a.timer >= 2.0 * a.timing {
+            a.timer = 0.0;
+        }
+        a.pending += delta_time;
+        if a.pending >= ANIMATE_COLOR_PERIOD_MS {
+            a.pending = 0;
+            self.update_colors();
+        }
+        let left = ANIMATE_COLOR_PERIOD_MS - self.animate.map_or(0, |a| a.pending);
+        power_saver::wake_in(left);
+    }
 }
 
 impl GuiComponent for NinePatchComponent {
@@ -286,6 +380,9 @@ impl GuiComponent for NinePatchComponent {
     fn update(&mut self, delta_time: i32) {
         self.base.update_self(delta_time);
         self.base.update_children(delta_time);
+        if self.animate.is_some() {
+            self.update_pulse(delta_time);
+        }
         if self.ext.is_some() {
             theme_ext::update_storyboard(self, delta_time);
             if let Some(ext) = &self.ext {
@@ -339,7 +436,8 @@ impl GuiComponent for NinePatchComponent {
 
 impl NinePatchComponent {
     /// Batocera's nine-patch properties (`batocera` dialect): `color`
-    /// (edges and center), `centerColor`, `edgeColor`, `cornerSize`.
+    /// (edges and center), `centerColor`, `edgeColor`, `cornerSize`,
+    /// `animateColor`, `animateColorTime`.
     fn apply_batocera_element(&mut self, elem: &ThemeElement, properties: u32, _scale: Vec2) {
         use theme_flags::*;
         if properties & COLOR != 0 {
@@ -357,6 +455,12 @@ impl NinePatchComponent {
         }
         if elem.has("cornerSize") {
             self.set_corner_size_v(elem.get_vec2("cornerSize"));
+        }
+        if elem.has("animateColor") {
+            self.set_animate_color(elem.get_uint("animateColor"));
+        }
+        if elem.has("animateColorTime") {
+            self.set_animate_timing(elem.get_float("animateColorTime"));
         }
     }
 }
@@ -378,6 +482,9 @@ impl Themed for NinePatchComponent {
             "color" | "edgeColor" => Some(PropValue::Color(self.edge_color)),
             "centerColor" => Some(PropValue::Color(self.center_color)),
             "cornerSize" => Some(PropValue::Pair(self.corner_size)),
+            "animateColor" => Some(PropValue::Color(
+                self.animate.map_or(0xFFFFFFFF, |a| a.color),
+            )),
             _ => theme_ext::get_shared_property(self, name),
         }
     }
@@ -393,6 +500,7 @@ impl Themed for NinePatchComponent {
             ("edgeColor", PropValue::Color(c)) => self.set_edge_color(*c),
             ("centerColor", PropValue::Color(c)) => self.set_center_color(*c),
             ("cornerSize", PropValue::Pair(v)) => self.set_corner_size_v(*v),
+            ("animateColor", PropValue::Color(c)) => self.set_animate_color(*c),
             _ => theme_ext::set_shared_property(self, name, value),
         }
     }
@@ -446,5 +554,50 @@ mod tests {
         n.set_edge_color(0xAABBCCFF);
         assert_eq!(cols(&n)[0], convert_color(0xAABBCCFF));
         assert_eq!(cols(&n)[29], convert_color(0x778899FF));
+    }
+
+    #[test]
+    fn animate_color_pulses_at_most_30_times_per_second() {
+        let _lock = crate::core::test_lock::lock();
+        crate::core::components::test_util::screen();
+        let theme = crate::core::components::test_util::theme_batocera(
+            r#"<view name="detailed">
+                 <ninepatch name="n" extra="true"><path>:/frame.png</path>
+                   <color>000000FF</color><centerColor>00000000</centerColor>
+                   <animateColor>FF0000FF</animateColor><animateColorTime>750</animateColorTime>
+                 </ninepatch>
+               </view>"#,
+        );
+        let mut n = NinePatchComponent::new("");
+        n.apply_theme(&theme, "detailed", "n", theme_flags::ALL);
+        n.set_size(100.0, 100.0);
+        let col = |n: &NinePatchComponent| n.vertices().unwrap()[0].col;
+        let center = |n: &NinePatchComponent| n.vertices().unwrap()[24].col;
+        // the pulse starts at `animateColor`
+        assert_eq!(col(&n), 0xFF0000FF);
+        assert_eq!(center(&n), 0xFF0000FF);
+        // under 33 ms: not recolored yet
+        n.update(20);
+        assert_eq!(col(&n), 0xFF0000FF);
+        // halfway to the base colors (375 ms)
+        n.update(355);
+        assert_eq!(col(&n), mix_colors(0x000000FF, 0xFF0000FF, 0.5));
+        assert_eq!(center(&n), mix_colors(0x00000000, 0xFF0000FF, 0.5));
+        // the base colors at 750 ms, back to `animateColor` at 1500
+        n.update(375);
+        assert_eq!(col(&n), 0x000000FF);
+        n.update(750);
+        assert_eq!(col(&n), 0xFF0000FF);
+        assert_eq!(
+            n.get_property("animateColor"),
+            Some(PropValue::Color(0xFF0000FF))
+        );
+        // a time of 0 stops it
+        n.set_animate_timing(0.0);
+        assert_eq!(col(&n), 0x000000FF);
+
+        // a RetroPie nine-patch has no pulse
+        let plain = NinePatchComponent::new(":/frame.png");
+        assert!(plain.animate.is_none());
     }
 }
