@@ -57,6 +57,9 @@ pub struct SoftwareBackend {
     scratch: Vec<u32>,
     /// What the last [`Backend::render_list`] did.
     last_swap: Swap,
+    /// Texel columns of the quad being drawn (see [`Columns`]): at most a
+    /// screen row of `u32`s, reused from quad to quad.
+    cols: Columns,
 }
 
 impl SoftwareBackend {
@@ -71,6 +74,7 @@ impl SoftwareBackend {
             surface_fuses: false,
             scratch: Vec::new(),
             last_swap: Swap::Unchanged,
+            cols: Columns::default(),
         }
     }
 
@@ -108,7 +112,14 @@ impl Backend for SoftwareBackend {
                         let r = cmd.bounds.intersect(&clip);
                         drawn += (r.w as u64) * (r.h as u64);
                     }
-                    draw(&mut self.frame, self.width, clip, cmd, verts);
+                    draw(
+                        &mut self.frame,
+                        self.width,
+                        clip,
+                        cmd,
+                        verts,
+                        &mut self.cols,
+                    );
                 }
             }
             #[cfg(feature = "perf-stats")]
@@ -189,10 +200,11 @@ impl SoftwareBackend {
 pub fn rasterize(list: &DisplayList, width: i32, height: i32) -> Vec<u32> {
     let mut buf = vec![0xFF00_0000; (width.max(0) * height.max(0)) as usize];
     let screen = Rect::new(0, 0, width, height);
+    let mut cols = Columns::default();
     for (cmd, verts) in list.iter() {
         let clip = cmd.clip.intersect(&screen);
         if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
-            draw(&mut buf, width, clip, cmd, verts);
+            draw(&mut buf, width, clip, cmd, verts, &mut cols);
         }
     }
     buf
@@ -224,7 +236,27 @@ fn fill(frame: &mut [u32], stride: i32, r: Rect, color: u32) {
     }
 }
 
-fn draw(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, v: &[Vertex]) {
+fn draw(
+    frame: &mut [u32],
+    stride: i32,
+    clip: Rect,
+    cmd: &ListCmd,
+    v: &[Vertex],
+    cols: &mut Columns,
+) {
+    draw_quads(frame, stride, clip, cmd, v, Some(cols));
+}
+
+/// [`draw`]; `cols: None` keeps every quad on the general pixel loop
+/// (the reference the specialized spans are tested against).
+fn draw_quads(
+    frame: &mut [u32],
+    stride: i32,
+    clip: Rect,
+    cmd: &ListCmd,
+    v: &[Vertex],
+    mut cols: Option<&mut Columns>,
+) {
     match cmd.kind {
         Primitive::Lines => {
             for pair in v.chunks_exact(2) {
@@ -235,7 +267,7 @@ fn draw(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, v: &[Vertex])
             let mut i = 0;
             while i + 2 < v.len() {
                 if i + 3 < v.len() && is_rect(&v[i..i + 4]) {
-                    rect(frame, stride, clip, cmd, &v[i..i + 4]);
+                    rect(frame, stride, clip, cmd, &v[i..i + 4], cols.as_deref_mut());
                     i += 2;
                 } else {
                     triangle(frame, stride, clip, cmd, [&v[i], &v[i + 1], &v[i + 2]]);
@@ -285,6 +317,18 @@ struct Sampler<'a> {
 }
 
 impl Sampler<'_> {
+    /// Texel row (or column, with `n` = the width) of a 16.16 fixed-point
+    /// texel coordinate: [`fetch`](Self::fetch)'s wrapping or clamping.
+    #[inline(always)]
+    fn wrap(&self, t: i64, n: i32) -> i32 {
+        let i = (t >> 16) as i32;
+        if self.repeat {
+            i.rem_euclid(n)
+        } else {
+            i.clamp(0, n - 1)
+        }
+    }
+
     /// Texel at 16.16 fixed-point texel coordinates, as `[r, g, b, a]`.
     #[inline(always)]
     fn fetch(&self, u: i64, v: i64) -> [u32; 4] {
@@ -417,7 +461,48 @@ fn with_sampler<R>(
     f(Some(&s))
 }
 
-fn rect(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, q: &[Vertex]) {
+/// An axis-aligned quad, set up for its pixel loops: the pixels it covers
+/// (`[px0, px1)` x `[py0, py1)`, clipped), its edges, its corner colors
+/// and its 16.16 fixed-point texel stepping.
+struct Quad {
+    px0: i32,
+    px1: i32,
+    py0: i32,
+    py1: i32,
+    x0: f32,
+    x1: f32,
+    y0: f32,
+    y1: f32,
+    /// Top-left, bottom-left, top-right, bottom-right, as `[r, g, b, a]`.
+    colors: [[u32; 4]; 4],
+    /// The four corners have the same color.
+    flat: bool,
+    /// `u` of the first pixel of a row, and per pixel.
+    u_start: i64,
+    u_step: i64,
+    /// Top texture coordinate, per pixel, and the texel scale.
+    v0: f32,
+    dv_dy: f32,
+    fy: f32,
+}
+
+impl Quad {
+    /// `v` of the pixel row `py`.
+    #[inline(always)]
+    fn v(&self, py: i32) -> i64 {
+        ((self.v0 + (py as f32 + 0.5 - self.y0) * self.dv_dy) * self.fy) as i64
+    }
+}
+
+/// `cols: None` draws on the general pixel loop only (see [`draw_quads`]).
+fn rect(
+    frame: &mut [u32],
+    stride: i32,
+    clip: Rect,
+    cmd: &ListCmd,
+    q: &[Vertex],
+    cols: Option<&mut Columns>,
+) {
     let (x0, x1) = (q[0].pos.x, q[2].pos.x);
     let (y0, y1) = (q[0].pos.y, q[1].pos.y);
     let (px0, px1) = span(x0, x1, clip.x, clip.x + clip.w);
@@ -443,32 +528,314 @@ fn rect(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, q: &[Vertex])
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let fx = 65536.0 * sw;
         let fy = 65536.0 * sh;
-        let u_start = ((q[0].tex.x + (px0 as f32 + 0.5 - x0) * du_dx) * fx) as i64;
-        let u_step = (du_dx * fx) as i64;
-        for py in py0..py1 {
-            let ty = (py as f32 + 0.5 - y0) / (y1 - y0);
-            let v = ((q[0].tex.y + (py as f32 + 0.5 - y0) * dv_dy) * fy) as i64;
-            let row = &mut frame[(py * stride) as usize..((py + 1) * stride) as usize];
-            let (left, right) = (
-                lerp_col(colors[0], colors[1], ty),
-                lerp_col(colors[2], colors[3], ty),
-            );
-            let mut u = u_start;
-            for px in px0..px1 {
-                let c = if flat {
-                    colors[0]
-                } else {
-                    lerp_col(left, right, (px as f32 + 0.5 - x0) / (x1 - x0))
-                };
-                let s = match sampler {
-                    Some(sm) => modulate(sm.fetch(u, v), c),
-                    None => c,
-                };
-                blend(&mut row[px as usize], s, cmd.src, cmd.dst);
-                u += u_step;
-            }
+        let quad = Quad {
+            px0,
+            px1,
+            py0,
+            py1,
+            x0,
+            x1,
+            y0,
+            y1,
+            colors,
+            flat,
+            u_start: ((q[0].tex.x + (px0 as f32 + 0.5 - x0) * du_dx) * fx) as i64,
+            u_step: (du_dx * fx) as i64,
+            v0: q[0].tex.y,
+            dv_dy,
+            fy,
+        };
+        let fast = cols.is_some_and(|cols| rect_spans(frame, stride, cmd, &quad, sampler, cols));
+        if !fast {
+            rect_general(frame, stride, cmd, &quad, sampler);
         }
     });
+}
+
+/// The general pixel loop of [`rect`]: any colors, texture and blend
+/// factors, one texel fetch, modulation and blend per pixel.
+fn rect_general(
+    frame: &mut [u32],
+    stride: i32,
+    cmd: &ListCmd,
+    quad: &Quad,
+    sampler: Option<&Sampler<'_>>,
+) {
+    let Quad {
+        px0,
+        px1,
+        py0,
+        py1,
+        x0,
+        x1,
+        y0,
+        y1,
+        colors,
+        flat,
+        u_start,
+        u_step,
+        ..
+    } = *quad;
+    for py in py0..py1 {
+        let ty = (py as f32 + 0.5 - y0) / (y1 - y0);
+        let v = quad.v(py);
+        let row = &mut frame[(py * stride) as usize..((py + 1) * stride) as usize];
+        let (left, right) = (
+            lerp_col(colors[0], colors[1], ty),
+            lerp_col(colors[2], colors[3], ty),
+        );
+        let mut u = u_start;
+        for px in px0..px1 {
+            let c = if flat {
+                colors[0]
+            } else {
+                lerp_col(left, right, (px as f32 + 0.5 - x0) / (x1 - x0))
+            };
+            let s = match sampler {
+                Some(sm) => modulate(sm.fetch(u, v), c),
+                None => c,
+            };
+            blend(&mut row[px as usize], s, cmd.src, cmd.dst);
+            u += u_step;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Specialized spans.
+//
+// Nearly every pixel ES draws is a flat-colored quad blended with
+// `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`: a solid rectangle, an image (often
+// tiled, often with an opacity or a tint) or a font glyph. For those,
+// [`rect_spans`] hoists out of the pixel loop everything [`rect_general`]
+// decides per pixel (the color interpolation, the texel wrapping, the
+// texture kind, the modulation and the blend factors) and blends packed
+// `0x00RR00BB` / `0x00AA00GG` channel pairs with two multiplications
+// instead of six. The results are bit-identical to the general loop:
+// [`mul255x2`] is [`mul255`] on two channels at once, and the tests below
+// compare the two paths over random quads.
+
+/// [`mul255`] of the two 8-bit channels of `0x00XX00YY` by `a` (0-255),
+/// still as `0x00XX00YY`: each 16-bit lane holds `x * a + 128` < 65,536,
+/// so no lane carries into the other.
+#[inline(always)]
+fn mul255x2(xy: u32, a: u32) -> u32 {
+    let t = xy * a + 0x0080_0080;
+    ((t + ((t >> 8) & 0x00FF_00FF)) >> 8) & 0x00FF_00FF
+}
+
+/// `0xAARRGGBB` source `s` over the `0xFFRRGGBB` pixel `d`, as [`blend`]
+/// with `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`.
+#[inline(always)]
+fn over(d: &mut u32, s: u32) {
+    match s >> 24 {
+        0 => {}
+        // the alpha byte is 0xFF: `s` is the opaque pixel
+        255 => *d = s,
+        a => *d = mix(*d, s, a),
+    }
+}
+
+/// `s * a + d * (255 - a)` per channel, [`blend`]'s source-over sum: each
+/// channel sum is at most `mul255(255, a) + mul255(255, 255 - a)` = 255,
+/// so the lanes don't carry. The alpha lane of the `0x00AA00GG` pair is
+/// computed for free and dropped.
+#[inline(always)]
+fn mix(d: u32, s: u32, a: u32) -> u32 {
+    let ia = 255 - a;
+    let rb = mul255x2(s & 0x00FF_00FF, a) + mul255x2(d & 0x00FF_00FF, ia);
+    let ag = mul255x2((s >> 8) & 0x00FF_00FF, a) + mul255x2((d >> 8) & 0x00FF_00FF, ia);
+    0xFF00_0000 | rb | (ag & 0xFF) << 8
+}
+
+/// Packs `[r, g, b, a]` to `0xAARRGGBB`.
+#[inline(always)]
+fn argb(c: [u32; 4]) -> u32 {
+    c[3] << 24 | c[0] << 16 | c[1] << 8 | c[2]
+}
+
+/// The texel column of each pixel of a quad's row: the same for every
+/// row, so computed once per quad (the wrapping of a tiled texture, a
+/// division on the Cortex-A9, is then paid once per column instead of once
+/// per pixel). Kept by the backend: at most a screen row of `u32`s.
+#[derive(Default)]
+struct Columns(Vec<u32>);
+
+impl Columns {
+    /// Fills the columns of the quad's pixels `px0..px1`, and
+    /// returns the first one when they are consecutive (a texture drawn
+    /// at its size, not wrapping in the row): the texels are then a slice
+    /// of the texel row.
+    fn fill(&mut self, sm: &Sampler<'_>, quad: &Quad) -> Option<usize> {
+        let n = (quad.px1 - quad.px0) as usize;
+        self.0.clear();
+        let mut u = quad.u_start;
+        for _ in 0..n {
+            self.0.push(sm.wrap(u, sm.w) as u32);
+            u += quad.u_step;
+        }
+        let consecutive =
+            quad.u_step == 0x1_0000 && self.0.windows(2).all(|p| p[1] == p[0].wrapping_add(1));
+        consecutive.then_some(self.0[0] as usize)
+    }
+}
+
+/// The specialized pixel loops of [`rect`]: flat-colored quads blended
+/// with `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`. Returns false (nothing drawn)
+/// for any other quad, which takes [`rect_general`].
+fn rect_spans(
+    frame: &mut [u32],
+    stride: i32,
+    cmd: &ListCmd,
+    quad: &Quad,
+    sampler: Option<&Sampler<'_>>,
+    cols: &mut Columns,
+) -> bool {
+    if !quad.flat || (cmd.src, cmd.dst) != (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) {
+        return false;
+    }
+    let c = quad.colors[0];
+    let (x0, x1) = (quad.px0 as usize, quad.px1 as usize);
+    let row = |py: i32| {
+        let start = (py * stride) as usize;
+        start + x0..start + x1
+    };
+    let Some(sm) = sampler else {
+        // a solid rectangle
+        let s = argb(c);
+        match c[3] {
+            0 => {}
+            255 => {
+                for py in quad.py0..quad.py1 {
+                    frame[row(py)].fill(s);
+                }
+            }
+            a => {
+                for py in quad.py0..quad.py1 {
+                    for d in &mut frame[row(py)] {
+                        *d = mix(*d, s, a);
+                    }
+                }
+            }
+        }
+        return true;
+    };
+    let first = cols.fill(sm, quad);
+    let (tw, n) = (sm.w as usize, x1 - x0);
+    let tint = match sm.texels {
+        Texels::Rgba(_) => Tint::new(c, n * (quad.py1 - quad.py0) as usize),
+        Texels::Alpha(_) => Tint::White,
+    };
+    for py in quad.py0..quad.py1 {
+        let ty = sm.wrap(quad.v(py), sm.h) as usize;
+        let dst = &mut frame[row(py)];
+        match (&sm.texels, first) {
+            (Texels::Rgba(p), Some(f)) => {
+                let texels = &p[ty * tw + f..ty * tw + f + n];
+                rgba_span(dst, texels.iter().copied(), &tint);
+            }
+            (Texels::Rgba(p), None) => {
+                let texels = &p[ty * tw..(ty + 1) * tw];
+                rgba_span(dst, cols.0.iter().map(|&x| texels[x as usize]), &tint);
+            }
+            (Texels::Alpha(p), Some(f)) => {
+                let texels = &p[ty * tw + f..ty * tw + f + n];
+                alpha_span(dst, texels.iter().copied(), c);
+            }
+            (Texels::Alpha(p), None) => {
+                let texels = &p[ty * tw..(ty + 1) * tw];
+                alpha_span(dst, cols.0.iter().map(|&x| texels[x as usize]), c);
+            }
+        }
+    }
+    true
+}
+
+/// What [`modulate`] by a quad's flat color does to its RGBA texels,
+/// decided once per quad.
+enum Tint {
+    /// White: the texels as they are.
+    White,
+    /// White with an opacity: only the alpha changes.
+    Opacity(u32),
+    /// Any other color, on a small quad: [`modulate`] per texel.
+    Color([u32; 4]),
+    /// Any other color, on a quad of at least [`Tint::TABLE_PIXELS`]
+    /// pixels: `mul255(x, c)` of each channel looked up (1 KiB on the
+    /// stack, 1,024 [`mul255`]s to fill).
+    Table([[u8; 256]; 4]),
+}
+
+impl Tint {
+    const TABLE_PIXELS: usize = 2048;
+
+    fn new(c: [u32; 4], pixels: usize) -> Self {
+        if c == [255, 255, 255, 255] {
+            Tint::White
+        } else if c[..3] == [255, 255, 255] {
+            Tint::Opacity(c[3])
+        } else if pixels < Self::TABLE_PIXELS {
+            Tint::Color(c)
+        } else {
+            let mut table = [[0u8; 256]; 4];
+            for (channel, &k) in table.iter_mut().zip(&c) {
+                for (x, out) in channel.iter_mut().enumerate() {
+                    *out = mul255(x as u32, k) as u8;
+                }
+            }
+            Tint::Table(table)
+        }
+    }
+}
+
+/// `0xAARRGGBB` texels modulated by the quad's flat color, over `dst`.
+#[inline(always)]
+fn rgba_span(dst: &mut [u32], texels: impl Iterator<Item = u32>, tint: &Tint) {
+    let pixels = dst.iter_mut().zip(texels);
+    match tint {
+        Tint::White => {
+            for (d, t) in pixels {
+                over(d, t);
+            }
+        }
+        Tint::Opacity(a) => {
+            for (d, t) in pixels {
+                over(d, (t & 0x00FF_FFFF) | mul255(t >> 24, *a) << 24);
+            }
+        }
+        Tint::Color(c) => {
+            for (d, t) in pixels {
+                let t = [(t >> 16) & 0xFF, (t >> 8) & 0xFF, t & 0xFF, t >> 24];
+                over(d, argb(modulate(t, *c)));
+            }
+        }
+        Tint::Table([r, g, b, a]) => {
+            for (d, t) in pixels {
+                let s = u32::from(a[(t >> 24) as usize]) << 24
+                    | u32::from(r[((t >> 16) & 0xFF) as usize]) << 16
+                    | u32::from(g[((t >> 8) & 0xFF) as usize]) << 8
+                    | u32::from(b[(t & 0xFF) as usize]);
+                over(d, s);
+            }
+        }
+    }
+}
+
+/// Alpha texels (font glyphs: white with that alpha) modulated by the flat
+/// color `c`, over `dst`.
+#[inline(always)]
+fn alpha_span(dst: &mut [u32], texels: impl Iterator<Item = u8>, c: [u32; 4]) {
+    let rgb = argb(c) & 0x00FF_FFFF;
+    let pixels = dst.iter_mut().zip(texels);
+    if c[3] == 255 {
+        for (d, t) in pixels {
+            over(d, rgb | u32::from(t) << 24);
+        }
+    } else {
+        for (d, t) in pixels {
+            over(d, rgb | mul255(u32::from(t), c[3]) << 24);
+        }
+    }
 }
 
 fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vertex; 3]) {
@@ -582,7 +949,7 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use super::super::{self as renderer, Geometry, Texture};
+    use super::super::{self as renderer, Geometry, Texture, TextureRef};
     use super::*;
     use crate::core::math::Vec2i;
 
@@ -838,5 +1205,459 @@ mod tests {
         );
         renderer::swap_buffers();
         assert_eq!(p.px(0, 0), 0xDFBF9F);
+    }
+
+    #[test]
+    fn mul255_keeps_a_channel_by_255() {
+        for x in 0..256 {
+            assert_eq!(mul255(x, 255), x);
+            assert_eq!(mul255(255, x), x);
+            assert_eq!(mul255(x, 0), 0);
+        }
+    }
+
+    #[test]
+    fn mul255x2_is_mul255_per_lane() {
+        for a in 0..256 {
+            for x in 0..256 {
+                let y = 255 - x;
+                assert_eq!(
+                    mul255x2(x << 16 | y, a),
+                    mul255(x, a) << 16 | mul255(y, a),
+                    "{x} {a}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn over_is_the_source_over_blend() {
+        let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+        for a in 0..256 {
+            for _ in 0..256 {
+                let d = 0xFF00_0000 | rng.next() & 0x00FF_FFFF;
+                let s = a << 24 | rng.next() & 0x00FF_FFFF;
+                let mut expected = d;
+                let sc = [(s >> 16) & 0xFF, (s >> 8) & 0xFF, s & 0xFF, a];
+                blend(&mut expected, sc, Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+                let mut got = d;
+                over(&mut got, s);
+                assert_eq!(got, expected, "{d:08x} {s:08x}");
+                assert_eq!(mix(d, s, a), expected, "{d:08x} {s:08x}");
+            }
+        }
+    }
+
+    #[test]
+    fn tints_modulate_like_the_general_loop() {
+        let mut rng = Rng(7);
+        for _ in 0..64 {
+            let c = rgba(rng.next());
+            let texels: Vec<u32> = (0..1024).map(|_| rng.next()).collect();
+            let base: Vec<u32> = (0..1024).map(|_| 0xFF00_0000 | rng.next()).collect();
+            let mut expected = base.clone();
+            for (d, &t) in expected.iter_mut().zip(&texels) {
+                let t = [(t >> 16) & 0xFF, (t >> 8) & 0xFF, t & 0xFF, t >> 24];
+                blend(d, modulate(t, c), Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+            }
+            for pixels in [1, Tint::TABLE_PIXELS] {
+                let mut got = base.clone();
+                rgba_span(&mut got, texels.iter().copied(), &Tint::new(c, pixels));
+                assert!(got == expected, "{c:?} {pixels}");
+            }
+        }
+    }
+
+    /// xorshift64*: reproducible random quads.
+    struct Rng(u64);
+
+    impl Rng {
+        fn next(&mut self) -> u32 {
+            self.0 ^= self.0 >> 12;
+            self.0 ^= self.0 << 25;
+            self.0 ^= self.0 >> 27;
+            (self.0.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 32) as u32
+        }
+
+        fn below(&mut self, n: u32) -> u32 {
+            self.next() % n
+        }
+
+        /// A coordinate in `[lo, hi)`, integral half of the time, in
+        /// quarters a quarter of the time.
+        fn coord(&mut self, lo: f32, hi: f32) -> f32 {
+            let x = lo + (hi - lo) * (self.next() as f32 / u32::MAX as f32);
+            match self.below(4) {
+                0 | 1 => x.floor(),
+                2 => (x * 4.0).floor() / 4.0,
+                _ => x,
+            }
+        }
+
+        fn pick<T: Copy>(&mut self, items: &[T]) -> T {
+            items[self.below(items.len() as u32) as usize]
+        }
+    }
+
+    /// A random texture: RGBA (opaque, binary alpha or any alpha) or
+    /// alpha, clamped or tiled, nearest or linear (mip-mapped when
+    /// minified).
+    fn random_texture(rng: &mut Rng) -> TextureRef {
+        let (w, h) = (1 + rng.below(40), 1 + rng.below(40));
+        let kind = if rng.below(3) == 0 {
+            TextureType::Alpha
+        } else {
+            TextureType::Rgba
+        };
+        let alpha_mode = rng.below(3);
+        let alpha = |rng: &mut Rng| match alpha_mode {
+            0 => 255,
+            1 => rng.pick(&[0, 255]),
+            _ => {
+                let any = rng.below(256);
+                rng.pick(&[0, 255, any]) as u8
+            }
+        };
+        let data: Vec<u8> = match kind {
+            TextureType::Rgba => (0..w * h)
+                .flat_map(|_| {
+                    let c = rng.next().to_le_bytes();
+                    [c[0], c[1], c[2], alpha(rng)]
+                })
+                .collect(),
+            TextureType::Alpha => (0..w * h).map(|_| alpha(rng)).collect(),
+        };
+        Texture::new(
+            kind,
+            rng.below(2) == 0,
+            rng.below(2) == 0,
+            w,
+            h,
+            Some(&data),
+        )
+    }
+
+    /// A random axis-aligned quad command in ES's vertex order.
+    fn random_quad(rng: &mut Rng, w: i32, h: i32) -> DrawCmd {
+        let texture = (rng.below(4) != 0).then(|| random_texture(rng));
+        let (tw, th) = texture
+            .as_ref()
+            .map_or((1.0, 1.0), |t| (t.width() as f32, t.height() as f32));
+        let (x0, y0) = (rng.coord(-10.0, w as f32), rng.coord(-10.0, h as f32));
+        let (x1, y1) = match rng.below(4) {
+            // drawn at the texture's size: one texel per pixel
+            0 => (x0 + tw, y0 + th),
+            1 => (
+                rng.coord(-10.0, w as f32 + 10.0),
+                rng.coord(-10.0, h as f32 + 10.0),
+            ),
+            _ => (
+                x0 + rng.coord(1.0, 3.0 * w as f32),
+                y0 + rng.coord(1.0, 3.0 * h as f32),
+            ),
+        };
+        let (u0, v0, u1, v1) = match rng.below(3) {
+            0 => (0.0, 0.0, 1.0, 1.0),
+            // ES's images: textures stored bottom-up
+            1 => (0.0, 1.0, (x1 - x0) / tw, 0.0),
+            _ => (
+                rng.coord(-2.0, 2.0),
+                rng.coord(-2.0, 2.0),
+                rng.coord(-3.0, 3.0),
+                rng.coord(-3.0, 3.0),
+            ),
+        };
+        let color = |rng: &mut Rng| match rng.below(6) {
+            0 => 0xFFFF_FFFF,
+            1 => 0xFFFF_FF00 | rng.below(256),
+            2 => rng.next() | 0xFF,
+            3 => rng.next() & !0xFF,
+            _ => rng.next(),
+        };
+        let c0 = color(rng);
+        let cols = if rng.below(4) == 0 {
+            [c0, color(rng), color(rng), color(rng)]
+        } else {
+            [c0; 4]
+        };
+        let blends = [
+            Blend::Zero,
+            Blend::One,
+            Blend::SrcColor,
+            Blend::OneMinusSrcColor,
+            Blend::SrcAlpha,
+            Blend::OneMinusSrcAlpha,
+            Blend::DstColor,
+            Blend::OneMinusDstColor,
+            Blend::DstAlpha,
+            Blend::OneMinusDstAlpha,
+        ];
+        let (src, dst) = if rng.below(4) == 0 {
+            (rng.pick(&blends), rng.pick(&blends))
+        } else {
+            (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
+        };
+        let clip = if rng.below(2) == 0 {
+            Rect::new(0, 0, w, h)
+        } else {
+            let (cx, cy) = (rng.below(w as u32) as i32, rng.below(h as u32) as i32);
+            Rect::new(
+                cx,
+                cy,
+                1 + rng.below((w - cx) as u32) as i32,
+                1 + rng.below((h - cy) as u32) as i32,
+            )
+        };
+        DrawCmd {
+            kind: Primitive::TriangleStrip,
+            verts: vec![
+                Vertex::new(Vec2::new(x0, y0), Vec2::new(u0, v0), cols[0]),
+                Vertex::new(Vec2::new(x0, y1), Vec2::new(u0, v1), cols[1]),
+                Vertex::new(Vec2::new(x1, y0), Vec2::new(u1, v0), cols[2]),
+                Vertex::new(Vec2::new(x1, y1), Vec2::new(u1, v1), cols[3]),
+            ],
+            tex_version: texture.as_ref().map_or(0, |t| t.version()),
+            texture,
+            src,
+            dst,
+            clip,
+            bounds: Rect::new(0, 0, w, h),
+        }
+    }
+
+    #[test]
+    fn specialized_spans_draw_what_the_general_loop_draws() {
+        let (w, h) = (61, 47);
+        let mut rng = Rng(0x0123_4567_89AB_CDEF);
+        let mut fast = Columns::default();
+        for i in 0..4000 {
+            let base: Vec<u32> = (0..w * h)
+                .map(|_| 0xFF00_0000 | rng.next() & 0x00FF_FFFF)
+                .collect();
+            let list = DisplayList::from_cmds(&[random_quad(&mut rng, w, h)]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            let (mut a, mut b) = (base.clone(), base);
+            draw(&mut a, w, cmd.clip, cmd, verts, &mut fast);
+            draw_quads(&mut b, w, cmd.clip, cmd, verts, None);
+            assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
+        }
+    }
+
+    /// A quad command of ES's layout (`tex` = left, top, right, bottom).
+    fn quad(
+        texture: Option<&TextureRef>,
+        pos: [f32; 4],
+        tex: [f32; 4],
+        col: u32,
+        w: i32,
+        h: i32,
+    ) -> DrawCmd {
+        let [x0, y0, x1, y1] = pos;
+        let [u0, v0, u1, v1] = tex;
+        DrawCmd {
+            kind: Primitive::TriangleStrip,
+            verts: vec![
+                Vertex::new(Vec2::new(x0, y0), Vec2::new(u0, v0), col),
+                Vertex::new(Vec2::new(x0, y1), Vec2::new(u0, v1), col),
+                Vertex::new(Vec2::new(x1, y0), Vec2::new(u1, v0), col),
+                Vertex::new(Vec2::new(x1, y1), Vec2::new(u1, v1), col),
+            ],
+            tex_version: 0,
+            texture: texture.cloned(),
+            src: Blend::SrcAlpha,
+            dst: Blend::OneMinusSrcAlpha,
+            clip: Rect::new(0, 0, w, h),
+            bounds: Rect::new(0, 0, w, h),
+        }
+    }
+
+    /// The layers of carbon's system view at 1280x720 (tiled background,
+    /// tinted center fade, carousel band, three logos, a line of text,
+    /// the bottom bar and the help prompts), and of a game list (the
+    /// list's rows of text and the selector bar over the background).
+    fn bench_scenes() -> Vec<(&'static str, DisplayList)> {
+        let (w, h) = (1280, 720);
+        let mut rng = Rng(42);
+        let rgba = |w: u32, h: u32, rng: &mut Rng, alpha: &dyn Fn(u32, u32, &mut Rng) -> u8| {
+            let data: Vec<u8> = (0..w * h)
+                .flat_map(|i| {
+                    let c = rng.next().to_le_bytes();
+                    [c[0], c[1], c[2], alpha(i % w, i / w, rng)]
+                })
+                .collect();
+            Texture::new(TextureType::Rgba, true, false, w, h, Some(&data))
+        };
+        let fiber = {
+            let data: Vec<u8> = (0..24 * 24 * 4).map(|_| rng.next() as u8 | 3).collect();
+            let data: Vec<u8> = data
+                .chunks(4)
+                .flat_map(|c| [c[0], c[1], c[2], 255])
+                .collect();
+            Texture::new(TextureType::Rgba, true, true, 24, 24, Some(&data))
+        };
+        let fade = rgba(64, 64, &mut rng, &|x, _, _| {
+            (255 - (x as i32 - 32).abs() * 8) as u8
+        });
+        let logo = rgba(512, 256, &mut rng, &|x, y, rng| {
+            if (x / 32 + y / 32) % 3 == 0 {
+                0
+            } else if (x % 32 == 0) || (y % 32 == 0) {
+                rng.below(256) as u8
+            } else {
+                255
+            }
+        });
+        let bar = rgba(8, 47, &mut rng, &|_, _, _| 255);
+        let atlas_data: Vec<u8> = (0..256 * 256)
+            .map(|i| match (i % 7, i % 13) {
+                (0, _) | (_, 0) => rng.below(256) as u8,
+                (1..=3, _) => 255,
+                _ => 0,
+            })
+            .collect();
+        let atlas = Texture::new(
+            TextureType::Alpha,
+            false,
+            false,
+            256,
+            256,
+            Some(&atlas_data),
+        );
+        let text = |cmds: &mut Vec<DrawCmd>, x: f32, y: f32, n: usize, col: u32| {
+            let verts = (0..n)
+                .flat_map(|i| {
+                    let (x0, x1) = (x + i as f32 * 18.0, x + i as f32 * 18.0 + 17.0);
+                    let (u0, v0) = ((i % 14) as f32 * 18.0 / 256.0, 0.25);
+                    let (u1, v1) = (u0 + 17.0 / 256.0, 0.25 + 30.0 / 256.0);
+                    quad(
+                        Some(&atlas),
+                        [x0, y, x1, y + 30.0],
+                        [u0, v0, u1, v1],
+                        col,
+                        w,
+                        h,
+                    )
+                    .verts
+                })
+                .collect();
+            let mut cmd = quad(Some(&atlas), [0.0; 4], [0.0; 4], col, w, h);
+            cmd.verts = verts;
+            cmds.push(cmd);
+        };
+        let mut system = vec![
+            quad(
+                Some(&fiber),
+                [0.0, 0.0, 1280.0, 720.0],
+                [0.0, 30.0, 1280.0 / 24.0, 0.0],
+                0xFFFF_FFFF,
+                w,
+                h,
+            ),
+            quad(
+                Some(&fade),
+                [0.0, 180.0, 1280.0, 540.0],
+                [0.0, 1.0, 1.0, 0.0],
+                0x8B00_0050,
+                w,
+                h,
+            ),
+            quad(
+                None,
+                [0.0, 216.0, 1280.0, 504.0],
+                [0.0; 4],
+                0xFFFF_FFD8,
+                w,
+                h,
+            ),
+        ];
+        for i in 0..3 {
+            let x = 40.0 + i as f32 * 420.0;
+            let col = if i == 1 { 0xFFFF_FFFF } else { 0xFFFF_FF80 };
+            system.push(quad(
+                Some(&logo),
+                [x, 260.0, x + 400.0, 460.0],
+                [0.0, 1.0, 1.0, 0.0],
+                col,
+                w,
+                h,
+            ));
+        }
+        text(&mut system, 500.0, 520.0, 20, 0x7D7D_7DFF);
+        system.push(quad(
+            Some(&bar),
+            [0.0, 673.0, 1280.0, 720.0],
+            [0.0, 1.0, 1.0, 0.0],
+            0x8B00_00C0,
+            w,
+            h,
+        ));
+        text(&mut system, 20.0, 683.0, 40, 0x7D7D_7DFF);
+        let mut list = vec![quad(
+            Some(&fiber),
+            [0.0, 0.0, 1280.0, 720.0],
+            [0.0, 30.0, 1280.0 / 24.0, 0.0],
+            0xFFFF_FFFF,
+            w,
+            h,
+        )];
+        list[0].clip = Rect::new(40, 100, 600, 560);
+        list.push(quad(
+            None,
+            [40.0, 300.0, 640.0, 330.0],
+            [0.0; 4],
+            0x9696_96FF,
+            w,
+            h,
+        ));
+        for row in 0..18 {
+            text(&mut list, 40.0, 100.0 + row as f32 * 31.0, 30, 0xFFFF_FFFF);
+            list.last_mut().unwrap().clip = Rect::new(40, 100, 600, 560);
+        }
+        vec![
+            ("system view", DisplayList::from_cmds(&system)),
+            ("game list", DisplayList::from_cmds(&list)),
+        ]
+    }
+
+    /// Times the general pixel loop and the specialized spans on
+    /// [`bench_scenes`] (`cargo test --release bench_spans -- --ignored
+    /// --nocapture`; under qemu-arm for an ARM estimate).
+    #[test]
+    #[ignore]
+    fn bench_spans() {
+        let (w, h) = (1280, 720);
+        let mut cols = Columns::default();
+        for (name, list) in bench_scenes() {
+            let mut frames = [
+                vec![0xFF00_0000; (w * h) as usize],
+                vec![0xFF00_0000; (w * h) as usize],
+            ];
+            let mut times = [0.0; 2];
+            let mut layers = vec![[0.0; 2]; list.len()];
+            for (k, frame) in frames.iter_mut().enumerate() {
+                let n = 10;
+                for _ in 0..n {
+                    frame.fill(0xFF00_0000);
+                    for (i, (cmd, verts)) in list.iter().enumerate() {
+                        let cols = (k == 1).then_some(&mut cols);
+                        let start = std::time::Instant::now();
+                        draw_quads(frame, w, cmd.clip, cmd, verts, cols);
+                        let t = start.elapsed().as_secs_f64() * 1000.0 / n as f64;
+                        layers[i][k] += t;
+                        times[k] += t;
+                    }
+                }
+            }
+            assert!(frames[0] == frames[1], "{name}");
+            println!(
+                "{name}: general {:.2} ms, spans {:.2} ms ({:.1}x)",
+                times[0],
+                times[1],
+                times[0] / times[1]
+            );
+            for (i, t) in layers.iter().enumerate() {
+                println!("  layer {i}: {:.3} -> {:.3} ms", t[0], t[1]);
+            }
+        }
     }
 }
