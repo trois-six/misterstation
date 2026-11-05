@@ -138,6 +138,10 @@ pub struct Texture {
     /// texels were reduced by (see [`Texture::set_reduction`]); the
     /// texture's size and no step otherwise.
     full: Cell<(u32, u32, u32)>,
+    /// Texels changed by [`update`](Self::update) since the GPU handle was
+    /// last set: what a GPU backend uploads again (`glTexSubImage2D` of the
+    /// changed rectangle, as ES's `updateTexture`).
+    dirty: Cell<Rect>,
 }
 
 pub struct MipLevel {
@@ -207,6 +211,7 @@ impl Texture {
             gpu: RefCell::new(None),
             opaque: Cell::new(opaque),
             full: Cell::new((width, height, 0)),
+            dirty: Cell::new(Rect::default()),
         };
         TEXTURE_BYTES.fetch_add(tex.mem_usage(), Ordering::Relaxed);
         Rc::new(tex)
@@ -314,6 +319,8 @@ impl Texture {
             }
         }
         self.version.set(self.version.get().wrapping_add(1));
+        let changed = Rect::new(x as i32, y as i32, len as i32, rows as i32);
+        self.dirty.set(self.dirty.get().union(&changed));
         self.clear_mips();
     }
 
@@ -373,6 +380,7 @@ impl Texture {
             gpu: RefCell::new(None),
             opaque: Cell::new(opaque),
             full: Cell::new((width, height, 0)),
+            dirty: Cell::new(Rect::default()),
         };
         TEXTURE_BYTES.fetch_add(tex.mem_usage(), Ordering::Relaxed);
         Rc::new(tex)
@@ -383,8 +391,19 @@ impl Texture {
         self.gpu.borrow()
     }
 
+    /// Stores a backend's handle; it holds the texels as they are now, so
+    /// the changed area ([`dirty_rect`](Self::dirty_rect)) is reset.
     pub fn set_gpu_handle(&self, handle: Option<Box<dyn GpuHandle>>) {
         *self.gpu.borrow_mut() = handle.map(|h| (self.version.get(), h));
+        self.dirty.set(Rect::default());
+    }
+
+    /// The bounding rectangle of the texels changed by
+    /// [`update`](Self::update) since the GPU handle was last set (empty
+    /// when none changed): when its version is behind, a GPU backend
+    /// uploads this area again instead of the whole texture.
+    pub fn dirty_rect(&self) -> Rect {
+        self.dirty.get()
     }
 
     /// Smallest mip level still at least as large as the on-screen footprint
@@ -1397,6 +1416,39 @@ mod tests {
         let nearest = Texture::new(TextureType::Rgba, false, false, 16, 16, None);
         assert!(nearest.mip_for(4.0).is_none());
         assert_eq!(nearest.mem_usage(), 16 * 16 * 4);
+    }
+
+    #[test]
+    fn updates_are_tracked_until_a_gpu_handle_is_set() {
+        struct Handle;
+        impl GpuHandle for Handle {
+            fn as_any(&self) -> &dyn std::any::Any {
+                self
+            }
+        }
+        let tex = Texture::new(TextureType::Alpha, false, false, 8, 4, None);
+        assert!(tex.dirty_rect().is_empty());
+        tex.update(1, 1, 2, 1, &[1, 2]);
+        assert_eq!(tex.dirty_rect(), Rect::new(1, 1, 2, 1));
+        // the bounding rectangle of the updates, clipped to the texture
+        tex.update(6, 2, 4, 3, &[3; 12]);
+        assert_eq!(tex.dirty_rect(), Rect::new(1, 1, 7, 3));
+        let version = tex.version();
+        tex.set_gpu_handle(Some(Box::new(Handle)));
+        assert!(tex.dirty_rect().is_empty());
+        assert_eq!(tex.gpu_handle().as_ref().map(|h| h.0), Some(version));
+        // outside the texture: a new version, nothing to upload
+        tex.update(8, 0, 1, 1, &[9]);
+        assert_ne!(tex.version(), version);
+        assert!(tex.dirty_rect().is_empty());
+        // the texels written are the ones the rectangle names
+        tex.update(0, 3, 8, 1, &[7; 8]);
+        assert_eq!(tex.dirty_rect(), Rect::new(0, 3, 8, 1));
+        let Pixels::Alpha(p) = &*tex.pixels() else {
+            unreachable!()
+        };
+        assert_eq!(&p[24..], &[7; 8]);
+        assert_eq!(p[23], 3);
     }
 
     #[test]

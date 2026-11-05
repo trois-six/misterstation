@@ -129,8 +129,11 @@ struct Upload {
     cmd: usize,
     slot: u32,
     offset: u64,
-    /// Re-upload of an image possibly read by a frame in flight.
+    /// Re-upload of an image possibly read by a frame in flight: only
+    /// `region` is copied, the rest of the image is kept.
     update: bool,
+    /// The texels copied (the whole image for a new texture).
+    region: Rect,
 }
 
 // ---------------------------------------------------------------------------
@@ -786,12 +789,18 @@ impl Painter {
         let (slot, update) = match self.slot_of(tex) {
             Some((_, s)) if s.index == INVALID_SLOT => return None,
             Some((version, s)) => {
+                let set = self.textures[s.index as usize].as_ref().map(|t| t.set);
                 if version == tex.version() {
-                    return self.textures[s.index as usize].as_ref().map(|t| t.set);
+                    return set;
                 }
-                // Glyphs were added to the atlas: refresh the whole image.
+                // Glyphs were added to the atlas: refresh the texels
+                // changed since the last upload (`updateTexture`).
+                let region = tex.dirty_rect();
                 tex.set_gpu_handle(Some(Box::new(VkTexture(s.clone()))));
-                (s.index, true)
+                if region.is_empty() {
+                    return set;
+                }
+                (s.index, Some(region))
             }
             None => {
                 let (w, h) = (tex.width(), tex.height());
@@ -829,16 +838,19 @@ impl Painter {
                 if index == INVALID_SLOT {
                     return None;
                 }
-                (index, false)
+                (index, None)
             }
         };
+        let whole = Rect::new(0, 0, tex.width() as i32, tex.height() as i32);
+        let r = update.unwrap_or(whole);
         let offset = staging.next_multiple_of(UPLOAD_ALIGN);
-        *staging = offset + texel_bytes(tex.kind(), tex.width(), tex.height()) as u64;
+        *staging = offset + texel_bytes(tex.kind(), r.w as u32, r.h as u32) as u64;
         self.uploads.push(Upload {
             cmd,
             slot,
             offset,
-            update,
+            update: update.is_some(),
+            region: r,
         });
         self.textures[slot as usize].as_ref().map(|t| t.set)
     }
@@ -879,14 +891,15 @@ impl Painter {
             let Some(tex) = cmds[u.cmd].texture.as_deref() else {
                 continue;
             };
-            let len = texel_bytes(tex.kind(), tex.width(), tex.height());
+            let len = texel_bytes(tex.kind(), u.region.w as u32, u.region.h as u32);
             let dst = frame.staging.bytes(u.offset, len);
-            write_texels(&tex.pixels(), self.rgba_upload, dst);
+            write_region(&tex.pixels(), tex.width(), u.region, self.rgba_upload, dst);
         }
 
-        // Layout transitions: the previous content is discarded (the whole
-        // image is rewritten). A refreshed image may be sampled by the
-        // previous frame, still in flight: wait for fragment shading.
+        // Layout transitions: a new image's content is undefined (it is
+        // rewritten whole); a refreshed one keeps its texels outside the
+        // region, and may be sampled by the previous frame, still in
+        // flight: wait for fragment shading.
         let mut src_stage = vk::PipelineStageFlags::TOP_OF_PIPE;
         self.barriers.clear();
         for u in &self.uploads {
@@ -896,11 +909,16 @@ impl Painter {
             let image = self.textures[u.slot as usize]
                 .as_ref()
                 .map_or(vk::Image::null(), |t| t.image);
+            let old_layout = if u.update {
+                vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL
+            } else {
+                vk::ImageLayout::UNDEFINED
+            };
             self.barriers.push(
                 vk::ImageMemoryBarrier::default()
                     .src_access_mask(vk::AccessFlags::empty())
                     .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE)
-                    .old_layout(vk::ImageLayout::UNDEFINED)
+                    .old_layout(old_layout)
                     .new_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
                     .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
                     .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
@@ -925,6 +943,8 @@ impl Painter {
                 let Some(t) = self.textures[u.slot as usize].as_ref() else {
                     continue;
                 };
+                let r = u.region;
+                debug_assert!(r.x + r.w <= t.width as i32 && r.y + r.h <= t.height as i32);
                 let region = vk::BufferImageCopy::default()
                     .buffer_offset(u.offset)
                     .image_subresource(
@@ -932,9 +952,14 @@ impl Painter {
                             .aspect_mask(vk::ImageAspectFlags::COLOR)
                             .layer_count(1),
                     )
+                    .image_offset(vk::Offset3D {
+                        x: r.x,
+                        y: r.y,
+                        z: 0,
+                    })
                     .image_extent(vk::Extent3D {
-                        width: t.width,
-                        height: t.height,
+                        width: r.w as u32,
+                        height: r.h as u32,
                         depth: 1,
                     });
                 d.cmd_copy_buffer_to_image(
@@ -1254,17 +1279,51 @@ fn color_range() -> vk::ImageSubresourceRange {
 }
 
 /// Writes a texture's texels in the layout of its image format.
+#[cfg(test)]
 pub(super) fn write_texels(pixels: &Pixels, upload: RgbaUpload, dst: &mut [u8]) {
+    let n = match pixels {
+        Pixels::Alpha(p) => p.len(),
+        Pixels::Rgba(p) => p.len(),
+    } as u32;
+    write_region(pixels, n, Rect::new(0, 0, n as i32, 1), upload, dst);
+}
+
+/// Writes the texels of `region` of a `width` texels wide texture, tightly
+/// packed, in the layout of its image format.
+pub(super) fn write_region(
+    pixels: &Pixels,
+    width: u32,
+    region: Rect,
+    upload: RgbaUpload,
+    dst: &mut [u8],
+) {
+    let (w, x, y) = (width as usize, region.x as usize, region.y as usize);
+    let rw = region.w as usize;
     match pixels {
-        Pixels::Alpha(p) => dst.copy_from_slice(p),
-        Pixels::Rgba(p) => match upload {
-            // `0xAARRGGBB` words are `b, g, r, a` bytes on little-endian.
-            RgbaUpload::Bgra => dst.copy_from_slice(super::words_as_bytes(p)),
-            RgbaUpload::Convert => {
-                for (d, &t) in dst.chunks_exact_mut(4).zip(p) {
-                    d.copy_from_slice(&[(t >> 16) as u8, (t >> 8) as u8, t as u8, (t >> 24) as u8]);
+        Pixels::Alpha(p) => {
+            for (d, row) in dst.chunks_exact_mut(rw).zip(p[y * w..].chunks(w)) {
+                d.copy_from_slice(&row[x..x + rw]);
+            }
+        }
+        Pixels::Rgba(p) => {
+            for (d, row) in dst.chunks_exact_mut(rw * 4).zip(p[y * w..].chunks(w)) {
+                let row = &row[x..x + rw];
+                match upload {
+                    // `0xAARRGGBB` words are `b, g, r, a` bytes on
+                    // little-endian.
+                    RgbaUpload::Bgra => d.copy_from_slice(super::words_as_bytes(row)),
+                    RgbaUpload::Convert => {
+                        for (d, &t) in d.chunks_exact_mut(4).zip(row) {
+                            d.copy_from_slice(&[
+                                (t >> 16) as u8,
+                                (t >> 8) as u8,
+                                t as u8,
+                                (t >> 24) as u8,
+                            ]);
+                        }
+                    }
                 }
             }
-        },
+        }
     }
 }

@@ -22,7 +22,8 @@
 //! vertices are converted once into one client-side array, consecutive
 //! commands sharing state become one `glDrawArrays`, and texture, blend and
 //! scissor state is only changed when it differs. Textures are uploaded
-//! lazily and re-uploaded when [`Texture::version`] changed; dropping a
+//! lazily and, when [`Texture::version`] changed, the rectangle changed
+//! since ([`Texture::dirty_rect`]) is uploaded again; dropping a
 //! [`Texture`] queues its GL name for deletion at the next frame.
 
 mod ffi;
@@ -37,10 +38,15 @@ use sdl2::VideoSubsystem;
 use sdl2::video::{GLContext, GLProfile, SwapInterval};
 
 use self::ffi::{GLenum, GLuint, Gl};
-use super::sdl::{SdlDisplay, screen_rect_to_window};
+use super::gpu::{
+    Batch, GpuVertex, argb_to_rgba, build_batches, gather_region, projection, scissor, to_gl_rect,
+    vertex_bytes, viewport, words_as_bytes,
+};
+use super::gpu::{VERTEX_COL, VERTEX_POS, VERTEX_STRIDE, VERTEX_TEX};
+use super::sdl::SdlDisplay;
 use crate::core::renderer::{
-    Backend, Blend, DisplayList, DrawCmd, Geometry, GpuHandle, ListCmd, Pixels, Primitive, Rect,
-    Swap, Texture, TextureType, Vertex, same_texture,
+    Backend, Blend, DisplayList, DrawCmd, GpuHandle, Pixels, Primitive, Rect, Swap, Texture,
+    TextureType,
 };
 
 /// Whether this build drives an OpenGL ES 1.0 context (`USE_OPENGLES_10`)
@@ -48,7 +54,8 @@ use crate::core::renderer::{
 pub const GLES: bool = cfg!(feature = "gles1");
 
 // ---------------------------------------------------------------------------
-// Pure helpers (unit tested)
+// Pure helpers (unit tested; the vertex layout, batching and GL geometry
+// shared with the other GPU backends are in `super::gpu`)
 
 /// `convertBlendFactor`.
 pub fn convert_blend_factor(blend_factor: Blend) -> GLenum {
@@ -74,56 +81,6 @@ pub fn convert_texture_type(texture_type: TextureType) -> GLenum {
     }
 }
 
-/// `convertColor`: "convert from rgba to abgr". ES builds the `0xAABBGGRR`
-/// word that `glColorPointer(4, GL_UNSIGNED_BYTE, ...)` reads as the bytes
-/// `r, g, b, a` on little-endian machines; this returns those bytes
-/// directly (endian independent).
-pub fn convert_color(color: u32) -> [u8; 4] {
-    color.to_be_bytes()
-}
-
-/// `Renderer::init`: the viewport for `ScreenRotate`, in window coordinates
-/// (top-left origin).
-pub fn viewport(g: &Geometry) -> Rect {
-    let (ww, wh) = (g.window_width, g.window_height);
-    let (sw, sh) = (g.screen_width, g.screen_height);
-    let (ox, oy) = (g.screen_offset_x, g.screen_offset_y);
-    match g.screen_rotate {
-        1 => Rect::new(ww - oy - sh, ox, sh, sw),
-        2 => Rect::new(ww - ox - sw, wh - oy - sh, sw, sh),
-        3 => Rect::new(oy, wh - ox - sw, sh, sw),
-        _ => Rect::new(ox, oy, sw, sh),
-    }
-}
-
-/// `setViewport` / `setScissor`: "glViewport starts at the bottom left of
-/// the window".
-pub fn to_gl_rect(r: Rect, window_height: i32) -> Rect {
-    Rect::new(r.x, window_height - r.y - r.h, r.w, r.h)
-}
-
-/// `Renderer::init`'s projection, column-major as `glLoadMatrixf` reads it:
-/// `orthoProjection(0, w, h, 0, -1, 1)` followed by the `ScreenRotate`
-/// rotation and translation. Rotations use exact quarter-turn coefficients
-/// where ES's `sinf`/`cosf` leave ~1e-8 residues.
-pub fn projection(g: &Geometry) -> [f32; 16] {
-    let sx = 2.0 / g.screen_width as f32;
-    let sy = 2.0 / g.screen_height as f32;
-    // clip.x = a * x + b * y + tx ; clip.y = c * x + d * y + ty
-    let (a, b, tx, c, d, ty) = match g.screen_rotate {
-        1 => (0.0, -sy, 1.0, -sx, 0.0, 1.0),
-        2 => (-sx, 0.0, 1.0, 0.0, sy, -1.0),
-        3 => (0.0, sy, -1.0, sx, 0.0, -1.0),
-        _ => (sx, 0.0, -1.0, 0.0, -sy, 1.0),
-    };
-    [
-        a, c, 0.0, 0.0, //
-        b, d, 0.0, 0.0, //
-        0.0, 0.0, -1.0, 0.0, //
-        tx, ty, 0.0, 1.0,
-    ]
-}
-
 /// The model-view matrix: `setMatrix(Transform4x4f::Identity())`, since
 /// display-list vertices are already transformed.
 pub const IDENTITY: [f32; 16] = [
@@ -132,133 +89,6 @@ pub const IDENTITY: [f32; 16] = [
     0.0, 0.0, 1.0, 0.0, //
     0.0, 0.0, 0.0, 1.0,
 ];
-
-/// `setScissor` for a command's clip rectangle: the GL scissor box
-/// (bottom-left origin), or `None` (scissor test disabled) when it covers
-/// the whole screen, ES's empty clip stack.
-pub fn scissor(clip: Rect, g: &Geometry) -> Option<Rect> {
-    if clip.x <= 0
-        && clip.y <= 0
-        && clip.x + clip.w >= g.screen_width
-        && clip.y + clip.h >= g.screen_height
-    {
-        return None;
-    }
-    Some(to_gl_rect(screen_rect_to_window(clip, g), g.window_height))
-}
-
-/// ES's `Renderer::Vertex` as the client-side arrays read it: position,
-/// texture coordinates, color bytes `r, g, b, a`. 20 bytes, no padding.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GpuVertex {
-    pub pos: [f32; 2],
-    pub tex: [f32; 2],
-    pub col: [u8; 4],
-}
-
-/// Byte offsets of the [`GpuVertex`] fields (`&_vertices[0].pos`, `.tex`,
-/// `.col` in ES's `glVertexPointer` / `glTexCoordPointer` /
-/// `glColorPointer` calls) and its size (`sizeof(Vertex)`, the stride).
-pub const VERTEX_STRIDE: usize = std::mem::size_of::<GpuVertex>();
-pub const VERTEX_POS: usize = std::mem::offset_of!(GpuVertex, pos);
-pub const VERTEX_TEX: usize = std::mem::offset_of!(GpuVertex, tex);
-pub const VERTEX_COL: usize = std::mem::offset_of!(GpuVertex, col);
-
-impl From<&Vertex> for GpuVertex {
-    fn from(v: &Vertex) -> Self {
-        Self {
-            pos: [v.pos.x, v.pos.y],
-            tex: [v.tex.x, v.tex.y],
-            col: convert_color(v.col),
-        }
-    }
-}
-
-fn vertex_bytes(verts: &[GpuVertex]) -> &[u8] {
-    // SAFETY: `GpuVertex` is `repr(C)`, made of `f32`s and `u8`s with no
-    // padding (asserted by a test), so every byte is initialized; `u8` has
-    // no alignment requirement.
-    unsafe { std::slice::from_raw_parts(verts.as_ptr().cast::<u8>(), std::mem::size_of_val(verts)) }
-}
-
-/// One `glDrawArrays` over `count` vertices from `first`, with the state of
-/// `cmds[cmd]` (the first command of the batch).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Batch {
-    pub mode: Primitive,
-    pub first: usize,
-    pub count: usize,
-    pub cmd: usize,
-}
-
-/// Whether two commands can be drawn by the same `glDrawArrays`.
-fn same_state(a: &ListCmd, b: &ListCmd) -> bool {
-    a.kind == b.kind
-        && a.src == b.src
-        && a.dst == b.dst
-        && a.clip == b.clip
-        && same_texture(a.texture.as_ref(), b.texture.as_ref())
-}
-
-/// Converts a frame's display list into one vertex array and the batches
-/// drawing it. Commands that draw nothing (strips of fewer than 3 vertices,
-/// lines of fewer than 2) are skipped; an odd trailing line vertex is
-/// dropped, as `GL_LINES` ignores it. Consecutive strips are joined with
-/// degenerate triangles (face culling is never enabled).
-pub fn build_batches(list: &DisplayList, verts: &mut Vec<GpuVertex>, batches: &mut Vec<Batch>) {
-    verts.clear();
-    batches.clear();
-    let cmds = list.cmds();
-    for (i, (cmd, cmd_verts)) in list.iter().enumerate() {
-        let (src, min) = match cmd.kind {
-            Primitive::Lines => (&cmd_verts[..cmd_verts.len() & !1], 2),
-            Primitive::TriangleStrip => (cmd_verts, 3),
-        };
-        if src.len() < min {
-            continue;
-        }
-        let merge = batches
-            .last()
-            .is_some_and(|b| same_state(&cmds[b.cmd], cmd));
-        if merge {
-            if cmd.kind == Primitive::TriangleStrip {
-                // Degenerate triangles joining the strips: repeat the last
-                // vertex of the previous strip and the first of this one.
-                if let Some(&last) = verts.last() {
-                    verts.push(last);
-                }
-                verts.push(GpuVertex::from(&src[0]));
-            }
-        } else {
-            batches.push(Batch {
-                mode: cmd.kind,
-                first: verts.len(),
-                count: 0,
-                cmd: i,
-            });
-        }
-        verts.extend(src.iter().map(GpuVertex::from));
-        if let Some(b) = batches.last_mut() {
-            b.count = verts.len() - b.first;
-        }
-    }
-}
-
-/// `0xAARRGGBB` texels to `r, g, b, a` bytes (GLES 1 without BGRA uploads).
-pub fn argb_to_rgba(texels: &[u32], out: &mut Vec<u8>) {
-    out.clear();
-    out.reserve(texels.len() * 4);
-    for &t in texels {
-        out.extend_from_slice(&[(t >> 16) as u8, (t >> 8) as u8, t as u8, (t >> 24) as u8]);
-    }
-}
-
-fn words_as_bytes(words: &[u32]) -> &[u8] {
-    // SAFETY: any `u32` is 4 initialized bytes; `u8` has no alignment
-    // requirement.
-    unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), std::mem::size_of_val(words)) }
-}
 
 // ---------------------------------------------------------------------------
 // Context setup
@@ -411,6 +241,7 @@ pub struct GlLegacyBackend {
     verts: Vec<GpuVertex>,
     batches: Vec<Batch>,
     scratch: Vec<u8>,
+    scratch_words: Vec<u32>,
     cache: StateCache,
     /// What a swap does: [`Swap::Synced`] with a `VSync` swap interval,
     /// [`Swap::Presented`] without.
@@ -477,6 +308,7 @@ impl GlLegacyBackend {
             verts: Vec::new(),
             batches: Vec::new(),
             scratch: Vec::new(),
+            scratch_words: Vec::new(),
             cache: StateCache::default(),
             swap: Swap::Synced,
             last_swap: Swap::Unchanged,
@@ -626,27 +458,39 @@ impl GlLegacyBackend {
     }
 
     /// Uploads a [`Texture`]'s texels: `createTexture` when `existing` is
-    /// `None`, else `updateTexture` of the whole (bound) texture. Returns
-    /// the GL name.
+    /// `None`, else `updateTexture` of the texels changed since the last
+    /// upload ([`Texture::dirty_rect`]) into the bound texture. Returns the
+    /// GL name.
     fn upload(&mut self, tex: &Texture, existing: Option<GLuint>) -> GLuint {
         let (w, h) = (tex.width(), tex.height());
+        let r = match existing {
+            Some(_) => tex.dirty_rect(),
+            None => Rect::new(0, 0, w as i32, h as i32),
+        };
         let pixels = tex.pixels();
         let mut scratch = std::mem::take(&mut self.scratch);
+        let mut scratch_words = std::mem::take(&mut self.scratch_words);
         let format = texel_format(tex.kind(), self.rgba_upload);
         let data: &[u8] = match &*pixels {
-            Pixels::Alpha(p) => p,
-            Pixels::Rgba(p) if self.rgba_upload == RgbaUpload::Convert => {
-                argb_to_rgba(p, &mut scratch);
-                &scratch
+            Pixels::Alpha(p) => gather_region(p, w, r, &mut scratch),
+            Pixels::Rgba(p) => {
+                let texels = gather_region(p, w, r, &mut scratch_words);
+                if self.rgba_upload == RgbaUpload::Convert {
+                    argb_to_rgba(texels, &mut scratch);
+                    &scratch
+                } else {
+                    words_as_bytes(texels)
+                }
             }
-            Pixels::Rgba(p) => words_as_bytes(p),
         };
         let name = match existing {
             // updateTexture. ES then rebinds the white texture; here the
             // texture is about to be drawn with, so it stays bound.
             Some(name) => {
-                self.gl
-                    .tex_sub_image_2d(0, 0, w as i32, h as i32, format.format, format.ty, data);
+                if !r.is_empty() {
+                    self.gl
+                        .tex_sub_image_2d(r.x, r.y, r.w, r.h, format.format, format.ty, data);
+                }
                 name
             }
             None => self.create_texture(tex.linear(), tex.repeat(), w, h, format, data),
@@ -654,6 +498,9 @@ impl GlLegacyBackend {
         drop(pixels);
         if scratch.capacity() <= SCRATCH_KEEP {
             self.scratch = scratch;
+        }
+        if scratch_words.capacity() * 4 <= SCRATCH_KEEP {
+            self.scratch_words = scratch_words;
         }
         name
     }
@@ -815,8 +662,10 @@ impl Drop for GlLegacyBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::backend::sdl::screen_rect_to_window;
     use crate::core::math::Vec2;
     use crate::core::renderer::TextureRef;
+    use crate::core::renderer::{Geometry, Vertex};
 
     fn geometry(rotate: i32) -> Geometry {
         Geometry {
@@ -828,37 +677,6 @@ mod tests {
             screen_offset_y: 20,
             screen_rotate: rotate,
         }
-    }
-
-    fn vert(x: f32, y: f32) -> Vertex {
-        Vertex::new(Vec2::new(x, y), Vec2::new(0.0, 0.0), 0xFFFF_FFFF)
-    }
-
-    fn cmd(kind: Primitive, n: usize, texture: Option<TextureRef>, clip: Rect) -> DrawCmd {
-        DrawCmd {
-            kind,
-            verts: (0..n).map(|i| vert(i as f32, 0.0)).collect(),
-            texture,
-            tex_version: 0,
-            src: Blend::SrcAlpha,
-            dst: Blend::OneMinusSrcAlpha,
-            clip,
-            bounds: clip,
-        }
-    }
-
-    #[test]
-    fn color_conversion_matches_es() {
-        // ES convertColor: 0xRRGGBBAA -> 0xAABBGGRR, read as bytes on a
-        // little-endian machine.
-        for c in [0x1122_3344u32, 0xFF00_00FF, 0x0000_0000, 0xFFFF_FFFF] {
-            let es = {
-                let (r, g, b, a) = (c >> 24, (c >> 16) & 255, (c >> 8) & 255, c & 255);
-                (a << 24) | (b << 16) | (g << 8) | r
-            };
-            assert_eq!(convert_color(c), es.to_le_bytes());
-        }
-        assert_eq!(convert_color(0x1122_3344), [0x11, 0x22, 0x33, 0x44]);
     }
 
     #[test]
@@ -875,32 +693,6 @@ mod tests {
         assert_eq!(convert_blend_factor(Blend::OneMinusDstColor), 0x0307);
         assert_eq!(convert_texture_type(TextureType::Rgba), 0x1908);
         assert_eq!(convert_texture_type(TextureType::Alpha), 0x1906);
-    }
-
-    #[test]
-    fn viewport_matches_renderer_init() {
-        assert_eq!(viewport(&geometry(0)), Rect::new(10, 20, 640, 480));
-        assert_eq!(
-            viewport(&geometry(1)),
-            Rect::new(1000 - 20 - 480, 10, 480, 640)
-        );
-        assert_eq!(
-            viewport(&geometry(2)),
-            Rect::new(1000 - 10 - 640, 800 - 20 - 480, 640, 480)
-        );
-        assert_eq!(
-            viewport(&geometry(3)),
-            Rect::new(20, 800 - 10 - 640, 480, 640)
-        );
-        for r in 0..4 {
-            let g = geometry(r);
-            let full = Rect::new(0, 0, g.screen_width, g.screen_height);
-            assert_eq!(viewport(&g), screen_rect_to_window(full, &g));
-        }
-        assert_eq!(
-            to_gl_rect(Rect::new(10, 20, 640, 480), 800),
-            Rect::new(10, 300, 640, 480)
-        );
     }
 
     /// Screen point -> window point (top-left origin) through the
@@ -937,134 +729,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    #[test]
-    fn projection_matches_es_matrix_for_rotation_0() {
-        // orthoProjection(0, w, h, 0, -1, 1)
-        let m = projection(&geometry(0));
-        assert_eq!(m[0], 2.0 / 640.0);
-        assert_eq!(m[5], -2.0 / 480.0);
-        assert_eq!(m[10], -1.0);
-        assert_eq!((m[12], m[13], m[14], m[15]), (-1.0, 1.0, 0.0, 1.0));
-    }
-
-    #[test]
-    fn scissor_follows_set_scissor_for_every_rotation() {
-        let g = geometry(0);
-        assert_eq!(scissor(Rect::new(0, 0, 640, 480), &g), None);
-        // window y = 20 + 40 = 60 -> GL y = 800 - 60 - 50
-        assert_eq!(
-            scissor(Rect::new(30, 40, 100, 50), &g),
-            Some(Rect::new(40, 690, 100, 50))
-        );
-        for r in 1..4 {
-            let g = geometry(r);
-            assert_eq!(scissor(Rect::new(0, 0, 640, 480), &g), None);
-            let w = screen_rect_to_window(Rect::new(30, 40, 100, 50), &g);
-            let (ww, wh) = if r == 2 { (100, 50) } else { (50, 100) };
-            assert_eq!(
-                scissor(Rect::new(30, 40, 100, 50), &g),
-                Some(Rect::new(w.x, 800 - w.y - w.h, ww, wh)),
-                "rotate {r}"
-            );
-        }
-    }
-
-    #[test]
-    fn gpu_vertex_has_es_layout() {
-        assert_eq!(VERTEX_STRIDE, 20);
-        assert_eq!((VERTEX_POS, VERTEX_TEX, VERTEX_COL), (0, 8, 16));
-        let v = GpuVertex::from(&Vertex::new(
-            Vec2::new(1.0, 2.0),
-            Vec2::new(0.5, 0.25),
-            0xAABB_CCDD,
-        ));
-        let bytes = vertex_bytes(std::slice::from_ref(&v));
-        assert_eq!(&bytes[0..4], &1.0f32.to_ne_bytes());
-        assert_eq!(&bytes[4..8], &2.0f32.to_ne_bytes());
-        assert_eq!(&bytes[8..12], &0.5f32.to_ne_bytes());
-        assert_eq!(&bytes[12..16], &0.25f32.to_ne_bytes());
-        assert_eq!(&bytes[16..20], &[0xAA, 0xBB, 0xCC, 0xDD]);
-    }
-
-    #[test]
-    fn consecutive_compatible_strips_share_one_draw() {
-        let clip = Rect::new(0, 0, 640, 480);
-        let tex = Texture::new(TextureType::Rgba, false, false, 1, 1, None);
-        let cmds = vec![
-            cmd(Primitive::TriangleStrip, 4, Some(tex.clone()), clip),
-            cmd(Primitive::TriangleStrip, 4, Some(tex.clone()), clip),
-            cmd(Primitive::TriangleStrip, 4, Some(tex), clip),
-        ];
-        let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
-        assert_eq!(batches.len(), 1);
-        // 4 + (2 + 4) + (2 + 4)
-        assert_eq!(batches[0].count, 16);
-        assert_eq!(verts.len(), 16);
-        // Degenerate join: last of the first strip, first of the second.
-        assert_eq!(verts[4], verts[3]);
-        assert_eq!(verts[5], verts[6]);
-    }
-
-    #[test]
-    fn state_changes_split_batches() {
-        let clip = Rect::new(0, 0, 640, 480);
-        let a = Texture::new(TextureType::Rgba, false, false, 1, 1, None);
-        let b = Texture::new(TextureType::Alpha, false, false, 1, 1, None);
-        let mut blended = cmd(Primitive::TriangleStrip, 4, None, clip);
-        blended.dst = Blend::One;
-        let cmds = vec![
-            cmd(Primitive::TriangleStrip, 4, Some(a.clone()), clip),
-            cmd(Primitive::TriangleStrip, 4, Some(b), clip),
-            cmd(Primitive::TriangleStrip, 4, Some(a), clip),
-            cmd(Primitive::TriangleStrip, 4, None, clip),
-            blended,
-            cmd(Primitive::TriangleStrip, 4, None, Rect::new(0, 0, 10, 10)),
-            cmd(Primitive::Lines, 4, None, Rect::new(0, 0, 10, 10)),
-        ];
-        let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
-        assert_eq!(
-            batches.iter().map(|b| b.cmd).collect::<Vec<_>>(),
-            [0, 1, 2, 3, 4, 5, 6]
-        );
-        assert_eq!(batches[6].mode, Primitive::Lines);
-        assert_eq!(verts.len(), 28);
-    }
-
-    #[test]
-    fn lines_concatenate_and_drop_odd_vertices() {
-        let clip = Rect::new(0, 0, 640, 480);
-        let cmds = vec![
-            cmd(Primitive::Lines, 3, None, clip),
-            cmd(Primitive::Lines, 2, None, clip),
-            cmd(Primitive::TriangleStrip, 2, None, clip),
-            cmd(Primitive::Lines, 1, None, clip),
-        ];
-        let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
-        assert_eq!(
-            batches,
-            [Batch {
-                mode: Primitive::Lines,
-                first: 0,
-                count: 4,
-                cmd: 0
-            }]
-        );
-    }
-
-    #[test]
-    fn argb_words_convert_to_rgba_bytes() {
-        let mut out = vec![9; 3];
-        argb_to_rgba(&[0x8011_2233, 0xFF00_00FF], &mut out);
-        assert_eq!(out, [0x11, 0x22, 0x33, 0x80, 0, 0, 0xFF, 0xFF]);
-        assert_eq!(
-            words_as_bytes(&[0x8011_2233u32]),
-            0x8011_2233u32.to_ne_bytes()
-        );
     }
 
     #[test]
@@ -1329,11 +993,23 @@ mod tests {
         backend.draw(&scene(&glyph, &image));
         assert!(glyph.gpu_handle().is_some() && image.gpu_handle().is_some());
 
-        // Growing the atlas re-uploads it (`updateTexture`).
+        // Growing the atlas re-uploads it (`updateTexture`): only the
+        // changed texels, the others are kept.
         glyph.update(2, 0, 2, 1, &[255, 255]);
         let updated = scene(&glyph, &image);
         backend.draw(&updated);
         assert_matches_software(&backend, &software_frame(&updated), "updated atlas");
+        // two updates between frames (their bounding rectangle), one of an
+        // RGBA texture inside a row
+        glyph.update(0, 1, 1, 1, &[0]);
+        glyph.update(3, 1, 1, 1, &[200]);
+        image.update(1, 1, 1, 1, &[0, 255, 255, 255]);
+        assert_eq!(glyph.dirty_rect(), Rect::new(0, 1, 4, 1));
+        assert_eq!(image.dirty_rect(), Rect::new(1, 1, 1, 1));
+        let partial = scene(&glyph, &image);
+        backend.draw(&partial);
+        assert!(glyph.dirty_rect().is_empty() && image.dirty_rect().is_empty());
+        assert_matches_software(&backend, &software_frame(&partial), "partial updates");
 
         // RGBA textures through ES's plain RGBA upload (GLES 1 without the
         // BGRA extension), whatever the context supports.
@@ -1371,7 +1047,7 @@ mod tests {
 
         // Dropping textures queues their names; the next frame deletes them.
         backend.draw(&[]);
-        drop((updated, converted, glyph, image, glyph2, image2));
+        drop((updated, partial, converted, glyph, image, glyph2, image2));
         assert_eq!(backend.graveyard.borrow().len(), 4);
         backend.draw(&[]);
         assert!(backend.graveyard.borrow().is_empty());

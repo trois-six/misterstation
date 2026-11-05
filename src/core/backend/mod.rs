@@ -19,6 +19,13 @@ pub mod fbdev;
 pub mod gl;
 #[cfg(any(feature = "gl14", feature = "gles1"))]
 pub mod gl_legacy;
+#[cfg(any(
+    feature = "gl",
+    feature = "gl14",
+    feature = "gles1",
+    feature = "vulkan"
+))]
+pub mod gpu;
 pub mod keycodes;
 #[cfg(feature = "sdl")]
 pub mod sdl;

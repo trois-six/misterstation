@@ -38,6 +38,7 @@ use ash::vk;
 use ash::vk::Handle;
 use log::{error, info};
 
+use super::gpu::{Batch, GpuVertex, build_batches, vertex_bytes, words_as_bytes};
 use super::sdl::{SdlDisplay, screen_rect_to_window};
 use context::{DeviceBox, InstanceBox, SurfaceQuery};
 use painter::{FRAMES_IN_FLIGHT, Painter};
@@ -46,18 +47,12 @@ use swapchain::{
 };
 
 use crate::core::renderer::{
-    Backend, Blend, DisplayList, DrawCmd, Geometry, ListCmd, Primitive, Rect, Swap, TextureType,
-    Vertex, same_texture,
+    Backend, Blend, DisplayList, DrawCmd, Geometry, Primitive, Rect, Swap, TextureType,
 };
 
 // ---------------------------------------------------------------------------
-// Pure helpers (unit tested)
-
-/// `Renderer::convertColor`: ES `0xRRGGBBAA` to the bytes `r, g, b, a`
-/// read by the `R8G8B8A8_UNORM` vertex attribute.
-pub fn convert_color(color: u32) -> [u8; 4] {
-    color.to_be_bytes()
-}
+// Pure helpers (unit tested; the vertex layout and the batching shared with
+// the GL backends are in `super::gpu`)
 
 /// `convertBlendFactor`.
 pub fn convert_blend_factor(factor: Blend) -> vk::BlendFactor {
@@ -123,106 +118,11 @@ pub fn scissor_rect(clip: Rect, g: &Geometry, extent: vk::Extent2D) -> Option<Re
     (!r.is_empty()).then_some(r)
 }
 
-/// ES's `Renderer::Vertex` as laid out in the vertex buffer: position,
-/// texture coordinates, color bytes `r, g, b, a`. 20 bytes, no padding.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GpuVertex {
-    pub pos: [f32; 2],
-    pub tex: [f32; 2],
-    pub col: [u8; 4],
-}
-
-impl From<&Vertex> for GpuVertex {
-    fn from(v: &Vertex) -> Self {
-        Self {
-            pos: [v.pos.x, v.pos.y],
-            tex: [v.tex.x, v.tex.y],
-            col: convert_color(v.col),
-        }
-    }
-}
-
-fn vertex_bytes(verts: &[GpuVertex]) -> &[u8] {
-    // SAFETY: `GpuVertex` is `repr(C)`, made of `f32`s and `u8`s with no
-    // padding (asserted by a test), so every byte is initialized; `u8` has
-    // no alignment requirement.
-    unsafe { std::slice::from_raw_parts(verts.as_ptr().cast::<u8>(), std::mem::size_of_val(verts)) }
-}
-
-fn words_as_bytes(words: &[u32]) -> &[u8] {
-    // SAFETY: any `u32` is 4 initialized bytes; `u8` has no alignment
-    // requirement.
-    unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), std::mem::size_of_val(words)) }
-}
-
 fn floats_as_bytes(floats: &[f32]) -> &[u8] {
     // SAFETY: any `f32` is 4 initialized bytes; `u8` has no alignment
     // requirement.
     unsafe {
         std::slice::from_raw_parts(floats.as_ptr().cast::<u8>(), std::mem::size_of_val(floats))
-    }
-}
-
-/// One `vkCmdDraw` over `count` vertices from `first`, with the state of
-/// `cmds[cmd]` (the first command of the batch).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Batch {
-    pub mode: Primitive,
-    pub first: usize,
-    pub count: usize,
-    pub cmd: usize,
-}
-
-/// Whether two commands can be drawn by the same `vkCmdDraw`.
-fn same_state(a: &ListCmd, b: &ListCmd) -> bool {
-    a.kind == b.kind
-        && a.src == b.src
-        && a.dst == b.dst
-        && a.clip == b.clip
-        && same_texture(a.texture.as_ref(), b.texture.as_ref())
-}
-
-/// Converts a frame's display list into one vertex array and the batches
-/// drawing it, exactly like the GL backend. Commands that draw nothing
-/// (strips of fewer than 3 vertices, lines of fewer than 2) are skipped;
-/// an odd trailing line vertex is dropped, as a line list ignores it.
-pub fn build_batches(list: &DisplayList, verts: &mut Vec<GpuVertex>, batches: &mut Vec<Batch>) {
-    verts.clear();
-    batches.clear();
-    let cmds = list.cmds();
-    for (i, (cmd, cmd_verts)) in list.iter().enumerate() {
-        let (src, min) = match cmd.kind {
-            Primitive::Lines => (&cmd_verts[..cmd_verts.len() & !1], 2),
-            Primitive::TriangleStrip => (cmd_verts, 3),
-        };
-        if src.len() < min {
-            continue;
-        }
-        let merge = batches
-            .last()
-            .is_some_and(|b| same_state(&cmds[b.cmd], cmd));
-        if merge {
-            if cmd.kind == Primitive::TriangleStrip {
-                // Degenerate triangles joining the strips: repeat the last
-                // vertex of the previous strip and the first of this one.
-                if let Some(&last) = verts.last() {
-                    verts.push(last);
-                }
-                verts.push(GpuVertex::from(&src[0]));
-            }
-        } else {
-            batches.push(Batch {
-                mode: cmd.kind,
-                first: verts.len(),
-                count: 0,
-                cmd: i,
-            });
-        }
-        verts.extend(src.iter().map(GpuVertex::from));
-        if let Some(b) = batches.last_mut() {
-            b.count = verts.len() - b.first;
-        }
     }
 }
 
@@ -596,8 +496,6 @@ impl Drop for VulkanBackend {
 #[cfg(test)]
 mod unit_tests {
     use super::*;
-    use crate::core::math::Vec2;
-    use crate::core::renderer::{Texture, TextureRef};
 
     fn geometry(rotate: i32) -> Geometry {
         Geometry {
@@ -611,39 +509,10 @@ mod unit_tests {
         }
     }
 
-    fn vert(x: f32, y: f32) -> Vertex {
-        Vertex::new(Vec2::new(x, y), Vec2::new(0.0, 0.0), 0xFFFF_FFFF)
-    }
-
-    fn cmd(kind: Primitive, n: usize, texture: Option<TextureRef>, clip: Rect) -> DrawCmd {
-        DrawCmd {
-            kind,
-            verts: (0..n).map(|i| vert(i as f32, 0.0)).collect(),
-            texture,
-            tex_version: 0,
-            src: Blend::SrcAlpha,
-            dst: Blend::OneMinusSrcAlpha,
-            clip,
-            bounds: clip,
-        }
-    }
-
     const EXTENT: vk::Extent2D = vk::Extent2D {
         width: 1000,
         height: 800,
     };
-
-    #[test]
-    fn color_conversion_matches_es() {
-        // ES convertColor: 0xRRGGBBAA -> 0xAABBGGRR, read as bytes on a
-        // little-endian machine.
-        let c = 0x1122_3344;
-        let es = {
-            let (r, g, b, a) = (c >> 24, (c >> 16) & 255, (c >> 8) & 255, c & 255);
-            (a << 24) | (b << 16) | (g << 8) | r
-        };
-        assert_eq!(convert_color(c), es.to_le_bytes());
-    }
 
     #[test]
     fn only_fifo_presents_pace_the_main_loop() {
@@ -769,98 +638,6 @@ mod unit_tests {
     }
 
     #[test]
-    fn gpu_vertex_has_es_layout() {
-        assert_eq!(std::mem::size_of::<GpuVertex>(), 20);
-        let v = GpuVertex::from(&Vertex::new(
-            Vec2::new(1.0, 2.0),
-            Vec2::new(0.5, 0.25),
-            0xAABB_CCDD,
-        ));
-        let bytes = vertex_bytes(std::slice::from_ref(&v));
-        assert_eq!(&bytes[0..4], &1.0f32.to_ne_bytes());
-        assert_eq!(&bytes[12..16], &0.25f32.to_ne_bytes());
-        assert_eq!(&bytes[16..20], &[0xAA, 0xBB, 0xCC, 0xDD]);
-    }
-
-    #[test]
-    fn consecutive_compatible_strips_share_one_draw() {
-        let clip = Rect::new(0, 0, 640, 480);
-        let tex = Texture::new(TextureType::Rgba, false, false, 1, 1, None);
-        let cmds = vec![
-            cmd(Primitive::TriangleStrip, 4, Some(tex.clone()), clip),
-            cmd(Primitive::TriangleStrip, 4, Some(tex.clone()), clip),
-            cmd(Primitive::TriangleStrip, 4, Some(tex), clip),
-        ];
-        let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
-        assert_eq!(batches.len(), 1);
-        assert_eq!(batches[0].count, 16);
-        assert_eq!(verts[4], verts[3]);
-        assert_eq!(verts[5], verts[6]);
-    }
-
-    #[test]
-    fn state_changes_split_batches() {
-        let clip = Rect::new(0, 0, 640, 480);
-        let a = Texture::new(TextureType::Rgba, false, false, 1, 1, None);
-        let b = Texture::new(TextureType::Alpha, false, false, 1, 1, None);
-        let mut inverted = cmd(Primitive::TriangleStrip, 4, None, clip);
-        inverted.src = Blend::OneMinusDstColor;
-        inverted.dst = Blend::Zero;
-        let cmds = vec![
-            cmd(Primitive::TriangleStrip, 4, Some(a.clone()), clip),
-            cmd(Primitive::TriangleStrip, 4, Some(b), clip),
-            cmd(Primitive::TriangleStrip, 4, Some(a), clip),
-            cmd(Primitive::TriangleStrip, 4, None, clip),
-            inverted,
-            cmd(Primitive::TriangleStrip, 4, None, Rect::new(0, 0, 10, 10)),
-            cmd(Primitive::Lines, 4, None, Rect::new(0, 0, 10, 10)),
-        ];
-        let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
-        assert_eq!(
-            batches.iter().map(|b| b.cmd).collect::<Vec<_>>(),
-            [0, 1, 2, 3, 4, 5, 6]
-        );
-        assert_eq!(verts.len(), 28);
-        let shaders: Vec<Shader> = batches.iter().map(|b| shader_for(&cmds[b.cmd])).collect();
-        assert_eq!(
-            shaders,
-            [
-                Shader::Rgba,
-                Shader::Alpha,
-                Shader::Rgba,
-                Shader::Color,
-                Shader::Color,
-                Shader::Color,
-                Shader::Color
-            ]
-        );
-    }
-
-    #[test]
-    fn lines_concatenate_and_drop_odd_vertices() {
-        let clip = Rect::new(0, 0, 640, 480);
-        let cmds = vec![
-            cmd(Primitive::Lines, 3, None, clip),
-            cmd(Primitive::Lines, 2, None, clip),
-            cmd(Primitive::TriangleStrip, 2, None, clip),
-            cmd(Primitive::Lines, 1, None, clip),
-        ];
-        let (mut verts, mut batches) = (Vec::new(), Vec::new());
-        build_batches(&DisplayList::from_cmds(&cmds), &mut verts, &mut batches);
-        assert_eq!(
-            batches,
-            [Batch {
-                mode: Primitive::Lines,
-                first: 0,
-                count: 4,
-                cmd: 0
-            }]
-        );
-    }
-
-    #[test]
     fn pipeline_keys_distinguish_blend_pairs_and_primitives() {
         let k = |shader, prim, src, dst| PipelineKey {
             shader,
@@ -946,6 +723,30 @@ mod unit_tests {
         let mut out = [0u8; 3];
         painter::write_texels(&alpha, RgbaUpload::Bgra, &mut out);
         assert_eq!(out, [1, 2, 3]);
+    }
+
+    #[test]
+    fn regions_are_written_tightly_packed() {
+        use crate::core::renderer::Pixels;
+        // 3 x 2 texels
+        let rgba = Pixels::Rgba(vec![1, 2, 3, 0x8011_2233, 5, 0xFF00_00FF]);
+        let mut out = [0u8; 8];
+        painter::write_region(
+            &rgba,
+            3,
+            Rect::new(0, 1, 2, 1),
+            RgbaUpload::Convert,
+            &mut out,
+        );
+        assert_eq!(out, [0x11, 0x22, 0x33, 0x80, 0, 0, 5, 0]);
+        let mut out = [0u8; 8];
+        painter::write_region(&rgba, 3, Rect::new(2, 0, 1, 2), RgbaUpload::Bgra, &mut out);
+        assert_eq!(&out[..4], &3u32.to_ne_bytes());
+        assert_eq!(&out[4..], &0xFF00_00FFu32.to_ne_bytes());
+        let alpha = Pixels::Alpha(vec![1, 2, 3, 4, 5, 6]);
+        let mut out = [0u8; 4];
+        painter::write_region(&alpha, 3, Rect::new(1, 0, 2, 2), RgbaUpload::Bgra, &mut out);
+        assert_eq!(out, [2, 3, 5, 6]);
     }
 
     #[test]
