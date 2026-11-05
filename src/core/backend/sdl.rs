@@ -31,8 +31,10 @@ use sdl2::video::{Window, WindowBuildError};
 use sdl2::{EventPump, JoystickSubsystem, Sdl, VideoSubsystem};
 
 use super::{Event, EventSource, JoystickId, JoystickInfo, Platform, RendererKind, VideoConfig};
+use crate::core::image_io;
 use crate::core::renderer::software::{SoftwareBackend, Surface};
 use crate::core::renderer::{self, Geometry, Rect};
+use crate::core::resources::resource_manager;
 
 /// ES creates its window with this title; kept so window rules and scripts
 /// written for ES keep matching.
@@ -40,10 +42,6 @@ const WINDOW_TITLE: &str = "EmulationStation";
 
 /// `SDL_WINDOWPOS_UNDEFINED_MASK`.
 const WINDOWPOS_UNDEFINED_MASK: i32 = 0x1FFF_0000;
-
-/// `resources/window_icon_256.png`, loaded by ES through `ResourceManager`
-/// (`:/window_icon_256.png`).
-const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../resources/window_icon_256.png");
 
 // ---------------------------------------------------------------------------
 // Pure helpers (unit tested)
@@ -307,24 +305,40 @@ impl SdlDisplay {
         })
     }
 
-    /// `Renderer::setIcon`. The PNG is decoded top-down already, so ES's
-    /// `flipPixelsVert` (needed for FreeImage's bottom-up rows) is not.
+    /// `Renderer::setIcon`.
     pub(super) fn set_icon(&mut self) {
-        let Ok(img) = image::load_from_memory(WINDOW_ICON_PNG) else {
+        let Some((mut raw_data, width, height)) = window_icon() else {
             return;
         };
-        let mut rgba = img.to_rgba8();
-        let (w, h) = rgba.dimensions();
+        // try creating SDL surface from logo data
         if let Ok(surface) = sdl2::surface::Surface::from_data(
-            &mut rgba,
-            w,
-            h,
-            w * 4,
+            &mut raw_data,
+            width,
+            height,
+            width * 4,
             sdl2::pixels::PixelFormatEnum::RGBA32,
         ) {
             self.window.set_icon(surface);
         }
     }
+}
+
+/// The pixels of `:/window_icon_256.png` (RGBA, top row first), read
+/// through `ResourceManager` like ES's `setIcon`; `None` when it cannot be
+/// read or decoded (no icon, as in ES).
+fn window_icon() -> Option<(Vec<u8>, u32, u32)> {
+    let res_data = resource_manager::get_file_data(":/window_icon_256.png");
+    let (mut raw_data, width, height) = image_io::load_from_memory_rgba32(res_data.as_slice());
+    if raw_data.is_empty() {
+        return None;
+    }
+    // FreeImage's rows are bottom-up
+    image_io::flip_pixels_vert(&mut raw_data, width, height);
+    Some((
+        raw_data,
+        u32::try_from(width).ok()?,
+        u32::try_from(height).ok()?,
+    ))
 }
 
 /// Opens the SDL window, the renderer selected by `config.renderer` and the
@@ -1008,6 +1022,20 @@ pub(super) mod tests {
         };
         assert!(!needs_repaint(&moved));
         assert_eq!(map_event(moved), Some(Event::Other));
+    }
+
+    /// `setIcon` reads `:/window_icon_256.png` through `ResourceManager`
+    /// (the bundled one: `cargo test` runs in the repository root) and
+    /// hands SDL its rows top first.
+    #[test]
+    fn window_icon_is_read_through_the_resource_manager() {
+        let _lock = crate::core::test_lock::lock();
+        let (pixels, w, h) = window_icon().expect("bundled icon");
+        assert_eq!((w, h), (256, 256));
+        let path = resource_manager::get_resource_path(":/window_icon_256.png");
+        assert!(path.ends_with("/resources/window_icon_256.png"), "{path}");
+        let expected = image::open(&path).unwrap().to_rgba8();
+        assert_eq!(pixels, expected.into_raw());
     }
 
     #[test]
