@@ -1984,6 +1984,10 @@ pub fn run(argv: &[String]) -> i32 {
         window::remove_gui(top);
         window::flush_deferred();
     }
+    // a Wi-Fi menu closed just before quitting finishes saving the daemon's
+    // configuration
+    #[cfg(feature = "mister-system")]
+    crate::app::mister::system::wpa::wait_closed();
 
     // Batocera's `ViewController::saveState`: the system shown, for START
     // ON SYSTEM: LAST SYSTEM (before the systems are deleted)
