@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:00:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -80,6 +80,7 @@ first frame) and `settle` (2 s), and ends with `end` (SIGTERM, clean exit).
 | `screensaver-dim`, `-black`, `-slideshow` | media, `ScreenSaverTime` 3 s | `screensaver` 10-12 s | yes |
 | `mister-menus` | fixture, `MiSTerSystemMenus` on | MiSTer mode in a `bwrap` sandbox (fake `/sys/module/MiSTer_fb/parameters/mode`, empty `/media/fat`): `open-system-settings`, `system-idle`, then each SYSTEM SETTINGS screen except BLUETOOTH (host BlueZ) and UPDATES (network) | no |
 | `large-startup` | large | `idle` 3 s | yes |
+| `large-startup-batocera` | large, Batocera's carbon (pinned b921e173, sparse) | `idle` 3 s | no |
 | `large-gamelist` | large, detailed | `carousel` (5 x Right, 5 x Left), `enter` (5,000-game list), `list-hold`, `list-pages`, `back` | yes |
 
 ## 1.3 Tools and metrics
@@ -559,6 +560,8 @@ at 600 M instructions per second.
 | WP4 | settings save | `menu` | 183 k -> 116 k `Ir` per save, about 500 -> 5 allocations | under 1 ms per save |
 | WP4 | SIGTERM | all | clean shutdown with the native backends (status 0 in the harness) | - |
 | WP5 | #9 (data model memory, B10) | `large-startup` | heap in use after loading 44.1 -> 34.6 MB; allocations to the first frame 331 k -> 258 k; RSS peak 71.9 -> 60.5 MB | about 9.5 MB of RAM at 8,050 games (about 24 MB at 20k); CPU neutral |
+| WP12 | theme memory | `large-startup-batocera` | peak heap 101.7 -> 75.7 MB, RSS 128.9 -> 113.0 MB; theme heap 744 -> 178 KB per system | -18 MB with 32 systems, +0.18 s at start-up |
+| WP12 | theme memory | `large-startup` | peak heap 52.2 -> 50.8 MB; theme heap 55 -> 19 KB per system | -1.2 MB, +8 ms |
 | E | #6 | `menu` | resource opens 542 -> 96, stats 661 -> 215, texture-load instructions 27.6 M -> 2.7 M | 3-10 ms and 10-60 SD card reads per menu opening |
 | E | #6 | `mister-menus` | opens 317 -> 78 (`option_arrow.svg` 114 -> 2, `busy_*.svg` 13-16 -> at most 7) | same per screen |
 | E | #4 (texture cache) | `menu` idle / `gamelist-grid` idle | cache instructions per iteration 813 -> 182 / 2,123 -> 462; allocations per iteration 98.9 -> 97.0 / 114 -> 109 | 1-3 µs and 2-5 allocations per frame |

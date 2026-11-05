@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -55,7 +55,7 @@ The keys are read with `settings::get_*_or` and written with
 OTHER SETTINGS > TOOLS shows ENABLE WEB API, ENABLE PUBLIC WEB API ACCESS
 (Batocera's label and description, "Allow public web access API using
 http://<host name>:1234"[^bato-menu]), WEB API TOKEN and ALLOW
-DESTRUCTIVE WEB API REQUESTS. Turning public access on without a token
+DESTRUCTIVE WEB API REQUESTS (WEB API TOKEN is masked in its row and typed in a password entry; it is shown once in clear when it is made up). Turning public access on without a token
 makes one up (16 characters without `l`, `o`, `0`, `1`, in groups of
 four: 80 bits from `ring`'s system random) and shows it in a message
 box. Batocera asks for a reboot; here the menu applies the change when

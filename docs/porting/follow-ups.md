@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -77,6 +77,10 @@ their porting notes, except this one, still to be made.
 
 | Item | Fix |
 |---|---|
+| Theme storyboards and bindings are shared within a theme only (about 30 KB per Batocera system) | `Arc` instead of `Rc` in `theme_data`, `storyboard_animator.rs`, `theme_ext.rs` |
+| Two network checks: the theme installer's interface-address check and the overlay's default-route check (used by the `cheevos` action) | one shared check |
+| The web API's `/addgames` reads the elements of `es_systems.cfg` it needs itself | a public `SystemData::load_system_named` on the existing parsing |
+| With `ScrollLoadMedias` on, Batocera fires game-selected and speaks each game while scrolling; the port skips them while scrolling | decide whether to match Batocera (one script per game during fast scrolls) |
 | `file_system_util::exists` keeps a copy of every path it caches (1.37 MB with 8,050 games) | share or intern the cached paths |
 | The start-up heap peak now comes from the gamelist parse buffers of the systems loading in parallel | bound the buffers held at once (parse, then drop each buffer before the next system) |
 | `OptimizeVRAM` only reduces images whose sides are multiples of the reduction factor (much real box art has an odd height) | keep the original size on `Texture` for `mip_for`, and compute the footprint from it in `software.rs` (`rect`, `triangle`) |
