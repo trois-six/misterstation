@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T23:00:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -140,6 +140,12 @@ program, a scripted fake in the tests):
   `SDL_Init`, the signal's default action applies.
 * `Event::Other` (mouse, window, any SDL event ES ignores) ends waits and
   resets the counters like in ES.
+* Besides input and the refresh descriptor, the wait also ends on the
+  descriptors registered with `core::wait_fds` (the overlays' netlink
+  sockets, the mixer's control events, the `Volume.dat` watch): the
+  native backends add them to their `poll` set, SDL uses a helper thread
+  only while something is watched (see the
+  [overlays notes](/porting/batocera-overlays.md), "Watched descriptors").
 
 ## Frame pacing
 
