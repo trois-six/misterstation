@@ -366,6 +366,12 @@ impl TextureDataShared {
     pub fn reduction(&self) -> u32 {
         self.lock().reduction
     }
+
+    /// The path the texture loads from.
+    #[cfg(test)]
+    pub(crate) fn path(&self) -> String {
+        self.lock().path.clone()
+    }
 }
 
 /// `class TextureData`.

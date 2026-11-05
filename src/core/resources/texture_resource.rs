@@ -7,6 +7,7 @@
 //! main-thread state here; a resource is identified by a unique id where ES
 //! uses its address.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::{Rc, Weak};
@@ -36,6 +37,10 @@ thread_local! {
     /// registered.
     static ALL_TEXTURES: RefCell<BTreeMap<TextureKey, Weak<TextureResource>>> =
         const { RefCell::new(BTreeMap::new()) };
+    /// The folders [`map_key_path`] found to be real folders (not symbolic
+    /// links) or not: one entry per folder named before a `..` in a
+    /// texture path (a theme's system folders).
+    static REAL_FOLDERS: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
 }
 
 static NEXT_KEY: AtomicU64 = AtomicU64::new(1);
@@ -290,7 +295,27 @@ impl TextureResource {
             return tex;
         }
 
-        let key: TextureKeyType = (canonical_path, tile);
+        // Deliberate difference: the map is keyed by the file the path
+        // names, `folder/..` pairs removed (see `map_key_path`): the
+        // systems of a theme set name the files of a shared theme file
+        // through their own folder (RetroPie carbon's art, as
+        // `.../carbon/<system>/../art/...`) and share one texture of each
+        // instead of loading it once per system. The texture loads from
+        // the path of its first requester, as ES's would.
+        // (SVGs are not in the map)
+        let same_file = if canonical_path.ends_with(".svg") {
+            None
+        } else {
+            match map_key_path(&canonical_path) {
+                Cow::Owned(same_file) => Some(same_file),
+                Cow::Borrowed(_) => None,
+            }
+        };
+        // (the path loaded, and the key)
+        let (path, key): (Option<String>, TextureKeyType) = match same_file {
+            Some(same_file) => (Some(canonical_path), (same_file, tile)),
+            None => (None, (canonical_path, tile)),
+        };
         let found = TEXTURE_MAP.with(|map| map.borrow().get(&key).and_then(Weak::upgrade));
         if let Some(tex) = found {
             if let Some(data) = tex.peek_data().filter(|_| grow) {
@@ -300,7 +325,8 @@ impl TextureResource {
         }
 
         // need to create it
-        let tex = TextureResource::new(&key.0, tile, dynamic, block, bound);
+        let path = path.as_deref().unwrap_or(&key.0);
+        let tex = TextureResource::new(path, tile, dynamic, block, bound);
         // When block=false, pass enableLoading=false to avoid re-triggering a
         // synchronous load — the constructor already queued it for async
         // loading via TextureLoader.
@@ -520,6 +546,54 @@ pub fn optimize_vram() -> bool {
         && renderer::get_screen_rotate() == 0
 }
 
+/// The `sTextureMap` key of the generic path `path`: `path` without its
+/// `folder/..` pairs when `folder` is a real folder (not a symbolic link),
+/// which names the same file (`theme_data`'s theme file key, with the
+/// folders checked once for the program's life: a theme's system folders,
+/// one `lstat` each). Any other path (relative, with `.` or empty
+/// components, a link or a missing folder before `..`, `:/` resources) is
+/// its own key.
+fn map_key_path(path: &str) -> Cow<'_, str> {
+    if !path.starts_with('/') || !path.contains("/../") {
+        return Cow::Borrowed(path);
+    }
+
+    let mut key = String::with_capacity(path.len());
+    for part in path[1..].split('/') {
+        match part {
+            "" | "." => return Cow::Borrowed(path),
+            ".." => {
+                // `key/..` is the folder holding `key` when `key` is a real
+                // folder
+                if key.is_empty() || !is_real_folder(&key) {
+                    return Cow::Borrowed(path);
+                }
+                let parent = key.rfind('/').unwrap_or(0);
+                key.truncate(parent);
+            }
+            _ => {
+                key.push('/');
+                key.push_str(part);
+            }
+        }
+    }
+    if key.is_empty() {
+        return Cow::Borrowed(path);
+    }
+    Cow::Owned(key)
+}
+
+/// `path` is a folder and not a symbolic link (`lstat`: the components
+/// before it may be links), checked once.
+fn is_real_folder(path: &str) -> bool {
+    if let Some(known) = REAL_FOLDERS.with(|f| f.borrow().get(path).copied()) {
+        return known;
+    }
+    let real = std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir());
+    REAL_FOLDERS.with(|f| f.borrow_mut().insert(path.to_owned(), real));
+    real
+}
+
 /// A requester's draw bound as the texture data keeps it: `None` when
 /// `OptimizeVRAM` doesn't apply.
 fn draw_bound(bound: Option<Vec2>, tile: bool) -> Option<(f32, f32)> {
@@ -651,6 +725,69 @@ mod tests {
         assert!(with_manager(|m| m.get(key, false)).is_none());
         let d = TextureResource::get(png, false, false, true, true);
         assert_ne!(d.key(), key);
+    }
+
+    #[test]
+    fn files_named_through_their_folder_share_a_texture() {
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        for d in [
+            "theme/snes",
+            "theme/nes",
+            "theme/art",
+            "other/sub",
+            "other/art",
+        ] {
+            std::fs::create_dir_all(format!("{root}/{d}")).unwrap();
+        }
+        write_png(
+            std::path::Path::new(&format!("{root}/theme/art/x.png")),
+            4,
+            2,
+        );
+        write_png(
+            std::path::Path::new(&format!("{root}/other/art/x.png")),
+            6,
+            2,
+        );
+        std::os::unix::fs::symlink(format!("{root}/other/sub"), format!("{root}/theme/link"))
+            .unwrap();
+
+        let get = |p: &str| TextureResource::get(p, false, false, true, true);
+        let snes = get(&format!("{root}/theme/snes/../art/x.png"));
+        let nes = get(&format!("{root}/theme/nes/../art/x.png"));
+        let direct = get(&format!("{root}/theme/art/x.png"));
+        assert!(Rc::ptr_eq(&snes, &nes));
+        assert!(Rc::ptr_eq(&snes, &direct));
+        // loaded from its first requester's path
+        let path = snes.texture_data().unwrap().shared().path();
+        assert_eq!(path, format!("{root}/theme/snes/../art/x.png"));
+        // the tile flag still tells textures apart
+        let tiled = TextureResource::get(
+            &format!("{root}/theme/nes/../art/x.png"),
+            true,
+            false,
+            true,
+            true,
+        );
+        assert!(!Rc::ptr_eq(&snes, &tiled));
+
+        // `link/..` is the link target's parent: another file
+        let linked = get(&format!("{root}/theme/link/../art/x.png"));
+        assert!(!Rc::ptr_eq(&snes, &linked));
+        assert_eq!(linked.get_size(), Vec2i::new(6, 2));
+        // a missing folder before `..`, `.` components: their own keys
+        let missing = format!("{root}/theme/missing/../art/x.png");
+        assert_eq!(map_key_path(&missing), missing);
+        let dot = format!("{root}/theme/./snes/../art/x.png");
+        assert_eq!(map_key_path(&dot), dot);
+        assert_eq!(map_key_path(":/frame.png"), ":/frame.png");
+        assert_eq!(map_key_path("a/../b.png"), "a/../b.png");
+        assert_eq!(
+            map_key_path(&format!("{root}/theme/snes/../../theme/art/x.png")),
+            format!("{root}/theme/art/x.png")
+        );
     }
 
     #[test]
