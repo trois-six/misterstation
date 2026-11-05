@@ -76,6 +76,19 @@ struct Inner {
     /// released the texture is dropped like ES (which held the mutex for the
     /// whole rasterization) would have dropped it.
     ram_generation: u64,
+    /// `OptimizeVRAM`: the largest box (screen pixels) any requester draws
+    /// the image in; `None`: unknown, the image is kept whole.
+    draw_bound: Option<(f32, f32)>,
+    /// `OptimizeVRAM`: the 2x box steps the pixels in RAM / VRAM were
+    /// reduced by ([`reduce`]); `width` and `height` stay the image's.
+    reduction: u32,
+}
+
+impl Inner {
+    /// The size of the pixels held (the image's, reduced).
+    fn stored_size(&self) -> (usize, usize) {
+        (self.width >> self.reduction, self.height >> self.reduction)
+    }
 }
 
 /// The part of `TextureData` the loader thread works on.
@@ -127,6 +140,7 @@ impl TextureDataShared {
         inner.source_width = sizes.source_width;
         inner.width = sizes.width;
         inner.height = sizes.height;
+        inner.reduction = 0;
         inner.data_rgba = Some(pixels);
     }
 
@@ -199,7 +213,36 @@ impl TextureDataShared {
             inner.scalable = false;
         }
 
-        self.init_from_rgba_vec(image_rgba, width, height)
+        self.init_from_image(image_rgba, width, height)
+    }
+
+    /// `initFromRGBA` for a decoded image: kept reduced by the steps its
+    /// draw bound allows (`OptimizeVRAM`, see [`reduce`]); `width` and
+    /// `height` stay the image's, so sizes and layout don't change.
+    fn init_from_image(&self, image_rgba: Vec<u8>, width: usize, height: usize) -> bool {
+        let mut steps = reduce::steps(width, height, self.lock().draw_bound);
+        loop {
+            if steps == 0 {
+                return self.init_from_rgba_vec(image_rgba, width, height);
+            }
+            // reduced without holding the lock
+            let reduced = reduce::reduce_rgba(&image_rgba, width, height, steps);
+            let mut inner = self.lock();
+            if inner.data_rgba.is_some() || inner.uploaded {
+                return true;
+            }
+            // a larger bound was requested meanwhile: reduce less
+            let now = reduce::steps(width, height, inner.draw_bound);
+            if now < steps {
+                steps = now;
+                continue;
+            }
+            inner.data_rgba = Some(RamPixels::Owned(reduced));
+            inner.width = width;
+            inner.height = height;
+            inner.reduction = steps;
+            return true;
+        }
     }
 
     /// `initFromRGBA`, taking ownership of the pixels (ES copies them).
@@ -213,6 +256,7 @@ impl TextureDataShared {
         inner.data_rgba = Some(RamPixels::Owned(data_rgba));
         inner.width = width;
         inner.height = height;
+        inner.reduction = 0;
         true
     }
 
@@ -308,6 +352,19 @@ impl TextureDataShared {
         let mut inner = self.lock();
         inner.data_rgba = None;
         inner.ram_generation = inner.ram_generation.wrapping_add(1);
+    }
+
+    /// Bytes of the pixels once loaded (reduced by `OptimizeVRAM`): the
+    /// `width * height * 4` of ES's memory accounting. Doesn't load.
+    pub fn texel_bytes(&self) -> usize {
+        let inner = self.lock();
+        let (w, h) = inner.stored_size();
+        w * h * 4
+    }
+
+    /// The 2x box steps the loaded pixels were reduced by.
+    pub fn reduction(&self) -> u32 {
+        self.lock().reduction
     }
 }
 
@@ -413,13 +470,14 @@ impl TextureData {
             return false;
         }
 
-        // Upload texture
+        // Upload texture (at its stored size, reduced by OptimizeVRAM)
+        let (width, height) = inner.stored_size();
         let texture = renderer::create_texture(
             TextureType::Rgba,
             true,
             self.tile,
-            inner.width as u32,
-            inner.height as u32,
+            width as u32,
+            height as u32,
             Some(data),
         );
         // GL's createTexture leaves the new texture bound.
@@ -445,13 +503,56 @@ impl TextureData {
     }
 
     /// `getVRAMUsage`: the amount of VRAM currently used by this texture.
+    ///
+    /// Deliberate difference: the bytes really held, with the reduction of
+    /// `OptimizeVRAM` and the mip levels the software renderer built (a GL
+    /// texture has none; ES's `width * height * 4` left them out of
+    /// `MaxVRAM`: up to a third more memory than counted).
     pub fn get_vram_usage(&self) -> usize {
         let inner = self.shared.lock();
-        if inner.uploaded || inner.data_rgba.is_some() {
-            inner.width * inner.height * 4
+        if let Some(texture) = self.texture.borrow().as_ref() {
+            texture.mem_usage()
+        } else if inner.uploaded || inner.data_rgba.is_some() {
+            let (w, h) = inner.stored_size();
+            w * h * 4
         } else {
             0
         }
+    }
+
+    /// `OptimizeVRAM`: the box (screen pixels) the image is drawn in at
+    /// most, set before the first load (`None`: unknown, kept whole).
+    pub fn set_draw_bound(&self, bound: Option<(f32, f32)>) {
+        self.shared.lock().draw_bound = bound;
+    }
+
+    /// `OptimizeVRAM`: whether the image has a draw bound (else it is kept
+    /// whole whatever is requested).
+    pub fn is_bounded(&self) -> bool {
+        self.shared.lock().draw_bound.is_some()
+    }
+
+    /// `OptimizeVRAM`: one more requester draws the image in `bound` at
+    /// most (`None`: at any size). The bound kept grows to cover every
+    /// request; returns true when the loaded pixels are now reduced too
+    /// much: the caller reloads them.
+    pub fn request_draw_bound(&self, bound: Option<(f32, f32)>) -> bool {
+        let mut inner = self.shared.lock();
+        let merged = match (inner.draw_bound, bound) {
+            (Some(a), Some(b)) => Some((a.0.max(b.0), a.1.max(b.1))),
+            _ => None,
+        };
+        if merged == inner.draw_bound {
+            return false;
+        }
+        inner.draw_bound = merged;
+        let loaded = inner.uploaded || inner.data_rgba.is_some();
+        loaded && inner.reduction > reduce::steps(inner.width, inner.height, merged)
+    }
+
+    /// The 2x box steps the loaded pixels were reduced by.
+    pub fn reduction(&self) -> u32 {
+        self.shared.reduction()
     }
 
     pub fn width(&self) -> usize {
@@ -509,6 +610,112 @@ impl TextureData {
     /// The renderer texture, once uploaded.
     pub fn texture(&self) -> Option<TextureRef> {
         self.texture.borrow().clone()
+    }
+}
+
+/// `OptimizeVRAM` (Batocera): bitmaps reduced at load by whole 2x box
+/// steps, down to what the software renderer samples anyway.
+///
+/// The software renderer minifies from box-filtered half-size mip levels
+/// (`renderer::Texture::mip_for`): a draw `f` texels per screen pixel wide
+/// samples level `floor(log2(f))`. Level `k` of the chain is the image
+/// reduced `k` times by [`halve_rgba`], and every later level is computed
+/// from it the same way, so an image kept at level `k` draws pixel for pixel
+/// as the full image whenever the renderer picks level `k` or a smaller
+/// one: whenever it is drawn `2^k` times smaller or more. The requesters
+/// tell the largest box they draw the image in ([`TextureData::request_draw_bound`]);
+/// a request for a larger box reloads it.
+pub(crate) mod reduce {
+    /// The largest number of steps (the renderer's mip chain is 12 levels
+    /// deep at most).
+    pub(crate) const MAX_STEPS: u32 = 12;
+    /// Images this large or larger are kept whole: their mip chain would
+    /// go deeper than the renderer's 12 levels.
+    pub(crate) const MAX_SIDE: usize = 8192;
+    /// Relative margin on the footprint, for the float rounding of the
+    /// renderer's footprint computation.
+    const MARGIN: f64 = 1.0 / 1024.0;
+
+    /// How many 2x box steps a `width` x `height` image can be reduced by
+    /// when every draw fits in `bound` (screen pixels, rounding included;
+    /// `None`: no known bound, keep it whole).
+    ///
+    /// The image is drawn at most `bound` large, so its footprint (the
+    /// renderer's `max(du * width, dv * height)`) is at least
+    /// `max(width / bound.x, height / bound.y)`. Both sides must be
+    /// multiples of `2^k`: the renderer then computes the reduced
+    /// texture's footprint as exactly the full one divided by `2^k`, and
+    /// picks the same level.
+    pub(crate) fn steps(width: usize, height: usize, bound: Option<(f32, f32)>) -> u32 {
+        let Some((bw, bh)) = bound else {
+            return 0;
+        };
+        if width == 0 || height == 0 || width >= MAX_SIDE || height >= MAX_SIDE {
+            return 0;
+        }
+        let ratio = |side: usize, b: f32| {
+            if b > 0.0 {
+                side as f64 / f64::from(b)
+            } else {
+                0.0
+            }
+        };
+        let footprint = ratio(width, bw).max(ratio(height, bh));
+        let mut k = 0;
+        while k < MAX_STEPS
+            && width % (2 << k) == 0
+            && height % (2 << k) == 0
+            && footprint >= f64::from(2u32 << k) * (1.0 + MARGIN)
+        {
+            k += 1;
+        }
+        k
+    }
+
+    /// One 2x2 box step of `src` (`sw` x `sh` RGBA texels): bit for bit the
+    /// software renderer's mip step (`renderer::downsample`, on
+    /// `0xAARRGGBB` texels), averaged with premultiplied alpha.
+    pub(crate) fn halve_rgba(src: &[u8], sw: usize, sh: usize) -> (Vec<u8>, usize, usize) {
+        let (w, h) = ((sw / 2).max(1), (sh / 2).max(1));
+        let mut out = Vec::with_capacity(w * h * 4);
+        let texel = |x: usize, y: usize| {
+            let i = (y * sw + x) * 4;
+            [src[i], src[i + 1], src[i + 2], src[i + 3]]
+        };
+        for y in 0..h {
+            let y0 = (y * 2).min(sh - 1);
+            let y1 = (y * 2 + 1).min(sh - 1);
+            for x in 0..w {
+                let x0 = (x * 2).min(sw - 1);
+                let x1 = (x * 2 + 1).min(sw - 1);
+                let mut acc = [0u32; 4];
+                for c in [texel(x0, y0), texel(x1, y0), texel(x0, y1), texel(x1, y1)] {
+                    let a = u32::from(c[3]);
+                    acc[0] += a;
+                    acc[1] += u32::from(c[0]) * a;
+                    acc[2] += u32::from(c[1]) * a;
+                    acc[3] += u32::from(c[2]) * a;
+                }
+                // fully transparent: 0, like the renderer's `downsample`
+                let mean = |sum: u32| sum.checked_div(acc[0]).unwrap_or(0) as u8;
+                out.extend_from_slice(&[
+                    mean(acc[1]),
+                    mean(acc[2]),
+                    mean(acc[3]),
+                    (acc[0] / 4) as u8,
+                ]);
+            }
+        }
+        (out, w, h)
+    }
+
+    /// `src` reduced by `k` steps.
+    pub(crate) fn reduce_rgba(src: &[u8], width: usize, height: usize, k: u32) -> Vec<u8> {
+        let (mut pixels, mut w, mut h) = halve_rgba(src, width, height);
+        for _ in 1..k {
+            (pixels, w, h) = halve_rgba(&pixels, w, h);
+        }
+        pixels
     }
 }
 
@@ -1066,5 +1273,116 @@ mod tests {
         png.init_from_rgba(&[0u8; 4], 1, 1);
         png.set_source_size(5.0, 5.0);
         assert_eq!(png.load_status(), LoadStatus::Loaded);
+    }
+
+    /// Pseudo-random RGBA texels, a quarter transparent, a quarter opaque.
+    fn noise(w: usize, h: usize, seed: u32) -> Vec<u8> {
+        let mut x = seed.wrapping_mul(2_654_435_761) | 1;
+        let mut out = Vec::with_capacity(w * h * 4);
+        for i in 0..w * h {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            let a = match i % 4 {
+                0 => 0,
+                1 => 255,
+                _ => (x >> 24) as u8,
+            };
+            out.extend_from_slice(&[x as u8, (x >> 8) as u8, (x >> 16) as u8, a]);
+        }
+        out
+    }
+
+    /// RGBA bytes as the renderer's `0xAARRGGBB` texels.
+    fn argb(rgba: &[u8]) -> Vec<u32> {
+        rgba.chunks_exact(4)
+            .map(|c| {
+                u32::from(c[3]) << 24
+                    | u32::from(c[0]) << 16
+                    | u32::from(c[1]) << 8
+                    | u32::from(c[2])
+            })
+            .collect()
+    }
+
+    #[test]
+    fn reduction_is_the_renderer_s_mip_level() {
+        for (w, h, seed) in [(64, 48, 1), (33, 17, 2), (7, 1, 3), (1, 9, 4), (40, 40, 5)] {
+            let src = noise(w, h, seed);
+            let whole = renderer::Texture::new(
+                TextureType::Rgba,
+                true,
+                false,
+                w as u32,
+                h as u32,
+                Some(&src),
+            );
+            for k in 1..=4u32 {
+                let level = whole.mip_for((1u32 << k) as f32).unwrap();
+                let reduced = reduce::reduce_rgba(&src, w, h, k);
+                assert_eq!(argb(&reduced), level.pixels, "{w}x{h}, {k} steps");
+            }
+        }
+    }
+
+    #[test]
+    fn reduction_steps_from_the_draw_bound() {
+        use reduce::steps;
+        // unknown bound, or images too large for the renderer's 12 levels
+        assert_eq!(steps(640, 480, None), 0);
+        assert_eq!(steps(8192, 64, Some((1.0, 1.0))), 0);
+        // the footprint must reach 2^k with a margin
+        assert_eq!(steps(640, 480, Some((320.0, 240.0))), 0);
+        assert_eq!(steps(640, 480, Some((319.0, 239.0))), 1);
+        assert_eq!(steps(640, 480, Some((160.0, 480.0))), 1);
+        assert_eq!(steps(640, 480, Some((159.0, 480.0))), 2);
+        // the larger of both axes; an unbounded axis doesn't count
+        assert_eq!(steps(640, 480, Some((600.0, 100.0))), 2);
+        assert_eq!(steps(640, 480, Some((f32::INFINITY, 100.0))), 2);
+        assert_eq!(steps(640, 480, Some((0.0, 100.0))), 2);
+        assert_eq!(steps(640, 480, Some((f32::INFINITY, f32::INFINITY))), 0);
+        // both sides must be multiples of 2^k
+        assert_eq!(steps(640, 480, Some((1.0, 1.0))), 5);
+        assert_eq!(steps(641, 480, Some((1.0, 1.0))), 0);
+        assert_eq!(steps(642, 480, Some((1.0, 1.0))), 1);
+        assert_eq!(steps(4096, 4096, Some((0.5, 0.5))), reduce::MAX_STEPS);
+    }
+
+    #[test]
+    fn decoded_images_are_kept_reduced() {
+        let mut png = Vec::new();
+        image::RgbaImage::from_raw(64, 32, noise(64, 32, 9))
+            .unwrap()
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let data = TextureData::new(false);
+        data.set_draw_bound(Some((15.0, 15.0)));
+        assert!(data.init_image_from_memory(&png));
+        // 64 / 15 = 4.3: two steps; the sizes stay the image's
+        assert_eq!(data.reduction(), 2);
+        assert_eq!((data.width(), data.height()), (64, 32));
+        assert_eq!((data.source_width(), data.source_height()), (64.0, 32.0));
+        assert_eq!(data.shared().texel_bytes(), 16 * 8 * 4);
+        assert_eq!(data.get_vram_usage(), 16 * 8 * 4);
+        assert!(data.upload_and_bind());
+        let texture = data.texture().unwrap();
+        assert_eq!((texture.width(), texture.height()), (16, 8));
+
+        // a smaller bound changes nothing, a larger one asks for a reload
+        assert!(!data.request_draw_bound(Some((10.0, 10.0))));
+        assert!(!data.request_draw_bound(Some((15.0, 15.0))));
+        assert!(data.request_draw_bound(Some((20.0, 10.0))));
+        data.release_vram();
+        data.release_ram();
+        assert!(data.init_image_from_memory(&png));
+        assert_eq!(data.reduction(), 1);
+        // unbounded: whole, and it stays so
+        assert!(data.request_draw_bound(None));
+        assert!(!data.request_draw_bound(Some((1.0, 1.0))));
+        data.release_vram();
+        data.release_ram();
+        assert!(data.init_image_from_memory(&png));
+        assert_eq!(data.reduction(), 0);
+        assert_eq!(data.shared().texel_bytes(), 64 * 32 * 4);
     }
 }

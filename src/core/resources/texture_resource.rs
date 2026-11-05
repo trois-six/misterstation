@@ -17,7 +17,8 @@ use super::texture_data::{LoadStatus, TextureData, svg_cache};
 use super::texture_data_manager::{TextureDataManager, TextureKey};
 use crate::core::math::{Vec2, Vec2i};
 use crate::core::renderer::effects::{self, ImageEffects};
-use crate::core::renderer::{Pixels, TextureRef};
+use crate::core::renderer::{self, Pixels, TextureRef};
+use crate::core::settings;
 use crate::core::utils::file_system_util;
 
 /// `TextureKeyType`: canonical path and tile flag.
@@ -113,8 +114,15 @@ pub struct TextureResource {
 }
 
 impl TextureResource {
-    /// `TextureResource(path, tile, dynamic, block)`.
-    fn new(path: &str, tile: bool, dynamic: bool, block: bool) -> Rc<Self> {
+    /// `TextureResource(path, tile, dynamic, block)`, with the draw bound
+    /// of `OptimizeVRAM` (see [`TextureResource::get_bounded`]).
+    fn new(
+        path: &str,
+        tile: bool,
+        dynamic: bool,
+        block: bool,
+        bound: Option<(f32, f32)>,
+    ) -> Rc<Self> {
         let key = NEXT_KEY.fetch_add(1, Ordering::Relaxed);
         let mut texture_data = None;
         let mut size = Vec2i::new(0, 0);
@@ -129,6 +137,7 @@ impl TextureResource {
                 with_manager(|m| {
                     let data = m.add(key, tile);
                     data.init_from_path(path);
+                    data.set_draw_bound(bound);
                     // Load the texture - either blocking or async via the
                     // background thread
                     m.load(&data, block);
@@ -138,6 +147,7 @@ impl TextureResource {
                 let data = Rc::new(TextureData::new(tile));
                 texture_data = Some(data.clone());
                 data.init_from_path(path);
+                data.set_draw_bound(bound);
                 // Non-dynamic textures are always loaded immediately
                 // (blocking)
                 data.load();
@@ -228,7 +238,9 @@ impl TextureResource {
     }
 
     /// `TextureResource::get`. ES's defaults are `tile = false`,
-    /// `force_load = false`, `dynamic = true`, `block = true`.
+    /// `force_load = false`, `dynamic = true`, `block = true`. The image is
+    /// kept whole (an existing texture shared with a bounded requester is
+    /// reloaded whole, see [`TextureResource::get_bounded`]).
     pub fn get(
         path: &str,
         tile: bool,
@@ -236,6 +248,28 @@ impl TextureResource {
         dynamic: bool,
         block: bool,
     ) -> Rc<TextureResource> {
+        Self::get_bounded(path, tile, force_load, dynamic, block, None)
+    }
+
+    /// [`TextureResource::get`] for a requester drawing the image in
+    /// `bound` (screen pixels, rounding included) at most, or at any size
+    /// (`None`).
+    ///
+    /// Batocera's `OptimizeVRAM` (see `texture_data::reduce`): a bitmap is
+    /// kept reduced by the whole 2x box steps the software renderer would
+    /// minify it by anyway at any size within the bound, so it is drawn
+    /// pixel for pixel as the whole image while taking 4, 16... times less
+    /// memory. The bound of a shared texture covers all its requesters: a
+    /// larger request reloads it.
+    pub fn get_bounded(
+        path: &str,
+        tile: bool,
+        force_load: bool,
+        dynamic: bool,
+        block: bool,
+        bound: Option<Vec2>,
+    ) -> Rc<TextureResource> {
+        let bound = draw_bound(bound, tile);
         // Avoid getCanonicalPath here — it calls stat on every path component
         // to resolve symlinks, which blocks the main thread. Use
         // getGenericPath (pure string normalization) instead. Built-in
@@ -246,7 +280,7 @@ impl TextureResource {
             file_system_util::get_generic_path(path)
         };
         if canonical_path.is_empty() {
-            let tex = TextureResource::new("", tile, false, true);
+            let tex = TextureResource::new("", tile, false, true, None);
             //make sure we get properly deinitialized even though we do
             //nothing on reinitialization
             resource_manager::add_reloadable(Rc::downgrade(&tex) as Weak<dyn IReloadable>);
@@ -256,11 +290,14 @@ impl TextureResource {
         let key: TextureKeyType = (canonical_path, tile);
         let found = TEXTURE_MAP.with(|map| map.borrow().get(&key).and_then(Weak::upgrade));
         if let Some(tex) = found {
+            if let Some(data) = tex.peek_data() {
+                tex.apply_draw_bound(&data, bound);
+            }
             return tex;
         }
 
         // need to create it
-        let tex = TextureResource::new(&key.0, tile, dynamic, block);
+        let tex = TextureResource::new(&key.0, tile, dynamic, block, bound);
         // When block=false, pass enableLoading=false to avoid re-triggering a
         // synchronous load — the constructor already queued it for async
         // loading via TextureLoader.
@@ -289,6 +326,43 @@ impl TextureResource {
         }
 
         tex
+    }
+
+    /// `OptimizeVRAM`: one more requester draws this texture in `bound` at
+    /// most (`None`: at any size; see [`TextureResource::get_bounded`]).
+    /// Pixels reduced more than the new bound allows are reloaded at once
+    /// (blocking, before they are drawn again).
+    pub fn request_draw_bound(&self, bound: Option<Vec2>) {
+        let Some(data) = self.peek_data() else { return };
+        // a whole texture stays whole: nothing to tell
+        if data.is_bounded() {
+            self.apply_draw_bound(&data, draw_bound(bound, data.tiled()));
+        }
+    }
+
+    fn apply_draw_bound(&self, data: &Rc<TextureData>, bound: Option<(f32, f32)>) {
+        if data.request_draw_bound(bound) {
+            data.release_vram();
+            data.release_ram();
+            if self.texture_data.is_some() {
+                data.load();
+            } else {
+                with_manager(|m| m.load(data, true));
+            }
+        }
+    }
+
+    /// The texture data, without making it the most recently used.
+    fn peek_data(&self) -> Option<Rc<TextureData>> {
+        match &self.texture_data {
+            Some(data) => Some(data.clone()),
+            None => with_manager(|m| m.peek(self.key)),
+        }
+    }
+
+    /// The 2x box steps `OptimizeVRAM` reduced the loaded pixels by.
+    pub fn reduction(&self) -> u32 {
+        self.peek_data().map_or(0, |d| d.reduction())
     }
 
     /// `rasterizeAt`: for scalable source images in textures we want to set
@@ -429,6 +503,26 @@ impl TextureResource {
         BAKED.with(|map| map.borrow_mut().insert(key, Rc::downgrade(&baked)));
         Some(baked)
     }
+}
+
+/// Whether `OptimizeVRAM` (Batocera's "OPTIMIZE IMAGES VRAM USE") reduces
+/// bitmaps: the setting is on and the software renderer draws the screen
+/// unrotated. GPU renderers sample the base level (ES's `GL_LINEAR`, no
+/// mipmaps), so a reduced texture would be drawn differently there; a
+/// screen rotated by 90 or 270 degrees draws images as triangles, which
+/// sample the base level too.
+pub fn optimize_vram() -> bool {
+    settings::get_bool("OptimizeVRAM")
+        && settings::get_string_with("Renderer", |r| r == "software")
+        && renderer::get_screen_rotate() == 0
+}
+
+/// A requester's draw bound as the texture data keeps it: `None` when
+/// `OptimizeVRAM` doesn't apply.
+fn draw_bound(bound: Option<Vec2>, tile: bool) -> Option<(f32, f32)> {
+    bound
+        .filter(|_| !tile && optimize_vram())
+        .map(|b| (b.x, b.y))
 }
 
 /// `TextureResource::getTotalMemUsage`.

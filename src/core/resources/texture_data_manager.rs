@@ -172,7 +172,8 @@ impl TextureLoader {
         let queue = self.shared.lock();
         for tex in &queue.queue {
             if tex.load_status() == LoadStatus::Loaded {
-                mem += tex.width() * tex.height() * 4;
+                // reduced by OptimizeVRAM
+                mem += tex.texel_bytes();
             }
         }
         mem
@@ -336,6 +337,12 @@ impl Textures {
         self.nodes[slot as usize].data.clone()
     }
 
+    /// The texture of `key`, left where it is.
+    fn peek(&self, key: TextureKey) -> Option<Rc<TextureData>> {
+        let slot = *self.lookup.get(&key)?;
+        self.nodes[slot as usize].data.clone()
+    }
+
     fn remove(&mut self, key: TextureKey) -> Option<Rc<TextureData>> {
         let slot = self.lookup.remove(&key)?;
         self.unlink(slot);
@@ -428,6 +435,12 @@ impl TextureDataManager {
         Some(tex)
     }
 
+    /// The texture of `key` without making it the most recently used nor
+    /// loading it (not in ES: `OptimizeVRAM`'s draw bounds).
+    pub fn peek(&self, key: TextureKey) -> Option<Rc<TextureData>> {
+        self.textures.borrow().peek(key)
+    }
+
     /// `bind`: binds the texture, or the blank texture when it isn't ready.
     pub fn bind(&self, key: TextureKey) -> bool {
         let tex = self.get(key, true);
@@ -452,7 +465,8 @@ impl TextureDataManager {
             // width()/height() on an unloaded texture triggers a synchronous
             // load().
             if data.load_status() == LoadStatus::Loaded {
-                total += data.width() * data.height() * 4;
+                // reduced by OptimizeVRAM
+                total += data.shared().texel_bytes();
             }
         }
         total
