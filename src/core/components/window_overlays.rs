@@ -33,10 +33,13 @@
 //! * the volume changes made outside MiSTerStation are watched the same
 //!   way while the volume box is on
 //!   (`volume_control::watch_changes`);
-//! * the players' controllers are looked up at most once a second while
-//!   frames run (and at once when an unknown controller sends an input),
-//!   their battery levels on the minute tick, where Batocera reads them
-//!   every frame;
+//! * the players' controllers are looked up when they change (the input
+//!   manager's players generation and the gun count, two thread-local
+//!   reads per frame; no allocation), their battery levels when the
+//!   kernel reports a `power_supply` change (the same uevent socket as
+//!   the device battery, open only while a shown controller reports a
+//!   level) and on the minute tick seen by frames that run anyway, where
+//!   Batocera reads them every frame;
 //! * the volume box is shown when the volume control reports a change
 //!   ([`volume_info_component::notify_volume_changed`]), where Batocera
 //!   reads the mixer every 40 ms.
@@ -58,6 +61,7 @@ use super::video_component::get_ticks;
 use super::volume_info_component::{self, VolumeInfoComponent};
 use crate::core::gui_component::GuiComponent;
 use crate::core::input_config::{Input, InputConfig};
+use crate::core::input_manager::PlayerDeviceInfo;
 use crate::core::math::Transform;
 use crate::core::power_saver;
 use crate::core::renderer;
@@ -70,9 +74,6 @@ use crate::core::utils::time_util;
 
 /// The clock's default color.
 const CLOCK_COLOR: u32 = 0x777777FF;
-
-/// How often the players' controllers are looked up while frames run.
-const PADS_REFRESH_MS: i32 = 1000;
 
 /// The settings the overlays follow, read by [`refresh`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -155,10 +156,14 @@ struct Overlays {
     has_battery: bool,
     /// What reports the network changes, while the indicator shows it.
     network_source: StatusSource,
-    /// What reports the battery changes, while a battery is shown.
+    /// What reports the `power_supply` changes: the device battery's
+    /// while one is shown, the controllers' while one shown reports a
+    /// level (`ShowControllerBattery`).
     battery_source: StatusSource,
     pads: [Option<PadInfo>; MAX_PLAYERS],
-    pads_elapsed: i32,
+    /// The players' generation and the gun count the bar shows, `None` to
+    /// look the players (and their battery levels) up at the next frame.
+    pads_seen: Option<(u32, usize)>,
     /// `SDL_GetTicks()` when the frame started, for the frame limit.
     frame_start: u32,
 }
@@ -252,7 +257,8 @@ fn on_network_change(failed: bool) {
 }
 
 /// A `power_supply` device changed (the callback of its watch, at the
-/// start of a frame).
+/// start of a frame): the device battery and the controllers' levels are
+/// read again.
 #[cfg(target_os = "linux")]
 fn on_battery_change(failed: bool) {
     with(|o| {
@@ -262,14 +268,15 @@ fn on_battery_change(failed: bool) {
         if o.settings.indicators.battery != ShowBattery::No
             && let Some(battery) = &mut o.battery
         {
+            // (gone: not read again until the next first reading)
             let info = device_battery(true);
             o.has_battery = info.has_battery;
             battery.set_battery_info(info);
-            if !info.has_battery {
-                // gone: not followed until the next first reading
-                o.battery_source = StatusSource::Off;
-            }
         }
+        if pad_levels_shown(o) {
+            refresh_pads(o, true);
+        }
+        follow_batteries(o, true);
     });
 }
 
@@ -316,7 +323,7 @@ pub fn init() {
             volume.hide();
         }
         o.volume_armed = false;
-        o.pads_elapsed = PADS_REFRESH_MS;
+        o.pads_seen = None;
         o.status_minute = None;
         // change reports that could not be opened: tried again
         for source in [&mut o.network_source, &mut o.battery_source] {
@@ -358,12 +365,7 @@ pub fn refresh() {
 
     STATE.with(|s| {
         let mut s = s.borrow_mut();
-        let o = s.get_or_insert_with(|| {
-            Box::new(Overlays {
-                pads_elapsed: PADS_REFRESH_MS,
-                ..Overlays::default()
-            })
-        });
+        let o = s.get_or_insert_with(|| Box::new(Overlays::default()));
         let old = o.settings;
         o.settings = new;
 
@@ -383,9 +385,6 @@ pub fn refresh() {
         if !new.indicators.network || !new.battery_indicator() {
             o.network_source = StatusSource::Off;
         }
-        if new.indicators.battery == ShowBattery::No || !new.battery_indicator() {
-            o.battery_source = StatusSource::Off;
-        }
         // an indicator turned on: read its state at once
         if (new.indicators.network && !old.indicators.network)
             || (new.indicators.battery != ShowBattery::No
@@ -394,11 +393,13 @@ pub fn refresh() {
             o.status_minute = None;
         }
         if new.indicators.controller_battery != old.indicators.controller_battery {
-            o.pads_elapsed = PADS_REFRESH_MS;
+            o.pads_seen = None;
         }
         for indicator in [&mut o.activity, &mut o.battery].into_iter().flatten() {
             indicator.set_settings(new.indicators);
         }
+        // the power_supply reports: closed when nothing shown needs them
+        follow_batteries(o, false);
 
         if !new.volume_popup {
             o.volume = None;
@@ -429,7 +430,7 @@ fn build(o: &mut Overlays) {
         activity.set_settings(o.settings.indicators);
         activity.set_pads(&o.pads);
         o.activity = Some(activity);
-        o.pads_elapsed = PADS_REFRESH_MS;
+        o.pads_seen = None;
     }
     if o.settings.battery_indicator() && o.battery.is_none() {
         let mut battery = ControllerActivityComponent::battery_indicator();
@@ -488,9 +489,11 @@ fn make_clock(theme: Option<&Rc<ThemeData>>) -> TextComponent {
 }
 
 /// Looks up the players' controllers (and their battery levels when
-/// `levels`, else the levels already known are kept).
+/// `levels`, else the levels already known are kept), then follows the
+/// `power_supply` reports when one shown reports a level. No allocation.
 fn refresh_pads(o: &mut Overlays, levels: bool) {
-    let players = crate::core::input_manager::last_known_players_device_indexes();
+    let mut players = [None; MAX_PLAYERS];
+    let generation = copy_players(&mut players);
     let show_levels = o.settings.indicators.controller_battery;
     let mut pads = [None; MAX_PLAYERS];
     for (slot, player) in pads.iter_mut().zip(players.iter()) {
@@ -506,9 +509,7 @@ fn refresh_pads(o: &mut Overlays, levels: bool) {
             .map(|p| p.battery_level);
         let battery_level = match known {
             Some(level) if !levels => level,
-            _ if show_levels => {
-                crate::core::input_manager::joystick_battery_level(player.device_id).unwrap_or(-1)
-            }
+            _ if show_levels => pad_battery_level(player.device_id).unwrap_or(-1),
             _ => -1,
         };
         *slot = Some(PadInfo {
@@ -518,11 +519,77 @@ fn refresh_pads(o: &mut Overlays, levels: bool) {
         });
     }
     o.pads = pads;
-    let guns = crate::core::gun_manager::guns().len();
+    let guns = crate::core::gun_manager::gun_count();
+    o.pads_seen = Some((generation, guns));
     if let Some(activity) = &mut o.activity {
         activity.set_pads(&o.pads);
         activity.set_guns(guns);
     }
+    follow_batteries(o, true);
+}
+
+/// Whether the controller bar shows battery levels.
+fn pad_levels_shown(o: &Overlays) -> bool {
+    o.activity.is_some() && o.settings.indicators.controller_battery
+}
+
+/// Opens (when `open`) or closes the `power_supply` reports to match what
+/// is shown: the device battery while one was found, the controllers'
+/// levels while one shown reports a level.
+fn follow_batteries(o: &mut Overlays, open: bool) {
+    let device =
+        o.battery.is_some() && o.settings.indicators.battery != ShowBattery::No && o.has_battery;
+    let pads = pad_levels_shown(o) && o.pads.iter().flatten().any(|p| p.battery_level >= 0);
+    if !device && !pads {
+        o.battery_source = StatusSource::Off;
+    } else if open && matches!(o.battery_source, StatusSource::Off) {
+        o.battery_source = watch_status(StatusKind::Battery);
+    }
+}
+
+/// The players' controllers (see
+/// `input_manager::copy_last_known_players`) and their generation.
+fn copy_players(out: &mut [Option<PlayerDeviceInfo>; MAX_PLAYERS]) -> u32 {
+    #[cfg(test)]
+    if let Some(generation) = TEST_PADS.with(|t| {
+        let t = t.borrow();
+        let (generation, pads) = t.as_ref()?;
+        out.fill(None);
+        for (slot, pad) in out.iter_mut().zip(pads) {
+            *slot = pad.map(|(player, _)| player);
+        }
+        Some(*generation)
+    }) {
+        return generation;
+    }
+    crate::core::input_manager::copy_last_known_players(out)
+}
+
+/// The players' generation (see `input_manager::players_generation`).
+fn players_generation() -> u32 {
+    #[cfg(test)]
+    if let Some(generation) = TEST_PADS.with(|t| t.borrow().as_ref().map(|(g, _)| *g)) {
+        return generation;
+    }
+    crate::core::input_manager::players_generation()
+}
+
+/// A controller's battery level (one sysfs read).
+fn pad_battery_level(device_id: i32) -> Option<i32> {
+    #[cfg(test)]
+    if let Some(level) = TEST_PADS.with(|t| {
+        let t = t.borrow();
+        let (_, pads) = t.as_ref()?;
+        TEST_READS.with(|r| r.set((r.get().0, r.get().1, r.get().2 + 1)));
+        let pad = pads
+            .iter()
+            .flatten()
+            .find(|(p, _)| p.device_id == device_id);
+        Some(pad.map_or(-1, |(_, level)| *level))
+    }) {
+        return (level >= 0).then_some(level);
+    }
+    crate::core::input_manager::joystick_battery_level(device_id)
 }
 
 /// Reads the network and battery states (the first reading, then the
@@ -533,26 +600,21 @@ fn refresh_pads(o: &mut Overlays, levels: bool) {
 /// what is shown.
 fn refresh_status(o: &mut Overlays, first: bool) {
     let indicators = o.settings.indicators;
-    let Some(battery) = &mut o.battery else {
-        return;
-    };
-    if indicators.network && (first || !o.network_source.is_watched()) {
-        battery.set_network_connected(network_connected(false));
-    }
-    if indicators.battery != ShowBattery::No && (first || o.has_battery) {
-        let info = device_battery(false);
-        o.has_battery = info.has_battery;
-        battery.set_battery_info(info);
-    }
+    if let Some(battery) = &mut o.battery {
+        if indicators.network && (first || !o.network_source.is_watched()) {
+            battery.set_network_connected(network_connected(false));
+        }
+        if indicators.battery != ShowBattery::No && (first || o.has_battery) {
+            let info = device_battery(false);
+            o.has_battery = info.has_battery;
+            battery.set_battery_info(info);
+        }
 
-    if indicators.network && matches!(o.network_source, StatusSource::Off) {
-        o.network_source = watch_status(StatusKind::Network);
+        if indicators.network && matches!(o.network_source, StatusSource::Off) {
+            o.network_source = watch_status(StatusKind::Network);
+        }
     }
-    if indicators.battery == ShowBattery::No || !o.has_battery {
-        o.battery_source = StatusSource::Off;
-    } else if matches!(o.battery_source, StatusSource::Off) {
-        o.battery_source = watch_status(StatusKind::Battery);
-    }
+    follow_batteries(o, true);
 }
 
 #[cfg(test)]
@@ -560,8 +622,14 @@ thread_local! {
     /// The network and battery states the tests see (none by default, so
     /// that frames do not depend on the machine running them).
     static TEST_STATUS: Cell<(bool, BatteryInfo)> = Cell::new((false, BatteryInfo::default()));
-    /// How many times the tests' network and battery states were read.
-    static TEST_READS: Cell<(u32, u32)> = const { Cell::new((0, 0)) };
+    /// How many times the tests' network, battery and controller battery
+    /// states were read.
+    static TEST_READS: Cell<(u32, u32, u32)> = const { Cell::new((0, 0, 0)) };
+    /// The players the tests see (`None`: the input manager's): their
+    /// generation, and each one's controller and battery level (-1: none).
+    #[allow(clippy::type_complexity)]
+    static TEST_PADS: RefCell<Option<(u32, Vec<Option<(PlayerDeviceInfo, i32)>>)>> =
+        const { RefCell::new(None) };
 }
 
 /// Sets the network and battery states the tests see.
@@ -575,7 +643,7 @@ fn network_connected(now: bool) -> bool {
     #[cfg(test)]
     {
         let _ = now;
-        TEST_READS.with(|r| r.set((r.get().0 + 1, r.get().1)));
+        TEST_READS.with(|r| r.set((r.get().0 + 1, r.get().1, r.get().2)));
         TEST_STATUS.with(Cell::get).0
     }
     #[cfg(not(test))]
@@ -591,7 +659,7 @@ fn device_battery(now: bool) -> BatteryInfo {
     #[cfg(test)]
     {
         let _ = now;
-        TEST_READS.with(|r| r.set((r.get().0, r.get().1 + 1)));
+        TEST_READS.with(|r| r.set((r.get().0, r.get().1 + 1, r.get().2)));
         TEST_STATUS.with(Cell::get).1
     }
     #[cfg(not(test))]
@@ -642,8 +710,13 @@ pub fn input(config: &InputConfig, input: Input) {
             return;
         };
         let device = config.get_device_id();
-        if device >= 0 && !activity.has_pad(device) {
-            // a controller the bar has not seen yet
+        if device >= 0
+            && !activity.has_pad(device)
+            && o.pads_seen
+                .is_none_or(|(generation, _)| generation != players_generation())
+        {
+            // a player's controller the bar has not seen yet (plugged in
+            // since the last frame)
             refresh_pads(o, false);
         }
         let Some(activity) = &mut o.activity else {
@@ -704,27 +777,29 @@ pub fn update(delta_time: i32) {
             if o.status_minute != Some(minute) {
                 let first = o.status_minute.is_none();
                 refresh_status(o, first);
-                if o.activity.is_some() && !first {
-                    // the controllers' battery levels
+                if pad_levels_shown(o) && !first {
+                    // the controllers' battery levels (drivers that do not
+                    // report each level change)
                     refresh_pads(o, true);
-                    o.pads_elapsed = 0;
                 }
                 o.status_minute = Some(minute);
             }
             let wants_minute = o.clock.is_some()
-                || (o.battery.is_some()
-                    && (o.network_source.is_polled() || o.battery_source.is_polled()));
+                || (o.battery.is_some() && o.network_source.is_polled())
+                || o.battery_source.is_polled();
             if wants_minute {
                 power_saver::wake_in(((60 - now.rem_euclid(60)) * 1000) as i32);
             }
         }
 
-        // the controllers, at most once a second while frames run
+        // the controllers, when the players or the guns changed (two
+        // thread-local reads per frame; with their levels when asked)
         if o.activity.is_some() {
-            o.pads_elapsed += delta_time;
-            if o.pads_elapsed >= PADS_REFRESH_MS {
-                o.pads_elapsed = 0;
-                refresh_pads(o, false);
+            let seen = (players_generation(), crate::core::gun_manager::gun_count());
+            match o.pads_seen {
+                None => refresh_pads(o, true),
+                Some(shown) if shown != seen => refresh_pads(o, false),
+                Some(_) => {}
             }
             if let Some(activity) = &mut o.activity {
                 activity.update(delta_time);
@@ -1118,6 +1193,106 @@ mod tests {
         settings::set_string("ShowBattery", "");
         refresh();
         assert_eq!(wait_fds::add_to_poll_set(&mut Vec::new()), 0);
+        restore();
+    }
+
+    /// The controller bar follows the players when they change (no
+    /// polling), and their battery levels through the `power_supply`
+    /// reports, opened only while a shown controller reports a level.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn controller_batteries_follow_the_change_reports() {
+        use crate::core::wait_fds;
+        use std::os::fd::AsRawFd;
+
+        let _lock = test_util::settings_lock();
+        let _rec = test_util::Recorder::install(1280, 720);
+        crate::core::power_saver::set_refresh_hook(None);
+        let pad_reads = || TEST_READS.with(Cell::get).2;
+        let pad = |device_id, level| {
+            Some((
+                PlayerDeviceInfo {
+                    index: 0,
+                    device_id,
+                    is_wheel: false,
+                },
+                level,
+            ))
+        };
+        let set_pads =
+            |generation, pads| TEST_PADS.with(|t| *t.borrow_mut() = Some((generation, pads)));
+        let levels = || with(|o| o.pads.map(|p| p.map(|p| p.battery_level))).unwrap();
+        let report = || {
+            let fd = with(|o| match &o.battery_source {
+                StatusSource::Watched(w) => w.fd().as_raw_fd(),
+                other => panic!("not watched: {other:?}"),
+            })
+            .unwrap();
+            let value: u64 = 1;
+            // SAFETY: writes a valid u64 to an eventfd.
+            assert_eq!(unsafe { libc::write(fd, (&raw const value).cast(), 8) }, 8);
+            let mut pollfds = Vec::new();
+            let added = wait_fds::add_to_poll_set(&mut pollfds);
+            // SAFETY: a valid array of its length.
+            unsafe { libc::poll(pollfds.as_mut_ptr(), pollfds.len() as libc::nfds_t, 1000) };
+            assert!(wait_fds::take_poll_results(&pollfds));
+            added
+        };
+
+        // (not across a minute tick, which reads the levels too)
+        let second = time_util::now().rem_euclid(60);
+        if second >= 58 {
+            std::thread::sleep(std::time::Duration::from_secs((61 - second) as u64));
+        }
+        all_off();
+        set_pads(1, vec![pad(7, 60)]);
+        settings::set_bool("ShowControllerActivity", true);
+        settings::set_bool("ShowControllerBattery", true);
+        on_theme_changed(None);
+        let start = pad_reads();
+        update(16);
+        // looked up with its level at the first frame, the reports opened
+        assert_eq!(pad_reads(), start + 1);
+        assert_eq!(levels()[0], Some(60));
+        assert!(with(|o| o.battery_source.is_watched()).unwrap());
+        // nothing changed: nothing read
+        update(16);
+        update(16);
+        assert_eq!(pad_reads(), start + 1);
+
+        // a power_supply change: the level read again at the next frame
+        set_pads(1, vec![pad(7, 55)]);
+        assert_eq!(report(), 1);
+        update(16);
+        assert_eq!(pad_reads(), start + 2);
+        assert_eq!(levels()[0], Some(55));
+
+        // a new player: looked up at the next frame (its level read, the
+        // known one kept)
+        set_pads(2, vec![pad(7, 50), pad(8, -1)]);
+        update(16);
+        assert_eq!(pad_reads(), start + 3);
+        assert_eq!(levels()[..2], [Some(55), Some(-1)]);
+
+        // no level left: the reports are closed
+        set_pads(3, vec![pad(8, -1)]);
+        update(16);
+        assert!(with(|o| matches!(o.battery_source, StatusSource::Off)).unwrap());
+        assert_eq!(wait_fds::add_to_poll_set(&mut Vec::new()), 0);
+
+        // a level again, then the option turned off: closed, not read
+        set_pads(4, vec![pad(7, 40)]);
+        update(16);
+        assert!(with(|o| o.battery_source.is_watched()).unwrap());
+        settings::set_bool("ShowControllerBattery", false);
+        refresh();
+        assert!(with(|o| matches!(o.battery_source, StatusSource::Off)).unwrap());
+        let reads = pad_reads();
+        update(16);
+        assert_eq!(pad_reads(), reads);
+        assert_eq!(levels()[0], Some(-1));
+
+        TEST_PADS.with(|t| t.borrow_mut().take());
         restore();
     }
 

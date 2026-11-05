@@ -349,6 +349,12 @@ pub fn guns() -> Vec<Gun> {
     with(|s| s.guns.clone())
 }
 
+/// How many guns there are (`getGuns().size()` without copying them: the
+/// controller activity bar reads it every frame).
+pub fn gun_count() -> usize {
+    with(|s| s.guns.len())
+}
+
 /// Whether a gun needs the Sinden border.
 pub fn has_sinden() -> bool {
     with(|s| s.guns.iter().any(|g| g.need_borders))
@@ -1034,8 +1040,7 @@ pub fn render_overlays(transform: &Transform, screensaver_shown: bool) {
     }
 
     // Render guns aims
-    let guns = guns();
-    if screensaver_shown || guns.is_empty() || !settings::get_bool("DrawGunCrosshair") {
+    if screensaver_shown || gun_count() == 0 || !settings::get_bool("DrawGunCrosshair") {
         return;
     }
     let now = Instant::now();
@@ -1051,28 +1056,33 @@ pub fn render_overlays(transform: &Transform, screensaver_shown: bool) {
     let (w, h) = (renderer::get_screen_width(), renderer::get_screen_height());
     let vertical = h > w;
     let pointer_size = (if vertical { w } else { h } / 32) as f32;
-    for gun in &guns {
-        if gun.is_last_tick_elapsed(now) {
-            continue;
+    // (drawn from the list itself, without copying it every frame: the
+    // renderer never calls back into this module)
+    with(|s| {
+        let guns = &s.guns;
+        for gun in guns {
+            if gun.is_last_tick_elapsed(now) {
+                continue;
+            }
+            let pos = gun.screen_pos();
+            let (tl, br) = (
+                Vec2::new(pos.x - pointer_size, pos.y - pointer_size),
+                Vec2::new(pos.x + pointer_size, pos.y + pointer_size),
+            );
+            let color = aim_color(
+                gun.index,
+                guns.len(),
+                gun.data.l_button || gun.data.r_button,
+            );
+            let vertices = [
+                Vertex::new(Vec2::new(tl.x, tl.y), Vec2::new(0.0, 0.0), color),
+                Vertex::new(Vec2::new(tl.x, br.y), Vec2::new(0.0, 1.0), color),
+                Vertex::new(Vec2::new(br.x, tl.y), Vec2::new(1.0, 0.0), color),
+                Vertex::new(Vec2::new(br.x, br.y), Vec2::new(1.0, 1.0), color),
+            ];
+            renderer::draw_triangle_strips(&vertices);
         }
-        let pos = gun.screen_pos();
-        let (tl, br) = (
-            Vec2::new(pos.x - pointer_size, pos.y - pointer_size),
-            Vec2::new(pos.x + pointer_size, pos.y + pointer_size),
-        );
-        let color = aim_color(
-            gun.index,
-            guns.len(),
-            gun.data.l_button || gun.data.r_button,
-        );
-        let vertices = [
-            Vertex::new(Vec2::new(tl.x, tl.y), Vec2::new(0.0, 0.0), color),
-            Vertex::new(Vec2::new(tl.x, br.y), Vec2::new(0.0, 1.0), color),
-            Vertex::new(Vec2::new(br.x, tl.y), Vec2::new(1.0, 0.0), color),
-            Vertex::new(Vec2::new(br.x, br.y), Vec2::new(1.0, 1.0), color),
-        ];
-        renderer::draw_triangle_strips(&vertices);
-    }
+    });
 }
 
 #[cfg(test)]

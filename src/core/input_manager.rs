@@ -133,10 +133,13 @@ struct InputManagerState {
     /// Batocera's `m_lastKnownPlayersDeviceIndexes`: the joystick of each
     /// player, recomputed on hotplug and when the assignment changes.
     last_known_players: Vec<Option<PlayerDeviceInfo>>,
+    /// Changed whenever `last_known_players` changes (see
+    /// [`players_generation`]).
+    players_generation: u32,
 }
 
 /// Batocera's `PlayerDeviceInfo`: the joystick a player was given.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PlayerDeviceInfo {
     /// The SDL device index.
     pub index: i32,
@@ -177,6 +180,7 @@ thread_local! {
         gun_input_config: None,
         mouse_input_config: None,
         last_known_players: Vec::new(),
+        players_generation: 0,
     });
 }
 
@@ -489,7 +493,7 @@ pub fn deinit() -> Option<Box<dyn EventSource>> {
         s.cec_input_config = None;
         s.gun_input_config = None;
         s.mouse_input_config = None;
-        s.last_known_players.clear();
+        set_last_known_players(s, Vec::new());
     });
 
     cec_input::deinit();
@@ -1299,13 +1303,45 @@ pub fn compute_last_known_players_device_indexes() {
             );
         }
     }
-    with(|s| s.last_known_players = infos);
+    with(|s| set_last_known_players(s, infos));
+}
+
+/// Keeps the players' joysticks, changing [`players_generation`] when they
+/// changed.
+fn set_last_known_players(s: &mut InputManagerState, infos: Vec<Option<PlayerDeviceInfo>>) {
+    if s.last_known_players != infos {
+        s.last_known_players = infos;
+        s.players_generation = s.players_generation.wrapping_add(1);
+    }
 }
 
 /// `lastKnownPlayersDeviceIndexes`: the joystick of each player (index 0
 /// is player 1), as last computed.
 pub fn last_known_players_device_indexes() -> Vec<Option<PlayerDeviceInfo>> {
     with(|s| s.last_known_players.clone())
+}
+
+/// Copies the joystick of each player, as last computed, into `out`
+/// (players past its end are left out; slots past the players are
+/// `None`): [`last_known_players_device_indexes`] without an allocation,
+/// for the controller activity bar. Returns the [`players_generation`] of
+/// the copy.
+pub fn copy_last_known_players(out: &mut [Option<PlayerDeviceInfo>]) -> u32 {
+    with(|s| {
+        out.fill(None);
+        for (slot, player) in out.iter_mut().zip(&s.last_known_players) {
+            *slot = *player;
+        }
+        s.players_generation
+    })
+}
+
+/// A number that changes each time the players' joysticks change
+/// (hotplug, a new assignment): one thread-local read, so the controller
+/// activity bar can follow them every frame (Batocera reads them every
+/// frame).
+pub fn players_generation() -> u32 {
+    with(|s| s.players_generation)
 }
 
 /// `getInputConfigs`: the configured joysticks in player order.
