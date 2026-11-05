@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation left open by completed porting waves, each with the wave expected to close it.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T15:00:00Z }
 sources:
   - id: backend-sdl-gl
     resource: /porting/backend-sdl-gl.md
@@ -93,13 +93,11 @@ intent is unclear. Decided by the owner on 2026-11-04, see the
 [decisions](/research/decisions.md) ("ES bugs and quirks"): the help bar
 order and ImageGrid's theme semantics stay ES's quirks, the other
 candidates are bugs, fixed and listed in their porting notes, except
-these three, still to be made.
+this one, still to be made.
 
 | Candidate | Why undecided |
 |---|---|
 | `rasterizeAt` overwrites the source size of a shared texture | an element without a size inherits another's; fixed only if the screen comparisons with ES stay identical |
-| `parseIncludes` error text accumulates earlier includes' lines | log text compared with ES |
-| An axis jumping from + to − without passing the dead zone produces no input | event semantics |
 
 # Other follow-ups
 
