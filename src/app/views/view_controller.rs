@@ -1077,11 +1077,15 @@ impl ViewController {
             current.borrow_mut().on_hide();
         }
 
-        let current = current.expect("a current view");
+        // ES bug fixed: ES dereferences the current view unchecked; with no
+        // view the launch is centered on the origin
+        let position = current
+            .as_ref()
+            .map_or(Vec3::ZERO, |current| current.borrow().get_position());
         let mut orig_camera = self.camera.get();
-        orig_camera.set_translation(-current.borrow().get_position());
+        orig_camera.set_translation(-position);
 
-        center += current.borrow().get_position();
+        center += position;
         self.animations.stop(1); // make sure the fade in isn't still playing
         window::stop_info_popup(); // make sure we disable any existing info popup
         window::stop_notification_popups();
@@ -2531,6 +2535,22 @@ mod tests {
             "{p:?}"
         );
         // the launch itself is not run here (it would start the emulator)
+        deinit();
+    }
+
+    #[test]
+    fn launch_without_a_current_view() {
+        let env = setup();
+        let systems = three_systems(&env);
+        settings::set_string("TransitionStyle", "slide");
+        init();
+        let vc = get();
+        // ES bug fixed: no view shown yet, no crash
+        let game = systems[0].get_root_folder().get_children()[0].clone();
+        vc.launch(&game, Vec3::new(640.0, 360.0, 0.0));
+        assert!(vc.is_input_locked());
+        vc.update(750);
+        assert_eq!(vc.get_fade_opacity(), 0.25);
         deinit();
     }
 
