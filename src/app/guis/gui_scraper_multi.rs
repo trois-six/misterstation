@@ -104,7 +104,7 @@ impl State {
     ///
     /// ES bug fixed: ES replaces the game's whole metadata by the result's,
     /// which resets what the user set and no scraper returns: `favorite`,
-    /// `hidden`, `kidgame`, and the statistics (`playcount`,
+    /// `hidden`, `kidgame`, `sortname` and the statistics (`playcount`,
     /// `lastplayed`), saved at once to `gamelist.xml`. These are restored
     /// from the previous metadata, as the single game scraper (through
     /// `GuiMetaDataEd::fetchDone`) keeps the statistics.
@@ -419,13 +419,15 @@ impl Drop for GuiScraperMulti {
     }
 }
 
-/// `text->getFont()->getLetterHeight()` / `getHeight()`.
 /// What batch scraping keeps of the game's previous metadata (see
-/// `accept_result`): the user's flags and the statistics, which no
-/// scraper returns.
+/// `accept_result`): the user's flags, sort name and the statistics,
+/// which no scraper returns. The media paths (image, video, marquee,
+/// thumbnail) are the result's, as in ES.
 fn keep_user_metadata(metadata: &mut MetaDataList, previous: &MetaDataList) {
     for mdd in previous.get_mdd() {
-        if mdd.is_statistic || matches!(mdd.key, "favorite" | "hidden" | "kidgame") {
+        // ES bug fixed: the user's sort name was replaced by the result's
+        // (always empty)
+        if mdd.is_statistic || matches!(mdd.key, "favorite" | "hidden" | "kidgame" | "sortname") {
             if let Some(value) = previous.get_opt(mdd.key) {
                 metadata.set(mdd.key, value.to_owned());
             }
@@ -433,6 +435,7 @@ fn keep_user_metadata(metadata: &mut MetaDataList, previous: &MetaDataList) {
     }
 }
 
+/// `text->getFont()->getLetterHeight()` / `getHeight()`.
 fn font_of(text: &Rc<RefCell<TextComponent>>) -> Option<Rc<Font>> {
     text.borrow().get_font()
 }
@@ -569,6 +572,8 @@ mod tests {
             md.set("hidden", "true");
             md.set("kidgame", "true");
             md.set("developer", "Me");
+            md.set("sortname", "Columns 1");
+            md.set("marquee", "./media/marquee.png");
         }
         let gui = gui_component::make(GuiScraperMulti::new(&searches(&s), false));
         window::push_gui(gui.clone());
@@ -606,8 +611,11 @@ mod tests {
             assert_eq!(md.get("favorite"), "true");
             assert_eq!(md.get("hidden"), "true");
             assert_eq!(md.get("kidgame"), "true");
-            // replaced by the result's
+            // ES bug fixed: the user's sort name is kept
+            assert_eq!(md.get("sortname"), "Columns 1");
+            // replaced by the result's, media paths included (as in ES)
             assert_ne!(md.get("developer"), "Me");
+            assert_ne!(md.get("marquee"), "./media/marquee.png");
         }
         assert_eq!(s.games[1].metadata.borrow().get("playcount"), "0");
         let gamelist =
