@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:45:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -595,12 +595,53 @@ the framebuffer excluded); game list scrolling frames, 67-87 M before
 (7-9 frames per second), drop to 20-35 M (20-30 frames per second); a
 full-screen menu opening frame, 180-350 M before, drops to 50-100 M.
 
+### Clear under an opaque layer
+
+The dirty area is cleared to black before its commands are replayed,
+except where the first command drawing there writes opaque pixels
+(`software::layer`): a single axis-aligned quad blended with
+`SRC_ALPHA, ONE_MINUS_SRC_ALPHA`, with opaque vertex colors and no
+texture or an opaque one. Every pixel it draws is then the source
+itself (`blend` and `over` store an alpha of 255 as is, `modulate` of
+two alphas of 255 is 255), whatever was under it, so only the rest of
+the dirty area (`fill_around`: up to four bands) is cleared. Commands
+before it that draw no pixel there (the adjacent systems' backgrounds of
+the system view, off screen or outside their clip; computed with
+`rect`'s own spans) are skipped over. Carbon's tiled background (an
+opaque 32x32 PNG) is the first layer of every view: a static or
+scrolling game list or a menu opening never clears anything, the
+carousel clears what the current system's background leaves.
+
+`Texture` knows whether all its texels are opaque (`is_opaque`): computed
+while the texels are converted at creation (one AND per texel, folded
+into the copy) or scanned for `from_argb`; an update keeps it only while
+the new texels are opaque too (a texture created empty stays "not
+opaque"); alpha textures never are. Frames are bit-identical:
+`skipping_the_clear_under_an_opaque_layer_changes_no_pixel` renders
+3,000 random frames (backgrounds covering the screen or not, opaque or
+not, off-screen layers first, random layers over them, forced full
+repaints and partial dirty areas) over the previous frame's pixels and
+compares each with the same list drawn over black.
+
+Measured with the wave 6 harness (labels `WP1-before` / `WP1-after`,
+`cleared_px` of the `perf-stats` frame log over the frames presented):
+
+| Scenario / phase | Pixels cleared / presented |
+|---|---|
+| `system-scroll` / settle (system view, info bar redraws) | 100 % -> 0 % |
+| `system-scroll` / steps, hold (carousel moving: the current system's background covers part of the screen) | 100 % -> 39 %, 100 % -> 86 % |
+| `gamelist-detailed` / list-steps, list-hold, list-pages | 100 % -> 0 % |
+| `gamelist-detailed` / list-back (slide to the system view) | 100 % -> 25 % |
+| `gamelist-grid` / list phases | 100 % -> 100 % (carbon draws the grid's tiles before any opaque layer) |
+
+The clear is a vectorized fill, under 0.2 % of a frame's instructions
+on the PC; on the DE10-Nano it is memory bandwidth: 4 bytes written per
+pixel, about 2-3 ms for a full screen at the Cortex-A9's 1.2-1.5 GB/s of
+store bandwidth, so about 1 ms per game list scrolling frame (280,000
+pixels) and up to 2 ms per carousel frame.
+
 Not done:
 
-- **The black clear under an opaque layer.** The dirty area is still
-  cleared before the commands are replayed; it is a `memset` (about
-  0.1 % of a full-screen frame's instructions here), and skipping it
-  needs to know that a texture is fully opaque (a flag on `Texture`).
 - **`triangle`** (rotated images, carousel logos with `logoRotation`):
   unchanged; none of the profiled screens draws one.
 - **NEON intrinsics.** The solid-rectangle loops are branch-free and

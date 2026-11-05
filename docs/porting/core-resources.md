@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:40:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -249,6 +249,21 @@ labels: `Left`, `Right` in a right-to-left UI. The menu side is in the
   ES's total; it is dropped too by `unloadAll` (game launch). Theme and game SVGs are not cached (a
   theme may be edited and reloaded). It is shared with the loader thread
   (a mutex taken only around loads).
+* **Textures keyed by the file, not by its spelling (wave 6).** ES keys
+  `sTextureMap` by generic path, so a file named through different
+  folders gets one texture per spelling. RetroPie carbon's system themes
+  include the shared `carbon.xml` as `./../carbon.xml`, so its images
+  are resolved as `.../carbon/<system>/../art/...`: one load of
+  `carbon_fiber.png`, `centerfade.png` and `bottom.png` per system (96
+  opens, reads and decodes with 30 systems)[^perf-baseline]. The map key
+  drops the `folder/..` pairs whose folder is a real folder (not a
+  symbolic link, so the key names the same file; the rule of the theme
+  loader's file cache), each folder checked once with an `lstat` (one
+  per system folder, cached for the program's life in a map bounded by
+  those folders); any other path (a link or a missing folder before
+  `..`, `.` or empty components, relative paths, `:/` resources) keys
+  as before. The texture still loads from its first requester's path,
+  as ES's would; SVGs are still never shared.
 * **Failed loads are not retried by the size getters.** ES's
   `width()`/`height()`/`sourceWidth()`/`sourceHeight()` call `load()`
   whenever the size is 0, so a missing or corrupt image is read and
@@ -311,6 +326,28 @@ live data (Wi-Fi signal, uptime, free space, clock) and for transient
 fades caught mid-way (screenshots of two runs of the same build differ
 the same way).
 
+Texture loading (wave 6, WP1), measured the same way (labels
+`WP1-before` / `WP1-after`, `WP1-before-odd` / `WP1-after-odd` with
+`--media-size 640x479`):
+
+| Change | Scenario | Before | After | DE10-Nano estimate |
+|---|---|---|---|---|
+| Textures keyed by the file | `large-startup` (30 systems, RetroPie carbon) | theme files: 230 opens, 230 fstats, 425 reads, 156 stats, 1.82 MB read; `carbon_fiber.png`, `centerfade.png`, `bottom.png` opened 32 times each | 137 opens, 137 fstats, 239 reads, 187 stats (one `lstat` per system folder, once), 1.79 MB; each opened once; textures 6.2 -> 5.9 MB | 93 fewer opens and decodes, about 340 fewer system calls: 10-20 ms of start-up on a cold SD card, 260 KB of textures |
+| Textures keyed by the file | `startup` (fixture, 4 system themes) | theme files: 38 opens, 68 reads | 29 opens, 49 reads | a few ms |
+| `OptimizeVRAM` for odd sizes | `gamelist-grid`, 640x479 media | textures (`getTotalMemUsage`) 87.6 MB, texels 89.7 MB; RSS peak 123 MB, heap peak 105 MB | 25.0 MB, 27.0 MB; 60 MB, 45 MB | about 63 MB of RAM in a grid of real box art (same gain as even sizes now), fewer reloads under `MaxVRAM` |
+| Expired `sTextureMap` entries dropped | long scrolls | one entry (the path and a weak pointer, about 100 bytes) per file ever shown | at most about twice the live textures | about 1 MB less after 10,000 images met, amortized cost of a few instructions per texture |
+
+Rendered frames: with `OptimizeVRAM` on and off, the same build draws
+identical grid screens of the 640x479 home (three key sequences,
+deterministic screenshots); the harness's own `list.png` steps differ
+between runs because the held keys scroll by a timing-dependent number
+of rows. Between the builds, the grid tiles differ by one column of
+pixels on some tiles: that is the `rasterizeAt` fix (below), whose
+result depended on the order in which the tile and the hidden
+`md_image` sharing its texture were sized (the same build, before,
+drew the tiles differently from run to run); with the fix, runs are
+identical.
+
 Looked at and left as is:
 
 * **`OptimizeVRAM` with the harness's 320x240 images.** They are drawn at
@@ -350,9 +387,17 @@ Here it is done so that the software renderer draws the same pixels.
   from the float's exponent rather than `log2().floor()`, so it picks
   level `l - k` of its chain, the texels of level `l`. Other sizes are
   kept whole: with a truncated side, the footprint differs near the level
-  thresholds (making them exact needs the renderer to compute the
-  footprint from the whole size: a `Texture` field and two lines of
-  `software.rs`, outside this change).
+  thresholds. Wave 6 (WP1) lifts that limit: the renderer texture is
+  told the image's size and the steps
+  (`renderer::Texture::set_reduction`), the software renderer computes a
+  draw's footprint from the image's size (`software::rect`, `triangle`)
+  and `mip_for` returns level `l - k` of the reduced chain where the
+  whole image takes level `l`. Each step of both chains halves a side
+  rounding down (an odd side drops its last row or column, a side of 1
+  stays 1: `reduce::reduced_side`), so sides of any parity are reduced
+  and drawn bit for bit (much real box art has an odd height: a 640x479
+  image drawn in a grid tile was kept whole before). No step goes past
+  the chain's 1x1 end.
 * **Draw bounds.** `TextureResource::get_bounded` takes the largest box
   the requester draws the image in; the texture data keeps the union of
   all its requesters' boxes and reduces by the steps that box allows
@@ -384,8 +429,9 @@ Here it is done so that the software renderer draws the same pixels.
   90/270 degree `ScreenRotate` draws everything as triangles).
   GL, GLES and Vulkan sample the base level (ES's `GL_LINEAR`, no
   mipmaps), so a reduced texture would be drawn differently: images stay
-  whole there, whatever the setting (the menu switch only matters with
-  the software renderer). Carbon's own images are SVGs rasterized at their
+  whole there, whatever the setting. The menu switch (OTHER SETTINGS >
+  "OPTIMIZE IMAGES VRAM USE") is only shown with the software renderer
+  (wave 6, WP1), where it does something. Carbon's own images are SVGs rasterized at their
   drawn size or small tiled PNGs: nothing to reduce; PNG logos and 4K
   backgrounds of other themes are reduced when drawn at half size or less.
   Video snapshots and marquees are `ImageComponent`s sized by the theme:
@@ -443,6 +489,8 @@ Marked `// ES bug fixed:` in the code.
 | `TextureData::load` (`TextureData.cpp`[^es-texture-data]) | `substr(size - 4)` throws (crash) on paths shorter than 4 bytes | such paths are not SVGs |
 | `wrapText` (`Font.cpp`[^es-font]) | when the first character of a line is wider than the box and is not whitespace, the cut is 0 and the loop never ends | the line is cut after that character |
 | `ResourceManager::addReloadable` (`ResourceManager.cpp`[^es-resource-manager]) | the reloadable list only drops the entries of destroyed resources in `unloadAll` / `reloadAll` (game launches): it grows by one entry per texture or font ever created (every menu opening, every grid scroll) for as long as no game is launched | the expired entries are dropped when the list is full, before it grows (not while `unloadAll` / `reloadAll` walk it): at most twice the live resources, same order, amortized constant cost |
+| `TextureResource::rasterizeAt` (`TextureResource.cpp`[^es-texture-resource]) | sets `mSourceSize` of any texture, but a bitmap is shared by every image showing the file and is never rasterized again: an image sized after another took that image's size as the file's (an image without a size was drawn at the other's size), and a tiled image without a size zeroed it (a later resize was ignored) | only scalable (SVG) textures, never shared, take the size they are rasterized at; the screen comparisons with ES (system 2988, game list 3379, menu 6038) and the reference tests are unchanged |
+| `sTextureMap` (`TextureResource.cpp`[^es-texture-resource]) | keeps the weak entry of every dropped texture: one per file ever shown (every game image met while scrolling) | expired entries are dropped when the map is full, before it grows: at most about twice the textures alive at once, amortized constant cost |
 | null pointers (`Font.cpp`, `TextureResource.cpp`[^es-texture-resource]) | `getGlyph('S')` failing in `buildTextCache`/`getLetterHeight`, `forceLoad` on a non-dynamic texture, `initFromPixels` on a file texture, a null face in `rebuildTextures` are dereferenced | 0 / skipped / logged |
 
 ## Preserved quirks
@@ -457,8 +505,9 @@ Marked `// ES bug fixed:` in the code.
   defringe, including its `x-1 > 0` / `y-1 > 0` neighbour tests[^nanosvg-rast].
 * SVG textures are never deduplicated (`sTextureMap`; only the rasters of
   the resource SVGs are shared, see above), other paths are keyed by
-  generic path and tile flag; the map keeps expired weak entries; an empty
-  path gives a private texture registered as reloadable[^es-texture-resource].
+  generic path (`folder/..` pairs removed, see above) and tile flag; an
+  empty path gives a private texture registered as
+  reloadable[^es-texture-resource].
 * Eviction: budget `MaxVRAM` MiB (0 = unlimited), compared with
   `getTotalMemUsage()` (own textures + committed + loaded-but-queued),
   skipping non-loaded textures; pass 1 spares textures bound in the current
