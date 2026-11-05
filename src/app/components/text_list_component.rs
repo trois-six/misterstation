@@ -16,6 +16,12 @@
 //! copy, every frame) and the marquee speed are cached until the name, the
 //! case or the font changes; a cache is only recolored when its color
 //! changes; the favorite icon is only resized when its size changes.
+//!
+//! Batocera (V4): an entry may carry an image drawn with its text, the
+//! region flag Batocera draws as a glyph ([`EntryIcon`]). The images are
+//! made when first drawn (one per flag shown, resource SVGs rasterized at
+//! the text's height and shared through the SVG raster cache); entries
+//! without one cost one test per drawn row.
 
 use std::rc::Rc;
 
@@ -40,6 +46,27 @@ pub struct TextListData {
     pub text_cache: Option<TextCache>,
     /// The color last applied to `text_cache` (ES recolors it every frame).
     pub text_cache_color: u32,
+    /// Batocera (V4): the image drawn with the text.
+    pub icon: Option<EntryIcon>,
+}
+
+/// An image drawn with an entry's text at the text's height (Batocera's
+/// region flag glyph, V4): before the text, or after it. Two bytes per
+/// entry: the image is an index of the list's icon paths
+/// ([`TextListComponent::set_icon_paths`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EntryIcon {
+    /// The image, an index of the icon paths.
+    pub index: u8,
+    /// Before the text (else after it).
+    pub before: bool,
+}
+
+/// The width and height of an entry icon for `font`: the height of its
+/// capital letters, the 4:3 ratio of the flags.
+fn entry_icon_size(font: &Font) -> Vec2 {
+    let h = font.get_letter_height().round();
+    Vec2::new((h * 4.0 / 3.0).round(), h)
 }
 
 /// `TextListComponent::Alignment`.
@@ -108,6 +135,10 @@ pub struct TextListComponent<T> {
     selector_image: ImageComponent,
     favorite_icon: ImageComponent,
     favorite_icon_visible: bool,
+    /// The images of the entry icons, by index (see [`EntryIcon`]).
+    icon_paths: &'static [&'static str],
+    /// The entry icons drawn so far, by index (made when first drawn).
+    entry_icons: Vec<(u8, ImageComponent)>,
 
     marquee_text: Option<MarqueeText>,
     /// The marquee speed and the font it was measured with.
@@ -162,6 +193,8 @@ impl<T: 'static> TextListComponent<T> {
             selector_image: ImageComponent::new(),
             favorite_icon,
             favorite_icon_visible: true,
+            icon_paths: &[],
+            entry_icons: Vec::new(),
 
             marquee_text: None,
             marquee_speed: None,
@@ -170,6 +203,11 @@ impl<T: 'static> TextListComponent<T> {
 
     /// `add(name, obj, colorId)`: list management stuff.
     pub fn add(&mut self, name: &str, obj: T, color_id: u32) {
+        self.add_with_icon(name, obj, color_id, None);
+    }
+
+    /// `add` with an image drawn with the text (Batocera, V4).
+    pub fn add_with_icon(&mut self, name: &str, obj: T, color_id: u32, icon: Option<EntryIcon>) {
         debug_assert!((color_id as usize) < COLOR_ID_COUNT);
 
         let entry = Entry {
@@ -179,9 +217,16 @@ impl<T: 'static> TextListComponent<T> {
                 color_id,
                 text_cache: None,
                 text_cache_color: 0,
+                icon,
             },
         };
         IListComponent::add(self, entry);
+    }
+
+    /// Sets the images of the entry icons (Batocera, V4).
+    pub fn set_icon_paths(&mut self, paths: &'static [&'static str]) {
+        self.icon_paths = paths;
+        self.entry_icons.clear();
     }
 
     /// `setAlignment`.
@@ -518,11 +563,17 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
             let icon_size = entry_size * 0.60;
             let icon_gap = if show_favorite { icon_size * 0.35 } else { 0.0 };
             let text_width = cache.metrics.size.x;
+            // Batocera (V4): the entry's image takes the width of its glyph
+            let entry_icon = entry
+                .data
+                .icon
+                .filter(|icon| usize::from(icon.index) < self.icon_paths.len());
+            let entry_icon_dim = entry_icon.map_or(Vec2::ZERO, |_| entry_icon_size(&font));
             let line_width = if show_favorite {
                 icon_size + icon_gap + text_width
             } else {
                 text_width
-            };
+            } + entry_icon_dim.x;
 
             let mut offset = Vec3::new(0.0, y, 0.0);
 
@@ -562,7 +613,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
                 self.favorite_icon.render(&icon_trans);
             }
 
-            let text_offset = offset
+            let mut text_offset = offset
                 + Vec3::new(
                     if show_favorite {
                         icon_size + icon_gap
@@ -572,6 +623,41 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
                     0.0,
                     0.0,
                 );
+
+            // Batocera (V4): the entry's image, before or after the text,
+            // centered on the text's height; it scrolls with the text
+            let mut entry_icon_offset = None;
+            if let Some(icon) = entry_icon {
+                let x = if icon.before {
+                    let x = text_offset.x;
+                    text_offset.x += entry_icon_dim.x;
+                    x
+                } else {
+                    text_offset.x + text_width
+                };
+                let y = y + ((font.get_height(1.0) - entry_icon_dim.y) * 0.5).round();
+                let index = match self.entry_icons.iter().position(|(i, _)| *i == icon.index) {
+                    Some(index) => index,
+                    None => {
+                        let mut image = ImageComponent::new_ex(false, false);
+                        image.set_image(self.icon_paths[usize::from(icon.index)], false);
+                        self.entry_icons.push((icon.index, image));
+                        self.entry_icons.len() - 1
+                    }
+                };
+                let image = &mut self.entry_icons[index].1;
+                if image.target_size() != entry_icon_dim {
+                    image.set_resize(entry_icon_dim.x, entry_icon_dim.y);
+                }
+                entry_icon_offset = Some((index, Vec3::new(x, y, 0.0)));
+            }
+            let render_entry_icon = |icons: &mut Vec<(u8, ImageComponent)>, scroll: f32| {
+                if let Some((index, pos)) = entry_icon_offset {
+                    let mut icon_trans = trans;
+                    icon_trans.translate(pos - Vec3::new(scroll, 0.0, 0.0));
+                    icons[index].1.render(&icon_trans);
+                }
+            };
 
             // render text
             let mut draw_trans = trans;
@@ -585,6 +671,14 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
 
             renderer::set_matrix(&draw_trans);
             font.render_text_cache(Some(cache));
+            render_entry_icon(
+                &mut self.entry_icons,
+                if cursor == i && self.marquee_offset > 0 {
+                    self.marquee_offset as f32
+                } else {
+                    0.0
+                },
+            );
 
             // render currently selected item text again if
             // marquee is scrolled far enough for it to repeat
@@ -602,6 +696,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
                     .translate(text_offset - Vec3::new(self.marquee_offset2 as f32, 0.0, 0.0));
                 renderer::set_matrix(&draw_trans);
                 font.render_text_cache(Some(cache));
+                render_entry_icon(&mut self.entry_icons, self.marquee_offset2 as f32);
             }
 
             y += entry_size;
@@ -684,7 +779,12 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
             self.marquee_offset2 = 0;
 
             // if we're not scrolling and this object's text goes outside our size, marquee it!
-            let text_length = self.cursor_text_length();
+            // Batocera (V4): the entry's image scrolls with the text
+            let icon_width = self.list.entries[self.list.cursor as usize]
+                .data
+                .icon
+                .map_or(0.0, |_| entry_icon_size(&self.font).x);
+            let text_length = self.cursor_text_length() + icon_width;
             let limit = self.base.size().x - self.horizontal_margin * 2.0;
 
             if text_length > limit {
@@ -1335,6 +1435,46 @@ mod tests {
         assert!(!l.favorite_icon_visible);
         l.render(&Transform::IDENTITY);
         assert_eq!(rec.frame().len(), 3);
+    }
+
+    #[test]
+    fn entry_icons_before_and_after_the_text() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(1280, 720);
+        let mut l = List::new();
+        l.set_icon_paths(&[":/flags/us.svg"]);
+        let flag = |before| Some(EntryIcon { index: 0, before });
+        l.add_with_icon(" a", 0, 0, flag(true));
+        l.add_with_icon("b  ", 1, 0, flag(false));
+        l.add("c", 2, 0);
+        l.set_size(600.0, entry_size(&font(), 1.5) * 3.0);
+        l.set_alignment(Alignment::Left);
+        l.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        // selector, " a" + its flag, "b  " + its flag, "c" (a row's text
+        // is drawn before its flag)
+        assert_eq!(cmds.len(), 6);
+        let dim = entry_icon_size(&font());
+        assert_eq!(dim.y, font().get_letter_height().round());
+        assert_eq!(dim.x, (dim.y * 4.0 / 3.0).round());
+        // one image per flag
+        assert_eq!(l.entry_icons.len(), 1);
+        assert_eq!(l.entry_icons[0].1.target_size(), dim);
+
+        let text0 = l.entries()[0].data.text_cache.as_ref().unwrap();
+        let text1 = l.entries()[1].data.text_cache.as_ref().unwrap();
+        // before: the flag at the start, the text after it
+        assert_eq!(top_left(&cmds[2]).x, 0.0);
+        assert_eq!(
+            top_left(&cmds[1]).x,
+            (dim.x + cache_top_left(text0).x).round()
+        );
+        // after: the flag at the end of the text
+        assert_eq!(top_left(&cmds[4]).x, text1.metrics.size.x.round());
+        assert_eq!(
+            top_left(&cmds[3]).x.round(),
+            cache_top_left(text1).x.round()
+        );
     }
 
     #[test]
