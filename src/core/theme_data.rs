@@ -1385,15 +1385,17 @@ impl ThemeData {
     }
 
     /// `parseIncludes`.
-    ///
-    /// ES quirk: the `error` of this function accumulates a
-    /// `from included file "..."` line for every include processed, so an
-    /// error about a later include also lists the earlier ones. A theme
-    /// that includes itself recurses until the stack overflows, like ES.
     fn parse_includes(&mut self, root: XmlNode<'_>) -> Result<(), ThemeException> {
         let mut error = ThemeException::from_files(&self.paths);
+        let files_len = error.msg.len();
 
         for node in root.children_named("include") {
+            // ES bug fixed: ES appends a `from included file "..."` line to
+            // the same `error` for every include it processes, so an error
+            // about a later include also named the earlier, already loaded
+            // ones as if they were its parents. Each error names only its
+            // own include chain (no allocation: the text is cut back).
+            error.msg.truncate(files_len);
             self.detect(|| Self::has_batocera_attribute(node))?;
             let rel_path = self.resolve_placeholders(node.text().get());
             let back = self.paths.last().map_or("", String::as_str);
@@ -2138,7 +2140,7 @@ mod tests {
     }
 
     #[test]
-    fn missing_include_message_accumulates_previous_includes() {
+    fn include_errors_name_only_their_own_include_chain() {
         let dir = Dir::new();
         dir.write("ok.xml", &theme(""));
         let main = dir.write(
@@ -2150,7 +2152,41 @@ mod tests {
         assert_eq!(
             e.what(),
             format!(
-                "from theme \"{main}\"\n        from included file \"./ok.xml\":\n    Included file \"./missing.xml\" not found! (resolved to \"{}/missing.xml\")",
+                "from theme \"{main}\"\n    Included file \"./missing.xml\" not found! (resolved to \"{}/missing.xml\")",
+                dir.path
+            )
+        );
+
+        // ES bug fixed: the earlier sibling includes are not listed; a
+        // nested include's error still names its parents
+        dir.write("notheme.xml", "<other/>");
+        dir.write("nested.xml", &theme("<include>./missing.xml</include>"));
+        let main = dir.write(
+            "theme2.xml",
+            &theme(
+                "<include>./ok.xml</include><include>./ok.xml</include><include>./notheme.xml</include>",
+            ),
+        );
+        let e = ThemeData::new()
+            .load_strict(&BTreeMap::new(), &main)
+            .unwrap_err();
+        assert_eq!(
+            e.what(),
+            format!(
+                "from theme \"{main}\"\n        from included file \"./notheme.xml\":\n    Missing <theme> tag!"
+            )
+        );
+        let main = dir.write(
+            "theme3.xml",
+            &theme("<include>./ok.xml</include><include>./nested.xml</include>"),
+        );
+        let e = ThemeData::new()
+            .load_strict(&BTreeMap::new(), &main)
+            .unwrap_err();
+        assert_eq!(
+            e.what(),
+            format!(
+                "from theme \"{main}\"\n  (from included file \"{0}/nested.xml\")\n    Included file \"./missing.xml\" not found! (resolved to \"{0}/missing.xml\")",
                 dir.path
             )
         );

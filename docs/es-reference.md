@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T15:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -278,7 +278,8 @@ Every ES bug the port fixes is a documented deviation labelled
 `<area> ES bugs fixed: ...` (string utilities `endsWith` / `replace` /
 `unicode2Chars`, `removeCommonPath` prefix and crash, `resolveSymlink`
 NULs, `stringToTime` reads past the end, `delimitedStringToVector` empty
-delimiter, `wrapText` hang, theme self-include). Fixtures named
+delimiter, `wrapText` hang, theme self-include, `parseIncludes` error
+text naming earlier sibling includes). Fixtures named
 `es-crash-*.xml` crash ES and run on the port's side only. Rewritten
 gamelist entries keep their unknown elements and attributes: the outputs
 are equal once the unknown tags, the `id` / `source` attributes, game-only

@@ -148,10 +148,14 @@ fn compare(es: &mut Harness, diff: &mut Diff, path: &str, sys: &BTreeMap<String,
             }
         }
         ("error", Err(e)) => {
-            diff.eq(
+            let ours = e.what().to_owned();
+            let deviation = only_sibling_includes_differ(&theirs[1], &ours);
+            diff.eq_or_deviation(
                 format!("theme {path}: error"),
                 theirs[1].clone(),
-                e.what().to_owned(),
+                ours,
+                deviation,
+                "core-theme ES bugs fixed: a parseIncludes error names only its own include chain",
             );
         }
         (_, ours) => {
@@ -162,6 +166,25 @@ fn compare(es: &mut Harness, diff: &mut Diff, path: &str, sys: &BTreeMap<String,
             );
         }
     }
+}
+
+/// ES's `parseIncludes` error also carries a `from included file "..."`
+/// line for each earlier sibling include (an ES bug the port fixes): the
+/// texts match once those leading lines are removed from ES's.
+fn only_sibling_includes_differ(es: &str, ours: &str) -> bool {
+    const LINE: &str = "    from included file \"";
+    const END: &str = "\":\n    ";
+    let mut es = es.to_owned();
+    while es != ours {
+        let Some(start) = es.find(LINE) else {
+            return false;
+        };
+        let Some(len) = es[start + LINE.len()..].find(END) else {
+            return false;
+        };
+        es.replace_range(start..start + LINE.len() + len + END.len(), "");
+    }
+    true
 }
 
 /// The `auto` dialect: the strict result for every theme ES loads; the

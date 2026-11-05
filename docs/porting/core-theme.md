@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T15:00:00Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -195,6 +195,7 @@ Marked `// ES bug fixed:` in the code.
 | `parseIncludes` (`ThemeData.cpp:287-313`[^es-theme-data]) | includes are followed without limit: a theme including itself, directly or through other files, recurses until the stack overflows (crash) | past `MAX_INCLUDE_DEPTH` (100) nested includes, loading fails with `Too many nested includes (does the theme include itself?) at "<include>" (resolved to "<path>")` in the usual theme error context; the reference tests run such a fixture (`es-crash-*.xml`) on the port's side only |
 | `makeExtras` | `extra="true"` on an element that is neither an image nor a text dereferences a NULL component (crash) | the element is skipped and an error is logged (also when the image / text factory was never registered) |
 | RESOLUTION_RECT / NORMALIZED_RECT | a value with neither 2 nor 4 space-separated numbers leaves the `Vector4f` uninitialized (undefined behavior) | zero |
+| `parseIncludes` (`ThemeData.cpp:287-313`[^es-theme-data]) | the function's single `error` gets a `    from included file "...":` line for every include processed, so an error about a later include also names the earlier, already loaded sibling includes as if they were its parents (wrong message) | each include's error starts again from the theme's file chain (`setFiles`) and names only its own include; the reference tests classify the text difference as a documented deviation (fixtures `include-after-ok-*.xml`) |
 
 ## Preserved ES quirks
 
@@ -206,9 +207,6 @@ Marked `// ES bug fixed:` in the code.
   empty even after its definition.
 * A `${` without a closing `}` is kept verbatim; a `}` before `${` is
   ignored.
-* `parseIncludes` accumulates a `    from included file "...":` line in its
-  error for every include processed, so later include errors repeat the
-  earlier includes.
 * `getHexColor` errors carry no `from theme ...` context; colors are read
   with `std::hex` stream extraction (stops at the first non-hex character,
   `0` when nothing is read), 6-digit colors get `FF` alpha.
@@ -240,9 +238,9 @@ the `auto` detection on the same themes (see
 `cargo test` runs characterization tests in `src/core/theme_data.rs` with
 small theme files in temporary directories: variables and system
 variables, unterminated placeholders, includes (relative paths, merged
-views and variables, error chains, accumulated include messages, parse
-errors in includes), resolution normalization, color parsing, path
-resolution (`./`, relative, `~/`, `:/`, absolute, empty), the PATH warning
+views and variables, error chains, parse errors in includes, each error
+naming only its own include chain), resolution normalization, color
+parsing, path resolution (`./`, relative, `~/`, `:/`, absolute, empty), the PATH warning
 text, `getElement` type checks, element redefinition, view and element
 errors, feature gating, version and XML errors with ES's exact texts,
 pugixml tolerance, extras order / filtering / z-index, theme set
