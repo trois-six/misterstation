@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T15:00:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -212,12 +212,11 @@ Marked `// ES bug fixed:` in the code.
 | `GuiInputConfig::mSkipAxis` | left uninitialized (undefined behavior) | starts `false` |
 | unknown device ids | `std::map::operator[]` inserts null entries; null configs reach GUIs; unknown joysticks crash | `-1` counts (`SDL_JoystickNumAxes(NULL)`), `None` config, events of unknown joysticks or axes are ignored |
 | `SDL_JoystickOpen` failure | `assert(joy)`: a release build dereferences null | the add is skipped |
+| `parseEvent`, `SDL_JOYAXISMOTION` (`InputManager.cpp:219-237`[^es-inputmanager]) | an axis going from beyond +23000 straight to beyond -23000 (or the reverse) between two events never crosses the dead zone boundary, so no input is reported: the new direction is lost and the old one stays pressed for the GUIs (Batocera has the same test, on the value minus the resting value[^batocera-inputmanager]) | the release of the old direction (value 0) then the press of the new one are reported, in that order, as if the axis had gone through the dead zone; the test is on the value minus the resting value, as before, with no allocation |
 
 ## Quirks preserved
 
 * `isMappedTo` ignores the device; only `getMappedTo` compares it.
-* An axis going from beyond +23000 straight to beyond -23000 (or the
-  reverse) between two events produces no input.
 * Releasing F4 is a keyboard input (only the press is turned into quit).
 * A backspace repeat types `"\b"` even though repeats are no input.
 * Joysticks present at startup are opened twice (once by `init`, once by

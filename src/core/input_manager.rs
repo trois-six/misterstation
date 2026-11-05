@@ -604,8 +604,23 @@ pub fn parse_event(ev: &Event) -> bool {
                 return false;
             };
 
+            // ES bug fixed: an axis jumping from + to - (or back) between
+            // two reads stayed outside the dead zone, so ES saw no boundary
+            // switch and the input was lost (the old direction stayed
+            // pressed for the GUIs). The release of the old direction is
+            // reported first, as if the axis had gone through the dead
+            // zone; the press of the new one follows below.
+            let flipped =
+                value.abs() > DEADZONE && prev.abs() > DEADZONE && (value > 0) != (prev > 0);
+            if flipped {
+                window_input(
+                    which,
+                    Input::new(which, InputType::Axis, axis as i32, 0, false),
+                );
+            }
+
             //if it switched boundaries
-            if (value.abs() > DEADZONE) != (prev.abs() > DEADZONE) {
+            if flipped || (value.abs() > DEADZONE) != (prev.abs() > DEADZONE) {
                 let norm_value = if value.abs() <= DEADZONE {
                     0
                 } else if value > 0 {

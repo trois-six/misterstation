@@ -416,8 +416,6 @@ fn parse_event_sequences() {
     assert!(!parse_event(&axis(10000)));
     assert!(parse_event(&axis(30000)));
     assert!(!parse_event(&axis(31000)));
-    // ES quirk: + to - without going through the dead zone is no input
-    assert!(!parse_event(&axis(-30000)));
     assert!(parse_event(&axis(0)));
     assert!(!parse_event(&axis(-23000)));
     assert!(parse_event(&axis(-23001)));
@@ -511,6 +509,41 @@ fn parse_event_sequences() {
 
     window::remove_gui(window::peek_gui_id().unwrap());
     window::flush_deferred();
+    drop(deinit());
+}
+
+#[test]
+fn an_axis_flipping_sides_releases_then_presses() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let (source, _log) = FakeSource::new(vec![xbox(0)], vec![]);
+    init(source);
+    let rec = push_recorder();
+    let axis = |value| Event::JoyAxisMotion {
+        which: 0,
+        axis: 0,
+        value,
+    };
+
+    // ES bug fixed: + to - (and back) without a read inside the dead zone
+    // reports the release of the old direction, then the press of the new
+    // one, as if the axis had gone through the dead zone
+    assert!(parse_event(&axis(30000)));
+    assert!(parse_event(&axis(-30000)));
+    assert!(!parse_event(&axis(-31000)));
+    assert!(parse_event(&axis(32767)));
+    assert!(parse_event(&axis(0)));
+    assert_eq!(
+        take(&rec),
+        [
+            "Xbox 360 Controller 0 Axis 0+ 1=leftanalogright",
+            "Xbox 360 Controller 0 Axis 0- 0=leftanalogleft,leftanalogright",
+            "Xbox 360 Controller 0 Axis 0- -1=leftanalogleft",
+            "Xbox 360 Controller 0 Axis 0- 0=leftanalogleft,leftanalogright",
+            "Xbox 360 Controller 0 Axis 0+ 1=leftanalogright",
+            "Xbox 360 Controller 0 Axis 0- 0=leftanalogleft,leftanalogright",
+        ]
+    );
     drop(deinit());
 }
 
