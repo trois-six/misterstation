@@ -331,6 +331,12 @@ impl MetaDataPanel {
                 .borrow_mut()
                 .set_value(md.get("lastplayed"));
             self.play_count.borrow_mut().set_value(md.get("playcount"));
+        } else {
+            // ES bug fixed: a folder kept the previous game's play count
+            // and last played; they are cleared ("never" and nothing, as
+            // Batocera)
+            self.last_played.borrow_mut().set_value("");
+            self.play_count.borrow_mut().set_value("");
         }
     }
 }
@@ -884,6 +890,34 @@ mod tests {
         let a = s.get_root_folder().get_children()[0].clone();
         v.set_cursor(&a, false);
         assert_eq!(text(&v.md.description), "");
+    }
+
+    #[test]
+    fn folder_clears_the_play_count_and_last_played() {
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>Alpha</name>\
+             <playcount>3</playcount><lastplayed>20200102T000000</lastplayed>\
+             </game></gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "sub/c.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        let a = s.get_root_folder().get_children()[0].clone();
+        let sub = s.get_root_folder().get_children()[1].clone();
+        assert_eq!(sub.get_type(), FileType::Folder);
+        v.set_cursor(&a, false);
+        assert_eq!(text(&v.md.play_count), "3");
+        assert_eq!(v.md.last_played.borrow().get_value(), "20200102T000000");
+        // ES bug fixed: the folder doesn't keep Alpha's values
+        v.set_cursor(&sub, false);
+        assert_eq!(text(&v.md.play_count), "");
+        assert_eq!(
+            v.md.last_played.borrow().get_value(),
+            crate::core::utils::time_util::DateTime::from_iso_string("").get_iso_string()
+        );
     }
 
     #[test]
