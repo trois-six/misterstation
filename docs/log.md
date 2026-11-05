@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-05
+* **Update**: Backend notes ([native](/porting/backend-native.md), [SDL2 and OpenGL](/porting/backend-sdl-gl.md), [legacy OpenGL](/porting/backend-gl-legacy.md), [Vulkan](/porting/backend-vulkan.md)): display list vertex arenas, unchanged GPU frames skipped, swaps without VSync paced (wave 6 group C); results in the [performance baseline](/research/performance-baseline.md).
 * **Update**: [Decisions](/research/decisions.md): mouse and touch, password entry, region flags, CHD hashes, genre filter, collection notifications.
 * **Update**: [Porting follow-ups](/porting/follow-ups.md) triaged against the code (closed rows removed, open rows reworded, collection metadata sharing B10 added) and the deferred and integration lists of the porting notes brought up to date.
 * **Update**: [Input notes](/porting/core-input.md): an axis jumping from + to - without passing through the dead zone is reported as a release then a press; [theme notes](/porting/core-theme.md): a `parseIncludes` error names only its own include chain (both ES bugs fixed, were preserved quirks); [reference comparison](/es-reference.md): the include error text is a documented deviation; [follow-ups](/porting/follow-ups.md): both rows leave the "to decide" table.
