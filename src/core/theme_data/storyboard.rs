@@ -264,9 +264,16 @@ impl Storyboard {
             node.attribute(name).map_or("", |a| a.value())
         }
 
+        // (sized for every <animation> and <sound>: kept for the theme's
+        // life, without the spare capacity of a growing vector)
+        let count = root
+            .children()
+            .filter(|n| matches!(n.name(), "animation" | "sound"))
+            .count();
         let mut sb = Storyboard {
             event: resolve(attr(root, "event")),
             repeat: 1,
+            animations: Vec::with_capacity(count),
             ..Default::default()
         };
         sb.repeat = parse_repeat(&resolve(attr(root, "repeat")), 1);
@@ -395,8 +402,6 @@ impl Storyboard {
             sb.animations.push(sound);
         }
 
-        // (kept for the theme's life: no spare capacity)
-        sb.animations.shrink_to_fit();
         (!sb.animations.is_empty()).then_some(sb)
     }
 

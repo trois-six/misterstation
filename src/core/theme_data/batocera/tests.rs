@@ -1406,6 +1406,13 @@ fn identical_elements_are_shared_across_systems() {
     assert_eq!(el(snes, "detailed", "same"), el(nes, "detailed", "same"));
     assert!(el(snes, "detailed", "same").has_bindings());
     assert!(el(snes, "detailed", "same").storyboard("").is_some());
+    // the lists kept for the theme's life have no spare capacity
+    let ext = el(snes, "detailed", "same").ext.as_deref().unwrap();
+    assert_eq!(ext.storyboards.capacity(), ext.storyboards.len());
+    assert_eq!(ext.bindings.capacity(), ext.bindings.len());
+    assert_eq!(ext.children.capacity(), ext.children.len());
+    let animations = &ext.storyboards[0].animations;
+    assert_eq!(animations.capacity(), animations.len());
     // identical storyboards and bindings share one Rc within a theme, not
     // across themes (they stay on the thread that parsed them)
     let sb = |t: &ThemeData, name: &str| el(t, "detailed", name).storyboard("").unwrap().clone();

@@ -28,7 +28,7 @@
 //! 42 different ones.
 
 use std::collections::HashMap;
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -113,9 +113,61 @@ fn same_bits(a: &[Entry], b: &[Entry]) -> bool {
         })
 }
 
+/// The FxHash function (rustc's): a multiply and a rotation per word.
+/// The tables here live for one loading pass and hash data read from theme
+/// files: no need for SipHash's protection, which cost 4 times more.
+#[derive(Default)]
+struct FxHasher(u64);
+
+impl FxHasher {
+    #[inline]
+    fn add(&mut self, word: u64) {
+        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+impl Hasher for FxHasher {
+    #[inline]
+    fn write(&mut self, bytes: &[u8]) {
+        let mut chunks = bytes.chunks_exact(8);
+        for chunk in &mut chunks {
+            self.add(u64::from_le_bytes(chunk.try_into().unwrap_or_default()));
+        }
+        let mut last = [0u8; 8];
+        let rest = chunks.remainder();
+        last[..rest.len()].copy_from_slice(rest);
+        self.add(u64::from_le_bytes(last));
+    }
+
+    #[inline]
+    fn write_u8(&mut self, i: u8) {
+        self.add(u64::from(i));
+    }
+
+    #[inline]
+    fn write_u32(&mut self, i: u32) {
+        self.add(u64::from(i));
+    }
+
+    #[inline]
+    fn write_u64(&mut self, i: u64) {
+        self.add(i);
+    }
+
+    #[inline]
+    fn write_usize(&mut self, i: usize) {
+        self.add(i as u64);
+    }
+
+    #[inline]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
 /// The hash of a list, consistent with [`same_bits`].
 fn hash_bits(props: &[Entry]) -> u64 {
-    let mut h = DefaultHasher::new();
+    let mut h = FxHasher::default();
     props.len().hash(&mut h);
     for (name, p) in props {
         name.hash(&mut h);
@@ -223,7 +275,7 @@ fn same_storyboard(a: &Storyboard, b: &Storyboard) -> bool {
 /// A hash of a storyboard consistent with [`same_storyboard`] (a subset of
 /// its fields).
 fn hash_storyboard(sb: &Storyboard) -> u64 {
-    let mut h = DefaultHasher::new();
+    let mut h = FxHasher::default();
     sb.event.hash(&mut h);
     sb.repeat.hash(&mut h);
     sb.animations.len().hash(&mut h);
@@ -265,8 +317,7 @@ impl RcDedup {
     }
 
     /// Shares this element's storyboards and bindings with the identical
-    /// ones met before, and drops the spare capacity of its lists (they are
-    /// kept for the theme's life).
+    /// ones met before.
     pub(super) fn share(&mut self, element: &mut ThemeElement) {
         if let Some(ext) = element.ext.as_deref_mut() {
             for sb in &mut ext.storyboards {
@@ -275,10 +326,6 @@ impl RcDedup {
             for (_, binding) in &mut ext.bindings {
                 self.binding(binding);
             }
-            ext.storyboards.shrink_to_fit();
-            ext.bindings.shrink_to_fit();
-            ext.children.shrink_to_fit();
-            ext.dyn_properties.shrink_to_fit();
         }
     }
 }

@@ -46,6 +46,15 @@ pub(crate) struct ElementExt {
     pub(crate) dyn_properties: Vec<(Box<str>, Property)>,
 }
 
+/// `v.push(item)` without spare capacity: the lists of the `batocera`
+/// extension are kept for the theme's life and hold a few entries (a
+/// storyboard per event, a few bindings or children), so growing them one
+/// entry at a time costs less than the capacity doubling leaves unused.
+pub(crate) fn push_exact<T>(v: &mut Vec<T>, item: T) {
+    v.reserve_exact(1);
+    v.push(item);
+}
+
 /// A property name: one of the element map (static) or a free-form one
 /// (shader uniforms, menu icons).
 #[derive(Debug, Clone, Copy)]

@@ -1176,7 +1176,7 @@ impl ThemeData {
                     let ext = element.ext_mut();
                     for sb in storyboards {
                         ext.storyboards.retain(|s| s.event != sb.event);
-                        ext.storyboards.push(sb);
+                        super::model::push_exact(&mut ext.storyboards, sb);
                     }
                 }
             }
@@ -1269,10 +1269,10 @@ impl ThemeData {
                 if let Some((_, control)) = element_map::find_element_type("control") {
                     self.parse_element_b(node, "itemTemplate", control, &mut item, view);
                 }
-                element
-                    .ext_mut()
-                    .children
-                    .push(("itemTemplate".to_owned(), item));
+                super::model::push_exact(
+                    &mut element.ext_mut().children,
+                    ("itemTemplate".to_owned(), item),
+                );
                 continue;
             }
 
@@ -1295,7 +1295,7 @@ impl ThemeData {
                         ElementPropertyType::Path,
                     );
                 }
-                element.ext_mut().children.push((name.to_owned(), item));
+                super::model::push_exact(&mut element.ext_mut().children, (name.to_owned(), item));
                 continue;
             }
 
@@ -1324,7 +1324,7 @@ impl ThemeData {
             let mut item = ThemeElement::default();
             item.set_extra_mode(ExtraMode::Normal);
             self.parse_element_b(node, child_type, child_map, &mut item, view);
-            element.ext_mut().children.push((key, item));
+            super::model::push_exact(&mut element.ext_mut().children, (key, item));
         }
     }
 
@@ -1348,7 +1348,7 @@ impl ThemeData {
             Some(sb) => {
                 let ext = element.ext_mut();
                 ext.storyboards.retain(|s| s.event != sb.event);
-                ext.storyboards.push(Rc::new(sb));
+                super::model::push_exact(&mut ext.storyboards, Rc::new(sb));
             }
             None => {
                 if let Some(ext) = element.ext.as_deref_mut() {

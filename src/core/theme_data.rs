@@ -393,7 +393,7 @@ impl ThemeElement {
                 let index = match props.iter().position(|(n, _)| &**n == name) {
                     Some(index) => index,
                     None => {
-                        props.push((name.into(), Property::default()));
+                        model::push_exact(props, (name.into(), Property::default()));
                         props.len() - 1
                     }
                 };
@@ -421,7 +421,7 @@ impl ThemeElement {
         let bindings = &mut self.ext_mut().bindings;
         match bindings.iter_mut().find(|(n, _)| *n == key) {
             Some(entry) => entry.1 = Rc::new(binding),
-            None => bindings.push((key, Rc::new(binding))),
+            None => model::push_exact(bindings, (key, Rc::new(binding))),
         }
     }
 
