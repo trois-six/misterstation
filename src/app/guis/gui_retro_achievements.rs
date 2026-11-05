@@ -463,6 +463,42 @@ fn push(info: RetroAchievementInfo) {
     window::push_gui(gui_component::make(GuiRetroAchievements::new(&info)));
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The network state the tests give [`open_from_system_view`].
+    pub static TEST_CONNECTED: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
+}
+
+/// Whether a network is up (Batocera's `getIpAddress() != "NOT
+/// CONNECTED"`): a default route, cached a few seconds by the status
+/// overlay's check.
+#[cfg(not(test))]
+fn network_connected() -> bool {
+    crate::core::components::system_status::network_connected()
+}
+
+#[cfg(test)]
+fn network_connected() -> bool {
+    TEST_CONNECTED.get()
+}
+
+/// The `cheevos` action of the system view (Batocera's
+/// `SystemView::onAction`, from a theme element or a click): the profile
+/// when RetroAchievements is on with a user name and its entry is not in
+/// the main menu (`RetroachievementsMenuitem` off); without a network, a
+/// message instead; otherwise nothing.
+pub fn open_from_system_view() {
+    if ra::is_active() && !crate::core::settings::get_bool("RetroachievementsMenuitem") {
+        if network_connected() {
+            show();
+        } else {
+            window::push_gui(gui_component::make(GuiMsgBox::new(tr(
+                "YOU ARE NOT CONNECTED TO A NETWORK",
+            ))));
+        }
+    }
+}
+
 /// The description line of a played game (`"%d of %d softcore points"`,
 /// `"%d of %d hardcore points"`).
 pub fn game_points(game: &RetroAchievementGame) -> String {

@@ -665,6 +665,51 @@ impl SystemView {
         true
     }
 
+    /// Batocera's `onAction(action)`: the actions of theme elements (their
+    /// `action` property) and mouse clicks on the system view. True if
+    /// `action` is known. Batocera's `netplay` (its netplay lobby) is not
+    /// part of MiSTerStation: unknown, as any other name.
+    pub fn on_action(&mut self, action: &str) -> bool {
+        match action {
+            "navigationbar" | "back" => {
+                self.show_navigation_bar();
+            }
+            "search" => {
+                if let Some(all) = Self::all_games() {
+                    Self::show_quick_search(all);
+                }
+            }
+            "launch" | "open" => {
+                self.stop_scrolling(false);
+                let selected = self.get_selected().clone();
+                // the caller (a click, a theme element) is up the stack
+                window::defer(move || view_controller::get().go_to_game_list(&selected));
+            }
+            "random" => {
+                if let Some(system) = SystemData::get_random_system() {
+                    self.set_cursor_system(&system);
+                }
+            }
+            "prev" => self.move_selection_by(-1),
+            "next" => self.move_selection_by(1),
+            // RetroAchievements (H3): the profile
+            "cheevos" => {
+                // the window tells the GUIs below (this view) that it is
+                // covered: after this action
+                window::defer(crate::app::guis::gui_retro_achievements::open_from_system_view);
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// `SystemData::getSystem("all")`: the "all games" collection, if on.
+    fn all_games() -> Option<SystemDataRef> {
+        system_data::system_vector()
+            .into_iter()
+            .find(|s| s.is_collection() && s.get_name() == "all")
+    }
+
     /// `onThemeChanged(theme)`.
     pub fn on_theme_changed(&mut self, _theme: &Rc<ThemeData>) {
         log::debug!("SystemView::onThemeChanged()");
@@ -1370,10 +1415,7 @@ impl GuiComponent for SystemView {
         if self.y_button.is_short_pressed(config, input) {
             // Quick search needs the "all games" collection: when the user
             // disabled it, a random system instead
-            let all = system_data::system_vector()
-                .into_iter()
-                .find(|s| s.is_collection() && s.get_name() == "all");
-            match all {
+            match Self::all_games() {
                 Some(all) => Self::show_quick_search(all),
                 None => {
                     if let Some(system) = SystemData::get_random_system() {
@@ -2106,6 +2148,43 @@ mod tests {
         window::flush_deferred();
         unload_systems();
         settings::set_string("SortSystems", "");
+    }
+
+    #[test]
+    fn batocera_theme_actions() {
+        let env = setup();
+        add_system(&env, "nes", &["a.nes"]);
+        add_system(&env, "snes", &["b.nes"]);
+        add_system(&env, "gb", &["c.nes"]);
+        let mut v = SystemView::new();
+        let selected = |v: &SystemView| v.get_selected().get_name().to_owned();
+        let first = selected(&v);
+
+        // next / prev wrap around
+        assert!(v.on_action("next"));
+        assert_ne!(selected(&v), first);
+        assert!(v.on_action("prev"));
+        assert_eq!(selected(&v), first);
+        assert!(v.on_action("prev"));
+        assert_eq!(v.list.cursor, 2);
+        assert!(v.on_action("next"));
+        assert_eq!(selected(&v), first);
+
+        assert!(v.on_action("random"));
+        // no "all games" collection: the search does nothing
+        crate::app::guis::gui_settings::test_util::clear_stack();
+        assert!(v.on_action("search"));
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), 0);
+        // no system metadata: no navigation bar
+        assert!(v.on_action("navigationbar"));
+        assert!(v.on_action("back"));
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), 0);
+
+        // unknown, and Batocera's netplay lobby (not part of MiSTerStation)
+        assert!(!v.on_action("netplay"));
+        assert!(!v.on_action("unknown"));
     }
 
     #[test]

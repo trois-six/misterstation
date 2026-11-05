@@ -267,6 +267,46 @@ fn game_lists_cheevos_action_opens_the_achievements() {
 }
 
 #[test]
+fn system_view_cheevos_action_opens_the_profile() {
+    use crate::app::views::system_view::SystemView;
+    let env = Env::new();
+    let t = setup(&env);
+    let mut v = SystemView::new();
+    let stack = window::get_gui_stack_size();
+
+    // the entry is in the main menu (the default): nothing
+    assert!(v.on_action("cheevos"));
+    window::flush_deferred();
+    assert_eq!(window::get_gui_stack_size(), stack);
+
+    // not in the main menu: the profile
+    crate::core::settings::set_bool("RetroachievementsMenuitem", false);
+    assert!(v.on_action("cheevos"));
+    window::flush_deferred();
+    run_loading::<(RetroAchievementInfo, Option<Result<String, String>>)>();
+    assert!(top_is::<GuiRetroAchievements>());
+    assert_eq!(t.take_log().len(), 1);
+    crate::app::guis::test_util::clear_stack();
+
+    // no network: a message, no request
+    TEST_CONNECTED.set(false);
+    cache::clear();
+    v.on_action("cheevos");
+    window::flush_deferred();
+    assert!(top_is::<GuiMsgBox>());
+    assert!(t.take_log().is_empty());
+    TEST_CONNECTED.set(true);
+    crate::app::guis::test_util::clear_stack();
+
+    // RetroAchievements off: nothing
+    system_conf::set_bool(ra::ENABLED, false);
+    let stack = window::get_gui_stack_size();
+    v.on_action("cheevos");
+    window::flush_deferred();
+    assert_eq!(window::get_gui_stack_size(), stack);
+}
+
+#[test]
 fn menu_hooks() {
     let _env = Env::new();
     assert!(menu_stubs::retro_achievements().is_none());
