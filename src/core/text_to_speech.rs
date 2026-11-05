@@ -18,6 +18,9 @@
 //! * the game the game list stops on, then its description (appended);
 //! * nothing while a game runs: a launch silences the reader ([`stop`]).
 //!
+//! A masked password (a password row's `*********`, a password field's
+//! dots) is said as "password" (MiSTerStation; Batocera reads the mask).
+//!
 //! `say(text, false)` interrupts what is being said; `say(text, true)`
 //! (Batocera's `expand`) is said after it. F3 toggles the reader (view
 //! controller), OTHER SETTINGS > SCREEN READER (TEXT TO SPEECH) too; both
@@ -62,6 +65,7 @@ use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::core::components::text_edit_component::{PASSWORD_DOT, PASSWORD_MASK};
 use crate::core::locale::{self, tr};
 use crate::core::settings;
 use crate::core::window::{self, UiThread};
@@ -322,13 +326,27 @@ pub fn voice_for_language(language: &str) -> &'static str {
 }
 
 /// The text handed to espeak: icon glyphs (private use characters of the
-/// icon font, in toasts) are left out, with the blanks around the text.
+/// icon font, in toasts) are left out, with the blanks around the text. A
+/// masked password is said as "password" (see [`is_masked_password`]).
 fn clean_text(text: &str) -> String {
     let text: String = text
         .chars()
         .filter(|c| !('\u{E000}'..='\u{F8FF}').contains(c))
         .collect();
-    text.trim().to_owned()
+    let text = text.trim();
+    if is_masked_password(text) {
+        return tr("PASSWORD").to_owned();
+    }
+    text.to_owned()
+}
+
+/// A masked password: a password row's mask (`*********`, the same for
+/// every length) or a password field's dots. MiSTerStation: Batocera
+/// reads the mask out, character by character; it is said as "password",
+/// and the password itself never reaches the reader (the rows and fields
+/// only hold the mask).
+fn is_masked_password(text: &str) -> bool {
+    text == PASSWORD_MASK || (!text.is_empty() && text.chars().all(|c| c == PASSWORD_DOT))
 }
 
 // ---------------------------------------------------------------------------
@@ -975,6 +993,24 @@ mod tests {
                 ("SONG".to_owned(), true),
                 (String::new(), false),
             ]
+        );
+        finish();
+    }
+
+    #[test]
+    fn a_masked_password_is_said_as_password() {
+        let _lock = crate::core::test_lock::lock();
+        start(None);
+        say("*********", false);
+        say("\u{2022}\u{2022}\u{2022}", true);
+        say(" \u{2022} ", true);
+        // not masks: said as they are
+        say("*", true);
+        say("**", true);
+        say("A\u{2022}B", true);
+        assert_eq!(
+            take_texts(),
+            ["PASSWORD", "PASSWORD", "PASSWORD", "*", "**", "A\u{2022}B"]
         );
         finish();
     }
