@@ -3,7 +3,10 @@
 //! gamelists (`mamebioses.xml`, `mamedevices.xml`).
 //!
 //! ES's `MameNames*` singleton becomes a process-wide instance behind
-//! [`init`], [`deinit`] and the lookup functions.
+//! [`init`], [`deinit`] and the lookup functions. ES creates it at
+//! start-up; here the first lookup does (an arcade or Neo Geo game, while
+//! its system loads), so ES's three files are not read without such a
+//! system (see [`init`]).
 //!
 //! # Additions (Batocera)
 //!
@@ -146,6 +149,10 @@ fn instance() -> MutexGuard<'static, Option<MameNames>> {
 }
 
 /// `MameNames::init`.
+///
+/// MiSTerStation: not called at start-up (ES calls it before loading the
+/// systems); the lookups create the instance on first use (see [`with`]),
+/// so a setup without arcade or Neo Geo systems never reads ES's files.
 pub fn init() {
     test_lock::assert_held("mame_names::init");
     let mut instance = instance();

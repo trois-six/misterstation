@@ -1776,7 +1776,12 @@ pub fn run(argv: &[String]) -> i32 {
     let stack_before = window::get_gui_stack_size();
     view_controller::init();
     collection_system_manager::init();
-    mame_names::init();
+    // ES: MameNames::init(). MiSTerStation: the names are read on their
+    // first lookup instead (`mame_names`' functions create the instance
+    // like `getInstance`), which only an arcade or Neo Geo game makes,
+    // while its system loads: without such a system they are never read
+    // (73 M instructions, 1 MB). The "Parsing XML file" log lines move
+    // there.
     // Batocera's filters, bindings and theme elements of the arcade and
     // controller tables and of the achievements (looked up when first
     // asked, once per game)
