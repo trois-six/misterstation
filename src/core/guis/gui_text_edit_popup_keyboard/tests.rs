@@ -611,6 +611,68 @@ fn shifted_korean_releases_shift() {
 }
 
 #[test]
+fn a_password_shows_the_key_typed_for_a_moment() {
+    let (_lock, cfg, log) = setup();
+    let dot = crate::core::components::text_edit_component::PASSWORD_DOT.to_string();
+    let popup = push(GuiTextEditPopupKeyboard::with_layout(
+        "password",
+        "ab",
+        callback(&log),
+        false,
+        &KB_US,
+    ));
+    let text = popup.borrow().text().clone();
+    text.borrow_mut().set_password(true);
+    assert_eq!(text.borrow().shown_text(), dot.repeat(2));
+
+    // "1" from its key, then masked after a second of frames
+    press(&cfg, SDLK_DOWN);
+    press(&cfg, SDLK_RETURN);
+    assert_eq!(value(&popup), "ab1");
+    assert_eq!(text.borrow().shown_text(), format!("{}1", dot.repeat(2)));
+    window::update(999);
+    assert_eq!(text.borrow().shown_text(), format!("{}1", dot.repeat(2)));
+    window::update(1);
+    assert_eq!(text.borrow().shown_text(), dot.repeat(3));
+    // R types a space: shown too; L deletes: all masked at once
+    press(&cfg, SDLK_PAGEDOWN);
+    assert_eq!(text.borrow().shown_text(), format!("{} ", dot.repeat(3)));
+    press(&cfg, SDLK_PAGEUP);
+    assert_eq!(text.borrow().shown_text(), dot.repeat(3));
+
+    // the value is accepted unmasked
+    press(&cfg, SDLK_s);
+    assert_eq!(*log.borrow(), ["ok \"ab1\" stack=1"]);
+    clear_stack();
+}
+
+#[test]
+fn a_password_shows_composed_and_changed_characters() {
+    let (_lock, _cfg, log) = setup();
+    let dot = crate::core::components::text_edit_component::PASSWORD_DOT.to_string();
+    let popup = GuiTextEditPopupKeyboard::with_layout("t", "", callback(&log), false, &KB_KR);
+    let text = popup.text().clone();
+    text.borrow_mut().set_password(true);
+    // Korean: the composed syllable is what shows
+    type_text(&text, "ㄱ");
+    assert_eq!(text.borrow().shown_text(), "ㄱ");
+    type_text(&text, "ㅏ");
+    assert_eq!(text.borrow().get_value(), "가");
+    assert_eq!(text.borrow().shown_text(), "가");
+    type_text(&text, "x");
+    assert_eq!(text.borrow().shown_text(), format!("{dot}x"));
+    // Japanese mark key: the changed kana shows
+    text.borrow_mut().set_value("か");
+    text.borrow_mut()
+        .set_cursor(crate::core::components::text_edit_component::NPOS);
+    assert_eq!(text.borrow().shown_text(), dot);
+    type_text(&text, KANA_MARK);
+    assert_eq!(text.borrow().get_value(), "が");
+    assert_eq!(text.borrow().shown_text(), "が");
+    drop(popup);
+}
+
+#[test]
 fn the_factory_builds_the_keyboard() {
     let (_lock, cfg, log) = setup();
     // the default, in test builds too

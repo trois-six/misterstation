@@ -17,6 +17,8 @@
 //! right edge of the keyboard wraps to the other side; down from the last
 //! row goes to the text field, up from the text field to the keyboard.
 //! A physical keyboard types into the text field as in ES's popup.
+//! For a password (`GuiTextEditPopup::with_password`) the text field shows
+//! dots, the character just typed in clear for a moment.
 //!
 //! Cost: built when opened (about 55 keys, each a nine-patch and a text
 //! cache), dropped when closed; nothing exists while no text is edited.
@@ -330,7 +332,8 @@ mod kana {
 /// `startEditing(); textInput(input); stopEditing()`: `"\x08"` deletes
 /// the character before the cursor; a Korean jamo after a Korean character
 /// is composed with it; the Japanese mark key changes the kana before the
-/// cursor.
+/// cursor. A password field shows the character typed (or changed) in
+/// clear for a moment.
 fn type_text(text: &RefCell<TextEditComponent>, input: &str) {
     let mut text = text.borrow_mut();
     let mut value = text.get_value();
@@ -354,6 +357,7 @@ fn type_text(text: &RefCell<TextEditComponent>, input: &str) {
             value.replace_range(start..cursor, next.encode_utf8(&mut [0; 4]));
             text.set_value(&value);
             text.set_cursor(start + next.len_utf8());
+            text.reveal_typed();
         }
         return;
     }
@@ -369,12 +373,14 @@ fn type_text(text: &RefCell<TextEditComponent>, input: &str) {
         value.replace_range(start..cursor, &composed);
         text.set_value(&value);
         text.set_cursor(start + composed.len());
+        text.reveal_typed();
         return;
     }
 
     value.insert_str(cursor, input);
     text.set_value(&value);
     text.set_cursor(cursor + input.len());
+    text.reveal_typed();
 }
 
 /// What the keys share with the popup.

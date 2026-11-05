@@ -10,6 +10,10 @@
 //! on-screen keyboard ([`GuiTextEditPopupKeyboard`], feature P6) in its
 //! place while Batocera's `UseOSK` setting is on (its default), so every
 //! text entry gets it without changing its callers; test builds too.
+//!
+//! A password entry ([`GuiTextEditPopup::with_password`], MiSTerStation)
+//! shows each character as a dot, the last typed one in clear for a
+//! moment (see [`TextEditComponent::set_password`]), in both popups.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -103,6 +107,15 @@ impl GuiTextEditPopup {
             ))
         };
         Self { popup }
+    }
+
+    /// A password entry (MiSTerStation) when `password` is true: the text
+    /// is shown as dots, the last typed character in clear for a moment;
+    /// the value is unchanged.
+    #[must_use]
+    pub fn with_password(self, password: bool) -> Self {
+        self.text().borrow_mut().set_password(password);
+        self
     }
 
     /// `mText`.
@@ -504,6 +517,48 @@ mod tests {
         press(&cfg, SDLK_ESCAPE);
         assert_eq!(window::get_gui_stack_size(), 0);
         assert!(log.borrow().is_empty());
+        set_use_keyboard(true);
+    }
+
+    #[test]
+    fn password_entries_show_dots_and_return_the_text() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        clear_stack();
+        let log = Log::default();
+        let cfg = keyboard();
+        let dots = |n| "\u{2022}".repeat(n);
+
+        // both popups: the stored value starts masked, the value is kept
+        for keyboard_popup in [true, false] {
+            set_use_keyboard(keyboard_popup);
+            let popup = GuiTextEditPopup::new("password", "pw", callback(&log), false);
+            assert!(!popup.text().borrow().is_password());
+            let popup = popup.with_password(true);
+            assert_eq!(popup.keyboard().is_some(), keyboard_popup);
+            let text = popup.text().clone();
+            assert!(text.borrow().is_password());
+            assert_eq!(text.borrow().shown_text(), dots(2));
+            assert_eq!(text.borrow().get_value(), "pw");
+        }
+
+        // ES's popup: typed characters show for a moment, the callback gets
+        // the text
+        let (_, text) = push(
+            GuiTextEditPopup::new("password", "pw", callback(&log), false).with_password(true),
+        );
+        press(&cfg, SDLK_RETURN);
+        window::text_input("d");
+        assert_eq!(text.borrow().shown_text(), format!("{}d", dots(2)));
+        press(&cfg, SDLK_RETURN);
+        press(&cfg, SDLK_DOWN);
+        press(&cfg, SDLK_RETURN);
+        assert_eq!(*log.borrow(), ["ok \"pwd\" stack=1"]);
+        assert_eq!(window::get_gui_stack_size(), 0);
+
+        // not a password: shown as typed
+        let popup = GuiTextEditPopup::new("name", "pw", callback(&log), false).with_password(false);
+        assert_eq!(popup.text().borrow().shown_text(), "pw");
         set_use_keyboard(true);
     }
 
