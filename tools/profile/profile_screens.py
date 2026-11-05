@@ -46,6 +46,11 @@ ES_REF = Path(os.environ.get("ES_REFERENCE_DIR", ROOT / "target" / "es-reference
 ES_BIN = ES_REF / "src" / "emulationstation"
 THEMES = ES_REF / "themes"
 MS_BIN_DEFAULT = ROOT / "target" / "profiling" / "misterstation"
+# Batocera's carbon (a `batocera` dialect theme: one root file, 135 XML
+# files), fetched on first use into target/profile/themes (XML files and
+# fonts only: its images are not needed to measure the theme data)
+BATOCERA_CARBON = ("https://github.com/fabricecaruso/es-theme-carbon",
+                   "b921e1734d88d6bc7b9e8cb97dd8f8b91ba2058a")
 RESOLUTION = (1280, 720)
 HOMES_VERSION = "3"
 # Size of the generated game images (`--media-size`): 320x240 by default;
@@ -276,6 +281,14 @@ SCENARIOS = {
         "home": "large",
         "steps": [("mark", "idle"), ("wait", 3)],
     },
+    "large-startup-batocera": {
+        "desc": "large-startup with Batocera's carbon theme (batocera dialect), then 3 s idle",
+        "home": "large",
+        "theme": "carbon-batocera",
+        "settings": {"ThemeSet": "carbon-batocera"},
+        "apps": ["ms"],
+        "steps": [("mark", "idle"), ("wait", 3)],
+    },
     "large-gamelist": {
         "desc": "30 systems: carousel steps, then the 5,000-game list: enter, held down, pages",
         "home": "large",
@@ -421,10 +434,41 @@ def set_settings(cfg, values):
     cfg.write_text(text)
 
 
-def make_home(kind, settings):
+def batocera_theme():
+    """Batocera's carbon at its pinned commit (sparse checkout: the XML
+    files, fonts, small art and the logos of the large home's systems),
+    cached under target/profile/themes."""
+    url, commit = BATOCERA_CARBON
+    dest = OUT / "themes" / "carbon-batocera"
+    patterns = ["*.xml", "*.ttf", "*.otf", "/art/*.*", "/art/icons/", "/art/buttons/",
+                "/art/battery/", "/art/grid/", "/art/shaders/", "/art/logos/auto-allgames.*",
+                "/art/logos/auto-favorites.*"]
+    patterns += [f"/art/logos/{name}.*" for name in LARGE_SYSTEMS]
+    stamp = dest / ".git" / "profile-sparse"
+    wanted = "\n".join([commit] + patterns)
+    if stamp.exists() and stamp.read_text() == wanted:
+        return dest
+    git = ["git", "-C", str(dest)]
+    if not (dest / ".git").exists():
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--no-checkout", url,
+                        str(dest)], check=True)
+    subprocess.run(git + ["sparse-checkout", "set", "--no-cone"] + patterns, check=True)
+    subprocess.run(git + ["checkout", "-q", commit], check=True)
+    stamp.write_text(wanted)
+    return dest
+
+
+def theme_dir(name):
+    return batocera_theme() if name == "carbon-batocera" else THEMES / name
+
+
+def make_home(kind, settings, theme="carbon"):
     """A fresh home for one run: the generated tree hard-linked (ROMs and
     images), the XML and configuration files copied (the programs may write
-    them), the carbon theme linked."""
+    them), the carbon theme (and the scenario's theme) linked."""
     src = FIXTURE_HOME if kind == "fixture" else gen_home(kind)
     home = Path(tempfile.mkdtemp(prefix=f"profile-home-{kind}-", dir=OUT / "tmp"))
     for dirpath, dirnames, filenames in os.walk(src):
@@ -441,6 +485,8 @@ def make_home(kind, settings):
     themes = home / ".emulationstation" / "themes"
     themes.mkdir(parents=True, exist_ok=True)
     (themes / "carbon").symlink_to(THEMES / "carbon")
+    if theme != "carbon":
+        (themes / theme).symlink_to(theme_dir(theme))
     settings = {**settings, **EXTRA_SETTINGS}
     if settings:
         set_settings(home / ".emulationstation" / "es_settings.cfg", settings)
@@ -571,14 +617,15 @@ def run_one(app, tool, scenario_name, label, ms_bin, scale, cold, ms_name="ms", 
         shutil.rmtree(out)
     out.mkdir(parents=True)
     (OUT / "tmp").mkdir(parents=True, exist_ok=True)
-    home = make_home(sc["home"], sc.get("settings", {}))
+    theme = sc.get("theme", "carbon")
+    home = make_home(sc["home"], sc.get("settings", {}), theme)
     runtime = tempfile.mkdtemp(prefix="profile-xdg-", dir=OUT / "tmp")
     frames_log = out / "frames.tsv"
     bin_path = Path(ms_bin).resolve() if app == "ms" else ES_BIN
     if not bin_path.exists():
         raise SystemExit(f"missing {bin_path}")
     if cold:
-        evict([home, THEMES / "carbon", bin_path])
+        evict([home, theme_dir(theme), bin_path])
 
     env = dict(os.environ)
     for k in ("WAYLAND_DISPLAY", "EGL_PLATFORM", "LD_PRELOAD"):
