@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -123,8 +123,11 @@ mouse click), see "Changes needed elsewhere".
 ## Info panel (M8, V9, V10, V12)
 
 * M8 `ScrollLoadMedias`[^b-ilist] (off by default, ES): when on, the detailed,
-  video and grid panels update during fast scrolls. The list's letter
-  overlay and `CURSOR_STOPPED` state belong to `IList` (core).
+  video and grid panels update during fast scrolls. The letter overlay is
+  unchanged: Batocera's `IList` fades it in and out with the scroll tier
+  whatever `ScrollLoadMedias` says (the setting only makes `isScrolling()`
+  false and every cursor change `CURSOR_STOPPED`), and its text list and
+  grid draw it unconditionally, as `i_list.rs` does.
 * V9 folder preview, in every dialect: a folder without description shows
   "This folder contains N game(s), including:" and its first six
   displayed entries, and, when it has no image, the image of its first
@@ -226,7 +229,6 @@ JUMP TO and SELECT RANDOM GAME in the list options
 
 | File (owner) | Change |
 |---|---|
-| `src/core/components/i_list.rs` | M8: with `ScrollLoadMedias`, no letter overlay while scrolling (Batocera's `IList`); the views already load the media while scrolling (`is_scrolling_without_medias`) |
 | `src/core/components/image_component.rs` | V9 mosaic: image children (a 3x2 `ComponentGrid` of thumbnails) inside the image (`show_folder_preview` shows the first game's image only) |
 | `resources/flags/` | the flag images `md_flag` asks for (`:/flags/<flag>.png`, V4 resources) are not bundled |
 | Theme elements, mouse | an `action` theme property (not in `element_map.rs`) and mouse clicks calling `SimpleGameListView::on_action`; needs the mouse input of I8 (see the [input notes](/porting/batocera-input.md)) |
