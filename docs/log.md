@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-06
+* **Update**: [Development](/development.md): Rust 1.93 or newer required (the crate's declared `rust-version`, the version the pinned sevenz-rust2 0.24.0 needs); clippy's version-gated lints (let chains, `as_chunks`, `is_multiple_of`) applied across the code.
 * **Update**: [Batocera theme rendering notes](/porting/batocera-theme-rendering.md): `menuShader` under menu frames (the frame being recorded rasterized under the frame once per position, carbon's `gaussianblur.glsl` as a brightened disc blur, measured cost), the vertical marquee fades (`vscrolleffect`), video `minSize`, `linearSmooth` and `grayscale` / `negative` `<shader>`, a faster reduced-resolution blur; [screensaver and video notes](/porting/batocera-screensaver-video.md): the video theme properties table; [follow-ups](/porting/follow-ups.md): the theme properties row narrowed.
 * **Update**: [SDL2 and OpenGL notes](/porting/backend-sdl-gl.md): ES bug fixed, the screen follows the size of the window the window manager gave (a `--windowed` window as large as the desktop, shrunk by GNOME, showed dialogs off-center and cut).
 * **Update**: [Batocera game list views](/porting/batocera-gamelist.md): the grid view (and custom views based on it) shows md_image, md_marquee and md_video only when a Batocera theme defines them as elements of their own type, so carbon's animated info bar no longer draws the selected game's image at the top-left corner; [follow-ups](/porting/follow-ups.md): possible double marquee with Batocera themes defining `md_marquee`.
