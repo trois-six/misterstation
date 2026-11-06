@@ -23,7 +23,7 @@
 
 use std::collections::HashMap;
 
-use log::{error, info};
+use log::{error, info, warn};
 use sdl2::event::{Event as SdlEvent, WindowEvent};
 use sdl2::joystick::Joystick;
 use sdl2::sys;
@@ -72,6 +72,21 @@ pub fn compute_geometry(config: &VideoConfig, desktop_w: i32, desktop_h: i32) ->
         screen_offset_y: config.screen_offset_y,
         screen_rotate: config.screen_rotate,
     }
+}
+
+/// The geometry of the window SDL actually created: a window manager may
+/// give a window another size than asked (GNOME shrinks a window as large as
+/// the desktop to fit its work area). The window and, unless set, the screen
+/// then take the window's size.
+pub fn fit_geometry(config: &VideoConfig, geometry: Geometry, actual: (u32, u32)) -> Geometry {
+    let (w, h) = (actual.0 as i32, actual.1 as i32);
+    if w <= 0 || h <= 0 || (w, h) == (geometry.window_width, geometry.window_height) {
+        return geometry;
+    }
+    let mut fitted = config.clone();
+    fitted.window_width = w;
+    fitted.window_height = h;
+    compute_geometry(&fitted, w, h)
 }
 
 /// `Renderer::createWindow`: `Windowed` / `FullscreenBorderless` flags plus
@@ -294,6 +309,18 @@ impl SdlDisplay {
             })?;
 
         info!("Created window successfully.");
+
+        // ES bug fixed: ES kept the size it asked for, so a window the window
+        // manager made smaller showed only the top-left part of the screen
+        // (dialogs off-center and cut); the screen follows the window's size.
+        let (aw, ah) = window.size();
+        if (aw as i32, ah as i32) != (geometry.window_width, geometry.window_height) {
+            warn!(
+                "Window created at {aw}x{ah} instead of {}x{}",
+                geometry.window_width, geometry.window_height
+            );
+        }
+        let geometry = fit_geometry(config, geometry, (aw, ah));
 
         Ok(Self {
             window,
@@ -807,6 +834,32 @@ pub(super) mod tests {
         assert_eq!(display_index(2, 2), 0);
         assert_eq!(display_index(1, 2), 1);
         assert_eq!(display_index(0, 0), 0);
+    }
+
+    #[test]
+    fn the_screen_follows_the_window_the_window_manager_gave() {
+        // asked for the desktop size, given a smaller window
+        let c = config();
+        let g = compute_geometry(&c, 2560, 1600);
+        let f = fit_geometry(&c, g, (2048, 1280));
+        assert_eq!((f.window_width, f.window_height), (2048, 1280));
+        assert_eq!((f.screen_width, f.screen_height), (2048, 1280));
+        // the size asked for: unchanged
+        assert_eq!(fit_geometry(&c, g, (2560, 1600)), g);
+        // nothing known: unchanged
+        assert_eq!(fit_geometry(&c, g, (0, 0)), g);
+        // a screen size set on the command line is kept
+        let mut c = config();
+        c.screen_width = 640;
+        c.screen_height = 480;
+        c.screen_offset_x = 3;
+        let g = compute_geometry(&c, 2560, 1600);
+        let f = fit_geometry(&c, g, (2048, 1280));
+        assert_eq!((f.window_width, f.window_height), (2048, 1280));
+        assert_eq!(
+            (f.screen_width, f.screen_height, f.screen_offset_x),
+            (640, 480, 3)
+        );
     }
 
     #[test]
