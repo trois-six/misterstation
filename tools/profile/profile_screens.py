@@ -13,6 +13,7 @@ Usage (see docs/research/performance-baseline.md):
   profile_screens.py run [--app ms|es|both] [--tool stats|strace|heaptrack|callgrind|all]
                  [--label NAME] [--ms-bin PATH] [--scale K] [--media-size WxH]
                  [--set KEY=VALUE ...] [SCENARIO|all ...]
+                 (--set KEY=str:VALUE: a string setting, e.g. FullScreenMenu=str:true)
   profile_screens.py summary LABEL            # writes target/profile/LABEL/summary.{md,json}
   profile_screens.py diff LABEL_BEFORE LABEL_AFTER [--app ms]
   profile_screens.py list                      # scenarios
@@ -1444,7 +1445,9 @@ def main():
             MEDIA_SIZE = (int(w), int(h))
         for kv in a.set:
             key, _, value = kv.partition("=")
-            EXTRA_SETTINGS[key] = (value == "true" if value in ("true", "false")
+            # `str:` keeps a string setting's value as it is (`FullScreenMenu=str:true`)
+            EXTRA_SETTINGS[key] = (value[4:] if value.startswith("str:")
+                                   else value == "true" if value in ("true", "false")
                                    else int(value) if value.lstrip("-").isdigit() else value)
         build_shims()
         names = list(SCENARIOS) if "all" in a.scenarios else a.scenarios
