@@ -4,7 +4,7 @@ title: "Batocera system view, view controller and game list views (N5-N9, F7, C1
 description: "How Batocera's system view navigation, quick search, transitions, startup system, lazy gamelist views, view choice, game carousel view, game name decorations, launch effects, UPDATE GAMELISTS reload, F5 reload, unconfigured pad and right-stick volume are re-implemented in the system view, the view controller, the game list views and the UI mode controller, with their costs on the DE10-Nano and the differences from ES and Batocera."
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation, carousel, game-names]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:21:06Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T06:29:43Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -49,7 +49,8 @@ keeps ES's rendering of the system view and of each transition style.
 | `src/core/components/carousel_component.rs` | V1: Batocera's `CarouselComponent`, generic over the item |
 | `src/app/views/gamelist/carousel_game_list_view.rs` | V1: the `gamecarousel` view |
 | `src/app/views/gamelist/game_name_formatter.rs` | V4: `GameNameFormatter`, the region flags |
-| `src/app/views/gamelist/basic_game_list_view.rs`, `grid_game_list_view.rs` | V4: decorated names with a `batocera` theme |
+| `src/app/views/gamelist/basic_game_list_view.rs`, `grid_game_list_view.rs` | V4: decorated names (all decorations with a `batocera` theme, the opt-in ones with a RetroPie theme) |
+| `src/app/guis/gui_theme_configuration.rs` | V4: SHOW TAGS ICONS's default value with a RetroPie theme |
 | `src/app/components/text_list_component.rs` | V4: an entry's image (the region flag) drawn with its text |
 | `src/app/views/gamelist/game_binding.rs` | V4: `fullName` bindings; V1: the item templates' `grid` namespace |
 | `resources/flags/*.svg` | the 22 region flags (flag-icons, MIT, `LICENSES/flag-icons.txt`) |
@@ -259,16 +260,43 @@ SVG raster cache[^resources]. A code without a flag shows nothing (like
 Batocera's missing glyph). `md_flag` uses the same files. Texts without
 images (grid tiles, carousel items, bindings) have no flag.
 
-**RetroPie themes keep ES's names.** Batocera's defaults would change a
-RetroPie game list: ES draws a favorite with no mark unless the theme
-sets `favoriteIconVisible` (then a heart image)[^es-textlist], where
-Batocera writes a star before the name; folders get an icon; names get
-two trailing spaces (which move centered and right-aligned names); arcade
-gun, wheel, trackball and spinner games get icons. The screen comparison
-of the game list (a favorite in the fixture) would change. The formatter
-is therefore applied only with a `batocera` theme (`decorates`), pending
-the owner's decision for RetroPie themes; with a RetroPie theme the SHOW
-REGION FLAG, SHOW TAGS ICONS and SHOW ... ICON rows have no effect.
+**RetroPie themes: only the opt-in decorations.** Batocera's defaults
+would change a RetroPie game list: ES draws a favorite with no mark
+unless the theme sets `favoriteIconVisible` (then a heart
+image)[^es-textlist], where Batocera writes a star before the name;
+folders get an icon; names get two trailing spaces (which move centered
+and right-aligned names); arcade gun, wheel, trackball and spinner games
+get icons. The owner decided[^decisions] that with a RetroPie theme only
+the decorations Batocera leaves off by default[^b-settings] apply, once
+the user turns them on, so nothing changes by default and the RetroPie
+game list renders as in ES (screen comparisons and strict reference tests
+unchanged); a `batocera` theme keeps all of Batocera's behavior.
+
+| Decoration (row) | Batocera's default | With a RetroPie theme |
+|---|---|---|
+| region flag (SHOW REGION FLAG, `ShowFlags`) | off | applies when set (before or after the name) |
+| save state icon (SHOW SAVESTATE ICON, `ShowSaveStates`) | off | applies when set |
+| manual icon (SHOW MANUAL ICON, `ShowManualIcon`) | off | applies when set |
+| tag icons (SHOW TAGS ICONS, `ShowTags`) | on: an empty `ShowTags` (Batocera's `auto`) is "before the name" | applies only when set by hand: `0` (the per-system BEFORE NAME) or `1` (AFTER NAME); empty or `auto` is off, and the row's default value reads NO |
+| achievements icon (SHOW RETROACHIEVEMENTS ICON, `ShowCheevosIcon`) | on (with RetroAchievements on) | never: the row does nothing |
+| gun, wheel, trackball, spinner icons (SHOW GUN / WHEEL / TRACKBALL / SPINNER ICON) | on | never: the rows do nothing |
+| favorite star, folder icon, two trailing spaces | always | never: ES's heart (`favoriteIconVisible`) is kept |
+| the sort's value (`[genre]`, `[year]`, rating stars, game time...), the system's place in collections (`CollectionShowSystemInfo`) | always | never: ES's name, with its ` [SYSTEM]` suffix in collections |
+
+With a RetroPie theme the spaces Batocera keeps around a flag and before
+the icons appear only with a flag or an icon: a name without any
+decoration is ES's exactly (Batocera keeps a space for a code without a
+flag, and the two trailing spaces always). The tag rule is the one
+departure from "the rows Batocera leaves off": tags are on by default in
+Batocera, so with a RetroPie theme they follow the decision's list
+(opt-in) and Batocera's global "before the name" value, which is its
+default, cannot be told apart from "unset"; a per-system BEFORE NAME
+(`<system>.ShowTags` = `0`) or AFTER NAME turns them on.
+
+`GameNameFormatter::for_list` gives no formatter with a RetroPie theme
+and the opt-in decorations off: the list takes ES's names directly (no
+cost per entry). Grid tiles and carousel items have no flag (a text has
+no image); the `fullName` bindings exist only in `batocera` themes.
 
 ## System view navigation (N5) and quick search (F7)
 
@@ -395,7 +423,7 @@ from `go_to_game_list` needs a "move to folder" on the gamelist views
 | D19 / boot reload | a full system load (as startup) | nothing |
 | Media listings (V14) | one background `readdir` per media folder of a newly focused system | nothing |
 | Game carousel (V1) | the items around the cursor made when first needed: the visible ones plus a buffer of 2 to 5 (an image component, a text or a template instance: a few hundred bytes to a few KB each); images loaded in the background, one cached `exists` per item made; items further than 16 from the cursor dropped (Batocera keeps every item shown), so memory stays bounded; per frame the drawn items (3 + 4 to 6) and the live items' update, no allocation | not built (only Batocera themes have it) |
-| Name formatter (V4) | one formatter (about 15 setting reads) per list populate, then per name a few concatenations (a few µs; 10-50 ms for 5,000 games on the A9, at populate only); the gun / wheel tables loaded once (D34) and cached per game; save states and flags looked up only when their setting is on | a RetroPie theme: one dialect test per populate |
+| Name formatter (V4) | one formatter (about 15 setting reads) per list populate, then per name a few concatenations (a few µs; 10-50 ms for 5,000 games on the A9, at populate only); the gun / wheel tables loaded once (D34) and cached per game; save states and flags looked up only when their setting is on; with a RetroPie theme only the opt-in decorations (no gun / wheel lookup) | a RetroPie theme with the opt-in decorations off: about 6 setting reads per populate, no formatter, ES's names |
 | Region flags (V4) | one image per flag shown, rasterized once per text height (1-2 KB of pixels each, shared through the SVG raster cache); 126 KB of SVG on the SD card | nothing loaded |
 | `fullName` bindings (V4) | one formatter per bound game, per cursor change | none |
 
@@ -409,11 +437,12 @@ grid size (`GridGameListView::set_grid_size_override`), N8's
 `move_to_folder`, and the TRANSITION STYLE, GAME LAUNCH TRANSITION and
 PRELOAD UI ELEMENTS ON BOOT rows (`gui_menu.rs`).
 
-Done since: the game carousel view (V1) and the name decorations (V4).
+Done since: the game carousel view (V1) and the name decorations (V4),
+with the opt-in decorations on RetroPie themes (see "Game name
+decorations").
 
-Left: the owner's decision on V4 with RetroPie themes (see "Game name
-decorations"); the mouse on the game carousel (Batocera's drag and
-wheel, with I8).
+Left: the mouse on the game carousel (Batocera's drag and wheel, with
+I8).
 
 ## Tests
 
@@ -431,9 +460,13 @@ orientation and page moves, the camera's short way, lazy items and their
 bounded window, item templates bound with their label),
 `carousel_game_list_view.rs` (decorated names, moves, quick system
 select, prompts, folders, removal), `game_name_formatter.rs` (marks,
-trailing spaces, sort annotations, flags, tags and icons, Batocera themes
-only), `basic_game_list_view.rs` (Batocera names and flags, RetroPie
-names unchanged), `text_list_component.rs` (flags before and after the
+trailing spaces, sort annotations, flags, tags and icons with a Batocera
+theme; with a RetroPie theme ES's names by default, the on-by-default
+decorations off even when their rows are set, and the opt-in flags,
+tags, manual and save state icons), `basic_game_list_view.rs` (Batocera
+names and flags; RetroPie names unchanged by default, the region flag
+when turned on, ES's heart kept), `gui_theme_configuration.rs` (SHOW
+TAGS ICONS's default value per theme dialect), `text_list_component.rs` (flags before and after the
 text), `game_binding.rs` (`fullName`, the `grid` namespace),
 `view_controller.rs` (the `gamecarousel` choice).
 
@@ -448,6 +481,7 @@ text), `game_binding.rs` (`fullName`, the `grid` namespace),
 [^b-carousel]: Batocera CarouselComponent.cpp
 [^b-details]: Batocera DetailedContainer.cpp
 [^b-formatter]: Batocera GameNameFormatter.cpp
+[^b-settings]: Batocera Settings.cpp
 [^es-textlist]: RetroPie TextListComponent.h
 [^flag-icons]: flag-icons 7.6.0 (MIT)
 [^resources]: Core resources porting notes
