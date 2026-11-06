@@ -192,6 +192,13 @@ impl Transform {
         Vec3::new(self.m[12], self.m[13], self.m[14])
     }
 
+    /// The identity moved by `t`.
+    pub fn from_translation(t: Vec3) -> Self {
+        let mut m = Self::IDENTITY;
+        m.set_translation(t);
+        m
+    }
+
     pub fn set_translation(&mut self, t: Vec3) {
         self.m[12] = t.x;
         self.m[13] = t.y;

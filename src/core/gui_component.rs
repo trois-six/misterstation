@@ -652,6 +652,176 @@ pub fn apply_theme_base<C: GuiComponent + ?Sized>(
     }
 }
 
+// Batocera's animateTo --------------------------------------------------
+
+/// Batocera's `AnimateFlags`: what [`AnimateTo`] animates.
+pub mod animate_flags {
+    pub const POSITION: u32 = 1;
+    pub const SCALE: u32 = 2;
+    pub const OPACITY: u32 = 4;
+    pub const ALL: u32 = 0xFFFF_FFFF;
+}
+
+/// Batocera's default `animateTo` length, in milliseconds.
+pub const ANIMATE_TO_DURATION: i32 = 350;
+
+/// The delay before an [`AnimateTo`] starts (Batocera's
+/// `setAnimation(animation, 5, ...)`), in milliseconds.
+const ANIMATE_TO_DELAY: i32 = 5;
+
+/// Whether Batocera's opening animations run: not when the
+/// `PowerSaverMode` or the `TransitionStyle` setting is `instant`
+/// (Batocera's `animateTo` test).
+pub fn animate_to_enabled() -> bool {
+    super::settings::get_string("PowerSaverMode") != "instant"
+        && super::settings::get_string("TransitionStyle") != "instant"
+}
+
+/// What an [`AnimateTo`] shares with its animation: the step reached and
+/// whether it ended.
+struct AnimateToState {
+    from: Vec2,
+    to: Vec2,
+    flags: u32,
+    /// The target's scale and opacity when it started (what it ends at).
+    scale: f32,
+    opacity: u8,
+    /// The eased progress of the last step not applied yet.
+    pct: Cell<Option<f32>>,
+    /// The animation ended (its finished callback ran).
+    done: Cell<bool>,
+}
+
+/// Batocera's `GuiComponent::animateTo(from, to, flags, duration)`: a
+/// component opening with a move from `from` to `to`, a zoom from nothing
+/// (around its center) and a fade in, each per `flags`, over `duration`
+/// ms after 5 ms, with a cubic ease-out.
+///
+/// ES's animations write through `this`; here the [`LambdaAnimation`] in
+/// the target's slot 0 records the eased step, and the target applies it
+/// with [`apply`](Self::apply) right after `update_self` in its `update`
+/// (where Batocera's lambda runs). Nothing runs once it has ended: the
+/// target drops it.
+///
+/// [`LambdaAnimation`]: super::animations::LambdaAnimation
+pub struct AnimateTo(Rc<AnimateToState>);
+
+impl AnimateTo {
+    /// Starts the animation of `target`: placed at `from` (without the
+    /// `POSITION` flag, at `to`), its opacity and scale set to 0 per
+    /// `flags`. `None` when animations are off ([`animate_to_enabled`]):
+    /// `target` is placed at `to` at once.
+    pub fn start(
+        target: &mut dyn GuiComponent,
+        from: Vec2,
+        to: Vec2,
+        flags: u32,
+        duration: i32,
+    ) -> Option<Self> {
+        use animate_flags::{OPACITY, POSITION, SCALE};
+
+        let from = if flags & POSITION == 0 { to } else { from };
+        if !animate_to_enabled() {
+            target.set_position(to.x, to.y, 0.0);
+            return None;
+        }
+
+        let state = Rc::new(AnimateToState {
+            from,
+            to,
+            flags,
+            scale: target.get_scale(),
+            opacity: target.get_opacity(),
+            pct: Cell::new(None),
+            done: Cell::new(false),
+        });
+
+        target.set_position(from.x, from.y, 0.0);
+        if flags & OPACITY == OPACITY {
+            target.set_opacity(0);
+        }
+        if flags & SCALE == SCALE {
+            target.set_scale(0.0);
+        }
+
+        let step = state.clone();
+        let fade_func = move |t: f32| {
+            let t = t - 1.0; // cubic ease out
+            step.pct
+                .set(Some(super::math::lerp(0.0, 1.0, t * t * t + 1.0)));
+        };
+        let end = state.clone();
+        target.base_mut().set_animation(
+            Box::new(super::animations::LambdaAnimation::new(fade_func, duration)),
+            ANIMATE_TO_DELAY,
+            Some(Box::new(move || end.done.set(true))),
+            false,
+            0,
+        );
+        Some(Self(state))
+    }
+
+    /// Where the target ends.
+    pub fn to(&self) -> Vec2 {
+        self.0.to
+    }
+
+    /// Applies to `target` the step its last `update_self` reached
+    /// (Batocera's lambda, then its finished callback). True once the
+    /// animation has ended: `target` is at rest and drops it.
+    pub fn apply(&self, target: &mut dyn GuiComponent) -> bool {
+        use animate_flags::{OPACITY, SCALE};
+
+        let s = &*self.0;
+        let size = target.get_size();
+        if let Some(pct) = s.pct.take() {
+            if s.flags & OPACITY == OPACITY {
+                target.set_opacity((pct * f32::from(s.opacity)) as u8);
+            }
+            if s.flags & SCALE == SCALE {
+                target.set_scale(pct * s.scale);
+            }
+            let scale = target.get_scale();
+            let x = (s.from.x + (size.x / 2.0 - size.x / 2.0 * scale)) * (1.0 - pct)
+                + (s.to.x + (size.x / 2.0 - size.x / 2.0 * scale)) * pct;
+            let y = (s.from.y + (size.y / 2.0 - size.y / 2.0 * scale)) * (1.0 - pct)
+                + (s.to.y + (size.y / 2.0 - size.y / 2.0 * scale)) * pct;
+            if scale != 0.0 {
+                target.set_position(x, y, 0.0);
+            }
+        }
+        if !s.done.get() {
+            return false;
+        }
+        if s.flags & SCALE == SCALE {
+            target.set_scale(s.scale);
+        }
+        if s.flags & OPACITY == OPACITY {
+            target.set_opacity(s.opacity);
+        }
+        let scale = target.get_scale();
+        target.set_position(
+            s.to.x + (size.x / 2.0 - size.x / 2.0 * scale),
+            s.to.y + (size.y / 2.0 - size.y / 2.0 * scale),
+            0.0,
+        );
+        true
+    }
+}
+
+/// Runs `opening` on `target` after its `update_self`: the step is
+/// applied, and `opening` is emptied once the animation has ended.
+pub fn step_animate_to<T: GuiComponent>(
+    target: &mut T,
+    opening: impl Fn(&mut T) -> &mut Option<AnimateTo>,
+) {
+    if let Some(a) = opening(target).take()
+        && !a.apply(target)
+    {
+        *opening(target) = Some(a);
+    }
+}
+
 /// A plain `GuiComponent` with no behavior of its own (ES instantiates the
 /// base class directly in a few places, e.g. as a spacer or container).
 #[derive(Default)]
@@ -697,6 +867,115 @@ mod tests {
             child.borrow().base().parent_size(),
             Some(Vec2::new(320.0, 240.0))
         );
+    }
+
+    #[test]
+    fn animate_to_zooms_and_fades_from_the_center_with_a_cubic_ease_out() {
+        let _lock = crate::core::test_lock::lock();
+        crate::core::settings::set_string("PowerSaverMode", "default");
+        crate::core::settings::set_string("TransitionStyle", "auto");
+        let mut c = BasicComponent::default();
+        c.set_size(200.0, 100.0);
+        let to = Vec2::new(300.0, 50.0);
+        let a = AnimateTo::start(
+            &mut c,
+            to,
+            to,
+            animate_flags::OPACITY | animate_flags::SCALE,
+            ANIMATE_TO_DURATION,
+        )
+        .expect("animated");
+        assert_eq!((c.get_opacity(), c.get_scale()), (0, 0.0));
+        assert_eq!(c.get_position(), Vec3::new(300.0, 50.0, 0.0));
+
+        // the 5 ms delay: nothing yet
+        c.base_mut().update_self(4);
+        assert!(!a.apply(&mut c));
+        assert_eq!(c.get_scale(), 0.0);
+
+        // half way (176 ms, 175 after the delay): 1 - 0.5^3 of the way
+        c.base_mut().update_self(176);
+        assert!(!a.apply(&mut c));
+        assert_eq!(c.get_scale(), 0.875);
+        assert_eq!(c.get_opacity(), (0.875f32 * 255.0) as u8);
+        // zoomed around its center
+        let p = c.get_position();
+        assert_eq!((p.x, p.y), (300.0 + 100.0 * 0.125, 50.0 + 50.0 * 0.125));
+        assert!(c.base().is_animation_playing(0));
+
+        c.base_mut().update_self(200);
+        assert!(a.apply(&mut c));
+        assert!(!c.base().is_animation_playing(0));
+        assert_eq!((c.get_opacity(), c.get_scale()), (255, 1.0));
+        assert_eq!(c.get_position(), Vec3::new(300.0, 50.0, 0.0));
+    }
+
+    #[test]
+    fn animate_to_slides_and_stays_still_when_instant() {
+        let _lock = crate::core::test_lock::lock();
+        crate::core::settings::set_string("PowerSaverMode", "default");
+        crate::core::settings::set_string("TransitionStyle", "auto");
+
+        #[derive(Default)]
+        struct Panel {
+            base: GuiComponentBase,
+            opening: Option<AnimateTo>,
+        }
+        impl GuiComponent for Panel {
+            fn base(&self) -> &GuiComponentBase {
+                &self.base
+            }
+            fn base_mut(&mut self) -> &mut GuiComponentBase {
+                &mut self.base
+            }
+            fn update(&mut self, delta_time: i32) {
+                self.base.update_self(delta_time);
+                step_animate_to(self, |p| &mut p.opening);
+            }
+        }
+
+        let mut c = Panel::default();
+        c.set_size(100.0, 720.0);
+        c.opening = AnimateTo::start(
+            &mut c,
+            Vec2::new(-100.0, 0.0),
+            Vec2::ZERO,
+            animate_flags::OPACITY | animate_flags::POSITION,
+            ANIMATE_TO_DURATION,
+        );
+        assert_eq!(c.get_position().x, -100.0);
+        assert_eq!(c.get_scale(), 1.0);
+        c.update(180);
+        // 87.5 % of the way, unscaled
+        assert_eq!(c.get_position().x, -12.5);
+        assert_eq!(c.get_scale(), 1.0);
+        assert!(c.opening.is_some());
+        c.update(1000);
+        assert!(c.opening.is_none());
+        assert_eq!(c.get_position(), Vec3::ZERO);
+        assert_eq!(c.get_opacity(), 255);
+
+        for (key, value) in [
+            ("TransitionStyle", "instant"),
+            ("PowerSaverMode", "instant"),
+        ] {
+            crate::core::settings::set_string("PowerSaverMode", "default");
+            crate::core::settings::set_string("TransitionStyle", "auto");
+            crate::core::settings::set_string(key, value);
+            let mut c = BasicComponent::default();
+            c.set_size(100.0, 720.0);
+            let a = AnimateTo::start(
+                &mut c,
+                Vec2::new(-100.0, 0.0),
+                Vec2::new(5.0, 6.0),
+                animate_flags::ALL,
+                ANIMATE_TO_DURATION,
+            );
+            assert!(a.is_none());
+            assert!(!c.base().is_animation_playing(0));
+            assert_eq!(c.get_position(), Vec3::new(5.0, 6.0, 0.0));
+            assert_eq!((c.get_opacity(), c.get_scale()), (255, 1.0));
+        }
     }
 
     #[test]
