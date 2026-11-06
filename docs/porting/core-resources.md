@@ -2,9 +2,9 @@
 type: Porting Notes
 title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
-tags: [porting, es-core, resources, textures, fonts, freetype, svg]
+tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:54:15Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -19,6 +19,7 @@ sources:
   - { id: es-image-io, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ImageIO.cpp, title: ImageIO.cpp }
   - { id: es-mame-names, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/MameNames.cpp, title: MameNames.cpp }
   - { id: es-image-component, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
+  - { id: nanosvg, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/external/nanosvg/nanosvg.h, title: nanosvg.h (as vendored by ES) }
   - { id: nanosvg-rast, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/external/nanosvg/nanosvgrast.h, title: nanosvgrast.h (as vendored by ES) }
   - { id: freetype-sys-nopng, resource: https://crates.io/crates/freetype-sys-nopng/0.24.0, title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2) }
   - { id: es-reference, resource: /es-reference.md, title: Reference comparison against the real EmulationStation }
@@ -49,6 +50,7 @@ quirks are kept and marked `// ES quirk:` in the code.
 | `ResourceData` | `resource_manager::ResourceData { ptr: Option<Vec<u8>>, length }` | |
 | `IReloadable` | `resource_manager::IReloadable` (`unload(&self) -> bool`, `reload(&self)`) | registered as `Weak<dyn IReloadable>` |
 | `ImageIO` | `core::image_io` | `image` crate instead of FreeImage |
+| `external/nanosvg` (`nanosvg.h`, `nanosvgrast.h`) | `core::utils::nanosvg`, `core::utils::nanosvgrast` | line-by-line port, see below |
 | `TextureData` | `core::resources::texture_data::{TextureData, TextureDataShared, LoadStatus}` | split main-thread / loader-thread halves |
 | `TextureDataManager`, `TextureLoader` | `core::resources::texture_data_manager` | keyed by `TextureKey` (resource id) |
 | `TextureResource` | `core::resources::texture_resource::TextureResource` (`Rc`) | statics are thread-locals; `with_manager` exposes `sTextureDataManager` |
@@ -123,8 +125,75 @@ quirks are kept and marked `// ES quirk:` in the code.
 * **Images**: `image` with `png`, `jpeg`, `gif`, `bmp` plus `webp`, `tga`
   and `ico` (pure Rust, small). FreeImage's other formats (TIFF, PSD, PCX,
   ...) are not supported.
-* **SVG**: `resvg`/`usvg` without default features (no text, no raster
-  images, like nanosvg, which renders neither).
+* **SVG**: nanosvg, the parser and rasterizer ES vendors
+  (`external/nanosvg`, zlib license, `LICENSES/nanosvg.txt`), ported line
+  by line to `core::utils::nanosvg` (`nanosvg.h`) and
+  `core::utils::nanosvgrast` (`nanosvgrast.h`)[^nanosvg][^nanosvg-rast]:
+  SVG textures are pixel identical to ES's (see below). resvg, which the
+  port used before, is gone: nothing else (Batocera features, theme
+  extensions) rasterizes SVG.
+
+## nanosvg port
+
+* **Fidelity**: every function in nanosvg's order with its comments; the
+  same float and double operations in the same order (`nsvg__atof`'s
+  `strtoll` digits and `pow(10, n)`, the bezier bounds and the matrix
+  inverse in double, `nsvg__roundf`'s `x + 0.5` in double), the in-place
+  XML tokenizer (`>` inside a value ends the tag, `<g/>` is a tag named
+  `g/`), glibc's `sscanf` for `#%2x%2x%2x` / `#%1x%1x%1x` /
+  `rgb(%u, %u, %u)` (whitespace skipping, signs, `0x` prefixes), C string
+  terminators (`nsvg__isspace` is true for the NUL, which the style
+  trimming reads), the fixed buffers (63-byte ids and numbers, 62-byte
+  gradient references, 511-byte style names and values), the union of a
+  gradient's linear and radial coordinates (`cx` on a linear gradient is
+  its `x1`), the parser's lists (paths newest first, gradients searched
+  newest first), the edge sort (glibc's `qsort` is a stable merge sort:
+  ported as such, so equal and NaN keys order like ES's), and the
+  fixed-point scanline coverage, 5 subsamples, `div255` blending and
+  defringe of the rasterizer.
+* **Platform**: out-of-range float to integer conversions (undefined in
+  C) saturate, as ES's do on ARM; integer overflows wrap, as on x86.
+  `sinf`, `cosf`, `tanf`, `acosf`, `atan2f`, `fmodf` and `pow` are the C
+  library's, like ES's: the port matches ES built with the same C library
+  (glibc on x86-64: every raster of the reference test); built with musl
+  for the DE10-Nano, 3 of those 1,932 rasters differ from the glibc
+  reference by 1 to 3 pixels (an arc in `flags/pt.svg`, carbon's PC-FX
+  controller).
+* **Exact shortcuts** (not in nanosvg, same pixels, marked in the
+  code): a curve whose four points coincide (the closing line of a path
+  that already ends where it starts) is not subdivided (nanosvg makes
+  2,047 calls that add no point: half of the instructions of carbon's
+  logos); a pixel without coverage keeps its value and a fully covered
+  opaque color is written as is (`div255(255 * v) == v`); opaque pixels
+  skip the unpremultiply divisions; the defringe reads the rows above and
+  below as slices.
+* **Costs** (callgrind, x86-64, `rasterize_svg` on the same files, resvg
+  before the port, then the port): carbon's 233 SVGs at a height of
+  216 px (the size of its system-view logos), 5.07 G instructions with
+  resvg, 3.96 G with the port (-22 %; 10.9 G without its shortcuts, the
+  work ES's nanosvg does: the C build takes as long as the port did
+  then); the 89 SVGs of the resources at 32 px (menu and help icons),
+  115 M with resvg, 68 M (-41 %). Heap besides the output pixels, mean
+  and largest raster: 56 KB and 558 KB on carbon at 216 px (resvg: 58 KB
+  and 808 KB), 20 KB and 862 KB on the resources at 32 px (resvg: 22 KB
+  and 654 KB): the parsed paths, one scanline, the edges and the
+  flattened points, reused between the shapes of an image. Without resvg
+  (and usvg, tiny-skia and 15 other crates) the ARMv7 release binary of
+  the DE10-Nano is 677 KB smaller (12.27 MB to 11.59 MB, measured), the
+  x86-64 one 725 KB (12.89 MB to 12.17 MB).
+
+### nanosvg bugs fixed
+
+Undefined behavior of nanosvg (ES's copy), marked `// ES bug fixed:`.
+
+| nanosvg | Symptom in ES | Fix |
+|---|---|---|
+| `nsvg__parseTransform` | a first `matrix(...)` without six values premultiplies the shape by an uninitialized matrix | the matrix starts as the identity: such a `matrix` is ignored |
+| `nsvg__parseTranslate`, `Scale`, `SkewX`, `SkewY`, `Rotate` | missing arguments (`translate()`, `rotate` without parentheses) are read uninitialized | they are 0 |
+| `nsvg__createGradients` | a shape with a non-invertible transform gets an uninitialized inverse (`nsvg__xformInverse` resets its input, not its output), so its gradient's bounding box is garbage | the inverse starts as the identity |
+| `nsvg__parseGradient` | an empty `xlink:href` is read from past its terminator | it references nothing |
+| `nsvg__flattenShapeStroke` | the last piece of a dashed stroke is expanded without `nsvg__prepareStroke`, from the directions and extrusions earlier pieces or shapes left in the point buffer (uninitialized memory the first time) | the last piece is prepared like the others |
+| `nsvg__scanlineSolid` | a NaN gradient coordinate indexes the color table with `(int)NaN`, out of bounds on x86 | the first color |
 
 ## Bundled fallback fonts (Batocera T4)
 
@@ -304,9 +373,6 @@ labels: `Left`, `Right` in a right-to-left UI. The menu side is in the
 * Format detection: TGA, which has no magic number, is recognized from its
   header like FreeImage's validator. 16-bit PNG channels are reduced by
   rounding (`image`) where FreeImage truncates (`>> 8`).
-* SVG sizes come from usvg: same 96 DPI units, but files without
-  `width`/`height` and without `viewBox` default to 100x100 instead of
-  nanosvg's shape bounds.
 
 ## Performance (wave 6)
 
@@ -604,6 +670,22 @@ Marked `// ES bug fixed:` in the code.
   level from the exponent (`log2().floor()` rounding up below 8 and 16),
   independent of the levels built before, and counted until the next
   update.
+* nanosvg: unit tests of the parser (`atof` and `strtoll` saturation,
+  numbers, colors in every syntax, units at 96 DPI, size from the
+  viewBox or the shapes, `preserveAspectRatio`, the incomplete viewBox
+  quirk, path commands and arcs, styles, groups, `display`, transforms,
+  basic shapes, gradients and references, the union quirk, ids, the XML
+  tokenizer quirks, dash arrays) and of the rasterizer (coverage, blending,
+  fill rules, strokes, caps, joins and dashes, gradients, `roundf`'s
+  double rounding, the edge sort's order with equal and NaN keys, the
+  defringe quirk, degenerate inputs); six rasters (dashes, round joins,
+  arcs with bevels, radial gradients with opacity, rotated and skewed
+  groups, even-odd polygons, miter limits) equal ES's nanosvg compiled as
+  ES compiles it (FNV-1a hashes). The reference test `svg_pixels`
+  (`tests/es_reference_font.rs`) compares `initSVGFromMemory`'s pixels with
+  ES's, byte for byte, for the 322 SVG files of the resources and of the
+  carbon theme at their own height and at heights 7, 21.6, 37.5, 48 and
+  300: all identical[^es-reference].
 * `cargo build`, `cargo build --no-default-features`, `cargo test`,
   `cargo clippy --all-targets -- -D warnings` pass.
 * `CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release --target
@@ -618,6 +700,7 @@ Marked `// ES bug fixed:` in the code.
 [^es-image-io]: ImageIO.cpp
 [^es-image-component]: ImageComponent.cpp
 [^es-mame-names]: MameNames.cpp
+[^nanosvg]: nanosvg.h (as vendored by ES)
 [^nanosvg-rast]: nanosvgrast.h (as vendored by ES)
 [^freetype-sys-nopng]: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
 [^es-reference]: Reference comparison against the real EmulationStation

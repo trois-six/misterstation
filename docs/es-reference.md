@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:14:41Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -176,7 +176,7 @@ resources resolve to `resources/` on both sides.
 | `input.` | type names, `Input::string`, `InputConfig` XML round trip and `getMappedTo` / `isMappedLike` / `isMappedTo` / `getInputByName` |
 | `mame.` | `getRealName`, `isBios`, `isDevice` |
 | `font.` | `sizeText`, `sizeCodePoint`, `wrapText`, `sizeWrappedText`, `getWrappedTextCursorOffset`, `getHeight`, `getLetterHeight`, glyph metrics, `buildTextCache` vertices (a fresh font per request: the atlas holds the same glyphs in the same order on both sides) |
-| `texture.` | SVG raster size through `TextureData` |
+| `texture.` | SVG raster size through `TextureData`; `texture.svgpixels` writes the pixels `initSVGFromMemory` uploads (the renderer stub keeps the data handed to `createTexture`) to a file |
 | `system.` | `SystemData` construction, file tree dump, `FileData` names, `getFilesRecursive`, every sort type, metadata edits, `updateGamelist` (returns the file) |
 
 ## The differential tests
@@ -203,7 +203,7 @@ Corpora are edge cases plus random inputs from a fixed seed
 | `es_reference_theme.rs` | the 94 theme files of the carbon theme, 28 crafted themes (every error text, includes, placeholders, features, resolution), 400 random themes with includes | ~1 900 |
 | `es_reference_data.rs` | metadata declarations and 800 random round trips, `PlatformIds`, `InputConfig` (400 random configs with lookups), `MameNames` on resource-derived names | ~4 400 |
 | `es_reference_gamelist.rs` | 150 random ROM trees + gamelists (hidden files, symlink loops, folders matching extensions, arcade assets, missing / absolute / `~` paths, unknown tags): system trees, names, `getFilesRecursive`, all 20 sort types, two `updateGamelist` rounds byte-exact (~720 files, ~270 KB of gamelists, scraped descriptions with control characters, CDATA, comments, `]]>`), plus loading and rewriting ten special gamelists (control characters, text after the root, empty or element-less files, Latin-1, UTF-16) | ~4 400 |
-| `es_reference_font.rs` | three fonts at 8 to 100 px with the DejaVu / FreeMono / DroidSansFallback fallbacks: heights, code points, 300 random texts through every layout function and `buildTextCache`; SVG sizes of ES's and carbon's SVGs at five requested sizes | ~1 600 |
+| `es_reference_font.rs` | three fonts at 8 to 100 px with the DejaVu / FreeMono / DroidSansFallback fallbacks: heights, code points, 300 random texts through every layout function and `buildTextCache`; SVG sizes of ES's and carbon's SVGs at five requested sizes; SVG pixels (`initSVGFromMemory`, byte for byte) of the 322 SVG files of MiSTerStation's resources and of carbon at their own height and five others | ~3 500 |
 
 All pass; the whole run takes about 30 s.
 
@@ -225,15 +225,19 @@ All pass; the whole run takes about 30 s.
   every supported view); `orderedKeys` order and theme warnings (log lines)
   are not compared.
 * Log output is not compared anywhere.
-* SVG and image pixels are not compared (nanosvg vs resvg, FreeImage vs
-  `image` are documented choices); only raster sizes.
+* Image pixels are not compared (FreeImage vs `image` is a documented
+  choice); SVG pixels are (`svg_pixels`: nanosvg is ported).
 * The harness runs on the build machine (x86-64, glibc, signed `char`,
   64-bit `long`). `scripts/test-arm.sh` runs the same tests with the port
   built for the DE10-Nano (armv7, musl, 32-bit `long`) against that x86
   harness; where ES's own result depends on the platform, the platform of
   the port is accepted: `atoi` of values outside the `int` range
   (`(int)strtol` wraps on x86-64, saturates on 32-bit ARM, which the port
-  reproduces there). Time strings are kept ASCII (`char` signedness).
+  reproduces there), and SVG rasters whose arcs, rotations or round joins
+  go through `sinf`, `cosf`, `tanf`, `acosf`, `atan2f` or `pow`, which
+  are the C library's (musl's on the DE10-Nano: 3 of the 1,932 rasters
+  of `svg_pixels` differ by 1 to 3 pixels from glibc's, accepted up to 16
+  pixels). Time strings are kept ASCII (`char` signedness).
 * The ES binary itself is not driven yet beyond start-up and shutdown (see
   the screenshot plan).
 
@@ -323,8 +327,8 @@ Once views and `main` are ported:
    renderer with a headless backend that writes the frame after the
    scripted events (to be added with the main loop).
 4. **Comparison**: per-pixel difference with a tolerance for rasterizer
-   anti-aliasing (llvmpipe vs MiSTerStation's software rasterizer, nanosvg
-   vs resvg edges), reporting PSNR, the maximum difference and a diff
+   anti-aliasing (llvmpipe vs MiSTerStation's software rasterizer),
+   reporting PSNR, the maximum difference and a diff
    image per step; exact geometry checks (text positions from the text
    caches, image rectangles) stay in the differential tests above, which
    are far more precise than pixels.
@@ -345,6 +349,18 @@ First results (software renderer, 1280x720): system view, gamelist and main
 menu match except on SVG edges (726, 430 and 85 differing pixels out of
 921,600; PSNR 40.5, 41.4 and 52.1 dB). Text, layout and colors are pixel
 identical.
+
+With Batocera's features (help prompts, CONTROLLER SETTINGS and GAME
+SETTINGS entries) the figures were 2988 (system), 3379 (gamelist,
+`ES_KEYS=Return`) and 6038 (menu, `ES_KEYS=F5`) with resvg; with nanosvg
+ported (SVG rasters identical to ES's, `svg_pixels`) they are 2829, 3144
+and 6012. The controller art above the carousel and behind the menu is
+now identical; what differs besides the help prompts and the added menu
+entries are the edges of the carousel's logos and of the game list's
+header logo, which ES (llvmpipe) shows slightly softer: the rasters of a
+given height are ES's, so the difference is in how they are drawn
+(sampling, sub-pixel positions or the height asked for), not yet
+tracked.
 
 [^es]: EmulationStation (RetroPie fork)
 [^es-cmake]: CMakeLists.txt

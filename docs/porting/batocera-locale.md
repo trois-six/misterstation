@@ -4,7 +4,7 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:42:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:14:41Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -17,6 +17,8 @@ sources:
   - { id: bato-time, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/TimeUtil.cpp, title: "Batocera TimeUtil.cpp" }
   - { id: bato-keyboard, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiTextEditPopupKeyboard.cpp, title: "Batocera GuiTextEditPopupKeyboard.cpp" }
   - { id: bato-screensaver, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiGeneralScreensaverOptions.cpp, title: "Batocera GuiGeneralScreensaverOptions.cpp (option values)" }
+  - { id: bato-menu-features, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp (addFeatureItem, addFeatures: game_options translations)" }
+  - { id: bato-es-system, resource: https://github.com/batocera-linux/batocera.linux/tree/3f82d70ed39011cbd642c75fae1cc42a3d56cbfe/package/batocera/emulationstation/batocera-es-system/locales, title: "batocera.linux's feature catalogs (batocera-es-system, LGPL-3.0)" }
   - { id: unicode-bidi, resource: https://crates.io/crates/unicode-bidi/0.3.18, title: "unicode-bidi 0.3.18" }
   - { id: resources, resource: /porting/core-resources.md, title: "Core resources porting notes (fonts)" }
 ---
@@ -43,6 +45,7 @@ English output stays exactly ES's text[^decisions].
 | `Utils::Time::getSystemDateFormat` (`nl_langinfo(D_FMT)`) | `locale::date_format` |
 | `locale/lang/<lang>/LC_MESSAGES/emulationstation2.po` | `resources/locale/<lang>/misterstation.po` (generated) |
 | `GuiMenu` LANGUAGE (REGION) save, `reloadGuiMenu` | `gui_menu::add_batocera_ui_settings`, `reopen_main_menu` |
+| `pgettext("game_options", ...)` with `es-features.po` (feature labels) | `locale::tr_game_option` |
 
 ## Catalogs (T2)
 
@@ -159,7 +162,7 @@ English output stays exactly ES's text[^decisions].
 ## Re-keying Batocera's translations
 
 `scripts/gen-locale.py <batocera checkout>` extracts the messages of the
-sources (`tr`, `tr_ctx`, `n_`, `ngettext`, help prompt actions; 1,334
+sources (`tr`, `tr_ctx`, `n_`, `ngettext`, help prompt actions; 1,335
 messages, test modules left out), writes the template
 `resources/locale/misterstation.pot`, and
 for each of Batocera's 35 languages[^bato-locale-dir] writes the
@@ -179,7 +182,7 @@ translated messages only:
    Batocera translation whose placeholders don't match the message is
    left out too.
 
-Coverage from Batocera: 541 to 544 of 1,334 messages in the complete
+Coverage from Batocera: 542 to 545 of 1,335 messages in the complete
 Batocera languages (de, fr, pt_BR, ar...), down to 127 for nn_NO; 249 of
 the messages are the WI-FI COUNTRY names and most of the others are
 MiSTerStation's own (MiSTer system screens, controller mappings, web API,
@@ -251,23 +254,23 @@ translate into the main languages, every translation marked for review.
 * **License**: the translations are MiSTerStation's own work, under the
   project's license; Batocera's stay credited as before.
 
-Coverage, of 1,334 messages (all complete, every extra translation to
+Coverage, of 1,335 messages (all complete, every extra translation to
 review):
 
 | Language | From Batocera | Extra (to review) |
 |---|---|---|
-| French (`fr`) | 541 | 793 |
-| German (`de`) | 541 | 793 |
-| Spanish (`es`) | 536 | 798 |
-| Italian (`it`) | 534 | 800 |
-| Portuguese, Brazil (`pt_BR`) | 541 | 793 |
-| Portuguese, Portugal (`pt_PT`) | 541 | 793 |
-| Japanese (`ja_JP`) | 541 | 793 |
-| Korean (`ko`) | 534 | 800 |
-| Simplified Chinese (`zh_CN`) | 537 | 797 |
-| Russian (`ru_RU`) | 534 | 800 |
+| French (`fr`) | 542 | 793 |
+| German (`de`) | 542 | 793 |
+| Spanish (`es`) | 537 | 798 |
+| Italian (`it`) | 535 | 800 |
+| Portuguese, Brazil (`pt_BR`) | 542 | 793 |
+| Portuguese, Portugal (`pt_PT`) | 542 | 793 |
+| Japanese (`ja_JP`) | 542 | 793 |
+| Korean (`ko`) | 535 | 800 |
+| Simplified Chinese (`zh_CN`) | 538 | 797 |
+| Russian (`ru_RU`) | 535 | 800 |
 
-The 25 other languages keep Batocera's coverage (127 to 544 messages).
+The 25 other languages keep Batocera's coverage (127 to 545 messages).
 Points the translators flagged for the reviewers: the word used for
 "mapping" (each language picked one of its catalog's terms), SAFEGUARDS
 (the Linux update's checks), MAIN'S DEFAULT; for the system screens'
@@ -281,6 +284,59 @@ FAILED (on or off), the controller mapping introduction (adapted from
 Batocera's, whose text names the south button where ES's English names
 the east one), and the Japanese, Chinese and Korean templates that
 reorder their values (`{0}`, `{1}`).
+
+## Feature catalogs
+
+Batocera translates the labels of `es_features.cfg` (feature names,
+descriptions, choices, groups, submenus) with `pgettext("game_options",
+...)`[^bato-menu-features]. Their translations are not in Batocera ES's
+catalogs but in batocera.linux's `batocera-es-system` package
+(`locales/<language>/batocera-es-system.po`, msgctxt `game_options`,
+about 3,500 messages per language)[^bato-es-system], which Batocera's Linux build merges
+into `emulationstation2.mo` with `msgcat`; its Windows build loads them as
+`es-features.po` next to `emulationstation2.po`, the feature file first so
+the UI catalog wins on the same key[^bato-locale].
+
+* **Loading** (`locale::tr_game_option`): the option menus
+  (`gui_system_options`: ADVANCED SYSTEM OPTIONS, ADVANCED GAME OPTIONS,
+  GAME SETTINGS' defaults) translate every label through it, and "Current
+  setting" through `tr` (`_()` in Batocera). The feature catalog of the
+  UI language is looked for, in Batocera's order, as
+  `:/locale/<language>/es-features.po`, `:/locale/<language>/LC_MESSAGES/`,
+  `:/locale/lang/<language>/`, `:/locale/lang/<language>/LC_MESSAGES/`,
+  the same four with the short language, then
+  `:/es_features.locale/<language>/` and `<short language>/` (the
+  resource lookup: home, exe dir, cwd), parsed by the same `.po` parser
+  and kept, once per language.
+* **Lookup order** (Batocera's merged table): the UI catalog in the
+  `game_options` context, the feature catalog in that context, the UI
+  catalog without context, the feature catalog without context (or a
+  translation of the same text in another context), then the UI catalog's
+  translations in other contexts.
+* **Not bundled**: batocera.linux is LGPL-3.0 (its `COPYING`), like the
+  `es_systems.yml` data the project chose not to reuse[^decisions], and
+  `es_features.cfg`, which these catalogs translate, is not shipped
+  either: a user who installs Batocera's `es_features.cfg` can install
+  its catalogs the same way (`~/.emulationstation/resources/locale/fr/es-features.po`).
+  `scripts/gen-locale.py --features <batocera.linux checkout> <dir>`
+  writes them, from `batocera-es-system.po`, as `<dir>/<language>/es-features.po`
+  with the `game_options` translations only (no comments, no untranslated
+  or fuzzy entries): 330-390 KB per language (French: 337 KB and 3,491
+  messages, from a 529 KB source file), none for `uk_UA` (no
+  `game_options` translation).
+* **Free when unused**: in English nothing is looked up; in another
+  language the catalog is only looked for (at most 10 resource paths, 3
+  `stat`s each, once per language) and parsed when an options menu shows
+  its first non-empty label; plain UI strings (`tr`) never touch it.
+  Measured with the French catalog (337 KB): 9-11 ms of parsing on the
+  x86-64 development PC (estimated at 100-150 ms on the DE10-Nano), a
+  2.2 MB heap peak during the parse and 630 KB kept for the process
+  lifetime, once per language.
+* **Deliberate difference**: in Batocera the merged table also lets any
+  plain UI string fall back to a feature translation; here only the
+  option labels see the feature catalog, so that it stays unloaded until
+  an options menu opens (MiSTerStation's UI strings are ES's, which the UI
+  catalogs translate).
 
 ## Language picker and reload (T5)
 
@@ -347,9 +403,10 @@ Only with an Arabic or Hebrew UI language (`locale::is_rtl`, Batocera's
 | Templates of the system screens, option values | `locale::fmt` instead of `format!`: one string built per message, as before | one lookup more per message or option row, when it is built (never per frame) |
 | WI-FI COUNTRY list | the table's order, 249 short strings copied as before | 249 lookups and a sort of 249 names (a folded copy per comparison) when the Wi-Fi rows are built, never per frame |
 | Keyboard word keys | | two lookups when the keyboard is built, one or two per key press |
+| Feature catalog (`es-features.po`) | not looked for | looked for (up to 10 resource paths) and parsed when an options menu shows its first label in that language, then kept: Batocera's French catalog (337 KB) takes 9-11 ms on a PC (estimated 100-150 ms on the DE10-Nano), 2.2 MB of heap at the peak and 630 KB kept; one or two more lookups per option label, when the menu is built |
 
 No thread, timer or file is opened for translation outside the language
-switch and startup.
+switch, startup and the first options menu shown in a language.
 
 ## Deliberate differences
 
@@ -367,6 +424,9 @@ switch and startup.
 * Dates: a per-language `D_FMT` table instead of the system locale.
 * GuiMsgBox recognizes translated button names for its icon and "b"
   button (Batocera compares translated strings itself).
+* Batocera's feature catalogs are not bundled (batocera.linux is
+  LGPL-3.0) and only answer the option labels, not every UI string (see
+  [Feature catalogs](#feature-catalogs)).
 
 ## ES bugs fixed
 
@@ -379,8 +439,6 @@ None in this area.
 * The system backends' error texts (`{}` values of the MiSTer screens'
   messages: process failures, `wpa_supplicant` replies, file errors) stay
   in English, as the system's own messages do.
-* Batocera's `es_features` catalogs (emulator option names) are not
-  loaded: the feature names come from `es_features.cfg` as text.
 
 ## Verification
 
@@ -414,6 +472,14 @@ None in this area.
   Russian and Japanese show the extra translations fitting their rows.
 * `gui_menu` test: choosing a language in UI SETTINGS saves it, loads its
   catalog, reloads the views and rebuilds the main menu in it.
+* Feature catalogs: `core::locale` tests of the lookup order (UI catalog
+  context, feature catalog context, plain translations, other contexts),
+  untranslated and fuzzy entries left out, nothing looked up in English,
+  for an empty label or by `tr`, the catalog loaded at the first label
+  needing it and once per language, Batocera's ten paths in order; a
+  `gui_system_options` test shows the names, choices, descriptions,
+  submenu label and title and "Current setting" of ADVANCED SYSTEM
+  OPTIONS translated from a feature catalog in the home's resources.
 * The English reference tests and the screen comparisons are unchanged
   (no catalog in English: system 2988, game list 3379, menu 6038 differing
   pixels, the same as before). Headless captures of the main menu and UI
@@ -431,5 +497,7 @@ None in this area.
 [^bato-help]: Batocera HelpComponent.cpp
 [^bato-time]: Batocera TimeUtil.cpp
 [^bato-keyboard]: Batocera GuiTextEditPopupKeyboard.cpp
+[^bato-menu-features]: Batocera GuiMenu.cpp (addFeatureItem, addFeatures: game_options translations)
+[^bato-es-system]: batocera.linux's feature catalogs (batocera-es-system, LGPL-3.0)
 [^unicode-bidi]: unicode-bidi 0.3.18
 [^resources]: Core resources porting notes (fonts)
