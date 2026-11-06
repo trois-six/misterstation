@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T11:01:30Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:30:13Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -151,8 +151,9 @@ and theme data) with fewer system calls:
 |---|---|---|
 | Path properties and includes (`resolve_theme_relative_path`) | `resolveRelativePath(path, mPaths.back(), true)` asks `isDirectory` of the theme file being parsed: a `stat` per path property and include (58 per carbon system theme, 1,740 `stat`s of `carbon.xml` with 30 systems) | the theme file was just read by `load_xml_file`, which only reads regular files: its parent is used without the `stat` |
 | Theme sets (`get_theme_sets`) | listed for each system's theme path (`getThemeFromCurrentSet`): 2 `stat`s, a directory listing and a `stat` per set, per system | listed once per theme loading pass (`FileCacheScope`, below), for every thread holding a scope |
-| Shared theme files (`load_xml_file`, `file_cache_key`) | each system parses `carbon.xml` again (its include path is `.../carbon/<system>/../carbon.xml`, a different string per system) | during a pass, parsed files are shared by the threads holding a scope (the main thread and each threaded-loading worker; other threads read the disk as ES does) and keyed by the path without its `folder/..` pairs when `folder` is a real folder (one `lstat` per system folder and pass): `carbon.xml` is read and parsed once |
+| Shared theme files (`load_xml_file`, `file_cache_key`) | each system parses `carbon.xml` again (its include path is `.../carbon/<system>/../carbon.xml`, a different string per system) | during a pass, parsed files are shared by the threads holding a scope (the main thread and each threaded-loading worker; other threads read the disk as ES does) and keyed by the path without its `folder/..` pairs when `folder` is a real folder (one `lstat` per system folder and pass): `carbon.xml` is read and parsed once. Each file has a slot (`OnceLock`) the first thread asking for it fills while the others asking for the same file wait for that parse: the threaded loading's workers no longer parse a file each when they ask for it together (Batocera's carbon, 32 systems: 178 theme file opens otherwise, 114 with the slots) |
 | Existence checks of `.../<system>/../art/...` paths (`theme_file_exists`) | one `stat` per path and system (`exists` caches by string) | during a pass, answered through the `folder/..`-free spelling (`file_system_util::exists_as`): one `stat` per file; the theme's spelling is cached as ES caches it |
+| Batocera's canonical paths (`theme_canonical_path`) | Batocera canonicalizes its `./..`, `././` and `~/` paths for every property: an `lstat` per path component, a `readlink` per link | during a pass, each path canonicalized once, each folder's link check asked once (see [the Batocera theme notes](/porting/batocera-theme.md)): 360,621 -> 10,563 `lstat`s with 32 systems |
 
 Measured with the harness (`scripts/profile-screens.sh`, strace up to the
 end of the scenario; DE10-Nano estimates at 600 M instructions per
@@ -180,8 +181,9 @@ reads the disk, like ES. The `exists` cache keeps ES's rules: the theme's
 spelling of a path is cached as ES caches it, and `reset_exists_cache`
 (UPDATE GAMELISTS, reloads) forgets both spellings. Memory: the parsed
 theme files of the pass (for carbon, `carbon.xml` and each system's small
-`theme.xml`, a few KB each), the theme set map and the checked folders,
-all freed with the last scope; one extra `exists` cache entry per
+`theme.xml`, a few KB each), the theme set map, the checked folders and
+Batocera's canonical paths and link answers (at most 4,096 entries each,
+a few hundred for carbon), all freed with the last scope; one extra `exists` cache entry per
 `folder/..`-free spelling (10 for carbon). A scope takes the test lock in
 tests (the pass is process-wide).
 

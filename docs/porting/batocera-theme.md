@@ -4,11 +4,12 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:30:13Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: Batocera ThemeData.cpp }
+  - { id: batocera-fs-util, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/FileSystemUtil.cpp, title: Batocera FileSystemUtil.cpp }
   - { id: batocera-math-expr, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/MathExpr.cpp, title: Batocera MathExpr.cpp }
   - { id: batocera-binding-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/BindingManager.cpp, title: Batocera BindingManager.cpp }
   - { id: batocera-storyboard, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/anim, title: "Batocera es-core/src/anim (ThemeStoryboard, ThemeAnimation, StoryboardAnimator)" }
@@ -206,6 +207,7 @@ value, `if` false, `${}` substitution for variables).
 | Shared element data | at the end of each load: identical property lists shared with the other systems of the pass, identical storyboards and bindings within the theme (see [ThemeData's performance notes](/porting/core-theme.md)) | 0 | 0 |
 | Menu theme | once per theme change | 0 | 0 |
 | File cache (`FileCacheScope`) | each file parsed once per theme loading pass (shared by every thread while a scope is alive, see [ThemeData's performance notes](/porting/core-theme.md)) instead of once per system; freed with the last scope | 0 | 0 |
+| Canonical paths (`theme_canonical_path`) | during a pass, each `./..`, `././` or `~/` path canonicalized once and each folder's link check (`lstat`, `readlink`) asked once, instead of an `lstat` per path component for every property (below) | 0 | 0 |
 
 Measured on a PC (release build, busy machine): Batocera's carbon (one
 root file, 135 files, about 430 elements in 12 views, 81 subset entries)
@@ -217,6 +219,61 @@ with the specification's hash-consing (identical property lists shared
 across the systems of a loading pass, identical storyboards and bindings
 shared within a theme) a system adds 178 KB: 23.8 MB -> 5.7 MB for 32
 systems (see [ThemeData's performance notes](/porting/core-theme.md)).
+
+### Canonical theme paths
+
+Batocera's `resolveRelativePath` canonicalizes `./..`, `././` and `~/`
+paths (includes and every PATH property: carbon has 240 `./../` paths in
+its XML files, about 340 canonicalizations per system once its includes
+and subsets are expanded). The port's `getCanonicalPath` is ES's: a
+`getcwd` (and an `exists`), then an `lstat` per path component, and a
+`readlink` and a new scan from the start for each symbolic link on the
+way (a themes folder linked elsewhere doubles the scan). The resolved
+paths must stay these (a linked theme folder resolves to its target,
+which texture keys and existence checks then use), so they are not
+computed lexically as Batocera's own `getCanonicalPath` does[^batocera-fs-util];
+instead:
+
+* `getCanonicalPath` of an absolute path no longer asks `exists` and
+  `getcwd`, which cannot change it (see the
+  [utilities notes](/porting/core-utils.md));
+* during a theme loading pass (`FileCacheScope`), `theme_canonical_path`
+  keeps each canonical path by path, and each folder's link answer
+  (`lstat`, `readlink`) for the other paths through it. Outside a pass
+  (a per-game theme file appended later) the path is canonicalized as
+  before. The caches are shared by the pass's threads, hold at most
+  4,096 entries each (started over when full) and are freed with the
+  pass; like the pass's other caches, they assume the theme's folders
+  don't change while it loads.
+
+Measured with the harness (strace up to the end of the scenario, callgrind
+to the first frame; the harness's theme folder is a symbolic link in a
+home 15 folders deep):
+
+| Scenario | Metric | Before | After |
+|---|---|---|---|
+| `large-startup-batocera` (32 systems) | `lstat` / `statx` | 360,621 | 10,563 |
+| | `readlink` | 10,746 | 3 |
+| | `getcwd` | 11,593 | 3,399 |
+| | system calls in all | 404,284 | 41,423 |
+| | `Ir` to the first frame | 3,429 M | 2,969 M |
+| | Batocera's `resolveRelativePath` (inclusive) | 527 M | 70 M |
+| `menus-batocera` (fixture home) | `lstat` / `statx` | 69,579 | 1,426 |
+| | `readlink` | 2,100 | 5 |
+| | system calls in all | 210,003 | 138,623 |
+| | `Ir` to the first frame | 737 M | 661 M |
+
+Same resolved paths, log lines and frames (the scenarios' screenshots are
+pixel-identical; tests compare `theme_canonical_path` and
+`get_canonical_path_with` with ES's function on links, cycles, dangling
+links, `.`, `..` and relative paths). Peak heap unchanged (69.05 ->
+68.98 MB); the caches hold a few hundred paths during a pass (tens of
+KB). On the DE10-Nano (`/media/fat/...` paths, about 7 components,
+usually no link) a system's theme costs about 340 x 8 system calls less
+(about 90 k with 32 systems: 0.2 to 0.3 s of system time at 2 to 3 us
+each on the A9) and, scaled to the shorter paths, about 0.2 to 0.4 s of
+user CPU (600 M instructions per second) with 32 systems, 60 to 120 ms
+for the fixture home. A cold SD card reads each folder once either way.
 
 ## Batocera bugs fixed
 
@@ -285,6 +342,7 @@ Batocera's carbon theme (not in the repository: it is CC BY-NC-SA),
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^batocera-theme-data]: Batocera ThemeData.cpp
 [^batocera-math-expr]: Batocera MathExpr.cpp
+[^batocera-fs-util]: Batocera FileSystemUtil.cpp
 [^batocera-binding-manager]: Batocera BindingManager.cpp
 [^batocera-storyboard]: Batocera es-core/src/anim (ThemeStoryboard, ThemeAnimation, StoryboardAnimator)
 [^es-theme-data]: RetroPie ThemeData.cpp

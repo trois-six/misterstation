@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:41:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:30:13Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -438,6 +438,18 @@ parsing. Same results, measured with the harness on `large-startup`
   once for all its `<system>/../` spellings (see
   [ThemeData](/porting/core-theme.md)); `path` is cached like `exists`
   does, and an earlier answer for `path` wins.
+* `getCanonicalPath` of an absolute path skips ES's `exists(path)` and
+  `getCWDPath()` (as Batocera does): an absolute path is its own absolute
+  path, so they cannot change the result; they cost a `getcwd` per call
+  and a `stat` per new path. The only difference is internal: such a path
+  is no longer put in `exists`'s cache as a side effect (a later `exists`
+  of the same string `stat`s it then). `get_canonical_path_with` takes
+  the symbolic link checks (`lstat`, then `readlink` for a link) from the
+  caller: a theme loading pass asks each folder once (see
+  [the Batocera theme notes](/porting/batocera-theme.md)). A test
+  compares both with ES's function, kept as written, on links (absolute,
+  relative, chained, dangling, cycles), `.`, `..`, `//`, `\`, relative
+  and built-in paths.
 * `exists`'s cache (ES's `pathExistsIndex`, a map of whole path strings)
   is stored by folder (`ExistsIndex`): a path is split at its last `/`,
   the folder part is kept once with a table of the file names it holds.
