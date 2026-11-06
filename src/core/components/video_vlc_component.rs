@@ -741,7 +741,7 @@ impl VideoPlayer for VideoVlcComponent {
 
         // Batocera: a paused video keeps showing its last picture
         if (v.is_playing || self.paused) && self.context.as_ref().is_some_and(|c| c.valid) {
-            let vertices = video_vertices(v.base.size(), v.fade_in, v.color_shift);
+            let vertices = v.picture_vertices();
             let picture = v.picture_transform(parent_trans);
             renderer::set_matrix(&picture);
 

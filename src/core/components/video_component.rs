@@ -24,12 +24,14 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 use crate::core::components::image_component::ImageComponent;
+use crate::core::components::video_vlc_component::video_vertices;
 use crate::core::gui_component::{GuiComponent, GuiComponentBase, apply_theme_base};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::math::{Transform, Vec2};
 use crate::core::power_saver;
 use crate::core::renderer;
-use crate::core::renderer::effects::PictureEffects;
+use crate::core::renderer::Vertex;
+use crate::core::renderer::effects::{ImageEffects, ImageTint, PictureEffects};
 use crate::core::settings;
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 use crate::core::utils::file_system_util;
@@ -201,6 +203,17 @@ pub trait VideoPlayer {
     /// `set_resize` are mutually exclusive.
     fn set_max_size(&mut self, v: &mut VideoBase, width: f32, height: f32);
 
+    /// Batocera's `setMinSize`: the video covers a box of this size, its
+    /// overflowing sides cropped equally. The player lays the box out as
+    /// [`set_resize`](Self::set_resize) does; the crop is in the picture's
+    /// texture coordinates ([`VideoBase::picture_vertices`]). The snapshot
+    /// fits in the box (Batocera's `mStaticImage.setMaxSize`).
+    fn set_min_size(&mut self, v: &mut VideoBase, width: f32, height: f32) {
+        self.set_resize(v, width, height);
+        v.target_is_min = true;
+        v.static_image.set_max_size(width, height);
+    }
+
     /// `startVideo`: start the video immediately.
     fn start_video(&mut self, v: &mut VideoBase);
 
@@ -253,6 +266,8 @@ pub struct VideoBase {
     pub(crate) screensaver_active: bool,
     pub(crate) screensaver_mode: bool,
     pub(crate) target_is_max: bool,
+    /// Batocera's `mTargetIsMin` (`minSize`): the picture covers the box.
+    pub(crate) target_is_min: bool,
 
     pub(crate) config: Configuration,
 
@@ -276,6 +291,13 @@ pub struct VideoBase {
     /// `mRoundCorners` (`roundCorners`: below 1, a fraction of the larger
     /// side; else pixels).
     pub(crate) round_corners: f32,
+    /// `mLinearSmooth` (`linearSmooth`): pictures magnified smoothly. The
+    /// FFmpeg player then converts them to the drawn size even when it is
+    /// larger than the video's (its scaler interpolates).
+    pub(crate) linear_smooth: bool,
+    /// The `<shader>` the software renderer applies to the pictures
+    /// (`grayscale`, `negative`; others are not rendered).
+    pub(crate) tint: ImageTint,
     /// `mVideoEnded`.
     on_video_ended: Option<VideoEndedCallback>,
 }
@@ -301,6 +323,7 @@ impl VideoBase {
             screensaver_active: false,
             screensaver_mode: false,
             target_is_max: false,
+            target_is_min: false,
             // Setup the default configuration
             config: Configuration::default(),
             enabled: true,
@@ -311,14 +334,62 @@ impl VideoBase {
             color_shift: 0xFFFFFFFF,
             saturation: 1.0,
             round_corners: 0.0,
+            linear_smooth: false,
+            tint: ImageTint::None,
             on_video_ended: None,
         }
     }
 
-    /// The `saturation` and `roundCorners` the player applies to each
-    /// picture (`None` without them: every RetroPie theme).
+    /// The part of the picture shown: the fraction cut on each side
+    /// horizontally and vertically (`minSize`: the picture covers the box,
+    /// Batocera's `crop`); zero otherwise.
+    pub fn picture_crop(&self) -> Vec2 {
+        let size = self.base.size();
+        let video = Vec2::new(self.video_width as f32, self.video_height as f32);
+        if !self.target_is_min || size.x <= 0.0 || size.y <= 0.0 || video.x <= 0.0 || video.y <= 0.0
+        {
+            return Vec2::ZERO;
+        }
+        let scale = Vec2::new(size.x / video.x, size.y / video.y);
+        if scale.x > scale.y {
+            let h = video.y * scale.x;
+            Vec2::new(0.0, (h - size.y) / (h * 2.0))
+        } else {
+            let w = video.x * scale.y;
+            Vec2::new((w - size.x) / (w * 2.0), 0.0)
+        }
+    }
+
+    /// The size the whole picture is drawn at: the box, or with `minSize`
+    /// the larger size covering it (the players convert pictures to it).
+    pub fn picture_size(&self) -> Vec2 {
+        let crop = self.picture_crop();
+        let size = self.base.size();
+        Vec2::new(size.x / (1.0 - 2.0 * crop.x), size.y / (1.0 - 2.0 * crop.y))
+    }
+
+    /// The picture's quad over the box (`render`), faded in, modulated by
+    /// `color`, its texture coordinates cropped with `minSize` (Batocera
+    /// draws the cropped picture over the box: `mTopLeftCrop`,
+    /// `mBottomRightCrop`).
+    pub fn picture_vertices(&self) -> [Vertex; 4] {
+        let mut vertices = video_vertices(self.base.size(), self.fade_in, self.color_shift);
+        let crop = self.picture_crop();
+        if crop != Vec2::ZERO {
+            for v in &mut vertices {
+                v.tex = Vec2::new(
+                    crop.x + v.tex.x * (1.0 - 2.0 * crop.x),
+                    crop.y + v.tex.y * (1.0 - 2.0 * crop.y),
+                );
+            }
+        }
+        vertices
+    }
+
+    /// The `saturation`, `roundCorners` and `<shader>` the player applies
+    /// to each picture (`None` without them: every RetroPie theme).
     pub fn picture_effects(&self) -> Option<PictureEffects> {
-        if self.saturation == 1.0 && self.round_corners <= 0.0 {
+        if self.saturation == 1.0 && self.round_corners <= 0.0 && self.tint == ImageTint::None {
             return None;
         }
         let size = self.base.size();
@@ -335,6 +406,8 @@ impl VideoBase {
         Some(PictureEffects {
             saturation: self.saturation,
             corner,
+            tint: self.tint,
+            crop: self.picture_crop(),
         })
     }
 
@@ -444,10 +517,11 @@ impl VideoBase {
 
     /// The Batocera properties of a `video` element (`VideoComponent` and
     /// `VideoVlcComponent::applyTheme`), for themes of the `batocera`
-    /// dialect only. `roundCorners` and `saturation` are applied to the
-    /// pictures by the player (see [`VideoBase::picture_effects`]);
-    /// `<shader>`, `minSize` and `linearSmooth` are not rendered (see the
-    /// porting notes).
+    /// dialect only. `roundCorners`, `saturation` and the `grayscale` /
+    /// `negative` `<shader>` are applied to the pictures by the player (see
+    /// [`VideoBase::picture_effects`]), `minSize` crops them
+    /// ([`VideoBase::picture_vertices`]), `linearSmooth` asks the FFmpeg
+    /// player for pictures at the drawn size.
     fn apply_batocera_theme(&mut self, elem: &ThemeElement, properties: u32) {
         use theme_flags::*;
 
@@ -458,6 +532,19 @@ impl VideoBase {
         // (over-saturation kept, as for images)
         if properties & COLOR != 0 && elem.has("saturation") {
             self.set_saturation(elem.get_float("saturation").max(0.0));
+        }
+        if properties & COLOR != 0 {
+            if elem.has("linearSmooth") {
+                self.linear_smooth = elem.get_bool("linearSmooth");
+            }
+            // `parseCustomShader`: the shaders the software renderer
+            // applies to pictures (as it bakes them into images); `shadow`
+            // and the others are not rendered
+            if let Some(shader) = elem.shader("shader") {
+                self.tint = ImageEffects::default()
+                    .with_shader(&shader.path, &shader.parameters)
+                    .map_or(ImageTint::None, |fx| fx.tint);
+            }
         }
 
         // Batocera's default effect (`BUMP`, set by its constructor)
@@ -628,10 +715,16 @@ impl VideoBase {
         if properties & SIZE != 0 {
             if elem.has("size") {
                 let s = elem.get_vec2("size") * scale;
+                self.target_is_min = false;
                 p.set_resize(self, s.x, s.y);
             } else if elem.has("maxSize") {
                 let s = elem.get_vec2("maxSize") * scale;
+                self.target_is_min = false;
                 p.set_max_size(self, s.x, s.y);
+            } else if theme.is_batocera() && elem.has("minSize") {
+                // Batocera's `minSize` (the `retropie` dialect has none)
+                let s = elem.get_vec2("minSize") * scale;
+                p.set_min_size(self, s.x, s.y);
             }
         }
 
@@ -923,6 +1016,7 @@ impl VideoComponent {
 
     /// `setResize` (see [`VideoPlayer::set_resize`]).
     pub fn set_resize(&mut self, width: f32, height: f32) {
+        self.v.target_is_min = false;
         self.player.set_resize(&mut self.v, width, height);
     }
 
@@ -932,11 +1026,17 @@ impl VideoComponent {
 
     /// `setMaxSize` (see [`VideoPlayer::set_max_size`]).
     pub fn set_max_size(&mut self, width: f32, height: f32) {
+        self.v.target_is_min = false;
         self.player.set_max_size(&mut self.v, width, height);
     }
 
     pub fn set_max_size_v(&mut self, size: Vec2) {
         self.set_max_size(size.x, size.y);
+    }
+
+    /// Batocera's `setMinSize` (see [`VideoPlayer::set_min_size`]).
+    pub fn set_min_size(&mut self, width: f32, height: f32) {
+        self.player.set_min_size(&mut self.v, width, height);
     }
 
     /// `mIsPlaying`.
@@ -1630,6 +1730,74 @@ pub(crate) mod tests {
         c.v.base.set_size_raw(Vec2::new(320.0, 160.0));
         let fx = c.video().picture_effects().unwrap();
         assert_eq!(fx.corner, Vec2::new(16.0 / 320.0, 16.0 / 160.0));
+    }
+
+    #[test]
+    fn min_size_covers_the_box_and_crops_the_picture() {
+        let _env = TestEnv::new();
+        test_util::screen();
+        let theme = test_util::theme_batocera(
+            r#"<view name="video">
+                 <video name="min"><minSize>0.25 0.25</minSize><linearSmooth>true</linearSmooth>
+                   <shader><path>:/shaders/grayscale.glsl</path></shader></video>
+                 <video name="size"><size>0.25 0.25</size>
+                   <shader><path>:/shaders/crt.glsl</path></shader></video>
+               </view>"#,
+        );
+        let (mut c, calls) = fake();
+        c.apply_theme(&theme, "video", "min", theme_flags::ALL);
+        // laid out as a box of that size
+        assert_eq!(take(&calls), ["resize 320 180"]);
+        assert!(c.v.target_is_min && c.v.linear_smooth);
+        assert_eq!(c.v.tint, ImageTint::Grayscale { colorize: 0 });
+        c.v.base.set_size_raw(Vec2::new(320.0, 180.0));
+        // no picture yet: nothing cropped
+        assert_eq!(c.video().picture_crop(), Vec2::ZERO);
+        // a 4:3 video in a 16:9 box: scaled to 320 x 240, 30 lines cut at
+        // the top and the bottom
+        c.v.video_width = 640;
+        c.v.video_height = 480;
+        let crop = c.video().picture_crop();
+        assert_eq!(crop, Vec2::new(0.0, 0.125));
+        assert_eq!(c.video().picture_size(), Vec2::new(320.0, 240.0));
+        let v = c.video().picture_vertices();
+        assert_eq!(v[0].pos, Vec2::ZERO);
+        assert_eq!(v[3].pos, Vec2::new(320.0, 180.0));
+        assert_eq!(v[0].tex, Vec2::new(0.0, 0.125));
+        assert_eq!(v[3].tex, Vec2::new(1.0, 0.875));
+        let fx = c.video().picture_effects().unwrap();
+        assert_eq!(fx.crop, crop);
+        assert_eq!(fx.tint, ImageTint::Grayscale { colorize: 0 });
+        // a wide video: scaled to 720 x 180, cut on the sides
+        c.v.video_width = 400;
+        c.v.video_height = 100;
+        let crop = c.video().picture_crop();
+        assert!(crop.y == 0.0 && (crop.x - (720.0 - 320.0) / 1440.0).abs() < 1e-6);
+        assert!((c.video().picture_size().x - 720.0).abs() < 1e-3);
+
+        // `size` clears it; an unrendered shader leaves no tint
+        c.apply_theme(&theme, "video", "size", theme_flags::ALL);
+        assert!(!c.v.target_is_min);
+        assert_eq!(c.v.tint, ImageTint::None);
+        assert_eq!(c.video().picture_crop(), Vec2::ZERO);
+        let v = c.video().picture_vertices();
+        assert_eq!(v[3].tex, Vec2::new(1.0, 1.0));
+
+        // a RetroPie video: ES's quad
+        let retropie = test_util::theme(
+            r#"<view name="video"><video name="v"><size>0.25 0.25</size></video></view>"#,
+        );
+        let (mut c, _) = fake();
+        c.apply_theme(&retropie, "video", "v", theme_flags::ALL);
+        c.v.base.set_size_raw(Vec2::new(320.0, 180.0));
+        c.v.video_width = 640;
+        c.v.video_height = 480;
+        assert!(!c.v.target_is_min && !c.v.linear_smooth);
+        assert_eq!(
+            c.video().picture_vertices(),
+            video_vertices(Vec2::new(320.0, 180.0), c.v.fade_in, 0xFFFFFFFF)
+        );
+        assert_eq!(c.video().picture_effects(), None);
     }
 
     #[test]

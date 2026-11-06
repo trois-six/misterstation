@@ -17,10 +17,17 @@
 //!   stays clean;
 //! * **menu background blur** (`fadeShader` of the `menu` view) is computed
 //!   once, on the frozen frame, at reduced resolution ([`blur_frame`],
-//!   [`MenuBackgroundShader`]);
+//!   [`MenuBackgroundShader`]); the **menu frames' `menuShader`** once per
+//!   frame position, on what is drawn under the frame
+//!   ([`MenuShaderLayer`]);
+//! * **video pictures** get their `saturation`, `roundCorners` and
+//!   `grayscale` / `negative` `<shader>` where the player converts them
+//!   ([`PictureEffects`]);
 //! * `crt`, `pixelate`, region blurs and custom GLSL files are not rendered
 //!   by the software renderer (Batocera's own GL 2.1 renderer drops them
-//!   too); [`ScreenEffect::from_shader`] returns `None` for them.
+//!   too); [`ScreenEffect::from_shader`] returns `None` for them. One
+//!   theme file is recognized by its name: carbon's `gaussianblur.glsl`,
+//!   a menu blur ([`FrozenScreenEffect::Disc`]).
 //!
 //! Nothing here runs for a RetroPie theme: the renderer only looks at an
 //! empty list of screen effects once per frame.
@@ -559,7 +566,7 @@ fn round_corners(img: &mut ArgbImage, display: Vec2, radius: f32) {
 
 // Video pictures ---------------------------------------------------------
 
-/// A video's `saturation` and `roundCorners` (`batocera` themes), applied
+/// A video's `saturation`, `roundCorners` and `<shader>` (`batocera` themes), applied
 /// to each picture where the player converts it: Batocera runs them in its
 /// fragment shader on every draw. No allocation.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -568,12 +575,19 @@ pub struct PictureEffects {
     pub saturation: f32,
     /// The corner radius over the drawn width and height (0: square).
     pub corner: Vec2,
+    /// The `grayscale` / `negative` `<shader>` of the video (as baked into
+    /// images).
+    pub tint: ImageTint,
+    /// The fraction of the picture cut on each side, horizontally and
+    /// vertically (`minSize`): the corners are rounded on the part shown.
+    pub crop: Vec2,
 }
 
 impl PictureEffects {
     /// Applies the effects to a `w` x `h` RGBA picture: the saturation mix
-    /// of every pixel, then the alpha of the four corners multiplied by
-    /// the coverage of the rounded rectangle (as [`bake_image`]).
+    /// of every pixel, the `<shader>` tint, then the alpha of the four
+    /// corners multiplied by the coverage of the rounded rectangle (as
+    /// [`bake_image`]).
     pub fn apply(&self, rgba: &mut [u8], w: usize, h: usize) {
         let pixels = &mut rgba[..w * h * 4];
         if self.saturation != 1.0 {
@@ -585,14 +599,57 @@ impl PictureEffects {
                 p[2] = c[2] as u8;
             }
         }
-        let rx = (self.corner.x * w as f32).min(w as f32 / 2.0);
-        let ry = (self.corner.y * h as f32).min(h as f32 / 2.0);
+        let tint = match self.tint {
+            ImageTint::None => None,
+            ImageTint::Grayscale { colorize } => Some(ScreenEffect::Grayscale { colorize }),
+            ImageTint::Negative { saturation } => Some(ScreenEffect::Negative { saturation }),
+        };
+        if let Some(effect) = tint {
+            // through the screen effect's code, a few pixels at a time
+            // (`0xAARRGGBB`), without allocating
+            let region = ScreenEffectRegion {
+                rect: Rect::new(0, 0, 64, 1),
+                effect,
+                screen_height: 1,
+            };
+            let mut buf = [0u32; 64];
+            for chunk in pixels.chunks_mut(64 * 4) {
+                let n = chunk.len() / 4;
+                for (d, p) in buf.iter_mut().zip(chunk.chunks_exact(4)) {
+                    *d = u32::from(p[3]) << 24
+                        | u32::from(p[0]) << 16
+                        | u32::from(p[1]) << 8
+                        | u32::from(p[2]);
+                }
+                region.apply(&mut buf[..n], 0, 0);
+                for (s, p) in buf.iter().zip(chunk.chunks_exact_mut(4)) {
+                    p[0] = (s >> 16) as u8;
+                    p[1] = (s >> 8) as u8;
+                    p[2] = *s as u8;
+                }
+            }
+            if let ImageTint::Grayscale { colorize } = self.tint {
+                // the shader multiplies the alpha by colorize's too
+                if colorize != 0 {
+                    let a = (colorize & 0xFF) + 1;
+                    for p in pixels.chunks_exact_mut(4) {
+                        p[3] = ((u32::from(p[3]) * a) >> 8) as u8;
+                    }
+                }
+            }
+        }
+        // the part shown
+        let x0 = ((self.crop.x * w as f32).round() as usize).min(w / 2);
+        let y0 = ((self.crop.y * h as f32).round() as usize).min(h / 2);
+        let (sw, sh) = (w - 2 * x0, h - 2 * y0);
+        let rx = (self.corner.x * sw as f32).min(sw as f32 / 2.0);
+        let ry = (self.corner.y * sh as f32).min(sh as f32 / 2.0);
         if rx <= 0.0 || ry <= 0.0 {
             return;
         }
         let soft = rx.min(ry).max(1.0);
-        for y in 0..(ry.ceil() as usize).min(h) {
-            for x in 0..(rx.ceil() as usize).min(w) {
+        for y in 0..(ry.ceil() as usize).min(sh) {
+            for x in 0..(rx.ceil() as usize).min(sw) {
                 let dx = (rx - (x as f32 + 0.5)) / rx;
                 let dy = (ry - (y as f32 + 0.5)) / ry;
                 if dx <= 0.0 || dy <= 0.0 {
@@ -604,10 +661,10 @@ impl PictureEffects {
                     continue;
                 }
                 for (px, py) in [
-                    (x, y),
-                    (w - 1 - x, y),
-                    (x, h - 1 - y),
-                    (w - 1 - x, h - 1 - y),
+                    (x0 + x, y0 + y),
+                    (w - 1 - x0 - x, y0 + y),
+                    (x0 + x, h - 1 - y0 - y),
+                    (w - 1 - x0 - x, h - 1 - y0 - y),
                 ] {
                     let a = &mut pixels[(py * w + px) * 4 + 3];
                     *a = ((u32::from(*a) * c) >> 8) as u8;
@@ -1479,6 +1536,8 @@ mod tests {
         let fx = PictureEffects {
             saturation: 0.0,
             corner: Vec2::ZERO,
+            tint: ImageTint::None,
+            crop: Vec2::ZERO,
         };
         fx.apply(&mut rgba, 8, 8);
         // gray: Batocera's weights
@@ -1488,6 +1547,8 @@ mod tests {
         let fx = PictureEffects {
             saturation: 1.0,
             corner: Vec2::new(0.25, 0.25),
+            tint: ImageTint::None,
+            crop: Vec2::ZERO,
         };
         fx.apply(&mut rgba, 8, 8);
         let alpha = |x: usize, y: usize| rgba[(y * 8 + x) * 4 + 3];
@@ -1500,5 +1561,45 @@ mod tests {
         assert_eq!(alpha(0, 4), 255);
         // the color is untouched
         assert_eq!(&rgba[..3], &[gray, gray, gray]);
+    }
+
+    #[test]
+    fn picture_effects_tint_and_round_the_shown_part() {
+        // 70 pixels (more than one chunk of 64), half alpha
+        let mut rgba: Vec<u8> = (0..70).flat_map(|_| [200u8, 100, 50, 128]).collect();
+        let fx = PictureEffects {
+            saturation: 1.0,
+            corner: Vec2::ZERO,
+            tint: ImageTint::Negative { saturation: 1.0 },
+            crop: Vec2::ZERO,
+        };
+        fx.apply(&mut rgba, 10, 7);
+        assert!(rgba.chunks_exact(4).all(|p| p == [55, 155, 205, 128]));
+        let fx = PictureEffects {
+            tint: ImageTint::Grayscale { colorize: 0 },
+            ..fx
+        };
+        fx.apply(&mut rgba, 10, 7);
+        let g = luma([55, 155, 205]) as u8;
+        assert!(rgba.chunks_exact(4).all(|p| p == [g, g, g, 128]));
+
+        // `minSize`: a quarter cut on the left and right, the corners of
+        // the middle half rounded
+        let mut rgba: Vec<u8> = (0..64).flat_map(|_| [10u8, 20, 30, 255]).collect();
+        let fx = PictureEffects {
+            saturation: 1.0,
+            corner: Vec2::new(0.5, 0.25),
+            tint: ImageTint::None,
+            crop: Vec2::new(0.25, 0.0),
+        };
+        fx.apply(&mut rgba, 8, 8);
+        let alpha = |x: usize, y: usize| rgba[(y * 8 + x) * 4 + 3];
+        for (x, y) in [(2, 0), (5, 0), (2, 7), (5, 7)] {
+            assert!(alpha(x, y) < 128, "{x} {y}: {}", alpha(x, y));
+        }
+        // the cut parts and the picture's own corners are not touched
+        for (x, y) in [(0, 0), (1, 0), (7, 7), (3, 3)] {
+            assert_eq!(alpha(x, y), 255, "{x} {y}");
+        }
     }
 }

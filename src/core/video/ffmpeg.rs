@@ -37,9 +37,7 @@ use crate::core::renderer::{self, TextureRef, TextureType};
 use crate::core::resources::font::{Alignment, Font, TextCache};
 use crate::core::settings;
 
-use crate::core::components::video_vlc_component::{
-    is_muted, resized, screensaver_video_size, video_vertices,
-};
+use crate::core::components::video_vlc_component::{is_muted, resized, screensaver_video_size};
 
 /// `VideoContext`: the texture the pictures are uploaded into.
 struct VideoContext {
@@ -109,16 +107,21 @@ impl VideoFfmpegComponent {
 
     /// The size pictures are converted to: the drawn size, at most the
     /// video's (Batocera's `OptimizeVideo`); the video's own size when the
-    /// setting is off.
+    /// setting is off. With Batocera's `linearSmooth`, the drawn size even
+    /// when larger: the scaler interpolates the magnified picture (the
+    /// renderer would sample it with ES's nearest filter).
     fn output_size(&self, v: &VideoBase) -> (u32, u32) {
-        if !self.optimize {
+        if !self.optimize && !v.linear_smooth {
             return (v.video_width.max(1), v.video_height.max(1));
         }
-        let size = v.base.size();
+        // the whole picture's size (larger than the box with `minSize`)
+        let size = v.picture_size();
         let fit = |s: f32, max: u32| -> u32 {
             let s = math::round(s);
             if s < 1.0 {
                 max
+            } else if v.linear_smooth {
+                s as u32
             } else {
                 (s as u32).clamp(1, max.max(1))
             }
@@ -274,7 +277,7 @@ impl VideoPlayer for VideoFfmpegComponent {
         // Batocera: a paused video keeps showing its last picture
         if (v.is_playing || self.paused) && self.context.as_ref().is_some_and(|c| c.valid) {
             let size = v.base.size();
-            let vertices = video_vertices(size, v.fade_in, v.color_shift);
+            let vertices = v.picture_vertices();
             let picture = v.picture_transform(parent_trans);
             renderer::set_matrix(&picture);
 
