@@ -247,15 +247,13 @@ fn set_password(
     if password.is_empty() {
         return;
     }
-    if which == Password::Samba {
-        if security::check_samba_password(password).is_err() {
-            // the backend's error, uppercased (one message to translate)
-            system_screen::message(tr(
-                "THE SAMBA PASSWORD MUST HAVE 1 TO 128 PRINTABLE CHARACTERS, \
-                 WITHOUT SPACES, QUOTES OR \\ $ ` * ? [",
-            ));
-            return;
-        }
+    if which == Password::Samba && security::check_samba_password(password).is_err() {
+        // the backend's error, uppercased (one message to translate)
+        system_screen::message(tr(
+            "THE SAMBA PASSWORD MUST HAVE 1 TO 128 PRINTABLE CHARACTERS, \
+             WITHOUT SPACES, QUOTES OR \\ $ ` * ? [",
+        ));
+        return;
     }
     let backend = backend.clone();
     let password = password.to_owned();
