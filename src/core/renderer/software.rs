@@ -27,6 +27,22 @@ pub trait Surface {
     /// changed since the previous call (unless it's the first).
     fn present(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect);
 
+    /// Presents a frame in which only `rects` (disjoint, `bounds` being
+    /// their bounding box) changed. The pixels between them are unchanged:
+    /// by default the whole `bounds` is presented; a surface copying the
+    /// frame itself (the framebuffer) copies only the rectangles.
+    fn present_rects(
+        &mut self,
+        frame: &[u32],
+        width: i32,
+        height: i32,
+        rects: &[Rect],
+        bounds: Rect,
+    ) {
+        let _ = rects;
+        self.present(frame, width, height, bounds);
+    }
+
     /// The screen effects to fold into the next presents (batocera
     /// themes' `screenshader` elements). Returns true when the surface
     /// applies them itself while copying the frame (the framebuffer's
@@ -115,9 +131,9 @@ impl Backend for SoftwareBackend {
                     cleared_px += _cleared;
                 }
             }
-            // what lies between the rectangles is unchanged: presenting
-            // their bounding box shows the same pixels there again (one
-            // present per frame, as before)
+            // what lies between the rectangles is unchanged: a surface may
+            // present their bounding box (one present per frame, as
+            // before) or only them
             let bounds = dirty.bounds();
             #[cfg(feature = "perf-stats")]
             {
@@ -125,8 +141,13 @@ impl Backend for SoftwareBackend {
                 crate::core::perf_stats::software_frame(cleared_px, drawn, area);
             }
             if self.effects.is_empty() || self.surface_fuses {
-                self.surface
-                    .present(&self.frame, self.width, self.height, bounds);
+                self.surface.present_rects(
+                    &self.frame,
+                    self.width,
+                    self.height,
+                    dirty.rects(),
+                    bounds,
+                );
             } else {
                 self.present_with_effects(bounds);
             }
@@ -398,10 +419,10 @@ fn diff_rects(prev: &DisplayList, cur: &DisplayList, screen: Rect, dirty: &mut D
     let mut pending = Rect::default();
     for i in 0..p.len().max(c.len()) {
         let (a, b) = (p.get(i), c.get(i));
-        if let (Some(a), Some(b)) = (a, b) {
-            if same(a, b) {
-                continue;
-            }
+        if let (Some(a), Some(b)) = (a, b)
+            && same(a, b)
+        {
+            continue;
         }
         let changed = bounds(a).union(&bounds(b)).intersect(&screen);
         if changed.is_empty() {

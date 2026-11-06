@@ -678,6 +678,20 @@ mod device {
         }
 
         fn present(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect) {
+            self.present_rects(frame, width, height, &[dirty], dirty);
+        }
+
+        /// One wait for the vertical blank, then only the changed
+        /// rectangles copied: the framebuffer keeps the pixels between
+        /// them.
+        fn present_rects(
+            &mut self,
+            frame: &[u32],
+            width: i32,
+            height: i32,
+            rects: &[Rect],
+            _bounds: Rect,
+        ) {
             self.synced = false;
             if self.vsync {
                 let mut crtc: u32 = 0;
@@ -694,7 +708,9 @@ mod device {
             // SAFETY: `create` checked that the visible area is inside the
             // mapping, which lives as long as self.
             let dst = unsafe { visible(self.map, self.origin, self.blitter.memory_size()) };
-            self.blitter.blit(frame, width, height, dirty, dst);
+            for &dirty in rects {
+                self.blitter.blit(frame, width, height, dirty, dst);
+            }
         }
 
         fn synced(&self) -> bool {
