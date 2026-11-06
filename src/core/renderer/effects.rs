@@ -753,40 +753,60 @@ pub fn alpha_texture_of(w: usize, h: usize, alpha: Vec<u8>) -> TextureRef {
 
 // Blur --------------------------------------------------------------------
 
-/// One running-sum box blur pass of radius `r` along rows (`stride` 1) or
-/// columns, on `[r, g, b]` planes of `w` x `h`.
-fn box_pass(
-    src: &[[u16; 3]],
-    dst: &mut [[u16; 3]],
-    w: usize,
-    h: usize,
-    r: usize,
-    horizontal: bool,
-) {
-    let (lines, len) = if horizontal { (h, w) } else { (w, h) };
-    let idx = |line: usize, i: usize| {
-        if horizontal {
-            line * w + i
-        } else {
-            i * w + line
-        }
+/// The color channels of a reduced pixel in one `u64`: 21 bits each
+/// (red at 42, green at 21, blue at 0), room for the sums of a box window
+/// (`255 * 2049 < 2^21`), so one addition sums the three channels.
+const LANE: u64 = (1 << 21) - 1;
+
+#[inline(always)]
+fn lanes(r: u32, g: u32, b: u32) -> u64 {
+    u64::from(r) << 42 | u64::from(g) << 21 | u64::from(b)
+}
+
+/// One running-sum box blur pass of radius `r` along rows or columns, on
+/// packed pixels ([`lanes`]) of `w` x `h` (edges repeated). Both walk the
+/// memory in order: a column pass keeps one running sum per column and
+/// moves down a row at a time.
+fn box_pass(src: &[u64], dst: &mut [u64], w: usize, h: usize, r: usize, horizontal: bool) {
+    if w == 0 || h == 0 {
+        return;
+    }
+    let win = (2 * r + 1) as u64;
+    // `a / win` as a multiplication: at most 1 over, exact on flat areas
+    // (`255 * (win - 1) < 65536`)
+    let inv = 65536u64.div_ceil(win);
+    let div = |a: u64| {
+        let lane = |shift: u32| (((a >> shift) & LANE) * inv) >> 16 << shift;
+        lane(42) | lane(21) | lane(0)
     };
-    let win = (2 * r + 1) as u32;
-    for line in 0..lines {
-        let at = |i: isize| src[idx(line, i.clamp(0, len as isize - 1) as usize)];
-        let mut acc = [0u32; 3];
-        for i in -(r as isize)..=(r as isize) {
-            let p = at(i);
-            for c in 0..3 {
-                acc[c] += u32::from(p[c]);
+    if horizontal {
+        let last = w - 1;
+        for (row, out) in src.chunks_exact(w).zip(dst.chunks_exact_mut(w)) {
+            let mut acc = 0u64;
+            for i in 0..=2 * r {
+                acc += row[i.saturating_sub(r).min(last)];
+            }
+            for (i, o) in out.iter_mut().enumerate() {
+                *o = div(acc);
+                // never below zero in a lane: the window holds the pixel
+                // leaving it
+                acc = acc + row[(i + r + 1).min(last)] - row[i.saturating_sub(r)];
             }
         }
-        for i in 0..len {
-            dst[idx(line, i)] = acc.map(|a| (a / win) as u16);
-            let add = at(i as isize + r as isize + 1);
-            let sub = at(i as isize - r as isize);
-            for c in 0..3 {
-                acc[c] = acc[c] + u32::from(add[c]) - u32::from(sub[c]);
+    } else {
+        let last = h - 1;
+        let row = |y: usize| &src[y * w..(y + 1) * w];
+        let mut acc = vec![0u64; w];
+        for i in 0..=2 * r {
+            for (a, &p) in acc.iter_mut().zip(row(i.saturating_sub(r).min(last))) {
+                *a += p;
+            }
+        }
+        for (i, out) in dst.chunks_exact_mut(w).enumerate() {
+            let (add, sub) = (row((i + r + 1).min(last)), row(i.saturating_sub(r)));
+            for (((o, a), &p), &q) in out.iter_mut().zip(acc.iter_mut()).zip(add).zip(sub) {
+                *o = div(*a);
+                *a = *a + p - q;
             }
         }
     }
@@ -796,60 +816,92 @@ fn box_pass(
 /// radius `radius / factor` in each direction (about a gaussian), then
 /// upsampled bilinearly to the full size. Returns `w * h` pixels.
 pub fn blur_frame(frame: &[u32], w: usize, h: usize, radius: f32, factor: usize) -> Vec<u32> {
-    blur_frame_xy(frame, w, h, Vec2::new(radius, radius), factor)
+    let all = Rect::new(0, 0, w as i32, h as i32);
+    blur_area(frame, w, h, Vec2::new(radius, radius), factor, 1.0, all)
 }
 
-/// [`blur_frame`] with a horizontal and a vertical radius.
-pub fn blur_frame_xy(frame: &[u32], w: usize, h: usize, radius: Vec2, factor: usize) -> Vec<u32> {
+/// Linear interpolation of two `0x00RRGGBB` pixels, `t` in 1/256 (two
+/// channels per multiplication).
+#[inline(always)]
+fn lerp_rgb(a: u32, b: u32, t: u32) -> u32 {
+    let u = 256 - t;
+    let rb = (((a & 0x00FF_00FF) * u + (b & 0x00FF_00FF) * t) >> 8) & 0x00FF_00FF;
+    let g = (((a & 0x0000_FF00) * u + (b & 0x0000_FF00) * t) >> 8) & 0x0000_FF00;
+    rb | g
+}
+
+/// [`blur_frame`] with a horizontal and a vertical radius, the colors
+/// multiplied by `gain` (clamped), and only the pixels of `out` (inside
+/// the `w` x `h` frame) returned: `out.w * out.h` pixels.
+pub fn blur_area(
+    frame: &[u32],
+    w: usize,
+    h: usize,
+    radius: Vec2,
+    factor: usize,
+    gain: f32,
+    out: Rect,
+) -> Vec<u32> {
     let factor = factor.max(1);
     let (bw, bh) = ((w / factor).max(1), (h / factor).max(1));
-    // downsample (box average)
-    let mut a = vec![[0u16; 3]; bw * bh];
+    // downsample (box average, two channels per addition)
+    let mut a = vec![0u64; bw * bh];
     for by in 0..bh {
+        let rows = by * factor..((by + 1) * factor).min(h);
         for bx in 0..bw {
-            let mut acc = [0u32; 3];
-            let mut n = 0;
-            for y in by * factor..((by + 1) * factor).min(h) {
-                for x in bx * factor..((bx + 1) * factor).min(w) {
-                    let p = frame[y * w + x];
-                    acc[0] += (p >> 16) & 0xFF;
-                    acc[1] += (p >> 8) & 0xFF;
-                    acc[2] += p & 0xFF;
-                    n += 1;
+            let cols = bx * factor..((bx + 1) * factor).min(w);
+            let (mut rb, mut g, mut n) = (0u32, 0u32, 0u32);
+            for y in rows.clone() {
+                for &p in &frame[y * w + cols.start..y * w + cols.end] {
+                    rb += p & 0x00FF_00FF;
+                    g += p & 0x0000_FF00;
                 }
+                n += cols.len() as u32;
             }
-            a[by * bw + bx] = acc.map(|c| (c / n.max(1)) as u16);
+            let n = n.max(1);
+            a[by * bw + bx] = lanes((rb >> 16) / n, (g >> 8) / n, (rb & 0xFFFF) / n);
         }
     }
     let r = |radius: f32| ((radius / factor as f32).round() as usize).max(1);
     let (rx, ry) = (r(radius.x), r(radius.y));
-    let mut b = vec![[0u16; 3]; bw * bh];
+    let mut b = vec![0u64; bw * bh];
     for _ in 0..3 {
         box_pass(&a, &mut b, bw, bh, rx, true);
         box_pass(&b, &mut a, bw, bh, ry, false);
     }
-    // bilinear upsample (texel centers)
-    let mut out = Vec::with_capacity(w * h);
-    for y in 0..h {
-        let fy = ((y as f32 + 0.5) / factor as f32 - 0.5).clamp(0.0, (bh - 1) as f32);
-        let y0 = fy as usize;
-        let y1 = (y0 + 1).min(bh - 1);
-        let ty = ((fy - y0 as f32) * 256.0) as u32;
-        for x in 0..w {
-            let fx = ((x as f32 + 0.5) / factor as f32 - 0.5).clamp(0.0, (bw - 1) as f32);
-            let x0 = fx as usize;
-            let x1 = (x0 + 1).min(bw - 1);
-            let tx = ((fx - x0 as f32) * 256.0) as u32;
-            let mix = |c: usize| {
-                let p = |yy: usize, xx: usize| u32::from(a[yy * bw + xx][c]);
-                let top = p(y0, x0) * (256 - tx) + p(y0, x1) * tx;
-                let bot = p(y1, x0) * (256 - tx) + p(y1, x1) * tx;
-                (top * (256 - ty) + bot * ty) >> 16
-            };
-            out.push(0xFF00_0000 | mix(0) << 16 | mix(1) << 8 | mix(2));
+    drop(b);
+    // packed `0x00RRGGBB`, the gain applied
+    let g256 = (gain * 256.0 + 0.5) as u32;
+    let c = |p: u64, shift: u32| (((p >> shift & LANE) as u32 * g256) >> 8).min(255);
+    let packed: Vec<u32> = a
+        .iter()
+        .map(|&p| c(p, 42) << 16 | c(p, 21) << 8 | c(p, 0))
+        .collect();
+    drop(a);
+    // bilinear upsample (texel centers) of the pixels of `out`
+    let at = |x: usize, n: usize| {
+        let f = ((x as f32 + 0.5) / factor as f32 - 0.5).clamp(0.0, (n - 1) as f32);
+        let i = f as usize;
+        (i, (i + 1).min(n - 1), ((f - i as f32) * 256.0) as u32)
+    };
+    let (ox, oy) = (out.x.max(0) as usize, out.y.max(0) as usize);
+    let (ow, oh) = (out.w.max(0) as usize, out.h.max(0) as usize);
+    let columns: Vec<(usize, usize, u32)> = (ox..ox + ow).map(|x| at(x, bw)).collect();
+    let mut row = vec![0u32; bw];
+    let mut pixels = Vec::with_capacity(ow * oh);
+    for y in oy..oy + oh {
+        let (y0, y1, ty) = at(y, bh);
+        let (top, bottom) = (&packed[y0 * bw..][..bw], &packed[y1 * bw..][..bw]);
+        for ((r, &t), &b) in row.iter_mut().zip(top).zip(bottom) {
+            *r = lerp_rgb(t, b, ty);
         }
+        pixels.extend(
+            columns
+                .iter()
+                .map(|&(x0, x1, tx)| 0xFF00_0000 | lerp_rgb(row[x0], row[x1], tx)),
+        );
     }
-    out
+    pixels
 }
 
 // Menu background --------------------------------------------------------
@@ -918,50 +970,54 @@ impl FrozenScreenEffect {
 
     /// Processes a captured frame (`w` x `h`, `0xFFRRGGBB`).
     pub fn process(&self, frame: &[u32], w: usize, h: usize) -> Vec<u32> {
-        self.process_area(frame, Rect::new(0, 0, w as i32, h as i32), (w, h))
+        let all = Rect::new(0, 0, w as i32, h as i32);
+        self.process_area(frame, all, (w, h), all)
     }
 
     /// Processes the pixels of `area` of a `screen`-sized frame (`frame`
-    /// holds `area.w * area.h` pixels): the whole frame for a
-    /// `fadeShader`, the area under a menu frame for a `menuShader`. The
-    /// radii follow the screen's height (`blur`, kawase) or, for the disc,
-    /// the area's share of the screen (the shader's `resolution` is the
+    /// holds `area.w * area.h` pixels) and returns those of `out` (screen
+    /// coordinates, inside `area`): the whole frame for a `fadeShader`, the
+    /// area under a menu frame and its inside for a `menuShader`. The radii
+    /// follow the screen's height (`blur`, kawase) or, for the disc, the
+    /// area's share of the screen (the shader's `resolution` is the
     /// screen's).
-    pub fn process_area(&self, frame: &[u32], area: Rect, screen: (usize, usize)) -> Vec<u32> {
+    pub fn process_area(
+        &self,
+        frame: &[u32],
+        area: Rect,
+        screen: (usize, usize),
+        out: Rect,
+    ) -> Vec<u32> {
         let (w, h) = (area.w.max(0) as usize, area.h.max(0) as usize);
+        let local = Rect::new(out.x - area.x, out.y - area.y, out.w, out.h);
         // 1/4 of the pixels at 360 lines, 1/16 at 720
         let factor = if screen.1 > 400 { 4 } else { 2 };
         match *self {
             Self::Blur { radius } => {
-                let scale = screen.1 as f32 / 720.0;
-                blur_frame(frame, w, h, radius * scale, factor)
+                let r = radius * screen.1 as f32 / 720.0;
+                blur_area(frame, w, h, Vec2::new(r, r), factor, 1.0, local)
             }
             Self::Disc { size, gain } => {
                 let radius = Vec2::new(
                     DISC_SIGMA * size * w as f32 / screen.0.max(1) as f32,
                     DISC_SIGMA * size * h as f32 / screen.1.max(1) as f32,
                 );
-                let mut out = blur_frame_xy(frame, w, h, radius, factor);
-                let g = (gain * 256.0 + 0.5) as u32;
-                if g != 256 {
-                    for p in &mut out {
-                        let c = |shift: u32| ((((*p >> shift) & 0xFF) * g) >> 8).min(255) << shift;
-                        *p = 0xFF00_0000 | c(16) | c(8) | c(0);
-                    }
-                }
-                out
+                blur_area(frame, w, h, radius, factor, gain, local)
             }
             Self::Pointwise(effect) => {
-                let mut out = frame[..w * h].to_vec();
                 let region = ScreenEffectRegion {
-                    rect: area,
+                    rect: out,
                     effect,
                     screen_height: screen.1 as i32,
                 };
-                for (y, row) in out.chunks_exact_mut(w.max(1)).enumerate() {
-                    region.apply(row, area.x, area.y + y as i32);
+                let mut pixels = Vec::with_capacity(out.w.max(0) as usize * out.h.max(0) as usize);
+                for y in 0..out.h.max(0) {
+                    let start = pixels.len();
+                    let row = ((local.y + y) as usize) * w + local.x as usize;
+                    pixels.extend_from_slice(&frame[row..row + out.w as usize]);
+                    region.apply(&mut pixels[start..], out.x, out.y + y);
                 }
-                out
+                pixels
             }
         }
     }
@@ -1124,20 +1180,14 @@ impl MenuShaderLayer {
             let Some(under) = super::rasterize_recorded(source) else {
                 return;
             };
-            let processed =
-                self.effect
-                    .process_area(&under, source, (sw.max(0) as usize, sh.max(0) as usize));
-            drop(under);
             let shown = self.shown;
-            let mut crop = Vec::with_capacity(shown.w as usize * shown.h as usize);
-            for y in shown.y..shown.y + shown.h {
-                let start = ((y - source.y) * source.w + shown.x - source.x) as usize;
-                crop.extend_from_slice(&processed[start..start + shown.w as usize]);
-            }
+            let screen = (sw.max(0) as usize, sh.max(0) as usize);
+            let processed = self.effect.process_area(&under, source, screen, shown);
+            drop(under);
             self.texture = Some(super::Texture::from_argb(
                 shown.w as u32,
                 shown.h as u32,
-                crop,
+                processed,
                 false,
                 false,
             ));
@@ -1398,6 +1448,42 @@ mod tests {
     }
 
     #[test]
+    fn box_passes_average_their_window_with_repeated_edges() {
+        let (w, h, r) = (7usize, 5usize, 2usize);
+        let mut seed = 12345u32;
+        let src: Vec<u64> = (0..w * h)
+            .map(|_| {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                lanes(seed >> 24, (seed >> 16) & 0xFF, (seed >> 8) & 0xFF)
+            })
+            .collect();
+        let lane = |p: u64, shift: u32| (p >> shift) & LANE;
+        for horizontal in [true, false] {
+            let mut dst = vec![0u64; w * h];
+            box_pass(&src, &mut dst, w, h, r, horizontal);
+            for y in 0..h {
+                for x in 0..w {
+                    for shift in [42, 21, 0] {
+                        let sum: u64 = (-(r as isize)..=r as isize)
+                            .map(|d| {
+                                let (sx, sy) = if horizontal {
+                                    ((x as isize + d).clamp(0, w as isize - 1) as usize, y)
+                                } else {
+                                    (x, (y as isize + d).clamp(0, h as isize - 1) as usize)
+                                };
+                                lane(src[sy * w + sx], shift)
+                            })
+                            .sum();
+                        let got = lane(dst[y * w + x], shift);
+                        let want = sum / (2 * r as u64 + 1);
+                        assert!(got == want || got == want + 1, "{x} {y} {got} {want}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn carbon_gaussian_blur_is_a_brightened_disc() {
         let disc = FrozenScreenEffect::from_shader("/themes/carbon/subsets/gaussianblur.glsl", &[]);
         assert_eq!(
@@ -1413,12 +1499,17 @@ mod tests {
         let disc = disc.unwrap();
         // flat areas stay flat, brightened by 65 / 49 (clamped)
         let (w, h) = (40, 30);
+        let all = Rect::new(0, 0, w as i32, h as i32);
         let flat = vec![0xFF60_6060u32; w * h];
-        let out = disc.process_area(&flat, Rect::new(0, 0, w as i32, h as i32), (80, 60));
+        let out = disc.process_area(&flat, all, (80, 60), all);
         assert!(out.iter().all(|&p| p == 0xFF7F_7F7F), "{:08X}", out[0]);
         let white = vec![0xFFFF_FFFFu32; w * h];
-        let out = disc.process_area(&white, Rect::new(0, 0, w as i32, h as i32), (80, 60));
+        let out = disc.process_area(&white, all, (80, 60), all);
         assert!(out.iter().all(|&p| p == 0xFFFF_FFFF));
+        // only the pixels asked for (screen coordinates)
+        let area = Rect::new(100, 50, w as i32, h as i32);
+        let part = disc.process_area(&flat, area, (80, 60), Rect::new(110, 55, 5, 4));
+        assert_eq!(part, vec![0xFF7F_7F7F; 20]);
         // an edge is softened over about the disc's deviation: 32 pixels
         // of a screen-sized texture, 16 for an area half the screen wide
         let (w, h) = (160usize, 8usize);
@@ -1432,8 +1523,9 @@ mod tests {
             })
             .collect();
         let gray = |out: &[u32], x: usize| out[4 * w + x] & 0xFF;
-        let full = disc.process_area(&edge, Rect::new(0, 0, w as i32, h as i32), (w, 720));
-        let half = disc.process_area(&edge, Rect::new(0, 0, w as i32, h as i32), (2 * w, 720));
+        let all = Rect::new(0, 0, w as i32, h as i32);
+        let full = disc.process_area(&edge, all, (w, 720), all);
+        let half = disc.process_area(&edge, all, (2 * w, 720), all);
         // 8 pixels left of the edge: lighter with the larger radius
         assert!(gray(&full, w / 2 - 8) > gray(&half, w / 2 - 8));
         assert_eq!(gray(&half, 4), 0);

@@ -2157,7 +2157,7 @@ mod tests {
     /// 640x360, and over the game list scene at 1280x720 (`cargo test
     /// --release bench_menu_shader -- --ignored --nocapture`; under
     /// callgrind with `--toggle-collect='*MenuShaderLayer*render*'` for
-    /// instruction counts).
+    /// instruction counts, `MENU_SHADER_BENCH=<text>` selecting the cases).
     #[test]
     #[ignore]
     fn bench_menu_shader() {
@@ -2212,6 +2212,11 @@ mod tests {
                     vec![("blur".to_owned(), "4".to_owned())],
                 ),
             ] {
+                // `MENU_SHADER_BENCH=<text>`: only the cases naming it
+                let case = format!("{name}, {shader}");
+                if std::env::var("MENU_SHADER_BENCH").is_ok_and(|f| !case.contains(&f)) {
+                    continue;
+                }
                 let mut layer = MenuShaderLayer::from_shader(shader, &params).unwrap();
                 let start = std::time::Instant::now();
                 layer.render(pos, size, Vec2::new(16.0, 16.0), 255);
