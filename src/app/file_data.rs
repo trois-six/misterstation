@@ -1816,8 +1816,10 @@ fn run_command(command: &str) -> String {
                 .collect()
         },
     );
-    let log_dir =
-        (log::max_level() != log::LevelFilter::Off).then(|| crate::core::paths::get().log.clone());
+    // a missing log folder would stop the redirection, and the game with it
+    let log_dir = (log::max_level() != log::LevelFilter::Off)
+        .then(|| crate::core::paths::get().log.clone())
+        .filter(|dir| file_system_util::is_directory(dir));
     crate::core::installation::batocera_launch_command(command, &env, log_dir.as_deref())
 }
 
