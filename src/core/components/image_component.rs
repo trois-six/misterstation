@@ -11,6 +11,7 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Instant;
 
+use super::image_playlist::{M3uPlaylist, M3uState, Playlist};
 use super::theme_ext::{self, PropValue, ThemeExt, Themed};
 use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
@@ -19,7 +20,8 @@ use crate::core::help_prompt::HelpPrompt;
 use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer::effects::ImageEffects;
 use crate::core::renderer::{self, Vertex};
-use crate::core::resources::texture_resource::{BakedTexture, TextureResource};
+use crate::core::resources::animated_image::{self, AnimatedImage};
+use crate::core::resources::texture_resource::{self, BakedTexture, TextureResource};
 use crate::core::settings;
 use crate::core::theme_data::{self, ThemeData, ThemeElement, theme_flags};
 
@@ -129,6 +131,13 @@ struct ImageBatocera {
     /// The baked variant drawn instead of the texture, and what it was
     /// baked for (texture, size).
     baked: Option<(Rc<BakedTexture>, usize, Vec2)>,
+    /// `mPlaylist`: the animation or `.m3u` list the image shows.
+    playlist: Option<Playlist>,
+    /// `shared` false: the share id of the image's textures (0: shared
+    /// with every image).
+    share: u64,
+    /// `mShowing` (for the playlists' `onShow`).
+    showing: bool,
 }
 
 impl Default for ImageBatocera {
@@ -145,6 +154,9 @@ impl Default for ImageBatocera {
             allow_fading: true,
             linear: false,
             baked: None,
+            playlist: None,
+            share: 0,
+            showing: false,
         }
     }
 }
@@ -455,8 +467,28 @@ impl ImageComponent {
     /// tile if tile is true (retrieves texture as tiling, creates vertices
     /// accordingly).
     pub fn set_image(&mut self, path: &str, tile: bool) {
+        if self.bato.is_some() && self.set_playlist_image(path) {
+            return;
+        }
+        self.set_image_plain(path, tile);
+    }
+
+    /// `setImage` of a file shown as is (not a playlist).
+    fn set_image_plain(&mut self, path: &str, tile: bool) {
+        // Batocera bug fixed: a playlist kept running after the image was
+        // given another path (a bound path changing from a `.m3u` or `.gif`
+        // to a picture), showing its images over the new one
+        if let Some(b) = &mut self.bato {
+            b.playlist = None;
+        }
+        self.set_file_image(path, tile);
+    }
+
+    /// The body of ES's `setImage(path, tile)`.
+    fn set_file_image(&mut self, path: &str, tile: bool) {
         self.async_pending = false;
         let bound = self.draw_bound(tile, None);
+        let share = self.share();
 
         // Skip fileExists() — it calls stat64 which blocks on NAS paths.
         // TextureData::load() handles missing files gracefully (returns empty texture).
@@ -464,7 +496,7 @@ impl ImageComponent {
             if self.default_path.is_empty() {
                 self.texture = None;
             } else {
-                self.texture = Some(TextureResource::get_bounded(
+                self.texture = Some(TextureResource::get_shared(
                     &self.default_path,
                     tile,
                     self.force_load,
@@ -472,10 +504,11 @@ impl ImageComponent {
                     true,
                     bound,
                     false,
+                    share,
                 ));
             }
         } else {
-            self.texture = Some(TextureResource::get_bounded(
+            self.texture = Some(TextureResource::get_shared(
                 path,
                 tile,
                 self.force_load,
@@ -483,6 +516,7 @@ impl ImageComponent {
                 true,
                 bound,
                 false,
+                share,
             ));
         }
         // OptimizeVRAM: the bound creates the texture; an existing one is
@@ -496,6 +530,9 @@ impl ImageComponent {
     /// `setImage(const char* image, size_t length, bool tile)`: loads an
     /// image from memory.
     pub fn set_image_data(&mut self, image: &[u8], tile: bool) {
+        if let Some(b) = &mut self.bato {
+            b.playlist = None;
+        }
         self.texture = None;
         self.vram_bound = Vec2::new(f32::INFINITY, f32::INFINITY);
 
@@ -509,6 +546,14 @@ impl ImageComponent {
     /// `setImage(const std::shared_ptr<TextureResource>&)`: use an already
     /// existing texture.
     pub fn set_image_texture(&mut self, texture: Option<Rc<TextureResource>>) {
+        if let Some(b) = &mut self.bato {
+            b.playlist = None;
+        }
+        self.show_texture(texture);
+    }
+
+    /// The body of `setImage(texture)`.
+    fn show_texture(&mut self, texture: Option<Rc<TextureResource>>) {
         self.texture = texture;
         // OptimizeVRAM: not told yet (resize() tells it once the texture
         // has a size, else the first render tells the drawn size)
@@ -520,14 +565,20 @@ impl ImageComponent {
     /// `setImageAsync`: loads the image asynchronously in a background
     /// thread. The image will fade in when ready.
     pub fn set_image_async(&mut self, path: &str, tile: bool) {
-        if !settings::get_bool("AsyncFileIO") {
+        // batocera: playlists load synchronously (Batocera: "Disable async
+        // for animated gifs")
+        if !settings::get_bool("AsyncFileIO") || (self.bato.is_some() && is_playlist_path(path)) {
             self.set_image(path, tile);
             return;
+        }
+        if let Some(b) = &mut self.bato {
+            b.playlist = None;
         }
 
         self.async_pending = false;
         self.texture_path = path.to_owned();
         let bound = self.draw_bound(tile, None);
+        let share = self.share();
 
         // Skip the fileExists() check used by setImage() — it calls stat64 which blocks
         // on NAS. Instead, just hand the path to TextureResource and let the background
@@ -536,7 +587,7 @@ impl ImageComponent {
             if self.default_path.is_empty() {
                 self.texture = None;
             } else {
-                self.texture = Some(TextureResource::get_bounded(
+                self.texture = Some(TextureResource::get_shared(
                     &self.default_path,
                     tile,
                     self.force_load,
@@ -544,10 +595,11 @@ impl ImageComponent {
                     false,
                     bound,
                     false,
+                    share,
                 ));
             }
         } else {
-            self.texture = Some(TextureResource::get_bounded(
+            self.texture = Some(TextureResource::get_shared(
                 path,
                 tile,
                 self.force_load,
@@ -555,6 +607,7 @@ impl ImageComponent {
                 false,
                 bound,
                 false,
+                share,
             ));
         }
         // OptimizeVRAM: the bound creates the texture; an existing one is
@@ -906,6 +959,10 @@ impl GuiComponent for ImageComponent {
             }
         }
 
+        if self.bato.as_ref().is_some_and(|b| b.playlist.is_some()) {
+            self.update_playlist(delta_time);
+        }
+
         if self.async_pending {
             if let Some(texture) = &self.texture {
                 if texture.update_texture_size() {
@@ -965,6 +1022,9 @@ impl GuiComponent for ImageComponent {
                     // The bind() function returns false if the texture is not currently loaded. A blank
                     // texture is bound in this case but we want to handle a fade so it doesn't just 'jump' in
                     // when it finally loads
+                    if self.bato.is_some() {
+                        self.playlist_drawn();
+                    }
                     let loaded = texture.bind();
                     self.fade_in(loaded);
                     renderer::draw_triangle_strips(&self.vertices);
@@ -1018,6 +1078,11 @@ impl GuiComponent for ImageComponent {
         };
 
         let scale = self.base.parent_size_or_screen();
+        if theme.is_batocera() {
+            // before the path: playlists and `shared` apply to it
+            self.enable_batocera();
+            self.apply_shared_texture(elem, Some(element));
+        }
         self.apply_es_element(theme, elem, properties, scale);
         if theme.is_batocera() {
             self.apply_batocera_element(elem, properties, scale);
@@ -1026,6 +1091,9 @@ impl GuiComponent for ImageComponent {
     }
 
     fn on_show(&mut self) {
+        if self.bato.is_some() {
+            self.playlist_on_show();
+        }
         for c in &self.base.children {
             c.borrow_mut().on_show();
         }
@@ -1035,6 +1103,9 @@ impl GuiComponent for ImageComponent {
     }
 
     fn on_hide(&mut self) {
+        if let Some(b) = &mut self.bato {
+            b.showing = false;
+        }
         for c in &self.base.children {
             c.borrow_mut().on_hide();
         }
@@ -1198,6 +1269,7 @@ impl ImageComponent {
         if let Some(texture) = self.texture.clone() {
             if self.base.opacity > 0 && !self.async_pending && texture.is_initialized() {
                 self.check_vram_bound(&trans);
+                self.playlist_drawn();
                 let loaded = texture.bind();
                 if !loaded {
                     self.fade_in(false);
@@ -1367,6 +1439,178 @@ impl ImageComponent {
     pub fn has_batocera_properties(&self) -> bool {
         self.bato.is_some()
     }
+
+    /// Gives the image Batocera's behavior without a theme element (a
+    /// component of a batocera theme built by its owner, such as a grid
+    /// tile's image): animated and `.m3u` paths become playlists.
+    pub fn enable_batocera(&mut self) {
+        self.bato.get_or_insert_with(Default::default);
+    }
+
+    /// The share id of the textures the image creates (`shared`).
+    fn share(&self) -> u64 {
+        self.bato.as_ref().map_or(0, |b| b.share)
+    }
+
+    /// `shared` (default true): false gives the image textures of its own,
+    /// shared only with the images of the same element (`name`; the
+    /// element itself for themed children and templates).
+    fn apply_shared_texture(&mut self, elem: &ThemeElement, name: Option<&str>) {
+        if !elem.has("shared") {
+            return;
+        }
+        let share = if elem.get_bool("shared") {
+            0
+        } else {
+            match name {
+                Some(name) => texture_resource::share_id(name),
+                None => (elem as *const ThemeElement as u64) | (1 << 63),
+            }
+        };
+        self.bato.get_or_insert_with(Default::default).share = share;
+    }
+
+    /// Batocera's `setImage` playlists: a `.gif` / `.apng` of several
+    /// frames is animated, a `.m3u` shows its images in turn. Returns false
+    /// for any other path (an ordinary image).
+    fn set_playlist_image(&mut self, path: &str) -> bool {
+        if animated_image::is_animated_extension(path) {
+            if self
+                .bato
+                .as_ref()
+                .and_then(|b| b.playlist.as_ref())
+                .is_some_and(|p| matches!(p, Playlist::Animated(..)) && p.path() == path)
+            {
+                return true;
+            }
+            let Some(anim) = AnimatedImage::open(path) else {
+                return false;
+            };
+            // Batocera quirk kept: setAllowFading(false) stays after the
+            // animation
+            self.set_allow_fading(false);
+            let texture = anim.texture().clone();
+            if let Some(b) = &mut self.bato {
+                b.playlist = Some(Playlist::Animated(path.to_owned(), Box::new(anim)));
+            }
+            self.async_pending = false;
+            // the frames are not reduced (OptimizeVRAM): kept whole
+            self.show_texture(Some(texture));
+            self.pending_bound = None;
+            self.vram_bound = Vec2::new(f32::INFINITY, f32::INFINITY);
+            return true;
+        }
+        if !is_m3u(path) {
+            return false;
+        }
+        self.set_allow_fading(false);
+        let mut list = M3uPlaylist::parse(path);
+        let item = list.next_item();
+        if let Some(b) = &mut self.bato {
+            b.playlist = Some(Playlist::M3u(
+                path.to_owned(),
+                Box::new(M3uState::new(list)),
+            ));
+        }
+        self.show_playlist_item(&item);
+        true
+    }
+
+    /// Shows a `.m3u` item (the default image for none), from the
+    /// playlist's cache when it was shown before.
+    fn show_playlist_item(&mut self, item: &str) {
+        let cached = match self.bato.as_ref().and_then(|b| b.playlist.as_ref()) {
+            Some(Playlist::M3u(_, state)) if !item.is_empty() => state.cached(item),
+            _ => None,
+        };
+        if let Some(texture) = cached {
+            self.show_texture(Some(texture));
+            return;
+        }
+        self.set_file_image(item, false);
+        if item.is_empty() {
+            return;
+        }
+        if let (Some(texture), Some(Playlist::M3u(_, state))) = (
+            self.texture.clone(),
+            self.bato.as_mut().and_then(|b| b.playlist.as_mut()),
+        ) {
+            state.cache(item, texture);
+        }
+    }
+
+    /// The playlist's `update`: the next frame or image when it is due.
+    fn update_playlist(&mut self, delta_time: i32) {
+        let next = match self.bato.as_mut().and_then(|b| b.playlist.as_mut()) {
+            Some(Playlist::Animated(_, anim)) => {
+                // the texture was updated in place: only baked effects
+                // are computed again
+                if anim.update(delta_time) {
+                    if let Some(b) = &mut self.bato {
+                        b.baked = None;
+                    }
+                }
+                return;
+            }
+            Some(Playlist::M3u(_, state)) => state.update(delta_time),
+            None => return,
+        };
+        if let Some(item) = next {
+            self.show_playlist_item(&item);
+        }
+    }
+
+    /// The image is drawn: its playlist runs.
+    fn playlist_drawn(&mut self) {
+        match self.bato.as_mut().and_then(|b| b.playlist.as_mut()) {
+            Some(Playlist::Animated(_, anim)) => anim.on_draw(),
+            Some(Playlist::M3u(_, state)) => state.on_draw(),
+            None => {}
+        }
+    }
+
+    /// The playlist's part of `onShow`: the time restarts and a
+    /// `#RESETONSHOW` list shows its next image.
+    fn playlist_on_show(&mut self) {
+        let has_texture = self.texture.is_some();
+        let Some(b) = self.bato.as_mut() else {
+            return;
+        };
+        let was_showing = std::mem::replace(&mut b.showing, true);
+        let next = match b.playlist.as_mut() {
+            Some(Playlist::Animated(_, anim)) => {
+                anim.reset_timer();
+                None
+            }
+            Some(Playlist::M3u(_, state)) => {
+                state.reset_timer();
+                (!was_showing && state.list.rotate_on_show() && has_texture)
+                    .then(|| state.list.next_item())
+                    .filter(|item| !item.is_empty())
+            }
+            None => None,
+        };
+        if let Some(item) = next {
+            self.show_playlist_item(&item);
+        }
+    }
+
+    /// The playlist shown, if any.
+    pub fn playlist(&self) -> Option<&Playlist> {
+        self.bato.as_ref().and_then(|b| b.playlist.as_ref())
+    }
+}
+
+/// A path Batocera turns into a playlist (`.gif`, `.apng`, `.m3u`).
+fn is_playlist_path(path: &str) -> bool {
+    animated_image::is_animated_extension(path) || is_m3u(path)
+}
+
+/// A `.m3u` path (any case).
+fn is_m3u(path: &str) -> bool {
+    path.len() > 4
+        && path.is_char_boundary(path.len() - 4)
+        && path[path.len() - 4..].eq_ignore_ascii_case(".m3u")
 }
 
 impl Themed for ImageComponent {
@@ -1482,6 +1726,10 @@ impl Themed for ImageComponent {
         properties: u32,
         scale: Vec2,
     ) {
+        if theme.is_batocera() {
+            self.enable_batocera();
+            self.apply_shared_texture(elem, None);
+        }
         self.apply_es_element(theme, elem, properties, scale);
         if theme.is_batocera() {
             self.apply_batocera_element(elem, properties, scale);
@@ -1499,6 +1747,10 @@ impl ImageComponent {
         properties: u32,
         scale: Vec2,
     ) {
+        if theme.is_batocera() {
+            self.enable_batocera();
+            self.apply_shared_texture(elem, None);
+        }
         self.apply_es_element(theme, elem, properties, scale);
         if theme.is_batocera() {
             self.apply_batocera_element(elem, properties, scale);
@@ -2140,5 +2392,143 @@ mod tests {
         // still the same uploaded texture: not reloaded
         assert!(Rc::ptr_eq(&data.texture().unwrap(), &uploaded));
         assert_eq!(tex.reduction(), 2);
+    }
+
+    /// A 4x2 GIF of two frames (red, then blue on the right half), 50 and
+    /// 100 ms.
+    fn two_frame_gif(dir: &std::path::Path, name: &str) -> String {
+        use crate::core::resources::animated_image::tests::gif_bytes;
+        let bytes = gif_bytes(
+            4,
+            2,
+            &[
+                ((0, 0, 4, 2), [255, 0, 0, 255], 5, gif::DisposalMethod::Keep),
+                (
+                    (2, 0, 2, 2),
+                    [0, 0, 255, 255],
+                    10,
+                    gif::DisposalMethod::Keep,
+                ),
+            ],
+        );
+        let path = dir.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path.to_string_lossy().into_owned()
+    }
+
+    fn version(img: &ImageComponent) -> u32 {
+        img.get_texture()
+            .and_then(|t| t.texture_data())
+            .and_then(|d| d.texture())
+            .map_or(0, |t| t.version())
+    }
+
+    #[test]
+    fn batocera_gifs_animate_while_drawn() {
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        let gif = two_frame_gif(dir.path(), "a.gif");
+        let mut img = ImageComponent::new();
+        img.enable_batocera();
+        img.set_resize(40.0, 20.0);
+        img.set_image(&gif, false);
+        assert!(matches!(img.playlist(), Some(Playlist::Animated(..))));
+        assert_eq!(img.get_texture_size(), Vec2i::new(4, 2));
+        assert_eq!(img.get_size(), Vec2::new(40.0, 20.0));
+        let texture = img.get_texture().unwrap();
+        // not drawn: nothing advances
+        img.update(1000);
+        img.render(&Transform::IDENTITY);
+        let v0 = version(&img);
+        img.update(49);
+        assert_eq!(version(&img), v0);
+        img.render(&Transform::IDENTITY);
+        img.update(1);
+        // the frame changed in place
+        assert_ne!(version(&img), v0);
+        assert!(Rc::ptr_eq(&img.get_texture().unwrap(), &texture));
+        // setting the same file keeps the animation
+        img.set_image(&gif, false);
+        assert!(Rc::ptr_eq(&img.get_texture().unwrap(), &texture));
+        // another path ends it (Batocera bug fixed)
+        img.set_image(&detailed_png(dir.path(), "b.png", 8, 8), false);
+        assert!(img.playlist().is_none());
+    }
+
+    #[test]
+    fn retropie_images_show_the_first_frame() {
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        let gif = two_frame_gif(dir.path(), "a.gif");
+        let theme = test_util::theme(&format!(
+            r#"<view name="detailed"><image name="logo"><path>{gif}</path></image></view>"#
+        ));
+        let mut img = ImageComponent::new();
+        img.apply_theme(&theme, "detailed", "logo", theme_flags::ALL);
+        assert!(!img.has_batocera_properties());
+        assert!(img.playlist().is_none());
+        assert_eq!(img.get_texture_size(), Vec2i::new(4, 2));
+
+        let theme = test_util::theme_batocera(&format!(
+            r#"<view name="detailed"><image name="logo"><path>{gif}</path></image></view>"#
+        ));
+        let mut img = ImageComponent::new();
+        img.apply_theme(&theme, "detailed", "logo", theme_flags::ALL);
+        assert!(matches!(img.playlist(), Some(Playlist::Animated(..))));
+        // no fade for animations (Batocera's setAllowFading(false))
+        assert_eq!(img.get_property("autoFade"), Some(PropValue::Bool(false)));
+    }
+
+    #[test]
+    fn m3u_playlists_cycle_their_images() {
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        detailed_png(dir.path(), "a.png", 8, 8);
+        detailed_png(dir.path(), "b.png", 16, 8);
+        let m3u = dir.path().join("l.m3u");
+        std::fs::write(&m3u, "#EXT-X-TARGETDURATION:200\na.png\nb.png\n").unwrap();
+        let mut img = ImageComponent::new();
+        img.enable_batocera();
+        img.set_image(&m3u.to_string_lossy(), false);
+        assert!(matches!(img.playlist(), Some(Playlist::M3u(..))));
+        assert_eq!(img.get_texture_size(), Vec2i::new(8, 8));
+        let first = img.get_texture().unwrap();
+        img.render(&Transform::IDENTITY);
+        img.update(200);
+        assert_eq!(img.get_texture_size(), Vec2i::new(16, 8));
+        img.render(&Transform::IDENTITY);
+        img.update(200);
+        // the first image's texture comes from the playlist's cache
+        assert!(Rc::ptr_eq(&img.get_texture().unwrap(), &first));
+    }
+
+    #[test]
+    fn unshared_images_get_textures_of_their_own() {
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        let png = detailed_png(dir.path(), "a.png", 8, 8);
+        let theme = test_util::theme_batocera(&format!(
+            r#"<view name="detailed">
+                 <image name="shared"><path>{png}</path></image>
+                 <image name="own"><path>{png}</path><shared>false</shared></image>
+               </view>"#
+        ));
+        let themed = |name: &str| {
+            let mut img = ImageComponent::new();
+            img.apply_theme(&theme, "detailed", name, theme_flags::ALL);
+            img.get_texture().unwrap()
+        };
+        let mut plain = ImageComponent::new();
+        plain.set_image(&png, false);
+        let plain = plain.get_texture().unwrap();
+        assert!(Rc::ptr_eq(&themed("shared"), &plain));
+        let own = themed("own");
+        assert!(!Rc::ptr_eq(&own, &plain));
+        // shared by the images of the same element
+        assert!(Rc::ptr_eq(&themed("own"), &own));
     }
 }

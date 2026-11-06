@@ -21,6 +21,7 @@ pub mod help_component;
 pub mod i_list;
 pub mod image_component;
 pub mod image_grid_component;
+pub mod image_playlist;
 pub mod menu_component;
 pub mod menu_theme;
 pub mod multi_line_menu_entry;
