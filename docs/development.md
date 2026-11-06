@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T14:13:07Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -36,8 +36,10 @@ sudo apt install pkg-config cmake libsdl2-dev \
   libasound2-dev libgl1-mesa-dev fonts-droid-fallback xvfb
 ```
 
-Plus Rust (stable), `cargo install cargo-zigbuild` and zig
-(`pip install ziglang`, which provides `python-zig`).
+Plus Rust 1.93 or newer (the `rust-version` of `Cargo.toml`: the
+oldest release the pinned dependencies build with), `cargo install
+cargo-zigbuild` and zig (`pip install ziglang`, which provides
+`python-zig`).
 
 # 2. Feature flags
 

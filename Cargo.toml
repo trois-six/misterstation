@@ -2,7 +2,7 @@
 name = "misterstation"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.93"
 description = "EmulationStation-compatible frontend for MiSTer FPGA, software rendered for the DE10-Nano"
 license = "MIT"
 publish = false
