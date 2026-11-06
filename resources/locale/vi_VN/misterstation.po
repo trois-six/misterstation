@@ -1382,6 +1382,9 @@ msgstr "BẬT TRÌNH ĐỌC MÀN HÌNH"
 msgid "SCREEN READER DISABLED"
 msgstr "TẮT TRÌNH ĐỌC MÀN HÌNH"
 
+msgid "CHOOSE"
+msgstr "CHỌN"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Không rõ"

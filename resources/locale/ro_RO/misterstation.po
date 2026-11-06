@@ -1481,6 +1481,9 @@ msgstr "CITITOR DE ECRAN ACTIVAT"
 msgid "SCREEN READER DISABLED"
 msgstr "CITITOR DE ECRAN DEZACTIVAT"
 
+msgid "CHOOSE"
+msgstr "ALEGE"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Necunoscut"

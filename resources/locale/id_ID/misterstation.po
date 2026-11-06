@@ -1465,6 +1465,9 @@ msgstr "PEMBACA LAYAR DIAKTIFKAN"
 msgid "SCREEN READER DISABLED"
 msgstr "PEMBACA LAYAR DIMATIKAN"
 
+msgid "CHOOSE"
+msgstr "PILIH"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Tidak dikenal"

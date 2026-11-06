@@ -3014,6 +3014,9 @@ msgstr "ЭКРАННЫЙ ДИКТОР ВКЛЮЧЕН"
 msgid "SCREEN READER DISABLED"
 msgstr "ЭКРАННЫЙ ДИКТОР ВЫКЛЮЧЕН"
 
+msgid "CHOOSE"
+msgstr "ВЫБРАТЬ"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Неизвестно"

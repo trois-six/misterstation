@@ -1450,6 +1450,9 @@ msgstr "KÉPERNYŐOLVASÓ ENGEDÉLYEZVE"
 msgid "SCREEN READER DISABLED"
 msgstr "A KÉPERNYŐOLVASÓ LE VAN TILTVA"
 
+msgid "CHOOSE"
+msgstr "VÁLASZT"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Ismeretlen"

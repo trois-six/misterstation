@@ -2901,6 +2901,9 @@ msgstr ""
 msgid "SCREEN READER DISABLED"
 msgstr ""
 
+msgid "CHOOSE"
+msgstr ""
+
 msgid "unknown"
 msgstr ""
 

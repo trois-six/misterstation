@@ -3015,6 +3015,9 @@ msgstr "BILDSCHIRMLESER AKTIVIERT"
 msgid "SCREEN READER DISABLED"
 msgstr "BILDSCHIRMLESER DEAKTIVIERT"
 
+msgid "CHOOSE"
+msgstr "AUSWÄHLEN"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Unbekannt"

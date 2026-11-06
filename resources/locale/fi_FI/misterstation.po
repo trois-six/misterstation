@@ -1093,6 +1093,9 @@ msgstr "NÄYTÖNSÄÄSTÄJÄ OTETTU KÄYTTÖÖN"
 msgid "SCREEN READER DISABLED"
 msgstr "NÄYTÖNSÄÄSTÄJÄ POISTETTU KÄYTÖSTÄ"
 
+msgid "CHOOSE"
+msgstr "VALITSE"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Tuntematon"

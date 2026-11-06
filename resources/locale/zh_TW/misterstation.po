@@ -1391,6 +1391,9 @@ msgstr "螢幕閱讀器已啟用"
 msgid "SCREEN READER DISABLED"
 msgstr "螢幕閱讀器已停用"
 
+msgid "CHOOSE"
+msgstr "瀏覽"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "未知"

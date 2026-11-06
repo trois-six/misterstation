@@ -3011,6 +3011,9 @@ msgstr "SINTESI VOCALE ATTIVATA"
 msgid "SCREEN READER DISABLED"
 msgstr "SINTESI VOCALE DISATTIVATA"
 
+msgid "CHOOSE"
+msgstr "SCEGLIERE"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Sconosciuto"

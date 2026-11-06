@@ -991,6 +991,9 @@ msgstr "אפשרויות"
 msgid "favorite"
 msgstr "מועדף"
 
+msgid "CHOOSE"
+msgstr "בחירה"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "לא ידוע"

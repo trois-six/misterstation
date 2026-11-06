@@ -2998,6 +2998,9 @@ msgstr "스크린 리더 활성화"
 msgid "SCREEN READER DISABLED"
 msgstr "스크린 리더 비활성화"
 
+msgid "CHOOSE"
+msgstr "이동"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "알 수 없음"

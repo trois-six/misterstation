@@ -1482,6 +1482,9 @@ msgstr "WŁĄCZONY CZYTNIK EKRANU"
 msgid "SCREEN READER DISABLED"
 msgstr "WYŁĄCZONY CZYTNIK EKRANU"
 
+msgid "CHOOSE"
+msgstr "PRZEJDŹ"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Nieznany"

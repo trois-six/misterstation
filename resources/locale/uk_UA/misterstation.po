@@ -1065,6 +1065,9 @@ msgstr "ПАРАМЕТРИ"
 msgid "favorite"
 msgstr "Вибране"
 
+msgid "CHOOSE"
+msgstr "ВИБЕРІТЬ"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Невідомо"

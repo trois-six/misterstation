@@ -2998,6 +2998,9 @@ msgstr "屏幕阅读器已启用"
 msgid "SCREEN READER DISABLED"
 msgstr "屏幕阅读器已关闭"
 
+msgid "CHOOSE"
+msgstr "选择"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "未知"

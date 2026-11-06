@@ -3000,6 +3000,9 @@ msgstr "スクリーンリーダー有効"
 msgid "SCREEN READER DISABLED"
 msgstr "スクリーンリーダー無効"
 
+msgid "CHOOSE"
+msgstr "移動選択"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "---"

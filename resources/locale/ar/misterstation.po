@@ -1482,6 +1482,9 @@ msgstr "قارئ الشاشة مفعل"
 msgid "SCREEN READER DISABLED"
 msgstr "قارئ الشاشة معطل"
 
+msgid "CHOOSE"
+msgstr "حدد"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "غير معروف"

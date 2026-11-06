@@ -1481,6 +1481,9 @@ msgstr "PANTAILA-IRAKURGAILUA GAITUTA"
 msgid "SCREEN READER DISABLED"
 msgstr "PANTAILA-IRAKURGAILUA DESGAITUTA"
 
+msgid "CHOOSE"
+msgstr "AUKERATU"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Ezezaguna"

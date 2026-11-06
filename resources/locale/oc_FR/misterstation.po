@@ -654,6 +654,9 @@ msgstr "OPCIONS"
 msgid "favorite"
 msgstr "Favorit"
 
+msgid "CHOOSE"
+msgstr "CAUSIR"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Desconegudas"

@@ -1383,6 +1383,9 @@ msgstr "SKJERMLESER AKTIVERT"
 msgid "SCREEN READER DISABLED"
 msgstr "SKJERMLESER DEAKTIVERT"
 
+msgid "CHOOSE"
+msgstr "VELG"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Ukjent"

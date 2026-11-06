@@ -3017,6 +3017,9 @@ msgstr "LEITOR DE TELA ATIVADO"
 msgid "SCREEN READER DISABLED"
 msgstr "LEITOR DE TELA DESATIVADO"
 
+msgid "CHOOSE"
+msgstr "ESCOLHER"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Desconhecido"

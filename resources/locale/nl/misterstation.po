@@ -1466,6 +1466,9 @@ msgstr "SCHERMLEZER INGESCHAKELD"
 msgid "SCREEN READER DISABLED"
 msgstr "SCHERMLEZER UITGESCHAKELD"
 
+msgid "CHOOSE"
+msgstr "KIES"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Onbekend"

@@ -908,6 +908,9 @@ msgstr "OPSIYNAU"
 msgid "favorite"
 msgstr "Ffefryn"
 
+msgid "CHOOSE"
+msgstr "DEWIS"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Anhysbys"

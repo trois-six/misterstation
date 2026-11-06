@@ -1453,6 +1453,9 @@ msgstr "Čítačka obrazovky povolená"
 msgid "SCREEN READER DISABLED"
 msgstr "Čítačka obrazovky zakázaná"
 
+msgid "CHOOSE"
+msgstr "Vybrať"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Neznáme"

@@ -1481,6 +1481,9 @@ msgstr "LECTOR DE PANTALLA HABILITAT"
 msgid "SCREEN READER DISABLED"
 msgstr "LECTOR DE PANTALLA DESHABILITAT"
 
+msgid "CHOOSE"
+msgstr "TRIAR"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Desconegut"

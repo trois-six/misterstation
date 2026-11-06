@@ -1230,6 +1230,9 @@ msgstr ""
 "ΒΑΘΜΟΝΟΜΗΣΗ ΟΠΛΟΥ\n"
 "Πυροβοληστε σε στοχο για βαθμονομηση"
 
+msgid "CHOOSE"
+msgstr "ΕΠΙΛΟΓΗ"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Aγνωστο"

@@ -1392,6 +1392,9 @@ msgstr "POVOLENÁ ČTEČKA OBRAZOVKY"
 msgid "SCREEN READER DISABLED"
 msgstr "VYPNUTÁ ČTEČKA OBRAZOVKY"
 
+msgid "CHOOSE"
+msgstr "POHYB"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Neznámý"

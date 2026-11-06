@@ -1481,6 +1481,9 @@ msgstr "SKÄRMLÄSARE AKTIVERAD"
 msgid "SCREEN READER DISABLED"
 msgstr "SKÄRMLÄSARE FUNKTIONSHINDRAD"
 
+msgid "CHOOSE"
+msgstr "VÄLJ"
+
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Okänd"
