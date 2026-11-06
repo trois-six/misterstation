@@ -216,7 +216,7 @@ fn theme_font(spec: &Option<FontSpec>, default_size: u32) -> Option<Rc<Font>> {
     } else {
         size
     };
-    Some(Font::get(size, &path))
+    Some(Font::get_unscaled(size, &path))
 }
 
 impl MenuTheme {
@@ -429,14 +429,22 @@ pub fn full_screen_menus() -> bool {
 
 /// Whether the menus open with Batocera's animations (`animateTo`: the
 /// main menu, the game list and game options and the quick access
-/// menu): with a `batocera` menu theme. ES's menus appear at
-/// once, and RetroPie themes keep them that way (Batocera animates them
-/// with every theme). `animateTo` itself checks `TransitionStyle` and
-/// `PowerSaverMode` ([`animate_to_enabled`]).
+/// menu): see [`batocera_menu_behaviors`]. `animateTo` itself checks
+/// `TransitionStyle` and `PowerSaverMode` ([`animate_to_enabled`]).
 ///
 /// [`animate_to_enabled`]: crate::core::gui_component::animate_to_enabled
 pub fn animate_menus() -> bool {
-    menu_theme().themed
+    batocera_menu_behaviors()
+}
+
+/// Whether ES's menus take Batocera's behaviors (its opening animations
+/// and the game menu's side panel, the blinking text cursor, RESET in the
+/// text-edit popup, the wider slider on small outputs): with a `batocera`
+/// menu theme, and on a Batocera installation with every theme, as
+/// Batocera does (owner's decision). Elsewhere RetroPie themes keep ES's
+/// menus.
+pub fn batocera_menu_behaviors() -> bool {
+    menu_theme().themed || crate::core::installation::is_batocera()
 }
 
 /// `Utils::HtmlColor::applyColorOpacity`: scales the alpha of `color` by
@@ -639,6 +647,13 @@ mod tests {
 
         crate::core::theme_data::menu::set_default_theme(None);
         assert!(!menu_theme().themed);
+        // Batocera's menu behaviors: a batocera theme, or any theme on a
+        // Batocera installation
+        assert!(!batocera_menu_behaviors() && !animate_menus());
+        crate::core::installation::set_batocera_for_test(true);
+        assert!(batocera_menu_behaviors() && animate_menus());
+        assert!(!menu_theme().themed, "the menus keep ES's look");
+        crate::core::installation::set_batocera_for_test(false);
         set_menu_theme(None);
     }
 

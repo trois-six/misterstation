@@ -275,7 +275,7 @@ impl EsTextEditPopup {
                 window::remove_gui(id);
             })),
         ))];
-        if theme.themed {
+        if theme.themed || crate::core::installation::is_batocera() {
             // Batocera: RESET, an empty value
             buttons.push(gui_component::make(ButtonComponent::new(
                 tr("RESET"),
@@ -606,6 +606,11 @@ mod tests {
         assert_eq!(window::get_gui_stack_size(), 0);
 
         set_menu_theme(None);
+        // a Batocera installation: RESET with every theme
+        crate::core::installation::set_batocera_for_test(true);
+        let p = GuiTextEditPopup::new("name", "abc", callback(&log), false);
+        assert_eq!(labels(&p), ["OK", "RESET", "CANCEL"]);
+        crate::core::installation::set_batocera_for_test(false);
         set_use_keyboard(true);
     }
 

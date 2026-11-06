@@ -156,7 +156,9 @@ impl TextEditComponent {
             } else {
                 0x000000FF
             },
-            batocera_cursor: theme.themed,
+            // Batocera's blinking cursor: with a batocera theme, any theme on
+            // a Batocera installation
+            batocera_cursor: theme.themed || crate::core::installation::is_batocera(),
             blink_time: 0,
         };
         c.base.add_child(r#box);

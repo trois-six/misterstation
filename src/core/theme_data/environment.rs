@@ -69,6 +69,10 @@ pub struct ThemeEnvironment {
     /// `ScreenSettings::menuFontScale()`: the factor of the menu theme's
     /// fonts (see [`menu_font_scale`]), decided on the output.
     pub menu_font_scale: f32,
+    /// `ScreenSettings::fontScale()`: the factor of every other font, on a
+    /// Batocera installation only (`FontScale`, the rule of
+    /// [`menu_font_scale`]); 1 elsewhere, where ES's sizes are kept.
+    pub font_scale: f32,
     /// The language setting (`fr_FR`); empty is English.
     pub language: String,
     /// `ThemeRegionName` (empty is `eu`).
@@ -100,6 +104,7 @@ impl fmt::Debug for ThemeEnvironment {
             .field("output_height", &self.output_height)
             .field("small_screen", &self.small_screen)
             .field("menu_font_scale", &self.menu_font_scale)
+            .field("font_scale", &self.font_scale)
             .field("language", &self.language)
             .field("region", &self.region)
             .field("show_help_prompts", &self.show_help_prompts)
@@ -123,6 +128,7 @@ impl Default for ThemeEnvironment {
             output_height: 0,
             small_screen: false,
             menu_font_scale: 1.0,
+            font_scale: 1.0,
             language: String::new(),
             region: String::new(),
             show_help_prompts: true,
@@ -170,6 +176,16 @@ impl ThemeEnvironment {
                 output_width,
                 output_height,
             ),
+            // Batocera's `fontScale` has `menuFontScale`'s rule
+            font_scale: if crate::core::installation::is_batocera() {
+                menu_font_scale(
+                    &settings::get_string_or("FontScale", ""),
+                    output_width,
+                    output_height,
+                )
+            } else {
+                1.0
+            },
             // Batocera's `system.language` (batocera.conf on a Batocera
             // installation, else the `Language` setting)
             language: crate::core::system_conf::get("system.language"),
@@ -503,6 +519,17 @@ mod tests {
         let env = ThemeEnvironment::from_settings("mister", 640, 360, 320, 240);
         assert_eq!(env.menu_font_scale, 1.1);
         assert_eq!(ThemeEnvironment::default().menu_font_scale, 1.0);
+
+        // FontScale: on a Batocera installation only (ES's sizes elsewhere)
+        assert_eq!(env.font_scale, 1.0);
+        crate::core::installation::set_batocera_for_test(true);
+        let env = ThemeEnvironment::from_settings("rpi4", 640, 480, 640, 480);
+        assert_eq!(env.font_scale, 1.31);
+        let env = ThemeEnvironment::from_settings("rpi4", 1920, 1080, 1920, 1080);
+        assert_eq!(env.font_scale, 1.0);
+        settings::set_string("FontScale", "1.2");
+        let env = ThemeEnvironment::from_settings("rpi4", 1920, 1080, 1920, 1080);
+        assert_eq!(env.font_scale, 1.2);
     }
 
     #[test]

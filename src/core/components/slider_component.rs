@@ -22,7 +22,8 @@ const MOVE_REPEAT_DELAY: i32 = 500;
 const MOVE_REPEAT_RATE: i32 = 40;
 
 /// The slider's width, a share of the screen's: ES's 15 %; Batocera (a
-/// `batocera` menu theme) on a small output (`isSmallScreen`), 25 %.
+/// `batocera` menu theme, or any theme on a Batocera installation) on a
+/// small output (`isSmallScreen`), 25 %.
 fn slider_width_share(themed: bool) -> f32 {
     if themed && crate::core::theme_data::environment().small_screen {
         0.25
@@ -91,7 +92,8 @@ impl SliderComponent {
         }
 
         c.set_size(
-            renderer::get_screen_width() as f32 * slider_width_share(theme.themed),
+            renderer::get_screen_width() as f32
+                * slider_width_share(theme.themed || crate::core::installation::is_batocera()),
             theme.text_font().get_letter_height(),
         );
         c

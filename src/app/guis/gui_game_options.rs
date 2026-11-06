@@ -754,7 +754,7 @@ impl GuiGameOptions {
             renderer::get_screen_height() as f32,
         );
         gui.set_size(sw, sh);
-        if !menu_theme().themed {
+        if !crate::core::components::menu_theme::batocera_menu_behaviors() {
             // center the menu (ES's option menus)
             let menu_size = gui.menu.borrow().get_size();
             gui.menu.borrow_mut().set_position(

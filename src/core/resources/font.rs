@@ -1030,7 +1030,25 @@ impl Font {
     }
 
     /// `Font::get`: fonts are shared per (canonical path, size).
+    ///
+    /// On a Batocera installation the size is multiplied by Batocera's
+    /// `FontScale` (`Font::get(size, path, false)`: 1.31 below 720 output
+    /// lines, 1.5 below 320, the `FontScale` setting when set; see
+    /// `ThemeEnvironment::font_scale`), with every theme; elsewhere it is
+    /// 1 and ES's sizes are kept. The menu theme's fonts take
+    /// `MenuFontScale` instead ([`get_unscaled`](Self::get_unscaled)).
     pub fn get(size: i32, path: &str) -> Rc<Font> {
+        let scale = crate::core::theme_data::environment().font_scale;
+        let size = if scale > 0.0 && scale != 1.0 {
+            (size as f32 * scale) as i32
+        } else {
+            size
+        };
+        Self::get_unscaled(size, path)
+    }
+
+    /// [`get`](Self::get) at exactly `size`.
+    pub fn get_unscaled(size: i32, path: &str) -> Rc<Font> {
         // (remembered per path: see `canonical_font_path`)
         let canonical_path = canonical_font_path(path);
 
@@ -1414,16 +1432,26 @@ impl Font {
 
         let mut size = orig.map_or(font_size_medium() as i32, |f| f.size);
         let mut path = orig.map_or_else(|| Self::get_default_path().to_owned(), |f| f.path.clone());
+        // `orig`'s size is already scaled (Batocera's `FontScale`)
+        let mut scaled = orig.is_some();
 
         let sh = renderer::get_screen_height() as f32;
         if properties & theme_flags::FONT_SIZE != 0 && elem.has("fontSize") {
             size = (sh * elem.get_float("fontSize")) as i32;
+            scaled = false;
         }
         if properties & theme_flags::FONT_PATH != 0 && elem.has("fontPath") {
             path = elem.get_string("fontPath").to_owned();
         }
 
-        Some(Self::get(size, &path))
+        // Batocera bug fixed: Batocera scales `orig`'s size again when the
+        // element only sets `fontPath` (a font 1.31 times larger each time
+        // on a small screen)
+        Some(if scaled {
+            Self::get_unscaled(size, &path)
+        } else {
+            Self::get(size, &path)
+        })
     }
 
     /// `getMemUsage`: an approximation of VRAM used by this font's texture
@@ -1626,6 +1654,20 @@ mod tests {
         assert_eq!(Font::get_total_mem_usage(), 2 * 2048 * 512 * 4);
         drop(c);
         assert_eq!(Font::get_total_mem_usage(), 2048 * 512 * 4);
+    }
+
+    #[test]
+    fn batocera_font_scale_applies_once() {
+        let _lock = crate::core::test_lock::lock();
+        let previous = crate::core::theme_data::environment();
+        crate::core::theme_data::set_environment(crate::core::theme_data::ThemeEnvironment {
+            font_scale: 1.31,
+            ..Default::default()
+        });
+        assert_eq!(Font::get(20, FONT_PATH_REGULAR).get_size(), 26);
+        assert_eq!(Font::get_unscaled(20, FONT_PATH_REGULAR).get_size(), 20);
+        crate::core::theme_data::set_environment((*previous).clone());
+        assert_eq!(Font::get(20, FONT_PATH_REGULAR).get_size(), 20);
     }
 
     #[test]
