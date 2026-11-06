@@ -61,11 +61,12 @@ const ICON_NEWLINE: &str = "\u{F149}";
 const ICON_SHIFT: &str = "\u{F176}";
 const ICON_ALT: &str = "\u{F141}";
 
-/// Batocera's `Renderer::ScreenSettings::fullScreenMenus()` on a screen
-/// without the `FullScreenMenu` / `ForceSmallScreen` overrides: menus fill
-/// small screens (480 pixels or less in either direction).
+/// Batocera's `Renderer::ScreenSettings::fullScreenMenus()`: the
+/// `FullScreenMenu` setting, else a small output (480 pixels or less in
+/// either direction, or `ForceSmallScreen`). The keyboard is Batocera's:
+/// its rule holds with every theme.
 fn full_screen_menus() -> bool {
-    renderer::get_screen_width() <= 480 || renderer::get_screen_height() <= 480
+    crate::core::components::menu_theme::screen_full_screen_menus()
 }
 
 /// `OSK_WIDTH`.

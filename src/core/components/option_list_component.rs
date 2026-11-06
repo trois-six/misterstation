@@ -26,14 +26,13 @@ use std::rc::{Rc, Weak};
 
 use super::component_list::{self, ComponentListRow};
 use super::image_component::ImageComponent;
-use super::menu_component::MenuComponent;
+use super::menu_component::{MenuComponent, menu_position};
 use super::menu_theme::menu_theme;
 use super::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{self, tr};
-use crate::core::renderer;
 use crate::core::resources::font::{
     Alignment, DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, Font, font_size_medium,
 };
@@ -182,12 +181,9 @@ impl OptionListPopup {
             });
         }
 
-        let menu_width = menu.get_size().x;
-        menu.set_position(
-            (renderer::get_screen_width() as f32 - menu_width) / 2.0,
-            renderer::get_screen_height() as f32 * 0.15,
-            0.0,
-        );
+        // Batocera: centered when menus are full screen
+        let pos = menu_position(menu.get_size());
+        menu.set_position(pos.x, pos.y, 0.0);
         let menu = gui_component::make(menu);
         base.add_child(menu.clone());
 
@@ -583,6 +579,7 @@ mod tests {
     use crate::core::components::i_list::IListComponent;
     use crate::core::components::test_util;
     use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
+    use crate::core::renderer;
 
     fn keyboard() -> InputConfig {
         let c = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");

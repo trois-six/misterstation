@@ -385,6 +385,34 @@ pub fn set_menu_theme(theme: Option<MenuTheme>) {
     MENU_THEME.with(|t| *t.borrow_mut() = theme.map(|t| Source::Set(Rc::new(t))));
 }
 
+/// Batocera's `Renderer::ScreenSettings::fullScreenMenus()`: the
+/// `FullScreenMenu` setting when set (`true` / anything else), else a
+/// small output (`isSmallScreen`: the theme environment's `small_screen`,
+/// decided on the output resolution, 480 pixels or less in either
+/// direction, or `ForceSmallScreen`).
+pub fn screen_full_screen_menus() -> bool {
+    full_screen_menu_setting()
+        .unwrap_or_else(|| crate::core::theme_data::environment().small_screen)
+}
+
+/// The `FullScreenMenu` setting, `None` while unset.
+fn full_screen_menu_setting() -> Option<bool> {
+    crate::core::settings::with_string("FullScreenMenu", |v| match v {
+        Some(v) if !v.is_empty() => Some(v == "true"),
+        _ => None,
+    })
+}
+
+/// Whether the menus fill the screen: the `FullScreenMenu` setting when
+/// set; else, with a `batocera` menu theme, Batocera's small-screen rule
+/// ([`screen_full_screen_menus`]). Unset with a RetroPie theme: never
+/// (ES's menu sizes).
+pub fn full_screen_menus() -> bool {
+    full_screen_menu_setting().unwrap_or_else(|| {
+        menu_theme().themed && crate::core::theme_data::environment().small_screen
+    })
+}
+
 /// `Utils::HtmlColor::applyColorOpacity`: scales the alpha of `color` by
 /// `opacity / 255`.
 pub fn apply_color_opacity(color: u32, opacity: u8) -> u32 {

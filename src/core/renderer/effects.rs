@@ -1233,6 +1233,26 @@ impl MenuShaderLayer {
     /// and again only when the frame's inside moves or changes size.
     /// `opacity` modulates it (Batocera's `0xFFFFFF00 | getOpacity()`).
     pub fn render(&mut self, pos: Vec2, size: Vec2, corner: Vec2, opacity: u8) {
+        self.render_onto(pos, size, corner, opacity, pos, size);
+    }
+
+    /// [`render`](Self::render) for a frame drawn scaled at `draw_pos`,
+    /// `draw_size` (a popup zooming in or out): the area is computed for
+    /// the frame at its full size (`pos`, `size`) and drawn stretched with
+    /// the frame, so the zoom computes nothing (Batocera processes the
+    /// scaled frame's area again on every frame).
+    pub fn render_onto(
+        &mut self,
+        pos: Vec2,
+        size: Vec2,
+        corner: Vec2,
+        opacity: u8,
+        draw_pos: Vec2,
+        draw_size: Vec2,
+    ) {
+        if size.x <= 0.0 || size.y <= 0.0 || draw_size.x <= 0.0 || draw_size.y <= 0.0 {
+            return;
+        }
         // Batocera's integer conversions of the frame's inside
         let inner = Rect::new(
             (pos.x + corner.x / 2.0) as i32,
@@ -1276,12 +1296,21 @@ impl MenuShaderLayer {
         }
         let Some(texture) = &self.texture else { return };
         let s = self.shown;
-        let (x0, y0, x1, y1) = (
-            s.x as f32,
-            s.y as f32,
-            (s.x + s.w) as f32,
-            (s.y + s.h) as f32,
-        );
+        // the shown area, mapped from the frame at full size to the frame
+        // drawn (the identity unless it is scaled)
+        let (kx, ky) = (draw_size.x / size.x, draw_size.y / size.y);
+        let map_x = |x: i32| draw_pos.x + (x as f32 - pos.x) * kx;
+        let map_y = |y: i32| draw_pos.y + (y as f32 - pos.y) * ky;
+        let (x0, y0, x1, y1) = if draw_pos == pos && draw_size == size {
+            (
+                s.x as f32,
+                s.y as f32,
+                (s.x + s.w) as f32,
+                (s.y + s.h) as f32,
+            )
+        } else {
+            (map_x(s.x), map_y(s.y), map_x(s.x + s.w), map_y(s.y + s.h))
+        };
         let color = 0xFFFFFF00 | u32::from(opacity);
         super::set_matrix(&crate::core::math::Transform::IDENTITY);
         super::bind_texture(Some(texture));

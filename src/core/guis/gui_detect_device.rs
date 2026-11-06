@@ -11,6 +11,7 @@ use crate::core::backend::keycodes::SDLK_ESCAPE;
 use crate::core::components::component_grid::ComponentGrid;
 use crate::core::components::component_grid::grid_flags::{BORDER_BOTTOM, UpdateType};
 use crate::core::components::menu_component::MenuFrameShader;
+use crate::core::components::menu_theme::full_screen_menus;
 use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -169,10 +170,18 @@ impl GuiDetectDevice {
             done_callback,
             menu_shader: MenuFrameShader::from_menu_theme(),
         };
-        gui.set_size(
-            renderer::get_screen_width() as f32 * 0.6,
-            renderer::get_screen_height() as f32 * 0.5,
-        );
+        if full_screen_menus() {
+            // Batocera: full-screen menus (a `batocera` menu theme)
+            gui.set_size(
+                renderer::get_screen_width() as f32,
+                renderer::get_screen_height() as f32,
+            );
+        } else {
+            gui.set_size(
+                renderer::get_screen_width() as f32 * 0.6,
+                renderer::get_screen_height() as f32 * 0.5,
+            );
+        }
         let size = gui.get_size();
         gui.set_position(
             (renderer::get_screen_width() as f32 - size.x) / 2.0,
@@ -627,5 +636,23 @@ mod tests {
         // no callback on cancel
         assert!(log.borrow().is_empty());
         drop(input_manager::deinit());
+    }
+
+    /// Batocera's full-screen menus (a `batocera` menu theme on a small
+    /// screen, or `FullScreenMenu`): the window fills the screen. ES's
+    /// size otherwise.
+    #[test]
+    fn full_screen_menus_fill_the_screen() {
+        let _lock = test_util::settings_lock();
+        let _dir = setup(None, vec![]);
+        test_util::use_blur_menu_theme(true);
+        crate::core::settings::set_string("FullScreenMenu", "true");
+        let gui = GuiDetectDevice::new(true, None);
+        assert_eq!(gui.get_size(), Vec2::new(1280.0, 720.0));
+        assert_eq!(gui.get_position(), Vec3::ZERO);
+        crate::core::settings::set_string("FullScreenMenu", "");
+        let gui = GuiDetectDevice::new(true, None);
+        assert_eq!(gui.get_size(), Vec2::new(1280.0 * 0.6, 720.0 * 0.5));
+        test_util::use_blur_menu_theme(false);
     }
 }

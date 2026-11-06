@@ -263,11 +263,22 @@ fn layout_on_a_720p_screen() {
     assert_eq!(popup.text.borrow().cursor(), 0);
     assert_eq!(label_at(&popup, Vec2i::new(12, 1)), ICON_OK);
 
-    // small screens: full screen
+    // small screens (decided on the output): full screen, with any theme
+    use crate::core::theme_data::environment::{self as env, ThemeEnvironment};
     renderer::set_screen_size(320, 240);
+    env::set_environment(ThemeEnvironment {
+        small_screen: true,
+        ..ThemeEnvironment::default()
+    });
     let popup = GuiTextEditPopupKeyboard::with_layout("t", "", callback(&log), false, &KB_US);
     assert_eq!(popup.get_size(), Vec2::new(320.0, 240.0));
     assert_eq!(popup.get_position(), Vec3::ZERO);
+    // `FullScreenMenu` false: the keyboard's size again
+    crate::core::settings::set_string("FullScreenMenu", "false");
+    let popup = GuiTextEditPopupKeyboard::with_layout("t", "", callback(&log), false, &KB_US);
+    assert_eq!(popup.get_size().x, 320.0 * 0.78);
+    crate::core::settings::set_string("FullScreenMenu", "");
+    env::set_environment(ThemeEnvironment::default());
     test_util::screen();
 }
 

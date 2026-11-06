@@ -150,6 +150,59 @@ pub(crate) mod test_util {
         Rc::new(t)
     }
 
+    /// A `batocera` theme's `menu` view as Batocera's carbon styles it on a
+    /// PC: translucent frames (`242424D0`) with a blurring `menuShader`,
+    /// the title in `101010`, the text in `969696`, the small text in
+    /// `646464`.
+    pub const BLUR_MENU_VIEW: &str = r#"<view name="menu">
+         <menuBackground name="menubg"><color>242424D0</color>
+           <menuShader><path>:/shaders/blur.glsl</path><blur>4</blur></menuShader>
+         </menuBackground>
+         <menuText name="menutitle"><color>101010</color></menuText>
+         <menuText name="menutext"><color>969696</color></menuText>
+         <menuTextSmall name="menutextsmall"><color>646464</color></menuTextSmall>
+       </view>"#;
+
+    /// Makes [`BLUR_MENU_VIEW`]'s theme the default theme (the menu look
+    /// of the next menus and popups); `false` puts the RetroPie defaults
+    /// back. Hold the test lock.
+    pub fn use_blur_menu_theme(on: bool) {
+        crate::core::components::menu_theme::set_menu_theme(None);
+        crate::core::theme_data::menu::set_default_theme(
+            on.then(|| theme_batocera(BLUR_MENU_VIEW)),
+        );
+    }
+
+    /// Draws a flat screen, then `gui`; the frame's commands.
+    pub fn draw_over_flat(
+        rec: &Recorder,
+        gui: &mut dyn crate::core::gui_component::GuiComponent,
+    ) -> Vec<DrawCmd> {
+        let (w, h) = (
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+        renderer::draw_rect(0.0, 0.0, w, h, 0x336699FF, 0x336699FF);
+        gui.render(&crate::core::math::Transform::IDENTITY);
+        rec.frame()
+    }
+
+    /// The blurred `menuShader` layers of a frame drawn by
+    /// [`draw_over_flat`]: the textures holding nothing but the flat
+    /// screen's color (blurring a flat area keeps it flat).
+    pub fn menu_shader_layers(frame: &[DrawCmd]) -> Vec<&DrawCmd> {
+        frame
+            .iter()
+            .filter(|c| {
+                c.texture.as_ref().is_some_and(|t| {
+                    let pixels = t.pixels();
+                    matches!(&*pixels, renderer::Pixels::Rgba(px)
+                        if !px.is_empty() && px.iter().all(|&p| p == 0xFF33_6699))
+                })
+            })
+            .collect()
+    }
+
     /// Loads a theme made of `body` (inside `<theme>`, format version 6).
     pub fn theme(body: &str) -> Rc<ThemeData> {
         let dir = tempfile::tempdir().unwrap();

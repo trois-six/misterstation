@@ -492,6 +492,11 @@ impl TextComponent {
         self.on_text_changed();
     }
 
+    /// `mHorizontalAlignment`.
+    pub fn get_horizontal_alignment(&self) -> Alignment {
+        self.horizontal_alignment
+    }
+
     /// `setVerticalAlignment`.
     pub fn set_vertical_alignment(&mut self, align: Alignment) {
         self.vertical_alignment = align;

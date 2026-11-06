@@ -100,10 +100,9 @@ impl OverlaySettings {
     /// The current settings.
     pub fn read() -> Self {
         let small_screen = theme_data::environment().small_screen;
-        let full_screen_menus = settings::with_string("FullScreenMenu", |v| match v {
-            Some(v) if !v.is_empty() => v == "true",
-            _ => small_screen,
-        });
+        // the menus' own rule: a small screen fills them only with a
+        // `batocera` menu theme (RetroPie themes keep ES's menu sizes)
+        let full_screen_menus = super::menu_theme::full_screen_menus();
         Self {
             clock: settings::get_bool("DrawClock"),
             clock_12: settings::get_bool("ClockMode12"),

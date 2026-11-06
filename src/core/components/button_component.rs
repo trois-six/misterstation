@@ -126,8 +126,15 @@ impl ButtonComponent {
         self.text_cache = Some(cache);
         self.text_cache_color = color;
 
-        let min_width = self.font.size_text("DELETE", DEFAULT_LINE_SPACING).x + 12.0;
-        let width = cache_size.x + 12.0;
+        // TEXT_PADDING: ES's 12 px; Batocera (a `batocera` menu theme):
+        // `max(12, 1.4 % of the screen width)`
+        let padding = if self.themed.is_some() {
+            (renderer::get_screen_width() as f32 * 0.014).max(12.0)
+        } else {
+            12.0
+        };
+        let min_width = self.font.size_text("DELETE", DEFAULT_LINE_SPACING).x + padding;
+        let width = cache_size.x + padding;
         self.set_size(
             if width > min_width { width } else { min_width },
             cache_size.y,

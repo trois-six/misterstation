@@ -41,6 +41,7 @@ use crate::core::components::i_list::{CursorState, IListComponent};
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::MenuFrameShader;
 use crate::core::components::menu_component::make_button_grid;
+use crate::core::components::menu_theme::full_screen_menus;
 use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -292,10 +293,19 @@ impl GuiInputConfig {
                 ));
                 row.add_element(text, true, true);
 
+                // Batocera: the menu theme's text font and small text color
                 let mapping = gui_component::make(TextComponent::with_text(
                     tr("-NOT DEFINED-"),
-                    Font::get(font_size_medium() as i32, FONT_PATH_LIGHT),
-                    0x999999FF,
+                    if theme.themed {
+                        theme.text_font()
+                    } else {
+                        Font::get(font_size_medium() as i32, FONT_PATH_LIGHT)
+                    },
+                    if theme.themed {
+                        theme.text_small_color
+                    } else {
+                        0x999999FF
+                    },
                     Alignment::Right,
                 ));
                 set_not_defined(&mapping); // overrides text and color set above
@@ -459,10 +469,18 @@ impl GuiInputConfig {
             busy_anim: BusyComponent::new(),
             menu_shader: MenuFrameShader::from_menu_theme(),
         };
-        gui.set_size(
-            renderer::get_screen_width() as f32 * 0.6,
-            renderer::get_screen_height() as f32 * 0.75,
-        );
+        if full_screen_menus() {
+            // Batocera: full-screen menus (a `batocera` menu theme)
+            gui.set_size(
+                renderer::get_screen_width() as f32,
+                renderer::get_screen_height() as f32,
+            );
+        } else {
+            gui.set_size(
+                renderer::get_screen_width() as f32 * 0.6,
+                renderer::get_screen_height() as f32 * 0.75,
+            );
+        }
         let size = gui.get_size();
         gui.set_position(
             (renderer::get_screen_width() as f32 - size.x) / 2.0,
@@ -581,7 +599,8 @@ impl GuiComponent for GuiInputConfig {
                     locale::ngettext("HOLD FOR {}S TO SKIP", "HOLD FOR {}S TO SKIP", secs as u64),
                     &[&secs],
                 ));
-                text.set_color(0x777777FF);
+                // Batocera: the menu theme's text color (ES's by default)
+                text.set_color(menu_theme().text_color);
             }
         }
     }

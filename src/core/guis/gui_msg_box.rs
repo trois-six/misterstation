@@ -43,6 +43,16 @@ use crate::core::window;
 
 const HORIZONTAL_PADDING_PX: i32 = 20;
 
+/// `HORIZONTAL_PADDING_PX`: ES's 20 px; Batocera (a `batocera` menu
+/// theme): 1 % of the screen width.
+fn horizontal_padding() -> f32 {
+    if menu_theme::menu_theme().themed {
+        renderer::get_screen_width() as f32 * 0.01
+    } else {
+        HORIZONTAL_PADDING_PX as f32
+    }
+}
+
 /// Batocera's `GuiMsgBoxIcon`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GuiMsgBoxIcon {
@@ -264,7 +274,7 @@ impl GuiMsgBox {
         );
 
         // decide final width
-        let pad = HORIZONTAL_PADDING_PX as f32;
+        let pad = horizontal_padding();
         let image_width = image.as_ref().map(|i| i.borrow().get_size().x);
         let msg_width = msg.borrow().get_size().x;
         let button_grid_size = button_grid.borrow().get_size();
@@ -411,7 +421,7 @@ impl GuiComponent for GuiMsgBox {
         let button_grid_height = self.button_grid.borrow().get_size().y;
         let mut grid = self.grid.borrow_mut();
         grid.set_size_v(size);
-        let pad = HORIZONTAL_PADDING_PX as f32;
+        let pad = horizontal_padding();
         // Batocera: the icon's column
         let image_column = self.image.as_ref().map(|image| {
             let width = image.borrow().get_size().x + 2.0 * pad;
@@ -829,5 +839,20 @@ mod tests {
         draw(&mut popup);
         assert!(popup.menu_shader().unwrap().mem_usage() > 0);
         theme_data::menu::set_default_theme(None);
+    }
+
+    /// The text's padding: ES's 20 px; 1 % of the screen width with a
+    /// `batocera` menu theme (Batocera's `HORIZONTAL_PADDING_PX`).
+    #[test]
+    fn horizontal_padding_follows_the_screen_with_a_batocera_theme() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        test_util::use_blur_menu_theme(false);
+        assert_eq!(horizontal_padding(), 20.0);
+        let es = GuiMsgBox::new("SAVED.").get_size().x;
+        test_util::use_blur_menu_theme(true);
+        assert!((horizontal_padding() - 12.8).abs() < 1e-4);
+        assert!(GuiMsgBox::new("SAVED.").get_size().x != es);
+        test_util::use_blur_menu_theme(false);
     }
 }

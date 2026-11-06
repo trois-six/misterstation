@@ -27,15 +27,16 @@ use std::rc::{Rc, Weak};
 
 use super::button_component::ButtonComponent;
 use super::component_grid::ComponentGrid;
-use super::component_grid::grid_flags::{BORDER_BOTTOM, UpdateType};
+use super::component_grid::grid_flags::{BORDER_BOTTOM, BORDER_NONE, BORDER_TOP, UpdateType};
 use super::component_list::{ComponentList, ComponentListRow};
 use super::component_tab::ComponentTab;
 use super::i_list::IListComponent;
 use super::image_component::ImageComponent;
-use super::menu_theme::menu_theme;
+use super::menu_theme::{full_screen_menus, menu_theme};
 use super::multi_line_menu_entry::MultiLineMenuEntry;
 use super::nine_patch_component::NinePatchComponent;
 use super::text_component::TextComponent;
+use super::web_image_component::WebImageComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig, InputType};
@@ -50,6 +51,43 @@ use crate::core::window;
 
 const BUTTON_GRID_VERT_PADDING: i32 = 32;
 const BUTTON_GRID_HORIZ_PADDING: i32 = 10;
+
+/// `BUTTON_GRID_VERT_PADDING`: ES's 32 px; Batocera (a `batocera` menu
+/// theme): 2.96 % of the screen height (32 px at 1080 lines).
+fn button_grid_vert_padding(themed: bool) -> f32 {
+    if themed {
+        renderer::get_screen_height() as f32 * 0.0296296
+    } else {
+        BUTTON_GRID_VERT_PADDING as f32
+    }
+}
+
+/// `BUTTON_GRID_HORIZ_PADDING`: ES's 10 px; Batocera (a `batocera` menu
+/// theme): 0.52 % of the screen width (10 px at 1920 columns).
+fn button_grid_horiz_padding(themed: bool) -> f32 {
+    if themed {
+        renderer::get_screen_width() as f32 * 0.0052083333
+    } else {
+        BUTTON_GRID_HORIZ_PADDING as f32
+    }
+}
+
+/// Where a menu of `size` goes: ES's place (centered across, 15 % of the
+/// screen height from the top), or the screen's center with Batocera's
+/// full-screen menus ([`full_screen_menus`]: a `batocera` menu theme on a
+/// small screen), as Batocera's `GuiSettings`, `GuiMenu`, option popups...
+/// place their menus.
+pub fn menu_position(size: Vec2) -> Vec3 {
+    let (sw, sh) = (
+        renderer::get_screen_width() as f32,
+        renderer::get_screen_height() as f32,
+    );
+    if full_screen_menus() {
+        Vec3::new((sw - size.x) / 2.0, (sh - size.y) / 2.0, 0.0)
+    } else {
+        Vec3::new((sw - size.x) / 2.0, sh * 0.15, 0.0)
+    }
+}
 
 /// `TITLE_VERT_PADDING`.
 pub fn title_vert_padding() -> f32 {
@@ -73,22 +111,116 @@ fn font_medium() -> Rc<Font> {
     menu_theme().text_font()
 }
 
-/// The title and the subtitle under it (Batocera's `mHeaderGrid`), in the
-/// title's grid cell while the menu has a subtitle.
+/// An image shown in a menu's header ([`MenuComponent::set_title_image`],
+/// Batocera's `setTitleImage`): an [`ImageComponent`] or a
+/// [`WebImageComponent`].
+#[derive(Clone)]
+pub struct MenuTitleImage {
+    component: ComponentRef,
+    /// `setMaxSize`.
+    set_max_size: Rc<dyn Fn(f32, f32)>,
+}
+
+impl MenuTitleImage {
+    /// An image.
+    pub fn image(image: Rc<RefCell<ImageComponent>>) -> Self {
+        let weak = Rc::downgrade(&image);
+        Self {
+            component: image,
+            set_max_size: Rc::new(move |w, h| {
+                if let Some(image) = weak.upgrade() {
+                    image.borrow_mut().set_max_size(w, h);
+                }
+            }),
+        }
+    }
+
+    /// An image downloaded from the network.
+    pub fn web(image: Rc<RefCell<WebImageComponent>>) -> Self {
+        let weak = Rc::downgrade(&image);
+        Self {
+            component: image,
+            set_max_size: Rc::new(move |w, h| {
+                if let Some(image) = weak.upgrade() {
+                    image.borrow_mut().image_mut().set_max_size(w, h);
+                }
+            }),
+        }
+    }
+
+    /// The component.
+    pub fn component(&self) -> &ComponentRef {
+        &self.component
+    }
+}
+
+/// The title and what goes with it (Batocera's `mHeaderGrid`): the
+/// subtitle under it, the title image beside it or in its place. In the
+/// title's grid cell while the menu has a subtitle or a title image.
 struct MenuHeader {
     base: GuiComponentBase,
     title: Rc<RefCell<TextComponent>>,
-    subtitle: Rc<RefCell<TextComponent>>,
+    subtitle: Option<Rc<RefCell<TextComponent>>>,
+    /// The title image and whether it replaces the title.
+    image: Option<(MenuTitleImage, bool)>,
+    /// `TITLE_HEIGHT` and the menu's width (`min(screen height, 90 % of
+    /// the screen width)`, Batocera's `width`), which place the image.
+    title_height: f32,
+    menu_width: f32,
 }
 
 impl MenuHeader {
     /// The title's part: its letter height and padding.
     fn title_part_height(&self) -> f32 {
-        self.title
+        let letter_height = self
+            .title
             .borrow()
             .get_font()
-            .map_or(0.0, |f| f.get_letter_height())
-            + title_with_sub_vert_padding()
+            .map_or(0.0, |f| f.get_letter_height());
+        letter_height
+            + if self.subtitle.is_some() {
+                title_with_sub_vert_padding()
+            } else {
+                title_vert_padding()
+            }
+    }
+
+    /// The part of the header beside the image (`1 - iw`, Batocera's
+    /// first column), the whole width without one or when it replaces
+    /// the title.
+    fn text_width(&self, width: f32) -> f32 {
+        match &self.image {
+            Some((_, false)) if self.menu_width > 0.0 => {
+                width * (1.0 - self.title_height / self.menu_width)
+            }
+            _ => width,
+        }
+    }
+
+    /// Centers the image in its cell (its size changes once a downloaded
+    /// image is loaded): the header (Batocera's replaced title), or the
+    /// column at the right of the title (`iw` of the width, both rows).
+    fn place_image(&self) {
+        let Some((image, replace)) = &self.image else {
+            return;
+        };
+        let size = self.base.size();
+        let (cell_x, cell_w) = if *replace {
+            (0.0, size.x)
+        } else {
+            let x = self.text_width(size.x);
+            (x, size.x - x)
+        };
+        let mut c = image.component.borrow_mut();
+        let s = c.get_size();
+        let pos = Vec3::new(
+            (cell_x + (cell_w - s.x) / 2.0).round(),
+            ((size.y - s.y) / 2.0).round(),
+            0.0,
+        );
+        if c.get_position() != pos {
+            c.set_position(pos.x, pos.y, 0.0);
+        }
     }
 }
 
@@ -103,14 +235,50 @@ impl GuiComponent for MenuHeader {
     fn on_size_changed(&mut self) {
         let size = self.base.size();
         let title_h = self.title_part_height();
+        // Batocera: beside an image, the title and subtitle are aligned to
+        // the left with 1.2 % of the screen width of padding
+        let (pad, align) = match &self.image {
+            Some((_, false)) => (renderer::get_screen_width() as f32 * 0.012, Alignment::Left),
+            _ => (0.0, Alignment::Center),
+        };
+        let text_w = self.text_width(size.x) - 2.0 * pad;
         {
             let mut t = self.title.borrow_mut();
-            t.set_position(0.0, 0.0, 0.0);
-            t.set_size(size.x, title_h);
+            t.set_position(pad, 0.0, 0.0);
+            t.set_size(text_w, title_h);
+            if t.get_horizontal_alignment() != align {
+                t.set_horizontal_alignment(align);
+            }
         }
-        let mut s = self.subtitle.borrow_mut();
-        s.set_position(0.0, title_h, 0.0);
-        s.set_size(size.x, 0.0);
+        if let Some(s) = &self.subtitle {
+            let mut s = s.borrow_mut();
+            s.set_position(pad, title_h, 0.0);
+            s.set_size(text_w, 0.0);
+            if s.get_horizontal_alignment() != align {
+                s.set_horizontal_alignment(align);
+            }
+        }
+        if let Some((image, replace)) = &self.image {
+            // Batocera: a padding of 15 % of the title's height around it
+            let th = self.title_height;
+            let pad = th * 0.15;
+            let max_w = if *replace {
+                size.x * 0.85
+            } else {
+                1.3 * (th / self.menu_width.max(1.0)) * size.x
+            };
+            (image.set_max_size)((max_w - 2.0 * pad).max(1.0), (th - 2.0 * pad).max(1.0));
+        }
+        self.place_image();
+    }
+
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        self.place_image();
+        let trans = *parent_trans * self.get_transform();
+        self.base.render_children(&trans);
     }
 }
 
@@ -186,19 +354,47 @@ impl MenuFrameShader {
         self.0.as_deref()
     }
 
+    /// Frees the processed area: computed again at the next draw (a popup
+    /// shown again over another screen).
+    pub fn reset(&mut self) {
+        if let Some(layer) = self.0.as_deref_mut() {
+            layer.reset();
+        }
+    }
+
     /// Batocera's `NinePatchComponent::render` post-process part, before
     /// `frame` is drawn (`parent_trans`: the transform of the frame's
     /// parent). Skipped while the frame hides it entirely: ES's frame
     /// image, opaque over the frame's inside, with opaque colors and
     /// opacity (Batocera computes it there too; nothing of it shows).
     pub fn render(&mut self, frame: &mut NinePatchComponent, parent_trans: &Transform) {
+        if self.0.is_some() {
+            let opacity = frame.get_opacity();
+            self.render_scaled(frame, parent_trans, parent_trans, opacity);
+        }
+    }
+
+    /// [`render`](Self::render) for a popup that zooms in or out (its
+    /// scale following its opacity: the info popups, the volume box):
+    /// the layer is computed for the frame under `rest_trans` (the popup
+    /// at full scale, at its place) and drawn stretched over the frame
+    /// under `parent_trans`. It is computed again only when the popup's
+    /// place changes, never during the zoom (Batocera's popups process
+    /// their area again on every frame). `opacity`: the popup's, which
+    /// modulates the layer (Batocera's `0xFFFFFF00 | getOpacity()`).
+    pub fn render_scaled(
+        &mut self,
+        frame: &mut NinePatchComponent,
+        rest_trans: &Transform,
+        parent_trans: &Transform,
+        opacity: u8,
+    ) {
         let Some(layer) = self.0.as_deref_mut() else {
             return;
         };
-        if !frame.is_visible() {
+        if !frame.is_visible() || opacity == 0 {
             return;
         }
-        let opacity = frame.get_opacity();
         let opaque = opacity == 255
             && frame.get_image_path() == FRAME_PATH
             && frame
@@ -208,15 +404,29 @@ impl MenuFrameShader {
             layer.reset();
             return;
         }
-        let t = *parent_trans * frame.get_transform();
+        let frame_trans = frame.get_transform();
         let size = frame.get_size();
-        let top_left = t * Vec3::ZERO;
-        let bottom_right = t * Vec3::new(size.x, size.y, 0.0);
-        layer.render(
-            Vec2::new(top_left.x, top_left.y),
-            Vec2::new(bottom_right.x - top_left.x, bottom_right.y - top_left.y),
+        let rect = |t: Transform| {
+            let top_left = t * Vec3::ZERO;
+            let bottom_right = t * Vec3::new(size.x, size.y, 0.0);
+            (
+                Vec2::new(top_left.x, top_left.y),
+                Vec2::new(bottom_right.x - top_left.x, bottom_right.y - top_left.y),
+            )
+        };
+        let (pos, rest_size) = rect(*rest_trans * frame_trans);
+        let (draw_pos, draw_size) = if rest_trans == parent_trans {
+            (pos, rest_size)
+        } else {
+            rect(*parent_trans * frame_trans)
+        };
+        layer.render_onto(
+            pos,
+            rest_size,
             frame.get_corner_size(),
             opacity,
+            draw_pos,
+            draw_size,
         );
     }
 }
@@ -337,9 +547,7 @@ impl MenuComponent {
         };
 
         menu.set_title(title, title_font);
-        menu.grid
-            .borrow_mut()
-            .set_entry(menu.title.clone(), Vec2i::new(0, 0), false, true);
+        menu.set_title_entry(menu.title.clone());
 
         if let Some(tabs) = &menu.tabs {
             menu.grid.borrow_mut().set_entry_ex(
@@ -390,20 +598,21 @@ impl MenuComponent {
     /// cuts what then does not fit).
     pub fn set_subtitle(&mut self, text: &str) {
         if text.is_empty() {
-            if let Some(header) = self.header.take() {
-                let header_ref: ComponentRef = header.clone();
-                self.grid.borrow_mut().remove_entry(&header_ref);
-                let title: ComponentRef = self.title.clone();
-                header.borrow_mut().base.remove_child(&title);
-                self.grid
-                    .borrow_mut()
-                    .set_entry(self.title.clone(), Vec2i::new(0, 0), false, true);
-                self.update_size();
-            }
+            let Some(header) = self.header.clone() else {
+                return;
+            };
+            let Some(subtitle) = header.borrow_mut().subtitle.take() else {
+                return;
+            };
+            let subtitle: ComponentRef = subtitle;
+            header.borrow_mut().base.remove_child(&subtitle);
+            self.drop_header_if_unused();
+            self.update_size();
             return;
         }
 
-        if self.header.is_none() {
+        let header = self.header();
+        if header.borrow().subtitle.is_none() {
             let theme = menu_theme();
             let subtitle = gui_component::make(TextComponent::with_text(
                 "",
@@ -416,28 +625,18 @@ impl MenuComponent {
                 s.set_vertical_alignment(Alignment::Top);
                 s.set_line_spacing(1.1);
             }
-
-            let title: ComponentRef = self.title.clone();
-            self.grid.borrow_mut().remove_entry(&title);
-
-            let mut header = MenuHeader {
-                base: GuiComponentBase::new(),
-                title: self.title.clone(),
-                subtitle: subtitle.clone(),
-            };
-            header.base.add_child(self.title.clone());
-            header.base.add_child(subtitle);
-            let header = gui_component::make(header);
-            self.grid
-                .borrow_mut()
-                .set_entry(header.clone(), Vec2i::new(0, 0), false, true);
-            self.header = Some(header);
+            let mut h = header.borrow_mut();
+            // hidden under an image replacing the title (Batocera)
+            if matches!(h.image, Some((_, true))) {
+                subtitle.borrow_mut().set_visible(false);
+            }
+            h.base.add_child(subtitle.clone());
+            h.subtitle = Some(subtitle);
         }
 
         let width = self.menu_width();
-        if let Some(header) = &self.header {
-            let header = header.borrow();
-            let mut s = header.subtitle.borrow_mut();
+        if let Some(s) = &header.borrow().subtitle {
+            let mut s = s.borrow_mut();
             s.set_text(text);
             s.set_size(width, 0.0);
         }
@@ -445,11 +644,123 @@ impl MenuComponent {
         self.update_size();
     }
 
+    /// The header (Batocera's `mHeaderGrid`), made when the menu gets a
+    /// subtitle or a title image: it takes the title's grid cell.
+    fn header(&mut self) -> Rc<RefCell<MenuHeader>> {
+        if let Some(header) = &self.header {
+            return header.clone();
+        }
+        let title: ComponentRef = self.title.clone();
+        self.grid.borrow_mut().remove_entry(&title);
+
+        let mut header = MenuHeader {
+            base: GuiComponentBase::new(),
+            title: self.title.clone(),
+            subtitle: None,
+            image: None,
+            title_height: 0.0,
+            menu_width: self.menu_width(),
+        };
+        header.base.add_child(self.title.clone());
+        let header = gui_component::make(header);
+        self.set_title_entry(header.clone());
+        self.header = Some(header.clone());
+        header
+    }
+
+    /// Puts the title back in its grid cell once the header has neither a
+    /// subtitle nor an image.
+    fn drop_header_if_unused(&mut self) {
+        let unused = self.header.as_ref().is_some_and(|h| {
+            let h = h.borrow();
+            h.subtitle.is_none() && h.image.is_none()
+        });
+        if !unused {
+            return;
+        }
+        let Some(header) = self.header.take() else {
+            return;
+        };
+        let header_ref: ComponentRef = header.clone();
+        self.grid.borrow_mut().remove_entry(&header_ref);
+        let title: ComponentRef = self.title.clone();
+        header.borrow_mut().base.remove_child(&title);
+        {
+            let mut t = self.title.borrow_mut();
+            t.set_visible(true);
+            t.set_horizontal_alignment(Alignment::Center);
+        }
+        self.set_title_entry(self.title.clone());
+    }
+
+    /// The title (or the header) in the grid's first row; Batocera's menus
+    /// (a `batocera` menu theme) draw a line under it, unless tabs follow.
+    fn set_title_entry(&self, comp: ComponentRef) {
+        let border = if menu_theme().themed && self.tabs.is_none() {
+            BORDER_BOTTOM
+        } else {
+            BORDER_NONE
+        };
+        self.grid.borrow_mut().set_entry_ex(
+            comp,
+            Vec2i::new(0, 0),
+            false,
+            true,
+            Vec2i::new(1, 1),
+            border,
+            UpdateType::Always,
+        );
+    }
+
+    /// `setTitleImage(titleImage, replaceTitle)` (Batocera): an image in
+    /// the header, at the right of the title (a column as wide as the
+    /// title's height, the title and subtitle then aligned to the left),
+    /// or in place of the title and subtitle; `None` removes it.
+    pub fn set_title_image(&mut self, image: Option<MenuTitleImage>, replace_title: bool) {
+        let Some(image) = image else {
+            let Some(header) = self.header.clone() else {
+                return;
+            };
+            let Some((old, _)) = header.borrow_mut().image.take() else {
+                return;
+            };
+            {
+                let mut h = header.borrow_mut();
+                h.base.remove_child(&old.component);
+                h.title.borrow_mut().set_visible(true);
+                if let Some(s) = &h.subtitle {
+                    s.borrow_mut().set_visible(true);
+                }
+            }
+            self.drop_header_if_unused();
+            self.update_size();
+            return;
+        };
+
+        let header = self.header();
+        {
+            let mut h = header.borrow_mut();
+            if let Some((old, _)) = h.image.take() {
+                h.base.remove_child(&old.component);
+            }
+            h.base.add_child(image.component.clone());
+            h.title.borrow_mut().set_visible(!replace_title);
+            if let Some(s) = &h.subtitle {
+                s.borrow_mut().set_visible(!replace_title);
+            }
+            h.image = Some((image, replace_title));
+        }
+        self.update_size();
+    }
+
     /// The subtitle's text, if there is one.
     pub fn subtitle(&self) -> Option<String> {
-        self.header
-            .as_ref()
-            .map(|h| h.borrow().subtitle.borrow().text().to_owned())
+        self.header.as_ref().and_then(|h| {
+            h.borrow()
+                .subtitle
+                .as_ref()
+                .map(|s| s.borrow().text().to_owned())
+        })
     }
 
     /// `TITLE_HEIGHT`.
@@ -459,12 +770,18 @@ impl MenuComponent {
             .borrow()
             .get_font()
             .map_or(0.0, |f| f.get_letter_height());
-        match &self.header {
+        let subtitle = self.header.as_ref().and_then(|h| {
+            h.borrow()
+                .subtitle
+                .as_ref()
+                .map(|s| s.borrow().get_size().y)
+        });
+        match subtitle {
             None => letter_height + title_vert_padding(),
-            Some(header) => {
+            Some(subtitle_height) => {
                 letter_height
                     + title_with_sub_vert_padding()
-                    + header.borrow().subtitle.borrow().get_size().y
+                    + subtitle_height
                     + subtitle_vert_padding()
             }
         }
@@ -494,7 +811,8 @@ impl MenuComponent {
         match &self.button_grid {
             Some(g) => g.borrow().get_size().y,
             None => {
-                font_medium().get_height(DEFAULT_LINE_SPACING) + BUTTON_GRID_VERT_PADDING as f32
+                font_medium().get_height(DEFAULT_LINE_SPACING)
+                    + button_grid_vert_padding(menu_theme().themed)
             }
         }
     }
@@ -507,6 +825,16 @@ impl MenuComponent {
 
     /// `updateSize`.
     pub fn update_size(&mut self) {
+        // Batocera (a `batocera` menu theme): full-screen menus on small
+        // screens
+        if full_screen_menus() {
+            self.set_size(
+                renderer::get_screen_width() as f32,
+                renderer::get_screen_height() as f32,
+            );
+            return;
+        }
+
         let max_height = if self.max_height <= 0.0 {
             renderer::get_screen_height() as f32 * 0.75
         } else {
@@ -789,9 +1117,21 @@ impl MenuComponent {
         if !self.buttons.is_empty() {
             let button_grid = make_button_grid(&self.buttons);
             let row = self.button_row();
-            self.grid
-                .borrow_mut()
-                .set_entry(button_grid.clone(), Vec2i::new(0, row), true, false);
+            // Batocera (a `batocera` menu theme): a line above the buttons
+            let border = if menu_theme().themed {
+                BORDER_TOP
+            } else {
+                BORDER_NONE
+            };
+            self.grid.borrow_mut().set_entry_ex(
+                button_grid.clone(),
+                Vec2i::new(0, row),
+                true,
+                false,
+                Vec2i::new(1, 1),
+                border,
+                UpdateType::Always,
+            );
             self.button_grid = Some(button_grid);
         }
     }
@@ -911,6 +1251,12 @@ impl GuiComponent for MenuComponent {
 
         // update grid row/col sizes
         let title_height = self.title_height();
+        if let Some(header) = &self.header {
+            // what places the title image
+            let mut h = header.borrow_mut();
+            h.title_height = title_height;
+            h.menu_width = self.menu_width();
+        }
         let button_grid_height = self.get_button_grid_height();
         let tabs_height = self.tabs_height();
         let button_row = self.button_row();
@@ -999,21 +1345,20 @@ pub fn say_shown_menus(gui: &ComponentRef) {
 pub fn make_button_grid(buttons: &[Rc<RefCell<ButtonComponent>>]) -> Rc<RefCell<ComponentGrid>> {
     let mut button_grid = ComponentGrid::new(Vec2i::new(buttons.len() as i32, 2));
 
-    let mut button_grid_width = BUTTON_GRID_HORIZ_PADDING as f32 * buttons.len() as f32; // initialize to padding
+    // Batocera (a `batocera` menu theme): paddings relative to the screen
+    let themed = menu_theme().themed;
+    let horiz_padding = button_grid_horiz_padding(themed);
+    let mut button_grid_width = horiz_padding * buttons.len() as f32; // initialize to padding
     for (i, b) in buttons.iter().enumerate() {
         button_grid.set_entry(b.clone(), Vec2i::new(i as i32, 0), true, false);
         button_grid_width += b.borrow().get_size().x;
     }
     for (i, b) in buttons.iter().enumerate() {
         let w = b.borrow().get_size().x;
-        button_grid.set_col_width_perc(
-            i as i32,
-            (w + BUTTON_GRID_HORIZ_PADDING as f32) / button_grid_width,
-            true,
-        );
+        button_grid.set_col_width_perc(i as i32, (w + horiz_padding) / button_grid_width, true);
     }
 
-    let height = buttons[0].borrow().get_size().y + BUTTON_GRID_VERT_PADDING as f32 + 2.0;
+    let height = buttons[0].borrow().get_size().y + button_grid_vert_padding(themed) + 2.0;
     button_grid.set_size(button_grid_width, height);
     let h = button_grid.get_size().y;
     button_grid.set_row_height_perc(1, 2.0 / h, true); // spacer row to deal with dropshadow to make buttons look centered
@@ -1566,5 +1911,163 @@ mod tests {
         rec.frame();
         assert!(m.menu_shader().unwrap().mem_usage() > 0);
         theme_data::menu::set_default_theme(None);
+    }
+
+    /// A popup zooming in or out (the info popups, the volume box): the
+    /// layer is computed for the frame at full scale and drawn stretched
+    /// with it, computed again only when the popup moves.
+    #[test]
+    fn scaled_popup_layer_is_computed_once_per_place() {
+        let _lock = crate::core::test_lock::lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        test_util::screen();
+        test_util::use_blur_menu_theme(true);
+        let mut shader = MenuFrameShader::from_menu_theme();
+        assert!(shader.is_active());
+        let mut frame = NinePatchComponent::new(":/frame.png");
+        menu_theme().apply_frame(&mut frame);
+        frame.fit_to(Vec2::new(200.0, 100.0), Vec3::ZERO, Vec2::new(-32.0, -32.0));
+
+        let mut rest = Transform::IDENTITY;
+        rest.translate(Vec3::new(100.0, 50.0, 0.0));
+        let mut draw = |shader: &mut MenuFrameShader, rest: &Transform, trans: &Transform| {
+            crate::core::renderer::draw_rect(0.0, 0.0, 1280.0, 720.0, 0x336699FF, 0x336699FF);
+            shader.render_scaled(&mut frame, rest, trans, 128);
+            rec.frame()
+        };
+        // at full scale: the frame's inside (200x100, corners of 16 px:
+        // 8 px in)
+        let full = draw(&mut shader, &rest, &rest);
+        let layer = full[1].texture.clone().expect("the blurred area");
+        assert_eq!((layer.width(), layer.height()), (184, 84));
+        assert_eq!(full[1].verts[0].pos, Vec2::new(108.0, 58.0));
+        assert_eq!(full[1].verts[0].col, 0xFFFFFF80);
+        // zoomed to half: the same texture, drawn over the zoomed frame
+        let mut half = rest;
+        half.scale(0.5);
+        let zoomed = draw(&mut shader, &rest, &half);
+        assert!(Rc::ptr_eq(&layer, zoomed[1].texture.as_ref().unwrap()));
+        assert_eq!(zoomed[1].verts[0].pos, Vec2::new(104.0, 54.0));
+        assert_eq!(zoomed[1].verts[3].pos, Vec2::new(196.0, 96.0));
+        // the popup moved: computed again
+        rest.translate(Vec3::new(0.0, 30.0, 0.0));
+        let moved = draw(&mut shader, &rest, &rest);
+        assert!(!Rc::ptr_eq(&layer, moved[1].texture.as_ref().unwrap()));
+        test_util::use_blur_menu_theme(false);
+    }
+
+    /// Batocera's layout with a `batocera` menu theme: paddings relative
+    /// to the screen, lines under the title and above the buttons, the
+    /// menus filling a small screen, centered. RetroPie themes keep ES's.
+    #[test]
+    fn batocera_menu_layout() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let make = || {
+            let mut m = MenuComponent::new("settings");
+            m.add_row(&row(50.0), false);
+            m.add_button("ok", "accept", || {});
+            m.add_button("back", "back", || {});
+            m
+        };
+
+        // ES: 10 / 32 px paddings, no grid lines, ES's place
+        test_util::use_blur_menu_theme(false);
+        let es = make();
+        let b = es.buttons()[0].borrow().get_size();
+        let grid = es.get_button_grid().unwrap().clone();
+        assert!((grid.borrow().get_col_width(0) - (b.x + 10.0)).abs() < 1e-3);
+        assert_eq!(grid.borrow().get_size().y, b.y + 34.0);
+        assert!(es.grid().borrow().lines().is_empty());
+        assert_eq!(
+            menu_position(es.get_size()),
+            Vec3::new((1280.0 - 720.0) / 2.0, 720.0 * 0.15, 0.0)
+        );
+
+        // Batocera: 0.52 % of the width, 2.96 % of the height; the button
+        // text padded by max(12, 1.4 % of the width)
+        test_util::use_blur_menu_theme(true);
+        let m = make();
+        let b = m.buttons()[0].borrow().get_size();
+        let font = menu_theme().text_font();
+        let ok = font.size_text("OK", DEFAULT_LINE_SPACING);
+        let delete = font.size_text("DELETE", DEFAULT_LINE_SPACING);
+        assert!((b.x - (ok.x + 17.92).max(delete.x + 17.92)).abs() < 1e-3);
+        let grid = m.get_button_grid().unwrap().clone();
+        assert!((grid.borrow().get_col_width(0) - (b.x + 1280.0 * 0.0052083333)).abs() < 1e-2);
+        assert!((grid.borrow().get_size().y - (b.y + 720.0 * 0.0296296 + 2.0)).abs() < 1e-3);
+        // two lines: under the title, above the buttons
+        assert_eq!(m.grid().borrow().lines().len(), 4);
+        assert_eq!(m.get_size().x, 720.0);
+
+        // full-screen menus, centered
+        crate::core::settings::set_string("FullScreenMenu", "true");
+        let full = make();
+        assert_eq!(full.get_size(), Vec2::new(1280.0, 720.0));
+        assert_eq!(menu_position(full.get_size()), Vec3::ZERO);
+        // a small output fills them only with a `batocera` theme
+        crate::core::settings::set_string("FullScreenMenu", "");
+        use crate::core::theme_data::environment::{self as env, ThemeEnvironment};
+        env::set_environment(ThemeEnvironment {
+            small_screen: true,
+            ..ThemeEnvironment::default()
+        });
+        assert_eq!(make().get_size(), Vec2::new(1280.0, 720.0));
+        test_util::use_blur_menu_theme(false);
+        assert_eq!(make().get_size().x, 720.0);
+        env::set_environment(ThemeEnvironment::default());
+    }
+
+    /// `setTitleImage`: at the right of the title (the title then aligned
+    /// to the left, padded), or in place of the title and subtitle.
+    #[test]
+    fn title_image_beside_or_in_place_of_the_title() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        test_util::use_blur_menu_theme(false);
+        let mut m = MenuComponent::new("achievements");
+        m.add_row(&row(50.0), false);
+        let title_h = m.title_height();
+        let image = gui_component::make(ImageComponent::new());
+        image.borrow_mut().set_image(":/frame.png", false);
+        m.set_title_image(Some(MenuTitleImage::image(image.clone())), false);
+        // the header holds it; the title keeps its height
+        assert!((m.title_height() - title_h).abs() < 1e-3);
+        let width = m.get_size().x;
+        let pad = 1280.0 * 0.012;
+        let column = width * (1.0 - title_h / 720.0);
+        {
+            let t = m.title().borrow();
+            assert_eq!(t.get_horizontal_alignment(), Alignment::Left);
+            assert_eq!(t.get_position().x, pad);
+            assert!((t.get_size().x - (column - 2.0 * pad)).abs() < 1e-3);
+        }
+        // fitted in the title's height less 15 % on each side, centered in
+        // its column
+        let size = image.borrow().get_size();
+        assert!(size.y > 0.0 && size.y <= title_h * 0.7 + 1e-3, "{size:?}");
+        m.render(&Transform::IDENTITY);
+        let pos = image.borrow().get_position();
+        assert!((pos.x + size.x / 2.0 - (column + (width - column) / 2.0)).abs() <= 1.0);
+        assert!((pos.y + size.y / 2.0 - title_h / 2.0).abs() <= 1.0);
+
+        // in place of the title
+        m.set_subtitle("fake");
+        m.set_title_image(Some(MenuTitleImage::image(image.clone())), true);
+        assert!(!m.title().borrow().is_visible());
+        m.render(&Transform::IDENTITY);
+        let size = image.borrow().get_size();
+        let pos = image.borrow().get_position();
+        assert!((pos.x + size.x / 2.0 - width / 2.0).abs() <= 1.0);
+
+        // removed: the title is back, centered, alone in its cell
+        m.set_title_image(None, false);
+        m.set_subtitle("");
+        assert!(m.title().borrow().is_visible());
+        assert_eq!(
+            m.title().borrow().get_horizontal_alignment(),
+            Alignment::Center
+        );
+        assert!((m.title_height() - title_h).abs() < 1e-3);
     }
 }
