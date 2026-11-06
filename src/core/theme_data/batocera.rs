@@ -21,7 +21,7 @@ use super::{
     CURRENT_THEME_FORMAT_VERSION, ElementPropertyType, MAX_INCLUDE_DEPTH,
     MINIMUM_THEME_FORMAT_VERSION, PropertyTypeMap, PropertyValue, ThemeData, ThemeDialect,
     ThemeElement, ThemeException, ThemeView, atof, html_color, load_xml_file, ostream_float,
-    split_names,
+    split_names, theme_canonical_path,
 };
 use crate::core::math::{Vec2, Vec4};
 use crate::core::resources::resource_manager;
@@ -64,7 +64,8 @@ fn bool_text(b: bool) -> String {
 }
 
 /// Batocera's `resolveRelativePath`: `./` and `~/` are expanded (with a
-/// canonical path for `./..` and `././`), `.` is the folder, anything else
+/// canonical path for `./..` and `././`, remembered during a loading pass:
+/// [`theme_canonical_path`]), `.` is the folder, anything else
 /// is kept as is (so `{game:image}` stays a binding).
 fn resolve_relative_path(path: &str, relative_to: &str) -> String {
     let b = path.as_bytes();
@@ -76,12 +77,12 @@ fn resolve_relative_path(path: &str, relative_to: &str) -> String {
     }
     if b[0] == b'.' && matches!(b.get(1), Some(b'/' | b'\\')) {
         if b.get(2) == Some(&b'.') && matches!(b.get(3), Some(b'.' | b'/' | b'\\')) {
-            return fs::get_canonical_path(&format!("{relative_to}{}", &path[1..]));
+            return theme_canonical_path(&format!("{relative_to}{}", &path[1..]));
         }
         return fs::get_generic_path(&format!("{relative_to}{}", &path[1..]));
     }
     if b[0] == b'~' && matches!(b.get(1), Some(b'/' | b'\\')) {
-        return fs::get_canonical_path(&format!("{}{}", fs::get_home_path(), &path[1..]));
+        return theme_canonical_path(&format!("{}{}", fs::get_home_path(), &path[1..]));
     }
     fs::get_generic_path(path)
 }

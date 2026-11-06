@@ -967,6 +967,50 @@ fn theme_file_exists(path: &str) -> bool {
     crate::core::resources::resource_manager::file_exists(path)
 }
 
+/// Canonical paths and symbolic link answers a loading pass keeps, each at
+/// most (the map starts over when full): Batocera's carbon names about 120
+/// files through `./..`, in about 30 folders.
+const PASS_CANONICAL_PATHS_MAX: usize = 4096;
+
+/// `getCanonicalPath(path)` for a path read from a theme file (Batocera's
+/// `./..`, `././` and `~/` paths). During a loading pass, an absolute path
+/// is canonicalized once per pass, and each folder's `lstat` (and
+/// `readlink` for a link) is asked once: ES canonicalizes the path of every
+/// property, one `lstat` per path component (Batocera's carbon: about 420
+/// paths per system, 7 to 20 components each). Same result: the theme's
+/// files and folders don't change during a pass, as for its other caches.
+fn theme_canonical_path(path: &str) -> String {
+    if !in_pass() || !fs::is_absolute(path) {
+        return fs::get_canonical_path(path);
+    }
+    if let Some(Some(known)) = with_pass(|p| p.canonical_paths.get(path).cloned()) {
+        return known;
+    }
+    let canonical = fs::get_canonical_path_with(path, pass_link_target);
+    with_pass(|p| bounded_insert(&mut p.canonical_paths, path, canonical.clone()));
+    canonical
+}
+
+/// The target of the symbolic link `path` (`None`: not a link), asked once
+/// per loading pass (see [`theme_canonical_path`]).
+fn pass_link_target(path: &str) -> Option<String> {
+    if let Some(Some(known)) = with_pass(|p| p.link_targets.get(path).cloned()) {
+        return known;
+    }
+    let target = fs::is_symlink(path).then(|| fs::resolve_symlink(path));
+    with_pass(|p| bounded_insert(&mut p.link_targets, path, target.clone()));
+    target
+}
+
+/// Inserts into a pass cache holding at most [`PASS_CANONICAL_PATHS_MAX`]
+/// entries (cleared when full).
+fn bounded_insert<V>(map: &mut HashMap<String, V>, key: &str, value: V) {
+    if map.len() >= PASS_CANONICAL_PATHS_MAX && !map.contains_key(key) {
+        map.clear();
+    }
+    map.insert(key.to_owned(), value);
+}
+
 /// What a theme loading pass shares between its threads (see
 /// [`FileCacheScope`]).
 #[derive(Default)]
@@ -975,6 +1019,10 @@ struct LoadingPass {
     files: HashMap<String, Result<Arc<XmlDocument>, &'static str>>,
     /// The folders [`is_real_folder`] checked.
     real_folders: HashMap<String, bool>,
+    /// The canonical paths [`theme_canonical_path`] computed, by path.
+    canonical_paths: HashMap<String, String>,
+    /// The symbolic link targets it asked for (`None`: not a link).
+    link_targets: HashMap<String, Option<String>>,
     /// The theme sets, with the folders they were listed from.
     theme_sets: Option<(Vec<String>, BTreeMap<String, ThemeSet>)>,
     /// The element properties of the themes loaded so far, shared with the
@@ -2777,6 +2825,85 @@ mod tests {
             assert_eq!(fs::exists(&path), expected, "{path}");
         }
         assert!(theme_file_exists(":/frame.png"));
+    }
+
+    #[test]
+    fn theme_canonical_paths_agree_with_es_and_last_one_pass() {
+        let _lock = fs::test_home_lock();
+        let dir = Dir::new();
+        dir.write("real/art/x.png", "");
+        dir.write("real/views/menu.xml", "");
+        let root = &dir.path;
+        let link = |target: &str, at: &str| {
+            std::os::unix::fs::symlink(target, format!("{root}/{at}")).unwrap();
+        };
+        // the theme folder through a link (the harness's home), a relative
+        // link, a link cycle and a dangling link
+        link(&format!("{root}/real"), "theme");
+        link("real/art", "art");
+        link("loop_b", "loop_a");
+        link("loop_a", "loop_b");
+        link("nowhere", "dangling");
+        let paths: Vec<String> = [
+            "theme/views/../art/x.png",
+            "theme/views/../../theme/art/x.png",
+            "theme/views/./../art/missing.png",
+            "art/../views/menu.xml",
+            "real/views/../art/x.png",
+            "loop_a/x/../y",
+            "dangling/../x",
+            "theme/views/../../../../../..",
+        ]
+        .iter()
+        .map(|rel| format!("{root}/{rel}"))
+        .chain(["relative/./x".to_owned(), ":/help.svg".to_owned()])
+        .collect();
+
+        // without a pass: ES's getCanonicalPath
+        let es: Vec<String> = paths.iter().map(|p| fs::get_canonical_path(p)).collect();
+        for (path, es) in paths.iter().zip(&es) {
+            assert_eq!(theme_canonical_path(path), *es, "{path}");
+        }
+        assert_eq!(es[0], format!("{root}/real/art/x.png"));
+
+        {
+            let _pass = FileCacheScope::new();
+            for _ in 0..2 {
+                for (path, es) in paths.iter().zip(&es) {
+                    assert_eq!(theme_canonical_path(path), *es, "{path}");
+                }
+            }
+            // remembered for the pass: the link changed meanwhile is not
+            // seen (the theme's files don't change during a pass)
+            std::fs::remove_file(format!("{root}/theme")).unwrap();
+            assert_eq!(theme_canonical_path(&paths[0]), es[0]);
+            // a path not asked yet reuses the folders' answers
+            assert_eq!(
+                theme_canonical_path(&format!("{root}/theme/views/../art/y.png")),
+                format!("{root}/real/art/y.png")
+            );
+            let kept = with_pass(|p| (p.canonical_paths.len(), p.link_targets.len())).unwrap();
+            assert!(kept.0 <= paths.len() + 1 && kept.1 > 0, "{kept:?}");
+        }
+        // the next pass asks the file system again
+        let _pass = FileCacheScope::new();
+        assert_eq!(
+            theme_canonical_path(&paths[0]),
+            format!("{root}/theme/art/x.png")
+        );
+    }
+
+    #[test]
+    fn pass_caches_are_bounded() {
+        let mut map = HashMap::new();
+        for i in 0..PASS_CANONICAL_PATHS_MAX + 10 {
+            bounded_insert(&mut map, &format!("/p{i}"), i);
+            assert!(map.len() <= PASS_CANONICAL_PATHS_MAX);
+        }
+        // a known key never clears the map
+        let len = map.len();
+        bounded_insert(&mut map, &format!("/p{}", PASS_CANONICAL_PATHS_MAX + 9), 0);
+        assert_eq!(map.len(), len);
     }
 
     #[test]
