@@ -554,10 +554,15 @@ impl Settings {
     /// "don't save" list. MiSTerStation: nor an added key left at its
     /// default (`is_default`). `format` writes the value into `value`, a
     /// buffer reused for every entry.
-    fn save_map<V>(
+    ///
+    /// With `defaults` (Batocera's `saveMap`, on a Batocera installation):
+    /// nor an entry at its default, nor an entry without default holding
+    /// the type's zero value.
+    fn save_map<V: PartialEq + Default>(
         w: &mut Writer,
         value: &mut String,
         map: &BTreeMap<String, V>,
+        defaults: Option<&BTreeMap<String, V>>,
         type_: &str,
         format: impl Fn(&V, &mut String),
         is_default: impl Fn(AddedDefault, &V) -> bool,
@@ -569,6 +574,13 @@ impl Settings {
             }
             if added_unsaved(name, |d| is_default(d, v)) {
                 continue;
+            }
+            if let Some(defaults) = defaults {
+                match defaults.get(name) {
+                    Some(d) if d == v => continue,
+                    None if *v == V::default() => continue,
+                    _ => {}
+                }
             }
 
             value.clear();
@@ -588,6 +600,24 @@ impl Settings {
     /// each, 1,400 for a full file; here one buffer, plus one `String` per
     /// float). A test compares the two.
     pub fn to_xml(&self) -> String {
+        self.to_xml_as(None)
+    }
+
+    /// The file Batocera's `saveFile` writes, on a Batocera installation,
+    /// so that Batocera's own tools and its ES keep reading it: the
+    /// settings in a `<config>` element, only those that differ from their
+    /// default (an unknown key only when it is not the type's zero value or
+    /// an empty string), and the "don't save" list applied to the strings
+    /// too.
+    pub fn to_xml_batocera(&self) -> String {
+        let mut defaults = Settings::default();
+        defaults.set_defaults();
+        self.to_xml_as(Some(&defaults))
+    }
+
+    /// [`to_xml`](Self::to_xml), or with `defaults`
+    /// [`to_xml_batocera`](Self::to_xml_batocera).
+    fn to_xml_as(&self, defaults: Option<&Settings>) -> String {
         let entries = self.bool_map.len()
             + self.int_map.len()
             + self.float_map.len()
@@ -600,11 +630,16 @@ impl Settings {
         // a line is about 45 bytes
         let mut w = Writer::with_capacity(64 * (entries + 1));
         let mut value = String::new();
+        if defaults.is_some() {
+            // Batocera: the root element
+            w.start_element("config");
+        }
 
         Self::save_map(
             &mut w,
             &mut value,
             &self.bool_map,
+            defaults.map(|d| &d.bool_map),
             "bool",
             |v, out| out.push_str(if *v { "true" } else { "false" }),
             |d, v| d == AddedDefault::Bool(*v),
@@ -613,6 +648,7 @@ impl Settings {
             &mut w,
             &mut value,
             &self.int_map,
+            defaults.map(|d| &d.int_map),
             "int",
             |v, out| push_int(out, *v),
             |d, v| d == AddedDefault::Int(*v),
@@ -621,6 +657,7 @@ impl Settings {
             &mut w,
             &mut value,
             &self.float_map,
+            defaults.map(|d| &d.float_map),
             "float",
             |v, out| out.push_str(&xml_writer::format_float(*v)),
             |d, v| d == AddedDefault::Float(*v),
@@ -633,6 +670,17 @@ impl Settings {
             if added_unsaved(name, |d| matches!(d, AddedDefault::String(s) if s == value)) {
                 continue;
             }
+            if let Some(defaults) = defaults {
+                // Batocera: the "don't save" list, then the defaults
+                if SETTINGS_DONT_SAVE.contains(&name.as_str()) {
+                    continue;
+                }
+                match defaults.string_map.get(name) {
+                    Some(d) if d == value => continue,
+                    None if value.is_empty() => continue,
+                    _ => {}
+                }
+            }
             w.start_element("string")
                 .attribute("name", name)
                 .attribute("value", value);
@@ -640,6 +688,10 @@ impl Settings {
         }
 
         for (name, map) in &self.map_int_map {
+            // Batocera: a map at its default is left out too
+            if defaults.is_some_and(|d| d.map_int_map.get(name) == Some(map)) {
+                continue;
+            }
             w.start_element("map").attribute("name", name);
             let datatype = "int";
             w.attribute("type", datatype);
@@ -655,6 +707,9 @@ impl Settings {
             w.end_element();
         }
 
+        if defaults.is_some() {
+            w.end_element();
+        }
         w.finish()
     }
 
@@ -664,7 +719,12 @@ impl Settings {
         // ES bug fixed: pugixml truncates the file in place; written
         // atomically so a power cut keeps the previous file (as
         // `Document::save_file`).
-        let _ = file_system_util::write_file_atomic(path, self.to_xml().as_bytes());
+        let xml = if super::installation::is_batocera() {
+            self.to_xml_batocera()
+        } else {
+            self.to_xml()
+        };
+        let _ = file_system_util::write_file_atomic(path, xml.as_bytes());
     }
 
     /// `loadFile` from `path`.
@@ -1633,6 +1693,35 @@ mod tests {
         assert_eq!(b.get_string("ThemeSet"), "NeoGeo");
         assert!(b.get_bool("EnableSounds"));
         assert_eq!(b.get_int("MaxVRAM"), 216);
+
+        // written back in Batocera's form on a Batocera installation: in
+        // <config>, only what differs from the defaults
+        let mut c = defaults();
+        c.set_int("ScreenSaverTime", 180000);
+        c.set_string("ThemeSet", "NeoGeo");
+        let sounds = c.get_bool("EnableSounds");
+        c.set_bool("EnableSounds", sounds);
+        c.set_bool("MiSTerStationTestOn", true);
+        c.set_bool("MiSTerStationTestOff", false);
+        c.set_string("MiSTerStationTestEmpty", "");
+        c.set_bool("VSync", false);
+        assert_eq!(
+            c.to_xml_batocera(),
+            "<?xml version=\"1.0\"?>\n<config>\n\
+             \t<bool name=\"MiSTerStationTestOn\" value=\"true\" />\n\
+             \t<int name=\"ScreenSaverTime\" value=\"180000\" />\n\
+             \t<string name=\"ThemeSet\" value=\"NeoGeo\" />\n</config>\n"
+        );
+        // read back the same
+        let path = dir.path().join("written.cfg").to_str().unwrap().to_owned();
+        std::fs::write(&path, c.to_xml_batocera()).unwrap();
+        let mut d = defaults();
+        d.load_file_from(&path);
+        assert_eq!(d.get_int("ScreenSaverTime"), 180000);
+        assert_eq!(d.get_string("ThemeSet"), "NeoGeo");
+        assert!(d.get_bool("MiSTerStationTestOn"));
+        // ES's form elsewhere: no root element
+        assert!(!c.to_xml().contains("<config>"));
 
         // unparsable file: nothing changes
         let bad = dir.path().join("bad.cfg").to_str().unwrap().to_owned();
