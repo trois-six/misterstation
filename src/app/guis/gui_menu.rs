@@ -39,6 +39,7 @@ use crate::app::volume_control;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, make_arrow};
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
@@ -55,7 +56,7 @@ use crate::core::math;
 use crate::core::platform::QuitMode;
 use crate::core::power_saver::{self, Mode};
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font, font_size_medium, font_size_small};
+use crate::core::resources::font::{Alignment, Font, font_size_small};
 use crate::core::resources::rtl;
 use crate::core::scripting;
 use crate::core::settings;
@@ -75,17 +76,19 @@ pub struct GuiMenu {
     version: Rc<RefCell<TextComponent>>,
 }
 
-/// `Font::get(FONT_SIZE_MEDIUM)`.
+/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
+/// the same font by default).
 fn font_medium() -> Rc<Font> {
-    Font::get(font_size_medium() as i32, Font::get_default_path())
+    menu_theme().text_font()
 }
 
-/// `std::make_shared<TextComponent>(window, text, Font::get(FONT_SIZE_MEDIUM), 0x777777FF)`.
+/// `std::make_shared<TextComponent>(window, text, Font::get(FONT_SIZE_MEDIUM), 0x777777FF)`
+/// (Batocera: the menu theme's text font and color, ES's by default).
 fn medium_text(text: &str) -> Rc<RefCell<TextComponent>> {
     gui_component::make(TextComponent::with_text(
         text,
         font_medium(),
-        0x777777FF,
+        menu_theme().text_color,
         Alignment::start(),
     ))
 }
@@ -228,11 +231,18 @@ impl GuiMenu {
 
         {
             let mut version = self.version.borrow_mut();
-            version.set_font(Some(Font::get(
-                font_size_small() as i32,
-                Font::get_default_path(),
-            )));
-            version.set_color(0x5E5E5EFF);
+            let theme = menu_theme();
+            if theme.themed {
+                // Batocera: the menu theme's footer
+                version.set_font(Some(theme.footer_font()));
+                version.set_color(theme.footer_color);
+            } else {
+                version.set_font(Some(Font::get(
+                    font_size_small() as i32,
+                    Font::get_default_path(),
+                )));
+                version.set_color(0x5E5E5EFF);
+            }
             version.set_text(&format!(
                 "EMULATIONSTATION V{}{build_date}",
                 string_util::to_upper(PROGRAM_VERSION_STRING)
@@ -242,9 +252,10 @@ impl GuiMenu {
         self.base.add_child(self.version.clone());
     }
 
-    /// `addEntry` (ES's `color` is always `0x777777FF`), with Batocera's
-    /// `iconName` (M1): the theme's menu icon before the label, when the
-    /// theme's `menu` view has one.
+    /// `addEntry` (ES's `color` is always `0x777777FF`; Batocera: the menu
+    /// theme's text color and font), with Batocera's `iconName` (M1): the
+    /// theme's menu icon before the label, when the theme's `menu` view
+    /// has one.
     fn add_entry(
         &mut self,
         name: &str,
@@ -252,7 +263,7 @@ impl GuiMenu {
         func: impl Fn() + 'static,
         icon_name: &str,
     ) {
-        let color = 0x777777FF;
+        let color = menu_theme().text_color;
         let font = font_medium();
 
         // populate the list

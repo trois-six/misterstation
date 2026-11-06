@@ -42,7 +42,10 @@ use crate::core::components::component_list::{ComponentList, ComponentListRow};
 use crate::core::components::date_time_component::DateTimeComponent;
 use crate::core::components::date_time_edit_component::{DateTimeEditComponent, DisplayMode};
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_component::{make_button_grid, title_vert_padding};
+use crate::core::components::menu_component::{
+    MenuFrameShader, make_button_grid, title_vert_padding,
+};
+use crate::core::components::menu_theme::{MenuTheme, menu_theme};
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
@@ -55,11 +58,9 @@ use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::tr;
-use crate::core::math::{Vec2, Vec2i, Vec3};
+use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
-use crate::core::resources::font::{
-    Alignment, FONT_PATH_LIGHT, Font, font_size_large, font_size_small,
-};
+use crate::core::resources::font::{Alignment, FONT_PATH_LIGHT, Font, font_size_small};
 use crate::core::utils::time_util::DateTime;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
@@ -504,12 +505,24 @@ fn to_float(s: &str, ok: &mut bool) -> f32 {
     f
 }
 
-/// A row label of the editor (`Font::get(FONT_SIZE_SMALL)`, `0x777777FF`).
+/// The font of the editor's labels and values: `Font::get(FONT_SIZE_SMALL,
+/// path)`, Batocera's menu theme `Text.font` with a `batocera` theme.
+fn row_font(theme: &MenuTheme, path: &str) -> Rc<Font> {
+    if theme.themed {
+        theme.text_font()
+    } else {
+        Font::get(font_size_small() as i32, path)
+    }
+}
+
+/// A row label of the editor (`Font::get(FONT_SIZE_SMALL)`, `0x777777FF`;
+/// Batocera: the menu theme's text font and color).
 fn row_label(text: &str) -> Rc<RefCell<TextComponent>> {
+    let theme = menu_theme();
     gui_component::make(TextComponent::with_text(
         text,
-        Font::get(font_size_small() as i32, Font::get_default_path()),
-        0x777777FF,
+        row_font(&theme, Font::get_default_path()),
+        theme.text_color,
         Alignment::start(),
     ))
 }
@@ -522,10 +535,11 @@ fn add_value_with_arrow(
     screen_width: f32,
 ) -> ComponentRef {
     let lbl_height = lbl.borrow().get_size().y;
+    let theme = menu_theme();
     let ed: ComponentRef = gui_component::make(TextComponent::with_text(
         "",
-        Font::get(font_size_small() as i32, FONT_PATH_LIGHT),
-        0x777777FF,
+        row_font(&theme, FONT_PATH_LIGHT),
+        theme.text_color,
         Alignment::Right,
     ));
     let height = lbl_height * 0.71;
@@ -539,7 +553,8 @@ fn add_value_with_arrow(
     let bracket = gui_component::make(ImageComponent::new());
     {
         let mut b = bracket.borrow_mut();
-        b.set_image(":/arrow.svg", false);
+        // Batocera: the menu theme's arrow, tinted on the selected row
+        b.set_image(&theme.icon_arrow, false);
         let letter_height = lbl
             .borrow()
             .get_font()
@@ -564,6 +579,8 @@ pub struct GuiMetaDataEd {
     buttons: Rc<RefCell<ComponentGrid>>,
 
     inner: Rc<Inner>,
+    /// Batocera: the menu theme's `menuShader` under the frame.
+    menu_shader: MenuFrameShader,
 }
 
 impl GuiMetaDataEd {
@@ -580,7 +597,11 @@ impl GuiMetaDataEd {
     ) -> Self {
         let mut base = GuiComponentBase::new();
         let id = base.id();
+        // Batocera: the menu theme's frame, title and small text (ES's by
+        // default)
+        let theme = menu_theme();
         let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
+        theme.apply_frame(&mut background.borrow_mut());
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 3)));
 
         base.add_child(background.clone());
@@ -590,8 +611,8 @@ impl GuiMetaDataEd {
 
         let title = gui_component::make(TextComponent::with_text(
             tr("EDIT METADATA"),
-            Font::get(font_size_large() as i32, Font::get_default_path()),
-            0x555555FF,
+            theme.title_font(),
+            theme.title_color,
             Alignment::Center,
         ));
         let md_type = md.metadata.borrow().get_type();
@@ -607,8 +628,8 @@ impl GuiMetaDataEd {
             ));
         let subtitle = gui_component::make(TextComponent::with_text(
             &subt,
-            Font::get(font_size_small() as i32, Font::get_default_path()),
-            0x777777FF,
+            theme.text_small_font(),
+            theme.text_small_color,
             Alignment::Center,
         ));
         {
@@ -931,6 +952,7 @@ impl GuiMetaDataEd {
             list,
             buttons: button_grid,
             inner,
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
 
         // resize + center
@@ -1045,6 +1067,20 @@ impl GuiComponent for GuiMetaDataEd {
         prompts.push(("b".to_owned(), "back".to_owned()));
         prompts.push(("start".to_owned(), "close".to_owned()));
         prompts
+    }
+
+    /// `GuiComponent::render`, with Batocera's `menuShader` under the frame
+    /// (nothing more without one).
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        let trans = *parent_trans * self.get_transform();
+        if self.menu_shader.is_active() {
+            self.menu_shader
+                .render(&mut self.background.borrow_mut(), &trans);
+        }
+        self.base.render_children(&trans);
     }
 }
 
