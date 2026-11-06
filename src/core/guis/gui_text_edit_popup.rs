@@ -4,7 +4,8 @@
 //! ES's popup ([`EsTextEditPopup`]) has a title, a single or multi-line
 //! [`TextEditComponent`] and OK / CANCEL buttons. OK calls the callback
 //! with the edited text, then closes the popup (`delete this`, here
-//! [`window::remove_gui`]).
+//! [`window::remove_gui`]). With a `batocera` menu theme it has
+//! Batocera's RESET button between them: the callback gets an empty text.
 //!
 //! Callers build a [`GuiTextEditPopup`]: a factory that builds Batocera's
 //! on-screen keyboard ([`GuiTextEditPopupKeyboard`], feature P6) in its
@@ -263,23 +264,34 @@ impl EsTextEditPopup {
         }
 
         let ok_text = text.clone();
-        let buttons = vec![
-            gui_component::make(ButtonComponent::new(
-                accept_btn_text,
-                accept_btn_text,
+        let reset_callback = ok_callback.clone();
+        let mut buttons = vec![gui_component::make(ButtonComponent::new(
+            accept_btn_text,
+            accept_btn_text,
+            Some(Rc::new(move || {
+                let value = ok_text.borrow().get_value();
+                ok_callback(&value);
+                // delete this
+                window::remove_gui(id);
+            })),
+        ))];
+        if theme.themed {
+            // Batocera: RESET, an empty value
+            buttons.push(gui_component::make(ButtonComponent::new(
+                tr("RESET"),
+                tr("RESET"),
                 Some(Rc::new(move || {
-                    let value = ok_text.borrow().get_value();
-                    ok_callback(&value);
+                    reset_callback("");
                     // delete this
                     window::remove_gui(id);
                 })),
-            )),
-            gui_component::make(ButtonComponent::new(
-                tr("CANCEL"),
-                "discard changes",
-                Some(Rc::new(move || window::remove_gui(id))),
-            )),
-        ];
+            )));
+        }
+        buttons.push(gui_component::make(ButtonComponent::new(
+            tr("CANCEL"),
+            "discard changes",
+            Some(Rc::new(move || window::remove_gui(id))),
+        )));
 
         let button_grid = make_button_grid(&buttons);
 
@@ -545,6 +557,51 @@ mod tests {
         press(&cfg, SDLK_ESCAPE);
         assert_eq!(window::get_gui_stack_size(), 0);
         assert!(log.borrow().is_empty());
+        set_use_keyboard(true);
+    }
+
+    #[test]
+    fn batocera_theme_adds_reset_between_ok_and_cancel() {
+        use crate::core::components::menu_theme::{MenuTheme, set_menu_theme};
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        clear_stack();
+        let log = Log::default();
+        let cfg = keyboard();
+        set_use_keyboard(false);
+
+        // ES's popup: OK, CANCEL
+        let labels = |p: &GuiTextEditPopup| -> Vec<String> {
+            let es = p.es().unwrap();
+            let grid = es.button_grid.borrow();
+            (0..grid.base().get_child_count())
+                .filter_map(|i| {
+                    let c = grid.base().get_child(i).borrow();
+                    c.as_any()
+                        .downcast_ref::<ButtonComponent>()
+                        .map(|b| b.get_text().to_owned())
+                })
+                .collect()
+        };
+        set_menu_theme(None);
+        let p = GuiTextEditPopup::new("name", "abc", callback(&log), false);
+        assert_eq!(labels(&p), ["OK", "CANCEL"]);
+
+        set_menu_theme(Some(MenuTheme {
+            themed: true,
+            ..MenuTheme::default()
+        }));
+        let p = GuiTextEditPopup::new("name", "abc", callback(&log), false);
+        assert_eq!(labels(&p), ["OK", "RESET", "CANCEL"]);
+        // RESET: an empty value, then the popup closes
+        push(p);
+        press(&cfg, SDLK_DOWN);
+        press(&cfg, SDLK_RIGHT);
+        press(&cfg, SDLK_RETURN);
+        assert_eq!(*log.borrow(), ["ok \"\" stack=1"]);
+        assert_eq!(window::get_gui_stack_size(), 0);
+
+        set_menu_theme(None);
         set_use_keyboard(true);
     }
 
