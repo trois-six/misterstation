@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera theme dialect: rendering in the core components"
-description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), with their costs."
+description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:32:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T21:00:29Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -29,6 +29,10 @@ sources:
   - { id: batocera-video-base, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/VideoComponent.cpp, title: Batocera VideoComponent.cpp }
   - { id: batocera-renderer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/renderers/Renderer.cpp, title: "Batocera Renderer.cpp (ScreenSettings::fullScreenMenus)" }
   - { id: batocera-guis, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis, title: "Batocera es-app/src/guis (GuiGameScraper, GuiSaveState, GuiGameOptions...)" }
+  - { id: batocera-text-edit, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/TextEditComponent.cpp, title: "Batocera TextEditComponent.cpp (BLINKTIME)" }
+  - { id: batocera-text-edit-popup, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiTextEditPopup.cpp, title: "Batocera GuiTextEditPopup.cpp (RESET)" }
+  - { id: batocera-font, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/resources/Font.cpp, title: "Batocera Font.cpp (menuScaling)" }
+  - { id: batocera-theme-installer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiThemeInstaller.cpp, title: "Batocera GuiThemeInstaller.cpp (centerWindow)" }
   - { id: batocera-popups, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis, title: "Batocera es-core/src/guis (GuiInfoPopup, GuiMsgBox...)" }
 ---
 
@@ -440,10 +444,8 @@ RetroPie themes keep ES's exactly:
 | Texts of the application GUIs | the menu theme's fonts and colors: the collection, random collection and screensaver (general, slideshow, video) options, the game list options and filter, the scraper search (the metadata labels and values in the small text, Batocera's `resizeMetadata`), the game and multi scrapers, the input configuration's mappings, the info popups and notification cards (their frames in the theme's colors, scaled by their opacity), the fast select (what the theme's `fastSelect` view does not style) | ES's hard-coded fonts and colors (the same values as the menu theme's defaults where Batocera's defaults are ES's) |
 
 The RetroAchievements menus (Batocera's) put their user and game pictures
-in that header with every theme. Kept from ES with a `batocera` theme:
-the behaviors that are not theming (the text cursor's blink, the popup's
-RESET button, the menus' slide-in animations) and the theme installer's
-window (ES's menu: Batocera's is wider, see "Deferred").
+in that header with every theme. Batocera's menu behaviors are described
+below ("Menu behaviors").
 
 Free when unused: with a RetroPie theme the bridge holds ES's defaults
 (no font, no file), each component tests `themed` or reads a value; the
@@ -469,6 +471,107 @@ is the theme's fonts (loaded when the first menu opens, shared with the
 font cache) and, per drawn frame, one `set_menu_color` per element of
 the visible rows (a comparison unless the color changes) and a second
 walk over the visible rows for the texts; nothing is allocated.
+
+## Menu behaviors
+
+Batocera's `GuiComponent::animateTo(from, to, flags, 350)`[^batocera-gui-component]
+opens some menus with a move, a zoom from nothing around the component's
+center and a fade in (per `flags`), over 350 ms after a 5 ms delay with a
+cubic ease-out, and not at all when `TransitionStyle` or `PowerSaverMode`
+is `instant`. Batocera runs it whatever the theme. Here
+(`gui_component::AnimateTo`): the existing animation system (a
+`LambdaAnimation` in the component's slot 0) records the eased step and
+the component applies it in its `update`, where Batocera's lambda runs;
+nothing is left once it ends.
+
+| Screen | Batocera's animation | Here |
+|---|---|---|
+| Main menu (not when rebuilt in a new language) | zoom and fade | `batocera` theme |
+| Game list options (SELECT) | zoom and fade, centered | `batocera` theme |
+| Quick access menu (SELECT on the systems) | zoom and fade, centered | `batocera` theme |
+| Game menu | full-screen menus: BACK button, zoom and fade; else a panel along the right edge (`min(50 %, 33 "S")`, at least a third of the screen, the screen's height plus 2 px) sliding in from it and fading in | `batocera` theme (the panel too); RetroPie themes: ES's centered menu, at once |
+| Navigation bar (systems) | slides in from the left edge, fading in | every theme (Batocera's own side bar) |
+| On-screen keyboard (single line) | zoom and fade | every theme (Batocera's keyboard) |
+| Save-state picker | slides up from the bottom edge, fading in | every theme (Batocera's panel) |
+| Image and document viewer | rises from the bottom edge with a zoom and a fade | every theme (Batocera's viewer) |
+
+The other menus and popups appear at once in Batocera too. While a
+menu fades its frame fades with it (Batocera's `NinePatchComponent`
+opacity), and with a `batocera` theme its buttons too (ES's buttons
+ignore their opacity); the keyboard's key boxes don't fade. A
+`menuShader` layer is computed once at the menu's place at rest and
+drawn stretched over the zooming or moving frame (as for the zooming
+popups), not at every step.
+
+The text cursor (`TextEditComponent`[^batocera-text-edit], with a
+`batocera` theme): it blinks while editing (shown for the first 500 ms of
+each second, always while it moves; moving it starts the period again)
+and shows at a quarter of the text color's opacity while not editing.
+The blink counts with the frame delta and asks the main loop to wake up
+at each change (`power_saver::wake_in`): no timer. ES's text-edit popup
+(`UseOSK` off) gets Batocera's RESET button between OK and CANCEL
+(`GuiTextEditPopup`[^batocera-text-edit-popup]: the callback gets an
+empty text, the popup closes). The on-screen keyboard has its own RESET
+key with every theme.
+
+`MenuFontScale` (Batocera's `ScreenSettings::menuFontScale`, used by
+`Font::get(..., menuScaling)` for the menu theme's fonts[^batocera-font]):
+the fonts the `menu` view sets (`fontPath` or `fontSize`) are that many
+times larger: the setting when it is a number above 0 and below 4, else
+1.5 below 320 pixels in the smaller dimension, 1.31 below 720, 1 above.
+Batocera decides on its render size, which is its output; here on the
+output, recorded in the theme environment
+(`ThemeEnvironment::output_width` / `output_height`, `menu_font_scale`):
+on MiSTer the 640x360 surface shown at 720p or 1080p keeps its sizes, at
+240p (a CRT) they are 1.5 times larger. The fonts the theme does not set
+keep ES's sizes. The size base is the screen's smaller dimension, as in
+Batocera.
+
+Batocera's small-screen sizes (`isSmallScreen`, on the output): the
+slider is 25 % of the screen wide (15 %) with a `batocera` theme; the
+system carousel's text logos (a system without a logo image) use the
+medium font with a `batocera` theme (the carousel component already
+did); the message box has no icon there and centers its text (already
+done).
+
+The theme installer (Batocera's `GuiThemeInstaller`[^batocera-theme-installer],
+every theme: ES has none) keeps Batocera's window whatever its rows:
+`min(1.125 x the screen height, 90 % of its width)` by 87.5 % of the
+height, centered; the whole screen with Batocera's full-screen menus
+(`MenuComponent::set_fixed_size`). Its header is the menu's title and
+subtitle (Batocera spaces them by 3 % of the window's height plus 5 % of
+the screen's; here the menu's subtitle paddings).
+
+Costs: with a RetroPie theme, one `themed` test per menu opened and one
+per text field built; the cursor and slider read a flag. Opening an
+animated menu: one `Rc` and the animation controller (about 100 bytes)
+for 355 ms; each frame meanwhile redraws the union of the menu's
+previous and new bounds (the dirty rectangles), about the menu's area
+for a zoom; nothing once it ends. Measured with carbon in the
+`menus-batocera` scenario (1280x720, carbon's `blurfx` subset: the
+`fadeShader` background and the `menuShader` layer under every frame;
+`--set TransitionStyle=str:instant` for the same run without
+animations; perf-stats frame log, PC):
+
+| Opening | Animation frames | Drawn per frame | UI thread CPU per frame |
+|---|---|---|---|
+| Main menu (zoom) | 11 | 0.57 to 1.33 M pixels (0.37 to 0.50 M presented) | 14 to 24 ms; the first 700 ms after START: 305 ms of CPU, 62 ms without the animation |
+| Game menu (panel sliding in) | 14 | 0.67 to 1.3 M pixels (0.17 to 0.32 M presented) | 7 to 17 ms |
+| Keyboard (zoom) | 14 | 1.0 to 2.2 M pixels (0.40 to 0.60 M presented) | 11 to 18 ms |
+
+The menu's `menuShader` layer is computed once per opening, as without
+the animation; the heap peak does not change (57.3 MB). DE10-Nano
+estimate (the 640x360 surface: a quarter of the pixels; about 35
+instructions per drawn pixel, 600 M instructions per second, carbon
+without `menuShader` there): 5 to 12 M instructions per animation frame,
+10 to 20 ms, so the 350 ms opening runs at 25 to 50 frames per second and
+costs 0.2 to 0.35 s of one core per menu opened; nothing afterwards.
+`TransitionStyle` `instant` (or `PowerSaverMode` `instant`) removes it.
+The cursor's blink:
+a 2-pixel-wide rectangle redrawn twice a second while a field is
+edited, one wake-up per change. `MenuFontScale`: computed once per theme
+environment; a scaled font is rasterized at its size once (the font
+cache). The installer: none.
 
 ## Menu frames: `menuShader`
 
@@ -657,6 +760,7 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | Vertical marquee fades | 0 | 0 | per drawn frame (one pixel step every `autoScrollSpeed` ms): the text recorded once more offscreen and its visible glyphs copied (a 2,000-glyph description: about 0.1 ms on the A9); no allocation once warm |
 | `menuShader` | 0 | per menu or popup frame drawn first or moved: about 22 M instructions at 360p (36 ms), 41 M at 720p (55 to 70 M for the whole opening frame's addition, measured); 341 KB / 1.4 MB per open frame; the small popups less (below) | 0 (the cached texture drawn where the frame is dirty; stretched while a popup zooms) |
 | Menu layout | 0 | per menu built: one `themed` test, one `FullScreenMenu` lookup per layout; a title image: one image component, laid out with the header; the game menu's marquee: one `stat` and its texture | 0 |
+| Menu behaviors | 0 | per animated opening: an `Rc` and an animation controller for 355 ms; `MenuFontScale` once per theme environment | while opening: the menu's area redrawn per frame (see "Menu behaviors"); a blinking cursor: a 2x0.8-line rectangle twice a second while editing, one wake-up per change; 0 otherwise |
 | Menu theming | the `menu` view parsed with the theme | the bridge rebuilt once per theme change, its fonts loaded when the first menu opens | per drawn menu frame: one `set_menu_color` per element of the visible rows (a comparison unless the color changes), the visible rows walked twice; 0 with a RetroPie theme |
 
 ## Deviations
@@ -706,14 +810,15 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   hairline tab row) and the subtitle is measured at the menu's width
   (Batocera measures it at 88 % of the screen's). `FullScreenMenu` unset
   on a small output fills the menus only with a `batocera` theme (Batocera
-  fills them with any theme: RetroPie themes keep ES's sizes). The menu
-  fonts are not scaled by `MenuFontScale` (see "Deferred"). Colors are not scaled
-  by the opacity of a fading button (ES's buttons ignore it). Batocera
+  fills them with any theme: RetroPie themes keep ES's sizes). Batocera
   recolors the elements of the visible rows on every frame (a slider
-  rebuilds its value text each time); here only on a color change. The
-  text cursor keeps ES's behavior (Batocera blinks it and shows it at a
-  quarter of the text color while not editing) and ES's text-edit popup
-  keeps OK / CANCEL (Batocera adds RESET): behaviors, not theming.
+  rebuilds its value text each time); here only on a color change.
+* Menu behaviors: the opening animations of ES's menus, the blinking
+  cursor, the RESET button and the small-screen slider come with a
+  `batocera` theme only (Batocera has them with every theme: RetroPie
+  themes keep ES's menus); `MenuFontScale` is decided on the output
+  (Batocera: its render size). The keyboard's key boxes don't fade with
+  it.
 * Battery icons have no bundled defaults; plane mode is never reported.
 * Batocera clips every text extra to its box; here only texts with a
   marquee are clipped.
@@ -784,21 +889,10 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   (`logoBackgroundImage`); `gridtile.image` shaders of the `:selected`
   variant (the default element's `<shader>` applies).
 * `.m3u` items that are themselves animations show their first frame.
-* `MenuFontScale` (Batocera's `menuFontScale`: the menu theme's fonts
-  1.31 times larger on screens of 320 to 719 lines, 1.5 times below,
-  feature M2): it follows the render size, which on MiSTer is the 640x360
-  surface the FPGA scaler magnifies; deciding it on the output like
-  `isSmallScreen` needs the output size in the theme environment.
-* The theme installer's window (Batocera: `min(1.125 x the screen
-  height, 90 % of its width)` by 87.5 % of its height, a header of two
-  texts): MiSTerStation builds it on ES's menu, whose size follows its
-  rows.
-* Batocera's small-screen adjustments outside the menus' layout (the
-  message box's icon and alignment, the slider's knob, the carousel's
-  font).
-* The non-theming parts of Batocera's controls (the text cursor's blink,
-  the text-edit popup's RESET button) and the menus' slide-in
-  animations: see "Deviations".
+* Batocera's `FontScale` (every other font, theme fonts included, 1.31
+  times larger below 720 lines and 1.5 times below 320, feature M2): not
+  applied; with RetroPie themes it would change ES's rendering on small
+  outputs.
 
 ## Integration (other modules)
 
@@ -920,3 +1014,7 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera-renderer]: Batocera Renderer.cpp (ScreenSettings::fullScreenMenus)
 [^batocera-guis]: Batocera es-app/src/guis (GuiGameScraper, GuiSaveState, GuiGameOptions...)
 [^batocera-popups]: Batocera es-core/src/guis (GuiInfoPopup, GuiMsgBox...)
+[^batocera-text-edit]: Batocera TextEditComponent.cpp (BLINKTIME)
+[^batocera-text-edit-popup]: Batocera GuiTextEditPopup.cpp (RESET)
+[^batocera-font]: Batocera Font.cpp (menuScaling)
+[^batocera-theme-installer]: Batocera GuiThemeInstaller.cpp (centerWindow)
