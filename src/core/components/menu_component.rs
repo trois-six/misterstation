@@ -74,9 +74,9 @@ fn button_grid_horiz_padding(themed: bool) -> f32 {
 
 /// Where a menu of `size` goes: ES's place (centered across, 15 % of the
 /// screen height from the top), or the screen's center with Batocera's
-/// full-screen menus ([`full_screen_menus`]: a `batocera` menu theme on a
-/// small screen), as Batocera's `GuiSettings`, `GuiMenu`, option popups...
-/// place their menus.
+/// full-screen menus ([`full_screen_menus`]: `FullScreenMenu`, or a
+/// `batocera` menu theme on a small screen), as Batocera's `GuiSettings`,
+/// `GuiMenu`, option popups... place their menus.
 pub fn menu_position(size: Vec2) -> Vec3 {
     let (sw, sh) = (
         renderer::get_screen_width() as f32,

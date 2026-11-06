@@ -212,12 +212,9 @@ impl GuiMenu {
         gui.add_version_info();
         let size = gui.menu.borrow().get_size();
         gui.set_size_v(size);
-        let size = gui.base.size();
-        gui.set_position(
-            (renderer::get_screen_width() as f32 - size.x) / 2.0,
-            renderer::get_screen_height() as f32 * 0.15,
-            0.0,
-        );
+        // Batocera: centered when menus are full screen
+        let pos = menu_position(gui.base.size());
+        gui.set_position(pos.x, pos.y, 0.0);
         gui
     }
 
