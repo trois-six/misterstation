@@ -423,10 +423,19 @@ fn svg_pixels() {
                 .zip(ours.pixels.as_chunks::<4>().0)
                 .filter(|(a, b)| a != b)
                 .count();
-            diff.eq(
+            // nanosvg's arithmetic is reproduced, but sinf, cosf, tanf,
+            // acosf, atan2f and pow are the C library's: against the
+            // x86-64 glibc harness, the port built with another C library
+            // (musl, the DE10-Nano's) may round an arc, a rotation or a
+            // round join differently by a few pixels, as ES built there
+            // would
+            let other_libm = !cfg!(all(target_arch = "x86_64", target_env = "gnu"));
+            diff.eq_or_deviation(
                 format!("SVG {path} at height {h}: differing pixels"),
                 0,
                 differing,
+                other_libm && differing <= 16,
+                "core-resources: nanosvg uses the platform's C math functions (x86-64 glibc harness, musl target)",
             );
         }
     }
