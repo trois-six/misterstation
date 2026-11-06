@@ -658,3 +658,53 @@ fn option_values_are_shown_translated_and_stored_as_es_values() {
     locale::set_language("en_US");
     cleanup();
 }
+
+#[test]
+fn menus_open_with_batocera_s_animations_with_a_batocera_theme() {
+    use crate::core::components::test_util::use_blur_menu_theme;
+    use crate::core::math::Vec3;
+
+    let _env = Env::new();
+    set_defaults();
+
+    // ES's menu (a RetroPie theme): at its place at once
+    use_blur_menu_theme(false);
+    let menu = GuiMenu::new();
+    assert!(!menu.is_opening());
+    assert_eq!((menu.get_scale(), menu.get_opacity()), (1.0, 255));
+
+    // a `batocera` theme: zoomed from nothing and faded in, around its place
+    use_blur_menu_theme(true);
+    let mut menu = GuiMenu::new();
+    let rest = menu_position(menu.get_size());
+    assert!(menu.is_opening());
+    assert_eq!((menu.get_scale(), menu.get_opacity()), (0.0, 0));
+    menu.update(180);
+    let scale = menu.get_scale();
+    assert!(scale > 0.8 && scale < 1.0, "{scale}");
+    assert!(menu.get_position().x > rest.x);
+    // the menu inside fades with it
+    assert_eq!(menu.menu().borrow().get_opacity(), menu.get_opacity());
+    menu.update(200);
+    assert!(!menu.is_opening());
+    assert_eq!((menu.get_scale(), menu.get_opacity()), (1.0, 255));
+    assert_eq!(menu.get_position(), Vec3::new(rest.x, rest.y, 0.0));
+
+    // rebuilt in another language: no animation
+    assert!(!GuiMenu::with_animation(false).is_opening());
+
+    // the quick access menu
+    open_quick_access_menu();
+    with_top(|s: &GuiSettings| assert!(s.menu().borrow().is_opening()));
+    take_without_saving();
+
+    // TransitionStyle "instant": none
+    settings::set_string("TransitionStyle", "instant");
+    let menu = GuiMenu::new();
+    assert!(!menu.is_opening());
+    assert_eq!(menu.get_position(), Vec3::new(rest.x, rest.y, 0.0));
+    settings::set_string("TransitionStyle", "auto");
+
+    use_blur_menu_theme(false);
+    cleanup();
+}

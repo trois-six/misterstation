@@ -153,6 +153,18 @@ fn image_viewer_turns_pages_and_zooms() {
     show_images(&images);
     assert_eq!(window::get_gui_stack_size(), before + 1);
     let id = window::peek_gui_id().unwrap();
+    // Batocera's `animateTo`: rising from the bottom edge, zooming and
+    // fading in
+    crate::app::guis::gui_settings::test_util::with_top(|v: &GuiImageViewer| {
+        assert!(v.is_opening());
+        assert_eq!((v.get_scale(), v.get_opacity()), (0.0, 0));
+    });
+    window::update(400);
+    crate::app::guis::gui_settings::test_util::with_top(|v: &GuiImageViewer| {
+        assert!(!v.is_opening());
+        assert_eq!((v.get_scale(), v.get_opacity()), (1.0, 255));
+        assert_eq!(v.get_position(), crate::core::math::Vec3::ZERO);
+    });
     let cursor =
         || crate::app::guis::gui_settings::test_util::with_top(|v: &GuiImageViewer| v.cursor());
     assert_eq!(cursor(), 0);

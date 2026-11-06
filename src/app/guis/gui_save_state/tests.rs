@@ -215,13 +215,21 @@ fn picker_renders_in_the_lower_part_of_the_screen() {
     let size = gui.get_size();
     assert_eq!(size.x, renderer::get_screen_width() as f32);
     assert_eq!(size.y, (renderer::get_screen_height() as f32 * 0.4).round());
+    // Batocera's `animateTo`: sliding up from the bottom edge, fading in
+    assert!(gui.is_opening());
+    assert_eq!(gui.get_position().y, renderer::get_screen_height() as f32);
+    assert_eq!(gui.get_opacity(), 0);
+    // START NEW GAME only
+    assert_eq!(gui.items().len(), 1);
+    gui.update(16);
+    gui.render(&Transform::IDENTITY);
+    gui.update(400);
+    assert!(!gui.is_opening());
     assert_eq!(
         gui.get_position().y,
         renderer::get_screen_height() as f32 - size.y
     );
-    // START NEW GAME only
-    assert_eq!(gui.items().len(), 1);
-    gui.update(16);
+    assert_eq!(gui.get_opacity(), 255);
     gui.render(&Transform::IDENTITY);
     save_states::reset();
     unload_systems();

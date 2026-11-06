@@ -47,7 +47,9 @@ use crate::core::components::i_list::{
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::components::theme_ext::BoundComponents;
-use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
+use crate::core::gui_component::{
+    self, ComponentRef, GuiComponent, GuiComponentBase, animate_flags,
+};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
@@ -663,7 +665,13 @@ impl SystemView {
             let menu = gs.menu().clone();
             let mut menu = menu.borrow_mut();
             menu.set_size(w, sh);
-            menu.set_position(0.0, 0.0, 0.0);
+            // slides in from the left edge, fading in (Batocera's side
+            // bar, with every theme: ES has none)
+            menu.animate_to(
+                Vec2::new(-w, 0.0),
+                Vec2::ZERO,
+                animate_flags::OPACITY | animate_flags::POSITION,
+            );
         }
 
         let gs = gui_component::make(gs);
@@ -2161,7 +2169,19 @@ mod tests {
             let menu = gs.menu().borrow();
             assert_eq!(menu.list().borrow().size(), 3);
             assert_eq!(menu.get_size().y, 720.0);
+            // sliding in from the left edge (Batocera's `animateTo`)
+            assert!(menu.is_opening());
+            assert_eq!(menu.get_position().x, -menu.get_size().x);
+            assert_eq!(menu.get_opacity(), 0);
+        }
+        top.borrow_mut().update(400);
+        {
+            let top = top.borrow();
+            let gs = top.as_any().downcast_ref::<GuiSettings>().unwrap();
+            let menu = gs.menu().borrow();
+            assert!(!menu.is_opening());
             assert_eq!(menu.get_position(), Vec3::ZERO);
+            assert_eq!(menu.get_opacity(), 255);
         }
         // down then A: Sega
         window::input(&config, key("down", 1));

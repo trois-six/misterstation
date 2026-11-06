@@ -50,14 +50,18 @@ use crate::app::views::gamelist::hooks;
 use crate::app::views::ui_mode_controller;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, MenuTitleImage};
-use crate::core::components::menu_theme::menu_theme;
-use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
+use crate::core::components::menu_theme::{animate_menus, full_screen_menus, menu_theme};
+use crate::core::gui_component::{
+    self, ComponentId, GuiComponent, GuiComponentBase, animate_flags,
+};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{self, tr};
+use crate::core::math::Vec2;
 use crate::core::renderer;
+use crate::core::resources::font::DEFAULT_LINE_SPACING;
 use crate::core::utils::{file_system_util, string_util, time_util};
 use crate::core::{settings, window};
 
@@ -745,17 +749,60 @@ impl GuiGameOptions {
             state,
         };
 
-        // center the menu (ES's option menus)
-        gui.set_size(
+        let (sw, sh) = (
             renderer::get_screen_width() as f32,
             renderer::get_screen_height() as f32,
         );
-        let menu_size = gui.menu.borrow().get_size();
-        gui.menu.borrow_mut().set_position(
-            (renderer::get_screen_width() as f32 - menu_size.x) / 2.0,
-            (renderer::get_screen_height() as f32 - menu_size.y) / 2.0,
-            0.0,
-        );
+        gui.set_size(sw, sh);
+        if !menu_theme().themed {
+            // center the menu (ES's option menus)
+            let menu_size = gui.menu.borrow().get_size();
+            gui.menu.borrow_mut().set_position(
+                (sw - menu_size.x) / 2.0,
+                (sh - menu_size.y) / 2.0,
+                0.0,
+            );
+        } else if full_screen_menus() {
+            // Batocera: a BACK button, centered, opening with a zoom
+            let s = gui.state.clone();
+            let mut menu = gui.menu.borrow_mut();
+            menu.add_button(tr("BACK"), "go back", move || s.close());
+            menu.set_max_height(sh * 0.85);
+            let menu_size = menu.get_size();
+            let center = Vec2::new((sw - menu_size.x) / 2.0, (sh - menu_size.y) / 2.0);
+            if animate_menus() {
+                menu.animate_to(
+                    center,
+                    center,
+                    animate_flags::OPACITY | animate_flags::SCALE,
+                );
+            } else {
+                menu.set_position(center.x, center.y, 0.0);
+            }
+        } else {
+            // Batocera: a panel along the right edge, sliding in from it
+            let w = (sw * 0.5)
+                .min(
+                    menu_theme()
+                        .text_font()
+                        .size_text("S", DEFAULT_LINE_SPACING)
+                        .x
+                        * 33.0,
+                )
+                .max(sw / 3.0);
+            let mut menu = gui.menu.borrow_mut();
+            menu.set_size(w, sh + 2.0);
+            let to = Vec2::new(sw - w - 1.0, -1.0);
+            if animate_menus() {
+                menu.animate_to(
+                    Vec2::new(sw, -1.0),
+                    to,
+                    animate_flags::OPACITY | animate_flags::POSITION,
+                );
+            } else {
+                menu.set_position(to.x, to.y, 0.0);
+            }
+        }
         gui
     }
 
@@ -1103,6 +1150,56 @@ pub(crate) mod tests {
         open(&zelda);
         test_util::press(&cfg, test_util::SELECT);
         assert_eq!(window::get_gui_stack_size(), 1);
+    }
+
+    #[test]
+    fn batocera_theme_slides_a_panel_in_from_the_right() {
+        use crate::core::components::test_util::use_blur_menu_theme;
+        use crate::core::math::Vec3;
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        let zelda = test_util::child(system.get_root_folder(), "Zelda");
+        let (sw, sh) = (
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+
+        // ES's look: a centered menu, at once
+        use_blur_menu_theme(false);
+        let gui = open(&zelda);
+        let menu = gui.borrow().menu().clone();
+        assert!(!menu.borrow().is_opening());
+        let size = menu.borrow().get_size();
+        assert_eq!(menu.borrow().get_position().x, (sw - size.x) / 2.0);
+
+        // a `batocera` theme: a full-height panel along the right edge,
+        // sliding in from it and fading in; no button
+        use_blur_menu_theme(true);
+        let gui = open(&zelda);
+        let menu = gui.borrow().menu().clone();
+        let size = menu.borrow().get_size();
+        assert_eq!(size.y, sh + 2.0);
+        assert!(size.x >= sw / 3.0 && size.x <= sw * 0.5);
+        assert!(menu.borrow().buttons().is_empty());
+        assert!(menu.borrow().is_opening());
+        assert_eq!(menu.borrow().get_position(), Vec3::new(sw, -1.0, 0.0));
+        gui.borrow_mut().update(400);
+        assert!(!menu.borrow().is_opening());
+        assert_eq!(
+            menu.borrow().get_position(),
+            Vec3::new(sw - size.x - 1.0, -1.0, 0.0)
+        );
+        assert_eq!(menu.borrow().get_opacity(), 255);
+
+        // full-screen menus: BACK, opening with a zoom
+        settings::set_string("FullScreenMenu", "true");
+        let gui = open(&zelda);
+        let menu = gui.borrow().menu().clone();
+        assert_eq!(menu.borrow().buttons().len(), 1);
+        assert!(menu.borrow().is_opening());
+        assert_eq!(menu.borrow().get_scale(), 0.0);
+        settings::set_string("FullScreenMenu", "");
+        use_blur_menu_theme(false);
     }
 
     #[test]

@@ -50,11 +50,11 @@ use crate::app::views::{ui_mode_controller, view_controller};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, make_arrow};
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::{animate_menus, menu_theme};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
-    self, BasicComponent, ComponentId, GuiComponent, GuiComponentBase,
+    self, BasicComponent, ComponentId, GuiComponent, GuiComponentBase, animate_flags,
 };
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::guis::gui_text_edit_popup::{GuiTextEditPopup, OkCallback};
@@ -62,6 +62,7 @@ use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{self, tr};
+use crate::core::math::Vec2;
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font};
 use crate::core::settings;
@@ -967,11 +968,17 @@ impl GuiGamelistOptions {
         );
         let size = gui.base.size();
         let menu_size = gui.menu.borrow().get_size();
-        gui.menu.borrow_mut().set_position(
-            (size.x - menu_size.x) / 2.0,
-            (size.y - menu_size.y) / 2.0,
-            0.0,
-        );
+        let center = Vec2::new((size.x - menu_size.x) / 2.0, (size.y - menu_size.y) / 2.0);
+        if animate_menus() {
+            // Batocera: `mMenu.animateTo(center)`, a zoom and a fade
+            gui.menu.borrow_mut().animate_to(
+                center,
+                center,
+                animate_flags::OPACITY | animate_flags::SCALE,
+            );
+        } else {
+            gui.menu.borrow_mut().set_position(center.x, center.y, 0.0);
+        }
         gui
     }
 
@@ -1455,6 +1462,37 @@ pub(crate) mod tests {
         );
         assert_eq!(root.get_sort_description(), "name, ascending");
         assert_eq!(file_sorts::get_system_sort_id("nes"), 0);
+    }
+
+    #[test]
+    fn opens_with_a_zoom_with_a_batocera_theme_only() {
+        use crate::core::components::test_util::use_blur_menu_theme;
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        fake::set_view(
+            &system,
+            &test_util::child(system.get_root_folder(), "metroid"),
+        );
+
+        use_blur_menu_theme(false);
+        let gui = open(&system);
+        assert!(!gui.borrow().menu().borrow().is_opening());
+        drop(gui);
+
+        use_blur_menu_theme(true);
+        let gui = open(&system);
+        let menu = gui.borrow().menu().clone();
+        assert!(menu.borrow().is_opening());
+        assert_eq!(menu.borrow().get_scale(), 0.0);
+        gui.borrow_mut().update(400);
+        let size = menu.borrow().get_size();
+        assert!(!menu.borrow().is_opening());
+        assert_eq!(menu.borrow().get_scale(), 1.0);
+        assert_eq!(
+            menu.borrow().get_position().x,
+            (renderer::get_screen_width() as f32 - size.x) / 2.0
+        );
+        use_blur_menu_theme(false);
     }
 
     #[test]

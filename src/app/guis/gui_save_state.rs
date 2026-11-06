@@ -29,7 +29,10 @@ use crate::core::components::menu_component::MenuFrameShader;
 use crate::core::components::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
-use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
+use crate::core::gui_component::{
+    self, ANIMATE_TO_DURATION, AnimateTo, GuiComponent, GuiComponentBase, animate_flags,
+    step_animate_to,
+};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{self, Input, InputConfig};
@@ -204,6 +207,9 @@ pub struct GuiSaveState {
     /// Batocera's `mBackground.setPostProcessShader(Background.menuShader)`:
     /// inactive without one (every RetroPie theme).
     menu_shader: MenuFrameShader,
+    /// Batocera's opening animation (sliding up, fading in), while it
+    /// runs.
+    opening: Option<AnimateTo>,
 }
 
 /// Opens the picker of `game`; A launches the game from the selected
@@ -251,13 +257,26 @@ impl GuiSaveState {
             tile_size: Vec2::ZERO,
             columns: (SLOTS * screen_proportion / CELL_PROPORTION).max(1.0),
             menu_shader: MenuFrameShader::from_menu_theme(),
+            opening: None,
         };
 
-        // centerWindow (Batocera slides it up; ES's menus appear at once)
+        // centerWindow: slides up from the bottom edge, fading in (with
+        // every theme: ES has no such panel)
         let height = (screen_h * WINDOW_HEIGHT_PERC).round();
         gui.set_size(screen_w, height);
-        gui.set_position(0.0, screen_h - height, 0.0);
+        gui.opening = AnimateTo::start(
+            &mut gui,
+            Vec2::new(0.0, screen_h),
+            Vec2::new(0.0, screen_h - height),
+            animate_flags::OPACITY | animate_flags::POSITION,
+            ANIMATE_TO_DURATION,
+        );
         gui
+    }
+
+    /// Whether the opening animation runs.
+    pub fn is_opening(&self) -> bool {
+        self.opening.is_some()
     }
 
     /// The entries (tests).
@@ -319,6 +338,13 @@ impl GuiSaveState {
                 item: None,
             })
             .collect();
+        let opacity = self.base.opacity;
+        if opacity != 255 {
+            for tile in &mut self.tiles {
+                tile.image.set_opacity(opacity);
+                tile.text.set_opacity(opacity);
+            }
+        }
         self.model.borrow_mut().dirty = true;
         self.update_tiles();
     }
@@ -531,11 +557,36 @@ impl GuiComponent for GuiSaveState {
         false
     }
 
+    /// `GuiComponent::setOpacity`: the panel's parts fade with it (only the
+    /// opening animation changes it).
+    fn set_opacity(&mut self, opacity: u8) {
+        self.base.opacity = opacity;
+        let theme = menu_theme::menu_theme();
+        self.background
+            .set_edge_color(menu_theme::apply_color_opacity(
+                theme.background_color,
+                opacity,
+            ));
+        self.background
+            .set_center_color(menu_theme::apply_color_opacity(
+                theme.frame.center_color,
+                opacity,
+            ));
+        self.title.set_opacity(opacity);
+        for tile in &mut self.tiles {
+            tile.image.set_opacity(opacity);
+            tile.text.set_opacity(opacity);
+        }
+    }
+
     fn update(&mut self, delta_time: i32) {
         if self.model.borrow().dirty {
             self.update_tiles();
         }
         self.base.update_self(delta_time);
+        if self.opening.is_some() {
+            step_animate_to(self, |g| &mut g.opening);
+        }
         for tile in &mut self.tiles {
             tile.image.update(delta_time);
         }
@@ -547,7 +598,18 @@ impl GuiComponent for GuiSaveState {
         }
         let trans = *parent_trans * self.get_transform();
 
-        self.menu_shader.render(&mut self.background, &trans);
+        match &self.opening {
+            // sliding in: computed at rest, drawn where the panel is
+            Some(opening) => {
+                let to = opening.to();
+                let mut rest = *parent_trans;
+                rest.translate(Vec3::new(to.x, to.y, 0.0));
+                let opacity = self.base.opacity;
+                self.menu_shader
+                    .render_scaled(&mut self.background, &rest, &trans, opacity);
+            }
+            None => self.menu_shader.render(&mut self.background, &trans),
+        }
         self.background.render(&trans);
         self.title.render(&trans);
 
@@ -565,13 +627,15 @@ impl GuiComponent for GuiSaveState {
             }
             if tile.item == Some(cursor) {
                 renderer::set_matrix(&trans);
+                let color =
+                    menu_theme::apply_color_opacity(theme.text_selector_color, self.base.opacity);
                 renderer::draw_rect(
                     self.grid_pos.x + column_x(i, self.tile_size),
                     self.grid_pos.y,
                     self.tile_size.x,
                     self.tile_size.y,
-                    theme.text_selector_color,
-                    theme.text_selector_color,
+                    color,
+                    color,
                 );
             }
             tile.image.render(&trans);

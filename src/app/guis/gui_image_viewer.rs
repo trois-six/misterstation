@@ -39,7 +39,10 @@ use self::pages::{Document, PageLoader, Rgba};
 use crate::app::file_data::{FileData, FileDataRef, FileType};
 use crate::app::views::gamelist::hooks::{self, MediaAction};
 use crate::core::components::image_component::ImageComponent;
-use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
+use crate::core::gui_component::{
+    self, ANIMATE_TO_DURATION, AnimateTo, GuiComponent, GuiComponentBase, animate_flags,
+    step_animate_to,
+};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{self, Input, InputConfig, InputType};
 use crate::core::math::{Transform, Vec2};
@@ -355,6 +358,9 @@ pub struct GuiImageViewer {
     content: Content,
     cursor: usize,
     image: ImageComponent,
+    /// Batocera's opening animation (rising from the bottom edge, zooming
+    /// and fading in), while it runs.
+    opening: Option<AnimateTo>,
 }
 
 /// A texture of decoded pixels.
@@ -371,6 +377,7 @@ impl GuiImageViewer {
             content,
             cursor,
             image: ImageComponent::new(),
+            opening: None,
         };
         let (w, h) = (
             renderer::get_screen_width() as f32,
@@ -381,7 +388,21 @@ impl GuiImageViewer {
         gui.image.set_position(w / 2.0, h / 2.0, 0.0);
         gui.image.set_max_size(w - PADDING * 2.0, h - PADDING * 2.0);
         gui.show_page();
+        // Batocera: `animateTo((0, screen height), (0, 0))`, every effect
+        // (with every theme: ES has no viewer)
+        gui.opening = AnimateTo::start(
+            &mut gui,
+            Vec2::new(0.0, h),
+            Vec2::ZERO,
+            animate_flags::ALL,
+            ANIMATE_TO_DURATION,
+        );
         gui
+    }
+
+    /// Whether the opening animation runs.
+    pub fn is_opening(&self) -> bool {
+        self.opening.is_some()
     }
 
     /// A viewer of pictures, on `images[cursor]`.
@@ -581,14 +602,25 @@ impl GuiComponent for GuiImageViewer {
     fn update(&mut self, delta_time: i32) {
         self.receive_pages();
         self.base.update_self(delta_time);
+        if self.opening.is_some() {
+            step_animate_to(self, |v| &mut v.opening);
+        }
         self.image.update(delta_time);
+    }
+
+    /// `GuiComponent::setOpacity`: the picture and the background fade
+    /// with it (only the opening animation changes it).
+    fn set_opacity(&mut self, opacity: u8) {
+        self.base.opacity = opacity;
+        self.image.set_opacity(opacity);
     }
 
     fn render(&mut self, parent_trans: &Transform) {
         let trans = *parent_trans * self.get_transform();
         renderer::set_matrix(&trans);
         let size = self.base.size();
-        renderer::draw_rect(0.0, 0.0, size.x, size.y, 0x000000FF, 0x000000FF);
+        let color = u32::from(self.base.opacity);
+        renderer::draw_rect(0.0, 0.0, size.x, size.y, color, color);
         self.image.render(&trans);
     }
 

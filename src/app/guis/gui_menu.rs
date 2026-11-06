@@ -39,12 +39,15 @@ use crate::app::volume_control;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, make_arrow, menu_position};
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::{animate_menus, menu_theme};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
-use crate::core::gui_component::{self, BasicComponent, GuiComponent, GuiComponentBase};
+use crate::core::gui_component::{
+    self, ANIMATE_TO_DURATION, AnimateTo, BasicComponent, GuiComponent, GuiComponentBase,
+    animate_flags, step_animate_to,
+};
 use crate::core::guis::gui_detect_device::GuiDetectDevice;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
@@ -52,7 +55,7 @@ use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{self, n_, tr};
 use crate::core::log::{self as es_log, LogLevel};
-use crate::core::math;
+use crate::core::math::{self, Transform, Vec2};
 use crate::core::platform::QuitMode;
 use crate::core::power_saver::{self, Mode};
 use crate::core::renderer;
@@ -74,6 +77,8 @@ pub struct GuiMenu {
 
     menu: Rc<RefCell<MenuComponent>>,
     version: Rc<RefCell<TextComponent>>,
+    /// Batocera's opening animation, while it runs.
+    opening: Option<AnimateTo>,
 }
 
 /// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
@@ -121,13 +126,22 @@ fn add_menu_icon(row: &mut ComponentListRow, icon_name: &str, color: u32, font: 
 }
 
 impl GuiMenu {
-    /// `GuiMenu(Window*)`.
+    /// `GuiMenu(Window*)`: opening with Batocera's animation.
     #[allow(clippy::new_without_default)]
     pub fn new() -> Self {
+        Self::with_animation(true)
+    }
+
+    /// `GuiMenu(Window*, animate)` (Batocera): with a `batocera` menu
+    /// theme ([`animate_menus`]), the menu opens with a zoom and a fade
+    /// (`animateTo`) unless `animate` is false (the menu rebuilt in a new
+    /// language). ES's menu appears at once.
+    pub fn with_animation(animate: bool) -> Self {
         let mut gui = Self {
             base: GuiComponentBase::new(),
             menu: gui_component::make(MenuComponent::new(tr("MAIN MENU"))),
             version: gui_component::make(TextComponent::new()),
+            opening: None,
         };
 
         let is_full_ui = ui_mode_controller::is_ui_mode_full();
@@ -214,8 +228,30 @@ impl GuiMenu {
         gui.set_size_v(size);
         // Batocera: centered when menus are full screen
         let pos = menu_position(gui.base.size());
-        gui.set_position(pos.x, pos.y, 0.0);
+        if animate && animate_menus() {
+            let to = Vec2::new(pos.x, pos.y);
+            gui.opening = AnimateTo::start(
+                &mut gui,
+                to,
+                to,
+                animate_flags::OPACITY | animate_flags::SCALE,
+                ANIMATE_TO_DURATION,
+            );
+            if gui.opening.is_some() {
+                // the menu's `menuShader` layer: computed at rest
+                gui.menu
+                    .borrow_mut()
+                    .set_parent_rest_transform(Some(Transform::from_translation(pos)));
+            }
+        } else {
+            gui.set_position(pos.x, pos.y, 0.0);
+        }
         gui
+    }
+
+    /// Whether the opening animation runs.
+    pub fn is_opening(&self) -> bool {
+        self.opening.is_some()
     }
 
     /// `addVersionInfo`.
@@ -1457,7 +1493,7 @@ fn reopen_main_menu() {
     if let Some(menu) = menu {
         let id = menu.borrow().id();
         window::remove_gui(id);
-        window::push_gui(gui_component::make(GuiMenu::new()));
+        window::push_gui(gui_component::make(GuiMenu::with_animation(false)));
     }
 }
 
@@ -2033,11 +2069,20 @@ pub fn open_quick_access_menu() {
 
     let menu = s.menu().clone();
     let size = menu.borrow().get_size();
-    menu.borrow_mut().set_position(
+    let center = Vec2::new(
         (renderer::get_screen_width() as f32 - size.x) / 2.0,
         (renderer::get_screen_height() as f32 - size.y) / 2.0,
-        0.0,
     );
+    if animate_menus() {
+        // Batocera: `animateTo(center)`, a zoom and a fade
+        menu.borrow_mut().animate_to(
+            center,
+            center,
+            animate_flags::OPACITY | animate_flags::SCALE,
+        );
+    } else {
+        menu.borrow_mut().set_position(center.x, center.y, 0.0);
+    }
     window::push_gui(gui_component::make(s));
 }
 
@@ -2190,6 +2235,17 @@ impl GuiComponent for GuiMenu {
         version.set_size(size.x, 0.0);
         let h = version.get_size().y;
         version.set_position(0.0, size.y - h, 0.0);
+    }
+
+    fn update(&mut self, delta_time: i32) {
+        self.base.update_self(delta_time);
+        if self.opening.is_some() {
+            step_animate_to(self, |g| &mut g.opening);
+            if self.opening.is_none() {
+                self.menu.borrow_mut().set_parent_rest_transform(None);
+            }
+        }
+        self.base.update_children(delta_time);
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
