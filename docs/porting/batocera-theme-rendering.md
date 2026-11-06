@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T21:00:29Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:16:55Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -208,6 +208,10 @@ RetroPie text holds `bato: None` and never reaches this code).
   * vertical: the wrapped lines scroll up one pixel every
     `autoScrollSpeed` ms after the delay, stay 6 s at the end, then start
     over.
+  * A one-line text with a marquee (either way: `multiLine` false, or a
+    box too short for two lines) is never abbreviated with "...": its
+    first line is kept whole and clipped to the box (Batocera abbreviates
+    only texts without a marquee).
   * The text is clipped to its box while a marquee is set (unrotated).
   * Vertical fades (Batocera's `vscrolleffect.glsl`, `s_forcetop` =
     `s_forcebottom` = 4): the alpha of a vertical marquee is multiplied by

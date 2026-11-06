@@ -419,7 +419,10 @@ impl TextComponent {
                 text.truncate(newline);
             }
             let mut text_size = f.size_text(&text, DEFAULT_LINE_SPACING);
-            let add_abbrev = !horizontal && (newline.is_some() || text_size.x > size.x);
+            // Batocera: a scrolling text (either way) is never abbreviated,
+            // only clipped to its box
+            let add_abbrev = self.auto_scroll() == AutoScroll::None
+                && (newline.is_some() || text_size.x > size.x);
             if horizontal && size.x > 0.0 && text_size.x > size.x + 1.0 {
                 alignment = Alignment::start();
             }
@@ -506,6 +509,11 @@ impl TextComponent {
     pub fn set_line_spacing(&mut self, spacing: f32) {
         self.line_spacing = spacing;
         self.on_text_changed();
+    }
+
+    /// `getLineSpacing`.
+    pub fn get_line_spacing(&self) -> f32 {
+        self.line_spacing
     }
 
     /// `getFont`.
@@ -1741,6 +1749,22 @@ mod tests {
         );
         // size is kept (not auto)
         assert_eq!(t.get_size(), Vec2::new(150.0, line_height));
+    }
+
+    #[test]
+    fn vertical_scroll_one_liner_is_clipped_not_abbreviated() {
+        let _lock = crate::core::test_lock::lock();
+        let f = font();
+        let mut t = text("A rather long title that will not fit\nsecond line");
+        t.set_size(150.0, f.get_height(1.5) * 1.5);
+        t.set_multi_line(MultiLine::Single);
+        t.set_auto_scroll(AutoScroll::Vertical);
+        // Batocera: the first line, whole (the box clips it)
+        assert_eq!(
+            t.text_cache().unwrap().metrics.size,
+            f.size_text("A rather long title that will not fit", 1.5)
+        );
+        assert_eq!(t.get_line_spacing(), 1.5);
     }
 
     #[test]
