@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T16:22:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:43:47Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -590,6 +590,11 @@ at 600 M instructions per second.
 | Others | `exists` cache paths | `large-startup` | cache at the peak 2.33 -> 0.46 MB; live heap at the first frame 34.58 -> 33.13 MB; `Ir` to the first frame 785 M -> 764 M | about 1.9 MB of RAM with 8,050 games (less with short real paths), about 35 ms |
 | Others | start-up heap peak | `large-startup` | threaded 45.6-47.2 MB vs sequential 37.4 MB peak; not changed (the DE10-Nano is sequential) | none on the DE10-Nano |
 | Others | lzma-rust2 0.16 + 0.22 | DE10-Nano build | 12,127,432 -> 12,127,320 bytes, one LZMA crate | none (dependency hygiene, 7z hardening) |
+| leftovers | menu fade redraws | `menu`, `menus-batocera` | `Ir` 6,938 M -> 4,992 M (-28 %), 14,062 M -> 8,617 M (-39 %); pixels drawn per fade frame 1.2-1.6 M -> about 10 k | about 48 M instructions (80 ms) -> under 1 M per fade frame; 1.2 s of CPU per first menu opening |
+| leftovers | dirty rectangles | `gamelist-detailed` list-hold | 11.2 M -> 6.7 M `Ir` per frame | about 7 ms per scrolling frame |
+| leftovers | framebuffer copy per rectangle | DE10-Nano (estimate) | about 400 k pixels copied per fade frame -> two small rectangles | 1-2 ms per frame |
+| leftovers | `Font::get` canonical paths | `menus-batocera` | `lstat` / `statx` 71,937 -> 69,592 | 2-4 ms over the scenario |
+| leftovers | `/addgames` without a theme | web API (estimate) | theme parse per request on an unloaded system -> none | tens of ms per request |
 
 Correction to #4 (group D): the SipHash of `ComponentId` seen in the
 profiles is the texture cache's `u64` key hash (`TextureDataManager::get`,

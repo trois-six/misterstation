@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:04:38Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:43:47Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -40,12 +40,9 @@ sources:
 | Item | Fix |
 |---|---|
 | Mouse drag and wheel on the game carousel (V1) | with mouse and touch input (I8) |
-| The software renderer clears the frame to black even under an opaque full-screen layer | a "fully opaque" flag on `Texture` (`renderer/mod.rs`) to skip the clear |
 | Rotated quads (`software::triangle`) still use the general per-pixel loop | specialized spans if a screen draws them (none of the profiled ones does) |
-| Two network checks: the theme installer's interface-address check and the overlay's default-route check (used by the `cheevos` action) | one shared check |
-| The web API's `/addgames` reads the elements of `es_systems.cfg` it needs itself | a public `SystemData::load_system_named` on the existing parsing |
+| Batocera theme path resolution canonicalizes `~/` / `./` paths per property (about 69,600 `lstat` / `statx` in the `menus-batocera` profiling scenario) | cache the canonical path per (relative-to, path), bounded, like the font paths |
 | The start-up heap peak is the largest gamelist's parsed document (about 2.2 times the file) on top of the systems loaded meanwhile: with threaded loading on several workers, 8 to 10 MB above the sequential peak with 8,050 games (the DE10-Nano's single worker loads in order); see [the data model notes](/porting/app-data.md) | a smaller document (pugixml port's node array), or a gamelist byte budget on multi-core boards if their start-up time may pay for it |
-| `Font::get` canonicalizes its path on every call (one `lstat` per component) | cache the canonical path per font path |
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept deliberately: unwinding tables cost binary size and a panic is a bug to fix |
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
 | RetroAchievements: no hash for Atari Jaguar CD CHD images (CHD metadata has no sessions), encrypted 3DS programs (they need the console's keys) and GameCube/Wii compressed containers (RVZ, WIA, GCZ, WBFS); unlocking on MiSTer once a Main_MiSTer release supports it[^retroachievements] | readers for those formats if wanted; MiSTer detection hook |
@@ -54,7 +51,6 @@ sources:
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
 | Batocera theme properties not rendered yet: video `<shader>` `shadow` / `scanlines` / `crt` / `blur` / `border` / GLSL files on pictures (`shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); `menuShader` under the frames of the game scraper, multi-scraper, save-state, volume, notification and info popups and the theme installer; Batocera's menu layout and the hard-coded ES fonts and colors left in some application GUIs[^theme-rendering] | see the rendering notes' "Deferred" list |
 | Grid tile video (`showVideoAtDelay`): decode cost and start latency estimated, not measured; untested with a real video file[^theme-rendering] | measure on the DE10-Nano with carbon's Tiles view and video files |
-| About 250 ms of full-screen redraws (about 67 M instructions each at 720p) follow every menu opening, with or without a Batocera theme; cause not tracked yet (seen with the `menus-batocera` profiling scenario)[^theme-rendering] | find what redraws (a fade, an animation or a dirty rectangle) and redraw only what ES redraws |
 
 [^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes
