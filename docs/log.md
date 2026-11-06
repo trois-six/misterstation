@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-06
+* **Update**: [Batocera translation notes](/porting/batocera-locale.md): MiSTerStation's own messages translated (machine translations under review) in French, German, Spanish, Italian, Portuguese (Brazil, Portugal), Japanese, Korean, Simplified Chinese and Russian from `scripts/locale-extra/` (merged by `gen-locale.py`, Batocera's translation wins, placeholders and plural forms checked), the review procedure, the on-screen keyboard's RESET and CANCEL keys and the Wi-Fi country names translated; [follow-ups](/porting/follow-ups.md): the untranslated-messages row narrowed.
 * **Update**: [Decisions](/research/decisions.md): game name decorations with RetroPie themes (opt-in ones only).
 * **Update**: Porting notes ([core resources](/porting/core-resources.md), [native backend](/porting/backend-native.md), [base components](/porting/core-components-base.md)): theme textures keyed by their file, texture map pruning, `rasterizeAt` fix, `OptimizeVRAM` for odd sizes, no clear under an opaque layer, the VRAM switch hidden with the GPU renderers (WP1); [decisions](/research/decisions.md): `rasterizeAt` fixed.
 * **Update**: GPU backend notes ([SDL2 and OpenGL](/porting/backend-sdl-gl.md), [legacy OpenGL](/porting/backend-gl-legacy.md), [Vulkan](/porting/backend-vulkan.md)): shared `backend::gpu` helpers, partial texture uploads, Batocera screen effects and frame read-back on GL / GLES, Vulkan swapchain format choice (WP2).
