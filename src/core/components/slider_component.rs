@@ -21,6 +21,16 @@ use crate::core::resources::font::{DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, Font, 
 const MOVE_REPEAT_DELAY: i32 = 500;
 const MOVE_REPEAT_RATE: i32 = 40;
 
+/// The slider's width, a share of the screen's: ES's 15 %; Batocera (a
+/// `batocera` menu theme) on a small output (`isSmallScreen`), 25 %.
+fn slider_width_share(themed: bool) -> f32 {
+    if themed && crate::core::theme_data::environment().small_screen {
+        0.25
+    } else {
+        0.15
+    }
+}
+
 /// `class SliderComponent`.
 pub struct SliderComponent {
     base: GuiComponentBase,
@@ -81,7 +91,7 @@ impl SliderComponent {
         }
 
         c.set_size(
-            renderer::get_screen_width() as f32 * 0.15,
+            renderer::get_screen_width() as f32 * slider_width_share(theme.themed),
             theme.text_font().get_letter_height(),
         );
         c
@@ -382,6 +392,35 @@ mod tests {
         assert_eq!(l.get_scrolling_velocity(), 0);
         l.update(2000);
         assert_eq!(l.get_cursor_id(), 1);
+    }
+
+    #[test]
+    fn batocera_slider_is_wider_on_small_screens() {
+        use crate::core::components::menu_theme::{MenuTheme, set_menu_theme};
+        use crate::core::theme_data::environment::{self as env, ThemeEnvironment};
+        let _lock = crate::core::test_lock::lock();
+        crate::core::components::test_util::screen();
+        let small = || {
+            env::set_environment(ThemeEnvironment {
+                small_screen: true,
+                ..ThemeEnvironment::default()
+            })
+        };
+        let width = || SliderComponent::new(0.0, 100.0, 1.0, "").get_size().x;
+
+        // ES: 15 % of the screen, whatever the output
+        set_menu_theme(None);
+        small();
+        assert_eq!(width(), 1280.0 * 0.15);
+
+        set_menu_theme(Some(MenuTheme {
+            themed: true,
+            ..MenuTheme::default()
+        }));
+        assert_eq!(width(), 1280.0 * 0.25);
+        env::set_environment(ThemeEnvironment::default());
+        assert_eq!(width(), 1280.0 * 0.15);
+        set_menu_theme(None);
     }
 
     #[test]

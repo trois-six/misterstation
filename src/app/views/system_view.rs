@@ -64,7 +64,7 @@ use crate::core::resources::font::{
 };
 use crate::core::resources::resource_manager;
 use crate::core::sound::Sound;
-use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
+use crate::core::theme_data::{self, ThemeData, ThemeElement, theme_flags};
 use crate::core::{input_manager, power_saver, scripting, settings, text_to_speech, window};
 
 /// Batocera's system view transition: `TransitionStyle`, where `auto` (or
@@ -351,10 +351,18 @@ impl SystemView {
                 let logo = match logo {
                     Some(logo) => logo,
                     None => {
-                        // no logo in theme; use text
+                        // no logo in theme; use text (Batocera: with a
+                        // `batocera` theme on a small output, the medium
+                        // font)
+                        let font_size =
+                            if theme.is_batocera() && theme_data::environment().small_screen {
+                                font_size_medium()
+                            } else {
+                                font_size_large()
+                            };
                         let mut text = TextComponent::with_text(
                             it.get_name(),
-                            Font::get(font_size_large() as i32, Font::get_default_path()),
+                            Font::get(font_size as i32, Font::get_default_path()),
                             0x000000FF,
                             Alignment::Center,
                         );
@@ -2011,6 +2019,37 @@ mod tests {
         let logo = v.entries()[0].data.logo.borrow();
         let text = logo.as_any().downcast_ref::<TextComponent>().unwrap();
         assert_eq!(text.text(), "nes");
+    }
+
+    #[test]
+    fn text_logos_take_the_medium_font_on_small_screens_with_batocera_themes() {
+        use crate::core::theme_data::environment::{self as env_mod, ThemeEnvironment};
+        let env = setup();
+        env_mod::set_environment(ThemeEnvironment {
+            small_screen: true,
+            ..ThemeEnvironment::default()
+        });
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <image name=\"logo\"><path>./missing.svg</path></image>\
+             </view></theme>",
+        );
+        add_system(&env, "nes", &["a.nes"]);
+        env.write("snes/theme.xml", &theme(""));
+        add_system(&env, "snes", &["a.nes"]);
+        let v = SystemView::new();
+        let font_size = |i: usize| {
+            let logo = v.entries()[i].data.logo.borrow();
+            let text = logo.as_any().downcast_ref::<TextComponent>().unwrap();
+            text.get_font().unwrap().get_size()
+        };
+        assert!(v.entries()[0].object.get_theme().is_batocera());
+        assert_eq!(font_size(0), font_size_medium() as i32);
+        // a RetroPie theme keeps ES's large font
+        assert!(!v.entries()[1].object.get_theme().is_batocera());
+        assert_eq!(font_size(1), font_size_large() as i32);
+        env_mod::set_environment(ThemeEnvironment::default());
     }
 
     #[test]
