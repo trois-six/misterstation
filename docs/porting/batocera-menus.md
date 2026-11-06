@@ -4,7 +4,7 @@ title: Settings-menu framework and file browser (Batocera features A4, A9, P9, P
 description: How Batocera's settings-menu framework (group headers, description rows, submenu and text rows, setting-bound helpers, tabs, scrollbar, multi-line entries) and its gamepad file browser are re-implemented on top of ES's menus, what each costs on the DE10-Nano and how ES's menus keep their look.
 tags: [batocera, porting, menus, components, guis, file-browser]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T16:22:58Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -47,10 +47,14 @@ comparison stays at its recorded baseline.
 
 Batocera reads the menu look from the theme's `menu` view, with defaults
 equal to RetroPie's hard-coded constants[^b-theme][^theme-format].
-`menu_theme()` returns those defaults until the theme engine reads the
-`menu` view (later wave), which calls `set_menu_theme`. Fonts are `None`
-until asked for (ES's default font at Batocera's sizes), so ES's menus
-pay nothing. Two Batocera defaults decide what shows by default:
+`menu_theme()` returns those defaults with a RetroPie theme, and the
+values of a `batocera` theme's `menu` view otherwise (bridged from
+`theme_data::menu`, rebuilt on theme changes; `set_menu_theme` forces a
+look, e.g. in tests): see "Menu theming" in the [rendering
+notes](/porting/batocera-theme-rendering.md). Fonts the theme does not
+set are `None` until asked for (ES's default font at Batocera's sizes),
+so ES's menus pay nothing. Two Batocera defaults decide what shows by
+default:
 
 * group headers are hidden unless the theme styles them (`menugroup` or
   `menutextsmall`), or `add_group(label, force_visible = true)`;

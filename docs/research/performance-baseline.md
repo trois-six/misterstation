@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T12:31:33Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T16:22:58Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -80,7 +80,8 @@ first frame) and `settle` (2 s), and ends with `end` (SIGTERM, clean exit).
 | `screensaver-dim`, `-black`, `-slideshow` | media, `ScreenSaverTime` 3 s | `screensaver` 10-12 s | yes |
 | `mister-menus` | fixture, `MiSTerSystemMenus` on | MiSTer mode in a `bwrap` sandbox (fake `/sys/module/MiSTer_fb/parameters/mode`, empty `/media/fat`): `open-system-settings`, `system-idle`, then each SYSTEM SETTINGS screen except BLUETOOTH (host BlueZ) and UPDATES (network) | no |
 | `large-startup` | large | `idle` 3 s | yes |
-| `large-startup-batocera` | large, Batocera's carbon (pinned b921e173, sparse) | `idle` 3 s | no |
+| `large-startup-batocera` | large, Batocera's carbon (pinned b921e173, sparse: XML, fonts, small art, subset shaders, logos) | `idle` 3 s | no |
+| `menus-batocera` | fixture, Batocera's carbon | `main-menu`, `submenu` (UI SETTINGS), `option-popup` (SCRAPER's source list), `msgbox` (QUIT > RESTART confirmation), `text-entry` (game menu, metadata editor, NAME keyboard), `close`; screenshots of each | no |
 | `large-gamelist` | large, detailed | `carousel` (5 x Right, 5 x Left), `enter` (5,000-game list), `list-hold`, `list-pages`, `back` | yes |
 
 ## 1.3 Tools and metrics
@@ -93,7 +94,10 @@ first frame) and `settle` (2 s), and ends with `end` (SIGTERM, clean exit).
   to `$MISTERSTATION_PERF_LOG` (frames that present nothing are summed per
   10 ms: an idle loop runs tens of thousands of times per second): wall
   clock, thread and process CPU time, user-space instructions
-  (`perf_event_open`, when the kernel allows it), allocations and bytes,
+  (`perf_event_open`, when the kernel allows it; on a hybrid CPU the
+  counter counts on one core type only, so frames run on the other type
+  read 0: run the harness under `taskset` on the performance cores,
+  `/sys/devices/cpu_core/cpus`), allocations and bytes,
   live and peak heap, draw commands and vertices, pixels the software
   renderer cleared, drew (draw-command bounds clipped to the dirty area,
   an upper bound) and presented, and every 30 frames the texture memory
