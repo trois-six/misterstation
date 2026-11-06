@@ -58,9 +58,17 @@ pub struct ThemeEnvironment {
     /// The render surface, for `screen.*` and `verticalScreen`.
     pub screen_width: i32,
     pub screen_height: i32,
+    /// The output the render surface is shown on (the same size except on
+    /// MiSTer, where the FPGA scaler magnifies the 640x360 surface to the
+    /// video mode); 0 when unknown.
+    pub output_width: i32,
+    pub output_height: i32,
     /// `tinyScreen`: decided on the real **output** resolution (see
     /// [`is_small_screen`]), not the internal render size.
     pub small_screen: bool,
+    /// `ScreenSettings::menuFontScale()`: the factor of the menu theme's
+    /// fonts (see [`menu_font_scale`]), decided on the output.
+    pub menu_font_scale: f32,
     /// The language setting (`fr_FR`); empty is English.
     pub language: String,
     /// `ThemeRegionName` (empty is `eu`).
@@ -88,7 +96,10 @@ impl fmt::Debug for ThemeEnvironment {
             .field("arch", &self.arch)
             .field("screen_width", &self.screen_width)
             .field("screen_height", &self.screen_height)
+            .field("output_width", &self.output_width)
+            .field("output_height", &self.output_height)
             .field("small_screen", &self.small_screen)
+            .field("menu_font_scale", &self.menu_font_scale)
             .field("language", &self.language)
             .field("region", &self.region)
             .field("show_help_prompts", &self.show_help_prompts)
@@ -108,7 +119,10 @@ impl Default for ThemeEnvironment {
             arch: default_arch().to_owned(),
             screen_width: 0,
             screen_height: 0,
+            output_width: 0,
+            output_height: 0,
             small_screen: false,
+            menu_font_scale: 1.0,
             language: String::new(),
             region: String::new(),
             show_help_prompts: true,
@@ -124,7 +138,7 @@ impl Default for ThemeEnvironment {
 impl ThemeEnvironment {
     /// The environment of the current settings (`ThemeDialect`, `Language`,
     /// `ThemeRegionName`, `ShowHelpPrompts`, `DrawClock`, `ClockMode12`,
-    /// `ThemeSet`, `ForceSmallScreen`; any setting through
+    /// `ThemeSet`, `ForceSmallScreen`, `MenuFontScale`; any setting through
     /// [`setting`](Self::setting)), for a render surface of
     /// `screen_width` x `screen_height` shown on an output of
     /// `output_width` x `output_height` (the same sizes except on MiSTer,
@@ -144,8 +158,15 @@ impl ThemeEnvironment {
             arch: arch.to_owned(),
             screen_width,
             screen_height,
+            output_width,
+            output_height,
             small_screen: is_small_screen(
                 &settings::get_string_or("ForceSmallScreen", ""),
+                output_width,
+                output_height,
+            ),
+            menu_font_scale: menu_font_scale(
+                &settings::get_string_or("MenuFontScale", ""),
                 output_width,
                 output_height,
             ),
@@ -291,6 +312,33 @@ pub fn is_small_screen(force_small_screen: &str, output_width: i32, output_heigh
     output_width <= 480 || output_height <= 480
 }
 
+/// `ScreenSettings::menuFontScale`: the `MenuFontScale` setting when it is
+/// a number above 0 and below 4, else 1.5 on an output below 320 pixels
+/// in its smaller dimension, 1.31 below 720, 1 from 720 up. Batocera
+/// decides on its render size, which is its output; here on the output
+/// (as [`is_small_screen`]): on MiSTer the 640x360 surface shown at 720p
+/// keeps its fonts, shown at 240p they are 1.5 times larger.
+pub fn menu_font_scale(setting: &str, output_width: i32, output_height: i32) -> f32 {
+    if let Ok(val) = setting.trim().parse::<f32>()
+        && val > 0.0
+        && val < 4.0
+    {
+        return val;
+    }
+
+    let sz = output_width.min(output_height);
+    if sz < 320 {
+        return 1.5; // GPI 320x240
+    }
+
+    if sz < 720 {
+        // ODROID 480x320
+        return 1.31;
+    }
+
+    1.0
+}
+
 /// `Renderer::getAspectRatio`: the nearest of Batocera's ratio names
 /// (`16/9`, `4/3`...), in Batocera's (sorted) order on ties.
 pub fn aspect_ratio(width: i32, height: i32) -> &'static str {
@@ -423,6 +471,36 @@ mod tests {
         assert_eq!(env.setting("NoSuchSetting"), None);
         let env = ThemeEnvironment::from_settings("mister", 640, 360, 320, 240);
         assert!(env.small_screen);
+    }
+
+    #[test]
+    fn menu_font_scale_follows_the_output_or_the_setting() {
+        assert_eq!(menu_font_scale("", 1920, 1080), 1.0);
+        assert_eq!(menu_font_scale("", 1280, 720), 1.0);
+        assert_eq!(menu_font_scale("", 1280, 719), 1.31);
+        assert_eq!(menu_font_scale("", 640, 480), 1.31);
+        assert_eq!(menu_font_scale("", 480, 320), 1.31);
+        assert_eq!(menu_font_scale("", 320, 240), 1.5);
+        assert_eq!(menu_font_scale("1.25", 1920, 1080), 1.25);
+        assert_eq!(menu_font_scale("0.5", 320, 240), 0.5);
+        // out of range or not a number: automatic
+        assert_eq!(menu_font_scale("4", 1920, 1080), 1.0);
+        assert_eq!(menu_font_scale("0", 640, 480), 1.31);
+        assert_eq!(menu_font_scale("big", 1920, 1080), 1.0);
+
+        use crate::core::settings;
+        let _lock = crate::core::test_lock::lock();
+        settings::set_string("MenuFontScale", "");
+        // MiSTer: the 640x360 surface at 720p, then at 240p
+        let env = ThemeEnvironment::from_settings("mister", 640, 360, 1280, 720);
+        assert_eq!((env.output_width, env.output_height), (1280, 720));
+        assert_eq!(env.menu_font_scale, 1.0);
+        let env = ThemeEnvironment::from_settings("mister", 640, 360, 320, 240);
+        assert_eq!(env.menu_font_scale, 1.5);
+        settings::set_string("MenuFontScale", "1.1");
+        let env = ThemeEnvironment::from_settings("mister", 640, 360, 320, 240);
+        assert_eq!(env.menu_font_scale, 1.1);
+        assert_eq!(ThemeEnvironment::default().menu_font_scale, 1.0);
     }
 
     #[test]

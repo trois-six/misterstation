@@ -189,19 +189,33 @@ impl Default for MenuTheme {
     }
 }
 
-/// `Font::getFromTheme(elem, ALL, Font::get(default_size))`: the theme's
-/// `fontSize` (a fraction of the screen height) and `fontPath`, each
-/// falling back to ES's default font at `default_size`; `None` when the
-/// element sets neither.
+/// `Font::getFromTheme(elem, ALL, Font::get(default_size), true)`: the
+/// theme's `fontSize` (a fraction of the screen's smaller dimension) and
+/// `fontPath`, each falling back to ES's default font at `default_size`,
+/// the size multiplied by `MenuFontScale` (`menuScaling`, the theme
+/// environment's [`menu_font_scale`]: 1 on outputs of 720 lines or more);
+/// `None` when the element sets neither.
+///
+/// [`menu_font_scale`]: crate::core::theme_data::environment::ThemeEnvironment::menu_font_scale
 fn theme_font(spec: &Option<FontSpec>, default_size: u32) -> Option<Rc<Font>> {
     let spec = spec.as_ref()?;
-    let size = spec.size.map_or(default_size as i32, |s| {
-        (renderer::get_screen_height() as f32 * s) as i32
-    });
+    let sh = renderer::get_screen_height().min(renderer::get_screen_width()) as f32;
+    let size = spec
+        .size
+        .map(|s| (sh * s) as i32)
+        .filter(|&s| s > 0)
+        .unwrap_or(default_size as i32);
     let path = spec
         .path
         .clone()
         .unwrap_or_else(|| Font::get_default_path().to_owned());
+    // `Font::get(size, path, menuScaling)`: `size * menuFontScale()`
+    let scale = crate::core::theme_data::environment().menu_font_scale;
+    let size = if scale > 0.0 && scale != 1.0 {
+        (size as f32 * scale) as i32
+    } else {
+        size
+    };
     Some(Font::get(size, &path))
 }
 
@@ -519,6 +533,43 @@ mod tests {
         let mut frame = NinePatchComponent::new("");
         t.apply_frame(&mut frame);
         assert_eq!(frame.get_corner_size(), Vec2::new(32.0, 32.0));
+    }
+
+    #[test]
+    fn menu_font_scale_enlarges_the_theme_fonts_only() {
+        use crate::core::theme_data::environment::{self as env, ThemeEnvironment};
+        let _lock = crate::core::test_lock::lock();
+        super::super::test_util::screen();
+        let mut m = data::MenuTheme::default();
+        m.title.font = Some(FontSpec {
+            path: None,
+            size: Some(0.05),
+        });
+        m.footer.font = Some(FontSpec {
+            path: Some(Font::get_default_path().to_owned()),
+            size: None,
+        });
+
+        // a small output (MiSTer's surface shown at 480 lines): 1.31
+        env::set_environment(ThemeEnvironment {
+            menu_font_scale: 1.31,
+            ..ThemeEnvironment::default()
+        });
+        let t = MenuTheme::from_data(&m, true);
+        // 36 px (5 % of 720) times 1.31
+        assert_eq!(t.title_font().get_size(), 47);
+        // no size: ES's small size, scaled
+        assert_eq!(
+            t.footer_font().get_size(),
+            (font_size_small() as f32 * 1.31) as i32
+        );
+        // the fonts the theme does not set keep ES's sizes
+        assert_eq!(t.text_font().get_size(), font_size_medium() as i32);
+
+        // 720 lines or more: unchanged
+        env::set_environment(ThemeEnvironment::default());
+        let t = MenuTheme::from_data(&m, true);
+        assert_eq!(t.title_font().get_size(), 36);
     }
 
     #[test]
