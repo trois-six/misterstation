@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:41:22Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -89,6 +89,17 @@ come from a build where `main` references `run_check`, `run_update` and
 | `mister-system` (updater not referenced) | 6,591,864 B | |
 | `mister-system`, updater referenced | 7,091,704 B | +499,840 B (no new crate: `ureq`, `md5`, `flate2`, `crc32fast` were linked; the check alone is about +190 KB) |
 | `mister-linux-update`, everything referenced | 7,303,880 B | +212,176 B more (`sevenz-rust2` 0.20 without default features, `lzma-rust2`, and `linux.rs`) |
+
+`sevenz-rust2` is pinned to 0.24.0, the release that decodes with
+`lzma-rust2` 0.22, the version `chd` (RetroAchievements CHD hashes) uses:
+one LZMA crate in the build instead of 0.16 and 0.22 (0.24 also brings
+0.21's hardening against malformed archives and its path traversal fix;
+it needs Rust 1.93). The DE10-Nano binary (`--no-default-features
+--features mister-linux-update,music`, stripped) went from 12,127,432 to
+12,127,320 bytes (`.text` +256 bytes): the second copy cost almost
+nothing after link-time optimization. A synthetic release (330 MB
+under `files/linux/`, LZMA2 + BCJ2, built with 7-Zip) unpacks with the
+same MD5s as 7-Zip's (`unpacks_a_real_release`).
 
 The store's write operations and the JSON map's are `#[inline(never)]`:
 inlined into the store application they cost about 55 KB more.

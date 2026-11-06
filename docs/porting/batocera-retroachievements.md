@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:41:22Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -343,8 +343,8 @@ integrator to call, see below).
 * Binary size, measured on the DE10-Nano build (`--no-default-features
   --features mister-linux-update,music`, stripped): 11 462 808 bytes
   before, 11 888 952 after (+416 KiB, +3.7 %): the `chd` crate and its
-  codecs (LZMA on lzma-rust2 0.22, a second copy next to the updater's
-  0.16; Deflate on zlib-rs; FLAC on claxon, already linked by `music`;
+  codecs (LZMA on lzma-rust2 0.22, the version the updater's
+  `sevenz-rust2` 0.24 decodes with; Deflate on zlib-rs; FLAC on claxon, already linked by `music`;
   Zstandard on zrip) and the new rules. Code pages are mapped on demand:
   nothing of it is read from the SD card or held in RAM until a hash
   runs.
