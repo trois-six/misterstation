@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:55:41Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -15,6 +15,9 @@ sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
     title: EmulationStation Renderer.cpp
+  - id: es-renderer-gl21
+    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL21.cpp
+    title: EmulationStation Renderer_GL21.cpp
   - id: es-main
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp
     title: EmulationStation main.cpp
@@ -597,6 +600,7 @@ all of that out of the pixel loop:
 | Solid rectangle of 1,024 pixels or more, other blend factors (the menus' selected row: `ONE_MINUS_DST_COLOR, ZERO` then `ONE, ONE`) | three 256-entry tables filled with the general `blend` (each output channel depends only on the same destination channel) |
 | RGBA texture, flat color, source-over | texels as they are (white), alpha scaled (white with an opacity), per-channel `mul255` tables filled once per quad (any other color on 2,048 pixels or more: carbon's tinted `CenterFade` and `BottomBar`), or `modulate` (small tinted quads); then `over` |
 | Alpha texture (glyphs), flat color, source-over | the color with the texel's alpha (scaled when the color has an opacity); then `over` |
+| RGBA texture minified between one and two texels per pixel (`GL_LINEAR`, see below), flat color, source-over | the two texel columns and the weight of each pixel column once per quad; per pixel row its two texel rows filtered along the row into two row buffers (kept for the next pixel row when it blends the same rows or starts at the lower one), then one interpolation between them per pixel, two channels per multiplication (`lerp_texel`); then the tint and `over` as above |
 | Anything else (corner gradients, textured quads with other blend factors) | `rect_general` |
 
 Shared by all of them:
@@ -633,8 +637,59 @@ build render the fixture home's system view, game list and main menu
 identical to the pixel; the screen comparisons and the strict reference
 tests are unchanged.
 
-Memory: the column buffer (5 KB) and, per quad, at most 1 KB of tables
-on the stack. No other state.
+Memory: the column buffer (5 KB; for a `GL_LINEAR` quad as wide as the
+screen 10 KB, plus two filtered texel rows of 5 KB) and, per quad, at
+most 1 KB of tables on the stack. No other state.
+
+### Texture filtering
+
+ES creates its image textures with `GL_TEXTURE_MIN_FILTER` `GL_LINEAR`
+(font atlases `GL_NEAREST`) and `GL_TEXTURE_MAG_FILTER` `GL_NEAREST`,
+without mipmaps[^es-renderer-gl21]. GL uses the minification filter
+where the footprint (texels per pixel, the larger of the two axes) is
+above 1. The software renderer follows it by footprint:
+
+| Footprint | ES (GL) | Software renderer |
+|---|---|---|
+| up to 1 (drawn at its size or larger) | `GL_NEAREST` | nearest texel (16.16 stepping) |
+| above 1, below 2 | `GL_LINEAR` on the base level | `GL_LINEAR` on the base level, as llvmpipe filters 8-bit textures: the coordinate at the pixel center times the size and 256, truncated, minus 128 (half a texel); the integer part and the next texel, clamped or wrapped; an 8-bit weight; `a + floor((b - a) * w / 256)` per channel along the row, then between the rows |
+| 2 and above | `GL_LINEAR` on the base level | nearest texel of the box-filtered mip level `floor(log2(footprint))` (smoother; `OptimizeVRAM` relies on these levels) |
+
+Rotated quads (`triangle`) sample the nearest texel of the level their
+footprint picks. Before the middle row was added, the carousel's side
+logos (386 texels over 320 pixels), carbon's header bar (196 rows over
+115) and the help bar background (58 over 47) were drawn sharper than
+in ES; they are now identical to the reference screenshots (see the
+screen comparisons in [the reference playbook](/es-reference.md)).
+`minified_quads_filter_like_gl_linear` checks the filter against exact
+GL weights (within 2 levels: the weights have 8 bits),
+`lerp_texel_is_llvmpipe_lerp_per_channel` the packed interpolation
+against the per-channel formula, and the random-quad test the spans
+against the general loop (bit for bit).
+
+Cost: only quads with a footprint between 1 and 2 pay it, at their own
+pixels: per pixel one interpolation between the filtered rows and, for
+the about 1.7 texel rows a pixel row advances at a footprint of 1.7, as
+many interpolations along a row (each four multiplications, two texel
+reads). Measured with the wave 6 harness (callgrind, labels before and
+after, rasterizer instructions per drawn pixel as above):
+
+| Scenario / phase | Instructions per drawn pixel |
+|---|---|
+| `system-scroll` / steps, hold (side logos at 1.2, the selected one between 1 and 1.2 while it moves) | 29.7 -> 35.5, 29.9 -> 35.9 |
+| `gamelist-detailed` / list-steps (text; its images are magnified) | 14.9 -> 15.0 |
+| `gamelist-grid` / list-steps, list-hold, list-pages (320x240 images in tiles of about 190x140: every tile) | 40.0 -> 69.2, 42.6 -> 67.6, 38.0 -> 62.2 |
+
+DE10-Nano estimate (600 M instructions per second): a grid scrolling
+frame (about 300,000 pixels drawn) goes from about 13 M to 20 M
+instructions (21 to 34 ms), a carousel scrolling frame (about 1.7 M
+pixels drawn) from about 51 M to 61 M (85 to 102 ms). This is the price
+of drawing minified images as ES does; sampling the nearest texel again
+would bring it back, with the side logos, the grid tiles and the header
+bars harder-edged than ES's. A first version reading the four texels
+per pixel cost 6 to 7 % more on the grid's holds and pages; fusing the row filtering into the pixel
+loop was slower than the separate passes (`bench_spans`, which now has a
+grid of minified game images).
 
 Measured with the wave 6 harness (callgrind on the PC, labels before and
 after): rasterizer instructions (`software::rect`, `draw` and what they
@@ -785,6 +840,7 @@ same `Blitter`.
 [^es-inputmanager]: EmulationStation InputManager.cpp
 [^es-inputconfig]: EmulationStation InputConfig.h
 [^es-renderer]: EmulationStation Renderer.cpp
+[^es-renderer-gl21]: EmulationStation Renderer_GL21.cpp
 [^es-image-component]: EmulationStation ImageComponent.cpp
 [^sdl-sysjoystick]: SDL 2.26.5 Linux joystick driver
 [^sdl-sysjoystick-h]: SDL 2.26.5 struct joystick_hwdata

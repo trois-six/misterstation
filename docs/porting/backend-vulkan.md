@@ -4,7 +4,7 @@ title: "Platform backend: Vulkan renderer"
 description: Design of the Vulkan 1.0 renderer backend (an addition, not part of EmulationStation) and how its output is kept equal to the OpenGL and software backends.
 tags: [backend, vulkan, renderer, sdl2, shaders]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:40:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:55:41Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -275,7 +275,7 @@ What makes the pixels match the GL and software backends:
 |---|---|---|---|
 | Pixel coverage | pixel centers, top-left rule | GL rasterization (pixel centers, top-left on all common drivers) | Vulkan rasterization (same) |
 | Magnification | nearest | `GL_NEAREST` | `NEAREST` |
-| Minification of `linear` textures | box-filtered mip levels | `GL_LINEAR`, no mipmaps | `LINEAR`, no mipmaps |
+| Minification of `linear` textures | `GL_LINEAR` on the base level below 2 texels per pixel, box-filtered mip levels from 2 | `GL_LINEAR`, no mipmaps | `LINEAR`, no mipmaps |
 | Blending | 8-bit fixed point, `glBlendFunc` factors, framebuffer alpha = 1 | `glBlendFunc` | pipeline blend state, alpha not written (stays 1) |
 | Untextured draws | vertex color | color-only shader | color-only shader |
 | Alpha textures | white + alpha | `GL_ALPHA` + shader | `R8` + shader |
@@ -290,10 +290,12 @@ Known, accepted differences:
   couple of units (the tests accept 2).
 * Line end points: the software backend draws the last pixel of a line,
   the GPU backends don't (ComponentGrid's separators[^es-componentgrid]).
-* Linear minification: identical at exactly 2:1 (a 2x2 box average and a
-  bilinear sample between four texels are the same), different at other
-  ratios, where the software backend's mip levels are smoother than GL's
-  and Vulkan's single-level bilinear filter. GL and Vulkan agree.
+* Linear minification: the same filter below 2 texels per pixel (the
+  software backend's weights have 8 bits, like llvmpipe's); identical at
+  exactly 2:1 (a 2x2 box average and a bilinear sample between four
+  texels are the same); different above, where the software backend's
+  mip levels are smoother than GL's and Vulkan's single-level bilinear
+  filter. GL and Vulkan agree.
 
 # Verification
 

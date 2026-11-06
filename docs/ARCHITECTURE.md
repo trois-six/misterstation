@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T00:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:55:41Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -157,7 +157,8 @@ display list; `swap_buffers()` hands it to the selected backend:
   that changed since the previous frame is repainted (ES redraws everything
   every frame; this makes a static menu free). Axis-aligned quads (images,
   glyphs, rectangles) take a fixed-point fast path; minification uses
-  box-filtered mip levels.
+  ES's `GL_LINEAR` below two texels per pixel and box-filtered mip
+  levels from two.
 * `gl` (feature): OpenGL 2.1 / GLES 2.0 through SDL2, like
   `Renderer_GL21` / `Renderer_GLES20`.
 * `gl14` / `gles1` (features): fixed-function OpenGL 1.4 / OpenGL ES 1.0

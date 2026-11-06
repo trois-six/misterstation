@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:14:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:55:41Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -27,6 +27,18 @@ sources:
   - id: es-gamelist
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp
     title: Gamelist.cpp
+  - id: es-renderer-gl21
+    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL21.cpp
+    title: Renderer_GL21.cpp
+  - id: es-image-component
+    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp
+    title: ImageComponent.cpp
+  - id: es-menu-component
+    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/MenuComponent.cpp
+    title: MenuComponent.cpp
+  - id: gl21-spec
+    resource: https://registry.khronos.org/OpenGL/specs/gl/glspec21.pdf
+    title: The OpenGL Graphics System 2.1, section 3.8.8 (texture minification) and 3.8.9 (magnification)
   - id: pugixml
     resource: https://github.com/zeux/pugixml/tree/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38
     title: pugixml v1.15 (ES's submodule)
@@ -139,6 +151,17 @@ open its window on the real desktop (`WAYLAND_DISPLAY` is unset and
 depend on the host GPU (a hardware GL context under Xvfb gave black
 captures). ES 2.12.0rp-dev starts, renders the carbon system view with
 both systems and the help bar, and shuts down cleanly in about 5 s.
+
+`ES_GL_DUMP=DIR` preloads `tools/es-reference/gl-draw-dump.c` (built
+with `cc` into the reference directory on first use) into ES only. Every
+swap rewrites `DIR/frame.txt` with the draw calls of that frame, so after
+the run it holds the frame captured: per `glDrawArrays` the bound texture
+(id, size, minification filter), the modelview matrix ES loaded (after
+`Renderer::setMatrix`'s rounding), the scissor box and every vertex
+(position, texture coordinates, color). The RGBA textures wider than 64
+texels are written to `DIR/tex-ID-WxH.rgba` as uploaded. The screenshot
+is unchanged by the shim. This is how the screen differences below were
+traced to their sizes, positions and filters.
 
 ## The harness
 
@@ -355,12 +378,74 @@ SETTINGS entries) the figures were 2988 (system), 3379 (gamelist,
 `ES_KEYS=Return`) and 6038 (menu, `ES_KEYS=F5`) with resvg; with nanosvg
 ported (SVG rasters identical to ES's, `svg_pixels`) they are 2829, 3144
 and 6012. The controller art above the carousel and behind the menu is
-now identical; what differs besides the help prompts and the added menu
-entries are the edges of the carousel's logos and of the game list's
-header logo, which ES (llvmpipe) shows slightly softer: the rasters of a
-given height are ES's, so the difference is in how they are drawn
-(sampling, sub-pixel positions or the height asked for), not yet
-tracked.
+now identical.
+
+The figure is ImageMagick 7.1's `AE` with `-fuzz 2%`, which is not a
+pixel count: it sums, over the pixels it flags, their mean channel
+difference divided by 255 (a pixel 100 levels off on every channel
+counts 0.39). The pixels flagged were 18,237 (system), 12,337 (game
+list) and 20,026 (menu).
+
+### Causes, traced with `ES_GL_DUMP`
+
+The dumps give ES's exact geometry. The SVG sizes and positions match
+ES's: the selected NES logo is a 383x113 texture drawn over 384x113
+pixels at (448, 303), the side logos 386x95 and 386x88 textures over
+384-pixel quads scaled by 1/1.2 (`logoScale`), the game list's header
+logo 308x91 at (186, 8), each at the integer position
+`Renderer::setMatrix` rounds to[^es-renderer-gl21][^es-image-component].
+What differed was the texture filter. ES creates its image textures
+with `GL_TEXTURE_MIN_FILTER` `GL_LINEAR` and `GL_TEXTURE_MAG_FILTER`
+`GL_NEAREST`, without mipmaps[^es-renderer-gl21]; GL uses the
+minification filter where the footprint rho is above one texel per
+pixel (lambda > 0)[^gl21-spec]. The software renderer sampled the
+nearest texel at every footprint below two (its box-filtered mip levels
+start there). Between one and two it now samples the base level with
+`GL_LINEAR`, as llvmpipe does for 8-bit textures (8-bit weights, half a
+texel subtracted, clamped or wrapped taps, the row first, then between
+rows).
+
+| Screen | Cause | AE before | AE after |
+|---|---|---|---|
+| system | help prompts (Batocera's QUICK ACCESS and the others) | 2346 | 2346 |
+| system | help bar background (2x58 texture over 47 rows: minified) | 32 | 0 |
+| system | side logos (386 texels over 320 pixels, opacity 0x80: minified) | 347 | 0 |
+| system | selected NES logo (383 texels over 384 pixels, 113 over 113) | 135 | 135 |
+| game list | help prompts | 2970 | 2970 |
+| game list | help bar background | 42 | 0 |
+| game list | header bar (`art/top.png` tinted 8b0000, 196 rows over 115: minified; its red line has a soft upper row in ES) | 136 | 0 |
+| game list | header logo (308x91 at its size) | 0 | 0 |
+| menu | rows 4 to 7 (GAME SETTINGS inserted before GAME COLLECTION SETTINGS) | 3955 | 3955 |
+| menu | frame bottom and version text (see below) | 2011 | 2011 |
+| menu | side logos behind the menu's dim overlay | 49 | 0 |
+| menu | help bar background | 4 | 0 |
+| | **`compare-screens.sh` totals** | **2829 / 3144 / 6012** | **2478 / 2971 / 5965** |
+
+(Per-cause figures are summed over rectangles of the flagged pixels and
+add up to within 1 % of ImageMagick's totals.)
+
+* **The selected logo: llvmpipe, not ES.** Its footprint is exactly 1
+  (383/384 across, 113/113 down), so GL 2.1 magnifies with `GL_NEAREST`,
+  which is what the software renderer draws. llvmpipe picks the filter
+  per 2x2 pixel quad from derivatives of the interpolated texture
+  coordinates, in floating point: rows 404 to 415 of the logo come out
+  `GL_NEAREST` (identical to MiSTerStation's), most others `GL_LINEAR`
+  (lambda a few ulps above 0), alternating by pairs of rows. Neither
+  filter for the whole logo reproduces it: `GL_LINEAR` from a footprint
+  of 1 gives 61 instead of 135. A GPU computing lambda in fixed point
+  gets 0 everywhere and draws the logo as MiSTerStation does; this
+  difference is llvmpipe's rasterization, not ES's, and is kept.
+* **The menu: Batocera's entries, not rendering.** With eight entries
+  instead of seven the list no longer fits 75 % of the screen height, and
+  `MenuComponent::updateSize` sums the rows without its `+ 2`: the frame
+  is 520 pixels tall instead of 522, which moves its bottom edge and the
+  version text up by two pixels[^es-menu-component]; the rows from the
+  fourth are different entries. Title and the first three rows are
+  identical.
+* What remains on the system view and the game list besides the help
+  prompts is the selected logo above: the game list's header logo, the
+  controller art, the backgrounds, the carousel band, the texts and the
+  side logos are identical (no pixel flagged).
 
 [^es]: EmulationStation (RetroPie fork)
 [^es-cmake]: CMakeLists.txt
@@ -369,6 +454,10 @@ tracked.
 [^es-time-util]: TimeUtil.cpp
 [^es-font]: Font.cpp
 [^es-gamelist]: Gamelist.cpp
+[^es-renderer-gl21]: Renderer_GL21.cpp
+[^es-image-component]: ImageComponent.cpp
+[^es-menu-component]: MenuComponent.cpp
+[^gl21-spec]: The OpenGL Graphics System 2.1, section 3.8.8 (texture minification) and 3.8.9 (magnification)
 [^pugixml]: pugixml v1.15 (ES's submodule)
 [^carbon]: RetroPie carbon theme
 [^freetype-sys-nopng]: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
