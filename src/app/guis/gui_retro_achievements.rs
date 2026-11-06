@@ -470,11 +470,10 @@ thread_local! {
 }
 
 /// Whether a network is up (Batocera's `getIpAddress() != "NOT
-/// CONNECTED"`): a default route, cached a few seconds by the status
-/// overlay's check.
+/// CONNECTED"`): the check shared with the theme installer.
 #[cfg(not(test))]
 fn network_connected() -> bool {
-    crate::core::components::system_status::network_connected()
+    crate::core::components::system_status::ip_address_connected()
 }
 
 #[cfg(test)]

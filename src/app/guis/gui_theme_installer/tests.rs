@@ -380,20 +380,3 @@ fn rows_and_previews_are_sized_as_batocera_s() {
     assert_eq!(b.get_size().y, h);
     assert!(b.image().is_loading(), "downloaded when drawn");
 }
-
-#[test]
-fn only_addresses_beyond_this_machine_count() {
-    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
-    assert!(usable_address(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 2))));
-    assert!(!usable_address(IpAddr::V4(Ipv4Addr::LOCALHOST)));
-    assert!(!usable_address(IpAddr::V4(Ipv4Addr::UNSPECIFIED)));
-    assert!(!usable_address(IpAddr::V6(Ipv6Addr::LOCALHOST)));
-    assert!(!usable_address(IpAddr::V6("fe80::1".parse().unwrap())));
-    assert!(usable_address(IpAddr::V6("2001:db8::1".parse().unwrap())));
-    for link in ["eth0", "wlan0", "enp3s0", "wlp2s0", "usb0", "p2p0"] {
-        assert!(is_link_name(link), "{link}");
-    }
-    for other in ["lo", "docker0", "tun0", "virbr0"] {
-        assert!(!is_link_name(other), "{other}");
-    }
-}

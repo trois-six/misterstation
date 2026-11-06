@@ -102,6 +102,80 @@ pub fn network_connected_now() -> bool {
     up
 }
 
+/// Whether `addr` reaches past this machine: not loopback, not IPv6
+/// link-local.
+fn usable_address(addr: std::net::IpAddr) -> bool {
+    match addr {
+        std::net::IpAddr::V4(a) => !a.is_loopback() && !a.is_unspecified(),
+        std::net::IpAddr::V6(a) => {
+            !a.is_loopback() && !a.is_unspecified() && (a.segments()[0] & 0xffc0) != 0xfe80
+        }
+    }
+}
+
+/// Whether an interface name is a network link (`queryIPAddress`'s
+/// filter: Ethernet, Wi-Fi, USB or peer-to-peer links).
+fn is_link_name(name: &str) -> bool {
+    ["eth", "wlan", "mlan", "en", "wl", "p2p", "usb"]
+        .iter()
+        .any(|n| name.contains(n))
+}
+
+/// Batocera's `ApiSystem::getIpAddress() != "NOT CONNECTED"`, the check of
+/// the actions that need a network (the theme installer's `checkNetwork`,
+/// the system view's `cheevos` action): a network link has an IPv4 or
+/// non-link-local IPv6 address (`getifaddrs`: one netlink request, no
+/// file). Read when the action runs, not cached. True when the addresses
+/// can't be read (the action's own download then tells).
+pub fn ip_address_connected() -> bool {
+    let mut ifap: *mut libc::ifaddrs = std::ptr::null_mut();
+    // SAFETY: ifap is a valid out pointer; the list is freed below.
+    if unsafe { libc::getifaddrs(&mut ifap) } != 0 {
+        // unknown: let the download tell
+        return true;
+    }
+    let mut connected = false;
+    let mut cur = ifap;
+    while !cur.is_null() {
+        // SAFETY: cur is a node of the list getifaddrs returned.
+        let ifa = unsafe { &*cur };
+        cur = ifa.ifa_next;
+        if ifa.ifa_addr.is_null() || ifa.ifa_name.is_null() {
+            continue;
+        }
+        // SAFETY: ifa_name is a C string of the list.
+        let name = unsafe { std::ffi::CStr::from_ptr(ifa.ifa_name) };
+        if !is_link_name(&name.to_string_lossy()) {
+            continue;
+        }
+        // SAFETY: ifa_addr points to a sockaddr of the family it says.
+        let addr = unsafe {
+            match i32::from((*ifa.ifa_addr).sa_family) {
+                libc::AF_INET => {
+                    let sin = &*(ifa.ifa_addr as *const libc::sockaddr_in);
+                    Some(std::net::IpAddr::V4(std::net::Ipv4Addr::from(
+                        u32::from_be(sin.sin_addr.s_addr),
+                    )))
+                }
+                libc::AF_INET6 => {
+                    let sin6 = &*(ifa.ifa_addr as *const libc::sockaddr_in6);
+                    Some(std::net::IpAddr::V6(std::net::Ipv6Addr::from(
+                        sin6.sin6_addr.s6_addr,
+                    )))
+                }
+                _ => None,
+            }
+        };
+        if addr.is_some_and(usable_address) {
+            connected = true;
+            break;
+        }
+    }
+    // SAFETY: ifap came from getifaddrs.
+    unsafe { libc::freeifaddrs(ifap) };
+    connected
+}
+
 /// The kernel's change reports for the window's network and battery
 /// indicator (Linux): netlink sockets the main loop's wait watches
 /// (`core::wait_fds`), instead of reading the states on a timer.
@@ -382,6 +456,25 @@ mod tests {
         if let Ok(fd) = uevent_socket() {
             assert_ne!(uevent_filter(fd.as_fd()), Seen::Failed);
         }
+    }
+
+    #[test]
+    fn only_addresses_beyond_this_machine_count() {
+        use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+        assert!(usable_address(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 2))));
+        assert!(!usable_address(IpAddr::V4(Ipv4Addr::LOCALHOST)));
+        assert!(!usable_address(IpAddr::V4(Ipv4Addr::UNSPECIFIED)));
+        assert!(!usable_address(IpAddr::V6(Ipv6Addr::LOCALHOST)));
+        assert!(!usable_address(IpAddr::V6("fe80::1".parse().unwrap())));
+        assert!(usable_address(IpAddr::V6("2001:db8::1".parse().unwrap())));
+        for link in ["eth0", "wlan0", "enp3s0", "wlp2s0", "usb0", "p2p0"] {
+            assert!(is_link_name(link), "{link}");
+        }
+        for other in ["lo", "docker0", "tun0", "virbr0"] {
+            assert!(!is_link_name(other), "{other}");
+        }
+        // the machine's own addresses read (whatever the answer)
+        let _ = ip_address_connected();
     }
 
     #[test]

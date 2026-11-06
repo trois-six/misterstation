@@ -82,80 +82,17 @@ pub fn add_downloads_rows(s: &mut GuiSettings) {
     s.add_entry(tr("THEMES"), true, Some(Rc::new(open)), false, false);
 }
 
-/// Whether `addr` reaches past this machine (`getIpAddress` is not "NOT
-/// CONNECTED"): not loopback, not IPv6 link-local.
-fn usable_address(addr: std::net::IpAddr) -> bool {
-    match addr {
-        std::net::IpAddr::V4(a) => !a.is_loopback() && !a.is_unspecified(),
-        std::net::IpAddr::V6(a) => {
-            !a.is_loopback() && !a.is_unspecified() && (a.segments()[0] & 0xffc0) != 0xfe80
-        }
-    }
-}
-
-/// Whether an interface name is a network link (`queryIPAddress`'s
-/// filter: Ethernet, Wi-Fi, USB or peer-to-peer links).
-fn is_link_name(name: &str) -> bool {
-    ["eth", "wlan", "mlan", "en", "wl", "p2p", "usb"]
-        .iter()
-        .any(|n| name.contains(n))
-}
-
-/// `checkNetwork`'s test (`getIpAddress` is not "NOT CONNECTED"): a
-/// network link has an IPv4 or non-link-local IPv6 address (`getifaddrs`,
-/// no I/O).
+/// `checkNetwork`'s test (`getIpAddress` is not "NOT CONNECTED"): the
+/// check shared with the other network actions
+/// ([`system_status::ip_address_connected`]).
+///
+/// [`system_status::ip_address_connected`]: crate::core::components::system_status::ip_address_connected
 fn is_connected() -> bool {
     #[cfg(test)]
     if let Some(connected) = tests::CONNECTED.get() {
         return connected;
     }
-
-    let mut ifap: *mut libc::ifaddrs = std::ptr::null_mut();
-    // SAFETY: ifap is a valid out pointer; the list is freed below.
-    if unsafe { libc::getifaddrs(&mut ifap) } != 0 {
-        // unknown: let the download tell
-        return true;
-    }
-    let mut connected = false;
-    let mut cur = ifap;
-    while !cur.is_null() {
-        // SAFETY: cur is a node of the list getifaddrs returned.
-        let ifa = unsafe { &*cur };
-        cur = ifa.ifa_next;
-        if ifa.ifa_addr.is_null() || ifa.ifa_name.is_null() {
-            continue;
-        }
-        // SAFETY: ifa_name is a C string of the list.
-        let name = unsafe { std::ffi::CStr::from_ptr(ifa.ifa_name) };
-        if !is_link_name(&name.to_string_lossy()) {
-            continue;
-        }
-        // SAFETY: ifa_addr points to a sockaddr of the family it says.
-        let addr = unsafe {
-            match i32::from((*ifa.ifa_addr).sa_family) {
-                libc::AF_INET => {
-                    let sin = &*(ifa.ifa_addr as *const libc::sockaddr_in);
-                    Some(std::net::IpAddr::V4(std::net::Ipv4Addr::from(
-                        u32::from_be(sin.sin_addr.s_addr),
-                    )))
-                }
-                libc::AF_INET6 => {
-                    let sin6 = &*(ifa.ifa_addr as *const libc::sockaddr_in6);
-                    Some(std::net::IpAddr::V6(std::net::Ipv6Addr::from(
-                        sin6.sin6_addr.s6_addr,
-                    )))
-                }
-                _ => None,
-            }
-        };
-        if addr.is_some_and(usable_address) {
-            connected = true;
-            break;
-        }
-    }
-    // SAFETY: ifap came from getifaddrs.
-    unsafe { libc::freeifaddrs(ifap) };
-    connected
+    crate::core::components::system_status::ip_address_connected()
 }
 
 // ---------------------------------------------------------------------------
