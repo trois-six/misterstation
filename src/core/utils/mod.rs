@@ -1,6 +1,8 @@
 //! Port of `es-core/src/utils`.
 
 pub mod file_system_util;
+pub mod nanosvg;
+pub mod nanosvgrast;
 pub mod profiling_util;
 pub mod pugixml;
 pub mod string_util;
