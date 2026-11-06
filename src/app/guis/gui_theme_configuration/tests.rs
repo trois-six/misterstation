@@ -273,3 +273,18 @@ fn view_customization_menu() {
     assert_eq!(get("subset.snes.opts"), "");
     cleanup();
 }
+
+#[test]
+fn show_tags_default_follows_the_theme_dialect() {
+    // Batocera's default: before the name
+    assert_eq!(show_tags_default_text("", true), "BEFORE NAME");
+    assert_eq!(show_tags_default_text("auto", true), "BEFORE NAME");
+    // V4: off with a RetroPie theme until set by hand
+    assert_eq!(show_tags_default_text("", false), "NO");
+    assert_eq!(show_tags_default_text("auto", false), "NO");
+    assert_eq!(show_tags_default_text("0", false), "BEFORE NAME");
+    for batocera in [true, false] {
+        assert_eq!(show_tags_default_text("1", batocera), "AFTER NAME");
+        assert_eq!(show_tags_default_text("2", batocera), "NO");
+    }
+}

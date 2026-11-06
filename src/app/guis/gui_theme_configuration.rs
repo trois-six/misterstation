@@ -687,6 +687,18 @@ fn yes_no(name: &str) -> &'static str {
 
 const YES_NO: &[(&str, &str)] = &[(n_("YES"), "1"), (n_("NO"), "0")];
 
+/// SHOW TAGS ICONS's default value for the global `ShowTags`. V4: with a
+/// RetroPie theme the tags show only when set by hand (Batocera's default,
+/// before the name, is off there).
+fn show_tags_default_text(value: &str, batocera_theme: bool) -> &'static str {
+    match value {
+        "1" => n_("AFTER NAME"),
+        "2" => n_("NO"),
+        "" | "auto" if !batocera_theme => n_("NO"),
+        _ => n_("BEFORE NAME"),
+    }
+}
+
 /// VIEW CUSTOMIZATION's per-system overrides: gamelist options, icons,
 /// file names, file extensions.
 fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &SystemDataRef) {
@@ -759,11 +771,10 @@ fn add_system_options(s: &mut GuiSettings, flags: &MenuFlagsRef, system: &System
     );
 
     s.add_group(tr("ICONS"));
-    let tags = match settings::get_string("ShowTags").as_str() {
-        "1" => n_("AFTER NAME"),
-        "2" => n_("NO"),
-        _ => n_("BEFORE NAME"),
-    };
+    let tags = show_tags_default_text(
+        &settings::get_string("ShowTags"),
+        system.get_theme().is_batocera(),
+    );
     add_override(
         s,
         flags,
