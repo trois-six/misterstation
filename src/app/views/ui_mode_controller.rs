@@ -9,6 +9,7 @@ use std::cell::RefCell;
 
 use crate::app::views::view_controller;
 use crate::core::input_config::{Input, InputConfig, InputType};
+use crate::core::locale::n_;
 use crate::core::settings;
 use crate::core::utils::string_util;
 
@@ -21,8 +22,8 @@ pub struct UIModeController {
     current_ui_mode: String,
 }
 
-/// `mUIModes`.
-const UI_MODES: [&str; 3] = ["Full", "Kiosk", "Kid"];
+/// `mUIModes` (their names translated where listed, as Batocera does).
+const UI_MODES: [&str; 3] = [n_("Full"), n_("Kiosk"), n_("Kid")];
 
 /// `mInputVals`.
 const INPUT_VALS: [&str; 8] = ["up", "down", "left", "right", "a", "b", "x", "y"];

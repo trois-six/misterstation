@@ -623,3 +623,38 @@ fn language_switch_loads_the_catalog_and_rebuilds_the_main_menu() {
     locale::set_language("en_US");
     cleanup();
 }
+
+#[test]
+fn option_values_are_shown_translated_and_stored_as_es_values() {
+    use crate::core::locale;
+
+    let env = Env::new();
+    set_defaults();
+    locale::set_language("fr");
+    open_other_settings();
+    let power = row(locale::tr("POWER SAVER MODES"));
+    let save = row(locale::tr("SAVE METADATA"));
+    with_top(|s: &GuiSettings| {
+        let (names, selected) = options::<String>(s.menu(), power);
+        assert_eq!(
+            names,
+            ["disabled", "default", "enhanced", "instant"].map(|m| locale::tr(m).to_owned())
+        );
+        assert_eq!(names[2], "AMÉLIORÉ");
+        assert_eq!(selected, ["disabled"]);
+        let (names, selected) = options::<String>(s.menu(), save);
+        assert_eq!(
+            names,
+            ["on exit", "always", "never"].map(|m| locale::tr(m).to_owned())
+        );
+        assert_eq!(names[1], "toujours");
+        assert_eq!(selected, ["on exit"]);
+    });
+    // es_settings.cfg keeps ES's values
+    go_to(&env, locale::tr("SAVE METADATA"));
+    env.press(KEY_RIGHT);
+    env.press(KEY_B);
+    assert_eq!(settings::get_string("SaveGamelistsMode"), "always");
+    locale::set_language("en_US");
+    cleanup();
+}

@@ -49,7 +49,7 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale::{self, tr};
+use crate::core::locale::{self, n_, tr};
 use crate::core::log::{self as es_log, LogLevel};
 use crate::core::math;
 use crate::core::platform::QuitMode;
@@ -600,9 +600,12 @@ fn open_ui_settings() {
     let ui_mode_selection = OptionListComponent::<String>::new(tr("UI MODE"), false);
     let ui_modes = ui_mode_controller::get_ui_modes();
     for it in &ui_modes {
-        ui_mode_selection
-            .borrow_mut()
-            .add(it, it.clone(), settings::get_string("UIMode") == *it);
+        // Batocera: the mode's name translated, the setting ES's value
+        ui_mode_selection.borrow_mut().add(
+            tr(it),
+            it.clone(),
+            settings::get_string("UIMode") == *it,
+        );
     }
     s.add_with_label(tr("UI MODE"), ui_mode_selection.clone());
     s.add_save_func(move || {
@@ -610,7 +613,7 @@ fn open_ui_settings() {
         if selected_mode != "Full" {
             let mut msg = locale::fmt(
                 tr("You are changing the UI to a restricted mode:\n{}\n"),
-                &[&selected_mode],
+                &[&tr(&selected_mode)],
             );
             msg += tr("This will hide most menu-options to prevent changes to the system.\n");
             msg += tr("To unlock and return to the full UI, enter this code: \n");
@@ -672,10 +675,17 @@ fn open_ui_settings() {
 
     // transition style (Batocera, M7: also "fade & slide" and "auto")
     let transition_style = OptionListComponent::<String>::new(tr("TRANSITION STYLE"), false);
-    let transitions = ["fade", "slide", "instant", "fade & slide", "auto"];
+    let transitions = [
+        n_("fade"),
+        n_("slide"),
+        n_("instant"),
+        n_("fade & slide"),
+        n_("auto"),
+    ];
     for it in transitions {
+        // Batocera: the style's name translated, the setting ES's value
         transition_style.borrow_mut().add(
-            it,
+            tr(it),
             it.to_owned(),
             settings::get_string("TransitionStyle") == it,
         );
@@ -919,10 +929,11 @@ fn open_other_settings() {
 
     // power saver
     let power_saver_list = OptionListComponent::<String>::new(tr("POWER SAVER MODES"), false);
-    let modes = ["disabled", "default", "enhanced", "instant"];
+    let modes = [n_("disabled"), n_("default"), n_("enhanced"), n_("instant")];
     for it in modes {
+        // Batocera: the mode's name translated, the setting ES's value
         power_saver_list.borrow_mut().add(
-            it,
+            tr(it),
             it.to_owned(),
             settings::get_string("PowerSaverMode") == it,
         );
@@ -941,11 +952,12 @@ fn open_other_settings() {
 
     // gamelists
     let gamelists_save_mode = OptionListComponent::<String>::new(tr("SAVE METADATA"), false);
-    let save_modes = ["on exit", "always", "never"];
+    let save_modes = [n_("on exit"), n_("always"), n_("never")];
 
     for it in save_modes {
+        // the mode's name translated, the setting ES's value
         gamelists_save_mode.borrow_mut().add(
-            it,
+            tr(it),
             it.to_owned(),
             settings::get_string("SaveGamelistsMode") == it,
         );

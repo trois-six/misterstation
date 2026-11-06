@@ -28,7 +28,7 @@ use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale::tr;
+use crate::core::locale::{n_, tr};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_medium};
 use crate::core::settings;
@@ -296,7 +296,8 @@ pub(crate) fn add_setting_switch(s: &mut GuiScreensaverOptions, label: &str, key
 }
 
 /// An option list of `values` bound to the string setting `key` (the first
-/// value selected when the setting holds another), saved with the menu.
+/// value selected when the setting holds another), saved with the menu;
+/// each value is shown translated (`n_`-marked by the caller).
 pub(crate) fn add_setting_options(
     s: &mut GuiScreensaverOptions,
     label: &str,
@@ -308,7 +309,7 @@ pub(crate) fn add_setting_options(
     let known = values.contains(&current.as_str());
     for (i, value) in values.iter().enumerate() {
         list.borrow_mut().add(
-            value,
+            tr(value),
             (*value).to_owned(),
             *value == current || (!known && i == 0),
         );
@@ -345,7 +346,7 @@ pub(crate) fn add_marquee_and_decoration_rows(s: &mut GuiScreensaverOptions) {
             s,
             tr("DECORATION SET USED"),
             "ScreenSaverDecorations",
-            &["none", "systems", "random"],
+            &[n_("none"), n_("systems"), n_("random")],
         );
     }
 }

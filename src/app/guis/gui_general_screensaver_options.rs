@@ -17,7 +17,7 @@ use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
-use crate::core::locale::{self, tr};
+use crate::core::locale::{self, n_, tr};
 use crate::core::math;
 use crate::core::power_saver;
 use crate::core::resources::font::{Alignment, Font, font_size_medium};
@@ -68,10 +68,11 @@ impl GuiGeneralScreensaverOptions {
         // screensaver behavior
         let screensaver_behavior =
             OptionListComponent::<String>::new(tr("SCREENSAVER BEHAVIOR"), false);
-        let screensavers = ["dim", "black", "random video", "slideshow"];
+        let screensavers = [n_("dim"), n_("black"), n_("random video"), n_("slideshow")];
         for it in screensavers {
+            // Batocera: the behavior's name translated, the setting ES's value
             screensaver_behavior.borrow_mut().add(
-                it,
+                tr(it),
                 it.to_owned(),
                 settings::get_string("ScreenSaverBehavior") == it,
             );

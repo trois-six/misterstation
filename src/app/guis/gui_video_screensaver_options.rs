@@ -22,7 +22,7 @@ use crate::core::gui_component;
 use crate::core::gui_component::GuiComponent;
 #[cfg(feature = "omxplayer")]
 use crate::core::guis::gui_msg_box::GuiMsgBox;
-use crate::core::locale::tr;
+use crate::core::locale::{n_, tr};
 use crate::core::math;
 use crate::core::power_saver;
 use crate::core::resources::font::{Alignment, Font, font_size_small};
@@ -84,10 +84,11 @@ impl GuiVideoScreensaverOptions {
 
         // Render Video Game Name as subtitles
         let ss_info = OptionListComponent::<String>::new(tr("SHOW GAME INFO"), false);
-        let info_type = ["always", "start & end", "never"];
+        let info_type = [n_("always"), n_("start & end"), n_("never")];
         for it in info_type {
+            // Batocera: the choice's name translated, the setting ES's value
             ss_info.borrow_mut().add(
-                it,
+                tr(it),
                 it.to_owned(),
                 settings::get_string("ScreenSaverGameInfo") == it,
             );
@@ -108,15 +109,15 @@ impl GuiVideoScreensaverOptions {
 
         let ss_vlc_resolution = OptionListComponent::<String>::new(tr("VIDEO RESOLUTION"), false);
         let vlc_res = [
-            "original", // renders at original video resolution, stretched to fit screen
-            "low",      // 25% of screen resolution
-            "medium",   // 50% of screen resolution
-            "high",     // 75% of screen resolution
-            "max",      // full screen resolution
+            n_("original"), // renders at original video resolution, stretched to fit screen
+            n_("low"),      // 25% of screen resolution
+            n_("medium"),   // 50% of screen resolution
+            n_("high"),     // 75% of screen resolution
+            n_("max"),      // full screen resolution
         ];
         for it in vlc_res {
             ss_vlc_resolution.borrow_mut().add(
-                it,
+                tr(it),
                 it.to_owned(),
                 settings::get_string("VlcScreenSaverResolution") == it,
             );
@@ -139,10 +140,10 @@ impl GuiVideoScreensaverOptions {
             // Set subtitle position
             let ss_omx_subs_align =
                 OptionListComponent::<String>::new(tr("GAME INFO ALIGNMENT"), false);
-            let align_mode = ["left", "center"];
+            let align_mode = [n_("left"), n_("center")];
             for it in align_mode {
                 ss_omx_subs_align.borrow_mut().add(
-                    it,
+                    tr(it),
                     it.to_owned(),
                     settings::get_string("SubtitleAlignment") == it,
                 );
