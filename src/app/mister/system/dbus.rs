@@ -1577,7 +1577,7 @@ pub(crate) mod tests {
             .unwrap();
         let mut expected = vec![b'l', 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0x6d, 0, 0, 0];
         let push = |e: &mut Vec<u8>, code: u8, sig: u8, s: &str| {
-            while e.len() % 8 != 0 {
+            while !e.len().is_multiple_of(8) {
                 e.push(0);
             }
             e.extend_from_slice(&[code, 1, sig, 0]);

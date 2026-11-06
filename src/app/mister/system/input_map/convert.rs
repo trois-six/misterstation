@@ -196,7 +196,7 @@ impl<'a> Device<'a> {
                 if (ABS_HAT0X..=ABS_HAT3Y).contains(&a)
                     && let Some(h) = self.joy.hat_of(usize::from((a - ABS_HAT0X) / 2))
                 {
-                    let is_x = (a - ABS_HAT0X) % 2 == 0;
+                    let is_x = (a - ABS_HAT0X).is_multiple_of(2);
                     let dir = match (is_x, max) {
                         (true, false) => hat::LEFT,
                         (true, true) => hat::RIGHT,

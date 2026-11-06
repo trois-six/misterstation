@@ -1262,7 +1262,7 @@ fn fade_vertices(v: &[Vertex], fade: VerticalFade, out: &mut Vec<Vertex>) -> boo
         fade_quad([v[0], v[1], v[2], v[3]], fade, out);
         return true;
     }
-    if v.len() % 6 != 0 {
+    if !v.len().is_multiple_of(6) {
         return false;
     }
     for g in v.as_chunks::<6>().0 {

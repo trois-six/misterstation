@@ -241,15 +241,15 @@ fn open_bin_track(src: TrackSource<'_>, track: u32) -> Option<Track<'_>> {
     cdrom.determine_sector_size();
     if cdrom.sector_size == 0 {
         let size = cdrom.src.src().len();
-        if size % 2352 == 0 {
+        if size.is_multiple_of(2352) {
             // raw tracks use all 2352 bytes and have a 24 byte header
             cdrom.sector_size = 2352;
             cdrom.sector_header_size = 24;
-        } else if size % 2048 == 0 {
+        } else if size.is_multiple_of(2048) {
             // cooked tracks eliminate all header/footer data
             cdrom.sector_size = 2048;
             cdrom.sector_header_size = 0;
-        } else if size % 2336 == 0 {
+        } else if size.is_multiple_of(2336) {
             // MODE 2 format without 16-byte sync data
             cdrom.sector_size = 2336;
             cdrom.sector_header_size = 8;

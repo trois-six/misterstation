@@ -50,7 +50,7 @@ struct Partition {
 
 /// Size on disk of `size` bytes with `block`-byte blocks.
 pub fn size_on_disk(size: u64, block: u64) -> u64 {
-    if block == 0 || size % block == 0 {
+    if block == 0 || size.is_multiple_of(block) {
         size
     } else {
         (size / block + 1) * block

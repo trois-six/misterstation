@@ -1870,7 +1870,7 @@ mod tests {
                 for (i, decl) in mdd.iter().enumerate() {
                     // a fixed but irregular pattern of keys and values
                     step = (step * 7 + i + round + 3) % 1009;
-                    if step % 3 == 0 {
+                    if step.is_multiple_of(3) {
                         continue;
                     }
                     let value = values[step % values.len()].repeat(1 + step % 3);

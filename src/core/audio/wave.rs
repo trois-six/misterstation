@@ -705,7 +705,7 @@ fn ima_adpcm_init(file: &mut WaveFile, datalength: usize) -> WaveResult<()> {
 
     // The block size is required to be a multiple of 4 and it must be able
     // to hold a block header.
-    if (format.blockalign as usize) < blockheadersize || format.blockalign % 4 != 0 {
+    if (format.blockalign as usize) < blockheadersize || !format.blockalign.is_multiple_of(4) {
         return Err("Invalid IMA ADPCM block size (nBlockAlign)".into());
     }
 
@@ -978,7 +978,7 @@ fn law_init(file: &mut WaveFile, datalength: usize) -> WaveResult<()> {
         file.trunchint,
         WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict
     ) && format.blockalign > 1
-        && datalength % format.blockalign as usize != 0
+        && !datalength.is_multiple_of(format.blockalign as usize)
     {
         return Err("Truncated data chunk in WAVE file".into());
     }
@@ -1082,7 +1082,8 @@ fn pcm_init(file: &mut WaveFile, datalength: usize) -> WaveResult<()> {
     // It wouldn't be that hard to support more exotic block sizes, but the
     // most common formats should do for now.
     // Make sure we're a multiple of the blockalign, at least.
-    if (format.channels as u32 * format.bitspersample as u32) % (format.blockalign as u32 * 8) != 0
+    if !(format.channels as u32 * format.bitspersample as u32)
+        .is_multiple_of(format.blockalign as u32 * 8)
     {
         return Err("Unsupported block alignment".into());
     }
@@ -1091,7 +1092,7 @@ fn pcm_init(file: &mut WaveFile, datalength: usize) -> WaveResult<()> {
         file.trunchint,
         WaveTruncationHint::VeryStrict | WaveTruncationHint::Strict
     ) && format.blockalign > 1
-        && datalength % format.blockalign as usize != 0
+        && !datalength.is_multiple_of(format.blockalign as usize)
     {
         return Err("Truncated data chunk in WAVE file".into());
     }
