@@ -30,7 +30,6 @@ use crate::core::math::{Transform, Vec2};
 use crate::core::renderer;
 use crate::core::resources::font::{FONT_PATH_REGULAR, Font, font_size_medium};
 use crate::core::theme_data::{ThemeData, ThemeElement};
-use crate::core::utils::file_system_util;
 use crate::core::window;
 
 /// The callback run once a downloaded image is shown.
@@ -135,8 +134,8 @@ fn cache_path(url: &str) -> Option<String> {
     };
 
     Some(format!(
-        "{}/.emulationstation/tmp/{}/{}{}",
-        file_system_util::get_home_path(),
+        "{}/tmp/{}/{}{}",
+        crate::core::paths::user_es(),
         uri.host,
         path,
         query_crc
@@ -524,6 +523,7 @@ mod tests {
     use super::*;
     use crate::core::components::test_util;
     use crate::core::math::Vec3;
+    use crate::core::utils::file_system_util;
     use std::cell::Cell;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;

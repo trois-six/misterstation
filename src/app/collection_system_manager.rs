@@ -3240,9 +3240,7 @@ pub fn get_custom_collection_config_path(collection_name: &str) -> String {
 
 /// `getCollectionsFolder()`.
 pub fn get_collections_folder() -> String {
-    file_system_util::get_generic_path(
-        &(file_system_util::get_home_path() + "/.emulationstation/collections"),
-    )
+    file_system_util::get_generic_path(&(crate::core::paths::user_es() + "/collections"))
 }
 
 /// `systemSort(sys1, sys2)`: true if `sys1` sorts before `sys2`.

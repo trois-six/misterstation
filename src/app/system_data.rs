@@ -1666,18 +1666,30 @@ impl SystemData {
     /// writing), else `~/.emulationstation/es_systems.cfg`, or
     /// `/etc/emulationstation/es_systems.cfg` when that does not exist and
     /// `for_write` is false.
+    ///
+    /// On a Batocera installation (Batocera's order): the configuration
+    /// folder's `es_systems_custom.cfg`, then its `es_systems.cfg`, then
+    /// `/usr/share/emulationstation/es_systems.cfg` (Batocera's systems),
+    /// then RetroPie's `/etc` one.
     pub fn get_config_path(for_write: bool) -> String {
-        let home = file_system_util::get_home_path();
+        let user_es = crate::core::paths::user_es();
         if !for_write {
-            let custom_path = home.clone() + "/.emulationstation/es_systems_custom.cfg";
+            let custom_path = user_es.clone() + "/es_systems_custom.cfg";
             if file_system_util::exists(&custom_path) {
                 return custom_path;
             }
         }
 
-        let path = home + "/.emulationstation/es_systems.cfg";
+        let path = user_es + "/es_systems.cfg";
         if for_write || file_system_util::exists(&path) {
             return path;
+        }
+
+        if crate::core::installation::is_batocera() {
+            let path = crate::core::paths::get().emulation_station.clone() + "/es_systems.cfg";
+            if file_system_util::exists(&path) {
+                return path;
+            }
         }
 
         "/etc/emulationstation/es_systems.cfg".to_owned()
@@ -1764,10 +1776,8 @@ impl SystemData {
             return file_path;
         }
 
-        let local_path = file_system_util::get_home_path()
-            + "/.emulationstation/gamelists/"
-            + &self.name
-            + "/gamelist.xml";
+        let local_path =
+            crate::core::paths::user_es() + "/gamelists/" + &self.name + "/gamelist.xml";
         if file_system_util::exists(&local_path) {
             return local_path;
         }
@@ -2227,9 +2237,22 @@ impl SystemNode {
 /// Lean: only the user's folder is listed (Batocera also lists the
 /// program's folder). Batocera bug fixed: a malformed overlay is skipped
 /// (Batocera stopped reading the remaining overlays).
+///
+/// On a Batocera installation, Batocera's folders: its configuration
+/// folder, then `/usr/share/emulationstation` (where Batocera's packages
+/// add their systems).
 fn load_additional_config(systems: &mut Vec<SystemNode>, main_path: &str) {
-    let folder = file_system_util::get_home_path() + "/.emulationstation";
-    for custom_path in file_system_util::get_dir_content(&folder, false) {
+    let mut folders = vec![crate::core::paths::user_es()];
+    if crate::core::installation::is_batocera() {
+        let program = crate::core::paths::get().emulation_station.clone();
+        if !folders.contains(&program) {
+            folders.push(program);
+        }
+    }
+    let customs = folders
+        .iter()
+        .flat_map(|folder| file_system_util::get_dir_content(folder, false));
+    for custom_path in customs {
         if custom_path == main_path
             || file_system_util::get_extension(&custom_path) != ".cfg"
             || !file_system_util::get_file_name(&custom_path).starts_with("es_systems_")

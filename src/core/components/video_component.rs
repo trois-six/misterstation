@@ -68,8 +68,7 @@ pub fn get_title_path() -> String {
 
 /// `getTitleFolder`.
 pub fn get_title_folder() -> String {
-    let home = file_system_util::get_home_path();
-    home + "/.emulationstation/tmp/"
+    crate::core::paths::user_es() + "/tmp/"
 }
 
 /// `writeSubtitle`: writes the SubRip file the players show over a

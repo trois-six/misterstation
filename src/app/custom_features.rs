@@ -1279,7 +1279,13 @@ pub fn get() -> Option<Arc<CustomFeatures>> {
     {
         return catalog.clone();
     }
-    let catalog = CustomFeatures::load(&user_dir, SYSTEM_DIR).map(Arc::new);
+    // Batocera's catalog is in its program folder on a Batocera installation
+    let system_dir = if crate::core::installation::is_batocera() {
+        paths::get().emulation_station.clone()
+    } else {
+        SYSTEM_DIR.to_owned()
+    };
+    let catalog = CustomFeatures::load(&user_dir, &system_dir).map(Arc::new);
     *CACHE.lock().unwrap_or_else(PoisonError::into_inner) = Some((user_dir, catalog.clone()));
     catalog
 }

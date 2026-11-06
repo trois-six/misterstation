@@ -69,25 +69,42 @@ impl Drop for Walk {
 /// `getResourcePath`: maps `:/foo` to the first existing of
 /// `~/.emulationstation/resources/foo`, `<exe dir>/resources/foo` and
 /// `<cwd>/resources/foo`; any other path is returned unmodified.
+///
+/// On a Batocera installation the first folder is Batocera's configuration
+/// folder's `resources`, and Batocera's own resources
+/// (`/usr/share/emulationstation/resources`) come after the binary's.
+/// Deviation: Batocera looks in its program folder before the binary's;
+/// MiSTerStation's own resources (fonts, translations, help images) must
+/// win over Batocera ES's, so they come first.
 pub fn get_resource_path(path: &str) -> String {
     if !path.starts_with(":/") {
         // not a resource, return unmodified path
         return path.to_owned();
     }
+    let program = crate::core::installation::is_batocera()
+        .then(|| crate::core::paths::get().emulation_station.clone());
     resource_path_in(
         path,
-        &file_system_util::get_home_path(),
+        &crate::core::paths::user_es(),
         &file_system_util::get_exe_path(),
+        program.as_deref(),
         &file_system_util::get_cwd_path(),
     )
 }
 
-/// [`get_resource_path`] with explicit home, exe and cwd folders.
-fn resource_path_in(path: &str, home: &str, exe: &str, cwd: &str) -> String {
+/// [`get_resource_path`] with explicit configuration, exe, program data
+/// (Batocera) and cwd folders.
+fn resource_path_in(
+    path: &str,
+    user_es: &str,
+    exe: &str,
+    program: Option<&str>,
+    cwd: &str,
+) -> String {
     // check if this is a resource file
     if let Some(rest) = path.strip_prefix(":/") {
         // check in homepath
-        let test = format!("{home}/.emulationstation/resources/{rest}");
+        let test = format!("{user_es}/resources/{rest}");
         if file_system_util::exists(&test) {
             return test;
         }
@@ -96,6 +113,14 @@ fn resource_path_in(path: &str, home: &str, exe: &str, cwd: &str) -> String {
         let test = format!("{exe}/resources/{rest}");
         if file_system_util::exists(&test) {
             return test;
+        }
+
+        // Batocera's program folder
+        if let Some(program) = program.filter(|p| *p != exe) {
+            let test = format!("{program}/resources/{rest}");
+            if file_system_util::exists(&test) {
+                return test;
+            }
         }
 
         // check in cwd
@@ -260,7 +285,8 @@ mod tests {
             std::fs::write(format!("{d}/{f}"), f).unwrap();
         }
 
-        let find = |p: &str| resource_path_in(p, &home, &exe, &cwd);
+        let user_es = format!("{home}/.emulationstation");
+        let find = |p: &str| resource_path_in(p, &user_es, &exe, None, &cwd);
         assert_eq!(find(":/all.txt"), format!("{home_res}/all.txt"));
         assert_eq!(find(":/exe_cwd.txt"), format!("{exe_res}/exe_cwd.txt"));
         assert_eq!(find(":/cwd.txt"), format!("{cwd_res}/cwd.txt"));
@@ -268,6 +294,19 @@ mod tests {
         assert_eq!(find(":/nope.png"), ":/nope.png");
         assert_eq!(find("/tmp/x.png"), "/tmp/x.png");
         assert_eq!(find(""), "");
+
+        // Batocera: its program folder's resources after the binary's
+        let program = format!("{root}/usr/share/emulationstation");
+        let program_res = format!("{program}/resources");
+        std::fs::create_dir_all(&program_res).unwrap();
+        for f in ["all.txt", "exe_cwd.txt", "program.txt"] {
+            std::fs::write(format!("{program_res}/{f}"), f).unwrap();
+        }
+        let find = |p: &str| resource_path_in(p, &user_es, &exe, Some(&program), &cwd);
+        assert_eq!(find(":/all.txt"), format!("{home_res}/all.txt"));
+        assert_eq!(find(":/exe_cwd.txt"), format!("{exe_res}/exe_cwd.txt"));
+        assert_eq!(find(":/program.txt"), format!("{program_res}/program.txt"));
+        assert_eq!(find(":/cwd.txt"), format!("{cwd_res}/cwd.txt"));
     }
 
     #[test]

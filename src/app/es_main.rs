@@ -387,8 +387,8 @@ pub fn parse_args(
 
 /// `verifyHomeFolderExists()`: make sure the config directory exists.
 pub fn verify_home_folder_exists(out: &mut dyn Write, err: &mut dyn Write) -> bool {
-    let home = file_system_util::get_home_path();
-    let config_dir = home + "/.emulationstation";
+    // Batocera's configuration folder on a Batocera installation
+    let config_dir = crate::core::paths::user_es();
     if !file_system_util::exists(&config_dir) {
         let _ = writeln!(out, "Creating config directory \"{config_dir}\"");
         file_system_util::create_directory(&config_dir);

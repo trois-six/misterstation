@@ -778,7 +778,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// `~/.emulationstation/recovery`.
 fn recovery_root() -> String {
-    file_system_util::get_home_path() + "/.emulationstation/recovery"
+    crate::core::paths::user_es() + "/recovery"
 }
 
 /// Batocera's `getGamelistRecoveryPath(system)`.

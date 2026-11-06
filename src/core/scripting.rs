@@ -353,7 +353,19 @@ impl Registry {
 /// ES bug fixed: when the binary is in `~/.emulationstation`, ES looked in
 /// the same folder twice and ran its scripts twice; each folder is used
 /// once (Batocera).
+///
+/// On a Batocera installation, Batocera's folders and order: the
+/// configuration folder's `scripts`, `/usr/share/emulationstation/scripts`,
+/// then the run-time folder.
 fn script_roots() -> Vec<String> {
+    if super::installation::is_batocera() {
+        let p = paths::get();
+        return distinct_roots([
+            p.user_emulation_station.clone() + "/scripts",
+            p.emulation_station.clone() + "/scripts",
+            run_scripts_dir(),
+        ]);
+    }
     distinct_roots([
         file_system_util::get_exe_path() + "/scripts",
         file_system_util::get_home_path() + "/.emulationstation/scripts",

@@ -1200,24 +1200,31 @@ pub fn do_on_finish() {
     }
 }
 
-/// `getConfigPath`: `~/.emulationstation/es_input.cfg`.
+/// `getConfigPath`: `~/.emulationstation/es_input.cfg` (Batocera's
+/// configuration folder on a Batocera installation, see `core::paths`).
 pub fn get_config_path() -> String {
-    let mut path = file_system_util::get_home_path();
-    path += "/.emulationstation/es_input.cfg";
+    let mut path = crate::core::paths::user_es();
+    path += "/es_input.cfg";
     path
 }
 
-/// Batocera's system-wide `es_input.cfg`, next to the binary
-/// (`Paths::getEmulationStationPath()`): read after the user's file, never
-/// written.
+/// Batocera's system-wide `es_input.cfg`, in the program's folder
+/// (`Paths::getEmulationStationPath()`: the binary's folder,
+/// `/usr/share/emulationstation` on a Batocera installation): read after
+/// the user's file, never written.
 pub fn get_system_config_path() -> String {
-    format!("{}/es_input.cfg", file_system_util::get_exe_path())
+    let program = if crate::core::installation::is_batocera() {
+        crate::core::paths::get().emulation_station.clone()
+    } else {
+        file_system_util::get_exe_path()
+    };
+    format!("{program}/es_input.cfg")
 }
 
 /// `getTemporaryConfigPath`: `~/.emulationstation/es_temporaryinput.cfg`.
 pub fn get_temporary_config_path() -> String {
-    let mut path = file_system_util::get_home_path();
-    path += "/.emulationstation/es_temporaryinput.cfg";
+    let mut path = crate::core::paths::user_es();
+    path += "/es_temporaryinput.cfg";
     path
 }
 

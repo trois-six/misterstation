@@ -341,9 +341,10 @@ fn push_int(out: &mut String, value: i32) {
     let _ = write!(out, "{value}");
 }
 
-/// `~/.emulationstation/es_settings.cfg`.
+/// `~/.emulationstation/es_settings.cfg` (Batocera's configuration folder on
+/// a Batocera installation).
 fn settings_path() -> String {
-    file_system_util::get_home_path() + "/.emulationstation/es_settings.cfg"
+    super::paths::user_es() + "/es_settings.cfg"
 }
 
 impl Settings {
@@ -429,13 +430,12 @@ impl Settings {
         b.insert(s("SlideshowScreenSaverStretch"), false);
         st.insert(
             s("SlideshowScreenSaverBackgroundAudioFile"),
-            file_system_util::get_home_path()
-                + "/.emulationstation/slideshow/audio/slideshow_bg.wav",
+            super::paths::user_es() + "/slideshow/audio/slideshow_bg.wav",
         );
         b.insert(s("SlideshowScreenSaverCustomMediaSource"), false);
         st.insert(
             s("SlideshowScreenSaverMediaDir"),
-            file_system_util::get_home_path() + "/.emulationstation/slideshow/media",
+            super::paths::user_es() + "/slideshow/media",
         );
         st.insert(s("SlideshowScreenSaverImageFilter"), s(".png,.jpg"));
         st.insert(s("SlideshowScreenSaverVideoFilter"), s(".mp4,.avi"));

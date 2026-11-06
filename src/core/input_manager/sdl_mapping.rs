@@ -170,10 +170,7 @@ pub fn find_in_db<'a>(text: &'a str, guid: &str) -> Option<&'a str> {
 /// The `gamecontrollerdb.txt` files read, in priority order.
 fn db_files() -> [String; 2] {
     [
-        format!(
-            "{}/.emulationstation/gamecontrollerdb.txt",
-            file_system_util::get_home_path()
-        ),
+        format!("{}/gamecontrollerdb.txt", crate::core::paths::user_es()),
         format!("{}/gamecontrollerdb.txt", file_system_util::get_exe_path()),
     ]
 }

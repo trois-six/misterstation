@@ -29,7 +29,6 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::test_lock;
-use super::utils::file_system_util;
 use super::utils::time_util;
 
 /// `enum LogLevel`.
@@ -168,10 +167,11 @@ pub fn set_reporting_level(level: LogLevel) {
     install();
 }
 
-/// `Log::getLogPath`: `~/.emulationstation/es_log.txt`.
+/// `Log::getLogPath`: `~/.emulationstation/es_log.txt` (Batocera's
+/// configuration folder on a Batocera installation, as Batocera's
+/// `Log::getLogPath`).
 pub fn get_log_path() -> String {
-    let home = file_system_util::get_home_path();
-    home + "/.emulationstation/es_log.txt"
+    crate::core::paths::user_es() + "/es_log.txt"
 }
 
 /// `Log::flush`.

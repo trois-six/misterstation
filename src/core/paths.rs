@@ -345,9 +345,17 @@ pub fn get() -> Arc<Paths> {
 
 /// The configuration folder: ES's `~/.emulationstation`, Batocera's
 /// `/userdata/system/configs/emulationstation` on a Batocera installation
-/// (Batocera's `Paths::getUserEmulationStationPath`).
+/// (Batocera's `Paths::getUserEmulationStationPath`): `user_emulation_station`
+/// of [`get`], which `emulationstation.ini` never moves, computed from the
+/// home folder without reading that file (the configuration files are
+/// found before the other paths are needed).
 pub fn user_es() -> String {
-    get().user_emulation_station.clone()
+    let home = fs::get_home_path();
+    if super::installation::is_batocera() {
+        home + "/configs/emulationstation"
+    } else {
+        home + "/.emulationstation"
+    }
 }
 
 #[cfg(test)]

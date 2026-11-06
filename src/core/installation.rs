@@ -104,6 +104,58 @@ mod tests {
     }
 
     #[test]
+    fn batocera_files_are_in_its_configuration_folder() {
+        let _lock = test_lock::lock();
+        crate::core::utils::file_system_util::set_home_path("/userdata/system");
+        let es = "/userdata/system/configs/emulationstation";
+        let check = || {
+            let user_es = crate::core::paths::user_es();
+            assert_eq!(
+                crate::core::input_manager::get_config_path(),
+                format!("{user_es}/es_input.cfg")
+            );
+            assert_eq!(
+                crate::core::input_manager::get_temporary_config_path(),
+                format!("{user_es}/es_temporaryinput.cfg")
+            );
+            assert_eq!(
+                crate::core::log::get_log_path(),
+                format!("{user_es}/es_log.txt")
+            );
+            assert_eq!(
+                crate::app::collection_system_manager::get_collections_folder(),
+                format!("{user_es}/collections")
+            );
+            assert_eq!(
+                crate::app::system_data::SystemData::get_config_path(true),
+                format!("{user_es}/es_systems.cfg")
+            );
+            assert_eq!(
+                crate::core::components::video_component::get_title_folder(),
+                format!("{user_es}/tmp/")
+            );
+            user_es
+        };
+        // ES elsewhere
+        assert_eq!(check(), "/userdata/system/.emulationstation");
+        set_batocera_for_test(true);
+        assert_eq!(check(), es);
+        assert_eq!(
+            crate::core::input_manager::get_system_config_path(),
+            "/usr/share/emulationstation/es_input.cfg"
+        );
+        // no es_systems.cfg anywhere: RetroPie's, as Batocera
+        assert_eq!(
+            crate::app::system_data::SystemData::get_config_path(false),
+            if std::path::Path::new("/usr/share/emulationstation/es_systems.cfg").exists() {
+                "/usr/share/emulationstation/es_systems.cfg"
+            } else {
+                "/etc/emulationstation/es_systems.cfg"
+            }
+        );
+    }
+
+    #[test]
     fn tests_choose_the_installation() {
         let _lock = test_lock::lock();
         assert!(!is_batocera());

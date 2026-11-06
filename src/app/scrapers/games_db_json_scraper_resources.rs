@@ -66,7 +66,7 @@ fn ensure_scrapers_resources_dir() {
 /// `getScrapersResouceDir` (sic).
 pub fn get_scrapers_resouce_dir() -> String {
     file_system_util::get_generic_path(
-        &(file_system_util::get_home_path() + "/.emulationstation/" + SCRAPER_RESOURCES_DIR),
+        &(crate::core::paths::user_es() + "/" + SCRAPER_RESOURCES_DIR),
     )
 }
 

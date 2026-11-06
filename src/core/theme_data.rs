@@ -1841,7 +1841,7 @@ impl ThemeData {
         THEME.with(|theme| {
             theme
                 .get_or_init(|| {
-                    let path = fs::get_home_path() + "/.emulationstation/es_theme_default.xml";
+                    let path = crate::core::paths::user_es() + "/es_theme_default.xml";
                     let mut theme = ThemeData::new();
                     if fs::exists(&path) {
                         let empty_map = BTreeMap::new();
@@ -1910,13 +1910,18 @@ impl ThemeData {
     /// `getThemeSets`: the folders of `/etc/emulationstation/themes` then
     /// `~/.emulationstation/themes`, by name (a set of the home folder
     /// replaces a system one with the same name).
+    ///
+    /// On a Batocera installation, Batocera's folders and order:
+    /// `/userdata/themes`, `/usr/share/emulationstation/themes`, the
+    /// configuration folder's `themes` and RetroPie's
+    /// `/etc/emulationstation/themes`, each once, a later folder's set
+    /// replacing an earlier one's (Batocera quirk: the system's sets
+    /// replace the user's).
     pub fn get_theme_sets() -> BTreeMap<String, ThemeSet> {
-        let paths = [
-            "/etc/emulationstation/themes".to_owned(),
-            fs::get_home_path() + "/.emulationstation/themes",
-        ];
+        let paths = theme_set_folders();
+        let paths = &paths[..];
         if !in_pass() {
-            return theme_sets_in(&paths);
+            return theme_sets_in(paths);
         }
 
         // a theme loading pass (see FileCacheScope): listed once
@@ -1927,7 +1932,7 @@ impl ThemeData {
         if let Some(Some(sets)) = cached {
             return sets;
         }
-        let sets = theme_sets_in(&paths);
+        let sets = theme_sets_in(paths);
         with_pass(|p| p.theme_sets = Some((paths.to_vec(), sets.clone())));
         sets
     }
@@ -1955,6 +1960,30 @@ impl ThemeData {
 
         set.get_theme_path(system)
     }
+}
+
+/// The folders `getThemeSets` lists, in order (see
+/// [`ThemeData::get_theme_sets`]).
+fn theme_set_folders() -> Vec<String> {
+    if !crate::core::installation::is_batocera() {
+        return vec![
+            "/etc/emulationstation/themes".to_owned(),
+            fs::get_home_path() + "/.emulationstation/themes",
+        ];
+    }
+    let p = crate::core::paths::get();
+    let mut folders: Vec<String> = Vec::with_capacity(4);
+    for folder in [
+        p.user_themes.clone(),
+        p.themes.clone(),
+        p.user_emulation_station.clone() + "/themes",
+        "/etc/emulationstation/themes".to_owned(),
+    ] {
+        if !folder.is_empty() && !folders.contains(&folder) {
+            folders.push(folder);
+        }
+    }
+    folders
 }
 
 /// The theme sets found in `paths`, later paths winning.
@@ -2981,6 +3010,35 @@ mod tests {
             assert_eq!(missing.as_ref().err(), Some(&missing_error));
         }
         assert!(Arc::ptr_eq(&load_xml_file(&path).unwrap(), first));
+    }
+
+    #[test]
+    fn batocera_installation_lists_batocera_s_theme_folders() {
+        let _home = fs::test_home_lock();
+        let home = Dir::new();
+        let system = format!("{}/system", home.path);
+        fs::set_home_path(&system);
+        assert_eq!(
+            theme_set_folders(),
+            [
+                "/etc/emulationstation/themes".to_owned(),
+                format!("{system}/.emulationstation/themes")
+            ]
+        );
+        crate::core::installation::set_batocera_for_test(true);
+        assert_eq!(
+            theme_set_folders(),
+            [
+                format!("{}/themes", home.path),
+                "/usr/share/emulationstation/themes".to_owned(),
+                format!("{system}/configs/emulationstation/themes"),
+                "/etc/emulationstation/themes".to_owned(),
+            ]
+        );
+        // the user's sets: /userdata/themes
+        home.write("themes/NeoGeo/theme.xml", "");
+        let sets = ThemeData::get_theme_sets();
+        assert_eq!(sets["NeoGeo"].path, format!("{}/themes/NeoGeo", home.path));
     }
 
     #[test]
