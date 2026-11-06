@@ -1057,9 +1057,11 @@ fn argb(c: [u32; 4]) -> u32 {
 /// row, so computed once per quad (the wrapping of a tiled texture, a
 /// division on the Cortex-A9, is then paid once per column instead of once
 /// per pixel). Kept by the backend: at most a screen row of `u32`s, two
-/// for a `GL_LINEAR` quad ([`fill_linear`](Self::fill_linear)).
+/// for a `GL_LINEAR` quad ([`fill_linear`](Self::fill_linear)), plus that
+/// quad's two texel rows filtered along the row
+/// ([`filter_row`](Self::filter_row)), a screen row each.
 #[derive(Default)]
-struct Columns(Vec<u32>);
+struct Columns(Vec<u32>, [Vec<u32>; 2]);
 
 impl Columns {
     /// Fills the columns of the quad's pixels `px0..px1`, and
@@ -1089,6 +1091,18 @@ impl Columns {
             let (a, b, w) = sm.taps(quad.u_linear(px), sm.w);
             self.0.extend([a | w << 24, b]);
         }
+    }
+
+    /// `GL_LINEAR`'s first step on the texel row `row`: the two texels of
+    /// each pixel column ([`fill_linear`](Self::fill_linear)'s `taps`)
+    /// interpolated along the row, into `out`.
+    fn filter_row(taps: &[u32], row: &[u32], out: &mut Vec<u32>) {
+        out.clear();
+        out.extend(
+            taps.as_chunks::<2>().0.iter().map(|&[a, b]| {
+                lerp_texel(row[(a & 0x00FF_FFFF) as usize], row[b as usize], a >> 24)
+            }),
+        );
     }
 }
 
@@ -1161,15 +1175,39 @@ fn rect_spans(
         cols.fill_linear(sm, quad);
         let tint = Tint::new(c, (x1 - x0) * (quad.py1 - quad.py0) as usize);
         let tw = sm.w as usize;
+        let texel_row = |y: u32| &p[y as usize * tw..][..tw];
+        let Columns(taps, [h0, h1]) = cols;
+        // The texel rows filtered along the row in `h0` and `h1`: kept
+        // from one pixel row to the next when the next one blends the same
+        // rows, or starts at the lower one (a footprint below 2 steps one
+        // texel row or less on most pixel rows). The same arithmetic as
+        // `bilinear`, in the same order: bit for bit the general loop.
+        let mut held = None;
         for py in quad.py0..quad.py1 {
             let (y0, y1, wy) = sm.taps(quad.v_linear(py), sm.h);
-            let r0 = &p[y0 as usize * tw..][..tw];
-            let r1 = &p[y1 as usize * tw..][..tw];
-            let texels = cols.0.as_chunks::<2>().0.iter().map(|&[a, b]| {
-                let (a, wx, b) = ((a & 0x00FF_FFFF) as usize, a >> 24, b as usize);
-                bilinear([r0[a], r0[b]], [r1[a], r1[b]], wx, wy)
-            });
-            rgba_span(&mut frame[row(py)], texels, &tint);
+            match held {
+                Some(rows) if rows == (y0, y1) => {}
+                Some((_, below)) if below == y0 => {
+                    std::mem::swap(h0, h1);
+                    Columns::filter_row(taps, texel_row(y1), h1);
+                }
+                _ => {
+                    Columns::filter_row(taps, texel_row(y0), h0);
+                    Columns::filter_row(taps, texel_row(y1), h1);
+                }
+            }
+            held = Some((y0, y1));
+            let dst = &mut frame[row(py)];
+            if wy == 0 {
+                // lerp_texel(a, b, 0) is a
+                rgba_span(dst, h0.iter().copied(), &tint);
+            } else {
+                let texels = h0
+                    .iter()
+                    .zip(h1.iter())
+                    .map(|(&a, &b)| lerp_texel(a, b, wy));
+                rgba_span(dst, texels, &tint);
+            }
         }
         return true;
     }
@@ -2545,8 +2583,9 @@ mod tests {
 
     /// The layers of carbon's system view at 1280x720 (tiled background,
     /// tinted center fade, carousel band, three logos, a line of text,
-    /// the bottom bar and the help prompts), and of a game list (the
-    /// list's rows of text and the selector bar over the background).
+    /// the bottom bar and the help prompts), of a game list (the list's
+    /// rows of text and the selector bar over the background) and of a
+    /// grid of minified game images.
     fn bench_scenes() -> Vec<(&'static str, DisplayList)> {
         let (w, h) = (1280, 720);
         let mut rng = Rng(42);
@@ -2685,9 +2724,32 @@ mod tests {
             text(&mut list, 40.0, 100.0 + row as f32 * 31.0, 30, 0xFFFF_FFFF);
             list.last_mut().unwrap().clip = Rect::new(40, 100, 600, 560);
         }
+        // a grid of 4x3 game images, 320x240 drawn at 192x144 (a
+        // footprint of 1.67: GL_LINEAR), with partial alpha on the edges
+        let image = rgba(320, 240, &mut rng, &|x, y, rng| {
+            if x == 0 || y == 0 || x == 319 || y == 239 {
+                rng.below(256) as u8
+            } else {
+                255
+            }
+        });
+        let mut grid = vec![list[0].clone()];
+        grid[0].clip = Rect::new(0, 0, w, h);
+        for i in 0..12 {
+            let (x, y) = (60.0 + (i % 4) as f32 * 300.0, 80.0 + (i / 4) as f32 * 200.0);
+            grid.push(quad(
+                Some(&image),
+                [x, y, x + 192.0, y + 144.0],
+                [0.0, 1.0, 1.0, 0.0],
+                if i == 5 { 0xFFFF_FFFF } else { 0xCCCC_CCFF },
+                w,
+                h,
+            ));
+        }
         vec![
             ("system view", DisplayList::from_cmds(&system)),
             ("game list", DisplayList::from_cmds(&list)),
+            ("game grid", DisplayList::from_cmds(&grid)),
         ]
     }
 
