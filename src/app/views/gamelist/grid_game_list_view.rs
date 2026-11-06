@@ -378,6 +378,29 @@ impl IGameListView for GridGameListView {
             "md_video",
             POSITION | SIZE | DELAY | Z_INDEX | ROTATION | VISIBLE,
         );
+        if theme.is_batocera() {
+            // Batocera: its grid view has no default md_marquee, md_image or
+            // md_video, they exist only when the theme defines them as
+            // elements of their own type (DetailedContainer::loadIfThemed).
+            // A <control> of that name (storyboards, clip rectangle, like
+            // carbon's animated info bar) doesn't create them, where ES's
+            // applyTheme would show the default component at its off-screen
+            // position (2, 2), the screen as its maximum size.
+            let themed = |element: &str, r#type: &str| {
+                theme.get_element(name, element, "").is_some_and(|e| {
+                    e.r#type == r#type && (r#type == "video" || e.properties().next().is_some())
+                })
+            };
+            if !themed("md_marquee", "image") {
+                self.marquee.borrow_mut().set_visible(false);
+            }
+            if !themed("md_image", "image") {
+                self.image.borrow_mut().set_visible(false);
+            }
+            if !themed("md_video", "video") {
+                self.video.borrow_mut().set_visible(false);
+            }
+        }
 
         self.md.apply_theme(theme, name, self.simple.base.size());
 
@@ -613,5 +636,54 @@ mod tests {
         v.set_cursor(&b, false);
         assert!(tts::take_spoken().is_empty());
         tts::finish();
+    }
+
+    #[test]
+    fn batocera_grid_shows_only_the_media_its_theme_defines() {
+        let env = setup();
+        // carbon's animated info bar: storyboards on the media of the grid
+        // view, nothing that creates them
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"grid\">\
+             <control name=\"md_image, md_video, md_marquee\"><clipRect>0 0.16 1 0.78</clipRect>\
+             <storyboard event=\"open\">\
+             <animation property=\"opacity\" from=\"0\" to=\"1\" duration=\"400\"/>\
+             </storyboard></control></view></theme>",
+        );
+        // elements of their own type create them, except an image without
+        // properties
+        env.write(
+            "snes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"grid\">\
+             <control name=\"md_image\"><storyboard event=\"open\"/></control>\
+             <image name=\"md_image\"><pos>0.8 0.5</pos><maxSize>0.3 0.3</maxSize></image>\
+             <video name=\"md_video\"/><image name=\"md_marquee\"/>\
+             </view></theme>",
+        );
+        // RetroPie: any element shows them, as in ES
+        env.write(
+            "gb/theme.xml",
+            "<theme><formatVersion>6</formatVersion><view name=\"grid\">\
+             <image name=\"md_image\"/><video name=\"md_video\"/>\
+             <image name=\"md_marquee\"/></view></theme>",
+        );
+        let visible = |system: &str| {
+            let s = add_system(&env, system, &["a.nes"]);
+            crate::app::collection_system_manager::ensure_init_for_tests();
+            let mut v = GridGameListView::new(s.get_root_folder());
+            v.set_theme(&s.get_theme());
+            (
+                s.get_theme().is_batocera(),
+                [
+                    v.image.borrow().is_visible(),
+                    v.video.borrow().is_visible(),
+                    v.marquee.borrow().is_visible(),
+                ],
+            )
+        };
+        assert_eq!(visible("nes"), (true, [false, false, false]));
+        assert_eq!(visible("snes"), (true, [true, true, false]));
+        assert_eq!(visible("gb"), (false, [true, true, true]));
     }
 }
