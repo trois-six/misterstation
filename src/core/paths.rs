@@ -26,6 +26,20 @@
 //!
 //! The `config` key (Batocera's `batocera.conf`) is ignored: system-level
 //! keys are kept in `es_settings.cfg` (`core::system_conf`).
+//!
+//! **On a Batocera installation** (`core::installation`) the defaults are
+//! Batocera's own build's ([`Paths::batocera`]): its configuration folder
+//! `/userdata/system/configs/emulationstation`, `/userdata/themes`,
+//! `/userdata/screenshots`, `/usr/share/emulationstation` for the program
+//! data, `batocera.conf` as the system configuration store
+//! ([`Paths::system_conf`])... Batocera writes `/userdata` and
+//! `/userdata/system` literally; here they are the parent of the home
+//! folder and the home folder, which they are under Batocera's launcher
+//! (`HOME=/userdata/system`) and in root's shell, so the paths are
+//! Batocera's there, and a test run with another `HOME` keeps its files
+//! apart. The detection pass is skipped (Batocera overwrites what it finds
+//! with its own paths); `emulationstation.ini`, read from the
+//! configuration folder, still overrides them.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -86,6 +100,10 @@ pub struct Paths {
     pub version_info: String,
     /// `kodi`: the Kodi binary.
     pub kodi: String,
+    /// `config`: Batocera's system configuration file (`batocera.conf`) on
+    /// a Batocera installation, empty elsewhere (the system keys are then
+    /// kept in `es_settings.cfg`, see `core::system_conf`).
+    pub system_conf: String,
 }
 
 /// The folder keys, in Batocera's (sorted) order.
@@ -133,6 +151,40 @@ impl Paths {
         }
     }
 
+    /// Batocera's paths on a Batocera installation (Batocera's `Paths()`
+    /// with `BATOCERA` defined), `/userdata/system` being `home` and
+    /// `/userdata` its parent (see the module documentation).
+    pub fn batocera(home: &str) -> Self {
+        let root = fs::get_parent(home);
+        Self {
+            log: format!("{home}/logs"),
+            screenshots: format!("{root}/screenshots"),
+            saves: format!("{root}/saves"),
+            music: "/usr/share/batocera/music".to_owned(),
+            user_music: format!("{root}/music"),
+            themes: "/usr/share/emulationstation/themes".to_owned(),
+            user_themes: format!("{root}/themes"),
+            keyboard_mappings: "/usr/share/evmapy".to_owned(),
+            user_keyboard_mappings: format!("{home}/configs/evmapy"),
+            decorations: "/usr/share/batocera/datainit/decorations".to_owned(),
+            user_decorations: format!("{root}/decorations"),
+            shaders: "/usr/share/batocera/shaders/configs".to_owned(),
+            user_shaders: format!("{root}/shaders/configs"),
+            video_filters: String::new(),
+            user_video_filters: String::new(),
+            retroachievement_sounds: "/usr/share/libretro/assets/sounds".to_owned(),
+            user_retroachievement_sounds: format!("{root}/sounds/retroachievements"),
+            time_zones: "/usr/share/zoneinfo/".to_owned(),
+            emulation_station: "/usr/share/emulationstation".to_owned(),
+            user_emulation_station: format!("{home}/configs/emulationstation"),
+            user_manual: "/usr/share/batocera/doc/notice.pdf".to_owned(),
+            version_info: "/usr/share/batocera/batocera.version".to_owned(),
+            kodi: "/usr/bin/kodi".to_owned(),
+            system_conf: format!("{home}/batocera.conf"),
+            root,
+        }
+    }
+
     /// The field of a key.
     fn field(&mut self, key: &str) -> Option<&mut String> {
         Some(match key {
@@ -165,6 +217,9 @@ impl Paths {
     /// The paths for a home folder and binary folder: the defaults, then
     /// `<home>/.emulationstation/emulationstation.ini` if it exists.
     pub fn load(home: &str, exe: &str) -> Self {
+        if super::installation::is_batocera() {
+            return Self::load_batocera(home);
+        }
         let mut paths = Self::defaults(home, exe);
         let path = format!("{}/{SETTINGS_FILENAME}", paths.user_emulation_station);
         // the read is the existence check: one failed `open` when absent
@@ -176,6 +231,20 @@ impl Paths {
         paths.detect(&relative_to);
         paths.apply_overrides(&text, &relative_to);
         log::info!("Paths: loaded {path}");
+        paths
+    }
+
+    /// [`load`](Self::load) on a Batocera installation: Batocera's paths,
+    /// then the overrides of `emulationstation.ini` in its configuration
+    /// folder (no detection pass).
+    fn load_batocera(home: &str) -> Self {
+        let mut paths = Self::batocera(home);
+        let path = format!("{}/{SETTINGS_FILENAME}", paths.user_emulation_station);
+        if let Ok(text) = std::fs::read(&path) {
+            let relative_to = paths.user_emulation_station.clone();
+            paths.apply_overrides(&String::from_utf8_lossy(&text), &relative_to);
+            log::info!("Paths: loaded {path}");
+        }
         paths
     }
 
@@ -248,8 +317,9 @@ impl Paths {
     }
 }
 
-/// The paths, with the home and binary folders they were computed for.
-type Cached = (String, String, Arc<Paths>);
+/// The paths, with the home and binary folders and the installation kind
+/// they were computed for.
+type Cached = (String, String, bool, Arc<Paths>);
 
 static CACHE: Mutex<Option<Cached>> = Mutex::new(None);
 
@@ -259,15 +329,25 @@ pub fn get() -> Arc<Paths> {
     test_lock::assert_read("paths::get");
     let home = fs::get_home_path();
     let exe = fs::get_exe_path();
-    if let Some((h, e, paths)) = &*CACHE.lock().unwrap_or_else(PoisonError::into_inner)
+    let batocera = super::installation::is_batocera();
+    if let Some((h, e, b, paths)) = &*CACHE.lock().unwrap_or_else(PoisonError::into_inner)
         && *h == home
         && *e == exe
+        && *b == batocera
     {
         return paths.clone();
     }
     let paths = Arc::new(Paths::load(&home, &exe));
-    *CACHE.lock().unwrap_or_else(PoisonError::into_inner) = Some((home, exe, paths.clone()));
+    *CACHE.lock().unwrap_or_else(PoisonError::into_inner) =
+        Some((home, exe, batocera, paths.clone()));
     paths
+}
+
+/// The configuration folder: ES's `~/.emulationstation`, Batocera's
+/// `/userdata/system/configs/emulationstation` on a Batocera installation
+/// (Batocera's `Paths::getUserEmulationStationPath`).
+pub fn user_es() -> String {
+    get().user_emulation_station.clone()
 }
 
 #[cfg(test)]
@@ -281,6 +361,7 @@ mod tests {
 
     #[test]
     fn defaults_are_es_paths() {
+        let _lock = test_lock::lock();
         let p = Paths::load("/nonexistent/home/pi", "/opt/ms");
         assert_eq!(p, Paths::defaults("/nonexistent/home/pi", "/opt/ms"));
         assert_eq!(p.root, "/nonexistent/home");
@@ -298,6 +379,76 @@ mod tests {
         assert_eq!(p.user_music, "");
         assert_eq!(p.saves, "");
         assert_eq!(p.emulation_station, "/opt/ms");
+        assert_eq!(p.system_conf, "");
+    }
+
+    #[test]
+    fn batocera_installation_uses_batocera_s_paths() {
+        let _lock = test_lock::lock();
+        crate::core::installation::set_batocera_for_test(true);
+        let p = Paths::load("/nonexistent/userdata/system", "/opt/ms");
+        assert_eq!(p, Paths::batocera("/nonexistent/userdata/system"));
+        // under Batocera's launcher, HOME is /userdata/system
+        let p = Paths::batocera("/userdata/system");
+        assert_eq!(p.root, "/userdata");
+        assert_eq!(
+            p.user_emulation_station,
+            "/userdata/system/configs/emulationstation"
+        );
+        assert_eq!(p.emulation_station, "/usr/share/emulationstation");
+        assert_eq!(p.log, "/userdata/system/logs");
+        assert_eq!(p.screenshots, "/userdata/screenshots");
+        assert_eq!(p.saves, "/userdata/saves");
+        assert_eq!(p.music, "/usr/share/batocera/music");
+        assert_eq!(p.user_music, "/userdata/music");
+        assert_eq!(p.themes, "/usr/share/emulationstation/themes");
+        assert_eq!(p.user_themes, "/userdata/themes");
+        assert_eq!(p.keyboard_mappings, "/usr/share/evmapy");
+        assert_eq!(p.user_keyboard_mappings, "/userdata/system/configs/evmapy");
+        assert_eq!(p.decorations, "/usr/share/batocera/datainit/decorations");
+        assert_eq!(p.user_decorations, "/userdata/decorations");
+        assert_eq!(p.shaders, "/usr/share/batocera/shaders/configs");
+        assert_eq!(p.user_shaders, "/userdata/shaders/configs");
+        assert_eq!(p.time_zones, "/usr/share/zoneinfo/");
+        assert_eq!(
+            p.retroachievement_sounds,
+            "/usr/share/libretro/assets/sounds"
+        );
+        assert_eq!(
+            p.user_retroachievement_sounds,
+            "/userdata/sounds/retroachievements"
+        );
+        assert_eq!(p.system_conf, "/userdata/system/batocera.conf");
+        assert_eq!(p.user_manual, "/usr/share/batocera/doc/notice.pdf");
+        assert_eq!(p.version_info, "/usr/share/batocera/batocera.version");
+        assert_eq!(p.kodi, "/usr/bin/kodi");
+    }
+
+    #[test]
+    fn batocera_overrides_come_from_its_configuration_folder() {
+        let _lock = fs::test_home_lock();
+        crate::core::installation::set_batocera_for_test(true);
+        let dir = tempfile::tempdir().unwrap();
+        let base = fs::get_canonical_path(dir.path().to_str().unwrap());
+        let home = format!("{base}/system");
+        let user_es_dir = format!("{home}/configs/emulationstation");
+        std::fs::create_dir_all(&user_es_dir).unwrap();
+        std::fs::create_dir_all(format!("{base}/shots")).unwrap();
+        // a folder ES's detection would take is ignored
+        std::fs::create_dir_all(format!("{base}/videofilters")).unwrap();
+        std::fs::write(
+            format!("{user_es_dir}/{SETTINGS_FILENAME}"),
+            format!("screenshots={base}/shots\n"),
+        )
+        .unwrap();
+        fs::set_home_path(&home);
+        let p = get();
+        assert_eq!(p.screenshots, format!("{base}/shots"));
+        assert_eq!(p.user_video_filters, "");
+        assert_eq!(user_es(), user_es_dir);
+        // the cache follows the installation kind
+        crate::core::installation::set_batocera_for_test(false);
+        assert_eq!(user_es(), format!("{home}/.emulationstation"));
     }
 
     #[test]
@@ -321,6 +472,7 @@ mod tests {
                  empty=\n=x\nno equal sign\n"
             ),
         );
+        let _lock = test_lock::lock();
         let p = Paths::load(&home, "/opt/ms");
         let user_es = format!("{home}/.emulationstation");
         // detection

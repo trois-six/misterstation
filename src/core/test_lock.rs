@@ -4,7 +4,7 @@
 //! (one thread each) are isolated. A few are process-wide because worker
 //! threads read them too, or because ES keeps them in statics: the
 //! settings, the home and exe paths, the `PowerSaver` statics, the quit
-//! request, the log level and file, the audio device, the volume control,
+//! request, the log level and file, the audio device, the installation kind, the volume control,
 //! the MAME names and the queue of events pushed from other threads.
 //!
 //! In test builds every mutation of that state calls [`assert_held`] and
@@ -48,7 +48,7 @@ mod imp {
     use std::thread::{self, ThreadId};
 
     use crate::core::utils::file_system_util;
-    use crate::core::{audio, input_manager, log, platform, power_saver, settings};
+    use crate::core::{audio, input_manager, installation, log, platform, power_saver, settings};
 
     static OWNER: Mutex<Option<ThreadId>> = Mutex::new(None);
     static RELEASED: Condvar = Condvar::new();
@@ -67,6 +67,7 @@ mod imp {
         platform: platform::TestState,
         log: log::TestState,
         audio: audio::TestState,
+        installation: installation::TestState,
     }
 
     impl Snapshot {
@@ -78,6 +79,7 @@ mod imp {
                 platform: platform::test_state(),
                 log: log::test_state(),
                 audio: audio::test_state(),
+                installation: installation::test_state(),
             }
         }
 
@@ -88,6 +90,7 @@ mod imp {
             platform::restore_test_state(self.platform);
             log::restore_test_state(self.log);
             audio::restore_test_state(self.audio);
+            installation::restore_test_state(self.installation);
             input_manager::clear_thread_events();
         }
     }
