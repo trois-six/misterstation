@@ -632,6 +632,67 @@ impl Sampler<'_> {
             Texels::Alpha(p) => [255, 255, 255, u32::from(p[i])],
         }
     }
+
+    /// The two texels (rows or columns, `n` = the height or the width)
+    /// `GL_LINEAR` blends at a texel coordinate in 24.8 fixed point, half a
+    /// texel already subtracted (see [`Quad::u_linear`]), and the 8-bit
+    /// weight of the second: wrapped (`GL_REPEAT`) or clamped
+    /// (`GL_CLAMP_TO_EDGE`) like [`wrap`](Self::wrap).
+    #[inline(always)]
+    fn taps(&self, t: i32, n: i32) -> (u32, u32, u32) {
+        let (i, w) = (t >> 8, (t & 0xFF) as u32);
+        let (a, b) = if self.repeat {
+            (i.rem_euclid(n), (i + 1).rem_euclid(n))
+        } else {
+            (i.clamp(0, n - 1), (i + 1).clamp(0, n - 1))
+        };
+        (a as u32, b as u32, w)
+    }
+
+    /// The `GL_LINEAR` sample of an RGBA texture at 24.8 fixed-point
+    /// texel coordinates (see [`taps`](Self::taps)), as `[r, g, b, a]`:
+    /// [`bilinear`] of the four texels around it.
+    #[inline(always)]
+    fn fetch_linear(&self, u: i32, v: i32) -> [u32; 4] {
+        let Texels::Rgba(p) = self.texels else {
+            unreachable!("only RGBA textures are filtered");
+        };
+        let (x0, x1, wx) = self.taps(u, self.w);
+        let (y0, y1, wy) = self.taps(v, self.h);
+        let (r0, r1) = ((y0 * self.w as u32) as usize, (y1 * self.w as u32) as usize);
+        let t = bilinear(
+            [p[r0 + x0 as usize], p[r0 + x1 as usize]],
+            [p[r1 + x0 as usize], p[r1 + x1 as usize]],
+            wx,
+            wy,
+        );
+        [(t >> 16) & 0xFF, (t >> 8) & 0xFF, t & 0xFF, t >> 24]
+    }
+}
+
+/// `a + floor((b - a) * w / 256)` of each 8-bit channel of two packed
+/// texels, `w` in 0-255: llvmpipe's linear interpolation of 8-bit texels
+/// (`lp_build_lerp` with 8-bit weights), written as the non-negative
+/// `(a * (256 - w) + b * w) >> 8` so that two channels share a 32-bit
+/// lane pair (each lane at most 255 * 256 < 65,536: no carry).
+#[inline(always)]
+fn lerp_texel(a: u32, b: u32, w: u32) -> u32 {
+    let iw = 256 - w;
+    let rb = (((a & 0x00FF_00FF) * iw + (b & 0x00FF_00FF) * w) >> 8) & 0x00FF_00FF;
+    let ag = (((a >> 8) & 0x00FF_00FF) * iw + ((b >> 8) & 0x00FF_00FF) * w) & 0xFF00_FF00;
+    rb | ag
+}
+
+/// `GL_LINEAR` of four packed texels (`[left, right]` of the two rows) with
+/// 8-bit weights: along the row first, then between the rows, each step
+/// rounded to 8 bits, as llvmpipe filters 8-bit textures.
+#[inline(always)]
+fn bilinear(row0: [u32; 2], row1: [u32; 2], wx: u32, wy: u32) -> u32 {
+    lerp_texel(
+        lerp_texel(row0[0], row0[1], wx),
+        lerp_texel(row1[0], row1[1], wx),
+        wy,
+    )
 }
 
 /// Blends source `[r, g, b, a]` onto a `0xFFRRGGBB` destination pixel.
@@ -767,6 +828,13 @@ struct Quad {
     v0: f32,
     dv_dy: f32,
     fy: f32,
+    /// Sampled with `GL_LINEAR` (see [`rect`]): left texture coordinate
+    /// and per pixel, and the sampled texture's size.
+    linear: bool,
+    u0: f32,
+    du_dx: f32,
+    sw: f32,
+    sh: f32,
 }
 
 impl Quad {
@@ -774,6 +842,22 @@ impl Quad {
     #[inline(always)]
     fn v(&self, py: i32) -> i64 {
         ((self.v0 + (py as f32 + 0.5 - self.y0) * self.dv_dy) * self.fy) as i64
+    }
+
+    /// `GL_LINEAR`'s texel coordinate of the pixel column `px`, minus half
+    /// a texel, in 24.8 fixed point: as llvmpipe computes it (the texture
+    /// coordinate at the pixel center times the size and 256, truncated,
+    /// minus 128). Computed from the column itself, not stepped, so a
+    /// pixel gets the same sample whatever part of the quad is redrawn.
+    #[inline(always)]
+    fn u_linear(&self, px: i32) -> i32 {
+        ((self.u0 + (px as f32 + 0.5 - self.x0) * self.du_dx) * self.sw * 256.0) as i32 - 128
+    }
+
+    /// [`u_linear`](Self::u_linear) of the pixel row `py`.
+    #[inline(always)]
+    fn v_linear(&self, py: i32) -> i32 {
+        ((self.v0 + (py as f32 + 0.5 - self.y0) * self.dv_dy) * self.sh * 256.0) as i32 - 128
     }
 }
 
@@ -808,6 +892,20 @@ fn rect(
     let du_dx = (q[2].tex.x - q[0].tex.x) / (x1 - x0);
     let dv_dy = (q[1].tex.y - q[0].tex.y) / (y1 - y0);
     let footprint = (du_dx * tw).abs().max((dv_dy * th).abs());
+    // ES's textures minify with `GL_LINEAR` and magnify with `GL_NEAREST`,
+    // without mipmaps (`Renderer_GL21` `createTexture`): GL picks the
+    // minification filter where the footprint (rho) is above one texel
+    // per pixel. Above two, the software renderer samples its box-filtered
+    // mip levels instead (`Texture::mip_for`, and `OptimizeVRAM` relies on
+    // them); between one and two it samples the base level like GL, with
+    // its bilinear filter (a nearest sample there drew minified logos and
+    // bars with harder edges than ES).
+    let linear = cmd
+        .texture
+        .as_ref()
+        .is_some_and(|t| t.linear() && t.kind() == TextureType::Rgba)
+        && footprint > 1.0
+        && footprint < 2.0;
     with_sampler(cmd, footprint, |sampler| {
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let fx = 65536.0 * sw;
@@ -836,6 +934,11 @@ fn rect(
             v0: q[0].tex.y,
             dv_dy,
             fy,
+            linear,
+            u0: q[0].tex.x,
+            du_dx,
+            sw,
+            sh,
         };
         let fast = cols.is_some_and(|cols| rect_spans(frame, stride, cmd, &quad, sampler, cols));
         if !fast {
@@ -871,6 +974,7 @@ fn rect_general(
     for py in py0..py1 {
         let ty = (py as f32 + 0.5 - y0) / (y1 - y0);
         let v = quad.v(py);
+        let v_linear = quad.v_linear(py);
         let row = &mut frame[(py * stride) as usize..((py + 1) * stride) as usize];
         let (left, right) = (
             lerp_col(colors[0], colors[1], ty),
@@ -884,6 +988,9 @@ fn rect_general(
                 lerp_col(left, right, (px as f32 + 0.5 - x0) / (x1 - x0))
             };
             let s = match sampler {
+                Some(sm) if quad.linear => {
+                    modulate(sm.fetch_linear(quad.u_linear(px), v_linear), c)
+                }
                 Some(sm) => modulate(sm.fetch(u, v), c),
                 None => c,
             };
@@ -949,7 +1056,8 @@ fn argb(c: [u32; 4]) -> u32 {
 /// The texel column of each pixel of a quad's row: the same for every
 /// row, so computed once per quad (the wrapping of a tiled texture, a
 /// division on the Cortex-A9, is then paid once per column instead of once
-/// per pixel). Kept by the backend: at most a screen row of `u32`s.
+/// per pixel). Kept by the backend: at most a screen row of `u32`s, two
+/// for a `GL_LINEAR` quad ([`fill_linear`](Self::fill_linear)).
 #[derive(Default)]
 struct Columns(Vec<u32>);
 
@@ -969,6 +1077,18 @@ impl Columns {
         let consecutive =
             quad.u_step == 0x1_0000 && self.0.windows(2).all(|p| p[1] == p[0].wrapping_add(1));
         consecutive.then_some(self.0[0] as usize)
+    }
+
+    /// Fills the `GL_LINEAR` taps of the quad's pixels `px0..px1`, two
+    /// entries per column: the first texel column with the 8-bit weight of
+    /// the second in its top byte, then the second texel column (see
+    /// [`Sampler::taps`]).
+    fn fill_linear(&mut self, sm: &Sampler<'_>, quad: &Quad) {
+        self.0.clear();
+        for px in quad.px0..quad.px1 {
+            let (a, b, w) = sm.taps(quad.u_linear(px), sm.w);
+            self.0.extend([a | w << 24, b]);
+        }
     }
 }
 
@@ -1034,6 +1154,25 @@ fn rect_spans(
     let Some(sm) = sampler else {
         return false;
     };
+    if quad.linear {
+        let Texels::Rgba(p) = sm.texels else {
+            return false;
+        };
+        cols.fill_linear(sm, quad);
+        let tint = Tint::new(c, (x1 - x0) * (quad.py1 - quad.py0) as usize);
+        let tw = sm.w as usize;
+        for py in quad.py0..quad.py1 {
+            let (y0, y1, wy) = sm.taps(quad.v_linear(py), sm.h);
+            let r0 = &p[y0 as usize * tw..][..tw];
+            let r1 = &p[y1 as usize * tw..][..tw];
+            let texels = cols.0.as_chunks::<2>().0.iter().map(|&[a, b]| {
+                let (a, wx, b) = ((a & 0x00FF_FFFF) as usize, a >> 24, b as usize);
+                bilinear([r0[a], r0[b]], [r1[a], r1[b]], wx, wy)
+            });
+            rgba_span(&mut frame[row(py)], texels, &tint);
+        }
+        return true;
+    }
     let first = cols.fill(sm, quad);
     let (tw, n) = (sm.w as usize, x1 - x0);
     let tint = match sm.texels {
@@ -1451,6 +1590,111 @@ mod tests {
         assert_eq!(p.px(1, 3), 0xFF0000);
         assert_eq!(p.px(2, 0), 0x0000FF);
         assert_eq!(p.px(3, 3), 0x0000FF);
+    }
+
+    /// Draws a `tw` x `th` opaque random texture (linear, clamped) over a
+    /// `w` x `h` quad of a black screen; returns the texels and the frame.
+    fn draw_scaled(tw: u32, th: u32, w: i32, h: i32) -> (Vec<[u8; 4]>, Probe) {
+        let p = setup(w, h);
+        let mut rng = Rng(0x5EED_0001 ^ u64::from(tw * 131 + th));
+        let texels: Vec<[u8; 4]> = (0..tw * th)
+            .map(|_| {
+                let c = rng.next().to_le_bytes();
+                [c[0], c[1], c[2], 255]
+            })
+            .collect();
+        let tex = Texture::new(
+            TextureType::Rgba,
+            true,
+            false,
+            tw,
+            th,
+            Some(texels.as_flattened()),
+        );
+        renderer::bind_texture(Some(&tex));
+        let (w, h) = (w as f32, h as f32);
+        let v = [
+            Vertex::new(Vec2::new(0.0, 0.0), Vec2::new(0.0, 0.0), 0xFFFFFFFF),
+            Vertex::new(Vec2::new(0.0, h), Vec2::new(0.0, 1.0), 0xFFFFFFFF),
+            Vertex::new(Vec2::new(w, 0.0), Vec2::new(1.0, 0.0), 0xFFFFFFFF),
+            Vertex::new(Vec2::new(w, h), Vec2::new(1.0, 1.0), 0xFFFFFFFF),
+        ];
+        renderer::draw_triangle_strips(&v);
+        renderer::swap_buffers();
+        (texels, p)
+    }
+
+    /// `GL_LINEAR` with exact weights, clamped to the edges, as `0xRRGGBB`
+    /// channels.
+    fn gl_linear(texels: &[[u8; 4]], tw: u32, th: u32, u: f64, v: f64) -> [f64; 3] {
+        let (x, y) = (u * f64::from(tw) - 0.5, v * f64::from(th) - 0.5);
+        let (x0, y0) = (x.floor(), y.floor());
+        let (ax, ay) = (x - x0, y - y0);
+        let at = |x: f64, y: f64, c: usize| {
+            let x = (x as i64).clamp(0, i64::from(tw) - 1) as usize;
+            let y = (y as i64).clamp(0, i64::from(th) - 1) as usize;
+            f64::from(texels[y * tw as usize + x][c])
+        };
+        std::array::from_fn(|c| {
+            let top = at(x0, y0, c) * (1.0 - ax) + at(x0 + 1.0, y0, c) * ax;
+            let bottom = at(x0, y0 + 1.0, c) * (1.0 - ax) + at(x0 + 1.0, y0 + 1.0, c) * ax;
+            top * (1.0 - ay) + bottom * ay
+        })
+    }
+
+    #[test]
+    fn minified_quads_filter_like_gl_linear() {
+        // 7x5 texels over 5x4 pixels: a footprint of 1.4, the base level
+        // sampled with GL_LINEAR (8-bit weights: within 2 of exact ones)
+        let (texels, p) = draw_scaled(7, 5, 5, 4);
+        for y in 0..4 {
+            for x in 0..5 {
+                let (u, v) = ((f64::from(x) + 0.5) / 5.0, (f64::from(y) + 0.5) / 4.0);
+                let want = gl_linear(&texels, 7, 5, u, v);
+                let got = p.px(x, y);
+                let got = [(got >> 16) & 0xFF, (got >> 8) & 0xFF, got & 0xFF];
+                for c in 0..3 {
+                    assert!(
+                        (f64::from(got[c]) - want[c]).abs() <= 2.0,
+                        "pixel {x},{y} channel {c}: {} vs {:.2}",
+                        got[c],
+                        want[c]
+                    );
+                }
+            }
+        }
+        // magnified (7 texels over 9 pixels in x, one per pixel in y):
+        // GL_NEAREST, every pixel one of the texels
+        let (texels, p) = draw_scaled(7, 3, 9, 3);
+        for y in 0..3 {
+            for x in 0..9 {
+                let tx = ((x as u32) * 2 + 1) * 7 / 18;
+                let t = texels[(y as u32 * 7 + tx) as usize];
+                let want = u32::from(t[0]) << 16 | u32::from(t[1]) << 8 | u32::from(t[2]);
+                assert_eq!(p.px(x, y), want, "pixel {x},{y}");
+            }
+        }
+    }
+
+    #[test]
+    fn lerp_texel_is_llvmpipe_lerp_per_channel() {
+        for w in 0..256u32 {
+            // a + floor((b - a) * w / 256), per channel
+            let lane = |a: u32, b: u32| {
+                (a as i32 + ((b as i32 - a as i32) * w as i32).div_euclid(256)) as u32
+            };
+            for a in (0..256u32).step_by(3) {
+                for b in (0..256u32).step_by(5) {
+                    let pa = a | (255 - a) << 8 | (a ^ 0x5A) << 16 | (255 - a) << 24;
+                    let pb = b | (255 - b) << 8 | (b ^ 0xA5) << 16 | b << 24;
+                    let got = lerp_texel(pa, pb, w);
+                    assert_eq!(got & 0xFF, lane(a, b));
+                    assert_eq!((got >> 8) & 0xFF, lane(255 - a, 255 - b));
+                    assert_eq!((got >> 16) & 0xFF, lane(a ^ 0x5A, b ^ 0xA5));
+                    assert_eq!(got >> 24, lane(255 - a, b));
+                }
+            }
+        }
     }
 
     #[test]
