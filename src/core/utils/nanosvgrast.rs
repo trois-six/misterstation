@@ -881,9 +881,25 @@ fn div255(x: i32) -> i32 {
     ((x + 1) * 257) >> 16
 }
 
-/// Blends `cover` of the color `c` over the pixel `dst`.
+/// Blends `cover` of the color `c` over the pixel `dst` (the body of
+/// `nsvg__scanlineSolid`'s loops).
 #[inline]
 fn blend(dst: &mut [u8], cover: u8, c: u32) {
+    // Not in nanosvg, same result: no coverage leaves the pixel as it is
+    // (`a` is 0 and `div255(255 * v)` is `v` for every byte), and full
+    // coverage of an opaque color writes the color (`a` is 255, `ia` 0
+    // and `div255(255 * v)` is `v`).
+    if cover == 0 {
+        return;
+    }
+    if cover == 255 && c >> 24 == 255 {
+        dst[0] = c as u8;
+        dst[1] = (c >> 8) as u8;
+        dst[2] = (c >> 16) as u8;
+        dst[3] = 255;
+        return;
+    }
+
     let cr = (c & 0xff) as i32;
     let cg = ((c >> 8) & 0xff) as i32;
     let cb = ((c >> 16) & 0xff) as i32;
@@ -987,7 +1003,9 @@ pub fn unpremultiply_alpha(image: &mut [u8], w: usize, h: usize, stride: usize) 
                 i32::from(px[2]),
                 i32::from(px[3]),
             );
-            if a != 0 {
+            // Not in nanosvg, same result: `v * 255 / 255` is `v`, so
+            // opaque pixels are left as they are.
+            if a != 0 && a != 255 {
                 px[0] = (r * 255 / a) as u8;
                 px[1] = (g * 255 / a) as u8;
                 px[2] = (b * 255 / a) as u8;
@@ -996,40 +1014,58 @@ pub fn unpremultiply_alpha(image: &mut [u8], w: usize, h: usize, stride: usize) 
     }
 
     // Defringe
+    //
+    // Row by row, with the rows above and below borrowed apart: only the
+    // color of transparent pixels changes, and only the color of
+    // non-transparent pixels is read, so reading a neighbour before or
+    // after its own pass gives the same value, as in nanosvg's single
+    // buffer.
+    let len = w * 4;
     for y in 0..h {
+        let start = y * stride;
+        let (head, tail) = image.split_at_mut(start);
+        let (row, rest) = tail.split_at_mut(len);
+        // `y-1 > 0`, `y+1 < h`
+        let above = (y > 1).then(|| &head[start - stride..start - stride + len]);
+        let below = (y + 1 < h).then(|| &rest[stride - len..stride]);
         for x in 0..w {
-            let i = y * stride + x * 4;
-            let (mut r, mut g, mut b, a, mut n) = (0i32, 0i32, 0i32, image[i + 3], 0i32);
-            if a == 0 {
-                if x > 1 && image[i - 1] != 0 {
-                    r += i32::from(image[i - 4]);
-                    g += i32::from(image[i - 3]);
-                    b += i32::from(image[i - 2]);
-                    n += 1;
-                }
-                if x + 1 < w && image[i + 7] != 0 {
-                    r += i32::from(image[i + 4]);
-                    g += i32::from(image[i + 5]);
-                    b += i32::from(image[i + 6]);
-                    n += 1;
-                }
-                if y > 1 && image[i - stride + 3] != 0 {
-                    r += i32::from(image[i - stride]);
-                    g += i32::from(image[i - stride + 1]);
-                    b += i32::from(image[i - stride + 2]);
-                    n += 1;
-                }
-                if y + 1 < h && image[i + stride + 3] != 0 {
-                    r += i32::from(image[i + stride]);
-                    g += i32::from(image[i + stride + 1]);
-                    b += i32::from(image[i + stride + 2]);
-                    n += 1;
-                }
-                if n > 0 {
-                    image[i] = (r / n) as u8;
-                    image[i + 1] = (g / n) as u8;
-                    image[i + 2] = (b / n) as u8;
-                }
+            let i = x * 4;
+            if row[i + 3] != 0 {
+                continue;
+            }
+            let (mut r, mut g, mut b, mut n) = (0i32, 0i32, 0i32, 0i32);
+            if x > 1 && row[i - 1] != 0 {
+                r += i32::from(row[i - 4]);
+                g += i32::from(row[i - 3]);
+                b += i32::from(row[i - 2]);
+                n += 1;
+            }
+            if x + 1 < w && row[i + 7] != 0 {
+                r += i32::from(row[i + 4]);
+                g += i32::from(row[i + 5]);
+                b += i32::from(row[i + 6]);
+                n += 1;
+            }
+            if let Some(above) = above
+                && above[i + 3] != 0
+            {
+                r += i32::from(above[i]);
+                g += i32::from(above[i + 1]);
+                b += i32::from(above[i + 2]);
+                n += 1;
+            }
+            if let Some(below) = below
+                && below[i + 3] != 0
+            {
+                r += i32::from(below[i]);
+                g += i32::from(below[i + 1]);
+                b += i32::from(below[i + 2]);
+                n += 1;
+            }
+            if n > 0 {
+                row[i] = (r / n) as u8;
+                row[i + 1] = (g / n) as u8;
+                row[i + 2] = (b / n) as u8;
             }
         }
     }
@@ -1167,6 +1203,16 @@ impl Rasterizer {
         kind: u8,
     ) {
         if level > 10 {
+            return;
+        }
+
+        // Not in nanosvg, same result: a curve whose four points are the
+        // same point (the closing line of a path that already ends where it
+        // starts) never adds a point: the tolerance test is `0 < 0` (or
+        // NaN for an infinite point), and each half is the same curve again
+        // until level 11. nanosvg makes those 2,047 calls for nothing;
+        // they were half of the instructions of rasterizing carbon's logos.
+        if x1 == x2 && x2 == x3 && x3 == x4 && y1 == y2 && y2 == y3 && y3 == y4 {
             return;
         }
 

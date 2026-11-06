@@ -340,3 +340,36 @@ fn degenerate_inputs_do_not_panic() {
         1.0,
     );
 }
+
+/// nanosvg's blend formula, without the shortcuts of [`blend`].
+fn blend_formula(dst: &mut [u8], cover: u8, c: u32) {
+    let ch = |shift: u32| ((c >> shift) & 0xff) as i32;
+    let mut a = div255(i32::from(cover) * ch(24));
+    let ia = 255 - a;
+    let r = div255(ch(0) * a) + div255(ia * i32::from(dst[0]));
+    let g = div255(ch(8) * a) + div255(ia * i32::from(dst[1]));
+    let b = div255(ch(16) * a) + div255(ia * i32::from(dst[2]));
+    a += div255(ia * i32::from(dst[3]));
+    dst.copy_from_slice(&[r as u8, g as u8, b as u8, a as u8]);
+}
+
+#[test]
+fn blend_shortcuts_give_the_formulas_result() {
+    for v in 0..=255u32 {
+        for cover in [0u8, 255] {
+            for (c, d) in [
+                (0xff00_0000 | v | (v << 8) | (v << 16), v as u8),
+                (v << 24 | 0x0012_3456, 255 - v as u8),
+                (0xff00_0000 | (255 - v), v as u8),
+            ] {
+                let mut fast = [d, d / 2, 255 - d, d];
+                let mut slow = fast;
+                blend(&mut fast, cover, c);
+                blend_formula(&mut slow, cover, c);
+                assert_eq!(fast, slow, "cover {cover} color {c:08x} dst {d}");
+            }
+        }
+    }
+    // the unpremultiply shortcut: v * 255 / 255 == v
+    assert!((0..=255).all(|v: i32| v * 255 / 255 == v));
+}
