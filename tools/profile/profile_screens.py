@@ -321,6 +321,15 @@ SCENARIOS = {
             ("wait", 1), ("key", "BackSpace"), ("wait", 1.5),
         ],
     },
+    "gamelist-grid-batocera": {
+        "desc": "Grid game list with Batocera's carbon theme (200 games with images, no "
+                "video files: its tiles' showVideoAtDelay creates no player)",
+        "home": "media",
+        "theme": "carbon-batocera",
+        "settings": {"ThemeSet": "carbon-batocera", "GamelistViewStyle": "grid"},
+        "apps": ["ms"],
+        "steps": GAMELIST_STEPS,
+    },
     "large-gamelist": {
         "desc": "30 systems: carousel steps, then the 5,000-game list: enter, held down, pages",
         "home": "large",
