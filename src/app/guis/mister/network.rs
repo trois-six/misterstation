@@ -25,7 +25,7 @@ use std::net::Ipv4Addr;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use super::countries::COUNTRIES;
+use super::countries;
 use super::live::{self, Builder, LiveMenu, Poll, PumpKey, Pumped, Screen};
 use crate::app::guis::gui_loading::GuiLoading;
 use crate::app::guis::gui_settings::GuiSettings;
@@ -490,12 +490,8 @@ impl Screen for NetworkScreen {
                         true,
                         Some(Rc::new(move || open_wifi_networks(&c))),
                     );
-                    let mut values = vec![("N/A".to_owned(), String::new())];
-                    values.extend(
-                        COUNTRIES
-                            .iter()
-                            .map(|(code, name)| ((*name).to_owned(), (*code).to_owned())),
-                    );
+                    let mut values = vec![(tr("N/A").to_owned(), String::new())];
+                    values.extend(countries::choices());
                     let c = ctx.clone();
                     b.options(
                         "wifi-country",
