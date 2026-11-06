@@ -1887,3 +1887,69 @@ fn batocera_theme_variables() {
     assert_eq!(text(&sys), "|||||");
     assert!(!BATOCERA_THEME_PATHS.with(|p| p.borrow().contains(&env.path("theme.xml"))));
 }
+
+#[test]
+fn a_system_loaded_by_name_outside_the_list() {
+    let env = setup();
+    env.touch("snes/a.sfc");
+    env.touch("snes/b.smc");
+    env.write(
+        "snes/gamelist.xml",
+        "<gameList><game><path>./a.sfc</path><name>Alpha</name></game></gameList>",
+    );
+    write_cfg(
+        &env,
+        "es_systems.cfg",
+        &format!(
+            "<systemList><system><name>snes</name><fullname>Super</fullname>\
+             <path>{}/snes</path><extension>.sfc</extension><command>c %ROM%</command>\
+             <platform>snes</platform><manufacturer>Nintendo</manufacturer>\
+             <emulators><emulator name=\"libretro\"><cores><core>snes9x</core></cores>\
+             </emulator></emulators></system>\
+             <system><name>gba</name><path></path><extension>.gba</extension></system>\
+             <system><name>nocmd</name><path>{}/snes</path><extension>.sfc</extension>\
+             </system></systemList>",
+            env.root, env.root
+        ),
+    );
+    // an overlay adds an extension, as at start-up
+    write_cfg(
+        &env,
+        "es_systems_more.cfg",
+        "<systemList><system><name>snes</name><extension>.sfc .smc</extension></system>\
+         </systemList>",
+    );
+
+    // named without case
+    let sys = SystemData::load_system_named("SNES").unwrap();
+    assert_eq!(sys.get_name(), "snes");
+    assert_eq!(sys.get_full_name(), "Super");
+    assert_eq!(sys.get_extensions(), [".sfc", ".smc"]);
+    // scanned, gamelist read
+    let games = sys
+        .get_root_folder()
+        .get_files_recursive(FileType::Game.mask(), false);
+    let mut names: Vec<String> = games.iter().map(|g| g.get_name()).collect();
+    names.sort();
+    assert_eq!(names, ["Alpha", "b"]);
+    // everything the element says (Batocera's loadSystem)
+    assert_eq!(sys.get_emulators()[0].name, "libretro");
+    assert!(sys.has_platform_id(PlatformId::SuperNintendo));
+    // outside the system list, no theme read
+    assert!(system_vector().iter().all(|s| !Rc::ptr_eq(s, &sys)));
+    assert!(!sys.get_theme().has_view("system"));
+    sys.destroy();
+
+    // no command needed (not validated outside the list)
+    let nocmd = SystemData::load_system_named("nocmd").unwrap();
+    nocmd.destroy();
+    // nothing to scan
+    assert_eq!(
+        SystemData::load_system_named("gba").err(),
+        Some(LoadSystemError::NoPathOrExtension("gba".into()))
+    );
+    assert_eq!(
+        SystemData::load_system_named("psx").err(),
+        Some(LoadSystemError::NotFound)
+    );
+}

@@ -105,11 +105,25 @@ struct SystemExtra {
     group: String,
 }
 
+/// Why [`SystemData::load_system_named`] loaded nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LoadSystemError {
+    /// No `es_systems.cfg` (or overlay) names the system, or the file
+    /// can't be read.
+    NotFound,
+    /// The system (its name in the file) has no path or no extension.
+    NoPathOrExtension(String),
+}
+
 /// How a system is built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SystemKind {
     /// A system of `es_systems.cfg`: scanned, gamelist, theme.
     Game,
+    /// A system of `es_systems.cfg` loaded outside the system list
+    /// (Batocera's `loadSystem(name, fullMode = false)`): scanned and
+    /// gamelist, no theme.
+    Partial,
     /// A collection: the data structure only.
     Collection,
     /// A Batocera group system: an empty root, filled by
@@ -311,7 +325,7 @@ impl SystemData {
 
         // if it's an actual system, initialize it, if not, just create the data structure
         match kind {
-            SystemKind::Game => {
+            SystemKind::Game | SystemKind::Partial => {
                 let root = FileData::new(
                     FileType::Folder,
                     &this.env_data.start_path,
@@ -330,8 +344,10 @@ impl SystemData {
                     this.index_all_game_filters(&root);
 
                     // Batocera: no theme for a system that will be dropped
-                    // as empty
-                    if load_empty_systems() || !root.get_children().is_empty() {
+                    // as empty (`withTheme`: none outside the list)
+                    if kind == SystemKind::Game
+                        && (load_empty_systems() || !root.get_children().is_empty())
+                    {
                         this.load_theme();
                     }
                 }
@@ -1236,6 +1252,49 @@ impl SystemData {
     /// `loadSystem(system)`: creates the system of one `<system>` element;
     /// `None` when it is invalid or has no games.
     fn load_system(system: &SystemNode) -> Option<SystemDataRef> {
+        Self::load_system_node(system, true)
+    }
+
+    /// Batocera's `loadSystem(systemName, fullMode = false)`: the system
+    /// named `name` (without case) in `es_systems.cfg`, with the
+    /// `es_systems_*.cfg` overlays applied as at start-up, created outside
+    /// the system list (folder scanned, gamelist read, no theme), for the
+    /// web API's `/addgames`. The caller destroys it.
+    ///
+    /// Unlike Batocera, a system without a path or an extension is not
+    /// loaded (Batocera scans the working folder):
+    /// [`LoadSystemError::NoPathOrExtension`].
+    pub fn load_system_named(name: &str) -> Result<SystemDataRef, LoadSystemError> {
+        let path = Self::get_config_path(false);
+        // (no `exists` first: a missing file fails to load the same way)
+        let mut doc = XmlDocument::new();
+        if !doc.load_file(&path).ok() {
+            return Err(LoadSystemError::NotFound);
+        }
+        let Some(system_list) = doc.child("systemList") else {
+            return Err(LoadSystemError::NotFound);
+        };
+        let mut systems: Vec<SystemNode> = system_list
+            .children_named("system")
+            .map(SystemNode::from_xml)
+            .collect();
+        drop(doc);
+        load_additional_config(&mut systems, &path);
+
+        let system = systems
+            .iter()
+            .find(|s| s.name.eq_ignore_ascii_case(name))
+            .ok_or(LoadSystemError::NotFound)?;
+        if system.path.is_empty() || read_list(&system.extension).is_empty() {
+            return Err(LoadSystemError::NoPathOrExtension(system.name.clone()));
+        }
+        Self::load_system_node(system, false).ok_or(LoadSystemError::NotFound)
+    }
+
+    /// `loadSystem(system, fullMode)`: `full_mode` off (a system loaded
+    /// outside the list, see [`SystemData::load_system_named`]) skips the
+    /// validation, the theme and the empty-system check.
+    fn load_system_node(system: &SystemNode, full_mode: bool) -> Option<SystemDataRef> {
         let name = &system.name;
         let fullname = &system.fullname;
         let mut path = system.path.clone();
@@ -1286,7 +1345,9 @@ impl SystemData {
         let theme_folder = system.theme.as_deref().unwrap_or(name);
 
         //validate
-        if name.is_empty() || path.is_empty() || extensions.is_empty() || cmd.is_empty() {
+        if full_mode
+            && (name.is_empty() || path.is_empty() || extensions.is_empty() || cmd.is_empty())
+        {
             log::error!("System \"{name}\" is missing name, path, extension, or command!");
             return None;
         }
@@ -1318,9 +1379,17 @@ impl SystemData {
             fullname,
             env_data,
             theme_folder,
-            SystemKind::Game,
+            if full_mode {
+                SystemKind::Game
+            } else {
+                SystemKind::Partial
+            },
             extra,
         );
+        if !full_mode {
+            return Some(new_sys);
+        }
+
         if !load_empty_systems() && new_sys.get_root_folder().get_children().is_empty() {
             log::warn!("System \"{name}\" has no games! Ignoring it.");
             new_sys.destroy();

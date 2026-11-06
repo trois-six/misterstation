@@ -919,9 +919,10 @@ mod ui_side {
 
     use super::*;
     use crate::app::scrapers::rapid_json::Document;
+    use crate::app::system_data::LoadSystemError;
     use crate::core::gui_component;
     use crate::core::guis::gui_msg_box::GuiMsgBox;
-    use crate::core::utils::pugixml::{XmlDocument, XmlNode};
+    use crate::core::utils::pugixml::XmlDocument;
     use crate::core::{input_manager, window};
 
     /// `SystemData::getSystem(name)`.
@@ -1353,121 +1354,19 @@ mod ui_side {
         Unloaded(usize),
     }
 
-    /// The elements of an `es_systems.cfg` `<system>` the web API needs to
-    /// write a gamelist.
-    #[derive(Debug, Default)]
-    struct SystemEntry {
-        name: String,
-        fullname: String,
-        path: String,
-        extension: String,
-        command: String,
-        theme: String,
-    }
-
-    impl SystemEntry {
-        /// Each element of `node` replaces the entry's (Batocera's
-        /// `loadAdditionnalConfig` for an overlay; the whole system for
-        /// the first file).
-        fn apply(&mut self, node: XmlNode<'_>) {
-            for child in node.children().filter(|c| c.is_element()) {
-                let text = child.text().get().to_owned();
-                match child.name() {
-                    "name" => self.name = text,
-                    "fullname" => self.fullname = text,
-                    "path" => self.path = text,
-                    "extension" => self.extension = text,
-                    "command" => self.command = text,
-                    "theme" => self.theme = text,
-                    _ => {}
-                }
-            }
-        }
-    }
-
-    /// Batocera's `SystemData::loadSystem(name, false)`: the system named
-    /// (without case) in `es_systems.cfg`, with the `es_systems_*.cfg`
-    /// overlays of `~/.emulationstation` applied as at start-up, created
-    /// outside the system list (folder scanned, gamelist read). `None`
-    /// when no file names it or it has no path or extension (nothing to
-    /// scan: Batocera would scan the working folder).
+    /// Batocera's `SystemData::loadSystem(name, false)`, see
+    /// [`SystemData::load_system_named`]. `None` when no file names it or
+    /// it has no path or extension (nothing to scan: Batocera would scan
+    /// the working folder).
     fn load_system(name: &str) -> Option<SystemDataRef> {
-        let main_path = SystemData::get_config_path(false);
-        let mut files = vec![main_path.clone()];
-        let folder = file_system_util::get_home_path() + "/.emulationstation";
-        files.extend(
-            file_system_util::get_dir_content(&folder, false)
-                .into_iter()
-                .filter(|p| {
-                    *p != main_path
-                        && file_system_util::get_extension(p) == ".cfg"
-                        && file_system_util::get_file_name(p).starts_with("es_systems_")
-                }),
-        );
-
-        let mut entry: Option<SystemEntry> = None;
-        for file in &files {
-            let mut doc = XmlDocument::new();
-            if !doc.load_file(file).ok() {
-                continue;
-            }
-            let Some(list) = doc.child("systemList") else {
-                continue;
-            };
-            for node in list.children_named("system") {
-                let node_name = node.child("name").map_or("", |n| n.text().get());
-                // the overlays name the system exactly, as at start-up
-                let matches = match &entry {
-                    Some(e) => node_name == e.name,
-                    None => node_name.eq_ignore_ascii_case(name),
-                };
-                if matches {
-                    entry.get_or_insert_with(SystemEntry::default).apply(node);
-                }
+        match SystemData::load_system_named(name) {
+            Ok(system) => Some(system),
+            Err(LoadSystemError::NotFound) => None,
+            Err(LoadSystemError::NoPathOrExtension(name)) => {
+                log::error!("HttpServer : addgames: system \"{name}\" has no path or extension");
+                None
             }
         }
-
-        let entry = entry?;
-        let extensions: Vec<String> = entry
-            .extension
-            .split([' ', '\t', '\r', '\n', ','])
-            .filter(|e| !e.is_empty())
-            .fold(Vec::new(), |mut v, e| {
-                if !v.iter().any(|x| x == e) {
-                    v.push(e.to_owned());
-                }
-                v
-            });
-        if entry.path.is_empty() || extensions.is_empty() {
-            log::error!(
-                "HttpServer : addgames: system \"{}\" has no path or extension",
-                entry.name
-            );
-            return None;
-        }
-        let mut path = file_system_util::get_generic_path(&entry.path);
-        if path.starts_with('~') {
-            path.replace_range(..1, &file_system_util::get_home_path());
-        }
-        let env = std::rc::Rc::new(system_data::SystemEnvironmentData {
-            start_path: path,
-            search_extensions: extensions,
-            launch_command: entry.command,
-            platform_ids: Vec::new(),
-            mister: None,
-        });
-        let theme = if entry.theme.is_empty() {
-            &entry.name
-        } else {
-            &entry.theme
-        };
-        Some(SystemData::new(
-            &entry.name,
-            &entry.fullname,
-            env,
-            theme,
-            false,
-        ))
     }
 
     /// `POST /addgames/{s}`: the entries' games added (when their file
