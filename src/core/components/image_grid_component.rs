@@ -88,6 +88,11 @@ pub trait ImageGridObject {
     fn marquee_path(&self) -> String {
         String::new()
     }
+
+    /// Batocera's `video` property (the tile's video, `showVideoAtDelay`).
+    fn video_path(&self) -> String {
+        String::new()
+    }
 }
 
 impl ImageGridObject for FileDataRef {
@@ -111,6 +116,10 @@ impl ImageGridObject for FileDataRef {
 
     fn marquee_path(&self) -> String {
         self.get_marquee_path()
+    }
+
+    fn video_path(&self) -> String {
+        self.get_video_path()
     }
 }
 
@@ -214,6 +223,10 @@ pub struct ImageGridComponent<T> {
     /// A batocera theme: the view the tiles are themed from (Batocera's
     /// `mName`, the custom view's name; ES's tiles always read `grid`).
     batocera_view: Option<String>,
+    /// Batocera's `mAllowVideo` and `mVideoDelay` (`showVideoAtDelay`,
+    /// milliseconds): the selected tile plays its game's video.
+    allow_video: bool,
+    video_delay: f32,
 }
 
 impl<T: ImageGridObject + 'static> Default for ImageGridComponent<T> {
@@ -271,6 +284,8 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             previous_textures: Vec::new(),
             template: None,
             batocera_view: None,
+            allow_video: false,
+            video_delay: 750.0,
         }
     }
 
@@ -725,9 +740,21 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             }
 
             // batocera: Batocera's `loadTile` (label, marquee, favorite and
-            // cheevos flags of the `gridtile.*` sub-elements)
+            // cheevos flags of the `gridtile.*` sub-elements, the video)
             if tile.is_batocera() {
                 load_batocera_tile(tile, &entry.name, &entry.object);
+                if tile.has_video() {
+                    // Batocera gives every tile its path (checking that the
+                    // file exists); only the selected tile plays it, so only
+                    // its path is looked up, and the player opening it is
+                    // the check (as the views' videos)
+                    if self.allow_video && img_pos == cursor {
+                        let path = entry.object.video_path();
+                        tile.set_video(&path, Some(self.video_delay as u32));
+                    } else {
+                        tile.set_video("", None);
+                    }
+                }
             }
 
             if update_selected_state {
@@ -1153,6 +1180,14 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
             if elem.has("scrollSound") {
                 self.scroll_sound = elem.get_string("scrollSound").to_owned();
+            }
+
+            // batocera: the selected tile plays its video
+            if theme.is_batocera() && elem.has("showVideoAtDelay") {
+                self.video_delay = elem.get_float("showVideoAtDelay");
+                self.allow_video = self.video_delay >= 0.0;
+            } else {
+                self.allow_video = false;
             }
 
             // batocera `<itemTemplate>`: replaces the tile drawing
@@ -1899,5 +1934,78 @@ mod tests {
         // a RetroPie theme keeps ES's tiles
         let (g, _dir) = grid(2, "");
         assert!(g.tiles().iter().all(|t| !t.is_batocera()));
+    }
+
+    /// Batocera's `showVideoAtDelay`: the selected tile gets its game's
+    /// video with the grid's delay, the others none; the fastest scroll
+    /// stops it.
+    #[test]
+    fn batocera_selected_tile_gets_its_video() {
+        let _env = crate::core::components::video_component::tests::TestEnv::new();
+        let _rec = Recorder::install(1280, 720);
+        test_util::screen();
+
+        #[derive(Debug, Clone, PartialEq)]
+        struct Game(&'static str);
+        impl ImageGridObject for Game {
+            fn is_folder(&self) -> bool {
+                false
+            }
+            fn video_path(&self) -> String {
+                self.0.to_owned()
+            }
+        }
+
+        let (dir, paths) = images(3);
+        let theme = test_util::theme_batocera(
+            r#"<view name="grid">
+                <imagegrid name="gamegrid"><margin>0 0</margin><size>0.4 0.4</size>
+                    <showVideoAtDelay>250</showVideoAtDelay></imagegrid>
+                <gridtile name="default"><size>0.1 0.1</size></gridtile>
+               </view>"#,
+        );
+        let mut g: ImageGridComponent<Game> = ImageGridComponent::new();
+        g.add("A", paths[0].to_str().unwrap(), Game("/v/a.mp4"));
+        g.add("B", paths[1].to_str().unwrap(), Game("/v/b.mp4"));
+        g.add("C", paths[2].to_str().unwrap(), Game(""));
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        g.on_show();
+        g.update(16);
+        let players = |g: &ImageGridComponent<Game>| {
+            g.tiles()
+                .iter()
+                .filter_map(|t| t.video())
+                .map(|v| v.borrow().video().video_path().to_owned())
+                .collect::<Vec<_>>()
+        };
+        // only the selected tile has a player, playing its game's video
+        // after the grid's delay
+        let playing = players(&g);
+        assert_eq!(playing, ["/v/a.mp4"]);
+        let tile = g.tiles().iter().find(|t| t.video().is_some()).unwrap();
+        assert!(tile.is_selected());
+        assert_eq!(
+            tile.video().unwrap().borrow().video().config().start_delay,
+            250
+        );
+
+        // the next game: the first tile's video stops, the second plays
+        IListComponent::list_input(&mut g, 1);
+        IListComponent::list_input(&mut g, 0);
+        g.update(300);
+        let mut playing = players(&g);
+        playing.sort();
+        assert_eq!(playing, ["", "/v/b.mp4"]);
+
+        // a game without a video: nothing plays
+        IListComponent::list_input(&mut g, 1);
+        IListComponent::list_input(&mut g, 0);
+        g.update(300);
+        assert!(players(&g).iter().all(String::is_empty));
+        drop(dir);
+
+        // without `showVideoAtDelay`, or with a RetroPie theme: no video
+        let (g, _dir) = grid(2, "");
+        assert!(g.tiles().iter().all(|t| !t.has_video()));
     }
 }

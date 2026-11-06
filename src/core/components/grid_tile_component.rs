@@ -213,13 +213,14 @@ impl GridTileComponent {
     }
 
     /// `reset` (Batocera's `resetImages` also clears the label and the
-    /// marquee).
+    /// marquee, and stops the video).
     pub fn reset(&mut self) {
         if self.bato.is_some() {
             self.set_label("");
             self.set_marquee("");
         }
         self.set_image("");
+        self.stop_video();
     }
 
     /// `setImage(const std::string&)`.
@@ -241,7 +242,8 @@ impl GridTileComponent {
     }
 
     /// `setSelected(selected, allowAnimation = true, pPosition = NULL,
-    /// force = false)`.
+    /// force = false)`. Batocera's `startsVideo` is always true here (its
+    /// grid passes false only for mouse drags).
     pub fn set_selected(
         &mut self,
         selected: bool,
@@ -250,6 +252,10 @@ impl GridTileComponent {
         force: bool,
     ) {
         if self.selected == selected && !force {
+            // batocera: the selected tile (re)starts its video
+            if selected {
+                self.start_video();
+            }
             return;
         }
 
@@ -260,6 +266,11 @@ impl GridTileComponent {
 
         self.selected = selected;
 
+        // batocera: a deselected tile stops its video
+        if !selected {
+            self.stop_video();
+        }
+
         if selected {
             match p_position.filter(|_| allow_animation) {
                 None => {
@@ -267,6 +278,9 @@ impl GridTileComponent {
 
                     self.set_selected_zoom(1.0);
                     self.anim_position.set(Vec3::ZERO);
+
+                    // batocera
+                    self.start_video();
 
                     self.resize();
                 }
@@ -278,6 +292,8 @@ impl GridTileComponent {
                     let zoom = self.selected_zoom_percent.clone();
                     let changed = self.zoom_changed.clone();
                     let anim_position = self.anim_position.clone();
+                    // batocera: the video starts when the zoom ends
+                    let start_video = self.video_start_flag();
                     self.base.cancel_animation(ZOOM_ANIMATION_SLOT);
                     self.base.set_animation(
                         Box::new(LambdaAnimation::new(func, 250)),
@@ -285,6 +301,9 @@ impl GridTileComponent {
                         Some(Box::new(move || {
                             set_zoom_cell(&zoom, &changed, 1.0);
                             anim_position.set(Vec3::ZERO);
+                            if let Some(start) = &start_video {
+                                start.set(true);
+                            }
                         })),
                         false,
                         ZOOM_ANIMATION_SLOT,
@@ -483,10 +502,19 @@ impl GridTileComponent {
     }
 
     /// Resizes if the selection animation changed the zoom since the last
-    /// call (ES's `setSelectedZoom` resizes from inside the animation).
+    /// call (ES's `setSelectedZoom` resizes from inside the animation);
+    /// batocera: starts the video when the selection animation ended.
     fn apply_animated_zoom(&mut self) {
         if self.zoom_changed.replace(false) {
             self.resize();
+        }
+        if self
+            .bato
+            .as_ref()
+            .and_then(|b| b.video.as_ref())
+            .is_some_and(|v| v.start_pending.replace(false))
+        {
+            self.start_video();
         }
     }
 }
@@ -1137,5 +1165,97 @@ mod tests {
         let mut t = tile();
         t.apply_theme(&theme, "grid", "gridtile", theme_flags::ALL);
         assert!(!t.is_batocera());
+    }
+
+    /// Batocera's per-tile video (`showVideoAtDelay` on the grid): only the
+    /// selected tile creates a player and plays its video, after the
+    /// grid's delay; the `:videoplaying` variants are mixed in while it
+    /// fades in.
+    #[test]
+    fn batocera_selected_tile_plays_its_video() {
+        use crate::core::components::video_component::VideoEffect;
+        let _env = crate::core::components::video_component::tests::TestEnv::new();
+        let rec = Recorder::install(1280, 720);
+        let dir = tempfile::tempdir().unwrap();
+        let game = png_file(dir.path(), "game.png", 100, 50);
+        let theme = test_util::theme_batocera(
+            r#"<view name="grid">
+                <imagegrid name="gamegrid"><showVideoAtDelay>500</showVideoAtDelay></imagegrid>
+                <gridtile name="default">
+                    <size>0.25 0.25</size>
+                    <padding>5 5</padding>
+                    <imageSizeMode>minSize</imageSizeMode>
+                </gridtile>
+                <text name="gridtile"><color>FFFFFF80</color><size>1 0.24</size></text>
+                <text name="gridtile:selected"><color>FFFFFFC0</color></text>
+                <text name="gridtile:videoplaying"><color>00000040</color></text>
+                <video name="gridtile.video"><delay>2</delay></video>
+            </view>"#,
+        );
+        let mut t = tile();
+        t.apply_theme(&theme, "grid", "gridtile", theme_flags::ALL);
+        assert!(t.has_video());
+        t.set_image(&game);
+        t.set_label("Sonic");
+        t.on_show();
+        t.set_video("/roms/sonic.mp4", Some(500));
+        t.update(16);
+        // not selected: no player
+        assert!(t.video().is_none());
+
+        // selected: a player for the selected tile, its path, the grid's
+        // delay, Batocera's `size` effect; covering the selected tile
+        t.set_selected(true, false, None, false);
+        let v = t.video().expect("a player").clone();
+        {
+            let v = v.borrow();
+            assert!(v.video().video_path().ends_with("sonic.mp4"));
+            assert_eq!(v.video().config().start_delay, 500);
+            assert_eq!(v.video().effect(), VideoEffect::Size);
+            assert!(v.video().target_is_min);
+            assert_eq!(v.get_z_index(), 11.0);
+        }
+        t.update(16);
+        assert_eq!(t.label().unwrap().get_color(), 0xFFFFFFC0);
+
+        // playing, half faded in: the label's color mixed towards its
+        // `:videoplaying` one (cubic ease in)
+        v.borrow_mut().v.is_playing = true;
+        v.borrow_mut().v.fade_in = 0.5;
+        t.update(0);
+        let pc = 1.0 - 0.5f64.powi(3);
+        let alpha = (f64::from(0xC0u8) * (1.0 - pc) + f64::from(0x40u8) * pc) as u32;
+        assert_eq!(t.label().unwrap().get_color() & 0xFF, alpha);
+        // faded in: the `:videoplaying` properties; the video covers the
+        // image, which isn't drawn
+        v.borrow_mut().v.fade_in = 1.0;
+        t.update(0);
+        assert_eq!(t.label().unwrap().get_color(), 0x00000040);
+        let _ = rec.frame();
+        t.render(&Transform::IDENTITY);
+        let with_video = rec.frame().len();
+        v.borrow_mut().v.is_playing = false;
+        t.update(0);
+        t.render(&Transform::IDENTITY);
+        assert_eq!(
+            rec.frame().len(),
+            with_video + 1,
+            "the image is drawn again"
+        );
+
+        // deselected: the video stops, the tile keeps its player
+        t.set_selected(false, false, None, false);
+        assert!(v.borrow().video().video_path().is_empty());
+        assert!(t.video().is_some());
+
+        // a grid without the property: no video
+        let plain =
+            test_util::theme_batocera(r#"<view name="grid"><imagegrid name="gamegrid"/></view>"#);
+        let mut t = tile();
+        t.apply_theme(&plain, "grid", "gridtile", theme_flags::ALL);
+        assert!(!t.has_video());
+        t.set_video("/roms/sonic.mp4", Some(500));
+        t.set_selected(true, false, None, false);
+        assert!(t.video().is_none());
     }
 }

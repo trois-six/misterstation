@@ -17,24 +17,33 @@
 //! images): they are computed by the ES port and feed Batocera's layout
 //! (the padding pair as a rectangle).
 //!
+//! The grid's `showVideoAtDelay` gives each tile its game's video, played
+//! by the selected tile only after the delay (themed by a `gridtile` or
+//! `gridtile.video` video element), the `:videoplaying` variants of the
+//! label, image, marquee and overlay mixed in while it fades in. The
+//! video component is created when a tile with a video is first selected:
+//! nothing is created, opened or decoded for the other tiles.
+//!
 //! A tile themed by a RetroPie theme never creates this state.
 //!
-//! Deferred: the per-tile video (`gridtile.video`, `showVideoAtDelay`) and
-//! the `:videoplaying` variants; bindings of the default gridtile's themed
-//! children; forced marquees (`logoBackgroundImage`); the background
-//! sliding from the previous tile and fading in (ES's zoom is kept).
+//! Deferred: bindings of the default gridtile's themed children; forced
+//! marquees (`logoBackgroundImage`); the background sliding from the
+//! previous tile and fading in (ES's zoom is kept).
 
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::{GridTileComponent, GridTileProperties, mix_colors};
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::{AutoScroll, TextComponent};
 use crate::core::components::theme_ext::{self, PropValue, Themed};
-use crate::core::gui_component::{ComponentRef, GuiComponent};
+use crate::core::components::video_component::{VideoComponent, VideoEffect};
+use crate::core::gui_component::{self, ComponentRef, GuiComponent};
 use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3, Vec4};
-use crate::core::renderer;
 use crate::core::resources::font::{self, Font};
 use crate::core::theme_data::{ExtraMode, ThemeData, ThemeElement, theme_flags};
+use crate::core::video::{self as video_backend, VideoUse};
+use crate::core::{power_saver, renderer, settings};
 
 /// `GridImageProperties::sizeMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -413,6 +422,55 @@ pub(super) struct TileBatocera {
     showing: bool,
     /// `renderContent`'s z-ordered parts (kept to reuse its buffer).
     order: Vec<(f32, Part)>,
+    /// The per-tile video (the grid's `showVideoAtDelay`), `None` without
+    /// one.
+    pub(super) video: Option<Box<TileVideo>>,
+}
+
+/// `VIDEODELAY`: the start delay of a tile's video before the grid gives
+/// its own (milliseconds).
+const VIDEO_DELAY: u32 = 100;
+
+/// Batocera's per-tile video: `mVideo`, `mVideoPath` and
+/// `mVideoPlayingProperties`.
+pub(super) struct TileVideo {
+    /// The theme, view and element (`gridtile` or `gridtile.video`, `None`
+    /// when not themed) the component is themed from when it is created.
+    theme: Rc<ThemeData>,
+    view: String,
+    element: Option<&'static str>,
+    /// `mVideo`: created when the tile first starts a video, then kept
+    /// (stopped, it holds no decoder).
+    component: Option<Rc<RefCell<VideoComponent>>>,
+    /// `mVideoPath`.
+    path: String,
+    /// The start delay the grid gave with the path (`setVideo(path,
+    /// defaultDelay)`).
+    delay: Option<u32>,
+    /// `mVideoPlayingProperties`: the `:videoplaying` variants.
+    pub(super) playing: TileProps,
+    /// The selection animation ended: the video starts (Batocera starts it
+    /// from the animation's end callback).
+    pub(super) start_pending: Rc<Cell<bool>>,
+    /// The box last given by `startVideo` and the layout by `resize`
+    /// (whether it covers its box, position, box, corners).
+    applied_start: Option<(bool, Vec2)>,
+    applied_layout: Option<(bool, Vec2, Vec2)>,
+    /// Playing and fading at the last update (the layout follows them).
+    state: (bool, bool),
+}
+
+impl TileVideo {
+    /// The component, if it plays a picture (`mVideo->isPlaying()`).
+    fn playing(&self) -> Option<&Rc<RefCell<VideoComponent>>> {
+        self.component.as_ref().filter(|c| c.borrow().is_playing())
+    }
+}
+
+/// Batocera's `ALLOWANIMATIONS`.
+fn allow_animations() -> bool {
+    power_saver::get_mode() != power_saver::Mode::Instant
+        && settings::get_string_with("TransitionStyle", |s| s != "instant")
 }
 
 /// A part of the tile drawn above its image.
@@ -449,7 +507,14 @@ impl GridTileComponent {
             "imagegrid",
         );
         if grid.is_some_and(|g| g.item_template().is_some()) {
-            self.bato = None;
+            if let Some(c) = self
+                .bato
+                .take()
+                .and_then(|b| b.video)
+                .and_then(|v| v.component)
+            {
+                bato_remove_video(&mut self.base, &c);
+            }
             return;
         }
         let mut default = TileProps::of(&self.default_properties);
@@ -507,6 +572,7 @@ impl GridTileComponent {
             applied_image: None,
             showing: false,
             order: Vec::new(),
+            video: None,
         };
 
         // the optional images: created only when themed
@@ -618,6 +684,68 @@ impl GridTileComponent {
             });
         }
 
+        // the per-tile video: `showVideoAtDelay` on the grid (Batocera's
+        // `createVideo`; the component itself is created at the first start)
+        if grid.is_some_and(|g| g.has("showVideoAtDelay")) {
+            let element = if el("gridtile", "video").is_some() {
+                Some("gridtile")
+            } else if el("gridtile.video", "video").is_some() {
+                Some("gridtile.video")
+            } else {
+                None
+            };
+            let mut playing = bato.selected.clone();
+            if !playing.label.apply(el("gridtile:videoplaying", "text"))
+                && !playing
+                    .label
+                    .apply(el("gridtile.text:videoplaying", "text"))
+            {
+                playing.label = bato.selected.label.clone();
+            }
+            if let Some(elem) = el("gridtile.image:videoplaying", "image") {
+                playing.image.apply(elem);
+            }
+            if let Some(elem) = el("gridtile.marquee:videoplaying", "image") {
+                playing.marquee.apply(elem);
+            }
+            // Batocera reads the favorite and cheevos flags' `:selected`
+            // variants again: the selected ones
+            if let Some(elem) = el("gridtile.overlay:videoplaying", "image") {
+                playing.overlay.apply(elem);
+            }
+            // a video started before keeps its path (the grid gives it
+            // again when it changes)
+            let (component, path, delay) = match self.bato.take().and_then(|b| b.video) {
+                Some(v) => {
+                    if let Some(c) = &v.component {
+                        bato_remove_video(&mut self.base, c);
+                    }
+                    (None, v.path, v.delay)
+                }
+                None => (None, String::new(), None),
+            };
+            bato.video = Some(Box::new(TileVideo {
+                theme: theme.clone(),
+                view: view.to_owned(),
+                element,
+                component,
+                path,
+                delay,
+                playing,
+                start_pending: Rc::new(Cell::new(false)),
+                applied_start: None,
+                applied_layout: None,
+                state: (false, false),
+            }));
+        } else if let Some(c) = self
+            .bato
+            .take()
+            .and_then(|b| b.video)
+            .and_then(|v| v.component)
+        {
+            bato_remove_video(&mut self.base, &c);
+        }
+
         bato.image_loaded = self.image.borrow().get_texture_size() != Vec2i::new(0, 0);
         self.bato = Some(Box::new(bato));
         self.resize();
@@ -632,17 +760,37 @@ impl GridTileComponent {
             &b.default
         };
         let zoom = self.selected_zoom_percent.get();
-        if zoom == 0.0 || zoom == 1.0 || !mix {
+        // the selected tile's video: its `:videoplaying` properties, mixed
+        // in while it fades in (a cubic ease in)
+        let playing = b
+            .video
+            .as_ref()
+            .filter(|v| self.selected && v.playing().is_some());
+        if (zoom == 0.0 || zoom == 1.0) && playing.is_none() || !mix {
             return prop.clone();
         }
         let mut m = prop.clone();
-        let (from, to) = (&b.default, &b.selected);
-        m.label.mix(&from.label, &to.label, zoom);
-        m.image.mix(&from.image, &to.image, zoom);
-        m.marquee.mix(&from.marquee, &to.marquee, zoom);
-        m.favorite.mix(&from.favorite, &to.favorite, zoom);
-        m.cheevos.mix(&from.cheevos, &to.cheevos, zoom);
-        m.overlay.mix(&from.overlay, &to.overlay, zoom);
+        let (mut from, mut to, mut pc) = (&b.default, &b.selected, zoom);
+        if let Some(v) = playing {
+            let fade = v.component.as_ref().map(|c| {
+                let c = c.borrow();
+                (c.is_fading(), c.get_fade())
+            });
+            match fade {
+                Some((true, fade)) if allow_animations() => {
+                    (from, to) = (&b.selected, &v.playing);
+                    let t = fade - 1.0; // cubic ease in
+                    pc = math::lerp(0.0, 1.0, t * t * t + 1.0);
+                }
+                _ => return v.playing.clone(),
+            }
+        }
+        m.label.mix(&from.label, &to.label, pc);
+        m.image.mix(&from.image, &to.image, pc);
+        m.marquee.mix(&from.marquee, &to.marquee, pc);
+        m.favorite.mix(&from.favorite, &to.favorite, pc);
+        m.cheevos.mix(&from.cheevos, &to.cheevos, pc);
+        m.overlay.mix(&from.overlay, &to.overlay, pc);
         m
     }
 
@@ -755,6 +903,39 @@ impl GridTileComponent {
             update_image(i, &m.overlay, offset, area, false);
         }
 
+        // Video
+        if let Some(v) = &mut b.video
+            && let Some(c) = v.playing().cloned()
+        {
+            let mut c = c.borrow_mut();
+            let layout = if m.image.size_mode != SizeMode::Size {
+                // covers the image area, its corners rounded like the image
+                (true, offset + area / 2.0, area)
+            } else {
+                (
+                    false,
+                    Vec2::new(size.x / 2.0, (size.y - height) / 2.0),
+                    Vec2::new(area.x, size.y - top - bottom),
+                )
+            };
+            if v.applied_layout != Some(layout) {
+                v.applied_layout = Some(layout);
+                c.set_origin(0.5, 0.5);
+                c.set_position(layout.1.x, layout.1.y, 0.0);
+                if layout.0 {
+                    c.set_min_size(layout.2.x, layout.2.y);
+                } else {
+                    c.set_resize(layout.2.x, layout.2.y);
+                }
+            }
+            if layout.0
+                && let Some(PropValue::Float(corners)) =
+                    self.image.borrow().get_property("roundCorners")
+            {
+                c.set_round_corners(corners);
+            }
+        }
+
         // Background when SelectionMode == "image"
         let mut bk_pos = Vec2::ZERO;
         let mut bk_size = size;
@@ -854,6 +1035,23 @@ impl GridTileComponent {
             b.image_loaded = image_loaded;
             b.dirty = true;
         }
+        // the video (a child: updated with the tile's children) moves the
+        // layout while it fades in, and when it starts or stops
+        if let Some(v) = &mut b.video
+            && let Some(c) = &v.component
+        {
+            let state = {
+                let c = c.borrow();
+                (c.is_playing(), c.is_fading())
+            };
+            if state.0 && state.1 || state != v.state {
+                b.dirty = true;
+            }
+            if !state.0 {
+                v.applied_layout = None;
+            }
+            v.state = state;
+        }
         if b.dirty {
             self.resize_batocera();
         }
@@ -909,7 +1107,21 @@ impl GridTileComponent {
                 e.render(&trans);
             }
         }
-        self.image.borrow_mut().render(&trans);
+        let video = b.video.as_ref().and_then(|v| {
+            v.component
+                .as_ref()
+                .filter(|_| self.selected && !v.path.is_empty())
+        });
+        let covered = video.is_some_and(|c| {
+            let c = c.borrow();
+            c.is_playing() && !c.is_fading()
+        });
+        if !is_min || !covered {
+            self.image.borrow_mut().render(&trans);
+        }
+        if let Some(c) = video {
+            c.borrow_mut().render(&trans);
+        }
         if !b.label_merged && is_min {
             renderer::pop_clip_rect();
         }
@@ -1006,6 +1218,109 @@ impl GridTileComponent {
         b.current_marquee.push_str(path);
         marquee.set_image(path, false);
         b.dirty = true;
+    }
+
+    /// `setVideo(path, defaultDelay)`: the video the tile plays once
+    /// selected (batocera grids with `showVideoAtDelay`), and its start
+    /// delay in milliseconds (`None` keeps it).
+    pub fn set_video(&mut self, path: &str, default_delay: Option<u32>) {
+        let Some(v) = self.bato.as_mut().and_then(|b| b.video.as_mut()) else {
+            return;
+        };
+        if v.path == path {
+            return;
+        }
+        v.path.clear();
+        v.path.push_str(path);
+        if let Some(delay) = default_delay {
+            v.delay = Some(delay);
+            if let Some(c) = &v.component {
+                c.borrow_mut().set_start_delay(delay);
+            }
+        }
+        if path.is_empty() {
+            self.stop_video();
+        }
+        if let Some(b) = &mut self.bato {
+            b.dirty = true;
+        }
+    }
+
+    /// Whether the tile has a per-tile video (the grid's
+    /// `showVideoAtDelay`).
+    pub fn has_video(&self) -> bool {
+        self.bato.as_ref().is_some_and(|b| b.video.is_some())
+    }
+
+    /// The per-tile video component, once created.
+    pub fn video(&self) -> Option<&Rc<RefCell<VideoComponent>>> {
+        self.bato
+            .as_ref()
+            .and_then(|b| b.video.as_ref())
+            .and_then(|v| v.component.as_ref())
+    }
+
+    /// `startVideo`: the selected tile plays its video (the component is
+    /// created the first time), sized for the selected tile so the player
+    /// decodes at that size.
+    pub(super) fn start_video(&mut self) {
+        let size = self.selected_properties.size;
+        let Some(b) = &mut self.bato else {
+            return;
+        };
+        let cover = b.selected.image.size_mode == SizeMode::Min;
+        let showing = b.showing;
+        let Some(v) = &mut b.video else {
+            return;
+        };
+        if v.component.is_none() {
+            if v.path.is_empty() {
+                return;
+            }
+            let c = create_tile_video(v);
+            if showing {
+                c.borrow_mut().on_show();
+            }
+            self.base.add_child(gui_component::as_ref(&c));
+            v.component = Some(c);
+        }
+        let Some(c) = &v.component else {
+            return;
+        };
+        let mut c = c.borrow_mut();
+        // Inform video component about size before staring in order to be
+        // able to use OptimizeVideo parameter
+        if v.applied_start != Some((cover, size)) {
+            v.applied_start = Some((cover, size));
+            v.applied_layout = None;
+            if cover {
+                c.set_min_size(size.x, size.y);
+            } else {
+                c.set_resize(size.x, size.y);
+            }
+        }
+        c.set_video(&v.path);
+    }
+
+    /// `stopVideo`.
+    pub(super) fn stop_video(&mut self) {
+        if let Some(c) = self
+            .bato
+            .as_ref()
+            .and_then(|b| b.video.as_ref())
+            .and_then(|v| v.component.as_ref())
+        {
+            c.borrow_mut().set_video("");
+        }
+    }
+
+    /// The flag the selection animation raises when it ends, for the
+    /// video to start (a batocera tile with a video only).
+    pub(super) fn video_start_flag(&self) -> Option<Rc<Cell<bool>>> {
+        self.bato
+            .as_ref()
+            .and_then(|b| b.video.as_ref())
+            .map(|v| v.start_pending.clone())
     }
 
     /// `hasMarquee`.
@@ -1185,6 +1500,51 @@ impl GridTileComponent {
     pub fn marquee(&self) -> Option<&ImageComponent> {
         self.bato.as_ref().and_then(|b| b.marquee.as_deref())
     }
+}
+
+/// Batocera's `createVideo` and the theming of `applyTheme`: a video
+/// player growing from its center (`SIZE` effect) after a short delay,
+/// above the image, themed by the tile's video element (its path aside),
+/// then given the grid's delay.
+fn create_tile_video(v: &TileVideo) -> Rc<RefCell<VideoComponent>> {
+    let c = video_backend::create_video_component(VideoUse::GameList);
+    {
+        let mut c = c.borrow_mut();
+        c.set_effect(VideoEffect::Size);
+        c.set_origin(0.5, 0.5);
+        c.set_start_delay(VIDEO_DELAY);
+        c.set_default_z_index(11.0);
+        c.set_z_index(11.0);
+        if let Some(element) = v.element {
+            c.apply_theme(
+                &v.theme,
+                &v.view,
+                element,
+                theme_flags::ALL ^ theme_flags::PATH,
+            );
+            // Batocera's theming keeps the effect unless the element sets
+            // one (the views' videos default to `bump`)
+            let has_effect = v
+                .theme
+                .get_element(&v.view, element, "video")
+                .is_some_and(|e| e.has("effect"));
+            if !has_effect {
+                c.set_effect(VideoEffect::Size);
+            }
+        }
+        if let Some(delay) = v.delay {
+            c.set_start_delay(delay);
+        }
+    }
+    c
+}
+
+/// `removeChild(mVideo); delete mVideo;`
+fn bato_remove_video(
+    base: &mut crate::core::gui_component::GuiComponentBase,
+    c: &Rc<RefCell<VideoComponent>>,
+) {
+    base.remove_child(&gui_component::as_ref(c));
 }
 
 /// The current padding as a rectangle (ES's pair: left = right, top =

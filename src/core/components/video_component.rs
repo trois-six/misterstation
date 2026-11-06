@@ -1060,6 +1060,38 @@ impl VideoComponent {
         self.v.is_playing
     }
 
+    /// Batocera's `isFading`: playing, not faded in yet.
+    pub fn is_fading(&self) -> bool {
+        self.v.is_playing && self.v.fade_in < 1.0
+    }
+
+    /// Batocera's `getFade`: how far the playing video faded in (0 when
+    /// not playing).
+    pub fn get_fade(&self) -> f32 {
+        if self.v.is_playing {
+            self.v.fade_in
+        } else {
+            0.0
+        }
+    }
+
+    /// `setStartDelay` (milliseconds).
+    pub fn set_start_delay(&mut self, delay: u32) {
+        self.v.config.start_delay = delay;
+    }
+
+    /// Batocera's `setEffect`: how a delayed video appears.
+    pub fn set_effect(&mut self, effect: VideoEffect) {
+        self.v.effect = effect;
+    }
+
+    /// Batocera's `setRoundCorners` (the snapshot gets them too).
+    pub fn set_round_corners(&mut self, value: f32) {
+        if self.v.round_corners != value {
+            self.v.set_round_corners(value);
+        }
+    }
+
     /// Batocera's `isPaused`.
     pub fn is_paused(&self) -> bool {
         self.player.is_paused()
