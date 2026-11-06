@@ -59,7 +59,7 @@ fn run_shutdown_command() -> i32 {
     if let Some(commands) = POWER_COMMANDS.get() {
         return (commands.shutdown)();
     }
-    run_system_command("sudo shutdown -h now")
+    run_system_command(quit_files(QuitMode::Shutdown, super::installation::is_batocera()).1)
 }
 
 /// `runRestartCommand`.
@@ -67,7 +67,26 @@ fn run_restart_command() -> i32 {
     if let Some(commands) = POWER_COMMANDS.get() {
         return (commands.restart)();
     }
-    run_system_command("sudo shutdown -r now")
+    run_system_command(quit_files(QuitMode::Reboot, super::installation::is_batocera()).1)
+}
+
+/// The flag file `processQuitMode` leaves for the script that started ES,
+/// and the power command (empty for a restart or a quit): ES's, or on a
+/// Batocera installation Batocera's (`/tmp/restart.please`,
+/// `/tmp/reboot.please`, `/tmp/shutdown.please`, which Batocera's launcher
+/// `emulationstation-standalone` reads to stop restarting ES, and
+/// `shutdown` without `sudo`, which Batocera does not have: it runs as
+/// root).
+pub fn quit_files(mode: QuitMode, batocera: bool) -> (&'static str, &'static str) {
+    match (mode, batocera) {
+        (QuitMode::Restart, false) => ("/tmp/es-restart", ""),
+        (QuitMode::Reboot, false) => ("/tmp/es-sysrestart", "sudo shutdown -r now"),
+        (QuitMode::Shutdown, false) => ("/tmp/es-shutdown", "sudo shutdown -h now"),
+        (QuitMode::Restart, true) => ("/tmp/restart.please", ""),
+        (QuitMode::Reboot, true) => ("/tmp/reboot.please", "shutdown -r now"),
+        (QuitMode::Shutdown, true) => ("/tmp/shutdown.please", "shutdown -P -h now"),
+        (QuitMode::Quit, _) => ("", ""),
+    }
 }
 
 /// `runSystemCommand`: C `system()`; returns its raw wait status (`-1` if
@@ -117,19 +136,22 @@ fn touch(filename: &str) {
 
 /// `processQuitMode`: called once the main loop has ended.
 pub fn process_quit_mode() {
-    match get_quit_mode() {
+    let mode = get_quit_mode();
+    // the flag files: ES's, or Batocera's on a Batocera installation
+    let flag = quit_files(mode, super::installation::is_batocera()).0;
+    match mode {
         QuitMode::Restart => {
             log::info!("Restarting EmulationStation");
-            touch("/tmp/es-restart");
+            touch(flag);
         }
         QuitMode::Reboot => {
             log::info!("Rebooting system");
-            touch("/tmp/es-sysrestart");
+            touch(flag);
             run_restart_command();
         }
         QuitMode::Shutdown => {
             log::info!("Shutting system down");
-            touch("/tmp/es-shutdown");
+            touch(flag);
             run_shutdown_command();
         }
         QuitMode::Quit => {
@@ -196,6 +218,36 @@ pub(crate) fn restore_test_state((mode, pending): TestState) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quit_files_follow_the_installation() {
+        assert_eq!(
+            quit_files(QuitMode::Restart, false),
+            ("/tmp/es-restart", "")
+        );
+        assert_eq!(
+            quit_files(QuitMode::Reboot, false),
+            ("/tmp/es-sysrestart", "sudo shutdown -r now")
+        );
+        assert_eq!(
+            quit_files(QuitMode::Shutdown, false),
+            ("/tmp/es-shutdown", "sudo shutdown -h now")
+        );
+        // Batocera's launcher stops restarting ES on these flags
+        assert_eq!(
+            quit_files(QuitMode::Restart, true),
+            ("/tmp/restart.please", "")
+        );
+        assert_eq!(
+            quit_files(QuitMode::Reboot, true),
+            ("/tmp/reboot.please", "shutdown -r now")
+        );
+        assert_eq!(
+            quit_files(QuitMode::Shutdown, true),
+            ("/tmp/shutdown.please", "shutdown -P -h now")
+        );
+        assert_eq!(quit_files(QuitMode::Quit, true), ("", ""));
+    }
 
     #[test]
     fn system_command_status() {
