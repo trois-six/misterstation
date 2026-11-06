@@ -187,6 +187,39 @@ fn the_list_is_shown_with_tabs() {
 }
 
 #[test]
+fn the_window_has_batocera_s_size_whatever_the_rows() {
+    use crate::core::theme_data::environment::{self as env_mod, ThemeEnvironment};
+    let env = Env::new();
+    let _servers = servers(&env);
+    let menu = open_installer();
+    // the 1280x720 test screen: min(810, 1152) x 630, centered
+    let (sw, sh) = (
+        renderer::get_screen_width() as f32,
+        renderer::get_screen_height() as f32,
+    );
+    let expected = Vec2::new((sh * 1.125).min(sw * 0.9), sh * 0.875);
+    assert_eq!(menu.borrow().get_size(), expected);
+    assert_eq!(
+        menu.borrow().get_position(),
+        crate::core::math::Vec3::new((sw - expected.x) / 2.0, (sh - expected.y) / 2.0, 0.0)
+    );
+    // another tab, fewer rows: the same window
+    env.press(KEY_RIGHT);
+    window::flush_deferred();
+    assert_eq!(menu.borrow().get_size(), expected);
+    env.press(KEY_B);
+    window::flush_deferred();
+
+    // a small output: the whole screen (Batocera's rule, any theme)
+    env_mod::set_environment(ThemeEnvironment {
+        small_screen: true,
+        ..ThemeEnvironment::default()
+    });
+    assert_eq!(window_size(), Vec2::new(sw, sh));
+    env_mod::set_environment(ThemeEnvironment::default());
+}
+
+#[test]
 fn an_empty_tab_says_no_items() {
     let env = Env::new();
     let _servers = servers(&env);

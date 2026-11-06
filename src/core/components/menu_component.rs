@@ -314,6 +314,9 @@ pub struct MenuComponent {
     tabs: Option<MenuTabs>,
     /// `mMaxHeight` (Batocera): 0 = 75 % of the screen.
     max_height: f32,
+    /// A size kept by `updateSize` (Batocera's windows built here on a
+    /// menu: the theme installer); `None`: sized from the rows.
+    fixed_size: Option<Vec2>,
     /// The menu theme's `menuShader` (Batocera's
     /// `mBackground.setPostProcessShader`): what is drawn under the frame,
     /// blurred once. Inactive without one (every RetroPie theme).
@@ -551,6 +554,7 @@ impl MenuComponent {
             header: None,
             tabs,
             max_height: 0.0,
+            fixed_size: None,
             menu_shader,
             opening: None,
             parent_rest: None,
@@ -845,6 +849,11 @@ impl MenuComponent {
             return;
         }
 
+        if let Some(size) = self.fixed_size {
+            self.set_size(size.x, size.y);
+            return;
+        }
+
         let max_height = if self.max_height <= 0.0 {
             renderer::get_screen_height() as f32 * 0.75
         } else {
@@ -873,6 +882,14 @@ impl MenuComponent {
 
         let width = self.menu_width();
         self.set_size(width, height);
+    }
+
+    /// Gives the menu a size its rows don't change (a Batocera window
+    /// built on a menu: the theme installer); `None`: sized from the rows
+    /// again. Full-screen menus still fill the screen.
+    pub fn set_fixed_size(&mut self, size: Option<Vec2>) {
+        self.fixed_size = size;
+        self.update_size();
     }
 
     /// `setMaxHeight` (Batocera).

@@ -13,8 +13,11 @@
 //! say so and cannot be chosen again; when an item is done the list is
 //! refreshed, and updating the theme in use reloads the views with it.
 //!
-//! Built on ES's menu ([`GuiSettings`] with tabs) rather than Batocera's
-//! wider window, so it keeps ES's menu look.
+//! Built on ES's menu ([`GuiSettings`] with tabs) in Batocera's window:
+//! `min(1.125 x the screen height, 90 % of its width)` wide, 87.5 % of
+//! the screen high, centered; the whole screen with Batocera's full-screen
+//! menus (`FullScreenMenu`, or a small output, with every theme: ES has no
+//! installer). Its header is the menu's title and subtitle.
 //!
 //! Cost: nothing until opened. Opening: one download of the list (about
 //! 100 KB) on the shared background worker, one listing per theme folder,
@@ -34,7 +37,9 @@ use crate::app::content_installer::{
 };
 use crate::core::components::component_list::{ComponentListRow, UpdateType};
 use crate::core::components::menu_component::MenuComponent;
-use crate::core::components::menu_theme::{apply_color_opacity, menu_theme};
+use crate::core::components::menu_theme::{
+    apply_color_opacity, menu_theme, screen_full_screen_menus,
+};
 use crate::core::components::text_component::TextComponent;
 use crate::core::components::web_image_component::WebImageComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
@@ -231,6 +236,17 @@ pub fn open() {
     // the previews of every row download and appear (Batocera's
     // UPDATE_ALWAYS)
     s.set_update_type(UpdateType::Always);
+    // centerWindow: Batocera's window size, whatever the rows
+    {
+        let mut menu = s.menu().borrow_mut();
+        menu.set_fixed_size(Some(window_size()));
+        let size = menu.get_size();
+        menu.set_position(
+            (renderer::get_screen_width() as f32 - size.x) / 2.0,
+            (renderer::get_screen_height() as f32 - size.y) / 2.0,
+            0.0,
+        );
+    }
 
     let installer = Rc::new(Installer {
         menu: Rc::downgrade(s.menu()),
@@ -283,6 +299,21 @@ pub fn open() {
             },
         )),
     )));
+}
+
+/// The installer's size (Batocera's `centerWindow`): the screen with
+/// full-screen menus, else `WINDOW_WIDTH` (`min(1.125 x the screen height,
+/// 90 % of its width)`) by 87.5 % of the screen height.
+pub fn window_size() -> Vec2 {
+    let (sw, sh) = (
+        renderer::get_screen_width() as f32,
+        renderer::get_screen_height() as f32,
+    );
+    if screen_full_screen_menus() {
+        Vec2::new(sw, sh)
+    } else {
+        Vec2::new((sh * 1.125).min(sw * 0.90), sh * 0.875)
+    }
 }
 
 /// `processTheme`: the INSTALL, or UPDATE and REMOVE, popup of `theme`.
