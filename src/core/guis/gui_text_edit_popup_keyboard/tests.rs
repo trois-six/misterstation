@@ -154,6 +154,61 @@ fn keys_and_spans() {
 }
 
 #[test]
+fn word_keys_show_their_translation() {
+    use crate::core::locale::{self, Catalog};
+    let (_lock, _cfg, log) = setup();
+    let po = "msgid \"\"\nmsgstr \"\"\n\"Plural-Forms: nplurals=2; plural=(n > 1);\\n\"\n\n\
+              msgid \"RESET\"\nmsgstr \"RAZ\"\n\nmsgid \"CANCEL\"\nmsgstr \"ANNULER\"\n";
+    locale::set_catalog(Some(Box::leak(Box::new(Catalog::parse("fr", po)))));
+    let popup = push(GuiTextEditPopupKeyboard::with_layout(
+        "t",
+        "abc",
+        callback(&log),
+        false,
+        &KB_FR,
+    ));
+    let key = |cell: Vec2i| {
+        let p = popup.borrow();
+        let key = &p.keys[p.key_at(cell).unwrap()];
+        key.button.clone()
+    };
+    let press_key = |cell: Vec2i| {
+        let button = key(cell);
+        let any = button.borrow();
+        any.as_any().downcast_ref::<KeyButton>().unwrap().press();
+    };
+    let v = Vec2i::new;
+    assert_eq!(label_at(&popup.borrow(), v(9, 4)), "RAZ");
+    assert_eq!(label_at(&popup.borrow(), v(11, 4)), "ANNULER");
+    // they still reset and cancel
+    press_key(v(9, 4));
+    assert_eq!(*log.borrow(), ["ok \"\" stack=1"]);
+    let popup = push(GuiTextEditPopupKeyboard::with_layout(
+        "t",
+        "abc",
+        callback(&log),
+        false,
+        &KB_FR,
+    ));
+    window::flush_deferred();
+    assert_eq!(window::get_gui_stack_size(), 1);
+    let cancel = {
+        let p = popup.borrow();
+        p.keys[p.key_at(v(11, 4)).unwrap()].button.clone()
+    };
+    cancel
+        .borrow()
+        .as_any()
+        .downcast_ref::<KeyButton>()
+        .unwrap()
+        .press();
+    window::flush_deferred();
+    assert_eq!(window::get_gui_stack_size(), 0);
+    assert_eq!(log.borrow().len(), 1);
+    locale::set_catalog(None);
+}
+
+#[test]
 fn layout_on_a_720p_screen() {
     let (_lock, _cfg, log) = setup();
     let popup = GuiTextEditPopupKeyboard::with_layout("rename", "x", callback(&log), false, &KB_US);

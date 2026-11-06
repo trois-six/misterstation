@@ -37,6 +37,7 @@ use crate::core::components::text_edit_component::TextEditComponent;
 use crate::core::gui_component::{self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, button_back, button_ok};
+use crate::core::locale::{n_, tr};
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{
@@ -445,10 +446,10 @@ impl State {
         } else if key == " " {
             type_text(&self.text, " ");
             return;
-        } else if key == "RESET" {
+        } else if key == tr("RESET") {
             self.accept("");
             return;
-        } else if key == "CANCEL" {
+        } else if key == tr("CANCEL") {
             window::remove_gui(self.id);
             return;
         }
@@ -668,8 +669,8 @@ impl GuiComponent for KeyButton {
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         let help = match self.kind {
             KeyKind::Key(_) => self.label().to_owned(),
-            KeyKind::Shift => "SHIFTS FOR UPPER, LOWER, AND SPECIAL".to_owned(),
-            KeyKind::Alt => "ALT GR".to_owned(),
+            KeyKind::Shift => n_("SHIFTS FOR UPPER, LOWER, AND SPECIAL").to_owned(),
+            KeyKind::Alt => n_("ALT GR").to_owned(),
         };
         vec![(button_ok().to_owned(), help)]
     }
@@ -803,6 +804,10 @@ impl GuiTextEditPopupKeyboard {
                         labels[0] = " ".to_owned();
                         labels[1] = " ".to_owned();
                         KeyKind::Key(labels)
+                    }
+                    // Batocera translates the labels of the word keys
+                    "RESET" | "CANCEL" => {
+                        KeyKind::Key(std::array::from_fn(|_| tr(lower).to_owned()))
                     }
                     _ => KeyKind::Key(labels),
                 };
@@ -1106,10 +1111,10 @@ impl GuiComponent for GuiTextEditPopupKeyboard {
         let p = |a: &str, b: &str| (a.to_owned(), b.to_owned());
 
         prompts.push(p("x", "RESET"));
-        prompts.push(p("y", "SHIFT"));
+        prompts.push(p("y", n_("SHIFT")));
         prompts.push(p("start", "OK"));
         prompts.push(p(button_back(), "BACK"));
-        prompts.push(p("r", "SPACE"));
+        prompts.push(p("r", n_("SPACE")));
         prompts.push(p("l", "DELETE"));
         prompts
     }
