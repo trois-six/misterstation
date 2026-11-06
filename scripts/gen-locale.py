@@ -18,11 +18,22 @@ strings), so this script:
    case, then through `scripts/locale-map.tsv` (an ES message Batocera
    reworded, mapped by hand to the Batocera message with the same meaning
    in the same place); a message found nowhere stays untranslated;
-3. writes `resources/locale/<language>/misterstation.po` with the
+3. completes it with `scripts/locale-extra/<language>.po`, the
+   hand-maintained translations of the messages Batocera lacks
+   (MiSTerStation's own): Batocera's translation wins when both exist;
+   the review marks (`# machine translation, to review`) stay in the
+   extra file, the bundled catalog keeps no comment per message (it is
+   read on the DE10-Nano);
+4. writes `resources/locale/<language>/misterstation.po` with the
    translated messages only (placeholders converted to `{}` / `{N}`),
    fuzzy translations left out.
 
-With `--report`, lists the messages Batocera does not translate.
+With `--report`, lists the messages Batocera does not translate, the
+messages still untranslated in each language that has an extra file, and
+the extra entries unused (obsolete, or translated by Batocera). With
+`--missing LANG`, prints the untranslated messages of LANG as a `.po`
+skeleton to fill in `scripts/locale-extra/LANG.po`. An extra entry whose
+placeholders or plural forms don't match the message is an error.
 Deterministic: same inputs, same files.
 """
 import os
@@ -44,6 +55,9 @@ BUTTONS = ('a', 'b', 'x', 'y', 'l', 'r', 'lr', 'lt', 'rt', 'start', 'select',
            'left', 'right', 'joystick', 'F1')
 
 STR = r'"((?:\\.|[^"\\])*)"'
+
+# The hand-maintained translations of the messages Batocera lacks.
+EXTRA_DIR = os.path.join(ROOT, 'scripts', 'locale-extra')
 
 
 def unescape_rust(s):
@@ -84,6 +98,11 @@ def strip_tests(text):
     return text[:m.start()] if m else text
 
 
+# (ctx, msgid) -> where the message is first used ("src/...rs:LINE"),
+# filled by extract() for the `--missing` skeleton.
+LOCS = {}
+
+
 def extract():
     """{(ctx, msgid): msgid_plural or None}, in source order."""
     msgs = {}
@@ -91,14 +110,21 @@ def extract():
         for f in sorted(fn):
             if not f.endswith('.rs') or f.endswith('tests.rs') or '/tests' in dp:
                 continue
-            text = strip_tests(open(os.path.join(dp, f), encoding='utf-8').read())
+            path = os.path.join(dp, f)
+            text = strip_tests(open(path, encoding='utf-8').read())
             text = re.sub(r'//[^\n]*', '', text)
+            rel = os.path.relpath(path, ROOT)
+
+            def seen(key, m):
+                LOCS.setdefault(key, '%s:%d' % (rel, text.count('\n', 0, m.start()) + 1))
+                return key
             for m in re.finditer(r'\b(?:tr|n_)\(\s*' + STR + r'\s*\)', text):
-                msgs.setdefault((None, unescape_rust(m.group(1))), None)
+                msgs.setdefault(seen((None, unescape_rust(m.group(1))), m), None)
             for m in re.finditer(r'\btr_ctx\(\s*' + STR + r'\s*,\s*' + STR, text):
-                msgs.setdefault((unescape_rust(m.group(1)), unescape_rust(m.group(2))), None)
+                msgs.setdefault(seen((unescape_rust(m.group(1)), unescape_rust(m.group(2))), m),
+                                None)
             for m in re.finditer(r'\bngettext(?:_above_one)?\(\s*' + STR + r'\s*,\s*' + STR, text):
-                msgs[(None, unescape_rust(m.group(1)))] = unescape_rust(m.group(2))
+                msgs[seen((None, unescape_rust(m.group(1))), m)] = unescape_rust(m.group(2))
             # help prompts: (button, action)
             btn = '|'.join(re.escape(b) for b in BUTTONS)
             for m in re.finditer(r'\(\s*"(?:' + btn + r')"(?:\.(?:into|to_owned|to_string)\(\))?\s*,\s*'
@@ -106,7 +132,7 @@ def extract():
                 action = unescape_rust(m.group(1))
                 if re.search(r'[a-z]{2}', action) and not action.startswith(':/') \
                         and (action not in BUTTONS or action in ('select', 'start')):
-                    msgs.setdefault((None, action), None)
+                    msgs.setdefault(seen((None, action), m), None)
     return msgs
 
 
@@ -115,17 +141,20 @@ def unquote_po(s):
 
 
 def parse_po(path):
-    """[(ctx, msgid, msgid_plural, [msgstr...], fuzzy)] and the header."""
+    """[(ctx, msgid, msgid_plural, [msgstr...], fuzzy, [comment...])] and
+    the header; the comments are the translator comments (`# ...`)."""
     entries = []
     cur = None
     field = None
     fuzzy = False
+    comments = []
     header = ''
 
     def flush():
         nonlocal cur, fuzzy
         if cur is not None:
-            entries.append((cur['ctx'], cur['id'], cur['plural'], cur['strs'], cur['fuzzy']))
+            entries.append((cur['ctx'], cur['id'], cur['plural'], cur['strs'], cur['fuzzy'],
+                            cur['comments']))
         cur = None
 
     for line in open(path, encoding='utf-8'):
@@ -137,6 +166,11 @@ def parse_po(path):
                 flush()
             fuzzy = 'fuzzy' in line
             continue
+        if line == '#' or line.startswith('# '):
+            if cur is not None and cur['strs']:
+                flush()
+            comments.append(line)
+            continue
         if line.startswith('#'):
             continue
         m = re.match(r'(msgctxt|msgid_plural|msgid|msgstr(?:\[(\d+)\])?)\s+"(.*)"$', line)
@@ -146,8 +180,10 @@ def parse_po(path):
             if kw in ('msgctxt', 'msgid') and cur is not None and cur['strs']:
                 flush()
             if cur is None:
-                cur = {'ctx': None, 'id': '', 'plural': None, 'strs': [], 'fuzzy': fuzzy}
+                cur = {'ctx': None, 'id': '', 'plural': None, 'strs': [], 'fuzzy': fuzzy,
+                       'comments': comments}
                 fuzzy = False
+                comments = []
             if kw == 'msgctxt':
                 cur['ctx'] = val
                 field = 'ctx'
@@ -179,6 +215,60 @@ def parse_po(path):
         if e[1] == '' and e[3]:
             header = e[3][0]
     return [e for e in entries if e[1]], header
+
+
+def numbered(s):
+    """The placeholders of a template: (count of `{}`, sorted `{N}`)."""
+    s = s.replace('{{', '').replace('}}', '')
+    return len(re.findall(r'\{\}', s)), sorted(int(n) for n in re.findall(r'\{(\d+)\}', s))
+
+
+def same_placeholders(english, translation):
+    """Whether `translation` has every placeholder of `english`: as many
+    `{}`, or the same values numbered `{0}`.. `{N-1}` (reordered)."""
+    e_count, e_nums = numbered(english)
+    t_count, t_nums = numbered(translation)
+    if e_nums:
+        return t_count == 0 and t_nums == e_nums
+    return t_count + len(t_nums) == e_count and (
+        not t_nums or (t_count == 0 and t_nums == list(range(e_count))))
+
+
+def load_extra(lang):
+    """The extra translations of `lang`: {(ctx, msgid): (plural, [msgstr],
+    [comment])} and the header's nplurals, or (None, None)."""
+    path = os.path.join(EXTRA_DIR, lang + '.po')
+    if not os.path.exists(path):
+        return None, None
+    entries, header = parse_po(path)
+    table = {}
+    for ctx, mid, plural, strs, fuzzy, comments in entries:
+        if fuzzy or not strs or not all(strs):
+            continue
+        if (ctx, mid) in table:
+            sys.exit('%s: %r translated twice' % (path, mid))
+        table[(ctx, mid)] = (plural, strs, comments)
+    m = re.search(r'nplurals=(\d+)', header)
+    return table, int(m.group(1)) if m else None
+
+
+def check_extra(lang, mid, plural, extra, nplurals):
+    """Exits on an extra translation that doesn't fit its message."""
+    eplural, strs, _ = extra
+    where = 'scripts/locale-extra/%s.po: %r' % (lang, mid)
+    if plural is None:
+        if eplural is not None or len(strs) != 1:
+            sys.exit(where + ': not a plural message')
+        if not same_placeholders(mid, strs[0]):
+            sys.exit(where + ': placeholders differ: %r' % strs[0])
+    else:
+        if eplural != plural:
+            sys.exit(where + ': msgid_plural should be %r' % plural)
+        if nplurals is not None and len(strs) != nplurals:
+            sys.exit(where + ': %d plural forms, the language has %d' % (len(strs), nplurals))
+        for form in strs:
+            if not same_placeholders(plural, form):
+                sys.exit(where + ': placeholders differ: %r' % form)
 
 
 PH = re.compile(r'%(?:(\d+)\$)?[-+ #0]*\d*(?:\.\d+)?(?:l|ll|h|z)?([sdiuxXf])')
@@ -274,12 +364,56 @@ def write_license(translators):
         f.write('\n' + MIT)
 
 
+def batocera_fits(e, mid, plural):
+    """Whether Batocera's entry `e` can translate `mid`: a plural for a
+    plural message, the same placeholders for a template, no placeholder
+    for a text shown as is."""
+    bmid, bplural, strs = e
+    if plural is not None:
+        if bplural is None:
+            return False
+        forms = [to_braces(s) for s in strs]
+        return not any(placeholders(f) > placeholders(mid) + placeholders(plural) for f in forms)
+    if placeholders(mid):
+        # a template filled by locale::fmt
+        return placeholders(to_braces(strs[0])) == placeholders(mid)
+    # shown as is: Batocera's text must not be a template
+    return not PH.search(strs[0].replace('%%', ''))
+
+
+def missing_skeleton(lang, plural_forms, nplurals, msgs, missing, used_extra):
+    """The untranslated messages of `lang` as a `.po` skeleton."""
+    out = ['# Messages of %s with no translation yet: translate them in' % lang,
+           '# scripts/locale-extra/%s.po.' % lang,
+           'msgid ""', 'msgstr ""', '"Content-Type: text/plain; charset=UTF-8\\n"',
+           '"Language: %s\\n"' % lang]
+    if plural_forms:
+        out.append('"%s\\n"' % plural_forms.group(0).replace('"', ''))
+    out.append('')
+    for (ctx, mid), plural in msgs.items():
+        if mid not in missing or (ctx, mid) in used_extra:
+            continue
+        out.append('#: %s' % LOCS.get((ctx, mid), '?'))
+        if ctx is not None:
+            out.append('msgctxt %s' % po_quote(ctx))
+        out.append('msgid %s' % po_quote(mid))
+        if plural is None:
+            out.append('msgstr ""')
+        else:
+            out.append('msgid_plural %s' % po_quote(plural))
+            for i in range(nplurals or 2):
+                out.append('msgstr[%d] ""' % i)
+        out.append('')
+    return '\n'.join(out)
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(1)
     bat = sys.argv[1]
     report = '--report' in sys.argv
+    missing_lang = sys.argv[sys.argv.index('--missing') + 1] if '--missing' in sys.argv else None
     msgs = extract()
     manual = load_map()
 
@@ -302,14 +436,17 @@ def main():
     missing_everywhere = None
     stats = []
     translators = []
+    unused_extra = []
+    left = []
     for lang in LANGS:
         path = os.path.join(bat, 'locale', 'lang', lang, 'LC_MESSAGES', 'emulationstation2.po')
         entries, header = parse_po(path)
+        extra, extra_nplurals = load_extra(lang)
         exact, normed, upper = {}, {}, {}
         # Batocera's "joystick" context: the button names of the input
         # configuration (tr_ctx("joystick", ...))
         joystick = {}
-        for ctx, mid, plural, strs, fuzzy in entries:
+        for ctx, mid, plural, strs, fuzzy, _ in entries:
             if fuzzy or not strs or not all(strs):
                 continue
             e = (mid, plural, strs)
@@ -344,6 +481,8 @@ def main():
             return None
 
         plural_forms = re.search(r'Plural-Forms:[^\n]*', header)
+        nplurals = re.search(r'nplurals=(\d+)', header)
+        nplurals = int(nplurals.group(1)) if nplurals else extra_nplurals
         credits = []
         for field in ('Last-Translator', 'Language-Team'):
             m = re.search(field + r': ([^\n]*)', header)
@@ -356,6 +495,10 @@ def main():
                  '# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on',
                  '# EmulationStation\'s English by scripts/gen-locale.py.',
                  '# Batocera translators: %s' % (', '.join(credits) or 'unnamed'),
+                 ] + ([
+                     '# Completed with scripts/locale-extra/%s.po (messages Batocera' % lang,
+                     '# does not translate), which marks the translations not reviewed yet.',
+                 ] if extra else []) + [
                  'msgid ""', 'msgstr ""',
                  '"Content-Type: text/plain; charset=UTF-8\\n"',
                  '"Language: %s\\n"' % lang]
@@ -364,20 +507,31 @@ def main():
         lines.append('')
         done = 0
         missing = set()
+        used_extra = set()
         for (ctx, mid), plural in msgs.items():
             e = find(mid)
-            if e is None:
+            if e is None or not batocera_fits(e, mid, plural):
                 missing.add(mid)
+                x = extra.get((ctx, mid)) if extra else None
+                if x is None:
+                    continue
+                check_extra(lang, mid, plural, x, nplurals)
+                used_extra.add((ctx, mid))
+                if ctx is not None:
+                    lines.append('msgctxt %s' % po_quote(ctx))
+                lines.append('msgid %s' % po_quote(mid))
+                if plural is None:
+                    lines.append('msgstr %s' % po_quote(x[1][0]))
+                else:
+                    lines.append('msgid_plural %s' % po_quote(plural))
+                    for i, form in enumerate(x[1]):
+                        lines.append('msgstr[%d] %s' % (i, po_quote(form)))
+                lines.append('')
+                done += 1
                 continue
             bmid, bplural, strs = e
             if plural is not None:
-                if bplural is None:
-                    missing.add(mid)
-                    continue
                 forms = [to_braces(s) for s in strs]
-                if any(placeholders(f) > placeholders(mid) + placeholders(plural) for f in forms):
-                    missing.add(mid)
-                    continue
                 if ctx is not None:
                     lines.append('msgctxt %s' % po_quote(ctx))
                 if bmid != mid:
@@ -387,17 +541,7 @@ def main():
                 for i, form in enumerate(forms):
                     lines.append('msgstr[%d] %s' % (i, po_quote(form)))
             else:
-                if placeholders(mid):
-                    # a template filled by locale::fmt
-                    t = to_braces(strs[0])
-                    ok = placeholders(t) == placeholders(mid)
-                else:
-                    # shown as is: Batocera's text must not be a template
-                    t = strs[0]
-                    ok = not PH.search(t.replace('%%', ''))
-                if not ok:
-                    missing.add(mid)
-                    continue
+                t = to_braces(strs[0]) if placeholders(mid) else strs[0]
                 if ctx is not None:
                     lines.append('msgctxt %s' % po_quote(ctx))
                 if bmid != mid:
@@ -418,15 +562,28 @@ def main():
         with open(os.path.join(lang_dir, 'misterstation.po'), 'w', encoding='utf-8') as f:
             f.write('\n'.join(lines))
         stats.append((lang, done))
+        if extra is not None:
+            unused_extra.extend((lang, k) for k in extra if k not in used_extra)
+            left.append((lang, [k for k in msgs if k[1] in missing and k not in used_extra]))
+        if lang == missing_lang:
+            print(missing_skeleton(lang, plural_forms, nplurals, msgs, missing, used_extra))
         missing_everywhere = missing if missing_everywhere is None else missing_everywhere & missing
     write_license(translators)
     total = len(msgs)
     for lang, done in stats:
         print(f'{lang:6} {done:5}/{total}', file=sys.stderr)
     if report:
+        print('# Not translated by Batocera in any language:')
         for (ctx, mid), _ in msgs.items():
             if mid in missing_everywhere:
                 print(mid.replace('\n', '\\n'))
+        for lang, keys in left:
+            print('# %s: %d left untranslated' % (lang, len(keys)))
+            for ctx, mid in keys:
+                print(mid.replace('\n', '\\n'))
+        for lang, (ctx, mid) in unused_extra:
+            print('# %s: unused extra entry (obsolete or translated by Batocera): %s'
+                  % (lang, mid.replace('\n', '\\n')))
 
 
 main()
