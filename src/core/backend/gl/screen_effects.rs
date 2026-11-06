@@ -127,10 +127,13 @@ pub fn scanline_row(g: &Geometry) -> [f32; 3] {
 }
 
 /// The window rectangle of an effect region, in GL coordinates
-/// (bottom-left origin), clipped to the window.
+/// (bottom-left origin), clipped to the screen then to the window.
 pub fn region_gl_rect(region: Rect, g: &Geometry) -> Rect {
+    // clipped to the screen first, as the software renderer does: a region
+    // crossing the screen edge must not reach the window border around it
+    let screen = Rect::new(0, 0, g.screen_width, g.screen_height);
     let window = Rect::new(0, 0, g.window_width, g.window_height);
-    let r = screen_rect_to_window(region, g).intersect(&window);
+    let r = screen_rect_to_window(region.intersect(&screen), g).intersect(&window);
     to_gl_rect(r, g.window_height)
 }
 
@@ -410,11 +413,21 @@ mod tests {
             region_gl_rect(Rect::new(2, 1, 4, 3), &g),
             Rect::new(w.x, 26 - w.y - w.h, 3, 4)
         );
-        // clipped to the window
+        // clipped to the screen, so the window border stays untouched:
+        // screen (0, 0) 2x1 -> window (3, 5) -> GL y = 26 - 5 - 1
         let g = geometry(0);
         assert_eq!(
             region_gl_rect(Rect::new(-10, 0, 12, 1), &g),
-            Rect::new(0, 20, 5, 1)
+            Rect::new(3, 20, 2, 1)
+        );
+        // and to the window when the screen is larger than it
+        let g = Geometry {
+            screen_offset_x: -4,
+            ..geometry(0)
+        };
+        assert_eq!(
+            region_gl_rect(Rect::new(0, 0, 6, 1), &g),
+            Rect::new(0, 20, 2, 1)
         );
     }
 

@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:12:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T11:15:10Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -254,8 +254,12 @@ Batocera themes' pointwise `screenshader` effects and the menu background
   either skipped (no swap) or drawn whole.
 * Not rendered, as on the software renderer: `crt`, `pixelate`, region
   blurs and theme GLSL files (`ScreenEffect::from_shader` returns `None`).
-  The legacy GL and Vulkan backends don't render screen effects or read
-  their frame back (frames are shown without them).
+  The legacy GL and Vulkan backends render the same effects and read
+  their frame back too (see their notes).
+* An effect region is clipped to the screen before it is placed in the
+  window (`region_gl_rect`), as the software renderer clips it: a
+  `negative` region crossing the screen edge left the black window border
+  around a smaller screen inverted (white) before this fix.
 
 ## Software renderer over SDL
 
