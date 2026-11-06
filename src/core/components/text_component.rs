@@ -147,6 +147,16 @@ struct TextBatocera {
     auto_scroll_delay: i32,
     auto_scroll_speed: i32,
     marquee: Marquee,
+    /// A vertical marquee's text recorded in its own coordinates, and its
+    /// faded vertices: kept from frame to frame (no allocation once warm).
+    fade: Option<Box<FadeScratch>>,
+}
+
+/// The buffers of a vertical marquee's faded draw.
+#[derive(Default)]
+struct FadeScratch {
+    list: renderer::DisplayList,
+    verts: Vec<Vertex>,
 }
 
 impl Default for TextBatocera {
@@ -166,6 +176,7 @@ impl Default for TextBatocera {
             auto_scroll_delay: AUTO_SCROLL_DELAY,
             auto_scroll_speed: AUTO_SCROLL_SPEED,
             marquee: Marquee::default(),
+            fade: None,
         }
     }
 }
@@ -1102,7 +1113,18 @@ impl TextComponent {
                 _ => Vec3::new(marquee.offset as f32, 0.0, 0.0),
             };
             trans.translate(off - shift);
-            self.draw_text_at(&trans, glow.as_ref());
+            if auto_scroll == AutoScroll::Vertical && marquee_clip {
+                // Batocera's `vscrolleffect.glsl`: the text fades over the
+                // top and bottom 4 px of the box (`s_offset` the marquee
+                // offset, `s_height` the box's height)
+                let fade = VerticalFade {
+                    top: marquee.offset as f32,
+                    bottom: marquee.offset as f32 + size.y,
+                };
+                self.draw_text_faded(&trans, glow.as_ref(), fade);
+            } else {
+                self.draw_text_at(&trans, glow.as_ref());
+            }
 
             // render currently selected item text again if
             // marquee is scrolled far enough for it to repeat
@@ -1168,6 +1190,159 @@ impl TextComponent {
         if let Some(font) = &self.font {
             font.render_text_cache(self.text_cache.as_ref());
         }
+    }
+
+    /// [`draw_text_at`](Self::draw_text_at) through Batocera's
+    /// `vscrolleffect.glsl` (a vertical marquee): the glyphs (and the glow
+    /// layer) are recorded in the text's coordinates, the quads crossing
+    /// the 4 px bands at the box's top and bottom are cut at the bands'
+    /// edges with their alpha scaled there (the vertex colors then ramp it
+    /// linearly, as the shader does per pixel), and those outside the box
+    /// are dropped.
+    fn draw_text_faded(
+        &mut self,
+        trans: &Transform,
+        glow: Option<&(TextureRef, Vec2)>,
+        fade: VerticalFade,
+    ) {
+        let mut scratch = self
+            .bato
+            .as_mut()
+            .and_then(|b| b.fade.take())
+            .unwrap_or_default();
+        {
+            let FadeScratch { list, verts } = &mut *scratch;
+            renderer::record_offscreen_into(list, || {
+                self.draw_text_at(&Transform::IDENTITY, glow);
+            });
+            renderer::set_matrix(trans);
+            for (cmd, v) in list.iter() {
+                verts.clear();
+                let drawn = if fade_vertices(v, fade, verts) {
+                    verts.as_slice()
+                } else {
+                    v
+                };
+                renderer::bind_texture(cmd.texture.as_ref());
+                renderer::draw_triangle_strips_ex(drawn, cmd.src, cmd.dst);
+            }
+        }
+        if let Some(b) = self.bato.as_mut() {
+            b.fade = Some(scratch);
+        }
+    }
+}
+
+/// Batocera's `vscrolleffect.glsl` on a vertical marquee, in the text's
+/// coordinates: the alpha is multiplied by `(y - top) / 4` over the band
+/// below `top` and by `(bottom - y) / 4` over the band above `bottom`
+/// (`s_forcetop` = `s_forcebottom` = 4), 0 outside.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct VerticalFade {
+    top: f32,
+    bottom: f32,
+}
+
+/// The height of the fading bands.
+const FADE_BAND: f32 = 4.0;
+
+impl VerticalFade {
+    fn factor(&self, y: f32) -> f32 {
+        ((y - self.top) / FADE_BAND).clamp(0.0, 1.0)
+            * ((self.bottom - y) / FADE_BAND).clamp(0.0, 1.0)
+    }
+}
+
+/// The faded vertices of a recorded command: a text cache's glyphs (6
+/// vertices each: the quad with its first and last vertex repeated) or one
+/// quad (the glow layer), into `out` as glyph groups. False for any other
+/// shape (drawn unfaded).
+fn fade_vertices(v: &[Vertex], fade: VerticalFade, out: &mut Vec<Vertex>) -> bool {
+    if v.len() == 4 {
+        fade_quad([v[0], v[1], v[2], v[3]], fade, out);
+        return true;
+    }
+    if v.len() % 6 != 0 {
+        return false;
+    }
+    for g in v.chunks_exact(6) {
+        if g[0] != g[1] || g[4] != g[5] {
+            out.clear();
+            return false;
+        }
+        fade_quad([g[1], g[2], g[3], g[4]], fade, out);
+    }
+    true
+}
+
+/// Scales the alpha of a `0xRRGGBBAA` color.
+fn scale_alpha(col: u32, f: f32) -> u32 {
+    (col & 0xFFFF_FF00) | (((col & 0xFF) as f32 * f + 0.5) as u32).min(255)
+}
+
+/// The vertex between `a` and `b` at `t`.
+fn lerp_vertex(a: &Vertex, b: &Vertex, t: f32) -> Vertex {
+    let channel = |shift: u32| {
+        let (ca, cb) = (
+            ((a.col >> shift) & 0xFF) as f32,
+            ((b.col >> shift) & 0xFF) as f32,
+        );
+        ((ca + (cb - ca) * t + 0.5) as u32).min(255) << shift
+    };
+    Vertex::new(
+        a.pos + (b.pos - a.pos) * t,
+        a.tex + (b.tex - a.tex) * t,
+        channel(24) | channel(16) | channel(8) | channel(0),
+    )
+}
+
+/// One quad (top-left, bottom-left, top-right, bottom-right) through the
+/// fade: dropped outside the box, kept whole inside the bands, else cut at
+/// the bands' edges with the alpha scaled at each cut.
+fn fade_quad(q: [Vertex; 4], fade: VerticalFade, out: &mut Vec<Vertex>) {
+    let [tl, bl, tr, br] = q;
+    let (y0, y1) = (tl.pos.y, bl.pos.y);
+    let (min_y, max_y) = q.iter().fold((f32::MAX, f32::MIN), |(a, b), v| {
+        (a.min(v.pos.y), b.max(v.pos.y))
+    });
+    if max_y <= fade.top || min_y >= fade.bottom {
+        // outside the box (an empty glyph included)
+        return;
+    }
+    let axis_aligned =
+        tr.pos.y == y0 && br.pos.y == y1 && bl.pos.x == tl.pos.x && br.pos.x == tr.pos.x;
+    if !axis_aligned || y1 <= y0 {
+        // not a glyph quad: per-vertex alpha
+        let f = |v: Vertex| Vertex {
+            col: scale_alpha(v.col, fade.factor(v.pos.y)),
+            ..v
+        };
+        out.extend_from_slice(&[f(tl), f(tl), f(bl), f(tr), f(br), f(br)]);
+        return;
+    }
+    if y0 >= fade.top + FADE_BAND && y1 <= fade.bottom - FADE_BAND {
+        out.extend_from_slice(&[tl, tl, bl, tr, br, br]);
+        return;
+    }
+    let cuts = [fade.top + FADE_BAND, fade.bottom - FADE_BAND, fade.bottom];
+    let end = y1.min(fade.bottom);
+    let mut a = y0.max(fade.top);
+    while a < end {
+        let b = cuts.iter().copied().filter(|&c| c > a).fold(end, f32::min);
+        let (t0, t1) = ((a - y0) / (y1 - y0), (b - y0) / (y1 - y0));
+        let (fa, fb) = (fade.factor(a), fade.factor(b));
+        let mut top_l = lerp_vertex(&tl, &bl, t0);
+        let mut bot_l = lerp_vertex(&tl, &bl, t1);
+        let mut top_r = lerp_vertex(&tr, &br, t0);
+        let mut bot_r = lerp_vertex(&tr, &br, t1);
+        top_l.col = scale_alpha(top_l.col, fa);
+        top_r.col = scale_alpha(top_r.col, fa);
+        bot_l.col = scale_alpha(bot_l.col, fb);
+        bot_r.col = scale_alpha(bot_r.col, fb);
+        if fa > 0.0 || fb > 0.0 {
+            out.extend_from_slice(&[top_l, top_l, bot_l, top_r, bot_r, bot_r]);
+        }
+        a = b;
     }
 }
 
@@ -1892,6 +2067,149 @@ mod tests {
         assert_eq!(
             with_text(&c, |t| t.get_property("reflexion")),
             Some(PropValue::Pair(Vec2::new(0.5, 0.0)))
+        );
+    }
+
+    /// A glyph quad (top-left, bottom-left, top-right, bottom-right) of a
+    /// 10 x `h` texel area at (0, `y`).
+    fn glyph(y: f32, h: f32, col: u32) -> [Vertex; 4] {
+        [
+            Vertex::new(Vec2::new(0.0, y), Vec2::new(0.0, 0.0), col),
+            Vertex::new(Vec2::new(0.0, y + h), Vec2::new(0.0, 1.0), col),
+            Vertex::new(Vec2::new(10.0, y), Vec2::new(1.0, 0.0), col),
+            Vertex::new(Vec2::new(10.0, y + h), Vec2::new(1.0, 1.0), col),
+        ]
+    }
+
+    #[test]
+    fn vscrolleffect_cuts_glyphs_at_the_bands_and_ramps_their_alpha() {
+        let fade = VerticalFade {
+            top: 2.0,
+            bottom: 12.0,
+        };
+        // the shader's factor at pixel centers
+        assert_eq!(fade.factor(2.5), 0.125);
+        assert_eq!(fade.factor(5.5), 0.875);
+        assert_eq!(fade.factor(7.0), 1.0);
+        assert_eq!(fade.factor(11.5), 0.125);
+        assert_eq!(fade.factor(1.0), 0.0);
+
+        // a glyph over the whole box: [2, 6] ramps up, [6, 8] is whole,
+        // [8, 12] ramps down; what is outside is dropped
+        let mut out = Vec::new();
+        fade_quad(glyph(0.0, 20.0, 0x102030FF), fade, &mut out);
+        assert_eq!(out.len(), 18);
+        let pieces: Vec<(f32, f32, u32, u32, f32, f32)> = out
+            .chunks_exact(6)
+            .map(|g| {
+                // the glyph layout: first and last vertex repeated
+                assert!(g[0] == g[1] && g[4] == g[5]);
+                (
+                    g[1].pos.y,
+                    g[2].pos.y,
+                    g[1].col & 0xFF,
+                    g[2].col & 0xFF,
+                    g[1].tex.y,
+                    g[2].tex.y,
+                )
+            })
+            .collect();
+        assert_eq!(
+            pieces,
+            vec![
+                (2.0, 6.0, 0, 255, 0.1, 0.3),
+                (6.0, 8.0, 255, 255, 0.3, 0.4),
+                (8.0, 12.0, 255, 0, 0.4, 0.6),
+            ]
+        );
+        assert!(out.iter().all(|v| v.col >> 8 == 0x102030));
+
+        // inside the bands' edges: kept whole; outside the box: dropped
+        out.clear();
+        fade_quad(glyph(6.0, 2.0, 0x102030FF), fade, &mut out);
+        assert_eq!(out.len(), 6);
+        assert_eq!(out[1].col, 0x102030FF);
+        out.clear();
+        fade_quad(glyph(12.0, 5.0, 0x102030FF), fade, &mut out);
+        fade_quad(glyph(-6.0, 8.0, 0x102030FF), fade, &mut out);
+        assert!(out.is_empty());
+
+        // a text cache's glyphs and a glow quad are faded, anything else
+        // is drawn as recorded
+        let g = glyph(0.0, 4.0, 0xFFFFFF80);
+        let strip = [g[0], g[0], g[1], g[2], g[3], g[3]];
+        out.clear();
+        assert!(fade_vertices(&strip, fade, &mut out));
+        assert_eq!(out.len(), 6);
+        assert_eq!(out[1].pos.y, 2.0);
+        assert_eq!(out[2].col & 0xFF, 64); // half of 0x80 at y = 4
+        out.clear();
+        assert!(fade_vertices(&g, fade, &mut out));
+        assert!(!fade_vertices(&g[..3], fade, &mut out));
+        assert!(!fade_vertices(
+            &[g[0], g[1], g[1], g[2], g[3], g[3]],
+            fade,
+            &mut out
+        ));
+    }
+
+    #[test]
+    fn vertical_marquee_fades_its_top_and_bottom_4_px() {
+        let _lock = crate::core::test_lock::lock();
+        let rec = Recorder::install(1280, 720);
+        let long = "A long description wrapping over many lines. ".repeat(12);
+        let c = bato_text(&format!(
+            "<pos>0.1 0.1</pos><size>0.2 0.1</size><text>{long}</text><color>FFFFFFFF</color>\
+             <verticalAlignment>top</verticalAlignment><autoScroll>vertical</autoScroll>"
+        ));
+        c.borrow_mut().on_show();
+        c.borrow_mut().render(&Transform::IDENTITY);
+        let frame = rec.frame();
+        let glyphs: Vec<&Vertex> = frame
+            .iter()
+            .filter(|cmd| cmd.texture.is_some())
+            .flat_map(|cmd| {
+                assert_eq!(cmd.clip, crate::core::renderer::Rect::new(128, 72, 256, 72));
+                cmd.verts.iter()
+            })
+            .collect();
+        assert!(!glyphs.is_empty());
+        // nothing outside the box; the edges at alpha 0, ramping up to the
+        // text's alpha 4 px inside
+        assert!(glyphs.iter().all(|v| (72.0..=144.0).contains(&v.pos.y)));
+        for v in &glyphs {
+            let expected = if v.pos.y <= 76.0 {
+                ((v.pos.y - 72.0) / 4.0 * 255.0).round() as u32
+            } else if v.pos.y >= 140.0 {
+                ((144.0 - v.pos.y) / 4.0 * 255.0).round() as u32
+            } else {
+                255
+            };
+            assert!(
+                (v.col & 0xFF).abs_diff(expected) <= 1,
+                "{} {:x}",
+                v.pos.y,
+                v.col
+            );
+        }
+        assert!(glyphs.iter().any(|v| v.col & 0xFF == 0));
+        // the buffers are kept for the next frames
+        assert!(with_text(&c, |t| t.bato.as_ref().unwrap().fade.is_some()));
+
+        // a horizontal marquee is not faded
+        let c = bato_text(&format!(
+            "<pos>0.1 0.1</pos><size>0.2 0.1</size><text>{long}</text><color>FFFFFFFF</color>\
+             <autoScroll>horizontal</autoScroll>"
+        ));
+        c.borrow_mut().on_show();
+        c.borrow_mut().render(&Transform::IDENTITY);
+        let frame = rec.frame();
+        assert!(
+            frame
+                .iter()
+                .filter(|cmd| cmd.texture.is_some())
+                .flat_map(|cmd| cmd.verts.iter())
+                .all(|v| v.col == 0xFFFFFFFF)
         );
     }
 }
