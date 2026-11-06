@@ -236,7 +236,9 @@ mod tests {
             let mismatch = converted.iter().zip(&expected).position(|(a, b)| a != b);
             if let Some(m) = mismatch {
                 let w = |b: &[u8]| -> Vec<i16> {
-                    b.chunks_exact(2)
+                    b.as_chunks::<2>()
+                        .0
+                        .iter()
                         .map(|c| i16::from_le_bytes([c[0], c[1]]))
                         .collect()
                 };
@@ -248,8 +250,10 @@ mod tests {
                     w(&expected[lo..hi])
                 );
                 let diffs = converted
-                    .chunks_exact(2)
-                    .zip(expected.chunks_exact(2))
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .zip(expected.as_chunks::<2>().0)
                     .filter(|(a, b)| a != b)
                     .count();
                 let maxd = w(&converted)

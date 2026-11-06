@@ -141,7 +141,7 @@ pub fn shrink_to_fit(image: Rgba, max_w: usize, max_h: usize) -> Rgba {
             let mut sum = [0u32; 4];
             for sy in sy0..sy1 {
                 let row = &image.pixels[(sy * w + sx0) * 4..(sy * w + sx1) * 4];
-                for px in row.chunks_exact(4) {
+                for px in row.as_chunks::<4>().0 {
                     for c in 0..4 {
                         sum[c] += u32::from(px[c]);
                     }

@@ -369,18 +369,24 @@ impl PacketDecoder for WavDecoder {
         match (self.tag, self.bits) {
             (WAVE_FORMAT_PCM, 8) => out.extend(data.iter().map(|&b| ((b as i16) - 128) << 8)),
             (WAVE_FORMAT_PCM, 16) => out.extend(
-                data.chunks_exact(2)
+                data.as_chunks::<2>()
+                    .0
+                    .iter()
                     .map(|c| i16::from_le_bytes([c[0], c[1]])),
             ),
             (WAVE_FORMAT_PCM, 24) => out.extend(
-                data.chunks_exact(3)
+                data.as_chunks::<3>()
+                    .0
+                    .iter()
                     .map(|c| i16::from_le_bytes([c[1], c[2]])),
             ),
             (WAVE_FORMAT_PCM, _) => out.extend(
-                data.chunks_exact(4)
+                data.as_chunks::<4>()
+                    .0
+                    .iter()
                     .map(|c| i16::from_le_bytes([c[2], c[3]])),
             ),
-            (WAVE_FORMAT_IEEE_FLOAT, _) => out.extend(data.chunks_exact(4).map(|c| {
+            (WAVE_FORMAT_IEEE_FLOAT, _) => out.extend(data.as_chunks::<4>().0.iter().map(|c| {
                 let v = f32::from_le_bytes([c[0], c[1], c[2], c[3]]);
                 (v.clamp(-1.0, 1.0) * 32767.0) as i16
             })),
@@ -747,7 +753,7 @@ pub(crate) mod tests {
         let (mut frames, mut left, mut right) = (0, 0i16, 0i16);
         loop {
             let n = s.fill(&mut out);
-            for f in out[..n].chunks_exact(2) {
+            for f in out[..n].as_chunks::<2>().0 {
                 left = left.max(f[0].saturating_abs());
                 right = right.max(f[1].saturating_abs());
             }

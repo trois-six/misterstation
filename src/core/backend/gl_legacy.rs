@@ -1228,7 +1228,12 @@ mod tests {
             let screen = Rect::new(0, 0, SW, SH);
             effects::readback_to_screen(&backend.read_pixels(), window, &g, screen, &mut gl_frame);
             let mut expected = gl_frame.clone();
-            for (y, row) in expected.chunks_exact_mut(SW as usize).enumerate() {
+            for (y, row) in expected
+                .as_chunks_mut::<{ SW as usize }>()
+                .0
+                .iter_mut()
+                .enumerate()
+            {
                 apply_row(&effects, row, 0, y as i32);
             }
 

@@ -1343,7 +1343,9 @@ impl Painter {
                     .cast::<u8>();
                 let bytes = std::slice::from_raw_parts(ptr, size as usize);
                 let frame: Vec<u32> = bytes
-                    .chunks_exact(4)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
                     .map(|p| {
                         0xFF00_0000
                             | u32::from(p[rgb[0]]) << 16
@@ -1472,7 +1474,7 @@ pub(super) fn write_region(
                     // little-endian.
                     RgbaUpload::Bgra => d.copy_from_slice(super::words_as_bytes(row)),
                     RgbaUpload::Convert => {
-                        for (d, &t) in d.chunks_exact_mut(4).zip(row) {
+                        for (d, &t) in d.as_chunks_mut::<4>().0.iter_mut().zip(row) {
                             d.copy_from_slice(&[
                                 (t >> 16) as u8,
                                 (t >> 8) as u8,

@@ -84,7 +84,14 @@ fn cbz_pages_in_reading_order() {
 fn pages_shrink_to_the_screen() {
     let image = decode_to_fit(&png(40, 20, [0, 0, 255, 255]), 10, 10).unwrap();
     assert_eq!((image.width, image.height), (10, 5));
-    assert!(image.pixels.chunks_exact(4).all(|p| p == [0, 0, 255, 255]));
+    assert!(
+        image
+            .pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|p| *p == [0, 0, 255, 255])
+    );
     assert!(decode_to_fit(b"junk", 10, 10).is_none());
 
     // a box filter: the average of the pixels covered

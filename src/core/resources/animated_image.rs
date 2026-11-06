@@ -455,7 +455,12 @@ impl AnimatedImage {
             let y = rect.y + row;
             let start = ((h - 1 - y) * w + rect.x) * 4;
             let dst = &mut self.canvas[start..start + rect.w * 4];
-            for (d, s) in dst.chunks_exact_mut(4).zip(src.chunks_exact(bpp)) {
+            for (d, s) in dst
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(src.chunks_exact(bpp))
+            {
                 let px = match info.layout {
                     Layout::Gray => [s[0], s[0], s[0], 255],
                     Layout::GrayAlpha => [s[0], s[0], s[0], s[1]],

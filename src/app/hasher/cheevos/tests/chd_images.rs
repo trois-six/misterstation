@@ -105,7 +105,7 @@ fn write_cd_chd(
             frame[..size].copy_from_slice(sector);
             if track.kind == "AUDIO" {
                 // CHD audio samples are big-endian
-                for pair in frame[..2352].chunks_exact_mut(2) {
+                for pair in frame[..2352].as_chunks_mut::<2>().0 {
                     pair.swap(0, 1);
                 }
             }

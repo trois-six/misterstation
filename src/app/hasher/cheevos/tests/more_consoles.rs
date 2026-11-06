@@ -38,7 +38,7 @@ fn jaguar_cd(dir: &Path, code: &[u8], swapped: bool) -> String {
     put(&mut track, at + 4, &be32(code.len() as u32));
     put(&mut track, at + 8, code);
     if swapped {
-        for pair in track.chunks_exact_mut(2) {
+        for pair in track.as_chunks_mut::<2>().0 {
             pair.swap(0, 1);
         }
     }

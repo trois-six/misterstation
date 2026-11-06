@@ -715,7 +715,9 @@ fn utf8_push(out: &mut Vec<u8>, ch: u32) {
 /// `utf16_decoder::process` with `utf8_writer`.
 fn decode_utf16(data: &[u8], big_endian: bool, out: &mut Vec<u8>) {
     let units: Vec<u16> = data
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|c| {
             if big_endian {
                 u16::from_be_bytes([c[0], c[1]])
@@ -752,7 +754,7 @@ fn decode_utf16(data: &[u8], big_endian: bool, out: &mut Vec<u8>) {
 
 /// `utf32_decoder::process` with `utf8_writer`.
 fn decode_utf32(data: &[u8], big_endian: bool, out: &mut Vec<u8>) {
-    for c in data.chunks_exact(4) {
+    for c in data.as_chunks::<4>().0 {
         let ch = if big_endian {
             u32::from_be_bytes([c[0], c[1], c[2], c[3]])
         } else {

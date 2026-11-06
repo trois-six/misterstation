@@ -592,7 +592,7 @@ impl PictureEffects {
         let pixels = &mut rgba[..w * h * 4];
         if self.saturation != 1.0 {
             let s = (self.saturation.max(0.0) * 256.0) as i32;
-            for p in pixels.chunks_exact_mut(4) {
+            for p in pixels.as_chunks_mut::<4>().0 {
                 let c = saturate([i32::from(p[0]), i32::from(p[1]), i32::from(p[2])], s);
                 p[0] = c[0] as u8;
                 p[1] = c[1] as u8;
@@ -615,14 +615,14 @@ impl PictureEffects {
             let mut buf = [0u32; 64];
             for chunk in pixels.chunks_mut(64 * 4) {
                 let n = chunk.len() / 4;
-                for (d, p) in buf.iter_mut().zip(chunk.chunks_exact(4)) {
+                for (d, p) in buf.iter_mut().zip(chunk.as_chunks::<4>().0) {
                     *d = u32::from(p[3]) << 24
                         | u32::from(p[0]) << 16
                         | u32::from(p[1]) << 8
                         | u32::from(p[2]);
                 }
                 region.apply(&mut buf[..n], 0, 0);
-                for (s, p) in buf.iter().zip(chunk.chunks_exact_mut(4)) {
+                for (s, p) in buf.iter().zip(chunk.as_chunks_mut::<4>().0) {
                     p[0] = (s >> 16) as u8;
                     p[1] = (s >> 8) as u8;
                     p[2] = *s as u8;
@@ -632,7 +632,7 @@ impl PictureEffects {
                 // the shader multiplies the alpha by colorize's too
                 if colorize != 0 {
                     let a = (colorize & 0xFF) + 1;
-                    for p in pixels.chunks_exact_mut(4) {
+                    for p in pixels.as_chunks_mut::<4>().0 {
                         p[3] = ((u32::from(p[3]) * a) >> 8) as u8;
                     }
                 }
@@ -1634,7 +1634,12 @@ mod tests {
         fx.apply(&mut rgba, 8, 8);
         // gray: Batocera's weights
         let gray = sat_luma(200, 100, 50) as u8;
-        assert!(rgba.chunks_exact(4).all(|p| p == [gray, gray, gray, 255]));
+        assert!(
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
+                .all(|p| *p == [gray, gray, gray, 255])
+        );
 
         let fx = PictureEffects {
             saturation: 1.0,
@@ -1666,14 +1671,19 @@ mod tests {
             crop: Vec2::ZERO,
         };
         fx.apply(&mut rgba, 10, 7);
-        assert!(rgba.chunks_exact(4).all(|p| p == [55, 155, 205, 128]));
+        assert!(
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
+                .all(|p| *p == [55, 155, 205, 128])
+        );
         let fx = PictureEffects {
             tint: ImageTint::Grayscale { colorize: 0 },
             ..fx
         };
         fx.apply(&mut rgba, 10, 7);
         let g = luma([55, 155, 205]) as u8;
-        assert!(rgba.chunks_exact(4).all(|p| p == [g, g, g, 128]));
+        assert!(rgba.as_chunks::<4>().0.iter().all(|p| *p == [g, g, g, 128]));
 
         // `minSize`: a quarter cut on the left and right, the corners of
         // the middle half rounded

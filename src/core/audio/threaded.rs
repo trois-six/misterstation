@@ -164,7 +164,7 @@ impl Client {
                 // no. pause audio till a Sound::play() wakes us up
                 self.paused = true;
             }
-            for (s, b) in self.pcm.iter_mut().zip(self.mix.chunks_exact(2)) {
+            for (s, b) in self.pcm.iter_mut().zip(self.mix.as_chunks::<2>().0) {
                 *s = i16::from_le_bytes([b[0], b[1]]);
             }
             match self.resampler.as_mut() {
@@ -483,7 +483,7 @@ mod tests {
     static B_CALLS: AtomicUsize = AtomicUsize::new(0);
 
     fn fill(stream: &mut [u8], v: i16) {
-        for c in stream.chunks_exact_mut(2) {
+        for c in stream.as_chunks_mut::<2>().0 {
             c.copy_from_slice(&v.to_le_bytes());
         }
     }

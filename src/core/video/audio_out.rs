@@ -139,7 +139,7 @@ impl AudioRing {
         let n = if s.started { wanted.min(s.len) } else { 0 };
         let cap = s.buf.len();
         let mut read = s.read;
-        for chunk in out.chunks_exact_mut(2).take(n) {
+        for chunk in out.as_chunks_mut::<2>().0.iter_mut().take(n) {
             chunk.copy_from_slice(&s.buf[read].to_le_bytes());
             read += 1;
             if read == cap {
@@ -300,7 +300,9 @@ mod tests {
     use super::*;
 
     fn bytes_to_i16(b: &[u8]) -> Vec<i16> {
-        b.chunks_exact(2)
+        b.as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| i16::from_le_bytes([c[0], c[1]]))
             .collect()
     }

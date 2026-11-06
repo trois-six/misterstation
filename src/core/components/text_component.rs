@@ -1265,7 +1265,7 @@ fn fade_vertices(v: &[Vertex], fade: VerticalFade, out: &mut Vec<Vertex>) -> boo
     if v.len() % 6 != 0 {
         return false;
     }
-    for g in v.chunks_exact(6) {
+    for g in v.as_chunks::<6>().0 {
         if g[0] != g[1] || g[4] != g[5] {
             out.clear();
             return false;
@@ -2011,7 +2011,7 @@ mod tests {
                     .text_cache()
                     .unwrap()
                     .vertex_lists()
-                    .flat_map(|l| l.chunks_exact(6).map(|g| g[0].col))
+                    .flat_map(|l| l.as_chunks::<6>().0.iter().map(|g| g[0].col))
                     .collect();
                 cols.dedup();
                 cols
@@ -2100,7 +2100,9 @@ mod tests {
         fade_quad(glyph(0.0, 20.0, 0x102030FF), fade, &mut out);
         assert_eq!(out.len(), 18);
         let pieces: Vec<(f32, f32, u32, u32, f32, f32)> = out
-            .chunks_exact(6)
+            .as_chunks::<6>()
+            .0
+            .iter()
             .map(|g| {
                 // the glyph layout: first and last vertex repeated
                 assert!(g[0] == g[1] && g[4] == g[5]);

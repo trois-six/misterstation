@@ -124,7 +124,9 @@ fn decode_text_frame(data: &[u8]) -> String {
                 _ => (false, bytes),
             };
             let units: Vec<u16> = p
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|c| {
                     if little_endian {
                         u16::from_le_bytes([c[0], c[1]])

@@ -482,7 +482,7 @@ fn mip_exponent(x: f32) -> u32 {
 /// texel written is opaque (folded into the copy: one AND per texel).
 fn rgba_into(data: &[u8], out: &mut [u32]) -> bool {
     let mut alpha = 0xFF;
-    for (dst, s) in out.iter_mut().zip(data.chunks_exact(4)) {
+    for (dst, s) in out.iter_mut().zip(data.as_chunks::<4>().0) {
         alpha &= s[3];
         *dst =
             u32::from(s[3]) << 24 | u32::from(s[0]) << 16 | u32::from(s[1]) << 8 | u32::from(s[2]);

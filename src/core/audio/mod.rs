@@ -169,7 +169,12 @@ pub fn mix_audio_format_s16lsb(dst: &mut [u8], src: &[u8], volume: i32) {
     }
     let max_audioval = i16::MAX as i32;
     let min_audioval = i16::MIN as i32;
-    for (d, s) in dst.chunks_exact_mut(2).zip(src.chunks_exact(2)) {
+    for (d, s) in dst
+        .as_chunks_mut::<2>()
+        .0
+        .iter_mut()
+        .zip(src.as_chunks::<2>().0)
+    {
         let mut src1 = i16::from_le_bytes([s[0], s[1]]);
         // ADJUST_VOLUME: (s * v) / SDL_MIX_MAXVOLUME, stored back in a Sint16
         src1 = ((src1 as i32 * volume) / MIX_MAXVOLUME) as i16;
@@ -190,7 +195,7 @@ pub fn mix_samples_s16(dst: &mut [u8], src: &[i16], volume: i32) {
     if volume == 0 {
         return;
     }
-    for (d, &s) in dst.chunks_exact_mut(2).zip(src) {
+    for (d, &s) in dst.as_chunks_mut::<2>().0.iter_mut().zip(src) {
         // ADJUST_VOLUME: (s * v) / SDL_MIX_MAXVOLUME, stored back in a Sint16
         let src1 = ((s as i32 * volume) / MIX_MAXVOLUME) as i16;
         let src2 = i16::from_le_bytes([d[0], d[1]]);
@@ -334,7 +339,9 @@ mod tests {
     }
 
     fn to_i16(b: &[u8]) -> Vec<i16> {
-        b.chunks_exact(2)
+        b.as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| i16::from_le_bytes([c[0], c[1]]))
             .collect()
     }

@@ -1513,7 +1513,13 @@ impl TextCache {
                 }
                 continue;
             }
-            for (glyph, &extra) in list.verts.chunks_exact_mut(6).zip(&list.extra) {
+            for (glyph, &extra) in list
+                .verts
+                .as_chunks_mut::<6>()
+                .0
+                .iter_mut()
+                .zip(&list.extra)
+            {
                 let col = if extra { extra_color } else { color };
                 for vert in glyph {
                     vert.col = col;
@@ -2015,7 +2021,7 @@ mod tests {
         let f = font();
         let colors = |c: &TextCache| -> Vec<u32> {
             c.vertex_lists()
-                .flat_map(|l| l.chunks_exact(6).map(|g| g[0].col))
+                .flat_map(|l| l.as_chunks::<6>().0.iter().map(|g| g[0].col))
                 .collect()
         };
         // "ab (c) [d] e": the spaces have glyphs too

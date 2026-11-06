@@ -148,7 +148,7 @@ pub fn readback_to_screen(rgba: &[u8], vp: Rect, g: &Geometry) -> Vec<u32> {
     }
     for (r, row) in rgba.chunks_exact(vp.w as usize * 4).enumerate() {
         let wy = vp.y + vp.h - 1 - r as i32;
-        for (c, px) in row.chunks_exact(4).enumerate() {
+        for (c, px) in row.as_chunks::<4>().0.iter().enumerate() {
             let (sx, sy) = window_to_screen(vp.x + c as i32, wy, g);
             if (0..sw).contains(&sx) && (0..sh).contains(&sy) {
                 out[(sy * sw + sx) as usize] =

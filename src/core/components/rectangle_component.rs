@@ -337,7 +337,7 @@ mod tests {
     /// The pixels a strip covers, as a coverage map.
     fn coverage(strip: &[Vertex], w: usize, h: usize) -> Vec<u32> {
         let mut map = vec![0u32; w * h];
-        for q in strip.chunks_exact(6) {
+        for q in strip.as_chunks::<6>().0 {
             let (x0, y0) = (q[1].pos.x as usize, q[1].pos.y as usize);
             let (x1, y1) = (q[4].pos.x as usize, q[4].pos.y as usize);
             for y in y0..y1 {

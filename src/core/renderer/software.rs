@@ -358,7 +358,7 @@ fn draw_quads(
 ) {
     match cmd.kind {
         Primitive::Lines => {
-            for pair in v.chunks_exact(2) {
+            for pair in v.as_chunks::<2>().0 {
                 line(frame, stride, clip, cmd, &pair[0], &pair[1]);
             }
         }

@@ -43,7 +43,7 @@ pub fn readback_to_screen(rgba: &[u8], win: Rect, g: &Geometry, area: Rect, out:
     }
     for (r, row) in rgba.chunks_exact(win.w as usize * 4).enumerate() {
         let wy = win.y + win.h - 1 - r as i32;
-        for (c, px) in row.chunks_exact(4).enumerate() {
+        for (c, px) in row.as_chunks::<4>().0.iter().enumerate() {
             let (sx, sy) = window_to_screen(win.x + c as i32, wy, g);
             let (x, y) = (sx - area.x, sy - area.y);
             if (0..area.w).contains(&x) && (0..area.h).contains(&y) {

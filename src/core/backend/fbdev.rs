@@ -191,7 +191,7 @@ fn with_words<T: Copy + Default, const N: usize>(
     } else {
         let mut tmp = vec![T::default(); dst.len() / N];
         f(&mut tmp);
-        for (chunk, v) in dst.chunks_exact_mut(N).zip(tmp) {
+        for (chunk, v) in dst.as_chunks_mut::<N>().0.iter_mut().zip(tmp) {
             chunk.copy_from_slice(&to_bytes(v));
         }
     }
@@ -220,7 +220,7 @@ impl Converter {
                 }
             }),
             Converter::Pack24(s) => {
-                for (d, &p) in dst.chunks_exact_mut(3).zip(src) {
+                for (d, &p) in dst.as_chunks_mut::<3>().0.iter_mut().zip(src) {
                     d.copy_from_slice(&s.pack(p).to_le_bytes()[..3]);
                 }
             }

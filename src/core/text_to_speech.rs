@@ -1213,7 +1213,7 @@ mod tests {
             let cb = CALLBACK.lock().unwrap().expect("output open");
             let mut buf = vec![0x55u8; 64];
             let more = cb(&mut buf);
-            for f in buf.chunks_exact(4) {
+            for f in buf.as_chunks::<4>().0 {
                 assert_eq!(f[..2], f[2..], "both channels");
                 left.extend_from_slice(&f[..2]);
             }

@@ -173,7 +173,7 @@ fn wii_disc(md5: &mut md5::Context, src: &mut dyn Source) -> bool {
     }
 
     let mut partitions = Vec::new();
-    for group in info.chunks_exact(2) {
+    for group in info.as_chunks::<2>().0 {
         let mut at = u64::from(group[1]) << 2;
         for _ in 0..group[0] {
             partitions.push((read_be32(src, at), read_be32(src, at + 4)));

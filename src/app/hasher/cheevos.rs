@@ -450,14 +450,14 @@ fn hash_zeroes(md5: &mut md5::Context, mut count: u64) {
 
 /// `rc_hash_byteswap16`: swaps the bytes of each 16-bit word.
 fn byteswap16(chunk: &mut [u8]) {
-    for word in chunk.chunks_exact_mut(2) {
+    for word in chunk.as_chunks_mut::<2>().0 {
         word.swap(0, 1);
     }
 }
 
 /// `rc_hash_byteswap32`: reverses each 32-bit word.
 fn byteswap32(chunk: &mut [u8]) {
-    for word in chunk.chunks_exact_mut(4) {
+    for word in chunk.as_chunks_mut::<4>().0 {
         word.reverse();
     }
 }

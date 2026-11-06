@@ -386,7 +386,9 @@ impl AudioCvt {
                 && let Buf::Bytes(b) = &buf
             {
                 let f: Vec<f32> = b[..len_cvt / 4 * 4]
-                    .chunks_exact(4)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
                     .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
                     .collect();
                 buf = Buf::F32(f);
@@ -437,7 +439,7 @@ impl AudioCvt {
                 // converters and byteswaps, as SDL chains them.
                 (Filter::Byteswap, Buf::F32(f)) => {
                     let mut b: Vec<u8> = f.iter().flat_map(|v| v.to_le_bytes()).collect();
-                    for chunk in b.chunks_exact_mut(4) {
+                    for chunk in b.as_chunks_mut::<4>().0 {
                         chunk.reverse();
                     }
                     format ^= AUDIO_MASK_ENDIAN;
@@ -480,14 +482,18 @@ fn to_f32(fmt: AudioFormat, b: &[u8], len_cvt: usize) -> (Vec<f32>, usize) {
         ),
         AUDIO_S16 => (
             b[..len_cvt / 2 * 2]
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 * DIVBY32768)
                 .collect(),
             len_cvt * 2,
         ),
         AUDIO_U16 => (
             b[..len_cvt / 2 * 2]
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|c| (u16::from_le_bytes([c[0], c[1]]) as f32 * DIVBY32768) - 1.0)
                 .collect(),
             len_cvt * 2,
@@ -495,7 +501,9 @@ fn to_f32(fmt: AudioFormat, b: &[u8], len_cvt: usize) -> (Vec<f32>, usize) {
         // AUDIO_S32
         _ => (
             b[..len_cvt / 4 * 4]
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .map(|c| (i32::from_le_bytes([c[0], c[1], c[2], c[3]]) >> 8) as f32 * DIVBY8388607)
                 .collect(),
             len_cvt,
@@ -863,7 +871,9 @@ mod tests {
         v.iter().flat_map(|s| s.to_le_bytes()).collect()
     }
     fn to_i16(b: &[u8]) -> Vec<i16> {
-        b.chunks_exact(2)
+        b.as_chunks::<2>()
+            .0
+            .iter()
             .map(|c| i16::from_le_bytes([c[0], c[1]]))
             .collect()
     }

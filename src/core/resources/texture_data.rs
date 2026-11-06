@@ -716,11 +716,13 @@ pub(crate) mod reduce {
             // sw >= 2: texels 2x and 2x + 1 always exist (an odd last
             // column is dropped)
             for ((d, a), b) in dst
-                .chunks_exact_mut(4)
-                .zip(r0.chunks_exact(8))
-                .zip(r1.chunks_exact(8))
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(r0.as_chunks::<8>().0)
+                .zip(r1.as_chunks::<8>().0)
             {
-                let pair = |p: &[u8]| u64::from_le_bytes(p.try_into().unwrap_or([0; 8]));
+                let pair = |p: &[u8; 8]| u64::from_le_bytes(*p);
                 let (a, b) = (pair(a), pair(b));
                 let t = [a as u32, (a >> 32) as u32, b as u32, (b >> 32) as u32];
                 d.copy_from_slice(&box4(t));
@@ -1013,7 +1015,7 @@ fn unpremultiply_alpha(image: &mut [u8], w: usize, h: usize) {
     let stride = w * 4;
 
     // Unpremultiply
-    for px in image.chunks_exact_mut(4) {
+    for px in image.as_chunks_mut::<4>().0 {
         let a = u32::from(px[3]);
         if a != 0 {
             px[0] = (u32::from(px[0]) * 255 / a) as u8;
@@ -1369,7 +1371,9 @@ mod tests {
 
     /// RGBA bytes as the renderer's `0xAARRGGBB` texels.
     fn argb(rgba: &[u8]) -> Vec<u32> {
-        rgba.chunks_exact(4)
+        rgba.as_chunks::<4>()
+            .0
+            .iter()
             .map(|c| {
                 u32::from(c[3]) << 24
                     | u32::from(c[0]) << 16
@@ -1414,7 +1418,7 @@ mod tests {
         for alpha in [Some(255u8), Some(77), None] {
             let mut src = noise(16, 6, 7);
             if let Some(a) = alpha {
-                src.chunks_exact_mut(4).for_each(|t| t[3] = a);
+                src.as_chunks_mut::<4>().0.iter_mut().for_each(|t| t[3] = a);
             }
             let whole = renderer::Texture::new(TextureType::Rgba, true, false, 16, 6, Some(&src));
             let level = whole.mip_for(2.0).unwrap();

@@ -200,7 +200,7 @@ impl MainMap {
         let n = data.len().min(MAP_BYTES);
         bytes[..n].copy_from_slice(&data[..n]);
         let mut map = [0u32; NUMBUTTONS];
-        for (entry, chunk) in map.iter_mut().zip(bytes.chunks_exact(4)) {
+        for (entry, chunk) in map.iter_mut().zip(bytes.as_chunks::<4>().0) {
             *entry = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
         }
         Some(Self(map))
@@ -209,7 +209,7 @@ impl MainMap {
     /// The file content.
     pub fn to_bytes(&self) -> [u8; MAP_BYTES] {
         let mut bytes = [0u8; MAP_BYTES];
-        for (chunk, entry) in bytes.chunks_exact_mut(4).zip(self.0.iter()) {
+        for (chunk, entry) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(self.0.iter()) {
             chunk.copy_from_slice(&entry.to_le_bytes());
         }
         bytes
