@@ -32,11 +32,14 @@ use crate::core::backend::keycodes::SDLK_ESCAPE;
 use crate::core::components::component_grid::ComponentGrid;
 use crate::core::components::component_grid::grid_flags::{BORDER_TOP, UpdateType};
 use crate::core::components::menu_component::MenuFrameShader;
-use crate::core::components::menu_theme::{MenuTheme, menu_theme};
+use crate::core::components::menu_theme::{MenuTheme, apply_color_opacity, menu_theme};
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::components::text_edit_component::TextEditComponent;
-use crate::core::gui_component::{self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase};
+use crate::core::gui_component::{
+    self, ANIMATE_TO_DURATION, AnimateTo, ComponentId, ComponentRef, GuiComponent,
+    GuiComponentBase, animate_flags, step_animate_to,
+};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, button_back, button_ok};
 use crate::core::locale::{n_, tr};
@@ -708,6 +711,9 @@ pub struct GuiTextEditPopupKeyboard {
     state: Rc<State>,
     /// Batocera: the menu theme's `menuShader` under the frame.
     menu_shader: MenuFrameShader,
+    /// Batocera's opening animation (a single-line keyboard), while it
+    /// runs.
+    opening: Option<AnimateTo>,
 }
 
 impl GuiTextEditPopupKeyboard {
@@ -887,6 +893,7 @@ impl GuiTextEditPopupKeyboard {
             keys,
             state,
             menu_shader: MenuFrameShader::from_menu_theme(),
+            opening: None,
         };
 
         // If multiline, set all dimensions back to default, else draw size
@@ -905,12 +912,28 @@ impl GuiTextEditPopupKeyboard {
             popup.set_size(osk_width(), osk_height());
         }
         let size = popup.get_size();
-        popup.set_position(
+        let center = Vec2::new(
             (screen_width - size.x) / 2.0,
             (screen_height - size.y) / 2.0,
-            0.0,
         );
+        popup.set_position(center.x, center.y, 0.0);
+        if !multi_line {
+            // Batocera: a zoom and a fade (the keyboard is Batocera's: with
+            // every theme)
+            popup.opening = AnimateTo::start(
+                &mut popup,
+                center,
+                center,
+                animate_flags::OPACITY | animate_flags::SCALE,
+                ANIMATE_TO_DURATION,
+            );
+        }
         popup
+    }
+
+    /// Whether the opening animation runs.
+    pub fn is_opening(&self) -> bool {
+        self.opening.is_some()
     }
 
     /// `mText`.
@@ -1040,10 +1063,43 @@ impl GuiComponent for GuiTextEditPopupKeyboard {
         }
         let trans = *parent_trans * self.get_transform();
         if self.menu_shader.is_active() {
-            self.menu_shader
-                .render(&mut self.background.borrow_mut(), &trans);
+            let mut frame = self.background.borrow_mut();
+            match &self.opening {
+                // opening: computed at rest, drawn where the keyboard is
+                Some(opening) => {
+                    let to = opening.to();
+                    let mut rest = *parent_trans;
+                    rest.translate(Vec3::new(to.x, to.y, 0.0));
+                    let opacity = self.base.opacity;
+                    self.menu_shader
+                        .render_scaled(&mut frame, &rest, &trans, opacity);
+                }
+                None => self.menu_shader.render(&mut frame, &trans),
+            }
         }
         self.base.render_children(&trans);
+    }
+
+    fn update(&mut self, delta_time: i32) {
+        self.base.update_self(delta_time);
+        if self.opening.is_some() {
+            step_animate_to(self, |k| &mut k.opening);
+        }
+        self.base.update_children(delta_time);
+    }
+
+    /// `GuiComponent::setOpacity`; the frame fades with it (Batocera's
+    /// `NinePatchComponent::onOpacityChanged`). Only the opening animation
+    /// changes it.
+    fn set_opacity(&mut self, opacity: u8) {
+        self.base.opacity = opacity;
+        for c in &self.base.children {
+            c.borrow_mut().set_opacity(opacity);
+        }
+        let theme = menu_theme();
+        let mut frame = self.background.borrow_mut();
+        frame.set_edge_color(apply_color_opacity(theme.background_color, opacity));
+        frame.set_center_color(apply_color_opacity(theme.frame.center_color, opacity));
     }
 
     fn on_size_changed(&mut self) {

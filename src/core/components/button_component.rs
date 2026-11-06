@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use super::menu_theme::menu_theme;
+use super::menu_theme::{apply_color_opacity, menu_theme};
 use super::nine_patch_component::NinePatchComponent;
 use crate::core::gui_component::{GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
@@ -185,6 +185,8 @@ impl ButtonComponent {
             } else {
                 &t.path
             };
+            // Batocera's `getCurBackColor`: faded with the button
+            let color = apply_color_opacity(color, self.base.opacity);
             self.r#box.set_center_color(color);
             self.r#box.set_edge_color(color);
             self.r#box.set_image_path(path);
@@ -200,12 +202,18 @@ impl ButtonComponent {
         });
     }
 
-    /// `getCurTextColor`.
+    /// `getCurTextColor`; Batocera (a `batocera` menu theme): faded with
+    /// the button (ES's buttons ignore their opacity).
     fn get_cur_text_color(&self) -> u32 {
-        if !self.focused {
+        let color = if !self.focused {
             self.text_color_unfocused
         } else {
             self.text_color_focused
+        };
+        if self.themed.is_some() {
+            apply_color_opacity(color, self.base.opacity)
+        } else {
+            color
         }
     }
 
@@ -280,6 +288,21 @@ impl GuiComponent for ButtonComponent {
         }
 
         self.base.render_children(&trans);
+    }
+
+    /// `GuiComponent::setOpacity`; Batocera (a `batocera` menu theme): the
+    /// box fades too (`onOpacityChanged`). ES's buttons ignore it.
+    fn set_opacity(&mut self, opacity: u8) {
+        if self.base.opacity == opacity {
+            return;
+        }
+        self.base.opacity = opacity;
+        for c in &self.base.children {
+            c.borrow_mut().set_opacity(opacity);
+        }
+        if self.themed.is_some() {
+            self.update_image();
+        }
     }
 
     fn on_focus_gained(&mut self) {
@@ -391,7 +414,20 @@ mod tests {
         // the box is fitted with the corner size's padding
         assert_eq!(b.nine_patch().get_corner_size(), Vec2::new(8.0, 8.0));
         assert_eq!(b.nine_patch().get_size(), b.get_size());
+
+        // fading with an opening menu: the box and the text
+        b.set_opacity(0x80);
+        assert_eq!(b.nine_patch().get_center_color(), 0x2B5DAA80);
+        assert_eq!(b.get_cur_text_color(), 0xFAFAFA80);
+        b.set_opacity(255);
+        assert_eq!(b.nine_patch().get_center_color(), 0x2B5DAAFF);
+
+        // ES's buttons ignore their opacity
         set_menu_theme(None);
+        let mut b = ButtonComponent::new("ok", "", Some(Rc::new(|| {})));
+        b.set_opacity(0x80);
+        assert_eq!(b.nine_patch().get_center_color(), 0xFFFFFFFF);
+        assert_eq!(b.get_cur_text_color(), 0x777777FF);
     }
 
     #[test]

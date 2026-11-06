@@ -32,12 +32,15 @@ use super::component_list::{ComponentList, ComponentListRow};
 use super::component_tab::ComponentTab;
 use super::i_list::IListComponent;
 use super::image_component::ImageComponent;
-use super::menu_theme::{full_screen_menus, menu_theme};
+use super::menu_theme::{apply_color_opacity, full_screen_menus, menu_theme};
 use super::multi_line_menu_entry::MultiLineMenuEntry;
 use super::nine_patch_component::NinePatchComponent;
 use super::text_component::TextComponent;
 use super::web_image_component::WebImageComponent;
-use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
+use crate::core::gui_component::{
+    self, ANIMATE_TO_DURATION, AnimateTo, ComponentRef, GuiComponent, GuiComponentBase,
+    step_animate_to,
+};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig, InputType};
 use crate::core::locale;
@@ -315,6 +318,11 @@ pub struct MenuComponent {
     /// `mBackground.setPostProcessShader`): what is drawn under the frame,
     /// blurred once. Inactive without one (every RetroPie theme).
     menu_shader: MenuFrameShader,
+    /// Batocera's `animateTo` on the menu, while it runs.
+    opening: Option<AnimateTo>,
+    /// While a parent opens with an animation: the parent's transform at
+    /// rest (where the `menuShader` layer is computed).
+    parent_rest: Option<Transform>,
 }
 
 /// ES's frame image (the menu theme's default frame): opaque over the
@@ -544,6 +552,8 @@ impl MenuComponent {
             tabs,
             max_height: 0.0,
             menu_shader,
+            opening: None,
+            parent_rest: None,
         };
 
         menu.set_title(title, title_font);
@@ -1233,6 +1243,38 @@ impl MenuComponent {
     pub fn menu_shader(&self) -> Option<&MenuShaderLayer> {
         self.menu_shader.layer()
     }
+
+    /// Batocera's `mMenu.animateTo(from, to, flags)`: the menu opens with
+    /// a move from `from` to `to`, a zoom and a fade (per `flags`, see
+    /// [`AnimateTo`]); at once at `to` when animations are off.
+    pub fn animate_to(&mut self, from: Vec2, to: Vec2, flags: u32) {
+        self.opening = AnimateTo::start(self, from, to, flags, ANIMATE_TO_DURATION);
+    }
+
+    /// Whether the menu's opening animation runs.
+    pub fn is_opening(&self) -> bool {
+        self.opening.is_some()
+    }
+
+    /// Set by a parent opening with an animation (Batocera's main menu):
+    /// its transform at rest, `None` once it is at rest. The `menuShader`
+    /// layer is computed there once and drawn stretched meanwhile.
+    pub fn set_parent_rest_transform(&mut self, rest: Option<Transform>) {
+        self.parent_rest = rest;
+    }
+
+    /// The menu's transform at rest under `parent_trans` while it or its
+    /// parent opens with an animation.
+    fn rest_transform(&mut self, parent_trans: &Transform) -> Option<Transform> {
+        if let Some(opening) = &self.opening {
+            let to = opening.to();
+            let mut t = *parent_trans;
+            t.translate(Vec3::new(to.x, to.y, 0.0));
+            return Some(t);
+        }
+        let parent_rest = self.parent_rest?;
+        Some(parent_rest * self.get_transform())
+    }
 }
 
 impl GuiComponent for MenuComponent {
@@ -1284,10 +1326,50 @@ impl GuiComponent for MenuComponent {
         }
         let trans = *parent_trans * self.get_transform();
         if self.menu_shader.is_active() {
-            self.menu_shader
-                .render(&mut self.background.borrow_mut(), &trans);
+            match self.rest_transform(parent_trans) {
+                // opening: computed at rest, drawn where the menu is
+                Some(rest) => {
+                    let mut frame = self.background.borrow_mut();
+                    let opacity = frame.get_opacity();
+                    self.menu_shader
+                        .render_scaled(&mut frame, &rest, &trans, opacity);
+                }
+                None => self
+                    .menu_shader
+                    .render(&mut self.background.borrow_mut(), &trans),
+            }
         }
         self.base.render_children(&trans);
+    }
+
+    fn update(&mut self, delta_time: i32) {
+        self.base.update_self(delta_time);
+        if self.opening.is_some() {
+            step_animate_to(self, |m| &mut m.opening);
+        }
+        self.base.update_children(delta_time);
+    }
+
+    /// `GuiComponent::setOpacity`; the frame fades with it (Batocera's
+    /// `NinePatchComponent::onOpacityChanged`: its colors' alpha scaled).
+    /// Only Batocera's animations change a menu's opacity.
+    fn set_opacity(&mut self, opacity: u8) {
+        self.base.opacity = opacity;
+        for c in &self.base.children {
+            c.borrow_mut().set_opacity(opacity);
+        }
+        let theme = menu_theme();
+        let (edge, center) = (
+            apply_color_opacity(theme.background_color, opacity),
+            apply_color_opacity(theme.frame.center_color, opacity),
+        );
+        let mut frame = self.background.borrow_mut();
+        if frame.get_edge_color() != edge {
+            frame.set_edge_color(edge);
+        }
+        if frame.get_center_color() != center {
+            frame.set_center_color(center);
+        }
     }
 
     /// `input` (Batocera): LEFT/RIGHT switch tabs, unless the buttons have
@@ -1953,6 +2035,47 @@ mod tests {
         rest.translate(Vec3::new(0.0, 30.0, 0.0));
         let moved = draw(&mut shader, &rest, &rest);
         assert!(!Rc::ptr_eq(&layer, moved[1].texture.as_ref().unwrap()));
+        test_util::use_blur_menu_theme(false);
+    }
+
+    /// Batocera's `animateTo` on a menu: zoomed from nothing and faded in
+    /// (its frame too); its `menuShader` layer computed once, at rest, and
+    /// drawn stretched over the zooming frame.
+    #[test]
+    fn opening_menu_zooms_fades_and_blurs_its_place_once() {
+        use crate::core::gui_component::animate_flags::{OPACITY, SCALE};
+        let _lock = crate::core::test_lock::lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        test_util::screen();
+        test_util::use_blur_menu_theme(true);
+        let mut m = MenuComponent::new("settings");
+        m.add_with_label("volume", make_arrow(), false, true);
+        let to = Vec2::new(280.0, 100.0);
+        m.animate_to(to, to, OPACITY | SCALE);
+        assert!(m.is_opening());
+        assert_eq!((m.get_scale(), m.get_opacity()), (0.0, 0));
+        // the frame fades with the menu
+        assert_eq!(m.background().borrow().get_edge_color(), 0x24242400);
+
+        let frame_layer = |m: &mut MenuComponent| {
+            let cmds = test_util::draw_over_flat(&rec, m);
+            test_util::menu_shader_layers(&cmds)
+                .first()
+                .and_then(|c| c.texture.clone())
+        };
+        m.update(60);
+        let layer = frame_layer(&mut m).expect("the blurred area");
+        m.update(60);
+        assert!(Rc::ptr_eq(&layer, &frame_layer(&mut m).unwrap()));
+        let half = m.background().borrow().get_edge_color() & 0xFF;
+        assert!(half > 0 && half < 0xD0, "{half:x}");
+        m.update(400);
+        assert!(!m.is_opening());
+        assert_eq!((m.get_scale(), m.get_opacity()), (1.0, 255));
+        assert_eq!(m.get_position(), Vec3::new(280.0, 100.0, 0.0));
+        assert_eq!(m.background().borrow().get_edge_color(), 0x242424D0);
+        // at rest: the same layer (the place did not change)
+        assert!(Rc::ptr_eq(&layer, &frame_layer(&mut m).unwrap()));
         test_util::use_blur_menu_theme(false);
     }
 

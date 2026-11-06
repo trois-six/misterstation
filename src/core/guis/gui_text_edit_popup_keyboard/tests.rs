@@ -122,6 +122,27 @@ fn layouts_follow_the_language() {
 }
 
 #[test]
+fn a_single_line_keyboard_opens_with_a_zoom_and_a_fade() {
+    let (_lock, _cfg, log) = setup();
+    let mut popup = GuiTextEditPopupKeyboard::with_layout("t", "", callback(&log), false, &KB_US);
+    let rest = popup.get_position();
+    assert!(popup.is_opening());
+    assert_eq!((popup.get_scale(), popup.get_opacity()), (0.0, 0));
+    popup.update(100);
+    assert!(popup.get_scale() > 0.0 && popup.get_scale() < 1.0);
+    assert!(popup.get_opacity() > 0 && popup.get_opacity() < 255);
+    popup.update(300);
+    assert!(!popup.is_opening());
+    assert_eq!((popup.get_scale(), popup.get_opacity()), (1.0, 255));
+    assert_eq!(popup.get_position(), rest);
+
+    // a multi-line one appears at once, as in Batocera
+    let popup = GuiTextEditPopupKeyboard::with_layout("t", "", callback(&log), true, &KB_US);
+    assert!(!popup.is_opening());
+    assert_eq!(popup.get_scale(), 1.0);
+}
+
+#[test]
 fn keys_and_spans() {
     let (_lock, _cfg, log) = setup();
     let popup = GuiTextEditPopupKeyboard::with_layout("t", "", callback(&log), false, &KB_US);

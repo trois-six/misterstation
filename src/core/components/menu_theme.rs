@@ -413,6 +413,18 @@ pub fn full_screen_menus() -> bool {
     })
 }
 
+/// Whether the menus open with Batocera's animations (`animateTo`: the
+/// main menu, the game list and game options and the quick access
+/// menu): with a `batocera` menu theme. ES's menus appear at
+/// once, and RetroPie themes keep them that way (Batocera animates them
+/// with every theme). `animateTo` itself checks `TransitionStyle` and
+/// `PowerSaverMode` ([`animate_to_enabled`]).
+///
+/// [`animate_to_enabled`]: crate::core::gui_component::animate_to_enabled
+pub fn animate_menus() -> bool {
+    menu_theme().themed
+}
+
 /// `Utils::HtmlColor::applyColorOpacity`: scales the alpha of `color` by
 /// `opacity / 255`.
 pub fn apply_color_opacity(color: u32, opacity: u8) -> u32 {
