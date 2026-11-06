@@ -1298,14 +1298,44 @@ pub fn capture_frame(f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
     done
 }
 
+/// Rasterizes, over `area` (screen pixels, clipped to the screen), what the
+/// frame being recorded has drawn so far, on black (Batocera's post-process
+/// shaders read back the frame buffer at that point: a menu frame's
+/// `menuShader`). The display list is rasterized on the CPU from the
+/// textures' pixels, so every backend gets the same pixels without
+/// reading its frame back. `None` without a backend, while recording
+/// offscreen, or when `area` is off screen.
+pub fn rasterize_recorded(area: Rect) -> Option<Vec<u32>> {
+    with(|s| {
+        if s.backend.is_none() || s.offscreen {
+            return None;
+        }
+        let area = area.intersect(&Rect::new(0, 0, screen_width(), screen_height()));
+        if area.is_empty() {
+            return None;
+        }
+        Some(software::rasterize_area(&s.list, area))
+    })
+}
+
 /// Runs `f` and returns the commands it drew instead of adding them to the
 /// frame (to rasterize them offscreen, e.g. to bake a text glow). The
 /// matrix starts as the identity and nothing is clipped; the frame's state
 /// is restored afterwards.
 pub fn record_offscreen(f: impl FnOnce()) -> DisplayList {
+    let mut list = DisplayList::new();
+    record_offscreen_into(&mut list, f);
+    list
+}
+
+/// [`record_offscreen`] into `list` (emptied first), reusing its
+/// allocations: for commands recorded again at every frame.
+pub fn record_offscreen_into(list: &mut DisplayList, f: impl FnOnce()) {
+    list.clear();
+    let into = std::mem::take(list);
     let saved = with(|s| {
         let saved = (
-            std::mem::take(&mut s.list),
+            std::mem::replace(&mut s.list, into),
             s.matrix,
             s.texture.take(),
             std::mem::take(&mut s.clip_stack),
@@ -1318,7 +1348,7 @@ pub fn record_offscreen(f: impl FnOnce()) -> DisplayList {
         saved
     });
     f();
-    with(|s| {
+    *list = with(|s| {
         let cmds = std::mem::replace(&mut s.list, saved.0);
         s.matrix = saved.1;
         s.texture = saved.2;
@@ -1326,7 +1356,7 @@ pub fn record_offscreen(f: impl FnOnce()) -> DisplayList {
         s.scissor = saved.4;
         s.offscreen = saved.5;
         cmds
-    })
+    });
 }
 
 #[cfg(test)]

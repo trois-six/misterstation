@@ -247,6 +247,36 @@ pub fn rasterize(list: &DisplayList, width: i32, height: i32) -> Vec<u32> {
     buf
 }
 
+/// Rasterizes the commands of `list` over `area` (screen pixels) on a
+/// black background: `area.w * area.h` pixels (`0xFFRRGGBB`), the first
+/// one being the screen pixel (`area.x`, `area.y`). The pixels are those
+/// [`rasterize`] gives there: the commands are moved by a whole number of
+/// pixels, which rasterizes them identically.
+pub fn rasterize_area(list: &DisplayList, area: Rect) -> Vec<u32> {
+    let (w, h) = (area.w.max(0), area.h.max(0));
+    let mut buf = vec![0xFF00_0000; (w * h) as usize];
+    if w == 0 || h == 0 {
+        return buf;
+    }
+    let (dx, dy) = (area.x as f32, area.y as f32);
+    let mut cols = Columns::default();
+    let mut moved: Vec<Vertex> = Vec::new();
+    for (cmd, verts) in list.iter() {
+        let clip = cmd.clip.intersect(&area);
+        if clip.is_empty() || cmd.bounds.intersect(&clip).is_empty() {
+            continue;
+        }
+        moved.clear();
+        moved.extend(verts.iter().map(|v| Vertex {
+            pos: Vec2::new(v.pos.x - dx, v.pos.y - dy),
+            ..*v
+        }));
+        let local = Rect::new(clip.x - area.x, clip.y - area.y, clip.w, clip.h);
+        draw(&mut buf, w, local, cmd, &moved, &mut cols);
+    }
+    buf
+}
+
 /// Union of the bounds of every command that differs between two frames:
 /// the common prefix and suffix (commands equal as [`DrawCmd`]s: same
 /// state, same vertices) are unchanged.
@@ -2020,6 +2050,179 @@ mod tests {
             ("system view", DisplayList::from_cmds(&system)),
             ("game list", DisplayList::from_cmds(&list)),
         ]
+    }
+
+    #[test]
+    fn rasterize_area_is_the_full_rasterization_cropped() {
+        let (w, h) = (1280, 720);
+        // a rotated quad and lines on top of the scenes
+        let mut extra = DisplayList::new();
+        extra.push(&DrawCmd {
+            kind: Primitive::TriangleStrip,
+            verts: vec![
+                Vertex::new(Vec2::new(600.5, 300.0), Vec2::ZERO, 0xFF00_80C0),
+                Vertex::new(Vec2::new(500.0, 400.25), Vec2::ZERO, 0x00FF_00FF),
+                Vertex::new(Vec2::new(700.0, 400.0), Vec2::ZERO, 0x0000_FF80),
+                Vertex::new(Vec2::new(600.0, 500.75), Vec2::ZERO, 0xFFFF_FFFF),
+            ],
+            tex_version: 0,
+            texture: None,
+            src: Blend::SrcAlpha,
+            dst: Blend::OneMinusSrcAlpha,
+            clip: Rect::new(0, 0, w, h),
+            bounds: Rect::new(499, 299, 203, 203),
+        });
+        extra.push(&DrawCmd {
+            kind: Primitive::Lines,
+            verts: vec![
+                Vertex::new(Vec2::new(10.0, 10.0), Vec2::ZERO, 0xFFFF_00FF),
+                Vertex::new(Vec2::new(900.0, 650.0), Vec2::ZERO, 0xFFFF_00FF),
+            ],
+            tex_version: 0,
+            texture: None,
+            src: Blend::SrcAlpha,
+            dst: Blend::OneMinusSrcAlpha,
+            clip: Rect::new(0, 0, w, h),
+            bounds: Rect::new(9, 9, 893, 643),
+        });
+        let mut scenes = bench_scenes();
+        scenes.push(("extra", extra));
+        for (name, list) in scenes {
+            let full = rasterize(&list, w, h);
+            for area in [
+                Rect::new(0, 0, w, h),
+                Rect::new(37, 91, 801, 533),
+                Rect::new(1200, 650, 80, 70),
+            ] {
+                let part = rasterize_area(&list, area);
+                assert_eq!(part.len(), (area.w * area.h) as usize);
+                for y in 0..area.h {
+                    let row = ((area.y + y) * w + area.x) as usize;
+                    let got = &part[(y * area.w) as usize..((y + 1) * area.w) as usize];
+                    assert!(
+                        got == &full[row..row + area.w as usize],
+                        "{name} {area:?} row {y}"
+                    );
+                }
+            }
+        }
+        assert!(rasterize_area(&DisplayList::new(), Rect::new(0, 0, 0, 5)).is_empty());
+    }
+
+    #[test]
+    fn rasterize_recorded_sees_what_was_drawn_so_far() {
+        setup(8, 8);
+        fill(0.0, 0.0, 8.0, 8.0, 0x102030FF);
+        fill(2.0, 2.0, 2.0, 2.0, 0xFF0000FF);
+        let under = renderer::rasterize_recorded(Rect::new(1, 1, 4, 20)).expect("drawn");
+        // clipped to the screen: 4 x 7
+        assert_eq!(under.len(), 28);
+        assert_eq!(under[0] & 0x00FF_FFFF, 0x102030);
+        assert_eq!(under[4 + 1] & 0x00FF_FFFF, 0xFF0000);
+        // later commands are not in it, the frame goes on
+        fill(0.0, 0.0, 8.0, 8.0, 0x00FF00FF);
+        assert_eq!(
+            renderer::rasterize_recorded(Rect::new(0, 0, 1, 1)).expect("drawn")[0] & 0x00FF_FFFF,
+            0x00FF00
+        );
+        assert_eq!(renderer::rasterize_recorded(Rect::new(9, 9, 4, 4)), None);
+        // not offscreen
+        let offscreen = renderer::record_offscreen(|| {
+            assert_eq!(renderer::rasterize_recorded(Rect::new(0, 0, 1, 1)), None);
+        });
+        assert!(offscreen.is_empty());
+        renderer::swap_buffers();
+    }
+
+    #[test]
+    fn record_offscreen_into_reuses_the_list() {
+        setup(8, 8);
+        let mut list = DisplayList::new();
+        for _ in 0..2 {
+            renderer::record_offscreen_into(&mut list, || fill(1.0, 1.0, 2.0, 2.0, 0xFFFFFFFF));
+            assert_eq!(list.len(), 1);
+            assert_eq!(list.verts(&list.cmds()[0])[0].pos, Vec2::new(1.0, 1.0));
+        }
+        // nothing reached the frame
+        assert_eq!(
+            renderer::rasterize_recorded(Rect::new(1, 1, 1, 1)).unwrap()[0],
+            0xFF00_0000
+        );
+        renderer::swap_buffers();
+    }
+
+    /// Times the first draw of a `menuShader` layer (rasterization of what
+    /// is under a menu frame, blur, texture) over carbon's menu background
+    /// (the `fadeShader` frame and the fade overlay) at 1280x720 and
+    /// 640x360, and over the game list scene at 1280x720 (`cargo test
+    /// --release bench_menu_shader -- --ignored --nocapture`; under
+    /// callgrind with `--toggle-collect='*MenuShaderLayer*render*'` for
+    /// instruction counts).
+    #[test]
+    #[ignore]
+    fn bench_menu_shader() {
+        use super::super::effects::MenuShaderLayer;
+        let carbon = |w: i32, h: i32| {
+            let pixels: Vec<u32> = (0..w * h)
+                .map(|i| 0xFF00_0000 | (i as u32).wrapping_mul(2_654_435_761) >> 8)
+                .collect();
+            let frozen = Texture::from_argb(w as u32, h as u32, pixels, false, false);
+            let mut list = DisplayList::new();
+            list.push(&quad(
+                Some(&frozen),
+                [0.0, 0.0, w as f32, h as f32],
+                [0.0, 0.0, 1.0, 1.0],
+                0xFFFF_FFFF,
+                w,
+                h,
+            ));
+            list.push(&quad(
+                None,
+                [0.0, 0.0, w as f32, h as f32],
+                [0.0; 4],
+                0x0000_00AA,
+                w,
+                h,
+            ));
+            list
+        };
+        let game_list = bench_scenes().pop().expect("game list").1;
+        for (name, w, h, list) in [
+            ("carbon fadeShader 1280x720", 1280, 720, carbon(1280, 720)),
+            ("carbon fadeShader 640x360", 640, 360, carbon(640, 360)),
+            ("game list 1280x720", 1280, 720, game_list),
+        ] {
+            setup(w, h);
+            for (cmd, verts) in list.iter() {
+                renderer::push_clip_rect(
+                    Vec2i::new(cmd.clip.x, cmd.clip.y),
+                    Vec2i::new(cmd.clip.w, cmd.clip.h),
+                );
+                renderer::bind_texture(cmd.texture.as_ref());
+                renderer::draw_triangle_strips_ex(verts, cmd.src, cmd.dst);
+                renderer::pop_clip_rect();
+            }
+            // ES's menu: the screen's height wide, 3/4 of it high, centered
+            let size = Vec2::new(h as f32, h as f32 * 0.75);
+            let pos = Vec2::new((w as f32 - size.x) / 2.0, (h as f32 - size.y) / 2.0);
+            for (shader, params) in [
+                ("/carbon/subsets/gaussianblur.glsl", vec![]),
+                (
+                    ":/shaders/blur.glsl",
+                    vec![("blur".to_owned(), "4".to_owned())],
+                ),
+            ] {
+                let mut layer = MenuShaderLayer::from_shader(shader, &params).unwrap();
+                let start = std::time::Instant::now();
+                layer.render(pos, size, Vec2::new(16.0, 16.0), 255);
+                println!(
+                    "{name}, {shader}: {:.2} ms, {} KB",
+                    start.elapsed().as_secs_f64() * 1000.0,
+                    layer.mem_usage() / 1024
+                );
+            }
+            renderer::swap_buffers();
+        }
     }
 
     /// Times the general pixel loop and the specialized spans on

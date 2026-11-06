@@ -739,6 +739,11 @@ fn box_pass(
 /// radius `radius / factor` in each direction (about a gaussian), then
 /// upsampled bilinearly to the full size. Returns `w * h` pixels.
 pub fn blur_frame(frame: &[u32], w: usize, h: usize, radius: f32, factor: usize) -> Vec<u32> {
+    blur_frame_xy(frame, w, h, Vec2::new(radius, radius), factor)
+}
+
+/// [`blur_frame`] with a horizontal and a vertical radius.
+pub fn blur_frame_xy(frame: &[u32], w: usize, h: usize, radius: Vec2, factor: usize) -> Vec<u32> {
     let factor = factor.max(1);
     let (bw, bh) = ((w / factor).max(1), (h / factor).max(1));
     // downsample (box average)
@@ -759,11 +764,12 @@ pub fn blur_frame(frame: &[u32], w: usize, h: usize, radius: f32, factor: usize)
             a[by * bw + bx] = acc.map(|c| (c / n.max(1)) as u16);
         }
     }
-    let r = ((radius / factor as f32).round() as usize).max(1);
+    let r = |radius: f32| ((radius / factor as f32).round() as usize).max(1);
+    let (rx, ry) = (r(radius.x), r(radius.y));
     let mut b = vec![[0u16; 3]; bw * bh];
     for _ in 0..3 {
-        box_pass(&a, &mut b, bw, bh, r, true);
-        box_pass(&b, &mut a, bw, bh, r, false);
+        box_pass(&a, &mut b, bw, bh, rx, true);
+        box_pass(&b, &mut a, bw, bh, ry, false);
     }
     // bilinear upsample (texel centers)
     let mut out = Vec::with_capacity(w * h);
@@ -798,14 +804,39 @@ pub enum FrozenScreenEffect {
     /// `blur.glsl` / `kawase_blur_*`: radius in pixels of a 720-line
     /// screen.
     Blur { radius: f32 },
+    /// A theme's `gaussianblur.glsl` (Batocera's carbon): 16 directions x 4
+    /// rings of taps out to `size` pixels of a screen-sized texture (the
+    /// radius is `size / resolution` in texture coordinates, so a smaller
+    /// area gets a proportionally smaller radius), summed with the center
+    /// and divided by 49 instead of 65: the result is brightened by `gain`
+    /// (`65 / 49`).
+    Disc { size: f32, gain: f32 },
     /// A pointwise effect.
     Pointwise(ScreenEffect),
 }
 
+/// The standard deviation of carbon's `gaussianblur.glsl` disc over its
+/// radius: the center and 16 taps on each ring at 1/4, 1/2, 3/4 and 1 of
+/// the radius, equally weighted (`sqrt(8 * 1.875 / 65)`). Three box passes
+/// of radius `r` have a deviation of about `r`.
+const DISC_SIGMA: f32 = 0.4804;
+
+/// The theme shader file of [`FrozenScreenEffect::Disc`], by file name
+/// (carbon ships it next to its XML files).
+const GAUSSIAN_BLUR_FILE: &str = "gaussianblur.glsl";
+
 impl FrozenScreenEffect {
-    /// The software rendering of a `fadeShader`; `None` when it is not
-    /// rendered (the GUI below is then drawn as usual).
+    /// The software rendering of a `fadeShader` or a `menuShader`; `None`
+    /// when it is not rendered (drawn without it).
     pub fn from_shader(path: &str, params: &[(String, String)]) -> Option<Self> {
+        if path.rsplit(['/', '\\']).next() == Some(GAUSSIAN_BLUR_FILE) {
+            // a theme's own GLSL file, recognized by its name (carbon's
+            // menu blur)
+            return Some(Self::Disc {
+                size: 32.0,
+                gain: 65.0 / 49.0,
+            });
+        }
         let name = if path.ends_with(".glslp") {
             path.rsplit(['/', '\\'])
                 .next()
@@ -830,22 +861,48 @@ impl FrozenScreenEffect {
 
     /// Processes a captured frame (`w` x `h`, `0xFFRRGGBB`).
     pub fn process(&self, frame: &[u32], w: usize, h: usize) -> Vec<u32> {
+        self.process_area(frame, Rect::new(0, 0, w as i32, h as i32), (w, h))
+    }
+
+    /// Processes the pixels of `area` of a `screen`-sized frame (`frame`
+    /// holds `area.w * area.h` pixels): the whole frame for a
+    /// `fadeShader`, the area under a menu frame for a `menuShader`. The
+    /// radii follow the screen's height (`blur`, kawase) or, for the disc,
+    /// the area's share of the screen (the shader's `resolution` is the
+    /// screen's).
+    pub fn process_area(&self, frame: &[u32], area: Rect, screen: (usize, usize)) -> Vec<u32> {
+        let (w, h) = (area.w.max(0) as usize, area.h.max(0) as usize);
+        // 1/4 of the pixels at 360 lines, 1/16 at 720
+        let factor = if screen.1 > 400 { 4 } else { 2 };
         match *self {
             Self::Blur { radius } => {
-                let scale = h as f32 / 720.0;
-                // 1/4 of the pixels at 360 lines, 1/16 at 720
-                let factor = if h > 400 { 4 } else { 2 };
+                let scale = screen.1 as f32 / 720.0;
                 blur_frame(frame, w, h, radius * scale, factor)
+            }
+            Self::Disc { size, gain } => {
+                let radius = Vec2::new(
+                    DISC_SIGMA * size * w as f32 / screen.0.max(1) as f32,
+                    DISC_SIGMA * size * h as f32 / screen.1.max(1) as f32,
+                );
+                let mut out = blur_frame_xy(frame, w, h, radius, factor);
+                let g = (gain * 256.0 + 0.5) as u32;
+                if g != 256 {
+                    for p in &mut out {
+                        let c = |shift: u32| ((((*p >> shift) & 0xFF) * g) >> 8).min(255) << shift;
+                        *p = 0xFF00_0000 | c(16) | c(8) | c(0);
+                    }
+                }
+                out
             }
             Self::Pointwise(effect) => {
                 let mut out = frame[..w * h].to_vec();
                 let region = ScreenEffectRegion {
-                    rect: Rect::new(0, 0, w as i32, h as i32),
+                    rect: area,
                     effect,
-                    screen_height: h as i32,
+                    screen_height: screen.1 as i32,
                 };
-                for (y, row) in out.chunks_exact_mut(w).enumerate() {
-                    region.apply(row, 0, y as i32);
+                for (y, row) in out.chunks_exact_mut(w.max(1)).enumerate() {
+                    region.apply(row, area.x, area.y + y as i32);
                 }
                 out
             }
@@ -932,6 +989,144 @@ impl std::fmt::Debug for MenuBackgroundShader {
     }
 }
 
+// Menu frames ------------------------------------------------------------
+
+/// Batocera's margin around a frame's inside for its post-process shader
+/// (`NinePatchComponent::render`): the blur near the edges sees what is
+/// around the frame.
+const MENU_SHADER_MARGIN: i32 = 50;
+
+/// Batocera's `NinePatchComponent` post-process shader: the `menuShader` of
+/// the `menu` view's `menubg`, set on menu frames. Batocera reads back from
+/// the frame buffer what was drawn under the frame when the frame is first
+/// drawn (only the bottom GUI or the `fadeShader` background, and the fade
+/// overlay: the window draws the bottom and top GUIs only), runs the shader
+/// over the frame's inside plus a 50-pixel margin, keeps the result and
+/// draws it under the frame, clipped to the frame's inside (the frame's
+/// rectangle less half the corner size on each side).
+///
+/// Here the commands recorded so far in the frame being drawn are
+/// rasterized over that area ([`super::rasterize_recorded`]: the same
+/// pixels on every backend, without reading anything back), processed once
+/// ([`FrozenScreenEffect::process_area`]: a reduced-resolution blur), and
+/// the part under the frame's inside is kept as a texture until the frame
+/// moves or changes size: drawing it is a plain opaque image draw.
+pub struct MenuShaderLayer {
+    effect: FrozenScreenEffect,
+    texture: Option<TextureRef>,
+    /// The frame's inside the texture was computed for.
+    inner: Rect,
+    /// The part of it on screen: where the texture is drawn.
+    shown: Rect,
+}
+
+impl MenuShaderLayer {
+    /// The layer of a `menuShader`; `None` when the software renderer does
+    /// not render the shader (the frame is then drawn without it, as with
+    /// a RetroPie theme).
+    pub fn from_shader(path: &str, params: &[(String, String)]) -> Option<Self> {
+        FrozenScreenEffect::from_shader(path, params).map(|effect| Self {
+            effect,
+            texture: None,
+            inner: Rect::default(),
+            shown: Rect::default(),
+        })
+    }
+
+    /// Draws the processed area under a frame whose screen rectangle is
+    /// `pos`, `size` (corner size `corner`), computing it at the first draw
+    /// and again only when the frame's inside moves or changes size.
+    /// `opacity` modulates it (Batocera's `0xFFFFFF00 | getOpacity()`).
+    pub fn render(&mut self, pos: Vec2, size: Vec2, corner: Vec2, opacity: u8) {
+        // Batocera's integer conversions of the frame's inside
+        let inner = Rect::new(
+            (pos.x + corner.x / 2.0) as i32,
+            (pos.y + corner.y / 2.0) as i32,
+            (size.x - corner.x) as i32,
+            (size.y - corner.y) as i32,
+        );
+        let (sw, sh) = (super::screen_width(), super::screen_height());
+        let screen = Rect::new(0, 0, sw, sh);
+        if self.texture.is_none() || inner != self.inner {
+            self.reset();
+            self.inner = inner;
+            self.shown = inner.intersect(&screen);
+            if self.shown.is_empty() {
+                return;
+            }
+            // Batocera bug fixed: its margin area was clamped to the
+            // screen's left and top edges only (reading past the right and
+            // bottom ones near them); it is the screen's part of it here
+            let source = Rect::new(
+                inner.x - MENU_SHADER_MARGIN,
+                inner.y - MENU_SHADER_MARGIN,
+                inner.w + 2 * MENU_SHADER_MARGIN,
+                inner.h + 2 * MENU_SHADER_MARGIN,
+            )
+            .intersect(&screen);
+            let Some(under) = super::rasterize_recorded(source) else {
+                return;
+            };
+            let processed =
+                self.effect
+                    .process_area(&under, source, (sw.max(0) as usize, sh.max(0) as usize));
+            drop(under);
+            let shown = self.shown;
+            let mut crop = Vec::with_capacity(shown.w as usize * shown.h as usize);
+            for y in shown.y..shown.y + shown.h {
+                let start = ((y - source.y) * source.w + shown.x - source.x) as usize;
+                crop.extend_from_slice(&processed[start..start + shown.w as usize]);
+            }
+            self.texture = Some(super::Texture::from_argb(
+                shown.w as u32,
+                shown.h as u32,
+                crop,
+                false,
+                false,
+            ));
+        }
+        let Some(texture) = &self.texture else { return };
+        let s = self.shown;
+        let (x0, y0, x1, y1) = (
+            s.x as f32,
+            s.y as f32,
+            (s.x + s.w) as f32,
+            (s.y + s.h) as f32,
+        );
+        let color = 0xFFFFFF00 | u32::from(opacity);
+        super::set_matrix(&crate::core::math::Transform::IDENTITY);
+        super::bind_texture(Some(texture));
+        let v = [
+            super::Vertex::new(Vec2::new(x0, y0), Vec2::new(0.0, 0.0), color),
+            super::Vertex::new(Vec2::new(x0, y1), Vec2::new(0.0, 1.0), color),
+            super::Vertex::new(Vec2::new(x1, y0), Vec2::new(1.0, 0.0), color),
+            super::Vertex::new(Vec2::new(x1, y1), Vec2::new(1.0, 1.0), color),
+        ];
+        super::draw_triangle_strips(&v);
+        super::bind_texture(None);
+    }
+
+    /// Frees the processed area (computed again at the next draw).
+    pub fn reset(&mut self) {
+        self.texture = None;
+    }
+
+    /// Bytes held by the processed area.
+    pub fn mem_usage(&self) -> usize {
+        self.texture.as_ref().map_or(0, |t| t.mem_usage())
+    }
+}
+
+impl std::fmt::Debug for MenuShaderLayer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MenuShaderLayer")
+            .field("effect", &self.effect)
+            .field("inner", &self.inner)
+            .field("cached", &self.texture.is_some())
+            .finish()
+    }
+}
+
 /// Whether a texture is an alpha texture (helper for tests).
 pub fn is_alpha(t: &TextureRef) -> bool {
     t.kind() == TextureType::Alpha
@@ -939,6 +1134,9 @@ pub fn is_alpha(t: &TextureRef) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use std::rc::Rc;
+
+    use super::super::Pixels;
     use super::*;
 
     fn params(p: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -1140,6 +1338,122 @@ mod tests {
         assert_eq!(out[16 * w + w - 1] & 0xFF, 255);
         let mid = out[16 * w + w / 2] & 0xFF;
         assert!(mid > 40 && mid < 215, "{mid}");
+    }
+
+    #[test]
+    fn carbon_gaussian_blur_is_a_brightened_disc() {
+        let disc = FrozenScreenEffect::from_shader("/themes/carbon/subsets/gaussianblur.glsl", &[]);
+        assert_eq!(
+            disc,
+            Some(FrozenScreenEffect::Disc {
+                size: 32.0,
+                gain: 65.0 / 49.0
+            })
+        );
+        // a bundled shader of that name does not exist; other theme files
+        // are not rendered
+        assert_eq!(FrozenScreenEffect::from_shader("./blurcrt.glsl", &[]), None);
+        let disc = disc.unwrap();
+        // flat areas stay flat, brightened by 65 / 49 (clamped)
+        let (w, h) = (40, 30);
+        let flat = vec![0xFF60_6060u32; w * h];
+        let out = disc.process_area(&flat, Rect::new(0, 0, w as i32, h as i32), (80, 60));
+        assert!(out.iter().all(|&p| p == 0xFF7F_7F7F), "{:08X}", out[0]);
+        let white = vec![0xFFFF_FFFFu32; w * h];
+        let out = disc.process_area(&white, Rect::new(0, 0, w as i32, h as i32), (80, 60));
+        assert!(out.iter().all(|&p| p == 0xFFFF_FFFF));
+        // an edge is softened over about the disc's deviation: 32 pixels
+        // of a screen-sized texture, 16 for an area half the screen wide
+        let (w, h) = (160usize, 8usize);
+        let edge: Vec<u32> = (0..w * h)
+            .map(|i| {
+                if i % w < w / 2 {
+                    0xFF00_0000
+                } else {
+                    0xFFFF_FFFF
+                }
+            })
+            .collect();
+        let gray = |out: &[u32], x: usize| out[4 * w + x] & 0xFF;
+        let full = disc.process_area(&edge, Rect::new(0, 0, w as i32, h as i32), (w, 720));
+        let half = disc.process_area(&edge, Rect::new(0, 0, w as i32, h as i32), (2 * w, 720));
+        // 8 pixels left of the edge: lighter with the larger radius
+        assert!(gray(&full, w / 2 - 8) > gray(&half, w / 2 - 8));
+        assert_eq!(gray(&half, 4), 0);
+        assert_eq!(gray(&half, w - 4), 255);
+    }
+
+    /// A software renderer drawing into nothing.
+    struct NoSurface;
+
+    impl super::super::software::Surface for NoSurface {
+        fn present(&mut self, _: &[u32], _: i32, _: i32, _: Rect) {}
+    }
+
+    fn software_renderer(w: i32, h: i32) {
+        super::super::init(
+            super::super::Geometry {
+                window_width: w,
+                window_height: h,
+                screen_width: w,
+                screen_height: h,
+                ..Default::default()
+            },
+            Box::new(super::super::software::SoftwareBackend::new(
+                w,
+                h,
+                Box::new(NoSurface),
+            )),
+        );
+    }
+
+    #[test]
+    fn menu_shader_layer_is_computed_once_per_frame_position() {
+        software_renderer(320, 240);
+        let mut layer =
+            MenuShaderLayer::from_shader(":/shaders/blur.glsl", &params(&[("blur", "4")]))
+                .expect("rendered");
+        assert!(MenuShaderLayer::from_shader(":/shaders/crt.glsl", &[]).is_none());
+        let frame = |layer: &mut MenuShaderLayer, x: f32| {
+            // under the frame: the left half of the screen white
+            super::super::draw_rect(0.0, 0.0, 160.0, 240.0, 0xFFFFFFFF, 0xFFFFFFFF);
+            layer.render(
+                Vec2::new(x, 40.0),
+                Vec2::new(116.0, 160.0),
+                Vec2::new(16.0, 16.0),
+                128,
+            );
+            super::super::swap_buffers();
+        };
+        frame(&mut layer, 100.0);
+        // the frame's inside: less half the corner size on each side
+        assert_eq!(layer.inner, Rect::new(108, 48, 100, 144));
+        assert_eq!(layer.shown, layer.inner);
+        let texture = layer.texture.clone().expect("computed");
+        assert_eq!((texture.width(), texture.height()), (100, 144));
+        assert_eq!(layer.mem_usage(), 100 * 144 * 4);
+        {
+            let px = texture.pixels();
+            let Pixels::Rgba(px) = &*px else {
+                panic!("rgba")
+            };
+            // white well inside the white half, black well outside, the
+            // edge at x = 160 (52 in the texture) softened
+            assert_eq!(px[50 * 100] & 0xFF, 255);
+            assert_eq!(px[50 * 100 + 99] & 0xFF, 0);
+            let edge = px[50 * 100 + 52] & 0xFF;
+            assert!(edge > 20 && edge < 235, "{edge}");
+        }
+        // drawn again: the same texture
+        frame(&mut layer, 100.0);
+        assert!(Rc::ptr_eq(&texture, layer.texture.as_ref().unwrap()));
+        // moved: computed again, clipped to the screen
+        frame(&mut layer, 260.0);
+        assert!(!Rc::ptr_eq(&texture, layer.texture.as_ref().unwrap()));
+        assert_eq!(layer.shown, Rect::new(268, 48, 52, 144));
+        layer.reset();
+        assert_eq!(layer.mem_usage(), 0);
+        super::super::deinit();
     }
 
     #[test]
