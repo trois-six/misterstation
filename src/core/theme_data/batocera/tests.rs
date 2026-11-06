@@ -1500,6 +1500,41 @@ fn batocera_carbon_sharing() {
         eprintln!("{s}: {same} of {total} elements share their properties with snes");
         assert!(same * 2 > total, "{s}: {same} of {total}");
     }
+    // the storyboards and bindings of the pass, and the distinct ones
+    type Ptrs = (Vec<*const Storyboard>, Vec<*const Binding>);
+    fn walk(e: &ThemeElement, ptrs: &mut Ptrs) {
+        ptrs.0
+            .extend(e.storyboards().iter().map(std::sync::Arc::as_ptr));
+        ptrs.1
+            .extend(e.bindings().map(|(_, b)| std::sync::Arc::as_ptr(b)));
+        for (_, child) in e.children() {
+            walk(child, ptrs);
+        }
+    }
+    let distinct = |themes: &[ThemeData]| {
+        let mut ptrs: Ptrs = (Vec::new(), Vec::new());
+        for t in themes {
+            for (_, v) in &t.views {
+                for (_, e) in &v.elements {
+                    walk(e, &mut ptrs);
+                }
+            }
+        }
+        let (mut storyboards, mut bindings) = ptrs;
+        let all = (storyboards.len(), bindings.len());
+        storyboards.sort_unstable();
+        storyboards.dedup();
+        bindings.sort_unstable();
+        bindings.dedup();
+        (all, storyboards.len(), bindings.len())
+    };
+    let ((sb_all, b_all), sb_alone, b_alone) = distinct(&alone);
+    let (_, sb_shared, b_shared) = distinct(&shared);
+    eprintln!(
+        "{sb_all} storyboards, {b_all} bindings: {sb_alone} and {b_alone} distinct alone, \
+         {sb_shared} and {b_shared} in a pass"
+    );
+    assert!(sb_shared < sb_alone && b_shared < b_alone);
 }
 
 #[test]
