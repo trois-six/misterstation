@@ -445,7 +445,8 @@ impl GuiComponent for GuiFileBrowser {
             return true;
         }
 
-        if input.value != 0 && config.is_mapped_to("b", input) {
+        if input.value != 0 && config.is_mapped_to(crate::core::input_config::button_back(), input)
+        {
             window::remove_gui(self.id());
             return true;
         }
@@ -497,7 +498,10 @@ impl GuiComponent for GuiFileBrowser {
             prompts.push(("x".to_owned(), "reset".to_owned()));
         }
 
-        prompts.push(("b".to_owned(), "close".to_owned()));
+        prompts.push((
+            crate::core::input_config::button_back().to_owned(),
+            "close".to_owned(),
+        ));
         prompts.push(("y".to_owned(), "parent folder".to_owned()));
         prompts.push(("select".to_owned(), "screenshots folder".to_owned()));
         prompts.push(("start".to_owned(), "select".to_owned()));

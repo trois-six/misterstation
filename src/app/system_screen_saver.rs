@@ -968,7 +968,8 @@ impl ScreenSaver for SystemScreenSaver {
             let is_previous_input = config.is_mapped_like("left", input);
             let is_favorite_input = config.is_mapped_like("y", input);
             let is_start_input = config.is_mapped_to("start", input);
-            let is_select_game_input = config.is_mapped_to("a", input);
+            let is_select_game_input =
+                config.is_mapped_to(crate::core::input_config::button_ok(), input);
             let use_gamelistmedia = screensaver_type == "random video"
                 || !settings::get_bool("SlideshowScreenSaverCustomMediaSource");
 

@@ -1131,7 +1131,10 @@ impl GuiComponent for ImageComponent {
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        vec![("a".to_owned(), "select".to_owned())]
+        vec![(
+            crate::core::input_config::button_ok().to_owned(),
+            "select".to_owned(),
+        )]
     }
 }
 
@@ -1997,6 +2000,7 @@ mod tests {
 
     #[test]
     fn rotation_size_and_help() {
+        let _lock = crate::core::test_lock::lock();
         let mut img = image();
         img.set_resize(0.0, 10.0);
         assert_eq!(img.get_rotation_size(), Vec2::new(20.0, 10.0));

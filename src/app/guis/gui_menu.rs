@@ -2256,7 +2256,8 @@ impl GuiComponent for GuiMenu {
             }
         }
 
-        if (config.is_mapped_to("b", input) || config.is_mapped_to("start", input))
+        if (config.is_mapped_to(crate::core::input_config::button_back(), input)
+            || config.is_mapped_to("start", input))
             && input.value != 0
         {
             // delete this
@@ -2274,7 +2275,10 @@ impl GuiComponent for GuiMenu {
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         vec![
             ("up/down".to_owned(), "choose".to_owned()),
-            ("a".to_owned(), "select".to_owned()),
+            (
+                crate::core::input_config::button_ok().to_owned(),
+                "select".to_owned(),
+            ),
             ("start".to_owned(), "close".to_owned()),
         ]
     }

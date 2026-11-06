@@ -501,7 +501,8 @@ impl GuiComponent for GuiGamelistFilter {
             }
         }
 
-        if config.is_mapped_to("b", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_back(), input) && input.value != 0
+        {
             self.state.apply_filters();
         }
 
@@ -510,7 +511,10 @@ impl GuiComponent for GuiGamelistFilter {
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         let mut prompts = self.menu.borrow_mut().get_help_prompts();
-        prompts.push(("b".to_owned(), "back".to_owned()));
+        prompts.push((
+            crate::core::input_config::button_back().to_owned(),
+            "back".to_owned(),
+        ));
         prompts
     }
 }

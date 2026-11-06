@@ -231,7 +231,7 @@ impl GuiComponent for RatingComponent {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if config.is_mapped_to("a", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_ok(), input) && input.value != 0 {
             self.value += 1.0 / NUM_RATING_STARS as f32;
             if self.value > 1.0 {
                 self.value = 0.0;
@@ -278,7 +278,10 @@ impl GuiComponent for RatingComponent {
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        vec![("a".to_owned(), "add star".to_owned())]
+        vec![(
+            crate::core::input_config::button_ok().to_owned(),
+            "add star".to_owned(),
+        )]
     }
 }
 

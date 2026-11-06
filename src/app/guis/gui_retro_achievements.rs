@@ -651,8 +651,14 @@ impl GuiComponent for GuiRetroAchievements {
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         let mut prompts = vec![
-            ("b".to_owned(), "back".to_owned()),
-            ("a".to_owned(), "view details".to_owned()),
+            (
+                crate::core::input_config::button_back().to_owned(),
+                "back".to_owned(),
+            ),
+            (
+                crate::core::input_config::button_ok().to_owned(),
+                "view details".to_owned(),
+            ),
         ];
         if self.selected_game().is_some() {
             prompts.push(("x".to_owned(), "launch".to_owned()));

@@ -292,7 +292,7 @@ impl GuiComponent for DateTimeEditComponent {
             return false;
         }
 
-        if config.is_mapped_to("a", input) {
+        if config.is_mapped_to(crate::core::input_config::button_ok(), input) {
             if self.display_mode != DisplayMode::RelativeToNow {
                 //don't allow editing for relative times
                 self.editing = !self.editing;
@@ -313,7 +313,7 @@ impl GuiComponent for DateTimeEditComponent {
         }
 
         if self.editing {
-            if config.is_mapped_to("b", input) {
+            if config.is_mapped_to(crate::core::input_config::button_back(), input) {
                 self.editing = false;
                 self.time = self.time_before_edit.clone();
                 self.update_text_cache();

@@ -137,29 +137,32 @@ pub fn string_to_input_type(r#type: &str) -> InputType {
 /// "switch confirm & cancel buttons", I1).
 pub const INVERT_BUTTONS: &str = "InvertButtons";
 
-/// Batocera's `BUTTON_OK`: the input name of the confirm button, ES's
-/// `"a"` (east), or `"b"` (south) when [`INVERT_BUTTONS`] is on.
+/// Batocera's `BUTTON_OK`: the input name of the confirm button, which
+/// every screen checks and shows in its help prompts.
+///
+/// It follows the installation (owner's decision): ES's `"a"` (east) with
+/// RetroPie / ES files and on MiSTer; on a Batocera installation
+/// Batocera's (its non-`INVERTEDINPUTCONFIG` Linux build) `"b"` (south),
+/// the button Batocera's users and `es_input.cfg` confirm with. Either way
+/// [`INVERT_BUTTONS`] swaps the two (Batocera's `AssignActionButtons`).
 ///
 /// Batocera recomputes `BUTTON_OK` / `BUTTON_BACK` when the setting
-/// changes (`AssignActionButtons`); here the setting is read on each call
-/// (one map lookup), so callers ask only for an input that may concern
-/// them.
+/// changes; here the setting is read on each call (one map lookup and an
+/// atomic load), so callers ask only for an input that may concern them.
 pub fn button_ok() -> &'static str {
-    if super::settings::get_bool(INVERT_BUTTONS) {
-        "b"
-    } else {
-        "a"
-    }
+    if confirm_is_south() { "b" } else { "a" }
 }
 
-/// Batocera's `BUTTON_BACK`: the cancel button, `"b"` or, with
-/// [`INVERT_BUTTONS`], `"a"`.
+/// Batocera's `BUTTON_BACK`: the cancel button, the other one of `"a"` /
+/// `"b"` (see [`button_ok`]).
 pub fn button_back() -> &'static str {
-    if super::settings::get_bool(INVERT_BUTTONS) {
-        "a"
-    } else {
-        "b"
-    }
+    if confirm_is_south() { "a" } else { "b" }
+}
+
+/// Whether the confirm button is `"b"`: a Batocera installation, or
+/// [`INVERT_BUTTONS`] (not both).
+fn confirm_is_south() -> bool {
+    super::installation::is_batocera() != super::settings::get_bool(INVERT_BUTTONS)
 }
 
 /// Batocera's input names (`GuiInputConfig`'s list) that differ from
@@ -802,5 +805,18 @@ mod tests {
         assert_eq!((button_ok(), button_back()), ("b", "a"));
         crate::core::settings::set_bool(INVERT_BUTTONS, false);
         assert_eq!((button_ok(), button_back()), ("a", "b"));
+    }
+
+    #[test]
+    fn confirm_and_cancel_follow_the_installation() {
+        let _lock = crate::core::test_lock::lock();
+        // Batocera installation: confirm south ("b"), cancel east ("a")
+        crate::core::installation::set_batocera_for_test(true);
+        assert_eq!((button_ok(), button_back()), ("b", "a"));
+        // InvertButtons swaps them there too
+        crate::core::settings::set_bool(INVERT_BUTTONS, true);
+        assert_eq!((button_ok(), button_back()), ("a", "b"));
+        crate::core::installation::set_batocera_for_test(false);
+        assert_eq!((button_ok(), button_back()), ("b", "a"));
     }
 }

@@ -400,7 +400,7 @@ impl GuiComponent for GuiMsgBox {
         }
 
         if let Some(f) = self.accelerator_func.clone()
-            && config.is_mapped_to("b", input)
+            && config.is_mapped_to(crate::core::input_config::button_back(), input)
             && input.value != 0
         {
             f();

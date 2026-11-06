@@ -715,7 +715,9 @@ impl GuiGamelistOptions {
                     let handler_state = state.clone();
                     let handler_letters = list.clone();
                     row.input_handler = Some(Rc::new(move |config: &InputConfig, input: Input| {
-                        if config.is_mapped_to("a", input) && input.value != 0 {
+                        if config.is_mapped_to(crate::core::input_config::button_ok(), input)
+                            && input.value != 0
+                        {
                             handler_state.jump_to_letter(&handler_letters);
                             return true;
                         } else if handler_letters.borrow_mut().input(config, input) {
@@ -1151,7 +1153,8 @@ impl GuiComponent for GuiGamelistOptions {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if (config.is_mapped_to("b", input) || config.is_mapped_to("select", input))
+        if (config.is_mapped_to(crate::core::input_config::button_back(), input)
+            || config.is_mapped_to("select", input))
             && input.value != 0
         {
             // delete this
@@ -1170,7 +1173,10 @@ impl GuiComponent for GuiGamelistOptions {
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         let mut prompts = self.menu.borrow_mut().get_help_prompts();
-        prompts.push(("b".to_owned(), "close".to_owned()));
+        prompts.push((
+            crate::core::input_config::button_back().to_owned(),
+            "close".to_owned(),
+        ));
         prompts
     }
 }

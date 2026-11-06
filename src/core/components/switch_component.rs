@@ -94,7 +94,7 @@ impl GuiComponent for SwitchComponent {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if config.is_mapped_to("a", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_ok(), input) && input.value != 0 {
             self.state = !self.state;
             self.on_state_changed();
             return true;
@@ -133,7 +133,10 @@ impl GuiComponent for SwitchComponent {
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        vec![("a".to_owned(), "change".to_owned())]
+        vec![(
+            crate::core::input_config::button_ok().to_owned(),
+            "change".to_owned(),
+        )]
     }
 }
 
@@ -175,5 +178,14 @@ mod tests {
 
         s.set_size(40.0, 20.0);
         assert_eq!(s.image().get_size(), Vec2::new(40.0, 20.0));
+
+        // a Batocera installation confirms with "b" (south), and says so
+        crate::core::installation::set_batocera_for_test(true);
+        let state = s.get_state();
+        assert!(!s.input(&cfg, key(SDLK_a, 1)));
+        cfg.map_input("b", key(SDLK_b, 1));
+        assert!(s.input(&cfg, key(SDLK_b, 1)));
+        assert_ne!(s.get_state(), state);
+        assert_eq!(s.get_help_prompts(), vec![("b".into(), "change".into())]);
     }
 }

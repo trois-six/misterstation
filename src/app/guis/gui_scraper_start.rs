@@ -490,7 +490,8 @@ impl GuiComponent for GuiScraperStart {
             }
         }
 
-        if input.value != 0 && config.is_mapped_to("b", input) {
+        if input.value != 0 && config.is_mapped_to(crate::core::input_config::button_back(), input)
+        {
             self.state.save();
             // delete this
             window::remove_gui(self.id());
@@ -508,7 +509,10 @@ impl GuiComponent for GuiScraperStart {
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         let mut prompts = self.menu.borrow_mut().get_help_prompts();
-        prompts.push(("b".to_owned(), "back".to_owned()));
+        prompts.push((
+            crate::core::input_config::button_back().to_owned(),
+            "back".to_owned(),
+        ));
         prompts.push(("start".to_owned(), "close".to_owned()));
         prompts
     }

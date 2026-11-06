@@ -738,7 +738,7 @@ pub trait SimpleGameListView: IGameListView {
             return true;
         }
 
-        if config.is_mapped_to("a", input)
+        if config.is_mapped_to(crate::core::input_config::button_ok(), input)
             || config.is_mapped_to("x", input)
             || config.is_mapped_to("y", input)
             || config.is_mapped_to("select", input)
@@ -758,7 +758,7 @@ pub trait SimpleGameListView: IGameListView {
 
             let quick_system_select = settings::get_bool("QuickSystemSelect");
             let quick_jump_letter = settings::get_bool("QuickJumpLetter");
-            if config.is_mapped_to("b", input) {
+            if config.is_mapped_to(crate::core::input_config::button_back(), input) {
                 self.go_back();
                 return true;
             } else if (quick_system_select
@@ -837,15 +837,21 @@ pub trait SimpleGameListView: IGameListView {
         let invert_north_button = settings::get_bool("GameOptionsAtNorth");
         let kid = ui_mode_controller::is_ui_mode_kid();
 
-        prompts.push(p("b", "back"));
+        prompts.push(p(crate::core::input_config::button_back(), "back"));
 
         if hooks::game_options().is_none() {
             // without the game menu, A only launches
-            prompts.push(p("a", "launch"));
+            prompts.push(p(crate::core::input_config::button_ok(), "launch"));
         } else if invert_north_button {
-            prompts.push(p("a", "savestates (hold)"));
+            prompts.push(p(
+                crate::core::input_config::button_ok(),
+                "savestates (hold)",
+            ));
         } else {
-            prompts.push(p("a", "game options (hold)"));
+            prompts.push(p(
+                crate::core::input_config::button_ok(),
+                "game options (hold)",
+            ));
         }
 
         if !kid {

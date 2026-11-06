@@ -276,7 +276,8 @@ impl GuiComponent for GuiGameScraper {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if config.is_mapped_to("b", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_back(), input) && input.value != 0
+        {
             power_saver::resume();
             // delete this
             window::remove_gui(self.id());

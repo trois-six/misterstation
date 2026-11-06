@@ -1177,7 +1177,10 @@ impl GuiComponent for VideoComponent {
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        vec![("a".to_owned(), "select".to_owned())]
+        vec![(
+            crate::core::input_config::button_ok().to_owned(),
+            "select".to_owned(),
+        )]
     }
 
     fn update(&mut self, delta_time: i32) {

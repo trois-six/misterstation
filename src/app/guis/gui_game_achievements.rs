@@ -195,7 +195,10 @@ impl GuiComponent for GuiGameAchievements {
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        let mut prompts = vec![("b".to_owned(), "back".to_owned())];
+        let mut prompts = vec![(
+            crate::core::input_config::button_back().to_owned(),
+            "back".to_owned(),
+        )];
         if self.file.is_some() {
             prompts.push(("x".to_owned(), "launch".to_owned()));
         }

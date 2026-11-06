@@ -1080,8 +1080,9 @@ pub fn load_default_kb_config() {
     cfg.map_input("left", key(SDLK_LEFT));
     cfg.map_input("right", key(SDLK_RIGHT));
 
-    cfg.map_input("a", key(SDLK_RETURN));
-    cfg.map_input("b", key(SDLK_ESCAPE));
+    // Batocera: the confirm and cancel buttons (`BUTTON_OK`, `BUTTON_BACK`)
+    cfg.map_input(super::input_config::button_ok(), key(SDLK_RETURN));
+    cfg.map_input(super::input_config::button_back(), key(SDLK_ESCAPE));
     cfg.map_input("start", key(SDLK_F1));
     cfg.map_input("select", key(SDLK_F2));
 

@@ -928,7 +928,8 @@ impl GuiComponent for GuiSettings {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if config.is_mapped_to("b", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_back(), input) && input.value != 0
+        {
             self.close();
             return true;
         }
@@ -955,7 +956,10 @@ impl GuiComponent for GuiSettings {
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         let mut prompts = self.menu.borrow_mut().get_help_prompts();
 
-        prompts.push(("b".to_owned(), "back".to_owned()));
+        prompts.push((
+            crate::core::input_config::button_back().to_owned(),
+            "back".to_owned(),
+        ));
         prompts.push((self.close_button.clone(), "close".to_owned()));
 
         prompts

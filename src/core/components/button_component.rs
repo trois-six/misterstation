@@ -244,7 +244,7 @@ impl GuiComponent for ButtonComponent {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if config.is_mapped_to("a", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_ok(), input) && input.value != 0 {
             if self.enabled
                 && let Some(f) = self.pressed_func.clone()
             {
@@ -321,7 +321,7 @@ impl GuiComponent for ButtonComponent {
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         vec![(
-            "a".to_owned(),
+            crate::core::input_config::button_ok().to_owned(),
             if self.help_text.is_empty() {
                 self.text.clone()
             } else {

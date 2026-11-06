@@ -555,7 +555,8 @@ impl GuiComponent for TextEditComponent {
             return false;
         }
 
-        if (config.is_mapped_to("a", input) || (keyboard && input.id == SDLK_RETURN))
+        if (config.is_mapped_to(crate::core::input_config::button_ok(), input)
+            || (keyboard && input.id == SDLK_RETURN))
             && self.focused
             && !self.editing
         {
@@ -575,7 +576,8 @@ impl GuiComponent for TextEditComponent {
             }
 
             if (keyboard && input.id == SDLK_ESCAPE)
-                || (!keyboard && config.is_mapped_to("b", input))
+                || (!keyboard
+                    && config.is_mapped_to(crate::core::input_config::button_back(), input))
             {
                 self.stop_editing();
                 return true;
@@ -684,9 +686,15 @@ impl GuiComponent for TextEditComponent {
         let mut prompts = Vec::new();
         if self.editing {
             prompts.push(("up/down/left/right".to_owned(), "move cursor".to_owned()));
-            prompts.push(("b".to_owned(), "stop editing".to_owned()));
+            prompts.push((
+                crate::core::input_config::button_back().to_owned(),
+                "stop editing".to_owned(),
+            ));
         } else {
-            prompts.push(("a".to_owned(), "edit".to_owned()));
+            prompts.push((
+                crate::core::input_config::button_ok().to_owned(),
+                "edit".to_owned(),
+            ));
         }
         prompts
     }

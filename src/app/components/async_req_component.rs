@@ -78,7 +78,8 @@ impl GuiComponent for AsyncReqComponent {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if input.value != 0 && config.is_mapped_to("b", input) {
+        if input.value != 0 && config.is_mapped_to(crate::core::input_config::button_back(), input)
+        {
             if let Some(cancel) = &self.cancel_func {
                 cancel();
             }
@@ -117,7 +118,10 @@ impl GuiComponent for AsyncReqComponent {
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        vec![("b".to_owned(), "cancel".to_owned())]
+        vec![(
+            crate::core::input_config::button_back().to_owned(),
+            "cancel".to_owned(),
+        )]
     }
 }
 

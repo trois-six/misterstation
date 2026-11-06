@@ -1526,7 +1526,7 @@ impl GuiComponent for SystemView {
                 }
             }
 
-            if config.is_mapped_to("a", input) {
+            if config.is_mapped_to(crate::core::input_config::button_ok(), input) {
                 self.stop_scrolling(false);
                 let selected = self.get_selected().clone();
                 // the controller is dispatching this input to us
@@ -1542,7 +1542,9 @@ impl GuiComponent for SystemView {
                 return true;
             }
             // Batocera (N5): the navigation bar
-            if config.is_mapped_to("b", input) && self.show_navigation_bar() {
+            if config.is_mapped_to(crate::core::input_config::button_back(), input)
+                && self.show_navigation_bar()
+            {
                 return true;
             }
             // Batocera (M4): SELECT opens the QUICK ACCESS menu (LAUNCH
@@ -1638,7 +1640,10 @@ impl GuiComponent for SystemView {
         } else {
             prompts.push(("left/right".to_owned(), "choose".to_owned()));
         }
-        prompts.push(("a".to_owned(), "select".to_owned()));
+        prompts.push((
+            crate::core::input_config::button_ok().to_owned(),
+            "select".to_owned(),
+        ));
         prompts.push(("x".to_owned(), "random".to_owned()));
 
         // Batocera shows no prompt for its QUICK ACCESS menu; ES's place

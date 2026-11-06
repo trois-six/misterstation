@@ -1064,7 +1064,9 @@ impl GuiComponent for GuiMetaDataEd {
         }
 
         let is_start = config.is_mapped_to("start", input);
-        if input.value != 0 && (config.is_mapped_to("b", input) || is_start) {
+        if input.value != 0
+            && (config.is_mapped_to(crate::core::input_config::button_back(), input) || is_start)
+        {
             self.inner.close(is_start);
             return true;
         }
@@ -1074,7 +1076,10 @@ impl GuiComponent for GuiMetaDataEd {
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         let mut prompts = self.grid.borrow_mut().get_help_prompts();
-        prompts.push(("b".to_owned(), "back".to_owned()));
+        prompts.push((
+            crate::core::input_config::button_back().to_owned(),
+            "back".to_owned(),
+        ));
         prompts.push(("start".to_owned(), "close".to_owned()));
         prompts
     }

@@ -177,7 +177,7 @@ impl ComponentListRow {
         on_button_release: bool,
     ) {
         self.input_handler = Some(Rc::new(move |config: &InputConfig, input: Input| {
-            if config.is_mapped_to("a", input)
+            if config.is_mapped_to(crate::core::input_config::button_ok(), input)
                 && (if on_button_release {
                     input.value == 0
                 } else {

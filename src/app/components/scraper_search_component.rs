@@ -1101,7 +1101,7 @@ impl GuiComponent for ScraperSearchComponent {
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         // Batocera: BACK while searching keeps the results found so far
-        if config.is_mapped_to("b", input)
+        if config.is_mapped_to(crate::core::input_config::button_back(), input)
             && input.value != 0
             && self.block_accept
             && self.md_resolve_handle.is_none()
@@ -1113,7 +1113,10 @@ impl GuiComponent for ScraperSearchComponent {
             return true;
         }
 
-        if config.is_mapped_to("a", input) && input.value != 0 && self.block_accept {
+        if config.is_mapped_to(crate::core::input_config::button_ok(), input)
+            && input.value != 0
+            && self.block_accept
+        {
             return true;
         }
 
@@ -1259,7 +1262,10 @@ impl GuiComponent for ScraperSearchComponent {
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         let mut prompts = self.grid.borrow_mut().get_help_prompts();
         if self.get_selected_index() != -1 {
-            prompts.push(("a".to_owned(), "accept result".to_owned()));
+            prompts.push((
+                crate::core::input_config::button_ok().to_owned(),
+                "accept result".to_owned(),
+            ));
         }
 
         prompts
@@ -1397,7 +1403,10 @@ pub(crate) mod tests {
     }
 
     fn accept_prompt() -> HelpPrompt {
-        ("a".to_owned(), "accept result".to_owned())
+        (
+            crate::core::input_config::button_ok().to_owned(),
+            "accept result".to_owned(),
+        )
     }
 
     #[test]

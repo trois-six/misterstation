@@ -742,6 +742,7 @@ fn main_mapping_message_lists_the_osd_button_and_ignored_inputs() {
 
 #[test]
 fn rows_a_device_lacks_may_be_skipped() {
+    let _lock = crate::core::test_lock::lock();
     // ES's list for keyboards
     assert_eq!(
         skippable_rows(DEVICE_KEYBOARD, 120, 0, 0),
@@ -758,6 +759,17 @@ fn rows_a_device_lacks_may_be_skipped() {
     assert!(skippable_rows(0, 5, 0, 0)[ROW_A]);
     assert!(!skippable_rows(0, 5, 1, 0)[ROW_A]);
     assert_eq!(GUI_INPUT_CONFIG_LIST[ROW_A].name, "A");
+
+    // Batocera installation: B (south, its confirm button) first, never
+    // skipped; the rule is A's
+    crate::core::installation::set_batocera_for_test(true);
+    assert_eq!((entry(ROW_A).name, entry(ROW_A + 1).name), ("B", "A"));
+    assert_eq!(entry(ROW_A + 2).name, "X");
+    let rows = skippable_rows(0, 11, 1, 6);
+    assert!(!rows[ROW_A] && !rows[ROW_A + 1]);
+    let one_button = skippable_rows(0, 1, 1, 2);
+    assert!(!one_button[ROW_A] && one_button[ROW_A + 1]);
+    assert!(!skippable_rows(DEVICE_KEYBOARD, 120, 0, 0)[ROW_A]);
 }
 
 #[test]

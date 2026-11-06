@@ -111,15 +111,44 @@ const ROW_A: usize = 6;
 /// axes, or it has none), and a device with at most one button (or the
 /// five buttons and nothing else of some arcade buttons) may skip `A`.
 /// Keyboards and CEC keep ES's list.
+///
+/// On a Batocera installation (rows in [`entry`]'s order), `B` (south, the
+/// confirm button there) comes first and may never be skipped, and the
+/// rule above is `A`'s (east), as in Batocera's list (`b` SOUTH, then `a`
+/// EAST).
 fn skippable_rows(device_id: i32, buttons: i32, hats: i32, axes: i32) -> [bool; INPUT_COUNT] {
-    let mut rows = GUI_INPUT_CONFIG_LIST.each_ref().map(|e| e.skippable);
+    let batocera = crate::core::installation::is_batocera();
+    let mut rows: [bool; INPUT_COUNT] = std::array::from_fn(|i| entry_in(i, batocera).skippable);
+    let row_a = if batocera {
+        rows[ROW_A] = false;
+        ROW_A + 1
+    } else {
+        ROW_A
+    };
     if device_id >= 0 {
-        rows[ROW_A] = buttons <= 1 || (buttons == 5 && axes == 0 && hats == 0);
+        rows[row_a] = buttons <= 1 || (buttons == 5 && axes == 0 && hats == 0);
         for row in &mut rows[..4] {
             *row = hats == 0;
         }
     }
     rows
+}
+
+/// The input of row `i`: [`GUI_INPUT_CONFIG_LIST`]'s, `A` and `B` swapped
+/// on a Batocera installation (its confirm button, `B`, asked first among
+/// the face buttons, as Batocera's list does).
+fn entry(i: usize) -> &'static InputConfigStructure {
+    entry_in(i, crate::core::installation::is_batocera())
+}
+
+/// [`entry`] for an installation.
+fn entry_in(i: usize, batocera: bool) -> &'static InputConfigStructure {
+    let i = match i {
+        ROW_A if batocera => ROW_A + 1,
+        i if batocera && i == ROW_A + 1 => ROW_A,
+        i => i,
+    };
+    &GUI_INPUT_CONFIG_LIST[i]
 }
 
 /// The `okCallback` (`std::function<void()>`, `nullptr` is `None`).
@@ -267,7 +296,8 @@ impl GuiInputConfig {
 
         let state = Rc::new_cyclic(|weak: &Weak<State>| {
             let mut mappings = Vec::with_capacity(INPUT_COUNT);
-            for (i, entry) in GUI_INPUT_CONFIG_LIST.iter().enumerate() {
+            for i in 0..INPUT_COUNT {
+                let entry = entry(i);
                 let mut row = ComponentListRow::new();
 
                 // icon
@@ -622,7 +652,9 @@ impl State {
 
         // if we're not configuring, start configuring when A is pressed
         if !self.configuring_row.get() {
-            if config.is_mapped_to("a", input) && input.value != 0 {
+            if config.is_mapped_to(crate::core::input_config::button_ok(), input)
+                && input.value != 0
+            {
                 // the list is dispatching this input
                 let list = self.list.clone();
                 window::defer(move || list.borrow_mut().stop_scrolling(false));
@@ -853,7 +885,7 @@ impl State {
 
         // if this input is mapped to something other than "nothing" or the current row, error
         // (if it's the same as what it was before, allow it)
-        let name = GUI_INPUT_CONFIG_LIST[input_id].name;
+        let name = entry(input_id).name;
         if !self.target_config.get_mapped_to(input).is_empty()
             && !self.target_config.is_mapped_to(name, input)
             && name != "HotKeyEnable"
@@ -874,8 +906,7 @@ impl State {
 
     /// `clearAssignment`.
     fn clear_assignment(&self, input_id: usize) {
-        self.target_config
-            .unmap_input(GUI_INPUT_CONFIG_LIST[input_id].name);
+        self.target_config.unmap_input(entry(input_id).name);
     }
 
     /// `filterTrigger`.
@@ -918,7 +949,7 @@ impl State {
         let anbernic_trigger = is_anbernic && (input.id == 4 || input.id == 5);
         // ignore negative pole for axes only when triggers are being configured
         if input.r#type == InputType::Axis && (generic_trigger || anbernic_trigger) {
-            if GUI_INPUT_CONFIG_LIST[input_id].name.contains("Trigger") {
+            if entry(input_id).name.contains("Trigger") {
                 if input.value == 1 {
                     self.skip_axis.set(true);
                 } else if input.value == -1 {
