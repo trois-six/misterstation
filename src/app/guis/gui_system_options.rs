@@ -65,7 +65,7 @@ use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentB
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale::tr;
+use crate::core::locale::{tr, tr_game_option};
 use crate::core::system_conf;
 use crate::core::utils::string_util;
 use crate::core::window;
@@ -515,7 +515,7 @@ pub(crate) fn add_features(
         settings.remove_last_row_if_group();
 
         if !group.is_empty() {
-            settings.add_group(group);
+            settings.add_group(tr_game_option(group));
         } else if !default_group_name.is_empty()
             && (!add_default_group_only_if_not_first || !first_group)
         {
@@ -552,7 +552,7 @@ pub(crate) fn add_features(
 /// and an arrow; A opens the submenu, whose closing refreshes the
 /// description.
 fn add_submenu(settings: &mut GuiSettings, submenu: &str, items: Vec<Feature>, config_name: &str) {
-    let label = string_util::to_upper(submenu);
+    let label = string_util::to_upper(tr_game_option(submenu));
     let description = feature_menu_description(config_name, &items);
 
     let entry = gui_component::make(MultiLineMenuEntry::new(&label, &description, true));
@@ -565,7 +565,7 @@ fn add_submenu(settings: &mut GuiSettings, submenu: &str, items: Vec<Feature>, c
     let menu: Weak<RefCell<MenuComponent>> = Rc::downgrade(settings.menu());
     let items = Rc::new(items);
     let config_name = config_name.to_owned();
-    let title = submenu.to_owned();
+    let title = tr_game_option(submenu).to_owned();
     row.make_accept_input_handler(move || {
         let mut group_settings = GuiSettings::new(&title);
 
@@ -621,7 +621,13 @@ fn feature_menu_description(config_name: &str, items: &[Feature]) -> String {
         .iter()
         .filter_map(|item| {
             let stored = system_conf::get(&storage_name(config_name, &item.value));
-            (!stored.is_empty()).then(|| format!("{} : {}", item.name, item.display_value(&stored)))
+            (!stored.is_empty()).then(|| {
+                format!(
+                    "{} : {}",
+                    tr_game_option(&item.name),
+                    item.display_value(&stored)
+                )
+            })
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -661,11 +667,14 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
     }
 
     let storage = storage_name(config_name, &feat.value);
+    // pgettext("game_options", ...): the labels of es_features.cfg
+    let name = tr_game_option(&feat.name);
+    let description = tr_game_option(&feat.description);
 
     let browser = match kind {
         Preset::Input | Preset::Password => {
             settings.add_input_text_config_row(
-                &feat.name,
+                name,
                 &storage,
                 kind == Preset::Password,
                 false,
@@ -681,7 +690,7 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
         _ => None,
     };
     if let Some(types) = browser {
-        settings.add_file_browser(&feat.name, &storage, types, false);
+        settings.add_file_browser(name, &storage, types, false);
         return;
     }
 
@@ -693,7 +702,7 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
             let (on, _) = kind.switch_state(&stored).unwrap_or_default();
             let switch = gui_component::make(SwitchComponent::new(false));
             switch.borrow_mut().set_state(on);
-            add_labelled(settings, &feat.name, &feat.description, switch.clone());
+            add_labelled(settings, name, description, switch.clone());
             settings.add_save_func(move || {
                 let value = kind
                     .switch_value(switch.borrow().get_state(), false)
@@ -713,7 +722,7 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
                 "0"
             };
             let list = option_list(
-                &feat.name,
+                name,
                 &[
                     (tr("AUTO").to_owned(), String::new()),
                     (tr("ON").to_owned(), "1".to_owned()),
@@ -721,7 +730,7 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
                 ],
                 value,
             );
-            add_labelled(settings, &feat.name, &feat.description, list.clone());
+            add_labelled(settings, name, description, list.clone());
             settings.add_save_func(move || {
                 system_conf::set(&storage, &list.borrow().get_selected());
             });
@@ -764,8 +773,8 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
             if !stored_listed {
                 entries.push((format!("{stored}{}", params.suffix), stored.clone()));
             }
-            let list = option_list(&feat.name, &entries, &stored);
-            add_labelled(settings, &feat.name, &feat.description, list.clone());
+            let list = option_list(name, &entries, &stored);
+            add_labelled(settings, name, description, list.clone());
             settings.add_save_func(move || {
                 system_conf::set(&storage, &list.borrow().get_selected());
             });
@@ -786,7 +795,10 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
 
             let mut entries = vec![(tr("AUTO").to_owned(), auto_value.to_owned())];
             for choice in feat.available_choices() {
-                entries.push((choice.name.clone(), choice.value.clone()));
+                entries.push((
+                    tr_game_option(&choice.name).to_owned(),
+                    choice.value.clone(),
+                ));
             }
             let selected = if stored.is_empty() {
                 auto_value.to_owned()
@@ -796,13 +808,13 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
             if system_list && !entries.iter().any(|(_, v)| *v == selected) {
                 entries.push((selected.clone(), selected.clone()));
             }
-            let list = option_list(&feat.name, &entries, &selected);
+            let list = option_list(name, &entries, &selected);
 
-            let mut desc = feat.description.clone();
+            let mut desc = description.to_owned();
             if !inherited.is_empty()
                 && let Some((display_name, _)) = entries.iter().find(|(_, v)| *v == inherited)
             {
-                let current = format!("Current setting : {display_name}");
+                let current = format!("{} : {display_name}", tr("Current setting"));
                 if desc.is_empty() {
                     desc = current;
                 } else {
@@ -810,7 +822,7 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
                 }
             }
 
-            add_labelled(settings, &feat.name, &desc, list.clone());
+            add_labelled(settings, name, &desc, list.clone());
             settings.add_save_func(move || {
                 system_conf::set(&storage, &list.borrow().get_selected());
             });
@@ -838,7 +850,12 @@ fn add_slider(settings: &mut GuiSettings, feat: &Feature, storage: String, store
         .borrow_mut()
         .set_value(params.value_of(stored).unwrap_or(params.from));
     let shown = slider.borrow().get_value();
-    add_labelled(settings, &feat.name, &feat.description, slider.clone());
+    add_labelled(
+        settings,
+        tr_game_option(&feat.name),
+        tr_game_option(&feat.description),
+        slider.clone(),
+    );
     settings.add_save_func(move || {
         let value = slider.borrow().get_value();
         if value != shown {

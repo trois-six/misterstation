@@ -1141,6 +1141,9 @@ msgstr "ON"
 msgid "OFF"
 msgstr "OFF"
 
+msgid "Current setting"
+msgstr "Current setting"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 

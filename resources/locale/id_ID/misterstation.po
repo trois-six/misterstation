@@ -1212,6 +1212,9 @@ msgstr "NYALA"
 msgid "OFF"
 msgstr "MATI"
 
+msgid "Current setting"
+msgstr "Pengaturan saat ini"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "ANDA HARUS MENERAPKAN TEMA SEBELUM MENGUBAH KONFIGURASI"
 

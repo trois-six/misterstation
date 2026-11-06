@@ -416,3 +416,93 @@ fn without_catalog_only_the_emulator_choice() {
     assert!(row_labels(s.menu()).is_empty());
     unload();
 }
+
+/// Batocera's feature catalog of [`feature_labels_are_translated`].
+const FEATURES_PO: &str = r#"msgid ""
+msgstr ""
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgctxt "game_options"
+msgid "SMOOTH"
+msgstr "LISSAGE"
+
+msgctxt "game_options"
+msgid "RATIO"
+msgstr "RAPPORT"
+
+msgctxt "game_options"
+msgid "Aspect"
+msgstr "Format"
+
+msgctxt "game_options"
+msgid "16/9"
+msgstr "16:9"
+
+msgctxt "game_options"
+msgid "INPUT"
+msgstr "ENTRÉES"
+
+msgctxt "game_options"
+msgid "TURBO"
+msgstr "RAPIDE"
+"#;
+
+#[test]
+fn feature_labels_are_translated() {
+    let env = Env::new();
+    let (snes, _) = load(&env, true);
+    system_conf::set("global.ratio", "16/9");
+    system_conf::set("snes.turbo", "fast");
+    let dir = env
+        .home
+        .path()
+        .join(".emulationstation/resources/locale/xd");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join(crate::core::locale::FEATURES_CATALOG_FILE),
+        FEATURES_PO,
+    )
+    .unwrap();
+    let ui: &'static crate::core::locale::Catalog =
+        Box::leak(Box::new(crate::core::locale::Catalog::parse(
+            "xd_XD",
+            "msgid \"\"\nmsgstr \"\"\n\nmsgid \"Current setting\"\nmsgstr \"Réglage actuel\"\n",
+        )));
+    crate::core::locale::set_catalog(Some(ui));
+
+    window::push_gui(gui_component::make(GuiSystemOptions::for_system(
+        &snes, false,
+    )));
+    window::flush_deferred();
+    let menu = top_menu();
+    // Batocera's pgettext("game_options", ...) of names, submenus,
+    // descriptions and choices
+    assert_eq!(
+        row_labels(&menu),
+        [
+            "EMULATOR",
+            "LISSAGE",
+            "RAPPORT",
+            "REWIND",
+            "VOLUME",
+            "FRAMES",
+            "ENTRÉES",
+            "AUTOCONFIGURE CONTROLLERS",
+        ]
+    );
+    assert_eq!(
+        options::<String>(&menu, 2),
+        (strings(&["AUTO", "4/3", "16:9"]), strings(&[""]))
+    );
+    assert_eq!(description(&menu, 2), "Format\nRéglage actuel : 16:9");
+    assert_eq!(description(&menu, 6), "RAPIDE : FAST");
+    go_to_row(&env, 6);
+    env.press(KEY_A);
+    with_top(|s: &GuiSettings| {
+        assert_eq!(s.menu().borrow().title().borrow().text(), "ENTRÉES");
+        assert_eq!(row_labels(s.menu()), ["RAPIDE", "AUTOFIRE"]);
+    });
+
+    crate::core::locale::set_catalog(None);
+    unload();
+}

@@ -1134,6 +1134,9 @@ msgstr "BẬT"
 msgid "OFF"
 msgstr "TẮT"
 
+msgid "Current setting"
+msgstr "Cài đặt hiện tại"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "BẠN PHẢI ÁP DỤNG GIAO DIỆN TRƯỚC KHI CHỈNH SỬA CẤU HÌNH CỦA NÓ"
 

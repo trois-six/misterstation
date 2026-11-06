@@ -1221,6 +1221,9 @@ msgstr "تشغيل"
 msgid "OFF"
 msgstr "تعطيل"
 
+msgid "Current setting"
+msgstr "الإعدادات الحالية"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "عليك باستعمال السِمَة قبل تعديل خصائصها"
 

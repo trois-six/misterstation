@@ -890,6 +890,9 @@ msgstr "PÄÄLLÄ"
 msgid "OFF"
 msgstr "POIS"
 
+msgid "Current setting"
+msgstr "Nykyinen asetus"
+
 msgid "GAMELIST STYLE"
 msgstr "PELILISTAN TYYLI"
 

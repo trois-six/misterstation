@@ -1211,6 +1211,9 @@ msgstr "AAN"
 msgid "OFF"
 msgstr "UIT"
 
+msgid "Current setting"
+msgstr "Huidige instelling"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "U MOET HET THEMA TOEPASSEN VOORDAT DE CONFIGURATIE KAN WORDEN BEWERKT"
 

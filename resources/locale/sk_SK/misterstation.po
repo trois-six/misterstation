@@ -1201,6 +1201,9 @@ msgstr "Zapnuté"
 msgid "OFF"
 msgstr "Vypnuté"
 
+msgid "Current setting"
+msgstr "Aktuálne nastavenie"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "Musíte použiť tému pred úpravou jej konfigurácie"
 

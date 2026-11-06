@@ -1549,6 +1549,9 @@ msgstr "オン"
 msgid "OFF"
 msgstr "オフ"
 
+msgid "Current setting"
+msgstr "現在の設定"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "設定を編集する前にテーマを適用する必要があります"
 

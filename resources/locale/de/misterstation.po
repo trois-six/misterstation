@@ -1563,6 +1563,9 @@ msgstr "EIN"
 msgid "OFF"
 msgstr "AUS"
 
+msgid "Current setting"
+msgstr "Aktuelle Einstellung"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr ""
 "SIE MÜSSEN DAS THEME ANWENDEN, BEVOR SIE DESSEN KONFIGURATION BEARBEITEN"

@@ -1142,6 +1142,9 @@ msgstr "ZAPNOUT"
 msgid "OFF"
 msgstr "VYPNOUT"
 
+msgid "Current setting"
+msgstr "Aktuální nastavení"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "PŘED ÚPRAVOU KONFIGURACE JE NUTNÉ POUŽÍT MOTIV"
 

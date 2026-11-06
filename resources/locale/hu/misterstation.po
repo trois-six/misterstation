@@ -1199,6 +1199,9 @@ msgstr "BE"
 msgid "OFF"
 msgstr "KI"
 
+msgid "Current setting"
+msgstr "Aktuális beállítás"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "A KONFIGURÁCIÓ SZERKESZTÉSE ELŐTT ALKALMAZNIA KELL A TÉMÁT"
 

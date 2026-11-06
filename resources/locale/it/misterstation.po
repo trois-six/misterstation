@@ -1558,6 +1558,9 @@ msgstr "SI"
 msgid "OFF"
 msgstr "NO"
 
+msgid "Current setting"
+msgstr "Impostazioni correnti"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "È NECESSARIO APPLICARE IL TEMA PRIMA DI MODIFICARLO"
 

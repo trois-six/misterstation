@@ -1225,6 +1225,9 @@ msgstr "ACTIU"
 msgid "OFF"
 msgstr "INACTIU"
 
+msgid "Current setting"
+msgstr "Ajust actual"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "HA D'APLICAR EL TEMA ABANS D'EDITAR LA SEVA CONFIGURACIÓ"
 

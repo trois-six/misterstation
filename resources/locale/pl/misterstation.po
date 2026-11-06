@@ -1224,6 +1224,9 @@ msgstr "WŁ."
 msgid "OFF"
 msgstr "WYŁ."
 
+msgid "Current setting"
+msgstr "Aktualne ustawienie"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "MUSISZ ZASTOSOWAĆ MOTYW PRZED EDYCJĄ JEGO KONFIGURACJI"
 

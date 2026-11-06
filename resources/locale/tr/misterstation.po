@@ -1223,6 +1223,9 @@ msgstr "AÇIK"
 msgid "OFF"
 msgstr "KAPALI"
 
+msgid "Current setting"
+msgstr "Mevcut ayarlar"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "YAPILANDIRMASINI DÜZENLEMEDEN ÖNCE TEMAYI UYGULAMALISINIZ"
 

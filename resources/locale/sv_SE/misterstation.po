@@ -1224,6 +1224,9 @@ msgstr "PÅ"
 msgid "OFF"
 msgstr "AV"
 
+msgid "Current setting"
+msgstr "Aktuell inställning"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "DU MÅSTE TILLÄMPA TEMAT INNAN DU REDIGERAR DESS KONFIGURATION"
 

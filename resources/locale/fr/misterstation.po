@@ -1563,6 +1563,9 @@ msgstr "OUI"
 msgid "OFF"
 msgstr "NON"
 
+msgid "Current setting"
+msgstr "Paramètre actuel"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "VOUS DEVEZ APPLIQUER LE THÈME AVANT D’ÉDITER SA CONFIGURATION"
 

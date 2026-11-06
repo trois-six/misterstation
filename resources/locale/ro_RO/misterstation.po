@@ -1223,6 +1223,9 @@ msgstr "PORNIT"
 msgid "OFF"
 msgstr "OPRIT"
 
+msgid "Current setting"
+msgstr "Setare curentă"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "TREBUIE SĂ APLICI TEMA ÎNAINTE DE A-I EDITA CONFIGURAȚIA"
 

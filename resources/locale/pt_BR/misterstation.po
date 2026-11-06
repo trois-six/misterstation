@@ -1563,6 +1563,9 @@ msgstr "LIGADO"
 msgid "OFF"
 msgstr "DESLIGADO"
 
+msgid "Current setting"
+msgstr "Ajuste atual"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "VOCÊ DEVE APLICAR O TEMA ANTES DE MODIFICAR SUA CONFIGURAÇÃO"
 

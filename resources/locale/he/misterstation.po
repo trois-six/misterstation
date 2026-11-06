@@ -827,6 +827,9 @@ msgstr "פעיל"
 msgid "OFF"
 msgstr "לא פעיל"
 
+msgid "Current setting"
+msgstr "הגדרות נוכחיות"
+
 msgid "GAMELIST STYLE"
 msgstr "סגנון רשימת משחקים"
 

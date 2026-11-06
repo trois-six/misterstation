@@ -1546,6 +1546,9 @@ msgstr "开启"
 msgid "OFF"
 msgstr "关闭"
 
+msgid "Current setting"
+msgstr "当前设置"
+
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "在编辑其配置之前，先应用主题"
 
