@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T11:08:16Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -54,7 +54,7 @@ sources:
 | RetroAchievements: no hash for Atari Jaguar CD CHD images (CHD metadata has no sessions), encrypted 3DS programs (they need the console's keys) and GameCube/Wii compressed containers (RVZ, WIA, GCZ, WBFS); unlocking on MiSTer once a Main_MiSTer release supports it[^retroachievements] | readers for those formats if wanted; MiSTer detection hook |
 | `sevenz-rust2` (Linux updater) and `chd` (RetroAchievements CHD hashes) link lzma-rust2 0.16 and 0.22 | align the versions so one LZMA decoder is linked |
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates | measure on the DE10-Nano |
-| Messages still built in English from pieces (format! messages and status labels of the MiSTer system screens, content installer, Zaparoo) and ES's option values shown as identifiers (power saver modes, SAVE METADATA modes, transition styles); the extra translations of ten languages await human review; Batocera's es_features catalogs are not loaded | rewrite into one template per case and tr() the option names; review scripts/locale-extra/*.po (see [the locale notes](/porting/batocera-locale.md)); load the feature catalogs |
+| The extra translations of ten languages await human review; Batocera's es_features catalogs are not loaded | review scripts/locale-extra/*.po (see [the locale notes](/porting/batocera-locale.md)); load the feature catalogs |
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
 | Batocera theme properties not rendered yet: image `.gif` / `.apng` / `.m3u` playlists and `shared`; video `<shader>`, `minSize`, `linearSmooth`; `menuShader` (needs a renderer function rasterizing the current display list into a rectangle, or a blur of the cached fadeShader frame); the 4 px `vscrolleffect` fades of vertical text marquees; the grid tile's `gridtile.*` sub-elements (carbon's selected-tile `animateColor` goes through them); screen effects on the legacy GL and Vulkan backends[^theme-rendering] | see the rendering notes' "Deferred" list |
 
