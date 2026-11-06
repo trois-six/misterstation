@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T05:50:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T12:31:33Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -582,6 +582,10 @@ at 600 M instructions per second.
 | D | #4 (settings) | `gamelist-detailed` idle | settings instructions per iteration 21,500 -> 3,142; allocations 107 -> 106 | 31 µs per frame |
 | D | #4 (settings) | `metadata-editor` idle | settings instructions per iteration 32,583 -> 5,106; total 652 k -> 620 k; allocations 203.7 -> 202.7 | 46 µs per frame |
 | D | #4 (component list) | long lists | rows walked once per frame instead of three times | about 50 µs per frame at 1,000 rows (estimate) |
+| Others | theme storyboards and bindings | `large-startup-batocera` | distinct storyboards / bindings per pass 217 / 347 -> 31 / 50 (7 systems); live heap at the first frame -1.1 MB (35 KB per system); theme loading `Ir` 1,820 M -> 1,839 M | 1.1 MB of RAM for about 30 ms of start-up |
+| Others | `exists` cache paths | `large-startup` | cache at the peak 2.33 -> 0.46 MB; live heap at the first frame 34.58 -> 33.13 MB; `Ir` to the first frame 785 M -> 764 M | about 1.9 MB of RAM with 8,050 games (less with short real paths), about 35 ms |
+| Others | start-up heap peak | `large-startup` | threaded 45.6-47.2 MB vs sequential 37.4 MB peak; not changed (the DE10-Nano is sequential) | none on the DE10-Nano |
+| Others | lzma-rust2 0.16 + 0.22 | DE10-Nano build | 12,127,432 -> 12,127,320 bytes, one LZMA crate | none (dependency hygiene, 7z hardening) |
 
 Correction to #4 (group D): the SipHash of `ComponentId` seen in the
 profiles is the texture cache's `u64` key hash (`TextureDataManager::get`,

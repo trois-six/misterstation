@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T11:54:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T12:31:33Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -21,6 +21,9 @@ sources:
   - id: retroachievements
     resource: /porting/batocera-retroachievements.md
     title: Batocera RetroAchievements
+  - id: batocera-gamelist
+    resource: /porting/batocera-gamelist.md
+    title: Batocera game list views
 ---
 
 # Screen comparisons with the reference ES
@@ -54,9 +57,11 @@ sources:
 | The extra translations of ten languages await human review; Batocera's es_features catalogs are not loaded | review scripts/locale-extra/*.po (see [the locale notes](/porting/batocera-locale.md)); load the feature catalogs |
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
 | Batocera theme properties not rendered yet: video `<shader>`, `minSize`, `linearSmooth`; `menuShader` (needs a renderer function rasterizing the current display list into a rectangle, or a blur of the cached fadeShader frame); the 4 px `vscrolleffect` fades of vertical text marquees; the grid tile's per-tile video (`gridtile.video`, `showVideoAtDelay`, `:videoplaying` variants)[^theme-rendering] | see the rendering notes' "Deferred" list |
+| A Batocera theme defining `md_marquee` probably gets the marquee drawn twice in the grid and detailed views (ES's marquee component plus the Batocera details' copy); carbon doesn't define it | check with a theme defining `md_marquee`, keep one component[^batocera-gamelist] |
 
 [^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes
 [^es-reference]: Reference comparison against the real EmulationStation
 [^theme-rendering]: Batocera theme dialect: rendering in the core components
 [^retroachievements]: Batocera RetroAchievements
+[^batocera-gamelist]: Batocera game list views
