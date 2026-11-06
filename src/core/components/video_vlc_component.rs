@@ -495,6 +495,19 @@ impl VideoVlcComponent {
             ) {
                 (v.video_width, v.video_height) = (w, h);
             }
+            // Batocera's `linearSmooth` (a `GL_LINEAR` texture): pictures
+            // magnified by libVLC's scaler, at the drawn size
+            if v.linear_smooth
+                && let Some((w, h)) = video::smooth_video_size(
+                    v.video_width,
+                    v.video_height,
+                    v.target_size,
+                    v.target_is_max,
+                    v.target_is_min,
+                )
+            {
+                (v.video_width, v.video_height) = (w, h);
+            }
             power_saver::pause();
             self.setup_context(v);
 

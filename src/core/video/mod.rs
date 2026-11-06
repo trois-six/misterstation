@@ -214,6 +214,42 @@ pub(crate) fn optimized_video_size(
     }
 }
 
+/// Batocera's `linearSmooth` (the video texture magnified with
+/// `GL_LINEAR`) for the libVLC player: the size a `width` x `height` video
+/// is asked at, the size it is drawn at when that is larger (libVLC's
+/// scaler interpolates while it converts the pictures; the renderer would
+/// magnify them with ES's nearest filter). The aspect ratio is kept, so the
+/// drawn size doesn't change. `None` when the video isn't magnified or its
+/// box is unknown.
+#[cfg_attr(not(feature = "vlc"), allow(dead_code))]
+pub(crate) fn smooth_video_size(
+    width: u32,
+    height: u32,
+    target: Vec2,
+    target_is_max: bool,
+    target_is_min: bool,
+) -> Option<(u32, u32)> {
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let video = Vec2::new(width as f32, height as f32);
+    let drawn = if target_is_min {
+        // the whole picture covers the box
+        if target.x <= 0.0 || target.y <= 0.0 {
+            return None;
+        }
+        let scale = (target.x / video.x).max(target.y / video.y);
+        Vec2::new(video.x * scale, video.y * scale)
+    } else {
+        crate::core::components::video_vlc_component::resized(video, target, target_is_max)
+    };
+    let (w, h) = (
+        crate::core::math::round(drawn.x),
+        crate::core::math::round(drawn.y),
+    );
+    (w > video.x || h > video.y).then_some((w as u32, h as u32))
+}
+
 /// The player of builds without a video backend: never finds a video
 /// track, like a VLC component given a file it cannot parse.
 pub struct NullPlayer;
@@ -325,6 +361,32 @@ mod tests {
                 None
             );
         });
+    }
+
+    #[test]
+    fn linear_smooth_asks_libvlc_for_the_magnified_size() {
+        // fitted in a larger box: the drawn size, aspect kept
+        assert_eq!(
+            smooth_video_size(320, 240, Vec2::new(1280.0, 720.0), true, false),
+            Some((960, 720))
+        );
+        // stretched
+        assert_eq!(
+            smooth_video_size(320, 240, Vec2::new(640.0, 360.0), false, false),
+            Some((640, 360))
+        );
+        // covering the box (`minSize`): the whole picture's size
+        assert_eq!(
+            smooth_video_size(320, 240, Vec2::new(1280.0, 720.0), false, true),
+            Some((1280, 960))
+        );
+        // drawn smaller, or no box: the video's size
+        assert_eq!(
+            smooth_video_size(640, 480, Vec2::new(320.0, 240.0), true, false),
+            None
+        );
+        assert_eq!(smooth_video_size(640, 480, Vec2::ZERO, false, false), None);
+        assert_eq!(smooth_video_size(640, 480, Vec2::ZERO, false, true), None);
     }
 
     fn settings_guard(optimize: bool, f: impl FnOnce()) {

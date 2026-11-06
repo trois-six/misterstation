@@ -520,8 +520,8 @@ impl VideoBase {
     /// dialect only. `roundCorners`, `saturation` and the `grayscale` /
     /// `negative` `<shader>` are applied to the pictures by the player (see
     /// [`VideoBase::picture_effects`]), `minSize` crops them
-    /// ([`VideoBase::picture_vertices`]), `linearSmooth` asks the FFmpeg
-    /// player for pictures at the drawn size.
+    /// ([`VideoBase::picture_vertices`]), `linearSmooth` asks the players
+    /// for pictures at the drawn size.
     fn apply_batocera_theme(&mut self, elem: &ThemeElement, properties: u32) {
         use theme_flags::*;
 
