@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-06
+* **Update**: [Decisions](/research/decisions.md): game name decorations with RetroPie themes (opt-in ones only).
 * **Update**: Porting notes ([core resources](/porting/core-resources.md), [native backend](/porting/backend-native.md), [base components](/porting/core-components-base.md)): theme textures keyed by their file, texture map pruning, `rasterizeAt` fix, `OptimizeVRAM` for odd sizes, no clear under an opaque layer, the VRAM switch hidden with the GPU renderers (WP1); [decisions](/research/decisions.md): `rasterizeAt` fixed.
 * **Update**: GPU backend notes ([SDL2 and OpenGL](/porting/backend-sdl-gl.md), [legacy OpenGL](/porting/backend-gl-legacy.md), [Vulkan](/porting/backend-vulkan.md)): shared `backend::gpu` helpers, partial texture uploads, Batocera screen effects and frame read-back on GL / GLES, Vulkan swapchain format choice (WP2).
 * **Update**: [Batocera theme rendering notes](/porting/batocera-theme-rendering.md): text marquees, reflections and `extraTextColor`, the nine-patch `animateColor` pulse, infinite storyboards capped at 30 Hz, video `roundCorners` / `saturation`, `menuShader` deferred with its reason; [screensaver and video notes](/porting/batocera-screensaver-video.md): the video theme properties table (WP13).
