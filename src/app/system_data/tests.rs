@@ -1725,6 +1725,22 @@ fn group_systems() {
 }
 
 #[test]
+fn a_group_deleted_before_its_systems_gives_their_folders_back() {
+    // the group deleted first, with its systems' folders still in its own
+    let env = setup();
+    settings::set_string("CollectionSystemsAuto", "");
+    settings::set_string("CollectionSystemsCustom", "");
+    collection_system_manager::ensure_init_for_tests();
+    grouped_config(&env, &[("y", "a0"), ("z", "a0")]);
+    assert!(SystemData::load_config(false));
+    let y = find_system("y");
+    assert!(y.get_root_folder().get_parent().is_some());
+    find_system("a0").destroy();
+    assert!(y.get_root_folder().get_parent().is_none());
+    SystemData::delete_systems();
+}
+
+#[test]
 fn statistics_and_bindings() {
     let env = setup();
     for f in ["a.nes", "b.nes", "c.nes"] {

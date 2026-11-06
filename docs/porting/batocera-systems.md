@@ -4,7 +4,7 @@ title: "Batocera systems: es_systems.cfg extensions, groups, emulators, scan, st
 description: "How MiSTerStation adds Batocera's system model to SystemData (system metadata, groups, emulators and cores, configuration overlays, gamelists next to the ROMs, the scan rules, hidden and empty systems, multi-disc content, statistics, per-system overrides, theme variables), Batocera's platform list and the directory listing cache, with their costs and the Batocera bugs fixed."
 tags: [porting, batocera, systems, es-systems, scan, groups, emulators, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:54:31Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D14, D23-D32, D35, E1, G-5, V14)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -213,8 +213,11 @@ their own system, so launching, saving and collections are unchanged.
 The folder gets a description (`This collection contains N game(s)...`
 with the first two games) and the child theme's system logo as image
 when it has none. The group system's filter index covers its systems'
-games. `destroy` gives the folders back before the root is freed, and a
-group system without a folder of its own never writes a gamelist.
+games. `destroy` gives the folders back before the root is freed (from
+a copy of the child list: removing while the list was borrowed aborted the
+exit when the group was deleted before its systems, as with sorted
+systems on a Batocera cabinet), and a group system without a folder of
+its own never writes a gamelist.
 
 Lean: the group's `es_systems.cfg` entry comes from the already parsed
 file (Batocera parses the file again for each group). Cost: one folder

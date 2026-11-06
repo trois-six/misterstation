@@ -428,7 +428,10 @@ impl SystemData {
         if self.is_group_system.get()
             && let Some(root) = self.root_folder.get()
         {
-            for child in root.get_children().clone() {
+            // the copy is taken first: a `Ref` in the loop's expression would
+            // stay borrowed through the loop and `remove_child` would panic
+            let children = root.get_children().clone();
+            for child in children {
                 if !std::ptr::eq(Rc::as_ptr(&child.get_system()), self) {
                     root.remove_child(&child);
                 }
