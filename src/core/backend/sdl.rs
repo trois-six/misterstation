@@ -666,7 +666,20 @@ impl EventSource for SdlEvents {
 
     fn open_joystick(&mut self, device_index: i32) -> Option<JoystickInfo> {
         let subsystem = self.joystick.as_ref()?;
-        let joy = match subsystem.open(u32::try_from(device_index).ok()?) {
+        // ES bug fixed: the state a joystick is in when it is opened (a
+        // button held down, a GPIO input wired to nothing that always reads
+        // "pressed", an axis resting off center) was reported as presses,
+        // so a stuck START opened the menu at every start-up. SDL reads that
+        // state with events off: only later changes are input, as with
+        // Batocera.
+        let events_on = subsystem.event_state();
+        subsystem.set_event_state(false);
+        let opened = subsystem.open(u32::try_from(device_index).ok()?);
+        if opened.is_ok() {
+            subsystem.update();
+        }
+        subsystem.set_event_state(events_on);
+        let joy = match opened {
             Ok(j) => j,
             Err(e) => {
                 error!("SDL_JoystickOpen({device_index}) failed: {e}");
