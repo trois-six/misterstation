@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:41:22Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -180,7 +180,10 @@ ignored; the system keeps working with its `<command>`[^es-systems-md].
 ### Threaded loading
 
 ES loads each system on a `ThreadPool` worker when `ThreadedLoading` is
-set and there are more than 2 cores (never on the DE10-Nano). Here too:
+set and there are more than 2 cores; Batocera (whose default turns
+`ThreadedLoading` on) from 2 cores, as here: on the DE10-Nano the
+`ThreadPool`'s single worker (one per core but one) loads the systems one
+after the other while the main thread draws the progress. Here too:
 `ThreadedLoader` reads the `<system>` elements on the main thread, each
 worker runs `loadSystem` and builds the complete `Rc` graph of its system
 (system, environment, file tree, theme), and the main thread collects the
@@ -645,8 +648,8 @@ Measured (`large-startup`, 30 systems, 8,050 games, "all games" on;
 
 About 1.2 KB less per game with its "all games" entry (9.5 MB for 8,050
 games, about 24 MB for 20k), 9 allocations less per game. The heap peak
-now comes from the gamelist parse buffers while the systems load (other
-threads, timing dependent), not from the data model. CPU: about neutral
+now comes from the systems loading in parallel (see "Start-up heap peak"
+below), not from the data model. CPU: about neutral
 (-5 M `Ir` for the collections, +2 M for loading, +3 M for the filter
 index, whose metadata reads cost a popcount more on x86-64 without
 `POPCNT`; ARMv7 NEON counts bits in a few instructions): within a few ms
@@ -654,6 +657,39 @@ on the DE10-Nano either way. Cost when collections are off: none (a
 source game's buffers and keys cost what they cost before, plus the 16
 bytes of `Arc` / `Rc` counters per path and per value buffer, against
 the 72 bytes of offsets and 8 bytes of path capacity saved).
+
+### Start-up heap peak (threaded loading)
+
+The live heap of `large-startup` (30 systems, one of 5,000 games, 29 of
+100, threaded loading on) is 33.1-33.4 MB at the first frame, its peak
+45-47 MB (`perf-stats`, three runs). heaptrack places most of the
+difference in one parsed document: the 5,000-game `gamelist.xml` (4.0 MB) held while its
+entries are read (the file's bytes, 4.0 MB, and the node array, 4.65 MB);
+the other 29 systems' documents (77 KB files) are small. That
+document cannot be dropped earlier: `parseGamelist` reads the metadata
+from it, and the system's files exist before (the folder scan). What
+the threads add is the overlap: the other systems' files, metadata and
+`exists` answers (about 4.7 MB) are loaded while the large document is
+alive, plus whatever the busy workers hold at that moment.
+
+| `ThreadedLoading` (`large-startup`) | peak heap | live at the first frame |
+|---|---|---|
+| on (15 workers on the development PC) | 45.6-47.2 MB | 33.4 MB |
+| off (one system after the other) | 37.4 MB | 33.4 MB |
+
+On the DE10-Nano the single worker loads the systems in order, so its
+peak is the second line's (the largest gamelist's document on top of the
+systems loaded before it). Bounding the gamelist bytes parsed at once
+(the follow-up's proposal) cannot lower the peak below that, and only
+does so on boards with several workers by making the other workers wait
+while a large gamelist is parsed: start-up becomes the large system's
+load plus the others' instead of the longer of the two (about 19 % more
+system-loading time on a 4-core Raspberry Pi with this home, estimated
+from the share of the games). Not done: the start-up time is the cost,
+and the boards with several cores have the RAM; the DE10-Nano gains
+nothing. Shrinking the document itself (the node array, 40 bytes per
+node: about 23 nodes per game) is the remaining lever, in the pugixml
+port.
 
 ## Stub contracts used
 

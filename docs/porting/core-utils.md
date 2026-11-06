@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:41:22Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -438,6 +438,24 @@ parsing. Same results, measured with the harness on `large-startup`
   once for all its `<system>/../` spellings (see
   [ThemeData](/porting/core-theme.md)); `path` is cached like `exists`
   does, and an earlier answer for `path` wins.
+* `exists`'s cache (ES's `pathExistsIndex`, a map of whole path strings)
+  is stored by folder (`ExistsIndex`): a path is split at its last `/`,
+  the folder part is kept once with a table of the file names it holds.
+  The split is exact (`folder + name` is the path as given), so the keys,
+  answers and updates are ES's; a test compares it with a map of whole
+  paths on edge cases (empty, `/`, `//`, no `/`, trailing `/`, `./`,
+  `..`). The games of a gamelist share their folder: with 8,050 games
+  (one `stat` per game, ES's) the cache held a full copy of each path
+  (1.37 MB of strings and 0.96 MB of table at the start-up peak,
+  heaptrack); it now holds the file names (0.16 MB) and a table per
+  folder (0.30 MB): 2.33 -> 0.46 MB, and the live heap at the first frame
+  of `large-startup` went from 34.58 to 33.13 MB (336 allocations more,
+  out of 225 k: the folders' tables). With real paths
+  (`/media/fat/games/SNES/...`, shorter than the harness's) the saving is
+  smaller: about the folder's length, plus 8 bytes of table slot, per
+  game. Lookups hash the folder and the name instead of the path: the
+  same bytes hashed, one more table probe (`exists` is called once per
+  game at load).
 
 | Function (`large-startup`, callgrind, inclusive, to the first frame) | Instructions before | After |
 |---|---|---|

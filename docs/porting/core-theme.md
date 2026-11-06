@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T11:01:30Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -210,10 +210,12 @@ subsets or system files are substituted). At the end of `loadFile`
   is freed with it; only the lists themes use stay. A frozen list modified
   later (a per-game theme file appended to a copy of the theme) is copied
   first;
-* the storyboards and bindings of the theme (`Rc`s the components keep)
-  are compared by content and identical ones share one `Rc`; they never
-  leave the theme's thread (the threaded loading's workers each load
-  their own systems), so they are not shared across systems;
+* the storyboards and bindings (`Arc`s the components keep: immutable,
+  a component's running state is in its own animator) are compared by
+  content and identical ones share one `Arc`, across the themes of the
+  pass like the property lists (the threaded loading's workers load the
+  systems of one pass), within the theme outside a pass. The table lives
+  in the pass;
 * the views' element lists drop their spare capacity; the `batocera`
   extension's lists (storyboards, bindings, children, free-form
   properties, a storyboard's animations) are built without spare capacity
@@ -246,12 +248,36 @@ counting allocator around `ThemeData::load_file`):
 With Batocera's carbon, 416 of a system's 427 elements share their
 properties with the other systems' (the others name system files: logo,
 background...), and the 764 storyboards of a system are 42 different
-ones. What a Batocera system still adds (about 170 KB): the elements
+ones. What a Batocera system still added (about 170 KB): the elements
 themselves and their extension structs (83 KB), the theme's subsets and
 settings (29 KB), storyboards (20 KB), variables (15 KB), bindings (14 KB).
-Sharing storyboards and bindings across systems needs them in `Arc`s
-(the components hold them as `Rc`s); it would save about 30 KB per system
-more.
+
+The storyboards and bindings are now shared across the systems of the
+pass too (`Arc` instead of `Rc`, the deduplication table in the pass, the
+bindings bucketed by a hash of their source like the storyboards).
+Batocera's carbon at 1280x720, seven systems (`batocera_carbon_sharing`
+with `BATOCERA_CARBON_DIR`): 455 storyboards and 500 bindings, of which
+217 and 347 are distinct when each theme shares only its own, 31 and 50
+in a pass. Harness, `large-startup-batocera` (32 theme loads), before ->
+after (with the `exists` cache change of
+[core utilities](/porting/core-utils.md), 1.45 MB of it):
+
+| Metric | Before | After |
+|---|---|---|
+| live heap at the first frame | 59.77 MB | 57.20 MB |
+| peak heap (`perf-stats`) | 67.98 MB | 65.40 MB |
+| allocations to the first frame | 1,875,804 | 1,874,233 |
+| `Ir`, `ThemeData::load_file_with` (all theme loads) | 1,820 M | 1,839 M |
+| `Ir` to the first frame | 3,353 M | 3,374 M |
+
+About 1.1 MB (35 KB per system) less with Batocera's carbon, for 19 M
+more instructions: the storyboards a theme parses that an earlier system
+already has are now dropped too (freeing them is most of the cost), and
+an `Arc`'s count is atomic. About 30 ms of start-up on the DE10-Nano (600
+M instructions per second, estimated) for 1.1 MB of RAM with 32
+systems; nothing per frame (components clone the `Arc`s when a theme is
+applied and when an animation starts). RetroPie themes have no
+storyboards or bindings: unchanged.
 
 ## ES bugs fixed
 
