@@ -92,7 +92,6 @@ png = { version = "0.18", default-features = false }
 libc = "0.2"
 log = { version = "0.4", features = ["std"] }
 rand = "0.9"
-resvg = { version = "0.45", default-features = false }
 # HttpReq (scrapers): blocking HTTP client run on a background thread, pure
 # Rust TLS (rustls + ring) with bundled Mozilla roots, no gzip (ES's libcurl
 # does not ask for compression either).
