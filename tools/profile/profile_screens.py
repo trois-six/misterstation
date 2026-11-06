@@ -468,13 +468,14 @@ def set_settings(cfg, values):
 
 def batocera_theme():
     """Batocera's carbon at its pinned commit (sparse checkout: the XML
-    files, fonts, small art and the logos of the large home's systems),
+    files, fonts, small art, the shaders of its subsets (the menu's
+    `gaussianblur.glsl`) and the logos of the large home's systems),
     cached under target/profile/themes."""
     url, commit = BATOCERA_CARBON
     dest = OUT / "themes" / "carbon-batocera"
     patterns = ["*.xml", "*.ttf", "*.otf", "/art/*.*", "/art/icons/", "/art/buttons/",
-                "/art/battery/", "/art/grid/", "/art/shaders/", "/art/logos/auto-allgames.*",
-                "/art/logos/auto-favorites.*"]
+                "/art/battery/", "/art/grid/", "/art/shaders/", "/subsets/*.glsl",
+                "/art/logos/auto-allgames.*", "/art/logos/auto-favorites.*"]
     patterns += [f"/art/logos/{name}.*" for name in LARGE_SYSTEMS]
     stamp = dest / ".git" / "profile-sparse"
     wanted = "\n".join([commit] + patterns)
