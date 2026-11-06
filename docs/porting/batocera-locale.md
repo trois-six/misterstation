@@ -4,7 +4,7 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T06:17:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:42:14Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -16,6 +16,7 @@ sources:
   - { id: bato-help, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/HelpComponent.cpp, title: "Batocera HelpComponent.cpp" }
   - { id: bato-time, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/TimeUtil.cpp, title: "Batocera TimeUtil.cpp" }
   - { id: bato-keyboard, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiTextEditPopupKeyboard.cpp, title: "Batocera GuiTextEditPopupKeyboard.cpp" }
+  - { id: bato-screensaver, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiGeneralScreensaverOptions.cpp, title: "Batocera GuiGeneralScreensaverOptions.cpp (option values)" }
   - { id: unicode-bidi, resource: https://crates.io/crates/unicode-bidi/0.3.18, title: "unicode-bidi 0.3.18" }
   - { id: resources, resource: /porting/core-resources.md, title: "Core resources porting notes (fonts)" }
 ---
@@ -99,9 +100,44 @@ English output stays exactly ES's text[^decisions].
   '{}' COLLECTION", "{} GAMEPADS DETECTED", "{} GAMES AVAILABLE"); a
   message Batocera only has as a stem keeps ES's punctuation outside the
   translation (`format!("{}: {e}", tr("AN ERROR OCCURRED"))`).
+* **MiSTer system screens, content installer, Zaparoo**: every message
+  is a complete template, never a verb or a status piece translated
+  apart: `COULD NOT {} {}:\n{}` became `COULD NOT ENABLE {}:\n{}` and
+  `COULD NOT DISABLE {}:\n{}`, `NOTHING TO {}` became `NOTHING TO MOUNT`
+  and `NOTHING TO UNMOUNT`, `WI-FI: {} FAILED ({})` one message per
+  command of the Wi-Fi worker (`WI-FI: SCAN FAILED ({})`...), the service
+  states one message per combination (`RUNNING, STARTED AT BOOT`...), the
+  mapping files' question a plural message (`ngettext_above_one`, ES's
+  "S above one" kept in English). Status labels (`NOT CONNECTED`,
+  `ADAPTER DISABLED`, `MOUNTED`...), the CIFS settings and MiSTer.ini
+  group and choice tables (`n_` marked) go through the catalog. The
+  values stay as the system gives them: device names, SSIDs, versions,
+  sizes and the backends' error texts (English, like the system's own
+  messages); a list of independent states is joined with ", " (`EXFAT,
+  20GB FREE OF 64GB, MISTER STORAGE`), and technical names (SSH, FTP,
+  WPA2, HDMI, NTSC, RGB, CPU, DNS...) have no catalog entry. The English
+  of each rewritten message is unchanged, byte for byte.
+* **Option values**: ES's settings shown as their identifiers (POWER
+  SAVER MODES' `disabled`/`default`/`enhanced`/`instant`, SAVE METADATA's
+  `on exit`/`always`/`never`, TRANSITION STYLE, UI MODE's
+  `Full`/`Kiosk`/`Kid`, SCREENSAVER BEHAVIOR, the video screensaver's
+  SHOW GAME INFO, resolution and alignment, the slideshow's decoration
+  set) are listed with `tr(value)`, the value itself `n_` marked and
+  stored unchanged in `es_settings.cfg`, as Batocera lists
+  `_(value)`[^bato-screensaver]. The option list uppercases its names, so
+  the English display is ES's exact text; the keys are ES's lowercase
+  values (Batocera's catalogs have them, or their uppercase form for the
+  power saver modes, matched ignoring case).
+* **Contexts**: two MiSTer.ini words Batocera translates with another
+  meaning are translated in the context `mister.ini` (`tr_ctx`): the
+  INPUT options group (Batocera's INPUT is the scraper's text entry
+  button) and the FULL HDMI range (Batocera's Full is the UI mode).
 * **Comparisons on labels**: GuiMsgBox picks its icon and its "b" button
   from the button names; it now accepts the English and the translated
-  "YES", "OK" and "NO".
+  "YES", "OK" and "NO". The update screen compares its titles with their
+  translation (UPDATES & DOWNLOADS adds the downloads rows; LINUX UPDATE
+  is closed once the update starts, `is_titled` comparing uppercased as
+  menu titles are shown).
 * **On-screen keyboard**: its word keys (RESET, CANCEL) show their
   translation, as in Batocera, which translates the keys of more than one
   character[^bato-keyboard]; the layout tables keep the English names as
@@ -123,8 +159,9 @@ English output stays exactly ES's text[^decisions].
 ## Re-keying Batocera's translations
 
 `scripts/gen-locale.py <batocera checkout>` extracts the messages of the
-sources (`tr`, `tr_ctx`, `n_`, `ngettext`, help prompt actions; 746
-messages), writes the template `resources/locale/misterstation.pot`, and
+sources (`tr`, `tr_ctx`, `n_`, `ngettext`, help prompt actions; 1,334
+messages, test modules left out), writes the template
+`resources/locale/misterstation.pot`, and
 for each of Batocera's 35 languages[^bato-locale-dir] writes the
 translated messages only:
 
@@ -142,13 +179,13 @@ translated messages only:
    Batocera translation whose placeholders don't match the message is
    left out too.
 
-Coverage from Batocera: 498 of 1,017 messages in the complete Batocera
-languages (de, fr, pt_BR, ar...), down to 118 for nn_NO; 249 of the
-messages are the WI-FI COUNTRY names and most of the others are
+Coverage from Batocera: 541 to 544 of 1,334 messages in the complete
+Batocera languages (de, fr, pt_BR, ar...), down to 127 for nn_NO; 249 of
+the messages are the WI-FI COUNTRY names and most of the others are
 MiSTerStation's own (MiSTer system screens, controller mappings, web API,
-Zaparoo, screen reader). Sizes: 6-40 KB per catalog with Batocera's
-translations only, 58-77 KB for the ten completed languages, 1.4 MB for
-the 35, plus a 38 KB template. The
+Zaparoo, screen reader). Sizes: 7-44 KB per catalog with Batocera's
+translations only, 83-109 KB for the ten completed languages, 1.7 MB for
+the 35, plus a 53 KB template. The
 translators' work is MIT-licensed by Batocera; each catalog names
 Batocera's translators in its header and `LICENSES/batocera-locale.txt`
 lists them with the license.
@@ -164,7 +201,9 @@ translate into the main languages, every translation marked for review.
   them into `resources/locale/<language>/misterstation.po`; regenerating
   from Batocera never loses them, and **Batocera's translation wins**
   when both exist (an extra entry Batocera now translates is listed as
-  unused by `--report`).
+  unused by `--report`), except for a message with a context
+  (`msgctxt`), which takes the extra file's translation of that context
+  first: Batocera only has the word with its other meaning.
 * **Checks** (the generator stops on an error): every value of the
   message is in the translation (as many `{}`, or all numbered `{0}`..
   `{N-1}` to reorder them), a plural entry has the same `msgid_plural`
@@ -186,6 +225,14 @@ translate into the main languages, every translation marked for review.
   in a language as a `.po` skeleton, each with the source line that uses
   it (`#: src/...`); fill it into the extra file. `--report` lists, per
   language with an extra file, what is left untranslated.
+* **Extraction**: the generator reads every `.rs` file of `src/` but the
+  test files, and cuts the inline test modules (`#[cfg(test)] mod x {
+  }`, braces matched) out; a string continued over lines (a backslash
+  before the newline) and a call `rustfmt` wrote with a trailing comma
+  are found too. Before this, a file declaring `#[cfg(test)] mod tests;`
+  near its top lost every message after it (the content installer's),
+  and the long multi-line messages of the MiSTer screens were missed;
+  the messages found since were translated with the rest.
 * **Style**: ES's uppercase menu labels stay uppercase (Latin and
   Cyrillic), the lowercase help prompts follow each catalog's style
   (Batocera writes them uppercase in the Latin and Cyrillic languages),
@@ -204,28 +251,36 @@ translate into the main languages, every translation marked for review.
 * **License**: the translations are MiSTerStation's own work, under the
   project's license; Batocera's stay credited as before.
 
-Coverage, of 1,017 messages (all complete, every extra translation to
+Coverage, of 1,334 messages (all complete, every extra translation to
 review):
 
 | Language | From Batocera | Extra (to review) |
 |---|---|---|
-| French (`fr`) | 498 | 519 |
-| German (`de`) | 498 | 519 |
-| Spanish (`es`) | 493 | 524 |
-| Italian (`it`) | 491 | 526 |
-| Portuguese, Brazil (`pt_BR`) | 498 | 519 |
-| Portuguese, Portugal (`pt_PT`) | 498 | 519 |
-| Japanese (`ja_JP`) | 498 | 519 |
-| Korean (`ko`) | 491 | 526 |
-| Simplified Chinese (`zh_CN`) | 494 | 523 |
-| Russian (`ru_RU`) | 491 | 526 |
+| French (`fr`) | 541 | 793 |
+| German (`de`) | 541 | 793 |
+| Spanish (`es`) | 536 | 798 |
+| Italian (`it`) | 534 | 800 |
+| Portuguese, Brazil (`pt_BR`) | 541 | 793 |
+| Portuguese, Portugal (`pt_PT`) | 541 | 793 |
+| Japanese (`ja_JP`) | 541 | 793 |
+| Korean (`ko`) | 534 | 800 |
+| Simplified Chinese (`zh_CN`) | 537 | 797 |
+| Russian (`ru_RU`) | 534 | 800 |
 
-The 25 other languages keep Batocera's coverage (118 to 498 messages).
+The 25 other languages keep Batocera's coverage (127 to 544 messages).
 Points the translators flagged for the reviewers: the word used for
 "mapping" (each language picked one of its catalog's terms), SAFEGUARDS
-(the Linux update's checks), MAIN'S DEFAULT, and the labels that an
-English template wraps (`COULD NOT {}` in the MiSTer screens, see
-Deferred), translated as infinitives or noun phrases.
+(the Linux update's checks), MAIN'S DEFAULT; for the system screens'
+templates: the gender of short status labels whose subject the English
+leaves out (MOUNTED: a share; NOT SET, NOT FITTED: the clock; NOT
+GENERATED YET: the host keys), the counted messages (`{} FILES TO
+UPDATE`, `AND {} MORE FILES`: neutral forms such as "FILES TO UPDATE: {}"
+in the languages whose nouns follow the number), the option values
+(`low`/`high`/`max` agreeing with Batocera's `medium`), BLUETOOTH POWER
+FAILED (on or off), the controller mapping introduction (adapted from
+Batocera's, whose text names the south button where ES's English names
+the east one), and the Japanese, Chinese and Korean templates that
+reorder their values (`{0}`, `{1}`).
 
 ## Language picker and reload (T5)
 
@@ -288,7 +343,8 @@ Only with an Arabic or Hebrew UI language (`locale::is_rtl`, Batocera's
 | `is_rtl` in `build_text_cache` | one relaxed atomic load | one scan for right-to-left characters per text build; shaping and the bidi pass (a few small vectors) only for lines that have them |
 | `unicode-bidi` | linked, never called | see above; adds 44 KB to the ARMv7 binary (measured) |
 | Language switch | | one catalog parse (first time), the main menu rebuilt, the views reloaded (as any reload) |
-| Completed catalogs (ten languages) | | about twice the size of Batocera's part (58-77 KB): parse time and RAM about doubled, estimated at 40-80 ms on the DE10-Nano and about 120 KB of RAM per language loaded |
+| Completed catalogs (ten languages) | | 83-109 KB, more than twice Batocera's part: estimated at 55-110 ms of parsing on the DE10-Nano and about 170 KB of RAM per language loaded |
+| Templates of the system screens, option values | `locale::fmt` instead of `format!`: one string built per message, as before | one lookup more per message or option row, when it is built (never per frame) |
 | WI-FI COUNTRY list | the table's order, 249 short strings copied as before | 249 lookups and a sort of 249 names (a folded copy per comparison) when the Wi-Fi rows are built, never per frame |
 | Keyboard word keys | | two lookups when the keyboard is built, one or two per key press |
 
@@ -320,18 +376,9 @@ None in this area.
 
 * The extra translations are machine translations to review (see
   above); the other 25 languages have no extra file yet.
-* Messages still built in English from pieces, so no catalog entry
-  reaches them: in the MiSTer system screens, `format!` messages and
-  status labels (`COULD NOT {} ...`, `STARTING {}...`, `{} ENABLED`,
-  `NOTHING TO {}`, `CONNECTED TO {}`, `WRONG KEY FOR {}`, `NOT
-  CONNECTED`, `ADAPTER DISABLED`... in `services.rs`, `security.rs`,
-  `storage.rs`, `updates.rs`, `date_time.rs`, `ini_settings.rs`,
-  `bluetooth.rs`, `controllers.rs`, `network.rs` of
-  `src/app/guis/mister/`, and a few in `content_installer.rs` and
-  `zaparoo.rs`), and ES's option values listed as identifiers (power
-  saver modes, SAVE METADATA's `on exit` / `always` / `never`, transition
-  styles...). They need rewriting into one template per case, as done for
-  the rest of the UI, before they can be translated.
+* The system backends' error texts (`{}` values of the MiSTer screens'
+  messages: process failures, `wpa_supplicant` replies, file errors) stay
+  in English, as the system's own messages do.
 * Batocera's `es_features` catalogs (emulator option names) are not
   loaded: the feature names come from `es_features.cfg` as text.
 
@@ -351,6 +398,14 @@ None in this area.
   `scripts/locale-extra/*.po` entry keeps its values, has the bundled
   catalog's number of plural forms, and is in the bundled catalog (the
   generator ran); the ten languages have an extra file.
+* System screens: the English of each rewritten message is checked
+  against the former pieces (the service states, every Wi-Fi command's
+  failure, the Samba password rule against the backend's uppercased
+  error; the screens' existing tests keep their English messages), and a
+  test catalog fills the Wi-Fi templates. `gui_menu` test: in French,
+  POWER SAVER MODES and SAVE METADATA list the translated values and
+  `es_settings.cfg` gets ES's (`always`). Every character of the ten
+  catalogs was checked against the bundled fonts' `cmap` tables again.
 * Keyboard test: with a catalog, the RESET and CANCEL keys show their
   translation and still reset and cancel. Countries test: English keeps
   the table's order; translated names are sorted again (`Allemagne`
