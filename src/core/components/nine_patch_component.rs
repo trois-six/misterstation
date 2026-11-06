@@ -281,6 +281,21 @@ impl NinePatchComponent {
         self.update_colors();
     }
 
+    /// The image path (`mPath`).
+    pub fn get_image_path(&self) -> &str {
+        &self.path
+    }
+
+    /// `mEdgeColor`.
+    pub fn get_edge_color(&self) -> u32 {
+        self.edge_color
+    }
+
+    /// `mCenterColor`.
+    pub fn get_center_color(&self) -> u32 {
+        self.center_color
+    }
+
     /// `getCornerSize`.
     pub fn get_corner_size(&self) -> Vec2 {
         self.corner_size

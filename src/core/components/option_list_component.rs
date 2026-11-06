@@ -27,6 +27,7 @@ use std::rc::{Rc, Weak};
 use super::component_list::{self, ComponentListRow};
 use super::image_component::ImageComponent;
 use super::menu_component::MenuComponent;
+use super::menu_theme::menu_theme;
 use super::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
@@ -64,7 +65,9 @@ impl OptionListPopup {
         let mut menu = MenuComponent::new(title);
         let multi_select = parent.multi_select;
 
-        let font = Font::get(font_size_medium() as i32, Font::get_default_path());
+        // Batocera: the menu theme's text font and color (ES's by default)
+        let theme = menu_theme();
+        let font = theme.text_font();
         let mut row = ComponentListRow::new();
 
         // for select all/none
@@ -76,7 +79,7 @@ impl OptionListPopup {
                 gui_component::make(TextComponent::with_text(
                     &string_util::to_upper(&it.name),
                     font.clone(),
-                    0x777777FF,
+                    theme.text_color,
                     Alignment::Left,
                 )),
                 true,
@@ -260,12 +263,21 @@ impl<T: Clone + 'static> OptionListComponent<T> {
     }
 
     /// The body of ES's constructor.
+    ///
+    /// Batocera: the menu theme's text font and color, its arrow images
+    /// tinted with the text color. With a RetroPie theme: ES's light font
+    /// and untinted arrows.
     fn init(&mut self) {
-        let font = Font::get(font_size_medium() as i32, FONT_PATH_LIGHT);
+        let theme = menu_theme();
+        let font = if theme.themed {
+            theme.text_font()
+        } else {
+            Font::get(font_size_medium() as i32, FONT_PATH_LIGHT)
+        };
         {
             let mut text = self.text.borrow_mut();
             text.set_font(Some(font.clone()));
-            text.set_color(0x777777FF);
+            text.set_color(theme.text_color);
             text.set_horizontal_alignment(Alignment::Center);
         }
         self.base.add_child(self.text.clone());
@@ -273,23 +285,28 @@ impl<T: Clone + 'static> OptionListComponent<T> {
         let letter_height = self.text_letter_height();
         self.left_arrow.borrow_mut().set_resize(0.0, letter_height);
         self.right_arrow.borrow_mut().set_resize(0.0, letter_height);
+        if theme.themed {
+            for arrow in [&self.left_arrow, &self.right_arrow] {
+                arrow.borrow_mut().set_color_shift(theme.text_color);
+            }
+        }
 
         if self.multi_select {
             self.right_arrow
                 .borrow_mut()
-                .set_image(":/arrow.svg", false);
+                .set_image(&theme.icons.arrow, false);
             self.base.add_child(self.right_arrow.clone());
         } else {
             {
                 let mut left = self.left_arrow.borrow_mut();
-                left.set_image(":/option_arrow.svg", false);
+                left.set_image(&theme.icons.option_arrow, false);
                 left.set_flip_x(true);
             }
             self.base.add_child(self.left_arrow.clone());
 
             self.right_arrow
                 .borrow_mut()
-                .set_image(":/option_arrow.svg", false);
+                .set_image(&theme.icons.option_arrow, false);
             self.base.add_child(self.right_arrow.clone());
         }
 
@@ -449,6 +466,13 @@ impl<T: Clone + 'static> GuiComponent for OptionListComponent<T> {
     }
     fn base_mut(&mut self) -> &mut GuiComponentBase {
         &mut self.base
+    }
+
+    /// Batocera's `setColor`: the text and the arrows' tint.
+    fn set_menu_color(&mut self, color: u32) {
+        self.text.borrow_mut().set_menu_color(color);
+        self.left_arrow.borrow_mut().set_menu_color(color);
+        self.right_arrow.borrow_mut().set_menu_color(color);
     }
 
     /// handles positioning/resizing of text and arrows

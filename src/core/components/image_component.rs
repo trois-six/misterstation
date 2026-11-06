@@ -741,6 +741,11 @@ impl ImageComponent {
         self.update_vertices();
     }
 
+    /// `mColorShift`.
+    pub fn get_color_shift(&self) -> u32 {
+        self.color_shift
+    }
+
     /// `setColorShift`: multiply all pixels in the image by this color when
     /// rendering.
     pub fn set_color_shift(&mut self, color: u32) {
@@ -936,6 +941,13 @@ impl GuiComponent for ImageComponent {
     }
     fn base_mut(&mut self) -> &mut GuiComponentBase {
         &mut self.base
+    }
+
+    /// Batocera's `setColor`: `setColorShift` (only when it changes).
+    fn set_menu_color(&mut self, color: u32) {
+        if self.color_shift != color || self.color_shift_end != color {
+            self.set_color_shift(color);
+        }
     }
 
     /// `getSize`: the cropped size.

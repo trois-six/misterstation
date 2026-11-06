@@ -431,6 +431,13 @@ pub trait GuiComponent: AsAny {
     fn on_focus_gained(&mut self) {}
     fn on_focus_lost(&mut self) {}
 
+    /// Batocera's virtual `setColor`, as its `ComponentList` calls it on
+    /// the elements of the visible rows with a `batocera` menu theme (the
+    /// text color, or the selected color on the selected row). Nothing by
+    /// default; the menu controls recolor their text or tint their images,
+    /// and only when the color changes.
+    fn set_menu_color(&mut self, _color: u32) {}
+
     fn on_show(&mut self) {
         for c in &self.base().children {
             c.borrow_mut().on_show();

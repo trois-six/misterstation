@@ -270,11 +270,26 @@ impl MenuTheme {
     /// `setCenterColor(Background.centerColor)`,
     /// `setCornerSize(Background.cornerSize)`). By default ES's
     /// `:/frame.png`, white, 16 px corners: what ES's frames have.
+    ///
+    /// Only what differs from the frame's current look is set (each setter
+    /// rebuilds the vertices).
     pub fn apply_frame(&self, frame: &mut NinePatchComponent) {
-        frame.set_image_path(&self.frame.path);
-        frame.set_edge_color(self.background_color);
-        frame.set_center_color(self.frame.center_color);
-        frame.set_corner_size_v(self.frame.corner_size);
+        if frame.get_image_path() != self.frame.path {
+            frame.set_image_path(&self.frame.path);
+        }
+        if frame.get_edge_color() != self.background_color {
+            frame.set_edge_color(self.background_color);
+        }
+        if frame.get_center_color() != self.frame.center_color {
+            frame.set_center_color(self.frame.center_color);
+        }
+        let corner = Vec2::new(
+            self.frame.corner_size.x.trunc(),
+            self.frame.corner_size.y.trunc(),
+        );
+        if frame.get_corner_size() != corner {
+            frame.set_corner_size_v(corner);
+        }
     }
 
     /// `Title.font`.

@@ -4,6 +4,7 @@
 //! Should hopefully be switched to use images instead of text in the future.
 
 use super::image_component::ImageComponent;
+use super::menu_theme::menu_theme;
 use crate::core::gui_component::{GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
@@ -28,11 +29,20 @@ impl SwitchComponent {
             image: ImageComponent::new(),
             state,
         };
-        c.image.set_image(":/off.svg", false);
-        c.image.set_resize(
-            0.0,
-            Font::get(font_size_medium() as i32, FONT_PATH_REGULAR).get_letter_height(),
-        );
+        let theme = menu_theme();
+        if theme.themed {
+            // Batocera: the menu theme's images, tinted with its text
+            // color, 1.1 text lines high
+            c.image.set_image(&theme.icons.off, false);
+            c.image.set_color_shift(theme.text_color);
+            c.image.set_resize(0.0, theme.text_font().get_height(1.1));
+        } else {
+            c.image.set_image(":/off.svg", false);
+            c.image.set_resize(
+                0.0,
+                Font::get(font_size_medium() as i32, FONT_PATH_REGULAR).get_letter_height(),
+            );
+        }
         let size = c.image.get_size();
         c.base.set_size_raw(size);
         c
@@ -51,8 +61,11 @@ impl SwitchComponent {
 
     /// `onStateChanged`.
     fn on_state_changed(&mut self) {
+        // Batocera: the menu theme's images (ES's by default)
+        let theme = menu_theme();
+        let icons = &theme.icons;
         self.image
-            .set_image(if self.state { ":/on.svg" } else { ":/off.svg" }, false);
+            .set_image(if self.state { &icons.on } else { &icons.off }, false);
     }
 
     /// `mImage`.
@@ -88,6 +101,13 @@ impl GuiComponent for SwitchComponent {
         }
 
         false
+    }
+
+    /// Batocera's `setColor`: the image's tint.
+    fn set_menu_color(&mut self, color: u32) {
+        if self.image.get_color_shift() != color {
+            self.image.set_color_shift(color);
+        }
     }
 
     fn render(&mut self, parent_trans: &Transform) {

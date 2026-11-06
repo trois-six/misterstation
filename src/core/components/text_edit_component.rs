@@ -15,6 +15,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use super::menu_theme::menu_theme;
 use super::nine_patch_component::NinePatchComponent;
 use crate::core::backend::keycodes::{
     SDLK_DELETE, SDLK_END, SDLK_ESCAPE, SDLK_HOME, SDLK_LEFT, SDLK_RETURN, SDLK_RIGHT,
@@ -93,6 +94,12 @@ pub struct TextEditComponent {
     reveal: Option<(usize, i32)>,
     /// What a password field draws (empty otherwise).
     masked: String,
+
+    /// The text color: the menu theme's `Text.color` (ES's `0x777777`).
+    color: u32,
+    /// The cursor color: the text color with a `batocera` menu theme
+    /// (Batocera), else ES's black.
+    cursor_color: u32,
 }
 
 impl Default for TextEditComponent {
@@ -103,8 +110,13 @@ impl Default for TextEditComponent {
 
 impl TextEditComponent {
     /// `TextEditComponent(window)`.
+    ///
+    /// Batocera: the menu theme's text-input images (`Icons`) and text
+    /// color, the cursor in the text color (ES's images, grey and black by
+    /// default).
     pub fn new() -> Self {
-        let r#box = gui_component::make(NinePatchComponent::new(":/textinput_ninepatch.png"));
+        let theme = menu_theme();
+        let r#box = gui_component::make(NinePatchComponent::new(&theme.icons.textinput_ninepatch));
         let mut c = Self {
             base: GuiComponentBase::new(),
             text: String::new(),
@@ -122,6 +134,12 @@ impl TextEditComponent {
             password: false,
             reveal: None,
             masked: String::new(),
+            color: theme.text_color,
+            cursor_color: if theme.themed {
+                theme.text_color
+            } else {
+                0x000000FF
+            },
         };
         c.base.add_child(r#box);
 
@@ -303,7 +321,7 @@ impl TextEditComponent {
             self.update_masked();
         }
 
-        let color = 0x77777700 | u32::from(self.get_opacity());
+        let color = (self.color & 0xFFFFFF00) | u32::from(self.get_opacity());
         let text = self.shown_text();
         let cache = if self.is_multiline() {
             let wrapped_text = self.font.wrap_text(text, self.get_text_area_size().x);
@@ -416,14 +434,14 @@ impl GuiComponent for TextEditComponent {
         self.focused = true;
         self.r#box
             .borrow_mut()
-            .set_image_path(":/textinput_ninepatch_active.png");
+            .set_image_path(&menu_theme().icons.textinput_ninepatch_active);
     }
 
     fn on_focus_lost(&mut self) {
         self.focused = false;
         self.r#box
             .borrow_mut()
-            .set_image_path(":/textinput_ninepatch.png");
+            .set_image_path(&menu_theme().icons.textinput_ninepatch);
     }
 
     fn on_size_changed(&mut self) {
@@ -588,8 +606,8 @@ impl GuiComponent for TextEditComponent {
                 cursor_pos.y + (font_height - cursor_height) / 2.0,
                 2.0,
                 cursor_height,
-                0x000000FF,
-                0x000000FF,
+                self.cursor_color,
+                self.cursor_color,
             );
         }
     }

@@ -280,6 +280,13 @@ impl GuiComponent for DateTimeEditComponent {
         &mut self.base
     }
 
+    /// Batocera's `setColor` (only when it changes).
+    fn set_menu_color(&mut self, color: u32) {
+        if self.color != color {
+            self.set_color(color);
+        }
+    }
+
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         if input.value == 0 {
             return false;

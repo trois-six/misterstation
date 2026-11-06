@@ -43,9 +43,7 @@ use crate::core::locale;
 use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::renderer::effects::MenuShaderLayer;
-use crate::core::resources::font::{
-    Alignment, DEFAULT_LINE_SPACING, Font, font_size_large, font_size_medium,
-};
+use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font};
 use crate::core::theme_data;
 use crate::core::utils::string_util;
 use crate::core::window;
@@ -69,9 +67,10 @@ pub fn subtitle_vert_padding() -> f32 {
     renderer::get_screen_height() as f32 * 0.019
 }
 
-/// `Font::get(FONT_SIZE_MEDIUM)`.
+/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
+/// the same font by default).
 fn font_medium() -> Rc<Font> {
-    Font::get(font_size_medium() as i32, Font::get_default_path())
+    menu_theme().text_font()
 }
 
 /// The title and the subtitle under it (Batocera's `mHeaderGrid`), in the
@@ -146,25 +145,92 @@ pub struct MenuComponent {
     max_height: f32,
     /// The menu theme's `menuShader` (Batocera's
     /// `mBackground.setPostProcessShader`): what is drawn under the frame,
-    /// blurred once. `None` without one (every RetroPie theme).
-    menu_shader: Option<Box<MenuShaderLayer>>,
+    /// blurred once. Inactive without one (every RetroPie theme).
+    menu_shader: MenuFrameShader,
 }
 
-/// ES's frame image, which [`MenuComponent`] gives its background: opaque
-/// over the frame's inside, where the `menuShader` layer is drawn.
+/// ES's frame image (the menu theme's default frame): opaque over the
+/// frame's inside, where the `menuShader` layer is drawn.
 const FRAME_PATH: &str = ":/frame.png";
 
-impl MenuComponent {
-    /// `MenuComponent(window, title)` with ES's default title font
-    /// (`Font::get(FONT_SIZE_LARGE)`).
-    pub fn new(title: &str) -> Self {
-        Self::new_ex(
-            title,
-            Font::get(font_size_large() as i32, Font::get_default_path()),
+/// Batocera's post-process shader of a menu or popup frame
+/// (`NinePatchComponent::setPostProcessShader(Background.menuShader)`, on
+/// `MenuComponent`, `GuiMsgBox`, the text-edit popups...): what is drawn
+/// under the frame's inside, processed once by the menu theme's
+/// `menuShader` and drawn under the frame ([`MenuShaderLayer`], computed
+/// again only when the frame moves or changes size). Inactive without a
+/// `menuShader` the software renderer renders: one `None` test per draw.
+#[derive(Default)]
+pub struct MenuFrameShader(Option<Box<MenuShaderLayer>>);
+
+impl MenuFrameShader {
+    /// The menu theme's `menuShader`, if any.
+    pub fn from_menu_theme() -> Self {
+        Self(
+            theme_data::menu::get_menu_theme()
+                .background
+                .menu_shader
+                .as_ref()
+                .and_then(|s| MenuShaderLayer::from_shader(&s.path, &s.parameters))
+                .map(Box::new),
         )
     }
 
-    /// `MenuComponent(window, title, titleFont)`.
+    /// Whether there is a shader.
+    pub fn is_active(&self) -> bool {
+        self.0.is_some()
+    }
+
+    /// The layer (`None` without a shader).
+    pub fn layer(&self) -> Option<&MenuShaderLayer> {
+        self.0.as_deref()
+    }
+
+    /// Batocera's `NinePatchComponent::render` post-process part, before
+    /// `frame` is drawn (`parent_trans`: the transform of the frame's
+    /// parent). Skipped while the frame hides it entirely: ES's frame
+    /// image, opaque over the frame's inside, with opaque colors and
+    /// opacity (Batocera computes it there too; nothing of it shows).
+    pub fn render(&mut self, frame: &mut NinePatchComponent, parent_trans: &Transform) {
+        let Some(layer) = self.0.as_deref_mut() else {
+            return;
+        };
+        if !frame.is_visible() {
+            return;
+        }
+        let opacity = frame.get_opacity();
+        let opaque = opacity == 255
+            && frame.get_image_path() == FRAME_PATH
+            && frame
+                .vertices()
+                .is_some_and(|v| v.iter().all(|v| v.col & 0xFF == 0xFF));
+        if opaque {
+            layer.reset();
+            return;
+        }
+        let t = *parent_trans * frame.get_transform();
+        let size = frame.get_size();
+        let top_left = t * Vec3::ZERO;
+        let bottom_right = t * Vec3::new(size.x, size.y, 0.0);
+        layer.render(
+            Vec2::new(top_left.x, top_left.y),
+            Vec2::new(bottom_right.x - top_left.x, bottom_right.y - top_left.y),
+            frame.get_corner_size(),
+            opacity,
+        );
+    }
+}
+
+impl MenuComponent {
+    /// `MenuComponent(window, title)` with the default title font
+    /// (`Font::get(FONT_SIZE_LARGE)`, Batocera: the menu theme's).
+    pub fn new(title: &str) -> Self {
+        Self::new_ex(title, menu_theme().title_font())
+    }
+
+    /// `MenuComponent(window, title, titleFont)`. Batocera ignores
+    /// `titleFont` and takes the menu theme's title font: so does a
+    /// `batocera` menu theme here.
     pub fn new_ex(title: &str, title_font: Rc<Font>) -> Self {
         Self::build(title, title_font, false)
     }
@@ -173,14 +239,16 @@ impl MenuComponent {
     /// (Batocera): a menu with a row of tabs between its title and its
     /// list (see [`add_tab`](Self::add_tab)).
     pub fn new_tabbed(title: &str) -> Self {
-        Self::build(
-            title,
-            Font::get(font_size_large() as i32, Font::get_default_path()),
-            true,
-        )
+        Self::build(title, menu_theme().title_font(), true)
     }
 
     fn build(title: &str, title_font: Rc<Font>, tabbed: bool) -> Self {
+        let theme = menu_theme();
+        let title_font = if theme.themed {
+            theme.title_font()
+        } else {
+            title_font
+        };
         let background = gui_component::make(NinePatchComponent::new(""));
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(
             1,
@@ -191,22 +259,23 @@ impl MenuComponent {
         base.add_child(background.clone());
         base.add_child(grid.clone());
 
-        background.borrow_mut().set_image_path(FRAME_PATH);
+        // Batocera: the menu theme's frame (ES's `:/frame.png` by default)
+        theme.apply_frame(&mut background.borrow_mut());
 
         // Batocera: the menu theme's post-process shader of the frame
-        let menu_shader = theme_data::menu::get_menu_theme()
-            .background
-            .menu_shader
-            .as_ref()
-            .and_then(|s| MenuShaderLayer::from_shader(&s.path, &s.parameters))
-            .map(Box::new);
+        let menu_shader = MenuFrameShader::from_menu_theme();
 
         // set up title
         let title_cmp = gui_component::make(TextComponent::new());
         {
             let mut t = title_cmp.borrow_mut();
             t.set_horizontal_alignment(Alignment::Center);
-            t.set_color(0x555555FF);
+            t.set_color(theme.title_color);
+            // Batocera: a title background in the title's selector color
+            if theme.title_selector_color != 0x555555FF {
+                t.set_background_color(theme.title_selector_color);
+                t.set_render_background(true);
+            }
         }
 
         // set up list which will never change (externally, anyway)
@@ -519,7 +588,7 @@ impl MenuComponent {
             gui_component::make(TextComponent::with_text(
                 &string_util::to_upper(label),
                 font_medium(),
-                0x777777FF,
+                menu_theme().text_color,
                 Alignment::start(),
             )),
             true,
@@ -813,50 +882,16 @@ impl MenuComponent {
         &self.grid
     }
 
-    /// `mBackground`. Its image stays ES's frame (`FRAME_PATH`): the
-    /// `menuShader` layer is skipped while its colors are opaque.
+    /// `mBackground`: the menu theme's frame (ES's `:/frame.png` by
+    /// default, over which the `menuShader` layer is skipped while its
+    /// colors are opaque).
     pub fn background(&self) -> &Rc<RefCell<NinePatchComponent>> {
         &self.background
     }
 
     /// The `menuShader` layer drawn under the frame (`None` without one).
     pub fn menu_shader(&self) -> Option<&MenuShaderLayer> {
-        self.menu_shader.as_deref()
-    }
-
-    /// Batocera's `NinePatchComponent::render` post-process part, before
-    /// the frame is drawn: the menu theme's `menuShader` applied to what
-    /// is under the frame's inside. Skipped while the frame hides it
-    /// entirely: ES's frame image, opaque over the frame's inside, with
-    /// opaque colors and opacity (Batocera computes it there too; nothing
-    /// of it shows).
-    fn render_menu_shader(&mut self, trans: &Transform) {
-        let Some(layer) = self.menu_shader.as_deref_mut() else {
-            return;
-        };
-        let mut bg = self.background.borrow_mut();
-        if !bg.is_visible() {
-            return;
-        }
-        let opacity = bg.get_opacity();
-        let opaque = opacity == 255
-            && bg
-                .vertices()
-                .is_some_and(|v| v.iter().all(|v| v.col & 0xFF == 0xFF));
-        if opaque {
-            layer.reset();
-            return;
-        }
-        let t = *trans * bg.get_transform();
-        let size = bg.get_size();
-        let top_left = t * Vec3::ZERO;
-        let bottom_right = t * Vec3::new(size.x, size.y, 0.0);
-        layer.render(
-            Vec2::new(top_left.x, top_left.y),
-            Vec2::new(bottom_right.x - top_left.x, bottom_right.y - top_left.y),
-            bg.get_corner_size(),
-            opacity,
-        );
+        self.menu_shader.layer()
     }
 }
 
@@ -902,8 +937,9 @@ impl GuiComponent for MenuComponent {
             return;
         }
         let trans = *parent_trans * self.get_transform();
-        if self.menu_shader.is_some() {
-            self.render_menu_shader(&trans);
+        if self.menu_shader.is_active() {
+            self.menu_shader
+                .render(&mut self.background.borrow_mut(), &trans);
         }
         self.base.render_children(&trans);
     }
@@ -990,8 +1026,13 @@ pub fn make_arrow() -> Rc<RefCell<ImageComponent>> {
     let bracket = gui_component::make(ImageComponent::new());
     {
         let mut b = bracket.borrow_mut();
-        b.set_image(":/arrow.svg", false);
-        b.set_resize(0.0, math::round(font_medium().get_letter_height()));
+        // Batocera: the menu theme's arrow, tinted with the text color
+        let theme = menu_theme();
+        b.set_image(&theme.icon_arrow, false);
+        if theme.themed {
+            b.set_color_shift(theme.text_color);
+        }
+        b.set_resize(0.0, math::round(theme.text_font().get_letter_height()));
         // Batocera (T3): the arrow points left in RTL
         if locale::is_rtl() {
             b.set_flip_x(true);

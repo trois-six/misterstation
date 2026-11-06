@@ -68,6 +68,11 @@ pub struct ComponentGrid {
     cells: Vec<GridEntry>,
 
     cursor: Vec2i,
+
+    /// `mSeparatorColor` (Batocera): the menu theme's
+    /// `Grid.separatorColor`, else its `Text.separatorColor` (ES's
+    /// `0xC6C7C6FF` by default).
+    separator_color: u32,
 }
 
 impl ComponentGrid {
@@ -83,6 +88,7 @@ impl ComponentGrid {
             grid_size: grid_dimensions,
             cells: Vec::with_capacity((grid_dimensions.x * grid_dimensions.y) as usize),
             cursor: Vec2i::new(0, 0),
+            separator_color: super::menu_theme::menu_theme().grid_separator_color,
         }
     }
 
@@ -262,7 +268,7 @@ impl ComponentGrid {
     fn update_separators(&mut self) {
         self.lines.clear();
 
-        let color = 0xC6C7C6FF;
+        let color = self.separator_color;
         let draw_all = settings::get_bool("DebugGrid");
 
         let mut lines = std::mem::take(&mut self.lines);

@@ -1,18 +1,22 @@
 //! Port of `es-core/src/components/SliderComponent.{h,cpp}`.
 //!
 //! Used to display/edit a value between some min and max values.
+//!
+//! Batocera: the menu theme's knob image (`Icons.knob`), text font and
+//! color (`mColor`: the line, the value and the knob's tint, recolored on
+//! the selected row by `setColor`). With a RetroPie theme: ES's knob,
+//! untinted, and ES's grey.
 
 use std::rc::Rc;
 
 use super::image_component::ImageComponent;
+use super::menu_theme::menu_theme;
 use crate::core::gui_component::{GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::math::Transform;
 use crate::core::renderer;
-use crate::core::resources::font::{
-    DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, FONT_PATH_REGULAR, Font, TextCache, font_size_medium,
-};
+use crate::core::resources::font::{DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, Font, TextCache};
 
 const MOVE_REPEAT_DELAY: i32 = 500;
 const MOVE_REPEAT_RATE: i32 = 40;
@@ -33,6 +37,12 @@ pub struct SliderComponent {
     suffix: String,
     font: Option<Rc<Font>>,
     value_cache: Option<TextCache>,
+
+    /// `mColor` (Batocera): the menu theme's text color (ES's
+    /// `0x777777FF`).
+    color: u32,
+    /// The knob is tinted with `color` (a `batocera` menu theme).
+    tint_knob: bool,
 }
 
 impl SliderComponent {
@@ -56,14 +66,23 @@ impl SliderComponent {
             suffix: suffix.to_owned(),
             font: None,
             value_cache: None,
+            color: 0x777777FF,
+            tint_knob: false,
         };
 
+        let theme = menu_theme();
+        c.color = theme.text_color;
+        c.tint_knob = theme.themed;
+
         c.knob.set_origin(0.5, 0.5);
-        c.knob.set_image(":/slider_knob.svg", false);
+        c.knob.set_image(&theme.icons.knob, false);
+        if c.tint_knob {
+            c.knob.set_color_shift(c.color);
+        }
 
         c.set_size(
             renderer::get_screen_width() as f32 * 0.15,
-            Font::get(font_size_medium() as i32, FONT_PATH_REGULAR).get_letter_height(),
+            theme.text_font().get_letter_height(),
         );
         c
     }
@@ -100,7 +119,7 @@ impl SliderComponent {
                 &val,
                 size.x - text_size.x,
                 (size.y - text_size.y) / 2.0,
-                0x777777FF,
+                self.color,
             );
             cache.metrics.size.x = text_size.x; // fudge the width
             self.value_cache = Some(cache);
@@ -229,8 +248,8 @@ impl GuiComponent for SliderComponent {
             size.y / 2.0 - line_width / 2.0,
             width,
             line_width,
-            0x777777FF,
-            0x777777FF,
+            self.color,
+            self.color,
         );
 
         //render knob
@@ -249,6 +268,20 @@ impl GuiComponent for SliderComponent {
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         vec![("left/right".to_owned(), "change".to_owned())]
+    }
+
+    /// Batocera's `setColor`: the line, the value and the knob (rebuilt
+    /// only when the color changes; Batocera rebuilds the value on every
+    /// call, every frame).
+    fn set_menu_color(&mut self, color: u32) {
+        if self.color == color {
+            return;
+        }
+        self.color = color;
+        self.knob.set_color_shift(color);
+        if let Some(cache) = &mut self.value_cache {
+            cache.set_color(color);
+        }
     }
 
     fn speech_text(&self) -> Option<String> {

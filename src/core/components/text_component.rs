@@ -305,6 +305,11 @@ impl TextComponent {
         self.on_color_changed();
     }
 
+    /// `getColor`.
+    pub fn get_color(&self) -> u32 {
+        self.color
+    }
+
     /// `setBackgroundColor`: set the color of the background box.
     pub fn set_background_color(&mut self, color: u32) {
         self.bg_color = color;
@@ -531,6 +536,13 @@ impl GuiComponent for TextComponent {
     }
     fn base_mut(&mut self) -> &mut GuiComponentBase {
         &mut self.base
+    }
+
+    /// Batocera's `setColor` (only when it changes).
+    fn set_menu_color(&mut self, color: u32) {
+        if self.color != color {
+            self.set_color(color);
+        }
     }
 
     fn on_size_changed(&mut self) {

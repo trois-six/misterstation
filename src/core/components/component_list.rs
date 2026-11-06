@@ -304,6 +304,27 @@ pub fn notify_parent_size_changed(child: ComponentId) {
     });
 }
 
+/// The colors Batocera's `ComponentList::render` reads from a `batocera`
+/// menu theme (taken when the list is built).
+#[derive(Debug, Clone, Copy)]
+struct ListTheme {
+    selector_color: u32,
+    selector_gradient_color: u32,
+    selector_gradient_horizontal: bool,
+    selected_color: u32,
+    background_color: u32,
+    separator_color: u32,
+    text_color: u32,
+    group_color: u32,
+    group_separator_color: u32,
+}
+
+/// `color` with its alpha scaled by `opacity` (0 to 1), as Batocera's
+/// `color & 0xFFFFFF00 | (unsigned char)((color & 0xFF) * opacity)`.
+fn alpha_scaled(color: u32, opacity: f32) -> u32 {
+    (color & 0xFFFFFF00) | u32::from(((color & 0xFF) as f32 * opacity) as u8)
+}
+
 /// `class ComponentList : public IList<ComponentListRow, void*>` (Batocera:
 /// `IList<ComponentListRow, std::string>`, the row's user data).
 pub struct ComponentList {
@@ -327,6 +348,8 @@ pub struct ComponentList {
     old_cursor: i32,
     /// The menu theme's `Group.separatorColor` when the list was built.
     group_separator_color: u32,
+    /// Batocera's drawing with a `batocera` menu theme (`None`: ES's).
+    themed: Option<ListTheme>,
 
     self_weak: Weak<RefCell<ComponentList>>,
 }
@@ -338,6 +361,17 @@ impl ComponentList {
         // mScrollbar.loadFromMenuTheme()
         let scrollbar = ScrollbarComponent::from_menu_theme(&theme).map(Box::new);
         let group_separator_color = theme.group.separator_color;
+        let themed = theme.themed.then(|| ListTheme {
+            selector_color: theme.text_selector_color,
+            selector_gradient_color: theme.text_selector_gradient_color,
+            selector_gradient_horizontal: theme.text_selector_gradient_horizontal,
+            selected_color: theme.text_selected_color,
+            background_color: theme.background_color,
+            separator_color: theme.text_separator_color,
+            text_color: theme.text_color,
+            group_color: theme.group.color,
+            group_separator_color,
+        });
         Rc::new_cyclic(|self_weak| {
             RefCell::new(Self {
                 base: GuiComponentBase::new(),
@@ -351,6 +385,7 @@ impl ComponentList {
                 read_only: false,
                 old_cursor: -1,
                 group_separator_color,
+                themed,
                 self_weak: self_weak.clone(),
             })
         })
@@ -706,6 +741,138 @@ impl ComponentList {
     }
 }
 
+impl ComponentList {
+    /// Batocera's `ComponentList::render`, with a `batocera` menu theme:
+    /// the selector bar in the selector colors (a gradient) under the
+    /// selected row, every element of the visible rows recolored
+    /// (`setColor`: the group color for group headers, the selected color
+    /// on the selected row, the text color elsewhere; a change only when
+    /// the color changes), the texts drawn after the other elements, and
+    /// the separators in the theme's separator colors (none when they are
+    /// transparent).
+    ///
+    /// Lean: Batocera collects the texts and the row heights in vectors
+    /// each frame; here the visible rows are walked twice, then once more
+    /// for the separators, and nothing is allocated. Rows past the list's
+    /// bottom are not walked (Batocera stops there too).
+    fn render_themed(&mut self, parent_trans: &Transform, t: ListTheme) {
+        let opacity = f32::from(self.get_opacity()) / 255.0;
+        let mut trans = *parent_trans * self.get_transform();
+        let size = self.base.size();
+
+        // clip everything to be inside our bounds
+        let dim = trans * Vec3::new(size.x, size.y, 0.0) - trans.translation();
+        renderer::push_clip_rect(
+            Vec2i::new(trans.translation().x as i32, trans.translation().y as i32),
+            Vec2i::new(math::round(dim.x) as i32, math::round(dim.y + 1.0) as i32),
+        );
+
+        // scroll the camera
+        let camera = self.camera_offset;
+        trans.translate(Vec3::new(0.0, -math::round(camera), 0.0));
+
+        let cursor = self.list.cursor as usize;
+        let selector_shown = !self.read_only
+            && self.focused
+            && cursor < self.list.entries.len()
+            && self.list.entries[cursor].data.selectable;
+        let is_text = |c: &ComponentRef| c.borrow().as_any().is::<TextComponent>();
+
+        // the rows, the texts last
+        let mut visible: Option<(usize, usize)> = None;
+        let mut y = 0.0;
+        for (i, entry) in self.list.entries.iter().enumerate() {
+            let height = row_height(&entry.data);
+            if y - camera + height >= 0.0 {
+                let selected = selector_shown && i == cursor;
+                if selected
+                    && t.selector_color != t.background_color
+                    && t.selector_color & 0xFF != 0
+                {
+                    renderer::set_matrix(&trans);
+                    renderer::draw_rect_ex(
+                        0.0,
+                        self.selector_bar_offset,
+                        size.x,
+                        height,
+                        alpha_scaled(t.selector_color, opacity),
+                        alpha_scaled(t.selector_gradient_color, opacity),
+                        t.selector_gradient_horizontal,
+                        Blend::SrcAlpha,
+                        Blend::OneMinusSrcAlpha,
+                    );
+                }
+                let color = if entry.data.group {
+                    t.group_color
+                } else if selected {
+                    t.selected_color
+                } else {
+                    t.text_color
+                };
+                for el in &entry.data.elements {
+                    el.component.borrow_mut().set_menu_color(color);
+                    if !is_text(&el.component) {
+                        el.component.borrow_mut().render(&trans);
+                    }
+                }
+                visible = Some((visible.map_or(i, |v| v.0), i));
+            }
+            y += height;
+            if y - camera > size.y {
+                break;
+            }
+        }
+        if let Some((first, last)) = visible {
+            for entry in &self.list.entries[first..=last] {
+                for el in &entry.data.elements {
+                    if is_text(&el.component) {
+                        el.component.borrow_mut().render(&trans);
+                    }
+                }
+            }
+        }
+
+        // draw separators
+        let separator = t.separator_color;
+        let group_separator = t.group_separator_color;
+        if separator != 0 || group_separator != 0 {
+            renderer::set_matrix(&trans);
+            let mut prev_is_group = false;
+            let mut y = 0.0;
+            for entry in &self.list.entries {
+                let height = row_height(&entry.data);
+                if y - camera + height >= 0.0 {
+                    if prev_is_group && group_separator != separator {
+                        let c = alpha_scaled(group_separator, opacity);
+                        renderer::draw_rect(0.0, y - 2.0, size.x, 1.0, c, c);
+                    } else if separator != 0 {
+                        let c = alpha_scaled(separator, opacity);
+                        renderer::draw_rect(0.0, y, size.x, 1.0, c, c);
+                    }
+                }
+                y += height;
+                if y - camera > size.y {
+                    break;
+                }
+                prev_is_group = entry.data.group;
+            }
+            let c = alpha_scaled(separator, opacity);
+            renderer::draw_rect(0.0, y, size.x, 1.0, c, c);
+        }
+
+        renderer::pop_clip_rect();
+
+        if let Some(mut scrollbar) = self.scrollbar.take() {
+            let total_height = self.get_total_row_height();
+            scrollbar.set_container_bounds(self.base.position, size, true);
+            scrollbar.set_range(0.0, total_height, size.y);
+            scrollbar.set_scroll_position(self.camera_offset);
+            scrollbar.render(parent_trans);
+            self.scrollbar = Some(scrollbar);
+        }
+    }
+}
+
 /// `getRowHeight(const ComponentListRow&)`: returns the highest component
 /// height found in the row.
 fn row_height(row: &ComponentListRow) -> f32 {
@@ -936,6 +1103,10 @@ impl GuiComponent for ComponentList {
     /// ES quirk: ignores `isVisible()` (like ES's override).
     fn render(&mut self, parent_trans: &Transform) {
         if self.size() == 0 {
+            return;
+        }
+        if let Some(theme) = self.themed {
+            self.render_themed(parent_trans, theme);
             return;
         }
 

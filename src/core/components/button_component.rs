@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use super::menu_theme::menu_theme;
 use super::nine_patch_component::NinePatchComponent;
 use crate::core::gui_component::{GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
@@ -35,25 +36,74 @@ pub struct ButtonComponent {
     /// The color last applied to `text_cache` (ES recolors it every frame).
     text_cache_color: u32,
     r#box: NinePatchComponent,
+
+    /// Batocera's look with a `batocera` menu theme (`None`: ES's).
+    themed: Option<Box<ButtonTheme>>,
+}
+
+/// Batocera's button look: the menu theme's images, corner size and
+/// colors.
+struct ButtonTheme {
+    /// `Button.path`.
+    path: String,
+    /// `Button.filledPath`.
+    filled_path: String,
+    /// `mColor`: the box of an unfocused button (`Text.color`).
+    color: u32,
+    /// `mColorFocused`: the box of the focused one (`Text.selectorColor`).
+    color_focused: u32,
 }
 
 impl ButtonComponent {
     /// `ButtonComponent(window, text, helpText, func)`.
+    ///
+    /// Batocera: with a `batocera` menu theme, the theme's text font, the
+    /// text in `Text.color` (`Text.selectedColor` when focused), the box
+    /// images and corner size of `Button`, tinted with the text color
+    /// (the selector color when focused). ES's sizes and paddings are
+    /// kept.
     pub fn new(text: &str, help_text: &str, func: Option<PressedFunc>) -> Self {
+        let theme = menu_theme();
+        let themed = theme.themed.then(|| {
+            Box::new(ButtonTheme {
+                path: theme.button.path.clone(),
+                filled_path: theme.button.filled_path.clone(),
+                color: theme.text_color,
+                color_focused: theme.text_selector_color,
+            })
+        });
         let mut c = Self {
             base: GuiComponentBase::new(),
-            font: Font::get(font_size_medium() as i32, FONT_PATH_REGULAR),
+            font: if themed.is_some() {
+                theme.text_font()
+            } else {
+                Font::get(font_size_medium() as i32, FONT_PATH_REGULAR)
+            },
             pressed_func: None,
             focused: false,
             enabled: true,
-            text_color_focused: 0xFFFFFFFF,
-            text_color_unfocused: 0x777777FF,
+            text_color_focused: if themed.is_some() {
+                theme.text_selected_color
+            } else {
+                0xFFFFFFFF
+            },
+            text_color_unfocused: if themed.is_some() {
+                theme.text_color
+            } else {
+                0x777777FF
+            },
             text: String::new(),
             help_text: String::new(),
             text_cache: None,
             text_cache_color: 0,
-            r#box: NinePatchComponent::new(":/button.png"),
+            r#box: NinePatchComponent::new(
+                themed.as_ref().map_or(":/button.png", |t| t.path.as_str()),
+            ),
+            themed,
         };
+        if c.themed.is_some() {
+            c.r#box.set_corner_size_v(theme.button.corner_size);
+        }
         c.set_pressed_func(func);
         c.set_text(text, help_text);
         c.update_image();
@@ -116,6 +166,24 @@ impl ButtonComponent {
             return;
         }
 
+        if let Some(t) = &self.themed {
+            // Batocera
+            let color = if self.focused {
+                t.color_focused
+            } else {
+                t.color
+            };
+            let path = if self.focused {
+                &t.filled_path
+            } else {
+                &t.path
+            };
+            self.r#box.set_center_color(color);
+            self.r#box.set_edge_color(color);
+            self.r#box.set_image_path(path);
+            return;
+        }
+
         self.r#box.set_center_color(0xFFFFFFFF);
         self.r#box.set_edge_color(0xFFFFFFFF);
         self.r#box.set_image_path(if self.focused {
@@ -150,7 +218,14 @@ impl GuiComponent for ButtonComponent {
 
     fn on_size_changed(&mut self) {
         let size = self.base.size();
-        self.r#box.fit_to(size, Vec3::ZERO, Vec2::new(-32.0, -32.0));
+        // Batocera: the padding follows the corner size (ES's 16 px
+        // corners: ES's -32)
+        let padding = if self.themed.is_some() {
+            self.r#box.get_corner_size() * -2.0
+        } else {
+            Vec2::new(-32.0, -32.0)
+        };
+        self.r#box.fit_to(size, Vec3::ZERO, padding);
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
