@@ -1434,6 +1434,31 @@ impl ImageComponent {
         self.keep_whole_if_baked();
     }
 
+    /// Batocera's `setCustomShader`: the bundled `<shader>` baked into the
+    /// image (`None` removes it); a video gives its snapshot its own.
+    pub fn set_custom_shader(&mut self, shader: Option<(String, Vec<(String, String)>)>) {
+        if shader.is_none() && self.bato.is_none() {
+            return;
+        }
+        let b = self.bato.get_or_insert_with(Default::default);
+        if b.shader == shader {
+            return;
+        }
+        b.shader = shader;
+        b.baked = None;
+        // OptimizeVRAM: baked effects need the whole image
+        self.keep_whole_if_baked();
+    }
+
+    /// The path of the `<shader>` baked into the image (tests).
+    #[cfg(test)]
+    pub(crate) fn custom_shader_path(&self) -> Option<&str> {
+        self.bato
+            .as_ref()
+            .and_then(|b| b.shader.as_ref())
+            .map(|(path, _)| path.as_str())
+    }
+
     /// `setReflection`.
     pub fn set_reflection(&mut self, reflection: Vec2) {
         self.bato.get_or_insert_with(Default::default).reflection = reflection;

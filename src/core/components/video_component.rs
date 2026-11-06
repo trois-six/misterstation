@@ -292,12 +292,14 @@ pub struct VideoBase {
     /// side; else pixels).
     pub(crate) round_corners: f32,
     /// `mLinearSmooth` (`linearSmooth`): pictures magnified smoothly. The
-    /// FFmpeg player then converts them to the drawn size even when it is
-    /// larger than the video's (its scaler interpolates).
+    /// players then convert them to the drawn size even when it is larger
+    /// than the video's (their scalers interpolate).
     pub(crate) linear_smooth: bool,
     /// The `<shader>` the software renderer applies to the pictures
-    /// (`grayscale`, `negative`; others are not rendered).
+    /// (`grayscale`, `negative`; with `pixelate`; others are not rendered).
     pub(crate) tint: ImageTint,
+    /// `pixelate.glsl`'s `pixelSize` (0: none).
+    pub(crate) pixelate: f32,
     /// `mVideoEnded`.
     on_video_ended: Option<VideoEndedCallback>,
 }
@@ -336,6 +338,7 @@ impl VideoBase {
             round_corners: 0.0,
             linear_smooth: false,
             tint: ImageTint::None,
+            pixelate: 0.0,
             on_video_ended: None,
         }
     }
@@ -389,7 +392,11 @@ impl VideoBase {
     /// The `saturation`, `roundCorners` and `<shader>` the player applies
     /// to each picture (`None` without them: every RetroPie theme).
     pub fn picture_effects(&self) -> Option<PictureEffects> {
-        if self.saturation == 1.0 && self.round_corners <= 0.0 && self.tint == ImageTint::None {
+        if self.saturation == 1.0
+            && self.round_corners <= 0.0
+            && self.tint == ImageTint::None
+            && self.pixelate <= 0.0
+        {
             return None;
         }
         let size = self.base.size();
@@ -403,11 +410,17 @@ impl VideoBase {
         } else {
             Vec2::ZERO
         };
+        let pixelate = if self.pixelate > 0.0 && size.x > 0.0 && size.y > 0.0 {
+            Vec2::new(self.pixelate / size.x, self.pixelate / size.y)
+        } else {
+            Vec2::ZERO
+        };
         Some(PictureEffects {
             saturation: self.saturation,
             corner,
             tint: self.tint,
             crop: self.picture_crop(),
+            pixelate,
         })
     }
 
@@ -541,9 +554,12 @@ impl VideoBase {
             // applies to pictures (as it bakes them into images); `shadow`
             // and the others are not rendered
             if let Some(shader) = elem.shader("shader") {
-                self.tint = ImageEffects::default()
-                    .with_shader(&shader.path, &shader.parameters)
-                    .map_or(ImageTint::None, |fx| fx.tint);
+                let fx = ImageEffects::default().with_shader(&shader.path, &shader.parameters);
+                self.tint = fx.map_or(ImageTint::None, |fx| fx.tint);
+                self.pixelate = fx.map_or(0.0, |fx| fx.pixelate);
+                // `mStaticImage.setCustomShader`: the snapshot gets it too
+                self.static_image
+                    .set_custom_shader(Some((shader.path, shader.parameters)));
             }
         }
 
@@ -1730,6 +1746,41 @@ pub(crate) mod tests {
         c.v.base.set_size_raw(Vec2::new(320.0, 160.0));
         let fx = c.video().picture_effects().unwrap();
         assert_eq!(fx.corner, Vec2::new(16.0 / 320.0, 16.0 / 160.0));
+    }
+
+    #[test]
+    fn the_shader_goes_to_the_pictures_and_the_snapshot() {
+        let _env = TestEnv::new();
+        test_util::screen();
+        let theme = test_util::theme_batocera(
+            r#"<view name="video">
+                 <video name="px"><size>0.25 0.25</size>
+                   <shader><path>:/shaders/pixelate.glsl</path><pixelSize>4</pixelSize></shader>
+                 </video>
+                 <video name="crt"><shader><path>:/shaders/crt.glsl</path></shader></video>
+               </view>"#,
+        );
+        let (mut c, _) = fake();
+        c.apply_theme(&theme, "video", "px", theme_flags::ALL);
+        c.v.base.set_size_raw(Vec2::new(320.0, 160.0));
+        let fx = c.video().picture_effects().expect("pixelated");
+        assert_eq!(fx.pixelate, Vec2::new(4.0 / 320.0, 4.0 / 160.0));
+        assert_eq!(fx.tint, ImageTint::None);
+        // Batocera's `mStaticImage.setCustomShader`
+        assert_eq!(
+            c.video().static_image().custom_shader_path(),
+            Some(":/shaders/pixelate.glsl")
+        );
+
+        // not rendered on pictures: drawn as is, the snapshot keeps it
+        // (an image doesn't render it either)
+        let (mut c, _) = fake();
+        c.apply_theme(&theme, "video", "crt", theme_flags::ALL);
+        assert_eq!(c.video().picture_effects(), None);
+        assert_eq!(
+            c.video().static_image().custom_shader_path(),
+            Some(":/shaders/crt.glsl")
+        );
     }
 
     #[test]

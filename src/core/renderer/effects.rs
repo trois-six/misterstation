@@ -5,8 +5,8 @@
 //! Batocera runs its effects as GLSL shaders on every draw or every frame.
 //! Here each one is placed where it costs least on the DE10-Nano:
 //!
-//! * **per-image effects** (`saturation`, the `grayscale` / `negative`
-//!   shaders, `roundCorners`, the `shadow` shader) are baked once into a
+//! * **per-image effects** (`saturation`, the `grayscale` / `negative` /
+//!   `pixelate` shaders, `roundCorners`, the `shadow` shader) are baked once into a
 //!   texture variant ([`bake_image`]), cached and counted in `MaxVRAM` by
 //!   `TextureResource::baked`; a draw then costs a plain image draw;
 //! * **text glow** is baked once into an alpha layer ([`glow_alpha`]);
@@ -21,11 +21,12 @@
 //!   frame position, on what is drawn under the frame
 //!   ([`MenuShaderLayer`]);
 //! * **video pictures** get their `saturation`, `roundCorners` and
-//!   `grayscale` / `negative` `<shader>` where the player converts them
-//!   ([`PictureEffects`]);
-//! * `crt`, `pixelate`, region blurs and custom GLSL files are not rendered
-//!   by the software renderer (Batocera's own GL 2.1 renderer drops them
-//!   too); [`ScreenEffect::from_shader`] returns `None` for them. One
+//!   `grayscale` / `negative` / `pixelate` `<shader>` where the player
+//!   converts them ([`PictureEffects`]);
+//! * `crt`, region blurs and custom GLSL files are not rendered by the
+//!   software renderer (Batocera's own GL 2.1 renderer drops them too);
+//!   `pixelate` only on images and videos; [`ScreenEffect::from_shader`]
+//!   returns `None` for them. One
 //!   theme file is recognized by its name: carbon's `gaussianblur.glsl`,
 //!   a menu blur ([`FrozenScreenEffect::Disc`]).
 //!
@@ -259,6 +260,8 @@ pub struct ImageEffects {
     /// `roundCorners` radius in display pixels (0 = none).
     pub corner_radius: f32,
     pub shadow: Option<ImageShadow>,
+    /// `pixelate.glsl`'s `pixelSize` in display pixels (0 = none).
+    pub pixelate: f32,
 }
 
 impl Default for ImageEffects {
@@ -268,6 +271,7 @@ impl Default for ImageEffects {
             tint: ImageTint::None,
             corner_radius: 0.0,
             shadow: None,
+            pixelate: 0.0,
         }
     }
 }
@@ -279,12 +283,13 @@ impl ImageEffects {
             && self.tint == ImageTint::None
             && self.corner_radius <= 0.0
             && self.shadow.is_none()
+            && self.pixelate <= 0.0
     }
 
     /// Whether the result depends on the display size (radii and offsets
     /// are in display pixels).
     pub fn depends_on_size(&self) -> bool {
-        self.corner_radius > 0.0 || self.shadow.is_some()
+        self.corner_radius > 0.0 || self.shadow.is_some() || self.pixelate > 0.0
     }
 
     /// The image `<shader>` effects of a bundled shader (`None` for the
@@ -308,14 +313,20 @@ impl ImageEffects {
                     offset: or(uniform_float(params, "shadowOffset"), 6.0),
                 });
             }
+            // `pixelSize` 0 (unset): the shader draws the texture as is
+            "pixelate" => {
+                self.pixelate = uniform_float(params, "pixelSize").unwrap_or(0.0).max(0.0)
+            }
             _ => return None,
         }
         Some(self)
     }
 
-    /// A hashable key (floats by bits).
+    /// A hashable key (floats by bits). `pixelate` shares the tint's slots:
+    /// an image has one `<shader>`, so it never has both.
     pub fn key(&self, display: Vec2) -> [u32; 8] {
         let (tint_kind, tint_value) = match self.tint {
+            _ if self.pixelate > 0.0 => (3, self.pixelate.to_bits()),
             ImageTint::None => (0, 0),
             ImageTint::Grayscale { colorize } => (1, colorize),
             ImageTint::Negative { saturation } => (2, saturation.to_bits()),
@@ -404,6 +415,10 @@ pub fn bake_image(src: &[u32], w: usize, h: usize, display: Vec2, fx: &ImageEffe
         }
     };
 
+    if fx.pixelate > 0.0 {
+        let cell = pixel_cell(fx.pixelate, display);
+        pixelate(&mut img.pixels, img.width, img.height, cell);
+    }
     if fx.saturation != 1.0 {
         let s = (fx.saturation.max(0.0) * 256.0) as i32;
         for p in &mut img.pixels {
@@ -443,6 +458,63 @@ pub fn bake_image(src: &[u32], w: usize, h: usize, display: Vec2, fx: &ImageEffe
         round_corners(&mut img, display, fx.corner_radius);
     }
     img
+}
+
+/// `pixelate.glsl`'s cell (`pixelSize / outputSize`) in texture
+/// coordinates, for a quad drawn at `display` pixels (the texture's own
+/// size counts as the display size when it is unknown: zero).
+fn pixel_cell(pixel_size: f32, display: Vec2) -> Vec2 {
+    let d = |v: f32| if v > 0.0 { pixel_size / v } else { 0.0 };
+    Vec2::new(d(display.x), d(display.y))
+}
+
+/// The texel `pixelate.glsl` samples for texel `i` of `n`: the first one of
+/// its cell (`floor(p / cell) * cell`, sampled at the nearest texel).
+#[inline]
+fn pixel_source(i: usize, n: usize, cell: f32) -> usize {
+    if cell <= 0.0 {
+        return i;
+    }
+    let p = (i as f32 + 0.5) / n as f32;
+    let snapped = (p / cell).floor() * cell;
+    ((snapped * n as f32) as usize).min(i)
+}
+
+/// `pixelate.glsl` over `w` x `h` pixels (any 4-byte pixel format), in
+/// place: each texel takes the color the shader samples for it, the texel
+/// at the start of its cell (`cell` in texture coordinates; 0 = full
+/// resolution on that axis). The rows sampled are pixelated once, then
+/// every row is copied whole from its sampled row, bottom row first (a
+/// texel only ever takes the color of an earlier one, so going backwards
+/// reads colors not overwritten yet). No allocation.
+pub fn pixelate<P: Copy>(pixels: &mut [P], w: usize, h: usize, cell: Vec2) {
+    if w == 0 || h == 0 || (cell.x <= 0.0 && cell.y <= 0.0) {
+        return;
+    }
+    if cell.x > 0.0 {
+        let mut last = usize::MAX;
+        for y in 0..h {
+            let src = pixel_source(y, h, cell.y);
+            if src == last {
+                continue;
+            }
+            last = src;
+            let row = &mut pixels[src * w..src * w + w];
+            for x in (0..w).rev() {
+                let sx = pixel_source(x, w, cell.x);
+                if sx != x {
+                    row[x] = row[sx];
+                }
+            }
+        }
+    }
+    for y in (0..h).rev() {
+        let src = pixel_source(y, h, cell.y);
+        if src != y {
+            let (head, tail) = pixels.split_at_mut(y * w);
+            tail[..w].copy_from_slice(&head[src * w..src * w + w]);
+        }
+    }
 }
 
 /// `shadow.glsl` evaluated once per texel: the image shrunk by the offset
@@ -581,15 +653,25 @@ pub struct PictureEffects {
     /// The fraction of the picture cut on each side, horizontally and
     /// vertically (`minSize`): the corners are rounded on the part shown.
     pub crop: Vec2,
+    /// `pixelate.glsl`'s cell over the drawn width and height (`pixelSize
+    /// / outputSize`; zero: none).
+    pub pixelate: Vec2,
 }
 
 impl PictureEffects {
-    /// Applies the effects to a `w` x `h` RGBA picture: the saturation mix
-    /// of every pixel, the `<shader>` tint, then the alpha of the four
+    /// Applies the effects to a `w` x `h` RGBA picture: the `pixelate`
+    /// cells, the saturation mix of every pixel, the `<shader>` tint, then the alpha of the four
     /// corners multiplied by the coverage of the rounded rectangle (as
     /// [`bake_image`]).
     pub fn apply(&self, rgba: &mut [u8], w: usize, h: usize) {
         let pixels = &mut rgba[..w * h * 4];
+        if self.pixelate != Vec2::ZERO {
+            // the cell is a fraction of the part shown (the drawn quad's
+            // texture coordinates span it)
+            let shown = Vec2::new(1.0 - 2.0 * self.crop.x, 1.0 - 2.0 * self.crop.y);
+            let cell = Vec2::new(self.pixelate.x * shown.x, self.pixelate.y * shown.y);
+            pixelate(pixels.as_chunks_mut::<4>().0, w, h, cell);
+        }
         if self.saturation != 1.0 {
             let s = (self.saturation.max(0.0) * 256.0) as i32;
             for p in pixels.as_chunks_mut::<4>().0 {
@@ -1354,6 +1436,85 @@ mod tests {
         assert!(((out.pixels[0] >> 16) & 0xFF) > 0x80);
     }
 
+    /// `pixelate.glsl` evaluated per texel, as a GPU would (each texel from
+    /// the untouched source).
+    fn pixelate_reference(src: &[u32], w: usize, h: usize, cell: Vec2) -> Vec<u32> {
+        let snap = |i: usize, n: usize, c: f32| {
+            if c <= 0.0 {
+                return i;
+            }
+            let p = (i as f32 + 0.5) / n as f32;
+            (((p / c).floor() * c) * n as f32) as usize
+        };
+        (0..w * h)
+            .map(|i| src[snap(i / w, h, cell.y) * w + snap(i % w, w, cell.x)])
+            .collect()
+    }
+
+    #[test]
+    fn pixelate_takes_the_color_of_each_cells_first_texel() {
+        // 4 x 2, cells of half the width: the first texel of each half
+        let mut px = [1u32, 2, 3, 4, 5, 6, 7, 8];
+        pixelate(&mut px, 4, 2, Vec2::new(0.5, 0.0));
+        assert_eq!(px, [1, 1, 3, 3, 5, 5, 7, 7]);
+        // whole-height cells: the first row everywhere
+        let mut px = [1u32, 2, 3, 4, 5, 6];
+        pixelate(&mut px, 2, 3, Vec2::new(0.0, 1.0));
+        assert_eq!(px, [1, 2, 1, 2, 1, 2]);
+        // in place, matches the shader on cells not aligned with the texels
+        let src: Vec<u32> = (0..37 * 23).collect();
+        for cell in [
+            Vec2::new(0.13, 0.21),
+            Vec2::new(0.07, 0.0),
+            Vec2::new(0.031, 0.29),
+        ] {
+            let mut px = src.clone();
+            pixelate(&mut px, 37, 23, cell);
+            assert_eq!(px, pixelate_reference(&src, 37, 23, cell), "{cell:?}");
+        }
+    }
+
+    #[test]
+    fn pixelate_is_baked_into_images_and_applied_to_pictures() {
+        // `pixelSize` 4 on a 16 x 8 image drawn at its size
+        let fx = ImageEffects::default()
+            .with_shader(":/shaders/pixelate.glsl", &params(&[("pixelSize", "4")]))
+            .expect("baked");
+        assert_eq!(fx.pixelate, 4.0);
+        assert!(!fx.is_identity() && fx.depends_on_size());
+        let src: Vec<u32> = (0..16 * 8).map(|i| 0xFF00_0000 | i).collect();
+        let out = bake_image(&src, 16, 8, Vec2::new(16.0, 8.0), &fx);
+        let cell = Vec2::new(4.0 / 16.0, 4.0 / 8.0);
+        assert_eq!(out.pixels, pixelate_reference(&src, 16, 8, cell));
+        assert_eq!(out.pixels[5 * 16 + 6], src[4 * 16 + 4]);
+        // no `pixelSize`: the shader draws the image as is
+        let none = ImageEffects::default()
+            .with_shader(":/shaders/pixelate.glsl", &[])
+            .expect("known");
+        assert!(none.is_identity());
+        // the key tells the variants apart
+        let d = Vec2::new(16.0, 8.0);
+        assert_ne!(fx.key(d), none.key(d));
+
+        // a video picture: the same cells over the drawn size
+        let mut rgba: Vec<u8> = src.iter().flat_map(|p| p.to_le_bytes()).collect();
+        let pfx = PictureEffects {
+            saturation: 1.0,
+            corner: Vec2::ZERO,
+            tint: ImageTint::None,
+            crop: Vec2::ZERO,
+            pixelate: cell,
+        };
+        pfx.apply(&mut rgba, 16, 8);
+        let got: Vec<u32> = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| u32::from_le_bytes(*p))
+            .collect();
+        assert_eq!(got, out.pixels);
+    }
+
     #[test]
     fn round_corners_clear_the_corners_only() {
         let src = vec![0xFFFFFFFFu32; 20 * 20];
@@ -1630,6 +1791,7 @@ mod tests {
             corner: Vec2::ZERO,
             tint: ImageTint::None,
             crop: Vec2::ZERO,
+            pixelate: Vec2::ZERO,
         };
         fx.apply(&mut rgba, 8, 8);
         // gray: Batocera's weights
@@ -1646,6 +1808,7 @@ mod tests {
             corner: Vec2::new(0.25, 0.25),
             tint: ImageTint::None,
             crop: Vec2::ZERO,
+            pixelate: Vec2::ZERO,
         };
         fx.apply(&mut rgba, 8, 8);
         let alpha = |x: usize, y: usize| rgba[(y * 8 + x) * 4 + 3];
@@ -1669,6 +1832,7 @@ mod tests {
             corner: Vec2::ZERO,
             tint: ImageTint::Negative { saturation: 1.0 },
             crop: Vec2::ZERO,
+            pixelate: Vec2::ZERO,
         };
         fx.apply(&mut rgba, 10, 7);
         assert!(
@@ -1693,6 +1857,7 @@ mod tests {
             corner: Vec2::new(0.5, 0.25),
             tint: ImageTint::None,
             crop: Vec2::new(0.25, 0.0),
+            pixelate: Vec2::ZERO,
         };
         fx.apply(&mut rgba, 8, 8);
         let alpha = |x: usize, y: usize| rgba[(y * 8 + x) * 4 + 3];
