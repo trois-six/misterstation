@@ -1,5 +1,5 @@
 //! Sharing identical element data across the themes of a loading pass
-//! (hash-consing), and identical storyboards and bindings within a theme.
+//! (hash-consing), and identical storyboards and bindings.
 //!
 //! Every system loads its own [`ThemeData`](super::ThemeData) from the same
 //! theme set, so most elements come out identical from one system to the
@@ -21,15 +21,16 @@
 //! Without a pass, the identical lists of the theme itself are shared
 //! (custom views copy their ancestors' elements).
 //!
-//! Storyboards and bindings are `Rc`s that the components keep: they stay
-//! on the thread and in the theme that parsed them, and only identical ones
-//! of the same theme share one `Rc` ([`RcDedup`]). Batocera's carbon
-//! defines a storyboard per element and event (764 per system), but only
-//! 42 different ones.
+//! Storyboards and bindings are `Arc`s that the components keep (immutable
+//! data: a component's running state is in its own animator). Identical
+//! ones share one `Arc` ([`Dedup`]): across the themes of a loading pass
+//! (the threaded loading's workers load the systems of one pass), else
+//! within the theme. Batocera's carbon defines a storyboard per element and
+//! event (764 per system), but only 42 different ones, the same for every
+//! system.
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use super::binding::Binding;
@@ -232,8 +233,8 @@ fn same_value(a: &AnimationValue, b: &AnimationValue) -> bool {
 
 /// Bindings with the same content (a binding is compiled from its source
 /// text: same source, same expression).
-fn same_binding(a: &Rc<Binding>, b: &Rc<Binding>) -> bool {
-    Rc::ptr_eq(a, b) || **a == **b
+fn same_binding(a: &Arc<Binding>, b: &Arc<Binding>) -> bool {
+    Arc::ptr_eq(a, b) || **a == **b
 }
 
 /// `a` and `b` are the same animation, bit for bit.
@@ -287,17 +288,27 @@ fn hash_storyboard(sb: &Storyboard) -> u64 {
     h.finish()
 }
 
-/// The storyboards and bindings of one theme, by content: an identical one
-/// met again is replaced by the first one's `Rc`. Local to the theme's
-/// loading (the `Rc`s never leave the theme's thread).
-#[derive(Default)]
-pub(super) struct RcDedup {
-    storyboards: HashMap<u64, Vec<Rc<Storyboard>>>,
-    bindings: Vec<Rc<Binding>>,
+/// The hash of a binding, consistent with [`same_binding`] (equal bindings
+/// have the same source text).
+fn hash_binding(binding: &Binding) -> u64 {
+    let mut h = FxHasher::default();
+    binding.source().hash(&mut h);
+    h.finish()
 }
 
-impl RcDedup {
-    fn storyboard(&mut self, sb: &mut Rc<Storyboard>) {
+/// The storyboards and bindings of a theme loading pass (or of one theme
+/// loaded outside a pass), by content: an identical one met again is
+/// replaced by the first one's `Arc`. Lives in the pass (freed with its
+/// last scope); the storyboards and bindings live as long as a theme or a
+/// component uses them.
+#[derive(Default)]
+pub(super) struct Dedup {
+    storyboards: HashMap<u64, Vec<Arc<Storyboard>>>,
+    bindings: HashMap<u64, Vec<Arc<Binding>>>,
+}
+
+impl Dedup {
+    fn storyboard(&mut self, sb: &mut Arc<Storyboard>) {
         let bucket = self.storyboards.entry(hash_storyboard(sb)).or_default();
         match bucket.iter().find(|known| same_storyboard(known, sb)) {
             Some(known) => *sb = known.clone(),
@@ -305,14 +316,11 @@ impl RcDedup {
         }
     }
 
-    fn binding(&mut self, binding: &mut Rc<Binding>) {
-        match self
-            .bindings
-            .iter()
-            .find(|known| same_binding(known, binding))
-        {
+    fn binding(&mut self, binding: &mut Arc<Binding>) {
+        let bucket = self.bindings.entry(hash_binding(binding)).or_default();
+        match bucket.iter().find(|known| same_binding(known, binding)) {
             Some(known) => *binding = known.clone(),
-            None => self.bindings.push(binding.clone()),
+            None => bucket.push(binding.clone()),
         }
     }
 
@@ -455,8 +463,8 @@ mod tests {
         }
     }
 
-    fn storyboard(event: &str, animations: Vec<Animation>) -> Rc<Storyboard> {
-        Rc::new(Storyboard {
+    fn storyboard(event: &str, animations: Vec<Animation>) -> Arc<Storyboard> {
+        Arc::new(Storyboard {
             event: event.to_owned(),
             repeat: 1,
             repeat_at: 0,
@@ -465,14 +473,14 @@ mod tests {
     }
 
     #[test]
-    fn identical_storyboards_and_bindings_share_one_rc() {
-        let mut dedup = RcDedup::default();
+    fn identical_storyboards_and_bindings_share_one_arc() {
+        let mut dedup = Dedup::default();
         let fade = || storyboard("", vec![animation("opacity", AnimationValue::Float(1.0))]);
         let mut a = fade();
         let mut b = fade();
         dedup.storyboard(&mut a);
         dedup.storyboard(&mut b);
-        assert!(Rc::ptr_eq(&a, &b));
+        assert!(Arc::ptr_eq(&a, &b));
 
         // any difference keeps its own storyboard
         let others = [
@@ -498,11 +506,11 @@ mod tests {
             storyboard(
                 "",
                 vec![Animation {
-                    enabled_binding: Some(Rc::new(Binding::new("{game:favorite}", false))),
+                    enabled_binding: Some(Arc::new(Binding::new("{game:favorite}", false))),
                     ..animation("opacity", AnimationValue::Float(1.0))
                 }],
             ),
-            Rc::new(Storyboard {
+            Arc::new(Storyboard {
                 repeat: 0,
                 ..(*fade()).clone()
             }),
@@ -510,18 +518,18 @@ mod tests {
         for other in others {
             let mut c = other.clone();
             dedup.storyboard(&mut c);
-            assert!(Rc::ptr_eq(&c, &other), "{other:?}");
-            assert!(!Rc::ptr_eq(&c, &a));
+            assert!(Arc::ptr_eq(&c, &other), "{other:?}");
+            assert!(!Arc::ptr_eq(&c, &a));
         }
 
-        let mut x = Rc::new(Binding::new("{game:name}", false));
-        let mut y = Rc::new(Binding::new("{game:name}", false));
-        let z = Rc::new(Binding::new("{game:image}", false));
+        let mut x = Arc::new(Binding::new("{game:name}", false));
+        let mut y = Arc::new(Binding::new("{game:name}", false));
+        let z = Arc::new(Binding::new("{game:image}", false));
         dedup.binding(&mut x);
         dedup.binding(&mut y);
-        assert!(Rc::ptr_eq(&x, &y));
+        assert!(Arc::ptr_eq(&x, &y));
         let mut z2 = z.clone();
         dedup.binding(&mut z2);
-        assert!(Rc::ptr_eq(&z, &z2));
+        assert!(Arc::ptr_eq(&z, &z2));
     }
 }

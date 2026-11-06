@@ -57,7 +57,7 @@ pub use self::binding::{Binding, BindingSource, BoundValue};
 pub use self::environment::{DialectSetting, ThemeEnvironment, environment, set_environment};
 use self::model::{ElementExt, ThemeExt};
 pub use self::model::{ExtraMode, ShaderSpec, Subset, ViewInfo};
-use self::shared::{Interner, PropertyList, RcDedup};
+use self::shared::{Dedup, Interner, PropertyList};
 pub use self::storyboard::{Animation, AnimationKind, AnimationValue, Easing, Storyboard};
 use super::gui_component::ComponentRef;
 use super::math::{Vec2, Vec4};
@@ -273,7 +273,7 @@ impl ThemeElement {
 
     /// The binding of a property (`<prop>{game:name}</prop>`), if any:
     /// Batocera's `<prop>_binding`.
-    pub fn binding(&self, prop: &str) -> Option<&Rc<Binding>> {
+    pub fn binding(&self, prop: &str) -> Option<&Arc<Binding>> {
         let ext = self.ext.as_deref()?;
         ext.bindings
             .iter()
@@ -282,7 +282,7 @@ impl ThemeElement {
     }
 
     /// Every bound property with its binding.
-    pub fn bindings(&self) -> impl Iterator<Item = (&str, &Rc<Binding>)> {
+    pub fn bindings(&self) -> impl Iterator<Item = (&str, &Arc<Binding>)> {
         self.ext
             .iter()
             .flat_map(|ext| ext.bindings.iter().map(|(n, b)| (n.as_ref(), b)))
@@ -297,13 +297,13 @@ impl ThemeElement {
     }
 
     /// The storyboard started by `event` (`""` at theme application).
-    pub fn storyboard(&self, event: &str) -> Option<&Rc<Storyboard>> {
+    pub fn storyboard(&self, event: &str) -> Option<&Arc<Storyboard>> {
         let ext = self.ext.as_deref()?;
         ext.storyboards.iter().find(|sb| sb.event == event)
     }
 
     /// Every storyboard, in definition order.
-    pub fn storyboards(&self) -> &[Rc<Storyboard>] {
+    pub fn storyboards(&self) -> &[Arc<Storyboard>] {
         self.ext.as_deref().map_or(&[], |ext| &ext.storyboards)
     }
 
@@ -420,8 +420,8 @@ impl ThemeElement {
         };
         let bindings = &mut self.ext_mut().bindings;
         match bindings.iter_mut().find(|(n, _)| *n == key) {
-            Some(entry) => entry.1 = Rc::new(binding),
-            None => model::push_exact(bindings, (key, Rc::new(binding))),
+            Some(entry) => entry.1 = Arc::new(binding),
+            None => model::push_exact(bindings, (key, Arc::new(binding))),
         }
     }
 
@@ -980,6 +980,8 @@ struct LoadingPass {
     /// The element properties of the themes loaded so far, shared with the
     /// next ones ([`ThemeData::share_elements`]).
     properties: Interner,
+    /// Their storyboards and bindings, likewise.
+    storyboards: Dedup,
 }
 
 /// The live [`FileCacheScope`]s of every thread (the threaded system
@@ -1304,30 +1306,34 @@ impl ThemeData {
     }
 
     /// Shares the identical data of the loaded elements (see
-    /// `theme_data/shared.rs`): their storyboards and bindings with the
-    /// identical ones of this theme, their properties with the identical
-    /// elements of the themes loaded before in the same loading pass (or of
-    /// this theme outside a pass). Same elements, same answers; with
-    /// Batocera's carbon, 426 of a system's 427 elements share their
-    /// properties with the other systems'.
+    /// `theme_data/shared.rs`): their properties, storyboards and bindings
+    /// with the identical ones of the themes loaded before in the same
+    /// loading pass (or of this theme outside a pass). Same elements, same
+    /// answers; with Batocera's carbon, 426 of a system's 427 elements share
+    /// their properties with the other systems'.
     fn share_elements(&mut self) {
-        let mut dedup = RcDedup::default();
-        self.for_each_element_mut(&mut |e| dedup.share(e));
         for (_, view) in &mut self.views {
             view.elements.shrink_to_fit();
         }
 
         if in_pass()
             && with_pass(|p| {
-                let interner = &mut p.properties;
-                self.for_each_element_mut(&mut |e| e.properties.freeze(interner));
+                let (interner, dedup) = (&mut p.properties, &mut p.storyboards);
+                self.for_each_element_mut(&mut |e| {
+                    dedup.share(e);
+                    e.properties.freeze(interner);
+                });
             })
             .is_some()
         {
             return;
         }
         let mut interner = Interner::default();
-        self.for_each_element_mut(&mut |e| e.properties.freeze(&mut interner));
+        let mut dedup = Dedup::default();
+        self.for_each_element_mut(&mut |e| {
+            dedup.share(e);
+            e.properties.freeze(&mut interner);
+        });
     }
 
     /// [`load_file_with`](Self::load_file_with) before the properties are

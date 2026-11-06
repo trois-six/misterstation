@@ -1413,17 +1413,30 @@ fn identical_elements_are_shared_across_systems() {
     assert_eq!(ext.children.capacity(), ext.children.len());
     let animations = &ext.storyboards[0].animations;
     assert_eq!(animations.capacity(), animations.len());
-    // identical storyboards and bindings share one Rc within a theme, not
-    // across themes (they stay on the thread that parsed them)
+    // identical storyboards and bindings share one Arc within a theme and
+    // across the themes of the pass
+    use std::sync::Arc;
     let sb = |t: &ThemeData, name: &str| el(t, "detailed", name).storyboard("").unwrap().clone();
-    assert!(Rc::ptr_eq(&sb(snes, "same"), &sb(snes, "other")));
-    assert!(!Rc::ptr_eq(&sb(snes, "same"), &sb(nes, "same")));
-    assert_eq!(sb(snes, "same"), sb(nes, "same"));
+    let binding = |t: &ThemeData| {
+        el(t, "detailed", "same")
+            .bindings()
+            .next()
+            .unwrap()
+            .1
+            .clone()
+    };
+    assert!(Arc::ptr_eq(&sb(snes, "same"), &sb(snes, "other")));
+    assert!(Arc::ptr_eq(&sb(snes, "same"), &sb(nes, "same")));
+    assert!(Arc::ptr_eq(&binding(snes), &binding(md)));
 
     // without a pass nothing is shared between themes
     assert!(
         !el(&alone[0], "detailed", "same").shares_properties(el(&alone[2], "detailed", "same"))
     );
+    assert!(!Arc::ptr_eq(&sb(&alone[0], "same"), &sb(&alone[2], "same")));
+    assert_eq!(sb(&alone[0], "same"), sb(&alone[2], "same"));
+    assert!(!Arc::ptr_eq(&binding(&alone[0]), &binding(&alone[2])));
+    assert!(Arc::ptr_eq(&sb(&alone[0], "same"), &sb(&alone[0], "other")));
     assert!(super::super::LOADING_PASS.lock().unwrap().is_none());
 }
 

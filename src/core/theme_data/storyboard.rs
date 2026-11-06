@@ -5,7 +5,7 @@
 //! components run them later (an element without a running storyboard
 //! costs nothing).
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::binding::{self, Binding};
 use super::html_color;
@@ -126,7 +126,7 @@ pub struct Animation {
     pub easing: Easing,
     pub enabled: bool,
     /// `enabled="{binding expression}"`, re-evaluated at each binding pass.
-    pub enabled_binding: Option<Rc<Binding>>,
+    pub enabled_binding: Option<Arc<Binding>>,
 }
 
 impl Default for Animation {
@@ -348,7 +348,7 @@ impl Storyboard {
                     "enabled" => {
                         anim.enabled = value == "true" || value == "1";
                         if binding::is_binding(value) {
-                            anim.enabled_binding = Some(Rc::new(Binding::new(value, false)));
+                            anim.enabled_binding = Some(Arc::new(Binding::new(value, false)));
                         }
                     }
                     "begin" => anim.begin = super::expr::to_integer(value) as i32,

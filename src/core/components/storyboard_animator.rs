@@ -26,7 +26,7 @@
 //! nothing for them. Its first update (the initial values) is not
 //! delayed.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::theme_ext::{PropValue, Themed};
 use crate::core::power_saver;
@@ -150,7 +150,7 @@ fn compute(
 /// `StoryboardAnimator`.
 #[derive(Debug)]
 pub struct StoryboardAnimator {
-    storyboard: Rc<Storyboard>,
+    storyboard: Arc<Storyboard>,
     /// `anim->enabled`, per animation (updated by binding passes).
     enabled: Vec<bool>,
     /// `from` / `to` once resolved (`ensureInitialValue`).
@@ -172,7 +172,7 @@ pub struct StoryboardAnimator {
 
 impl StoryboardAnimator {
     /// `StoryboardAnimator(comp, storyboard)`: created paused.
-    pub fn new(storyboard: Rc<Storyboard>) -> Self {
+    pub fn new(storyboard: Arc<Storyboard>) -> Self {
         let enabled = storyboard.animations.iter().map(|a| a.enabled).collect();
         let from = storyboard
             .animations
@@ -223,7 +223,7 @@ impl StoryboardAnimator {
     }
 
     /// The storyboard played.
-    pub fn storyboard(&self) -> &Rc<Storyboard> {
+    pub fn storyboard(&self) -> &Arc<Storyboard> {
         &self.storyboard
     }
 
@@ -504,8 +504,8 @@ mod tests {
         }
     }
 
-    fn storyboard(animations: Vec<Animation>, repeat: i32) -> Rc<Storyboard> {
-        Rc::new(Storyboard {
+    fn storyboard(animations: Vec<Animation>, repeat: i32) -> Arc<Storyboard> {
+        Arc::new(Storyboard {
             event: String::new(),
             repeat,
             repeat_at: 0,

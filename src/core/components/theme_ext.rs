@@ -17,6 +17,7 @@
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::storyboard_animator::StoryboardAnimator;
 use super::system_status;
@@ -56,9 +57,9 @@ pub struct ThemeExt {
     /// h): what normalized `pos` / `size` values are relative to.
     pub client: Vec4,
     /// `mBindingExpressions`: bound properties.
-    pub bindings: Vec<(Cow<'static, str>, Rc<Binding>)>,
+    pub bindings: Vec<(Cow<'static, str>, Arc<Binding>)>,
     /// `mStoryBoards`.
-    pub storyboards: Vec<Rc<Storyboard>>,
+    pub storyboards: Vec<Arc<Storyboard>>,
     /// `mStoryboardAnimator`.
     pub animator: Option<Box<StoryboardAnimator>>,
     /// Themed children (`EXTRACHILDREN`), drawn in the client rectangle.

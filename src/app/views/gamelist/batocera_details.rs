@@ -188,7 +188,7 @@ pub struct BatoceraDetails {
     texts: Vec<ThemedText>,
     /// `mPerGameExtrasPath`, and whether it is a binding.
     per_game_extras_path: String,
-    per_game_extras_binding: Option<Rc<crate::core::theme_data::Binding>>,
+    per_game_extras_binding: Option<std::sync::Arc<crate::core::theme_data::Binding>>,
 }
 
 impl BatoceraDetails {

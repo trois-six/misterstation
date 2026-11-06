@@ -1348,7 +1348,7 @@ impl ThemeData {
             Some(sb) => {
                 let ext = element.ext_mut();
                 ext.storyboards.retain(|s| s.event != sb.event);
-                super::model::push_exact(&mut ext.storyboards, Rc::new(sb));
+                super::model::push_exact(&mut ext.storyboards, std::sync::Arc::new(sb));
             }
             None => {
                 if let Some(ext) = element.ext.as_deref_mut() {

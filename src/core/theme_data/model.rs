@@ -7,6 +7,7 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::binding::Binding;
 use super::environment::ThemeEnvironment;
@@ -36,9 +37,9 @@ pub enum ExtraMode {
 pub(crate) struct ElementExt {
     pub(crate) extra_mode: ExtraMode,
     /// `name_binding` properties: the property's binding expression.
-    pub(crate) bindings: Vec<(Cow<'static, str>, Rc<Binding>)>,
+    pub(crate) bindings: Vec<(Cow<'static, str>, Arc<Binding>)>,
     /// One storyboard per event, in definition order.
-    pub(crate) storyboards: Vec<Rc<Storyboard>>,
+    pub(crate) storyboards: Vec<Arc<Storyboard>>,
     /// Themed child elements, item templates and shaders.
     pub(crate) children: Vec<(String, ThemeElement)>,
     /// Properties whose names are not in the element map: shader uniforms
@@ -142,7 +143,7 @@ pub struct ShaderSpec {
     /// Uniform values as written.
     pub parameters: Vec<(String, String)>,
     /// Uniforms bound to an expression.
-    pub bindings: Vec<(String, Rc<Binding>)>,
+    pub bindings: Vec<(String, Arc<Binding>)>,
 }
 
 /// The theme-level data of a `batocera` theme.
