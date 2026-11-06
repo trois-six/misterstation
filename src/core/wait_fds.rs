@@ -487,11 +487,30 @@ mod tests {
 
     static WAKES: AtomicUsize = AtomicUsize::new(0);
 
-    fn wait_for_wakes(n: usize) {
+    /// Dispatches until the helper's filter has seen the descriptor and its
+    /// callback ran (other tests running meanwhile may push refresh events
+    /// too, which coalesce with the helper's: the hook count can't be
+    /// waited on, the pending refresh can).
+    fn dispatch_when_due() -> Vec<bool> {
         let start = Instant::now();
-        while WAKES.load(Ordering::SeqCst) < n {
+        loop {
+            dispatch();
+            let c = calls();
+            if !c.is_empty() {
+                return c;
+            }
             // generous: under qemu on a loaded machine a thread may wait seconds
             assert!(start.elapsed() < Duration::from_secs(30), "no wake-up");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// Waits for the refresh the helper pushes after its filter ran (or one
+    /// another test pushed meanwhile: either ends the main loop's wait).
+    fn take_refresh() {
+        let start = Instant::now();
+        while !power_saver::take_refresh_event() {
+            assert!(start.elapsed() < Duration::from_secs(30), "no refresh");
             std::thread::sleep(Duration::from_millis(1));
         }
     }
@@ -514,16 +533,15 @@ mod tests {
         assert_eq!(add_to_poll_set(&mut Vec::new()), 0);
 
         post(fd, 1);
-        wait_for_wakes(1);
-        dispatch();
-        assert_eq!(calls(), [false]);
+        assert_eq!(dispatch_when_due(), [false]);
+        // the main loop's wait was ended
+        take_refresh();
+        assert!(WAKES.load(Ordering::SeqCst) >= 1);
 
         // polled again after the callback
-        assert!(power_saver::take_refresh_event());
         post(fd, 1);
-        wait_for_wakes(2);
-        dispatch();
-        assert_eq!(calls(), [false]);
+        assert_eq!(dispatch_when_due(), [false]);
+        take_refresh();
 
         // the last watch dropped: the thread ends
         drop(watch);
