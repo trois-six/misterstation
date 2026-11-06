@@ -251,8 +251,10 @@ impl SystemScreenSaver {
             let center = viewport.center();
             v.set_position(center.x, center.y, 0.0);
 
+            // Batocera: the stretched video covers the screen, its
+            // overflowing sides cropped (`setMinSize`), where ES distorts it
             if settings::get_bool("StretchVideoOnScreenSaver") {
-                v.set_resize(viewport.w, viewport.h);
+                v.set_min_size(viewport.w, viewport.h);
             } else {
                 v.set_max_size(viewport.w, viewport.h);
             }
@@ -287,8 +289,10 @@ impl SystemScreenSaver {
         let center = viewport.center();
         image.set_position(center.x, center.y, 0.0);
 
+        // Batocera: the stretched image covers the screen, its overflowing
+        // sides cropped (`setMinSize`), where ES distorts it
         if settings::get_bool("SlideshowScreenSaverStretch") {
-            image.set_resize(viewport.w, viewport.h);
+            image.set_min_size(viewport.w, viewport.h);
         } else {
             image.set_max_size(viewport.w, viewport.h);
         }

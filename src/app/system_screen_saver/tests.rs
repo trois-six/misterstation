@@ -239,6 +239,28 @@ fn random_video_fades_and_swaps() {
 }
 
 #[test]
+fn stretched_videos_cover_the_screen() {
+    let fx = Fixture::new(&[("a", true, true)]);
+    settings::set_string("ScreenSaverBehavior", "random video");
+    let target = |ss: &SystemScreenSaver| {
+        let video = ss.video_screensaver.as_ref().expect("a video").borrow();
+        (video.video().target_is_min, video.video().target_is_max)
+    };
+    let mut ss = fx.saver();
+    ss.start_screen_saver(None);
+    // ES's default: fitted
+    assert_eq!(target(&ss), (false, true));
+    ss.stop_screen_saver(false);
+
+    // Batocera's stretch: the video covers the screen, cropped
+    // (`setMinSize`), where ES distorted it
+    settings::set_bool("StretchVideoOnScreenSaver", true);
+    ss.start_screen_saver(None);
+    assert_eq!(target(&ss), (true, false));
+    ss.stop_screen_saver(false);
+}
+
+#[test]
 fn random_video_without_videos_falls_back_to_black() {
     let fx = Fixture::new(&[("a", false, true)]);
     settings::set_string("ScreenSaverBehavior", "random video");
