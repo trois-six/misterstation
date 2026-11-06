@@ -142,8 +142,8 @@ translated messages only:
    Batocera translation whose placeholders don't match the message is
    left out too.
 
-Coverage from Batocera: 497 of 1,016 messages in the complete Batocera
-languages (de, fr, pt_BR, ar...), down to 117 for nn_NO; 249 of the
+Coverage from Batocera: 498 of 1,017 messages in the complete Batocera
+languages (de, fr, pt_BR, ar...), down to 118 for nn_NO; 249 of the
 messages are the WI-FI COUNTRY names and most of the others are
 MiSTerStation's own (MiSTer system screens, controller mappings, web API,
 Zaparoo, screen reader). Sizes: 6-40 KB per catalog with Batocera's
@@ -204,23 +204,23 @@ translate into the main languages, every translation marked for review.
 * **License**: the translations are MiSTerStation's own work, under the
   project's license; Batocera's stay credited as before.
 
-Coverage, of 1,016 messages (all complete, every extra translation to
+Coverage, of 1,017 messages (all complete, every extra translation to
 review):
 
 | Language | From Batocera | Extra (to review) |
 |---|---|---|
-| French (`fr`) | 497 | 519 |
-| German (`de`) | 497 | 519 |
-| Spanish (`es`) | 492 | 524 |
-| Italian (`it`) | 490 | 526 |
-| Portuguese, Brazil (`pt_BR`) | 497 | 519 |
-| Portuguese, Portugal (`pt_PT`) | 497 | 519 |
-| Japanese (`ja_JP`) | 497 | 519 |
-| Korean (`ko`) | 490 | 526 |
-| Simplified Chinese (`zh_CN`) | 493 | 523 |
-| Russian (`ru_RU`) | 490 | 526 |
+| French (`fr`) | 498 | 519 |
+| German (`de`) | 498 | 519 |
+| Spanish (`es`) | 493 | 524 |
+| Italian (`it`) | 491 | 526 |
+| Portuguese, Brazil (`pt_BR`) | 498 | 519 |
+| Portuguese, Portugal (`pt_PT`) | 498 | 519 |
+| Japanese (`ja_JP`) | 498 | 519 |
+| Korean (`ko`) | 491 | 526 |
+| Simplified Chinese (`zh_CN`) | 494 | 523 |
+| Russian (`ru_RU`) | 491 | 526 |
 
-The 25 other languages keep Batocera's coverage (117 to 497 messages).
+The 25 other languages keep Batocera's coverage (118 to 498 messages).
 Points the translators flagged for the reviewers: the word used for
 "mapping" (each language picked one of its catalog's terms), SAFEGUARDS
 (the Linux update's checks), MAIN'S DEFAULT, and the labels that an
