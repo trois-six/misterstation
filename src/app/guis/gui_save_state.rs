@@ -212,9 +212,9 @@ impl GuiSaveState {
     /// `GuiSaveState(window, game, callback)`.
     pub fn new(game: &FileDataRef) -> Self {
         let theme = menu_theme::menu_theme();
+        // Batocera: the menu theme's frame (ES's by default)
         let mut background = NinePatchComponent::new(":/frame.png");
-        background.set_edge_color(theme.background_color);
-        background.set_center_color(theme.background_color);
+        theme.apply_frame(&mut background);
 
         let title = TextComponent::with_text(
             tr("SAVESTATE MANAGER"),

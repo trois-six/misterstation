@@ -201,6 +201,8 @@ impl AsyncNotificationComponent {
         let grid_size = Vec2::new(width, lines_height);
 
         let frame = gui_component::make(NinePatchComponent::new(":/frame.png"));
+        // Batocera: the menu theme's frame (ES's by default)
+        super::menu_theme::menu_theme().apply_frame(&mut frame.borrow_mut());
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(
             1,
             if action.is_none() { 2 } else { 3 },

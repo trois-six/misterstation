@@ -216,6 +216,8 @@ impl GuiScraperMulti {
         let mut base = GuiComponentBase::new();
         let id = base.id();
         let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
+        // Batocera: the menu theme's frame (ES's by default)
+        crate::core::components::menu_theme::menu_theme().apply_frame(&mut background.borrow_mut());
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 5)));
         base.add_child(background.clone());
         base.add_child(grid.clone());

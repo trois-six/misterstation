@@ -72,6 +72,8 @@ impl GuiGameScraper {
         let id = base.id();
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 7)));
         let r#box = gui_component::make(NinePatchComponent::new(":/frame.png"));
+        // Batocera: the menu theme's frame (ES's by default)
+        crate::core::components::menu_theme::menu_theme().apply_frame(&mut r#box.borrow_mut());
         let search_params = Rc::new(RefCell::new(params.clone()));
         let close = Rc::new(Cell::new(false));
 

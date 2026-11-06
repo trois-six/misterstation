@@ -143,7 +143,9 @@ impl GuiInfoPopup {
 
         {
             let mut frame = this.frame.borrow_mut();
+            // Batocera: the menu theme's frame (ES's by default)
             frame.set_image_path(":/frame.png");
+            crate::core::components::menu_theme::menu_theme().apply_frame(&mut frame);
             frame.fit_to(size, Vec3::ZERO, Vec2::new(-32.0, -32.0));
         }
         this.base.add_child(this.frame.clone());
