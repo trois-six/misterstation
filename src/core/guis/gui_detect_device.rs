@@ -10,6 +10,8 @@ use std::rc::Rc;
 use crate::core::backend::keycodes::SDLK_ESCAPE;
 use crate::core::components::component_grid::ComponentGrid;
 use crate::core::components::component_grid::grid_flags::{BORDER_BOTTOM, UpdateType};
+use crate::core::components::menu_component::MenuFrameShader;
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
@@ -17,12 +19,10 @@ use crate::core::guis::gui_input_config::GuiInputConfig;
 use crate::core::input_config::{DEVICE_KEYBOARD, DEVICE_MOUSE, Input, InputConfig, InputType};
 use crate::core::input_manager;
 use crate::core::locale::{self, tr};
-use crate::core::math::{Vec2, Vec2i, Vec3};
+use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::power_saver;
 use crate::core::renderer;
-use crate::core::resources::font::{
-    Alignment, DEFAULT_LINE_SPACING, Font, font_size_large, font_size_medium, font_size_small,
-};
+use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};
 use crate::core::utils::file_system_util;
 use crate::core::utils::string_util;
 use crate::core::window;
@@ -52,18 +52,19 @@ pub struct GuiDetectDevice {
     device_held: Rc<RefCell<TextComponent>>,
 
     done_callback: Option<DoneCallback>,
-}
-
-/// `Font::get(size)` with the default font.
-fn font(size: u32) -> Rc<Font> {
-    Font::get(size as i32, Font::get_default_path())
+    /// Batocera: the menu theme's `menuShader` under the frame.
+    menu_shader: MenuFrameShader,
 }
 
 impl GuiDetectDevice {
     /// `GuiDetectDevice(window, firstRun, doneCallback)`.
     pub fn new(first_run: bool, done_callback: Option<DoneCallback>) -> Self {
         let mut base = GuiComponentBase::new();
+        // Batocera: the menu theme's frame, fonts and colors (ES's by
+        // default)
+        let theme = menu_theme();
         let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
+        theme.apply_frame(&mut background.borrow_mut());
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 5)));
 
         base.add_child(background.clone());
@@ -76,8 +77,8 @@ impl GuiDetectDevice {
             } else {
                 tr("CONFIGURE INPUT")
             },
-            font(font_size_large()),
-            0x555555FF,
+            theme.title_font(),
+            theme.title_color,
             Alignment::Center,
         ));
         grid.borrow_mut().set_entry_ex(
@@ -107,8 +108,12 @@ impl GuiDetectDevice {
         };
         let device_info = gui_component::make(TextComponent::with_text(
             &device_info_text,
-            font(font_size_small()),
-            0x999999FF,
+            theme.text_small_font(),
+            if theme.themed {
+                theme.text_small_color
+            } else {
+                0x999999FF
+            },
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -117,8 +122,8 @@ impl GuiDetectDevice {
         // message
         let msg1 = gui_component::make(TextComponent::with_text(
             tr("HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."),
-            font(font_size_small()),
-            0x777777FF,
+            theme.text_small_font(),
+            theme.text_color,
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -132,8 +137,8 @@ impl GuiDetectDevice {
         };
         let msg2 = gui_component::make(TextComponent::with_text(
             msg2str,
-            font(font_size_small()),
-            0x777777FF,
+            theme.text_small_font(),
+            theme.text_color,
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -142,8 +147,8 @@ impl GuiDetectDevice {
         // currently held device
         let device_held = gui_component::make(TextComponent::with_text(
             "",
-            font(font_size_medium()),
-            0xFFFFFFFF,
+            theme.text_font(),
+            theme.text_selected_color,
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -162,6 +167,7 @@ impl GuiDetectDevice {
             device_info,
             device_held,
             done_callback,
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
         gui.set_size(
             renderer::get_screen_width() as f32 * 0.6,
@@ -200,6 +206,20 @@ impl GuiComponent for GuiDetectDevice {
     }
     fn base_mut(&mut self) -> &mut GuiComponentBase {
         &mut self.base
+    }
+
+    /// `GuiComponent::render`, with Batocera's `menuShader` under the frame
+    /// (nothing more without one).
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        let trans = *parent_trans * self.get_transform();
+        if self.menu_shader.is_active() {
+            self.menu_shader
+                .render(&mut self.background.borrow_mut(), &trans);
+        }
+        self.base.render_children(&trans);
     }
 
     fn on_size_changed(&mut self) {

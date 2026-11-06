@@ -39,7 +39,9 @@ use crate::core::components::component_grid::ComponentGrid;
 use crate::core::components::component_list::{ComponentList, ComponentListRow};
 use crate::core::components::i_list::{CursorState, IListComponent};
 use crate::core::components::image_component::ImageComponent;
+use crate::core::components::menu_component::MenuFrameShader;
 use crate::core::components::menu_component::make_button_grid;
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
@@ -49,11 +51,10 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::input_config::{DEVICE_CEC, DEVICE_KEYBOARD, Input, InputConfig, InputType};
 use crate::core::input_manager;
 use crate::core::locale::{self, n_, tr, tr_ctx};
-use crate::core::math::{Vec2, Vec2i, Vec3};
+use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{
-    Alignment, DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, Font, font_size_large, font_size_medium,
-    font_size_small,
+    Alignment, DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, Font, font_size_medium,
 };
 use crate::core::utils::string_util;
 use crate::core::window;
@@ -137,6 +138,8 @@ pub struct GuiInputConfig {
 
     /// ES quirk: never added as a child (never drawn); only sized.
     busy_anim: BusyComponent,
+    /// Batocera: the menu theme's `menuShader` under the frame.
+    menu_shader: MenuFrameShader,
 }
 
 /// The members of `GuiInputConfig` its lambdas use (see the module docs).
@@ -176,7 +179,11 @@ impl GuiInputConfig {
     ) -> Self {
         let mut base = GuiComponentBase::new();
         let id = base.id();
+        // Batocera: the menu theme's frame, fonts and colors (ES's by
+        // default)
+        let theme = menu_theme();
         let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
+        theme.apply_frame(&mut background.borrow_mut());
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 7)));
 
         log::info!(
@@ -212,8 +219,8 @@ impl GuiInputConfig {
 
         let title = gui_component::make(TextComponent::with_text(
             tr("CONFIGURING"),
-            Font::get(font_size_large() as i32, Font::get_default_path()),
-            0x555555FF,
+            theme.title_font(),
+            theme.title_color,
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -228,8 +235,8 @@ impl GuiInputConfig {
         };
         let subtitle1 = gui_component::make(TextComponent::with_text(
             &string_util::to_upper(&ss),
-            Font::get(font_size_medium() as i32, Font::get_default_path()),
-            0x555555FF,
+            theme.text_font(),
+            theme.title_color,
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -237,8 +244,12 @@ impl GuiInputConfig {
 
         let subtitle2 = gui_component::make(TextComponent::with_text(
             tr("HOLD ANY BUTTON TO SKIP"),
-            Font::get(font_size_small() as i32, Font::get_default_path()),
-            0x999999FF,
+            theme.text_small_font(),
+            if theme.themed {
+                theme.text_small_color
+            } else {
+                0x999999FF
+            },
             Alignment::Center,
         ));
         subtitle2
@@ -263,13 +274,8 @@ impl GuiInputConfig {
                 {
                     let mut icon = icon.borrow_mut();
                     icon.set_image(entry.icon, false);
-                    icon.set_color_shift(0x777777FF);
-                    icon.set_resize(
-                        0.0,
-                        Font::get(font_size_medium() as i32, Font::get_default_path())
-                            .get_letter_height()
-                            * 1.25,
-                    );
+                    icon.set_color_shift(theme.text_color);
+                    icon.set_resize(0.0, theme.text_font().get_letter_height() * 1.25);
                 }
                 row.add_element(icon, false, true);
 
@@ -280,8 +286,8 @@ impl GuiInputConfig {
 
                 let text = gui_component::make(TextComponent::with_text(
                     tr_ctx("joystick", entry.disp_name),
-                    Font::get(font_size_medium() as i32, Font::get_default_path()),
-                    0x777777FF,
+                    theme.text_font(),
+                    theme.text_color,
                     Alignment::Left,
                 ));
                 row.add_element(text, true, true);
@@ -451,6 +457,7 @@ impl GuiInputConfig {
             button_grid,
             state,
             busy_anim: BusyComponent::new(),
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
         gui.set_size(
             renderer::get_screen_width() as f32 * 0.6,
@@ -499,6 +506,20 @@ impl GuiComponent for GuiInputConfig {
     }
     fn base_mut(&mut self) -> &mut GuiComponentBase {
         &mut self.base
+    }
+
+    /// `GuiComponent::render`, with Batocera's `menuShader` under the frame
+    /// (nothing more without one).
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        let trans = *parent_trans * self.get_transform();
+        if self.menu_shader.is_active() {
+            self.menu_shader
+                .render(&mut self.background.borrow_mut(), &trans);
+        }
+        self.base.render_children(&trans);
     }
 
     fn on_size_changed(&mut self) {
