@@ -246,19 +246,14 @@ fn start_write(path: String) {
         tr("PLACE A TAG ON THE WRITER..."),
         move |_| write_tag(PORT, &path),
         Some(Box::new(|result: Result<(), WriteError>| {
-            let text = match result {
-                Ok(()) => "THE TAG WAS WRITTEN SUCCESSFULLY",
+            let (text, button) = match result {
+                Ok(()) => (tr("THE TAG WAS WRITTEN SUCCESSFULLY"), tr("OK")),
                 Err(error) => {
                     if error == WriteError::Unreachable {
                         invalidate_cache();
                     }
-                    "AN ERROR OCCURRED"
+                    (tr("AN ERROR OCCURRED"), tr("CLOSE"))
                 }
-            };
-            let button = if text == "AN ERROR OCCURRED" {
-                "CLOSE"
-            } else {
-                "OK"
             };
             window::push_gui(gui_component::make(GuiMsgBox::new_ex(
                 text, button, None, "", None, "", None,

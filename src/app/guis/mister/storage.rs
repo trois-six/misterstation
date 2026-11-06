@@ -39,7 +39,7 @@ use crate::app::mister::system::{Roots, update};
 use crate::core::components::async_notification_component::AsyncNotificationHandle;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component;
-use crate::core::locale::tr;
+use crate::core::locale::{self, n_, tr};
 use crate::core::utils::string_util::to_upper;
 use crate::core::window;
 
@@ -247,11 +247,13 @@ pub fn usb_root_of(drives: &[Drive]) -> Option<PathBuf> {
 /// The label of a drive's row.
 pub fn drive_label(drive: &Drive) -> String {
     match drive.kind {
-        StorageKind::Sd => "SD CARD".to_owned(),
+        StorageKind::Sd => tr("SD CARD").to_owned(),
         StorageKind::Usb => format!("USB {}", drive.mount_point.trim_start_matches("/media/usb")),
-        StorageKind::Network => format!(
-            "NETWORK SHARE {}",
-            to_upper(drive.mount_point.rsplit('/').next().unwrap_or(""))
+        StorageKind::Network => locale::fmt(
+            tr("NETWORK SHARE {}"),
+            &[&to_upper(
+                drive.mount_point.rsplit('/').next().unwrap_or(""),
+            )],
         ),
     }
 }
@@ -260,17 +262,37 @@ pub fn drive_label(drive: &Drive) -> String {
 pub fn drive_text(drive: &Drive) -> String {
     let mut s = to_upper(&drive.fs_type);
     match drive.space {
-        Some((total, free)) => s.push_str(&format!(
-            ", {} FREE OF {}",
-            to_upper(&available_space_text(free)),
-            to_upper(&available_space_text(total))
-        )),
-        None => s.push_str(", NOT RESPONDING"),
+        Some((total, free)) => {
+            s.push_str(", ");
+            s.push_str(&locale::fmt(
+                tr("{} FREE OF {}"),
+                &[
+                    &to_upper(&available_space_text(free)),
+                    &to_upper(&available_space_text(total)),
+                ],
+            ));
+        }
+        None => {
+            s.push_str(", ");
+            s.push_str(tr("NOT RESPONDING"));
+        }
     }
     if drive.main_root {
-        s.push_str(", MISTER STORAGE");
+        s.push_str(", ");
+        s.push_str(tr("MISTER STORAGE"));
     }
     s
+}
+
+/// Main's storage label (`Storage: USB`...), uppercased as the menus show
+/// it, translated.
+pub fn main_storage_text(main: &MainStorage) -> String {
+    match main.label() {
+        "Storage: USB" => tr("STORAGE: USB").to_owned(),
+        "No USB found, using SD card" => tr("NO USB FOUND, USING SD CARD").to_owned(),
+        "Storage: SD card" => tr("STORAGE: SD CARD").to_owned(),
+        other => to_upper(other),
+    }
 }
 
 fn build_storage(
@@ -292,13 +314,13 @@ fn build_storage(
         s,
         tr("STORAGE"),
         tr("WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"),
-        &to_upper(state.main.label()),
+        &main_storage_text(&state.main),
     );
     match state.main.switch_target() {
         Some(target) => {
             let label = match target {
-                StorageDevice::Usb => "SWITCH TO USB",
-                StorageDevice::Sd => "SWITCH TO SD CARD",
+                StorageDevice::Usb => tr("SWITCH TO USB"),
+                StorageDevice::Sd => tr("SWITCH TO SD CARD"),
             };
             let backend = backend.clone();
             let screen = screen.clone();
@@ -338,16 +360,20 @@ fn eject(backend: &Arc<dyn StorageBackend>, screen: &StorageScreen, mount_point:
     let screen = screen.clone();
     let mount_point = mount_point.to_owned();
     let name = name.to_owned();
-    system_screen::confirm(&format!("EJECT {name}?"), tr("YES"), tr("NO"), move || {
+    let question = locale::fmt(tr("EJECT {}?"), &[&name]);
+    system_screen::confirm(&question, tr("YES"), tr("NO"), move || {
         let backend = backend.clone();
         let mount_point = mount_point.clone();
         let name = name.clone();
         screen.act(
-            &format!("EJECTING {name}..."),
+            &locale::fmt(tr("EJECTING {}..."), &[&name]),
             move || backend.eject(&mount_point),
             move |r| match r {
-                Ok(()) => system_screen::toast(&format!("{name} CAN BE REMOVED")),
-                Err(e) => system_screen::message(&format!("COULD NOT EJECT {name}:\n{e}")),
+                Ok(()) => system_screen::toast(&locale::fmt(tr("{} CAN BE REMOVED"), &[&name])),
+                Err(e) => system_screen::message(&locale::fmt(
+                    tr("COULD NOT EJECT {}:\n{}"),
+                    &[&name, &e],
+                )),
             },
         );
     });
@@ -360,15 +386,15 @@ fn switch_storage(
     target: StorageDevice,
 ) {
     let warning = match target {
-        StorageDevice::Usb => {
+        StorageDevice::Usb => tr(
             "MISTER WILL USE THE USB DRIVE FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES \
              INSTEAD OF THE SD CARD. THE DRIVE MUST BE CONNECTED AT STARTUP: WITHOUT IT, \
-             MISTER WAITS 30 SECONDS, THEN USES THE SD CARD AGAIN.\nSWITCH TO USB?"
-        }
-        StorageDevice::Sd => {
+             MISTER WAITS 30 SECONDS, THEN USES THE SD CARD AGAIN.\nSWITCH TO USB?",
+        ),
+        StorageDevice::Sd => tr(
             "MISTER WILL USE THE SD CARD FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES \
-             AGAIN.\nSWITCH TO THE SD CARD?"
-        }
+             AGAIN.\nSWITCH TO THE SD CARD?",
+        ),
     };
     let backend = backend.clone();
     let screen = screen.clone();
@@ -381,7 +407,10 @@ fn switch_storage(
             move |r| match r {
                 Ok(()) => offer_restart(&backend),
                 Err(e) => {
-                    system_screen::message(&format!("COULD NOT CHANGE THE STORAGE:\n{e}"));
+                    system_screen::message(&locale::fmt(
+                        tr("COULD NOT CHANGE THE STORAGE:\n{}"),
+                        &[&e],
+                    ));
                 }
             },
         );
@@ -401,7 +430,7 @@ fn offer_restart(backend: &Arc<dyn StorageBackend>) {
                 move || backend.restart(),
                 |r| {
                     if let Err(e) = r {
-                        system_screen::message(&format!("COULD NOT RESTART:\n{e}"));
+                        system_screen::message(&locale::fmt(tr("COULD NOT RESTART:\n{}"), &[&e]));
                     }
                 },
             );
@@ -415,22 +444,22 @@ fn offer_restart(backend: &Arc<dyn StorageBackend>) {
 
 /// The text settings of `cifs_mount.ini`: label, key.
 pub const TEXT_KEYS: [(&str, &str); 9] = [
-    ("SERVER", "SERVER"),
-    ("SHARE", "SHARE"),
-    ("FOLDER IN THE SHARE", "SHARE_DIRECTORY"),
-    ("USER NAME", "USERNAME"),
-    ("PASSWORD", "PASSWORD"),
-    ("DOMAIN", "DOMAIN"),
-    ("LOCAL FOLDERS", "LOCAL_DIR"),
-    ("BASE FOLDER", "BASE_PATH"),
-    ("MOUNT OPTIONS", "ADDITIONAL_MOUNT_OPTIONS"),
+    (n_("SERVER"), "SERVER"),
+    (n_("SHARE"), "SHARE"),
+    (n_("FOLDER IN THE SHARE"), "SHARE_DIRECTORY"),
+    (n_("USER NAME"), "USERNAME"),
+    (n_("PASSWORD"), "PASSWORD"),
+    (n_("DOMAIN"), "DOMAIN"),
+    (n_("LOCAL FOLDERS"), "LOCAL_DIR"),
+    (n_("BASE FOLDER"), "BASE_PATH"),
+    (n_("MOUNT OPTIONS"), "ADDITIONAL_MOUNT_OPTIONS"),
 ];
 
 /// The on/off settings: label, key.
 pub const FLAG_KEYS: [(&str, &str); 3] = [
-    ("MOUNT AT BOOT", "MOUNT_AT_BOOT"),
-    ("WAIT FOR THE SERVER", "WAIT_FOR_SERVER"),
-    ("SINGLE CONNECTION", "SINGLE_CIFS_CONNECTION"),
+    (n_("MOUNT AT BOOT"), "MOUNT_AT_BOOT"),
+    (n_("WAIT FOR THE SERVER"), "WAIT_FOR_SERVER"),
+    (n_("SINGLE CONNECTION"), "SINGLE_CIFS_CONNECTION"),
 ];
 
 type SharesScreen = Loaded<SharesState>;
@@ -500,11 +529,11 @@ fn build_shares(
 
     s.add_group(tr("STATUS"));
     let status = match running {
-        Some(true) => "MOUNTING...",
-        Some(false) => "UNMOUNTING...",
-        None if !config.is_configured() => "NO SERVER SET",
-        None if state.mounted => "MOUNTED",
-        None => "NOT MOUNTED",
+        Some(true) => tr("MOUNTING..."),
+        Some(false) => tr("UNMOUNTING..."),
+        None if !config.is_configured() => tr("NO SERVER SET"),
+        None if state.mounted => tr("MOUNTED"),
+        None => tr("NOT MOUNTED"),
     };
     system_screen::add_info(s, tr("STATUS"), "", status);
     if !state.status.kernel_support {
@@ -538,10 +567,11 @@ fn build_shares(
     let file = if state.status.ini_found {
         "SCRIPTS/CIFS_MOUNT.INI"
     } else {
-        "SCRIPTS/CIFS_MOUNT.INI, CREATED ON SAVE"
+        tr("SCRIPTS/CIFS_MOUNT.INI, CREATED ON SAVE")
     };
     system_screen::add_info(s, tr("SETTINGS FILE"), file, "");
     for (label, key) in TEXT_KEYS {
+        let label = tr(label);
         let value = config.get(key);
         let shown = if key == "PASSWORD" && !value.is_empty() {
             "*********".to_owned()
@@ -569,11 +599,12 @@ fn build_shares(
         });
     }
     for (label, key) in FLAG_KEYS {
+        let label = tr(label);
         let on = config.flag(key);
         let switch = gui_component::make(SwitchComponent::new(false));
         switch.borrow_mut().set_state(on);
         let description = if key == "MOUNT_AT_BOOT" && state.status.script_boot_mount {
-            "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
+            tr("CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF")
         } else {
             ""
         };
@@ -603,8 +634,9 @@ fn build_shares(
                 move || backend.save_shares(&config).map(|()| config),
                 move |r| match r {
                     Ok(config) => p.borrow_mut().loaded = Some(config),
-                    Err(e) => system_screen::message(&format!(
-                        "COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n{e}"
+                    Err(e) => system_screen::message(&locale::fmt(
+                        tr("COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n{}"),
+                        &[&e],
                     )),
                 },
             );
@@ -659,9 +691,9 @@ fn start_job(
     card.update_title(tr("NETWORK SHARES"));
     card.update_text(
         if mount {
-            "MOUNTING..."
+            tr("MOUNTING...")
         } else {
-            "UNMOUNTING..."
+            tr("UNMOUNTING...")
         },
         "",
     );
@@ -697,7 +729,7 @@ fn start_job(
         }
         Err(e) => {
             card.close();
-            system_screen::message(&format!("COULD NOT START:\n{e}"));
+            system_screen::message(&locale::fmt(tr("COULD NOT START:\n{}"), &[&e]));
         }
     }
 }
@@ -727,17 +759,21 @@ fn on_job_done() {
                 .iter()
                 .map(|(what, why)| format!("{what}: {why}"))
                 .collect();
-            let what = if mount { "MOUNT" } else { "UNMOUNT" };
-            let text = if failed.is_empty() {
-                format!("NOTHING TO {what}")
-            } else {
-                format!("COULD NOT {what}:\n{}", failed.join("\n"))
+            let text = match (failed.is_empty(), mount) {
+                (true, true) => tr("NOTHING TO MOUNT").to_owned(),
+                (true, false) => tr("NOTHING TO UNMOUNT").to_owned(),
+                (false, true) => locale::fmt(tr("COULD NOT MOUNT:\n{}"), &[&failed.join("\n")]),
+                (false, false) => locale::fmt(tr("COULD NOT UNMOUNT:\n{}"), &[&failed.join("\n")]),
             };
             system_screen::message(&text);
         }
-        (Err(e), mount) => system_screen::message(&format!(
-            "COULD NOT {} THE NETWORK SHARES:\n{e}",
-            if mount { "MOUNT" } else { "UNMOUNT" }
+        (Err(e), mount) => system_screen::message(&locale::fmt(
+            if mount {
+                tr("COULD NOT MOUNT THE NETWORK SHARES:\n{}")
+            } else {
+                tr("COULD NOT UNMOUNT THE NETWORK SHARES:\n{}")
+            },
+            &[&e],
         )),
     }
     if let Some(screen) = running.screen {

@@ -34,7 +34,7 @@ use crate::core::gui_component::{self, GuiComponent};
 use crate::core::guis::gui_input_config::GuiInputConfig;
 use crate::core::input_config::InputConfig;
 use crate::core::input_manager;
-use crate::core::locale::tr;
+use crate::core::locale::{self, tr};
 use crate::core::window;
 
 // ---------------------------------------------------------------------------
@@ -87,11 +87,11 @@ impl PadStatus {
     /// The state shown in the list.
     pub(crate) fn label(&self) -> &'static str {
         if self.id.is_none() {
-            "UNKNOWN"
+            tr("UNKNOWN")
         } else if self.defined() {
-            "DEFINED"
+            tr("DEFINED")
         } else {
-            "NOT DEFINED"
+            tr("NOT DEFINED")
         }
     }
 }
@@ -289,7 +289,7 @@ impl Screen for ControllersScreen {
             let label = if pad.config.is_configured() {
                 status.label()
             } else {
-                "NOT CONFIGURED"
+                tr("NOT CONFIGURED")
             };
             let name = pad.config.get_device_name().to_owned();
             let ctx = self.ctx.clone();
@@ -321,16 +321,16 @@ fn open_pad(ctx: &Rc<Ctx>, pad: &Pad, status: &PadStatus) {
     s.add_with_label(
         tr("ES CONFIGURATION"),
         live::value_text(if pad.config.is_configured() {
-            "CONFIGURED"
+            tr("CONFIGURED")
         } else {
-            "NOT CONFIGURED"
+            tr("NOT CONFIGURED")
         }),
     );
     let mapping = match (&status.id, &status.error) {
-        (None, Some(_)) => "UNREADABLE",
-        (None, None) => "NOT A MISTER INPUT DEVICE",
-        (Some(_), _) if status.defined() => "DEFINED",
-        (Some(_), _) => "MAIN'S DEFAULT",
+        (None, Some(_)) => tr("UNREADABLE"),
+        (None, None) => tr("NOT A MISTER INPUT DEVICE"),
+        (Some(_), _) if status.defined() => tr("DEFINED"),
+        (Some(_), _) => tr("MAIN'S DEFAULT"),
     };
     s.add_with_label(tr("MISTER MAPPING"), live::value_text(mapping));
     if status.id.is_some() {
@@ -367,9 +367,15 @@ fn open_pad(ctx: &Rc<Ctx>, pad: &Pad, status: &PadStatus) {
             Some(Rc::new(move || {
                 let (c, files) = (c.clone(), files.clone());
                 live::confirm(
-                    &format!(
-                        "DELETE THE {count} MISTER MAPPING FILE{} OF '{name}'?\nMAIN_MISTER WILL USE ITS DEFAULT MAPPING.",
-                        if count > 1 { "S" } else { "" }
+                    &locale::fmt(
+                        locale::ngettext_above_one(
+                            "DELETE THE {} MISTER MAPPING FILE OF '{}'?\n\
+                             MAIN_MISTER WILL USE ITS DEFAULT MAPPING.",
+                            "DELETE THE {} MISTER MAPPING FILES OF '{}'?\n\
+                             MAIN_MISTER WILL USE ITS DEFAULT MAPPING.",
+                            count as u64,
+                        ),
+                        &[&count, &name],
                     ),
                     move || reset_pad(&c, gui, files.clone()),
                 );
@@ -391,7 +397,10 @@ fn reset_pad(ctx: &Rc<Ctx>, gui: gui_component::ComponentId, files: Vec<PathBuf>
         Some(Box::new(move |result: Result<usize, String>| {
             match result {
                 Ok(_) => live::toast(tr("MISTER MAPPINGS RESET")),
-                Err(e) => live::message(&format!("THE MAPPINGS COULD NOT BE DELETED:\n{e}")),
+                Err(e) => live::message(&locale::fmt(
+                    tr("THE MAPPINGS COULD NOT BE DELETED:\n{}"),
+                    &[&e],
+                )),
             }
             c.stale.set(true);
         })),

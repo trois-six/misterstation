@@ -718,4 +718,51 @@ fn texts() {
         }),
         "Home IS NOT IN RANGE"
     );
+    // one message per command: the English of the former "WI-FI: {} FAILED"
+    for action in [
+        "add",
+        "connect",
+        "country",
+        "disable",
+        "disconnect",
+        "enable",
+        "forget",
+        "reconnect",
+        "save",
+        "scan",
+        "other",
+    ] {
+        assert_eq!(
+            notice_text(&NoticeKind::Failed {
+                action,
+                error: "busy".to_owned()
+            }),
+            format!("WI-FI: {} FAILED (busy)", action.to_uppercase())
+        );
+    }
+}
+
+/// With a catalog, the templates are translated and filled.
+#[test]
+fn texts_follow_the_catalog() {
+    use crate::core::locale::{self, Catalog};
+
+    let po = "msgid \"\"\nmsgstr \"\"\n\"Plural-Forms: nplurals=2; plural=(n > 1);\\n\"\n\n\
+              msgid \"WI-FI: SCAN FAILED ({})\"\nmsgstr \"WI-FI : ÉCHEC DE LA RECHERCHE ({})\"\n\n\
+              msgid \"{} IS NOT IN RANGE\"\nmsgstr \"{} EST HORS DE PORTÉE\"\n";
+    locale::set_catalog(Some(Box::leak(Box::new(Catalog::parse("fr", po)))));
+    assert_eq!(
+        notice_text(&NoticeKind::Failed {
+            action: "scan",
+            error: "busy".to_owned()
+        }),
+        "WI-FI : ÉCHEC DE LA RECHERCHE (busy)"
+    );
+    assert_eq!(
+        notice_text(&NoticeKind::NotFound {
+            ssid: b"Home".to_vec()
+        }),
+        "Home EST HORS DE PORTÉE"
+    );
+    locale::set_catalog(None);
 }

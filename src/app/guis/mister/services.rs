@@ -19,7 +19,7 @@ use crate::app::mister::system::Roots;
 use crate::app::mister::system::services::{self, Host, Service, ServiceState};
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component;
-use crate::core::locale::tr;
+use crate::core::locale::{self, tr};
 
 /// What the screen needs from the system (a fake in tests).
 pub trait ServicesBackend: Send + Sync {
@@ -62,26 +62,22 @@ pub fn label(service: Service) -> &'static str {
     match service {
         Service::Ssh => "SSH",
         Service::Ftp => "FTP",
-        Service::Samba => "SAMBA (FILE SHARING)",
+        Service::Samba => tr("SAMBA (FILE SHARING)"),
     }
 }
 
 /// The state line under a service's label.
 pub fn state_text(state: &ServiceState) -> String {
     if !state.installed {
-        return "NOT INSTALLED".to_owned();
+        return tr("NOT INSTALLED").to_owned();
     }
-    let running = if state.running() {
-        "RUNNING"
-    } else {
-        "STOPPED"
+    let template = match (state.running(), state.enabled_at_boot) {
+        (true, true) => tr("RUNNING, STARTED AT BOOT"),
+        (true, false) => tr("RUNNING, NOT STARTED AT BOOT"),
+        (false, true) => tr("STOPPED, STARTED AT BOOT"),
+        (false, false) => tr("STOPPED, NOT STARTED AT BOOT"),
     };
-    let boot = if state.enabled_at_boot {
-        "STARTED AT BOOT"
-    } else {
-        "NOT STARTED AT BOOT"
-    };
-    format!("{running}, {boot}")
+    template.to_owned()
 }
 
 fn build(
@@ -148,21 +144,36 @@ fn apply(
     confirmed: bool,
 ) {
     let name = label(service);
-    let title = format!("{} {name}...", if on { "STARTING" } else { "STOPPING" });
+    let title = locale::fmt(
+        if on {
+            tr("STARTING {}...")
+        } else {
+            tr("STOPPING {}...")
+        },
+        &[&name],
+    );
     let backend = backend.clone();
     screen.act(
         &title,
         move || backend.set(service, on, confirmed),
         move |result| match result {
             Ok(()) => {
-                system_screen::toast(&format!(
-                    "{name} {}",
-                    if on { "ENABLED" } else { "DISABLED" }
+                system_screen::toast(&locale::fmt(
+                    if on {
+                        tr("{} ENABLED")
+                    } else {
+                        tr("{} DISABLED")
+                    },
+                    &[&name],
                 ));
             }
-            Err(e) => system_screen::message(&format!(
-                "COULD NOT {} {name}:\n{e}",
-                if on { "ENABLE" } else { "DISABLE" }
+            Err(e) => system_screen::message(&locale::fmt(
+                if on {
+                    tr("COULD NOT ENABLE {}:\n{}")
+                } else {
+                    tr("COULD NOT DISABLE {}:\n{}")
+                },
+                &[&name, &e],
             )),
         },
     );
@@ -240,6 +251,30 @@ pub(crate) mod tests {
             *s = state(service, true, on, on);
             Ok(())
         }
+    }
+
+    /// One message per state: the English of the joined pieces.
+    #[test]
+    fn state_texts_keep_their_english() {
+        for (running, boot) in [(true, true), (true, false), (false, true), (false, false)] {
+            let english = format!(
+                "{}, {}",
+                if running { "RUNNING" } else { "STOPPED" },
+                if boot {
+                    "STARTED AT BOOT"
+                } else {
+                    "NOT STARTED AT BOOT"
+                }
+            );
+            assert_eq!(
+                state_text(&state(Service::Ssh, true, boot, running)),
+                english
+            );
+        }
+        assert_eq!(
+            state_text(&state(Service::Ssh, false, false, false)),
+            "NOT INSTALLED"
+        );
     }
 
     #[test]

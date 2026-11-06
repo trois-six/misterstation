@@ -16,7 +16,7 @@ use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::Roots;
 use crate::app::mister::system::info::{self, StorageKind, SystemInfo, available_space_text};
 use crate::app::mister::system::net::{LinkKind, MainNet};
-use crate::core::locale::tr;
+use crate::core::locale::{self, n_, tr};
 use crate::core::utils::string_util::to_upper;
 
 /// Collects what the screen shows (the real system, or a fake in tests).
@@ -36,7 +36,7 @@ pub fn open_with(source: InfoSource) {
     );
 }
 
-const UNKNOWN: &str = "UNKNOWN";
+const UNKNOWN: &str = n_("UNKNOWN");
 
 /// `1d 02:03`-style uptime: days, hours and minutes.
 pub fn uptime_text(uptime: Duration) -> String {
@@ -55,7 +55,7 @@ pub fn cpu_text(info: &SystemInfo) -> String {
     let mut s = format!(
         "{} X {}",
         cpu.count,
-        cpu.model.as_deref().unwrap_or(UNKNOWN)
+        cpu.model.as_deref().unwrap_or(tr(UNKNOWN))
     );
     if let Some(khz) = cpu.cur_freq_khz.or(cpu.max_freq_khz) {
         s.push_str(&format!(" @ {} MHZ", khz / 1000));
@@ -64,10 +64,12 @@ pub fn cpu_text(info: &SystemInfo) -> String {
 }
 
 fn space_text(available: u64, total: u64) -> String {
-    to_upper(&format!(
-        "{} FREE OF {}",
-        available_space_text(available),
-        available_space_text(total)
+    to_upper(&locale::fmt(
+        tr("{} FREE OF {}"),
+        &[
+            &available_space_text(available),
+            &available_space_text(total),
+        ],
     ))
 }
 
@@ -75,62 +77,58 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
     let add = |s: &mut GuiSettings, label: &str, description: &str, value: &str| {
         system_screen::add_info(s, label, description, value);
     };
-    let or_unknown = |v: &Option<String>| v.clone().unwrap_or_else(|| UNKNOWN.to_owned());
+    let unknown = || tr(UNKNOWN).to_owned();
+    let or_unknown = |v: &Option<String>| v.clone().unwrap_or_else(unknown);
 
     s.add_group(tr("VERSIONS"));
     add(
         s,
         "MISTERSTATION",
-        &to_upper(&format!("BUILT {}", info.misterstation_built)),
+        &to_upper(&locale::fmt(tr("BUILT {}"), &[&info.misterstation_built])),
         &to_upper(info.misterstation_version),
     );
     add(s, "MAIN_MISTER", "", &or_unknown(&info.main_version));
     add(s, "LINUX", "", &or_unknown(&info.linux_version));
-    add(s, "KERNEL", "", &or_unknown(&info.kernel.release));
+    add(s, tr("KERNEL"), "", &or_unknown(&info.kernel.release));
 
     s.add_group(tr("SYSTEM"));
     add(s, "CPU", "", &cpu_text(info));
-    let load = info.load.map_or_else(
-        || UNKNOWN.to_owned(),
-        |l| format!("{:.2} {:.2} {:.2}", l[0], l[1], l[2]),
-    );
-    add(s, "LOAD", "", &load);
+    let load = info
+        .load
+        .map_or_else(unknown, |l| format!("{:.2} {:.2} {:.2}", l[0], l[1], l[2]));
+    add(s, tr("LOAD"), "", &load);
     let temperature = info
         .temperature_celsius
-        .map_or_else(|| "N/A".to_owned(), |t| format!("{t:.0} C"));
-    add(s, "TEMPERATURE", "", &temperature);
-    let memory = info.memory.map_or_else(
-        || UNKNOWN.to_owned(),
-        |m| {
-            format!(
-                "{} MB FREE OF {} MB",
-                m.available_kib / 1024,
-                m.total_kib / 1024
-            )
-        },
-    );
-    add(s, "MEMORY", "", &memory);
-    let uptime = info.uptime.map_or_else(|| UNKNOWN.to_owned(), uptime_text);
-    add(s, "UPTIME", "", &uptime);
-    let display = info.display.map_or_else(
-        || UNKNOWN.to_owned(),
-        |m| format!("{}X{}", m.width, m.height),
-    );
-    add(s, "DISPLAY", "", &display);
+        .map_or_else(|| tr("N/A").to_owned(), |t| format!("{t:.0} C"));
+    add(s, tr("TEMPERATURE"), "", &temperature);
+    let memory = info.memory.map_or_else(unknown, |m| {
+        locale::fmt(
+            tr("{} MB FREE OF {} MB"),
+            &[&(m.available_kib / 1024), &(m.total_kib / 1024)],
+        )
+    });
+    add(s, tr("MEMORY"), "", &memory);
+    let uptime = info.uptime.map_or_else(unknown, uptime_text);
+    add(s, tr("UPTIME"), "", &uptime);
+    let display = info
+        .display
+        .map_or_else(unknown, |m| format!("{}X{}", m.width, m.height));
+    add(s, tr("DISPLAY"), "", &display);
 
     s.add_group(tr("STORAGE"));
     for d in &info.storages {
         let label = match d.kind {
-            StorageKind::Sd => "SD CARD".to_owned(),
+            StorageKind::Sd => tr("SD CARD").to_owned(),
             StorageKind::Usb => format!("USB {}", d.mount_point.trim_start_matches("/media/usb")),
-            StorageKind::Network => "NETWORK SHARE".to_owned(),
+            StorageKind::Network => tr("NETWORK SHARE").to_owned(),
         };
         let mut description = to_upper(&d.mount_point);
         if let Some(fs) = &d.fs_type {
             description.push_str(&format!(", {}", to_upper(fs)));
         }
         if info.main_root.to_string_lossy() == d.mount_point {
-            description.push_str(", MISTER STORAGE");
+            description.push_str(", ");
+            description.push_str(tr("MISTER STORAGE"));
         }
         add(
             s,
@@ -142,9 +140,9 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
 
     s.add_group(tr("NETWORK"));
     let net = &info.network;
-    add(s, "HOSTNAME", "", &or_unknown(&net.hostname));
+    add(s, tr("HOSTNAME"), "", &or_unknown(&net.hostname));
     let ip = net.main_ip().map_or_else(
-        || "NOT CONNECTED".to_owned(),
+        || tr("NOT CONNECTED").to_owned(),
         |(kind, ip)| {
             let via = match kind {
                 MainNet::Ethernet => "ETHERNET",
@@ -153,18 +151,18 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
             format!("{ip} ({via})")
         },
     );
-    add(s, "IP ADDRESS", "", &ip);
+    add(s, tr("IP ADDRESS"), "", &ip);
     for iface in &net.interfaces {
         if iface.kind == LinkKind::Loopback {
             continue;
         }
         let state = if iface.is_connected() {
             match iface.speed_mbps {
-                Some(speed) => format!("CONNECTED, {speed} MB/S"),
-                None => "CONNECTED".to_owned(),
+                Some(speed) => locale::fmt(tr("CONNECTED, {} MB/S"), &[&speed]),
+                None => tr("CONNECTED").to_owned(),
             }
         } else {
-            "NOT CONNECTED".to_owned()
+            tr("NOT CONNECTED").to_owned()
         };
         let mac = iface
             .mac
@@ -173,7 +171,7 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
         add(s, &to_upper(&iface.name), &mac, &state);
     }
     if let Some((iface, gw)) = &net.gateway {
-        add(s, "GATEWAY", &to_upper(iface), &gw.to_string());
+        add(s, tr("GATEWAY"), &to_upper(iface), &gw.to_string());
     }
     if !net.dns.is_empty() {
         let dns: Vec<String> = net.dns.iter().map(ToString::to_string).collect();
@@ -182,11 +180,11 @@ fn build(s: &mut GuiSettings, info: &SystemInfo) {
 
     s.add_group(tr("BLUETOOTH"));
     let adapters = if info.bluetooth_adapters.is_empty() {
-        "NONE".to_owned()
+        tr("NONE").to_owned()
     } else {
         to_upper(&info.bluetooth_adapters.join(", "))
     };
-    add(s, "ADAPTERS", "", &adapters);
+    add(s, tr("ADAPTERS"), "", &adapters);
 }
 
 #[cfg(test)]

@@ -60,6 +60,7 @@ use std::time::Duration;
 
 use crate::core::components::async_notification_component::AsyncNotificationHandle;
 use crate::core::http_req::{HttpReq, HttpReqOptions, Status};
+use crate::core::locale::{self, tr};
 use crate::core::paths;
 use crate::core::system_conf;
 use crate::core::utils::file_system_util as fs;
@@ -100,8 +101,8 @@ impl ContentType {
     /// The toast after a success.
     fn success_message(self) -> &'static str {
         match self {
-            Self::ThemeInstall => "THEME INSTALLED SUCCESSFULLY",
-            Self::ThemeUninstall => "THEME UNINSTALLED SUCCESSFULLY",
+            Self::ThemeInstall => tr("THEME INSTALLED SUCCESSFULLY"),
+            Self::ThemeUninstall => tr("THEME UNINSTALLED SUCCESSFULLY"),
         }
     }
 }
@@ -266,11 +267,11 @@ pub fn parse_themes_list(
 
     let doc = Document::parse(content);
     if doc.has_parse_error() {
-        return Err("INVALID THEME LIST".to_owned());
+        return Err(tr("INVALID THEME LIST").to_owned());
     }
     let data = doc.root().get("data");
     if !data.is_array() {
-        return Err("INVALID THEME LIST".to_owned());
+        return Err(tr("INVALID THEME LIST").to_owned());
     }
 
     // getParent(url), keeping the scheme's "//"
@@ -374,10 +375,12 @@ fn check_free_space(path: &str, needed: u64) -> Result<(), String> {
     if free >= needed.saturating_add(FREE_SPACE_MARGIN) {
         return Ok(());
     }
-    Err(format!(
-        "NOT ENOUGH FREE SPACE ({} MB NEEDED, {} MB FREE)",
-        (needed + FREE_SPACE_MARGIN).div_ceil(1024 * 1024),
-        free / (1024 * 1024)
+    Err(locale::fmt(
+        tr("NOT ENOUGH FREE SPACE ({} MB NEEDED, {} MB FREE)"),
+        &[
+            &(needed + FREE_SPACE_MARGIN).div_ceil(1024 * 1024),
+            &(free / (1024 * 1024)),
+        ],
     ))
 }
 
@@ -391,7 +394,7 @@ fn request_error(req: &HttpReq, status: Status) -> String {
         _ => {
             let msg = req.get_error_msg();
             if msg.is_empty() {
-                format!("download failed ({status})")
+                locale::fmt(tr("download failed ({})"), &[&status])
             } else {
                 msg
             }
@@ -410,7 +413,7 @@ fn download_git_repository(
     progress: Progress<'_>,
     download_size: i64,
 ) -> Result<(), (Status, String)> {
-    let text = format!("Downloading {label}");
+    let text = locale::fmt(tr("Downloading {}"), &[&label]);
     progress(&text, -1);
 
     let mut req = HttpReq::to_file(&format!("{url}/archive/{branch}.zip"), file_name);
@@ -469,7 +472,7 @@ fn extracted_folder(extraction: &str, folder_name: &str, branch: &str) -> Option
 /// in place: the old folder goes to `<work>/<name>.old` first, comes back
 /// if the move fails, and is deleted afterwards.
 fn replace_folder(staged: &str, target: &str, work: &str) -> Result<(), String> {
-    let error = |e: std::io::Error| format!("CANNOT INSTALL THE THEME: {e}");
+    let error = |e: std::io::Error| locale::fmt(tr("CANNOT INSTALL THE THEME: {}"), &[&e]);
     if !std::path::Path::new(target).exists() {
         return std::fs::rename(staged, target).map_err(error);
     }
@@ -496,7 +499,7 @@ pub fn install_theme(
 ) -> Result<(), String> {
     let folder_name = theme.folder_name();
     if folder_name.is_empty() {
-        return Err("INVALID THEME URL".to_owned());
+        return Err(tr("INVALID THEME URL").to_owned());
     }
 
     let extraction = format!("{install_folder}/.tmp");
@@ -552,14 +555,14 @@ fn install_theme_in(
     }
     downloaded.map_err(|(_, e)| e)?;
 
-    progress(&format!("Extracting {}", theme.name), -1);
+    let text = locale::fmt(tr("Extracting {}"), &[&theme.name]);
+    progress(&text, -1);
     {
         let mut archive = std::fs::File::open(&zip_file)
             .and_then(|file| zip::Archive::open(file, zip::Options::INSTALLER))
             .map_err(|e| e.to_string())?;
         check_free_space(install_folder, archive.total_size())?;
         let mut last = -1;
-        let text = format!("Extracting {}", theme.name);
         archive
             .extract_all(extraction, &mut |written, total| {
                 let percent = (written * 100)
@@ -575,7 +578,7 @@ fn install_theme_in(
     let _ = std::fs::remove_file(&zip_file);
 
     let staged = extracted_folder(extraction, folder_name, &branch)
-        .ok_or_else(|| "NO THEME FOUND IN THE ARCHIVE".to_owned())?;
+        .ok_or_else(|| tr("NO THEME FOUND IN THE ARCHIVE").to_owned())?;
     replace_folder(
         &staged,
         &format!("{install_folder}/{folder_name}"),
@@ -603,18 +606,18 @@ pub fn uninstall_theme(
         .map(|c| format!("{install_folder}/{c}"))
         .find(|p| std::path::Path::new(p).is_dir())
     else {
-        return Err("THEME NOT FOUND".to_owned());
+        return Err(tr("THEME NOT FOUND").to_owned());
     };
 
-    progress(&format!("Removing {}", theme.name), -1);
+    progress(&locale::fmt(tr("Removing {}"), &[&theme.name]), -1);
 
     // gone at once, deleted afterwards
     let work = format!("{install_folder}/.tmp");
     std::fs::create_dir_all(&work).map_err(|e| format!("{work}: {e}"))?;
     let removed = format!("{work}/{}.removed", fs::get_file_name(&folder));
     let _ = std::fs::remove_dir_all(&removed);
-    let result =
-        std::fs::rename(&folder, &removed).map_err(|e| format!("CANNOT REMOVE THE THEME: {e}"));
+    let result = std::fs::rename(&folder, &removed)
+        .map_err(|e| locale::fmt(tr("CANNOT REMOVE THE THEME: {}"), &[&e]));
     let _ = std::fs::remove_dir_all(&work);
     result
 }
@@ -685,8 +688,8 @@ impl Queue {
     fn update_title(&self) {
         if let Some(card) = &self.card {
             card.update_title(&format!(
-                "{ICONINDEX}DOWNLOADING {}/{}",
-                self.current, self.queue_size
+                "{ICONINDEX}{}",
+                locale::fmt(tr("DOWNLOADING {}/{}"), &[&self.current, &self.queue_size])
             ));
         }
     }
@@ -785,7 +788,7 @@ fn worker() {
                 uninstall_theme(&job.theme, &job.install_folder, &progress)
             }
         }));
-        let result = run.unwrap_or_else(|_| Err("INTERNAL ERROR".to_owned()));
+        let result = run.unwrap_or_else(|_| Err(tr("INTERNAL ERROR").to_owned()));
 
         let success = result.is_ok();
         let message = match &result {
@@ -796,7 +799,7 @@ fn worker() {
             ),
             Err(e) => {
                 log::error!("ContentInstaller: {} failed: {e}", job.theme.name);
-                format!("{ICONINDEX}AN ERROR OCCURRED: {e}")
+                format!("{ICONINDEX}{}: {e}", tr("AN ERROR OCCURRED"))
             }
         };
         if let Some(ui) = &ui {

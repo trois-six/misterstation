@@ -31,7 +31,7 @@ use crate::app::mister::system::update::check::{self, CheckReport, DbState};
 use crate::app::mister::system::update::{
     self, Job, RebootAdvice, Setup, TaskResult, UpdateOutcome, UpdateTask, config,
 };
-use crate::core::locale::tr;
+use crate::core::locale::{self, tr};
 use crate::core::utils::string_util::to_upper;
 use crate::core::window;
 
@@ -329,7 +329,7 @@ pub fn open_with(title: &str, backend: Arc<dyn UpdatesBackend>) {
     });
     let load = backend.clone();
     // the main menu's UPDATES & DOWNLOADS also offers the downloads
-    let downloads = title == "UPDATES & DOWNLOADS";
+    let downloads = title == tr("UPDATES & DOWNLOADS");
     let screen = Loaded::open(
         title,
         move || load.overview(),
@@ -341,9 +341,11 @@ pub fn open_with(title: &str, backend: Arc<dyn UpdatesBackend>) {
 /// What a database's last check says.
 pub fn db_state_text(state: &DbState) -> String {
     match state {
-        DbState::UpToDate => "UP TO DATE".to_owned(),
-        DbState::UpdateAvailable { changed_files } => format!("{changed_files} FILES TO UPDATE"),
-        DbState::Failed(e) => format!("FAILED: {}", to_upper(e)),
+        DbState::UpToDate => tr("UP TO DATE").to_owned(),
+        DbState::UpdateAvailable { changed_files } => {
+            locale::fmt(tr("{} FILES TO UPDATE"), &[changed_files])
+        }
+        DbState::Failed(e) => locale::fmt(tr("FAILED: {}"), &[&to_upper(e)]),
     }
 }
 
@@ -376,9 +378,9 @@ fn build(
     match running {
         Some(job) => {
             let what = match job {
-                Running::Check => "CHECKING FOR UPDATES...",
-                Running::Update => "UPDATING...",
-                Running::Linux => "UPDATING LINUX...",
+                Running::Check => tr("CHECKING FOR UPDATES..."),
+                Running::Update => tr("UPDATING..."),
+                Running::Linux => tr("UPDATING LINUX..."),
             };
             system_screen::add_info(s, what, "", "");
             let backend = backend.clone();
@@ -388,11 +390,11 @@ fn build(
             let summary = match &check {
                 None => String::new(),
                 Some(Ok(r)) => match r.status() {
-                    "UPDATE_AVAILABLE" => "UPDATES AVAILABLE".to_owned(),
-                    "FAILED" => "SOME DATABASES COULD NOT BE CHECKED".to_owned(),
-                    _ => "UP TO DATE".to_owned(),
+                    "UPDATE_AVAILABLE" => tr("UPDATES AVAILABLE").to_owned(),
+                    "FAILED" => tr("SOME DATABASES COULD NOT BE CHECKED").to_owned(),
+                    _ => tr("UP TO DATE").to_owned(),
                 },
-                Some(Err(e)) => format!("FAILED: {}", to_upper(e)),
+                Some(Err(e)) => locale::fmt(tr("FAILED: {}"), &[&to_upper(e)]),
             };
             {
                 let backend = backend.clone();
@@ -451,7 +453,7 @@ fn linux_rows(
     let release = with_state(|s| s.release.clone()).flatten();
     match release {
         Some(release) if idle => {
-            let description = format!("{current} TO {}", release.version);
+            let description = locale::fmt(tr("{} TO {}"), &[&current, &release.version]);
             let backend = backend.clone();
             s.add_with_description(
                 tr("LINUX UPDATE"),
@@ -468,7 +470,10 @@ fn linux_rows(
         None if !available.is_empty() => system_screen::add_info(
             s,
             tr("LINUX UPDATE"),
-            &format!("{available} AVAILABLE, OFFERED AFTER START UPDATE"),
+            &locale::fmt(
+                tr("{} AVAILABLE, OFFERED AFTER START UPDATE"),
+                &[&available],
+            ),
             "",
         ),
         None => {}
@@ -487,7 +492,7 @@ fn linux_rows(
         system_screen::add_info(
             s,
             tr("LINUX UPDATE"),
-            &format!("{available} AVAILABLE, NOT IN THIS BUILD"),
+            &locale::fmt(tr("{} AVAILABLE, NOT IN THIS BUILD"), &[&available]),
             "",
         );
     }
@@ -512,7 +517,7 @@ fn start(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Overview>, job: Job)
             }
             screen.refresh();
         }
-        Err(e) => system_screen::message(&format!("COULD NOT START:\n{e}")),
+        Err(e) => system_screen::message(&locale::fmt(tr("COULD NOT START:\n{}"), &[&e])),
     }
 }
 
@@ -537,15 +542,15 @@ fn finished(outcome: Outcome) {
                     system_screen::toast(tr("MISTER IS UP TO DATE"));
                 }
                 Ok(_) => {}
-                Err(e) => system_screen::message(&format!(
-                    "COULD NOT CHECK FOR UPDATES:\n{}",
-                    to_upper(e)
+                Err(e) => system_screen::message(&locale::fmt(
+                    tr("COULD NOT CHECK FOR UPDATES:\n{}"),
+                    &[&to_upper(e)],
                 )),
             }
             with_state(|s| s.check = Some(result));
         }
         Outcome::Update(Err(e)) => {
-            system_screen::message(&format!("THE UPDATE FAILED:\n{}", to_upper(&e)));
+            system_screen::message(&locale::fmt(tr("THE UPDATE FAILED:\n{}"), &[&to_upper(&e)]));
         }
         Outcome::Update(Ok(outcome)) => update_done(&backend, &outcome),
     }
@@ -569,24 +574,26 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
     if report.cancelled {
         system_screen::toast(tr("UPDATE CANCELLED"));
     } else if report.failed_dbs.is_empty() && report.failed_files.is_empty() {
-        system_screen::toast(&format!(
-            "UPDATE DONE: {} FILES INSTALLED, {} REMOVED",
-            report.installed_files.len(),
-            report.removed_files.len()
+        system_screen::toast(&locale::fmt(
+            tr("UPDATE DONE: {} FILES INSTALLED, {} REMOVED"),
+            &[&report.installed_files.len(), &report.removed_files.len()],
         ));
     } else {
         let mut lines: Vec<String> = report
             .failed_dbs
             .iter()
-            .map(|d| format!("DATABASE {}", to_upper(d)))
+            .map(|d| locale::fmt(tr("DATABASE {}"), &[&to_upper(d)]))
             .collect();
         lines.extend(report.failed_files.iter().take(5).cloned());
         if report.failed_files.len() > 5 {
-            lines.push(format!("AND {} MORE FILES", report.failed_files.len() - 5));
+            lines.push(locale::fmt(
+                tr("AND {} MORE FILES"),
+                &[&(report.failed_files.len() - 5)],
+            ));
         }
-        system_screen::message(&format!(
-            "THE UPDATE COULD NOT INSTALL EVERYTHING:\n{}",
-            lines.join("\n")
+        system_screen::message(&locale::fmt(
+            tr("THE UPDATE COULD NOT INSTALL EVERYTHING:\n{}"),
+            &[&lines.join("\n")],
         ));
     }
 
@@ -603,9 +610,9 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
                 .trim()
                 .to_owned();
             system_screen::confirm(
-                &format!(
-                    "LINUX {} IS AVAILABLE (INSTALLED: {current}).\nSEE THE LINUX UPDATE?",
-                    release.version
+                &locale::fmt(
+                    tr("LINUX {} IS AVAILABLE (INSTALLED: {}).\nSEE THE LINUX UPDATE?"),
+                    &[&release.version, &current],
                 ),
                 tr("YES"),
                 tr("NO"),
@@ -637,9 +644,12 @@ pub fn linux_release(outcome: &UpdateOutcome) -> Option<Release> {
 /// it).
 fn offer_restart(backend: &Arc<dyn UpdatesBackend>, after_update: bool) {
     let text = if after_update {
-        "MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\nRESTART NOW?"
+        tr(
+            "MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\n\
+             RESTART NOW?",
+        )
     } else {
-        "RESTART MISTER NOW?"
+        tr("RESTART MISTER NOW?")
     };
     let backend = backend.clone();
     system_screen::confirm(text, tr("RESTART"), tr("LATER"), move || {
@@ -649,7 +659,7 @@ fn offer_restart(backend: &Arc<dyn UpdatesBackend>, after_update: bool) {
             move || backend.restart(),
             |r| {
                 if let Err(e) = r {
-                    system_screen::message(&format!("COULD NOT RESTART:\n{e}"));
+                    system_screen::message(&locale::fmt(tr("COULD NOT RESTART:\n{}"), &[&e]));
                 }
             },
         );
@@ -686,52 +696,52 @@ fn build_linux(
     checks: &LinuxChecks,
 ) {
     use update::linux::MEMORY_NEEDED;
-    let ok = |b: bool| if b { "OK" } else { "NOT MET" };
+    let ok = |b: bool| if b { tr("OK") } else { tr("NOT MET") };
 
     system_screen::add_info(s, tr("INSTALLED"), "", &checks.current);
     system_screen::add_info(s, tr("NEW VERSION"), "", &release.version);
 
     s.add_group(tr("SAFEGUARDS"));
     let memory = checks.memory.map_or_else(
-        || "AVAILABLE MEMORY UNKNOWN".to_owned(),
-        |m| format!("{} MB AVAILABLE", mib(m)),
+        || tr("AVAILABLE MEMORY UNKNOWN").to_owned(),
+        |m| locale::fmt(tr("{} MB AVAILABLE"), &[&mib(m)]),
     );
     system_screen::add_info(
         s,
         tr("MEMORY"),
-        &format!("{memory}, {} MB NEEDED", mib(MEMORY_NEEDED)),
+        &locale::fmt(tr("{}, {} MB NEEDED"), &[&memory, &mib(MEMORY_NEEDED)]),
         ok(checks.memory_ok()),
     );
     let free = checks.free.map_or_else(
-        || "FREE SPACE UNKNOWN".to_owned(),
-        |f| format!("{} MB FREE", mib(f)),
+        || tr("FREE SPACE UNKNOWN").to_owned(),
+        |f| locale::fmt(tr("{} MB FREE"), &[&mib(f)]),
     );
     system_screen::add_info(
         s,
         tr("FREE SPACE"),
-        &format!("{free}, {} MB NEEDED", mib(checks.needed)),
+        &locale::fmt(tr("{}, {} MB NEEDED"), &[&free, &mib(checks.needed)]),
         ok(checks.space_ok()),
     );
     let disk = match &checks.boot_disk {
-        Ok(()) => "SD CARD LAYOUT AND BOOTLOADER PARTITION CHECKED".to_owned(),
+        Ok(()) => tr("SD CARD LAYOUT AND BOOTLOADER PARTITION CHECKED").to_owned(),
         Err(e) => to_upper(e),
     };
     system_screen::add_info(s, tr("BOOT DISK"), &disk, ok(checks.boot_disk.is_ok()));
     for (label, description) in [
         (
-            "DOWNLOAD",
-            "MD5 AND SIZE CHECKED, EVERY FILE VERIFIED BEFORE ANYTHING IS REPLACED",
+            tr("DOWNLOAD"),
+            tr("MD5 AND SIZE CHECKED, EVERY FILE VERIFIED BEFORE ANYTHING IS REPLACED"),
         ),
         (
-            "PREVIOUS SYSTEM",
-            "KEPT AS LINUX.IMG.PREV AND ZIMAGE_DTB.PREV",
+            tr("PREVIOUS SYSTEM"),
+            tr("KEPT AS LINUX.IMG.PREV AND ZIMAGE_DTB.PREV"),
         ),
-        ("BOOTLOADER", "WRITTEN, THEN READ BACK AND COMPARED"),
+        (tr("BOOTLOADER"), tr("WRITTEN, THEN READ BACK AND COMPARED")),
         (
-            "SETTINGS",
-            "NETWORK FILES CARRIED OVER; ROOT PASSWORD, SSH, FTP AND NTP RE-APPLIED",
+            tr("SETTINGS"),
+            tr("NETWORK FILES CARRIED OVER; ROOT PASSWORD, SSH, FTP AND NTP RE-APPLIED"),
         ),
-        ("RESTART", "A CLEAN RESTART THROUGH INIT"),
+        (tr("RESTART"), tr("A CLEAN RESTART THROUGH INIT")),
     ] {
         system_screen::add_info(s, label, description, "");
     }
@@ -742,7 +752,7 @@ fn build_linux(
         let release = release.clone();
         system_screen::add_action(
             s,
-            &format!("INSTALL LINUX {}", release.version),
+            &locale::fmt(tr("INSTALL LINUX {}"), &[&release.version]),
             "",
             "",
             move || confirm_linux(&backend, &release),
@@ -763,11 +773,13 @@ fn confirm_linux(backend: &Arc<dyn UpdatesBackend>, release: &Release) {
     let backend = backend.clone();
     let release = release.clone();
     system_screen::confirm(
-        &format!(
-            "THE LINUX SYSTEM WILL BE REPLACED AND THE BOOTLOADER REWRITTEN. KEEP MISTER \
-             POWERED UNTIL IT RESTARTS. A BACKUP OF THE SD CARD IS RECOMMENDED.\n\
-             INSTALL LINUX {} NOW?",
-            release.version
+        &locale::fmt(
+            tr(
+                "THE LINUX SYSTEM WILL BE REPLACED AND THE BOOTLOADER REWRITTEN. KEEP MISTER \
+                 POWERED UNTIL IT RESTARTS. A BACKUP OF THE SD CARD IS RECOMMENDED.\n\
+                 INSTALL LINUX {} NOW?",
+            ),
+            &[&release.version],
         ),
         tr("INSTALL"),
         tr("NO"),
@@ -786,13 +798,13 @@ fn start_linux(backend: &Arc<dyn UpdatesBackend>, release: Release) {
             with_state(|s| s.running = Some(Running::Linux));
             // back to the update screen, which shows the update running
             if let Some(top) = window::peek_gui_id() {
-                if crate::app::guis::mister::system_screen::is_titled(top, "LINUX UPDATE") {
+                if crate::app::guis::mister::system_screen::is_titled(top, tr("LINUX UPDATE")) {
                     crate::app::guis::gui_settings::delete_gui(top);
                 }
             }
             refresh_screen();
         }
-        Err(e) => system_screen::message(&format!("COULD NOT START:\n{e}")),
+        Err(e) => system_screen::message(&locale::fmt(tr("COULD NOT START:\n{}"), &[&e])),
     }
 }
 
@@ -813,9 +825,9 @@ fn linux_finished(result: Result<LinuxUpdated, LinuxError>) {
             with_state(|s| s.release = None);
             let backend = backend.clone();
             system_screen::confirm(
-                &format!(
-                    "LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\nRESTART NOW?",
-                    updated.version
+                &locale::fmt(
+                    tr("LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\nRESTART NOW?"),
+                    &[&updated.version],
                 ),
                 tr("RESTART"),
                 tr("LATER"),
@@ -826,7 +838,10 @@ fn linux_finished(result: Result<LinuxUpdated, LinuxError>) {
                         move || backend.restart(),
                         |r| {
                             if let Err(e) = r {
-                                system_screen::message(&format!("COULD NOT RESTART:\n{e}"));
+                                system_screen::message(&locale::fmt(
+                                    tr("COULD NOT RESTART:\n{}"),
+                                    &[&e],
+                                ));
                             }
                         },
                     );
@@ -836,9 +851,9 @@ fn linux_finished(result: Result<LinuxUpdated, LinuxError>) {
         Err(LinuxError::UpToDate) => system_screen::toast(tr("LINUX IS UP TO DATE")),
         Err(LinuxError::Cancelled) => system_screen::toast(tr("LINUX UPDATE CANCELLED")),
         Err(e @ (LinuxError::Refused(_) | LinuxError::Failed(_))) => {
-            system_screen::message(&format!(
-                "LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n{}",
-                to_upper(&e.to_string())
+            system_screen::message(&locale::fmt(
+                tr("LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n{}"),
+                &[&to_upper(&e.to_string())],
             ))
         }
         Err(e) => system_screen::message(&to_upper(&e.to_string())),

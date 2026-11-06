@@ -22,7 +22,7 @@ use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::Roots;
 use crate::app::mister::system::security::{self, AnonymousFtp, PasswordCheck, SecurityStatus};
 use crate::app::mister::system::services::Host;
-use crate::core::locale::tr;
+use crate::core::locale::{self, tr};
 
 /// What the screen needs from the system (a fake in tests).
 pub trait SecurityBackend: Send + Sync {
@@ -79,20 +79,20 @@ const MASK: &str = "*********";
 /// A password's state.
 pub fn password_text(check: PasswordCheck) -> &'static str {
     match check {
-        PasswordCheck::Default => "THE DEFAULT PASSWORD",
-        PasswordCheck::Changed => "CHANGED",
-        PasswordCheck::Empty => "NO PASSWORD",
-        PasswordCheck::Unknown => "UNKNOWN",
+        PasswordCheck::Default => tr("THE DEFAULT PASSWORD"),
+        PasswordCheck::Changed => tr("CHANGED"),
+        PasswordCheck::Empty => tr("NO PASSWORD"),
+        PasswordCheck::Unknown => tr("UNKNOWN"),
     }
 }
 
 /// What anonymous FTP users may do.
 pub fn anonymous_ftp_text(ftp: Option<AnonymousFtp>) -> &'static str {
     match ftp {
-        None => "FTP NOT INSTALLED",
-        Some(AnonymousFtp::Off) => "OFF",
-        Some(AnonymousFtp::ReadOnly) => "DOWNLOADS ONLY",
-        Some(AnonymousFtp::Write) => "DOWNLOADS AND UPLOADS",
+        None => tr("FTP NOT INSTALLED"),
+        Some(AnonymousFtp::Off) => tr("OFF"),
+        Some(AnonymousFtp::ReadOnly) => tr("DOWNLOADS ONLY"),
+        Some(AnonymousFtp::Write) => tr("DOWNLOADS AND UPLOADS"),
     }
 }
 
@@ -108,9 +108,9 @@ fn build(
     {
         let backend = backend.clone();
         let screen = screen.clone();
-        let description = format!(
-            "{}, KEPT AFTER LINUX UPDATES",
-            password_text(status.root_password)
+        let description = locale::fmt(
+            tr("{}, KEPT AFTER LINUX UPDATES"),
+            &[&password_text(status.root_password)],
         );
         system_screen::add_action(s, tr("ROOT PASSWORD"), &description, MASK, move || {
             let backend = backend.clone();
@@ -125,7 +125,7 @@ fn build(
         let screen = screen.clone();
         let (description, value) = match status.samba_password {
             Some(check) => (password_text(check), MASK),
-            None => ("SAMBA IS NOT SET UP", ""),
+            None => (tr("SAMBA IS NOT SET UP"), ""),
         };
         system_screen::add_action(s, tr("SAMBA PASSWORD"), description, value, move || {
             let backend = backend.clone();
@@ -138,11 +138,11 @@ fn build(
 
     s.add_group(tr("SSH"));
     let host_keys = if status.host_keys.is_empty() {
-        "NOT GENERATED YET"
+        tr("NOT GENERATED YET")
     } else if status.shared_host_keys() {
-        "SHARED BY EVERY MISTER INSTALL"
+        tr("SHARED BY EVERY MISTER INSTALL")
     } else {
-        "UNIQUE TO THIS MISTER"
+        tr("UNIQUE TO THIS MISTER")
     };
     system_screen::add_info(
         s,
@@ -177,7 +177,7 @@ fn build(
                                 report(
                                     r,
                                     tr("NEW SSH HOST KEYS GENERATED"),
-                                    tr("GENERATE THE HOST KEYS"),
+                                    tr("COULD NOT GENERATE THE HOST KEYS:\n{}"),
                                 )
                             },
                         );
@@ -211,7 +211,7 @@ fn build(
                         report(
                             r,
                             tr("ANONYMOUS UPLOADS DENIED"),
-                            tr("CHANGE THE FTP SETTINGS"),
+                            tr("COULD NOT CHANGE THE FTP SETTINGS:\n{}"),
                         )
                     },
                 );
@@ -248,23 +248,27 @@ fn set_password(
         return;
     }
     if which == Password::Samba {
-        if let Err(e) = security::check_samba_password(password) {
-            system_screen::message(&string_upper(&e.to_string()));
+        if security::check_samba_password(password).is_err() {
+            // the backend's error, uppercased (one message to translate)
+            system_screen::message(tr(
+                "THE SAMBA PASSWORD MUST HAVE 1 TO 128 PRINTABLE CHARACTERS, \
+                 WITHOUT SPACES, QUOTES OR \\ $ ` * ? [",
+            ));
             return;
         }
     }
     let backend = backend.clone();
     let password = password.to_owned();
-    let (title, done, what) = match which {
+    let (title, done, failed) = match which {
         Password::Root => (
-            "CHANGING THE ROOT PASSWORD...",
-            "ROOT PASSWORD CHANGED",
-            "CHANGE THE ROOT PASSWORD",
+            tr("CHANGING THE ROOT PASSWORD..."),
+            tr("ROOT PASSWORD CHANGED"),
+            tr("COULD NOT CHANGE THE ROOT PASSWORD:\n{}"),
         ),
         Password::Samba => (
-            "CHANGING THE SAMBA PASSWORD...",
-            "SAMBA PASSWORD CHANGED",
-            "CHANGE THE SAMBA PASSWORD",
+            tr("CHANGING THE SAMBA PASSWORD..."),
+            tr("SAMBA PASSWORD CHANGED"),
+            tr("COULD NOT CHANGE THE SAMBA PASSWORD:\n{}"),
         ),
     };
     screen.act(
@@ -273,19 +277,16 @@ fn set_password(
             Password::Root => backend.set_root_password(&password),
             Password::Samba => backend.set_samba_password(&password),
         },
-        move |r| report(r, done, what),
+        move |r| report(r, done, failed),
     );
 }
 
-fn string_upper(s: &str) -> String {
-    crate::core::utils::string_util::to_upper(s)
-}
-
-/// A toast on success, a message on failure.
-fn report(result: Result<(), String>, done: &str, what: &str) {
+/// A toast on success (`done`), a message on failure (`failed`, a
+/// template taking the error).
+fn report(result: Result<(), String>, done: &str, failed: &str) {
     match result {
         Ok(()) => system_screen::toast(done),
-        Err(e) => system_screen::message(&format!("COULD NOT {what}:\n{e}")),
+        Err(e) => system_screen::message(&locale::fmt(failed, &[&e])),
     }
 }
 
@@ -402,7 +403,12 @@ mod tests {
         // a Samba password samba.sh cannot hold is refused before any call
         type_next("with space");
         select(&env, &gui, "SAMBA PASSWORD");
-        assert!(top_message().unwrap().contains("SAMBA PASSWORD MUST HAVE"));
+        // the backend's own error, uppercased, as before its translation
+        let e = security::check_samba_password("with space").unwrap_err();
+        assert_eq!(
+            top_message().unwrap(),
+            crate::core::utils::string_util::to_upper(&e.to_string())
+        );
         press_button("OK");
         type_next("good");
         select(&env, &gui, "SAMBA PASSWORD");

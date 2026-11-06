@@ -32,7 +32,7 @@ use crate::app::mister::system::bluetooth::{
 };
 use crate::app::mister::system::worker::Waker;
 use crate::core::gui_component::{self, ComponentId, GuiComponent};
-use crate::core::locale::tr;
+use crate::core::locale::{self, tr};
 use crate::core::window;
 
 // ---------------------------------------------------------------------------
@@ -207,28 +207,31 @@ impl BtSession {
         };
         match &req.kind {
             AgentRequestKind::Confirmation(passkey) => Some(live::ask(
-                &format!("PAIR WITH '{device}'?\nCHECK THAT IT SHOWS {passkey:06}."),
+                &locale::fmt(
+                    tr("PAIR WITH '{}'?\nCHECK THAT IT SHOWS {}."),
+                    &[&device, &format!("{passkey:06}")],
+                ),
                 tr("YES"),
                 accept,
                 tr("NO"),
                 reject,
             )),
             AgentRequestKind::Authorization => Some(live::ask(
-                &format!("ACCEPT THE PAIRING OF '{device}'?"),
+                &locale::fmt(tr("ACCEPT THE PAIRING OF '{}'?"), &[&device]),
                 tr("YES"),
                 accept,
                 tr("NO"),
                 reject,
             )),
             AgentRequestKind::AuthorizeService(uuid) => Some(live::ask(
-                &format!("ALLOW '{device}' TO USE THE SERVICE {uuid}?"),
+                &locale::fmt(tr("ALLOW '{}' TO USE THE SERVICE {}?"), &[&device, uuid]),
                 tr("YES"),
                 accept,
                 tr("NO"),
                 reject,
             )),
             AgentRequestKind::PinCode => live::edit_text(
-                &format!("PIN CODE FOR {device}"),
+                &locale::fmt(tr("PIN CODE FOR {}"), &[&device]),
                 bluetooth::DEFAULT_PIN,
                 Rc::new(move |pin: &str| {
                     if (1..=16).contains(&pin.len()) && pin.bytes().all(|b| (32..127).contains(&b))
@@ -241,7 +244,7 @@ impl BtSession {
                 }),
             ),
             AgentRequestKind::Passkey => live::edit_text(
-                &format!("PASSKEY FOR {device}"),
+                &locale::fmt(tr("PASSKEY FOR {}"), &[&device]),
                 "",
                 Rc::new(move |text: &str| match text.trim().parse::<u32>() {
                     Ok(passkey) if passkey <= 999_999 => answer(AgentAnswer::Passkey(passkey)),
@@ -251,12 +254,16 @@ impl BtSession {
                     }
                 }),
             ),
-            AgentRequestKind::DisplayPinCode(pin) => Some(live::message_id(&format!(
-                "TYPE {pin} ON '{device}', THEN PRESS ENTER."
+            AgentRequestKind::DisplayPinCode(pin) => Some(live::message_id(&locale::fmt(
+                tr("TYPE {} ON '{}', THEN PRESS ENTER."),
+                &[pin, &device],
             ))),
-            AgentRequestKind::DisplayPasskey { passkey, .. } => Some(live::message_id(&format!(
-                "TYPE {passkey:06} ON '{device}', THEN PRESS ENTER."
-            ))),
+            AgentRequestKind::DisplayPasskey { passkey, .. } => {
+                Some(live::message_id(&locale::fmt(
+                    tr("TYPE {} ON '{}', THEN PRESS ENTER."),
+                    &[&format!("{passkey:06}"), &device],
+                )))
+            }
         }
     }
 }
@@ -302,46 +309,47 @@ fn device_name(path: Option<&str>, state: &BtState, old: &BtState) -> String {
 /// The toast of a notice (`None`: nothing to say).
 pub(crate) fn notice_text(n: &Notice, state: &BtState, old: &BtState) -> Option<String> {
     let dev = device_name(n.device.as_deref(), state, old);
+    let dev: &dyn std::fmt::Display = &dev;
     Some(match (n.action, &n.error) {
-        (Action::Pair, None) => format!("PAIRED WITH {dev}"),
-        (Action::Pair, Some(e)) => format!("PAIRING WITH {dev} FAILED ({e})"),
+        (Action::Pair, None) => locale::fmt(tr("PAIRED WITH {}"), &[dev]),
+        (Action::Pair, Some(e)) => locale::fmt(tr("PAIRING WITH {} FAILED ({})"), &[dev, e]),
         (Action::Trust, None) => return None,
-        (Action::Trust, Some(e)) => format!("COULD NOT TRUST {dev} ({e})"),
-        (Action::Connect, None) => format!("CONNECTED TO {dev}"),
-        (Action::Connect, Some(e)) => format!("CONNECTION TO {dev} FAILED ({e})"),
-        (Action::Disconnect, None) => format!("{dev} DISCONNECTED"),
-        (Action::Disconnect, Some(e)) => format!("COULD NOT DISCONNECT {dev} ({e})"),
-        (Action::Remove, None) => format!("{dev} FORGOTTEN"),
-        (Action::Remove, Some(e)) => format!("COULD NOT FORGET {dev} ({e})"),
+        (Action::Trust, Some(e)) => locale::fmt(tr("COULD NOT TRUST {} ({})"), &[dev, e]),
+        (Action::Connect, None) => locale::fmt(tr("CONNECTED TO {}"), &[dev]),
+        (Action::Connect, Some(e)) => locale::fmt(tr("CONNECTION TO {} FAILED ({})"), &[dev, e]),
+        (Action::Disconnect, None) => locale::fmt(tr("{} DISCONNECTED"), &[dev]),
+        (Action::Disconnect, Some(e)) => locale::fmt(tr("COULD NOT DISCONNECT {} ({})"), &[dev, e]),
+        (Action::Remove, None) => locale::fmt(tr("{} FORGOTTEN"), &[dev]),
+        (Action::Remove, Some(e)) => locale::fmt(tr("COULD NOT FORGET {} ({})"), &[dev, e]),
         (Action::Power, None) | (Action::Discovery, None) => return None,
-        (Action::Power, Some(e)) => format!("BLUETOOTH POWER FAILED ({e})"),
-        (Action::Discovery, Some(e)) => format!("BLUETOOTH SEARCH FAILED ({e})"),
-        (Action::Reset, None) => "BLUETOOTH ADAPTER RESET".to_owned(),
-        (Action::Reset, Some(e)) => format!("BLUETOOTH ADAPTER RESET FAILED ({e})"),
+        (Action::Power, Some(e)) => locale::fmt(tr("BLUETOOTH POWER FAILED ({})"), &[e]),
+        (Action::Discovery, Some(e)) => locale::fmt(tr("BLUETOOTH SEARCH FAILED ({})"), &[e]),
+        (Action::Reset, None) => tr("BLUETOOTH ADAPTER RESET").to_owned(),
+        (Action::Reset, Some(e)) => locale::fmt(tr("BLUETOOTH ADAPTER RESET FAILED ({})"), &[e]),
     })
 }
 
 /// What is being done with a device.
 fn operation_label(op: Operation) -> &'static str {
     match op {
-        Operation::Pairing | Operation::Rediscovering => "PAIRING...",
-        Operation::Trusting => "TRUSTING...",
-        Operation::Connecting => "CONNECTING...",
-        Operation::Disconnecting => "DISCONNECTING...",
-        Operation::Removing => "FORGETTING...",
+        Operation::Pairing | Operation::Rediscovering => tr("PAIRING..."),
+        Operation::Trusting => tr("TRUSTING..."),
+        Operation::Connecting => tr("CONNECTING..."),
+        Operation::Disconnecting => tr("DISCONNECTING..."),
+        Operation::Removing => tr("FORGETTING..."),
     }
 }
 
 /// The kind of device, from its icon.
 fn kind_label(d: &Device) -> &'static str {
     match d.icon.as_deref().unwrap_or("") {
-        "input-gaming" => "GAMEPAD",
-        "input-keyboard" => "KEYBOARD",
-        "input-mouse" => "MOUSE",
-        "input-tablet" => "TABLET",
-        i if i.starts_with("audio") => "AUDIO",
-        "phone" => "PHONE",
-        "computer" => "COMPUTER",
+        "input-gaming" => tr("GAMEPAD"),
+        "input-keyboard" => tr("KEYBOARD"),
+        "input-mouse" => tr("MOUSE"),
+        "input-tablet" => tr("TABLET"),
+        i if i.starts_with("audio") => tr("AUDIO"),
+        "phone" => tr("PHONE"),
+        "computer" => tr("COMPUTER"),
         _ => "",
     }
 }
@@ -353,9 +361,9 @@ pub(crate) fn device_status(d: &Device) -> String {
         return operation_label(op).to_owned();
     }
     match (d.connected, d.battery) {
-        (true, Some(b)) => format!("CONNECTED  {b} %"),
-        (true, None) => "CONNECTED".to_owned(),
-        (false, _) if d.paired => "NOT CONNECTED".to_owned(),
+        (true, Some(b)) => locale::fmt(tr("CONNECTED  {} %"), &[&b]),
+        (true, None) => tr("CONNECTED").to_owned(),
+        (false, _) if d.paired => tr("NOT CONNECTED").to_owned(),
         (false, _) => kind_label(d).to_owned(),
     }
 }
@@ -385,7 +393,7 @@ pub(crate) fn open_with(backend: Backend) {
             backend: Rc::new(backend),
             seen: u64::MAX,
         },
-        "REFRESH",
+        tr("REFRESH"),
         Rc::new(move || s.send(Command::Refresh)),
     ));
 }
@@ -535,7 +543,7 @@ impl Screen for BluetoothScreen {
                     &device_status(d),
                     Some(Rc::new(move || {
                         s.send(Command::Pair(path.clone()));
-                        live::toast(&format!("PAIRING WITH {name}..."));
+                        live::toast(&locale::fmt(tr("PAIRING WITH {}..."), &[&name]));
                     })),
                 );
             }
@@ -575,7 +583,10 @@ fn reset_usb_adapter(roots: &Roots) {
         Some(Box::new(|result: Result<usize, String>| match result {
             Ok(0) => live::message(tr("NO USB BLUETOOTH ADAPTER FOUND")),
             Ok(_) => live::toast(tr("USB BLUETOOTH ADAPTER RESET")),
-            Err(e) => live::message(&format!("THE ADAPTER COULD NOT BE RESET:\n{e}")),
+            Err(e) => live::message(&locale::fmt(
+                tr("THE ADAPTER COULD NOT BE RESET:\n{}"),
+                &[&e],
+            )),
         })),
     ));
 }
@@ -664,7 +675,7 @@ impl Screen for DeviceScreen {
                 false,
                 Some(Rc::new(move || {
                     let (s, path) = (s.clone(), path.clone());
-                    live::confirm(&format!("FORGET '{name}'?"), move || {
+                    live::confirm(&locale::fmt(tr("FORGET '{}'?"), &[&name]), move || {
                         s.send(Command::Remove(path.clone()));
                     });
                 })),

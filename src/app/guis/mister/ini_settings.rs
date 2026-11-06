@@ -43,7 +43,7 @@ use crate::app::mister::system::output::{self, FileKind};
 use crate::app::mister::system::{Roots, main_root_dir};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
-use crate::core::locale::tr;
+use crate::core::locale::{self, n_, tr, tr_ctx};
 
 use crate::core::utils::string_util::to_upper;
 use crate::core::window;
@@ -62,16 +62,36 @@ const LIST_SEPARATOR: &str = " | ";
 
 /// The groups, in menu order: title and group.
 pub const GROUPS: [(&str, OptionGroup); 9] = [
-    ("VIDEO OUTPUT", OptionGroup::VideoOutput),
-    ("ANALOG OUTPUT", OptionGroup::AnalogOutput),
-    ("PICTURE", OptionGroup::Picture),
-    ("AUDIO", OptionGroup::Audio),
-    ("MENU AND OSD", OptionGroup::MenuOsd),
-    ("BOOT", OptionGroup::Boot),
+    (n_("VIDEO OUTPUT"), OptionGroup::VideoOutput),
+    (n_("ANALOG OUTPUT"), OptionGroup::AnalogOutput),
+    (n_("PICTURE"), OptionGroup::Picture),
+    (n_("AUDIO"), OptionGroup::Audio),
+    (n_("MENU AND OSD"), OptionGroup::MenuOsd),
+    (n_("BOOT"), OptionGroup::Boot),
     ("INPUT", OptionGroup::Input),
     ("HDMI-CEC", OptionGroup::HdmiCec),
-    ("EXPERT", OptionGroup::Expert),
+    (n_("EXPERT"), OptionGroup::Expert),
 ];
+
+/// A group's title, translated ("INPUT" in a context of its own: the
+/// scraper's text entry button has the same English).
+fn group_title(title: &str) -> &str {
+    if title == "INPUT" {
+        tr_ctx("mister.ini", "INPUT")
+    } else {
+        tr(title)
+    }
+}
+
+/// A named choice, translated ("FULL", the HDMI range, in a context of
+/// its own: the full UI mode has the same English).
+fn choice_label(label: &str) -> &str {
+    if label == "FULL" {
+        tr_ctx("mister.ini", "FULL")
+    } else {
+        tr(label)
+    }
+}
 
 /// Options Main uses before MiSTerStation starts: they apply at the next
 /// restart, not at the next core start.
@@ -88,47 +108,55 @@ pub const BOOT_OPTIONS: [&str; 5] = [
 pub const FRONTEND_OPTIONS: [&str; 2] = ["video_mode", "fb_size"];
 
 /// Named choices of the options that have them: (option, [(label, value)]).
-/// The values are Main's (`output.rs` types).
+/// The values are Main's (`output.rs` types); the labels are translated
+/// where shown (technical names have no catalog entry).
 pub const NAMED_CHOICES: &[(&str, &[(&str, &str)])] = &[
     (
         "vsync_adjust",
-        &[("OFF", "0"), ("AUTO", "1"), ("LOW LATENCY", "2")],
+        &[
+            (n_("OFF"), "0"),
+            (n_("AUTO"), "1"),
+            (n_("LOW LATENCY"), "2"),
+        ],
     ),
     (
         "vscale_mode",
         &[
-            ("FIT THE SCREEN", "0"),
-            ("INTEGER", "1"),
-            ("HALF STEPS", "2"),
-            ("QUARTER STEPS", "3"),
-            ("INTEGER, CORE ASPECT", "4"),
-            ("INTEGER, DISPLAY ASPECT", "5"),
+            (n_("FIT THE SCREEN"), "0"),
+            (n_("INTEGER"), "1"),
+            (n_("HALF STEPS"), "2"),
+            (n_("QUARTER STEPS"), "3"),
+            (n_("INTEGER, CORE ASPECT"), "4"),
+            (n_("INTEGER, DISPLAY ASPECT"), "5"),
         ],
     ),
     (
         "vrr_mode",
         &[
-            ("OFF", "0"),
-            ("AUTO", "1"),
+            (n_("OFF"), "0"),
+            (n_("AUTO"), "1"),
             ("FREESYNC", "2"),
             ("VESA", "3"),
             ("MISTER", "4"),
         ],
     ),
-    ("hdr", &[("OFF", "0"), ("HLG", "1"), ("DCI-P3", "2")]),
+    ("hdr", &[(n_("OFF"), "0"), ("HLG", "1"), ("DCI-P3", "2")]),
     (
         "hdmi_limited",
         &[
             ("FULL", "0"),
-            ("LIMITED 16-235", "1"),
-            ("LIMITED 16-255", "2"),
+            (n_("LIMITED 16-235"), "1"),
+            (n_("LIMITED 16-255"), "2"),
         ],
     ),
     (
         "ntsc_mode",
         &[("NTSC", "0"), ("PAL60", "1"), ("PAL-M", "2")],
     ),
-    ("direct_video", &[("OFF", "0"), ("ON", "1"), ("AUTO", "2")]),
+    (
+        "direct_video",
+        &[(n_("OFF"), "0"), (n_("ON"), "1"), (n_("AUTO"), "2")],
+    ),
     ("dvi_mode", &[("HDMI", "0"), ("DVI", "1")]),
     (
         "vga_mode",
@@ -137,7 +165,7 @@ pub const NAMED_CHOICES: &[(&str, &[(&str, &str)])] = &[
             ("YPBPR", "ypbpr"),
             ("S-VIDEO", "svideo"),
             ("CVBS", "cvbs"),
-            ("SUBCARRIER", "subcarrier"),
+            (n_("SUBCARRIER"), "subcarrier"),
         ],
     ),
 ];
@@ -181,7 +209,7 @@ pub fn editor(option: &MenuOption) -> Editor {
         return Editor::Choices(
             choices
                 .iter()
-                .map(|(l, v)| ((*l).to_owned(), (*v).to_owned()))
+                .map(|(l, v)| (choice_label(l).to_owned(), (*v).to_owned()))
                 .collect(),
         );
     }
@@ -201,7 +229,10 @@ pub fn editor(option: &MenuOption) -> Editor {
             | VarType::Int32
     );
     if integer && var.min == 0 && var.max == 1 {
-        return Editor::Choices(vec![("OFF".into(), "0".into()), ("ON".into(), "1".into())]);
+        return Editor::Choices(vec![
+            (tr("OFF").into(), "0".into()),
+            (tr("ON").into(), "1".into()),
+        ]);
     }
     if integer && var.max - var.min < MAX_LISTED_VALUES {
         return Editor::Choices(
@@ -282,7 +313,7 @@ pub fn open() {
 /// Opens VIDEO & AUDIO on the INIs of `root`.
 pub fn open_with(root: RootSource) {
     system_screen::busy(
-        system_screen::LOADING,
+        tr(system_screen::LOADING),
         move || load(root(), 0),
         |loaded| match loaded.file {
             Ok(file) => {
@@ -304,7 +335,9 @@ pub fn open_with(root: RootSource) {
                     },
                 );
             }
-            Err(e) => system_screen::message(&format!("COULD NOT READ MISTER.INI:\n{e}")),
+            Err(e) => {
+                system_screen::message(&locale::fmt(tr("COULD NOT READ MISTER.INI:\n{}"), &[&e]))
+            }
         },
     );
 }
@@ -333,7 +366,7 @@ fn load(root: PathBuf, alt: u8) -> IniLoad {
 /// The section's label.
 fn section_label(section: &str) -> String {
     if section.eq_ignore_ascii_case(MAIN_SECTION) {
-        "ALL CORES".to_owned()
+        tr("ALL CORES").to_owned()
     } else {
         to_upper(section)
     }
@@ -380,7 +413,9 @@ fn build_main(s: &mut GuiSettings, session: &SessionRef, screen: &MainScreen) {
             s.add_group(tr("MORE OPTIONS"));
         }
         let session = session.clone();
-        s.add_sub_menu(title, move || open_group(&session, title, group));
+        s.add_sub_menu(group_title(title), move || {
+            open_group(&session, title, group)
+        });
     }
     system_screen::add_info(
         s,
@@ -422,7 +457,7 @@ fn switch_file(session: &SessionRef, screen: &MainScreen, alt: u8) {
     let session = session.clone();
     let screen = screen.clone();
     system_screen::busy(
-        system_screen::LOADING,
+        tr(system_screen::LOADING),
         move || load(root, alt),
         move |loaded| match loaded.file {
             Ok(file) => {
@@ -436,7 +471,9 @@ fn switch_file(session: &SessionRef, screen: &MainScreen, alt: u8) {
                 }
                 screen.show(());
             }
-            Err(e) => system_screen::message(&format!("COULD NOT READ THE INI FILE:\n{e}")),
+            Err(e) => {
+                system_screen::message(&locale::fmt(tr("COULD NOT READ THE INI FILE:\n{}"), &[&e]))
+            }
         },
     );
 }
@@ -446,7 +483,7 @@ fn pick_section(session: &SessionRef, screen: &MainScreen) {
     const NEW: &str = "\u{1}new";
     let (choices, current) = {
         let ses = session.borrow();
-        let mut choices = vec![("ALL CORES".to_owned(), MAIN_SECTION.to_owned())];
+        let mut choices = vec![(tr("ALL CORES").to_owned(), MAIN_SECTION.to_owned())];
         for section in ses.file.doc.sections() {
             if !section.eq_ignore_ascii_case(MAIN_SECTION)
                 && !choices
@@ -456,7 +493,7 @@ fn pick_section(session: &SessionRef, screen: &MainScreen) {
                 choices.push((section.clone(), section));
             }
         }
-        choices.push(("ANOTHER CORE...".to_owned(), NEW.to_owned()));
+        choices.push((tr("ANOTHER CORE...").to_owned(), NEW.to_owned()));
         (choices, ses.section.clone())
     };
     let session = session.clone();
@@ -503,7 +540,7 @@ fn open_group(session: &SessionRef, title: &'static str, group: OptionGroup) {
     let root = session.borrow().root.clone();
     let session = session.clone();
     system_screen::busy(
-        system_screen::LOADING,
+        tr(system_screen::LOADING),
         move || {
             kinds
                 .into_iter()
@@ -532,18 +569,21 @@ fn option_notes(ses: &Session, sections: &[String], name: &str) -> String {
             })
             .collect();
         if !others.is_empty() {
-            notes.push(format!("ALSO SET FOR {}", to_upper(&others.join(", "))));
+            notes.push(locale::fmt(
+                tr("ALSO SET FOR {}"),
+                &[&to_upper(&others.join(", "))],
+            ));
         }
     } else {
         let all = current_value(&ses.file.doc, MAIN_SECTION, name)
-            .unwrap_or_else(|| "DEFAULT".to_owned());
-        notes.push(format!("ALL CORES: {}", to_upper(&all)));
+            .unwrap_or_else(|| tr("DEFAULT").to_owned());
+        notes.push(locale::fmt(tr("ALL CORES: {}"), &[&to_upper(&all)]));
     }
     if BOOT_OPTIONS.contains(&name) {
-        notes.push("USED AT THE NEXT RESTART".to_owned());
+        notes.push(tr("USED AT THE NEXT RESTART").to_owned());
     }
     if FRONTEND_OPTIONS.contains(&name) {
-        notes.push("MISTERSTATION'S SCREEN FOLLOWS AT THE NEXT RESTART".to_owned());
+        notes.push(tr("MISTERSTATION'S SCREEN FOLLOWS AT THE NEXT RESTART").to_owned());
     }
     notes.join(", ")
 }
@@ -561,10 +601,10 @@ fn current_value(doc: &IniDocument, section: &str, name: &str) -> Option<String>
 
 /// A group's options.
 fn build_group(session: &SessionRef, title: &str, group: OptionGroup) {
-    let mut s = GuiSettings::new(title);
+    let mut s = GuiSettings::new(group_title(title));
     let section = session.borrow().section.clone();
     if !section.eq_ignore_ascii_case(MAIN_SECTION) {
-        s.set_subtitle(&format!("SETTINGS FOR {}", to_upper(&section)));
+        s.set_subtitle(&locale::fmt(tr("SETTINGS FOR {}"), &[&to_upper(&section)]));
     }
     let sections = session.borrow().file.doc.sections();
     for option in ini::menu_options(group) {
@@ -592,11 +632,11 @@ fn add_option(
     let editor = editor(option);
     let choices = match &editor {
         Editor::ReadOnly => {
-            let value = current.unwrap_or_else(|| "DEFAULT".to_owned());
+            let value = current.unwrap_or_else(|| tr("DEFAULT").to_owned());
             let notes = if notes.is_empty() {
-                "MISTERSTATION NEEDS IT".to_owned()
+                tr("MISTERSTATION NEEDS IT").to_owned()
             } else {
-                format!("MISTERSTATION NEEDS IT, {notes}")
+                format!("{}, {notes}", tr("MISTERSTATION NEEDS IT"))
             };
             system_screen::add_info(s, &label, &notes, &value);
             return;
@@ -619,9 +659,9 @@ fn add_option(
     };
 
     let default_label = if section.eq_ignore_ascii_case(MAIN_SECTION) {
-        "DEFAULT"
+        tr("DEFAULT")
     } else {
-        "AS FOR ALL CORES"
+        tr("AS FOR ALL CORES")
     };
     let initial = current.clone().unwrap_or_else(|| DEFAULT.to_owned());
     let list = OptionListComponent::<String>::new(&label, false);
@@ -668,7 +708,7 @@ fn add_text_option(
     current: Option<String>,
     list: bool,
 ) {
-    let shown = current.clone().unwrap_or_else(|| "DEFAULT".to_owned());
+    let shown = current.clone().unwrap_or_else(|| tr("DEFAULT").to_owned());
     let value = system_screen::value_text(&shown);
     let comp = value.clone();
     let session = session.clone();
@@ -699,7 +739,7 @@ fn add_text_option(
                 Op::Set(section.clone(), name, text.to_owned())
             };
             if edit(&session, op) {
-                let shown = if text.is_empty() { "DEFAULT" } else { text };
+                let shown = if text.is_empty() { tr("DEFAULT") } else { text };
                 *current.borrow_mut() = text.to_owned();
                 if let Some(t) = value
                     .borrow_mut()
@@ -764,9 +804,9 @@ fn save(session: &SessionRef, then: impl FnOnce() + 'static) {
                 then();
             }
             Err(IniError::Conflict(_)) => conflict(&session, ops, then),
-            Err(e) => system_screen::message(&format!(
-                "COULD NOT SAVE MISTER.INI:\n{}",
-                to_upper(&e.to_string())
+            Err(e) => system_screen::message(&locale::fmt(
+                tr("COULD NOT SAVE MISTER.INI:\n{}"),
+                &[&to_upper(&e.to_string())],
             )),
         },
     );
@@ -827,9 +867,9 @@ fn conflict(session: &SessionRef, ops: Vec<Op>, then: impl FnOnce() + 'static) {
                                 then();
                             }
                         }
-                        Err(e) => system_screen::message(&format!(
-                            "COULD NOT SAVE MISTER.INI:\n{}",
-                            to_upper(&e.to_string())
+                        Err(e) => system_screen::message(&locale::fmt(
+                            tr("COULD NOT SAVE MISTER.INI:\n{}"),
+                            &[&to_upper(&e.to_string())],
                         )),
                     },
                 );
@@ -841,7 +881,7 @@ fn conflict(session: &SessionRef, ops: Vec<Op>, then: impl FnOnce() + 'static) {
                 let path = discard_path.clone();
                 let then = discard_then.clone();
                 system_screen::busy(
-                    system_screen::LOADING,
+                    tr(system_screen::LOADING),
                     move || IniFile::open(&path).map_err(|e| e.to_string()),
                     move |r| {
                         if let Ok(file) = r {

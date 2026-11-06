@@ -24,13 +24,14 @@ use crate::app::guis::mister::live;
 use crate::app::mister::system::worker::Waker;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::locale::{n_, tr};
 use crate::core::window;
 
 /// A settings menu on the window stack.
 pub type Gui = Rc<RefCell<GuiSettings>>;
 
 /// The text the busy popup shows while a screen loads.
-pub const LOADING: &str = "LOADING...";
+pub const LOADING: &str = n_("LOADING...");
 
 /// Runs `func` on the background worker under the busy popup (Batocera's
 /// `GuiLoading`); `then` gets its result on the GUI thread.
@@ -148,7 +149,7 @@ pub fn pick(
 }
 
 /// Whether the GUI `id` on the window stack is a settings menu titled
-/// `title`.
+/// `title` (shown uppercased, as menu titles are).
 pub fn is_titled(id: crate::core::gui_component::ComponentId, title: &str) -> bool {
     let Some(top) = window::peek_gui() else {
         return false;
@@ -157,9 +158,10 @@ pub fn is_titled(id: crate::core::gui_component::ComponentId, title: &str) -> bo
         return false;
     };
     b.id() == id
-        && b.as_any()
-            .downcast_ref::<GuiSettings>()
-            .is_some_and(|s| s.menu().borrow().title().borrow().text() == title)
+        && b.as_any().downcast_ref::<GuiSettings>().is_some_and(|s| {
+            s.menu().borrow().title().borrow().text()
+                == crate::core::utils::string_util::to_upper(title)
+        })
 }
 
 /// A waker for the system workers: posts `f` (a plain function, which
@@ -238,7 +240,7 @@ impl<St: Send + 'static> Loaded<St> {
     pub fn refresh(&self) {
         let me = self.clone();
         let load = self.load.clone();
-        busy(LOADING, move || load(), move |st| me.show(st));
+        busy(tr(LOADING), move || load(), move |st| me.show(st));
     }
 
     /// Runs `action` in the background under the busy popup `title`, loads

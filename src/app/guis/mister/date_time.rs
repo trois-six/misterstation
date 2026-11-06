@@ -27,7 +27,7 @@ use crate::app::mister::system::Roots;
 use crate::app::mister::system::time::{self, ClockStatus};
 use crate::app::mister::system::timezone;
 use crate::app::mister::system::uboot::{self, Mac, MacStatus};
-use crate::core::locale::tr;
+use crate::core::locale::{self, tr};
 use crate::core::utils::string_util::to_upper;
 use crate::core::utils::time_util;
 use crate::core::window;
@@ -136,14 +136,14 @@ fn local(secs: i64) -> String {
 /// The clock's synchronization state.
 pub fn sync_text(clock: &ClockStatus) -> String {
     let sync = match clock.sync {
-        Some(s) if s.synchronized() => "SYNCHRONIZED",
-        Some(_) => "NOT SYNCHRONIZED",
-        None => "SYNCHRONIZATION UNKNOWN",
+        Some(s) if s.synchronized() => tr("SYNCHRONIZED"),
+        Some(_) => tr("NOT SYNCHRONIZED"),
+        None => tr("SYNCHRONIZATION UNKNOWN"),
     };
     let ntp = if clock.ntpd_running {
-        "NTP RUNNING"
+        tr("NTP RUNNING")
     } else {
-        "NTP STOPPED"
+        tr("NTP STOPPED")
     };
     format!("{sync}, {ntp}")
 }
@@ -167,7 +167,7 @@ fn build(
     let description = if state.linked {
         ""
     } else {
-        "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
+        tr("NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE")
     };
     {
         let backend = backend.clone();
@@ -187,33 +187,35 @@ fn build(
     let date = if state.clock.plausible {
         local(now)
     } else {
-        "NOT SET".to_owned()
+        tr("NOT SET").to_owned()
     };
     system_screen::add_info(s, tr("DATE AND TIME"), &sync_text(&state.clock), &date);
     {
         let backend = backend.clone();
         let screen = screen.clone();
-        let description = format!("FROM {}", to_upper(time::NTP_SERVER));
+        let description = locale::fmt(tr("FROM {}"), &[&to_upper(time::NTP_SERVER)]);
         system_screen::add_action(s, tr("SYNC CLOCK NOW"), &description, "", move || {
             let backend = backend.clone();
             screen.act(
                 tr("SYNCHRONIZING THE CLOCK..."),
                 move || backend.sync_now(),
                 |r| match r {
-                    Ok(offset) => {
-                        system_screen::toast(&format!("CLOCK SYNCHRONIZED ({offset:+.3} S)"))
-                    }
-                    Err(e) => {
-                        system_screen::message(&format!("COULD NOT SYNCHRONIZE THE CLOCK:\n{e}"))
-                    }
+                    Ok(offset) => system_screen::toast(&locale::fmt(
+                        tr("CLOCK SYNCHRONIZED ({} S)"),
+                        &[&format!("{offset:+.3}")],
+                    )),
+                    Err(e) => system_screen::message(&locale::fmt(
+                        tr("COULD NOT SYNCHRONIZE THE CLOCK:\n{}"),
+                        &[&e],
+                    )),
                 },
             );
         });
     }
     let rtc = match (state.clock.rtc_present, state.clock.rtc_time) {
-        (false, _) => "NOT FITTED".to_owned(),
+        (false, _) => tr("NOT FITTED").to_owned(),
         (true, Some(t)) => local(t),
-        (true, None) => "UNREADABLE".to_owned(),
+        (true, None) => tr("UNREADABLE").to_owned(),
     };
     system_screen::add_info(s, tr("REAL-TIME CLOCK"), "", &rtc);
     if state.clock.rtc_present {
@@ -227,8 +229,9 @@ fn build(
                     move || backend.save_to_rtc(),
                     |r| match r {
                         Ok(()) => system_screen::toast(tr("TIME SAVED TO THE RTC")),
-                        Err(e) => system_screen::message(&format!(
-                            "COULD NOT SAVE THE TIME TO THE RTC:\n{e}"
+                        Err(e) => system_screen::message(&locale::fmt(
+                            tr("COULD NOT SAVE THE TIME TO THE RTC:\n{}"),
+                            &[&e],
                         )),
                     },
                 );
@@ -257,7 +260,7 @@ fn pick_region(backend: &Arc<dyn TimeBackend>, screen: &TimeScreen, current: &st
     let screen = screen.clone();
     let current = current.to_owned();
     system_screen::busy(
-        system_screen::LOADING,
+        tr(system_screen::LOADING),
         move || b.regions(),
         move |regions| {
             let selected = current.split('/').next().unwrap_or("").to_owned();
@@ -277,7 +280,7 @@ fn pick_zone(backend: &Arc<dyn TimeBackend>, screen: &TimeScreen, region: &str, 
     let title = to_upper(&zone_label(region));
     let current = current.to_owned();
     system_screen::busy(
-        system_screen::LOADING,
+        tr(system_screen::LOADING),
         move || b.zones(&r),
         move |zones| {
             let choices = zones
@@ -306,9 +309,11 @@ fn set_zone(backend: &Arc<dyn TimeBackend>, screen: &TimeScreen, zone: &str) {
             Ok(_) => {
                 // before the rebuild, so the dates shown use the new zone
                 backend.reload_local_time();
-                system_screen::toast(&format!("TIME ZONE: {}", to_upper(&label)));
+                system_screen::toast(&locale::fmt(tr("TIME ZONE: {}"), &[&to_upper(&label)]));
             }
-            Err(e) => system_screen::message(&format!("COULD NOT SET THE TIME ZONE:\n{e}")),
+            Err(e) => {
+                system_screen::message(&locale::fmt(tr("COULD NOT SET THE TIME ZONE:\n{}"), &[&e]))
+            }
         },
     );
 }
@@ -359,10 +364,10 @@ fn build_mac(
     );
     let mut notes = Vec::new();
     if status.is_default() {
-        notes.push("THE ADDRESS EVERY MISTER SHARES");
+        notes.push(tr("THE ADDRESS EVERY MISTER SHARES"));
     }
     if status.pending() {
-        notes.push("APPLIES AT THE NEXT RESTART");
+        notes.push(tr("APPLIES AT THE NEXT RESTART"));
     }
     system_screen::add_info(
         s,
@@ -390,9 +395,9 @@ fn build_mac(
         system_screen::edit_text(tr("MAC ADDRESS"), &initial, move |text| {
             match Mac::parse(text.trim()).and_then(Mac::validate) {
                 Ok(mac) => write_mac(&backend, &screen, mac),
-                Err(e) => system_screen::message(&format!(
-                    "INVALID MAC ADDRESS:\n{}",
-                    to_upper(&e.to_string())
+                Err(e) => system_screen::message(&locale::fmt(
+                    tr("INVALID MAC ADDRESS:\n{}"),
+                    &[&to_upper(&e.to_string())],
                 )),
             }
         });
@@ -407,7 +412,10 @@ fn write_mac(backend: &Arc<dyn TimeBackend>, screen: &MacScreen, mac: Mac) {
         move |r| match r {
             Ok(true) => window::reboot_required(false),
             Ok(false) => {}
-            Err(e) => system_screen::message(&format!("COULD NOT SAVE THE MAC ADDRESS:\n{e}")),
+            Err(e) => system_screen::message(&locale::fmt(
+                tr("COULD NOT SAVE THE MAC ADDRESS:\n{}"),
+                &[&e],
+            )),
         },
     );
 }

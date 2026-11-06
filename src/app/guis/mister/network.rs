@@ -40,7 +40,7 @@ use crate::app::mister::system::wpa::{
     WifiState, WpaState,
 };
 use crate::core::gui_component::{self, GuiComponent};
-use crate::core::locale::tr;
+use crate::core::locale::{self, tr};
 use crate::core::window;
 
 // ---------------------------------------------------------------------------
@@ -270,14 +270,28 @@ impl Ctx {
 pub(crate) fn notice_text(kind: &NoticeKind) -> String {
     let name = |ssid: &[u8]| String::from_utf8_lossy(ssid).into_owned();
     match kind {
-        NoticeKind::Connected { ssid } => format!("CONNECTED TO {}", name(ssid)),
-        NoticeKind::WrongKey { ssid } => format!("WRONG KEY FOR {}", name(ssid)),
-        NoticeKind::NotFound { ssid } => format!("{} IS NOT IN RANGE", name(ssid)),
-        NoticeKind::AssocRejected => "THE ACCESS POINT REFUSED THE CONNECTION".to_owned(),
-        NoticeKind::ScanFailed => "WI-FI SCAN FAILED".to_owned(),
-        NoticeKind::NoInterface => "NO WI-FI ADAPTER FOUND".to_owned(),
+        NoticeKind::Connected { ssid } => locale::fmt(tr("CONNECTED TO {}"), &[&name(ssid)]),
+        NoticeKind::WrongKey { ssid } => locale::fmt(tr("WRONG KEY FOR {}"), &[&name(ssid)]),
+        NoticeKind::NotFound { ssid } => locale::fmt(tr("{} IS NOT IN RANGE"), &[&name(ssid)]),
+        NoticeKind::AssocRejected => tr("THE ACCESS POINT REFUSED THE CONNECTION").to_owned(),
+        NoticeKind::ScanFailed => tr("WI-FI SCAN FAILED").to_owned(),
+        NoticeKind::NoInterface => tr("NO WI-FI ADAPTER FOUND").to_owned(),
         NoticeKind::Failed { action, error } => {
-            format!("WI-FI: {} FAILED ({error})", action.to_uppercase())
+            // one message per command of the Wi-Fi worker
+            let template = match *action {
+                "add" => tr("WI-FI: ADD FAILED ({})"),
+                "connect" => tr("WI-FI: CONNECT FAILED ({})"),
+                "country" => tr("WI-FI: COUNTRY FAILED ({})"),
+                "disable" => tr("WI-FI: DISABLE FAILED ({})"),
+                "disconnect" => tr("WI-FI: DISCONNECT FAILED ({})"),
+                "enable" => tr("WI-FI: ENABLE FAILED ({})"),
+                "forget" => tr("WI-FI: FORGET FAILED ({})"),
+                "reconnect" => tr("WI-FI: RECONNECT FAILED ({})"),
+                "save" => tr("WI-FI: SAVE FAILED ({})"),
+                "scan" => tr("WI-FI: SCAN FAILED ({})"),
+                _ => return format!("WI-FI: {} FAILED ({error})", action.to_uppercase()),
+            };
+            locale::fmt(template, &[error])
         }
     }
 }
@@ -285,12 +299,12 @@ pub(crate) fn notice_text(kind: &NoticeKind) -> String {
 /// How a scanned network is protected.
 pub(crate) fn security_label(security: Security) -> &'static str {
     match security {
-        Security::Open => "OPEN",
+        Security::Open => tr("OPEN"),
         Security::Wep => "WEP",
         Security::Psk { sae: false } => "WPA2",
         Security::Psk { sae: true } => "WPA2/WPA3",
         Security::Sae => "WPA3",
-        Security::Enterprise => "ENTERPRISE",
+        Security::Enterprise => tr("ENTERPRISE"),
         Security::Owe => "OWE",
     }
 }
@@ -298,12 +312,12 @@ pub(crate) fn security_label(security: Security) -> &'static str {
 /// The connection state of `STATUS`.
 fn connection_label(state: &WifiState) -> &'static str {
     match state.status.as_ref().map(|s| &s.wpa_state) {
-        Some(WpaState::Completed) => "CONNECTED",
-        Some(s) if s.is_connecting() => "CONNECTING...",
-        Some(WpaState::Scanning) => "SCANNING...",
-        Some(WpaState::InterfaceDisabled) => "ADAPTER DISABLED",
-        _ if !state.running => "OFF",
-        _ => "NOT CONNECTED",
+        Some(WpaState::Completed) => tr("CONNECTED"),
+        Some(s) if s.is_connecting() => tr("CONNECTING..."),
+        Some(WpaState::Scanning) => tr("SCANNING..."),
+        Some(WpaState::InterfaceDisabled) => tr("ADAPTER DISABLED"),
+        _ if !state.running => tr("OFF"),
+        _ => tr("NOT CONNECTED"),
     }
 }
 
@@ -326,12 +340,16 @@ fn connected_ssid(state: &WifiState) -> Option<String> {
 fn applied_notes(applied: &Applied) -> String {
     let mut notes = String::new();
     if applied.root_left_writable {
-        notes.push_str("\nTHE SYSTEM PARTITION STAYS WRITABLE UNTIL THE NEXT RESTART.");
+        notes.push('\n');
+        notes.push_str(tr(
+            "THE SYSTEM PARTITION STAYS WRITABLE UNTIL THE NEXT RESTART.",
+        ));
     }
     if applied.changed && !applied.persisted_for_updates {
-        notes.push_str(
-            "\nTHE CHANGE COULD NOT BE SAVED ON THE SD CARD: A LINUX UPDATE WILL UNDO IT.",
-        );
+        notes.push('\n');
+        notes.push_str(tr(
+            "THE CHANGE COULD NOT BE SAVED ON THE SD CARD: A LINUX UPDATE WILL UNDO IT.",
+        ));
     }
     notes
 }
@@ -400,14 +418,14 @@ impl Screen for NetworkScreen {
         b.group(tr("INFORMATION"));
         let ip = match status.main_ip() {
             Some((_, ip)) => ip.to_string(),
-            None if ctx.net.is_none() => "UNKNOWN".to_owned(),
-            None => "NOT CONNECTED".to_owned(),
+            None if ctx.net.is_none() => tr("UNKNOWN").to_owned(),
+            None => tr("NOT CONNECTED").to_owned(),
         };
         b.info("ip", tr("IP ADDRESS"), &ip);
         let connected = match status.main_ip() {
-            Some((MainNet::Ethernet, _)) => "CONNECTED (ETHERNET)",
-            Some((MainNet::Wireless, _)) => "CONNECTED (WI-FI)",
-            None => "NOT CONNECTED",
+            Some((MainNet::Ethernet, _)) => tr("CONNECTED (ETHERNET)"),
+            Some((MainNet::Wireless, _)) => tr("CONNECTED (WI-FI)"),
+            None => tr("NOT CONNECTED"),
         };
         b.info("status", tr("NETWORK STATUS"), connected);
         let ethernet = status
@@ -415,12 +433,12 @@ impl Screen for NetworkScreen {
             .iter()
             .find(|i| i.kind == LinkKind::Ethernet);
         let ethernet_text = match ethernet {
-            None => "NO ADAPTER".to_owned(),
+            None => tr("NO ADAPTER").to_owned(),
             Some(i) if i.is_connected() => match i.speed_mbps {
-                Some(speed) => format!("CONNECTED ({speed} MB/S)"),
-                None => "CONNECTED".to_owned(),
+                Some(speed) => locale::fmt(tr("CONNECTED ({} MB/S)"), &[&speed]),
+                None => tr("CONNECTED").to_owned(),
             },
-            Some(_) => "NOT CONNECTED".to_owned(),
+            Some(_) => tr("NOT CONNECTED").to_owned(),
         };
         b.info("ethernet", tr("ETHERNET"), &ethernet_text);
         if let Some((state, true)) = &wifi {
@@ -429,7 +447,7 @@ impl Screen for NetworkScreen {
                     Some(rssi) => format!("{ssid} ({} %)", wpa::signal_quality(rssi)),
                     None => ssid,
                 },
-                None if state.interface.is_none() => "NO ADAPTER".to_owned(),
+                None if state.interface.is_none() => tr("NO ADAPTER").to_owned(),
                 None => connection_label(state).to_owned(),
             };
             b.info("wifi-status", tr("WI-FI"), &text);
@@ -541,10 +559,13 @@ fn apply_hostname(ctx: &Rc<Ctx>, name: &str, dirty: Rc<Cell<bool>>) {
             match result {
                 Ok(applied) => {
                     *c.hostname.borrow_mut() = Some(shown.clone());
-                    report(&format!("HOSTNAME SET TO {shown}"), &applied);
+                    report(&locale::fmt(tr("HOSTNAME SET TO {}"), &[&shown]), &applied);
                 }
                 Err(e) => {
-                    live::message(&format!("THE HOSTNAME COULD NOT BE CHANGED:\n{e}"));
+                    live::message(&locale::fmt(
+                        tr("THE HOSTNAME COULD NOT BE CHANGED:\n{}"),
+                        &[&e],
+                    ));
                 }
             }
             dirty.set(true);
@@ -569,7 +590,7 @@ fn open_wifi_networks(ctx: &Rc<Ctx>) {
             session,
             seen: u64::MAX,
         },
-        "REFRESH",
+        tr("REFRESH"),
         Rc::new(move || s.send(WifiCommand::Scan)),
     ));
 }
@@ -612,9 +633,9 @@ impl Screen for WifiScreen {
         }
         for n in &state.networks {
             let value = if n.current {
-                "CONNECTED"
+                tr("CONNECTED")
             } else if n.disabled {
-                "DISABLED"
+                tr("DISABLED")
             } else {
                 ""
             };
@@ -687,7 +708,7 @@ fn open_saved_network(session: &Rc<WifiSession>, id: u32, ssid: &str, current: b
             false,
             Some(Rc::new(move || {
                 w.send(WifiCommand::Connect(id));
-                live::toast(&format!("CONNECTING TO {name}..."));
+                live::toast(&locale::fmt(tr("CONNECTING TO {}..."), &[&name]));
                 window::remove_gui(gui);
             })),
             false,
@@ -701,7 +722,8 @@ fn open_saved_network(session: &Rc<WifiSession>, id: u32, ssid: &str, current: b
         false,
         Some(Rc::new(move || {
             let w = w.clone();
-            live::confirm(&format!("FORGET THE WI-FI NETWORK '{name}'?"), move || {
+            let question = locale::fmt(tr("FORGET THE WI-FI NETWORK '{}'?"), &[&name]);
+            live::confirm(&question, move || {
                 w.send(WifiCommand::Forget(id));
                 window::remove_gui(gui);
             });
@@ -724,14 +746,14 @@ fn join_network(session: &Rc<WifiSession>, result: &ScanResult) {
         .map(|n| n.id);
     if let Some(id) = saved {
         session.send(WifiCommand::Connect(id));
-        live::toast(&format!("CONNECTING TO {ssid}..."));
+        live::toast(&locale::fmt(tr("CONNECTING TO {}..."), &[&ssid]));
         return;
     }
     let security = result.security();
     if !security.is_supported() {
-        live::message(&format!(
-            "'{ssid}' USES {} SECURITY, WHICH IS NOT SUPPORTED.",
-            security_label(security)
+        live::message(&locale::fmt(
+            tr("'{}' USES {} SECURITY, WHICH IS NOT SUPPORTED."),
+            &[&ssid, &security_label(security)],
         ));
         return;
     }
@@ -740,19 +762,22 @@ fn join_network(session: &Rc<WifiSession>, result: &ScanResult) {
             result,
             NetworkKey::Open,
         )));
-        live::toast(&format!("CONNECTING TO {ssid}..."));
+        live::toast(&locale::fmt(tr("CONNECTING TO {}..."), &[&ssid]));
         return;
     }
     let s = session.clone();
     let result = result.clone();
     live::edit_text_password(
-        &format!("WI-FI KEY FOR {ssid}"),
+        &locale::fmt(tr("WI-FI KEY FOR {}"), &[&ssid]),
         "",
         true,
         Rc::new(move |key: &str| match NetworkKey::parse(key) {
             Ok(key) => {
                 s.send(WifiCommand::Add(NewNetwork::for_scan_result(&result, key)));
-                live::toast(&format!("CONNECTING TO {}...", result.ssid_text()));
+                live::toast(&locale::fmt(
+                    tr("CONNECTING TO {}..."),
+                    &[&result.ssid_text()],
+                ));
             }
             Err(_) => {
                 live::message(tr(
@@ -800,7 +825,7 @@ fn add_hidden_network(session: &Rc<WifiSession>) {
                         hidden: true,
                         sae: false,
                     }));
-                    live::toast(&format!("CONNECTING TO {ssid}..."));
+                    live::toast(&locale::fmt(tr("CONNECTING TO {}..."), &[&ssid]));
                 }),
             );
         }),
@@ -842,17 +867,18 @@ impl Draft {
     pub(crate) fn settings(&self) -> Result<IpSettings, String> {
         let mut s = IpSettings::default();
         if self.manual {
-            s.address = Some(parse_net(&self.address).ok_or("INVALID IP ADDRESS")?);
+            s.address = Some(parse_net(&self.address).ok_or(tr("INVALID IP ADDRESS"))?);
             let gw = self.gateway.trim();
             if !gw.is_empty() {
-                s.gateway = Some(gw.parse().map_err(|_| "INVALID GATEWAY")?);
+                s.gateway = Some(gw.parse().map_err(|_| tr("INVALID GATEWAY"))?);
             }
         }
         for d in self.dns.split([' ', ',', ';']).filter(|d| !d.is_empty()) {
-            s.dns.push(d.parse().map_err(|_| "INVALID DNS SERVER")?);
+            s.dns.push(d.parse().map_err(|_| tr("INVALID DNS SERVER"))?);
         }
-        s.validate()
-            .map_err(|e| format!("INVALID SETTINGS: {}", e.to_string().to_uppercase()))?;
+        s.validate().map_err(|e| {
+            locale::fmt(tr("INVALID SETTINGS: {}"), &[&e.to_string().to_uppercase()])
+        })?;
         Ok(s)
     }
 }
@@ -913,8 +939,8 @@ impl Screen for IpScreen {
     fn build(&mut self, b: &mut Builder) {
         let draft = self.draft.borrow().clone();
         let values = [
-            ("AUTOMATIC (DHCP)".to_owned(), "dhcp".to_owned()),
-            ("MANUAL".to_owned(), "static".to_owned()),
+            (tr("AUTOMATIC (DHCP)").to_owned(), "dhcp".to_owned()),
+            (tr("MANUAL").to_owned(), "static".to_owned()),
         ];
         let (d, dirty) = (self.draft.clone(), b.dirty());
         b.options(
@@ -978,14 +1004,20 @@ fn apply_ip(ctx: &Rc<Ctx>, iface: &str, draft: &Rc<RefCell<Draft>>, dirty: Rc<Ce
         Some(Box::new(
             move |result: Result<IpApplied, String>| match result {
                 Err(e) => {
-                    live::message(&format!("THE NETWORK SETTINGS COULD NOT BE APPLIED:\n{e}"));
+                    live::message(&locale::fmt(
+                        tr("THE NETWORK SETTINGS COULD NOT BE APPLIED:\n{}"),
+                        &[&e],
+                    ));
                 }
                 Ok(r) if !r.applied.changed => live::toast(tr("NETWORK SETTINGS UNCHANGED")),
                 Ok(r) => {
                     let notes = applied_notes(&r.applied);
                     let previous = r.previous;
                     live::ask(
-                        &format!("THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?{notes}"),
+                        &format!(
+                            "{}{notes}",
+                            tr("THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?")
+                        ),
                         tr("KEEP"),
                         || {},
                         tr("REVERT"),
@@ -1017,8 +1049,9 @@ fn revert_ip(
                     *draft.borrow_mut() = Draft::from_settings(&old);
                     report(tr("PREVIOUS NETWORK SETTINGS RESTORED"), &applied);
                 }
-                Err(e) => live::message(&format!(
-                    "THE PREVIOUS NETWORK SETTINGS COULD NOT BE RESTORED:\n{e}"
+                Err(e) => live::message(&locale::fmt(
+                    tr("THE PREVIOUS NETWORK SETTINGS COULD NOT BE RESTORED:\n{}"),
+                    &[&e],
                 )),
             }
             dirty.set(true);
