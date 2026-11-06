@@ -23,7 +23,7 @@
 //! translations are converted when the catalogs are generated
 //! (`scripts/gen-locale.py`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::{Display, Write as _};
 use std::sync::Mutex;
 
@@ -33,6 +33,15 @@ use crate::core::utils::file_system_util;
 /// The catalog file name inside `:/locale/<language>/`.
 pub const CATALOG_FILE: &str = "misterstation.po";
 
+/// Batocera's feature catalog: the translations of the option labels of
+/// `es_features.cfg` (feature names, descriptions, choices, groups and
+/// submenus, in the [`GAME_OPTIONS`] context), looked up by
+/// [`tr_game_option`] and loaded the first time one is needed.
+pub const FEATURES_CATALOG_FILE: &str = "es-features.po";
+
+/// The context Batocera translates the feature labels in (`pgettext`).
+pub const GAME_OPTIONS: &str = "game_options";
+
 /// A loaded catalog: every string lives in one leaked buffer.
 #[derive(Debug, Default)]
 pub struct Catalog {
@@ -41,6 +50,10 @@ pub struct Catalog {
     /// translation with a context also answers its plain msgid when no
     /// entry without context does).
     singular: HashMap<&'static str, &'static str>,
+    /// The msgids whose `singular` translation comes from an entry with a
+    /// context (Batocera's merged catalogs rank them after the plain
+    /// translations of every file, see [`tr_game_option`]).
+    derived: HashSet<&'static str>,
     /// (msgctxt, msgid) -> msgstr.
     context: HashMap<(&'static str, &'static str), &'static str>,
     /// msgid -> its plural forms, `forms[start..start + count]`.
@@ -68,6 +81,14 @@ impl Catalog {
 
     fn get(&self, msgid: &str) -> Option<&'static str> {
         self.singular.get(msgid).copied()
+    }
+
+    /// The translation of `msgid` from an entry without context.
+    fn get_plain(&self, msgid: &str) -> Option<&'static str> {
+        if self.derived.contains(msgid) {
+            return None;
+        }
+        self.get(msgid)
     }
 
     fn get_ctx(&self, ctx: &str, msgid: &str) -> Option<&'static str> {
@@ -143,10 +164,15 @@ impl Catalog {
             match ctx {
                 Some(ctx) => {
                     catalog.context.insert((at(ctx), id), first);
-                    catalog.singular.entry(id).or_insert(first);
+                    if let std::collections::hash_map::Entry::Vacant(e) = catalog.singular.entry(id)
+                    {
+                        e.insert(first);
+                        catalog.derived.insert(id);
+                    }
                 }
                 None => {
                     catalog.singular.insert(id, first);
+                    catalog.derived.remove(id);
                 }
             }
             if plural && ctx.is_none() {
@@ -639,6 +665,100 @@ pub fn set_language(language: &str) -> bool {
     };
     current::set(catalog, rtl);
     catalog.is_some()
+}
+
+/// The feature catalogs loaded so far, by language (`None`: none found).
+static FEATURES: Mutex<Vec<(String, Option<&'static Catalog>)>> = Mutex::new(Vec::new());
+
+/// The path of the feature catalog of `language`, in Batocera's lookup
+/// order (`LocaleES::checkLocalisationLoaded`): `:/locale/<language>/`,
+/// its `LC_MESSAGES/`, `:/locale/lang/<language>/` and its `LC_MESSAGES/`,
+/// the same four with the short language (`fr_FR` -> `fr`), then
+/// `:/es_features.locale/<language>/` and `<short language>/`.
+fn features_catalog_path(language: &str) -> Option<String> {
+    let file = FEATURES_CATALOG_FILE;
+    let mut candidates = Vec::with_capacity(10);
+    let mut names = vec![language];
+    if let Some((short, _)) = language.split_once('_') {
+        names.push(short);
+    }
+    for name in &names {
+        candidates.push(format!(":/locale/{name}/{file}"));
+        candidates.push(format!(":/locale/{name}/LC_MESSAGES/{file}"));
+        candidates.push(format!(":/locale/lang/{name}/{file}"));
+        candidates.push(format!(":/locale/lang/{name}/LC_MESSAGES/{file}"));
+    }
+    for name in &names {
+        candidates.push(format!(":/es_features.locale/{name}/{file}"));
+    }
+    candidates.into_iter().find_map(|candidate| {
+        let path = resource_manager::get_resource_path(&candidate);
+        file_system_util::exists(&path).then_some(path)
+    })
+}
+
+/// The feature catalog of `language`, read and parsed the first time it is
+/// asked for (an options menu shows a feature label), then kept.
+fn features_catalog(language: &str) -> Option<&'static Catalog> {
+    let mut loaded = FEATURES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(&(_, catalog)) = loaded.iter().find(|(l, _)| l == language) {
+        return catalog;
+    }
+    let catalog = features_catalog_path(language).and_then(|path| {
+        let text = std::fs::read_to_string(&path).ok()?;
+        let catalog = Catalog::parse(language, &text);
+        log::info!(
+            "Loaded {} feature translations for {language} from {path}",
+            catalog.len()
+        );
+        Some(&*Box::leak(Box::new(catalog)))
+    });
+    loaded.push((language.to_owned(), catalog));
+    catalog
+}
+
+/// `pgettext("game_options", msgid)` (Batocera's translation of the labels
+/// of `es_features.cfg`: feature names, descriptions, choices, groups and
+/// submenus), with Batocera's feature catalog ([`FEATURES_CATALOG_FILE`])
+/// next to the UI catalog.
+///
+/// Batocera loads both files into one table, the feature catalog first,
+/// so the UI catalog wins on the same key; a translation with a context
+/// also answers its plain msgid when nothing without context does. The
+/// lookup order is therefore: the UI catalog in the `game_options`
+/// context, the feature catalog in that context, the UI catalog without
+/// context, the feature catalog without context (or with any context),
+/// then the UI catalog's other contexts.
+///
+/// Free when unused: nothing happens in English; otherwise the feature
+/// catalog is only looked for (Batocera's paths, one `stat` each) and
+/// parsed when the first non-empty label is translated, once per language.
+/// Deliberate difference: plain UI strings ([`tr`]) don't fall back to the
+/// feature catalog (Batocera's merged table lets them), so that it is not
+/// loaded before an options menu is opened.
+pub fn tr_game_option(msgid: &str) -> &str {
+    let Some(main) = current::get() else {
+        return msgid;
+    };
+    if msgid.is_empty() {
+        return msgid;
+    }
+    if let Some(s) = main.context.get(&(GAME_OPTIONS, msgid)) {
+        return s;
+    }
+    let features = features_catalog(main.language());
+    if let Some(s) = features.and_then(|f| f.context.get(&(GAME_OPTIONS, msgid))) {
+        return s;
+    }
+    if let Some(s) = main.get_plain(msgid) {
+        return s;
+    }
+    if let Some(s) = features.and_then(|f| f.get(msgid)) {
+        return s;
+    }
+    main.get(msgid).unwrap_or(msgid)
 }
 
 /// Uses `catalog` as the current catalog (tests and tools).

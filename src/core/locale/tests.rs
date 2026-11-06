@@ -379,3 +379,143 @@ fn extra_translations_are_consistent_and_merged() {
         ]
     );
 }
+
+/// The UI catalog of the feature catalog tests.
+const FEATURES_UI: &str = r#"msgid ""
+msgstr ""
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgctxt "game_options"
+msgid "SMOOTH GAMES"
+msgstr "UI-CTX"
+
+msgid "VIDEO"
+msgstr "UI-VIDEO"
+
+msgid "RATIO"
+msgstr "UI-RATIO"
+
+msgctxt "other"
+msgid "AUDIO"
+msgstr "UI-DERIVED-AUDIO"
+
+msgctxt "other"
+msgid "DELAY"
+msgstr "UI-DERIVED-DELAY"
+"#;
+
+/// Batocera's feature catalog of the tests (`es-features.po`).
+const FEATURES_PO: &str = r#"msgid ""
+msgstr ""
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#. TRANSLATION: shared
+msgctxt "game_options"
+msgid "SMOOTH GAMES"
+msgstr "FEATURES-SMOOTH"
+
+msgctxt "game_options"
+msgid "SHADERS"
+msgstr "FEATURES-SHADERS"
+
+msgctxt "game_options"
+msgid "VIDEO"
+msgstr "FEATURES-VIDEO"
+
+msgid "AUDIO"
+msgstr "FEATURES-AUDIO"
+
+msgctxt "x"
+msgid "RATIO"
+msgstr "FEATURES-RATIO"
+
+msgctxt "game_options"
+msgid "Smooth the picture."
+msgstr ""
+
+#, fuzzy
+msgctxt "game_options"
+msgid "FUZZY"
+msgstr "FEATURES-FUZZY"
+"#;
+
+#[test]
+fn feature_labels_use_batoceras_feature_catalog() {
+    let _lock = crate::core::test_lock::lock();
+    let previous_home = file_system_util::get_home_path();
+    let home = tempfile::tempdir().unwrap();
+    file_system_util::set_home_path(home.path().to_str().unwrap());
+    // Batocera's short-language folder
+    let dir = home.path().join(".emulationstation/resources/locale/xa");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(FEATURES_CATALOG_FILE), FEATURES_PO).unwrap();
+
+    // English: untranslated, nothing looked for
+    set_catalog(None);
+    assert_eq!(tr_game_option("SMOOTH GAMES"), "SMOOTH GAMES");
+
+    let ui: &'static Catalog = Box::leak(Box::new(Catalog::parse("xa_XA", FEATURES_UI)));
+    set_catalog(Some(ui));
+    let loaded = |language: &str| FEATURES.lock().unwrap().iter().any(|(l, _)| l == language);
+    // the plain UI strings never load the feature catalog, nor an empty label
+    assert_eq!(tr("VIDEO"), "UI-VIDEO");
+    assert_eq!(tr_game_option(""), "");
+    assert!(!loaded("xa_XA"));
+
+    // the UI catalog's game_options context first
+    assert_eq!(tr_game_option("SMOOTH GAMES"), "UI-CTX");
+    assert!(!loaded("xa_XA"));
+    // then the feature catalog's (it beats the UI catalog's plain msgid)
+    assert_eq!(tr_game_option("SHADERS"), "FEATURES-SHADERS");
+    assert!(loaded("xa_XA"));
+    assert_eq!(tr_game_option("VIDEO"), "FEATURES-VIDEO");
+    // then the UI catalog's plain msgid, before the feature catalog's
+    // translations in another context
+    assert_eq!(tr_game_option("RATIO"), "UI-RATIO");
+    // then the feature catalog's plain msgid, before the UI catalog's
+    // translations in another context
+    assert_eq!(tr_game_option("AUDIO"), "FEATURES-AUDIO");
+    assert_eq!(tr_game_option("DELAY"), "UI-DERIVED-DELAY");
+    // untranslated and fuzzy entries are left out
+    assert_eq!(tr_game_option("Smooth the picture."), "Smooth the picture.");
+    assert_eq!(tr_game_option("FUZZY"), "FUZZY");
+    assert_eq!(tr_game_option("UNKNOWN"), "UNKNOWN");
+
+    // a language without a feature catalog: the UI catalog only, looked
+    // for once
+    let other: &'static Catalog = Box::leak(Box::new(Catalog::parse("xb_XB", FEATURES_UI)));
+    set_catalog(Some(other));
+    assert_eq!(tr_game_option("SHADERS"), "SHADERS");
+    assert_eq!(tr_game_option("AUDIO"), "UI-DERIVED-AUDIO");
+    assert!(loaded("xb_XB"));
+
+    set_catalog(None);
+    file_system_util::set_home_path(&previous_home);
+}
+
+#[test]
+fn feature_catalog_paths_follow_batocera() {
+    let _lock = crate::core::test_lock::lock();
+    let previous_home = file_system_util::get_home_path();
+    let home = tempfile::tempdir().unwrap();
+    file_system_util::set_home_path(home.path().to_str().unwrap());
+    let resources = home.path().join(".emulationstation/resources");
+    let path = |rel: &str| {
+        let p = resources.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(&p, "").unwrap();
+        // the existence checks are cached
+        file_system_util::reset_exists_cache();
+        p.to_str().unwrap().to_owned()
+    };
+    assert_eq!(features_catalog_path("xc_XC"), None);
+    let es_features = path("es_features.locale/xc/es-features.po");
+    assert_eq!(features_catalog_path("xc_XC").as_ref(), Some(&es_features));
+    let lang = path("locale/lang/xc/LC_MESSAGES/es-features.po");
+    assert_eq!(features_catalog_path("xc_XC").as_ref(), Some(&lang));
+    let short = path("locale/xc/es-features.po");
+    assert_eq!(features_catalog_path("xc_XC").as_ref(), Some(&short));
+    let full = path("locale/xc_XC/LC_MESSAGES/es-features.po");
+    assert_eq!(features_catalog_path("xc_XC").as_ref(), Some(&full));
+    file_system_util::set_home_path(&previous_home);
+}
