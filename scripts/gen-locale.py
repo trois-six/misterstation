@@ -439,7 +439,7 @@ def missing_skeleton(lang, plural_forms, nplurals, msgs, missing, used_extra):
         out.append('"%s\\n"' % plural_forms.group(0).replace('"', ''))
     out.append('')
     for (ctx, mid), plural in msgs.items():
-        if mid not in missing or (ctx, mid) in used_extra:
+        if (ctx, mid) not in missing or (ctx, mid) in used_extra:
             continue
         out.append('#: %s' % LOCS.get((ctx, mid), '?'))
         if ctx is not None:
@@ -562,7 +562,7 @@ def main():
             own = ctx is not None and extra and (ctx, mid) in extra
             e = None if own else find(mid)
             if e is None or not batocera_fits(e, mid, plural):
-                missing.add(mid)
+                missing.add((ctx, mid))
                 x = extra.get((ctx, mid)) if extra else None
                 if x is None:
                     continue
@@ -615,7 +615,7 @@ def main():
         stats.append((lang, done))
         if extra is not None:
             unused_extra.extend((lang, k) for k in extra if k not in used_extra)
-            left.append((lang, [k for k in msgs if k[1] in missing and k not in used_extra]))
+            left.append((lang, [k for k in msgs if k in missing and k not in used_extra]))
         if lang == missing_lang:
             print(missing_skeleton(lang, plural_forms, nplurals, msgs, missing, used_extra))
         missing_everywhere = missing if missing_everywhere is None else missing_everywhere & missing
@@ -626,7 +626,7 @@ def main():
     if report:
         print('# Not translated by Batocera in any language:')
         for (ctx, mid), _ in msgs.items():
-            if mid in missing_everywhere:
+            if (ctx, mid) in missing_everywhere:
                 print(mid.replace('\n', '\\n'))
         for lang, keys in left:
             print('# %s: %d left untranslated' % (lang, len(keys)))
