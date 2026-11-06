@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera theme dialect: rendering in the core components"
-description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees, reflections and extra colors, nine-patch color pulses, video picture effects and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, a menu blur computed once), with their costs."
-tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings]
+description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees, reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements, video picture effects and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, a menu blur computed once), with their costs."
+tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:40:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:48:48Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -17,6 +17,9 @@ sources:
   - { id: batocera-text, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/TextComponent.cpp, title: Batocera TextComponent.cpp }
   - { id: batocera-ninepatch, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/NinePatchComponent.cpp, title: Batocera NinePatchComponent.cpp }
   - { id: batocera-video, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/VideoVlcComponent.cpp, title: Batocera VideoVlcComponent.cpp }
+  - { id: batocera-image, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ImageComponent.cpp, title: Batocera ImageComponent.cpp }
+  - { id: batocera-playlists, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/playlists, title: "Batocera es-core/src/playlists (AnimatedGifPlaylist, M3uPlaylist)" }
+  - { id: batocera-gridtile, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/GridTileComponent.cpp, title: Batocera GridTileComponent.cpp }
   - { id: carbon, resource: https://github.com/fabricecaruso/es-theme-carbon/tree/b921e1734d88d6bc7b9e8cb97dd8f8b91ba2058a, title: "Batocera's carbon theme" }
 ---
 
@@ -63,7 +66,10 @@ re-implemented from Batocera's behavior; no Batocera code is copied.
 | `video_component.rs`, `video_vlc_component.rs`, `src/core/video/decoder.rs`, `ffmpeg.rs` | video `roundCorners` / `saturation` applied to the pictures |
 | `src/core/renderer/mod.rs`, `software.rs` | `push_screen_effect`, `capture_frame`, `record_offscreen`, `software::rasterize`, the effect-aware present |
 | `src/core/backend/fbdev.rs` | `Blitter::set_screen_effects`: effects folded into the framebuffer copy |
-| `src/core/resources/texture_resource.rs` | `TextureResource::baked`: cached baked variants counted in `MaxVRAM` |
+| `src/core/resources/texture_resource.rs` | `TextureResource::baked`: cached baked variants counted in `MaxVRAM`; share ids (`shared`); animation frames (`set_frame_pixels`) and their memory |
+| `src/core/resources/animated_image.rs` | `.gif` / `.apng` animations decoded frame by frame (`gif` and `png` crates) |
+| `src/core/components/image_playlist.rs` | `M3uPlaylist`, the playlist state of an image |
+| `src/core/components/grid_tile_component/batocera.rs` | the grid tile's `gridtile.*` sub-elements |
 | `resources/shaders/*` | the shader files themes name (`:/shaders/grayscale.glsl`...), written for MiSTerStation so the paths resolve; the software renderer applies the effects natively |
 
 ## Component model
@@ -87,7 +93,8 @@ itself (pre-transform, `clipRect`, children in the client rectangle).
 | Type | Properties | Notes |
 |---|---|---|
 | all | `x y w h padding scale scaleOrigin opacity offset offsetX offsetY clipRect clipChildren onclick visible` | `offsetY` relative to the parent's height (Batocera quirk kept); opacity replaces the children's (ES's rule, C27) |
-| `image` | `minSize reflexion reflexionOnFrame horizontalAlignment verticalAlignment roundCorners saturation flipX flipY autoFade linearSmooth <shader>` | effects baked (below); `saturation` keeps values above 1; bound `path` set by bindings |
+| `image` | `minSize reflexion reflexionOnFrame horizontalAlignment verticalAlignment roundCorners saturation flipX flipY autoFade linearSmooth shared <shader>`; `.gif` / `.apng` / `.m3u` paths | effects baked (below); `saturation` keeps values above 1; bound `path` set by bindings; playlists (below) |
+| `gridtile` | `selectionMode imageSizeMode reflexion`, the `gridtile.*` sub-elements | grid tiles (below) |
 | `text`, `datetime`, `clock`, `batteryText` | `glowColor glowSize glowOffset verticalAlignment multiLine padding emptyTextDefaults extraTextColor reflexion reflexionOnFrame autoScroll singleLineScroll autoScrollDelay autoScrollSpeed` | glow and reflection baked, marquee (below) |
 | `ninepatch` | `color centerColor edgeColor cornerSize animateColor animateColorTime` | color pulse at 30 Hz (below) |
 | `video` | `roundCorners saturation` (and the properties of the [video notes](/porting/batocera-screensaver-video.md)) | applied to each picture by the player (below) |
@@ -214,6 +221,68 @@ next step. Carbon pulses the selected grid tile's background this way
 `NinePatchComponent::set_animate_color` / `set_animate_timing` are what it
 calls. An `animateColorTime` of 0 stops the pulse.
 
+## Image playlists and `shared`
+
+Batocera's `ImageComponent::setImage`[^batocera-image] turns some paths
+into playlists[^batocera-playlists]; here only for images of `batocera`
+themes (a theme element of the dialect, or an image its owner gives
+Batocera's behavior: `enable_batocera`, the grid tiles' images). A
+RetroPie theme's image shows a `.gif`'s first frame, as ES; so does a
+`webimage` (Batocera's `allowMultiImagePlaylist` false).
+
+* **Animations** (`.gif`, `.apng`, any case; files of two frames or more):
+  `resources::animated_image` keeps the file's bytes and decodes one frame
+  when it is due (the `gif` and `png` crates `image` already builds, into
+  reused buffers), composited on a canvas (disposals, APNG blending) that
+  is copied into one texture (`Texture::update` once uploaded). Each frame
+  shows for its own delay (0: 100 ms, as Batocera); the animation loops
+  forever; loading is synchronous and the image doesn't fade in
+  (Batocera's `setAllowFading(false)`, kept for the image afterwards).
+  Setting the same file again keeps the running animation.
+* **`.m3u` lists**: one image per line, relative to the list's folder,
+  kept if it exists; `#RANDOM`, `#RESETONSHOW` (a new image each time the
+  image is shown), `#EXT-X-TARGETDURATION:<ms>` (default 10000), `##`,
+  `;` and `//` comments. The textures of the images shown are kept by the
+  image (Batocera's `mPlaylistCache`), their pixels subject to `MaxVRAM`.
+* A playlist advances only while its image is drawn: the draw asks the
+  main loop for the frame of the next change (`power_saver::wake_in`), the
+  update decodes or loads it; an image that is not drawn (hidden, another
+  view) decodes, loads and wakes nothing. `onShow` restarts the time.
+* **`shared`** (default true): `false` gives the image textures of its own,
+  shared only with the images of the same element name (Batocera's
+  `shareId` = tag; themed children and template elements: the element),
+  so an `OptimizeVRAM` bound isn't merged with the other images of the
+  file. The texture map key carries the share id (0: shared).
+
+## Grid tiles
+
+Batocera's `GridTileComponent`[^batocera-gridtile] themes the parts of a
+tile through elements of the grid's view
+(`grid_tile_component/batocera.rs`, `batocera` themes only; the tiles
+read the grid's view, a custom view's name included, where ES's read
+`grid`):
+
+| Element | Part |
+|---|---|
+| `gridtile.background`, ninepatch `gridtile` (`:selected`) | the background: `path`, `color`, `centerColor`, `edgeColor`, `cornerSize` (px), `padding` (px, negative grows it), `animateColor`, `animateColorTime` |
+| `gridtile.image` (`:selected`) | the image: themed (`ALL` but `PATH`), `pos` / `size` / `minSize` / `maxSize` / `origin` relative to the image area, `color`, `colorEnd`, `reflexion`, `roundCorners` |
+| text `gridtile` or `gridtile.text` (`gridtile:selected`, `gridtile_selected`, `gridtile.text:selected`) | the label (the entry's name): `pos` (merges it over the image), `size`, `color`, `backgroundColor`, `glowColor`, `glowSize`, `fontPath`, `fontSize`, `singleLineScroll`, `visible` |
+| `gridtile.marquee`, `gridtile.favorite`, `gridtile.cheevos`, `gridtile.overlay` (`:selected`) | images created only when themed: the game's marquee, the favorite and achievements flags, an overlay |
+| `gridtile` `selectionMode` (`image`), `imageSizeMode`, `reflexion` | the background framing the image, the image's fit, its mirror |
+| children of the default `gridtile` | drawn by z-index around the image; `activate` / `deactivate` / `scroll` storyboards follow the selection |
+
+The `:selected` values are mixed with the default ones by the selection
+zoom. The `gridtile` properties ES has keep ES's rendering (decisions C18
+to C20: the selected tile's size and colors, the padding and corner size
+scaling, mixed background colors, no name on default images); Batocera's
+layout uses them (the padding pair as a rectangle). Carbon's grid uses the
+label, the favorite flag, `selectionMode image`, `imageSizeMode minSize`
+and the selected background's pulse (`gridtile.background:selected`
+`animateColor`, the nine-patch's pulse). The layout is computed when
+something changes (selection zoom, image, label, flags), each setter
+called only when its value changed; the parts drawn above the image are
+ordered in a buffer kept between frames.
+
 ## Video pictures
 
 `roundCorners` and `saturation` of a `video` element[^batocera-video]
@@ -266,6 +335,10 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | Nine-patch pulse | 0 | 0 | 54 vertex colors 30 times per second, the nine-patch's area redrawn (a 300x200 tile: 0.5 to 1 ms per step, 2 to 3 % of a core) |
 | Infinite storyboards | 0 | 0 | at most 30 updates per second: half the rasterization of a 60 Hz loop (a full-screen rotating background at 360p: 4 to 9 ms per drawn frame) |
 | Video pictures | 0 | 0 | see above; 0 for videos without them |
+| Animated images | the file read, the first frame decoded (a 320x240 GIF: about 2 to 5 ms) | 0 | per frame change: one frame decoded and composited (320x240: 2 to 5 ms), the texture updated (`w x h` pixels), the image's area redrawn; memory: the file, the canvas and the frame buffer (about `2 x w x h x 4` bytes) plus the texture, counted in `MaxVRAM`; 0 while not drawn |
+| `.m3u` playlists | the list read and its images `stat`ed once | 0 | one texture switch per delay (10 s by default), a load the first time each image shows; 0 while not drawn |
+| `shared` false | 0 | 0 | one more texture of the file |
+| Grid tile parts | a component per themed part and tile | layout of the changed tiles, setters only on changed values | the parts drawn; labels with glow rasterized once per text |
 
 ## Deviations
 
@@ -293,6 +366,12 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   change; 4 px).
 * Batocera clips every text extra to its box; here only texts with a
   marquee are clipped.
+* Animated images: one texture updated in place (Batocera: a texture per
+  frame, each decoded from the whole file); `MaxVRAM` reductions don't
+  apply to their frames.
+* Grid tiles: the background slides from the previous tile and fades in
+  with Batocera; here it zooms as ES's, its colors and corner size mixed
+  (C18, C19); the label's font size follows ES's rule (C2).
 * Infinite storyboards and nine-patch pulses advance at 30 Hz.
 * A video's saturation applies to the picture before the vertex color
   (as for images).
@@ -313,13 +392,32 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   (as Batocera, and as the image reflection here).
 * Quirk kept: `autoScrollDelay` / `autoScrollSpeed` set by storyboards or
   bindings have no lower bound (the theme values do).
+* Bug fixed: Batocera shows every frame of a GIF for the first frame's
+  delay; each frame keeps its own. `.apng` files animate (FreeImage
+  decodes only their default image).
+* Bug fixed: Batocera's `.m3u` lists always pick their images at random
+  (`#RANDOM` had no effect); they go in order unless `#RANDOM` is given.
+  An empty list shows nothing (Batocera's random draw is undefined then).
+* Bug fixed: a playlist kept running after the image was given another
+  path, showing its images over the new one; any other path ends it.
+* Bug fixed: a grid tile image in `size` mode without `gridtile.image`
+  was sized from the area's width twice.
+* Quirk kept: animations and `.m3u` lists turn the image's fade-in off for
+  good (`setAllowFading(false)`); the `.m3u` delay is in milliseconds
+  (`#EXT-X-TARGETDURATION` is seconds in HLS); animations loop forever.
 
 ## Deferred
 
-* Image `.gif` / `.apng` / `.m3u` playlists and `shared`; video
-  `<shader>` (a per-frame bake of video frames on the software renderer),
-  `minSize` and `linearSmooth` (the start `effect`, `roundCorners` and
-  `saturation` are done, see the video notes).
+* Video `<shader>` (a per-frame bake of video frames on the software
+  renderer), `minSize` and `linearSmooth` (the start `effect`,
+  `roundCorners` and `saturation` are done, see the video notes).
+* Grid tiles: the per-tile video (`gridtile.video`, the grid's
+  `showVideoAtDelay`) and the `:videoplaying` variants (the video
+  components are another work package); bindings of the default
+  gridtile's themed children; forced marquees of virtual folders
+  (`logoBackgroundImage`); `gridtile.image` shaders of the `:selected`
+  variant (the default element's `<shader>` applies).
+* `.m3u` items that are themselves animations show their first frame.
 * `menuShader` on menu frames (a blurred area behind each menu frame and
   popup): `MenuComponent` draws its frame without it. Batocera blurs what
   is drawn under the frame at that moment (only the bottom GUI or the
@@ -376,14 +474,22 @@ through themes (`theme_ext` tests), grid item templates
 the reflection quad and the extra color through themes (`text_component`),
 bracketed glyphs (`font`), the nine-patch pulse (`nine_patch_component`),
 the 30 Hz cap (`storyboard_animator`), video picture effects
-(`renderer::effects`, `video_component`).
+(`renderer::effects`, `video_component`), animation decoding, disposals,
+APNG blending and memory (`animated_image`), `.m3u` parsing and timing
+(`image_playlist`), playlists and `shared` through themes
+(`image_component`), the grid tile parts, layout, pulse and storyboards
+(`grid_tile_component`), labels and flags fed by the grid
+(`image_grid_component`).
 
 Checked with Batocera's carbon[^carbon] (the harness's
 `large-startup-batocera` checkout): it uses `extraTextColor` (game names),
 `singleLineScroll` and `autoScroll` set by `activate` / `deactivate`
 storyboards, `autoScrollDelay`, the nine-patch pulse of the selected grid
-tile, infinite storyboards and a `menuShader`. RetroPie screens are
-unchanged (`scripts/compare-screens.sh`).
+tile, infinite storyboards and a `menuShader`. Its `grid`, `Tiles` and
+`Boxes` game lists (the full checkout, the harness's media home) show the
+tile labels, the favorite flags, `selectionMode image`, `imageSizeMode
+minSize` and the selected background's pulse; the idle phases allocate
+nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 
 [^theme-format]: Batocera theme format extensions: specification against RetroPie ES
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
@@ -396,4 +502,7 @@ unchanged (`scripts/compare-screens.sh`).
 [^batocera-text]: Batocera TextComponent.cpp
 [^batocera-ninepatch]: Batocera NinePatchComponent.cpp
 [^batocera-video]: Batocera VideoVlcComponent.cpp
+[^batocera-image]: Batocera ImageComponent.cpp
+[^batocera-playlists]: Batocera es-core/src/playlists (AnimatedGifPlaylist, M3uPlaylist)
+[^batocera-gridtile]: Batocera GridTileComponent.cpp
 [^carbon]: Batocera's carbon theme
