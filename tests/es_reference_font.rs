@@ -4,14 +4,14 @@
 //! `getWrappedTextCursorOffset`, `getHeight`, `getLetterHeight`) and the
 //! vertices of `buildTextCache` (positions, atlas coordinates, colors) for
 //! ES's fonts, the carbon theme's font and the system fallback fonts; and
-//! `TextureData`'s SVG rasterization size. Skipped when the reference is
-//! not built (see `docs/es-reference.md`).
+//! `TextureData`'s SVG rasterization: sizes and pixels. Skipped when the
+//! reference is not built (see `docs/es-reference.md`).
 
 mod es_reference;
 
 use es_reference::{Diff, Harness, carbon_theme_dir, fmt_f, fmt_v2, iterations, rng};
 use misterstation::core::resources::font::{Alignment, Font};
-use misterstation::core::resources::texture_data::TextureData;
+use misterstation::core::resources::texture_data::{self, TextureData};
 use rand::Rng;
 use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;
@@ -351,6 +351,82 @@ fn svg_size() {
                     fmt_f(td.source_width()),
                     fmt_f(td.source_height()),
                 ],
+            );
+        }
+    }
+    diff.finish();
+}
+
+/// Every `.svg` file under `dir`, sorted.
+fn svg_files(dir: &std::path::Path, out: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut paths: Vec<std::path::PathBuf> = entries.map(|e| e.unwrap().path()).collect();
+    paths.sort();
+    for path in paths {
+        if path.is_dir() {
+            svg_files(&path, out);
+        } else if path.extension().is_some_and(|e| e == "svg") {
+            out.push(path.to_str().unwrap().to_owned());
+        }
+    }
+}
+
+/// `TextureData::initSVGFromMemory`'s pixels (nanosvg's parser and
+/// rasterizer, then the vertical flip), byte for byte, for every SVG of
+/// MiSTerStation's resources and of the carbon theme, at their own size
+/// and at the heights the views and menus ask for.
+#[test]
+fn svg_pixels() {
+    let Some(mut es) = Harness::start() else {
+        return;
+    };
+    let mut diff = Diff::new("TextureData (SVG pixels)");
+    let mut svgs = Vec::new();
+    svg_files(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources"),
+        &mut svgs,
+    );
+    svg_files(&carbon_theme_dir(), &mut svgs);
+    assert!(svgs.len() > 100, "{} SVG files", svgs.len());
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("pixels.rgba");
+    let out = out.to_str().unwrap();
+    for path in &svgs {
+        let data = std::fs::read(path).unwrap();
+        for h in [0.0f32, 7.0, 21.6, 37.5, 48.0, 300.0] {
+            let theirs = es.ok("texture.svgpixels", &[path, "0", &fmt_f(h), out]);
+            let ours = texture_data::rasterize_svg(&data, h);
+            let Some(ours) = ours else {
+                diff.eq(
+                    format!("SVG {path} at height {h}"),
+                    theirs,
+                    vec!["0".into()],
+                );
+                continue;
+            };
+            let size = vec![
+                "1".to_owned(),
+                ours.width.to_string(),
+                ours.height.to_string(),
+            ];
+            if !diff.eq(format!("SVG {path} at height {h}: size"), theirs, size) {
+                continue;
+            }
+            let es_pixels = std::fs::read(out).unwrap();
+            assert_eq!(es_pixels.len(), ours.pixels.len(), "{path} at {h}");
+            let differing = es_pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(ours.pixels.as_chunks::<4>().0)
+                .filter(|(a, b)| a != b)
+                .count();
+            diff.eq(
+                format!("SVG {path} at height {h}: differing pixels"),
+                0,
+                differing,
             );
         }
     }

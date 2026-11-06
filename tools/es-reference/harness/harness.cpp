@@ -820,7 +820,13 @@ static Fields fontCommand(const std::string& cmd, const Fields& f)
 	throw ProtocolError("unknown command " + cmd);
 }
 
-// TextureData (SVG rasterization size) -------------------------------------------
+// TextureData (SVG rasterization) ------------------------------------------------
+
+namespace Renderer
+{
+	// renderer_stub.cpp: the pixels of the last RGBA texture created.
+	extern std::vector<unsigned char> lastTexturePixels;
+}
 
 static Fields textureCommand(const std::string& cmd, const Fields& f)
 {
@@ -834,6 +840,31 @@ static Fields textureCommand(const std::string& cmd, const Fields& f)
 			td.setSourceSize(w, h);
 		bool ok = td.load();
 		return { fmtB(ok), fmtU(td.width()), fmtU(td.height()), fmtF(td.sourceWidth()), fmtF(td.sourceHeight()) };
+	}
+	if(cmd == "texture.svgpixels")
+	{
+		// args: path, sourceWidth, sourceHeight (0 0: not set), output file.
+		// Loads the SVG, then rasterizes it again at the source size like
+		// TextureResource::rasterizeAt (setSourceSize only applies to a
+		// texture known to be scalable, i.e. loaded once), uploads it
+		// (renderer_stub.cpp keeps the pixels handed to createTexture) and
+		// writes the RGBA pixels, rows bottom-up as ES uploads them, to the
+		// output file.
+		TextureData td(false);
+		td.initFromPath(arg(f, 1));
+		bool ok = td.load();
+		float w = argF(f, 2), h = argF(f, 3);
+		if(ok && (w != 0.0f || h != 0.0f))
+		{
+			td.setSourceSize(w, h);
+			ok = td.load();
+		}
+		ok = ok && td.uploadAndBind();
+		const std::vector<unsigned char>& pixels = Renderer::lastTexturePixels;
+		std::ofstream out(arg(f, 4), std::ios::binary | std::ios::trunc);
+		if(ok)
+			out.write((const char*)pixels.data(), (std::streamsize)pixels.size());
+		return { fmtB(ok), fmtU(td.width()), fmtU(td.height()) };
 	}
 	throw ProtocolError("unknown command " + cmd);
 }

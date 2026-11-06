@@ -4,6 +4,8 @@
 // texture data and components can be exercised without a GL context.
 #include "renderers/Renderer.h"
 #include "math/Transform4x4f.h"
+#include <cstddef>
+#include <vector>
 
 namespace Renderer
 {
@@ -24,8 +26,18 @@ namespace Renderer
 	void createContext() { }
 	void destroyContext() { }
 
-	unsigned int createTexture(const Texture::Type, const bool, const bool, const unsigned int, const unsigned int, const void*)
+	// The pixels of the last RGBA texture created (texture.svgpixels).
+	std::vector<unsigned char> lastTexturePixels;
+
+	unsigned int createTexture(const Texture::Type type, const bool, const bool, const unsigned int width, const unsigned int height, const void* data)
 	{
+		if(type == Texture::RGBA && data)
+		{
+			const unsigned char* bytes = (const unsigned char*)data;
+			lastTexturePixels.assign(bytes, bytes + (std::size_t)width * height * 4);
+		}
+		else
+			lastTexturePixels.clear();
 		return nextTexture++;
 	}
 
