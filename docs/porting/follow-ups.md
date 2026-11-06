@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:12:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T05:50:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -39,6 +39,8 @@ sources:
 
 | Item | Fix |
 |---|---|
+| Batocera's game name decorations (V4) apply with batocera themes only: its defaults (favorite star, folder icon, trailing spaces, gun icons) would change the RetroPie game list | owner decision: none, opt-in decorations only, or all |
+| Mouse drag and wheel on the game carousel (V1) | with mouse and touch input (I8) |
 | The software renderer clears the frame to black even under an opaque full-screen layer | a "fully opaque" flag on `Texture` (`renderer/mod.rs`) to skip the clear |
 | Rotated quads (`software::triangle`) still use the general per-pixel loop | specialized spans if a screen draws them (none of the profiled ones does) |
 | Theme storyboards and bindings are shared within a theme only (about 30 KB per Batocera system) | `Arc` instead of `Rc` in `theme_data`, `storyboard_animator.rs`, `theme_ext.rs` |
@@ -55,7 +57,7 @@ sources:
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates | measure on the DE10-Nano |
 | MiSTerStation's own messages (MiSTer system screens, web API, Zaparoo), the on-screen keyboard's key labels and country names have no translations; Batocera's `es_features` catalogs are not loaded | translators from `resources/locale/misterstation.pot`; load the feature catalogs |
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
-| Batocera theme properties not rendered yet: text `reflexion`, `extraTextColor` and marquee scrolling; image `.gif` / `.apng` / `.m3u` playlists and `shared`; video `roundCorners` / `saturation` / `<shader>`; nine-patch `animateColor`; `menuShader`; the 30 Hz cap of infinite storyboards; screen effects and frame read-back on the legacy GL and Vulkan backends (the GL 2.1 / GLES 2.0 backend renders them)[^theme-rendering] | see the rendering notes' "Deferred" list |
+| Batocera theme properties not rendered yet: image `.gif` / `.apng` / `.m3u` playlists and `shared`; video `<shader>`, `minSize`, `linearSmooth`; `menuShader` (needs a renderer function rasterizing the current display list into a rectangle, or a blur of the cached fadeShader frame); the 4 px `vscrolleffect` fades of vertical text marquees; the grid tile's `gridtile.*` sub-elements (carbon's selected-tile `animateColor` goes through them); screen effects on the legacy GL and Vulkan backends[^theme-rendering] | see the rendering notes' "Deferred" list |
 
 [^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes

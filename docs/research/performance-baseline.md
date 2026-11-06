@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T05:50:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -566,6 +566,10 @@ at 600 M instructions per second.
 | WP5 | #9 (data model memory, B10) | `large-startup` | heap in use after loading 44.1 -> 34.6 MB; allocations to the first frame 331 k -> 258 k; RSS peak 71.9 -> 60.5 MB | about 9.5 MB of RAM at 8,050 games (about 24 MB at 20k); CPU neutral |
 | WP12 | theme memory | `large-startup-batocera` | peak heap 101.7 -> 75.7 MB, RSS 128.9 -> 113.0 MB; theme heap 744 -> 178 KB per system | -18 MB with 32 systems, +0.18 s at start-up |
 | WP12 | theme memory | `large-startup` | peak heap 52.2 -> 50.8 MB; theme heap 55 -> 19 KB per system | -1.2 MB, +8 ms |
+| WP1 | #6, #8 (theme textures) | `large-startup` | theme opens 230 -> 137, reads 425 -> 239; textures 6.2 -> 5.9 MB | about 340 system calls and 93 decodes: 10-20 ms of start-up |
+| WP1 | #8 (OptimizeVRAM, odd sizes) | `gamelist-grid`, 640x479 media | textures 87.6 -> 25.0 MB; RSS peak 123 -> 60 MB; heap peak 105 -> 45 MB | about 63 MB of RAM |
+| WP1 | #2 (clear under an opaque layer) | system view, `gamelist-detailed` | pixels cleared per presented pixel 100 % -> 0 % (static screens, lists), 39-86 % (carousel); grid unchanged | about 1 ms per list frame, up to 2-3 ms per full-screen frame (memory bandwidth) |
+| WP2 | font atlas refresh (GPU backends) | `metadata-editor` (GL) | 1,048,576 -> 3,193 bytes uploaded per refresh | Raspberry Pi: a few ms -> microseconds per refresh |
 | E | #6 | `menu` | resource opens 542 -> 96, stats 661 -> 215, texture-load instructions 27.6 M -> 2.7 M | 3-10 ms and 10-60 SD card reads per menu opening |
 | E | #6 | `mister-menus` | opens 317 -> 78 (`option_arrow.svg` 114 -> 2, `busy_*.svg` 13-16 -> at most 7) | same per screen |
 | E | #4 (texture cache) | `menu` idle / `gamelist-grid` idle | cache instructions per iteration 813 -> 182 / 2,123 -> 462; allocations per iteration 98.9 -> 97.0 / 114 -> 109 | 1-3 µs and 2-5 allocations per frame |
