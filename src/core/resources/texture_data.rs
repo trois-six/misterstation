@@ -21,6 +21,7 @@ use crate::core::image_io;
 use crate::core::math;
 use crate::core::renderer::{self, TextureRef, TextureType};
 use crate::core::resources::resource_manager;
+use crate::core::utils::{nanosvg, nanosvgrast};
 
 /// `DPI`: the resolution nanosvg parses SVG units at.
 const DPI: f32 = 96.0;
@@ -797,7 +798,7 @@ pub(crate) mod reduce {
 
 /// An SVG rasterized the way `initSVGFromMemory` does with nanosvg.
 #[derive(Debug)]
-pub(crate) struct SvgRaster {
+pub struct SvgRaster {
     pub pixels: Vec<u8>,
     pub width: usize,
     pub height: usize,
@@ -944,28 +945,29 @@ pub(crate) mod svg_cache {
     }
 }
 
-/// Parses `file_data` at 96 DPI and rasterizes it at `source_height` (the
-/// SVG's own height when 0), keeping the aspect ratio, into straight-alpha
-/// RGBA rows bottom-up. `None` when the SVG can't be parsed or has no size.
-pub(crate) fn rasterize_svg(file_data: &[u8], source_height: f32) -> Option<SvgRaster> {
-    let options = resvg::usvg::Options {
-        dpi: DPI,
-        ..resvg::usvg::Options::default()
-    };
-    let tree = resvg::usvg::Tree::from_data(file_data, &options).ok()?;
-    let svg_width = tree.size().width();
-    let svg_height = tree.size().height();
-    if svg_width == 0.0 || svg_height == 0.0 {
+/// `initSVGFromMemory`'s parsing and rasterization: parses `file_data` with
+/// nanosvg at 96 DPI and rasterizes it with nanosvgrast at `source_height`
+/// (the SVG's own height when 0), keeping the aspect ratio, into
+/// straight-alpha RGBA rows bottom-up. `None` when the SVG can't be parsed
+/// or has no size.
+pub fn rasterize_svg(file_data: &[u8], source_height: f32) -> Option<SvgRaster> {
+    // nsvgParse excepts a modifiable, null-terminated string (it parses a
+    // copy)
+    let svg_image = nanosvg::parse(file_data, "px", DPI);
+    if svg_image.width == 0.0 || svg_image.height == 0.0 {
         return None;
     }
 
+    // We want to rasterise this texture at a specific resolution. If the
+    // source size variables are set then use them otherwise set them from
+    // the parsed file
     let source_height = if source_height == 0.0 {
-        svg_height
+        svg_image.height
     } else {
         source_height
     };
 
-    let source_width = (source_height * svg_width) / svg_height;
+    let source_width = (source_height * svg_image.width) / svg_image.height;
 
     let width = math::round(source_width) as usize;
     let height = math::round(source_height) as usize;
@@ -980,17 +982,22 @@ pub(crate) fn rasterize_svg(file_data: &[u8], source_height: f32) -> Option<SvgR
 
     let mut pixels = vec![0u8; pixel_count * 4];
 
-    let scale = (height as f32 / svg_height).min(width as f32 / svg_width);
-    if let Some(mut pixmap) =
-        resvg::tiny_skia::PixmapMut::from_bytes(&mut pixels, width as u32, height as u32)
-    {
-        resvg::render(
-            &tree,
-            resvg::tiny_skia::Transform::from_scale(scale, scale),
-            &mut pixmap,
-        );
-    }
-    unpremultiply_alpha(&mut pixels, width, height);
+    // Math::min
+    let (scale_h, scale_w) = (
+        height as f32 / svg_image.height,
+        width as f32 / svg_image.width,
+    );
+    let scale = if scale_h < scale_w { scale_h } else { scale_w };
+    nanosvgrast::Rasterizer::new().rasterize(
+        &svg_image,
+        0.0,
+        0.0,
+        scale,
+        &mut pixels,
+        width,
+        height,
+        width * 4,
+    );
 
     image_io::flip_pixels_vert(&mut pixels, width, height);
 
@@ -1001,62 +1008,6 @@ pub(crate) fn rasterize_svg(file_data: &[u8], source_height: f32) -> Option<SvgR
         source_width,
         source_height,
     })
-}
-
-/// nanosvg's `nsvg__unpremultiplyAlpha`: straight alpha, then transparent
-/// pixels take the average color of their opaque neighbours ("defringe") so
-/// linear filtering doesn't darken the edges.
-///
-/// nanosvg quirk kept: the left and top neighbours are only looked at from
-/// `x > 1` / `y > 1` (`x-1 > 0`).
-// Same integer math as nanosvg, written the same way.
-#[allow(clippy::manual_checked_ops)]
-fn unpremultiply_alpha(image: &mut [u8], w: usize, h: usize) {
-    let stride = w * 4;
-
-    // Unpremultiply
-    for px in image.as_chunks_mut::<4>().0 {
-        let a = u32::from(px[3]);
-        if a != 0 {
-            px[0] = (u32::from(px[0]) * 255 / a) as u8;
-            px[1] = (u32::from(px[1]) * 255 / a) as u8;
-            px[2] = (u32::from(px[2]) * 255 / a) as u8;
-        }
-    }
-
-    // Defringe
-    for y in 0..h {
-        for x in 0..w {
-            let i = y * stride + x * 4;
-            if image[i + 3] != 0 {
-                continue;
-            }
-            let (mut r, mut g, mut b, mut n) = (0u32, 0u32, 0u32, 0u32);
-            let mut add = |j: usize| {
-                r += u32::from(image[j]);
-                g += u32::from(image[j + 1]);
-                b += u32::from(image[j + 2]);
-                n += 1;
-            };
-            if x > 1 && image[i - 1] != 0 {
-                add(i - 4);
-            }
-            if x + 1 < w && image[i + 7] != 0 {
-                add(i + 4);
-            }
-            if y > 1 && image[i - stride + 3] != 0 {
-                add(i - stride);
-            }
-            if y + 1 < h && image[i + stride + 3] != 0 {
-                add(i + stride);
-            }
-            if n > 0 {
-                image[i] = (r / n) as u8;
-                image[i + 1] = (g / n) as u8;
-                image[i + 2] = (b / n) as u8;
-            }
-        }
-    }
 }
 
 #[cfg(test)]
