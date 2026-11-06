@@ -220,9 +220,12 @@ impl VideoGameListView {
                 self.thumbnail
                     .borrow_mut()
                     .set_image_async(&file.get_thumbnail_path(), false);
-                self.marquee
-                    .borrow_mut()
-                    .set_image_async(&file.get_marquee_path(), false);
+                // Batocera: no marquee of ES's (see `apply_theme`)
+                if !self.basic.simple.theme.is_batocera() {
+                    self.marquee
+                        .borrow_mut()
+                        .set_image_async(&file.get_marquee_path(), false);
+                }
                 self.image
                     .borrow_mut()
                     .set_image_async(&file.get_image_path(), false);
@@ -283,6 +286,16 @@ impl VideoGameListView {
         // Batocera (V12): the new elements of a Batocera theme
         self.batocera
             .on_theme_changed(theme, name, &mut self.basic.simple.base);
+
+        // Batocera: `md_marquee` is one of the info panel's media images
+        // (`BatoceraDetails`, the wheel as its fallback); its views have no
+        // marquee of ES's, which would draw it a second time
+        if theme.is_batocera() {
+            let mut marquee = self.marquee.borrow_mut();
+            marquee.set_visible(false);
+            // the image of a RetroPie theme shown before
+            marquee.set_image("", false);
+        }
 
         self.basic.simple.base.sort_children();
     }

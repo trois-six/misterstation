@@ -230,9 +230,12 @@ impl GridGameListView {
                 self.video
                     .borrow_mut()
                     .set_image_async(&file.get_thumbnail_path());
-                self.marquee
-                    .borrow_mut()
-                    .set_image_async(&file.get_marquee_path(), false);
+                // Batocera: no marquee of ES's (see `apply_theme`)
+                if !self.simple.theme.is_batocera() {
+                    self.marquee
+                        .borrow_mut()
+                        .set_image_async(&file.get_marquee_path(), false);
+                }
                 self.image
                     .borrow_mut()
                     .set_image_async(&file.get_image_path(), false);
@@ -390,9 +393,13 @@ impl IGameListView for GridGameListView {
                     e.r#type == r#type && (r#type == "video" || e.properties().next().is_some())
                 })
             };
-            if !themed("md_marquee", "image") {
-                self.marquee.borrow_mut().set_visible(false);
-            }
+            // `md_marquee` is one of the info panel's media images
+            // (`BatoceraDetails`, the wheel as its fallback): no marquee of
+            // ES's, which would draw it a second time (its image released)
+            let mut marquee = self.marquee.borrow_mut();
+            marquee.set_visible(false);
+            marquee.set_image("", false);
+            drop(marquee);
             if !themed("md_image", "image") {
                 self.image.borrow_mut().set_visible(false);
             }
@@ -684,5 +691,34 @@ mod tests {
         assert_eq!(visible("nes"), (true, [false, false, false]));
         assert_eq!(visible("snes"), (true, [true, true, false]));
         assert_eq!(visible("gb"), (false, [true, true, true]));
+    }
+
+    #[test]
+    fn a_batocera_md_marquee_is_drawn_once() {
+        let env = setup();
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"grid\">\
+             <image name=\"md_marquee\"><pos>0.5 0.1</pos><maxSize>0.2 0.1</maxSize></image>\
+             </view></theme>",
+        );
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>A</name>\
+             <marquee>./a.png</marquee></game></gameList>",
+        );
+        env.write("nes/a.png", "");
+        let s = add_system(&env, "nes", &["a.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = GridGameListView::new(s.get_root_folder());
+        v.set_theme(&s.get_theme());
+        v.on_show();
+        v.update_info_panel();
+        // Batocera's info panel image (the wheel as fallback), not ES's
+        assert!(!v.marquee.borrow().is_visible());
+        assert!(v.marquee.borrow().get_texture().is_none());
+        let images = v.batocera.components();
+        assert_eq!(images.len(), 1);
+        assert!(images[0].borrow().is_visible());
     }
 }
