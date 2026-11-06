@@ -834,25 +834,36 @@ impl FileData {
     /// `getFilesRecursive(typeMask, displayedOnly = false)`.
     ///
     /// ES quirk: `PLACEHOLDER` (3) matches both `GAME` and `FOLDER` masks.
+    ///
+    /// Batocera: with `displayed_only`, the files the game lists do not
+    /// show are left out too ([`DisplayedFilesContext`]): hidden games
+    /// (F13) and, for games, the system's hidden extensions (D24). ES
+    /// counted hidden games ("N GAMES AVAILABLE", the "all games"
+    /// collection) that its lists, following Batocera, no longer show.
     pub fn get_files_recursive(&self, type_mask: u32, displayed_only: bool) -> Vec<FileDataRef> {
         let mut out = Vec::new();
         let system = self.get_system();
         let idx = system.get_index().borrow();
-        self.collect_files_recursive(type_mask, displayed_only, &idx, &mut out);
+        let ctx = displayed_only.then(|| DisplayedFilesContext::of(&system, type_mask));
+        self.collect_files_recursive(type_mask, ctx.as_ref(), &idx, &mut out);
         out
     }
 
     fn collect_files_recursive(
         &self,
         type_mask: u32,
-        displayed_only: bool,
+        displayed_only: Option<&DisplayedFilesContext>,
         idx: &crate::app::file_filter_index::FileFilterIndex,
         out: &mut Vec<FileDataRef>,
     ) {
         for it in self.get_children().iter() {
             if it.get_type().mask() & type_mask != 0
-                && (!displayed_only || !idx.is_filtered() || idx.show_file(it))
+                && (displayed_only.is_none() || !idx.is_filtered() || idx.show_file(it))
             {
+                // Batocera: a file left out is not entered either
+                if displayed_only.is_some_and(|ctx| !ctx.shows(it)) {
+                    continue;
+                }
                 out.push(it.clone());
             }
 
@@ -2205,6 +2216,59 @@ impl DisplayOptions {
             && self.show_hidden
             && !self.favorites_first
             && !self.folders_first
+    }
+}
+
+/// Batocera's `GetFileContext`: what `getFilesRecursive(typeMask,
+/// displayedOnly = true)` leaves out besides the filter index. Built once
+/// per call (two settings lookups, a third when the system has hidden
+/// extensions).
+struct DisplayedFilesContext {
+    /// `ShowHiddenFiles`, off in kiosk mode, overridden by
+    /// `<system>.ShowHiddenFiles` `1` / `0`.
+    show_hidden: bool,
+    /// `<system>.HiddenExt` (lower-cased, without the dot), for game
+    /// systems only and only when the mask is exactly `GAME`.
+    hidden_extensions: Vec<String>,
+}
+
+impl DisplayedFilesContext {
+    fn of(system: &SystemData, type_mask: u32) -> Self {
+        let mut show_hidden =
+            settings::get_bool("ShowHiddenFiles") && !ui_mode_controller::is_ui_mode_kiosk();
+        match system_conf::system_override(system.get_name(), "ShowHiddenFiles").as_deref() {
+            Some("1") => show_hidden = true,
+            Some("0") => show_hidden = false,
+            _ => {}
+        }
+
+        let hidden_extensions = if type_mask == FileType::Game.mask() {
+            system.get_hidden_extensions()
+        } else {
+            Vec::new()
+        };
+
+        Self {
+            show_hidden,
+            hidden_extensions,
+        }
+    }
+
+    /// Whether `file`, matching the mask, is kept.
+    fn shows(&self, file: &FileData) -> bool {
+        if !self.show_hidden && file.is_hidden() {
+            return false;
+        }
+
+        if !self.hidden_extensions.is_empty() {
+            let ext = path_extension(&file.path);
+            let ext = ext.strip_prefix('.').unwrap_or(&ext).to_lowercase();
+            if self.hidden_extensions.contains(&ext) {
+                return false;
+            }
+        }
+
+        true
     }
 }
 

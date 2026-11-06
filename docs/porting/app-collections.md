@@ -4,7 +4,7 @@ title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:04:45Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -288,6 +288,16 @@ reloads the views. Also added: `is_custom_collection(name)` and
 * Hidden systems (D28): with `HiddenSystemsShowGames` off, the games of
   the systems listed in `HiddenSystems` (`;`-separated) are not in the
   automatic collections (the random collection excepted).
+* `populateAutoCollection`'s other rules[^batocera-csm]: the image
+  viewer's files (`imageviewer` platform) and the extensions hidden from a
+  system's lists (`<system>.HiddenExt`, D24) are not in the automatic
+  collections, and a system that is also a group (its root holds its
+  child systems' folders) gives only its own games, so a child system's
+  games are not listed twice. Hidden games (F13) are in the collections,
+  as in Batocera, but neither shown nor counted unless `ShowHiddenFiles`
+  ([displayed list](/porting/batocera-launch.md)). Cost: one settings
+  lookup per system when a collection is populated, one extension compare
+  per game when the system has hidden extensions.
 * `mSystemsFromTheme`: during `updateSystemsList` the theme folders are
   scanned once (on first need) instead of once per enabled custom
   collection.

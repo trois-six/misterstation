@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:04:45Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -247,6 +247,22 @@ With `LocalArt` (ES's setting, default off):
 * F13 hidden games: left out unless `ShowHiddenFiles` (or
   `<system>.ShowHiddenFiles`); always in kiosk mode unless
   `ForceDisableFilters`.
+* The counts follow the list: `get_files_recursive(mask, true)` (the
+  "displayed" games: the system view's game count, the game count
+  statistics, the screensaver's random game...) leaves out, like
+  Batocera's `getFilesRecursive` with its `GetFileContext`[^batocera-filedata],
+  the hidden games unless `ShowHiddenFiles` (off in kiosk mode,
+  `<system>.ShowHiddenFiles` `1` / `0` winning) and, when the mask is
+  exactly `GAME`, the system's hidden extensions (`<system>.HiddenExt`,
+  D24); a file left out is not entered. ES counted hidden games its lists
+  no longer show: on a Batocera 43 cabinet the "all games" collection
+  showed 17033 games where Batocera shows 16998, the 35 differing games
+  being `<hidden>true</hidden>` entries (17 MAME, 2 each of GBA and GBC,
+  3 each of Mega Drive and SNES, 2 X68000, and one each of Atari 2600,
+  Atari 5200, FBNeo, Master System, Neo Geo and NES). Batocera's kid-game
+  check there is left to ES's filter index, which already applies it in
+  kid mode. Cost: two settings lookups per call (a third when the system
+  has hidden extensions), one metadata lookup per file.
 * V6 `FolderViewMode` (or `<system>.FolderViewMode`, Batocera default
   `never`; always `always` for the custom collections bundle): `never`
   lists the games of every sub-folder, sorted with the system's sort;

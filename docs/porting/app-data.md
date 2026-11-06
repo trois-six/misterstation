@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:41:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:04:45Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -747,7 +747,11 @@ wrote: ES sees the same metadata. Dot-files listed in its gamelists are
 hidden here and not in ES (documented deviation "app-data: Batocera: a
 dot-file listed in a gamelist is loaded hidden"): trees, sorts and
 written gamelists that differ are compared again without the `hidden`
-flag of dot-files.
+flag of dot-files. Without `ShowHiddenFiles`, the displayed game count
+and `getFilesRecursive(mask, true)` leave out the hidden games as
+Batocera does (documented deviation "batocera-launch: the displayed games
+leave out hidden games unless ShowHiddenFiles"): they are compared with
+ES's without the games hidden here.
 
 [^es-filedata]: FileData.cpp
 [^es-filedata-h]: FileData.h

@@ -1904,6 +1904,49 @@ fn hidden_systems_games_stay_out_of_the_collections_on_request() {
 }
 
 #[test]
+fn all_games_leaves_out_hidden_extensions_and_counts_shown_games() {
+    let env = setup();
+    let nes = env.system_with("nes", "Nintendo", &["A.nes", "B.nes", "C.ZIP"], Vec::new());
+    env.system_with(
+        "imageviewer",
+        "Screenshots",
+        &["shot.nes"],
+        vec![PlatformId::Imageviewer],
+    );
+    set_md(&game(&nes, "B.nes"), "hidden", "true");
+    settings::set_string("nes.HiddenExt", "zip");
+    settings::set_string("CollectionSystemsAuto", "all");
+    load_collection_systems(false);
+    let all = auto("all").system;
+
+    // Batocera: neither the hidden extensions nor the image viewer's files
+    // enter the collection; the hidden game does, but is not counted
+    assert_eq!(names(&all), ["A", "B"]);
+    assert_eq!(all.get_displayed_game_count(), 1);
+    assert_eq!(nes.get_displayed_game_count(), 1);
+    assert_eq!(nes.get_game_count_info().visible_games, 1);
+
+    // shown with ShowHiddenFiles, or per system
+    settings::set_bool("ShowHiddenFiles", true);
+    assert_eq!(all.get_displayed_game_count(), 2);
+    assert_eq!(nes.get_displayed_game_count(), 2);
+    settings::set_string("nes.ShowHiddenFiles", "0");
+    assert_eq!(nes.get_displayed_game_count(), 1);
+    assert_eq!(all.get_displayed_game_count(), 2);
+    settings::set_bool("ShowHiddenFiles", false);
+    settings::set_string("nes.ShowHiddenFiles", "1");
+    assert_eq!(nes.get_displayed_game_count(), 2);
+    assert_eq!(all.get_displayed_game_count(), 1);
+    settings::set_string("nes.ShowHiddenFiles", "");
+
+    // without hidden extensions, every file is a game
+    settings::set_string("nes.HiddenExt", "");
+    assert_eq!(nes.get_displayed_game_count(), 2);
+    recreate_collection(&all);
+    assert_eq!(names(&all), ["A", "B", "C"]);
+}
+
+#[test]
 fn dynamic_collections_from_filters() {
     let env = setup();
     env.system("nes", &["Mario.nes", "Zelda.nes"]);

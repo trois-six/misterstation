@@ -22,6 +22,11 @@
 //! sorts and written gamelists are compared again without the `hidden`
 //! flag of dot-files when they differ.
 //!
+//! Batocera's displayed games: without `ShowHiddenFiles`, the displayed
+//! game count and `getFilesRecursive(mask, true)` leave out the hidden
+//! games (documented deviation, `docs/porting/batocera-launch.md`): they
+//! are compared with ES's without the games hidden here.
+//!
 //! Settings and the home path are process-wide in both programs, so this
 //! file holds a single test running every scenario in turn. Each side gets
 //! its own identical copy of the trees (`<tmp>/es`, `<tmp>/rs`, written
@@ -279,6 +284,8 @@ const BATOCERA_DOT_FOLDERS: &str =
     "batocera-systems: dot folders are never scanned, even with ShowHiddenFiles";
 const BATOCERA_GAMELIST_LOCATION: &str =
     "batocera-systems: a new gamelist is written next to the ROMs, not in the home folder";
+const BATOCERA_DISPLAYED_HIDDEN: &str =
+    "batocera-launch: the displayed games leave out hidden games unless ShowHiddenFiles";
 
 /// Whether a folder of the tree under `dir` starts with a dot.
 fn has_dot_folder(dir: &Path) -> bool {
@@ -616,13 +623,37 @@ fn gamelists() {
             mister: None,
         });
         let system = SystemData::new(&name, "Full Name", env, "nes", false);
-        diff.eq(
+        // Batocera leaves the hidden games out of the displayed games
+        // unless ShowHiddenFiles (documented deviation): ES's list without
+        // the games hidden here
+        let hidden_here = |es_path: &str| {
+            !show_hidden
+                && find_file(
+                    system.get_root_folder(),
+                    &es_norm(es_path).replace("$ROOT", &format!("{base}/rs")),
+                )
+                .is_some_and(|f| f.is_hidden())
+        };
+        let ours = vec![
+            system.get_game_count().to_string(),
+            system.get_displayed_game_count().to_string(),
+        ];
+        let es_hidden = es
+            .ok("system.files", &[&name, "1", &fmt_b(true)])
+            .iter()
+            .filter(|p| hidden_here(p))
+            .count();
+        let deviation = es_hidden > 0
+            && theirs.len() == 2
+            && theirs[0] == ours[0]
+            && theirs[1].parse::<usize>().ok()
+                == Some(system.get_displayed_game_count() as usize + es_hidden);
+        diff.eq_or_deviation(
             what("game counts"),
             theirs,
-            vec![
-                system.get_game_count().to_string(),
-                system.get_displayed_game_count().to_string(),
-            ],
+            ours,
+            deviation,
+            BATOCERA_DISPLAYED_HIDDEN,
         );
 
         let es_dump = es_norm(&es.ok1("system.dump", &[&name]));
@@ -667,24 +698,42 @@ fn gamelists() {
         }
 
         for (mask, displayed) in [(1u32, false), (2, false), (3, false), (1, true), (3, true)] {
-            let theirs: Vec<String> = es
-                .ok(
-                    "system.files",
-                    &[&name, &mask.to_string(), &fmt_b(displayed)],
-                )
-                .iter()
-                .map(|s| es_norm(s))
-                .collect();
+            let theirs_raw = es.ok(
+                "system.files",
+                &[&name, &mask.to_string(), &fmt_b(displayed)],
+            );
+            let theirs: Vec<String> = theirs_raw.iter().map(|s| es_norm(s)).collect();
             let ours: Vec<String> = system
                 .get_root_folder()
                 .get_files_recursive(mask, displayed)
                 .iter()
                 .map(|f| rs_norm(f.get_path()))
                 .collect();
-            diff.eq(
+            // ES's list without the files hidden here and, when folders are
+            // listed, the contents of the hidden folders (not entered)
+            let deviation = displayed && {
+                let hidden: Vec<String> = theirs_raw
+                    .iter()
+                    .filter(|p| hidden_here(p))
+                    .map(|s| es_norm(s) + "/")
+                    .collect();
+                let shown: Vec<String> = theirs_raw
+                    .iter()
+                    .map(|s| es_norm(s))
+                    .filter(|p| {
+                        !hidden
+                            .iter()
+                            .any(|h| *h == format!("{p}/") || p.starts_with(h.as_str()))
+                    })
+                    .collect();
+                shown == ours
+            };
+            diff.eq_or_deviation(
                 what(&format!("getFilesRecursive({mask}, {displayed})")),
                 theirs,
                 ours,
+                deviation,
+                BATOCERA_DISPLAYED_HIDDEN,
             );
         }
 

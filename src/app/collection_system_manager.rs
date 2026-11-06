@@ -2512,11 +2512,29 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
                     DEFAULT_RANDOM_SYSTEM_GAMES,
                 );
             } else {
+                // Batocera: the image viewer's pictures are not games
+                if sys.is_image_viewer() {
+                    continue;
+                }
+                // Batocera: the extensions hidden from the system's lists
+                // (`<system>.HiddenExt`, D24)
+                let hidden_extensions = sys.get_hidden_extensions();
+
                 let files = sys
                     .get_root_folder()
                     .get_files_recursive(FileType::Game.mask(), false);
 
                 for game in &files {
+                    // Batocera: a group system's own games only; its child
+                    // systems' games come with their systems
+                    if sys.is_group_system() && !Rc::ptr_eq(&game.get_system(), &sys) {
+                        continue;
+                    }
+                    if !hidden_extensions.is_empty()
+                        && is_hidden_extension(game, &hidden_extensions)
+                    {
+                        continue;
+                    }
                     let mut include = include_file_in_auto_collections(game);
                     match sys_decl.r#type {
                         CollectionSystemType::AutoLastPlayed => {
@@ -3094,6 +3112,14 @@ fn include_file_in_auto_collections(file: &FileData) -> bool {
     // if/when there are more in the future, maybe this can be a more complex method, with a proper list
     // but for now a simple string comparison is more performant
     file.get_name() != "kodi" && file.get_system().is_game_system()
+}
+
+/// Whether the extension of `game` (lower-cased, without the dot) is one of
+/// `hidden_extensions` (`<system>.HiddenExt`).
+fn is_hidden_extension(game: &FileData, hidden_extensions: &[String]) -> bool {
+    let ext = file_system_util::get_extension(game.get_path()).to_lowercase();
+    let ext = ext.strip_prefix('.').unwrap_or(&ext);
+    hidden_extensions.iter().any(|h| h == ext)
 }
 
 /// `FileData::parsePlayersRange()` (Batocera): `players` as `(min, max)`:

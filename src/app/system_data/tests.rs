@@ -808,7 +808,12 @@ fn filter_index_and_ui_modes() {
         );
         idx.debug_print_indexes();
     }
+    // Batocera: the hidden game (sub/d.nes) is displayed, and counted,
+    // only with ShowHiddenFiles
+    assert_eq!(sys.get_displayed_game_count(), 3);
+    settings::set_bool("ShowHiddenFiles", true);
     assert_eq!(sys.get_displayed_game_count(), 4);
+    settings::set_bool("ShowHiddenFiles", false);
 
     let root = sys.get_root_folder();
     let sub = root.get_children_by_filename()["sub"].clone();
@@ -1725,6 +1730,26 @@ fn group_systems() {
 }
 
 #[test]
+fn all_games_lists_the_games_of_a_group_system_once() {
+    // a system that is also its group: its root holds its child systems'
+    // folders, whose games come with their own systems (Batocera)
+    let env = setup();
+    settings::set_string("CollectionSystemsAuto", "all");
+    settings::set_string("CollectionSystemsCustom", "");
+    collection_system_manager::ensure_init_for_tests();
+    grouped_config(&env, &[("g", "g"), ("a", "g"), ("b", "g")]);
+    assert!(SystemData::load_config(false));
+    let g = find_system("g");
+    assert!(g.is_group_system() && g.is_game_system());
+    assert_eq!(g.get_game_count(), 3);
+    let all = collection_system_manager::get_all_games_collection().unwrap();
+    let mut games = names(&all.get_root_folder().get_children());
+    games.sort();
+    assert_eq!(games, ["a.nes", "b.nes", "g.nes"]);
+    SystemData::delete_systems();
+}
+
+#[test]
 fn a_group_deleted_before_its_systems_gives_their_folders_back() {
     // the group deleted first, with its systems' folders still in its own
     let env = setup();
@@ -1763,6 +1788,19 @@ fn statistics_and_bindings() {
     };
     n.group = "nintendo".to_owned();
     let sys = SystemData::load_system(&n).unwrap();
+    // Batocera: the statistics are those of the displayed games, the
+    // hidden game left out
+    let info = sys.get_game_count_info();
+    assert_eq!(info.total_games, 2);
+    assert_eq!(info.visible_games, 2);
+    assert_eq!(info.hidden_count, 0);
+    assert_eq!(info.play_count, 5);
+    assert_eq!(info.games_played, 1);
+    assert_eq!(info.play_time, 0);
+    assert_eq!(info.most_played, "A");
+    // with ShowHiddenFiles, every game
+    settings::set_bool("ShowHiddenFiles", true);
+    sys.update_displayed_game_count();
     let info = sys.get_game_count_info();
     assert_eq!(info.total_games, 3);
     assert_eq!(info.visible_games, 3);
