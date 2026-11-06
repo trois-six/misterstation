@@ -258,9 +258,43 @@ fn the_bundled_catalogs_load_through_the_language_setting() {
     assert!(!is_rtl());
 }
 
-/// The `{}` placeholders of a template.
-fn placeholders(s: &str) -> usize {
-    s.replace("{{", "").replace("}}", "").matches('{').count()
+/// The arguments a template uses, as [`fmt`] numbers them: each `{}` the
+/// next one, `{N}` the N-th; `{{` and `}}` are braces.
+fn arguments(template: &str) -> Vec<usize> {
+    let mut used = Vec::new();
+    let mut next = 0;
+    let mut rest = template;
+    while let Some(i) = rest.find(['{', '}']) {
+        let tail = &rest[i..];
+        if tail.starts_with("{{") || tail.starts_with("}}") {
+            rest = &tail[2..];
+            continue;
+        }
+        if let Some(end) = tail.strip_prefix('{').and_then(|t| t.find('}')) {
+            let inner = &tail[1..=end];
+            if inner.is_empty() {
+                used.push(next);
+                next += 1;
+            } else if let Ok(n) = inner.parse() {
+                used.push(n);
+            }
+            rest = &tail[end + 2..];
+            continue;
+        }
+        rest = &tail[1..];
+    }
+    used.sort_unstable();
+    used
+}
+
+#[test]
+fn arguments_follow_fmt_numbering() {
+    assert_eq!(arguments("no value"), Vec::<usize>::new());
+    assert_eq!(arguments("GAME {} OF {} - {}"), [0, 1, 2]);
+    assert_eq!(arguments("{1} / {0}"), [0, 1]);
+    assert_eq!(arguments("{{literal}} {}"), [0]);
+    // fmt fills the same values
+    assert_eq!(fmt("{1} / {0}", &[&"a", &"b"]), "b / a");
 }
 
 #[test]
@@ -277,20 +311,17 @@ fn every_bundled_catalog_is_complete_and_consistent() {
         let c = Catalog::parse("xx", &text);
         assert!(c.len() > 50, "{}: {} messages", path.display(), c.len());
         assert!(c.rule.is_some(), "{}: no plural rule", path.display());
+        // every value of a template is in its translation
         for (id, s) in &c.singular {
-            if id.contains("{}") {
-                assert_eq!(
-                    placeholders(id),
-                    placeholders(s),
-                    "{}: {id:?}",
-                    path.display()
-                );
+            if !arguments(id).is_empty() && !c.plural.contains_key(id) {
+                assert_eq!(arguments(id), arguments(s), "{}: {id:?}", path.display());
             }
         }
+        // a plural form may leave the number out ("one game")
         for (id, &(start, count)) in &c.plural {
             for form in &c.forms[start as usize..(start + count) as usize] {
                 assert!(
-                    placeholders(form) <= placeholders(id),
+                    arguments(form).iter().all(|a| arguments(id).contains(a)),
                     "{}: {id:?}",
                     path.display()
                 );
@@ -298,4 +329,53 @@ fn every_bundled_catalog_is_complete_and_consistent() {
         }
     }
     assert_eq!(languages, 35);
+}
+
+/// `scripts/locale-extra/<language>.po` (the translations Batocera lacks,
+/// hand-maintained): every entry keeps the values of its message, has the
+/// language's plural forms, and is in the bundled catalog (the generator
+/// ran since it changed).
+#[test]
+fn extra_translations_are_consistent_and_merged() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut languages = Vec::new();
+    for entry in std::fs::read_dir(root.join("scripts/locale-extra")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) != Some("po") {
+            continue;
+        }
+        let lang = path.file_stem().unwrap().to_str().unwrap().to_owned();
+        let extra = Catalog::parse(&lang, &std::fs::read_to_string(&path).unwrap());
+        let bundled_path = root.join("resources/locale").join(&lang).join(CATALOG_FILE);
+        let bundled = Catalog::parse(&lang, &std::fs::read_to_string(&bundled_path).unwrap());
+        assert!(extra.rule.is_some(), "{lang}: no Plural-Forms");
+        assert!(extra.len() > 100, "{lang}: {} messages", extra.len());
+        for (id, s) in &extra.singular {
+            if extra.plural.contains_key(id) {
+                continue;
+            }
+            assert_eq!(arguments(id), arguments(s), "{lang}: {id:?} -> {s:?}");
+            assert!(
+                bundled.get(id).is_some(),
+                "{lang}: {id:?} is not in the catalog: run scripts/gen-locale.py"
+            );
+        }
+        for (id, &(start, count)) in &extra.plural {
+            let Some(&(_, bundled_count)) = bundled.plural.get(id) else {
+                panic!("{lang}: {id:?} is not in the catalog: run scripts/gen-locale.py");
+            };
+            assert_eq!(count, bundled_count, "{lang}: {id:?} plural forms");
+            for form in &extra.forms[start as usize..(start + count) as usize] {
+                assert_eq!(arguments(id), arguments(form), "{lang}: {id:?} -> {form:?}");
+            }
+        }
+        languages.push(lang);
+    }
+    languages.sort();
+    assert_eq!(
+        languages,
+        [
+            "de", "es", "fr", "it", "ja_JP", "ko", "pt_BR", "pt_PT", "ru_RU", "zh_CN"
+        ]
+    );
 }
