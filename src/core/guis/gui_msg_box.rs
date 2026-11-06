@@ -24,7 +24,7 @@ use crate::core::components::button_component::{ButtonComponent, PressedFunc};
 use crate::core::components::component_grid::ComponentGrid;
 use crate::core::components::component_grid::grid_flags::{BORDER_TOP, UpdateType};
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_component::make_button_grid;
+use crate::core::components::menu_component::{MenuFrameShader, make_button_grid};
 use crate::core::components::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -32,8 +32,9 @@ use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBa
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
 use crate::core::locale::tr;
-use crate::core::math::{Vec2, Vec2i, Vec3};
+use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
+use crate::core::renderer::effects::MenuShaderLayer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font, font_size_large};
 use crate::core::resources::resource_manager;
 use crate::core::theme_data;
@@ -104,6 +105,8 @@ pub struct GuiMsgBox {
     buttons: Vec<Rc<RefCell<ButtonComponent>>>,
     button_grid: Rc<RefCell<ComponentGrid>>,
     accelerator_func: Option<PressedFunc>,
+    /// Batocera: the menu theme's `menuShader` under the frame.
+    menu_shader: MenuFrameShader,
 }
 
 impl GuiMsgBox {
@@ -153,12 +156,9 @@ impl GuiMsgBox {
         let base = GuiComponentBase::new();
         let id = base.id();
         let theme = menu_theme::menu_theme();
-        let frame = theme_data::menu::get_menu_theme().background.clone();
         let background = {
-            let mut bg = NinePatchComponent::new(&frame.path);
-            bg.set_edge_color(frame.color);
-            bg.set_center_color(frame.center_color);
-            bg.set_corner_size_v(frame.corner_size);
+            let mut bg = NinePatchComponent::new(&theme.frame.path);
+            theme.apply_frame(&mut bg);
             gui_component::make(bg)
         };
 
@@ -300,6 +300,7 @@ impl GuiMsgBox {
             buttons,
             button_grid,
             accelerator_func,
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
         let (sw, sh) = (
             renderer::get_screen_width() as f32,
@@ -437,6 +438,27 @@ impl GuiComponent for GuiMsgBox {
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         self.grid.borrow_mut().get_help_prompts()
+    }
+
+    /// `GuiComponent::render`, with Batocera's `menuShader` under the frame
+    /// (nothing more without one).
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        let trans = *parent_trans * self.get_transform();
+        if self.menu_shader.is_active() {
+            self.menu_shader
+                .render(&mut self.background.borrow_mut(), &trans);
+        }
+        self.base.render_children(&trans);
+    }
+}
+
+impl GuiMsgBox {
+    /// The `menuShader` layer drawn under the frame (`None` without one).
+    pub fn menu_shader(&self) -> Option<&MenuShaderLayer> {
+        self.menu_shader.layer()
     }
 }
 

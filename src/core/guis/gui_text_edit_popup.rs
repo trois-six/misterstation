@@ -21,7 +21,8 @@ use std::rc::Rc;
 use crate::core::components::button_component::ButtonComponent;
 use crate::core::components::component_grid::ComponentGrid;
 use crate::core::components::component_grid::grid_flags::{BORDER_BOTTOM, BORDER_TOP, UpdateType};
-use crate::core::components::menu_component::make_button_grid;
+use crate::core::components::menu_component::{MenuFrameShader, make_button_grid};
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::components::text_edit_component::TextEditComponent;
@@ -32,7 +33,8 @@ use crate::core::locale::tr;
 use crate::core::math::Transform;
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font, font_size_large};
+use crate::core::renderer::effects::MenuShaderLayer;
+use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};
 use crate::core::settings;
 use crate::core::utils::string_util;
 use crate::core::window;
@@ -211,6 +213,8 @@ pub struct EsTextEditPopup {
     button_grid: Rc<RefCell<ComponentGrid>>,
 
     multi_line: bool,
+    /// Batocera: the menu theme's `menuShader` under the frame.
+    menu_shader: MenuFrameShader,
 }
 
 impl EsTextEditPopup {
@@ -234,7 +238,11 @@ impl EsTextEditPopup {
     ) -> Self {
         let mut base = GuiComponentBase::new();
         let id = base.id();
+        // Batocera: the menu theme's frame, title font and color (ES's by
+        // default)
+        let theme = menu_theme();
         let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
+        theme.apply_frame(&mut background.borrow_mut());
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 3)));
 
         base.add_child(background.clone());
@@ -242,8 +250,8 @@ impl EsTextEditPopup {
 
         let title = gui_component::make(TextComponent::with_text(
             &string_util::to_upper(title),
-            Font::get(font_size_large() as i32, Font::get_default_path()),
-            0x555555FF,
+            theme.title_font(),
+            theme.title_color,
             Alignment::Center,
         ));
 
@@ -306,6 +314,7 @@ impl EsTextEditPopup {
             text,
             button_grid,
             multi_line,
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
         popup.set_size(
             renderer::get_screen_width() as f32 * 0.5,
@@ -328,6 +337,11 @@ impl EsTextEditPopup {
     /// `mMultiLine`.
     pub fn is_multi_line(&self) -> bool {
         self.multi_line
+    }
+
+    /// The `menuShader` layer drawn under the frame (`None` without one).
+    pub fn menu_shader(&self) -> Option<&MenuShaderLayer> {
+        self.menu_shader.layer()
     }
 }
 
@@ -390,6 +404,20 @@ impl GuiComponent for EsTextEditPopup {
         let mut prompts = self.grid.borrow_mut().get_help_prompts();
         prompts.push(("b".to_owned(), "back".to_owned()));
         prompts
+    }
+
+    /// `GuiComponent::render`, with Batocera's `menuShader` under the frame
+    /// (nothing more without one).
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        let trans = *parent_trans * self.get_transform();
+        if self.menu_shader.is_active() {
+            self.menu_shader
+                .render(&mut self.background.borrow_mut(), &trans);
+        }
+        self.base.render_children(&trans);
     }
 }
 

@@ -31,6 +31,8 @@ use std::rc::Rc;
 use crate::core::backend::keycodes::SDLK_ESCAPE;
 use crate::core::components::component_grid::ComponentGrid;
 use crate::core::components::component_grid::grid_flags::{BORDER_TOP, UpdateType};
+use crate::core::components::menu_component::MenuFrameShader;
+use crate::core::components::menu_theme::{MenuTheme, menu_theme};
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::components::text_edit_component::TextEditComponent;
@@ -40,9 +42,7 @@ use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, button_back
 use crate::core::locale::{n_, tr};
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
-use crate::core::resources::font::{
-    Alignment, DEFAULT_LINE_SPACING, Font, TextCache, font_size_large, font_size_medium,
-};
+use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font, TextCache};
 use crate::core::system_conf;
 use crate::core::utils::string_util;
 use crate::core::window;
@@ -485,13 +485,17 @@ enum KeyKind {
 
 /// A key: Batocera's `ButtonComponent` as the keyboard configures it (no
 /// upper-casing, a padding, no background unless focused or toggled, a
-/// red background when toggled), with Batocera's default menu colors.
-/// ES's `ButtonComponent` keeps ES's look for ES's buttons.
+/// red background when toggled), with the menu theme's font, colors,
+/// button images and corner size (Batocera's default menu theme with a
+/// RetroPie theme). ES's `ButtonComponent` keeps ES's look for ES's
+/// buttons.
 struct KeyButton {
     base: GuiComponentBase,
     state: Rc<State>,
     kind: KeyKind,
 
+    /// The menu theme the key was built with.
+    theme: Rc<MenuTheme>,
     font: Rc<Font>,
     focused: bool,
     padding: f32,
@@ -501,34 +505,32 @@ struct KeyButton {
     text_cache: Option<TextCache>,
     text_cache_color: u32,
     r#box: NinePatchComponent,
-    /// The image path and color last given to `box`.
-    box_look: (&'static str, u32),
+    /// The image (filled or not) and color last given to `box`.
+    box_look: (bool, u32),
 }
 
-/// Batocera's default menu theme: `Text.color`, `Text.selectedColor`,
-/// `Text.selectorColor`, the toggled color and the unfocused key
-/// background.
-const KEY_TEXT_COLOR: u32 = 0x777777FF;
-const KEY_TEXT_COLOR_FOCUSED: u32 = 0xFFFFFFFF;
-const KEY_BOX_COLOR: u32 = 0x777777FF;
-const KEY_BOX_COLOR_FOCUSED: u32 = 0x878787FF;
+/// The toggled key's color and the unfocused key background (Batocera's
+/// constants).
 const KEY_BOX_COLOR_TOGGLED: u32 = 0xFF0000FF;
 const KEY_BACKGROUND_COLOR: u32 = 0x60606025;
 
 impl KeyButton {
-    fn new(state: Rc<State>, kind: KeyKind) -> Self {
+    fn new(state: Rc<State>, kind: KeyKind, theme: Rc<MenuTheme>) -> Self {
+        let mut r#box = NinePatchComponent::new(&theme.button.path);
+        r#box.set_corner_size_v(theme.button.corner_size);
         Self {
             base: GuiComponentBase::new(),
             state,
             kind,
-            font: Font::get(font_size_medium() as i32, Font::get_default_path()),
+            font: theme.text_font(),
+            theme,
             focused: false,
             padding: button_grid_horiz_padding() / 4.0,
             cache_label: String::new(),
             text_cache: None,
             text_cache_color: 0,
-            r#box: NinePatchComponent::new(":/button.png"),
-            box_look: (":/button.png", 0xFFFFFFFF),
+            r#box,
+            box_look: (false, 0xFFFFFFFF),
         }
     }
 
@@ -553,14 +555,19 @@ impl KeyButton {
     /// `updateImage`.
     fn update_image(&mut self) {
         let look = if self.is_toggled() {
-            (":/button_filled.png", KEY_BOX_COLOR_TOGGLED)
+            (true, KEY_BOX_COLOR_TOGGLED)
         } else if self.focused {
-            (":/button_filled.png", KEY_BOX_COLOR_FOCUSED)
+            (true, self.theme.text_selector_color)
         } else {
-            (":/button.png", KEY_BOX_COLOR)
+            (false, self.theme.text_color)
         };
         if look != self.box_look {
-            self.r#box.set_image_path(look.0);
+            let button = &self.theme.button;
+            self.r#box.set_image_path(if look.0 {
+                &button.filled_path
+            } else {
+                &button.path
+            });
             self.r#box.set_center_color(look.1);
             self.r#box.set_edge_color(look.1);
             self.box_look = look;
@@ -569,9 +576,9 @@ impl KeyButton {
 
     fn text_color(&self) -> u32 {
         if self.focused {
-            KEY_TEXT_COLOR_FOCUSED
+            self.theme.text_selected_color
         } else {
-            KEY_TEXT_COLOR
+            self.theme.text_color
         }
     }
 
@@ -596,10 +603,12 @@ impl GuiComponent for KeyButton {
     fn on_size_changed(&mut self) {
         let size = self.base.size();
         let p = self.padding;
+        // Batocera: the padding follows the corner size
+        let padding = self.r#box.get_corner_size() * -2.0;
         self.r#box.fit_to(
             Vec2::new(size.x - 2.0 * p, size.y - 2.0 * p),
             Vec3::new(p, p, 0.0),
-            Vec2::new(-32.0, -32.0),
+            padding,
         );
     }
 
@@ -696,6 +705,8 @@ pub struct GuiTextEditPopupKeyboard {
     keys: Vec<KeyCell>,
 
     state: Rc<State>,
+    /// Batocera: the menu theme's `menuShader` under the frame.
+    menu_shader: MenuFrameShader,
 }
 
 impl GuiTextEditPopupKeyboard {
@@ -722,7 +733,10 @@ impl GuiTextEditPopupKeyboard {
     ) -> Self {
         let mut base = GuiComponentBase::new();
         let id = base.id();
+        // Batocera: the menu theme's frame, title font and color
+        let theme = menu_theme();
         let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
+        theme.apply_frame(&mut background.borrow_mut());
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 6)));
 
         base.add_child(background.clone());
@@ -730,8 +744,8 @@ impl GuiTextEditPopupKeyboard {
 
         let title = gui_component::make(TextComponent::with_text(
             &string_util::to_upper(title),
-            Font::get(font_size_large() as i32, Font::get_default_path()),
-            0x555555FF,
+            theme.title_font(),
+            theme.title_color,
             Alignment::Center,
         ));
 
@@ -811,7 +825,8 @@ impl GuiTextEditPopupKeyboard {
                     }
                     _ => KeyKind::Key(labels),
                 };
-                let button: ComponentRef = gui_component::make(KeyButton::new(state.clone(), kind));
+                let button: ComponentRef =
+                    gui_component::make(KeyButton::new(state.clone(), kind, theme.clone()));
 
                 // the "-colspan-" cells on its right, the "-rowspan-" cells
                 // below it
@@ -870,6 +885,7 @@ impl GuiTextEditPopupKeyboard {
             keyboard_grid,
             keys,
             state,
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
 
         // If multiline, set all dimensions back to default, else draw size
@@ -1013,6 +1029,20 @@ impl GuiComponent for GuiTextEditPopupKeyboard {
     }
     fn base_mut(&mut self) -> &mut GuiComponentBase {
         &mut self.base
+    }
+
+    /// `GuiComponent::render`, with Batocera's `menuShader` under the frame
+    /// (nothing more without one).
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        let trans = *parent_trans * self.get_transform();
+        if self.menu_shader.is_active() {
+            self.menu_shader
+                .render(&mut self.background.borrow_mut(), &trans);
+        }
+        self.base.render_children(&trans);
     }
 
     fn on_size_changed(&mut self) {

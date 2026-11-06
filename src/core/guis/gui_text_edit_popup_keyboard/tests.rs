@@ -574,13 +574,17 @@ fn rendering_highlights_the_focused_and_toggled_keys() {
         let key = &p.keys[p.key_at(cell).unwrap()];
         let any = key.button.borrow();
         let b = any.as_any().downcast_ref::<KeyButton>().unwrap();
-        (b.box_look, b.cache_label.clone())
+        (
+            (b.r#box.get_image_path().to_owned(), b.box_look.1),
+            b.cache_label.clone(),
+        )
     };
     window::render();
     rec.frame();
+    // Batocera's default menu theme: the text color, the selector color
     assert_eq!(
         look(Vec2i::new(0, 0)),
-        ((":/button.png", KEY_BOX_COLOR), "1".to_owned())
+        ((":/button.png".to_owned(), 0x777777FF), "1".to_owned())
     );
 
     press(&cfg, SDLK_DOWN);
@@ -590,13 +594,13 @@ fn rendering_highlights_the_focused_and_toggled_keys() {
     assert_eq!(
         look(Vec2i::new(0, 0)),
         (
-            (":/button_filled.png", KEY_BOX_COLOR_FOCUSED),
+            (":/button_filled.png".to_owned(), 0x878787FF),
             "!".to_owned()
         )
     );
     assert_eq!(
         look(Vec2i::new(0, 4)).0,
-        (":/button_filled.png", KEY_BOX_COLOR_TOGGLED)
+        (":/button_filled.png".to_owned(), KEY_BOX_COLOR_TOGGLED)
     );
     clear_stack();
     test_util::screen();
