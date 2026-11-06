@@ -40,11 +40,13 @@ use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentB
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig, InputType};
 use crate::core::locale;
-use crate::core::math::{self, Vec2, Vec2i, Vec3};
+use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
+use crate::core::renderer::effects::MenuShaderLayer;
 use crate::core::resources::font::{
     Alignment, DEFAULT_LINE_SPACING, Font, font_size_large, font_size_medium,
 };
+use crate::core::theme_data;
 use crate::core::utils::string_util;
 use crate::core::window;
 
@@ -142,7 +144,15 @@ pub struct MenuComponent {
     tabs: Option<MenuTabs>,
     /// `mMaxHeight` (Batocera): 0 = 75 % of the screen.
     max_height: f32,
+    /// The menu theme's `menuShader` (Batocera's
+    /// `mBackground.setPostProcessShader`): what is drawn under the frame,
+    /// blurred once. `None` without one (every RetroPie theme).
+    menu_shader: Option<Box<MenuShaderLayer>>,
 }
+
+/// ES's frame image, which [`MenuComponent`] gives its background: opaque
+/// over the frame's inside, where the `menuShader` layer is drawn.
+const FRAME_PATH: &str = ":/frame.png";
 
 impl MenuComponent {
     /// `MenuComponent(window, title)` with ES's default title font
@@ -181,7 +191,15 @@ impl MenuComponent {
         base.add_child(background.clone());
         base.add_child(grid.clone());
 
-        background.borrow_mut().set_image_path(":/frame.png");
+        background.borrow_mut().set_image_path(FRAME_PATH);
+
+        // Batocera: the menu theme's post-process shader of the frame
+        let menu_shader = theme_data::menu::get_menu_theme()
+            .background
+            .menu_shader
+            .as_ref()
+            .and_then(|s| MenuShaderLayer::from_shader(&s.path, &s.parameters))
+            .map(Box::new);
 
         // set up title
         let title_cmp = gui_component::make(TextComponent::new());
@@ -246,6 +264,7 @@ impl MenuComponent {
             header: None,
             tabs,
             max_height: 0.0,
+            menu_shader,
         };
 
         menu.set_title(title, title_font);
@@ -794,9 +813,50 @@ impl MenuComponent {
         &self.grid
     }
 
-    /// `mBackground`.
+    /// `mBackground`. Its image stays ES's frame (`FRAME_PATH`): the
+    /// `menuShader` layer is skipped while its colors are opaque.
     pub fn background(&self) -> &Rc<RefCell<NinePatchComponent>> {
         &self.background
+    }
+
+    /// The `menuShader` layer drawn under the frame (`None` without one).
+    pub fn menu_shader(&self) -> Option<&MenuShaderLayer> {
+        self.menu_shader.as_deref()
+    }
+
+    /// Batocera's `NinePatchComponent::render` post-process part, before
+    /// the frame is drawn: the menu theme's `menuShader` applied to what
+    /// is under the frame's inside. Skipped while the frame hides it
+    /// entirely: ES's frame image, opaque over the frame's inside, with
+    /// opaque colors and opacity (Batocera computes it there too; nothing
+    /// of it shows).
+    fn render_menu_shader(&mut self, trans: &Transform) {
+        let Some(layer) = self.menu_shader.as_deref_mut() else {
+            return;
+        };
+        let mut bg = self.background.borrow_mut();
+        if !bg.is_visible() {
+            return;
+        }
+        let opacity = bg.get_opacity();
+        let opaque = opacity == 255
+            && bg
+                .vertices()
+                .is_some_and(|v| v.iter().all(|v| v.col & 0xFF == 0xFF));
+        if opaque {
+            layer.reset();
+            return;
+        }
+        let t = *trans * bg.get_transform();
+        let size = bg.get_size();
+        let top_left = t * Vec3::ZERO;
+        let bottom_right = t * Vec3::new(size.x, size.y, 0.0);
+        layer.render(
+            Vec2::new(top_left.x, top_left.y),
+            Vec2::new(bottom_right.x - top_left.x, bottom_right.y - top_left.y),
+            bg.get_corner_size(),
+            opacity,
+        );
     }
 }
 
@@ -833,6 +893,19 @@ impl GuiComponent for MenuComponent {
         grid.set_row_height_perc(button_row, button_grid_height / size.y, true);
 
         grid.set_size_v(size);
+    }
+
+    /// `GuiComponent::render`, with Batocera's `menuShader` drawn under
+    /// the frame (nothing more without one).
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        let trans = *parent_trans * self.get_transform();
+        if self.menu_shader.is_some() {
+            self.render_menu_shader(&trans);
+        }
+        self.base.render_children(&trans);
     }
 
     /// `input` (Batocera): LEFT/RIGHT switch tabs, unless the buttons have
@@ -1335,5 +1408,64 @@ mod tests {
         m.add_row(&row(40.0), false);
         assert!(!press(&mut m, &cfg, SDLK_RIGHT));
         assert_eq!(m.get_tab_index(), 0);
+    }
+
+    #[test]
+    fn menu_shader_blurs_under_a_translucent_frame_once() {
+        let _lock = crate::core::test_lock::lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        test_util::screen();
+        // RetroPie themes: no layer, ES's draw
+        theme_data::menu::set_default_theme(None);
+        let m = MenuComponent::new("settings");
+        assert!(m.menu_shader().is_none());
+
+        let theme = test_util::theme_batocera(
+            r#"<view name="menu"><menuBackground name="menubg">
+                 <menuShader><path>:/shaders/blur.glsl</path><blur>4</blur></menuShader>
+               </menuBackground></view>"#,
+        );
+        theme_data::menu::set_default_theme(Some(theme));
+        let mut m = MenuComponent::new("settings");
+        m.add_row(&row(50.0), false);
+        m.set_position(280.0, 100.0, 0.0);
+        let under = |m: &mut MenuComponent| {
+            crate::core::renderer::draw_rect(0.0, 0.0, 1280.0, 720.0, 0x336699FF, 0x336699FF);
+            m.render(&Transform::IDENTITY);
+            rec.frame()
+        };
+        // ES's frame hides it: nothing computed, nothing drawn
+        let frame = under(&mut m);
+        assert!(m.menu_shader().unwrap().mem_usage() == 0);
+        let frame_cmds = frame.len();
+
+        // a translucent frame: the blurred area is drawn first, under the
+        // frame's inside (less half the 16 px corners), once
+        m.background().borrow_mut().set_center_color(0x242424D0);
+        let frame = under(&mut m);
+        assert_eq!(frame.len(), frame_cmds + 1);
+        let layer = &frame[1];
+        let texture = layer.texture.clone().expect("blurred area");
+        let size = m.get_size();
+        assert_eq!(
+            (texture.width(), texture.height()),
+            ((size.x - 16.0) as u32, (size.y - 16.0) as u32)
+        );
+        assert_eq!(layer.verts[0].pos, Vec2::new(288.0, 108.0));
+        assert_eq!(layer.verts[0].col, 0xFFFFFFFF);
+        // what was under it: the flat background, unchanged by the blur
+        let pixels = texture.pixels();
+        let crate::core::renderer::Pixels::Rgba(px) = &*pixels else {
+            panic!("rgba")
+        };
+        assert!(px.iter().all(|&p| p == 0xFF33_6699));
+        drop(pixels);
+        let again = under(&mut m);
+        assert!(Rc::ptr_eq(&texture, again[1].texture.as_ref().unwrap()));
+        // freed with an opaque frame
+        m.background().borrow_mut().set_center_color(0xFFFFFFFF);
+        under(&mut m);
+        assert_eq!(m.menu_shader().unwrap().mem_usage(), 0);
+        theme_data::menu::set_default_theme(None);
     }
 }
