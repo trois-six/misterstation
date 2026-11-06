@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:55:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:56:18Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -600,7 +600,7 @@ all of that out of the pixel loop:
 | Solid rectangle of 1,024 pixels or more, other blend factors (the menus' selected row: `ONE_MINUS_DST_COLOR, ZERO` then `ONE, ONE`) | three 256-entry tables filled with the general `blend` (each output channel depends only on the same destination channel) |
 | RGBA texture, flat color, source-over | texels as they are (white), alpha scaled (white with an opacity), per-channel `mul255` tables filled once per quad (any other color on 2,048 pixels or more: carbon's tinted `CenterFade` and `BottomBar`), or `modulate` (small tinted quads); then `over` |
 | Alpha texture (glyphs), flat color, source-over | the color with the texel's alpha (scaled when the color has an opacity); then `over` |
-| RGBA texture minified between one and two texels per pixel (`GL_LINEAR`, see below), flat color, source-over | the two texel columns and the weight of each pixel column once per quad; per pixel row its two texel rows filtered along the row into two row buffers (kept for the next pixel row when it blends the same rows or starts at the lower one), then one interpolation between them per pixel, two channels per multiplication (`lerp_texel`); then the tint and `over` as above |
+| RGBA texture minified between one and two texels per pixel (`GL_LINEAR`, see below), flat color, source-over | the two texel columns and the weight of each pixel column once per quad; per pixel row its two texel rows filtered along the row into two row buffers (kept for the next pixel row when it blends the same rows or starts at the lower one: texels gathered, then interpolated byte-wise in one vectorized pass), then one vectorized pass interpolating between them and applying the tint; then `over` |
 | Anything else (corner gradients, textured quads with other blend factors) | `rect_general` |
 
 Shared by all of them:
@@ -638,8 +638,10 @@ identical to the pixel; the screen comparisons and the strict reference
 tests are unchanged.
 
 Memory: the column buffer (5 KB; for a `GL_LINEAR` quad as wide as the
-screen 10 KB, plus two filtered texel rows of 5 KB) and, per quad, at
-most 1 KB of tables on the stack. No other state.
+screen 10 KB, plus four screen rows of 5 KB: the weights, the two
+filtered texel rows and a scratch row, and a fifth for a tinted quad's
+color factors) and, per quad, at most 1 KB of tables on the stack. No
+other state.
 
 ### Texture filtering
 
@@ -664,8 +666,14 @@ screen comparisons in [the reference playbook](/es-reference.md)).
 `minified_quads_filter_like_gl_linear` checks the filter against exact
 GL weights (within 2 levels: the weights have 8 bits),
 `lerp_texel_is_llvmpipe_lerp_per_channel` the packed interpolation
-against the per-channel formula, and the random-quad test the spans
-against the general loop (bit for bit).
+against the per-channel formula, `lerp_channel_is_lerp_texel_per_channel`
+and `mul255_channel_is_mul255` the byte-wise interpolation and tint of
+the spans against `lerp_texel` and `mul255` (every channel pair), and the
+random-quad tests the spans against the general loop (bit for bit):
+`specialized_spans_draw_what_the_general_loop_draws` and
+`linear_spans_draw_what_the_general_loop_draws`, 3,000 quads minified
+between one and two texels per pixel (clamped and tiled, flipped, offset,
+one axis on texel centers, clipped, white, with an opacity or tinted).
 
 Cost: only quads with a footprint between 1 and 2 pay it, at their own
 pixels: per pixel one interpolation between the filtered rows and, for
@@ -690,6 +698,64 @@ bars harder-edged than ES's. A first version reading the four texels
 per pixel cost 6 to 7 % more on the grid's holds and pages; fusing the row filtering into the pixel
 loop was slower than the separate passes (`bench_spans`, which now has a
 grid of minified game images).
+
+**Vectorized filtering.** Most of that price is won back without
+changing a pixel. Both interpolations run over contiguous bytes, one
+channel per lane, which LLVM vectorizes for NEON on the DE10-Nano and
+SSE2 on the PC (no intrinsics: the code is portable and the same on
+every target):
+
+- `lerp_channel` is `lerp_texel`'s per-channel formula written as
+  `(a * 256 + (b - a) * w) >> 8` in wrapping 16-bit arithmetic: the
+  exact sum `a * (256 - w) + b * w` lies between 0 and 65,280, so the
+  wrapped result is the same number (NEON: `vmull.u8`, `vsubhn`, 16
+  channels per iteration);
+- along a row, the texels of the two taps are gathered into two buffers
+  (the taps are read without bounds checks, `unsafe` with a `SAFETY`
+  argument: they are `Sampler::taps` columns, wrapped or clamped to the
+  texture's width), then interpolated by the per-column weights, stored
+  once per channel, in one pass;
+- between the rows, one pass interpolates and applies the flat color
+  (`mul255_channel`, `mul255` in 16 bits), with the color repeated per
+  texel in a row buffer so that no lane needs shuffling; then `over`;
+- the row buffers are sized once per quad instead of cleared and filled
+  per texel row.
+
+The unchecked reads are measured: with bounds checks the grid's
+`bench_spans` frame costs 32.3 M instructions instead of 28.6 M.
+Measured with callgrind on the PC (rasterizer `Ir`: the `software::`
+functions' own cost, inlined code included, per pixel drawn), before
+and after, two runs each:
+
+| Scenario / phase | Instructions per drawn pixel |
+|---|---|
+| `gamelist-grid` / list-steps, list-hold, list-pages | 68.1-68.5 -> 48.5-48.8, 74.1-76.0 -> 46.8-51.3, 64.8-65.1 -> 44.2-46.5 |
+| `system-scroll` / steps, hold | 17.0 -> 17.1-17.3, 16.1-16.5 -> 16.4-17.2 (unchanged: carbon's SVG logos are rasterized at their drawn size, no quad there is minified between one and two texels per pixel) |
+| `bench_spans` (1280x720 frames, instructions per frame) | system view with 512x256 logos at 400x200: 83.4 M -> 70.4 M (nearest texel: 63.8 M); game grid: 48.0 M -> 28.6 M (nearest: 22.1 M) |
+
+On the Cortex-A9 the gain is larger than on the PC, whose SSE2 has no
+byte multiplication. Per pixel column filtered along a row: 28 ARM
+instructions before (two checked reads, four multiplications), 8 for
+the gather (`ldrd` of both taps, two loads, two stores) and 13 NEON
+instructions per four columns after; between the rows and tinted, about
+30 instructions per pixel before (packed interpolation, four table
+lookups), 25 NEON instructions per four pixels after. A grid tile pixel
+(1.7 rows filtered per pixel row) drops from about 77 to about 25
+instructions before `over` (counted in the generated loops).
+qemu-arm cannot show it: it emulates `vmovl`, `vsubhn` and `vmull`
+through helper calls, and the armv7 `bench_spans` under qemu runs the
+grid in 27 ms instead of 18 ms (best of four interleaved runs; a
+standalone loop of the same instruction count, byte-wise against packed
+32-bit NEON multiplications, also runs 2x slower there); real board
+timings remain to be taken.
+
+DE10-Nano estimate (600 M instructions per second, from the PC counts):
+a grid scrolling frame (about 300,000 pixels drawn) goes from about
+20 M to 14.6 M instructions (34 to 24 ms; 20 ms with the nearest
+texel), a carousel frame with minified PNG logos from about 61 M to 54 M
+(102 to 90 ms). Memory: three more screen rows (the weights, the
+scratch row and the color factors: 15 KB at 1280 pixels), allocated on
+the first minified quad and kept by the backend.
 
 Measured with the wave 6 harness (callgrind on the PC, labels before and
 after): rasterizer instructions (`software::rect`, `draw` and what they
@@ -773,10 +839,12 @@ Not done:
 
 - **`triangle`** (rotated images, carousel logos with `logoRotation`):
   unchanged; none of the profiled screens draws one.
-- **NEON intrinsics.** The solid-rectangle loops are branch-free and
-  left to LLVM's vectorizer; the textured loops gather texels through
-  the column table, which NEON cannot vectorize, and branch on the
-  texel alpha, which skips most work on binary-alpha images.
+- **NEON intrinsics.** The solid-rectangle loops and the `GL_LINEAR`
+  interpolations (contiguous bytes, see "Vectorized filtering") are
+  left to LLVM's vectorizer, which emits NEON for them; the textured
+  loops gather texels through the column table, which NEON cannot
+  vectorize, and branch on the texel alpha, which skips most work on
+  binary-alpha images.
 
 ## Desktop window
 
