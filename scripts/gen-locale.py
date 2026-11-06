@@ -37,6 +37,13 @@ the extra entries unused (obsolete, or translated by Batocera). With
 skeleton to fill in `scripts/locale-extra/LANG.po`. An extra entry whose
 placeholders or plural forms don't match the message is an error.
 Deterministic: same inputs, same files.
+
+    scripts/gen-locale.py --features BATOCERA_LINUX_CHECKOUT OUT_DIR
+
+writes Batocera's feature catalogs (the translations of `es_features.cfg`'s
+labels, from batocera.linux's `batocera-es-system` locales, LGPL-3.0, not
+bundled) as `OUT_DIR/<language>/es-features.po`, to install next to the
+UI catalogs (`~/.emulationstation/resources/locale/`).
 """
 import os
 import re
@@ -455,10 +462,49 @@ def missing_skeleton(lang, plural_forms, nplurals, msgs, missing, used_extra):
     return '\n'.join(out)
 
 
+FEATURES_LOCALES = os.path.join('package', 'batocera', 'emulationstation', 'batocera-es-system',
+                                'locales')
+
+
+def write_features(checkout, out_dir):
+    """Batocera's feature catalogs (the translations of es_features.cfg's
+    labels, msgctxt `game_options`) from a batocera.linux checkout, as
+    `<out_dir>/<language>/es-features.po` for `locale::tr_game_option`:
+    translated, non-fuzzy entries only, no comments. Not bundled:
+    batocera.linux is LGPL-3.0."""
+    src = os.path.join(checkout, FEATURES_LOCALES)
+    for lang in sorted(os.listdir(src)):
+        path = os.path.join(src, lang, 'batocera-es-system.po')
+        if not os.path.isfile(path):
+            continue
+        entries, header = parse_po(path)
+        out = ['# Batocera\'s feature translations (batocera.linux, LGPL-3.0:',
+               '# package/batocera/emulationstation/batocera-es-system/locales/%s),' % lang,
+               '# extracted by scripts/gen-locale.py --features.',
+               'msgid ""', 'msgstr %s' % po_quote(header), '']
+        count = 0
+        for ctx, mid, plural, strs, fuzzy, _ in entries:
+            if ctx != 'game_options' or fuzzy or plural is not None or not strs or not strs[0]:
+                continue
+            out += ['msgctxt %s' % po_quote(ctx), 'msgid %s' % po_quote(mid),
+                    'msgstr %s' % po_quote(strs[0]), '']
+            count += 1
+        os.makedirs(os.path.join(out_dir, lang), exist_ok=True)
+        with open(os.path.join(out_dir, lang, 'es-features.po'), 'w', encoding='utf-8') as f:
+            f.write('\n'.join(out))
+        print('%s: %d feature translations' % (lang, count))
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(1)
+    if sys.argv[1] == '--features':
+        if len(sys.argv) != 4:
+            print(__doc__)
+            sys.exit(1)
+        write_features(sys.argv[2], sys.argv[3])
+        return
     bat = sys.argv[1]
     report = '--report' in sys.argv
     missing_lang = sys.argv[sys.argv.index('--missing') + 1] if '--missing' in sys.argv else None
