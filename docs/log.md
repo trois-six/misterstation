@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-06
+* **Update**: [Batocera views notes](/porting/batocera-views.md): game name decorations (V4) with RetroPie themes: only the decorations Batocera leaves off by default, and the tags, apply when turned on; the rows that do nothing listed; `fullName` bindings keep Batocera's decorations; [features](/research/batocera/features.md): V4 status; [follow-ups](/porting/follow-ups.md): row removed.
 * **Update**: [Batocera translation notes](/porting/batocera-locale.md): MiSTerStation's own messages translated (machine translations under review) in French, German, Spanish, Italian, Portuguese (Brazil, Portugal), Japanese, Korean, Simplified Chinese and Russian from `scripts/locale-extra/` (merged by `gen-locale.py`, Batocera's translation wins, placeholders and plural forms checked), the review procedure, the on-screen keyboard's RESET and CANCEL keys and the Wi-Fi country names translated; [follow-ups](/porting/follow-ups.md): the untranslated-messages row narrowed.
 * **Update**: [Decisions](/research/decisions.md): game name decorations with RetroPie themes (opt-in ones only).
 * **Update**: Porting notes ([core resources](/porting/core-resources.md), [native backend](/porting/backend-native.md), [base components](/porting/core-components-base.md)): theme textures keyed by their file, texture map pruning, `rasterizeAt` fix, `OptimizeVRAM` for odd sizes, no clear under an opaque layer, the VRAM switch hidden with the GPU renderers (WP1); [decisions](/research/decisions.md): `rasterizeAt` fixed.

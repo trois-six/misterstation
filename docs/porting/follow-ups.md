@@ -39,7 +39,6 @@ sources:
 
 | Item | Fix |
 |---|---|
-| Batocera's game name decorations (V4) apply with batocera themes only: its defaults (favorite star, folder icon, trailing spaces, gun icons) would change the RetroPie game list | decided: opt-in decorations only (see the decisions); to implement |
 | Mouse drag and wheel on the game carousel (V1) | with mouse and touch input (I8) |
 | The software renderer clears the frame to black even under an opaque full-screen layer | a "fully opaque" flag on `Texture` (`renderer/mod.rs`) to skip the clear |
 | Rotated quads (`software::triangle`) still use the general per-pixel loop | specialized spans if a screen draws them (none of the profiled ones does) |
