@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:43:47Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T21:23:09Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -595,6 +595,8 @@ at 600 M instructions per second.
 | leftovers | framebuffer copy per rectangle | DE10-Nano (estimate) | about 400 k pixels copied per fade frame -> two small rectangles | 1-2 ms per frame |
 | leftovers | `Font::get` canonical paths | `menus-batocera` | `lstat` / `statx` 71,937 -> 69,592 | 2-4 ms over the scenario |
 | leftovers | `/addgames` without a theme | web API (estimate) | theme parse per request on an unloaded system -> none | tens of ms per request |
+| themepaths | #7 (Batocera paths) | `large-startup-batocera` | `lstat`/`statx` 360,621 -> 10,563, `readlink` 10,746 -> 3, `getcwd` 11,593 -> 3,399, syscalls 404,284 -> 41,423; `Ir` to the first frame 3,429 M -> 2,969 M; theme opens 115 -> 114 | about 90 k system calls and 0.4-0.7 s of CPU with 32 systems |
+| themepaths | #7 (Batocera paths) | `menus-batocera` | `lstat`/`statx` 69,579 -> 1,426, `readlink` 2,100 -> 5, syscalls 210,003 -> 138,623; `Ir` to the first frame 737 M -> 661 M; theme opens 212 -> 204 | 60-120 ms per start-up |
 
 Correction to #4 (group D): the SipHash of `ComponentId` seen in the
 profiles is the texture cache's `u64` key hash (`TextureDataManager::get`,

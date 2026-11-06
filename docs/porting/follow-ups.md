@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:21:05Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T21:23:09Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -41,7 +41,6 @@ sources:
 |---|---|
 | Mouse drag and wheel on the game carousel (V1) | with mouse and touch input (I8) |
 | Rotated quads (`software::triangle`) still use the general per-pixel loop | specialized spans if a screen draws them (none of the profiled ones does) |
-| Batocera theme path resolution canonicalizes `~/` / `./` paths per property (about 69,600 `lstat` / `statx` in the `menus-batocera` profiling scenario) | cache the canonical path per (relative-to, path), bounded, like the font paths |
 | The start-up heap peak is the largest gamelist's parsed document (about 2.2 times the file) on top of the systems loaded meanwhile: with threaded loading on several workers, 8 to 10 MB above the sequential peak with 8,050 games (the DE10-Nano's single worker loads in order); see [the data model notes](/porting/app-data.md) | a smaller document (pugixml port's node array), or a gamelist byte budget on multi-core boards if their start-up time may pay for it |
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept deliberately: unwinding tables cost binary size and a panic is a bug to fix |
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
@@ -52,6 +51,9 @@ sources:
 | Batocera theme properties not rendered yet: video `<shader>`s without a cheap per-picture equivalent (`shadow`, `scanlines`, `crt`, `blur`, `border`, theme GLSL; `shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); `MenuFontScale` on the menu theme's fonts (needs the output size in the theme environment); the theme installer's wider window; Batocera's small-screen adjustments outside the menus' layout (message box icon and alignment, slider knob, carousel font)[^theme-rendering] | see the rendering notes' "Deferred" list |
 | Batocera behaviors kept out of the menu theming: the menus' slide-in animations, the text cursor's blink, the RESET button of the text-edit popup[^theme-rendering] | port them with Batocera's behavior by default |
 | Grid tile video (`showVideoAtDelay`): decode cost and start latency estimated, not measured; untested with a real video file[^theme-rendering] | measure on the DE10-Nano with carbon's Tiles view and video files |
+| Running in place of Batocera's ES on a Batocera install: games are launched without the compositor's environment (`SWAYSOCK`: `emulatorlauncher` fails on `swaymsg`) and the language comes from `es_settings.cfg`, not from `system.language` (Batocera's `emulationstation-standalone` exports `LC_ALL`); seen on a Batocera 43 Pi 4 cabinet | take the environment Batocera's launcher script gives ES; read `system.language` like Batocera |
+| On that cabinet, the screen once stayed on the loading screen's "Done." until a key was pressed (sway, GLES, vsync on); not seen again once the GPIO pads' stuck buttons stopped reaching the input | check again on the cabinet and on a Pi under KMS |
+| No arm64 (Raspberry Pi 4/5, aarch64) build target in the scripts: the cabinet test used `cargo zigbuild --target aarch64-unknown-linux-gnu.2.40` linked against the board's libSDL2 | add the target to the build scripts and the ARM test run |
 
 [^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes
