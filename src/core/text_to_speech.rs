@@ -281,6 +281,16 @@ pub fn shutdown() {
     drop(READER.with(|r| r.borrow_mut().take()));
 }
 
+/// `system.language`, `en_US` when it is empty (an unset `batocera.conf`
+/// key on a Batocera installation).
+fn language_or_english(language: String) -> String {
+    if language.is_empty() {
+        "en_US".to_owned()
+    } else {
+        language
+    }
+}
+
 /// The espeak voice of a UI language (the `Language` setting, `fr_FR`):
 /// the language code espeak-ng and espeak both know, English for the
 /// languages they have no voice for (Batocera's `default` voice).
@@ -582,7 +592,9 @@ impl Espeak {
     /// Starts saying `text`: the spare process gets it (a new process when
     /// the voice changed), and a new spare is started.
     fn start(&mut self, text: &str) {
-        let voice = voice_for_language(&settings::get_string("Language"));
+        let voice = voice_for_language(&language_or_english(super::system_conf::get(
+            "system.language",
+        )));
         let spare = match self.spare.take() {
             Some(spare) if spare.voice == voice => Some(spare.child),
             Some(mut spare) => {

@@ -1285,6 +1285,9 @@ pub fn load_file() {
 pub fn save_file() {
     let path = settings_path();
     with(|s| s.save_file_to(&path));
+    // Batocera installation: batocera.conf too (Batocera saves it with
+    // its menus' settings); nothing elsewhere
+    super::system_conf::save();
 
     scripting::fire_event("config-changed", &[]);
     scripting::fire_event("settings-changed", &[]);

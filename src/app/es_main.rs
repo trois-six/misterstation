@@ -955,6 +955,35 @@ pub fn startup_game(
     }
 }
 
+/// The UI language at startup (`fr_FR`): `system.language` (the `Language`
+/// setting).
+///
+/// On a Batocera installation, Batocera's: its Linux build takes the UI
+/// language from the environment through gettext (`EsLocale::init` and
+/// `setlocale(LC_MESSAGES, "")`), which Batocera's launcher
+/// (`emulationstation-standalone`) sets from `batocera.conf`'s
+/// `system.language` (`LC_ALL` and `LANG`); so the first of `LC_ALL`,
+/// `LC_MESSAGES` and `LANG` that names a language (not `C` / `POSIX`),
+/// without its encoding and modifier (`fr_FR.UTF-8` → `fr_FR`), else
+/// `batocera.conf`'s `system.language` (a start outside the launcher).
+/// `env` reads an environment variable.
+pub fn startup_language(env: impl Fn(&str) -> Option<String>) -> String {
+    if crate::core::installation::is_batocera() {
+        for name in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+            let Some(value) = env(name).filter(|v| !v.is_empty()) else {
+                continue;
+            };
+            let language = value.split(['.', '@']).next().unwrap_or("");
+            if language.is_empty() || language == "C" || language == "POSIX" {
+                // gettext's untranslated locale: English
+                return String::new();
+            }
+            return language.to_owned();
+        }
+    }
+    crate::core::system_conf::get("system.language")
+}
+
 /// Runs the startup game (LAUNCH THIS GAME AT STARTUP), before the display
 /// is created (Batocera: "before Window Create for linux"); returns when
 /// it ends. On a MiSTer the core is loaded before MiSTerStation takes the
@@ -1802,7 +1831,7 @@ pub fn run(argv: &[String]) -> i32 {
     crate::app::guis::gui_menu::apply_log_level();
     log::info!("EmulationStation - v{PROGRAM_VERSION_STRING}, built {PROGRAM_BUILT_STRING}");
     // Batocera (T2): the UI language's catalog, nothing in English
-    crate::core::locale::set_language(&settings::get_string_or("Language", ""));
+    crate::core::locale::set_language(&startup_language(|name| std::env::var(name).ok()));
 
     //always close the log on exit
     let _on_exit = OnExit;

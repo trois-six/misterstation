@@ -21,14 +21,31 @@
 //! ES's own and each lookup is one map search (the key is built in a
 //! reused per-thread buffer: no allocation once warmed up).
 //!
+//! **On a Batocera installation** (`core::installation`), the store is
+//! Batocera's `batocera.conf` (`core::paths`' `system_conf`), as in
+//! Batocera, so that Batocera's own tools (its `emulatorlauncher`, the
+//! `batocera-settings` scripts, its launcher's `system.language`) see what
+//! the menus set: `key=value` lines read once, at the first lookup (lines
+//! starting with `#` or `;`, without `=` or with an empty key or value are
+//! skipped), Batocera's defaults for its few keys with one
+//! (`system.hostname`, `kodi.enabled`...), and [`save`] writing the
+//! changed keys back in place ([`save`]), with the settings file
+//! (`settings::save_file`). `system.language` is then the file's key, not
+//! the `Language` setting.
+//!
 //! Booleans are `"1"` / `"0"` strings ([`get_bool`], [`set_bool`]).
 //!
 //! Per-system overrides of global settings (`<system>.FavoritesFirst`,
 //! `<system>.FolderViewMode`...): [`system_bool_setting`],
-//! [`system_string_setting`], [`system_override`].
+//! [`system_string_setting`], [`system_override`]. They are Batocera
+//! settings (`Settings`, not `SystemConf`): in `es_settings.cfg` on every
+//! installation.
 
 use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Mutex, PoisonError};
 
+use super::installation;
 use super::settings;
 use super::test_lock;
 use super::utils::file_system_util;
@@ -67,9 +84,225 @@ fn is_unset(value: &str) -> bool {
     value.is_empty() || value == "auto"
 }
 
+// ---- batocera.conf (Batocera installation) ---------------------------------
+
+/// Batocera's `SystemConf` defaults: the value of these keys when the file
+/// does not set them.
+const BATOCERA_DEFAULTS: &[(&str, &str)] = &[
+    ("audio.bgmusic", "1"),
+    ("global.ai_service_enabled", "0"),
+    ("global.netplay_public_announce", "1"),
+    ("global.retroachievements", "0"),
+    ("global.retroachievements.hardcore", "0"),
+    ("global.retroachievements.leaderboards", "0"),
+    ("global.retroachievements.password", ""),
+    ("global.retroachievements.screenshot", "0"),
+    ("global.retroachievements.username", ""),
+    ("global.retroachievements.verbose", "0"),
+    ("kodi.atstartup", "0"),
+    ("kodi.enabled", "1"),
+    ("system.hostname", "BATOCERA"),
+    ("wifi.enabled", "0"),
+];
+
+/// Keys whose line is kept even when emptied (Batocera's
+/// `dontRemoveValue`).
+const DONT_REMOVE_VALUE: &[&str] = &["audio.device"];
+
+/// The default of a `batocera.conf` key: Batocera's, else the one
+/// MiSTerStation's settings give the key.
+fn batocera_default(name: &str) -> Option<&'static str> {
+    BATOCERA_DEFAULTS
+        .iter()
+        .find(|(k, _)| *k == name)
+        .map(|(_, v)| *v)
+        .or_else(|| match settings::added_default(name) {
+            Some(settings::AddedDefault::String(v)) => Some(v),
+            _ => None,
+        })
+}
+
+/// `batocera.conf` in memory (Batocera's `confMap` and `changedConf`).
+#[derive(Debug, Default)]
+pub struct ConfFile {
+    /// The file.
+    path: String,
+    /// The values read or set.
+    map: BTreeMap<String, String>,
+    /// The keys set since the last save.
+    changed: BTreeSet<String>,
+}
+
+impl ConfFile {
+    /// `loadSystemConf`: the `key=value` lines of `path` (none when it
+    /// cannot be read).
+    pub fn load(path: &str) -> Self {
+        let mut conf = Self {
+            path: path.to_owned(),
+            ..Self::default()
+        };
+        match std::fs::read(path) {
+            Ok(bytes) => conf.parse(&String::from_utf8_lossy(&bytes)),
+            Err(_) => log::error!("Unable to open {path}"),
+        }
+        conf
+    }
+
+    /// The `key=value` lines of `text`.
+    fn parse(&mut self, text: &str) {
+        for line in text.lines() {
+            if line.starts_with('#') || line.starts_with(';') {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            if !key.is_empty() && !value.is_empty() {
+                self.map.insert(key.to_owned(), value.to_owned());
+            }
+        }
+    }
+
+    /// `SystemConf::get`: the value, else Batocera's default, else `""`.
+    pub fn get(&self, name: &str) -> &str {
+        self.map
+            .get(name)
+            .map(String::as_str)
+            .or_else(|| batocera_default(name))
+            .unwrap_or("")
+    }
+
+    /// `SystemConf::set`: stores `value` as is (`""` and `auto` included:
+    /// they remove the line when saved). Returns whether it changed.
+    pub fn set(&mut self, name: &str, value: &str) -> bool {
+        if self.map.get(name).is_some_and(|v| v == value) {
+            return false;
+        }
+        self.map.insert(name.to_owned(), value.to_owned());
+        self.changed.insert(name.to_owned());
+        true
+    }
+
+    /// `getKeysStartingWith`.
+    pub fn keys_starting_with(&self, prefix: &str) -> Vec<String> {
+        self.map
+            .range(prefix.to_owned()..)
+            .take_while(|(k, _)| k.starts_with(prefix))
+            .map(|(k, _)| k.clone())
+            .collect()
+    }
+
+    /// The text `saveSystemConf` writes over `text` (the file's current
+    /// lines): each changed key replaces its line, or its commented-out
+    /// line (`#key=` / `;key=`), every one of them; an emptied (`""` or
+    /// `auto`) key's lines are removed, except for `audio.device`; a key
+    /// without a line is appended unless emptied.
+    ///
+    /// Batocera quirk kept: Batocera means to remove a line set back to its
+    /// default, but looks the default up with the `=` appended, so it never
+    /// finds it and the line stays; other tools (`emulatorlauncher`, the
+    /// `batocera-settings` scripts) may rely on these lines.
+    pub fn saved_text(&self, text: &str) -> String {
+        let mut lines: Vec<Option<String>> = text.lines().map(|l| Some(l.to_owned())).collect();
+        for name in &self.changed {
+            let key = format!("{name}=");
+            let value = self.map.get(name).map_or("", String::as_str);
+            let keep = !is_unset(value) || DONT_REMOVE_VALUE.contains(&name.as_str());
+            let mut found = false;
+            for line in lines.iter_mut() {
+                let Some(current) = line.as_deref() else {
+                    continue;
+                };
+                if current.len() < 3 {
+                    continue;
+                }
+                let matches = current.starts_with(&key)
+                    || ((current.starts_with('#') || current.starts_with(';'))
+                        && current[1..].starts_with(&key));
+                if !matches {
+                    continue;
+                }
+                *line = keep.then(|| format!("{key}{value}"));
+                found = true;
+            }
+            if !found && !is_unset(value) {
+                lines.push(Some(format!("{key}{value}")));
+            }
+        }
+        let mut out = String::with_capacity(text.len() + 64);
+        for line in lines.into_iter().flatten() {
+            out.push_str(&line);
+            out.push('\n');
+        }
+        out
+    }
+
+    /// `saveSystemConf`: writes the changed keys back (see
+    /// [`saved_text`](Self::saved_text)); `false` when nothing changed or
+    /// the file cannot be read (Batocera does not create it).
+    pub fn save(&mut self) -> bool {
+        if self.changed.is_empty() {
+            return false;
+        }
+        let Ok(text) = std::fs::read(&self.path) else {
+            log::error!("Unable to open for saving :  {}", self.path);
+            return false;
+        };
+        let text = self.saved_text(&String::from_utf8_lossy(&text));
+        // Batocera writes a temporary file and copies it over the file;
+        // here an atomic replacement that keeps links and permissions
+        if let Err(e) = file_system_util::write_file_atomic(&self.path, text.as_bytes()) {
+            log::error!("Unable to open for saving :  {}: {e}", self.path);
+            return false;
+        }
+        self.changed.clear();
+        true
+    }
+}
+
+/// The `batocera.conf` of the current home folder, loaded on first use.
+static CONF: Mutex<Option<ConfFile>> = Mutex::new(None);
+
+/// Calls `f` with `batocera.conf` on a Batocera installation (loaded on
+/// first use); `None` elsewhere, where the keys are settings.
+fn with_conf<R>(f: impl FnOnce(&mut ConfFile) -> R) -> Option<R> {
+    if !installation::is_batocera() {
+        return None;
+    }
+    let mut conf = CONF.lock().unwrap_or_else(PoisonError::into_inner);
+    // the file of the current home folder (it only changes in tests)
+    let stale = match &*conf {
+        None => true,
+        Some(c) => cfg!(test) && c.path != super::paths::get().system_conf,
+    };
+    if stale {
+        *conf = Some(ConfFile::load(&super::paths::get().system_conf));
+    }
+    conf.as_mut().map(f)
+}
+
+/// `SystemConf::saveSystemConf`: on a Batocera installation, writes the
+/// keys changed since the last save to `batocera.conf`; nothing elsewhere
+/// (the keys are saved with the settings). Returns whether it wrote.
+pub fn save() -> bool {
+    test_lock::assert_read("system_conf::save");
+    with_conf(ConfFile::save).unwrap_or(false)
+}
+
+/// Forgets the loaded `batocera.conf` (tests).
+#[cfg(test)]
+pub(crate) fn reset_conf() {
+    *CONF.lock().unwrap_or_else(PoisonError::into_inner) = None;
+}
+
+// ---- the store ---------------------------------------------------------------
+
 /// `SystemConf::get`: the value of `name`, `""` when it is not set.
 pub fn get(name: &str) -> String {
     test_lock::assert_read("system_conf::get");
+    if let Some(v) = with_conf(|c| c.get(name).to_owned()) {
+        return v;
+    }
     settings::get_string_or(map_settings_name(name), "")
 }
 
@@ -78,7 +311,15 @@ pub fn get(name: &str) -> String {
 /// has another default). Returns whether the value changed.
 pub fn set(name: &str, value: &str) -> bool {
     test_lock::assert_held("system_conf::set");
-    let name = map_settings_name(name);
+    if let Some(changed) = with_conf(|c| c.set(name, value)) {
+        return changed;
+    }
+    settings_set(map_settings_name(name), value)
+}
+
+/// [`set`] in the settings: `auto` stored as `""`, a key set to its added
+/// default (or `""`) removed.
+fn settings_set(name: &str, value: &str) -> bool {
     let value = if value == "auto" { "" } else { value };
     let default = match settings::added_default(name) {
         Some(settings::AddedDefault::String(d)) => d,
@@ -96,10 +337,11 @@ pub fn set(name: &str, value: &str) -> bool {
 /// anything but `"0"` is.
 pub fn get_bool(name: &str, default_value: bool) -> bool {
     test_lock::assert_read("system_conf::get_bool");
-    settings::with_string(map_settings_name(name), |v| {
-        let v = v.unwrap_or("");
-        if default_value { v != "0" } else { v == "1" }
-    })
+    let is_true = |v: &str| if default_value { v != "0" } else { v == "1" };
+    if let Some(v) = with_conf(|c| is_true(c.get(name))) {
+        return v;
+    }
+    settings::with_string(map_settings_name(name), |v| is_true(v.unwrap_or("")))
 }
 
 /// `SystemConf::setBool`: `"1"` / `"0"`.
@@ -110,13 +352,28 @@ pub fn set_bool(name: &str, value: bool) -> bool {
 /// `SystemConf::getKeysStartingWith`.
 pub fn keys_starting_with(prefix: &str) -> Vec<String> {
     test_lock::assert_read("system_conf::keys_starting_with");
+    if let Some(keys) = with_conf(|c| c.keys_starting_with(prefix)) {
+        return keys;
+    }
     settings::string_keys_starting_with(prefix)
 }
 
-/// The value of a composed key when it is set (neither empty nor `auto`).
+/// The value of a composed setting when it is set (neither empty nor
+/// `auto`).
 fn lookup(parts: &[&str]) -> Option<String> {
     with_key(parts, |key| {
         settings::with_string(key, |v| v.filter(|v| !is_unset(v)).map(str::to_owned))
+    })
+}
+
+/// The value of a composed `SystemConf` key when it is set (neither empty
+/// nor `auto`): `batocera.conf` on a Batocera installation, else the
+/// settings.
+fn conf_lookup(parts: &[&str]) -> Option<String> {
+    with_key(parts, |key| {
+        with_conf(|c| Some(c.get(key)).filter(|v| !is_unset(v)).map(str::to_owned)).unwrap_or_else(
+            || settings::with_string(key, |v| v.filter(|v| !is_unset(v)).map(str::to_owned)),
+        )
     })
 }
 
@@ -133,14 +390,14 @@ pub fn configuration_name(system: &str, game_path: &str) -> String {
 pub fn get_current_game_setting(system: &str, game_path: &str, setting: &str) -> String {
     test_lock::assert_read("system_conf::get_current_game_setting");
     let game = configuration_name(system, game_path);
-    if let Some(v) = lookup(&[&game, ".", setting]) {
+    if let Some(v) = conf_lookup(&[&game, ".", setting]) {
         return v;
     }
-    if let Some(v) = lookup(&[system, ".", setting]) {
+    if let Some(v) = conf_lookup(&[system, ".", setting]) {
         return v;
     }
     with_key(&["global.", setting], |key| {
-        settings::get_string_or(key, "")
+        with_conf(|c| c.get(key).to_owned()).unwrap_or_else(|| settings::get_string_or(key, ""))
     })
 }
 
@@ -172,9 +429,11 @@ pub fn system_string_setting(system: &str, name: &str) -> String {
     lookup(&[system, ".", name]).unwrap_or_else(|| settings::get_string(name))
 }
 
-/// Sets (or, with `""` / `auto`, removes) the override `<system>.<name>`.
+/// Sets (or, with `""` / `auto`, removes) the override `<system>.<name>`
+/// (a setting on every installation, as Batocera's).
 pub fn set_system_override(system: &str, name: &str, value: &str) -> bool {
-    set(&format!("{system}.{name}"), value)
+    test_lock::assert_held("system_conf::set_system_override");
+    settings_set(&format!("{system}.{name}"), value)
 }
 
 #[cfg(test)]
@@ -327,5 +586,89 @@ mod tests {
         let _ = system_string_setting("snes", "FolderViewMode");
         let _ = get_bool("global.retroachievements", false);
         assert_eq!(settings::test_state(), before);
+    }
+
+    #[test]
+    fn batocera_conf_lines_are_saved_in_place() {
+        let mut conf = ConfFile::default();
+        conf.parse(
+            "# comment=1\n;x=2\nsystem.language=fr_FR\n#global.ratio=4/3\n\
+             audio.device=hdmi\nwifi.ssid=home\nno equal sign\nempty=\n=x\n",
+        );
+        assert_eq!(conf.get("system.language"), "fr_FR");
+        assert_eq!(conf.get("x"), "");
+        assert_eq!(conf.get("empty"), "");
+        // Batocera's defaults
+        assert_eq!(conf.get("system.hostname"), "BATOCERA");
+        assert_eq!(conf.get("kodi.enabled"), "1");
+        assert!(!conf.set("system.language", "fr_FR"));
+        assert!(conf.set("system.language", "de_DE"));
+        assert!(conf.set("global.ratio", "16/9"));
+        assert!(conf.set("wifi.ssid", "auto"));
+        assert!(conf.set("audio.device", ""));
+        assert!(conf.set("snes.core", "snes9x"));
+        assert!(conf.set("nes.core", ""));
+        assert!(conf.set("kodi.enabled", "1"));
+        assert_eq!(
+            conf.keys_starting_with("wifi."),
+            vec!["wifi.ssid".to_owned()]
+        );
+        assert_eq!(
+            conf.saved_text(
+                "# comment=1\n;x=2\nsystem.language=fr_FR\n#global.ratio=4/3\n\
+                 audio.device=hdmi\nwifi.ssid=home\nno equal sign\n"
+            ),
+            // the commented line takes the value; an emptied key's line goes,
+            // but audio.device's; new keys at the end; a value set back to
+            // its default is still written (Batocera quirk)
+            "# comment=1\n;x=2\nsystem.language=de_DE\nglobal.ratio=16/9\n\
+             audio.device=\nno equal sign\nkodi.enabled=1\nsnes.core=snes9x\n"
+        );
+    }
+
+    #[test]
+    fn batocera_installation_uses_batocera_conf() {
+        let _env = Env::new();
+        crate::core::installation::set_batocera_for_test(true);
+        reset_conf();
+        let home = file_system_util::get_home_path();
+        let path = format!("{home}/batocera.conf");
+        std::fs::write(&path, "system.language=fr_FR\n#global.ratio=auto\n").unwrap();
+        // system.language is the file's key, not the Language setting
+        assert_eq!(get("system.language"), "fr_FR");
+        assert_eq!(settings::get_string("Language"), "en_US");
+        assert_eq!(get("system.hostname"), "BATOCERA");
+        assert!(get_bool("kodi.enabled", false));
+        assert!(set("global.ratio", "16/9"));
+        assert_eq!(
+            get_current_game_setting("snes", "/r/g.zip", "ratio"),
+            "16/9"
+        );
+        assert!(set("snes[\"g.zip\"].ratio", "4/3"));
+        assert_eq!(get_current_game_setting("snes", "/r/g.zip", "ratio"), "4/3");
+        assert_eq!(
+            keys_starting_with("global."),
+            vec!["global.ratio".to_owned()]
+        );
+        // nothing in the settings
+        assert!(settings::string_keys_starting_with("global.").is_empty());
+        // per-system overrides stay settings
+        assert!(set_system_override("snes", "FolderViewMode", "always"));
+        assert_eq!(settings::get_string("snes.FolderViewMode"), "always");
+        // written with the settings
+        std::fs::create_dir_all(crate::core::paths::user_es()).unwrap();
+        settings::save_file();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "system.language=fr_FR\nglobal.ratio=16/9\nsnes[\"g.zip\"].ratio=4/3\n"
+        );
+        assert!(!save());
+        // a missing file is not created
+        std::fs::remove_file(&path).unwrap();
+        reset_conf();
+        assert_eq!(get("system.language"), "");
+        assert!(set("global.ratio", "4/3"));
+        assert!(!save());
+        assert!(!std::path::Path::new(&path).exists());
     }
 }

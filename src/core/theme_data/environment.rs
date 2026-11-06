@@ -170,7 +170,9 @@ impl ThemeEnvironment {
                 output_width,
                 output_height,
             ),
-            language: settings::get_string_or("Language", ""),
+            // Batocera's `system.language` (batocera.conf on a Batocera
+            // installation, else the `Language` setting)
+            language: crate::core::system_conf::get("system.language"),
             region: settings::get_string_or("ThemeRegionName", ""),
             show_help_prompts: settings::get_bool_or("ShowHelpPrompts", true),
             draw_clock: settings::get_bool_or("DrawClock", false),

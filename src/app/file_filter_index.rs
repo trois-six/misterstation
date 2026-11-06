@@ -299,7 +299,10 @@ impl TextFilter {
                 ..Self::default()
             };
         }
-        let language = settings::get_string("Language");
+        let mut language = crate::core::system_conf::get("system.language");
+        if language.is_empty() {
+            language = "en_US".to_owned();
+        }
         Self {
             text: text.to_owned(),
             use_relevancy,

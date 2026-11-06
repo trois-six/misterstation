@@ -1527,3 +1527,32 @@ fn term_signal_is_a_quit_request_that_wakes_the_wait() {
     assert!(!readable(), "the wake-up is drained");
     assert!(!take_term_request());
 }
+
+#[test]
+fn startup_language_follows_the_installation() {
+    let _lock = test_home_lock();
+    let home = tempfile::tempdir().unwrap();
+    crate::core::utils::file_system_util::set_home_path(home.path().to_str().unwrap());
+    settings::reset();
+    let env = |vars: &'static [(&'static str, &'static str)]| {
+        move |name: &str| {
+            vars.iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, v)| (*v).to_owned())
+        }
+    };
+    // ES: the Language setting, whatever the environment
+    settings::set_string("Language", "de_DE");
+    assert_eq!(startup_language(env(&[("LANG", "fr_FR.UTF-8")])), "de_DE");
+    // Batocera: the environment its launcher sets, else batocera.conf
+    crate::core::installation::set_batocera_for_test(true);
+    std::fs::write(home.path().join("batocera.conf"), "system.language=it_IT\n").unwrap();
+    assert_eq!(startup_language(env(&[])), "it_IT");
+    assert_eq!(
+        startup_language(env(&[("LANG", "es_ES.UTF-8"), ("LC_ALL", "fr_FR.UTF-8")])),
+        "fr_FR"
+    );
+    assert_eq!(startup_language(env(&[("LANG", "pt_BR.UTF-8@x")])), "pt_BR");
+    assert_eq!(startup_language(env(&[("LC_ALL", ""), ("LANG", "C")])), "");
+    assert_eq!(startup_language(env(&[("LC_MESSAGES", "POSIX")])), "");
+}

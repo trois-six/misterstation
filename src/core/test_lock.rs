@@ -91,6 +91,7 @@ mod imp {
             log::restore_test_state(self.log);
             audio::restore_test_state(self.audio);
             installation::restore_test_state(self.installation);
+            crate::core::system_conf::reset_conf();
             input_manager::clear_thread_events();
         }
     }
