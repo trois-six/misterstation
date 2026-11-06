@@ -4,7 +4,7 @@ title: "Platform backend: fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderer"
 description: How the legacy fixed-function renderer backend maps onto EmulationStation's Renderer_GL14 and Renderer_GLES10, how it is selected, its deviations and its verification on real GL contexts.
 tags: [porting, backend, opengl, gles, fixed-function, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:37:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:40:58Z }
 sources:
   - id: es-gl14
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL14.cpp
@@ -27,6 +27,9 @@ sources:
   - id: bgra8888
     resource: https://registry.khronos.org/OpenGL/extensions/EXT/EXT_texture_format_BGRA8888.txt
     title: EXT_texture_format_BGRA8888 specification
+  - id: theme-rendering
+    resource: /porting/batocera-theme-rendering.md
+    title: "Batocera theme dialect: rendering in the core components"
 ---
 
 # Scope
@@ -36,6 +39,7 @@ sources:
 | `src/core/backend/gl_legacy.rs` | `gl14` or `gles1` (both imply `sdl`) | `Renderer_GL14`[^es-gl14] / `Renderer_GLES10`[^es-gles10] |
 | `src/core/backend/gpu.rs` | any GPU feature | shared with the GL 2.1 and Vulkan backends: ES's vertex layout, batching, texel conversions, partial-upload gathering, and the projection/viewport of `Renderer::init`[^es-renderer] and `setScissor` |
 | `src/core/backend/gl_legacy/ffi.rs` | same | the GL 1.x / GLES 1 entry points those files call, loaded through `SDL_GL_GetProcAddress` |
+| `src/core/backend/gl_legacy/effects.rs` | same | Batocera's screen effects and the frame read-back for the menu background (not in ES, see "Theme shaders") |
 | `src/core/backend/sdl.rs` (`create`, `RendererKind::OpenGlLegacy` arm) | same | `Renderer::createWindow` with this renderer's `setupWindow` / `getWindowFlags` |
 
 The window, input and shared geometry helpers are those of the SDL
@@ -149,13 +153,59 @@ reports `Swap::Unchanged`; queued texture deletions still run.
 `frames_equal_to_the_one_on_display_are_not_drawn_again` (real offscreen
 context).
 
+## Theme shaders (Batocera)
+
+Batocera themes' pointwise `screenshader` effects and the menu background
+`fadeShader`, rendered on the software renderer by
+`renderer::effects`[^theme-rendering], give the same pixels here
+(`gl_legacy/effects.rs`). GL 1.x and GLES 1 have no shaders, and texture
+combiners can't compute the effects' fixed point (no floor, no row parity
+test), so the effects run on the CPU over a read-back:
+
+* `set_screen_effects` keeps the frame's effect regions. After the
+  display list is drawn, the bounding rectangle of the regions on the
+  screen (`effect_area`) is read back once (`glReadPixels`, `GL_RGBA` /
+  `GL_UNSIGNED_BYTE`, the pair GLES 1 always supports), turned into screen
+  rows undoing `ScreenRotate` (`readback_to_screen`), and the software
+  renderer's own `apply_row` runs on each row: every region in order,
+  overlapping ones compounding, exactly as the software present. The rows
+  are uploaded into a texture (BGRA words where the RGBA upload path
+  allows, else converted to `r, g, b, a` bytes) drawn back as a screen
+  quad through `Renderer::init`'s projection, nearest sampled one texel
+  per pixel, blending (`ONE, ZERO`) and scissor off. The output equals
+  the software renderer's effects applied to the frame bit for bit.
+* The texture is a power of two per side unless the driver lists
+  `GL_ARB_texture_non_power_of_two` or `GL_OES_texture_npot` (GLES 1.0 and
+  GL 1.4 require powers of two), at most `GL_MAX_TEXTURE_SIZE`; a larger
+  area is uploaded and drawn in tiles (`tiles`).
+* The texture and the two buffers (read-back bytes, screen rows) are
+  created by the first frame with effects and deleted when the effects
+  are gone: nothing for RetroPie themes (the renderer never calls
+  `set_screen_effects` for them). Cost while active, per drawn frame: one
+  `glReadPixels` of the area (a pipeline stall), a CPU pass of a few
+  operations per pixel and one texture upload of the area; memory: 8
+  bytes per area pixel in RAM (7.4 MB for a 1280x720 area) plus the
+  texture. Unchanged frames are still skipped (a change of effects forces
+  one redraw).
+* `capture_shown` (the renderer's `capture_frame`) draws the display list
+  on display again into the back buffer, without effects, reads the
+  screen area back and turns it into the screen's top-down `0xFFRRGGBB`
+  pixels. It runs once when a menu opens over a Batocera theme with a
+  menu `fadeShader`; two transient screen-sized buffers. The back buffer
+  it leaves is never shown: the next frame is either skipped (no swap) or
+  drawn whole.
+* Not rendered, as on the software renderer: `crt`, `pixelate`, region
+  blurs and theme GLSL files.
+
 ## Function table
 
 `ffi::Gl` holds `unsafe extern "system" fn` pointers (`APIENTRY`) and
 exposes safe methods: scalar calls are safe with the backend's context
 current; calls taking memory take slices and check the length GL reads.
 `draw_arrays` stays `unsafe` because it reads the client arrays recorded
-earlier. The table is `!Send` (GL contexts are per thread).
+earlier. The table is `!Send` (GL contexts are per thread). The screen
+effects add `glReadPixels` (also used by the tests), `glGetIntegerv`
+(`GL_MAX_TEXTURE_SIZE`) and `glTexImage2D` with `NULL` data.
 
 # Deviations from ES
 
@@ -224,6 +274,21 @@ SDL tests; skipped with a message when no context can be created):
   texture uploaded as their bounding rectangles (compared with the
   software backend), the forced plain-RGBA (GLES 1.0) upload path, a `GL_LINES`
   draw, deferred deletion of dropped textures, no GL error.
+* `effects_and_capture_match_the_software_renderer`: for each
+  `ScreenRotate` with screen offsets, five overlapping regions of every
+  effect (one partly off the screen) over the scene: the frame with
+  effects equals the software renderer's effects applied to the GL
+  frame exactly, and is within 2 of the software backend's frame with
+  effects; `capture_shown` returns the GL frame without effects; an
+  unchanged frame is skipped, a change of effects redraws, removing them
+  deletes the texture and the next frame is clean; no GL error.
+* `effect_areas_larger_than_the_texture_limit_are_drawn_in_tiles`: with a
+  16-texel texture limit, the 64x48 area drawn in tiles gives the same
+  pixels as in one piece, also through the plain RGBA upload path.
+
+Effects (2026-11-06): both tests pass with `--features gl14` on the NVIDIA
+driver and on Mesa llvmpipe, and with `--features gles1` on the NVIDIA
+driver (Mesa has no GLES 1 here).
 
 Contexts obtained on this machine:
 
@@ -247,3 +312,4 @@ driver, and the command-line / setting that selects
 [^glx-create-context]: `GLX_ARB_create_context` specification
 [^egl-create-context]: `EGL_KHR_create_context` specification
 [^bgra8888]: `EXT_texture_format_BGRA8888` specification
+[^theme-rendering]: Batocera theme rendering notes

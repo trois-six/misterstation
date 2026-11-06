@@ -4,7 +4,7 @@ title: "Platform backend: Vulkan renderer"
 description: Design of the Vulkan 1.0 renderer backend (an addition, not part of EmulationStation) and how its output is kept equal to the OpenGL and software backends.
 tags: [backend, vulkan, renderer, sdl2, shaders]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:37:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:40:58Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -27,6 +27,9 @@ sources:
   - id: sdl-vulkan
     resource: https://github.com/libsdl-org/SDL/blob/release-2.26.4/include/SDL_vulkan.h
     title: SDL 2 SDL_vulkan.h
+  - id: theme-rendering
+    resource: /porting/batocera-theme-rendering.md
+    title: "Batocera theme dialect: rendering in the core components"
 ---
 
 # Scope
@@ -38,6 +41,7 @@ sources:
 | `src/core/backend/vulkan/context.rs` | instance (+ validation layer), physical device and queue family selection, logical device |
 | `src/core/backend/vulkan/painter.rs` | render pass, pipelines, samplers, textures, per-frame command and vertex buffers: everything that draws a display list, independent of the target |
 | `src/core/backend/vulkan/swapchain.rs` | surface format, present mode, extent and image count choice; swapchain, framebuffers, recreation |
+| `src/core/backend/vulkan/effects.rs` | Batocera's screen effects (copy + fragment pass) and the frame read-back for the menu background (not in ES, see "Theme shaders") |
 | `src/core/backend/vulkan/shaders/*.vert`, `*.frag` (+ `.spv`) | the GLSL sources and their committed SPIR-V |
 | `src/core/backend/vulkan/tests.rs` | headless rendering compared with the software backend; SDL end-to-end test |
 | `scripts/build-shaders.sh` | GLSL → SPIR-V with `glslc` |
@@ -148,6 +152,7 @@ which is what the software backend assumes for `DST_ALPHA` factors.
 | `es_rgba.frag` | ES's fragment shader: `texture(u_tex, v_tex) * v_col` |
 | `es_alpha.frag` | alpha textures are `R8` images: `vec4(v_col.rgb, v_col.a * texture(u_tex, v_tex).r)` (ES: `GL_LUMINANCE_ALPHA` white + alpha) |
 | `es_color.frag` | `bindTexture(0)` (white texture): `v_col` |
+| `effect.vert`, `effect.frag` | not in ES: Batocera's `grayscale`, `negative` and `scanlines` screen shaders in the software renderer's fixed point (see "Theme shaders") |
 
 The `.spv` files are committed so builds need no shader compiler.
 `scripts/build-shaders.sh` regenerates them with `glslc
@@ -193,6 +198,65 @@ generator word, which records the compiler version);
   invalid slot: their draws are skipped and an error is logged once.
 * Staging buffers grow on demand and are released when larger than 4 MiB
   once their frame is done (a large image is uploaded once).
+
+## Theme shaders (Batocera)
+
+Batocera themes' pointwise `screenshader` effects and the menu background
+`fadeShader`, rendered on the software renderer by
+`renderer::effects`[^theme-rendering], give the same pixels here
+(`vulkan/effects.rs`):
+
+* `set_screen_effects` keeps the frame's effect regions. After the frame's
+  render pass, in the same command buffer, each region in order (clipped
+  to the screen, placed in the window) is copied from the swapchain image
+  into a sampled copy image (`vkCmdCopyImage`; the copy image has the
+  swapchain's format and grows to the largest region), then a second
+  render pass, compatible with the painter's (same framebuffers and
+  dependencies, `LOAD` instead of `CLEAR`, render area and scissor on the
+  region), draws a quad over the region with `effect.frag`: the texel is
+  read with `texelFetch` at the pixel's offset in the region, the effect
+  computed in the software renderer's fixed point (8-bit integers held in
+  floats, weights written as exact binary fractions, factors as exact push
+  constants), blending off, alpha not written. Barriers order the frame's
+  color writes before the copy, the copy before the pass, and the previous
+  frame's reads of the copy image (same queue) before the next copy. With
+  32-bit float arithmetic the output equals the software renderer's
+  effects bit for bit: measured on llvmpipe, Intel (anv) and NVIDIA. The
+  scanline parity (screen rows from the bottom) comes from
+  `gl_FragCoord` through a per-rotation affine map (`scanline_row`).
+* Overlapping regions compound in order, as on the software renderer
+  (each copy reads the result of the regions before). A region partly off
+  the screen only changes the screen's pixels (the GL 2.1 backend clips to
+  the window).
+* The swapchain images need `TRANSFER_SRC`: the first `set_screen_effects`
+  with effects recreates the swapchain with that usage (when the surface
+  supports it; otherwise an error is logged once per swapchain and frames
+  are shown without effects), and later swapchains keep it. Nothing else
+  exists before a theme shows an effect: the render pass, pipeline,
+  shaders, sampler, descriptor set and copy image are created by the first
+  frame with effects and destroyed (after a device wait) when the effects
+  are gone. RetroPie themes never call `set_screen_effects`. Cost while
+  active: per region and drawn frame, two barrier batches, one image copy
+  and one render pass drawing one quad, all on the GPU (no CPU pass, no
+  wait); GPU memory: the copy image (3.7 MB for a 1280x720 region). A
+  larger region later waits for the device once to replace the copy
+  image. Unchanged frames are still skipped (a change of effects forces
+  one redraw).
+* `capture_shown` (the renderer's `capture_frame`) draws the display list
+  on display again, without effects, into an offscreen image the size of
+  the screen, unrotated (`capture_geometry`: the same pixels as the
+  screen, since quarter turns map pixel centers exactly), through a render
+  pass compatible with the painter's that leaves the image a color
+  attachment, then copies it into a host-visible buffer, waits for that
+  frame slot's fence and converts the bytes to `0xFFRRGGBB`
+  (`B8G8R8A8`, `R8G8B8A8` and `A8B8G8R8` formats; another swapchain format,
+  such as a 10-bit one, returns false and the menu background stays
+  unblurred). It runs once when a menu opens over a Batocera theme with a
+  menu `fadeShader`; the image, buffer, render pass and framebuffer are
+  destroyed before it returns (two transient screen-sized allocations,
+  3.7 MB each at 720p).
+* Not rendered, as on the software renderer: `crt`, `pixelate`, region
+  blurs and theme GLSL files.
 
 ## Lifecycle
 
@@ -266,10 +330,23 @@ loader reports; skipped without a loader or device:
   all destroyed after being dropped.
 * `textures_survive_a_backend_restart`: the same textures drawn by two
   successive painters (devices).
+* `screen_effects_and_capture_match_the_software_backend_on_every_device`:
+  six overlapping regions of every effect (two partly off the screen)
+  over rectangles and textures, for each `ScreenRotate`: the GPU's frame
+  with effects equals the software renderer's effects applied to the
+  GPU's own clean frame exactly, and the software backend's frame with
+  effects within 2 per channel; the next frame without effects is clean;
+  nothing exists before the first effect; the copy image covers the
+  largest region and is destroyed with the effects. Captures (rotations
+  0 and 1) match the software frame within 2 and equal a frame drawn for
+  the screen alone.
 * `sdl_backend_presents_and_can_be_recreated`: the whole backend through
   `sdl::create` on SDL's `offscreen` video driver (SDL 3 based libSDL2
   provides Vulkan there through `VK_EXT_headless_surface`): swapchain,
-  presentation with and without VSync, destruction and re-creation.
+  presentation with and without VSync, destruction and re-creation; screen
+  effects (swapchain recreated copyable, a change of effects redraws, an
+  unchanged frame is skipped) and a capture compared with the software
+  frame.
 
 The rendering tests create their instances with the Khronos validation
 layer when it is installed and fail on any error-severity message (the
@@ -319,6 +396,13 @@ enabled and no message (largest channel difference 2, unchanged), plus
 format change is not exercised (it needs a surface whose formats
 change).
 
+Screen effects (2026-11-06): the effects test passes on llvmpipe, Intel
+(anv) and the NVIDIA GPU with the validation layer enabled (also with
+synchronization validation) and no message, the effects bit-identical to
+the software renderer's on each device (frames within 2 of the software
+backend, as above); the SDL test runs the effects and a capture through
+a real swapchain on the NVIDIA GPU.
+
 Not verified here: on-screen X11 / Wayland / KMS windows (window resize
 and `SUBOPTIMAL` paths), a separate present queue family, big-endian hosts
 (the `R8G8B8A8` conversion path is unit tested only), Raspberry Pi v3dv,
@@ -359,10 +443,6 @@ and frame timing.
 
 # Open issues
 
-* Batocera's screen effects and the frame read-back for the menu
-  background (`Backend::set_screen_effects`, `capture_shown`) are not
-  implemented: the frames are shown without them (the GL backend has
-  them).
 * Vulkan portability (MoltenVK) would need `VK_KHR_portability_enumeration`
   and is not attempted.
 
@@ -373,3 +453,4 @@ and frame timing.
 [^vk-spec]: Vulkan 1.0 specification
 [^ash]: ash 0.38
 [^sdl-vulkan]: SDL `SDL_vulkan.h`
+[^theme-rendering]: Batocera theme rendering notes

@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees, reflections and extra colors, nine-patch color pulses, video picture effects and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, a menu blur computed once), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:14:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:40:58Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -271,7 +271,15 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 
 * `screenshader` effects apply to the final pixels of their region,
   including what is drawn above the element (Batocera post-processes what
-  was drawn before it).
+  was drawn before it). Every backend gives the software renderer's
+  pixels for them and for the frame read-back: GL 2.1 / GLES 2.0 with
+  fragment shaders (see the [SDL / OpenGL notes](/porting/backend-sdl-gl.md),
+  "Theme shaders"), legacy GL 1.4 / GLES 1 with a CPU pass over a
+  read-back (see the [legacy GL notes](/porting/backend-gl-legacy.md),
+  "Theme shaders"), Vulkan with a copy and a fragment pass (see the
+  [Vulkan notes](/porting/backend-vulkan.md), "Theme shaders"). Only the
+  pointwise bundled shaders are rendered, on every backend: `crt`,
+  `pixelate`, region blurs and theme GLSL files are not.
 * Saturation is applied to the texture before the vertex color (Batocera
   applies it to the modulated color); grayscale `colorize` multiplies the
   baked texture.
@@ -327,13 +335,6 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   cached `MenuBackgroundShader` frame under the overlay color. Carbon's
   default `menuShader` is its own GLSL file (`gaussianblur.glsl`), not
   rendered by the software renderer anyway[^carbon].
-* Screen effects and the frame read-back on the legacy GL (1.4 / GLES 1)
-  and Vulkan backends (they ignore `set_screen_effects` and
-  `capture_frame`). The GL 2.1 / GLES 2.0 backend renders both with the
-  software renderer's results (see the
-  [SDL / OpenGL notes](/porting/backend-sdl-gl.md), "Theme shaders"); like
-  the software renderer, it does not run `crt`, `pixelate`, region blurs
-  or theme GLSL files.
 
 ## Integration (other modules)
 
