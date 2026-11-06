@@ -8,8 +8,12 @@
 #
 # Environment: ES_REFERENCE_DIR (default target/es-reference),
 # ES_RESOLUTION (default "1280 720"), ES_KEYS (xdotool key names sent one by
-# one, 0.5 s apart, before the screenshot, e.g. "Right Return").
-# Needs xvfb, x11-apps (xwd), imagemagick (convert) and xdotool.
+# one, 0.5 s apart, before the screenshot, e.g. "Right Return"), ES_GL_DUMP
+# (a directory: ES runs with tools/es-reference/gl-draw-dump.c preloaded,
+# which leaves there the draw calls of the last frame, frame.txt, and the
+# RGBA textures uploaded).
+# Needs xvfb, x11-apps (xwd), imagemagick (convert) and xdotool, plus a C
+# compiler for ES_GL_DUMP.
 set -eu
 cd "$(dirname "$0")/../.."
 root_dir=$(pwd)
@@ -24,6 +28,17 @@ resolution=${ES_RESOLUTION:-1280 720}
 if [ ! -x "$es" ]; then
   echo "missing $es: run scripts/build-es-reference.sh" >&2
   exit 1
+fi
+
+preload=
+if [ -n "${ES_GL_DUMP:-}" ]; then
+  mkdir -p "$ES_GL_DUMP"
+  ES_GL_DUMP=$(cd "$ES_GL_DUMP" && pwd)
+  export ES_GL_DUMP
+  preload=$out_dir/gl-draw-dump.so
+  if [ ! "$preload" -nt tools/es-reference/gl-draw-dump.c ]; then
+    cc -O1 -shared -fPIC -o "$preload" tools/es-reference/gl-draw-dump.c -ldl
+  fi
 fi
 
 home=$(mktemp -d)
@@ -45,9 +60,9 @@ export LIBGL_ALWAYS_SOFTWARE=1
 # The inner script runs with DISPLAY set by xvfb-run.
 # shellcheck disable=SC2016
 inner='
-es=$1 home=$2 shot=$3 seconds=$4 keys=$5 w=$6 h=$7
-shift 7
-"$es" --home "$home" --windowed --resolution "$w" "$h" --no-splash "$@" &
+es=$1 home=$2 shot=$3 seconds=$4 keys=$5 w=$6 h=$7 preload=$8
+shift 8
+LD_PRELOAD=$preload "$es" --home "$home" --windowed --resolution "$w" "$h" --no-splash "$@" &
 pid=$!
 sleep "$seconds"
 if ! kill -0 "$pid" 2>/dev/null; then
@@ -68,7 +83,7 @@ wait "$pid"
 # shellcheck disable=SC2086
 set +e
 xvfb-run -a -s "-screen 0 ${resolution% *}x${resolution#* }x24" \
-  sh -c "$inner" sh "$es" "$home" "$shot" "$seconds" "${ES_KEYS:-}" $resolution "$@"
+  sh -c "$inner" sh "$es" "$home" "$shot" "$seconds" "${ES_KEYS:-}" $resolution "$preload" "$@"
 status=$?
 set -e
 if [ -f "$home/.emulationstation/es_log.txt" ]; then
