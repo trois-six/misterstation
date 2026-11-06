@@ -32,8 +32,11 @@
 //! normalizes its arguments first, like ES), strings built here from
 //! valid strings are not validated as UTF-8 again, [`exists_as`] lets
 //! a caller answer [`exists`] for another spelling of a file already
-//! `stat`ed, and [`exists`]'s cache keeps each folder once for all its
-//! paths (`ExistsIndex`).
+//! `stat`ed, [`exists`]'s cache keeps each folder once for all its
+//! paths (`ExistsIndex`), [`get_canonical_path`] neither `stat`s nor asks
+//! the cwd for an absolute path (its own absolute path), and
+//! [`get_canonical_path_with`] lets a caller answer the symbolic link
+//! checks (a theme loading pass remembers them per folder).
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -538,12 +541,30 @@ pub fn get_escaped_path(path: &str) -> String {
 /// cwd but rooted at `/` (`foo/bar` gives `/foo/bar`). A symlink whose
 /// target cannot be read gives `""`.
 pub fn get_canonical_path(path: &str) -> String {
+    get_canonical_path_with(path, |item| is_symlink(item).then(|| resolve_symlink(item)))
+}
+
+/// [`get_canonical_path`] with the symbolic links answered by
+/// `link_target`: `None` for a path that is not a symbolic link, else its
+/// target ([`resolve_symlink`]: `""` when unreadable). [`get_canonical_path`]
+/// asks the file system (an `lstat`, then a `readlink` for a link); a
+/// caller that canonicalizes many paths of the same folders (a theme
+/// loading pass) can remember the answers per folder.
+pub fn get_canonical_path_with(
+    path: &str,
+    mut link_target: impl FnMut(&str) -> Option<String>,
+) -> String {
     // temporary hack for builtin resources
     if path.as_bytes().starts_with(b":/") {
         return path.to_owned();
     }
 
-    let mut path = if exists(path) {
+    // Performance (same result): an absolute path is its own absolute path,
+    // so ES's `exists` and `getCWDPath` (a `stat` the first time, a
+    // `getcwd` every time) cannot change it: skipped, as Batocera does.
+    let mut path = if is_absolute(path) {
+        get_generic_path(path)
+    } else if exists(path) {
         get_absolute_path(path, &get_cwd_path())
     } else {
         get_generic_path(path)
@@ -587,9 +608,7 @@ pub fn get_canonical_path(path: &str) -> String {
             path.push_str(item);
 
             // resolve symlink
-            if is_symlink(&path) {
-                let resolved = resolve_symlink(&path);
-
+            if let Some(resolved) = link_target(&path) {
                 resolutions += 1;
                 if resolved.is_empty() || resolutions > MAXSYMLINKS {
                     return String::new();
@@ -1416,6 +1435,113 @@ mod tests {
         symlink("loop_a", format!("{root}/loop_b")).unwrap();
         assert_eq!(get_canonical_path(&format!("{root}/loop_a")), "");
         assert_eq!(get_canonical_path(&format!("{root}/loop_b/x")), "");
+    }
+
+    /// ES's `getCanonicalPath`, kept here as written (an `exists` and a
+    /// `getCWDPath` for every path, `isSymlink` then `resolveSymlink`) to
+    /// check the shortcuts against.
+    fn es_canonical_path(path: &str) -> String {
+        if path.as_bytes().starts_with(b":/") {
+            return path.to_owned();
+        }
+        let mut path = if exists(path) {
+            get_absolute_path(path, &get_cwd_path())
+        } else {
+            get_generic_path(path)
+        };
+        let mut resolutions = 0;
+        let mut scan = true;
+        while scan {
+            let source = get_generic_path(&std::mem::take(&mut path));
+            let mut it = source.split('/').filter(|item| !item.is_empty());
+            scan = false;
+            while let Some(item) = it.next() {
+                if item == "." {
+                    continue;
+                }
+                if item == ".." {
+                    if let Some(offset) = path.rfind('/') {
+                        path.truncate(offset);
+                    }
+                    continue;
+                }
+                path.push('/');
+                path.push_str(item);
+                if is_symlink(&path) {
+                    let resolved = resolve_symlink(&path);
+                    resolutions += 1;
+                    if resolved.is_empty() || resolutions > 40 {
+                        return String::new();
+                    }
+                    path = if is_absolute(&resolved) {
+                        resolved
+                    } else {
+                        get_parent(&path) + "/" + &resolved
+                    };
+                    for rest in it.by_ref() {
+                        if !path.is_empty() {
+                            path.push('/');
+                        }
+                        path.push_str(rest);
+                    }
+                    scan = true;
+                    break;
+                }
+            }
+        }
+        path
+    }
+
+    #[test]
+    fn canonical_path_shortcuts_agree_with_es() {
+        let _g = crate::core::test_lock::lock();
+        let (_dir, root) = tmp();
+        std::fs::create_dir_all(format!("{root}/real/sub")).unwrap();
+        std::fs::write(format!("{root}/real/sub/file"), b"x").unwrap();
+        symlink(format!("{root}/real"), format!("{root}/abs")).unwrap();
+        symlink("real/sub", format!("{root}/rel")).unwrap();
+        symlink("../real", format!("{root}/real/sub/up")).unwrap();
+        symlink(format!("{root}/loop_b"), format!("{root}/loop_a")).unwrap();
+        symlink("loop_a", format!("{root}/loop_b")).unwrap();
+        symlink("nowhere", format!("{root}/dangling")).unwrap();
+
+        let paths = [
+            format!("{root}/real/./sub/../sub/file"),
+            format!("{root}/abs/sub/file"),
+            format!("{root}/abs/sub/../../abs/sub/file"),
+            format!("{root}/rel/file"),
+            format!("{root}/rel/../sub/file"),
+            format!("{root}/real/sub/up/sub/up/sub/file"),
+            format!("{root}/real/sub/missing/../file"),
+            format!("{root}/missing/x/../y"),
+            format!("{root}/dangling/x"),
+            format!("{root}/loop_a"),
+            format!("{root}/loop_b/x"),
+            format!("{root}//real//sub/"),
+            format!("{root}\\real\\sub\\file"),
+            "/".to_owned(),
+            "/..".to_owned(),
+            String::new(),
+            ":/help.svg".to_owned(),
+            "no-such-dir-misterstation/x/../y".to_owned(),
+            "./no-such-dir-misterstation".to_owned(),
+        ];
+        for path in &paths {
+            let es = es_canonical_path(path);
+            assert_eq!(get_canonical_path(path), es, "{path}");
+            // the links answered by the caller (here from a table filled
+            // on first use): same result
+            let mut links = HashMap::new();
+            for _ in 0..2 {
+                let with = get_canonical_path_with(path, |item| {
+                    links
+                        .entry(item.to_owned())
+                        .or_insert_with(|| is_symlink(item).then(|| resolve_symlink(item)))
+                        .clone()
+                });
+                assert_eq!(with, es, "{path}");
+            }
+        }
     }
 
     #[test]
