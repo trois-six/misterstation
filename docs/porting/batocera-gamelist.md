@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T11:46:22Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -148,6 +148,19 @@ mouse click), see "Changes needed elsewhere".
   Only elements the theme defines get a component; they are not faded with
   ES's panel (Batocera animates them with storyboards, which the component
   layer plays).
+* Grid view media with a Batocera theme: Batocera's grid has no default
+  `md_marquee`, `md_image` or `md_video`; `DetailedContainer` creates
+  them only when the view defines them as elements of their own type (an
+  `image` with properties, a `video`) not hidden[^b-detailed]. The grid
+  view keeps ES's three components (hidden off screen at (2, 2), the
+  screen as their maximum size) and, with a Batocera theme, hides each
+  one its theme does not define that way after `applyTheme`. Without
+  this, a `<control>` of that name (storyboards and a clip rectangle,
+  like carbon's animated info bar on `grid`, `Tiles` and `Boxes`) made
+  ES's `applyTheme` show the selected game's image at the top-left
+  corner, about 480x360 at 1280x720. RetroPie themes are unchanged (any
+  element shows them, as in ES). Cost: three element lookups per theme
+  change.
 * V10 per-game theme files: with a `gameextras` element (`path` or a
   `{game:...}` binding), on a cursor change the view looks for
   `<rom>.xml`, `<crc32>.xml`, `<rom>/theme.xml`, `<crc32>/theme.xml` in
@@ -246,7 +259,9 @@ JUMP TO and SELECT RANDOM GAME in the list options
   system, chains, metadata types, global), breadcrumbs, game time texts,
   the folder preview, a Batocera theme's new elements (created only when
   themed, favorite toggles, game time) and per-game theme files applied
-  and removed.
+  and removed; the grid view's media shown only when a Batocera theme
+  defines them as elements of their own type (not for a `<control>`),
+  and for any element with a RetroPie theme.
 
 [^features]: Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
