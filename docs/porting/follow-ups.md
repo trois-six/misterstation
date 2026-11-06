@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T21:46:57Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:18:49Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -27,7 +27,7 @@ sources:
 
 | Gap | ES behavior | Fix |
 |---|---|---|
-| The carousel's logos and the game list's header logo still differ from ES on their edges (part of the 2829 system and 3144 gamelist differing pixels)[^es-reference] | the same rasters (svg_pixels) drawn by llvmpipe | find whether the height they are rasterized at or the software renderer's sampling at sub-pixel positions and scales differs |
+| The selected carousel logo still differs from ES's screenshot (135 of the 2478 system figure; side logos, header bar and help bar are identical since `GL_LINEAR` minification)[^es-reference] | its footprint is exactly 1 (383 texels over 384 pixels): GL 2.1 magnifies with `GL_NEAREST`, as the software renderer does, but llvmpipe picks `GL_LINEAR` on most 2x2 pixel quads from floating-point derivatives | none on our side; confirm on a real GPU (Raspberry Pi, GL renderer) and close |
 
 # Input (CEC)
 
@@ -41,6 +41,7 @@ sources:
 |---|---|
 | Mouse drag and wheel on the game carousel (V1) | with mouse and touch input (I8) |
 | Rotated quads (`software::triangle`) still use the general per-pixel loop | specialized spans if a screen draws them (none of the profiled ones does) |
+| `GL_LINEAR` minification costs the software renderer 6-30 instructions per drawn pixel where images are drawn 1-2x smaller (grid scrolling frame about 21 -> 34 ms, carousel frame about 85 -> 102 ms on the DE10-Nano, estimated) | measure on the board; a NEON version of `lerp_texel` if too slow |
 | The start-up heap peak is the largest gamelist's parsed document (about 2.2 times the file) on top of the systems loaded meanwhile: with threaded loading on several workers, 8 to 10 MB above the sequential peak with 8,050 games (the DE10-Nano's single worker loads in order); see [the data model notes](/porting/app-data.md) | a smaller document (pugixml port's node array), or a gamelist byte budget on multi-core boards if their start-up time may pay for it |
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept deliberately: unwinding tables cost binary size and a panic is a bug to fix |
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
