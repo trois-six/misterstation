@@ -17,6 +17,8 @@
 //! they are idempotent, so the result is the same without the per-frame
 //! work and allocations.
 
+mod batocera;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -104,6 +106,9 @@ pub struct GridTileComponent {
     anim_position: Rc<Cell<Vec3>>,
 
     applied: Applied,
+
+    /// Batocera's sub-elements (`None` for RetroPie themes).
+    bato: Option<Box<batocera::TileBatocera>>,
 }
 
 impl Default for GridTileComponent {
@@ -163,6 +168,7 @@ impl GridTileComponent {
                 image_max_size: None,
                 background_image: ":/frame.png".to_owned(),
             },
+            bato: None,
         };
 
         c.update_image_draw_hint();
@@ -206,14 +212,20 @@ impl GridTileComponent {
         self.selected
     }
 
-    /// `reset`.
+    /// `reset` (Batocera's `resetImages` also clears the label and the
+    /// marquee).
     pub fn reset(&mut self) {
+        if self.bato.is_some() {
+            self.set_label("");
+            self.set_marquee("");
+        }
         self.set_image("");
     }
 
     /// `setImage(const std::string&)`.
     pub fn set_image(&mut self, path: &str) {
         self.image.borrow_mut().set_image(path, false);
+        self.invalidate_batocera();
 
         // Resize now to prevent flickering images when scrolling
         self.resize();
@@ -222,6 +234,7 @@ impl GridTileComponent {
     /// `setImage(const std::shared_ptr<TextureResource>&)`.
     pub fn set_image_texture(&mut self, texture: Option<Rc<TextureResource>>) {
         self.image.borrow_mut().set_image_texture(texture);
+        self.invalidate_batocera();
 
         // Resize now to prevent flickering images when scrolling
         self.resize();
@@ -238,6 +251,11 @@ impl GridTileComponent {
     ) {
         if self.selected == selected && !force {
             return;
+        }
+
+        // batocera: the themed children's selection storyboards
+        if self.selected != selected && self.bato.is_some() {
+            self.handle_storyboard(selected);
         }
 
         self.selected = selected;
@@ -337,6 +355,10 @@ impl GridTileComponent {
 
     /// `resize`.
     fn resize(&mut self) {
+        if self.bato.is_some() {
+            self.resize_batocera();
+            return;
+        }
         self.calc_current_properties();
         let cur = self.current_properties;
 
@@ -432,6 +454,7 @@ impl GridTileComponent {
         self.default_properties.size = size;
         self.selected_properties.size = size * selected_zoom;
         self.update_image_draw_hint();
+        self.invalidate_batocera();
     }
 
     /// `mDefaultProperties`.
@@ -565,6 +588,10 @@ impl GuiComponent for GridTileComponent {
     /// ES quirk: the transform is `getTransform() * parentTrans` (reversed)
     /// and only the tile's own visibility flag is checked.
     fn render(&mut self, parent_trans: &Transform) {
+        if self.bato.is_some() {
+            self.render_batocera(parent_trans);
+            return;
+        }
         let trans = self.get_transform() * *parent_trans;
 
         if self.visible {
@@ -579,6 +606,11 @@ impl GuiComponent for GridTileComponent {
         self.base.update_self(delta_time);
         self.apply_animated_zoom();
         self.base.update_children(delta_time);
+
+        if self.bato.is_some() {
+            self.update_batocera(delta_time);
+            return;
+        }
 
         self.calc_current_properties();
         let cur = self.current_properties;
@@ -629,6 +661,25 @@ impl GuiComponent for GridTileComponent {
             apply_theme_to_properties(elem, &mut self.selected_properties);
         }
         self.update_image_draw_hint();
+
+        // batocera: the `gridtile.*` sub-elements
+        if theme.is_batocera() {
+            self.apply_batocera_theme(theme, view);
+        }
+    }
+
+    fn on_show(&mut self) {
+        for c in &self.base.children {
+            c.borrow_mut().on_show();
+        }
+        self.on_show_batocera();
+    }
+
+    fn on_hide(&mut self) {
+        for c in &self.base.children {
+            c.borrow_mut().on_hide();
+        }
+        self.on_hide_batocera();
     }
 }
 
@@ -945,5 +996,146 @@ mod tests {
         assert_eq!(texture.reduction(), 1);
         settings::set_bool("OptimizeVRAM", saved.0);
         settings::set_string("Renderer", &saved.1);
+    }
+
+    fn png_file(dir: &std::path::Path, name: &str, w: u32, h: u32) -> String {
+        let path = dir.join(name);
+        image::RgbaImage::from_pixel(w, h, image::Rgba([10, 20, 30, 255]))
+            .save(&path)
+            .unwrap();
+        path.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn retropie_tiles_have_no_batocera_state() {
+        let _lock = crate::core::test_lock::lock();
+        let mut t = tile();
+        let theme = test_util::theme(
+            r#"<view name="grid"><gridtile name="default"><size>0.1 0.2</size></gridtile></view>"#,
+        );
+        t.apply_theme(&theme, "grid", "gridtile", theme_flags::ALL);
+        assert!(!t.is_batocera());
+        assert!(t.label().is_none());
+        assert!(!t.image().borrow().has_batocera_properties());
+    }
+
+    /// Carbon's grid (`views/grid.xml`, `views/tiles.xml`): label,
+    /// favorite flag, selection framing the image, the selected
+    /// background's color pulse.
+    #[test]
+    fn batocera_sub_elements_lay_the_tile_out() {
+        let _lock = crate::core::test_lock::lock();
+        let _rec = Recorder::install(1280, 720);
+        let dir = tempfile::tempdir().unwrap();
+        let fav = png_file(dir.path(), "fav.png", 8, 8);
+        let game = png_file(dir.path(), "game.png", 100, 50);
+        let theme = test_util::theme_batocera(&format!(
+            r#"<view name="grid">
+                <gridtile name="default">
+                    <size>0.25 0.25</size>
+                    <padding>5 5</padding>
+                    <selectionMode>image</selectionMode>
+                    <imageColor>FFFFFFB0</imageColor>
+                </gridtile>
+                <gridtile name="selected"><imageColor>FFFFFFFF</imageColor></gridtile>
+                <text name="gridtile">
+                    <color>FFFFFF80</color>
+                    <size>1 0.24</size>
+                </text>
+                <text name="gridtile:selected"><color>FFFFFFFF</color></text>
+                <image name="gridtile.favorite">
+                    <path>{fav}</path>
+                    <pos>0.9 0.1</pos>
+                    <maxSize>0.1 0.1</maxSize>
+                </image>
+                <ninepatch name="gridtile.background:selected">
+                    <animateColor>EFEF60B0</animateColor>
+                    <animateColorTime>750</animateColorTime>
+                </ninepatch>
+            </view>"#
+        ));
+        let mut t = tile();
+        t.apply_theme(&theme, "grid", "gridtile", theme_flags::ALL);
+        assert!(t.is_batocera());
+        t.set_image(&game);
+        t.set_label("Sonic");
+        t.set_favorite(true);
+        t.update(16);
+
+        let size = Vec2::new(320.0, 180.0);
+        assert_eq!(t.get_size(), size);
+        // the label takes the bottom 24 % of the tile (truncated)
+        let label = t.label().unwrap();
+        assert_eq!(label.text(), "Sonic");
+        assert!(label.is_visible());
+        let label_h = (180.0f32 * 0.24) as i32 as f32;
+        assert_eq!(label.get_position(), Vec3::new(0.0, 180.0 - label_h, 0.0));
+        assert_eq!(label.get_size(), Vec2::new(320.0, label_h));
+        // the image fits the area above it, inside the padding
+        let area = Vec2::new(320.0 - 10.0, 180.0 - 5.0 - label_h);
+        let img = t.image().borrow();
+        assert_eq!(
+            img.get_position(),
+            Vec3::new(5.0 + area.x / 2.0, 5.0 + area.y / 2.0, 0.0)
+        );
+        let img_size = img.get_size();
+        assert!(img_size.y <= area.y && img_size.x <= area.x);
+        drop(img);
+        // the favorite flag is placed in the image's box
+        assert!(t.favorite().unwrap().is_visible());
+        // selectionMode image: the background frames the image
+        let bg_size = t.background().borrow().get_size();
+        assert_eq!(bg_size, img_size + Vec2::new(10.0, 10.0));
+
+        // selected: the label's color and the background's pulse
+        t.set_selected(true, false, None, false);
+        t.update(16);
+        assert_eq!(t.get_size(), size * 1.2);
+        assert_eq!(t.label().unwrap().get_size().x, 384.0);
+        let bg = t.background().borrow();
+        // the pulse starts at `animateColor`
+        assert_eq!(bg.vertices().unwrap()[0].col, 0xEFEF60B0);
+    }
+
+    #[test]
+    fn batocera_tile_children_play_selection_storyboards() {
+        let _lock = crate::core::test_lock::lock();
+        let _rec = Recorder::install(1280, 720);
+        crate::core::components::register_theme_extras();
+        let theme = test_util::theme_batocera(
+            r#"<view name="grid">
+                <gridtile name="default">
+                    <rectangle name="glow">
+                        <color>FFFFFFFF</color>
+                        <storyboard event="activate">
+                            <animation property="opacity" from="0" to="1" duration="100"/>
+                        </storyboard>
+                    </rectangle>
+                </gridtile>
+            </view>"#,
+        );
+        let mut t = tile();
+        t.apply_theme(&theme, "grid", "gridtile", theme_flags::ALL);
+        t.on_show();
+        t.set_selected(true, false, None, false);
+        t.update(50);
+        let extras = &t.bato.as_ref().unwrap().extras;
+        assert_eq!(extras.len(), 1);
+        let opacity = extras[0].borrow().get_opacity();
+        assert!(opacity > 100 && opacity < 160, "{opacity}");
+    }
+
+    #[test]
+    fn item_templates_leave_the_tiles_alone() {
+        let _lock = crate::core::test_lock::lock();
+        let theme = test_util::theme_batocera(
+            r#"<view name="grid">
+                <imagegrid name="gamegrid"><itemTemplate><text name="t"/></itemTemplate></imagegrid>
+                <text name="gridtile"><color>FFFFFF80</color></text>
+            </view>"#,
+        );
+        let mut t = tile();
+        t.apply_theme(&theme, "grid", "gridtile", theme_flags::ALL);
+        assert!(!t.is_batocera());
     }
 }

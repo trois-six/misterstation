@@ -73,12 +73,69 @@ pub struct ImageGridData {
 pub trait ImageGridObject {
     /// `getType() == FOLDER`.
     fn is_folder(&self) -> bool;
+
+    /// Batocera's `favorite` property (the tile's `gridtile.favorite`).
+    fn is_favorite(&self) -> bool {
+        false
+    }
+
+    /// Batocera's `cheevos` property (the tile's `gridtile.cheevos`).
+    fn has_cheevos(&self) -> bool {
+        false
+    }
+
+    /// Batocera's `marquee` property (the tile's `gridtile.marquee`).
+    fn marquee_path(&self) -> String {
+        String::new()
+    }
 }
 
 impl ImageGridObject for FileDataRef {
     fn is_folder(&self) -> bool {
         self.get_type() == FileType::Folder
     }
+
+    fn is_favorite(&self) -> bool {
+        crate::app::file_data::FileData::is_favorite(self)
+    }
+
+    fn has_cheevos(&self) -> bool {
+        let id = self
+            .metadata
+            .borrow()
+            .get_opt("cheevosId")
+            .unwrap_or("")
+            .to_owned();
+        crate::core::utils::string_util::to_integer(&id) > 0
+    }
+
+    fn marquee_path(&self) -> String {
+        self.get_marquee_path()
+    }
+}
+
+/// Batocera's `loadTile` for the tile parts of a `batocera` theme: the
+/// label (without the favorite glyph when the tile shows the favorite
+/// flag), the marquee when the tile has one, the favorite and cheevos
+/// flags.
+fn load_batocera_tile<T: ImageGridObject>(tile: &mut GridTileComponent, name: &str, object: &T) {
+    let favorite = object.is_favorite();
+    // Remove favorite text glyph
+    let label = match name.strip_prefix("\u{F006} ") {
+        Some(rest) if favorite && tile.has_favorite_media() => rest,
+        _ => name,
+    };
+    tile.set_label(label);
+    if tile.has_marquee() {
+        let marquee = object.marquee_path();
+        if resource_manager::file_exists(&marquee) {
+            tile.set_marquee(&marquee);
+        } else {
+            tile.set_marquee("");
+        }
+    }
+    tile.set_favorite(favorite);
+    tile.set_cheevos(object.has_cheevos());
 }
 
 /// C integer division; a zero divisor gives 0 (what ARM's run-time
@@ -154,6 +211,9 @@ pub struct ImageGridComponent<T> {
 
     /// The `<itemTemplate>` of a batocera theme (`None` otherwise).
     template: Option<Box<GridTemplate<T>>>,
+    /// A batocera theme: the view the tiles are themed from (Batocera's
+    /// `mName`, the custom view's name; ES's tiles always read `grid`).
+    batocera_view: Option<String>,
 }
 
 impl<T: ImageGridObject + 'static> Default for ImageGridComponent<T> {
@@ -210,6 +270,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             tiles_update_pending: Rc::new(Cell::new(false)),
             previous_textures: Vec::new(),
             template: None,
+            batocera_view: None,
         }
     }
 
@@ -556,7 +617,8 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                 tile.set_image("");
 
                 if let Some(theme) = &self.theme {
-                    tile.apply_theme(theme, "grid", "gridtile", theme_flags::ALL);
+                    let view = self.batocera_view.as_deref().unwrap_or("grid");
+                    tile.apply_theme(theme, view, "gridtile", theme_flags::ALL);
                 }
 
                 if self.auto_layout.x != 0.0 && self.auto_layout.y != 0.0 {
@@ -660,6 +722,12 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                 tile.set_image(&self.default_folder_texture);
             } else {
                 tile.set_image(&self.default_game_texture);
+            }
+
+            // batocera: Batocera's `loadTile` (label, marquee, favorite and
+            // cheevos flags of the `gridtile.*` sub-elements)
+            if tile.is_batocera() {
+                load_batocera_tile(tile, &entry.name, &entry.object);
             }
 
             if update_selected_state {
@@ -840,6 +908,25 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         for c in &self.base.children {
             c.borrow_mut().on_hide();
         }
+        if self.batocera_view.is_some() {
+            for tile in &mut self.tiles {
+                tile.on_hide();
+            }
+        }
+    }
+
+    fn on_show(&mut self) {
+        // GuiComponent::onShow
+        for c in &self.base.children {
+            c.borrow_mut().on_show();
+        }
+        // batocera: Batocera's tiles are children (their storyboards and
+        // playlists run while shown)
+        if self.batocera_view.is_some() {
+            for tile in &mut self.tiles {
+                tile.on_show();
+            }
+        }
     }
 
     fn update(&mut self, delta_time: i32) {
@@ -966,6 +1053,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
         // Keep the theme pointer to apply it on the tiles later on
         self.theme = Some(theme.clone());
+        self.batocera_view = theme.is_batocera().then(|| view.to_owned());
 
         let screen = Vec2::new(
             renderer::get_screen_width() as f32,
@@ -1756,5 +1844,60 @@ mod tests {
         let sel = g.tiles()[8].selected_properties().size;
         // (setMatrix rounds the translation)
         assert_eq!(x0, (100.0 + 64.0 - sel.x / 2.0).round());
+    }
+
+    /// A batocera theme's `gridtile.*` elements: each shown tile gets its
+    /// entry's name (without the favorite glyph when the tile shows the
+    /// favorite flag) and favorite flag; the tiles are themed from the
+    /// grid's (custom) view.
+    #[test]
+    fn batocera_tiles_get_labels_and_flags() {
+        let _lock = crate::core::test_lock::lock();
+        let _rec = Recorder::install(1280, 720);
+        test_util::screen();
+
+        #[derive(Debug, Clone, PartialEq)]
+        struct Game(bool);
+        impl ImageGridObject for Game {
+            fn is_folder(&self) -> bool {
+                false
+            }
+            fn is_favorite(&self) -> bool {
+                self.0
+            }
+        }
+
+        let (dir, paths) = images(2);
+        let fav = paths[0].to_str().unwrap();
+        let theme = test_util::theme_batocera(&format!(
+            r#"<view name="grid">
+                <imagegrid name="gamegrid"><margin>0 0</margin><size>0.4 0.4</size></imagegrid>
+                <gridtile name="default"><size>0.1 0.1</size></gridtile>
+               </view>
+               <customView name="Tiles" inherits="grid">
+                <text name="gridtile"><size>1 0.3</size></text>
+                <image name="gridtile.favorite"><path>{fav}</path></image>
+               </customView>"#
+        ));
+        let mut g: ImageGridComponent<Game> = ImageGridComponent::new();
+        g.add("\u{F006} Sonic", paths[0].to_str().unwrap(), Game(true));
+        g.add("Tails", paths[1].to_str().unwrap(), Game(false));
+        g.apply_theme(&theme, "Tiles", "gamegrid", theme_flags::ALL);
+        g.on_show();
+        g.update(16);
+        g.render(&Transform::IDENTITY);
+        let tiles = g.tiles();
+        let shown: Vec<_> = tiles.iter().filter(|t| t.is_tile_visible()).collect();
+        assert_eq!(shown.len(), 2);
+        assert!(shown.iter().all(|t| t.is_batocera()));
+        assert_eq!(shown[0].label().unwrap().text(), "Sonic");
+        assert!(shown[0].favorite().unwrap().is_visible());
+        assert_eq!(shown[1].label().unwrap().text(), "Tails");
+        assert!(!shown[1].favorite().unwrap().is_visible());
+        drop(dir);
+
+        // a RetroPie theme keeps ES's tiles
+        let (g, _dir) = grid(2, "");
+        assert!(g.tiles().iter().all(|t| !t.is_batocera()));
     }
 }
