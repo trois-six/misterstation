@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:16:24Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:16:55Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -163,6 +163,21 @@ mouse click), see "Changes needed elsewhere".
   Only elements the theme defines get a component; they are not faded with
   ES's panel (Batocera animates them with storyboards, which the component
   layer plays).
+* Description with a Batocera theme (`DetailedContainer::onThemeChanged`[^b-detailed]):
+  * the default layout of the labels and values is computed before the
+    theme is applied, on Batocera's five rows (its ten components: ES's
+    eight, the game time and the favorite), so a description the theme
+    does not place stays in its default box at the bottom left
+    (`0.01 w`, under the default fifth row, down to the bottom of the
+    screen) even when the theme moves the labels away. ES places the
+    values next to the themed labels before computing the description's
+    box, so a theme hiding the labels at `2 2` (the NeoGeo theme) pushes
+    the description off the screen: RetroPie themes keep that (ES quirk);
+  * Batocera's description is a vertically scrolling text of the box's
+    size: a box at most 1.8 lines tall shows the first line of the
+    description, whole and clipped to the box (no "..."). Taller boxes
+    keep ES's scrolling container.
+  Cost: one font height compared per theme change; none per frame.
 * Grid view media with a Batocera theme: Batocera's grid has no default
   `md_marquee`, `md_image` or `md_video`; `DetailedContainer` creates
   them only when the view defines them as elements of their own type (an

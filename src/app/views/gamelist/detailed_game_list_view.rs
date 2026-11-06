@@ -23,7 +23,7 @@ use crate::core::components::date_time_component::DateTimeComponent;
 use crate::core::components::i_list::IListComponent;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::scrollable_container::ScrollableContainer;
-use crate::core::components::text_component::TextComponent;
+use crate::core::components::text_component::{AutoScroll, MultiLine, TextComponent};
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
@@ -73,6 +73,15 @@ pub const LBL_TEXTS: [&str; 8] = [
     n_("Times played: "),
 ];
 
+/// The rows of Batocera's default metadata layout: its ten components
+/// (ES's eight, then the game time and favorite, hidden unless themed)
+/// in two columns, `components.size() / 2` rows.
+const BATOCERA_MD_ROWS: usize = 5;
+
+/// Batocera's `TextComponent` multi-line rule: a box no taller than this
+/// many lines shows one line.
+const BATOCERA_ONE_LINE_MAX: f32 = 1.8;
+
 /// `Font::get(FONT_SIZE_SMALL)`.
 pub(crate) fn small_font() -> Rc<Font> {
     Font::get(font_size_small() as i32, FONT_PATH_REGULAR)
@@ -100,6 +109,9 @@ pub struct MetaDataPanel {
 
     pub desc_container: Rc<RefCell<ScrollableContainer>>,
     pub description: Rc<RefCell<TextComponent>>,
+    /// The description is a single clipped line (Batocera dialect, box
+    /// at most [`BATOCERA_ONE_LINE_MAX`] lines tall).
+    desc_one_line: Cell<bool>,
 }
 
 impl MetaDataPanel {
@@ -120,6 +132,7 @@ impl MetaDataPanel {
                 DESCRIPTION_SCROLL_DELAY,
             )),
             description: gui_component::make(TextComponent::new()),
+            desc_one_line: Cell::new(false),
         }
     }
 
@@ -190,10 +203,15 @@ impl MetaDataPanel {
 
     /// `initMDLabels()`.
     pub fn init_md_labels(&self, size: crate::core::math::Vec2) {
+        self.layout_md_labels(size, self.labels.len() / 2);
+    }
+
+    /// `initMDLabels()` with `row_count` rows (ES: `components.size() / 2`
+    /// of its eight; Batocera: [`BATOCERA_MD_ROWS`]).
+    fn layout_md_labels(&self, size: crate::core::math::Vec2, row_count: usize) {
         let components = &self.labels;
 
         let col_count: usize = 2;
-        let row_count: usize = components.len() / 2;
 
         let start = Vec3::new(size.x * 0.01, size.y * 0.625, 0.0);
 
@@ -275,16 +293,32 @@ impl MetaDataPanel {
 
     /// The labels, values, name and description part of `onThemeChanged`
     /// (from `initMDLabels()` on), without the final `sortChildren()`.
+    ///
+    /// Batocera dialect (its `DetailedContainer::onThemeChanged`): the
+    /// default layout, on Batocera's five rows, is computed before any
+    /// label is themed, so the default description box stays at the
+    /// bottom left even when the theme moves the labels away (ES places
+    /// the values, and the description under them, after the themed
+    /// labels: a theme hiding them at `2 2` pushes the description off
+    /// the screen).
     pub fn apply_theme(&self, theme: &Rc<ThemeData>, view: &str, size: crate::core::math::Vec2) {
         use theme_flags::*;
-        self.init_md_labels(size);
+        let batocera = theme.is_batocera();
         let labels = self.get_md_labels();
+        if batocera {
+            self.layout_md_labels(size, BATOCERA_MD_ROWS);
+            self.init_md_values(size);
+        } else {
+            self.init_md_labels(size);
+        }
 
         for (label, element) in labels.iter().zip(LBL_ELEMENTS) {
             label.borrow_mut().apply_theme(theme, view, element, ALL);
         }
 
-        self.init_md_values(size);
+        if !batocera {
+            self.init_md_values(size);
+        }
         let values = self.get_md_values();
 
         for (value, element) in values.iter().zip(VAL_ELEMENTS) {
@@ -299,15 +333,33 @@ impl MetaDataPanel {
             "md_description",
             POSITION | SIZE | Z_INDEX | VISIBLE,
         );
-        let w = self.desc_container.borrow().get_size().x;
+        let box_size = self.desc_container.borrow().get_size();
         let mut d = self.description.borrow_mut();
-        d.set_size(w, 0.0);
+        if self.desc_one_line.replace(false) {
+            d.set_multi_line(MultiLine::Auto);
+            d.set_auto_scroll(AutoScroll::None);
+        }
+        d.set_size(box_size.x, 0.0);
         d.apply_theme(
             theme,
             view,
             "md_description",
             ALL ^ (POSITION | SIZE | ORIGIN | TEXT | ROTATION),
         );
+        if batocera {
+            // Batocera's description is a vertically scrolling text of the
+            // box's size: a box of at most 1.8 lines shows its first line,
+            // whole and clipped (no "...")
+            let line = d
+                .get_font()
+                .map_or(0.0, |f| f.get_height(d.get_line_spacing()));
+            if box_size.y > 0.0 && box_size.y <= line * BATOCERA_ONE_LINE_MAX {
+                d.set_size(box_size.x, box_size.y);
+                d.set_multi_line(MultiLine::Single);
+                d.set_auto_scroll(AutoScroll::Vertical);
+                self.desc_one_line.set(true);
+            }
+        }
     }
 
     /// The metadata part of `updateInfoPanel()` for a selected file.
@@ -1159,5 +1211,86 @@ mod tests {
         v.update(2000);
         assert_eq!(list.borrow().cursor(), cursor);
         assert_eq!(v.md.name.borrow().get_opacity(), 255);
+    }
+
+    /// A theme hiding the metadata at `2 2` without placing the
+    /// description (the NeoGeo theme's game lists).
+    fn hidden_metadata_theme(format_version: &str) -> String {
+        format!(
+            "<theme>{format_version}<view name=\"detailed\">\
+             <text name=\"md_lbl_rating, md_lbl_releasedate, md_lbl_developer, \
+             md_lbl_publisher, md_lbl_genre, md_lbl_players, md_lbl_lastplayed, \
+             md_lbl_playcount\"><pos>2 2</pos></text>\
+             <text name=\"md_developer, md_publisher, md_genre, md_playcount\">\
+             <pos>2 2</pos></text>\
+             <text name=\"md_description\"><fontSize>0.03</fontSize></text>\
+             </view></theme>"
+        )
+    }
+
+    #[test]
+    fn batocera_description_keeps_its_default_place() {
+        let env = setup();
+        env.write(
+            "nes/theme.xml",
+            &hidden_metadata_theme("<formatVersion>7</formatVersion>"),
+        );
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>Alpha</name>\
+             <desc>Think like Bond, act like Bond, and experience an entirely new \
+             adventure across the whole world.\nSecond paragraph.</desc></game></gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        assert!(s.get_theme().is_batocera());
+        let mut v = view(&s);
+        let a = s.get_root_folder().get_children()[0].clone();
+        v.set_cursor(&a, false);
+
+        // Batocera's default layout (five rows from 62.5%), computed before
+        // the labels were moved away: the box ends at the bottom of the
+        // screen
+        let line = small_font().get_height(DEFAULT_LINE_SPACING);
+        let c = v.md.desc_container.borrow();
+        let expected_y = 720.0 * 0.625 + 4.0 * (line + 7.2) + line + 7.2;
+        assert!(
+            (c.get_position().y - expected_y).abs() < 1.0,
+            "{} vs {expected_y}",
+            c.get_position().y
+        );
+        assert!((c.get_position().x - 12.8).abs() < 1e-3);
+        let box_size = c.get_size();
+        assert!((c.get_position().y + box_size.y - 720.0).abs() < 1e-3);
+
+        // at most 1.8 lines tall: one line, whole, clipped by the box
+        let d = v.md.description.borrow();
+        let f = d.get_font().unwrap();
+        assert!(box_size.y <= f.get_height(1.5) * 1.8);
+        assert_eq!(d.get_size(), box_size);
+        assert_eq!(d.auto_scroll(), AutoScroll::Vertical);
+        let first_line = "Think like Bond, act like Bond, and experience an entirely new adventure across the whole world.";
+        let cache = d.text_cache().unwrap().metrics.size;
+        assert_eq!(cache, f.size_text(first_line, 1.5));
+        assert!(cache.x > box_size.x);
+    }
+
+    #[test]
+    fn retropie_description_follows_the_themed_labels() {
+        let env = setup();
+        env.write(
+            "nes/theme.xml",
+            &hidden_metadata_theme("<formatVersion>4</formatVersion>"),
+        );
+        env.write("nes/gamelist.xml", GAMELIST);
+        let s = add_system(&env, "nes", &["a.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        assert!(!s.get_theme().is_batocera());
+        let v = view(&s);
+        // ES quirk: the values, then the description, follow the labels
+        // moved off the screen
+        let y = v.md.desc_container.borrow().get_position().y;
+        assert!(y > 720.0, "{y}");
+        assert_eq!(v.md.description.borrow().auto_scroll(), AutoScroll::None);
     }
 }
