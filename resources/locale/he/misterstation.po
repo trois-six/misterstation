@@ -16,11 +16,17 @@ msgstr "נוספו '{}' ל '{}'"
 msgid "Removed '{}' from '{}'"
 msgstr "הוסרו '{}' מ- '{}'"
 
-msgid "QUIT"
-msgstr "יציאה"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "ערכת נושא הותקנה בהצלחה"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "ערכת נושא הוסרה בהצלחה"
 
 msgid "AN ERROR OCCURRED"
 msgstr "אירעה שגיאה"
+
+msgid "QUIT"
+msgstr "יציאה"
 
 msgid "SEARCH"
 msgstr "חיפוש"
@@ -31,11 +37,20 @@ msgstr "כן"
 msgid "NO"
 msgstr "לא"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "אין משחק שמתאים לקריטריון."
+
 msgid "PLEASE WAIT"
 msgstr "נא להמתין"
 
 msgid "CANCEL"
 msgstr "ביטול"
+
+msgid "OK"
+msgstr "אישור"
+
+msgid "CLOSE"
+msgstr "סגור"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -155,9 +170,6 @@ msgstr "הגדרות"
 
 msgid "CONTROLLER MAPPING"
 msgstr "מיפוי תצורת שלט"
-
-msgid "OK"
-msgstr "אישור"
 
 msgid "DISPLAY OPTIONS"
 msgstr "הצגת אפשרויות"
@@ -416,6 +428,18 @@ msgstr "בקרה על שומר מסך"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "סוג שומר המסך"
 
+msgid "dim"
+msgstr "עמום"
+
+msgid "black"
+msgstr "שחור"
+
+msgid "random video"
+msgstr "סרטון אקראי"
+
+msgid "slideshow"
+msgstr "מצגת"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "הפסקת מוזיקה בשומר מסך"
 
@@ -488,6 +512,21 @@ msgstr "בחירת מערכת מהירה"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "מעברי קרוסלה"
 
+msgid "fade"
+msgstr "עמעום"
+
+msgid "slide"
+msgstr "מעבר"
+
+msgid "instant"
+msgstr "מיידי"
+
+msgid "fade & slide"
+msgstr "עמעום ומעבר"
+
+msgid "auto"
+msgstr "אוטומטי"
+
 msgid "THEME CONFIGURATION"
 msgstr "תצורת ערכת נושא"
 
@@ -512,6 +551,23 @@ msgstr "מגבלת VRAM"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "מצב חיסכון בסוללה"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "מבוטל"
+
+msgid "default"
+msgstr "ברירת מחדל"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "משופר"
+
+msgid "always"
+msgstr "תמיד"
+
+msgid "never"
+msgstr "אף פעם"
 
 msgid "SEARCH FOR LOCAL ART"
 msgstr "סרוק לאמנות במערכת מקומית"
@@ -622,6 +678,9 @@ msgstr "מחיקה"
 
 msgid "ALL"
 msgstr "הכל"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "המערכת אינה מחוברת לרשת"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -740,6 +799,15 @@ msgstr "ידני"
 msgid "USE MARQUEE AS GAME INFO"
 msgstr "השתמש בדגל במידע על משחק"
 
+msgid "none"
+msgstr "ללא"
+
+msgid "systems"
+msgstr "מערכות"
+
+msgid "random"
+msgstr "אקראי"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "שימוש בתמונות מותאמות אישית"
@@ -774,6 +842,12 @@ msgstr "אפשרויות רשימת משחקים לערכת נושא"
 msgid "DEFAULT VALUE"
 msgstr "ערך ברירת מחדל"
 
+msgid "AFTER NAME"
+msgstr "שם נוסף"
+
+msgid "BEFORE NAME"
+msgstr "שם קודם"
+
 msgid "GAMELIST OPTIONS"
 msgstr "אפשרויות רשימת משחקים"
 
@@ -783,20 +857,8 @@ msgstr "הצגת מועדפים בראש"
 msgid "SHOW FOLDERS"
 msgstr "הצגת תיקיות"
 
-msgid "always"
-msgstr "תמיד"
-
-msgid "never"
-msgstr "אף פעם"
-
 msgid "SHOW '..' PARENT FOLDER"
 msgstr "הצגת '..' תיקיית אם"
-
-msgid "AFTER NAME"
-msgstr "שם נוסף"
-
-msgid "BEFORE NAME"
-msgstr "שם קודם"
 
 msgid "SHOW REGION FLAG"
 msgstr "הצג דגל איזור"
@@ -836,6 +898,9 @@ msgstr "זמן הוידיאו(שניות)"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "שימוש בנגן OMX לשומר מסך"
 
+msgid "start & end"
+msgstr "התחלה וסיום"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "הצגת מידע על משחק"
@@ -843,6 +908,14 @@ msgstr "הצגת מידע על משחק"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "השתקת צלילים בסרטון"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "בינוני"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "שמאל"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "שימוש בסרטון בבחירה אישית"
@@ -883,6 +956,18 @@ msgstr "אבטחה"
 msgid "STORAGE"
 msgstr "איחסון"
 
+msgid "KEYBOARD"
+msgstr "מקלדת"
+
+msgid "CONNECTED"
+msgstr "מחובר"
+
+msgid "NOT CONNECTED"
+msgstr "לא מחובר"
+
+msgid "REFRESH"
+msgstr "ריענון"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "נא להמתין..."
@@ -898,11 +983,25 @@ msgstr "סוללה"
 msgid "TIME ZONE"
 msgstr "איזור זמן"
 
-msgid "IP ADDRESS"
-msgstr "כתובת IP"
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "טמפרטורה"
 
 msgid "HOSTNAME"
 msgstr "שם מארח"
+
+msgid "IP ADDRESS"
+msgstr "כתובת IP"
+
+msgid "VIDEO OUTPUT"
+msgstr "פלט וידאו"
+
+msgid "DEFAULT"
+msgstr "ברירת מחדל"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "קלט"
 
 msgid "ENABLE WI-FI"
 msgstr "הפוך WI-FI לזמין"
@@ -916,6 +1015,10 @@ msgstr "לא נמצאו רשתות אלחוטיות"
 
 msgid "ROOT PASSWORD"
 msgstr "סיסמת שורש ROOT PASSWORD"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "טוען…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "חיפוש עידכוני תוכנה חדשים"
@@ -935,9 +1038,6 @@ msgstr "חיפוש מהיר"
 
 msgid "CONFIGURATION"
 msgstr "תצורה"
-
-msgid "random"
-msgstr "אקראי"
 
 #. Batocera: QUICK ACCESS
 msgid "quick access"
@@ -1013,9 +1113,6 @@ msgstr "בחירה"
 
 msgid "CONFIGURING"
 msgstr "הגדרות"
-
-msgid "KEYBOARD"
-msgstr "מקלדת"
 
 #. Batocera: START
 msgid "start"

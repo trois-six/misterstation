@@ -16,11 +16,17 @@ msgstr "'{}' додано в '{}'"
 msgid "Removed '{}' from '{}'"
 msgstr "'{}' видалено з '{}'"
 
-msgid "QUIT"
-msgstr "ВИХІД"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "ТЕМУ УСПІШНО ВСТАНОВЛЕНО"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "ТЕМУ ВИДАЛЕНО"
 
 msgid "AN ERROR OCCURRED"
 msgstr "ВІДБУЛАСЬ ПОМИЛКА"
+
+msgid "QUIT"
+msgstr "ВИХІД"
 
 msgid "SEARCH"
 msgstr "ПОШУК"
@@ -34,11 +40,24 @@ msgstr "ТАК"
 msgid "NO"
 msgstr "НІ"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "НЕМАЄ ПІДХОДЯЩИХ ІГР."
+
 msgid "PLEASE WAIT"
 msgstr "ЗАЧЕКАЙТЕ"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ЗАПИШІТЬ NFC-МІТКУ ДЛЯ ЦІЄЇ ГРИ"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"ЩОБ ЗАПИСАТИ КОМАНДУ ЗАПУСКУ ДЛЯ\n"
+"'{}'\n"
+"НАТИСНІТЬ КНОПКУ ЗАПИСУ, А ПОТІМ ПРИКЛАДІТЬ NFC-МІТКУ ДО ПРИСТРОЮ ДЛЯ ЗАПИСУ"
 
 msgid "WRITE"
 msgstr "ЗАПИСАТИ"
@@ -48,6 +67,15 @@ msgstr "ВІДМІНА"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "ПРИКЛАДІТЬ МІТКУ ДО ПРИСТРОЮ ДЛЯ ЗАПИСУ…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "МІТКУ УСПІШНО ЗАПИСАНО"
+
+msgid "OK"
+msgstr "ОК"
+
+msgid "CLOSE"
+msgstr "ЗАКРИТИ"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -197,9 +225,6 @@ msgstr "НАЛАШТУВАННЯ КОНТРОЛЕРА"
 
 msgid "SETTINGS"
 msgstr "НАЛАШТУВАННЯ"
-
-msgid "OK"
-msgstr "ОК"
 
 msgid "DISPLAY OPTIONS"
 msgstr "ОПЦІЇ ЕКРАНУ"
@@ -443,6 +468,12 @@ msgstr "КЕРУВАННЯ ЗАСТАВКОЮ"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "ПОВЕДІНКА ЗАСТАВКИ"
 
+msgid "random video"
+msgstr "випадкове відео"
+
+msgid "slideshow"
+msgstr "слайдшоу"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "ЗУПИНИТИ МУЗИКУ НА ЗАСТАВЦІ"
 
@@ -515,6 +546,22 @@ msgstr "ШВИДКЕ ПЕРЕМИКАННЯ СИСТЕМ"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "АНИМАЦІЯ КАРУСЕЛІ"
 
+msgid "fade"
+msgstr "затухання"
+
+msgid "slide"
+msgstr "розмиття"
+
+msgid "instant"
+msgstr "миттєво"
+
+msgid "fade & slide"
+msgstr "затухання та розмиття"
+
+#. Batocera: AUTO
+msgid "auto"
+msgstr "АВТО"
+
 msgid "THEME SET"
 msgstr "ТЕМА"
 
@@ -538,6 +585,23 @@ msgstr "ЕКРАННІ ПІДКАЗКИ"
 
 msgid "VRAM LIMIT"
 msgstr "ЛІМІТ VRAM"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "СКАСОВАНО"
+
+msgid "default"
+msgstr "за замовчуванням"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "РАЗГОРНУТИЙ"
+
+msgid "always"
+msgstr "завжди"
+
+msgid "never"
+msgstr "ніколи"
 
 msgid "SEARCH FOR LOCAL ART"
 msgstr "ПОШУК ЛОКАЛЬНИХ ЗОБРАЖЕНЬ"
@@ -569,6 +633,9 @@ msgstr "ВИМКНУТИ СИСТЕМУ ЗАРАЗ?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "ВИМКНУТИ СИСТЕМУ"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "ЦЯ ФУНКЦІЯ ВИМКНЕНА ДОКИ ПРАЦЮЄ СКРАПЕР"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ВВЕДІТЬ КОД ЩОБ РОЗБЛОКУВАТИ"
@@ -652,6 +719,9 @@ msgstr "ВИДАЛИТИ"
 
 msgid "ALL"
 msgstr "УСІ"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ВИ НЕ ПІДЄДНАННІ ДО ІНТЕРНЕТУ"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -810,6 +880,15 @@ msgstr "ВИКОРИСТАТИ БАНЕР ЯК ІНФОРМАЦІЮ ПРО ГР�
 msgid "DECORATION SET USED"
 msgstr "ВИКОРИСТАНА ДЕКОРАЦІЯ"
 
+msgid "none"
+msgstr "нічого"
+
+msgid "systems"
+msgstr "системи"
+
+msgid "random"
+msgstr "випадково"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "КОРИСТУВАЦЬКЕ ЗОБРАЖЕННЯ"
@@ -853,12 +932,6 @@ msgstr "ВИБРАНЕ ЗВЕРХУ СПИСКУ"
 
 msgid "SHOW FOLDERS"
 msgstr "ПОКАЗАТЬ ПАПКИ"
-
-msgid "always"
-msgstr "завжди"
-
-msgid "never"
-msgstr "ніколи"
 
 msgid "having multiple games"
 msgstr "декілька ігр"
@@ -911,6 +984,9 @@ msgstr "РОЗТЯГНУТИ ВІДЕО"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "ВИКОРИСТАТИ OMX ПЛЕЄР ДЛЯ ЗАСТАВКИ"
 
+msgid "start & end"
+msgstr "початок та кінець"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "ПОКАЗАТИ ІНФОРМАЦІЮ ПРО ГРУ"
@@ -918,6 +994,14 @@ msgstr "ПОКАЗАТИ ІНФОРМАЦІЮ ПРО ГРУ"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "ВИМКНУТИ МУЗИКУ В ВІДЕО"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "СЕРЕДНЯ"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "ЛІВОРУЧ"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "ВИКОРИСТАТИ ІНШЕ ВІДЕО"
@@ -943,6 +1027,18 @@ msgstr "БЕЗПЕКА"
 msgid "STORAGE"
 msgstr "МІСЦЕ ЗБЕРЕЖЕННЯ"
 
+msgid "KEYBOARD"
+msgstr "КЛАВІАТУРА"
+
+msgid "CONNECTED"
+msgstr "ПІДКЛЮЧЕНО"
+
+msgid "NOT CONNECTED"
+msgstr "НЕ ПІДКЛЮЧЕНО"
+
+msgid "REFRESH"
+msgstr "ОНОВИТИ"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ЗАЧЕКАЙТЕ..."
@@ -955,11 +1051,26 @@ msgstr "Пошук..."
 msgid "BATTERY"
 msgstr "Батарея"
 
-msgid "IP ADDRESS"
-msgstr "IP-АДРЕСА"
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Температура"
 
 msgid "HOSTNAME"
 msgstr "ІМ'Я ХОСТУ"
+
+msgid "IP ADDRESS"
+msgstr "IP-АДРЕСА"
+
+msgid "VIDEO OUTPUT"
+msgstr "ВІДЕО ВИХІД"
+
+#. Batocera: default
+msgid "DEFAULT"
+msgstr "за замовчуванням"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "ВВІД"
 
 msgid "ENABLE WI-FI"
 msgstr "УВІМКНУТИ WI-FI"
@@ -973,6 +1084,10 @@ msgstr "МЕРЕЖА WI-FI НЕ ЗНАЙДЕНА"
 
 msgid "ROOT PASSWORD"
 msgstr "ПАРОЛЬ АДМИНІСТРАТОРА"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Завантаження…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "ПЕРЕВІРИТИ ОНВЛЕННЯ"
@@ -1001,9 +1116,6 @@ msgstr "ШВИДКИЙ ПОШУК"
 
 msgid "CONFIGURATION"
 msgstr "КОНФІГУРАЦІЯ"
-
-msgid "random"
-msgstr "випадково"
 
 #. Batocera: QUICK ACCESS
 msgid "quick access"
@@ -1118,9 +1230,6 @@ msgstr "ВИБІР"
 
 msgid "CONFIGURING"
 msgstr "НАЛАШТУВАННЯ"
-
-msgid "KEYBOARD"
-msgstr "КЛАВІАТУРА"
 
 msgid "CEC"
 msgstr "CEC"

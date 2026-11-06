@@ -44,10 +44,6 @@ msgid "FINISH"
 msgstr "완료"
 
 # machine translation, to review
-msgid "DOWNLOADING VIDEO"
-msgstr "비디오 다운로드 중"
-
-# machine translation, to review
 msgid "RANDOM GAME COLLECTION SETTINGS"
 msgstr "무작위 게임 컬렉션 설정"
 
@@ -1802,10 +1798,6 @@ msgid "NEW SSH HOST KEYS GENERATED"
 msgstr "새 SSH 호스트 키 생성됨"
 
 # machine translation, to review
-msgid "GENERATE THE HOST KEYS"
-msgstr "호스트 키 생성"
-
-# machine translation, to review
 msgid "FTP"
 msgstr "FTP"
 
@@ -1828,10 +1820,6 @@ msgstr "FTP 설정 업데이트 중..."
 # machine translation, to review
 msgid "ANONYMOUS UPLOADS DENIED"
 msgstr "익명 업로드 거부됨"
-
-# machine translation, to review
-msgid "CHANGE THE FTP SETTINGS"
-msgstr "FTP 설정 변경"
 
 # machine translation, to review
 msgid "MANAGE SERVICES"
@@ -2160,3 +2148,1110 @@ msgstr "조이스틱 입력이 아님"
 # machine translation, to review
 msgid "IGNORED ({}): {}"
 msgstr "무시됨 ({}): {}"
+
+# machine translation, to review
+msgid "INVALID THEME LIST"
+msgstr "잘못된 테마 목록"
+
+# machine translation, to review
+msgid "NOT ENOUGH FREE SPACE ({} MB NEEDED, {} MB FREE)"
+msgstr "여유 공간 부족 ({} MB 필요, {} MB 남음)"
+
+# machine translation, to review
+msgid "download failed ({})"
+msgstr "다운로드 실패 ({})"
+
+# machine translation, to review
+msgid "Downloading {}"
+msgstr "{} 다운로드 중"
+
+# machine translation, to review
+msgid "CANNOT INSTALL THE THEME: {}"
+msgstr "테마를 설치할 수 없음: {}"
+
+# machine translation, to review
+msgid "INVALID THEME URL"
+msgstr "잘못된 테마 URL"
+
+# machine translation, to review
+msgid "Extracting {}"
+msgstr "{} 추출 중"
+
+# machine translation, to review
+msgid "NO THEME FOUND IN THE ARCHIVE"
+msgstr "압축 파일에서 테마를 찾을 수 없음"
+
+# machine translation, to review
+msgid "THEME NOT FOUND"
+msgstr "테마를 찾을 수 없음"
+
+# machine translation, to review
+msgid "Removing {}"
+msgstr "{} 제거 중"
+
+# machine translation, to review
+msgid "CANNOT REMOVE THE THEME: {}"
+msgstr "테마를 제거할 수 없음: {}"
+
+# machine translation, to review
+msgid "DOWNLOADING {}/{}"
+msgstr "다운로드 중 {}/{}"
+
+# machine translation, to review
+msgid "INTERNAL ERROR"
+msgstr "내부 오류"
+
+# machine translation, to review
+msgid "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
+msgstr "컨트롤러를 매핑합니다. 버튼에 적힌 이름이 아니라 버튼의 위치를 기준으로 매핑하세요. 단축키 전용 버튼이 없으면 SELECT 버튼을 사용하세요. 없는 버튼/스틱은 아무 버튼이나 길게 눌러 건너뛰세요. 완료되면 오른쪽 버튼을 눌러 확인하세요."
+
+# machine translation, to review
+msgid "{} MAPPING FILE(S) OF {} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."
+msgstr "{1}의 매핑 파일 {0}개 삭제됨. MAIN_MISTER는 다음 시작 후 기본 매핑을 사용합니다."
+
+# machine translation, to review
+msgid "VIDEO SCREENSAVER"
+msgstr "비디오 화면 보호기"
+
+# machine translation, to review
+msgid "on exit"
+msgstr "종료 시"
+
+# machine translation, to review
+msgid "CONFIGURED SCRAPER IS NO LONGER AVAILABLE.\nPLEASE CHANGE THE SCRAPING SOURCE IN THE SETTINGS."
+msgstr "설정된 스크랩 소스를 더 이상 사용할 수 없습니다.\n설정에서 스크랩 출처를 변경하세요."
+
+# machine translation, to review
+msgid "original"
+msgstr "원본"
+
+# machine translation, to review
+msgid "low"
+msgstr "낮음"
+
+# machine translation, to review
+msgid "high"
+msgstr "높음"
+
+# machine translation, to review
+msgid "max"
+msgstr "최대"
+
+# machine translation, to review
+msgid "center"
+msgstr "가운데"
+
+# machine translation, to review
+msgid "PAIR WITH '{}'?\nCHECK THAT IT SHOWS {}."
+msgstr "'{}'와(과) 페어링할까요?\n{}이(가) 표시되는지 확인하세요."
+
+# machine translation, to review
+msgid "ACCEPT THE PAIRING OF '{}'?"
+msgstr "'{}'의 페어링을 수락할까요?"
+
+# machine translation, to review
+msgid "ALLOW '{}' TO USE THE SERVICE {}?"
+msgstr "'{}'이(가) 서비스 {}을(를) 사용하도록 허용할까요?"
+
+# machine translation, to review
+msgid "PIN CODE FOR {}"
+msgstr "{}의 PIN 코드"
+
+# machine translation, to review
+msgid "PASSKEY FOR {}"
+msgstr "{}의 패스키"
+
+# machine translation, to review
+msgid "TYPE {} ON '{}', THEN PRESS ENTER."
+msgstr "'{1}'에서 {0}을(를) 입력한 후 ENTER를 누르세요."
+
+# machine translation, to review
+msgid "PAIRED WITH {}"
+msgstr "{}와(과) 페어링됨"
+
+# machine translation, to review
+msgid "PAIRING WITH {} FAILED ({})"
+msgstr "{}와(과) 페어링 실패 ({})"
+
+# machine translation, to review
+msgid "COULD NOT TRUST {} ({})"
+msgstr "{}을(를) 신뢰할 수 없음 ({})"
+
+# machine translation, to review
+msgid "CONNECTED TO {}"
+msgstr "{}에 연결됨"
+
+# machine translation, to review
+msgid "CONNECTION TO {} FAILED ({})"
+msgstr "{} 연결 실패 ({})"
+
+# machine translation, to review
+msgid "COULD NOT DISCONNECT {} ({})"
+msgstr "{}의 연결을 해제할 수 없음 ({})"
+
+# machine translation, to review
+msgid "{} FORGOTTEN"
+msgstr "{} 제거됨"
+
+# machine translation, to review
+msgid "COULD NOT FORGET {} ({})"
+msgstr "{}을(를) 제거할 수 없음 ({})"
+
+# machine translation, to review
+msgid "BLUETOOTH POWER FAILED ({})"
+msgstr "블루투스 전원 전환 실패 ({})"
+
+# machine translation, to review
+msgid "BLUETOOTH SEARCH FAILED ({})"
+msgstr "블루투스 검색 실패 ({})"
+
+# machine translation, to review
+msgid "BLUETOOTH ADAPTER RESET"
+msgstr "블루투스 어댑터 재설정됨"
+
+# machine translation, to review
+msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
+msgstr "블루투스 어댑터 재설정 실패 ({})"
+
+# machine translation, to review
+msgid "PAIRING..."
+msgstr "페어링 중..."
+
+# machine translation, to review
+msgid "TRUSTING..."
+msgstr "신뢰 설정 중..."
+
+# machine translation, to review
+msgid "CONNECTING..."
+msgstr "연결 중..."
+
+# machine translation, to review
+msgid "DISCONNECTING..."
+msgstr "연결 해제 중..."
+
+# machine translation, to review
+msgid "FORGETTING..."
+msgstr "제거 중..."
+
+# machine translation, to review
+msgid "GAMEPAD"
+msgstr "게임패드"
+
+# machine translation, to review
+msgid "MOUSE"
+msgstr "마우스"
+
+# machine translation, to review
+msgid "TABLET"
+msgstr "태블릿"
+
+# machine translation, to review
+msgid "AUDIO"
+msgstr "오디오"
+
+# machine translation, to review
+msgid "PHONE"
+msgstr "전화기"
+
+# machine translation, to review
+msgid "COMPUTER"
+msgstr "컴퓨터"
+
+# machine translation, to review
+msgid "CONNECTED  {} %"
+msgstr "연결됨  {} %"
+
+# machine translation, to review
+msgid "PAIRING WITH {}..."
+msgstr "{}와(과) 페어링 중..."
+
+# machine translation, to review
+msgid "THE ADAPTER COULD NOT BE RESET:\n{}"
+msgstr "어댑터를 재설정할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "FORGET '{}'?"
+msgstr "'{}'을(를) 제거할까요?"
+
+# machine translation, to review
+msgid "NOT DEFINED"
+msgstr "정의되지 않음"
+
+# machine translation, to review
+msgid "NOT CONFIGURED"
+msgstr "설정되지 않음"
+
+# machine translation, to review
+msgid "CONFIGURED"
+msgstr "설정됨"
+
+# machine translation, to review
+msgid "UNREADABLE"
+msgstr "읽을 수 없음"
+
+# machine translation, to review
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "MISTER 입력 장치가 아님"
+
+# machine translation, to review
+msgid "THE MAPPINGS COULD NOT BE DELETED:\n{}"
+msgstr "매핑을 삭제할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "DELETE THE {} MISTER MAPPING FILE OF '{}'?\nMAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgid_plural "DELETE THE {} MISTER MAPPING FILES OF '{}'?\nMAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgstr[0] "'{1}'의 MISTER 매핑 파일 {0}개를 삭제할까요?\nMAIN_MISTER는 기본 매핑을 사용합니다."
+
+# machine translation, to review
+msgid "SYNCHRONIZED"
+msgstr "동기화됨"
+
+# machine translation, to review
+msgid "NOT SYNCHRONIZED"
+msgstr "동기화되지 않음"
+
+# machine translation, to review
+msgid "SYNCHRONIZATION UNKNOWN"
+msgstr "동기화 상태 알 수 없음"
+
+# machine translation, to review
+msgid "NTP RUNNING"
+msgstr "NTP 실행 중"
+
+# machine translation, to review
+msgid "NTP STOPPED"
+msgstr "NTP 중지됨"
+
+# machine translation, to review
+msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
+msgstr "사용 안 됨: /ETC/LOCALTIME이 다른 곳을 가리킴"
+
+# machine translation, to review
+msgid "NOT SET"
+msgstr "설정 안 됨"
+
+# machine translation, to review
+msgid "FROM {}"
+msgstr "{}에서"
+
+# machine translation, to review
+msgid "CLOCK SYNCHRONIZED ({} S)"
+msgstr "시계 동기화됨 ({}초)"
+
+# machine translation, to review
+msgid "COULD NOT SYNCHRONIZE THE CLOCK:\n{}"
+msgstr "시계를 동기화할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "NOT FITTED"
+msgstr "장착되지 않음"
+
+# machine translation, to review
+msgid "COULD NOT SAVE THE TIME TO THE RTC:\n{}"
+msgstr "RTC에 시간을 저장할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "TIME ZONE: {}"
+msgstr "시간대: {}"
+
+# machine translation, to review
+msgid "COULD NOT SET THE TIME ZONE:\n{}"
+msgstr "시간대를 설정할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "THE ADDRESS EVERY MISTER SHARES"
+msgstr "모든 MISTER가 공유하는 주소"
+
+# machine translation, to review
+msgid "APPLIES AT THE NEXT RESTART"
+msgstr "다음 재시작 시 적용됨"
+
+# machine translation, to review
+msgid "INVALID MAC ADDRESS:\n{}"
+msgstr "잘못된 MAC 주소:\n{}"
+
+# machine translation, to review
+msgid "COULD NOT SAVE THE MAC ADDRESS:\n{}"
+msgstr "MAC 주소를 저장할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "{} FREE OF {}"
+msgstr "{1} 중 {0} 남음"
+
+# machine translation, to review
+msgid "BUILT {}"
+msgstr "빌드 {}"
+
+# machine translation, to review
+msgid "KERNEL"
+msgstr "커널"
+
+# machine translation, to review
+msgid "LOAD"
+msgstr "부하"
+
+# machine translation, to review
+msgid "{} MB FREE OF {} MB"
+msgstr "{1} MB 중 {0} MB 남음"
+
+# machine translation, to review
+msgid "UPTIME"
+msgstr "가동 시간"
+
+# machine translation, to review
+msgid "DISPLAY"
+msgstr "디스플레이"
+
+# machine translation, to review
+msgid "SD CARD"
+msgstr "SD 카드"
+
+# machine translation, to review
+msgid "NETWORK SHARE"
+msgstr "네트워크 공유"
+
+# machine translation, to review
+msgid "CONNECTED, {} MB/S"
+msgstr "연결됨, {} MB/S"
+
+# machine translation, to review
+msgid "ADAPTERS"
+msgstr "어댑터"
+
+# machine translation, to review
+msgid "ANALOG OUTPUT"
+msgstr "아날로그 출력"
+
+# machine translation, to review
+msgid "PICTURE"
+msgstr "화면"
+
+# machine translation, to review
+msgid "MENU AND OSD"
+msgstr "메뉴 및 OSD"
+
+# machine translation, to review
+msgid "BOOT"
+msgstr "부팅"
+
+# machine translation, to review
+msgid "EXPERT"
+msgstr "고급"
+
+# machine translation, to review
+msgid "LOW LATENCY"
+msgstr "저지연"
+
+# machine translation, to review
+msgid "FIT THE SCREEN"
+msgstr "화면에 맞춤"
+
+# machine translation, to review
+msgid "INTEGER"
+msgstr "정수배"
+
+# machine translation, to review
+msgid "HALF STEPS"
+msgstr "0.5배 단위"
+
+# machine translation, to review
+msgid "QUARTER STEPS"
+msgstr "0.25배 단위"
+
+# machine translation, to review
+msgid "INTEGER, CORE ASPECT"
+msgstr "정수배, 코어 비율"
+
+# machine translation, to review
+msgid "INTEGER, DISPLAY ASPECT"
+msgstr "정수배, 디스플레이 비율"
+
+# machine translation, to review
+msgid "LIMITED 16-235"
+msgstr "제한 16-235"
+
+# machine translation, to review
+msgid "LIMITED 16-255"
+msgstr "제한 16-255"
+
+# machine translation, to review
+msgid "SUBCARRIER"
+msgstr "서브캐리어"
+
+# machine translation, to review
+msgid "COULD NOT READ MISTER.INI:\n{}"
+msgstr "MISTER.INI를 읽을 수 없음:\n{}"
+
+# machine translation, to review
+msgid "ALL CORES"
+msgstr "모든 코어"
+
+# machine translation, to review
+msgid "COULD NOT READ THE INI FILE:\n{}"
+msgstr "INI 파일을 읽을 수 없음:\n{}"
+
+# machine translation, to review
+msgid "ANOTHER CORE..."
+msgstr "다른 코어..."
+
+# machine translation, to review
+msgid "ALSO SET FOR {}"
+msgstr "{}에도 설정됨"
+
+# machine translation, to review
+msgid "ALL CORES: {}"
+msgstr "모든 코어: {}"
+
+# machine translation, to review
+msgid "USED AT THE NEXT RESTART"
+msgstr "다음 재시작 시 사용됨"
+
+# machine translation, to review
+msgid "MISTERSTATION'S SCREEN FOLLOWS AT THE NEXT RESTART"
+msgstr "MISTERSTATION 화면은 다음 재시작 시 반영됨"
+
+# machine translation, to review
+msgid "SETTINGS FOR {}"
+msgstr "{} 설정"
+
+# machine translation, to review
+msgid "MISTERSTATION NEEDS IT"
+msgstr "MISTERSTATION에 필요함"
+
+# machine translation, to review
+msgid "AS FOR ALL CORES"
+msgstr "모든 코어와 동일"
+
+# machine translation, to review
+msgid "COULD NOT SAVE MISTER.INI:\n{}"
+msgstr "MISTER.INI를 저장할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "MISTER.INI WAS CHANGED BY ANOTHER PROGRAM WHILE THIS MENU WAS OPEN.\nAPPLY YOUR CHANGES TO ITS NEW CONTENT?"
+msgstr "이 메뉴가 열려 있는 동안 다른 프로그램이 MISTER.INI를 변경했습니다.\n변경 사항을 새 내용에 적용할까요?"
+
+# machine translation, to review
+msgid "WRONG KEY FOR {}"
+msgstr "{}의 키가 올바르지 않음"
+
+# machine translation, to review
+msgid "{} IS NOT IN RANGE"
+msgstr "{}이(가) 범위 밖에 있음"
+
+# machine translation, to review
+msgid "THE ACCESS POINT REFUSED THE CONNECTION"
+msgstr "액세스 포인트가 연결을 거부함"
+
+# machine translation, to review
+msgid "WI-FI SCAN FAILED"
+msgstr "WI-FI 검색 실패"
+
+# machine translation, to review
+msgid "NO WI-FI ADAPTER FOUND"
+msgstr "WI-FI 어댑터를 찾을 수 없음"
+
+# machine translation, to review
+msgid "WI-FI: ADD FAILED ({})"
+msgstr "WI-FI: 추가 실패 ({})"
+
+# machine translation, to review
+msgid "WI-FI: CONNECT FAILED ({})"
+msgstr "WI-FI: 연결 실패 ({})"
+
+# machine translation, to review
+msgid "WI-FI: COUNTRY FAILED ({})"
+msgstr "WI-FI: 국가 설정 실패 ({})"
+
+# machine translation, to review
+msgid "WI-FI: DISABLE FAILED ({})"
+msgstr "WI-FI: 비활성화 실패 ({})"
+
+# machine translation, to review
+msgid "WI-FI: DISCONNECT FAILED ({})"
+msgstr "WI-FI: 연결 해제 실패 ({})"
+
+# machine translation, to review
+msgid "WI-FI: ENABLE FAILED ({})"
+msgstr "WI-FI: 활성화 실패 ({})"
+
+# machine translation, to review
+msgid "WI-FI: FORGET FAILED ({})"
+msgstr "WI-FI: 제거 실패 ({})"
+
+# machine translation, to review
+msgid "WI-FI: RECONNECT FAILED ({})"
+msgstr "WI-FI: 재연결 실패 ({})"
+
+# machine translation, to review
+msgid "WI-FI: SAVE FAILED ({})"
+msgstr "WI-FI: 저장 실패 ({})"
+
+# machine translation, to review
+msgid "WI-FI: SCAN FAILED ({})"
+msgstr "WI-FI: 검색 실패 ({})"
+
+# machine translation, to review
+msgid "ENTERPRISE"
+msgstr "엔터프라이즈"
+
+# machine translation, to review
+msgid "SCANNING..."
+msgstr "검색 중..."
+
+# machine translation, to review
+msgid "ADAPTER DISABLED"
+msgstr "어댑터 비활성화됨"
+
+# machine translation, to review
+msgid "THE SYSTEM PARTITION STAYS WRITABLE UNTIL THE NEXT RESTART."
+msgstr "시스템 파티션은 다음 재시작까지 쓰기 가능한 상태로 유지됩니다."
+
+# machine translation, to review
+msgid "THE CHANGE COULD NOT BE SAVED ON THE SD CARD: A LINUX UPDATE WILL UNDO IT."
+msgstr "변경 사항을 SD 카드에 저장할 수 없습니다: 리눅스 업데이트 시 되돌려집니다."
+
+# machine translation, to review
+msgid "CONNECTED (ETHERNET)"
+msgstr "연결됨 (이더넷)"
+
+# machine translation, to review
+msgid "CONNECTED (WI-FI)"
+msgstr "연결됨 (WI-FI)"
+
+# machine translation, to review
+msgid "NO ADAPTER"
+msgstr "어댑터 없음"
+
+# machine translation, to review
+msgid "CONNECTED ({} MB/S)"
+msgstr "연결됨 ({} MB/S)"
+
+# machine translation, to review
+msgid "INVALID HOSTNAME: 1 TO 63 LETTERS, DIGITS AND HYPHENS, STARTING WITH A LETTER"
+msgstr "잘못된 호스트 이름: 영문자로 시작하는 1~63자의 영문자, 숫자, 하이픈"
+
+# machine translation, to review
+msgid "HOSTNAME SET TO {}"
+msgstr "호스트 이름이 {}(으)로 설정됨"
+
+# machine translation, to review
+msgid "THE HOSTNAME COULD NOT BE CHANGED:\n{}"
+msgstr "호스트 이름을 변경할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "CONNECTING TO {}..."
+msgstr "{}에 연결 중..."
+
+# machine translation, to review
+msgid "FORGET THE WI-FI NETWORK '{}'?"
+msgstr "WI-FI 네트워크 '{}'을(를) 제거할까요?"
+
+# machine translation, to review
+msgid "'{}' USES {} SECURITY, WHICH IS NOT SUPPORTED."
+msgstr "'{}'은(는) 지원되지 않는 {} 보안을 사용합니다."
+
+# machine translation, to review
+msgid "WI-FI KEY FOR {}"
+msgstr "{}의 WI-FI 키"
+
+# machine translation, to review
+msgid "INVALID KEY: 8 TO 63 CHARACTERS, OR 64 HEXADECIMAL DIGITS"
+msgstr "잘못된 키: 8~63자 또는 16진수 64자리"
+
+# machine translation, to review
+msgid "INVALID IP ADDRESS"
+msgstr "잘못된 IP 주소"
+
+# machine translation, to review
+msgid "INVALID GATEWAY"
+msgstr "잘못된 게이트웨이"
+
+# machine translation, to review
+msgid "INVALID DNS SERVER"
+msgstr "잘못된 DNS 서버"
+
+# machine translation, to review
+msgid "INVALID SETTINGS: {}"
+msgstr "잘못된 설정: {}"
+
+# machine translation, to review
+msgid "AUTOMATIC (DHCP)"
+msgstr "자동 (DHCP)"
+
+# machine translation, to review
+msgid "THE NETWORK SETTINGS COULD NOT BE APPLIED:\n{}"
+msgstr "네트워크 설정을 적용할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
+msgstr "새 네트워크 설정이 적용되었습니다. 유지할까요?"
+
+# machine translation, to review
+msgid "THE PREVIOUS NETWORK SETTINGS COULD NOT BE RESTORED:\n{}"
+msgstr "이전 네트워크 설정을 복원할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "THE DEFAULT PASSWORD"
+msgstr "기본 비밀번호"
+
+# machine translation, to review
+msgid "CHANGED"
+msgstr "변경됨"
+
+# machine translation, to review
+msgid "NO PASSWORD"
+msgstr "비밀번호 없음"
+
+# machine translation, to review
+msgid "FTP NOT INSTALLED"
+msgstr "FTP가 설치되지 않음"
+
+# machine translation, to review
+msgid "DOWNLOADS ONLY"
+msgstr "다운로드만"
+
+# machine translation, to review
+msgid "DOWNLOADS AND UPLOADS"
+msgstr "다운로드 및 업로드"
+
+# machine translation, to review
+msgid "{}, KEPT AFTER LINUX UPDATES"
+msgstr "{}, 리눅스 업데이트 후에도 유지됨"
+
+# machine translation, to review
+msgid "SAMBA IS NOT SET UP"
+msgstr "SAMBA가 설정되지 않음"
+
+# machine translation, to review
+msgid "NOT GENERATED YET"
+msgstr "아직 생성되지 않음"
+
+# machine translation, to review
+msgid "SHARED BY EVERY MISTER INSTALL"
+msgstr "모든 MISTER 설치에서 공유됨"
+
+# machine translation, to review
+msgid "UNIQUE TO THIS MISTER"
+msgstr "이 MISTER 고유"
+
+# machine translation, to review
+msgid "NEW SSH HOST KEYS WILL REPLACE THE CURRENT ONES. SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY.\nGENERATE NEW HOST KEYS?"
+msgstr "새 SSH 호스트 키가 현재 키를 대체합니다. 이전에 연결한 SSH 클라이언트에 호스트 키 변경 경고가 표시됩니다.\n새 호스트 키를 생성할까요?"
+
+# machine translation, to review
+msgid "COULD NOT GENERATE THE HOST KEYS:\n{}"
+msgstr "호스트 키를 생성할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "COULD NOT CHANGE THE FTP SETTINGS:\n{}"
+msgstr "FTP 설정을 변경할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "THE SAMBA PASSWORD MUST HAVE 1 TO 128 PRINTABLE CHARACTERS, WITHOUT SPACES, QUOTES OR \\ $ ` * ? ["
+msgstr "SAMBA 비밀번호는 공백, 따옴표, \\ $ ` * ? [ 없이 출력 가능한 문자 1~128자여야 합니다"
+
+# machine translation, to review
+msgid "CHANGING THE ROOT PASSWORD..."
+msgstr "관리자 비밀번호 변경 중..."
+
+# machine translation, to review
+msgid "ROOT PASSWORD CHANGED"
+msgstr "관리자 비밀번호 변경됨"
+
+# machine translation, to review
+msgid "COULD NOT CHANGE THE ROOT PASSWORD:\n{}"
+msgstr "관리자 비밀번호를 변경할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "CHANGING THE SAMBA PASSWORD..."
+msgstr "SAMBA 비밀번호 변경 중..."
+
+# machine translation, to review
+msgid "SAMBA PASSWORD CHANGED"
+msgstr "SAMBA 비밀번호 변경됨"
+
+# machine translation, to review
+msgid "COULD NOT CHANGE THE SAMBA PASSWORD:\n{}"
+msgstr "SAMBA 비밀번호를 변경할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "SAMBA (FILE SHARING)"
+msgstr "SAMBA (파일 공유)"
+
+# machine translation, to review
+msgid "NOT INSTALLED"
+msgstr "설치되지 않음"
+
+# machine translation, to review
+msgid "RUNNING, STARTED AT BOOT"
+msgstr "실행 중, 부팅 시 시작"
+
+# machine translation, to review
+msgid "RUNNING, NOT STARTED AT BOOT"
+msgstr "실행 중, 부팅 시 시작 안 함"
+
+# machine translation, to review
+msgid "STOPPED, STARTED AT BOOT"
+msgstr "중지됨, 부팅 시 시작"
+
+# machine translation, to review
+msgid "STOPPED, NOT STARTED AT BOOT"
+msgstr "중지됨, 부팅 시 시작 안 함"
+
+# machine translation, to review
+msgid "DISABLING SSH STOPS IT NOW AND AT BOOT, AND CLOSES THE OPEN SSH SESSIONS. IT CAN BE TURNED BACK ON FROM THIS MENU ONLY.\nDISABLE SSH?"
+msgstr "SSH를 비활성화하면 지금 바로 중지되고 부팅 시에도 시작되지 않으며, 열려 있는 SSH 세션이 닫힙니다. 다시 켜려면 이 메뉴에서만 가능합니다.\nSSH를 비활성화할까요?"
+
+# machine translation, to review
+msgid "STARTING {}..."
+msgstr "{} 시작 중..."
+
+# machine translation, to review
+msgid "STOPPING {}..."
+msgstr "{} 중지 중..."
+
+# machine translation, to review
+msgid "{} ENABLED"
+msgstr "{} 활성화됨"
+
+# machine translation, to review
+msgid "{} DISABLED"
+msgstr "{} 비활성화됨"
+
+# machine translation, to review
+msgid "COULD NOT ENABLE {}:\n{}"
+msgstr "{}을(를) 활성화할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "COULD NOT DISABLE {}:\n{}"
+msgstr "{}을(를) 비활성화할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "NETWORK SHARE {}"
+msgstr "네트워크 공유 {}"
+
+# machine translation, to review
+msgid "NOT RESPONDING"
+msgstr "응답 없음"
+
+# machine translation, to review
+msgid "STORAGE: USB"
+msgstr "저장소: USB"
+
+# machine translation, to review
+msgid "NO USB FOUND, USING SD CARD"
+msgstr "USB 없음, SD 카드 사용 중"
+
+# machine translation, to review
+msgid "STORAGE: SD CARD"
+msgstr "저장소: SD 카드"
+
+# machine translation, to review
+msgid "SWITCH TO SD CARD"
+msgstr "SD 카드로 전환"
+
+# machine translation, to review
+msgid "EJECT {}?"
+msgstr "{}을(를) 꺼낼까요?"
+
+# machine translation, to review
+msgid "EJECTING {}..."
+msgstr "{} 꺼내는 중..."
+
+# machine translation, to review
+msgid "{} CAN BE REMOVED"
+msgstr "{}을(를) 분리할 수 있음"
+
+# machine translation, to review
+msgid "COULD NOT EJECT {}:\n{}"
+msgstr "{}을(를) 꺼낼 수 없음:\n{}"
+
+# machine translation, to review
+msgid "MISTER WILL USE THE USB DRIVE FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES INSTEAD OF THE SD CARD. THE DRIVE MUST BE CONNECTED AT STARTUP: WITHOUT IT, MISTER WAITS 30 SECONDS, THEN USES THE SD CARD AGAIN.\nSWITCH TO USB?"
+msgstr "MISTER가 코어, MISTER.INI, 설정, 세이브에 SD 카드 대신 USB 드라이브를 사용합니다. 시작할 때 드라이브가 연결되어 있어야 합니다: 없으면 MISTER는 30초 동안 기다린 후 다시 SD 카드를 사용합니다.\nUSB로 전환할까요?"
+
+# machine translation, to review
+msgid "MISTER WILL USE THE SD CARD FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES AGAIN.\nSWITCH TO THE SD CARD?"
+msgstr "MISTER가 코어, MISTER.INI, 설정, 세이브에 다시 SD 카드를 사용합니다.\nSD 카드로 전환할까요?"
+
+# machine translation, to review
+msgid "COULD NOT CHANGE THE STORAGE:\n{}"
+msgstr "저장소를 변경할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "COULD NOT RESTART:\n{}"
+msgstr "다시 시작할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "SHARE"
+msgstr "공유"
+
+# machine translation, to review
+msgid "FOLDER IN THE SHARE"
+msgstr "공유 안의 폴더"
+
+# machine translation, to review
+msgid "USER NAME"
+msgstr "사용자 이름"
+
+# machine translation, to review
+msgid "DOMAIN"
+msgstr "도메인"
+
+# machine translation, to review
+msgid "LOCAL FOLDERS"
+msgstr "로컬 폴더"
+
+# machine translation, to review
+msgid "BASE FOLDER"
+msgstr "기본 폴더"
+
+# machine translation, to review
+msgid "MOUNT OPTIONS"
+msgstr "마운트 옵션"
+
+# machine translation, to review
+msgid "MOUNT AT BOOT"
+msgstr "부팅 시 마운트"
+
+# machine translation, to review
+msgid "WAIT FOR THE SERVER"
+msgstr "서버 대기"
+
+# machine translation, to review
+msgid "SINGLE CONNECTION"
+msgstr "단일 연결"
+
+# machine translation, to review
+msgid "MOUNTING..."
+msgstr "마운트 중..."
+
+# machine translation, to review
+msgid "UNMOUNTING..."
+msgstr "마운트 해제 중..."
+
+# machine translation, to review
+msgid "NO SERVER SET"
+msgstr "서버가 설정되지 않음"
+
+# machine translation, to review
+msgid "MOUNTED"
+msgstr "마운트됨"
+
+# machine translation, to review
+msgid "NOT MOUNTED"
+msgstr "마운트되지 않음"
+
+# machine translation, to review
+msgid "SCRIPTS/CIFS_MOUNT.INI, CREATED ON SAVE"
+msgstr "SCRIPTS/CIFS_MOUNT.INI, 저장 시 생성됨"
+
+# machine translation, to review
+msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
+msgstr "CIFS_MOUNT.SH가 부팅 시 직접 마운트함"
+
+# machine translation, to review
+msgid "COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n{}"
+msgstr "네트워크 공유 설정을 저장할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "COULD NOT START:\n{}"
+msgstr "시작할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "NOTHING TO MOUNT"
+msgstr "마운트할 항목 없음"
+
+# machine translation, to review
+msgid "NOTHING TO UNMOUNT"
+msgstr "마운트 해제할 항목 없음"
+
+# machine translation, to review
+msgid "COULD NOT MOUNT:\n{}"
+msgstr "마운트할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "COULD NOT UNMOUNT:\n{}"
+msgstr "마운트를 해제할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "COULD NOT MOUNT THE NETWORK SHARES:\n{}"
+msgstr "네트워크 공유를 마운트할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "COULD NOT UNMOUNT THE NETWORK SHARES:\n{}"
+msgstr "네트워크 공유의 마운트를 해제할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "UP TO DATE"
+msgstr "최신 상태"
+
+# machine translation, to review
+msgid "{} FILES TO UPDATE"
+msgstr "업데이트할 파일 {}개"
+
+# machine translation, to review
+msgid "FAILED: {}"
+msgstr "실패: {}"
+
+# machine translation, to review
+msgid "CHECKING FOR UPDATES..."
+msgstr "업데이트 확인 중..."
+
+# machine translation, to review
+msgid "UPDATING..."
+msgstr "업데이트 중..."
+
+# machine translation, to review
+msgid "UPDATING LINUX..."
+msgstr "리눅스 업데이트 중..."
+
+# machine translation, to review
+msgid "SOME DATABASES COULD NOT BE CHECKED"
+msgstr "일부 데이터베이스를 확인할 수 없음"
+
+# machine translation, to review
+msgid "{} TO {}"
+msgstr "{}에서 {}(으)로"
+
+# machine translation, to review
+msgid "{} AVAILABLE, OFFERED AFTER START UPDATE"
+msgstr "{} 사용 가능, 업데이트 시작 후 제공됨"
+
+# machine translation, to review
+msgid "{} AVAILABLE, NOT IN THIS BUILD"
+msgstr "{} 사용 가능, 이 빌드에는 없음"
+
+# machine translation, to review
+msgid "COULD NOT CHECK FOR UPDATES:\n{}"
+msgstr "업데이트를 확인할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "THE UPDATE FAILED:\n{}"
+msgstr "업데이트 실패:\n{}"
+
+# machine translation, to review
+msgid "UPDATE DONE: {} FILES INSTALLED, {} REMOVED"
+msgstr "업데이트 완료: 파일 {}개 설치됨, {}개 제거됨"
+
+# machine translation, to review
+msgid "DATABASE {}"
+msgstr "데이터베이스 {}"
+
+# machine translation, to review
+msgid "AND {} MORE FILES"
+msgstr "외 파일 {}개"
+
+# machine translation, to review
+msgid "THE UPDATE COULD NOT INSTALL EVERYTHING:\n{}"
+msgstr "업데이트에서 일부 항목을 설치할 수 없음:\n{}"
+
+# machine translation, to review
+msgid "LINUX {} IS AVAILABLE (INSTALLED: {}).\nSEE THE LINUX UPDATE?"
+msgstr "리눅스 {}을(를) 사용할 수 있습니다 (설치됨: {}).\n리눅스 업데이트를 볼까요?"
+
+# machine translation, to review
+msgid "MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\nRESTART NOW?"
+msgstr "MAIN_MISTER 또는 메뉴가 업데이트되었습니다: 게임을 시작하려면 먼저 MISTER를 다시 시작해야 합니다.\n지금 다시 시작할까요?"
+
+# machine translation, to review
+msgid "RESTART MISTER NOW?"
+msgstr "지금 MISTER를 다시 시작할까요?"
+
+# machine translation, to review
+msgid "NOT MET"
+msgstr "충족되지 않음"
+
+# machine translation, to review
+msgid "AVAILABLE MEMORY UNKNOWN"
+msgstr "사용 가능한 메모리 알 수 없음"
+
+# machine translation, to review
+msgid "{} MB AVAILABLE"
+msgstr "{} MB 사용 가능"
+
+# machine translation, to review
+msgid "{}, {} MB NEEDED"
+msgstr "{}, {} MB 필요"
+
+# machine translation, to review
+msgid "FREE SPACE UNKNOWN"
+msgstr "여유 공간 알 수 없음"
+
+# machine translation, to review
+msgid "{} MB FREE"
+msgstr "{} MB 남음"
+
+# machine translation, to review
+msgid "SD CARD LAYOUT AND BOOTLOADER PARTITION CHECKED"
+msgstr "SD 카드 구조 및 부트로더 파티션 확인됨"
+
+# machine translation, to review
+msgid "DOWNLOAD"
+msgstr "다운로드"
+
+# machine translation, to review
+msgid "MD5 AND SIZE CHECKED, EVERY FILE VERIFIED BEFORE ANYTHING IS REPLACED"
+msgstr "MD5와 크기 확인, 교체 전에 모든 파일 검증"
+
+# machine translation, to review
+msgid "PREVIOUS SYSTEM"
+msgstr "이전 시스템"
+
+# machine translation, to review
+msgid "KEPT AS LINUX.IMG.PREV AND ZIMAGE_DTB.PREV"
+msgstr "LINUX.IMG.PREV 및 ZIMAGE_DTB.PREV로 보관"
+
+# machine translation, to review
+msgid "BOOTLOADER"
+msgstr "부트로더"
+
+# machine translation, to review
+msgid "WRITTEN, THEN READ BACK AND COMPARED"
+msgstr "기록 후 다시 읽어서 비교"
+
+# machine translation, to review
+msgid "NETWORK FILES CARRIED OVER; ROOT PASSWORD, SSH, FTP AND NTP RE-APPLIED"
+msgstr "네트워크 파일 이전, 관리자 비밀번호, SSH, FTP, NTP 다시 적용"
+
+# machine translation, to review
+msgid "A CLEAN RESTART THROUGH INIT"
+msgstr "INIT를 통한 정상 재시작"
+
+# machine translation, to review
+msgid "INSTALL LINUX {}"
+msgstr "리눅스 {} 설치"
+
+# machine translation, to review
+msgid "THE LINUX SYSTEM WILL BE REPLACED AND THE BOOTLOADER REWRITTEN. KEEP MISTER POWERED UNTIL IT RESTARTS. A BACKUP OF THE SD CARD IS RECOMMENDED.\nINSTALL LINUX {} NOW?"
+msgstr "리눅스 시스템이 교체되고 부트로더가 다시 기록됩니다. 다시 시작될 때까지 MISTER의 전원을 끄지 마세요. SD 카드를 백업해 두는 것을 권장합니다.\n지금 리눅스 {}을(를) 설치할까요?"
+
+# machine translation, to review
+msgid "LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\nRESTART NOW?"
+msgstr "리눅스 {}이(가) 설치되었습니다. 사용하려면 MISTER를 다시 시작해야 합니다.\n지금 다시 시작할까요?"
+
+# machine translation, to review
+msgid "LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n{}"
+msgstr "리눅스가 업데이트되지 않았습니다. 설치된 항목은 바뀌지 않았습니다.\n{}"
+
+# machine translation, to review
+msgid "The selected UI mode has nothing to show,\n returning to UI mode: FULL"
+msgstr "선택한 UI 모드에 표시할 항목이 없어\n 다음 UI 모드로 돌아갑니다: 전체"
+
+# machine translation, to review
+msgid "THE SCREEN READER NEEDS ESPEAK-NG (OR ESPEAK), WHICH WAS NOT FOUND. INSTALL IT, OR COPY THE ESPEAK-NG PROGRAM AND ITS ESPEAK-NG-DATA FOLDER TO {}."
+msgstr "스크린 리더에 필요한 ESPEAK-NG(또는 ESPEAK)를 찾을 수 없습니다. 설치하거나 ESPEAK-NG 프로그램과 ESPEAK-NG-DATA 폴더를 {}에 복사하세요."
+
+# machine translation, to review
+msgid "YOU DIDN'T CHOOSE A HOTKEY ENABLE BUTTON. THIS IS REQUIRED FOR EXITING GAMES WITH A CONTROLLER. DO YOU WANT TO USE THE SELECT BUTTON DEFAULT ? PLEASE ANSWER YES TO USE SELECT OR NO TO NOT SET A HOTKEY ENABLE BUTTON."
+msgstr "단축키 활성화 버튼을 선택하지 않았습니다. 컨트롤러로 게임을 종료하려면 이 버튼이 필요합니다. 기본값인 SELECT 버튼을 사용할까요? SELECT를 사용하려면 예를, 단축키 활성화 버튼을 설정하지 않으려면 아니요를 선택하세요."
+
+# machine translation, to review
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "입력"
+
+# machine translation, to review
+msgctxt "mister.ini"
+msgid "FULL"
+msgstr "전체"

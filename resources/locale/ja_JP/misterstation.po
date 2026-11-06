@@ -27,11 +27,56 @@ msgstr "'{}' を '{}' から削除しました"
 msgid "Press again to remove from '{}'"
 msgstr "もう一度押すと '{}' から削除"
 
-msgid "QUIT"
-msgstr "終了"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "テーマは正常にインストールされました"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "テーマは正常にアンインストールされました"
+
+msgid "INVALID THEME LIST"
+msgstr "無効なテーマリスト"
+
+msgid "NOT ENOUGH FREE SPACE ({} MB NEEDED, {} MB FREE)"
+msgstr "空き容量が不足しています (必要: {} MB、空き: {} MB)"
+
+msgid "download failed ({})"
+msgstr "ダウンロード失敗 ({})"
+
+msgid "Downloading {}"
+msgstr "{} をダウンロード中"
+
+msgid "CANNOT INSTALL THE THEME: {}"
+msgstr "テーマをインストールできません: {}"
+
+msgid "INVALID THEME URL"
+msgstr "無効なテーマ URL"
+
+msgid "Extracting {}"
+msgstr "{} を抽出中"
+
+msgid "NO THEME FOUND IN THE ARCHIVE"
+msgstr "アーカイブにテーマが見つかりません"
+
+msgid "THEME NOT FOUND"
+msgstr "テーマが見つかりません"
+
+msgid "Removing {}"
+msgstr "{} を削除中"
+
+msgid "CANNOT REMOVE THE THEME: {}"
+msgstr "テーマを削除できません: {}"
+
+msgid "DOWNLOADING {}/{}"
+msgstr "ダウンロード中 {}/{}"
+
+msgid "INTERNAL ERROR"
+msgstr "内部エラー"
 
 msgid "AN ERROR OCCURRED"
 msgstr "エラーが発生"
+
+msgid "QUIT"
+msgstr "終了"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -49,6 +94,9 @@ msgstr "はい"
 msgid "NO"
 msgstr "いいえ"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "適合する ゲームが 見つかりませんでした。"
+
 msgid "PLEASE WAIT"
 msgstr "お待ちください"
 
@@ -58,6 +106,16 @@ msgstr "ZAPAROO"
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "このゲーム用のNFCタグを作成"
 
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"起動コマンド\n"
+"'{}'を書き込むには\n"
+"書き込みボタンを押し、NFCタグをセットしてください"
+
 msgid "WRITE"
 msgstr "書き込み"
 
@@ -66,6 +124,15 @@ msgstr "キャンセル"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "NFCタグを書き込みしています…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "タグは正常に書き込まれました"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "CLOSE"
+msgstr "閉じる"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -124,9 +191,6 @@ msgstr "ダウンロード中"
 
 msgid "SEARCH FOR"
 msgstr "検索"
-
-msgid "DOWNLOADING VIDEO"
-msgstr "動画をダウンロード中"
 
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
@@ -275,8 +339,10 @@ msgstr "設定"
 msgid "CONTROLLER MAPPING"
 msgstr "ボタン設定"
 
-msgid "OK"
-msgstr "OK"
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"コントローラーのボタン設定を行います。ボタンのラベル通りではなく、ボタンの位置に基づいて設定してください。ホットキー用の特別なボタンがない場合は、「セレクト」ボタンを使用してください。無いボタン/スティックは、いずれかのボタンを長押ししてスキップします。完了したら、東ボタンを押して確認してください。"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "シンデン ライトガン 設定"
@@ -376,6 +442,10 @@ msgstr "---"
 msgid ""
 "RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
 msgstr "{} の MAIN_MISTER ボタン設定をリセットしますか？各コアのボタン設定を含む {} 個のファイルが削除されます。"
+
+msgid ""
+"{} MAPPING FILE(S) OF {} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."
+msgstr "{1} のボタン設定ファイルを {0} 個削除しました。MAIN_MISTER は次回の起動後に標準のボタン設定を使用します。"
 
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr "ボタン設定ファイルを削除できませんでした: {}"
@@ -639,6 +709,18 @@ msgstr "スクリーンセーバー操作(スタートでそのゲームを開�
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "スクリーンセーバー種類"
 
+msgid "dim"
+msgstr "輝度を落とす"
+
+msgid "black"
+msgstr "暗転"
+
+msgid "random video"
+msgstr "動画再生(ゲーム動画)"
+
+msgid "slideshow"
+msgstr "スライドショー(ゲーム画像)"
+
 msgid ""
 "The \"Random Video\" screensaver shows videos from your gamelist.\n"
 "\n"
@@ -689,9 +771,24 @@ msgstr ""
 "\n"
 "システムスリープ時間を {} 分に調整しました。"
 
+msgid "VIDEO SCREENSAVER"
+msgstr "映像スクリーンセーバー"
+
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "スライドショーセーバー設定"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "縮小-"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "拡大+"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "移動"
 
 msgid "MAIN MENU"
 msgstr "メインメニュー"
@@ -788,6 +885,21 @@ msgstr "メニュー回転(カルーセル)効果"
 msgid "TRANSITION STYLE"
 msgstr "画面遷移スタイル"
 
+msgid "fade"
+msgstr "フェード"
+
+msgid "slide"
+msgstr "横"
+
+msgid "instant"
+msgstr "瞬時"
+
+msgid "fade & slide"
+msgstr "フェード & 横"
+
+msgid "auto"
+msgstr "自動"
+
 msgid "THEME SET"
 msgstr "テーマ選択"
 
@@ -833,8 +945,28 @@ msgstr "VRAM 制限(ESテーマ用)"
 msgid "POWER SAVER MODES"
 msgstr "省電力モード(小型マシン用)"
 
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "無効"
+
+msgid "default"
+msgstr "標準"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "拡張"
+
 msgid "SAVE METADATA"
 msgstr "メタ情報を保存"
+
+msgid "on exit"
+msgstr "終了時"
+
+msgid "always"
+msgstr "全て"
+
+msgid "never"
+msgstr "しない"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -883,6 +1015,9 @@ msgstr "シャットダウンしますか？"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "システムをシャットダウン"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "この機能は、スクレイプ実行中は無効になります"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ロック解除(ボタンを順に押す)"
@@ -1041,6 +1176,14 @@ msgstr "ユーザーズマニュアルを表示"
 msgid "choose"
 msgstr "移動選択"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"ゲームリストのフォルダ外のファイルを選択しています\n"
+"関連ファイルを指定フォルダ（rom/[system]/images等）に\n"
+"コピーしますか？(いいえ、はコピーせずパス指定のみ)"
+
 msgid "SAVE CHANGES?"
 msgstr "変更を保存しますか？"
 
@@ -1085,6 +1228,9 @@ msgstr "すべて"
 
 msgid "INCLUDE GAMES FROM"
 msgstr "ゲームの取得元"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ネットワークに接続されていません"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1199,8 +1345,22 @@ msgstr "3か月"
 msgid "LAST YEAR"
 msgstr "去年"
 
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"警告: 選択した いくつかの システムは プラットフォームが設定 されてないものが あります。 正確な 結果と ならない可能性が あります！ \n"
+"続けますか？"
+
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "スクレイプが実行されています。中止しますか?"
+
+msgid ""
+"CONFIGURED SCRAPER IS NO LONGER AVAILABLE.\n"
+"PLEASE CHANGE THE SCRAPING SOURCE IN THE SETTINGS."
+msgstr ""
+"設定されたスクレイパーは利用できなくなりました。\n"
+"設定でスクレイプ元を変更してください。"
 
 msgid "GAMES TO SCRAPE FOR"
 msgstr "スクレイプするゲーム"
@@ -1334,6 +1494,15 @@ msgstr "ゲーム情報としてマーキーを使用"
 msgid "DECORATION SET USED"
 msgstr "使用するベゼル"
 
+msgid "none"
+msgstr "無し"
+
+msgid "systems"
+msgstr "システム"
+
+msgid "random"
+msgstr "ランダム"
+
 msgid "SWAP MEDIA AFTER (SECS)"
 msgstr "メディア変更時間(秒)"
 
@@ -1380,6 +1549,9 @@ msgstr "オン"
 msgid "OFF"
 msgstr "オフ"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "設定を編集する前にテーマを適用する必要があります"
+
 msgid "GAMELIST STYLE"
 msgstr "ゲームリストスタイル"
 
@@ -1398,6 +1570,12 @@ msgstr "初期設定"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "カスタマイズをリセット"
 
+msgid "AFTER NAME"
+msgstr "ゲーム名の後"
+
+msgid "BEFORE NAME"
+msgstr "ゲーム名の前"
+
 msgid "GAMELIST OPTIONS"
 msgstr "ゲームリスト設定"
 
@@ -1407,12 +1585,6 @@ msgstr "お気に入りを上に表示"
 msgid "SHOW FOLDERS"
 msgstr "romサブフォルダの表示"
 
-msgid "always"
-msgstr "全て"
-
-msgid "never"
-msgstr "しない"
-
 msgid "having multiple games"
 msgstr "2個以上romがあるフォルダ"
 
@@ -1421,12 +1593,6 @@ msgstr "親フォルダ'..'を表示"
 
 msgid "ICONS"
 msgstr "アイコン"
-
-msgid "AFTER NAME"
-msgstr "ゲーム名の後"
-
-msgid "BEFORE NAME"
-msgstr "ゲーム名の前"
 
 msgid "SHOW TAGS ICONS"
 msgstr "タグアイコンを表示"
@@ -1500,6 +1666,9 @@ msgstr "動画を拡大"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "スクリーンセーバーにOMX PLAYERを使用"
 
+msgid "start & end"
+msgstr "開始＆終了"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "ゲーム情報を表示"
@@ -1511,11 +1680,34 @@ msgstr "動画音声をミュート"
 msgid "VIDEO RESOLUTION"
 msgstr "動画の解像度"
 
+msgid "original"
+msgstr "オリジナル"
+
+msgid "low"
+msgstr "低"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "中"
+
+msgid "high"
+msgstr "高"
+
+msgid "max"
+msgstr "最大"
+
 msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
 msgstr "VLC: スクリーンセーバー動画の解像度"
 
 msgid "GAME INFO ALIGNMENT"
 msgstr "ゲーム情報の配置"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "左"
+
+msgid "center"
+msgstr "中央"
 
 msgid "OMX: GAME INFO ALIGNMENT"
 msgstr "OMX: ゲーム情報の配置"
@@ -1598,11 +1790,121 @@ msgstr "日付と時刻"
 msgid "UPDATES"
 msgstr "更新"
 
+msgid ""
+"PAIR WITH '{}'?\n"
+"CHECK THAT IT SHOWS {}."
+msgstr ""
+"'{}' とペアリングしますか？\n"
+"{} が表示されていることを確認してください。"
+
+msgid "ACCEPT THE PAIRING OF '{}'?"
+msgstr "'{}' のペアリングを許可しますか？"
+
+msgid "ALLOW '{}' TO USE THE SERVICE {}?"
+msgstr "'{}' にサービス {} の使用を許可しますか？"
+
+msgid "PIN CODE FOR {}"
+msgstr "{} の PIN コード"
+
 msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
 msgstr "無効なPINコード: 1〜16文字"
 
+msgid "PASSKEY FOR {}"
+msgstr "{} のパスキー"
+
 msgid "INVALID PASSKEY: 6 DIGITS"
 msgstr "無効なパスキー: 6桁の数字"
+
+msgid "TYPE {} ON '{}', THEN PRESS ENTER."
+msgstr "'{1}' で {0} を入力し、ENTER を押してください。"
+
+msgid "PAIRED WITH {}"
+msgstr "{} とペアリングしました"
+
+msgid "PAIRING WITH {} FAILED ({})"
+msgstr "{} とのペアリングに失敗しました ({})"
+
+msgid "COULD NOT TRUST {} ({})"
+msgstr "{} を信頼済みにできませんでした ({})"
+
+msgid "CONNECTED TO {}"
+msgstr "{} に接続しました"
+
+msgid "CONNECTION TO {} FAILED ({})"
+msgstr "{} への接続に失敗しました ({})"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} - 切断"
+
+msgid "COULD NOT DISCONNECT {} ({})"
+msgstr "{} を接続解除できませんでした ({})"
+
+msgid "{} FORGOTTEN"
+msgstr "{} を削除しました"
+
+msgid "COULD NOT FORGET {} ({})"
+msgstr "{} を削除できませんでした ({})"
+
+msgid "BLUETOOTH POWER FAILED ({})"
+msgstr "BLUETOOTH の電源操作に失敗しました ({})"
+
+msgid "BLUETOOTH SEARCH FAILED ({})"
+msgstr "BLUETOOTH の検索に失敗しました ({})"
+
+msgid "BLUETOOTH ADAPTER RESET"
+msgstr "BLUETOOTH アダプターをリセットしました"
+
+msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
+msgstr "BLUETOOTH アダプターのリセットに失敗しました ({})"
+
+msgid "PAIRING..."
+msgstr "ペアリング中..."
+
+msgid "TRUSTING..."
+msgstr "信頼済みに設定中..."
+
+msgid "CONNECTING..."
+msgstr "接続しています..."
+
+msgid "DISCONNECTING..."
+msgstr "接続解除中..."
+
+msgid "FORGETTING..."
+msgstr "削除中..."
+
+msgid "GAMEPAD"
+msgstr "ゲームパッド"
+
+msgid "KEYBOARD"
+msgstr "キーボード"
+
+msgid "MOUSE"
+msgstr "マウス"
+
+msgid "TABLET"
+msgstr "タブレット"
+
+msgid "AUDIO"
+msgstr "オーディオ"
+
+msgid "PHONE"
+msgstr "電話"
+
+msgid "COMPUTER"
+msgstr "コンピューター"
+
+msgid "CONNECTED  {} %"
+msgstr "接続中  {} %"
+
+msgid "CONNECTED"
+msgstr "接続中"
+
+msgid "NOT CONNECTED"
+msgstr "未接続"
+
+msgid "REFRESH"
+msgstr "再読込"
 
 msgid "STATUS"
 msgstr "状態"
@@ -1648,6 +1950,9 @@ msgstr "近くのデバイス"
 msgid "SEARCHING..."
 msgstr "検索中..."
 
+msgid "PAIRING WITH {}..."
+msgstr "{} とペアリング中..."
+
 msgid "FORGET ALL DEVICES"
 msgstr "すべてのデバイスを削除"
 
@@ -1662,6 +1967,13 @@ msgstr "USB BLUETOOTH アダプターが見つかりません"
 
 msgid "USB BLUETOOTH ADAPTER RESET"
 msgstr "USB BLUETOOTH アダプターをリセットしました"
+
+msgid ""
+"THE ADAPTER COULD NOT BE RESET:\n"
+"{}"
+msgstr ""
+"アダプターをリセットできませんでした:\n"
+"{}"
 
 msgid "DEVICE OPTIONS"
 msgstr "デバイスオプション"
@@ -1685,14 +1997,32 @@ msgstr "接続"
 msgid "FORGET THIS DEVICE"
 msgstr "このデバイスを削除"
 
+msgid "FORGET '{}'?"
+msgstr "'{}' を削除しますか？"
+
+msgid "NOT DEFINED"
+msgstr "未定義"
+
 msgid "NO CONTROLLERS DETECTED"
 msgstr "コントローラーが検出されません"
+
+msgid "NOT CONFIGURED"
+msgstr "未設定"
 
 msgid "BLUETOOTH SETTINGS"
 msgstr "BLUETOOTH 設定"
 
 msgid "ES CONFIGURATION"
 msgstr "ES のボタン設定"
+
+msgid "CONFIGURED"
+msgstr "設定済み"
+
+msgid "UNREADABLE"
+msgstr "読み取り不可"
+
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "MISTER の入力デバイスではありません"
 
 msgid "MISTER MAPPING"
 msgstr "MISTER ボタン設定"
@@ -1708,6 +2038,23 @@ msgstr "MISTER ボタン設定をリセット"
 
 msgid "MISTER MAPPINGS RESET"
 msgstr "MISTER ボタン設定をリセットしました"
+
+msgid ""
+"THE MAPPINGS COULD NOT BE DELETED:\n"
+"{}"
+msgstr ""
+"ボタン設定を削除できませんでした:\n"
+"{}"
+
+msgid ""
+"DELETE THE {} MISTER MAPPING FILE OF '{}'?\n"
+"MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgid_plural ""
+"DELETE THE {} MISTER MAPPING FILES OF '{}'?\n"
+"MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgstr[0] ""
+"'{1}' の MISTER ボタン設定ファイル {0} 個を削除しますか？\n"
+"MAIN_MISTER は標準のボタン設定を使用します。"
 
 msgid "Afghanistan"
 msgstr "アフガニスタン"
@@ -2456,20 +2803,57 @@ msgstr "ジンバブエ"
 msgid "Åland Islands"
 msgstr "オーランド諸島"
 
+msgid "SYNCHRONIZED"
+msgstr "同期済み"
+
+msgid "NOT SYNCHRONIZED"
+msgstr "未同期"
+
+msgid "SYNCHRONIZATION UNKNOWN"
+msgstr "同期状態不明"
+
+msgid "NTP RUNNING"
+msgstr "NTP 実行中"
+
+msgid "NTP STOPPED"
+msgstr "NTP 停止中"
+
 msgid "TIME ZONE"
 msgstr "タイムゾーン"
+
+msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
+msgstr "未使用: /ETC/LOCALTIME が別の場所を指しています"
 
 msgid "CLOCK"
 msgstr "時計"
 
+msgid "NOT SET"
+msgstr "未設定"
+
 msgid "DATE AND TIME"
 msgstr "日付と時刻"
+
+msgid "FROM {}"
+msgstr "{} から"
 
 msgid "SYNC CLOCK NOW"
 msgstr "今すぐ時計を同期"
 
 msgid "SYNCHRONIZING THE CLOCK..."
 msgstr "時計を同期中..."
+
+msgid "CLOCK SYNCHRONIZED ({} S)"
+msgstr "時計を同期しました ({} 秒)"
+
+msgid ""
+"COULD NOT SYNCHRONIZE THE CLOCK:\n"
+"{}"
+msgstr ""
+"時計を同期できませんでした:\n"
+"{}"
+
+msgid "NOT FITTED"
+msgstr "未搭載"
 
 msgid "REAL-TIME CLOCK"
 msgstr "リアルタイムクロック"
@@ -2483,6 +2867,13 @@ msgstr "時刻を保存中..."
 msgid "TIME SAVED TO THE RTC"
 msgstr "時刻を RTC に保存しました"
 
+msgid ""
+"COULD NOT SAVE THE TIME TO THE RTC:\n"
+"{}"
+msgstr ""
+"時刻を RTC に保存できませんでした:\n"
+"{}"
+
 msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
 msgstr "先に時計を同期する必要があります"
 
@@ -2495,11 +2886,27 @@ msgstr "MAC アドレス"
 msgid "SETTING THE TIME ZONE..."
 msgstr "タイムゾーンを設定中..."
 
+msgid "TIME ZONE: {}"
+msgstr "タイムゾーン: {}"
+
+msgid ""
+"COULD NOT SET THE TIME ZONE:\n"
+"{}"
+msgstr ""
+"タイムゾーンを設定できませんでした:\n"
+"{}"
+
 msgid "CURRENT ADDRESS"
 msgstr "現在のアドレス"
 
 msgid "NO ETHERNET"
 msgstr "イーサネットなし"
+
+msgid "THE ADDRESS EVERY MISTER SHARES"
+msgstr "すべての MISTER 共通のアドレス"
+
+msgid "APPLIES AT THE NEXT RESTART"
+msgstr "次回の再起動時に適用"
 
 msgid "AT THE NEXT RESTART"
 msgstr "次回の再起動時"
@@ -2516,14 +2923,141 @@ msgstr "ローカル管理、この MISTER 固有"
 msgid "ENTER AN ADDRESS"
 msgstr "アドレスを入力"
 
+msgid ""
+"INVALID MAC ADDRESS:\n"
+"{}"
+msgstr ""
+"無効な MAC アドレス:\n"
+"{}"
+
 msgid "SAVING THE MAC ADDRESS..."
 msgstr "MAC アドレスを保存中..."
+
+msgid ""
+"COULD NOT SAVE THE MAC ADDRESS:\n"
+"{}"
+msgstr ""
+"MAC アドレスを保存できませんでした:\n"
+"{}"
+
+msgid "{} FREE OF {}"
+msgstr "空き {} / {}"
 
 msgid "VERSIONS"
 msgstr "バージョン情報"
 
+msgid "BUILT {}"
+msgstr "ビルド: {}"
+
+msgid "KERNEL"
+msgstr "カーネル"
+
+msgid "LOAD"
+msgstr "負荷"
+
+msgid "N/A"
+msgstr "該当なし"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "システム温度"
+
+msgid "{} MB FREE OF {} MB"
+msgstr "空き {} MB / {} MB"
+
+msgid "MEMORY"
+msgstr "メモリ"
+
+msgid "UPTIME"
+msgstr "稼働時間"
+
+msgid "DISPLAY"
+msgstr "ディスプレイ"
+
+msgid "SD CARD"
+msgstr "SD カード"
+
+msgid "NETWORK SHARE"
+msgstr "ネットワーク共有"
+
+msgid "MISTER STORAGE"
+msgstr "MISTER ストレージ"
+
 msgid "NETWORK"
 msgstr "ネットワーク"
+
+msgid "HOSTNAME"
+msgstr "ホスト名"
+
+msgid "IP ADDRESS"
+msgstr "IP アドレス"
+
+msgid "CONNECTED, {} MB/S"
+msgstr "接続中、{} MB/S"
+
+msgid "GATEWAY"
+msgstr "ゲートウェイ"
+
+msgid "ADAPTERS"
+msgstr "アダプター"
+
+msgid "VIDEO OUTPUT"
+msgstr "映像出力"
+
+msgid "ANALOG OUTPUT"
+msgstr "アナログ出力"
+
+msgid "PICTURE"
+msgstr "画質"
+
+msgid "MENU AND OSD"
+msgstr "メニューと OSD"
+
+msgid "BOOT"
+msgstr "起動"
+
+msgid "EXPERT"
+msgstr "上級者向け"
+
+msgid "LOW LATENCY"
+msgstr "低遅延"
+
+msgid "FIT THE SCREEN"
+msgstr "画面に合わせる"
+
+msgid "INTEGER"
+msgstr "整数"
+
+msgid "HALF STEPS"
+msgstr "1/2 単位"
+
+msgid "QUARTER STEPS"
+msgstr "1/4 単位"
+
+msgid "INTEGER, CORE ASPECT"
+msgstr "整数、コアのアスペクト比"
+
+msgid "INTEGER, DISPLAY ASPECT"
+msgstr "整数、ディスプレイのアスペクト比"
+
+msgid "LIMITED 16-235"
+msgstr "リミテッド 16-235"
+
+msgid "LIMITED 16-255"
+msgstr "リミテッド 16-255"
+
+msgid "SUBCARRIER"
+msgstr "サブキャリア"
+
+msgid ""
+"COULD NOT READ MISTER.INI:\n"
+"{}"
+msgstr ""
+"MISTER.INI を読み込めませんでした:\n"
+"{}"
+
+msgid "ALL CORES"
+msgstr "全コア"
 
 msgid "MISTER.INI"
 msgstr "MISTER.INI"
@@ -2549,14 +3083,62 @@ msgstr "変更"
 msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
 msgstr "このメニューを閉じると保存され、次のコア起動時に適用されます"
 
+msgid ""
+"COULD NOT READ THE INI FILE:\n"
+"{}"
+msgstr ""
+"INI ファイルを読み込めませんでした:\n"
+"{}"
+
+msgid "ANOTHER CORE..."
+msgstr "他のコア..."
+
 msgid "CORE NAME"
 msgstr "コア名"
+
+msgid "ALSO SET FOR {}"
+msgstr "{} でも設定済み"
+
+msgid "DEFAULT"
+msgstr "標準"
+
+msgid "ALL CORES: {}"
+msgstr "全コア: {}"
+
+msgid "USED AT THE NEXT RESTART"
+msgstr "次回の再起動時に使用"
+
+msgid "MISTERSTATION'S SCREEN FOLLOWS AT THE NEXT RESTART"
+msgstr "MISTERSTATION の画面は次回の再起動時に反映"
+
+msgid "SETTINGS FOR {}"
+msgstr "{} の設定"
+
+msgid "MISTERSTATION NEEDS IT"
+msgstr "MISTERSTATION が必要とする設定"
+
+msgid "AS FOR ALL CORES"
+msgstr "全コアと同じ"
 
 msgid "SAVING MISTER.INI..."
 msgstr "MISTER.INI を保存中..."
 
+msgid ""
+"COULD NOT SAVE MISTER.INI:\n"
+"{}"
+msgstr ""
+"MISTER.INI を保存できませんでした:\n"
+"{}"
+
 msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
 msgstr "MISTER.INI を保存しました: 次のコア起動時に適用されます"
+
+msgid ""
+"MISTER.INI WAS CHANGED BY ANOTHER PROGRAM WHILE THIS MENU WAS OPEN.\n"
+"APPLY YOUR CHANGES TO ITS NEW CONTENT?"
+msgstr ""
+"このメニューを開いている間に、MISTER.INI が別のプログラムによって変更されました。\n"
+"新しい内容に変更を適用しますか？"
 
 msgid "APPLY"
 msgstr "適用"
@@ -2564,17 +3146,92 @@ msgstr "適用"
 msgid "DISCARD"
 msgstr "破棄"
 
-msgid "IP ADDRESS"
-msgstr "IP アドレス"
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "入力"
+
+msgctxt "mister.ini"
+msgid "FULL"
+msgstr "フル"
+
+msgid "WRONG KEY FOR {}"
+msgstr "{} のキーが違います"
+
+msgid "{} IS NOT IN RANGE"
+msgstr "{} が範囲外です"
+
+msgid "THE ACCESS POINT REFUSED THE CONNECTION"
+msgstr "アクセスポイントが接続を拒否しました"
+
+msgid "WI-FI SCAN FAILED"
+msgstr "WI-FI の検索に失敗しました"
+
+msgid "NO WI-FI ADAPTER FOUND"
+msgstr "WI-FI アダプターが見つかりません"
+
+msgid "WI-FI: ADD FAILED ({})"
+msgstr "WI-FI: 追加に失敗しました ({})"
+
+msgid "WI-FI: CONNECT FAILED ({})"
+msgstr "WI-FI: 接続に失敗しました ({})"
+
+msgid "WI-FI: COUNTRY FAILED ({})"
+msgstr "WI-FI: 国の設定に失敗しました ({})"
+
+msgid "WI-FI: DISABLE FAILED ({})"
+msgstr "WI-FI: 無効化に失敗しました ({})"
+
+msgid "WI-FI: DISCONNECT FAILED ({})"
+msgstr "WI-FI: 切断に失敗しました ({})"
+
+msgid "WI-FI: ENABLE FAILED ({})"
+msgstr "WI-FI: 有効化に失敗しました ({})"
+
+msgid "WI-FI: FORGET FAILED ({})"
+msgstr "WI-FI: 削除に失敗しました ({})"
+
+msgid "WI-FI: RECONNECT FAILED ({})"
+msgstr "WI-FI: 再接続に失敗しました ({})"
+
+msgid "WI-FI: SAVE FAILED ({})"
+msgstr "WI-FI: 保存に失敗しました ({})"
+
+msgid "WI-FI: SCAN FAILED ({})"
+msgstr "WI-FI: 検索に失敗しました ({})"
+
+msgid "ENTERPRISE"
+msgstr "エンタープライズ"
+
+msgid "SCANNING..."
+msgstr "検索中..."
+
+msgid "ADAPTER DISABLED"
+msgstr "アダプター無効"
+
+msgid "THE SYSTEM PARTITION STAYS WRITABLE UNTIL THE NEXT RESTART."
+msgstr "システムパーティションは次回の再起動まで書き込み可能なままです。"
+
+msgid ""
+"THE CHANGE COULD NOT BE SAVED ON THE SD CARD: A LINUX UPDATE WILL UNDO IT."
+msgstr "変更を SD カードに保存できませんでした: LINUX の更新で元に戻ります。"
+
+msgid "CONNECTED (ETHERNET)"
+msgstr "接続中 (イーサネット)"
+
+msgid "CONNECTED (WI-FI)"
+msgstr "接続中 (WI-FI)"
 
 msgid "NETWORK STATUS"
 msgstr "ネットワーク状態"
 
+msgid "NO ADAPTER"
+msgstr "アダプターなし"
+
+msgid "CONNECTED ({} MB/S)"
+msgstr "接続中 ({} MB/S)"
+
 msgid "WI-FI"
 msgstr "WI-FI"
-
-msgid "HOSTNAME"
-msgstr "ホスト名"
 
 msgid "ETHERNET SETTINGS"
 msgstr "イーサネット設定"
@@ -2588,14 +3245,25 @@ msgstr "WI-FI 有効"
 msgid "WI-FI NETWORKS"
 msgstr "Wi-Fiネットワーク"
 
-msgid "N/A"
-msgstr "該当なし"
-
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI 使用国"
 
 msgid "WI-FI IP SETTINGS"
 msgstr "WI-FI IP 設定"
+
+msgid ""
+"INVALID HOSTNAME: 1 TO 63 LETTERS, DIGITS AND HYPHENS, STARTING WITH A LETTER"
+msgstr "無効なホスト名: 英字で始まる 1〜63 文字の英字、数字、ハイフン"
+
+msgid "HOSTNAME SET TO {}"
+msgstr "ホスト名を {} に設定しました"
+
+msgid ""
+"THE HOSTNAME COULD NOT BE CHANGED:\n"
+"{}"
+msgstr ""
+"ホスト名を変更できませんでした:\n"
+"{}"
 
 msgid "CONNECTION"
 msgstr "接続"
@@ -2619,8 +3287,23 @@ msgstr "WI-FI ネットワークが見つかりません"
 msgid "ADD A HIDDEN NETWORK"
 msgstr "非表示ネットワークを追加"
 
+msgid "CONNECTING TO {}..."
+msgstr "{} に接続中..."
+
 msgid "FORGET THIS NETWORK"
 msgstr "このネットワークを削除"
+
+msgid "FORGET THE WI-FI NETWORK '{}'?"
+msgstr "WI-FI ネットワーク '{}' を削除しますか？"
+
+msgid "'{}' USES {} SECURITY, WHICH IS NOT SUPPORTED."
+msgstr "'{}' は対応していないセキュリティ ({}) を使用しています。"
+
+msgid "WI-FI KEY FOR {}"
+msgstr "{} の WI-FI キー"
+
+msgid "INVALID KEY: 8 TO 63 CHARACTERS, OR 64 HEXADECIMAL DIGITS"
+msgstr "無効なキー: 8〜63文字、または16進数64桁"
 
 msgid "NETWORK NAME (SSID)"
 msgstr "ネットワーク名 (SSID)"
@@ -2631,17 +3314,39 @@ msgstr "無効なネットワーク名: 1〜32文字"
 msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
 msgstr "WI-FI キー (オープンネットワークは空欄)"
 
+msgid "INVALID IP ADDRESS"
+msgstr "無効な IP アドレス"
+
+msgid "INVALID GATEWAY"
+msgstr "無効なゲートウェイ"
+
+msgid "INVALID DNS SERVER"
+msgstr "無効な DNS サーバー"
+
+msgid "INVALID SETTINGS: {}"
+msgstr "無効な設定: {}"
+
+msgid "AUTOMATIC (DHCP)"
+msgstr "自動 (DHCP)"
+
 msgid "IP CONFIGURATION"
 msgstr "IP 設定"
-
-msgid "GATEWAY"
-msgstr "ゲートウェイ"
 
 msgid "DNS SERVERS"
 msgstr "DNS サーバー"
 
+msgid ""
+"THE NETWORK SETTINGS COULD NOT BE APPLIED:\n"
+"{}"
+msgstr ""
+"ネットワーク設定を適用できませんでした:\n"
+"{}"
+
 msgid "NETWORK SETTINGS UNCHANGED"
 msgstr "ネットワーク設定は変更されていません"
+
+msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
+msgstr "新しいネットワーク設定を適用しました。維持しますか？"
 
 msgid "KEEP"
 msgstr "維持"
@@ -2652,17 +3357,57 @@ msgstr "元に戻す"
 msgid "PREVIOUS NETWORK SETTINGS RESTORED"
 msgstr "以前のネットワーク設定に戻しました"
 
+msgid ""
+"THE PREVIOUS NETWORK SETTINGS COULD NOT BE RESTORED:\n"
+"{}"
+msgstr ""
+"以前のネットワーク設定に戻せませんでした:\n"
+"{}"
+
+msgid "THE DEFAULT PASSWORD"
+msgstr "初期パスワード"
+
+msgid "CHANGED"
+msgstr "変更済み"
+
+msgid "NO PASSWORD"
+msgstr "パスワードなし"
+
+msgid "FTP NOT INSTALLED"
+msgstr "FTP 未インストール"
+
+msgid "DOWNLOADS ONLY"
+msgstr "ダウンロードのみ"
+
+msgid "DOWNLOADS AND UPLOADS"
+msgstr "ダウンロードとアップロード"
+
 msgid "PASSWORDS"
 msgstr "パスワード"
 
+msgid "{}, KEPT AFTER LINUX UPDATES"
+msgstr "{}、LINUX の更新後も保持"
+
 msgid "ROOT PASSWORD"
 msgstr "ルートパスワード"
+
+msgid "SAMBA IS NOT SET UP"
+msgstr "SAMBA は設定されていません"
 
 msgid "SAMBA PASSWORD"
 msgstr "SAMBA パスワード"
 
 msgid "SSH"
 msgstr "SSH"
+
+msgid "NOT GENERATED YET"
+msgstr "未生成"
+
+msgid "SHARED BY EVERY MISTER INSTALL"
+msgstr "すべての MISTER で共通"
+
+msgid "UNIQUE TO THIS MISTER"
+msgstr "この MISTER 固有"
 
 msgid "SSH HOST KEYS"
 msgstr "SSH ホストキー"
@@ -2673,14 +3418,25 @@ msgstr "新しいホストキーを生成"
 msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
 msgstr "以前接続した SSH クライアントはホストキーの変更を警告します"
 
+msgid ""
+"NEW SSH HOST KEYS WILL REPLACE THE CURRENT ONES. SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY.\n"
+"GENERATE NEW HOST KEYS?"
+msgstr ""
+"新しい SSH ホストキーで現在のキーを置き換えます。以前接続した SSH クライアントはホストキーの変更を警告します。\n"
+"新しいホストキーを生成しますか？"
+
 msgid "GENERATING SSH HOST KEYS..."
 msgstr "SSH ホストキーを生成中..."
 
 msgid "NEW SSH HOST KEYS GENERATED"
 msgstr "新しい SSH ホストキーを生成しました"
 
-msgid "GENERATE THE HOST KEYS"
-msgstr "ホストキーの生成"
+msgid ""
+"COULD NOT GENERATE THE HOST KEYS:\n"
+"{}"
+msgstr ""
+"ホストキーを生成できませんでした:\n"
+"{}"
 
 msgid "FTP"
 msgstr "FTP"
@@ -2700,26 +3456,126 @@ msgstr "FTP 設定を更新中..."
 msgid "ANONYMOUS UPLOADS DENIED"
 msgstr "匿名アップロードを拒否しました"
 
-msgid "CHANGE THE FTP SETTINGS"
-msgstr "FTP 設定の変更"
+msgid ""
+"COULD NOT CHANGE THE FTP SETTINGS:\n"
+"{}"
+msgstr ""
+"FTP 設定を変更できませんでした:\n"
+"{}"
 
 msgid "MANAGE SERVICES"
 msgstr "サービスを管理"
 
+msgid ""
+"THE SAMBA PASSWORD MUST HAVE 1 TO 128 PRINTABLE CHARACTERS, WITHOUT SPACES, QUOTES OR \\ $ ` * ? ["
+msgstr "SAMBA パスワードは、スペース、引用符、\\ $ ` * ? [ を含まない 1〜128 文字の印刷可能文字にしてください"
+
+msgid "CHANGING THE ROOT PASSWORD..."
+msgstr "ルートパスワードを変更中..."
+
+msgid "ROOT PASSWORD CHANGED"
+msgstr "ルートパスワードを変更しました"
+
+msgid ""
+"COULD NOT CHANGE THE ROOT PASSWORD:\n"
+"{}"
+msgstr ""
+"ルートパスワードを変更できませんでした:\n"
+"{}"
+
+msgid "CHANGING THE SAMBA PASSWORD..."
+msgstr "SAMBA パスワードを変更中..."
+
+msgid "SAMBA PASSWORD CHANGED"
+msgstr "SAMBA パスワードを変更しました"
+
+msgid ""
+"COULD NOT CHANGE THE SAMBA PASSWORD:\n"
+"{}"
+msgstr ""
+"SAMBA パスワードを変更できませんでした:\n"
+"{}"
+
+msgid "SAMBA (FILE SHARING)"
+msgstr "SAMBA (ファイル共有)"
+
+msgid "NOT INSTALLED"
+msgstr "未インストール"
+
+msgid "RUNNING, STARTED AT BOOT"
+msgstr "実行中、起動時に開始"
+
+msgid "RUNNING, NOT STARTED AT BOOT"
+msgstr "実行中、起動時に開始しない"
+
+msgid "STOPPED, STARTED AT BOOT"
+msgstr "停止中、起動時に開始"
+
+msgid "STOPPED, NOT STARTED AT BOOT"
+msgstr "停止中、起動時に開始しない"
+
 msgid "NETWORK SERVICES"
 msgstr "ネットワークサービス"
 
-msgid "MISTER STORAGE"
-msgstr "MISTER ストレージ"
+msgid ""
+"DISABLING SSH STOPS IT NOW AND AT BOOT, AND CLOSES THE OPEN SSH SESSIONS. IT CAN BE TURNED BACK ON FROM THIS MENU ONLY.\n"
+"DISABLE SSH?"
+msgstr ""
+"SSH を無効にすると、今すぐ停止して起動時にも開始されなくなり、開いている SSH セッションは閉じられます。再度有効にできるのはこのメニューからのみです。\n"
+"SSH を無効にしますか？"
+
+msgid "STARTING {}..."
+msgstr "{} を開始中..."
+
+msgid "STOPPING {}..."
+msgstr "{} を停止中..."
+
+msgid "{} ENABLED"
+msgstr "{} を有効にしました"
+
+msgid "{} DISABLED"
+msgstr "{} を無効にしました"
+
+msgid ""
+"COULD NOT ENABLE {}:\n"
+"{}"
+msgstr ""
+"{} を有効にできませんでした:\n"
+"{}"
+
+msgid ""
+"COULD NOT DISABLE {}:\n"
+"{}"
+msgstr ""
+"{} を無効にできませんでした:\n"
+"{}"
+
+msgid "NETWORK SHARE {}"
+msgstr "ネットワーク共有 {}"
+
+msgid "NOT RESPONDING"
+msgstr "応答なし"
+
+msgid "STORAGE: USB"
+msgstr "ストレージ: USB"
+
+msgid "NO USB FOUND, USING SD CARD"
+msgstr "USB が見つからないため SD カードを使用中"
+
+msgid "STORAGE: SD CARD"
+msgstr "ストレージ: SD カード"
 
 msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
 msgstr "MISTER のコア、設定、セーブデータの保存先"
 
-msgid "MISTER RESTARTS TO USE IT"
-msgstr "MISTER の再起動後に使用されます"
-
 msgid "SWITCH TO USB"
 msgstr "USB に切り替え"
+
+msgid "SWITCH TO SD CARD"
+msgstr "SD カードに切り替え"
+
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "MISTER の再起動後に使用されます"
 
 msgid "NO USB DRIVE FOUND"
 msgstr "USB ドライブが見つかりません"
@@ -2733,8 +3589,45 @@ msgstr "取り出し"
 msgid "NETWORK SHARES"
 msgstr "ネットワーク共有"
 
+msgid "EJECT {}?"
+msgstr "{} を取り出しますか？"
+
+msgid "EJECTING {}..."
+msgstr "{} を取り出し中..."
+
+msgid "{} CAN BE REMOVED"
+msgstr "{} を取り外せます"
+
+msgid ""
+"COULD NOT EJECT {}:\n"
+"{}"
+msgstr ""
+"{} を取り出せませんでした:\n"
+"{}"
+
+msgid ""
+"MISTER WILL USE THE USB DRIVE FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES INSTEAD OF THE SD CARD. THE DRIVE MUST BE CONNECTED AT STARTUP: WITHOUT IT, MISTER WAITS 30 SECONDS, THEN USES THE SD CARD AGAIN.\n"
+"SWITCH TO USB?"
+msgstr ""
+"MISTER はコア、MISTER.INI、設定、セーブデータに SD カードの代わりに USB ドライブを使用します。ドライブは起動時に接続されている必要があります: 接続されていない場合、MISTER は 30 秒待ってから再び SD カードを使用します。\n"
+"USB に切り替えますか？"
+
+msgid ""
+"MISTER WILL USE THE SD CARD FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES AGAIN.\n"
+"SWITCH TO THE SD CARD?"
+msgstr ""
+"MISTER はコア、MISTER.INI、設定、セーブデータに再び SD カードを使用します。\n"
+"SD カードに切り替えますか？"
+
 msgid "CHANGING THE STORAGE..."
 msgstr "ストレージを変更中..."
+
+msgid ""
+"COULD NOT CHANGE THE STORAGE:\n"
+"{}"
+msgstr ""
+"ストレージを変更できませんでした:\n"
+"{}"
 
 msgid ""
 "THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
@@ -2752,6 +3645,61 @@ msgstr "後で"
 msgid "RESTARTING..."
 msgstr "再起動中..."
 
+msgid ""
+"COULD NOT RESTART:\n"
+"{}"
+msgstr ""
+"再起動できませんでした:\n"
+"{}"
+
+msgid "SERVER"
+msgstr "サーバー"
+
+msgid "SHARE"
+msgstr "共有名"
+
+msgid "FOLDER IN THE SHARE"
+msgstr "共有内のフォルダー"
+
+msgid "USER NAME"
+msgstr "ユーザー名"
+
+msgid "DOMAIN"
+msgstr "ドメイン"
+
+msgid "LOCAL FOLDERS"
+msgstr "ローカルフォルダー"
+
+msgid "BASE FOLDER"
+msgstr "ベースフォルダー"
+
+msgid "MOUNT OPTIONS"
+msgstr "マウントオプション"
+
+msgid "MOUNT AT BOOT"
+msgstr "起動時にマウント"
+
+msgid "WAIT FOR THE SERVER"
+msgstr "サーバーを待つ"
+
+msgid "SINGLE CONNECTION"
+msgstr "単一接続"
+
+msgid "MOUNTING..."
+msgstr "マウント中..."
+
+msgid "UNMOUNTING..."
+msgstr "アンマウント中..."
+
+msgid "NO SERVER SET"
+msgstr "サーバー未設定"
+
+msgid "MOUNTED"
+msgstr "マウント済み"
+
+msgid "NOT MOUNTED"
+msgstr "未マウント"
+
 msgid "CIFS"
 msgstr "CIFS"
 
@@ -2767,17 +3715,84 @@ msgstr "今すぐマウント"
 msgid "UNMOUNT"
 msgstr "アンマウント"
 
+msgid "SCRIPTS/CIFS_MOUNT.INI, CREATED ON SAVE"
+msgstr "SCRIPTS/CIFS_MOUNT.INI (保存時に作成)"
+
 msgid "SETTINGS FILE"
 msgstr "設定ファイル"
 
+msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
+msgstr "起動時は CIFS_MOUNT.SH 自身がマウントします"
+
 msgid "SAVING..."
 msgstr "保存中..."
+
+msgid ""
+"COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n"
+"{}"
+msgstr ""
+"ネットワーク共有の設定を保存できませんでした:\n"
+"{}"
+
+msgid ""
+"COULD NOT START:\n"
+"{}"
+msgstr ""
+"開始できませんでした:\n"
+"{}"
 
 msgid "NETWORK SHARES MOUNTED"
 msgstr "ネットワーク共有をマウントしました"
 
 msgid "NETWORK SHARES UNMOUNTED"
 msgstr "ネットワーク共有をアンマウントしました"
+
+msgid "NOTHING TO MOUNT"
+msgstr "マウントするものはありません"
+
+msgid "NOTHING TO UNMOUNT"
+msgstr "アンマウントするものはありません"
+
+msgid ""
+"COULD NOT MOUNT:\n"
+"{}"
+msgstr ""
+"マウントできませんでした:\n"
+"{}"
+
+msgid ""
+"COULD NOT UNMOUNT:\n"
+"{}"
+msgstr ""
+"アンマウントできませんでした:\n"
+"{}"
+
+msgid ""
+"COULD NOT MOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+"ネットワーク共有をマウントできませんでした:\n"
+"{}"
+
+msgid ""
+"COULD NOT UNMOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+"ネットワーク共有をアンマウントできませんでした:\n"
+"{}"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "読み込み中…"
+
+msgid "UP TO DATE"
+msgstr "最新"
+
+msgid "{} FILES TO UPDATE"
+msgstr "更新するファイル: {} 個"
+
+msgid "FAILED: {}"
+msgstr "失敗: {}"
 
 msgid "MISTER UPDATES"
 msgstr "MISTER の更新"
@@ -2790,6 +3805,21 @@ msgstr "MISTER を再起動"
 
 msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
 msgstr "MAIN_MISTER の更新を完了します"
+
+msgid "CHECKING FOR UPDATES..."
+msgstr "更新を確認中..."
+
+msgid "UPDATING..."
+msgstr "更新中..."
+
+msgid "UPDATING LINUX..."
+msgstr "LINUX を更新中..."
+
+msgid "UPDATES AVAILABLE"
+msgstr "更新があります"
+
+msgid "SOME DATABASES COULD NOT BE CHECKED"
+msgstr "一部のデータベースを確認できませんでした"
 
 msgid "CHECK FOR UPDATES"
 msgstr "更新を確認"
@@ -2806,20 +3836,76 @@ msgstr "データベース"
 msgid "DOWNLOADER.INI"
 msgstr "DOWNLOADER.INI"
 
+msgid "{} TO {}"
+msgstr "{} から {} へ"
+
 msgid "LINUX UPDATE"
 msgstr "LINUX の更新"
+
+msgid "{} AVAILABLE, OFFERED AFTER START UPDATE"
+msgstr "{} が利用可能、「更新 開始」の後に案内"
+
+msgid "{} AVAILABLE, NOT IN THIS BUILD"
+msgstr "{} が利用可能、このビルドでは非対応"
 
 msgid "UPDATE STARTED"
 msgstr "更新を開始しました"
 
-msgid "UPDATES AVAILABLE"
-msgstr "更新があります"
-
 msgid "MISTER IS UP TO DATE"
 msgstr "MISTER は最新です"
 
+msgid ""
+"COULD NOT CHECK FOR UPDATES:\n"
+"{}"
+msgstr ""
+"更新を確認できませんでした:\n"
+"{}"
+
+msgid ""
+"THE UPDATE FAILED:\n"
+"{}"
+msgstr ""
+"更新に失敗しました:\n"
+"{}"
+
 msgid "UPDATE CANCELLED"
 msgstr "更新をキャンセルしました"
+
+msgid "UPDATE DONE: {} FILES INSTALLED, {} REMOVED"
+msgstr "更新完了: {} 個のファイルをインストール、{} 個を削除"
+
+msgid "DATABASE {}"
+msgstr "データベース {}"
+
+msgid "AND {} MORE FILES"
+msgstr "他 {} 個のファイル"
+
+msgid ""
+"THE UPDATE COULD NOT INSTALL EVERYTHING:\n"
+"{}"
+msgstr ""
+"更新ですべてをインストールできませんでした:\n"
+"{}"
+
+msgid ""
+"LINUX {} IS AVAILABLE (INSTALLED: {}).\n"
+"SEE THE LINUX UPDATE?"
+msgstr ""
+"LINUX {} が利用可能です (インストール済: {})。\n"
+"LINUX の更新を表示しますか？"
+
+msgid ""
+"MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\n"
+"RESTART NOW?"
+msgstr ""
+"MAIN_MISTER またはそのメニューが更新されました: ゲームを開始する前に MISTER を再起動する必要があります。\n"
+"今すぐ再起動しますか？"
+
+msgid "RESTART MISTER NOW?"
+msgstr "今すぐ MISTER を再起動しますか？"
+
+msgid "NOT MET"
+msgstr "未達成"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -2831,14 +3917,56 @@ msgstr "新しいバージョン"
 msgid "SAFEGUARDS"
 msgstr "安全確認"
 
-msgid "MEMORY"
-msgstr "メモリ"
+msgid "AVAILABLE MEMORY UNKNOWN"
+msgstr "利用可能なメモリ不明"
+
+msgid "{} MB AVAILABLE"
+msgstr "{} MB 利用可能"
+
+msgid "{}, {} MB NEEDED"
+msgstr "{}、必要: {} MB"
+
+msgid "FREE SPACE UNKNOWN"
+msgstr "空き容量不明"
+
+msgid "{} MB FREE"
+msgstr "空き {} MB"
 
 msgid "FREE SPACE"
 msgstr "空き容量"
 
+msgid "SD CARD LAYOUT AND BOOTLOADER PARTITION CHECKED"
+msgstr "SD カードの構成とブートローダーのパーティションを確認済み"
+
 msgid "BOOT DISK"
 msgstr "起動ディスク"
+
+msgid "DOWNLOAD"
+msgstr "ダウンロード"
+
+msgid "MD5 AND SIZE CHECKED, EVERY FILE VERIFIED BEFORE ANYTHING IS REPLACED"
+msgstr "MD5 とサイズを確認、置き換え前にすべてのファイルを検証"
+
+msgid "PREVIOUS SYSTEM"
+msgstr "以前のシステム"
+
+msgid "KEPT AS LINUX.IMG.PREV AND ZIMAGE_DTB.PREV"
+msgstr "LINUX.IMG.PREV と ZIMAGE_DTB.PREV として保持"
+
+msgid "BOOTLOADER"
+msgstr "ブートローダー"
+
+msgid "WRITTEN, THEN READ BACK AND COMPARED"
+msgstr "書き込み後に読み戻して比較"
+
+msgid "NETWORK FILES CARRIED OVER; ROOT PASSWORD, SSH, FTP AND NTP RE-APPLIED"
+msgstr "ネットワークのファイルを引き継ぎ、ルートパスワード、SSH、FTP、NTP を再適用"
+
+msgid "A CLEAN RESTART THROUGH INIT"
+msgstr "INIT による正常な再起動"
+
+msgid "INSTALL LINUX {}"
+msgstr "LINUX {} をインストール"
 
 msgid "CANNOT INSTALL"
 msgstr "インストールできません"
@@ -2846,14 +3974,35 @@ msgstr "インストールできません"
 msgid "A SAFEGUARD ABOVE IS NOT MET"
 msgstr "上記の安全確認を満たしていません"
 
+msgid ""
+"THE LINUX SYSTEM WILL BE REPLACED AND THE BOOTLOADER REWRITTEN. KEEP MISTER POWERED UNTIL IT RESTARTS. A BACKUP OF THE SD CARD IS RECOMMENDED.\n"
+"INSTALL LINUX {} NOW?"
+msgstr ""
+"LINUX システムが置き換えられ、ブートローダーが書き換えられます。再起動するまで MISTER の電源を切らないでください。SD カードのバックアップをおすすめします。\n"
+"今すぐ LINUX {} をインストールしますか？"
+
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "更新を実行中です: 終了後にもう一度お試しください。"
+
+msgid ""
+"LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\n"
+"RESTART NOW?"
+msgstr ""
+"LINUX {} をインストールしました。使用するには MISTER の再起動が必要です。\n"
+"今すぐ再起動しますか？"
 
 msgid "LINUX IS UP TO DATE"
 msgstr "LINUX は最新です"
 
 msgid "LINUX UPDATE CANCELLED"
 msgstr "LINUX の更新をキャンセルしました"
+
+msgid ""
+"LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n"
+"{}"
+msgstr ""
+"LINUX は更新されませんでした。インストール済みのものは何も変更されていません。\n"
+"{}"
 
 msgid "ENABLE WEB API"
 msgstr "WEB API を有効"
@@ -2892,6 +4041,13 @@ msgstr "プレイ済みに移動"
 msgid "SYSTEM INFO"
 msgstr "システム情報"
 
+msgid ""
+"The selected UI mode has nothing to show,\n"
+" returning to UI mode: FULL"
+msgstr ""
+"選択したUIモードには表示するものがありません。\n"
+"UIモードをフルモードに戻します"
+
 msgid "QUICK SEARCH"
 msgstr "クイック検索"
 
@@ -2903,12 +4059,18 @@ msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "ゲーム数 : {}"
 
-msgid "random"
-msgstr "ランダム"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "クイック アクセス"
+
+msgid "Full"
+msgstr "フルモード"
+
+msgid "Kiosk"
+msgstr "簡易モード"
+
+msgid "Kid"
+msgstr "子供用モード"
 
 msgid ""
 "A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
@@ -2919,6 +4081,13 @@ msgstr ""
 
 msgid "RESTART NOW"
 msgstr "今すぐ再起動"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"警告：このファイル形式は、指定エミュレータ/コアが未対応です\n"
+"実行しますか?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -2999,6 +4168,11 @@ msgstr "スクリーンリーダー有効"
 
 msgid "SCREEN READER DISABLED"
 msgstr "スクリーンリーダー無効"
+
+msgid ""
+"THE SCREEN READER NEEDS ESPEAK-NG (OR ESPEAK), WHICH WAS NOT FOUND. INSTALL IT, OR COPY THE ESPEAK-NG PROGRAM AND ITS ESPEAK-NG-DATA FOLDER TO {}."
+msgstr ""
+"スクリーンリーダーには ESPEAK-NG (または ESPEAK) が必要ですが、見つかりませんでした。インストールするか、ESPEAK-NG プログラムと ESPEAK-NG-DATA フォルダーを {} にコピーしてください。"
 
 msgid "CHOOSE"
 msgstr "移動選択"
@@ -3130,9 +4304,6 @@ msgstr "ホットキー"
 msgid "CONFIGURING"
 msgstr "設定中"
 
-msgid "KEYBOARD"
-msgstr "キーボード"
-
 msgid "CEC"
 msgstr "CEC"
 
@@ -3145,6 +4316,11 @@ msgstr "キー/ボタンを押し続けるとスキップ"
 
 msgid "-NOT DEFINED-"
 msgstr "-未割当-"
+
+msgid ""
+"YOU DIDN'T CHOOSE A HOTKEY ENABLE BUTTON. THIS IS REQUIRED FOR EXITING GAMES WITH A CONTROLLER. DO YOU WANT TO USE THE SELECT BUTTON DEFAULT ? PLEASE ANSWER YES TO USE SELECT OR NO TO NOT SET A HOTKEY ENABLE BUTTON."
+msgstr ""
+"ホットキーを使用するボタンを選択しませんでした。これは、コントローラーでゲームを終了するために必要です。ホットキーに「セレクト」ボタンを使用しますか？「はい」でセレクトを使用し、「いいえ」でホットキーを設定しません。"
 
 msgid "Could not save the mapping for MiSTer cores: {}"
 msgstr "MiSTer コア用のボタン設定を保存できませんでした: {}"

@@ -16,11 +16,17 @@ msgstr "Přidáno '{}' do '{}'"
 msgid "Removed '{}' from '{}'"
 msgstr "Odstraněno '{}' z '{}'"
 
-msgid "QUIT"
-msgstr "UKONČIT"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "TÉMA ÚSPĚŠNĚ NAINSTALOVÁNO"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "TÉMA ÚSPĚŠNĚ ODINSTALOVÁNO"
 
 msgid "AN ERROR OCCURRED"
 msgstr "DOŠLO K CHYBĚ"
+
+msgid "QUIT"
+msgstr "UKONČIT"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,20 @@ msgstr "ANO"
 msgid "NO"
 msgstr "NE"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "ŽÁDNÁ HRA NESPLŇUJE TYTO KRITÉRIA."
+
 msgid "PLEASE WAIT"
 msgstr "PROSÍM, ČEKEJTE"
 
 msgid "CANCEL"
 msgstr "ZRUŠIT"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "CLOSE"
+msgstr "ZAVŘÍT"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -197,9 +212,6 @@ msgstr "NASTAVENÍ"
 
 msgid "CONTROLLER MAPPING"
 msgstr "MAPOVÁNÍ HER. OVLADAČE"
-
-msgid "OK"
-msgstr "OK"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "NASTAVENÍ ZBRANĚ SINDEN"
@@ -516,6 +528,18 @@ msgstr "OVLÁDÁNÍ SPOŘIČE OBRAZOVKY"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "TYP SPOŘIČE OBRAZOVKY"
 
+msgid "dim"
+msgstr "tmavý"
+
+msgid "black"
+msgstr "černý"
+
+msgid "random video"
+msgstr "náhodné video"
+
+msgid "slideshow"
+msgstr "prezentace"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "ZASTAVENÍ HUDBY PŘISPOŘIČI OBRAZOVKY"
 
@@ -529,6 +553,18 @@ msgstr "NASTAVENÍ PREZENTACE SPOŘIČE OBRAZOVKY"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "NASTAVENÍ PREZENTACE SPOŘIČE OBRAZOVKY"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "ZOOM-"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "ZOOM+"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "PŘESUŇ"
 
 msgid "MAIN MENU"
 msgstr "HLAVNÍ MENU"
@@ -588,6 +624,21 @@ msgstr "RYCHLÝ VÝBĚR SYSTÉMU"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "CAROUSEL TRANZITY"
 
+msgid "fade"
+msgstr "vyblednutí"
+
+msgid "slide"
+msgstr "posun"
+
+msgid "instant"
+msgstr "okamžitý"
+
+msgid "fade & slide"
+msgstr "zanikavý a posunutý"
+
+msgid "auto"
+msgstr "automaticky"
+
 msgid "THEME SET"
 msgstr "VYBRANÝ MOTIV"
 
@@ -623,6 +674,23 @@ msgstr "LIMIT VRAM"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "ÚSPORNÝ REŽIM"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "VYPNUTO"
+
+msgid "default"
+msgstr "výchozí"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "VYLEPŠENÝ"
+
+msgid "always"
+msgstr "vždy"
+
+msgid "never"
+msgstr "nikdy"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -662,6 +730,9 @@ msgstr "OPRAVDU VYPNOUT?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "VYPNOUT"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "TATO FUNKCE JE VYPNUTA, KDYŽ JE SPUŠTĚN VYHLEDÁVAČ"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ZADEJTE KÓD A ODEMKNĚTE"
@@ -804,6 +875,13 @@ msgstr "ZOBRAZIT UŽIVATELSKÝ MANUÁL"
 msgid "choose"
 msgstr "POHYB"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"NĚKTERÉ SOUBORY, KTERÉ JSTE PROPOJILI, SE NACHÁZEJÍ MIMO CESTU K SEZNAMU HER.\n"
+"CHCETE POUŽÍT KOPII TĚCHTO SOUBORŮ VZHLEDEM K SEZNAMU HER ?"
+
 msgid "SAVE CHANGES?"
 msgstr "ULOŽIT ZMĚNY?"
 
@@ -821,6 +899,9 @@ msgstr "ODSTRANIT"
 
 msgid "ALL"
 msgstr "VŠECHNY"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "NEJSTE PŘIPOJENI K SÍTI"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -911,6 +992,13 @@ msgstr "POSLEDNÍ 3 MĚSÍCE"
 
 msgid "LAST YEAR"
 msgstr "POSLEDNÍ ROK"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"UPOZORNĚNÍ: NĚKTERÉ Z VAŠICH VYBRANÝCH SYSTÉMŮ NEMAJÍ NASTAVENOU PLATFORMU. VÝSLEDKY MŮŽOU BÝT PRO RŮZNÉ SYSTÉMY!\n"
+"PŘESTO POKRAČOVAT?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "PROBÍHÁ VYHLEDÁVÁNÍ. CHCETE HO ZASTAVIT?"
@@ -1011,6 +1099,15 @@ msgstr "POUŽIJ MARQUEE JAKO INFORMACE O HŘE"
 msgid "DECORATION SET USED"
 msgstr "POUŽITÁ SADA DEKORACÍ"
 
+msgid "none"
+msgstr "žádný"
+
+msgid "systems"
+msgstr "systémy"
+
+msgid "random"
+msgstr "náhodný"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "POUŽÍT VLASTNÍ OBRÁZKY"
@@ -1045,6 +1142,9 @@ msgstr "ZAPNOUT"
 msgid "OFF"
 msgstr "VYPNOUT"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "PŘED ÚPRAVOU KONFIGURACE JE NUTNÉ POUŽÍT MOTIV"
+
 msgid "GAMELIST STYLE"
 msgstr "STYL HERNÍHO SEZNAMU"
 
@@ -1063,6 +1163,12 @@ msgstr "VÝCHOZÍ HODNOTA"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "RESETOVÁNÍ PŘIZPŮSOBENÍ"
 
+msgid "AFTER NAME"
+msgstr "ZA JMÉNEM"
+
+msgid "BEFORE NAME"
+msgstr "PŘED JMÉNEM"
+
 msgid "GAMELIST OPTIONS"
 msgstr "MOŽNOSTI SEZNAMU HER"
 
@@ -1072,23 +1178,11 @@ msgstr "ZOBRAZIT OBLÍBENÉ POLOŽKY NAHOŘE"
 msgid "SHOW FOLDERS"
 msgstr "ZOBRAZIT SLOŽKY"
 
-msgid "always"
-msgstr "vždy"
-
-msgid "never"
-msgstr "nikdy"
-
 msgid "having multiple games"
 msgstr "s více hrami"
 
 msgid "SHOW '..' PARENT FOLDER"
 msgstr "ZOBRAZIT '..' NADŘAZENOU SLOŽKU"
-
-msgid "AFTER NAME"
-msgstr "ZA JMÉNEM"
-
-msgid "BEFORE NAME"
-msgstr "PŘED JMÉNEM"
 
 msgid "SHOW REGION FLAG"
 msgstr "ZOBRAZIT VLAJKU JAZYKA V SEZNAMECH"
@@ -1159,6 +1253,9 @@ msgstr "NALEZENA VIDEA"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "POUŽITÍ PŘEHRÁVAČE OMX PRO SPOŘIČ OBRAZOVKY"
 
+msgid "start & end"
+msgstr "začátek a konec"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "ZOBRAZIT INFO O HŘE"
@@ -1166,6 +1263,14 @@ msgstr "ZOBRAZIT INFO O HŘE"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "VYPNUTÍ ZVUKU VIDEA"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "STŘEDNÍ"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "LEVÁ"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "POUŽÍT VLASTNÍ VIDEA"
@@ -1218,6 +1323,22 @@ msgstr "BEZPEČNOST"
 msgid "STORAGE"
 msgstr "ULOŽIŠTĚ"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} odpojen"
+
+msgid "KEYBOARD"
+msgstr "KLÁVESNICE"
+
+msgid "CONNECTED"
+msgstr "PŘIPOJEN"
+
+msgid "NOT CONNECTED"
+msgstr "NEPŘIPOJEN"
+
+msgid "REFRESH"
+msgstr "OBNOVIT"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "PROSÍM, ČEKEJTE..."
@@ -1248,11 +1369,30 @@ msgstr "PŘIPOJIT"
 msgid "TIME ZONE"
 msgstr "ČASOVÉ PÁSMO"
 
-msgid "IP ADDRESS"
-msgstr "IP ADRESA"
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Teplota"
 
 msgid "HOSTNAME"
 msgstr "HOSTNAME"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESA"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEO VÝSTUP"
+
+msgid "DEFAULT"
+msgstr "VÝCHOZÍ"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "ZADAT"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Plný"
 
 msgid "ENABLE WI-FI"
 msgstr "POVOLIT WI-FI"
@@ -1266,6 +1406,13 @@ msgstr "NEBYLY NALEZENY ŽÁDNÉ SÍTĚ WI-FI"
 
 msgid "ROOT PASSWORD"
 msgstr "HESLO ADMINISTRÁTORA"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Načítání…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "HLEDAT AKTUALIZACE"
@@ -1308,12 +1455,25 @@ msgstr[0] "{} HRA"
 msgstr[1] "{} HRY"
 msgstr[2] "{} HER"
 
-msgid "random"
-msgstr "náhodný"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "RYCHLÝ PŘÍSTUP"
+
+msgid "Full"
+msgstr "Plný"
+
+msgid "Kiosk"
+msgstr "Prodejna"
+
+msgid "Kid"
+msgstr "Dítě"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"VAROVÁNÍ: AKTUÁLNĚ NASTAVENÝ EMULÁTOR/JÁDRO NEPODPORUJE FORMÁT SOUBORU TÉTO HRY.\n"
+"CHCETE JI PŘESTO SPUSTIT?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1448,9 +1608,6 @@ msgstr "VÝBĚR"
 
 msgid "CONFIGURING"
 msgstr "KONFIGUROVÁNÍ"
-
-msgid "KEYBOARD"
-msgstr "KLÁVESNICE"
 
 msgid "CEC"
 msgstr "CEC"

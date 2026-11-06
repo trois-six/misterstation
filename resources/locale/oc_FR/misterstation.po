@@ -16,11 +16,17 @@ msgstr "'{}' apondut a {}"
 msgid "Removed '{}' from '{}'"
 msgstr "'{}' tirat de '{}'"
 
-msgid "QUIT"
-msgstr "QUITAR"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "TÈMA INSTALLAT AMB SUCCÈS"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "TÈMA SUPRIMIT CORRÈCTAMENT"
 
 msgid "AN ERROR OCCURRED"
 msgstr "UNA ERROR S’ES PRODUCHA"
+
+msgid "QUIT"
+msgstr "QUITAR"
 
 msgid "SEARCH"
 msgstr "RECERCAR"
@@ -36,6 +42,12 @@ msgstr "ESPERATZ"
 
 msgid "CANCEL"
 msgstr "ANULLAR"
+
+msgid "OK"
+msgstr "D'ACÒRDI"
+
+msgid "CLOSE"
+msgstr "TAMPAR"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -158,9 +170,6 @@ msgstr "TORNAR"
 
 msgid "SETTINGS"
 msgstr "PARAMÈTRES"
-
-msgid "OK"
-msgstr "D'ACÒRDI"
 
 msgid "DISPLAY OPTIONS"
 msgstr "OPCIONS D'AFICHATGE"
@@ -359,6 +368,10 @@ msgstr "RECUPERAR ARA"
 msgid "SYSTEM VOLUME"
 msgstr "VOLUM SISTÈMA"
 
+#. Batocera: AUTO
+msgid "auto"
+msgstr "AUTO"
+
 msgid "THEME SET"
 msgstr "JÒC DE TÈMAS"
 
@@ -379,6 +392,15 @@ msgstr "AVIAR LA LISTA DE JÒCS"
 
 msgid "ON-SCREEN HELP"
 msgstr "AJUDA SUS L’ECRAN"
+
+msgid "default"
+msgstr "per defaut"
+
+msgid "always"
+msgstr "totjorn"
+
+msgid "never"
+msgstr "jamai"
 
 msgid "SHOW FRAMERATE"
 msgstr "MOSTRAR LA FREQUÉNCIA D’IMATGE"
@@ -489,6 +511,18 @@ msgstr "Mapa"
 msgid "MANUAL"
 msgstr "Manual"
 
+#. Batocera: NONE
+msgid "none"
+msgstr "PAS RES"
+
+#. Batocera: SYSTEMS
+msgid "systems"
+msgstr "SISTÈMAS"
+
+#. Batocera: RANDOM
+msgid "random"
+msgstr "ALEATÒRI"
+
 msgid "SHOW GAME INFO"
 msgstr "MOSTRAR LAS INFO DEL JÒC"
 
@@ -503,12 +537,6 @@ msgstr "OPCIONS TÈMA"
 
 msgid "DEFAULT VALUE"
 msgstr "VALOR PER DEFAUT"
-
-msgid "always"
-msgstr "totjorn"
-
-msgid "never"
-msgstr "jamai"
 
 msgid "THEMES"
 msgstr "TÈMAS"
@@ -533,6 +561,10 @@ msgstr "TÈMA ACTUALA"
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "MOSTRAR LAS INFO DEL JÒC"
 
+#. Batocera: LEFT
+msgid "left"
+msgstr "ESQUÈRRA"
+
 msgid "SHOW CLOCK"
 msgstr "MOSTRAR LO RELÒTGE"
 
@@ -551,6 +583,18 @@ msgstr "SEGURETAT"
 msgid "STORAGE"
 msgstr "EMMAGAZINATGE"
 
+msgid "KEYBOARD"
+msgstr "CLAVIÈR"
+
+msgid "CONNECTED"
+msgstr "CONNECTAT"
+
+msgid "NOT CONNECTED"
+msgstr "PAS CONNECTAT"
+
+msgid "REFRESH"
+msgstr "ACTUALIZAR"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ESPERATZ..."
@@ -563,11 +607,31 @@ msgstr "Recèrca..."
 msgid "BATTERY"
 msgstr "Batariá"
 
-msgid "IP ADDRESS"
-msgstr "ADREÇA IP"
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Temperatura"
 
 msgid "HOSTNAME"
 msgstr "NOM D’ÒSTE"
+
+msgid "IP ADDRESS"
+msgstr "ADREÇA IP"
+
+msgid "VIDEO OUTPUT"
+msgstr "SORTIDA VIDÈO"
+
+#. Batocera: default
+msgid "DEFAULT"
+msgstr "per defaut"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "ENTRADA"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Complet"
 
 msgid "ENABLE WI-FI"
 msgstr "ACTIVAR LO WI-FI"
@@ -582,6 +646,10 @@ msgstr "CAP DE RET WI-FI PAS TROBAT"
 msgid "ROOT PASSWORD"
 msgstr "SENHAL ROOT"
 
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Cargament…"
+
 msgid "CHECK FOR UPDATES"
 msgstr "VERIFICAR MESAS A JORN"
 
@@ -594,9 +662,8 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} JÒC"
 msgstr[1] "{} JÒcs"
 
-#. Batocera: RANDOM
-msgid "random"
-msgstr "ALEATÒRI"
+msgid "Full"
+msgstr "Complet"
 
 #. Batocera: MENU
 msgid "menu"
@@ -696,9 +763,6 @@ msgstr "SELECCIONAR"
 
 msgid "CONFIGURING"
 msgstr "CONFIGURACION"
-
-msgid "KEYBOARD"
-msgstr "CLAVIÈR"
 
 msgid "PRESS ANYTHING"
 msgstr "QUICHATZ QUICÒM"

@@ -16,11 +16,17 @@ msgstr "Lade till '{}' till '{}'"
 msgid "Removed '{}' from '{}'"
 msgstr "Tog bort '{}' från '{}'"
 
-msgid "QUIT"
-msgstr "AVSLUTA"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "TEMAT INSTALLERAT FRAMGÅNGSRIKT"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "TEMAT AVINSTALLERADES FRAMGÅNGSRIKT"
 
 msgid "AN ERROR OCCURRED"
 msgstr "ETT FEL HAR INTRÄFFAT"
+
+msgid "QUIT"
+msgstr "AVSLUTA"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,24 @@ msgstr "JA"
 msgid "NO"
 msgstr "NEJ"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "INGA SPEL UPPFYLLER DE KRITERIERNA."
+
 msgid "PLEASE WAIT"
 msgstr "VÄNTA"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SKRIV EN NFC-TAGG FÖR DETTA SPEL"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"FÖR ATT SKRIVA LANSERINGSKOMMANDOT FÖR\n"
+"'{}'\n"
+"TRYCKA PÅ SKRIVKNAPPEN OCH PLACERA SEDAN EN NFC-TAGG PÅ SKRIVAREN"
 
 msgid "WRITE"
 msgstr "SKRIVA"
@@ -52,6 +71,15 @@ msgstr "AVBRYT"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "PLACERA EN TAGG PÅ SKRIBENTEN…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "TAGGEN SKREVS FRAMGÅNGSRIKT"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "CLOSE"
+msgstr "STÄNGD"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -212,9 +240,6 @@ msgstr "INSTÄLLNINGAR"
 
 msgid "CONTROLLER MAPPING"
 msgstr "MAPPNING AV STYRENHET"
-
-msgid "OK"
-msgstr "OK"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN VAPENINSTÄLLNINGAR"
@@ -541,6 +566,18 @@ msgstr "SKÄRMSLÄCKARKONTROLLER"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "TYP AV SKÄRMSLÄCKARE"
 
+msgid "dim"
+msgstr "dimma"
+
+msgid "black"
+msgstr "svart"
+
+msgid "random video"
+msgstr "slumpmässig video"
+
+msgid "slideshow"
+msgstr "bildspel"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "STOPPA MUSIK PÅ SKÄRMSLÄCKARE"
 
@@ -554,6 +591,18 @@ msgstr "BILDSPEL SKÄRMSLÄCKARE INSTÄLLNINGAR"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "BILDSPEL SKÄRMSLÄCKARE INSTÄLLNINGAR"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "ZOOM UT"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "ZOOMA IN"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "FÖRFLYTNING"
 
 msgid "MAIN MENU"
 msgstr "HUVUDMENY"
@@ -613,6 +662,21 @@ msgstr "SNABBT SYSTEMVAL"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "KARUSELLÖVERGÅNGAR"
 
+msgid "fade"
+msgstr "blekna"
+
+msgid "slide"
+msgstr "glida"
+
+msgid "instant"
+msgstr "omedelbar"
+
+msgid "fade & slide"
+msgstr "tona och glid"
+
+msgid "auto"
+msgstr "bil"
+
 msgid "THEME SET"
 msgstr "TEMAUPPSÄTTNING"
 
@@ -648,6 +712,23 @@ msgstr "BEGRÄNSNING AV VRAM"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "ENERGISPARLÄGE"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "AVSTÄNGD"
+
+msgid "default"
+msgstr "standard"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "FÖRBÄTTRAD"
+
+msgid "always"
+msgstr "alltid"
+
+msgid "never"
+msgstr "aldrig"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -687,6 +768,9 @@ msgstr "ÄR DET VERKLIGEN AVSTÄNGT?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "AVSTÄNGNINGSSYSTEM"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "DENNA FUNKTION ÄR AVAKTIVERAD NÄR SKRAPAN ÄR IGÅNG"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ANGE KODEN NU FÖR ATT LÅSA UPP"
@@ -849,6 +933,13 @@ msgstr "VISA ANVÄNDARHANDBOKEN"
 msgid "choose"
 msgstr "VÄLJ"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"VISSA FILER SOM DU LÄNKAT TILL FINNS UTANFÖR GAMELISTANS SÖKVÄG.\n"
+"VILL DU ANVÄNDA EN KOPIA AV DESSA FILER RELATIVT TILL GAMELISTAN?"
+
 msgid "SAVE CHANGES?"
 msgstr "SPARA ÄNDRINGAR?"
 
@@ -869,6 +960,9 @@ msgstr "RADERA"
 
 msgid "ALL"
 msgstr "ALLA"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "DU INTE ÄR ANSLUTEN TILL ETT NÄTVERK"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -959,6 +1053,13 @@ msgstr "SENASTE 3 MÅNADERNA"
 
 msgid "LAST YEAR"
 msgstr "FÖRRA ÅRET"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"VARNING: VISSA AV DINA VALDA SYSTEM HAR INTE EN PLATTFORM INSTÄLLD. RESULTATET KAN VARA FÖR OLIKA SYSTEM!\n"
+"Kontinuerar du ändå?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "SKROTNING ÄR IGÅNG. VILL DU STOPPA DET?"
@@ -1080,6 +1181,15 @@ msgstr "ANVÄND TÄLTET SOM SPELINFORMATION"
 msgid "DECORATION SET USED"
 msgstr "DEKORATIONSUPPSÄTTNING ANVÄNDS"
 
+msgid "none"
+msgstr "ingen"
+
+msgid "systems"
+msgstr "system"
+
+msgid "random"
+msgstr "slumpmässig"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "ANVÄNDA EGNA BILDER"
@@ -1114,6 +1224,9 @@ msgstr "PÅ"
 msgid "OFF"
 msgstr "AV"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "DU MÅSTE TILLÄMPA TEMAT INNAN DU REDIGERAR DESS KONFIGURATION"
+
 msgid "GAMELIST STYLE"
 msgstr "STIL FÖR SPELLISTA"
 
@@ -1132,6 +1245,12 @@ msgstr "DEFAULT VÄRDE"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "ÅTERSTÄLL ANPASSNINGAR"
 
+msgid "AFTER NAME"
+msgstr "EFTER NAMN"
+
+msgid "BEFORE NAME"
+msgstr "FÖRE NAMN"
+
 msgid "GAMELIST OPTIONS"
 msgstr "ALTERNATIV FÖR GAMELIST"
 
@@ -1141,12 +1260,6 @@ msgstr "VISA FAVORITER PÅ TOPPEN"
 msgid "SHOW FOLDERS"
 msgstr "VISA MAPPAR"
 
-msgid "always"
-msgstr "alltid"
-
-msgid "never"
-msgstr "aldrig"
-
 msgid "having multiple games"
 msgstr "har flera spel"
 
@@ -1155,12 +1268,6 @@ msgstr "VISA '..' ÖVERLIGGANDE MAPP"
 
 msgid "ICONS"
 msgstr "IKONER"
-
-msgid "AFTER NAME"
-msgstr "EFTER NAMN"
-
-msgid "BEFORE NAME"
-msgstr "FÖRE NAMN"
 
 msgid "SHOW TAGS ICONS"
 msgstr "VISA IKONER FÖR TAGGAR"
@@ -1234,6 +1341,9 @@ msgstr "STRÄCK UT VIDEOR"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "ANVÄND OMX-SPELARE FÖR SKÄRMSLÄCKARE"
 
+msgid "start & end"
+msgstr "start & slut"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "VISA SPELINFO"
@@ -1241,6 +1351,14 @@ msgstr "VISA SPELINFO"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "STÄNGA AV VIDEO LJUD"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "MEDIA"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "VÄNSTER"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "ANVÄNDA ANPASSADE VIDEOR"
@@ -1296,6 +1414,22 @@ msgstr "SÄKERHET"
 msgid "STORAGE"
 msgstr "FÖRVARING"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} frånkopplad"
+
+msgid "KEYBOARD"
+msgstr "TANGENTBORD"
+
+msgid "CONNECTED"
+msgstr "ANSLUTEN"
+
+msgid "NOT CONNECTED"
+msgstr "INTE ANSLUTEN"
+
+msgid "REFRESH"
+msgstr "ÅTERUPPFRISKNING"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "VÄNTA..."
@@ -1326,20 +1460,39 @@ msgstr "ANSLUTA"
 msgid "TIME ZONE"
 msgstr "TIDSZON"
 
-msgid "IP ADDRESS"
-msgstr "IP-ADRESS"
+msgid "N/A"
+msgstr "-"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Temperatur"
 
 msgid "HOSTNAME"
 msgstr "VÄRDNAMN"
+
+msgid "IP ADDRESS"
+msgstr "IP-ADRESS"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEO-UTGÅNG"
+
+msgid "DEFAULT"
+msgstr "STANDARD"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "INMATNING"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Full"
 
 msgid "ENABLE WI-FI"
 msgstr "AKTIVERA WI-FI"
 
 msgid "WI-FI NETWORKS"
 msgstr "WI-FI-NÄTVERK"
-
-msgid "N/A"
-msgstr "-"
 
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI LAND"
@@ -1356,6 +1509,13 @@ msgstr "ROOT-LÖSENORD"
 
 msgid "EJECT"
 msgstr "MATA UT"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Laddar…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "KONTROLLERA FÖR UPPDATERINGAR"
@@ -1397,12 +1557,25 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} SPEL"
 msgstr[1] "{} SPEL"
 
-msgid "random"
-msgstr "slumpmässig"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "SNABB ÅTKOMST"
+
+msgid "Full"
+msgstr "Full"
+
+msgid "Kiosk"
+msgstr "Kiosk"
+
+msgid "Kid"
+msgstr "Barn"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"VARNING: DEN emulator/CORE som för närvarande är inställd stöder inte det här spelets filformat.\n"
+"Vill du starta det ändå?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1567,9 +1740,6 @@ msgstr "TRYCK PÅ HÖGER SPAK"
 
 msgid "CONFIGURING"
 msgstr "KONFIGURERING"
-
-msgid "KEYBOARD"
-msgstr "TANGENTBORD"
 
 msgid "CEC"
 msgstr "CEC"

@@ -19,10 +19,55 @@ msgstr ""
 msgid "Press again to remove from '{}'"
 msgstr ""
 
-msgid "QUIT"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr ""
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr ""
+
+msgid "INVALID THEME LIST"
+msgstr ""
+
+msgid "NOT ENOUGH FREE SPACE ({} MB NEEDED, {} MB FREE)"
+msgstr ""
+
+msgid "download failed ({})"
+msgstr ""
+
+msgid "Downloading {}"
+msgstr ""
+
+msgid "CANNOT INSTALL THE THEME: {}"
+msgstr ""
+
+msgid "INVALID THEME URL"
+msgstr ""
+
+msgid "Extracting {}"
+msgstr ""
+
+msgid "NO THEME FOUND IN THE ARCHIVE"
+msgstr ""
+
+msgid "THEME NOT FOUND"
+msgstr ""
+
+msgid "Removing {}"
+msgstr ""
+
+msgid "CANNOT REMOVE THE THEME: {}"
+msgstr ""
+
+msgid "DOWNLOADING {}/{}"
+msgstr ""
+
+msgid "INTERNAL ERROR"
 msgstr ""
 
 msgid "AN ERROR OCCURRED"
+msgstr ""
+
+msgid "QUIT"
 msgstr ""
 
 msgid "UNKNOWN ERROR"
@@ -40,6 +85,9 @@ msgstr ""
 msgid "NO"
 msgstr ""
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr ""
+
 msgid "PLEASE WAIT"
 msgstr ""
 
@@ -49,6 +97,12 @@ msgstr ""
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr ""
 
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+
 msgid "WRITE"
 msgstr ""
 
@@ -56,6 +110,15 @@ msgid "CANCEL"
 msgstr ""
 
 msgid "PLACE A TAG ON THE WRITER..."
+msgstr ""
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr ""
+
+msgid "OK"
+msgstr ""
+
+msgid "CLOSE"
 msgstr ""
 
 msgid "cancel"
@@ -107,9 +170,6 @@ msgid "DOWNLOADING"
 msgstr ""
 
 msgid "SEARCH FOR"
-msgstr ""
-
-msgid "DOWNLOADING VIDEO"
 msgstr ""
 
 msgid "accept result"
@@ -256,7 +316,8 @@ msgstr ""
 msgid "CONTROLLER MAPPING"
 msgstr ""
 
-msgid "OK"
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
 msgstr ""
 
 msgid "SINDEN GUN SETTINGS"
@@ -354,6 +415,10 @@ msgstr ""
 
 msgid ""
 "RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+msgstr ""
+
+msgid ""
+"{} MAPPING FILE(S) OF {} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."
 msgstr ""
 
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
@@ -604,6 +669,18 @@ msgstr ""
 msgid "SCREENSAVER BEHAVIOR"
 msgstr ""
 
+msgid "dim"
+msgstr ""
+
+msgid "black"
+msgstr ""
+
+msgid "random video"
+msgstr ""
+
+msgid "slideshow"
+msgstr ""
+
 msgid ""
 "The \"Random Video\" screensaver shows videos from your gamelist.\n"
 "\n"
@@ -643,7 +720,19 @@ msgid ""
 "Adjusted system sleep time to {} minutes."
 msgstr ""
 
+msgid "VIDEO SCREENSAVER"
+msgstr ""
+
 msgid "SLIDESHOW SCREENSAVER"
+msgstr ""
+
+msgid "zoom out"
+msgstr ""
+
+msgid "zoom in"
+msgstr ""
+
+msgid "move"
 msgstr ""
 
 msgid "MAIN MENU"
@@ -738,6 +827,21 @@ msgstr ""
 msgid "TRANSITION STYLE"
 msgstr ""
 
+msgid "fade"
+msgstr ""
+
+msgid "slide"
+msgstr ""
+
+msgid "instant"
+msgstr ""
+
+msgid "fade & slide"
+msgstr ""
+
+msgid "auto"
+msgstr ""
+
 msgid "THEME SET"
 msgstr ""
 
@@ -780,7 +884,25 @@ msgstr ""
 msgid "POWER SAVER MODES"
 msgstr ""
 
+msgid "disabled"
+msgstr ""
+
+msgid "default"
+msgstr ""
+
+msgid "enhanced"
+msgstr ""
+
 msgid "SAVE METADATA"
+msgstr ""
+
+msgid "on exit"
+msgstr ""
+
+msgid "always"
+msgstr ""
+
+msgid "never"
 msgstr ""
 
 msgid "PARSE GAMESLISTS ONLY"
@@ -826,6 +948,9 @@ msgid "REALLY SHUTDOWN?"
 msgstr ""
 
 msgid "SHUTDOWN SYSTEM"
+msgstr ""
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr ""
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
@@ -982,6 +1107,11 @@ msgstr ""
 msgid "choose"
 msgstr ""
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+
 msgid "SAVE CHANGES?"
 msgstr ""
 
@@ -1025,6 +1155,9 @@ msgid "ALL"
 msgstr ""
 
 msgid "INCLUDE GAMES FROM"
+msgstr ""
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
 msgstr ""
 
 msgid "view details"
@@ -1139,7 +1272,17 @@ msgstr ""
 msgid "LAST YEAR"
 msgstr ""
 
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
+msgstr ""
+
+msgid ""
+"CONFIGURED SCRAPER IS NO LONGER AVAILABLE.\n"
+"PLEASE CHANGE THE SCRAPING SOURCE IN THE SETTINGS."
 msgstr ""
 
 msgid "GAMES TO SCRAPE FOR"
@@ -1274,6 +1417,15 @@ msgstr ""
 msgid "DECORATION SET USED"
 msgstr ""
 
+msgid "none"
+msgstr ""
+
+msgid "systems"
+msgstr ""
+
+msgid "random"
+msgstr ""
+
 msgid "SWAP MEDIA AFTER (SECS)"
 msgstr ""
 
@@ -1316,6 +1468,9 @@ msgstr ""
 msgid "OFF"
 msgstr ""
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr ""
+
 msgid "GAMELIST STYLE"
 msgstr ""
 
@@ -1334,6 +1489,12 @@ msgstr ""
 msgid "RESET CUSTOMIZATIONS"
 msgstr ""
 
+msgid "AFTER NAME"
+msgstr ""
+
+msgid "BEFORE NAME"
+msgstr ""
+
 msgid "GAMELIST OPTIONS"
 msgstr ""
 
@@ -1343,12 +1504,6 @@ msgstr ""
 msgid "SHOW FOLDERS"
 msgstr ""
 
-msgid "always"
-msgstr ""
-
-msgid "never"
-msgstr ""
-
 msgid "having multiple games"
 msgstr ""
 
@@ -1356,12 +1511,6 @@ msgid "SHOW '..' PARENT FOLDER"
 msgstr ""
 
 msgid "ICONS"
-msgstr ""
-
-msgid "AFTER NAME"
-msgstr ""
-
-msgid "BEFORE NAME"
 msgstr ""
 
 msgid "SHOW TAGS ICONS"
@@ -1433,6 +1582,9 @@ msgstr ""
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr ""
 
+msgid "start & end"
+msgstr ""
+
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr ""
 
@@ -1442,10 +1594,31 @@ msgstr ""
 msgid "VIDEO RESOLUTION"
 msgstr ""
 
+msgid "original"
+msgstr ""
+
+msgid "low"
+msgstr ""
+
+msgid "medium"
+msgstr ""
+
+msgid "high"
+msgstr ""
+
+msgid "max"
+msgstr ""
+
 msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
 msgstr ""
 
 msgid "GAME INFO ALIGNMENT"
+msgstr ""
+
+msgid "left"
+msgstr ""
+
+msgid "center"
 msgstr ""
 
 msgid "OMX: GAME INFO ALIGNMENT"
@@ -1529,10 +1702,117 @@ msgstr ""
 msgid "UPDATES"
 msgstr ""
 
+msgid ""
+"PAIR WITH '{}'?\n"
+"CHECK THAT IT SHOWS {}."
+msgstr ""
+
+msgid "ACCEPT THE PAIRING OF '{}'?"
+msgstr ""
+
+msgid "ALLOW '{}' TO USE THE SERVICE {}?"
+msgstr ""
+
+msgid "PIN CODE FOR {}"
+msgstr ""
+
 msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
 msgstr ""
 
+msgid "PASSKEY FOR {}"
+msgstr ""
+
 msgid "INVALID PASSKEY: 6 DIGITS"
+msgstr ""
+
+msgid "TYPE {} ON '{}', THEN PRESS ENTER."
+msgstr ""
+
+msgid "PAIRED WITH {}"
+msgstr ""
+
+msgid "PAIRING WITH {} FAILED ({})"
+msgstr ""
+
+msgid "COULD NOT TRUST {} ({})"
+msgstr ""
+
+msgid "CONNECTED TO {}"
+msgstr ""
+
+msgid "CONNECTION TO {} FAILED ({})"
+msgstr ""
+
+msgid "{} DISCONNECTED"
+msgstr ""
+
+msgid "COULD NOT DISCONNECT {} ({})"
+msgstr ""
+
+msgid "{} FORGOTTEN"
+msgstr ""
+
+msgid "COULD NOT FORGET {} ({})"
+msgstr ""
+
+msgid "BLUETOOTH POWER FAILED ({})"
+msgstr ""
+
+msgid "BLUETOOTH SEARCH FAILED ({})"
+msgstr ""
+
+msgid "BLUETOOTH ADAPTER RESET"
+msgstr ""
+
+msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
+msgstr ""
+
+msgid "PAIRING..."
+msgstr ""
+
+msgid "TRUSTING..."
+msgstr ""
+
+msgid "CONNECTING..."
+msgstr ""
+
+msgid "DISCONNECTING..."
+msgstr ""
+
+msgid "FORGETTING..."
+msgstr ""
+
+msgid "GAMEPAD"
+msgstr ""
+
+msgid "KEYBOARD"
+msgstr ""
+
+msgid "MOUSE"
+msgstr ""
+
+msgid "TABLET"
+msgstr ""
+
+msgid "AUDIO"
+msgstr ""
+
+msgid "PHONE"
+msgstr ""
+
+msgid "COMPUTER"
+msgstr ""
+
+msgid "CONNECTED  {} %"
+msgstr ""
+
+msgid "CONNECTED"
+msgstr ""
+
+msgid "NOT CONNECTED"
+msgstr ""
+
+msgid "REFRESH"
 msgstr ""
 
 msgid "STATUS"
@@ -1577,6 +1857,9 @@ msgstr ""
 msgid "SEARCHING..."
 msgstr ""
 
+msgid "PAIRING WITH {}..."
+msgstr ""
+
 msgid "FORGET ALL DEVICES"
 msgstr ""
 
@@ -1590,6 +1873,11 @@ msgid "NO USB BLUETOOTH ADAPTER FOUND"
 msgstr ""
 
 msgid "USB BLUETOOTH ADAPTER RESET"
+msgstr ""
+
+msgid ""
+"THE ADAPTER COULD NOT BE RESET:\n"
+"{}"
 msgstr ""
 
 msgid "DEVICE OPTIONS"
@@ -1613,13 +1901,31 @@ msgstr ""
 msgid "FORGET THIS DEVICE"
 msgstr ""
 
+msgid "FORGET '{}'?"
+msgstr ""
+
+msgid "NOT DEFINED"
+msgstr ""
+
 msgid "NO CONTROLLERS DETECTED"
+msgstr ""
+
+msgid "NOT CONFIGURED"
 msgstr ""
 
 msgid "BLUETOOTH SETTINGS"
 msgstr ""
 
 msgid "ES CONFIGURATION"
+msgstr ""
+
+msgid "CONFIGURED"
+msgstr ""
+
+msgid "UNREADABLE"
+msgstr ""
+
+msgid "NOT A MISTER INPUT DEVICE"
 msgstr ""
 
 msgid "MISTER MAPPING"
@@ -1636,6 +1942,20 @@ msgstr ""
 
 msgid "MISTER MAPPINGS RESET"
 msgstr ""
+
+msgid ""
+"THE MAPPINGS COULD NOT BE DELETED:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"DELETE THE {} MISTER MAPPING FILE OF '{}'?\n"
+"MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgid_plural ""
+"DELETE THE {} MISTER MAPPING FILES OF '{}'?\n"
+"MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Afghanistan"
 msgstr ""
@@ -2384,19 +2704,54 @@ msgstr ""
 msgid "Åland Islands"
 msgstr ""
 
+msgid "SYNCHRONIZED"
+msgstr ""
+
+msgid "NOT SYNCHRONIZED"
+msgstr ""
+
+msgid "SYNCHRONIZATION UNKNOWN"
+msgstr ""
+
+msgid "NTP RUNNING"
+msgstr ""
+
+msgid "NTP STOPPED"
+msgstr ""
+
 msgid "TIME ZONE"
+msgstr ""
+
+msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
 msgstr ""
 
 msgid "CLOCK"
 msgstr ""
 
+msgid "NOT SET"
+msgstr ""
+
 msgid "DATE AND TIME"
+msgstr ""
+
+msgid "FROM {}"
 msgstr ""
 
 msgid "SYNC CLOCK NOW"
 msgstr ""
 
 msgid "SYNCHRONIZING THE CLOCK..."
+msgstr ""
+
+msgid "CLOCK SYNCHRONIZED ({} S)"
+msgstr ""
+
+msgid ""
+"COULD NOT SYNCHRONIZE THE CLOCK:\n"
+"{}"
+msgstr ""
+
+msgid "NOT FITTED"
 msgstr ""
 
 msgid "REAL-TIME CLOCK"
@@ -2411,6 +2766,11 @@ msgstr ""
 msgid "TIME SAVED TO THE RTC"
 msgstr ""
 
+msgid ""
+"COULD NOT SAVE THE TIME TO THE RTC:\n"
+"{}"
+msgstr ""
+
 msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
 msgstr ""
 
@@ -2423,10 +2783,24 @@ msgstr ""
 msgid "SETTING THE TIME ZONE..."
 msgstr ""
 
+msgid "TIME ZONE: {}"
+msgstr ""
+
+msgid ""
+"COULD NOT SET THE TIME ZONE:\n"
+"{}"
+msgstr ""
+
 msgid "CURRENT ADDRESS"
 msgstr ""
 
 msgid "NO ETHERNET"
+msgstr ""
+
+msgid "THE ADDRESS EVERY MISTER SHARES"
+msgstr ""
+
+msgid "APPLIES AT THE NEXT RESTART"
 msgstr ""
 
 msgid "AT THE NEXT RESTART"
@@ -2444,13 +2818,133 @@ msgstr ""
 msgid "ENTER AN ADDRESS"
 msgstr ""
 
+msgid ""
+"INVALID MAC ADDRESS:\n"
+"{}"
+msgstr ""
+
 msgid "SAVING THE MAC ADDRESS..."
+msgstr ""
+
+msgid ""
+"COULD NOT SAVE THE MAC ADDRESS:\n"
+"{}"
+msgstr ""
+
+msgid "{} FREE OF {}"
 msgstr ""
 
 msgid "VERSIONS"
 msgstr ""
 
+msgid "BUILT {}"
+msgstr ""
+
+msgid "KERNEL"
+msgstr ""
+
+msgid "LOAD"
+msgstr ""
+
+msgid "N/A"
+msgstr ""
+
+msgid "TEMPERATURE"
+msgstr ""
+
+msgid "{} MB FREE OF {} MB"
+msgstr ""
+
+msgid "MEMORY"
+msgstr ""
+
+msgid "UPTIME"
+msgstr ""
+
+msgid "DISPLAY"
+msgstr ""
+
+msgid "SD CARD"
+msgstr ""
+
+msgid "NETWORK SHARE"
+msgstr ""
+
+msgid "MISTER STORAGE"
+msgstr ""
+
 msgid "NETWORK"
+msgstr ""
+
+msgid "HOSTNAME"
+msgstr ""
+
+msgid "IP ADDRESS"
+msgstr ""
+
+msgid "CONNECTED, {} MB/S"
+msgstr ""
+
+msgid "GATEWAY"
+msgstr ""
+
+msgid "ADAPTERS"
+msgstr ""
+
+msgid "VIDEO OUTPUT"
+msgstr ""
+
+msgid "ANALOG OUTPUT"
+msgstr ""
+
+msgid "PICTURE"
+msgstr ""
+
+msgid "MENU AND OSD"
+msgstr ""
+
+msgid "BOOT"
+msgstr ""
+
+msgid "EXPERT"
+msgstr ""
+
+msgid "LOW LATENCY"
+msgstr ""
+
+msgid "FIT THE SCREEN"
+msgstr ""
+
+msgid "INTEGER"
+msgstr ""
+
+msgid "HALF STEPS"
+msgstr ""
+
+msgid "QUARTER STEPS"
+msgstr ""
+
+msgid "INTEGER, CORE ASPECT"
+msgstr ""
+
+msgid "INTEGER, DISPLAY ASPECT"
+msgstr ""
+
+msgid "LIMITED 16-235"
+msgstr ""
+
+msgid "LIMITED 16-255"
+msgstr ""
+
+msgid "SUBCARRIER"
+msgstr ""
+
+msgid ""
+"COULD NOT READ MISTER.INI:\n"
+"{}"
+msgstr ""
+
+msgid "ALL CORES"
 msgstr ""
 
 msgid "MISTER.INI"
@@ -2477,13 +2971,55 @@ msgstr ""
 msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
 msgstr ""
 
+msgid ""
+"COULD NOT READ THE INI FILE:\n"
+"{}"
+msgstr ""
+
+msgid "ANOTHER CORE..."
+msgstr ""
+
 msgid "CORE NAME"
+msgstr ""
+
+msgid "ALSO SET FOR {}"
+msgstr ""
+
+msgid "DEFAULT"
+msgstr ""
+
+msgid "ALL CORES: {}"
+msgstr ""
+
+msgid "USED AT THE NEXT RESTART"
+msgstr ""
+
+msgid "MISTERSTATION'S SCREEN FOLLOWS AT THE NEXT RESTART"
+msgstr ""
+
+msgid "SETTINGS FOR {}"
+msgstr ""
+
+msgid "MISTERSTATION NEEDS IT"
+msgstr ""
+
+msgid "AS FOR ALL CORES"
 msgstr ""
 
 msgid "SAVING MISTER.INI..."
 msgstr ""
 
+msgid ""
+"COULD NOT SAVE MISTER.INI:\n"
+"{}"
+msgstr ""
+
 msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
+msgstr ""
+
+msgid ""
+"MISTER.INI WAS CHANGED BY ANOTHER PROGRAM WHILE THIS MENU WAS OPEN.\n"
+"APPLY YOUR CHANGES TO ITS NEW CONTENT?"
 msgstr ""
 
 msgid "APPLY"
@@ -2492,16 +3028,91 @@ msgstr ""
 msgid "DISCARD"
 msgstr ""
 
-msgid "IP ADDRESS"
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr ""
+
+msgctxt "mister.ini"
+msgid "FULL"
+msgstr ""
+
+msgid "WRONG KEY FOR {}"
+msgstr ""
+
+msgid "{} IS NOT IN RANGE"
+msgstr ""
+
+msgid "THE ACCESS POINT REFUSED THE CONNECTION"
+msgstr ""
+
+msgid "WI-FI SCAN FAILED"
+msgstr ""
+
+msgid "NO WI-FI ADAPTER FOUND"
+msgstr ""
+
+msgid "WI-FI: ADD FAILED ({})"
+msgstr ""
+
+msgid "WI-FI: CONNECT FAILED ({})"
+msgstr ""
+
+msgid "WI-FI: COUNTRY FAILED ({})"
+msgstr ""
+
+msgid "WI-FI: DISABLE FAILED ({})"
+msgstr ""
+
+msgid "WI-FI: DISCONNECT FAILED ({})"
+msgstr ""
+
+msgid "WI-FI: ENABLE FAILED ({})"
+msgstr ""
+
+msgid "WI-FI: FORGET FAILED ({})"
+msgstr ""
+
+msgid "WI-FI: RECONNECT FAILED ({})"
+msgstr ""
+
+msgid "WI-FI: SAVE FAILED ({})"
+msgstr ""
+
+msgid "WI-FI: SCAN FAILED ({})"
+msgstr ""
+
+msgid "ENTERPRISE"
+msgstr ""
+
+msgid "SCANNING..."
+msgstr ""
+
+msgid "ADAPTER DISABLED"
+msgstr ""
+
+msgid "THE SYSTEM PARTITION STAYS WRITABLE UNTIL THE NEXT RESTART."
+msgstr ""
+
+msgid ""
+"THE CHANGE COULD NOT BE SAVED ON THE SD CARD: A LINUX UPDATE WILL UNDO IT."
+msgstr ""
+
+msgid "CONNECTED (ETHERNET)"
+msgstr ""
+
+msgid "CONNECTED (WI-FI)"
 msgstr ""
 
 msgid "NETWORK STATUS"
 msgstr ""
 
-msgid "WI-FI"
+msgid "NO ADAPTER"
 msgstr ""
 
-msgid "HOSTNAME"
+msgid "CONNECTED ({} MB/S)"
+msgstr ""
+
+msgid "WI-FI"
 msgstr ""
 
 msgid "ETHERNET SETTINGS"
@@ -2516,13 +3127,22 @@ msgstr ""
 msgid "WI-FI NETWORKS"
 msgstr ""
 
-msgid "N/A"
-msgstr ""
-
 msgid "WI-FI COUNTRY"
 msgstr ""
 
 msgid "WI-FI IP SETTINGS"
+msgstr ""
+
+msgid ""
+"INVALID HOSTNAME: 1 TO 63 LETTERS, DIGITS AND HYPHENS, STARTING WITH A LETTER"
+msgstr ""
+
+msgid "HOSTNAME SET TO {}"
+msgstr ""
+
+msgid ""
+"THE HOSTNAME COULD NOT BE CHANGED:\n"
+"{}"
 msgstr ""
 
 msgid "CONNECTION"
@@ -2546,7 +3166,22 @@ msgstr ""
 msgid "ADD A HIDDEN NETWORK"
 msgstr ""
 
+msgid "CONNECTING TO {}..."
+msgstr ""
+
 msgid "FORGET THIS NETWORK"
+msgstr ""
+
+msgid "FORGET THE WI-FI NETWORK '{}'?"
+msgstr ""
+
+msgid "'{}' USES {} SECURITY, WHICH IS NOT SUPPORTED."
+msgstr ""
+
+msgid "WI-FI KEY FOR {}"
+msgstr ""
+
+msgid "INVALID KEY: 8 TO 63 CHARACTERS, OR 64 HEXADECIMAL DIGITS"
 msgstr ""
 
 msgid "NETWORK NAME (SSID)"
@@ -2558,16 +3193,36 @@ msgstr ""
 msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
 msgstr ""
 
-msgid "IP CONFIGURATION"
+msgid "INVALID IP ADDRESS"
 msgstr ""
 
-msgid "GATEWAY"
+msgid "INVALID GATEWAY"
+msgstr ""
+
+msgid "INVALID DNS SERVER"
+msgstr ""
+
+msgid "INVALID SETTINGS: {}"
+msgstr ""
+
+msgid "AUTOMATIC (DHCP)"
+msgstr ""
+
+msgid "IP CONFIGURATION"
 msgstr ""
 
 msgid "DNS SERVERS"
 msgstr ""
 
+msgid ""
+"THE NETWORK SETTINGS COULD NOT BE APPLIED:\n"
+"{}"
+msgstr ""
+
 msgid "NETWORK SETTINGS UNCHANGED"
+msgstr ""
+
+msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
 msgstr ""
 
 msgid "KEEP"
@@ -2579,16 +3234,54 @@ msgstr ""
 msgid "PREVIOUS NETWORK SETTINGS RESTORED"
 msgstr ""
 
+msgid ""
+"THE PREVIOUS NETWORK SETTINGS COULD NOT BE RESTORED:\n"
+"{}"
+msgstr ""
+
+msgid "THE DEFAULT PASSWORD"
+msgstr ""
+
+msgid "CHANGED"
+msgstr ""
+
+msgid "NO PASSWORD"
+msgstr ""
+
+msgid "FTP NOT INSTALLED"
+msgstr ""
+
+msgid "DOWNLOADS ONLY"
+msgstr ""
+
+msgid "DOWNLOADS AND UPLOADS"
+msgstr ""
+
 msgid "PASSWORDS"
 msgstr ""
 
+msgid "{}, KEPT AFTER LINUX UPDATES"
+msgstr ""
+
 msgid "ROOT PASSWORD"
+msgstr ""
+
+msgid "SAMBA IS NOT SET UP"
 msgstr ""
 
 msgid "SAMBA PASSWORD"
 msgstr ""
 
 msgid "SSH"
+msgstr ""
+
+msgid "NOT GENERATED YET"
+msgstr ""
+
+msgid "SHARED BY EVERY MISTER INSTALL"
+msgstr ""
+
+msgid "UNIQUE TO THIS MISTER"
 msgstr ""
 
 msgid "SSH HOST KEYS"
@@ -2600,13 +3293,20 @@ msgstr ""
 msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
 msgstr ""
 
+msgid ""
+"NEW SSH HOST KEYS WILL REPLACE THE CURRENT ONES. SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY.\n"
+"GENERATE NEW HOST KEYS?"
+msgstr ""
+
 msgid "GENERATING SSH HOST KEYS..."
 msgstr ""
 
 msgid "NEW SSH HOST KEYS GENERATED"
 msgstr ""
 
-msgid "GENERATE THE HOST KEYS"
+msgid ""
+"COULD NOT GENERATE THE HOST KEYS:\n"
+"{}"
 msgstr ""
 
 msgid "FTP"
@@ -2627,25 +3327,113 @@ msgstr ""
 msgid "ANONYMOUS UPLOADS DENIED"
 msgstr ""
 
-msgid "CHANGE THE FTP SETTINGS"
+msgid ""
+"COULD NOT CHANGE THE FTP SETTINGS:\n"
+"{}"
 msgstr ""
 
 msgid "MANAGE SERVICES"
 msgstr ""
 
+msgid ""
+"THE SAMBA PASSWORD MUST HAVE 1 TO 128 PRINTABLE CHARACTERS, WITHOUT SPACES, QUOTES OR \\ $ ` * ? ["
+msgstr ""
+
+msgid "CHANGING THE ROOT PASSWORD..."
+msgstr ""
+
+msgid "ROOT PASSWORD CHANGED"
+msgstr ""
+
+msgid ""
+"COULD NOT CHANGE THE ROOT PASSWORD:\n"
+"{}"
+msgstr ""
+
+msgid "CHANGING THE SAMBA PASSWORD..."
+msgstr ""
+
+msgid "SAMBA PASSWORD CHANGED"
+msgstr ""
+
+msgid ""
+"COULD NOT CHANGE THE SAMBA PASSWORD:\n"
+"{}"
+msgstr ""
+
+msgid "SAMBA (FILE SHARING)"
+msgstr ""
+
+msgid "NOT INSTALLED"
+msgstr ""
+
+msgid "RUNNING, STARTED AT BOOT"
+msgstr ""
+
+msgid "RUNNING, NOT STARTED AT BOOT"
+msgstr ""
+
+msgid "STOPPED, STARTED AT BOOT"
+msgstr ""
+
+msgid "STOPPED, NOT STARTED AT BOOT"
+msgstr ""
+
 msgid "NETWORK SERVICES"
 msgstr ""
 
-msgid "MISTER STORAGE"
+msgid ""
+"DISABLING SSH STOPS IT NOW AND AT BOOT, AND CLOSES THE OPEN SSH SESSIONS. IT CAN BE TURNED BACK ON FROM THIS MENU ONLY.\n"
+"DISABLE SSH?"
+msgstr ""
+
+msgid "STARTING {}..."
+msgstr ""
+
+msgid "STOPPING {}..."
+msgstr ""
+
+msgid "{} ENABLED"
+msgstr ""
+
+msgid "{} DISABLED"
+msgstr ""
+
+msgid ""
+"COULD NOT ENABLE {}:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"COULD NOT DISABLE {}:\n"
+"{}"
+msgstr ""
+
+msgid "NETWORK SHARE {}"
+msgstr ""
+
+msgid "NOT RESPONDING"
+msgstr ""
+
+msgid "STORAGE: USB"
+msgstr ""
+
+msgid "NO USB FOUND, USING SD CARD"
+msgstr ""
+
+msgid "STORAGE: SD CARD"
 msgstr ""
 
 msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
 msgstr ""
 
-msgid "MISTER RESTARTS TO USE IT"
+msgid "SWITCH TO USB"
 msgstr ""
 
-msgid "SWITCH TO USB"
+msgid "SWITCH TO SD CARD"
+msgstr ""
+
+msgid "MISTER RESTARTS TO USE IT"
 msgstr ""
 
 msgid "NO USB DRIVE FOUND"
@@ -2660,7 +3448,36 @@ msgstr ""
 msgid "NETWORK SHARES"
 msgstr ""
 
+msgid "EJECT {}?"
+msgstr ""
+
+msgid "EJECTING {}..."
+msgstr ""
+
+msgid "{} CAN BE REMOVED"
+msgstr ""
+
+msgid ""
+"COULD NOT EJECT {}:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"MISTER WILL USE THE USB DRIVE FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES INSTEAD OF THE SD CARD. THE DRIVE MUST BE CONNECTED AT STARTUP: WITHOUT IT, MISTER WAITS 30 SECONDS, THEN USES THE SD CARD AGAIN.\n"
+"SWITCH TO USB?"
+msgstr ""
+
+msgid ""
+"MISTER WILL USE THE SD CARD FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES AGAIN.\n"
+"SWITCH TO THE SD CARD?"
+msgstr ""
+
 msgid "CHANGING THE STORAGE..."
+msgstr ""
+
+msgid ""
+"COULD NOT CHANGE THE STORAGE:\n"
+"{}"
 msgstr ""
 
 msgid ""
@@ -2675,6 +3492,59 @@ msgid "LATER"
 msgstr ""
 
 msgid "RESTARTING..."
+msgstr ""
+
+msgid ""
+"COULD NOT RESTART:\n"
+"{}"
+msgstr ""
+
+msgid "SERVER"
+msgstr ""
+
+msgid "SHARE"
+msgstr ""
+
+msgid "FOLDER IN THE SHARE"
+msgstr ""
+
+msgid "USER NAME"
+msgstr ""
+
+msgid "DOMAIN"
+msgstr ""
+
+msgid "LOCAL FOLDERS"
+msgstr ""
+
+msgid "BASE FOLDER"
+msgstr ""
+
+msgid "MOUNT OPTIONS"
+msgstr ""
+
+msgid "MOUNT AT BOOT"
+msgstr ""
+
+msgid "WAIT FOR THE SERVER"
+msgstr ""
+
+msgid "SINGLE CONNECTION"
+msgstr ""
+
+msgid "MOUNTING..."
+msgstr ""
+
+msgid "UNMOUNTING..."
+msgstr ""
+
+msgid "NO SERVER SET"
+msgstr ""
+
+msgid "MOUNTED"
+msgstr ""
+
+msgid "NOT MOUNTED"
 msgstr ""
 
 msgid "CIFS"
@@ -2692,16 +3562,70 @@ msgstr ""
 msgid "UNMOUNT"
 msgstr ""
 
+msgid "SCRIPTS/CIFS_MOUNT.INI, CREATED ON SAVE"
+msgstr ""
+
 msgid "SETTINGS FILE"
 msgstr ""
 
+msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
+msgstr ""
+
 msgid "SAVING..."
+msgstr ""
+
+msgid ""
+"COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"COULD NOT START:\n"
+"{}"
 msgstr ""
 
 msgid "NETWORK SHARES MOUNTED"
 msgstr ""
 
 msgid "NETWORK SHARES UNMOUNTED"
+msgstr ""
+
+msgid "NOTHING TO MOUNT"
+msgstr ""
+
+msgid "NOTHING TO UNMOUNT"
+msgstr ""
+
+msgid ""
+"COULD NOT MOUNT:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"COULD NOT UNMOUNT:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"COULD NOT MOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"COULD NOT UNMOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+
+msgid "LOADING..."
+msgstr ""
+
+msgid "UP TO DATE"
+msgstr ""
+
+msgid "{} FILES TO UPDATE"
+msgstr ""
+
+msgid "FAILED: {}"
 msgstr ""
 
 msgid "MISTER UPDATES"
@@ -2714,6 +3638,21 @@ msgid "RESTART MISTER"
 msgstr ""
 
 msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
+msgstr ""
+
+msgid "CHECKING FOR UPDATES..."
+msgstr ""
+
+msgid "UPDATING..."
+msgstr ""
+
+msgid "UPDATING LINUX..."
+msgstr ""
+
+msgid "UPDATES AVAILABLE"
+msgstr ""
+
+msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr ""
 
 msgid "CHECK FOR UPDATES"
@@ -2731,19 +3670,65 @@ msgstr ""
 msgid "DOWNLOADER.INI"
 msgstr ""
 
+msgid "{} TO {}"
+msgstr ""
+
 msgid "LINUX UPDATE"
+msgstr ""
+
+msgid "{} AVAILABLE, OFFERED AFTER START UPDATE"
+msgstr ""
+
+msgid "{} AVAILABLE, NOT IN THIS BUILD"
 msgstr ""
 
 msgid "UPDATE STARTED"
 msgstr ""
 
-msgid "UPDATES AVAILABLE"
-msgstr ""
-
 msgid "MISTER IS UP TO DATE"
 msgstr ""
 
+msgid ""
+"COULD NOT CHECK FOR UPDATES:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"THE UPDATE FAILED:\n"
+"{}"
+msgstr ""
+
 msgid "UPDATE CANCELLED"
+msgstr ""
+
+msgid "UPDATE DONE: {} FILES INSTALLED, {} REMOVED"
+msgstr ""
+
+msgid "DATABASE {}"
+msgstr ""
+
+msgid "AND {} MORE FILES"
+msgstr ""
+
+msgid ""
+"THE UPDATE COULD NOT INSTALL EVERYTHING:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"LINUX {} IS AVAILABLE (INSTALLED: {}).\n"
+"SEE THE LINUX UPDATE?"
+msgstr ""
+
+msgid ""
+"MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\n"
+"RESTART NOW?"
+msgstr ""
+
+msgid "RESTART MISTER NOW?"
+msgstr ""
+
+msgid "NOT MET"
 msgstr ""
 
 msgid "INSTALLED"
@@ -2755,13 +3740,55 @@ msgstr ""
 msgid "SAFEGUARDS"
 msgstr ""
 
-msgid "MEMORY"
+msgid "AVAILABLE MEMORY UNKNOWN"
+msgstr ""
+
+msgid "{} MB AVAILABLE"
+msgstr ""
+
+msgid "{}, {} MB NEEDED"
+msgstr ""
+
+msgid "FREE SPACE UNKNOWN"
+msgstr ""
+
+msgid "{} MB FREE"
 msgstr ""
 
 msgid "FREE SPACE"
 msgstr ""
 
+msgid "SD CARD LAYOUT AND BOOTLOADER PARTITION CHECKED"
+msgstr ""
+
 msgid "BOOT DISK"
+msgstr ""
+
+msgid "DOWNLOAD"
+msgstr ""
+
+msgid "MD5 AND SIZE CHECKED, EVERY FILE VERIFIED BEFORE ANYTHING IS REPLACED"
+msgstr ""
+
+msgid "PREVIOUS SYSTEM"
+msgstr ""
+
+msgid "KEPT AS LINUX.IMG.PREV AND ZIMAGE_DTB.PREV"
+msgstr ""
+
+msgid "BOOTLOADER"
+msgstr ""
+
+msgid "WRITTEN, THEN READ BACK AND COMPARED"
+msgstr ""
+
+msgid "NETWORK FILES CARRIED OVER; ROOT PASSWORD, SSH, FTP AND NTP RE-APPLIED"
+msgstr ""
+
+msgid "A CLEAN RESTART THROUGH INIT"
+msgstr ""
+
+msgid "INSTALL LINUX {}"
 msgstr ""
 
 msgid "CANNOT INSTALL"
@@ -2770,13 +3797,28 @@ msgstr ""
 msgid "A SAFEGUARD ABOVE IS NOT MET"
 msgstr ""
 
+msgid ""
+"THE LINUX SYSTEM WILL BE REPLACED AND THE BOOTLOADER REWRITTEN. KEEP MISTER POWERED UNTIL IT RESTARTS. A BACKUP OF THE SD CARD IS RECOMMENDED.\n"
+"INSTALL LINUX {} NOW?"
+msgstr ""
+
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr ""
+
+msgid ""
+"LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\n"
+"RESTART NOW?"
 msgstr ""
 
 msgid "LINUX IS UP TO DATE"
 msgstr ""
 
 msgid "LINUX UPDATE CANCELLED"
+msgstr ""
+
+msgid ""
+"LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n"
+"{}"
 msgstr ""
 
 msgid "ENABLE WEB API"
@@ -2814,6 +3856,11 @@ msgstr ""
 msgid "SYSTEM INFO"
 msgstr ""
 
+msgid ""
+"The selected UI mode has nothing to show,\n"
+" returning to UI mode: FULL"
+msgstr ""
+
 msgid "QUICK SEARCH"
 msgstr ""
 
@@ -2825,10 +3872,16 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "random"
+msgid "quick access"
 msgstr ""
 
-msgid "quick access"
+msgid "Full"
+msgstr ""
+
+msgid "Kiosk"
+msgstr ""
+
+msgid "Kid"
 msgstr ""
 
 msgid ""
@@ -2837,6 +3890,11 @@ msgid ""
 msgstr ""
 
 msgid "RESTART NOW"
+msgstr ""
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 
 msgid "menu"
@@ -2899,6 +3957,10 @@ msgid "SCREEN READER ENABLED"
 msgstr ""
 
 msgid "SCREEN READER DISABLED"
+msgstr ""
+
+msgid ""
+"THE SCREEN READER NEEDS ESPEAK-NG (OR ESPEAK), WHICH WAS NOT FOUND. INSTALL IT, OR COPY THE ESPEAK-NG PROGRAM AND ITS ESPEAK-NG-DATA FOLDER TO {}."
 msgstr ""
 
 msgid "CHOOSE"
@@ -3025,9 +4087,6 @@ msgstr ""
 msgid "CONFIGURING"
 msgstr ""
 
-msgid "KEYBOARD"
-msgstr ""
-
 msgid "CEC"
 msgstr ""
 
@@ -3038,6 +4097,10 @@ msgid "HOLD ANY BUTTON TO SKIP"
 msgstr ""
 
 msgid "-NOT DEFINED-"
+msgstr ""
+
+msgid ""
+"YOU DIDN'T CHOOSE A HOTKEY ENABLE BUTTON. THIS IS REQUIRED FOR EXITING GAMES WITH A CONTROLLER. DO YOU WANT TO USE THE SELECT BUTTON DEFAULT ? PLEASE ANSWER YES TO USE SELECT OR NO TO NOT SET A HOTKEY ENABLE BUTTON."
 msgstr ""
 
 msgid "Could not save the mapping for MiSTer cores: {}"

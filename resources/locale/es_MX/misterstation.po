@@ -16,11 +16,17 @@ msgstr "Se ha añadido '{}' a '{}'"
 msgid "Removed '{}' from '{}'"
 msgstr "Se ha eliminado '{}' de '{}'"
 
-msgid "QUIT"
-msgstr "SALIR"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "TEMA INSTALADO CORRECTAMENTE"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "EL TEMA SE DESINSTALÓ CORRECTAMENTE"
 
 msgid "AN ERROR OCCURRED"
 msgstr "SE PRODUJO UN ERROR"
+
+msgid "QUIT"
+msgstr "SALIR"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,24 @@ msgstr "SÍ"
 msgid "NO"
 msgstr "NO"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "NINGÚN JUEGO CUMPLE CON ESE CRITERIO."
+
 msgid "PLEASE WAIT"
 msgstr "ESPERA, POR FAVOR"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ESCRIBIR UNA ETIQUETA NFC PARA ESTE JUEGO"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"PARA ESCRIBIR EL COMANDO DE INICIO DE\n"
+"'{}'\n"
+"PRESIONA EL BOTÓN ESCRIBIR Y COLOCA UNA ETIQUETA NFC SOBRE EL LECTOR"
 
 msgid "WRITE"
 msgstr "ESCRIBIR"
@@ -52,6 +71,15 @@ msgstr "CANCELAR"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "COLOCA UNA ETIQUETA SOBRE EL LECTOR..."
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "LA ETIQUETA SE ESCRIBIÓ CORRECTAMENTE"
+
+msgid "OK"
+msgstr "ACEPTAR"
+
+msgid "CLOSE"
+msgstr "CERRAR"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -212,9 +240,6 @@ msgstr "CONFIGURACIÓN"
 
 msgid "CONTROLLER MAPPING"
 msgstr "ASIGNACIÓN DE BOTONES DEL CONTROL"
-
-msgid "OK"
-msgstr "ACEPTAR"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "CONFIGURACIÓN DE LA PISTOLA SINDEN"
@@ -542,6 +567,18 @@ msgstr "CONTROLES DEL SALVAPANTALLAS"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "TIPO DE SALVAPANTALLAS"
 
+msgid "dim"
+msgstr "atenuar la pantalla"
+
+msgid "black"
+msgstr "pantalla negra"
+
+msgid "random video"
+msgstr "video aleatorio"
+
+msgid "slideshow"
+msgstr "presentación de imágenes"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "DETENER LA MÚSICA AL ACTIVARSE EL SALVAPANTALLAS"
 
@@ -555,6 +592,18 @@ msgstr "CONFIGURACIÓN DEL SALVAPANTALLAS DE PRESENTACIÓN DE IMÁGENES"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "CONFIGURACIÓN DEL SALVAPANTALLAS DE PRESENTACIÓN DE IMÁGENES"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "ALEJAR"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "ACERCAR"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "MOVER"
 
 msgid "MAIN MENU"
 msgstr "MENÚ PRINCIPAL"
@@ -614,6 +663,21 @@ msgstr "SELECCIÓN RÁPIDA DE SISTEMA"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "TRANSICIONES DEL CARRUSEL"
 
+msgid "fade"
+msgstr "fundido"
+
+msgid "slide"
+msgstr "deslizamiento"
+
+msgid "instant"
+msgstr "instantáneo"
+
+msgid "fade & slide"
+msgstr "fundido y deslizamiento"
+
+msgid "auto"
+msgstr "automático"
+
 msgid "THEME SET"
 msgstr "TEMA ACTIVO"
 
@@ -649,6 +713,23 @@ msgstr "LÍMITE DE VRAM"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "MODO DE AHORRO DE ENERGÍA"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "DESACTIVADO"
+
+msgid "default"
+msgstr "predeterminado"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "MEJORADO"
+
+msgid "always"
+msgstr "siempre"
+
+msgid "never"
+msgstr "nunca"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -688,6 +769,10 @@ msgstr "¿SEGURO QUE QUIERES APAGAR EL SISTEMA?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "APAGAR EL SISTEMA"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr ""
+"ESTA FUNCIÓN ESTÁ DESACTIVADA MIENTRAS SE RECOPILA INFORMACIÓN DE LOS JUEGOS"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "INTRODUCE EL CÓDIGO PARA DESBLOQUEAR"
@@ -853,6 +938,13 @@ msgstr "VER EL MANUAL DE USUARIO DE BATOCERA"
 msgid "choose"
 msgstr "ELEGIR"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"ALGUNOS DE LOS ARCHIVOS QUE HAS VINCULADO SE ENCUENTRAN FUERA DE LA RUTA DE LA LISTA DE JUEGOS.\n"
+"¿QUIERES UTILIZAR COPIAS DE ESTOS ARCHIVOS DENTRO DE LA RUTA DE LA LISTA DE JUEGOS?"
+
 msgid "SAVE CHANGES?"
 msgstr "¿GUARDAR LOS CAMBIOS?"
 
@@ -873,6 +965,9 @@ msgstr "ELIMINAR"
 
 msgid "ALL"
 msgstr "TODOS"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "NO ESTÁS CONECTADO A UNA RED"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -964,6 +1059,13 @@ msgstr "ÚLTIMOS 3 MESES"
 
 msgid "LAST YEAR"
 msgstr "ÚLTIMO AÑO"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"ADVERTENCIA: ALGUNOS DE LOS SISTEMAS SELECCIONADOS NO TIENEN UNA PLATAFORMA ASIGNADA. ¡LOS RESULTADOS PODRÍAN CORRESPONDER A OTROS SISTEMAS!\n"
+"¿DESEAS CONTINUAR DE TODOS MODOS?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "LA OBTENCIÓN DE INFORMACIÓN ESTÁ EN CURSO. ¿DESEAS DETENERLA?"
@@ -1085,6 +1187,15 @@ msgstr "USAR LA IMAGEN COMO INFORMACIÓN DEL JUEGO"
 msgid "DECORATION SET USED"
 msgstr "CONJUNTO DE DECORACIONES"
 
+msgid "none"
+msgstr "Ninguno"
+
+msgid "systems"
+msgstr "sistemas"
+
+msgid "random"
+msgstr "aleatorio"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "USAR IMÁGENES PERSONALIZADAS"
@@ -1119,6 +1230,9 @@ msgstr "ACTIVADO"
 msgid "OFF"
 msgstr "DESACTIVADO"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "DEBES APLICAR EL TEMA ANTES DE EDITAR SU CONFIGURACIÓN"
+
 msgid "GAMELIST STYLE"
 msgstr "ESTILO DE LA LISTA DE JUEGOS"
 
@@ -1137,6 +1251,12 @@ msgstr "VALOR PREDETERMINADO"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "RESTABLECER LAS PERSONALIZACIONES"
 
+msgid "AFTER NAME"
+msgstr "DESPUÉS DEL NOMBRE"
+
+msgid "BEFORE NAME"
+msgstr "ANTES DEL NOMBRE"
+
 msgid "GAMELIST OPTIONS"
 msgstr "OPCIONES DE LA LISTA DE JUEGOS"
 
@@ -1146,12 +1266,6 @@ msgstr "MOSTRAR LOS FAVORITOS PRIMERO"
 msgid "SHOW FOLDERS"
 msgstr "MOSTRAR CARPETAS"
 
-msgid "always"
-msgstr "siempre"
-
-msgid "never"
-msgstr "nunca"
-
 msgid "having multiple games"
 msgstr "si contiene varios juegos"
 
@@ -1160,12 +1274,6 @@ msgstr "MOSTRAR LA CARPETA SUPERIOR '..'"
 
 msgid "ICONS"
 msgstr "ICONOS"
-
-msgid "AFTER NAME"
-msgstr "DESPUÉS DEL NOMBRE"
-
-msgid "BEFORE NAME"
-msgstr "ANTES DEL NOMBRE"
 
 msgid "SHOW TAGS ICONS"
 msgstr "MOSTRAR ICONOS DE ETIQUETAS"
@@ -1239,6 +1347,9 @@ msgstr "ESTIRAR LOS VIDEOS"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "USAR EL REPRODUCTOR OMX PARA EL SALVAPANTALLAS"
 
+msgid "start & end"
+msgstr "al inicio y al final"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "MOSTRAR INFORMACIÓN DEL JUEGO"
@@ -1246,6 +1357,14 @@ msgstr "MOSTRAR INFORMACIÓN DEL JUEGO"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "SILENCIAR EL AUDIO DE LOS VIDEOS"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "MEDIANO"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "IZQUIERDA"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "USAR VIDEOS PERSONALIZADOS"
@@ -1301,6 +1420,22 @@ msgstr "SEGURIDAD"
 msgid "STORAGE"
 msgstr "ALMACENAMIENTO"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} desconectado"
+
+msgid "KEYBOARD"
+msgstr "TECLADO"
+
+msgid "CONNECTED"
+msgstr "CONECTADO"
+
+msgid "NOT CONNECTED"
+msgstr "NO CONECTADO"
+
+msgid "REFRESH"
+msgstr "ACTUALIZAR"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ESPERA, POR FAVOR..."
@@ -1331,20 +1466,39 @@ msgstr "CONECTAR"
 msgid "TIME ZONE"
 msgstr "ZONA HORARIA"
 
-msgid "IP ADDRESS"
-msgstr "DIRECCIÓN IP"
+msgid "N/A"
+msgstr "NO DISPONIBLE"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Temperatura"
 
 msgid "HOSTNAME"
 msgstr "NOMBRE DEL EQUIPO"
+
+msgid "IP ADDRESS"
+msgstr "DIRECCIÓN IP"
+
+msgid "VIDEO OUTPUT"
+msgstr "SALIDA DE VIDEO"
+
+msgid "DEFAULT"
+msgstr "PREDETERMINADO"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "ENTRADA"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Completo"
 
 msgid "ENABLE WI-FI"
 msgstr "ACTIVAR RED INALAMBRICA"
 
 msgid "WI-FI NETWORKS"
 msgstr "REDES INALAMBRICAS"
-
-msgid "N/A"
-msgstr "NO DISPONIBLE"
 
 msgid "WI-FI COUNTRY"
 msgstr "PAÍS DE LA RED INALAMBRICA"
@@ -1361,6 +1515,13 @@ msgstr "CONTRASEÑA DE ROOT"
 
 msgid "EJECT"
 msgstr "EXPULSAR"
+
+msgid "SERVER"
+msgstr "SERVIDOR"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Cargando..."
 
 msgid "CHECK FOR UPDATES"
 msgstr "BUSCAR ACTUALIZACIONES"
@@ -1402,12 +1563,25 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} JUEGO"
 msgstr[1] "{} JUEGOS"
 
-msgid "random"
-msgstr "aleatorio"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "ACCESO RÁPIDO"
+
+msgid "Full"
+msgstr "Completo"
+
+msgid "Kiosk"
+msgstr "Quiosco"
+
+msgid "Kid"
+msgstr "Infantil"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"ADVERTENCIA: EL EMULADOR O NÚCLEO SELECCIONADO NO ES COMPATIBLE CON EL FORMATO DE ARCHIVO DE ESTE JUEGO.\n"
+"¿DESEAS INICIARLO DE TODOS MODOS?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1572,9 +1746,6 @@ msgstr "PRESIONAR LA PALANCA DERECHA"
 
 msgid "CONFIGURING"
 msgstr "CONFIGURANDO"
-
-msgid "KEYBOARD"
-msgstr "TECLADO"
 
 msgid "CEC"
 msgstr "CEC"

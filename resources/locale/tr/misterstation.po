@@ -16,11 +16,17 @@ msgstr "Eklendi '{}' -ye '{}'"
 msgid "Removed '{}' from '{}'"
 msgstr "Kaldırıldı '{}' -den '{}'"
 
-msgid "QUIT"
-msgstr "ÇIKIŞ"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "TEMA BAŞARIYLA KURULDU"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "TEMA BAŞARIYLA KALDIRILDI"
 
 msgid "AN ERROR OCCURRED"
 msgstr "BİR HATA OLUŞTU"
+
+msgid "QUIT"
+msgstr "ÇIKIŞ"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,24 @@ msgstr "EVET"
 msgid "NO"
 msgstr "HAYIR"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "HİÇBİR OYUN BU KRİTERE UYMUYOR."
+
 msgid "PLEASE WAIT"
 msgstr "LÜTFEN BEKLEYİN"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "BU OYUN İÇİN BİR NFC ETİKETİ YAZ"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"BAŞLATMA KOMUTUNU YAZMAK İÇİN\n"
+"'{}'\n"
+"YAZ DÜĞMESİNE BASIN VE SONRA YAZICIYA BİR NFC ETİKETİ YERLEŞTİRİN"
 
 msgid "WRITE"
 msgstr "YAZ"
@@ -52,6 +71,15 @@ msgstr "İPTAL"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "YAZICIYA ETİKET YERLEŞTİRİN..."
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "ETİKET BAŞARIYLA YAZILDI"
+
+msgid "OK"
+msgstr "TAMAM"
+
+msgid "CLOSE"
+msgstr "KAPAT"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -212,9 +240,6 @@ msgstr "AYARLAR"
 
 msgid "CONTROLLER MAPPING"
 msgstr "KONTROLCÜ EŞLEMESİ"
-
-msgid "OK"
-msgstr "TAMAM"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN SİLAH AYARLARI"
@@ -541,6 +566,18 @@ msgstr "EKRAN KORUYUCU KONTROLLERİ"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "EKRAN KORUYUCU TÜRÜ"
 
+msgid "dim"
+msgstr "KARART"
+
+msgid "black"
+msgstr "SİYAH"
+
+msgid "random video"
+msgstr "RASGELE VİDEO"
+
+msgid "slideshow"
+msgstr "SLAYT GÖSTERİSİ"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "EKRAN KORUYUCUDA MÜZİĞİ DURDUR"
 
@@ -554,6 +591,18 @@ msgstr "EKRAN KORUYUCU AYARLARI"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "EKRAN KORUYUCU AYARLARI"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "UZAKLAŞ"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "YAKINLAŞ"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "TAŞI"
 
 msgid "MAIN MENU"
 msgstr "ANA MENÜ"
@@ -613,6 +662,21 @@ msgstr "HIZLI SİSTEM SEÇİMİ"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "GEÇİŞ DÖNGÜLERİ"
 
+msgid "fade"
+msgstr "soldur"
+
+msgid "slide"
+msgstr "kaydır"
+
+msgid "instant"
+msgstr "anında"
+
+msgid "fade & slide"
+msgstr "soldur & kaydır"
+
+msgid "auto"
+msgstr "OTOMATİK"
+
 msgid "THEME SET"
 msgstr "TEMA AYARLA"
 
@@ -648,6 +712,23 @@ msgstr "VRAM SINIRI"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "GÜÇ KORUMA MODU"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "PASİF"
+
+msgid "default"
+msgstr "varsayılan"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "GELİŞTİRİLMİŞ"
+
+msgid "always"
+msgstr "her zaman"
+
+msgid "never"
+msgstr "asla"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -687,6 +768,9 @@ msgstr "KAPATILSIN MI?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "SİSTEMİ KAPAT"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "BİLGİ GETİRİCİ ÇALIŞIRKEN BU ÖZELLİK DEVRE DIŞIDIR"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "KİLİDİ AÇMAK İÇİN KODU GİRİN"
@@ -848,6 +932,13 @@ msgstr "KULLANICI KILAVUZUNU GÖR"
 msgid "choose"
 msgstr "SEÇ"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"BAĞLADIĞINIZ BAZI DOSYALAR OYUN LİSTESİ YOLUNUN DIŞINDA BULUNMAKTADIR.\n"
+"OYUN LİSTESİNE GÖRE BU DOSYALARIN BİR KOPYASINI KULLANMAK İSTER MİSİNİZ?"
+
 msgid "SAVE CHANGES?"
 msgstr "DEĞİŞİKLİKLERİ KAYDET?"
 
@@ -868,6 +959,9 @@ msgstr "SİL"
 
 msgid "ALL"
 msgstr "TÜMÜ"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "BİR AĞA BAĞLI DEĞİLSİNİZ"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -958,6 +1052,13 @@ msgstr "SON 3 AY"
 
 msgid "LAST YEAR"
 msgstr "SON YIL"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"UYARI: SEÇTİĞİNİZ SİSTEMLERDEN BAZILARINDA PLATFORM SETİ BULUNMAMAKTADIR. SONUÇLAR FARKLI SİSTEMLER İÇİN OLABİLİR!\n"
+"YİNE DE DEVAM EDİLSİN Mİ?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "BİLGİLER GETİRİLİYOR. İŞLEM İPTAL EDİLSİN Mİ?"
@@ -1079,6 +1180,15 @@ msgstr "OYUN BİLGİSİNDE KAYAN YAZI KULLAN"
 msgid "DECORATION SET USED"
 msgstr "KULLANILAN DEKORASYON SETİ"
 
+msgid "none"
+msgstr "yok"
+
+msgid "systems"
+msgstr "sistemler"
+
+msgid "random"
+msgstr "rasgele"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "ÖZEL RESİMLERİ KULLAN"
@@ -1113,6 +1223,9 @@ msgstr "AÇIK"
 msgid "OFF"
 msgstr "KAPALI"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "YAPILANDIRMASINI DÜZENLEMEDEN ÖNCE TEMAYI UYGULAMALISINIZ"
+
 msgid "GAMELIST STYLE"
 msgstr "OYUN LİSTESİ TARZI"
 
@@ -1131,6 +1244,12 @@ msgstr "VARSAYILAN DEĞER"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "ÖZELLEŞTİRMELERİ SIFIRLA"
 
+msgid "AFTER NAME"
+msgstr "SONRAKİ İSİM"
+
+msgid "BEFORE NAME"
+msgstr "ÖNCEKİ İSİM"
+
 msgid "GAMELIST OPTIONS"
 msgstr "OYUN LİSTESİ SEÇENEKLERİ"
 
@@ -1140,12 +1259,6 @@ msgstr "FAVORİLERİ EN ÜSTTE GÖSTER"
 msgid "SHOW FOLDERS"
 msgstr "KLASÖRLERİ GÖSTER"
 
-msgid "always"
-msgstr "her zaman"
-
-msgid "never"
-msgstr "asla"
-
 msgid "having multiple games"
 msgstr "çoklu oyun mevcutsa"
 
@@ -1154,12 +1267,6 @@ msgstr "'..' ÜST KLASÖRÜNÜ GÖSTER"
 
 msgid "ICONS"
 msgstr "SİMGELER"
-
-msgid "AFTER NAME"
-msgstr "SONRAKİ İSİM"
-
-msgid "BEFORE NAME"
-msgstr "ÖNCEKİ İSİM"
 
 msgid "SHOW TAGS ICONS"
 msgstr "ETİKET SİMGELERİNİ GÖSTER"
@@ -1233,6 +1340,9 @@ msgstr "VİDEOLARI GENİŞLET"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "EKRAN KORUYUCU İÇİN OMX PLAYER KULLAN"
 
+msgid "start & end"
+msgstr "başlat & bitir"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "OYUN BİLGİSİ GÖSTER"
@@ -1240,6 +1350,14 @@ msgstr "OYUN BİLGİSİ GÖSTER"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "VİDEO SESİNİ SUSTUR"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "ORTA"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "SOL"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "ÖZEL VİDEO KULLAN"
@@ -1295,6 +1413,22 @@ msgstr "GÜVENLİK"
 msgid "STORAGE"
 msgstr "DEPOLAMA"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} bağlantı kesildi"
+
+msgid "KEYBOARD"
+msgstr "KLAVYE"
+
+msgid "CONNECTED"
+msgstr "BAĞLI"
+
+msgid "NOT CONNECTED"
+msgstr "BAĞLI DEĞİL"
+
+msgid "REFRESH"
+msgstr "YENİLE"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "LÜTFEN BEKLEYİN..."
@@ -1325,20 +1459,39 @@ msgstr "BAĞLAN"
 msgid "TIME ZONE"
 msgstr "SAAT DİLİMİ"
 
-msgid "IP ADDRESS"
-msgstr "IP ADRESİ"
+msgid "N/A"
+msgstr "YOK"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Sıcaklık"
 
 msgid "HOSTNAME"
 msgstr "SUNUCU ADI"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESİ"
+
+msgid "VIDEO OUTPUT"
+msgstr "VİDEO ÇIKIŞI"
+
+msgid "DEFAULT"
+msgstr "VARSAYILAN"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "GİRDİ"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Tam"
 
 msgid "ENABLE WI-FI"
 msgstr "WİFİ ETKİNLEŞTİR"
 
 msgid "WI-FI NETWORKS"
 msgstr "WİFİ AĞLARI"
-
-msgid "N/A"
-msgstr "YOK"
 
 msgid "WI-FI COUNTRY"
 msgstr "WİFİ ÜLKESİ"
@@ -1355,6 +1508,13 @@ msgstr "ROOT PAROLASI"
 
 msgid "EJECT"
 msgstr "ÇIKART"
+
+msgid "SERVER"
+msgstr "SUNUCU"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Yükleniyor..."
 
 msgid "CHECK FOR UPDATES"
 msgstr "GÜNCELLEMELERİ DENETLE"
@@ -1396,12 +1556,25 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} OYUN"
 msgstr[1] "{} OYUN"
 
-msgid "random"
-msgstr "rasgele"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "HIZLI ERİŞİM"
+
+msgid "Full"
+msgstr "Tam"
+
+msgid "Kiosk"
+msgstr "Kiosk"
+
+msgid "Kid"
+msgstr "Çocuk"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"UYARI: ŞU ANDA AYARLI OLAN EMÜLATOR/ÇEKİRDEK BU OYUNUN DOSYA BİÇİMİNİ DESTEKLEMEZ.\n"
+"YİNE DE BAŞLATMAK İSTER MİSİNİZ?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1566,9 +1739,6 @@ msgstr "SAĞ ÇUBUK BASINCI"
 
 msgid "CONFIGURING"
 msgstr "YAPILANDIRILIYOR"
-
-msgid "KEYBOARD"
-msgstr "KLAVYE"
 
 msgid "CEC"
 msgstr "CEC"

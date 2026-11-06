@@ -16,11 +16,17 @@ msgstr "Agregat ‘{}’ a ‘{}’"
 msgid "Removed '{}' from '{}'"
 msgstr "Eliminat ‘{}’ de ‘{}’"
 
-msgid "QUIT"
-msgstr "SORTIR"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "TEMA INSTAL·LAT SATISFACTÒRIAMENT"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "TEMA DESINSTAL·LAT SATISFACTÒRIAMENT"
 
 msgid "AN ERROR OCCURRED"
 msgstr "S'HA PRODUÏT UN ERROR"
+
+msgid "QUIT"
+msgstr "SORTIR"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,24 @@ msgstr "SÍ"
 msgid "NO"
 msgstr "NO"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "NO HI HA CAP JOC QUE COMPLEIXI AQUESTS CRITERIS."
+
 msgid "PLEASE WAIT"
 msgstr "ESPERI SI US PLAU"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ESCRIURE UNA TARGETA NFC PER AQUEST JOC"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"PER A ESCRIURE LA COMANDA D’INICI PER A\n"
+"‘{}’\n"
+"PREM EL BOTÓ GRAVAR I POSA UNA TARGETA NFC AL GRAVADOR"
 
 msgid "WRITE"
 msgstr "GRAVAR"
@@ -52,6 +71,15 @@ msgstr "CANCEL·LAR"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "APROPA UNA TARGETA AL GRAVADOR…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "LA TARGETA S’HA GRAVAT CORRECTAMENT"
+
+msgid "OK"
+msgstr "ACCEPTA"
+
+msgid "CLOSE"
+msgstr "TANCAR"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -212,9 +240,6 @@ msgstr "CONFIGURACIÓ"
 
 msgid "CONTROLLER MAPPING"
 msgstr "MAPATGE DE COMANDAMENTS"
-
-msgid "OK"
-msgstr "ACCEPTA"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "AJUSTOS DE SINDEN GUN"
@@ -540,6 +565,18 @@ msgstr "CONTROLS DE L’ESTALVI DE PANTALLA"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "COMPORTAMENT DE L'ESTALVI DE PANTALLA"
 
+msgid "dim"
+msgstr "atenuar pantalla"
+
+msgid "black"
+msgstr "pantalla negra"
+
+msgid "random video"
+msgstr "vídeo aleatori"
+
+msgid "slideshow"
+msgstr "presentació d’imatges"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "ATURAR MÚSICA A L’ESTALVI DE PANTALLA"
 
@@ -553,6 +590,18 @@ msgstr "CONFIGURAR L’ESTALVI DE PANTALLA DE PRESENTACIÓ D’IMATGES"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "CONFIGURAR L’ESTALVI DE PANTALLA DE PRESENTACIÓ D’IMATGES"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "ALLUNYAR"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "APROPAR"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "MOURE"
 
 msgid "MAIN MENU"
 msgstr "MENÚ PRINCIPAL"
@@ -612,6 +661,21 @@ msgstr "SELECCIÓ RÀPIDA DEL SISTEMA"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "CARRUSEL DE TRANSICIONS"
 
+msgid "fade"
+msgstr "esvaïment"
+
+msgid "slide"
+msgstr "lliscat"
+
+msgid "instant"
+msgstr "instantani"
+
+msgid "fade & slide"
+msgstr "esvair i lliscar"
+
+msgid "auto"
+msgstr "automàtic"
+
 msgid "THEME SET"
 msgstr "TEMA ESTABLERT"
 
@@ -647,6 +711,23 @@ msgstr "LÍMIT VRAM"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "MODE D'ESTALVI ENERGÈTIC"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "DESACTIVAT"
+
+msgid "default"
+msgstr "per defecte"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "MILLORAT"
+
+msgid "always"
+msgstr "sempre"
+
+msgid "never"
+msgstr "mai"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -686,6 +767,9 @@ msgstr "ESTEU SEGUR DE VOLER APAGAR?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "APAGAR EL SISTEMA"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "AQUESTA FUNCIÓ ESTÀ DESHABILITADA MENTRE S'OBTENEN DADES"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "INTRODUÏU EL CODI DE DESBLOQUEIG"
@@ -848,6 +932,13 @@ msgstr "VEURE MANUAL D'USUARI"
 msgid "choose"
 msgstr "TRIAR"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"ALGUNS DELS ARXIUS QUE HA VINCULAT ESTÀN UBICATS FORA DE LA RUTA DE LLISTES DE JOCS.\n"
+"VOL USAR UNA CÒPIA D'AQUESTS ARXIUS RELATIVA A LA MATEIXA?"
+
 msgid "SAVE CHANGES?"
 msgstr "VOLEU DESAR ELS CANVIS?"
 
@@ -868,6 +959,9 @@ msgstr "ESBORRAR"
 
 msgid "ALL"
 msgstr "TOTS"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "NO ESTÀS CONNECTAT A CAP XARXA"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -959,6 +1053,14 @@ msgstr "DARRERS 3 MESOS"
 
 msgid "LAST YEAR"
 msgstr "DARRER ANY"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"AVÍS: ALGUN SISTEMA SELECCIONAT NO TÉ PLATAFORMA.\n"
+"ELS RESULTATS PODER SER DE DIFERENTS SISTEMES!\n"
+"VOLS CONTINUAR?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "OBTENCIÓ D’INFORMACIÓ EXECUTANT-SE. VOLS PARAR-LO?"
@@ -1080,6 +1182,15 @@ msgstr "UTILITZAR MARQUESINA COM A INFORMACIÓ DEL JOC"
 msgid "DECORATION SET USED"
 msgstr "CONJUNT DE DECORACIONS USAT"
 
+msgid "none"
+msgstr "cap"
+
+msgid "systems"
+msgstr "sistemes"
+
+msgid "random"
+msgstr "aleatori"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "UTILITZAR IMATGES PERSONALITZADES"
@@ -1114,6 +1225,9 @@ msgstr "ACTIU"
 msgid "OFF"
 msgstr "INACTIU"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "HA D'APLICAR EL TEMA ABANS D'EDITAR LA SEVA CONFIGURACIÓ"
+
 msgid "GAMELIST STYLE"
 msgstr "ESTIL DE LA GAMELIST"
 
@@ -1132,6 +1246,12 @@ msgstr "VALOR PER DEFECTE"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "REINICIAR PERSONALITZACIONS"
 
+msgid "AFTER NAME"
+msgstr "NOM DESPRÉS"
+
+msgid "BEFORE NAME"
+msgstr "NOM ABANS"
+
 msgid "GAMELIST OPTIONS"
 msgstr "OPCIONS DE LA GAMELIST"
 
@@ -1141,12 +1261,6 @@ msgstr "MOSTRAR FAVORITS PRIMER"
 msgid "SHOW FOLDERS"
 msgstr "MOSTRAR CARPETES"
 
-msgid "always"
-msgstr "sempre"
-
-msgid "never"
-msgstr "mai"
-
 msgid "having multiple games"
 msgstr "que tingui múltiples jocs"
 
@@ -1155,12 +1269,6 @@ msgstr "MOSTRAR CARPETA SUPERIOR '..'"
 
 msgid "ICONS"
 msgstr "ICONES"
-
-msgid "AFTER NAME"
-msgstr "NOM DESPRÉS"
-
-msgid "BEFORE NAME"
-msgstr "NOM ABANS"
 
 msgid "SHOW TAGS ICONS"
 msgstr "MOSTRAR ETIQUETES D’ICONA"
@@ -1234,6 +1342,9 @@ msgstr "ESTIRAR VIDEOS"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "UTILITZAR REPRODUCTOR OMX A L’ESTALVI DE PANTALLA"
 
+msgid "start & end"
+msgstr "inici i fi"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "MOSTRAR INFORMACIÓ DEL JOC"
@@ -1241,6 +1352,14 @@ msgstr "MOSTRAR INFORMACIÓ DEL JOC"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "INHABILITA EL SO DELS VÍDEOS"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "MITJÀ"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "ESQUERRA"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "UTILITZAR VÍDEOS PERSONALITZATS"
@@ -1296,6 +1415,22 @@ msgstr "SEGURETAT"
 msgid "STORAGE"
 msgstr "EMMAGATZEMATGE"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} desconnectat"
+
+msgid "KEYBOARD"
+msgstr "TECLAT"
+
+msgid "CONNECTED"
+msgstr "CONNECTAT"
+
+msgid "NOT CONNECTED"
+msgstr "NO CONNECTAT"
+
+msgid "REFRESH"
+msgstr "ACTUALITZAR"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ESPERI SI US PLAU..."
@@ -1326,20 +1461,39 @@ msgstr "CONNECTAR"
 msgid "TIME ZONE"
 msgstr "ZONA HORÀRIA"
 
-msgid "IP ADDRESS"
-msgstr "ADREÇA IP"
+msgid "N/A"
+msgstr "N/D"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Temperatura"
 
 msgid "HOSTNAME"
 msgstr "NOM DE LA MÀQUINA"
+
+msgid "IP ADDRESS"
+msgstr "ADREÇA IP"
+
+msgid "VIDEO OUTPUT"
+msgstr "SORTIDA DE VÍDEO"
+
+msgid "DEFAULT"
+msgstr "PER DEFECTE"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "ENTRADA"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Completa"
 
 msgid "ENABLE WI-FI"
 msgstr "ACTIVAR WI-FI"
 
 msgid "WI-FI NETWORKS"
 msgstr "XARXES WI-FI"
-
-msgid "N/A"
-msgstr "N/D"
 
 msgid "WI-FI COUNTRY"
 msgstr "PAÍS DE LA WI-FI"
@@ -1356,6 +1510,13 @@ msgstr "CONTRASENYA DE ROOT"
 
 msgid "EJECT"
 msgstr "EXTREURE"
+
+msgid "SERVER"
+msgstr "SERVIDOR"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Carregant…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "COMPROVAR ACTUALITZACIONS"
@@ -1397,12 +1558,25 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} JOC"
 msgstr[1] "{} JOCS"
 
-msgid "random"
-msgstr "aleatori"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "ACCÈS RÀPID"
+
+msgid "Full"
+msgstr "Completa"
+
+msgid "Kiosk"
+msgstr "Exposició"
+
+msgid "Kid"
+msgstr "Per a nens"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"ADVERTÈNCIA: L'EMULADOR/NUCLI ACTUAL NO ADMET AQUEST FORMAT D'ARXIU DE JOC.\n"
+"VOL INTENTAR INICIAR-LO DE TOTES FORMES?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1567,9 +1741,6 @@ msgstr "PRESSIÓ ANALÒGIC DRET"
 
 msgid "CONFIGURING"
 msgstr "S'ESTÀ CONFIGURANT"
-
-msgid "KEYBOARD"
-msgstr "TECLAT"
 
 msgid "CEC"
 msgstr "CEC"

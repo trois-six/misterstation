@@ -16,11 +16,17 @@ msgstr "Đã thêm '{}' vào '{}'"
 msgid "Removed '{}' from '{}'"
 msgstr "Đã xóa '{}' từ '{}'"
 
-msgid "QUIT"
-msgstr "THOÁT"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "CÀI ĐẶT GIAO DIỆN THÀNH CÔNG"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "GỠ CÀI ĐẶT GIAO DIỆN THÀNH CÔNG"
 
 msgid "AN ERROR OCCURRED"
 msgstr "ĐÃ XẢY RA LỖI"
+
+msgid "QUIT"
+msgstr "THOÁT"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,20 @@ msgstr "CÓ"
 msgid "NO"
 msgstr "KHÔNG"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "KHÔNG CÓ TRÒ CHƠI PHÙ HỢP VỚI TIÊU CHÍ ĐÓ."
+
 msgid "PLEASE WAIT"
 msgstr "VUI LÒNG ĐỢI"
 
 msgid "CANCEL"
 msgstr "HUỶ"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "CLOSE"
+msgstr "ĐÓNG"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -197,9 +212,6 @@ msgstr "CÀI ĐẶT"
 
 msgid "CONTROLLER MAPPING"
 msgstr "BẢN ĐỒ PHÍM"
-
-msgid "OK"
-msgstr "OK"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "CÀI ĐẶT SÚNG SINDEN"
@@ -516,6 +528,18 @@ msgstr "ĐIỀU KHIỂN BẢO VỆ MÀN HÌNH"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "LOẠI BẢO VỆ MÀN HÌNH"
 
+msgid "dim"
+msgstr "mờ"
+
+msgid "black"
+msgstr "đen"
+
+msgid "random video"
+msgstr "video ngẫu nhiên"
+
+msgid "slideshow"
+msgstr "trình chiếu"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "DỪNG NHẠC TRÊN BẢO VỆ MÀN HÌNH"
 
@@ -529,6 +553,18 @@ msgstr "CÀI ĐẶT BẢO VỆ MÀN HÌNH TRÌNH CHIẾU"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "CÀI ĐẶT BẢO VỆ MÀN HÌNH TRÌNH CHIẾU"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "THU NHỎ"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "PHÓNG TO"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "DI CHUYỂN"
 
 msgid "MAIN MENU"
 msgstr "MENU CHÍNH"
@@ -588,6 +624,21 @@ msgstr "HỆ THỐNG LỰA CHỌN NHANH"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "CHUYỂN ĐỔI CAROUSEL"
 
+msgid "fade"
+msgstr "mờ dần"
+
+msgid "slide"
+msgstr "trượt"
+
+msgid "instant"
+msgstr "tức thì"
+
+msgid "fade & slide"
+msgstr "mờ dần & trượt"
+
+msgid "auto"
+msgstr "tự động"
+
 msgid "THEME SET"
 msgstr "THIẾT ĐẶT GIAO DIỆN"
 
@@ -623,6 +674,23 @@ msgstr "GIỚI HẠN VRAM"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "CHẾ ĐỘ TIẾT KIỆM PIN"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "VÔ HIỆU"
+
+msgid "default"
+msgstr "mặc định"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "NÂNG CAO"
+
+msgid "always"
+msgstr "luôn luôn"
+
+msgid "never"
+msgstr "không bao giờ"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -662,6 +730,9 @@ msgstr "CHẮC CHẮN TẮT NGUỒN?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "TẮT NGUỒN"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "CHỨC NĂNG NÀY BỊ VÔ HIỆU HÓA TRONG KHI TRÌNH LẤY DỮ LIỆU ĐANG CHẠY"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "NHẬP MÃ ĐỂ MỞ KHÓA"
@@ -805,6 +876,13 @@ msgstr "XEM HƯỚNG DẪN SỬ DỤNG"
 msgid "choose"
 msgstr "CHỌN"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"MỘT SỐ TỆP BẠN LIÊN KẾT NẰM BÊN NGOÀI ĐƯỜNG DẪN DANH SÁCH TRÒ CHƠI.\n"
+"BẠN CÓ MUỐN SỬ DỤNG BẢN SAO CỦA CÁC TỆP NÀY LIÊN QUAN ĐẾN DANH SÁCH TRÒ CHƠI KHÔNG?"
+
 msgid "SAVE CHANGES?"
 msgstr "LƯU THAY ĐỔI?"
 
@@ -822,6 +900,9 @@ msgstr "XOÁ"
 
 msgid "ALL"
 msgstr "TẤT CẢ"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "CHƯA KẾT NỐI MẠNG"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -913,6 +994,13 @@ msgstr "3 THÁNG TRƯỚC"
 msgid "LAST YEAR"
 msgstr "NĂM TRƯỚC"
 
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"CẢNH BÁO: MỘT SỐ HỆ THỐNG BẠN LỰA CHỌN CHƯA ĐƯỢC CÀI ĐẶT NỀN TẢNG.\n"
+"VẪN TIẾP TỤC?"
+
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "ĐANG LẤY DỮ LIỆU TRÒ CHƠI. BẠN CÓ MUỐN DỪNG LẠI KHÔNG?"
 
@@ -1003,6 +1091,15 @@ msgstr "SỬ DỤNG MARQUEE LÀM THÔNG TIN TRÒ CHƠI"
 msgid "DECORATION SET USED"
 msgstr "BỘ TRANG TRÍ ĐƯỢC SỬ DỤNG"
 
+msgid "none"
+msgstr "không có"
+
+msgid "systems"
+msgstr "hệ thống"
+
+msgid "random"
+msgstr "ngẫu nhiên"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "SỬ DỤNG HÌNH ẢNH TÙY CHỈNH"
@@ -1037,6 +1134,9 @@ msgstr "BẬT"
 msgid "OFF"
 msgstr "TẮT"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "BẠN PHẢI ÁP DỤNG GIAO DIỆN TRƯỚC KHI CHỈNH SỬA CẤU HÌNH CỦA NÓ"
+
 msgid "GAMELIST STYLE"
 msgstr "PHONG CÁCH DANH SÁCH TRÒ CHƠI"
 
@@ -1055,6 +1155,12 @@ msgstr "GIÁ TRỊ MẶC ĐỊNH"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "THIẾT LẬP LẠI TÙY CHỈNH"
 
+msgid "AFTER NAME"
+msgstr "SAU TÊN"
+
+msgid "BEFORE NAME"
+msgstr "TRƯỚC TÊN"
+
 msgid "GAMELIST OPTIONS"
 msgstr "TÙY CHỌN DANH SÁCH TRÒ CHƠI"
 
@@ -1064,23 +1170,11 @@ msgstr "HIỂN THỊ YÊU THÍCH LÊN ĐẦU"
 msgid "SHOW FOLDERS"
 msgstr "HIỂN THỊ THƯ MỤC"
 
-msgid "always"
-msgstr "luôn luôn"
-
-msgid "never"
-msgstr "không bao giờ"
-
 msgid "having multiple games"
 msgstr "có nhiều trò chơi"
 
 msgid "SHOW '..' PARENT FOLDER"
 msgstr "HIỆN '..' THƯ MỤC CHÍNH"
-
-msgid "AFTER NAME"
-msgstr "SAU TÊN"
-
-msgid "BEFORE NAME"
-msgstr "TRƯỚC TÊN"
 
 msgid "SHOW REGION FLAG"
 msgstr "HIỂN THỊ CỜ KHU VỰC"
@@ -1151,6 +1245,9 @@ msgstr "KÉO DÃN VIDEO"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "SỬ DỤNG OMX PLAYER CHO BẢO VỆ MÀN HÌNH"
 
+msgid "start & end"
+msgstr "bắt đầu & kết thúc"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "HIỂN THỊ THÔNG TIN TRÒ CHƠI"
@@ -1158,6 +1255,14 @@ msgstr "HIỂN THỊ THÔNG TIN TRÒ CHƠI"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "TẮT ÂM THANH VIDEO"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "VỪA"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "TRÁI"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "SỬ DỤNG VIDEO TÙY CHỈNH"
@@ -1210,6 +1315,22 @@ msgstr "BẢO MẬT"
 msgid "STORAGE"
 msgstr "LƯU TRỮ"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} đã ngắt kết nối"
+
+msgid "KEYBOARD"
+msgstr "BÀN PHÍM"
+
+msgid "CONNECTED"
+msgstr "ĐÃ KẾT NỐI"
+
+msgid "NOT CONNECTED"
+msgstr "KHÔNG KẾT NỐI"
+
+msgid "REFRESH"
+msgstr "LÀM MỚI"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "VUI LÒNG ĐỢI..."
@@ -1240,11 +1361,30 @@ msgstr "KẾT NỐI"
 msgid "TIME ZONE"
 msgstr "MÚI GIỜ"
 
-msgid "IP ADDRESS"
-msgstr "ĐỊA CHỈ IP"
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Nhiệt độ"
 
 msgid "HOSTNAME"
 msgstr "TÊN MÁY CHỦ"
+
+msgid "IP ADDRESS"
+msgstr "ĐỊA CHỈ IP"
+
+msgid "VIDEO OUTPUT"
+msgstr "ĐẦU RA VIDEO"
+
+msgid "DEFAULT"
+msgstr "MẶC ĐỊNH"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "NHẬP"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Đầy đủ"
 
 msgid "ENABLE WI-FI"
 msgstr "BẬT WI-FI"
@@ -1258,6 +1398,13 @@ msgstr "KHÔNG TÌM THẤY MẠNG WI-FI"
 
 msgid "ROOT PASSWORD"
 msgstr "MẬT KHẨU ROOT"
+
+msgid "SERVER"
+msgstr "MÁY CHỦ"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Đang nạp dữ liệu…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "KIỂM TRA CẬP NHẬT"
@@ -1298,12 +1445,25 @@ msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} TRÒ CHƠI"
 
-msgid "random"
-msgstr "ngẫu nhiên"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "TRUY CẬP NHANH"
+
+msgid "Full"
+msgstr "Đầy đủ"
+
+msgid "Kiosk"
+msgstr "Kiosk"
+
+msgid "Kid"
+msgstr "Trẻ em"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"CẢNH BÁO: TRÌNH GIẢ LẬP/LÕI HIỆN TẠI KHÔNG HỖ TRỢ ĐỊNH DẠNG TỆP CỦA TRÒ CHƠI NÀY.\n"
+"BẠN CÓ MUỐN KHỞI ĐỘNG NÓ KHÔNG?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1434,9 +1594,6 @@ msgstr "CHỌN"
 
 msgid "CONFIGURING"
 msgstr "CẤU HÌNH"
-
-msgid "KEYBOARD"
-msgstr "BÀN PHÍM"
 
 msgid "CEC"
 msgstr "CEC"

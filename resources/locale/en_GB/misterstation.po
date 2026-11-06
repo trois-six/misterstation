@@ -16,11 +16,17 @@ msgstr "Added '{}' to '{}'"
 msgid "Removed '{}' from '{}'"
 msgstr "Removed '{}' from '{}'"
 
-msgid "QUIT"
-msgstr "QUIT"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "THEME INSTALLED SUCCESSFULLY"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "THEME UNINSTALLED SUCCESSFULLY"
 
 msgid "AN ERROR OCCURRED"
 msgstr "AN ERROR OCCURRED"
+
+msgid "QUIT"
+msgstr "QUIT"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,24 @@ msgstr "YES"
 msgid "NO"
 msgstr "NO"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "NO GAMES FIT THAT CRITERIA."
+
 msgid "PLEASE WAIT"
 msgstr "PLEASE WAIT"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "WRITE AN NFC TAG FOR THIS GAME"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
 
 msgid "WRITE"
 msgstr "WRITE"
@@ -52,6 +71,15 @@ msgstr "CANCEL"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "PLACE A TAG ON THE WRITER…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "THE TAG WAS WRITTEN SUCCESSFULLY"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "CLOSE"
+msgstr "CLOSE"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -203,9 +231,6 @@ msgstr "SETTINGS"
 
 msgid "CONTROLLER MAPPING"
 msgstr "CONTROLLER MAPPING"
-
-msgid "OK"
-msgstr "OK"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN GUN SETTINGS"
@@ -516,6 +541,18 @@ msgstr "SCREENSAVER CONTROLS"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "SCREENSAVER TYPE"
 
+msgid "dim"
+msgstr "dim"
+
+msgid "black"
+msgstr "black"
+
+msgid "random video"
+msgstr "random video"
+
+msgid "slideshow"
+msgstr "slideshow"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "STOP MUSIC ON SCREENSAVE"
 
@@ -529,6 +566,18 @@ msgstr "SLIDESHOW SCREENSAVER SETTINGS"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "SLIDESHOW SCREENSAVER SETTINGS"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "ZOOM OUT"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "ZOOM IN"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "MOVE"
 
 msgid "MAIN MENU"
 msgstr "MAIN MENU"
@@ -588,6 +637,21 @@ msgstr "QUICK SYSTEM SELECT"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "CAROUSEL TRANSITIONS"
 
+msgid "fade"
+msgstr "fade"
+
+msgid "slide"
+msgstr "slide"
+
+msgid "instant"
+msgstr "instant"
+
+msgid "fade & slide"
+msgstr "fade & slide"
+
+msgid "auto"
+msgstr "auto"
+
 msgid "THEME SET"
 msgstr "THEME SET"
 
@@ -623,6 +687,23 @@ msgstr "VRAM LIMIT"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "POWER SAVING MODE"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "DISABLED"
+
+msgid "default"
+msgstr "default"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "ENHANCED"
+
+msgid "always"
+msgstr "always"
+
+msgid "never"
+msgstr "never"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -662,6 +743,9 @@ msgstr "REALLY SHUTDOWN?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "SHUTDOWN SYSTEM"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ENTER THE CODE NOW TO UNLOCK"
@@ -799,6 +883,13 @@ msgstr "VIEW USER MANUAL"
 msgid "choose"
 msgstr "CHOOSE"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+
 msgid "SAVE CHANGES?"
 msgstr "SAVE CHANGES?"
 
@@ -816,6 +907,9 @@ msgstr "DELETE"
 
 msgid "ALL"
 msgstr "ALL"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "YOU ARE NOT CONNECTED TO A NETWORK"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -907,6 +1001,13 @@ msgstr "LAST 3 MONTHS"
 msgid "LAST YEAR"
 msgstr "LAST YEAR"
 
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 
@@ -997,6 +1098,15 @@ msgstr "USE MARQUEE AS GAME INFO"
 msgid "DECORATION SET USED"
 msgstr "DECORATION SET USED"
 
+msgid "none"
+msgstr "none"
+
+msgid "systems"
+msgstr "systems"
+
+msgid "random"
+msgstr "random"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "USE CUSTOM IMAGES"
@@ -1031,6 +1141,9 @@ msgstr "ON"
 msgid "OFF"
 msgstr "OFF"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+
 msgid "GAMELIST STYLE"
 msgstr "GAMELIST STYLE"
 
@@ -1049,6 +1162,12 @@ msgstr "DEFAULT VALUE"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "RESET CUSTOMISATIONS"
 
+msgid "AFTER NAME"
+msgstr "AFTER NAME"
+
+msgid "BEFORE NAME"
+msgstr "BEFORE NAME"
+
 msgid "GAMELIST OPTIONS"
 msgstr "GAMELIST OPTIONS"
 
@@ -1058,23 +1177,11 @@ msgstr "SHOW FAVOURITES ON TOP"
 msgid "SHOW FOLDERS"
 msgstr "SHOW FOLDERS"
 
-msgid "always"
-msgstr "always"
-
-msgid "never"
-msgstr "never"
-
 msgid "having multiple games"
 msgstr "having multiple games"
 
 msgid "SHOW '..' PARENT FOLDER"
 msgstr "SHOW '..' PARENT FOLDER"
-
-msgid "AFTER NAME"
-msgstr "AFTER NAME"
-
-msgid "BEFORE NAME"
-msgstr "BEFORE NAME"
 
 msgid "SHOW REGION FLAG"
 msgstr "SHOW REGION FLAG"
@@ -1139,6 +1246,9 @@ msgstr "STRETCH VIDEOS"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "USE OMX PLAYER FOR SCREENSAVER"
 
+msgid "start & end"
+msgstr "start & end"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "SHOW GAME INFO"
@@ -1146,6 +1256,14 @@ msgstr "SHOW GAME INFO"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "MUTE VIDEO AUDIO"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "MEDIUM"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "LEFT"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "USE CUSTOM VIDEOS"
@@ -1198,6 +1316,22 @@ msgstr "SECURITY"
 msgid "STORAGE"
 msgstr "STORAGE"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} disconnected"
+
+msgid "KEYBOARD"
+msgstr "KEYBOARD"
+
+msgid "CONNECTED"
+msgstr "CONNECTED"
+
+msgid "NOT CONNECTED"
+msgstr "NOT CONNECTED"
+
+msgid "REFRESH"
+msgstr "REFRESH"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "PLEASE WAIT..."
@@ -1219,11 +1353,30 @@ msgstr "Battery"
 msgid "TIME ZONE"
 msgstr "TIME ZONE"
 
-msgid "IP ADDRESS"
-msgstr "IP ADDRESS"
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Temperature"
 
 msgid "HOSTNAME"
 msgstr "HOSTNAME"
+
+msgid "IP ADDRESS"
+msgstr "IP ADDRESS"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEO OUTPUT"
+
+msgid "DEFAULT"
+msgstr "DEFAULT"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "INPUT"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Full"
 
 msgid "ENABLE WI-FI"
 msgstr "ENABLE WI-FI"
@@ -1237,6 +1390,13 @@ msgstr "NO WI-FI NETWORKS FOUND"
 
 msgid "ROOT PASSWORD"
 msgstr "ROOT PASSWORD"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Loading…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "CHECK FOR UPDATES"
@@ -1278,12 +1438,25 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} GAME"
 msgstr[1] "{} GAMES"
 
-msgid "random"
-msgstr "random"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "QUICK ACCESS"
+
+msgid "Full"
+msgstr "Full"
+
+msgid "Kiosk"
+msgstr "Kiosk"
+
+msgid "Kid"
+msgstr "Kid"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1416,9 +1589,6 @@ msgstr "SELECT"
 
 msgid "CONFIGURING"
 msgstr "CONFIGURING"
-
-msgid "KEYBOARD"
-msgstr "KEYBOARD"
 
 msgid "CEC"
 msgstr "CEC"

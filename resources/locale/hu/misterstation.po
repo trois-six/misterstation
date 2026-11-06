@@ -16,11 +16,17 @@ msgstr "'{}' hozzáadva '{}' -hez"
 msgid "Removed '{}' from '{}'"
 msgstr "'{}' eltávolítva '{}' -ból"
 
-msgid "QUIT"
-msgstr "KILÉPÉS"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "A TÉMA SIKERESEN TELEPÍTVE"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "TÉMA SIKERESEN ELTÁVOLÍTVA"
 
 msgid "AN ERROR OCCURRED"
 msgstr "HIBA TÖRTÉNT"
+
+msgid "QUIT"
+msgstr "KILÉPÉS"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,24 @@ msgstr "IGEN"
 msgid "NO"
 msgstr "NEM"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "NINCS A FELTÉTELEKNEK MEGFELELŐ JÁTÉK."
+
 msgid "PLEASE WAIT"
 msgstr "KÉRLEK VÁRJ"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ÍRJ EGY NFC TAGET ENNEK A JÁTÉKNAK"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"AZ INDÍTÁSI PARANCS MEGÍRÁSÁHOZ AZ\n"
+"'{}'\n"
+"AZ INDÍTÁSHOZ NYOMJA MEG AZ ÍRÁS GOMBOT, MAJD HELYEZZEN EGY NFC TAGet AZ ÍRÓRA"
 
 msgid "WRITE"
 msgstr "ÍRÁS"
@@ -52,6 +71,15 @@ msgstr "MÉGSE"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "HELYEZZE A TAGET AZ ÍRÓRA…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "A TAG ÍRÁSA SIKERESEN BEFEJEZŐDÖTT"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "CLOSE"
+msgstr "BEZÁR"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -213,9 +241,6 @@ msgstr "BEÁLLÍTÁSOK"
 
 msgid "CONTROLLER MAPPING"
 msgstr "VEZÉRLŐ BEÁLLÍTÁSA"
-
-msgid "OK"
-msgstr "OK"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN PUSKA BEÁLLÍTÁSOK"
@@ -532,6 +557,18 @@ msgstr "KÉPERNYŐVÉDŐ VEZÉRLŐK"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "KÉPERNYŐKÍMÉLŐ MÓDJA"
 
+msgid "dim"
+msgstr "sötétítés"
+
+msgid "black"
+msgstr "fekete"
+
+msgid "random video"
+msgstr "véletlenszerű videó"
+
+msgid "slideshow"
+msgstr "diavetítés"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "KÉPERNYŐVÉDŐ FUTTATÁSAKOR ZENE KIKAPCSOLÁSA"
 
@@ -545,6 +582,18 @@ msgstr "DIAVETÍTÉSES KÉPERNYŐKÍMÉLŐ BEÁLLÍTÁSOK"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "DIAVETÍTÉSES KÉPERNYŐKÍMÉLŐ BEÁLLÍTÁSOK"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "KICSINYÍTÉS"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "NAGYÍTÁS"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "MOZGAT"
 
 msgid "MAIN MENU"
 msgstr "FŐMENÜ"
@@ -604,6 +653,21 @@ msgstr "GYORS RENDSZERVÁLTÁS"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "CAROUSEL VÁLTÁSOK"
 
+msgid "fade"
+msgstr "eltűnik"
+
+msgid "slide"
+msgstr "csúsztat"
+
+msgid "instant"
+msgstr "állandó"
+
+msgid "fade & slide"
+msgstr "eltűnik és csúsztat"
+
+msgid "auto"
+msgstr "auto"
+
 msgid "THEME SET"
 msgstr "TÉMAVÁLASZTÁS"
 
@@ -639,6 +703,23 @@ msgstr "VRAM LIMIT"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "ENERGIATAKARÉKOS MÓD"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "LETILTVA"
+
+msgid "default"
+msgstr "alap"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "ENHANCED"
+
+msgid "always"
+msgstr "mindig"
+
+msgid "never"
+msgstr "soha"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -678,6 +759,9 @@ msgstr "BIZTOS, HOGY LEÁLLÍTOD?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "LEÁLLÍTÁS"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "EZ A FUNKCIÓ LE VAN TILTVA, AMÍG A LEKÉRÉS FUT"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ÍRJA BE MOST A KÓDOT A FELOLDÁSHOZ"
@@ -824,6 +908,13 @@ msgstr "FELHASZNÁLÓI KÉZIKÖNYV MEGTEKINTÉSE"
 msgid "choose"
 msgstr "VÁLASZT"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"NÉHÁNY FÁJL A JÁTÉLKLISTA ELÉRHETŐSÉGI ÚTJÁN KÍVÜL TALÁLHATÓ MAG.\n"
+"AKARSZ EZEKBŐL MÁSOLATOT HASZNÁLNI, AMI RELATÍV A JÁTÉKLISTÁHOZ KÉPEST?"
+
 msgid "SAVE CHANGES?"
 msgstr "MENTI A VÁLTOZÁSOKAT?"
 
@@ -844,6 +935,9 @@ msgstr "TÖRLÉS"
 
 msgid "ALL"
 msgstr "ÖSSZES"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "NEM VAGY CSATLAKOZVA HÁLÓZATHOZ"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -934,6 +1028,13 @@ msgstr "ELMÚLT 3 HÓNAP"
 
 msgid "LAST YEAR"
 msgstr "ELMÚLT ÉV"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"FIGYELMEZTETÉS: EGYES KIVÁLASZTOTT RENDSZEREK NEM RENDELKEZNEK PLATFORM BEÁLLÍTÁSSAL. AZ EREDMÉNYEK KÜLÖNBÖZŐ RENDSZEREKRE VONATKOZHATNAK!\n"
+"MÉGIS FOLYTATJA?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "LEKÉRÉS FUT. MEG AKAROD ÁLLÍTANI?"
@@ -1055,6 +1156,15 @@ msgstr "MARQUEE HASZNÁLATA JÁTÉK INFORMÁCIÓKÉNT"
 msgid "DECORATION SET USED"
 msgstr "VIDEÓ IDŐTARTAMA (MP)"
 
+msgid "none"
+msgstr "egy sem"
+
+msgid "systems"
+msgstr "rendszer"
+
+msgid "random"
+msgstr "véletlenszerű"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "EGYEDI KÉP HASZNÁLATA"
@@ -1089,6 +1199,9 @@ msgstr "BE"
 msgid "OFF"
 msgstr "KI"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "A KONFIGURÁCIÓ SZERKESZTÉSE ELŐTT ALKALMAZNIA KELL A TÉMÁT"
+
 msgid "GAMELIST STYLE"
 msgstr "JÁTÉKLISTA STÍLUSA"
 
@@ -1107,6 +1220,12 @@ msgstr "ALAP ÉRTÉK"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "TESTRESZABÁSOK VISSZAÁLLÍTÁSA"
 
+msgid "AFTER NAME"
+msgstr "NÉV UTÁN"
+
+msgid "BEFORE NAME"
+msgstr "NÉV ELŐTT"
+
 msgid "GAMELIST OPTIONS"
 msgstr "JÁTÉKLISTA BEÁLLÍTÁSOK"
 
@@ -1116,12 +1235,6 @@ msgstr "KEDVENCEK MUTATÁSA A TETEJÉN"
 msgid "SHOW FOLDERS"
 msgstr "KÖNYVTÁRAK MEGJELENÍTÉSE"
 
-msgid "always"
-msgstr "mindig"
-
-msgid "never"
-msgstr "soha"
-
 msgid "having multiple games"
 msgstr "több játék található"
 
@@ -1130,12 +1243,6 @@ msgstr "'..' SZÜLŐ KÖNYVTÁR MEGJELENÍTÉSE"
 
 msgid "ICONS"
 msgstr "IKONOK"
-
-msgid "AFTER NAME"
-msgstr "NÉV UTÁN"
-
-msgid "BEFORE NAME"
-msgstr "NÉV ELŐTT"
 
 msgid "SHOW TAGS ICONS"
 msgstr "MUTASSA CÍMKÉK IKONJAIT"
@@ -1209,6 +1316,9 @@ msgstr "VIDEÓK NYUJTÁSA"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "OMX LEJÁTSZÓ HASZNÁLATA KÉPERNYŐVÉDŐNEK"
 
+msgid "start & end"
+msgstr "kezdés és befejezés"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "JÁTÉK INFORMÁCIÓK MEGJELENÍTÉSE"
@@ -1216,6 +1326,14 @@ msgstr "JÁTÉK INFORMÁCIÓK MEGJELENÍTÉSE"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "VIDEÓ HANG NÉMÍTÁSA"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "KÖZEPES"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "BAL"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "EGYEDI VIDEÓK HASZNÁLATA"
@@ -1268,6 +1386,22 @@ msgstr "BIZTONSÁG"
 msgid "STORAGE"
 msgstr "TÁROLÓ"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} lecsatlakozva"
+
+msgid "KEYBOARD"
+msgstr "BILLENTYŰZET"
+
+msgid "CONNECTED"
+msgstr "CSATLAKOZVA"
+
+msgid "NOT CONNECTED"
+msgstr "NINCS CSATLAKOZVA"
+
+msgid "REFRESH"
+msgstr "FRISSÍTÉS"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "KÉRLEK VÁRJ..."
@@ -1298,17 +1432,36 @@ msgstr "KAPCSOLAT"
 msgid "TIME ZONE"
 msgstr "IDŐZÓNA"
 
-msgid "IP ADDRESS"
-msgstr "IP CÍM"
+msgid "N/A"
+msgstr "Ismeretlen"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Hőfok"
 
 msgid "HOSTNAME"
 msgstr "HOSZTNÉV"
 
+msgid "IP ADDRESS"
+msgstr "IP CÍM"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEÓ KIMENET"
+
+msgid "DEFAULT"
+msgstr "ALAPÉRTELMEZETT"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "BEMENET"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Teljes"
+
 msgid "ENABLE WI-FI"
 msgstr "WI-FI ENGEDÉLYEZÉSE"
-
-msgid "N/A"
-msgstr "Ismeretlen"
 
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI ORSZÁG"
@@ -1325,6 +1478,13 @@ msgstr "ROOT JELSZÓ"
 
 msgid "EJECT"
 msgstr "KIADÁS"
+
+msgid "SERVER"
+msgstr "SZERVER"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Betöltés…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "FRISSÍTÉSEK KERESÉSE"
@@ -1366,12 +1526,25 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} JÁTÉK"
 msgstr[1] "{} JÁTÉK"
 
-msgid "random"
-msgstr "véletlenszerű"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "GYORS ELÉRÉS"
+
+msgid "Full"
+msgstr "Teljes"
+
+msgid "Kiosk"
+msgstr "Kiosk"
+
+msgid "Kid"
+msgstr "Gyerek"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"FIGYELEM: A JELENLEG BEÁLLÍTOTT EMULÁTOR / MAG NEM TÁMOGATJA A JÁTÉK FÁJLFORMÁTUMÁT.\n"
+"MINDENKÉPPEN EL AKARJA INDÍTANI?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1536,9 +1709,6 @@ msgstr "JOBB BOT NYOMÁSA"
 
 msgid "CONFIGURING"
 msgstr "BEÁLLÍTÁS"
-
-msgid "KEYBOARD"
-msgstr "BILLENTYŰZET"
 
 msgid "CEC"
 msgstr "CEC"

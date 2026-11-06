@@ -16,11 +16,17 @@ msgstr "'{}' tot '{}' Toegevoegd"
 msgid "Removed '{}' from '{}'"
 msgstr "'{}' van '{}' Verwijderd"
 
-msgid "QUIT"
-msgstr "STOPPEN"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "THEMA SUCCESVOL GEÏNSTALLEERD"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "THEMA SUCCESVOL VERWIJDERD"
 
 msgid "AN ERROR OCCURRED"
 msgstr "ER IS EEN FOUT OPGETREDEN"
+
+msgid "QUIT"
+msgstr "STOPPEN"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,23 @@ msgstr "JA"
 msgid "NO"
 msgstr "NEE"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "GEEN SPELLEN DIE AAN DIE CRITERIA VOLDOEN."
+
 msgid "PLEASE WAIT"
 msgstr "WACHT ALSTUBLIEFT"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SCHRIJF EEN NFC-TAG VOOR DIT SPEL"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"OM HET STARTCOMMANDO VOOR\n"
+"'{}' TE SCHRIJVEN, DRUKT U OP DE SCHRIJFKNOP EN PLAATST U VERVOLGENS EEN NFC-TAG OP DE SCHRIJVER."
 
 msgid "WRITE"
 msgstr "SCHRIJF"
@@ -52,6 +70,15 @@ msgstr "ANNULEREN"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "PLAATS EEN TAG OP DE SCHRIJVER…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "DE TAG IS SUCCESVOL GESCHREVEN"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "CLOSE"
+msgstr "SLUITEN"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -212,9 +239,6 @@ msgstr "INSTELLINGEN"
 
 msgid "CONTROLLER MAPPING"
 msgstr "CONTROLLER MAPPING"
-
-msgid "OK"
-msgstr "OK"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "INSTELLINGEN VAN SINDEN GUN"
@@ -539,6 +563,18 @@ msgstr "SCHERMBEVEILIGING BEDIENING"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "SCHERMBEVEILIGING TYPE"
 
+msgid "dim"
+msgstr "dim"
+
+msgid "black"
+msgstr "zwart"
+
+msgid "random video"
+msgstr "willekeurige video"
+
+msgid "slideshow"
+msgstr "diavoorstelling"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "STOP MUZIEK TIJDENS SCHERMBEVEILIGING"
 
@@ -552,6 +588,18 @@ msgstr "INSTELLINGEN VAN DIAVOORSTELLING SCHERMBEVEILIGING"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "INSTELLINGEN VAN DIAVOORSTELLING SCHERMBEVEILIGING"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "ZOOM UIT"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "ZOOM IN"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "VERPLAATS"
 
 msgid "MAIN MENU"
 msgstr "HOOFDMENU"
@@ -611,6 +659,21 @@ msgstr "SNELLE SYSTEEMSELECTIE"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "CARROUSEL OVERGANGEN"
 
+msgid "fade"
+msgstr "vervagen"
+
+msgid "slide"
+msgstr "schuiven"
+
+msgid "instant"
+msgstr "direct"
+
+msgid "fade & slide"
+msgstr "vervagen en schuiven"
+
+msgid "auto"
+msgstr "auto"
+
 msgid "THEME SET"
 msgstr "THEMA SET"
 
@@ -646,6 +709,23 @@ msgstr "VRAM LIMIET"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "ENERGIEBESPARINGSMODUS"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "UITGESCHAKELD"
+
+msgid "default"
+msgstr "standaard"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "VERBETERD"
+
+msgid "always"
+msgstr "altijd"
+
+msgid "never"
+msgstr "nooit"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -685,6 +765,9 @@ msgstr "WILT U ECHT AFSLUITEN?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "SYSTEEM AFSLUITEN"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "DEZE FUNCTIE IS UITGESCHAKELD ALS DE SCRAPER BEZIG IS"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "VOER NU DE CODE IN OM TE ONTGRENDELEN"
@@ -837,6 +920,13 @@ msgstr "BEKIJK GEBRUIKERSHANDLEIDING"
 msgid "choose"
 msgstr "KIES"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"SOMMIGE GELINKTE BESTANDEN BEVINDEN ZICH BUITEN HET PAD VAN DE SPELLIJST.\n"
+"WILT U EEN KOPIE GEBRUIKEN VAN DEZE BESTANDEN REALITIEF AAN DE SPEELLIJST?"
+
 msgid "SAVE CHANGES?"
 msgstr "VERANDERINGEN OPSLAAN?"
 
@@ -857,6 +947,9 @@ msgstr "VERWIJDEREN"
 
 msgid "ALL"
 msgstr "ALLES"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "U BENT NIET VERBONDEN MET EEN NETWERK"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -947,6 +1040,13 @@ msgstr "LAATSTE 3 MAANDEN"
 
 msgid "LAST YEAR"
 msgstr "VORIG JAAR"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"WAARSCHUWING: SOMMIGE GESELECTEERDE SYSTEMEN ZIJN NIET GEKOPPELD AAN EEN PLATFORM. RESULTATEN ZIJN MOGELIJK VOOR ANDERE SYSTEMEN!\n"
+"TOCH DOORGAAN?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "BEZIG MET SCRAPEN. WILT U DIT STOPPEN?"
@@ -1068,6 +1168,15 @@ msgstr "GEBRUIK MARQUEE ALS SPELINFO"
 msgid "DECORATION SET USED"
 msgstr "GEBRUIKTE DECORATIESET"
 
+msgid "none"
+msgstr "geen"
+
+msgid "systems"
+msgstr "systemen"
+
+msgid "random"
+msgstr "willekeurig"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "GEBRUIK AANGEPASTE AFBEELDINGEN"
@@ -1102,6 +1211,9 @@ msgstr "AAN"
 msgid "OFF"
 msgstr "UIT"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "U MOET HET THEMA TOEPASSEN VOORDAT DE CONFIGURATIE KAN WORDEN BEWERKT"
+
 msgid "GAMELIST STYLE"
 msgstr "SPELLIJST STIJL"
 
@@ -1120,6 +1232,12 @@ msgstr "STANDAARDWAARDE"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "RESET AANPASSINGEN"
 
+msgid "AFTER NAME"
+msgstr "ACHTER NAAM"
+
+msgid "BEFORE NAME"
+msgstr "VOOR NAAM"
+
 msgid "GAMELIST OPTIONS"
 msgstr "SPELLIJST OPTIES"
 
@@ -1129,12 +1247,6 @@ msgstr "TOON FAVORIETEN BOVENIN"
 msgid "SHOW FOLDERS"
 msgstr "TOON MAPPEN"
 
-msgid "always"
-msgstr "altijd"
-
-msgid "never"
-msgstr "nooit"
-
 msgid "having multiple games"
 msgstr "heeft meerdere spellen"
 
@@ -1143,12 +1255,6 @@ msgstr "TOON '..' BOVENLIGGENDE MAP"
 
 msgid "ICONS"
 msgstr "ICONEN"
-
-msgid "AFTER NAME"
-msgstr "ACHTER NAAM"
-
-msgid "BEFORE NAME"
-msgstr "VOOR NAAM"
 
 msgid "SHOW TAGS ICONS"
 msgstr "TOON TAG PICTOGRAMMEN"
@@ -1222,6 +1328,9 @@ msgstr "REK VIDEOS UIT"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "GEBRUIK OMX SPELER VOOR SCHERMBEVEILIGING"
 
+msgid "start & end"
+msgstr "start & eind"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "TOON SPELINFO"
@@ -1229,6 +1338,14 @@ msgstr "TOON SPELINFO"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "DEMP VIDEOGELUID"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "MEDIUM"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "LINKS"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "GEBRUIK AANGEPASTE VIDEOS"
@@ -1284,6 +1401,22 @@ msgstr "BEVEILIGING"
 msgid "STORAGE"
 msgstr "OPSLAG"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} verbroken"
+
+msgid "KEYBOARD"
+msgstr "TOETSENBORD"
+
+msgid "CONNECTED"
+msgstr "VERBONDEN"
+
+msgid "NOT CONNECTED"
+msgstr "NIET VERBONDEN"
+
+msgid "REFRESH"
+msgstr "VERVERS"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "WACHT ALSTUBLIEFT..."
@@ -1314,17 +1447,36 @@ msgstr "VERBIND"
 msgid "TIME ZONE"
 msgstr "TIJD ZONE"
 
-msgid "IP ADDRESS"
-msgstr "IP ADRES"
+msgid "N/A"
+msgstr "N/A"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Temperatuur"
 
 msgid "HOSTNAME"
 msgstr "HOSTNAAM"
 
+msgid "IP ADDRESS"
+msgstr "IP ADRES"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEO UITVOER"
+
+msgid "DEFAULT"
+msgstr "STANDAARD"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "INVOER"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Volledig"
+
 msgid "ENABLE WI-FI"
 msgstr "WI-FI INSCHAKELEN"
-
-msgid "N/A"
-msgstr "N/A"
 
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI LAND"
@@ -1341,6 +1493,13 @@ msgstr "ROOT WACHTWOORD"
 
 msgid "EJECT"
 msgstr "UITWERPEN"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Laden…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "CONTROLEER OP UPDATES"
@@ -1382,12 +1541,25 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} SPEL"
 msgstr[1] "{} SPELLEN"
 
-msgid "random"
-msgstr "willekeurig"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "SNELLE TOEGANG"
+
+msgid "Full"
+msgstr "Volledig"
+
+msgid "Kiosk"
+msgstr "Kiosk"
+
+msgid "Kid"
+msgstr "Kind"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"WAARSCHUWING: DE HUIDIGE EMULATOR/CORE ONDERSTEUNT HET BESTANDSFORMAAT VAN DIT SPEL NIET.\n"
+"WILT U HET TOCH OPSTARTEN?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1552,9 +1724,6 @@ msgstr "RECHTER STICK DRUKKEN"
 
 msgid "CONFIGURING"
 msgstr "BEZIG MET CONFIGUREREN"
-
-msgid "KEYBOARD"
-msgstr "TOETSENBORD"
 
 msgid "CEC"
 msgstr "CEC"

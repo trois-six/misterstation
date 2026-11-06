@@ -16,11 +16,17 @@ msgstr "تم إضافة '{}' إلى '{}' ."
 msgid "Removed '{}' from '{}'"
 msgstr "تم إزالة '{}' من '{}' ."
 
-msgid "QUIT"
-msgstr "خروج"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "تم تثبيت السمة بنجاح"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "تم حذف السمة بنجاح"
 
 msgid "AN ERROR OCCURRED"
 msgstr "حصل خلل ما"
+
+msgid "QUIT"
+msgstr "خروج"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,24 @@ msgstr "نعم"
 msgid "NO"
 msgstr "لا"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "لا توجد ألعاب تناسب هذه المعايير."
+
 msgid "PLEASE WAIT"
 msgstr "المرجو الإنتظار"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "كتابة وسم NFC لهذه اللعبة"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"لكتابة أمر التشغيل لـ\n"
+"'{}'\n"
+"اضغط على زر الكتابة ثم ضع علامة NFC على القارئ"
 
 msgid "WRITE"
 msgstr "كتابة"
@@ -52,6 +71,15 @@ msgstr "إلغاء"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "ضع علامةً على الكاتب..."
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "تمت كتابة العلامة بنجاح"
+
+msgid "OK"
+msgstr "موافق"
+
+msgid "CLOSE"
+msgstr "إغلاق"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -212,9 +240,6 @@ msgstr "إعدادات"
 
 msgid "CONTROLLER MAPPING"
 msgstr "ضبط أزرار وحدة التحكم"
-
-msgid "OK"
-msgstr "موافق"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "إعدادات مسدس سِينْدِن"
@@ -540,6 +565,18 @@ msgstr "التحكم بشاشة التوقف"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "سلوك شاشة التوقف"
 
+msgid "dim"
+msgstr "تعتيم"
+
+msgid "black"
+msgstr "أسود"
+
+msgid "random video"
+msgstr "فيديو عشوائي"
+
+msgid "slideshow"
+msgstr "عرض الشرائح"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "إيقاف الموسيقى في أثناء تشغيل شاشة التوقف"
 
@@ -553,6 +590,18 @@ msgstr "إعدادات شاشة توقف عرض الشرائح"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "إعدادات شاشة توقف عرض الشرائح"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "تصغير"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "تكبير"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "تحريك"
 
 msgid "MAIN MENU"
 msgstr "القائمة الرئيسية"
@@ -612,6 +661,21 @@ msgstr "تحديد نظام سريع"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "تنقل دائري"
 
+msgid "fade"
+msgstr "تلاشي"
+
+msgid "slide"
+msgstr "انزلاق"
+
+msgid "instant"
+msgstr "فوري"
+
+msgid "fade & slide"
+msgstr "تلاشي وانزلاق"
+
+msgid "auto"
+msgstr "تلقائي"
+
 msgid "THEME SET"
 msgstr "السِمَة"
 
@@ -647,6 +711,23 @@ msgstr "حد ذاكرة الفيديو"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "وضع توفير الطاقة"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "معطل"
+
+msgid "default"
+msgstr "افتراضي"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "تحسين"
+
+msgid "always"
+msgstr "دائماً"
+
+msgid "never"
+msgstr "أبداً"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -686,6 +767,9 @@ msgstr "هل فعلا تريد إيقاف التشغيل؟"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "إيقاف تشغيل النظام"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "الوظيفة معطلة حينما يكون الجالِب شغّالا"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "أدخل الكود الآن للفتح"
@@ -846,6 +930,13 @@ msgstr "قراءة دليل المستخدم"
 msgid "choose"
 msgstr "حدد"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"بعض الملفات التي ربطتها صارت خارج مسار قائمة الألعاب.\n"
+"أترغب في استعمال نسخة من هذه الملفات مرتبطة بقائمة الألعاب ؟"
+
 msgid "SAVE CHANGES?"
 msgstr "حفظ التغييرات؟"
 
@@ -866,6 +957,9 @@ msgstr "حذف"
 
 msgid "ALL"
 msgstr "الكل"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "لست متصلا بأي شبكة"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -956,6 +1050,13 @@ msgstr "آخر 3 أشهر"
 
 msgid "LAST YEAR"
 msgstr "آخر سنة"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"انتباه: بعض من الأنظمة التي اخترتها لا تحتوي على منصة محددة. النتائج قد تكون !مختلفة من نظام لآخر\n"
+"أترغب في المواصلة؟"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "الجلب يشتغل حاليا. أترغب في إيقافه؟"
@@ -1077,6 +1178,15 @@ msgstr "استخدم الشاشة الاسمية  كمعلومات للعبة"
 msgid "DECORATION SET USED"
 msgstr "مجموعة التزيين المستعملة"
 
+msgid "none"
+msgstr "لا شيء"
+
+msgid "systems"
+msgstr "النظام"
+
+msgid "random"
+msgstr "عشوائي"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "استخدام صور مخصصة"
@@ -1111,6 +1221,9 @@ msgstr "تشغيل"
 msgid "OFF"
 msgstr "تعطيل"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "عليك باستعمال السِمَة قبل تعديل خصائصها"
+
 msgid "GAMELIST STYLE"
 msgstr "نمط قائمة الألعاب"
 
@@ -1129,6 +1242,12 @@ msgstr "قيمة إفتراضية"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "إعادة تعيين الإعدادات"
 
+msgid "AFTER NAME"
+msgstr "بعد الاسم"
+
+msgid "BEFORE NAME"
+msgstr "قبل الاسم"
+
 msgid "GAMELIST OPTIONS"
 msgstr "خيارات قائمة الألعاب"
 
@@ -1138,12 +1257,6 @@ msgstr "عرض المفضلة بالأعلى"
 msgid "SHOW FOLDERS"
 msgstr "عرض المجلدات"
 
-msgid "always"
-msgstr "دائماً"
-
-msgid "never"
-msgstr "أبداً"
-
 msgid "having multiple games"
 msgstr "تمتلك عدة العاب"
 
@@ -1152,12 +1265,6 @@ msgstr "عرض '..' للمجلد الرئيسي PARENT"
 
 msgid "ICONS"
 msgstr "الأيقونات"
-
-msgid "AFTER NAME"
-msgstr "بعد الاسم"
-
-msgid "BEFORE NAME"
-msgstr "قبل الاسم"
 
 msgid "SHOW TAGS ICONS"
 msgstr "إظهار أيقونات اللأوسمة"
@@ -1231,6 +1338,9 @@ msgstr "تمديد الفيديوهات"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "استخدم مشغل OMX لشاشة التوقف"
 
+msgid "start & end"
+msgstr "البداية و النهاية"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "عرض معلومات اللعبة"
@@ -1238,6 +1348,14 @@ msgstr "عرض معلومات اللعبة"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "كتم صوت الفيديو"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "متوسط"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "يسار"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "استخدام فيديوهات مخصصة"
@@ -1293,6 +1411,22 @@ msgstr "الأمان"
 msgid "STORAGE"
 msgstr "التخزين"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} غير متصل"
+
+msgid "KEYBOARD"
+msgstr "لوحة مفاتيح"
+
+msgid "CONNECTED"
+msgstr "متصل"
+
+msgid "NOT CONNECTED"
+msgstr "غير متصل"
+
+msgid "REFRESH"
+msgstr "تحديث"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "المرجو الإنتظار..."
@@ -1323,20 +1457,39 @@ msgstr "اتصال"
 msgid "TIME ZONE"
 msgstr "المنطقة الزمنية"
 
-msgid "IP ADDRESS"
-msgstr "عنوان بروتوكول الإنترنت"
+msgid "N/A"
+msgstr "غير متاح"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "الحرارة"
 
 msgid "HOSTNAME"
 msgstr "اسم المضيف"
+
+msgid "IP ADDRESS"
+msgstr "عنوان بروتوكول الإنترنت"
+
+msgid "VIDEO OUTPUT"
+msgstr "مخرج الفيديو"
+
+msgid "DEFAULT"
+msgstr "افتراضي"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "إدخال"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "كامل"
 
 msgid "ENABLE WI-FI"
 msgstr "تفعيل الواي فاي"
 
 msgid "WI-FI NETWORKS"
 msgstr "شبكات الواي فاي"
-
-msgid "N/A"
-msgstr "غير متاح"
 
 msgid "WI-FI COUNTRY"
 msgstr "دولة الواي فاي"
@@ -1353,6 +1506,13 @@ msgstr "كلمة مرور الجذر ROOT"
 
 msgid "EJECT"
 msgstr "إخراج"
+
+msgid "SERVER"
+msgstr "الخادم"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "جارِ التنزيل…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "البحث عن تحديثات"
@@ -1398,12 +1558,25 @@ msgstr[3] "{} لعبة"
 msgstr[4] "{} لعبة"
 msgstr[5] "{} لعبة"
 
-msgid "random"
-msgstr "عشوائي"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "الوصول السريع"
+
+msgid "Full"
+msgstr "كامل"
+
+msgid "Kiosk"
+msgstr "كشك"
+
+msgid "Kid"
+msgstr "أطفال"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"انتباه: المحاكي/النواة المفعل حاليا لا يدعم صيغة ملف اللعبة\n"
+"‫‫أتريد تشغيل اللعبة رغم ذلك؟"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1576,9 +1749,6 @@ msgstr "ضغط العصا اليمنى"
 
 msgid "CONFIGURING"
 msgstr "ضبط"
-
-msgid "KEYBOARD"
-msgstr "لوحة مفاتيح"
 
 msgid "CEC"
 msgstr "تحكم من التلفاز CEC"

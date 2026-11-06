@@ -44,10 +44,6 @@ msgid "FINISH"
 msgstr "TERMINA"
 
 # machine translation, to review
-msgid "DOWNLOADING VIDEO"
-msgstr "DOWNLOAD VIDEO IN CORSO"
-
-# machine translation, to review
 msgid "RANDOM GAME COLLECTION SETTINGS"
 msgstr "OPZIONI COLLEZIONE GIOCHI CASUALI"
 
@@ -1811,10 +1807,6 @@ msgid "NEW SSH HOST KEYS GENERATED"
 msgstr "NUOVE CHIAVI HOST SSH GENERATE"
 
 # machine translation, to review
-msgid "GENERATE THE HOST KEYS"
-msgstr "GENERARE LE CHIAVI HOST"
-
-# machine translation, to review
 msgid "FTP"
 msgstr "FTP"
 
@@ -1837,10 +1829,6 @@ msgstr "AGGIORNAMENTO IMPOSTAZIONI FTP..."
 # machine translation, to review
 msgid "ANONYMOUS UPLOADS DENIED"
 msgstr "UPLOAD ANONIMI NEGATI"
-
-# machine translation, to review
-msgid "CHANGE THE FTP SETTINGS"
-msgstr "MODIFICARE LE IMPOSTAZIONI FTP"
 
 # machine translation, to review
 msgid "MANAGE SERVICES"
@@ -2169,3 +2157,1309 @@ msgstr "NON È UN INPUT JOYSTICK"
 # machine translation, to review
 msgid "IGNORED ({}): {}"
 msgstr "IGNORATI ({}): {}"
+
+# machine translation, to review
+msgid "INVALID THEME LIST"
+msgstr "ELENCO TEMI NON VALIDO"
+
+# machine translation, to review
+msgid "NOT ENOUGH FREE SPACE ({} MB NEEDED, {} MB FREE)"
+msgstr "SPAZIO LIBERO INSUFFICIENTE ({} MB NECESSARI, {} MB LIBERI)"
+
+# machine translation, to review
+msgid "download failed ({})"
+msgstr "scaricamento non riuscito ({})"
+
+# machine translation, to review
+msgid "Downloading {}"
+msgstr "Scaricamento {}"
+
+# machine translation, to review
+msgid "CANNOT INSTALL THE THEME: {}"
+msgstr "IMPOSSIBILE INSTALLARE IL TEMA: {}"
+
+# machine translation, to review
+msgid "INVALID THEME URL"
+msgstr "URL DEL TEMA NON VALIDO"
+
+# machine translation, to review
+msgid "Extracting {}"
+msgstr "Estrazione {}"
+
+# machine translation, to review
+msgid "NO THEME FOUND IN THE ARCHIVE"
+msgstr "NESSUN TEMA TROVATO NELL'ARCHIVIO"
+
+# machine translation, to review
+msgid "THEME NOT FOUND"
+msgstr "TEMA NON TROVATO"
+
+# machine translation, to review
+msgid "Removing {}"
+msgstr "Rimozione {}"
+
+# machine translation, to review
+msgid "CANNOT REMOVE THE THEME: {}"
+msgstr "IMPOSSIBILE RIMUOVERE IL TEMA: {}"
+
+# machine translation, to review
+msgid "DOWNLOADING {}/{}"
+msgstr "SCARICAMENTO {}/{}"
+
+# machine translation, to review
+msgid "INTERNAL ERROR"
+msgstr "ERRORE INTERNO"
+
+# machine translation, to review
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"STAI PER CONFIGURARE UN CONTROLLER. ASSEGNA I PULSANTI IN BASE ALLA LORO POSIZIONE, NON ALL'ETICHETTA STAMPATA. SE NON HAI UN PULSANTE SPECIALE PER L'HOTKEY, USA IL PULSANTE SELECT. SALTA TUTTI I PULSANTI/ANALOGICI CHE NON HAI TENENDO PREMUTO UN PULSANTE QUALSIASI. AL TERMINE, PREMI IL PULSANTE EST PER CONFERMARE."
+
+# machine translation, to review
+msgid ""
+"{} MAPPING FILE(S) OF {} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."
+msgstr ""
+"{} FILE DI MAPPATURA DI {} ELIMINATI. MAIN_MISTER USERÀ LA SUA MAPPATURA PREDEFINITA DAL PROSSIMO AVVIO."
+
+# machine translation, to review
+msgid "VIDEO SCREENSAVER"
+msgstr "SALVASCHERMO VIDEO"
+
+# machine translation, to review
+msgid "on exit"
+msgstr "ALL'USCITA"
+
+# machine translation, to review
+msgid ""
+"CONFIGURED SCRAPER IS NO LONGER AVAILABLE.\n"
+"PLEASE CHANGE THE SCRAPING SOURCE IN THE SETTINGS."
+msgstr ""
+"LO SCRAPER CONFIGURATO NON È PIÙ DISPONIBILE.\n"
+"CAMBIA LA FONTE DELLE INFO NELLE IMPOSTAZIONI."
+
+# machine translation, to review
+msgid "original"
+msgstr "ORIGINALE"
+
+# machine translation, to review
+msgid "low"
+msgstr "BASSO"
+
+# machine translation, to review
+msgid "high"
+msgstr "ALTO"
+
+# machine translation, to review
+msgid "max"
+msgstr "MAX"
+
+# machine translation, to review
+msgid "center"
+msgstr "CENTRO"
+
+# machine translation, to review
+msgid ""
+"PAIR WITH '{}'?\n"
+"CHECK THAT IT SHOWS {}."
+msgstr ""
+"ASSOCIARE '{}'?\n"
+"VERIFICA CHE MOSTRI {}."
+
+# machine translation, to review
+msgid "ACCEPT THE PAIRING OF '{}'?"
+msgstr "ACCETTARE L'ASSOCIAZIONE DI '{}'?"
+
+# machine translation, to review
+msgid "ALLOW '{}' TO USE THE SERVICE {}?"
+msgstr "CONSENTIRE A '{}' DI USARE IL SERVIZIO {}?"
+
+# machine translation, to review
+msgid "PIN CODE FOR {}"
+msgstr "CODICE PIN PER {}"
+
+# machine translation, to review
+msgid "PASSKEY FOR {}"
+msgstr "PASSKEY PER {}"
+
+# machine translation, to review
+msgid "TYPE {} ON '{}', THEN PRESS ENTER."
+msgstr "DIGITA {} SU '{}', POI PREMI INVIO."
+
+# machine translation, to review
+msgid "PAIRED WITH {}"
+msgstr "ASSOCIATO A {}"
+
+# machine translation, to review
+msgid "PAIRING WITH {} FAILED ({})"
+msgstr "ASSOCIAZIONE A {} NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "COULD NOT TRUST {} ({})"
+msgstr "IMPOSSIBILE AUTORIZZARE {} ({})"
+
+# machine translation, to review
+msgid "CONNECTED TO {}"
+msgstr "CONNESSO A {}"
+
+# machine translation, to review
+msgid "CONNECTION TO {} FAILED ({})"
+msgstr "CONNESSIONE A {} NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "COULD NOT DISCONNECT {} ({})"
+msgstr "IMPOSSIBILE DISCONNETTERE {} ({})"
+
+# machine translation, to review
+msgid "{} FORGOTTEN"
+msgstr "{} DIMENTICATO"
+
+# machine translation, to review
+msgid "COULD NOT FORGET {} ({})"
+msgstr "IMPOSSIBILE DIMENTICARE {} ({})"
+
+# machine translation, to review
+msgid "BLUETOOTH POWER FAILED ({})"
+msgstr "ACCENSIONE/SPEGNIMENTO BLUETOOTH NON RIUSCITO ({})"
+
+# machine translation, to review
+msgid "BLUETOOTH SEARCH FAILED ({})"
+msgstr "RICERCA BLUETOOTH NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "BLUETOOTH ADAPTER RESET"
+msgstr "ADATTATORE BLUETOOTH RESETTATO"
+
+# machine translation, to review
+msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
+msgstr "RESET DELL'ADATTATORE BLUETOOTH NON RIUSCITO ({})"
+
+# machine translation, to review
+msgid "PAIRING..."
+msgstr "ASSOCIAZIONE..."
+
+# machine translation, to review
+msgid "TRUSTING..."
+msgstr "AUTORIZZAZIONE..."
+
+# machine translation, to review
+msgid "CONNECTING..."
+msgstr "CONNESSIONE..."
+
+# machine translation, to review
+msgid "DISCONNECTING..."
+msgstr "DISCONNESSIONE..."
+
+# machine translation, to review
+msgid "FORGETTING..."
+msgstr "RIMOZIONE..."
+
+# machine translation, to review
+msgid "GAMEPAD"
+msgstr "CONTROLLER"
+
+# machine translation, to review
+msgid "MOUSE"
+msgstr "MOUSE"
+
+# machine translation, to review
+msgid "TABLET"
+msgstr "TAVOLETTA"
+
+# machine translation, to review
+msgid "AUDIO"
+msgstr "AUDIO"
+
+# machine translation, to review
+msgid "PHONE"
+msgstr "TELEFONO"
+
+# machine translation, to review
+msgid "COMPUTER"
+msgstr "COMPUTER"
+
+# machine translation, to review
+msgid "CONNECTED  {} %"
+msgstr "CONNESSO  {} %"
+
+# machine translation, to review
+msgid "PAIRING WITH {}..."
+msgstr "ASSOCIAZIONE A {}..."
+
+# machine translation, to review
+msgid ""
+"THE ADAPTER COULD NOT BE RESET:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE RESETTARE L'ADATTATORE:\n"
+"{}"
+
+# machine translation, to review
+msgid "FORGET '{}'?"
+msgstr "DIMENTICARE '{}'?"
+
+# machine translation, to review
+msgid "NOT DEFINED"
+msgstr "NON DEFINITA"
+
+# machine translation, to review
+msgid "NOT CONFIGURED"
+msgstr "NON CONFIGURATO"
+
+# machine translation, to review
+msgid "CONFIGURED"
+msgstr "CONFIGURATO"
+
+# machine translation, to review
+msgid "UNREADABLE"
+msgstr "ILLEGGIBILE"
+
+# machine translation, to review
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "NON È UN DISPOSITIVO DI INPUT MISTER"
+
+# machine translation, to review
+msgid ""
+"THE MAPPINGS COULD NOT BE DELETED:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE ELIMINARE LE MAPPATURE:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"DELETE THE {} MISTER MAPPING FILE OF '{}'?\n"
+"MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgid_plural ""
+"DELETE THE {} MISTER MAPPING FILES OF '{}'?\n"
+"MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgstr[0] ""
+"ELIMINARE {} FILE DI MAPPATURA MISTER DI '{}'?\n"
+"MAIN_MISTER USERÀ LA SUA MAPPATURA PREDEFINITA."
+msgstr[1] ""
+"ELIMINARE I {} FILE DI MAPPATURA MISTER DI '{}'?\n"
+"MAIN_MISTER USERÀ LA SUA MAPPATURA PREDEFINITA."
+
+# machine translation, to review
+msgid "SYNCHRONIZED"
+msgstr "SINCRONIZZATO"
+
+# machine translation, to review
+msgid "NOT SYNCHRONIZED"
+msgstr "NON SINCRONIZZATO"
+
+# machine translation, to review
+msgid "SYNCHRONIZATION UNKNOWN"
+msgstr "SINCRONIZZAZIONE SCONOSCIUTA"
+
+# machine translation, to review
+msgid "NTP RUNNING"
+msgstr "NTP ATTIVO"
+
+# machine translation, to review
+msgid "NTP STOPPED"
+msgstr "NTP FERMO"
+
+# machine translation, to review
+msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
+msgstr "NON USATO: /ETC/LOCALTIME PUNTA ALTROVE"
+
+# machine translation, to review
+msgid "NOT SET"
+msgstr "NON IMPOSTATE"
+
+# machine translation, to review
+msgid "FROM {}"
+msgstr "DA {}"
+
+# machine translation, to review
+msgid "CLOCK SYNCHRONIZED ({} S)"
+msgstr "OROLOGIO SINCRONIZZATO ({} S)"
+
+# machine translation, to review
+msgid ""
+"COULD NOT SYNCHRONIZE THE CLOCK:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE SINCRONIZZARE L'OROLOGIO:\n"
+"{}"
+
+# machine translation, to review
+msgid "NOT FITTED"
+msgstr "NON PRESENTE"
+
+# machine translation, to review
+msgid ""
+"COULD NOT SAVE THE TIME TO THE RTC:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE SALVARE L'ORA NELL'RTC:\n"
+"{}"
+
+# machine translation, to review
+msgid "TIME ZONE: {}"
+msgstr "FUSO ORARIO: {}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT SET THE TIME ZONE:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE IMPOSTARE IL FUSO ORARIO:\n"
+"{}"
+
+# machine translation, to review
+msgid "THE ADDRESS EVERY MISTER SHARES"
+msgstr "L'INDIRIZZO COMUNE A TUTTI I MISTER"
+
+# machine translation, to review
+msgid "APPLIES AT THE NEXT RESTART"
+msgstr "APPLICATO AL PROSSIMO RIAVVIO"
+
+# machine translation, to review
+msgid ""
+"INVALID MAC ADDRESS:\n"
+"{}"
+msgstr ""
+"INDIRIZZO MAC NON VALIDO:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT SAVE THE MAC ADDRESS:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE SALVARE L'INDIRIZZO MAC:\n"
+"{}"
+
+# machine translation, to review
+msgid "{} FREE OF {}"
+msgstr "{} LIBERI SU {}"
+
+# machine translation, to review
+msgid "BUILT {}"
+msgstr "COMPILATO IL {}"
+
+# machine translation, to review
+msgid "KERNEL"
+msgstr "KERNEL"
+
+# machine translation, to review
+msgid "LOAD"
+msgstr "CARICO"
+
+# machine translation, to review
+msgid "{} MB FREE OF {} MB"
+msgstr "{} MB LIBERI SU {} MB"
+
+# machine translation, to review
+msgid "UPTIME"
+msgstr "TEMPO DI ATTIVITÀ"
+
+# machine translation, to review
+msgid "DISPLAY"
+msgstr "SCHERMO"
+
+# machine translation, to review
+msgid "SD CARD"
+msgstr "SCHEDA SD"
+
+# machine translation, to review
+msgid "NETWORK SHARE"
+msgstr "CONDIVISIONE DI RETE"
+
+# machine translation, to review
+msgid "CONNECTED, {} MB/S"
+msgstr "CONNESSO, {} MB/S"
+
+# machine translation, to review
+msgid "ADAPTERS"
+msgstr "ADATTATORI"
+
+# machine translation, to review
+msgid "ANALOG OUTPUT"
+msgstr "USCITA ANALOGICA"
+
+# machine translation, to review
+msgid "PICTURE"
+msgstr "IMMAGINE"
+
+# machine translation, to review
+msgid "MENU AND OSD"
+msgstr "MENU E OSD"
+
+# machine translation, to review
+msgid "BOOT"
+msgstr "AVVIO"
+
+# machine translation, to review
+msgid "EXPERT"
+msgstr "ESPERTO"
+
+# machine translation, to review
+msgid "LOW LATENCY"
+msgstr "BASSA LATENZA"
+
+# machine translation, to review
+msgid "FIT THE SCREEN"
+msgstr "ADATTA ALLO SCHERMO"
+
+# machine translation, to review
+msgid "INTEGER"
+msgstr "INTERO"
+
+# machine translation, to review
+msgid "HALF STEPS"
+msgstr "MEZZI PASSI"
+
+# machine translation, to review
+msgid "QUARTER STEPS"
+msgstr "QUARTI DI PASSO"
+
+# machine translation, to review
+msgid "INTEGER, CORE ASPECT"
+msgstr "INTERO, PROPORZIONI DEL CORE"
+
+# machine translation, to review
+msgid "INTEGER, DISPLAY ASPECT"
+msgstr "INTERO, PROPORZIONI SCHERMO"
+
+# machine translation, to review
+msgid "LIMITED 16-235"
+msgstr "LIMITATO 16-235"
+
+# machine translation, to review
+msgid "LIMITED 16-255"
+msgstr "LIMITATO 16-255"
+
+# machine translation, to review
+msgid "SUBCARRIER"
+msgstr "SOTTOPORTANTE"
+
+# machine translation, to review
+msgid ""
+"COULD NOT READ MISTER.INI:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE LEGGERE MISTER.INI:\n"
+"{}"
+
+# machine translation, to review
+msgid "ALL CORES"
+msgstr "TUTTI I CORE"
+
+# machine translation, to review
+msgid ""
+"COULD NOT READ THE INI FILE:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE LEGGERE IL FILE INI:\n"
+"{}"
+
+# machine translation, to review
+msgid "ANOTHER CORE..."
+msgstr "UN ALTRO CORE..."
+
+# machine translation, to review
+msgid "ALSO SET FOR {}"
+msgstr "IMPOSTATO ANCHE PER {}"
+
+# machine translation, to review
+msgid "ALL CORES: {}"
+msgstr "TUTTI I CORE: {}"
+
+# machine translation, to review
+msgid "USED AT THE NEXT RESTART"
+msgstr "USATO AL PROSSIMO RIAVVIO"
+
+# machine translation, to review
+msgid "MISTERSTATION'S SCREEN FOLLOWS AT THE NEXT RESTART"
+msgstr "LO SCHERMO DI MISTERSTATION SI ADEGUA AL PROSSIMO RIAVVIO"
+
+# machine translation, to review
+msgid "SETTINGS FOR {}"
+msgstr "IMPOSTAZIONI PER {}"
+
+# machine translation, to review
+msgid "MISTERSTATION NEEDS IT"
+msgstr "RICHIESTO DA MISTERSTATION"
+
+# machine translation, to review
+msgid "AS FOR ALL CORES"
+msgstr "COME PER TUTTI I CORE"
+
+# machine translation, to review
+msgid ""
+"COULD NOT SAVE MISTER.INI:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE SALVARE MISTER.INI:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"MISTER.INI WAS CHANGED BY ANOTHER PROGRAM WHILE THIS MENU WAS OPEN.\n"
+"APPLY YOUR CHANGES TO ITS NEW CONTENT?"
+msgstr ""
+"MISTER.INI È STATO MODIFICATO DA UN ALTRO PROGRAMMA MENTRE QUESTO MENU ERA APERTO.\n"
+"APPLICARE LE TUE MODIFICHE AL SUO NUOVO CONTENUTO?"
+
+# machine translation, to review
+msgid "WRONG KEY FOR {}"
+msgstr "CHIAVE ERRATA PER {}"
+
+# machine translation, to review
+msgid "{} IS NOT IN RANGE"
+msgstr "{} NON È A PORTATA"
+
+# machine translation, to review
+msgid "THE ACCESS POINT REFUSED THE CONNECTION"
+msgstr "L'ACCESS POINT HA RIFIUTATO LA CONNESSIONE"
+
+# machine translation, to review
+msgid "WI-FI SCAN FAILED"
+msgstr "SCANSIONE WI-FI NON RIUSCITA"
+
+# machine translation, to review
+msgid "NO WI-FI ADAPTER FOUND"
+msgstr "NESSUN ADATTATORE WI-FI TROVATO"
+
+# machine translation, to review
+msgid "WI-FI: ADD FAILED ({})"
+msgstr "WI-FI: AGGIUNTA NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "WI-FI: CONNECT FAILED ({})"
+msgstr "WI-FI: CONNESSIONE NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "WI-FI: COUNTRY FAILED ({})"
+msgstr "WI-FI: IMPOSTAZIONE PAESE NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "WI-FI: DISABLE FAILED ({})"
+msgstr "WI-FI: DISATTIVAZIONE NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "WI-FI: DISCONNECT FAILED ({})"
+msgstr "WI-FI: DISCONNESSIONE NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "WI-FI: ENABLE FAILED ({})"
+msgstr "WI-FI: ATTIVAZIONE NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "WI-FI: FORGET FAILED ({})"
+msgstr "WI-FI: RIMOZIONE NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "WI-FI: RECONNECT FAILED ({})"
+msgstr "WI-FI: RICONNESSIONE NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "WI-FI: SAVE FAILED ({})"
+msgstr "WI-FI: SALVATAGGIO NON RIUSCITO ({})"
+
+# machine translation, to review
+msgid "WI-FI: SCAN FAILED ({})"
+msgstr "WI-FI: SCANSIONE NON RIUSCITA ({})"
+
+# machine translation, to review
+msgid "ENTERPRISE"
+msgstr "ENTERPRISE"
+
+# machine translation, to review
+msgid "SCANNING..."
+msgstr "SCANSIONE..."
+
+# machine translation, to review
+msgid "ADAPTER DISABLED"
+msgstr "ADATTATORE DISATTIVATO"
+
+# machine translation, to review
+msgid "THE SYSTEM PARTITION STAYS WRITABLE UNTIL THE NEXT RESTART."
+msgstr "LA PARTIZIONE DI SISTEMA RESTA SCRIVIBILE FINO AL PROSSIMO RIAVVIO."
+
+# machine translation, to review
+msgid ""
+"THE CHANGE COULD NOT BE SAVED ON THE SD CARD: A LINUX UPDATE WILL UNDO IT."
+msgstr ""
+"IMPOSSIBILE SALVARE LA MODIFICA SULLA SCHEDA SD: UN AGGIORNAMENTO LINUX LA ANNULLERÀ."
+
+# machine translation, to review
+msgid "CONNECTED (ETHERNET)"
+msgstr "CONNESSO (ETHERNET)"
+
+# machine translation, to review
+msgid "CONNECTED (WI-FI)"
+msgstr "CONNESSO (WI-FI)"
+
+# machine translation, to review
+msgid "NO ADAPTER"
+msgstr "NESSUN ADATTATORE"
+
+# machine translation, to review
+msgid "CONNECTED ({} MB/S)"
+msgstr "CONNESSO ({} MB/S)"
+
+# machine translation, to review
+msgid ""
+"INVALID HOSTNAME: 1 TO 63 LETTERS, DIGITS AND HYPHENS, STARTING WITH A LETTER"
+msgstr ""
+"NOME HOST NON VALIDO: DA 1 A 63 LETTERE, CIFRE E TRATTINI, INIZIANDO CON UNA LETTERA"
+
+# machine translation, to review
+msgid "HOSTNAME SET TO {}"
+msgstr "NOME HOST IMPOSTATO SU {}"
+
+# machine translation, to review
+msgid ""
+"THE HOSTNAME COULD NOT BE CHANGED:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE CAMBIARE IL NOME HOST:\n"
+"{}"
+
+# machine translation, to review
+msgid "CONNECTING TO {}..."
+msgstr "CONNESSIONE A {}..."
+
+# machine translation, to review
+msgid "FORGET THE WI-FI NETWORK '{}'?"
+msgstr "DIMENTICARE LA RETE WI-FI '{}'?"
+
+# machine translation, to review
+msgid "'{}' USES {} SECURITY, WHICH IS NOT SUPPORTED."
+msgstr "'{}' USA LA SICUREZZA {}, CHE NON È SUPPORTATA."
+
+# machine translation, to review
+msgid "WI-FI KEY FOR {}"
+msgstr "CHIAVE WI-FI PER {}"
+
+# machine translation, to review
+msgid "INVALID KEY: 8 TO 63 CHARACTERS, OR 64 HEXADECIMAL DIGITS"
+msgstr "CHIAVE NON VALIDA: DA 8 A 63 CARATTERI, O 64 CIFRE ESADECIMALI"
+
+# machine translation, to review
+msgid "INVALID IP ADDRESS"
+msgstr "INDIRIZZO IP NON VALIDO"
+
+# machine translation, to review
+msgid "INVALID GATEWAY"
+msgstr "GATEWAY NON VALIDO"
+
+# machine translation, to review
+msgid "INVALID DNS SERVER"
+msgstr "SERVER DNS NON VALIDO"
+
+# machine translation, to review
+msgid "INVALID SETTINGS: {}"
+msgstr "IMPOSTAZIONI NON VALIDE: {}"
+
+# machine translation, to review
+msgid "AUTOMATIC (DHCP)"
+msgstr "AUTOMATICA (DHCP)"
+
+# machine translation, to review
+msgid ""
+"THE NETWORK SETTINGS COULD NOT BE APPLIED:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE APPLICARE LE IMPOSTAZIONI DI RETE:\n"
+"{}"
+
+# machine translation, to review
+msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
+msgstr "LE NUOVE IMPOSTAZIONI DI RETE SONO STATE APPLICATE. MANTENERLE?"
+
+# machine translation, to review
+msgid ""
+"THE PREVIOUS NETWORK SETTINGS COULD NOT BE RESTORED:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE RIPRISTINARE LE IMPOSTAZIONI DI RETE PRECEDENTI:\n"
+"{}"
+
+# machine translation, to review
+msgid "THE DEFAULT PASSWORD"
+msgstr "PASSWORD PREDEFINITA"
+
+# machine translation, to review
+msgid "CHANGED"
+msgstr "MODIFICATA"
+
+# machine translation, to review
+msgid "NO PASSWORD"
+msgstr "NESSUNA PASSWORD"
+
+# machine translation, to review
+msgid "FTP NOT INSTALLED"
+msgstr "FTP NON INSTALLATO"
+
+# machine translation, to review
+msgid "DOWNLOADS ONLY"
+msgstr "SOLO DOWNLOAD"
+
+# machine translation, to review
+msgid "DOWNLOADS AND UPLOADS"
+msgstr "DOWNLOAD E UPLOAD"
+
+# machine translation, to review
+msgid "{}, KEPT AFTER LINUX UPDATES"
+msgstr "{}, MANTENUTA DOPO GLI AGGIORNAMENTI LINUX"
+
+# machine translation, to review
+msgid "SAMBA IS NOT SET UP"
+msgstr "SAMBA NON È CONFIGURATO"
+
+# machine translation, to review
+msgid "NOT GENERATED YET"
+msgstr "NON ANCORA GENERATE"
+
+# machine translation, to review
+msgid "SHARED BY EVERY MISTER INSTALL"
+msgstr "COMUNI A TUTTE LE INSTALLAZIONI MISTER"
+
+# machine translation, to review
+msgid "UNIQUE TO THIS MISTER"
+msgstr "UNICHE PER QUESTO MISTER"
+
+# machine translation, to review
+msgid ""
+"NEW SSH HOST KEYS WILL REPLACE THE CURRENT ONES. SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY.\n"
+"GENERATE NEW HOST KEYS?"
+msgstr ""
+"NUOVE CHIAVI HOST SSH SOSTITUIRANNO QUELLE ATTUALI. I CLIENT SSH GIÀ CONNESSI IN PRECEDENZA SEGNALERANNO UNA CHIAVE HOST CAMBIATA.\n"
+"GENERARE NUOVE CHIAVI HOST?"
+
+# machine translation, to review
+msgid ""
+"COULD NOT GENERATE THE HOST KEYS:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE GENERARE LE CHIAVI HOST:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHANGE THE FTP SETTINGS:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE MODIFICARE LE IMPOSTAZIONI FTP:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"THE SAMBA PASSWORD MUST HAVE 1 TO 128 PRINTABLE CHARACTERS, WITHOUT SPACES, QUOTES OR \\ $ ` * ? ["
+msgstr ""
+"LA PASSWORD SAMBA DEVE AVERE DA 1 A 128 CARATTERI STAMPABILI, SENZA SPAZI, VIRGOLETTE O \\ $ ` * ? ["
+
+# machine translation, to review
+msgid "CHANGING THE ROOT PASSWORD..."
+msgstr "MODIFICA DELLA PASSWORD DI ROOT..."
+
+# machine translation, to review
+msgid "ROOT PASSWORD CHANGED"
+msgstr "PASSWORD DI ROOT MODIFICATA"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHANGE THE ROOT PASSWORD:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE MODIFICARE LA PASSWORD DI ROOT:\n"
+"{}"
+
+# machine translation, to review
+msgid "CHANGING THE SAMBA PASSWORD..."
+msgstr "MODIFICA DELLA PASSWORD SAMBA..."
+
+# machine translation, to review
+msgid "SAMBA PASSWORD CHANGED"
+msgstr "PASSWORD SAMBA MODIFICATA"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHANGE THE SAMBA PASSWORD:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE MODIFICARE LA PASSWORD SAMBA:\n"
+"{}"
+
+# machine translation, to review
+msgid "SAMBA (FILE SHARING)"
+msgstr "SAMBA (CONDIVISIONE FILE)"
+
+# machine translation, to review
+msgid "NOT INSTALLED"
+msgstr "NON INSTALLATO"
+
+# machine translation, to review
+msgid "RUNNING, STARTED AT BOOT"
+msgstr "ATTIVO, AVVIO AUTOMATICO"
+
+# machine translation, to review
+msgid "RUNNING, NOT STARTED AT BOOT"
+msgstr "ATTIVO, NO AVVIO AUTOMATICO"
+
+# machine translation, to review
+msgid "STOPPED, STARTED AT BOOT"
+msgstr "FERMO, AVVIO AUTOMATICO"
+
+# machine translation, to review
+msgid "STOPPED, NOT STARTED AT BOOT"
+msgstr "FERMO, NO AVVIO AUTOMATICO"
+
+# machine translation, to review
+msgid ""
+"DISABLING SSH STOPS IT NOW AND AT BOOT, AND CLOSES THE OPEN SSH SESSIONS. IT CAN BE TURNED BACK ON FROM THIS MENU ONLY.\n"
+"DISABLE SSH?"
+msgstr ""
+"DISATTIVARE SSH LO FERMA ORA E ALL'AVVIO, E CHIUDE LE SESSIONI SSH APERTE. SI PUÒ RIATTIVARE SOLO DA QUESTO MENU.\n"
+"DISATTIVARE SSH?"
+
+# machine translation, to review
+msgid "STARTING {}..."
+msgstr "AVVIO DI {}..."
+
+# machine translation, to review
+msgid "STOPPING {}..."
+msgstr "ARRESTO DI {}..."
+
+# machine translation, to review
+msgid "{} ENABLED"
+msgstr "{} ATTIVATO"
+
+# machine translation, to review
+msgid "{} DISABLED"
+msgstr "{} DISATTIVATO"
+
+# machine translation, to review
+msgid ""
+"COULD NOT ENABLE {}:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE ATTIVARE {}:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT DISABLE {}:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE DISATTIVARE {}:\n"
+"{}"
+
+# machine translation, to review
+msgid "NETWORK SHARE {}"
+msgstr "CONDIVISIONE DI RETE {}"
+
+# machine translation, to review
+msgid "NOT RESPONDING"
+msgstr "NON RISPONDE"
+
+# machine translation, to review
+msgid "STORAGE: USB"
+msgstr "ARCHIVIO: USB"
+
+# machine translation, to review
+msgid "NO USB FOUND, USING SD CARD"
+msgstr "USB NON TROVATO, IN USO LA SCHEDA SD"
+
+# machine translation, to review
+msgid "STORAGE: SD CARD"
+msgstr "ARCHIVIO: SCHEDA SD"
+
+# machine translation, to review
+msgid "SWITCH TO SD CARD"
+msgstr "PASSA A SCHEDA SD"
+
+# machine translation, to review
+msgid "EJECT {}?"
+msgstr "ESPELLERE {}?"
+
+# machine translation, to review
+msgid "EJECTING {}..."
+msgstr "ESPULSIONE DI {}..."
+
+# machine translation, to review
+msgid "{} CAN BE REMOVED"
+msgstr "{} PUÒ ESSERE RIMOSSO"
+
+# machine translation, to review
+msgid ""
+"COULD NOT EJECT {}:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE ESPELLERE {}:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"MISTER WILL USE THE USB DRIVE FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES INSTEAD OF THE SD CARD. THE DRIVE MUST BE CONNECTED AT STARTUP: WITHOUT IT, MISTER WAITS 30 SECONDS, THEN USES THE SD CARD AGAIN.\n"
+"SWITCH TO USB?"
+msgstr ""
+"MISTER USERÀ IL DISCO USB PER CORE, MISTER.INI, IMPOSTAZIONI E SALVATAGGI AL POSTO DELLA SCHEDA SD. IL DISCO DEVE ESSERE COLLEGATO ALL'AVVIO: SENZA DI ESSO, MISTER ATTENDE 30 SECONDI, POI USA DI NUOVO LA SCHEDA SD.\n"
+"PASSARE A USB?"
+
+# machine translation, to review
+msgid ""
+"MISTER WILL USE THE SD CARD FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES AGAIN.\n"
+"SWITCH TO THE SD CARD?"
+msgstr ""
+"MISTER USERÀ DI NUOVO LA SCHEDA SD PER CORE, MISTER.INI, IMPOSTAZIONI E SALVATAGGI.\n"
+"PASSARE ALLA SCHEDA SD?"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHANGE THE STORAGE:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE CAMBIARE L'ARCHIVIO:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT RESTART:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE RIAVVIARE:\n"
+"{}"
+
+# machine translation, to review
+msgid "SHARE"
+msgstr "CONDIVISIONE"
+
+# machine translation, to review
+msgid "FOLDER IN THE SHARE"
+msgstr "CARTELLA NELLA CONDIVISIONE"
+
+# machine translation, to review
+msgid "USER NAME"
+msgstr "NOME UTENTE"
+
+# machine translation, to review
+msgid "DOMAIN"
+msgstr "DOMINIO"
+
+# machine translation, to review
+msgid "LOCAL FOLDERS"
+msgstr "CARTELLE LOCALI"
+
+# machine translation, to review
+msgid "BASE FOLDER"
+msgstr "CARTELLA BASE"
+
+# machine translation, to review
+msgid "MOUNT OPTIONS"
+msgstr "OPZIONI DI MONTAGGIO"
+
+# machine translation, to review
+msgid "MOUNT AT BOOT"
+msgstr "MONTA ALL'AVVIO"
+
+# machine translation, to review
+msgid "WAIT FOR THE SERVER"
+msgstr "ATTENDI IL SERVER"
+
+# machine translation, to review
+msgid "SINGLE CONNECTION"
+msgstr "CONNESSIONE SINGOLA"
+
+# machine translation, to review
+msgid "MOUNTING..."
+msgstr "MONTAGGIO..."
+
+# machine translation, to review
+msgid "UNMOUNTING..."
+msgstr "SMONTAGGIO..."
+
+# machine translation, to review
+msgid "NO SERVER SET"
+msgstr "NESSUN SERVER IMPOSTATO"
+
+# machine translation, to review
+msgid "MOUNTED"
+msgstr "MONTATA"
+
+# machine translation, to review
+msgid "NOT MOUNTED"
+msgstr "NON MONTATA"
+
+# machine translation, to review
+msgid "SCRIPTS/CIFS_MOUNT.INI, CREATED ON SAVE"
+msgstr "SCRIPTS/CIFS_MOUNT.INI, CREATO AL SALVATAGGIO"
+
+# machine translation, to review
+msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
+msgstr "CIFS_MOUNT.SH LE MONTA DA SÉ ALL'AVVIO"
+
+# machine translation, to review
+msgid ""
+"COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE SALVARE LE IMPOSTAZIONI DELLE CONDIVISIONI DI RETE:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT START:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE AVVIARE:\n"
+"{}"
+
+# machine translation, to review
+msgid "NOTHING TO MOUNT"
+msgstr "NIENTE DA MONTARE"
+
+# machine translation, to review
+msgid "NOTHING TO UNMOUNT"
+msgstr "NIENTE DA SMONTARE"
+
+# machine translation, to review
+msgid ""
+"COULD NOT MOUNT:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE MONTARE:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT UNMOUNT:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE SMONTARE:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT MOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE MONTARE LE CONDIVISIONI DI RETE:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT UNMOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE SMONTARE LE CONDIVISIONI DI RETE:\n"
+"{}"
+
+# machine translation, to review
+msgid "UP TO DATE"
+msgstr "AGGIORNATO"
+
+# machine translation, to review
+msgid "{} FILES TO UPDATE"
+msgstr "{} FILE DA AGGIORNARE"
+
+# machine translation, to review
+msgid "FAILED: {}"
+msgstr "ERRORE: {}"
+
+# machine translation, to review
+msgid "CHECKING FOR UPDATES..."
+msgstr "RICERCA AGGIORNAMENTI..."
+
+# machine translation, to review
+msgid "UPDATING..."
+msgstr "AGGIORNAMENTO..."
+
+# machine translation, to review
+msgid "UPDATING LINUX..."
+msgstr "AGGIORNAMENTO LINUX..."
+
+# machine translation, to review
+msgid "SOME DATABASES COULD NOT BE CHECKED"
+msgstr "IMPOSSIBILE CONTROLLARE ALCUNI DATABASE"
+
+# machine translation, to review
+msgid "{} TO {}"
+msgstr "DA {} A {}"
+
+# machine translation, to review
+msgid "{} AVAILABLE, OFFERED AFTER START UPDATE"
+msgstr "{} DISPONIBILE, PROPOSTO DOPO INIZIA AGGIORNAMENTO"
+
+# machine translation, to review
+msgid "{} AVAILABLE, NOT IN THIS BUILD"
+msgstr "{} DISPONIBILE, NON IN QUESTA BUILD"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHECK FOR UPDATES:\n"
+"{}"
+msgstr ""
+"IMPOSSIBILE CERCARE AGGIORNAMENTI:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"THE UPDATE FAILED:\n"
+"{}"
+msgstr ""
+"AGGIORNAMENTO NON RIUSCITO:\n"
+"{}"
+
+# machine translation, to review
+msgid "UPDATE DONE: {} FILES INSTALLED, {} REMOVED"
+msgstr "AGGIORNAMENTO COMPLETATO: {} FILE INSTALLATI, {} RIMOSSI"
+
+# machine translation, to review
+msgid "DATABASE {}"
+msgstr "DATABASE {}"
+
+# machine translation, to review
+msgid "AND {} MORE FILES"
+msgstr "E ALTRI {} FILE"
+
+# machine translation, to review
+msgid ""
+"THE UPDATE COULD NOT INSTALL EVERYTHING:\n"
+"{}"
+msgstr ""
+"L'AGGIORNAMENTO NON HA POTUTO INSTALLARE TUTTO:\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"LINUX {} IS AVAILABLE (INSTALLED: {}).\n"
+"SEE THE LINUX UPDATE?"
+msgstr ""
+"LINUX {} È DISPONIBILE (INSTALLATO: {}).\n"
+"VEDERE L'AGGIORNAMENTO LINUX?"
+
+# machine translation, to review
+msgid ""
+"MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\n"
+"RESTART NOW?"
+msgstr ""
+"MAIN_MISTER O IL SUO MENU È STATO AGGIORNATO: MISTER DEVE RIAVVIARSI PRIMA DI POTER AVVIARE UN GIOCO.\n"
+"RIAVVIARE ORA?"
+
+# machine translation, to review
+msgid "RESTART MISTER NOW?"
+msgstr "RIAVVIARE MISTER ORA?"
+
+# machine translation, to review
+msgid "NOT MET"
+msgstr "NON SODDISFATTO"
+
+# machine translation, to review
+msgid "AVAILABLE MEMORY UNKNOWN"
+msgstr "MEMORIA DISPONIBILE SCONOSCIUTA"
+
+# machine translation, to review
+msgid "{} MB AVAILABLE"
+msgstr "{} MB DISPONIBILI"
+
+# machine translation, to review
+msgid "{}, {} MB NEEDED"
+msgstr "{}, {} MB NECESSARI"
+
+# machine translation, to review
+msgid "FREE SPACE UNKNOWN"
+msgstr "SPAZIO LIBERO SCONOSCIUTO"
+
+# machine translation, to review
+msgid "{} MB FREE"
+msgstr "{} MB LIBERI"
+
+# machine translation, to review
+msgid "SD CARD LAYOUT AND BOOTLOADER PARTITION CHECKED"
+msgstr "STRUTTURA DELLA SCHEDA SD E PARTIZIONE DEL BOOTLOADER VERIFICATE"
+
+# machine translation, to review
+msgid "DOWNLOAD"
+msgstr "DOWNLOAD"
+
+# machine translation, to review
+msgid "MD5 AND SIZE CHECKED, EVERY FILE VERIFIED BEFORE ANYTHING IS REPLACED"
+msgstr "MD5 E DIMENSIONE CONTROLLATI, OGNI FILE VERIFICATO PRIMA DI SOSTITUIRE QUALSIASI COSA"
+
+# machine translation, to review
+msgid "PREVIOUS SYSTEM"
+msgstr "SISTEMA PRECEDENTE"
+
+# machine translation, to review
+msgid "KEPT AS LINUX.IMG.PREV AND ZIMAGE_DTB.PREV"
+msgstr "CONSERVATO COME LINUX.IMG.PREV E ZIMAGE_DTB.PREV"
+
+# machine translation, to review
+msgid "BOOTLOADER"
+msgstr "BOOTLOADER"
+
+# machine translation, to review
+msgid "WRITTEN, THEN READ BACK AND COMPARED"
+msgstr "SCRITTO, POI RILETTO E CONFRONTATO"
+
+# machine translation, to review
+msgid "NETWORK FILES CARRIED OVER; ROOT PASSWORD, SSH, FTP AND NTP RE-APPLIED"
+msgstr "FILE DI RETE CONSERVATI; PASSWORD DI ROOT, SSH, FTP E NTP RIAPPLICATI"
+
+# machine translation, to review
+msgid "A CLEAN RESTART THROUGH INIT"
+msgstr "UN RIAVVIO PULITO TRAMITE INIT"
+
+# machine translation, to review
+msgid "INSTALL LINUX {}"
+msgstr "INSTALLA LINUX {}"
+
+# machine translation, to review
+msgid ""
+"THE LINUX SYSTEM WILL BE REPLACED AND THE BOOTLOADER REWRITTEN. KEEP MISTER POWERED UNTIL IT RESTARTS. A BACKUP OF THE SD CARD IS RECOMMENDED.\n"
+"INSTALL LINUX {} NOW?"
+msgstr ""
+"IL SISTEMA LINUX SARÀ SOSTITUITO E IL BOOTLOADER RISCRITTO. TIENI MISTER ACCESO FINO AL RIAVVIO. SI CONSIGLIA UN BACKUP DELLA SCHEDA SD.\n"
+"INSTALLARE LINUX {} ORA?"
+
+# machine translation, to review
+msgid ""
+"LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\n"
+"RESTART NOW?"
+msgstr ""
+"LINUX {} È INSTALLATO. MISTER DEVE RIAVVIARSI PER USARLO.\n"
+"RIAVVIARE ORA?"
+
+# machine translation, to review
+msgid ""
+"LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n"
+"{}"
+msgstr ""
+"LINUX NON È STATO AGGIORNATO; NULLA DI CIÒ CHE È INSTALLATO È STATO MODIFICATO.\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"The selected UI mode has nothing to show,\n"
+" returning to UI mode: FULL"
+msgstr ""
+"La modalità UI selezionata non ha nulla da mostrare,\n"
+" ritorno alla modalità UI: COMPLETA"
+
+# machine translation, to review
+msgid ""
+"THE SCREEN READER NEEDS ESPEAK-NG (OR ESPEAK), WHICH WAS NOT FOUND. INSTALL IT, OR COPY THE ESPEAK-NG PROGRAM AND ITS ESPEAK-NG-DATA FOLDER TO {}."
+msgstr ""
+"LA SINTESI VOCALE RICHIEDE ESPEAK-NG (O ESPEAK), CHE NON È STATO TROVATO. INSTALLALO, OPPURE COPIA IL PROGRAMMA ESPEAK-NG E LA SUA CARTELLA ESPEAK-NG-DATA IN {}."
+
+# machine translation, to review
+msgid ""
+"YOU DIDN'T CHOOSE A HOTKEY ENABLE BUTTON. THIS IS REQUIRED FOR EXITING GAMES WITH A CONTROLLER. DO YOU WANT TO USE THE SELECT BUTTON DEFAULT ? PLEASE ANSWER YES TO USE SELECT OR NO TO NOT SET A HOTKEY ENABLE BUTTON."
+msgstr ""
+"NON HAI SCELTO UN PULSANTE ABILITA HOTKEY. È NECESSARIO PER USCIRE DAI GIOCHI CON UN CONTROLLER. VUOI USARE IL PULSANTE SELECT PREDEFINITO? RISPONDI SI PER USARE SELECT O NO PER NON IMPOSTARE UN PULSANTE ABILITA HOTKEY."
+
+# machine translation, to review
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "INPUT"
+
+# machine translation, to review
+msgctxt "mister.ini"
+msgid "FULL"
+msgstr "COMPLETO"

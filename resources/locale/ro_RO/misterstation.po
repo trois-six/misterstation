@@ -16,11 +16,17 @@ msgstr "S-a adăugat „{}” la „{}”"
 msgid "Removed '{}' from '{}'"
 msgstr "S-a eliminat „{}” din „{}”"
 
-msgid "QUIT"
-msgstr "IEȘIRE"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "TEMA A FOST INSTALATĂ CU SUCCES"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "TEMA A FOST DEZINSTALATĂ CU SUCCES"
 
 msgid "AN ERROR OCCURRED"
 msgstr "A APĂRUT O EROARE"
+
+msgid "QUIT"
+msgstr "IEȘIRE"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,24 @@ msgstr "DA"
 msgid "NO"
 msgstr "NU"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "NICIUN JOC NU SE POTRIVEȘTE CU CRITERIUL."
+
 msgid "PLEASE WAIT"
 msgstr "TE ROG AȘTEAPTĂ"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SCRIE UN TAG NFC PENTRU ACEST JOC"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"PENTRU A SCRIE COMANDA DE LANSARE PENTRU\n"
+"'{}'\n"
+"APASĂ BUTONUL DE SCRIERE ȘI APOI AȘAZĂ UN TAG NFC PE SCRIITOR"
 
 msgid "WRITE"
 msgstr "SCRIE"
@@ -52,6 +71,15 @@ msgstr "ANULEAZĂ"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "AȘAZĂ UN TAG PE SCRIITOR…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "TAG-UL A FOST SCRIS CU SUCCES"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "CLOSE"
+msgstr "ÎNCHIDE"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -212,9 +240,6 @@ msgstr "SETĂRI"
 
 msgid "CONTROLLER MAPPING"
 msgstr "ASOCIAZĂ BUTOANELE CONTROLERULUI"
-
-msgid "OK"
-msgstr "OK"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "SETĂRI PISTOL SINDEN"
@@ -541,6 +566,18 @@ msgstr "CONTROALE ECONOMIZOR DE ECRAN"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "TIP ECONOMIZOR DE ECRAN"
 
+msgid "dim"
+msgstr "întunecat"
+
+msgid "black"
+msgstr "negru"
+
+msgid "random video"
+msgstr "videoclip aleator"
+
+msgid "slideshow"
+msgstr "prezentare diapozitive"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "OPREȘTE MUZICA LA APARIȚIA ECONOMIZORULUI DE ECRAN"
 
@@ -554,6 +591,18 @@ msgstr "SETĂRI PREZENTARE DIAPOZITIVE ECONOMIZOR DE ECRAN"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "SETĂRI PREZENTARE DIAPOZITIVE ECONOMIZOR DE ECRAN"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "MICȘOREAZĂ"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "MĂREȘTE"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "MUTĂ"
 
 msgid "MAIN MENU"
 msgstr "MENIU PRINCIPAL"
@@ -613,6 +662,21 @@ msgstr "SELECȚIA RAPIDĂ A SISTEMULUI"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "TRANZIȚII CARUSEL"
 
+msgid "fade"
+msgstr "atenuează"
+
+msgid "slide"
+msgstr "glisează"
+
+msgid "instant"
+msgstr "instant"
+
+msgid "fade & slide"
+msgstr "atenuează și glisează"
+
+msgid "auto"
+msgstr "auto"
+
 msgid "THEME SET"
 msgstr "PACHET TEMATIC"
 
@@ -648,6 +712,23 @@ msgstr "LIMITĂ VRAM"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "MOD ECONOMIC"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "DEZACTIVAT"
+
+msgid "default"
+msgstr "implicit"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "ÎMBUNĂTĂȚIT"
+
+msgid "always"
+msgstr "mereu"
+
+msgid "never"
+msgstr "niciodată"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -687,6 +768,9 @@ msgstr "DOREȘTI ÎNCHIDEREA?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "ÎNCHIDE SISTEMUL"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "ACEASTĂ FUNCȚIE ESTE DEZACTIVATĂ CÂT TIMP SE PREIAU INFORMAȚII"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "INTRODU CODUL PENTRU DEBLOCARE"
@@ -848,6 +932,13 @@ msgstr "VEZI MANUALUL"
 msgid "choose"
 msgstr "ALEGE"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"UNELE FIȘIERE PE CARE LE-AI INDICAT SE AFLĂ ÎN AFARA CĂII LISTEI DE JOCURI.\n"
+"DOREȘTI SĂ FOLOSEȘTI O COPIE A ACESTOR FIȘIERE RELATIVĂ LA LISTA DE JOCURI?"
+
 msgid "SAVE CHANGES?"
 msgstr "SALVEZI MODIFICĂRILE?"
 
@@ -868,6 +959,9 @@ msgstr "ȘTERGE"
 
 msgid "ALL"
 msgstr "TOATE JOCURILE"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "NU EȘTI CONECTAT LA NICIO REȚEA"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -958,6 +1052,13 @@ msgstr "ULTIMELE 3 LUNI"
 
 msgid "LAST YEAR"
 msgstr "ULTIMUL AN"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"ATENȚIE: UNELE DIN SISTEMELE SELECTATE NU AU SETATĂ O PLATFORMĂ. REZULTATELE POT FI PENTRU SISTEME DIFERITE!\n"
+"CONTINUI ORICUM?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "PRELUAREA INFORMAȚIILOR ESTE ÎN CURS. DOREȘTI SĂ O OPREȘTI?"
@@ -1079,6 +1180,15 @@ msgstr "FOLOSEȘTE BANNER CA INFORMAȚII JOC"
 msgid "DECORATION SET USED"
 msgstr "PACHET DE RAME UTILIZAT"
 
+msgid "none"
+msgstr "fără"
+
+msgid "systems"
+msgstr "sisteme"
+
+msgid "random"
+msgstr "aleator"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "FOLOSEȘTE IMAGINI PERSONALIZATE"
@@ -1113,6 +1223,9 @@ msgstr "PORNIT"
 msgid "OFF"
 msgstr "OPRIT"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "TREBUIE SĂ APLICI TEMA ÎNAINTE DE A-I EDITA CONFIGURAȚIA"
+
 msgid "GAMELIST STYLE"
 msgstr "STIL LISTĂ DE JOCURI"
 
@@ -1131,6 +1244,12 @@ msgstr "VALOARE IMPLICITĂ"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "RESETEAZĂ SETĂRILE"
 
+msgid "AFTER NAME"
+msgstr "DUPĂ NUME"
+
+msgid "BEFORE NAME"
+msgstr "ÎNAINTEA NUMELUI"
+
 msgid "GAMELIST OPTIONS"
 msgstr "OPȚIUNI LISTĂ DE JOCURI"
 
@@ -1140,12 +1259,6 @@ msgstr "ARATĂ JOCURILE FAVORITE LA ÎNCEPUT"
 msgid "SHOW FOLDERS"
 msgstr "ARATĂ DOSARELE"
 
-msgid "always"
-msgstr "mereu"
-
-msgid "never"
-msgstr "niciodată"
-
 msgid "having multiple games"
 msgstr "când conțin mai multe jocuri"
 
@@ -1154,12 +1267,6 @@ msgstr "ARATĂ DOSARUL PĂRINTE „..”"
 
 msgid "ICONS"
 msgstr "PICTOGRAME"
-
-msgid "AFTER NAME"
-msgstr "DUPĂ NUME"
-
-msgid "BEFORE NAME"
-msgstr "ÎNAINTEA NUMELUI"
 
 msgid "SHOW TAGS ICONS"
 msgstr "ARATĂ PICTOGRAME ETICHETE"
@@ -1233,6 +1340,9 @@ msgstr "ÎNTINDE VIDEOCLIPURILE"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "FOLOSEȘTE OMX PLAYER PENTRU ECONOMIZORUL DE ECRAN"
 
+msgid "start & end"
+msgstr "început și sfârșit"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "AFIȘEAZĂ INFORMAȚII JOC"
@@ -1240,6 +1350,14 @@ msgstr "AFIȘEAZĂ INFORMAȚII JOC"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "OPREȘTE SONORUL VIDEOCLIPURILOR"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "MEDIE"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "STÂNGA"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "FOLOSEȘTE VIDEOCLIPURI PERSONALIZATE"
@@ -1295,6 +1413,22 @@ msgstr "SECURITATE"
 msgid "STORAGE"
 msgstr "STOCARE"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} deconectat"
+
+msgid "KEYBOARD"
+msgstr "TASTATURĂ"
+
+msgid "CONNECTED"
+msgstr "CONECTAT"
+
+msgid "NOT CONNECTED"
+msgstr "DECONECTAT"
+
+msgid "REFRESH"
+msgstr "REÎMPROSPĂTEAZĂ"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "TE ROG AȘTEAPTĂ..."
@@ -1325,20 +1459,39 @@ msgstr "CONECTEAZĂ"
 msgid "TIME ZONE"
 msgstr "FUS ORAR"
 
-msgid "IP ADDRESS"
-msgstr "ADRESĂ IP"
+msgid "N/A"
+msgstr "N/A"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Temperatură"
 
 msgid "HOSTNAME"
 msgstr "NUME SISTEM"
+
+msgid "IP ADDRESS"
+msgstr "ADRESĂ IP"
+
+msgid "VIDEO OUTPUT"
+msgstr "IEȘIRE VIDEO"
+
+msgid "DEFAULT"
+msgstr "IMPLICIT"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "INTRARE"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Complet"
 
 msgid "ENABLE WI-FI"
 msgstr "ACTIVEAZĂ WI-FI"
 
 msgid "WI-FI NETWORKS"
 msgstr "REȚELE WI-FI"
-
-msgid "N/A"
-msgstr "N/A"
 
 msgid "WI-FI COUNTRY"
 msgstr "ȚARĂ WI-FI"
@@ -1355,6 +1508,13 @@ msgstr "PAROLĂ ROOT"
 
 msgid "EJECT"
 msgstr "SCOATE"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Se încarcă…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "VERIFICĂ PENTRU ACTUALIZĂRI"
@@ -1397,12 +1557,25 @@ msgstr[0] "{} JOC"
 msgstr[1] "{} JOCURI"
 msgstr[2] "{} DE JOCURI"
 
-msgid "random"
-msgstr "aleator"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "ACCES RAPID"
+
+msgid "Full"
+msgstr "Complet"
+
+msgid "Kiosk"
+msgstr "Chioșc"
+
+msgid "Kid"
+msgstr "Copil"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"ATENȚIE: EMULATORUL/NUCLEUL SETAT NU SUPORTĂ FORMATUL FIȘIERULUI ACESTUI JOC.\n"
+"DOREȘTI SĂ-L LANSEZI ORICUM?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1569,9 +1742,6 @@ msgstr "APĂSARE JOYSTICK DREPT"
 
 msgid "CONFIGURING"
 msgstr "SE CONFIGUREAZĂ"
-
-msgid "KEYBOARD"
-msgstr "TASTATURĂ"
 
 msgid "CEC"
 msgstr "CEC"

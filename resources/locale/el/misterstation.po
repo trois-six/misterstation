@@ -16,11 +16,17 @@ msgstr "Προστεθηκε '{}' σε '{}'"
 msgid "Removed '{}' from '{}'"
 msgstr "Αφαιρεθηκε '{}' απο '{}'"
 
-msgid "QUIT"
-msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΣΗ"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "ΤΟ ΘΕΜΑ ΕΓΚΑΤΑΣΤΑΘΗΚΕ ΕΠΙΤΥΧΩΣ"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "ΤΟ ΘΕΜΑ ΑΠΕΓΚΑΤΑΣΤΑΘΗΚΕ ΕΠΙΤΥΧΩΣ"
 
 msgid "AN ERROR OCCURRED"
 msgstr "ΕΝΑ ΣΦΑΛΜΑ ΠΡΟΕΚΥΨΕ"
+
+msgid "QUIT"
+msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΣΗ"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,20 @@ msgstr "ΝΑΙ"
 msgid "NO"
 msgstr "ΟΧΙ"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "ΔΕΝ ΤΑΙΡΙΑΖΟΥΝ ΠΑΙΧΝΙΔΙΑ ΜΕ ΑΥΤΑ ΤΑ ΚΡΙΤΗΡΙΑ."
+
 msgid "PLEASE WAIT"
 msgstr "ΠΑΡΑΚΑΛΩ ΠΕΡΙΜΕΝΕΤΕ"
 
 msgid "CANCEL"
 msgstr "ΑΚΥΡΩΣΗ"
+
+msgid "OK"
+msgstr "ΕΝΤΑΞΕΙ"
+
+msgid "CLOSE"
+msgstr "ΚΛΕΙΣΙΜΟ"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -194,9 +209,6 @@ msgstr "ΡΥΘΜΙΣΕΙΣ"
 
 msgid "CONTROLLER MAPPING"
 msgstr "ΧΑΡΤΟΓΡΑΦΗΣΗ ΧΕΙΡΙΣΤΗΡΙΟΥ"
-
-msgid "OK"
-msgstr "ΕΝΤΑΞΕΙ"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
@@ -485,6 +497,15 @@ msgstr "ΕΠΙΛΟΓΕΣ ΠΡΟΦΥΛΑΞΗΣ ΟΘΟΝΗΣ"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "ΣΥΜΠΕΡΙΦΟΡΑ ΠΡΟΦΥΛΑΞΗΣ ΟΘΟΝΗΣ"
 
+msgid "black"
+msgstr "μαυρο"
+
+msgid "random video"
+msgstr "τυχαιο βιντεο"
+
+msgid "slideshow"
+msgstr "παρουσιαση διαφανειων"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "ΔΙΑΚΟΠΗ ΜΟΥΣΙΚΗΣ ΣΤΗΝ ΠΡΟΦΥΛΑΞΗ ΟΘΟΝΗΣ"
 
@@ -498,6 +519,18 @@ msgstr "ΡΥΘΜΙΣΕΙΣ ΠΡΟΒΟΛΗΣ ΔΙΑΦΑΝΕΙΩΝ ΠΡΟΦΥΛΑ�
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΠΡΟΒΟΛΗΣ ΔΙΑΦΑΝΕΙΩΝ ΠΡΟΦΥΛΑΞΗΣ ΟΘΟΝΗΣ"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "ΣΜΙΚΡΥΝΣΗ"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "ΜΕΓΕΝΘΥΣΗ"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "METAKINHΣH"
 
 msgid "MAIN MENU"
 msgstr "ΚΕΝΤΡΙΚΟ ΜΕΝΟΥ"
@@ -557,6 +590,21 @@ msgstr "ΓΡΗΓΟΡΗ ΕΠΙΛΟΓΗ ΣΥΣΤΗΜΑΤΟΣ"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "ΤΥΠΟΣ ΜΕΤΑΒΑΣΕΩΝ ΚΑΡΟΥΖΕΛ"
 
+msgid "fade"
+msgstr "με εξασθενηση"
+
+msgid "slide"
+msgstr "με ολισθηση"
+
+msgid "instant"
+msgstr "αμεσα"
+
+msgid "fade & slide"
+msgstr "με εξασθενηση & ολισθηση"
+
+msgid "auto"
+msgstr "αυτοματο"
+
 msgid "THEME SET"
 msgstr "ΟΡΙΣΜΟΣ ΘΕΜΑΤΟΣ"
 
@@ -588,6 +636,23 @@ msgstr "ΟΡΙΟ VRAM"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "ΛΕΙΤΟΥΡΓΙΑ ΕΞΟΙΚΟΝΟΜΗΣΗΣ ΕΝΕΡΓΕΙΑΣ"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΟ"
+
+msgid "default"
+msgstr "προεπιλεγμενο"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "ΕΝΙΣΧΥΜΕΝΟ"
+
+msgid "always"
+msgstr "παντα"
+
+msgid "never"
+msgstr "ποτε"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -623,6 +688,9 @@ msgstr "ΘΕΛΕΤΕ ΝΑ ΚΑΝΕΤΕ ΑΠΕΝΕΡΓΟΠΟΙΗΣΗ;"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΣΗ ΣΥΣΤΗΜΑΤΟΣ"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "ΑΥΤΗ Η ΕΠΙΛΟΓΗ ΕΙΝΑΙ ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΗ ΟΤΑΝ ΤΡΕΧΕΙ Ο SCRAPER"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ΠΛΗΚΤΡΟΛΟΓΗΣΤΕ ΚΩΔΙΚΟ ΓΙΑ ΞΕΚΛΕΙΔΩΜΑ"
@@ -733,6 +801,13 @@ msgstr "ΠΡΟΒΟΛΗ ΕΓΧΕΙΡΙΔΙΟΥ ΧΡΗΣΤΗ"
 msgid "choose"
 msgstr "ΕΠΙΛΟΓΗ"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"ΟΡΙΣΜΕΝΑ ΑΡΧΕΙΑ ΠΟΥ ΕΙΣΑΓΑΤΕ ΒΡΙΣΚΟΝΤΑΙ ΕΚΤΟΣ ΔΙΑΔΡΟΜΗΣ ΛΙΣΤΑΣ ΠΑΙΧΝΙΔΙΟΥ.\n"
+"ΘΕΛΕΤΕ ΝΑ ΧΡΗΣΙΜΟΠΟΙΗΣΕΤΕ ΣΧΕΤΙΚΑ ΜΕ ΤΗΝ ΛΙΣΤΑ ΠΑΙΧΝΙΔΙΟΥ ΑΝΤΙΓΡΑΦΑ ΑΥΤΩΝ ΤΩΝ ΑΡΧΕΙΩΝ ;"
+
 msgid "SAVE CHANGES?"
 msgstr "ΑΠΟΘΗΚΕΥΣΗ ΑΛΛΑΓΩΝ?"
 
@@ -750,6 +825,9 @@ msgstr "ΔΙΑΓΡΑΦΗ"
 
 msgid "ALL"
 msgstr "ΟΛΑ"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ΔΕΝ ΕΙΣΤΕ ΣΥΝΔΕΔΕΜΕΝΟΣ ΣΕ ΔΙΚΤΥΟ"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -828,6 +906,13 @@ msgstr "ΤΕΛΕΥΤΑΙΟΙ 3 ΜΗΝΕΣ"
 
 msgid "LAST YEAR"
 msgstr "ΤΕΛΕΥΤΑΙΟΣ ΧΡΟΝΟΣ"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"ΠΡΟΣΟΧΗ: ΣΕ ΜΕΡΙΚΑ ΑΠΟ ΤΑ ΕΠΙΛΕΓΜΕΝΑ ΣΥΣΤΗΜΑΤΑ ΔΕΝ ΕΧΕΙ ΟΡΙΣΤΕΙ ΠΛΑΤΦΟΡΜΑ. ΚΑΘΕ ΣΥΣΤΗΜΑ ΜΠΟΡΕΙ ΝΑ ΕΧΕΙ ΔΙΑΦΟΡΕΤΙΚΑ ΑΠΟΤΕΛΕΣΜΑΤΑ\n"
+"ΣΥΝΕΧΕΙΑ ΟΠΩΣΔΗΠΟΤΕ ?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "SCRAPING ΣΕ ΕΞΕΛΙΞΗ. ΘΕΛΕΤΕ ΝΑ ΤΟ ΣΤΑΜΑΤΗΣΕΤΕ ?"
@@ -909,6 +994,15 @@ msgstr "ΕΓΧΕΙΡΙΔΙΑ"
 msgid "USE MARQUEE AS GAME INFO"
 msgstr "ΧΡΗΣΗ ΛΟΓΟΤΥΠΟΥ ΩΣ ΠΛΗΡΟΦΟΡΙΑ ΠΑΙΧΝΙΔΙΟΥ"
 
+msgid "none"
+msgstr "κανενα"
+
+msgid "systems"
+msgstr "συστηματα"
+
+msgid "random"
+msgstr "τυχαιο"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "ΧΡΗΣΗ ΕΞΑΤΟΜΙΚΕΥΜΕΝΩΝ ΕΙΚΟΝΩΝ"
@@ -932,6 +1026,9 @@ msgstr "ΕΝΕΡΓΟ"
 msgid "OFF"
 msgstr "ΑΝΕΝΕΡΓΟ"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "ΠΡΕΠΕΙ ΝΑ ΕΦΑΡΜΟΣΤΕΙ ΤΟ ΘΕΜΑ ΠΡΙΝ ΔΙΟΡΘΩΣΕΤΕ ΤΙΣ ΡΥΘΜΙΣΕΙΣ"
+
 msgid "GAMELIST STYLE"
 msgstr "ΣΤΥΛ ΛΙΣΤΑΣ ΠΑΙΧΝΙΔΙΩΝ"
 
@@ -950,6 +1047,12 @@ msgstr "ΠΡΟΕΠΙΛΕΓΜΕΝΗ ΤΙΜΗ"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "ΕΠΑΝΑΦΟΡΑ ΠΡΟΣΑΡΜΟΓΩΝ"
 
+msgid "AFTER NAME"
+msgstr "ΜΕΤΑ ΤΟ ΟΝΟΜΑ"
+
+msgid "BEFORE NAME"
+msgstr "ΠΡΙΝ ΤΟ ΟΝΟΜΑ"
+
 msgid "GAMELIST OPTIONS"
 msgstr "ΕΠΙΛΟΓΕΣ ΛΙΣΤΑΣ ΠΑΙΧΝΙΔΙΟΥ"
 
@@ -959,23 +1062,11 @@ msgstr "ΕΜΦΑΝΙΣΗ ΑΓΑΠΗΜΕΝΩΝ ΣΤΗΝ ΚΟΡΥΦΗ"
 msgid "SHOW FOLDERS"
 msgstr "ΕΜΦΑΝΙΣΗ ΦΑΚΕΛΩΝ"
 
-msgid "always"
-msgstr "παντα"
-
-msgid "never"
-msgstr "ποτε"
-
 msgid "having multiple games"
 msgstr "διαθεση πολλαπλων παιχνιδιων"
 
 msgid "SHOW '..' PARENT FOLDER"
 msgstr "ΕΜΦΑΝΙΣΗ '..' ΓΟΝΙΚΟΥ ΦΑΚΕΛΟΥ"
-
-msgid "AFTER NAME"
-msgstr "ΜΕΤΑ ΤΟ ΟΝΟΜΑ"
-
-msgid "BEFORE NAME"
-msgstr "ΠΡΙΝ ΤΟ ΟΝΟΜΑ"
 
 msgid "SHOW REGION FLAG"
 msgstr "ΕΜΦΑΝΙΣΗ ΣΗΜΑΤΟΔΟΤΗ ΓΛΩΣΣΑΣ ΣΤΙΣ ΛΙΣΤΕΣ"
@@ -1030,6 +1121,9 @@ msgstr "ΞΕΧΕΙΛΩΜΑ ΤΩΝ ΒΙΝΤΕΟ"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "ΧΡΗΣΙΜΟΠΟΙΗΣΤΕ ΤΟΝ OMX PLAYER ΓΙΑ ΠΡΟΦΥΛΑΞΗ ΟΘΟΝΗΣ"
 
+msgid "start & end"
+msgstr "αρχη & τελος"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "ΠΡΟΒΟΛΗ ΠΛΗΡΟΦΟΡΙΩΝ ΠΑΙΧΝΙΔΙΟΥ"
@@ -1037,6 +1131,14 @@ msgstr "ΠΡΟΒΟΛΗ ΠΛΗΡΟΦΟΡΙΩΝ ΠΑΙΧΝΙΔΙΟΥ"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "ΣΙΓΑΣΗ ΗΧΟΥ ΒΙΝΤΕΟ"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "ΜΕΣΑΙΟ"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "ΑΡΙΣΤΕΡΑ"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "ΧΡΗΣΗ ΕΞΑΤΟΜΙΚΕΥΜΕΝΩΝ ΒΙΝΤΕΟ"
@@ -1080,6 +1182,22 @@ msgstr "ΑΣΦΑΛΕΙΑ"
 msgid "STORAGE"
 msgstr "ΑΠΟΘΗΚΕΥΣΗ"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} αποσυνθεθηκε"
+
+msgid "KEYBOARD"
+msgstr "ΠΛΗΚΤΡΟΛΟΓΙΟ"
+
+msgid "CONNECTED"
+msgstr "ΣΥΝΔΕΔΕΜΕΝΟ"
+
+msgid "NOT CONNECTED"
+msgstr "ΜΗ ΣΥΝΔΕΔΕΜΕΝΟ"
+
+msgid "REFRESH"
+msgstr "ΑΝΑΝΕΩΣΗ"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ΠΑΡΑΚΑΛΩ ΠΕΡΙΜΕΝΕΤΕ..."
@@ -1101,11 +1219,30 @@ msgstr "ΜΠΑΤΑΡΙΑ"
 msgid "TIME ZONE"
 msgstr "ΖΩΝΗ ΩΡΑΣ"
 
-msgid "IP ADDRESS"
-msgstr "ΔΙΕΥΘΥΝΣΗ IP"
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "ΘΕΡΜΟΚΡΑΣΙΑ"
 
 msgid "HOSTNAME"
 msgstr "ΟΝΟΜΑ ΥΠΟΛΟΓΙΣΤΗ"
+
+msgid "IP ADDRESS"
+msgstr "ΔΙΕΥΘΥΝΣΗ IP"
+
+msgid "VIDEO OUTPUT"
+msgstr "ΕΞΟΔΟΣ ΒΙΝΤΕΟ"
+
+msgid "DEFAULT"
+msgstr "ΠΡΟΚΑΘΟΡΙΣΜΕΝΟ"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "ΕΙΣΑΓΩΓΗ"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Ολοκληρο"
 
 msgid "ENABLE WI-FI"
 msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΑΣΥΡΜΑΤΗΣ ΣΥΝΔΕΣΗΣ"
@@ -1119,6 +1256,13 @@ msgstr "ΔΕΝ ΒΡΕΘΗΚΑΝ ΑΣΥΡΜΑΤΑ ΔΙΚΤΥΑ"
 
 msgid "ROOT PASSWORD"
 msgstr "ΚΩΔΙΚΟΣ ΔΙΑΧΕΙΡΙΣΤΗ"
+
+msgid "SERVER"
+msgstr "ΔΙΑΚΟΜΙΣΤΗΣ"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Φορτωση…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "ΕΛΕΓΧΟΣ ΓΙΑ ΑΝΑΒΑΘΜΙΣΕΙΣ"
@@ -1160,12 +1304,25 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} ΠΑΙΧΝΙΔΙ"
 msgstr[1] "{} ΠΑΙΧΝΙΔΙΑ"
 
-msgid "random"
-msgstr "τυχαιο"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "ΓΡΗΓΟΡΗ ΠΡΟΣΒΑΣΗ"
+
+msgid "Full"
+msgstr "Ολοκληρο"
+
+msgid "Kiosk"
+msgstr "Περιορισμενο"
+
+msgid "Kid"
+msgstr "Παιδικο"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"ΠΡΟΣΟΧΗ: Ο ΕΞΟΜΟΙΩΤΗΣ/CORE ΠΟΥ ΟΡΙΣΤΗΚΕ ΔΕΝ ΥΠΟΣΤΗΡΙΖΕΙ ΑΥΤΟ ΤΟ ΦΟΡΜΑ ΤΟΥ ΠΑΙΧΝΙΔΙΟΥ\n"
+"ΘΕΛΕΤΕ ΝΑ ΠΡΟΧΩΡΗΣΕΤΕ ?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1284,9 +1441,6 @@ msgstr "ΕΠΙΛΟΓΗ"
 
 msgid "CONFIGURING"
 msgstr "ΤΡΟΠΟΠΟΙΗΣΗ"
-
-msgid "KEYBOARD"
-msgstr "ΠΛΗΚΤΡΟΛΟΓΙΟ"
 
 #. Batocera: GAMEPAD %i
 msgid "GAMEPAD {}"

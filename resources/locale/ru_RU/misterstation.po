@@ -27,11 +27,56 @@ msgstr "'{}' удалено из '{}'"
 msgid "Press again to remove from '{}'"
 msgstr "Нажмите ещё раз, чтобы удалить из '{}'"
 
-msgid "QUIT"
-msgstr "ВЫХОД"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "ТЕМА УСПЕШНО УСТАНОВЛЕНА"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "ТЕМА УДАЛЕНА"
+
+msgid "INVALID THEME LIST"
+msgstr "НЕВЕРНЫЙ СПИСОК ТЕМ"
+
+msgid "NOT ENOUGH FREE SPACE ({} MB NEEDED, {} MB FREE)"
+msgstr "НЕДОСТАТОЧНО СВОБОДНОГО МЕСТА (НУЖНО {} MB, СВОБОДНО {} MB)"
+
+msgid "download failed ({})"
+msgstr "ошибка загрузки ({})"
+
+msgid "Downloading {}"
+msgstr "Загрузка {}"
+
+msgid "CANNOT INSTALL THE THEME: {}"
+msgstr "НЕ УДАЛОСЬ УСТАНОВИТЬ ТЕМУ: {}"
+
+msgid "INVALID THEME URL"
+msgstr "НЕВЕРНЫЙ URL ТЕМЫ"
+
+msgid "Extracting {}"
+msgstr "Распаковка {}"
+
+msgid "NO THEME FOUND IN THE ARCHIVE"
+msgstr "В АРХИВЕ НЕ НАЙДЕНО ТЕМЫ"
+
+msgid "THEME NOT FOUND"
+msgstr "ТЕМА НЕ НАЙДЕНА"
+
+msgid "Removing {}"
+msgstr "Удаление {}"
+
+msgid "CANNOT REMOVE THE THEME: {}"
+msgstr "НЕ УДАЛОСЬ УДАЛИТЬ ТЕМУ: {}"
+
+msgid "DOWNLOADING {}/{}"
+msgstr "ЗАГРУЗКА {}/{}"
+
+msgid "INTERNAL ERROR"
+msgstr "ВНУТРЕННЯЯ ОШИБКА"
 
 msgid "AN ERROR OCCURRED"
 msgstr "ОШИБКА"
+
+msgid "QUIT"
+msgstr "ВЫХОД"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -49,6 +94,9 @@ msgstr "ДА"
 msgid "NO"
 msgstr "НЕТ"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "НЕТ ПОДХОДЯЩИХ ИГР."
+
 msgid "PLEASE WAIT"
 msgstr "ПОДОЖДИТЕ"
 
@@ -58,6 +106,16 @@ msgstr "ZAPAROO"
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ЗАПИСАТЬ NFC-МЕТКУ ДЛЯ ЭТОЙ ИГРЫ"
 
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"ЧТОБЫ ЗАПИСАТЬ КОМАНДУ ЗАПУСКА ДЛЯ\n"
+"'{}'\n"
+"НАЖМИТЕ КНОПКУ ЗАПИСИ И ПОДНЕСИТЕ NFC-МЕТКУ К ЗАПИСЫВАЮЩЕМУ УСТРОЙСТВУ"
+
 msgid "WRITE"
 msgstr "ЗАПИСАТЬ"
 
@@ -66,6 +124,15 @@ msgstr "ОТМЕНА"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "ПРИЛОЖИТЕ МЕТКУ К ЗАПИСЫВАЮЩЕМУ УСТРОЙСТВУ…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "МЕТКА УСПЕШНО ЗАПИСАНА"
+
+msgid "OK"
+msgstr "ОК"
+
+msgid "CLOSE"
+msgstr "ЗАКРЫТЬ"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -124,9 +191,6 @@ msgstr "ЗАГРУЗКА"
 
 msgid "SEARCH FOR"
 msgstr "ПОИСК ДЛЯ"
-
-msgid "DOWNLOADING VIDEO"
-msgstr "ЗАГРУЗКА ВИДЕО"
 
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
@@ -275,8 +339,10 @@ msgstr "НАСТРОЙКИ"
 msgid "CONTROLLER MAPPING"
 msgstr "НАСТРОЙКА КОНТРОЛЛЕРОВ"
 
-msgid "OK"
-msgstr "ОК"
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"ВЫ СОБИРАЕТЕСЬ НАСТРОИТЬ КОНТРОЛЛЕР. НАЗНАЧАЙТЕ КНОПКИ ПО ИХ РАСПОЛОЖЕНИЮ, А НЕ ПО НАДПИСЯМ НА НИХ. ЕСЛИ У ВАС НЕТ ОТДЕЛЬНОЙ КНОПКИ ДЛЯ ХОТКЕЯ, ИСПОЛЬЗУЙТЕ КНОПКУ SELECT. ПРОПУСТИТЕ ВСЕ КНОПКИ/СТИКИ, КОТОРЫХ У ВАС НЕТ, УДЕРЖИВАЯ ЛЮБУЮ КНОПКУ. ПО ЗАВЕРШЕНИИ НАЖМИТЕ ВОСТОЧНУЮ КНОПКУ ДЛЯ ПОДТВЕРЖДЕНИЯ."
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "НАСТРОЙКИ SINDEN GUN"
@@ -377,6 +443,11 @@ msgid ""
 "RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
 msgstr ""
 "СБРОСИТЬ СОПОСТАВЛЕНИЯ MAIN_MISTER ДЛЯ {}? БУДЕТ УДАЛЕНО ФАЙЛОВ: {}, ВКЛЮЧАЯ СОПОСТАВЛЕНИЯ КАЖДОГО ЯДРА."
+
+msgid ""
+"{} MAPPING FILE(S) OF {} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."
+msgstr ""
+"УДАЛЕНО ФАЙЛОВ СОПОСТАВЛЕНИЯ ДЛЯ {1}: {0}. ПОСЛЕ СЛЕДУЮЩЕГО ЗАПУСКА MAIN_MISTER ИСПОЛЬЗУЕТ СОПОСТАВЛЕНИЕ ПО УМОЛЧАНИЮ."
 
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr "НЕ УДАЛОСЬ УДАЛИТЬ ФАЙЛЫ СОПОСТАВЛЕНИЙ: {}"
@@ -641,6 +712,18 @@ msgstr "УПРАВЛЕНИЕ ЗАСТАВКОЙ"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "ПОВЕДЕНИЕ ЗАСТАВКИ"
 
+msgid "dim"
+msgstr "затемнение"
+
+msgid "black"
+msgstr "чёрный"
+
+msgid "random video"
+msgstr "случайное видео"
+
+msgid "slideshow"
+msgstr "слайдшоу"
+
 msgid ""
 "The \"Random Video\" screensaver shows videos from your gamelist.\n"
 "\n"
@@ -693,9 +776,24 @@ msgstr ""
 "\n"
 "Время до спящего режима изменено на {} мин."
 
+msgid "VIDEO SCREENSAVER"
+msgstr "ВИДЕО ЗАСТАВКА"
+
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "НАСТРОЙКИ СЛАЙДШОУ ЗАСТАВКИ"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "УМЕНЬШИТЬ"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "УВЕЛИЧИТЬ"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "ДВИГАТЬ"
 
 msgid "MAIN MENU"
 msgstr "ГЛАВНОЕ МЕНЮ"
@@ -793,6 +891,21 @@ msgstr "АНИМАЦИЯ КАРУСЕЛИ"
 msgid "TRANSITION STYLE"
 msgstr "СТИЛЬ ПЕРЕХОДОВ"
 
+msgid "fade"
+msgstr "затухание"
+
+msgid "slide"
+msgstr "слайд"
+
+msgid "instant"
+msgstr "мгновенно"
+
+msgid "fade & slide"
+msgstr "затухание и слайд"
+
+msgid "auto"
+msgstr "авто"
+
 msgid "THEME SET"
 msgstr "ТЕМА"
 
@@ -838,8 +951,28 @@ msgstr "ЛИМИТ VRAM"
 msgid "POWER SAVER MODES"
 msgstr "РЕЖИМ ЭНЕРГОСБЕРЕЖЕНИЯ"
 
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "ОТКЛЮЧЕНО"
+
+msgid "default"
+msgstr "по умолчанию"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "РАСШИРЕННЫЙ"
+
 msgid "SAVE METADATA"
 msgstr "СОХРАНЕНИЕ МЕТАДАННЫХ"
+
+msgid "on exit"
+msgstr "при выходе"
+
+msgid "always"
+msgstr "всегда"
+
+msgid "never"
+msgstr "никогда"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -888,6 +1021,9 @@ msgstr "ВЫКЛЮЧИТЬ СИСТЕМУ?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "ВЫКЛЮЧИТЬ СИСТЕМУ"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "ЭТА ФУНКЦИЯ ОТКЛЮЧЕНА ВО ВРЕМЯ СКАНИРОВАНИЯ"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ВВЕДИТЕ КОД ДЛЯ РАЗБЛОКИРОВКИ"
@@ -1048,6 +1184,13 @@ msgstr "РУКОВОДСТВО ПОЛЬЗОВАТЕЛЯ"
 msgid "choose"
 msgstr "ВЫБРАТЬ"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"НЕКОТОРЫЕ ФАЙЛЫ, РАСПОЛОЖЕНЫ ВНЕ ПАПКИ СО СПИСКОМ ИГР.\n"
+"ВЫ ХОТИТЕ СОЗДАТЬ КОПИЮ ЭТИХ ФАЙЛОВ В ПАПКУ СО СПИСКОМ ИГР?"
+
 msgid "SAVE CHANGES?"
 msgstr "СОХРАНИТЬ ИЗМЕНЕНИЯ?"
 
@@ -1092,6 +1235,9 @@ msgstr "ВСЕ"
 
 msgid "INCLUDE GAMES FROM"
 msgstr "ВКЛЮЧИТЬ ИГРЫ ИЗ"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ВЫ НЕ ПОДКЛЮЧЕНЫ К СЕТИ"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1210,8 +1356,22 @@ msgstr "ПРОШЛЫЕ 3 МЕСЯЦА"
 msgid "LAST YEAR"
 msgstr "ПРОШЛЫЙ ГОД"
 
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"ВНИМАНИЕ: НЕКОТОРЫЕ ИЗ ВЫБРАННЫХ СИСТЕМ НЕ СОДЕРЖАТ ДАННЫХ О ПЛАТФОРМЕ. РЕЗУЛЬТАТ МОЖЕТ ЗАТРОНУТЬ ДРУГИЕ СИСТЕМЫ!\n"
+"ПРОДОЛЖИТЬ В ЛЮБОМ СЛУЧАЕ?"
+
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "ДАННЫЕ ЗАГРУЖАЮТСЯ. ОСТАНОВИТЬ?"
+
+msgid ""
+"CONFIGURED SCRAPER IS NO LONGER AVAILABLE.\n"
+"PLEASE CHANGE THE SCRAPING SOURCE IN THE SETTINGS."
+msgstr ""
+"ВЫБРАННЫЙ ИСТОЧНИК ДАННЫХ БОЛЬШЕ НЕДОСТУПЕН.\n"
+"ВЫБЕРИТЕ ДРУГОЙ ИСТОЧНИК ЗАГРУЗКИ В НАСТРОЙКАХ."
 
 msgid "GAMES TO SCRAPE FOR"
 msgstr "ЗАГРУЗКА ДЛЯ"
@@ -1345,6 +1505,15 @@ msgstr "ИСПОЛЬЗОВАТЬ БАНЕР КАК ИНФОРМАЦИЮ О ИГ�
 msgid "DECORATION SET USED"
 msgstr "ИСПОЛЬЗУЕТСЯ НАБОР РАМОК (ОВЕРЛЕЕВ)"
 
+msgid "none"
+msgstr "нет"
+
+msgid "systems"
+msgstr "системы"
+
+msgid "random"
+msgstr "случайно"
+
 msgid "SWAP MEDIA AFTER (SECS)"
 msgstr "СМЕНА МЕДИА ЧЕРЕЗ (СЕК)"
 
@@ -1391,6 +1560,9 @@ msgstr "ВКЛ"
 msgid "OFF"
 msgstr "ВЫКЛ"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "ВЫ ДОЛЖНЫ ПРИМЕНИТЬ ТЕМУ ПЕРЕД ИЗМЕНЕНИЕМ НАСТРОЕК"
+
 msgid "GAMELIST STYLE"
 msgstr "СТИЛЬ СПИСКА ИГР"
 
@@ -1409,6 +1581,12 @@ msgstr "ЗНАЧЕНИЕ ПО УМОЛЧАНИЮ"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "СБРОСИТЬ НАСТРОЙКИ"
 
+msgid "AFTER NAME"
+msgstr "ПОСЛЕ НАЗВАНИЯ"
+
+msgid "BEFORE NAME"
+msgstr "ПЕРЕД НАЗВАНИЕМ"
+
 msgid "GAMELIST OPTIONS"
 msgstr "НАСТРОЙКА СПИСКА ИГР"
 
@@ -1418,12 +1596,6 @@ msgstr "ИЗБРАННЫЕ ВВЕРХУ СПИСКА"
 msgid "SHOW FOLDERS"
 msgstr "ПОКАЗАТЬ ПАПКИ"
 
-msgid "always"
-msgstr "всегда"
-
-msgid "never"
-msgstr "никогда"
-
 msgid "having multiple games"
 msgstr "несколько игр"
 
@@ -1432,12 +1604,6 @@ msgstr "ПОКАЗАТЬ '..' РОДИТЕЛЬСКОЙ ПАПКИ"
 
 msgid "ICONS"
 msgstr "ИКОНКИ"
-
-msgid "AFTER NAME"
-msgstr "ПОСЛЕ НАЗВАНИЯ"
-
-msgid "BEFORE NAME"
-msgstr "ПЕРЕД НАЗВАНИЕМ"
 
 msgid "SHOW TAGS ICONS"
 msgstr "ПОКАЗЫВАТЬ ИКОНКИ ТЕГОВ"
@@ -1511,6 +1677,9 @@ msgstr "РАСТЯНУТЬ ВИДЕО"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "ИСПОЛЬЗОВАТЬ OMX ПЛЕЕР ДЛЯ ЗАСТАВКИ"
 
+msgid "start & end"
+msgstr "начало и конец"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "ПОКАЗАТЬ ИНФОРМАЦИЮ ОБ ИГРЕ"
@@ -1522,11 +1691,34 @@ msgstr "ОТКЛЮЧИТЬ ЗВУК В ВИДЕО"
 msgid "VIDEO RESOLUTION"
 msgstr "РАЗРЕШЕНИЕ ВИДЕО"
 
+msgid "original"
+msgstr "исходный"
+
+msgid "low"
+msgstr "низкий"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "СРЕДНИЙ"
+
+msgid "high"
+msgstr "высокий"
+
+msgid "max"
+msgstr "максимальный"
+
 msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
 msgstr "VLC: РАЗРЕШЕНИЕ ВИДЕО ЗАСТАВКИ"
 
 msgid "GAME INFO ALIGNMENT"
 msgstr "ВЫРАВНИВАНИЕ ИНФО ОБ ИГРЕ"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "ВЛЕВО"
+
+msgid "center"
+msgstr "по центру"
 
 msgid "OMX: GAME INFO ALIGNMENT"
 msgstr "OMX: ВЫРАВНИВАНИЕ ИНФО ОБ ИГРЕ"
@@ -1609,11 +1801,121 @@ msgstr "ДАТА И ВРЕМЯ"
 msgid "UPDATES"
 msgstr "ОБНОВЛЕНИЯ"
 
+msgid ""
+"PAIR WITH '{}'?\n"
+"CHECK THAT IT SHOWS {}."
+msgstr ""
+"СОПРЯЧЬ С '{}'?\n"
+"ПРОВЕРЬТЕ, ЧТО НА НЁМ ОТОБРАЖАЕТСЯ {}."
+
+msgid "ACCEPT THE PAIRING OF '{}'?"
+msgstr "ПРИНЯТЬ СОПРЯЖЕНИЕ С '{}'?"
+
+msgid "ALLOW '{}' TO USE THE SERVICE {}?"
+msgstr "РАЗРЕШИТЬ '{}' ИСПОЛЬЗОВАТЬ СЛУЖБУ {}?"
+
+msgid "PIN CODE FOR {}"
+msgstr "PIN-КОД ДЛЯ {}"
+
 msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
 msgstr "НЕВЕРНЫЙ PIN-КОД: ОТ 1 ДО 16 СИМВОЛОВ"
 
+msgid "PASSKEY FOR {}"
+msgstr "КЛЮЧ ДОСТУПА ДЛЯ {}"
+
 msgid "INVALID PASSKEY: 6 DIGITS"
 msgstr "НЕВЕРНЫЙ КЛЮЧ ДОСТУПА: 6 ЦИФР"
+
+msgid "TYPE {} ON '{}', THEN PRESS ENTER."
+msgstr "ВВЕДИТЕ {} НА '{}', ЗАТЕМ НАЖМИТЕ ENTER."
+
+msgid "PAIRED WITH {}"
+msgstr "СОПРЯЖЕНО С {}"
+
+msgid "PAIRING WITH {} FAILED ({})"
+msgstr "ОШИБКА СОПРЯЖЕНИЯ С {} ({})"
+
+msgid "COULD NOT TRUST {} ({})"
+msgstr "НЕ УДАЛОСЬ СДЕЛАТЬ {} ДОВЕРЕННЫМ ({})"
+
+msgid "CONNECTED TO {}"
+msgstr "ПОДКЛЮЧЕНО К {}"
+
+msgid "CONNECTION TO {} FAILED ({})"
+msgstr "ОШИБКА ПОДКЛЮЧЕНИЯ К {} ({})"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} отключен"
+
+msgid "COULD NOT DISCONNECT {} ({})"
+msgstr "НЕ УДАЛОСЬ ОТКЛЮЧИТЬ {} ({})"
+
+msgid "{} FORGOTTEN"
+msgstr "{} ЗАБЫТО"
+
+msgid "COULD NOT FORGET {} ({})"
+msgstr "НЕ УДАЛОСЬ ЗАБЫТЬ {} ({})"
+
+msgid "BLUETOOTH POWER FAILED ({})"
+msgstr "ОШИБКА ПИТАНИЯ BLUETOOTH ({})"
+
+msgid "BLUETOOTH SEARCH FAILED ({})"
+msgstr "ОШИБКА ПОИСКА BLUETOOTH ({})"
+
+msgid "BLUETOOTH ADAPTER RESET"
+msgstr "АДАПТЕР BLUETOOTH СБРОШЕН"
+
+msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
+msgstr "ОШИБКА СБРОСА АДАПТЕРА BLUETOOTH ({})"
+
+msgid "PAIRING..."
+msgstr "СОПРЯЖЕНИЕ..."
+
+msgid "TRUSTING..."
+msgstr "ДОБАВЛЕНИЕ В ДОВЕРЕННЫЕ..."
+
+msgid "CONNECTING..."
+msgstr "ПОДКЛЮЧЕНИЕ..."
+
+msgid "DISCONNECTING..."
+msgstr "ОТКЛЮЧЕНИЕ..."
+
+msgid "FORGETTING..."
+msgstr "УДАЛЕНИЕ..."
+
+msgid "GAMEPAD"
+msgstr "ГЕЙМПАД"
+
+msgid "KEYBOARD"
+msgstr "КЛАВИАТУРА"
+
+msgid "MOUSE"
+msgstr "МЫШЬ"
+
+msgid "TABLET"
+msgstr "ПЛАНШЕТ"
+
+msgid "AUDIO"
+msgstr "АУДИО"
+
+msgid "PHONE"
+msgstr "ТЕЛЕФОН"
+
+msgid "COMPUTER"
+msgstr "КОМПЬЮТЕР"
+
+msgid "CONNECTED  {} %"
+msgstr "ПОДКЛЮЧЕНО  {} %"
+
+msgid "CONNECTED"
+msgstr "ПОДКЛЮЧЕНО"
+
+msgid "NOT CONNECTED"
+msgstr "НЕ ПОДКЛЮЧЕНО"
+
+msgid "REFRESH"
+msgstr "ОБНОВИТЬ"
 
 msgid "STATUS"
 msgstr "СОСТОЯНИЕ"
@@ -1659,6 +1961,9 @@ msgstr "УСТРОЙСТВА ПОБЛИЗОСТИ"
 msgid "SEARCHING..."
 msgstr "Поиск..."
 
+msgid "PAIRING WITH {}..."
+msgstr "СОПРЯЖЕНИЕ С {}..."
+
 msgid "FORGET ALL DEVICES"
 msgstr "ЗАБЫТЬ ВСЕ УСТРОЙСТВА"
 
@@ -1673,6 +1978,13 @@ msgstr "USB-АДАПТЕР BLUETOOTH НЕ НАЙДЕН"
 
 msgid "USB BLUETOOTH ADAPTER RESET"
 msgstr "USB-АДАПТЕР BLUETOOTH СБРОШЕН"
+
+msgid ""
+"THE ADAPTER COULD NOT BE RESET:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ СБРОСИТЬ АДАПТЕР:\n"
+"{}"
 
 msgid "DEVICE OPTIONS"
 msgstr "ОПЦИИ УСТРОЙСТВА"
@@ -1696,14 +2008,32 @@ msgstr "ПОДКЛЮЧИТЬ"
 msgid "FORGET THIS DEVICE"
 msgstr "ЗАБЫТЬ ЭТО УСТРОЙСТВО"
 
+msgid "FORGET '{}'?"
+msgstr "ЗАБЫТЬ '{}'?"
+
+msgid "NOT DEFINED"
+msgstr "НЕ ЗАДАНО"
+
 msgid "NO CONTROLLERS DETECTED"
 msgstr "КОНТРОЛЛЕРЫ НЕ ОБНАРУЖЕНЫ"
+
+msgid "NOT CONFIGURED"
+msgstr "НЕ НАСТРОЕНО"
 
 msgid "BLUETOOTH SETTINGS"
 msgstr "НАСТРОЙКИ BLUETOOTH"
 
 msgid "ES CONFIGURATION"
 msgstr "НАСТРОЙКА ES"
+
+msgid "CONFIGURED"
+msgstr "НАСТРОЕНО"
+
+msgid "UNREADABLE"
+msgstr "НЕ ЧИТАЕТСЯ"
+
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "НЕ УСТРОЙСТВО ВВОДА MISTER"
 
 msgid "MISTER MAPPING"
 msgstr "СОПОСТАВЛЕНИЕ MISTER"
@@ -1719,6 +2049,29 @@ msgstr "СБРОСИТЬ СОПОСТАВЛЕНИЯ MISTER"
 
 msgid "MISTER MAPPINGS RESET"
 msgstr "СОПОСТАВЛЕНИЯ MISTER СБРОШЕНЫ"
+
+msgid ""
+"THE MAPPINGS COULD NOT BE DELETED:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ УДАЛИТЬ СОПОСТАВЛЕНИЯ:\n"
+"{}"
+
+msgid ""
+"DELETE THE {} MISTER MAPPING FILE OF '{}'?\n"
+"MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgid_plural ""
+"DELETE THE {} MISTER MAPPING FILES OF '{}'?\n"
+"MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgstr[0] ""
+"УДАЛИТЬ {} ФАЙЛ СОПОСТАВЛЕНИЯ MISTER ДЛЯ '{}'?\n"
+"MAIN_MISTER БУДЕТ ИСПОЛЬЗОВАТЬ СОПОСТАВЛЕНИЕ ПО УМОЛЧАНИЮ."
+msgstr[1] ""
+"УДАЛИТЬ {} ФАЙЛА СОПОСТАВЛЕНИЯ MISTER ДЛЯ '{}'?\n"
+"MAIN_MISTER БУДЕТ ИСПОЛЬЗОВАТЬ СОПОСТАВЛЕНИЕ ПО УМОЛЧАНИЮ."
+msgstr[2] ""
+"УДАЛИТЬ {} ФАЙЛОВ СОПОСТАВЛЕНИЯ MISTER ДЛЯ '{}'?\n"
+"MAIN_MISTER БУДЕТ ИСПОЛЬЗОВАТЬ СОПОСТАВЛЕНИЕ ПО УМОЛЧАНИЮ."
 
 msgid "Afghanistan"
 msgstr "Афганистан"
@@ -2467,20 +2820,57 @@ msgstr "Зимбабве"
 msgid "Åland Islands"
 msgstr "Аландские острова"
 
+msgid "SYNCHRONIZED"
+msgstr "СИНХРОНИЗИРОВАНО"
+
+msgid "NOT SYNCHRONIZED"
+msgstr "НЕ СИНХРОНИЗИРОВАНО"
+
+msgid "SYNCHRONIZATION UNKNOWN"
+msgstr "СИНХРОНИЗАЦИЯ НЕИЗВЕСТНА"
+
+msgid "NTP RUNNING"
+msgstr "NTP РАБОТАЕТ"
+
+msgid "NTP STOPPED"
+msgstr "NTP ОСТАНОВЛЕН"
+
 msgid "TIME ZONE"
 msgstr "ЧАСОВОЙ ПОЯС"
+
+msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
+msgstr "НЕ ИСПОЛЬЗУЕТСЯ: /ETC/LOCALTIME УКАЗЫВАЕТ НА ДРУГОЙ ФАЙЛ"
 
 msgid "CLOCK"
 msgstr "ЧАСЫ"
 
+msgid "NOT SET"
+msgstr "НЕ ЗАДАН"
+
 msgid "DATE AND TIME"
 msgstr "ДАТА И ВРЕМЯ"
+
+msgid "FROM {}"
+msgstr "С СЕРВЕРА {}"
 
 msgid "SYNC CLOCK NOW"
 msgstr "СИНХРОНИЗИРОВАТЬ ЧАСЫ"
 
 msgid "SYNCHRONIZING THE CLOCK..."
 msgstr "СИНХРОНИЗАЦИЯ ЧАСОВ..."
+
+msgid "CLOCK SYNCHRONIZED ({} S)"
+msgstr "ЧАСЫ СИНХРОНИЗИРОВАНЫ ({} С)"
+
+msgid ""
+"COULD NOT SYNCHRONIZE THE CLOCK:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ СИНХРОНИЗИРОВАТЬ ЧАСЫ:\n"
+"{}"
+
+msgid "NOT FITTED"
+msgstr "НЕ УСТАНОВЛЕНЫ"
 
 msgid "REAL-TIME CLOCK"
 msgstr "ЧАСЫ РЕАЛЬНОГО ВРЕМЕНИ"
@@ -2494,6 +2884,13 @@ msgstr "СОХРАНЕНИЕ ВРЕМЕНИ..."
 msgid "TIME SAVED TO THE RTC"
 msgstr "ВРЕМЯ СОХРАНЕНО В RTC"
 
+msgid ""
+"COULD NOT SAVE THE TIME TO THE RTC:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ СОХРАНИТЬ ВРЕМЯ В RTC:\n"
+"{}"
+
 msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
 msgstr "СНАЧАЛА НУЖНО СИНХРОНИЗИРОВАТЬ ЧАСЫ"
 
@@ -2506,11 +2903,27 @@ msgstr "MAC-АДРЕС"
 msgid "SETTING THE TIME ZONE..."
 msgstr "УСТАНОВКА ЧАСОВОГО ПОЯСА..."
 
+msgid "TIME ZONE: {}"
+msgstr "ЧАСОВОЙ ПОЯС: {}"
+
+msgid ""
+"COULD NOT SET THE TIME ZONE:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ УСТАНОВИТЬ ЧАСОВОЙ ПОЯС:\n"
+"{}"
+
 msgid "CURRENT ADDRESS"
 msgstr "ТЕКУЩИЙ АДРЕС"
 
 msgid "NO ETHERNET"
 msgstr "НЕТ ETHERNET"
+
+msgid "THE ADDRESS EVERY MISTER SHARES"
+msgstr "АДРЕС, ОБЩИЙ ДЛЯ ВСЕХ MISTER"
+
+msgid "APPLIES AT THE NEXT RESTART"
+msgstr "ПРИМЕНИТСЯ ПОСЛЕ ПЕРЕЗАГРУЗКИ"
 
 msgid "AT THE NEXT RESTART"
 msgstr "ПОСЛЕ ПЕРЕЗАГРУЗКИ"
@@ -2527,14 +2940,141 @@ msgstr "ЛОКАЛЬНО АДМИНИСТРИРУЕМЫЙ, УНИКАЛЬНЫЙ 
 msgid "ENTER AN ADDRESS"
 msgstr "ВВЕСТИ АДРЕС"
 
+msgid ""
+"INVALID MAC ADDRESS:\n"
+"{}"
+msgstr ""
+"НЕВЕРНЫЙ MAC-АДРЕС:\n"
+"{}"
+
 msgid "SAVING THE MAC ADDRESS..."
 msgstr "СОХРАНЕНИЕ MAC-АДРЕСА..."
+
+msgid ""
+"COULD NOT SAVE THE MAC ADDRESS:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ СОХРАНИТЬ MAC-АДРЕС:\n"
+"{}"
+
+msgid "{} FREE OF {}"
+msgstr "СВОБОДНО {} ИЗ {}"
 
 msgid "VERSIONS"
 msgstr "ВЕРСИИ"
 
+msgid "BUILT {}"
+msgstr "СБОРКА {}"
+
+msgid "KERNEL"
+msgstr "ЯДРО LINUX"
+
+msgid "LOAD"
+msgstr "НАГРУЗКА"
+
+msgid "N/A"
+msgstr "N/A"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Температура"
+
+msgid "{} MB FREE OF {} MB"
+msgstr "СВОБОДНО {} MB ИЗ {} MB"
+
+msgid "MEMORY"
+msgstr "ПАМЯТЬ"
+
+msgid "UPTIME"
+msgstr "ВРЕМЯ РАБОТЫ"
+
+msgid "DISPLAY"
+msgstr "ЭКРАН"
+
+msgid "SD CARD"
+msgstr "SD-КАРТА"
+
+msgid "NETWORK SHARE"
+msgstr "СЕТЕВАЯ ПАПКА"
+
+msgid "MISTER STORAGE"
+msgstr "МЕСТО ХРАНЕНИЯ MISTER"
+
 msgid "NETWORK"
 msgstr "СЕТЬ"
+
+msgid "HOSTNAME"
+msgstr "ИМЯ ХОСТА"
+
+msgid "IP ADDRESS"
+msgstr "IP АДРЕС"
+
+msgid "CONNECTED, {} MB/S"
+msgstr "ПОДКЛЮЧЕНО, {} MB/S"
+
+msgid "GATEWAY"
+msgstr "ШЛЮЗ"
+
+msgid "ADAPTERS"
+msgstr "АДАПТЕРЫ"
+
+msgid "VIDEO OUTPUT"
+msgstr "ВИДЕО ВЫХОД"
+
+msgid "ANALOG OUTPUT"
+msgstr "АНАЛОГОВЫЙ ВЫХОД"
+
+msgid "PICTURE"
+msgstr "ИЗОБРАЖЕНИЕ"
+
+msgid "MENU AND OSD"
+msgstr "МЕНЮ И OSD"
+
+msgid "BOOT"
+msgstr "ЗАГРУЗКА"
+
+msgid "EXPERT"
+msgstr "ЭКСПЕРТ"
+
+msgid "LOW LATENCY"
+msgstr "НИЗКАЯ ЗАДЕРЖКА"
+
+msgid "FIT THE SCREEN"
+msgstr "ПО РАЗМЕРУ ЭКРАНА"
+
+msgid "INTEGER"
+msgstr "ЦЕЛОЧИСЛЕННОЕ"
+
+msgid "HALF STEPS"
+msgstr "ШАГ 1/2"
+
+msgid "QUARTER STEPS"
+msgstr "ШАГ 1/4"
+
+msgid "INTEGER, CORE ASPECT"
+msgstr "ЦЕЛОЧИСЛ., ПРОПОРЦИИ ЯДРА"
+
+msgid "INTEGER, DISPLAY ASPECT"
+msgstr "ЦЕЛОЧИСЛ., ПРОПОРЦИИ ЭКРАНА"
+
+msgid "LIMITED 16-235"
+msgstr "ОГРАНИЧЕННЫЙ 16-235"
+
+msgid "LIMITED 16-255"
+msgstr "ОГРАНИЧЕННЫЙ 16-255"
+
+msgid "SUBCARRIER"
+msgstr "ПОДНЕСУЩАЯ"
+
+msgid ""
+"COULD NOT READ MISTER.INI:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ПРОЧИТАТЬ MISTER.INI:\n"
+"{}"
+
+msgid "ALL CORES"
+msgstr "ВСЕ ЯДРА"
 
 msgid "MISTER.INI"
 msgstr "MISTER.INI"
@@ -2561,14 +3101,62 @@ msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
 msgstr ""
 "СОХРАНЯЮТСЯ ПРИ ВЫХОДЕ ИЗ МЕНЮ, ПРИМЕНЯЮТСЯ ПРИ ЗАПУСКЕ СЛЕДУЮЩЕГО ЯДРА"
 
+msgid ""
+"COULD NOT READ THE INI FILE:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ПРОЧИТАТЬ INI-ФАЙЛ:\n"
+"{}"
+
+msgid "ANOTHER CORE..."
+msgstr "ДРУГОЕ ЯДРО..."
+
 msgid "CORE NAME"
 msgstr "ИМЯ ЯДРА"
+
+msgid "ALSO SET FOR {}"
+msgstr "ТАКЖЕ ЗАДАНО ДЛЯ {}"
+
+msgid "DEFAULT"
+msgstr "ПО УМОЛЧАНИЮ"
+
+msgid "ALL CORES: {}"
+msgstr "ВСЕ ЯДРА: {}"
+
+msgid "USED AT THE NEXT RESTART"
+msgstr "ПРИМЕНИТСЯ ПОСЛЕ ПЕРЕЗАГРУЗКИ"
+
+msgid "MISTERSTATION'S SCREEN FOLLOWS AT THE NEXT RESTART"
+msgstr "ЭКРАН MISTERSTATION ИЗМЕНИТСЯ ПОСЛЕ ПЕРЕЗАГРУЗКИ"
+
+msgid "SETTINGS FOR {}"
+msgstr "НАСТРОЙКИ ДЛЯ {}"
+
+msgid "MISTERSTATION NEEDS IT"
+msgstr "НУЖНО ДЛЯ MISTERSTATION"
+
+msgid "AS FOR ALL CORES"
+msgstr "КАК ДЛЯ ВСЕХ ЯДЕР"
 
 msgid "SAVING MISTER.INI..."
 msgstr "СОХРАНЕНИЕ MISTER.INI..."
 
+msgid ""
+"COULD NOT SAVE MISTER.INI:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ СОХРАНИТЬ MISTER.INI:\n"
+"{}"
+
 msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
 msgstr "MISTER.INI СОХРАНЁН: ПРИМЕНИТСЯ ПРИ ЗАПУСКЕ СЛЕДУЮЩЕГО ЯДРА"
+
+msgid ""
+"MISTER.INI WAS CHANGED BY ANOTHER PROGRAM WHILE THIS MENU WAS OPEN.\n"
+"APPLY YOUR CHANGES TO ITS NEW CONTENT?"
+msgstr ""
+"MISTER.INI БЫЛ ИЗМЕНЁН ДРУГОЙ ПРОГРАММОЙ, ПОКА ЭТО МЕНЮ БЫЛО ОТКРЫТО.\n"
+"ПРИМЕНИТЬ ВАШИ ИЗМЕНЕНИЯ К ЕГО НОВОМУ СОДЕРЖИМОМУ?"
 
 msgid "APPLY"
 msgstr "ПРИМЕНИТЬ"
@@ -2576,17 +3164,93 @@ msgstr "ПРИМЕНИТЬ"
 msgid "DISCARD"
 msgstr "ОТБРОСИТЬ"
 
-msgid "IP ADDRESS"
-msgstr "IP АДРЕС"
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "УСТРОЙСТВА ВВОДА"
+
+msgctxt "mister.ini"
+msgid "FULL"
+msgstr "ПОЛНЫЙ"
+
+msgid "WRONG KEY FOR {}"
+msgstr "НЕВЕРНЫЙ КЛЮЧ ДЛЯ {}"
+
+msgid "{} IS NOT IN RANGE"
+msgstr "{} ВНЕ ЗОНЫ ДОСЯГАЕМОСТИ"
+
+msgid "THE ACCESS POINT REFUSED THE CONNECTION"
+msgstr "ТОЧКА ДОСТУПА ОТКЛОНИЛА ПОДКЛЮЧЕНИЕ"
+
+msgid "WI-FI SCAN FAILED"
+msgstr "ОШИБКА ПОИСКА СЕТЕЙ WI-FI"
+
+msgid "NO WI-FI ADAPTER FOUND"
+msgstr "АДАПТЕР WI-FI НЕ НАЙДЕН"
+
+msgid "WI-FI: ADD FAILED ({})"
+msgstr "WI-FI: ОШИБКА ДОБАВЛЕНИЯ ({})"
+
+msgid "WI-FI: CONNECT FAILED ({})"
+msgstr "WI-FI: ОШИБКА ПОДКЛЮЧЕНИЯ ({})"
+
+msgid "WI-FI: COUNTRY FAILED ({})"
+msgstr "WI-FI: ОШИБКА ВЫБОРА СТРАНЫ ({})"
+
+msgid "WI-FI: DISABLE FAILED ({})"
+msgstr "WI-FI: ОШИБКА ВЫКЛЮЧЕНИЯ ({})"
+
+msgid "WI-FI: DISCONNECT FAILED ({})"
+msgstr "WI-FI: ОШИБКА ОТКЛЮЧЕНИЯ ({})"
+
+msgid "WI-FI: ENABLE FAILED ({})"
+msgstr "WI-FI: ОШИБКА ВКЛЮЧЕНИЯ ({})"
+
+msgid "WI-FI: FORGET FAILED ({})"
+msgstr "WI-FI: ОШИБКА УДАЛЕНИЯ СЕТИ ({})"
+
+msgid "WI-FI: RECONNECT FAILED ({})"
+msgstr "WI-FI: ОШИБКА ПЕРЕПОДКЛЮЧЕНИЯ ({})"
+
+msgid "WI-FI: SAVE FAILED ({})"
+msgstr "WI-FI: ОШИБКА СОХРАНЕНИЯ ({})"
+
+msgid "WI-FI: SCAN FAILED ({})"
+msgstr "WI-FI: ОШИБКА ПОИСКА СЕТЕЙ ({})"
+
+msgid "ENTERPRISE"
+msgstr "ENTERPRISE"
+
+msgid "SCANNING..."
+msgstr "ПОИСК..."
+
+msgid "ADAPTER DISABLED"
+msgstr "АДАПТЕР ВЫКЛЮЧЕН"
+
+msgid "THE SYSTEM PARTITION STAYS WRITABLE UNTIL THE NEXT RESTART."
+msgstr "СИСТЕМНЫЙ РАЗДЕЛ ОСТАЁТСЯ ДОСТУПНЫМ ДЛЯ ЗАПИСИ ДО ПЕРЕЗАГРУЗКИ."
+
+msgid ""
+"THE CHANGE COULD NOT BE SAVED ON THE SD CARD: A LINUX UPDATE WILL UNDO IT."
+msgstr ""
+"НЕ УДАЛОСЬ СОХРАНИТЬ ИЗМЕНЕНИЕ НА SD-КАРТЕ: ОБНОВЛЕНИЕ LINUX ЕГО ОТМЕНИТ."
+
+msgid "CONNECTED (ETHERNET)"
+msgstr "ПОДКЛЮЧЕНО (ETHERNET)"
+
+msgid "CONNECTED (WI-FI)"
+msgstr "ПОДКЛЮЧЕНО (WI-FI)"
 
 msgid "NETWORK STATUS"
 msgstr "СОСТОЯНИЕ СЕТИ"
 
+msgid "NO ADAPTER"
+msgstr "НЕТ АДАПТЕРА"
+
+msgid "CONNECTED ({} MB/S)"
+msgstr "ПОДКЛЮЧЕНО ({} MB/S)"
+
 msgid "WI-FI"
 msgstr "WI-FI"
-
-msgid "HOSTNAME"
-msgstr "ИМЯ ХОСТА"
 
 msgid "ETHERNET SETTINGS"
 msgstr "НАСТРОЙКИ ETHERNET"
@@ -2600,14 +3264,26 @@ msgstr "ВКЛЮЧИТЬ WI-FI"
 msgid "WI-FI NETWORKS"
 msgstr "СЕТИ WI-FI"
 
-msgid "N/A"
-msgstr "N/A"
-
 msgid "WI-FI COUNTRY"
 msgstr "СТРАНА WI-FI"
 
 msgid "WI-FI IP SETTINGS"
 msgstr "НАСТРОЙКИ IP WI-FI"
+
+msgid ""
+"INVALID HOSTNAME: 1 TO 63 LETTERS, DIGITS AND HYPHENS, STARTING WITH A LETTER"
+msgstr ""
+"НЕВЕРНОЕ ИМЯ ХОСТА: ОТ 1 ДО 63 ЛАТИНСКИХ БУКВ, ЦИФР И ДЕФИСОВ, НАЧИНАЯ С БУКВЫ"
+
+msgid "HOSTNAME SET TO {}"
+msgstr "ИМЯ ХОСТА ИЗМЕНЕНО НА {}"
+
+msgid ""
+"THE HOSTNAME COULD NOT BE CHANGED:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ИЗМЕНИТЬ ИМЯ ХОСТА:\n"
+"{}"
 
 msgid "CONNECTION"
 msgstr "ПОДКЛЮЧЕНИЕ"
@@ -2631,8 +3307,23 @@ msgstr "СЕТЬ WI-FI НЕ НАЙДЕНА"
 msgid "ADD A HIDDEN NETWORK"
 msgstr "ДОБАВИТЬ СКРЫТУЮ СЕТЬ"
 
+msgid "CONNECTING TO {}..."
+msgstr "ПОДКЛЮЧЕНИЕ К {}..."
+
 msgid "FORGET THIS NETWORK"
 msgstr "ЗАБЫТЬ ЭТУ СЕТЬ"
+
+msgid "FORGET THE WI-FI NETWORK '{}'?"
+msgstr "ЗАБЫТЬ СЕТЬ WI-FI '{}'?"
+
+msgid "'{}' USES {} SECURITY, WHICH IS NOT SUPPORTED."
+msgstr "'{}' ИСПОЛЬЗУЕТ ЗАЩИТУ {}, КОТОРАЯ НЕ ПОДДЕРЖИВАЕТСЯ."
+
+msgid "WI-FI KEY FOR {}"
+msgstr "КЛЮЧ WI-FI ДЛЯ {}"
+
+msgid "INVALID KEY: 8 TO 63 CHARACTERS, OR 64 HEXADECIMAL DIGITS"
+msgstr "НЕВЕРНЫЙ КЛЮЧ: ОТ 8 ДО 63 СИМВОЛОВ ИЛИ 64 ШЕСТНАДЦАТЕРИЧНЫЕ ЦИФРЫ"
 
 msgid "NETWORK NAME (SSID)"
 msgstr "ИМЯ СЕТИ (SSID)"
@@ -2643,17 +3334,39 @@ msgstr "НЕВЕРНОЕ ИМЯ СЕТИ: ОТ 1 ДО 32 СИМВОЛОВ"
 msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
 msgstr "ПАРОЛЬ WI-FI (ПУСТО ДЛЯ ОТКРЫТОЙ СЕТИ)"
 
+msgid "INVALID IP ADDRESS"
+msgstr "НЕВЕРНЫЙ IP АДРЕС"
+
+msgid "INVALID GATEWAY"
+msgstr "НЕВЕРНЫЙ ШЛЮЗ"
+
+msgid "INVALID DNS SERVER"
+msgstr "НЕВЕРНЫЙ DNS-СЕРВЕР"
+
+msgid "INVALID SETTINGS: {}"
+msgstr "НЕВЕРНЫЕ НАСТРОЙКИ: {}"
+
+msgid "AUTOMATIC (DHCP)"
+msgstr "АВТОМАТИЧЕСКИ (DHCP)"
+
 msgid "IP CONFIGURATION"
 msgstr "НАСТРОЙКА IP"
-
-msgid "GATEWAY"
-msgstr "ШЛЮЗ"
 
 msgid "DNS SERVERS"
 msgstr "DNS-СЕРВЕРЫ"
 
+msgid ""
+"THE NETWORK SETTINGS COULD NOT BE APPLIED:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ПРИМЕНИТЬ НАСТРОЙКИ СЕТИ:\n"
+"{}"
+
 msgid "NETWORK SETTINGS UNCHANGED"
 msgstr "НАСТРОЙКИ СЕТИ НЕ ИЗМЕНЕНЫ"
+
+msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
+msgstr "НОВЫЕ НАСТРОЙКИ СЕТИ ПРИМЕНЕНЫ. СОХРАНИТЬ ИХ?"
 
 msgid "KEEP"
 msgstr "ОСТАВИТЬ"
@@ -2664,17 +3377,57 @@ msgstr "ВЕРНУТЬ"
 msgid "PREVIOUS NETWORK SETTINGS RESTORED"
 msgstr "ПРЕДЫДУЩИЕ НАСТРОЙКИ СЕТИ ВОССТАНОВЛЕНЫ"
 
+msgid ""
+"THE PREVIOUS NETWORK SETTINGS COULD NOT BE RESTORED:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ВОССТАНОВИТЬ ПРЕДЫДУЩИЕ НАСТРОЙКИ СЕТИ:\n"
+"{}"
+
+msgid "THE DEFAULT PASSWORD"
+msgstr "ПАРОЛЬ ПО УМОЛЧАНИЮ"
+
+msgid "CHANGED"
+msgstr "ИЗМЕНЁН"
+
+msgid "NO PASSWORD"
+msgstr "БЕЗ ПАРОЛЯ"
+
+msgid "FTP NOT INSTALLED"
+msgstr "FTP НЕ УСТАНОВЛЕН"
+
+msgid "DOWNLOADS ONLY"
+msgstr "ТОЛЬКО СКАЧИВАНИЕ"
+
+msgid "DOWNLOADS AND UPLOADS"
+msgstr "СКАЧИВАНИЕ И ЗАГРУЗКА"
+
 msgid "PASSWORDS"
 msgstr "ПАРОЛИ"
 
+msgid "{}, KEPT AFTER LINUX UPDATES"
+msgstr "{}, СОХРАНЯЕТСЯ ПРИ ОБНОВЛЕНИИ LINUX"
+
 msgid "ROOT PASSWORD"
 msgstr "ПАРОЛЬ АДМИНИСТРАТОРА"
+
+msgid "SAMBA IS NOT SET UP"
+msgstr "SAMBA НЕ НАСТРОЕНА"
 
 msgid "SAMBA PASSWORD"
 msgstr "ПАРОЛЬ SAMBA"
 
 msgid "SSH"
 msgstr "SSH"
+
+msgid "NOT GENERATED YET"
+msgstr "ЕЩЁ НЕ СОЗДАНЫ"
+
+msgid "SHARED BY EVERY MISTER INSTALL"
+msgstr "ОБЩИЕ ДЛЯ ВСЕХ УСТАНОВОК MISTER"
+
+msgid "UNIQUE TO THIS MISTER"
+msgstr "УНИКАЛЬНЫЕ ДЛЯ ЭТОГО MISTER"
 
 msgid "SSH HOST KEYS"
 msgstr "КЛЮЧИ ХОСТА SSH"
@@ -2685,14 +3438,25 @@ msgstr "СОЗДАТЬ НОВЫЕ КЛЮЧИ ХОСТА"
 msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
 msgstr "SSH-КЛИЕНТЫ, ПОДКЛЮЧАВШИЕСЯ РАНЕЕ, СООБЩАТ ОБ ИЗМЕНЕНИИ КЛЮЧА ХОСТА"
 
+msgid ""
+"NEW SSH HOST KEYS WILL REPLACE THE CURRENT ONES. SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY.\n"
+"GENERATE NEW HOST KEYS?"
+msgstr ""
+"НОВЫЕ КЛЮЧИ ХОСТА SSH ЗАМЕНЯТ ТЕКУЩИЕ. SSH-КЛИЕНТЫ, ПОДКЛЮЧАВШИЕСЯ РАНЕЕ, СООБЩАТ ОБ ИЗМЕНЕНИИ КЛЮЧА ХОСТА.\n"
+"СОЗДАТЬ НОВЫЕ КЛЮЧИ ХОСТА?"
+
 msgid "GENERATING SSH HOST KEYS..."
 msgstr "СОЗДАНИЕ КЛЮЧЕЙ ХОСТА SSH..."
 
 msgid "NEW SSH HOST KEYS GENERATED"
 msgstr "НОВЫЕ КЛЮЧИ ХОСТА SSH СОЗДАНЫ"
 
-msgid "GENERATE THE HOST KEYS"
-msgstr "СОЗДАТЬ КЛЮЧИ ХОСТА"
+msgid ""
+"COULD NOT GENERATE THE HOST KEYS:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ СОЗДАТЬ КЛЮЧИ ХОСТА:\n"
+"{}"
 
 msgid "FTP"
 msgstr "FTP"
@@ -2712,26 +3476,127 @@ msgstr "ОБНОВЛЕНИЕ НАСТРОЕК FTP..."
 msgid "ANONYMOUS UPLOADS DENIED"
 msgstr "АНОНИМНАЯ ЗАГРУЗКА ЗАПРЕЩЕНА"
 
-msgid "CHANGE THE FTP SETTINGS"
-msgstr "ИЗМЕНИТЬ НАСТРОЙКИ FTP"
+msgid ""
+"COULD NOT CHANGE THE FTP SETTINGS:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ИЗМЕНИТЬ НАСТРОЙКИ FTP:\n"
+"{}"
 
 msgid "MANAGE SERVICES"
 msgstr "УПРАВЛЕНИЕ СЕРВИСАМИ"
 
+msgid ""
+"THE SAMBA PASSWORD MUST HAVE 1 TO 128 PRINTABLE CHARACTERS, WITHOUT SPACES, QUOTES OR \\ $ ` * ? ["
+msgstr ""
+"ПАРОЛЬ SAMBA ДОЛЖЕН СОДЕРЖАТЬ ОТ 1 ДО 128 ПЕЧАТНЫХ СИМВОЛОВ, БЕЗ ПРОБЕЛОВ, КАВЫЧЕК И \\ $ ` * ? ["
+
+msgid "CHANGING THE ROOT PASSWORD..."
+msgstr "СМЕНА ПАРОЛЯ АДМИНИСТРАТОРА..."
+
+msgid "ROOT PASSWORD CHANGED"
+msgstr "ПАРОЛЬ АДМИНИСТРАТОРА ИЗМЕНЁН"
+
+msgid ""
+"COULD NOT CHANGE THE ROOT PASSWORD:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ИЗМЕНИТЬ ПАРОЛЬ АДМИНИСТРАТОРА:\n"
+"{}"
+
+msgid "CHANGING THE SAMBA PASSWORD..."
+msgstr "СМЕНА ПАРОЛЯ SAMBA..."
+
+msgid "SAMBA PASSWORD CHANGED"
+msgstr "ПАРОЛЬ SAMBA ИЗМЕНЁН"
+
+msgid ""
+"COULD NOT CHANGE THE SAMBA PASSWORD:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ИЗМЕНИТЬ ПАРОЛЬ SAMBA:\n"
+"{}"
+
+msgid "SAMBA (FILE SHARING)"
+msgstr "SAMBA (ОБЩИЙ ДОСТУП К ФАЙЛАМ)"
+
+msgid "NOT INSTALLED"
+msgstr "НЕ УСТАНОВЛЕНО"
+
+msgid "RUNNING, STARTED AT BOOT"
+msgstr "РАБОТАЕТ, ЗАПУСК ПРИ ЗАГРУЗКЕ"
+
+msgid "RUNNING, NOT STARTED AT BOOT"
+msgstr "РАБОТАЕТ, БЕЗ ЗАПУСКА ПРИ ЗАГРУЗКЕ"
+
+msgid "STOPPED, STARTED AT BOOT"
+msgstr "ОСТАНОВЛЕНО, ЗАПУСК ПРИ ЗАГРУЗКЕ"
+
+msgid "STOPPED, NOT STARTED AT BOOT"
+msgstr "ОСТАНОВЛЕНО, БЕЗ ЗАПУСКА ПРИ ЗАГРУЗКЕ"
+
 msgid "NETWORK SERVICES"
 msgstr "СЕТЕВЫЕ СЕРВИСЫ"
 
-msgid "MISTER STORAGE"
-msgstr "МЕСТО ХРАНЕНИЯ MISTER"
+msgid ""
+"DISABLING SSH STOPS IT NOW AND AT BOOT, AND CLOSES THE OPEN SSH SESSIONS. IT CAN BE TURNED BACK ON FROM THIS MENU ONLY.\n"
+"DISABLE SSH?"
+msgstr ""
+"ОТКЛЮЧЕНИЕ SSH ОСТАНОВИТ ЕГО СЕЙЧАС И ПРИ ЗАГРУЗКЕ, А ТАКЖЕ ЗАКРОЕТ ОТКРЫТЫЕ SSH-СЕССИИ. ВКЛЮЧИТЬ ЕГО СНОВА МОЖНО ТОЛЬКО В ЭТОМ МЕНЮ.\n"
+"ОТКЛЮЧИТЬ SSH?"
+
+msgid "STARTING {}..."
+msgstr "ЗАПУСК {}..."
+
+msgid "STOPPING {}..."
+msgstr "ОСТАНОВКА {}..."
+
+msgid "{} ENABLED"
+msgstr "{} ВКЛЮЧЁН"
+
+msgid "{} DISABLED"
+msgstr "{} ОТКЛЮЧЁН"
+
+msgid ""
+"COULD NOT ENABLE {}:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ВКЛЮЧИТЬ {}:\n"
+"{}"
+
+msgid ""
+"COULD NOT DISABLE {}:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ОТКЛЮЧИТЬ {}:\n"
+"{}"
+
+msgid "NETWORK SHARE {}"
+msgstr "СЕТЕВАЯ ПАПКА {}"
+
+msgid "NOT RESPONDING"
+msgstr "НЕ ОТВЕЧАЕТ"
+
+msgid "STORAGE: USB"
+msgstr "ХРАНИЛИЩЕ: USB"
+
+msgid "NO USB FOUND, USING SD CARD"
+msgstr "USB НЕ НАЙДЕН, ИСПОЛЬЗУЕТСЯ SD-КАРТА"
+
+msgid "STORAGE: SD CARD"
+msgstr "ХРАНИЛИЩЕ: SD-КАРТА"
 
 msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
 msgstr "ГДЕ MISTER ХРАНИТ ЯДРА, НАСТРОЙКИ И СОХРАНЕНИЯ"
 
-msgid "MISTER RESTARTS TO USE IT"
-msgstr "MISTER ПЕРЕЗАГРУЗИТСЯ ДЛЯ ПРИМЕНЕНИЯ"
-
 msgid "SWITCH TO USB"
 msgstr "ПЕРЕКЛЮЧИТЬ НА USB"
+
+msgid "SWITCH TO SD CARD"
+msgstr "ПЕРЕКЛЮЧИТЬ НА SD-КАРТУ"
+
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "MISTER ПЕРЕЗАГРУЗИТСЯ ДЛЯ ПРИМЕНЕНИЯ"
 
 msgid "NO USB DRIVE FOUND"
 msgstr "USB-НАКОПИТЕЛЬ НЕ НАЙДЕН"
@@ -2745,8 +3610,45 @@ msgstr "ИЗВЛЕЧЬ"
 msgid "NETWORK SHARES"
 msgstr "СЕТЕВЫЕ ПАПКИ"
 
+msgid "EJECT {}?"
+msgstr "ИЗВЛЕЧЬ {}?"
+
+msgid "EJECTING {}..."
+msgstr "ИЗВЛЕЧЕНИЕ {}..."
+
+msgid "{} CAN BE REMOVED"
+msgstr "{} МОЖНО ОТСОЕДИНИТЬ"
+
+msgid ""
+"COULD NOT EJECT {}:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ИЗВЛЕЧЬ {}:\n"
+"{}"
+
+msgid ""
+"MISTER WILL USE THE USB DRIVE FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES INSTEAD OF THE SD CARD. THE DRIVE MUST BE CONNECTED AT STARTUP: WITHOUT IT, MISTER WAITS 30 SECONDS, THEN USES THE SD CARD AGAIN.\n"
+"SWITCH TO USB?"
+msgstr ""
+"MISTER БУДЕТ ХРАНИТЬ ЯДРА, MISTER.INI, НАСТРОЙКИ И СОХРАНЕНИЯ НА USB-НАКОПИТЕЛЕ ВМЕСТО SD-КАРТЫ. НАКОПИТЕЛЬ ДОЛЖЕН БЫТЬ ПОДКЛЮЧЁН ПРИ ВКЛЮЧЕНИИ: БЕЗ НЕГО MISTER ЖДЁТ 30 СЕКУНД, ЗАТЕМ СНОВА ИСПОЛЬЗУЕТ SD-КАРТУ.\n"
+"ПЕРЕКЛЮЧИТЬ НА USB?"
+
+msgid ""
+"MISTER WILL USE THE SD CARD FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES AGAIN.\n"
+"SWITCH TO THE SD CARD?"
+msgstr ""
+"MISTER СНОВА БУДЕТ ХРАНИТЬ ЯДРА, MISTER.INI, НАСТРОЙКИ И СОХРАНЕНИЯ НА SD-КАРТЕ.\n"
+"ПЕРЕКЛЮЧИТЬ НА SD-КАРТУ?"
+
 msgid "CHANGING THE STORAGE..."
 msgstr "СМЕНА МЕСТА ХРАНЕНИЯ..."
+
+msgid ""
+"COULD NOT CHANGE THE STORAGE:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ СМЕНИТЬ МЕСТО ХРАНЕНИЯ:\n"
+"{}"
 
 msgid ""
 "THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
@@ -2764,6 +3666,61 @@ msgstr "ПОЗЖЕ"
 msgid "RESTARTING..."
 msgstr "ПЕРЕЗАГРУЗКА..."
 
+msgid ""
+"COULD NOT RESTART:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ПЕРЕЗАГРУЗИТЬ:\n"
+"{}"
+
+msgid "SERVER"
+msgstr "СЕРВЕР"
+
+msgid "SHARE"
+msgstr "ОБЩАЯ ПАПКА"
+
+msgid "FOLDER IN THE SHARE"
+msgstr "ПАПКА В ОБЩЕЙ ПАПКЕ"
+
+msgid "USER NAME"
+msgstr "ИМЯ ПОЛЬЗОВАТЕЛЯ"
+
+msgid "DOMAIN"
+msgstr "ДОМЕН"
+
+msgid "LOCAL FOLDERS"
+msgstr "ЛОКАЛЬНЫЕ ПАПКИ"
+
+msgid "BASE FOLDER"
+msgstr "БАЗОВАЯ ПАПКА"
+
+msgid "MOUNT OPTIONS"
+msgstr "ПАРАМЕТРЫ МОНТИРОВАНИЯ"
+
+msgid "MOUNT AT BOOT"
+msgstr "МОНТИРОВАТЬ ПРИ ЗАГРУЗКЕ"
+
+msgid "WAIT FOR THE SERVER"
+msgstr "ЖДАТЬ СЕРВЕР"
+
+msgid "SINGLE CONNECTION"
+msgstr "ОДНО ПОДКЛЮЧЕНИЕ"
+
+msgid "MOUNTING..."
+msgstr "МОНТИРОВАНИЕ..."
+
+msgid "UNMOUNTING..."
+msgstr "РАЗМОНТИРОВАНИЕ..."
+
+msgid "NO SERVER SET"
+msgstr "СЕРВЕР НЕ ЗАДАН"
+
+msgid "MOUNTED"
+msgstr "СМОНТИРОВАНО"
+
+msgid "NOT MOUNTED"
+msgstr "НЕ СМОНТИРОВАНО"
+
 msgid "CIFS"
 msgstr "CIFS"
 
@@ -2779,17 +3736,84 @@ msgstr "СМОНТИРОВАТЬ"
 msgid "UNMOUNT"
 msgstr "РАЗМОНТИРОВАТЬ"
 
+msgid "SCRIPTS/CIFS_MOUNT.INI, CREATED ON SAVE"
+msgstr "SCRIPTS/CIFS_MOUNT.INI, СОЗДАЁТСЯ ПРИ СОХРАНЕНИИ"
+
 msgid "SETTINGS FILE"
 msgstr "ФАЙЛ НАСТРОЕК"
 
+msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
+msgstr "CIFS_MOUNT.SH САМ МОНТИРУЕТ ИХ ПРИ ЗАГРУЗКЕ"
+
 msgid "SAVING..."
 msgstr "СОХРАНЕНИЕ..."
+
+msgid ""
+"COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ СОХРАНИТЬ НАСТРОЙКИ СЕТЕВЫХ ПАПОК:\n"
+"{}"
+
+msgid ""
+"COULD NOT START:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ЗАПУСТИТЬ:\n"
+"{}"
 
 msgid "NETWORK SHARES MOUNTED"
 msgstr "СЕТЕВЫЕ ПАПКИ СМОНТИРОВАНЫ"
 
 msgid "NETWORK SHARES UNMOUNTED"
 msgstr "СЕТЕВЫЕ ПАПКИ РАЗМОНТИРОВАНЫ"
+
+msgid "NOTHING TO MOUNT"
+msgstr "НЕЧЕГО МОНТИРОВАТЬ"
+
+msgid "NOTHING TO UNMOUNT"
+msgstr "НЕЧЕГО РАЗМОНТИРОВАТЬ"
+
+msgid ""
+"COULD NOT MOUNT:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ СМОНТИРОВАТЬ:\n"
+"{}"
+
+msgid ""
+"COULD NOT UNMOUNT:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ РАЗМОНТИРОВАТЬ:\n"
+"{}"
+
+msgid ""
+"COULD NOT MOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ СМОНТИРОВАТЬ СЕТЕВЫЕ ПАПКИ:\n"
+"{}"
+
+msgid ""
+"COULD NOT UNMOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ РАЗМОНТИРОВАТЬ СЕТЕВЫЕ ПАПКИ:\n"
+"{}"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Загрузка…"
+
+msgid "UP TO DATE"
+msgstr "АКТУАЛЬНО"
+
+msgid "{} FILES TO UPDATE"
+msgstr "ФАЙЛОВ К ОБНОВЛЕНИЮ: {}"
+
+msgid "FAILED: {}"
+msgstr "ОШИБКА: {}"
 
 msgid "MISTER UPDATES"
 msgstr "ОБНОВЛЕНИЯ MISTER"
@@ -2802,6 +3826,21 @@ msgstr "ПЕРЕЗАГРУЗИТЬ MISTER"
 
 msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
 msgstr "ДЛЯ ЗАВЕРШЕНИЯ ОБНОВЛЕНИЯ MAIN_MISTER"
+
+msgid "CHECKING FOR UPDATES..."
+msgstr "ПРОВЕРКА ОБНОВЛЕНИЙ..."
+
+msgid "UPDATING..."
+msgstr "ОБНОВЛЕНИЕ..."
+
+msgid "UPDATING LINUX..."
+msgstr "ОБНОВЛЕНИЕ LINUX..."
+
+msgid "UPDATES AVAILABLE"
+msgstr "ДОСТУПНЫ ОБНОВЛЕНИЯ"
+
+msgid "SOME DATABASES COULD NOT BE CHECKED"
+msgstr "НЕ УДАЛОСЬ ПРОВЕРИТЬ НЕКОТОРЫЕ БАЗЫ ДАННЫХ"
 
 msgid "CHECK FOR UPDATES"
 msgstr "ПРОВЕРИТЬ ОБНОВЛЕНИЯ"
@@ -2818,20 +3857,76 @@ msgstr "БАЗЫ ДАННЫХ"
 msgid "DOWNLOADER.INI"
 msgstr "DOWNLOADER.INI"
 
+msgid "{} TO {}"
+msgstr "С {} НА {}"
+
 msgid "LINUX UPDATE"
 msgstr "ОБНОВЛЕНИЕ LINUX"
+
+msgid "{} AVAILABLE, OFFERED AFTER START UPDATE"
+msgstr "ДОСТУПНА {}, БУДЕТ ПРЕДЛОЖЕНА ПОСЛЕ ЗАПУСКА ОБНОВЛЕНИЯ"
+
+msgid "{} AVAILABLE, NOT IN THIS BUILD"
+msgstr "ДОСТУПНА {}, НЕ В ЭТОЙ СБОРКЕ"
 
 msgid "UPDATE STARTED"
 msgstr "ОБНОВЛЕНИЕ ЗАПУЩЕНО"
 
-msgid "UPDATES AVAILABLE"
-msgstr "ДОСТУПНЫ ОБНОВЛЕНИЯ"
-
 msgid "MISTER IS UP TO DATE"
 msgstr "У MISTER ПОСЛЕДНЯЯ ВЕРСИЯ"
 
+msgid ""
+"COULD NOT CHECK FOR UPDATES:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ПРОВЕРИТЬ ОБНОВЛЕНИЯ:\n"
+"{}"
+
+msgid ""
+"THE UPDATE FAILED:\n"
+"{}"
+msgstr ""
+"ОШИБКА ОБНОВЛЕНИЯ:\n"
+"{}"
+
 msgid "UPDATE CANCELLED"
 msgstr "ОБНОВЛЕНИЕ ОТМЕНЕНО"
+
+msgid "UPDATE DONE: {} FILES INSTALLED, {} REMOVED"
+msgstr "ОБНОВЛЕНИЕ ЗАВЕРШЕНО: УСТАНОВЛЕНО ФАЙЛОВ: {}, УДАЛЕНО: {}"
+
+msgid "DATABASE {}"
+msgstr "БАЗА ДАННЫХ {}"
+
+msgid "AND {} MORE FILES"
+msgstr "И ЕЩЁ ФАЙЛОВ: {}"
+
+msgid ""
+"THE UPDATE COULD NOT INSTALL EVERYTHING:\n"
+"{}"
+msgstr ""
+"ОБНОВЛЕНИЕ УСТАНОВЛЕНО НЕ ПОЛНОСТЬЮ:\n"
+"{}"
+
+msgid ""
+"LINUX {} IS AVAILABLE (INSTALLED: {}).\n"
+"SEE THE LINUX UPDATE?"
+msgstr ""
+"ДОСТУПЕН LINUX {} (УСТАНОВЛЕН: {}).\n"
+"ПОСМОТРЕТЬ ОБНОВЛЕНИЕ LINUX?"
+
+msgid ""
+"MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\n"
+"RESTART NOW?"
+msgstr ""
+"MAIN_MISTER ИЛИ ЕГО МЕНЮ ОБНОВЛЕНЫ: MISTER НУЖНО ПЕРЕЗАГРУЗИТЬ ПЕРЕД ЗАПУСКОМ ИГРЫ.\n"
+"ПЕРЕЗАГРУЗИТЬ СЕЙЧАС?"
+
+msgid "RESTART MISTER NOW?"
+msgstr "ПЕРЕЗАГРУЗИТЬ MISTER СЕЙЧАС?"
+
+msgid "NOT MET"
+msgstr "НЕ ВЫПОЛНЕНО"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -2843,14 +3938,57 @@ msgstr "НОВАЯ ВЕРСИЯ"
 msgid "SAFEGUARDS"
 msgstr "ПРОВЕРКИ"
 
-msgid "MEMORY"
-msgstr "ПАМЯТЬ"
+msgid "AVAILABLE MEMORY UNKNOWN"
+msgstr "ДОСТУПНАЯ ПАМЯТЬ НЕИЗВЕСТНА"
+
+msgid "{} MB AVAILABLE"
+msgstr "ДОСТУПНО {} MB"
+
+msgid "{}, {} MB NEEDED"
+msgstr "{}, НУЖНО {} MB"
+
+msgid "FREE SPACE UNKNOWN"
+msgstr "СВОБОДНОЕ МЕСТО НЕИЗВЕСТНО"
+
+msgid "{} MB FREE"
+msgstr "СВОБОДНО {} MB"
 
 msgid "FREE SPACE"
 msgstr "СВОБОДНОЕ МЕСТО"
 
+msgid "SD CARD LAYOUT AND BOOTLOADER PARTITION CHECKED"
+msgstr "РАЗМЕТКА SD-КАРТЫ И РАЗДЕЛ ЗАГРУЗЧИКА ПРОВЕРЕНЫ"
+
 msgid "BOOT DISK"
 msgstr "ЗАГРУЗОЧНЫЙ ДИСК"
+
+msgid "DOWNLOAD"
+msgstr "ЗАГРУЗКА"
+
+msgid "MD5 AND SIZE CHECKED, EVERY FILE VERIFIED BEFORE ANYTHING IS REPLACED"
+msgstr "ПРОВЕРКА MD5 И РАЗМЕРА, КАЖДЫЙ ФАЙЛ ПРОВЕРЯЕТСЯ ДО ЗАМЕНЫ"
+
+msgid "PREVIOUS SYSTEM"
+msgstr "ПРЕДЫДУЩАЯ СИСТЕМА"
+
+msgid "KEPT AS LINUX.IMG.PREV AND ZIMAGE_DTB.PREV"
+msgstr "СОХРАНЯЕТСЯ КАК LINUX.IMG.PREV И ZIMAGE_DTB.PREV"
+
+msgid "BOOTLOADER"
+msgstr "ЗАГРУЗЧИК"
+
+msgid "WRITTEN, THEN READ BACK AND COMPARED"
+msgstr "ЗАПИСЫВАЕТСЯ, ЗАТЕМ СЧИТЫВАЕТСЯ И СРАВНИВАЕТСЯ"
+
+msgid "NETWORK FILES CARRIED OVER; ROOT PASSWORD, SSH, FTP AND NTP RE-APPLIED"
+msgstr ""
+"СЕТЕВЫЕ ФАЙЛЫ ПЕРЕНОСЯТСЯ; ПАРОЛЬ АДМИНИСТРАТОРА, SSH, FTP И NTP ПРИМЕНЯЮТСЯ ЗАНОВО"
+
+msgid "A CLEAN RESTART THROUGH INIT"
+msgstr "ЧИСТАЯ ПЕРЕЗАГРУЗКА ЧЕРЕЗ INIT"
+
+msgid "INSTALL LINUX {}"
+msgstr "УСТАНОВИТЬ LINUX {}"
 
 msgid "CANNOT INSTALL"
 msgstr "УСТАНОВКА НЕВОЗМОЖНА"
@@ -2858,14 +3996,35 @@ msgstr "УСТАНОВКА НЕВОЗМОЖНА"
 msgid "A SAFEGUARD ABOVE IS NOT MET"
 msgstr "ОДНА ИЗ ПРОВЕРОК ВЫШЕ НЕ ПРОЙДЕНА"
 
+msgid ""
+"THE LINUX SYSTEM WILL BE REPLACED AND THE BOOTLOADER REWRITTEN. KEEP MISTER POWERED UNTIL IT RESTARTS. A BACKUP OF THE SD CARD IS RECOMMENDED.\n"
+"INSTALL LINUX {} NOW?"
+msgstr ""
+"СИСТЕМА LINUX БУДЕТ ЗАМЕНЕНА, А ЗАГРУЗЧИК ПЕРЕЗАПИСАН. НЕ ОТКЛЮЧАЙТЕ ПИТАНИЕ MISTER ДО ПЕРЕЗАГРУЗКИ. РЕКОМЕНДУЕТСЯ СДЕЛАТЬ РЕЗЕРВНУЮ КОПИЮ SD-КАРТЫ.\n"
+"УСТАНОВИТЬ LINUX {} СЕЙЧАС?"
+
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "ИДЁТ ОБНОВЛЕНИЕ: ПОВТОРИТЕ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
+
+msgid ""
+"LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\n"
+"RESTART NOW?"
+msgstr ""
+"LINUX {} УСТАНОВЛЕН. ДЛЯ ЕГО ИСПОЛЬЗОВАНИЯ MISTER НУЖНО ПЕРЕЗАГРУЗИТЬ.\n"
+"ПЕРЕЗАГРУЗИТЬ СЕЙЧАС?"
 
 msgid "LINUX IS UP TO DATE"
 msgstr "У LINUX ПОСЛЕДНЯЯ ВЕРСИЯ"
 
 msgid "LINUX UPDATE CANCELLED"
 msgstr "ОБНОВЛЕНИЕ LINUX ОТМЕНЕНО"
+
+msgid ""
+"LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n"
+"{}"
+msgstr ""
+"LINUX НЕ ОБНОВЛЁН; УСТАНОВЛЕННАЯ СИСТЕМА НЕ ИЗМЕНЕНА.\n"
+"{}"
 
 msgid "ENABLE WEB API"
 msgstr "ВКЛЮЧИТЬ WEB API"
@@ -2904,6 +4063,13 @@ msgstr "ПЕРЕЙТИ К ДЕСЯТИЛЕТИЮ"
 msgid "SYSTEM INFO"
 msgstr "СИСТЕМНАЯ ИНФОРМАЦИЯ"
 
+msgid ""
+"The selected UI mode has nothing to show,\n"
+" returning to UI mode: FULL"
+msgstr ""
+"В выбранном режиме интерфейса нечего показать,\n"
+" возврат в режим интерфейса: ПОЛНЫЙ"
+
 msgid "QUICK SEARCH"
 msgstr "БЫСТРЫЙ ПОИСК"
 
@@ -2917,12 +4083,18 @@ msgstr[0] "{} ИГРА"
 msgstr[1] "{} ИГРЫ"
 msgstr[2] "{} ИГР"
 
-msgid "random"
-msgstr "случайно"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "БЫСТРЫЙ ДОСТУП"
+
+msgid "Full"
+msgstr "Полный"
+
+msgid "Kiosk"
+msgstr "Киоск"
+
+msgid "Kid"
+msgstr "Детский"
 
 msgid ""
 "A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
@@ -2933,6 +4105,13 @@ msgstr ""
 
 msgid "RESTART NOW"
 msgstr "ПЕРЕЗАГРУЗИТЬ СЕЙЧАС"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"ВНИМАНИЕ: ФОРМАТ ЭТОЙ ИГРЫ НЕ ПОДДЕРЖИВАЕТСЯ ТЕКУЩИМ ЭМУЛЯТОРОМ/ЯДРОМ.\n"
+"ПОПРОБОВАТЬ ЗАПУСТИТЬ В ЛЮБОМ СЛУЧАЕ?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -3013,6 +4192,11 @@ msgstr "ЭКРАННЫЙ ДИКТОР ВКЛЮЧЕН"
 
 msgid "SCREEN READER DISABLED"
 msgstr "ЭКРАННЫЙ ДИКТОР ВЫКЛЮЧЕН"
+
+msgid ""
+"THE SCREEN READER NEEDS ESPEAK-NG (OR ESPEAK), WHICH WAS NOT FOUND. INSTALL IT, OR COPY THE ESPEAK-NG PROGRAM AND ITS ESPEAK-NG-DATA FOLDER TO {}."
+msgstr ""
+"ДЛЯ ЭКРАННОГО ДИКТОРА НУЖЕН ESPEAK-NG (ИЛИ ESPEAK), КОТОРЫЙ НЕ НАЙДЕН. УСТАНОВИТЕ ЕГО ИЛИ СКОПИРУЙТЕ ПРОГРАММУ ESPEAK-NG И ЕЁ ПАПКУ ESPEAK-NG-DATA В {}."
 
 msgid "CHOOSE"
 msgstr "ВЫБРАТЬ"
@@ -3148,9 +4332,6 @@ msgstr "АКТИВАЦИЯ ХОТКЕЕВ"
 msgid "CONFIGURING"
 msgstr "НАСТРОЙКА"
 
-msgid "KEYBOARD"
-msgstr "КЛАВИАТУРА"
-
 msgid "CEC"
 msgstr "CEC"
 
@@ -3163,6 +4344,11 @@ msgstr "УДЕРЖИВАЙТЕ КНОПКУ ДЛЯ ПРОПУСКА"
 
 msgid "-NOT DEFINED-"
 msgstr "-НЕ НАЗНАЧЕНО-"
+
+msgid ""
+"YOU DIDN'T CHOOSE A HOTKEY ENABLE BUTTON. THIS IS REQUIRED FOR EXITING GAMES WITH A CONTROLLER. DO YOU WANT TO USE THE SELECT BUTTON DEFAULT ? PLEASE ANSWER YES TO USE SELECT OR NO TO NOT SET A HOTKEY ENABLE BUTTON."
+msgstr ""
+"ВЫ НЕ ВЫБРАЛИ КНОПКУ АКТИВАЦИИ ХОТКЕЕВ. ОНА НУЖНА ДЛЯ ВЫХОДА ИЗ ИГР С ПОМОЩЬЮ КОНТРОЛЛЕРА. ИСПОЛЬЗОВАТЬ КНОПКУ SELECT ПО УМОЛЧАНИЮ? ОТВЕТЬТЕ ДА, ЧТОБЫ ИСПОЛЬЗОВАТЬ SELECT, ИЛИ НЕТ, ЧТОБЫ НЕ НАЗНАЧАТЬ КНОПКУ АКТИВАЦИИ ХОТКЕЕВ."
 
 msgid "Could not save the mapping for MiSTer cores: {}"
 msgstr "Не удалось сохранить сопоставление для ядер MiSTer: {}"

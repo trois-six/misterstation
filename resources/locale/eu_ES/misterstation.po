@@ -16,11 +16,17 @@ msgstr "'{}' hona gehitu da: '{}'"
 msgid "Removed '{}' from '{}'"
 msgstr "'{}' hemendik kendu da: '{}'"
 
-msgid "QUIT"
-msgstr "IRTEN"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "GAIA BEHAR BEZALA INSTALATU DA"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "GAIA BEHAR BEZALA DESINSTALATU DA"
 
 msgid "AN ERROR OCCURRED"
 msgstr "ERRORE BAT GERTATU DA"
+
+msgid "QUIT"
+msgstr "IRTEN"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,24 @@ msgstr "BAI"
 msgid "NO"
 msgstr "EZ"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "EZ DAGO IRIZPIDE HORIEK BETETZEN DITUEN JOKORIK."
+
 msgid "PLEASE WAIT"
 msgstr "ITXARON, MESEDEZ"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "IDATZI NFC ETIKETA BAT JOKO HONENTZAT"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"HONEN ABIARAZTE-KOMANDOA IDAZTEKO:\n"
+"'{}'\n"
+"SAKATU IDATZI BOTOIA ETA JARRI NFC ETIKETA BAT IRAKURGAILUAN"
 
 msgid "WRITE"
 msgstr "IDATZI"
@@ -52,6 +71,15 @@ msgstr "UTZI"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "JARRI ETIKETA BAT IRAKURGAILUAN..."
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "ETIKETA BEHAR BEZALA IDATZI DA"
+
+msgid "OK"
+msgstr "ADOS"
+
+msgid "CLOSE"
+msgstr "ITXI"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -212,9 +240,6 @@ msgstr "EZARPENAK"
 
 msgid "CONTROLLER MAPPING"
 msgstr "AGINTE-KONTROLAREN ESLEIPENA"
-
-msgid "OK"
-msgstr "ADOS"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN PISTOLAREN EZARPENAK"
@@ -540,6 +565,18 @@ msgstr "PANTAILA-BABESLEAREN KONTROLAK"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "PANTAILA-BABESLE MOTA"
 
+msgid "dim"
+msgstr "ilundu"
+
+msgid "black"
+msgstr "beltza"
+
+msgid "random video"
+msgstr "ausazko bideoa"
+
+msgid "slideshow"
+msgstr "diapositiba-aurkezpena"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "GELDITU MUSIKA PANTAILA-BABESLEAREKIN"
 
@@ -553,6 +590,18 @@ msgstr "DIAPOSITIBA-AURKEZPENAREN PANTAILA-BABESLEAREN EZARPENAK"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "DIAPOSITIBA-AURKEZPENAREN PANTAILA-BABESLEAREN EZARPENAK"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "TXIKIAGOTU"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "HANDIAGOTU"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "MUGITU"
 
 msgid "MAIN MENU"
 msgstr "MENU NAGUSIA"
@@ -612,6 +661,21 @@ msgstr "SISTEMA AZKAR HAUTATZEA"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "KARRUSELAREN TRANTSIZIOAK"
 
+msgid "fade"
+msgstr "iraungi"
+
+msgid "slide"
+msgstr "irristatu"
+
+msgid "instant"
+msgstr "berehalakoa"
+
+msgid "fade & slide"
+msgstr "iraungi eta irristatu"
+
+msgid "auto"
+msgstr "auto"
+
 msgid "THEME SET"
 msgstr "GAI-MULTZOA"
 
@@ -647,6 +711,23 @@ msgstr "VRAM MUGA"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "ENERGIA AURREZTEKO MODUA"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "DESGAITUTA"
+
+msgid "default"
+msgstr "lehenetsia"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "HOBETUA"
+
+msgid "always"
+msgstr "beti"
+
+msgid "never"
+msgstr "inoiz ez"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -686,6 +767,9 @@ msgstr "BENETAN ITZALI?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "ITZALI SISTEMA"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "FUNTZIO HAU DESGAITUTA DAGO DATU-BILKETA MARTXAN DAGOEN BITARTEAN"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "SARTU KODEA ORAIN DESBLOKEATZEKO"
@@ -849,6 +933,13 @@ msgstr "IKUSI ERABILTZAILE-ESKULIBURUA"
 msgid "choose"
 msgstr "AUKERATU"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"ESTEKATU DITUZUN FITXATEGI BATZUK JOKO-ZERRENDAREN BIDETIK KANPO DAUDE.\n"
+"FITXATEGI HORIEN KOPIA BAT ERABILI NAHI DUZU, JOKO-ZERRENDAREKIKO BIDE ERLATIBOAREKIN?"
+
 msgid "SAVE CHANGES?"
 msgstr "ALDAKETAK GORDE?"
 
@@ -869,6 +960,9 @@ msgstr "EZABATU"
 
 msgid "ALL"
 msgstr "GUZTIAK"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "EZ ZAUDE SAREAN KONEKTATUTA"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -959,6 +1053,13 @@ msgstr "AZKEN 3 HILABETEAK"
 
 msgid "LAST YEAR"
 msgstr "AZKEN URTEA"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"KONTUZ: HAUTATU DITUZUN SISTEMA BATZUEK EZ DUTE PLATAFORMARIK EZARRITA. EMAITZAK BESTE SISTEMA BATZUETAKOAK IZAN DAITEZKE!\n"
+"HALA ERE JARRAITU?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "DATU-BILKETA MARTXAN DAGO. GELDITU NAHI DUZU?"
@@ -1080,6 +1181,15 @@ msgstr "ERABILI MARKESINA JOKOAREN INFORMAZIO GISA"
 msgid "DECORATION SET USED"
 msgstr "ERABILITAKO DEKORAZIO-MULTZOA"
 
+msgid "none"
+msgstr "bat ere ez"
+
+msgid "systems"
+msgstr "sistemak"
+
+msgid "random"
+msgstr "ausazkoa"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "ERABILI IRUDI PERTSONALIZATUAK"
@@ -1114,6 +1224,9 @@ msgstr "AKTIBATUTA"
 msgid "OFF"
 msgstr "DESAKTIBATUTA"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "GAIA APLIKATU BEHAR DUZU BERE KONFIGURAZIOA EDITATU AURRETIK"
+
 msgid "GAMELIST STYLE"
 msgstr "JOKO-ZERRENDAREN ESTILOA"
 
@@ -1132,6 +1245,12 @@ msgstr "BALIO LEHENETSIA"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "BERREZARRI PERTSONALIZAZIOAK"
 
+msgid "AFTER NAME"
+msgstr "IZENAREN ONDOREN"
+
+msgid "BEFORE NAME"
+msgstr "IZENAREN AURRETIK"
+
 msgid "GAMELIST OPTIONS"
 msgstr "JOKO-ZERRENDAREN AUKERAK"
 
@@ -1141,12 +1260,6 @@ msgstr "ERAKUTSI GOGOKOAK GOIAN"
 msgid "SHOW FOLDERS"
 msgstr "ERAKUTSI KARPETAK"
 
-msgid "always"
-msgstr "beti"
-
-msgid "never"
-msgstr "inoiz ez"
-
 msgid "having multiple games"
 msgstr "joko bat baino gehiago dutenak"
 
@@ -1155,12 +1268,6 @@ msgstr "ERAKUTSI '..' KARPETA GURASOA"
 
 msgid "ICONS"
 msgstr "IKONOAK"
-
-msgid "AFTER NAME"
-msgstr "IZENAREN ONDOREN"
-
-msgid "BEFORE NAME"
-msgstr "IZENAREN AURRETIK"
 
 msgid "SHOW TAGS ICONS"
 msgstr "ERAKUTSI ETIKETEN IKONOAK"
@@ -1234,6 +1341,9 @@ msgstr "LUZATU BIDEOAK"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "ERABILI OMX PLAYER PANTAILA-BABESLERAKO"
 
+msgid "start & end"
+msgstr "hasieran eta amaieran"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "ERAKUTSI JOKOAREN INFORMAZIOA"
@@ -1241,6 +1351,14 @@ msgstr "ERAKUTSI JOKOAREN INFORMAZIOA"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "ISILDU BIDEOEN AUDIOA"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "ERTAINA"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "EZKERRA"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "ERABILI BIDEO PERTSONALIZATUAK"
@@ -1296,6 +1414,22 @@ msgstr "SEGURTASUNA"
 msgid "STORAGE"
 msgstr "BILTEGIRATZEA"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} deskonektatu da"
+
+msgid "KEYBOARD"
+msgstr "TEKLATUA"
+
+msgid "CONNECTED"
+msgstr "KONEKTATUTA"
+
+msgid "NOT CONNECTED"
+msgstr "KONEKTATU GABE"
+
+msgid "REFRESH"
+msgstr "FRESKATU"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ITXARON, MESEDEZ..."
@@ -1326,20 +1460,39 @@ msgstr "KONEKTATU"
 msgid "TIME ZONE"
 msgstr "ORDU-ZONA"
 
-msgid "IP ADDRESS"
-msgstr "IP HELBIDEA"
+msgid "N/A"
+msgstr "E/E"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Tenperatura"
 
 msgid "HOSTNAME"
 msgstr "OSTALARI-IZENA"
+
+msgid "IP ADDRESS"
+msgstr "IP HELBIDEA"
+
+msgid "VIDEO OUTPUT"
+msgstr "BIDEO-IRTEERA"
+
+msgid "DEFAULT"
+msgstr "LEHENETSIA"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "SARRERA"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Osoa"
 
 msgid "ENABLE WI-FI"
 msgstr "GAITU WIFIA"
 
 msgid "WI-FI NETWORKS"
 msgstr "WIFI SAREAK"
-
-msgid "N/A"
-msgstr "E/E"
 
 msgid "WI-FI COUNTRY"
 msgstr "WIFI HERRIALDEA"
@@ -1356,6 +1509,13 @@ msgstr "ROOT PASAHITZA"
 
 msgid "EJECT"
 msgstr "ATERA"
+
+msgid "SERVER"
+msgstr "ZERBITZARIA"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Kargatzen..."
 
 msgid "CHECK FOR UPDATES"
 msgstr "BILATU EGUNERATZEAK"
@@ -1397,12 +1557,25 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} JOKO"
 msgstr[1] "{} JOKO"
 
-msgid "random"
-msgstr "ausazkoa"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "SARBIDE AZKARRA"
+
+msgid "Full"
+msgstr "Osoa"
+
+msgid "Kiosk"
+msgstr "Kioskoa"
+
+msgid "Kid"
+msgstr "Haurrak"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"KONTUZ: UNEAN EZARRITAKO EMULADOREAK/NUKLEOAK EZ DU JOKO HONEN FITXATEGI-FORMATUA ONARTZEN.\n"
+"HALA ERE ABIARAZI NAHI DUZU?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1567,9 +1740,6 @@ msgstr "ESKUINEKO PALANKA SAKATU"
 
 msgid "CONFIGURING"
 msgstr "KONFIGURATZEN"
-
-msgid "KEYBOARD"
-msgstr "TEKLATUA"
 
 msgid "CEC"
 msgstr "CEC"

@@ -8,11 +8,17 @@ msgstr ""
 "Language: fi_FI\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "QUIT"
-msgstr "LOPETA"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "TEEMAN ASENNUS ONNISTUI"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "TEEMAN POISTO ONNISTUI"
 
 msgid "AN ERROR OCCURRED"
 msgstr "VIRHE ON TAPAHTUNUT"
+
+msgid "QUIT"
+msgstr "LOPETA"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -27,11 +33,20 @@ msgstr "KYLLÄ"
 msgid "NO"
 msgstr "EI"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "MIKÄÄN PELI EI TÄYTÄ KRITEEREITÄ."
+
 msgid "PLEASE WAIT"
 msgstr "ODOTA HETKI"
 
 msgid "CANCEL"
 msgstr "TAKAISIN"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "CLOSE"
+msgstr "SULJE"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -149,9 +164,6 @@ msgstr "ASETUKSET"
 
 msgid "CONTROLLER MAPPING"
 msgstr "OHJAIMEN KARTOITUKSET"
-
-msgid "OK"
-msgstr "OK"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
@@ -423,6 +435,18 @@ msgstr "NÄYTÖNSÄÄSTÄJÄN OHJAUS"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "NÄYTÖNSÄÄSTÄJÄN TYYPPI"
 
+msgid "dim"
+msgstr "himmennä"
+
+msgid "black"
+msgstr "musta"
+
+msgid "random video"
+msgstr "satunnainen video"
+
+msgid "slideshow"
+msgstr "diaesitys"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "PYSÄYTÄ MUSIIKKI NÄYTÖNSÄÄSTÄJÄN AIKANA"
 
@@ -489,6 +513,22 @@ msgstr "NÄYTÖNSÄÄSTÄJÄN ASETUKSET"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "KARUSELLI SIIRTYMÄT"
 
+msgid "fade"
+msgstr "häivytä"
+
+msgid "slide"
+msgstr "liu'uta"
+
+msgid "instant"
+msgstr "välittömästi"
+
+msgid "fade & slide"
+msgstr "häivytä ja liu'uta"
+
+#. Batocera: AUTO
+msgid "auto"
+msgstr "AUTOMAATTINEN"
+
 msgid "THEME SET"
 msgstr "TEEMA"
 
@@ -517,6 +557,23 @@ msgstr "VRAM-RAJOITUS"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "VIRRANSÄÄSTÖTILA"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "POISTETTU KÄYTÖSTÄ"
+
+msgid "default"
+msgstr "oletus"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "PARANNELTU"
+
+msgid "always"
+msgstr "aina"
+
+msgid "never"
+msgstr "ei koskaan"
 
 msgid "SEARCH FOR LOCAL ART"
 msgstr "ETSI PAIKALLISTA MEDIAA"
@@ -552,6 +609,9 @@ msgstr "SAMMUTETAANKO?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "SAMMUTA JÄRJESTELMÄ"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "TÄMÄ TOIMINTO ON POIS KÄYTÖSTÄ, KUN TIEDON ETSINTÄ ON KÄYNNISSÄ"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "AVATAKSESI, SYÖTÄ KOODI NYT"
@@ -673,6 +733,9 @@ msgstr "POISTA"
 msgid "ALL"
 msgstr "KAIKKI"
 
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ET OLE YHDISTETTYNÄ VERKKOON"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "NÄYTÄ YKSITYSKOHDAT"
@@ -785,6 +848,17 @@ msgstr "KARTTA"
 msgid "MANUAL"
 msgstr "OHJEKIRJA"
 
+msgid "none"
+msgstr "ei mitään"
+
+#. Batocera: SYSTEMS
+msgid "systems"
+msgstr "JÄRJESTELMÄT"
+
+#. Batocera: RANDOM
+msgid "random"
+msgstr "SATUNNAINEN"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "KÄYTÄ MUKAUTETTUJA KUVIA"
@@ -834,6 +908,12 @@ msgstr "OLETUSARVO"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "NOLLAA MUOKKAUKSET"
 
+msgid "AFTER NAME"
+msgstr "NIMEN JÄLKEEN"
+
+msgid "BEFORE NAME"
+msgstr "ENNEN NIMEÄ"
+
 msgid "GAMELIST OPTIONS"
 msgstr "PELILISTAN ASETUKSET"
 
@@ -843,23 +923,11 @@ msgstr "NÄYTÄ SUOSIKIT YLIMPÄNÄ"
 msgid "SHOW FOLDERS"
 msgstr "NÄYTÄ KANSIOT"
 
-msgid "always"
-msgstr "aina"
-
-msgid "never"
-msgstr "ei koskaan"
-
 msgid "having multiple games"
 msgstr "joissa on useita pelejä"
 
 msgid "SHOW '..' PARENT FOLDER"
 msgstr "NÄYTÄ \"..\" YLÄKANSIO"
-
-msgid "AFTER NAME"
-msgstr "NIMEN JÄLKEEN"
-
-msgid "BEFORE NAME"
-msgstr "ENNEN NIMEÄ"
 
 msgid "SHOW REGION FLAG"
 msgstr "NÄYTÄ ALUEEN LIPPU"
@@ -920,6 +988,10 @@ msgstr "NÄYTÄ PELIN TIEDOT"
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "MYKISTÄ VIDEON ÄÄNET"
 
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "KESKIKOKOINEN"
+
 msgid "USE CUSTOM VIDEOS"
 msgstr "KÄYTÄ MUKAUTETTUJA VIDEOITA"
 
@@ -962,6 +1034,15 @@ msgstr "TURVALLISUUS"
 msgid "STORAGE"
 msgstr "TALLENUSTILA"
 
+msgid "CONNECTED"
+msgstr "YHDISTETTY"
+
+msgid "NOT CONNECTED"
+msgstr "EI YHDISTETTY"
+
+msgid "REFRESH"
+msgstr "PÄIVITÄ"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ODOTA HETKI..."
@@ -976,11 +1057,30 @@ msgstr "Akku"
 msgid "TIME ZONE"
 msgstr "AIKAVYÖHYKE"
 
-msgid "IP ADDRESS"
-msgstr "IP-OSOITE"
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Lämpötila"
 
 msgid "HOSTNAME"
 msgstr "ISÄNTÄNIMI"
+
+msgid "IP ADDRESS"
+msgstr "IP-OSOITE"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEON ULOSTULO"
+
+msgid "DEFAULT"
+msgstr "OLETUS"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "SYÖTE"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Täysi"
 
 msgid "ENABLE WI-FI"
 msgstr "OTA WI-FI KÄYTTÖÖN"
@@ -994,6 +1094,10 @@ msgstr "WI-FI VERKKOJA EI LÖYTYNYT"
 
 msgid "ROOT PASSWORD"
 msgstr "PÄÄKÄYTTÄJÄN SALASANA"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Ladataan…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "TARKISTA SAATAVAT PÄIVITYKSET"
@@ -1023,9 +1127,21 @@ msgstr "JÄRJESTELMÄN TIEDOT"
 msgid "QUICK SEARCH"
 msgstr "NOPEA HAKU"
 
-#. Batocera: RANDOM
-msgid "random"
-msgstr "SATUNNAINEN"
+msgid "Full"
+msgstr "Täysi"
+
+msgid "Kiosk"
+msgstr "Kioski"
+
+msgid "Kid"
+msgstr "Lapsi"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"VAROITUS: NYKYINEN EMULAATTORI/YDIN EI TUE TÄMÄN PELIN TIEDOSTOMUOTOA.\n"
+"HALUATKO KÄYNNISTÄÄ PELIN SILTI."
 
 #. Batocera: MENU
 msgid "menu"

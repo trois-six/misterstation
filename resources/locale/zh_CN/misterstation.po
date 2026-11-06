@@ -27,11 +27,56 @@ msgstr "移除 '{}' 从 '{}'"
 msgid "Press again to remove from '{}'"
 msgstr "再按一次从“{}”中移除"
 
-msgid "QUIT"
-msgstr "退出"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "主题安装成功"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "主题卸载成功"
+
+msgid "INVALID THEME LIST"
+msgstr "无效的主题列表"
+
+msgid "NOT ENOUGH FREE SPACE ({} MB NEEDED, {} MB FREE)"
+msgstr "可用空间不足（需要 {} MB，可用 {} MB）"
+
+msgid "download failed ({})"
+msgstr "下载失败（{}）"
+
+msgid "Downloading {}"
+msgstr "正在下载 {}"
+
+msgid "CANNOT INSTALL THE THEME: {}"
+msgstr "无法安装主题：{}"
+
+msgid "INVALID THEME URL"
+msgstr "无效的主题网址"
+
+msgid "Extracting {}"
+msgstr "正在解压 {}"
+
+msgid "NO THEME FOUND IN THE ARCHIVE"
+msgstr "压缩包中未找到主题"
+
+msgid "THEME NOT FOUND"
+msgstr "未找到主题"
+
+msgid "Removing {}"
+msgstr "正在删除 {}"
+
+msgid "CANNOT REMOVE THE THEME: {}"
+msgstr "无法删除主题：{}"
+
+msgid "DOWNLOADING {}/{}"
+msgstr "正在下载 {}/{}"
+
+msgid "INTERNAL ERROR"
+msgstr "内部错误"
 
 msgid "AN ERROR OCCURRED"
 msgstr "出现错误"
+
+msgid "QUIT"
+msgstr "退出"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -49,6 +94,9 @@ msgstr "是"
 msgid "NO"
 msgstr "否"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "没有匹配的游戏。"
+
 msgid "PLEASE WAIT"
 msgstr "请稍候"
 
@@ -58,6 +106,16 @@ msgstr "ZAPAROO"
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "为这场游戏写一个NFC标签"
 
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"要为\n"
+"'{}'\n"
+"编写启动命令, 请按下“写入”按钮, 然后将NFC标签放在写入器上"
+
 msgid "WRITE"
 msgstr "写入"
 
@@ -66,6 +124,15 @@ msgstr "取消"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "为作者写入标签…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "标签写入成功"
+
+msgid "OK"
+msgstr "确定"
+
+msgid "CLOSE"
+msgstr "关闭"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -124,9 +191,6 @@ msgstr "正在下载"
 
 msgid "SEARCH FOR"
 msgstr "搜索方式按"
-
-msgid "DOWNLOADING VIDEO"
-msgstr "正在下载视频"
 
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
@@ -275,8 +339,10 @@ msgstr "设置"
 msgid "CONTROLLER MAPPING"
 msgstr "手柄按键映射"
 
-msgid "OK"
-msgstr "确定"
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"即将为手柄设置按键映射。请按照按键的位置而非其上的标识进行映射。如果没有专用的热键按钮，请使用 SELECT 键。按住任意按键可跳过你没有的按键/摇杆。完成后按东侧按键确认。"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN枪设置"
@@ -376,6 +442,10 @@ msgstr "未知"
 msgid ""
 "RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
 msgstr "重置 {} 的 MAIN_MISTER 映射？将删除 {} 个文件，包括各个核心的映射。"
+
+msgid ""
+"{} MAPPING FILE(S) OF {} DELETED. MAIN_MISTER USES ITS DEFAULT MAPPING AFTER ITS NEXT START."
+msgstr "已删除 {1} 的 {0} 个映射文件。MAIN_MISTER 下次启动后将使用其默认映射。"
 
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr "无法删除映射文件：{}"
@@ -639,6 +709,18 @@ msgstr "屏保控制选项"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "屏保样式"
 
+msgid "dim"
+msgstr "暗灰"
+
+msgid "black"
+msgstr "黑色"
+
+msgid "random video"
+msgstr "随机视频"
+
+msgid "slideshow"
+msgstr "幻灯片"
+
 msgid ""
 "The \"Random Video\" screensaver shows videos from your gamelist.\n"
 "\n"
@@ -689,9 +771,24 @@ msgstr ""
 "\n"
 "已将系统休眠时间调整为 {} 分钟。"
 
+msgid "VIDEO SCREENSAVER"
+msgstr "屏保-随机视频"
+
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "屏保-幻灯片设置"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "缩小"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "放大"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "移动"
 
 msgid "MAIN MENU"
 msgstr "主菜单"
@@ -788,6 +885,21 @@ msgstr "循环画面转场"
 msgid "TRANSITION STYLE"
 msgstr "过渡样式"
 
+msgid "fade"
+msgstr "淡出"
+
+msgid "slide"
+msgstr "滑动"
+
+msgid "instant"
+msgstr "闪现"
+
+msgid "fade & slide"
+msgstr "淡入和滑动"
+
+msgid "auto"
+msgstr "自动"
+
 msgid "THEME SET"
 msgstr "主题集"
 
@@ -833,8 +945,28 @@ msgstr "限制 VRAM"
 msgid "POWER SAVER MODES"
 msgstr "省电模式"
 
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "禁用"
+
+msgid "default"
+msgstr "默认"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "增强"
+
 msgid "SAVE METADATA"
 msgstr "保存元数据"
+
+msgid "on exit"
+msgstr "退出时"
+
+msgid "always"
+msgstr "总是"
+
+msgid "never"
+msgstr "从不"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -883,6 +1015,9 @@ msgstr "是否关机?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "关机"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "抓取器运行时此功能被禁用"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "请输入解锁密码"
@@ -1039,6 +1174,13 @@ msgstr "查看用户手册"
 msgid "choose"
 msgstr "选择"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"你链接的一些文件位于游戏列表路径之外。\n"
+"是否要使用这些文件相对于游戏列表的副本？"
+
 msgid "SAVE CHANGES?"
 msgstr "是否保存更改?"
 
@@ -1083,6 +1225,9 @@ msgstr "所有数据"
 
 msgid "INCLUDE GAMES FROM"
 msgstr "包含游戏来源"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "你还未连接网络"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1197,8 +1342,22 @@ msgstr "最近三个月"
 msgid "LAST YEAR"
 msgstr "最近一年"
 
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"警告：您选择的某些系统没有平台集。结果可能是提供给其他系统的！\n"
+"仍要继续吗？"
+
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "正在进行数据抓取。是否停止？"
+
+msgid ""
+"CONFIGURED SCRAPER IS NO LONGER AVAILABLE.\n"
+"PLEASE CHANGE THE SCRAPING SOURCE IN THE SETTINGS."
+msgstr ""
+"所配置的元数据抓取器已不可用。\n"
+"请在设置中更改抓取来源。"
 
 msgid "GAMES TO SCRAPE FOR"
 msgstr "要抓取的游戏"
@@ -1332,6 +1491,15 @@ msgstr "使用悬浮蒙版图片作为游戏信息"
 msgid "DECORATION SET USED"
 msgstr "使用的装饰框"
 
+msgid "none"
+msgstr "无"
+
+msgid "systems"
+msgstr "系统"
+
+msgid "random"
+msgstr "随机"
+
 msgid "SWAP MEDIA AFTER (SECS)"
 msgstr "媒体切换间隔（秒）"
 
@@ -1378,6 +1546,9 @@ msgstr "开启"
 msgid "OFF"
 msgstr "关闭"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "在编辑其配置之前，先应用主题"
+
 msgid "GAMELIST STYLE"
 msgstr "游戏风格"
 
@@ -1396,6 +1567,12 @@ msgstr "默认值"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "重置自定义设置"
 
+msgid "AFTER NAME"
+msgstr "游戏名的后面"
+
+msgid "BEFORE NAME"
+msgstr "游戏名的前面"
+
 msgid "GAMELIST OPTIONS"
 msgstr "游戏列表选项"
 
@@ -1405,12 +1582,6 @@ msgstr "在顶部显示收藏夹"
 msgid "SHOW FOLDERS"
 msgstr "显示文件夹（ROM目录下子文件夹）"
 
-msgid "always"
-msgstr "总是"
-
-msgid "never"
-msgstr "从不"
-
 msgid "having multiple games"
 msgstr "有多个游戏"
 
@@ -1419,12 +1590,6 @@ msgstr "显示 '..' 父文件夹（上级）"
 
 msgid "ICONS"
 msgstr "图标"
-
-msgid "AFTER NAME"
-msgstr "游戏名的后面"
-
-msgid "BEFORE NAME"
-msgstr "游戏名的前面"
 
 msgid "SHOW TAGS ICONS"
 msgstr "显示标签图标"
@@ -1498,6 +1663,9 @@ msgstr "视频拉伸"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "屏保使用OMX播放器"
 
+msgid "start & end"
+msgstr "开始和结束"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "显示游戏信息"
@@ -1509,11 +1677,34 @@ msgstr "视频静音"
 msgid "VIDEO RESOLUTION"
 msgstr "视频分辨率"
 
+msgid "original"
+msgstr "原始"
+
+msgid "low"
+msgstr "低"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "中"
+
+msgid "high"
+msgstr "高"
+
+msgid "max"
+msgstr "最高"
+
 msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
 msgstr "VLC：屏保视频分辨率"
 
 msgid "GAME INFO ALIGNMENT"
 msgstr "游戏信息对齐"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "左"
+
+msgid "center"
+msgstr "居中"
 
 msgid "OMX: GAME INFO ALIGNMENT"
 msgstr "OMX：游戏信息对齐"
@@ -1596,11 +1787,121 @@ msgstr "日期和时间"
 msgid "UPDATES"
 msgstr "更新"
 
+msgid ""
+"PAIR WITH '{}'?\n"
+"CHECK THAT IT SHOWS {}."
+msgstr ""
+"与“{}”配对？\n"
+"请确认其显示 {}。"
+
+msgid "ACCEPT THE PAIRING OF '{}'?"
+msgstr "接受“{}”的配对？"
+
+msgid "ALLOW '{}' TO USE THE SERVICE {}?"
+msgstr "允许“{}”使用服务 {}？"
+
+msgid "PIN CODE FOR {}"
+msgstr "{} 的 PIN 码"
+
 msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
 msgstr "PIN 码无效：需 1 到 16 个字符"
 
+msgid "PASSKEY FOR {}"
+msgstr "{} 的配对密钥"
+
 msgid "INVALID PASSKEY: 6 DIGITS"
 msgstr "配对密钥无效：需 6 位数字"
+
+msgid "TYPE {} ON '{}', THEN PRESS ENTER."
+msgstr "请在“{1}”上输入 {0}，然后按回车键。"
+
+msgid "PAIRED WITH {}"
+msgstr "已与 {} 配对"
+
+msgid "PAIRING WITH {} FAILED ({})"
+msgstr "与 {} 配对失败（{}）"
+
+msgid "COULD NOT TRUST {} ({})"
+msgstr "无法信任 {}（{}）"
+
+msgid "CONNECTED TO {}"
+msgstr "已连接到 {}"
+
+msgid "CONNECTION TO {} FAILED ({})"
+msgstr "连接 {} 失败（{}）"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} 已断开连接"
+
+msgid "COULD NOT DISCONNECT {} ({})"
+msgstr "无法断开 {}（{}）"
+
+msgid "{} FORGOTTEN"
+msgstr "已忘记 {}"
+
+msgid "COULD NOT FORGET {} ({})"
+msgstr "无法忘记 {}（{}）"
+
+msgid "BLUETOOTH POWER FAILED ({})"
+msgstr "蓝牙电源操作失败（{}）"
+
+msgid "BLUETOOTH SEARCH FAILED ({})"
+msgstr "蓝牙搜索失败（{}）"
+
+msgid "BLUETOOTH ADAPTER RESET"
+msgstr "蓝牙适配器已重置"
+
+msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
+msgstr "蓝牙适配器重置失败（{}）"
+
+msgid "PAIRING..."
+msgstr "正在配对..."
+
+msgid "TRUSTING..."
+msgstr "正在信任..."
+
+msgid "CONNECTING..."
+msgstr "正在连接..."
+
+msgid "DISCONNECTING..."
+msgstr "正在断开..."
+
+msgid "FORGETTING..."
+msgstr "正在忘记..."
+
+msgid "GAMEPAD"
+msgstr "游戏手柄"
+
+msgid "KEYBOARD"
+msgstr "键盘"
+
+msgid "MOUSE"
+msgstr "鼠标"
+
+msgid "TABLET"
+msgstr "平板"
+
+msgid "AUDIO"
+msgstr "音频"
+
+msgid "PHONE"
+msgstr "手机"
+
+msgid "COMPUTER"
+msgstr "电脑"
+
+msgid "CONNECTED  {} %"
+msgstr "已连接  {} %"
+
+msgid "CONNECTED"
+msgstr "已连接"
+
+msgid "NOT CONNECTED"
+msgstr "未连接"
+
+msgid "REFRESH"
+msgstr "刷新"
 
 msgid "STATUS"
 msgstr "状态"
@@ -1646,6 +1947,9 @@ msgstr "附近的设备"
 msgid "SEARCHING..."
 msgstr "搜索中..."
 
+msgid "PAIRING WITH {}..."
+msgstr "正在与 {} 配对..."
+
 msgid "FORGET ALL DEVICES"
 msgstr "忘记所有设备"
 
@@ -1660,6 +1964,13 @@ msgstr "未找到 USB 蓝牙适配器"
 
 msgid "USB BLUETOOTH ADAPTER RESET"
 msgstr "USB 蓝牙适配器已重置"
+
+msgid ""
+"THE ADAPTER COULD NOT BE RESET:\n"
+"{}"
+msgstr ""
+"无法重置适配器：\n"
+"{}"
 
 msgid "DEVICE OPTIONS"
 msgstr "设备选项"
@@ -1683,14 +1994,32 @@ msgstr "连接"
 msgid "FORGET THIS DEVICE"
 msgstr "忘记此设备"
 
+msgid "FORGET '{}'?"
+msgstr "忘记“{}”？"
+
+msgid "NOT DEFINED"
+msgstr "未定义"
+
 msgid "NO CONTROLLERS DETECTED"
 msgstr "未检测到手柄"
+
+msgid "NOT CONFIGURED"
+msgstr "未配置"
 
 msgid "BLUETOOTH SETTINGS"
 msgstr "蓝牙设置"
 
 msgid "ES CONFIGURATION"
 msgstr "ES 配置"
+
+msgid "CONFIGURED"
+msgstr "已配置"
+
+msgid "UNREADABLE"
+msgstr "无法读取"
+
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "非 MISTER 输入设备"
 
 msgid "MISTER MAPPING"
 msgstr "MISTER 映射"
@@ -1706,6 +2035,23 @@ msgstr "重置 MISTER 映射"
 
 msgid "MISTER MAPPINGS RESET"
 msgstr "MISTER 映射已重置"
+
+msgid ""
+"THE MAPPINGS COULD NOT BE DELETED:\n"
+"{}"
+msgstr ""
+"无法删除映射：\n"
+"{}"
+
+msgid ""
+"DELETE THE {} MISTER MAPPING FILE OF '{}'?\n"
+"MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgid_plural ""
+"DELETE THE {} MISTER MAPPING FILES OF '{}'?\n"
+"MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgstr[0] ""
+"删除“{1}”的 {0} 个 MISTER 映射文件？\n"
+"MAIN_MISTER 将使用其默认映射。"
 
 msgid "Afghanistan"
 msgstr "阿富汗"
@@ -2454,20 +2800,57 @@ msgstr "津巴布韦"
 msgid "Åland Islands"
 msgstr "奥兰群岛"
 
+msgid "SYNCHRONIZED"
+msgstr "已同步"
+
+msgid "NOT SYNCHRONIZED"
+msgstr "未同步"
+
+msgid "SYNCHRONIZATION UNKNOWN"
+msgstr "同步状态未知"
+
+msgid "NTP RUNNING"
+msgstr "NTP 运行中"
+
+msgid "NTP STOPPED"
+msgstr "NTP 已停止"
+
 msgid "TIME ZONE"
 msgstr "时区"
+
+msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
+msgstr "未使用：/ETC/LOCALTIME 指向其他位置"
 
 msgid "CLOCK"
 msgstr "时钟"
 
+msgid "NOT SET"
+msgstr "未设置"
+
 msgid "DATE AND TIME"
 msgstr "日期和时间"
+
+msgid "FROM {}"
+msgstr "来自 {}"
 
 msgid "SYNC CLOCK NOW"
 msgstr "立即同步时钟"
 
 msgid "SYNCHRONIZING THE CLOCK..."
 msgstr "正在同步时钟..."
+
+msgid "CLOCK SYNCHRONIZED ({} S)"
+msgstr "时钟已同步（{} 秒）"
+
+msgid ""
+"COULD NOT SYNCHRONIZE THE CLOCK:\n"
+"{}"
+msgstr ""
+"无法同步时钟：\n"
+"{}"
+
+msgid "NOT FITTED"
+msgstr "未安装"
 
 msgid "REAL-TIME CLOCK"
 msgstr "实时时钟"
@@ -2481,6 +2864,13 @@ msgstr "正在保存时间..."
 msgid "TIME SAVED TO THE RTC"
 msgstr "时间已保存到 RTC"
 
+msgid ""
+"COULD NOT SAVE THE TIME TO THE RTC:\n"
+"{}"
+msgstr ""
+"无法将时间保存到 RTC：\n"
+"{}"
+
 msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
 msgstr "必须先同步时钟"
 
@@ -2493,11 +2883,27 @@ msgstr "MAC 地址"
 msgid "SETTING THE TIME ZONE..."
 msgstr "正在设置时区..."
 
+msgid "TIME ZONE: {}"
+msgstr "时区：{}"
+
+msgid ""
+"COULD NOT SET THE TIME ZONE:\n"
+"{}"
+msgstr ""
+"无法设置时区：\n"
+"{}"
+
 msgid "CURRENT ADDRESS"
 msgstr "当前地址"
 
 msgid "NO ETHERNET"
 msgstr "无以太网"
+
+msgid "THE ADDRESS EVERY MISTER SHARES"
+msgstr "所有 MISTER 共用的地址"
+
+msgid "APPLIES AT THE NEXT RESTART"
+msgstr "下次重启时生效"
 
 msgid "AT THE NEXT RESTART"
 msgstr "下次重启时"
@@ -2514,14 +2920,141 @@ msgstr "本地管理地址，此 MISTER 独有"
 msgid "ENTER AN ADDRESS"
 msgstr "输入地址"
 
+msgid ""
+"INVALID MAC ADDRESS:\n"
+"{}"
+msgstr ""
+"无效的 MAC 地址：\n"
+"{}"
+
 msgid "SAVING THE MAC ADDRESS..."
 msgstr "正在保存 MAC 地址..."
+
+msgid ""
+"COULD NOT SAVE THE MAC ADDRESS:\n"
+"{}"
+msgstr ""
+"无法保存 MAC 地址：\n"
+"{}"
+
+msgid "{} FREE OF {}"
+msgstr "可用 {}，共 {}"
 
 msgid "VERSIONS"
 msgstr "版本"
 
+msgid "BUILT {}"
+msgstr "构建于 {}"
+
+msgid "KERNEL"
+msgstr "内核"
+
+msgid "LOAD"
+msgstr "负载"
+
+msgid "N/A"
+msgstr "N/A"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "温度"
+
+msgid "{} MB FREE OF {} MB"
+msgstr "可用 {} MB，共 {} MB"
+
+msgid "MEMORY"
+msgstr "内存"
+
+msgid "UPTIME"
+msgstr "运行时间"
+
+msgid "DISPLAY"
+msgstr "显示器"
+
+msgid "SD CARD"
+msgstr "SD 卡"
+
+msgid "NETWORK SHARE"
+msgstr "网络共享"
+
+msgid "MISTER STORAGE"
+msgstr "MISTER 存储"
+
 msgid "NETWORK"
 msgstr "网络"
+
+msgid "HOSTNAME"
+msgstr "主机名"
+
+msgid "IP ADDRESS"
+msgstr "IP地址"
+
+msgid "CONNECTED, {} MB/S"
+msgstr "已连接，{} MB/S"
+
+msgid "GATEWAY"
+msgstr "网关"
+
+msgid "ADAPTERS"
+msgstr "适配器"
+
+msgid "VIDEO OUTPUT"
+msgstr "视频输出"
+
+msgid "ANALOG OUTPUT"
+msgstr "模拟输出"
+
+msgid "PICTURE"
+msgstr "画面"
+
+msgid "MENU AND OSD"
+msgstr "菜单和 OSD"
+
+msgid "BOOT"
+msgstr "启动"
+
+msgid "EXPERT"
+msgstr "高级"
+
+msgid "LOW LATENCY"
+msgstr "低延迟"
+
+msgid "FIT THE SCREEN"
+msgstr "适应屏幕"
+
+msgid "INTEGER"
+msgstr "整数"
+
+msgid "HALF STEPS"
+msgstr "半步"
+
+msgid "QUARTER STEPS"
+msgstr "四分之一步"
+
+msgid "INTEGER, CORE ASPECT"
+msgstr "整数，核心宽高比"
+
+msgid "INTEGER, DISPLAY ASPECT"
+msgstr "整数，显示器宽高比"
+
+msgid "LIMITED 16-235"
+msgstr "有限 16-235"
+
+msgid "LIMITED 16-255"
+msgstr "有限 16-255"
+
+msgid "SUBCARRIER"
+msgstr "副载波"
+
+msgid ""
+"COULD NOT READ MISTER.INI:\n"
+"{}"
+msgstr ""
+"无法读取 MISTER.INI：\n"
+"{}"
+
+msgid "ALL CORES"
+msgstr "全部核心"
 
 msgid "MISTER.INI"
 msgstr "MISTER.INI"
@@ -2547,14 +3080,62 @@ msgstr "更改"
 msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
 msgstr "离开此菜单时保存，下次启动核心时生效"
 
+msgid ""
+"COULD NOT READ THE INI FILE:\n"
+"{}"
+msgstr ""
+"无法读取 INI 文件：\n"
+"{}"
+
+msgid "ANOTHER CORE..."
+msgstr "其他核心..."
+
 msgid "CORE NAME"
 msgstr "核心名称"
+
+msgid "ALSO SET FOR {}"
+msgstr "{} 也有设置"
+
+msgid "DEFAULT"
+msgstr "默认"
+
+msgid "ALL CORES: {}"
+msgstr "全部核心：{}"
+
+msgid "USED AT THE NEXT RESTART"
+msgstr "下次重启时使用"
+
+msgid "MISTERSTATION'S SCREEN FOLLOWS AT THE NEXT RESTART"
+msgstr "MISTERSTATION 的画面在下次重启后随之更改"
+
+msgid "SETTINGS FOR {}"
+msgstr "{} 的设置"
+
+msgid "MISTERSTATION NEEDS IT"
+msgstr "MISTERSTATION 需要此项"
+
+msgid "AS FOR ALL CORES"
+msgstr "同全部核心"
 
 msgid "SAVING MISTER.INI..."
 msgstr "正在保存 MISTER.INI..."
 
+msgid ""
+"COULD NOT SAVE MISTER.INI:\n"
+"{}"
+msgstr ""
+"无法保存 MISTER.INI：\n"
+"{}"
+
 msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
 msgstr "MISTER.INI 已保存：下次启动核心时生效"
+
+msgid ""
+"MISTER.INI WAS CHANGED BY ANOTHER PROGRAM WHILE THIS MENU WAS OPEN.\n"
+"APPLY YOUR CHANGES TO ITS NEW CONTENT?"
+msgstr ""
+"此菜单打开期间，MISTER.INI 已被其他程序修改。\n"
+"将你的更改应用到其新内容上？"
 
 msgid "APPLY"
 msgstr "应用"
@@ -2562,17 +3143,92 @@ msgstr "应用"
 msgid "DISCARD"
 msgstr "放弃"
 
-msgid "IP ADDRESS"
-msgstr "IP地址"
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "输入设备"
+
+msgctxt "mister.ini"
+msgid "FULL"
+msgstr "完整范围"
+
+msgid "WRONG KEY FOR {}"
+msgstr "{} 的密钥错误"
+
+msgid "{} IS NOT IN RANGE"
+msgstr "{} 不在范围内"
+
+msgid "THE ACCESS POINT REFUSED THE CONNECTION"
+msgstr "接入点拒绝了连接"
+
+msgid "WI-FI SCAN FAILED"
+msgstr "WI-FI 扫描失败"
+
+msgid "NO WI-FI ADAPTER FOUND"
+msgstr "未找到 WI-FI 适配器"
+
+msgid "WI-FI: ADD FAILED ({})"
+msgstr "WI-FI：添加失败（{}）"
+
+msgid "WI-FI: CONNECT FAILED ({})"
+msgstr "WI-FI：连接失败（{}）"
+
+msgid "WI-FI: COUNTRY FAILED ({})"
+msgstr "WI-FI：设置国家失败（{}）"
+
+msgid "WI-FI: DISABLE FAILED ({})"
+msgstr "WI-FI：禁用失败（{}）"
+
+msgid "WI-FI: DISCONNECT FAILED ({})"
+msgstr "WI-FI：断开失败（{}）"
+
+msgid "WI-FI: ENABLE FAILED ({})"
+msgstr "WI-FI：启用失败（{}）"
+
+msgid "WI-FI: FORGET FAILED ({})"
+msgstr "WI-FI：忘记失败（{}）"
+
+msgid "WI-FI: RECONNECT FAILED ({})"
+msgstr "WI-FI：重新连接失败（{}）"
+
+msgid "WI-FI: SAVE FAILED ({})"
+msgstr "WI-FI：保存失败（{}）"
+
+msgid "WI-FI: SCAN FAILED ({})"
+msgstr "WI-FI：扫描失败（{}）"
+
+msgid "ENTERPRISE"
+msgstr "企业级"
+
+msgid "SCANNING..."
+msgstr "正在扫描..."
+
+msgid "ADAPTER DISABLED"
+msgstr "适配器已禁用"
+
+msgid "THE SYSTEM PARTITION STAYS WRITABLE UNTIL THE NEXT RESTART."
+msgstr "系统分区在下次重启前保持可写。"
+
+msgid ""
+"THE CHANGE COULD NOT BE SAVED ON THE SD CARD: A LINUX UPDATE WILL UNDO IT."
+msgstr "无法将更改保存到 SD 卡：LINUX 更新会将其撤销。"
+
+msgid "CONNECTED (ETHERNET)"
+msgstr "已连接（以太网）"
+
+msgid "CONNECTED (WI-FI)"
+msgstr "已连接（WI-FI）"
 
 msgid "NETWORK STATUS"
 msgstr "网络状态"
 
+msgid "NO ADAPTER"
+msgstr "无适配器"
+
+msgid "CONNECTED ({} MB/S)"
+msgstr "已连接（{} MB/S）"
+
 msgid "WI-FI"
 msgstr "WI-FI"
-
-msgid "HOSTNAME"
-msgstr "主机名"
 
 msgid "ETHERNET SETTINGS"
 msgstr "以太网设置"
@@ -2586,14 +3242,25 @@ msgstr "启用 WI-FI"
 msgid "WI-FI NETWORKS"
 msgstr "WI-FI 网络"
 
-msgid "N/A"
-msgstr "N/A"
-
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI国家代码"
 
 msgid "WI-FI IP SETTINGS"
 msgstr "WI-FI IP 设置"
+
+msgid ""
+"INVALID HOSTNAME: 1 TO 63 LETTERS, DIGITS AND HYPHENS, STARTING WITH A LETTER"
+msgstr "无效的主机名：须为 1 到 63 个字母、数字和连字符，并以字母开头"
+
+msgid "HOSTNAME SET TO {}"
+msgstr "主机名已设为 {}"
+
+msgid ""
+"THE HOSTNAME COULD NOT BE CHANGED:\n"
+"{}"
+msgstr ""
+"无法更改主机名：\n"
+"{}"
 
 msgid "CONNECTION"
 msgstr "连接"
@@ -2617,8 +3284,23 @@ msgstr "未发现可用的WI-FI网络"
 msgid "ADD A HIDDEN NETWORK"
 msgstr "添加隐藏网络"
 
+msgid "CONNECTING TO {}..."
+msgstr "正在连接到 {}..."
+
 msgid "FORGET THIS NETWORK"
 msgstr "忘记此网络"
+
+msgid "FORGET THE WI-FI NETWORK '{}'?"
+msgstr "忘记 WI-FI 网络“{}”？"
+
+msgid "'{}' USES {} SECURITY, WHICH IS NOT SUPPORTED."
+msgstr "“{}”使用 {} 安全类型，不受支持。"
+
+msgid "WI-FI KEY FOR {}"
+msgstr "{} 的 WI-FI 密钥"
+
+msgid "INVALID KEY: 8 TO 63 CHARACTERS, OR 64 HEXADECIMAL DIGITS"
+msgstr "无效的密钥：须为 8 到 63 个字符，或 64 位十六进制数字"
 
 msgid "NETWORK NAME (SSID)"
 msgstr "网络名称（SSID）"
@@ -2629,17 +3311,39 @@ msgstr "网络名称无效：需 1 到 32 个字符"
 msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
 msgstr "WI-FI 密钥（开放网络请留空）"
 
+msgid "INVALID IP ADDRESS"
+msgstr "无效的 IP 地址"
+
+msgid "INVALID GATEWAY"
+msgstr "无效的网关"
+
+msgid "INVALID DNS SERVER"
+msgstr "无效的 DNS 服务器"
+
+msgid "INVALID SETTINGS: {}"
+msgstr "无效的设置：{}"
+
+msgid "AUTOMATIC (DHCP)"
+msgstr "自动（DHCP）"
+
 msgid "IP CONFIGURATION"
 msgstr "IP 配置"
-
-msgid "GATEWAY"
-msgstr "网关"
 
 msgid "DNS SERVERS"
 msgstr "DNS 服务器"
 
+msgid ""
+"THE NETWORK SETTINGS COULD NOT BE APPLIED:\n"
+"{}"
+msgstr ""
+"无法应用网络设置：\n"
+"{}"
+
 msgid "NETWORK SETTINGS UNCHANGED"
 msgstr "网络设置未更改"
+
+msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
+msgstr "新的网络设置已应用。是否保留？"
 
 msgid "KEEP"
 msgstr "保留"
@@ -2650,17 +3354,57 @@ msgstr "还原"
 msgid "PREVIOUS NETWORK SETTINGS RESTORED"
 msgstr "已恢复先前的网络设置"
 
+msgid ""
+"THE PREVIOUS NETWORK SETTINGS COULD NOT BE RESTORED:\n"
+"{}"
+msgstr ""
+"无法恢复之前的网络设置：\n"
+"{}"
+
+msgid "THE DEFAULT PASSWORD"
+msgstr "默认密码"
+
+msgid "CHANGED"
+msgstr "已更改"
+
+msgid "NO PASSWORD"
+msgstr "无密码"
+
+msgid "FTP NOT INSTALLED"
+msgstr "未安装 FTP"
+
+msgid "DOWNLOADS ONLY"
+msgstr "仅下载"
+
+msgid "DOWNLOADS AND UPLOADS"
+msgstr "下载和上传"
+
 msgid "PASSWORDS"
 msgstr "密码"
 
+msgid "{}, KEPT AFTER LINUX UPDATES"
+msgstr "{}，LINUX 更新后保留"
+
 msgid "ROOT PASSWORD"
 msgstr "管理员密码"
+
+msgid "SAMBA IS NOT SET UP"
+msgstr "SAMBA 未设置"
 
 msgid "SAMBA PASSWORD"
 msgstr "SAMBA 密码"
 
 msgid "SSH"
 msgstr "SSH"
+
+msgid "NOT GENERATED YET"
+msgstr "尚未生成"
+
+msgid "SHARED BY EVERY MISTER INSTALL"
+msgstr "所有 MISTER 安装共用"
+
+msgid "UNIQUE TO THIS MISTER"
+msgstr "此 MISTER 专用"
 
 msgid "SSH HOST KEYS"
 msgstr "SSH 主机密钥"
@@ -2671,14 +3415,25 @@ msgstr "生成新的主机密钥"
 msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
 msgstr "之前连接过的 SSH 客户端会提示主机密钥已更改"
 
+msgid ""
+"NEW SSH HOST KEYS WILL REPLACE THE CURRENT ONES. SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY.\n"
+"GENERATE NEW HOST KEYS?"
+msgstr ""
+"新的 SSH 主机密钥将替换当前密钥。之前连接过的 SSH 客户端会提示主机密钥已更改。\n"
+"生成新的主机密钥？"
+
 msgid "GENERATING SSH HOST KEYS..."
 msgstr "正在生成 SSH 主机密钥..."
 
 msgid "NEW SSH HOST KEYS GENERATED"
 msgstr "已生成新的 SSH 主机密钥"
 
-msgid "GENERATE THE HOST KEYS"
-msgstr "生成主机密钥"
+msgid ""
+"COULD NOT GENERATE THE HOST KEYS:\n"
+"{}"
+msgstr ""
+"无法生成主机密钥：\n"
+"{}"
 
 msgid "FTP"
 msgstr "FTP"
@@ -2698,26 +3453,126 @@ msgstr "正在更新 FTP 设置..."
 msgid "ANONYMOUS UPLOADS DENIED"
 msgstr "已禁止匿名上传"
 
-msgid "CHANGE THE FTP SETTINGS"
-msgstr "更改 FTP 设置"
+msgid ""
+"COULD NOT CHANGE THE FTP SETTINGS:\n"
+"{}"
+msgstr ""
+"无法更改 FTP 设置：\n"
+"{}"
 
 msgid "MANAGE SERVICES"
 msgstr "管理服务"
 
+msgid ""
+"THE SAMBA PASSWORD MUST HAVE 1 TO 128 PRINTABLE CHARACTERS, WITHOUT SPACES, QUOTES OR \\ $ ` * ? ["
+msgstr "SAMBA 密码须为 1 到 128 个可打印字符，不能包含空格、引号或 \\ $ ` * ? ["
+
+msgid "CHANGING THE ROOT PASSWORD..."
+msgstr "正在更改管理员密码..."
+
+msgid "ROOT PASSWORD CHANGED"
+msgstr "管理员密码已更改"
+
+msgid ""
+"COULD NOT CHANGE THE ROOT PASSWORD:\n"
+"{}"
+msgstr ""
+"无法更改管理员密码：\n"
+"{}"
+
+msgid "CHANGING THE SAMBA PASSWORD..."
+msgstr "正在更改 SAMBA 密码..."
+
+msgid "SAMBA PASSWORD CHANGED"
+msgstr "SAMBA 密码已更改"
+
+msgid ""
+"COULD NOT CHANGE THE SAMBA PASSWORD:\n"
+"{}"
+msgstr ""
+"无法更改 SAMBA 密码：\n"
+"{}"
+
+msgid "SAMBA (FILE SHARING)"
+msgstr "SAMBA（文件共享）"
+
+msgid "NOT INSTALLED"
+msgstr "未安装"
+
+msgid "RUNNING, STARTED AT BOOT"
+msgstr "运行中，开机启动"
+
+msgid "RUNNING, NOT STARTED AT BOOT"
+msgstr "运行中，不开机启动"
+
+msgid "STOPPED, STARTED AT BOOT"
+msgstr "已停止，开机启动"
+
+msgid "STOPPED, NOT STARTED AT BOOT"
+msgstr "已停止，不开机启动"
+
 msgid "NETWORK SERVICES"
 msgstr "网络服务"
 
-msgid "MISTER STORAGE"
-msgstr "MISTER 存储"
+msgid ""
+"DISABLING SSH STOPS IT NOW AND AT BOOT, AND CLOSES THE OPEN SSH SESSIONS. IT CAN BE TURNED BACK ON FROM THIS MENU ONLY.\n"
+"DISABLE SSH?"
+msgstr ""
+"禁用 SSH 会立即停止它并取消开机启动，同时关闭已打开的 SSH 会话。之后只能从此菜单重新开启。\n"
+"禁用 SSH？"
+
+msgid "STARTING {}..."
+msgstr "正在启动 {}..."
+
+msgid "STOPPING {}..."
+msgstr "正在停止 {}..."
+
+msgid "{} ENABLED"
+msgstr "{} 已启用"
+
+msgid "{} DISABLED"
+msgstr "{} 已禁用"
+
+msgid ""
+"COULD NOT ENABLE {}:\n"
+"{}"
+msgstr ""
+"无法启用 {}：\n"
+"{}"
+
+msgid ""
+"COULD NOT DISABLE {}:\n"
+"{}"
+msgstr ""
+"无法禁用 {}：\n"
+"{}"
+
+msgid "NETWORK SHARE {}"
+msgstr "网络共享 {}"
+
+msgid "NOT RESPONDING"
+msgstr "无响应"
+
+msgid "STORAGE: USB"
+msgstr "存储：USB"
+
+msgid "NO USB FOUND, USING SD CARD"
+msgstr "未找到 USB，正在使用 SD 卡"
+
+msgid "STORAGE: SD CARD"
+msgstr "存储：SD 卡"
 
 msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
 msgstr "MISTER 存放核心、设置和存档的位置"
 
-msgid "MISTER RESTARTS TO USE IT"
-msgstr "MISTER 将重启以启用"
-
 msgid "SWITCH TO USB"
 msgstr "切换到 USB"
+
+msgid "SWITCH TO SD CARD"
+msgstr "切换到 SD 卡"
+
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "MISTER 将重启以启用"
 
 msgid "NO USB DRIVE FOUND"
 msgstr "未找到 USB 驱动器"
@@ -2731,8 +3586,45 @@ msgstr "弹出磁盘"
 msgid "NETWORK SHARES"
 msgstr "网络共享"
 
+msgid "EJECT {}?"
+msgstr "弹出 {}？"
+
+msgid "EJECTING {}..."
+msgstr "正在弹出 {}..."
+
+msgid "{} CAN BE REMOVED"
+msgstr "{} 可以安全移除"
+
+msgid ""
+"COULD NOT EJECT {}:\n"
+"{}"
+msgstr ""
+"无法弹出 {}：\n"
+"{}"
+
+msgid ""
+"MISTER WILL USE THE USB DRIVE FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES INSTEAD OF THE SD CARD. THE DRIVE MUST BE CONNECTED AT STARTUP: WITHOUT IT, MISTER WAITS 30 SECONDS, THEN USES THE SD CARD AGAIN.\n"
+"SWITCH TO USB?"
+msgstr ""
+"MISTER 将使用 USB 驱动器代替 SD 卡来存放核心、MISTER.INI、设置和存档。启动时必须连接该驱动器：否则 MISTER 会等待 30 秒，然后重新使用 SD 卡。\n"
+"切换到 USB？"
+
+msgid ""
+"MISTER WILL USE THE SD CARD FOR ITS CORES, MISTER.INI, SETTINGS AND SAVES AGAIN.\n"
+"SWITCH TO THE SD CARD?"
+msgstr ""
+"MISTER 将重新使用 SD 卡来存放核心、MISTER.INI、设置和存档。\n"
+"切换到 SD 卡？"
+
 msgid "CHANGING THE STORAGE..."
 msgstr "正在更改存储..."
+
+msgid ""
+"COULD NOT CHANGE THE STORAGE:\n"
+"{}"
+msgstr ""
+"无法更改存储：\n"
+"{}"
 
 msgid ""
 "THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
@@ -2750,6 +3642,61 @@ msgstr "稍后"
 msgid "RESTARTING..."
 msgstr "正在重启..."
 
+msgid ""
+"COULD NOT RESTART:\n"
+"{}"
+msgstr ""
+"无法重启：\n"
+"{}"
+
+msgid "SERVER"
+msgstr "服务器"
+
+msgid "SHARE"
+msgstr "共享名"
+
+msgid "FOLDER IN THE SHARE"
+msgstr "共享中的文件夹"
+
+msgid "USER NAME"
+msgstr "用户名"
+
+msgid "DOMAIN"
+msgstr "域"
+
+msgid "LOCAL FOLDERS"
+msgstr "本地文件夹"
+
+msgid "BASE FOLDER"
+msgstr "基础文件夹"
+
+msgid "MOUNT OPTIONS"
+msgstr "挂载选项"
+
+msgid "MOUNT AT BOOT"
+msgstr "开机时挂载"
+
+msgid "WAIT FOR THE SERVER"
+msgstr "等待服务器"
+
+msgid "SINGLE CONNECTION"
+msgstr "单一连接"
+
+msgid "MOUNTING..."
+msgstr "正在挂载..."
+
+msgid "UNMOUNTING..."
+msgstr "正在取消挂载..."
+
+msgid "NO SERVER SET"
+msgstr "未设置服务器"
+
+msgid "MOUNTED"
+msgstr "已挂载"
+
+msgid "NOT MOUNTED"
+msgstr "未挂载"
+
 msgid "CIFS"
 msgstr "CIFS"
 
@@ -2765,17 +3712,84 @@ msgstr "立即挂载"
 msgid "UNMOUNT"
 msgstr "取消挂载"
 
+msgid "SCRIPTS/CIFS_MOUNT.INI, CREATED ON SAVE"
+msgstr "SCRIPTS/CIFS_MOUNT.INI，保存时创建"
+
 msgid "SETTINGS FILE"
 msgstr "设置文件"
 
+msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
+msgstr "CIFS_MOUNT.SH 会在开机时自行挂载"
+
 msgid "SAVING..."
 msgstr "正在保存..."
+
+msgid ""
+"COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n"
+"{}"
+msgstr ""
+"无法保存网络共享设置：\n"
+"{}"
+
+msgid ""
+"COULD NOT START:\n"
+"{}"
+msgstr ""
+"无法启动：\n"
+"{}"
 
 msgid "NETWORK SHARES MOUNTED"
 msgstr "网络共享已挂载"
 
 msgid "NETWORK SHARES UNMOUNTED"
 msgstr "网络共享已取消挂载"
+
+msgid "NOTHING TO MOUNT"
+msgstr "没有需要挂载的内容"
+
+msgid "NOTHING TO UNMOUNT"
+msgstr "没有需要取消挂载的内容"
+
+msgid ""
+"COULD NOT MOUNT:\n"
+"{}"
+msgstr ""
+"无法挂载：\n"
+"{}"
+
+msgid ""
+"COULD NOT UNMOUNT:\n"
+"{}"
+msgstr ""
+"无法取消挂载：\n"
+"{}"
+
+msgid ""
+"COULD NOT MOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+"无法挂载网络共享：\n"
+"{}"
+
+msgid ""
+"COULD NOT UNMOUNT THE NETWORK SHARES:\n"
+"{}"
+msgstr ""
+"无法取消挂载网络共享：\n"
+"{}"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "载入中…"
+
+msgid "UP TO DATE"
+msgstr "已是最新"
+
+msgid "{} FILES TO UPDATE"
+msgstr "{} 个文件待更新"
+
+msgid "FAILED: {}"
+msgstr "失败：{}"
 
 msgid "MISTER UPDATES"
 msgstr "MISTER 更新"
@@ -2788,6 +3802,21 @@ msgstr "重启 MISTER"
 
 msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
 msgstr "以完成 MAIN_MISTER 的更新"
+
+msgid "CHECKING FOR UPDATES..."
+msgstr "正在检查更新..."
+
+msgid "UPDATING..."
+msgstr "正在更新..."
+
+msgid "UPDATING LINUX..."
+msgstr "正在更新 LINUX..."
+
+msgid "UPDATES AVAILABLE"
+msgstr "有可用更新"
+
+msgid "SOME DATABASES COULD NOT BE CHECKED"
+msgstr "部分数据库无法检查"
 
 msgid "CHECK FOR UPDATES"
 msgstr "检查更新"
@@ -2804,20 +3833,76 @@ msgstr "数据库"
 msgid "DOWNLOADER.INI"
 msgstr "DOWNLOADER.INI"
 
+msgid "{} TO {}"
+msgstr "{} 至 {}"
+
 msgid "LINUX UPDATE"
 msgstr "LINUX 更新"
+
+msgid "{} AVAILABLE, OFFERED AFTER START UPDATE"
+msgstr "{} 可用，将在开始更新后提供"
+
+msgid "{} AVAILABLE, NOT IN THIS BUILD"
+msgstr "{} 可用，此版本不支持"
 
 msgid "UPDATE STARTED"
 msgstr "更新已开始"
 
-msgid "UPDATES AVAILABLE"
-msgstr "有可用更新"
-
 msgid "MISTER IS UP TO DATE"
 msgstr "MISTER 已是最新版本"
 
+msgid ""
+"COULD NOT CHECK FOR UPDATES:\n"
+"{}"
+msgstr ""
+"无法检查更新：\n"
+"{}"
+
+msgid ""
+"THE UPDATE FAILED:\n"
+"{}"
+msgstr ""
+"更新失败：\n"
+"{}"
+
 msgid "UPDATE CANCELLED"
 msgstr "更新已取消"
+
+msgid "UPDATE DONE: {} FILES INSTALLED, {} REMOVED"
+msgstr "更新完成：已安装 {} 个文件，已删除 {} 个"
+
+msgid "DATABASE {}"
+msgstr "数据库 {}"
+
+msgid "AND {} MORE FILES"
+msgstr "以及另外 {} 个文件"
+
+msgid ""
+"THE UPDATE COULD NOT INSTALL EVERYTHING:\n"
+"{}"
+msgstr ""
+"更新未能安装全部内容：\n"
+"{}"
+
+msgid ""
+"LINUX {} IS AVAILABLE (INSTALLED: {}).\n"
+"SEE THE LINUX UPDATE?"
+msgstr ""
+"LINUX {} 可用（已安装：{}）。\n"
+"查看 LINUX 更新？"
+
+msgid ""
+"MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\n"
+"RESTART NOW?"
+msgstr ""
+"MAIN_MISTER 或其菜单已更新：MISTER 必须重启后才能启动游戏。\n"
+"立即重启？"
+
+msgid "RESTART MISTER NOW?"
+msgstr "立即重启 MISTER？"
+
+msgid "NOT MET"
+msgstr "未通过"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -2829,14 +3914,56 @@ msgstr "新版本"
 msgid "SAFEGUARDS"
 msgstr "安全检查"
 
-msgid "MEMORY"
-msgstr "内存"
+msgid "AVAILABLE MEMORY UNKNOWN"
+msgstr "可用内存未知"
+
+msgid "{} MB AVAILABLE"
+msgstr "可用 {} MB"
+
+msgid "{}, {} MB NEEDED"
+msgstr "{}，需要 {} MB"
+
+msgid "FREE SPACE UNKNOWN"
+msgstr "可用空间未知"
+
+msgid "{} MB FREE"
+msgstr "可用 {} MB"
 
 msgid "FREE SPACE"
 msgstr "可用空间"
 
+msgid "SD CARD LAYOUT AND BOOTLOADER PARTITION CHECKED"
+msgstr "已检查 SD 卡分区布局和引导程序分区"
+
 msgid "BOOT DISK"
 msgstr "启动盘"
+
+msgid "DOWNLOAD"
+msgstr "下载"
+
+msgid "MD5 AND SIZE CHECKED, EVERY FILE VERIFIED BEFORE ANYTHING IS REPLACED"
+msgstr "检查 MD5 和大小，替换任何内容前先校验每个文件"
+
+msgid "PREVIOUS SYSTEM"
+msgstr "先前的系统"
+
+msgid "KEPT AS LINUX.IMG.PREV AND ZIMAGE_DTB.PREV"
+msgstr "保留为 LINUX.IMG.PREV 和 ZIMAGE_DTB.PREV"
+
+msgid "BOOTLOADER"
+msgstr "引导程序"
+
+msgid "WRITTEN, THEN READ BACK AND COMPARED"
+msgstr "写入后回读并比对"
+
+msgid "NETWORK FILES CARRIED OVER; ROOT PASSWORD, SSH, FTP AND NTP RE-APPLIED"
+msgstr "保留网络文件；重新应用管理员密码、SSH、FTP 和 NTP 设置"
+
+msgid "A CLEAN RESTART THROUGH INIT"
+msgstr "通过 INIT 正常重启"
+
+msgid "INSTALL LINUX {}"
+msgstr "安装 LINUX {}"
 
 msgid "CANNOT INSTALL"
 msgstr "无法安装"
@@ -2844,14 +3971,35 @@ msgstr "无法安装"
 msgid "A SAFEGUARD ABOVE IS NOT MET"
 msgstr "上方有一项安全检查未通过"
 
+msgid ""
+"THE LINUX SYSTEM WILL BE REPLACED AND THE BOOTLOADER REWRITTEN. KEEP MISTER POWERED UNTIL IT RESTARTS. A BACKUP OF THE SD CARD IS RECOMMENDED.\n"
+"INSTALL LINUX {} NOW?"
+msgstr ""
+"LINUX 系统将被替换，引导程序将被重写。在 MISTER 重启前请保持通电。建议先备份 SD 卡。\n"
+"立即安装 LINUX {}？"
+
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "正在进行更新：请在其结束后重试。"
+
+msgid ""
+"LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\n"
+"RESTART NOW?"
+msgstr ""
+"LINUX {} 已安装。MISTER 必须重启才能使用。\n"
+"立即重启？"
 
 msgid "LINUX IS UP TO DATE"
 msgstr "LINUX 已是最新版本"
 
 msgid "LINUX UPDATE CANCELLED"
 msgstr "LINUX 更新已取消"
+
+msgid ""
+"LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n"
+"{}"
+msgstr ""
+"LINUX 未更新；已安装的内容均未更改。\n"
+"{}"
 
 msgid "ENABLE WEB API"
 msgstr "启用 WEB API"
@@ -2890,6 +4038,13 @@ msgstr "跳转至年代"
 msgid "SYSTEM INFO"
 msgstr "系统信息"
 
+msgid ""
+"The selected UI mode has nothing to show,\n"
+" returning to UI mode: FULL"
+msgstr ""
+"所选的用户界面模式没有可显示的内容，\n"
+" 返回用户界面模式：完整"
+
 msgid "QUICK SEARCH"
 msgstr "快捷搜索"
 
@@ -2901,12 +4056,18 @@ msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} 个游戏"
 
-msgid "random"
-msgstr "随机"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "快速进入"
+
+msgid "Full"
+msgstr "完整"
+
+msgid "Kiosk"
+msgstr "信息亭"
+
+msgid "Kid"
+msgstr "儿童"
 
 msgid ""
 "A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
@@ -2917,6 +4078,13 @@ msgstr ""
 
 msgid "RESTART NOW"
 msgstr "立即重启"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"警告：当前设置的模拟器或核心不支持此游戏的文件格式。\n"
+"仍要启动它吗？"
 
 #. Batocera: MENU
 msgid "menu"
@@ -2997,6 +4165,11 @@ msgstr "屏幕阅读器已启用"
 
 msgid "SCREEN READER DISABLED"
 msgstr "屏幕阅读器已关闭"
+
+msgid ""
+"THE SCREEN READER NEEDS ESPEAK-NG (OR ESPEAK), WHICH WAS NOT FOUND. INSTALL IT, OR COPY THE ESPEAK-NG PROGRAM AND ITS ESPEAK-NG-DATA FOLDER TO {}."
+msgstr ""
+"屏幕阅读器需要 ESPEAK-NG（或 ESPEAK），但未找到。请安装它，或将 ESPEAK-NG 程序及其 ESPEAK-NG-DATA 文件夹复制到 {}。"
 
 msgid "CHOOSE"
 msgstr "选择"
@@ -3128,9 +4301,6 @@ msgstr "热键启用"
 msgid "CONFIGURING"
 msgstr "配置"
 
-msgid "KEYBOARD"
-msgstr "键盘"
-
 msgid "CEC"
 msgstr "CEC"
 
@@ -3143,6 +4313,11 @@ msgstr "长按任意键跳过"
 
 msgid "-NOT DEFINED-"
 msgstr "-未定义-"
+
+msgid ""
+"YOU DIDN'T CHOOSE A HOTKEY ENABLE BUTTON. THIS IS REQUIRED FOR EXITING GAMES WITH A CONTROLLER. DO YOU WANT TO USE THE SELECT BUTTON DEFAULT ? PLEASE ANSWER YES TO USE SELECT OR NO TO NOT SET A HOTKEY ENABLE BUTTON."
+msgstr ""
+"你没有选择热键启用按钮。使用手柄退出游戏需要该按钮。是否使用默认的 SELECT 键？选择“是”使用 SELECT 键，选择“否”则不设置热键启用按钮。"
 
 msgid "Could not save the mapping for MiSTer cores: {}"
 msgstr "无法保存 MiSTer 核心的映射：{}"

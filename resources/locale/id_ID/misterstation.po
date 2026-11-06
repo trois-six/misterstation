@@ -16,11 +16,17 @@ msgstr "Ditambahkan '{}' sampai '{}"
 msgid "Removed '{}' from '{}'"
 msgstr "Dihapus '{}' dari '{}'"
 
-msgid "QUIT"
-msgstr "KELUAR"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "TEMA BERHASIL DIPASANG"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "TEMA TIDAK BERHASIL DIPASANG"
 
 msgid "AN ERROR OCCURRED"
 msgstr "TERJADI KESALAHAN"
+
+msgid "QUIT"
+msgstr "KELUAR"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,24 @@ msgstr "YA"
 msgid "NO"
 msgstr "TIDAK"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "TIDAK ADA GAME YANG COCOK DENGAN KRITERIA ITU."
+
 msgid "PLEASE WAIT"
 msgstr "MOHON TUNGGU"
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "TULIS LABEL NFC UNTUK GAME INI"
+
+#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+msgid ""
+"IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
+"'{}'\n"
+"PRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER"
+msgstr ""
+"UNTUK MENULIS PERINTAH JALANKAN\n"
+"'{}'\n"
+"TEKAN TOMBOL TULIS LALU TEMPATKAN LABEL NFC PADA ALAT PENULIS"
 
 msgid "WRITE"
 msgstr "TULIS"
@@ -52,6 +71,15 @@ msgstr "BATALKAN"
 
 msgid "PLACE A TAG ON THE WRITER..."
 msgstr "TEMPATKAN LABEL PADA ALAT PENULIS…"
+
+msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
+msgstr "LABEL BERHASIL DITULIS"
+
+msgid "OK"
+msgstr "OKE"
+
+msgid "CLOSE"
+msgstr "TUTUP"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -212,9 +240,6 @@ msgstr "PENGATURAN"
 
 msgid "CONTROLLER MAPPING"
 msgstr "PEMETAAN KONTROLER"
-
-msgid "OK"
-msgstr "OKE"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "PENGATURAN GUN SINDEN"
@@ -541,6 +566,18 @@ msgstr "KONTROL SCREENSAVER"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "JENIS SCREENSAVER"
 
+msgid "dim"
+msgstr "redup"
+
+msgid "black"
+msgstr "gelap"
+
+msgid "random video"
+msgstr "video acak"
+
+msgid "slideshow"
+msgstr "tampilan slide"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "STOP MUSIC ON SCREENSAVER"
 
@@ -554,6 +591,18 @@ msgstr "PENGATURAN SLIDESHOW SCREENSAVER"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "PENGATURAN SLIDESHOW SCREENSAVER"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "PERKECIL"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "PERBESAR"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "PINDAH"
 
 msgid "MAIN MENU"
 msgstr "MENU UTAMA"
@@ -613,6 +662,21 @@ msgstr "PILIH SISTEM CEPAT"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "TRANSISI CAROUSEL"
 
+msgid "fade"
+msgstr "memudar"
+
+msgid "slide"
+msgstr "geser"
+
+msgid "instant"
+msgstr "instan"
+
+msgid "fade & slide"
+msgstr "memudar & geser"
+
+msgid "auto"
+msgstr "otomatis"
+
 msgid "THEME SET"
 msgstr "SET TEMA"
 
@@ -648,6 +712,23 @@ msgstr "BATAS VRAM"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "MODE HEMAT DAYA"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "TIDAK AKTIF"
+
+msgid "default"
+msgstr "standar"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "DITINGKATKAN"
+
+msgid "always"
+msgstr "selalu"
+
+msgid "never"
+msgstr "tidak pernah"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -687,6 +768,9 @@ msgstr "YAKIN MEMATIKAN?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "MATIKAN SISTEM"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "FUNGSI INI DINONAKTIFKAN SAAT SCRAPER BERJALAN"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "MASUKKAN KODE UNTUK MEMBUKA"
@@ -837,6 +921,13 @@ msgstr "LIHAT PANDUAN PENGGUNA"
 msgid "choose"
 msgstr "PILIH"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"BEBERAPA FILE YANG ANDA TAUTkAN BERADA DI LUAR JALUR LISTGAME.\n"
+"INGIN MEMAKAI SALINAN FILE RELATIVE INI KE GAMELIST ?"
+
 msgid "SAVE CHANGES?"
 msgstr "SIMPAN PERUBAHAN?"
 
@@ -857,6 +948,9 @@ msgstr "HAPUS"
 
 msgid "ALL"
 msgstr "SEMUA"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ANDA TIDAK TERHUBUNG KE JARINGAN"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -947,6 +1041,13 @@ msgstr "3 BULAN LALU"
 
 msgid "LAST YEAR"
 msgstr "TAHUN LALU"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"PERINGATAN: BEBERAPA SISTEM YANG ANDA PILIH TIDAK MEMILIKI SET PLATFORM. HASIL MUNGKIN UNTUK SISTEM YANG BERBEDA!\n"
+"INGIN LANJUTKAN?"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "PENGUMPULAN DATA SEDANG BERJALAN. INGIN BERHENTI?"
@@ -1068,6 +1169,15 @@ msgstr "GUNAKAN MARQUEE SEBAGAI INFO GAME"
 msgid "DECORATION SET USED"
 msgstr "SET DEKORASI YANG DIGUNAKAN"
 
+msgid "none"
+msgstr "tidak ada"
+
+msgid "systems"
+msgstr "sistem"
+
+msgid "random"
+msgstr "acak"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "GUNAKAN GAMBAR KUSTOM"
@@ -1102,6 +1212,9 @@ msgstr "NYALA"
 msgid "OFF"
 msgstr "MATI"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "ANDA HARUS MENERAPKAN TEMA SEBELUM MENGUBAH KONFIGURASI"
+
 msgid "GAMELIST STYLE"
 msgstr "GAYA LISTGAME"
 
@@ -1120,6 +1233,12 @@ msgstr "NILAI DEFAULT"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "RESET KUSTOMISASI"
 
+msgid "AFTER NAME"
+msgstr "NAMA SETELAHNYA"
+
+msgid "BEFORE NAME"
+msgstr "NAMA SEBELUMNYA"
+
 msgid "GAMELIST OPTIONS"
 msgstr "OPSI LISTGAME"
 
@@ -1129,12 +1248,6 @@ msgstr "TAMPILKAN FAVORIT DI ATAS"
 msgid "SHOW FOLDERS"
 msgstr "TAMPILKAN FOLDER"
 
-msgid "always"
-msgstr "selalu"
-
-msgid "never"
-msgstr "tidak pernah"
-
 msgid "having multiple games"
 msgstr "memiliki banyak permainan"
 
@@ -1143,12 +1256,6 @@ msgstr "TAMPILKAN '..' FOLDER INDUK"
 
 msgid "ICONS"
 msgstr "IKON"
-
-msgid "AFTER NAME"
-msgstr "NAMA SETELAHNYA"
-
-msgid "BEFORE NAME"
-msgstr "NAMA SEBELUMNYA"
 
 msgid "SHOW TAGS ICONS"
 msgstr "TAMPILKAN IKON LABEL"
@@ -1222,6 +1329,9 @@ msgstr "RENTANG-KAN VIDEOS"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "GUNAKAN OMX PLAYER UNTUK SCREENSAVER"
 
+msgid "start & end"
+msgstr "awal & akhir"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "TAMPILKAN INFORMASI GAME"
@@ -1229,6 +1339,14 @@ msgstr "TAMPILKAN INFORMASI GAME"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "BISUKAN SUARA VIDIO"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "SEDANG"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "KIRI"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "GUNAKAN VIDIO KOSTOM"
@@ -1284,6 +1402,22 @@ msgstr "KEAMANAN"
 msgid "STORAGE"
 msgstr "PENYIMPANAN"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} terputus"
+
+msgid "KEYBOARD"
+msgstr "KEYBOARD"
+
+msgid "CONNECTED"
+msgstr "TERHUBUNG"
+
+msgid "NOT CONNECTED"
+msgstr "TIDAK TERHUBUNG"
+
+msgid "REFRESH"
+msgstr "SEGARKAN"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "MOHON TUNGGU..."
@@ -1314,17 +1448,36 @@ msgstr "SAMBUNGKAN"
 msgid "TIME ZONE"
 msgstr "ZONA WAKTU"
 
-msgid "IP ADDRESS"
-msgstr "ALAMAT IP"
+msgid "N/A"
+msgstr "N/A"
+
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "Suhu"
 
 msgid "HOSTNAME"
 msgstr "NAMA HOST"
 
+msgid "IP ADDRESS"
+msgstr "ALAMAT IP"
+
+msgid "VIDEO OUTPUT"
+msgstr "KELUARAN VIDEO"
+
+msgid "DEFAULT"
+msgstr "BAWAAN"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "MASUKAN"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "Penuh"
+
 msgid "ENABLE WI-FI"
 msgstr "AKTIFKAN WI-FI"
-
-msgid "N/A"
-msgstr "N/A"
 
 msgid "WI-FI COUNTRY"
 msgstr "NEGARA WI-FI"
@@ -1341,6 +1494,13 @@ msgstr "SANDI ROOT"
 
 msgid "EJECT"
 msgstr "KELUARKAN (EJECT)"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "Memuat…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "PERIKSA PEMBARUAN"
@@ -1381,12 +1541,25 @@ msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "GAME {}"
 
-msgid "random"
-msgstr "acak"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "AKSES CEPAT"
+
+msgid "Full"
+msgstr "Penuh"
+
+msgid "Kiosk"
+msgstr "Kios"
+
+msgid "Kid"
+msgstr "Anak-anak"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"PERINGATAN: EMULATOR/CORE YANG DIPAKAI TIDAK SUPPORT FORMAT FILE GAME INI.\n"
+"APAKAH ANDA INGIN TETAP MENJALANKAN - NYA?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1549,9 +1722,6 @@ msgstr "TEKAN STIK KANAN (R3)"
 
 msgid "CONFIGURING"
 msgstr "MENGKONFIGURASI"
-
-msgid "KEYBOARD"
-msgstr "KEYBOARD"
 
 msgid "CEC"
 msgstr "CEC"

@@ -8,11 +8,11 @@ msgstr ""
 "Language: nn_NO\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "QUIT"
-msgstr "SLUTT"
-
 msgid "AN ERROR OCCURRED"
 msgstr "DET OPPSTO EN FEIL"
+
+msgid "QUIT"
+msgstr "SLUTT"
 
 msgid "SEARCH"
 msgstr "SØK"
@@ -23,8 +23,17 @@ msgstr "JA"
 msgid "NO"
 msgstr "NEI"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "INGEN SPILL MATCHER DISSE KRITERIENE"
+
 msgid "CANCEL"
 msgstr "Avbryt"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "CLOSE"
+msgstr "LUKK"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -86,9 +95,6 @@ msgstr "TILBAKE"
 #. Batocera: BACK
 msgid "back"
 msgstr "TILBAKE"
-
-msgid "OK"
-msgstr "OK"
 
 msgid "AUTO"
 msgstr "AUTO"
@@ -191,6 +197,10 @@ msgstr "SYSTEM VOLUM"
 msgid "QUICK SYSTEM SELECT"
 msgstr "RASKT PLATTFORM VALG"
 
+#. Batocera: AUTO
+msgid "auto"
+msgstr "AUTO"
+
 msgid "THEME SET"
 msgstr "TEMA INSTILLINGER"
 
@@ -199,6 +209,9 @@ msgstr "INGEN"
 
 msgid "ON-SCREEN HELP"
 msgstr "OVERLEGGSHJELP"
+
+msgid "never"
+msgstr "aldri"
 
 msgid "SHOW FRAMERATE"
 msgstr "VIS BILDEFREKVENS"
@@ -256,8 +269,17 @@ msgstr "SLETT"
 msgid "SYSTEM"
 msgstr "SYSTEM"
 
-msgid "never"
-msgstr "aldri"
+#. Batocera: NONE
+msgid "none"
+msgstr "INGEN"
+
+#. Batocera: SYSTEMS
+msgid "systems"
+msgstr "KONSOLLER"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "VENSTRE"
 
 msgid "NETWORK SETTINGS"
 msgstr "NETTVERKSINSTILLINGER"
@@ -265,11 +287,24 @@ msgstr "NETTVERKSINSTILLINGER"
 msgid "SECURITY"
 msgstr "SIKKERHET"
 
-msgid "IP ADDRESS"
-msgstr "IP ADRESSE"
+msgid "KEYBOARD"
+msgstr "TASTATUR"
+
+msgid "CONNECTED"
+msgstr "TILKOBLET"
+
+msgid "NOT CONNECTED"
+msgstr "FRAKOBLET"
 
 msgid "HOSTNAME"
 msgstr "ENHETSNAVN"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESSE"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "INNDATA"
 
 msgid "ENABLE WI-FI"
 msgstr "AKTIVER WI-FI"
@@ -367,9 +402,6 @@ msgstr "VELG"
 
 msgid "CONFIGURING"
 msgstr "KONFIGUERER"
-
-msgid "KEYBOARD"
-msgstr "TASTATUR"
 
 #. Batocera: GAMEPAD %i
 msgid "GAMEPAD {}"

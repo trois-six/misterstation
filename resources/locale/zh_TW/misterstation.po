@@ -16,11 +16,17 @@ msgstr "已新增「{}」至「{}」"
 msgid "Removed '{}' from '{}'"
 msgstr "已將「{}」從「{}」移除"
 
-msgid "QUIT"
-msgstr "離開"
+msgid "THEME INSTALLED SUCCESSFULLY"
+msgstr "佈景主題安裝成功"
+
+msgid "THEME UNINSTALLED SUCCESSFULLY"
+msgstr "佈景主題解除安裝成功"
 
 msgid "AN ERROR OCCURRED"
 msgstr "發生錯誤"
+
+msgid "QUIT"
+msgstr "離開"
 
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
@@ -38,11 +44,20 @@ msgstr "是"
 msgid "NO"
 msgstr "否"
 
+msgid "NO GAMES FIT THAT CRITERIA."
+msgstr "沒有符合該標準的遊戲。"
+
 msgid "PLEASE WAIT"
 msgstr "請耐心等待"
 
 msgid "CANCEL"
 msgstr "取消"
+
+msgid "OK"
+msgstr "確定"
+
+msgid "CLOSE"
+msgstr "關閉"
 
 #. Batocera: CANCEL
 msgid "cancel"
@@ -197,9 +212,6 @@ msgstr "設定"
 
 msgid "CONTROLLER MAPPING"
 msgstr "遊戲控制器按鍵對映"
-
-msgid "OK"
-msgstr "確定"
 
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN 光線槍設定"
@@ -516,6 +528,18 @@ msgstr "螢幕保護程式控制"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "螢幕保護程式行為"
 
+msgid "dim"
+msgstr "黯淡"
+
+msgid "black"
+msgstr "黑色"
+
+msgid "random video"
+msgstr "隨機影片"
+
+msgid "slideshow"
+msgstr "幻燈片"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "在螢幕保護程式中停止音樂"
 
@@ -529,6 +553,18 @@ msgstr "幻燈片螢幕保護程式設定"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "幻燈片螢幕保護程式設定"
+
+#. Batocera: ZOOM OUT
+msgid "zoom out"
+msgstr "縮小"
+
+#. Batocera: ZOOM IN
+msgid "zoom in"
+msgstr "放大"
+
+#. Batocera: MOVE
+msgid "move"
+msgstr "移動"
 
 msgid "MAIN MENU"
 msgstr "主選單"
@@ -588,6 +624,21 @@ msgstr "快速遊戲平台選擇"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "循環轉場效果"
 
+msgid "fade"
+msgstr "淡化"
+
+msgid "slide"
+msgstr "滑動"
+
+msgid "instant"
+msgstr "瞬間"
+
+msgid "fade & slide"
+msgstr "淡出 & 滑動"
+
+msgid "auto"
+msgstr "自動"
+
 msgid "THEME SET"
 msgstr "佈景主題"
 
@@ -623,6 +674,23 @@ msgstr "VRAM 限制"
 #. Batocera: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "省電模式"
+
+#. Batocera: DISABLED
+msgid "disabled"
+msgstr "停用"
+
+msgid "default"
+msgstr "預設值"
+
+#. Batocera: ENHANCED
+msgid "enhanced"
+msgstr "增強"
+
+msgid "always"
+msgstr "總是"
+
+msgid "never"
+msgstr "從未"
 
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
@@ -662,6 +730,9 @@ msgstr "確定要關機嗎?"
 
 msgid "SHUTDOWN SYSTEM"
 msgstr "系統關機"
+
+msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr "這項功能在搜刮器執行時是停用的"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "現在輸入代碼來解鎖"
@@ -802,6 +873,13 @@ msgstr "檢視使用者手冊"
 msgid "choose"
 msgstr "瀏覽"
 
+msgid ""
+"SOME FILES YOU LINKED ARE LOCATED OUTSIDE THE GAMELIST PATH.\n"
+"DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
+msgstr ""
+"您連結的部分檔案是放在遊戲清單路徑以外的地方。\n"
+"您是否想要使用與遊戲清單相關的這些檔案的副本？"
+
 msgid "SAVE CHANGES?"
 msgstr "要儲存修改嗎？"
 
@@ -819,6 +897,9 @@ msgstr "刪除"
 
 msgid "ALL"
 msgstr "全部"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "您沒有連線到網際網路"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -909,6 +990,13 @@ msgstr "最近三個月"
 
 msgid "LAST YEAR"
 msgstr "去年"
+
+msgid ""
+"WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\n"
+"CONTINUE ANYWAY?"
+msgstr ""
+"警告：您選擇的部分遊戲平台並沒有平台集合。 結果可能會比原來更加不準確！\n"
+"仍然要繼續嗎？"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "搜刮器已在執行中。您要停止它嗎？"
@@ -1012,6 +1100,15 @@ msgstr "使用跑馬燈作為遊戲資訊"
 msgid "DECORATION SET USED"
 msgstr "已使用裝飾框集"
 
+msgid "none"
+msgstr "沒有"
+
+msgid "systems"
+msgstr "遊戲平台"
+
+msgid "random"
+msgstr "隨機"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "使用自定義圖片"
@@ -1046,6 +1143,9 @@ msgstr "開"
 msgid "OFF"
 msgstr "關"
 
+msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
+msgstr "在編輯主題設定之前必須先套用該佈景主題"
+
 msgid "GAMELIST STYLE"
 msgstr "遊戲清單樣式"
 
@@ -1064,6 +1164,12 @@ msgstr "預設值"
 msgid "RESET CUSTOMIZATIONS"
 msgstr "重設自定義選項"
 
+msgid "AFTER NAME"
+msgstr "在名字後面"
+
+msgid "BEFORE NAME"
+msgstr "在名字前面"
+
 msgid "GAMELIST OPTIONS"
 msgstr "遊戲清單選項"
 
@@ -1073,23 +1179,11 @@ msgstr "將我的最愛遊戲顯示在頂部"
 msgid "SHOW FOLDERS"
 msgstr "顯示資料夾"
 
-msgid "always"
-msgstr "總是"
-
-msgid "never"
-msgstr "從未"
-
 msgid "having multiple games"
 msgstr "多人遊戲"
 
 msgid "SHOW '..' PARENT FOLDER"
 msgstr "顯示「..」上層資料夾"
-
-msgid "AFTER NAME"
-msgstr "在名字後面"
-
-msgid "BEFORE NAME"
-msgstr "在名字前面"
 
 msgid "SHOW REGION FLAG"
 msgstr "在清單中顯示語言旗幟"
@@ -1160,6 +1254,9 @@ msgstr "延展影片"
 msgid "USE OMX PLAYER FOR SCREENSAVER"
 msgstr "螢幕保護程式使用 OMX 播放器"
 
+msgid "start & end"
+msgstr "開始 & 結束"
+
 #. Batocera: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "顯示遊戲資訊"
@@ -1167,6 +1264,14 @@ msgstr "顯示遊戲資訊"
 #. Batocera: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "關閉影片聲音"
+
+#. Batocera: MEDIUM
+msgid "medium"
+msgstr "中等"
+
+#. Batocera: LEFT
+msgid "left"
+msgstr "左"
 
 msgid "USE CUSTOM VIDEOS"
 msgstr "使用自定義影片"
@@ -1219,6 +1324,22 @@ msgstr "安全防護"
 msgid "STORAGE"
 msgstr "儲存"
 
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} 位已斷線"
+
+msgid "KEYBOARD"
+msgstr "鍵盤"
+
+msgid "CONNECTED"
+msgstr "已連線"
+
+msgid "NOT CONNECTED"
+msgstr "尚未連線"
+
+msgid "REFRESH"
+msgstr "重新整理"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "請耐心等待..."
@@ -1249,11 +1370,30 @@ msgstr "連線"
 msgid "TIME ZONE"
 msgstr "時區"
 
-msgid "IP ADDRESS"
-msgstr "IP 位址"
+#. Batocera: Temperature
+msgid "TEMPERATURE"
+msgstr "溫度"
 
 msgid "HOSTNAME"
 msgstr "主機名稱"
+
+msgid "IP ADDRESS"
+msgstr "IP 位址"
+
+msgid "VIDEO OUTPUT"
+msgstr "影像輸出"
+
+msgid "DEFAULT"
+msgstr "預設"
+
+msgctxt "mister.ini"
+msgid "INPUT"
+msgstr "輸入"
+
+msgctxt "mister.ini"
+#. Batocera: Full
+msgid "FULL"
+msgstr "全部"
 
 msgid "ENABLE WI-FI"
 msgstr "啟用 WI-FI 無線網絡"
@@ -1267,6 +1407,13 @@ msgstr "沒有找到 WI-FI 網路"
 
 msgid "ROOT PASSWORD"
 msgstr "ROOT 密碼"
+
+msgid "SERVER"
+msgstr "伺服器"
+
+#. Batocera: Loading...
+msgid "LOADING..."
+msgstr "載入中…"
 
 msgid "CHECK FOR UPDATES"
 msgstr "檢查更新"
@@ -1307,12 +1454,25 @@ msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} 個遊戲"
 
-msgid "random"
-msgstr "隨機"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "快速存取"
+
+msgid "Full"
+msgstr "全部"
+
+msgid "Kiosk"
+msgstr "遊戲大廳"
+
+msgid "Kid"
+msgstr "兒童"
+
+msgid ""
+"WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"警告：此遊戲的檔案格式不被目前的模擬器/核心支援。\n"
+"您無論如何都要啟動嗎？"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1443,9 +1603,6 @@ msgstr "選擇"
 
 msgid "CONFIGURING"
 msgstr "設定中"
-
-msgid "KEYBOARD"
-msgstr "鍵盤"
 
 msgid "CEC"
 msgstr "CEC"
