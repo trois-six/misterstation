@@ -255,9 +255,10 @@ fn sync_helper(slots: &[Arc<Slot>]) {
                 // the backend polls them
                 return;
             }
-            *h = Helper::start();
-        }
-        if let Some(helper) = &*h {
+            // started with the descriptors: a thread started empty and
+            // given them afterwards could see the empty list first and end
+            *h = Helper::start(slots.to_vec());
+        } else if let Some(helper) = &*h {
             helper.set(slots.to_vec());
         }
     });
@@ -273,8 +274,9 @@ struct Helper {
 }
 
 impl Helper {
-    /// Starts the thread (`None`, logged, when it cannot be).
-    fn start() -> Option<Arc<Self>> {
+    /// Starts the thread waiting on `slots` (`None`, logged, when it
+    /// cannot be).
+    fn start(slots: Vec<Arc<Slot>>) -> Option<Arc<Self>> {
         // SAFETY: plain syscall; the result is checked before use.
         let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
         if fd < 0 {
@@ -285,7 +287,7 @@ impl Helper {
             return None;
         }
         let helper = Arc::new(Self {
-            slots: Mutex::new(Vec::new()),
+            slots: Mutex::new(slots),
             // SAFETY: `fd` is a fresh descriptor nothing else owns.
             control: unsafe { OwnedFd::from_raw_fd(fd) },
         });
@@ -483,6 +485,35 @@ mod tests {
         assert_eq!(pollfds[0].fd, fd);
         drop(second);
         assert_eq!(add_to_poll_set(&mut Vec::new()), 0);
+    }
+
+    #[test]
+    fn a_helper_thread_starts_with_its_descriptors() {
+        // the thread owns the list from the start: it cannot see an empty
+        // one and end before it is given the descriptors
+        let (owned, _) = fake();
+        let slot = Arc::new(Slot {
+            fd: owned,
+            filter,
+            on_ready,
+            ready: AtomicBool::new(false),
+            failed: AtomicBool::new(false),
+        });
+        let helper = Helper::start(vec![slot]).expect("helper started");
+        std::thread::sleep(Duration::from_millis(50));
+        // the thread still holds its reference
+        assert_eq!(Arc::strong_count(&helper), 2);
+        helper.set(Vec::new());
+        let weak = Arc::downgrade(&helper);
+        drop(helper);
+        let start = Instant::now();
+        while weak.upgrade().is_some() {
+            assert!(
+                start.elapsed() < Duration::from_secs(30),
+                "helper still running"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
     }
 
     static WAKES: AtomicUsize = AtomicUsize::new(0);
