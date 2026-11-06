@@ -27,8 +27,14 @@
 //! [`Texture::version`](crate::core::renderer::Texture::version) changes.
 //! Dropping a texture queues its GPU objects, destroyed once no frame
 //! in flight can use them. Two frames are in flight.
+//!
+//! Batocera themes' screen effects (a copy of each region and a fragment
+//! pass after the frame's render pass) and the frame read-back for the
+//! menu background (an offscreen image the size of the screen) are in
+//! [`effects`].
 
 mod context;
+mod effects;
 mod painter;
 mod swapchain;
 #[cfg(test)]
@@ -47,6 +53,7 @@ use swapchain::{
     choose_surface_format,
 };
 
+use crate::core::renderer::effects::ScreenEffectRegion;
 use crate::core::renderer::{
     Backend, Blend, DisplayList, DrawCmd, Geometry, Primitive, Rect, Swap, TextureType,
 };
@@ -249,6 +256,14 @@ pub struct VulkanBackend {
     /// The window shows the last frame handed to the backend (false until
     /// one is presented, and after a frame that could not be).
     shown: bool,
+    /// The screen effects of the frames (batocera themes' `screenshader`
+    /// elements; empty otherwise), recorded after the display list.
+    effects: Vec<ScreenEffectRegion>,
+    /// The effects changed since the frame on display was drawn.
+    effects_changed: bool,
+    /// The swapchain images are created copyable (`TRANSFER_SRC`), which
+    /// the effects need: asked for by the first effect, kept afterwards.
+    transfer_src: bool,
 }
 
 impl VulkanBackend {
@@ -324,6 +339,9 @@ impl VulkanBackend {
             recreate: true,
             last_swap: Swap::Unchanged,
             shown: false,
+            effects: Vec::new(),
+            effects_changed: false,
+            transfer_src: false,
         };
         backend.recreate_swapchain()?;
         // Renderer::init ends with swapBuffers(): present a black frame.
@@ -371,6 +389,7 @@ impl VulkanBackend {
             present_mode: self.present_mode,
             render_pass: self.painter.render_pass,
             drawable: (w, h),
+            transfer_src: self.transfer_src,
         };
         let new = Swapchain::new(
             &params,
@@ -378,6 +397,12 @@ impl VulkanBackend {
         );
         drop(old);
         self.swapchain = new?;
+        if let Some(sc) = &self.swapchain
+            && self.transfer_src
+            && !sc.copyable
+        {
+            error!("Vulkan: the swapchain images can't be copied: screen effects are not drawn");
+        }
         self.recreate = self.swapchain.is_none();
         Ok(())
     }
@@ -427,8 +452,19 @@ impl VulkanBackend {
             return Ok(false);
         };
         let geometry = self.display.geometry;
-        self.painter
+        let cb = self
+            .painter
             .record(slot, list, sc.framebuffers[index], sc.extent, &geometry)?;
+        if sc.copyable {
+            self.painter.record_screen_effects(
+                cb,
+                sc.images[index],
+                sc.framebuffers[index],
+                sc.extent,
+                &geometry,
+                &self.effects,
+            );
+        }
         let done = sc.render_finished[index];
         self.painter.submit(slot, Some(acquired), Some(done))?;
 
@@ -473,10 +509,17 @@ impl Backend for VulkanBackend {
     /// and the swapchain needs no recreation) is neither drawn nor
     /// presented: the presentation engine keeps showing the last image.
     fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
-        if !force && self.shown && !self.recreate && list == prev && !self.window_resized() {
+        if !force
+            && self.shown
+            && !self.recreate
+            && !self.effects_changed
+            && list == prev
+            && !self.window_resized()
+        {
             self.last_swap = Swap::Unchanged;
             return;
         }
+        self.effects_changed = false;
         match self.draw(list) {
             Ok(presented) => {
                 self.shown = presented;
@@ -504,6 +547,36 @@ impl Backend for VulkanBackend {
 
     fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
         self.render_list(&DisplayList::from_cmds(cmds), &DisplayList::new(), true);
+    }
+
+    fn set_screen_effects(&mut self, effects: &[ScreenEffectRegion]) {
+        if effects == self.effects.as_slice() {
+            return;
+        }
+        self.effects.clear();
+        self.effects.extend_from_slice(effects);
+        self.effects_changed = true;
+        if effects.is_empty() {
+            self.effects = Vec::new();
+            self.painter.drop_screen_effects();
+        } else if !self.transfer_src {
+            // the regions are copied out of the swapchain images
+            self.transfer_src = true;
+            self.recreate = true;
+        }
+    }
+
+    /// Draws the frame on display (`shown`) again, without its screen
+    /// effects (the software renderer's frame is clean of them too), into
+    /// an offscreen image of the screen and reads it back.
+    fn capture_shown(&mut self, shown: &DisplayList, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
+        match self.painter.capture(shown, &self.display.geometry, f) {
+            Ok(done) => done,
+            Err(e) => {
+                error!("Vulkan: {e}");
+                false
+            }
+        }
     }
 }
 
@@ -783,7 +856,7 @@ mod unit_tests {
         assert_eq!(all, [0, 1, 2, 3]);
     }
 
-    const SHADERS: [(&str, &[u8]); 4] = [
+    const SHADERS: [(&str, &[u8]); 6] = [
         ("es.vert", include_bytes!("vulkan/shaders/es.vert.spv")),
         (
             "es_color.frag",
@@ -796,6 +869,14 @@ mod unit_tests {
         (
             "es_alpha.frag",
             include_bytes!("vulkan/shaders/es_alpha.frag.spv"),
+        ),
+        (
+            "effect.vert",
+            include_bytes!("vulkan/shaders/effect.vert.spv"),
+        ),
+        (
+            "effect.frag",
+            include_bytes!("vulkan/shaders/effect.frag.spv"),
         ),
     ];
 

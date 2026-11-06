@@ -11,12 +11,15 @@ use std::sync::atomic::Ordering;
 use ash::vk;
 
 use super::context::{DeviceBox, InstanceBox, VALIDATION_ERRORS, device_count, find_memory_type};
+use super::effects::capture_geometry;
 use super::painter::Painter;
 use crate::core::backend::sdl::window_to_screen;
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
+use crate::core::renderer::effects::{ScreenEffect, ScreenEffectRegion};
 use crate::core::renderer::software::{SoftwareBackend, Surface};
 use crate::core::renderer::{
-    self, Backend, Blend, DrawCmd, Geometry, Rect, Texture, TextureRef, TextureType, Vertex,
+    self, Backend, Blend, DisplayList, DrawCmd, Geometry, Rect, Texture, TextureRef, TextureType,
+    Vertex,
 };
 
 /// Largest per-channel difference accepted between the GPU and the
@@ -198,6 +201,16 @@ impl Offscreen {
     /// Draws `cmds` placed by `g`, returns the window pixels as
     /// `0x00RRGGBB`.
     fn render(&mut self, cmds: &[DrawCmd], g: &Geometry) -> Vec<u32> {
+        self.render_with(cmds, g, &[])
+    }
+
+    /// [`render`](Self::render) with screen effects.
+    fn render_with(
+        &mut self,
+        cmds: &[DrawCmd],
+        g: &Geometry,
+        effects: &[ScreenEffectRegion],
+    ) -> Vec<u32> {
         let slot = self.painter.begin_frame().unwrap();
         let cb = self
             .painter
@@ -209,6 +222,14 @@ impl Offscreen {
                 g,
             )
             .unwrap();
+        self.painter.record_screen_effects(
+            cb,
+            self.image,
+            self.framebuffer,
+            self.extent,
+            g,
+            effects,
+        );
         let d = &self.device.device;
         let (w, h) = (self.extent.width, self.extent.height);
         // SAFETY: recording; the render pass left the image in
@@ -671,6 +692,195 @@ fn renders_like_the_software_backend_on_every_device() {
     );
 }
 
+/// Overlapping regions of every effect, two partly off the screen.
+fn screen_effects() -> Vec<ScreenEffectRegion> {
+    let region = |rect, effect| ScreenEffectRegion {
+        rect,
+        effect,
+        screen_height: SH,
+    };
+    vec![
+        region(
+            Rect::new(2, 2, 30, 20),
+            ScreenEffect::Grayscale {
+                colorize: 0xFFA0_40FF,
+            },
+        ),
+        region(
+            Rect::new(20, 14, 40, 30),
+            ScreenEffect::Negative { saturation: 0.6 },
+        ),
+        region(
+            Rect::new(-4, 25, 72, 30),
+            ScreenEffect::Scanlines { saturation: 1.3 },
+        ),
+        region(
+            Rect::new(40, 0, 24, 12),
+            ScreenEffect::Grayscale { colorize: 0 },
+        ),
+        region(
+            Rect::new(44, 30, 10, 10),
+            ScreenEffect::Scanlines { saturation: 1.0 },
+        ),
+        region(
+            Rect::new(50, -6, 30, 10),
+            ScreenEffect::Negative { saturation: 1.0 },
+        ),
+    ]
+}
+
+/// A software backend surface keeping the frame presented (with the
+/// screen effects applied).
+struct Keep(Rc<RefCell<Vec<u32>>>);
+
+impl Surface for Keep {
+    fn present(&mut self, frame: &[u32], _: i32, _: i32, _: Rect) {
+        *self.0.borrow_mut() = frame.to_vec();
+    }
+}
+
+/// The software backend's frame for `cmds` with `effects`.
+fn software_with(cmds: &[DrawCmd], g: &Geometry, effects: &[ScreenEffectRegion]) -> Vec<u32> {
+    let presented = Rc::new(RefCell::new(Vec::new()));
+    let mut sw = SoftwareBackend::new(
+        g.screen_width,
+        g.screen_height,
+        Box::new(Keep(presented.clone())),
+    );
+    sw.set_screen_effects(effects);
+    sw.render(cmds, true);
+    presented.take().iter().map(|p| p & 0x00FF_FFFF).collect()
+}
+
+/// `effects` applied by the software renderer's code to a window-sized
+/// GPU frame (screen pixels only).
+fn apply_effects(gpu: &[u32], g: &Geometry, effects: &[ScreenEffectRegion]) -> Vec<u32> {
+    let mut out = gpu.to_vec();
+    for wy in 0..g.window_height {
+        for wx in 0..g.window_width {
+            let (sx, sy) = window_to_screen(wx, wy, g);
+            if sx < 0 || sy < 0 || sx >= g.screen_width || sy >= g.screen_height {
+                continue;
+            }
+            let i = (wy * g.window_width + wx) as usize;
+            let mut px = [out[i] | 0xFF00_0000];
+            for e in effects {
+                e.apply(&mut px, sx, sy);
+            }
+            out[i] = px[0] & 0x00FF_FFFF;
+        }
+    }
+    out
+}
+
+/// Compares a screen-sized capture with the software frame.
+fn compare_screen(what: &str, captured: &[u32], reference: &[u32]) {
+    assert_eq!(captured.len(), reference.len(), "{what}");
+    for (i, (&c, &r)) in captured.iter().zip(reference).enumerate() {
+        let diff = (0..3)
+            .map(|k| ((c >> (k * 8)) & 0xFF).abs_diff((r >> (k * 8)) & 0xFF))
+            .max()
+            .unwrap_or(0);
+        assert!(
+            diff <= TOLERANCE && c >> 24 == 0xFF,
+            "{what}: pixel ({}, {}): {c:08X} vs {r:06X}",
+            i as i32 % SW,
+            i as i32 / SW
+        );
+    }
+}
+
+#[test]
+fn screen_effects_and_capture_match_the_software_backend_on_every_device() {
+    let _guard = lock();
+    let n = devices();
+    if n == 0 {
+        eprintln!("skipped: no Vulkan device");
+        return;
+    }
+    let errors_before = VALIDATION_ERRORS.load(Ordering::Relaxed);
+    let t = textures();
+    let effects = screen_effects();
+    for index in 0..n {
+        let mut target = Offscreen::new(index, 80, 80);
+        let name = target.device.name.clone();
+        let mut worst = 0;
+        for rotate in 0..4 {
+            let g = geometry(rotate);
+            target.extent = vk::Extent2D {
+                width: g.window_width as u32,
+                height: g.window_height as u32,
+            };
+            let cmds = record(&g, || {
+                scene_rects();
+                scene_textures(&t);
+            });
+            let clean = target.render(&cmds, &g);
+            // nothing is created before a frame shows an effect
+            if rotate == 0 {
+                assert_eq!(target.painter.screen_effects_state(), (false, 0), "{name}");
+            }
+            let with_effects = target.render_with(&cmds, &g, &effects);
+            let what = format!("{name}: effects, rotate {rotate}");
+            // the software renderer's effects on the GPU's frame: exact
+            // (32-bit float arithmetic on the integers of the fixed point)
+            assert!(
+                with_effects == apply_effects(&clean, &g, &effects),
+                "{what}: not the software renderer's effects"
+            );
+            worst = worst.max(compare(
+                &what,
+                &with_effects,
+                &software_with(&cmds, &g, &effects),
+                &g,
+                &no_skip,
+            ));
+            // the next frames are clean again
+            assert_eq!(target.render(&cmds, &g), clean, "{what}");
+        }
+        // the copy image is as large as the largest region on the screen
+        let (created, bytes) = target.painter.screen_effects_state();
+        assert!(created && bytes >= 64 * 30 * 4, "{name}: {bytes}");
+        target.painter.drop_screen_effects();
+        assert_eq!(target.painter.screen_effects_state(), (false, 0), "{name}");
+
+        // captures: the screen alone, unrotated, read back
+        for rotate in [0, 1] {
+            let g = geometry(rotate);
+            let cmds = record(&g, || scene_textures(&t));
+            let list = DisplayList::from_cmds(&cmds);
+            let mut captured = None;
+            let done = target
+                .painter
+                .capture(&list, &g, &mut |f, w, h| {
+                    captured = Some((f.to_vec(), w, h))
+                })
+                .expect("capture");
+            assert!(done, "{name}");
+            let (frame, w, h) = captured.expect("captured frame");
+            assert_eq!((w, h), (SW, SH), "{name}");
+            compare_screen(&format!("{name}: capture"), &frame, &software(&cmds, &g));
+            // the same pixels as a frame drawn for the screen alone
+            let cg = capture_geometry(&g);
+            target.extent = vk::Extent2D {
+                width: SW as u32,
+                height: SH as u32,
+            };
+            let drawn = target.render(&cmds, &cg);
+            let frame: Vec<u32> = frame.iter().map(|p| p & 0x00FF_FFFF).collect();
+            assert!(frame == drawn, "{name}: capture, rotate {rotate}");
+        }
+        eprintln!(
+            "{name}: screen effects match the software backend, largest channel difference {worst}"
+        );
+    }
+    assert_eq!(
+        VALIDATION_ERRORS.load(Ordering::Relaxed),
+        errors_before,
+        "Vulkan validation errors"
+    );
+}
+
 #[test]
 fn atlas_updates_and_dropped_textures_follow_the_frames() {
     let _guard = lock();
@@ -792,7 +1002,30 @@ fn sdl_backend_presents_and_can_be_recreated() {
                 return;
             }
         };
-        renderer::init(platform.geometry, platform.backend);
+        // screen effects and captures through a swapchain: the images
+        // are made copyable when the first effect shows
+        let mut backend = platform.backend;
+        let g = platform.geometry;
+        let cmds = record(&g, || scene_textures(&t));
+        let list = DisplayList::from_cmds(&cmds);
+        backend.render_list(&list, &DisplayList::new(), true);
+        backend.set_screen_effects(&screen_effects());
+        backend.render_list(&list, &list, false);
+        assert_ne!(backend.last_swap(), renderer::Swap::Unchanged);
+        backend.render_list(&list, &list, false);
+        assert_eq!(backend.last_swap(), renderer::Swap::Unchanged);
+        let mut captured = None;
+        assert!(backend.capture_shown(&list, &mut |f, w, h| {
+            captured = Some((f.to_vec(), w, h));
+        }));
+        let (frame, w, h) = captured.expect("captured frame");
+        assert_eq!((w, h), (SW, SH));
+        compare_screen("SDL capture", &frame, &software(&cmds, &g));
+        backend.set_screen_effects(&[]);
+        backend.render_list(&list, &list, false);
+        assert_ne!(backend.last_swap(), renderer::Swap::Unchanged);
+
+        renderer::init(platform.geometry, backend);
         for _ in 0..4 {
             scene_textures(&t);
             renderer::swap_buffers();

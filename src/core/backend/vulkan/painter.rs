@@ -5,7 +5,8 @@
 //! Frame protocol: [`Painter::begin_frame`] (waits for the frame slot's
 //! previous submission and destroys the textures no frame in flight can
 //! still use), [`Painter::record`] (texture uploads, then the render pass
-//! drawing the display list), optional extra commands from the caller, then
+//! drawing the display list), optional extra commands from the caller (the
+//! screen effects: [`Painter::record_screen_effects`]), then
 //! [`Painter::submit`].
 
 use std::any::Any;
@@ -17,10 +18,14 @@ use ash::vk;
 use log::{error, warn};
 
 use super::context::{DeviceBox, find_memory_type};
+use super::effects::{
+    self, EffectPass, ImageBox, ReadbackBuffer, create_render_pass, record_readback,
+};
 use super::{
     Batch, GpuVertex, PipelineKey, RgbaUpload, Shader, build_batches, convert_blend_factor,
     projection, sampler_index, scissor_rect, shader_for, texel_bytes, texture_format, viewport,
 };
+use crate::core::renderer::effects::ScreenEffectRegion;
 use crate::core::renderer::{
     Blend, DisplayList, Geometry, GpuHandle, ListCmd, Pixels, Primitive, Rect, Texture,
 };
@@ -245,6 +250,10 @@ pub(super) struct Painter {
     queue: vk::Queue,
     max_image_dimension: u32,
     id: u64,
+    /// The format of the images drawn into, and the layout the render
+    /// pass leaves them in.
+    format: vk::Format,
+    final_layout: vk::ImageLayout,
     pub render_pass: vk::RenderPass,
     set_layout: vk::DescriptorSetLayout,
     layout: vk::PipelineLayout,
@@ -270,6 +279,11 @@ pub(super) struct Painter {
     sets: Vec<vk::DescriptorSet>,
     uploads: Vec<Upload>,
     barriers: Vec<vk::ImageMemoryBarrier<'static>>,
+    /// The screen effects' objects, while a theme shows effects.
+    effects: Option<EffectPass>,
+    /// Setting the effects up failed: not retried (the frames are shown
+    /// without them).
+    effects_failed: bool,
 }
 
 impl Painter {
@@ -287,6 +301,8 @@ impl Painter {
             queue: dev.graphics_queue,
             max_image_dimension: dev.max_image_dimension,
             id: NEXT_PAINTER_ID.fetch_add(1, Ordering::Relaxed),
+            format,
+            final_layout,
             render_pass: vk::RenderPass::null(),
             set_layout: vk::DescriptorSetLayout::null(),
             layout: vk::PipelineLayout::null(),
@@ -306,6 +322,8 @@ impl Painter {
             sets: Vec::new(),
             uploads: Vec::new(),
             barriers: Vec::new(),
+            effects: None,
+            effects_failed: false,
         };
         // On errors `p` is dropped, destroying what was created so far.
         p.create_objects(format, final_layout, dev.graphics_family)
@@ -328,59 +346,13 @@ impl Painter {
         // handle is stored in `self` as soon as it exists.
         unsafe {
             // swapBuffers' glClear: the whole window is cleared to black.
-            let attachment = [vk::AttachmentDescription::default()
-                .format(format)
-                .samples(vk::SampleCountFlags::TYPE_1)
-                .load_op(vk::AttachmentLoadOp::CLEAR)
-                .store_op(vk::AttachmentStoreOp::STORE)
-                .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
-                .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)
-                .initial_layout(vk::ImageLayout::UNDEFINED)
-                .final_layout(final_layout)];
-            let color_ref = [vk::AttachmentReference::default()
-                .attachment(0)
-                .layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)];
-            let subpass = [vk::SubpassDescription::default()
-                .pipeline_bind_point(vk::PipelineBindPoint::GRAPHICS)
-                .color_attachments(&color_ref)];
-            // The swapchain image is acquired (semaphore waited at the
-            // color output stage) before the layout transition.
-            // An image read back (offscreen rendering) is copied by
-            // transfer commands recorded after the render pass.
-            let (out_stage, out_access) = if final_layout == vk::ImageLayout::TRANSFER_SRC_OPTIMAL {
-                (
-                    vk::PipelineStageFlags::TRANSFER,
-                    vk::AccessFlags::TRANSFER_READ,
-                )
-            } else {
-                (
-                    vk::PipelineStageFlags::BOTTOM_OF_PIPE,
-                    vk::AccessFlags::empty(),
-                )
-            };
-            let dependency = [
-                vk::SubpassDependency::default()
-                    .src_subpass(vk::SUBPASS_EXTERNAL)
-                    .dst_subpass(0)
-                    .src_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT)
-                    .dst_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT)
-                    .dst_access_mask(
-                        vk::AccessFlags::COLOR_ATTACHMENT_READ
-                            | vk::AccessFlags::COLOR_ATTACHMENT_WRITE,
-                    ),
-                vk::SubpassDependency::default()
-                    .src_subpass(0)
-                    .dst_subpass(vk::SUBPASS_EXTERNAL)
-                    .src_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT)
-                    .src_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE)
-                    .dst_stage_mask(out_stage)
-                    .dst_access_mask(out_access),
-            ];
-            let info = vk::RenderPassCreateInfo::default()
-                .attachments(&attachment)
-                .subpasses(&subpass)
-                .dependencies(&dependency);
-            self.render_pass = d.create_render_pass(&info, None)?;
+            self.render_pass = create_render_pass(
+                d,
+                format,
+                false,
+                (vk::ImageLayout::UNDEFINED, final_layout),
+                final_layout,
+            )?;
 
             let binding = [vk::DescriptorSetLayoutBinding::default()
                 .binding(0)
@@ -1001,6 +973,20 @@ impl Painter {
         extent: vk::Extent2D,
         geometry: &Geometry,
     ) -> Result<vk::CommandBuffer, String> {
+        self.record_in(slot, list, self.render_pass, framebuffer, extent, geometry)
+    }
+
+    /// [`record`](Self::record) with `render_pass`, a render pass
+    /// compatible with the painter's.
+    fn record_in(
+        &mut self,
+        slot: usize,
+        list: &DisplayList,
+        render_pass: vk::RenderPass,
+        framebuffer: vk::Framebuffer,
+        extent: vk::Extent2D,
+        geometry: &Geometry,
+    ) -> Result<vk::CommandBuffer, String> {
         let cb = self.frames[slot].cmd;
         let pool = self.frames[slot].pool;
         // SAFETY: the slot's fence was waited for: the GPU is done with
@@ -1064,7 +1050,7 @@ impl Painter {
             self.device.cmd_begin_render_pass(
                 cb,
                 &vk::RenderPassBeginInfo::default()
-                    .render_pass(self.render_pass)
+                    .render_pass(render_pass)
                     .framebuffer(framebuffer)
                     .render_area(full)
                     .clear_values(&clear),
@@ -1211,6 +1197,178 @@ impl Painter {
         Ok(())
     }
 
+    /// Records the screen effects (batocera themes' `screenshader`
+    /// elements) over the frame just recorded into `cb`: `target` is the
+    /// image of `framebuffer`, drawn for `geometry` (see
+    /// [`effects`](super::effects)). The effects' objects are created on
+    /// first use; when that fails the frames are shown without effects.
+    #[allow(clippy::too_many_arguments)]
+    pub fn record_screen_effects(
+        &mut self,
+        cb: vk::CommandBuffer,
+        target: vk::Image,
+        framebuffer: vk::Framebuffer,
+        extent: vk::Extent2D,
+        geometry: &Geometry,
+        effects: &[ScreenEffectRegion],
+    ) {
+        if effects.is_empty() || self.effects_failed {
+            return;
+        }
+        if self.effects.is_none() {
+            match EffectPass::new(&self.device, self.memory, self.format, self.final_layout) {
+                Ok(pass) => self.effects = Some(pass),
+                Err(e) => {
+                    error!("Vulkan: screen effects unavailable: {e}");
+                    self.effects_failed = true;
+                    return;
+                }
+            }
+        }
+        let Some(pass) = self.effects.as_mut() else {
+            return;
+        };
+        if let Err(e) = pass.record(cb, target, framebuffer, extent, geometry, effects) {
+            error!("Vulkan: screen effects unavailable: {e}");
+            self.effects_failed = true;
+        }
+    }
+
+    /// Destroys the screen effects' objects (no effect on display anymore),
+    /// once the GPU is done with them.
+    pub fn drop_screen_effects(&mut self) {
+        if self.effects.is_some() {
+            // SAFETY: plain wait on a live device.
+            unsafe {
+                let _ = self.device.device_wait_idle();
+            }
+            self.effects = None;
+        }
+    }
+
+    /// Whether the screen effects' objects exist, and the bytes of their
+    /// copy image (tests).
+    #[cfg(test)]
+    pub fn screen_effects_state(&self) -> (bool, u64) {
+        self.effects
+            .as_ref()
+            .map_or((false, 0), |p| (true, p.copy_bytes()))
+    }
+
+    /// Draws `list` for the screen of `geometry` into an offscreen image of
+    /// the screen's size, unrotated, and calls `f` with its pixels
+    /// (`0xFFRRGGBB`, top-down rows, width, height). Returns `Ok(false)`
+    /// when the image format can't be read back. The image, the buffer and
+    /// the render pass are destroyed before returning: a one-off, waited
+    /// for.
+    pub fn capture(
+        &mut self,
+        list: &DisplayList,
+        geometry: &Geometry,
+        f: &mut dyn FnMut(&[u32], i32, i32),
+    ) -> Result<bool, String> {
+        let Some(rgb) = effects::rgb_bytes(self.format) else {
+            return Ok(false);
+        };
+        let g = effects::capture_geometry(geometry);
+        let (w, h) = (g.screen_width.max(0) as u32, g.screen_height.max(0) as u32);
+        if w == 0 || h == 0 || w.max(h) > self.max_image_dimension {
+            return Ok(false);
+        }
+        let d = self.device.clone();
+        let size = u64::from(w) * u64::from(h) * 4;
+        let mut image = ImageBox::default();
+        let mut buffer = ReadbackBuffer {
+            buffer: vk::Buffer::null(),
+            memory: vk::DeviceMemory::null(),
+        };
+        let mut pass = vk::RenderPass::null();
+        let mut framebuffer = vk::Framebuffer::null();
+        let mut run = || -> Result<bool, String> {
+            let err = |e: vk::Result| format!("capture: {e}");
+            image = ImageBox::new(
+                &d,
+                &self.memory,
+                self.format,
+                (w, h),
+                vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSFER_SRC,
+            )
+            .map_err(err)?;
+            buffer = ReadbackBuffer::new(&d, &self.memory, size).map_err(err)?;
+            // the image stays a color attachment (no transition ordered by
+            // the painter's outgoing dependency): `record_readback` moves it
+            pass = create_render_pass(
+                &d,
+                self.format,
+                false,
+                (
+                    vk::ImageLayout::UNDEFINED,
+                    vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
+                ),
+                self.final_layout,
+            )
+            .map_err(err)?;
+            let attachments = [image.view];
+            // SAFETY: valid create info on a live device.
+            framebuffer = unsafe {
+                d.create_framebuffer(
+                    &vk::FramebufferCreateInfo::default()
+                        .render_pass(pass)
+                        .attachments(&attachments)
+                        .width(w)
+                        .height(h)
+                        .layers(1),
+                    None,
+                )
+            }
+            .map_err(err)?;
+            let slot = self.begin_frame()?;
+            let extent = vk::Extent2D {
+                width: w,
+                height: h,
+            };
+            let cb = self.record_in(slot, list, pass, framebuffer, extent, &g)?;
+            record_readback(&d, cb, image.image, buffer.buffer, (w, h));
+            self.submit(slot, None, None)?;
+            let fence = self.frames[slot].fence;
+            // SAFETY: the fence belongs to this device; once signaled the
+            // copy is complete and visible to the host (barrier recorded
+            // by `record_readback`); the memory is host-visible and
+            // coherent, `size` bytes long.
+            unsafe {
+                d.wait_for_fences(&[fence], true, u64::MAX).map_err(err)?;
+                let ptr = d
+                    .map_memory(buffer.memory, 0, size, vk::MemoryMapFlags::empty())
+                    .map_err(err)?
+                    .cast::<u8>();
+                let bytes = std::slice::from_raw_parts(ptr, size as usize);
+                let frame: Vec<u32> = bytes
+                    .chunks_exact(4)
+                    .map(|p| {
+                        0xFF00_0000
+                            | u32::from(p[rgb[0]]) << 16
+                            | u32::from(p[rgb[1]]) << 8
+                            | u32::from(p[rgb[2]])
+                    })
+                    .collect();
+                d.unmap_memory(buffer.memory);
+                f(&frame, w as i32, h as i32);
+            }
+            Ok(true)
+        };
+        let result = run();
+        // SAFETY: once the device is idle nothing uses the objects; null
+        // handles are ignored.
+        unsafe {
+            let _ = d.device_wait_idle();
+            d.destroy_framebuffer(framebuffer, None);
+            d.destroy_render_pass(pass, None);
+        }
+        buffer.destroy(&d);
+        image.destroy(&d);
+        result
+    }
+
     /// Waits for every submitted frame (tests read results back).
     #[cfg(test)]
     pub fn wait_idle(&self) {
@@ -1239,6 +1397,7 @@ impl Drop for Painter {
         // handles (partially built painter) are ignored.
         unsafe {
             let _ = d.device_wait_idle();
+            self.effects = None;
             for t in self.textures.drain(..).flatten() {
                 d.destroy_image_view(t.view, None);
                 d.destroy_image(t.image, None);

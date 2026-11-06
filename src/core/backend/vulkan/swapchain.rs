@@ -169,8 +169,13 @@ pub(super) struct Swapchain {
     /// The extent came from the window size (the surface has none), so a
     /// window resize needs a check by the caller.
     pub extent_from_window: bool,
+    /// The images, their views and framebuffers.
+    pub images: Vec<vk::Image>,
     views: Vec<vk::ImageView>,
     pub framebuffers: Vec<vk::Framebuffer>,
+    /// The images can be copied from (`TRANSFER_SRC` usage, asked for by
+    /// the screen effects).
+    pub copyable: bool,
     /// Signaled when an image's rendering is done; waited for by its
     /// presentation. One per image: a presentation may still wait on it
     /// when the frame slot comes around again.
@@ -186,6 +191,9 @@ pub(super) struct SwapchainParams<'a> {
     pub present_mode: vk::PresentModeKHR,
     pub render_pass: vk::RenderPass,
     pub drawable: (u32, u32),
+    /// The images must be copyable (screen effects), when the surface
+    /// allows it.
+    pub transfer_src: bool,
 }
 
 impl Swapchain {
@@ -205,6 +213,15 @@ impl Swapchain {
         if extent.width == 0 || extent.height == 0 {
             return Ok(None);
         }
+        let copyable = p.transfer_src
+            && caps
+                .supported_usage_flags
+                .contains(vk::ImageUsageFlags::TRANSFER_SRC);
+        let usage = if copyable {
+            vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::TRANSFER_SRC
+        } else {
+            vk::ImageUsageFlags::COLOR_ATTACHMENT
+        };
         let families = [dev.graphics_family, dev.present_family];
         let concurrent = dev.graphics_family != dev.present_family;
         let mut info = vk::SwapchainCreateInfoKHR::default()
@@ -214,7 +231,7 @@ impl Swapchain {
             .image_color_space(p.format.color_space)
             .image_extent(extent)
             .image_array_layers(1)
-            .image_usage(vk::ImageUsageFlags::COLOR_ATTACHMENT)
+            .image_usage(usage)
             .image_sharing_mode(vk::SharingMode::EXCLUSIVE)
             .pre_transform(caps.current_transform)
             .composite_alpha(choose_composite_alpha(caps.supported_composite_alpha))
@@ -233,8 +250,10 @@ impl Swapchain {
             handle: vk::SwapchainKHR::null(),
             extent,
             extent_from_window: caps.current_extent.width == u32::MAX,
+            images: Vec::new(),
             views: Vec::new(),
             framebuffers: Vec::new(),
+            copyable,
             render_finished: Vec::new(),
         };
         // SAFETY: valid create infos; each object is stored in `s` as soon
@@ -248,6 +267,7 @@ impl Swapchain {
                 .loader
                 .get_swapchain_images(s.handle)
                 .map_err(|e| format!("vkGetSwapchainImagesKHR failed: {e}"))?;
+            s.images.clone_from(&images);
             for image in images {
                 let view = s
                     .device
