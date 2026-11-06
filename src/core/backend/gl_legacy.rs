@@ -25,7 +25,11 @@
 //! lazily and, when [`Texture::version`] changed, the rectangle changed
 //! since ([`Texture::dirty_rect`]) is uploaded again; dropping a
 //! [`Texture`] queues its GL name for deletion at the next frame.
+//!
+//! Batocera themes' screen effects and the frame read-back for the menu
+//! background are applied on the CPU over a read-back, see [`effects`].
 
+mod effects;
 mod ffi;
 
 use std::any::Any;
@@ -39,11 +43,12 @@ use sdl2::video::{GLContext, GLProfile, SwapInterval};
 
 use self::ffi::{GLenum, GLuint, Gl};
 use super::gpu::{
-    Batch, GpuVertex, argb_to_rgba, build_batches, gather_region, projection, scissor, to_gl_rect,
-    vertex_bytes, viewport, words_as_bytes,
+    Batch, GpuVertex, argb_to_rgba, build_batches, convert_color, gather_region, projection,
+    scissor, to_gl_rect, vertex_bytes, viewport, words_as_bytes,
 };
 use super::gpu::{VERTEX_COL, VERTEX_POS, VERTEX_STRIDE, VERTEX_TEX};
 use super::sdl::SdlDisplay;
+use crate::core::renderer::effects::{ScreenEffectRegion, apply_row};
 use crate::core::renderer::{
     Backend, Blend, DisplayList, DrawCmd, GpuHandle, Pixels, Primitive, Rect, Swap, Texture,
     TextureType,
@@ -251,6 +256,16 @@ pub struct GlLegacyBackend {
     /// The window shows the last frame handed to the backend (false until
     /// the first one is swapped in).
     shown: bool,
+    /// Non-power-of-two textures are complete (`GL_ARB_texture_non_power_of_two`,
+    /// `GL_OES_texture_npot`).
+    npot: bool,
+    /// The screen effects of the frames (batocera themes' `screenshader`
+    /// elements; empty otherwise), applied after the display list.
+    effects: Vec<ScreenEffectRegion>,
+    /// The effects changed since the frame on display was drawn.
+    effects_changed: bool,
+    /// Their texture and buffers, while there are effects.
+    effect_pass: Option<effects::EffectPass>,
     // Drop order: the context goes before the window (`destroyContext`, then
     // `SDL_DestroyWindow`).
     context: GLContext,
@@ -287,6 +302,9 @@ impl GlLegacyBackend {
             }
         );
 
+        let npot = extensions
+            .split_ascii_whitespace()
+            .any(|e| e == "GL_ARB_texture_non_power_of_two" || e == "GL_OES_texture_npot");
         let rgba_upload = if !GLES {
             RgbaUpload::BgraRev
         } else if cfg!(target_endian = "little")
@@ -313,6 +331,10 @@ impl GlLegacyBackend {
             swap: Swap::Synced,
             last_swap: Swap::Unchanged,
             shown: false,
+            npot,
+            effects: Vec::new(),
+            effects_changed: false,
+            effect_pass: None,
             context,
             display,
         };
@@ -395,7 +417,7 @@ impl GlLegacyBackend {
             height as i32,
             format.format,
             format.ty,
-            data,
+            Some(data),
         );
 
         texture
@@ -598,6 +620,103 @@ impl GlLegacyBackend {
         }
     }
 
+    /// Applies the screen effects to the frame in the back buffer, on the
+    /// CPU (see [`effects`]): the area they change is read back, turned
+    /// into screen rows for the software renderer's [`apply_row`], and
+    /// drawn back as a texture through the screen projection.
+    fn apply_screen_effects(&mut self) {
+        if self.effects.is_empty() {
+            return;
+        }
+        let g = self.display.geometry;
+        let area = effects::effect_area(&self.effects, &g);
+        let win = effects::area_in_window(area, &g);
+        if area.is_empty() || win.is_empty() {
+            return;
+        }
+        let mut pass = match self.effect_pass.take() {
+            Some(p) => p,
+            None => {
+                let p = effects::EffectPass::new(&self.gl);
+                self.cache.texture = Some(p.texture);
+                p
+            }
+        };
+
+        // read back, in screen rows, with the effects applied
+        let gl_win = to_gl_rect(win, g.window_height);
+        self.gl
+            .read_rgba_into(gl_win.x, gl_win.y, gl_win.w, gl_win.h, &mut pass.readback);
+        pass.screen.clear();
+        pass.screen.resize((area.w * area.h) as usize, 0xFF00_0000);
+        effects::readback_to_screen(&pass.readback, win, &g, area, &mut pass.screen);
+        for (r, row) in pass.screen.chunks_exact_mut(area.w as usize).enumerate() {
+            apply_row(&self.effects, row, area.x, area.y + r as i32);
+        }
+
+        // drawn back: a texel per pixel, no blending, no clipping
+        let format = texel_format(TextureType::Rgba, self.rgba_upload);
+        let size = effects::texture_size(area.w, area.h, self.npot, pass.max_size);
+        self.bind_name(pass.texture);
+        if size.0 > pass.size.0 || size.1 > pass.size.1 {
+            pass.size = (size.0.max(pass.size.0), size.1.max(pass.size.1));
+            self.gl.tex_image_2d(
+                format.internal,
+                pass.size.0,
+                pass.size.1,
+                format.format,
+                format.ty,
+                None,
+            );
+        }
+        self.set_blend(Blend::One, Blend::Zero);
+        self.set_scissor(None);
+        let col = convert_color(0xFFFF_FFFF);
+        let mut scratch_words = std::mem::take(&mut self.scratch_words);
+        for t in effects::tiles(area.w, area.h, pass.size) {
+            let texels = gather_region(&pass.screen, area.w as u32, t, &mut scratch_words);
+            let data = if self.rgba_upload == RgbaUpload::Convert {
+                argb_to_rgba(texels, &mut pass.readback);
+                &pass.readback
+            } else {
+                words_as_bytes(texels)
+            };
+            self.gl
+                .tex_sub_image_2d(0, 0, t.w, t.h, format.format, format.ty, data);
+            let (x0, y0) = ((area.x + t.x) as f32, (area.y + t.y) as f32);
+            let (x1, y1) = (x0 + t.w as f32, y0 + t.h as f32);
+            let (u, v) = (
+                t.w as f32 / pass.size.0 as f32,
+                t.h as f32 / pass.size.1 as f32,
+            );
+            let vert = |x, y, s, t| GpuVertex {
+                pos: [x, y],
+                tex: [s, t],
+                col,
+            };
+            let quad = [
+                vert(x0, y0, 0.0, 0.0),
+                vert(x0, y1, 0.0, v),
+                vert(x1, y0, u, 0.0),
+                vert(x1, y1, u, v),
+            ];
+            self.gl.vertex_arrays(
+                vertex_bytes(&quad),
+                VERTEX_STRIDE,
+                VERTEX_POS,
+                VERTEX_TEX,
+                VERTEX_COL,
+            );
+            // SAFETY: the arrays given to `vertex_arrays` just above are
+            // `quad`'s four vertices, alive until after the draw.
+            unsafe { self.gl.draw_arrays(ffi::TRIANGLE_STRIP, 0, 4) };
+        }
+        if scratch_words.capacity() * 4 <= SCRATCH_KEEP {
+            self.scratch_words = scratch_words;
+        }
+        self.effect_pass = Some(pass);
+    }
+
     /// [`draw_list`](Self::draw_list) of owned commands (tests).
     #[cfg(test)]
     fn draw(&mut self, cmds: &[DrawCmd]) {
@@ -622,13 +741,15 @@ impl Backend for GlLegacyBackend {
     /// is a whole repaint, so the back buffer's stale contents (the frame
     /// before last, after a swap) never show.
     fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
-        if !force && self.shown && list == prev {
+        if !force && self.shown && !self.effects_changed && list == prev {
             // textures dropped meanwhile are still deleted
             self.collect_garbage();
             self.last_swap = Swap::Unchanged;
             return;
         }
         self.draw_list(list);
+        self.apply_screen_effects();
+        self.effects_changed = false;
         self.display.window.gl_swap_window();
         self.shown = true;
         self.last_swap = self.swap;
@@ -643,6 +764,51 @@ impl Backend for GlLegacyBackend {
     fn last_swap(&self) -> Swap {
         self.last_swap
     }
+
+    fn set_screen_effects(&mut self, effects: &[ScreenEffectRegion]) {
+        if effects == self.effects.as_slice() {
+            return;
+        }
+        self.effects.clear();
+        self.effects.extend_from_slice(effects);
+        self.effects_changed = true;
+        if effects.is_empty() {
+            self.effects = Vec::new();
+            if let Some(pass) = self.effect_pass.take() {
+                pass.delete(&self.gl);
+                self.cache.texture = None;
+            }
+        }
+    }
+
+    /// Draws the frame on display (`shown`) again into the back buffer,
+    /// without its screen effects (the software renderer's frame is clean
+    /// of them too), and reads the screen area back. The back buffer is
+    /// never shown as is: the next frame is either skipped (nothing
+    /// swapped) or drawn whole.
+    fn capture_shown(&mut self, shown: &DisplayList, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
+        let g = self.display.geometry;
+        if !(0..=3).contains(&g.screen_rotate) {
+            return false;
+        }
+        self.draw_list(shown);
+        let screen = Rect::new(0, 0, g.screen_width.max(0), g.screen_height.max(0));
+        let win = effects::area_in_window(screen, &g);
+        let gl_win = to_gl_rect(win, g.window_height);
+        let mut rgba = Vec::new();
+        self.gl.read_rgba_into(
+            gl_win.x,
+            gl_win.y,
+            gl_win.w.max(0),
+            gl_win.h.max(0),
+            &mut rgba,
+        );
+        let mut frame = vec![0xFF00_0000u32; (screen.w * screen.h) as usize];
+        effects::readback_to_screen(&rgba, win, &g, screen, &mut frame);
+        drop(rgba);
+        f(&frame, screen.w, screen.h);
+        true
+    }
 }
 
 impl Drop for GlLegacyBackend {
@@ -655,6 +821,9 @@ impl Drop for GlLegacyBackend {
             return;
         }
         self.collect_garbage();
+        if let Some(pass) = self.effect_pass.take() {
+            pass.delete(&self.gl);
+        }
         self.gl.delete_texture(self.white_texture);
     }
 }
@@ -743,6 +912,8 @@ mod tests {
     use crate::core::backend::sdl::tests::{SDL_LOCK, test_config};
     use crate::core::backend::{RendererKind, sdl::window_to_screen};
     use crate::core::renderer::software::{SoftwareBackend, Surface};
+    use std::cell::RefCell;
+    use std::rc::Rc;
 
     const SW: i32 = 64;
     const SH: i32 = 48;
@@ -958,6 +1129,189 @@ mod tests {
             assert_matches_software(&backend, &reference, "second frame");
             assert_eq!(backend.gl.errors.get(), 0, "GL errors");
         }
+    }
+
+    /// Keeps the last frame presented (with the screen effects applied).
+    struct Keep(Rc<RefCell<Vec<u32>>>);
+
+    impl Surface for Keep {
+        fn present(&mut self, frame: &[u32], _: i32, _: i32, _: Rect) {
+            *self.0.borrow_mut() = frame.to_vec();
+        }
+    }
+
+    /// Overlapping regions of every effect, one partly off the screen.
+    fn screen_effects() -> Vec<ScreenEffectRegion> {
+        use crate::core::renderer::effects::ScreenEffect;
+        let region = |rect, effect| ScreenEffectRegion {
+            rect,
+            effect,
+            screen_height: SH,
+        };
+        vec![
+            region(
+                Rect::new(2, 2, 30, 20),
+                ScreenEffect::Grayscale {
+                    colorize: 0xFFA0_40FF,
+                },
+            ),
+            region(
+                Rect::new(20, 14, 40, 30),
+                ScreenEffect::Negative { saturation: 0.6 },
+            ),
+            region(
+                Rect::new(0, 25, 70, 30),
+                ScreenEffect::Scanlines { saturation: 1.3 },
+            ),
+            region(
+                Rect::new(40, 0, 24, 12),
+                ScreenEffect::Grayscale { colorize: 0 },
+            ),
+            region(
+                Rect::new(44, 30, 10, 10),
+                ScreenEffect::Scanlines { saturation: 1.0 },
+            ),
+        ]
+    }
+
+    /// The largest channel difference between the back buffer and a
+    /// software frame, over every window pixel (black outside the screen).
+    fn difference(backend: &GlLegacyBackend, frame: &[u32]) -> u8 {
+        let g = backend.display.geometry;
+        let px = backend.read_pixels();
+        let mut worst = 0;
+        for wy in 0..g.window_height {
+            for wx in 0..g.window_width {
+                let i = (((g.window_height - 1 - wy) * g.window_width + wx) * 4) as usize;
+                let (sx, sy) = window_to_screen(wx, wy, &g);
+                let c = if (0..SW).contains(&sx) && (0..SH).contains(&sy) {
+                    frame[(sy * SW + sx) as usize]
+                } else {
+                    0
+                };
+                let expected = [(c >> 16) as u8, (c >> 8) as u8, c as u8];
+                for k in 0..3 {
+                    worst = worst.max(px[i + k].abs_diff(expected[k]));
+                }
+            }
+        }
+        worst
+    }
+
+    #[test]
+    fn effects_and_capture_match_the_software_renderer() {
+        // the window icon is read through ResourceManager (global state)
+        let _lock = crate::core::test_lock::lock();
+        let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (glyph, image) = textures();
+        let cmds = scene(&glyph, &image);
+        let list = DisplayList::from_cmds(&cmds);
+        let effects = screen_effects();
+        let presented = Rc::new(RefCell::new(Vec::new()));
+        let mut sw = SoftwareBackend::new(SW, SH, Box::new(Keep(presented.clone())));
+        sw.set_screen_effects(&effects);
+        sw.render(&cmds, true);
+        let clean = sw.frame().to_vec();
+        let with_effects = presented.borrow().clone();
+        assert_ne!(clean, with_effects);
+
+        for rotate in 0..4 {
+            let Some(mut backend) = open(rotate) else {
+                return;
+            };
+            // the frame itself is within 2 of the software one (blending
+            // and gradients): the effects are compared on the GL frame
+            backend.draw_list(&list);
+            let g = backend.display.geometry;
+            let window = Rect::new(0, 0, g.window_width, g.window_height);
+            let mut gl_frame = vec![0u32; (SW * SH) as usize];
+            let screen = Rect::new(0, 0, SW, SH);
+            effects::readback_to_screen(&backend.read_pixels(), window, &g, screen, &mut gl_frame);
+            let mut expected = gl_frame.clone();
+            for (y, row) in expected.chunks_exact_mut(SW as usize).enumerate() {
+                apply_row(&effects, row, 0, y as i32);
+            }
+
+            // effects: applied after the list, every region in order
+            backend.set_screen_effects(&effects);
+            backend.draw_list(&list);
+            backend.apply_screen_effects();
+            assert!(backend.effect_pass.is_some(), "rotate {rotate}");
+            assert_eq!(
+                difference(&backend, &expected),
+                0,
+                "effects, rotate {rotate}"
+            );
+            assert!(
+                difference(&backend, &with_effects) <= 2,
+                "effects against the software frame, rotate {rotate}"
+            );
+
+            // the frame on display, read back without its effects
+            backend.render_list(&list, &DisplayList::new(), true);
+            assert_eq!(backend.last_swap(), Swap::Presented);
+            let mut captured = None;
+            assert!(backend.capture_shown(&list, &mut |f, w, h| {
+                captured = Some((f.to_vec(), w, h));
+            }));
+            let (frame, w, h) = captured.expect("captured frame");
+            assert_eq!((w, h), (SW, SH));
+            assert_eq!(frame, gl_frame, "capture, rotate {rotate}");
+
+            // unchanged frames are still skipped; changed effects are not
+            backend.render_list(&list, &list, false);
+            assert_eq!(backend.last_swap(), Swap::Unchanged);
+            backend.set_screen_effects(&effects[..1]);
+            backend.render_list(&list, &list, false);
+            assert_eq!(backend.last_swap(), Swap::Presented);
+            backend.render_list(&list, &list, false);
+            assert_eq!(backend.last_swap(), Swap::Unchanged);
+            // without effects their texture is gone
+            backend.set_screen_effects(&[]);
+            assert!(backend.effect_pass.is_none());
+            backend.render_list(&list, &list, false);
+            assert_eq!(backend.last_swap(), Swap::Presented);
+            backend.draw_list(&list);
+            assert_eq!(difference(&backend, &gl_frame), 0, "clean, rotate {rotate}");
+            assert_eq!(backend.gl.errors.get(), 0, "GL errors");
+        }
+    }
+
+    #[test]
+    fn effect_areas_larger_than_the_texture_limit_are_drawn_in_tiles() {
+        let _lock = crate::core::test_lock::lock();
+        let _guard = SDL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(mut backend) = open(1) else {
+            return;
+        };
+        let (glyph, image) = textures();
+        let list = DisplayList::from_cmds(&scene(&glyph, &image));
+        let effects = screen_effects();
+        backend.draw_list(&list);
+        let reference = backend.read_pixels();
+        backend.set_screen_effects(&effects);
+        backend.draw_list(&list);
+        backend.apply_screen_effects();
+        let whole = backend.read_pixels();
+        assert_ne!(whole, reference);
+        // a 16-texel limit: the 64x48 area in 4x3 tiles
+        if let Some(pass) = backend.effect_pass.take() {
+            pass.delete(&backend.gl);
+        }
+        let mut pass = effects::EffectPass::new(&backend.gl);
+        pass.max_size = 16;
+        backend.cache.texture = Some(pass.texture);
+        backend.effect_pass = Some(pass);
+        backend.draw_list(&list);
+        backend.apply_screen_effects();
+        assert_eq!(backend.read_pixels(), whole);
+        // through ES's plain RGBA upload (GLES 1 without the BGRA
+        // extension), whatever the context supports
+        backend.rgba_upload = RgbaUpload::Convert;
+        backend.draw_list(&list);
+        backend.apply_screen_effects();
+        assert_eq!(backend.read_pixels(), whole);
+        assert_eq!(backend.gl.errors.get(), 0, "GL errors");
     }
 
     #[test]

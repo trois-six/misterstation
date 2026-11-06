@@ -31,6 +31,7 @@ pub const VENDOR: GLenum = 0x1F00;
 pub const RENDERER: GLenum = 0x1F01;
 pub const VERSION: GLenum = 0x1F02;
 pub const EXTENSIONS: GLenum = 0x1F03;
+pub const MAX_TEXTURE_SIZE: GLenum = 0x0D33;
 
 pub const TEXTURE_2D: GLenum = 0x0DE1;
 pub const BLEND: GLenum = 0x0BE2;
@@ -161,9 +162,9 @@ pub struct Gl {
     load_matrixf: unsafe extern "system" fn(*const GLfloat),
     viewport: unsafe extern "system" fn(GLint, GLint, GLsizei, GLsizei),
     scissor: unsafe extern "system" fn(GLint, GLint, GLsizei, GLsizei),
+    get_integerv: unsafe extern "system" fn(GLenum, *mut GLint),
     #[cfg(test)]
     finish: unsafe extern "system" fn(),
-    #[cfg(test)]
     #[allow(clippy::type_complexity)]
     read_pixels:
         unsafe extern "system" fn(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, *mut c_void),
@@ -203,9 +204,9 @@ impl Gl {
             load_matrixf: load!(video, "glLoadMatrixf"),
             viewport: load!(video, "glViewport"),
             scissor: load!(video, "glScissor"),
+            get_integerv: load!(video, "glGetIntegerv"),
             #[cfg(test)]
             finish: load!(video, "glFinish"),
-            #[cfg(test)]
             read_pixels: load!(video, "glReadPixels"),
             #[cfg(test)]
             errors: std::cell::Cell::new(0),
@@ -304,7 +305,8 @@ impl Gl {
     }
 
     /// `glTexImage2D` of the bound texture. `data` must hold the `w * h`
-    /// texels GL reads (unpack alignment 1, set by `createContext`).
+    /// texels GL reads (unpack alignment 1, set by `createContext`);
+    /// `None` leaves the texels undefined (`NULL` data).
     #[allow(clippy::too_many_arguments)]
     pub fn tex_image_2d(
         &self,
@@ -313,11 +315,18 @@ impl Gl {
         h: GLsizei,
         format: GLenum,
         ty: GLenum,
-        data: &[u8],
+        data: Option<&[u8]>,
     ) {
         let needed = w.max(0) as usize * h.max(0) as usize * texel_size(format, ty);
-        assert!(data.len() >= needed, "glTexImage2D: short texel data");
-        // SAFETY: `data` holds at least the bytes GL reads (checked above).
+        let ptr = match data {
+            Some(data) => {
+                assert!(data.len() >= needed, "glTexImage2D: short texel data");
+                data.as_ptr().cast()
+            }
+            None => std::ptr::null(),
+        };
+        // SAFETY: `ptr` is null (GL reads nothing) or holds at least the
+        // bytes GL reads (checked above).
         unsafe {
             (self.tex_image_2d)(
                 TEXTURE_2D,
@@ -328,7 +337,7 @@ impl Gl {
                 0,
                 format,
                 ty,
-                data.as_ptr().cast(),
+                ptr,
             );
         }
         self.check("glTexImage2D");
@@ -425,17 +434,37 @@ impl Gl {
         self.check("glScissor");
     }
 
-    /// `glFinish` + `glReadPixels(GL_RGBA, GL_UNSIGNED_BYTE)` of the
-    /// `w x h` area at the origin, bottom-up rows (tests).
-    #[cfg(test)]
-    pub fn read_rgba(&self, w: GLsizei, h: GLsizei) -> Vec<u8> {
-        let mut out = vec![0u8; w.max(0) as usize * h.max(0) as usize * 4];
+    /// `glGetIntegerv` of a single-valued parameter.
+    pub fn get_integer(&self, name: GLenum) -> GLint {
+        let mut value = 0;
+        // SAFETY: the parameters asked for return one value.
+        unsafe { (self.get_integerv)(name, &mut value) };
+        self.check("glGetIntegerv");
+        value
+    }
+
+    /// `glReadPixels(GL_RGBA, GL_UNSIGNED_BYTE)` of the `w x h` area at
+    /// `(x, y)` (bottom-left origin) into `out`, resized to the `w * h * 4`
+    /// bytes read; rows bottom-up. The one format and type GLES 1 always
+    /// supports.
+    pub fn read_rgba_into(&self, x: GLint, y: GLint, w: GLsizei, h: GLsizei, out: &mut Vec<u8>) {
+        out.resize(w.max(0) as usize * h.max(0) as usize * 4, 0);
         // SAFETY: `out` holds the `w * h * 4` bytes GL writes (pack
         // alignment 1, set by `createContext`).
         unsafe {
-            (self.finish)();
-            (self.read_pixels)(0, 0, w, h, RGBA, UNSIGNED_BYTE, out.as_mut_ptr().cast());
+            (self.read_pixels)(x, y, w, h, RGBA, UNSIGNED_BYTE, out.as_mut_ptr().cast());
         }
+        self.check("glReadPixels");
+    }
+
+    /// `glFinish` + [`read_rgba_into`](Self::read_rgba_into) of the `w x
+    /// h` area at the origin (tests).
+    #[cfg(test)]
+    pub fn read_rgba(&self, w: GLsizei, h: GLsizei) -> Vec<u8> {
+        let mut out = Vec::new();
+        // SAFETY: no arguments; the context is current.
+        unsafe { (self.finish)() };
+        self.read_rgba_into(0, 0, w, h, &mut out);
         out
     }
 }
