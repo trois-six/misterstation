@@ -315,11 +315,11 @@ impl SimpleGameListView for GridGameListView {
         let full_name = self.simple.root.get_system().get_full_name().to_owned();
         self.simple.header_text.borrow_mut().set_text(&full_name);
         if !files.is_empty() {
-            // Batocera (V4): `GameNameFormatter`, with a `batocera` theme
+            // Batocera (V4): `GameNameFormatter`, all of it with a
+            // `batocera` theme, the opt-in decorations with a RetroPie one
             // (a tile's text has no image: no region flag)
             let system = self.simple.root.get_system();
-            let formatter = game_name_formatter::decorates(&system)
-                .then(|| game_name_formatter::GameNameFormatter::new(&system));
+            let formatter = game_name_formatter::GameNameFormatter::for_list(&system);
             for it in files {
                 let image_path = self.get_image_path(it);
                 let name = match &formatter {

@@ -12,15 +12,23 @@
 //! height: [`DisplayName`] carries the text without the flag, and the flag
 //! with its place.
 //!
-//! Applied to the lists of `batocera` themes only: Batocera's defaults
-//! (the favorite star, the folder icon, the gun icons...) would change the
-//! game list of a RetroPie theme, which keeps ES's names (see
+//! With a `batocera` theme every decoration applies, with Batocera's
+//! defaults. With a RetroPie theme only the decorations Batocera leaves
+//! off by default apply, once the user turns them on (`ShowFlags`,
+//! `ShowTags`, `ShowSaveStates`, `ShowManualIcon`): the ones on by default
+//! (the favorite star, the folder icon, the two trailing spaces, the gun /
+//! wheel / trackball / spinner and achievement icons, the sort's value,
+//! the system's place, tag icons before the name) would change the game
+//! list of a RetroPie theme, which keeps ES's names (owner decision, see
 //! `docs/porting/batocera-views.md`).
 //!
 //! Cost: one formatter (a few setting reads) per list populate, then per
 //! entry a few string concatenations; the icons and flags that are off
 //! cost nothing, the gun / wheel lookups are cached per game (D34), the
-//! region of a game is detected once (D8) and only with flags on.
+//! region of a game is detected once (D8) and only with flags on. With a
+//! RetroPie theme and the opt-in decorations off,
+//! [`GameNameFormatter::for_list`] gives no formatter: the list takes ES's
+//! names as they are.
 
 use crate::app::file_data::{FileData, FileDataRef, FileType};
 use crate::app::file_sorts::sort_id;
@@ -30,6 +38,7 @@ use crate::app::meta_data;
 use crate::app::system_data::SystemData;
 use crate::core::locale::tr;
 use crate::core::settings;
+use crate::core::system_conf;
 use crate::core::utils::string_util;
 
 use super::hooks;
@@ -181,6 +190,9 @@ fn plain_name(fd: &FileDataRef) -> String {
 /// `class GameNameFormatter`.
 #[derive(Debug, Clone)]
 pub struct GameNameFormatter {
+    /// Batocera's decorations (a `batocera` theme); else (a RetroPie theme)
+    /// only the ones Batocera leaves off by default, when turned on.
+    batocera: bool,
     sort_id: u32,
     show_cheevos_icon: bool,
     show_favorite_icon: bool,
@@ -204,8 +216,36 @@ pub struct GameNameFormatter {
 }
 
 impl GameNameFormatter {
-    /// `GameNameFormatter(system)`.
+    /// `GameNameFormatter(system)`, in the dialect of the system's theme.
     pub fn new(system: &SystemData) -> Self {
+        Self::with_dialect(system, system.get_theme().is_batocera())
+    }
+
+    /// The formatter of a game list's names, `None` when it would change
+    /// no name (a RetroPie theme with the opt-in decorations off): the list
+    /// then takes ES's names as they are, at no cost per entry.
+    pub fn for_list(system: &SystemData) -> Option<Self> {
+        let formatter = Self::new(system);
+        (formatter.batocera || formatter.has_opt_in_decorations()).then_some(formatter)
+    }
+
+    /// Whether the names get Batocera's decorations (a `batocera` theme):
+    /// the favorite mark is then in the name, instead of ES's heart.
+    pub fn is_batocera(&self) -> bool {
+        self.batocera
+    }
+
+    /// Whether a decoration Batocera leaves off by default is on.
+    fn has_opt_in_decorations(&self) -> bool {
+        matches!(self.show_flags, 1 | 2)
+            || matches!(self.show_tags, 0 | 1)
+            || self.show_save_states
+            || self.show_manual_icon
+    }
+
+    /// `GameNameFormatter(system)`: Batocera's decorations with `batocera`,
+    /// else only the opt-in ones.
+    fn with_dialect(system: &SystemData, batocera: bool) -> Self {
         use sort_id::*;
         let sort = crate::app::file_sorts::get_system_sort_id(system.get_name());
         let name = system.get_name();
@@ -213,34 +253,39 @@ impl GameNameFormatter {
         // Batocera bug fixed: Batocera lists RELEASEDATE_ASCENDING twice and
         // never RELEASEDATE_DESCENDING, so the descending release date sort
         // was the only date sort without the year
-        let show_year = matches!(
-            sort,
-            RELEASEDATE_ASCENDING
-                | RELEASEDATE_DESCENDING
-                | SYSTEM_RELEASEDATE_ASCENDING
-                | SYSTEM_RELEASEDATE_DESCENDING
-                | RELEASEDATE_SYSTEM_ASCENDING
-                | RELEASEDATE_SYSTEM_DESCENDING
-        );
+        let show_year = batocera
+            && matches!(
+                sort,
+                RELEASEDATE_ASCENDING
+                    | RELEASEDATE_DESCENDING
+                    | SYSTEM_RELEASEDATE_ASCENDING
+                    | SYSTEM_RELEASEDATE_DESCENDING
+                    | RELEASEDATE_SYSTEM_ASCENDING
+                    | RELEASEDATE_SYSTEM_DESCENDING
+            );
 
-        let show_system_first = matches!(
-            sort,
-            SYSTEM_ASCENDING
-                | SYSTEM_DESCENDING
-                | SYSTEM_RELEASEDATE_ASCENDING
-                | SYSTEM_RELEASEDATE_DESCENDING
-                | RELEASEDATE_SYSTEM_ASCENDING
-                | RELEASEDATE_SYSTEM_DESCENDING
-        );
+        let show_system_first = batocera
+            && matches!(
+                sort,
+                SYSTEM_ASCENDING
+                    | SYSTEM_DESCENDING
+                    | SYSTEM_RELEASEDATE_ASCENDING
+                    | SYSTEM_RELEASEDATE_DESCENDING
+                    | RELEASEDATE_SYSTEM_ASCENDING
+                    | RELEASEDATE_SYSTEM_DESCENDING
+            );
 
-        let show_system_after_year = matches!(
-            sort,
-            RELEASEDATE_SYSTEM_ASCENDING | RELEASEDATE_SYSTEM_DESCENDING
-        );
+        let show_system_after_year = batocera
+            && matches!(
+                sort,
+                RELEASEDATE_SYSTEM_ASCENDING | RELEASEDATE_SYSTEM_DESCENDING
+            );
 
-        let show_game_time = matches!(sort, GAMETIME_ASCENDING | GAMETIME_DESCENDING);
+        let show_game_time = batocera && matches!(sort, GAMETIME_ASCENDING | GAMETIME_DESCENDING);
 
-        let mut show_system_name = (!system.is_game_system() || system.is_collection())
+        // a RetroPie theme keeps ES's ` [SYSTEM]` suffix of collection names
+        let mut show_system_name = batocera
+            && (!system.is_game_system() || system.is_collection())
             && settings::get_bool("CollectionShowSystemInfo");
 
         if show_system_name && !system.is_game_system() && system.get_folder_view_mode() != "never"
@@ -248,11 +293,25 @@ impl GameNameFormatter {
             show_system_name = false;
         }
 
+        // Batocera's default (an empty `ShowTags`: before the name) is on:
+        // with a RetroPie theme the tags show only when set by hand
+        let show_tags = if batocera {
+            system.get_show_tags()
+        } else {
+            let tags = system_conf::system_string_setting(name, "ShowTags");
+            match tags.trim() {
+                "" | "auto" => 2,
+                tags => crate::app::meta_data::atoi(tags),
+            }
+        };
+
         Self {
+            batocera,
             sort_id: sort,
-            show_cheevos_icon: system.get_show_cheevos_icon()
+            show_cheevos_icon: batocera
+                && system.get_show_cheevos_icon()
                 && system.get_bool_setting("ShowCheevosIcon"),
-            show_favorite_icon: system.get_show_favorites_icon(),
+            show_favorite_icon: batocera && system.get_show_favorites_icon(),
 
             show_system_name,
             show_year,
@@ -263,15 +322,21 @@ impl GameNameFormatter {
             show_manual_icon: system.get_bool_setting("ShowManualIcon"),
             show_save_states: system.get_bool_setting("ShowSaveStates"),
 
-            show_gun_icon: name != "lightgun" && system.get_bool_setting("ShowGunIconOnGames"),
-            show_wheel_icon: name != "wheel" && system.get_bool_setting("ShowWheelIconOnGames"),
-            show_trackball_icon: name != "trackball"
+            show_gun_icon: batocera
+                && name != "lightgun"
+                && system.get_bool_setting("ShowGunIconOnGames"),
+            show_wheel_icon: batocera
+                && name != "wheel"
+                && system.get_bool_setting("ShowWheelIconOnGames"),
+            show_trackball_icon: batocera
+                && name != "trackball"
                 && system.get_bool_setting("ShowTrackballIconOnGames"),
-            show_spinner_icon: name != "spinner"
+            show_spinner_icon: batocera
+                && name != "spinner"
                 && system.get_bool_setting("ShowSpinnerIconOnGames"),
 
             show_flags: system.get_show_flags(),
-            show_tags: system.get_show_tags(),
+            show_tags,
         }
     }
 
@@ -302,7 +367,13 @@ impl GameNameFormatter {
         tag_icons: bool,
     ) -> DisplayName {
         use sort_id::*;
-        let mut name = plain_name(fd);
+        // a RetroPie theme keeps ES's name (with its ` [SYSTEM]` suffix in
+        // collections)
+        let mut name = if self.batocera {
+            plain_name(fd)
+        } else {
+            fd.get_name()
+        };
         let source = fd.get_source_file_data();
         let source_md = || source.metadata.borrow();
 
@@ -314,7 +385,10 @@ impl GameNameFormatter {
             show_system_name_by_file = false;
         }
 
-        if self.sort_id != FILENAME_ASCENDING && self.sort_id != FILENAME_DESCENDING {
+        if self.batocera
+            && self.sort_id != FILENAME_ASCENDING
+            && self.sort_id != FILENAME_DESCENDING
+        {
             let before = |value: String| format!("{SEPARATOR_BEFORE}{value}{SEPARATOR_AFTER}");
             match self.sort_id {
                 GENRE_ASCENDING | GENRE_DESCENDING => {
@@ -396,12 +470,16 @@ impl GameNameFormatter {
         }
 
         // the flag glyph is drawn as an image: the text keeps its spaces
+        // (with a RetroPie theme, only around a flag: a name without
+        // decorations stays ES's)
         let flag_of = |place| file_region_flag(fd).map(|index| RegionFlag { index, place });
         let mut flag = None;
         let mut lang = "";
         if self.show_flags == 1 {
             flag = flag_of(FlagPlace::Before);
-            lang = " ";
+            if self.batocera || flag.is_some() {
+                lang = " ";
+            }
         }
 
         let mut before: Vec<&str> = Vec::new();
@@ -452,10 +530,18 @@ impl GameNameFormatter {
 
         if self.show_flags == 2 {
             flag = flag_of(FlagPlace::After);
-            after.push("");
+            if self.batocera || flag.is_some() {
+                after.push("");
+            }
         }
 
-        let lang_after = String::from("  ") + &after.join(" ");
+        // Batocera's two trailing spaces; with a RetroPie theme only before
+        // icons or a flag
+        let lang_after = if self.batocera || !after.is_empty() {
+            String::from("  ") + &after.join(" ")
+        } else {
+            String::new()
+        };
 
         if !before.is_empty() {
             name = before.join(" ") + " " + &name;
@@ -466,7 +552,7 @@ impl GameNameFormatter {
         } else if fd.get_type() == FileType::Folder {
             // a folder has no flag
             flag = None;
-            if show_folder_icon {
+            if show_folder_icon && self.batocera {
                 format!("{FOLDER_ICON}{name}")
             } else {
                 name
@@ -477,12 +563,6 @@ impl GameNameFormatter {
 
         DisplayName { text, flag }
     }
-}
-
-/// Whether the game lists of a system decorate their names: only with a
-/// `batocera` theme (see the module documentation).
-pub fn decorates(system: &SystemData) -> bool {
-    system.get_theme().is_batocera()
 }
 
 #[cfg(test)]
@@ -531,6 +611,7 @@ mod tests {
             "<gameList><game><path>./a.nes</path><name>Alpha</name>\
              <favorite>true</favorite></game></gameList>",
         );
+        env.write("nes/theme.xml", BATOCERA_THEME);
         let s = add_system(&env, "nes", &["a.nes", "b.nes", "sub/c.nes"]);
         crate::app::collection_system_manager::ensure_init_for_tests();
         assert_eq!(
@@ -561,6 +642,7 @@ mod tests {
              <players>2</players><gametime>90061</gametime></game>\
              <game><path>./b.nes</path><name>Beta</name></game></gameList>",
         );
+        env.write("nes/theme.xml", BATOCERA_THEME);
         let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
         crate::app::collection_system_manager::ensure_init_for_tests();
         let sorted = |id: u32| {
@@ -606,6 +688,7 @@ mod tests {
              <region>jp</region><tags>FINISHED</tags><manual>./m.pdf</manual></game>\
              <game><path>./b.nes</path><name>Beta</name><lang>zh</lang></game></gameList>",
         );
+        env.write("nes/theme.xml", BATOCERA_THEME);
         let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
         crate::app::collection_system_manager::ensure_init_for_tests();
         let finished = file_tag::get_display_icons("FINISHED")[0];
@@ -649,13 +732,131 @@ mod tests {
     }
 
     #[test]
-    fn only_batocera_themes_decorate() {
+    fn batocera_themes_get_every_decoration() {
         let env = setup();
         env.write("nes/theme.xml", BATOCERA_THEME);
         let bato = add_system(&env, "nes", &["a.nes"]);
         let plain = add_system(&env, "snes", &["a.nes"]);
         crate::app::collection_system_manager::ensure_init_for_tests();
-        assert!(decorates(&bato));
-        assert!(!decorates(&plain));
+        let f = GameNameFormatter::for_list(&bato).expect("a batocera theme decorates");
+        assert!(f.is_batocera());
+        // Batocera's defaults: favorite star, gun / wheel / trackball /
+        // spinner icons, tags before the name
+        assert!(f.show_favorite_icon);
+        assert!(f.show_gun_icon && f.show_wheel_icon);
+        assert!(f.show_trackball_icon && f.show_spinner_icon);
+        assert_eq!(f.show_tags, 0);
+        // a RetroPie theme with the defaults: no formatter, ES's names
+        assert!(GameNameFormatter::for_list(&plain).is_none());
+    }
+
+    #[test]
+    fn retropie_themes_keep_es_names_by_default() {
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>Alpha</name>\
+             <favorite>true</favorite><genre>Shooter</genre><lang>jp</lang>\
+             <tags>FINISHED</tags><manual>./m.pdf</manual></game></gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "b.nes", "sub/c.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let f = GameNameFormatter::new(&s);
+        assert!(!f.is_batocera());
+        // what Batocera turns on by default stays off
+        assert!(!f.show_favorite_icon && !f.show_cheevos_icon);
+        assert!(!f.show_gun_icon && !f.show_wheel_icon);
+        assert!(!f.show_trackball_icon && !f.show_spinner_icon);
+        assert!(!f.show_system_name);
+        assert!(!f.has_opt_in_decorations());
+        assert!(GameNameFormatter::for_list(&s).is_none());
+        // no star, no folder icon, no trailing spaces, no tags
+        assert_eq!(texts(&s), ["Alpha", "b", "sub"]);
+        // nor the sort's value
+        crate::app::file_sorts::set_system_sort_id("nes", sort_id::GENRE_ASCENDING);
+        assert_eq!(texts(&s), ["Alpha", "b", "sub"]);
+        crate::app::file_sorts::set_system_sort_id("nes", sort_id::RELEASEDATE_ASCENDING);
+        assert_eq!(texts(&s), ["Alpha", "b", "sub"]);
+        crate::app::file_sorts::set_system_sort_id("nes", 0);
+        // Batocera's "BEFORE NAME" default (`auto`) is not a choice
+        settings::set_string("ShowTags", "auto");
+        assert!(GameNameFormatter::for_list(&s).is_none());
+        // the rows of what Batocera turns on change nothing
+        system_conf::set("nes.ShowGunIconOnGames", "1");
+        system_conf::set("nes.ShowCheevosIcon", "1");
+        assert!(GameNameFormatter::for_list(&s).is_none());
+        system_conf::set("nes.ShowGunIconOnGames", "");
+        system_conf::set("nes.ShowCheevosIcon", "");
+        settings::set_string("ShowTags", "");
+    }
+
+    #[test]
+    fn retropie_themes_take_the_opt_in_decorations() {
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>Alpha</name>\
+             <favorite>true</favorite><lang>jp</lang><region>jp</region>\
+             <tags>FINISHED</tags><manual>./m.pdf</manual></game>\
+             <game><path>./b.nes</path><name>Beta</name><lang>zh</lang></game>\
+             </gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "b.nes", "sub/c.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let finished = file_tag::get_display_icons("FINISHED")[0];
+        let jp = region_flag_index("jp").unwrap();
+
+        // the region flag before the name: the space only with a flag
+        settings::set_string("ShowFlags", "1");
+        let f = GameNameFormatter::for_list(&s).expect("flags on");
+        assert!(!f.is_batocera());
+        let n = names(&s);
+        assert_eq!(n[0].text, " Alpha");
+        assert_eq!(
+            n[0].flag,
+            Some(RegionFlag {
+                index: jp,
+                place: FlagPlace::Before
+            })
+        );
+        assert_eq!((n[1].text.as_str(), n[1].flag), ("Beta", None));
+        assert_eq!((n[2].text.as_str(), n[2].flag), ("sub", None));
+
+        // after the name, per system; the manual icon
+        system_conf::set("nes.ShowFlags", "2");
+        settings::set_bool("ShowManualIcon", true);
+        let n = names(&s);
+        assert_eq!(n[0].text, format!("Alpha  {MANUAL_ICON} "));
+        assert_eq!(n[0].flag.unwrap().place, FlagPlace::After);
+        assert_eq!(n[1].text, "Beta");
+        assert_eq!(n[2].text, "sub");
+        system_conf::set("nes.ShowFlags", "");
+        settings::set_string("ShowFlags", "");
+
+        // tags, set by hand: before ("0", the per-system BEFORE NAME) or
+        // after the name
+        settings::set_bool("ShowManualIcon", false);
+        system_conf::set("nes.ShowTags", "0");
+        assert_eq!(
+            texts(&s),
+            [format!("{finished} Alpha"), "Beta".into(), "sub".into()]
+        );
+        settings::set_string("ShowTags", "1");
+        system_conf::set("nes.ShowTags", "");
+        assert_eq!(
+            texts(&s),
+            [format!("Alpha  {finished}"), "Beta".into(), "sub".into()]
+        );
+        settings::set_string("ShowTags", "2");
+        assert!(GameNameFormatter::for_list(&s).is_none());
+        settings::set_string("ShowTags", "");
+
+        // the save state icon is an opt-in decoration
+        settings::set_bool("ShowSaveStates", true);
+        assert!(GameNameFormatter::for_list(&s).is_some());
+        assert_eq!(texts(&s), ["Alpha", "Beta", "sub"]);
+        settings::set_bool("ShowSaveStates", false);
     }
 }

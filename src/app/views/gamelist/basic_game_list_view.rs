@@ -39,8 +39,8 @@ pub struct BasicGameListView {
     /// Raised by the list's cursor-changed callback (the basic view's
     /// own: the views deriving from it install theirs).
     cursor_changed: Rc<Cell<bool>>,
-    /// Batocera (V4): the names are decorated (a `batocera` theme), the
-    /// favorite mark is in the name instead of ES's heart.
+    /// Batocera (V4): the names have Batocera's decorations (a `batocera`
+    /// theme), the favorite mark is in the name instead of ES's heart.
     decorated: Rc<Cell<bool>>,
 }
 
@@ -127,11 +127,13 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
                 .simple
                 .shows_parent_folder()
                 .then(|| self.basic().simple.create_parent_folder_data());
-            // Batocera (V4): `GameNameFormatter`, with a `batocera` theme
+            // Batocera (V4): `GameNameFormatter`, all of it with a
+            // `batocera` theme, the opt-in decorations with a RetroPie one
             let system = self.basic().simple.root.get_system();
-            let formatter = game_name_formatter::decorates(&system)
-                .then(|| game_name_formatter::GameNameFormatter::new(&system));
-            self.basic().decorated.set(formatter.is_some());
+            let formatter = game_name_formatter::GameNameFormatter::for_list(&system);
+            self.basic()
+                .decorated
+                .set(formatter.as_ref().is_some_and(|f| f.is_batocera()));
             let mut list = self.basic().list.borrow_mut();
             if let Some(folder) = &parent_folder {
                 list.add(". .", folder.clone(), 1);
@@ -664,7 +666,15 @@ mod tests {
         );
         assert!(v.decorated.get());
 
-        // a RetroPie theme keeps ES's names (and its heart)
+        // a RetroPie theme: the region flag the user turned on, ES's heart,
+        // no star nor folder icon
+        let v = view(&plain);
+        assert_eq!(names(&v), ["Alpha  ", "sub"]);
+        assert_eq!(v.list.borrow().entries()[0].data.icon, icons[0]);
+        assert!(!v.decorated.get());
+
+        // and, with the opt-in decorations off, ES's names
+        settings::set_string("ShowFlags", "");
         let v = view(&plain);
         assert_eq!(names(&v), ["Alpha", "sub"]);
         assert!(
@@ -675,7 +685,6 @@ mod tests {
                 .all(|e| e.data.icon.is_none())
         );
         assert!(!v.decorated.get());
-        settings::set_string("ShowFlags", "");
     }
 
     #[test]
