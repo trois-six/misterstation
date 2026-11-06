@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:18:49Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:45:52Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -49,12 +49,13 @@ sources:
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates; Batocera's feature catalogs (es-features.po: 9-11 ms and 630 KB on a PC) | measure on the DE10-Nano |
 | The extra translations of ten languages await human review | review scripts/locale-extra/*.po (see [the locale notes](/porting/batocera-locale.md)) |
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
-| Batocera theme properties not rendered yet: video `<shader>`s without a cheap per-picture equivalent (`shadow`, `scanlines`, `crt`, `blur`, `border`, theme GLSL; `shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); Batocera's `FontScale` on every other font (1.31 / 1.5 times on outputs below 720 / 320 lines; with RetroPie themes it would change ES's rendering)[^theme-rendering] | see the rendering notes' "Deferred" list |
-| Batocera behaviors kept for `batocera` themes only: ES's menus open with Batocera's animations (main menu, game list and game options with the game menu's side panel, quick access), the text cursor blinks, ES's text-edit popup has RESET, the slider widens on small outputs; Batocera does all of it with every theme[^theme-rendering] | owner decision: keep RetroPie themes as ES, or take them with every theme |
+| Batocera theme properties not rendered yet: video `<shader>`s without a cheap per-picture equivalent (`shadow`, `scanlines`, `crt`, `blur`, `border`, theme GLSL; `shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); Batocera's `FontScale` outside a Batocera installation (applied there; elsewhere it would change ES's rendering)[^theme-rendering] | see the rendering notes' "Deferred" list |
 | Grid tile video (`showVideoAtDelay`): decode cost and start latency estimated, not measured; untested with a real video file[^theme-rendering] | measure on the DE10-Nano with carbon's Tiles view and video files |
-| Running in place of Batocera's ES on a Batocera install: games are launched without the compositor's environment (`SWAYSOCK`: `emulatorlauncher` fails on `swaymsg`) and the language comes from `es_settings.cfg`, not from `system.language` (Batocera's `emulationstation-standalone` exports `LC_ALL`); seen on a Batocera 43 Pi 4 cabinet | take the environment Batocera's launcher script gives ES; read `system.language` like Batocera |
 | On that cabinet, the screen once stayed on the loading screen's "Done." until a key was pressed (sway, GLES, vsync on); not seen again once the GPIO pads' stuck buttons stopped reaching the input | check again on the cabinet and on a Pi under KMS |
 | No arm64 (Raspberry Pi 4/5, aarch64) build target in the scripts: the cabinet test used `cargo zigbuild --target aarch64-unknown-linux-gnu.2.40` linked against the board's libSDL2 | add the target to the build scripts and the ARM test run |
+| On the Batocera 43 cabinet with NeoGeo, Batocera draws no clock while ours draws it (colour 00000088, from the help bar); Batocera 43.1's clock code (ES 2c29a330e) matches ours | check on the cabinet: SHOW CLOCK off and on, carbon, a 1:1 grim capture |
+| Batocera themes: Batocera's renderers neither round drawing positions nor magnify textures without filtering; the NeoGeo carousel logos at half-pixel positions are drawn 0.5 px higher and softer than ours | owner decision: keep ES's rendering in both dialects, or add a Batocera rendering mode (GL only, software-renderer cost to decide) |
+| `<system>.HiddenExt` is applied to counts and collections, not to the game lists (Batocera filters lists too); Batocera's grid view drops an unthemed `md_description` | apply both in the list builder and the grid view |
 
 [^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes
