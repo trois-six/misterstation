@@ -4,7 +4,7 @@ title: "Batocera screensaver and video: game info overlay, decorations, clock, c
 description: "How MiSTerStation adds Batocera's screensaver options (clock, marquee, decorations, custom video folder, game info, stop music) and video behaviors (pause under menus, end-of-video reporting for the boot video and the screensaver, OptimizeVideo, libVLC options, video theme properties), with their costs on the DE10-Nano and what is not rendered without a GPU."
 tags: [batocera, screensaver, video, ffmpeg, vlc, boot-video, theme, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T21:14:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:48:32Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (SV1-SV9, VI1-VI6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -175,9 +175,9 @@ the screensaver when `VideoAudio` was off).
 | `color` | yes: multiplies the vertex color (no per-pixel cost) |
 | `snapshotSource`, `defaultSnapshot` | stored (`Configuration::snapshot_source`) / default image of the snapshot; the views choose the snapshot media |
 | `roundCorners`, `saturation` | yes: applied to each picture where the player converts it (FFmpeg: on the decoder thread after `sws_scale`; libVLC: before the upload), see [the rendering notes](/porting/batocera-theme-rendering.md); `roundCorners` rounds the snapshot image too; `saturation` keeps values above 1 (as for images) |
-| `<shader>` | not rendered by the software renderer |
-| `minSize` | not rendered (needs cropping in the players) |
-| `linearSmooth` | not rendered (nearest sampling, as every ES texture) |
+| `<shader>` | `grayscale` and `negative` applied to each picture with the other picture effects; `shadow`, `crt`, `pixelate`, `blur` and theme GLSL files not rendered, see [the rendering notes](/porting/batocera-theme-rendering.md) |
+| `minSize` | yes: the video covers the box, its overflowing sides cut equally (texture coordinates cropped; the FFmpeg player converts pictures to the covering size); the snapshot fits in the box |
+| `linearSmooth` | FFmpeg player: pictures converted to the drawn size even when larger (the scaler interpolates); libVLC: magnified with ES's nearest filter |
 | `path` (video extras) | not rendered: no `video` extra kind is registered (ES has no video extras) |
 
 RetroPie themes never reach these: their videos keep ES's look (no start
@@ -227,7 +227,7 @@ already; VIDEO OPTIONS' FPS LIMIT is the overlays' row).
 | Single SCREENSAVER SETTINGS page | ES's three pages, Batocera's rows added | ES's menus are kept |
 | Fades 500 ms | ES's 300 ms | ES's timing kept |
 | Custom videos picked at random each time | shuffled list, each shown once per round | ES's custom media pattern |
-| `StretchVideoOnScreenSaver` fills and crops (`setMinSize`) | ES's stretch | `minSize` is not rendered |
+| `StretchVideoOnScreenSaver` fills and crops (`setMinSize`) | ES's stretch | the screensaver keeps ES's call (`VideoComponent::set_min_size` exists for it) |
 
 # Verification
 

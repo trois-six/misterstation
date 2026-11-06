@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera theme dialect: rendering in the core components"
-description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees, reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements, video picture effects and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, a menu blur computed once), with their costs."
+description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements, video picture effects and sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu blurs computed once), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:48:48Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T12:21:56Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -21,6 +21,9 @@ sources:
   - { id: batocera-playlists, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/playlists, title: "Batocera es-core/src/playlists (AnimatedGifPlaylist, M3uPlaylist)" }
   - { id: batocera-gridtile, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/GridTileComponent.cpp, title: Batocera GridTileComponent.cpp }
   - { id: carbon, resource: https://github.com/fabricecaruso/es-theme-carbon/tree/b921e1734d88d6bc7b9e8cb97dd8f8b91ba2058a, title: "Batocera's carbon theme" }
+  - { id: batocera-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/MenuComponent.cpp, title: Batocera MenuComponent.cpp }
+  - { id: batocera-gles20, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/renderers/Renderer_GLES20.cpp, title: "Batocera Renderer_GLES20.cpp (postProcessShader)" }
+  - { id: batocera-video-base, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/VideoComponent.cpp, title: Batocera VideoComponent.cpp }
 ---
 
 # Batocera theme dialect: rendering in the core components
@@ -47,6 +50,9 @@ re-implemented from Batocera's behavior; no Batocera code is copied.
   (`swap_buffers`); `Backend::set_screen_effects` is not even called.
 * `TextureResource::get_total_mem_usage` adds the bytes of live baked
   variants, 0 without them.
+* A menu built with a RetroPie theme has no `menuShader` layer: its
+  `render` tests one `None` and draws ES's frame and grid. Videos keep
+  ES's quad (no crop, `picture_effects()` `None`).
 * Test `retropie_themes_create_no_batocera_state`; the reference runs
   (`tests/es_reference*`) and `scripts/compare-screens.sh` baselines are
   unchanged.
@@ -61,10 +67,11 @@ re-implemented from Batocera's behavior; no Batocera code is copied.
 | `container_component.rs`, `stack_panel_component.rs`, `rectangle_component.rs`, `clock_component.rs`, `battery_text_component.rs`, `battery_icon_component.rs`, `network_icon_component.rs`, `screen_shader_component.rs` | the new element types |
 | `image_component.rs`, `text_component.rs`, `nine_patch_component.rs`, `date_time_component.rs`, `web_image_component.rs` | Batocera's properties of the existing types |
 | `image_grid_component.rs` | `<itemTemplate>` instances replacing the tiles |
-| `src/core/renderer/effects.rs` | screen effects, image bake kernels, text glow, blur, `MenuBackgroundShader`, `PictureEffects` (video pictures) |
+| `src/core/renderer/effects.rs` | screen effects, image bake kernels, text glow, blur, `MenuBackgroundShader`, `MenuShaderLayer` (menu frames), `PictureEffects` (video pictures) |
 | `src/core/resources/font.rs` | `build_text_cache_ex` / `TextCache::set_colors`: the glyphs of `extraTextColor` |
-| `video_component.rs`, `video_vlc_component.rs`, `src/core/video/decoder.rs`, `ffmpeg.rs` | video `roundCorners` / `saturation` applied to the pictures |
-| `src/core/renderer/mod.rs`, `software.rs` | `push_screen_effect`, `capture_frame`, `record_offscreen`, `software::rasterize`, the effect-aware present |
+| `video_component.rs`, `video_vlc_component.rs`, `src/core/video/decoder.rs`, `ffmpeg.rs` | video `roundCorners` / `saturation` / `<shader>` applied to the pictures, `minSize` crop, `linearSmooth` |
+| `menu_component.rs` | the `menuShader` layer under the menu frame |
+| `src/core/renderer/mod.rs`, `software.rs` | `push_screen_effect`, `capture_frame`, `record_offscreen` / `record_offscreen_into`, `rasterize_recorded`, `software::rasterize` / `rasterize_area`, the effect-aware present |
 | `src/core/backend/fbdev.rs` | `Blitter::set_screen_effects`: effects folded into the framebuffer copy |
 | `src/core/resources/texture_resource.rs` | `TextureResource::baked`: cached baked variants counted in `MaxVRAM`; share ids (`shared`); animation frames (`set_frame_pixels`) and their memory |
 | `src/core/resources/animated_image.rs` | `.gif` / `.apng` animations decoded frame by frame (`gif` and `png` crates) |
@@ -95,9 +102,9 @@ itself (pre-transform, `clipRect`, children in the client rectangle).
 | all | `x y w h padding scale scaleOrigin opacity offset offsetX offsetY clipRect clipChildren onclick visible` | `offsetY` relative to the parent's height (Batocera quirk kept); opacity replaces the children's (ES's rule, C27) |
 | `image` | `minSize reflexion reflexionOnFrame horizontalAlignment verticalAlignment roundCorners saturation flipX flipY autoFade linearSmooth shared <shader>`; `.gif` / `.apng` / `.m3u` paths | effects baked (below); `saturation` keeps values above 1; bound `path` set by bindings; playlists (below) |
 | `gridtile` | `selectionMode imageSizeMode reflexion`, the `gridtile.*` sub-elements | grid tiles (below) |
-| `text`, `datetime`, `clock`, `batteryText` | `glowColor glowSize glowOffset verticalAlignment multiLine padding emptyTextDefaults extraTextColor reflexion reflexionOnFrame autoScroll singleLineScroll autoScrollDelay autoScrollSpeed` | glow and reflection baked, marquee (below) |
+| `text`, `datetime`, `clock`, `batteryText` | `glowColor glowSize glowOffset verticalAlignment multiLine padding emptyTextDefaults extraTextColor reflexion reflexionOnFrame autoScroll singleLineScroll autoScrollDelay autoScrollSpeed` | glow and reflection baked, marquee and its vertical fades (below) |
 | `ninepatch` | `color centerColor edgeColor cornerSize animateColor animateColorTime` | color pulse at 30 Hz (below) |
-| `video` | `roundCorners saturation` (and the properties of the [video notes](/porting/batocera-screensaver-video.md)) | applied to each picture by the player (below) |
+| `video` | `roundCorners saturation minSize linearSmooth <shader>` (and the properties of the [video notes](/porting/batocera-screensaver-video.md)) | applied to each picture by the player (below) |
 | `container` | children, `clipChildren` | |
 | `stackpanel` | `orientation reverse separator` | layout on theme, size and binding changes only |
 | `rectangle` | `color borderColor borderSize roundCorners` | spans built once per size/style; opacity does not modulate the fill (Batocera quirk) |
@@ -185,6 +192,18 @@ RetroPie text holds `bato: None` and never reaches this code).
     `autoScrollSpeed` ms after the delay, stay 6 s at the end, then start
     over.
   * The text is clipped to its box while a marquee is set (unrotated).
+  * Vertical fades (Batocera's `vscrolleffect.glsl`, `s_forcetop` =
+    `s_forcebottom` = 4): the alpha of a vertical marquee is multiplied by
+    `top / 4` over the 4 px under the top of its text area and by
+    `(height - top) / 4` over the 4 px above the box's bottom (`top` the
+    text's y less the marquee offset, `height` the box's). Each drawn
+    frame, the text (and the glow layer) is recorded in its own
+    coordinates into a list the component keeps
+    (`renderer::record_offscreen_into`), glyphs outside the box are
+    dropped, glyphs crossing a band are cut at the bands' edges with their
+    alpha scaled there, and the vertex colors ramp it linearly in between:
+    the shader's value at every pixel center. No allocation once the
+    buffers have grown; the GPU backends draw the same quads.
     The text width and the speed are taken from the cache and computed once
     per text / font (Batocera measures both every frame); an update with
     nothing to scroll allocates nothing. Each step asks the main loop for
@@ -299,6 +318,117 @@ the buffer's mutex held. `roundCorners` also rounds the snapshot image
 renderer; a RetroPie video's `picture_effects()` is `None` and the decoder
 tests one `Option` per picture.
 
+* `<shader>`: the shaders the software renderer bakes into images and
+  that apply to a picture alone, `grayscale` (with `colorize`) and
+  `negative` (with `saturation`), are applied to each picture with the
+  other picture effects, through the screen effects' code; `shadow`
+  (drawn inside the image's quad from its alpha), `crt`, `pixelate`,
+  `blur` and theme GLSL files are not rendered on videos (they would be a
+  per-picture blur or a per-frame pass; Batocera's GL 2.1 renderer drops
+  the latter too). The snapshot keeps its own (Batocera's
+  `mStaticImage.setCustomShader`, see "Deferred").
+* `minSize` (Batocera's `setMinSize`, `batocera` dialect): the video
+  covers the box, its overflowing sides cut equally (`crop`). The player
+  lays the box out as with `size`; `VideoBase::picture_crop` gives the
+  fraction cut on each side from the box and the video's size, and
+  `picture_vertices` draws the picture over the box with its texture
+  coordinates cropped (Batocera's `mTopLeftCrop` / `mBottomRightCrop`).
+  The FFmpeg player converts pictures to the covering size
+  (`picture_size`), so the part shown keeps the box's resolution;
+  `roundCorners` rounds the part shown. The snapshot fits in the box
+  (Batocera's `mStaticImage.setMaxSize`). A box with a zero side is laid
+  out as `size` does (Batocera would cut the whole picture).
+* `linearSmooth` (Batocera: the video texture's `GL_LINEAR`
+  magnification): the FFmpeg player then converts each picture to the
+  drawn size even when it is larger than the video (its scaler
+  interpolates, bilinear on the A9 build), instead of the video's size
+  magnified by the renderer with ES's nearest filter. The libVLC player
+  (PC builds) keeps its pictures at the video's size, magnified as every
+  texture (see "Deviations").
+
+## Menu frames: `menuShader`
+
+Batocera's `MenuComponent` gives its frame (`mBackground`, a
+`NinePatchComponent`) the menu theme's `menuShader` as a post-process
+shader[^batocera-menu][^batocera-ninepatch]: at the frame's first draw it
+reads back from the frame buffer what is drawn under the frame's inside
+(the frame's rectangle less half the corner size on each side) plus a
+50-pixel margin, runs the shader over it (`postProcessShader`, one pass
+into a texture of that size[^batocera-gles20]), keeps the texture and
+draws it under the frame, clipped to the inside, modulated by the
+frame's opacity. At that moment the frame buffer holds the bottom GUI (or
+the `fadeShader` background) and the fade overlay: the window draws only
+the bottom and the top GUIs.
+
+* `MenuComponent` builds a `MenuShaderLayer` when the menu theme has a
+  `menuShader` the software renderer renders
+  (`FrozenScreenEffect::from_shader`: `blur.glsl`, the kawase `.glslp`,
+  the pointwise shaders, and a theme's `gaussianblur.glsl`, carbon's, by
+  file name); `None` otherwise (every RetroPie theme: one `None` test per
+  menu draw). Its `render` draws the layer first, then the frame and the
+  grid as ES.
+* The layer is computed at the first draw: `renderer::rasterize_recorded`
+  rasterizes the commands recorded so far in this frame (the same pixels
+  the frame will show there, on every backend: the display list is
+  rasterized on the CPU from the textures' pixels, nothing is read back),
+  over the frame's inside plus the margin, clipped to the screen
+  (`software::rasterize_area`: the commands moved by whole pixels,
+  identical to a full rasterization); the effect processes it once
+  (`process_area`: the blur radii follow the screen's height, or for the
+  disc the area's share of the screen, as the shader's `resolution` is the
+  screen's); the inside is kept as an opaque texture. Next frames draw that
+  texture (a plain image draw, only where the frame is dirty); a move or a
+  size change computes it again. It is freed with the menu.
+* Carbon's `gaussianblur.glsl` sums the center and 16 directions x 4 rings
+  out to 32 pixels of a screen-sized texture and divides by 49 instead of
+  65[^carbon]: here the same standard deviation (0.48 of the radius) with
+  the reduced-resolution triple box blur, then the 65 / 49 gain (clamped).
+  As a `fadeShader` it is rendered the same way over the frozen frame.
+* While the frame hides the layer entirely (ES's `:/frame.png`, opaque
+  over the frame's inside, with opaque colors and opacity: the frame
+  `MenuComponent` draws today, see "Deferred"), nothing is computed or
+  drawn: Batocera computes it there too, but none of it shows.
+* With a `fadeShader` (carbon's `blurfx` subset sets both), what is under
+  the frame is the cached `MenuBackgroundShader` frame and the overlay:
+  blurring a crop of the cached frame under the overlay color would only
+  save the rasterization of those two quads (3.1 M of the 21.9 M
+  instructions at 360p, below; the blur dominates either way), so the
+  general path is used for both (one code path, exact pixels).
+
+Carbon offers `blurfx` only on `windows` and `x86_64` (`ifArch`): on the
+DE10-Nano and the Raspberry Pi it never sets a `menuShader`.
+
+Cost, measured with `software::bench_menu_shader` under callgrind
+(`MenuShaderLayer::render` at its first draw: rasterization, blur,
+texture; ES's menu size, the screen's height wide and 3/4 of it high;
+x86-64 instructions, DE10-Nano estimate at 600 M instructions per
+second as in the [performance baseline](/research/performance-baseline.md)):
+
+| Screen | Under the frame | Instructions | DE10-Nano | Texture |
+|---|---|---|---|---|
+| 640x360 (the DE10-Nano's surface) | carbon's `fadeShader` frame and overlay | 21.9 M (rasterization 3.1 M, blur 18.7 M) | about 36 ms | 341 KB |
+| 1280x720 | the same | 40.9 M (9.9 M, 30.6 M) | about 68 ms | 1.4 MB |
+| 1280x720 | a game list (background, text rows, selector) | 40.3 M (8.9 M, 31.1 M) | about 67 ms | 1.4 MB |
+
+`blur.glsl` costs the same (the blur's cost does not depend on its
+radius). That is once per menu opened (and per menu moved or resized);
+the following frames draw the texture where the frame is dirty, an
+opaque copy under the translucent frame. A menu opening frame costs 50 to
+100 M instructions at 1280x720 without it (performance baseline, group
+B): the `menuShader` adds about half an opening frame, once. The first
+version of the blur took about 100 M instructions at 1280x720; the
+blur now adds and interpolates two channels per integer operation, runs
+its box passes on the three channels packed in one integer in memory
+order, and upsamples only the frame's inside (the first two also speed
+up the `fadeShader`'s `MenuBackgroundShader`).
+
+On the GL / GLES backends the same CPU path is used: the display list is
+rasterized from the textures' pixels, which every backend keeps, and the
+result is an ordinary texture. Reading the frame back
+(`Backend::capture_shown`) would not give the pixels under the frame: it
+draws the whole list on display (the previous frame, without the
+overlay), and a `glReadPixels` in the middle of a frame stalls the GPU.
+
 ## Effects without a GPU
 
 Batocera's effects are GLSL files[^batocera-shaders] run on every draw or
@@ -310,10 +440,11 @@ frame; here:
 | image `reflexion` | one more quad with a vertex alpha gradient, like Batocera | one image draw when dirty |
 | text `reflexion` (every glyph redrawn with gradient colors) | the text's coverage baked once into an alpha texture, one mirrored quad with the gradient in its vertex colors | `w x h` bytes per text; one quad per draw |
 | video `saturation`, `roundCorners` (shader uniforms, stencil) | applied to each picture where the player converts it | FFmpeg: on the decoder thread, about 1 ms per 320x240 picture for the saturation, a few thousand pixels for the corners; nothing on the UI thread |
-| `vscrolleffect` (top and bottom 4 px of a vertical marquee fading) | not drawn: the marquee is clipped to its box | 0 |
+| `vscrolleffect` (top and bottom 4 px of a vertical marquee fading) | the glyphs crossing the bands cut at their edges, the alpha ramp in the vertex colors | the text recorded twice per drawn frame (once offscreen); glyphs outside the box dropped |
 | text glow (1 + 8 x size redraws per frame) | the text rasterized once offscreen (`record_offscreen` + `software::rasterize`), the ring of copies composited into one alpha layer (`1 - prod(1 - a c)`, exact up to rounding) | `(w + 4g)(h + 4g)` bytes; one draw instead of 8g + 1; rebuilt on text, style or opacity change |
 | `screenshader` `grayscale` / `negative` / `scanlines` (copy + pass + texture per frame) | recorded per frame (`push_screen_effect`), applied while the dirty rows are copied to the framebuffer (`Blitter`), or to a copy of the dirty area for other surfaces | a few operations per changed pixel; 0 on a static screen; the shadow frame stays clean |
 | `fadeShader` blur behind menus (kawase 5/9 passes at full size) | `MenuBackgroundShader`: the frozen frame read back once (`capture_frame`), reduced 2x (360 lines) or 4x (720 lines), three box passes each way, bilinear upsample, cached until the stack is back to one GUI | 360p: about 5 to 15 ms once, 0.9 MB while a menu is open; 0 per frame |
+| `menuShader` (post-process shader of the menu frame, e.g. carbon's `gaussianblur.glsl` or `blur.glsl`, each frame on its first draw, cached) | `MenuShaderLayer`: the commands recorded so far rasterized over the frame's inside plus 50 px (`rasterize_recorded`), the same reduced-resolution blur (carbon's disc: same deviation, 65 / 49 gain), the inside kept as a texture until the frame moves; skipped while the frame is opaque | 360p: about 22 M instructions (36 ms) once per menu opened, 341 KB while it is open; 0 per frame |
 | `crt`, `pixelate`, region `blur`, custom GLSL | not rendered by the software renderer (like Batocera's GL 2.1 renderer) | 0 |
 
 Scanline rows follow GL's row parity (rows counted from the bottom).
@@ -339,6 +470,10 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | `.m3u` playlists | the list read and its images `stat`ed once | 0 | one texture switch per delay (10 s by default), a load the first time each image shows; 0 while not drawn |
 | `shared` false | 0 | 0 | one more texture of the file |
 | Grid tile parts | a component per themed part and tile | layout of the changed tiles, setters only on changed values | the parts drawn; labels with glow rasterized once per text |
+| Video `minSize`, `<shader>` tint | 0 | 0 | a texture coordinate crop; the tint: one pass over each picture with the other picture effects (FFmpeg: on the decoder thread, about 1 ms per 320x240 picture) |
+| Video `linearSmooth` (FFmpeg) | 0 | 0 | the scaler outputs the drawn size: a 320x240 video in a 640x480 box converts 4 times the pixels on the decoder thread (bilinear), the renderer copies instead of magnifying |
+| Vertical marquee fades | 0 | 0 | per drawn frame (one pixel step every `autoScrollSpeed` ms): the text recorded once more offscreen and its visible glyphs copied (a 2,000-glyph description: about 0.1 ms on the A9); no allocation once warm |
+| `menuShader` | 0 | per menu frame drawn first or moved: about 22 M instructions at 360p (36 ms), 41 M at 720p; 341 KB / 1.4 MB while the menu is open | 0 (the cached texture drawn where the frame is dirty) |
 
 ## Deviations
 
@@ -358,12 +493,21 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   baked texture.
 * Kawase blurs are approximated by a reduced-resolution triple box blur of
   similar radius.
-* `linearSmooth` is stored; the software renderer magnifies with nearest
-  sampling as for every ES texture.
+* Image `linearSmooth` is stored; the software renderer magnifies with
+  nearest sampling as for every ES texture. Video `linearSmooth` gives
+  interpolated pictures with the FFmpeg player only (libVLC's pictures
+  are magnified with ES's nearest filter, as on the GPU backends, whose
+  textures keep ES's magnification).
+* `menuShader`: the processed area is kept until the frame's inside moves
+  or changes size, as Batocera keeps it (it drops it on color and size
+  changes, and when its opacity changes: here an opacity change only
+  modulates it); what is under the frame is not watched (a video playing
+  in the bottom GUI is frozen under the menu frame, as in Batocera).
+  Carbon's disc of 64 taps is approximated by the reduced-resolution
+  triple box blur of the same standard deviation, with its 65 / 49 gain.
+  It is drawn for any `ScreenRotate` (Batocera computes it only unrotated,
+  and runs the shader directly every frame otherwise).
 * Battery icons have no bundled defaults; plane mode is never reported.
-* A vertical marquee is clipped to its box without the 4 px fades of
-  Batocera's `vscrolleffect` shader (a per-row alpha would need a renderer
-  change; 4 px).
 * Batocera clips every text extra to its box; here only texts with a
   marquee are clipped.
 * Animated images: one texture updated in place (Batocera: a texture per
@@ -386,6 +530,14 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 * Bug fixed: Batocera's nine-patch `updateColors` mixes the center color
   from the already mixed edge color; both are mixed with `animateColor`
   (what Batocera's `render` shows).
+* Bug fixed: the area a frame's post-process shader reads was clamped to
+  the screen's left and top edges only (`max(0, ...)`, the width and
+  height kept), so near them it read past the right or bottom edge; it is
+  the screen's part of the frame's inside plus the margin here.
+* Bug fixed: `vscrolleffect.glsl` compares the text's coordinates with
+  `s_height`, the box's height on screen: under a scaled parent the bottom
+  band was misplaced; both are in the text's units here (the same at
+  scale 1).
 * Quirk kept: `setAutoScroll` calls `onSizeChanged`, which freezes an
   automatic text size at the current one.
 * Quirk kept: the far end of a reflection gets the component opacity twice
@@ -408,9 +560,14 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 
 ## Deferred
 
-* Video `<shader>` (a per-frame bake of video frames on the software
-  renderer), `minSize` and `linearSmooth` (the start `effect`,
-  `roundCorners` and `saturation` are done, see the video notes).
+* Video `<shader>` beyond `grayscale` / `negative` (`shadow`, `crt`,
+  `pixelate`, `blur`, theme GLSL files), and the video's shader on its
+  snapshot image (`ImageComponent` has no setter for its shader yet).
+* Video `linearSmooth` with the libVLC player (PC builds: its pictures
+  stay at the video's size), and the screensaver's
+  `StretchVideoOnScreenSaver` crop (Batocera's `setMinSize`: the
+  screensaver keeps ES's stretch; `VideoComponent::set_min_size` is there
+  for it).
 * Grid tiles: the per-tile video (`gridtile.video`, the grid's
   `showVideoAtDelay`) and the `:videoplaying` variants (the video
   components are another work package); bindings of the default
@@ -418,21 +575,18 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   (`logoBackgroundImage`); `gridtile.image` shaders of the `:selected`
   variant (the default element's `<shader>` applies).
 * `.m3u` items that are themselves animations show their first frame.
-* `menuShader` on menu frames (a blurred area behind each menu frame and
-  popup): `MenuComponent` draws its frame without it. Batocera blurs what
-  is drawn under the frame at that moment (only the bottom GUI or the
-  `fadeShader` background, and the fade overlay: Batocera draws only the
-  bottom and top GUIs). The software renderer cannot read the frame being
-  drawn, and the frame on display differs from it (it shows the parent
-  menu under a submenu, and the fade overlay is missing under the first
-  menu), so neither the present-pass effects nor `capture_frame` give the
-  right pixels. It needs a renderer function rasterizing the current
-  display list into a rectangle (one full-screen rasterization at the
-  first draw of each menu frame, then a cached blurred crop, as
-  `MenuBackgroundShader` does) or, with a `fadeShader`, a blur of the
-  cached `MenuBackgroundShader` frame under the overlay color. Carbon's
-  default `menuShader` is its own GLSL file (`gaussianblur.glsl`), not
-  rendered by the software renderer anyway[^carbon].
+* `menuShader` on the other frames Batocera gives it (`GuiMsgBox`, the
+  text edit popups and keyboard, `GuiInputConfig`, `GuiDetectDevice`, the
+  busy, volume, notification and info popups, `GuiMetaDataEd`,
+  `GuiGameScraper`, ...): each needs a `MenuShaderLayer` drawn before its
+  frame, as `MenuComponent` does (their files belong to other modules).
+* The menu frame's own theming (the `menu` view's `menubg` path, colors
+  and corner size, the title color): `MenuComponent` keeps ES's opaque
+  `:/frame.png`, so the `menuShader` layer, computed only when it can
+  show, is not drawn under ES's frame. `GuiMsgBox` already takes the
+  themed frame; the menus' text colors (`components::menu_theme`) are not
+  bridged from `theme_data::menu` yet, so theming the frame alone would
+  put ES's grey text on carbon's dark frame.
 
 ## Integration (other modules)
 
@@ -479,13 +633,21 @@ APNG blending and memory (`animated_image`), `.m3u` parsing and timing
 (`image_playlist`), playlists and `shared` through themes
 (`image_component`), the grid tile parts, layout, pulse and storyboards
 (`grid_tile_component`), labels and flags fed by the grid
-(`image_grid_component`).
+(`image_grid_component`), the vertical marquee fades
+(`text_component`: the cuts and ramps, a themed marquee's glyphs), video
+`minSize`, `linearSmooth` and `<shader>` (`video_component`), the area
+rasterization against the full one and the recorded frame
+(`software`), carbon's disc, the box passes and the menu frame layer
+(`renderer::effects`, `menu_component`). `software::bench_menu_shader`
+(ignored) times the layer.
 
 Checked with Batocera's carbon[^carbon] (the harness's
 `large-startup-batocera` checkout): it uses `extraTextColor` (game names),
 `singleLineScroll` and `autoScroll` set by `activate` / `deactivate`
 storyboards, `autoScrollDelay`, the nine-patch pulse of the selected grid
-tile, infinite storyboards and a `menuShader`. Its `grid`, `Tiles` and
+tile, infinite storyboards, a `fadeShader` and a `menuShader` (the
+`blurfx` subset, x86_64 only; the main menu and a submenu open over the
+blurred background with ES's frame). Its `grid`, `Tiles` and
 `Boxes` game lists (the full checkout, the harness's media home) show the
 tile labels, the favorite flags, `selectionMode image`, `imageSizeMode
 minSize` and the selected background's pulse; the idle phases allocate
