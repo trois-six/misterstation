@@ -347,6 +347,47 @@ mod tests {
     }
 
     #[test]
+    fn batocera_theme_styles_the_button() {
+        use crate::core::components::menu_theme::{MenuTheme, set_menu_theme};
+        let _lock = crate::core::test_lock::lock();
+        crate::core::components::test_util::screen();
+
+        // ES's look by default
+        set_menu_theme(None);
+        let mut b = ButtonComponent::new("ok", "", Some(Rc::new(|| {})));
+        assert_eq!(b.nine_patch().get_image_path(), ":/button.png");
+        assert_eq!(b.nine_patch().get_center_color(), 0xFFFFFFFF);
+        b.on_focus_gained();
+        assert_eq!(b.nine_patch().get_image_path(), ":/button_filled.png");
+        assert_eq!(b.nine_patch().get_center_color(), 0xFFFFFFFF);
+        assert_eq!(b.get_cur_text_color(), 0xFFFFFFFF);
+
+        let mut theme = MenuTheme {
+            themed: true,
+            text_color: 0x969696FF,
+            text_selected_color: 0xFAFAFAFF,
+            text_selector_color: 0x2B5DAAFF,
+            ..MenuTheme::default()
+        };
+        theme.button.corner_size = Vec2::new(8.0, 8.0);
+        set_menu_theme(Some(theme));
+        let mut b = ButtonComponent::new("ok", "", Some(Rc::new(|| {})));
+        // unfocused: the box and the text in the text color
+        assert_eq!(b.nine_patch().get_image_path(), ":/button.png");
+        assert_eq!(b.nine_patch().get_center_color(), 0x969696FF);
+        assert_eq!(b.get_cur_text_color(), 0x969696FF);
+        // focused: the filled box in the selector color, the selected color
+        b.on_focus_gained();
+        assert_eq!(b.nine_patch().get_image_path(), ":/button_filled.png");
+        assert_eq!(b.nine_patch().get_center_color(), 0x2B5DAAFF);
+        assert_eq!(b.get_cur_text_color(), 0xFAFAFAFF);
+        // the box is fitted with the corner size's padding
+        assert_eq!(b.nine_patch().get_corner_size(), Vec2::new(8.0, 8.0));
+        assert_eq!(b.nine_patch().get_size(), b.get_size());
+        set_menu_theme(None);
+    }
+
+    #[test]
     fn a_presses_when_enabled() {
         let _lock = crate::core::test_lock::lock();
         crate::core::components::test_util::screen();

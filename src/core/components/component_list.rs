@@ -1646,6 +1646,80 @@ mod tests {
         assert_eq!(cmds[0].verts[0].pos, Vec2::new(100.0, 50.0 + 80.0 - 20.0));
     }
 
+    /// With a `batocera` menu theme: Batocera's selector bar (a gradient in
+    /// the selector colors), the rows recolored (the selected color on the
+    /// selected row), the texts drawn after the other elements, and no
+    /// separators when the theme's are transparent.
+    #[test]
+    fn batocera_theme_draws_batocera_selector_and_colors() {
+        use crate::core::components::menu_theme::{MenuTheme, set_menu_theme};
+        let _lock = crate::core::test_lock::lock();
+        let rec = Recorder::install(1280, 720);
+        test_util::screen();
+        let mut theme = MenuTheme {
+            themed: true,
+            text_color: 0x969696FF,
+            text_selected_color: 0xFFFFFFFF,
+            text_selector_color: 0x2B5DAAFF,
+            text_selector_gradient_color: 0x1E3E6EFF,
+            text_selector_gradient_horizontal: false,
+            text_separator_color: 0,
+            background_color: 0x242424FF,
+            ..MenuTheme::default()
+        };
+        theme.group.separator_color = 0;
+        set_menu_theme(Some(theme));
+
+        let list = ComponentList::new();
+        let renders = Rc::new(Cell::new(0));
+        let mut texts = Vec::new();
+        {
+            let mut l = list.borrow_mut();
+            l.set_position(100.0, 50.0, 0.0);
+            l.set_size(200.0, 400.0);
+            for _ in 0..3 {
+                let p = probe(30.0, 40.0);
+                p.borrow_mut().renders = renders.clone();
+                let text = gui_component::make(TextComponent::with_text(
+                    "ROW",
+                    menu_theme().text_font(),
+                    0x969696FF,
+                    Alignment::Left,
+                ));
+                let mut row = ComponentListRow::new();
+                row.add_element(text.clone(), true, true);
+                row.add_element(p, false, true);
+                l.add_row(&row, false);
+                texts.push(text);
+            }
+        }
+        list.borrow_mut().on_focus_gained();
+        list.borrow_mut().render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        // the bar first: left to right, the selector color to its end
+        let bar = &cmds[0];
+        assert!(bar.texture.is_none());
+        assert_eq!(bar.verts[0].col, 0x2B5DAAFF);
+        assert_eq!(bar.verts[1].col, 0x2B5DAAFF);
+        assert_eq!(bar.verts[2].col, 0x1E3E6EFF);
+        assert_eq!(bar.verts[0].pos, Vec2::new(100.0, 50.0));
+        // the three visible rows' probes, then their texts: no separators
+        assert_eq!(renders.get(), 3);
+        let textured = cmds.iter().filter(|c| c.texture.is_some()).count();
+        assert_eq!(textured, 3);
+        assert!(cmds[1..].iter().all(|c| c.texture.is_some()));
+        assert_eq!(texts[0].borrow().get_color(), 0xFFFFFFFF);
+        assert_eq!(texts[1].borrow().get_color(), 0x969696FF);
+
+        // the cursor moves: the colors follow
+        list.borrow_mut().move_cursor(1);
+        list.borrow_mut().render(&Transform::IDENTITY);
+        rec.frame();
+        assert_eq!(texts[0].borrow().get_color(), 0x969696FF);
+        assert_eq!(texts[1].borrow().get_color(), 0xFFFFFFFF);
+        set_menu_theme(None);
+    }
+
     /// The separators drawn from the rows found by the render pass are
     /// ES's: the same commands as ES's separate pass over every row, at
     /// every camera position of a long list with group headers and rows

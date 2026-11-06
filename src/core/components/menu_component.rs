@@ -1509,4 +1509,62 @@ mod tests {
         assert_eq!(m.menu_shader().unwrap().mem_usage(), 0);
         theme_data::menu::set_default_theme(None);
     }
+
+    /// A `batocera` theme's `menu` view styles the frame, the title, the
+    /// rows and the arrow; the `menuShader` shows under its translucent
+    /// frame. A RetroPie theme keeps ES's look.
+    #[test]
+    fn batocera_menu_view_styles_the_menu() {
+        let _lock = crate::core::test_lock::lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        test_util::screen();
+        theme_data::menu::set_default_theme(None);
+        crate::core::components::menu_theme::set_menu_theme(None);
+        let es = MenuComponent::new("settings");
+        {
+            let bg = es.background().borrow();
+            assert_eq!(bg.get_image_path(), ":/frame.png");
+            assert_eq!(bg.get_center_color(), 0xFFFFFFFF);
+            assert_eq!(bg.get_corner_size(), Vec2::new(16.0, 16.0));
+        }
+        assert_eq!(es.title().borrow().get_color(), 0x555555FF);
+        assert_eq!(make_arrow().borrow().get_color_shift(), 0xFFFFFFFF);
+
+        let theme = test_util::theme_batocera(
+            r#"<view name="menu">
+                 <menuBackground name="menubg"><color>242424D0</color><cornerSize>32 32</cornerSize>
+                   <menuShader><path>:/shaders/blur.glsl</path><blur>4</blur></menuShader>
+                 </menuBackground>
+                 <menuText name="menutitle"><color>FAFAFA</color><selectorColor>101010</selectorColor></menuText>
+                 <menuText name="menutext"><color>969696</color></menuText>
+               </view>"#,
+        );
+        theme_data::menu::set_default_theme(Some(theme));
+        let mut m = MenuComponent::new("settings");
+        {
+            let bg = m.background().borrow();
+            assert_eq!(bg.get_edge_color(), 0x242424D0);
+            assert_eq!(bg.get_center_color(), 0x242424D0);
+            assert_eq!(bg.get_corner_size(), Vec2::new(32.0, 32.0));
+        }
+        assert_eq!(m.title().borrow().get_color(), 0xFAFAFAFF);
+        let arrow = make_arrow();
+        assert_eq!(arrow.borrow().get_color_shift(), 0x969696FF);
+        m.add_with_label("volume", arrow, false, true);
+        {
+            let list = m.list().borrow();
+            let label = list.base().get_child(0).clone();
+            let label = label.borrow();
+            let label = label.as_any().downcast_ref::<TextComponent>().unwrap();
+            assert_eq!(label.get_color(), 0x969696FF);
+        }
+
+        // the translucent frame shows the blurred area at the first draw
+        m.set_position(280.0, 100.0, 0.0);
+        crate::core::renderer::draw_rect(0.0, 0.0, 1280.0, 720.0, 0x336699FF, 0x336699FF);
+        m.render(&Transform::IDENTITY);
+        rec.frame();
+        assert!(m.menu_shader().unwrap().mem_usage() > 0);
+        theme_data::menu::set_default_theme(None);
+    }
 }

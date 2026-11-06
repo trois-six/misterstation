@@ -787,4 +787,47 @@ mod tests {
         let gui = GuiMsgBox::new(&tall);
         assert_eq!(gui.get_size(), Vec2::new(1280.0, 720.0));
     }
+
+    /// A `batocera` menu theme: the themed frame and text, and the
+    /// `menuShader` under the box's translucent frame, computed at its
+    /// first draw only. ES's box has none.
+    #[test]
+    fn batocera_menu_theme_blurs_under_the_box() {
+        use crate::core::guis::gui_text_edit_popup::EsTextEditPopup;
+        let _lock = crate::core::test_lock::lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        test_util::screen();
+        theme_data::menu::set_default_theme(None);
+        menu_theme::set_menu_theme(None);
+        assert!(GuiMsgBox::new("SAVED.").menu_shader().is_none());
+
+        let theme = test_util::theme_batocera(
+            r#"<view name="menu">
+                 <menuBackground name="menubg"><color>242424D0</color>
+                   <menuShader><path>:/shaders/blur.glsl</path><blur>4</blur></menuShader>
+                 </menuBackground>
+                 <menuText name="menutext"><color>969696</color></menuText>
+               </view>"#,
+        );
+        theme_data::menu::set_default_theme(Some(theme));
+        let mut gui = GuiMsgBox::new("SAVED.");
+        assert_eq!(gui.msg().borrow().get_color(), 0x969696FF);
+        assert_eq!(gui.background.borrow().get_center_color(), 0x242424D0);
+        let draw = |gui: &mut dyn GuiComponent| {
+            renderer::draw_rect(0.0, 0.0, 1280.0, 720.0, 0x336699FF, 0x336699FF);
+            gui.render(&Transform::IDENTITY);
+            rec.frame()
+        };
+        let first = draw(&mut gui);
+        let layer = first[1].texture.clone().expect("the blurred area");
+        let again = draw(&mut gui);
+        assert!(Rc::ptr_eq(&layer, again[1].texture.as_ref().unwrap()));
+        assert!(gui.menu_shader().unwrap().mem_usage() > 0);
+
+        // ES's text-edit popup, themed the same way
+        let mut popup = EsTextEditPopup::new("name", "", Rc::new(|_: &str| {}), false);
+        draw(&mut popup);
+        assert!(popup.menu_shader().unwrap().mem_usage() > 0);
+        theme_data::menu::set_default_theme(None);
+    }
 }
