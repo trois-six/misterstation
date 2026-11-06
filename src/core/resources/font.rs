@@ -103,6 +103,34 @@ thread_local! {
     static LIBRARY: Cell<ft::FT_Library> = const { Cell::new(std::ptr::null_mut()) };
     /// `Font::sFontMap`.
     static FONT_MAP: RefCell<HashMap<(String, i32), Weak<Font>>> = RefCell::new(HashMap::new());
+    /// The canonical path of each font path [`Font::get`] was given (see
+    /// [`canonical_font_path`]).
+    static CANONICAL_PATHS: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
+}
+
+/// Font paths whose canonical path is remembered; past this, the cache
+/// starts over. A theme names a handful of font files (carbon: 5), each
+/// asked for by every text of every view and menu.
+const CANONICAL_PATHS_MAX: usize = 64;
+
+/// `getCanonicalPath(path)` for [`Font::get`], remembered per path: ES
+/// canonicalizes the path on every call, one `lstat` per path component
+/// (a theme's text elements ask for their font hundreds of times while a
+/// theme loads, and every menu row asks again). The paths of a running
+/// frontend's fonts don't change; the cache holds at most
+/// [`CANONICAL_PATHS_MAX`] paths (a few KB).
+fn canonical_font_path(path: &str) -> String {
+    if let Some(canonical) = CANONICAL_PATHS.with_borrow(|c| c.get(path).cloned()) {
+        return canonical;
+    }
+    let canonical = file_system_util::get_canonical_path(path);
+    CANONICAL_PATHS.with_borrow_mut(|c| {
+        if c.len() >= CANONICAL_PATHS_MAX {
+            c.clear();
+        }
+        c.insert(path.to_owned(), canonical.clone());
+    });
+    canonical
 }
 
 /// `Font::FontTexture`.
@@ -1003,7 +1031,8 @@ impl Font {
 
     /// `Font::get`: fonts are shared per (canonical path, size).
     pub fn get(size: i32, path: &str) -> Rc<Font> {
-        let canonical_path = file_system_util::get_canonical_path(path);
+        // (remembered per path: see `canonical_font_path`)
+        let canonical_path = canonical_font_path(path);
 
         let def = (
             if canonical_path.is_empty() {
@@ -1820,6 +1849,40 @@ mod tests {
             assert_eq!(f.get_height(1.0), 0.0);
             assert_eq!(f.size_text("abc", 1.0).x, 0.0);
         }
+    }
+
+    #[test]
+    fn canonical_font_paths_are_remembered_and_bounded() {
+        // (the `exists` answers `getCanonicalPath` caches are shared)
+        let _lock = crate::core::test_lock::lock();
+        let dir = std::env::temp_dir().join(format!("ms-font-canon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("real")).unwrap();
+        std::fs::write(dir.join("real/a.ttf"), b"").unwrap();
+        std::os::unix::fs::symlink(dir.join("real"), dir.join("link")).unwrap();
+        let link = format!("{}/link/a.ttf", dir.display());
+        let real = format!("{}/real/a.ttf", dir.display());
+
+        CANONICAL_PATHS.with_borrow_mut(HashMap::clear);
+        // ES's canonical path: the symlink resolved
+        assert_eq!(canonical_font_path(&link), real);
+        assert_eq!(
+            canonical_font_path(&link),
+            file_system_util::get_canonical_path(&link)
+        );
+        // remembered: the file system is not asked again
+        std::fs::remove_file(dir.join("link")).unwrap();
+        assert_eq!(canonical_font_path(&link), real);
+        assert_eq!(canonical_font_path(":/fonts/x.ttf"), ":/fonts/x.ttf");
+
+        // bounded: the cache starts over when full
+        for i in 0..3 * CANONICAL_PATHS_MAX {
+            let p = format!("{}/real/{i}.ttf", dir.display());
+            assert_eq!(canonical_font_path(&p), p);
+            assert!(CANONICAL_PATHS.with_borrow(HashMap::len) <= CANONICAL_PATHS_MAX);
+        }
+        CANONICAL_PATHS.with_borrow_mut(HashMap::clear);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
