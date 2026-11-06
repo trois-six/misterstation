@@ -4,7 +4,7 @@ title: Batocera window overlays, frame-rate box, frame limit and message box ico
 description: How MiSTerStation adds Batocera's on-screen clock, controller activity bar, network and battery indicator, volume box, frame-rate details, FPS limit and message box icons, event-driven and free when unused, with their costs on the DE10-Nano and the differences from Batocera.
 tags: [batocera, window, overlays, clock, battery, network, volume, framerate, msgbox]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:32:09Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -83,7 +83,8 @@ screens.
 * The text is `clock_component::clock_text`: empty before 2001 (a board
   with no real-time clock and no network), as Batocera's `tm_year > 100`.
 * Hidden under a menu when menus are full screen (`FullScreenMenu`, or a
-  small screen).
+  small screen with a `batocera` menu theme: RetroPie themes keep ES's
+  menu sizes, see `menu_theme::full_screen_menus`).
 * Lean: the text changes once a minute and the main loop is woken at the
   next minute (`power_saver::wake_in`); Batocera rebuilds it every second.
 

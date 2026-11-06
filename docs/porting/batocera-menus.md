@@ -4,7 +4,7 @@ title: Settings-menu framework and file browser (Batocera features A4, A9, P9, P
 description: How Batocera's settings-menu framework (group headers, description rows, submenu and text rows, setting-bound helpers, tabs, scrollbar, multi-line entries) and its gamepad file browser are re-implemented on top of ES's menus, what each costs on the DE10-Nano and how ES's menus keep their look.
 tags: [batocera, porting, menus, components, guis, file-browser]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T16:22:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:32:09Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -180,7 +180,8 @@ empty, so `es_settings.cfg` stays ES's until a file is picked.
 | Screenshots folder | `Paths::getScreenShotPath()` (empty off Batocera: an empty browser) | `screenshots` of the directory layout (A3), else the home folder | no dead end |
 | Folder of the root (`/media`) | `getParent` gives `""`, an empty listing | `/` | no dead end |
 | Text editors | `UseOSK` picks the on-screen keyboard | the text popup; the keyboard factory (P6) plugs in there | wave 0d |
-| Menu icons (`iconName`), title image, animations, mouse, TTS | | not ported here | theme wave (M1), later waves |
+| Menu icons (`iconName`), animations, mouse, TTS | | not ported here | theme wave (M1), later waves |
+| Layout with a `batocera` theme | screen-relative paddings, grid lines, full-screen menus, title image | the same (`MenuComponent::set_title_image`, `menu_position`); RetroPie themes keep ES's | see "Menu theming" in the [rendering notes](/porting/batocera-theme-rendering.md) |
 
 ## Batocera bugs fixed
 

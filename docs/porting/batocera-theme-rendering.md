@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera theme dialect: rendering in the core components"
-description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once), with their costs."
+description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:16:24Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:32:09Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -27,6 +27,9 @@ sources:
   - { id: batocera-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/MenuComponent.cpp, title: Batocera MenuComponent.cpp }
   - { id: batocera-gles20, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/renderers/Renderer_GLES20.cpp, title: "Batocera Renderer_GLES20.cpp (postProcessShader)" }
   - { id: batocera-video-base, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/VideoComponent.cpp, title: Batocera VideoComponent.cpp }
+  - { id: batocera-renderer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/renderers/Renderer.cpp, title: "Batocera Renderer.cpp (ScreenSettings::fullScreenMenus)" }
+  - { id: batocera-guis, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis, title: "Batocera es-app/src/guis (GuiGameScraper, GuiSaveState, GuiGameOptions...)" }
+  - { id: batocera-popups, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis, title: "Batocera es-core/src/guis (GuiInfoPopup, GuiMsgBox...)" }
 ---
 
 # Batocera theme dialect: rendering in the core components
@@ -79,7 +82,8 @@ re-implemented from Batocera's behavior; no Batocera code is copied.
 | `menu_component.rs` | `MenuFrameShader` (the `menuShader` layer under a menu or popup frame); the themed frame, title, rows and arrow |
 | `menu_theme.rs` | the bridge from `theme_data::menu` (`MenuTheme::from_data`, `themed`, `apply_frame`, the themed fonts) |
 | `component_list.rs` (`render_themed`), `component_grid.rs`, `button_component.rs`, `switch_component.rs`, `slider_component.rs`, `option_list_component.rs`, `text_edit_component.rs`, `busy_component.rs`, `async_notification_component.rs`; `GuiComponent::set_menu_color` and its overrides (texts, images, controls, description entries, date editors) | the controls' menu look |
-| `src/core/guis/` (`gui_msg_box.rs`, `gui_text_edit_popup.rs`, `gui_text_edit_popup_keyboard.rs`, `gui_detect_device.rs`, `gui_input_config.rs`), `src/app/guis/` (`gui_menu.rs`, `gui_meta_data_ed.rs`, `gui_game_scraper.rs`, `gui_scraper_multi.rs`, `gui_save_state.rs`, `gui_info_popup.rs`) | themed frames, titles and texts; the `menuShader` layer under the core popups and the metadata editor |
+| `src/core/guis/` (`gui_msg_box.rs`, `gui_text_edit_popup.rs`, `gui_text_edit_popup_keyboard.rs`, `gui_detect_device.rs`, `gui_input_config.rs`), `src/app/guis/` (`gui_menu.rs`, `gui_meta_data_ed.rs`, `gui_game_scraper.rs`, `gui_scraper_multi.rs`, `gui_save_state.rs`, `gui_info_popup.rs`), `volume_info_component.rs`, `async_notification_component.rs` | themed frames, titles and texts; the `menuShader` layer under the popups, the scrapers, the save-state picker and the metadata editor |
+| `src/app/guis/` option menus (`gui_settings.rs`, `gui_menu.rs`, the collection, random collection, screensaver, game list options and filter menus, `gui_scraper_start.rs`, `gui_file_browser.rs`, `gui_game_options.rs`, the RetroAchievements menus, `gui_fast_select.rs`), `src/app/components/scraper_search_component.rs`, `option_list_component.rs` | Batocera's layout (`menu_position`, full-screen menus, title images) and the menu theme's fonts and colors |
 | `src/core/renderer/mod.rs`, `software.rs` | `push_screen_effect`, `capture_frame`, `record_offscreen` / `record_offscreen_into`, `rasterize_recorded`, `software::rasterize` / `rasterize_area`, the effect-aware present |
 | `src/core/backend/fbdev.rs` | `Blitter::set_screen_effects`: effects folded into the framebuffer copy |
 | `src/core/resources/texture_resource.rs` | `TextureResource::baked`: cached baked variants counted in `MaxVRAM`; share ids (`shared`); animation frames (`set_frame_pixels`) and their memory |
@@ -419,15 +423,47 @@ What a `batocera` theme styles (Batocera's behavior, read from its
 | Arrows, icons | the arrow tinted with the text color; `menuIcons` | `make_arrow`, the editor's rows; `GuiMenu` (already) |
 | Scrollbar, groups | `scrollbarColor`... ; group headers shown when `menugroup` / `menutextsmall` exist | `ScrollbarComponent`, `ComponentList::add_group` (already read from `menu_theme`, now fed) |
 
-Kept from ES with a `batocera` theme (see "Deviations"): the menus'
-layout (ES's grid, widths, paddings and button sizes; Batocera's
-screen-relative paddings, title image and full-screen menus are not
-taken), and the behaviors that are not theming (the text cursor's blink,
-the popup's RESET button).
+With a `batocera` theme the menus also take Batocera's layout
+(`MenuComponent`, `makeButtonGrid`, `ButtonComponent`, `GuiMsgBox`, the
+GUIs' `centerWindow`[^batocera-menu][^batocera-guis][^batocera-popups]);
+RetroPie themes keep ES's exactly:
+
+| Part | `batocera` menu theme (Batocera) | RetroPie theme (ES) |
+|---|---|---|
+| Button grid | paddings of 2.96 % of the screen height and 0.52 % of its width (32 and 10 px at 1080p) | 32 px, 10 px |
+| Buttons | text padding `max(12 px, 1.4 % of the screen width)` | 12 px |
+| Message box | text padding of 1 % of the screen width | 20 px |
+| Grid lines | under the title (unless tabs follow) and above the buttons, in the grid's separator color | none |
+| Full-screen menus | `FullScreenMenu` when set, else a small output (`isSmallScreen`: 480 px or less in either direction, or `ForceSmallScreen`)[^batocera-renderer]: the menus and option popups, the metadata editor, the game and multi scrapers, the file browser, the device and input configuration windows fill the screen, centered (`menu_component::menu_position`); the clock and battery overlays hide under them | `FullScreenMenu` when set; unset: never |
+| Title image | `MenuComponent::set_title_image` (Batocera's header grid): beside the title (a column as wide as the title is high, the title and subtitle aligned left with 1.2 % of the screen width of padding, the image fitted in the title's height less 15 % on each side) or in its place (85 % of the menu's width); the game menu shows the game's marquee in place of its name | the game menu shows its name |
+| Game scraper | 90 % x 85 % of the screen | 95 % x 74.7 % |
+| Texts of the application GUIs | the menu theme's fonts and colors: the collection, random collection and screensaver (general, slideshow, video) options, the game list options and filter, the scraper search (the metadata labels and values in the small text, Batocera's `resizeMetadata`), the game and multi scrapers, the input configuration's mappings, the info popups and notification cards (their frames in the theme's colors, scaled by their opacity), the fast select (what the theme's `fastSelect` view does not style) | ES's hard-coded fonts and colors (the same values as the menu theme's defaults where Batocera's defaults are ES's) |
+
+The RetroAchievements menus (Batocera's) put their user and game pictures
+in that header with every theme. Kept from ES with a `batocera` theme:
+the behaviors that are not theming (the text cursor's blink, the popup's
+RESET button, the menus' slide-in animations) and the theme installer's
+window (ES's menu: Batocera's is wider, see "Deferred").
 
 Free when unused: with a RetroPie theme the bridge holds ES's defaults
 (no font, no file), each component tests `themed` or reads a value; the
-lists keep ES's render path. With a `batocera` theme and no
+lists keep ES's render path. The layout costs one `themed` test per menu
+built and one setting lookup (`FullScreenMenu`) per menu laid out; the
+game menu's marquee is looked for (one `stat`) only with a `batocera`
+theme.
+
+Checked with carbon in the `menus-batocera` scenario (1280x720, carbon's
+`blurfx` subset; `--set FullScreenMenu=str:true` for the full-screen
+menus): the screenshots show the screen-relative button paddings, the
+line above the buttons (the one under the title is under the selected
+first row), and with full-screen menus the main menu, UI SETTINGS, the
+option popup and the metadata editor filling the screen. Per phase, the
+UI thread's CPU per frame moves from 2.2 / 1.5 / 1.5 / 1.2 / 1.6 ms
+(main menu, UI SETTINGS, option popup, message box, editor and
+keyboard) to 3.2 / 1.8 / 1.8 / 1.3 / 1.8 ms with full-screen menus, and
+the peak heap from 57.3 to 62.7 MB: the `menuShader` layers then cover
+the whole screen (3.6 MB each at 720p), which carbon never sets on the
+DE10-Nano and the Raspberry Pi. With a `batocera` theme and no
 `menuShader` (the DE10-Nano and the Raspberry Pi with carbon), the cost
 is the theme's fonts (loaded when the first menu opens, shared with the
 font cache) and, per drawn frame, one `set_menu_color` per element of
@@ -457,8 +493,20 @@ of `GuiMsgBox`, the text-edit popups and keyboard, `GuiDetectDevice`,
   file name); `None` otherwise (every RetroPie theme: one `None` test per
   draw). `MenuComponent`, `GuiMsgBox`, ES's text-edit popup, the
   on-screen keyboard, `GuiDetectDevice`, `GuiInputConfig`,
-  `GuiMetaDataEd` and `BusyComponent` hold one; their `render` draws the
-  layer first, then their frame and content as ES.
+  `GuiMetaDataEd`, `BusyComponent`, `GuiGameScraper`,
+  `GuiScraperMulti`, `GuiSaveState`, the volume box, the notification
+  cards and the info popups (ES's and Batocera's toasts) hold one; their
+  `render` draws the layer first, then their frame and content as ES.
+  The theme installer is a menu (it has the menu's).
+* Popups that zoom in and out (the toasts, scaled with their opacity;
+  the volume box, scaled while it fades out) compute the layer for the
+  popup at full scale at its place (`MenuFrameShader::render_scaled`)
+  and draw it stretched with the zoomed frame, modulated by the popup's
+  opacity: the zoom computes nothing. A toast sliding up when the one
+  above it fades out, or a card moving, computes it again at each new
+  place; the volume box frees it when it hides (it shows again over
+  another screen). Batocera processes these popups' area on every frame
+  (their shader is not cacheable).
 * The layer is computed at the first draw: `renderer::rasterize_recorded`
   rasterizes the commands recorded so far in this frame (the same pixels
   the frame will show there, on every backend: the display list is
@@ -537,6 +585,23 @@ opening frame. With 640x360 and carbon's frames the same layer costs
 about 22 M instructions (36 ms on the DE10-Nano) per frame opened;
 carbon never sets it there (`blurfx` is `x86_64` / `windows` only).
 
+The other frames' layers, estimated from that measurement (the area
+processed is the frame's inside plus the 50-pixel margin, clipped to the
+screen; about 175 instructions per pixel at 360p, 80 at 720p, the
+reduced-resolution blur being 2x at 360 lines and 4x at 720), once per
+place:
+
+| Frame (640x360, the DE10-Nano's surface) | Area | Instructions | DE10-Nano |
+|---|---|---|---|
+| Volume box | about 140 x 195 | about 5 M | about 8 ms per showing |
+| Toast (one line) | about 320 x 120 | about 7 M | about 11 ms per toast and place |
+| Notification card | about 360 x 170 | about 11 M | about 18 ms per card and place |
+| Save-state picker (the screen's width, 40 % of its height) | about 640 x 245 | about 20 M | about 33 ms |
+| Game scraper (90 % x 85 %, full screen when small) | about 640 x 360 | about 35 to 40 M | about 60 ms |
+
+Carbon sets no `menuShader` on the DE10-Nano and the Raspberry Pi
+(`blurfx` is `x86_64` / `windows` only): there these cost nothing.
+
 On the GL / GLES backends the same CPU path is used: the display list is
 rasterized from the textures' pixels, which every backend keeps, and the
 result is an ordinary texture. Reading the frame back
@@ -590,7 +655,8 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | Video and image `pixelate` | 0 | images: baked once | videos: one pass per picture with the other picture effects, whole rows copied (`memcpy`) and the first row of each cell read texel by texel (320x240: well under 0.5 ms on the decoder thread) |
 | Grid tile video (`showVideoAtDelay`) | 0: no player until a tile with a video is selected | the selected tile's video path looked up (metadata, local art cached), the path compared; a player created the first time each tile is selected (a `VideoComponent`, about 1 KB; stopped players hold no decoder), the video started after the delay | the selected tile's video only, as a view's video (FFmpeg: decoded at the selected tile's size, `OptimizeVideo`); the tile's layout recomputed while it fades in (200 ms) |
 | Vertical marquee fades | 0 | 0 | per drawn frame (one pixel step every `autoScrollSpeed` ms): the text recorded once more offscreen and its visible glyphs copied (a 2,000-glyph description: about 0.1 ms on the A9); no allocation once warm |
-| `menuShader` | 0 | per menu or popup frame drawn first or moved: about 22 M instructions at 360p (36 ms), 41 M at 720p (55 to 70 M for the whole opening frame's addition, measured); 341 KB / 1.4 MB per open frame | 0 (the cached texture drawn where the frame is dirty) |
+| `menuShader` | 0 | per menu or popup frame drawn first or moved: about 22 M instructions at 360p (36 ms), 41 M at 720p (55 to 70 M for the whole opening frame's addition, measured); 341 KB / 1.4 MB per open frame; the small popups less (below) | 0 (the cached texture drawn where the frame is dirty; stretched while a popup zooms) |
+| Menu layout | 0 | per menu built: one `themed` test, one `FullScreenMenu` lookup per layout; a title image: one image component, laid out with the header; the game menu's marquee: one `stat` and its texture | 0 |
 | Menu theming | the `menu` view parsed with the theme | the bridge rebuilt once per theme change, its fonts loaded when the first menu opens | per drawn menu frame: one `set_menu_color` per element of the visible rows (a comparison unless the color changes), the visible rows walked twice; 0 with a RetroPie theme |
 
 ## Deviations
@@ -629,15 +695,19 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   Carbon's disc of 64 taps is approximated by the reduced-resolution
   triple box blur of the same standard deviation, with its 65 / 49 gain.
   It is drawn for any `ScreenRotate` (Batocera computes it only unrotated,
-  and runs the shader directly every frame otherwise). The busy frame
-  keeps its layer too (Batocera recomputes it on every frame for the
-  busy, volume, notification and info popups).
-* Menu theming: the menus keep ES's layout with a `batocera` theme (ES's
-  grid rows, widths, button paddings and minimum width, `fit_to`
-  paddings of the frames; Batocera's screen-relative paddings, header
-  grid, title image and full-screen menus are not taken): only what the
-  `menu` view sets (images, colors, fonts, corner sizes) changes, the
-  fonts' sizes moving the layout as in Batocera. Colors are not scaled
+  and runs the shader directly every frame otherwise). The busy, volume,
+  notification and info popups keep their layer while they stay at the
+  same place (Batocera processes their area on every frame): what
+  changes under them (a game list scrolling under a toast) is not
+  followed; while they zoom, the layer computed at full scale is drawn
+  stretched.
+* Menu theming: Batocera's layout is taken with a `batocera` theme (see
+  "Menu theming"); the grid keeps ES's rows (a menu without tabs has no
+  hairline tab row) and the subtitle is measured at the menu's width
+  (Batocera measures it at 88 % of the screen's). `FullScreenMenu` unset
+  on a small output fills the menus only with a `batocera` theme (Batocera
+  fills them with any theme: RetroPie themes keep ES's sizes). The menu
+  fonts are not scaled by `MenuFontScale` (see "Deferred"). Colors are not scaled
   by the opacity of a fading button (ES's buttons ignore it). Batocera
   recolors the elements of the visible rows on every frame (a slider
   rebuilds its value text each time); here only on a color change. The
@@ -714,23 +784,21 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   (`logoBackgroundImage`); `gridtile.image` shaders of the `:selected`
   variant (the default element's `<shader>` applies).
 * `.m3u` items that are themselves animations show their first frame.
-* `menuShader` under the frames of `GuiGameScraper`, `GuiScraperMulti`,
-  `GuiSaveState`, the volume, notification and info popups and the
-  application's other popups (`GuiThemeInstaller`...): their frames take
-  the menu theme's look but draw no layer yet (each needs a
-  `MenuFrameShader` drawn before its frame, as `GuiMsgBox` does).
-  Batocera recomputes the layer of the volume, notification, info and
-  busy popups on every frame; here it would be once per position.
-* Hard-coded ES colors and fonts left in application GUIs outside
-  `GuiMenu`, `GuiSettings` and the metadata editor
-  (`gui_collection_systems_options`, `gui_random_collection_options`,
-  the screensaver option screens, `scraper_search_component`,
-  `gui_scraper_multi`, `gui_game_scraper`'s texts, `gui_fast_select`):
-  inside a themed `ComponentList` their rows take the text and selected
-  colors anyway; their fonts and the texts outside lists stay ES's.
-* Batocera's menu layout (screen-relative paddings, title image,
-  full-screen menus) and the non-theming parts of its controls (the text
-  cursor's blink, the text-edit popup's RESET button): see "Deviations".
+* `MenuFontScale` (Batocera's `menuFontScale`: the menu theme's fonts
+  1.31 times larger on screens of 320 to 719 lines, 1.5 times below,
+  feature M2): it follows the render size, which on MiSTer is the 640x360
+  surface the FPGA scaler magnifies; deciding it on the output like
+  `isSmallScreen` needs the output size in the theme environment.
+* The theme installer's window (Batocera: `min(1.125 x the screen
+  height, 90 % of its width)` by 87.5 % of its height, a header of two
+  texts): MiSTerStation builds it on ES's menu, whose size follows its
+  rows.
+* Batocera's small-screen adjustments outside the menus' layout (the
+  message box's icon and alignment, the slider's knob, the carousel's
+  font).
+* The non-theming parts of Batocera's controls (the text cursor's blink,
+  the text-edit popup's RESET button) and the menus' slide-in
+  animations: see "Deviations".
 
 ## Integration (other modules)
 
@@ -794,7 +862,19 @@ themed selector bar, row colors and separators (`component_list`), the
 themed buttons (`button_component`), the themed menu frame, title, rows
 and arrow with the layer under the translucent frame (`menu_component`),
 the message box and text-edit popup with their layers (`gui_msg_box`),
-the keyboard's themed keys (`gui_text_edit_popup_keyboard`).
+the keyboard's themed keys (`gui_text_edit_popup_keyboard`). Batocera's
+layout: the paddings, grid lines, full-screen menus and their place
+(`menu_component::batocera_menu_layout`), the title image beside and in
+place of the title, the stretched layer of a zooming popup
+(`menu_component`), the message box padding (`gui_msg_box`), the
+full-screen device window (`gui_detect_device`), the keyboard's
+full-screen rule on the output (`gui_text_edit_popup_keyboard`). The
+popups' layers and colors: the volume box (`volume_info_component`), the
+cards (`async_notification_component`), the toasts and ES's popup
+(`gui_info_popup`), the game and multi scrapers (`gui_game_scraper`,
+`gui_scraper_multi`), the save-state picker (`gui_save_state`); the
+application GUIs' fonts and colors (`gui_general_screensaver_options`,
+`scraper_search_component`).
 
 Checked with Batocera's carbon[^carbon] (the harness's
 `large-startup-batocera` checkout): it uses `extraTextColor` (game names),
@@ -837,3 +917,6 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera-theme-data]: Batocera ThemeData.cpp (ThemeMenu)
 [^batocera-component-list]: Batocera ComponentList.cpp
 [^batocera-button]: Batocera ButtonComponent.cpp
+[^batocera-renderer]: Batocera Renderer.cpp (ScreenSettings::fullScreenMenus)
+[^batocera-guis]: Batocera es-app/src/guis (GuiGameScraper, GuiSaveState, GuiGameOptions...)
+[^batocera-popups]: Batocera es-core/src/guis (GuiInfoPopup, GuiMsgBox...)
