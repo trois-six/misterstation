@@ -226,3 +226,38 @@ fn picker_renders_in_the_lower_part_of_the_screen() {
     save_states::reset();
     unload_systems();
 }
+
+/// A `batocera` menu theme: the `menuShader` shows under the picker's
+/// frame, computed once. RetroPie themes: none.
+#[test]
+fn picker_blurs_under_its_frame_with_a_batocera_theme() {
+    use crate::core::components::test_util as core_util;
+    let env = setup();
+    save_states::reset();
+    env.write("snes/Mario.nes", "");
+    let systems = load_systems(&env, &[("snes", "")]);
+    let mario = systems[0].get_root_folder().get_children()[0].clone();
+    let rec = core_util::Recorder::install(1280, 720);
+    core_util::use_blur_menu_theme(true);
+    let mut gui = GuiSaveState::new(&mario);
+    gui.update(16);
+    let first = core_util::draw_over_flat(&rec, &mut gui);
+    let layers = core_util::menu_shader_layers(&first);
+    assert_eq!(layers.len(), 1);
+    let texture = layers[0].texture.clone().unwrap();
+    let again = core_util::draw_over_flat(&rec, &mut gui);
+    assert!(Rc::ptr_eq(
+        &texture,
+        core_util::menu_shader_layers(&again)[0]
+            .texture
+            .as_ref()
+            .unwrap()
+    ));
+    core_util::use_blur_menu_theme(false);
+    let mut gui = GuiSaveState::new(&mario);
+    gui.update(16);
+    let frame = core_util::draw_over_flat(&rec, &mut gui);
+    assert!(core_util::menu_shader_layers(&frame).is_empty());
+    save_states::reset();
+    unload_systems();
+}

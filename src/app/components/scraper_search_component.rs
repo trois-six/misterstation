@@ -59,6 +59,7 @@ use crate::core::components::component_list::{ComponentList, ComponentListRow};
 use crate::core::components::date_time_edit_component::{DateTimeEditComponent, DisplayMode};
 use crate::core::components::i_list::{CursorState, IListComponent};
 use crate::core::components::image_component::ImageComponent;
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::scrollable_container::ScrollableContainer;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
@@ -73,8 +74,7 @@ use crate::core::locale::tr;
 use crate::core::math::{Transform, Vec2i};
 use crate::core::renderer;
 use crate::core::resources::font::{
-    Alignment, DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, FONT_PATH_REGULAR, Font, font_size_medium,
-    font_size_small,
+    Alignment, DEFAULT_LINE_SPACING, FONT_PATH_LIGHT, FONT_PATH_REGULAR, Font,
 };
 use crate::core::settings;
 use crate::core::utils::string_util;
@@ -115,14 +115,16 @@ impl MetaDataPair {
     }
 }
 
-/// `Font::get(FONT_SIZE_SMALL)`.
+/// `Font::get(FONT_SIZE_SMALL)` (Batocera: the menu theme's
+/// `TextSmall.font`, the same font by default).
 fn font_small() -> Rc<Font> {
-    Font::get(font_size_small() as i32, Font::get_default_path())
+    menu_theme().text_small_font()
 }
 
-/// `Font::get(FONT_SIZE_MEDIUM)`.
+/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
+/// the same font by default).
 fn font_medium() -> Rc<Font> {
-    Font::get(font_size_medium() as i32, Font::get_default_path())
+    menu_theme().text_font()
 }
 
 /// `text->getFont()->getHeight()`.
@@ -250,7 +252,8 @@ impl ScraperSearchComponent {
         let result_name = gui_component::make(TextComponent::with_text(
             tr("Result name"),
             font_medium(),
-            0x777777FF,
+            // Batocera: the menu theme's text color (ES's by default)
+            menu_theme().text_color,
             Alignment::Left,
         ));
 
@@ -271,7 +274,7 @@ impl ScraperSearchComponent {
         let result_desc = gui_component::make(TextComponent::with_text(
             tr("Result desc"),
             font_small(),
-            0x777777FF,
+            menu_theme().text_color,
             Alignment::Left,
         ));
         {
@@ -282,8 +285,14 @@ impl ScraperSearchComponent {
 
         // metadata
         let font = font_small(); // this gets replaced in onSizeChanged() so its just a placeholder
-        let md_color = 0x777777FF;
-        let md_lbl_color = 0x666666FF;
+        // Batocera: the menu theme's text and small text colors
+        let theme = menu_theme();
+        let md_color = theme.text_color;
+        let md_lbl_color = if theme.themed {
+            theme.text_small_color
+        } else {
+            0x666666FF
+        };
         let md_rating = gui_component::make(RatingComponent::new());
         let md_release_date = gui_component::make(DateTimeEditComponent::new(DisplayMode::Date));
         md_release_date.borrow_mut().set_color(md_color);
@@ -438,8 +447,18 @@ impl ScraperSearchComponent {
         let md_size = self.md_grid.borrow().get_size();
         if md_size.y > self.md_pairs.len() as f32 {
             let font_height = (md_size.y / self.md_pairs.len() as f32 * 0.8) as i32;
-            let font_lbl = Font::get(font_height, FONT_PATH_REGULAR);
-            let font_comp = Font::get(font_height, FONT_PATH_LIGHT);
+            // Batocera: the menu theme's small text for the labels, the
+            // values and the description
+            let themed_font = {
+                let theme = menu_theme();
+                theme.themed.then(|| theme.text_small_font())
+            };
+            let font_lbl = themed_font
+                .clone()
+                .unwrap_or_else(|| Font::get(font_height, FONT_PATH_REGULAR));
+            let font_comp = themed_font
+                .clone()
+                .unwrap_or_else(|| Font::get(font_height, FONT_PATH_LIGHT));
 
             // update label fonts
             let mut max_lbl_width = 0.0;
@@ -490,9 +509,9 @@ impl ScraperSearchComponent {
             self.md_grid.borrow_mut().on_size_changed();
 
             // make result font follow label font
-            self.result_desc
-                .borrow_mut()
-                .set_font(Some(Font::get(font_height, FONT_PATH_REGULAR)));
+            self.result_desc.borrow_mut().set_font(Some(
+                themed_font.unwrap_or_else(|| Font::get(font_height, FONT_PATH_REGULAR)),
+            ));
         }
     }
 
@@ -671,7 +690,7 @@ impl ScraperSearchComponent {
         self.scraper_results = results;
 
         let font = font_medium();
-        let color = 0x777777FF;
+        let color = menu_theme().text_color;
         if self.scraper_results.is_empty() && !really_finished {
             // still searching: nothing to list yet
         } else if self.scraper_results.is_empty() {
@@ -1808,5 +1827,40 @@ pub(crate) mod tests {
         comp.borrow_mut().render(&Transform::IDENTITY);
         let free = rec.frame();
         assert!(blocked.len() > free.len());
+    }
+
+    /// A `batocera` menu theme: the result's name and description in the
+    /// text color, the metadata labels and values in the menu theme's
+    /// small text (Batocera's `resizeMetadata`). RetroPie themes: ES's
+    /// fonts and colors.
+    #[test]
+    fn batocera_menu_theme_styles_the_texts() {
+        use crate::core::components::menu_theme::menu_theme;
+        use crate::core::components::test_util::use_blur_menu_theme;
+        let _fx = Fixture::new();
+        use_blur_menu_theme(true);
+        let c = ScraperSearchComponent::new(SearchType::NeverAutoAccept);
+        c.borrow_mut().set_size(1000.0, 500.0);
+        {
+            let c = c.borrow();
+            assert_eq!(c.result_name.borrow().get_color(), 0x969696FF);
+            let label = c.md_pairs[0].first.borrow();
+            assert_eq!(label.get_color(), 0x646464FF);
+            assert!(Rc::ptr_eq(
+                &label.get_font().unwrap(),
+                &menu_theme().text_small_font()
+            ));
+        }
+        use_blur_menu_theme(false);
+        let c = ScraperSearchComponent::new(SearchType::NeverAutoAccept);
+        c.borrow_mut().set_size(1000.0, 500.0);
+        let c = c.borrow();
+        assert_eq!(c.result_name.borrow().get_color(), 0x777777FF);
+        let label = c.md_pairs[0].first.borrow();
+        assert_eq!(label.get_color(), 0x666666FF);
+        assert_eq!(
+            label.get_font().unwrap().get_path(),
+            crate::core::resources::font::FONT_PATH_REGULAR
+        );
     }
 }

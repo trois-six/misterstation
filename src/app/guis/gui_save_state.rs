@@ -25,6 +25,7 @@ use std::rc::Rc;
 use crate::app::file_data::FileDataRef;
 use crate::app::save_states::{self, GameStates, state::SLOT_AUTO, state::SaveState};
 use crate::core::components::image_component::ImageComponent;
+use crate::core::components::menu_component::MenuFrameShader;
 use crate::core::components::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -200,6 +201,9 @@ pub struct GuiSaveState {
     tile_size: Vec2,
     /// The columns across the grid (fractional: Batocera's `autoLayout`).
     columns: f32,
+    /// Batocera's `mBackground.setPostProcessShader(Background.menuShader)`:
+    /// inactive without one (every RetroPie theme).
+    menu_shader: MenuFrameShader,
 }
 
 /// Opens the picker of `game`; A launches the game from the selected
@@ -246,6 +250,7 @@ impl GuiSaveState {
             grid_size: Vec2::ZERO,
             tile_size: Vec2::ZERO,
             columns: (SLOTS * screen_proportion / CELL_PROPORTION).max(1.0),
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
 
         // centerWindow (Batocera slides it up; ES's menus appear at once)
@@ -542,6 +547,7 @@ impl GuiComponent for GuiSaveState {
         }
         let trans = *parent_trans * self.get_transform();
 
+        self.menu_shader.render(&mut self.background, &trans);
         self.background.render(&trans);
         self.title.render(&trans);
 

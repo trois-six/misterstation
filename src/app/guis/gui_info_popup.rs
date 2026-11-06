@@ -9,15 +9,18 @@
 //! them, top first, updates them every frame and lays them out
 //! (`Window::layoutNotificationPopups`). A toast fades in and out in 250 ms
 //! with a cubic ease, its scale following its opacity, and slides up when
-//! the toast above it fades out. Its text uses the menu text color of
-//! Batocera's default menu theme (0x777777FF); RetroPie themes have no menu
-//! theme. Icons are private-use glyphs of the icon font in the message
+//! the toast above it fades out. Its text uses the menu theme's text color
+//! (0x777777FF by default, what RetroPie themes get), its frame the menu
+//! theme's frame and `menuShader`. With a `batocera` theme, ES's popup
+//! takes the menu theme's text and frame colors too. Icons are private-use glyphs of the icon font in the message
 //! (U+F011 power, U+F028 music...).
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::core::components::component_grid::ComponentGrid;
+use crate::core::components::menu_component::MenuFrameShader;
+use crate::core::components::menu_theme::{apply_color_opacity, menu_theme};
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::components::video_component::get_ticks;
@@ -43,13 +46,18 @@ pub struct GuiInfoPopup {
     notification: bool,
     /// `mFadeOut`: how far the toast has faded out (0 to 1).
     fade_out: f32,
+    /// The frame colors the alpha scales: the menu theme's
+    /// (`Background.color`, `centerColor`), white with ES's frame.
+    frame_colors: (u32, u32),
+    /// Batocera's `mFrame->setPostProcessShader(Background.menuShader)`:
+    /// computed for the popup at full scale, once per place (Batocera
+    /// processes it again on every frame); inactive without a
+    /// `menuShader` (every RetroPie theme).
+    menu_shader: MenuFrameShader,
 }
 
 /// The toast's fade in / fade out time (`FADE_DURATION`).
 const NOTIFICATION_FADE_DURATION: i32 = 250;
-
-/// `ThemeData::getMenuTheme()->Text.color` of Batocera's default menu theme.
-const NOTIFICATION_TEXT_COLOR: u32 = 0x777777FF;
 
 /// `Math::easeOutCubic`.
 fn ease_out_cubic(x: f32) -> f32 {
@@ -59,7 +67,14 @@ fn ease_out_cubic(x: f32) -> f32 {
 impl GuiInfoPopup {
     /// `GuiInfoPopup(window, message, duration, fadein = 500, fadeout = 500)`.
     pub fn new(message: &str, duration: i32, fadein: i32, fadeout: i32) -> Self {
-        Self::build(message, duration, fadein, fadeout, 0x444444FF, false)
+        // Batocera: the menu theme's text color with a `batocera` theme
+        let theme = menu_theme();
+        let color = if theme.themed {
+            theme.text_color
+        } else {
+            0x444444FF
+        };
+        Self::build(message, duration, fadein, fadeout, color, false)
     }
 
     /// Batocera's `GuiInfoPopup(window, message, duration)`: a stacked toast,
@@ -70,7 +85,8 @@ impl GuiInfoPopup {
             duration,
             NOTIFICATION_FADE_DURATION,
             NOTIFICATION_FADE_DURATION,
-            NOTIFICATION_TEXT_COLOR,
+            // `ThemeData::getMenuTheme()->Text.color`
+            menu_theme().text_color,
             true,
         )
     }
@@ -133,6 +149,8 @@ impl GuiInfoPopup {
             running: true,
             notification,
             fade_out: 0.0,
+            frame_colors: (0xFFFFFFFF, 0xFFFFFFFF),
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
         this.base.set_size_raw(size);
 
@@ -145,8 +163,10 @@ impl GuiInfoPopup {
             let mut frame = this.frame.borrow_mut();
             // Batocera: the menu theme's frame (ES's by default)
             frame.set_image_path(":/frame.png");
-            crate::core::components::menu_theme::menu_theme().apply_frame(&mut frame);
+            let theme = menu_theme();
+            theme.apply_frame(&mut frame);
             frame.fit_to(size, Vec3::ZERO, Vec2::new(-32.0, -32.0));
+            this.frame_colors = (theme.background_color, theme.frame.center_color);
         }
         this.base.add_child(this.frame.clone());
 
@@ -222,11 +242,7 @@ impl GuiInfoPopup {
 
         // ES's NinePatchComponent ignores the opacity: its colors carry it
         self.grid.borrow_mut().set_opacity(alpha as u8);
-        {
-            let mut frame = self.frame.borrow_mut();
-            frame.set_edge_color(0xFFFFFF00 | u32::from(alpha as u8));
-            frame.set_center_color(0xFFFFFF00 | u32::from(alpha as u8));
-        }
+        self.set_frame_alpha(alpha as u8);
         self.base.opacity = alpha as u8;
         self.set_scale(alpha as f32 / 255.0);
     }
@@ -240,6 +256,7 @@ impl GuiInfoPopup {
         // we use identity as we want to render on a specific window position, not on the view
         let trans = self.get_transform() * Transform::IDENTITY;
 
+        self.render_menu_shader(&trans);
         renderer::set_matrix(&trans);
         self.base.render_children(&trans);
     }
@@ -251,6 +268,7 @@ impl GuiInfoPopup {
         let trans = self.get_transform() * Transform::IDENTITY;
         if self.running && self.update_state() {
             // if we're still supposed to be rendering it
+            self.render_menu_shader(&trans);
             renderer::set_matrix(&trans);
             self.base.render_children(&trans);
         }
@@ -288,10 +306,29 @@ impl GuiInfoPopup {
         self.grid.borrow_mut().set_opacity(self.alpha as u8);
 
         // apply fade in effect to popup frame
-        let mut frame = self.frame.borrow_mut();
-        frame.set_edge_color(0xFFFFFF00 | u32::from(self.alpha as u8));
-        frame.set_center_color(0xFFFFFF00 | u32::from(self.alpha as u8));
+        self.set_frame_alpha(self.alpha as u8);
         true
+    }
+
+    /// The frame's colors at `alpha` (ES: white, `0xFFFFFF00 | alpha`;
+    /// Batocera: the menu theme's, scaled by the opacity).
+    fn set_frame_alpha(&mut self, alpha: u8) {
+        let mut frame = self.frame.borrow_mut();
+        frame.set_edge_color(apply_color_opacity(self.frame_colors.0, alpha));
+        frame.set_center_color(apply_color_opacity(self.frame_colors.1, alpha));
+    }
+
+    /// The `menuShader` layer under the frame: computed for the popup at
+    /// full scale at its place (`trans` without the zoom), drawn with it.
+    fn render_menu_shader(&mut self, trans: &Transform) {
+        if !self.menu_shader.is_active() {
+            return;
+        }
+        let mut rest = Transform::IDENTITY;
+        rest.translate(self.get_position());
+        let alpha = self.alpha.clamp(0, 255) as u8;
+        self.menu_shader
+            .render_scaled(&mut self.frame.borrow_mut(), &rest, trans, alpha);
     }
 }
 
@@ -500,5 +537,75 @@ mod tests {
         toast_at(&mut p, 20_000);
         GuiComponent::render(&mut p, &Transform::IDENTITY);
         assert!(rec.frame().is_empty());
+    }
+
+    /// A `batocera` menu theme: the toast's text and frame take the
+    /// theme's colors (the frame's scaled by the alpha) and the
+    /// `menuShader` shows under it, computed once at full scale and
+    /// stretched while it zooms. ES's popup takes the theme's colors too.
+    /// RetroPie themes: ES's colors, no layer.
+    #[test]
+    fn batocera_menu_theme_styles_the_toasts() {
+        let _lock = test_util::settings_lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        test_util::screen();
+        test_util::use_blur_menu_theme(true);
+        let mut p = GuiInfoPopup::new_notification("\u{F011}  REBOOT", 2000);
+        let text = |p: &GuiInfoPopup| {
+            let grid = p.grid.borrow();
+            let child = grid.base().get_child(0).clone();
+            let child = child.borrow();
+            child
+                .as_any()
+                .downcast_ref::<TextComponent>()
+                .unwrap()
+                .get_color()
+        };
+        assert_eq!(text(&p), 0x969696FF);
+        let draw = |p: &mut GuiInfoPopup, ticks: u32| {
+            set_test_ticks(Some(ticks));
+            GuiComponent::update(p, 16);
+            let frame = test_util::draw_over_flat(&rec, p);
+            set_test_ticks(None);
+            frame
+        };
+        draw(&mut p, 10_000);
+        // zooming in: the layer computed for the toast at full scale
+        let zooming = draw(&mut p, 10_050);
+        let layers = test_util::menu_shader_layers(&zooming);
+        assert_eq!(layers.len(), 1);
+        let texture = layers[0].texture.clone().unwrap();
+        assert!(p.get_scale() < 1.0);
+        assert_eq!(
+            p.frame.borrow().get_edge_color(),
+            apply_color_opacity(0x242424D0, p.alpha as u8)
+        );
+        // shown: the same layer, wider
+        let width = |c: &renderer::DrawCmd| c.verts[3].pos.x - c.verts[0].pos.x;
+        let shown = draw(&mut p, 11_000);
+        let shown_layers = test_util::menu_shader_layers(&shown);
+        assert!(Rc::ptr_eq(
+            &texture,
+            shown_layers[0].texture.as_ref().unwrap()
+        ));
+        assert!(width(shown_layers[0]) > width(layers[0]));
+
+        // ES's popup: the theme's text color
+        assert_eq!(
+            text(&GuiInfoPopup::new("EDITING", 2000, 500, 500)),
+            0x969696FF
+        );
+
+        test_util::use_blur_menu_theme(false);
+        assert_eq!(
+            text(&GuiInfoPopup::new("EDITING", 2000, 500, 500)),
+            0x444444FF
+        );
+        let mut p = GuiInfoPopup::new_notification("\u{F011}  REBOOT", 2000);
+        assert_eq!(text(&p), 0x777777FF);
+        draw(&mut p, 10_000);
+        let frame = draw(&mut p, 11_000);
+        assert!(test_util::menu_shader_layers(&frame).is_empty());
+        assert_eq!(p.frame.borrow().get_edge_color(), 0xFFFFFFFF);
     }
 }

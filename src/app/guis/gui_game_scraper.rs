@@ -16,17 +16,18 @@ use crate::app::components::scraper_search_component::{
 use crate::app::scrapers::scraper::{ScraperSearchParams, ScraperSearchResult};
 use crate::core::components::button_component::ButtonComponent;
 use crate::core::components::component_grid::ComponentGrid;
-use crate::core::components::menu_component::make_button_grid;
+use crate::core::components::menu_component::{MenuFrameShader, make_button_grid};
+use crate::core::components::menu_theme::{full_screen_menus, menu_theme};
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::tr;
-use crate::core::math::{Vec2, Vec2i, Vec3};
+use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::power_saver;
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font, font_size_medium, font_size_small};
+use crate::core::resources::font::Alignment;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
 
@@ -50,6 +51,10 @@ pub struct GuiGameScraper {
     /// `mSearchParams`, shared with the search popup, which writes the
     /// entered name to it.
     search_params: Rc<RefCell<ScraperSearchParams>>,
+
+    /// Batocera's `mBox.setPostProcessShader(Background.menuShader)`:
+    /// inactive without one (every RetroPie theme).
+    menu_shader: MenuFrameShader,
 }
 
 /// `mGrid.resetCursor()` once the current input has been handled.
@@ -73,7 +78,8 @@ impl GuiGameScraper {
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 7)));
         let r#box = gui_component::make(NinePatchComponent::new(":/frame.png"));
         // Batocera: the menu theme's frame (ES's by default)
-        crate::core::components::menu_theme::menu_theme().apply_frame(&mut r#box.borrow_mut());
+        let theme = menu_theme();
+        theme.apply_frame(&mut r#box.borrow_mut());
         let search_params = Rc::new(RefCell::new(params.clone()));
         let close = Rc::new(Cell::new(false));
 
@@ -85,8 +91,10 @@ impl GuiGameScraper {
 
         let game_name = gui_component::make(TextComponent::with_text(
             &string_util::to_upper(&file_system_util::get_file_name(params.game.get_path())),
-            Font::get(font_size_medium() as i32, Font::get_default_path()),
-            0x777777FF,
+            // Batocera: the menu theme's text font and color (ES's
+            // FONT_SIZE_MEDIUM and 0x777777FF by default)
+            theme.text_font(),
+            theme.text_color,
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -96,8 +104,13 @@ impl GuiGameScraper {
 
         let system_name = gui_component::make(TextComponent::with_text(
             &string_util::to_upper(params.system.get_full_name()),
-            Font::get(font_size_small() as i32, Font::get_default_path()),
-            0x888888FF,
+            // Batocera: the menu theme's small text
+            theme.text_small_font(),
+            if theme.themed {
+                theme.text_small_color
+            } else {
+                0x888888FF
+            },
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -178,12 +191,22 @@ impl GuiGameScraper {
             search,
             button_grid,
             search_params,
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
 
-        gui.set_size(
-            renderer::get_screen_width() as f32 * 0.95,
-            renderer::get_screen_height() as f32 * 0.747,
+        let (sw, sh) = (
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
         );
+        if !theme.themed {
+            gui.set_size(sw * 0.95, sh * 0.747);
+        } else if full_screen_menus() {
+            // Batocera: full-screen menus
+            gui.set_size(sw, sh);
+        } else {
+            // Batocera's size
+            gui.set_size(sw * 0.90, sh * 0.85);
+        }
         let size = gui.get_size();
         gui.set_position(
             (renderer::get_screen_width() as f32 - size.x) / 2.0,
@@ -282,6 +305,20 @@ impl GuiComponent for GuiGameScraper {
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         self.grid.borrow_mut().get_help_prompts()
+    }
+
+    /// `GuiComponent::render`, with Batocera's `menuShader` drawn under
+    /// the frame (nothing more without one).
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        let trans = *parent_trans * self.get_transform();
+        if self.menu_shader.is_active() {
+            self.menu_shader
+                .render(&mut self.r#box.borrow_mut(), &trans);
+        }
+        self.base.render_children(&trans);
     }
 }
 
@@ -426,6 +463,51 @@ mod tests {
         test_util::press(&cfg, B);
         assert_eq!(window::get_gui_stack_size(), 0);
         assert!(log.borrow().is_empty());
+        test_api_url::set(None);
+    }
+
+    /// A `batocera` menu theme: the texts take the menu theme's fonts and
+    /// colors, the window Batocera's size, and the `menuShader` shows
+    /// under the frame, computed once. RetroPie themes: ES's.
+    #[test]
+    fn batocera_menu_theme_styles_the_scraper() {
+        use crate::core::components::test_util as core_util;
+        let fx = Fixture::new();
+        let log = Log::default();
+        let rec = core_util::Recorder::install(1280, 720);
+        core_util::use_blur_menu_theme(true);
+        let (gui, _images, _api) = open(&fx, &log);
+        {
+            let g = gui.borrow();
+            assert_eq!(g.game_name.borrow().get_color(), 0x969696FF);
+            assert_eq!(g.system_name.borrow().get_color(), 0x646464FF);
+            assert_eq!(g.get_size(), Vec2::new(1280.0 * 0.90, 720.0 * 0.85));
+        }
+        let first = core_util::draw_over_flat(&rec, &mut *gui.borrow_mut());
+        let layers = core_util::menu_shader_layers(&first);
+        assert_eq!(layers.len(), 1);
+        let texture = layers[0].texture.clone().unwrap();
+        let again = core_util::draw_over_flat(&rec, &mut *gui.borrow_mut());
+        assert!(Rc::ptr_eq(
+            &texture,
+            core_util::menu_shader_layers(&again)[0]
+                .texture
+                .as_ref()
+                .unwrap()
+        ));
+        test_util::clear_stack();
+
+        core_util::use_blur_menu_theme(false);
+        let (gui, _images2, _api2) = open(&fx, &log);
+        {
+            let g = gui.borrow();
+            assert_eq!(g.game_name.borrow().get_color(), 0x777777FF);
+            assert_eq!(g.system_name.borrow().get_color(), 0x888888FF);
+            assert_eq!(g.get_size(), Vec2::new(1280.0 * 0.95, 720.0 * 0.747));
+        }
+        let frame = core_util::draw_over_flat(&rec, &mut *gui.borrow_mut());
+        assert!(core_util::menu_shader_layers(&frame).is_empty());
+        test_util::clear_stack();
         test_api_url::set(None);
     }
 }

@@ -13,6 +13,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicI32, Ordering};
 
+use super::menu_component::MenuFrameShader;
 use super::menu_theme;
 use super::nine_patch_component::NinePatchComponent;
 use super::text_component::TextComponent;
@@ -73,7 +74,13 @@ pub fn volume_label(volume: i32) -> String {
 /// `VolumeInfoComponent`.
 pub struct VolumeInfoComponent {
     base: GuiComponentBase,
+    frame: Rc<RefCell<NinePatchComponent>>,
     label: Rc<RefCell<TextComponent>>,
+    /// Batocera's `mFrame->setPostProcessShader(Background.menuShader)`:
+    /// computed for the box at full scale, once per place (Batocera
+    /// processes it again on every frame); inactive without a
+    /// `menuShader` (every RetroPie theme).
+    menu_shader: MenuFrameShader,
     small_screen: bool,
     /// `mVolume`.
     volume: i32,
@@ -122,7 +129,9 @@ impl VolumeInfoComponent {
 
         let mut c = Self {
             base: GuiComponentBase::new(),
+            frame: frame.clone(),
             label: label.clone(),
+            menu_shader: MenuFrameShader::from_menu_theme(),
             small_screen,
             volume: -1,
             display_time: -1,
@@ -176,6 +185,8 @@ impl VolumeInfoComponent {
     pub fn hide(&mut self) {
         self.display_time = -1;
         self.set_visible(false);
+        // what is under the box when it shows again is another screen
+        self.menu_shader.reset();
         if self.held {
             power_saver::release();
             self.held = false;
@@ -227,6 +238,17 @@ impl GuiComponent for VolumeInfoComponent {
         self.set_scale(opacity as f32 / 255.0);
 
         let trans = *parent_trans * self.get_transform();
+        if self.menu_shader.is_active() {
+            // the box at full scale, at its place
+            let mut rest = *parent_trans;
+            rest.translate(self.get_position());
+            self.menu_shader.render_scaled(
+                &mut self.frame.borrow_mut(),
+                &rest,
+                &trans,
+                opacity as u8,
+            );
+        }
         self.base.render_children(&trans);
 
         renderer::set_matrix(&trans);
@@ -319,6 +341,45 @@ mod tests {
         let height = |c: &renderer::DrawCmd| c.verts[1].pos.y - c.verts[0].pos.y;
         let ratio = height(level) / height(back);
         assert!((ratio - 0.5).abs() < 0.05, "{ratio}");
+        v.hide();
+    }
+
+    /// With a `batocera` menu theme the `menuShader` shows under the box:
+    /// computed at full scale once, stretched while the box zooms out.
+    /// None with a RetroPie theme.
+    #[test]
+    fn menu_shader_under_the_box_once() {
+        let _lock = test_util::settings_lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        test_util::screen();
+        test_util::use_blur_menu_theme(true);
+        let mut v = VolumeInfoComponent::new();
+        v.show(50);
+        let first = test_util::draw_over_flat(&rec, &mut v);
+        let layers = test_util::menu_shader_layers(&first);
+        assert_eq!(layers.len(), 1);
+        let texture = layers[0].texture.clone().unwrap();
+        let width = |c: &renderer::DrawCmd| c.verts[3].pos.x - c.verts[0].pos.x;
+        let full_width = width(layers[0]);
+        // fading out, zoomed to about half: the same layer, narrower
+        v.update(VISIBLE_TIME + FADE_TIME / 2);
+        let fading = test_util::draw_over_flat(&rec, &mut v);
+        let layers = test_util::menu_shader_layers(&fading);
+        assert_eq!(layers.len(), 1);
+        assert!(std::rc::Rc::ptr_eq(
+            &texture,
+            layers[0].texture.as_ref().unwrap()
+        ));
+        assert!(width(layers[0]) < full_width * 0.6);
+        v.hide();
+        // shown again later: computed again (another screen under it)
+        assert_eq!(v.menu_shader.layer().unwrap().mem_usage(), 0);
+
+        test_util::use_blur_menu_theme(false);
+        let mut v = VolumeInfoComponent::new();
+        v.show(50);
+        let frame = test_util::draw_over_flat(&rec, &mut v);
+        assert!(test_util::menu_shader_layers(&frame).is_empty());
         v.hide();
     }
 }

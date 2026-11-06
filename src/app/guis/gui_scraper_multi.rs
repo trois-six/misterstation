@@ -20,19 +20,18 @@ use crate::app::scrapers::scraper::{ScraperSearchParams, ScraperSearchResult};
 use crate::app::system_data;
 use crate::core::components::button_component::ButtonComponent;
 use crate::core::components::component_grid::ComponentGrid;
-use crate::core::components::menu_component::make_button_grid;
+use crate::core::components::menu_component::{MenuFrameShader, make_button_grid};
+use crate::core::components::menu_theme::{full_screen_menus, menu_theme};
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::locale::{self, tr};
-use crate::core::math::{Vec2, Vec2i, Vec3};
+use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::power_saver;
 use crate::core::renderer;
-use crate::core::resources::font::{
-    Alignment, DEFAULT_LINE_SPACING, Font, font_size_large, font_size_medium, font_size_small,
-};
+use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font};
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
 
@@ -199,6 +198,10 @@ pub struct GuiScraperMulti {
     button_grid: Rc<RefCell<ComponentGrid>>,
 
     state: Rc<State>,
+
+    /// The menu theme's `menuShader` under the frame (Batocera's popups):
+    /// inactive without one (every RetroPie theme).
+    menu_shader: MenuFrameShader,
 }
 
 /// `mGrid.resetCursor()` once the current input has been handled (the grid
@@ -217,7 +220,8 @@ impl GuiScraperMulti {
         let id = base.id();
         let background = gui_component::make(NinePatchComponent::new(":/frame.png"));
         // Batocera: the menu theme's frame (ES's by default)
-        crate::core::components::menu_theme::menu_theme().apply_frame(&mut background.borrow_mut());
+        let theme = menu_theme();
+        theme.apply_frame(&mut background.borrow_mut());
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(1, 5)));
         base.add_child(background.clone());
         base.add_child(grid.clone());
@@ -230,8 +234,10 @@ impl GuiScraperMulti {
         // set up grid
         let title = gui_component::make(TextComponent::with_text(
             tr("SCRAPING IN PROGRESS"),
-            Font::get(font_size_large() as i32, Font::get_default_path()),
-            0x555555FF,
+            // Batocera: the menu theme's title, text and small text (ES's
+            // fonts and colors by default)
+            theme.title_font(),
+            theme.title_color,
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -239,8 +245,8 @@ impl GuiScraperMulti {
 
         let system = gui_component::make(TextComponent::with_text(
             tr("SYSTEM"),
-            Font::get(font_size_medium() as i32, Font::get_default_path()),
-            0x777777FF,
+            theme.text_font(),
+            theme.text_color,
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -248,8 +254,12 @@ impl GuiScraperMulti {
 
         let subtitle = gui_component::make(TextComponent::with_text(
             "subtitle text",
-            Font::get(font_size_small() as i32, Font::get_default_path()),
-            0x888888FF,
+            theme.text_small_font(),
+            if theme.themed {
+                theme.text_small_color
+            } else {
+                0x888888FF
+            },
             Alignment::Center,
         ));
         grid.borrow_mut()
@@ -367,12 +377,19 @@ impl GuiScraperMulti {
             system,
             button_grid,
             state,
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
 
-        gui.set_size(
-            renderer::get_screen_width() as f32 * 0.95,
-            renderer::get_screen_height() as f32 * 0.849,
+        let (sw, sh) = (
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
         );
+        if full_screen_menus() {
+            // Batocera: full-screen menus
+            gui.set_size(sw, sh);
+        } else {
+            gui.set_size(sw * 0.95, sh * 0.849);
+        }
         let size = gui.get_size();
         gui.set_position(
             (renderer::get_screen_width() as f32 - size.x) / 2.0,
@@ -471,6 +488,20 @@ impl GuiComponent for GuiScraperMulti {
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         self.grid.borrow_mut().get_help_prompts()
+    }
+
+    /// `GuiComponent::render`, with the menu theme's `menuShader` drawn
+    /// under the frame (nothing more without one).
+    fn render(&mut self, parent_trans: &Transform) {
+        if !self.is_visible() {
+            return;
+        }
+        let trans = *parent_trans * self.get_transform();
+        if self.menu_shader.is_active() {
+            self.menu_shader
+                .render(&mut self.background.borrow_mut(), &trans);
+        }
+        self.base.render_children(&trans);
     }
 
     /// `mIsProcessing`.
@@ -692,6 +723,48 @@ mod tests {
         assert!(!gui.borrow().is_processing());
         test_util::press(&cfg, A);
         assert_eq!(window::get_gui_stack_size(), 0);
+        test_api_url::set(None);
+    }
+
+    /// A `batocera` menu theme: the title, system and subtitle take the
+    /// menu theme's fonts and colors and the `menuShader` shows under the
+    /// frame, computed once. RetroPie themes: ES's.
+    #[test]
+    fn batocera_menu_theme_styles_the_multi_scraper() {
+        use crate::core::components::test_util as core_util;
+        let fx = Fixture::new();
+        let s = setup(&fx, true);
+        let rec = core_util::Recorder::install(1280, 720);
+        core_util::use_blur_menu_theme(true);
+        let mut gui = GuiScraperMulti::new(&searches(&s), true);
+        assert_eq!(gui.title.borrow().get_color(), 0x101010FF);
+        assert_eq!(gui.system.borrow().get_color(), 0x969696FF);
+        assert_eq!(gui.subtitle.borrow().get_color(), 0x646464FF);
+        let first = core_util::draw_over_flat(&rec, &mut gui);
+        let layers = core_util::menu_shader_layers(&first);
+        assert_eq!(layers.len(), 1);
+        let texture = layers[0].texture.clone().unwrap();
+        let again = core_util::draw_over_flat(&rec, &mut gui);
+        assert!(Rc::ptr_eq(
+            &texture,
+            core_util::menu_shader_layers(&again)[0]
+                .texture
+                .as_ref()
+                .unwrap()
+        ));
+        gui.state.finish();
+        drop(gui);
+        test_util::clear_stack();
+
+        core_util::use_blur_menu_theme(false);
+        let mut gui = GuiScraperMulti::new(&searches(&s), true);
+        assert_eq!(gui.title.borrow().get_color(), 0x555555FF);
+        assert_eq!(gui.subtitle.borrow().get_color(), 0x888888FF);
+        let frame = core_util::draw_over_flat(&rec, &mut gui);
+        assert!(core_util::menu_shader_layers(&frame).is_empty());
+        gui.state.finish();
+        drop(gui);
+        test_util::clear_stack();
         test_api_url::set(None);
     }
 }

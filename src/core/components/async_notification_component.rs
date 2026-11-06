@@ -24,17 +24,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::component_grid::ComponentGrid;
+use super::menu_component::MenuFrameShader;
+use super::menu_theme::{apply_color_opacity, menu_theme};
 use super::nine_patch_component::NinePatchComponent;
 use super::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font, font_size_small};
+use crate::core::resources::font::Alignment;
+#[cfg(test)]
+use crate::core::resources::font::{Font, font_size_small};
 use crate::core::window::UiThread;
-
-/// `ThemeData::getMenuTheme()->TextSmall.color` and `Text.color` (Batocera's
-/// default menu theme, which RetroPie themes get).
-const TEXT_COLOR: u32 = 0x777777FF;
 
 /// The card's fade/slide time, in milliseconds.
 const FADE_DURATION: i32 = 500;
@@ -170,12 +170,26 @@ pub struct AsyncNotificationComponent {
     fade_out_opacity: i32,
 
     full_size: Vec2,
+
+    /// The menu theme's frame colors (`Background.color`,
+    /// `centerColor`), which the opacity scales.
+    frame_colors: (u32, u32),
+    /// The progress bar's color (`Text.color`).
+    bar_color: u32,
+    /// Batocera's `mFrame->setPostProcessShader(Background.menuShader)`:
+    /// computed once per place of the card (Batocera processes it again
+    /// on every frame); inactive without a `menuShader` (every RetroPie
+    /// theme).
+    menu_shader: MenuFrameShader,
 }
 
 impl AsyncNotificationComponent {
     /// `AsyncNotificationComponent(window, actionLine = true)`.
     pub fn new(shared: Arc<AsyncNotificationShared>, action_line: bool) -> Self {
-        let font = Font::get(font_size_small() as i32, Font::get_default_path());
+        // Batocera: the menu theme's small text font and colors (ES's
+        // FONT_SIZE_SMALL and 0x777777FF by default)
+        let theme = menu_theme();
+        let font = theme.text_small_font();
 
         // Note : Don't localize this text -> It is only used to guess width calculation for the component.
         let width = font.size_text("TEXT FOR SIZE CALCULATION TEST", 1.5).x;
@@ -188,9 +202,9 @@ impl AsyncNotificationComponent {
                 Alignment::Left,
             ))
         };
-        let title = text(TEXT_COLOR);
-        let game_name = text(TEXT_COLOR);
-        let action = action_line.then(|| text(TEXT_COLOR));
+        let title = text(theme.text_small_color);
+        let game_name = text(theme.text_color);
+        let action = action_line.then(|| text(theme.text_color));
 
         // Batocera's TextComponent gives an empty text one line of height
         // (ES's gives it none): the card is sized for its lines
@@ -223,6 +237,9 @@ impl AsyncNotificationComponent {
             fade_time: 0,
             fade_out_opacity: 0,
             full_size,
+            frame_colors: (theme.background_color, theme.frame.center_color),
+            bar_color: theme.text_color,
+            menu_shader: MenuFrameShader::from_menu_theme(),
         };
 
         this.set_size_v(full_size);
@@ -343,14 +360,14 @@ impl GuiComponent for AsyncNotificationComponent {
     }
 
     /// The frame follows the opacity (Batocera's `NinePatchComponent`
-    /// does; ES's ignores it, so its colors carry the alpha).
+    /// does; ES's ignores it, so its colors carry the alpha: the menu
+    /// theme's, white with ES's frame).
     fn set_opacity(&mut self, opacity: u8) {
         self.base.opacity = opacity;
-        let color = 0xFFFFFF00 | u32::from(opacity);
         {
             let mut frame = self.frame.borrow_mut();
-            frame.set_edge_color(color);
-            frame.set_center_color(color);
+            frame.set_edge_color(apply_color_opacity(self.frame_colors.0, opacity));
+            frame.set_center_color(apply_color_opacity(self.frame_colors.1, opacity));
         }
         self.grid.borrow_mut().set_opacity(opacity);
     }
@@ -358,6 +375,11 @@ impl GuiComponent for AsyncNotificationComponent {
     fn render(&mut self, parent_trans: &Transform) {
         let trans = *parent_trans * self.get_transform();
 
+        if self.menu_shader.is_active() {
+            let opacity = self.get_opacity();
+            self.menu_shader
+                .render_scaled(&mut self.frame.borrow_mut(), &trans, &trans, opacity);
+        }
         self.frame.borrow_mut().render(&trans);
 
         let last_control = self.action.as_ref().unwrap_or(&self.game_name);
@@ -380,8 +402,8 @@ impl GuiComponent for AsyncNotificationComponent {
         if self.percent >= 0 {
             let percent = (self.percent as f32 / 100.0).clamp(0.0, 1.0);
             let alpha =
-                ((TEXT_COLOR & 0xFF) as f32 * (f32::from(self.get_opacity()) / 255.0)) as u8;
-            let color = (TEXT_COLOR & 0xFFFFFF00) | u32::from(alpha);
+                ((self.bar_color & 0xFF) as f32 * (f32::from(self.get_opacity()) / 255.0)) as u8;
+            let color = (self.bar_color & 0xFFFFFF00) | u32::from(alpha);
             renderer::draw_rect(x, y, w * percent, h, color, color);
         }
 
@@ -574,5 +596,45 @@ mod tests {
                 .iter()
                 .any(|cmd| cmd.texture.is_none() && cmd.verts[0].col == 0x777777C8)
         );
+    }
+
+    /// A `batocera` menu theme: the theme's small text and text colors, its
+    /// frame colors scaled by the card's opacity, and the `menuShader`
+    /// under the frame, computed once for the card's place. RetroPie
+    /// themes: ES's white frame, no layer.
+    #[test]
+    fn batocera_menu_theme_styles_the_card() {
+        let _lock = test_util::settings_lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        test_util::use_blur_menu_theme(true);
+        let (mut c, _h) = card(true);
+        // (the texts' alpha is the card's opacity)
+        assert_eq!(c.title.borrow().get_color() & 0xFFFFFF00, 0x64646400);
+        assert_eq!(c.game_name.borrow().get_color() & 0xFFFFFF00, 0x96969600);
+        assert_eq!(c.bar_color, 0x969696FF);
+        assert_eq!(
+            c.frame.borrow().get_edge_color(),
+            super::super::menu_theme::apply_color_opacity(0x242424D0, CARD_OPACITY as u8)
+        );
+        let first = test_util::draw_over_flat(&rec, &mut c);
+        let layers = test_util::menu_shader_layers(&first);
+        assert_eq!(layers.len(), 1);
+        let texture = layers[0].texture.clone().unwrap();
+        assert_eq!(layers[0].verts[0].col & 0xFF, CARD_OPACITY as u32);
+        let again = test_util::draw_over_flat(&rec, &mut c);
+        assert!(Rc::ptr_eq(
+            &texture,
+            test_util::menu_shader_layers(&again)[0]
+                .texture
+                .as_ref()
+                .unwrap()
+        ));
+
+        test_util::use_blur_menu_theme(false);
+        let (mut c, _h) = card(true);
+        assert_eq!(c.title.borrow().get_color() & 0xFFFFFF00, 0x77777700);
+        assert_eq!(c.frame.borrow().get_edge_color(), 0xFFFFFFC8);
+        let frame = test_util::draw_over_flat(&rec, &mut c);
+        assert!(test_util::menu_shader_layers(&frame).is_empty());
     }
 }
