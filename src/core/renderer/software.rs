@@ -1,10 +1,12 @@
 //! CPU rasterizer backend, for the DE10-Nano and boards without a GPU.
 //!
 //! ES repaints the whole screen every frame, which a Cortex-A9 can't afford.
-//! Each frame's display list is compared with the previous one: the common
-//! prefix and suffix are unchanged, and only the screen area covered by the
-//! commands in between is cleared and replayed. A static menu costs nothing; a
-//! moving cursor costs the rows it touches. The previous frame's list is the
+//! Each frame's display list is compared with the previous one, command by
+//! command: only the screen areas covered by the commands that differ (a
+//! few rectangles, see [`DirtyRects`]) are cleared and replayed. A static
+//! menu costs nothing; a moving cursor costs the rows it touches; images
+//! fading in at both ends of a menu cost their own pixels, not the menu
+//! between them. The previous frame's list is the
 //! renderer's (handed to [`Backend::render_list`] with the new one): nothing
 //! is copied, and the comparison reads both vertex arenas in place.
 //!
@@ -90,85 +92,43 @@ impl SoftwareBackend {
 impl Backend for SoftwareBackend {
     fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
         let screen = Rect::new(0, 0, self.width, self.height);
-        let mut dirty = if force {
-            screen
+        let mut dirty = DirtyRects::default();
+        if force {
+            dirty.add(screen);
         } else {
-            diff_area(prev, list).intersect(&screen)
-        };
+            diff_rects(prev, list, screen, &mut dirty);
+        }
         if !self.effects_dirty.is_empty() {
-            dirty = dirty.union(&self.effects_dirty.intersect(&screen));
+            dirty.add(self.effects_dirty.intersect(&screen));
             self.effects_dirty = Rect::default();
         }
         self.last_swap = Swap::Unchanged;
         if !dirty.is_empty() {
-            // The dirty area is cleared to black before the commands are
-            // replayed over it, except where the first command drawing
-            // there writes opaque pixels (a background): each pixel it
-            // writes ignores the black under it. (`settled`: done.)
-            let mut settled = false;
             #[cfg(feature = "perf-stats")]
             let (mut drawn, mut cleared_px) = (0u64, 0u64);
-            for (cmd, verts) in list.iter() {
-                let clip = cmd.clip.intersect(&dirty);
-                if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
-                    if !settled {
-                        match layer(cmd, verts, dirty) {
-                            // draws nothing there (an adjacent system's
-                            // background during a carousel scroll): the
-                            // next command decides
-                            Layer::Empty => {}
-                            Layer::Opaque(covered) => {
-                                settled = true;
-                                fill_around(&mut self.frame, self.width, dirty, covered);
-                                #[cfg(feature = "perf-stats")]
-                                {
-                                    cleared_px = (dirty.w as u64) * (dirty.h as u64)
-                                        - (covered.w as u64) * (covered.h as u64);
-                                }
-                            }
-                            Layer::Other => {
-                                settled = true;
-                                fill(&mut self.frame, self.width, dirty, 0xFF00_0000);
-                                #[cfg(feature = "perf-stats")]
-                                {
-                                    cleared_px = (dirty.w as u64) * (dirty.h as u64);
-                                }
-                            }
-                        }
-                    }
-                    #[cfg(feature = "perf-stats")]
-                    {
-                        let r = cmd.bounds.intersect(&clip);
-                        drawn += (r.w as u64) * (r.h as u64);
-                    }
-                    draw(
-                        &mut self.frame,
-                        self.width,
-                        clip,
-                        cmd,
-                        verts,
-                        &mut self.cols,
-                    );
-                }
-            }
-            if !settled {
-                // nothing drawn there: black
-                fill(&mut self.frame, self.width, dirty, 0xFF00_0000);
+            for &area in dirty.rects() {
+                let (_drawn, _cleared) =
+                    repaint(&mut self.frame, self.width, list, area, &mut self.cols);
                 #[cfg(feature = "perf-stats")]
                 {
-                    cleared_px = (dirty.w as u64) * (dirty.h as u64);
+                    drawn += _drawn;
+                    cleared_px += _cleared;
                 }
             }
+            // what lies between the rectangles is unchanged: presenting
+            // their bounding box shows the same pixels there again (one
+            // present per frame, as before)
+            let bounds = dirty.bounds();
             #[cfg(feature = "perf-stats")]
             {
-                let area = (dirty.w as u64) * (dirty.h as u64);
+                let area = (bounds.w as u64) * (bounds.h as u64);
                 crate::core::perf_stats::software_frame(cleared_px, drawn, area);
             }
             if self.effects.is_empty() || self.surface_fuses {
                 self.surface
-                    .present(&self.frame, self.width, self.height, dirty);
+                    .present(&self.frame, self.width, self.height, bounds);
             } else {
-                self.present_with_effects(dirty);
+                self.present_with_effects(bounds);
             }
             self.last_swap = if self.surface.synced() {
                 Swap::Synced
@@ -277,10 +237,151 @@ pub fn rasterize_area(list: &DisplayList, area: Rect) -> Vec<u32> {
     buf
 }
 
-/// Union of the bounds of every command that differs between two frames:
-/// the common prefix and suffix (commands equal as [`DrawCmd`]s: same
-/// state, same vertices) are unchanged.
-fn diff_area(prev: &DisplayList, cur: &DisplayList) -> Rect {
+/// Clears `dirty` and replays the commands of `list` over it. Returns the
+/// pixels drawn (draw-command bounds clipped to `dirty`, an upper bound)
+/// and cleared, for the `perf-stats` frame log.
+fn repaint(
+    frame: &mut [u32],
+    width: i32,
+    list: &DisplayList,
+    dirty: Rect,
+    cols: &mut Columns,
+) -> (u64, u64) {
+    // The dirty area is cleared to black before the commands are replayed
+    // over it, except where the first command drawing there writes opaque
+    // pixels (a background): each pixel it writes ignores the black under
+    // it. (`settled`: done.)
+    let mut settled = false;
+    let area = (dirty.w as u64) * (dirty.h as u64);
+    let (mut drawn, mut cleared) = (0u64, 0u64);
+    for (cmd, verts) in list.iter() {
+        let clip = cmd.clip.intersect(&dirty);
+        if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
+            if !settled {
+                match layer(cmd, verts, dirty) {
+                    // draws nothing there (an adjacent system's background
+                    // during a carousel scroll): the next command decides
+                    Layer::Empty => {}
+                    Layer::Opaque(covered) => {
+                        settled = true;
+                        fill_around(frame, width, dirty, covered);
+                        cleared = area - (covered.w as u64) * (covered.h as u64);
+                    }
+                    Layer::Other => {
+                        settled = true;
+                        fill(frame, width, dirty, 0xFF00_0000);
+                        cleared = area;
+                    }
+                }
+            }
+            let r = cmd.bounds.intersect(&clip);
+            drawn += (r.w as u64) * (r.h as u64);
+            draw(frame, width, clip, cmd, verts, cols);
+        }
+    }
+    if !settled {
+        // nothing drawn there: black
+        fill(frame, width, dirty, 0xFF00_0000);
+        cleared = area;
+    }
+    (drawn, cleared)
+}
+
+/// The areas a frame repaints: at most [`DirtyRects::MAX`] rectangles that
+/// don't overlap, so that a few small changes far apart (images fading in
+/// at both ends of a menu) don't repaint everything between them. Held on
+/// the stack: no allocation.
+#[derive(Debug, Default, Clone, Copy)]
+struct DirtyRects {
+    rects: [Rect; DirtyRects::MAX],
+    len: usize,
+}
+
+impl DirtyRects {
+    /// Beyond this, the two rectangles whose bounding box adds the least
+    /// area are merged: each rectangle costs a walk of the display list.
+    const MAX: usize = 8;
+
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    fn rects(&self) -> &[Rect] {
+        &self.rects[..self.len]
+    }
+
+    /// The bounding box of the rectangles.
+    fn bounds(&self) -> Rect {
+        self.rects()
+            .iter()
+            .fold(Rect::default(), |acc, r| acc.union(r))
+    }
+
+    /// Adds `r`: merged with every rectangle it overlaps, or whose
+    /// bounding box with it is no larger than both (adjacent or aligned
+    /// rectangles), so that no pixel is painted twice.
+    fn add(&mut self, r: Rect) {
+        if r.is_empty() {
+            return;
+        }
+        let mut r = r;
+        // a merged box can reach other rectangles: until none is left
+        let mut i = 0;
+        while i < self.len {
+            let o = self.rects[i];
+            if !o.intersect(&r).is_empty() || area(&o.union(&r)) <= area(&o) + area(&r) {
+                r = r.union(&o);
+                self.len -= 1;
+                self.rects[i] = self.rects[self.len];
+                i = 0;
+            } else {
+                i += 1;
+            }
+        }
+        if self.len < Self::MAX {
+            self.rects[self.len] = r;
+            self.len += 1;
+            return;
+        }
+        // full: the pair (`r` included, as number `len`) whose bounding
+        // box adds the least area is merged
+        let at = |i: usize| if i == self.len { r } else { self.rects[i] };
+        let mut best = (u64::MAX, 0, 0);
+        for a in 0..=self.len {
+            for b in a + 1..=self.len {
+                let (ra, rb) = (at(a), at(b));
+                let growth = area(&ra.union(&rb)).saturating_sub(area(&ra) + area(&rb));
+                if growth < best.0 {
+                    best = (growth, a, b);
+                }
+            }
+        }
+        let (_, a, b) = best;
+        let merged = at(a).union(&at(b));
+        if b < self.len {
+            // two of the list: `r` takes the place of one
+            self.rects[b] = r;
+        }
+        self.len -= 1;
+        self.rects[a] = self.rects[self.len];
+        // (the box may overlap others)
+        self.add(merged);
+    }
+}
+
+/// The pixels of a rectangle.
+fn area(r: &Rect) -> u64 {
+    (r.w.max(0) as u64) * (r.h.max(0) as u64)
+}
+
+/// The screen areas that differ between two frames, added to `dirty`.
+/// Past the common prefix and suffix (commands equal as [`DrawCmd`]s: same
+/// state, same vertices), the commands are compared pair by pair (the
+/// `i`-th of each list's rest): a pair that differs adds the bounds of
+/// both, a command beyond the other list's end its own. A pixel none of
+/// these bounds cover is drawn by the same commands in the same order in
+/// both frames: it is unchanged.
+fn diff_rects(prev: &DisplayList, cur: &DisplayList, screen: Rect, dirty: &mut DirtyRects) {
     let (p, c) = (prev.cmds(), cur.cmds());
     let same = |a: &ListCmd, b: &ListCmd| prev.same_cmd(a, cur, b);
     let prefix = p.iter().zip(c).take_while(|(a, b)| same(a, b)).count();
@@ -290,10 +391,30 @@ fn diff_area(prev: &DisplayList, cur: &DisplayList) -> Rect {
         .zip(c[prefix..].iter().rev())
         .take_while(|(a, b)| same(a, b))
         .count();
-    p[prefix..p.len() - suffix]
-        .iter()
-        .chain(&c[prefix..c.len() - suffix])
-        .fold(Rect::default(), |acc, c| acc.union(&c.bounds))
+    let (p, c) = (&p[prefix..p.len() - suffix], &c[prefix..c.len() - suffix]);
+    let bounds = |x: Option<&ListCmd>| x.map_or(Rect::default(), |x| x.bounds);
+    // consecutive changes that touch (the glyphs of a text) are gathered
+    // before they are added
+    let mut pending = Rect::default();
+    for i in 0..p.len().max(c.len()) {
+        let (a, b) = (p.get(i), c.get(i));
+        if let (Some(a), Some(b)) = (a, b) {
+            if same(a, b) {
+                continue;
+            }
+        }
+        let changed = bounds(a).union(&bounds(b)).intersect(&screen);
+        if changed.is_empty() {
+            continue;
+        }
+        if pending.is_empty() || !pending.intersect(&changed).is_empty() {
+            pending = pending.union(&changed);
+        } else {
+            dirty.add(pending);
+            pending = changed;
+        }
+    }
+    dirty.add(pending);
 }
 
 fn fill(frame: &mut [u32], stride: i32, r: Rect, color: u32) {
@@ -670,6 +791,14 @@ fn rect(
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let fx = 65536.0 * sw;
         let fy = 65536.0 * sh;
+        let u_step = (du_dx * fx) as i64;
+        // `u` steps from the quad's own first pixel column, wherever the
+        // clip starts: a pixel gets the same texel whatever part of the
+        // quad is redrawn (a dirty rectangle cutting through an image
+        // repaints exactly what was there). Unclipped quads start there.
+        let full_px0 = span(x0, x1, i32::MIN, i32::MAX).0;
+        let u_start = ((q[0].tex.x + (full_px0 as f32 + 0.5 - x0) * du_dx) * fx) as i64
+            + (i64::from(px0) - i64::from(full_px0)) * u_step;
         let quad = Quad {
             px0,
             px1,
@@ -681,8 +810,8 @@ fn rect(
             y1,
             colors,
             flat,
-            u_start: ((q[0].tex.x + (px0 as f32 + 0.5 - x0) * du_dx) * fx) as i64,
-            u_step: (du_dx * fx) as i64,
+            u_start,
+            u_step,
             v0: q[0].tex.y,
             dv_dy,
             fy,
@@ -1319,8 +1448,9 @@ mod tests {
         assert_eq!(p.px(7, 7), 0);
     }
 
-    /// The diff before the display list had a vertex arena: over owned
-    /// commands, compared with `DrawCmd`'s `==`.
+    /// The diff before the display list had a vertex arena and dirty
+    /// rectangles: over owned commands, compared with `DrawCmd`'s `==`,
+    /// the bounds of every command between the common prefix and suffix.
     fn diff_area_owned(prev: &[DrawCmd], cur: &[DrawCmd]) -> Rect {
         let prefix = prev.iter().zip(cur).take_while(|(a, b)| a == b).count();
         let suffix = prev[prefix..]
@@ -1335,8 +1465,54 @@ mod tests {
             .fold(Rect::default(), |acc, c| acc.union(&c.bounds))
     }
 
+    /// [`diff_rects`] as one rectangle (their bounding box).
+    fn diff_area(prev: &DisplayList, cur: &DisplayList) -> Rect {
+        let mut dirty = DirtyRects::default();
+        let all = Rect::new(i32::MIN / 4, i32::MIN / 4, i32::MAX / 2, i32::MAX / 2);
+        diff_rects(prev, cur, all, &mut dirty);
+        dirty.bounds()
+    }
+
+    /// The commands' changes over owned commands: past the common prefix
+    /// and suffix, the bounds of each pair (by position) that differs, and
+    /// of the commands one list has beyond the other's end.
+    fn changed_owned(prev: &[DrawCmd], cur: &[DrawCmd]) -> Vec<Rect> {
+        let prefix = prev.iter().zip(cur).take_while(|(a, b)| a == b).count();
+        let suffix = prev[prefix..]
+            .iter()
+            .rev()
+            .zip(cur[prefix..].iter().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let (prev, cur) = (
+            &prev[prefix..prev.len() - suffix],
+            &cur[prefix..cur.len() - suffix],
+        );
+        (0..prev.len().max(cur.len()))
+            .filter_map(|i| match (prev.get(i), cur.get(i)) {
+                (Some(a), Some(b)) if a == b => None,
+                (a, b) => Some(
+                    a.map_or(Rect::default(), |a| a.bounds)
+                        .union(&b.map_or(Rect::default(), |b| b.bounds)),
+                ),
+            })
+            .collect()
+    }
+
+    /// The pixels of `r` covered by none of `rects`.
+    fn uncovered(r: Rect, rects: &[Rect]) -> usize {
+        let mut n = 0;
+        for y in r.y..r.y + r.h {
+            for x in r.x..r.x + r.w {
+                let p = Rect::new(x, y, 1, 1);
+                n += usize::from(rects.iter().all(|d| d.intersect(&p).is_empty()));
+            }
+        }
+        n
+    }
+
     #[test]
-    fn diff_area_matches_the_owned_command_diff() {
+    fn diff_rects_cover_the_changed_commands_inside_the_old_diff() {
         let tex = Texture::new(TextureType::Alpha, false, false, 2, 2, None);
         let cmd = |i: usize, x: f32, textured: bool| {
             let y = i as f32 * 3.0;
@@ -1376,14 +1552,191 @@ mod tests {
             swapped.swap(i, (i + 3) % base.len());
             frames.push(swapped);
         }
+        let screen = Rect::new(0, 0, 64, 64);
         for p in &frames {
             for c in &frames {
-                assert_eq!(
-                    diff_area(&DisplayList::from_cmds(p), &DisplayList::from_cmds(c)),
-                    diff_area_owned(p, c)
-                );
+                let (lp, lc) = (DisplayList::from_cmds(p), DisplayList::from_cmds(c));
+                let mut dirty = DirtyRects::default();
+                diff_rects(&lp, &lc, screen, &mut dirty);
+                let rects = dirty.rects();
+                assert!(rects.len() <= DirtyRects::MAX);
+                for (i, a) in rects.iter().enumerate() {
+                    assert!(!a.is_empty());
+                    for b in &rects[i + 1..] {
+                        assert!(a.intersect(b).is_empty(), "{rects:?}");
+                    }
+                }
+                // every change is repainted
+                for r in changed_owned(p, c) {
+                    assert_eq!(uncovered(r.intersect(&screen), rects), 0, "{r:?} {rects:?}");
+                }
+                // never more than the old prefix / suffix diff
+                let old = diff_area_owned(p, c);
+                assert_eq!(dirty.bounds().union(&old), old);
+                assert_eq!(diff_area(&lp, &lc).union(&old), old);
             }
         }
+    }
+
+    #[test]
+    fn dirty_rects_stay_disjoint_and_bounded() {
+        let mut rng = Rng(0xD1E7_7EC7);
+        for _ in 0..2000 {
+            let mut dirty = DirtyRects::default();
+            let mut added = Vec::new();
+            for _ in 0..rng.below(20) {
+                let r = Rect::new(
+                    rng.below(60) as i32,
+                    rng.below(60) as i32,
+                    rng.below(12) as i32,
+                    rng.below(12) as i32,
+                );
+                dirty.add(r);
+                added.push(r);
+                let rects = dirty.rects();
+                assert!(rects.len() <= DirtyRects::MAX);
+                for (i, a) in rects.iter().enumerate() {
+                    for b in &rects[i + 1..] {
+                        assert!(a.intersect(b).is_empty(), "{rects:?}");
+                    }
+                }
+                for r in &added {
+                    assert_eq!(uncovered(*r, rects), 0, "{r:?} {rects:?}");
+                }
+            }
+            assert_eq!(dirty.is_empty(), added.iter().all(Rect::is_empty));
+        }
+        // far apart changes stay apart
+        let mut dirty = DirtyRects::default();
+        dirty.add(Rect::new(975, 211, 16, 27));
+        dirty.add(Rect::new(14, 684, 27, 27));
+        assert_eq!(dirty.rects().len(), 2);
+        // adjacent ones of a row are merged
+        dirty.add(Rect::new(41, 684, 10, 27));
+        assert_eq!(
+            dirty.rects(),
+            [Rect::new(975, 211, 16, 27), Rect::new(14, 684, 37, 27)]
+        );
+    }
+
+    /// Repainting any area over garbage gives there the pixels of the
+    /// whole list drawn over black: a command draws the same pixels
+    /// whatever part of it is clipped away.
+    #[test]
+    fn repainting_an_area_gives_the_whole_frame_there() {
+        let (w, h) = (61, 47);
+        let mut rng = Rng(0xA4EA_0001);
+        let mut cols = Columns::default();
+        for i in 0..3000 {
+            let mut cmds = Vec::new();
+            if rng.below(2) == 0 {
+                let mut bg = random_background(&mut rng, w, h);
+                bg.bounds = random_bounds(&bg);
+                cmds.push(bg);
+            }
+            for _ in 0..1 + rng.below(4) {
+                cmds.push(random_bounded_quad(&mut rng, w, h));
+            }
+            let list = DisplayList::from_cmds(&cmds);
+            let expected = rasterize(&list, w, h);
+            let (x, y) = (rng.below(w as u32) as i32, rng.below(h as u32) as i32);
+            let area = Rect::new(
+                x,
+                y,
+                1 + rng.below((w - x) as u32) as i32,
+                1 + rng.below((h - y) as u32) as i32,
+            );
+            let mut frame: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
+            repaint(&mut frame, w, &list, area, &mut cols);
+            for py in area.y..area.y + area.h {
+                for px in area.x..area.x + area.w {
+                    let k = (py * w + px) as usize;
+                    assert_eq!(
+                        frame[k],
+                        expected[k],
+                        "list {i}, pixel ({px}, {py}) of {area:?}: {:#?}",
+                        cmds.iter()
+                            .map(|c| (c.bounds, c.clip, c.src, c.dst, &c.verts))
+                            .collect::<Vec<_>>()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Frames following each other with a few commands changed, added or
+    /// removed, rendered over the previous frame's pixels through the
+    /// dirty rectangles, give the pixels of the whole list drawn over
+    /// black.
+    #[test]
+    fn repainting_the_dirty_rectangles_gives_the_whole_frame() {
+        let (w, h) = (61, 47);
+        let mut rng = Rng(0xF1AD_E1A5);
+        let probe = Probe {
+            width: w,
+            ..Probe::default()
+        };
+        let mut backend = SoftwareBackend::new(w, h, Box::new(probe.clone()));
+        let mut cmds: Vec<DrawCmd> = Vec::new();
+        let mut prev = DisplayList::new();
+        let (mut split, mut presented) = (0, 0);
+        for i in 0..3000 {
+            if i % 200 == 0 {
+                // a new screen
+                let mut bg = random_background(&mut rng, w, h);
+                bg.bounds = random_bounds(&bg);
+                cmds = vec![bg];
+                for _ in 0..rng.below(12) {
+                    cmds.push(random_bounded_quad(&mut rng, w, h));
+                }
+            } else {
+                for _ in 0..1 + rng.below(3) {
+                    let n = cmds.len();
+                    match rng.below(6) {
+                        // an image fading: its color changes
+                        0 | 1 if n > 0 => {
+                            let k = rng.below(n as u32) as usize;
+                            let alpha = rng.below(256);
+                            for v in &mut cmds[k].verts {
+                                v.col = (v.col & !0xFF) | alpha;
+                            }
+                        }
+                        // moved
+                        2 if n > 0 => {
+                            let k = rng.below(n as u32) as usize;
+                            let d = rng.coord(-3.0, 3.0);
+                            for v in &mut cmds[k].verts {
+                                v.pos.x += d;
+                            }
+                            cmds[k].bounds = random_bounds(&cmds[k]);
+                        }
+                        3 if n > 1 => {
+                            cmds.remove(rng.below(n as u32) as usize);
+                        }
+                        _ => {
+                            let k = rng.below(n as u32 + 1) as usize;
+                            cmds.insert(k, random_bounded_quad(&mut rng, w, h));
+                        }
+                    }
+                }
+            }
+            let list = DisplayList::from_cmds(&cmds);
+            let mut dirty = DirtyRects::default();
+            diff_rects(&prev, &list, Rect::new(0, 0, w, h), &mut dirty);
+            split += usize::from(dirty.rects().len() > 1);
+            backend.render_list(&list, &prev, false);
+            presented += probe.dirty.borrow_mut().drain(..).count();
+            let expected = rasterize(&list, w, h);
+            assert!(
+                backend.frame() == expected.as_slice(),
+                "frame {i}, {:?}",
+                dirty.rects()
+            );
+            prev = list;
+        }
+        // (the cases under test are common)
+        assert!(split > 200, "{split}");
+        assert!(presented > 2000, "{presented}");
     }
 
     #[test]
@@ -1652,6 +2005,27 @@ mod tests {
             clip,
             bounds: Rect::new(0, 0, w, h),
         }
+    }
+
+    /// The bounds the renderer records for `cmd` (`renderer::record`): its
+    /// vertices' box grown by a pixel, clipped.
+    fn random_bounds(cmd: &DrawCmd) -> Rect {
+        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+        for v in &cmd.verts {
+            x0 = x0.min(v.pos.x);
+            y0 = y0.min(v.pos.y);
+            x1 = x1.max(v.pos.x);
+            y1 = y1.max(v.pos.y);
+        }
+        let (bx, by) = (x0.floor() as i32 - 1, y0.floor() as i32 - 1);
+        Rect::new(bx, by, x1.ceil() as i32 + 1 - bx, y1.ceil() as i32 + 1 - by).intersect(&cmd.clip)
+    }
+
+    /// [`random_quad`] with the bounds the renderer would record.
+    fn random_bounded_quad(rng: &mut Rng, w: i32, h: i32) -> DrawCmd {
+        let mut cmd = random_quad(rng, w, h);
+        cmd.bounds = random_bounds(&cmd);
+        cmd
     }
 
     #[test]
