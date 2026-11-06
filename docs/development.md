@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T14:13:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -88,7 +88,8 @@ Unit tests run in parallel, one thread each. Most ES singletons are
 thread-local in the port (window, renderer, view controller...), so tests
 are isolated; a few are process-wide: the settings, the home and exe
 paths, the `PowerSaver` statics, the quit request, the log level and file,
-the audio device and factory, the volume control, the MAME names and the
+the audio device and factory, the volume control, the MAME names, the
+installation kind (`core::installation`, with the loaded `batocera.conf`) and the
 queue of events pushed from other threads.
 
 * A test that reads or changes that state takes the test lock first:

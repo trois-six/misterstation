@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T21:23:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -251,13 +251,16 @@ toasts, gun rescans) and the player path (the USB / Bluetooth parent).
 
 * **Confirm and cancel buttons** (I1): `input_config::button_ok()` /
   `button_back()` are Batocera's `BUTTON_OK` / `BUTTON_BACK`: `"a"` /
-  `"b"` (ES), swapped when the `InvertButtons` setting is on (default
-  off, ES's east confirm)[^batocera-inputconfig]. Batocera recomputes them
-  when the setting changes (`AssignActionButtons`); here each call reads
-  the setting (one map lookup), only for inputs that may concern the
-  caller. The long-press helper (`"OK"` / `"BACK"`) and the on-screen
-  keyboard (key press, close, help prompts) use them; ES's own screens
-  keep ES's `"a"` / `"b"`.
+  `"b"` (ES), on a Batocera installation `"b"` / `"a"` (Batocera's
+  convention, owner's decision), swapped when the `InvertButtons`
+  setting is on (default off)[^batocera-inputconfig]. Batocera recomputes
+  them when the setting changes (`AssignActionButtons`); here each call
+  reads the setting (one map lookup and an atomic load), only for inputs
+  that may concern the caller. Every screen uses them, as Batocera's,
+  for its input checks and help prompts (ES's literal `"a"` / `"b"`
+  replaced), so `InvertButtons` swaps ES's own screens too; the default
+  keyboard configuration maps Return and Escape to them. See the
+  [installation notes](/porting/batocera-installation.md).
 * **Device index and path**: `InputManager` keeps, per open joystick, the
   SDL device index and the device path (`EventSource::joystick_path`,
   `SDL_JoystickPathForIndex`; else Batocera's `<index on 4 digits>@<guid>`)

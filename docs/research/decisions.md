@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T06:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -78,6 +78,18 @@ porting follow-ups.
 | Genre filter | Batocera's normalized genres by default; gamelists unchanged |
 | Collection edit popups (edit mode, added, removed) | Batocera's notifications (toasts) instead of ES's popup |
 | Batocera's game name decorations (V4) with RetroPie themes | Only the decorations Batocera leaves off by default (region flags, tags, save state, manual) apply when the user turns them on; nothing changes by default, so RetroPie game lists stay as in ES |
+
+# Running on a Batocera installation
+
+Decided by the project owner on 2026-11-06, after the first test on real
+hardware (a Batocera 43 cabinet), for MiSTerStation started in place of
+Batocera's EmulationStation.
+
+| Topic | Decision |
+|---|---|
+| Confirm and cancel buttons | They follow the installation: on a Batocera installation Batocera's convention (confirm `b`, south; cancel `a`, as Batocera's non-`INVERTEDINPUTCONFIG` build), with RetroPie / ES files and on MiSTer ES's (confirm `a`); `InvertButtons` swaps them in both |
+| Batocera behaviors kept for `batocera` themes | They follow the installation too: on a Batocera installation they apply with every theme, RetroPie themes included, exactly as Batocera does (menu opening animations and the game menu's side panel, blinking text cursor, RESET in ES's text-edit popup, wider slider on small outputs, `FontScale` on every other font); elsewhere RetroPie themes keep ES's exact rendering and menus |
+| Files, language, launch | On a Batocera installation, Batocera's file layout, `batocera.conf`, `es_settings.cfg` written in Batocera's form, the language from `system.language` and the game launch environment of Batocera's ES ([installation notes](/porting/batocera-installation.md)) |
 
 # Theme extensions
 

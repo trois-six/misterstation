@@ -4,7 +4,7 @@ title: "Batocera settings and startup: system configuration, added keys, paths, 
 description: "How MiSTerStation adds Batocera's system-level key/value store, per-system overrides, the setting keys of Batocera's features, the configurable directory layout, the new command-line options and the ready flag file, with what each costs and how it stays free when unused."
 tags: [batocera, settings, system-conf, paths, command-line, startup, boot-video]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T21:23:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (A1, A2, A3, A14, A15)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -77,7 +77,9 @@ Batocera's `es_settings.cfg` keeps its settings in a `<config>` element; ES's ha
 * Keys `global.<option>`, `<system>.<option>`,
   `<system>["<rom file>"].<option>` and other system keys, kept in
   `es_settings.cfg` as `<string>` entries (Batocera's own behavior when it
-  has no `batocera.conf`)[^batocera-systemconf]: no new file.
+  has no `batocera.conf`)[^batocera-systemconf]: no new file. On a
+  Batocera installation the store is Batocera's `batocera.conf`, and the
+  paths below are Batocera's ([installation notes](/porting/batocera-installation.md)).
 * `set(name, "")` and `set(name, "auto")` remove the key (unless the key
   is an added setting with another default, like `Language`, mapped from
   `system.language`). Nothing is stored for an option at its default.

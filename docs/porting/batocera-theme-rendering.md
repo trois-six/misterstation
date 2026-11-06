@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:16:55Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -490,14 +490,22 @@ nothing is left once it ends.
 
 | Screen | Batocera's animation | Here |
 |---|---|---|
-| Main menu (not when rebuilt in a new language) | zoom and fade | `batocera` theme |
-| Game list options (SELECT) | zoom and fade, centered | `batocera` theme |
-| Quick access menu (SELECT on the systems) | zoom and fade, centered | `batocera` theme |
-| Game menu | full-screen menus: BACK button, zoom and fade; else a panel along the right edge (`min(50 %, 33 "S")`, at least a third of the screen, the screen's height plus 2 px) sliding in from it and fading in | `batocera` theme (the panel too); RetroPie themes: ES's centered menu, at once |
+| Main menu (not when rebuilt in a new language) | zoom and fade | `batocera` theme; every theme on a Batocera installation |
+| Game list options (SELECT) | zoom and fade, centered | `batocera` theme; every theme on a Batocera installation |
+| Quick access menu (SELECT on the systems) | zoom and fade, centered | `batocera` theme; every theme on a Batocera installation |
+| Game menu | full-screen menus: BACK button, zoom and fade; else a panel along the right edge (`min(50 %, 33 "S")`, at least a third of the screen, the screen's height plus 2 px) sliding in from it and fading in | `batocera` theme (the panel too), every theme on a Batocera installation; elsewhere RetroPie themes: ES's centered menu, at once |
 | Navigation bar (systems) | slides in from the left edge, fading in | every theme (Batocera's own side bar) |
 | On-screen keyboard (single line) | zoom and fade | every theme (Batocera's keyboard) |
 | Save-state picker | slides up from the bottom edge, fading in | every theme (Batocera's panel) |
 | Image and document viewer | rises from the bottom edge with a zoom and a fade | every theme (Batocera's viewer) |
+
+On a Batocera installation these behaviors, the blinking cursor, RESET
+and the small-screen slider below apply with every theme, RetroPie
+themes included, as in Batocera (owner's decision;
+`menu_theme::batocera_menu_behaviors`), and Batocera's `FontScale`
+scales every font but the menu theme's (1.31 below 720 output lines, 1.5
+below 320; 1 elsewhere): see the
+[installation notes](/porting/batocera-installation.md).
 
 The other menus and popups appear at once in Batocera too. While a
 menu fades its frame fades with it (Batocera's `NinePatchComponent`
@@ -894,9 +902,10 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   variant (the default element's `<shader>` applies).
 * `.m3u` items that are themselves animations show their first frame.
 * Batocera's `FontScale` (every other font, theme fonts included, 1.31
-  times larger below 720 lines and 1.5 times below 320, feature M2): not
-  applied; with RetroPie themes it would change ES's rendering on small
-  outputs.
+  times larger below 720 lines and 1.5 times below 320, feature M2):
+  applied on a Batocera installation only, with every theme (see "Menu
+  behaviors"); elsewhere, with `batocera` themes too, ES's sizes are kept
+  (it would change ES's rendering on small outputs).
 
 ## Integration (other modules)
 

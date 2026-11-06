@@ -4,7 +4,7 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:14:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -347,7 +347,10 @@ main menu by a new one built in the new language (Batocera's
 `reloadGuiMenu`)[^bato-menu]. Batocera's Linux build asks for a restart
 because libintl reads the language at startup; the internal catalogs
 switch at once, as Batocera's Windows build does. The catalog of the
-`Language` setting is loaded at startup, after the settings.
+`Language` setting is loaded at startup, after the settings. On a
+Batocera installation `system.language` is `batocera.conf`'s key and the
+startup language Batocera's (the environment its launcher sets from it,
+else that key): see the [installation notes](/porting/batocera-installation.md).
 
 ## Localized dates
 
