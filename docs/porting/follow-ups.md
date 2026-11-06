@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T21:23:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T21:46:57Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -48,8 +48,8 @@ sources:
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates; Batocera's feature catalogs (es-features.po: 9-11 ms and 630 KB on a PC) | measure on the DE10-Nano |
 | The extra translations of ten languages await human review | review scripts/locale-extra/*.po (see [the locale notes](/porting/batocera-locale.md)) |
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
-| Batocera theme properties not rendered yet: video `<shader>`s without a cheap per-picture equivalent (`shadow`, `scanlines`, `crt`, `blur`, `border`, theme GLSL; `shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); `MenuFontScale` on the menu theme's fonts (needs the output size in the theme environment); the theme installer's wider window; Batocera's small-screen adjustments outside the menus' layout (message box icon and alignment, slider knob, carousel font)[^theme-rendering] | see the rendering notes' "Deferred" list |
-| Batocera behaviors kept out of the menu theming: the menus' slide-in animations, the text cursor's blink, the RESET button of the text-edit popup[^theme-rendering] | port them with Batocera's behavior by default |
+| Batocera theme properties not rendered yet: video `<shader>`s without a cheap per-picture equivalent (`shadow`, `scanlines`, `crt`, `blur`, `border`, theme GLSL; `shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); Batocera's `FontScale` on every other font (1.31 / 1.5 times on outputs below 720 / 320 lines; with RetroPie themes it would change ES's rendering)[^theme-rendering] | see the rendering notes' "Deferred" list |
+| Batocera behaviors kept for `batocera` themes only: ES's menus open with Batocera's animations (main menu, game list and game options with the game menu's side panel, quick access), the text cursor blinks, ES's text-edit popup has RESET, the slider widens on small outputs; Batocera does all of it with every theme[^theme-rendering] | owner decision: keep RetroPie themes as ES, or take them with every theme |
 | Grid tile video (`showVideoAtDelay`): decode cost and start latency estimated, not measured; untested with a real video file[^theme-rendering] | measure on the DE10-Nano with carbon's Tiles view and video files |
 | Running in place of Batocera's ES on a Batocera install: games are launched without the compositor's environment (`SWAYSOCK`: `emulatorlauncher` fails on `swaymsg`) and the language comes from `es_settings.cfg`, not from `system.language` (Batocera's `emulationstation-standalone` exports `LC_ALL`); seen on a Batocera 43 Pi 4 cabinet | take the environment Batocera's launcher script gives ES; read `system.language` like Batocera |
 | On that cabinet, the screen once stayed on the loading screen's "Done." until a key was pressed (sway, GLES, vsync on); not seen again once the GPIO pads' stuck buttons stopped reaching the input | check again on the cabinet and on a Pi under KMS |
